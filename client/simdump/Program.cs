@@ -183,6 +183,39 @@ internal static class Program
             !double.IsInfinity(Step.Hypot(1e200, 1e200)), $"got {F(Step.Hypot(1e200, 1e200))}");
         Check("hypot is exact on a 3-4-5 triangle", Step.Hypot(3, 4) == 5);
 
+        // Phase 27: analytic two-bone hand IK.
+        {
+            static bool Finite(Vec3 v) => double.IsFinite(v.X) && double.IsFinite(v.Y) && double.IsFinite(v.Z);
+            Vec3 sh = new Vec3(0.1, 1.4, -0.2), pole = sh + new Vec3(0, -1, 0);
+            const double up = 0.30, lo = 0.27;
+            Vec3 inReach = sh + new Vec3(0.2, 0.1, -0.3);
+            bool okA = HandIk.Solve(sh, inReach, pole, up, lo, out Vec3 eA, out Vec3 hA);
+            double errA = Math.Max((hA - inReach).Length, Math.Abs((hA - eA).Length - lo));
+            Check("hand ik: in-reach target lands on target, forearm length kept",
+                okA && errA < 1e-9, $"err {F(errA)}");
+
+            Vec3 far = sh + new Vec3(2, 0.5, -1);
+            bool okB = HandIk.Solve(sh, far, pole, up, lo, out Vec3 eB, out Vec3 hB);
+            Vec3 dirB = (far - sh).Normalized();
+            double errB = (hB - (sh + dirB * (up + lo - 1e-9))).Length;
+            Check("hand ik: beyond-reach target clamps along dir, no NaN",
+                okB && Finite(eB) && Finite(hB) && errB < 1e-12, $"err {F(errB)}");
+
+            Vec3 poleL = sh + new Vec3(-1, 0, 0), poleR = sh + new Vec3(1, 0, 0);
+            Vec3 tgt = sh + new Vec3(0, 0.1, -0.4);
+            HandIk.Solve(sh, tgt, poleL, up, lo, out Vec3 eL, out _);
+            HandIk.Solve(sh, tgt, poleR, up, lo, out Vec3 eR, out _);
+            Vec3 dirC = (tgt - sh).Normalized();
+            Vec3 foot = sh + dirC * Vec3.Dot(eL - sh, dirC);
+            double errC = (eL + eR - foot * 2).Length;
+            Check("hand ik: flipped pole mirrors the elbow across the reach line",
+                errC < 1e-12 && (eL - eR).Length > 0.01, $"err {F(errC)}");
+
+            bool okD = HandIk.Solve(sh, sh, pole, up, lo, out Vec3 eD, out Vec3 hD);
+            Check("hand ik: degenerate target returns false, no NaN",
+                !okD && Finite(eD) && Finite(hD) && eD.Equals(sh) && hD.Equals(sh));
+        }
+
         // Phase 11: the curve is RuneScape's, pinned at the same landmarks
         // server/internal/skills/curve_test.go pins (C79).
         Check("curve: level 2 at 83", SkillCurve.PointsForLevel(2) == 83);
