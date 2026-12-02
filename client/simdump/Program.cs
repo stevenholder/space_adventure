@@ -186,34 +186,65 @@ internal static class Program
         // Phase 27: analytic two-bone hand IK.
         {
             static bool Finite(Vec3 v) => double.IsFinite(v.X) && double.IsFinite(v.Y) && double.IsFinite(v.Z);
-            Vec3 sh = new Vec3(0.1, 1.4, -0.2), pole = sh + new Vec3(0, -1, 0);
+            Vec3 sh = new Vec3(0.1, 1.4, -0.2), pole = sh + new Vec3(0, -1, 0), fb = new Vec3(1, 0, 0);
             const double up = 0.30, lo = 0.27;
             Vec3 inReach = sh + new Vec3(0.2, 0.1, -0.3);
-            bool okA = HandIk.Solve(sh, inReach, pole, up, lo, out Vec3 eA, out Vec3 hA);
+            bool okA = HandIk.Solve(sh, inReach, pole, fb, up, lo, out Vec3 eA, out Vec3 hA, out double oA);
             double errA = Math.Max((hA - inReach).Length, Math.Abs((hA - eA).Length - lo));
             Check("hand ik: in-reach target lands on target, forearm length kept",
                 okA && errA < 1e-9, $"err {F(errA)}");
 
             Vec3 far = sh + new Vec3(2, 0.5, -1);
-            bool okB = HandIk.Solve(sh, far, pole, up, lo, out Vec3 eB, out Vec3 hB);
+            bool okB = HandIk.Solve(sh, far, pole, fb, up, lo, out Vec3 eB, out Vec3 hB, out double oB);
             Vec3 dirB = (far - sh).Normalized();
-            double errB = (hB - (sh + dirB * (up + lo - 1e-9))).Length;
-            Check("hand ik: beyond-reach target clamps along dir, no NaN",
+            double errB = (hB - (sh + dirB * (up + lo - 1e-4))).Length;
+            Check("hand ik: beyond-reach target clamps along dir with the 1e-4 margin, no NaN",
                 okB && Finite(eB) && Finite(hB) && errB < 1e-12, $"err {F(errB)}");
+
+            // Margin (modifier: Clamp(d, |la-lb| + 1e-4f, la+lb - 1e-4f)) on the fold side too.
+            Vec3 near = sh + new Vec3(0, 0, -0.01);
+            HandIk.Solve(sh, near, pole, fb, up, lo, out _, out Vec3 hM, out _);
+            double errM = Math.Abs((hM - sh).Length - (Math.Abs(up - lo) + 1e-4));
+            Check("hand ik: too-close target clamps to |upper-lower| + 1e-4",
+                errM < 1e-12 && HandIk.ReachMargin == 1e-4, $"err {F(errM)}");
 
             Vec3 poleL = sh + new Vec3(-1, 0, 0), poleR = sh + new Vec3(1, 0, 0);
             Vec3 tgt = sh + new Vec3(0, 0.1, -0.4);
-            HandIk.Solve(sh, tgt, poleL, up, lo, out Vec3 eL, out _);
-            HandIk.Solve(sh, tgt, poleR, up, lo, out Vec3 eR, out _);
+            HandIk.Solve(sh, tgt, poleL, fb, up, lo, out Vec3 eL, out _, out _);
+            HandIk.Solve(sh, tgt, poleR, fb, up, lo, out Vec3 eR, out _, out _);
             Vec3 dirC = (tgt - sh).Normalized();
             Vec3 foot = sh + dirC * Vec3.Dot(eL - sh, dirC);
             double errC = (eL + eR - foot * 2).Length;
             Check("hand ik: flipped pole mirrors the elbow across the reach line",
                 errC < 1e-12 && (eL - eR).Length > 0.01, $"err {F(errC)}");
 
-            bool okD = HandIk.Solve(sh, sh, pole, up, lo, out Vec3 eD, out Vec3 hD);
+            bool okD = HandIk.Solve(sh, sh, pole, fb, up, lo, out Vec3 eD, out Vec3 hD, out double oD);
             Check("hand ik: degenerate target returns false, no NaN",
-                !okD && Finite(eD) && Finite(hD) && eD.Equals(sh) && hD.Equals(sh));
+                !okD && Finite(eD) && Finite(hD) && eD.Equals(sh) && hD.Equals(sh) && oD == 0);
+
+            // Zero-length bones (modifier: la < 1e-5f || lb < 1e-5f → return 0f).
+            bool okU = HandIk.Solve(sh, inReach, pole, fb, 0, lo, out Vec3 eU, out Vec3 hU, out double oU);
+            bool okL = HandIk.Solve(sh, inReach, pole, fb, up, 0, out Vec3 eLo, out Vec3 hLo, out double oL);
+            Check("hand ik: zero-length bone returns false, no NaN",
+                !okU && !okL && eU.Equals(sh) && hU.Equals(sh) && eLo.Equals(sh) && hLo.Equals(sh)
+                && oU == 0 && oL == 0);
+
+            // Pole colinear with the reach line: the caller's fallback (engine: upper-bone X)
+            // picks the bend plane. (0,1,0) differs from the old hardcoded Cross(dir, Y) = +X.
+            Vec3 line = sh + new Vec3(0, 0, -0.4), poleOn = sh + new Vec3(0, 0, -1);
+            HandIk.Solve(sh, line, poleOn, new Vec3(0, 1, 0), up, lo, out Vec3 eF, out _, out _);
+            HandIk.Solve(sh, line, poleOn, new Vec3(0, -1, 0), up, lo, out Vec3 eG, out _, out _);
+            Vec3 bendF = (eF - sh).RejectFrom(new Vec3(0, 0, -1)).Normalized();
+            Vec3 bendG = (eG - sh).RejectFrom(new Vec3(0, 0, -1)).Normalized();
+            Check("hand ik: colinear pole bends toward the supplied fallback",
+                Vec3.Dot(bendF, new Vec3(0, 1, 0)) > 1 - 1e-12 && Vec3.Dot(bendG, new Vec3(0, -1, 0)) > 1 - 1e-12,
+                $"bendF {F(bendF.Y)} bendG {F(bendG.Y)}");
+
+            // Overshoot out (modifier: over = d - la - lb, before the clamp).
+            double wantB = (far - sh).Length - up - lo, wantA = (inReach - sh).Length - up - lo;
+            Check("hand ik: overshoot is distance beyond full reach, negative in reach",
+                Math.Abs(oB - wantB) < 1e-12 && oB > 0 && Math.Abs(oA - wantA) < 1e-12 && oA < 0,
+                $"over {F(oB)} in {F(oA)}");
         }
 
         // Phase 11: the curve is RuneScape's, pinned at the same landmarks
