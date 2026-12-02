@@ -3,20 +3,17 @@
 Low-poly 3D MMO space/fantasy adventure, played **entirely in first person**:
 crew a ship with other players, land on a planet, explore on foot, drive
 surface vehicles, load back up and leave (`docs/GDD.md`, "Core loop").
-Browser client (Three.js + TypeScript) ↔ authoritative Go server (WebSocket,
-binary protocol), run locally as two processes via `make up`.
+Godot 4.7.2 client in C# (`client/godot`, `client/shared`, `client/simdump`)
+↔ authoritative Go server (WebSocket, binary protocol), run locally as two
+processes via `make up`.
 
-Current phase: **Phase 2 — buy a weapon from an NPC and shoot a target range.**
-Phase 1 (multiplayer first person on a small round world) is **done and
-verified** — two browser clients walk a low-poly asteroid (150 m radius, a lap
-in a couple of minutes) and see each other move, server-authoritative at 20 Hz.
-Phase 2 adds identity + persistence, a reliable `cmd` channel, a general entity
-store, static colliders, interaction, inventory/currency, weapons and hitscan
-combat. **There are no vehicles until Phase 4 and no ships or space until Phase
-5** — do not build them, even if `docs/PROTOCOL.md`'s v2 sections describe
-them. The world being round stays load-bearing: up is `normalize(pos)`
-everywhere, never `+Y`. Task list, contracts and acceptance criteria:
-`docs/ROADMAP.md`.
+Current phase: **Phase 27 — hands on the weapon** (`docs/ROADMAP.md`).
+Dispatches run as headless Claude Code sessions on the legino build box via
+`~/hermes/bin/dispatch.sh`; there is no local model server. Weapon grip and
+first-person arms are the work: weapon-first posing, hands solved by two-bone
+IK against each GLB's `grip` and `fore` nodes, so no clip moves the weapon.
+The world being round stays load-bearing: up is `normalize(pos)` everywhere,
+never `+Y`. Task list, contracts and acceptance criteria: `docs/ROADMAP.md`.
 
 ## Module ownership (parallel safety)
 
@@ -69,13 +66,15 @@ owning agent via `hub`); the main thread coordinates cross-module work.
 - Commits: conventional (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
   Never commit or push unless explicitly asked.
 
-## Task sizing (agents run on a small local model)
+## Task sizing (agents run as headless Claude Code sessions)
 
-Agent turns execute on a local ~8B model (Qwen3 via ninfer, `http://localhost:8080`).
-It is fast per token but weak at planning, and it degrades on long context long
-before the 196k window fills. **The main thread does the thinking; agents do one
-bounded edit.** A task that needs discovery, design, or more than a couple of
-files is a main-thread task or a chain of small agent tasks — never one dispatch.
+Agent turns execute as headless Claude Code sessions on the legino build box,
+launched by `~/hermes/bin/dispatch.sh` with one brief and no shared history. They
+plan and edit competently, but a turn is still one bounded edit: context, review
+and regression risk all grow with the diff. **The main thread does the thinking;
+agents do one bounded edit.** A task that needs discovery, design, or more than a
+couple of files is a main-thread task or a chain of small agent tasks — never one
+dispatch.
 
 ### Budget per dispatch (hard)
 
