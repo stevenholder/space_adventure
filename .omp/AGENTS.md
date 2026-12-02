@@ -66,6 +66,14 @@ owning agent via `hub`); the main thread coordinates cross-module work.
 - Commits: conventional (`feat:`, `fix:`, `docs:`, `chore:`, `test:`).
   Never commit or push unless explicitly asked.
 
+## Pull requests
+- One branch per task, `hermes/<task-id>`, cut from `main`.
+- A PR to `main` carries `## Why`, `## What`, `## Verified`, `## Not verified`.
+  Verified lists commands that were actually run, never claims.
+- The task stays in review until the PR merges. Nothing is "done" before that.
+- A PR closed without merging, or one with review comments, sends the task back
+  for rework — the comments are the brief.
+
 ## Task sizing (agents run as headless Claude Code sessions)
 
 Agent turns execute as headless Claude Code sessions on the legino build box,
