@@ -33,7 +33,7 @@ namespace SpaceAdventure.Sim
         /// <item><c>cosA = (upper^2 + dist^2 - lower^2) / (2 * upper * dist)</c>, clamped to [-1, 1].</item>
         /// <item><c>poleDir = (pole - shoulder).RejectFrom(dir).Normalized()</c>; when that is
         /// Zero (pole colinear with dir) it falls back to <c>poleFallback.RejectFrom(dir).Normalized()</c>,
-        /// and only if that is also Zero to <c>Cross(dir, (1,0,0))</c>, then <c>Cross(dir, (0,1,0))</c>.</item>
+        /// and only if that is also Zero to <c>Cross(dir, (0,1,0))</c>, then <c>Cross(dir, (1,0,0))</c>.</item>
         /// <item><c>elbow = shoulder + dir * (upper * cosA) + poleDir * (upper * sin(acos(cosA)))</c></item>
         /// </list>
         /// Mirrors the shipped modifier in client/godot/Game/HandIk.cs (Solve).
@@ -80,8 +80,8 @@ namespace SpaceAdventure.Sim
 
             Vec3 poleDir = (pole - shoulder).RejectFrom(dir).Normalized();
             if (poleDir.Equals(Vec3.Zero)) poleDir = poleFallback.RejectFrom(dir).Normalized();
-            if (poleDir.Equals(Vec3.Zero)) poleDir = Vec3.Cross(dir, new Vec3(1, 0, 0)).Normalized();
             if (poleDir.Equals(Vec3.Zero)) poleDir = Vec3.Cross(dir, new Vec3(0, 1, 0)).Normalized();
+            if (poleDir.Equals(Vec3.Zero)) poleDir = Vec3.Cross(dir, new Vec3(1, 0, 0)).Normalized();
 
             elbow = shoulder + dir * (upper * cosA) + poleDir * (upper * Math.Sin(Math.Acos(cosA)));
             return true;
