@@ -240,9 +240,12 @@ export function decodeLook(data) {
 
 // Phase 29 item instances: an inventory / chest / equipped entry is a stack
 // `{item, qty}` or an instance `{item, qty: 1, uid, quality, dur, dur_max,
-// maker, skin, mods}` (every field present). The instances of `item` in a bag.
+// maker, skin, mods}` (every field present; a weapon also carries `uses`, its
+// shots/swings toward the next durability point, when non-zero — loop
+// defaults 2026-12-20). The instances of `item` in a bag.
 export const instancesOf = (inv, item) => (inv ?? []).filter(s => s.uid && (item == null || s.item === item))
-// The instance fields that must survive every move, as one comparable string.
+// The instance fields that must survive every move, as one comparable string
+// (`uses` is left out: firing changes it).
 export const instanceKey = s => s ? JSON.stringify([s.uid, s.item, s.quality, s.dur, s.dur_max, s.maker, s.skin]) : 'none'
 // Phase 32: a weapon's fitted attachments ride inside it (`mods`, each a
 // whole instance + `slot`) with its `ammo` choice; this key covers them too.

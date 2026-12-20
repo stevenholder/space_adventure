@@ -408,7 +408,8 @@ namespace SpaceAdventure.Game.UI
             return row;
         }
 
-        private void LinkNearest(string side, bool vehicle)
+        /// <summary>LINK NEAREST CHEST / LINK MY VEHICLE (the playtest driver presses it too).</summary>
+        public void LinkNearest(string side, bool vehicle)
         {
             uint t = FindLinkTarget?.Invoke(vehicle) ?? 0;
             if (t == 0)

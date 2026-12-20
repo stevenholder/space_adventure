@@ -1909,7 +1909,7 @@ all of them, every one dropped in the bag on a contested death (Phase 31,
 | raw | `mat.ore.iron` | iron node (mining 1; drill, crude or hands) | — | — |
 | raw | `mat.ore.copper` | copper node (mining 10, drill mk2 only) | — | — |
 | raw | `mat.scrap` | wrecks (salvaging 1; cutter or hands) — one at the pad, two in the guarded scrapyard — and mobs | — | — |
-| raw | `mat.hide` | **new**: wildlife (`loot.wild.small` 60 %, `loot.wild.big` 100 %, ×2) | — | — |
+| raw | `mat.hide` | **new**: wildlife (`loot.wild.small` 75 % ×2, `loot.wild.big` 100 % ×4; loop defaults 2026-12-20, was 60 % ×2 and ×2) | — | — |
 | raw | `mat.crystal` | **new**: `node.crystal` (mining 1; drill, crude or hands; 4 yields, 150 s) ×2 at the spawn rocks, ×2 at the relay | — | — |
 | refined | `mat.parts` | scrap ×3 → ×1 | hand / Smithing 1 | 1 |
 | refined | `mat.leather` | hide ×2 → ×1 | hand / Scavenging 1 | 2 |
@@ -2453,7 +2453,12 @@ spawn.
 **The starter fight (loop polish 2).** The starter kill mission is **Pest
 control** (`mission.cull.wild`): four green blobs from the east herd, about
 100 m from the pad (23 hp, 5 dmg/s each; a Scout-armored player survives
-~19 s of one, a Crude Pocket Pulser kills one in under a second). **Thin
+~19 s of one, a Crude Pocket Pulser kills one in under a second). It pays
+200 CR (loop defaults 2026-12-20, was 120): the cells a new player burns on
+it, 16 at a 60 % hit rate and 24 at the playtest's one in three (2 CR
+each, 32–48 CR), stay under a quarter of the reward
+(`TestStarterCullPaysForItsAmmo`). Two clears of the herd give the 6 hide
+the first crafted armor piece needs with 99.6 % odds (`TestHideIsAWildlifeDrop`). **Thin
 the herd** (`mission.cull`, any 5 kills, 250 CR) is no longer a starter
 mission: it names the outpost and camp as contested ground for a crafted
 rifle, Raider armor and a friend, and only the dispatcher offers it.
@@ -2637,7 +2642,8 @@ cone (`out_of_range`) → not already channelling (`busy`) → alive → the
 node's `tool` (or a tool that supersedes it) is in the `tool` slot
 (`no_tool`) → `skill` level ≥ `level` (`locked`) → node `health > 0`
 (`depleted`) → the yield would fit the bag (`no_space`, checked again at
-the end). The result carries `{"node", "duration"}` — the channel
+the end) → one unit of the lightest yield keeps the carrier at or under
+the pinned weight, 1.5 × capacity (`pinned`; loop defaults 2026-12-20). The result carries `{"node", "duration"}` — the channel
 length in seconds AFTER efficacy — and the client draws a bar for
 exactly that long. The channel ends when:
 
@@ -2653,6 +2659,12 @@ exactly that long. The channel ends when:
   / `cancel`; nothing is granted, the node is untouched. (Disconnect
   sends nothing.)
 - Someone else depletes the node first → `reason: "depleted"`.
+- **The pinned line** (loop defaults 2026-12-20): a yield lands only the
+  units that keep the carrier at or under 1.5 × capacity; the rest stay in
+  the ground (the node's `−1` is still spent). Some landed → `done` with
+  that `qty`; none → `reason: "pinned"`, no XP. Gathering may make a body
+  OVERLOADED (no sprint), never PINNED. The client says "you can carry no
+  more — unload into a chest or a rover hold".
 
 Two players may channel the same node; each yield is a separate `−1`.
 Nothing in the sim reads gathering: no conformance case changes.
@@ -3235,7 +3247,9 @@ generated): blobs class 1 kinetic .4 / corrosive .3, big beasts 2, mechs 3
 undead 1 (thermal .5), flyers 0 (explosive .2), humans 1.
 
 **Weapon durability.** A gun loses 1 per 50 shots fired, a melee weapon 1
-per 10 swings. Below 25 % durability its spread and recoil grow linearly to
+per 10 swings. The count lives on the weapon instance (`uses`, loop
+defaults 2026-12-20): it is saved with the item, so shots fired across
+reconnects and restarts add up, and a traded gun keeps its count. Below 25 % durability its spread and recoil grow linearly to
 × 1.5 at 0. **Death** costs every worn item 10 % of its `dur_max` (the
 carried bag drops on a contested death, the worn gear stays and pays this
 instead).
@@ -3266,7 +3280,7 @@ Athletics level + a worn pack's `carry` (the Scout pack, +15).
 |---|---|
 | ≤ capacity | free |
 | over capacity | no sprint, move speed × 0.75 |
-| over 1.5 × capacity | pinned: no movement, no jump |
+| over 1.5 × capacity | pinned: no movement, no jump. A gather never takes you here (it refuses `pinned`, "Nodes — The channel"); a pick-up, chest take or bank take still can |
 
 A dev fleet's harness may lift the 40 kg base with `SA_CARRY_KG` (t44, t45
 and t47 seed structure bills heavier than a body; they set 1000). Never in prod.
@@ -3607,7 +3621,7 @@ States: `IDLE`, `PATROL`, `AGGRO`, `ATTACK`, `LEASH`, `DEAD`.
 | `AGGRO`/`ATTACK` | `LEASH` | the target is LOST — no living candidate within `aggro_radius` with line of sight — for `lose_target` (2 s) |
 | `LEASH` | `IDLE` | back within `post_arrive` (1.5 m) of its post |
 | any | `DEAD` | health reaches 0 |
-| `DEAD` | `IDLE` | `npc_respawn` (20 s) elapsed, at full health, at its post |
+| `DEAD` | `IDLE` | `npc_respawn` (20 s) elapsed, at full health, at its post. A wildlife herd member waits past it while a living, not-downed player is within its `aggro_radius` of its post, and respawns the first tick the area is clear (loop defaults 2026-12-20). Zone NPCs (camp, outpost) do not wait |
 
 **Losing the target must send an NPC home.** Leash keyed only to
 distance-from-post leaves an enemy that chased you a short way and then lost
@@ -3686,6 +3700,10 @@ surface with the terrain's radius function, facing outward along its offset
 order, continuing the world-entity id range, so no existing entity id moves.
 Each member is an ordinary NPC entity: `CombatStateFor` post at its own
 spot, `npc_respawn` returns it there, the loot table is the archetype's.
+**A herd member does not respawn on top of a player** (loop defaults
+2026-12-20): its respawn holds while any living, not-downed player stands
+within its `aggro_radius` of its post, so a bag dropped among the blobs can
+be recovered; it respawns the first tick the area is clear.
 
 **Wandering** is the `PATROL` state given a leg to walk. The brain's table
 above is unchanged (`IDLE → PATROL` after `idle_dwell`; `PATROL → AGGRO` on a

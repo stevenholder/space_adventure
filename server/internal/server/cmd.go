@@ -620,6 +620,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if !sim.CanFit(w.Player, w.Reg, nd.Loot) {
 			return refuse(sim.ReasonNoSpace)
 		}
+		if !gatherUnpinned(w.Reg, w.Player, nd.Loot) {
+			return refuse(sim.ReasonPinned) // loop defaults: OVERLOADED yes, PINNED never
+		}
 		if w.Gather == nil {
 			return refuse("busy")
 		}

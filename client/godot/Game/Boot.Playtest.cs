@@ -6,6 +6,9 @@
 //
 //   -playtest <file>      the script, one command a line, # comments
 //   -playtestDir <dir>    where shots go (default /tmp/sa-play/frames)
+//   -playtestSync <dir>   where `signal` / `await` files meet (default /tmp/sa-play/sync)
+//
+// Scripts used for the stage 3 playthrough (2026-12-20) are in test/playtest/.
 //
 // Commands (args are space separated):
 //   shot <name>                 save <dir>/<name>.png and a `pt: state` line
@@ -14,14 +17,16 @@
 //   waitchannel [max]           until the gather/craft/pick-up bar ends
 //   face <who> / goto <who> <m> aim at / walk to the nearest <who>:
 //                               npc.<id> | node:<substr> | struct:<substr> | mine:<substr>
-//                               | vehicle | player | bag | hostile
+//                               | vehicle | player | bag | hostile | linkin | linkout
+//                               (append @far for the farthest match)
+//   standoff <who> <m>          small steps in or out until the feet are m (±0.12) from the target's
 //   route <json>                walk a solved route (test/out/route-*.json)
 //   walk <s> / back <s>         hold W (sprint) / S that long
 //   turn <deg> / pitch <deg>    turn right / look up from where you stand
 //   e                           one press of E (OnInteract on the cone's pick)
 //   gather <n> [node-substr]    E on the nearest such node n times, each to its end
 //   holdf <s>                   hold F on the cone's pick that long
-//   buy <item> [n]              with the shop open: the BUY button n times
+//   buy <item> [n] [x10]        with the shop open: the BUY (or ×10) button n times
 //   sell <item> <qty>           with the shop open: sell that many
 //   equip <item>                put it on (its own slot)
 //   panel <name>                Boot.OpenUiPanel (bags, sheet, craft, map, journal, ...)
@@ -99,9 +104,9 @@ namespace SpaceAdventure.Game
                 if (st.item == "structure.chest") s.OwnsChest = true;
                 if (st.item.StartsWith("att.")) s.OwnsAttachment = true;
                 if (st.mods != null && st.mods.Count > 0) s.Fitted = s.OwnsAttachment = true;
-                if (d.Armor != null && st.IsInstance && st.maker != "" && st.maker == me) s.CraftedArmor = true;
                 if (st.IsInstance && d.Repair != null && FirstStepsRules.WasRepaired(d.DurMax, st.quality, st.dur_max)) s.Repaired = true;
             }
+            s.CraftedArmor = FirstStepsRules.MadeArmor(_character.Inventory, _character.EquippedInst.Values, defs.Item, me);
             foreach (var kv in _character.Equipped)
                 if (defs.Item(kv.Value ?? "")?.Armor != null) s.WearsArmor = true;
             foreach (EntityView v in _views.All)
@@ -137,6 +142,9 @@ namespace SpaceAdventure.Game
             var p = _seat == 0 ? _predictor.State.Pos : Viewer.Pos;
             _danger.Set(DangerRules.At(_character.Defs, p.X, p.Y, p.Z), ModalOpen || _map.Open, Clock.Now);
         }
+
+        /// <summary>Where two drivers' signal/await files meet (-playtestSync, default /tmp/sa-play/sync).</summary>
+        private string PtSync => Arg("-playtestSync") ?? "/tmp/sa-play/sync";
 
         private static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
 
@@ -178,6 +186,8 @@ namespace SpaceAdventure.Game
                 if (who.StartsWith("node:")) return v.Type == EntityType.Node && v.Label.Contains(who[5..]) && v.Health > 0;
                 if (who.StartsWith("struct:")) return v.Type == EntityType.Structure && (v.Def ?? "").Contains(who[7..]);
                 if (who.StartsWith("mine:")) return v.Type == EntityType.Structure && (v.Def ?? "").Contains(who[5..]) && _interact.IsMine(v);
+                if (who == "linkout" || who == "linkin")   // the chest the last opened machine is linked to on that side
+                    return _machineView.State is MachineState ms && v.Id == (who == "linkout" ? ms.link_out : ms.link_in);
                 if (who == "bag") return v.Type == EntityType.Structure && v.Def == "bag.body";
                 if (who == "drop") return v.Type == EntityType.Loot;
                 if (who == "vehicle") return v.Type == EntityType.Vehicle;
@@ -185,6 +195,16 @@ namespace SpaceAdventure.Game
                 if (who == "farvehicle") return v.Type == EntityType.Vehicle && v.Id != (Nearest(x => x.Type == EntityType.Vehicle)?.Id ?? 0);
                 if (who == "player") return v.Type == EntityType.Player;
                 return Match(v, who, KindOf(who)) && !v.Dead;
+            }
+            // "<who>@far": the farthest match instead (two chests of mine: the one across the base).
+            if (who.EndsWith("@far"))
+            {
+                who = who[..^4];
+                EntityView far = null;
+                float fd = -1;
+                foreach (EntityView v in _views.All)
+                    if (v.Root != null && Is(v) && v.Root.GlobalPosition.DistanceTo(Eye) is float d && d > fd) { fd = d; far = v; }
+                return far;
             }
             return Nearest(Is);
         }
@@ -271,6 +291,25 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: closeto {a[1]} feet {Feet():0.00} m, prompt '{_interact.Prompt}'");
                     break;
                 }
+                case "standoff":
+                {
+                    // standoff <who> <m>: tiny steps in or out until our feet are within ±0.12 m of m from the target's.
+                    EntityView v = PtFind(a[1]);
+                    float want = F(a[2]);
+                    float Feet() => v?.Root == null ? -1f : Frame.ToGodot(_predictor.State.Pos).DistanceTo(v.Root.GlobalPosition);
+                    for (double end = Clock.Now + 12; v != null && Math.Abs(Feet() - want) > 0.12f && Clock.Now < end;)
+                    {
+                        PtFace(v);
+                        if (Feet() > want) _rigWalk = true; else _rigBack = true;
+                        await Wait(0.04);
+                        _rigWalk = false; _rigBack = false;
+                        await Wait(0.35);
+                    }
+                    if (v != null) PtFace(v);
+                    await Wait(0.3);
+                    GD.Print($"pt: standoff {a[1]} feet {Feet():0.00} m, prompt '{_interact.Prompt}'");
+                    break;
+                }
                 case "route":
                 {
                     _rigWalk = true;
@@ -348,7 +387,8 @@ namespace SpaceAdventure.Game
                 case "buy":
                 {
                     int n = a.Length > 2 ? int.Parse(a[2]) : 1;
-                    for (int k = 0; k < n; k++) { _net.Send(_interact.BuyCmd(NextCmdSeq(), a[1], 0)); await Wait(0.35); }
+                    int per = a.Length > 3 && a[3] == "x10" ? 10 : 1;   // "x10": the row's ×10 button
+                    for (int k = 0; k < n; k++) { _net.Send(_interact.BuyCmd(NextCmdSeq(), a[1], 0, "", per)); await Wait(0.35); }
                     await Wait(0.5);
                     GD.Print($"pt: bought {a[1]} x{n}: notice '{_interact.Notice}' {PtState()}");
                     break;
@@ -433,6 +473,7 @@ namespace SpaceAdventure.Game
                 {
                     EntityView m = Nearest(v => v.Type == EntityType.Structure && MachineRules.IsMachine(_character.Defs, v.Def) && _interact.IsMine(v));
                     if (m == null) { GD.Print("pt: no machine of mine"); break; }
+                    if (Eye.DistanceTo(m.Root.GlobalPosition) > 3.0f) { await ApproachTo(m.Root.GlobalPosition, 2.4f); await Wait(0.5); }
                     PtFace(m);
                     OpenMachine(m);
                     for (double t = Clock.Now + 4; _machineView.State == null && Clock.Now < t;) await Wait(0.2);
@@ -455,7 +496,7 @@ namespace SpaceAdventure.Game
                 case "mlink":
                 {
                     uint chest = NearestLinkTarget(a.Length > 2 && a[2] == "vehicle");
-                    if (chest != 0) _machineView.Link(a[1], chest);
+                    _machineView.LinkNearest(a[1], a.Length > 2 && a[2] == "vehicle");   // the LINK NEAREST button
                     await Wait(1.0);
                     GD.Print($"pt: mlink {a[1]} -> {chest}: in={_machineView.State?.link_in} out={_machineView.State?.link_out} status '{_machineView.Status}'");
                     break;
@@ -634,8 +675,8 @@ namespace SpaceAdventure.Game
                     EntityView c = PtFind(a.Length > 1 ? a[1] : "mine:structure.chest");
                     if (c == null) { GD.Print($"pt: open: none ({(a.Length > 1 ? a[1] : "chest")})"); break; }
                     PtFace(c);
-                    _chestView.OpenOn(c.Id);
-                    _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
+                    await Wait(0.4);    // the server checks the look it last heard (a 20° cone at chest height)
+                    OpenStructure(c);   // what the F tap does: a dropped bag opens as one, a chest as a chest
                     _net.Send(StructureRules.PeekCmd(NextCmdSeq(), c.Id));
                     await Wait(1.0);
                     GD.Print($"pt: open {c.Id} ({c.Def}) status '{_chestView.Status}' stacks {_chestView.Stacks?.Count ?? -1}");
@@ -663,12 +704,12 @@ namespace SpaceAdventure.Game
                     break;
                 }
                 case "signal":
-                    System.IO.Directory.CreateDirectory("/tmp/sa-play/sync");
-                    System.IO.File.WriteAllText($"/tmp/sa-play/sync/{a[1]}", $"{Clock.Now}");
+                    System.IO.Directory.CreateDirectory(PtSync);
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(PtSync, a[1]), $"{Clock.Now}");
                     break;
                 case "await":
                 {
-                    string f = $"/tmp/sa-play/sync/{a[1]}";
+                    string f = System.IO.Path.Combine(PtSync, a[1]);
                     double w0 = Clock.Now, max = a.Length > 2 ? F(a[2]) : 300;
                     while (!System.IO.File.Exists(f) && Clock.Now - w0 < max) await Wait(0.25);
                     GD.Print($"pt: await {a[1]}: {(System.IO.File.Exists(f) ? "ok" : "TIMEOUT")} after {Clock.Now - w0:0.0} s");
@@ -760,7 +801,7 @@ namespace SpaceAdventure.Game
                 "no_tool", "wrong_station", "locked", "depleted", "busy", "no_space", "out_of_range", "missing_materials",
                 "missing_inputs", "unsellable", "equipped", "not_owned", "insufficient_credits", "cooldown", "unusable",
                 "no_effect", "no_buyback", "no_stock", "dead", "downed", "safe_zone", "daily_limit", "no_room", "too_many",
-                "not_yours", "no_account", "not_empty", "not_found", "not_wanted", "full", "not_repairable", "too_heavy",
+                "not_yours", "no_account", "not_empty", "not_found", "not_wanted", "full", "not_repairable", "too_heavy", "pinned",
                 "queue_full", "output_full", "no_job", "no_target", "bad_qty", "unknown_item", "unknown_recipe", "wrong_slot",
                 "try_again", "not_downed", "self", "claimed", "no_bounty", "not_enough", "not_a_board", "not_a_fetch", "not_active",
                 "already_active", "not_shareable", "no_party", "party_full", "already_member", "inviter_gone", "no_invite",
@@ -778,6 +819,35 @@ namespace SpaceAdventure.Game
                 && Reason("{\"reason\":\"downed\"}").StartsWith("you are down") && Reason("not json") == "refused");
             Check("refusals: the machine panel falls back to the table, never the code",
                 MachineRules.Explain("output_full", false) == Refusals.Text("output_full") && MachineRules.Explain("missing_materials", false) == "you are missing materials");
+
+            // Playtest 2026-12-20: a kill job's payout rode only the event; the wallet stayed stale and the notice could expire unseen.
+            {
+                var ml = new MissionLog();
+                ml.Offers.Add(new MissionRow { id = "mission.cull", type = "kill", name = "Pest control", reward = 200 });
+                ml.State["mission.cull"] = new MissionStateRow { active = true, count = 3 };
+                ml.OnComplete("{\"id\":\"mission.cull\",\"credits\":200}");
+                ml.OnComplete("{\"id\":\"mission.bounty.x\",\"credits\":50}");
+                bool stale = ml.TakeWalletStale() && !ml.TakeWalletStale();
+                string first = ml.PayoutBanner(100f);          // shown at 100
+                string still = ml.PayoutBanner(104f);
+                string second = ml.PayoutBanner(105.5f);       // first expired: second starts now
+                string secondLater = ml.PayoutBanner(110f);    // 4.5 s into the second
+                string gone = ml.PayoutBanner(111f);
+                Check("mission payout: completion asks for the wallet once; the notice names the job and the reward; two queue, neither dropped",
+                    stale && first != null && first.Contains("PEST CONTROL") && first.Contains("+200 CR") && first.Contains("+1 more")
+                    && still == first && second == "MISSION COMPLETE  ·  +50 CR" && secondLater == second && gone == null
+                    && ml.State["mission.cull"].done == 1 && !ml.State["mission.cull"].active);
+                var killRow = new MissionRow { id = "k", type = "kill", text = "cull 4", reward = 200 };
+                var fetchRow = new MissionRow { id = "f", type = "fetch", reward = 30 };
+                Check("journal board: a kill job says it pays on the spot and, once paid, that it was; a fetch says neither; the hand-in refusal says why",
+                    JournalView.BoardSub(killRow, new MissionStateRow { done = 1 }).Contains("no hand-in") && JournalView.BoardSub(killRow, new MissionStateRow { done = 1 }).Contains("done, paid")
+                    && JournalView.BoardSub(killRow, null) == "cull 4  ·  200 cr  ·  paid on the spot, no hand-in"
+                    && JournalView.BoardSub(fetchRow, new MissionStateRow()) == "30 cr"
+                    && Refusals.Text("not_a_fetch").Contains("pay the moment"));
+                Check("character sheet: the server's name for us, then the chosen row, never the host name",
+                    CharacterView.SheetName("Nova", "") == "Nova" && CharacterView.SheetName("", "Kade") == "Kade"
+                    && CharacterView.SheetName("", "") == "you" && CharacterView.SheetName(null, null) != System.Environment.MachineName);
+            }
 
             // FIRST STEPS (staged): a fresh character is on stage 1 line 1; a drill and mining XP is line 4;
             // a later line ticks the earlier ones inside a stage; stage 3 waits for a loaded hold AND a filled chest.
@@ -797,6 +867,29 @@ namespace SpaceAdventure.Game
             Check("first steps: an attachment owned points at the gunsmith; repaired = max under the quality's max",
                 FirstStepsRules.Compute(new LoopState { OwnsAttachment = true }, k => k == "gunsmith" ? "N" : "F")[3].Steps[1].Text.Contains("gunsmith (N)")
                 && FirstStepsRules.WasRepaired(100, 50, 97) && !FirstStepsRules.WasRepaired(100, 50, 100) && !FirstStepsRules.WasRepaired(100, 17, 90));
+            // Stage 3's last line: a piece I made counts in the bag and worn; bought or someone else's does not.
+            {
+                Func<string, ItemDef> armorDef = id => id.StartsWith("armor.") ? new ItemDef { Armor = new ArmorDef() } : new ItemDef();
+                var mine = new ItemStack { item = "armor.boots.scout", uid = 7, maker = "Nova" };
+                var bought = new ItemStack { item = "armor.boots.scout", uid = 8, maker = "" };
+                var theirs = new ItemStack { item = "armor.boots.scout", uid = 9, maker = "Rival" };
+                var gun = new ItemStack { item = "weapon.sidearm", uid = 10, maker = "Nova" };
+                Check("first steps: crafted armor counts in the bag and when worn, not bought, not another maker's, not a gun",
+                    FirstStepsRules.MadeArmor(new[] { mine }, new ItemStack[0], armorDef, "Nova")
+                    && FirstStepsRules.MadeArmor(new ItemStack[0], new[] { mine }, armorDef, "Nova")
+                    && !FirstStepsRules.MadeArmor(new[] { bought, gun }, new[] { theirs }, armorDef, "Nova"));
+            }
+            // A heavy output warns before CRAFT: the bench (25 kg) on a 49 kg bag pins a 40 kg carrier.
+            var wdefs = Defs.Parse("{\"items\":{\"structure.bench\":{\"name\":\"Workbench\",\"weight\":25},\"comp.frame\":{\"name\":\"Frame\",\"weight\":1.4},\"mat.rod\":{\"name\":\"Rod\",\"weight\":0.3}}}");
+            var benchR = new RecipeDef { Id = "b", Output = new ItemQtyDef { Item = "structure.bench", Qty = 1 }, Inputs = new List<ItemQtyDef> { new ItemQtyDef { Item = "comp.frame", Qty = 1 } } };
+            var rodR = new RecipeDef { Id = "r", Output = new ItemQtyDef { Item = "mat.rod", Qty = 2 } };
+            Check("craft: a heavy output that would pin says PINNED, one that overloads says so, a light or fitting one says nothing",
+                CraftRules.WeightNote(wdefs, benchR, 1, 49, 40.3).Contains("PINNED") && CraftRules.WeightNote(wdefs, benchR, 1, 30, 40.3).Contains("overloaded")
+                && CraftRules.WeightNote(wdefs, benchR, 1, 5, 40.3) == "" && CraftRules.WeightNote(wdefs, rodR, 10, 30, 40.3) == "" && CraftRules.WeightNote(wdefs, rodR, 1, 59, 40.3) == "");
+            Check("shop: ×10 on a stackable row the wallet and today's cap cover; none on a pistol, a short wallet or a cap under 10",
+                Interaction.BulkQty(300, 2, 100, 0, 0) == 10 && Interaction.BulkQty(1, 200, 5000, 0, 0) == 0
+                && Interaction.BulkQty(300, 2, 15, 0, 0) == 0 && Interaction.BulkQty(50, 10, 1000, 20, 5) == 0
+                && Interaction.BulkQty(50, 10, 1000, 20, 12) == 10);
             // Repair (loop polish 2): vendor gear and Crude/Standard patch with scrap, Fine crafted keeps the plate.
             var vend = new ItemDef { Repair = new ItemQtyDef { Item = "mat.plate.steel", Qty = 2 }, RepairBasic = new ItemQtyDef { Item = "mat.scrap", Qty = 4 }, Vendor = true };
             var made = new ItemDef { Repair = vend.Repair, RepairBasic = vend.RepairBasic };

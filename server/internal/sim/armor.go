@@ -361,6 +361,29 @@ func WearUID(p *store.Player, uid int64, amount int) bool {
 	return true
 }
 
+// Use is shots or swings owed to a weapon instance's wear (UseUID): N uses
+// at Per uses a durability point.
+type Use struct {
+	UID    int64
+	N, Per int
+}
+
+// UseUID adds n uses to instance uid's Uses and pays one durability point
+// for every per of them, keeping the remainder on the instance (loop
+// defaults, 2026-12-20: the count lives on the gun, not the connection).
+// False when p carries no such instance.
+func UseUID(p *store.Player, uid int64, n, per int) bool {
+	i := indexUID(p.Inventory, uid)
+	if i < 0 || n <= 0 || per <= 0 {
+		return false
+	}
+	u := p.Inventory[i].Uses + n
+	p.Inventory[i].Uses = u % per
+	p.Inventory[i].Dur = max(0, p.Inventory[i].Dur-u/per)
+	PruneEquipped(p) // refreshes the worn copy from the bag
+	return true
+}
+
 // DeathWearAll is the death hit on equipped gear: each worn instance loses
 // DeathWear of its max (at least 1).
 func DeathWearAll(p *store.Player) {
@@ -518,6 +541,39 @@ func LoadOf(kg, capacity float64) uint8 {
 		return LoadOver
 	}
 	return LoadFree
+}
+
+// ReasonPinned (loop defaults, 2026-12-20) refuses a gather whose next unit
+// would take the carrier past OverloadAt × capacity: gathering may make a
+// body OVERLOADED (no sprint) but never PINNED (cannot move).
+const ReasonPinned = "pinned"
+
+// PinnedRoom is how many kg c may still take on before it is pinned
+// (never negative).
+func (c Carry) PinnedRoom() float64 {
+	return max(0, c.Capacity*OverloadAt-c.Kg)
+}
+
+// FitUnpinned trims items, in order, to the whole units that keep c at or
+// under the pinned line; a weightless item is never trimmed. It returns
+// the trimmed list (zero-qty entries dropped) and whether anything was cut.
+func FitUnpinned(reg *defs.Registry, c Carry, items []defs.ItemQty) ([]defs.ItemQty, bool) {
+	room := c.PinnedRoom() + 1e-9
+	out := make([]defs.ItemQty, 0, len(items))
+	cut := false
+	for _, it := range items {
+		w := reg.Items[it.Item].Weight
+		if w > 0 {
+			if fit := int(room / w); fit < it.Qty {
+				it.Qty, cut = fit, true
+			}
+			room -= w * float64(it.Qty)
+		}
+		if it.Qty > 0 {
+			out = append(out, it)
+		}
+	}
+	return out, cut
 }
 
 // StacksKg is the weight of a chest's or a cargo hold's stacks.

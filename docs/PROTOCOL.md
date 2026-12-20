@@ -188,7 +188,9 @@ Constants:
   the channel ×3, ONE unit per yield instead of the loot table's count,
   half the node's XP — except a node whose tool is `tool.drill.mk2`
   (copper), refused `no_tool`. A worn tool with `gather_mult` (the crude
-  drill, 1.5) multiplies its channel;
+  drill, 1.5) multiplies its channel. Loop defaults (2026-12-20): refused
+  `pinned` when one unit of the node's lightest yield would take the bag
+  past 1.5 × carry capacity (OVERLOADED is allowed, PINNED never);
   `0x0011` `gather_cancel` `{}` — ends the channel with nothing granted;
   from Phase 22 it cancels ANY channel, a craft included (the running
   unit's inputs are back in the bag by the reply);
@@ -253,8 +255,10 @@ Constants:
   second; `leveled: true` raises the banner);
   Phase 12: `0x000E` `gather_end` `{"node","reason","item","qty"}` (to the
   channelling player; `reason` is `done` — then `item`/`qty` are the yield —
-  or `moved` / `hit` / `died` / `cancel` / `depleted`, with `item`/`qty`
-  absent; `entity_id` is the player);
+  or `moved` / `hit` / `died` / `cancel` / `depleted` / `pinned`, with
+  `item`/`qty` absent; `entity_id` is the player. Loop defaults: a yield
+  lands only the units that keep the bag at or under the pinned weight —
+  `done` with the smaller `qty`, or `pinned` when none fit);
   Phase 22: `0x0012` `craft_end` `{"recipe","reason","item","qty"}` (to
   the crafting player, `entity_id` the player) — one per finished unit
   with `reason` `done` and `item`/`qty` what landed (a `craft_extra`
@@ -739,6 +743,10 @@ shapes:
   that loads a special ammo type carries `"ammo":"ammo.cell.ap"` (absent =
   its `ammo_item`). The weapon carries them through every move, store,
   bank, bag drop and restart; its weight includes theirs.
+  Loop defaults (2026-12-20): a weapon instance with shots or swings since
+  its last durability point carries `"uses":N` (absent = 0; 50 shots or
+  10 swings take a point). It is saved with the instance, so the count
+  survives a reconnect, a restart and a trade.
 
 A list of entries (`inventory`, `chest`, a machine's `in`/`out`, a drop's
 `drops`) is always a JSON array: an empty bag is `[]`, never `null`

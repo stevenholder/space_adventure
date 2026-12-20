@@ -1,5 +1,7 @@
 # Handoff — 2026-12-20
 
+**Rules for every agent are in the root `AGENTS.md`; the work queue is GitHub issues. This file is the state snapshot. Sections 6 and 8 below are kept for history: `AGENTS.md`, the issues and "State" at the end are current.**
+
 Work moves from the WSL box to another PC. This file is what a new Claude Code
 session needs to continue. Read it first, then `docs/ROADMAP.md` ("Phases
 29–36") and the tail of `docs/QA-STATUS.md` (every phase appended its evidence
@@ -163,42 +165,33 @@ Dev knobs (never set in kind/prod manifests): `SA_GUESTS=1`, `SA_START=item=qty,
 (`item@G=qty` for a grade), `SA_CARRY_KG`, `SA_TIME_SCALE` (0–1, compresses
 channels/respawns/machine units).
 
-## Final state (2026-12-20, at the push)
+## State (2026-12-20, evening, new box)
 
-Checks on the final merged tree, old box:
+The move is done: the new box runs the whole sweep, Docker (Postgres) and a kind cluster.
 
-- `go build`, `go vet`, `go test -count=1 ./...`: clean. `gen_recipes.py --check`: up to date (108 recipes).
-- `dotnet build`: 0 errors. `godot-gate`, `godot-test`, `godot-codec` (11), `godot-conformance` (incl. fold parity), `npm --prefix art test`, Godot `-selftest`: all PASS.
-- Full harness sweep `node test/run-all.mjs`: `run-all: 41/41 PASS`.
-- Postgres 18: t48/t49/t50/t51 passed there during their phases; not rerun on the very last tree. Rerun before any deploy.
+Checks on the tree of the Phase 27–33 pull request:
 
-Finished and merged on the branch: Phase 27 T3–T6 + arms passes 1–4, Phase 28,
-29, 30, 31, gap fixes, 33, 32, integration, playtest 1, loop polish 2 (partial).
+- `gofmt`, `go build`, `go vet`, `go test -count=1 ./...`: clean. `gen_recipes.py --check`: up to date (108 recipes).
+- `dotnet build`: 0 warnings, 0 errors. `godot-gate`, `godot-test`, `godot-codec`, `godot-conformance`, `npm --prefix art test`, Godot `-selftest`: all PASS.
+- `make harness`: `run-all: 41/41 PASS`.
+- `make test-pg` (Postgres 17 container): ok. Postgres 18: t48 and the gun-wear and upgrade tests passed there.
+- Upgrade from a database written by `main` (chests with uniques and skins, bench, dock, build site): PASS on Postgres 18 and SQLite; guarded by `TestUpgradeMainStructureRows` (issue #131).
+- kind: this tree deployed with `make up`; t3, t28, t47, t48, t49 pass against the cluster.
 
-### Unfinished — loop (from "Loop polish 2" in QA-STATUS)
+Done since the first handoff (evidence at the end of `docs/QA-STATUS.md`):
 
-- **Stage 3 of the new-player path is unproven in play**: place bench + chests + smelter, link, queue, craft an armor piece from the output. Rules and guidance are in; nobody has played it through the client. (The half-played character lived in `/tmp/sa-play2/play.db` on the old box — start a fresh one.)
-- Starter fight: 5 clean wins of 7 through the client; the 2 losses were driver faults (since fixed). Re-measure 5 of 5.
-- Found by playing, undecided (pick defaults, record them):
-  - drilling keeps landing ore past the "pinned" weight → a new player with no chest freezes; stop a gather at pinned or give an early pad chest;
-  - the blob herd respawns in 20 s on top of its loot and any dropped bag;
-  - hide comes only from blobs and the first crafted armor needs 6;
-  - gun wear is counted per connection, so a reconnect resets it (persist it);
-  - ammo cost vs the starter cull payout (about 48 of 120 CR).
-- Not shot on screen: two-client overlap / revive at 1.5 m and 2.3 m; clean downed screen; storyboards from one final build.
-- Stale comment in `server/internal/server/missions_test.go` `TestMissionCmdSurface`.
-- `t34`/`t37` (camp bots) were made deterministic in polish 2; if either flakes under load again, look there first.
+- Loop defaults: gather stops before PINNED; a herd does not respawn on a player; hide drops tuned; gun wear lives on the item; Pest control pays 200 CR. Played in the client: all hold.
+- Stage 3 of the new-player path played through the client by a new account with no `SA_START`: workbench, chests, smelter, linked queue, armor crafted and worn. Starter fight 5 clean wins of 5. Scripts in `test/playtest/`.
+- Mission payout shows at once; kill jobs say they pay on the spot; the sheet shows the character name.
+- t34 no longer drifts under load (flight paced by `ack_seq`).
+- Phase 34 spec written (`docs/ROADMAP.md`, C249–C260) with the approved faction identities from `docs/visual/FACTIONS.md`.
+- Shared workflow: `AGENTS.md`; issues #120–#137 (gameplay, close-out, ART fixes) and #138–#151 (VIS track, led by ChatGPT).
 
-### Unfinished — look (from "Arms pass 4" in QA-STATUS)
+Not done, and where it is tracked:
 
-- Colonist (`char.player`, `.f`) rifle support hand: ring + pinky curl under the belly (pinky 21–31 mm off the gun). Vanguard bodies are fine.
-- Third person: two-hander READY pose left wrist radial ~40° (limit 15); one-hand sword ready pose reads hunched.
-- Elbow volume when bent: not started (half-angle helper joint in `twist.py` → rebuild all bodies, armor, hair).
-- Underbarrel attachments sit at/behind the support hand's index edge; either move `socket.under` ~15 mm forward or hold a fitted grip.
-- First-person downed hands are hard to see under the red overlay; weapon reappears at 1/3 of the get-up.
-- Hip rifle is smaller than PlanetSide 2's by spec (span 0.33); the owner may want it bigger.
-
-### Local-only leftovers on the old box (safe to ignore)
-
-Agent worktrees under `.claude/worktrees/`, `/tmp/sa-*` scratch, a stray test
-server on :18097. Evidence sheets were copied to `~/sa-handoff/sheets/`.
+- Independent review of the Phase 27–33 pull request, then the owner's approval to merge. Merging deploys to production.
+- Owner's verdict on the arms pass 3 / 4, support hand, armor, gunsmith and playtest sheets (`~/sa-handoff/sheets/`, incl. `play3/`).
+- Phase 34 tasks: #120–#127. Phase 35 / 36 specs: #128, #129. Phases 27/28 close-out: #130.
+- Art fixes ART-01…05: #132–#136. Small loop items: #137.
+- Not proven: stage 3 in one sitting at scale 1; the stage 4 card lines; contact sheets from one build; a revive at exactly 2.0 m; an owned rover parking at an upgraded dock on join.
+- This box has no Blender yet (needed only to rebuild art from source).

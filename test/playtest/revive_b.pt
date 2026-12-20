@@ -1,0 +1,16 @@
+# Revive pair, client B (Rival, a fresh account): walk out of the safe zone, get downed, be revived
+note rival: out of the safe zone
+face npc.quartermaster
+turn 180
+leavesafe 5
+state
+signal rival_ready
+awaitdown 240
+wait 1.5
+shot rv_b_downed
+state
+awaitup 90
+wait 1
+shot rv_b_revived
+await nova_done 90
+quit

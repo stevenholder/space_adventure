@@ -142,10 +142,9 @@ func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee, uid int64) {
 	}
 	c.entity.LastSwingTick = tick + 1
 	s.broadcastAttack(c.entity.ID, 0)
-	// Phase 30: a blade loses 1 durability per SwingsPerWear swings.
-	if c.swingsMade++; c.swingsMade%sim.SwingsPerWear == 0 {
-		c.owe(uid, 1)
-	}
+	// Phase 30: a blade loses 1 durability per SwingsPerWear swings,
+	// counted on the instance (loop defaults).
+	c.use(uid, sim.SwingsPerWear)
 
 	pos := sim.Vec(c.entity.State.Pos)
 	up := terrain.Normalize(pos)

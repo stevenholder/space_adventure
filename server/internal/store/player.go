@@ -42,6 +42,11 @@ type Stack struct {
 	Mods *[]Stack `json:"mods,omitempty"`
 	Slot string   `json:"slot,omitempty"`
 	Ammo string   `json:"ammo,omitempty"`
+	// Uses (loop defaults, 2026-12-20) is a weapon instance's shots or
+	// swings since its last durability point (sim.UseUID): it rides the
+	// instance through the store, a reconnect, a restart and a trade, so a
+	// short session still wears the gun. Absent (0) in older saves.
+	Uses int `json:"uses,omitempty"`
 }
 
 // Fitted is the attachments fitted to st (nil when none).
@@ -111,7 +116,8 @@ func (st Stack) MarshalJSON() ([]byte, error) {
 		Mods    []Stack `json:"mods"`
 		Slot    string  `json:"slot,omitempty"` // Phase 32: a fitted attachment's slot
 		Ammo    string  `json:"ammo,omitempty"` // Phase 32: the ammo a weapon loads
-	}{st.Item, st.Qty, st.UID, st.Quality, st.Dur, st.DurMax, st.Maker, st.Skin, mods, st.Slot, st.Ammo})
+		Uses    int     `json:"uses,omitempty"` // loop defaults: shots/swings toward the next wear point
+	}{st.Item, st.Qty, st.UID, st.Quality, st.Dur, st.DurMax, st.Maker, st.Skin, mods, st.Slot, st.Ammo, st.Uses})
 }
 
 // Stacks is a list of stacks as it goes on the wire: a nil list (an empty

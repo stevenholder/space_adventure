@@ -42,6 +42,8 @@ namespace SpaceAdventure.Game.UI
             "full" => "already in full repair",
             "not_repairable" => "cannot be repaired",
             "too_heavy" => "too heavy for the hold",
+            // Loop defaults (2026-12-20): a gather stops short of PINNED.
+            "pinned" => "you can carry no more — unload into a chest or a rover hold",
             "queue_full" => "the queue is full",
             "output_full" => "the output is full — take some out",
             "no_job" => "that job is gone",
@@ -58,7 +60,7 @@ namespace SpaceAdventure.Game.UI
             "no_ammo" => "no ammunition left to load",
             "not_enough" => "you do not carry enough of it yet",
             "not_a_board" => "stand at a mission board (Dispatcher Oru, Quartermaster Vex)",
-            "not_a_fetch" => "nothing to hand in for that one",
+            "not_a_fetch" => "no hand-in: kill and scout jobs pay the moment they are done",
             "not_active" => "you have not taken that mission",
             "already_active" => "you already have that one",
             "not_shareable" => "that cannot be shared",

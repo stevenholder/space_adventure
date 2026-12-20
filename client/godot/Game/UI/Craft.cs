@@ -127,6 +127,26 @@ namespace SpaceAdventure.Game.UI
         public static string Seconds(double s) => s > 0 ? s.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " s" : "";
 
         /// <summary>The input line: "2/4 Iron Ingot · 0/2 Parts" (have/need).</summary>
+        /// <summary>
+        /// Stage 3 playthrough: a hand-crafted Workbench (25 kg) at the relay
+        /// left a new player PINNED 110 m from home. A row whose output would
+        /// take the bag past capacity says so before CRAFT: overloaded, or
+        /// pinned (over 1.5 × capacity, server sim.OverloadAt) with the hint
+        /// to make it where it will stand. "" when the output is light or fits.
+        /// </summary>
+        public static string WeightNote(Defs defs, RecipeDef r, int qty, double kgNow, double cap)
+        {
+            if (defs == null || r?.Output == null || cap <= 0) return "";
+            double outKg = (defs.Item(r.Output.Item)?.Weight ?? 0) * Math.Max(1, r.Output.Qty) * Math.Max(1, qty);
+            if (outKg < 5) return "";
+            double inKg = 0;
+            foreach (ItemQtyDef i in r.Inputs ?? new List<ItemQtyDef>()) inKg += (defs.Item(i.Item)?.Weight ?? 0) * i.Qty * Math.Max(1, qty);
+            double after = kgNow - inKg + outKg;
+            if (after > cap * 1.5) return $"{outKg:0} kg: you would be PINNED ({after:0}/{cap * 1.5:0} kg)  ·  make it where you will place it";
+            if (after > cap) return $"{outKg:0} kg: you would be overloaded ({after:0}/{cap:0} kg)";
+            return "";
+        }
+
         public static string InputLine(Defs defs, Verdict v)
         {
             var sb = new StringBuilder();
@@ -493,8 +513,9 @@ namespace SpaceAdventure.Game.UI
                 Color rarity = Styles.Rarity(defs.ItemRarity(output));
                 string title = outQty > 1 ? $"{r.Name}  ×{outQty}" : r.Name;
                 bool live = v.Ok && here;
+                string heavy = live ? CraftRules.WeightNote(defs, r, Qty, _character.Gear?.Kg ?? 0, _character.Gear?.Cap ?? 40) : "";
                 PanelContainer card = Styles.Card(live ? rarity : Styles.Dust, slot, title, live ? rarity : Styles.Dust,
-                    CraftRules.InputLine(defs, v) + $"  ·  {CraftRules.TierOf(r)}", meta, tree, act);
+                    CraftRules.InputLine(defs, v) + $"  ·  {CraftRules.TierOf(r)}" + (heavy != "" ? "  ·  " + heavy.ToUpperInvariant() : ""), meta, tree, act);
                 if (!live) card.Modulate = new Color(1, 1, 1, 0.72f);
                 list.AddChild(card);
             }

@@ -1,0 +1,27 @@
+# Stage 2b: recover the bag dropped at the blob herd (the s2 driver bought 1 cell and ran dry)
+note stage 2b: buy cells, recover the bag
+state
+goto npc.quartermaster 2.4
+e
+buy ammo.cell 40
+close
+state
+goto bag 20
+shot s2b_01_bagseen
+fight 60 mob.blob.green_blob 45
+goto bag 2.2
+open bag
+shot s2b_02_bag
+takeall
+close
+loot 30
+state
+fight 60 mob.blob.green_blob 45
+loot 30
+state
+goto npc.quartermaster 2.4
+craft recipe.mat.leather 3
+waitchannel
+state
+shot s2b_03_home
+quit

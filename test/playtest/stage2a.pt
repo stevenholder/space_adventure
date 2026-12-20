@@ -1,0 +1,58 @@
+# Stage 2 lead-in: drill, forge, Pocket Pulser, Pest control (same character, next session)
+note stage 2 start
+state
+goto node:wreck 2.4
+gather 10 wreck
+craft recipe.tool.drill.crude 1
+waitchannel
+equip tool.drill.crude
+gather 10 wreck
+state
+goto npc.quartermaster 2.4
+journalkey
+maccept mission.first_scrap
+mturnin mission.first_scrap
+close
+e
+buy weapon.sidearm 1
+buy ammo.cell 1
+state
+shot s2_01_pulser
+close
+equip weapon.sidearm
+gather 5 ore.iron
+gather 5 carbon
+goto npc.forge 2.4
+e
+craft recipe.mat.ingot.iron 5
+waitchannel 60
+craft recipe.mat.steel 2
+waitchannel 60
+shot s2_02_forge
+close
+state
+goto npc.quartermaster 2.4
+journalkey
+maccept mission.cull.wild
+close
+note Pest control: walk east to the blobs
+goto mob.blob.green_blob 25
+shot s2_03_blobs
+fight 60 mob.blob.green_blob 45
+shot s2_04_fight
+loot 30
+state
+wait 3
+goto mob.blob.green_blob 25
+fight 60 mob.blob.green_blob 45
+loot 30
+state
+goto npc.quartermaster 2.4
+journalkey
+mturnin mission.cull.wild
+close
+craft recipe.mat.leather 3
+waitchannel
+state
+shot s2_05_back
+quit

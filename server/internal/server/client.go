@@ -152,8 +152,10 @@ type client struct {
 	// player is channelling, and the tick their aggressor flag runs out.
 	down           downChannel
 	aggressorUntil uint32
-	shotsFired     int
-	swingsMade     int
+	// usesPending: shots and swings owed to weapon instances' Uses (loop
+	// defaults: the count lives on the instance, sim.UseUID), paid by the
+	// gear sweep like wearPending.
+	usesPending []sim.Use
 	// damageMult scales resolved shot damage (Marksmanship); lootExtra is
 	// the extra-roll chance on a kill's loot table (Scavenging), and
 	// lootExtraPOI the same inside a discovered POI (the Recon synergy).

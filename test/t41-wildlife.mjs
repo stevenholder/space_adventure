@@ -17,7 +17,10 @@
  *        `hit` lands on us; shoot one to its `death`; a drop from
  *        loot.wild.small appears within 3 m of where it fell; within 25 s
  *        (npc_respawn 20 s) the same id is alive at full health within
- *        1.5 m of its join position;
+ *        1.5 m of its join position — the bot walks back toward spawn,
+ *        out of the herd's aggro radius, because a herd member does not
+ *        respawn while a living player stands within it (loop defaults
+ *        2026-12-20);
  *   C146 a camp grunt over the same 30 s window moves < 0.01 m.
  *
  * Posts. The wire does not carry an NPC's post, so the harness composes it
@@ -366,7 +369,9 @@ if (!reached) {
     let seenAt = 0, seenPos = null
     const respHook = (now) => { if (!seenAt && ents.get(victim).health > 0 && !(ents.get(victim).flags & 0x04)) { seenAt = now; seenPos = [...ents.get(victim).pos]; respawn = { health: ents.get(victim).health } } }
     snapHooks.add(respHook)
-    // walk back toward spawn so the respawned herd has nobody to chase
+    // walk back toward spawn: the respawn waits until nobody living is
+    // within the herd's aggro radius of its post (loop defaults), and the
+    // respawned herd then has nobody to chase
     const respT0 = Date.now()
     while (!seenAt && Date.now() - deathAt < 25000) {
       ws.send(input(0, 1, tangent(sub([0, R, 0], me()), myUp()), 0x0001, seq++)); await sleep(50)

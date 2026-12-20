@@ -344,6 +344,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	// placement; the audit guarantees a combat archetype, so CombatStateFor
 	// always returns a post.
 	wanderOf := map[uint32]float64{}
+	herdOf := map[uint32]bool{} // loop defaults: a herd member holds its respawn while its post is occupied
 	for _, h := range reg.Herds {
 		arch := reg.NPCs[h.Def]
 		for _, p := range defs.ComposeHerd(h, radiusFn) {
@@ -364,6 +365,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 			world.Add(ent)
 			worldEnts = append(worldEnts, ent)
 			wanderOf[worldID] = h.Wander
+			herdOf[worldID] = true
 		}
 	}
 
@@ -394,6 +396,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 		}
 		if n := newNPCAI(e, reg.NPCs[e.Def]); n != nil {
 			n.wander = wanderOf[e.ID] // 0 for every zone NPC
+			n.herd = herdOf[e.ID]
 			s.npcAI = append(s.npcAI, n)
 		}
 	}
@@ -1233,6 +1236,10 @@ func (s *Server) leave(c *client) {
 	// the bag drops (no escaping an execute by quitting).
 	pos := [3]float64(c.entity.State.Pos)
 	quitDowned := c.vitals.Downed() && !s.safeAt(pos)
+	// Loop defaults: wear and weapon uses not yet swept go in the final
+	// save, so a quick disconnect keeps the shots it fired.
+	wear, uses := c.wearPending, c.usesPending
+	c.wearPending, c.usesPending = nil, nil
 	s.removeFromParty(c) // roster updates reach the survivors (GDD, Phase 10)
 	delete(s.clients, id)
 	s.history.Forget(id)
@@ -1244,6 +1251,16 @@ func (s *Server) leave(c *client) {
 	s.bountyClientGone(c)
 
 	if c.ident != nil {
+		if len(wear) > 0 || len(uses) > 0 {
+			c.ident.Mutate(func(p *store.Player) {
+				for _, w := range wear {
+					sim.WearUID(p, w.UID, w.Amount)
+				}
+				for _, u := range uses {
+					sim.UseUID(p, u.UID, u.N, u.Per)
+				}
+			})
+		}
 		if owed != nil {
 			// A craft cut short by the disconnect is in the final save.
 			c.ident.Mutate(func(p *store.Player) { sim.ReturnStacks(p, owed, s.reg) })
@@ -1753,10 +1770,9 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		Protect:       s.protectEnt,
 		Bodies:        s.pvpBodies(c), // Phase 31: players, where PvP is on
 	}
-	// Phase 30: a gun loses 1 durability per ShotsPerWear shots fired.
-	if c.shotsFired++; c.shotsFired%sim.ShotsPerWear == 0 {
-		c.owe(snap.Equipped[slotPrimary].UID, 1)
-	}
+	// Phase 30: a gun loses 1 durability per ShotsPerWear shots fired,
+	// counted on the instance (loop defaults: it survives a reconnect).
+	c.use(snap.Equipped[slotPrimary].UID, sim.ShotsPerWear)
 	ray, hit, found := sim.ResolveShot(s.world, s.history, shot, wp, s.entityDef, s.rng)
 
 	// Broadcast the ray the SERVER resolved — its rewound origin and its

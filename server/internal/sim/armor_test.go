@@ -272,3 +272,24 @@ func TestLoadMovement(t *testing.T) {
 		t.Fatalf("pinned moved at %v", v)
 	}
 }
+
+// Loop defaults (2026-12-20): UseUID keeps the shots toward the next wear
+// point on the instance and pays one durability point per `per` of them.
+func TestUseUIDCountsOnTheInstance(t *testing.T) {
+	gun := store.Stack{Item: "weapon.pulse", Qty: 1, UID: 5, Dur: 100, DurMax: 100}
+	p := &store.Player{Inventory: []store.Stack{gun}, Equipped: map[string]store.Stack{"primary": gun}}
+	if !UseUID(p, 5, 49, ShotsPerWear) || p.Inventory[0].Dur != 100 || p.Inventory[0].Uses != 49 {
+		t.Fatalf("49 shots: %+v", p.Inventory[0])
+	}
+	UseUID(p, 5, 1, ShotsPerWear)
+	if p.Inventory[0].Dur != 99 || p.Inventory[0].Uses != 0 || p.Equipped["primary"].Dur != 99 {
+		t.Fatalf("the 50th shot: %+v worn %+v", p.Inventory[0], p.Equipped["primary"])
+	}
+	UseUID(p, 5, 120, ShotsPerWear)
+	if p.Inventory[0].Dur != 97 || p.Inventory[0].Uses != 20 || p.Equipped["primary"].Uses != 20 {
+		t.Fatalf("120 more: %+v", p.Inventory[0])
+	}
+	if UseUID(p, 6, 1, ShotsPerWear) {
+		t.Fatal("an absent uid was used")
+	}
+}

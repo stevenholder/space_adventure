@@ -45,7 +45,7 @@ func (s *Server) gearDueLocked() []*client {
 		if c.ident == nil {
 			continue
 		}
-		if !c.gearSent || c.ident.gen.Load() != c.gearGen || len(c.wearPending) > 0 || c.deathWear {
+		if !c.gearSent || c.ident.gen.Load() != c.gearGen || len(c.wearPending) > 0 || len(c.usesPending) > 0 || c.deathWear {
 			due = append(due, c)
 		}
 	}
@@ -58,13 +58,18 @@ func (s *Server) drainGear(due []*client) {
 		s.mu.Lock()
 		wear := c.wearPending
 		c.wearPending = nil
+		uses := c.usesPending
+		c.usesPending = nil
 		death := c.deathWear
 		c.deathWear = false
 		s.mu.Unlock()
-		if len(wear) > 0 || death {
+		if len(wear) > 0 || len(uses) > 0 || death {
 			c.ident.Mutate(func(p *store.Player) {
 				for _, w := range wear {
 					sim.WearUID(p, w.UID, w.Amount)
+				}
+				for _, u := range uses {
+					sim.UseUID(p, u.UID, u.N, u.Per)
 				}
 				if death {
 					sim.DeathWearAll(p)
@@ -180,6 +185,19 @@ func (s *Server) npcStrike(arch defs.NPC, dmg int, ranged bool) sim.Strike {
 		st.Pen = arch.Pen
 	}
 	return st
+}
+
+// use queues one shot or swing on instance uid for the sweep, merged with
+// the last queued use of the same instance. Under s.mu.
+func (c *client) use(uid int64, per int) {
+	if uid == 0 || per <= 0 {
+		return
+	}
+	if n := len(c.usesPending); n > 0 && c.usesPending[n-1].UID == uid && c.usesPending[n-1].Per == per {
+		c.usesPending[n-1].N++
+		return
+	}
+	c.usesPending = append(c.usesPending, sim.Use{UID: uid, N: 1, Per: per})
 }
 
 // owe queues wear on instance uid for the sweep. Under s.mu.

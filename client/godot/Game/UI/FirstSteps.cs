@@ -11,6 +11,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using SpaceAdventure.Net;
 
 namespace SpaceAdventure.Game.UI
 {
@@ -81,10 +82,10 @@ namespace SpaceAdventure.Game.UI
                 }),
                 new Stage("STAGE 3 OF 4  ·  A BASE THAT WORKS", new List<Step>
                 {
-                    new Step($"Build a Workbench ({key("bags")}, CRAFT; frame + panel from the relay bench) and place it", c[0]),
+                    new Step($"Workbench: make a frame + panel at the relay bench, carry them home, craft it there ({key("bags")}, CRAFT; 25 kg) and place it", c[0]),
                     new Step("Make a Chest at your bench and place it beside it", c[1]),
                     new Step($"Haul: fill the spawn rover's shared hold (hold {key("interact")}), drive home, unload into your chest", c[2]),
-                    new Step("Make a Smelter (Construction 2 + a machine core) and place it", c[3]),
+                    new Step("Make a Smelter (Construction 2 + a machine core) and place it within 6 m of two chests", c[3]),
                     new Step("Link a chest in and a chest out, queue ingots, walk away", c[4]),
                     new Step("Craft an armor piece from its ingots (Scout Gloves: plating + padding)", c[5]),
                 }),
@@ -105,6 +106,18 @@ namespace SpaceAdventure.Game.UI
 
         /// <summary>The first line not done; -1 when all are.</summary>
         public static int Current(List<Step> steps) => steps.FindIndex(s => !s.Done);
+
+        /// <summary>
+        /// An armor piece this character made, in the bag OR worn. Playtest 2026-12-20:
+        /// wearing the crafted Scout Boots unticked stage 3's last line, because only the bag was read.
+        /// </summary>
+        public static bool MadeArmor(IEnumerable<ItemStack> bag, IEnumerable<ItemStack> worn, Func<string, ItemDef> def, string me)
+        {
+            foreach (var stacks in new[] { bag, worn })
+                foreach (ItemStack st in stacks ?? Array.Empty<ItemStack>())
+                    if (st != null && st.IsInstance && st.maker != "" && st.maker == me && def(st.item)?.Armor != null) return true;
+            return false;
+        }
 
         /// <summary>A repair costs 3 % of max for good: an instance whose max is under its quality's full max was repaired.</summary>
         public static bool WasRepaired(int durMaxDef, int quality, int durMax) =>

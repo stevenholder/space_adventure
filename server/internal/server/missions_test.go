@@ -108,7 +108,11 @@ func TestMissionCmdSurface(t *testing.T) {
 	qm := a.findSpawnByDef(t, "npc.quartermaster")
 	walkToNPC(t, a, qm)
 
-	// The quartermaster is a STARTER board: cull and scout.outpost only.
+	// The quartermaster is a STARTER board: it lists only the starter
+	// missions (mission.first_scrap, mission.cull.wild,
+	// mission.scout.outpost). An accept is checked against any board in
+	// range, not against the list, so the board-only mission.cull below is
+	// still accepted standing here.
 	r := a.cmdOK(t, 1, protocol.OpMissionList, fmt.Sprintf(`{"npc":%d}`, qm))
 	var list struct {
 		Offers []struct {
@@ -150,8 +154,10 @@ func TestMissionCmdSurface(t *testing.T) {
 		Reason string `json:"reason"`
 	}
 	json.Unmarshal(r.Data, &why)
-	// A fresh player starts with 120 cells — enough for the 30-cell fetch —
-	// so this turn-in SUCCEEDS and pays; the mission is then inactive.
+	// A fresh character starts with an empty bag (Phase 22), so on this
+	// bare server the turn-in is refused not_enough. With a seeded start
+	// (SA_START cells, as kind runs) it would succeed and pay instead; both
+	// outcomes are checked.
 	if r.Status == protocol.StatusOK {
 		ev := a.event(t, protocol.EventMissionComplete)
 		var done struct {

@@ -345,6 +345,14 @@ namespace SpaceAdventure.Game.UI
                     Control buy = canAfford && !soldOut
                         ? Styles.Button("BUY", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin)); Rebuild(); })
                         : Styles.Display_("—", 12, Styles.Dust);
+                    int bulk = Interaction.BulkQty(defs.Item(e.item)?.StackMax ?? 1, price, credits, e.daily, _interact.DailyLeftFor(e));
+                    if (bulk > 0 && !soldOut)
+                    {
+                        var both = Styles.Column(2);
+                        both.AddChild(buy);
+                        both.AddChild(Styles.Button($"×{bulk}", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin, bulk)); Rebuild(); }));
+                        buy = both;
+                    }
                     var priceLab = Styles.Display_($"{price} cr", 13, canAfford ? Styles.Amber : Styles.Dust);
                     priceLab.CustomMinimumSize = new Vector2(96, 0);
                     priceLab.HorizontalAlignment = HorizontalAlignment.Right;

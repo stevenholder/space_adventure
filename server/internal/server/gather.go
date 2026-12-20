@@ -72,6 +72,22 @@ func timeScale(reg *defs.Registry) float64 {
 	return 1
 }
 
+// gatherUnpinned reports whether one unit of the node table's lightest
+// entry still keeps p at or under the pinned weight (loop defaults,
+// 2026-12-20): a gather may make a body OVERLOADED, never PINNED.
+func gatherUnpinned(reg *defs.Registry, p *store.Player, table string) bool {
+	entries := reg.Loot[table]
+	if len(entries) == 0 {
+		return true
+	}
+	lightest := math.Inf(1)
+	for _, e := range entries {
+		lightest = min(lightest, reg.Items[e.Item].Weight)
+	}
+	carry := sim.CarryOf(reg, p, skillLevel(p, "athletics"))
+	return lightest <= carry.PinnedRoom()+1e-9
+}
+
 // startGather begins c's channel on node for ticks. False when any channel
 // is already running (`busy`). Under s.mu.
 func (s *Server) startGather(c *client, node uint32, ticks int, hand bool) bool {
@@ -224,15 +240,22 @@ func (s *Server) stepGathers() []yield {
 func (s *Server) drainYields(due []yield) {
 	for _, y := range due {
 		var got defs.ItemQty
+		pinned := false
 		y.c.ident.Mutate(func(p *store.Player) {
-			for _, it := range y.items {
+			// Loop defaults (2026-12-20): land only the units that keep
+			// the body off the pinned line; the rest stay in the ground.
+			items, _ := sim.FitUnpinned(s.reg, sim.CarryOf(s.reg, p, skillLevel(p, "athletics")), y.items)
+			pinned = len(items) == 0 && len(y.items) > 0
+			for _, it := range items {
 				if sim.Grant(p, s.reg, it, "", sim.BaseQuality) == nil {
 					got = it // one entry per node table today; the last lands in the event
 				}
 			}
 		})
 		s.mu.Lock()
-		if y.c.gather.node == y.node {
+		if y.c.gather.node == y.node && pinned {
+			s.endGather(y.c, sim.ReasonPinned, "", 0) // nothing landed: no XP
+		} else if y.c.gather.node == y.node {
 			xp := y.def.XP
 			if y.hand {
 				xp /= 2

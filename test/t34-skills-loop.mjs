@@ -100,8 +100,16 @@ const OP_SKILLS = 0x000e, EV_SKILL_XP = 0x000d
 function connect (name, token) {
   const ws = new WebSocket(process.env.SA_SERVER_URL ?? 'ws://127.0.0.1:18080/ws')
   ws.binaryType = 'arraybuffer'
-  const c = { ws, id: 0, ents: new Map(), spawns: new Map(), results: [], events: [], seats: [], xp: [], seq: 1, colliders: [] }
+  const c = { ws, id: 0, ents: new Map(), spawns: new Map(), results: [], events: [], seats: [], xp: [], seq: 1, ack: 0, colliders: [], hitBy: new Set() }
   ws.addEventListener('open', () => ws.send(hello(name, token)))
+  // PROTOCOL heartbeat: the server drops a connection silent for 10 s, and
+  // the waits after a short fight (marksmanship, loot, scavenging, the last
+  // flush) add up to 11 s of silence — that was the sweep's 1006.
+  const beat = setInterval(() => {
+    if (ws.readyState !== 1) return
+    const b = u8(4); new DataView(b.buffer).setUint32(0, Date.now() >>> 0, true); ws.send(frame(0x0008, b))
+  }, 2000)
+  ws.addEventListener('close', () => clearInterval(beat))
   // A dropped connection freezes every reading below (the last snapshot
   // stays "alive"); say so, with the act it happened in.
   ws.addEventListener('close', (ev) => { if (!c.closing) console.log(`[diag] connection closed by the server: code ${ev.code} ${ev.reason || ''} during ${act}`) })
@@ -113,6 +121,7 @@ function connect (name, token) {
     else if (t === 0x0005) c.spawns.set(pv.getUint32(0, true), { type: pv.getUint16(4, true), def: dec.decode(p.subarray(10)), at: Date.now() })
     else if (t === 0x0006) c.spawns.delete(pv.getUint32(0, true))
     else if (t === 0x0004) {
+      c.ack = pv.getUint16(4, true) // the input seq this tick executed
       const n = pv.getUint16(6, true)
       for (let i = 0; i < n; i++) {
         const o = 8 + i * 54
@@ -132,6 +141,13 @@ function connect (name, token) {
         const hv = new DataView(ev.data, 2 + 10)
         e.shooter = hv.getUint32(0, true)
         e.damage = hv.getUint16(16, true)
+      }
+      // Who is hurting us, once per shooter per act (a downing outside the
+      // camp is otherwise a mystery in a sweep log).
+      if (e.ev === 3 && e.id === c.id && c.id && !c.hitBy.has(`${act}/${e.shooter}`)) {
+        c.hitBy.add(`${act}/${e.shooter}`)
+        const sp = c.ents.get(e.shooter)?.pos, mp = c.ents.get(c.id)?.pos
+        console.log(`[diag] hit by ${e.shooter} (${c.spawns.get(e.shooter)?.def ?? '?'}) during ${act}, ${e.damage} dmg, ${sp && mp ? Math.hypot(sp[0] - mp[0], sp[1] - mp[1], sp[2] - mp[2]).toFixed(1) + ' m' : '?'}, health ${c.ents.get(c.id)?.health}`)
       }
       if ((e.ev === 4 || e.ev === 0x15) && e.id === c.id && c.id) console.log(`[diag] ${e.ev === 4 ? 'death' : 'downed'} event for us during ${act}, health ${c.ents.get(c.id)?.health}`)
       if (e.ev === EV_SKILL_XP) {
@@ -252,14 +268,33 @@ check('the owned ship (SA_START ship.v1=1) is on the pad', !!shipId, `id ${shipI
 const ship = () => c.ents.get(shipId)
 await wait(() => ship())
 await walkTo(() => ship().pos, 5, 30000)
+// The pilot seat flies whatever input the server is HOLDING until the
+// script's first one arrives, and the walker's last one reads as roll 1 and
+// a yaw/pitch from its look vector for those ticks (how many depends on the
+// round trip). Park a neutral input first, acknowledged, so they fly nothing.
+const neutralSeq = c.seq & 0xffff
+c.ws.send(input([0, 0, 0, 0, 1], 0, c.seq++)) // look v[4]: as a ship input, yaw = pitch = 0
+await wait(() => c.ack === neutralSeq, 2000)
 c.ws.send(board(shipId, 1))
 let seat = await nextSeat()
 check('pilot seat granted', seat?.result === SEAT.GRANTED, `result ${seat?.result}`)
 const flyFrom = ship().pos.slice()
 let apex = 0
+// The script is one input per TICK (t25 replays it offline tick by tick),
+// so it is paced by the server's ack_seq, not by a 50 ms wall-clock sleep:
+// the server pops one queued input per tick and HOLDS the last one when the
+// queue is empty, so a loaded box whose timers ran late flew some inputs
+// twice and landed somewhere else — 134 m from the pad alone, 164 m in a
+// 4-lane sweep, and at 53 ms a sleep it never landed and came down 750 m
+// away beside the imp herd, which downed it on the walk back to the rover
+// (QA-STATUS "t34 under load"). Two inputs stay queued ahead of the tick
+// (the server's inputBacklog sheds a third), so each executes exactly once.
+let lastFlown = -1
 for (const s of script) {
+  const t0 = Date.now()
+  while (lastFlown >= 0 && ((lastFlown - c.ack) & 0xffff) >= 2 && Date.now() - t0 < 2000) await sleep(4)
+  lastFlown = c.seq & 0xffff
   c.ws.send(input([s.thrust, s.roll, s.yaw_rate, s.pitch_rate, 0], s.boost ? 0x0004 : 0, c.seq++, 1))
-  await sleep(50)
   apex = Math.max(apex, Math.hypot(...ship().pos) - sampleRadius(field, norm(ship().pos)))
 }
 const landed = await wait(() => (ship().flags & 0x01) && Math.hypot(...ship().vel) < 0.05, 8000)
@@ -384,7 +419,10 @@ act = 'fight'
 const lootBefore = new Set([...c.spawns].filter(([, v]) => v.type === 6).map(([id]) => id))
 const aimAt = (id) => norm(sub(chestOf(id), myEye()))
 // Out of the fight: died (an old server) or, Phase 31, downed (flag 0x20).
-const dead = () => c.events.some((e) => e.ev === 4 && e.id === c.id) || ((c.ents.get(c.id)?.flags ?? 0) & 0x20) !== 0
+// Only a death SINCE the fight began counts: one earlier in the run (a
+// respawned body that walked back in at full health) is not this fight's.
+const fightEv0 = c.events.length
+const dead = () => c.events.slice(fightEv0).some((e) => e.ev === 4 && e.id === c.id) || ((c.ents.get(c.id)?.flags ?? 0) & 0x20) !== 0
 // The magazine is data; a fight that outlasts it reloads (a timed channel
 // since Phase 32: shots inside it are dropped, so none are sent).
 const pulse = JSON.parse(readFileSync(new URL('../server/data/items.json', import.meta.url), 'utf8')).items.find((i) => i.id === 'weapon.pulse').weapon

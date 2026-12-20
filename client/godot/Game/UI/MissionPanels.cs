@@ -43,6 +43,20 @@ namespace SpaceAdventure.Game.UI
             offer != null && offer.type == "fetch" && !string.IsNullOrEmpty(offer.item) && carried != null
                 ? Math.Min(carried(offer.item), offer.count) : serverCount;
 
+        /// <summary>
+        /// A board card's second line. Playtest 2026-12-20: a kill job paid
+        /// at the last kill and came straight back on the board with no sign
+        /// of it, so walking to the giver to hand it in looked broken. Kill
+        /// and scout jobs say they pay on the spot; one already done says so.
+        /// </summary>
+        public static string BoardSub(MissionRow o, MissionStateRow st)
+        {
+            string line = (string.IsNullOrEmpty(o.text) ? "" : o.text + "  ·  ") + $"{o.reward} cr";
+            if (o.type is "kill" or "scout") line += "  ·  paid on the spot, no hand-in";
+            if (st != null && st.done > 0) line += st.done == 1 ? "  ·  done, paid" : $"  ·  done ×{st.done}, paid";
+            return line;
+        }
+
         private static Color TypeColor(string type) => type switch
         {
             "kill" => Styles.Danger, "bounty" => Styles.Amber, "scout" => Styles.Shield, "fetch" => Styles.Good, _ => Styles.Dust,
@@ -122,7 +136,7 @@ namespace SpaceAdventure.Game.UI
                     if (active || o.type == "bounty") continue;
                     string mid = o.id;
                     body.AddChild(Styles.Card(TypeColor(o.type), Styles.Tile(TypeGlyph(o.type), TypeColor(o.type)), o.name, Styles.Cream,
-                        (string.IsNullOrEmpty(o.text) ? "" : o.text + "  ·  ") + $"{o.reward} cr",
+                        BoardSub(o, st),
                         Styles.Button("ACCEPT", false, () =>
                         {
                             _log.OnAcceptSent(mid);

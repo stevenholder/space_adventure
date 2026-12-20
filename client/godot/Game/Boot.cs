@@ -1230,6 +1230,7 @@ namespace SpaceAdventure.Game
             _chatView = new ChatView(_ui.Root, SendChat) { Closed = () => _chat.Open = false };
             _bagsView = new BackpackView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b), _interact, _skills);
             _sheetView = new CharacterView(_ui.Root, _character, _skills, _icons, _assets, NextCmdSeq, b => _net.Send(b));
+            _sheetView.SelfLabel = () => _views.LabelOf(_net.EntityId);
             _promptView = new PromptView(_ui.Root);
             _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
             _journalView.Carried = _character.Count;
@@ -2073,6 +2074,8 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.MissionComplete:
                             _missionLog.OnComplete(WireReader.Utf8.GetString(ev.Data));
+                            // The event carries the reward, not the total: ask for the wallet now.
+                            if (_missionLog.TakeWalletStale()) _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
                             if (_journalView.Open) _journalView.Rebuild();
                             break;
                         case EventId.PriorityOffer:
@@ -2452,10 +2455,11 @@ namespace SpaceAdventure.Game
             _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt);
 
             double now = Clock.Now;
+            string payout = null;
             if (_missionLog.PriorityMission != null && now < _missionLog.PriorityUntil)
                 _hudView.SetBanner($"PRIORITY: warlord sighted at {_missionLog.PriorityPoi?.ToUpperInvariant()} — open the journal (J)", true);
-            else if (now - _missionLog.LastCompletedAt < 5)
-                _hudView.SetBanner($"MISSION COMPLETE  +{_missionLog.LastCompletedCredits} CR", false);
+            else if ((payout = _missionLog.PayoutBanner((float)now)) != null)
+                _hudView.SetBanner(payout, false);
             else if (now - _missionLog.LastSharedAt < 6)
                 _hudView.SetBanner($"{_missionLog.LastSharedBy} shared \"{_missionLog.LastSharedName}\" — J for the journal", false);
             else if (_partyState.PendingFrom != 0 && now - _partyState.PendingAt < 10)
@@ -3071,6 +3075,7 @@ namespace SpaceAdventure.Game
             "cancel" => "cancelled",
             "missing_materials" => "out of materials",
             "no_space" => "no room in the bag",
+            "pinned" => UI.Refusals.Text("pinned"),
             "disconnect" => "",
             _ => (reason ?? "").Replace('_', ' '),
         };

@@ -491,6 +491,18 @@ namespace SpaceAdventure.Game.UI
 
         private readonly AssetRegistry _assets;
 
+        /// <summary>Our own entity's name as the server labels it (Boot sets it).</summary>
+        public Func<string> SelfLabel;
+
+        /// <summary>
+        /// Playtest 2026-12-20: a token join skips the select, so the chosen
+        /// name was empty and the sheet fell back to the HOST name
+        /// ("STEVEN-LEGINO"). The server's label for us wins, then the row
+        /// picked in the select; never the machine's name.
+        /// </summary>
+        public static string SheetName(string serverLabel, string chosen) =>
+            !string.IsNullOrWhiteSpace(serverLabel) ? serverLabel : !string.IsNullOrWhiteSpace(chosen) ? chosen : "you";
+
         private ItemSlot Slot(string name)
         {
             var s = new ItemSlot { SlotName = name, Defs = _character.Defs, Icons = _icons };
@@ -565,7 +577,7 @@ namespace SpaceAdventure.Game.UI
             top.AddChild(SlotColumn(LeftSlots));
             var centre = Styles.Column(4);
             centre.AddChild(_doll.View);
-            var nameLab = Styles.Display_(_character.Name != "" ? _character.Name : System.Environment.MachineName ?? "you", 14, Styles.Cream);
+            var nameLab = Styles.Display_(SheetName(SelfLabel?.Invoke(), _character.Name), 14, Styles.Cream);
             nameLab.HorizontalAlignment = HorizontalAlignment.Center;
             centre.AddChild(nameLab);
             top.AddChild(centre);

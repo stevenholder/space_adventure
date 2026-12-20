@@ -190,8 +190,8 @@ func TestRefineryNodesAndLootReferenceKnownIDs(t *testing.T) {
 		}
 		t.Errorf("loot %s: no %s ×%d at %v", table, item, qty, chance)
 	}
-	has("loot.wild.small", "mat.hide", 2, 0.6)
-	has("loot.wild.big", "mat.hide", 2, 1.0)
+	has("loot.wild.small", "mat.hide", 2, 0.75) // loop defaults 2026-12-20 (was 0.6)
+	has("loot.wild.big", "mat.hide", 4, 1.0)    // loop defaults 2026-12-20 (was 2)
 	has("loot.wild.mech", "mat.wiring", 2, 0.3)
 	has("loot.wild.mech", "mat.core", 1, 0.03)
 	for _, tb := range []string{"loot.grunt", "loot.gunner", "loot.warlord"} {

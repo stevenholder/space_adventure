@@ -60,6 +60,8 @@ namespace SpaceAdventure.Game
         public System.Collections.Generic.List<ItemStack> mods;
         public string slot = "";
         public string ammo = "";
+        /// <summary>Loop defaults (2026-12-20): a weapon's shots or swings since its last durability point (50 shots / 10 swings a point); kept on the instance by the server, absent = 0.</summary>
+        public int uses;
 
         /// <summary>One unique item, not a stack.</summary>
         [JsonIgnore] public bool IsInstance => uid != 0;
@@ -158,15 +160,15 @@ namespace SpaceAdventure.Game
                 $"{{\"npc\":{_shopNpc},\"item\":\"{st.item}\",\"qty\":{qty}{grade}}}");
         }
 
-        /// <summary>Buys one; Phase 29: a stock row's skin buys the base item in that look.</summary>
-        public byte[] BuyCmd(ushort seq, string item, int price, string skin = "")
+        /// <summary>Buys qty (default one); Phase 29: a stock row's skin buys the base item in that look.</summary>
+        public byte[] BuyCmd(ushort seq, string item, int price, string skin = "", int qty = 1)
         {
             _lastBought = item;
             _lastSkin = skin ?? "";
             _status = "buying...";
             string sk = string.IsNullOrEmpty(skin) ? "" : $",\"skin\":\"{skin}\"";
             return Encode.Cmd(seq, Op.ShopBuy,
-                $"{{\"npc\":{_shopNpc},\"item\":\"{item}\",\"qty\":1{sk}}}");
+                $"{{\"npc\":{_shopNpc},\"item\":\"{item}\",\"qty\":{Math.Max(1, qty)}{sk}}}");
         }
 
         public Interaction(EntityViews views, Character character)
@@ -482,6 +484,23 @@ namespace SpaceAdventure.Game
             catch (InvalidCastException) { return null; }
             catch (ArgumentException) { return null; }
         }
+
+        /// <summary>
+        /// Stage 3 playthrough: the "×10" bulk buy on a stock row -- 10 for a
+        /// stackable item the wallet and today's cap both cover, else 0 (no
+        /// button). Before it, 40 energy cells were 40 clicks of BUY.
+        /// </summary>
+        internal static int BulkQty(int stackMax, int price, long credits, int dailyCap, int dailyLeft)
+        {
+            const int n = 10;
+            if (stackMax < n || price <= 0) return 0;
+            if (credits >= 0 && credits < (long)price * n) return 0;
+            if (dailyCap > 0 && dailyLeft < n) return 0;
+            return n;
+        }
+
+        /// <summary>Today's units left on a capped row (its cap when not yet told).</summary>
+        internal int DailyLeftFor(StockEntry e) => e == null || e.daily <= 0 ? 0 : DailyLeft.TryGetValue(e.item, out int n) ? n : e.daily;
 
         /// <summary>Phase 33: the stock row's line under the price: "12 left today", "sold out today", "" uncapped.</summary>
         internal string DailyNote(StockEntry e)

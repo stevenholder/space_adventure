@@ -2924,3 +2924,264 @@ finished (see "Not done").
   output;
 - two-client overlap and revive-at-range screenshots;
 - the second full sweep.
+
+## Loop defaults (2026-12-20)
+
+Five rules left undecided by "Loop polish 2" ("Still weak"), each given a
+default (ROADMAP "Loop defaults", open to review). Every Go test named below
+was run red against the old code before the fix.
+
+**Changed**
+- **Gathering stops short of PINNED.** `cmd.go` gather refuses `pinned`
+  when one unit of the node's lightest yield would take the bag past
+  1.5 × capacity (`gather.go gatherUnpinned`). `drainYields` lands only the
+  units that fit (`sim.FitUnpinned`): `done` with the smaller qty, or
+  `gather_end` `pinned` with no XP when none fit. OVERLOADED is still
+  reachable. Client: `Refusals.cs` "pinned" → "you can carry no more —
+  unload into a chest or a rover hold", the gather end reason uses it, and
+  the selftest code list has it (66 codes). Test: `TestGatherStopsAtPinned`.
+- **Herd respawn waits for a clear post.** `npcs.go holdHerdRespawn`: a dead
+  wildlife herd member (`npcAI.herd`, set from wildlife.json at boot) holds
+  its respawn timer at 2 ticks while a living, not-downed player is within
+  its `aggro_radius` of its own post, so it respawns the first tick the
+  area is clear. Zone NPCs are not held. Note: dead NPCs keep health 0, so
+  the hold sits in stepNPCs' `Health <= 0` branch, not the `FlagDead` one.
+  Test: `TestHerdRespawnWaitsForClearPost` (yeti held with a player on its
+  post, back once the player is 35 m off; a camp NPC respawns on time).
+  t41's C145 still passes (the bot walks toward spawn; respawn at 20.0 s).
+- **Hide.** The data already dropped hide from every beast herd
+  (`loot.wild.small` 2 at 60 %, `loot.wild.big` 2 at 100 %); only the
+  drones (mech) have none, so "only blobs" was not literally true. Tuned by
+  size in `loot.json`: small 60 % → 75 %, big ×2 → ×4. Recipe unchanged
+  (scout gloves/boots: 6 hide via 3 leather). Arithmetic: the starter herd
+  is 4 green blobs; one clear expects 4.8 → 6.0 hide; two clears (8 kills)
+  reach 6 with p 0.950 → 0.996. Test: `TestHideIsAWildlifeDrop` (every
+  non-mech herd drops hide; a big beast ≥ 2 × a small one per kill; two
+  starter clears reach the first armor's hide with p ≥ 0.99).
+  `refinery_audit_test.go` pins the new rows.
+- **Gun wear lives on the instance.** `client.shotsFired` / `swingsMade` are
+  gone. Each shot or swing queues a `sim.Use`; the gear sweep pays it with
+  `sim.UseUID`, which keeps the remainder in `store.Stack.Uses` (JSON
+  `uses`, omitted at 0, so old saves load as 0) and takes 1 durability per
+  50 shots / 10 swings. Wear and uses still owed at disconnect go into the
+  final save. Wire: `uses` rides inventory / equipped / chest entries;
+  client `ItemStack.uses`; harness `wire.mjs` notes it and `instanceKey`
+  leaves it out. Tests: `TestGunWearSurvivesReconnect` (30 shots, reconnect,
+  10, a fresh server on the same store, 10 → 1 durability; sqlite and
+  Postgres subtests), `TestUseUIDCountsOnTheInstance`,
+  `TestWeaponUsesRoundTrip` (store, both engines, plus an old-save decode).
+- **Starter cull pays for its ammo.** `mission.cull.wild` 120 → 200 CR. A
+  Crude Pocket Pulser (q16) does 18 a hit to a 23 hp green blob (class 1,
+  no energy resist): 2 hits a kill, 8 for four. At 2 CR a cell: 16 cells /
+  32 CR at the fight table's 60 % hit rate (was 27 % of 120, now 16 %), 24
+  cells / 48 CR at the playtest's one in three (was 40 %, now 24 %). No
+  weapon number changed. Test: `TestStarterCullPaysForItsAmmo`;
+  `TestFightTable` unchanged and green. Missions carry no item reward, so
+  "reward cells" was not an option without a feature.
+- `missions_test.go TestMissionCmdSurface`: the two stale comments (the
+  quartermaster's starter list; "a fresh player starts with 120 cells").
+- Docs: GDD (the channel's validation order and the pinned line, the carry
+  table, the herd respawn rule in the AI table and "Placement", weapon
+  durability, hide row, the starter fight's reward), PROTOCOL (`gather`
+  `pinned`, `gather_end` `pinned`, the instance's `uses`), ROADMAP "Loop
+  defaults".
+
+**Checks**
+- `cd server && gofmt -l . && go build ./... && go vet ./... && go test
+  -count=1 ./...`: clean, all ok (internal/server 96.5 s).
+- `python3 tools/gen_recipes.py --check`: up to date (108 recipes; no
+  recipe changed).
+- Postgres (Docker, postgres:17-alpine): `make test-pg` ok; store tests and
+  `TestGunWearSurvivesReconnect/postgres` on a throwaway container of my
+  own (port 55441) pass; `t48` with `T48_DATABASE_URL` on it: 52/52 (a bad
+  URL fails it, so the URL is used).
+- `dotnet build client/godot/SpaceAdventure.csproj`: 0 warnings, 0 errors.
+  `make godot-gate godot-test godot-codec godot-conformance`: all
+  OVERALL: PASS. Godot `-selftest`: OVERALL: PASS.
+- `node test/run-all.mjs t14 t34 t36 t37 t40 t41 t43 t46 t47 t48 t49 t50 t51
+  --base 18400`: 12/13. t34 failed in the 4-lane sweep (downed during the
+  drive, then 0 hits at the camp, the connection dropped at the sheet).
+  Alone it passed 3/3 on this tree (35/35) and 1/1 on a HEAD build; the
+  known camp-bot load flake. t43 (real carry, no SA_START) 28/28, t50
+  206/206, t41 24/24.
+
+**Not done / not verified**
+- Not played through the client: no screenshot of the `pinned` notice or of
+  recovering a bag among the blobs.
+- A yield that lands nothing at the pinned line still spends the node's
+  yield (the server cannot weigh the bag under s.mu without the identity);
+  only reachable when the bag got heavier mid-channel.
+- Thin the herd (250 CR, contested) is now close to the starter cull
+  (200 CR); not rebalanced.
+
+## Stage 3 playthrough (2026-12-20)
+
+Branch `feat/phase27-combat-feel` (b422f2c) plus this pass's changes. The real
+Godot client was driven by `-playtest` scripts, kept as played in
+`test/playtest/`. The display ran at ~11 fps (llvmpipe).
+
+**Characters**
+- **Nova** (`char.player.f`): a new account, no `SA_START`. Every item and skill
+  point was earned in play.
+- **Rival**: a second new account, used only for the revive pair.
+
+**Server**
+- Accounts only, sqlite, port 18500.
+- `SA_TIME_SCALE=0.1` for stages 1 to 3d, then a restart at scale 1 for 3e on
+  (haul, machine, armor).
+
+**Verdict: yes.** A new player can finish stage 3 alone. The driver's script
+time is about 8.5 min for stage 3; a human at scale 1 is estimated at 10 to
+15 min. The FIRST STEPS card reaches STAGE 4 OF 4 with the crafted boots worn.
+
+| Step | Verdict | Time |
+|---|---|---|
+| 1. 10 scrap, First Scrap, ore sold, Scout gloves worn | PASS | 114 s (0.1) |
+| 2. drill, Pocket Pulser, forge, Pest control, repair at the relay bench | PASS after a driver ammo fault | 238 s + 94 s (0.1) |
+| 3a. frame + panel + casing at the relay, workbench hand-crafted there | PASS, then PINNED 70.3/40.3 kg | 78 s (0.1) |
+| 3b. 18 scrap dropped; rejoin put her at the pad; bench placed by the forge | PASS | 16 s |
+| 3c. 2 chests crafted and placed | PASS | 98 s (0.1) |
+| 3d. copper ore bought (2 × 21 CR), core, smelter crafted (Construction 4) and placed | PASS | 80 s (0.1) |
+| 3e. public rover to the iron node, 10 ore into the shared hold, home, into chest A | PASS; link out FAILED, second chest 6.3 m away | 71 s (1) |
+| 3f. chest picked up (hold F), re-placed, IN = ore chest, OUT = new chest, 5 iron ingots queued, walked to Vex | PASS: on return RUNNING 3/5, +21 SMITHING XP (MACHINE) | 42 s (1) |
+| 3g. 5 ingots from the OUT chest, then 2 steel, 2 plates, plating + padding, then Scout Boots q19 d91/91, crafted and worn | PASS; card shows STAGE 4 | 51 s + 69 s (1) |
+
+At scale 1, from data, no gate is unreasonably long:
+- recipes take 1 to 20 s each (smelter 20, bench 10, chest 8, components 5);
+- an iron ingot takes 3 s in the smelter;
+- gather channels take 2.5 to 4 s;
+- nodes respawn in 80 to 150 s.
+
+Walking and hauling set the pace, not channels.
+
+**Starter fight (Pest control, 4 green blobs, scale 1)**
+- Take 3 (`starter_fight.pt`): 5 clean wins of 5. The rounds were 5.9, 5.1,
+  9.0, 6.7 and 8.5 s, lowest hp 100 in every round. In this take the driver
+  loots within 15 m and leaves before the 20 s herd respawn.
+- Takes 1 and 2 were downed. The driver looted and waited inside the herd's
+  aggro while it respawned, which is the sibling-owned respawn finding. Each
+  take did win one clean round first.
+- Gun and armor took visible wear across the takes. Gloves went 97 → 47 and
+  pulser 97 → 46, mostly from the 10 % death wear.
+
+**Revive pair** (`revive_a.pt` + `revive_b.pt`)
+- Nova downed Rival in contested ground once both stood outside the safe zone.
+  The first attempt fired from inside it and did nothing, as the border rule
+  says.
+- At 2.33 m (feet to feet) the cone offers "hold F · revive Rival". Holding it
+  for 2.5 s did nothing.
+- At 1.37 m the revive went through: Rival was up at hp 25, 11 s after going
+  down.
+- At 0.7 m the two bodies overlap with no push. The shot shows Rival's legs
+  through the camera.
+- Rival's downed screen is clean: YOU ARE DOWN, the bleed-out bar, hold G to
+  give up, the give-up rule line, and the crawl/revive hint.
+
+**Findings**
+
+| Severity | Finding | Fix or reason deferred |
+|---|---|---|
+| BLOCKER-ish | Hand-crafting the 25 kg Workbench at the relay pins you (70/40 kg), 110 m from home. Nothing warned. | Fixed. The card line now says to carry frame + panel home and craft it there. Craft cards show "N KG: YOU WOULD BE PINNED (x/y KG) · MAKE IT WHERE YOU WILL PLACE IT", or OVERLOADED, for outputs ≥ 5 kg (`CraftRules.WeightNote`, `UI/Craft.cs`). Selftest has 5 cases. |
+| BUG | FIRST STEPS stage 3's last line ("craft an armor piece") unticked once the piece was worn: only the bag was scanned. | Fixed. Worn instances count too (`Boot.Playtest.cs` `FirstStepsState`). Selftest: a worn one counts, a bought one does not, another maker's does not. Seen in play: STAGE 4 after wearing. |
+| CONFUSING | The second chest was 6.3 m from the smelter, past the 6 m link reach. The card did not say so. | Fixed in text: "place it within 6 m of two chests". The machine panel already says "no chest of yours within 6 m". |
+| UGLY | The shop sold one unit per BUY click: 40 cells took 40 clicks. | Fixed. Stackable rows get a ×10 button when the wallet and the daily cap both cover 10 (`Interaction.BulkQty`, `UI/Panels.cs`; `BuyCmd` sends `qty`, which the server already took). Selftest has cases. |
+| CONFUSING | A revive at 2.0 to 2.4 m is offered by the prompt and silently refused by the server (2.0 m). | Deferred. `ReviveReach` 2.4 is deliberate slack for the lying pose's root. The fix is to measure the downed body's root against the server's feet, or to reply with a notice. |
+| UGLY | During the revive pair a second, standing Rival-like figure stood beside the downed body. | Not diagnosed. It may be a stale entity from Rival's first session (which quit in contested) or a client draw. Needs a two-client repro with entity ids. |
+| CONFUSING | Rejoining always spawns at the pad. Relogging escapes PINNED and walks away from a far bench. | Deferred: server join behaviour. |
+| UGLY | The LEVEL UP toast overlaps panel text (chest and machine panels). | Deferred. |
+| MINOR | Hand-craft QTY persists across recipes (4 carried over). Armor icons are missing in the REPAIR list. | Deferred. |
+| MINOR | Mission accept and turn-in notices are empty in the `state` line. The "MISSION COMPLETE +180 CR" toast does show. | Deferred. |
+| Sibling-owned | Death loop at the herd (respawn in aggro), ore past PINNED, hide only from blobs, Pest control economics. | Noted only. |
+
+Driver changes (`Boot.Playtest.cs`):
+- `open` uses the F-tap path (a bag opens as a bag) and waits for the server's
+  aim cone;
+- `mopen` approaches the machine;
+- `mlink` uses LINK NEAREST;
+- new selectors `linkin`, `linkout` and `@far`;
+- `buy … x10`;
+- `standoff <who> <m>`;
+- `-playtestSync <dir>`.
+
+**Contact sheets.** `test/playtest/sheet.gd` builds them from the frames of
+this pass. The frames span several client builds of this session, not one
+final build. Between builds only the driver, the card text, the weight note and
+the worn-armor tick changed.
+
+**Not proven**
+- Stage 3 at scale 1 end to end in one sitting. Stages 3a to 3d ran at 0.1;
+  their channels add about 1 to 2 min at 1.
+- Stage 4 lines (bank, extended magazine, pack, raiders).
+- The cause of the standing duplicate body.
+- Revive at exactly 2.0 m.
+- Contact sheets from one single final build.
+
+### Mission payout shown at once (2026-12-20)
+
+Found in a real-client playtest. Client-only fix; no wire change.
+
+- **Stale wallet after a kill job.** The server pays a kill (and scout) mission at the last kill and sends `mission_complete {"id","credits"}`, where `credits` is the REWARD, not the new total (PROTOCOL 0x0008). The client updated only the journal, so the HUD and the shop read 13 CR instead of 213 until a rejoin. Fix: `MissionLog.OnComplete` marks the wallet stale and Boot sends the inventory cmd at once (`Game/Missions.cs`, `Game/Boot.cs`). The banner is now a queue (`MissionLog.PayoutBanner`): "MISSION COMPLETE · PEST CONTROL · +200 CR", each payout's 5 s starts when it is first shown, so one under the warlord shout or behind another payout waits instead of expiring unseen. The LEVEL UP box is a separate widget and both show together.
+- **Turn-in after auto-pay looked broken.** The board's kill and scout cards now say "paid on the spot, no hand-in", and one done says "done, paid" / "done ×N, paid" (`JournalView.BoardSub`, `UI/MissionPanels.cs`). The `not_a_fetch` refusal reads "no hand-in: kill and scout jobs pay the moment they are done" (`UI/Refusals.cs`).
+- **Character sheet showed the host name.** A token join skips the select, so `Character.Name` stayed empty and the sheet fell back to `Environment.MachineName` ("STEVEN-LEGINO"). It now uses the server's label for our own entity, then the selected row, then "you" (`CharacterView.SheetName`, `UI/Inventory.cs`; wired in Boot).
+
+Checks: selftest "mission payout: completion asks for the wallet once…", "journal board: a kill job says it pays on the spot…", "character sheet: the server's name for us…" (all PASS, OVERALL: PASS). `dotnet build` 0 errors 0 warnings; `make godot-gate godot-test godot-codec godot-conformance` all PASS.
+On screen (playtest server on a scratch port, the earlier playtest character, `-playtest` script: accept Pest control at Vex, kill the herd): the frame right after the 4th kill shows 473 CR (273 before) with "MISSION COMPLETE · PEST CONTROL · +200 CR" and LEVEL UP together; turn-in at Vex shows the new refusal words; the journal board shows "paid on the spot, no hand-in · done ×3, paid".
+Not proven on screen: the character sheet's name (selftest only). The harness was not run (client-only change).
+
+### t34 under load (2026-12-20)
+
+**Cause: a test-path weakness, not a regression.** t34 flew the t25 flight
+script open-loop, one input per `sleep(50)`. The server pops one queued
+input per tick and holds the last one when the queue is empty, so on a
+loaded box (late Node timers) some inputs ran for two ticks and the ship
+landed somewhere else each time: 134 / 138 m from the pad alone, 153 m with
+4 lanes, 164 m in the failing full sweep. The bot then walked from there to
+the rover, through whatever herd lay on the way. Reproduced by pacing the
+flight at 51–54 ms instead of 50: at 52 ms it came down 726 m away and the
+eye drones shot it on the walk back (`hit by … (mob.mech.eye_drone) during
+drive`, seat refused); at 53 ms 750 m away beside the imps (`hit by …
+(mob.dungeon.imp) during drive, 13 dmg` ×2 → `downed` → `death`) — the
+sweep's exact signature, down to `0 hits` and the `1006` during sheet. The
+committed HEAD server (b422f2c, `git archive`) with HEAD's t34 at 53 ms
+fails the same way (777 m, not landed, driver seat refused), so none of the
+loop-default rules is involved (no herd member dies before the rover;
+`holdHerdRespawn` never runs). "Loop polish 2"'s determinism covered the
+camp fight (targets by sight, standoff, armor), not the flight.
+
+The cascade: `dead()` counted ANY death event of the run, so after the
+respawn the fight loop exited at once (0 hits) even at health 100; then the
+waits after it (marksmanship 3 s, loot 3 s, scavenging 3.5 s, flush 1.5 s)
+sent nothing for 11 s and the server dropped the connection by the 10 s
+silence rule (`silentTimeout`) — a 1006 with no close frame. The server log
+has no panic and no error: the server behaved as PROTOCOL says.
+
+**Fix (test only, `test/t34-skills-loop.mjs`):**
+- the flight is paced by the snapshot's `ack_seq`: send the next script
+  input only while fewer than 2 are queued ahead of the tick, so each runs
+  for exactly one tick;
+- before boarding, a neutral input (as a ship input: thrust, roll, yaw and
+  pitch 0) is sent and acknowledged. The pilot seat flies the HELD input
+  until the script's first one arrives, and the walker's last one read as
+  roll 1 plus a yaw/pitch from its look vector for a round trip's worth of
+  ticks. With pacing alone the sweep still landed 76 m out and a lone run
+  108 m; with both, every run lands at the same spot;
+- a 2 s `ping` heartbeat on the connection (PROTOCOL "Heartbeat");
+- `dead()` in the fight counts only deaths since the fight began;
+- a `[diag] hit by <id> (<def>) during <act>` line, once per shooter per
+  act.
+
+Nothing it checks was relaxed.
+
+**Evidence (final test).** Every run printed `flew to 756 m altitude,
+landed, 108 m from the pad` and `rover is 77 m away`, with no hit during the
+drive act:
+- 4 t34s in parallel (4 lanes busy the whole run): 4 × `PASS t34 158–160 s
+  OVERALL: PASS (35 checks)`;
+- `node test/run-all.mjs t34 t37 t43 t29 -j 4` ×3: `4/4 PASS` each, t34
+  161 / 159 / 160 s, 35 checks;
+- t34 alone ×2: `PASS t34 158 s` and `159 s`, 35 checks.
+
+No Go was touched. **Not proven:** the heartbeat against a real 11 s
+silence. The fixed path no longer produces that silence, and the heartbeat
+was not forced separately. The 4-lane runs used t29/t37/t43 as neighbours,
+not the full 41-test sweep.

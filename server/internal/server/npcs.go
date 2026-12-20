@@ -40,6 +40,10 @@ type npcAI struct {
 	// (GDD "Wildlife — herds and wandering"). 0, the zone-NPC default,
 	// keeps PATROL inert.
 	wander float64
+	// herd: a wildlife herd member (wildlife.json), not a zone NPC. Loop
+	// defaults (2026-12-20): it does not respawn while a living player
+	// stands within its aggro radius of its post (holdHerdRespawn).
+	herd bool
 	// Phase 32 (attach.go hearShotLocked): a shot heard until heardUntil
 	// widens the aggro radius to heardRadius.
 	heardUntil  uint32
@@ -160,6 +164,7 @@ func (s *Server) stepNPCs(tick uint32) {
 		if n.ent.Health <= 0 {
 			n.clearLeg() // dying drops the leg
 			s.dropNPCLoot(n)
+			s.holdHerdRespawn(n) // dead NPCs keep health 0 until the respawn
 			continue
 		}
 		if n.ent.Flags&protocol.FlagDead != 0 {
@@ -389,6 +394,39 @@ func vecDist(a, b [3]float64) float64 {
 // this is 30 walks over a 10-element slice instead of 300 map lookups, and it
 // fixes the candidate set for the whole tick so two NPCs cannot disagree about
 // where a player was.
+// holdHerdRespawn keeps a dead herd member's respawn from completing while
+// any living, not-downed player is within its aggro radius of its post
+// (loop defaults, 2026-12-20: the green blobs respawned in 20 s on top of
+// their own loot and the dropped bag of whoever they had just downed). The
+// timer runs as usual; it is only held at its last ticks, so it completes
+// the first tick the area is clear. stepNPCs runs before world.Step, whose
+// StepNPCRespawn decrements first and respawns at 0: holding it at 2 here
+// leaves it at 1 after the step. Zone NPCs (camps, outposts) are not held.
+// Caller holds s.mu.
+func (s *Server) holdHerdRespawn(n *npcAI) {
+	st, ok := n.ent.Data.(*sim.NPCState)
+	if !n.herd || !ok || st == nil || n.ent.Flags&protocol.FlagDead == 0 || st.RespawnTicks > 2 || n.arch.AggroRadius <= 0 {
+		return
+	}
+	if s.playerNear(st.Post, n.arch.AggroRadius) {
+		st.RespawnTicks = 2
+	}
+}
+
+// playerNear reports whether a living, not-downed player stands within r
+// of pos. Caller holds s.mu.
+func (s *Server) playerNear(pos [3]float64, r float64) bool {
+	for _, c := range s.clients {
+		if c.entity == nil || c.vitals.Health <= 0 || c.vitals.Downed() || c.vitals.Dead() {
+			continue
+		}
+		if sim.Vec(c.entity.State.Pos).Sub(sim.Vec(pos)).Len() <= r {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) npcCandidates() []ai.Candidate {
 	out := make([]ai.Candidate, 0, len(s.clients))
 	for _, c := range s.clients {

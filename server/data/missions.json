@@ -14,14 +14,14 @@
    "starter": true
   },
   {
-   "$comment": "Loop polish 2 (2026-12-20): the starter fight. The east blob herd (4, about 100 m from the pad) is the one a new player wins with a Pocket Pulser and Scout armor: TestFightTable asserts a starter kill target survives >= 10 s of one and dies to a Crude pulser in <= 8 s.",
+   "$comment": "Loop polish 2 (2026-12-20): the starter fight. The east blob herd (4, about 100 m from the pad) is the one a new player wins with a Pocket Pulser and Scout armor: TestFightTable asserts a starter kill target survives >= 10 s of one and dies to a Crude pulser in <= 8 s. Loop defaults (2026-12-20): reward 120 -> 200 CR, so the cells a new player burns (16 at a 60 % hit rate, 24 at the playtest's one in three; 2 CR each) stay under a quarter of it (TestStarterCullPaysForItsAmmo).",
    "id": "mission.cull.wild",
    "type": "kill",
    "name": "Pest control",
    "text": "Green blobs are chewing the cable runs east of the pad, about 100 m out past the safe line. Put four down. A Pocket Pulser does it; wear what armor you have.",
    "archetype": "mob.blob.green_blob",
    "count": 4,
-   "reward": 120,
+   "reward": 200,
    "board": true,
    "starter": true
   },

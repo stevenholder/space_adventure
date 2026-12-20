@@ -1,0 +1,50 @@
+# Stage 3d at time scale 1: haul ore in the public rover's hold to my chest, link the smelter, queue ingots, walk away, come back
+note stage 3d: haul, link, queue (server at SA_TIME_SCALE 1)
+state
+vehicles
+goto vehicle 3.0
+board
+drive node:ore.iron 7
+leave
+gather 5 ore.iron
+state
+hold
+shot s6_01_hold
+put mat.ore.iron 10
+state
+close
+board
+drive mine:structure.smelter 6
+leave
+hold
+take mat.ore.iron 10
+close
+open mine:structure.chest
+put mat.ore.iron 10
+shot s6_02_chest_filled
+close
+state
+mopen
+shot s6_03_machine_open
+mlink in
+mlink out
+shot s6_04_linked
+mqueue recipe.mat.ingot.iron 5
+shot s6_05_queued
+close
+note walk away
+goto npc.quartermaster 2.4
+e
+sell consumable.potion.heal 1
+close
+wait 5
+state
+note come back
+goto mine:structure.smelter 2.4
+mopen
+shot s6_06_back
+mtake
+shot s6_07_taken
+close
+state
+quit

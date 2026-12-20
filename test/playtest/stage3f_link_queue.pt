@@ -1,0 +1,40 @@
+# Stage 3d (scale 1): the second chest stood 6.3 m from the smelter (link reach 6): pick it up, re-place it, link, queue, walk away
+note stage 3d: move the far chest, link, queue
+state
+goto mine:structure.smelter 2.4
+mopen
+mlink out
+shot s7_01_nochest
+close
+goto mine:structure.chest@far 2.2
+holdf 4
+state
+goto mine:structure.smelter 2.4
+turn 90
+place structure.chest
+state
+mopen
+mlink out
+mlink in
+shot s7_02_linked
+mqueue recipe.mat.ingot.iron 5
+shot s7_03_queued
+close
+note walk away
+goto npc.quartermaster 2.4
+e
+sell consumable.potion.heal 1
+close
+wait 4
+note come back
+goto mine:structure.smelter 2.4
+mopen
+shot s7_04_back
+mtake
+close
+open mine:structure.chest
+shot s7_05_outchest
+takeall
+close
+state
+quit
