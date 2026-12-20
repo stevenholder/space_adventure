@@ -5,11 +5,15 @@
 # and templates; it gets its own job at the cutover.
 name: ci
 
-# Push runs main only (deploy.yml waits on that run). A feature branch is
-# checked by its pull request; pushing `feat/**` too ran every job twice
-# on the same commit. Docs and markdown changes build nothing: a docs-only
-# push or PR skips every job, and a docs-only merge to main skips the deploy
-# (deploy.yml only follows a completed ci run).
+# Push runs main only: a main push run is what a release names as its
+# candidate (deploy.yml, dispatched by hand -- #152; nothing follows this
+# workflow automatically, and the release-guard job below keeps it so). A
+# feature branch is checked by its pull request; pushing `feat/**` too ran
+# every job twice on the same commit. Docs and markdown changes build
+# nothing: a docs-only push or PR skips every job, so a docs-only commit on
+# main has no ci run of its own and cannot be a release candidate (release
+# the last code commit's run; its notes still list the docs PRs merged
+# before it).
 on:
   push:
     branches: [main]
@@ -22,6 +26,21 @@ on:
       - '**/*.md'
 
 jobs:
+  # #152: only a manual dispatch of deploy.yml may reach production or
+  # publish a client. Fails if any workflow grows another path, and tests
+  # the release scripts offline (no secrets, no cluster).
+  release-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -c 'import yaml' 2>/dev/null || pip install pyyaml
+      - run: python3 tools/release/check-triggers.py
+      - run: python3 tools/release/test_check_triggers.py
+      - run: tools/release/test_resolve_candidate.sh
+      - run: tools/release/test_check_not_superseded.sh
+      - run: tools/release/test_rollout_smoke.sh
+      - run: shellcheck tools/release/*.sh
+
   server:
     runs-on: ubuntu-latest
     defaults:
@@ -76,9 +95,13 @@ jobs:
       - uses: actions/setup-go@v5  # go-winres stamps VERSIONINFO onto the Windows exe (godot-cli build)
         with:
           go-version-file: server/go.mod
-      # PRs export too (the check that it still builds) but upload nothing:
-      # only deploy.yml reads these, from the main push run, within minutes,
-      # and the release keeps the lasting copy. 3 days covers a deploy re-run.
+      # Only deploy.yml reads these. A main push run is a release candidate;
+      # releases are manual (#152), so it may wait: 14 days. A PR run from
+      # this repository uploads too, 3 days, so the PR can be REHEARSED
+      # before it merges (deploy.yml target=rehearsal; production refuses a
+      # PR run). Fork PRs upload nothing. On a PR the export is of GitHub's
+      # merge of the head into main, as everything else in this run is.
+      # Expired? `gh run rerun <id>` rebuilds them (RUNBOOK).
       - run: ./client/godot-cli build Linux
         env:
           GODOT: ${{ env.GODOT4 }}
@@ -86,14 +109,14 @@ jobs:
         env:
           GODOT: ${{ env.GODOT4 }}
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         with:
           name: client-linux
           path: client/build/linux
-          retention-days: 3
+          retention-days: ${{ github.event_name == 'push' && 14 || 3 }}
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         with:
           name: client-windows
           path: client/build/windows
-          retention-days: 3
+          retention-days: ${{ github.event_name == 'push' && 14 || 3 }}
