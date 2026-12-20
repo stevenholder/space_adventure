@@ -21,7 +21,11 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
   * Undo safety (second review of #158): in deploy, baseline.sh runs
     before the `kubectl apply`; in rehearse, before the `set image`. The
     applied record (baseline.sh --after-apply) runs after the apply / set
-    image and before the first rollout.sh (third review). Every rollout.sh
+    image and before the first rollout.sh (third review). The write itself
+    goes through tools/release/apply.sh --response <f> (no raw kubectl
+    apply -k / set image / patch / edit / scale / restart in those jobs),
+    and the applied record reads that same <f> (fourth review: ownership
+    from the write's own response generation). Every rollout.sh
     / smoke.sh call in those jobs passes --baseline, --applied and
     --applied-image. rehearse keeps its no-op safety step (a smoke on an
     unchanged deployment, `if: inputs.fail_smoke == false`).
@@ -81,7 +85,10 @@ PUBLISH = re.compile(r"gh\s+release\s+create")
 BASELINE = re.compile(r"tools/release/baseline\.sh\b(?![^\n]*--after-apply)")
 APPLIED_REC = re.compile(r"tools/release/baseline\.sh\b[^\n]*--after-apply")
 ROLLOUT = re.compile(r"tools/release/rollout\.sh\b")
-APPLY = re.compile(r"kubectl\b[^\n]*\bapply\s+-k\b|kubectl\b[^\n]*\bset\s+image\b")
+APPLY = re.compile(r"tools/release/apply\.sh\b[^\n]*--(kustomize|set-image)\b")
+TEST_HOOK = re.compile(r"RELEASE_TEST_[A-Z_]+")
+RAW_WRITE = re.compile(r"kubectl\b[^\n]*\b(apply\s+-k|set\s+image|patch|edit|replace|scale|rollout\s+restart)\b")
+RESPONSE_ARG = re.compile(r"--response\s+(\S+)")
 GUARDED = re.compile(r"tools/release/(rollout|smoke)\.sh\b")
 
 
@@ -167,7 +174,8 @@ def check_deploy(f, doc, errors):
         if want_if == REH_IF:
             for m in markers(text):
                 err(f"job {name}: rehearsal job contains {m}")
-        steps = [flatten(s) for s in job.get("steps") or []]
+        # Shell line continuations joined, so one command is one line.
+        steps = [flatten(s).replace("\\\n", " ") for s in job.get("steps") or []]
         if name == "deploy":
             w = first(steps, PROD_WRITE)
             w = len(steps) if w is None else w
@@ -189,8 +197,17 @@ def check_deploy(f, doc, errors):
                 ar = next((i for i, t in enumerate(steps) if i > a and APPLIED_REC.search(t)), None)
                 if ar is None or r is None or ar > r:
                     err(f"job {name}: the applied record (baseline.sh --after-apply) must run after the apply / set image and before rollout.sh")
+                else:
+                    wresp = RESPONSE_ARG.search(steps[a].replace("\\\n", " "))
+                    rresp = RESPONSE_ARG.search(steps[ar].replace("\\\n", " "))
+                    if not wresp or not rresp or wresp.group(1) != rresp.group(1):
+                        err(f"job {name}: the applied record must read the response file apply.sh wrote ({wresp.group(1) if wresp else None} vs {rresp.group(1) if rresp else None})")
             for i, t in enumerate(steps):
                 joined = t.replace("\\\n", " ")  # shell line continuations
+                if RAW_WRITE.search(joined):
+                    err(f"job {name}: step {i} writes with raw kubectl ({RAW_WRITE.search(joined).group(0)[:60]!r}); go through tools/release/apply.sh so the write's response generation is kept")
+                if APPLY.search(joined) and not RESPONSE_ARG.search(joined):
+                    err(f"job {name}: step {i} calls apply.sh without --response")
                 for call in re.findall(r"tools/release/(?:rollout|smoke)\.sh[^\n]*", joined):
                     if "--baseline" not in call or "--applied-image" not in call or not re.search(r"--applied\s", call):
                         err(f"job {name}: step {i} calls {call.split()[0]} without --baseline, --applied and --applied-image")
@@ -220,6 +237,10 @@ def main(root):
     for f in files:
         text = f.read_text()
         doc = yaml.safe_load(text) or {}
+        # lib-deploy.sh's test-only hooks (a pause between the undo's
+        # decision read and its guarded write) never run in a workflow.
+        if TEST_HOOK.search(text):
+            errors.append(f"{f}: sets {TEST_HOOK.search(text).group(0)} — a test-only hook of tools/release/lib-deploy.sh (QA-STATUS kind proof), never set in a workflow")
         if f == deploy:
             check_deploy(f, doc, errors)
         else:

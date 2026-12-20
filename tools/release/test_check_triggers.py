@@ -117,8 +117,17 @@ def move(block, anchor):
     return edit
 
 
-REH_APPLIED = """      - name: Applied record — the revision and generation THIS set image produced
-        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server
+REH_APPLIED = """      - name: Applied record — accepted only at exactly our write's generation
+        run: |
+          tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply \\
+            --baseline "$RUNNER_TEMP/baseline.tsv" --response "$RUNNER_TEMP/response.tsv" \\
+            --out "$RUNNER_TEMP/applied.tsv" server
+"""
+DEP_APPLY = """          tools/release/apply.sh --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \\
+            --kustomize candidate/deploy/prod server alloy
+"""
+REH_SET = """          tools/release/apply.sh --context "$CTX" --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \\
+            --set-image server "server=$LOCAL_IMG:$TAG"
 """
 AFTER_SMOKE = "\n      # Every passing rehearsal also proves"
 move_baseline_after_apply = move(BASE_STEP, AFTER_APPLY)
@@ -190,14 +199,28 @@ results = [
          sub("deploy.yml", '--baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"',
              '--baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$IMG:$TAG"'), "without --baseline, --applied and --applied-image"),
     case("deploy: applied record removed", True,
-         sub("deploy.yml", '        run: tools/release/baseline.sh --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server alloy\n',
-             "        run: true\n"), "job deploy: the applied record"),
+         sub("deploy.yml", '          tools/release/baseline.sh --namespace space-adventure --after-apply \\\n',
+             "          true \\\n"), "job deploy: the applied record"),
+    case("deploy: raw kubectl apply -k instead of apply.sh", True,
+         sub("deploy.yml", DEP_APPLY, "          cd candidate/deploy/prod && kubectl apply -k .\n"), "writes with raw kubectl"),
+    case("rehearse: raw kubectl set image instead of apply.sh", True,
+         sub("deploy.yml", REH_SET, '          kubectl --context "$CTX" -n space-adventure set image deploy/server server="$LOCAL_IMG:$TAG"\n'), "writes with raw kubectl"),
+    case("deploy: a raw kubectl rollout restart slipped in", True,
+         sub("deploy.yml", DEP_APPLY, DEP_APPLY + "          kubectl -n space-adventure rollout restart deploy/server\n"), "writes with raw kubectl"),
+    case("deploy: apply.sh without --response", True,
+         sub("deploy.yml", DEP_APPLY, DEP_APPLY.replace('--response "$RUNNER_TEMP/response.tsv" ', "")), "apply.sh without --response"),
+    case("rehearse: applied record reads another response file", True,
+         sub("deploy.yml", REH_APPLIED, REH_APPLIED.replace("response.tsv", "other.tsv")), "must read the response file apply.sh wrote"),
     case("rehearse: applied record moved after rollout.sh", True, move(REH_APPLIED, AFTER_SMOKE), "job rehearse: the applied record"),
     case("rehearse: rollout without --applied-image", True,
          sub("deploy.yml", '            --applied-image "server=$LOCAL_IMG:$TAG" server',
              '            server'), "calls tools/release/rollout.sh without --baseline"),
     case("rehearse: no-op safety step removed", True,
          sub("deploy.yml", "        if: inputs.fail_smoke == false\n", "        if: inputs.fail_smoke == true\n"), "lacks the no-op safety step"),
+    case("deploy: the test-only undo pause hook is set", True,
+         sub("deploy.yml", "      CTX: kind-sa-rehearsal", "      CTX: kind-sa-rehearsal\n      RELEASE_TEST_PAUSE_BEFORE_UNDO: '30'"), "RELEASE_TEST_PAUSE_BEFORE_UNDO"),
+    case("ci.yml sets the test-only hook", True,
+         lambda d: (d / "ci.yml").write_text((d / "ci.yml").read_text() + "\n# RELEASE_TEST_PAUSE_BEFORE_UNDO\n"), "test-only hook"),
     case("top-level write-all", True, sub("deploy.yml", "permissions: {}", "permissions: write-all"), "top-level permissions"),
 ]
 print(f"check-triggers: {sum(results)}/{len(results)} cases pass")

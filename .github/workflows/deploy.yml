@@ -299,18 +299,23 @@ jobs:
 
       - name: Apply the candidate's deploy/prod, pinned to the exact build
         run: |
-          cd candidate/deploy/prod
           # Pin the tag without extra tooling: kustomization.yaml carries no
           # images: field in git, so appending one is well-formed.
-          cat >> kustomization.yaml <<EOF
+          cat >> candidate/deploy/prod/kustomization.yaml <<EOF
           images:
             - name: $IMG
               newTag: $TAG
           EOF
-          kubectl apply -k .
+          # apply.sh makes the write with -o json and keeps the generation
+          # the API server returned for OUR write: ownership is judged by it.
+          tools/release/apply.sh --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \
+            --kustomize candidate/deploy/prod server alloy
 
-      - name: Applied record — the revision and generation THIS apply produced
-        run: tools/release/baseline.sh --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server alloy
+      - name: Applied record — accepted only at exactly our write's generation
+        run: |
+          tools/release/baseline.sh --namespace space-adventure --after-apply \
+            --baseline "$RUNNER_TEMP/baseline.tsv" --response "$RUNNER_TEMP/response.tsv" \
+            --out "$RUNNER_TEMP/applied.tsv" server alloy
 
       # Undo only what this run changed (tools/release/lib-deploy.sh): a
       # no-op rollout, an unreadable cluster or someone else's change is
@@ -440,10 +445,15 @@ jobs:
         run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server
 
       - name: Apply the candidate's pinned tag (revision 2), as production pins it
-        run: kubectl --context "$CTX" -n space-adventure set image deploy/server server="$LOCAL_IMG:$TAG"
+        run: |
+          tools/release/apply.sh --context "$CTX" --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \
+            --set-image server "server=$LOCAL_IMG:$TAG"
 
-      - name: Applied record — the revision and generation THIS set image produced
-        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server
+      - name: Applied record — accepted only at exactly our write's generation
+        run: |
+          tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply \
+            --baseline "$RUNNER_TEMP/baseline.tsv" --response "$RUNNER_TEMP/response.tsv" \
+            --out "$RUNNER_TEMP/applied.tsv" server
 
       - name: Rollout — complete, or undo this run's change
         run: |
@@ -464,10 +474,15 @@ jobs:
       - name: No-op safety — a failed smoke on an unchanged deployment undoes nothing
         if: inputs.fail_smoke == false
         run: |
-          B="$RUNNER_TEMP/noop-baseline.tsv" A="$RUNNER_TEMP/noop-applied.tsv"
+          B="$RUNNER_TEMP/noop-baseline.tsv" A="$RUNNER_TEMP/noop-applied.tsv" P="$RUNNER_TEMP/noop-response.tsv"
           tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$B" server
-          # Nothing is applied here, so the applied record equals the baseline.
-          tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply --out "$A" server
+          # A no-op write: set the image it already runs. kubectl skips the
+          # patch and returns nothing, so there is no response generation and
+          # no applied record -- this run changed nothing it could undo.
+          tools/release/apply.sh --context "$CTX" --namespace space-adventure --response "$P" \
+            --set-image server "server=$LOCAL_IMG:$TAG"
+          tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply \
+            --baseline "$B" --response "$P" --out "$A" server
           before=$(cut -f2,4 "$B")
           rc=0
           tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "not-$TAG" \

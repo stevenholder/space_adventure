@@ -250,8 +250,10 @@ docker build -f Dockerfile.server --provenance=false \
   -t ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server) .
 docker push ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
 tools/release/baseline.sh --context default --out /tmp/baseline.tsv server   # before the apply
-kubectl --context default apply -k deploy/prod   # pin the tag in kustomization.yaml first
-tools/release/baseline.sh --context default --after-apply --out /tmp/applied.tsv server
+# pin the tag in deploy/prod/kustomization.yaml first; apply.sh = apply -k -o json, keeping our write's generation
+tools/release/apply.sh --context default --response /tmp/response.tsv --kustomize deploy/prod server
+tools/release/baseline.sh --context default --after-apply --baseline /tmp/baseline.tsv \
+  --response /tmp/response.tsv --out /tmp/applied.tsv server
 tools/release/smoke.sh --context default --expect $(git rev-parse --short HEAD:server) \
   --baseline /tmp/baseline.tsv --applied /tmp/applied.tsv --applied-image ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
 ```
@@ -390,18 +392,34 @@ curl -s https://game.stevenholder.info/version                                  
 ### The undo rule
 
 `rollout.sh` and `smoke.sh` undo automatically **only a revision this
-dispatch created**. Two records frame the change: the **baseline**
-(`baseline.sh`, before the apply) and the **applied record**
-(`baseline.sh --after-apply`, right after the apply, once the controller
-has observed it: `status.observedGeneration >= metadata.generation` and a
-revision annotation, bounded wait). All of these must hold, or there is
-no undo:
+dispatch created**. Ownership comes from the API server's answer to our
+own write, never from a later read:
+
+- the **baseline** (`baseline.sh`, before the write): revision,
+  generation, image;
+- the **write** (`apply.sh`: `kubectl apply -k … -o json` in production,
+  `kubectl set image … -o json` in the rehearsal): the response's
+  `metadata.generation` for each Deployment is the generation OUR write
+  produced (measured on kind: the response carries the new generation but
+  the OLD revision annotation, which the controller writes a moment later;
+  an unchanged `set image` returns nothing);
+- the **applied record** (`baseline.sh --after-apply`): accepted only if
+  the response generation is the baseline's (a no-op write) or the
+  baseline's + 1 (our write, nobody else's in between), and, once the
+  controller has settled (`observedGeneration >= generation`), the
+  Deployment's generation EQUALS the response generation. Higher means
+  someone wrote after us (a `rollout restart`, scale, edit) before the
+  record was taken: no record. Revision and generation come from one GET.
+
+All of these must hold, or there is no undo:
 
 1. the deployment can be read now (retried);
-2. an applied record exists (if it could not be captured the run goes
+2. an applied record exists (if it could not be established the run goes
    on, but nothing is undone);
-3. the applied revision differs from the baseline -- this run's apply
-   changed it (a no-op apply leaves them equal);
+3. the applied generation and revision differ from the baseline's -- this
+   run's write changed the template (a no-op write leaves them equal, so a
+   client-only release can never undo the server, even if someone
+   restarted it meanwhile);
 4. the current revision AND generation equal the applied record's -- the
    deployment has not **moved on** since (a `rollout restart`, a scale, a
    pause or a template change by anyone else bumps them, even with the
@@ -412,16 +430,64 @@ Nothing the scripts run before an undo changes generation or revision
 (`rollout status` and the smoke pod do not touch the Deployment; checked
 on kind, QA-STATUS).
 
-The undo is explicit, `rollout undo --to-revision=<baseline revision>`,
-then waited on, then **verified by image** (undoing to revision N makes a
-new revision number with N's template, so the number proves nothing). A
-`rollout status` that errors without a verdict (connection refused, API
-proxy down) is retried and then treated as "cannot tell", never as a
-failed rollout. An empty `/version` answer is retried and then treated the
-same way. Alloy is never undone automatically (no applied image is
-claimed for it). So a **client-only release** -- the server already on the
-build, `apply` a no-op -- never touches a healthy server: if its smoke
-fails, the run stops with exit 4 and nothing is reverted.
+The undo is **one guarded write**, never a bare `kubectl rollout undo`
+(which takes no precondition, so a write landing between the decision and
+the undo would be reverted along with ours):
+
+- the decision (1-5) is made on **one read** of the Deployment object
+  (`get -o json`), which also gives its `metadata.resourceVersion`;
+- the baseline revision's pod template comes from the ReplicaSet this
+  Deployment owns (by `ownerReferences` uid) whose
+  `deployment.kubernetes.io/revision` is the baseline revision, minus the
+  `pod-template-hash` label (as `rollout undo` does). If that ReplicaSet
+  is gone (`revisionHistoryLimit`), or runs another image than the
+  baseline's, there is no undo (exit 4);
+- it is written as a JSON patch that replaces `/spec/template` and also
+  sets `metadata.resourceVersion` to the decision read's value. A patch
+  that carries a resourceVersion is a precondition: the API server
+  refuses it whole with `409 Conflict` ("the object has been modified")
+  if anything changed the object after the decision, and does not retry
+  it (measured on kind, QA-STATUS);
+- a refusal is never retried blindly: the script **re-decides** on a fresh
+  read -- the whole decision again (readable, applied record, revision and
+  generation still the applied record's, image ours, baseline ReplicaSet
+  present with the baseline image). If all of it still holds (only status
+  or resourceVersion moved, as the controller does while a failing
+  rollout churns), it writes again with the NEW resourceVersion. If
+  anything fails on the re-read: `no undo: deploy/server changed while
+  undoing (…)`, exit 4, no further write. At most 3 guarded writes; all
+  refused: `no undo: could not write on a stable object`, exit 4. Nothing
+  is reverted in either exit-4 case.
+
+It is then waited on and **verified by image** (the restored template gets
+a new revision number, so the number proves nothing). A `rollout status`
+that errors without a verdict (connection refused, API proxy down) is
+retried and then treated as "cannot tell", never as a failed rollout. An
+empty `/version` answer is retried and then treated the same way. Alloy is
+never undone automatically (no applied image is claimed for it). So a
+**client-only release** -- the server already on the build, `apply` a
+no-op -- never touches a healthy server: if its smoke fails, the run stops
+with exit 4 and nothing is reverted.
+
+**What is left.** Generation is the API server's own counter for a
+Deployment's spec -- and, measured on kind, its metadata.annotations too
+(`kubectl annotate` bumps it; `kubectl label` does not). So any spec or
+annotation write by anyone between the baseline and the applied record
+shows up as a mismatch, and any write of any kind between a decision read
+and its guarded write refuses that write (then the re-decision sees a
+spec/annotation change and stops, or sees only status/labels moved and
+writes again). What is not detected: label-only and status writes between
+the baseline and the decision read. They create no revision, and the undo
+replaces only `/spec/template`, so they survive it untouched. The one
+false "no undo" left: three guarded writes in a row each losing to
+another write within the sub-second gap after its own decision read --
+exit 4 "could not write on a stable object", the failed build stays live,
+recover by hand per (c).
+
+`RELEASE_TEST_PAUSE_BEFORE_UNDO=<seconds>` is a **test-only** hook (the
+kind proof in QA-STATUS): it pauses between the decision read and the
+guarded write (before every attempt). It is unset by default;
+`check-triggers.py` refuses it in any workflow.
 
 Exit codes (`tools/release/lib-deploy.sh`): **0** passed; **1** failed,
 this run's change undone and verified (`rolled back deploy/server:
@@ -464,7 +530,15 @@ apply (applied: revision A, generation G; now: …)` (a restart, scale,
 pause or template change after this run's apply -- possibly a person
 fixing things: do not fight it), `no undo: cannot confirm deploy/server is
 this run's change (it runs …, this run applied …)` (someone else changed
-the image), or `no applied image given` (Alloy). The
+the image), `no undo: deploy/server changed while undoing (resourceVersion
+A at the decision, B now; …)` (a write landed between the decision and
+the guarded undo, which was refused -- nothing reverted), `no undo: could
+not write on a stable object` (three guarded writes each refused while
+the re-decision still found the change ours: inspect and undo by hand),
+`no undo: the
+ReplicaSet of deploy/server's baseline revision N no longer exists`
+(history limit) / `ReplicaSet … runs '…', not the baseline's` / `cannot
+list the ReplicaSets`, or `no applied image given` (Alloy). The
 baseline, the applied record and the current state are printed above that
 line. By hand:
 inspect (above); compare the live revision and image with the printed
@@ -478,8 +552,9 @@ someone else changed it, talk to them first.
 ### (d) Undo did not complete (exit 3)
 
 `recovery INCOMPLETE: …`, with the baseline and the current state: the
-undo command failed, its wait timed out, the state could not be read
-afterwards, or the image after the undo is not the baseline's. The script
+guarded undo write failed while the object was unchanged (API error), its wait timed out, the state could not be read
+afterwards, or the image after the undo is not the baseline's. (A guarded
+write refused because the object changed is exit 4, (c), not this.) The script
 never prints "rolled back" in this case. Inspect (above), pick the newest
 revision whose image is a known-good build (normally the printed
 baseline's), and pin it:
