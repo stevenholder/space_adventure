@@ -9,10 +9,12 @@
       "id": "weapon.pulse",
       "name": "Pulse Rifle",
       "kind": "weapon",
+      "unique": true,
       "rarity": "rare",
       "slot": "primary",
       "asset": "weapon.pulse",
       "stack_max": 1,
+      "slots": ["optic", "muzzle", "underbarrel", "magazine"],
       "weapon": {
         "damage": 25,
         "fire_interval": 0.15,
@@ -23,51 +25,49 @@
         "falloff_start": 40.0,
         "falloff_end": 120.0,
         "falloff_min": 0.35,
-        "spread_base": 0.6,
-        "spread_max": 2.5,
-        "spread_per_shot": 0.35,
-        "spread_decay": 3.0
+        "spread_base": 1.2,
+        "spread_max": 3.5,
+        "spread_per_shot": 0.2,
+        "spread_decay": 6.0,
+        "spread_ads": 0.2,
+        "headshot_mult": 2.0,
+        "recoil_v": 0.32,
+        "recoil_h": 0.18,
+        "recoil_first": 2.0,
+        "recoil_recover": 14,
+        "recoil_ads": 0.75,
+        "damage_type": "energy",
+        "pen": 3,
+        "family": "rifle",
+        "sound_radius": 45.0
       },
       "desc": "Hitscan pulse rifle. 30-cell magazine, falls off past 40 m.",
-      "value": 80
-    },
-    {
-      "id": "weapon.pulse.dune",
-      "name": "Pulse Rifle (Dune)",
-      "kind": "weapon",
-      "rarity": "epic",
-      "slot": "primary",
-      "asset": "weapon.pulse.dune",
-      "stack_max": 1,
-      "weapon": {
-        "damage": 25,
-        "fire_interval": 0.15,
-        "magazine": 30,
-        "reload_time": 2.0,
-        "ammo_item": "ammo.cell",
-        "max_range": 120.0,
-        "falloff_start": 40.0,
-        "falloff_end": 120.0,
-        "falloff_min": 0.35,
-        "spread_base": 0.6,
-        "spread_max": 2.5,
-        "spread_per_shot": 0.35,
-        "spread_decay": 3.0
-      },
-      "desc": "The same rifle, dressed for the dust. Someone polished it.",
-      "value": 140
+      "value": 80,
+      "skins": [
+        {
+          "id": "dune",
+          "name": "Pulse Rifle (Dune)",
+          "asset": "weapon.pulse.dune",
+          "rarity": "epic",
+          "value": 140,
+          "desc": "The same rifle, dressed for the dust. Someone polished it."
+        }
+      ],
+      "weight": 3.5
     },
     {
       "id": "weapon.smg",
       "name": "Scrap SMG",
       "kind": "weapon",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "primary",
       "asset": "weapon.smg",
       "stack_max": 1,
+      "slots": ["optic", "muzzle", "underbarrel", "magazine"],
       "weapon": {
-        "damage": 14,
-        "fire_interval": 0.075,
+        "damage": 19,
+        "fire_interval": 0.1,
         "magazine": 40,
         "reload_time": 1.8,
         "ammo_item": "ammo.cell",
@@ -77,46 +77,44 @@
         "falloff_min": 0.3,
         "spread_base": 1.0,
         "spread_max": 3.5,
-        "spread_per_shot": 0.3,
-        "spread_decay": 4.0
+        "spread_per_shot": 0.12,
+        "spread_decay": 7.0,
+        "spread_ads": 0.3,
+        "headshot_mult": 2.0,
+        "recoil_v": 0.22,
+        "recoil_h": 0.2,
+        "recoil_first": 1.75,
+        "recoil_recover": 16,
+        "recoil_ads": 0.8,
+        "damage_type": "energy",
+        "pen": 2,
+        "family": "smg",
+        "sound_radius": 40.0
       },
       "desc": "Welded from three broken guns. Sprays cells fast; useless past 60 m.",
-      "value": 60
-    },
-    {
-      "id": "weapon.smg.frost",
-      "name": "Scrap SMG (Frost)",
-      "kind": "weapon",
-      "rarity": "rare",
-      "slot": "primary",
-      "asset": "weapon.smg.frost",
-      "stack_max": 1,
-      "weapon": {
-        "damage": 14,
-        "fire_interval": 0.075,
-        "magazine": 40,
-        "reload_time": 1.8,
-        "ammo_item": "ammo.cell",
-        "max_range": 70.0,
-        "falloff_start": 15.0,
-        "falloff_end": 60.0,
-        "falloff_min": 0.3,
-        "spread_base": 1.0,
-        "spread_max": 3.5,
-        "spread_per_shot": 0.3,
-        "spread_decay": 4.0
-      },
-      "desc": "Repainted white. Still welded from three broken guns.",
-      "value": 110
+      "value": 60,
+      "skins": [
+        {
+          "id": "frost",
+          "name": "Scrap SMG (Frost)",
+          "asset": "weapon.smg.frost",
+          "rarity": "rare",
+          "value": 110,
+          "desc": "Repainted white. Still welded from three broken guns."
+        }
+      ],
+      "weight": 2.8
     },
     {
       "id": "weapon.dmr",
       "name": "Longshot DMR",
       "kind": "weapon",
+      "unique": true,
       "rarity": "epic",
       "slot": "primary",
       "asset": "weapon.dmr",
       "stack_max": 1,
+      "slots": ["optic", "muzzle", "underbarrel", "magazine"],
       "weapon": {
         "damage": 60,
         "fire_interval": 0.45,
@@ -127,25 +125,39 @@
         "falloff_start": 120.0,
         "falloff_end": 250.0,
         "falloff_min": 0.6,
-        "spread_base": 0.15,
-        "spread_max": 1.2,
-        "spread_per_shot": 0.8,
-        "spread_decay": 2.0
+        "spread_base": 2.0,
+        "spread_max": 4.0,
+        "spread_per_shot": 1.0,
+        "spread_decay": 4.0,
+        "spread_ads": 0.03,
+        "headshot_mult": 2.0,
+        "recoil_v": 0.85,
+        "recoil_h": 0.1,
+        "recoil_first": 1.0,
+        "recoil_recover": 10,
+        "recoil_ads": 0.7,
+        "damage_type": "energy",
+        "pen": 5,
+        "family": "dmr",
+        "sound_radius": 60.0
       },
       "desc": "Ten heavy cells and a scope. Make each one count.",
-      "value": 160
+      "value": 160,
+      "weight": 4.5
     },
     {
       "id": "weapon.sidearm",
       "name": "Pocket Pulser",
       "kind": "weapon",
+      "unique": true,
       "rarity": "common",
       "slot": "primary",
       "asset": "weapon.sidearm",
       "stack_max": 1,
+      "slots": ["optic", "muzzle", "magazine"],
       "weapon": {
         "damage": 20,
-        "fire_interval": 0.22,
+        "fire_interval": 0.2,
         "magazine": 12,
         "reload_time": 1.4,
         "ammo_item": "ammo.cell",
@@ -153,19 +165,32 @@
         "falloff_start": 20.0,
         "falloff_end": 60.0,
         "falloff_min": 0.3,
-        "spread_base": 0.8,
-        "spread_max": 2.5,
+        "spread_base": 0.9,
+        "spread_max": 3.0,
         "spread_per_shot": 0.5,
-        "spread_decay": 4.0,
-        "class": "pistol"
+        "spread_decay": 6.0,
+        "spread_ads": 0.25,
+        "headshot_mult": 2.0,
+        "recoil_v": 0.55,
+        "recoil_h": 0.15,
+        "recoil_first": 1.0,
+        "recoil_recover": 14,
+        "recoil_ads": 0.8,
+        "class": "pistol",
+        "damage_type": "energy",
+        "pen": 2,
+        "family": "pistol",
+        "sound_radius": 30.0
       },
       "desc": "A pistol for when the rifle runs dry. Twelve cells, quick to reload.",
-      "value": 30
+      "value": 30,
+      "weight": 1.0
     },
     {
       "id": "melee.dagger",
       "name": "Shiv",
       "kind": "weapon",
+      "unique": true,
       "rarity": "common",
       "slot": "melee",
       "asset": "melee.dagger",
@@ -175,15 +200,19 @@
         "interval": 0.4,
         "range": 1.8,
         "arc": 70,
-        "hands": 1
+        "hands": 1,
+        "damage_type": "kinetic",
+        "pen": 2
       },
       "desc": "A short blade for close work. Quick, and it never needs a reload.",
-      "value": 15
+      "value": 15,
+      "weight": 0.4
     },
     {
       "id": "melee.sword",
       "name": "Cutlass",
       "kind": "weapon",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "melee",
       "asset": "melee.sword",
@@ -193,15 +222,19 @@
         "interval": 0.6,
         "range": 2.2,
         "arc": 100,
-        "hands": 1
+        "hands": 1,
+        "damage_type": "kinetic",
+        "pen": 3
       },
       "desc": "A one-handed blade. Cuts a wide arc in front of you.",
-      "value": 45
+      "value": 45,
+      "weight": 1.4
     },
     {
       "id": "melee.axe",
       "name": "Hatchet",
       "kind": "weapon",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "melee",
       "asset": "melee.axe",
@@ -211,15 +244,19 @@
         "interval": 0.7,
         "range": 2.0,
         "arc": 90,
-        "hands": 1
+        "hands": 1,
+        "damage_type": "kinetic",
+        "pen": 3
       },
       "desc": "A camp axe that found other work. Heavy chop, narrow arc.",
-      "value": 45
+      "value": 45,
+      "weight": 1.6
     },
     {
       "id": "melee.greatsword",
       "name": "Greatsword",
       "kind": "weapon",
+      "unique": true,
       "rarity": "rare",
       "slot": "melee",
       "asset": "melee.greatsword",
@@ -229,15 +266,19 @@
         "interval": 1.0,
         "range": 2.8,
         "arc": 150,
-        "hands": 2
+        "hands": 2,
+        "damage_type": "kinetic",
+        "pen": 4
       },
       "desc": "Two hands, long reach, a sweep across everything ahead.",
-      "value": 110
+      "value": 110,
+      "weight": 3.0
     },
     {
       "id": "melee.greataxe",
       "name": "Cleaver",
       "kind": "weapon",
+      "unique": true,
       "rarity": "rare",
       "slot": "melee",
       "asset": "melee.greataxe",
@@ -247,15 +288,19 @@
         "interval": 1.1,
         "range": 2.6,
         "arc": 130,
-        "hands": 2
+        "hands": 2,
+        "damage_type": "kinetic",
+        "pen": 4
       },
       "desc": "A double-bitted axe. Slow, and it does not stop for armour.",
-      "value": 120
+      "value": 120,
+      "weight": 3.5
     },
     {
       "id": "melee.hammer",
       "name": "Maul",
       "kind": "weapon",
+      "unique": true,
       "rarity": "epic",
       "slot": "melee",
       "asset": "melee.hammer",
@@ -265,10 +310,13 @@
         "interval": 1.3,
         "range": 2.6,
         "arc": 360,
-        "hands": 2
+        "hands": 2,
+        "damage_type": "kinetic",
+        "pen": 5
       },
       "desc": "Swung in a full circle: everything around you gets the head.",
-      "value": 160
+      "value": 160,
+      "weight": 4.5
     },
     {
       "id": "throw.frag",
@@ -282,11 +330,14 @@
         "throw": {
           "damage": 60,
           "radius": 5.0,
-          "speed": 18.0
+          "speed": 18.0,
+          "damage_type": "explosive",
+          "pen": 4
         }
       },
       "desc": "Throw it, it bursts where it lands. 5 m blast.",
-      "value": 15
+      "value": 15,
+      "weight": 0.4
     },
     {
       "id": "throw.fire",
@@ -300,11 +351,14 @@
         "throw": {
           "damage": 40,
           "radius": 4.0,
-          "speed": 16.0
+          "speed": 16.0,
+          "damage_type": "thermal",
+          "pen": 2
         }
       },
       "desc": "A flask of something that wants to burn. Shatters on impact.",
-      "value": 10
+      "value": 10,
+      "weight": 0.5
     },
     {
       "id": "throw.acid",
@@ -318,11 +372,14 @@
         "throw": {
           "damage": 30,
           "radius": 6.5,
-          "speed": 16.0
+          "speed": 16.0,
+          "damage_type": "corrosive",
+          "pen": 3
         }
       },
       "desc": "Thin glass, thick acid. A wide splash, a gentler bite.",
-      "value": 18
+      "value": 18,
+      "weight": 0.5
     },
     {
       "id": "consumable.potion.heal",
@@ -336,7 +393,8 @@
         "cooldown": 5
       },
       "desc": "Tastes of rust and berries. +30 health.",
-      "value": 8
+      "value": 8,
+      "weight": 0.3
     },
     {
       "id": "ammo.cell",
@@ -344,410 +402,1058 @@
       "kind": "ammo",
       "rarity": "common",
       "stack_max": 300,
-      "desc": "Energy cells for the pulse rifle. Stack to 300."
+      "desc": "Energy cells for pulse weapons: the rifle and the Pocket Pulser. Stack to 300.",
+      "weight": 0.02
     },
     {
       "$comment": "Phase 5: owning this item IS owning a ship (GDD 'Ownership') - the server spawns the owner's ship at purchase/craft and on join. stack_max 1: one ship per owner. Phase 24: made at a dock, no longer sold.",
       "id": "ship.v1",
       "name": "Scout Ship",
       "kind": "vehicle",
+      "unique": true,
       "rarity": "epic",
       "asset": "ship.v1",
       "stack_max": 1,
-      "desc": "Your own ship, built at your dock and parked on its pad. Owning it is flying it."
+      "desc": "Your own ship, built at your dock and parked on its pad. Owning it is flying it.",
+      "weight": 0.1,
+      "cargo": 1500.0
     },
     {
       "id": "armor.helmet.scout",
       "name": "Scout Helmet",
       "kind": "armor",
+      "unique": true,
       "rarity": "common",
       "slot": "head",
       "stack_max": 1,
       "armor": {
-        "value": 3
+        "class": 2,
+        "resist": {
+          "kinetic": 0.15,
+          "energy": 0.25,
+          "explosive": 0.1,
+          "thermal": 0.15,
+          "corrosive": 0.1
+        },
+        "weight_class": "light"
       },
       "desc": "Sealed visor, cracked in one corner. Keeps the dust out.",
       "value": 13,
-      "asset": "armor.helmet.scout"
+      "asset": "armor.helmet.scout",
+      "weight": 1.0
     },
     {
       "id": "armor.suit.scout",
       "name": "Scout Suit",
       "kind": "armor",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "chest",
       "stack_max": 1,
       "armor": {
-        "value": 8
+        "class": 2,
+        "resist": {
+          "kinetic": 0.15,
+          "energy": 0.25,
+          "explosive": 0.1,
+          "thermal": 0.15,
+          "corrosive": 0.1
+        },
+        "weight_class": "light"
       },
       "desc": "Patched pressure suit. Most of the patches are yours.",
       "value": 40,
-      "asset": "armor.suit.scout"
+      "asset": "armor.suit.scout",
+      "weight": 3.0
     },
     {
       "id": "armor.legs.scout",
       "name": "Scout Leggings",
       "kind": "armor",
+      "unique": true,
       "rarity": "common",
       "slot": "legs",
       "stack_max": 1,
       "armor": {
-        "value": 5
+        "class": 2,
+        "resist": {
+          "kinetic": 0.15,
+          "energy": 0.25,
+          "explosive": 0.1,
+          "thermal": 0.15,
+          "corrosive": 0.1
+        },
+        "weight_class": "light"
       },
       "desc": "Reinforced at the knees, where you land.",
       "value": 20,
-      "asset": "armor.legs.scout"
+      "asset": "armor.legs.scout",
+      "weight": 2.0
     },
     {
       "id": "armor.gloves.scout",
       "name": "Scout Gloves",
       "kind": "armor",
+      "unique": true,
       "rarity": "common",
       "slot": "hands",
       "stack_max": 1,
       "armor": {
-        "value": 2
+        "class": 2,
+        "resist": {
+          "kinetic": 0.15,
+          "energy": 0.25,
+          "explosive": 0.1,
+          "thermal": 0.15,
+          "corrosive": 0.1
+        },
+        "weight_class": "light"
       },
       "desc": "Grip on the palms, no feeling in the fingertips.",
       "value": 8,
-      "asset": "armor.gloves.scout"
+      "asset": "armor.gloves.scout",
+      "weight": 0.4
     },
     {
       "id": "armor.boots.scout",
       "name": "Scout Boots",
       "kind": "armor",
+      "unique": true,
       "rarity": "common",
       "slot": "feet",
       "stack_max": 1,
       "armor": {
-        "value": 3
+        "class": 2,
+        "resist": {
+          "kinetic": 0.15,
+          "energy": 0.25,
+          "explosive": 0.1,
+          "thermal": 0.15,
+          "corrosive": 0.1
+        },
+        "weight_class": "light"
       },
       "desc": "Magnetic soles, switched off. They squeak.",
       "value": 11,
-      "asset": "armor.boots.scout"
+      "asset": "armor.boots.scout",
+      "weight": 1.0
     },
     {
       "id": "pack.scout",
       "name": "Scout Pack",
       "kind": "armor",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "back",
       "stack_max": 1,
-      "armor": {
-        "value": 2
-      },
       "desc": "A frame pack with room for everything you have not found yet.",
       "value": 26,
-      "asset": "pack.scout"
+      "asset": "pack.scout",
+      "weight": 1.5,
+      "carry": 15.0
     },
     {
       "id": "charm.rabbit",
       "name": "Rabbit's Foot",
       "kind": "accessory",
+      "unique": true,
       "rarity": "rare",
       "slot": "accessory",
       "stack_max": 1,
-      "desc": "It was not lucky for the rabbit.",
-      "value": 50
+      "desc": "It was not lucky for the rabbit. Worn: +5 % chance an enemy you kill drops its loot a second time.",
+      "value": 50,
+      "loot_extra": 0.05,
+      "weight": 0.1
     },
     {
       "$comment": "Phase 12 tools: the first residents of the `tool` slot (GDD 'Materials, tools, and the bag'). A node names the tool it needs; `supersedes` lets a better tool stand in.",
       "id": "tool.drill",
       "name": "Hand Drill",
       "kind": "tool",
+      "unique": true,
       "rarity": "common",
       "asset": "tool.drill",
       "slot": "tool",
       "stack_max": 1,
       "value": 40,
       "desc": "Drills iron out of ore nodes. Three seconds a bite.",
-      "supersedes": "tool.drill.crude"
+      "supersedes": "tool.drill.crude",
+      "weight": 3.0
     },
     {
       "id": "tool.cutter",
       "name": "Plasma Cutter",
       "kind": "tool",
+      "unique": true,
       "rarity": "common",
       "asset": "tool.cutter",
       "slot": "tool",
       "stack_max": 1,
       "value": 60,
-      "desc": "Cuts scrap out of wrecks. Mind the sparks."
+      "desc": "Cuts scrap out of wrecks. Mind the sparks.",
+      "weight": 2.0
     },
     {
       "id": "tool.drill.mk2",
       "name": "Drill Mk II",
       "kind": "tool",
+      "unique": true,
       "rarity": "uncommon",
       "asset": "tool.drill",
       "slot": "tool",
       "stack_max": 1,
       "value": 150,
       "supersedes": "tool.drill",
-      "desc": "Bites copper. Crafted, not sold."
+      "desc": "Bites copper. Crafted, not sold.",
+      "weight": 3.5
     },
     {
       "$comment": "Phase 22: the first tool is made, not bought (GDD 'From nothing'). Hand recipe from scrap; the real drill supersedes it.",
       "id": "tool.drill.crude",
       "name": "Crude Drill",
       "kind": "tool",
+      "unique": true,
       "rarity": "common",
       "asset": "tool.drill",
       "slot": "tool",
       "stack_max": 1,
       "value": 15,
       "gather_mult": 1.5,
-      "desc": "Scrap and spite. Slow, but it bites iron."
+      "desc": "Scrap and spite. Slow, but it bites iron.",
+      "weight": 2.0
     },
     {
       "$comment": "Phase 12 materials: stackable, sellable, and the ONLY things that spill on death (GDD 'Death spills the raw').",
       "id": "mat.ore.iron",
       "name": "Iron Ore",
       "kind": "material",
+      "tier": "raw",
       "rarity": "common",
       "asset": "prop.node.ore.iron",
       "stack_max": 50,
       "value": 6,
-      "desc": "Raw iron. Heavy for what it is."
+      "desc": "Raw iron. Heavy for what it is.",
+      "weight": 1.0
     },
     {
       "id": "mat.ore.copper",
       "name": "Copper Ore",
       "kind": "material",
+      "tier": "raw",
       "rarity": "uncommon",
       "asset": "prop.node.ore.copper",
       "stack_max": 50,
       "value": 14,
-      "desc": "Green-streaked and worth the walk."
+      "desc": "Green-streaked and worth the walk.",
+      "weight": 1.0
     },
     {
       "id": "mat.scrap",
       "name": "Scrap",
       "kind": "material",
+      "tier": "raw",
       "rarity": "common",
       "asset": "prop.wreck",
       "stack_max": 50,
       "value": 8,
-      "desc": "Cut from a wreck. Somebody's ship, once."
+      "desc": "Cut from a wreck. Somebody's ship, once.",
+      "weight": 1.0
     },
     {
       "$comment": "Phase 22 raws (GDD 'The refinery'): hide from wildlife, crystal from its own node. Stack 50, spill on death like every material.",
       "id": "mat.hide",
       "name": "Hide",
       "kind": "material",
+      "tier": "raw",
       "rarity": "common",
       "stack_max": 50,
       "value": 5,
-      "desc": "Skinned off something that ran. Scrapes down to leather."
+      "desc": "Skinned off something that ran. Scrapes down to leather.",
+      "weight": 0.5
     },
     {
       "id": "mat.crystal",
       "name": "Crystal",
       "kind": "material",
+      "tier": "raw",
       "rarity": "uncommon",
       "asset": "prop.node.crystal",
       "stack_max": 50,
       "value": 10,
-      "desc": "Charge-holding crystal. Cells, cores and anything that burns."
+      "desc": "Charge-holding crystal. Cells, cores and anything that burns.",
+      "weight": 0.5
+    },
+    {
+      "id": "mat.carbon",
+      "name": "Carbon",
+      "kind": "material",
+      "tier": "raw",
+      "rarity": "common",
+      "asset": "prop.node.ore.iron",
+      "stack_max": 50,
+      "value": 5,
+      "desc": "Black seam coal. Iron wants it to become steel; cells want it to burn.",
+      "weight": 0.8
+    },
+    {
+      "id": "mat.silica",
+      "name": "Silica Sand",
+      "kind": "material",
+      "tier": "raw",
+      "rarity": "common",
+      "asset": "prop.node.crystal",
+      "stack_max": 50,
+      "value": 4,
+      "desc": "Fine pale sand. The forge turns it to glass.",
+      "weight": 0.8
+    },
+    {
+      "id": "mat.sulfur",
+      "name": "Sulfur",
+      "kind": "material",
+      "tier": "raw",
+      "rarity": "common",
+      "asset": "prop.node.ore.copper",
+      "stack_max": 50,
+      "value": 6,
+      "desc": "Yellow crust off a vent. Polymer and cell powder both start here.",
+      "weight": 0.6
+    },
+    {
+      "id": "mat.resin",
+      "name": "Resin",
+      "kind": "material",
+      "tier": "raw",
+      "rarity": "common",
+      "asset": "prop.node.crystal",
+      "stack_max": 50,
+      "value": 5,
+      "desc": "Sap tapped from the scrub. Cooks down to polymer.",
+      "weight": 0.5
+    },
+    {
+      "id": "mat.ice",
+      "name": "Ice",
+      "kind": "material",
+      "tier": "raw",
+      "rarity": "common",
+      "asset": "prop.node.crystal",
+      "stack_max": 50,
+      "value": 3,
+      "desc": "Dirty ice cut from a melt pocket. Coolant, and not much else.",
+      "weight": 1.0
     },
     {
       "$comment": "Phase 22 refined materials: made, never found (mechs and raiders drop a few). Every item recipe is built from these (server/data/craft.json).",
       "id": "mat.parts",
       "name": "Sorted Parts",
       "kind": "material",
+      "tier": "refined",
       "rarity": "common",
       "stack_max": 50,
       "value": 10,
-      "desc": "Scrap sorted by hand into things that still work."
+      "desc": "Scrap sorted by hand into things that still work. Casings and ammunition.",
+      "weight": 0.5
     },
     {
       "id": "mat.leather",
       "name": "Leather",
       "kind": "material",
+      "tier": "refined",
       "rarity": "common",
       "stack_max": 50,
       "value": 12,
-      "desc": "Hide scraped and stretched. Grips, straps, padding."
+      "desc": "Hide scraped and stretched. Straps and weave.",
+      "weight": 0.4
     },
     {
       "id": "mat.ingot.iron",
       "name": "Iron Ingot",
       "kind": "material",
+      "tier": "refined",
       "rarity": "common",
       "stack_max": 50,
       "value": 14,
-      "desc": "Two ore in, one ingot out. The forge's first lesson."
+      "desc": "Two ore in, one ingot out. Rods, springs, steel.",
+      "weight": 0.5
     },
     {
       "id": "mat.ingot.copper",
       "name": "Copper Ingot",
       "kind": "material",
+      "tier": "refined",
       "rarity": "uncommon",
       "stack_max": 50,
       "value": 30,
-      "desc": "Soft, bright, and the only way to wiring."
+      "desc": "Soft, bright, and the only way to wiring.",
+      "weight": 0.5
     },
     {
       "id": "mat.plate.steel",
       "name": "Steel Plate",
       "kind": "material",
+      "tier": "part",
       "rarity": "common",
       "stack_max": 50,
       "value": 34,
-      "desc": "Two ingots beaten flat over sorted parts. Armor starts here."
+      "desc": "Steel beaten flat. Receivers, plating, panels, hulls.",
+      "weight": 1.0
     },
     {
       "id": "mat.wiring",
       "name": "Wiring",
       "kind": "material",
+      "tier": "refined",
       "rarity": "uncommon",
       "stack_max": 50,
       "value": 20,
-      "desc": "Copper drawn fine. Guns, gadgets, mods."
+      "desc": "Copper drawn fine. Circuits.",
+      "weight": 0.2
     },
     {
       "id": "mat.blade",
       "name": "Blade Blank",
       "kind": "material",
+      "tier": "part",
       "rarity": "uncommon",
       "stack_max": 50,
       "value": 45,
-      "desc": "Three ingots, one edge. Wants a grip."
+      "desc": "Steel drawn to an edge. Wants a strap and a hilt.",
+      "weight": 0.6
     },
     {
       "id": "mat.core",
       "name": "Power Core",
       "kind": "material",
+      "tier": "component",
       "rarity": "epic",
       "stack_max": 50,
       "value": 90,
-      "desc": "Crystal wound in wiring. The epic tier's key."
+      "desc": "Power cells, a cooled tube and a circuit: a reactor in a box. Ships and the epic tier.",
+      "weight": 0.8
+    },
+    {
+      "id": "mat.steel",
+      "name": "Steel",
+      "kind": "material",
+      "tier": "refined",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 24,
+      "desc": "Iron and carbon, forged together. Plates, gears and blades start here.",
+      "weight": 0.8
+    },
+    {
+      "id": "mat.glass",
+      "name": "Glass",
+      "kind": "material",
+      "tier": "refined",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 10,
+      "desc": "Sand melted clear. Lenses want it.",
+      "weight": 0.4
+    },
+    {
+      "id": "mat.polymer",
+      "name": "Polymer",
+      "kind": "material",
+      "tier": "refined",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 10,
+      "desc": "Resin cooked with sulfur. Casings, weave and circuit boards.",
+      "weight": 0.3
+    },
+    {
+      "id": "mat.powder",
+      "name": "Cell Powder",
+      "kind": "material",
+      "tier": "refined",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 7,
+      "desc": "The charge in every cell. Ammunition, power cells, grenades.",
+      "weight": 0.2
+    },
+    {
+      "id": "mat.coolant",
+      "name": "Coolant",
+      "kind": "material",
+      "tier": "refined",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 8,
+      "desc": "Melted, filtered, sealed. Tubes and medkits use it.",
+      "weight": 0.5
+    },
+    {
+      "id": "mat.focus",
+      "name": "Focus Crystal",
+      "kind": "material",
+      "tier": "refined",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 25,
+      "desc": "A crystal cut true. The heart of a lens.",
+      "weight": 0.3
+    },
+    {
+      "id": "mat.rod",
+      "name": "Iron Rod",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 9,
+      "desc": "Drawn iron. Barrels, frames and chassis.",
+      "weight": 0.3
+    },
+    {
+      "id": "mat.gear",
+      "name": "Gear",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 15,
+      "desc": "Cut steel teeth. Receivers, motors, engines.",
+      "weight": 0.3
+    },
+    {
+      "id": "mat.spring",
+      "name": "Spring",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 9,
+      "desc": "Coiled iron. Every grip and receiver has one.",
+      "weight": 0.1
+    },
+    {
+      "id": "mat.tube",
+      "name": "Cooled Tube",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 20,
+      "desc": "Steel tube around a coolant jacket. Barrels and engines.",
+      "weight": 0.4
+    },
+    {
+      "id": "mat.lens",
+      "name": "Lens",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 44,
+      "desc": "Glass ground around a focus crystal. Emitters, visors, avionics.",
+      "weight": 0.2
+    },
+    {
+      "id": "mat.circuit",
+      "name": "Circuit",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 63,
+      "desc": "Wiring laid on polymer. Emitters, avionics, machine cores.",
+      "weight": 0.2
+    },
+    {
+      "id": "mat.powercell",
+      "name": "Power Cell",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 55,
+      "desc": "Cell powder sealed in copper. Emitters and engines drink them.",
+      "weight": 0.4
+    },
+    {
+      "id": "mat.casing",
+      "name": "Casing",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 25,
+      "desc": "A moulded polymer shell over sorted parts. Stocks, grips, hulls.",
+      "weight": 0.3
+    },
+    {
+      "id": "mat.strap",
+      "name": "Strap",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 8,
+      "desc": "Cut leather. Plating, harnesses and edges.",
+      "weight": 0.1
+    },
+    {
+      "id": "mat.weave",
+      "name": "Fabric Weave",
+      "kind": "material",
+      "tier": "part",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 28,
+      "desc": "Polymer thread through leather. Padding and medkits.",
+      "weight": 0.2
+    },
+    {
+      "id": "comp.receiver",
+      "name": "Receiver",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 73,
+      "desc": "The body of a gun: plate, gear and spring. Every firearm starts here.",
+      "weight": 1.3
+    },
+    {
+      "id": "comp.barrel",
+      "name": "Barrel",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 37,
+      "desc": "A cooled tube on an iron rod. Every firearm has one.",
+      "weight": 1.0
+    },
+    {
+      "id": "comp.stock",
+      "name": "Stock",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 43,
+      "desc": "A casing on a rod, braced to the shoulder. Rifles.",
+      "weight": 0.9
+    },
+    {
+      "id": "comp.grip",
+      "name": "Grip Frame",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 43,
+      "desc": "A casing and a spring the hand closes on. Guns and blades.",
+      "weight": 0.9
+    },
+    {
+      "id": "comp.emitter",
+      "name": "Emitter",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 203,
+      "desc": "Lens, power cell and circuit: what makes a pulse rifle a pulse rifle.",
+      "weight": 3.1
+    },
+    {
+      "id": "comp.magazine",
+      "name": "Magazine Body",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 54,
+      "desc": "Plate and spring. Pistols and magazine mods.",
+      "weight": 1.0
+    },
+    {
+      "id": "comp.edge",
+      "name": "Honed Edge",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 67,
+      "desc": "A blade blank strapped for a hilt. Every blade and cutter.",
+      "weight": 0.6
+    },
+    {
+      "id": "comp.plating",
+      "name": "Armor Plating",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 95,
+      "desc": "Steel plate on straps. The hard part of any armor.",
+      "weight": 1.8
+    },
+    {
+      "id": "comp.padding",
+      "name": "Padding",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 70,
+      "desc": "Two layers of weave. The soft part of any armor.",
+      "weight": 1.3
+    },
+    {
+      "id": "comp.harness",
+      "name": "Harness",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 32,
+      "desc": "Straps on a rod frame. Suits, leggings and packs hang from it.",
+      "weight": 0.5
+    },
+    {
+      "id": "comp.visor",
+      "name": "Visor",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 87,
+      "desc": "A lens in a casing. Helmets and charms.",
+      "weight": 2.1
+    },
+    {
+      "id": "comp.drillhead",
+      "name": "Drill Head",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 75,
+      "desc": "A blade blank on a gear. Drills bite with it.",
+      "weight": 0.8
+    },
+    {
+      "id": "comp.motor",
+      "name": "Motor",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 49,
+      "desc": "Gears and a spring that turn. Drills and cutters.",
+      "weight": 0.8
+    },
+    {
+      "id": "comp.chassis",
+      "name": "Chassis",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 130,
+      "desc": "Rods and plate welded square. A rover's spine.",
+      "weight": 2.2
+    },
+    {
+      "id": "comp.hull",
+      "name": "Hull Section",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 233,
+      "desc": "Plate over casings. Ships are built from them.",
+      "weight": 4.6
+    },
+    {
+      "id": "comp.engine",
+      "name": "Engine",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 157,
+      "desc": "Tubes, gears and a power cell. Rovers and ships.",
+      "weight": 3.4
+    },
+    {
+      "id": "comp.avionics",
+      "name": "Avionics",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "rare",
+      "stack_max": 50,
+      "value": 213,
+      "desc": "Circuits behind a lens. Ships and scanners.",
+      "weight": 2.6
+    },
+    {
+      "id": "comp.wheels",
+      "name": "Wheel Set",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 85,
+      "desc": "Rods and casings, four of them. Rovers.",
+      "weight": 1.8
+    },
+    {
+      "id": "comp.frame",
+      "name": "Frame",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 88,
+      "desc": "Iron rods and a plate. Every bench, forge and machine stands on one.",
+      "weight": 1.4
+    },
+    {
+      "id": "comp.panel",
+      "name": "Panel",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "common",
+      "stack_max": 50,
+      "value": 117,
+      "desc": "Plate over a casing. Walls of benches, chests and machines.",
+      "weight": 2.3
+    },
+    {
+      "id": "comp.machinecore",
+      "name": "Machine Core",
+      "kind": "material",
+      "tier": "component",
+      "rarity": "uncommon",
+      "stack_max": 50,
+      "value": 117,
+      "desc": "Gears on a circuit. What makes a machine run without you.",
+      "weight": 1.3
     },
     {
       "id": "armor.plate.iron",
       "name": "Iron Chest Plate",
       "kind": "armor",
+      "unique": true,
       "rarity": "rare",
       "slot": "chest",
       "stack_max": 1,
       "value": 90,
       "armor": {
-        "value": 14
+        "class": 4,
+        "resist": {
+          "kinetic": 0.5,
+          "energy": 0.15,
+          "explosive": 0.3,
+          "thermal": 0.1,
+          "corrosive": 0.05
+        },
+        "weight_class": "heavy"
       },
       "desc": "Bench-made. Heavier than the suit and it shows.",
-      "asset": "armor.plate.iron"
+      "asset": "armor.plate.iron",
+      "weight": 9.0
     },
     {
       "id": "armor.helmet.bulwark",
       "name": "Bulwark Helm",
       "kind": "armor",
+      "unique": true,
       "rarity": "rare",
       "slot": "head",
       "stack_max": 1,
       "armor": {
-        "value": 6
+        "class": 4,
+        "resist": {
+          "kinetic": 0.45,
+          "energy": 0.35,
+          "explosive": 0.35,
+          "thermal": 0.25,
+          "corrosive": 0.25
+        },
+        "weight_class": "heavy"
       },
       "desc": "A slit to see through and a crest to be seen by.",
       "value": 60,
-      "asset": "armor.helmet.bulwark"
+      "asset": "armor.helmet.bulwark",
+      "weight": 3.0
     },
     {
       "id": "armor.suit.bulwark",
       "name": "Bulwark Plate",
       "kind": "armor",
+      "unique": true,
       "rarity": "epic",
       "slot": "chest",
       "stack_max": 1,
       "armor": {
-        "value": 18
+        "class": 5,
+        "resist": {
+          "kinetic": 0.45,
+          "energy": 0.35,
+          "explosive": 0.35,
+          "thermal": 0.25,
+          "corrosive": 0.25
+        },
+        "weight_class": "heavy"
       },
       "desc": "Layered plate for people who intend to stand still under fire.",
       "value": 160,
-      "asset": "armor.suit.bulwark"
+      "asset": "armor.suit.bulwark",
+      "weight": 12.0
     },
     {
       "id": "armor.legs.bulwark",
       "name": "Bulwark Greaves",
       "kind": "armor",
+      "unique": true,
       "rarity": "rare",
       "slot": "legs",
       "stack_max": 1,
       "armor": {
-        "value": 10
+        "class": 4,
+        "resist": {
+          "kinetic": 0.45,
+          "energy": 0.35,
+          "explosive": 0.35,
+          "thermal": 0.25,
+          "corrosive": 0.25
+        },
+        "weight_class": "heavy"
       },
       "desc": "Full-wrap thigh plates. Kneeling takes planning.",
       "value": 80,
-      "asset": "armor.legs.bulwark"
+      "asset": "armor.legs.bulwark",
+      "weight": 6.0
     },
     {
       "id": "armor.gloves.bulwark",
       "name": "Bulwark Gauntlets",
       "kind": "armor",
+      "unique": true,
       "rarity": "rare",
       "slot": "hands",
       "stack_max": 1,
       "armor": {
-        "value": 4
+        "class": 4,
+        "resist": {
+          "kinetic": 0.45,
+          "energy": 0.35,
+          "explosive": 0.35,
+          "thermal": 0.25,
+          "corrosive": 0.25
+        },
+        "weight_class": "heavy"
       },
       "desc": "Long cuffs, broad knuckles. Reloading is louder.",
       "value": 40,
-      "asset": "armor.gloves.bulwark"
+      "asset": "armor.gloves.bulwark",
+      "weight": 1.2
     },
     {
       "id": "armor.boots.bulwark",
       "name": "Bulwark Sabatons",
       "kind": "armor",
+      "unique": true,
       "rarity": "rare",
       "slot": "feet",
       "stack_max": 1,
       "armor": {
-        "value": 6
+        "class": 4,
+        "resist": {
+          "kinetic": 0.45,
+          "energy": 0.35,
+          "explosive": 0.35,
+          "thermal": 0.25,
+          "corrosive": 0.25
+        },
+        "weight_class": "heavy"
       },
       "desc": "Armored to the shin. You will not sneak in these.",
       "value": 50,
-      "asset": "armor.boots.bulwark"
+      "asset": "armor.boots.bulwark",
+      "weight": 2.5
     },
     {
       "id": "armor.helmet.raider",
       "name": "Raider Skullcap",
       "kind": "armor",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "head",
       "stack_max": 1,
       "armor": {
-        "value": 4
+        "class": 3,
+        "resist": {
+          "kinetic": 0.25,
+          "energy": 0.2,
+          "explosive": 0.2,
+          "thermal": 0.4,
+          "corrosive": 0.15
+        },
+        "weight_class": "medium"
       },
       "desc": "Rust, two horns and a dent with a story.",
       "value": 18,
-      "asset": "armor.helmet.raider"
+      "asset": "armor.helmet.raider",
+      "weight": 1.8
     },
     {
       "id": "armor.suit.raider",
       "name": "Raider Harness",
       "kind": "armor",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "chest",
       "stack_max": 1,
       "armor": {
-        "value": 9
+        "class": 3,
+        "resist": {
+          "kinetic": 0.25,
+          "energy": 0.2,
+          "explosive": 0.2,
+          "thermal": 0.4,
+          "corrosive": 0.15
+        },
+        "weight_class": "medium"
       },
       "desc": "One good pauldron and a lot of strapping.",
       "value": 45,
-      "asset": "armor.suit.raider"
+      "asset": "armor.suit.raider",
+      "weight": 6.0
     },
     {
       "id": "armor.legs.raider",
       "name": "Raider Legguards",
       "kind": "armor",
+      "unique": true,
       "rarity": "uncommon",
       "slot": "legs",
       "stack_max": 1,
       "armor": {
-        "value": 6
+        "class": 3,
+        "resist": {
+          "kinetic": 0.25,
+          "energy": 0.2,
+          "explosive": 0.2,
+          "thermal": 0.4,
+          "corrosive": 0.15
+        },
+        "weight_class": "medium"
       },
       "desc": "One thigh plate. They ran out.",
       "value": 24,
-      "asset": "armor.legs.raider"
+      "asset": "armor.legs.raider",
+      "weight": 3.5
     },
     {
       "$comment": "Phase 13 consumable (GDD 'use'): one unit leaves the bag, +50 health capped, 8 s cooldown. Bench-made and stocked by the quartermaster.",
@@ -759,15 +1465,41 @@
       "value": 12,
       "consumable": {
         "heal": 50,
-        "cooldown": 8
+        "cooldown": 8,
+        "revive": {
+          "seconds": 2,
+          "health": 60
+        }
       },
-      "desc": "Gauze, gel and a shot of something. Fifty points of not dying."
+      "desc": "Gauze, gel and a shot of something. Fifty points of not dying. Revives a downed body in 2 s at 60 %.",
+      "weight": 0.5
+    },
+    {
+      "$comment": "Phase 31 (GDD 'Soft death'): the fast revive. In the reviver's bag it makes a revive 1 s, up at 40 %, and the channel survives moving. Craft only (no vendor line: it is not starter gear).",
+      "id": "consumable.stim",
+      "name": "Combat Stim",
+      "kind": "consumable",
+      "rarity": "uncommon",
+      "stack_max": 10,
+      "value": 20,
+      "consumable": {
+        "heal": 20,
+        "cooldown": 8,
+        "revive": {
+          "seconds": 1,
+          "health": 40,
+          "moving": true
+        }
+      },
+      "desc": "A spring-loaded jab of adrenaline. Gets a downed friend up in a second, at 40 %, even on the move.",
+      "weight": 0.2
     },
     {
       "$comment": "Phase 13 gadget with the first ability: `use` while worn pings every node and drop within range onto the compass.",
       "id": "gadget.scanner",
       "name": "Ore Scanner",
       "kind": "gadget",
+      "unique": true,
       "rarity": "rare",
       "slot": "gadget",
       "stack_max": 1,
@@ -777,7 +1509,8 @@
         "range": 120.0,
         "cooldown": 30
       },
-      "desc": "Listens for metal. Worn on the belt, fired from the bar."
+      "desc": "Listens for metal. Worn on the belt, fired from the bar.",
+      "weight": 0.8
     },
     {
       "$comment": "Phase 13 weapon mods (GDD 'Weapon mods'): slot `mod`, additive deltas applied to whatever primary is worn, one at a time.",
@@ -793,7 +1526,8 @@
         "falloff_start": 20.0,
         "falloff_end": 40.0
       },
-      "desc": "Forty more metres before the pulse forgets where it was going."
+      "desc": "Forty more metres before the pulse forgets where it was going.",
+      "weight": 0.4
     },
     {
       "id": "mod.mag",
@@ -806,7 +1540,8 @@
       "mod": {
         "magazine": 10
       },
-      "desc": "Ten more cells between reloads."
+      "desc": "Ten more cells between reloads.",
+      "weight": 0.3
     },
     {
       "id": "mod.coil",
@@ -819,7 +1554,242 @@
       "mod": {
         "damage": 5
       },
-      "desc": "Five more points per pulse, and a smell of hot copper."
+      "desc": "Five more points per pulse, and a smell of hot copper.",
+      "weight": 0.5
+    },
+    {
+      "$comment": "Phase 32 attachments (GDD 'Weapon customization'): unique instances fitted into a weapon's `slots` (op 0x0022 mod). Effects are multipliers on the weapon's numbers (zoom absolute, no_flash/laser flags), gains and costs scaled by the attachment's quality (sim.WeaponWith). Crafted or looted only, never sold.",
+      "id": "att.optic.reflex",
+      "name": "Reflex Sight",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "uncommon",
+      "asset": "att.optic.reflex",
+      "stack_max": 1,
+      "attach": {
+        "slot": "optic",
+        "fits": [
+          "rifle",
+          "smg",
+          "pistol"
+        ],
+        "effects": {
+          "spread_ads": 0.8,
+          "ads_time": 0.8
+        }
+      },
+      "desc": "A lit dot on a pane of glass. Faster and steadier down the sights; no magnification.",
+      "value": 45,
+      "weight": 0.2
+    },
+    {
+      "id": "att.optic.scope4",
+      "name": "4x Scope",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "rare",
+      "asset": "att.optic.scope4",
+      "stack_max": 1,
+      "attach": {
+        "slot": "optic",
+        "fits": [
+          "rifle",
+          "smg",
+          "dmr"
+        ],
+        "effects": {
+          "zoom": 4,
+          "spread_ads": 0.6,
+          "ads_time": 1.4,
+          "spread_hip": 1.2
+        }
+      },
+      "desc": "Four times closer and much steadier aimed; slow to raise, and the extra weight swings the hip.",
+      "value": 90,
+      "weight": 0.5
+    },
+    {
+      "id": "att.muzzle.suppressor",
+      "name": "Suppressor",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "rare",
+      "asset": "att.muzzle.suppressor",
+      "stack_max": 1,
+      "attach": {
+        "slot": "muzzle",
+        "fits": [
+          "rifle",
+          "smg",
+          "dmr",
+          "pistol"
+        ],
+        "effects": {
+          "sound": 0.25,
+          "no_flash": 1,
+          "falloff": 0.8
+        }
+      },
+      "desc": "The shot carries a quarter as far and shows no flash. The cell bleeds energy sooner: damage falls off earlier.",
+      "value": 90,
+      "weight": 0.4
+    },
+    {
+      "id": "att.muzzle.comp",
+      "name": "Compensator",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "uncommon",
+      "asset": "att.muzzle.comp",
+      "stack_max": 1,
+      "attach": {
+        "slot": "muzzle",
+        "fits": [
+          "rifle",
+          "smg",
+          "dmr",
+          "pistol"
+        ],
+        "effects": {
+          "recoil_v": 0.65,
+          "recoil_h": 1.3,
+          "bloom": 1.15,
+          "sound": 1.3
+        }
+      },
+      "desc": "Vents push the muzzle down: far less climb, more side-to-side, more bloom, and loud.",
+      "value": 45,
+      "weight": 0.25
+    },
+    {
+      "id": "att.under.grip",
+      "name": "Vertical Grip",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "common",
+      "asset": "att.under.grip",
+      "stack_max": 1,
+      "attach": {
+        "slot": "underbarrel",
+        "fits": [
+          "rifle",
+          "smg",
+          "dmr"
+        ],
+        "effects": {
+          "recoil_v": 0.8,
+          "recoil_h": 0.8,
+          "ads_time": 1.15
+        }
+      },
+      "desc": "Something to pull on: less recoil both ways, a touch slower to aim.",
+      "value": 30,
+      "weight": 0.2
+    },
+    {
+      "id": "att.under.laser",
+      "name": "Laser Module",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "uncommon",
+      "asset": "att.under.laser",
+      "stack_max": 1,
+      "attach": {
+        "slot": "underbarrel",
+        "fits": [
+          "rifle",
+          "smg",
+          "dmr"
+        ],
+        "effects": {
+          "spread_hip": 0.7,
+          "laser": 1
+        }
+      },
+      "desc": "Tightens the hip cone. Everyone can see the dot, and where it comes from.",
+      "value": 45,
+      "weight": 0.15
+    },
+    {
+      "id": "att.mag.ext",
+      "name": "Extended Magazine",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "uncommon",
+      "asset": "att.mag.ext",
+      "stack_max": 1,
+      "attach": {
+        "slot": "magazine",
+        "fits": [
+          "rifle",
+          "smg",
+          "dmr",
+          "pistol"
+        ],
+        "effects": {
+          "magazine": 1.5,
+          "reload": 1.25
+        }
+      },
+      "desc": "Half again as many cells, slower to swap and heavier.",
+      "value": 45,
+      "weight": 0.4
+    },
+    {
+      "id": "att.mag.quick",
+      "name": "Quick Magazine",
+      "kind": "attachment",
+      "unique": true,
+      "rarity": "uncommon",
+      "asset": "att.mag.quick",
+      "stack_max": 1,
+      "attach": {
+        "slot": "magazine",
+        "fits": [
+          "rifle",
+          "smg",
+          "dmr",
+          "pistol"
+        ],
+        "effects": {
+          "reload": 0.7,
+          "magazine": 0.9
+        }
+      },
+      "desc": "A pull tab and a flared well: much faster reloads, a few cells fewer.",
+      "value": 45,
+      "weight": 0.2
+    },
+    {
+      "$comment": "Phase 32 ammo types: a weapon whose ammo_item is `base` may load them (op 0x0023 ammo); damage multiplies, pen adds (floored at 0). Crafted or looted only.",
+      "id": "ammo.cell.ap",
+      "name": "AP Cell",
+      "kind": "ammo",
+      "rarity": "uncommon",
+      "stack_max": 300,
+      "ammo": {
+        "base": "ammo.cell",
+        "damage": 0.8,
+        "pen": 2
+      },
+      "desc": "Hardened cells: two classes more penetration, a fifth less damage.",
+      "value": 1,
+      "weight": 0.025
+    },
+    {
+      "id": "ammo.cell.hp",
+      "name": "Hollow Cell",
+      "kind": "ammo",
+      "rarity": "uncommon",
+      "stack_max": 300,
+      "ammo": {
+        "base": "ammo.cell",
+        "damage": 1.25,
+        "pen": -2
+      },
+      "desc": "Cells that spend themselves on the surface: a quarter more damage, two classes less penetration.",
+      "value": 1,
+      "weight": 0.02
     },
     {
       "id": "structure.bench",
@@ -831,7 +1801,8 @@
       "value": 120,
       "station": "bench",
       "verb": "Use",
-      "desc": "A bench of your own. Set it down anywhere flat; anyone may work at it."
+      "desc": "A bench of your own. Set it down anywhere flat; anyone may work at it.",
+      "weight": 25.0
     },
     {
       "id": "structure.forge",
@@ -843,7 +1814,8 @@
       "value": 320,
       "station": "forge",
       "verb": "Use",
-      "desc": "A forge of your own. Set it down anywhere flat; anyone may work at it."
+      "desc": "A forge of your own. Set it down anywhere flat; anyone may work at it.",
+      "weight": 40.0
     },
     {
       "id": "structure.chest",
@@ -854,7 +1826,115 @@
       "stack_max": 5,
       "value": 80,
       "verb": "Open",
-      "desc": "Twenty stacks that stay where you leave them. Your party may open it while you are online."
+      "desc": "Twenty stacks that stay where you leave them. Your party may open it while you are online.",
+      "weight": 15.0
+    },
+    {
+      "id": "structure.smelter",
+      "name": "Smelter",
+      "kind": "structure",
+      "rarity": "uncommon",
+      "asset": "prop.forge",
+      "stack_max": 5,
+      "station": "smelter",
+      "verb": "Use",
+      "machine": {
+        "serves": [
+          "forge",
+          "smelter"
+        ],
+        "tiers": [
+          "refined"
+        ],
+        "skills": [
+          "smithing"
+        ]
+      },
+      "value": 403,
+      "desc": "Smelts raws into refined metal while you are away. Twenty jobs deep.",
+      "weight": 45.0
+    },
+    {
+      "id": "structure.fabricator",
+      "name": "Fabricator",
+      "kind": "structure",
+      "rarity": "uncommon",
+      "asset": "prop.bench",
+      "stack_max": 5,
+      "station": "fabricator",
+      "verb": "Use",
+      "machine": {
+        "serves": [
+          "forge",
+          "bench",
+          "fabricator"
+        ],
+        "tiers": [
+          "part"
+        ]
+      },
+      "value": 403,
+      "desc": "Turns refined materials into parts, unattended. Twenty jobs deep.",
+      "weight": 45.0
+    },
+    {
+      "id": "structure.assembler",
+      "name": "Assembler",
+      "kind": "structure",
+      "rarity": "uncommon",
+      "asset": "prop.bench",
+      "stack_max": 5,
+      "station": "assembler",
+      "verb": "Use",
+      "machine": {
+        "serves": [
+          "bench",
+          "assembler"
+        ],
+        "tiers": [
+          "component",
+          "final"
+        ]
+      },
+      "value": 659,
+      "desc": "Builds components and finished gear from parts, unattended. The only place a rare or epic item is made.",
+      "weight": 45.0
+    },
+    {
+      "id": "structure.chemplant",
+      "name": "Chem Plant",
+      "kind": "structure",
+      "rarity": "uncommon",
+      "asset": "prop.forge",
+      "stack_max": 5,
+      "station": "chemplant",
+      "verb": "Use",
+      "machine": {
+        "serves": [
+          "hand",
+          "forge",
+          "bench",
+          "chemplant"
+        ],
+        "skills": [
+          "chemistry"
+        ]
+      },
+      "value": 403,
+      "desc": "Cooks polymer, powder, coolant, cells and consumables, unattended.",
+      "weight": 45.0
+    },
+    {
+      "$comment": "Phase 31 (GDD 'Soft death'): the bag a body drops when it dies in contested space. Never carried, never crafted or sold: the server spawns it as a structure (spawn data bag.body NUL <name>), anyone loots it with the chest panel, it despawns when empty or after 5 min.",
+      "id": "bag.body",
+      "name": "Dropped Bag",
+      "kind": "structure",
+      "rarity": "common",
+      "asset": "prop.loot.crate",
+      "stack_max": 1,
+      "verb": "Loot",
+      "desc": "Whatever they were carrying.",
+      "weight": 1.0
     },
     {
       "$comment": "Phase 24 (GDD 'Buildings and the dock'): a site is a structure that is built in place. Its stacks are what has been delivered; on the last unit of the bill it becomes `site.becomes` (same entity). Never counts toward the 5-structure cap: one site-or-dock per character.",
@@ -872,13 +1952,26 @@
         "footprint": 6.0,
         "slope_max": 8,
         "bill": [
-          {"item": "mat.plate.steel", "qty": 60},
-          {"item": "mat.wiring", "qty": 24},
-          {"item": "mat.ingot.iron", "qty": 20},
-          {"item": "mat.core", "qty": 4}
+          {
+            "item": "mat.plate.steel",
+            "qty": 60
+          },
+          {
+            "item": "mat.wiring",
+            "qty": 24
+          },
+          {
+            "item": "mat.ingot.iron",
+            "qty": 20
+          },
+          {
+            "item": "mat.core",
+            "qty": 4
+          }
         ]
       },
-      "desc": "Where a dock will stand. Place it on six metres of flat ground and bring it plates, wiring, iron and cores."
+      "desc": "Where a dock will stand. Place it on six metres of flat ground and bring it plates, wiring, iron and cores.",
+      "weight": 50.0
     },
     {
       "$comment": "Phase 24: what a finished site.dock becomes. Never crafted, never carried, never placed by hand.",
@@ -892,21 +1985,26 @@
       "station": "dock",
       "verb": "Use",
       "demolish": true,
-      "desc": "Rovers and ships are built here and parked on its pad. Yours; hold to demolish."
+      "desc": "Rovers and ships are built here and parked on its pad. Yours; hold to demolish.",
+      "weight": 200.0
     },
     {
       "$comment": "Phase 24: owning this item IS owning a rover, exactly as ship.v1 is a ship. Built at a dock; parked in front of the owner's dock (else beside the world rover) on craft and on join.",
       "id": "vehicle.rover",
       "name": "Rover",
       "kind": "vehicle",
+      "unique": true,
       "rarity": "rare",
       "asset": "vehicle.rover.v1",
       "stack_max": 1,
-      "desc": "Your own rover, parked at your dock. Owning it is driving it."
+      "desc": "Your own rover, parked at your dock. Owning it is driving it.",
+      "weight": 0.1,
+      "cargo": 400.0
     }
   ],
   "entity_defs": [
     {
+      "$comment": "Phase 31: damageable — by players only where BOTH are in contested space (server pvpOK). Player bodies are not World ents: the shot, swing and blast code test them as sim.Body capsules, never through ResolveShot's world loop.",
       "type": "player",
       "asset": "char.player",
       "max_health": 100,
@@ -914,7 +2012,8 @@
         "radius": 0.35,
         "height": 1.8
       },
-      "damageable": false
+      "damageable": true,
+      "headshots": true
     },
     {
       "$comment": "One def serves every EntityTypeNPC. It was authored for the Phase 2 shopkeeper and `damageable` stayed false when Phase 3 added hostile NPCs, which made every camp grunt and gunner immune to gunfire: ResolveShot skips a non-damageable entity outright, so the camp could be shot at forever and never cleared. Hostiles are damageable; the shopkeeper stays immune because its archetype has no max_health, so it spawns at 0 health and ResolveShot's dead-entity guard drops it before this flag is ever read. max_health here is unused for NPCs - a placement takes its pool from the npcs.json archetype.",

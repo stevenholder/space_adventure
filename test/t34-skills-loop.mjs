@@ -20,15 +20,20 @@
  * list, and the sheet after reconnect is byte-identical. Dying in the
  * camp is tolerated for the fight (t29's rule) but fails the loot act —
  * the test walks onto the drop while shooting the next hostile precisely
- * so it usually lives long enough.
+ * so it usually lives long enough. Targets are the camp's own NPCs (the
+ * defs camp.json places), nearest first among those the server's sight
+ * test says we can see (test/lib/los.mjs, on the colliders frame), never
+ * "the first type-3 spawn".
  *
  * The ship is OWNED from the start: Phase 24 took ship.v1 out of Vex's
  * stock (the dock builds it), so the server's SA_START seeds `ship.v1=1`
- * and the join sync spawns it on the pad.
+ * and the join sync spawns it on the pad. Phase 33 took the pulse rifle
+ * off the shelf too, so SA_START seeds `weapon.pulse=1`; the shop act buys
+ * the sidearm and a cell for Commerce.
  *
  * Run: node test/t34-skills-loop.mjs   (needs a server whose SA_START
- *   includes ship.v1=1, e.g. SA_GUESTS=1
- *   SA_START="credits=3000,ammo.cell=120,ship.v1=1";
+ *   includes ship.v1=1 and weapon.pulse=1, e.g. SA_GUESTS=1
+ *   SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1";
  *   SA_SERVER_URL=ws://127.0.0.1:1809x/ws for a bare one — give a bare one
  *   a DATABASE_URL=sqlite://..., or the sheet-survives-reconnect check
  *   fails: a storeless guest's row dies with its session)
@@ -36,13 +41,14 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { loadField, sampleRadius } from './lib/field.mjs'
 import { quatRotate, SEAT } from './lib/wire.mjs'
+import { MSG_COLLIDERS, decodeColliders, clearLine, eyeOf } from './lib/los.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
 function hello (n_, tk) {
   const n = enc.encode(n_), t = enc.encode(tk)
   const b = u8(2 + 4 + n.length + 4 + t.length), d = new DataView(b.buffer)
-  d.setUint16(0, 2, true); d.setUint32(2, n.length, true); b.set(n, 6)
+  d.setUint16(0, 3, true); d.setUint32(2, n.length, true); b.set(n, 6)
   d.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(1, b)
 }
@@ -94,12 +100,16 @@ const OP_SKILLS = 0x000e, EV_SKILL_XP = 0x000d
 function connect (name, token) {
   const ws = new WebSocket(process.env.SA_SERVER_URL ?? 'ws://127.0.0.1:18080/ws')
   ws.binaryType = 'arraybuffer'
-  const c = { ws, id: 0, ents: new Map(), spawns: new Map(), results: [], events: [], seats: [], xp: [], seq: 1 }
+  const c = { ws, id: 0, ents: new Map(), spawns: new Map(), results: [], events: [], seats: [], xp: [], seq: 1, colliders: [] }
   ws.addEventListener('open', () => ws.send(hello(name, token)))
+  // A dropped connection freezes every reading below (the last snapshot
+  // stays "alive"); say so, with the act it happened in.
+  ws.addEventListener('close', (ev) => { if (!c.closing) console.log(`[diag] connection closed by the server: code ${ev.code} ${ev.reason || ''} during ${act}`) })
   ws.addEventListener('message', (ev) => {
     const dv = new DataView(ev.data), t = dv.getUint16(0, true)
     const pv = new DataView(ev.data, 2), p = new Uint8Array(ev.data, 2)
     if (t === 0x0002) c.id = pv.getUint32(8, true)
+    else if (t === MSG_COLLIDERS) c.colliders = decodeColliders(ev.data, 2)
     else if (t === 0x0005) c.spawns.set(pv.getUint32(0, true), { type: pv.getUint16(4, true), def: dec.decode(p.subarray(10)), at: Date.now() })
     else if (t === 0x0006) c.spawns.delete(pv.getUint32(0, true))
     else if (t === 0x0004) {
@@ -123,6 +133,7 @@ function connect (name, token) {
         e.shooter = hv.getUint32(0, true)
         e.damage = hv.getUint16(16, true)
       }
+      if ((e.ev === 4 || e.ev === 0x15) && e.id === c.id && c.id) console.log(`[diag] ${e.ev === 4 ? 'death' : 'downed'} event for us during ${act}, health ${c.ents.get(c.id)?.health}`)
       if (e.ev === EV_SKILL_XP) {
         const x = JSON.parse(dec.decode(p.subarray(10)))
         c.xp.push({ ...x, at: Date.now() })
@@ -136,6 +147,7 @@ function connect (name, token) {
   return c
 }
 
+let act = 'join'
 const wait = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await sleep(25) } return null }
 const token = 'skills-' + Date.now()
 let c = connect('trainee', token)
@@ -144,13 +156,13 @@ const sendCmd = async (op, body) => { c.ws.send(cmd(c.seq++, op, body)); const n
 const nextSeat = async () => { const n = c.seats.length; return wait(() => c.seats.length > n ? c.seats[c.seats.length - 1] : null) }
 
 /** Sprint toward a point along the surface (t29's walker: jump when wedged). */
-async function walkTo (target, close, timeoutMs = 30000) {
+async function walkTo (target, close, timeoutMs = 30000, stopIf = () => false) {
   const at = typeof target === 'function' ? target : () => target
   const t0 = Date.now()
   let lastPos = me().pos.slice(), lastMove = Date.now()
   while (Date.now() - t0 < timeoutMs) {
     const d = sub(at(), me().pos)
-    if (Math.hypot(...d) <= close) break
+    if (Math.hypot(...d) <= close || stopIf()) break
     const up = norm(me().pos)
     if (dist(me().pos, lastPos) > 0.5) { lastPos = me().pos.slice(); lastMove = Date.now() }
     const mask = Date.now() - lastMove > 1000 ? 0x0003 : 0x0001
@@ -184,6 +196,7 @@ check('a fresh sheet is empty', fresh?.status === 0 && Object.keys(fresh.body.xp
 
 // ---- act 1: sprint to the quartermaster, trade -------------------------------
 
+act = 'shop'
 const shopId = [...c.spawns].find(([, v]) => v.type === 3 && v.def === 'npc.quartermaster')?.[0]
 check('quartermaster exists', !!shopId)
 // The shop is a few metres from spawn; Athletics pays per WHOLE 10 m, so
@@ -199,23 +212,40 @@ console.log(`at the quartermaster: ${dist(c.ents.get(shopId).pos, me().pos).toFi
 // of each purchase.
 const stock = (await sendCmd(0x0001, { npc: shopId }))?.body?.stock ?? []
 const priceOf = (item) => stock.find((s) => s.item === item)?.price ?? 0
-const commerceWant = ['weapon.pulse', 'ammo.cell'].reduce((n, it) => n + Math.floor(priceOf(it) / 5), 0)
-const buyGun = await sendCmd(0x0002, { npc: shopId, item: 'weapon.pulse', qty: 1 })
+// Phase 33: the shop sells starter gear only — Commerce is trained on the
+// sidearm + a cell, and the rifle the fight needs is seeded (SA_START
+// weapon.pulse=1) and equipped from the bag.
+// Integration 2026-12-20: the camp shoots back, and since Phase 31 a
+// player at 0 health goes DOWN (bleeding, unable to fire or pick up)
+// instead of respawning — a parallel sweep's slower loop once left the
+// player down in the camp and the loot act failed. Scout armor (Phase 30,
+// still on the shelf) is what a player wears into a fight; bought here,
+// in reach of the counter, and counted in the Commerce sum.
+const ARMOR = [['armor.suit.scout', 'chest'], ['armor.helmet.scout', 'head']]
+const commerceWant = ['weapon.sidearm', 'ammo.cell', ...ARMOR.map(([it]) => it)].reduce((n, it) => n + Math.floor(priceOf(it) / 5), 0)
+check('the shop prices the sidearm and the cell', priceOf('weapon.sidearm') > 0 && priceOf('ammo.cell') > 0, JSON.stringify(stock.map((s) => s.item)))
+const buyGun = await sendCmd(0x0002, { npc: shopId, item: 'weapon.sidearm', qty: 1 })
 const buyAmmo = await sendCmd(0x0002, { npc: shopId, item: 'ammo.cell', qty: 1 })
-check('bought rifle and cell', buyGun?.status === 0 && buyAmmo?.status === 0,
+check('bought sidearm and cell', buyGun?.status === 0 && buyAmmo?.status === 0,
   `credits ${buyAmmo?.body?.credits}`)
+for (const [item, slot] of ARMOR) {
+  const b = await sendCmd(0x0002, { npc: shopId, item, qty: 1 })
+  const w = b?.status === 0 ? await sendCmd(0x0003, { slot, item }) : null
+  check(`wearing ${item} into the camp`, w?.status === 0, JSON.stringify(w?.body ?? b?.body))
+}
 const eq = await sendCmd(0x0003, { slot: 'primary', item: 'weapon.pulse' })
 const rl = await sendCmd(0x0005, {})
 check('armed', eq?.status === 0 && rl?.status === 0)
 
 await wait(() => lastXP('commerce') >= commerceWant, 3000)
-check(`Commerce: 1 XP per 5 cr moved = ${commerceWant} XP`, lastXP('commerce') === commerceWant, `${lastXP('commerce')} xp`)
+check(`Commerce: 1 XP per 5 cr moved (sidearm, cell, armor) = ${commerceWant} XP`, lastXP('commerce') === commerceWant, `${lastXP('commerce')} xp`)
 check('Athletics trained on the sprint', lastXP('athletics') > 0, `${lastXP('athletics')} xp`)
 
 // ---- act 2: fly the C34 arc as pilot -----------------------------------------
 
 // The seeded ship spawned on the tick after the join burst; world ids only
 // grow, so the newest type-2 id is this fresh token's.
+act = 'flight'
 const shipIds = () => [...c.spawns].filter(([, v]) => v.type === 2).map(([id]) => id)
 const shipId = await wait(() => shipIds().length ? Math.max(...shipIds()) : 0, 3000)
 check('the owned ship (SA_START ship.v1=1) is on the pad', !!shipId, `id ${shipId}`)
@@ -246,6 +276,7 @@ check('Piloting paid real distance (>= 100 XP)', lastXP('piloting') >= 100, `${l
 
 // ---- act 3: drive the rover ---------------------------------------------------
 
+act = 'drive'
 const roverId = [...c.spawns].find(([, v]) => v.type === 5)?.[0]
 check('a rover exists', !!roverId)
 const rover = () => c.ents.get(roverId)
@@ -291,57 +322,110 @@ check('Driving trained on the drive', lastXP('driving') > 0, `${lastXP('driving'
 
 // ---- act 4: into the camp (Recon on the way in) ------------------------------
 
+act = 'camp walk'
+// The camp's own hostiles, by the defs its zone file places, near its
+// centre: not every type-3 spawn (that list also holds the spawn's and the
+// relay's NPCs, the outposts and the wildlife herds — 43 of them — and its
+// first entry in spawn order was whatever joined first, not the nearest).
+const campZone = JSON.parse(readFileSync(new URL('../server/data/zones/camp.json', import.meta.url), 'utf8'))
+const campDefs = new Set(campZone.entities.filter((e) => e.type === 'npc').map((e) => e.def))
+const campUp = norm(campZone.origin_dir)
+const campNorth = norm(tangent([0, 0, 1], campUp))
+const campEast = [campUp[1] * campNorth[2] - campUp[2] * campNorth[1], campUp[2] * campNorth[0] - campUp[0] * campNorth[2], campUp[0] * campNorth[1] - campUp[1] * campNorth[0]]
+const campOrigin = campUp.map((x) => x * sampleRadius(field, campUp))
+const campPoint = (x, z) => { const d = norm(campOrigin.map((o, i) => o + campEast[i] * x + campNorth[i] * z)); return d.map((v) => v * sampleRadius(field, d)) }
+const campLocal = (p) => { const d = sub(p, campOrigin); return [dot(d, campEast), dot(d, campNorth)].map((v) => +v.toFixed(1)) }
+const CAMP_CENTRE = campPoint(0, 0)
 const hostiles = () => [...c.spawns]
-  .filter(([, v]) => v.type === 3 && v.def !== 'npc.quartermaster')
+  .filter(([, v]) => v.type === 3 && campDefs.has(v.def))
   .map(([id]) => id)
-  .filter((id) => c.ents.get(id) && !(c.ents.get(id).flags & 0x04))
-check('the camp has hostiles', hostiles().length > 0, `${hostiles().length} alive`)
-const campPos = () => c.ents.get(hostiles()[0])?.pos ?? route.waypoints.at(-1)
+  // Not dead (0x04). A DOWNED one (0x20, Phase 31) stays a target: the
+  // rounds that finish it are the kill.
+  .filter((id) => c.ents.get(id) && !(c.ents.get(id).flags & 0x04) && dist(c.ents.get(id).pos, CAMP_CENTRE) < 60)
+const myEye = () => eyeOf(me().pos)
+const chestOf = (id) => { const p = c.ents.get(id).pos, u = norm(p); return p.map((x, i) => x + u[i] * 0.9) }
+// Visible = the server's own sight test (static colliders, eye to the
+// point we aim at), on the colliders frame it sent at join.
+const visible = (id) => clearLine(myEye(), chestOf(id), c.colliders)
+const byRange = (ids) => ids.sort((a, b) => dist(c.ents.get(a).pos, me().pos) - dist(c.ents.get(b).pos, me().pos))
+const nearestVisible = () => byRange(hostiles().filter(visible))[0]
+const nearest = () => byRange(hostiles())[0]
+check('the camp has hostiles', hostiles().length > 0, `${hostiles().length} alive (${[...campDefs].join(', ')}), ${c.colliders.length} colliders`)
+const campPos = () => (nearest() && c.ents.get(nearest()).pos) ?? route.waypoints.at(-1)
+// Integration 2026-12-20: stop at a 25 m standoff, mid-leg, not at the end
+// of whichever leg crossed 30 m (that left the player ~9 m from the first
+// hostile, inside the whole camp's fire). Measured to the NEAREST camp
+// hostile (the gate grunts, from the route's side): the stand is outside
+// the west wall, ~wp 12, where the gate frames one of them. The rifle aimed
+// is 0.1 m of spread at 25 m; Recon's radius is 84 m, so the discovery
+// still lands.
+const STANDOFF = 25
 const walkT0 = Date.now()
-for (let i = 0; i < route.waypoints.length && Date.now() - walkT0 < 300000; i++) {
-  await walkTo(route.waypoints[i], 6, 20000)
-  if (dist(campPos(), me().pos) <= 30) break
+const atStandoff = () => dist(campPos(), me().pos) <= STANDOFF
+for (let i = 0; i < route.waypoints.length && Date.now() - walkT0 < 300000 && !atStandoff(); i++) {
+  await walkTo(route.waypoints[i], 6, 20000, atStandoff)
 }
+for (let i = 0; i < 20; i++) { c.ws.send(input([0, 0, 1, 0, 0], 0, c.seq++)); await sleep(50) } // stop dead
 const standoff = dist(campPos(), me().pos)
-check('reached the camp (<= 30 m)', standoff <= 30, `${standoff.toFixed(1)} m`)
+check('reached the camp (<= 30 m)', standoff <= 30, `${standoff.toFixed(1)} m, health ${me().health}, flags ${me().flags}, at camp ${JSON.stringify(campLocal(me().pos))}`)
 await wait(() => lastXP('recon') > 0, 3000)
 // 250 per first discovery; the flight may have crossed the relay from the
 // air on the way, so this is "a multiple", and the sheet check below ties
 // it to the discovered list exactly.
 check('Recon: the camp paid 250 on entry', lastXP('recon') >= 250 && lastXP('recon') % 250 === 0, `${lastXP('recon')} xp`)
+// Nobody in sight from the stand (the walls hide all five): edge along the
+// gate axis until the gate frames one. Hitscan ignores walls, but a target
+// the server's sight says we cannot see is one we would be guessing at.
+if (!nearestVisible()) await walkTo(campPoint(-21, 0), 1.5, 15000, () => !!nearestVisible())
 
 // ---- act 5: the fight, then the drop -----------------------------------------
 
+act = 'fight'
 const lootBefore = new Set([...c.spawns].filter(([, v]) => v.type === 6).map(([id]) => id))
-const aimAt = (id) => {
-  const t = c.ents.get(id), up = norm(me().pos)
-  const eye = me().pos.map((x, i) => x + up[i] * 1.7)
-  const tUp = norm(t.pos)
-  return norm(sub(t.pos.map((x, i) => x + tUp[i] * 0.9), eye))
+const aimAt = (id) => norm(sub(chestOf(id), myEye()))
+// Out of the fight: died (an old server) or, Phase 31, downed (flag 0x20).
+const dead = () => c.events.some((e) => e.ev === 4 && e.id === c.id) || ((c.ents.get(c.id)?.flags ?? 0) & 0x20) !== 0
+// The magazine is data; a fight that outlasts it reloads (a timed channel
+// since Phase 32: shots inside it are dropped, so none are sent).
+const pulse = JSON.parse(readFileSync(new URL('../server/data/items.json', import.meta.url), 'utf8')).items.find((i) => i.id === 'weapon.pulse').weapon
+let inMag = pulse.magazine, reloadedAt = 0
+async function shoot (id) {
+  if (Date.now() < reloadedAt) return
+  if (inMag <= 0) { c.ws.send(cmd(c.seq++, 0x0005, {})); inMag = pulse.magazine; reloadedAt = Date.now() + pulse.reload_time * 1000 + 200; return }
+  const aim = aimAt(id)
+  c.ws.send(input([0, 0, aim[0], aim[1], aim[2]], 0x0008, c.seq++)) // aimed (Phase 28): hip bloom would make this a spread test
+  c.ws.send(fire(c.seq - 1, aim))
+  inMag--
 }
-const dead = () => c.events.some((e) => e.ev === 4 && e.id === c.id)
-let targetId = hostiles()[0]
+const diedNow = (id) => c.events.some((e) => e.ev === 4 && e.id === id)
+// The target: the nearest hostile we can see, kept while it stays in sight;
+// the nearest at all only when the walls hide every one.
+let targetId = 0
 const fightT0 = Date.now()
 let killedId = 0
 while (Date.now() - fightT0 < 45000 && !dead()) {
-  if (!hostiles().includes(targetId)) {
-    if (c.events.some((e) => e.ev === 4 && e.id === targetId)) { killedId = targetId; break }
-    targetId = hostiles()[0]
+  // A kill is the death of anything our rounds hit (the target may have
+  // changed since, when a nearer one walked into sight).
+  killedId = [...new Set(c.events.filter((e) => e.ev === 3 && e.shooter === c.id).map((e) => e.id))].find(diedNow) ?? 0
+  if (killedId) break
+  if (!targetId || !hostiles().includes(targetId) || !visible(targetId)) {
+    const next = nearestVisible() ?? nearest()
+    if (next && next !== targetId) console.log(`target ${next} (${c.spawns.get(next)?.def}) at ${dist(c.ents.get(next).pos, me().pos).toFixed(1)} m, ${visible(next) ? 'in sight' : 'behind cover'}`)
+    targetId = next
     if (!targetId) break
   }
-  const aim = aimAt(targetId)
-  c.ws.send(input([0, 0, aim[0], aim[1], aim[2]], 0, c.seq++))
-  c.ws.send(fire(c.seq - 1, aim))
+  await shoot(targetId)
   await sleep(200)
 }
 const myHits = c.events.filter((e) => e.ev === 3 && e.shooter === c.id).length
 check('our shots registered', myHits > 0, `${myHits} hits`)
-check('a hostile died to us', killedId !== 0, `entity ${killedId}${dead() ? ' (we died too)' : ''}`)
+check('a hostile died to us', killedId !== 0, `entity ${killedId}${dead() ? ' (we died or went down too)' : ''}; our health ${me().health}`)
 await wait(() => lastXP('marksmanship') > 0, 3000)
 check('Marksmanship trained on damage and the kill', lastXP('marksmanship') >= 2 * myHits, `${lastXP('marksmanship')} xp for ${myHits} hits`)
 
 // Walk onto the drop while still shooting whoever is left: the camp keeps
 // firing, and standing still on a crate is how t16's player died.
+act = 'loot'
 const lootId = await wait(() => [...c.spawns].find(([id, v]) => v.type === 6 && !lootBefore.has(id) && c.ents.get(id))?.[0], 3000)
 check('the kill dropped loot', !!lootId, `entity ${lootId}`)
 if (lootId && !dead()) {
@@ -354,16 +438,17 @@ if (lootId && !dead()) {
     const close = Math.hypot(...d) <= 1.0
     const up = norm(me().pos), lk = close ? [1, 0, 0] : norm(tangent(d, up))
     c.ws.send(input([0, close ? 0 : 1, lk[0], lk[1], lk[2]], close ? 0 : 0x0001, c.seq++))
-    const foe = hostiles()[0]
-    if (foe && Date.now() - lastFire >= 200) { c.ws.send(fire(c.seq - 1, aimAt(foe))); lastFire = Date.now() }
+    const foe = nearestVisible()
+    if (foe && Date.now() - lastFire >= 200) { await shoot(foe); lastFire = Date.now() }
     await sleep(50)
   }
 }
 await wait(() => lastXP('scavenging') > 0, 3500)
-check('Scavenging trained on the pickup', lastXP('scavenging') > 0, `${lastXP('scavenging')} xp${dead() ? ' (died in the camp)' : ''}`)
+check('Scavenging trained on the pickup', lastXP('scavenging') > 0, `${lastXP('scavenging')} xp${dead() ? ' (died or went down in the camp)' : ''}`)
 
 // ---- act 6: the sheet, then the reconnect ------------------------------------
 
+act = 'sheet'
 await sleep(1500) // the last flush
 const sheet = await sendCmd(OP_SKILLS, {})
 check('the sheet answers', sheet?.status === 0)
@@ -390,6 +475,7 @@ for (const s of SEVEN) {
 check('events batch (>= 0.5 s between a skill\'s events)', minGap >= 500, `min gap ${minGap === Infinity ? 'n/a' : minGap + ' ms'}`)
 
 const eventCount = c.xp.length
+c.closing = true
 c.ws.close()
 await sleep(800)
 c = connect('trainee', token)
@@ -398,6 +484,7 @@ const again = await sendCmd(OP_SKILLS, {})
 check('the sheet survives reconnect', again?.status === 0 && JSON.stringify(again.body.xp) === JSON.stringify(xp)
   && JSON.stringify(again.body.discovered) === JSON.stringify(discovered),
   JSON.stringify(again?.body?.xp))
+c.closing = true
 c.ws.close()
 
 const fails = checks.filter(([, ok]) => !ok)

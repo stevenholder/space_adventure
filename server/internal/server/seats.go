@@ -24,7 +24,7 @@ func (s *Server) board(c *client, b protocol.Board) {
 	defer s.mu.Unlock()
 
 	result := protocol.SeatInvalid
-	if c.seat == 0 {
+	if c.seat == 0 && !c.vitals.Downed() && !c.vitals.Dead() { // Phase 31: no boarding from the ground
 		if ent, bank := s.vehicleByID(b.VehicleID); bank != nil && bank.ValidSeat(b.Seat) {
 			switch {
 			case sim.Vec(ent.Pos).Sub(c.entity.State.Pos).Len() > boardDist:

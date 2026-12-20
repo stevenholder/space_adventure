@@ -1,0 +1,13 @@
+{
+  "$comment": "Planets (Phase 29, docs/GDD.md 'Planets'). One today: `home`. radius is the terrain's base radius in metres and must equal the generator's (terrain.PlanetRadius) until Phase 35 makes the generator take it; seed is the default world seed (main's -seed flag overrides). Zones, structures and saved positions carry the planet id.",
+  "version": 1,
+  "default": "home",
+  "planets": [
+    {
+      "id": "home",
+      "name": "Home",
+      "radius": 150.0,
+      "seed": 1337
+    }
+  ]
+}

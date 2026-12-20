@@ -38,7 +38,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>Clips that play once and hold: dying, flinching, a creature's attack, and the first-person fire and reload.</summary>
         internal static bool OneShot(string name) =>
-            name == "die" || name.StartsWith("fp_fire") || name.StartsWith("fp_reload") || name.StartsWith("hit")
+            name == "die" || name == "revive" || name.StartsWith("fp_fire") || name.StartsWith("fp_reload") || name.StartsWith("hit")
             || name.StartsWith("attack") || name.StartsWith("fp_attack");
 
         /// <summary>
@@ -62,6 +62,7 @@ namespace SpaceAdventure.Game
             if (_current == "die") return;
             string clip = Armed && _player.HasAnimation("hit_armed") ? Clip(_player, "hit_armed", Class) : "hit";
             if (!_player.HasAnimation(clip)) return;
+            _player.SpeedScale = 1f;
             _player.Play(clip, 0.04);
             _player.Seek(0, true);
             _current = clip;
@@ -79,6 +80,7 @@ namespace SpaceAdventure.Game
             // (attack_melee, attack_spin_melee2h); a creature has a plain one.
             string clip = Armed ? Clip(_player, name, Class) : name;
             if (_current == "die" || !_player.HasAnimation(clip)) return;
+            _player.SpeedScale = 1f;
             _player.Play(clip, 0.06);
             _player.Seek(0, true);
             _current = clip;
@@ -135,6 +137,7 @@ namespace SpaceAdventure.Game
             _model = model;
             if (model != null) _rest = model.Transform;
             Mix(_player);
+            _timed = _player.HasAnimation("fp_idle");
             // Everything loops except dying, which holds its last frame -- a
             // body that loops its own death animation is a bug you cannot unsee.
             foreach (string name in _player.GetAnimationList())
@@ -175,23 +178,133 @@ namespace SpaceAdventure.Game
         {
             string want = clip == "sit_armed" ? Clip(_player, clip, Class) : clip;
             if (want == _current || !_player.HasAnimation(want)) return;
+            _player.SpeedScale = 1f;
             _player.Play(want, Fade);
             _current = want;
         }
 
+        /// <summary>
+        /// The clip now playing (null before the first Drive): third-person
+        /// hand IK reads it to ease the support hand off for a death.
+        /// </summary>
+        public string Current => _current;
+
+        /// <summary>
+        /// Gait playback (Phase 27 task 6). The UAL `walk*` clips are a jog
+        /// re-timed so the planted foot moves at 4.5 m/s, `sprint*` at 7.5
+        /// (QA-STATUS "Phase 27 task 5"); played at one rate, a 2.25 m/s
+        /// aimed walk or a 3 m/s gunner slid its feet 2x. So a gait plays at
+        /// speed / its clip's speed, clamped, eased so the rate never steps.
+        /// Idle and every one-shot (die, hit, attack) play at 1: their
+        /// lengths are the server's timings and the corpse's linger.
+        /// </summary>
+        internal const float WalkClipSpeed = 4.5f, SprintClipSpeed = 7.5f;
+        internal const float MinRate = 0.45f, MaxRate = 1.35f;
+        /// <summary>Hysteresis under the WalkAt / SprintAt cuts: a body hovering at a cut does not flicker between gaits.</summary>
+        internal const float WalkOff = 0.25f, SprintOff = 5.5f;
+        /// <summary>How fast the rate follows the speed, 1/s (~0.17 s to close most of a change).</summary>
+        private const float RateEase = 6f;
+
+        /// <summary>The gaits are UAL's, timed to WalkClipSpeed / SprintClipSpeed (a human.py body).</summary>
+        private readonly bool _timed;
+
+        /// <summary>0 idle, 1 walk, 2 sprint: the gait last chosen, so the cuts have hysteresis.</summary>
+        private int _gait;
+
+        /// <summary>The gait (0 idle, 1 walk, 2 sprint) a body at `speed` takes, coming from gait `was`.</summary>
+        internal static int GaitFor(float speed, int was) =>
+            speed > SprintAt || (was == 2 && speed > SprintOff) ? 2
+            : speed > WalkAt || (was >= 1 && speed > WalkOff) ? 1
+            : 0;
+
+        /// <summary>The playback rate a gait's clip wants at `speed` (1 for idle).</summary>
+        internal static float RateFor(int gait, float speed) =>
+            gait == 0 ? 1f : Mathf.Clamp(speed / (gait == 2 ? SprintClipSpeed : WalkClipSpeed), MinRate, MaxRate);
+
+        /// <summary>The rate the player is playing at now (for the rig's gait log).</summary>
+        public float Rate => _player.SpeedScale;
+
+        /// <summary>The gait the last Drive chose (0 idle, 1 walk, 2 sprint).</summary>
+        public int Gait => _gait;
+
+        /// <summary>
+        /// Phase 31's downed body (arms pass 4): the clips human.py bakes for
+        /// it -- `downed_idle` (prone, propped on an elbow, breathing),
+        /// `crawl` (dragging forward, its hands and knees timed to
+        /// CrawlClipSpeed) and `revive` (getting up, once). A body without
+        /// them lies in its held death pose as before.
+        /// </summary>
+        internal const float CrawlClipSpeed = 0.8f;
+        /// <summary>Under this observed speed a downed body lies still; over it, it crawls (with CrawlOff hysteresis).</summary>
+        internal const float CrawlAt = 0.15f, CrawlOff = 0.08f;
+        internal const float CrawlMinRate = 0.4f, CrawlMaxRate = 1.6f;
+
+        /// <summary>The clip a downed body wants: crawl when moving (hysteresis on `wasCrawling`), else downed_idle.</summary>
+        internal static string DownedClip(float speed, bool wasCrawling) =>
+            speed > CrawlAt || (wasCrawling && speed > CrawlOff) ? "crawl" : "downed_idle";
+
+        /// <summary>The crawl's playback rate at `speed`.</summary>
+        internal static float CrawlRate(float speed) => Mathf.Clamp(speed / CrawlClipSpeed, CrawlMinRate, CrawlMaxRate);
+
+        private bool _wasDowned;
+
+        /// <summary>True while the downed clips are playing (or the body lies held in its death pose for want of them).</summary>
+        public bool Downed => _wasDowned;
+
+        /// <summary>The body carries the downed set.</summary>
+        public bool HasDownedClips => _player.HasAnimation("downed_idle") && _player.HasAnimation("crawl");
+
         /// <summary>Call every frame with the body's observed ground speed.</summary>
-        public void Drive(float speed, bool dead)
+        public void Drive(float speed, bool dead, bool downed = false)
         {
+            if (downed && !dead && HasDownedClips)
+            {
+                _wasDowned = true;
+                string d = DownedClip(speed, _current == "crawl");
+                float k_ = 1f - Mathf.Exp(-RateEase * Mathf.Max((float)Clock.Dt, 0f));
+                _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, d == "crawl" ? CrawlRate(speed) : 1f, k_);
+                if (d == _current) return;
+                _player.Play(d, _current == "crawl" || _current == "downed_idle" ? Fade : 0.3);
+                _current = d;
+                return;
+            }
+            if (_wasDowned)
+            {
+                _wasDowned = false;
+                // Up again (revived): get up once, then the gaits take over.
+                if (!dead && _player.HasAnimation("revive"))
+                {
+                    _player.SpeedScale = 1f;
+                    _player.Play("revive", 0.1);
+                    _player.Seek(0, true);
+                    _current = "revive";
+                    _flinchUntil = Clock.Now + _player.GetAnimation("revive").Length;
+                    return;
+                }
+            }
             bool fall = !_player.HasAnimation("die") && _model != null;
             if (fall) Fall(dead);
+            _gait = dead ? 0 : GaitFor(speed, _gait);
             string want = dead ? (fall ? "idle" : "die")
-                        : speed > SprintAt ? "sprint"
-                        : speed > WalkAt ? "walk"
+                        : _gait == 2 ? "sprint"
+                        : _gait == 1 ? "walk"
                         : "idle";
-            if (want == "sprint" && !_player.HasAnimation(want)) want = "walk";
-            if (want == "walk" && !_player.HasAnimation(want)) want = "idle";
+            int gait = _gait;
+            if (want == "sprint" && !_player.HasAnimation(want)) { want = "walk"; gait = 1; }
+            if (want == "walk" && !_player.HasAnimation(want)) { want = "idle"; gait = 0; }
             if (Armed && !dead && _player.HasAnimation(want + "_armed")) want = Clip(_player, want + "_armed", Class);
-            if (!dead && Clock.Now < _flinchUntil) return;   // let the flinch finish
+            bool flinching = !dead && Clock.Now < _flinchUntil;
+            if (dead || flinching) _player.SpeedScale = 1f;   // one-shots run at their own length (a slowed die outlived its linger)
+            else
+            {
+                // Only the bodies human.py builds carry gaits timed to a ground
+                // speed (they also carry the fp_* set); a creature's clips come
+                // from its pack at their own pace and keep it.
+                float to = _timed ? RateFor(gait, speed) : 1f;
+                float k = 1f - Mathf.Exp(-RateEase * Mathf.Max((float)Clock.Dt, 0f));
+                _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, to, k);
+            }
+            if (flinching) return;   // let the flinch finish
             if (want == _current) return;
             if (!_player.HasAnimation(want)) return;
             _player.Play(want, Fade);

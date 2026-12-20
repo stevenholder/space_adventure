@@ -53,8 +53,8 @@ const EVENTS = new URL('./out/t4-despawn-events.jsonl', import.meta.url)
 const EVIDENCE = new URL('./out/t4-despawn.json', import.meta.url)
 
 const HOST = '127.0.0.1'
-const A_PORT = 18080 // NodePort /ws — the only path since U18 retired nginx
-const B_PORT = 18080
+const A_PORT = Number(process.env.SA_PORT ?? 18080) // NodePort /ws — the only path since U18 retired nginx
+const B_PORT = A_PORT
 const DESPAWN_MAX_MS = 10_000 // criterion bound (phase a)
 const SILENT_EXPECT_MS = 10_000 // PROTOCOL heartbeat timeout (phase b)
 const SILENT_TOL_MS = 500 // +/- acceptance around 10 s

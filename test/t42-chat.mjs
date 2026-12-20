@@ -31,7 +31,7 @@ const wait = async (fn, ms = 4000) => { const t0 = Date.now(); while (Date.now()
 function hello (name, token) {
   const n = Buffer.from(name, 'utf8'), t = Buffer.from(token, 'utf8')
   const b = Buffer.alloc(2 + 4 + n.length + 4 + t.length)
-  b.writeUInt16LE(2, 0); b.writeUInt32LE(n.length, 2); n.copy(b, 6)
+  b.writeUInt16LE(3, 0); b.writeUInt32LE(n.length, 2); n.copy(b, 6)
   b.writeUInt32LE(t.length, 6 + n.length); t.copy(b, 10 + n.length)
   return frame(MSG.HELLO, b)
 }

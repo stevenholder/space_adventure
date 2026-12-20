@@ -40,6 +40,10 @@ type npcAI struct {
 	// (GDD "Wildlife — herds and wandering"). 0, the zone-NPC default,
 	// keeps PATROL inert.
 	wander float64
+	// Phase 32 (attach.go hearShotLocked): a shot heard until heardUntil
+	// widens the aggro radius to heardRadius.
+	heardUntil  uint32
+	heardRadius float64
 	// The current wander leg (GDD "Wandering"). legOn: a leg cycle has
 	// begun in this PATROL stint (so the first leg waits a pause too);
 	// hasPoint: legPoint is being walked to, for legTicks so far;
@@ -47,6 +51,12 @@ type npcAI struct {
 	legOn, hasPoint      bool
 	legPoint             [3]float64
 	legTicks, pauseTicks int
+	// Phase 31 soft death (softdeath.go): ticks of bleed left while the
+	// entity carries FlagDowned, and who downed it (paid the kill if it
+	// bleeds out) with the skill that did it.
+	downTicks int
+	downBy    *client
+	downSkill string
 }
 
 // Wander leg parameters (GDD "Wildlife — herds and wandering", binding).
@@ -127,8 +137,26 @@ func (s *Server) stepNPCs(tick uint32) {
 		return
 	}
 	cands := s.npcCandidates()
+	// Phase 31: a guard sees only aggressors standing in safe space — it
+	// defends the zone, it does not hunt the wilderness; everyone else is
+	// no target.
+	guardCands := make([]ai.Candidate, len(cands))
+	for i, cd := range cands {
+		guardCands[i] = cd
+		if c := s.clients[cd.ID]; c == nil || !s.aggressor(c) || !s.safeAt(cd.Pos) {
+			guardCands[i].Alive = false
+		}
+	}
 
 	for _, n := range s.npcAI {
+		if n.ent.Flags&protocol.FlagDowned != 0 {
+			// Phase 31: down and bleeding. ponytail: a downed NPC lies
+			// still rather than crawling; nothing it does matters until
+			// it is finished or bleeds out.
+			n.ent.Vel = [3]float64{}
+			s.stepDownedNPC(n)
+			continue
+		}
 		if n.ent.Health <= 0 {
 			n.clearLeg() // dying drops the leg
 			s.dropNPCLoot(n)
@@ -143,9 +171,13 @@ func (s *Server) stepNPCs(tick uint32) {
 		arch := n.arch
 		self := n.ent.Pos
 		selfUp := [3]float64(terrain.Normalize(terrain.Vec(self)))
+		cands := cands
+		if arch.Guard {
+			cands = guardCands
+		}
 
 		state := ai.StepBrain(&n.brain, ai.Archetype{
-			AggroRadius:    arch.AggroRadius,
+			AggroRadius:    n.aggroRadius(tick),
 			LeashRadius:    arch.LeashRadius,
 			AttackRange:    arch.AttackRange,
 			AttackInterval: arch.AttackInterval,
@@ -199,6 +231,9 @@ func (s *Server) stepNPCs(tick uint32) {
 				if arch.MeleeDamage > 0 {
 					mw.Damage = arch.MeleeDamage
 				}
+				if arch.MeleeInterval > 0 {
+					mw.Interval = arch.MeleeInterval
+				}
 				before := n.melee.WindupTicks
 				hit := ai.StepMelee(&n.melee, dist <= mw.Range+0.5 && hasLOS, mw.Damage,
 					ticksOf(mw.Interval), ticksOf(arch.AttackWindup))
@@ -242,7 +277,7 @@ func (s *Server) stepNPCs(tick uint32) {
 			}
 			s.npcSwing(n, forwardOf(n.ent.Quat), *mw)
 		} else if dmg > 0 {
-			s.damagePlayer(n.brain.TargetID, dmg, n.ent.ID)
+			s.damagePlayer(n.brain.TargetID, s.npcStrike(arch, dmg, false), sim.ZoneTorso, n.ent.ID)
 		}
 	}
 }
@@ -401,6 +436,10 @@ func (s *Server) losBetween(from, to [3]float64) bool {
 
 // spawnProjectile puts a gunner's shot into the world.
 func (s *Server) spawnProjectile(owner uint32, shot ai.Shot) {
+	var st sim.Strike
+	if n := s.npcOf(owner); n != nil {
+		st = s.npcStrike(n.arch, shot.Damage, true)
+	}
 	s.worldID++
 	e := &sim.Ent{
 		ID:   s.worldID,
@@ -410,6 +449,8 @@ func (s *Server) spawnProjectile(owner uint32, shot ai.Shot) {
 		Data: &sim.ProjectileState{
 			Owner:     owner,
 			Damage:    shot.Damage,
+			Type:      st.Type,
+			Pen:       st.Pen,
 			Speed:     shot.Speed,
 			LifeTicks: sim.LifeTicksForRange(60, shot.Speed),
 		},
@@ -443,58 +484,19 @@ func quatFromForward(facing [3]float64, pos [3]float64) [4]float64 {
 	return [4]float64(sim.QuatFromBasis(right, [3]float64(up), f))
 }
 
-// damagePlayer applies NPC damage to a player and broadcasts the outcome.
+// damagePlayer applies NPC damage (a round, a swing — never a head hit)
+// to a player: hurtPlayer (softdeath.go) is the one door.
 //
-// Damage is applied HERE and nowhere else so invulnerability, the regen delay
-// and the death timer all live behind one door. A second damage path is how
-// one of them gets forgotten.
-func (s *Server) damagePlayer(victimID uint32, amount int, attacker uint32) {
-	c, ok := s.clients[victimID]
-	if !ok {
-		return
-	}
-	snap := c.ident.Snapshot()
-	applied, died := sim.Damage(&c.vitals, sim.Mitigate(amount, sim.ArmorOf(s.reg, &snap)))
-	if applied == 0 {
-		return // invulnerable, already dead, or nothing to do — no event
-	}
-	c.entity.Health = c.vitals.Health
-
-	hitData := make([]byte, 0, 20)
-	hitData = appendU32(hitData, attacker)
-	for i := 0; i < 3; i++ {
-		hitData = appendF32(hitData, float32(c.entity.State.Pos[i]))
-	}
-	hitData = appendU16(hitData, uint16(applied))
-	hitData = appendU16(hitData, healthU16(c.vitals.Health))
-	s.broadcast(protocol.EncodeEvent(protocol.Event{
-		EntityID: victimID, EventID: protocol.EventHit, Data: hitData,
-	}))
-
-	if died {
-		s.broadcast(protocol.EncodeEvent(protocol.Event{
-			EntityID: victimID, EventID: protocol.EventDeath,
-			Data: appendU32(nil, attacker),
-		}))
-		// The spill needs the identity, which never nests under s.mu:
-		// queue it for tick() to drain after the lock drops.
-		s.pendingSpills = append(s.pendingSpills, spill{c: c, pos: c.entity.State.Pos})
-		s.cancelChannelQueued(c, "died")
-	} else {
-		s.cancelChannelQueued(c, "hit")
-	}
-}
-
-// stepPlayerVitals advances every player's death timer and regeneration, and
-// returns them to the spawn point on the tick they respawn.
-func (s *Server) stepPlayerVitals() {
-	for _, c := range s.clients {
-		if respawned := sim.StepVitals(&c.vitals, sim.DT); respawned {
-			c.entity.State = s.clearSpawn(c.entity.ID)
-			c.entity.Health = c.vitals.Health
+// A guard hurts only aggressors: its round (or swing) that lands on a
+// bystander does nothing. Playtest 2026-12-20: a guard firing at an
+// aggressor hit the player standing between them, inside the safe zone.
+func (s *Server) damagePlayer(victimID uint32, st sim.Strike, zone sim.Zone, attacker uint32) {
+	if n := s.npcOf(attacker); n != nil && n.arch.Guard {
+		if c := s.clients[victimID]; c == nil || !s.aggressor(c) {
+			return
 		}
-		c.entity.Health = c.vitals.Health
 	}
+	s.hurtPlayer(victimID, st, zone, attacker, false, zone == sim.ZoneSpread)
 }
 
 func (s *Server) broadcast(frame []byte) {

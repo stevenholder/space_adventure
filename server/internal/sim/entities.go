@@ -67,8 +67,13 @@ type StepCtx struct {
 	// Bodies are the live, on-foot players a projectile can strike (they
 	// are not World ents); HitBody applies such a hit (the server's
 	// damagePlayer). Nil: projectiles pass through where players would be.
-	Bodies  []Body
-	HitBody func(id, attacker uint32, damage int)
+	Bodies []Body
+	// Phase 30: the strike (damage, type, pen) and the zone it landed in;
+	// the server's armor applies there.
+	HitBody func(id, attacker uint32, s Strike, z Zone)
+	// Protect is a world ent's armor (Phase 30, an NPC's worn or natural);
+	// nil, or a nil result, is none.
+	Protect func(id uint32) *Protection
 	// Burst sets off a thrown charge (ProjectileState.Burst, the item id)
 	// at a point; the server owns the area damage. Nil: it fizzles.
 	Burst func(at Vec, owner uint32, item string)

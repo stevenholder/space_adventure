@@ -36,9 +36,10 @@ spec:
               value: "1"
             # Phase 22: a character starts with nothing (items.json). The
             # harness fleet and the screenshot rig buy things, so the kind
-            # server seats them rich; production never sets it.
+            # server seats them rich; production never sets it. Phase 33
+            # took the pulse rifle out of the shop, so it is seeded too.
             - name: SA_START
-              value: "credits=3000,ammo.cell=120,ship.v1=1"
+              value: "credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

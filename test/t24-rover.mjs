@@ -25,7 +25,7 @@ const frame = (type, body) => { const o = u8(2 + body.length); new DataView(o.bu
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -202,7 +202,11 @@ check('C31 passenger stays composed at the seat', bRow.parent === roverId && bRo
 const slopeAt = () => slopeDeg(field, norm(rover().pos))
 const fwdOf = () => { const up = norm(rover().pos); return norm(tangent(quatRotate(rover().quat, [0, 0, 1]), up)) }
 let offSign = -1 // C32's direction: away from the scarp
-for (let i = 0; i < 80 && slopeAt() <= 40; i++) { a.ws.send(input(1, 0, [0, 0, 1], 0, a.seq++, 2)); await sleep(50) }
+// Budgeted by distance, not by a step count: how far the first drive
+// carried the rover varies with tick timing (12.1–12.9 m seen), so a fixed
+// 80 steps could end short of the scarp (a SKIP). Up to 12 s, 45 m.
+const scarpFrom = rover().pos.slice()
+for (let i = 0; i < 240 && slopeAt() <= 40 && dist(rover().pos, scarpFrom) < 45; i++) { a.ws.send(input(1, 0, [0, 0, 1], 0, a.seq++, 2)); await sleep(50) }
 for (let i = 0; i < 60 && Math.hypot(...rover().vel) > 0.01; i++) { a.ws.send(input(0, 0, [0, 0, 1], 0, a.seq++, 2)); await sleep(50) }
 const steepSlope = slopeAt()
 if (steepSlope <= 40) {

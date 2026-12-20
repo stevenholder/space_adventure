@@ -1,5 +1,5 @@
 {
-  "$comment": "Phase 12 resource nodes. Contract: docs/GDD.md 'Phase 12 - the artisan loop' -> 'Nodes'. Placed by zone files like NPCs ({type:'node', def, pos, yaw}); a node's snapshot health IS its remaining yields (0 = depleted). channel/respawn in seconds, xp per yield in `skill`, loot rolled once per yield.",
+  "$comment": "Phase 12 resource nodes. Contract: docs/GDD.md 'Phase 12 - the artisan loop' -> 'Nodes'. Placed by zone files like NPCs ({type:'node', def, pos, yaw}); a node's snapshot health IS its remaining yields (0 = depleted). channel/respawn in seconds, xp per yield in `skill`, loot rolled once per yield. Phase 33: five more raws (carbon seam, silica sand, sulfur vent, resin scrub, ice pocket), all mining 1 with the crude drill; a placed node's grade (1-5) is the grade of everything it yields (zone entity `grade`, else 1 in a safe zone and 3 in a contested one).",
   "version": 1,
   "nodes": [
     {
@@ -49,10 +49,75 @@
       "level": 1,
       "tool": "tool.cutter",
       "channel": 3.0,
-      "yields": 4,
+      "yields": 10,
       "respawn": 120,
       "loot": "loot.node.wreck",
       "xp": 30
+    },
+    {
+      "id": "node.carbon",
+      "name": "Carbon Seam",
+      "asset": "prop.node.ore.iron",
+      "skill": "mining",
+      "level": 1,
+      "tool": "tool.drill.crude",
+      "channel": 3.0,
+      "yields": 5,
+      "respawn": 90,
+      "loot": "loot.node.carbon",
+      "xp": 25
+    },
+    {
+      "id": "node.silica",
+      "name": "Silica Bed",
+      "asset": "prop.node.crystal",
+      "skill": "mining",
+      "level": 1,
+      "tool": "tool.drill.crude",
+      "channel": 3.0,
+      "yields": 5,
+      "respawn": 90,
+      "loot": "loot.node.silica",
+      "xp": 20
+    },
+    {
+      "id": "node.sulfur",
+      "name": "Sulfur Vent",
+      "asset": "prop.node.ore.copper",
+      "skill": "mining",
+      "level": 1,
+      "tool": "tool.drill.crude",
+      "channel": 3.0,
+      "yields": 4,
+      "respawn": 100,
+      "loot": "loot.node.sulfur",
+      "xp": 30
+    },
+    {
+      "id": "node.resin",
+      "name": "Resin Scrub",
+      "asset": "prop.node.crystal",
+      "skill": "mining",
+      "level": 1,
+      "tool": "tool.drill.crude",
+      "channel": 2.5,
+      "yields": 5,
+      "respawn": 80,
+      "loot": "loot.node.resin",
+      "xp": 20
+    },
+    {
+      "id": "node.ice",
+      "name": "Ice Pocket",
+      "asset": "prop.node.crystal",
+      "skill": "mining",
+      "level": 1,
+      "tool": "tool.drill.crude",
+      "channel": 3.0,
+      "yields": 4,
+      "respawn": 90,
+      "loot": "loot.node.ice",
+      "xp": 20
     }
   ]
 }

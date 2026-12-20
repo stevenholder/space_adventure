@@ -19,7 +19,7 @@ const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).set
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -40,7 +40,7 @@ const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]]
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
 async function session(token, doBuy) {
-  const ws = new WebSocket('ws://127.0.0.1:18080/ws'); ws.binaryType = 'arraybuffer'
+  const ws = new WebSocket(`ws://127.0.0.1:${process.env.SA_PORT ?? 18080}/ws`); ws.binaryType = 'arraybuffer'
   let myId = 0; const ents = new Map(), spawns = new Map(), results = []
   ws.addEventListener('open', () => ws.send(hello('persist', token)))
   ws.addEventListener('message', (ev) => {
@@ -68,9 +68,12 @@ async function session(token, doBuy) {
     const u = norm(ents.get(myId)), d = sub(npcPos, ents.get(myId))
     const lk = norm(sub(d, u.map(x => x*(d[0]*u[0]+d[1]*u[1]+d[2]*u[2]))))
     ws.send(input(0, 0, lk, 0, seq++)); await sleep(120)
-    ws.send(cmd(seq++, 0x0002, { npc: npcId, item: 'weapon.pulse', qty: 1 }))
+    // Phase 33: the sidearm, not the pulse rifle — the quartermaster only
+    // stocks starter gear now; any purchase that moves credits and fills a
+    // slot proves the same round trip.
+    ws.send(cmd(seq++, 0x0002, { npc: npcId, item: 'weapon.sidearm', qty: 1 }))
     await wait(() => results.find(r => r.op === 2))
-    ws.send(cmd(seq++, 0x0003, { slot: 'primary', item: 'weapon.pulse' }))
+    ws.send(cmd(seq++, 0x0003, { slot: 'primary', item: 'weapon.sidearm' }))
     await wait(() => results.find(r => r.op === 3))
   }
   ws.send(cmd(seq++, 0x0004, {}))
@@ -81,11 +84,11 @@ async function session(token, doBuy) {
 
 const tok = 'persist-e2e-' + Date.now()
 const a = await session(tok, true)
-console.log(`buy session : credits=${a.credits} equipped=${JSON.stringify(a.equipped)} items=${a.inventory.length}`)
+console.log(`buy session : credits=${a.credits} equipped=${JSON.stringify(a.equipped)} items=${(a.inventory ?? []).length}`)
 const b = await session(tok, false)
-console.log(`reconnect   : credits=${b.credits} equipped=${JSON.stringify(b.equipped)} items=${b.inventory.length}`)
+console.log(`reconnect   : credits=${b.credits} equipped=${JSON.stringify(b.equipped)} items=${(b.inventory ?? []).length}`)
 const c = await session('fresh-token-' + Date.now(), false)
-console.log(`fresh token : credits=${c.credits} equipped=${JSON.stringify(c.equipped)} items=${c.inventory.length}`)
+console.log(`fresh token : credits=${c.credits} equipped=${JSON.stringify(c.equipped)} items=${(c.inventory ?? []).length}`)
 const restored = b.credits === a.credits && JSON.stringify(b.equipped) === JSON.stringify(a.equipped)
 const cleanStart = c.credits === 1000 && Object.keys(c.equipped ?? {}).length === 0
 console.log(restored ? 'PASS restored across reconnect' : 'FAIL not restored')

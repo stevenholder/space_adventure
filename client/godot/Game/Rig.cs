@@ -14,10 +14,12 @@
 //   -uiRebind <id>=<Key>    with -uiPanel controls: rebind that action by a real key event, report, undo
 //   -uiRoute <json>         walk a solved route (test/out/route-*.json) before anything else
 //   -uiDemo                 stage two wounded grunts and the combat feed near spawn
+//   -uiHeadshot             with -uiDemo: the hit marker is a headshot's (Phase 28)
 //   -uiFace <kind>          aim at the nearest target|npc|hostile|player|wounded|rover|rock|mast
 //   -uiPitch <deg> [-uiYaw <deg>]  look down/up and turn, from where the rig stands
 //   -uiBuy <item>           E at the faced shopkeeper, buy it, equip it (a REAL weapon)
 //   -uiFireNow <secs>       re-apply -uiPitch/-uiYaw, then hold the trigger that long
+//   -uiFireHold             with -uiFireNow: keep holding it through the shot (the bloomed crosshair, Phase 28)
 //   -uiClaim                claim the priority bounty like the journal button, report the log
 //   -uiDeathDemo            show the death screen (local flag only) for a shot
 //   -uiGatherDemo           a local iron node + wreck ahead and the channel bar (Phase 12)
@@ -47,8 +49,12 @@
 //   -uiReload <secs>        start the reload motion and shoot that far into it
 //   -uiLowered              lower the rifle as if a wall were in the way
 //   -uiWield melee          after -uiBuy: put the melee weapon in hand (Tab)
+//   -rigEquip <item> -rigStrip -rigFit [all|ids] -rigAmmo <type> -uiGunsmith [slot] -uiFitSheet <prefix>
+//                           Phase 32 (Boot.Phase32.cs): equip a carried gun, strip / fit attachments with
+//                           real mod cmds, load an ammo type, open the gunsmith with a pick, a hip+ADS sheet
 //   -uiSwing <secs>         swing what is in hand; shoot that far into it
-//   -uiFpSheet              with -uiShot: every first-person clip of the hold, frozen, one PNG each
+//   -uiFpSheet              with -uiShot: every first-person pose of the hold (code poses, reload / swing curves frozen), one PNG each
+//   -uiFpSheetOnly <prefix>[,<prefix>] with -uiFpSheet: only the poses named so (fp_reload, fp_attack, fp_attack_spin; a comma list: fp_idle,fp_ads)
 //   -uiMotion <csv>         with -uiShot: no shot; a per-frame record of the first-person hands and weapon (tools/fp_motion.py)
 //   -uiFpOrbit <yaw>[,<pitch>[,<dist>]]  the shot (or -uiFpSheet) from a camera circling the weapon's grip, first-person
 //                           layer only: yaw 0 behind / 90 right / 180 front / 270 left, pitch -90 below; dist default 0.6 m;
@@ -94,6 +100,7 @@ namespace SpaceAdventure.Game
         private bool _rigStrafe;    // -uiStrafe: hold D through the shot
         private bool _rigArmed;
         private string _rigHold;    // -rigHold <item>: hold this item for the shot
+        private double _swingSeen;  // -uiMotion: when the last blade swing started
         private bool _rigAim;       // -uiAim: hold the aim (right mouse) for the shot
         private bool _rigLowered;   // -uiLowered: pretend a wall is in the way
         private bool _rigInteract; // one frame of E
@@ -231,6 +238,7 @@ namespace SpaceAdventure.Game
             if (_rigInteract) { li.InteractPressed = true; _rigInteract = false; }
             if (_rigBack) li.MoveY = -1;
             if (_rigStrafe) li.MoveX = 1;   // -uiStrafe: step right, a walk not a sprint
+            if (_rigSteer != 0) li.MoveX = _rigSteer;   // the playtest's `drive` (Boot.Playtest.cs)
         }
 
         /// <summary>
@@ -342,6 +350,8 @@ namespace SpaceAdventure.Game
             string w = Arg("-uiShotAfter");
             if (w != null) wait = double.Parse(w, CultureInfo.InvariantCulture);
             await Wait(wait);
+            // -playtest <script>: the scripted loop (Boot.Playtest.cs) instead of one staged shot.
+            if (Arg("-playtest") is string playtest) { await RunPlaytest(playtest); return; }
             _rigLamp = Flag("-uiLamp");
 
             // -uiRoute <path>: walk a solved route before facing anything —
@@ -406,7 +416,10 @@ namespace SpaceAdventure.Game
                 _combatFeed.Incoming(2.6);
                 await Wait(0.25);
                 _combatFeed.Damage(g1.Root.GlobalPosition + up1 * 1.55f, 20, false);
-                _combatFeed.HitMarker(false);
+                // -uiHeadshot: the marker (and its sound) as a headshot of yours raises it (Phase 28).
+                bool head = Flag("-uiHeadshot");
+                _combatFeed.HitMarker(false, head);
+                if (head) _sfx.Headshot();
                 await Wait(0.12);
             }
 
@@ -644,6 +657,7 @@ namespace SpaceAdventure.Game
                 await Wait(0.8);
                 GD.Print($"ui: wield melee: held={_character.Held}");
             }
+            await Phase32Rig(); // Boot.Phase32.cs: -rigEquip -rigStrip -rigFit -rigAmmo -uiGunsmith -uiFitSheet
 
             // -uiBoard: walk to the nearest rover and take the driver's seat,
             // for a shot of the seated camera and HUD. After the shop, so a
@@ -705,7 +719,7 @@ namespace SpaceAdventure.Game
                 }
                 _rigFire = true;
                 await Wait(holdSecs);
-                _rigFire = false;
+                _rigFire = Flag("-uiFireHold");
             }
 
             // -uiKitDemo [a,b,...]: kit pieces 7 m ahead through the props path
@@ -1161,7 +1175,7 @@ namespace SpaceAdventure.Game
             {
                 var lk = Frame.ToSim(CameraForward);
                 _net.Send(Encode.Fire(_seq, (float)lk.X, (float)lk.Y, (float)lk.Z));
-                _viewModel.Swing(_character.Defs.SwingClip(_character.Held));
+                _viewModel.Swing(_character.Defs.SwingClip(_character.Held), Swung?.Interval ?? 0.6);
                 await Wait(double.Parse(swingArg, CultureInfo.InvariantCulture));
             }
             string useArg = Arg("-uiUse");
@@ -1188,18 +1202,23 @@ namespace SpaceAdventure.Game
             // how far each hand is off its socket on the weapon and where the
             // sight and bore are in camera space. tools/fp_motion.py turns it
             // into the numbers a still cannot show (gaps, jerk). Phase 27.
+            // Phase 28 adds the view's own pitch and yaw (deg from the
+            // routine's start, the LAST two columns) and, after the reload,
+            // an aimed walk (`aimwalk`, the aim bit's 0.5x walk), an aimed
+            // 10-shot `burst` and the 1 s `recover` after it.
             if (Arg("-uiMotion") is string motionCsv)
             {
-                var csv = new System.Text.StringBuilder("t,phase," + ViewModel.MotionHeader + "\n");
-                double t0 = Clock.Now;
-                async Task Run(string phase, double secs)
+                var csv = new System.Text.StringBuilder("t,phase," + ViewModel.MotionHeader + ",vpitch,vyaw," + ViewModel.MotionTailHeader + "\n");
+                double t0 = Clock.Now, p0 = _fps.PitchDeg, y0 = _fps.YawTurnedDeg;
+                async Task Run(string phase, double secs, Func<bool> done = null)
                 {
                     double until = Clock.Now + secs;
-                    while (Clock.Now < until)
+                    while (Clock.Now < until && (done == null || !done()))
                     {
                         // Sampled when the frame has been drawn: what the player saw.
                         await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
-                        csv.Append(FormattableString.Invariant($"{Clock.Now - t0:F4},{phase},{_viewModel.MotionSample()}\n"));
+                        csv.Append(FormattableString.Invariant(
+                            $"{Clock.Now - t0:F4},{phase},{_viewModel.MotionSample()},{_fps.PitchDeg - p0:F4},{_fps.YawTurnedDeg - y0:F4},{_viewModel.MotionTail()}\n"));
                     }
                 }
                 await Run("idle", 1.5);
@@ -1207,23 +1226,65 @@ namespace SpaceAdventure.Game
                 await Run("stop", 0.6);
                 _rigWalk = true; await Run("sprint", 2.0); _rigWalk = false;
                 await Run("stop2", 0.6);
+                // Task 4: a blade's routine -- three swings back to back (the
+                // trigger held: each one at the weapon's interval), a still,
+                // then one straight out of a sprint. Empty hands stop here.
+                if (Swung is MeleeDef melee)
+                {
+                    int sw0 = _viewModel.Swings;
+                    _viewModel.SwingStarted = () => _swingSeen = Clock.Now;
+                    string name = _character.Defs.SwingClip(_character.Held) == "attack_spin" ? "spin" : "swing";
+                    _rigFire = true; await Run(name, 6.0, () => _viewModel.Swings - sw0 >= 3); _rigFire = false;
+                    await Run(name + "end", melee.Interval + 0.1);
+                    await Run("settle", 0.6);
+                    _rigWalk = true; await Run("sprint2", 1.5);
+                    sw0 = _viewModel.Swings;
+                    // One swing (the trigger let go as it starts), sampled through to its end.
+                    _rigFire = true;
+                    await Run("sprintswing", 2.0, () => { if (_viewModel.Swings > sw0) _rigFire = false; return _viewModel.Swings > sw0 && Clock.Now > _swingSeen + melee.Interval + 0.1; });
+                    _rigFire = false; _rigWalk = false;
+                    await Run("stop3", 0.8);
+                    GD.Print($"uiMotion: {_viewModel.Swings} swings");
+                }
+                if (Swung != null || !_viewModel.Armed)
+                {
+                    System.IO.File.WriteAllText(motionCsv, csv.ToString());
+                    GD.Print($"uiMotion: {motionCsv}");
+                    return;
+                }
                 _rigAim = true; await Run("aim", 1.0); _rigAim = false;
                 await Run("unaim", 0.6);
                 _rigFire = true; await Run("fire", 1.0); _rigFire = false;
                 await Run("settle", 0.5);
                 _viewModel.Reload(2.0); await Run("reload", 2.3);
+                // The aim bit: walk aimed and report the predicted speed (the server's agrees or reconciles).
+                _rigAim = true; await Run("aimin", 0.5);
+                _rigStrafe = true; await Run("aimwalk", 1.5);
+                GD.Print(FormattableString.Invariant($"uiMotion: aimwalk speed {HorizontalSpeed(_predictor.State):F2} m/s (aimed walk 0.5 x {Rules.WalkSpeed})"));
+                _rigStrafe = false; await Run("aimstop", 0.8);
+                // Aimed, the trigger held for ten shots, then a second still.
+                int shots0 = _localShots;
+                _rigFire = true; await Run("burst", 10.0, () => _localShots - shots0 >= 10); _rigFire = false;
+                GD.Print($"uiMotion: burst {_localShots - shots0} shots");
+                await Run("recover", 1.0);
+                _rigAim = false; await Run("unaim2", 0.6);
                 System.IO.File.WriteAllText(motionCsv, csv.ToString());
                 GD.Print($"uiMotion: {motionCsv}");
                 return;
             }
-            // -uiFpSheet: instead of one shot, every first-person clip of what
-            // is in hand, frozen at its telling moments: <path minus .png>
-            // -<clip>-<percent>.png each, with its `fp:` line. tools/fp_sheet.sh
-            // runs it over every body and hold.
+            // -uiFpSheet: instead of one shot, every first-person pose of what
+            // is in hand (task 4: the code poses and the reload / swing curves
+            // frozen at fractions; ViewModel.FpSheet), <path minus .png>
+            // -<name>-<percent>.png each, with its `fp:` line. tools/fp_sheet.sh
+            // runs it over every body and hold. -uiFpSheetOnly <prefix>[,<prefix>...]:
+            // only the poses whose name starts so (fp_reload, fp_attack_spin, ...).
             if (Flag("-uiFpSheet"))
             {
+                string only = Arg("-uiFpSheetOnly");
                 foreach (var (clip, at) in _viewModel.FpSheet())
                 {
+                    // A comma list picks several sets (framing pass: "fp_idle,fp_ads").
+                    if (only != null && !Array.Exists(only.Split(','), o => clip.StartsWith(o) && !(o == "fp_attack" && clip.StartsWith("fp_attack_spin")))) continue;
                     _rigAim = clip.StartsWith("fp_ads");
                     _rigLowered = clip.StartsWith("fp_lower");
                     _viewModel.FpPose(clip, at);
@@ -1235,6 +1296,7 @@ namespace SpaceAdventure.Game
                 }
                 return;
             }
+            if (Flag("-uiDemo") && Flag("-uiHeadshot")) _combatFeed.HitMarker(false, true);   // the 0.18 s marker, in the shot
             await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
             await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
             Image img = GetViewport().GetTexture().GetImage();

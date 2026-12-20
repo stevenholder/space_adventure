@@ -11,7 +11,6 @@ import (
 	"math"
 
 	"space-adventure/server/internal/defs"
-	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -62,7 +61,7 @@ func SwingTargets(w *World, self uint32, from, up, facing Vec, m defs.Melee, def
 			continue
 		}
 		e := w.Ents[id]
-		if e == nil || e.Health <= 0 || e.Flags&protocol.FlagDead != 0 {
+		if e == nil || !Hittable(e) {
 			continue
 		}
 		def := defOf(e)
@@ -91,7 +90,7 @@ func BurstTargets(w *World, centre Vec, t defs.Throw, defOf func(*Ent) defs.Enti
 	var out []Touched
 	for _, id := range w.order {
 		e := w.Ents[id]
-		if e == nil || e.Health <= 0 || e.Flags&protocol.FlagDead != 0 {
+		if e == nil || !Hittable(e) {
 			continue
 		}
 		def := defOf(e)

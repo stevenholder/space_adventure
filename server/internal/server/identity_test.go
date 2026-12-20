@@ -13,11 +13,8 @@ import (
 func testRegistry() *defs.Registry {
 	return &defs.Registry{
 		StartCredits: 500,
-		StartItems: []struct {
-			Item string `json:"item"`
-			Qty  int    `json:"qty"`
-		}{{Item: "ammo.cell", Qty: 50}},
-		InvSlots: 8,
+		StartItems:   []defs.StartItem{{Item: "ammo.cell", Qty: 50}},
+		InvSlots:     8,
 		Items: map[string]defs.Item{
 			"ammo.cell": {ID: "ammo.cell", StackMax: 999},
 		},

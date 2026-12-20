@@ -29,6 +29,11 @@ type craftState struct {
 	held      bool   // the running unit's inputs are out of the bag
 	pending   bool   // the running unit finished; drainCrafts lands it
 	gen       uint64 // bumped per channel, so a stale drain is ignored
+	// Phase 33: pick is the grade choice every unit spends by; taken is
+	// exactly what the running unit took (its grades make the output's,
+	// and a cancel gives these very stacks back).
+	pick  sim.Pick
+	taken []store.Stack
 }
 
 func (k *craftState) active() bool { return k.recipe.ID != "" }
@@ -39,10 +44,10 @@ type craftDue struct {
 	gen uint64
 }
 
-// refund is a cancelled unit's inputs owed back to a bag.
+// refund is a cancelled unit's inputs owed back to a bag, whole.
 type refund struct {
-	c      *client
-	recipe defs.Recipe
+	c     *client
+	taken []store.Stack
 }
 
 // craftDuration is one unit's channel: the recipe's seconds × (1 − the
@@ -52,7 +57,7 @@ func craftDuration(reg *defs.Registry, p *store.Player, r defs.Recipe) float64 {
 	if d < craftMinChannel {
 		d = craftMinChannel
 	}
-	return d
+	return d * timeScale(reg)
 }
 
 // craftTicks is a duration in whole ticks, at least one.
@@ -62,13 +67,13 @@ func craftTicks(d float64) int {
 
 // startCraft begins qty units of r, the first unit's inputs already taken
 // by the caller. False when any channel is running (`busy`). Under s.mu.
-func (s *Server) startCraft(c *client, r defs.Recipe, qty, ticks int) bool {
+func (s *Server) startCraft(c *client, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
 	if s.channelling(c) {
 		return false
 	}
 	s.craftGen++
 	c.craft = craftState{recipe: r, left: qty, unitTicks: ticks, ticks: ticks,
-		from: c.entity.State.Pos, held: true, gen: s.craftGen}
+		from: c.entity.State.Pos, held: true, gen: s.craftGen, pick: pick, taken: taken}
 	return true
 }
 
@@ -82,14 +87,14 @@ func (s *Server) sendCraftEnd(c *client, recipe, reason, item string, qty int) {
 	})})
 }
 
-// endCraft clears c's craft with reason and returns the recipe whose unit
-// inputs are owed back (nil when none are out). Under s.mu.
-func (s *Server) endCraft(c *client, reason string) *defs.Recipe {
+// endCraft clears c's craft with reason and returns the running unit's
+// inputs owed back, whole (nil when none are out). Under s.mu.
+func (s *Server) endCraft(c *client, reason string) []store.Stack {
 	k := c.craft
 	c.craft = craftState{}
 	s.sendCraftEnd(c, k.recipe.ID, reason, k.recipe.Output.Item, k.recipe.Output.Qty)
 	if k.held {
-		return &k.recipe
+		return k.taken
 	}
 	return nil
 }
@@ -102,7 +107,7 @@ func (s *Server) stepCrafts() []craftDue {
 		if c.entity == nil || !c.craft.active() || c.craft.pending {
 			continue
 		}
-		if end := channelBroken(c.craft.from, c.entity.State.Pos, c.vitals.DeadTicks > 0); end != "" {
+		if end := channelBroken(c.craft.from, c.entity.State.Pos, c.vitals.DeadTicks > 0 || c.vitals.Downed()); end != "" {
 			s.cancelChannelQueued(c, end)
 			continue
 		}
@@ -135,9 +140,14 @@ func (s *Server) drainCrafts(due []craftDue) {
 			if s.rng.Float64() < kindBonus(s.reg, p, r.Skill, "craft_extra") {
 				bonus = 1
 			}
-			made, err := sim.LandUnit(p, r, bonus, s.reg)
+			// Phase 29: a unique output carries its maker; Phase 33 its
+			// quality from the skill and the inputs' grades, and a graded
+			// output the floor of their mean grade.
+			grade := sim.OutputGrade(s.reg, k.taken)
+			quality := sim.GradedQuality(skillLevel(p, r.Skill), sim.MeanGrade(s.reg, k.taken))
+			made, err := sim.LandUnitGraded(p, r, bonus, s.reg, p.Name, quality, grade)
 			if err != nil {
-				sim.ReturnUnit(p, r, s.reg)
+				sim.ReturnStacks(p, k.taken, s.reg)
 				k.held = false
 				s.endCraft(c, sim.ReasonNoSpace)
 				return
@@ -151,10 +161,13 @@ func (s *Server) drainCrafts(due []craftDue) {
 				c.craft = craftState{}
 				return
 			}
-			if sim.TakeUnit(p, r) != nil {
+			taken, err := sim.TakeUnitPick(p, r, k.pick)
+			if err != nil {
+				k.held = false
 				s.endCraft(c, sim.ReasonMissingMaterials)
 				return
 			}
+			k.taken = taken
 			k.held, k.pending, k.ticks = true, false, k.unitTicks
 		})
 		// Phase 24: a vehicle item landed (a dock craft): owning it is
@@ -170,6 +183,6 @@ func (s *Server) drainCrafts(due []craftDue) {
 // held.
 func (s *Server) drainRefunds(rs []refund) {
 	for _, r := range rs {
-		r.c.ident.Mutate(func(p *store.Player) { sim.ReturnUnit(p, r.recipe, s.reg) })
+		r.c.ident.Mutate(func(p *store.Player) { sim.ReturnStacks(p, r.taken, s.reg) })
 	}
 }

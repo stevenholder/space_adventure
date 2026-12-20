@@ -169,6 +169,13 @@ down:
 	@rm -rf $(LOGDIR)
 	@echo "down: cluster removed, host ports released, nothing left running"
 
+# Every test/t*.mjs harness on fresh servers it starts (ports 18240-18264,
+# never the kind cluster's 18080; it refuses otherwise). test/README.md
+# "Running the sweep". ARGS passes options, e.g. make harness ARGS="t34 t43".
+.PHONY: harness
+harness:
+	node test/run-all.mjs $(ARGS)
+
 PG_TEST_CONTAINER := sa-test-pg
 PG_TEST_URL        := postgres://test:test@localhost:55432/test?sslmode=disable
 
@@ -208,7 +215,8 @@ godot-test:
 	dotnet run --project client/simdump --nologo -- --selftest
 
 # C40: the C# sim must match the Go sim on the C5 route within 1e-10 m, and
-# agree on colliders (t13: bodies and vehicle hulls) and rocks (t38).
+# agree on colliders (t13: bodies and vehicle hulls) and rocks (t38); the
+# Phase 32 weapon fold must match sim.FoldWeapon (tools/fold-parity.mjs).
 .PHONY: godot-conformance
 godot-conformance:
 	node test/t20-csharp-conformance.mjs
@@ -216,6 +224,7 @@ godot-conformance:
 	node test/t25-flight-conformance.mjs
 	node test/t13-collide-parity.mjs
 	node test/t38-rock-parity.mjs
+	node test/tools/fold-parity.mjs
 
 # C41: the C# codec must agree with the Go one BYTE FOR BYTE, both
 # directions. A codec's own round-trip test agrees with its own bug, so this

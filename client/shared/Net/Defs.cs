@@ -28,6 +28,7 @@
 // type, which is what lets this file live in `Net` at all -- CONVENTIONS.md
 // rule 2: Net may not see UnityEngine.
 
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 
@@ -75,8 +76,115 @@ namespace SpaceAdventure.Net
         [JsonProperty("site")] public SiteDef Site { get; set; }
         [JsonProperty("demolish")] public bool Demolish { get; set; }
 
+        // Phase 30: kg per unit; a pack's added capacity; a vehicle's hold in
+        // kg; what a bench repair costs at full wear.
+        [JsonProperty("weight")] public double Weight { get; set; }
+        [JsonProperty("carry")] public double Carry { get; set; }
+        /// <summary>A worn accessory's addition to the kill extra-roll chance (charm.rabbit 0.05).</summary>
+        [JsonProperty("loot_extra")] public double LootExtra { get; set; }
+        [JsonProperty("cargo")] public double Cargo { get; set; }
+        [JsonProperty("repair")] public ItemQtyDef Repair { get; set; }
+        /// <summary>Loop polish 2: the starter's patch (scrap) for vendor gear (Vendor) and Crude/Standard instances.</summary>
+        [JsonProperty("repair_basic")] public ItemQtyDef RepairBasic { get; set; }
+        [JsonProperty("vendor")] public bool Vendor { get; set; }
+
+        // Phase 33 (GDD "The production chain"): where a material sits in the
+        // tree (raw|refined|part|component; "" = a final or untiered item —
+        // a tiered item's stacks carry a grade 1-5), and what a production
+        // machine structure serves.
+        [JsonProperty("tier")] public string Tier { get; set; } = "";
+        [JsonProperty("machine")] public MachineDef Machine { get; set; }
+
+        // Phase 32 (GDD "Weapon customization"): a weapon's attachment slots
+        // (optic, muzzle, underbarrel, magazine), an attachment's rule, an
+        // ammo type's modifiers.
+        [JsonProperty("slots")] public List<string> Slots { get; set; } = new List<string>();
+        [JsonProperty("attach")] public AttachDef Attach { get; set; }
+        [JsonProperty("ammo")] public AmmoTypeDef Ammo { get; set; }
+        /// <summary>Phase 33: stacks of this item carry a grade (server Item.Graded).</summary>
+        public bool Graded => !string.IsNullOrEmpty(Tier);
+
         /// <summary>Phase 13: something `use` accepts — a consumable or worn gear with an ability.</summary>
         public bool Usable => Consumable != null || Ability != null;
+
+        // Phase 29: a unique def is carried as instances (one bag slot each,
+        // uid / quality / dur / maker / skin); its looks are the skins.
+        [JsonProperty("unique")] public bool Unique { get; set; }
+        /// <summary>A fresh instance's durability; absent = 100.</summary>
+        [JsonProperty("dur_max")] public int DurMax { get; set; } = 100;
+        [JsonProperty("skins")] public List<SkinDef> Skins { get; set; } = new List<SkinDef>();
+        /// <summary>A skinned clone's base item id; null on a real def.</summary>
+        [JsonIgnore] public string BaseId { get; internal set; }
+
+        /// <summary>This def in a skin's looks: same tables, the skin's id/name/asset/rarity/value/desc.</summary>
+        internal ItemDef WithSkin(SkinDef skin)
+        {
+            var c = (ItemDef)MemberwiseClone();
+            if (!string.IsNullOrEmpty(skin.Name)) c.Name = skin.Name;
+            if (!string.IsNullOrEmpty(skin.Asset)) c.Asset = skin.Asset;
+            if (!string.IsNullOrEmpty(skin.Rarity)) c.Rarity = skin.Rarity;
+            if (skin.Value > 0) c.Value = skin.Value;
+            if (!string.IsNullOrEmpty(skin.Desc)) c.Desc = skin.Desc;
+            c.Skins = new List<SkinDef>();
+            return c;
+        }
+    }
+
+    /// <summary>
+    /// Phase 33: a production machine's reach (server defs.Machine): a recipe
+    /// whose station is in Serves and, when the lists are set, whose tier is
+    /// in Tiers and whose skill is in Skills.
+    /// </summary>
+    public sealed class MachineDef
+    {
+        [JsonProperty("serves")] public List<string> Serves { get; set; } = new List<string>();
+        [JsonProperty("tiers")] public List<string> Tiers { get; set; } = new List<string>();
+        [JsonProperty("skills")] public List<string> Skills { get; set; } = new List<string>();
+
+        /// <summary>Mirrors server Machine.ServesRecipe (an empty list allows all; no serves = nothing).</summary>
+        public bool ServesRecipe(RecipeDef r)
+        {
+            if (r == null || Serves == null || Serves.Count == 0) return false;
+            static bool In(List<string> list, string v) => list == null || list.Count == 0 || list.Contains(v ?? "");
+            string tier = string.IsNullOrEmpty(r.Tier) ? "final" : r.Tier;
+            return In(Serves, r.Station) && In(Tiers, tier) && In(Skills, r.Skill);
+        }
+    }
+
+    /// <summary>Phase 32: an attachment's slot, the weapon families it fits, its effects (multipliers; zoom absolute; no_flash/laser 1 = on).</summary>
+    public sealed class AttachDef
+    {
+        [JsonProperty("slot")] public string Slot { get; set; } = "";
+        [JsonProperty("fits")] public List<string> Fits { get; set; } = new List<string>();
+        [JsonProperty("effects")] public Dictionary<string, double> Effects { get; set; } = new Dictionary<string, double>();
+    }
+
+    /// <summary>Phase 32: an ammo type stands in for `base`; damage multiplies, pen adds (floored at 0).</summary>
+    public sealed class AmmoTypeDef
+    {
+        [JsonProperty("base")] public string Base { get; set; } = "";
+        [JsonProperty("damage")] public double Damage { get; set; } = 1;
+        [JsonProperty("pen")] public double Pen { get; set; }
+    }
+
+    /// <summary>Phase 29: one look of a unique item (weapon.pulse's "dune").</summary>
+    public sealed class SkinDef
+    {
+        [JsonProperty("id")] public string Id { get; set; } = "";
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("asset")] public string Asset { get; set; } = "";
+        [JsonProperty("rarity")] public string Rarity { get; set; } = "";
+        [JsonProperty("value")] public long Value { get; set; }
+        [JsonProperty("desc")] public string Desc { get; set; } = "";
+    }
+
+    /// <summary>Phase 29: the planet this world is (one today).</summary>
+    public sealed class PlanetDef
+    {
+        [JsonProperty("id")] public string Id { get; set; } = "";
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("radius")] public double Radius { get; set; }
+        [JsonProperty("seed")] public long Seed { get; set; }
     }
 
     public sealed class ConsumableDef
@@ -85,6 +193,32 @@ namespace SpaceAdventure.Net
         [JsonProperty("cooldown")] public double Cooldown { get; set; }
         /// <summary>A thrown charge: `use` throws it along the look.</summary>
         [JsonProperty("throw")] public ThrowDef Throw { get; set; }
+        /// <summary>Phase 31: used on a downed body (revive cmd); null = not a reviver.</summary>
+        [JsonProperty("revive")] public ReviveDef Revive { get; set; }
+    }
+
+    /// <summary>Phase 31: a revive item's channel seconds, the health fraction it gets up at, and whether moving breaks it.</summary>
+    public sealed class ReviveDef
+    {
+        [JsonProperty("seconds")] public double Seconds { get; set; }
+        [JsonProperty("health")] public double Health { get; set; }
+        [JsonProperty("moving")] public bool Moving { get; set; }
+    }
+
+    /// <summary>
+    /// Phase 31: one `security` row. A point is SAFE when its arc distance
+    /// (planet radius × the angle between unit vectors) to a `safe` row's
+    /// dir is within its radius; everywhere else is contested.
+    /// </summary>
+    public sealed class SecurityDef
+    {
+        [JsonProperty("zone")] public string Zone { get; set; } = "";
+        [JsonProperty("security")] public string Security { get; set; } = "";
+        [JsonProperty("dir")] public double[] Dir { get; set; }
+        [JsonProperty("radius")] public double Radius { get; set; }
+        /// <summary>Loop polish 2: a hostile zone's warning, read within DangerRadius m of arc.</summary>
+        [JsonProperty("danger")] public string Danger { get; set; } = "";
+        [JsonProperty("danger_radius")] public double DangerRadius { get; set; }
     }
 
     public sealed class ThrowDef
@@ -92,6 +226,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("damage")] public int Damage { get; set; }
         [JsonProperty("radius")] public double Radius { get; set; }
         [JsonProperty("speed")] public double Speed { get; set; }
+        [JsonProperty("damage_type")] public string DamageType { get; set; } = "";
+        [JsonProperty("pen")] public double Pen { get; set; }
     }
 
     /// <summary>A hand weapon's swing (server sim.InArc): everything within `range` and `arc` degrees of the facing; 360 = all round.</summary>
@@ -102,6 +238,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("range")] public double Range { get; set; }
         [JsonProperty("arc")] public double Arc { get; set; }
         [JsonProperty("hands")] public int Hands { get; set; } = 1;
+        [JsonProperty("damage_type")] public string DamageType { get; set; } = "kinetic";
+        [JsonProperty("pen")] public double Pen { get; set; }
     }
 
     public sealed class AbilityDef
@@ -132,6 +270,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("tool")] public string Tool { get; set; } = "";
         [JsonProperty("channel")] public double Channel { get; set; }
         [JsonProperty("yields")] public int Yields { get; set; }
+        /// <summary>Seconds from depleted to full again (the depleted prompt's countdown).</summary>
+        [JsonProperty("respawn")] public double Respawn { get; set; }
         /// <summary>XP in `skill` per completed channel.</summary>
         [JsonProperty("xp")] public long XP { get; set; }
     }
@@ -150,6 +290,8 @@ namespace SpaceAdventure.Net
     {
         [JsonProperty("item")] public string Item { get; set; } = "";
         [JsonProperty("qty")] public int Qty { get; set; }
+        /// <summary>Phase 29: a recipe output's skin ("" = the base look).</summary>
+        [JsonProperty("skin")] public string Skin { get; set; } = "";
     }
 
     /// <summary>One recipe (server/data/recipes.json, generated since Phase 22).</summary>
@@ -167,17 +309,25 @@ namespace SpaceAdventure.Net
         [JsonProperty("inputs")] public List<ItemQtyDef> Inputs { get; set; } = new List<ItemQtyDef>();
         [JsonProperty("output")] public ItemQtyDef Output { get; set; } = new ItemQtyDef();
         [JsonProperty("xp")] public long XP { get; set; }
+        /// <summary>Phase 33: the output's tier (refined|part|component|final); "" from an older server.</summary>
+        [JsonProperty("tier")] public string Tier { get; set; } = "";
     }
 
     /// <summary>The GDD constants the client mirrors for display.</summary>
     public sealed class ConstantsDef
     {
         [JsonProperty("sell_rate")] public double SellRate { get; set; }
+        /// <summary>The server's SA_TIME_SCALE (channels, machine jobs, node respawns run at x this); absent/0 = 1 (prod).</summary>
+        [JsonProperty("time_scale")] public double TimeScale { get; set; }
     }
 
+    /// <summary>Phase 30 armor piece (server sim/armor.go): zones it covers (absent: its slot's), class 1-6, resist per damage type, weight class.</summary>
     public sealed class ArmorDef
     {
-        [JsonProperty("value")] public int Value { get; set; }
+        [JsonProperty("zones")] public List<string> Zones { get; set; }
+        [JsonProperty("class")] public double Class { get; set; }
+        [JsonProperty("resist")] public Dictionary<string, double> Resist { get; set; }
+        [JsonProperty("weight_class")] public string WeightClass { get; set; } = "";
     }
 
     public sealed class WeaponDef
@@ -187,6 +337,9 @@ namespace SpaceAdventure.Net
         [JsonProperty("magazine")] public int Magazine { get; set; }
         [JsonProperty("max_range")] public double MaxRange { get; set; }
         [JsonProperty("ammo_item")] public string AmmoItem { get; set; } = "";
+        /// <summary>Phase 30: the round's damage type and armor penetration.</summary>
+        [JsonProperty("damage_type")] public string DamageType { get; set; } = "";
+        [JsonProperty("pen")] public double Pen { get; set; }
         /// <summary>Full damage to falloff_start m, linear down to ×falloff_min at falloff_end (sim/combat.go). Read for the sheet's tooltips.</summary>
         [JsonProperty("falloff_start")] public double FalloffStart { get; set; }
         [JsonProperty("falloff_end")] public double FalloffEnd { get; set; }
@@ -195,6 +348,48 @@ namespace SpaceAdventure.Net
         [JsonProperty("reload_time")] public double ReloadTime { get; set; }
         /// <summary>Hold family: "" long gun, "pistol". Picks the body's clip set.</summary>
         [JsonProperty("class")] public string Class { get; set; } = "";
+
+        // Phase 28 gunplay (GDD "Weapons"). The cone and headshot rules are the
+        // server's; the client reads them only to draw an honest crosshair.
+        /// <summary>Hip cone half-angle at rest, deg.</summary>
+        [JsonProperty("spread_base")] public double SpreadBase { get; set; }
+        /// <summary>Hip cone ceiling, deg.</summary>
+        [JsonProperty("spread_max")] public double SpreadMax { get; set; }
+        /// <summary>Bloom added per shot, deg.</summary>
+        [JsonProperty("spread_per_shot")] public double SpreadPerShot { get; set; }
+        /// <summary>Bloom recovery, deg/s, once 1.25 × fire_interval has passed since the last shot.</summary>
+        [JsonProperty("spread_decay")] public double SpreadDecay { get; set; }
+        /// <summary>Cone multiplier while aiming down sights.</summary>
+        [JsonProperty("spread_ads")] public double SpreadAds { get; set; } = 0.25;
+        /// <summary>Damage multiplier on a headshot.</summary>
+        [JsonProperty("headshot_mult")] public double HeadshotMult { get; set; } = 2.0;
+        // Recoil is the client's: the server only passes these through.
+        /// <summary>Muzzle climb per shot, deg.</summary>
+        [JsonProperty("recoil_v")] public double RecoilV { get; set; }
+        /// <summary>Max random left/right kick per shot, deg.</summary>
+        [JsonProperty("recoil_h")] public double RecoilH { get; set; }
+        /// <summary>Multiplier on the first shot of a burst.</summary>
+        [JsonProperty("recoil_first")] public double RecoilFirst { get; set; } = 1.0;
+        /// <summary>How fast the view settles back after firing stops, deg/s.</summary>
+        [JsonProperty("recoil_recover")] public double RecoilRecover { get; set; }
+        /// <summary>Recoil multiplier while aiming down sights.</summary>
+        [JsonProperty("recoil_ads")] public double RecoilAds { get; set; } = 1.0;
+
+        // Phase 32 (GDD "Weapon customization"): what attachments' `fits`
+        // name, how far NPCs hear a shot (m), the aim-down-sights transition
+        // (s), the hip cone's multiplier; zoom / no_flash / laser only ever
+        // come from attachments (client/shared/Core/WeaponFold.cs). Defaults
+        // as server defs.applyPhase32Defaults.
+        [JsonProperty("family")] public string Family { get; set; } = "";
+        [JsonProperty("sound_radius")] public double SoundRadius { get; set; } = 45.0;
+        [JsonProperty("ads_time")] public double AdsTime { get; set; } = 0.25;
+        [JsonProperty("spread_hip")] public double SpreadHip { get; set; } = 1.0;
+        [JsonProperty("zoom")] public double Zoom { get; set; }
+        [JsonProperty("no_flash")] public bool NoFlash { get; set; }
+        [JsonProperty("laser")] public bool Laser { get; set; }
+
+        /// <summary>A copy to fold into (the def's own table is shared).</summary>
+        public WeaponDef Clone() => (WeaponDef)MemberwiseClone();
     }
 
     /// <summary>One entity type's render and hitbox def.</summary>
@@ -261,6 +456,8 @@ namespace SpaceAdventure.Net
 
     public sealed class Defs
     {
+        /// <summary>Server defs.BasicRepairItem: the starter's repair patch (loop polish 2).</summary>
+        public const string BasicRepairItem = "mat.scrap";
         [JsonProperty("items")] public Dictionary<string, ItemDef> Items { get; set; }
         /// <summary>Phase 11.7: the ordered equipment slot set; empty means primary only.</summary>
         [JsonProperty("equip_slots")] public List<string> EquipSlots { get; set; } = new List<string>();
@@ -273,6 +470,60 @@ namespace SpaceAdventure.Net
         [JsonProperty("nodes")] public List<NodeDef> Nodes { get; set; } = new List<NodeDef>();
         [JsonProperty("recipes")] public List<RecipeDef> Recipes { get; set; } = new List<RecipeDef>();
         [JsonProperty("constants")] public ConstantsDef Constants { get; set; } = new ConstantsDef();
+        /// <summary>Phase 29: the planet; null from an older server.</summary>
+        [JsonProperty("planet")] public PlanetDef Planet { get; set; }
+        /// <summary>Phase 31: safe and contested zones; empty from an older server (all contested).</summary>
+        [JsonProperty("security")] public List<SecurityDef> Security { get; set; } = new List<SecurityDef>();
+
+        /// <summary>
+        /// Phase 31: is this sim-frame point in safe space? Arc distance to
+        /// each `safe` row's dir ≤ its radius. planetRadius ≤ 0 takes the
+        /// defs planet's, else the point's own distance from the centre.
+        /// </summary>
+        public bool IsSafe(double x, double y, double z, double planetRadius = 0)
+        {
+            double len = Math.Sqrt(x * x + y * y + z * z);
+            if (Security == null || len < 1e-9) return false;
+            double r = planetRadius > 0 ? planetRadius : Planet != null && Planet.Radius > 0 ? Planet.Radius : len;
+            foreach (SecurityDef s in Security)
+            {
+                if (s?.Dir == null || s.Dir.Length < 3 || s.Security != "safe") continue;
+                double dl = Math.Sqrt(s.Dir[0] * s.Dir[0] + s.Dir[1] * s.Dir[1] + s.Dir[2] * s.Dir[2]);
+                if (dl < 1e-9) continue;
+                double cos = (x * s.Dir[0] + y * s.Dir[1] + z * s.Dir[2]) / (len * dl);
+                double arc = r * Math.Acos(Math.Max(-1.0, Math.Min(1.0, cos)));
+                if (arc <= s.Radius) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Phase 29: the id an item renders and is looked up by — the item,
+        /// or `item.skin` when skinned. Those are exactly the pre-Phase-29
+        /// skinned item ids, whose art (manifest, icons) still exists, so
+        /// every lookup by id (<see cref="Item"/>, names, assets) shows the
+        /// skin without knowing skins exist.
+        /// </summary>
+        public static string DisplayId(string item, string skin) =>
+            string.IsNullOrEmpty(skin) ? item ?? "" : $"{item}.{skin}";
+
+        /// <summary>
+        /// Phase 29: the quality tier, five even bands of 1–100. 0 (a stack,
+        /// no quality) reads "".
+        /// </summary>
+        public static string QualityTier(int quality) => quality <= 0 ? "" : quality switch
+        {
+            <= 20 => "Crude",
+            <= 40 => "Standard",
+            <= 60 => "Fine",
+            <= 80 => "Superior",
+            _ => "Masterwork",
+        };
+
+        /// <summary>The base item id of a display id ("weapon.pulse.dune" → "weapon.pulse"); itself when not a skin.</summary>
+        public string BaseId(string id) => TryItem(id, out ItemDef it) && it.BaseId != null ? it.BaseId : id ?? "";
+
+        private readonly Dictionary<string, ItemDef> _skinned = new Dictionary<string, ItemDef>();
 
         /// <summary>
         /// The payload exactly as it arrived.
@@ -344,6 +595,9 @@ namespace SpaceAdventure.Net
 
         /// <summary>Phase 12: a node's model id, or "" (boxes).</summary>
         public string NodeAsset(string id) => Node(id)?.Asset ?? "";
+
+        /// <summary>The server's time scale (constants.time_scale), 1 when absent.</summary>
+        public double TimeScale => Constants != null && Constants.TimeScale > 0 ? Constants.TimeScale : 1.0;
 
         /// <summary>
         /// Phase 12: what one unit of an item sells for at the shop, before
@@ -420,7 +674,24 @@ namespace SpaceAdventure.Net
         private bool TryItem(string id, out ItemDef item)
         {
             item = null;
-            return Items != null && id != null && Items.TryGetValue(id, out item);
+            if (Items == null || id == null) return false;
+            if (Items.TryGetValue(id, out item)) return true;
+            // Phase 29: a display id "item.skin" is the base def in that skin's looks.
+            if (_skinned.TryGetValue(id, out item)) return item != null;
+            int dot = id.LastIndexOf('.');
+            if (dot > 0 && Items.TryGetValue(id.Substring(0, dot), out ItemDef baseDef) && baseDef?.Skins != null)
+            {
+                string skin = id.Substring(dot + 1);
+                SkinDef s = baseDef.Skins.Find(x => x.Id == skin);
+                if (s != null)
+                {
+                    item = baseDef.WithSkin(s);
+                    item.Id = id;
+                    item.BaseId = id.Substring(0, dot);
+                }
+            }
+            _skinned[id] = item;
+            return item != null;
         }
     }
 }

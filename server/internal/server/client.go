@@ -55,9 +55,11 @@ type entity struct {
 	// (internal/server/cmd.go, OpReload).
 	EquippedWeapon string // last primary item id observed, to detect a re-equip
 	Magazine       int
-	LastFireTick   uint32 // tick of the last accepted shot (0 = never fired)
-	FiringTick     uint32 // tick a shot last resolved, for the snapshot's firing flag
-	LastSwingTick  uint32 // tick+1 of the last accepted melee swing (0 = never)
+	LastFireTick   uint32    // tick of the last accepted shot (0 = never fired)
+	FiringTick     uint32    // tick a shot last resolved, for the snapshot's firing flag
+	LastSwingTick  uint32    // tick+1 of the last accepted melee swing (0 = never)
+	Bloom          sim.Bloom // cone-of-fire growth (Phase 28); reset on a weapon switch
+	ReloadUntil    uint32    // Phase 32: the tick a reload ends; shots before it are dropped
 }
 
 // msg is one outbound frame on the client's outbound queue.
@@ -135,12 +137,34 @@ type client struct {
 	sprintMult float64
 	driveMult  float64
 	flightMult float64
+	// Phase 30 (gear.go), guarded by srv.mu: the armor per zone and the
+	// carry state as of the identity generation gearGen, the wear owed to
+	// worn instances (applied outside s.mu by the gear sweep), and the
+	// shot / swing counters weapon wear is paid from.
+	gear        sim.Protection
+	carry       sim.Carry
+	gearGen     uint64
+	gearSent    bool
+	gearLast    string // the last `gear` body sent, to skip repeats
+	wearPending []sim.Wear
+	deathWear   bool
+	// Phase 31 (softdeath.go), guarded by srv.mu: the revive/execute this
+	// player is channelling, and the tick their aggressor flag runs out.
+	down           downChannel
+	aggressorUntil uint32
+	shotsFired     int
+	swingsMade     int
 	// damageMult scales resolved shot damage (Marksmanship); lootExtra is
 	// the extra-roll chance on a kill's loot table (Scavenging), and
 	// lootExtraPOI the same inside a discovered POI (the Recon synergy).
 	damageMult   float64
 	lootExtra    float64
 	lootExtraPOI float64
+	// lootCharm is the worn accessories' loot_extra (refreshGear).
+	lootCharm float64
+	// reconRange is Recon's discovery_range bonus (refreshSkillMults):
+	// the discovery radius is scoutDiscoveryMeters × (1 + reconRange).
+	reconRange float64
 	// gather is the Phase 12 channel, guarded by srv.mu (gather.go).
 	gather gatherState
 	// craft is the Phase 22 craft channel, guarded by srv.mu (craft.go).
@@ -259,7 +283,11 @@ func (c *client) step(t *terrain.Field, colliders []protocol.Collider) {
 			MoveY:      float64(w.MoveY),
 			Look:       sim.Vec{float64(w.LookDir[0]), float64(w.LookDir[1]), float64(w.LookDir[2])},
 			ActionMask: w.ActionMask,
-			SprintMult: c.sprintMult,
+			SprintMult: c.sprintMultWithArmor(),
+			Load:       c.carry.Load,
+		}
+		if c.vitals.Downed() {
+			in.Load = sim.LoadDowned // Phase 31: crawl (the client predicts it from its own flag)
 		}
 	}
 	// Colliders whether or not input has arrived: a body that has not sent
@@ -291,10 +319,13 @@ func (c *client) flags(tick uint32) uint8 {
 	if c.entity.State.Grounded {
 		f |= protocol.FlagGrounded
 	}
-	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 {
-		f |= protocol.FlagSprinting
+	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && !c.vitals.Downed() {
+		f |= protocol.FlagSprinting // aim wins over sprint (Phase 28); a downed body crawls
 	}
-	if c.entity.Health <= 0 {
+	switch {
+	case c.vitals.Downed():
+		f |= protocol.FlagDowned // Phase 31: health 0, not dead
+	case c.entity.Health <= 0:
 		f |= protocol.FlagDead
 	}
 	if c.entity.FiringTick == tick {

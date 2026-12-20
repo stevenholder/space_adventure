@@ -31,6 +31,18 @@ namespace SpaceAdventure.Game.UI
 
         private byte[] Cmd(ushort op, string body) => Encode.Cmd(_nextSeq(), op, body);
 
+        /// <summary>Bag + worn count of an item (Boot sets it); a fetch's bar shows what you carry.</summary>
+        public Func<string, int> Carried;
+
+        /// <summary>
+        /// Playtest 2026-12-20: the server counts a fetch only at turn-in, so
+        /// the bar read 0 / 10 while the bag held 13. A fetch shows what is
+        /// carried (capped at the ask); kill and scout show the server's count.
+        /// </summary>
+        public static int Progress(MissionRow offer, int serverCount, Func<string, int> carried) =>
+            offer != null && offer.type == "fetch" && !string.IsNullOrEmpty(offer.item) && carried != null
+                ? Math.Min(carried(offer.item), offer.count) : serverCount;
+
         private static Color TypeColor(string type) => type switch
         {
             "kill" => Styles.Danger, "bounty" => Styles.Amber, "scout" => Styles.Shield, "fetch" => Styles.Good, _ => Styles.Dust,
@@ -72,7 +84,10 @@ namespace SpaceAdventure.Game.UI
                 string mid = kv.Key;
                 var trailing = new List<Control>();
                 if (offer != null && offer.count > 0)
-                    trailing.Add(Styles.Progress(Mathf.Clamp((float)kv.Value.count / offer.count, 0f, 1f), TypeColor(type), $"{kv.Value.count} / {offer.count}", 110));
+                {
+                    int have = Progress(offer, kv.Value.count, Carried);
+                    trailing.Add(Styles.Progress(Mathf.Clamp((float)have / offer.count, 0f, 1f), TypeColor(type), $"{have} / {offer.count}", 110));
+                }
                 if (_party.InParty && (offer == null || offer.type != "bounty"))
                     trailing.Add(Styles.Button("SHARE", false, () => { _send(Cmd(Op.MissionShare, $"{{\"id\":\"{mid}\"}}")); Rebuild(); }));
                 if (board != 0 && offer != null && offer.type == "fetch")

@@ -2,6 +2,8 @@
   "$comment": "Spawn zone. Contract: docs/GDD.md 'Static colliders' (authoring frame). Local frame: +x east, +y up (height ABOVE the terrain surface), +z north; yaw in degrees about +y, 0 = facing +z. The spawn disc is already flat, so no flattening.",
   "version": 1,
   "id": "spawn",
+  "security": "safe",
+  "safe_radius": 40.0,
   "origin_dir": [
     0.0,
     1.0,
@@ -124,6 +126,79 @@
         -5.0
       ],
       "yaw": 60.0
+    },
+    {
+      "$note": "Phase 31 bank terminal (GDD 'Safe storage'): 60 slots per character, never lost",
+      "type": "npc",
+      "def": "npc.bank",
+      "pos": [
+        5.0,
+        0.0,
+        -2.5
+      ],
+      "yaw": -60.0
+    },
+    {
+      "$note": "Phase 31 guard (GDD 'Guards'): hostile only to aggressors",
+      "type": "npc",
+      "def": "npc.guard",
+      "pos": [
+        -8.0,
+        0.0,
+        -6.0
+      ],
+      "yaw": 180.0
+    },
+    {
+      "$note": "Phase 33 raws, north-west of the pad (off the camp route and the ore field): grade 1, a safe zone's default",
+      "type": "node",
+      "def": "node.carbon",
+      "pos": [
+        -15.0,
+        0.0,
+        8.0
+      ],
+      "yaw": 0.0
+    },
+    {
+      "type": "node",
+      "def": "node.silica",
+      "pos": [
+        -19.0,
+        0.0,
+        4.0
+      ],
+      "yaw": 0.0
+    },
+    {
+      "type": "node",
+      "def": "node.sulfur",
+      "pos": [
+        -18.0,
+        0.0,
+        11.5
+      ],
+      "yaw": 0.0
+    },
+    {
+      "type": "node",
+      "def": "node.resin",
+      "pos": [
+        -13.0,
+        0.0,
+        13.5
+      ],
+      "yaw": 0.0
+    },
+    {
+      "type": "node",
+      "def": "node.ice",
+      "pos": [
+        -22.0,
+        0.0,
+        8.5
+      ],
+      "yaw": 0.0
     }
   ]
 }

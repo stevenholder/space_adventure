@@ -32,7 +32,7 @@ func dialWS(t *testing.T, url string) *wsClient {
 		t.Fatalf("dial: %v", err)
 	}
 	// The terrain frame (~50 KiB) exceeds the 4 KiB default read limit.
-	conn.SetReadLimit(protocol.MaxMessageSize)
+	conn.SetReadLimit(protocol.MaxServerMessageSize)
 	// The cleanup closure is LOAD-BEARING beyond tidiness: it keeps the
 	// conn reachable for the whole test. Without it, a client the test
 	// stops touching (the shooter after its last send, say) becomes
@@ -60,7 +60,7 @@ func (c *wsClient) next(t *testing.T) (uint16, []byte) {
 	if err != nil {
 		t.Fatalf("read: %v", err)
 	}
-	typ, payload, err := protocol.DecodeFrame(data)
+	typ, payload, err := protocol.DecodeServerFrame(data)
 	if err != nil {
 		t.Fatalf("decode frame: %v", err)
 	}
@@ -113,13 +113,13 @@ func TestJoinSnapshotAndAck(t *testing.T) {
 
 	// --- player A joins with an empty name (fallback "Player 1") ---
 	a := dialWS(t, url)
-	a.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: ""}))
+	a.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: ""}))
 
 	ha, err := protocol.DecodeHelloAck(a.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {
 		t.Fatalf("hello_ack: %v", err)
 	}
-	if ha.EntityID == 0 || ha.WorldSeed != 1337 || ha.TickHz != 20 || ha.ServerVer != protocol.VersionPhase2 {
+	if ha.EntityID == 0 || ha.WorldSeed != 1337 || ha.TickHz != 20 || ha.ServerVer != protocol.VersionPhase29 {
 		t.Fatalf("hello_ack = %+v, want nonzero id, seed=1337, tickHz=20", ha)
 	}
 
@@ -198,7 +198,7 @@ func TestJoinSnapshotAndAck(t *testing.T) {
 
 	// --- player B joins with a control-laden name ---
 	b := dialWS(t, url)
-	b.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: "\x01bob\x1f\x7f"}))
+	b.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: "\x01bob\x1f\x7f"}))
 
 	haB, err := protocol.DecodeHelloAck(b.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {

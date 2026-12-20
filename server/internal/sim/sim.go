@@ -39,12 +39,18 @@ const (
 	FacingHold     = 0.1                  // facing_hold
 	WallTol        = 1e-3                 // wall_tol (wallSlide bisection)
 	EpsDeg         = 1e-6                 // eps_degen
+	AimMoveMult    = 0.5                  // aim_move_mult (Phase 28): ADS target speed = WalkSpeed·this
+	OverMult       = 0.75                 // over_mult (Phase 30): over capacity, target speed × this
+	CrawlSpeed     = 0.8                  // crawl_speed (Phase 31): a downed body's target speed, m/s
 )
 
 // Action mask bits (GDD "Input": action_mask u16).
 const (
 	ActionSprint uint16 = 0x0001
 	ActionJump   uint16 = 0x0002
+	// ActionAim (Phase 28) is aiming down sights: on foot it caps the
+	// target speed at WalkSpeed·AimMoveMult and the sprint bit is ignored.
+	ActionAim uint16 = 0x0008
 )
 
 // mode is the per-tick movement mode partition (GDD integrator step 3).
@@ -80,6 +86,13 @@ type Input struct {
 	// every pre-Phase-11 caller behave exactly as before.
 	SprintMult float64
 
+	// Load is the body's encumbrance (Phase 30, armor.go LoadFree/Over/
+	// Pinned). Not on the wire either: the server derives it from the bag
+	// and tells the owner in the `gear` event, and both sims read it here.
+	// Over: no sprint and target speed × OverMult; pinned: no movement and
+	// no jump.
+	Load uint8
+
 	// Colliders is not part of the 24-byte wire payload: it is the zone's
 	// static collider list (GDD "Static colliders"), threaded through Input
 	// because it is state the step already has access to. Nil/empty is a
@@ -96,8 +109,12 @@ type Quat [4]float64
 // the field, zero velocity, grounded per slopeOK, look and facing set to
 // the tangent projection of (1,0,0) onto the spawn plane. Deterministic:
 // the same field gives the same state.
-func SpawnState(t *terrain.Field) State {
-	up := terrain.Normalize(terrain.SpawnDir)
+func SpawnState(t *terrain.Field) State { return SpawnStateAt(t, terrain.SpawnDir) }
+
+// SpawnStateAt is SpawnState on the ground under dir (a safe zone's origin:
+// the Phase 31 respawn).
+func SpawnStateAt(t *terrain.Field, dir Vec) State {
+	up := terrain.Normalize(dir)
 	pos := up.Scale(t.SampleRadius(up))
 	look := tangential(Vec{1, 0, 0}, up)
 	if look.Len() < EpsDeg {
@@ -137,8 +154,18 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	if m := math.Hypot(mx, my); m > 1 {
 		mx, my = mx/m, my/m
 	}
-	sprint := in.ActionMask&ActionSprint != 0
+	aim := in.ActionMask&ActionAim != 0
+	sprint := in.ActionMask&ActionSprint != 0 && !aim // aim wins (Phase 28)
 	jump := in.ActionMask&ActionJump != 0
+	loadMult := 1.0
+	switch in.Load { // Phase 30 encumbrance
+	case LoadOver:
+		sprint, loadMult = false, OverMult
+	case LoadPinned:
+		mx, my, sprint, jump = 0, 0, false, false
+	case LoadDowned: // Phase 31: crawling, no sprint, jump or aim
+		sprint, jump, aim = false, false, false
+	}
 	look := in.Look
 	if !finiteVec(look) || look.Len() < EpsDeg {
 		look = prevLook
@@ -171,10 +198,14 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	target := Vec{}
 	if hasTarget {
 		speed := WalkSpeed
-		if sprint {
+		if in.Load == LoadDowned {
+			speed = CrawlSpeed // loadMult stays 1: crawl ignores weight
+		} else if aim {
+			speed = WalkSpeed * AimMoveMult
+		} else if sprint {
 			speed = SprintSpeed * effMult(in.SprintMult)
 		}
-		target = terrain.Normalize(wish).Scale(speed)
+		target = terrain.Normalize(wish).Scale(speed * loadMult)
 	}
 	switch mode {
 	case modeGround:

@@ -86,6 +86,8 @@ namespace SpaceAdventure.Sim
     {
         public const int Sprint = 0x0001;
         public const int Jump = 0x0002;
+        /// <summary>Phase 28: aiming down sights (on foot: half walk speed, sprint ignored).</summary>
+        public const int Aim = 0x0008;
     }
 
     /// <summary>One `input` command (PROTOCOL 0x0003). Latest wins.</summary>
@@ -114,6 +116,24 @@ namespace SpaceAdventure.Sim
         /// pre-Phase-11 caller are unchanged.
         /// </summary>
         public double SprintMult;
+
+        /// <summary>
+        /// Phase 30 encumbrance (Load.Free / Over / Pinned). Not on the wire:
+        /// the server's `gear` event tells the owner, and both sims read it.
+        /// </summary>
+        public int Load;
+    }
+
+    /// <summary>Phase 30 load states (server sim.LoadFree / LoadOver / LoadPinned).</summary>
+    public static class Load
+    {
+        public const int Free = 0;
+        /// <summary>Over capacity: no sprint, speed × Rules.OverMult.</summary>
+        public const int Over = 1;
+        /// <summary>Over 1.5 × capacity: no movement, no jump.</summary>
+        public const int Pinned = 2;
+        /// <summary>Phase 31: downed. Crawl at Rules.CrawlSpeed; no sprint, jump or aim.</summary>
+        public const int Downed = 3;
     }
 
     /// <summary>Simulated body state.</summary>

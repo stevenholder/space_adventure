@@ -256,9 +256,9 @@ namespace SpaceAdventure.Net
                 }
 
                 assembled.Write(chunk, 0, result.Count);
-                if (assembled.Length > Wire.MaxMessageSize)
+                if (assembled.Length > Wire.MaxServerMessageSize)
                 {
-                    LastError = $"frame over {Wire.MaxMessageSize} bytes";
+                    LastError = $"frame over {Wire.MaxServerMessageSize} bytes";
                     return;
                 }
                 if (!result.EndOfMessage) continue;
@@ -287,9 +287,9 @@ namespace SpaceAdventure.Net
                 case Msg.HelloAck:
                 {
                     var ack = Decode.HelloAck(new WireReader(frame, 2, frame.Length - 2));
-                    if (ack.ServerVer != Wire.VersionPhase2)
+                    if (ack.ServerVer != Wire.VersionPhase29)
                     {
-                        LastError = $"server speaks v{ack.ServerVer}, this client speaks v{Wire.VersionPhase2}";
+                        LastError = $"server speaks v{ack.ServerVer}, this client speaks v{Wire.VersionPhase29}";
                         State = LinkState.Failed;
                         return true;
                     }

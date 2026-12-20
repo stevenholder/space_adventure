@@ -18,6 +18,10 @@ namespace SpaceAdventure.Game.UI
         private readonly Label _ammoMag;
         private readonly Label _ammoReserve;
         private readonly Label _credits;
+        private readonly Label _carry; // Phase 30: kg / capacity, red and named when over
+        private readonly ColorRect[] _cross = new ColorRect[4];
+        private float _crossGap = -1f;
+        private const float CrossTick = 6f, CrossThick = 2f;
         private readonly Panel _compass;
         private const float CompassWidth = 440f;
         private readonly Label _flight;
@@ -68,6 +72,9 @@ namespace SpaceAdventure.Game.UI
             _credits = Styles.Display_("0 CR", 16, Styles.Amber);
             _credits.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
             sbody.AddChild(_credits);
+            _carry = Styles.Display_("", 13, Styles.Dust);
+            _carry.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+            sbody.AddChild(_carry);
             var ammoRow = Styles.Row(6);
             ammoRow.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
             _ammoMag = Styles.Display_("--", 30, Styles.Cream);
@@ -112,15 +119,18 @@ namespace SpaceAdventure.Game.UI
             root.AddChild(_banner);
 
             // ---- crosshair ---------------------------------------------------
-            foreach (var (w, h) in new[] { (2f, 12f), (12f, 2f) })
+            // Four ticks (up, right, down, left) on the screen centre. Closed
+            // (gap 0) they are the old 12 px plus -- melee and empty hands; a
+            // gun opens them to its predicted cone (Phase 28, SetCrosshair).
+            for (int i = 0; i < 4; i++)
             {
                 var bar = new ColorRect { Color = Styles.Cream, MouseFilter = Control.MouseFilterEnum.Ignore };
                 bar.AnchorLeft = bar.AnchorRight = 0.5f;
                 bar.AnchorTop = bar.AnchorBottom = 0.5f;
-                bar.OffsetLeft = -w / 2; bar.OffsetRight = w / 2;
-                bar.OffsetTop = -h / 2; bar.OffsetBottom = h / 2;
                 root.AddChild(bar);
+                _cross[i] = bar;
             }
+            PlaceCrosshair(0f);
 
             // ---- Phase 12 channel bar, under the crosshair -------------------
             _channel = Styles.Progress(0f, Styles.Amber, "", 260f); // Phase 22: wide enough for "MAKING STEEL PLATE 2/4"
@@ -326,6 +336,48 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>The death screen; negative hides it, otherwise seconds to respawn.</summary>
+        /// <summary>
+        /// Phase 28: the crosshair's ticks `gapPx` (UI pixels) from the centre,
+        /// eased so a shot's bloom opens them over a few frames rather than
+        /// in one; `alpha` fades them (0 while aimed down the sights).
+        /// </summary>
+        public void SetCrosshair(float gapPx, float alpha, float dt)
+        {
+            float g = _crossGap < 0f ? gapPx : Mathf.Lerp(_crossGap, gapPx, 1f - Mathf.Exp(-25f * dt));
+            if (Mathf.Abs(g - _crossGap) > 0.01f) PlaceCrosshair(g);
+            foreach (var bar in _cross)
+            {
+                bar.Modulate = new Color(1, 1, 1, alpha);
+                bar.Visible = alpha > 0.01f;
+            }
+        }
+
+        private void PlaceCrosshair(float gap)
+        {
+            _crossGap = gap;
+            for (int i = 0; i < 4; i++)
+            {
+                bool vertical = i % 2 == 0;            // 0 up, 1 right, 2 down, 3 left
+                float sign = i < 2 ? -1f : 1f;         // up/left are negative screen offsets
+                float near = gap, far = gap + CrossTick;
+                var bar = _cross[i];
+                if (vertical)
+                {
+                    bar.OffsetLeft = -CrossThick / 2; bar.OffsetRight = CrossThick / 2;
+                    bar.OffsetTop = sign < 0 ? -far : near; bar.OffsetBottom = sign < 0 ? -near : far;
+                }
+                else
+                {
+                    float s = i == 1 ? 1f : -1f;       // right is +x
+                    bar.OffsetTop = -CrossThick / 2; bar.OffsetBottom = CrossThick / 2;
+                    bar.OffsetLeft = s < 0 ? -far : near; bar.OffsetRight = s < 0 ? -near : far;
+                }
+            }
+        }
+
+        /// <summary>Screen height in UI pixels, for the cone-to-pixels rule.</summary>
+        public float RootHeight => _root.Size.Y;
+
         public void SetDeath(double respawnIn)
         {
             _death.Visible = respawnIn >= 0;
@@ -366,6 +418,19 @@ namespace SpaceAdventure.Game.UI
         public void SetVersion(string text)
         {
             if (_version.Text != text) _version.Text = text;
+        }
+
+        /// <summary>Phase 30: carried kg / capacity; over capacity reads OVERLOADED, past 1.5 × PINNED, in red.</summary>
+        public void SetCarry(double kg, double cap, int load)
+        {
+            string text = load switch
+            {
+                1 => $"OVERLOADED  {kg:0.#} / {cap:0.#} KG  ·  NO SPRINT  ·  load a rover's hold or a chest",
+                2 => $"PINNED  {kg:0.#} / {cap:0.#} KG  ·  CANNOT MOVE  ·  drop or bank something",
+                _ => $"{kg:0.#} / {cap:0.#} KG",
+            };
+            if (_carry.Text != text) _carry.Text = text;
+            _carry.AddThemeColorOverride("font_color", load == 0 ? Styles.Dust : Styles.Danger);
         }
 
         public void SetCredits(long credits) =>

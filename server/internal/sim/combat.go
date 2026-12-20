@@ -56,6 +56,21 @@ type Shot struct {
 	// here; tracking bloom across shots is the caller's job, not this
 	// function's.
 	ConeHalfAngle float64
+	// Headshots enables the head multiplier (Phase 28): a player's hitscan
+	// shot. When set and the winning hit lands in the top HeadZone of a
+	// victim whose def has Headshots, damage × wp.HeadshotMult after falloff.
+	// False (every other caller) keeps the multiplier at 1.0.
+	Headshots bool
+	// Protect is the victim's armor (Phase 30): resolved AFTER the head
+	// multiplier, at the zone the hit lands in, with the weapon's damage
+	// type and pen. Nil, or a nil result, applies none.
+	Protect func(victim uint32) *Protection
+	// Bodies (Phase 31) are the players this shot may hit: not World ents,
+	// tested at their rewound History pose like any target. A body that
+	// wins comes back as Hit.Body with the damage BEFORE armor and nothing
+	// applied — the server owns player damage (armor, soft death). The
+	// caller lists only the players PvP allows (both in contested space).
+	Bodies []Body
 }
 
 // Ray is the shot as the SERVER actually resolved it: the rewound eye it left
@@ -77,6 +92,17 @@ type Hit struct {
 	Point       [3]float64
 	Damage      int
 	HealthAfter int
+	Headshot    bool // the head multiplier applied (Phase 28)
+	// Phase 30: where it landed and what armor made of it.
+	Zone    Zone
+	Armored bool
+	Stopped bool
+	Wear    []Wear
+	// Phase 31: Body is a player hit (Shot.Bodies; Damage is pre-armor and
+	// unapplied). Overkill is the damage past the victim's last health
+	// when the hit took it to 0 (soft death reads it); 0 otherwise.
+	Body     bool
+	Overkill int
 }
 
 // ResolveShot resolves one hitscan shot against w, per the GDD:
@@ -91,8 +117,11 @@ type Hit struct {
 //     which differs on a round world.
 //  4. The nearest hit within wp.MaxRange wins; beyond MaxRange there is no
 //     hit at all.
-//  5. damage = round(wp.Damage * falloff), falloff linear from 1.0 at
-//     FalloffStart to FalloffMin at FalloffEnd, clamped at both ends.
+//  5. damage = round(wp.Damage * falloff * head), falloff linear from 1.0 at
+//     FalloffStart to FalloffMin at FalloffEnd, clamped at both ends; head
+//     is wp.HeadshotMult when s.Headshots, the victim's def has Headshots and
+//     the hit point lies within HeadZone of the top of its hitbox (measured
+//     along the victim's own rewound up from its rewound feet), else 1.
 //  6. Damage is applied and health is clamped at 0.
 //
 // defOf resolves an entity's EntityDef (hitbox, Damageable) — combat keeps
@@ -124,7 +153,8 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 
 	bestT := math.Inf(1)
 	var bestID uint32
-	var bestPoint Vec
+	var bestPoint, bestFeet, bestUp Vec
+	var bestDef defs.EntityDef
 	found := false
 
 	for _, id := range w.order {
@@ -132,7 +162,7 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 			continue
 		}
 		e := w.Ents[id]
-		if e == nil || e.Health <= 0 || e.Flags&protocol.FlagDead != 0 {
+		if e == nil || !Hittable(e) {
 			continue
 		}
 		def := defOf(e)
@@ -152,6 +182,29 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 		bestT = t
 		bestID = id
 		bestPoint = origin.Add(dir.Scale(t))
+		bestFeet, bestUp, bestDef = feet, Vec(rup), def
+		found = true
+	}
+	bestBody := false
+	for _, b := range s.Bodies {
+		if b.ID == s.Shooter {
+			continue
+		}
+		rpos, rup, ok := h.At(rewindTick, b.ID)
+		if !ok {
+			continue
+		}
+		feet := Vec(rpos)
+		head := feet.Add(Vec(rup).Scale(b.Height))
+		t, hit := rayCapsule(origin, dir, feet, head, b.Radius)
+		if !hit || t < 0 || t > wp.MaxRange || t >= bestT {
+			continue
+		}
+		bestT, bestID, bestBody = t, b.ID, true
+		bestPoint = origin.Add(dir.Scale(t))
+		bestFeet, bestUp = feet, Vec(rup)
+		bestDef = defs.EntityDef{Damageable: true, Headshots: b.Headshots}
+		bestDef.Hitbox.Height, bestDef.Hitbox.Radius = b.Height, b.Radius
 		found = true
 	}
 
@@ -163,9 +216,31 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 	if mult <= 0 {
 		mult = 1
 	}
-	damage := int(math.Round(float64(wp.Damage) * falloffAt(bestT, wp) * mult))
+	head := s.Headshots && bestDef.Headshots &&
+		inHeadZone(bestPoint, bestFeet, terrain.Normalize(bestUp), bestDef.Hitbox.Height)
+	headMult := 1.0
+	if head {
+		headMult = wp.HeadshotMult
+		if headMult <= 0 {
+			headMult = defs.DefaultHeadshotMult
+		}
+	}
+	damage := int(math.Round(float64(wp.Damage) * falloffAt(bestT, wp) * mult * headMult))
+	zone := ZoneOf(bestPoint, bestFeet, terrain.Normalize(bestUp), bestDef.Hitbox.Height, bestDef.Hitbox.Radius, dir)
+	if bestBody {
+		return ray, Hit{Victim: bestID, Point: bestPoint, Damage: damage, Headshot: head, Zone: zone, Body: true}, true
+	}
+	var struck Struck
+	if s.Protect != nil {
+		struck = Resolve(Strike{Damage: damage, Type: wp.DamageType, Pen: wp.Pen}, zone, s.Protect(bestID))
+		damage = struck.Damage
+	}
 
 	victim := w.Ents[bestID]
+	overkill := 0
+	if victim.Health > 0 && damage >= victim.Health {
+		overkill = damage - victim.Health
+	}
 	victim.Health -= damage
 	if victim.Health < 0 {
 		victim.Health = 0
@@ -176,7 +251,22 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 		Point:       bestPoint,
 		Damage:      damage,
 		HealthAfter: victim.Health,
+		Headshot:    head,
+		Zone:        zone,
+		Armored:     struck.Armored,
+		Stopped:     struck.Stopped,
+		Wear:        struck.Wear,
+		Overkill:    overkill,
 	}, true
+}
+
+// Hittable is a world entity a shot, swing or blast can strike: alive, or
+// downed (Phase 31: a downed body takes finishing damage) — never dead.
+func Hittable(e *Ent) bool {
+	if e.Flags&protocol.FlagDead != 0 {
+		return false
+	}
+	return e.Health > 0 || e.Flags&protocol.FlagDowned != 0
 }
 
 // falloffAt returns the damage multiplier at range dist (GDD "Weapons"):

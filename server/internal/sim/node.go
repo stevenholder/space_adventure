@@ -15,6 +15,9 @@ type NodeState struct {
 	RespawnTotal int
 	// RespawnTicks counts down once depleted; 0 while the node has yields.
 	RespawnTicks int
+	// Grade (Phase 33) is what every yield of this placement is graded:
+	// the zone entity's, or its security default.
+	Grade int
 }
 
 func init() {

@@ -56,12 +56,16 @@ namespace SpaceAdventure.Game.UI
         public string SlotName = "";       // "" for a backpack cell
         /// <summary>A display-only slot (shop stock): tooltip yes, drag and right-click no.</summary>
         public bool Static;
+        /// <summary>The display id (Defs.DisplayId: item, or item.skin) the slot draws.</summary>
         public string Item = "";
         public int Qty;
+        /// <summary>Phase 29: the bag slot or worn instance itself (quality, durability, maker, uid); null for a def-only slot.</summary>
+        public ItemStack Inst;
+        private long Uid => Inst?.uid ?? 0;
         public Defs Defs = Defs.Empty;
         public Icons Icons;
-        /// <summary>(item, fromSlot or "") dropped here; the receiver decides.</summary>
-        public System.Action<string, string> OnDrop;
+        /// <summary>(item, fromSlot or "", uid or 0) dropped here; the receiver decides.</summary>
+        public System.Action<string, string, long> OnDrop;
         /// <summary>Right-click.</summary>
         public System.Action OnAlt;
         /// <summary>
@@ -70,13 +74,21 @@ namespace SpaceAdventure.Game.UI
         /// hands the receiver the dragged stack's (item, qty).
         /// </summary>
         public string Pool = "";
-        public System.Action<string, int> OnDropStack;
+        /// <summary>(item, qty, uid, grade, from pool) of the dragged stack; Phase 33 adds its grade (0 = ungraded) and the pool it came from.</summary>
+        public System.Action<string, int, long, int, string> OnDropStack;
+        /// <summary>Phase 33: the pools a pooled cell takes a drop from ("" = any other pool; "-" = none).</summary>
+        public string Accepts = "";
+        /// <summary>Phase 33: the tooltip's last line when set (a machine's buffers say where a click sends the stack).</summary>
+        public string Hint = "";
+        /// <summary>Phase 33: the grade the cell shows (GradeRules.Of the stack; 0 = ungraded).</summary>
+        public int Grade => GradeRules.Of(Defs, Inst);
 
         private Panel _box;
         private TextureRect _icon;
         private Label _initials;
         private Label _count;
         private Label _empty;
+        private Label _grade;
 
         public override void _Ready()
         {
@@ -90,7 +102,11 @@ namespace SpaceAdventure.Game.UI
             _icon.SetAnchorsPreset(LayoutPreset.FullRect);
             _icon.OffsetLeft = 4; _icon.OffsetTop = 4; _icon.OffsetRight = -4; _icon.OffsetBottom = -4;
             AddChild(_icon);
-            _initials = Styles.Display_("", 22, Styles.Cream);
+            // Playtest 2026-12-20: 70 of 108 items have no icon, and two-letter
+            // initials collided (Copper Ingot / Circuit "CI"); the name reads.
+            _initials = Styles.Display_("", 11, Styles.Cream);
+            _initials.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _initials.OffsetLeft = 3; _initials.OffsetRight = -3;
             _initials.HorizontalAlignment = HorizontalAlignment.Center;
             _initials.VerticalAlignment = VerticalAlignment.Center;
             _initials.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -109,6 +125,12 @@ namespace SpaceAdventure.Game.UI
             _count.OffsetRight = -4; _count.OffsetBottom = -2;
             _count.MouseFilter = MouseFilterEnum.Ignore;
             AddChild(_count);
+            // Phase 33: a graded stack's "G3", top-left, so two grades of one material read apart.
+            _grade = Styles.Display_("", 12, Styles.Amber);
+            _grade.SetAnchorsPreset(LayoutPreset.TopLeft);
+            _grade.OffsetLeft = 5; _grade.OffsetTop = 1;
+            _grade.MouseFilter = MouseFilterEnum.Ignore;
+            AddChild(_grade);
             Refresh();
         }
 
@@ -119,6 +141,13 @@ namespace SpaceAdventure.Game.UI
             if (IsNodeReady()) Refresh();
         }
 
+        /// <summary>Phase 29: show a bag slot — a stack, or one instance in its skin.</summary>
+        public void Set(ItemStack st)
+        {
+            Inst = st;
+            Set(st?.Display ?? "", st?.qty ?? 0);
+        }
+
         private void Refresh()
         {
             bool filled = !string.IsNullOrEmpty(Item);
@@ -126,12 +155,24 @@ namespace SpaceAdventure.Game.UI
             Texture2D tex = filled && Icons != null ? Icons.Get(Item) : null;
             _icon.Texture = tex;
             _icon.Visible = tex != null;
-            _initials.Text = filled && tex == null ? InitialsOf(Defs.ItemName(Item)) : "";
+            _initials.Text = filled && tex == null ? FallbackName(Defs.ItemName(Item)) : "";
             _count.Text = filled && Qty > 1 ? Qty.ToString() : "";
+            _grade.Text = filled ? GradeRules.Badge(Grade) : "";
+            _grade.AddThemeColorOverride("font_color", GradeColor(Grade));
             Color rarity = filled ? Styles.Rarity(Defs.ItemRarity(Item)) : Styles.Ink;
             _box.AddThemeStyleboxOverride("panel", FrameStyle(filled ? Styles.Steel : new Color(Styles.Steel, 0.55f), rarity, filled ? 3 : 2));
             TooltipText = filled ? " " : ""; // non-empty: Godot asks _MakeCustomTooltip
         }
+
+        /// <summary>Phase 33: grade 1 in dust, rising through cream and amber to good at 5.</summary>
+        public static Color GradeColor(int grade) => grade switch
+        {
+            <= 1 => Styles.Dust,
+            2 => Styles.Cream,
+            3 => Styles.Amber,
+            4 => Styles.Shield,
+            _ => Styles.Good,
+        };
 
         private static string EmptyLabel(string slot) => slot switch
         {
@@ -145,18 +186,28 @@ namespace SpaceAdventure.Game.UI
             return sb;
         }
 
-        private static string InitialsOf(string name)
+        /// <summary>The cell's text when there is no icon: the item's name, its parenthesised skin dropped.</summary>
+        internal static string FallbackName(string name)
         {
-            var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) return "?";
-            if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpperInvariant();
-            return (parts[0][0].ToString() + parts[1][0]).ToUpperInvariant();
+            int paren = (name ?? "").IndexOf(" (", StringComparison.Ordinal);
+            string n = (paren > 0 ? name[..paren] : name ?? "").Trim();
+            return n == "" ? "?" : n.ToUpperInvariant();
         }
 
         // ---- input: right-click, drag out, drop in ------------------------
 
+        /// <summary>Phase 32: shift + right-click on a weapon instance opens the gunsmith on it (Boot.Phase32 sets this).</summary>
+        public static System.Action<ItemStack> OnGunsmith;
+
         public override void _GuiInput(InputEvent e)
         {
+            if (!Static && OnGunsmith != null && e is InputEventMouseButton gs && gs.Pressed && gs.ButtonIndex == MouseButton.Right && gs.ShiftPressed
+                && Inst != null && Inst.IsInstance && WeaponFold.SlotsOf(Defs, Inst.item).Count > 0)
+            {
+                OnGunsmith(Inst);
+                AcceptEvent();
+                return;
+            }
             if (!Static && e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Right && !string.IsNullOrEmpty(Item))
             {
                 OnAlt?.Invoke();
@@ -169,7 +220,7 @@ namespace SpaceAdventure.Game.UI
             if (Static || string.IsNullOrEmpty(Item)) return default;
             var preview = new ItemSlot { Item = Item, Qty = Qty, Defs = Defs, Icons = Icons, Modulate = new Color(1, 1, 1, 0.85f) };
             SetDragPreview(preview);
-            return new Godot.Collections.Dictionary { { "item", Item }, { "from", SlotName }, { "pool", Pool }, { "qty", Qty } };
+            return new Godot.Collections.Dictionary { { "item", Item }, { "from", SlotName }, { "pool", Pool }, { "qty", Qty }, { "uid", Uid }, { "grade", Inst?.grade ?? 0 } };
         }
 
         public override bool _CanDropData(Vector2 at, Variant data)
@@ -178,7 +229,9 @@ namespace SpaceAdventure.Game.UI
             var d = data.AsGodotDictionary();
             string item = d["item"].AsString();
             string pool = d.ContainsKey("pool") ? d["pool"].AsString() : "";
-            if (Pool != "" || pool != "") return Pool != "" && pool != "" && pool != Pool; // chest <-> bag only
+            if (Pool != "" || pool != "")
+                return Pool != "" && pool != "" && pool != Pool // chest <-> bag only
+                    && (Accepts == "" || Array.IndexOf(Accepts.Split(','), pool) >= 0); // Phase 33: a machine's output takes nothing
             if (SlotName == "") return true; // the bag takes anything back
             return Defs.SlotAccepts(Defs.SlotOf(item), SlotName);
         }
@@ -186,8 +239,9 @@ namespace SpaceAdventure.Game.UI
         public override void _DropData(Vector2 at, Variant data)
         {
             var d = data.AsGodotDictionary();
-            if (Pool != "") { OnDropStack?.Invoke(d["item"].AsString(), d.ContainsKey("qty") ? d["qty"].AsInt32() : 1); return; }
-            OnDrop?.Invoke(d["item"].AsString(), d["from"].AsString());
+            long uid = d.ContainsKey("uid") ? d["uid"].AsInt64() : 0;
+            if (Pool != "") { OnDropStack?.Invoke(d["item"].AsString(), d.ContainsKey("qty") ? d["qty"].AsInt32() : 1, uid, d.ContainsKey("grade") ? d["grade"].AsInt32() : 0, d.ContainsKey("pool") ? d["pool"].AsString() : ""); return; }
+            OnDrop?.Invoke(d["item"].AsString(), d["from"].AsString(), uid);
         }
 
         // ---- tooltip -------------------------------------------------------
@@ -203,19 +257,44 @@ namespace SpaceAdventure.Game.UI
             string tier = string.IsNullOrEmpty(Defs.ItemRarity(Item)) ? "common" : Defs.ItemRarity(Item);
             string kind = def?.Kind ?? "";
             body.AddChild(Styles.Display_($"{tier}  ·  {kind}" + (string.IsNullOrEmpty(def?.Slot) ? "" : $"  ·  {def.Slot}"), 12, Styles.Dust));
+            if (Grade > 0) body.AddChild(Styles.Display_(GradeRules.TipLine(Grade, def?.Tier), 13, GradeColor(Grade)));
             if (def?.Weapon != null)
             {
                 body.AddChild(Styles.Display_($"{def.Weapon.Damage} damage  ·  {60.0 / Math.Max(0.01, def.Weapon.FireInterval):0} rpm  ·  {def.Weapon.Magazine} rounds", 12, Styles.Cream));
                 body.AddChild(Styles.Display_($"{def.Weapon.MaxRange:0} m range", 12, Styles.Cream));
+                body.AddChild(Styles.Display_($"{def.Weapon.DamageType}  ·  pen {def.Weapon.Pen:0.#}", 12, Styles.Amber));
+                GunsmithRules.TipLines(body, Defs, Inst); // Phase 32: fitted parts, loaded ammo
             }
             if (def?.Melee is MeleeDef m)
             {
                 body.AddChild(Styles.Display_($"{m.Damage} damage  ·  {m.Interval:0.0#} s swing  ·  {(m.Hands >= 2 ? "two" : "one")}-handed", 12, Styles.Cream));
                 body.AddChild(Styles.Display_(m.Arc >= 360 ? $"hits all around, {m.Range:0.#} m" : $"{m.Arc:0}° arc ahead, {m.Range:0.#} m  ·  Tab swaps", 12, Styles.Cream));
+                body.AddChild(Styles.Display_($"{m.DamageType}  ·  pen {m.Pen:0.#}", 12, Styles.Amber));
             }
             if (def?.Consumable?.Throw is ThrowDef th)
+            {
                 body.AddChild(Styles.Display_($"thrown: {th.Damage} damage, {th.Radius:0.#} m blast", 12, Styles.Cream));
-            if (def?.Armor != null) body.AddChild(Styles.Display_($"{def.Armor.Value} armor", 12, Styles.Cream));
+                body.AddChild(Styles.Display_($"{th.DamageType}  ·  pen {th.Pen:0.#}  ·  spreads over the body", 12, Styles.Amber));
+            }
+            if (def?.Armor is ArmorDef ar)
+            {
+                // Phase 30: class and resists as THIS instance has them (quality, wear), as the server's sim.PieceGuard.
+                double k = ArmorRules.Scale(Inst);
+                body.AddChild(Styles.Display_($"class {ar.Class * k:0.#}  ·  {ArmorRules.ZonesText(ar, def.Slot)}  ·  {(string.IsNullOrEmpty(ar.WeightClass) ? "light" : ar.WeightClass)}", 12, Styles.Shield));
+                string res = ArmorRules.ResistText(ar.Resist, k);
+                if (res != "") body.AddChild(Styles.Display_(res, 12, Styles.Cream));
+                if (Inst != null && Inst.IsInstance && ArmorRules.Wear(Inst) < 1)
+                    body.AddChild(Styles.Display_("worn below half: protection reduced", 12, Styles.Amber));
+            }
+            if (def != null && def.Carry > 0) body.AddChild(Styles.Display_($"+{def.Carry:0.#} kg carry capacity", 12, Styles.Good));
+            if (def != null && def.Cargo > 0) body.AddChild(Styles.Display_($"cargo hold {def.Cargo:0} kg  ·  hold F at it", 12, Styles.Good));
+            if (def != null && def.Weight > 0) body.AddChild(Styles.Display_(Qty > 1 ? $"{def.Weight:0.##} kg each  ·  {def.Weight * Qty:0.#} kg" : $"{def.Weight:0.##} kg", 12, Styles.Dust));
+            // Phase 29: the instance's own numbers; Phase 30 wears them down (repair at a bench).
+            if (Inst != null && Inst.IsInstance)
+            {
+                body.AddChild(Styles.Display_($"{Defs.QualityTier(Inst.quality)} quality  ·  {Inst.quality}  ·  durability {Inst.dur} / {Inst.dur_max}", 12, Styles.Cream));
+                if (!string.IsNullOrEmpty(Inst.maker)) body.AddChild(Styles.Display_($"Made by {Inst.maker}", 12, Styles.Amber));
+            }
             if (Qty > 1) body.AddChild(Styles.Display_($"×{Qty}" + (def != null && def.StackMax > 1 ? $" of {def.StackMax}" : ""), 12, Styles.Dust));
             if (!string.IsNullOrEmpty(def?.Desc))
             {
@@ -225,11 +304,49 @@ namespace SpaceAdventure.Game.UI
                 body.AddChild(desc);
             }
             if (!Static) body.AddChild(Styles.Display_(
-                Pool != "" ? (Pool == "chest" ? "right-click or drag: to the bag" : "right-click or drag: into the chest")
+                Hint != "" ? Hint
+                : Pool != "" ? (Pool == "chest" ? "right-click or drag: to the bag" : "right-click or drag: into the chest")
                 : SlotName != "" ? "right-click: unequip  ·  drag to the bag"
-                : def?.Kind == "structure" ? "right-click: place it 2 m ahead"
-                : "right-click: equip  ·  drag to a slot", 12, Styles.Dust));
+                : def?.Kind == "structure" ? "right-click: place it 2 m ahead  ·  ctrl right-click: drop"
+                : "right-click: equip  ·  drag to a slot  ·  ctrl right-click: drop", 12, Styles.Dust));
             return panel;
+        }
+    }
+
+    /// <summary>
+    /// Phase 30's display arithmetic, the server's sim/armor.go for one piece:
+    /// quality curve × wear (all of it down to half durability, then linearly
+    /// to half at 0), resists capped at 0.8. Display only: the `gear` event
+    /// carries the real per-zone numbers.
+    /// </summary>
+    public static class ArmorRules
+    {
+        public static readonly string[] Types = { "kinetic", "energy", "explosive", "thermal", "corrosive" };
+
+        public static double Quality(int q) => q <= 0 ? 1 : 1 + 0.15 * (Math.Min(q, 100) - 50) / 50.0;
+
+        public static double Wear(ItemStack st)
+        {
+            if (st == null || !st.IsInstance || st.dur_max <= 0) return 1;
+            double f = Math.Max(0, st.dur) / (double)st.dur_max;
+            return f >= 0.5 ? 1 : 0.5 + f;
+        }
+
+        public static double Scale(ItemStack st) => st == null ? 1 : Quality(st.quality) * Wear(st);
+
+        public static string ZonesText(ArmorDef a, string slot)
+        {
+            if (a.Zones != null && a.Zones.Count > 0) return string.Join(" + ", a.Zones);
+            return slot switch { "head" => "head", "chest" => "torso + arms", "hands" => "arms", "legs" or "feet" => "legs", _ => "—" };
+        }
+
+        public static string ResistText(Dictionary<string, double> resist, double k = 1)
+        {
+            if (resist == null) return "";
+            var parts = new List<string>();
+            foreach (string t in Types)
+                if (resist.TryGetValue(t, out double r) && r > 0) parts.Add($"{t} {Math.Min(0.8, r * k) * 100:0}%");
+            return string.Join("  ·  ", parts);
         }
     }
 
@@ -276,6 +393,8 @@ namespace SpaceAdventure.Game.UI
         private bool _attached;
         // ponytail: static, there is one doll; survives the rebuild on every equip
         private static float _yaw;
+        /// <summary>Phase 32: the doll's gun (null: none yet), so Boot.Phase32 fits its attachments.</summary>
+        public static Node3D Gun;
 
         public Doll(AssetRegistry assets, int width, int height)
         {
@@ -330,7 +449,7 @@ namespace SpaceAdventure.Game.UI
                 CharacterAnim anim = CharacterAnim.For(model);
                 if (anim != null) { anim.Class = defs.HoldSuffix(inHand); anim.Armed = weapon != ""; anim.Drive(0f, false); }
                 EntityViews.Dress(_assets, defs.ItemAsset, model, worn, new Dictionary<string, string>(), new Dictionary<string, Node3D>());
-                if (weapon != "") EntityViews.Hold(_assets, model, weapon, null, blade: defs.Item(inHand)?.Melee != null);
+                if (weapon != "") EntityViews.Hold(_assets, model, weapon, w => Gun = w, blade: defs.Item(inHand)?.Melee != null); // Phase 32: Boot fits its attachments
             });
         }
 
@@ -377,10 +496,13 @@ namespace SpaceAdventure.Game.UI
             var s = new ItemSlot { SlotName = name, Defs = _character.Defs, Icons = _icons };
             string worn = _character.Worn(name);
             s.Item = worn; s.Qty = string.IsNullOrEmpty(worn) ? 0 : 1;
-            s.OnDrop = (item, from) =>
+            s.Inst = _character.EquippedInst.TryGetValue(name, out ItemStack inst) ? inst : null;
+            s.OnDrop = (item, from, uid) =>
             {
                 if (from == name) return;
-                _send(_character.EquipCmd(_nextSeq(), name, item));
+                // Phase 29: the dragged instance itself, by uid.
+                _send(uid != 0 ? _character.EquipCmd(_nextSeq(), name, new ItemStack { item = item, qty = 1, uid = uid })
+                    : _character.EquipCmd(_nextSeq(), name, item));
             };
             s.OnAlt = () => _send(_character.UnequipCmd(_nextSeq(), name));
             return s;
@@ -486,22 +608,11 @@ namespace SpaceAdventure.Game.UI
             double Synergy(string source, string target) =>
                 defs.Synergies?.Find(s => s.Source == source && s.Target == target) is SynergyDef sy ? _skills.SynergyBonus(sy) : 0;
 
-            int armor = 0;
-            var armorLines = new List<string>();
-            foreach (var kv in _character.Equipped) // every worn item, as the server's sim.ArmorOf sums them
-                if (defs.Item(kv.Value)?.Armor is ArmorDef a)
-                {
-                    armor += a.Value;
-                    armorLines.Add($"{defs.ItemName(kv.Value)}: {a.Value}");
-                }
-            if (armorLines.Count == 0) armorLines.Add("Nothing worn. Drag armor onto HEAD, CHEST, LEGS, HANDS, FEET or BACK.");
-            armorLines.Insert(0, "The armor values of everything you wear, added up:");
-            // sim.Mitigate: a hit × 100 / (100 + armor), rounded, never below 1.
-            double armorCut = 1 - 100.0 / (100.0 + armor);
-            armorLines.Add($"Every hit you take is cut by {Pct(armorCut)}: 100 / (100 + {armor}). A 20 damage hit lands as {Math.Max(1, Math.Round(20 * 100.0 / (100 + armor), MidpointRounding.AwayFromZero))}.");
-            armorLines.Add("More armor always helps, but each point is worth a little less. A hit always does at least 1.");
-
-            WeaponDef w = defs.Item(_character.Primary)?.Weapon;
+            // Phase 30: protection per body zone, as the server's `gear` event
+            // has it (sim.ProtectionOf: the best piece covering each zone,
+            // quality and wear applied).
+            GearState gear = _character.Gear;
+            WeaponDef w = _character.Fold(_character.PrimaryInst) ?? defs.Item(_character.Primary)?.Weapon; // Phase 32: the worn instance folded (attachments, ammo)
             // Phase 13: the worn mod's deltas add onto the table, as the server's sim.ApplyMod does.
             ModDef mod = defs.Item(_character.Worn("mod"))?.Mod;
             string modName = mod != null ? defs.ItemName(_character.Worn("mod")) : "";
@@ -517,18 +628,46 @@ namespace SpaceAdventure.Game.UI
 
             Stat("health", $"{_character.Health} / 100", Styles.Danger,
                 "How much damage you can take. 100 at most.",
-                "Armor cuts every hit you take (see ARMOR).",
+                "Armor guards each body zone (see HEAD, TORSO, ARMS, LEGS).",
                 "Regenerates 8 per second after 8 s without taking damage.",
                 "At 0 you are down for 5 s, then respawn at full health, protected for 3 s.",
                 "!Dying drops the materials in your bag where you fell. Gear, credits, tools and ammo stay with you.");
-            Stat("armor", armor > 0 ? $"{armor}  −{Pct(armorCut)}" : "0", Styles.Shield, armorLines.ToArray());
+            foreach (string zone in new[] { "head", "torso", "arms", "legs" })
+            {
+                GearZone g = gear.Zone(zone);
+                ItemStack piece = null;
+                foreach (var kv in _character.EquippedInst) if (g.Uid != 0 && kv.Value.uid == g.Uid) piece = kv.Value;
+                string dur = piece != null && piece.dur_max > 0 ? $"  {piece.dur * 100 / piece.dur_max}%" : "";
+                var lines = new List<string>
+                {
+                    g.Class > 0 ? $"Class {g.Class:0.##} from your {defs.ItemName(g.Item)}." : $"Nothing guards your {zone}.",
+                    "A hit whose pen is at least the class goes through: resist counts a quarter.",
+                    "A lower pen is stopped: resist counts in full, and each class above the pen takes another 40 % off. A hit always does at least 1.",
+                };
+                string res = ArmorRules.ResistText(g.Resist);
+                if (res != "") lines.Insert(1, "Resists: " + res + ".");
+                if (piece != null)
+                {
+                    lines.Add($"Durability {piece.dur} / {piece.dur_max}. Every hit it takes wears it; below half, its class and resists fall, to half at 0.");
+                    lines.Add("Repair it at a workbench (REPAIR). Each repair lowers its max by 3 %. Dying costs worn gear 10 %.");
+                }
+                if (zone == "head") lines.Add("Headshots double damage before armor, so a helmet matters most here.");
+                Color c = piece != null && piece.dur_max > 0 && piece.dur * 2 < piece.dur_max ? Styles.Amber : Styles.Shield;
+                Stat(zone, g.Class > 0 ? $"class {g.Class:0.#}{dur}" : "—", c, lines.ToArray());
+            }
+            string loadWord = gear.Load switch { 1 => "  over", 2 => "  pinned", _ => "" };
+            Stat("carry", $"{gear.Kg:0.#} / {gear.Cap:0.#} kg{loadWord}", gear.Load == 0 ? Styles.Cream : Styles.Danger,
+                $"What your bag weighs, of what you can carry: 40 kg, +0.3 per {Lv("athletics")}, + any pack you wear.",
+                $"Over {gear.Cap:0.#} kg: no sprint, and you move at 75 %.",
+                $"Over {gear.Cap * 1.5:0.#} kg (1.5 ×): you cannot move. Drop something, or hold F at your rover or ship for its cargo hold.",
+                gear.Heaviest == "" || gear.Sprint >= 1 ? "Your armor does not slow your sprint." : $"Your heaviest armor is {gear.Heaviest}: sprint × {gear.Sprint:0.##}.");
             Stat("damage", w != null ? $"{dmg:0.#}" : "—", mod?.Damage > 0 ? Styles.Good : Styles.Cream, w == null ? new[] { noWeapon } : new[]
             {
                 "Damage per hit, at close range.",
                 $"Weapon {w.Damage}" + (mod?.Damage != 0 && mod != null ? $" + {modName} {mod.Damage}" : "")
                     + $", × {Lv("marksmanship")} (+{Pct(Bonus("marksmanship"))}) = {dmg:0.#}.",
                 falloff,
-                "One hitbox per body: no headshots.",
+                w != null ? $"{w.DamageType}, pen {w.Pen:0.#}: against armor of a higher class, the shot is stopped." : "",
             });
             Stat("fire rate", w != null ? $"{60.0 / Math.Max(0.01, w.FireInterval):0} rpm" : "—", Styles.Cream, w == null ? new[] { noWeapon } : new[]
             {
@@ -546,8 +685,9 @@ namespace SpaceAdventure.Game.UI
                 $"The farthest a shot can hit: weapon {w.MaxRange:0} m" + (mod?.MaxRange > 0 ? $" + {modName} {mod.MaxRange:0} m" : "") + ". Past it, shots never land.",
                 falloff,
             });
-            Stat("sprint", $"{Sim.Rules.SprintSpeed * (1 + Bonus("athletics")):0.0} m/s", Styles.Cream,
-                $"Running speed: {Sim.Rules.SprintSpeed:0.0} m/s × {Lv("athletics")} (+{Pct(Bonus("athletics"))}).",
+            Stat("sprint", $"{Sim.Rules.SprintSpeed * (1 + Bonus("athletics")) * gear.Sprint:0.0} m/s", gear.Load != 0 ? Styles.Danger : Styles.Cream,
+                $"Running speed: {Sim.Rules.SprintSpeed:0.0} m/s × {Lv("athletics")} (+{Pct(Bonus("athletics"))})" + (gear.Sprint < 1 ? $" × {gear.Sprint:0.##} ({gear.Heaviest} armor)." : "."),
+                gear.Load != 0 ? "!You carry too much to sprint." : "Light armor costs no sprint; medium 5 %, heavy 12 % (the heaviest piece you wear).",
                 "Walking speed does not change.");
             Stat("rover", $"+{Pct(Bonus("driving"))}", Styles.Cream,
                 $"Rover acceleration bonus from {Lv("driving")}, forwards and in reverse.",
@@ -555,8 +695,10 @@ namespace SpaceAdventure.Game.UI
             Stat("ship", $"+{Pct(Bonus("piloting"))}", Styles.Cream,
                 $"Ship thrust bonus from {Lv("piloting")}, normal and boosted.",
                 "Top speed does not change.");
-            Stat("loot rolls", $"+{Pct(Bonus("scavenging"))}", Styles.Good,
-                $"The chance that an enemy you kill drops its loot a second time, from {Lv("scavenging")}.",
+            double charm = 0;
+            foreach (string acc in new[] { "accessory1", "accessory2" }) charm += defs.Item(_character.Worn(acc))?.LootExtra ?? 0;
+            Stat("loot rolls", $"+{Pct(Bonus("scavenging") + charm)}", Styles.Good,
+                $"The chance that an enemy you kill drops its loot a second time, from {Lv("scavenging")}" + (charm > 0 ? $" and +{Pct(charm)} from what you wear." : "."),
                 $"Inside a discovered point of interest, {Lv("recon")} adds +{Pct(Synergy("recon", "scavenging"))}.",
                 "Only enemy kills. Ore and wrecks are not affected.");
             Stat("buy prices", $"−{Pct(Bonus("commerce"))}", Styles.Amber,
@@ -564,13 +706,14 @@ namespace SpaceAdventure.Game.UI
                 $"Shops buy from you at half an item's value, +{Pct(Synergy("scavenging", "commerce"))} from {Lv("scavenging")}.");
             Stat("discovery", $"+{Pct(Bonus("recon"))}", Styles.Cream,
                 $"Discovery range bonus from {Lv("recon")}.",
-                "!Not active yet: you discover a point of interest within a fixed 84 m. Recon still earns XP for every first discovery.");
+                $"You discover a point of interest within {84 * (1 + Bonus("recon")):0} m of its mast (84 m untrained): the first visit pays Recon XP, scout missions complete there.");
             Stat("credits", _character.Credits < 0 ? "—" : _character.Credits.ToString(), Styles.Amber,
                 "Money. Spent at shops on items and buybacks.",
                 "Earned by selling, missions and bounties. You keep it when you die.");
             Stat("bag", $"{_character.UsedSlots} / {Character.InventorySlots}", Styles.Dust,
                 $"Bag slots in use, of {Character.InventorySlots} (B opens the bag).",
-                "Each stack takes one slot, up to its stack size. Worn gear takes none.");
+                "Each stack takes one slot, up to its stack size; every gun, armor piece or tool takes a slot of its own.",
+                "Worn gear stays in the bag's count but is drawn on the doll.");
             body.AddChild(grid);
 
             body.AddChild(Styles.Gap(6));
@@ -694,39 +837,37 @@ namespace SpaceAdventure.Game.UI
             var grid = new GridContainer { Columns = 5 };
             grid.AddThemeConstantOverride("h_separation", 6);
             grid.AddThemeConstantOverride("v_separation", 6);
-            var shown = new List<(string item, int qty)>();
-            if (_character.Inventory != null)
-                foreach (var st in _character.Inventory)
-                {
-                    int qty = st.qty;
-                    if (!string.IsNullOrEmpty(_character.SlotHolding(st.item))) qty -= 1; // the worn one is on the doll
-                    if (qty > 0) shown.Add((st.item, qty));
-                }
+            // Phase 29: one cell per instance (two rifles, two cells); the worn
+            // instance is on the doll, matched by uid.
+            List<ItemStack> shown = GradeRules.BagShown(_character); // Phase 33: keeps each stack's grade
             for (int i = 0; i < Character.InventorySlots; i++)
             {
                 var cell = new ItemSlot { Defs = _character.Defs, Icons = _icons };
-                if (i < shown.Count) { cell.Item = shown[i].item; cell.Qty = shown[i].qty; }
+                ItemStack st = i < shown.Count ? shown[i] : null;
+                if (st != null) cell.Set(st);
                 if (i == 0) _firstCell = cell; // the rig's drag proof grabs it
-                string item = cell.Item;
+                string item = st?.item ?? ""; // the base id: what use/place/sell name
                 int qty = cell.Qty;
                 cell.OnAlt = () =>
                 {
+                    // Phase 29: Ctrl drops it (the whole stack) 2 m ahead as loot.
+                    if (Input.IsKeyPressed(Key.Ctrl)) { _send(GradeRules.DropCmd(_nextSeq(), st, qty)); return; }
                     // Phase 13, WoW's rule: with a shop open, right-click sells
                     // (one; Shift for the stack). Otherwise a consumable is
                     // used, everything else equipped.
                     if (_interact != null && _interact.ShopOpen)
                     {
-                        if (_character.Defs.SellPrice(item) <= 0) { _interact.Notice = "no one buys that"; return; }
-                        _send(_interact.SellCmd(_nextSeq(), item, Input.IsKeyPressed(Key.Shift) ? qty : 1));
+                        if (_character.Defs.SellPrice(cell.Item) <= 0) { _interact.Notice = "no one buys that"; return; }
+                        _send(_interact.SellCmd(_nextSeq(), st, Input.IsKeyPressed(Key.Shift) ? qty : 1));
                         return;
                     }
                     // Phase 23: a bench, forge or chest goes down 2 m ahead.
                     if (_character.Defs.Item(item)?.Kind == "structure") { _send(StructureRules.PlaceCmd(_nextSeq(), item)); return; }
                     if (_character.Defs.Item(item)?.Consumable != null) { _send(Character.UseCmd(_nextSeq(), item)); return; }
                     string slot = TargetSlot(item);
-                    if (!string.IsNullOrEmpty(slot)) _send(_character.EquipCmd(_nextSeq(), slot, item));
+                    if (!string.IsNullOrEmpty(slot)) _send(_character.EquipCmd(_nextSeq(), slot, st));
                 };
-                cell.OnDrop = (dropped, from) =>
+                cell.OnDrop = (dropped, from, uid) =>
                 {
                     if (!string.IsNullOrEmpty(from)) _send(_character.UnequipCmd(_nextSeq(), from));
                 };
@@ -735,8 +876,8 @@ namespace SpaceAdventure.Game.UI
             body.AddChild(grid);
             body.AddChild(Styles.Gap(4));
             Line(body, _interact != null && _interact.ShopOpen
-                ? "right-click sells one  ·  shift right-click sells the stack  ·  B closes"
-                : "B closes  ·  right-click equips, uses or places  ·  drag onto the character (C) or the bar", Styles.Dust, 11);
+                ? "right-click sells one  ·  shift right-click sells the stack  ·  ctrl right-click drops  ·  B closes"
+                : "B closes  ·  right-click equips, uses or places  ·  ctrl right-click drops  ·  drag onto the character (C) or the bar", Styles.Dust, 11);
         }
     }
 }

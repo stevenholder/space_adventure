@@ -12,7 +12,7 @@
  *   C144 a far member (the yeti, wander 15), watched 30 s from spawn with
  *        nobody near, walks >= 2 m in total and never strays > wander + 2 m
  *        from where it stood at join (a pause is recorded, not asserted);
- *   C145 buy a pulse rifle, walk ~99 m to the proof herd (herd.blobs.east):
+ *   C145 wear a pulse rifle (seeded), walk ~99 m to the proof herd (herd.blobs.east):
  *        a member closes > 3 m once we are inside its aggro radius and a
  *        `hit` lands on us; shoot one to its `death`; a drop from
  *        loot.wild.small appears within 3 m of where it fell; within 25 s
@@ -31,7 +31,9 @@
  * C145's "back at its post" use the composed post either way.
  * Measurements go to test/out/t41-wildlife.json.
  *
- * Run: node test/t41-wildlife.mjs   (needs a live server; SA_PORT picks the port)
+ * Run: node test/t41-wildlife.mjs   (needs a live server whose SA_START
+ *   includes weapon.pulse=1 — Phase 33 took the rifle out of the shop —
+ *   e.g. SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_PORT picks the port)
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { sampleRadius } from './lib/field.mjs'
@@ -42,7 +44,7 @@ function frame (type, body) { const o = u8(2 + body.length); new DataView(o.buff
 function hello (name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -228,7 +230,7 @@ const worst = gs.length ? Math.max(...gs.map(g => g.maxDisp)) : NaN
 record('C146', `camp grunts idle (${grunts.length}) move < 0.01 m over 30 s`, gs.length > 0 && worst < 0.01 && gs.every(g => g.samples > 400),
   `max displacement ${worst} m (${gs.map(g => `${g.id}:${g.maxDisp}`).join(' ')})`)
 
-// --- C145: buy, walk, fight, drop, return -----------------------------------
+// --- C145: arm, walk, fight, drop, return -----------------------------------
 async function call (op, body) {
   const s = ++seq
   ws.send(cmd(s, op, body))
@@ -242,11 +244,14 @@ async function walkTo (pos, within, maxSteps = 200) {
   }
   ws.send(input(0, 0, tangent(sub(pos, me()), myUp()), 0, seq++)); await sleep(200)
 }
+// Phase 33: the rifle is crafted, not sold — SA_START seeds it
+// (weapon.pulse=1) and it is equipped from the bag. The walk to the
+// quartermaster stays so the fight starts from the same place.
 const qm = [...spawns].find(([, v]) => v.type === T.NPC && v.def === 'npc.quartermaster')?.[0]
 await walkTo(ents.get(qm).pos, 2.4)
-const buy = await call(OP.BUY, { npc: qm, item: 'weapon.pulse', qty: 1 })
 const eq = await call(OP.EQUIP, { slot: 'primary', item: 'weapon.pulse' })
-console.log(`buy ${buy?.status} equip ${eq?.status} ${JSON.stringify(eq?.body?.equipped)}`)
+console.log(`equip ${eq?.status} ${JSON.stringify(eq?.body?.equipped)}`)
+if (eq?.status !== 0) throw new Error(`equip weapon.pulse refused (does SA_START seed weapon.pulse=1?): ${JSON.stringify(eq)}`)
 
 const proof = herds.find(h => h.id === PROOF), arch = mobs.get(proof.def)
 const blobIds = out.herds[PROOF].ids
@@ -328,7 +333,7 @@ if (!reached) {
     const tp = posAgo(tid, 100)
     const eye = add(me(), scale(myUp(), 1.7))
     const aim = norm(sub(add(tp, scale(norm(tp), arch.height * 0.5)), eye))
-    ws.send(input(0, 0, aim, 0, seq++))
+    ws.send(input(0, 0, aim, 0x0008, seq++)) // aimed (Phase 28): hip bloom would make this a spread test
     ws.send(fire(seq - 1, aim)); shots++
     await sleep(200)
   }

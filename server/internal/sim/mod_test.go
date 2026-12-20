@@ -22,7 +22,7 @@ func TestApplyMod(t *testing.T) {
 		"weapon.pulse": {ID: "weapon.pulse", Weapon: &base},
 		"mod.coil":     {ID: "mod.coil", Slot: "mod", Mod: &defs.Mod{Damage: 5}},
 	}}
-	p := &store.Player{Equipped: map[string]string{"primary": "weapon.pulse", "mod": "mod.coil"}}
+	p := &store.Player{Equipped: map[string]store.Stack{"primary": {Item: "weapon.pulse", Qty: 1}, "mod": {Item: "mod.coil", Qty: 1}}}
 	if w, ok := WeaponWith(reg, p); !ok || w.Damage != 30 || w.Magazine != 30 {
 		t.Fatalf("worn coil: ok=%v %+v", ok, w)
 	}

@@ -14,9 +14,9 @@ dest_files=["res://.godot/imported/Staatliches-Regular.ttf-8d123f9d241bc3f8aa121
 
 Rendering=null
 antialiasing=1
-generate_mipmaps=true
+generate_mipmaps=false
 disable_embedded_bitmaps=true
-multichannel_signed_distance_field=true
+multichannel_signed_distance_field=false
 msdf_pixel_range=8
 msdf_size=64
 allow_system_fallback=true

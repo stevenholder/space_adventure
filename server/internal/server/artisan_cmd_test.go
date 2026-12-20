@@ -73,7 +73,7 @@ func run(w cmdWorld, op uint16, body string) (uint8, map[string]any) {
 // pre-channel refusal in the GDD's order and then starts the channel with
 // its duration, gather_cancel answers by whether one is running.
 func TestHandleCmdPhase12Skeleton(t *testing.T) {
-	p := &store.Player{Credits: 100, Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 10}, {Item: "mat.scrap", Qty: 1}}, Equipped: map[string]string{}}
+	p := &store.Player{Credits: 100, Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 10}, {Item: "mat.scrap", Qty: 1}}, Equipped: map[string]store.Stack{}}
 	w := artisanWorld(p, shopNPC(), 5)
 
 	if st, m := run(w, protocol.OpShopSell, `{"npc":1,"item":"mat.ore.iron","qty":4}`); st != protocol.StatusOK || m["credits"].(float64) != 112 {
@@ -91,7 +91,10 @@ func TestHandleCmdPhase12Skeleton(t *testing.T) {
 
 	lookAt(&w, benchAimHeight)
 	var crafting []int
-	w.Craft = func(r defs.Recipe, qty, ticks int) bool { crafting = append(crafting, qty, ticks); return true }
+	w.Craft = func(r defs.Recipe, qty, ticks int, _ sim.Pick, _ []store.Stack) bool {
+		crafting = append(crafting, qty, ticks)
+		return true
+	}
 	if st, m := run(w, protocol.OpCraft, `{"npc":2,"recipe":"recipe.cells","qty":1}`); st != protocol.StatusOK || m["duration"].(float64) != 3 || m["recipe"] != "recipe.cells" {
 		t.Fatalf("craft: status=%d body=%v", st, m)
 	}
@@ -130,10 +133,10 @@ func TestHandleCmdPhase12Skeleton(t *testing.T) {
 	}
 	gatherOK(3, 9.0) // the hands: ×3
 	gather(4, "no_tool")
-	p.Equipped["tool"] = "tool.drill"
+	p.Equipped["tool"] = store.Stack{Item: "tool.drill", Qty: 1}
 	gatherOK(3, 3.0)
 	gather(4, "no_tool")
-	p.Equipped["tool"] = "tool.drill.mk2"
+	p.Equipped["tool"] = store.Stack{Item: "tool.drill.mk2", Qty: 1}
 	gatherOK(3, 3.0) // mk2 supersedes the drill
 	gather(4, "locked")
 	if started != 3 {
@@ -143,7 +146,7 @@ func TestHandleCmdPhase12Skeleton(t *testing.T) {
 	gather(3, "busy")
 	w.Busy = nil
 	// A bag that cannot take the yield refuses before the bar starts.
-	full := &store.Player{Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 50}}, Equipped: map[string]string{"tool": "tool.drill"}}
+	full := &store.Player{Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 50}}, Equipped: map[string]store.Stack{"tool": {Item: "tool.drill", Qty: 1}}}
 	wf := artisanWorld(full, shopNPC(), 5)
 	lookAt(&wf, nodeAimHeight)
 	wf.Reg.Loot = map[string][]defs.LootEntry{"loot.node.iron": {{Item: "mat.ore.iron", Qty: 2, Chance: 1}}}
@@ -173,7 +176,7 @@ func TestHandleCmdPhase12Skeleton(t *testing.T) {
 // a forge recipe, the hands take a hand recipe at npc 0 and ignore a bad
 // npc for it, and the recipe's skill gates it.
 func TestHandleCmdPhase22Stations(t *testing.T) {
-	p := &store.Player{Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 10}, {Item: "mat.scrap", Qty: 10}}, Equipped: map[string]string{}}
+	p := &store.Player{Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 10}, {Item: "mat.scrap", Qty: 10}}, Equipped: map[string]store.Stack{}}
 	w := artisanWorld(p, shopNPC(), 5)
 	w.Reg.Skills = append(w.Reg.Skills, defs.Skill{ID: "smithing"})
 	w.Reg.Items["mat.ingot.iron"] = defs.Item{ID: "mat.ingot.iron", StackMax: 50}
@@ -192,7 +195,7 @@ func TestHandleCmdPhase22Stations(t *testing.T) {
 		}
 		return inner(id)
 	}
-	w.Craft = func(r defs.Recipe, qty, ticks int) bool { return true }
+	w.Craft = func(r defs.Recipe, qty, ticks int, _ sim.Pick, _ []store.Stack) bool { return true }
 	lookAt(&w, benchAimHeight) // the forge's ledge is the bench's height
 	want := func(body, reason string) {
 		t.Helper()

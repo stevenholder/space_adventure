@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -12,10 +13,204 @@ import (
 	"time"
 )
 
-// Stack is one inventory slot: an item id and how many of it.
+// Stack is one inventory slot: an item id and how many of it — or, for a
+// unique item (Phase 29, defs.Item.Unique), ONE instance: UID != 0, Qty 1,
+// and the instance's own quality (1–100), durability, maker (the
+// crafter's character name, "" for vendor and loot) and skin. Comparable
+// on purpose (== is how a stack is matched).
+// Phase 32: a weapon's `mods` holds its fitted attachments, each a whole
+// nested instance with its `slot`.
 type Stack struct {
-	Item string `json:"item"`
-	Qty  int    `json:"qty"`
+	Item    string `json:"item"`
+	Qty     int    `json:"qty"`
+	UID     int64  `json:"uid,omitempty"`
+	Quality int    `json:"quality,omitempty"`
+	Dur     int    `json:"dur,omitempty"`
+	DurMax  int    `json:"dur_max,omitempty"`
+	Maker   string `json:"maker,omitempty"`
+	Skin    string `json:"skin,omitempty"`
+	// Grade (Phase 33) is a stackable material's grade, 1–5; 0 and 1 are
+	// the same grade (1 is written as absent, so a grade-1 stack keeps the
+	// Phase 29 shape). Stacks of one item and different grades never merge.
+	Grade int `json:"grade,omitempty"`
+	// Phase 32 (GDD "Weapon customization"): a weapon instance's fitted
+	// attachments, each a whole instance carrying the Slot it is fitted
+	// in; Ammo is the ammo item the weapon loads ("" = its def's
+	// ammo_item). A weapon with neither is exactly the Phase 29 one.
+	// Mods is a pointer so Stack stays comparable: never mutated in place
+	// (WithFitted builds a new list), nil when nothing is fitted.
+	Mods *[]Stack `json:"mods,omitempty"`
+	Slot string   `json:"slot,omitempty"`
+	Ammo string   `json:"ammo,omitempty"`
+}
+
+// Fitted is the attachments fitted to st (nil when none).
+func (st Stack) Fitted() []Stack {
+	if st.Mods == nil {
+		return nil
+	}
+	return *st.Mods
+}
+
+// WithFitted is st with exactly list fitted (a fresh copy; none = nil).
+func (st Stack) WithFitted(list []Stack) Stack {
+	if len(list) == 0 {
+		st.Mods = nil
+		return st
+	}
+	cp := slices.Clone(list)
+	st.Mods = &cp
+	return st
+}
+
+// UnmarshalJSON reads every Phase 29+ shape; an empty or absent mods list
+// is nil, so a loaded bare weapon equals a minted one.
+func (st *Stack) UnmarshalJSON(b []byte) error {
+	type plain Stack
+	var raw struct {
+		plain
+		Mods []Stack `json:"mods"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*st = Stack(raw.plain)
+	st.Mods = nil
+	*st = st.WithFitted(raw.Mods)
+	return nil
+}
+
+// Instance reports whether st is a unique item's instance.
+func (st Stack) Instance() bool { return st.UID != 0 }
+
+// MarshalJSON writes a stack as {item, qty} and an instance with EVERY
+// instance field — a dur of 0 is a broken item, not an absent one, and
+// mods is [] until Phase 32 fills it.
+func (st Stack) MarshalJSON() ([]byte, error) {
+	if st.UID == 0 {
+		return json.Marshal(struct {
+			Item  string `json:"item"`
+			Qty   int    `json:"qty"`
+			Skin  string `json:"skin,omitempty"`
+			Grade int    `json:"grade,omitempty"`
+		}{st.Item, st.Qty, st.Skin, gradeOut(st.Grade)})
+	}
+	mods := st.Fitted()
+	if mods == nil {
+		mods = []Stack{}
+	}
+	return json.Marshal(struct {
+		Item    string  `json:"item"`
+		Qty     int     `json:"qty"`
+		UID     int64   `json:"uid"`
+		Quality int     `json:"quality"`
+		Dur     int     `json:"dur"`
+		DurMax  int     `json:"dur_max"`
+		Maker   string  `json:"maker"`
+		Skin    string  `json:"skin"`
+		Mods    []Stack `json:"mods"`
+		Slot    string  `json:"slot,omitempty"` // Phase 32: a fitted attachment's slot
+		Ammo    string  `json:"ammo,omitempty"` // Phase 32: the ammo a weapon loads
+	}{st.Item, st.Qty, st.UID, st.Quality, st.Dur, st.DurMax, st.Maker, st.Skin, mods, st.Slot, st.Ammo})
+}
+
+// Stacks is a list of stacks as it goes on the wire: a nil list (an empty
+// bag, chest, hold, bank or machine buffer) is written as [] and never as
+// null, so a reader can always iterate it. Every stack list a cmd_result or
+// event carries is a Stacks (Player.Inventory, Structure.Stacks, the machine
+// buffers); a bare []Stack is converted with Stacks(x) where it is sent.
+type Stacks []Stack
+
+// MarshalJSON writes a nil list as [].
+func (s Stacks) MarshalJSON() ([]byte, error) {
+	if s == nil {
+		return []byte("[]"), nil
+	}
+	return json.Marshal([]Stack(s))
+}
+
+// gradeOut is a grade as written: 1 (and 0) absent.
+func gradeOut(g int) int {
+	if g <= 1 {
+		return 0
+	}
+	return g
+}
+
+// StacksVersion is the inventory / equipped / chest JSON shape (Phase 29):
+// v1 was a bare array of {item, qty} (and equipped a slot → item id map);
+// v2 wraps them as {"v":2,"stacks":[…]} / {"v":2,"slots":{slot: stack}}.
+// Reading takes either; writing is always v2. The rows are migrated to
+// instances by the server on load (sim.Normalize), which needs the
+// registry the store does not have.
+// ponytail: JSON columns kept — move items to rows when the market
+// (Phase 34) needs to query them.
+const StacksVersion = 2
+
+// EncodeStacks is the v2 column text for a bag or a chest.
+func EncodeStacks(stacks []Stack) ([]byte, error) {
+	if stacks == nil {
+		stacks = []Stack{}
+	}
+	return json.Marshal(struct {
+		V      int     `json:"v"`
+		Stacks []Stack `json:"stacks"`
+	}{StacksVersion, stacks})
+}
+
+// DecodeStacks reads a bag or chest column in either shape.
+func DecodeStacks(raw []byte) ([]Stack, error) {
+	var out []Stack
+	var err error
+	if t := bytes.TrimSpace(raw); len(t) > 0 && t[0] == '[' {
+		err = json.Unmarshal(t, &out)
+	} else {
+		var v2 struct {
+			Stacks []Stack `json:"stacks"`
+		}
+		err = json.Unmarshal(raw, &v2)
+		out = v2.Stacks
+	}
+	return out, err
+}
+
+// encodeEquipped is the v2 equipped column.
+func encodeEquipped(eq map[string]Stack) ([]byte, error) {
+	if eq == nil {
+		eq = map[string]Stack{}
+	}
+	return json.Marshal(struct {
+		V     int              `json:"v"`
+		Slots map[string]Stack `json:"slots"`
+	}{StacksVersion, eq})
+}
+
+// decodeEquipped reads either shape: v1 slot → item id becomes slot →
+// {item} (UID 0), which the server's load migration resolves to the bag's
+// instance.
+func decodeEquipped(raw []byte) (map[string]Stack, error) {
+	var probe map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return nil, err
+	}
+	if _, v2 := probe["v"]; v2 {
+		var eq struct {
+			Slots map[string]Stack `json:"slots"`
+		}
+		err := json.Unmarshal(raw, &eq)
+		return eq.Slots, err
+	}
+	out := make(map[string]Stack, len(probe))
+	for slot, v := range probe {
+		var id string
+		if err := json.Unmarshal(v, &id); err != nil {
+			return nil, err
+		}
+		if id != "" {
+			out[slot] = Stack{Item: id, Qty: 1}
+		}
+	}
+	return out, nil
 }
 
 // Player is one row of the `player` table (schema pinned in
@@ -29,9 +224,14 @@ type Player struct {
 	Token     string
 	Name      string
 	Credits   int64
-	Inventory []Stack
-	Equipped  map[string]string
-	Pos       [3]float64
+	Inventory Stacks
+	// Equipped is slot → the worn instance (or {item} for a stackable worn
+	// item, the mod). The instance stays in Inventory too: a worn slot is
+	// a view of something carried, matched by uid.
+	Equipped map[string]Stack
+	Pos      [3]float64
+	// Planet (Phase 29) is the planet Pos is on; "" saves as DefaultPlanet.
+	Planet string
 	// Missions is per-mission progress keyed by mission id (Phase 10).
 	Missions map[string]*MissionState
 	// Skills is Phase 11's sheet: XP per skill id, and the POIs this
@@ -85,6 +285,9 @@ type MissionState struct {
 	Done   int  `json:"done"`
 }
 
+// DefaultPlanet is migration 009's column default: the one planet.
+const DefaultPlanet = "home"
+
 // DefaultBody is every player's body until they pick another (Phase 16).
 const DefaultBody = "char.player"
 
@@ -102,7 +305,7 @@ const (
 // another account-owned row already has (case-insensitive).
 var ErrNameTaken = errors.New("store: character name taken")
 
-const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit`
+const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet`
 
 // playerSelect reads account_id last; NULL (a guest) scans as "".
 const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, '') FROM player`
@@ -128,7 +331,7 @@ func scanPlayer(row scanner) (*Player, error) {
 	var p Player
 	var inventory, equipped, missions, skillsCol string
 	err := row.Scan(&p.Token, &p.Name, &p.Credits, &inventory, &equipped, &missions, &skillsCol,
-		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.AccountID)
+		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.AccountID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -139,10 +342,10 @@ func scanPlayer(row scanner) (*Player, error) {
 	// A row whose JSON will not parse is corrupt, not empty. Returning an
 	// error keeps the session ephemeral instead of handing the player a blank
 	// inventory and then overwriting the real one on the next save.
-	if err := json.Unmarshal([]byte(inventory), &p.Inventory); err != nil {
+	if p.Inventory, err = DecodeStacks([]byte(inventory)); err != nil {
 		return nil, fmt.Errorf("store: player %q has unreadable inventory: %w", p.Token, err)
 	}
-	if err := json.Unmarshal([]byte(equipped), &p.Equipped); err != nil {
+	if p.Equipped, err = decodeEquipped([]byte(equipped)); err != nil {
 		return nil, fmt.Errorf("store: player %q has unreadable equipped: %w", p.Token, err)
 	}
 	if err := json.Unmarshal([]byte(missions), &p.Missions); err != nil {
@@ -155,7 +358,7 @@ func scanPlayer(row scanner) (*Player, error) {
 		p.Inventory = []Stack{}
 	}
 	if p.Equipped == nil {
-		p.Equipped = map[string]string{}
+		p.Equipped = map[string]Stack{}
 	}
 	if p.Missions == nil {
 		p.Missions = map[string]*MissionState{}
@@ -172,11 +375,11 @@ func scanPlayer(row scanner) (*Player, error) {
 // (SQLite >= 3.24 and Postgres), so there is no dialect branch here. Never
 // called from the tick loop: see docs/ARCHITECTURE.md, "Persistence".
 func (s *Store) PutPlayer(ctx context.Context, p *Player) error {
-	inventory, err := json.Marshal(p.Inventory)
+	inventory, err := EncodeStacks(p.Inventory)
 	if err != nil {
 		return fmt.Errorf("store: encoding inventory: %w", err)
 	}
-	equipped, err := json.Marshal(p.Equipped)
+	equipped, err := encodeEquipped(p.Equipped)
 	if err != nil {
 		return fmt.Errorf("store: encoding equipped: %w", err)
 	}
@@ -209,19 +412,22 @@ func (s *Store) PutPlayer(ctx context.Context, p *Player) error {
 	if p.Suit == "" {
 		p.Suit = DefaultSuit
 	}
+	if p.Planet == "" {
+		p.Planet = DefaultPlanet
+	}
 
 	// account_id is written on INSERT only, so a new character is created
 	// owned in one statement (the name index checks it there); the update
 	// arm leaves it alone, so a game save never orphans or re-homes a row.
 	_, err = s.DB.ExecContext(ctx,
 		`INSERT INTO player (`+playerColumns+`, account_id)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF($17, ''))
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULLIF($18, ''))
 		 ON CONFLICT (token) DO UPDATE SET
 		   name = $2, credits = $3, inventory = $4, equipped = $5,
 		   missions = $6, skills = $7, pos_x = $8, pos_y = $9, pos_z = $10, updated_ms = $12,
-		   body = $13, hair = $14, skin = $15, suit = $16`,
+		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17`,
 		p.Token, p.Name, p.Credits, string(inventory), string(equipped), string(missions), string(skillsCol),
-		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.AccountID)
+		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.AccountID)
 	if err != nil {
 		if isUnique(err) {
 			return ErrNameTaken

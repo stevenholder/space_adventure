@@ -203,8 +203,11 @@ func TestProjectileHitEventCarriesItsPayload(t *testing.T) {
 	if hit == nil {
 		t.Fatal("no EventHit for entity 2")
 	}
-	if len(hit.Data) != 20 {
-		t.Fatalf("hit data = %d bytes, want 20 (PROTOCOL.md `event` payloads)", len(hit.Data))
+	if len(hit.Data) != 21 {
+		t.Fatalf("hit data = %d bytes, want 21 (PROTOCOL.md `event` payloads; Phase 30 flags on every hit)", len(hit.Data))
+	}
+	if z := hit.Data[20] & protocol.HitZoneMask >> protocol.HitZoneShift; z == 0 {
+		t.Errorf("flags %08b carry no zone", hit.Data[20])
 	}
 	if got := binary.LittleEndian.Uint32(hit.Data[0:]); got != 99 {
 		t.Errorf("shooter = %d, want the projectile's owner 99", got)
@@ -271,7 +274,7 @@ func TestProjectileHitsPlayerBody(t *testing.T) {
 		w, ctx, _ := newProjectileWorld(c.walls)
 		var hits []hitRec
 		ctx.Bodies = []Body{{ID: c.bodyID, Feet: Vec{200, 0, 20}, Height: 1.8, Radius: 0.35}}
-		ctx.HitBody = func(id, attacker uint32, dmg int) { hits = append(hits, hitRec{id, attacker, dmg}) }
+		ctx.HitBody = func(id, attacker uint32, st Strike, z Zone) { hits = append(hits, hitRec{id, attacker, st.Damage}) }
 		var target *Ent
 		if c.target {
 			target = addProjTarget(w, 2, [3]float64{200, 0, 15})

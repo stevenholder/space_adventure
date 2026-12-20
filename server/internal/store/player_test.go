@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -26,8 +27,8 @@ func sample() *Player {
 		Token:     "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
 		Name:      "Steve",
 		Credits:   750,
-		Inventory: []Stack{{Item: "ammo.cell", Qty: 120}, {Item: "weapon.pulse", Qty: 1}},
-		Equipped:  map[string]string{"primary": "weapon.pulse"},
+		Inventory: []Stack{{Item: "ammo.cell", Qty: 120}, {Item: "weapon.pulse", Qty: 1, UID: 7, Quality: 63, Dur: 90, DurMax: 100, Maker: "Kade", Skin: "dune"}},
+		Equipped:  map[string]Stack{"primary": {Item: "weapon.pulse", Qty: 1, UID: 7, Quality: 63, Dur: 90, DurMax: 100, Maker: "Kade", Skin: "dune"}},
 		Pos:       [3]float64{0, 150.0002, 0},
 	}
 }
@@ -244,5 +245,80 @@ func TestPlayerColours(t *testing.T) {
 	got, _ = s.GetPlayer(ctx, p.Token)
 	if got.Skin != "skin.07" || got.Suit != "suit.teal" || got.Credits != p.Credits {
 		t.Fatalf("after edit = %q/%q credits %d", got.Skin, got.Suit, got.Credits)
+	}
+}
+
+// Phase 29 (C223): a v1 row — a bare inventory array and a slot → item id
+// equipped map — reads back; the server's load migration then turns it into
+// instances. Writes are always v2 and read back the same.
+func TestPlayerReadsV1Columns(t *testing.T) {
+	s := openMigrated(t)
+	ctx := context.Background()
+	p := sample()
+	if err := s.PutPlayer(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.ExecContext(ctx, `UPDATE player SET inventory = $1, equipped = $2 WHERE token = $3`,
+		`[{"item":"weapon.pulse.dune","qty":1},{"item":"ammo.cell","qty":30}]`, `{"primary":"weapon.pulse.dune"}`, p.Token); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetPlayer(ctx, p.Token)
+	if err != nil || got == nil {
+		t.Fatalf("GetPlayer: %v, %v", got, err)
+	}
+	want := Stacks{{Item: "weapon.pulse.dune", Qty: 1}, {Item: "ammo.cell", Qty: 30}}
+	if !reflect.DeepEqual(got.Inventory, want) {
+		t.Errorf("v1 inventory = %+v, want %+v", got.Inventory, want)
+	}
+	if !reflect.DeepEqual(got.Equipped["primary"], Stack{Item: "weapon.pulse.dune", Qty: 1}) {
+		t.Errorf("v1 equipped = %+v", got.Equipped)
+	}
+	if got.Planet != DefaultPlanet {
+		t.Errorf("planet = %q, want the column default %q", got.Planet, DefaultPlanet)
+	}
+	var raw string
+	if err := s.PutPlayer(ctx, got); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.QueryRowContext(ctx, `SELECT inventory FROM player WHERE token = $1`, p.Token).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if raw[:7] != `{"v":2,` {
+		t.Errorf("written inventory is not v2: %s", raw)
+	}
+}
+
+// Phase 29: uid blocks never overlap, across calls and across a reopen.
+func TestReserveUIDsNeverOverlap(t *testing.T) {
+	s := openMigrated(t)
+	ctx := context.Background()
+	a, err := s.ReserveUIDs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.ReserveUIDs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a < 1 || b < a+UIDBlock {
+		t.Fatalf("blocks %d and %d overlap (block %d)", a, b, UIDBlock)
+	}
+}
+
+// A nil stack list is [] on the wire; a full one is unchanged.
+func TestStacksMarshalNilAsArray(t *testing.T) {
+	if b, _ := json.Marshal(Stacks(nil)); string(b) != "[]" {
+		t.Fatalf("nil Stacks = %s, want []", b)
+	}
+	if b, _ := json.Marshal(Player{}.Inventory); string(b) != "[]" {
+		t.Fatalf("empty bag = %s, want []", b)
+	}
+	b, _ := json.Marshal(Stacks{{Item: "mat.scrap", Qty: 2}})
+	if string(b) != `[{"item":"mat.scrap","qty":2}]` {
+		t.Fatalf("one stack = %s", b)
+	}
+	var back Stacks
+	if err := json.Unmarshal([]byte(`null`), &back); err != nil || back != nil {
+		t.Fatalf("null reads back as %v, %v", back, err)
 	}
 }

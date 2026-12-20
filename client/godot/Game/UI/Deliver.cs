@@ -38,8 +38,8 @@ namespace SpaceAdventure.Game.UI
         public static string DeliverBody(uint structure, string item, int qty) =>
             JsonConvert.SerializeObject(new { structure, item = item ?? "", qty });
 
-        public static byte[] DeliverCmd(ushort seq, uint structure, string item, int qty) =>
-            Encode.Cmd(seq, Op.Deliver, DeliverBody(structure, item, qty));
+        public static byte[] DeliverCmd(ushort seq, uint structure, string item, int qty, int grade = 0) =>
+            Encode.Cmd(seq, Op.Deliver, grade > 0 ? GradeRules.MoveBody(structure, item, qty, grade) : DeliverBody(structure, item, qty));
 
         /// <summary>Opening the panel asks for the bill: a `deliver` of qty 0 (nothing moves).</summary>
         public static byte[] PeekCmd(ushort seq, uint structure, string item) => DeliverCmd(seq, structure, item, 0);
@@ -160,7 +160,7 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>Delivers as much of a bag stack as its line wants; true when a cmd went out.</summary>
-        public bool Deliver(string item, int have)
+        public bool Deliver(string item, int have, int grade = 0)
         {
             if (Site == 0 || string.IsNullOrEmpty(item) || have <= 0) return false;
             int qty = Remaining == null ? have : DeliverRules.Qty(Remaining, item, have);
@@ -170,7 +170,7 @@ namespace SpaceAdventure.Game.UI
                 if (Open) Rebuild();
                 return false;
             }
-            _send(DeliverRules.DeliverCmd(_nextSeq(), Site, item, qty));
+            _send(DeliverRules.DeliverCmd(_nextSeq(), Site, item, qty, grade));
             return true;
         }
 
@@ -184,7 +184,7 @@ namespace SpaceAdventure.Game.UI
             {
                 if (!left.TryGetValue(st.item, out int want) || want <= 0) continue;
                 int qty = Math.Min(want, st.qty);
-                _send(DeliverRules.DeliverCmd(_nextSeq(), Site, st.item, qty));
+                _send(DeliverRules.DeliverCmd(_nextSeq(), Site, st.item, qty, st.grade));
                 left[st.item] = want - qty;
                 sent++;
             }
@@ -204,18 +204,7 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>The bag as the backpack shows it: the worn copy is on the doll, not here.</summary>
-        private List<ItemStack> BagStacks()
-        {
-            var shown = new List<ItemStack>();
-            if (_character.Inventory == null) return shown;
-            foreach (var st in _character.Inventory)
-            {
-                int qty = st.qty;
-                if (!string.IsNullOrEmpty(_character.SlotHolding(st.item))) qty -= 1;
-                if (qty > 0) shown.Add(new ItemStack { item = st.item, qty = qty });
-            }
-            return shown;
-        }
+        private List<ItemStack> BagStacks() => GradeRules.BagShown(_character); // Phase 33: keeps grades
 
         private Control BagColumn()
         {
@@ -231,10 +220,12 @@ namespace SpaceAdventure.Game.UI
             for (int i = 0; i < Character.InventorySlots; i++)
             {
                 var cell = new ItemSlot { Defs = _character.Defs, Icons = _icons, Pool = "bag" };
-                if (i < stacks.Count) { cell.Item = stacks[i].item; cell.Qty = stacks[i].qty; }
-                string item = cell.Item;
+                ItemStack st = i < stacks.Count ? stacks[i] : null;
+                if (st != null) cell.Set(st);
+                string item = st?.item ?? ""; // the base id: what the bill names
                 int qty = cell.Qty;
-                cell.OnAlt = () => Deliver(item, qty);
+                int grade = st?.grade ?? 0;
+                cell.OnAlt = () => Deliver(item, qty, grade);
                 grid.AddChild(cell);
             }
             col.AddChild(grid);

@@ -1,11 +1,11 @@
 {
-  "$comment": "Phase 22 rule table (GDD 'The refinery -- make everything, from nothing'). tools/gen_recipes.py turns this plus items.json into recipes.json; a Go test (defs/recipes_test.go) refuses a stale recipes.json. Change a count here, never in recipes.json. `materials` are the tree (explicit); `shapes` are the base recipe per item kind at common, scaled by `scale[rarity]` on every input count and the seconds, gated by `gates[rarity]`; an epic adds `epic_core` mat.core. `items` are per-id exceptions: a legacy recipe id, an `extra` input (not scaled), a forced `shape`, an `xp`. `skip` never gets a recipe (raws, vehicles until Phase 24). A pistol takes crystal, not wiring: the first gun must be reachable from the pad (iron, scrap, crystal); rifles want copper.",
-  "version": 1,
+  "$comment": "Phase 33 rule table (GDD 'The production chain'). tools/gen_recipes.py turns this plus items.json into recipes.json; defs/recipes_test.go refuses a stale recipes.json and defs/tree_test.go the tree's shape. Change a count here, never in recipes.json. Four tiers: raw -> refined -> part -> component -> final. `materials` are the tree's explicit rows (refined, parts, components, structures, vehicles); `shapes` are the base recipe per final kind, inputs x count_scale[rarity] and seconds x scale[rarity], gated by gates[rarity]; a bench shape at a rarity in machine_station moves to that machine; an epic adds `epic_core` mat.core. `items` are per-id exceptions. `basic` finals may skip the component tier (crude tools; consumables and ammo always may). `skip` never gets a recipe (raws, the dock a site becomes, the death bag).",
+  "version": 3,
   "gates": {
     "common": 1,
-    "uncommon": 5,
-    "rare": 10,
-    "epic": 15
+    "uncommon": 3,
+    "rare": 5,
+    "epic": 10
   },
   "scale": {
     "common": 1,
@@ -13,8 +13,21 @@
     "rare": 3,
     "epic": 4
   },
+  "count_scale": {
+    "common": 1,
+    "uncommon": 1,
+    "rare": 1,
+    "epic": 2
+  },
+  "machine_station": {
+    "rare": "assembler",
+    "epic": "assembler"
+  },
   "epic_core": 1,
   "xp_divisor": 2,
+  "basic": [
+    "tool.drill.crude"
+  ],
   "materials": [
     {
       "output": "mat.parts",
@@ -44,7 +57,7 @@
       "station": "forge",
       "skill": "smithing",
       "level": 1,
-      "seconds": 4,
+      "seconds": 3,
       "inputs": {
         "mat.ore.iron": 2
       }
@@ -54,22 +67,22 @@
       "qty": 1,
       "station": "forge",
       "skill": "smithing",
-      "level": 10,
-      "seconds": 5,
+      "level": 1,
+      "seconds": 4,
       "inputs": {
         "mat.ore.copper": 2
       }
     },
     {
-      "output": "mat.plate.steel",
+      "output": "mat.steel",
       "qty": 1,
       "station": "forge",
       "skill": "smithing",
-      "level": 3,
-      "seconds": 6,
+      "level": 1,
+      "seconds": 4,
       "inputs": {
-        "mat.ingot.iron": 2,
-        "mat.parts": 1
+        "mat.ingot.iron": 1,
+        "mat.carbon": 1
       }
     },
     {
@@ -77,11 +90,123 @@
       "qty": 2,
       "station": "forge",
       "skill": "smithing",
-      "level": 10,
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.ingot.copper": 1
+      }
+    },
+    {
+      "output": "mat.glass",
+      "qty": 1,
+      "station": "forge",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.silica": 2
+      }
+    },
+    {
+      "output": "mat.polymer",
+      "qty": 2,
+      "station": "forge",
+      "skill": "chemistry",
+      "level": 1,
       "seconds": 4,
       "inputs": {
-        "mat.ingot.copper": 1,
-        "mat.parts": 1
+        "mat.resin": 2,
+        "mat.sulfur": 1
+      }
+    },
+    {
+      "output": "mat.powder",
+      "qty": 2,
+      "station": "forge",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.sulfur": 1,
+        "mat.carbon": 1
+      }
+    },
+    {
+      "output": "mat.coolant",
+      "qty": 1,
+      "station": "forge",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.ice": 2
+      }
+    },
+    {
+      "output": "mat.focus",
+      "qty": 1,
+      "station": "forge",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 4,
+      "inputs": {
+        "mat.crystal": 2
+      }
+    },
+    {
+      "output": "mat.plate.steel",
+      "qty": 1,
+      "station": "forge",
+      "skill": "smithing",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.steel": 1
+      }
+    },
+    {
+      "output": "mat.rod",
+      "qty": 2,
+      "station": "forge",
+      "skill": "smithing",
+      "level": 1,
+      "seconds": 2,
+      "inputs": {
+        "mat.ingot.iron": 1
+      }
+    },
+    {
+      "output": "mat.gear",
+      "qty": 2,
+      "station": "forge",
+      "skill": "smithing",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.steel": 1
+      }
+    },
+    {
+      "output": "mat.spring",
+      "qty": 2,
+      "station": "forge",
+      "skill": "smithing",
+      "level": 1,
+      "seconds": 2,
+      "inputs": {
+        "mat.ingot.iron": 1
+      }
+    },
+    {
+      "output": "mat.tube",
+      "qty": 2,
+      "station": "forge",
+      "skill": "smithing",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.steel": 1,
+        "mat.coolant": 1
       }
     },
     {
@@ -89,22 +214,348 @@
       "qty": 1,
       "station": "forge",
       "skill": "smithing",
-      "level": 5,
+      "level": 1,
+      "seconds": 4,
+      "inputs": {
+        "mat.steel": 2
+      }
+    },
+    {
+      "output": "mat.lens",
+      "qty": 1,
+      "station": "bench",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.glass": 1,
+        "mat.focus": 1
+      }
+    },
+    {
+      "output": "mat.circuit",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 4,
+      "inputs": {
+        "mat.wiring": 2,
+        "mat.polymer": 1
+      }
+    },
+    {
+      "output": "mat.powercell",
+      "qty": 1,
+      "station": "bench",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 4,
+      "inputs": {
+        "mat.powder": 2,
+        "mat.ingot.copper": 1
+      }
+    },
+    {
+      "output": "mat.casing",
+      "qty": 1,
+      "station": "bench",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.polymer": 1,
+        "mat.parts": 1
+      }
+    },
+    {
+      "output": "mat.strap",
+      "qty": 2,
+      "station": "bench",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 2,
+      "inputs": {
+        "mat.leather": 1
+      }
+    },
+    {
+      "output": "mat.weave",
+      "qty": 1,
+      "station": "bench",
+      "skill": "chemistry",
+      "level": 1,
+      "seconds": 3,
+      "inputs": {
+        "mat.polymer": 1,
+        "mat.leather": 1
+      }
+    },
+    {
+      "output": "comp.receiver",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.plate.steel": 1,
+        "mat.gear": 1,
+        "mat.spring": 1
+      }
+    },
+    {
+      "output": "comp.barrel",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.tube": 1,
+        "mat.rod": 1
+      }
+    },
+    {
+      "output": "comp.stock",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.casing": 1,
+        "mat.rod": 1
+      }
+    },
+    {
+      "output": "comp.grip",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.casing": 1,
+        "mat.spring": 1
+      }
+    },
+    {
+      "output": "comp.emitter",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 6,
+      "inputs": {
+        "mat.lens": 1,
+        "mat.powercell": 1,
+        "mat.circuit": 1
+      }
+    },
+    {
+      "output": "comp.magazine",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.plate.steel": 1,
+        "mat.spring": 1
+      }
+    },
+    {
+      "output": "comp.edge",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.blade": 1,
+        "mat.strap": 1
+      }
+    },
+    {
+      "output": "comp.plating",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.plate.steel": 2,
+        "mat.strap": 1
+      }
+    },
+    {
+      "output": "comp.padding",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.weave": 2
+      }
+    },
+    {
+      "output": "comp.harness",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.strap": 2,
+        "mat.rod": 1
+      }
+    },
+    {
+      "output": "comp.visor",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.lens": 1,
+        "mat.casing": 1
+      }
+    },
+    {
+      "output": "comp.drillhead",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.blade": 1,
+        "mat.gear": 1
+      }
+    },
+    {
+      "output": "comp.motor",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.gear": 2,
+        "mat.spring": 1
+      }
+    },
+    {
+      "output": "comp.chassis",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
       "seconds": 8,
       "inputs": {
-        "mat.ingot.iron": 3
+        "mat.rod": 4,
+        "mat.plate.steel": 2
+      }
+    },
+    {
+      "output": "comp.hull",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 8,
+      "inputs": {
+        "mat.plate.steel": 4,
+        "mat.casing": 2
+      }
+    },
+    {
+      "output": "comp.engine",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 3,
+      "seconds": 8,
+      "inputs": {
+        "mat.tube": 2,
+        "mat.gear": 2,
+        "mat.powercell": 1
       }
     },
     {
       "output": "mat.core",
       "qty": 1,
-      "station": "forge",
-      "skill": "smithing",
-      "level": 15,
-      "seconds": 12,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 5,
+      "seconds": 10,
       "inputs": {
-        "mat.crystal": 3,
-        "mat.wiring": 2
+        "mat.powercell": 2,
+        "mat.tube": 1,
+        "mat.circuit": 1
+      }
+    },
+    {
+      "output": "comp.avionics",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 3,
+      "seconds": 8,
+      "inputs": {
+        "mat.circuit": 2,
+        "mat.lens": 1
+      }
+    },
+    {
+      "output": "comp.wheels",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 6,
+      "inputs": {
+        "mat.rod": 2,
+        "mat.casing": 2
+      }
+    },
+    {
+      "output": "comp.frame",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.rod": 4,
+        "mat.plate.steel": 1
+      }
+    },
+    {
+      "output": "comp.panel",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 1,
+      "seconds": 5,
+      "inputs": {
+        "mat.plate.steel": 2,
+        "mat.casing": 1
+      }
+    },
+    {
+      "output": "comp.machinecore",
+      "qty": 1,
+      "station": "bench",
+      "skill": "engineering",
+      "level": 3,
+      "seconds": 8,
+      "inputs": {
+        "mat.gear": 2,
+        "mat.circuit": 1
       }
     },
     {
@@ -113,10 +564,10 @@
       "station": "hand",
       "skill": "construction",
       "level": 1,
-      "seconds": 20,
+      "seconds": 10,
       "inputs": {
-        "mat.plate.steel": 4,
-        "mat.parts": 4
+        "comp.frame": 1,
+        "comp.panel": 1
       }
     },
     {
@@ -124,12 +575,11 @@
       "qty": 1,
       "station": "bench",
       "skill": "construction",
-      "level": 5,
-      "seconds": 40,
+      "level": 3,
+      "seconds": 15,
       "inputs": {
-        "mat.plate.steel": 8,
-        "mat.ingot.iron": 4,
-        "mat.parts": 4
+        "comp.frame": 1,
+        "comp.panel": 2
       }
     },
     {
@@ -137,11 +587,62 @@
       "qty": 1,
       "station": "bench",
       "skill": "construction",
-      "level": 3,
-      "seconds": 15,
+      "level": 1,
+      "seconds": 8,
       "inputs": {
-        "mat.plate.steel": 2,
-        "mat.parts": 4
+        "comp.panel": 2
+      }
+    },
+    {
+      "output": "structure.smelter",
+      "qty": 1,
+      "station": "bench",
+      "skill": "construction",
+      "level": 2,
+      "seconds": 20,
+      "inputs": {
+        "comp.frame": 1,
+        "comp.panel": 1,
+        "comp.machinecore": 1
+      }
+    },
+    {
+      "output": "structure.fabricator",
+      "qty": 1,
+      "station": "bench",
+      "skill": "construction",
+      "level": 3,
+      "seconds": 20,
+      "inputs": {
+        "comp.frame": 1,
+        "comp.panel": 1,
+        "comp.machinecore": 1
+      }
+    },
+    {
+      "output": "structure.chemplant",
+      "qty": 1,
+      "station": "bench",
+      "skill": "construction",
+      "level": 3,
+      "seconds": 20,
+      "inputs": {
+        "comp.frame": 1,
+        "comp.panel": 1,
+        "comp.machinecore": 1
+      }
+    },
+    {
+      "output": "structure.assembler",
+      "qty": 1,
+      "station": "bench",
+      "skill": "construction",
+      "level": 5,
+      "seconds": 25,
+      "inputs": {
+        "comp.frame": 2,
+        "comp.panel": 2,
+        "comp.machinecore": 1
       }
     },
     {
@@ -149,11 +650,11 @@
       "qty": 1,
       "station": "bench",
       "skill": "construction",
-      "level": 15,
-      "seconds": 60,
+      "level": 10,
+      "seconds": 30,
       "inputs": {
-        "mat.plate.steel": 10,
-        "mat.parts": 10
+        "comp.frame": 4,
+        "comp.panel": 4
       }
     },
     {
@@ -161,12 +662,12 @@
       "qty": 1,
       "station": "dock",
       "skill": "construction",
-      "level": 10,
+      "level": 5,
       "seconds": 30,
       "inputs": {
-        "mat.plate.steel": 20,
-        "mat.wiring": 8,
-        "mat.ingot.iron": 10
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.engine": 1
       }
     },
     {
@@ -174,12 +675,13 @@
       "qty": 1,
       "station": "dock",
       "skill": "construction",
-      "level": 20,
+      "level": 10,
       "seconds": 60,
       "inputs": {
-        "mat.plate.steel": 40,
-        "mat.wiring": 16,
-        "mat.core": 2
+        "comp.hull": 4,
+        "comp.engine": 2,
+        "mat.core": 1,
+        "comp.avionics": 1
       }
     }
   ],
@@ -187,76 +689,98 @@
     "weapon.pistol": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 12,
+      "seconds": 8,
       "inputs": {
-        "mat.plate.steel": 1,
-        "mat.parts": 3,
-        "mat.crystal": 1
+        "comp.receiver": 1,
+        "comp.barrel": 1,
+        "comp.grip": 1,
+        "comp.magazine": 1
       }
     },
     "weapon.rifle": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 15,
+      "seconds": 10,
       "inputs": {
-        "mat.plate.steel": 2,
-        "mat.parts": 2,
-        "mat.wiring": 2
+        "comp.receiver": 1,
+        "comp.barrel": 1,
+        "comp.stock": 1,
+        "comp.grip": 1,
+        "comp.emitter": 1
       }
     },
     "melee.1h": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 8,
+      "seconds": 6,
       "inputs": {
-        "mat.blade": 1,
-        "mat.leather": 1
+        "comp.edge": 1,
+        "comp.grip": 1
       }
     },
     "melee.2h": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 12,
+      "seconds": 8,
       "inputs": {
-        "mat.blade": 2,
-        "mat.leather": 1,
-        "mat.plate.steel": 1
+        "comp.edge": 2,
+        "comp.grip": 1
+      }
+    },
+    "armor.head": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 6,
+      "inputs": {
+        "comp.plating": 1,
+        "comp.padding": 1,
+        "comp.visor": 1
       }
     },
     "armor.small": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 8,
+      "seconds": 5,
       "inputs": {
-        "mat.plate.steel": 1,
-        "mat.leather": 1
+        "comp.plating": 1,
+        "comp.padding": 1
       }
     },
     "armor.big": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 10,
+      "seconds": 8,
       "inputs": {
-        "mat.plate.steel": 2,
-        "mat.leather": 2
+        "comp.plating": 2,
+        "comp.padding": 1,
+        "comp.harness": 1
       }
     },
     "armor.back": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 8,
+      "seconds": 6,
       "inputs": {
-        "mat.leather": 3,
-        "mat.parts": 1
+        "comp.harness": 1,
+        "comp.padding": 1
       }
     },
     "tool": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 10,
+      "seconds": 8,
       "inputs": {
-        "mat.plate.steel": 1,
-        "mat.parts": 2
+        "comp.drillhead": 1,
+        "comp.motor": 1
+      }
+    },
+    "tool.cutter": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 8,
+      "inputs": {
+        "comp.edge": 1,
+        "comp.motor": 1
       }
     },
     "tool.crude": {
@@ -271,21 +795,19 @@
     "gadget": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 12,
+      "seconds": 10,
       "inputs": {
-        "mat.wiring": 2,
-        "mat.parts": 1,
-        "mat.crystal": 1
+        "comp.avionics": 1,
+        "comp.emitter": 1
       }
     },
     "mod": {
       "station": "bench",
       "skill": "engineering",
-      "seconds": 12,
+      "seconds": 10,
       "inputs": {
-        "mat.wiring": 2,
-        "mat.parts": 1,
-        "mat.crystal": 1
+        "comp.emitter": 1,
+        "comp.magazine": 1
       }
     },
     "throwable": {
@@ -293,17 +815,17 @@
       "skill": "chemistry",
       "seconds": 2,
       "inputs": {
-        "mat.parts": 1,
-        "mat.crystal": 1
+        "mat.casing": 1,
+        "mat.powder": 1
       },
       "qty": 5
     },
     "ammo": {
       "station": "hand",
       "skill": "chemistry",
-      "seconds": 3,
+      "seconds": 2,
       "inputs": {
-        "mat.crystal": 1,
+        "mat.powder": 1,
         "mat.parts": 1
       },
       "qty": 30
@@ -313,8 +835,8 @@
       "skill": "chemistry",
       "seconds": 3,
       "inputs": {
-        "mat.leather": 1,
-        "mat.parts": 1
+        "mat.weave": 1,
+        "mat.coolant": 1
       },
       "qty": 2
     },
@@ -323,29 +845,124 @@
       "skill": "chemistry",
       "seconds": 3,
       "inputs": {
-        "mat.hide": 1,
-        "mat.crystal": 1
+        "mat.coolant": 1,
+        "mat.resin": 1
       },
       "qty": 2
     },
     "accessory": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 6,
+      "inputs": {
+        "comp.visor": 1,
+        "comp.padding": 1
+      }
+    },
+    "att.reflex": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 8,
+      "inputs": {
+        "comp.visor": 1,
+        "comp.emitter": 1
+      }
+    },
+    "att.scope": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 10,
+      "inputs": {
+        "comp.visor": 2,
+        "comp.barrel": 1
+      }
+    },
+    "att.suppressor": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 8,
+      "inputs": {
+        "comp.barrel": 1,
+        "comp.padding": 1
+      }
+    },
+    "att.comp": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 6,
+      "inputs": {
+        "comp.barrel": 1,
+        "comp.plating": 1
+      }
+    },
+    "att.grip": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 6,
+      "inputs": {
+        "comp.grip": 1,
+        "comp.padding": 1
+      }
+    },
+    "att.laser": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 8,
+      "inputs": {
+        "comp.emitter": 1,
+        "comp.grip": 1
+      }
+    },
+    "att.mag.ext": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 6,
+      "inputs": {
+        "comp.magazine": 2
+      }
+    },
+    "att.mag.quick": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 6,
+      "inputs": {
+        "comp.magazine": 1,
+        "comp.grip": 1
+      }
+    },
+    "ammo.ap": {
       "station": "hand",
       "skill": "chemistry",
-      "seconds": 4,
+      "seconds": 2,
       "inputs": {
-        "mat.leather": 1,
-        "mat.crystal": 1
-      }
+        "mat.powercell": 1,
+        "mat.steel": 1
+      },
+      "qty": 20
+    },
+    "ammo.hp": {
+      "station": "hand",
+      "skill": "chemistry",
+      "seconds": 2,
+      "inputs": {
+        "mat.powercell": 1,
+        "mat.polymer": 1
+      },
+      "qty": 20
     }
   },
   "items": {
     "vehicle.rover": {
-      "$comment": "Phase 24: a vehicle has no sell value; XP is half its material value (980 / 2).",
+      "$comment": "Phase 24: a vehicle has no sell value; XP is fixed.",
       "xp": 490
     },
     "ship.v1": {
-      "$comment": "Phase 24: half its material value (1860 / 2).",
+      "$comment": "Phase 24: no sell value; XP fixed.",
       "xp": 930
+    },
+    "consumable.stim": {
+      "$comment": "Phase 31: the fast revive, made like a medkit (scaled by its rarity).",
+      "shape": "medkit"
     },
     "ammo.cell": {
       "id": "recipe.cells",
@@ -380,8 +997,42 @@
     },
     "throw.acid": {
       "extra": {
-        "mat.scrap": 2
+        "mat.sulfur": 2
       }
+    },
+    "tool.cutter": {
+      "shape": "tool.cutter"
+    },
+    "att.optic.reflex": {
+      "$comment": "Phase 32: attachments and special ammo, made from components (ammo from a part + a refined, as cells are); never sold.",
+      "shape": "att.reflex"
+    },
+    "att.optic.scope4": {
+      "shape": "att.scope"
+    },
+    "att.muzzle.suppressor": {
+      "shape": "att.suppressor"
+    },
+    "att.muzzle.comp": {
+      "shape": "att.comp"
+    },
+    "att.under.grip": {
+      "shape": "att.grip"
+    },
+    "att.under.laser": {
+      "shape": "att.laser"
+    },
+    "att.mag.ext": {
+      "shape": "att.mag.ext"
+    },
+    "att.mag.quick": {
+      "shape": "att.mag.quick"
+    },
+    "ammo.cell.ap": {
+      "shape": "ammo.ap"
+    },
+    "ammo.cell.hp": {
+      "shape": "ammo.hp"
     }
   },
   "skip": [
@@ -390,6 +1041,12 @@
     "mat.scrap",
     "mat.hide",
     "mat.crystal",
-    "structure.dock"
+    "mat.carbon",
+    "mat.silica",
+    "mat.sulfur",
+    "mat.resin",
+    "mat.ice",
+    "structure.dock",
+    "bag.body"
   ]
 }

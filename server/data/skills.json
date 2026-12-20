@@ -18,7 +18,6 @@
  ],
  "synergies": [
   {"$note": "knowing the ground pays", "source": "recon", "target": "scavenging", "what": "loot_extra_roll", "per_level": 0.002, "where": "poi"},
-  {"$note": "a fit body drives harder", "source": "athletics", "target": "driving", "what": "drive_grip", "per_level": 0.001},
   {"$note": "knowing what junk is worth", "source": "scavenging", "target": "commerce", "what": "sell_bonus", "per_level": 0.001},
     {"$note": "Phase 12: a better hand with the drill", "source": "engineering", "target": "mining", "what": "gather_speed", "per_level": 0.001},
     {"$note": "Phase 22: a smith knows the parts", "source": "smithing", "target": "engineering", "what": "craft_speed", "per_level": 0.001}

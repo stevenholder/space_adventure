@@ -2,6 +2,9 @@
   "$comment": "Scrapyard loot pocket (Phase 9 task 8). SITE FROM THE SOLVER: `server poi --seed 1337 --count 2` site 2 — clearance 21.0 m beyond the 46 m reach against all 20 world features, mean slope 10.9°, and the solver re-verifies this in the defs audit test (C69). The loot core is the guards: grunt/gunner kills roll their tables (chance 1.0) and the drop is a walk-over pickup. 16 m square, one gate, fight geometry inside.",
   "version": 1,
   "id": "outpost",
+  "security": "contested",
+  "danger": "SCRAPYARD OUTPOST  ·  three armed raiders guard the wrecks  ·  pull them one at a time from range, wear armor",
+  "danger_radius": 60.0,
   "origin_dir": [
     -0.5472025,
     -0.1453573,
@@ -164,6 +167,51 @@
         -3.5
       ],
       "yaw": -20.0
+    },
+    {
+      "$note": "Phase 33: outside the scrapyard walls, contested: grade 3-4",
+      "type": "node",
+      "def": "node.ore.iron",
+      "pos": [
+        13.0,
+        0.0,
+        10.0
+      ],
+      "yaw": 0.0,
+      "grade": 3
+    },
+    {
+      "type": "node",
+      "def": "node.carbon",
+      "pos": [
+        -13.0,
+        0.0,
+        11.0
+      ],
+      "yaw": 0.0,
+      "grade": 3
+    },
+    {
+      "type": "node",
+      "def": "node.sulfur",
+      "pos": [
+        13.0,
+        0.0,
+        -12.0
+      ],
+      "yaw": 0.0,
+      "grade": 3
+    },
+    {
+      "type": "node",
+      "def": "node.silica",
+      "pos": [
+        -13.0,
+        0.0,
+        -12.0
+      ],
+      "yaw": 0.0,
+      "grade": 4
     }
   ],
   "props": [

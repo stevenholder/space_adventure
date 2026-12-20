@@ -12,19 +12,19 @@ import (
 )
 
 func TestHeldItem(t *testing.T) {
-	both := map[string]string{"primary": "weapon.pulse", "melee": "melee.sword"}
+	both := map[string]store.Stack{"primary": {Item: "weapon.pulse"}, "melee": {Item: "melee.sword"}}
 	for _, c := range []struct {
-		eq    map[string]string
+		eq    map[string]store.Stack
 		melee bool
 		want  string
 	}{
 		{both, false, "weapon.pulse"},
 		{both, true, "melee.sword"},
-		{map[string]string{"primary": "weapon.pulse"}, true, "weapon.pulse"},
-		{map[string]string{"melee": "melee.sword"}, false, "melee.sword"},
-		{map[string]string{}, true, ""},
+		{map[string]store.Stack{"primary": {Item: "weapon.pulse"}}, true, "weapon.pulse"},
+		{map[string]store.Stack{"melee": {Item: "melee.sword"}}, false, "melee.sword"},
+		{map[string]store.Stack{}, true, ""},
 	} {
-		if got := heldItem(c.eq, c.melee); got != c.want {
+		if got := heldItem(c.eq, c.melee).Item; got != c.want {
 			t.Errorf("heldItem(%v, %v) = %q want %q", c.eq, c.melee, got, c.want)
 		}
 	}
@@ -58,7 +58,10 @@ func TestWieldAndSwing(t *testing.T) {
 	srv, url := newTestServer(t)
 	a, id := joinClient(t, url, "fighter")
 	cl := published(srv, id)
-	cl.ident.Mutate(func(p *store.Player) { p.Equipped["primary"] = "weapon.pulse"; p.Equipped["melee"] = "melee.sword" })
+	cl.ident.Mutate(func(p *store.Player) {
+		p.Equipped["primary"] = store.Stack{Item: "weapon.pulse", Qty: 1}
+		p.Equipped["melee"] = store.Stack{Item: "melee.sword", Qty: 1}
+	})
 
 	a.sendFrame(t, protocol.EncodeCmd(protocol.Cmd{Seq: 1, Opcode: protocol.OpWield, Data: []byte(`{"slot":"melee"}`)}))
 	if got := a.nextEquipped(t, id); got != "melee.sword" {
@@ -107,7 +110,7 @@ func TestBurstHurtsTheArea(t *testing.T) {
 // `use` on a thrown consumable launches it and spends one.
 func TestUseThrows(t *testing.T) {
 	f := &useFakes{health: 100}
-	p := &store.Player{Inventory: []store.Stack{{Item: "throw.frag", Qty: 2}}, Equipped: map[string]string{}}
+	p := &store.Player{Inventory: []store.Stack{{Item: "throw.frag", Qty: 2}}, Equipped: map[string]store.Stack{}}
 	w := useWorld(p, f)
 	th := defs.Throw{Damage: 60, Radius: 5, Speed: 18}
 	w.Reg.Items["throw.frag"] = defs.Item{ID: "throw.frag", Kind: "consumable", StackMax: 10, Consumable: &defs.Consumable{Cooldown: 1.5, Throw: &th}}

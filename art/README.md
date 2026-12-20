@@ -78,11 +78,17 @@ real materials, about 18k triangles dressed.
   (`MACRO`), MPFB's 53-bone `game_engine` rig with its weights, turned to +Y
   front and scaled so the eyes are at 1.70 m, helpers removed, decimated to
   6k triangles, split into `head`/`arms`/`chest`/`torso`/`legs`. Undersuit, gloves and boots
-  are materials on the body. Clips are posed by world-space swings and an
-  analytic two-bone IK toward WRIST targets (shoulders at ±0.20, 0.02, 1.45;
-  wrist reach 0.54 m), and both hands carry mounts (`hand.r`, `hand.l`): the
-  client runs a two-handed weapon's barrel from the right hand toward the
-  left, every frame.
+  are materials on the body. Third-person clips (Phase 27) are the
+  Universal Animation Library's (`vendor/ual1`, `vendor/ual2`, CC0),
+  retargeted by bone name in armature space by `tools/bpy/ual.py` (see its
+  docstring): gaits re-timed so the planted foot keeps pace with walk
+  4.5 m/s and sprint 7.5 m/s, feet held on the ground, Root never moved.
+  Long guns and two-handers have no UAL clips: they hold one static upper
+  body (the class's `aim3p` hold) over UAL legs. The seated clips and the
+  `fp_*` set are still posed by world-space swings and an analytic two-bone
+  IK toward WRIST targets, and both hands carry mounts (`hand.r`,
+  `hand.l`): the client runs a two-handed weapon's barrel from the right
+  hand toward the left, every frame.
 - **Five meshes: why the chest cut and the torso cap** (Phase 19,
   2026-10-06; GDD "First-person body, in the world"). `split()` cuts by
   dominant bone (`head`/`neck_01` -> head, arm and finger bones -> arms),
@@ -363,6 +369,25 @@ Contact sheets for any of this: `blender -b --python tools/render_sheet.py
 every group a row at the same scale with four head close-ups). Rebuilding
 one body's armor without re-finishing the others:
 `ONLY=<id>@<body>,… node tools/import_pack.mjs recipes/<id>.json`.
+
+## Arm twist bones (2026-12)
+
+Every body carries 8 more bones after the 53: `lowerarm_twist_01/02/03_<s>`
+(children of `lowerarm_<s>`, at 1/3, 2/3 and the wrist) and
+`upperarm_twist_01_<s>` (child of `upperarm_<s>`, by the shoulder). Without
+them a hand turned about the forearm pinched the wrist to a point (linear
+blend skinning: a ring between two frames twisted T apart shrinks to
+cos(T/2)). `tools/bpy/twist.py` adds them (`add_bones`), moves the
+lowerarm/upperarm weights onto them by position (`reweight`, at most 4
+influences), cuts one extra ring mid-forearm on the decimated Colonist
+(`add_rings`) and a straight suit/glove cuff ring at each wrist
+(`clean_cuff`). No clip keys them (the exporter writes constant rest tracks);
+the client's `ArmTwist` modifier (after HandIk) turns them each frame to 1/3,
+2/3 and all of the hand's twist about the forearm, and the shoulder bone back
+by half the upper arm's twist; `-uiArmTwist 0` turns it off, `log` prints the
+angles. Blender renders show no twist unless the script calls `twist.pose(rig)`
+after setting the frame. armor.py and hair.py add the same bones so a worn
+piece has its wearer's joint list, in order; verify.mjs checks that.
 
 ## Surface textures and decals (2026-10-01)
 

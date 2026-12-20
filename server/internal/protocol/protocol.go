@@ -59,15 +59,29 @@ const (
 	ActionSprint uint16 = 0x0001
 	ActionJump   uint16 = 0x0002
 	ActionBoost  uint16 = 0x0004 // Phase 5
+	ActionAim    uint16 = 0x0008 // Phase 28: aiming down sights (on foot)
 )
 
-// Entity.Flags bits (PROTOCOL.md constants). 0x20-0x80 reserved, sent as 0.
+// hit event flags (PROTOCOL.md "event payloads"): the trailing u8 every
+// `hit` carries (Phase 28 hitscan; Phase 30 every source). A 20-byte hit has
+// none and reads as 0. Bits 4-6 are the zone (HitZoneShift): 0 unknown,
+// 1 head, 2 torso, 3 arms, 4 legs, 5 a blast spread over all four.
+const (
+	HitFlagHeadshot uint8 = 0x01 // the head multiplier applied
+	HitFlagArmored  uint8 = 0x02 // Phase 30: armor (worn or natural) met it
+	HitFlagStopped  uint8 = 0x04 // Phase 30: pen < class, armor stopped it (else penetrated)
+	HitZoneShift          = 4
+	HitZoneMask     uint8 = 0x70
+)
+
+// Entity.Flags bits (PROTOCOL.md constants). 0x40-0x80 reserved, sent as 0.
 const (
 	FlagGrounded  uint8 = 0x01
 	FlagSprinting uint8 = 0x02
 	FlagDead      uint8 = 0x04
 	FlagFiring    uint8 = 0x08
 	FlagSpace     uint8 = 0x10 // Phase 5: the ship is in the space regime
+	FlagDowned    uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
 )
 
 // cmd opcodes (PROTOCOL.md constants).
@@ -102,6 +116,14 @@ const (
 	OpChestTake uint16 = 0x0019 // {"structure","item","qty"}: chest -> bag
 	OpDeliver   uint16 = 0x001A // Phase 24 {"structure","item","qty"}: bag -> a building site's bill
 	OpPickUp    uint16 = 0x001B // {"structure"}: a 1.5 s channel (3 s demolish), ends with EventPickUpEnd
+	OpDrop      uint16 = 0x001C // Phase 29 {"uid"} | {"item","qty"}: bag -> loot on the ground, carried whole
+	OpRepair    uint16 = 0x001D // Phase 30 {"uid","station"}: repair an instance at a bench (npc or placed)
+	OpRevive    uint16 = 0x001E // Phase 31 {"target","item"}: channel a revive on a downed body
+	OpExecute   uint16 = 0x001F // Phase 31 {"target"}: channel an execute on a downed body
+	OpGiveUp    uint16 = 0x0020 // Phase 31 {}: a downed player dies now
+	OpMachine   uint16 = 0x0021 // Phase 33 {structure,action,...}: a machine's queue, links, view
+	OpMod       uint16 = 0x0022 // Phase 32 {weapon,slot,attach} | {weapon,slot,strip}: fit or strip an attachment
+	OpAmmo      uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
 
 // cmd_result status codes (PROTOCOL.md constants).
@@ -121,7 +143,7 @@ const (
 	EventHit         uint16 = 0x0003
 	EventDeath       uint16 = 0x0004
 	EventLootDropped uint16 = 0x0005
-	EventEquipped    uint16 = 0x0006 // Phase 3.5 (C16): data = item id, UTF-8
+	EventEquipped    uint16 = 0x0006 // Phase 3.5 (C16): data = item id, UTF-8 (Phase 29: item NUL skin when skinned; Phase 32: + 0x01 + fitted attachment ids, comma-joined)
 	// Phase 10 (PROTOCOL.md): JSON data, unicast unless noted.
 	EventMissionProgress uint16 = 0x0007
 	EventMissionComplete uint16 = 0x0008
@@ -131,11 +153,14 @@ const (
 	EventMissionShared   uint16 = 0x000C // data = the full mission template
 	EventSkillXP         uint16 = 0x000D // Phase 11: {skill,xp,level,next_at,leveled}
 	EventGatherEnd       uint16 = 0x000E // Phase 12: {node,reason,item,qty}, unicast
-	EventWorn            uint16 = 0x000F // armor: data = "slot=item" UTF-8 (item empty = cleared), broadcast + replayed at join
+	EventWorn            uint16 = 0x000F // armor: data = "slot=item" UTF-8 (item empty = cleared; Phase 29: "slot=item\x00skin" when skinned), broadcast + replayed at join
 	EventAttack          uint16 = 0x0010 // an NPC starts an attack (its wind-up) or a body swings a melee weapon: entity = attacker, data = u32 target id (0 = a player swing, no target); broadcast
 	EventChat            uint16 = 0x0011 // Phase 20: entity = speaker, data = name "\x00" text (UTF-8); broadcast to all, speaker included
 	EventCraftEnd        uint16 = 0x0012 // Phase 22: {recipe,reason,item,qty} per crafted unit or the channel's end, unicast
 	EventPickUpEnd       uint16 = 0x0013 // Phase 23: {structure,ok,inventory} or {structure,ok:false,reason}, unicast
+	EventGear            uint16 = 0x0014 // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, unicast on change
+	EventDowned          uint16 = 0x0015 // Phase 31: u16 bleed_left | u16 bleed_max | u32 actor | u8 channel | u16 channel_ticks (ticks), broadcast
+	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )
 
 // collider kinds (PROTOCOL.md `colliders`).
@@ -150,8 +175,18 @@ const VersionM1 uint16 = 1
 // VersionPhase2 is the Phase 2 protocol version (client_ver / server_ver).
 const VersionPhase2 uint16 = 2
 
+// VersionPhase29 is the protocol version since item instances (Phase 29):
+// inventory, equipped and chest bodies carry instances, `equipped` / `worn`
+// event data may carry a NUL and a skin. The version hello must carry.
+const VersionPhase29 uint16 = 3
+
 // MaxMessageSize is the maximum WebSocket message size in bytes (64 KiB).
 const MaxMessageSize = 64 << 10
+
+// MaxServerMessageSize is the cap on a server-to-client message (Phase 33:
+// 128 KiB, so the defs payload can outgrow 64 KiB). What a client sends is
+// still MaxMessageSize.
+const MaxServerMessageSize = 128 << 10
 
 // MaxCmdBody is the cmd/cmd_result JSON body cap in bytes (4 KiB).
 const MaxCmdBody = 4 << 10
@@ -298,6 +333,19 @@ func DecodeFrame(msg []byte) (uint16, []byte, error) {
 	if len(msg) > MaxMessageSize {
 		return 0, nil, ErrTooLarge
 	}
+	return splitFrame(msg)
+}
+
+// DecodeServerFrame is DecodeFrame for a message the server sent (Phase
+// 33: up to MaxServerMessageSize) — a test client's or a tool's reader.
+func DecodeServerFrame(msg []byte) (uint16, []byte, error) {
+	if len(msg) > MaxServerMessageSize {
+		return 0, nil, ErrTooLarge
+	}
+	return splitFrame(msg)
+}
+
+func splitFrame(msg []byte) (uint16, []byte, error) {
 	if len(msg) < 2 {
 		return 0, nil, fmt.Errorf("%w: frame is %d bytes", ErrBadPayload, len(msg))
 	}
@@ -411,6 +459,41 @@ func EncodeEvent(e Event) []byte {
 	b = putU16(b, e.EventID)
 	b = putU32(b, uint32(len(e.Data)))
 	return append(b, e.Data...)
+}
+
+// HitData renders a hitscan `hit` event's data (PROTOCOL.md "event
+// payloads"): u32 shooter | f32 point[3] | u16 damage | u16 health_after |
+// u8 flags (Phase 28; HitFlagHeadshot). 21 bytes. The other hit sources
+// (projectile, melee, NPC melee) still send the 20-byte form without flags,
+// which every decoder reads as flags 0.
+// Downed channels (the `downed` event's channel byte).
+const (
+	ChannelNone    uint8 = 0
+	ChannelRevive  uint8 = 1
+	ChannelExecute uint8 = 2
+)
+
+// DownedData is the `downed` event body (Phase 31, 11 bytes LE): ticks of
+// bleed left and the bar's full length (both 0: no longer downed), the
+// player channelling on the body (0 none), the channel kind and its length.
+func DownedData(left, max uint16, actor uint32, channel uint8, channelTicks uint16) []byte {
+	b := make([]byte, 0, 11)
+	b = binary.LittleEndian.AppendUint16(b, left)
+	b = binary.LittleEndian.AppendUint16(b, max)
+	b = binary.LittleEndian.AppendUint32(b, actor)
+	b = append(b, channel)
+	return binary.LittleEndian.AppendUint16(b, channelTicks)
+}
+
+func HitData(shooter uint32, point [3]float32, damage, healthAfter uint16, flags uint8) []byte {
+	b := make([]byte, 0, 21)
+	b = putU32(b, shooter)
+	for _, v := range point {
+		b = putU32(b, math.Float32bits(v))
+	}
+	b = putU16(b, damage)
+	b = putU16(b, healthAfter)
+	return append(b, flags)
 }
 
 // EncodePing renders a ping frame.

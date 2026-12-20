@@ -11,6 +11,7 @@ import (
 	"context"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"space-adventure/server/internal/defs"
@@ -44,6 +45,9 @@ type identity struct {
 
 	mu     sync.Mutex
 	player store.Player
+	// gen counts Mutates (Phase 30): the gear sweep re-weighs a row whose
+	// gen moved since it last looked.
+	gen atomic.Uint64
 
 	stop     chan struct{}
 	stopOnce sync.Once
@@ -90,6 +94,11 @@ func joinIdentity(ctx context.Context, st *store.Store, reg *defs.Registry, toke
 	id.st = st
 	if loaded != nil {
 		id.player = *loaded
+		// Phase 29: an older row's stacks of unique items, skin ids and
+		// item-id worn slots become instances, lazily, here.
+		if err := sim.Normalize(&id.player, reg); err != nil {
+			log.Printf("identity: migrating %q: %v", token, err)
+		}
 	}
 
 	id.wg.Add(1)
@@ -111,11 +120,14 @@ func defaultPlayer(reg *defs.Registry, token, name string, spawn [3]float64) sto
 		Token:    token,
 		Name:     name,
 		Credits:  reg.StartCredits,
-		Equipped: map[string]string{},
+		Equipped: map[string]store.Stack{},
 		Pos:      spawn,
+		Planet:   reg.Planet.ID,
 	}
 	for _, it := range reg.StartItems {
-		_ = sim.AddItem(&p, it.Item, it.Qty, reg) // trusted content; refusal would be a data bug
+		if err := sim.Grant(&p, reg, defs.ItemQty{Item: it.Item, Qty: it.Qty, Grade: it.Grade}, "", sim.BaseQuality); err != nil {
+			log.Printf("start: %s x%d does not fit the new bag: %v", it.Item, it.Qty, err) // a bag full of seeds: the rest still land
+		}
 	}
 	return p
 }
@@ -137,6 +149,7 @@ func (id *identity) Mutate(fn func(p *store.Player)) {
 	id.mu.Lock()
 	defer id.mu.Unlock()
 	fn(&id.player)
+	id.gen.Add(1) // Phase 30: the gear sweep re-weighs a changed row
 }
 
 // autosave saves every saveInterval until Close stops it.

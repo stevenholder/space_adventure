@@ -77,7 +77,7 @@ func refusedCount(t *testing.T) float64 {
 func hello(t *testing.T, url, token, name string) *wsClient {
 	t.Helper()
 	ws := dialWS(t, url)
-	ws.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Token: token, Name: name}))
+	ws.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Token: token, Name: name}))
 	return ws
 }
 
@@ -87,7 +87,7 @@ func wantRefused(t *testing.T, ws *wsClient) {
 	ws.conn.SetReadDeadline(time.Now().Add(testTimeout))
 	_, data, err := ws.conn.ReadMessage()
 	if err == nil {
-		typ, _, _ := protocol.DecodeFrame(data)
+		typ, _, _ := protocol.DecodeServerFrame(data)
 		t.Fatalf("got frame %04x, want a 1008 close before any spawn/hello_ack", typ)
 	}
 	var ce *websocket.CloseError

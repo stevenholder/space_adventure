@@ -77,7 +77,7 @@ func TestShipPurchaseSpawnsAndPersists(t *testing.T) {
 
 	token := fmt.Sprintf("ship-owner-%d", time.Now().UnixNano())
 	a := dialWS(t, url)
-	a.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: "buyer", Token: token}))
+	a.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: "buyer", Token: token}))
 	ha, err := protocol.DecodeHelloAck(a.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestShipPurchaseSpawnsAndPersists(t *testing.T) {
 	a.conn.Close()
 	time.Sleep(100 * time.Millisecond)
 	a2 := dialWS(t, url)
-	a2.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: "buyer", Token: token}))
+	a2.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: "buyer", Token: token}))
 	if _, err := protocol.DecodeHelloAck(a2.nextOf(t, protocol.MsgHelloAck)); err != nil {
 		t.Fatal(err)
 	}

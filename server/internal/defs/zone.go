@@ -14,6 +14,9 @@ type Placement struct {
 	Def  string
 	Pos  [3]float64
 	Quat [4]float64
+	// Grade (Phase 33) is a node's yield grade, the zone default resolved:
+	// the entity's own, else 1 in a safe zone and 3 in a contested one.
+	Grade int
 }
 
 // vec3 helpers — the composition below follows docs/GDD.md "Static
@@ -212,10 +215,11 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 	for _, e := range z.Entities {
 		pos, q := worldTransform(e.Pos, e.Yaw)
 		placements = append(placements, Placement{
-			Type: e.Type,
-			Def:  e.Def,
-			Pos:  pos,
-			Quat: [4]float64(q),
+			Type:  e.Type,
+			Def:   e.Def,
+			Pos:   pos,
+			Quat:  [4]float64(q),
+			Grade: nodeGrade(z, e),
 		})
 	}
 
@@ -243,3 +247,18 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 
 // isFinite reports whether v is neither NaN nor an infinity.
 func isFinite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+
+// nodeGrade is a placed node's yield grade (Phase 33): its own, clamped to
+// 1–MaxGrade, else the zone's security default.
+func nodeGrade(z Zone, e ZoneEntity) int {
+	if e.Type != "node" {
+		return 0
+	}
+	if e.Grade > 0 {
+		return min(e.Grade, MaxGrade)
+	}
+	if z.Security == "safe" {
+		return 1
+	}
+	return 3
+}

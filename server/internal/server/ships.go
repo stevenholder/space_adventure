@@ -124,10 +124,13 @@ func (s *Server) ensureVehicle(owner, item string) {
 	if kind == "ship" {
 		e.Kind = sim.EntityKind(protocol.EntityTypeShip)
 		e.Flags = protocol.FlagGrounded
-		e.Data = sim.NewShipState(owner)
+		sh := sim.NewShipState(owner)
+		sh.OwnerName = s.ownerNames[owner]
+		e.Data = sh
 	} else {
 		v := sim.NewVehicleState()
 		v.Owner = owner
+		v.OwnerName = s.ownerNames[owner]
 		e.Data = v
 	}
 	s.world.Add(e)
@@ -144,6 +147,12 @@ func (s *Server) syncOwnedVehicles(c *client) {
 	}
 	p := c.ident.Snapshot()
 	owner := c.ownerKey()
+	s.mu.Lock()
+	if s.ownerNames == nil {
+		s.ownerNames = map[string]string{}
+	}
+	s.ownerNames[owner] = p.Name // the spawn row's owner name (spawnData)
+	s.mu.Unlock()
 	seen := map[string]bool{}
 	for _, st := range p.Inventory {
 		if st.Qty > 0 && !seen[st.Item] && s.reg.Items[st.Item].Kind == "vehicle" {

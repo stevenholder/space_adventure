@@ -72,7 +72,7 @@ const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).set
 function hello (name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(10 + n.length + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }

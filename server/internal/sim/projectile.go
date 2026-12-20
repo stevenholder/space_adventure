@@ -15,8 +15,11 @@ import (
 
 // ProjectileState rides in Ent.Data.
 type ProjectileState struct {
-	Owner     uint32 // never damaged by its own shot
-	Damage    int
+	Owner  uint32 // never damaged by its own shot
+	Damage int
+	// Phase 30: the round's damage type and pen ("" reads as energy pen 2).
+	Type      string
+	Pen       float64
 	Speed     float64
 	LifeTicks int // remaining
 	// Thrown charges (GDD "Throwables"): Falls bends the path under
@@ -38,6 +41,9 @@ type Body struct {
 	Feet   Vec
 	Height float64
 	Radius float64
+	// Headshots (Phase 31): a hitscan shot's head multiplier applies (the
+	// player def's headshots).
+	Headshots bool
 }
 
 // LifeTicksForRange derives LifeTicks from a weapon's max_range and
@@ -128,6 +134,7 @@ func StepProjectile(e *Ent, dt float64, ctx StepCtx) {
 		// timer all live behind its damagePlayer). Nearest along the
 		// segment still wins, against walls and world ents alike.
 		hitBody := false
+		var hitB Body
 		for _, b := range ctx.Bodies {
 			if b.ID == state.Owner {
 				continue
@@ -137,11 +144,14 @@ func StepProjectile(e *Ent, dt float64, ctx StepCtx) {
 			if !hit || t < 0 || t > segLen || t >= bestT {
 				continue
 			}
-			bestT, bestID, found, hitBody = t, b.ID, true, true
+			bestT, bestID, found, hitBody, hitB = t, b.ID, true, true, b
 		}
+		strike := state.strike()
 		if hitBody {
 			if ctx.HitBody != nil {
-				ctx.HitBody(bestID, state.Owner, state.Damage)
+				up := terrain.Normalize(hitB.Feet)
+				z := ZoneOf(prev.Add(dir.Scale(bestT)), hitB.Feet, up, hitB.Height, hitB.Radius, dir)
+				ctx.HitBody(bestID, state.Owner, strike, z)
 			}
 			ctx.World.Remove(e.ID)
 			return
@@ -149,7 +159,17 @@ func StepProjectile(e *Ent, dt float64, ctx StepCtx) {
 		if found {
 			victim := ctx.World.Ents[bestID]
 			before := victim.Health
-			victim.Health -= state.Damage
+			point := prev.Add(dir.Scale(bestT))
+			def := ctx.DefOf(victim)
+			vf := Vec(victim.Pos)
+			z := ZoneOf(point, vf, terrain.Normalize(vf), def.Hitbox.Height, def.Hitbox.Radius, dir)
+			var pr *Protection
+			if ctx.Protect != nil {
+				pr = ctx.Protect(bestID)
+			}
+			st := Resolve(strike, z, pr)
+			dmg, flags := st.Damage, HitFlags(false, st)
+			victim.Health -= dmg
 			if victim.Health < 0 {
 				victim.Health = 0
 			}
@@ -160,14 +180,14 @@ func StepProjectile(e *Ent, dt float64, ctx StepCtx) {
 				// the branch needs a projectile to strike a damageable WORLD
 				// entity, and until camp NPCs became damageable the only one
 				// was a range dummy no gunner can reach.
-				point := prev.Add(dir.Scale(bestT))
-				data := make([]byte, 0, 20)
+				data := make([]byte, 0, 21)
 				data = binary.LittleEndian.AppendUint32(data, state.Owner)
 				for i := 0; i < 3; i++ {
 					data = binary.LittleEndian.AppendUint32(data, math.Float32bits(float32(point[i])))
 				}
 				data = binary.LittleEndian.AppendUint16(data, uint16(before-victim.Health))
 				data = binary.LittleEndian.AppendUint16(data, uint16(victim.Health))
+				data = append(data, flags)
 				*ctx.Events = append(*ctx.Events, protocol.Event{
 					EntityID: bestID,
 					EventID:  protocol.EventHit,
@@ -279,4 +299,16 @@ func stepBurst(e *Ent, state *ProjectileState, prev, dir Vec, segLen float64, ne
 	}
 	e.Pos = [3]float64(next)
 	e.Vel = [3]float64(vel)
+}
+
+// strike is the round as armor sees it.
+func (st *ProjectileState) strike() Strike {
+	s := Strike{Damage: st.Damage, Type: st.Type, Pen: st.Pen}
+	if s.Type == "" {
+		s.Type = "energy"
+	}
+	if s.Pen <= 0 {
+		s.Pen = 2
+	}
+	return s
 }

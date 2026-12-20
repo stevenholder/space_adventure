@@ -34,7 +34,7 @@ type poiFeature struct {
 
 func runPOI(args []string) error {
 	fs := flag.NewFlagSet("poi", flag.ExitOnError)
-	seed := fs.Uint64("seed", 1337, "world seed")
+	seed := fs.Uint64("seed", uint64(defaultSeed), "world seed")
 	count := fs.Int("count", 2, "sites to pick")
 	flatten := fs.Float64("flatten", 26, "flatten_radius of the new POI (m)")
 	falloff := fs.Float64("falloff", 10, "flatten_falloff of the new POI (m)")
@@ -79,7 +79,7 @@ func runPOI(args []string) error {
 		} else if dot < -1 {
 			dot = -1
 		}
-		return math.Acos(dot) * terrain.PlanetRadius
+		return math.Acos(dot) * reg.Planet.Radius
 	}
 
 	// Candidate lattice: Fibonacci sphere, dense enough that the best site
@@ -114,7 +114,7 @@ func runPOI(args []string) error {
 		// this only rejects siting a compound on a mountainside.
 		slope := field.Slope(d)
 		n := 1.0
-		ang := *flatten / 2 / terrain.PlanetRadius
+		ang := *flatten / 2 / reg.Planet.Radius
 		t := terrain.Normalize(terrain.Vec{-d[1] * d[0], 1 - d[1]*d[1], -d[1] * d[2]})
 		if t.Len() < 1e-9 {
 			t = terrain.Vec{1, 0, 0}

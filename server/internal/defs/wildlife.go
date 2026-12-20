@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
-
-	"space-adventure/server/internal/terrain"
 )
 
 // Herd is one wildlife group: count members of one archetype scattered
@@ -57,7 +55,7 @@ func auditHerds(reg *Registry) error {
 	seen := map[string]bool{}
 	total := 0
 	surface := func(a, b [3]float64) float64 {
-		return math.Acos(math.Max(-1, math.Min(1, vDot(a, vNormalize(b))))) * terrain.PlanetRadius
+		return math.Acos(math.Max(-1, math.Min(1, vDot(a, vNormalize(b))))) * reg.Planet.Radius
 	}
 	for _, h := range reg.Herds {
 		if len(h.ID) < 6 || h.ID[:5] != "herd." {

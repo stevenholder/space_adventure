@@ -15,7 +15,7 @@ func testRegistry() *defs.Registry {
 		Items: map[string]defs.Item{
 			"weapon.pulse": {ID: "weapon.pulse", Slot: "primary", StackMax: 1},
 			"ammo.cell":    {ID: "ammo.cell", Slot: "", StackMax: 300},
-			"armor.helmet": {ID: "armor.helmet", Slot: "head", StackMax: 1, Armor: &defs.Armor{Value: 5}},
+			"armor.helmet": {ID: "armor.helmet", Slot: "head", StackMax: 1, Armor: &defs.Armor{Class: 2}},
 			"ring.lucky":   {ID: "ring.lucky", Slot: "accessory", StackMax: 1},
 		},
 	}
@@ -25,10 +25,7 @@ func testNPC() defs.NPC {
 	return defs.NPC{
 		ID:   "shopkeeper",
 		Kind: "shop",
-		Stock: []struct {
-			Item  string `json:"item"`
-			Price int64  `json:"price"`
-		}{
+		Stock: []defs.StockRow{
 			{Item: "weapon.pulse", Price: 250},
 			{Item: "ammo.cell", Price: 2},
 		},
@@ -39,7 +36,7 @@ func clonePlayer(p *store.Player) *store.Player {
 	c := *p
 	c.Inventory = append([]store.Stack(nil), p.Inventory...)
 	if p.Equipped != nil {
-		c.Equipped = make(map[string]string, len(p.Equipped))
+		c.Equipped = make(map[string]store.Stack, len(p.Equipped))
 		for k, v := range p.Equipped {
 			c.Equipped[k] = v
 		}
@@ -186,8 +183,8 @@ func TestEquipSuccess(t *testing.T) {
 	if err := Equip(p, "primary", "weapon.pulse", reg); err != nil {
 		t.Fatalf("Equip: unexpected error %v", err)
 	}
-	if p.Equipped["primary"] != "weapon.pulse" {
-		t.Fatalf("Equipped[primary] = %q, want weapon.pulse", p.Equipped["primary"])
+	if p.Equipped["primary"].Item != "weapon.pulse" {
+		t.Fatalf("Equipped[primary] = %q, want weapon.pulse", p.Equipped["primary"].Item)
 	}
 }
 

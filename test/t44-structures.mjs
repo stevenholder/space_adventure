@@ -7,29 +7,31 @@
  * point is persistence across a restart.
  *   server 1  DATABASE_URL=sqlite://<tmp>/t44.db, no SA_GUESTS (accounts
  *             only), SA_START seeds every new character's bag with plates +
- *             parts (the bare-harness way, Phase 22 — there is no give cmd).
+ *             the components the recipes below eat (derived from
+ *             server/data/recipes.json; the bare-harness way, Phase 22 —
+ *             there is no give cmd).
  *   server 2  the SAME database after a SIGTERM: structures + chest survive.
  *   server 3  SA_GUESTS=1 on its own db, SA_START hands a workbench: a guest
  *             is refused `no_account` at place.
  *
  * Steps (one PASS/FAIL line each, exit 1 at the FIRST fail):
  *  1 build, start, register accounts A + B and a character each, join both.
- *  2 A crafts a workbench by hand (the real recipe, 20 s). A structure is
- *    stack_max 1 and a bag keeps one stack per item, so A carries ONE bench
- *    at a time: Construction 3 (the chest's level, 174 XP) is three benches
- *    at 60 XP, each placed before the next is made.
+ *  2 A crafts a workbench by hand (the real recipe: comp.frame + comp.panel,
+ *    Phase 33). The chest is Construction 1 since Phase 33, so no levelling
+ *    detour is needed.
  *  3 A places it: ok, `structure` id; both sockets see a type-9 spawn with
  *    data `structure.bench\0<A>`.
  *  4 B walks to it and crafts a bench-tier recipe (tool.drill) with `npc` =
  *    the structure id, while A makes bench 2 by hand; A places bench 2 and
- *    makes bench 3 (kept in the bag) → Construction 3.
+ *    makes bench 3 (kept in the bag); Construction is at the chest's level.
  *  5 A crafts a chest on bench 1, places it, puts 3 plates in; B's
  *    chest_take is `not_yours`; A invites B, B accepts, B takes 2: ok.
  *  6 refusals: bench 3 on the chest's spot `no_room`; B pick_up A's bench
  *    `not_yours`; A pick_up the non-empty chest `not_empty`; B place with no
  *    structure `not_owned`, a plate `unknown_item`; A places bench 3 (4);
- *    cap: chest 2 made + placed (5), chest 3 made, placing it `too_many`
- *    (T44_SKIP_CAP=1 skips the cap — ~30 s of chest crafting).
+ *    cap (Phase 33: 20): chests 5–20 made a stack at a time and placed, one
+ *    more made, placing it `too_many` (T44_SKIP_CAP=1 skips the cap — ~2.5
+ *    min of chest crafting).
  *  7 SIGTERM, restart on the same db, rejoin: A's structures respawn with the
  *    same data; A peeks the chest (chest_take item "" qty 0): still 1 plate;
  *    B's peek is `not_yours` (the party died with the sessions); A takes it.
@@ -38,11 +40,12 @@
  *  9 guest server: `place` → `no_account`.
  *
  * Run (from the repo root):  node test/t44-structures.mjs
- *   SA_SERVER_BIN=<path> skips the build (uses that binary).
- * Budget: about three minutes (≈115 s of it crafting channels).
+ *   SA_SERVER_BIN=<path> skips the build (uses that binary); T44_PORT=<n>
+ *   pins the two servers to n and n+1.
+ * Budget: about six minutes (≈3.5 min of it crafting channels).
  */
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -51,7 +54,17 @@ import { EVENT, OP, TYPE_STRUCTURE, decodeCraftEnd, decodePickUpEnd } from './li
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const EV_PARTY_UPDATE = 0x0009, EV_PARTY_INVITED = 0x000b
-const START = 'credits=0,mat.plate.steel=40,mat.parts=50'
+// Phase 33: structures are built from components (bench = comp.frame +
+// comp.panel by hand, chest = 2 comp.panel at a bench) and the drill from
+// comp.drillhead + comp.motor, so the seed is derived from the recipe book:
+// 3 benches, 18 chests (structures 4–20 and the refused 21st) and a drill,
+// plus the plates the chest act moves.
+const RB = Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'server/data/recipes.json'), 'utf8')).recipes.map((r) => [r.id, r]))
+const CAP = 20 // structures per character (Phase 33: 5 → 20)
+const SEED_RUNS = [['recipe.structure.bench', 3], ['recipe.structure.chest', CAP - 4 + 2], ['recipe.tool.drill', 1]]
+const seed = { 'mat.plate.steel': 40 }
+for (const [id, n] of SEED_RUNS) for (const { item, qty } of RB[id].inputs) seed[item] = (seed[item] ?? 0) + qty * n
+const START = ['credits=0', ...Object.entries(seed).map(([k, v]) => `${k}=${v}`)].join(',')
 const SKIP_CAP = process.env.T44_SKIP_CAP === '1'
 
 // ------------------------------------------------------------------ codec
@@ -60,7 +73,7 @@ const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).set
 function hello (n_, tk) {
   const n = enc.encode(n_), t = enc.encode(tk)
   const b = u8(2 + 4 + n.length + 4 + t.length), d = new DataView(b.buffer)
-  d.setUint16(0, 2, true); d.setUint32(2, n.length, true); b.set(n, 6)
+  d.setUint16(0, 3, true); d.setUint32(2, n.length, true); b.set(n, 6)
   d.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(1, b)
 }
@@ -112,7 +125,10 @@ const refused = (name, r, reason, status = 3) => {
 // ------------------------------------------------------------------ server process
 const tmp = mkdtempSync(join(tmpdir(), 't44-'))
 const procs = new Set()
+// T44_PORT=<n> pins the servers to n, n+1 (a bare run that must stay in its own port range).
+let fixedPort = Number(process.env.T44_PORT ?? 0)
 async function freePort () {
+  if (fixedPort) return fixedPort++
   return new Promise((res, rej) => {
     const s = createServer(); s.unref(); s.on('error', rej)
     s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)) })
@@ -126,7 +142,8 @@ function build () {
 }
 async function startServer (bin, port, env, tag) {
   const p = spawn(bin, ['-listen', `127.0.0.1:${port}`, '-metrics', ''], {
-    env: { ...process.env, SA_GUESTS: '', SA_START: '', ...env },
+    // Phase 30: SA_START's bill outweighs 40 kg; this test is not about weight.
+    env: { ...process.env, SA_GUESTS: '', SA_START: '', SA_CARRY_KG: '1000', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const log = []
@@ -334,14 +351,14 @@ try {
     J([items['structure.bench'], items['structure.chest']].map((i) => i && { station: i.station, verb: i.verb })))
   const R = Object.fromEntries((A.defs.recipes ?? []).map((r) => [r.id, r]))
   const benchR = R['recipe.structure.bench'], chestR = R['recipe.structure.chest']
-  check('defs: bench recipe hand/construction 1, chest bench/construction 3', benchR?.station === 'hand' && benchR.skill === 'construction' && benchR.level === 1 && chestR?.station === 'bench' && chestR.level === 3,
+  check('defs: bench recipe hand/construction 1, chest bench/construction 1 (Phase 33)', benchR?.station === 'hand' && benchR.skill === 'construction' && benchR.level === 1 && chestR?.station === 'bench' && chestR.skill === 'construction' && chestR.level === 1,
     J([benchR && [benchR.station, benchR.skill, benchR.level, benchR.seconds], chestR && [chestR.station, chestR.level, chestR.seconds]]))
   const bagA0 = await bag(A)
-  check('A starts with the SA_START plates and parts', count(bagA0, 'mat.plate.steel') === 40 && count(bagA0, 'mat.parts') === 50, J(bagA0))
+  check('A starts with the SA_START seed (plates + components)', Object.entries(seed).every(([k, v]) => count(bagA0, k) === v), J(bagA0))
 
-  // ---- 2. a bench by hand. A structure is stack_max 1 and a bag holds ONE
-  // stack per item, so the bag carries one bench at a time: Construction 3
-  // (174 XP) takes three benches at 60 XP, each placed before the next.
+  // ---- 2. a bench by hand (Phase 33: comp.frame + comp.panel; the chest
+  // is Construction 1 now, so no levelling detour — three benches are still
+  // made: one placed first, one placed second, one for the no_room refusal).
   let t = Date.now()
   const b1 = await craft(A, 0, benchR.id, 1)
   okResult('A crafts structure.bench by hand', b1.r)
@@ -375,7 +392,7 @@ try {
   check('bench 3 lands (kept in the bag)', b3.ends[0]?.reason === 'done', J(b3.ends))
   await sleep(1200) // skill_xp batches once a second
   const lvl = A.xp.filter((x) => x.skill === 'construction').at(-1)
-  check('Construction reaches the chest\'s level 3', (lvl?.level ?? 1) >= chestR.level, J(lvl))
+  check(`Construction is at the chest's level ${chestR.level}`, (lvl?.level ?? 1) >= chestR.level, J(lvl))
 
   // ---- 5. chest, put, not_yours, party, take
   const craftChest = async (tag) => {
@@ -420,17 +437,28 @@ try {
   const p3 = await placeSomewhere(A, 'structure.bench', 'A bench 3', 4)
   check('A places bench 3 elsewhere (4 placed)', p3.structure > 0, `${p3.structure}`)
   let mine = 4
-  if (SKIP_CAP) console.log('SKIP the 5-structure cap (T44_SKIP_CAP=1)')
+  if (SKIP_CAP) console.log(`SKIP the ${CAP}-structure cap (T44_SKIP_CAP=1)`)
   else {
-    await craftChest('chest 2')
-    const p5 = await placeSomewhere(A, 'structure.chest', 'A chest 2', 4)
-    mine++
-    check('A places structure 5 of 5', p5.structure > 0, `${p5.structure}`)
-    await craftChest('chest 3')
+    // Phase 33: the cap is 20. Chests come off bench 1 a stack (5) at a
+    // time and are placed before the next batch.
+    const stackMax = items['structure.chest']?.stack_max ?? 1
+    while (mine < CAP) {
+      const n = Math.min(stackMax, CAP - mine)
+      await approach(A, benchId)
+      const r = await craft(A, benchId, chestR.id, n)
+      okResult(`A crafts ${n} chests on its own bench (structures ${mine + 1}–${mine + n})`, r.r)
+      check(`${n} chests land`, r.ends.length === n && r.ends.every((e) => e.reason === 'done' && e.item === 'structure.chest'), J(r.ends))
+      for (let i = 0; i < n; i++) {
+        const pn = await placeSomewhere(A, 'structure.chest', `A chest ${mine + 1}`, 4)
+        mine++
+        if (mine === CAP) check(`A places structure ${CAP} of ${CAP}`, pn.structure > 0, `${pn.structure}`)
+      }
+    }
+    await craftChest(`chest ${CAP + 1}`)
     const away = headings(A)[2]
     await walkTo(A, add(A.me().pos, scale(away, 5)), 0.8, 6000)
     await faceDir(A, away)
-    refused('a 6th structure: too_many', await A.call(OP.PLACE, { item: 'structure.chest' }), 'too_many')
+    refused(`a ${CAP + 1}st structure: too_many`, await A.call(OP.PLACE, { item: 'structure.chest' }), 'too_many')
   }
 
   // ---- 7. restart on the same database

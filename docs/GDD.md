@@ -361,6 +361,7 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `tick_hz` | 20 | Hz | server **and** client-prediction tick (PROTOCOL); `dt = 1/tick_hz = 0.05 s`, fixed on both ends |
 | `walk_speed` | 4.5 | m/s | brisk human walk; full 942 m lap in ~3.5 min |
 | `sprint_speed` | 7.5 | m/s | ~30 km/h; full lap in ~2.1 min — the demo's "fast" |
+| `aim_move_mult` | 0.5 | × | Phase 28: while the aim bit (`0x0008`) is set, on-foot target speed is `walk_speed · aim_move_mult` = 2.25 m/s and the sprint bit is ignored — aim wins. Aiming down sights is a commitment: it tightens the cone and slows you |
 | `accel_ground` | 50 | m/s² | `walk_speed/accel_ground` = 0.09 s from 0 to walk — input registers within a tenth of a second |
 | `friction_ground` | 8 | 1/s | `v *= exp(−friction·dt)` with no move input: to 9 % of speed in 0.3 s — ~3× slower than the accel ramp, so stopping has weight |
 | `accel_air` | 8 | m/s² | 1/6 of `accel_ground` — air control steers, momentum dominates; no friction while airborne |
@@ -380,7 +381,7 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `far_clip` | 500 | m | first-person far plane (client only); the 23 m horizon bounds what is visible, so 500 m is skybox headroom, not view range |
 | `capsule_radius` | 0.4 | m | body collision radius, declared now so M1 prop collision and M2 vehicle collision have a number; M1 terrain collision uses the foot point and must not use this |
 | `capsule_height` | 1.8 | m | body height (client only — the M1 sim does not use it) |
-| `planet_radius` | 150 | m | nominal surface radius — 942 m circumference, ~2 min sprint lap, ~3.5 min walk |
+| `planet_radius` | 150 | m | nominal surface radius — 942 m circumference, ~2 min sprint lap, ~3.5 min walk. Phase 29: read from the planet def (`server/data/planets.json`, `home`: radius 150, seed 1337; in `defs` as `planet`); zones, nodes, structures and the saved player position carry the planet id. One planet still; the def's radius must equal the terrain's compiled radius (boot fails otherwise) until Phase 35 |
 | `radius_min` | 124 | m | wire-encoding floor — deepest crater floor in a valley, with headroom |
 | `radius_max` | 190 | m | wire-encoding ceiling — highest peak on the tallest ridge, with headroom |
 | `face_grid` | 65 | samples | per cube face, per axis; 6 faces → 25,350 samples, ~3.3 m apart at the surface |
@@ -408,7 +409,8 @@ step(state, input, terrain, dt):
 
   # 1. Sanitize input (see "Input")
   (move_x, move_y) ← clamped pair
-  (sprint, jump)   ← mask bits
+  (sprint, jump, aim) ← mask bits
+  sprint           ← sprint and not aim         # Phase 28: aim wins
   look             ← input.look_dir, or the previous look if non-finite/degenerate
 
   # 2. Frame and facing — rotation is a direct rule, not a dynamic: facing is
@@ -432,7 +434,7 @@ step(state, input, terrain, dt):
   # 4. Acceleration — per mode
   w      ← (move_x, move_y)
   ŵ      ← facing·w.y + right·w.x
-  speed  ← sprint_speed if sprint else walk_speed
+  speed  ← walk_speed·aim_move_mult if aim else (sprint_speed if sprint else walk_speed)
   target ← (ŵ/|ŵ|)·speed  if |ŵ| > eps_degen  else  0    # binary: stick magnitude does not scale speed
   if mode = GROUND:
       if target ≠ 0: vel ← approach(vel, target, accel_ground·dt)
@@ -1878,8 +1880,10 @@ luck, the shop is convenience at a markup, crafting is the sure road.
   by it). The board's first mission, `mission.first_scrap` (deliver
   10 scrap → 180 cr), pays a cutter. Ammo starts at zero; cells are a
   hand recipe.
-- **No per-instance items.** A crafted sidearm is a sidearm. Quality,
-  durability, named crafts stay deferred.
+- ~~No per-instance items.~~ Superseded by Phase 29 ("Items and
+  currency" → item instances): a crafted sidearm is an instance with its
+  maker's name and a quality from the recipe skill's level; durability is
+  stored and shown, not yet spent.
 
 **Skills.** Three new rows in `skills.json`, the RuneScape curve, each
 with `craft_speed` −0.5 % channel per level (cap at 99 like the rest):
@@ -1897,7 +1901,8 @@ Synergy: Smithing → Engineering `craft_speed` +0.1 %/lvl (a smith knows
 the parts). `unlock_requirements` keeps `tool.drill.mk2` (Engineering 10).
 
 **Materials (the tree).** Five raws, eight refined. Stack 50, `value` on
-all of them, every one spills on death like every material.
+all of them, every one dropped in the bag on a contested death (Phase 31,
+"Death and the bag") like everything carried.
 
 | tier | id | from | station / skill | s |
 |---|---|---|---|---|
@@ -2035,6 +2040,101 @@ Vehicles are then **crafted at the dock** and leave the shop.
   slot frees. The world's one Phase 4 rover stays, unowned.
 - **Not in 24.** Walls, plots, territory, more buildings; a second dock;
   anyone else's vehicles on your pad.
+
+### The production chain — tiers, grades, machines (Phase 33)
+
+Phase 22 made every item craftable; Phase 33 makes it a **chain**. Every
+weapon, armour piece, tool, vehicle, station and structure is built from
+**components**; nothing final is made straight from materials, and the
+quartermaster stops selling what the chain makes. The full generated tree
+(every recipe by tier, and the raw bill of every final) is
+`docs/RECIPE-TREE.md`, written by `tools/gen_recipes.py` beside
+`recipes.json` and checked by `--check`. Defaults chosen 2026-12-20, open
+to review.
+
+**Tiers (items.json `tier`).** raw → refined → part → component → final
+(untiered). A refined recipe takes raws or refined; a part takes refined;
+a component takes parts; a final takes components — except consumables,
+ammo and the crude drill (the `basic` list: bootstrap gear stays
+hand-made from scraps) and a unique extra (the mk2 drill eats a drill).
+Built today: 10 raws (iron ore, copper ore, crystal, scrap, hide + carbon,
+silica, sulfur, resin, ice), 11 refined (iron ingot, copper ingot, steel,
+glass, polymer, wiring, leather, salvaged parts, powder, coolant, focus
+crystal), 12 parts (plate, rod, gear, spring, tube, lens, circuit, power
+cell, casing, strap, blade blank, weave), 22 components (receiver, barrel,
+stock, grip frame, emitter, magazine body, edge, plating, padding,
+harness, visor, drill head, motor, chassis, hull section, engine, reactor
+= the Power Core, avionics, wheel set, frame, panel, machine core); 98
+recipes. A rifle is receiver + barrel + stock + grip + emitter; a pistol
+receiver + barrel + grip + magazine. Rarity scales component counts
+(epic ×2), channel seconds (×1/2/3/4) and the level gate (common 1,
+uncommon 3, rare 5, epic 10 — was 1/5/10/15, which put the first rifle
+hours away once a rifle took 30 crafts). Rare and epic finals are made at
+the **assembler**, not the bench.
+
+**Grade and quality.** Stackable materials, parts and components carry a
+`grade` 1–5 (absent = 1). Stacks of different grades never merge. A raw's
+grade is its node's: safe zones 1 (the pad) and 2 (the relay), contested
+3–4 (the outpost and camp outskirts), 5 for the camp's crystal and copper.
+Vendor materials are grade 1; drops carry their table's grade. A craft's
+output grade is the floor of its inputs' quantity-weighted mean grade, so
+grade carries up the chain; `pick` "low" (default) spends the lowest
+grades, "high" the highest. A final item's quality is `clamp(skill term +
+round(6 × mean component grade), 1, 100)` with the Phase 29 skill term
+rescaled to 10–70 (`10 + (60 × (level − 1) + 49) / 98`): a level-1 crafter
+with grade-1 parts makes quality 16, a level-99 crafter with grade-5 parts
+100.
+
+**Machines.** Four placeable structures, powered by nothing for now
+(`ponytail:` a power grid later): the **smelter** (smithing's refined
+metal: ingots, steel, wiring), the **fabricator** (every part, forge or
+bench), the **assembler** (bench components and finals, including the
+rare/epic finals only it makes) and the **chem plant** (every chemistry
+recipe: polymer, powder, coolant, glass, focus, casings, cells, ammo,
+medkits). A machine serves a recipe when its station, tier and skill are
+all in the machine's lists (items.json `machine`). Each has an input buffer and an output
+buffer (20 stacks each) and a **queue of 20 jobs**. A job freezes its
+queuer's name, level and token; units run back to back on **wall-clock
+timestamps**, so a queue keeps running unattended, while the owner is
+offline and across a restart (the state rides the structure row,
+migration 010). A unit takes its inputs from the input buffer when it
+starts (what is missing is pulled from the **linked input container**:
+one chest the owner placed, or the owner's vehicle hold, within 6 m) and
+lands its output in the output buffer, pushed on to the **linked output
+container** as far as it fits. A queue with nothing to take stalls
+`missing_materials`; a full output buffer stalls `output_full`. XP is
+owed to the queuer and paid on their next touch of the machine. No
+conveyors, one link per side, no `craft_extra` bonus unit on a machine.
+Bench and forge stay tier-0 stations, so a new player can bootstrap
+without a machine.
+
+**Structures.** The cap per character rises 5 → 20; machines count. A
+bench is hand-made from a frame + panel; chest 2 panels; forge frame + 2
+panels (Construction 3); smelter frame + panel + machine core
+(Construction 2 since loop polish 2: a bench (60 XP) and one chest (40 XP)
+reach it, so the first machine lands in hour 2 instead of after a third and
+fourth chest); fabricator/chem plant the same bill (Construction 3);
+assembler 2 frames + 2 panels + core (Construction 5); the dock site 4
+frames + 4 panels (Construction 10).
+
+**The vendor.** The quartermaster sells only bootstrap gear: the Pocket
+Pulser (sidearm), the Scout set and pack, the mining drill and cutter,
+cells and medkits, and grade-1 basics — iron/copper ore, scrap, carbon,
+resin, sulfur, iron/copper ingots, steel, polymer — each **20 per
+character per UTC day** (`ponytail:` counts live in memory, a restart
+forgets them). It buys anything at the existing sell formula. The rifles,
+SMG, DMR, melee weapons, throwables, Bulwark set, charm and potion left
+the stock list: they are made.
+
+**From nothing (C241).** A fresh character: scrap by hand at the pad
+wreck → salvaged parts and the crude drill in the hands → iron, carbon,
+resin, sulfur at the pad nodes → ingots, steel, plates, rods, polymer at
+the pad forge → the relay: First Scrap pays 180 cr, frame + casing + panel
+at the relay workbench, a workbench by hand → copper ore from the
+quartermaster → the bench by the forge → benches, chests and a smelter to
+Construction 5 → the assembler → receiver, barrel, stock, grip, emitter →
+the Pulse Rifle. `test/t50-production.mjs` walks it with
+`SA_TIME_SCALE=0.02` (QA-STATUS "Phase 33" has the real-time budget).
 
 ### The kit swap — the world in the Quaternius kits (Phase 25)
 
@@ -2350,6 +2450,35 @@ missions. Fetch missions turn in here. The quartermaster also offers
 the starter kill mission, so the loop is teachable without leaving
 spawn.
 
+**The starter fight (loop polish 2).** The starter kill mission is **Pest
+control** (`mission.cull.wild`): four green blobs from the east herd, about
+100 m from the pad (23 hp, 5 dmg/s each; a Scout-armored player survives
+~19 s of one, a Crude Pocket Pulser kills one in under a second). **Thin
+the herd** (`mission.cull`, any 5 kills, 250 CR) is no longer a starter
+mission: it names the outpost and camp as contested ground for a crafted
+rifle, Raider armor and a friend, and only the dispatcher offers it.
+`server/internal/server/fight_table_test.go` prints every archetype's
+damage through each armor set and asserts the balance rules (a starter
+target survives ≥ 10 s and dies in ≤ 8 s to a Crude pulser; no single
+camp or outpost raider downs a Scout-armored player in < 6 s).
+
+**Danger banners.** A zone may carry `danger` text and a `danger_radius`
+(m of arc; served in the defs `security` rows): within it the HUD shows the
+text in red under the compass. The camp reads "RAIDER CAMP · five raiders in
+Raider armor fight as a pack · not a starter's fight …" from 75 m, the
+outpost its own from 60 m; the map labels them "Raider camp · DANGER" and
+"Outpost · raiders".
+
+**FIRST STEPS** (`UI/FirstSteps.cs`): a four-stage path on the HUD, the
+current stage only, every line ticked from real state or from what the
+server's replies showed (remembered per character in
+`user://first_steps.cfg`): 1 GEAR UP (scrap → crude drill → ore → First
+Scrap / sell → a Scout piece worn), 2 FIRST FIGHT (steel at the forge → a
+Pocket Pulser → Pest control → a repair), 3 A BASE THAT WORKS (workbench →
+chest → a haul through the shared rover hold → smelter → linked chests →
+an armor piece from its ingots), 4 CONTESTED GROUND (bank → an attachment
+in the gunsmith → a party → Thin the herd).
+
 ### Bounties — the limited missions
 
 - **One live at a time.** The mission system spawns a named bounty NPC
@@ -2399,11 +2528,11 @@ Phase 22's refinery (Construction greyed until Phase 23).
 |---|---|---|---|
 | **Marksmanship** | damage dealt (2 XP/point), kills (+40, warlord +400) | +0.4% weapon damage | future weapon tiers |
 | **Athletics** | metres sprinted (1 XP/10 m), jumps landed (1 XP) | +0.15% sprint speed | — |
-| **Driving** | metres driven as the driver (1 XP/10 m) | +0.3% rover accel & grip | future vehicle tiers |
+| **Driving** | metres driven as the driver (1 XP/10 m) | +0.3% rover accel | future vehicle tiers |
 | **Piloting** | metres flown as pilot (1 XP/10 m), clean landings (+50) | +0.3% ship handling | future ship tiers |
 | **Scavenging** | loot pickups (10 XP × qty) | +0.3% extra-roll chance on loot tables | rare-drop table at 30 |
 | **Commerce** | credits moved at shops (1 XP / 5 cr, buy or sell) | −0.2% buy prices (cap −19.6%) | future vendor stock tiers |
-| **Recon** | first discovery of each POI (+250, permanent per player), scout missions (+100) | +0.5% compass discovery range | — |
+| **Recon** | first discovery of each POI (+250, permanent per player), scout missions (+100) | +0.5% discovery range (84 m × (1 + bonus): first-visit XP and scout missions; "inside a discovered POI" stays 84 m) | — |
 | **Mining** | Phase 12: node yields (node `xp`) | −0.5% channel time | nodes by `level` |
 | **Salvaging** | Phase 12: wreck yields (node `xp`) | −0.5% channel time | nodes by `level` |
 | **Engineering** | Phase 12: bench crafts (recipe `xp`) | +0.3% extra-output chance | recipes by `level` |
@@ -2439,8 +2568,10 @@ per-level bonus, and where it applies. Launch set:
 
 - **Recon → Scavenging**: +0.2%/Recon-level extra loot yield inside a
   discovered POI's radius — knowing the ground pays.
-- **Athletics → Driving**: +0.1%/Athletics-level rover grip — a fit
-  body drives harder.
+- ~~Athletics → Driving rover grip~~: removed 2026-12-20 (gap fix). Grip
+  is a shared-sim constant the client predicts with; a per-driver grip
+  needs the wire and both sims, and a sheet line that does nothing may not
+  ship.
 - **Scavenging → Commerce**: +0.1%/Scavenging-level better sell
   prices — knowing what junk is worth.
 - **Engineering → Mining** (Phase 12): +0.1%/Engineering-level faster
@@ -2466,8 +2597,9 @@ Salvaging cuts scrap out of wrecks, Engineering turns both into things
 at a workbench, and `shop_sell` turns anything with a value into
 credits. **Travel is the loop**: ore lies in the rocks around the pad,
 wrecks lie inside the guarded scrapyard, the bench stands at the relay,
-the buyer stands at the pad. Raw materials — and only raw materials —
-spill where you die. Everything below is data; the verbs are
+the buyer stands at the pad. What you carry drops in your bag where you
+die in contested space (Phase 31, "Death and the bag"; this phase first
+spilled raw materials only). Everything below is data; the verbs are
 `shop_sell`, `gather`, `gather_cancel`, `craft` (PROTOCOL).
 
 #### Nodes
@@ -2549,7 +2681,7 @@ the panel like the other three.
 #### Materials, tools, and the bag
 
 New item `kind` **`material`** (`mat.ore.iron`, `mat.ore.copper`,
-`mat.scrap`): stackable, sellable, spills on death, crafts into things.
+`mat.scrap`): stackable, sellable, carried (so in the death bag), crafts into things.
 New item `kind` **`tool`** with `slot: "tool"` — the first residents of
 that slot. Every item may carry a **`value`** (integer credits):
 `shop_sell` pays `value × sell_rate`, and an item without `value`
@@ -2633,15 +2765,11 @@ plate has nowhere to go). Result: `{"inventory", "crafted": {item,
 qty}}`. Medkits, the scanner and weapon mods arrive with Phase 13's
 `use` verb and `mod` slot.
 
-#### Death spills the raw
+#### Death spills the raw (retired by Phase 31)
 
-Amends "Death and respawn": on death, every `material` stack leaves the
-bag and becomes a loot drop where the body fell — one drop per stack,
-ordinary `loot_dropped` events, ordinary walk-over pickup by **anyone**,
-ordinary `loot_lifetime` (120 s; this phase makes the lifetime real —
-drops have never expired). Equipment, credits, tools, ammo, everything
-else stays. Run back and you have it; someone else ran first and they
-have it. Scavenging XP applies to the re-pickup like any pickup.
+Phase 12 spilled every `material` stack as loot where the body fell.
+Phase 31 replaced it: see "Death and the bag" under "Player death and
+respawn". `loot_lifetime` (120 s) stays real for NPC drops.
 
 #### Client
 
@@ -2714,9 +2842,12 @@ RANGE stats and its magazine display. Deltas add; nothing multiplies.
 
 | item | rarity | `mod` deltas | value | recipe (Eng level, inputs, xp) |
 |---|---|---|---|---|
-| `mod.barrel` | rare | `max_range +40`, `falloff_start +20`, `falloff_end +40` | 90 | 12: `mat.ore.copper` ×4, `mat.scrap` ×4, xp 250 |
-| `mod.mag` | rare | `magazine +10` | 90 | 12: `mat.ore.copper` ×3, `mat.scrap` ×6, xp 250 |
-| `mod.coil` | epic | `damage +5` | 160 | 15: `mat.ore.copper` ×6, `mat.ore.iron` ×4, xp 400 |
+| `mod.barrel` | rare | `max_range +40`, `falloff_start +20`, `falloff_end +40` | 90 | bench, Engineering 10, 36 s: `mat.wiring` ×6, `mat.parts` ×3, `mat.crystal` ×3, xp 45 |
+| `mod.mag` | rare | `magazine +10` | 90 | bench, Engineering 10, 36 s: `mat.wiring` ×6, `mat.parts` ×3, `mat.crystal` ×3, xp 45 |
+| `mod.coil` | epic | `damage +5` | 160 | bench, Engineering 15, 48 s: `mat.wiring` ×8, `mat.parts` ×4, `mat.crystal` ×4, `mat.core` ×1, xp 80 |
+
+(Recipe column corrected 2026-12-20 against `recipes.json`: Phase 22's
+generated recipes replaced the Phase 13 ore/scrap ones.)
 
 A worn rifle keeps its loaded rounds when a mag mod comes off: the
 magazine is clamped to the new size on the next reload, never emptied.
@@ -2782,28 +2913,50 @@ shooting a target range (`docs/ROADMAP.md`).
 - **Inventory** is a list of `{item, qty}` stacks on the player row, at most
   `inv_slots` stacks, each capped at that item's `stack_max`. A purchase that
   would exceed either is refused (`no_space`).
-- **Equipment** is one map, `{slot: item}`. The slot set is data
+- **Item instances (Phase 29).** An item with `unique: true` — weapons
+  (melee included), armor, tools, gadgets, accessories, vehicles — is never a
+  stack: each one carried is an instance `{uid, item, quality, dur, dur_max,
+  maker, skin, mods}` taking one bag slot (`stack_max` 1), so a bag can hold
+  two rifles that differ. The instance moves WHOLE through every path:
+  equip/unequip, `drop` (to the ground 2 m ahead) and pick-up, chest in/out,
+  sell and the session's buyback (the same instance comes back), craft
+  output, deliveries, vehicles. New instances: shop and NPC loot at quality
+  50 with no maker; a craft at `min(100, 25 + round(75·(L−1)/98))` for the
+  recipe skill's level L, maker = the crafter's character name (material
+  grade joins the formula in Phase 33). Quality scales weapon damage and
+  armor class and resists by `1 + 0.15·(q−50)/50` (±15 % at the ends) and
+  `dur_max` likewise; Phase 30 spends durability ("Armor and damage"). Display tiers: Crude 1–20,
+  Standard 21–40, Fine 41–60, Superior 61–80, Masterwork 81–100. A **skin**
+  is a look on the base item (`weapon.pulse` skin `dune`, `weapon.smg` skin
+  `frost`; `items.json` `skins`), not a separate item; other players see the
+  look only (item + skin), never uid/quality/maker. uids come from the
+  store's sequence in blocks of 1000 (Postgres `item_uid_seq`, SQLite one
+  `item_uid` row); a server with no database counts down from −1. (The
+  death spill was materials only; Phase 31 drops the whole carried bag.) Old saves migrate on load: a skin
+  item id (`weapon.pulse.dune`) becomes base + skin, every unique stack
+  becomes instances at quality 50, an `{slot: item}` worn map points at
+  the matching instances; the JSON columns are versioned (`{"v":2,…}`) and
+  rewritten on the next save.
+- **Equipment** is one map, `{slot: instance}` (Phase 29; was `{slot: item}`). The slot set is data
   (`items.json` `equip_slots`, Phase 11.7): `head`, `chest`, `legs`,
   `hands`, `feet`, `back`, `accessory1`, `accessory2`, `primary`,
   `secondary`, `tool`, `gadget`, and from Phase 13 `mod` (a weapon mod,
   applied to whatever `primary` is worn). An item declares the slot it fits; an
-  `accessory` item fits either accessory slot; one stack of one sits in
-  one slot at a time. `equip` with an empty item clears a slot. `primary`
+  `accessory` item fits either accessory slot; one instance sits in one
+  slot at a time, and stays in the bag while worn. `equip` with an empty item clears a slot. `primary`
   and the worn slots (`head`, `chest`, `legs`, `hands`, `feet`, `back`) are
   visible on the body and on the wire to others (`equipped` and `worn`
-  events, PROTOCOL.md); armor values of every worn item are summed
-  (the character panel's ARMOR) and scale each incoming hit by
-  100 / (100 + armor), rounded, never below 1 (`sim.Mitigate`): full Scout
-  (23) takes ~19% off, full Bulwark (46) ~32%. Equipping an item you do not own is refused.
+  events, PROTOCOL.md); Phase 30 replaced the summed armor value with
+  per-zone protection ("Armor and damage" below). Equipping an item you do not own is refused.
 - Ammunition is an item like any other. The weapon's `magazine` is *not* in the
   inventory — it is loaded rounds, held per equipped weapon; `reload` moves
   rounds from the `ammo.cell` stack into the magazine.
 
 | Param | Value | Note |
 |---|---|---|
-| `start_credits` | 1000 | new player row |
-| `start_items` | `ammo.cell × 120` | new player row; the rifle is bought, not given |
-| `inv_slots` | 20 | stacks, not items |
+| `start_credits` | 0 | new player row (Phase 22 "from nothing"; was 1000; dev fleets fund it with `SA_START`) |
+| `start_items` | none | new player row (Phase 22; was `ammo.cell × 120`) |
+| `inv_slots` | 20 | stacks and instances, not items |
 | `stack_max` (weapon) | 1 | weapons do not stack |
 | `stack_max` (ammo) | 300 | |
 
@@ -2824,10 +2977,14 @@ drop. NPC projectiles arrive in Phase 3 and are a separate entity type.
 | `falloff_start` | 40 | m | full damage at or below |
 | `falloff_end` | 120 | m | |
 | `falloff_min` | 0.35 | × | damage multiplier at `falloff_end` |
-| `spread_base` | 0.6 | deg | cone half-angle at rest |
-| `spread_max` | 2.5 | deg | |
-| `spread_per_shot` | 0.35 | deg | added per shot fired |
-| `spread_decay` | 3.0 | deg/s | recovery toward `spread_base` |
+| `spread_base` | 1.2 | deg | HIP cone half-angle at rest (Phase 28; was 0.6) |
+| `spread_max` | 3.5 | deg | hip ceiling (was 2.5) |
+| `spread_per_shot` | 0.20 | deg | bloom added per shot fired (was 0.35) |
+| `spread_decay` | 6.0 | deg/s | bloom recovery toward `spread_base`, after the grace (was 3.0) |
+| `spread_ads` | 0.20 | × | Phase 28: cone multiplier while aiming down sights (default 0.25) |
+| `headshot_mult` | 2.0 | × | Phase 28: damage multiplier on a headshot (default 2.0) |
+| `recoil_v` / `recoil_h` | 0.32 / 0.18 | deg | Phase 28, client-only: muzzle climb per shot / max random left-right per shot |
+| `recoil_first` / `recoil_recover` / `recoil_ads` | 2.0 / 14 / 0.75 | × / deg/s / × | Phase 28, client-only: first-shot kick, settle-back rate after firing stops, multiplier while aiming |
 
 **The armoury (2026-10-01).** Three more guns on the same schema, all
 sold by the quartermaster and all firing `ammo.cell`:
@@ -2836,30 +2993,72 @@ sold by the quartermaster and all firing `ammo.cell`:
 |---|---|---|---|
 | name | Pocket Pulser | Scrap SMG | Longshot DMR |
 | `price` | 120 | 220 | 480 |
-| `damage` | 20 | 14 | 60 |
-| `fire_interval` | 0.22 | 0.075 | 0.45 |
+| `damage` | 20 | 19 | 60 |
+| `fire_interval` | 0.2 | 0.1 | 0.45 |
 | `magazine` | 12 | 40 | 10 |
 | `reload_time` | 1.4 | 1.8 | 2.6 |
 | `max_range` | 60 | 70 | 250 |
 | `falloff_start` / `end` / `min` | 20 / 60 / 0.3 | 15 / 60 / 0.3 | 120 / 250 / 0.6 |
-| `spread_base` / `max` / `per_shot` / `decay` | 0.8 / 2.5 / 0.5 / 4 | 1.0 / 3.5 / 0.3 / 4 | 0.15 / 1.2 / 0.8 / 2 |
+| `spread_base` / `max` / `per_shot` / `decay` (hip, Phase 28) | 0.9 / 3.0 / 0.5 / 6 | 1.0 / 3.5 / 0.12 / 7 | 2.0 / 4.0 / 1.0 / 4 |
+| `spread_ads` | 0.25 | 0.30 | 0.03 |
+| `headshot_mult` | 2.0 | 2.0 | 2.0 |
+| `recoil_v` / `h` / `first` / `recover` / `ads` | 0.55 / 0.15 / 1.0 / 14 / 0.8 | 0.22 / 0.20 / 1.75 / 16 / 0.8 | 0.85 / 0.10 / 1.0 / 10 / 0.7 |
 | `class` | `pistol` | — | — |
 
 `weapon.class` (optional) is the hold family. It is empty for a long gun and
 `pistol` for the sidearm, and it picks the body's `*_pistol` clips. The
 client paces its own trigger by the held weapon's `fire_interval`.
+Every `fire_interval` (and melee `interval`) is a whole number of 20 Hz
+ticks: the server rounds to ticks, so 0.075 s once fired at 10/s, not
+13.3 (gap fix 2026-12-20: SMG 0.1 s at damage 19 keeps its intended ≈ 187
+DPS before falloff; sidearm 0.22 → 0.2, the 4 ticks it always fired at).
+`defs` TestFireIntervalWholeTicks guards it.
 
 Damage is `round(damage · falloff)`, with `falloff` linearly interpolated from
 `1.0` at `falloff_start` to `falloff_min` at `falloff_end`, clamped at both ends.
+
+**Cone of fire (Phase 28).** The four `spread_*` numbers are the HIP cone.
+Each shooter carries a bloom (degrees above `spread_base`, server-side,
+per entity). At each accepted shot:
+
+```
+cone  = clamp(spread_base + bloom, spread_base, spread_max) · stance
+bloom = min(bloom + spread_per_shot, spread_max − spread_base)
+```
+
+Bloom decays at `spread_decay` deg/s toward 0, but only for the time beyond
+`1.25 · fire_interval` since the shooter's last shot (rounded up to whole
+ticks), so holding the trigger at cadence only grows it and a pause gives it
+back. Decay is computed lazily from tick numbers at the next shot — no
+per-tick work, nothing persisted. `stance` multiplies: aiming (the aim bit set
+in the input in effect for the shot) × `spread_ads`; moving (horizontal speed
+> 1.0 m/s) × 1.5; airborne (not grounded) × 2.0 — airborne replaces moving,
+never both. A seated gunner's stance is 1 (the aim bit is ignored in a seat).
+Changing the primary weapon resets the bloom. Recoil (`recoil_*`) is the
+client's to apply and the player's to control; the server only passes the
+numbers through `defs` and never moves the aim for it.
 
 **Spread is resolved server-side and is not predicted.** The client draws its
 crosshair from the same numbers so the cone is honest, but the actual deviation
 applied to `dir` is drawn from the server's per-connection RNG. A client-chosen
 deviation is a client-chosen hit.
 
-**No headshots in Phase 2.** One hitbox per entity (below). Split hitboxes and a
+**No headshots in Phase 2.** *(Superseded by Phase 28 — see "Headshots"
+below.)* One hitbox per entity (below). Split hitboxes and a
 head multiplier land in Phase 3 with enemies worth aiming at — they change every
 damage number, and doing that once, against real enemies, beats doing it twice.
+
+**Headshots (Phase 28).** Still one capsule per entity; the head is a zone of
+it. A body whose def says `headshots` — the player body and the humanoid NPC
+archetypes (grunt, gunner, warlord, the shopkeeper-type humanoids), never
+creatures, wildlife, target dummies or vehicles — takes `headshot_mult` from a
+hit whose point lies within the top `head_zone` = **0.30 m** of its hitbox
+height, measured along the VICTIM's own rewound up from its rewound feet (the
+crown cap above the height counts as head). Damage is
+`round(damage · falloff · marksmanship · headshot_mult)` — the multiplier
+after falloff, before rounding. Player hitscan shots only: melee, bursts and
+NPC fire never headshot. The `hit` event carries a headshot flag (PROTOCOL
+`hit` flags).
 
 ### Melee (2026-10-03)
 
@@ -2873,7 +3072,8 @@ chest (1.1 m up) and lies inside `arc` degrees of the facing, flattened onto
 the ground, takes `damage` (`sim.InArc`). `arc` 360 hits everything around
 you. Cadence is `interval`, server-enforced like `fire_interval`; no
 ammunition, no rewind (targets at their current positions — at 2–3 m reach
-the lag reads fine). Players are not hit (no PvP). Damage trains Athletics.
+the lag reads fine). Players are hit only where PvP is allowed (Phase 31,
+"PvP and zones"). Damage trains Athletics.
 
 | item | name | hands | `damage` | `interval` s | `range` m | `arc` ° | price |
 |---|---|---|---|---|---|---|---|
@@ -2977,6 +3177,220 @@ alone, and the retired TS client rendered on local receive time. A player
 shooting what their screen showed hit 0 of 8 moving targets, while aiming at
 the target's live position — which no real client can know — hit 8 of 8
 (`docs/QA-STATUS.md`, C14).
+
+### Armor and damage (Phase 30)
+
+Armor matters per hit, not as one number. Every strike has a **damage
+type** (`kinetic`, `energy`, `explosive`, `thermal`, `corrosive`) and a
+**pen** (penetration, a float); every armor piece has the **zones** it
+guards, a **class** 1–6 and a **resist** per type (0–0.8). The server
+resolves a hit in this order (`sim.Resolve`):
+
+1. **Zone.** A ray hit's point on the capsule: `head` if it is in the top
+   0.30 m, `legs` below 0.45 × height, else `arms` when the ray's closest
+   approach to the body axis is past 0.6 × radius (a shot that grazes the
+   side), else `torso`. A melee swing (no ray) is `torso`. A blast is
+   `spread`: its damage is split head 10 % / torso 45 % / arms 20 % /
+   legs 25 %, each share meeting its own zone's guard.
+2. **Headshot multiplier** first (it is the shot's damage), then armor.
+3. **The zone's guard**: the best worn piece covering it (highest class;
+   ties by total resist). Slot coverage when the item names no `zones`:
+   head → head; chest → torso + arms; hands → arms; legs and feet → legs.
+   Class and resist are scaled by quality and by **wear**: full value down
+   to half durability, then linearly to half at 0. Resist caps at 0.8.
+4. **Pen vs class.** `pen ≥ class`: penetrated, `damage × (1 − resist ×
+   0.25)`. `pen < class`: **stopped**, `damage × (1 − resist) ×
+   0.6^(class − pen)`. Class 0 = no guard, damage untouched. At least 1.
+5. **Wear.** The piece that guarded the hit loses `max(1, round(absorbed
+   × 0.1))` durability (absorbed = damage before − after).
+
+The `hit` event's flags say armored / stopped and the zone (PROTOCOL.md);
+the client draws a stopped hit's marker smaller and steel-blue, with
+STOPPED or PEN under the reticle.
+
+| Weapon | Type | Pen | | Armor (quality 50) | Weight | Class | kin / en / exp / th / cor |
+|---|---|---|---|---|---|---|---|
+| Pulse rifle | energy | 3 | | Scout (all 5) | light | 2 | .15 / .25 / .10 / .15 / .10 |
+| SMG | energy | 2 | | Raider (helm, suit, legs) | medium | 3 | .25 / .20 / .20 / .40 / .15 |
+| Longshot DMR | energy | 5 | | Bulwark helm/legs/gloves/boots | heavy | 4 | .45 / .35 / .35 / .25 / .25 |
+| Sidearm | energy | 2 | | Bulwark suit | heavy | 5 | as above |
+| Dagger | kinetic | 2 | | Iron plate | heavy | 4 | .50 / .15 / .30 / .10 / .05 |
+| Sword, axe | kinetic | 3 | | | | | |
+| Greatsword, greataxe | kinetic | 4 | | | | | |
+| Hammer | kinetic | 5 | | | | | |
+| Frag / fire / acid | explosive 4 / thermal 2 / corrosive 3 | | | | | | |
+
+A worked hit: the DMR (60, pen 5) on a Bulwark suit's torso (class 5,
+energy .35) penetrates for `60 × (1 − .35 × .25)` = 55; the pulse rifle
+(pen 3) on the same suit is stopped: `damage × .65 × .6²` = 23 % of it.
+
+**NPCs** run the same code. An archetype's `worn` items guard it as a
+player's would (base quality, never worn down — ponytail: NPC gear does
+not wear until it drops as loot); its attack is the type and pen of the
+weapon it uses (melee for a swing, primary for a round), or its own
+`damage_type`/`pen`. **Wildlife** has natural armor by family
+(`server/data/natural.json`, keyed by mob id prefix — `mobs.json` is
+generated): blobs class 1 kinetic .4 / corrosive .3, big beasts 2, mechs 3
+(kinetic .4, energy .2, thermal .3), aliens 2 (corrosive .6), dungeon
+undead 1 (thermal .5), flyers 0 (explosive .2), humans 1.
+
+**Weapon durability.** A gun loses 1 per 50 shots fired, a melee weapon 1
+per 10 swings. Below 25 % durability its spread and recoil grow linearly to
+× 1.5 at 0. **Death** costs every worn item 10 % of its `dur_max` (the
+carried bag drops on a contested death, the worn gear stays and pays this
+instead).
+
+**Repair** at a workbench (the NPC bench or a placed `structure.bench`,
+REPAIR tab): costs the item's `repair` material — derived at load from its
+recipe's biggest input (not the core) at half the quantity, × the fraction
+worn, rounded up, at least 1 — restores `dur` to full and lowers `dur_max`
+by 3 % (rounded, at least 1). An item is repaired until it is not worth it.
+
+**Starter repair (loop polish 2, 2026-12-20).** Vendor starter gear (an
+item some shop stocks: the sidearm, the Scout set, the pack, the tools —
+defs `vendor`) and any instance of Crude or Standard quality (≤ 40) repair
+with **scrap** instead: `repair_basic` = Scrap × 2 per unit of the item's
+derived material (a steel plate is about three raw units, scrap one), × the
+fraction worn, rounded up, at least 1. Fine and better crafted gear keeps
+the derived rule above (steel plate for most metal). The dur_max −3 % rule
+is the same for both. The REPAIR tab says what it needs and what you have
+("needs 2 Scrap · you have 0 · pull scrap off any wreck").
+
+### Weight and carrying (Phase 30)
+
+Every item has a `weight` (kg). Everything in the bag counts, worn items
+included; a vehicle's hold does not. **Capacity** = 40 kg + 0.3 per
+Athletics level + a worn pack's `carry` (the Scout pack, +15).
+
+| Load | Rule (server AND the client's shared sim — `Input.Load`) |
+|---|---|
+| ≤ capacity | free |
+| over capacity | no sprint, move speed × 0.75 |
+| over 1.5 × capacity | pinned: no movement, no jump |
+
+A dev fleet's harness may lift the 40 kg base with `SA_CARRY_KG` (t44, t45
+and t47 seed structure bills heavier than a body; they set 1000). Never in prod.
+
+**Armor weight class** costs sprint on top of Athletics: the heaviest worn
+piece's class — light 0 %, medium 5 %, heavy 12 %.
+
+**Cargo holds.** An owned rover (400 kg) or ship (1500 kg) has a hold:
+hold F at it (a tap still boards) and the chest panel opens on it, titled
+CARGO and counted in kg; `chest_put` / `chest_take` with the vehicle's id,
+reach 8 m. A put past the hold's kg is refused `too_heavy`. The owner and
+online party members use it; it persists with the owner (ponytail: a row of
+the structures table, `cargo:<owner>:<item>`). Haul ore to the ship, fly it
+home. The ship and rover ITEMS weigh 0.1 kg (they are deeds, not the hull).
+
+**The public rover's shared hold (loop polish 2).** The spawn rover (no
+owner) has a 400 kg hold too, so a new player's first haul needs no dock:
+anyone may put and anyone may take — it is **not** safe storage, and the
+prompt says so ("hold for the SHARED hold (anyone can take from it)"). It
+lives as long as the server process (never persisted). An owned vehicle's
+`spawn` row names its owner (`rover\0Kade`, PROTOCOL), so the client offers
+"hold for your cargo hold" only on your own vehicle and "drive (Kade's)" on
+someone else's. Over capacity, the HUD line points at it: "OVERLOADED … ·
+load a rover's hold or a chest".
+
+The character sheet (C) shows HEAD / TORSO / ARMS / LEGS (class and worn
+piece's durability, resists in the tooltip) and CARRY (kg / capacity); the
+HUD shows `kg / cap KG` under the credits, and OVERLOADED / PINNED in red.
+Tooltips show type and pen on weapons, class / zones / weight class /
+resists on armor, and every item's weight.
+
+### Weapon customization (Phase 32)
+
+A gun has attachment **slots** (`items.json` `slots`): rifle, SMG and DMR
+`optic`, `muzzle`, `underbarrel`, `magazine`; the pistol `optic`, `muzzle`,
+`magazine`; melee none. An **attachment** is a unique item instance
+(quality, durability, maker, weight) with `attach {slot, fits, effects}`;
+`fits` names weapon families (`weapon.family`: rifle, smg, dmr, pistol).
+Fitted (`mod` op), it leaves the bag and lives inside the weapon's `mods`,
+whole, with its `slot`; stripped, the same instance comes back (no free bag
+slot: `bag_full`). The weapon carries its mods through trade, drop, chest,
+bank, the death bag and restarts, and weighs what they weigh. Fit or strip
+anywhere, not while downed, dead or mid-channel. The Phase 13 global `mod`
+slot stays as it was (`ponytail:` retire it when nothing sells or drops
+those three items).
+
+**One fold.** `sim.FoldWeapon` is the only place a weapon's numbers are
+made: def → damage × quality (Phase 29) → spread/recoil × wear (Phase 30)
+→ attachments (slot order optic, muzzle, underbarrel, magazine; each
+attachment's effects in key order) → ammo type → (WeaponWith) the Phase 13
+worn mod. Cone of fire, the reload channel, magazine size, falloff,
+penetration and NPC hearing all read it; `TestNoWeaponReaderBypassesFold`
+fails a new reader that goes round it. The client mirrors it in
+`client/shared/Core/WeaponFold.cs` (recoil kick, bloom ring, ADS time,
+zoom, the gunsmith's deltas); `test/tools/fold-parity.mjs` holds the two
+equal.
+
+**Effects** are multipliers (zoom is absolute; `no_flash` and `laser` are
+flags). Quality scales them: a gain (the stat moving the good way) is
+`1 + (m − 1)·f(q)`, a cost `1 + (m − 1)/f(q)`, with the Phase 29 curve
+`f(q) = 1 + 0.15·(q − 50)/50`. Lower is good for `spread_ads`, `ads_time`,
+`spread_hip` (the hip cone, × after the stance), `bloom` (spread per shot),
+`recoil_v`, `recoil_h`, `sound` (the shot's sound radius), `reload`; higher
+for `magazine` (× then rounded) and `falloff` (start and end).
+
+| Attachment | Slot | Fits | At quality 50 | At quality 100 |
+|---|---|---|---|---|
+| Reflex Sight `att.optic.reflex` | optic | rifle, smg, pistol | ADS spread ×0.80, ADS time ×0.80; 1×, a lit dot | ×0.77, ×0.77 |
+| 4x Scope `att.optic.scope4` | optic | rifle, smg, dmr | zoom 4×, ADS spread ×0.60, ADS time ×1.40, hip spread ×1.20 | 4×, ×0.54, ×1.35, ×1.17 |
+| Suppressor `att.muzzle.suppressor` | muzzle | all | sound ×0.25, no muzzle flash, falloff ×0.80 | ×0.14, —, ×0.83 |
+| Compensator `att.muzzle.comp` | muzzle | all | recoil v ×0.65, recoil h ×1.30, bloom ×1.15, sound ×1.30 | ×0.60, ×1.26, ×1.13, ×1.26 |
+| Vertical Grip `att.under.grip` | underbarrel | rifle, smg, dmr | recoil v and h ×0.80, ADS time ×1.15 | ×0.77, ×1.13 |
+| Laser Module `att.under.laser` | underbarrel | rifle, smg, dmr | hip spread ×0.70; a beam and dot everyone sees | ×0.655 |
+| Extended Magazine `att.mag.ext` | magazine | all | magazine ×1.5 (rifle 45), reload ×1.25 (2.5 s) | ×1.575 (47), ×1.22 |
+| Quick Magazine `att.mag.quick` | magazine | all | reload ×0.70 (1.4 s), magazine ×0.90 (27) | ×0.655, ×0.91 (27) |
+
+The reflex does not fit the DMR: its sight line sits inside the DMR's
+built-in scope. The 4x replaces that scope's view (it sheathes the tube).
+
+**Ammo types.** A weapon loads its `ammo_item` or any ammo whose
+`ammo.base` it is; the `ammo` op picks one, and that is all it fires: the
+reload takes only that type, none carried is `no_ammo`. Switching unloads
+the held gun's magazine into the bag. Penetration for the Phase 30 class
+formula is the weapon's `pen` + the ammo's.
+
+| Ammo | Damage | Pen | Pulse rifle (25 dmg, pen 3) vs class 0 / 3 / 4 / 5 / 6 (torso, raider suit resist 0.2 at class 3) |
+|---|---|---|---|
+| Energy Cell `ammo.cell` | ×1 | +0 | 25 / 24 / 15 / 9 / 5 (bare resist 0 rows: 25 25 25 25 15 9 5 for class 0–6) |
+| AP Cell `ammo.cell.ap` | ×0.8 | +2 | 20 / 19 / 20 / 20 / 12 |
+| Hollow Cell `ammo.cell.hp` | ×1.25 | −2 (floor 0) | 31 / 9 (stopped) / 7 / 4 / 2 |
+
+**Reload is a channel** (Phase 32 made it honest): the `reload` reply gives
+the effective `reload_time`, and the server drops every shot until it has
+passed. **Sound**: every accepted shot is heard by each NPC with an aggro
+radius within the weapon's `sound_radius` (rifle 45 m, SMG 40, DMR 60,
+pistol 30) of the shooter: for 5 s its aggro radius reaches the shooter
+(+2 m), so one in line of sight turns on them; a passive animal (radius 0)
+never does. Other players' clients play a shot at a volume and reach from
+the shooter's folded `sound_radius`, and draw no flash or tracer reveal for
+a suppressed one.
+
+**Sources.** No vendor sells an attachment or a special ammo type. Each has
+one recipe (`tools/gen_recipes.py`, `craft.json` shapes `att.*`, `ammo.ap`,
+`ammo.hp`): attachments are finals from components (reflex = visor +
+emitter, 4x = 2 visors + barrel, suppressor = barrel + padding, compensator =
+barrel + plating, grip = grip frame + padding, laser = emitter + grip frame,
+extended magazine = 2 magazine bodies, quick magazine = magazine body + grip
+frame; the bench, the assembler at rare), AP cells = power cell + steel, hollow
+cells = power cell + polymer (20 by hand, Chemistry). Raider grunts drop
+each attachment at 1.5 %, AP and hollow cells at 5 %; the warlord 6 % and
+25 %.
+
+**Visible.** Every gun model carries `socket.optic`, `socket.muzzle`,
+`socket.under` (long guns) and `socket.mag`; each attachment model's origin
+sits on its socket. Fitted parts are drawn on the first-person gun, the
+third-person / remote gun (the `equipped` event's tail names them) and the
+sheet doll. Aiming with an optic lines the eye up with the optic's
+`sight`→`front`, not the iron sights; the 4x narrows the FOV fourfold and
+scales mouse sensitivity with it.
+
+**Gunsmith** (from a weapon in the bags, or its key): the gun drawn large,
+its slots, what in the bag fits each (quality tier), the stat change
+current → would-be in green / red before committing, and the ammo type
+with counts. Weapon tooltips list fitted parts and the loaded ammo.
 
 ### Interaction
 
@@ -3162,6 +3576,15 @@ whole fight, and a third variant adds nothing until these two feel right.
 | `turn_rate` | 360 | 270 | deg/s |
 | `xp` / loot roll | `loot.grunt` | `loot.gunner` | — |
 
+A shooter that also carries a blade (`melee`) swaps to it inside the
+blade's reach + 1.5 m: `melee_damage` per swing at `melee_interval` s (loop
+polish 2: the gunner's Shiv swung at the Shiv's own 0.4 s, 20 dmg/s — twice
+a grunt's axe; it is now 8 per 1.0 s). The warlord had `kind: ranged` with
+no `projectile_speed`, so it fell to the brawler branch, which stretches a
+held weapon's reach to `attack_range`: a 360° Maul at 26 m. It now shoots
+(pulse, 14 per 1.0 s, 45 m/s) and swings the Maul (20 per 1.3 s) only up
+close.
+
 **Leash is measured from the NPC's post, not from the player.** Chasing "until
 the player is far away" means a kited enemy follows forever, because the player
 controls the distance. Anchoring to the post bounds the fight to its camp.
@@ -3333,14 +3756,85 @@ encampment whose geometry can trap an NPC in a concave corner.
 | `health_regen_delay` | 8.0 | s — out of combat |
 | `health_regen_rate` | 8 | hp/s |
 
+- Phase 31: 0 health is DOWNED first, not death — see "Soft death" below.
 - Death: velocity zeroed, `dead` flag set, input ignored except look. The body
   stays where it fell for the delay — an instant vanish reads as a disconnect.
-- Respawn at the spawn point, full health, with `respawn_invuln` of immunity.
-  Without it a camp that killed you once kills you again before you can move.
-- **Inventory and credits are kept on death** — except raw materials, which
-  Phase 12 spills where you fell ("Death spills the raw" under Skills).
+- Respawn at the safe zone nearest the body (by arc: the spawn pad or the
+  relay, any zone with `security: safe`), on a clear spot near its origin
+  (1 m rings out to 8 m, off players, solids and entities), full health,
+  with `respawn_invuln` of immunity. Without it a camp that killed you once
+  kills you again before you can move.
+- **Worn gear and credits are kept on death.** What you carry drops in your
+  bag on a contested death ("Death and the bag").
 - Regeneration starts `health_regen_delay` after the last damage TAKEN, and
   stops the moment damage lands again.
+
+#### Soft death (Phase 31)
+
+Dying is not instant, so it is not crushing. At 0 health a player goes
+DOWNED: on the ground, crawling, bleeding, its teammates (or anyone) able
+to pick it up.
+
+| Param | Value | Unit |
+|---|---|---|
+| `crawl_speed` | 0.8 | m/s — no sprint, jump, aim, fire, use |
+| `bleed` | 60 × clamp(1 − overkill / max, 0.25, 1) | s — 15–60 s, worse wounds bleed faster |
+| `bleed_hit` | 0.6 | s of bleed per hp of damage taken while downed |
+| `revive_reach` | 2.0 | m — start a revive or execute |
+| `channel_keep` | 2.5 | m — the pair may drift this far |
+| `channel_still` | 0.5 | m — the channeller may shift this far (unless the item says `moving`) |
+| revive, bare hands | 4 s → 25 % | — anyone can revive |
+| revive, medkit | 2 s → 60 % | — consumed on success |
+| revive, stim (`consumable.stim`) | 1 s → 40 %, on the move | — chemistry 5, 2 leather + 2 parts → 2 |
+| `execute` | 2.0 | s — PvP rules apply |
+| NPC bleed | 8 | s — humanoid NPCs only; any hit finishes |
+
+- **Instant death** skips downed: a headshot kill, or a blast whose overkill
+  is more than the victim's max health.
+- **While downed** a headshot, or a blast over 100, kills; any other hit
+  shortens the bleed by `bleed_hit` per hp. Regeneration stops.
+- **The bleed runs out**: death. **Give up** (`give_up`): death now.
+- **Revive**: anyone, friend or stranger, standing within reach, still. The
+  best carried revive item is used unless one is named. Getting hurt,
+  moving, drifting apart, or the target dying breaks the channel.
+- **Execute**: the finishing move on a downed body you are allowed to hurt
+  (PvP rules). A downed NPC needs no execute — any hit finishes it, and the
+  kill goes to the finisher; left alone it dies after 8 s and the kill goes
+  to whoever downed it. NPCs never revive.
+- Downed you can still open the inventory and skills, chat, manage the party.
+
+#### Death and the bag (Phase 31)
+
+- **Contested death**: everything you CARRY — every bag stack that is not
+  worn/equipped — drops as a **bag** (`bag.body`, the crate) where you died.
+  **Anyone** can open it and take from it; nobody can put into it. Emptied,
+  it is gone; unlooted, it rots after 300 s. Worn gear stays on you and pays
+  its 10 % death wear. Credits stay.
+- **Safe-zone death**: nothing drops. The line is where you DIE: crawl back
+  over the border and give up, and you keep your bag.
+- Quitting while downed in contested space drops the bag (no logging out
+  of a loss).
+- **The bank**: a Bank Terminal (`npc.bank`) stands in every safe zone. 60
+  stacks, one bank per character (every terminal opens it), never dropped,
+  kept through death and restart. Guests' banks last the session.
+
+#### PvP and zones (Phase 31)
+
+- Each zone is `safe` or `contested` (`zones/*.json` `security`). Safe zones
+  (the spawn pad, the relay) are a disc of `safe_radius` 40 m arc around the
+  zone's origin; everywhere else on the planet — the camp, the outpost, the
+  range, the wilderness — is contested.
+- **The border rule**: a player's shot, swing or thrown charge hurts another
+  player only when BOTH stand in contested space when it lands. Shooting out
+  of, or into, a safe zone does nothing.
+- **Friendly fire is on, not penalised**: a party is no protection in
+  contested space.
+- **Aggressor**: hurting another player — or a guard — flags you for 60 s.
+  **Guards** (`npc.guard`, Colony Guard: 400 hp, Bulwark armor, a DMR at
+  22 per 0.8 s out to 45 m) stand in each safe zone and shoot aggressors
+  who are INSIDE it; they ignore everyone else. Flee the zone and they let
+  you go. Guards are humanoids: they go down and die like anyone.
+- PvP earns no XP.
 
 ### Loot
 

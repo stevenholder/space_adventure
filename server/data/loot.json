@@ -1,191 +1,335 @@
 {
- "$comment": "Loot tables. Contract: docs/GDD.md 'Loot'. Each entry rolls independently against the server RNG; chance 1.0 is a guaranteed drop. Loot that will not fit in the inventory is left on the ground, never destroyed.",
- "version": 1,
- "tables": {
-  "loot.grunt": [
-   {
-    "item": "ammo.cell",
-    "qty": 15,
-    "chance": 1.0
-   },
-   {
-    "item": "armor.helmet.raider",
-    "qty": 1,
-    "chance": 0.06
-   },
-   {
-    "item": "armor.suit.raider",
-    "qty": 1,
-    "chance": 0.06
-   },
-   {
-    "item": "armor.legs.raider",
-    "qty": 1,
-    "chance": 0.06
-   },
-   {
-    "item": "throw.fire",
-    "qty": 1,
-    "chance": 0.15
-   },
-   {
-    "item": "melee.axe",
-    "qty": 1,
-    "chance": 0.04
-   },
-   {
-    "item": "mat.parts",
-    "qty": 2,
-    "chance": 0.25
-   }
-  ],
-  "loot.gunner": [
-   {
-    "item": "ammo.cell",
-    "qty": 25,
-    "chance": 1.0
-   },
-   {
-    "item": "throw.frag",
-    "qty": 1,
-    "chance": 0.12
-   },
-   {
-    "item": "melee.dagger",
-    "qty": 1,
-    "chance": 0.05
-   },
-   {
-    "item": "mat.parts",
-    "qty": 2,
-    "chance": 0.25
-   }
-  ],
-  "loot.node.iron": [
-   {
-    "item": "mat.ore.iron",
-    "qty": 2,
-    "chance": 1.0
-   }
-  ],
-  "loot.node.crystal": [
-   {
-    "item": "mat.crystal",
-    "qty": 2,
-    "chance": 1.0
-   }
-  ],
-  "loot.node.copper": [
-   {
-    "item": "mat.ore.copper",
-    "qty": 2,
-    "chance": 1.0
-   }
-  ],
-  "loot.node.wreck": [
-   {
-    "item": "mat.scrap",
-    "qty": 3,
-    "chance": 1.0
-   }
-  ],
-  "loot.warlord": [
-   {
-    "item": "ammo.cell",
-    "qty": 60,
-    "chance": 1.0
-   },
-   {
-    "item": "weapon.pulse",
-    "qty": 1,
-    "chance": 1.0
-   },
-   {
-    "item": "armor.suit.raider",
-    "qty": 1,
-    "chance": 1.0
-   },
-   {
-    "item": "mat.parts",
-    "qty": 2,
-    "chance": 0.25
-   }
-  ],
-  "loot.wild.small": [
-   {
-    "item": "mat.scrap",
-    "qty": 2,
-    "chance": 1.0
-   },
-   {
-    "item": "mat.hide",
-    "qty": 2,
-    "chance": 0.6
-   },
-   {
-    "item": "consumable.potion.heal",
-    "qty": 1,
-    "chance": 0.1
-   },
-   {
-    "item": "charm.rabbit",
-    "qty": 1,
-    "chance": 0.02
-   }
-  ],
-  "loot.wild.big": [
-   {
-    "item": "mat.scrap",
-    "qty": 5,
-    "chance": 1.0
-   },
-   {
-    "item": "mat.hide",
-    "qty": 2,
-    "chance": 1.0
-   },
-   {
-    "item": "mat.ore.iron",
-    "qty": 2,
-    "chance": 0.5
-   },
-   {
-    "item": "consumable.potion.heal",
-    "qty": 1,
-    "chance": 0.25
-   },
-   {
-    "item": "charm.rabbit",
-    "qty": 1,
-    "chance": 0.05
-   }
-  ],
-  "loot.wild.mech": [
-   {
-    "item": "mat.scrap",
-    "qty": 4,
-    "chance": 1.0
-   },
-   {
-    "item": "mat.ore.copper",
-    "qty": 2,
-    "chance": 0.4
-   },
-   {
-    "item": "ammo.cell",
-    "qty": 10,
-    "chance": 0.6
-   },
-   {
-    "item": "mat.wiring",
-    "qty": 2,
-    "chance": 0.3
-   },
-   {
-    "item": "mat.core",
-    "qty": 1,
-    "chance": 0.03
-   }
-  ]
- }
+  "$comment": "Loot tables. Contract: docs/GDD.md 'Loot'. Each entry rolls independently against the server RNG; chance 1.0 is a guaranteed drop. Loot that will not fit in the inventory is left on the ground, never destroyed. Phase 32: attachments and AP/hollow cells drop only here (raider grunts at low odds, the warlord more often); no vendor sells them.",
+  "version": 1,
+  "tables": {
+    "loot.grunt": [
+      {
+        "item": "ammo.cell",
+        "qty": 15,
+        "chance": 1.0
+      },
+      {
+        "item": "armor.helmet.raider",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "armor.suit.raider",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "armor.legs.raider",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "throw.fire",
+        "qty": 1,
+        "chance": 0.15
+      },
+      {
+        "item": "melee.axe",
+        "qty": 1,
+        "chance": 0.04
+      },
+      {
+        "item": "mat.parts",
+        "qty": 2,
+        "chance": 0.25,
+        "grade": 2
+      },
+      {
+        "item": "att.optic.reflex",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "att.optic.scope4",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "att.muzzle.suppressor",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "att.muzzle.comp",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "att.under.grip",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "att.under.laser",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "att.mag.ext",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "att.mag.quick",
+        "qty": 1,
+        "chance": 0.015
+      },
+      {
+        "item": "ammo.cell.ap",
+        "qty": 10,
+        "chance": 0.05
+      },
+      {
+        "item": "ammo.cell.hp",
+        "qty": 10,
+        "chance": 0.05
+      }
+    ],
+    "loot.gunner": [
+      {
+        "item": "ammo.cell",
+        "qty": 25,
+        "chance": 1.0
+      },
+      {
+        "item": "throw.frag",
+        "qty": 1,
+        "chance": 0.12
+      },
+      {
+        "item": "melee.dagger",
+        "qty": 1,
+        "chance": 0.05
+      },
+      {
+        "item": "mat.parts",
+        "qty": 2,
+        "chance": 0.25,
+        "grade": 2
+      }
+    ],
+    "loot.node.iron": [
+      {
+        "item": "mat.ore.iron",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ],
+    "loot.node.crystal": [
+      {
+        "item": "mat.crystal",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ],
+    "loot.node.copper": [
+      {
+        "item": "mat.ore.copper",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ],
+    "loot.node.wreck": [
+      {
+        "item": "mat.scrap",
+        "qty": 3,
+        "chance": 1.0
+      }
+    ],
+    "loot.warlord": [
+      {
+        "item": "ammo.cell",
+        "qty": 60,
+        "chance": 1.0
+      },
+      {
+        "item": "weapon.pulse",
+        "qty": 1,
+        "chance": 1.0
+      },
+      {
+        "item": "armor.suit.raider",
+        "qty": 1,
+        "chance": 1.0
+      },
+      {
+        "item": "mat.parts",
+        "qty": 2,
+        "chance": 0.25,
+        "grade": 4
+      },
+      {
+        "item": "att.optic.reflex",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "att.optic.scope4",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "att.muzzle.suppressor",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "att.muzzle.comp",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "att.under.grip",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "att.under.laser",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "att.mag.ext",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "att.mag.quick",
+        "qty": 1,
+        "chance": 0.06
+      },
+      {
+        "item": "ammo.cell.ap",
+        "qty": 20,
+        "chance": 0.25
+      },
+      {
+        "item": "ammo.cell.hp",
+        "qty": 20,
+        "chance": 0.25
+      }
+    ],
+    "loot.wild.small": [
+      {
+        "item": "mat.scrap",
+        "qty": 2,
+        "chance": 1.0
+      },
+      {
+        "item": "mat.hide",
+        "qty": 2,
+        "chance": 0.6
+      },
+      {
+        "item": "consumable.potion.heal",
+        "qty": 1,
+        "chance": 0.1
+      },
+      {
+        "item": "charm.rabbit",
+        "qty": 1,
+        "chance": 0.02
+      }
+    ],
+    "loot.wild.big": [
+      {
+        "item": "mat.scrap",
+        "qty": 5,
+        "chance": 1.0
+      },
+      {
+        "item": "mat.hide",
+        "qty": 2,
+        "chance": 1.0,
+        "grade": 2
+      },
+      {
+        "item": "mat.ore.iron",
+        "qty": 2,
+        "chance": 0.5,
+        "grade": 2
+      },
+      {
+        "item": "consumable.potion.heal",
+        "qty": 1,
+        "chance": 0.25
+      },
+      {
+        "item": "charm.rabbit",
+        "qty": 1,
+        "chance": 0.05
+      }
+    ],
+    "loot.wild.mech": [
+      {
+        "item": "mat.scrap",
+        "qty": 4,
+        "chance": 1.0,
+        "grade": 2
+      },
+      {
+        "item": "mat.ore.copper",
+        "qty": 2,
+        "chance": 0.4,
+        "grade": 3
+      },
+      {
+        "item": "ammo.cell",
+        "qty": 10,
+        "chance": 0.6
+      },
+      {
+        "item": "mat.wiring",
+        "qty": 2,
+        "chance": 0.3,
+        "grade": 2
+      },
+      {
+        "item": "mat.core",
+        "qty": 1,
+        "chance": 0.03,
+        "grade": 3
+      }
+    ],
+    "loot.node.carbon": [
+      {
+        "item": "mat.carbon",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ],
+    "loot.node.silica": [
+      {
+        "item": "mat.silica",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ],
+    "loot.node.sulfur": [
+      {
+        "item": "mat.sulfur",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ],
+    "loot.node.resin": [
+      {
+        "item": "mat.resin",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ],
+    "loot.node.ice": [
+      {
+        "item": "mat.ice",
+        "qty": 2,
+        "chance": 1.0
+      }
+    ]
+  }
 }

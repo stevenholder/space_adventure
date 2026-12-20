@@ -1,9 +1,10 @@
-// The gather channel and the death spill (Phase 12, docs/GDD.md "The
-// channel", "Death spills the raw").
+// The gather channel (Phase 12, docs/GDD.md "The channel"). The death
+// spill that lived here is gone: Phase 31's bag drop replaced it
+// (softdeath.go).
 //
 // Channel state lives on the client under s.mu and is stepped in tick().
-// Anything that touches the identity — the yield grant, the spill's strip
-// — is queued under the lock and drained after tick() releases it, the
+// Anything that touches the identity — the yield grant — is queued under
+// the lock and drained after tick() releases it, the
 // same shape as skillsTick's pickups: identities never nest under s.mu.
 package server
 
@@ -14,6 +15,7 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 const (
@@ -48,12 +50,6 @@ type yield struct {
 	hand  bool
 }
 
-// spill is a death waiting for its strip-and-drop outside s.mu.
-type spill struct {
-	c   *client
-	pos [3]float64
-}
-
 // gatherDuration is the channel in seconds after efficacy: the node's
 // channel × mult (the hands' 3, a crude tool's gather_mult) × (1 − skill
 // efficacy − synergies aimed at that skill), floored.
@@ -63,7 +59,17 @@ func gatherDuration(reg *defs.Registry, p *store.Player, nd defs.Node, mult floa
 	if d < gatherMinChannel {
 		d = gatherMinChannel
 	}
-	return d
+	return d * timeScale(reg)
+}
+
+// timeScale is SA_TIME_SCALE (Phase 33, a harness's knob, never in prod):
+// every channel, machine job and node respawn runs at this multiple; 1
+// when unset.
+func timeScale(reg *defs.Registry) float64 {
+	if reg != nil && reg.TimeScale > 0 {
+		return reg.TimeScale
+	}
+	return 1
 }
 
 // startGather begins c's channel on node for ticks. False when any channel
@@ -79,17 +85,26 @@ func (s *Server) startGather(c *client, node uint32, ticks int, hand bool) bool 
 // channelling reports whether c holds any channel, gather or craft. Under
 // s.mu.
 func (s *Server) channelling(c *client) bool {
-	return c.gather.node != 0 || c.craft.active() || c.pickup.structure != 0
+	return c.gather.node != 0 || c.craft.active() || c.pickup.structure != 0 || c.down.target != 0
 }
 
 // endGather clears c's channel and tells them why. items is the yield on
 // "done", nil otherwise. Under s.mu.
 func (s *Server) endGather(c *client, reason string, item string, qty int) {
+	s.endGatherGrade(c, reason, item, qty, 0)
+}
+
+// endGatherGrade is endGather naming the yield's grade (Phase 33: "grade"
+// rides gather_end when the yield is graded above 1).
+func (s *Server) endGatherGrade(c *client, reason string, item string, qty, grade int) {
 	node := c.gather.node
 	c.gather = gatherState{}
 	body := map[string]any{"node": node, "reason": reason}
 	if reason == "done" {
 		body["item"], body["qty"] = item, qty
+		if grade > 1 {
+			body["grade"] = grade
+		}
 	}
 	c.send(msg{data: protocol.EncodeEvent(protocol.Event{
 		EntityID: c.entity.ID, EventID: protocol.EventGatherEnd, Data: encodeJSON(body),
@@ -100,7 +115,7 @@ func (s *Server) endGather(c *client, reason string, item string, qty int) {
 // cancels ANY channel from Phase 22 on. refund is a craft unit's inputs the
 // caller owes back to the bag (it may hold the identity; this may not).
 // false if nothing was running. Under s.mu.
-func (s *Server) cancelChannel(c *client, reason string) (ok bool, refund *defs.Recipe) {
+func (s *Server) cancelChannel(c *client, reason string) (ok bool, refund []store.Stack) {
 	if c.gather.node != 0 {
 		s.endGather(c, reason, "", 0)
 		return true, nil
@@ -112,6 +127,10 @@ func (s *Server) cancelChannel(c *client, reason string) (ok bool, refund *defs.
 		s.endPickUp(c, reason, nil)
 		return true, nil
 	}
+	if c.down.target != 0 { // Phase 31: a revive or execute
+		s.endDownChannel(c, reason)
+		return true, nil
+	}
 	return false, nil
 }
 
@@ -120,7 +139,7 @@ func (s *Server) cancelChannel(c *client, reason string) (ok bool, refund *defs.
 // to drain after the lock drops. Under s.mu.
 func (s *Server) cancelChannelQueued(c *client, reason string) {
 	if _, r := s.cancelChannel(c, reason); r != nil {
-		s.pendingRefunds = append(s.pendingRefunds, refund{c: c, recipe: *r})
+		s.pendingRefunds = append(s.pendingRefunds, refund{c: c, taken: r})
 	}
 }
 
@@ -171,7 +190,7 @@ func (s *Server) stepGathers() []yield {
 		if e != nil {
 			health = e.Health
 		}
-		switch end := stepGather(&c.gather, c.entity.State.Pos, c.vitals.DeadTicks > 0, health); end {
+		switch end := stepGather(&c.gather, c.entity.State.Pos, c.vitals.DeadTicks > 0 || c.vitals.Downed(), health); end {
 		case "":
 		case "done":
 			nd := s.reg.Nodes[e.Def]
@@ -180,9 +199,16 @@ func (s *Server) stepGathers() []yield {
 				continue
 			}
 			items := sim.RollLoot(s.reg, nd.Loot, s.rng)
-			if c.gather.hand {
-				for i := range items {
+			grade := 0
+			if ns, ok := e.Data.(*sim.NodeState); ok {
+				grade = ns.Grade
+			}
+			for i := range items {
+				if c.gather.hand {
 					items[i].Qty = 1 // the hands pull one unit, not the table's count
+				}
+				if grade > 0 {
+					items[i].Grade = grade // Phase 33: the placement grades its yields
 				}
 			}
 			due = append(due, yield{c: c, node: c.gather.node, def: nd, items: items, hand: c.gather.hand})
@@ -200,7 +226,7 @@ func (s *Server) drainYields(due []yield) {
 		var got defs.ItemQty
 		y.c.ident.Mutate(func(p *store.Player) {
 			for _, it := range y.items {
-				if sim.AddItem(p, it.Item, it.Qty, s.reg) == nil {
+				if sim.Grant(p, s.reg, it, "", sim.BaseQuality) == nil {
 					got = it // one entry per node table today; the last lands in the event
 				}
 			}
@@ -212,29 +238,32 @@ func (s *Server) drainYields(due []yield) {
 				xp /= 2
 			}
 			y.c.awardLocked(y.def.Skill, xp)
-			s.endGather(y.c, "done", got.Item, got.Qty)
+			s.endGatherGrade(y.c, "done", got.Item, got.Qty, got.Grade)
 		}
 		s.mu.Unlock()
 	}
 }
 
-// drainSpills strips each dead player's materials and drops them where the
-// body fell. Called with s.mu NOT held.
-func (s *Server) drainSpills(spills []spill) {
-	for _, sp := range spills {
-		var stacks []defs.ItemQty
-		sp.c.ident.Mutate(func(p *store.Player) {
-			stacks = sim.SpillMaterials(p, s.reg)
-		})
-		if len(stacks) == 0 {
-			continue
-		}
-		s.mu.Lock()
-		ctx := sim.StepCtx{World: s.world, Events: &s.pendingEvents}
-		for _, st := range stacks {
-			sim.DropStack(s.world, st.Item, st.Qty, sp.pos, s.nextWorldID, ctx)
-		}
-		s.syncWorldEnts()
-		s.mu.Unlock()
+// dropDist is how far ahead of the body a `drop` lands (Phase 29): past
+// the 1.5 m walk-over radius, so it stays down until walked to.
+const dropDist = 2.0
+
+// dropAhead puts st on the ground dropDist ahead of c along its facing, as
+// loot carried whole (sim.DropInstance). Called with s.mu NOT held.
+func (s *Server) dropAhead(c *client, st store.Stack) uint32 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	pos := sim.Vec(c.entity.State.Pos)
+	up := terrain.Normalize(terrain.Vec(pos))
+	fwd := c.lookDir()
+	fwd = fwd.Sub(sim.Vec(up).Scale(fwd.Dot(sim.Vec(up))))
+	if fwd.Len() < 1e-6 {
+		fwd, _ = yawBasis(sim.Vec(up))
 	}
+	at := terrain.Normalize(terrain.Vec(pos.Add(fwd.Scale(dropDist / fwd.Len()))))
+	ground := sim.Vec(at).Scale(s.terrain.SampleRadius(at))
+	ctx := sim.StepCtx{World: s.world, Events: &s.pendingEvents}
+	id := sim.DropInstance(s.world, st, [3]float64(ground), s.nextWorldID, ctx)
+	s.syncWorldEnts()
+	return id
 }

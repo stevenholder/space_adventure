@@ -351,6 +351,19 @@ func (h *Handler) mintCharacter(ctx context.Context, acc *store.Account, name, b
 	p.Hair = hair
 	p.Skin, p.Suit = skin, suit
 	p.AccountID = acc.ID
+	// The select lists characters oldest first (created_ms, then the random
+	// token). Two creates in one millisecond would tie and come back in token
+	// order, so a new character is stamped strictly after the account's newest.
+	existing, err := h.Store.AccountPlayers(ctx, acc.ID)
+	if err != nil {
+		return store.Player{}, err
+	}
+	p.CreatedMs = time.Now().UnixMilli()
+	for _, e := range existing {
+		if e.CreatedMs >= p.CreatedMs {
+			p.CreatedMs = e.CreatedMs + 1
+		}
+	}
 	if err := h.Store.PutPlayer(ctx, &p); err != nil {
 		return store.Player{}, err
 	}
@@ -414,14 +427,14 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request, a accountCtx) {
 		return
 	}
 	type playerView struct {
-		Name      string        `json:"name"`
-		Body      string        `json:"body"`
-		Hair      string        `json:"hair"`
-		Skin      string        `json:"skin"`
-		Suit      string        `json:"suit"`
-		Credits   int64         `json:"credits"`
-		Inventory []store.Stack `json:"inventory"`
-		LastSeen  int64         `json:"last_seen_ms"`
+		Name      string       `json:"name"`
+		Body      string       `json:"body"`
+		Hair      string       `json:"hair"`
+		Skin      string       `json:"skin"`
+		Suit      string       `json:"suit"`
+		Credits   int64        `json:"credits"`
+		Inventory store.Stacks `json:"inventory"`
+		LastSeen  int64        `json:"last_seen_ms"`
 	}
 	views := make([]playerView, 0, len(players))
 	for _, p := range players {

@@ -29,7 +29,7 @@ func (c *wsClient) nextEquipped(t *testing.T, entityID uint32) string {
 func joinClient(t *testing.T, url, name string) (*wsClient, uint32) {
 	t.Helper()
 	c := dialWS(t, url)
-	c.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: name}))
+	c.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: name}))
 	ack, err := protocol.DecodeHelloAck(c.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {
 		t.Fatalf("hello_ack: %v", err)
@@ -92,7 +92,7 @@ func TestEquippedReplayReachesTheOwner(t *testing.T) {
 		if err := sim.AddItem(p, "weapon.pulse", 1, srv.reg); err != nil {
 			t.Fatalf("AddItem: %v", err)
 		}
-		p.Equipped[slotPrimary] = "weapon.pulse"
+		p.Equipped[slotPrimary] = store.Stack{Item: "weapon.pulse", Qty: 1}
 	})
 
 	// Nothing has changed the slot since the join, so the only way this
@@ -103,7 +103,7 @@ func TestEquippedReplayReachesTheOwner(t *testing.T) {
 		if err := sim.AddItem(p, "weapon.pulse", 1, srv.reg); err != nil {
 			t.Fatalf("AddItem: %v", err)
 		}
-		p.Equipped[slotPrimary] = "weapon.pulse"
+		p.Equipped[slotPrimary] = store.Stack{Item: "weapon.pulse", Qty: 1}
 	})
 	srv.syncEquipped(bc)
 

@@ -47,10 +47,7 @@ const planetSurfaceY = 150.0
 
 func shopNPC() defs.NPC {
 	n := defs.NPC{ID: "trader", Kind: "shop"}
-	n.Stock = []struct {
-		Item  string `json:"item"`
-		Price int64  `json:"price"`
-	}{{Item: "widget", Price: 100}}
+	n.Stock = []defs.StockRow{{Item: "widget", Price: 100}}
 	return n
 }
 
@@ -183,7 +180,7 @@ func TestReloadMovesAmmoIntoTheMagazine(t *testing.T) {
 		InvSlots: 20,
 	}
 	p := &store.Player{
-		Equipped:  map[string]string{"primary": "weapon.pulse"},
+		Equipped:  map[string]store.Stack{"primary": {Item: "weapon.pulse", Qty: 1}},
 		Inventory: []store.Stack{{Item: "weapon.pulse", Qty: 1}, {Item: "ammo.cell", Qty: 50}},
 	}
 	ent := &entity{Magazine: 4}

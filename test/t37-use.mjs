@@ -8,24 +8,31 @@
  * and is refused `cooldown` with `ready_in` inside those eight seconds;
  * the rifle is `unusable`, an unworn scanner `not_owned`, a nonsense id
  * `unknown_item`; back at the pad, `use` mid-channel ends the gather
- * `cancel`. Dying in the camp fails the medkit act (the test approaches
- * from the route's last waypoint and retreats as soon as it is hit).
+ * `cancel`. Dying in the camp fails the medkit act: the test stops 30 m
+ * out, waits for the hit outside the west gate (stopped — the server keeps
+ * applying the last input), and retreats along the route 70 m out, behind
+ * the wall and past every leash, before it heals.
  *
  * The scanner's pings and the mods' numbers are asserted in Go
  * (TestUseScanner, TestApplyMod, TestReloadWithMagMod) and photographed:
  * they are bench-made behind Engineering levels one life cannot reach.
  *
- * Run: node test/t37-use.mjs   (needs a live server; SA_SERVER_URL points
- * it elsewhere than the kind stack on :18080)
+ * The rifle is no longer sold (Phase 33): SA_START seeds it.
+ *
+ * Run: node test/t37-use.mjs   (needs a live server whose SA_START includes
+ * weapon.pulse=1, e.g. SA_START="credits=3000,ammo.cell=120,weapon.pulse=1";
+ * SA_SERVER_URL points it elsewhere than the kind stack on :18080)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { loadField, sampleRadius } from './lib/field.mjs'
+import { MSG_COLLIDERS, decodeColliders, sees } from './lib/los.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
 function hello (n_, tk) {
   const n = enc.encode(n_), t = enc.encode(tk)
   const b = u8(2 + 4 + n.length + 4 + t.length), d = new DataView(b.buffer)
-  d.setUint16(0, 2, true); d.setUint32(2, n.length, true); b.set(n, 6)
+  d.setUint16(0, 3, true); d.setUint32(2, n.length, true); b.set(n, 6)
   d.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(1, b)
 }
@@ -53,12 +60,14 @@ const EV_GATHER_END = 0x000e
 function connect (name, token) {
   const ws = new WebSocket(process.env.SA_SERVER_URL ?? 'ws://127.0.0.1:18080/ws')
   ws.binaryType = 'arraybuffer'
-  const c = { ws, id: 0, ents: new Map(), spawns: new Map(), results: [], events: [], ends: [], seq: 1 }
+  const c = { ws, id: 0, ents: new Map(), spawns: new Map(), results: [], events: [], ends: [], seq: 1, colliders: [], hitsOnUs: [] }
   ws.addEventListener('open', () => ws.send(hello(name, token)))
+  ws.addEventListener('close', (ev) => { if (!c.closing) console.log(`[diag] connection closed by the server: code ${ev.code}`) })
   ws.addEventListener('message', (ev) => {
     const dv = new DataView(ev.data), t = dv.getUint16(0, true)
     const pv = new DataView(ev.data, 2), p = new Uint8Array(ev.data, 2)
     if (t === 0x0002) c.id = pv.getUint32(8, true)
+    else if (t === MSG_COLLIDERS) c.colliders = decodeColliders(ev.data, 2)
     else if (t === 0x0005) c.spawns.set(pv.getUint32(0, true), { type: pv.getUint16(4, true), def: dec.decode(p.subarray(10)) })
     else if (t === 0x0006) c.spawns.delete(pv.getUint32(0, true))
     else if (t === 0x0004) {
@@ -72,6 +81,11 @@ function connect (name, token) {
       }
     } else if (t === 0x0007) {
       const e = { id: pv.getUint32(0, true), ev: pv.getUint16(4, true), at: Date.now() }
+      if (e.ev === 3 && e.id === c.id && c.id && p.length >= 6 + 20) {
+        const hv = new DataView(ev.data, 2 + 10), by = hv.getUint32(0, true)
+        c.hitsOnUs.push({ by, def: c.spawns.get(by)?.def, damage: hv.getUint16(16, true), act, at: me()?.pos?.slice() })
+      }
+      if ((e.ev === 4 || e.ev === 0x15) && e.id === c.id && c.id) console.log(`[diag] ${e.ev === 4 ? 'death' : 'downed'} event for us during ${act}, health ${c.ents.get(c.id)?.health}`)
       if (e.ev === EV_GATHER_END) c.ends.push({ ...JSON.parse(dec.decode(p.subarray(10))), at: e.at })
       c.events.push(e)
     } else if (t === 0x000f) {
@@ -81,6 +95,7 @@ function connect (name, token) {
   return c
 }
 
+let act = 'pad'
 const wait = async (fn, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await sleep(25) } return null }
 const token = 'use-' + Date.now()
 const c = connect('medic', token)
@@ -89,7 +104,8 @@ const sendCmd = async (op, body) => { c.ws.send(cmd(c.seq++, op, body)); const n
 const checks = []
 const check = (name, ok, detail = '') => { checks.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`) }
 const count = (inv, item) => (inv ?? []).filter((s) => s.item === item).reduce((n, s) => n + s.qty, 0)
-const dead = () => (me()?.flags ?? 0) & 0x04
+// Out of the act: dead, or (Phase 31) downed — health 0, flag 0x20.
+const dead = () => (me()?.flags ?? 0) & 0x24
 
 async function walkTo (target, close, timeoutMs = 30000, stopIf = () => false) {
   const at = typeof target === 'function' ? target : () => target
@@ -107,6 +123,11 @@ async function walkTo (target, close, timeoutMs = 30000, stopIf = () => false) {
     await sleep(50)
   }
   return dist(at(), me().pos)
+}
+// The server keeps applying the last input until a new one arrives: a walk
+// that just returns leaves the body sprinting on. Stand still explicitly.
+async function halt () {
+  for (let i = 0; i < 10; i++) { c.ws.send(input([0, 0, 1, 0, 0], 0, c.seq++)); await sleep(50) }
 }
 async function faceAt (pos, aim = 1.7) {
   for (let i = 0; i < 8; i++) {
@@ -137,10 +158,20 @@ const kitPrice = stock.find((s) => s.item === 'consumable.medkit')?.price
 const buy = await sendCmd(OP.BUY, { npc: qm, item: 'consumable.medkit', qty: 2 })
 check(`two medkits from the quartermaster (${2 * kitPrice} cr)`, buy?.status === 0 && buy.body.credits === purse - 2 * kitPrice && count(buy.body.inventory, 'consumable.medkit') === 2, JSON.stringify(buy?.body?.credits))
 const drill = await sendCmd(OP.BUY, { npc: qm, item: 'tool.drill', qty: 1 })
-const rifle = await sendCmd(OP.BUY, { npc: qm, item: 'weapon.pulse', qty: 1 })
-await sendCmd(OP.EQUIP, { slot: 'primary', item: 'weapon.pulse' })
+// Phase 33: the rifle is crafted, not sold — SA_START seeds it
+// (weapon.pulse=1); the check is now that it went on from the bag.
+const rifle = await sendCmd(OP.EQUIP, { slot: 'primary', item: 'weapon.pulse' })
 await sendCmd(OP.EQUIP, { slot: 'tool', item: 'tool.drill' })
-check('a drill and a rifle for the road', drill?.status === 0 && rifle?.status === 0)
+check('a drill and a rifle for the road', drill?.status === 0 && rifle?.status === 0 && rifle.body.equipped?.primary?.item === 'weapon.pulse', `${drill?.status}/${JSON.stringify(rifle?.body)}`)
+// Integration 2026-12-20: since Phase 31 a player at 0 health goes DOWN,
+// and the retreat out of the camp once ended downed (health 0) with the
+// medkit refused `downed`. Scout armor (Phase 30, on the shelf) takes the
+// edge off the camp's fire on the way out; a hit still lands under it.
+for (const [item, slot] of [['armor.suit.scout', 'chest'], ['armor.helmet.scout', 'head']]) {
+  const b = await sendCmd(OP.BUY, { npc: qm, item, qty: 1 })
+  const w = b?.status === 0 ? await sendCmd(OP.EQUIP, { slot, item }) : null
+  check(`wearing ${item} into the camp`, w?.status === 0, JSON.stringify(w?.body ?? b?.body))
+}
 
 const full = await sendCmd(OP.USE, { item: 'consumable.medkit' })
 check('C129 use at full health refuses no_effect', full?.status === 3 && full.body.reason === 'no_effect', JSON.stringify(full?.body))
@@ -166,20 +197,79 @@ check('a refused use leaves the channel running', ended === null || ended.reason
 
 // ---- act 1: the camp, a hit, a medkit -------------------------------------------------
 const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8'))
-const hostiles = () => [...c.spawns].filter(([, v]) => v.type === 3 && !['npc.quartermaster', 'npc.dispatcher', 'npc.workbench'].includes(v.def)).map(([id]) => id).filter((id) => c.ents.get(id) && !(c.ents.get(id).flags & 0x04))
-const campPos = () => c.ents.get(hostiles()[0])?.pos ?? route.waypoints.at(-1)
+act = 'camp'
+// The camp in its own frame (server/internal/defs/zone.go worldTransform;
+// t21/t46 stand the same way): +x east, +z north, the west gate is the
+// 2.4 m opening at x = -16, z = 0, and the route comes in from the west.
+const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
+const campZone = JSON.parse(readFileSync(new URL('../server/data/zones/camp.json', import.meta.url), 'utf8'))
+const campUp = norm(campZone.origin_dir)
+const campNorth = norm(tangent([0, 0, 1], campUp))
+const campEast = [campUp[1] * campNorth[2] - campUp[2] * campNorth[1], campUp[2] * campNorth[0] - campUp[0] * campNorth[2], campUp[0] * campNorth[1] - campUp[1] * campNorth[0]]
+const campOrigin = campUp.map((x) => x * sampleRadius(field, campUp))
+const campPoint = (x, z) => { const d = norm(campOrigin.map((o, i) => o + campEast[i] * x + campNorth[i] * z)); return d.map((v) => v * sampleRadius(field, d)) }
+const campLocal = (p) => { const d = sub(p, campOrigin); return [dot(d, campEast), dot(d, campNorth)].map((v) => +v.toFixed(1)) }
+const CENTRE = campPoint(0, 0)
+// The camp's hostiles: the defs its zone places, near its centre (not every
+// type-3 spawn — that is 40-odd, wildlife and the outposts included).
+const campDefs = new Set(campZone.entities.filter((e) => e.type === 'npc').map((e) => e.def))
+const hostiles = () => [...c.spawns].filter(([, v]) => v.type === 3 && campDefs.has(v.def)).map(([id]) => id)
+  .filter((id) => c.ents.get(id) && !(c.ents.get(id).flags & 0x24) && dist(c.ents.get(id).pos, CENTRE) < 80)
+// The widest aggro in the camp (data), plus slack: outside it, or out of
+// the server's sight (static colliders, eye to eye), nobody picks us.
+const npcDefs = JSON.parse(readFileSync(new URL('../server/data/npcs.json', import.meta.url), 'utf8'))
+const npcList = Array.isArray(npcDefs) ? npcDefs : (npcDefs.npcs ?? Object.values(npcDefs))
+const AGGRO = Math.max(...npcList.filter((n) => campDefs.has(n?.id)).map((n) => n.aggro_radius ?? 0)) + 5
+const threats = () => hostiles().filter((id) => dist(c.ents.get(id).pos, me().pos) <= AGGRO && sees(c.ents.get(id).pos, me().pos, c.colliders))
 const hit = () => (me()?.health ?? 100) < 100
+// The route, stopped mid-leg 30 m from the centre. The old walk checked
+// distance only at the end of a leg — wp 12 ends ~34 m out — so it took the
+// last leg, the centre itself, and (the server keeps applying the last
+// input until the next one) kept walking while it waited for the hit: it
+// took the hit 3–6 m inside the gate with the gate grunts beside and behind
+// it, and they pinned its retreat for two to four more swings (88 → 36..64
+// in passing runs, 88 → 0 downed in the failing ones).
+const near = () => hit() || dist(CENTRE, me().pos) <= 30
 const walkT0 = Date.now()
-for (let i = 0; i < route.waypoints.length && Date.now() - walkT0 < 300000 && !hit(); i++) {
-  await walkTo(route.waypoints[i], 6, 20000, hit)
-  if (dist(campPos(), me().pos) <= 30) break
+for (let i = 0; i < route.waypoints.length && Date.now() - walkT0 < 300000 && !near(); i++) {
+  await walkTo(route.waypoints[i], 6, 20000, near)
 }
-// Edge in until the first hit lands, then straight back out along the route.
-await walkTo(campPos, 12, 30000, hit)
+// Then stand OUTSIDE the west wall on the gate axis (a straight line at a
+// hostile clips the gate posts) and let the camp come: at (-18, 0) the
+// 2.4 m gate frames both gate grunts (15 m) and the south gunner (28 m,
+// inside its aggro: it steps up to range and shoots through the gate), and
+// the way out, west, is open. One step inside the gate if nobody lands a
+// hit, the centre only as the last resort.
+await walkTo(campPoint(-21, 0), 1.5, 20000, hit)
+await walkTo(campPoint(-18, 0), 1.0, 10000, hit)
+await halt()
+const waitedAt = campLocal(me().pos)
+if (!(await wait(hit, 8000))) { await walkTo(campPoint(-14, 0), 1.0, 10000, hit); await halt() }
+if (!(await wait(hit, 15000))) { await walkTo(campPoint(-6, 0), 1.5, 20000, hit); await halt() }
 const gotHit = await wait(() => hit() ? me().health : null, 20000)
-const retreat = route.waypoints.at(-3) ?? route.waypoints[0]
-await walkTo(retreat, 6, 15000)
-check('took a hit in the camp and lived', gotHit !== null && gotHit > 0 && !dead(), `health ${me()?.health}`)
+const hitAt = campLocal(me().pos)
+// Then away, far enough that nobody follows. The old retreat ended at
+// wp 12: on the gate axis, in the south gunner's line through the gate and
+// 25 m from the gate grunts' posts (inside their 45 m leash), so whoever
+// chased it out kept hitting it there. Sprint (7.5 m/s) outruns both
+// archetypes (4 and 3 m/s); the wait at the end lets stragglers turn back,
+// so the heal below is measured with nobody in sight of us.
+act = 'retreat'
+const retreat = []
+if (hitAt[0] > -16.5 && Math.abs(hitAt[1]) < 14.5) {
+  if (hitAt[0] > -12) retreat.push(campPoint(-12, 0))
+  retreat.push(campPoint(-19, 0)) // straight out of the gate
+}
+// Then off the gate axis at once, behind the west wall (none of the five
+// posts sees (-20, -7) through the opening), and away along the route:
+// wp 11, wp 10 — 70 m from the centre, past every leash.
+retreat.push(campPoint(-20, -7), ...route.waypoints.slice(-5, -3).reverse())
+for (const p of retreat) await walkTo(p, retreat.indexOf(p) < retreat.length - 2 ? 1.5 : 3, 15000)
+await halt()
+const calm = await wait(() => threats().length === 0 && hostiles().every((id) => dist(c.ents.get(id).pos, me().pos) > 8), 15000)
+console.log(`hits on us: ${c.hitsOnUs.map((h) => `${h.def} ${h.damage} (${h.act} at ${h.at ? JSON.stringify(campLocal(h.at)) : '?'})`).join(', ')}`)
+console.log(`waited at camp ${JSON.stringify(waitedAt)}; hit at camp ${JSON.stringify(hitAt)}; retreated to ${JSON.stringify(campLocal(me().pos))}, ${dist(CENTRE, me().pos).toFixed(0)} m from the centre; ${calm ? 'nobody in sight' : `still seen by ${threats().length}`}`)
+check('took a hit in the camp and lived (up, not downed, after the retreat)', gotHit !== null && (me()?.health ?? 0) > 0 && !dead(), `health ${gotHit} at the hit, ${me()?.health} after the retreat, flags ${me()?.flags}`)
 
 const before = me()?.health ?? 0
 const heal = await sendCmd(OP.USE, { item: 'consumable.medkit' })
@@ -191,6 +281,7 @@ const again = await sendCmd(OP.USE, { item: 'consumable.medkit' })
 check('C129 a second use inside 8 s refuses cooldown with ready_in', again?.status === 3 && again.body.reason === 'cooldown' && again.body.ready_in > 0 && again.body.ready_in <= 8, JSON.stringify(again?.body))
 const inv1 = await sendCmd(OP.INV, {})
 check('C129 one unit left the bag', count(inv1?.body?.inventory, 'consumable.medkit') === 1, `${count(inv1?.body?.inventory, 'consumable.medkit')}`)
+c.closing = true
 c.ws.close()
 
 const fails = checks.filter(([, ok]) => !ok)

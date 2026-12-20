@@ -20,12 +20,80 @@ using Newtonsoft.Json;
 
 namespace SpaceAdventure.Game
 {
-    internal class StockEntry { public string item { get; set; } public int price { get; set; } }
-    internal class BuybackEntry { public string item { get; set; } public int qty { get; set; } public int price { get; set; } }
-    internal class ShopStock { public StockEntry[] stock { get; set; } public BuybackEntry[] buyback { get; set; } }
-    public class ItemStack { public string item; public int qty; }
-    public class WalletResult { public int credits = -1; public ItemStack[] inventory; public System.Collections.Generic.Dictionary<string, string> equipped; }
-    public class AmmoResult { public int magazine; public int reserve; }
+    /// <summary>A stock row; Phase 29: `skin` sells the base item in that look.</summary>
+    internal class StockEntry
+    {
+        public string item { get; set; }
+        public int price { get; set; }
+        public string skin { get; set; } = "";
+        /// <summary>Phase 33: units one character may buy per UTC day (0 = no cap).</summary>
+        public int daily { get; set; }
+        public string Display => Defs.DisplayId(item, skin);
+    }
+    /// <summary>A buyback row: the sold stack or instance, plus what the shop paid.</summary>
+    internal class BuybackEntry : ItemStack { public int price { get; set; } }
+    internal class ShopStock
+    {
+        public StockEntry[] stock { get; set; }
+        public BuybackEntry[] buyback { get; set; }
+        /// <summary>Phase 33: what today's caps leave this character, item → units (capped rows only).</summary>
+        public System.Collections.Generic.Dictionary<string, int> daily_left { get; set; }
+    }
+
+    /// <summary>
+    /// A bag slot: a stack {item, qty} or, Phase 29, one instance of a unique
+    /// item (uid != 0) with its quality, durability, maker and skin.
+    /// </summary>
+    public class ItemStack
+    {
+        public string item;
+        public int qty;
+        public long uid;
+        public int quality;
+        public int dur;
+        public int dur_max;
+        public string maker = "";
+        public string skin = "";
+        /// <summary>Phase 33: a tiered material's grade 1-5; 0 (absent) reads as 1. Same item, other grade = other stack.</summary>
+        public int grade;
+        /// <summary>Phase 32: a weapon's fitted attachments (each an instance carrying its `slot`), and the ammo type it loads ("" = its def's).</summary>
+        public System.Collections.Generic.List<ItemStack> mods;
+        public string slot = "";
+        public string ammo = "";
+
+        /// <summary>One unique item, not a stack.</summary>
+        [JsonIgnore] public bool IsInstance => uid != 0;
+        /// <summary>The id it renders and is looked up by: item, or item.skin (Defs.DisplayId).</summary>
+        [JsonIgnore] public string Display => Defs.DisplayId(item, skin);
+    }
+
+    /// <summary>
+    /// Reads an `equipped` value: the Phase 29 object, or a bare item id (an
+    /// older body, the rig's canned wallet) as {item, qty 1}.
+    /// </summary>
+    public sealed class StackOrIdConverter : JsonConverter
+    {
+        public override bool CanConvert(Type t) => t == typeof(ItemStack);
+        public override bool CanWrite => false;
+        public override void WriteJson(JsonWriter w, object v, JsonSerializer s) => throw new NotSupportedException();
+        public override object ReadJson(JsonReader r, Type t, object existing, JsonSerializer s)
+        {
+            if (r.TokenType == JsonToken.Null) return null;
+            if (r.TokenType == JsonToken.String) return new ItemStack { item = (string)r.Value ?? "", qty = 1 };
+            var st = new ItemStack();
+            s.Populate(r, st);
+            return st;
+        }
+    }
+
+    public class WalletResult
+    {
+        public int credits = -1;
+        public ItemStack[] inventory;
+        [JsonProperty(ItemConverterType = typeof(StackOrIdConverter))]
+        public System.Collections.Generic.Dictionary<string, ItemStack> equipped;
+    }
+    public class AmmoResult { public int magazine; public int reserve; public double reload_time; public string ammo = ""; } // Phase 32: effective reload_time, loaded type
 
     /// <summary>Look-at targeting, the E prompt, and the shop panel.</summary>
     public sealed class Interaction
@@ -60,22 +128,45 @@ namespace SpaceAdventure.Game
             _status = "buying back...";
             return Encode.Cmd(seq, Op.ShopBuyback, $"{{\"npc\":{_shopNpc},\"item\":\"{item}\"}}");
         }
+
+        /// <summary>Phase 29: re-buy that very row — an instance by uid, a stack by item.</summary>
+        internal byte[] BuybackCmd(ushort seq, BuybackEntry e)
+        {
+            if (e == null || !e.IsInstance) return BuybackCmd(seq, e?.item ?? "");
+            _status = "buying back...";
+            return Encode.Cmd(seq, Op.ShopBuyback, $"{{\"npc\":{_shopNpc},\"uid\":{e.uid}}}");
+        }
         public string Status => _status;
 
+        /// <summary>Phase 33: units left today per capped stock row (shop_list's daily_left, updated by each buy).</summary>
+        internal readonly System.Collections.Generic.Dictionary<string, int> DailyLeft = new System.Collections.Generic.Dictionary<string, int>();
+
         /// <summary>Phase 12: sell qty of item at the open shop (mirror of BuyCmd).</summary>
-        public byte[] SellCmd(ushort seq, string item, int qty)
+        /// <summary>A unique item sells as its first unworn instance (by uid), so the worn one stays.</summary>
+        public byte[] SellCmd(ushort seq, string item, int qty) =>
+            SellCmd(seq, _character.Unworn(item) ?? new ItemStack { item = item }, qty);
+
+        /// <summary>Phase 29: sell that very bag slot — an instance by uid, a stack by item and qty.</summary>
+        public byte[] SellCmd(ushort seq, ItemStack st, int qty)
         {
             _status = "selling...";
+            if (st.IsInstance)
+                return Encode.Cmd(seq, Op.ShopSell, $"{{\"npc\":{_shopNpc},\"uid\":{st.uid}}}");
+            // Phase 33: a graded stack sells that grade (absent = lowest first).
+            string grade = st.grade > 0 ? $",\"grade\":{st.grade}" : "";
             return Encode.Cmd(seq, Op.ShopSell,
-                $"{{\"npc\":{_shopNpc},\"item\":\"{item}\",\"qty\":{qty}}}");
+                $"{{\"npc\":{_shopNpc},\"item\":\"{st.item}\",\"qty\":{qty}{grade}}}");
         }
 
-        public byte[] BuyCmd(ushort seq, string item, int price)
+        /// <summary>Buys one; Phase 29: a stock row's skin buys the base item in that look.</summary>
+        public byte[] BuyCmd(ushort seq, string item, int price, string skin = "")
         {
             _lastBought = item;
+            _lastSkin = skin ?? "";
             _status = "buying...";
+            string sk = string.IsNullOrEmpty(skin) ? "" : $",\"skin\":\"{skin}\"";
             return Encode.Cmd(seq, Op.ShopBuy,
-                $"{{\"npc\":{_shopNpc},\"item\":\"{item}\",\"qty\":1}}");
+                $"{{\"npc\":{_shopNpc},\"item\":\"{item}\",\"qty\":1{sk}}}");
         }
 
         public Interaction(EntityViews views, Character character)
@@ -138,6 +229,8 @@ namespace SpaceAdventure.Game
                 // test against the crate, and the prompt offered to talk to it
                 // instead of picking the loot up.
                 if (v.Dead) continue;
+                // Phase 31: a downed body lies on the ground; its prompt is Boot's (revive / execute).
+                string downed = DownedPrompt?.Invoke(v);
 
                 // Aim at the target's EYE, not its feet. The server does the
                 // same, and against a 1.8 m body at 2 m the difference is most
@@ -146,7 +239,8 @@ namespace SpaceAdventure.Game
                 // A node is a metre of rock and the bench a slab at 0.9 m:
                 // aim at those, not 1.7 m over them, and an NPC at its own
                 // eye (server cmd.go aimHeight).
-                float aim = v.Type == EntityType.Node || v.Type == EntityType.Structure ? 0.6f
+                float aim = downed != null ? 0.3f
+                    : v.Type == EntityType.Node || v.Type == EntityType.Structure ? 0.6f
                     : v.Type == EntityType.Npc && UI.CraftRules.StationOfNpc(_character.Defs, v.Label) != "" ? 0.9f
                     : v.Type == EntityType.Npc ? _character.Defs.Npc(v.Label).EyeHeight
                     : EyeHeight;
@@ -155,7 +249,9 @@ namespace SpaceAdventure.Game
                 float d = to.Length();
                 // A vehicle is boarded from board_dist (GDD, 8 m), not
                 // conversation range — the server measures the same 8 m.
-                float maxDist = v.Type == EntityType.Vehicle || v.Type == EntityType.Ship
+                // ponytail: 2 m of ground from a standing eye is ~2.5 m to a body's middle; the server measures 2 m.
+                float maxDist = downed != null ? DownedDist
+                    : v.Type == EntityType.Vehicle || v.Type == EntityType.Ship
                     ? BoardDist : InteractDist;
                 if (d > maxDist || d < 1e-4f) continue;
 
@@ -165,18 +261,34 @@ namespace SpaceAdventure.Game
                 best = dot;
                 Target = v.Id;
                 TargetType = v.Type;
-                Prompt = v.Type switch
+                Prompt = downed ?? v.Type switch
                 {
                     EntityType.Loot => $"{InteractKey}  ·  pick up",
-                    EntityType.Vehicle => $"{InteractKey}  ·  drive",
-                    EntityType.Ship => $"{InteractKey}  ·  fly",
+                    EntityType.Vehicle => VehiclePrompt(InteractKey, "drive", v.Owner, _views.LabelOf(_selfId)),
+                    EntityType.Ship => VehiclePrompt(InteractKey, "fly", v.Owner, _views.LabelOf(_selfId)),
                     EntityType.Player => $"{InteractKey}  ·  invite {v.Label} to party",
                     EntityType.Node => NodePrompt(v),
-                    EntityType.Structure => StructurePrompt(InteractKey, _character.Defs, v.Def, v.Label, IsMine(v), v.SitePct),
+                    EntityType.Structure => StructurePrompt(InteractKey, _character.Defs, v.Def, v.Label, IsMine(v), v.SitePct, yours: v.Label != "" && v.Label == _views.LabelOf(_selfId)),
                     _ => $"{InteractKey}  ·  {Verb(v.Label)} {Nice(v.Label)}",
                 };
             }
         }
+
+        /// <summary>
+        /// Loop polish 2: a vehicle's hold, by THIS vehicle's owner (its spawn
+        /// row names it): the public rover's shared hold is anyone's and not
+        /// safe storage; my own is mine; someone else's offers no hold.
+        /// </summary>
+        public static string VehiclePrompt(string key, string verb, string owner, string me) =>
+            owner == "" ? $"{key}  ·  {verb}  ·  hold for the SHARED hold (anyone can take from it)"
+            : owner == me ? $"{key}  ·  {verb}  ·  hold for your cargo hold"
+            : $"{key}  ·  {verb} ({owner}'s)";
+
+        /// <summary>Phase 31: a downed body's prompt (non-null = it is downed; Boot.Phase31 sets this).</summary>
+        public Func<EntityView, string> DownedPrompt;
+
+        /// <summary>Phase 31: eye to a downed body's middle, for the server's 2 m.</summary>
+        public const float DownedDist = 2.5f;
 
         /// <summary>
         /// Phase 23: is this structure mine? The wire carries the owner's
@@ -184,7 +296,7 @@ namespace SpaceAdventure.Game
         /// prompt -- the server refuses anyone else's pick_up with not_yours.
         /// </summary>
         public bool IsMine(EntityView v) =>
-            v != null && v.Type == EntityType.Structure && v.Label != "" &&
+            v != null && v.Type == EntityType.Structure && v.Label != "" && v.Def != "bag.body" && // Phase 31: a bag is looted, never picked up
             _views.LabelOf(_selfId) == v.Label;
 
         /// <summary>
@@ -194,17 +306,20 @@ namespace SpaceAdventure.Game
         /// `F  ·  deliver to dock site  ·  43 %` (pct = its snapshot health),
         /// and a `demolish` structure of mine `...  ·  hold to demolish`.
         /// </summary>
-        public static string StructurePrompt(string key, Defs defs, string item, string owner, bool mine, int pct = 0)
+        /// <remarks><c>yours</c>: a structure under your name that you cannot pick up
+        /// (your own dropped bag) reads `F  ·  loot your dropped bag`, not
+        /// `(Name's)` (playtest 2026-12-20).</remarks>
+        public static string StructurePrompt(string key, Defs defs, string item, string owner, bool mine, int pct = 0, bool yours = false)
         {
             ItemDef it = defs?.Item(item ?? "");
             string verb = (it?.Verb ?? "").Trim().ToLowerInvariant();
             if (verb == "") verb = string.IsNullOrEmpty(it?.Station) ? "open" : "use";
             if (verb == "deliver") verb = "deliver to";
             string name = string.IsNullOrEmpty(it?.Name) ? (item ?? "") : it.Name.ToLowerInvariant();
-            string line = $"{key}  ·  {verb} {name}";
+            string line = $"{key}  ·  {verb} {(yours && !mine ? "your " : "")}{name}";
             if (UI.DeliverRules.IsSite(item)) line += $"  ·  {UI.DeliverRules.PctOf(pct)} %";
             if (mine) return line + (it?.Demolish == true ? "  ·  hold to demolish" : "  ·  hold to pick up");
-            return string.IsNullOrEmpty(owner) ? line : $"{line} ({owner}'s)";
+            return string.IsNullOrEmpty(owner) || yours ? line : $"{line} ({owner}'s)";
         }
 
         /// <summary>Own entity id, so the cone never offers self-invites.</summary>
@@ -242,7 +357,7 @@ namespace SpaceAdventure.Game
         {
             var nd = _character.Defs.Node(v.Label);
             string verb = nd?.Skill == "salvaging" ? "cut" : "drill";
-            if (v.Depleted) return $"{Nice(nd?.Name ?? v.Label)}  ·  depleted";
+            if (v.Depleted) return $"{Nice(nd?.Name ?? v.Label)}  ·  depleted  ·  {RespawnText(nd?.Respawn ?? 0, v.DepletedAt, Clock.Now, _character.Defs.TimeScale)}";
             if (nd != null && !_character.Defs.ToolSatisfies(_character.Worn("tool"), nd.Tool))
             {
                 // Phase 22: every node but copper gives to bare hands, slower.
@@ -251,6 +366,22 @@ namespace SpaceAdventure.Game
                 return $"{InteractKey}  ·  {verb}  ·  needs {_character.Defs.ItemName(nd.Tool)}";
             }
             return $"{InteractKey}  ·  {verb} {nd?.Name?.ToLowerInvariant() ?? v.Label}";
+        }
+
+        /// <summary>
+        /// Playtest 2026-12-20: "depleted" alone left a new player standing at
+        /// the spawn's one wreck not knowing whether to wait. Seen going empty:
+        /// a countdown; otherwise the def's bound. <paramref name="scale"/> is
+        /// the server's time scale (defs constants.time_scale; the server runs
+        /// a node's respawn at respawn x scale).
+        /// </summary>
+        public static string RespawnText(double respawn, double depletedAt, double now, double scale = 1)
+        {
+            if (scale > 0) respawn *= scale;
+            if (respawn <= 0) return "grows back soon";
+            if (depletedAt < 0) return respawn >= 90 ? $"back within {System.Math.Ceiling(respawn / 60):0} min" : $"back within {respawn:0} s";
+            double left = System.Math.Max(0, respawn - (now - depletedAt));
+            return left < 1 ? "back any moment" : left >= 60 ? $"back in {(int)left / 60}:{(int)left % 60:00}" : $"back in {left:0} s";
         }
 
         /// <summary>Opens the shop on the current target. Returns the cmd to send, or null.</summary>
@@ -275,6 +406,7 @@ namespace SpaceAdventure.Game
             if (!r.Ok)
             {
                 _status = Explain(r.Body);
+                if (r.Opcode == Op.ShopBuy && (r.Body ?? "").Contains("daily_limit")) DailyLeft[_lastBought] = 0;
                 return null;
             }
 
@@ -285,6 +417,8 @@ namespace SpaceAdventure.Game
                     var listed = JsonConvert.DeserializeObject<ShopStock>(r.Body);
                     _stock = listed?.stock;
                     _buyback = listed?.buyback;
+                    DailyLeft.Clear();
+                    if (listed?.daily_left != null) foreach (var kv in listed.daily_left) DailyLeft[kv.Key] = kv.Value;
                     _status = _stock == null || _stock.Length == 0 ? "nothing for sale" : "";
                     return null;
                 }
@@ -299,8 +433,14 @@ namespace SpaceAdventure.Game
 
                 case Op.ShopBuy:
                 {
+                    // The instance the purchase made is the uid that was not in the bag before.
+                    var had = new System.Collections.Generic.HashSet<long>();
+                    if (_character.Inventory != null) foreach (var st in _character.Inventory) if (st.IsInstance) had.Add(st.uid);
                     _character.OnWallet(r.Body);
-                    _status = $"bought {_character.Defs.ItemName(_lastBought)}";
+                    _status = $"bought {_character.Defs.ItemName(Defs.DisplayId(_lastBought, _lastSkin))}";
+                    // Phase 33: a capped row's reply says what today leaves.
+                    int? left = DailyLeftOf(r.Body);
+                    if (left.HasValue) { DailyLeft[_lastBought] = left.Value; _status += $"  ·  {left.Value} left today"; }
 
                     // Equip only what CAN be equipped. Auto-equipping whatever
                     // was just bought sent ammunition to the primary slot and
@@ -313,6 +453,10 @@ namespace SpaceAdventure.Game
                     if (string.IsNullOrEmpty(slot)) return null;
                     // Through Character, so the accepted result updates what
                     // the client believes it is holding.
+                    if (_character.Inventory != null)
+                        foreach (var st in _character.Inventory)
+                            if (st.IsInstance && st.item == _lastBought && !had.Contains(st.uid))
+                                return _character.EquipCmd(nextSeq(), slot, st);
                     return _character.EquipCmd(nextSeq(), slot, _lastBought);
                 }
 
@@ -329,7 +473,26 @@ namespace SpaceAdventure.Game
             }
         }
 
+        /// <summary>Phase 33: a shop_buy reply's daily_left, null when the row has no cap.</summary>
+        internal static int? DailyLeftOf(string body)
+        {
+            try { return (int?)Newtonsoft.Json.Linq.JObject.Parse(string.IsNullOrEmpty(body) ? "{}" : body)["daily_left"]; }
+            catch (JsonException) { return null; }
+            catch (FormatException) { return null; }
+            catch (InvalidCastException) { return null; }
+            catch (ArgumentException) { return null; }
+        }
+
+        /// <summary>Phase 33: the stock row's line under the price: "12 left today", "sold out today", "" uncapped.</summary>
+        internal string DailyNote(StockEntry e)
+        {
+            if (e == null || e.daily <= 0) return "";
+            int left = DailyLeft.TryGetValue(e.item, out int n) ? n : e.daily;
+            return left <= 0 ? "sold out today" : $"{left} left today";
+        }
+
         private string _lastBought = "";
+        private string _lastSkin = "";
 
         /// <summary>
         /// The server's refusal reasons, in words a player can act on.
@@ -339,13 +502,14 @@ namespace SpaceAdventure.Game
         private static string Explain(string body) => body switch
         {
             var b when b.Contains("no_ammo") => "no ammunition left to load",
-            var b when b.Contains("no_space") => "inventory full — 20 slots, and a rifle takes one each",
+            var b when b.Contains("no_space") => "inventory full — 20 slots, and every gun or piece of gear takes one",
             var b when b.Contains("insufficient_credits") => "not enough credits",
             var b when b.Contains("wrong_slot") => "that does not go in this slot",
             var b when b.Contains("out_of_range") => "too far away",
             var b when b.Contains("not_owned") => "you do not have one",
             var b when b.Contains("unknown_item") => "no such item",
-            _ => body,
+            var b when b.Contains("daily_limit") => "daily limit reached — this vendor sells more after 00:00 UTC",
+            _ => UI.Refusals.Text(UI.Refusals.CodeOf(body)),
         };
 
     }

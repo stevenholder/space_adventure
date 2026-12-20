@@ -12,25 +12,37 @@ import (
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
+	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
 
 const slotMelee = "melee"
 
 // heldItem is what a body with these slots holds: the melee weapon when it
-// asked for it (or carries no gun), else the gun. Empty when neither.
-func heldItem(eq map[string]string, wantMelee bool) string {
-	if wantMelee && eq[slotMelee] != "" {
+// asked for it (or carries no gun), else the gun. Zero when neither.
+func heldItem(eq map[string]store.Stack, wantMelee bool) store.Stack {
+	if wantMelee && eq[slotMelee].Item != "" {
 		return eq[slotMelee]
 	}
-	if eq[slotPrimary] != "" {
+	if eq[slotPrimary].Item != "" {
 		return eq[slotPrimary]
 	}
 	return eq[slotMelee]
 }
 
+// lookOf is what other bodies see of a worn or held stack: the item id, and
+// NUL + the skin when it wears one (PROTOCOL `equipped`/`worn`, Phase 29).
+// "" for nothing.
+func lookOf(st store.Stack) string {
+	look := st.Item
+	if st.Skin != "" {
+		look += "\x00" + st.Skin
+	}
+	return look + fittedTail(st) // Phase 32: attach.go
+}
+
 // held is c's item in hand, off a fresh identity snapshot.
-func (c *client) held() string {
+func (c *client) held() store.Stack {
 	return heldItem(c.ident.Snapshot().Equipped, c.wieldMelee.Load())
 }
 
@@ -50,14 +62,14 @@ func (s *Server) wieldCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	before := heldItem(eq, c.wieldMelee.Load())
 	c.wieldMelee.Store(body.Slot == slotMelee)
 	after := heldItem(eq, c.wieldMelee.Load())
-	if after != before {
-		f := equippedFrame(c.entity.ID, after)
+	if lookOf(after) != lookOf(before) {
+		f := equippedFrame(c.entity.ID, lookOf(after))
 		s.mu.Lock()
 		s.broadcast(f)
 		s.mu.Unlock()
 	}
 	res.Status = protocol.StatusOK
-	res.Data, _ = json.Marshal(map[string]any{"slot": body.Slot, "item": after})
+	res.Data, _ = json.Marshal(map[string]any{"slot": body.Slot, "item": after.Item})
 	return res
 }
 
@@ -78,52 +90,48 @@ func (s *Server) payKills(kills []kill) {
 	}
 }
 
-// hitEntLocked lands dmg on world entity id for player c: health, the `hit`
-// event, skill XP, and on a kill the loot hooks and kill XP. Returns the
-// kill to pay, nil when the victim lives. Caller holds s.mu.
-func (s *Server) hitEntLocked(c *client, skill string, id uint32, point sim.Vec, dmg int) *kill {
+// hitEntLocked lands strike st on world entity id for player c at zone z
+// (Phase 30: through the entity's armor): health, the `hit` event, skill
+// XP, and on a kill the loot hooks and kill XP. Returns the kill to pay,
+// nil when the victim lives. Caller holds s.mu.
+func (s *Server) hitEntLocked(c *client, skill string, id uint32, point sim.Vec, st sim.Strike, z sim.Zone) *kill {
 	e := s.world.Ents[id]
-	if e == nil || e.Health <= 0 || dmg <= 0 {
+	if e == nil || !sim.Hittable(e) || st.Damage <= 0 {
 		return nil
 	}
+	struck := sim.Resolve(st, z, s.protectEnt(id))
+	dmg := struck.Damage
+	before := e.Health
 	e.Health -= dmg
 	if e.Health < 0 {
 		e.Health = 0
 	}
-	data := appendU32(make([]byte, 0, 20), c.entity.ID)
-	for i := 0; i < 3; i++ {
-		data = appendF32(data, float32(point[i]))
-	}
-	data = appendU16(data, uint16(dmg))
-	data = appendU16(data, uint16(e.Health))
+	data := protocol.HitData(c.entity.ID, v3f32([3]float64(point)), uint16(dmg), uint16(e.Health), sim.HitFlags(false, struck))
 	s.broadcast(protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventHit, Data: data}))
 	c.awardLocked(skill, int64(dmg)*s.reg.Awards.DamageXPPerPoint)
+	if n := s.npcOf(id); n != nil && n.arch.Guard {
+		s.markAggressor(c)
+	}
 	if e.Health > 0 {
 		return nil
 	}
-	arch := s.npcArchetypeOf(id)
-	if n := s.npcOf(id); n != nil {
-		n.lootExtra = c.lootExtra
-		if s.inDiscoveredPOI(c, n.ent.Pos) {
-			n.lootExtra = c.lootExtraPOI
-		}
+	overkill := 0
+	if before > 0 {
+		overkill = dmg - before
 	}
-	kxp := s.reg.Awards.KillXP
-	if arch == "npc.warlord" {
-		kxp = s.reg.Awards.KillXPWarlord
-	}
-	c.awardLocked(skill, kxp)
-	return &kill{killer: c, members: append([]*client{}, s.partyMembers(c)...), arch: arch, victim: id}
+	// Phase 31: a humanoid goes down first (npcFell); a blast's overkill
+	// past its max health, or a hit on one already down, kills.
+	return s.npcFell(c, skill, id, false, z == sim.ZoneSpread, overkill)
 }
 
 // swing resolves a `fire` while a melee weapon is in hand: cadence, then
-// every body in the arc. Players are not hit (no PvP). The `attack` event
+// every body in the arc — players too where PvP is on (Phase 31). The `attack` event
 // (target 0) makes every client play the swing.
-func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee) {
+func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee, uid int64) {
 	s.mu.Lock()
-	if c.seat != 0 {
+	if c.seat != 0 || c.vitals.Downed() || c.vitals.Dead() {
 		s.mu.Unlock()
-		return // no swinging from a seat
+		return // no swinging from a seat, or from the ground
 	}
 	tick := s.tickNo
 	interval := uint32(ticksOf(m.Interval))
@@ -134,6 +142,10 @@ func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee) {
 	}
 	c.entity.LastSwingTick = tick + 1
 	s.broadcastAttack(c.entity.ID, 0)
+	// Phase 30: a blade loses 1 durability per SwingsPerWear swings.
+	if c.swingsMade++; c.swingsMade%sim.SwingsPerWear == 0 {
+		c.owe(uid, 1)
+	}
 
 	pos := sim.Vec(c.entity.State.Pos)
 	up := terrain.Normalize(pos)
@@ -143,8 +155,13 @@ func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee) {
 	// s.history if close swings feel like misses.
 	var kills []kill
 	for _, t := range sim.SwingTargets(s.world, c.entity.ID, pos, up, facing, m, s.entityDef) {
-		if k := s.hitEntLocked(c, "athletics", t.ID, t.Point, m.Damage); k != nil {
+		if k := s.hitEntLocked(c, "athletics", t.ID, t.Point, sim.Strike{Damage: m.Damage, Type: m.DamageType, Pen: m.Pen}, sim.ZoneTorso); k != nil {
 			kills = append(kills, *k)
+		}
+	}
+	for _, b := range s.pvpBodies(c) {
+		if _, _, ok := sim.InArc(pos, up, facing, m, b.Feet, b.Height, b.Radius); ok {
+			s.hurtPlayer(b.ID, sim.Strike{Damage: m.Damage, Type: m.DamageType, Pen: m.Pen}, sim.ZoneTorso, c.entity.ID, false, false)
 		}
 	}
 	s.mu.Unlock()
@@ -158,7 +175,7 @@ func (s *Server) npcSwing(n *npcAI, facing sim.Vec, m defs.Melee) {
 	up := terrain.Normalize(pos)
 	for _, b := range s.liveBodies() {
 		if _, _, ok := sim.InArc(pos, up, facing, m, b.Feet, b.Height, b.Radius); ok {
-			s.damagePlayer(b.ID, m.Damage, n.ent.ID)
+			s.damagePlayer(b.ID, s.npcStrike(n.arch, m.Damage, false), sim.ZoneTorso, n.ent.ID)
 		}
 	}
 }
@@ -205,7 +222,8 @@ func (s *Server) throwLocked(c *client, item string, t defs.Throw, look sim.Vec)
 
 // burstLocked sets off a thrown charge (sim.StepCtx.Burst): the
 // `explosion` event, then the area damage. A player's charge hurts world
-// entities only (no PvP); an NPC's would hurt players. Caller holds s.mu
+// entities, and players where PvP is on (Phase 31; never the thrower —
+// ponytail: no self-damage); an NPC's hurts players. Caller holds s.mu
 // (it runs inside world.Step); kills queue for after the lock.
 func (s *Server) burstLocked(at sim.Vec, owner uint32, item string) {
 	def, ok := s.reg.Items[item]
@@ -225,15 +243,23 @@ func (s *Server) burstLocked(at sim.Vec, owner uint32, item string) {
 	for _, hit := range sim.BurstTargets(s.world, at, t, s.entityDef) {
 		dmg := sim.BurstDamage(t, hit.Dist)
 		if thrower != nil {
-			if k := s.hitEntLocked(thrower, "marksmanship", hit.ID, hit.Point, dmg); k != nil {
+			strike := sim.Strike{Damage: dmg, Type: t.DamageType, Pen: t.Pen}
+			if k := s.hitEntLocked(thrower, "marksmanship", hit.ID, hit.Point, strike, sim.ZoneSpread); k != nil {
 				s.pendingKills = append(s.pendingKills, *k)
+			}
+		}
+	}
+	if thrower != nil {
+		for _, b := range s.pvpBodies(thrower) {
+			if _, d, ok := sim.InBurst(at, t.Radius, b.Feet, b.Height, b.Radius); ok {
+				s.hurtPlayer(b.ID, sim.Strike{Damage: sim.BurstDamage(t, d), Type: t.DamageType, Pen: t.Pen}, sim.ZoneSpread, owner, false, true)
 			}
 		}
 	}
 	if thrower == nil {
 		for _, b := range s.liveBodies() {
 			if _, d, ok := sim.InBurst(at, t.Radius, b.Feet, b.Height, b.Radius); ok {
-				s.damagePlayer(b.ID, sim.BurstDamage(t, d), owner)
+				s.damagePlayer(b.ID, sim.Strike{Damage: sim.BurstDamage(t, d), Type: t.DamageType, Pen: t.Pen}, sim.ZoneSpread, owner)
 			}
 		}
 	}

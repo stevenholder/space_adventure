@@ -14,10 +14,12 @@ import (
 	"space-adventure/server/data"
 )
 
-// The five raws: gathered or dropped, never made.
+// The ten raws: gathered or dropped, never made (Phase 33 added carbon,
+// silica, sulfur, resin and ice).
 var refineryRaws = map[string]bool{
 	"mat.ore.iron": true, "mat.ore.copper": true, "mat.scrap": true,
 	"mat.hide": true, "mat.crystal": true,
+	"mat.carbon": true, "mat.silica": true, "mat.sulfur": true, "mat.resin": true, "mat.ice": true,
 }
 
 type auditRecipe struct {
@@ -61,13 +63,18 @@ func TestRefineryEveryItemHasOneRecipe(t *testing.T) {
 	reg := loadAudit(t)
 	makes := map[string]int{}
 	for _, r := range readAuditRecipes(t) {
-		makes[r.Output.Item]++
+		makes[skinKey(r.Output.Item, r.Output.Skin)]++
 	}
 	for id, it := range reg.Items {
 		switch {
 		case refineryRaws[id]:
 			if makes[id] != 0 {
 				t.Errorf("raw %s is the output of %d recipes, want 0", id, makes[id])
+			}
+		case id == "bag.body":
+			// Phase 31: a dropped bag is spawned by the server at a death
+			if makes[id] != 0 {
+				t.Errorf("%s is the output of %d recipes, want 0 (a death drops it)", id, makes[id])
 			}
 		case it.Station == "dock":
 			// a dock is what a finished site becomes (Phase 24), never made
@@ -78,6 +85,12 @@ func TestRefineryEveryItemHasOneRecipe(t *testing.T) {
 			// vehicles included: the dock makes them (Phase 24)
 			if makes[id] != 1 {
 				t.Errorf("item %s is the output of %d recipes, want exactly 1", id, makes[id])
+			}
+			// Phase 29: every skin is made by its own recipe too.
+			for _, sk := range it.Skins {
+				if k := skinKey(id, sk.ID); makes[k] != 1 {
+					t.Errorf("skin %s is the output of %d recipes, want exactly 1", k, makes[k])
+				}
 			}
 		}
 	}
@@ -96,10 +109,9 @@ func TestRefineryRecipesWellFormed(t *testing.T) {
 	for _, s := range reg.Skills {
 		skills[s.ID] = true
 	}
-	stations := map[string]bool{"hand": true, "bench": true, "forge": true, "dock": true}
 	for _, r := range readAuditRecipes(t) {
-		if !stations[r.Station] {
-			t.Errorf("%s: station %q, want hand|bench|forge|dock", r.ID, r.Station)
+		if !KnownStation(r.Station) {
+			t.Errorf("%s: station %q, want hand|bench|forge|dock or a machine", r.ID, r.Station)
 		}
 		if !skills[r.Skill] {
 			t.Errorf("%s: skill %q is not in skills.json", r.ID, r.Skill)
@@ -216,8 +228,9 @@ func TestRefineryStartsFromNothing(t *testing.T) {
 		}
 	}
 	m, ok := reg.Missions["mission.first_scrap"]
-	if !ok || m.Type != "fetch" || m.Item != "mat.scrap" || m.Count != 10 || m.Reward != 180 || !m.Board {
-		t.Errorf("mission.first_scrap = %+v, want a board fetch of 10 mat.scrap for 180", m)
+	if !ok || m.Type != "fetch" || m.Item != "mat.scrap" || m.Count != 10 || m.Reward != 180 || !m.Board || !m.Starter {
+		// Playtest 2026-12-20: starter too, so Quartermaster Vex offers it at spawn, where the wreck is.
+		t.Errorf("mission.first_scrap = %+v, want a board+starter fetch of 10 mat.scrap for 180", m)
 	}
 	for _, n := range reg.NPCs {
 		for _, s := range n.Stock {
@@ -262,7 +275,8 @@ func TestRefinerySkills(t *testing.T) {
 }
 
 // Stations and crystal are placed: one forge (kind forge) at the spawn pad,
-// four crystal nodes (two at spawn, two at the relay).
+// five crystal nodes (two at spawn, two at the relay, Phase 33's grade-5
+// one outside the camp).
 func TestRefineryPlacements(t *testing.T) {
 	reg := loadAudit(t)
 	if n, ok := reg.NPCs["npc.forge"]; !ok || n.Kind != "forge" || n.MoveSpeed != 0 || n.Asset != "prop.forge" {
@@ -283,20 +297,20 @@ func TestRefineryPlacements(t *testing.T) {
 	if len(forges) != 1 || forges["spawn"] != 1 {
 		t.Errorf("forges placed = %v, want exactly one, at the spawn pad", forges)
 	}
-	if crystals["spawn"] != 2 || crystals["relay"] != 2 || len(crystals) != 2 {
-		t.Errorf("crystal nodes placed = %v, want spawn 2, relay 2", crystals)
+	if crystals["spawn"] != 2 || crystals["relay"] != 2 || crystals["camp"] != 1 || len(crystals) != 3 {
+		t.Errorf("crystal nodes placed = %v, want spawn 2, relay 2, camp 1", crystals)
 	}
 }
 
-// The shop is convenience at a markup: everything Vex stocks that has a
-// recipe sells for at least 1.5× its material value — the recipe's inputs
-// valued recursively down to the raws (a raw at its own value), per unit of
-// output.
+// The shop is convenience at a markup: everything Vex stocks sells for at
+// least 1.5× its material value — the recipe's inputs valued recursively
+// down to the raws (a raw at its own value), per unit of output. Phase 33:
+// the stock is starter gear and grade-1 basics only (C241).
 func TestRefineryShopPriceVsRecipe(t *testing.T) {
 	reg := loadAudit(t)
 	byOut := map[string]auditRecipe{}
 	for _, r := range readAuditRecipes(t) {
-		byOut[r.Output.Item] = r
+		byOut[skinKey(r.Output.Item, r.Output.Skin)] = r
 	}
 	memo := map[string]float64{}
 	var unit func(id string, depth int) float64
@@ -330,16 +344,17 @@ func TestRefineryShopPriceVsRecipe(t *testing.T) {
 			t.Errorf("Vex stocks %s: a vehicle is made at a dock, not sold (Phase 24)", s.Item)
 			continue
 		}
-		if _, ok := byOut[s.Item]; !ok {
-			t.Errorf("Vex stocks %s, which has no recipe", s.Item)
+		key := skinKey(s.Item, s.Skin)
+		if _, ok := byOut[key]; !ok && reg.Items[s.Item].Tier != "raw" {
+			t.Errorf("Vex stocks %s, which has no recipe and is no raw", s.Item)
 			continue
 		}
-		need := 1.5 * unit(s.Item, 0)
+		need := 1.5 * unit(key, 0)
 		if float64(s.Price) < need {
-			t.Errorf("Vex sells %s at %d, want >= %.2f (1.5 × material value %.2f)", s.Item, s.Price, need, unit(s.Item, 0))
+			t.Errorf("Vex sells %s at %d, want >= %.2f (1.5 × material value %.2f)", key, s.Price, need, unit(key, 0))
 		}
 	}
-	for _, want := range []string{"tool.drill", "tool.cutter", "ammo.cell", "consumable.medkit", "consumable.potion.heal"} {
+	for _, want := range []string{"tool.drill", "tool.cutter", "ammo.cell", "consumable.medkit", "weapon.sidearm"} {
 		found := false
 		for _, s := range vex.Stock {
 			found = found || s.Item == want
@@ -353,4 +368,13 @@ func TestRefineryShopPriceVsRecipe(t *testing.T) {
 			t.Error("Vex stocks tool.drill.crude: the crude drill is made, not sold")
 		}
 	}
+}
+
+// skinKey is an output's identity for the audits: the item, or
+// item.skin for a skinned one (the Phase 29 successor of the old id).
+func skinKey(item, skin string) string {
+	if skin == "" {
+		return item
+	}
+	return item + "." + skin
 }

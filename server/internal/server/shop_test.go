@@ -15,7 +15,7 @@ import (
 // sale of an item is the one that comes back.
 func TestShopBuyback(t *testing.T) {
 	c := &client{}
-	p := &store.Player{Credits: 100, Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 10}}, Equipped: map[string]string{}}
+	p := &store.Player{Credits: 100, Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 10}}, Equipped: map[string]store.Stack{}}
 	w := artisanWorld(p, shopNPC(), 5)
 	w.Buyback = func() []buybackEntry { return append([]buybackEntry(nil), c.buyback...) }
 	w.PushBuyback = c.pushBuyback
@@ -24,7 +24,7 @@ func TestShopBuyback(t *testing.T) {
 	if st, m := run(w, protocol.OpShopSell, `{"npc":1,"item":"mat.ore.iron","qty":4}`); st != protocol.StatusOK || m["credits"].(float64) != 112 {
 		t.Fatalf("sell: %d %v", st, m)
 	}
-	if len(c.buyback) != 1 || c.buyback[0] != (buybackEntry{Item: "mat.ore.iron", Qty: 4, Price: 12}) {
+	if len(c.buyback) != 1 || c.buyback[0] != (buybackEntry{Stack: store.Stack{Item: "mat.ore.iron", Qty: 4}, Price: 12}) {
 		t.Fatalf("buyback after sale: %+v", c.buyback)
 	}
 	if st, m := run(w, protocol.OpShopList, `{"npc":1}`); st != protocol.StatusOK || len(m["buyback"].([]any)) != 1 {
@@ -45,15 +45,15 @@ func TestShopBuyback(t *testing.T) {
 		t.Fatalf("buyback at the bench: %d %v", st, m)
 	}
 	for i := 0; i < 14; i++ {
-		c.pushBuyback(buybackEntry{Item: "x", Qty: i + 1, Price: 1})
+		c.pushBuyback(buybackEntry{Stack: store.Stack{Item: "x", Qty: i + 1}, Price: 1})
 	}
-	if len(c.buyback) != buybackMax || c.buyback[0].Qty != 3 || c.buyback[buybackMax-1].Qty != 14 {
+	if len(c.buyback) != buybackMax || c.buyback[0].Stack.Qty != 3 || c.buyback[buybackMax-1].Stack.Qty != 14 {
 		t.Fatalf("cap: %+v", c.buyback)
 	}
 	c.buyback = nil
-	c.pushBuyback(buybackEntry{Item: "a", Qty: 1, Price: 1})
-	c.pushBuyback(buybackEntry{Item: "a", Qty: 2, Price: 2})
-	if e, ok := c.popBuyback("a"); !ok || e.Qty != 2 || len(c.buyback) != 1 {
+	c.pushBuyback(buybackEntry{Stack: store.Stack{Item: "a", Qty: 1}, Price: 1})
+	c.pushBuyback(buybackEntry{Stack: store.Stack{Item: "a", Qty: 2}, Price: 2})
+	if e, ok := c.popBuyback("a", 0); !ok || e.Stack.Qty != 2 || len(c.buyback) != 1 {
 		t.Fatalf("newest first: %+v %v", e, c.buyback)
 	}
 }

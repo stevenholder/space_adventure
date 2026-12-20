@@ -119,7 +119,7 @@ func (c *pClient) awaitPublished(t *testing.T) {
 func joinPlayer(t *testing.T, url, name string) *pClient {
 	t.Helper()
 	c := dialWS(t, url)
-	c.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: name}))
+	c.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: name}))
 	ha, err := protocol.DecodeHelloAck(c.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {
 		t.Fatalf("hello_ack: %v", err)

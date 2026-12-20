@@ -19,7 +19,14 @@
  *     hit and is gone for 3 s. Twenty shots at "a static target" is five
  *     bursts of four with a respawn wait between, not a twenty-round burst.
  *
- * Run: node test/t18-authority-and-lagcomp.mjs   (needs `make up`)
+ * Phase 33: the quartermaster sells starter gear only. C12's purchases are
+ * the sidearm (bought, then 20 refused as unaffordable); C14's shooters wear
+ * the pulse rifle SA_START seeds (weapon.pulse=1), equipped from the bag.
+ *
+ * Run: node test/t18-authority-and-lagcomp.mjs   (needs a server whose
+ *   SA_START includes weapon.pulse=1, e.g. SA_GUESTS=1
+ *   SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_PORT picks the
+ *   server, SA_PROXY_PORT the latency proxy's port, default 18081)
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
@@ -37,7 +44,7 @@ function frame(type, body) { const o = u8(2 + body.length); new DataView(o.buffe
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -108,17 +115,24 @@ async function session(name, port) {
     ws.send(input(0, 0, norm(sub(dst, s.me())), 0, s.seq++)); await sleep(150)
     return Math.hypot(...sub(dst, s.me()))
   }
+  /** Stand still aiming down sights at `dst` (action bit 0x0008, Phase 28). */
+  s.aim = async (dst) => { ws.send(input(0, 0, norm(sub(dst, s.me())), ACTION_AIM, s.seq++)); await sleep(150) }
   await s.wait(() => s.myId && s.defs && s.ents.size > 1)
   return s
 }
 
-/** Buy and equip the pulse rifle. Returns the cmd_result of the purchase. */
+/**
+ * Buy a sidearm (the purchase C12 measures from) and equip the pulse rifle
+ * SA_START seeded (Phase 33: the vendor no longer stocks it). Returns the
+ * cmd_result of the purchase.
+ */
 async function armed(s) {
   const npcId = [...s.spawns].find(([, v]) => v.type === 3 && v.data === 'npc.quartermaster')?.[0]
   if (!npcId) throw new Error('no quartermaster in spawns')
   await s.walkTo(s.ents.get(npcId).pos, 2.4, 120)
-  const buy = await s.call(0x0002, { npc: npcId, item: 'weapon.pulse', qty: 1 })
-  await s.call(0x0003, { slot: 'primary', item: 'weapon.pulse' })
+  const buy = await s.call(0x0002, { npc: npcId, item: 'weapon.sidearm', qty: 1 })
+  const eq = await s.call(0x0003, { slot: 'primary', item: 'weapon.pulse' })
+  if (eq?.status !== 0) throw new Error(`equip weapon.pulse refused (does SA_START seed weapon.pulse=1?): ${JSON.stringify(eq)}`)
   return { npcId, buy }
 }
 
@@ -133,34 +147,48 @@ function aimAt(s, tPos, offset) {
   return norm(sub(centre.map((x, i) => x + side[i] * offset), eye))
 }
 
+// Phase 28: both shooters stand still and AIM, which is what the criterion
+// means by an aimed shot. Hip fire's cone (weapon.pulse spread_base 1.2 deg,
+// 0.63 m at 30 m) is wider than the 0.45 m target and would turn C14 into a
+// spread measurement; aimed it is 1.2 x spread_ads 0.2 = 0.24 deg (0.13 m).
+const ACTION_AIM = 0x0008
+
 const checks = []
 const check = (name, ok, detail = '') => { checks.push([name, ok, detail]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`) }
 
 // --- latency proxy: 50 ms per direction, 100 ms RTT (test/lib/proxy.mjs) ----
-const proxy = spawn('node', [path.join(root, 'test/lib/proxy.mjs'), '18081', '127.0.0.1', '18080'], { stdio: 'ignore' })
+const PROXY_PORT = Number(process.env.SA_PROXY_PORT ?? 18081) // SA_PROXY_PORT: a bare run's own free port
+const proxy = spawn('node', [path.join(root, 'test/lib/proxy.mjs'), String(PROXY_PORT), '127.0.0.1', String(process.env.SA_PORT ?? 18080)], { stdio: 'ignore' })
 process.on('exit', () => proxy.kill())
 await sleep(400)
 
 // === C12 — server authority over currency ==================================
 console.log('\n=== C12 server authority over currency ===')
-const a = await session('authority', 18081)
+const a = await session('authority', PROXY_PORT)
 const { npcId, buy } = await armed(a)
 const creditsAfterBuy = buy?.body?.credits
-console.log(`bought the pulse: credits=${creditsAfterBuy}`)
+console.log(`bought a sidearm: credits=${creditsAfterBuy}`)
 
-const tooDear = await a.call(0x0002, { npc: npcId, item: 'weapon.pulse', qty: 10 }) // 2500 > 750
+// 20 sidearms (20 x 200 = 4000) is past any purse SA_START gives (3000 less
+// the first one): refused for money, not for stock.
+const tooDear = await a.call(0x0002, { npc: npcId, item: 'weapon.sidearm', qty: 20 })
 check('unaffordable purchase refused', tooDear != null && tooDear.status !== 0,
       `status=${tooDear?.status} body=${JSON.stringify(tooDear?.body)}`)
 
-const forged = await a.call(0x00ff, { npc: npcId, item: 'weapon.pulse', grant: true })
+const forged = await a.call(0x00ff, { npc: npcId, item: 'weapon.sidearm', grant: true })
 check('forged opcode refused', forged != null && forged.status !== 0, `status=${forged?.status}`)
 
-const malformed = await a.call(0x0002, { npc: npcId, item: 'weapon.pulse', qty: 1, free: true })
+const malformed = await a.call(0x0002, { npc: npcId, item: 'weapon.sidearm', qty: 1, free: true })
 check('malformed body refused (unknown field)', malformed != null && malformed.status !== 0, `status=${malformed?.status}`)
 
-const probe = await a.call(0x0002, { npc: npcId, item: 'ammo.cell', qty: 1 }) // costs exactly 1
-check('credits untouched by the refused commands', probe?.status === 0 && probe.body.credits === creditsAfterBuy - 1,
-      `credits ${creditsAfterBuy} -> ${probe?.body?.credits} (expected ${creditsAfterBuy - 1})`)
+// The probe buys one cell; its price comes from the shop's own list (npcs.json
+// has had it at 2 cr since a413233, the sidearm/SMG/DMR set; this test once hard-coded 1).
+// A fresh guest is Commerce 1, so the list price is what the buy charges.
+const list = await a.call(0x0001, { npc: npcId })
+const cellPrice = list?.body?.stock?.find((r) => r.item === 'ammo.cell' && !r.skin)?.price
+const probe = await a.call(0x0002, { npc: npcId, item: 'ammo.cell', qty: 1 })
+check('credits untouched by the refused commands', probe?.status === 0 && cellPrice > 0 && probe.body.credits === creditsAfterBuy - cellPrice,
+      `credits ${creditsAfterBuy} -> ${probe?.body?.credits} (expected ${creditsAfterBuy} - cell ${cellPrice})`)
 
 // === C14 — hit registration under 100 ms injected latency ==================
 console.log('\n=== C14 hit registration at 100 ms RTT ===')
@@ -178,6 +206,7 @@ const tPos = a.ents.get(targetId).pos
 const range0 = await a.walkTo(tPos, 30, 700)
 let range = range0
 console.log(`shooter is ${range.toFixed(1)} m from target ${targetId}`)
+await a.aim(tPos)
 await a.wait(() => a.ents.get(targetId)?.health === 100, 5000)
 
 // Five bursts of four: the target dies on the fourth hit (100 hp / 25 dmg)
@@ -189,10 +218,9 @@ for (let burst = 0; burst < 5; burst++) {
   for (let i = 0; i < 4; i++) {
     a.events.length = 0
     a.send(fire(a.seq++, aimAt(a, tPos, 0)))
-    // 520 ms, not the 150 ms fire_interval: spread_per_shot is 0.35 deg and
-    // spread_decay 3.0 deg/s, so firing at the minimum interval holds the cone
-    // near 0.95 deg -- 0.68 m at this range, wider than the 0.45 m target. At
-    // this spacing the cone decays back to the 0.6 deg base between shots.
+    // 520 ms, not the 150 ms fire_interval: spaced past the bloom's grace
+    // (1.25 x fire_interval) every shot is drawn from the resting cone, so
+    // this counts registration, not bloom.
     await sleep(520)
     if (a.events.some(e => e.ev === 3)) aimedHits++
   }
@@ -202,9 +230,10 @@ check('20 aimed shots all register', aimedHits === 20, `${aimedHits}/20 hits at 
 
 // A second session: the magazine is 30 rounds and reload is a stub, so the
 // wide half cannot share a player with the aimed half.
-const b = await session('widemiss', 18081)
+const b = await session('widemiss', PROXY_PORT)
 await armed(b)
 const range2 = await b.walkTo(tPos, 30)
+await b.aim(tPos)
 let wideHits = 0
 for (let i = 0; i < 20; i++) {
   b.events.length = 0

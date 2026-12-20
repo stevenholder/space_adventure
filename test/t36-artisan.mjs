@@ -3,12 +3,15 @@
  * t36 — C120–C126: the artisan loop, over the wire.
  *
  * One funded player at the pad (Phase 22 starts a character with nothing;
- * this one needs SA_START="credits=3000,ammo.cell=120"): buys a drill,
+ * this one needs the standard bare-server seed,
+ * SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"): buys a drill,
  * finds the ore answers bare hands with the ×3 channel, wears the drill,
  * channels — the yield lands when the server said it would, never before
  * — is cut off by stepping away, drills the node dark, sells the ore back
  * (Commerce moves, ammo is unsellable), cuts scrap at the pad wreck, sorts
- * parts and loads cells IN THE HANDS (channels, craft_end), walks the
+ * parts IN THE HANDS, buys sulfur + carbon off the daily shelf, beats
+ * powder at the pad forge and loads cells IN THE HANDS (channels,
+ * craft_end; Phase 33 made cells powder + parts), walks the
  * 107 m to the relay bench and is refused for level, materials and
  * station with nothing consumed, then reconnects and finds Mining where it
  * left it. Copper refuses for the tool it lacks.
@@ -17,17 +20,27 @@
  * TestLootExpires); the whole from-nothing road is t43.
  *
  * Run: node test/t36-artisan.mjs   (needs a live server started with
- * SA_START="credits=3000,ammo.cell=120"; SA_SERVER_URL points it
+ * SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_SERVER_URL points it
  * elsewhere than the kind stack on :18080)
  */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+
+// The world's node placements and the recipe book are data (Phase 33 moved
+// both: more nodes in every zone, cells from powder + parts): read them from
+// server/data, never hard-code them.
+const data = (p) => JSON.parse(readFileSync(new URL('../server/data/' + p, import.meta.url), 'utf8'))
+const placed = {}
+for (const f of readdirSync(new URL('../server/data/zones/', import.meta.url)).filter((f) => f.endsWith('.json'))) {
+  for (const e of data('zones/' + f).entities ?? []) if (e.def?.startsWith('node.')) placed[e.def] = (placed[e.def] ?? 0) + 1
+}
+const RECIPES = Object.fromEntries(data('recipes.json').recipes.map((r) => [r.id, r]))
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
 function hello (n_, tk) {
   const n = enc.encode(n_), t = enc.encode(tk)
   const b = u8(2 + 4 + n.length + 4 + t.length), d = new DataView(b.buffer)
-  d.setUint16(0, 2, true); d.setUint32(2, n.length, true); b.set(n, 6)
+  d.setUint16(0, 3, true); d.setUint32(2, n.length, true); b.set(n, 6)
   d.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(1, b)
 }
@@ -140,8 +153,8 @@ await sleep(500)
 const byDef = (def) => [...c.spawns].filter(([, v]) => v.def === def).map(([id]) => id)
 const nodes = (def) => byDef(def).filter((id) => c.ents.has(id)).sort((a, b) => dist(c.ents.get(a).pos, me().pos) - dist(c.ents.get(b).pos, me().pos))
 const iron = nodes('node.ore.iron'), copper = nodes('node.ore.copper'), wrecks = byDef('node.wreck'), crystal = nodes('node.crystal')
-// Phase 22: a third wreck at the pad, crystal ×2 at the pad and ×2 at the relay.
-check('C120 nodes spawn as type 8', iron.length === 3 && copper.length === 1 && wrecks.length === 3 && crystal.length === 4 && [...iron, ...copper, ...wrecks, ...crystal].every((id) => c.spawns.get(id).type === TYPE_NODE), `iron ${iron.length} copper ${copper.length} wreck ${wrecks.length} crystal ${crystal.length}`)
+// Every placement in server/data/zones spawns (Phase 33: 6 iron, 2 copper, 3 wrecks, 5 crystal).
+check('C120 nodes spawn as type 8', iron.length === placed['node.ore.iron'] && copper.length === placed['node.ore.copper'] && wrecks.length === placed['node.wreck'] && crystal.length === placed['node.crystal'] && [...iron, ...copper, ...wrecks, ...crystal].every((id) => c.spawns.get(id).type === TYPE_NODE), `iron ${iron.length}/${placed['node.ore.iron']} copper ${copper.length}/${placed['node.ore.copper']} wreck ${wrecks.length}/${placed['node.wreck']} crystal ${crystal.length}/${placed['node.crystal']}`)
 check('C120 iron health = yields (5)', iron.every((id) => c.ents.get(id).health === 5), iron.map((id) => c.ents.get(id).health).join(','))
 const qm = byDef('npc.quartermaster')[0], bench = byDef('npc.workbench')[0]
 check('the bench stands in the world', !!bench && c.spawns.get(bench).type === TYPE_NPC)
@@ -164,7 +177,7 @@ check('C121 no tool worn: the hands, channel ×3 (Phase 22)', bare?.status === 0
 await sendCmd(OP.CANCEL, {})
 await wait(() => c.ends.length > endsBefore, 2000)
 const eq = await sendCmd(OP.EQUIP, { slot: 'tool', item: 'tool.drill' })
-check('the drill goes in TOOL', eq?.status === 0 && eq.body.equipped?.tool === 'tool.drill')
+check('the drill goes in TOOL', eq?.status === 0 && eq.body.equipped?.tool?.item === 'tool.drill')
 
 // ---- act 2: the channel ---------------------------------------------------------
 await faceAt(c.ents.get(node).pos, NODE_AIM)
@@ -268,12 +281,28 @@ endsBefore = c.ends.length
 await sendCmd(OP.GATHER, { node: rock })
 const crysEnd = await wait(() => c.ends.length > endsBefore ? c.ends.at(-1) : null, 6000)
 check('the drill pulls crystal', crysEnd?.reason === 'done' && crysEnd.item === 'mat.crystal' && crysEnd.qty === 2, JSON.stringify(crysEnd))
+// Phase 33: cells are powder + parts. Powder is the pad forge's (sulfur +
+// carbon, both on the quartermaster's daily-capped shelf), so buy one of
+// each, beat the powder, then load the cells in the hands.
+const cellsR = RECIPES['recipe.cells'], powderR = RECIPES['recipe.mat.powder']
+check('the cells recipe is hand-made from powder + parts', cellsR?.station === 'hand' && cellsR.inputs.some((i) => i.item === 'mat.powder') && cellsR.inputs.some((i) => i.item === 'mat.parts') && powderR?.station === 'forge', JSON.stringify(cellsR?.inputs))
+await approach(qm, 2.2)
+const raws = []
+for (const { item, qty } of powderR.inputs) raws.push(await sendCmd(OP.BUY, { npc: qm, item, qty }))
+check('the powder raws come off the daily shelf', raws.every((r) => r?.status === 0 && typeof r.body.daily_left === 'number'), JSON.stringify(raws.map((r) => r?.body?.daily_left ?? r?.body)))
+const forge = byDef('npc.forge')[0]
+await approach(forge, 2.2, BENCH_AIM)
+craftsBefore = c.crafts.length
+const pow = await sendCmd(OP.CRAFT, { npc: forge, recipe: powderR.id, qty: 1 })
+const powEnd = await wait(() => c.crafts.length > craftsBefore ? c.crafts.at(-1) : null, (powderR.seconds + 3) * 1000)
+check('powder beaten at the pad forge', pow?.status === 0 && powEnd?.reason === 'done' && powEnd.item === 'mat.powder' && powEnd.qty === powderR.output.qty, `${JSON.stringify(pow?.body)} ${JSON.stringify(powEnd)}`)
+const powderHeld = count((await sendCmd(OP.INV, {}))?.body?.inventory, 'mat.powder')
 craftsBefore = c.crafts.length
 const load = await sendCmd(OP.CRAFT, { npc: 0, recipe: 'recipe.cells', qty: 1 })
-const cellsEnd = await wait(() => c.crafts.length > craftsBefore ? c.crafts.at(-1) : null, 6000)
-check('C123 cells are a hand recipe: crystal + parts → 30 cells after 3 s', load?.status === 0 && load.body.duration === 3 && cellsEnd?.reason === 'done' && cellsEnd.item === 'ammo.cell' && cellsEnd.qty >= 30, `${JSON.stringify(load?.body)} ${JSON.stringify(cellsEnd)}`)
+const cellsEnd = await wait(() => c.crafts.length > craftsBefore ? c.crafts.at(-1) : null, (cellsR.seconds + 3) * 1000)
+check(`C123 cells are a hand recipe: powder + parts → ${cellsR.output.qty} cells after ${cellsR.seconds} s`, load?.status === 0 && load.body.duration === cellsR.seconds && cellsEnd?.reason === 'done' && cellsEnd.item === 'ammo.cell' && cellsEnd.qty >= cellsR.output.qty, `${JSON.stringify(load?.body)} ${JSON.stringify(cellsEnd)}`)
 const invCells = await sendCmd(OP.INV, {})
-check('C123 the cells landed, the inputs went', count(invCells?.body?.inventory, 'ammo.cell') === count(inv0?.body?.inventory, 'ammo.cell') + cellsEnd?.qty && count(invCells?.body?.inventory, 'mat.parts') === 0 && count(invCells?.body?.inventory, 'mat.crystal') === 1, JSON.stringify(invCells?.body?.inventory))
+check('C123 the cells landed, the inputs went', count(invCells?.body?.inventory, 'ammo.cell') === count(inv0?.body?.inventory, 'ammo.cell') + cellsEnd?.qty && count(invCells?.body?.inventory, 'mat.parts') === 0 && count(invCells?.body?.inventory, 'mat.powder') === powderHeld - 1 && count(invCells?.body?.inventory, 'mat.crystal') === 2, JSON.stringify(invCells?.body?.inventory))
 await wait(() => lastXP('chemistry') > 0, 2500)
 check('C123 the cells paid Chemistry, the parts Smithing', lastXP('chemistry') > 0 && lastXP('smithing') > 0, `chemistry ${lastXP('chemistry')} smithing ${lastXP('smithing')}`)
 
@@ -281,8 +310,11 @@ check('C123 the cells paid Chemistry, the parts Smithing', lastXP('chemistry') >
 const walked = await approach(bench, 2.2, BENCH_AIM)
 check('reached the workbench (107 m)', walked <= 2.5, `${walked.toFixed(1)} m`)
 const far = c.results.length
-const plate = await sendCmd(OP.CRAFT, { npc: bench, recipe: 'recipe.plate.iron', qty: 1 })
-check('C123 the iron chest plate is locked below its Engineering level', plate?.status === 3 && plate.body.reason === 'locked', JSON.stringify(plate?.body))
+// A bench recipe above Engineering 1 (Phase 33 moved the iron chest plate
+// to the assembler, so the gate is read from data).
+const gated = Object.values(RECIPES).find((r) => r.station === 'bench' && r.skill === 'engineering' && r.level > 1)
+const plate = await sendCmd(OP.CRAFT, { npc: bench, recipe: gated.id, qty: 1 })
+check(`C123 ${gated.id} is locked below its Engineering level (${gated.level})`, plate?.status === 3 && plate.body.reason === 'locked', JSON.stringify(plate?.body))
 const side = await sendCmd(OP.CRAFT, { npc: bench, recipe: 'recipe.weapon.sidearm', qty: 1 })
 check('C123 a sidearm without plate/wiring refuses missing_materials', side?.status === 3 && side.body.reason === 'missing_materials', JSON.stringify(side?.body))
 const ingotHere = await sendCmd(OP.CRAFT, { npc: bench, recipe: 'recipe.mat.ingot.iron', qty: 1 })
@@ -301,7 +333,7 @@ await wait(() => c.id && me(), 8000)
 const again = await sendCmd(OP.SKILLS, {})
 check('C125 Mining survives reconnect', again?.status === 0 && again.body.xp?.mining === 125 + (crysEnd ? 40 : 0) && JSON.stringify(again.body.xp) === JSON.stringify(sheet?.body?.xp), JSON.stringify(again?.body?.xp))
 const inv4 = await sendCmd(OP.INV, {})
-check('the ore survives reconnect', count(inv4?.body?.inventory, 'mat.ore.iron') === 6 && inv4.body.equipped?.tool === 'tool.drill')
+check('the ore survives reconnect', count(inv4?.body?.inventory, 'mat.ore.iron') === 6 && inv4.body.equipped?.tool?.item === 'tool.drill')
 c.ws.close()
 
 const fails = checks.filter(([, ok]) => !ok)

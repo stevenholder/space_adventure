@@ -328,6 +328,8 @@ namespace SpaceAdventure.Game
                 case "spawn": Poly(at, new[] { V(0, 8), V(6, -2), V(-6, -2) }, With(Cream)); Ring(at + new Vector2(0, -5), 4, With(Cream)); break;
                 case "poi": Poly(at, new[] { V(0, 8), V(6, -2), V(-6, -2) }, With(Amber)); Ring(at + new Vector2(0, -5), 4, With(Amber)); break;
                 case "target": Ring(at, 5, With(new Color(0.95f, 0.82f, 0.30f))); break;
+                case "friendly": Ring(at, 5, With(Styles.Good)); break;
+                case "bag": Rect(at.X - 6, at.Y - 5, 12, 10, With(Danger)); Rect(at.X - 3, at.Y - 8, 6, 3, With(Danger)); break;
                 default: Rect(at.X - 3, at.Y - 3, 6, 6, With(ColourFor(m.Type))); break;
             }
         }

@@ -75,6 +75,15 @@ check('S->C props[1]', decoded[5],
   'prop asset=prop.dish pos=-8,0.5,4 quat=0.5,-0.5,0.5,0.5 scale=1.5')
 check('S->C seat_result', decoded[6],
   'seat_result entity=168496141 seat=2 result=2')
+// Phase 28: the hit event's trailing u8 flags (bit 0 headshot), and the
+// 20-byte form the other hit sources still send, read as flags 0.
+check('S->C hit (flags)', decoded[7],
+  'hit victim=168496141 shooter=16909060 point=1.5,-2.25,150.125 damage=50 health_after=258 flags=1 headshot=1')
+check('S->C hit (20-byte, no flags)', decoded[8],
+  'hit_legacy victim=168496142 shooter=16909060 point=1.5,-2.25,150.125 damage=50 health_after=258 flags=0 headshot=0')
+// Phase 30: armored (bit 1), stopped (bit 2), zone in bits 4-6 (3 = arms).
+check('S->C hit (armor, stopped, zone)', decoded[9],
+  'hit_armor victim=168496143 shooter=16909060 point=1.5,-2.25,150.125 damage=7 health_after=258 flags=54 headshot=0 armored=1 stopped=1 zone=arms')
 
 // ---- C->S : C# encodes, Go must parse --------------------------------------
 cs('--codec-encode', csHex)
@@ -94,5 +103,5 @@ if (parsed.length) {
   check('C->S disembark', parsed[3], 'disembark')
 }
 
-console.log(fails.length ? `OVERALL: FAIL (${fails.join(', ')})` : `OVERALL: PASS (${5 + parsed.length} checks)`)
+console.log(fails.length ? `OVERALL: FAIL (${fails.join(', ')})` : `OVERALL: PASS (${7 + parsed.length} checks)`)
 process.exit(fails.length ? 1 : 0)

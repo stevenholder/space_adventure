@@ -52,7 +52,7 @@ func use(w cmdWorld, item string) (uint8, map[string]any) {
 // nothing consumed, and a running channel is cancelled.
 func TestUseMedkit(t *testing.T) {
 	f := &useFakes{health: 30}
-	p := &store.Player{Inventory: []store.Stack{{Item: "consumable.medkit", Qty: 2}}, Equipped: map[string]string{}}
+	p := &store.Player{Inventory: []store.Stack{{Item: "consumable.medkit", Qty: 2}}, Equipped: map[string]store.Stack{}}
 	w := useWorld(p, f)
 
 	st, m := use(w, "consumable.medkit")
@@ -83,12 +83,12 @@ func TestUseMedkit(t *testing.T) {
 // and a 30 s cooldown; unworn → not_owned.
 func TestUseScanner(t *testing.T) {
 	f := &useFakes{health: 100, scanHits: []map[string]any{{"id": 7, "def": "node.ore.iron"}}}
-	p := &store.Player{Inventory: []store.Stack{{Item: "gadget.scanner", Qty: 1}}, Equipped: map[string]string{}}
+	p := &store.Player{Inventory: []store.Stack{{Item: "gadget.scanner", Qty: 1}}, Equipped: map[string]store.Stack{}}
 	w := useWorld(p, f)
 	if st, m := use(w, "gadget.scanner"); st != protocol.StatusRefused || m["reason"] != "not_owned" {
 		t.Fatalf("unworn: status=%d body=%v", st, m)
 	}
-	p.Equipped["gadget"] = "gadget.scanner"
+	p.Equipped["gadget"] = store.Stack{Item: "gadget.scanner", Qty: 1}
 	st, m := use(w, "gadget.scanner")
 	if st != protocol.StatusOK || f.scanRng != 120 || m["cooldown"].(float64) != 30 || len(m["effect"].(map[string]any)["pings"].([]any)) != 1 {
 		t.Fatalf("scan: status=%d body=%v rng=%v", st, m, f.scanRng)
@@ -101,7 +101,7 @@ func TestUseScanner(t *testing.T) {
 // TestUseRefusals pins the rest of the order: unknown, unusable, dead.
 func TestUseRefusals(t *testing.T) {
 	f := &useFakes{health: 50}
-	p := &store.Player{Inventory: []store.Stack{{Item: "weapon.pulse", Qty: 1}, {Item: "consumable.medkit", Qty: 1}}, Equipped: map[string]string{"primary": "weapon.pulse"}}
+	p := &store.Player{Inventory: []store.Stack{{Item: "weapon.pulse", Qty: 1}, {Item: "consumable.medkit", Qty: 1}}, Equipped: map[string]store.Stack{"primary": {Item: "weapon.pulse", Qty: 1}}}
 	w := useWorld(p, f)
 	if st, m := use(w, "nope"); st != protocol.StatusRefused || m["reason"] != "unknown_item" {
 		t.Fatalf("unknown: %d %v", st, m)
@@ -128,7 +128,7 @@ func TestUseRefusals(t *testing.T) {
 func TestReloadWithMagMod(t *testing.T) {
 	f := &useFakes{health: 100}
 	p := &store.Player{Inventory: []store.Stack{{Item: "weapon.pulse", Qty: 1}, {Item: "ammo.cell", Qty: 100}, {Item: "mod.mag", Qty: 1}},
-		Equipped: map[string]string{"primary": "weapon.pulse", "mod": "mod.mag"}}
+		Equipped: map[string]store.Stack{"primary": {Item: "weapon.pulse", Qty: 1}, "mod": {Item: "mod.mag", Qty: 1}}}
 	w := useWorld(p, f)
 	w.Ent = &entity{Magazine: 0}
 	if st, m := run(w, protocol.OpReload, `{}`); st != protocol.StatusOK || m["magazine"].(float64) != 40 || sim.CountItem(p, "ammo.cell") != 60 {
