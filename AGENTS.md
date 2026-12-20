@@ -57,12 +57,17 @@ this repo.
 - **Independent review before merge.** Every PR is reviewed by an agent or
   person who did not write it. The author does not merge their own
   unreviewed work.
-- **Merging to `main` deploys to production** (CD). No merge and no deploy
-  without the owner's approval. Before a merge that changes the server:
-  prove it on kind (`make up`, then the harness against it; `docs/RUNBOOK.md`)
-  and, if stored data changes shape, prove the migration from a database
-  written by current `main` on Postgres. Changes under `docs/**` and `*.md`
-  only skip CI and deploy.
+- **Merging to `main` deploys nothing.** A production release is a manual
+  dispatch of `deploy.yml` from `main` that names a successful `main` CI run
+  and its exact commit, approved twice in the `production` environment
+  (`docs/RUNBOOK.md` "Deploy and release"). No merge and no release without
+  the owner's approval. Before a merge that changes the server: prove it on
+  kind (`make up`, then the harness against it) and, if stored data changes
+  shape, prove the migration from a database written by current `main` on
+  Postgres. Rehearse a release with `target=rehearsal` before the real one.
+  Do not change deployments by hand while a release is running (#159).
+  Changes under `docs/**` and `*.md` only skip CI, so a docs-only commit is
+  never a release candidate.
 - Commit or push only when the owner asks. Commits need `SA_ALLOW_COMMIT=1`
   (a hook blocks them otherwise).
 
