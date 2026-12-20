@@ -1747,3 +1747,94 @@ dispatch, no production.
 actionlint 1.7.12 + shellcheck 0.12.0: clean. Guard on the new workflows:
 `OK — 3 workflows; deploy.yml matches its expected structure; no other
 workflow carries a known production marker`.
+
+### Second review round on #158 (2026-12-20)
+
+**A — never undo a revision this dispatch did not create.** New
+`tools/release/baseline.sh` (revision, generation, image per deployment,
+before the apply / `set image`; unreadable → exit 1, nothing applied) and
+`tools/release/lib-deploy.sh` (THE RULE, shared by `rollout.sh` and
+`smoke.sh`): automatic undo only if the state is readable, the revision
+differs from the baseline, and the image is the one this run applied;
+explicit `rollout undo --to-revision=<baseline>`, waited, verified by
+image. A `rollout status` error without a verdict and an empty `/version`
+are retried, then "cannot tell" → no undo. Alloy is never auto-undone.
+Exit codes: 0 pass, 1 verified undo, 3 INCOMPLETE, 4 no undo attempted.
+
+**B — incomplete recovery reported as such.** The undo's wait status and
+the restored image are checked before anything says "rolled back";
+otherwise `recovery INCOMPLETE: …` with baseline vs current, exit 3.
+
+**C — tests.** `tools/release/test_rollout_smoke.sh` (kubectl stub; in
+`release-guard`), 22/22:
+
+```
+ok   baseline unreadable -> exit 1, nothing written (fails before apply)
+ok   baseline survives one transient read error
+ok   rollout without --baseline -> usage
+ok   changed revision, rollout completes
+ok   changed revision, smoke passes
+ok   no-op rollout (server already on the build), smoke passes
+ok   transient status error, then complete -> pass, no undo
+ok   changed revision + rollout timeout -> undo to baseline, verified (exit 1)
+ok   ... it was --to-revision=1 and the deployment runs space-adventure/server:aaa0001
+ok   changed revision + smoke mismatch -> undo to baseline, verified (exit 1)
+ok   baseline revision 3 (itself an earlier undo) -> --to-revision=3, verified by image
+ok   no-op (revision unchanged) + smoke mismatch -> NO undo (exit 4)
+ok   no-op + rollout status timeout -> NO undo (exit 4)
+ok   status unavailable (connection errors) -> NO undo (exit 4)
+ok   ownership not confirmed (someone else's image) + smoke mismatch -> NO undo
+ok   state unreadable when deciding -> NO undo
+ok   smoke cannot get an answer -> NO undo (exit 4)
+ok   deployment without --applied-image -> NO undo
+ok   undo succeeds but its wait times out -> INCOMPLETE (exit 3)
+ok   ... and it did not print "rolled back"
+ok   undo completes but image is not the baseline's -> INCOMPLETE (exit 3)
+ok   undo command itself fails -> INCOMPLETE (exit 3)
+```
+
+`check-triggers.py` now also requires baseline.sh before the apply (deploy)
+/ `set image` (rehearse), `--baseline` and `--applied-image` on every
+rollout.sh / smoke.sh call there, and the rehearse no-op safety step;
+`test_check_triggers.py` 32/32 (new: baseline removed, baseline after the
+apply, rehearse baseline after set image, smoke without `--baseline`,
+rollout without `--applied-image`, no-op step removed).
+
+**D — every passing rehearsal proves the no-op case on GitHub:** step
+"No-op safety" (only when `fail_smoke` is false) takes a fresh baseline,
+runs smoke with a wrong expectation, and passes only if it exits 4 and the
+revision and image are unchanged.
+
+**E — throwaway `sa-rehearsal` (no host ports), server build aaa4c49,
+deleted afterwards:**
+
+```
+=== E1: no-op + wrong expectation
+2 space-adventure/server:aaa4c49
+::error::no undo: this run did not change deploy/server (revision 2 unchanged; it was already serving before this run)
+smoke exit=4
+after: 2 space-adventure/server:aaa4c49
+=== E2: changed revision + wrong expectation
+current  deploy/server: revision 3, image space-adventure/server:candidate2
+undoing deploy/server to baseline revision 2 (image space-adventure/server:aaa4c49)
+rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 2, now revision 4), rollout complete
+smoke exit=1
+=== E3: changed revision to a tag that does not exist
+error: timed out waiting for the condition
+server-5fcb76fbcf-b6q95   space-adventure/server:does-not-exist   Pending   false   ErrImagePull   0
+undoing deploy/server to baseline revision 4 (image space-adventure/server:aaa4c49)
+rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 4, now revision 6), rollout complete
+rollout exit=1
+=== E4: a third party changes the image between apply and smoke
+third party set :latest -> 8 space-adventure/server:latest
+smoke: no answer from /version (attempt 1/3)
+::error::no undo: cannot confirm deploy/server is this run's change (it runs 'space-adventure/server:latest', this run applied 'space-adventure/server:candidate2'; someone else changed it)
+smoke exit=4
+after: 8 space-adventure/server:latest
+```
+
+(E4's first smoke attempt got no answer right after a rollout; the retry
+read the build — the empty-answer retry doing its job.)
+
+actionlint + shellcheck clean; guard OK; resolver, not-superseded and
+rollout/smoke suites all pass.

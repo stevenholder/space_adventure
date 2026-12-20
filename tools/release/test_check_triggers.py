@@ -94,6 +94,32 @@ def move_strict_after_login(d):
     p.write_text(s)
 
 
+BASE_STEP = """      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
+        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server alloy
+
+"""
+AFTER_APPLY = "      # Undo only what this run changed"
+REH_BASE = """      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
+        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server
+
+"""
+AFTER_SET = "      - name: Rollout — complete, or undo this run's change\n        run: |\n          tools/release/rollout.sh --context"
+
+
+def move(block, anchor):
+    def edit(d):
+        p = d / "deploy.yml"
+        s = p.read_text()
+        assert block in s and anchor in s, (block[:40], anchor[:40])
+        s = s.replace(block, "", 1)
+        s = s.replace(anchor, block + anchor, 1)
+        p.write_text(s)
+    return edit
+
+
+move_baseline_after_apply = move(BASE_STEP, AFTER_APPLY)
+move_rehearse_baseline = move(REH_BASE, AFTER_SET)
+
 EXTRA_JOB = "\n  sneaky:\n    needs: [prepare]\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n"
 
 results = [
@@ -148,6 +174,19 @@ results = [
     case("the rehearsal gets write permission", True,
          sub("deploy.yml", "  rehearse:\n    needs: [prepare]\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read",
              "  rehearse:\n    needs: [prepare]\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write"), "job rehearse: permissions"),
+    case("deploy: baseline step removed", True,
+         sub("deploy.yml", '        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server alloy\n',
+             "        run: true\n"), "job deploy: baseline.sh must run before"),
+    case("deploy: baseline moved after the apply", True, move_baseline_after_apply, "job deploy: baseline.sh must run before"),
+    case("rehearse: baseline after set image", True, move_rehearse_baseline, "job rehearse: baseline.sh must run before"),
+    case("deploy: smoke without --baseline", True,
+         sub("deploy.yml", '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" \\\n            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$IMG:$TAG"',
+             '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG"'), "calls tools/release/smoke.sh without --baseline"),
+    case("rehearse: rollout without --applied-image", True,
+         sub("deploy.yml", '--baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "server=$LOCAL_IMG:$TAG" server',
+             '--baseline "$RUNNER_TEMP/baseline.tsv" server'), "calls tools/release/rollout.sh without --baseline"),
+    case("rehearse: no-op safety step removed", True,
+         sub("deploy.yml", "        if: inputs.fail_smoke == false\n", "        if: inputs.fail_smoke == true\n"), "lacks the no-op safety step"),
     case("top-level write-all", True, sub("deploy.yml", "permissions: {}", "permissions: write-all"), "top-level permissions"),
 ]
 print(f"check-triggers: {sum(results)}/{len(results)} cases pass")

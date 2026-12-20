@@ -37,10 +37,11 @@
 #              joins the tailnet as an ephemeral tag:ci node and talks
 #              kubectl through the Tailscale operator's API-server proxy;
 #              the ACL grant maps tag:ci to `ci-deployers`, and deploy/prod/
-#              05-rbac.yaml is that group's ceiling. Apply candidate/deploy/
-#              prod, then tools/release/rollout.sh (a failed rollout is
-#              undone) and tools/release/smoke.sh (a wrong /version is
-#              undone); either failure skips the release.
+#              05-rbac.yaml is that group's ceiling. baseline.sh records
+#              what runs (unreadable = stop), apply candidate/deploy/prod,
+#              then tools/release/rollout.sh and smoke.sh; on failure they
+#              undo ONLY a revision this run created, to the baseline,
+#              verified (lib-deploy.sh). Any failure skips the release.
 # release      production only, after deploy, environment `production`
 #              (approval 2 of 2: a re-run of only this job is approved
 #              again). The candidate run's exports (by artifact id) packed
@@ -293,6 +294,9 @@ jobs:
           echo "cluster runs: $img; deploying: $IMG:$TAG"
           echo "Cluster before rollout: \`$img\` → deploying \`$IMG:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
+        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server alloy
+
       - name: Apply the candidate's deploy/prod, pinned to the exact build
         run: |
           cd candidate/deploy/prod
@@ -305,11 +309,19 @@ jobs:
           EOF
           kubectl apply -k .
 
-      - name: Rollout — complete, or undo
-        run: tools/release/rollout.sh --namespace space-adventure --timeout 180s server alloy
+      # Undo only what this run changed (tools/release/lib-deploy.sh): a
+      # no-op rollout, an unreadable cluster or someone else's change is
+      # reported, never reverted. Alloy has no --applied-image, so it is
+      # never undone automatically (RUNBOOK "No undo was attempted").
+      - name: Rollout — complete, or undo this run's change
+        run: |
+          tools/release/rollout.sh --namespace space-adventure --timeout 180s \
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "server=$IMG:$TAG" server alloy
 
-      - name: Smoke — the cluster serves THIS build, or undo
-        run: tools/release/smoke.sh --namespace space-adventure --expect "$TAG"
+      - name: Smoke — the cluster serves THIS build, or undo this run's change
+        run: |
+          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" \
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$IMG:$TAG"
 
   release:
     needs: [prepare, deploy]
@@ -412,24 +424,51 @@ jobs:
             --build-arg BUILD_ID="$TAG" -t "$LOCAL_IMG:$TAG" -t "$LOCAL_IMG:latest" candidate
           kind load docker-image "$LOCAL_IMG:$TAG" "$LOCAL_IMG:latest" --name sa-rehearsal
 
-      - name: Deploy — a baseline revision, then the candidate's pinned tag
+      - name: The cluster before this run — the candidate's kind manifests
         run: |
-          # The candidate's kind manifests as `make up` applies them (server
-          # :latest is revision 1), then the pinned tag as revision 2, as
-          # production pins it: so a failed rollout or smoke has a real
-          # revision to undo to.
+          # As `make up` applies them (server :latest is revision 1): the
+          # "previous build" a failed rollout or smoke undoes to.
           kubectl --context "$CTX" apply -f candidate/deploy/manifests/
-          tools/release/rollout.sh --context "$CTX" --namespace space-adventure --timeout 180s postgres server
-          kubectl --context "$CTX" -n space-adventure set image deploy/server server="$LOCAL_IMG:$TAG"
+          kubectl --context "$CTX" -n space-adventure rollout status deploy/postgres --timeout=180s
+          kubectl --context "$CTX" -n space-adventure rollout status deploy/server --timeout=180s
 
-      - name: Rollout — complete, or undo
-        run: tools/release/rollout.sh --context "$CTX" --namespace space-adventure --timeout 180s server
+      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
+        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server
 
-      - name: Smoke — the cluster serves THIS build, or undo
+      - name: Apply the candidate's pinned tag (revision 2), as production pins it
+        run: kubectl --context "$CTX" -n space-adventure set image deploy/server server="$LOCAL_IMG:$TAG"
+
+      - name: Rollout — complete, or undo this run's change
+        run: |
+          tools/release/rollout.sh --context "$CTX" --namespace space-adventure --timeout 180s \
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "server=$LOCAL_IMG:$TAG" server
+
+      - name: Smoke — the cluster serves THIS build, or undo this run's change
         run: |
           EXPECT="$TAG"
           [ "$FAIL_SMOKE" = true ] && EXPECT="not-$TAG"
-          tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "$EXPECT"
+          tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "$EXPECT" \
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$LOCAL_IMG:$TAG"
+
+      # Every passing rehearsal also proves the other half of the rule: a
+      # failed smoke against a deployment THIS step did not change (the
+      # no-op case of a client-only release) must fail WITHOUT undoing.
+      - name: No-op safety — a failed smoke on an unchanged deployment undoes nothing
+        if: inputs.fail_smoke == false
+        run: |
+          B="$RUNNER_TEMP/noop-baseline.tsv"
+          tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$B" server
+          before=$(cut -f2,4 "$B")
+          rc=0
+          tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "not-$TAG" \
+            --baseline "$B" --applied-image "$LOCAL_IMG:$TAG" || rc=$?
+          after=$(kubectl --context "$CTX" -n space-adventure get deploy/server \
+            -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}{"\t"}{.spec.template.spec.containers[*].image}')
+          echo "smoke exit $rc; revision/image before: '$before', after: '$after'"
+          [ "$rc" -ne 0 ] || { echo "::error::the wrong-build smoke passed"; exit 1; }
+          [ "$rc" -eq 4 ] || { echo "::error::expected exit 4 (no undo attempted), got $rc"; exit 1; }
+          [ "$before" = "$after" ] || { echo "::error::the no-op smoke CHANGED deploy/server"; exit 1; }
+          echo "no-op safety holds: smoke failed (exit $rc) and deploy/server is unchanged"
 
   release-rehearsal:
     needs: [prepare, rehearse]

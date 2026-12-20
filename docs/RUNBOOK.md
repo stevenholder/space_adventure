@@ -68,8 +68,12 @@ with read scopes: no tailnet, no registry push, no tag, no release. The
 packed files and notes are uploaded as the run's artifact
 `rehearsal-release-<tag>` and the summary shows what would have been
 published. `fail_smoke=true` makes the smoke expect a wrong build: the run
-must show the rollback (`rolled back: revision/image … -> …`), fail, and
-skip `release-rehearsal`. A rehearsal may be dispatched from any branch
+must show the verified undo (`rolled back deploy/server: verified on the
+baseline image …`), fail, and skip `release-rehearsal`. Every passing
+rehearsal also runs the **no-op safety** step: a fresh baseline of the
+already-rolled server, a smoke with a wrong expectation against it, and the
+assertion that it exits 4 (no undo attempted) with revision and image
+unchanged -- the client-only-release case. A rehearsal may be dispatched from any branch
 (that is how a workflow change is tested before merge); production may not.
 
 **Rehearse a pull request before it merges.** A `ci` run of a PR from this
@@ -116,10 +120,13 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   `tools/release/check-not-superseded.sh` (no release may already carry a
   Velopack version >= this run's). Then builds/pushes the image from
   `candidate/` (tag = server-subtree hash, skipped when it already
-  exists), joins the tailnet, records what the cluster ran before,
-  `kubectl apply -k candidate/deploy/prod`, `tools/release/rollout.sh`
-  (server, then Alloy; a rollout that does not complete is undone) and
-  `tools/release/smoke.sh` (`/version` must equal the build, or undo).
+  exists), joins the tailnet, records the **baseline**
+  (`tools/release/baseline.sh`: each deployment's revision, generation and
+  image; unreadable = the job stops before applying), `kubectl apply -k
+  candidate/deploy/prod`, then `tools/release/rollout.sh` (server, then
+  Alloy) and `tools/release/smoke.sh` (`/version` must equal the build).
+  On failure either undoes **only a change this run made** (Roll back,
+  "The undo rule").
 - `release` (**approval 2**, environment `production` too): runs only
   after `deploy` succeeded. Not-superseded check, pack the candidate run's
   exports (by artifact id) with Velopack, notes bounded by the previous
@@ -204,8 +211,9 @@ own rollout and smoke, and its own approvals.
 |---|---|---|
 | `prepare` | nothing written | fix the cause (wrong sha, expired artifacts, tag exists) and dispatch again |
 | `deploy` before apply (re-check, build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs" (push is idempotent: an existing tag skips the build) — or dispatch again |
-| `deploy` rollout | undone by `rollout.sh` (or not: see Roll back, "Undo did not complete"); no release | investigate; **dispatch again** |
-| `deploy` smoke | undone by `smoke.sh`; no release | investigate; **dispatch again** |
+| `deploy` rollout / smoke, exit 1 | this run's change undone and verified; no release | investigate; **dispatch again** |
+| `deploy` rollout / smoke, exit 4 | **no undo attempted** (no-op, unreadable, not ours); no release | Roll back, "No undo was attempted"; then dispatch again |
+| `deploy` rollout / smoke, exit 3 | undo attempted, recovery **INCOMPLETE**; no release | Roll back, "Undo did not complete" first |
 | `release` pack / notes | production serves the new build; nothing published | "Re-run failed jobs" if nothing newer was released and the build is still live (the checks verify both); else dispatch again |
 | `release` not-superseded / live-build check | nothing published | **dispatch again** (the message names what superseded it) |
 | `release` publish | maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |
@@ -240,8 +248,10 @@ docker build -f Dockerfile.server --provenance=false \
   --build-arg BUILD_ID=$(git rev-parse --short HEAD:server) \
   -t ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server) .
 docker push ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
+tools/release/baseline.sh --context default --out /tmp/baseline.tsv server   # before the apply
 kubectl --context default apply -k deploy/prod   # pin the tag in kustomization.yaml first
-tools/release/smoke.sh --context default --expect $(git rev-parse --short HEAD:server)
+tools/release/smoke.sh --context default --expect $(git rev-parse --short HEAD:server) \
+  --baseline /tmp/baseline.tsv --applied-image ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
 ```
 
 ## Who may join
@@ -375,37 +385,87 @@ $K get pods -l app.kubernetes.io/name=server                                    
 curl -s https://game.stevenholder.info/version                                       # what players get
 ```
 
+### The undo rule
+
+`rollout.sh` and `smoke.sh` undo automatically **only a revision this
+dispatch created**. All of these must hold, or there is no undo:
+
+1. the deployment can be read now (retried);
+2. its revision differs from the baseline `baseline.sh` recorded before
+   the apply -- this run's apply changed it;
+3. it runs the image this run applied (`--applied-image`) -- nobody else
+   changed it since.
+
+The undo is explicit, `rollout undo --to-revision=<baseline revision>`,
+then waited on, then **verified by image** (undoing to revision N makes a
+new revision number with N's template, so the number proves nothing). A
+`rollout status` that errors without a verdict (connection refused, API
+proxy down) is retried and then treated as "cannot tell", never as a
+failed rollout. An empty `/version` answer is retried and then treated the
+same way. Alloy is never undone automatically (no applied image is
+claimed for it). So a **client-only release** -- the server already on the
+build, `apply` a no-op -- never touches a healthy server: if its smoke
+fails, the run stops with exit 4 and nothing is reverted.
+
+Exit codes (`tools/release/lib-deploy.sh`): **0** passed; **1** failed,
+this run's change undone and verified (`rolled back deploy/server:
+verified on the baseline image …`); **3** failed, undo attempted, recovery
+**INCOMPLETE**; **4** failed, **no undo attempted**. Every non-zero blocks
+the release.
+
 ### (a) Rollout failed
 
-The deploy job's "Rollout — complete, or undo" step failed:
-`tools/release/rollout.sh` waited 180 s, the new pods never became ready
-(bad image tag, crash loop, failing probe), so it printed the revision
-history, the image per revision and the pod states, ran `rollout undo`
-on the deployment that failed, and waited for it. Its last line says
-which: `undo of deploy/<d> completed: serving <image> again`, or `undo …
-did NOT complete` (then (c)). Smoke did not run; nothing was released.
-The old pods keep serving throughout a stuck rolling update. If it was
-Alloy that failed, the server may already be on the new build with no
-release: either fix and dispatch again, or `rollout undo deploy/server`
-by hand to match the previous release.
+"Rollout — complete, or undo this run's change" failed: the new pods never
+became ready within 180 s (bad image tag, crash loop, failing probe).
+`rollout.sh` printed the revision history, the image per revision and the
+pod states, then applied the undo rule. Exit 1: the last line is `rolled
+back deploy/server: verified on the baseline image <image> (baseline
+revision N, now revision M), rollout complete` -- recovered. Exit 4 or 3:
+next sections. Smoke did not run; nothing was released. The old pods keep
+serving throughout a stuck rolling update. If it was **Alloy** that
+failed, nothing is undone (exit 4) and the server may already be on the
+new build with no release: fix and dispatch again, or `rollout undo
+deploy/server --to-revision=<baseline>` by hand to match the previous
+release.
 
 ### (b) Smoke failed
 
 Rollout completed but `/version` was not the build (`smoke failed (serves
-'X', expected 'Y')`). `smoke.sh` ran `rollout undo deploy/server` and
-printed `rolled back: revision/image '<before>' -> '<after>'`. Nothing was
-released. Check the line: `<after>` should be the previous build's image.
+'X', expected 'Y')`). Exit 1: `smoke.sh` undid this run's change to the
+baseline revision and verified the image -- recovered; nothing released.
+Exit 4 or 3: next sections.
 
-### (c) Undo did not complete
+### (c) No undo was attempted (exit 4)
 
-`rollout.sh` or `smoke.sh` said the undo failed or did not finish (the
-revision it went back to is also broken, or the API proxy dropped).
-Inspect (above), pick the newest revision whose image is a known-good
-build, and pin it:
+The job says which: `no undo: this run did not change deploy/server
+(revision N unchanged …)` (a no-op rollout: the server was already this
+build before the run), `no undo: cannot read deploy/server now` / `the
+rollout status … could not be read` / `/version could not be read`
+(the cluster or the proxy was unreachable), `no undo: cannot confirm
+deploy/server is this run's change (it runs …, this run applied …)`
+(someone else changed it), or `no applied image given` (Alloy). The
+baseline and the current state are printed above that line. By hand:
+inspect (above); compare the live revision and image with the printed
+baseline; check `/version`. If the live server is healthy and the right
+build, there is nothing to recover -- find out why the check failed (a
+smoke pod that could not be scheduled, the proxy) and dispatch again. If it
+is wrong and it is this run's change, undo it explicitly with `rollout undo
+deploy/server --to-revision=<baseline revision>` and verify the image. If
+someone else changed it, talk to them first.
+
+### (d) Undo did not complete (exit 3)
+
+`recovery INCOMPLETE: …`, with the baseline and the current state: the
+undo command failed, its wait timed out, the state could not be read
+afterwards, or the image after the undo is not the baseline's. The script
+never prints "rolled back" in this case. Inspect (above), pick the newest
+revision whose image is a known-good build (normally the printed
+baseline's), and pin it:
 
 ```sh
 $K rollout undo deploy/server --to-revision=<good revision>
 $K rollout status deploy/server --timeout=180s
+$K get deploy/server -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 curl -s https://game.stevenholder.info/version
 ```
 

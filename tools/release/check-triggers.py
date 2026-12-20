@@ -18,6 +18,11 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
     login/push, tailnet, kubectl apply); in release, the not-superseded
     check with --live-build runs before the publish step. No production
     job passes --rehearsal to the resolver.
+  * Undo safety (second review of #158): in deploy, baseline.sh runs
+    before the `kubectl apply`; in rehearse, before the `set image`. Every
+    rollout.sh / smoke.sh call in those jobs passes --baseline and
+    --applied-image. rehearse keeps its no-op safety step (a smoke on an
+    unchanged deployment, `if: inputs.fail_smoke == false`).
 
 Layer 2 -- every OTHER workflow, by marker scan: it fails on the known
 production markers (TS_OAUTH_* secrets, the tailscale action, deploy/prod
@@ -71,6 +76,9 @@ NOT_SUPERSEDED = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"(\
 LIVE_CHECK = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"\s+--live-build\s+\"\$BUILD\"")
 PROD_WRITE = re.compile(r"docker/login-action|docker\s+push|tailscale|kubectl\s+apply")
 PUBLISH = re.compile(r"gh\s+release\s+create")
+BASELINE = re.compile(r"tools/release/baseline\.sh\b")
+APPLY = re.compile(r"kubectl\b[^\n]*\bapply\s+-k\b|kubectl\b[^\n]*\bset\s+image\b")
+GUARDED = re.compile(r"tools/release/(rollout|smoke)\.sh\b")
 
 
 def on_block(doc):
@@ -165,6 +173,25 @@ def check_deploy(f, doc, errors):
                 err("job deploy: lacks a strict resolve-candidate.sh re-check before its first production write")
             if n is None or n > w:
                 err("job deploy: lacks check-not-superseded.sh before its first production write")
+        if name in ("deploy", "rehearse"):
+            a = first(steps, APPLY)
+            b = first(steps, BASELINE)
+            if a is None:
+                err(f"job {name}: no apply / set image step found")
+            elif b is None or b > a:
+                err(f"job {name}: baseline.sh must run before the apply / set image step")
+            for i, t in enumerate(steps):
+                joined = t.replace("\\\n", " ")  # shell line continuations
+                for call in re.findall(r"tools/release/(?:rollout|smoke)\.sh[^\n]*", joined):
+                    if "--baseline" not in call or "--applied-image" not in call:
+                        err(f"job {name}: step {i} calls {call.split()[0]} without --baseline and --applied-image")
+            if not any(GUARDED.search(t) for t in steps):
+                err(f"job {name}: runs no rollout.sh / smoke.sh")
+        if name == "rehearse":
+            raw = job.get("steps") or []
+            if not any(norm_if(st.get("if")) == "inputs.fail_smoke == false" and "tools/release/smoke.sh" in flatten(st)
+                       for st in raw if isinstance(st, dict)):
+                err("job rehearse: lacks the no-op safety step (smoke.sh with if: inputs.fail_smoke == false)")
         if name == "release":
             p = first(steps, PUBLISH)
             c = first(steps, LIVE_CHECK)
