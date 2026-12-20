@@ -820,6 +820,11 @@ token.
 - **C48 Continuous deployment.** A push to `main` that passes CI reaches the
   pandas cluster with no human step; `/version` equals the pushed SHA;
   a failed smoke check leaves the previous build serving (rollout undo).
+  *Superseded by #152 (2026-12-20): merging to `main` no longer deploys.
+  A production release is a manual `workflow_dispatch` of `deploy.yml`
+  naming a tested CI run and its exact sha; the rollout, the `/version`
+  smoke and its rollback are unchanged. `docs/RUNBOOK.md` "Deploy and
+  release".*
 - **C49 Real play.** A packaged client pointed at the LAN URL plays the full
   loop — join, fight, buy, drive, fly, land — against the real cluster, with
   the sustain harness holding 20 Hz and one-way p95 under 50 ms on the LAN.

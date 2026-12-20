@@ -1,7 +1,7 @@
 # The game server on the real cluster. Same container as kind — one image
 # serves both paths — pulled from GHCR where the publish workflow puts it.
-# The image tag is pinned by CD to the exact build (kustomize edit set
-# image in deploy.yml), so "what is running" is always answerable; :latest
+# The image tag is pinned by a production release to the exact build (an
+# images: entry appended in deploy.yml), so "what is running" is always answerable; :latest
 # here is only the hand-apply fallback.
 apiVersion: apps/v1
 kind: Deployment

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Download the candidate's client exports and pack them with Velopack
+# (#152). Shared by the production release job and the rehearsal, so the
+# rehearsal packs for real; only the publish step differs.
+#
+#   tools/release/pack.sh <version> <linux-artifact-id> <windows-artifact-id>
+#
+# Needs GH_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_SERVER_URL, and
+# dotnet. Leaves this version's files in ./publish.
+#
+# The artifacts are fetched by ID -- the ones resolve-candidate.sh checked
+# belong to the candidate run and sha -- not by name, which a re-run of the
+# CI run makes ambiguous.
+set -euo pipefail
+
+[ $# -eq 3 ] || { echo "usage: $0 <version> <linux-artifact-id> <windows-artifact-id>" >&2; exit 2; }
+V=$1 LINUX_ID=$2 WIN_ID=$3
+REPO_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+fetch() { # id dir
+  gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" >"$2.zip"
+  rm -rf "$2" && mkdir -p "$2" && unzip -q "$2.zip" -d "$2" && rm "$2.zip"
+}
+fetch "$LINUX_ID" client-linux
+fetch "$WIN_ID" client-windows
+
+# The zip drops the executable bit.
+chmod +x client-linux/SpaceAdventure.x86_64
+command -v vpk >/dev/null || { dotnet tool install -g vpk && export PATH="$PATH:$HOME/.dotnet/tools"; }
+# The previous full package lets pack emit a delta. None yet (the
+# first Velopack release) is fine: that release is full-only.
+vpk download github --repoUrl "$REPO_URL" --pre --token "$GH_TOKEN" -o Releases --channel linux || true
+vpk download github --repoUrl "$REPO_URL" --pre --token "$GH_TOKEN" -o Releases --channel win || true
+vpk pack --packId SpaceAdventure --packVersion "$V" --packTitle "Space Adventure" \
+  --packDir client-linux --mainExe SpaceAdventure.x86_64 -o Releases
+vpk '[win]' pack --packId SpaceAdventure --packVersion "$V" --packTitle "Space Adventure" \
+  --packDir client-windows --mainExe SpaceAdventure.exe --noPortable -o Releases
+# Only this version's files go up; older nupkgs were inputs only.
+rm -rf publish && mkdir publish
+cp Releases/*"-$V-"*.nupkg Releases/SpaceAdventure.AppImage Releases/SpaceAdventure-win-Setup.exe \
+  Releases/RELEASES* Releases/releases.*.json Releases/assets.*.json publish/
+ls -la publish

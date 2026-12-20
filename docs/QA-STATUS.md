@@ -3185,3 +3185,613 @@ No Go was touched. **Not proven:** the heartbeat against a real 11 s
 silence. The fixed path no longer produces that silence, and the heartbeat
 was not forced separately. The 4-lane runs used t29/t37/t43 as neighbours,
 not the full 41-test sweep.
+
+## Release engineering: manual releases (#152)
+
+Branch `ci/manual-release` (from main 25bb96f, 2026-12-20). Merging to
+`main` no longer deploys or publishes: `deploy.yml` is `workflow_dispatch`
+only (inputs `run_id`, `sha`, `target` rehearsal|production, `fail_smoke`,
+`rerelease`); procedure in `docs/RUNBOOK.md` "Deploy and release". Nothing
+below touched production, dispatched a workflow, or wrote to GitHub.
+
+**Guard** (`tools/release/check-triggers.py`, `release-guard` job in ci.yml):
+new workflows → `OK — 3 workflows; production and publishing reachable only
+by workflow_dispatch of deploy.yml`. Main's deploy.yml (25bb96f) in a copy
+of the directory → exit 1:
+
+```
+on: must be exactly workflow_dispatch, found ['workflow_run']
+job deploy (tailnet secret TS_OAUTH_*, tailscale action, kubectl apply -k deploy/prod, registry push, secrets.TS_OAUTH_CLIENT_ID, secrets.TS_OAUTH_SECRET) is not gated by if: target == production && github.ref == refs/heads/main
+job deploy deploys production outside environment: production
+job release (gh release create/upload/edit) is not gated by if: target == production && github.ref == refs/heads/main
+top-level permissions grant write to every job (rehearsal included)
+```
+
+`tools/release/test_check_triggers.py`: 13/13 (real workflows pass; the old
+workflow_run shape, an added push / release / workflow_call trigger, a
+release or tailnet secret or `deploy/prod` apply in another workflow, a
+dropped production gate, a non-production environment, a rehearsal with a
+secret or write permission, top-level write-all all fail).
+
+**Candidate resolution** (`tools/release/resolve-candidate.sh`) against
+real runs, read-only:
+
+| input | result |
+|---|---|
+| 47133533536 (ci push main, success) + its sha 25bb96fe… | REJECTED rule 8: no unexpired client-linux client-windows artifact … `gh run rerun 47133533536` |
+| same run + a wrong sha | REJECTED rule 6: run tested 25bb96fe…, not the confirmed … |
+| same run + `25bb96f` / `main` | REJECTED rule 1: not a full 40-character sha |
+| 50664473430 (ci, pull_request) | REJECTED rule 4: triggered by 'pull_request' |
+| 38282266255 (ci push main, failure) | REJECTED rule 5: concluded 'failure' |
+| 47134240599 (a deploy run) | REJECTED rule 3: workflow 'deploy' (.github/workflows/deploy.yml), not ci |
+| `notanumber` / 99999999999 | REJECTED rule 1 / rule 2 (not found) |
+
+No main ci run had live artifacts (3-day retention, last main push
+2026-12-03), so the accept path is proven offline:
+`tools/release/test_resolve_candidate.sh` (stub gh, throwaway repo with a
+bare origin) 15/15 — accept main head and an ancestor (rollback), emits
+build id and artifact ids; rejects a commit not on main (rule 7), expired
+or other-sha or missing artifacts (rule 8), and rules 1–6.
+
+**Smoke** (`tools/release/smoke.sh`) on a throwaway kind cluster
+`sa-rehearsal` (no config, no host ports; `space-adventure` untouched),
+following the workflow's rehearse steps: image built from the worktree
+with BUILD_ID aaa4c49, loaded, `deploy/manifests/` applied (revision 1,
+:latest), then `set image …:aaa4c49` (revision 2):
+
+```
+$ tools/release/smoke.sh --context kind-sa-rehearsal --namespace space-adventure --expect aaa4c49
+cluster serves: aaa4c49, expected: aaa4c49
+smoke passed                                                   exit=0
+$ tools/release/smoke.sh --context kind-sa-rehearsal --namespace space-adventure --expect not-aaa4c49
+warning: couldn't attach to pod/smoke-15275, falling back to streaming logs: …
+cluster serves: aaa4c49, expected: not-aaa4c49
+::error::smoke failed (serves 'aaa4c49', expected 'not-aaa4c49') — rolling back
+deployment.apps/server rolled back
+rolled back: revision/image '2 space-adventure/server:aaa4c49' -> '3 space-adventure/server:latest'
+                                                               exit=1
+```
+
+The second run hit the attach fallback the `head -1` exists for, and still
+read one clean id. Cluster deleted afterwards.
+
+**Lint**: actionlint 1.7.12 (with shellcheck 0.12.0) on all three
+workflows: clean. shellcheck on `tools/release/*.sh`: clean.
+
+**Run numbers**: deploy run 33694767139 is run_number 7, attempt 2 — a
+re-run keeps its number; numbers increase with every run of the workflow
+(last automatic: 99, Velopack 1.0.99).
+
+**Not proven here** (needs GitHub): the rehearsal jobs end to end
+(kind-in-runner, pack with real exports, artifact upload), a `fail_smoke`
+rehearsal skipping `release-rehearsal`, and "CI completion does nothing"
+on main. Velopack packing was not run locally (no live exports). The
+production path is not exercised by testing.
+
+### Follow-up: rehearsing a PR before merge
+
+`ci.yml` now uploads the exports on pull_request runs whose head repo is
+this repository (3 days; push 14). `resolve-candidate.sh --rehearsal`
+(passed by `prepare` only for target=rehearsal) admits such a run, skips
+rule 7 for it, and emits `rehearsal_only=true`; the production `deploy`
+job re-resolves strictly before its first production step and refuses
+`rehearsal_only != false`. Real PR run 50664473430: the API's `head_sha`
+is the PR head 52028f98…, equal to PR #154's `headRefOid`, not on main;
+`git fetch --depth=1 origin 52028f98…` in an empty clone works (what
+actions/checkout does with `ref: <sha>`).
+
+```
+$ tools/release/resolve-candidate.sh 50664473430 52028f98473769fae2b0f5aaceaa682592b266eb
+REJECTED: rule 4: run 50664473430 was triggered by 'pull_request', not a push to main
+$ tools/release/resolve-candidate.sh --rehearsal 50664473430 52028f98473769fae2b0f5aaceaa682592b266eb
+REJECTED: rule 8: run 50664473430 has no unexpired client-linux client-windows artifact (CI exports expire: 14 days for main pushes, 3 for pull requests). …
+```
+
+(rule 8: that run predates the PR upload.) `test_resolve_candidate.sh`
+25/25 (adds: PR run rejected without the flag, accepted with it and
+announced, fork-head PR rejected with it, expired / wrong-sha PR rejected,
+push to main still accepted with it as rehearsal_only=false, push to
+another branch and off-main push still rejected). `test_check_triggers.py`
+16/16 (adds: production deploy without the strict re-check, with a
+`--rehearsal` re-check, and a production-gated job using `--rehearsal`
+all fail). actionlint and shellcheck clean.
+
+Pre-merge rehearsal (once this PR's own ci run, with the upload change,
+is green): `gh workflow run deploy.yml --ref ci/manual-release -f
+run_id=<that run> -f sha=<PR head sha> -f target=rehearsal`, and again
+with `-f fail_smoke=true`.
+
+### Review round on #158 (2026-12-20)
+
+Five points from the independent review of 5faf698; all local, no
+dispatch, no production.
+
+1. **Release behind the environment.** `release` now has `environment:
+   production` too: two approvals per release, and a re-run of `release`
+   alone asks again (RUNBOOK "Two approvals").
+2. **Stale retries.** `tools/release/check-not-superseded.sh <version>
+   [--live-build <id>]`: refuses if any release's nupkg assets carry a
+   Velopack version >= this run's, and with `--live-build`, if the public
+   `/version` (6 tries, 5 s timeouts) is not this candidate. Runs at the
+   start of `deploy` (before any write) and in `release` before packing and
+   again immediately before publishing (with `--live-build`).
+   `test_check_not_superseded.sh`, 13/13, including the reviewer's ordering:
+
+   ```
+   ok   N=100 deploy start: not superseded (1.0.99 < 1.0.100, numeric not string)
+   ok   N=100 release, before pack: not superseded
+   ok   N+1=101 deploy start: not superseded
+   ok   N+1=101 release, before publish: live is its build
+   ok   retry of N's deploy job: rejected, superseded by N+1
+   ok   retry of N's release job, before pack: rejected
+   ok   retry of N's release job, before publish: rejected
+   ok   re-run of N+1 after it published: rejected (>=)
+   ok   N+2=102, live is another build: rejected
+   ok   N+2=102, /version unreachable: rejected
+   ok   N+2=102, live is its build: passes
+   ok   draft/prerelease 1.0.103 supersedes 102
+   ok   bad version argument
+   ```
+
+   Against the real releases (read-only): `1.0.99` → `SUPERSEDED: superseded
+   by v2026.12.03-25bb96f (Velopack 1.0.99 >= this run's 1.0.99)`; `1.0.100`
+   → `not superseded`; `1.0.100 --live-build aaa4c49` → `live server is
+   aaa4c49`; `--live-build ced67a3` → `the live server is 'aaa4c49', not
+   this candidate's ced67a3`.
+3. **Tooling pinned to the dispatch revision.** Every job checks out
+   `github.sha` (tools, full history where needed) at the root and the
+   candidate into `candidate/`; image context, `deploy/prod` /
+   `deploy/manifests` and the build-id check come from `candidate/`.
+   New rule 9: candidate must contain 66ccf37 (2026-09-30: deploy/prod
+   with Alloy, Windows export since 7d8a5ef). Resolver suite 28/28 (adds
+   floor reject/accept and "candidate without tools/release accepted").
+   Rehearsal steps run locally with **25bb96f as `candidate/`** (a git
+   worktree; it has no `tools/release/`), tools from this branch, on a
+   throwaway `sa-rehearsal` (no host ports):
+
+   ```
+   candidate 25bb96fe236367e0dfba85d2e47b9dca55b769ce build aaa4c49; tools in candidate? ls: cannot access 'candidate/tools/release': No such file or directory
+   candidate tree check ok
+   rollout complete: postgres server
+   rollout complete: server
+   cluster serves: aaa4c49, expected: aaa4c49
+   smoke passed
+   ```
+4. **Guard by structure.** `check-triggers.py` parses `deploy.yml`: exact
+   job table, normalized `if:`, `needs`, `environment`, `permissions`,
+   secrets only in `deploy`, strict resolver + not-superseded before the
+   first production write, `--live-build` check before publish; marker
+   scan kept for other workflows, limits stated in the header and RUNBOOK.
+   `test_check_triggers.py` 26/26, new: ref half dropped, `||` for `&&`
+   (deploy and release), `${{ }}`-wrapped gate still passes, release
+   missing `needs: deploy`, release-rehearsal missing `rehearse`, release
+   without environment, an extra job, strict step moved after `docker
+   login`, not-superseded dropped, live-build check dropped.
+5. **Rollout failure vs smoke failure.** `tools/release/rollout.sh` (both
+   paths): on a failed `rollout status`, prints history, image per
+   revision, pod states, `rollout undo`, waits, reports. On the same
+   cluster, a candidate tag that does not exist:
+
+   ```
+   error: timed out waiting for the condition
+   ::error::rollout of deploy/server did not complete within 60s — undoing it
+   2          server-5cc57f48b9   space-adventure/server:aaa4c49          1        1
+   3          server-5fcb76fbcf   space-adventure/server:does-not-exist   <none>   1
+   server-5fcb76fbcf-prwxj   space-adventure/server:does-not-exist   Pending   false   ErrImagePull   0
+   deployment.apps/server rolled back
+   undo of deploy/server completed: serving space-adventure/server:aaa4c49 again
+   exit=1
+   cluster serves: aaa4c49, expected: aaa4c49      (smoke after the undo)
+   ```
+
+   And (c), two broken revisions in a row: `undo of deploy/server did NOT
+   complete within 30s — recover by hand`; the old pod kept serving;
+   `rollout undo --to-revision=4` (the aaa4c49 ReplicaSet) recovered it.
+   Cluster deleted, candidate worktree removed.
+
+actionlint 1.7.12 + shellcheck 0.12.0: clean. Guard on the new workflows:
+`OK — 3 workflows; deploy.yml matches its expected structure; no other
+workflow carries a known production marker`.
+
+### Second review round on #158 (2026-12-20)
+
+**A — never undo a revision this dispatch did not create.** New
+`tools/release/baseline.sh` (revision, generation, image per deployment,
+before the apply / `set image`; unreadable → exit 1, nothing applied) and
+`tools/release/lib-deploy.sh` (THE RULE, shared by `rollout.sh` and
+`smoke.sh`): automatic undo only if the state is readable, the revision
+differs from the baseline, and the image is the one this run applied;
+explicit `rollout undo --to-revision=<baseline>`, waited, verified by
+image. A `rollout status` error without a verdict and an empty `/version`
+are retried, then "cannot tell" → no undo. Alloy is never auto-undone.
+Exit codes: 0 pass, 1 verified undo, 3 INCOMPLETE, 4 no undo attempted.
+
+**B — incomplete recovery reported as such.** The undo's wait status and
+the restored image are checked before anything says "rolled back";
+otherwise `recovery INCOMPLETE: …` with baseline vs current, exit 3.
+
+**C — tests.** `tools/release/test_rollout_smoke.sh` (kubectl stub; in
+`release-guard`), 22/22:
+
+```
+ok   baseline unreadable -> exit 1, nothing written (fails before apply)
+ok   baseline survives one transient read error
+ok   rollout without --baseline -> usage
+ok   changed revision, rollout completes
+ok   changed revision, smoke passes
+ok   no-op rollout (server already on the build), smoke passes
+ok   transient status error, then complete -> pass, no undo
+ok   changed revision + rollout timeout -> undo to baseline, verified (exit 1)
+ok   ... it was --to-revision=1 and the deployment runs space-adventure/server:aaa0001
+ok   changed revision + smoke mismatch -> undo to baseline, verified (exit 1)
+ok   baseline revision 3 (itself an earlier undo) -> --to-revision=3, verified by image
+ok   no-op (revision unchanged) + smoke mismatch -> NO undo (exit 4)
+ok   no-op + rollout status timeout -> NO undo (exit 4)
+ok   status unavailable (connection errors) -> NO undo (exit 4)
+ok   ownership not confirmed (someone else's image) + smoke mismatch -> NO undo
+ok   state unreadable when deciding -> NO undo
+ok   smoke cannot get an answer -> NO undo (exit 4)
+ok   deployment without --applied-image -> NO undo
+ok   undo succeeds but its wait times out -> INCOMPLETE (exit 3)
+ok   ... and it did not print "rolled back"
+ok   undo completes but image is not the baseline's -> INCOMPLETE (exit 3)
+ok   undo command itself fails -> INCOMPLETE (exit 3)
+```
+
+`check-triggers.py` now also requires baseline.sh before the apply (deploy)
+/ `set image` (rehearse), `--baseline` and `--applied-image` on every
+rollout.sh / smoke.sh call there, and the rehearse no-op safety step;
+`test_check_triggers.py` 32/32 (new: baseline removed, baseline after the
+apply, rehearse baseline after set image, smoke without `--baseline`,
+rollout without `--applied-image`, no-op step removed).
+
+**D — every passing rehearsal proves the no-op case on GitHub:** step
+"No-op safety" (only when `fail_smoke` is false) takes a fresh baseline,
+runs smoke with a wrong expectation, and passes only if it exits 4 and the
+revision and image are unchanged.
+
+**E — throwaway `sa-rehearsal` (no host ports), server build aaa4c49,
+deleted afterwards:**
+
+```
+=== E1: no-op + wrong expectation
+2 space-adventure/server:aaa4c49
+::error::no undo: this run did not change deploy/server (revision 2 unchanged; it was already serving before this run)
+smoke exit=4
+after: 2 space-adventure/server:aaa4c49
+=== E2: changed revision + wrong expectation
+current  deploy/server: revision 3, image space-adventure/server:candidate2
+undoing deploy/server to baseline revision 2 (image space-adventure/server:aaa4c49)
+rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 2, now revision 4), rollout complete
+smoke exit=1
+=== E3: changed revision to a tag that does not exist
+error: timed out waiting for the condition
+server-5fcb76fbcf-b6q95   space-adventure/server:does-not-exist   Pending   false   ErrImagePull   0
+undoing deploy/server to baseline revision 4 (image space-adventure/server:aaa4c49)
+rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 4, now revision 6), rollout complete
+rollout exit=1
+=== E4: a third party changes the image between apply and smoke
+third party set :latest -> 8 space-adventure/server:latest
+smoke: no answer from /version (attempt 1/3)
+::error::no undo: cannot confirm deploy/server is this run's change (it runs 'space-adventure/server:latest', this run applied 'space-adventure/server:candidate2'; someone else changed it)
+smoke exit=4
+after: 8 space-adventure/server:latest
+```
+
+(E4's first smoke attempt got no answer right after a rollout; the retry
+read the build — the empty-answer retry doing its job.)
+
+actionlint + shellcheck clean; guard OK; resolver, not-superseded and
+rollout/smoke suites all pass.
+
+### Third review round on #158 (2026-12-20)
+
+Finding: a later revision that keeps the candidate image (a restart, a
+template change by someone else) passed the guard and was undone. Fix:
+`baseline.sh --after-apply` records the revision and generation THIS
+apply produced, right after the apply / `set image`, once the controller
+has observed it (`observedGeneration >= generation` and a revision
+annotation; bounded, 30 x 1 s). If it cannot be captured the run goes on
+with no record, and any later failure is exit 4. `rollout.sh` / `smoke.sh`
+take `--applied <file>`; `guarded_undo` now also requires an applied
+record, applied revision != baseline, and current revision AND generation
+== the applied record's. Messages name the failed condition and show
+baseline / applied / current.
+
+`test_rollout_smoke.sh` 32/32 — every earlier case with the new flag, plus:
+
+```
+ok   rollout without --applied -> usage
+ok   baseline rev 1, applied rev 2, then someone's rev 3 with the SAME image -> NO undo (exit 4)
+ok   same, on a rollout timeout -> NO undo (exit 4)
+ok   same revision, higher generation (scale/pause by someone) -> NO undo
+ok   applied record missing -> NO undo (ownership cannot be established)
+ok   applied record unreadable -> warning, exit 0, no file (run continues)
+ok   ... then a smoke mismatch -> NO undo
+ok   revision annotation lags the apply, then appears -> applied record is revision 2
+ok   ... and that record lets the undo proceed (verified)
+ok   controller never catches up within the bound -> no applied record
+```
+
+(the no-undo cases assert no `rollout undo` command reached the stub).
+`check-triggers.py` now requires the applied record after the apply / set
+image and before `rollout.sh`, and `--applied` on every rollout/smoke call;
+`test_check_triggers.py` 35/35 (new: smoke without `--applied`, applied
+record removed, applied record moved after rollout).
+
+Throwaway `sa-rehearsal` (no host ports), deleted afterwards:
+
+```
+rev 1 gen 1 obs 1 space-adventure/server:latest
+=== does rollout status / the smoke pod bump generation?
+rev 1 gen 1 obs 1 space-adventure/server:latest
+=== R1: the reviewer's case — apply (rev 2), then rollout restart (rev 3, same image), wrong smoke
+applied deploy/server: revision 2, generation 2, image space-adventure/server:aaa4c49
+after restart: rev 3 gen 3 obs 3 space-adventure/server:aaa4c49
+::error::no undo: deploy/server has moved on since this run's apply (applied: revision 2, generation 2; now: revision 3, generation 3) — a restart, scale, pause or template change that is not this run's
+smoke exit=4
+after: rev 3 gen 3 obs 3 space-adventure/server:aaa4c49
+=== R2: changed revision + wrong smoke (normal undo)
+applied deploy/server: revision 4, generation 4, image space-adventure/server:candidate2
+after rollout status (generation unchanged vs applied?): rev 4 gen 4 obs 4 space-adventure/server:candidate2
+undoing deploy/server to baseline revision 3 (image space-adventure/server:aaa4c49)
+rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 3, now revision 5), rollout complete
+smoke exit=1
+=== R3: no-op (fresh baseline == applied record)
+::error::no undo: this run did not change deploy/server (revision 5 unchanged by the apply; it was already serving before this run)
+smoke exit=4
+```
+
+actionlint + shellcheck clean; guard OK; all four suites pass.
+
+### Fourth review round on #158 (2026-12-20)
+
+Finding: a restart between the apply and the applied-record read was
+attributed to this run. Fix: ownership now comes from the API server's
+response to our own write. `tools/release/apply.sh` makes the one write
+(`kubectl apply -k … -o json` in production, `kubectl set image … -o json`
+in the rehearsal), logs each object, and records the Deployment's
+`metadata.generation` from the response. `baseline.sh --after-apply
+--baseline <f> --response <f>` accepts a record only if the response
+generation is the baseline's or baseline's + 1 and the settled generation
+EQUALS it. No-op detection: applied generation (= response) == baseline
+generation, so a client-only release never undoes the server.
+
+Measured on kind (real output, Deployment entries of the response):
+
+```
+=== apply -k -o json, CHANGED (tag candidate2)
+[('Deployment', 'postgres', 1, '1'), ('Deployment', 'server', 3, '2')]      # (kind, name, generation, revision annotation)
+rev 3 gen 3 obs 3 space-adventure/server:candidate2
+=== apply -k -o json, UNCHANGED (same again)
+[('Deployment', 'postgres', 1, '1'), ('Deployment', 'server', 3, '3')]
+=== set image -o json, CHANGED
+[('Deployment', 'server', 4, '3')]
+=== set image -o json, UNCHANGED
+bytes: 0
+```
+
+The response carries the new generation but the OLD revision (the
+controller writes it a moment later), so the revision is read from the
+settled GET; an unchanged `set image` returns nothing (then no record).
+
+The reviewer's reproductions and the normal undo, same cluster
+(`kubectl rollout restart` injected between the steps; the workflow runs
+them as separate steps too, so no test hook was needed):
+
+    === R1: changed server (candidate2), restart before the record
+    rev 4 gen 4 space-adventure/server:aaa4c49
+    response: deploy/server generation 5
+    (rollout restart BEFORE the record)
+    ::warning::applied record: deploy/server: generation is 6 but our write returned 5: someone wrote after us — no applied record; a later failure will NOT be undone automatically (exit 4)
+    (no applied record file)
+    ::error::smoke failed (serves 'aaa4c49', expected 'not-aaa4c49')
+    ::error::no undo: ownership cannot be established — no applied record for deploy/server (the state right after this run's apply was never captured)
+    smoke exit=4
+    rev 6 gen 6 space-adventure/server:candidate2
+    === R2: unchanged server (already candidate2), restart before the record
+    rev 6 gen 6 space-adventure/server:candidate2
+    response: deploy/server generation 6
+    (rollout restart BEFORE the record)
+    ::warning::applied record: deploy/server: generation is 7 but our write returned 6: someone wrote after us — no applied record; a later failure will NOT be undone automatically (exit 4)
+    (no applied record file)
+    ::error::smoke failed (serves 'aaa4c49', expected 'not-aaa4c49')
+    ::error::no undo: ownership cannot be established — no applied record for deploy/server (the state right after this run's apply was never captured)
+    smoke exit=4
+    rev 7 gen 7 space-adventure/server:candidate2
+    === R3: changed server (aaa4c49), restart after the record
+    rev 7 gen 7 space-adventure/server:candidate2
+    response: deploy/server generation 8
+    applied deploy/server: revision 8, generation 8 (= our write's response; baseline generation 7), image space-adventure/server:aaa4c49
+    (rollout restart AFTER the record)
+    ::error::smoke failed (serves 'aaa4c49', expected 'not-aaa4c49')
+    ::error::no undo: deploy/server has moved on since this run's apply (applied: revision 8, generation 8; now: revision 9, generation 9) — a restart, scale, pause or template change that is not this run's
+    smoke exit=4
+    rev 9 gen 9 space-adventure/server:aaa4c49
+    === R4: changed server (candidate2), nothing else — normal undo
+    rev 9 gen 9 space-adventure/server:aaa4c49
+    response: deploy/server generation 10
+    applied deploy/server: revision 10, generation 10 (= our write's response; baseline generation 9), image space-adventure/server:candidate2
+    ::error::smoke failed (serves 'aaa4c49', expected 'not-aaa4c49')
+    undoing deploy/server to baseline revision 9 (image space-adventure/server:aaa4c49)
+    deployment.apps/server rolled back
+    rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 9, now revision 11), rollout complete
+    smoke exit=1
+    rev 11 gen 11 space-adventure/server:aaa4c49
+
+The rehearsal's no-op safety step as written (set image to the image it
+already runs → empty response → no record): `smoke exit 4; before '11
+space-adventure/server:aaa4c49' after '11 space-adventure/server:aaa4c49'`.
+Cluster deleted.
+
+`test_rollout_smoke.sh` 44/44 (every earlier case through apply.sh, plus
+(1) changed server + restart before the record → exit 4, no undo issued;
+(2) unchanged server + restart before the record → exit 4, no undo;
+the record step names "someone wrote after us"; a write between baseline
+and ours (response = baseline + 2) → no record → exit 4; empty and
+unparseable responses → no record → exit 4; apply -k response extracted,
+record accepted, normal undo verified). `test_check_triggers.py` 40/40
+(new: raw `kubectl apply -k`, raw `set image`, a raw `rollout restart`,
+apply.sh without `--response`, applied record reading another response
+file). actionlint and shellcheck clean.
+
+The gap that was left (between `guarded_undo`'s last read and a bare
+`rollout undo`, which takes no precondition) is closed below.
+
+**Same round: the undo is one guarded write.** `guarded_undo` no longer
+runs `kubectl rollout undo`. The decision is made on ONE `get -o json` of
+the Deployment; the baseline revision's template is taken from the
+ReplicaSet the Deployment owns (ownerReferences uid) with that revision
+annotation, minus `pod-template-hash`, and must carry the baseline image;
+it is written as a JSON patch that replaces `/spec/template` and sets
+`metadata.resourceVersion` to the decision read's. On failure the script
+re-reads: resourceVersion moved → `no undo: … changed while undoing`,
+exit 4, never retried; unchanged → INCOMPLETE, exit 3. Baseline
+ReplicaSet gone / wrong image / ReplicaSets unlistable → exit 4, no write.
+`RELEASE_TEST_PAUSE_BEFORE_UNDO` (test only, off by default; the guard
+refuses it in any workflow) pauses between the decision and the write.
+The CI Role already grants `patch` on deployments and `list` on
+replicasets (`deploy/prod/05-rbac.yaml`).
+
+Which precondition the API server enforces, measured on a throwaway
+`sa-rehearsal` (no host ports; `kubectl rollout restart`, then a scale and
+an annotate, after reading the resourceVersion):
+
+    === JSON patch with a `test` op on /metadata/resourceVersion, stale value
+    The request is invalid: the server rejected our request due to an error in our request
+    stale-rv patch rc=1
+    === same, current value
+    deployment.apps/server patched (no change)
+    === merge patch carrying a stale metadata.resourceVersion
+    Error from server (Conflict): Operation cannot be fulfilled on deployments.apps "server": the object has been modified; please apply your changes to the latest version and try again
+    === JSON patch `replace /metadata/resourceVersion` (stale) + a spec op
+    Error from server (Conflict): Operation cannot be fulfilled on deployments.apps "server": the object has been modified; please apply your changes to the latest version and try again
+    stale rc=1
+    === same, current value
+    deployment.apps/server patched (no change)
+
+All enforce; the JSON patch carrying the resourceVersion is used (a real
+409, and `replace /spec/template` removes keys a merge patch would keep,
+e.g. a later `restartedAt`).
+
+U1, normal undo through the guarded write:
+
+    baseline deploy/server: revision 3, generation 5, image space-adventure/server:aaa4c49
+    response: deploy/server generation 6
+    applied deploy/server: revision 4, generation 6 (= our write's response; baseline generation 5), image space-adventure/server:candidate2
+    ::error::smoke failed (serves 'aaa4c49', expected 'not-aaa4c49')
+    current  deploy/server: revision 4, generation 6, image space-adventure/server:candidate2 (resourceVersion 952)
+    undoing deploy/server to baseline revision 3 (ReplicaSet server-5bf584d668, image space-adventure/server:aaa4c49), only if it is still at resourceVersion 952
+    deployment.apps/server patched
+    deployment "server" successfully rolled out
+    rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 3, now revision 5), rollout complete
+    smoke exit=1
+    rev 5 gen 7 rv 1020 space-adventure/server:aaa4c49
+    template labels: {"app.kubernetes.io/name":"server","app.kubernetes.io/part-of":"space-adventure"}
+
+U2, a `kubectl rollout restart` injected during
+`RELEASE_TEST_PAUSE_BEFORE_UNDO=10`:
+
+    baseline deploy/server: revision 7, generation 9, image space-adventure/server:candidate2
+    applied deploy/server: revision 8, generation 10 (= our write's response; baseline generation 9), image space-adventure/server:aaa4c49
+    (paused; injecting: kubectl rollout restart)
+    rev 9 gen 11 rv 1680 space-adventure/server:aaa4c49 restartedAt=2026-12-20T14:10:09-07:00
+    current  deploy/server: revision 8, generation 10, image space-adventure/server:aaa4c49 (resourceVersion 1450)
+    TEST ONLY (RELEASE_TEST_PAUSE_BEFORE_UNDO): pausing 10s between the decision read and the guarded write
+    undoing deploy/server to baseline revision 7 (ReplicaSet server-696fb6d768, image space-adventure/server:candidate2), only if it is still at resourceVersion 1450
+    Error from server (Conflict): Operation cannot be fulfilled on deployments.apps "server": the object has been modified; please apply your changes to the latest version and try again
+    ::error::no undo: deploy/server changed while undoing (resourceVersion 1450 at the decision, 1717 now; revision 8 -> 9, generation 10 -> 11, image space-adventure/server:aaa4c49). The guarded write was refused; nothing was reverted. See docs/RUNBOOK.md "No undo was attempted"
+    smoke exit=4
+    after: rev 9 gen 11 rv 1717 space-adventure/server:aaa4c49 restartedAt=2026-12-20T14:10:09-07:00
+
+The injected restart (revision 9, its `restartedAt`, image aaa4c49) is
+intact. (A first attempt injected too early, before the decision read,
+and was correctly caught as "moved on", exit 4; the run above waited for
+the pause line.) Cluster deleted.
+
+`test_rollout_smoke.sh` 50/50: the stub models resourceVersion, owned
+ReplicaSets (plus another Deployment's with the same revision number,
+never chosen) and the 409. Every case also fails if a bare `rollout undo`
+reaches the stub. New: happy path = exactly one patch, carrying the
+decision read's resourceVersion and the baseline template without
+`pod-template-hash`; a write between the decision and the patch → 409 →
+exit 4, one write only, the injected restart intact; baseline ReplicaSet
+gone / wrong image / unlistable → exit 4, no write; a non-conflict patch
+failure → exit 3; static: no bare `rollout undo` in lib-deploy.sh,
+rollout.sh or smoke.sh (mutating lib-deploy.sh back to `rollout undo`
+fails 13 cases, including that one). `test_check_triggers.py` 42/42 (new:
+the test-only hook set in deploy.yml / in ci.yml). actionlint and
+shellcheck clean.
+
+**Same round: bounded re-decision.** A refused guarded write is not
+retried blindly: `guarded_undo` re-reads and runs the FULL decision again
+(readable, applied record, revision and generation still the applied
+record's, image ours, baseline ReplicaSet present with the baseline
+image). All hold → the write is issued again with the NEW resourceVersion;
+any fails → exit 4 "changed while undoing", no further write. At most 3
+guarded writes; all refused → exit 4 "could not write on a stable object".
+A refusal with the resourceVersion unchanged is a failed undo (exit 3).
+
+Kind (a fresh throwaway `sa-rehearsal`, no host ports, deleted
+afterwards). Five failing rollouts in a row (a tag that does not exist,
+`rollout.sh --timeout 30s`, ImagePullBackOff churning status):
+
+    === F1: failing rollout (tag nope1 does not exist)
+    applied deploy/server: revision 2, generation 3 (= our write's response; baseline generation 2), image space-adventure/server:nope1
+    error: timed out waiting for the condition
+    undoing deploy/server to baseline revision 1 (ReplicaSet server-5cc57f48b9, image space-adventure/server:aaa4c49), only if it is still at resourceVersion 699 (attempt 1/3)
+    rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 1, now revision 3), rollout complete
+    rollout.sh exit=1
+    (F2-F5 the same: exit 1, verified, baseline revisions 3/5/7/9 -> now 5/7/9/11; each on attempt 1/3)
+
+Whether metadata writes bump a Deployment's generation:
+
+    rev 15 gen 17 rv 1502 space-adventure/server:aaa4c49 label=
+    after label:    rev 15 gen 17 rv 1503 space-adventure/server:aaa4c49 label=1
+    after annotate: rev 15 gen 18 rv 1510 space-adventure/server:aaa4c49 label=1
+
+So an annotation write is a generation change (refused as "moved on");
+a label write is resourceVersion only, as a status update is.
+
+G3, failing rollout; a label-only write injected during
+`RELEASE_TEST_PAUSE_BEFORE_UNDO=8` (the re-decision path):
+
+    applied deploy/server: revision 16, generation 19 (= our write's response; baseline generation 18), image space-adventure/server:nope8
+    current  deploy/server: revision 16, generation 19, image space-adventure/server:nope8 (resourceVersion 1523)
+    undoing deploy/server to baseline revision 15 (ReplicaSet server-64c444d444, image space-adventure/server:aaa4c49), only if it is still at resourceVersion 1523 (attempt 1/3)
+    Error from server (Conflict): Operation cannot be fulfilled on deployments.apps "server": the object has been modified; please apply your changes to the latest version and try again
+    the guarded write was refused (resourceVersion 1523 -> 1587): re-deciding on a fresh read
+    current  deploy/server: revision 16, generation 19, image space-adventure/server:nope8 (resourceVersion 1587)
+    undoing deploy/server to baseline revision 15 (ReplicaSet server-64c444d444, image space-adventure/server:aaa4c49), only if it is still at resourceVersion 1587 (attempt 2/3)
+    rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 15, now revision 17), rollout complete
+    rollout.sh exit=1
+    after: rev 17 gen 20 rv 1624 space-adventure/server:aaa4c49 label=2
+
+G2, failing rollout; `kubectl rollout restart` injected during the pause:
+
+    current  deploy/server: revision 13, generation 15, image space-adventure/server:nope7 (resourceVersion 1289)
+    undoing deploy/server to baseline revision 12 (ReplicaSet server-676f554884, image space-adventure/server:nope6), only if it is still at resourceVersion 1289 (attempt 1/3)
+    Error from server (Conflict): Operation cannot be fulfilled on deployments.apps "server": the object has been modified; please apply your changes to the latest version and try again
+    the guarded write was refused (resourceVersion 1289 -> 1377): re-deciding on a fresh read
+    current  deploy/server: revision 14, generation 16, image space-adventure/server:nope7 (resourceVersion 1377)
+    ::error::no undo: deploy/server has moved on since this run's apply (applied: revision 13, generation 15; now: revision 14, generation 16) — a restart, scale, pause or template change that is not this run's
+    ::error::no undo: deploy/server changed while undoing (resourceVersion 1289 at the refused write's decision, now revision 14, generation 16, image space-adventure/server:nope7; decided on revision 13, generation 15). Nothing was reverted. See docs/RUNBOOK.md "No undo was attempted"
+    rollout.sh exit=4
+    after: rev 14 gen 16 rv 1377 space-adventure/server:nope7 restartedAt=2026-12-20T14:21:56-07:00
+
+(G1, an `annotate` injected the same way, also ended in exit 4 "changed
+while undoing" after one write: generation 13 -> 14.)
+
+`test_rollout_smoke.sh` 54/54. New: one status-only conflict, then
+success (exactly two writes; the first carries resourceVersion 101, the
+second the new 102; exit 1, verified); conflicts on all 3 attempts → exit
+4 "could not write on a stable object", exactly 3 writes, nothing
+reverted; conflict + generation moved → exit 4 after exactly one write
+(the earlier case, now through the re-decision).
+
+What remains: label-only and status writes between the baseline and the
+decision read are not detected; they create no revision, and the undo
+(which replaces only `/spec/template`) leaves them as they are. A false
+"no undo" now needs three guarded writes in a row each losing to another
+write within the sub-second gap after its own decision read: exit 4, the
+failed build stays live (RUNBOOK (c)).
