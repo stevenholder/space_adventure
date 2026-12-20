@@ -31,7 +31,19 @@ case "${args[0]} ${args[1]}" in
     g=$(cat "$S/getfail" 2>/dev/null || echo 0)
     if [ "$g" = always ]; then echo "The connection to the server was refused" >&2; exit 1; fi
     if [ "$g" -gt 0 ]; then echo $((g - 1)) >"$S/getfail"; echo "The connection to the server was refused" >&2; exit 1; fi
-    printf '%s\t%s\t%s' "$(cat "$S/rev")" "$(cat "$S/gen")" "$(cat "$S/img")" ;;
+    if [[ "${args[*]}" == *observedGeneration* ]]; then
+      # The controller lags an apply: for $S/lag reads the annotation still
+      # shows the previous revision and observedGeneration < generation.
+      l=$(cat "$S/lag" 2>/dev/null || echo 0)
+      if [ "$l" -gt 0 ]; then
+        echo $((l - 1)) >"$S/lag"
+        printf '%s\t%s\t%s\t%s' "$(( $(cat "$S/rev") - 1 ))" "$(cat "$S/gen")" "$(( $(cat "$S/gen") - 1 ))" "$(cat "$S/img")"
+      else
+        printf '%s\t%s\t%s\t%s' "$(cat "$S/rev")" "$(cat "$S/gen")" "$(cat "$S/gen")" "$(cat "$S/img")"
+      fi
+    else
+      printf '%s\t%s\t%s' "$(cat "$S/rev")" "$(cat "$S/gen")" "$(cat "$S/img")"
+    fi ;;
   "rollout status")
     case "$(pop status ok)" in
       ok) echo "deployment \"x\" successfully rolled out" ;;
@@ -46,6 +58,7 @@ case "${args[0]} ${args[1]}" in
     [ "$mode" = wrongimage ] && img=someone/else:zzz
     new=$(( $(cat "$S/rev") + 1 ))
     echo "$new" >"$S/rev"; echo "$img" >"$S/img"; echo "$new $img" >>"$S/revs"
+    echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"
     echo "deployment.apps/x rolled back" ;;
   "rollout history"|"get rs"|"get pods") echo "(stub ${args[0]} ${args[1]})" ;;
   "run "*) cat "$S/smoke" 2>/dev/null ;;
@@ -53,20 +66,29 @@ case "${args[0]} ${args[1]}" in
 esac
 EOF
 chmod +x "$T/bin/kubectl"
-export PATH="$T/bin:$PATH" STUB_STATE=$S READ_SLEEP=0 GITHUB_ACTIONS=""
+export PATH="$T/bin:$PATH" STUB_STATE=$S READ_SLEEP=0 SETTLE_SLEEP=0 SETTLE_TRIES=5 GITHUB_ACTIONS=""
 
 OLD=space-adventure/server:aaa0001
 NEW=space-adventure/server:bbb0002
 BL=$T/baseline.tsv
+AP=$T/applied.tsv
 
 # fresh <rev> <img> [<rev> <img>]...: the deployment's history; the last
 # pair is current. Then baseline it at revision 1 unless told otherwise.
 fresh() {
-  rm -rf "$S" && mkdir -p "$S"; : >"$S/revs"; echo 3 >"$S/gen"
+  rm -rf "$S" && mkdir -p "$S"; : >"$S/revs"; echo 3 >"$S/gen"; rm -f "$AP"
   while [ $# -gt 0 ]; do echo "$1 $2" >>"$S/revs"; echo "$1" >"$S/rev"; echo "$2" >"$S/img"; shift 2; done
 }
 baseline_now() { "$HERE/baseline.sh" --out "$BL" server >/dev/null; }
-apply_new() { local r=$(( $(cat "$S/rev") + 1 )); echo "$r" >"$S/rev"; echo "$NEW" >"$S/img"; echo "$r $NEW" >>"$S/revs"; }
+applied_now() { "$HERE/baseline.sh" --after-apply --out "$AP" server >/dev/null; }
+# This run's apply: a new revision and generation with the candidate image,
+# then the applied record (unless told not to).
+apply_only() { local r=$(( $(cat "$S/rev") + 1 )); echo "$r" >"$S/rev"; echo "$NEW" >"$S/img"; echo "$r $NEW" >>"$S/revs"; echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; }
+apply_new() { apply_only; applied_now; }
+# Someone else, after our apply: a new revision with the same image
+# (kubectl rollout restart), or a spec change without one (scale, pause).
+restart_by_other() { local r=$(( $(cat "$S/rev") + 1 )); echo "$r" >"$S/rev"; echo "$r $(cat "$S/img")" >>"$S/revs"; echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; }
+scale_by_other() { echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; }
 undo_called() { grep -q '^rollout undo' "$S/calls" 2>/dev/null; }
 
 fails=0
@@ -84,8 +106,8 @@ check() { # name want-exit pattern [no-undo|undo] -- command...
   if [ $ok = 1 ]; then echo "ok   $name"; else
     echo "FAIL $name (exit $rc, want $want)"; printf '     %s\n' "$out"; fails=$((fails + 1)); fi
 }
-ROLL=("$HERE/rollout.sh" --timeout 5s --baseline "$BL" --applied-image "server=$NEW" server)
-SMOKE=("$HERE/smoke.sh" --expect bbb0002 --baseline "$BL" --applied-image "$NEW" --timeout 5s)
+ROLL=("$HERE/rollout.sh" --timeout 5s --baseline "$BL" --applied "$AP" --applied-image "server=$NEW" server)
+SMOKE=("$HERE/smoke.sh" --expect bbb0002 --baseline "$BL" --applied "$AP" --applied-image "$NEW" --timeout 5s)
 
 # --- baseline
 fresh 1 "$OLD"; echo always >"$S/getfail"; rm -f "$BL"
@@ -100,7 +122,7 @@ fresh 1 "$OLD"; baseline_now; apply_new
 check "changed revision, rollout completes" 0 "rollout complete: server" no-undo -- "${ROLL[@]}"
 echo bbb0002 >"$S/smoke"
 check "changed revision, smoke passes" 0 "smoke passed" no-undo -- "${SMOKE[@]}"
-fresh 1 "$NEW"; baseline_now; echo bbb0002 >"$S/smoke"
+fresh 1 "$NEW"; baseline_now; applied_now; echo bbb0002 >"$S/smoke"
 check "no-op rollout (server already on the build), smoke passes" 0 "smoke passed" no-undo -- "${SMOKE[@]}"
 fresh 1 "$OLD"; baseline_now; apply_new; printf 'connerr\nok\n' >"$S/status"
 check "transient status error, then complete -> pass, no undo" 0 "rollout complete" no-undo -- "${ROLL[@]}"
@@ -117,9 +139,9 @@ fresh 1 "$OLD" 2 "$NEW" 3 "$OLD"; baseline_now; apply_new; echo wrong0 >"$S/smok
 check "baseline revision 3 (itself an earlier undo) -> --to-revision=3, verified by image" 1 "baseline revision 3, now revision 5" undo -- "${SMOKE[@]}"
 
 # --- no undo
-fresh 1 "$NEW"; baseline_now; echo wrong0 >"$S/smoke"
+fresh 1 "$NEW"; baseline_now; applied_now; echo wrong0 >"$S/smoke"
 check "no-op (revision unchanged) + smoke mismatch -> NO undo (exit 4)" 4 "no undo: this run did not change deploy/server" no-undo -- "${SMOKE[@]}"
-fresh 1 "$NEW"; baseline_now; echo timeout >"$S/status"
+fresh 1 "$NEW"; baseline_now; applied_now; echo timeout >"$S/status"
 check "no-op + rollout status timeout -> NO undo (exit 4)" 4 "no undo: this run did not change" no-undo -- "${ROLL[@]}"
 fresh 1 "$OLD"; baseline_now; apply_new; printf 'connerr\nconnerr\nconnerr\n' >"$S/status"
 check "status unavailable (connection errors) -> NO undo (exit 4)" 4 "no undo: the rollout status of deploy/server could not be read" no-undo -- "${ROLL[@]}"
@@ -130,7 +152,29 @@ check "state unreadable when deciding -> NO undo" 4 "no undo: cannot read deploy
 fresh 1 "$OLD"; baseline_now; apply_new; : >"$S/smoke"
 check "smoke cannot get an answer -> NO undo (exit 4)" 4 "no undo: /version could not be read" no-undo -- "${SMOKE[@]}"
 fresh 1 "$OLD"; baseline_now; apply_new; echo timeout >"$S/status"
-check "deployment without --applied-image -> NO undo" 4 "no applied image given for deploy/server" no-undo -- "$HERE/rollout.sh" --timeout 5s --baseline "$BL" server
+check "deployment without --applied-image -> NO undo" 4 "no applied image given for deploy/server" no-undo -- "$HERE/rollout.sh" --timeout 5s --baseline "$BL" --applied "$AP" server
+check "rollout without --applied -> usage" 2 "applied" any -- "$HERE/rollout.sh" --baseline "$BL" server
+
+# --- third review of #158: the deployment moved on after our apply
+fresh 1 "$OLD"; baseline_now; apply_new; restart_by_other; echo wrong0 >"$S/smoke"
+check "baseline rev 1, applied rev 2, then someone's rev 3 with the SAME image -> NO undo (exit 4)" 4 "has moved on since this run's apply (applied: revision 2, generation 4; now: revision 3, generation 5)" no-undo -- "${SMOKE[@]}"
+fresh 1 "$OLD"; baseline_now; apply_new; restart_by_other; echo timeout >"$S/status"
+check "same, on a rollout timeout -> NO undo (exit 4)" 4 "has moved on" no-undo -- "${ROLL[@]}"
+fresh 1 "$OLD"; baseline_now; apply_new; scale_by_other; echo wrong0 >"$S/smoke"
+check "same revision, higher generation (scale/pause by someone) -> NO undo" 4 "applied: revision 2, generation 4; now: revision 2, generation 5" no-undo -- "${SMOKE[@]}"
+fresh 1 "$OLD"; baseline_now; apply_only; echo wrong0 >"$S/smoke"
+check "applied record missing -> NO undo (ownership cannot be established)" 4 "ownership cannot be established" no-undo -- "${SMOKE[@]}"
+fresh 1 "$OLD"; baseline_now; apply_only; echo always >"$S/getfail"
+check "applied record unreadable -> warning, exit 0, no file (run continues)" 0 "no applied record" any -- "$HERE/baseline.sh" --after-apply --out "$AP" server
+[ -e "$AP" ] && { echo "FAIL applied file written despite unreadable state"; fails=$((fails + 1)); }
+echo 0 >"$S/getfail"; echo wrong0 >"$S/smoke"
+check "... then a smoke mismatch -> NO undo" 4 "ownership cannot be established" no-undo -- "${SMOKE[@]}"
+fresh 1 "$OLD"; baseline_now; apply_only; echo 3 >"$S/lag"
+check "revision annotation lags the apply, then appears -> applied record is revision 2" 0 "applied deploy/server: revision 2, generation 4" any -- "$HERE/baseline.sh" --after-apply --out "$AP" server
+echo wrong0 >"$S/smoke"
+check "... and that record lets the undo proceed (verified)" 1 "rolled back deploy/server: verified" undo -- "${SMOKE[@]}"
+fresh 1 "$OLD"; baseline_now; apply_only; echo 99 >"$S/lag"
+check "controller never catches up within the bound -> no applied record" 0 "did not settle" any -- "$HERE/baseline.sh" --after-apply --out "$AP" server
 
 # --- incomplete recovery is reported as such, never as "rolled back"
 fresh 1 "$OLD"; baseline_now; apply_new; echo wrong0 >"$S/smoke"; echo timeout >"$S/status"

@@ -4,7 +4,7 @@
 # after it is tools/release/smoke.sh.
 #
 #   tools/release/rollout.sh [--context <ctx>] [--namespace <ns>] [--timeout 180s] \
-#     --baseline <file> [--applied-image <deployment>=<image>]... <deployment>...
+#     --baseline <file> --applied <file> [--applied-image <deployment>=<image>]... <deployment>...
 #
 # For each deployment in order, `kubectl rollout status`:
 #   complete            -> next
@@ -21,15 +21,16 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=tools/release/lib-deploy.sh
 . "$HERE/lib-deploy.sh"
 
-TIMEOUT=180s BASELINE="" DEPLOYS=()
+TIMEOUT=180s BASELINE="" APPLIED_FILE="" DEPLOYS=()
 declare -A APPLIED=()
-usage() { echo "usage: $0 [--context c] [--namespace ns] [--timeout 180s] --baseline <file> [--applied-image d=image]... <deployment>..." >&2; exit 2; }
+usage() { echo "usage: $0 [--context c] [--namespace ns] [--timeout 180s] --baseline <file> --applied <file> [--applied-image d=image]... <deployment>..." >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --context) CONTEXT=$2; shift 2 ;;
     --namespace) NS=$2; shift 2 ;;
     --timeout) TIMEOUT=$2; shift 2 ;;
     --baseline) BASELINE=$2; shift 2 ;;
+    --applied) APPLIED_FILE=$2; shift 2 ;;
     --applied-image) [[ $2 == *=* ]] || usage; APPLIED[${2%%=*}]=${2#*=}; shift 2 ;;
     -*) usage ;;
     *) DEPLOYS+=("$1"); shift ;;
@@ -37,6 +38,9 @@ while [ $# -gt 0 ]; do
 done
 [ ${#DEPLOYS[@]} -gt 0 ] || usage
 [ -r "$BASELINE" ] || { echo "rollout: --baseline <file> is required (tools/release/baseline.sh, before the apply)" >&2; exit 2; }
+# --applied must be given; the file may be missing (record not established
+# -> any undo is refused with exit 4).
+[ -n "$APPLIED_FILE" ] || { echo "rollout: --applied <file> is required (tools/release/baseline.sh --after-apply, right after the apply)" >&2; exit 2; }
 
 for d in "${DEPLOYS[@]}"; do
   wait_rollout "$d" "$TIMEOUT"; rc=$?
@@ -49,7 +53,7 @@ for d in "${DEPLOYS[@]}"; do
   esac
   echo "::error::rollout of deploy/$d did not complete within $TIMEOUT"
   diag "$d"
-  guarded_undo "$d" "$BASELINE" "${APPLIED[$d]:-}" "$TIMEOUT"
+  guarded_undo "$d" "$BASELINE" "$APPLIED_FILE" "${APPLIED[$d]:-}" "$TIMEOUT"
   exit $?
 done
 echo "rollout complete: ${DEPLOYS[*]}"

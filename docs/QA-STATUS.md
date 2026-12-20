@@ -1838,3 +1838,63 @@ read the build — the empty-answer retry doing its job.)
 
 actionlint + shellcheck clean; guard OK; resolver, not-superseded and
 rollout/smoke suites all pass.
+
+### Third review round on #158 (2026-12-20)
+
+Finding: a later revision that keeps the candidate image (a restart, a
+template change by someone else) passed the guard and was undone. Fix:
+`baseline.sh --after-apply` records the revision and generation THIS
+apply produced, right after the apply / `set image`, once the controller
+has observed it (`observedGeneration >= generation` and a revision
+annotation; bounded, 30 x 1 s). If it cannot be captured the run goes on
+with no record, and any later failure is exit 4. `rollout.sh` / `smoke.sh`
+take `--applied <file>`; `guarded_undo` now also requires an applied
+record, applied revision != baseline, and current revision AND generation
+== the applied record's. Messages name the failed condition and show
+baseline / applied / current.
+
+`test_rollout_smoke.sh` 32/32 — every earlier case with the new flag, plus:
+
+```
+ok   rollout without --applied -> usage
+ok   baseline rev 1, applied rev 2, then someone's rev 3 with the SAME image -> NO undo (exit 4)
+ok   same, on a rollout timeout -> NO undo (exit 4)
+ok   same revision, higher generation (scale/pause by someone) -> NO undo
+ok   applied record missing -> NO undo (ownership cannot be established)
+ok   applied record unreadable -> warning, exit 0, no file (run continues)
+ok   ... then a smoke mismatch -> NO undo
+ok   revision annotation lags the apply, then appears -> applied record is revision 2
+ok   ... and that record lets the undo proceed (verified)
+ok   controller never catches up within the bound -> no applied record
+```
+
+(the no-undo cases assert no `rollout undo` command reached the stub).
+`check-triggers.py` now requires the applied record after the apply / set
+image and before `rollout.sh`, and `--applied` on every rollout/smoke call;
+`test_check_triggers.py` 35/35 (new: smoke without `--applied`, applied
+record removed, applied record moved after rollout).
+
+Throwaway `sa-rehearsal` (no host ports), deleted afterwards:
+
+```
+rev 1 gen 1 obs 1 space-adventure/server:latest
+=== does rollout status / the smoke pod bump generation?
+rev 1 gen 1 obs 1 space-adventure/server:latest
+=== R1: the reviewer's case — apply (rev 2), then rollout restart (rev 3, same image), wrong smoke
+applied deploy/server: revision 2, generation 2, image space-adventure/server:aaa4c49
+after restart: rev 3 gen 3 obs 3 space-adventure/server:aaa4c49
+::error::no undo: deploy/server has moved on since this run's apply (applied: revision 2, generation 2; now: revision 3, generation 3) — a restart, scale, pause or template change that is not this run's
+smoke exit=4
+after: rev 3 gen 3 obs 3 space-adventure/server:aaa4c49
+=== R2: changed revision + wrong smoke (normal undo)
+applied deploy/server: revision 4, generation 4, image space-adventure/server:candidate2
+after rollout status (generation unchanged vs applied?): rev 4 gen 4 obs 4 space-adventure/server:candidate2
+undoing deploy/server to baseline revision 3 (image space-adventure/server:aaa4c49)
+rolled back deploy/server: verified on the baseline image space-adventure/server:aaa4c49 (baseline revision 3, now revision 5), rollout complete
+smoke exit=1
+=== R3: no-op (fresh baseline == applied record)
+::error::no undo: this run did not change deploy/server (revision 5 unchanged by the apply; it was already serving before this run)
+smoke exit=4
+```
+
+actionlint + shellcheck clean; guard OK; all four suites pass.

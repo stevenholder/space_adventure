@@ -98,7 +98,7 @@ BASE_STEP = """      - name: Baseline — what the cluster runs before this run 
         run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server alloy
 
 """
-AFTER_APPLY = "      # Undo only what this run changed"
+AFTER_APPLY = "      # Undo only what this run changed"  # after the apply and the applied record
 REH_BASE = """      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
         run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server
 
@@ -117,6 +117,10 @@ def move(block, anchor):
     return edit
 
 
+REH_APPLIED = """      - name: Applied record — the revision and generation THIS set image produced
+        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server
+"""
+AFTER_SMOKE = "\n      # Every passing rehearsal also proves"
 move_baseline_after_apply = move(BASE_STEP, AFTER_APPLY)
 move_rehearse_baseline = move(REH_BASE, AFTER_SET)
 
@@ -180,11 +184,18 @@ results = [
     case("deploy: baseline moved after the apply", True, move_baseline_after_apply, "job deploy: baseline.sh must run before"),
     case("rehearse: baseline after set image", True, move_rehearse_baseline, "job rehearse: baseline.sh must run before"),
     case("deploy: smoke without --baseline", True,
-         sub("deploy.yml", '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" \\\n            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$IMG:$TAG"',
+         sub("deploy.yml", '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" \\\n            --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"',
              '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG"'), "calls tools/release/smoke.sh without --baseline"),
+    case("deploy: smoke without --applied", True,
+         sub("deploy.yml", '--baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"',
+             '--baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$IMG:$TAG"'), "without --baseline, --applied and --applied-image"),
+    case("deploy: applied record removed", True,
+         sub("deploy.yml", '        run: tools/release/baseline.sh --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server alloy\n',
+             "        run: true\n"), "job deploy: the applied record"),
+    case("rehearse: applied record moved after rollout.sh", True, move(REH_APPLIED, AFTER_SMOKE), "job rehearse: the applied record"),
     case("rehearse: rollout without --applied-image", True,
-         sub("deploy.yml", '--baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "server=$LOCAL_IMG:$TAG" server',
-             '--baseline "$RUNNER_TEMP/baseline.tsv" server'), "calls tools/release/rollout.sh without --baseline"),
+         sub("deploy.yml", '            --applied-image "server=$LOCAL_IMG:$TAG" server',
+             '            server'), "calls tools/release/rollout.sh without --baseline"),
     case("rehearse: no-op safety step removed", True,
          sub("deploy.yml", "        if: inputs.fail_smoke == false\n", "        if: inputs.fail_smoke == true\n"), "lacks the no-op safety step"),
     case("top-level write-all", True, sub("deploy.yml", "permissions: {}", "permissions: write-all"), "top-level permissions"),

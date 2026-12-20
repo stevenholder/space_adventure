@@ -19,8 +19,10 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
     check with --live-build runs before the publish step. No production
     job passes --rehearsal to the resolver.
   * Undo safety (second review of #158): in deploy, baseline.sh runs
-    before the `kubectl apply`; in rehearse, before the `set image`. Every
-    rollout.sh / smoke.sh call in those jobs passes --baseline and
+    before the `kubectl apply`; in rehearse, before the `set image`. The
+    applied record (baseline.sh --after-apply) runs after the apply / set
+    image and before the first rollout.sh (third review). Every rollout.sh
+    / smoke.sh call in those jobs passes --baseline, --applied and
     --applied-image. rehearse keeps its no-op safety step (a smoke on an
     unchanged deployment, `if: inputs.fail_smoke == false`).
 
@@ -76,7 +78,9 @@ NOT_SUPERSEDED = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"(\
 LIVE_CHECK = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"\s+--live-build\s+\"\$BUILD\"")
 PROD_WRITE = re.compile(r"docker/login-action|docker\s+push|tailscale|kubectl\s+apply")
 PUBLISH = re.compile(r"gh\s+release\s+create")
-BASELINE = re.compile(r"tools/release/baseline\.sh\b")
+BASELINE = re.compile(r"tools/release/baseline\.sh\b(?![^\n]*--after-apply)")
+APPLIED_REC = re.compile(r"tools/release/baseline\.sh\b[^\n]*--after-apply")
+ROLLOUT = re.compile(r"tools/release/rollout\.sh\b")
 APPLY = re.compile(r"kubectl\b[^\n]*\bapply\s+-k\b|kubectl\b[^\n]*\bset\s+image\b")
 GUARDED = re.compile(r"tools/release/(rollout|smoke)\.sh\b")
 
@@ -180,11 +184,16 @@ def check_deploy(f, doc, errors):
                 err(f"job {name}: no apply / set image step found")
             elif b is None or b > a:
                 err(f"job {name}: baseline.sh must run before the apply / set image step")
+            if a is not None:
+                r = first(steps, ROLLOUT)
+                ar = next((i for i, t in enumerate(steps) if i > a and APPLIED_REC.search(t)), None)
+                if ar is None or r is None or ar > r:
+                    err(f"job {name}: the applied record (baseline.sh --after-apply) must run after the apply / set image and before rollout.sh")
             for i, t in enumerate(steps):
                 joined = t.replace("\\\n", " ")  # shell line continuations
                 for call in re.findall(r"tools/release/(?:rollout|smoke)\.sh[^\n]*", joined):
-                    if "--baseline" not in call or "--applied-image" not in call:
-                        err(f"job {name}: step {i} calls {call.split()[0]} without --baseline and --applied-image")
+                    if "--baseline" not in call or "--applied-image" not in call or not re.search(r"--applied\s", call):
+                        err(f"job {name}: step {i} calls {call.split()[0]} without --baseline, --applied and --applied-image")
             if not any(GUARDED.search(t) for t in steps):
                 err(f"job {name}: runs no rollout.sh / smoke.sh")
         if name == "rehearse":

@@ -309,6 +309,9 @@ jobs:
           EOF
           kubectl apply -k .
 
+      - name: Applied record — the revision and generation THIS apply produced
+        run: tools/release/baseline.sh --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server alloy
+
       # Undo only what this run changed (tools/release/lib-deploy.sh): a
       # no-op rollout, an unreadable cluster or someone else's change is
       # reported, never reverted. Alloy has no --applied-image, so it is
@@ -316,12 +319,13 @@ jobs:
       - name: Rollout — complete, or undo this run's change
         run: |
           tools/release/rollout.sh --namespace space-adventure --timeout 180s \
-            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "server=$IMG:$TAG" server alloy
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" \
+            --applied-image "server=$IMG:$TAG" server alloy
 
       - name: Smoke — the cluster serves THIS build, or undo this run's change
         run: |
           tools/release/smoke.sh --namespace space-adventure --expect "$TAG" \
-            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$IMG:$TAG"
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"
 
   release:
     needs: [prepare, deploy]
@@ -438,17 +442,21 @@ jobs:
       - name: Apply the candidate's pinned tag (revision 2), as production pins it
         run: kubectl --context "$CTX" -n space-adventure set image deploy/server server="$LOCAL_IMG:$TAG"
 
+      - name: Applied record — the revision and generation THIS set image produced
+        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply --out "$RUNNER_TEMP/applied.tsv" server
+
       - name: Rollout — complete, or undo this run's change
         run: |
           tools/release/rollout.sh --context "$CTX" --namespace space-adventure --timeout 180s \
-            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "server=$LOCAL_IMG:$TAG" server
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" \
+            --applied-image "server=$LOCAL_IMG:$TAG" server
 
       - name: Smoke — the cluster serves THIS build, or undo this run's change
         run: |
           EXPECT="$TAG"
           [ "$FAIL_SMOKE" = true ] && EXPECT="not-$TAG"
           tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "$EXPECT" \
-            --baseline "$RUNNER_TEMP/baseline.tsv" --applied-image "$LOCAL_IMG:$TAG"
+            --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$LOCAL_IMG:$TAG"
 
       # Every passing rehearsal also proves the other half of the rule: a
       # failed smoke against a deployment THIS step did not change (the
@@ -456,12 +464,14 @@ jobs:
       - name: No-op safety — a failed smoke on an unchanged deployment undoes nothing
         if: inputs.fail_smoke == false
         run: |
-          B="$RUNNER_TEMP/noop-baseline.tsv"
+          B="$RUNNER_TEMP/noop-baseline.tsv" A="$RUNNER_TEMP/noop-applied.tsv"
           tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$B" server
+          # Nothing is applied here, so the applied record equals the baseline.
+          tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply --out "$A" server
           before=$(cut -f2,4 "$B")
           rc=0
           tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "not-$TAG" \
-            --baseline "$B" --applied-image "$LOCAL_IMG:$TAG" || rc=$?
+            --baseline "$B" --applied "$A" --applied-image "$LOCAL_IMG:$TAG" || rc=$?
           after=$(kubectl --context "$CTX" -n space-adventure get deploy/server \
             -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}{"\t"}{.spec.template.spec.containers[*].image}')
           echo "smoke exit $rc; revision/image before: '$before', after: '$after'"

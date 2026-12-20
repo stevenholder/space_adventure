@@ -2,13 +2,21 @@
 # Shared by baseline.sh, rollout.sh and smoke.sh (#152, second review of
 # #158). Sourced, not run.
 #
-# THE RULE: never undo a revision this dispatch did not create. An
-# automatic undo happens only when ALL hold:
+# THE RULE: never undo a revision this dispatch did not create. Two
+# records frame this run's change: the BASELINE (baseline.sh, before the
+# apply) and the APPLIED record (baseline.sh --after-apply, right after the
+# apply, once the controller has observed it). An automatic undo happens
+# only when ALL hold:
 #   1. the deployment's current state can be read (retried);
-#   2. its revision differs from the baseline recorded before the apply
-#      (so this run's apply changed it -- not a no-op rollout);
-#   3. its image is the image this run applied (ownership: nobody else
-#      changed it since).
+#   2. an applied record exists (else ownership cannot be established);
+#   3. applied revision != baseline revision (this run's apply changed
+#      something -- not a no-op rollout);
+#   4. current revision == applied revision AND current generation ==
+#      applied generation (the deployment has not moved on since: no
+#      restart, scale, pause or template change by anyone else);
+#   5. its image is the image this run applied.
+# Nothing these scripts run before the undo changes generation or
+# revision (rollout status and the smoke pod do not touch the Deployment).
 # The undo is explicit -- `rollout undo --to-revision=<baseline revision>`
 # -- then waited on, then VERIFIED by image (undoing to revision N creates a
 # new revision number with N's template, so numbers prove nothing).
@@ -41,6 +49,29 @@ read_state() {
       return 0
     fi
     [ "$i" -lt "$READ_TRIES" ] && sleep "$READ_SLEEP"
+  done
+  return 1
+}
+
+# read_settled_state <deployment>: like read_state, but only once the
+# controller has observed the latest spec (status.observedGeneration >=
+# metadata.generation) -- the revision annotation is written by the
+# controller a moment AFTER an apply bumps the generation, so reading it
+# earlier would record the previous revision. Bounded: SETTLE_TRIES x
+# SETTLE_SLEEP.
+SETTLE_TRIES=${SETTLE_TRIES:-30}
+SETTLE_SLEEP=${SETTLE_SLEEP:-1}
+read_settled_state() {
+  local d=$1 out rev gen obs img i
+  for ((i = 1; i <= SETTLE_TRIES; i++)); do
+    if out=$(k get "deploy/$d" -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}{"\t"}{.metadata.generation}{"\t"}{.status.observedGeneration}{"\t"}{.spec.template.spec.containers[*].image}' 2>/dev/null); then
+      IFS=$'\t' read -r rev gen obs img <<<"$out"
+      if [[ $rev =~ ^[0-9]+$ && $gen =~ ^[0-9]+$ && $obs =~ ^[0-9]+$ ]] && [ "$obs" -ge "$gen" ] && [ -n "$img" ]; then
+        printf '%s\t%s\t%s\n' "$rev" "$gen" "$img"
+        return 0
+      fi
+    fi
+    [ "$i" -lt "$SETTLE_TRIES" ] && sleep "$SETTLE_SLEEP"
   done
   return 1
 }
@@ -82,21 +113,38 @@ wait_rollout() {
 # guarded_undo <deployment> <baseline-file> <applied-image-or-empty> <timeout>
 # Applies THE RULE above; returns the exit code the caller should exit with.
 guarded_undo() {
-  local d=$1 file=$2 applied=$3 t=$4 base cur b_rev b_images c_rev c_images after a_images
+  local d=$1 file=$2 afile=$3 applied=$4 t=$5 base app cur b_rev b_images a_rev a_gen c_rev c_gen c_images after a_images
   if ! base=$(baseline_of "$file" "$d"); then
     echo "::error::no undo: no baseline recorded for deploy/$d"
     return 4
   fi
   IFS=$'\t' read -r b_rev _ b_images <<<"$base"
   echo "baseline deploy/$d: revision $b_rev, image $b_images"
+  if [ -n "$afile" ] && [ -r "$afile" ] && app=$(baseline_of "$afile" "$d"); then
+    IFS=$'\t' read -r a_rev a_gen _ <<<"$app"
+    echo "applied  deploy/$d: revision $a_rev, generation $a_gen"
+  else
+    a_rev="" a_gen=""
+    echo "applied  deploy/$d: <no record>"
+  fi
   if ! cur=$(read_state "$d"); then
     echo "::error::no undo: cannot read deploy/$d now (API unreachable?), so this run cannot confirm the change is its own"
     return 4
   fi
-  IFS=$'\t' read -r c_rev _ c_images <<<"$cur"
-  echo "current  deploy/$d: revision $c_rev, image $c_images"
-  if [ "$c_rev" = "$b_rev" ]; then
-    echo "::error::no undo: this run did not change deploy/$d (revision $b_rev unchanged; it was already serving before this run)"
+  IFS=$'\t' read -r c_rev c_gen c_images <<<"$cur"
+  echo "current  deploy/$d: revision $c_rev, generation $c_gen, image $c_images"
+  if [ -z "$a_rev" ]; then
+    echo "::error::no undo: ownership cannot be established — no applied record for deploy/$d (the state right after this run's apply was never captured)"
+    diag "$d"
+    return 4
+  fi
+  if [ "$a_rev" = "$b_rev" ]; then
+    echo "::error::no undo: this run did not change deploy/$d (revision $b_rev unchanged by the apply; it was already serving before this run)"
+    diag "$d"
+    return 4
+  fi
+  if [ "$c_rev" != "$a_rev" ] || [ "$c_gen" != "$a_gen" ]; then
+    echo "::error::no undo: deploy/$d has moved on since this run's apply (applied: revision $a_rev, generation $a_gen; now: revision $c_rev, generation $c_gen) — a restart, scale, pause or template change that is not this run's"
     diag "$d"
     return 4
   fi

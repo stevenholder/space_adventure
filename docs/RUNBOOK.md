@@ -71,7 +71,8 @@ published. `fail_smoke=true` makes the smoke expect a wrong build: the run
 must show the verified undo (`rolled back deploy/server: verified on the
 baseline image …`), fail, and skip `release-rehearsal`. Every passing
 rehearsal also runs the **no-op safety** step: a fresh baseline of the
-already-rolled server, a smoke with a wrong expectation against it, and the
+already-rolled server (and an applied record equal to it: nothing was
+applied), a smoke with a wrong expectation against it, and the
 assertion that it exits 4 (no undo attempted) with revision and image
 unchanged -- the client-only-release case. A rehearsal may be dispatched from any branch
 (that is how a workflow change is tested before merge); production may not.
@@ -250,8 +251,9 @@ docker build -f Dockerfile.server --provenance=false \
 docker push ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
 tools/release/baseline.sh --context default --out /tmp/baseline.tsv server   # before the apply
 kubectl --context default apply -k deploy/prod   # pin the tag in kustomization.yaml first
+tools/release/baseline.sh --context default --after-apply --out /tmp/applied.tsv server
 tools/release/smoke.sh --context default --expect $(git rev-parse --short HEAD:server) \
-  --baseline /tmp/baseline.tsv --applied-image ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
+  --baseline /tmp/baseline.tsv --applied /tmp/applied.tsv --applied-image ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
 ```
 
 ## Who may join
@@ -388,13 +390,27 @@ curl -s https://game.stevenholder.info/version                                  
 ### The undo rule
 
 `rollout.sh` and `smoke.sh` undo automatically **only a revision this
-dispatch created**. All of these must hold, or there is no undo:
+dispatch created**. Two records frame the change: the **baseline**
+(`baseline.sh`, before the apply) and the **applied record**
+(`baseline.sh --after-apply`, right after the apply, once the controller
+has observed it: `status.observedGeneration >= metadata.generation` and a
+revision annotation, bounded wait). All of these must hold, or there is
+no undo:
 
 1. the deployment can be read now (retried);
-2. its revision differs from the baseline `baseline.sh` recorded before
-   the apply -- this run's apply changed it;
-3. it runs the image this run applied (`--applied-image`) -- nobody else
-   changed it since.
+2. an applied record exists (if it could not be captured the run goes
+   on, but nothing is undone);
+3. the applied revision differs from the baseline -- this run's apply
+   changed it (a no-op apply leaves them equal);
+4. the current revision AND generation equal the applied record's -- the
+   deployment has not **moved on** since (a `rollout restart`, a scale, a
+   pause or a template change by anyone else bumps them, even with the
+   same image);
+5. it runs the image this run applied (`--applied-image`).
+
+Nothing the scripts run before an undo changes generation or revision
+(`rollout status` and the smoke pod do not touch the Deployment; checked
+on kind, QA-STATUS).
 
 The undo is explicit, `rollout undo --to-revision=<baseline revision>`,
 then waited on, then **verified by image** (undoing to revision N makes a
@@ -441,10 +457,16 @@ The job says which: `no undo: this run did not change deploy/server
 (revision N unchanged …)` (a no-op rollout: the server was already this
 build before the run), `no undo: cannot read deploy/server now` / `the
 rollout status … could not be read` / `/version could not be read`
-(the cluster or the proxy was unreachable), `no undo: cannot confirm
-deploy/server is this run's change (it runs …, this run applied …)`
-(someone else changed it), or `no applied image given` (Alloy). The
-baseline and the current state are printed above that line. By hand:
+(the cluster or the proxy was unreachable), `no undo: ownership cannot be
+established — no applied record` (the state right after the apply was
+never captured), `no undo: deploy/server has moved on since this run's
+apply (applied: revision A, generation G; now: …)` (a restart, scale,
+pause or template change after this run's apply -- possibly a person
+fixing things: do not fight it), `no undo: cannot confirm deploy/server is
+this run's change (it runs …, this run applied …)` (someone else changed
+the image), or `no applied image given` (Alloy). The
+baseline, the applied record and the current state are printed above that
+line. By hand:
 inspect (above); compare the live revision and image with the printed
 baseline; check `/version`. If the live server is healthy and the right
 build, there is nothing to recover -- find out why the check failed (a

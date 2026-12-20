@@ -7,7 +7,7 @@
 # Any failure exits non-zero, which fails the job, so the client release
 # never runs.
 #
-#   tools/release/smoke.sh --expect <build-id> --baseline <file> --applied-image <image> \
+#   tools/release/smoke.sh --expect <build-id> --baseline <file> --applied <file> --applied-image <image> \
 #     [--context <ctx>] [--namespace <ns>] [--deployment server] [--timeout 180s]
 #
 # --context empty (default) = kubectl's current context (what
@@ -19,13 +19,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=tools/release/lib-deploy.sh
 . "$HERE/lib-deploy.sh"
 
-EXPECT="" BASELINE="" APPLIED="" DEPLOY=server TIMEOUT=180s
+EXPECT="" BASELINE="" APPLIED_FILE="" APPLIED="" DEPLOY=server TIMEOUT=180s
 SMOKE_TRIES=${SMOKE_TRIES:-3}
-usage() { echo "usage: $0 --expect <build-id> --baseline <file> --applied-image <image> [--context c] [--namespace ns] [--deployment d] [--timeout t]" >&2; exit 2; }
+usage() { echo "usage: $0 --expect <build-id> --baseline <file> --applied <file> --applied-image <image> [--context c] [--namespace ns] [--deployment d] [--timeout t]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --expect) EXPECT=$2; shift 2 ;;
     --baseline) BASELINE=$2; shift 2 ;;
+    --applied) APPLIED_FILE=$2; shift 2 ;;
     --applied-image) APPLIED=$2; shift 2 ;;
     --context) CONTEXT=$2; shift 2 ;;
     --namespace) NS=$2; shift 2 ;;
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
-[ -n "$EXPECT" ] && [ -n "$APPLIED" ] || usage
+[ -n "$EXPECT" ] && [ -n "$APPLIED" ] && [ -n "$APPLIED_FILE" ] || usage
 [ -r "$BASELINE" ] || { echo "smoke: --baseline <file> is required (tools/release/baseline.sh, before the apply)" >&2; exit 2; }
 
 # --quiet, or kubectl's own "pod deleted" chatter lands in $got and
@@ -64,5 +65,5 @@ if [ -z "$got" ]; then
   exit 4
 fi
 echo "::error::smoke failed (serves '$got', expected '$EXPECT')"
-guarded_undo "$DEPLOY" "$BASELINE" "$APPLIED" "$TIMEOUT"
+guarded_undo "$DEPLOY" "$BASELINE" "$APPLIED_FILE" "$APPLIED" "$TIMEOUT"
 exit $?
