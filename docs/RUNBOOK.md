@@ -5,15 +5,174 @@ stack has its own story (`make up` / `make down`); nothing here touches it.
 
 Context: `kubectl --context default`, namespace `space-adventure`.
 
-## Deploy
+## Deploy and release (manual, #152)
 
-Normal path: push to `main`. CI runs; on green, the `deploy` workflow
-builds/pushes the image (tag = server-subtree hash, skipped when server/
-is unchanged), applies `deploy/prod`, waits for rollout, and smoke-checks
-`/version` against the pushed hash. A failed smoke rolls back
-automatically and fails the run.
+**Merging to `main` deploys nothing and publishes nothing.** A push, a
+merge, a CI completion, a CI re-run and a tag never touch production. A
+release is one deliberate act by a maintainer: dispatching
+`.github/workflows/deploy.yml` from `main`, naming a tested CI run and
+confirming its exact commit. `tools/release/check-triggers.py` (the
+`release-guard` job of every CI run) fails the build if any workflow grows
+another path to production or to `gh release`.
 
-By hand (bootstrap or when Actions is down):
+### 1. Pick the candidate
+
+A candidate is a **successful `ci` run of a push to `main`** and the exact
+40-character commit it tested:
+
+```sh
+gh run list --workflow ci --branch main --event push --status success --limit 5 \
+  --json databaseId,headSha,displayTitle,createdAt \
+  --jq '.[] | [.databaseId, .headSha, .createdAt, .displayTitle] | @tsv'
+tools/release/resolve-candidate.sh <run_id> <sha>    # the same check the workflow runs; read-only
+```
+
+`resolve-candidate.sh` accepts only a run in this repository, of workflow
+`ci`, event `push`, branch `main`, completed with success, whose
+`head_sha` is the sha you typed (no short shas, no branch names), where the
+sha is `main` or an ancestor of it, and whose `client-linux` and
+`client-windows` artifacts exist and are unexpired. Anything else is
+rejected with the rule that failed, before anything is written anywhere.
+A docs-only commit has no `ci` run (paths-ignore) and so is never a
+candidate: release the last code commit; nothing a player runs changed.
+
+### 2. Rehearse (optional, always safe)
+
+```sh
+gh workflow run deploy.yml --ref main -f run_id=<run_id> -f sha=<sha> -f target=rehearsal
+gh workflow run deploy.yml --ref main -f run_id=<run_id> -f sha=<sha> -f target=rehearsal -f fail_smoke=true
+```
+
+A rehearsal runs the same candidate resolution, image build (same
+BUILD_ID), `tools/release/smoke.sh` and `tools/release/pack.sh` as
+production, against a kind cluster created inside the runner
+(`sa-rehearsal`, no host ports). It holds only the default `GITHUB_TOKEN`
+with read scopes: no tailnet, no registry push, no tag, no release. The
+packed files and notes are uploaded as the run's artifact
+`rehearsal-release-<tag>` and the summary shows what would have been
+published. `fail_smoke=true` makes the smoke expect a wrong build: the run
+must show the rollback (`rolled back: revision/image … -> …`), fail, and
+skip `release-rehearsal`. A rehearsal may be dispatched from any branch
+(that is how a workflow change is tested before merge); production may not.
+
+**Rehearse a pull request before it merges.** A `ci` run of a PR from this
+repository uploads the client exports too (3 days; fork PRs upload
+nothing). Rehearse it from the PR's branch:
+
+```sh
+gh run list --workflow ci --branch <branch> --event pull_request --status success --limit 1 \
+  --json databaseId,headSha --jq '.[0] | [.databaseId, .headSha] | @tsv'
+gh workflow run deploy.yml --ref <branch> -f run_id=<the PR's ci run> -f sha=<PR head sha> -f target=rehearsal
+gh workflow run deploy.yml --ref <branch> -f run_id=<the PR's ci run> -f sha=<PR head sha> -f target=rehearsal -f fail_smoke=true
+```
+
+For `target=rehearsal` only, `prepare` calls the resolver with
+`--rehearsal`: a `pull_request` run is accepted (any head branch, head
+repository must be this one) and the on-`main` rule is skipped; every
+other rule holds. The summary flags it **REHEARSAL-ONLY candidate (pull
+request run)**. Two things differ from a main candidate: the sha is the
+PR's head commit (what the API reports as the run's `head_sha`), and the
+client exports were built from GitHub's merge of that head into `main`
+(what a PR run builds), while the rehearsal's server image is built from
+the head itself. Production never accepts such a candidate: `prepare`
+resolves strictly for production, and the `deploy` job re-runs the
+resolver without `--rehearsal` before anything else and refuses
+`rehearsal_only=true` (`check-triggers.py` fails CI if either check goes).
+A PR run from before the upload change has no exports, and re-running it
+re-runs the old workflow: push a commit to the PR for a fresh run.
+
+### 3. Release
+
+```sh
+gh workflow run deploy.yml --ref main -f run_id=<run_id> -f sha=<sha> -f target=production
+gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+- `prepare` refuses a dispatch from anything but `main`, resolves the
+  candidate, computes the tag `vYYYY.MM.DD-<sha7>` and Velopack version
+  `1.0.<deploy run number>`, refuses an existing tag (below), and writes the
+  job summary: commit, subject, CI run link, server build id, the tag and
+  version it will publish, what is **live now** (public `/version`) and the
+  **latest published release**. Read it before approving.
+- `deploy` runs in the `production` environment (approve it there when
+  reviewers are required), then builds/pushes the image for the pinned sha
+  (tag = server-subtree hash, skipped when it already exists), joins the
+  tailnet, records what the cluster ran before, `kubectl apply -k
+  deploy/prod`, waits for the server and Alloy rollouts, and runs
+  `tools/release/smoke.sh`: `/version` must equal the build or the server
+  is rolled back (`rollout undo`) and the run fails.
+- `release` runs only after `deploy` succeeded: the candidate run's
+  exports (by artifact id) packed by Velopack, notes bounded by the
+  previous `v*` tag reachable from the sha, a pre-release tagged on the
+  pinned sha.
+
+Every job uses the resolved sha: the checkout, the image tag, the client
+exports, the notes and the tag target. If `main` moves while a release is
+running, the release is still exactly the candidate.
+
+Releases are serialized (`concurrency: deploy-prod`, never cancelled in
+progress). GitHub keeps one running and at most one **pending** run per
+group: dispatching a third while one waits replaces the waiting one (it
+shows cancelled and did nothing). Dispatch, watch, then dispatch the next.
+
+### Protect the production environment (owner, repo settings)
+
+The workflow names `environment: production`; GitHub creates it bare on
+first use. In Settings → Environments → `production`, recommended:
+required reviewers (the owner), deployment branches limited to `main`, and
+move `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` from repository secrets to
+this environment's secrets, so only an approved job dispatched from `main`
+can join the tailnet even if a branch edits the workflow. The workflow's
+own `github.ref == 'refs/heads/main'` gate is the first line; the
+environment is the one a branch copy cannot remove.
+
+### Tag collisions and re-releases
+
+The tag is per sha per day. Releasing the same sha again the same day
+(after a rollback, or to republish clients) is an explicit choice:
+`-f rerelease=true` tags `vYYYY.MM.DD-<sha7>-r<run number>`. Without it,
+`prepare` stops before deploying with "tag … already exists". The check
+runs again just before publishing.
+
+### Velopack versions
+
+`1.0.<run number of the deploy workflow>`. The run number grows with every
+dispatch of `deploy`, rehearsals included (they consume numbers; the gaps
+are harmless), and a **re-run of the same run keeps its number**, so a
+retried release publishes the version it would have the first time.
+Versions therefore only increase. Versions published before #152 used the
+same counter (1.0.99 was the last automatic one).
+
+### Retry after a partial failure
+
+| Failed in | State | Do |
+|---|---|---|
+| `prepare` | nothing written | fix the cause (wrong sha, expired artifacts, tag exists) and dispatch again |
+| `deploy` before apply (build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs". Push is idempotent (an existing tag skips the build) |
+| `deploy` rollout / smoke | smoke rolled back to the previous build; no release | investigate; dispatch again (same or another candidate) |
+| `release` pack | production serves the new build; nothing published | "Re-run failed jobs": only `release` re-runs, same run number, same version, same tag |
+| `release` publish | maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |
+
+`gh run rerun <deploy run id> --failed` is the CLI form. Re-running uses the
+workflow file of the original dispatch and re-asks the `production`
+environment for approval. A full re-run ("Re-run all jobs") repeats
+`prepare`, so a release that did publish is refused by the tag check.
+
+### Expired artifacts
+
+CI keeps the client exports 14 days for main pushes (3 for pull requests). An expired candidate is rejected
+("re-run CI for this commit to rebuild verified artifacts"). Rebuild them
+from the same commit, then dispatch again with the **same** run id and sha:
+
+```sh
+gh run rerun <ci run id>      # within 30 days of the run; new attempt, same run id and head_sha
+```
+
+The new attempt re-runs the tests too, so the artifacts are verified
+again. Past 30 days a run cannot be re-run: release a newer commit on main
+instead (for a rollback, revert on main and release that).
+
+### By hand (bootstrap, or when Actions is down)
 
 ```sh
 docker build -f Dockerfile.server --provenance=false \
@@ -21,6 +180,7 @@ docker build -f Dockerfile.server --provenance=false \
   -t ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server) .
 docker push ghcr.io/stevenholder/space_adventure/server:$(git rev-parse --short HEAD:server)
 kubectl --context default apply -k deploy/prod   # pin the tag in kustomization.yaml first
+tools/release/smoke.sh --context default --expect $(git rev-parse --short HEAD:server)
 ```
 
 ## Who may join
@@ -60,14 +220,15 @@ gatekeeper.go before changing the edge.
 
 ## Releases
 
-Every successful deploy publishes a GitHub pre-release for the commit it
-rolled out: tag `vYYYY.MM.DD-<sha7>`, the client exports from the CI run
-that was deployed packed by Velopack as version `1.0.<deploy run number>`
-(`SpaceAdventure.AppImage`, `SpaceAdventure-win-Setup.exe`, full + delta
-nupkgs, and the `releases.{linux,win}.json` feeds), and notes made of
-a fixed header (what is live, how to run the downloads) plus GitHub's
-generated list of merged PRs since the previous `v*` tag. It is the
-`release` job at the end of `.github/workflows/deploy.yml`; a failed rollout
+Every successful production release (above) publishes a GitHub
+pre-release for the commit it rolled out: tag `vYYYY.MM.DD-<sha7>`, the
+client exports from the candidate CI run packed by Velopack as version
+`1.0.<deploy run number>` (`SpaceAdventure.AppImage`,
+`SpaceAdventure-win-Setup.exe`, full + delta nupkgs, and the
+`releases.{linux,win}.json` feeds), and notes made of a fixed header (what
+is live, how to run the downloads) plus GitHub's generated list of merged
+PRs since the previous `v*` tag (`tools/release/notes.sh`). It is the
+`release` job of `.github/workflows/deploy.yml`; a failed rollout or smoke
 means no release, so a release is always a build that was live.
 
 Installed clients update themselves: at launch `Boot.UpdateThenConnect` asks
@@ -100,12 +261,36 @@ curl -sI https://game.stevenholder.info/download/windows | grep -i location
 
 ## Roll back
 
+**Server only, fastest** (no client release, nothing to approve):
+
 ```sh
 kubectl --context default -n space-adventure rollout undo deploy/server
+curl -s https://game.stevenholder.info/version    # the previous build id
 ```
 
-Or redeploy any previous build by its tag — every server build ever
-deployed is in GHCR named by its subtree hash.
+A failed smoke does exactly this by itself. The next release supersedes
+it. Every server build ever deployed is in GHCR named by its subtree hash,
+so any older one can also be pinned by hand (Deploy, "By hand").
+
+**Server and clients, through the release path**: release an older
+candidate. Its sha must still be on `main` (it is, unless history was
+rewritten) and its CI run must have unexpired artifacts (else
+`gh run rerun <ci run id>`, within 30 days; past that, revert on `main`
+and release the revert):
+
+```sh
+gh workflow run deploy.yml --ref main -f run_id=<older ci run> -f sha=<older sha> -f target=production
+# add -f rerelease=true if that sha was already released today
+```
+
+The server rolls back to that build; the clients get a NEW pre-release
+whose Velopack version is higher (`1.0.<new run number>`) but whose
+contents are the older build. Installed clients only ever move to a
+higher version, so they take it as an ordinary update (delta against the
+newest release, quit, swap, relaunch) and end up on the old code. Do not
+try to roll clients back by deleting the newer release: clients already
+on it stay there (Velopack never downgrades), and the download links
+(`/download/*`) follow the newest release carrying the assets.
 
 ## Postgres
 
@@ -193,7 +378,7 @@ at `192.168.1.112:4317`. The kind stack does the same with `env="kind"`,
 `cluster="kind-space-adventure"` (part of `make up`), so the two are one
 label apart in any query: `{env="prod"}` vs `{env="kind"}`.
 
-CD deploys Alloy and the ServiceMonitor with everything else
+A production release deploys Alloy and the ServiceMonitor with everything else
 (`deploy/prod` includes `deploy/observability/prod`). What CD cannot do
 is the cluster-scoped half — the CRD, Alloy's ClusterRole, and widening
 its own Role — so that is a one-time bootstrap by hand, BEFORE the first
@@ -270,7 +455,7 @@ gained `pods/log get`, and CD cannot widen a ClusterRole. Without it Alloy
 still runs and ships metrics and traces; only the log tailers fail
 (`forbidden` in `kubectl logs deploy/alloy`).
 
-## CD plumbing (when deploys stop arriving)
+## CD plumbing (when a production release cannot reach the cluster)
 
 - Actions joins the tailnet as `tag:ci` (ephemeral; devices self-remove).
 - kubectl goes through `tailscale-operator.perch-acrux.ts.net` (the
@@ -279,7 +464,9 @@ still runs and ships metrics and traces; only the log tailers fail
 - The ACL grant maps `tag:ci` → group `ci-deployers`;
   `deploy/prod/05-rbac.yaml` is that group's entire authority.
 - Secrets: `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` in the repo
-  (Tailscale OAuth client, writable `auth_keys`, tag `tag:ci`).
+  (Tailscale OAuth client, writable `auth_keys`, tag `tag:ci`); recommended
+  to move into the `production` environment (Deploy, "Protect the
+  production environment"). Only the `deploy` job reads them.
 - Image pulls: the GHCR package is private; the namespace holds a
   hand-created `ghcr-pull` docker-registry secret from a classic PAT
   scoped to read:packages ONLY. Rotate by recreating:

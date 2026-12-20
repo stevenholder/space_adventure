@@ -1540,3 +1540,118 @@ crosses the thin trigger-guard bar, and the trigger finger cannot be clear
 of frame and guard (the gap is narrower than a finger); on the Vanguard
 bodies the support fingers on the pistol hook forward of the grip. The
 user's eyes in a playtest are the word on C213.
+
+## Release engineering: manual releases (#152)
+
+Branch `ci/manual-release` (from main 25bb96f, 2026-12-20). Merging to
+`main` no longer deploys or publishes: `deploy.yml` is `workflow_dispatch`
+only (inputs `run_id`, `sha`, `target` rehearsal|production, `fail_smoke`,
+`rerelease`); procedure in `docs/RUNBOOK.md` "Deploy and release". Nothing
+below touched production, dispatched a workflow, or wrote to GitHub.
+
+**Guard** (`tools/release/check-triggers.py`, `release-guard` job in ci.yml):
+new workflows → `OK — 3 workflows; production and publishing reachable only
+by workflow_dispatch of deploy.yml`. Main's deploy.yml (25bb96f) in a copy
+of the directory → exit 1:
+
+```
+on: must be exactly workflow_dispatch, found ['workflow_run']
+job deploy (tailnet secret TS_OAUTH_*, tailscale action, kubectl apply -k deploy/prod, registry push, secrets.TS_OAUTH_CLIENT_ID, secrets.TS_OAUTH_SECRET) is not gated by if: target == production && github.ref == refs/heads/main
+job deploy deploys production outside environment: production
+job release (gh release create/upload/edit) is not gated by if: target == production && github.ref == refs/heads/main
+top-level permissions grant write to every job (rehearsal included)
+```
+
+`tools/release/test_check_triggers.py`: 13/13 (real workflows pass; the old
+workflow_run shape, an added push / release / workflow_call trigger, a
+release or tailnet secret or `deploy/prod` apply in another workflow, a
+dropped production gate, a non-production environment, a rehearsal with a
+secret or write permission, top-level write-all all fail).
+
+**Candidate resolution** (`tools/release/resolve-candidate.sh`) against
+real runs, read-only:
+
+| input | result |
+|---|---|
+| 47133533536 (ci push main, success) + its sha 25bb96fe… | REJECTED rule 8: no unexpired client-linux client-windows artifact … `gh run rerun 47133533536` |
+| same run + a wrong sha | REJECTED rule 6: run tested 25bb96fe…, not the confirmed … |
+| same run + `25bb96f` / `main` | REJECTED rule 1: not a full 40-character sha |
+| 50664473430 (ci, pull_request) | REJECTED rule 4: triggered by 'pull_request' |
+| 38282266255 (ci push main, failure) | REJECTED rule 5: concluded 'failure' |
+| 47134240599 (a deploy run) | REJECTED rule 3: workflow 'deploy' (.github/workflows/deploy.yml), not ci |
+| `notanumber` / 99999999999 | REJECTED rule 1 / rule 2 (not found) |
+
+No main ci run had live artifacts (3-day retention, last main push
+2026-12-03), so the accept path is proven offline:
+`tools/release/test_resolve_candidate.sh` (stub gh, throwaway repo with a
+bare origin) 15/15 — accept main head and an ancestor (rollback), emits
+build id and artifact ids; rejects a commit not on main (rule 7), expired
+or other-sha or missing artifacts (rule 8), and rules 1–6.
+
+**Smoke** (`tools/release/smoke.sh`) on a throwaway kind cluster
+`sa-rehearsal` (no config, no host ports; `space-adventure` untouched),
+following the workflow's rehearse steps: image built from the worktree
+with BUILD_ID aaa4c49, loaded, `deploy/manifests/` applied (revision 1,
+:latest), then `set image …:aaa4c49` (revision 2):
+
+```
+$ tools/release/smoke.sh --context kind-sa-rehearsal --namespace space-adventure --expect aaa4c49
+cluster serves: aaa4c49, expected: aaa4c49
+smoke passed                                                   exit=0
+$ tools/release/smoke.sh --context kind-sa-rehearsal --namespace space-adventure --expect not-aaa4c49
+warning: couldn't attach to pod/smoke-15275, falling back to streaming logs: …
+cluster serves: aaa4c49, expected: not-aaa4c49
+::error::smoke failed (serves 'aaa4c49', expected 'not-aaa4c49') — rolling back
+deployment.apps/server rolled back
+rolled back: revision/image '2 space-adventure/server:aaa4c49' -> '3 space-adventure/server:latest'
+                                                               exit=1
+```
+
+The second run hit the attach fallback the `head -1` exists for, and still
+read one clean id. Cluster deleted afterwards.
+
+**Lint**: actionlint 1.7.12 (with shellcheck 0.12.0) on all three
+workflows: clean. shellcheck on `tools/release/*.sh`: clean.
+
+**Run numbers**: deploy run 33694767139 is run_number 7, attempt 2 — a
+re-run keeps its number; numbers increase with every run of the workflow
+(last automatic: 99, Velopack 1.0.99).
+
+**Not proven here** (needs GitHub): the rehearsal jobs end to end
+(kind-in-runner, pack with real exports, artifact upload), a `fail_smoke`
+rehearsal skipping `release-rehearsal`, and "CI completion does nothing"
+on main. Velopack packing was not run locally (no live exports). The
+production path is not exercised by testing.
+
+### Follow-up: rehearsing a PR before merge
+
+`ci.yml` now uploads the exports on pull_request runs whose head repo is
+this repository (3 days; push 14). `resolve-candidate.sh --rehearsal`
+(passed by `prepare` only for target=rehearsal) admits such a run, skips
+rule 7 for it, and emits `rehearsal_only=true`; the production `deploy`
+job re-resolves strictly before its first production step and refuses
+`rehearsal_only != false`. Real PR run 50664473430: the API's `head_sha`
+is the PR head 52028f98…, equal to PR #154's `headRefOid`, not on main;
+`git fetch --depth=1 origin 52028f98…` in an empty clone works (what
+actions/checkout does with `ref: <sha>`).
+
+```
+$ tools/release/resolve-candidate.sh 50664473430 52028f98473769fae2b0f5aaceaa682592b266eb
+REJECTED: rule 4: run 50664473430 was triggered by 'pull_request', not a push to main
+$ tools/release/resolve-candidate.sh --rehearsal 50664473430 52028f98473769fae2b0f5aaceaa682592b266eb
+REJECTED: rule 8: run 50664473430 has no unexpired client-linux client-windows artifact (CI exports expire: 14 days for main pushes, 3 for pull requests). …
+```
+
+(rule 8: that run predates the PR upload.) `test_resolve_candidate.sh`
+25/25 (adds: PR run rejected without the flag, accepted with it and
+announced, fork-head PR rejected with it, expired / wrong-sha PR rejected,
+push to main still accepted with it as rehearsal_only=false, push to
+another branch and off-main push still rejected). `test_check_triggers.py`
+16/16 (adds: production deploy without the strict re-check, with a
+`--rehearsal` re-check, and a production-gated job using `--rehearsal`
+all fail). actionlint and shellcheck clean.
+
+Pre-merge rehearsal (once this PR's own ci run, with the upload change,
+is green): `gh workflow run deploy.yml --ref ci/manual-release -f
+run_id=<that run> -f sha=<PR head sha> -f target=rehearsal`, and again
+with `-f fail_smoke=true`.

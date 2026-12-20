@@ -1,56 +1,238 @@
-# Phase 6 CD (C48): a push to main that passes CI reaches the pandas
-# cluster with no human step.
+# Releases are a deliberate, manual act (#152). Nothing here runs on a
+# push, a merge, a CI completion, a CI re-run or a tag: the ONLY trigger is
+# workflow_dispatch, and tools/release/check-triggers.py (a ci.yml job)
+# fails the build if that ever changes or if another workflow grows a path
+# to production.
 #
-# Chained via workflow_run so this NEVER runs on red CI. One workflow does
-# image + deploy because they share the answer to "which build": the image
-# tag IS the server-subtree hash (the same BUILD_ID /version serves and
-# check-server asserts locally), so an unchanged server/ means the image
-# already exists and the build step skips itself.
+#   gh workflow run deploy.yml --ref main \
+#     -f run_id=<successful ci push run on main> -f sha=<its exact 40-char sha> \
+#     -f target=production
 #
-# Cluster access: the runner joins the tailnet as an ephemeral tag:ci node
-# (OAuth client, writable auth_keys scope), then talks kubectl through the
-# Tailscale operator's API-server proxy. The ACL grant maps tag:ci to the
-# `ci-deployers` group; deploy/prod/05-rbac.yaml is that group's ceiling —
-# this workflow can redeploy the game and nothing else.
+# docs/RUNBOOK.md "Deploy and release" is the procedure; this is the how.
 #
-# Once the rollout is live, `release` publishes a GitHub pre-release for
-# the same commit: tag vYYYY.MM.DD-<sha7>, the Linux and Windows client
-# exports from the CI run that triggered this deploy packed by Velopack
-# (AppImage, Setup.exe, and the feed + delta packages installed clients
-# update themselves from -- Boot.UpdateThenConnect), and notes = a fixed
-# header (what is live, how to run the downloads) + GitHub's generated list
-# of merged PRs since the previous release. A failed rollout means no
-# release, so every release is a build that was live.
+# prepare      every target. Resolves the candidate (tools/release/
+#              resolve-candidate.sh: this repo, workflow ci, push to main,
+#              success, head_sha == the confirmed sha, sha on main, client
+#              artifacts unexpired; for target=rehearsal only, --rehearsal
+#              also admits a PR run of this repo, marked rehearsal_only),
+#              refuses a tag collision unless
+#              rerelease is set, and prints candidate vs. what is live to
+#              the job summary. No secrets, no writes.
+# deploy       production only, only when dispatched from main, in the
+#              `production` environment (where required reviewers go).
+#              Image tag = the server-subtree hash of the PINNED sha (the
+#              same BUILD_ID /version serves and `make check-server`
+#              asserts locally), so an unchanged server/ means the image
+#              already exists and the build skips itself. The runner joins
+#              the tailnet as an ephemeral tag:ci node and talks kubectl
+#              through the Tailscale operator's API-server proxy; the ACL
+#              grant maps tag:ci to `ci-deployers`, and deploy/prod/
+#              05-rbac.yaml is that group's ceiling. Then rollout, and
+#              tools/release/smoke.sh: /version must equal the build, or
+#              rollout undo and fail -- which skips the release.
+# release      production only, after a successful deploy. The candidate
+#              run's Linux and Windows exports (by artifact id) packed by
+#              Velopack as 1.0.<this workflow's run number> (AppImage,
+#              Setup.exe, and the feed + delta packages installed clients
+#              update themselves from -- Boot.UpdateThenConnect), published
+#              as a GitHub pre-release tagged vYYYY.MM.DD-<sha7> on the
+#              pinned sha, notes bounded by the previous v* tag.
+# rehearse +   rehearsal only: the same build, smoke and pack against a kind
+# release-     cluster inside the runner. Default GITHUB_TOKEN read scopes,
+# rehearsal    no tailnet, no registry push, no tag, no release: the packed
+#              files are uploaded as a workflow artifact and the summary
+#              says what would have been published. fail_smoke makes the
+#              smoke expect a wrong build, to prove the rollback runs and
+#              the release is skipped.
+#
+# Every job uses needs.prepare.outputs.sha; nothing reads github.sha or
+# "latest main".
 name: deploy
+run-name: "${{ inputs.target }} ${{ inputs.sha }} (ci run ${{ inputs.run_id }})"
 
 on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID of a successful `ci` run of a push to main (the candidate)"
+        required: true
+        type: string
+      sha:
+        description: "The exact 40-char commit that run tested (confirm it)"
+        required: true
+        type: string
+      target:
+        description: "rehearsal = kind in the runner, publishes nothing; production = the pandas + a GitHub release"
+        required: true
+        type: choice
+        options: [rehearsal, production]
+        default: rehearsal
+      fail_smoke:
+        description: "Rehearsal only: smoke expects a wrong build id (proves a failed smoke rolls back and blocks the release)"
+        type: boolean
+        default: false
+      rerelease:
+        description: "Release a sha that already has today's tag again, as vYYYY.MM.DD-<sha7>-r<run number>"
+        type: boolean
+        default: false
 
-permissions:
-  contents: write  # the release job tags and publishes
-  packages: write
-  actions: read    # the release job downloads the CI run's client exports
+permissions: {}
 
-concurrency: deploy-prod
+# Production runs queue one at a time (one running, at most one pending:
+# GitHub replaces an older PENDING run with a newer one -- see RUNBOOK).
+# A rehearsal touches nothing shared, so each gets its own group.
+concurrency:
+  group: ${{ inputs.target == 'production' && 'deploy-prod' || format('deploy-rehearsal-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 env:
   IMG: ghcr.io/${{ github.repository_owner }}/space_adventure/server
 
 jobs:
-  deploy:
-    if: github.event.workflow_run.conclusion == 'success'
+  prepare:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.cand.outputs.sha }}
+      short_sha: ${{ steps.cand.outputs.short_sha }}
+      build_id: ${{ steps.cand.outputs.build_id }}
+      run_id: ${{ steps.cand.outputs.run_id }}
+      linux_artifact_id: ${{ steps.cand.outputs.linux_artifact_id }}
+      windows_artifact_id: ${{ steps.cand.outputs.windows_artifact_id }}
+      rehearsal_only: ${{ steps.cand.outputs.rehearsal_only }}
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      prev: ${{ steps.meta.outputs.prev }}
+    env:
+      TARGET: ${{ inputs.target }}
+      FAIL_SMOKE: ${{ inputs.fail_smoke }}
+      RERELEASE: ${{ inputs.rerelease }}
+      IN_RUN_ID: ${{ inputs.run_id }}
+      IN_SHA: ${{ inputs.sha }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check the dispatch itself
+        run: |
+          if [ "$TARGET" = production ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::production may only be dispatched from main (this is $GITHUB_REF): a branch copy of this workflow never deploys"
+            exit 1
+          fi
+          if [ "$TARGET" = production ] && [ "$FAIL_SMOKE" = true ]; then
+            echo "::error::fail_smoke is for rehearsals only"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # main's history (rule 7) and the v* tags (notes bounds)
+
+      - id: cand
+        name: Resolve the candidate (rejects before any production write)
+        run: |
+          # --rehearsal also admits a pull_request run of this repository (a
+          # PR rehearsed before merge). Never for production.
+          if [ "$TARGET" = rehearsal ]; then
+            tools/release/resolve-candidate.sh --rehearsal "$IN_RUN_ID" "$IN_SHA"
+          else
+            tools/release/resolve-candidate.sh "$IN_RUN_ID" "$IN_SHA"
+          fi
+
+      - id: meta
+        name: Version, tag, and the tag-collision check
+        env:
+          SHA: ${{ steps.cand.outputs.sha }}
+          SHORT: ${{ steps.cand.outputs.short_sha }}
+        run: |
+          # Velopack wants a SemVer2 that only grows; the date-sha tag is not
+          # one. This workflow's run number is (a re-run keeps it).
+          V="1.0.$GITHUB_RUN_NUMBER"
+          TAG="v$(date -u +%Y.%m.%d)-$SHORT"
+          [ "$RERELEASE" = true ] && TAG="$TAG-r$GITHUB_RUN_NUMBER"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1 \
+             || gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::tag $TAG already exists. Releasing this sha again today is a choice: dispatch with rerelease=true (tag $TAG-r<run number>). Nothing was deployed."
+            exit 1
+          fi
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' "$SHA" 2>/dev/null || true)
+          { echo "version=$V"; echo "tag=$TAG"; echo "prev=$PREV"; } >> "$GITHUB_OUTPUT"
+
+      - name: Show the candidate and what is live
+        env:
+          SHA: ${{ steps.cand.outputs.sha }}
+          BUILD: ${{ steps.cand.outputs.build_id }}
+          SUBJECT: ${{ steps.cand.outputs.subject }}
+          RUN_URL: ${{ steps.cand.outputs.run_url }}
+          ATTEMPT: ${{ steps.cand.outputs.run_attempt }}
+          REHEARSAL_ONLY: ${{ steps.cand.outputs.rehearsal_only }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          V: ${{ steps.meta.outputs.version }}
+          PREV: ${{ steps.meta.outputs.prev }}
+        run: |
+          live=$(curl -fsS --max-time 10 https://game.stevenholder.info/version || echo "unreachable")
+          latest=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // "none"')
+          note=""
+          [ "$FAIL_SMOKE" = true ] && note=" (fail_smoke: the smoke WILL fail)"
+          {
+            echo "## $TARGET release candidate"
+            echo
+            if [ "$REHEARSAL_ONLY" = true ]; then
+              echo "> **REHEARSAL-ONLY candidate (pull request run).** Not on main; production refuses it. The client exports are of GitHub's merge of this head into main."
+              echo
+            fi
+            echo "| | |"
+            echo "|---|---|"
+            echo "| target | **$TARGET**$note |"
+            echo "| commit | \`$SHA\` |"
+            echo "| subject | $SUBJECT |"
+            echo "| CI run | [$IN_RUN_ID (attempt $ATTEMPT)]($RUN_URL) |"
+            echo "| server build | \`$BUILD\` |"
+            echo "| will tag | \`$TAG\` (Velopack $V), notes since \`${PREV:-<none>}\` |"
+            echo "| live now (public /version) | \`$live\` |"
+            echo "| latest published release | \`$latest\` |"
+            echo
+            if [ "$live" = "$BUILD" ]; then echo "Server build unchanged: the image exists and the rollout is a no-op; the client release still publishes."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: prepare
+    if: inputs.target == 'production' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://game.stevenholder.info/version
+    permissions:
+      contents: read
+      packages: write
+      actions: read    # the strict candidate re-check reads the CI run
+    env:
+      SHA: ${{ needs.prepare.outputs.sha }}
+      TAG: ${{ needs.prepare.outputs.build_id }}
+      RUN_ID: ${{ needs.prepare.outputs.run_id }}
+      REHEARSAL_ONLY: ${{ needs.prepare.outputs.rehearsal_only }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0  # the strict re-check's rule 7 (ancestor of main)
 
-      - id: build
-        name: Compute BUILD_ID (server-subtree hash, same as make's)
-        run: echo "id=$(git rev-parse --short HEAD:server)" >> "$GITHUB_OUTPUT"
+      - name: Strict candidate re-check (no --rehearsal; a PR run is refused)
+        run: |
+          if [ "$REHEARSAL_ONLY" != false ]; then
+            echo "::error::prepare marked this candidate rehearsal_only='$REHEARSAL_ONLY'; production needs a ci push run on main"
+            exit 1
+          fi
+          tools/release/resolve-candidate.sh "$RUN_ID" "$SHA" > /dev/null
+
+      - name: The checkout is the candidate
+        run: |
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::checked out $(git rev-parse HEAD), not $SHA"; exit 1; }
+          # Prefix match: --short's length depends on the clone, the hash does not.
+          case "$(git rev-parse HEAD:server)" in "$TAG"*) ;; *) echo "::error::server tree is not build $TAG"; exit 1 ;; esac
 
       - uses: docker/login-action@v3
         with:
@@ -60,7 +242,6 @@ jobs:
 
       - name: Build and push (skipped when this server build already exists)
         run: |
-          TAG='${{ steps.build.outputs.id }}'
           if docker manifest inspect "$IMG:$TAG" >/dev/null 2>&1; then
             echo "image $IMG:$TAG already published — server/ unchanged"
           else
@@ -79,9 +260,14 @@ jobs:
       - name: Point kubectl at the operator's API proxy
         run: tailscale configure kubeconfig tailscale-operator
 
+      - name: What the cluster runs before this rollout
+        run: |
+          img=$(kubectl -n space-adventure get deploy/server -o jsonpath='{.spec.template.spec.containers[0].image}' || echo unknown)
+          echo "cluster runs: $img; deploying: $IMG:$TAG"
+          echo "Cluster before rollout: \`$img\` → deploying \`$IMG:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Deploy the exact build
         run: |
-          TAG='${{ steps.build.outputs.id }}'
           cd deploy/prod
           # Pin the tag without extra tooling: kustomization.yaml carries no
           # images: field in git, so appending one is well-formed.
@@ -95,102 +281,161 @@ jobs:
           kubectl -n space-adventure rollout status deploy/alloy --timeout=180s
 
       - name: Smoke — the cluster serves THIS build, or roll back
-        run: |
-          TAG='${{ steps.build.outputs.id }}'
-          # --quiet, or kubectl's own "pod deleted" chatter lands in $got and
-          # a correct deploy fails its own smoke (it did — versions matched).
-          # -w '\n': /version has no trailing newline. When the runner may not
-          # attach to the pod, kubectl falls back to streaming its logs and the
-          # output can arrive twice -- "6ef836b6ef836b" failed a correct deploy
-          # and rolled it back (2026-10-01). One line per copy; keep the first.
-          got=$(kubectl -n space-adventure run smoke-$RANDOM --rm -i --quiet --restart=Never \
-            --image=curlimages/curl:8.10.1 -- -sf -w '\n' http://server:8080/version | head -1 || true)
-          echo "cluster serves: $got, pushed: $TAG"
-          if [ "$got" != "$TAG" ]; then
-            echo "::error::smoke failed — rolling back"
-            kubectl -n space-adventure rollout undo deploy/server
-            exit 1
-          fi
+        run: tools/release/smoke.sh --namespace space-adventure --expect "$TAG"
 
   release:
-    needs: deploy
+    needs: [prepare, deploy]
+    if: inputs.target == 'production' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # tags and publishes
+      actions: read    # downloads the candidate run's client exports
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      V: ${{ needs.prepare.outputs.version }}
+      PREV: ${{ needs.prepare.outputs.prev }}
+      BUILD: ${{ needs.prepare.outputs.build_id }}
+      LINUX_ART: ${{ needs.prepare.outputs.linux_artifact_id }}
+      WIN_ART: ${{ needs.prepare.outputs.windows_artifact_id }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0  # tags: the previous release bounds the notes
-
-      - id: meta
-        name: Tag, previous tag, server build id
-        run: |
-          SHA='${{ github.event.workflow_run.head_sha }}'
-          echo "tag=v$(date -u +%Y.%m.%d)-${SHA:0:7}" >> "$GITHUB_OUTPUT"
-          echo "build=$(git rev-parse --short HEAD:server)" >> "$GITHUB_OUTPUT"
-          echo "prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
-
-      - name: Download the client exports from the CI run that was deployed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download '${{ github.event.workflow_run.id }}' -n client-linux -D client-linux
-          gh run download '${{ github.event.workflow_run.id }}' -n client-windows -D client-windows
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0  # the notes fallback lists commits locally when there is no previous tag
 
       - name: Pack with Velopack (full + delta against the previous release)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Velopack wants a SemVer2 that only grows; the date-sha tag is not
-          # one. The deploy run number is, and the tag stays as it was.
-          V='1.0.${{ github.run_number }}'
-          REPO='${{ github.server_url }}/${{ github.repository }}'
-          chmod +x client-linux/SpaceAdventure.x86_64
-          dotnet tool install -g vpk
-          # The previous full package lets pack emit a delta. None yet (the
-          # first Velopack release) is fine: that release is full-only.
-          vpk download github --repoUrl "$REPO" --pre --token "$GH_TOKEN" -o Releases --channel linux || true
-          vpk download github --repoUrl "$REPO" --pre --token "$GH_TOKEN" -o Releases --channel win || true
-          vpk pack --packId SpaceAdventure --packVersion "$V" --packTitle "Space Adventure" \
-            --packDir client-linux --mainExe SpaceAdventure.x86_64 -o Releases
-          vpk '[win]' pack --packId SpaceAdventure --packVersion "$V" --packTitle "Space Adventure" \
-            --packDir client-windows --mainExe SpaceAdventure.exe --noPortable -o Releases
-          # Only this version's files go up; older nupkgs were inputs only.
-          mkdir publish
-          cp Releases/*"-$V-"*.nupkg Releases/SpaceAdventure.AppImage Releases/SpaceAdventure-win-Setup.exe \
-             Releases/RELEASES* Releases/releases.*.json Releases/assets.*.json publish/
-          ls -la publish
+        run: tools/release/pack.sh "$V" "$LINUX_ART" "$WIN_ART"
+
+      - name: Notes
+        run: tools/release/notes.sh "$TAG" "$SHA" "$PREV" "$BUILD" > notes.md
 
       - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG='${{ steps.meta.outputs.tag }}'
-          SHA='${{ github.event.workflow_run.head_sha }}'
-          PREV='${{ steps.meta.outputs.prev }}'
-          BUILD='${{ steps.meta.outputs.build }}'
-          # What changed: GitHub's generated notes (merged PR titles, new
-          # contributors, full-changelog link) bounded by the previous v* tag.
-          if [ -n "$PREV" ]; then
-            gh api "repos/${{ github.repository }}/releases/generate-notes" \
-              -f tag_name="$TAG" -f target_commitish="$SHA" -f previous_tag_name="$PREV" \
-              --jq .body > changes.md
-          else
-            gh api "repos/${{ github.repository }}/releases/generate-notes" \
-              -f tag_name="$TAG" -f target_commitish="$SHA" --jq .body > changes.md
+          # prepare checked the tag; this catches a draft or tag a failed
+          # earlier attempt left behind (RUNBOOK "Retry after a partial failure").
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::release or tag $TAG already exists (a draft from a failed attempt?): inspect with gh release view $TAG, delete it if incomplete, then re-run failed jobs"
+            exit 1
           fi
-          cat > notes.md <<EOF
-          Live now at **wss://game.stevenholder.info/ws** — server build \`$BUILD\`, commit \`${SHA:0:7}\`.
-
-          ### Install once, then it updates itself
-          - **Windows**: run \`SpaceAdventure-win-Setup.exe\`. It installs and starts the game, and later launches update it automatically before connecting. The build is not code-signed yet, so SmartScreen shows "Windows protected your PC" the first time: click **More info → Run anyway**.
-          - **Linux**: download \`SpaceAdventure.AppImage\`, then run \`chmod +x SpaceAdventure.AppImage && ./SpaceAdventure.AppImage\`. It updates itself in place.
-
-          Coming from a zip release? Those builds can't update themselves, so install once from above. The game connects to the live server by itself.
-
-          Another server: \`SpaceAdventure.exe -- -serverUrl ws://host:port/ws\`. Move with WASD, look with the mouse, E interacts, K skills, M map, J journal, Esc frees the cursor.
-
-          EOF
-          cat changes.md >> notes.md
           gh release create "$TAG" --target "$SHA" --prerelease \
             --title "Space Adventure $TAG" --notes-file notes.md \
             publish/*
+          echo "Published [$TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG) (Velopack $V) on \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
+  rehearse:
+    needs: prepare
+    if: inputs.target == 'rehearsal'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ needs.prepare.outputs.sha }}
+      TAG: ${{ needs.prepare.outputs.build_id }}
+      FAIL_SMOKE: ${{ inputs.fail_smoke }}
+      CTX: kind-sa-rehearsal
+      LOCAL_IMG: space-adventure/server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: The checkout is the candidate
+        run: |
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::checked out $(git rev-parse HEAD), not $SHA"; exit 1; }
+          case "$(git rev-parse HEAD:server)" in "$TAG"*) ;; *) echo "::error::server tree is not build $TAG"; exit 1 ;; esac
+
+      - name: kind (preinstalled on the runner, else the devcontainer's pinned version)
+        run: |
+          if ! command -v kind >/dev/null; then
+            KV=$(sed -n 's/^ARG KIND_VERSION=//p' .devcontainer/Dockerfile)
+            curl -fsSL -o /usr/local/bin/kind "https://kind.sigs.k8s.io/dl/$KV/kind-linux-amd64"
+            chmod +x /usr/local/bin/kind
+          fi
+          kind version
+          # No --config: deploy/kind.yaml's host port is for a developer's
+          # browser and harnesses; the smoke runs inside the cluster.
+          kind create cluster --name sa-rehearsal --wait 120s
+
+      - name: Build the exact build and load it (no registry)
+        run: |
+          docker build -f Dockerfile.server --provenance=false \
+            --build-arg BUILD_ID="$TAG" -t "$LOCAL_IMG:$TAG" -t "$LOCAL_IMG:latest" .
+          kind load docker-image "$LOCAL_IMG:$TAG" "$LOCAL_IMG:latest" --name sa-rehearsal
+
+      - name: Deploy — a baseline revision, then the candidate's pinned tag
+        run: |
+          # The kind manifests as `make up` applies them (server :latest is
+          # revision 1), then the pinned tag as revision 2, as production pins
+          # it: so a failed smoke has a real revision to roll back to.
+          kubectl --context "$CTX" apply -f deploy/manifests/
+          kubectl --context "$CTX" -n space-adventure rollout status deploy/postgres --timeout=180s
+          kubectl --context "$CTX" -n space-adventure rollout status deploy/server --timeout=180s
+          kubectl --context "$CTX" -n space-adventure set image deploy/server server="$LOCAL_IMG:$TAG"
+          kubectl --context "$CTX" -n space-adventure rollout status deploy/server --timeout=180s
+          kubectl --context "$CTX" -n space-adventure rollout history deploy/server
+
+      - name: Smoke — the cluster serves THIS build, or roll back
+        run: |
+          EXPECT="$TAG"
+          [ "$FAIL_SMOKE" = true ] && EXPECT="not-$TAG"
+          tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "$EXPECT"
+
+  release-rehearsal:
+    needs: [prepare, rehearse]
+    if: inputs.target == 'rehearsal'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      V: ${{ needs.prepare.outputs.version }}
+      PREV: ${{ needs.prepare.outputs.prev }}
+      BUILD: ${{ needs.prepare.outputs.build_id }}
+      LINUX_ART: ${{ needs.prepare.outputs.linux_artifact_id }}
+      WIN_ART: ${{ needs.prepare.outputs.windows_artifact_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0  # the notes fallback lists commits locally when there is no previous tag
+
+      - name: Pack with Velopack (the same script as production)
+        run: tools/release/pack.sh "$V" "$LINUX_ART" "$WIN_ART"
+
+      - name: Notes
+        run: tools/release/notes.sh "$TAG" "$SHA" "$PREV" "$BUILD" > notes.md
+
+      - name: Keep what would have been published
+        run: cp notes.md publish/RELEASE-NOTES.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-release-${{ needs.prepare.outputs.tag }}
+          path: publish/
+          retention-days: 3
+
+      - name: What production would have published (nothing was)
+        run: |
+          {
+            echo "## Rehearsal: would publish"
+            echo
+            # (Worded without the publish command itself: check-triggers.py
+            # rejects that command in any job not gated on production.)
+            echo "Pre-release \`$TAG\` titled \"Space Adventure $TAG\" on \`$SHA\` — Velopack $V, notes since \`${PREV:-<none>}\`, with these files (also in this run's artifact \`rehearsal-release-$TAG\`):"
+            echo
+            echo '```'
+            ls -la publish
+            echo '```'
+            echo
+            echo "<details><summary>notes</summary>"
+            echo
+            cat notes.md
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
