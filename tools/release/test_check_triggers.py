@@ -71,6 +71,31 @@ def write(f, text):
     return lambda d: (d / f).write_text(text)
 
 
+DEP_HEAD = "  deploy:\n    needs: [prepare]\n    if: inputs.target == 'production' && github.ref == 'refs/heads/main'\n"
+REL_HEAD = "  release:\n    needs: [prepare, deploy]\n    if: inputs.target == 'production' && github.ref == 'refs/heads/main'\n"
+STRICT_STEP = """      - name: Strict candidate re-check (no --rehearsal; a PR run is refused)
+        run: |
+          if [ "$REHEARSAL_ONLY" != false ]; then
+            echo "::error::prepare marked this candidate rehearsal_only='$REHEARSAL_ONLY'; production needs a ci push run on main"
+            exit 1
+          fi
+          tools/release/resolve-candidate.sh "$RUN_ID" "$SHA" > /dev/null
+
+"""
+AFTER_LOGIN = "      - name: Build and push (skipped when this server build already exists)\n"
+
+
+def move_strict_after_login(d):
+    p = d / "deploy.yml"
+    s = p.read_text()
+    assert STRICT_STEP in s and AFTER_LOGIN in s
+    s = s.replace(STRICT_STEP, "", 1)
+    s = s.replace(AFTER_LOGIN, STRICT_STEP + AFTER_LOGIN, 1)  # after docker login
+    p.write_text(s)
+
+
+EXTRA_JOB = "\n  sneaky:\n    needs: [prepare]\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n"
+
 results = [
     case("the real workflows pass", False, lambda d: None, "OK"),
     case("pre-#152 deploy.yml (workflow_run) fails", True, write("deploy.yml", OLD_DEPLOY), "exactly workflow_dispatch"),
@@ -86,24 +111,43 @@ results = [
          write("sneaky.yml", "on: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ${{ secrets.TS_OAUTH_SECRET }}\n"), "sneaky.yml: contains tailnet secret"),
     case("another workflow applies deploy/prod", True,
          write("sneaky.yml", "on: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - run: kubectl apply -k deploy/prod\n"), "kubectl apply -k deploy/prod"),
-    case("the production gate on deploy is dropped", True,
-         sub("deploy.yml", "    needs: prepare\n    if: inputs.target == 'production' && github.ref == 'refs/heads/main'",
-             "    needs: prepare\n    if: inputs.target == 'production'"), "job deploy"),
+    case("deploy: ref half of the gate dropped", True,
+         sub("deploy.yml", DEP_HEAD, DEP_HEAD.replace(" && github.ref == 'refs/heads/main'", "")), "job deploy: if: must be"),
+    case("deploy: || instead of &&", True,
+         sub("deploy.yml", DEP_HEAD, DEP_HEAD.replace(" && ", " || ")), "job deploy: if: must be"),
+    case("release: || instead of &&", True,
+         sub("deploy.yml", REL_HEAD, REL_HEAD.replace(" && ", " || ")), "job release: if: must be"),
+    case("release: gate wrapped in ${{ }} still passes (normalized)", False,
+         sub("deploy.yml", REL_HEAD, REL_HEAD.replace("    if: inputs.target == 'production' && github.ref == 'refs/heads/main'",
+                                                    "    if: ${{ inputs.target == 'production' &&   github.ref == 'refs/heads/main' }}")), "OK"),
+    case("release: missing needs deploy", True,
+         sub("deploy.yml", REL_HEAD, REL_HEAD.replace("needs: [prepare, deploy]", "needs: [prepare]")), "job release: needs must be"),
+    case("release-rehearsal: missing needs rehearse", True,
+         sub("deploy.yml", "    needs: [prepare, rehearse]", "    needs: [prepare]"), "job release-rehearsal: needs must be"),
     case("deploy leaves the production environment", True,
-         sub("deploy.yml", "    environment:\n      name: production\n", "    environment:\n      name: staging\n"), "outside environment: production"),
-    case("the rehearsal reads a secret", True,
-         sub("deploy.yml", "      CTX: kind-sa-rehearsal", "      CTX: kind-sa-rehearsal\n      X: ${{ secrets.TS_OAUTH_SECRET }}"), "job rehearse"),
-    case("the rehearsal gets write permission", True,
-         sub("deploy.yml", "  rehearse:\n    needs: prepare\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read",
-             "  rehearse:\n    needs: prepare\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write"), "job rehearse"),
+         sub("deploy.yml", "    environment:\n      name: production\n      url: https://game", "    environment:\n      name: staging\n      url: https://game"), "job deploy: environment must be"),
+    case("release without environment", True,
+         sub("deploy.yml", "    environment:\n      name: production\n      url: https://github.com", "    x-env:\n      name: production\n      url: https://github.com"), "job release: environment must be"),
+    case("an extra job in deploy.yml", True, lambda d: (d / "deploy.yml").write_text((d / "deploy.yml").read_text() + EXTRA_JOB), "unexpected job sneaky"),
+    case("strict re-check reordered after the first production write", True, move_strict_after_login, "lacks a strict"),
     case("production deploy drops the strict re-check", True,
          sub("deploy.yml", '          tools/release/resolve-candidate.sh "$RUN_ID" "$SHA" > /dev/null\n', "          true\n"), "lacks a strict"),
     case("production deploy re-checks with --rehearsal", True,
          sub("deploy.yml", '          tools/release/resolve-candidate.sh "$RUN_ID" "$SHA" > /dev/null\n',
              '          tools/release/resolve-candidate.sh --rehearsal "$RUN_ID" "$SHA" > /dev/null\n'), "--rehearsal"),
+    case("deploy drops the not-superseded check", True,
+         sub("deploy.yml", '        run: tools/release/check-not-superseded.sh "$V"\n\n      - name: Candidate', '        run: true\n\n      - name: Candidate'), "lacks check-not-superseded"),
+    case("release drops the live-build check", True,
+         sub("deploy.yml", 'tools/release/check-not-superseded.sh "$V" --live-build "$BUILD"', "true"), "--live-build before the publish"),
     case("release job resolves with --rehearsal", True,
-         sub("deploy.yml", "      - name: Notes\n        run: tools/release/notes.sh",
-             "      - run: tools/release/resolve-candidate.sh --rehearsal 1 x\n      - name: Notes\n        run: tools/release/notes.sh"), "job release is gated on production but runs the resolver with --rehearsal"),
+         sub("deploy.yml", "      - name: Notes\n        run: tools/release/notes.sh \"$TAG\" \"$SHA\" \"$PREV\" \"$BUILD\" > notes.md\n\n      - name: Not superseded, and",
+             "      - run: tools/release/resolve-candidate.sh --rehearsal 1 x\n      - name: Notes\n        run: tools/release/notes.sh \"$TAG\" \"$SHA\" \"$PREV\" \"$BUILD\" > notes.md\n\n      - name: Not superseded, and"),
+         "job release: is a production job but runs the resolver with --rehearsal"),
+    case("the rehearsal reads a secret", True,
+         sub("deploy.yml", "      CTX: kind-sa-rehearsal", "      CTX: kind-sa-rehearsal\n      X: ${{ secrets.TS_OAUTH_SECRET }}"), "job rehearse"),
+    case("the rehearsal gets write permission", True,
+         sub("deploy.yml", "  rehearse:\n    needs: [prepare]\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read",
+             "  rehearse:\n    needs: [prepare]\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write"), "job rehearse: permissions"),
     case("top-level write-all", True, sub("deploy.yml", "permissions: {}", "permissions: write-all"), "top-level permissions"),
 ]
 print(f"check-triggers: {sum(results)}/{len(results)} cases pass")

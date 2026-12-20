@@ -12,8 +12,15 @@ merge, a CI completion, a CI re-run and a tag never touch production. A
 release is one deliberate act by a maintainer: dispatching
 `.github/workflows/deploy.yml` from `main`, naming a tested CI run and
 confirming its exact commit. `tools/release/check-triggers.py` (the
-`release-guard` job of every CI run) fails the build if any workflow grows
-another path to production or to `gh release`.
+`release-guard` job of every CI run) checks `deploy.yml` by structure
+(trigger, the exact job set, each job's `if:`, `needs`, environment and
+permissions, and the order of the safety steps) and scans every other
+workflow for known production markers (`TS_OAUTH_*`, the tailscale
+action, `deploy/prod`, `gh release create`, release API writes, registry
+pushes). **Its limit:** the marker scan recognises known markers only; it
+cannot prove an arbitrary new script or action elsewhere does not reach
+production. The real boundary is the `production` environment once the
+tailnet secrets live only there (below).
 
 ### 1. Pick the candidate
 
@@ -31,8 +38,18 @@ tools/release/resolve-candidate.sh <run_id> <sha>    # the same check the workfl
 `ci`, event `push`, branch `main`, completed with success, whose
 `head_sha` is the sha you typed (no short shas, no branch names), where the
 sha is `main` or an ancestor of it, and whose `client-linux` and
-`client-windows` artifacts exist and are unexpired. Anything else is
-rejected with the rule that failed, before anything is written anywhere.
+`client-windows` artifacts exist and are unexpired, and which is not older
+than **66ccf37** (2026-09-30), the oldest revision this path supports
+(its `deploy/prod` carries Alloy, which the deploy waits on, and its CI
+exports Windows). Anything else is rejected with the rule that failed,
+before anything is written anywhere.
+
+The release tooling (`tools/release/*`) always runs from the workflow's
+own revision -- the workspace root, `github.sha` of the dispatch -- and the
+candidate is checked out separately into `candidate/`, which supplies the
+image build context, `deploy/prod` (or `deploy/manifests`) and the server
+build id. So a candidate older than the tooling, e.g. any commit from
+before #158, is releasable.
 A docs-only commit has no `ci` run (paths-ignore) and so is never a
 candidate: release the last code commit; nothing a player runs changed.
 
@@ -44,8 +61,8 @@ gh workflow run deploy.yml --ref main -f run_id=<run_id> -f sha=<sha> -f target=
 ```
 
 A rehearsal runs the same candidate resolution, image build (same
-BUILD_ID), `tools/release/smoke.sh` and `tools/release/pack.sh` as
-production, against a kind cluster created inside the runner
+BUILD_ID, from `candidate/`), `tools/release/rollout.sh`,
+`tools/release/smoke.sh` and `tools/release/pack.sh` as production, against a kind cluster created inside the runner
 (`sa-rehearsal`, no host ports). It holds only the default `GITHUB_TOKEN`
 with read scopes: no tailnet, no registry push, no tag, no release. The
 packed files and notes are uploaded as the run's artifact
@@ -94,21 +111,35 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   job summary: commit, subject, CI run link, server build id, the tag and
   version it will publish, what is **live now** (public `/version`) and the
   **latest published release**. Read it before approving.
-- `deploy` runs in the `production` environment (approve it there when
-  reviewers are required), then builds/pushes the image for the pinned sha
-  (tag = server-subtree hash, skipped when it already exists), joins the
-  tailnet, records what the cluster ran before, `kubectl apply -k
-  deploy/prod`, waits for the server and Alloy rollouts, and runs
-  `tools/release/smoke.sh`: `/version` must equal the build or the server
-  is rolled back (`rollout undo`) and the run fails.
-- `release` runs only after `deploy` succeeded: the candidate run's
-  exports (by artifact id) packed by Velopack, notes bounded by the
-  previous `v*` tag reachable from the sha, a pre-release tagged on the
-  pinned sha.
+- `deploy` (**approval 1**, environment `production`): before any write,
+  re-resolves the candidate strictly and runs
+  `tools/release/check-not-superseded.sh` (no release may already carry a
+  Velopack version >= this run's). Then builds/pushes the image from
+  `candidate/` (tag = server-subtree hash, skipped when it already
+  exists), joins the tailnet, records what the cluster ran before,
+  `kubectl apply -k candidate/deploy/prod`, `tools/release/rollout.sh`
+  (server, then Alloy; a rollout that does not complete is undone) and
+  `tools/release/smoke.sh` (`/version` must equal the build, or undo).
+- `release` (**approval 2**, environment `production` too): runs only
+  after `deploy` succeeded. Not-superseded check, pack the candidate run's
+  exports (by artifact id) with Velopack, notes bounded by the previous
+  `v*` tag reachable from the sha, then -- immediately before publishing --
+  the not-superseded check again plus `--live-build`: the public
+  `/version` must still serve this candidate. Then the pre-release, tagged
+  on the candidate.
 
-Every job uses the resolved sha: the checkout, the image tag, the client
-exports, the notes and the tag target. If `main` moves while a release is
-running, the release is still exactly the candidate.
+**Two approvals, deliberately.** With required reviewers, a production
+run waits twice: before `deploy` and before `release`. The second gate is
+what makes a later "re-run failed jobs" of `release` alone (which skips
+`deploy`) ask for approval again -- without it, a retry could publish
+clients with nobody looking. Approve the second after reading the deploy
+job's rollout and smoke output.
+
+Every job uses the resolved sha for everything that is the candidate:
+`candidate/`, the image tag, the client exports, the notes bounds and the
+tag target. The workspace root (`github.sha`) is tooling only. If `main`
+moves while a release is running, the release is still exactly the
+candidate.
 
 Releases are serialized (`concurrency: deploy-prod`, never cancelled in
 progress). GitHub keeps one running and at most one **pending** run per
@@ -124,7 +155,12 @@ move `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` from repository secrets to
 this environment's secrets, so only an approved job dispatched from `main`
 can join the tailnet even if a branch edits the workflow. The workflow's
 own `github.ref == 'refs/heads/main'` gate is the first line; the
-environment is the one a branch copy cannot remove.
+environment is the one a branch copy cannot remove. Delete the
+repository-level copies of the two secrets once the environment has them:
+until then, `check-triggers.py`'s marker scan is the only thing between
+another workflow and the tailnet, and it only knows the markers it knows.
+Both `deploy` and `release` run in this environment, so required
+reviewers means two approvals per release (above).
 
 ### Tag collisions and re-releases
 
@@ -138,25 +174,48 @@ runs again just before publishing.
 
 `1.0.<run number of the deploy workflow>`. The run number grows with every
 dispatch of `deploy`, rehearsals included (they consume numbers; the gaps
-are harmless), and a **re-run of the same run keeps its number**, so a
-retried release publishes the version it would have the first time.
-Versions therefore only increase. Versions published before #152 used the
-same counter (1.0.99 was the last automatic one).
+are harmless), and a **re-run of the same run keeps its number**. That is
+why a re-run can go stale: if run N fails and run N+1 then publishes, a
+re-run of N would publish 1.0.N below 1.0.N+1 -- installed clients would
+never take it -- after skipping its own rollout. `check-not-superseded.sh`
+refuses that (below). Versions published before #152 used the same
+counter (1.0.99 was the last automatic one).
+
+`check-not-superseded.sh` reads the published versions from release
+**asset names** (`SpaceAdventure-<version>-[linux-]{full,delta}.nupkg`),
+across every release, prereleases included, and drafts where the token
+can see them (the `release` job's write token can; the `deploy` job's read
+token sees published releases and prereleases). Assets are what Velopack
+publishes and clients update from; tags and titles carry no version.
 
 ### Retry after a partial failure
+
+**"Re-run failed jobs" is valid only while this run is still the newest
+production attempt**: no later production run has published since, and
+(for a `release` retry) the live server still serves this run's build. The
+checks enforce it -- `deploy` and `release` both start with
+`check-not-superseded.sh`, and `release` repeats it with `--live-build`
+right before publishing -- and a refused retry says "superseded by <tag>"
+or "the live server is <x>, not this candidate: dispatch again". **In
+every other case dispatch again**: a fresh run gets a higher number, its
+own rollout and smoke, and its own approvals.
 
 | Failed in | State | Do |
 |---|---|---|
 | `prepare` | nothing written | fix the cause (wrong sha, expired artifacts, tag exists) and dispatch again |
-| `deploy` before apply (build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs". Push is idempotent (an existing tag skips the build) |
-| `deploy` rollout / smoke | smoke rolled back to the previous build; no release | investigate; dispatch again (same or another candidate) |
-| `release` pack | production serves the new build; nothing published | "Re-run failed jobs": only `release` re-runs, same run number, same version, same tag |
+| `deploy` before apply (re-check, build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs" (push is idempotent: an existing tag skips the build) — or dispatch again |
+| `deploy` rollout | undone by `rollout.sh` (or not: see Roll back, "Undo did not complete"); no release | investigate; **dispatch again** |
+| `deploy` smoke | undone by `smoke.sh`; no release | investigate; **dispatch again** |
+| `release` pack / notes | production serves the new build; nothing published | "Re-run failed jobs" if nothing newer was released and the build is still live (the checks verify both); else dispatch again |
+| `release` not-superseded / live-build check | nothing published | **dispatch again** (the message names what superseded it) |
 | `release` publish | maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |
 
 `gh run rerun <deploy run id> --failed` is the CLI form. Re-running uses the
-workflow file of the original dispatch and re-asks the `production`
-environment for approval. A full re-run ("Re-run all jobs") repeats
-`prepare`, so a release that did publish is refused by the tag check.
+workflow file of the original dispatch, keeps the run number, and re-asks
+the `production` environment for approval of each job it re-runs (both
+`deploy` and `release` are in it). A full re-run ("Re-run all jobs")
+repeats `prepare`, so a release that did publish is refused by the tag
+check and by the not-superseded check.
 
 ### Expired artifacts
 
@@ -170,7 +229,9 @@ gh run rerun <ci run id>      # within 30 days of the run; new attempt, same run
 
 The new attempt re-runs the tests too, so the artifacts are verified
 again. Past 30 days a run cannot be re-run: release a newer commit on main
-instead (for a rollback, revert on main and release that).
+instead (for a rollback, revert on main and release that). **Only re-run a
+main `ci` run once #158 is merged**: before it, main's `deploy.yml`
+follows every completed main CI run and would deploy and publish.
 
 ### By hand (bootstrap, or when Actions is down)
 
@@ -268,20 +329,30 @@ kubectl --context default -n space-adventure rollout undo deploy/server
 curl -s https://game.stevenholder.info/version    # the previous build id
 ```
 
-A failed smoke does exactly this by itself. The next release supersedes
-it. Every server build ever deployed is in GHCR named by its subtree hash,
-so any older one can also be pinned by hand (Deploy, "By hand").
+The next release supersedes it. Every server build ever deployed is in
+GHCR named by its subtree hash, so any older one can also be pinned by
+hand (Deploy, "By hand").
 
 **Server and clients, through the release path**: release an older
-candidate. Its sha must still be on `main` (it is, unless history was
-rewritten) and its CI run must have unexpired artifacts (else
-`gh run rerun <ci run id>`, within 30 days; past that, revert on `main`
-and release the revert):
+candidate.
 
 ```sh
+gh run list --workflow ci --branch main --event push --status success --limit 30 \
+  --json databaseId,headSha,createdAt --jq '.[] | [.databaseId, .headSha, .createdAt] | @tsv'
+tools/release/resolve-candidate.sh <older ci run> <older sha>      # still eligible?
+gh run rerun <older ci run>     # ONLY if its exports expired, and ONLY after #158 is merged
 gh workflow run deploy.yml --ref main -f run_id=<older ci run> -f sha=<older sha> -f target=production
 # add -f rerelease=true if that sha was already released today
 ```
+
+The older sha must still be on `main` and not older than 66ccf37. Its
+exports expire after 14 days; `gh run rerun` rebuilds them from that same
+commit (and re-runs its tests) within 30 days of the run -- but before
+#158 is merged a completed main CI run triggers the old automatic deploy,
+so do not re-run one until then. Past 30 days, revert on `main` and
+release the revert. The tooling comes from the dispatch revision, so a
+candidate from before `tools/release/` existed works (proven with 25bb96f,
+QA-STATUS).
 
 The server rolls back to that build; the clients get a NEW pre-release
 whose Velopack version is higher (`1.0.<new run number>`) but whose
@@ -291,6 +362,56 @@ newest release, quit, swap, relaunch) and end up on the old code. Do not
 try to roll clients back by deleting the newer release: clients already
 on it stay there (Velopack never downgrades), and the download links
 (`/download/*`) follow the newest release carrying the assets.
+
+### What the cluster is running (inspect before recovering)
+
+```sh
+K="kubectl --context default -n space-adventure"
+$K rollout history deploy/server
+$K get rs -l app.kubernetes.io/name=server \
+  -o custom-columns='REV:.metadata.annotations.deployment\.kubernetes\.io/revision,IMAGE:.spec.template.spec.containers[0].image,READY:.status.readyReplicas'
+$K get deploy/server -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'   # what it is trying to run
+$K get pods -l app.kubernetes.io/name=server                                       # ErrImagePull? CrashLoopBackOff?
+curl -s https://game.stevenholder.info/version                                       # what players get
+```
+
+### (a) Rollout failed
+
+The deploy job's "Rollout — complete, or undo" step failed:
+`tools/release/rollout.sh` waited 180 s, the new pods never became ready
+(bad image tag, crash loop, failing probe), so it printed the revision
+history, the image per revision and the pod states, ran `rollout undo`
+on the deployment that failed, and waited for it. Its last line says
+which: `undo of deploy/<d> completed: serving <image> again`, or `undo …
+did NOT complete` (then (c)). Smoke did not run; nothing was released.
+The old pods keep serving throughout a stuck rolling update. If it was
+Alloy that failed, the server may already be on the new build with no
+release: either fix and dispatch again, or `rollout undo deploy/server`
+by hand to match the previous release.
+
+### (b) Smoke failed
+
+Rollout completed but `/version` was not the build (`smoke failed (serves
+'X', expected 'Y')`). `smoke.sh` ran `rollout undo deploy/server` and
+printed `rolled back: revision/image '<before>' -> '<after>'`. Nothing was
+released. Check the line: `<after>` should be the previous build's image.
+
+### (c) Undo did not complete
+
+`rollout.sh` or `smoke.sh` said the undo failed or did not finish (the
+revision it went back to is also broken, or the API proxy dropped).
+Inspect (above), pick the newest revision whose image is a known-good
+build, and pin it:
+
+```sh
+$K rollout undo deploy/server --to-revision=<good revision>
+$K rollout status deploy/server --timeout=180s
+curl -s https://game.stevenholder.info/version
+```
+
+If no listed revision is good, pin a GHCR build by hand (Deploy, "By
+hand"). From a laptop, `--context default` needs the tailnet; the CI
+identity cannot be borrowed.
 
 ## Postgres
 

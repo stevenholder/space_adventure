@@ -1655,3 +1655,95 @@ Pre-merge rehearsal (once this PR's own ci run, with the upload change,
 is green): `gh workflow run deploy.yml --ref ci/manual-release -f
 run_id=<that run> -f sha=<PR head sha> -f target=rehearsal`, and again
 with `-f fail_smoke=true`.
+
+### Review round on #158 (2026-12-20)
+
+Five points from the independent review of 5faf698; all local, no
+dispatch, no production.
+
+1. **Release behind the environment.** `release` now has `environment:
+   production` too: two approvals per release, and a re-run of `release`
+   alone asks again (RUNBOOK "Two approvals").
+2. **Stale retries.** `tools/release/check-not-superseded.sh <version>
+   [--live-build <id>]`: refuses if any release's nupkg assets carry a
+   Velopack version >= this run's, and with `--live-build`, if the public
+   `/version` (6 tries, 5 s timeouts) is not this candidate. Runs at the
+   start of `deploy` (before any write) and in `release` before packing and
+   again immediately before publishing (with `--live-build`).
+   `test_check_not_superseded.sh`, 13/13, including the reviewer's ordering:
+
+   ```
+   ok   N=100 deploy start: not superseded (1.0.99 < 1.0.100, numeric not string)
+   ok   N=100 release, before pack: not superseded
+   ok   N+1=101 deploy start: not superseded
+   ok   N+1=101 release, before publish: live is its build
+   ok   retry of N's deploy job: rejected, superseded by N+1
+   ok   retry of N's release job, before pack: rejected
+   ok   retry of N's release job, before publish: rejected
+   ok   re-run of N+1 after it published: rejected (>=)
+   ok   N+2=102, live is another build: rejected
+   ok   N+2=102, /version unreachable: rejected
+   ok   N+2=102, live is its build: passes
+   ok   draft/prerelease 1.0.103 supersedes 102
+   ok   bad version argument
+   ```
+
+   Against the real releases (read-only): `1.0.99` → `SUPERSEDED: superseded
+   by v2026.12.03-25bb96f (Velopack 1.0.99 >= this run's 1.0.99)`; `1.0.100`
+   → `not superseded`; `1.0.100 --live-build aaa4c49` → `live server is
+   aaa4c49`; `--live-build ced67a3` → `the live server is 'aaa4c49', not
+   this candidate's ced67a3`.
+3. **Tooling pinned to the dispatch revision.** Every job checks out
+   `github.sha` (tools, full history where needed) at the root and the
+   candidate into `candidate/`; image context, `deploy/prod` /
+   `deploy/manifests` and the build-id check come from `candidate/`.
+   New rule 9: candidate must contain 66ccf37 (2026-09-30: deploy/prod
+   with Alloy, Windows export since 7d8a5ef). Resolver suite 28/28 (adds
+   floor reject/accept and "candidate without tools/release accepted").
+   Rehearsal steps run locally with **25bb96f as `candidate/`** (a git
+   worktree; it has no `tools/release/`), tools from this branch, on a
+   throwaway `sa-rehearsal` (no host ports):
+
+   ```
+   candidate 25bb96fe236367e0dfba85d2e47b9dca55b769ce build aaa4c49; tools in candidate? ls: cannot access 'candidate/tools/release': No such file or directory
+   candidate tree check ok
+   rollout complete: postgres server
+   rollout complete: server
+   cluster serves: aaa4c49, expected: aaa4c49
+   smoke passed
+   ```
+4. **Guard by structure.** `check-triggers.py` parses `deploy.yml`: exact
+   job table, normalized `if:`, `needs`, `environment`, `permissions`,
+   secrets only in `deploy`, strict resolver + not-superseded before the
+   first production write, `--live-build` check before publish; marker
+   scan kept for other workflows, limits stated in the header and RUNBOOK.
+   `test_check_triggers.py` 26/26, new: ref half dropped, `||` for `&&`
+   (deploy and release), `${{ }}`-wrapped gate still passes, release
+   missing `needs: deploy`, release-rehearsal missing `rehearse`, release
+   without environment, an extra job, strict step moved after `docker
+   login`, not-superseded dropped, live-build check dropped.
+5. **Rollout failure vs smoke failure.** `tools/release/rollout.sh` (both
+   paths): on a failed `rollout status`, prints history, image per
+   revision, pod states, `rollout undo`, waits, reports. On the same
+   cluster, a candidate tag that does not exist:
+
+   ```
+   error: timed out waiting for the condition
+   ::error::rollout of deploy/server did not complete within 60s — undoing it
+   2          server-5cc57f48b9   space-adventure/server:aaa4c49          1        1
+   3          server-5fcb76fbcf   space-adventure/server:does-not-exist   <none>   1
+   server-5fcb76fbcf-prwxj   space-adventure/server:does-not-exist   Pending   false   ErrImagePull   0
+   deployment.apps/server rolled back
+   undo of deploy/server completed: serving space-adventure/server:aaa4c49 again
+   exit=1
+   cluster serves: aaa4c49, expected: aaa4c49      (smoke after the undo)
+   ```
+
+   And (c), two broken revisions in a row: `undo of deploy/server did NOT
+   complete within 30s — recover by hand`; the old pod kept serving;
+   `rollout undo --to-revision=4` (the aaa4c49 ReplicaSet) recovered it.
+   Cluster deleted, candidate worktree removed.
+
+actionlint 1.7.12 + shellcheck 0.12.0: clean. Guard on the new workflows:
+`OK — 3 workflows; deploy.yml matches its expected structure; no other
+workflow carries a known production marker`.

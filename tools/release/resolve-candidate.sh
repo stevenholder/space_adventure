@@ -24,6 +24,14 @@
 #   7. the sha is main, or an ancestor of main
 #   8. artifacts client-linux and client-windows exist for that run and
 #      that sha, and have not expired
+#   9. the sha contains the oldest revision this release path supports,
+#      66ccf37 (2026-09-30): its deploy/prod carries Alloy (the deploy job
+#      waits on deploy/alloy) and its ci.yml exports Windows (7d8a5ef).
+#      Older builds: revert on main and release that (RUNBOOK "Roll back").
+#
+# The release TOOLING (this script, smoke, pack...) always comes from the
+# dispatch revision, never from the candidate, so a candidate that predates
+# tools/release/ is fine.
 #
 # Read-only: gh api GETs and a `git fetch` of main. Usable locally (gh
 # logged in, run from a clone) and in the workflow (GH_TOKEN set).
@@ -104,6 +112,10 @@ missing=()
 if [ ${#missing[@]} -gt 0 ]; then
   die "rule 8: run $RUN_ID has no unexpired ${missing[*]} artifact (CI exports expire: 14 days for main pushes, 3 for pull requests). Re-run CI for this commit to rebuild verified artifacts: \`gh run rerun $RUN_ID\` (possible within 30 days of the run; see docs/RUNBOOK.md \"Expired artifacts\"), then dispatch again with the same run id and sha"
 fi
+
+MIN_REV=${RELEASE_MIN_REV:-66ccf37b1b936a9e83989bfdaf9688041d57d266}
+git merge-base --is-ancestor "$MIN_REV" "$SHA" 2>/dev/null \
+  || die "rule 9: $SHA predates ${MIN_REV:0:7}, the oldest revision this release path supports (docs/RUNBOOK.md \"Roll back\": revert on main and release that)"
 
 BUILD_ID=$(git rev-parse --short "$SHA:server")
 SUBJECT=$(git log -1 --format=%s "$SHA")

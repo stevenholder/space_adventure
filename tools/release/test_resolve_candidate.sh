@@ -19,7 +19,9 @@ git init -q -b main "$T/work"
 cd "$T/work"
 git config user.email t@example.invalid
 git config user.name t
-mkdir server && echo one >server/a && git add -A && git commit -qm "first"
+mkdir server && echo zero >server/a && git add -A && git commit -qm "zero: before the supported floor"
+ANCIENT=$(git rev-parse HEAD)
+echo one >server/a && git commit -qam "first"
 OLD=$(git rev-parse HEAD)
 echo two >server/a && git commit -qam "second: the candidate"
 MAIN=$(git rev-parse HEAD)
@@ -41,7 +43,8 @@ case "$2" in
 esac
 EOF
 chmod +x "$T/bin/gh"
-export PATH="$T/bin:$PATH" REPO=o/r GITHUB_OUTPUT="" GITHUB_ACTIONS=""
+# The floor (rule 9) is OLD here; ANCIENT is before it.
+export PATH="$T/bin:$PATH" REPO=o/r GITHUB_OUTPUT="" GITHUB_ACTIONS="" RELEASE_MIN_REV="$OLD"
 
 run_row() { # sha [event] [branch] [conclusion]
   printf 'o/r\to/r\t.github/workflows/ci.yml\tci\t%s\t%s\tcompleted\t%s\t%s\t2\thttps://x/runs/7' \
@@ -112,6 +115,15 @@ FAKE_RUN=$(run_row "$SIDE") FAKE_ARTS=$(arts_for "$SIDE" false) \
   expect "push run with --rehearsal, sha not on main -> rule 7" reject "rule 7" "$SIDE" --rehearsal
 FAKE_RUN=$(run_row "$MAIN") FAKE_ARTS=$(arts_for "$MAIN" false) \
   expect "strict accept emits rehearsal_only=false" accept "rehearsal_only=false" "$MAIN"
+FAKE_RUN=$(run_row "$ANCIENT") FAKE_ARTS=$(arts_for "$ANCIENT" false) \
+  expect "candidate older than the supported floor -> rule 9" reject "rule 9" "$ANCIENT"
+FAKE_RUN=$(run_row "$OLD") FAKE_ARTS=$(arts_for "$OLD" false) \
+  expect "candidate AT the floor -> accepted" accept "sha=$OLD" "$OLD"
+# The tooling runs from the dispatch revision: a candidate that has no
+# tools/release/ at all (every commit here; main before #158) is eligible.
+[ -z "$(git ls-tree "$MAIN" tools)" ] || { echo "FAIL fixture: candidate unexpectedly has tools/"; fails=$((fails + 1)); }
+FAKE_RUN=$(run_row "$MAIN") FAKE_ARTS=$(arts_for "$MAIN" false) \
+  expect "candidate without tools/release (pre-#158) -> accepted" accept "build_id=" "$MAIN"
 
 if [ $fails -ne 0 ]; then echo "resolve-candidate: $fails case(s) failed"; exit 1; fi
 echo "resolve-candidate: all cases pass"

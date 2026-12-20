@@ -1,20 +1,36 @@
 #!/usr/bin/env python3
 """Guard (#152): only a manual dispatch can reach production or publish.
 
-Fails (exit 1, one line per violation) unless, across .github/workflows/:
+Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
 
-  1. deploy.yml's `on:` is exactly `workflow_dispatch` (no push, merge,
-     workflow_run, release, tag, schedule or workflow_call path).
-  2. No other workflow contains a production marker: the tailnet secrets
-     (TS_OAUTH_*), the tailscale action, `kubectl apply -k deploy/prod`,
-     `gh release create`, a releases API write, or a registry push.
-  3. Inside deploy.yml, every job holding a production marker or a write
-     permission (contents/packages: write) or a non-default secret is gated
-     by `if:` on the production target AND on refs/heads/main.
-  4. The production deploy job runs in the `production` environment, and
-     re-runs tools/release/resolve-candidate.sh STRICT (no --rehearsal)
-     in a step before the first one that touches production.
-  5. No job gated on production passes --rehearsal to the resolver.
+  * `on:` is exactly workflow_dispatch; top-level `permissions: {}`.
+  * The job set is exactly EXPECTED below; an unknown job fails until it
+    is added to the table (and reviewed).
+  * Per job: the normalized `if:` expression equals the expected one
+    (production jobs: inputs.target == 'production' && github.ref ==
+    'refs/heads/main'; rehearsal jobs: inputs.target == 'rehearsal'),
+    `needs` is exactly the expected set, `environment` is exactly the
+    expected name (production on BOTH deploy and release), and
+    `permissions` is exactly the expected map (rehearsal jobs read-only).
+  * Only the deploy job references a secret other than GITHUB_TOKEN.
+  * Ordered steps: in deploy, the strict resolver re-check and the
+    not-superseded check run before the first production write (registry
+    login/push, tailnet, kubectl apply); in release, the not-superseded
+    check with --live-build runs before the publish step. No production
+    job passes --rehearsal to the resolver.
+
+Layer 2 -- every OTHER workflow, by marker scan: it fails on the known
+production markers (TS_OAUTH_* secrets, the tailscale action, deploy/prod
+or `kubectl apply -k`, `gh release create/upload/edit`, releases API
+writes, a registry push).
+
+LIMITS, plainly: layer 2 recognises known markers only. It cannot prove
+that an arbitrary new script, action or API call in another workflow does
+not reach production. The real boundary is the `production` environment:
+once TS_OAUTH_* exist only as environment secrets (not repository
+secrets) and the environment allows only `main` with required reviewers,
+nothing outside an approved deploy job can join the tailnet. See
+docs/RUNBOOK.md "Protect the production environment".
 
   tools/release/check-triggers.py [workflows-dir]   (default .github/workflows)
 """
@@ -24,6 +40,22 @@ import sys
 
 import yaml
 
+PROD_IF = "inputs.target == 'production' && github.ref == 'refs/heads/main'"
+REH_IF = "inputs.target == 'rehearsal'"
+
+# job: (if, needs, environment, permissions)
+EXPECTED = {
+    "prepare": (None, set(), None, {"contents": "read", "actions": "read"}),
+    "deploy": (PROD_IF, {"prepare"}, "production",
+               {"contents": "read", "packages": "write", "actions": "read"}),
+    "release": (PROD_IF, {"prepare", "deploy"}, "production",
+                {"contents": "write", "actions": "read"}),
+    "rehearse": (REH_IF, {"prepare"}, None, {"contents": "read"}),
+    "release-rehearsal": (REH_IF, {"prepare", "rehearse"}, None,
+                          {"contents": "read", "actions": "read"}),
+}
+SECRET_JOBS = {"deploy"}
+
 MARKERS = [
     (re.compile(r"TS_OAUTH_"), "tailnet secret TS_OAUTH_*"),
     (re.compile(r"tailscale/github-action"), "tailscale action"),
@@ -32,9 +64,13 @@ MARKERS = [
     (re.compile(r"repos/[^\s]*/releases(?!/generate-notes)[^\s]*\s[^\n]*(-X\s*(POST|PATCH|PUT)|--method\s+(POST|PATCH|PUT))"), "releases API write"),
     (re.compile(r"docker\s+push|push:\s*true"), "registry push"),
 ]
-STRICT = re.compile(r"resolve-candidate\.sh(?!\s+--rehearsal)\s")
-LAX = re.compile(r"resolve-candidate\.sh\s+--rehearsal")
 SECRET = re.compile(r"secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]+")
+STRICT = re.compile(r"tools/release/resolve-candidate\.sh\s+\"\$RUN_ID\"\s+\"\$SHA\"")
+LAX = re.compile(r"resolve-candidate\.sh\s+--rehearsal")
+NOT_SUPERSEDED = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"(\s|$)")
+LIVE_CHECK = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"\s+--live-build\s+\"\$BUILD\"")
+PROD_WRITE = re.compile(r"docker/login-action|docker\s+push|tailscale|kubectl\s+apply")
+PUBLISH = re.compile(r"gh\s+release\s+create")
 
 
 def on_block(doc):
@@ -43,7 +79,7 @@ def on_block(doc):
 
 
 def flatten(obj):
-    """Every key and string value of a job, one per line, as written."""
+    """Every key and string value, one per line, as written."""
     if isinstance(obj, dict):
         return "\n".join(f"{k}\n{flatten(v)}" for k, v in obj.items())
     if isinstance(obj, list):
@@ -53,6 +89,89 @@ def flatten(obj):
 
 def markers(text):
     return [name for rx, name in MARKERS if rx.search(text)]
+
+
+def norm_if(v):
+    if v is None:
+        return None
+    s = str(v).strip()
+    m = re.fullmatch(r"\$\{\{(.*)\}\}", s, re.S)
+    if m:
+        s = m.group(1)
+    s = s.replace('"', "'")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def as_set(v):
+    if v is None:
+        return set()
+    return {v} if isinstance(v, str) else set(v)
+
+
+def env_name(v):
+    return v.get("name") if isinstance(v, dict) else v
+
+
+def first(steps, rx, exclude=None):
+    for i, s in enumerate(steps):
+        if rx.search(s) and not (exclude and exclude.search(s)):
+            return i
+    return None
+
+
+def check_deploy(f, doc, errors):
+    err = lambda m: errors.append(f"{f}: {m}")
+    on = on_block(doc)
+    if not (on == "workflow_dispatch" or on == ["workflow_dispatch"] or
+            (isinstance(on, dict) and set(on) == {"workflow_dispatch"})):
+        keys = sorted(on) if isinstance(on, (dict, list)) else on
+        err(f"on: must be exactly workflow_dispatch, found {keys}")
+    if doc.get("permissions") != {}:
+        err(f"top-level permissions must be {{}} (each job declares its own), found {doc.get('permissions')!r}")
+    jobs = doc.get("jobs") or {}
+    for name in sorted(set(jobs) - set(EXPECTED)):
+        err(f"unexpected job {name}: add it to EXPECTED in tools/release/check-triggers.py (and get it reviewed)")
+    for name in sorted(set(EXPECTED) - set(jobs)):
+        err(f"missing job {name}")
+    for name, (want_if, want_needs, want_env, want_perms) in EXPECTED.items():
+        job = jobs.get(name)
+        if not isinstance(job, dict):
+            continue
+        got_if = norm_if(job.get("if"))
+        if got_if != want_if:
+            err(f"job {name}: if: must be {want_if!r}, found {got_if!r}")
+        if as_set(job.get("needs")) != want_needs:
+            err(f"job {name}: needs must be {sorted(want_needs)}, found {sorted(as_set(job.get('needs')))}")
+        if env_name(job.get("environment")) != want_env:
+            err(f"job {name}: environment must be {want_env!r}, found {env_name(job.get('environment'))!r}")
+        if job.get("permissions") != want_perms:
+            err(f"job {name}: permissions must be {want_perms}, found {job.get('permissions')}")
+        text = flatten(job)
+        secrets = SECRET.findall(text)
+        if secrets and name not in SECRET_JOBS:
+            err(f"job {name}: references {sorted(set(secrets))}; only {sorted(SECRET_JOBS)} may")
+        if want_if == PROD_IF and LAX.search(text):
+            err(f"job {name}: is a production job but runs the resolver with --rehearsal")
+        if want_if == REH_IF:
+            for m in markers(text):
+                err(f"job {name}: rehearsal job contains {m}")
+        steps = [flatten(s) for s in job.get("steps") or []]
+        if name == "deploy":
+            w = first(steps, PROD_WRITE)
+            w = len(steps) if w is None else w
+            s = first(steps, STRICT, LAX)
+            n = first(steps, NOT_SUPERSEDED)
+            if s is None or s > w:
+                err("job deploy: lacks a strict resolve-candidate.sh re-check before its first production write")
+            if n is None or n > w:
+                err("job deploy: lacks check-not-superseded.sh before its first production write")
+        if name == "release":
+            p = first(steps, PUBLISH)
+            c = first(steps, LIVE_CHECK)
+            if p is None:
+                err("job release: no publish step")
+            elif c is None or c > p:
+                err("job release: lacks check-not-superseded.sh --live-build before the publish step")
 
 
 def main(root):
@@ -66,41 +185,7 @@ def main(root):
         text = f.read_text()
         doc = yaml.safe_load(text) or {}
         if f == deploy:
-            on = on_block(doc)
-            ok = on == "workflow_dispatch" or on == ["workflow_dispatch"] or (
-                isinstance(on, dict) and set(on) == {"workflow_dispatch"})
-            if not ok:
-                keys = sorted(on) if isinstance(on, (dict, list)) else on
-                errors.append(f"{f}: on: must be exactly workflow_dispatch, found {keys}")
-            for name, job in (doc.get("jobs") or {}).items():
-                jtext = flatten(job)
-                perms = job.get("permissions")
-                writes = isinstance(perms, dict) and any(
-                    v == "write" for v in perms.values()) or perms == "write-all"
-                hits = markers(jtext)
-                secrets = SECRET.findall(jtext)
-                if not (hits or writes or secrets):
-                    continue
-                gate = str(job.get("if", ""))
-                if "production" in gate and LAX.search(jtext):
-                    errors.append(f"{f}: job {name} is gated on production but runs the resolver with --rehearsal")
-                if "production" not in gate or "refs/heads/main" not in gate:
-                    why = ", ".join(hits + (["write permission"] if writes else []) + secrets)
-                    errors.append(f"{f}: job {name} ({why}) is not gated by if: target == production && github.ref == refs/heads/main")
-                if any("TS_OAUTH" in s for s in secrets) or "kubectl apply -k deploy/prod" in hits:
-                    env = job.get("environment")
-                    env = env.get("name") if isinstance(env, dict) else env
-                    if env != "production":
-                        errors.append(f"{f}: job {name} deploys production outside environment: production")
-                    steps = [flatten(s) for s in job.get("steps") or []]
-                    first_prod = next((i for i, t in enumerate(steps) if markers(t) or SECRET.search(t)), len(steps))
-                    strict = next((i for i, t in enumerate(steps) if STRICT.search(t) and not LAX.search(t)), None)
-                    if strict is None or strict > first_prod:
-                        errors.append(f"{f}: job {name} lacks a strict resolve-candidate.sh re-check before its first production step")
-            # The top-level permissions must not grant writes to every job.
-            perms = doc.get("permissions")
-            if perms == "write-all" or (isinstance(perms, dict) and "write" in perms.values()):
-                errors.append(f"{f}: top-level permissions grant write to every job (rehearsal included)")
+            check_deploy(f, doc, errors)
         else:
             for m in markers(text):
                 errors.append(f"{f}: contains {m} — only deploy.yml (workflow_dispatch) may reach production or publish")
@@ -108,7 +193,8 @@ def main(root):
         print(f"check-triggers: {e}")
     if errors:
         return 1
-    print(f"check-triggers: OK — {len(files)} workflows; production and publishing reachable only by workflow_dispatch of deploy.yml")
+    print(f"check-triggers: OK — {len(files)} workflows; deploy.yml matches its expected structure; "
+          "no other workflow carries a known production marker")
     return 0
 
 

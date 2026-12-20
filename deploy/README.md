@@ -44,9 +44,11 @@ Files:
 - `prod/` — the real cluster (the pandas). Applied only by a production
   release: a manual `workflow_dispatch` of `.github/workflows/deploy.yml`
   from `main`. Merging to `main` deploys nothing (#152); RUNBOOK
-  "Deploy and release". The same workflow's `rehearsal` target runs the
-  kind manifests here (`manifests/`) in a throwaway cluster inside the
-  runner.
+  "Deploy and release". The release applies the CANDIDATE's copy of
+  `prod/` (checked out into `candidate/`), while the release tooling comes
+  from the dispatch revision. The same workflow's `rehearsal` target runs
+  the candidate's kind manifests (`manifests/`) in a throwaway cluster
+  inside the runner.
 - `.logs/` — port-forward logs (created by `make up`, removed by `make down`;
   not committed)
 
