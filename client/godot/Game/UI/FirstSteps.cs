@@ -200,7 +200,7 @@ namespace SpaceAdventure.Game.UI
             return (stage, step) switch
             {
                 (0, 0) => $"[ {Key("interact")} ]   Pull scrap",
-                (0, 1) => $"[ {Key("bags")} ]   Backpack  /  Craft",
+                (0, 1) => $"[ {Key("bags")} ]   Backpack",
                 (0, 2) => $"[ {Key("interact")} ]   Gather",
                 (0, 3) or (1, 2) => $"[ {journalKey} ]   Journal",
                 (0, 4) => $"[ {Key("interact")} ]   Shop at Vex",
@@ -259,7 +259,11 @@ namespace SpaceAdventure.Game.UI
                     card._summary.Text.Contains(first[0].Steps[4].Text));
                 card.Set(first, true, "J");
                 check("FIRST STEPS hidden for modal", !card.Visible);
-                for (int i = 0; i < 3; i++)
+                first[0].Steps[0] = new FirstStepsRules.Step(first[0].Steps[0].Text, true);
+                card.Set(first, false, "J");
+                check("FIRST STEPS backpack hint covers crafting and equipping",
+                    card._key.Text == $"[ {Binds.Name(Binds.Of("bags"))} ]   Backpack");
+                for (int i = 1; i < 3; i++)
                     first[0].Steps[i] = new FirstStepsRules.Step(first[0].Steps[i].Text, true);
                 card.Set(first, false, "PageDown");
                 check("FIRST STEPS restored current action and long key",
