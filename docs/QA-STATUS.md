@@ -2897,6 +2897,15 @@ finished (see "Not done").
   - refusal words for every code;
   - t34/t37 made deterministic (8× parallel each PASS).
 
+**Follow-up #172 · First purchase study.** [Route accounting, nominal waits and
+normal-speed capture notes](visual/FIRST_SALE.md) compare the standard mission
+with a forge sale on f3ac120. No reward, gameplay or tutorial changes.
+On a fresh seed 1337 starter, node test/playtest/first-sale.mjs passed both
+live and just-depleted wreck models. The latter is a modeled shared-world wait.
+The server's TestSellAt and TestCarryThresholds passed via go test -count=1
+./internal/sim with a name filter. Manual menu and onboarding evidence
+remain under #166.
+
 **Played (real time, a new account, no SA_START)**
 - spawn → 10 scrap 1:50 → crude drill 1:55 → First Scrap paid 5:31 → Scout
   gloves worn 5:48 (stage 2) → forge chain and a crafted Pocket Pulser ~17:20.
