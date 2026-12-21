@@ -295,7 +295,7 @@ namespace SpaceAdventure.Game
         /// (the horizon is ~23 m, so anything worth photographing has to be
         /// closed to arm's reach first). Sidesteps and jumps when wedged.
         /// </summary>
-        private async Task ApproachTo(Vector3 goal, float closeTo)
+        private async Task ApproachTo(Vector3 goal, float closeTo, System.Func<Task> observe = null)
         {
             double deadline = Clock.Now + 150;
             _rigWalk = true;
@@ -304,6 +304,7 @@ namespace SpaceAdventure.Game
             double detourUntil = 0;
             while (Clock.Now < deadline)
             {
+                if (observe != null) await observe();
                 Vector3 eyeNow = Eye;
                 Vector3 to = goal - eyeNow;
                 if (to.Length() <= closeTo) break;
