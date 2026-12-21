@@ -160,7 +160,11 @@ namespace SpaceAdventure.Game
                 if (line == "" || line.StartsWith("#")) continue;
                 GD.Print($"pt: [{Clock.Now - _ptStart:0.0}s] > {line}");
                 try { if (!await PtStep(line)) break; }
-                catch (Exception e) { GD.Print($"pt: step failed: {e.Message}"); }
+                catch (Exception e)
+                {
+                    GD.Print($"pt: step failed: {e.Message}");
+                    if (Flag("-traceRoute")) { GetTree().Quit(1); return; }
+                }
             }
             GD.Print($"pt: done at {Clock.Now - _ptStart:0.0}s");
             GetTree().Quit(0);
@@ -244,7 +248,7 @@ namespace SpaceAdventure.Game
                     await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
                     string path = System.IO.Path.Combine(_ptDir, a[1] + ".png");
                     Image img = GetViewport().GetTexture().GetImage();
-                    GD.Print($"pt: shot {path} {img.SavePng(path)} t={Clock.Now - _ptStart:0.0}s {PtState()}");
+                    GD.Print($"pt: shot {System.IO.Path.GetFileName(path)} {img.SavePng(path)} t={Clock.Now - _ptStart:0.0}s {PtState()}");
                     break;
                 }
                 case "state": GD.Print($"pt: state {PtState()}"); break;
@@ -254,14 +258,59 @@ namespace SpaceAdventure.Game
                 case "face":
                 case "goto":
                 {
+                    bool trace = a[0] == "goto" && Flag("-traceRoute");
                     EntityView v = null;
+                    if (trace && a[1] == "node:wreck")
+                    {
+                        var local = Nearest(x => x.Type == EntityType.Node && x.Label.Contains("wreck"));
+                        if (local != null)
+                        {
+                            GD.Print($"pt: nearest wreck id={local.Id} left={local.Health} distance={Eye.DistanceTo(local.Root.GlobalPosition):F1}m");
+                            if (Flag("-waitLocalWreck") && Eye.DistanceTo(local.Root.GlobalPosition) < 40)
+                            {
+                                double deadline = Clock.Now + 130;
+                                while (local.Health <= 0 && Clock.Now < deadline) await Wait(0.5);
+                                if (local.Health <= 0)
+                                {
+                                    await PtStep("shot wreck_wait_timeout");
+                                    throw new TimeoutException("nearest wreck did not replenish");
+                                }
+                                v = local;
+                            }
+                        }
+                    }
                     for (double t = Clock.Now + 6; v == null && Clock.Now < t;) { v = PtFind(a[1]); if (v == null) await Wait(0.25); }
-                    if (v == null) { GD.Print($"pt: no {a[1]} in view"); break; }
+                    if (v == null)
+                    {
+                        if (trace) { await PtStep("shot missing_target"); throw new TimeoutException($"no live {a[1]} after 6s"); }
+                        GD.Print($"pt: no {a[1]} in view"); break;
+                    }
                     Vector3 goal = v.Root.GlobalPosition;
                     if (a[0] == "goto")
                     {
                         float want = a.Length > 2 ? F(a[2]) : 2.6f;
-                        await ApproachTo(goal, want);
+                        if (trace)
+                        {
+                            var last = Eye;
+                            double sample = Clock.Now;
+                            bool captured = false;
+                            GD.Print($"pt: goto id={v.Id} goal={goal} left={v.Health} eye={Eye} distance={Eye.DistanceTo(goal):F1}m");
+                            await ApproachTo(goal, want, async () =>
+                            {
+                                if (Clock.Now - sample < 5) return;
+                                float moved = Eye.DistanceTo(last);
+                                GD.Print($"pt: route t={Clock.Now - _ptStart:F1} id={v.Id} left={v.Health} eye={Eye} moved={moved:F1}m distance={Eye.DistanceTo(goal):F1}m");
+                                if (!captured && moved < 1) { captured = true; await PtStep("shot route_stall"); }
+                                sample = Clock.Now;
+                                last = Eye;
+                            });
+                            if (Eye.DistanceTo(goal) > want + 0.8f)
+                            {
+                                await PtStep("shot route_timeout");
+                                throw new TimeoutException($"goto {a[1]} outside reach after approach");
+                            }
+                        }
+                        else await ApproachTo(goal, want);
                         await Wait(0.7);
                         // The sprint slides on past the stop: step back out to the reach a hand would use.
                         for (int k = 0; k < 20 && Eye.DistanceTo(v.Root.GlobalPosition) < want - 0.3f; k++)

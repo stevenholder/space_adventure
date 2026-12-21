@@ -2613,6 +2613,15 @@ once; its `reload()` now waits out `reload_time`) and t37 (a camp hit
 downed the player; green on rerun); the second failed t34 (0 hits, its
 target is `hostiles()[0]` in spawn order; green 2/2 on rerun). Both
 flaked before Phase 32 code touched their path, as far as the logs show.
+## Trace and bound the automated wreck approach (#173)
+
+Reproduced at f3ac120 on Godot 4.7.2, 1280×720 software rendering, seed 1337. Use two fresh local SQLite servers, no grants or time scaling. Follow test/playtest/README.txt for character setup, then run `TRACE_ROUTE=live TMO=760 bash test/playtest/run.sh test/playtest/stage1.pt stage1`. Repeat with `TRACE_ROUTE=local` on the second server. Keep the same character for a follow-up script containing state, shot rejoin and quit on separate lines. The default driver remains unchanged when tracing is off.
+
+- Live selection at 206.3 s skipped empty pad wreck 1048621 (13.8 m). It selected 1048588 with 10 units at (-95.4, -19.7, -136.3), 237.2 m away. The driver reached 4.3 m and advanced only 0.1 m over the last five seconds. [Stall frame](visual-review/173/route_stall.webp) shows a station panel and a wall. The 150 s approach guard failed goto at 356.6 s script time, about 380 s wall time including startup. A 360 s external cutoff masks this. The trace demonstrates a driver obstruction. Player access remains unconfirmed.
+- Waiting for the local wreck (130 s cap) allowed gathering again at 224.4 s. Turned in ten scrap for 180 cr, sold four iron for 12 cr and bought gloves for 120 cr. [Finished](visual-review/173/s1_05_done.webp) at 335.3 s script time, about 359 s wall time from log timestamps. Rejoin retained gloves and drill equipped, 72 cr, 16 iron and 10 carbon.
+
+Keep live as a diagnostic and local as the predictable assisted route. Neither measures #166.
+
 ## Playtest of the loop (2026-12-20)
 
 One playtester played the whole Phases 29–33 loop through the real Godot client at 1920×1080, the way a new player would. A script driver (`-playtest <file>`, `client/godot/Game/Boot.Playtest.cs`) pressed the same keys a player presses and took a screenshot at each step. The server was this tree's build on `:18360`, SQLite, `SA_GUESTS=1`, `SA_TIME_SCALE=0.1`.
