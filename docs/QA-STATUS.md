@@ -2246,6 +2246,19 @@ Shots are 1920×1080 in `/tmp/sa-gaps/`. Contact sheets: `sheet.png` (doll befor
 - `-selftest`: OVERALL: PASS (239). One of three runs segfaulted at exit after printing PASS (leak finalizers on shutdown).
 - Harness on fresh SQLite servers (18200–18219): every `test/t*.mjs` (36 tests) green. t24 ×5 all PASS (22).
 
+## Compare normal-speed starter salvage channels (#171)
+
+Run `bash test/salvage-ab.sh` on Linux with Go and Node 22+. A temporary Go overlay builds one binary for both fresh guest servers (seed 1337, normal time). Only the trial changes bare-hand wreck gathering within 20 m in XZ of the north pole. A second client cancels before the timed approach and checks shared depletion and respawn.
+
+| Seconds from approach | First scrap | Ten | In channels | Equipped | Respawn after depletion check |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 9 s control | 11.79 | 98.04 | 89.66 | 106.81 | 119.24 |
+| 3 s trial | 5.79 | 38.19 | 29.85 | 46.85 | 119.39 |
+
+One paired run on f3ac120. Neither waited for stock on the first trip. Both spent about 2.17 s approaching and 6.2 s between pulls and handling replies. Each earned ten single scrap yields and 150 salvage XP. Both equipped the drill and produced two iron ore in a 4.5 s channel. Inventory counts were checked. Carry limits and other node types beyond iron were not separately exercised.
+
+Recommend testing 3 s with players before changing defaults. A quicker first drill empties shared stock a minute sooner and leaves the same two-minute recovery. It does not remove the second trip. A once-per-character benefit would require a durable eligibility rule and an approval for progression changes. No production changes.
+
 ## Phase 33: production chain (2026-12-20)
 
 Built in one worktree with no commits. Every default below is open to review (ROADMAP "Phase 33").
