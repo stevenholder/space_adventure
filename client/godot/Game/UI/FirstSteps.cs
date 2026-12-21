@@ -150,30 +150,39 @@ namespace SpaceAdventure.Game.UI
     public sealed class FirstStepsView
     {
         private readonly PanelContainer _panel;
-        private readonly Label _title;
-        private readonly List<Label> _lines = new List<Label>();
-        private readonly Label _foot;
+        private readonly Label _title, _action, _key, _summary, _foot;
         private string _last = "";
 
         public FirstStepsView(Control root)
         {
             _panel = Styles.Panel(Styles.SkewNone);
             _panel.MouseFilter = Control.MouseFilterEnum.Ignore;
-            Styles.Pin(_panel, Control.LayoutPreset.TopRight, 16, 84, 440);
+            Styles.Pin(_panel, Control.LayoutPreset.TopRight, 16, 84, 372);
             var body = Styles.Body(_panel);
-            body.AddThemeConstantOverride("separation", 2);
-            _title = Styles.Display_("FIRST STEPS", 14, Styles.Amber);
-            body.AddChild(_title);
-            for (int i = 0; i < 6; i++)
+            body.AddThemeConstantOverride("separation", 5);
+
+            Label Line(int size, Color color, bool display = true)
             {
-                var l = Styles.Display_("", 13, Styles.Cream);
-                l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-                body.AddChild(l);
-                _lines.Add(l);
+                var label = Styles.Display_("", size, color);
+                if (!display) label.RemoveThemeFontOverride("font");
+                // Seed the content width before the first container pass. Otherwise
+                // wrapping at zero width can leave the initial panel thousands of pixels tall.
+                label.Size = new Vector2(344, 0);
+                label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                body.AddChild(label);
+                return label;
             }
-            _foot = Styles.Display_("", 11, Styles.Dust);
-            _foot.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            body.AddChild(_foot);
+
+            _title = Line(15, Styles.Amber);
+            _action = Line(18, Styles.Cream, false);
+            _key = Line(16, Styles.Ink);
+            _key.HorizontalAlignment = HorizontalAlignment.Center;
+            _key.AddThemeStyleboxOverride("normal", new StyleBoxFlat {
+                BgColor = Styles.Amber, ContentMarginTop = 2, ContentMarginBottom = 2
+            });
+            _summary = Line(14, Styles.Cream);
+            _foot = Line(13, Styles.Dust);
+            _panel.MinimumSizeChanged += () => _panel.Size = new Vector2(372, 0);
             _panel.Visible = false;
             root.AddChild(_panel);
         }
@@ -183,7 +192,24 @@ namespace SpaceAdventure.Game.UI
         /// <summary>The stage and line shown (the playtest log reads it).</summary>
         public string Shown { get; private set; } = "";
 
-        /// <summary>Redraws when the path changed; hidden when all is done or `hide`.</summary>
+        // Optional hint for the current objective only. The steps retain
+        // their own full instructions, including context-specific controls.
+        private static string KeyHint(int stage, int step, string journalKey)
+        {
+            string Key(string id) => Binds.Name(Binds.Of(id));
+            return (stage, step) switch
+            {
+                (0, 0) => $"[ {Key("interact")} ]   Pull scrap",
+                (0, 1) => $"[ {Key("bags")} ]   Backpack  /  Craft",
+                (0, 2) => $"[ {Key("interact")} ]   Gather",
+                (0, 3) or (1, 2) => $"[ {journalKey} ]   Journal",
+                (0, 4) => $"[ {Key("interact")} ]   Shop at Vex",
+                (2, 2) => $"Hold [ {Key("interact")} ]   Rover cargo",
+                (3, 2) => $"[ {Key("party")} ]   Party",
+                _ => ""
+            };
+        }
+
         public void Set(List<FirstStepsRules.Stage> stages, bool hide, string journalKey)
         {
             int si = FirstStepsRules.CurrentStage(stages);
@@ -192,26 +218,57 @@ namespace SpaceAdventure.Game.UI
             if (!_panel.Visible) return;
             var steps = stages[si].Steps;
             int cur = FirstStepsRules.Current(steps);
-            string sig = si + ":" + cur + string.Join("|", steps.ConvertAll(s => s.Text + s.Done));
+            string hint = KeyHint(si, cur, journalKey);
+            string giveUp = Binds.Name(Binds.Of("execute"));
+            string sig = $"{si}:{cur}:{hint}:{journalKey}:{giveUp}:" + string.Join("|", steps.ConvertAll(s => s.Text + s.Done));
             if (sig == _last) return;
             _last = sig;
-            Shown = $"{stages[si].Title} / {(cur >= 0 ? steps[cur].Text : "")}";
-            _title.Text = "FIRST STEPS  ·  " + stages[si].Title;
-            for (int i = 0; i < _lines.Count; i++)
+            Shown = $"{stages[si].Title} / {steps[cur].Text}";
+            _title.Text = $"FIRST STEPS   /   {stages[si].Title}   /   {cur + 1} of {steps.Count}";
+            _action.Text = steps[cur].Text;
+            _key.Visible = hint.Length > 0;
+            _key.Text = hint;
+
+            var other = new List<string>();
+            for (int i = 0; i < steps.Count; i++)
             {
-                _lines[i].Visible = i < steps.Count;
-                if (i >= steps.Count) continue;
-                bool done = steps[i].Done;
-                _lines[i].Text = (done ? "+  " : i == cur ? ">  " : "    ") + steps[i].Text;
-                _lines[i].AddThemeColorOverride("font_color", done ? Styles.Dust : i == cur ? Styles.Cream : new Color(Styles.Dust, 0.7f));
+                if (i == cur) continue;
+                other.Add((steps[i].Done ? "+  " : $"{i + 1}.  ") + steps[i].Text);
             }
+            _summary.Text = string.Join("\n", other);
             _foot.Text = si switch
             {
-                0 => $"Credits: {journalKey} beside Quartermaster Vex for paid work (10 scrap = 180 CR, repeatable), or sell to him",
-                1 => "Downed? Hold G to give up: you keep what you wear, your bag drops where you fell",
-                2 => "Over weight? Load a rover's hold or a chest: what is in a hold weighs nothing on you",
-                _ => "The outpost and camp are contested: other players can hurt you there, and your bag drops if you die",
+                0 => $"{journalKey} at Vex for paid work (10 scrap = 180 CR), or sell to him",
+                1 => $"Downed? Hold {giveUp} to give up. Worn gear stays, your bag drops.",
+                2 => "Over weight? Load the rover or a chest to lighten your bag.",
+                _ => "Contested ground: other players can hurt you here. Your bag drops on death."
             };
+        }
+
+        internal static void SelfCheck(Action<string, bool> check)
+        {
+            var root = new Control();
+            try
+            {
+                var card = new FirstStepsView(root);
+                var first = FirstStepsRules.Compute(new LoopState(), id => Binds.Name(Binds.Of(id)));
+                card.Set(first, false, "J");
+                check("FIRST STEPS active action and bound key",
+                    card.Visible && card._action.Text == first[0].Steps[0].Text &&
+                    card._key.Text.Contains(Binds.Name(Binds.Of("interact"))) &&
+                    card._summary.Text.Contains(first[0].Steps[4].Text));
+                card.Set(first, true, "J");
+                check("FIRST STEPS hidden for modal", !card.Visible);
+                for (int i = 0; i < 3; i++)
+                    first[0].Steps[i] = new FirstStepsRules.Step(first[0].Steps[i].Text, true);
+                card.Set(first, false, "PageDown");
+                check("FIRST STEPS restored current action and long key",
+                    card.Visible && card._key.Text.Contains("PageDown") &&
+                    card._action.Text == first[0].Steps[3].Text);
+                card.Set(new List<FirstStepsRules.Stage>(), false, "J");
+                check("FIRST STEPS hidden after completion", !card.Visible && card.Shown == "done");
+            }
+            finally { root.Free(); }
         }
     }
 }

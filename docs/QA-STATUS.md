@@ -3014,6 +3014,10 @@ was run red against the old code before the fix.
 - Thin the herd (250 CR, contested) is now close to the starter cull
   (200 CR); not rebalanced.
 
+## Starter HUD · #176
+
+On f3ac120 plus this change, the Godot client built with zero warnings or errors and Godot 4.7.2 Mono headless `-selftest` passed, including the active action, modal hiding, remap on restore and completion. A temporary combined fixture with #168 checked all five opening steps at logical 1280×720, 1920×1080 and 2560×1080 on solid light and dark backgrounds with PageUp and PageDown bindings. It exposed an initial zero-width wrap. After correction all 15 card bounds passed. In-world accessibility and uncoached recognition still need player review.
+
 ## Stage 3 playthrough (2026-12-20)
 
 Branch `feat/phase27-combat-feel` (b422f2c) plus this pass's changes. The real
