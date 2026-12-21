@@ -1,0 +1,23 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Deposit depletion | Sunward Divide</title>
+<style>body{max-width:1340px;margin:24px auto;width:94%;background:#121a20;color:#fff4de;font:16px system-ui}small{letter-spacing:2px;color:#ffbf70}h1{margin:6px 0 16px;font-size:26px}nav{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}button{font:inherit;border:1px solid #46606a;border-radius:6px;padding:7px 12px;background:#1e2b33;color:inherit;cursor:pointer}button:hover,button[aria-pressed=true]{background:#ffc078;color:#12191f}main{margin:16px auto;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))}a{display:block;aspect-ratio:1.5;overflow:hidden;border-radius:8px;position:relative}img{position:absolute;width:200%;height:auto}main.single{max-width:840px}footer{color:#b7c9cb;font-size:14px}</style>
+<small>CONTESTED FRONTIER / GEOLOGY</small><h1>Deposit depletion</h1>
+<nav aria-label="Resource"></nav><nav aria-label="Stage"></nav><button id="version"></button><main></main><footer>Press V to switch versions. Use ← and → to change resource. Select a frame to open its source board.</footer>
+<script>
+const labels=[['Iron','Copper','Crystal','Mineral sand','Gravity Bloom','All resources'],['All stages','Untouched','Partially mined','Heavily mined','Exhausted','Last two stages']],nav=document.querySelectorAll('nav'),main=document.querySelector('main'),pick=[0,0]
+let old=false
+const version=document.querySelector('#version')
+version.onclick=()=>{old=!old;render()}
+function render(){
+version.textContent=old?'V3 · Show V4':'V4 · Show V3'
+nav.forEach((n,i)=>Array.from(n.children).forEach((b,k)=>b.setAttribute('aria-pressed',k===pick[i])))
+let frames=[]
+for(let r=0;r<5;r++)for(let s=0;s<4;s++){
+if(pick[0]!==5&&pick[0]!==r)continue
+if(pick[1]===5?s<2:pick[1]&&s!==pick[1]-1)continue
+const bloom=r===4,x=bloom?s%2:r%2,y=bloom?Math.floor(s/2):s,changed=(r<2&&s>0)||(r===2&&s===3)||(r===3&&s===2),file=(old||(!changed&&!bloom)?'../Frontier-Geology-v3/':'')+['Ore','Crystal-Sand','Gravity-Bloom'][Math.floor(r/2)]+'.webp'
+frames.push('<a href="'+file+'"><img alt="'+labels[0][r]+' — '+labels[1][s+1]+'" style="left:'+(-100*x)+'%;top:'+(-100*y)+'%" src="'+file+'"></a>')}
+main.className=frames.length===1?'single':''
+main.innerHTML=frames.join('')}
+nav.forEach((n,i)=>labels[i].forEach((label,k)=>{let b=document.createElement('button');b.textContent=label;b.onclick=()=>{pick[i]=k;render()};n.append(b)}))
+document.onkeydown=e=>{if(e.key.toLowerCase()==="v")version.onclick();if(e.key==='ArrowLeft'||e.key==='ArrowRight'){pick[0]=(pick[0]+(e.key==='ArrowRight'?1:5))%6;render()}}
+render()</script></html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contested Frontier | Points of interest</title>
+<style>
+body{background:#10131a;color:#e8e2d0;font:16px system-ui;margin:3vw auto;padding:0 3vw;max-width:1680px}header{letter-spacing:.14em;color:#ffae19;font-size:.8rem}h1{margin:.35em 0}nav{display:flex;gap:6px;flex-wrap:wrap;margin:1em 0}button{font:inherit;padding:.55em .85em;background:#2a3140;color:inherit;border:1px solid #445065;border-radius:6px;cursor:pointer}button[aria-pressed=true]{background:#ffae19;color:#10131a}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr));gap:22px}a{color:inherit;text-decoration:none}img{width:100%;display:block;margin-top:.6em;border-radius:6px}button:hover,img:hover{outline:2px solid #ffae19}p{color:#bac2ca}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,510px),1fr));gap:16px}main.pairs{grid-template-columns:1fr}a{display:block}</style>
+<header>SUNWARD DIVIDE / CONTESTED FRONTIER</header><h1>Points of interest · V2</h1>
+<p>Use A–E to switch locations and 0 for all five. Choose V1 vs V2 for paired views. Select an image to open it at full size.</p>
+<nav><button aria-pressed="true">All five</button><button aria-pressed="false">A · Abandoned homestead</button><button aria-pressed="false">B · Crashed spacecraft</button><button aria-pressed="false">C · Derelict mine</button><button aria-pressed="false">D · Military checkpoint</button><button aria-pressed="false">E · Anomalous geology</button></nav>
+<nav aria-label="Version"><button aria-pressed="true">V2</button><button aria-pressed="false">V1 vs V2</button><button aria-pressed="false">V1</button></nav>
+<main></main>
+<script>
+const buttons=Array.from(document.querySelectorAll('button')),main=document.querySelector('main')
+let site=0,mode=0
+function draw(){
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===site||i===6+mode))
+ main.className=mode===1?'pairs':''
+ main.innerHTML=buttons.slice(1,6).map((b,i)=>{
+ if(site&&site!==i+1)return ''
+ const id='ABCDE'[i],same=id==='A'||id==='E'
+ return '<section>'+[[2],[1,2],[1]][mode].map(v=>{
+ const path=(same||v===1?'../Frontier-POI-v1/':'')+id+'.webp'
+ const label=b.textContent+' · V'+v+(same&&v===2?' (unchanged)':'')
+ return '<a href="'+path+'">'+label+'<img src="'+path+'" alt="'+label+'"></a>'
+ }).join('')+'</section>'
+ }).join('')
+}
+buttons.forEach((b,i)=>b.onclick=()=>{if(i<6)site=i;else mode=i-6;draw()})
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ const index='0ABCDE'.indexOf(e.key.toUpperCase())
+ if(index>=0)buttons[index].click()
+})
+draw()
+</script></html>

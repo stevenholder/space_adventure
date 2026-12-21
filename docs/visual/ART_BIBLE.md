@@ -25,6 +25,15 @@ The five WebP images in reference/ are AI-generated concept art approved for vis
 
 [Game design](../GDD.md), [architecture](../ARCHITECTURE.md), [protocol](../PROTOCOL.md) and [asset pipeline](../../art/README.md) govern implementation. Where older style rules conflict, submit a scoped design amendment with the first affected change. The working title does not change paths, save identifiers or network names.
 
+## Approved visual decisions
+
+Use the [art archive index](../art-direction/README.md) to find approved frames and comparison studies. The guides here govern production. Earlier iterations remain available for comparison. Generated references stay outside runtime imports and the CC0 manifest.
+
+- **Manufacturers.** Rivet Works uses graphite frames and ochre industrial shells. Lumen Instruments uses smooth pearl panels and teal accents. Switchback Cooperative uses exposed bracing, red panels and canvas. Maintain compatible attachment locations across manufacturers. Keep [faction identity](FACTIONS.md) independent of equipment styling.
+- **Characters and equipment.** Use V2 colonist proportions and faces. Preserve the separate undersuit, clothing, armor and carrying layers. Keep attachment silhouettes legible on each build.
+- **Interaction.** Use [Inventory V8](../art-direction/Frontier-Inventory-v8/Approved.md) for compact default density, independent character panel visibility and containers that retain their contents. Preserve independent reticle brightness and a manual HUD brightness override. Follow the [UI design system](UI_DESIGN_SYSTEM.md) for control placement and contrast.
+- **World readability.** Show resource depletion, animal intent and hazard activity through physical changes. Preserve visible consequences such as a collapsed ledge. Use [the five approved approaches](../art-direction/Frontier-POI-v2/Approved.md) to judge landmark silhouettes and paths without markers. Validate actual distances, movement and visibility in Godot.
+
 ## Environment pass
 
 1. **Light.** Stage a warm key and cool skylight. Retain a readable face under the awning, tread in rover shadows, and a dark outline around active forge metal. Lock exposure for comparisons. Check silhouettes looking both toward and away from the key.

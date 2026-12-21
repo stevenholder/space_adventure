@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sunward Divide | Multitools</title>
+<style>
+body{margin:4vw auto;background:#0b1522;color:#f4efdd;font:16px system-ui;max-width:1600px;padding:0 3vw}small,b{color:#ffae19}small{letter-spacing:.18em}h1{margin:5px 0 20px}nav,main,aside{display:flex;gap:10px;flex-wrap:wrap}button{font:inherit;color:inherit;background:#16283c;border:1px solid #476078;border-radius:6px;padding:8px 15px;cursor:pointer}button[aria-pressed=true]{background:#ffae19;color:#0b1522}main{justify-content:center;margin:20px 0}article{flex:1;max-width:min(100%,105vh)}img{display:block;width:100%;border-radius:6px;margin-bottom:9px}p{color:#adc0d2;font-size:14px}aside a{text-align:center;width:96px;color:#f4efdd;text-decoration:none}aside{gap:16px} @media(max-width:750px){article{flex-basis:100%}}
+</style>
+<small>SUNWARD DIVIDE</small><h1>Civilian multitool</h1>
+<nav><button aria-pressed="true">All makers</button><button>A</button><button>B</button><button>C</button></nav>
+<main><article><a href="A.webp"><img alt="Rivet Works multitool" src="A.webp"></a><b>A</b> · Rivet Works</article><article><a href="B.webp"><img alt="Lumen Instruments multitool" src="B.webp"></a><b>B</b> · Lumen Instruments</article><article><a href="C.webp"><img alt="Switchback Cooperative multitool" src="C.webp"></a><b>C</b> · Switchback Cooperative</article></main>
+<small>INVENTORY PREVIEW · 96 PX</small>
+<p>Press A, B or C to switch models. Esc returns to all three. Select an image for full resolution.</p>
+<aside><a href="A.webp"><img src="A.webp" alt="Rivet Works">A</a><a href="B.webp"><img src="B.webp" alt="Lumen Instruments">B</a><a href="C.webp"><img src="C.webp" alt="Switchback Cooperative">C</a></aside>
+<script>
+const buttons=[...document.querySelectorAll('button')];
+function show(i){buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));document.querySelectorAll('article').forEach((a,j)=>a.hidden=i!==0&&j+1!==i)}
+buttons.forEach((b,j)=>b.onclick=()=>show(j));
+document.onkeydown=e=>{if(e.ctrlKey||e.altKey||e.metaKey)return;const i=['escape','a','b','c'].indexOf(e.key.toLowerCase());if(i>=0)show(i)}
+</script></html>

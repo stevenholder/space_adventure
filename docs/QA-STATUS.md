@@ -3904,3 +3904,11 @@ godot-test godot-codec godot-conformance` rc=0; `-selftest` OVERALL: PASS (411
 PASS lines); `npm --prefix art test` OVERALL: PASS; `make harness` 41/41 PASS;
 `make test-pg` ok. Not re-run: the kind checks and the upgrade proof from a
 `main`-written database (no server, wire or stored-data change since 52028f9).
+
+## Sunward Divide art archive · PR #164
+
+Closed the concept pass through Points of Interest V2. The archive retains all versions with WebP review copies at source dimensions. No runtime imports or gameplay changes.
+
+- Node, Sharp and SHA-256 checks verified 280 original hashes and matching image dimensions, 14 approved WebP checksums and 345 case-sensitive local Markdown references in the archive.
+- Playwright against a loopback HTTP server in headless Edge loaded 71 pages. The HUD proof, inventory V6–V8 tests and 18 point-of-interest viewer combinations passed.
+- The browser checks cover reference material. In-game scale, timing and performance remain for production review.

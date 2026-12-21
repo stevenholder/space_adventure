@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sunward Divide | Neutral colonist</title>
+<style>
+body{margin:0;padding:2vw;background:#0b1522;color:#f4efdd;font:16px system-ui}header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}small{color:#ffae19;letter-spacing:.17em}h1{font-size:24px;margin:2px 0}button{font:inherit;color:inherit;background:#18293c;border:1px solid #476078;padding:8px 14px;border-radius:6px;cursor:pointer}button[aria-pressed=true]{color:#0b1522;background:#ffae19}main{display:flex;justify-content:center;gap:1.3vw}a{flex:1;max-width:min(100%,calc((100vh - 165px)*.6667));text-decoration:none;color:inherit}img{width:100%;display:block;margin-bottom:8px}footer{margin-top:14px;font-size:13px;color:#adc0d2}b{color:#ffae19} @media(max-width:650px){main{flex-direction:column;align-items:center}a{width:100%}}
+</style>
+<header><div><small>SUNWARD DIVIDE</small><h1>Neutral frontier colonist</h1></div><nav><button aria-pressed="true">All</button> <button>A</button> <button>B</button> <button>C</button></nav></header>
+<main><a href="A.webp"><img src="A.webp" alt="Homesteader outfit"><b>A</b> &nbsp; Homesteader</a><a href="B.webp"><img src="B.webp" alt="Wayfarer outfit"><b>B</b> &nbsp; Wayfarer</a><a href="C.webp"><img src="C.webp" alt="Settler outfit"><b>C</b> &nbsp; Settler</a></main>
+<footer>Press A, B or C to isolate a look. Press Esc for the lineup. Select a portrait for full resolution.</footer>
+<script>
+const buttons=[...document.querySelectorAll('button')];
+function show(n){buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(n===i)));[...document.links].forEach((a,i)=>a.hidden=n!==0&&i+1!==n)}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));
+document.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const n=['escape','a','b','c'].indexOf(e.key.toLowerCase());if(n>=0)show(n)}
+</script></html>

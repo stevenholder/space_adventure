@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sunward Divide | Colonist layers</title>
+<style>
+body{margin:2vw;background:#0b1522;color:#f4efdd;font:15px system-ui}header,nav,main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:18px}small,b{color:#ffae19}small{letter-spacing:.17em}h1{font-size:24px;margin:4px 0}button{font:inherit;color:inherit;background:#18293c;border:1px solid #476078;padding:8px 12px;border-radius:6px;cursor:pointer}button[aria-pressed=true]{color:#0b1522;background:#ffae19}main{align-items:start;justify-content:center}article{flex:1 1 11vw;max-width:min(100%,max(300px,calc((100vh - 210px)*.6667)))}img{width:100%;display:block;border-radius:5px}article button{width:100%;padding:8px 3px;font-size:14px;margin-top:5px}footer{color:#adc0d2;margin-top:16px} @media(max-width:950px){article{flex-basis:22vw}} @media(max-width:600px){article{flex-basis:44vw}}
+</style>
+<header><div><small>SUNWARD DIVIDE</small><h1>Frontier colonist · Equipment layers</h1></div><nav><button value="ABCDEFG" aria-pressed="true">All seven</button><button value="ABCD">Suits &amp; armor</button><button value="DEFG">Armor &amp; outerwear</button></nav></header>
+<main><article id="A"><a href="A.webp"><img src="A.webp" alt="Civilian undersuit"></a><button value="A">A · Civilian undersuit</button></article><article id="B"><a href="B.webp"><img src="B.webp" alt="Pressure suit"></a><button value="B">B · Pressure suit</button></article><article id="C"><a href="C.webp"><img src="C.webp" alt="Light armor"></a><button value="C">C · Light armor</button></article><article id="D"><a href="D.webp"><img src="D.webp" alt="Medium armor"></a><button value="D">D · Medium armor</button></article><article id="E"><a href="E.webp"><img src="E.webp" alt="Frontier jacket over medium armor"></a><button value="E">E · Frontier jacket</button></article><article id="F"><a href="F.webp"><img src="F.webp" alt="Hooded poncho over medium armor"></a><button value="F">F · Hooded poncho</button></article><article id="G"><a href="G.webp"><img src="G.webp" alt="Long duster over medium armor"></a><button value="G">G · Long duster</button></article></main>
+<footer>E, F and G share D’s medium armor. Select a label or press A–G to isolate a look. Esc restores the lineup. Open a portrait for full resolution.</footer>
+<script>
+const cards=[...document.querySelectorAll('article')],controls=[...document.querySelectorAll('button')];
+function show(group){
+ cards.forEach(c=>c.hidden=!group.includes(c.id));
+ controls.forEach(b=>b.setAttribute('aria-pressed',String(b.value===group)));
+}
+controls.forEach(b=>b.onclick=()=>show(b.value));
+document.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='Escape')show('ABCDEFG');
+ else if(/^[a-g]$/i.test(e.key))show(e.key.toUpperCase());
+}
+</script></html>

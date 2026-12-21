@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rivet Works • Finish study</title>
+<style>
+body{background:#111b26;color:#e7edf4;font:16px system-ui;max-width:1110px;margin:25px auto;padding:0 16px}header,nav,label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:clamp(20px,3vw,30px);margin:0}p,a{color:#b8cedd}button{font:inherit;background:#233142;color:white;border:1px solid #546373;padding:8px 14px;border-radius:6px;cursor:pointer}button[aria-pressed=true]{color:#152334;background:#ffc362}svg{display:block;width:100%;border-radius:8px;background:#d0dcec}small{color:#ffc362;letter-spacing:2px}article{display:grid;grid-template-columns:1fr 1fr;gap:16px}h2{font-size:16px;font-weight:500}input{width:min(45vw,380px);accent-color:#ffc362}label{justify-content:center;background:#233142;padding:14px;margin:10px 0 20px;border-radius:7px}footer{margin:22px 0;color:#aec1cf} @media(max-width:680px){article{grid-template-columns:1fr}}
+</style>
+<small>SUNWARD DIVIDE &nbsp; / &nbsp; FRONTIER SHOTGUNS</small>
+<header><h1>Rivet Works</h1><nav><button>V1</button><button aria-pressed="true">Midpoint mockup</button><button>V2</button></nav></header>
+<p>V1’s exposed graphite and ribbed fore-end meet V2’s heavier center and stock. Adjust the amount of yellow enamel on the front panel.</p>
+<svg viewBox="0 87 1024 270" role="img" aria-label="Rivet Works visual comparison">
+<defs><image id="V2" href="V2.webp" width="1024" height="1024"/><image id="V1" href="V1.webp" width="1024" height="1024"/>
+<linearGradient id="graphite" x2="0" y2="1"><stop stop-color="#bab7b4"/><stop offset=".06" stop-color="#69676a"/><stop offset=".19" stop-color="#4a484d"/><stop offset=".65" stop-color="#343337"/><stop offset=".92" stop-color="#232327"/><stop offset="1" stop-color="#0c0f15"/></linearGradient>
+<linearGradient id="ochre" x2=".1" y2="1"><stop stop-color="#ffda88"/><stop offset=".19" stop-color="#efb455"/><stop offset=".8" stop-color="#c58a39"/><stop offset="1" stop-color="#93571f"/></linearGradient>
+<pattern id="texture" width="1024" height="1024" patternUnits="userSpaceOnUse"><use href="#V2"/></pattern>
+<clipPath id="rear"><path d="M448 89H1024V357H448Z"/></clipPath>
+<g id="pin"><circle r="4.5" fill="#1a1b21"/><circle r="3.4" fill="url(#graphite)" stroke="#cabfb2" stroke-width=".7"/><circle r="1.8" fill="#171a1f"/></g>
+</defs>
+<use href="#V1"/>
+<g id="mock">
+<use href="#V2" clip-path="url(#rear)"/>
+<path d="M120 145L138 126H427L438 135V185H373L364 168H158L150 185H120Z" fill="url(#graphite)" stroke="#242127" stroke-width="2"/>
+<path d="M121 145L139 127H427L435 135H137L123 150Z" fill="#858184"/>
+<path d="M138 128H426" stroke="#e2d9cc" stroke-width="1.6"/>
+<path d="M127 151H426V157H127Z" fill="#1a191e"/>
+<path d="M128 158H427" stroke="#69656b"/>
+<path id="trim" fill="url(#texture)" stroke="#3c2d22" stroke-width="2"/>
+<path id="edge" fill="none" stroke="#ffe2a6" stroke-width="1.6"/>
+<path d="M157 178Q157 166 168 166H354Q365 166 365 177V183" fill="none" stroke="#493220" stroke-width="2.5"/>
+<use href="#pin" x="135" y="174"/><use href="#pin" x="411" y="174"/>
+<path d="M775 201L791 207L873 228L889 241L908 287L826 281L774 220Z" fill="url(#graphite)" stroke="#272429" stroke-width="2"/>
+<path d="M779 204L872 229L884 239" fill="none" stroke="#888082" stroke-width="2"/>
+<path d="M823 256L838 275M839 258L853 278M855 260L868 280M871 262L883 282" stroke="#18181d" stroke-width="5"/>
+<use href="#pin" x="860" y="244"/>
+</g>
+<use id="last" href="#V2" visibility="hidden"/>
+</svg>
+<label>More graphite <input aria-label="Yellow enamel coverage" type="range" min="0" max="100" value="50"> More enamel <button id="reset">Reset</button></label>
+<article><section><h2>V1 · Original render</h2><svg viewBox="0 87 1024 270" role="img" aria-label="V1"><use href="#V1"/></svg></section><section><h2>V2 · Original render</h2><svg viewBox="0 87 1024 270" role="img" aria-label="V2"><use href="#V2"/></svg></section></article>
+<footer>Adjustable concept mockup using the two original renders and illustrated overlays. &nbsp; <a href="V1.webp">V1 sheet</a> · <a href="V2.webp">V2 sheet</a></footer>
+<script>
+const q=s=>document.querySelector(s),buttons=document.querySelectorAll('nav button'),slider=q('input');
+function select(i){buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));q('#mock').setAttribute('visibility',i===1?'visible':'hidden');q('#last').setAttribute('visibility',i===2?'visible':'hidden')}
+function update(){select(1);const y=164-slider.value*.33;const x=305-slider.value*1.48;
+const top='M123 165H'+(x-16)+'L'+x+' '+y+'H423L435 '+(y+8);
+q('#trim').setAttribute('d',top+'V184H369L361 167H159L148 183H123Z');q('#edge').setAttribute('d','M'+(x+1)+' '+(y+2)+'H422L432 '+(y+9))}
+buttons.forEach((b,i)=>b.onclick=()=>select(i));slider.oninput=update;q('#reset').onclick=()=>{slider.value=50;update()};update()
+</script></html>

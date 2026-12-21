@@ -1,0 +1,591 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunward Divide · Inventory V8</title>
+<style>
+*{box-sizing:border-box}body{background:#100f10;color:#fff4df;margin:0;font:17px "Segoe UI",sans-serif}#wrap{margin:auto;overflow:hidden}#root{width:1600px;transform-origin:0 0}
+.screen{position:relative;width:1600px;height:900px;padding:20px 24px;isolation:isolate;overflow:hidden;background:#231913;--s:59px;--left:423px;--mid:642px;--e:73px;--a:#ffb443;--m:#8cead4;--rule:#776652}
+.screen:before{content:'';position:absolute;inset:-35px;z-index:-1;background:linear-gradient(#21170dac,#281c14aa),url('../Frontier-Interiors-v2/Comparison.webp') left top/200% 200%;filter:blur(15px)}
+.B{--s:49px;--left:342px;--mid:538px;--e:61px}.C{--left:126px;--mid:642px;--e:48px}
+header,footer,.bar,.line,.tabs,.stats,.compare{display:flex;align-items:center;gap:12px}header,footer,.line,.bar{justify-content:space-between}
+header{height:63px;background:#161415e8;padding:0 16px;border:1px solid #7d6b58;border-radius:9px}
+.brand{font-size:15px;letter-spacing:3px;font-weight:700;color:var(--a)}.brand b{color:#fff4df;margin-left:20px;font-weight:500;letter-spacing:1px}
+button{font:inherit;cursor:pointer;color:inherit;background:#282522;border:1px solid #66594c;border-radius:6px;padding:8px 17px}button:hover,button:focus-visible{outline:2px solid #fff0c8;outline-offset:1px}
+.tabs button{min-width:176px;font-weight:600}.tabs .on{background:var(--a);color:#211708;border-color:#ffd994}
+main{display:grid;grid-template-columns:var(--left) var(--mid) 1fr;gap:14px;margin:14px 0;height:717px}
+.panel{background:linear-gradient(120deg,#302a24f5,#141415ed 78%);border:1px solid #98816a;border-radius:12px;overflow:hidden;box-shadow:0 6px 14px #0004;padding:0 15px;position:relative}
+.bar{height:58px;border-bottom:1px solid var(--rule);font-size:24px;font-weight:650;letter-spacing:1px}
+.bar small,.sub{font-size:15px;color:#d2c7b8;letter-spacing:.6px;font-weight:500}
+.meter{width:150px;height:7px;border-radius:5px;background:#544e48;overflow:hidden}.meter i{display:block;height:100%;background:var(--m)}
+.line{height:37px;font-size:16px;letter-spacing:1px;font-weight:650;text-transform:uppercase}.line span{color:#d4c8b6;font-size:15px;letter-spacing:0;font-weight:400}
+.group{background:#110f0e78;border:1px solid #625343;border-radius:8px;padding:0 8px 8px;width:fit-content;margin:10px auto 0}
+.grid{display:grid;position:relative;grid-auto-rows:var(--s);width:fit-content}
+.empty,.slot,.ghost{margin:2px;border:1px solid #564e43;border-radius:6px;background:#131313c9}
+.slot{display:flex;position:relative;align-items:center;justify-content:center;background:linear-gradient(145deg,#352f29,#201d19);border-color:#877360;cursor:help;min-width:0}
+.slot:hover,.slot:focus-visible{outline:2px solid #f6dfbd;z-index:5}
+.art{display:block;background-repeat:no-repeat;flex:none;border-radius:12%;mix-blend-mode:lighten}
+.qty{position:absolute;bottom:1px;right:3px;font-size:15px;font-weight:700;text-shadow:0 1px 4px black;background:#120f0ed9;padding:0 3px;border-radius:4px}
+.sel{border:2px solid var(--a);box-shadow:inset 0 0 16px #ffab3144}
+.ghost{z-index:2;background:#4db19f33;border:2px dashed var(--m);display:flex;align-items:center;justify-content:center}.ghost .art{opacity:.65}
+.pair{display:flex;justify-content:center;gap:9px}.pair .group{margin:10px 0 0}
+.single{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;width:100%}.single .line{flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;height:auto}
+.avatar{display:flex;justify-content:space-between;align-items:center;position:relative;height:427px;background:radial-gradient(ellipse,#6c4f3d88,transparent 72%)}
+.rail{display:flex;flex-direction:column;align-items:center;z-index:1;gap:4px}.rail label,.eqtitle{font-size:14px;text-transform:uppercase;letter-spacing:1.3px;color:#dec8af;font-weight:600}
+.rail .slot{width:var(--e);height:var(--e)}.avatar>.art{position:absolute;left:50%;transform:translateX(-50%);mix-blend-mode:normal;mask-image:radial-gradient(ellipse 69% 69%,black 51%,transparent 84%);border-radius:28%}
+.eqrow{display:flex;justify-content:center}.eqrow .slot{flex:1;height:54px}.eqtitle{margin:6px 0}.emptygear{color:#c3b199;font-size:14px;border-style:dashed}
+.vitals{margin-top:12px;display:flex;gap:10px;align-items:center}.vitals i{height:8px;flex:1;border-radius:5px;background:#fff7e5}.vitals i:last-child{background:#49dded}
+.closed .person{padding:0 8px}.closed .person .bar{justify-content:center;font-size:15px}.closed .eqrow{display:grid;grid-template-columns:1fr 1fr}.closed .slot.gear{height:49px;width:49px;font-size:11px;text-align:center}.closed .vitals{flex-wrap:wrap;gap:6px}.closed .vitals i{flex-basis:60%}
+.info{padding:14px;background:#201e1c;border:1px solid #665a4d;border-radius:8px;margin-top:14px}.info h3{margin:3px 0 5px;font-size:23px}.info .line{color:var(--m);height:auto;font-size:14px}
+.route{display:flex;align-items:center;gap:16px;margin-top:10px;background:#172823;border:1px solid #52796e;border-radius:7px;padding:12px;color:var(--m)}
+footer{height:52px;padding:0 16px;border-radius:8px;background:#191715f2;font-size:16px}kbd{font:600 15px "Segoe UI";padding:3px 8px;border-radius:4px;border:1px solid #9e8d7e;margin-right:7px;color:white}footer span{color:#e6daca}
+#tooltip{position:fixed;z-index:20;pointer-events:none;background:#111517fa;border:1px solid #ac967b;padding:10px 14px;border-radius:7px;box-shadow:0 6px 20px #0007;max-width:270px;font-size:15px}#tooltip b{color:#ffbf62;display:block;margin-bottom:4px}
+.B .group{margin-top:12px}.B .line{height:32px}.B .single .line{height:auto}.B .info,.C .info{margin-top:20px}
+.proof .screen+ .screen{border-top:3px solid #ae8755}
+.pair .group{padding:0 3px 6px}.pair{gap:4px}.B,.C{--left:322px}.C{--left:106px}.closed .person{padding:0 2px}.closed .eqrow{grid-template-columns:repeat(2,50px)}.closed .slot.gear{width:46px}.B .panel:last-child,.C .panel:last-child{padding:0 9px}.B .avatar>.art{width:auto}.B .avatar{height:387px}.B .group{margin-top:8px}.B .info{margin-top:12px}.C .info{margin-top:12px}.C .route,.B .route{padding:9px}.A .panel:last-child .route{margin-top:8px;padding:9px}.A .panel:last-child .group{margin-top:6px}
+[data-fold]{cursor:pointer}[data-fold]:hover{color:var(--a)}.group.fold .grid{display:none}.group.fold{min-width:210px}.group.fold .line{gap:12px}.B .avatar>.art{max-height:364px}.qty{font-size:14px}.art{border-radius:18%}.closed .person .bar{letter-spacing:0}
+.screen{user-select:none}.screen.openC{--s:51px;--left:300px;--mid:558px;--e:55px}.openC .avatar{height:380px}.openC .avatar>.art{max-width:134px}.screen.closed{--left:110px}.screen.closed.B{--mid:594px}.tabs button{min-width:0}.tabs{gap:9px}button:disabled{opacity:.45;cursor:default}.grid{touch-action:none}.grid .slot{cursor:grab}.grid .slot.sel{border-color:var(--a)}.grid .slot:hover{outline:1px solid #dbcfb6}.grid .slot .art{pointer-events:none}
+.grid .ghost{position:absolute;pointer-events:none;z-index:8;color:#fff;overflow:hidden;background:#1963559e;display:flex;text-shadow:0 1px 5px #000;font-weight:bold}.grid .ghost.bad{background:#94242cbb;border-color:#ff8e88}.grid .ghost b{position:absolute;font-size:22px}
+#float{pointer-events:none;position:fixed;z-index:99;background:#171512dc;padding:7px;border:1px solid #ffbe67;border-radius:6px;color:#ffe3bd}.group .line{cursor:pointer}.group.fold .line{min-width:165px}.pair .group.fold{min-width:0}.status{display:flex;align-items:center;gap:10px;min-height:45px;color:var(--m);margin-top:7px;font-size:16px}.badtext{color:#ffaf99}.bar button,.status button{font-size:15px;padding:5px 10px}.action{background:#ffb443;color:#1a1410;font-weight:600}.controls{display:flex;gap:7px;align-items:center}.controls button{font-size:15px;padding:7px 10px}.info .controls{margin-top:14px}.info h3{font-size:20px}.info{margin-top:12px}.brand b{margin-left:5px}.B .info, .closed .info{margin-top:12px}#msg{min-width:0;max-width:450px;overflow-wrap:anywhere;font-size:16px}footer{gap:7px;justify-content:space-between}footer span{white-space:nowrap;font-size:15px}dialog{background:#201e1b;color:#fff1de;border:1px solid #c8ab84;border-radius:14px;padding:23px;min-width:325px}dialog::backdrop{background:#09070899}dialog input{accent-color:#ffb443;width:100%;margin:22px 0}dialog output{font-weight:700;color:#ffce82}dialog .line{gap:22px}.openC .person{padding:0 11px}.person .vitals{margin-top:10px}.A .status{margin-top:2px}.A .info{padding:6px 10px;margin-top:8px}.A .info .controls{margin:0}.screen.A .group.fold{min-width:200px}.panel:last-child .bar small{letter-spacing:0} .screen.closed.A{--left:110px}.screen.closed .person{padding:0 2px}.screen.closed .person .bar{justify-content:center;font-size:15px}.closed .eqrow{display:grid;grid-template-columns:repeat(2,50px)}.closed .slot.gear{height:49px;width:46px;font-size:11px;text-align:center}.closed .vitals{flex-wrap:wrap;gap:6px}.closed .vitals i{flex-basis:60%}.A .panel:last-child .bar{justify-content:space-between;font-size:24px}.closed .group.fold{min-width:190px}.B .group.fold{min-width:180px}.screen .group.fold.single{min-width:0}.A .info{height:auto}.B .info{margin-top:15px}.A .status{justify-content:center}
+.A .line{height:31px}.A .info{height:auto;margin-top:4px}.A .group{margin-top:7px}.A .status{min-height:30px}.A .single .line{height:auto}#preview{padding:12px}#preview .line{height:27px}#preview .route{margin:5px 0;padding:7px}.screen .info .controls{margin-top:7px}.screen.A .info .controls{margin:0}.openC .info,.closed .info{padding:9px}.screen .group .line{white-space:nowrap}
+.gear{touch-action:none;cursor:grab}.hot{border:2px dashed #82ddc9}.over{outline:3px solid #82ddc9}.reject{outline:3px solid salmon}.vacant{padding:20px 8px;margin:12px 0;border:1px dashed #685f51;border-radius:8px;font-size:15px;flex:1;text-align:center;color:#c9bba7}
+.panel:last-child .bar .controls{margin:0}.A .inspection .grid{zoom:.83}.A .shelf .group{padding:0 2px 5px}.screen.A .info.line{display:flex;justify-content:center;gap:8px;font-size:14px}.A .info button{padding:5px 11px}.bar button{padding:5px 12px}.shelf .group{margin-top:8px}.info .sub{font-size:14px}.screen #preview .route{font-size:15px}.screen #preview{padding:8px 12px}.screen #preview .line{height:23px}.A .status{font-size:14px}.B .group.fold{min-width:0}.slot.emptygear{font-size:12px}.slot.emptygear span{overflow-wrap:anywhere}.slot.gear .qty{font-size:12px}.slot svg{max-width:98%;max-height:98%}.person .slot{touch-action:none}
+.model{position:absolute;left:50%;top:50%;height:98%;width:calc(100% - var(--e)*2 - 8px);transform:translate(-50%,-50%);border:none;background:none;padding:0;cursor:zoom-in}.model.tiny{position:relative;transform:none;top:auto;left:auto;height:78px;width:68px}.model canvas{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(1px 4px 4px #0009)}.model span{position:absolute;right:0;bottom:0;color:#fff1da;background:#312721cc;border:1px solid #846748;border-radius:4px;padding:1px 5px;font-size:17px}.tiny span{font-size:13px;padding:0 3px}.model:hover{outline:1px solid #bb9b6a}
+#inspect{padding:0;width:min(975px,95vw);height:min(940px,94vh);border-color:#7d664e;background:#221f1c;color:#f9efdf}#inspect::backdrop{background:#090704d9;backdrop-filter:blur(7px)}.studio{display:grid;grid-template-columns:48% 52%;height:100%;min-height:0;grid-template-rows:100%}.studio section,.studio aside{display:flex;flex-direction:column;padding:0 20px 12px;min-height:0}.studio section{background:radial-gradient(ellipse at 46% 43%,#78583f 0%,#372c24 57%,#171718 100%)}.studio .bar{min-height:54px;font-size:22px;border-bottom:1px solid #775f49}.studio .bar button{background:#ffb443;color:#231a0d;font-weight:bold}.studio canvas.liveModel{display:block;min-height:0;flex:1;object-fit:contain;width:100%;filter:drop-shadow(0 10px 8px #0008)}.kitRows{min-height:0;flex:1;overflow:auto;scrollbar-color:#9d7954 transparent}.kitRow{display:grid;grid-template-columns:50px auto max-content;align-items:center;min-height:calc(100% / 16);padding:4px 0;border-bottom:1px solid #403931;gap:6px}.kitRow small{display:block;color:#c1b4a4;font-size:11px;text-transform:uppercase;letter-spacing:1px}.kitRow strong{font-size:15px;font-weight:600}.kitRow button,.report button{font-size:14px;padding:6px 10px;margin:2px}.kitRow [data-wear]{color:#ffcd78;border-color:#966c30}.report{display:flex;align-items:center;gap:12px;font-size:14px;min-height:48px;color:#a5e1cd}.kitRow span{display:flex;justify-content:center}.kitRow span .art{mix-blend-mode:normal}@media(max-width:730px){.studio section,.studio aside{padding:0 6px}.kitRow{grid-template-columns:1fr}.kitRow>span{display:none}.studio .bar{font-size:17px;flex-wrap:wrap}}
+</style>
+<div id="wrap"><div id="root"></div></div><div id="tooltip" hidden></div><div id="float" hidden></div><dialog><div class="line">Split stack <span id="splitTitle"></span></div><input type="range" min="1" id="range" aria-label="Quantity"><div class="line"><output id="count"></output><button id="cancel">Cancel</button><button id="accept" class="action">Split</button></div></dialog><dialog id="inspect"></dialog><script>const sprites={
+avatar:[148,111,191,510],Helmet:[75,181,80,78],Plate:[73,288,86,75],Gloves:[73,396,78,68],Boots:[77,498,76,64],Jacket:[345,179,76,84],Suit:[349,290,70,75],Trousers:[352,387,65,71],Radio:[53,673,43,67],Scanner:[124,678,46,59],Pack:[189,672,51,68],Belt:[249,690,50,36],Utility:[313,681,43,49],Pouch:[373,680,51,54],Bandage:[513,168,63,47],Water:[648,161,39,57],Light:[884,165,87,48],Ration:[1005,162,53,55],Multitool:[501,286,220,116],Medkit:[735,289,124,110],Bedroll:[886,300,218,62],Copper:[504,416,71,55],Crystal:[620,413,62,62],Battery:[934,413,45,55],Ore:[1010,415,69,53],Wire:[500,485,80,50],Board:[794,484,69,52],Nuts:[898,487,77,45],Chip:[1008,483,76,53],Wrench:[620,717,46,47],Pliers:[684,718,42,45],Tape:[739,715,49,50],Spool:[496,789,48,42],Bolts:[561,788,48,40],Gear:[622,789,45,38],Driver:[742,787,46,49],Injector:[817,712,49,55],Stim:[883,714,41,51],Serum:[947,714,39,54],Medicine:[1005,713,39,54],Tablets:[1055,717,54,47],Gauze:[876,788,51,45],Wrap:[937,795,50,36],Kit:[994,790,54,38],Vials:[1064,788,40,46],Cloth:[1373,166,77,59],Case:[1481,166,144,58],Fabric:[1373,322,83,47]}
+const names={Case:'Parts case',Pack:'Large backpack',Copper:'Copper ingot',Multitool:'Rivet Works multitool',Plate:'Chest armor',Crystal:'Violet cluster',Light:'Flashlight',Board:'Circuit board',Utility:'Tool pouch',Pouch:'Medical pouch',Stim:'Stimulant injector'}
+const proof=false,root=document.querySelector('#root'),tt=document.querySelector('#tooltip'),labels=['Comfortable','Compact','Expanded storage']
+let density=0,cell=59
+Object.assign(sprites,{Helmet:[50,179,76,77],Plate:[49,287,78,77],Gloves:[52,388,71,73],Boots:[49,487,76,74],Jacket:[355,188,77,75],Suit:[357,285,75,107],Trousers:[362,415,66,126],Belt:[254,683,56,44],Utility:[325,676,48,62],Pouch:[388,678,46,60],Ration:[718,416,65,55],Copper:[495,414,72,57],Crystal:[612,412,64,60],Battery:[921,414,46,58],Board:[804,482,72,53],Nuts:[904,485,76,47],Medkit:[743,294,121,109],Multitool:[503,291,216,110],Injector:[823,718,48,51],Stim:[889,718,46,51],Serum:[950,717,46,51],Medicine:[1014,717,37,53],Tablets:[1067,718,45,51],Gauze:[885,784,51,47],Wrap:[952,790,46,39],Kit:[1009,788,51,44],Vials:[1073,782,38,49],Pliers:[680,717,45,50],Driver:[743,781,42,51],Spool:[492,783,48,46]})
+function art(k,w,h){
+ if(['Rifle','Sidearm','Charm'].includes(k)){
+ const path={Rifle:'M4 21h23l5-6h20l3 6h24v4H54l-2 6h-9l-1-5h-5l-4 11h-7l1-12L4 32Z',Sidearm:'M20 11h44v10H44l-4 6h-9l-3 10H17l7-20Z',Charm:'M40 4l14 15-14 18-14-18ZM40 12l-6 7 6 9 6-9Z'}[k]
+ return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 80 42"><path d="'+path+'" fill-rule="evenodd" fill="#dbab64" stroke="#ffdc96"/></svg>'
+ }
+ let [x,y,a,b]=sprites[k],r=Math.min(w/a,h/b);return '<i class="art" style="width:'+a*r+'px;height:'+b*r+'px;background-size:'+1672*r+'px '+941*r+'px;background-position:-'+x*r+'px -'+y*r+'px"></i>'}
+function slot(k,w,h,style='',cl='',count=1,span=''){let name=names[k]||k,extra=span?span+' · '+(count>1?'Stack of '+count:'1 item'):(sprites[k]?'Equipped':'Available mount');if(k==='Multitool')extra+=' · 2.4 kg · 92% condition';return '<div tabindex="0" class="slot '+cl+'" style="'+style+'" data-tip="'+name+'|'+extra+'" aria-label="'+name+' '+extra+'">'+art(k,w,h)+(count>1?'<b class="qty">'+count+'</b>':'')+'</div>'}
+const belt='Bandage:3 Water Scanner Light Ration',pack='Multitool@3x2 Medkit@2x2 Bedroll@3x1 Copper:6 Crystal:2 Ration Ration Battery:4 Ore Wire Water Ration Board Nuts Chip',tools='Board Chip Wrench Pliers Tape Spool Bolts Gear Wire Driver',med='Injector Stim Serum Medicine Tablets Bandage Gauze Wrap Kit Vials',crate='Crystal Water Cloth Case@2x1 Copper:12 Ration Battery:8 Wire Medkit@2x2 Scanner Fabric Ore:9',bin='Multitool@3x2 Board Crystal:5 Nuts:16 Water:3 Battery:6 Medkit@2x2 Fabric Wire Ore:8 Scanner'
+
+const boxes=[['Belt',5,1,belt],['Large backpack',8,5,pack],['Tool pouch',5,2,tools],['Med pouch',5,2,med],['Field crate',6,4,crate],['Supply bin',6,4,bin]]
+const label=k=>names[k]||k
+const grams={Pack:1200,Utility:300,Pouch:300,Belt:300,Helmet:850,Rifle:2200,Sidearm:800,Plate:1100,Multitool:2400,Medkit:1100,Case:1200,Bedroll:1800,Water:600,Copper:350,Ore:400,Battery:200,Scanner:650,Crystal:150}
+const unit=k=>grams[k]||100
+const carried=items=>items.reduce((sum,t)=>sum+(carrying(t,items)?t.n*unit(t.k):0),0)
+const kg=g=>+(g/1000).toFixed(2)
+const intersects=(a,b)=>a.b===b.b&&a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y
+function inside(t){
+ const [,w,h]=boxes[t.b]
+ return t.x>=0&&t.y>=0&&t.x+t.w<=w&&t.y+t.h<=h
+}
+function firstFit(arr,t,b){
+ for(let y=0;y<boxes[b][2];y++)for(let x=0;x<boxes[b][1];x++){
+  const dest={...t,b,x,y}
+  if(inside(dest)&&!arr.some(i=>intersects(i,dest)))return dest
+ }
+}
+function initial(){
+ const arr=[]
+ boxes.forEach(([,cols,rows,data],b)=>{
+  if(!data)return
+  for(const entry of data.split(' ')){
+   const [it,dim='1x1']=entry.split('@'),[k,n=1]=it.split(':'),[w,h]=dim.split('x').map(Number)
+   const t=firstFit(arr,{id:arr.length+1,k,n:+n,w,h,rot:false},b)
+   if(!t)throw Error('No space for '+entry)
+   arr.push(t)
+  }
+ })
+ return arr
+}
+// A bag's pocket is permanent, independent of its location in the equipment or locker.
+const mounts='Helmet Plate Gloves Boots Jacket Suit Trousers Belt Radio Scanner Pack Utility Pouch Rifle Sidearm Charm'.split(' ')
+const slotID=k=>10+mounts.indexOf(k)
+const bags=[0,1,2,3,7,8,9]
+boxes.push(['Gear locker',7,5,'Pack@2x2 Utility Pouch Helmet Rifle@3x1 Sidearm@2x1 Charm'],['Trail pack',6,4,'Water Ration Case@2x1'],['Repair pouch',4,2,'Bolts:4 Gear'],['First aid pouch',4,2,'Bandage:2 Kit'])
+Object.assign(names,{Utility:'Tool pouch',Pouch:'Med pouch',Charm:'Accessory',Pack:'Large backpack'})
+for(const k of mounts)boxes.push([(({Pack:'Backpack',Utility:'Pouch 1',Pouch:'Pouch 2'})[k]||label(k))+' slot',1,1,''])
+const worn=(b,a=items)=>a.find(t=>t.b===b&&b>=10)
+const owner=(b,a=items)=>a.find(t=>t.pocket===b)
+const mounted=(k,a=items)=>worn(slotID(k),a)
+const isGear=t=>mounts.includes(t.k)
+const title=t=>t.pocket!=null?boxes[t.pocket][0]:label(t.k)
+const compatible=(t,b)=>t.k===mounts[b-10]||(['Utility','Pouch'].includes(t.k)&&[21,22].includes(b))
+function startKit(){
+ const a=initial()
+ for(const t of a.filter(t=>t.b===6)){
+  t.pocket=({Pack:7,Utility:8,Pouch:9})[t.k]
+ }
+ for(const k of mounts.slice(0,13)){
+  const size=k==='Pack'?2:1
+  a.push({id:a.length+1,k,b:slotID(k),n:1,x:0,y:0,w:size,h:size,rot:false,pocket:({Belt:0,Pack:1,Utility:2,Pouch:3})[k]})
+ }
+ return a
+}
+function rootBox(b,a){
+ const seen=new Set()
+ while(bags.includes(b)){
+  if(seen.has(b))return -1
+  seen.add(b)
+  b=owner(b,a)?.b??-1
+ }
+ return b
+}
+const carrying=(t,a=items)=>rootBox(t.b,a)>=10
+function mass(t,a=items){
+ return unit(t.k)*t.n+(t.pocket==null?0:a.filter(i=>i.b===t.pocket).reduce((s,i)=>s+mass(i,a),0))
+}
+function capacity(t){
+ if(t.pocket==null)return ''
+ const [,w,h]=boxes[t.pocket],used=items.filter(i=>i.b===t.pocket).reduce((n,i)=>n+i.w*i.h,0)
+ return used+' / '+(w*h)
+}
+const base=startKit(),equipped=26000-carried(base)
+let items=structuredClone(base),historyStates=[],page=6
+const find=id=>items.find(i=>i.id===id)
+const weight=()=>equipped+carried(items)
+const canStack=t=>t.w*t.h===1&&!isGear(t)&&!['Light','Wrench','Pliers','Driver'].includes(t.k)
+function validateMove(next,dest,selected,merge=false,swap=null){
+ if(next.some(t=>rootBox(t.b,next)===-1))return {error:'A bag cannot contain itself.',dest}
+ const total=equipped+carried(next)
+ if(total>32000)return {error:'Over 32 kg limit',dest}
+ return {next,dest,total,selected,merge,swap}
+}
+function equip(t,b=slotID(t.k)){
+ const dest={...t,b,x:0,y:0}
+ if(!compatible(t,b))return {dest,error:'Incompatible slot'}
+ if(t.b===b)return {dest,error:'Already equipped'}
+ const old=worn(b)
+ const next=items.filter(i=>i!==old&&i.id!==t.id)
+ if(old){
+  if(t.b>=10&&!compatible(old,t.b))return {dest,error:'Incompatible swap'}
+  const replacement={...old,b:t.b,x:t.x,y:t.y}
+  if(t.b<10&&(!inside(replacement)||next.some(i=>intersects(i,replacement))))return {dest,error:'Make room for the previous item.'}
+  next.push(replacement)
+ }
+ next.push(dest)
+ return validateMove(next,dest,t.id,false,old)
+}
+function unequip(t){
+ for(const b of [6,4,5]){
+  const free=firstFit(items,t,b)
+  if(free)return plan(t.id,1,t.rot,b,free.x,free.y)
+ }
+ return {error:'Locker full. Drag to an empty bag cell.'}
+}
+function toggleGear(t){
+ if(t.b>=10)return unequip(t)
+ let b=slotID(t.k)
+ if([21,22].includes(b)&&worn(b)&&!worn(43-b))b=43-b
+ return equip(t,b)
+}
+function plan(id,n,rot,b,x,y){
+ const t=find(id)
+ if(!t||!Number.isInteger(n)||n<1||n>t.n)return {error:'Invalid quantity'}
+ if(b>=10)return equip(t,b)
+ const flip=t.rot!==rot
+ const dest={...t,n,rot,b,x,y,w:flip?t.h:t.w,h:flip?t.w:t.h}
+ if(!inside(dest))return {error:'Outside container',dest}
+ const hit=items.find(i=>(i.id!==id||n<t.n)&&intersects(i,dest))
+ const merge=hit&&hit.id!==id&&hit.k===t.k&&canStack(t)
+ if(hit&&!merge)return {error:'Space occupied',dest}
+ const next=items.filter(i=>i.id!==id).map(i=>i===hit?{...i,n:i.n+n}:i)
+ if(n<t.n){
+  next.push({...t,n:t.n-n})
+  dest.id=Math.max(...items.map(i=>i.id))+1
+ }
+ if(!merge)next.push(dest)
+ return validateMove(next,dest,merge?hit.id:dest.id,merge)
+}
+function quick(t,n=t.n){
+ if(t.b>=10)return unequip(t)
+ const targets=carrying(t)?(isGear(t)?[6,4,5]:[4,5,6]):[20,17,21,22].map(b=>worn(b)?.pocket).filter(b=>b!=null)
+ for(const b of targets){
+  const hit=items.find(i=>i.id!==t.id&&i.b===b&&i.k===t.k&&canStack(i))
+  if(hit)return plan(t.id,n,t.rot,b,hit.x,hit.y)
+ }
+ for(const b of targets){
+  for(const flip of [false,true]){
+   const dest=firstFit(items,flip?{...t,w:t.h,h:t.w}:t,b)
+   if(dest)return plan(t.id,n,flip?!t.rot:t.rot,b,dest.x,dest.y)
+  }
+ }
+ return {error:'No free space on the other side'}
+}
+// These atlases share an orthographic pose. Work in the first figure's pixel coordinates.
+const bodySheet=new Image(),kitSheet=new Image(),toolSheet=new Image()
+const kitRect={1:[151,9,320,587],7:[678,164,257,396],2:[65,670,310,300],3:[429,669,315,300],8:[790,668,307,302],9:[1150,667,320,302],radio:[1173,145,167,399]}
+const outfitReady=Promise.all([[bodySheet,'Body.webp'],[kitSheet,'Gear.webp'],[toolSheet,'../Frontier-Inventory-v4/Locker.webp']].map(([im,src])=>new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error(src.slice(0,40)));im.src=src})))
+document.querySelector('style').sheet.insertRule('.art{background-image:url("'+toolSheet.src+'")}',0)
+let ready=false
+function paintModel(canvas,loadout=items){
+ if(!ready)return
+ const c=canvas.getContext('2d'),get=k=>mounted(k,loadout),has=k=>!!get(k)
+ canvas.width=464;canvas.height=1040
+ c.translate(65,6)
+ const shape=(path,fill,outline,width=3)=>{
+  let p=new Path2D(path)
+  if(fill){c.fillStyle=fill;c.fill(p)}
+  if(outline){c.lineWidth=width;c.strokeStyle=outline;c.stroke(p)}
+ }
+
+function part(i,path,dy=0){
+  c.save()
+  c.clip(new Path2D(path))
+  c.drawImage(bodySheet,-[0,380,760,1139][i],dy)
+  c.restore()
+ }
+ function accessory(which,x,y,w,h,angle=0){
+  c.save();c.translate(x,y);c.rotate(angle);c.shadowColor='#1d100cb0';c.shadowBlur=6;c.shadowOffsetY=4
+  c.drawImage(kitSheet,...kitRect[which],-w/2,-h/2,w,h)
+  c.restore()
+ }
+ const pack=get('Pack')?.pocket,shirt=has('Suit')?1:0
+ if(has('Rifle')){
+  c.save();c.translate(88,251);c.rotate(.24)
+  shape('M-10 -148H9V-65H25V42H13V175H-19V66H-31V-38H-11Z','#3d3938','#170e07',6)
+  c.fillStyle='#dd7f28';c.fillRect(-26,-38,48,56);c.restore()
+ }
+ if(pack===1)accessory(1,61,259,185,344,.085)
+ if(pack===7)accessory(7,81,293,178,257,.085)
+ // Draw independent upper and lower layers. Keep the hands outside the trouser cut.
+ const legs='M90 398 L291 398 L306 466 L309 577 L367 994 H50 L100 576Z'
+ const hem=has('Boots')?858:898
+ c.save();c.beginPath();c.rect(0,390,380,hem-390);c.clip()
+ part(has('Trousers')?2:shirt,legs)
+ c.restore()
+ if(!has('Boots'))part(0,'M55 895H163V1000H55ZM207 888H349V1000H207Z')
+ else part(3,'M49 831H155V1005H45Z M188 824H364V1005H191Z')
+ const top=has('Jacket')?2:shirt
+
+ part(top,'M10 143H368V602H303L303 473L295 420'+
+  ' L289 398 '+(top===2?'Q214 404 132 387':top===0?'L290 421 Q250 445 132 407':'L286 406 Q219 431 136 398')+' L104 475 L103 600H12Z')
+ if(!has('Helmet'))part(0,'M105 0H274V139L229 150L226 165 L172 153L145 149H103Z')
+ if(pack){
+  shape('M108 206Q126 176 148 193L167 292L147 312L131 223Z','#47352a','#261917')
+  shape('M116 199Q138 177 143 219L151 259',null,'#99633a',8)
+  shape('M135 229l20 -5 5 15 -21 5Z','#d49e65','#251e1a')
+ }
+ if(has('Plate')){
+  part(3,'M77 266 L78 180 L135 157 L209 161 L240 172 L304 179 L308 269 L277 265 L290 305 L269 295 L262 352 L217 353 L194 305 L159 322 L139 297 L145 259 L128 307 L82 308 L91 269Z')
+  part(3,'M121 540L130 479L200 503L183 595L121 578Z M275 508L314 481L302 580L275 590Z')
+  part(3,'M83 647 L141 623 L172 631 L154 718 L129 725 L89 694Z M222 648 L258 624 L298 629 L295 713 L263 725 L221 696Z')
+ }
+ if(has('Helmet'))part(3,'M91 0H285V141L249 161L194 157L125 135L94 129Z')
+ if(has('Radio'))accessory('radio',has('Helmet')?131:140,has('Helmet')?101:219,has('Helmet')?35:39,has('Helmet')?91:86,-.03)
+ if(has('Belt')){
+  shape('M131 384Q213 402 288 387L294 419Q222 434 122 414Z','#412e24','#251b16',4)
+  shape('M132 390Q213 407 290 394',null,'#97633d',4)
+  for(const x of [152,198,251,276])shape('M'+x+' 393l10 1v31l-10 -1Z','#6d4830','#231c15',2)
+  shape('M206 396h39v28h-39Z','#bf8844','#21190e',3)
+  shape('M212 402h27v15h-27Z','#513722')
+  for(let x=0;x<5;x++)shape('M'+(215+5*x)+' 404v11',null,'#856342',2)
+ }
+ // Two independent anchor points stay usable with the belt off (suit clips).
+ if(has('Sidearm'))shape('M105 469L153 474L161 503L146 562L109 558Z','#392720','#ad7140',5)
+ if(has('Scanner')){
+  c.save()
+  c.translate(285,480);c.rotate(-.48);c.scale(1.19,1.19)
+  c.clip(new Path2D('M-32 14L-10 -26Q-7 -31 0 -30L26 -26Q31 -24 28 -17L10 22Q6 29 1 28L-27 23Q-33 22 -32 14'))
+  c.drawImage(toolSheet,767,159,65,62,-32,-30,65,62);c.restore()
+ }
+ const left=worn(21,loadout),right=worn(22,loadout)
+ if(left)accessory(left.pocket,152,433,82,80,.135)
+ if(right)accessory(right.pocket,273,425,66,69,-.085)
+ if(has('Charm'))shape('M197 408v33l-9 11 9 16 9-16-9-11', '#77dfdf','#855326',4)
+ if(has('Gloves')){
+  part(3,'M20 345L101 349L107 373L89 469L108 515L106 588H20Z M299 360L327 346L375 489L369 587L312 582L309 513L320 472L300 428Z')
+ }
+}
+function figure(small=false){
+ return '<button class="model '+(small?'tiny':'')+'" data-act="inspect" aria-label="Inspect equipped outfit" title="Enlarge outfit"><canvas class="liveModel"></canvas><span>⤢</span></button>'
+}
+function drawOutfit(){
+ if(!ready)return
+ document.querySelectorAll('.liveModel').forEach(c=>paintModel(c))
+ document.querySelectorAll('[data-portrait]').forEach(el=>{
+  const c=el.querySelector('canvas'),g=c.getContext('2d'),key=el.dataset.portrait
+  if(!kitRect[key])return
+  const [, ,w,h]=kitRect[key],s=Math.min(c.width/w,c.height/h)
+  g.clearRect(0,0,c.width,c.height)
+  g.drawImage(kitSheet,...kitRect[key],(c.width-s*w)/2,(c.height-s*h)/2,s*w,s*h)
+ })
+}
+function bagIcon(t,w,h){
+ return `<span data-portrait="${t.pocket}"><canvas width="${2*w}" height="${2*h}" style="display:block;width:${w}px;height:${h}px"></canvas></span>`
+}
+function icon(t,w,h){return kitRect[t.pocket]?bagIcon(t,w,h):art(t.k,w,h)}
+const inspect=document.querySelector('#inspect')
+function inspectKit(){
+ const list=mounts.map((k,i)=>{
+  const t=worn(10+i)
+  const spare=items.find(it=>it.b<10&&compatible(it,10+i)&&it.k===k)
+  return `<div class="kitRow"><span>${t?icon(t,41,37):'—'}</span><div><small>${boxes[10+i][0].replace(' slot','')}</small><strong>${t?title(t):'Empty'}</strong></div><div>${spare?`<button title="${title(spare)}" data-wear="${spare.id}" data-place="${10+i}">${t?'Swap':'Equip'}</button>`:''}${t?`<button data-off="${t.id}">Remove</button>`:''}</div></div>`
+ }).join('')
+ inspect.innerHTML=`<div class="studio"><section><div class="bar">Surveyor <small>${kg(weight())} / 32 kg</small></div><canvas class="liveModel"></canvas></section><aside><div class="bar">Outfit <button data-close>Done</button></div><div class="kitRows">${list}</div><div class="report"><button data-back ${historyStates.length?'':'disabled'}>Undo</button><span role="status">${notice}</span></div></aside></div>`
+}
+inspect.onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ const list=inspect.querySelector('.kitRows'),y=list.scrollTop
+ if(b.hasAttribute('data-close'))return inspect.close()
+ if(b.hasAttribute('data-back'))undo()
+ if(b.dataset.off)commit(unequip(find(+b.dataset.off)))
+ if(b.dataset.wear)commit(equip(find(+b.dataset.wear),+b.dataset.place))
+ inspect.querySelector('.kitRows').scrollTop=y
+}
+outfitReady.then(()=>{ready=true;drawOutfit()}).catch(()=>status('Outfit art could not load.',true))
+function gear(list,size){
+ return list.split(' ').map(k=>{
+ const b=slotID(k),t=worn(b),hot=held&&compatible(find(held.id),b)
+ const info=t?title(t)+'|'+kg(mass(t))+' kg · '+(capacity(t)||'Equipped')+' · Shift-click to remove':label(k)+'|Empty slot'
+ return `<div tabindex="0" data-mount="${b}" ${t?'data-id="'+t.id+'"':''} data-tip="${info}" aria-label="${info}" class="slot gear ${t?'':'emptygear'} ${hot?'hot':''} ${t?.id===selected?'sel':''}">${t?icon(t,size,size):'<span>'+k+'</span>'}${t?.pocket!=null?'<b class="qty">'+capacity(t).split(' ')[0]+'</b>':''}</div>`
+ }).join('')
+}
+function person(d){
+ let rail=(name,list)=>'<div class="rail"><label>'+name+'</label>'+gear(list,d?50:61)+'</div>'
+ let html=d===2?'<div class="bar">Surveyor</div><div style="display:flex;justify-content:center;margin:9px 0">'+figure(true)+'</div><div class="eqrow">'+gear('Helmet Jacket Plate Suit Gloves Trousers Boots Radio Scanner Pack Belt Utility Pouch Rifle Sidearm Charm',38)+'</div>':'<div class="bar">Surveyor <small>KIT &nbsp; '+items.filter(t=>t.b>=10).length+' / 16</small></div><div class="avatar">'+rail('Armor','Helmet Plate Gloves Boots')+figure()+rail('Clothing','Jacket Suit Trousers Belt')+'</div><div class="eqtitle">Utility</div><div class="eqrow">'+gear('Radio Scanner Pack Utility Pouch',43)+'</div><div class="eqtitle">Weapon & accessory mounts</div><div class="eqrow">'+gear('Rifle Sidearm Charm',43)+'</div>'
+ return '<section class="panel person">'+html+'<div class="vitals">✚ <i></i> ⚡ <i></i></div></section>'
+}
+
+const stashKey='sunward.inventory.v7'
+const testing=location.pathname.endsWith('/Test.html')||location.pathname.endsWith('/Study.html')
+function saveKit(){
+ if(testing)return
+ try{sessionStorage.setItem(stashKey,JSON.stringify(items))}catch{}
+}
+function restoreKit(raw){
+ const a=JSON.parse(raw)
+ if(!Array.isArray(a)||a.length>200||new Set(a.map(t=>t.id)).size!==a.length)return
+ const sum=(arr,k)=>arr.filter(t=>t.k===k).reduce((s,t)=>s+t.n,0)
+ if(base.some(t=>sum(base,t.k)!==sum(a,t.k)))return
+ if(bags.some(b=>a.filter(t=>t.pocket===b).length!==1))return
+ for(const t of a){
+  if(![t.id,t.x,t.y,t.n,t.b,t.w,t.h].every(Number.isSafeInteger)||t.id<1||t.n<1||!boxes[t.b]||typeof t.rot!=='boolean')return
+  const ref=base.find(i=>i.k===t.k&&i.pocket===t.pocket)
+  if(!ref||t.w!==(t.rot?ref.h:ref.w)||t.h!==(t.rot?ref.w:ref.h))return
+  if(t.n>1&&!canStack(t))return
+  if(t.b>=10?!compatible(t,t.b)||t.x||t.y:!inside(t))return
+  if(a.some(i=>t!==i&&intersects(i,t))||rootBox(t.b,a)<0)return
+ }
+ if(equipped+carried(a)<=32000)items=a
+}
+if(!testing)try{restoreKit(sessionStorage.getItem(stashKey))}catch{}
+const $=s=>document.querySelector(s)
+let collapsed=false,folds=new Set(),selected=owner(7).id,held=null,press=null,notice='Drag gear onto a slot or Shift-click to equip.',failure=false
+density=1
+try{
+ const pref=JSON.parse(localStorage.getItem('sunward.inventory.v6'))
+ if(pref&&[0,1,2].includes(pref.d)){density=pref.d;collapsed=!!pref.c}
+}catch{}
+const status=(s,bad=false)=>{notice=s;failure=bad;const m=$('#msg');if(m){m.textContent=s;m.className=bad?'badtext':''}}
+function group(b){
+ const [sectionName,cols,rows]=boxes[b],all=items.filter(i=>i.b===b),used=all.reduce((a,t)=>a+t.w*t.h,0)
+ const pos=(x,y,w,h)=>`grid-area:${y+1}/${x+1}/span ${h}/span ${w}`
+ let html=''
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)html+=`<div class="empty" style="${pos(x,y,1,1)}"></div>`
+ for(const t of all){
+  const w=t.w*cell-12,h=t.h*cell-12
+  let s=slot(t.k,t.rot?h:w,t.rot?w:h,pos(t.x,t.y,t.w,t.h),t.id===selected?'sel':'',t.n,`${t.w} × ${t.h} · ${kg(mass(t))} kg${t.pocket!=null?' · '+capacity(t)+' cells':''}`).replaceAll(label(t.k),title(t))
+  if(t.pocket!=null)s=s.slice(0,-6)+'<b class="qty">'+capacity(t)+'</b></div>'
+  if(kitRect[t.pocket])s=s.replace(/<i class="art".*?<\/i>/,icon(t,w,h))
+  if(t.rot)s=s.replace('class="art" style="','class="art" style="transform:rotate(90deg);')
+  html+=s.replace('<div tabindex','<div data-id="'+t.id+'" tabindex')
+ }
+ return `<div class="group ${b===0?'single':''} ${folds.has(b)?'fold':''}"><div class="line" data-fold="${b}">${folds.has(b)?'▸':'▾'} ${sectionName}<span>${used} / ${cols*rows}</span></div><div class="grid" data-b="${b}" style="grid-template-columns:repeat(${cols},var(--s))">${html}</div></div>`
+}
+function pocket(b){
+ const t=worn(b)
+ return t?group(t.pocket):`<div class="vacant">Equip ${b===20?'a backpack':b===17?'a belt':'a pouch'} to use this space</div>`
+}
+function render(){
+ const d=density,t=find(selected)||items[0]
+ if(bags.includes(page)&&owner(page).b>=10)page=6
+ cell=d===1?49:d===2&&!collapsed?51:59
+ const tabs=labels.map((s,i)=>`<button data-d="${i}" aria-pressed="${i===d}" class="${d===i?'on':''}">${'ABC'[i]} · ${s}</button>`).join('')
+ const action=(id,text,active=false)=>`<button data-act="${id}" class="${active?'action':''}">${text}</button>`
+ const gearAction=t.b>=10?'Unequip':isGear(t)&&toggleGear(t).swap?'Swap in':'Equip'
+ const controls=[isGear(t)?action('equip',gearAction,true):'',t.b<10?action('quick',carrying(t)?'Store':'Take',!isGear(t)):'',t.pocket!=null&&t.b<10?action('open','Open bag'):'',t.b<10&&t.w!==t.h?action('rotate','Rotate'):'',t.n>1?action('split','Split'):''].join('')
+ const who=held&&held.n!==t.n?`${title(t)} · ${held.n} of ${t.n}`:`${title(t)}${t.n>1?' × '+t.n:''}`
+ const legend=`${t.b>=10?'Equipped':boxes[t.b][0]} · ${capacity(t)||t.w+' × '+t.h} · ${kg(t.pocket!=null?mass(t):unit(t.k)*(held?.n||t.n))} kg`
+ const info=`<div class="info"><div class="stats">${icon(t,72,40)}<div><h3>${who}</h3><span class="sub">${legend}</span></div></div><div class="controls">${controls}</div></div>`
+ const stamp=collapsed?'closed':d===2?'openC':''
+ const locker=page===4?`<div class="${d?'pair':''}">${group(4)}${group(5)}</div>`:`<div class="shelf ${page===6?'':'inspection'}">${group(page)}</div>`
+ root.innerHTML=`<div class="screen ${'ABC'[d]} ${stamp}"><header><div class="brand">SUNWARD DIVIDE <b> / LOCKER</b></div><div class="tabs">${tabs}<button data-act="person" aria-expanded="${!collapsed}">${collapsed?'Show':'Hide'} character</button><button data-act="undo" ${historyStates.length?'':'disabled'}>Undo</button><button data-act="reset">Reset</button></div></header>
+ <main>${person(collapsed?2:d?1:0)}
+ <section class="panel"><div class="bar">Carried<div class="stats"><div class="meter"><i style="width:${weight()/320}%"></i></div><small>${kg(weight())} / 32 kg</small></div></div>
+ ${pocket(17)}${pocket(20)}<div class="pair">${pocket(21)}${pocket(22)}</div>
+ ${d?'':`<div class="info line">${controls}</div>`}</section>
+ <section class="panel"><div class="bar">Locker <div class="controls">${action('stash','Gear',page===6)}${action('loot','Supplies',page===4)}</div></div>
+ ${locker}${d?info:`<div class="status">${who} · ${legend}</div>`}${d?'<div id="preview" class="info"></div>':''}
+ </section></main>
+ <footer><span><kbd>Shift + Click</kbd>Quick transfer</span><span><kbd>Ctrl + Drag</kbd>Split</span><span><kbd>R</kbd>Rotate</span><span><kbd>Esc</kbd>Cancel</span><div id="msg" role="status" class="${failure?'badtext':''}">${notice}</div></footer></div>`
+ if(inspect.open)inspectKit();drawOutfit();tt.hidden=true;resize();summary(isGear(t)?toggleGear(t):quick(t,held?.n||t.n))
+}
+function resize(){let scale=Math.min(innerWidth/1600,proof?1:innerHeight/900);root.style.transform='scale('+scale+')';root.parentNode.style.width=1600*scale+'px';root.parentNode.style.height=(proof?2700:900)*scale+'px'}
+
+const floating=$('#float'),dialog=$('dialog'),range=$('#range')
+let last=null,onSplit=null
+function wipe(){
+ document.querySelectorAll('.over,.reject').forEach(el=>el.classList.remove('over','reject'))
+ document.querySelectorAll('.ghost').forEach(g=>g.remove())
+ floating.hidden=true
+}
+function clear(){wipe();held=null;press=null;tt.hidden=true}
+function commit(p){
+ clear()
+ if(p.error){status(p.error,true);render();return}
+ historyStates.push({items,selected})
+ items=p.next;saveKit();selected=p.selected;folds.delete(p.dest.b)
+ if([4,5,6].includes(p.dest.b))page=p.dest.b===6?6:4
+ status(`${p.merge?'Merged':'Placed'} ${p.dest.n} × ${title(p.dest)} in ${boxes[p.dest.b][0]}`)
+ render()
+}
+function undo(){
+ if(!historyStates.length)return
+ clear();const prev=historyStates.pop();items=prev.items;saveKit();selected=prev.selected
+ status('Last move undone.');render()
+}
+function choose(t,fn){
+ clear();range.max=t.n-1;range.value=Math.floor(t.n/2)
+ $('#splitTitle').textContent=label(t.k)
+ range.oninput=()=>$('#count').textContent=range.value+' of '+t.n
+ range.oninput();onSplit=fn;dialog.showModal();range.focus()
+}
+$('#accept').onclick=()=>{dialog.close();onSplit(+range.value)}
+$('#cancel').onclick=()=>{dialog.close();status('Split canceled.');render()}
+dialog.oncancel=()=>{status('Split canceled.');render()}
+function pickup(t,n=t.n){
+ selected=t.id;held={id:t.id,n,rot:t.rot}
+ status('Choose a destination. Press Esc to cancel.');render()
+ if(last)preview(last)
+}
+function target(e){
+ const under=document.elementFromPoint(e.clientX,e.clientY)
+ const mount=under?.closest('[data-mount]')
+ if(mount)return {mount,p:equip(find(held.id),+mount.dataset.mount)}
+ const grid=under?.closest('.grid')
+ if(!grid)return null
+ const b=+grid.dataset.b,r=grid.getBoundingClientRect(),pitch=r.width/boxes[b][1]
+ const x=Math.floor((e.clientX-r.left)/pitch),y=Math.floor((e.clientY-r.top)/pitch)
+ const p=plan(held.id,held.n,held.rot,b,x,y)
+ return {grid,b,x,y,p}
+}
+function summary(p){
+ const panel=$('#preview')
+ if(!panel)return
+ if(p.error){panel.innerHTML='<div class="line badtext">Transfer blocked</div>'+p.error;return}
+ const t=find(selected),{dest,next}=p
+ const room=(a,b)=>boxes[b][1]*boxes[b][2]-a.reduce((n,i)=>n+(i.b===b?i.w*i.h:0),0)
+ if(t.b>=10||dest.b>=10){
+  panel.innerHTML='<div class="line">Equipment preview<span>'+kg(p.total)+' / 32 kg</span></div><div class="route">'+title(t)+' → '+boxes[dest.b][0]+'</div>'+(p.swap?'<div class="sub">'+title(p.swap)+' returns to '+boxes[t.b][0]+'</div>':'')
+  return
+ }
+ const lines=[...new Set([t.b,dest.b])].map(b=>`<div class="line" style="color:#efe5d7">${boxes[b][0]}<span>${room(items,b)} free → ${room(next,b)} free</span></div>`).join('')
+ panel.innerHTML=`<div class="line">${held?'Transfer preview':'Quick transfer preview'}<span>${kg(p.total)} / 32 kg</span></div><div class="route">${boxes[t.b][0]} → ${boxes[dest.b][0]} · ${p.merge?'Merge':'Move'} × ${dest.n}</div>${lines}`
+}
+function preview(e){
+ wipe();tt.hidden=true
+ const t=find(held.id),hit=target(e)
+ floating.textContent=title(t)+' × '+held.n+(held.rot!==t.rot?' ↻':'')
+ floating.hidden=false
+ floating.style.left=Math.max(0,Math.min(innerWidth-floating.offsetWidth-5,e.clientX+16))+'px'
+ floating.style.top=Math.max(0,e.clientY-42)+'px'
+ if(!hit){summary(isGear(t)?toggleGear(t):quick(t,held.n));status('Choose a destination. Esc cancels.');return}
+ if(hit.mount){
+  hit.mount.classList.add(hit.p.error?'reject':'over')
+  status(hit.p.error||('Equip '+title(find(held.id))),!!hit.p.error)
+  summary(hit.p);return
+ }
+ const {grid,p,x,y}=hit,{w,h}=p.dest;summary(p)
+ const g=document.createElement('div')
+ g.className='ghost'+(p.error?' bad':'')
+ g.style.cssText=`left:${x*cell}px;top:${y*cell}px;width:${Math.min(w,boxes[hit.b][1]-x)*cell-4}px;height:${Math.min(h,boxes[hit.b][2]-y)*cell-4}px`
+ g.innerHTML=`<b>${p.error?'×':p.merge?'+':'✓'}</b>`
+ grid.append(g)
+ status(p.error||`${p.merge?'Merge in':'Move to'} ${boxes[hit.b][0]} · ${kg(p.total)} / 32 kg`,!!p.error)
+}
+function drop(e,split){
+ const hit=target(e),t=find(held.id)
+ if(!hit){clear();status('Move canceled.');render();return}
+ if(!hit.mount&&split&&t.n>1){
+  const {b,x,y}=hit
+  choose(t,n=>commit(plan(t.id,n,t.rot,b,x,y)));return
+ }
+ commit(hit.p)
+}
+function rotate(){
+ const t=find(selected)
+ if(t.b>=10){status('Unequip first to rotate.');return}
+ if(t.w===t.h){status('Square items keep the same footprint.');return}
+ if(held){held.rot=!held.rot;if(last)preview(last);return}
+ const p=plan(t.id,t.n,!t.rot,t.b,t.x,t.y)
+ if(p.error){pickup(t);held.rot=!t.rot;if(last)preview(last);status('Rotated. Choose a free location.');return}
+ commit(p)
+}
+root.onpointerdown=e=>{
+ if(e.button!==0||dialog.open)return
+ last=e
+ const el=e.target.closest('[data-id]')
+ if(!e.shiftKey&&held&&e.target.closest('.grid,[data-mount]')){drop(e,false);return}
+ if(!el)return
+ const t=find(+el.dataset.id)
+ if(e.shiftKey){commit(isGear(t)?toggleGear(t):quick(t));return}
+ press={id:t.id,x:e.clientX,y:e.clientY,split:e.ctrlKey||e.metaKey}
+}
+window.onpointermove=e=>{
+ last=e
+ if(press&&!held&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>4)pickup(find(press.id))
+ if(held)preview(e)
+}
+window.onpointerup=e=>{
+ if(!press)return
+ const {id,split}=press;press=null
+ const t=find(id)
+ if(held){drop(e,split);return}
+ selected=id
+ if(split&&t.n>1)choose(t,n=>pickup(t,n))
+ else pickup(t)
+}
+function cancel(){clear();status('Ready.');render()}
+window.onpointercancel=cancel
+window.onblur=()=>{if(press)cancel()}
+function preference(d,c){
+ clear();density=d;collapsed=c
+ try{localStorage.setItem('sunward.inventory.v6',JSON.stringify({d,c}))}catch{}
+ status('View updated.');render()
+}
+root.onclick=e=>{
+ const el=e.target.closest('button,[data-fold]')
+ if(!el)return
+ const {d,fold,act}=el.dataset
+ if(d!=null)return preference(+d,collapsed)
+ if(fold!=null){folds.has(+fold)?folds.delete(+fold):folds.add(+fold);status('Ready.');render();return}
+ const t=find(selected)
+ if(act==='equip')return commit(toggleGear(t))
+ if(act==='open'||act==='stash'||act==='loot'){
+  page=act==='open'?t.pocket:act==='stash'?6:4
+  if(act==='open'){clear();folds.delete(page)}
+  status(act==='open'?'Inspecting '+title(t):'Drag gear to a compatible slot.')
+  render();return
+ }
+ if(act==='inspect'){clear();status('Changes apply to the current inventory.');inspectKit();inspect.showModal();drawOutfit();return}
+ if(act==='person')preference(density,!collapsed)
+ if(act==='undo')undo()
+ if(act==='rotate')rotate()
+ if(act==='quick')commit(quick(t,held?.n||t.n))
+ if(act==='split')choose(t,n=>pickup(t,n))
+ if(act==='reset'){
+  clear();historyStates.push({items,selected});items=structuredClone(base);saveKit();page=6;selected=owner(7).id;folds.clear();status('Starting inventory restored.');render()
+ }
+}
+window.onkeydown=e=>{
+ if(dialog.open||inspect.open)return
+ const k=e.key.toLowerCase()
+ if(e.ctrlKey||e.metaKey){if(k==='z'){e.preventDefault();undo()}return}
+ if(k==='escape')cancel()
+ if(k==='r'&&!e.repeat)rotate()
+ if('abc'.includes(k)&&k.length===1)preference('abc'.indexOf(k),collapsed)
+ if(k==='enter'&&e.target.dataset.id){const t=find(+e.target.dataset.id);commit(isGear(t)?toggleGear(t):quick(t))}
+}
+function tip(e){if(held||press)return;const s=e.target.closest('[data-tip]');if(!s){tt.hidden=true;return}let [name,desc]=s.dataset.tip.split('|');tt.innerHTML='<b>'+name+'</b>'+desc;tt.hidden=false;const r=s.getBoundingClientRect();tt.style.left=Math.max(0,Math.min(innerWidth-tt.offsetWidth-8,(e.clientX||r.left)+16))+'px';tt.style.top=Math.min(innerHeight-tt.offsetHeight-8,(e.clientY||r.top)+16)+'px'}
+root.onmousemove=tip;root.onfocusin=tip;root.onmouseleave=()=>tt.hidden=true;root.onfocusout=()=>tt.hidden=true
+window.onresize=resize;render()
+</script><script src="Study.js"></script></html>

@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunward Divide | Sidearms</title>
+<style>
+body{margin:0;background:#111b26;color:#f0f4fa;font:16px system-ui}main{max-width:1450px;margin:3vh auto;padding:0 3vw}h1{font-size:clamp(18px,3vw,30px);font-weight:550}header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}button{color:inherit;font:inherit;padding:9px 14px;background:#253545;border:1px solid #465b6d;border-radius:5px;cursor:pointer}button[aria-pressed=true]{background:#9ee5dc;color:#102833}section{display:grid;grid-template-columns:1fr 1fr;gap:18px}figure{margin:0}figcaption{margin-bottom:8px;color:#b7c9d8}div{overflow:hidden;background:#dce5ef;aspect-ratio:16/9}img{display:block;width:100%}section.zoom div{aspect-ratio:1.25}section.zoom img{width:300%;transform:translate(var(--x),-24%)}@media(max-width:800px){section{grid-template-columns:1fr}}
+</style>
+<main><h1>Sunward Divide &nbsp; / &nbsp; Frontier sidearms</h1>
+<header><button aria-pressed="true">Lineup</button><button>Rivet Works</button><button>Lumen Instruments</button><button>Switchback Cooperative</button></header>
+<section><figure><figcaption>01 &nbsp; Original</figcaption><div><img src="Original.webp" alt="Original AGY study"></div></figure>
+<figure><figcaption>02 &nbsp; Material and wear study</figcaption><div><img src="Refined.webp" alt="Revised AGY study"></div></figure></section></main>
+<script>const buttons=document.querySelectorAll('button'),sheet=document.querySelector('section');buttons.forEach((button,i)=>button.onclick=()=>{buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));sheet.classList.toggle('zoom',i>0);sheet.style.setProperty('--x',[0,-1.4,-33,-64.7][i]+'%')})</script></html>

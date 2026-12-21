@@ -1,0 +1,50 @@
+# Sunward Divide | Art direction
+
+Start with the [Contested Frontier F reference](Frontier-HUD-v1/F.webp) for the playable level of detail. The [planet studies](Planet-Concepts-v1/Prompts.md) establish the broader setting. Treat these as visual targets. The game’s runtime budgets and asset manifest remain separate.
+
+## Archive and usage
+
+These are generated visual references for Sunward Divide. No separate open image licence or CC0 dedication is granted here. Public access does not establish permission for reuse. Check applicable project permissions and source terms before redistribution. Recreate production assets under the project’s asset rules.
+
+Every iteration remains available at its original pixel dimensions in WebP. [Original file hashes](Originals.sha256) identify the full-quality source files held separately by the project owner. The approved-set checksums beside the galleries verify the WebP copies.
+
+Open the galleries with the neighboring folders intact. For HUD image export and canvas pixel tests, serve this directory over local HTTP. For example, run ```python -m http.server 8000 --bind 127.0.0.1``` and open [the HUD comparison](Frontier-HUD-v2/Compare.html) from that server. Browsers restrict canvas access from local files.
+
+## Using these studies with docs/visual
+
+Follow the production guides in `docs/visual` on main. These studies extend the art bible’s Stylized Frontier Realism. Use the silhouettes, materials and physical cues for visual review. Keep generated references and HTML prototypes outside game imports and the CC0 manifest.
+
+- **World and scale.** “Contested Frontier” is a working label for the unnamed contested world in WORLD_BIBLE.md. The mountain vistas illustrate a larger planet. Preserve the short horizon on the starter sphere. Leave the origin of the three suspended objects open.
+- **Equipment and ownership.** Rivet Works, Lumen Instruments and Switchback Cooperative describe products. Follow FACTIONS.md for Breakwater Compact, Kiln League and Canopy Assembly identity. Keep ownership marks replaceable on contested structures.
+- **Interface.** Use UI_DESIGN_SYSTEM.md for HUD placement, control bindings, contrast and focus. Inventory V8 illustrates interactions and density. Keep health and shield visible when integrating the locker. Use the brand guide for final lettering and menu artwork.
+- **Production.** Follow ART_ROADMAP.md for implementation order and review evidence. Check routes at player height with markers off. Preserve clearance and collision, then validate performance in the game.
+
+## Decisions and references
+
+[Points of interest V2](Frontier-POI-v2/Approved.md) closes the current concept pass. [Compare the five approved approaches](Frontier-POI-v2/Compare.html) with the HUD off.
+
+[Dynamic hazards V4](Frontier-Hazards-v4/Approved.md) is approved for all five hazards. [Compare all 20 frames](Frontier-Hazards-v4/Compare.html) across dormant, warning, active and subsiding states.
+
+[Physical hazard cues](Environment-Design.md) are an approved principle across environments.
+
+[Environmental hazards V2](Frontier-Hazards-v2/Approved.md) establishes five hazards and a [trail study](Frontier-Hazards-v2/Compare.html) with a clear route between two hazards.
+
+[Geology V2](Frontier-Geology-v2/Approved.md) establishes the five material designs and the [scale study](Frontier-Geology-v2/Scale.webp) for iron and copper. [Geology V4](Frontier-Geology-v4/Approved.md) defines their four depletion states.
+
+All five [ground vegetation designs](Frontier-Flora-v9/Approved.md) are approved. The [field view](Frontier-Flora-v9/Comparison.webp) shows them together.
+
+Within each series, use the approval notes and the selections below. Some later versions explore only one part of an earlier board. Open the HTML galleries locally with the neighboring folders intact.
+
+| Area | Direction and references |
+| --- | --- |
+| Colonists | Use [V2 faces and body types](Colonist-Lineup-v2/Compare.html) with [customizable layers](Colonist-Layers-v1/Compare.html). Keep the undersuit, clothing, armor and external equipment visually separable. |
+| Protection | Follow the [armor weights](Combat-Armor-v1/Approved.md), [heavier variants](Combat-Armor-v2/Approved.md), [helmet components](Combat-Helmets-v2/Approved.md) and [role combinations](Combat-Helmets-v3/Compare.html). |
+| Loadouts | Preserve [three backpack sizes](Frontier-Backpacks-v4/Approved.md), [clothing and pack combinations](Frontier-Backpacks-v5/Compare.html) and [full loadouts in the field](Frontier-Loadouts-v2/Compare.html). |
+| Manufacturers | Use the [V3 multitools](Multitool-v3/Compare.html) as a starting point. Rivet Works favors graphite and ochre industrial parts. Lumen Instruments uses smooth pearl shells and teal details. Switchback Cooperative favors exposed bracing, red panels and canvas. |
+| Tools | Keep the [six extraction heads](Rivet-Extraction-v2/APPROVED.md), [scanner design](Survey-Scanners-v2/Design.md), [five sensor studies](Rivet-Sensors-v2/Compare.html), [treatment devices](Field-Treatment-v2/APPROVED.md) and [medical cartridges](Medical-Cartridges-v2/APPROVED.md). |
+| Equipment | See [sidearms](Frontier-Sidearms-AGY-02/Approved.md), [rifles](Frontier-Rifles-v1/Compare.html), [attachment compatibility](Frontier-Rifle-Attachments-v3/Approved.md) and [shotgun studies](Frontier-Shotguns-v3/Compare.html). Keep Lumen and Switchback V2. The preferred Rivet Works direction is the midpoint between V1 and V2 with more graphite exposed. |
+| Buildings | Follow [construction principles](Construction-Design.md), [outposts](Frontier-Outposts-v1/Approved.md), [interior styles](Frontier-Interiors-v1/Approved.md) and [personalized interiors](Frontier-Interiors-v2/Approved.md). |
+| Interface | [UI principles](UI-Design.md) cover the eight adaptive lighting conditions, brightness controls, station interactions and inventory. Use the [V8 equipment prototype](Frontier-Inventory-v8/Compare.html) with compact density by default. |
+| Vehicles | [Fleet V2](Frontier-Fleet-v2/Approved.md) covers nine classes across three manufacturers. Preserve [condition variations](Frontier-Vehicles-v10/Approved.md). Check tank visibility in motion. |
+| Wildlife | Follow [body language and animation principles](Wildlife-Design.md). Keep the [six-legged grazer](Frontier-Wildlife-v4/Approved.md) and [herd variants](Frontier-Wildlife-v5/Herd.webp). Of the [four predators](Frontier-Predators-v2/Approved.md), only the apex has six legs. See [pack coats](Frontier-Predators-v3/Approved.md) and [pack behavior](Frontier-Predators-v5/Approved.md). Revisit wildlife after implementation. |
+| Plants and resources | Follow [resource readability](Environment-Design.md). Retain [four botanical directions](Frontier-Flora-v1/Approved.md), [three growth variations](Frontier-Flora-v2/Approved.md), the [V3 mature tree](Frontier-Flora-v3/Approved.md), [six lifecycle stages](Frontier-Flora-v5/Approved.md) and [five interaction states](Frontier-Flora-v7/Approved.md). |

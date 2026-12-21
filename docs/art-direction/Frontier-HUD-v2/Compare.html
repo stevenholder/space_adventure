@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunward Divide | Adaptive HUD</title>
+<style>
+*{box-sizing:border-box}body{background:#0c131d;color:#ecf0f4;font:15px/1.45 system-ui;margin:0 auto;padding:20px 2vw;max-width:1800px}header,nav,.row,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header,figcaption{justify-content:space-between}h1{font-size:clamp(19px,2.3vw,30px);font-weight:590;letter-spacing:-.5px;margin:1px 0 12px}small{color:#f4bb75;font-size:12px;letter-spacing:2px}button,select{font:inherit;color:inherit;cursor:pointer;padding:7px 13px;border:1px solid #445364;border-radius:6px;background:#172331}button:hover{border-color:#9db3bf}button[aria-pressed=true]{background:#ffd192;border-color:#ffd192;color:#0a1822}button:focus-visible{outline:2px solid #afffff}nav,.row{margin:8px 0 12px}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}figure{margin:0;min-width:0;background:#15202d;border-radius:7px;overflow:hidden}figcaption{padding:8px 12px;font-size:16px}span,p,output{color:#adc0cf}figcaption span{font-size:14px}canvas{width:100%;display:block}figure button{padding:0;border:0;display:block;width:100%;border-radius:0;cursor:zoom-in}#detail{position:relative}#stage{width:100%;position:relative;touch-action:pan-y}#stage.split{cursor:ew-resize}#stage.split:after{content:"";position:absolute;inset:0 auto 0 var(--pos);width:1px;background:white;box-shadow:0 0 4px #000}input{accent-color:#ffc581;flex:1;min-width:80px}#tune{gap:16px}label{display:flex;align-items:center;gap:9px;flex:1}output{min-width:44px}#save{margin-left:auto}[hidden]{display:none!important}#status{color:#a7e3dd}p{margin:10px 0}.proof{padding:18px 24px;width:1680px}.proof nav,.proof header div+div,.proof p,.proof #status{display:none}.proof figcaption{font-size:19px}.proof figcaption span{font-size:16px}.proof main{gap:14px}.proof h1{font-size:26px}
+@media(max-width:800px){main{grid-template-columns:1fr}button,select{font-size:13px;padding:7px}#tune label{flex-basis:100%}}
+</style>
+<header><div><small>SUNWARD DIVIDE &nbsp; / &nbsp; CONTESTED FRONTIER</small><h1>Adaptive HUD · Lighting study</h1></div><div><button id="all">All eight</button> <button id="save">Save overview</button></div></header>
+<nav id="scenes"></nav><div id="status">Loading eight scenes…</div>
+<main></main>
+<section id="detail" hidden>
+<div class="row" id="modes"><button>Adaptive</button><button>Fixed</button><button>Split</button><button id="reset">Restore approved settings</button></div>
+<div id="stage"><canvas id="full"></canvas></div>
+<div class="row" id="split" hidden>Fixed<input aria-label="Split position" id="divider" type="range" min="0" max="100" value="50">Adaptive</div>
+<div class="row" id="tune"><label>HUD gain <input type="range" min="35" max="100" id="gain"><output></output></label><label>Reticle gain <input type="range" min="45" max="100" id="reticle"><output></output></label></div>
+<p id="note"></p></section>
+<p id="hint">Choose a scene to compare fixed and adaptive HUDs or experiment with the approved settings. Changes last for this session.</p>
+<p>Concept preview using the existing artwork. Gains are relative to each source HUD, not measured display brightness. Blackout uses approved V2 unchanged, with an approximate fixed HUD for comparison.</p>
+<script>
+
+const files=['1/Daylight','1/Dusk','1/Night','1/Storm','2/Fog','2/Blizzard','3/Revised','2/Anomaly','2/Blackout'];
+const names=['Daylight','Dusk','Night','Thunderstorm','Morning fog','Blizzard','Blackout','Gravity Bloom'];
+const presets=[[100,100],[83,91],[68,80],[85,95],[94,100],[98,100],[null,null],[89,97]];
+const notes=['Bright endpoint. Retain the original daylight values.','Ease the white status bars as the warm sky fades.','Let the scanner and workshop lights compete less with the action bar.','Use sustained storm light as the reference and ignore brief lightning flashes.','Keep the reticle at full intensity against pale mist.','Retain near-daylight contrast against bright snow.','Approved V2 uses the softer beam in both views. The fixed comparison borrows the earlier HUD.','Preserve aim contrast against the changing teal and violet haze.'];
+const q=s=>document.querySelector(s),make=t=>document.createElement(t),modes=[...q('#modes').querySelectorAll('button')].slice(0,3),controls=[q('#gain'),q('#reticle')],images=[],tiles=[],tabs=[],settings=presets.map(a=>a.slice());
+let active=-1,mode=0;
+const layer=(w,h)=>{let c=make('canvas');c.width=w;c.height=h;return c};
+function mask(w,h,aim){
+ const c=layer(w,h),g=c.getContext('2d');g.scale(w/1671,h/941);g.fillStyle='white';
+ function oct(x,y,w,h,d){g.beginPath();g.moveTo(x+d,y);g.lineTo(x+w-d,y);g.lineTo(x+w,y+d);g.lineTo(x+w,y+h-d);g.lineTo(x+w-d,y+h);g.lineTo(x+d,y+h);g.lineTo(x,y+h-d);g.lineTo(x,y+d);g.closePath();g.fill()}
+ if(aim){g.fillRect(821,468,29,6);g.fillRect(833,456,6,29)}
+ else{g.filter='blur(1px)';oct(561,17,550,32,14);oct(25,845,301,72,12);[632,716,800,883,967].forEach(x=>oct(x,852,73,67,12));g.filter='blur(5px)';oct(628,848,81,75,13)}
+ return c
+}
+function render(i,fixed=false){
+ const im=images[i],w=im.width,h=im.height,c=layer(w,h),g=c.getContext('2d');g.drawImage(im,0,0);
+ if(i===6&&!fixed||i!==6&&fixed)return c;
+ for(let j=0;j<2;j++){
+  const k=settings[i][j];if(k===100)continue;
+  const patch=mask(w,h,j),p=patch.getContext('2d');p.globalCompositeOperation='source-in';
+  if(i===6)p.drawImage(images[8],0,0,w,h);
+  else{p.filter='brightness('+k+'%)';p.drawImage(im,0,0)}
+  g.drawImage(patch,0,0)
+ }
+ return c
+}
+function desc(i){return i===6?'Approved V2':'HUD '+settings[i][0]+'%  ·  Reticle '+settings[i][1]+'%'}
+function tile(i){const c=tiles[i];c.width=images[i].width;c.height=images[i].height;c.getContext('2d').drawImage(render(i),0,0);c.closest('figure').querySelector('span').textContent=desc(i)}
+function draw(){
+ const c=q('#full'),g=c.getContext('2d'),f=+q('#divider').value/100;
+ if(mode===1)g.drawImage(render(active,true),0,0);
+ else{g.drawImage(tiles[active],0,0);if(mode===2){g.save();g.beginPath();g.rect(0,0,c.width*f,c.height);g.clip();g.drawImage(render(active,true),0,0);g.restore()}}
+ q('#stage').style.setProperty('--pos',f*100+'%')
+}
+function show(i){
+ active=i;const grid=i<0;q('main').hidden=!grid;q('#detail').hidden=grid;q('#all').setAttribute('aria-pressed',String(grid));q('#save').textContent=grid?'Save overview':'Save view';
+ tabs.forEach((t,j)=>t.setAttribute('aria-pressed',String(i===j)));if(grid)return;
+ modes.forEach((t,j)=>t.setAttribute('aria-pressed',String(mode===j)));q('#note').textContent=notes[i];q('#split').hidden=mode!==2;q('#stage').classList.toggle('split',mode===2);q('#tune').hidden=i===6||mode===1;q('#reset').hidden=i===6||mode===1;
+ controls.forEach((a,j)=>{a.value=settings[i][j];a.nextElementSibling.textContent=a.value+'%'});q('#full').width=images[i].width;q('#full').height=images[i].height;draw()
+}
+
+q('#save').disabled=true;
+Promise.all(files.map(async(f,i)=>{const im=new Image();im.src='../Frontier-Lighting-v'+f+'.webp';await new Promise((ok,fail)=>{im.onload=ok;im.onerror=fail});images[i]=im})).then(()=>{
+ names.forEach((name,i)=>{
+  const tab=make('button'),fig=make('figure'),cap=make('figcaption'),b=make('button'),c=make('canvas');
+  tab.textContent=name;tabs.push(tab);q('#scenes').append(tab);cap.append(name,make('span'));b.setAttribute('aria-label','Compare '+name);b.append(c);fig.append(cap,b);q('main').append(fig);tiles.push(c);tile(i);
+  b.onclick=tab.onclick=()=>{show(i);window.scrollTo(0,0)}
+ });
+ q('#all').onclick=()=>show(-1);modes.forEach((b,i)=>b.onclick=()=>{mode=i;show(active)});
+ q('#divider').oninput=draw;
+ function drag(e){if(mode!==2)return;let r=q('#stage').getBoundingClientRect();q('#divider').value=100*(e.clientX-r.left)/r.width;draw()}
+ q('#stage').onpointerdown=e=>{q('#stage').setPointerCapture(e.pointerId);drag(e)};
+ q('#stage').onpointermove=e=>{if(e.buttons)drag(e)};
+ controls.forEach((a,j)=>a.oninput=()=>{settings[active][j]=+a.value;a.nextElementSibling.textContent=a.value+'%';tile(active);draw()});
+ q('#reset').onclick=()=>{settings[active]=presets[active].slice();tile(active);show(active)};
+ q('#save').onclick=()=>{
+ let c=q('#full');
+ if(active<0){c=layer(3402,4040);const g=c.getContext('2d');g.fillStyle='#0c131d';g.fillRect(0,0,c.width,c.height);g.font='29px system-ui';g.fillStyle='white';tiles.forEach((t,i)=>{let x=20+i%2*1691,y=50+1010*Math.floor(i/2);g.fillText(names[i]+'    '+desc(i),x,y-10);g.drawImage(t,x,y,1671,941)})}
+ c.toBlob(blob=>{let a=make('a');a.href=URL.createObjectURL(blob);a.download=(active<0?'Overview':names[active]+'-'+modes[mode].textContent)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)})
+ };
+ if(location.hash==='#proof'){
+ const sum=(c,x,y,w,h)=>c.getContext('2d').getImageData(x,y,w,h).data.reduce((a,b)=>a+b,0);
+ tiles.forEach((t,i)=>{const orig=render(i,true);if(sum(t,540,500,50,50)!==sum(orig,540,500,50,50)||i>0&&sum(t,35,850,240,55)>=sum(orig,35,850,240,55))throw Error(names[i]);mode=2;show(i);if(sum(q('#full'),35,850,240,55)!==sum(orig,35,850,240,55))throw Error('Split')});mode=0;document.body.className='proof'
+ }
+ show(-1);q('#save').disabled=location.protocol==='file:';if(q('#save').disabled)q('#save').textContent='Serve locally to export';q('#status').hidden=true
+}).catch(e=>q('#status').textContent='Preview error — '+e.message)
+</script></html>
