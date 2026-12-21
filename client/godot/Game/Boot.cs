@@ -3774,6 +3774,7 @@ namespace SpaceAdventure.Game
             Phase33Checks(Check); // Phase 33, Boot.Phase33.cs
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
+            FirstStepsView.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);
             SiteChecks(Check);
