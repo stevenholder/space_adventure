@@ -31,7 +31,7 @@ namespace SpaceAdventure.Game.UI
             "flight_mult" => $"+{Pct(bonus)} ship thrust",
             "loot_extra_roll" => $"+{Pct(bonus)} extra loot roll",
             "buy_discount" => $"−{Pct(bonus)} buy prices",
-            "discovery_range" => $"+{Pct(bonus)} discovery range (not active yet)",
+            "discovery_range" => $"+{Pct(bonus)} discovery range",
             // Phase 12
             "gather_speed" => $"−{Pct(bonus)} channel time",
             "craft_extra" => $"+{Pct(bonus)} bonus craft output",
@@ -41,7 +41,6 @@ namespace SpaceAdventure.Game.UI
         internal static string SynergyText(SynergyDef sy, double bonus) => sy.What switch
         {
             "loot_extra_roll" => $"+{Pct(bonus)} loot rolls" + (sy.Where == "poi" ? " in discovered POIs" : ""),
-            "drive_grip" => $"+{Pct(bonus)} rover grip (not active yet)",
             "sell_bonus" => $"+{Pct(bonus)} sell prices",
             "gather_speed" => $"−{Pct(bonus)} drill time",
             _ => $"+{Pct(bonus)} {sy.What}",

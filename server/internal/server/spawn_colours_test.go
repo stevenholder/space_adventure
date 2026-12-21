@@ -138,7 +138,7 @@ func TestColoursAreNotEquipSlots(t *testing.T) {
 	srv, _ := newTestServer(t)
 	for _, slot := range []string{slotSkin, slotSuit} {
 		for _, item := range []string{"skin.04", "suit.rust", ""} {
-			p := &store.Player{Equipped: map[string]string{}}
+			p := &store.Player{Equipped: map[string]store.Stack{}}
 			err := sim.Equip(p, slot, item, srv.reg)
 			if err == nil || !strings.Contains(err.Error(), sim.ReasonWrongSlot) {
 				t.Errorf("Equip(%s, %q) = %v, want %s", slot, item, err, sim.ReasonWrongSlot)

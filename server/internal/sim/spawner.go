@@ -137,6 +137,9 @@ func StepNPCRespawn(e *Ent, dt float64, ctx StepCtx) {
 		return // not a combatant — see CombatStateFor on the nil-interface trap
 	}
 
+	if e.Flags&protocol.FlagDowned != 0 {
+		return // Phase 31: a downed NPC's bleed is the server's; it dies when that clears the flag
+	}
 	if e.Health <= 0 && e.Flags&protocol.FlagDead == 0 {
 		e.Health = 0
 		e.Flags |= protocol.FlagDead

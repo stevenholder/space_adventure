@@ -28,6 +28,13 @@ namespace SpaceAdventure.Sim
         public const double FacingHold = 0.1;
         public const double WallTol = 1e-3;
         public const double EpsDegen = 1e-6;
+        /// <summary>Phase 28: aiming down sights caps on-foot target speed at WalkSpeed·this.</summary>
+        public const double AimMoveMult = 0.5;
+
+        /// <summary>Phase 30 over_mult: over carry capacity, target speed × this (no sprint).</summary>
+        public const double OverMult = 0.75;
+        /// <summary>crawl_speed (Phase 31): a downed body's target speed, m/s.</summary>
+        public const double CrawlSpeed = 0.8;
     }
 
     /// <summary>Per-tick movement mode partition (GDD integrator step 3).</summary>
@@ -91,8 +98,13 @@ namespace SpaceAdventure.Sim
             double my = SanitiseAxis(inp.MoveY);
             double m = Hypot(mx, my);
             if (m > 1) { mx /= m; my /= m; }
-            bool sprint = (inp.ActionMask & Action.Sprint) != 0;
+            bool aim = (inp.ActionMask & Action.Aim) != 0;
+            bool sprint = (inp.ActionMask & Action.Sprint) != 0 && !aim; // aim wins (Phase 28)
             bool jump = (inp.ActionMask & Action.Jump) != 0;
+            double loadMult = 1;
+            if (inp.Load == Load.Over) { sprint = false; loadMult = Rules.OverMult; } // Phase 30
+            else if (inp.Load == Load.Pinned) { mx = 0; my = 0; sprint = false; jump = false; }
+            else if (inp.Load == Load.Downed) { sprint = false; jump = false; aim = false; } // Phase 31: crawl
 
             Vec3 look = inp.LookDir;
             if (!Finite(look) || look.Length < Rules.EpsDegen) look = prevLook;
@@ -119,7 +131,9 @@ namespace SpaceAdventure.Sim
             Vec3 target = Vec3.Zero;
             if (hasTarget)
                 target = wish.Normalized() *
-                    (sprint ? Rules.SprintSpeed * EffMult(inp.SprintMult) : Rules.WalkSpeed);
+                    (inp.Load == Load.Downed ? Rules.CrawlSpeed
+                     : aim ? Rules.WalkSpeed * Rules.AimMoveMult
+                         : sprint ? Rules.SprintSpeed * EffMult(inp.SprintMult) : Rules.WalkSpeed) * loadMult;
 
             switch (mode)
             {

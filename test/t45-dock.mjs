@@ -8,7 +8,8 @@
  *   server 1  DATABASE_URL=sqlite://<tmp>/t45.db, accounts only, SA_START
  *             seeds EVERY new character (it is global) with a dock site, a
  *             chest, ammo (an item no bill wants) and 50 each of plates,
- *             wiring, iron + 4 cores.
+ *             wiring, iron + 4 cores, plus two rovers' components (Phase
+ *             33: the rover recipe eats comp.chassis/wheels/engine).
  *   server 2  the SAME database after a SIGTERM.
  *
  * Why the seed is shaped this way (contract gaps, see the report):
@@ -57,11 +58,12 @@
  *
  * Run (from the repo root):  node test/t45-dock.mjs
  *   SA_SERVER_BIN=<path> skips the build (uses that binary).
- * Ports: the first free one in 18090–18099 (bare-server rule).
+ * Ports: the first free one in 18090–18099 (bare-server rule); T45_PORT=<n>
+ *   scans n..n+4 instead.
  * Budget: about two minutes (30 s of it the rover's channel).
  */
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -70,7 +72,13 @@ import { EVENT, OP, TYPE_STRUCTURE, TYPE_VEHICLE, TYPE_NPC, decodeCraftEnd, deco
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const EV_PARTY_UPDATE = 0x0009, EV_PARTY_INVITED = 0x000b
-const START = 'credits=0,site.dock=1,structure.chest=1,ammo.cell=10,mat.plate.steel=50,mat.wiring=50,mat.ingot.iron=50,mat.core=4'
+// Phase 33: the rover is built from components (comp.chassis + comp.wheels
+// + comp.engine), read from the recipe book; the seed carries two rovers'
+// worth so the second craft is refused for no_space with the materials in
+// the bag, not for missing_materials.
+const RB = Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'server/data/recipes.json'), 'utf8')).recipes.map((r) => [r.id, r]))
+const ROVER_SEED = RB['recipe.vehicle.rover'].inputs.map(({ item, qty }) => `${item}=${qty * 2}`)
+const START = ['credits=0,site.dock=1,structure.chest=1,ammo.cell=10,mat.plate.steel=50,mat.wiring=50,mat.ingot.iron=50,mat.core=4', ...ROVER_SEED].join(',')
 const BILL = { 'mat.plate.steel': 60, 'mat.wiring': 24, 'mat.ingot.iron': 20, 'mat.core': 4 }
 const UNITS = Object.values(BILL).reduce((a, b) => a + b, 0) // 108
 const pctOf = (delivered) => Math.floor((delivered * 100) / UNITS)
@@ -81,7 +89,7 @@ const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).set
 function hello (n_, tk) {
   const n = enc.encode(n_), t = enc.encode(tk)
   const b = u8(2 + 4 + n.length + 4 + t.length), d = new DataView(b.buffer)
-  d.setUint16(0, 2, true); d.setUint32(2, n.length, true); b.set(n, 6)
+  d.setUint16(0, 3, true); d.setUint32(2, n.length, true); b.set(n, 6)
   d.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(1, b)
 }
@@ -139,8 +147,10 @@ async function freePort (skip = []) {
     const s = createServer(); s.unref(); s.on('error', () => res(false))
     s.listen(p, '127.0.0.1', () => s.close(() => res(true)))
   })
-  for (let p = 18090; p <= 18099; p++) if (!skip.includes(p) && await tryPort(p)) return p
-  throw new Fail('no free port in 18090–18099')
+  // T45_PORT=<n> moves the scan to n..n+4 (a bare run that must stay in its own port range).
+  const lo = Number(process.env.T45_PORT ?? 18090), hi = process.env.T45_PORT ? lo + 4 : 18099
+  for (let p = lo; p <= hi; p++) if (!skip.includes(p) && await tryPort(p)) return p
+  throw new Fail(`no free port in ${lo}–${hi}`)
 }
 function build () {
   if (process.env.SA_SERVER_BIN) return process.env.SA_SERVER_BIN
@@ -150,7 +160,8 @@ function build () {
 }
 async function startServer (bin, port, env, tag) {
   const p = spawn(bin, ['-listen', `127.0.0.1:${port}`, '-metrics', ''], {
-    env: { ...process.env, SA_GUESTS: '', SA_START: '', ...env },
+    // Phase 30: SA_START's bill outweighs 40 kg; this test is not about weight.
+    env: { ...process.env, SA_GUESTS: '', SA_START: '', SA_CARRY_KG: '1000', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const log = []
@@ -290,6 +301,7 @@ async function faceDir (c, dir) {
 }
 async function approach (c, id, close = 2.2) {
   const at = () => c.ents.get(id)?.pos
+  await wait(() => at(), 2000) // the place reply can lead the first snapshot row by a tick (racy on the base too)
   check(`${c.name} sees structure ${id} in the snapshot`, !!at(), '')
   const d = await walkTo(c, at, close)
   await faceAt(c, at(), 0.6)
@@ -372,9 +384,10 @@ try {
     J([dockI && { station: dockI.station, demolish: dockI.demolish }, site?.demolish, roverI && { kind: roverI.kind, stack_max: roverI.stack_max }]))
   const R = Object.fromEntries((A.defs.recipes ?? []).map((r) => [r.id, r]))
   const roverR = R['recipe.vehicle.rover'], shipR = R['recipe.ship.v1'], siteR = R['recipe.site.dock']
-  check('defs: rover + ship recipes at the dock, the site at the bench (construction 10/20/15)',
-    roverR?.station === 'dock' && roverR.skill === 'construction' && roverR.level === 10 &&
-    shipR?.station === 'dock' && shipR.level === 20 && siteR?.station === 'bench' && siteR.level === 15,
+  // Phase 33 skill gates (common 1, uncommon 3, rare 5, epic 10).
+  check('defs: rover + ship recipes at the dock, the site at the bench (construction 5/10/10)',
+    roverR?.station === 'dock' && roverR.skill === 'construction' && roverR.level === 5 &&
+    shipR?.station === 'dock' && shipR.level === 10 && siteR?.station === 'bench' && siteR.level === 10,
     J([roverR, shipR, siteR].map((r) => r && [r.id, r.station, r.skill, r.level, r.seconds])))
   const bagA0 = await bag(A)
   check('A starts with the seed (site, chest, 50 plates/wiring/iron, 4 cores)',

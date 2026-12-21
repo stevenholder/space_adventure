@@ -54,6 +54,9 @@ type ShipState struct {
 	// Owner is the stable identity key of the player who bought this ship
 	// (GDD "Ownership": one ship per owner, spawned on purchase or join).
 	Owner string
+	// OwnerName is the owner's display name, for the spawn row (loop
+	// polish 2: the client offers a hold only on its own vehicle).
+	OwnerName string
 }
 
 // NewShipState builds a parked ship's state for the given owner.

@@ -44,7 +44,7 @@ func TestSkillAwards(t *testing.T) {
 
 	// Commerce first, on the proven pattern: walk in and buy (1 XP per 5 cr).
 	walkToNPC(t, a, qm)
-	a.cmdOK(t, 1, protocol.OpShopBuy, fmt.Sprintf(`{"npc":%d,"item":"weapon.pulse","qty":1}`, qm))
+	a.cmdOK(t, 1, protocol.OpShopBuy, fmt.Sprintf(`{"npc":%d,"item":"weapon.sidearm","qty":1}`, qm)) // Phase 33: the vendor's gun
 
 	// Athletics: sprint a few seconds in the open (paid per whole 10 m).
 	for i := 0; i < 80; i++ {
@@ -80,7 +80,7 @@ func TestSkillAwards(t *testing.T) {
 	// The price is data (Phase 22 moved it); 1 XP per 5 cr moved.
 	var price int64
 	for _, st := range s.reg.NPCs["npc.quartermaster"].Stock {
-		if st.Item == "weapon.pulse" {
+		if st.Item == "weapon.sidearm" && st.Skin == "" {
 			price = st.Price
 		}
 	}

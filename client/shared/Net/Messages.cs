@@ -60,6 +60,7 @@ namespace SpaceAdventure.Net
         public const ushort Sprint = 0x0001;
         public const ushort Jump = 0x0002;
         public const ushort Boost = 0x0004; // Phase 5
+        public const ushort Aim = 0x0008; // Phase 28: aiming down sights (on foot)
     }
 
     /// <summary>Entity row flag bits.</summary>
@@ -70,6 +71,7 @@ namespace SpaceAdventure.Net
         public const byte Dead = 0x04;
         public const byte Firing = 0x08;
         public const byte Space = 0x10; // Phase 5: ship in the space regime
+        public const byte Downed = 0x20; // Phase 31: down, bleeding out (health 0, Dead clear)
     }
 
     /// <summary>cmd opcodes.</summary>
@@ -105,6 +107,15 @@ namespace SpaceAdventure.Net
         public const ushort ChestTake = 0x0019; // same body and result
         public const ushort Deliver = 0x001A;   // Phase 24: {"structure","item","qty"} -> {"bill","pct","inventory"}; qty 0 = peek
         public const ushort PickUp = 0x001B;    // {"structure"} -> {"seconds"}; the channel ends with pick_up_end
+        public const ushort Drop = 0x001C;      // Phase 29: {"uid"} or {"item","qty"} -> {"inventory","equipped","drops"}; lands 2 m ahead
+        public const ushort Repair = 0x001D;    // Phase 30: {"uid","station"} -> {"item","cost","inventory"} at a bench
+        // Phase 31 (PROTOCOL.md): soft death. gather_cancel also ends a revive/execute channel.
+        public const ushort Revive = 0x001E;    // {"target","item"} -> {"target","seconds","item","health_pct"}
+        public const ushort Execute = 0x001F;   // {"target"} -> {"target","seconds"}
+        public const ushort GiveUp = 0x0020;    // {} -> {}
+        public const ushort Machine = 0x0021;   // {structure,action,...} -> machine view (Phase 33)
+        public const ushort Mod = 0x0022;       // Phase 32: {weapon,slot,attach} | {weapon,slot,strip:true} -> {inventory,equipped,weapon,stats}
+        public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
 
     /// <summary>cmd_result status codes.</summary>
@@ -141,6 +152,9 @@ namespace SpaceAdventure.Net
         public const ushort Chat = 0x0011; // Phase 20: entity = speaker, data = name + "\0" + text
         public const ushort CraftEnd = 0x0012; // Phase 22: {recipe,reason,item,qty} — gather_end's shape, one per finished unit
         public const ushort PickUpEnd = 0x0013; // Phase 23: {structure,ok,inventory} or {structure,ok:false,reason}
+        public const ushort Gear = 0x0014; // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, on change
+        public const ushort Downed = 0x0015; // Phase 31: broadcast, DownedEvent's 11 bytes
+        public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
     }
 
     /// <summary>collider kinds.</summary>
@@ -155,8 +169,13 @@ namespace SpaceAdventure.Net
         /// <summary>Protocol version this client speaks (PROTOCOL.md v2).</summary>
         public const ushort VersionPhase2 = 2;
 
+        /// <summary>Phase 29: item instances (inventory/equipped carry uid'd objects). What hello sends and hello_ack must echo.</summary>
+        public const ushort VersionPhase29 = 3;
+
         /// <summary>Max WebSocket message size; a larger frame closes with 1009.</summary>
         public const int MaxMessageSize = 64 * 1024;
+        /// <summary>Phase 33: what the server may send in one message (the defs payload outgrew 64 KiB).</summary>
+        public const int MaxServerMessageSize = 128 * 1024;
 
         /// <summary>Bytes in one snapshot entity row. Fixed, and asserted on decode.</summary>
         public const int EntitySize = 54;
@@ -185,7 +204,7 @@ namespace SpaceAdventure.Net
         public static byte[] Hello(string name, string token)
             => new WireWriter(64)
                 .U16(Msg.Hello)
-                .U16(Wire.VersionPhase2)
+                .U16(Wire.VersionPhase29)
                 .LengthPrefixedUtf8(name)
                 .LengthPrefixedUtf8(token)
                 .ToArray();
@@ -276,6 +295,7 @@ namespace SpaceAdventure.Net
         public bool Dead => (Flags & EntityFlags.Dead) != 0;
         public bool Firing => (Flags & EntityFlags.Firing) != 0;
         public bool Space => (Flags & EntityFlags.Space) != 0;
+        public bool Downed => (Flags & EntityFlags.Downed) != 0;
 
         /// <summary>
         /// View pitch in radians, un-quantising PROTOCOL's i8. Visual only —
@@ -305,6 +325,85 @@ namespace SpaceAdventure.Net
         public uint EntityId;
         public ushort EventId;
         public byte[] Data;
+    }
+
+    /// <summary>
+    /// A decoded `hit` event (0x0003): u32 shooter | f32 point[3] | u16 damage |
+    /// u16 health_after | u8 flags (Phase 28, optional). A 20-byte payload — every
+    /// hit that is not a player's hitscan shot, and any pre-Phase-28 server — reads
+    /// as flags 0. Bit 0 of flags is a headshot. Phase 30: every hit carries
+    /// flags; bit 1 armored, bit 2 stopped (pen &lt; class), bits 4-6 the zone.
+    /// </summary>
+    public struct HitEvent
+    {
+        public const byte FlagHeadshot = 0x01;
+        public const byte FlagArmored = 0x02;
+        public const byte FlagStopped = 0x04;
+        /// <summary>Zones in bits 4-6: 0 unknown, then these.</summary>
+        public static readonly string[] ZoneNames = { "", "head", "torso", "arms", "legs", "spread" };
+
+        public uint Victim;
+        public uint Shooter;
+        public SpaceAdventure.Sim.Vec3 Point;
+        public int Damage;
+        public int HealthAfter;
+        public byte Flags;
+
+        public bool Headshot => (Flags & FlagHeadshot) != 0;
+        public bool Armored => (Flags & FlagArmored) != 0;
+        /// <summary>Armor stopped it (pen below class); armored and not stopped = penetrated.</summary>
+        public bool Stopped => Armored && (Flags & FlagStopped) != 0;
+        public string Zone { get { int z = (Flags >> 4) & 7; return z < ZoneNames.Length ? ZoneNames[z] : ""; } }
+
+        /// <summary>False when the payload is shorter than the 20-byte base layout.</summary>
+        public static bool TryParse(EventMsg ev, out HitEvent hit)
+        {
+            hit = default;
+            if (ev.Data == null || ev.Data.Length < 20) return false;
+            var r = new WireReader(ev.Data);
+            hit.Victim = ev.EntityId;
+            hit.Shooter = r.ReadU32();
+            hit.Point = new SpaceAdventure.Sim.Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32());
+            hit.Damage = r.ReadU16();
+            hit.HealthAfter = r.ReadU16();
+            hit.Flags = r.Remaining > 0 ? r.ReadU8() : (byte)0;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Phase 31 `downed` event (0x0015), entity = the downed body, 11 bytes LE:
+    /// u16 bleed_left_ticks | u16 bleed_max_ticks | u32 actor_id | u8 channel |
+    /// u16 channel_ticks. bleed_max 0 = no longer downed (revived, or dead: the
+    /// snapshot's dead flag says which). Ticks are 20 Hz.
+    /// </summary>
+    public struct DownedEvent
+    {
+        public const byte ChannelNone = 0, ChannelRevive = 1, ChannelExecute = 2;
+        public const double TickSeconds = 0.05;
+
+        public uint Body;
+        public int BleedLeft;
+        public int BleedMax;
+        public uint Actor;
+        public byte Channel;
+        public int ChannelTicks;
+
+        public bool Down => BleedMax > 0;
+
+        public static bool TryParse(EventMsg ev, out DownedEvent d)
+        {
+            d = default;
+            if (ev.Data == null || ev.Data.Length < 11) return false;
+            var r = new WireReader(ev.Data);
+            d.Body = ev.EntityId;
+            d.BleedLeft = r.ReadU16();
+            d.BleedMax = r.ReadU16();
+            d.Actor = r.ReadU32();
+            d.Channel = r.ReadU8();
+            d.ChannelTicks = r.ReadU16();
+            return true;
+        }
     }
 
     /// <summary>

@@ -146,6 +146,16 @@ namespace SpaceAdventure.Game
         /// </summary>
         private const double FireIntervalSeconds = 0.15;
         private double _nextFireAt;
+        // Phase 28 gunplay: the predicted cone the crosshair draws, the burst's
+        // side bias (re-rolled each burst), the fire-ends-sprint hold, and the
+        // local shot count (the rig's burst phase counts it).
+        private readonly ConeOfFire _cone = new ConeOfFire();
+        private string _coneWeapon = "";
+        private double _recoilBias, _sprintHoldUntil;
+        private readonly Random _recoilRng = new Random();
+        private int _localShots;
+        private bool _sprintPose;
+        private const double FireEndsSprintFor = 0.25;
 
         private AssetRegistry _assets;
         private EntityViews _views;
@@ -244,7 +254,7 @@ namespace SpaceAdventure.Game
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
             (_skillsView?.Open ?? false) || (_gameMenu?.Open ?? false) ||
             (_benchView?.Open ?? false) || (_settingsView?.Open ?? false) ||
-            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false);
+            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false) || Phase33Open || Phase32Open;
 
         private TerrainField _terrain;
         private Sim.Collider[] _colliders = Array.Empty<Sim.Collider>();
@@ -1220,12 +1230,17 @@ namespace SpaceAdventure.Game
             _chatView = new ChatView(_ui.Root, SendChat) { Closed = () => _chat.Open = false };
             _bagsView = new BackpackView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b), _interact, _skills);
             _sheetView = new CharacterView(_ui.Root, _character, _skills, _icons, _assets, NextCmdSeq, b => _net.Send(b));
+            _sheetView.SelfLabel = () => _views.LabelOf(_net.EntityId);
             _promptView = new PromptView(_ui.Root);
             _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
+            _journalView.Carried = _character.Count;
             _partyView = new PartyView(_ui.Root, _partyState, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
             _skillsFeed = new SkillsFeed(_ui.Root);
+            Phase31Init(); // Boot.Phase31.cs: the downed screen, security tag, plates, the cone's downed prompt
+            Phase33Init(); // Boot.Phase33.cs: the machine panel, the recipe tree
+            Phase32Init(); // Boot.Phase32.cs: the gunsmith, fitted attachments on every gun
             _settings = new Settings();
             _settings.Load();
             _settingsView = new SettingsView(_ui.Root, _settings, ApplySettings);
@@ -1404,12 +1419,12 @@ namespace SpaceAdventure.Game
                 _character.WieldMelee = !_character.WieldMelee;
                 _net.Send(Character.WieldCmd(NextCmdSeq(), _character.WieldMelee));
             }
-            if (_input.Pressed(Binds.Of("reload")) && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
+            if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
             {
                 _net.Send(Character.ReloadCmd(NextCmdSeq()));
                 // Cosmetic and local, like the muzzle flash: the arms time
                 // themselves to the weapon's reload_time.
-                double rt = _character.Defs.Item(_character.Primary).Weapon.ReloadTime;
+                double rt = Phase32ReloadPressed(); // Phase 32: the folded reload_time, shots held until it ends
                 _viewModel.Reload(rt > 0 ? rt : 2.0);
                 _sfx.Reload(rt > 0 ? rt : 2.0);
             }
@@ -1440,6 +1455,7 @@ namespace SpaceAdventure.Game
                 if (open) _journalView.Show(false);
             }
             if (_input.Pressed(Binds.Of("skills"))) ToggleSkills();
+            if (_input.Pressed(Binds.Of("gunsmith"))) ToggleGunsmith(); // Phase 32
 
             // The map and the panels want the pointer. Movement keeps working
             // under either.
@@ -1464,8 +1480,11 @@ namespace SpaceAdventure.Game
                 if (SeatKind == EntityType.Ship && _ship.Ready) upPos = _ship.State.Pos;
                 else if (_rover.Ready) upPos = _rover.State.Pos;
             }
+            _fps.RecoilEnabled = _seat == 0;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
+            GunplayInput(ref li, captured);
+            if (li.FirePressed && _seat == 0) _fps.Recoil.Hold(Clock.Now);   // a held trigger keeps the burst open
 
             // Fixed 20 Hz input, matching the server's tick. Sending at frame
             // rate would put several inputs in one tick, and the server keeps
@@ -1495,7 +1514,7 @@ namespace SpaceAdventure.Game
             // `ui_close_dist`): the shop and the bench are somebody's counter.
             if (_interact.ShopOpen && OutOfCounterRange(_interact.ShopNpc)) { _interact.CloseShop(); _shopView.Show(false); }
             if (_benchView.Open && _benchView.Bench != 0 && OutOfCounterRange(_benchView.Bench)) _benchView.Show(false);
-            else if (_chestView.Open && _chestView.Chest != 0 && OutOfCounterRange(_chestView.Chest)) _chestView.Show(false);
+            else if (_chestView.Open && _chestView.Chest != 0 && OutOfCounterRange(_chestView.Chest, _chestView.HoldCap > 0 ? HoldCloseDist : CounterCloseDist)) _chestView.Show(false);
             // A site's panel also closes the moment the site becomes the dock (its id despawns first).
             else if (_deliverView.Open && _deliverView.Site != 0 && OutOfCounterRange(_deliverView.Site)) _deliverView.Show(false);
             else if (Clock.Now > _noticeUntil) _interact.Notice = "";
@@ -1504,12 +1523,17 @@ namespace SpaceAdventure.Game
             if (li.InteractPressed && !_map.Open && !(_bagsView.Open || _sheetView.Open)) OnInteract();
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
 
+            Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
+            Phase33Frame(); // the machine panel's poll, bar and walk-away close
+            Phase32Frame(); // fitted attachments, the optic's sight line and zoom, the laser dot
+            ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
             _timeline.OneWaySeconds = _net.RttMs > 0 ? _net.RttMs / 2000.0 : 0.0;
             _views.Render(_timeline, _net.EntityId);
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             _views.PlaceSeated();   // after the vehicle you drive has moved
-            _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(0.35f, 0.25f, 0.1f); // above and right of the eye: lights the top and rear of the rifle
+            _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
+            _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(-0.10f, 0.30f, 0.05f); // above and a little left of the eye: lights the top and the left flank the hip pose turns to the eye (framing pass)
 
             // The rig follows the character sheet, which is the one place
             // that knows what is equipped. The body stands where the
@@ -1538,16 +1562,24 @@ namespace SpaceAdventure.Game
                 }
                 _rigWorn.Clear();
             }
-            _viewModel.ArmsVisible = CanShoot;
+            _viewModel.ArmsVisible = CanShoot && !_selfDowned;
             string held = _character.Held;
-            bool holding = CanShoot && !string.IsNullOrEmpty(held);
+            bool holding = CanShoot && !_selfDowned && !string.IsNullOrEmpty(held);
             _viewModel.Hold(holding ? _views.Defs.ItemAsset(held) : "", holding ? _views.Defs.HoldSuffix(held) : "");
-            _viewModel.BodyVisible = _seat == 0;
+            _viewModel.BodyVisible = _seat == 0 && !_selfDowned; // downed: the eye is on the ground, inside the standing body
             State body = _predictor.State;
             _viewModel.Place(_predictor.Smooth.Pos, body.Facing);
             // Right mouse aims, only while the world has the pointer (a free
             // cursor's right-click belongs to the bags and the hotbar).
-            bool aiming = _rigAim || (CanShoot && Swung == null && _input.RightButtonHeld && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured);
+            bool aiming = AimHeld(captured);
+            // Sprinting by the bit actually sent (aim and fire clear it) and
+            // faster than a walk: the gun goes to its sprint pose. Hysteresis
+            // (in past walk + 0.5, out under walk), and no grounded test: a
+            // bump in the ground flickered the pose for a frame.
+            double hs = HorizontalSpeed(body);
+            _sprintPose = _seat == 0 && (li.ActionMask & Net.Action.Sprint) != 0
+                && hs > Rules.WalkSpeed + (_sprintPose ? 0.0 : 0.5);
+            _viewModel.Sprinting = _sprintPose;
             float clear = _rigLowered ? 0f
                 : _seat == 0 ? ViewModel.Blocked(_camera.GlobalPosition, -_camera.GlobalBasis.Z, ViewModel.Reach, _colliders, _terrain)
                 : float.PositiveInfinity;
@@ -1561,6 +1593,7 @@ namespace SpaceAdventure.Game
             _fx.Tick();
 
             UpdateHudView();
+            Phase31Hud();
             ChatFrame();
             _combatFeed.Tick(_camera);
             _skillsFeed.Tick(_skills, _character.Defs, (float)Clock.Now);
@@ -1589,10 +1622,12 @@ namespace SpaceAdventure.Game
                 _net.Send(Encode.Disembark());
                 return;
             }
+            if (Phase31Swallows()) return; // downed, or F on a downed body (Phase31Frame holds it)
             if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); return; }
             if (_benchView.Open) { _benchView.Show(false); return; }
             if (_chestView.Open) { _chestView.Show(false); return; }
             if (_deliverView.Open) { _deliverView.Show(false); return; }
+            if (Phase33InteractCloses()) return; // the machine panel / recipe tree
             if (_interact.Target == 0) return;
             switch (_interact.TargetType)
             {
@@ -1606,6 +1641,9 @@ namespace SpaceAdventure.Game
                     // anyone else's opens now.
                     if (_interact.IsMine(sv)) { _holdTarget = sv.Id; _holdStart = Clock.Now; }
                     else OpenStructure(sv);
+                    break;
+                case EntityType.Npc when _views.TryGet(_interact.Target, out var kv) && IsBank(kv.Label):
+                    OpenBank(_interact.Target); // Phase 31
                     break;
                 case EntityType.Npc when _views.TryGet(_interact.Target, out var bv) && UI.CraftRules.StationOfNpc(_character.Defs, bv.Label) != "":
                     OpenStation(_interact.Target, UI.CraftRules.StationOfNpc(_character.Defs, bv.Label));
@@ -1624,9 +1662,9 @@ namespace SpaceAdventure.Game
                     break;
                 case EntityType.Vehicle:
                 case EntityType.Ship:
-                    // Ask for the control seat; on "occupied" the seat_result
-                    // handler walks down the passenger seats.
-                    _net.Send(Encode.Board(_interact.Target, 1));
+                    // Phase 30: wait to see if F is held (the cargo hold); a
+                    // tap boards (UpdateStructureHold), as before.
+                    _holdTarget = _interact.Target; _holdStart = Clock.Now;
                     break;
                 default:
                 {
@@ -1678,6 +1716,59 @@ namespace SpaceAdventure.Game
             // and rig"). The ship's forward is +Z and a Camera3D looks down
             // −Z, so the hull basis is turned about its own up first.
             if (ship && _seat == 1) _camera.GlobalBasis = hull.Basis * Frame.ModelFlip;
+        }
+
+        private const double PulseRecoilV = 0.32;   // the pulse rifle's recoil_v: the arms' kick is scaled against it
+
+        /// <summary>Right mouse aims, only while the world has the pointer (a free cursor's right-click belongs to the bags and the hotbar).</summary>
+        private bool AimHeld(bool captured) => _rigAim || (CanShoot && Swung == null && _input.RightButtonHeld && captured);
+
+        private static double HorizontalSpeed(State st)
+        {
+            Vec3 up = st.Pos.Normalized();
+            return (st.Vel - up * Vec3.Dot(st.Vel, up)).Length;
+        }
+
+        /// <summary>
+        /// Phase 28 input rules, on the mask BOTH the predictor and the wire
+        /// get: the aim bit while the view model is aiming a gun on foot (a
+        /// blade or empty hands never set it); aiming clears sprint; pressing
+        /// fire with a gun ends the sprint for FireEndsSprintFor so it comes up.
+        /// </summary>
+        private void GunplayInput(ref LocalInput li, bool captured)
+        {
+            bool gun = _seat == 0 && _viewModel.Armed && Swung == null && !_hud.Dead && !_selfDowned;
+            bool aim = gun && AimHeld(captured) && !_viewModel.Lowered;
+            if (gun && li.FirePressed && (li.ActionMask & Net.Action.Sprint) != 0) _sprintHoldUntil = Clock.Now + FireEndsSprintFor;
+            if (aim || (gun && Clock.Now < _sprintHoldUntil)) li.ActionMask &= ~Net.Action.Sprint;
+            if (aim) li.ActionMask |= Net.Action.Aim;
+        }
+
+        /// <summary>One local gun shot: the view's kick (on foot) and the predicted cone's bloom.</summary>
+        private void LocalShotRecoil(WeaponDef wd, bool aimed)
+        {
+            double now = Clock.Now;
+            if (_seat == 0)
+            {
+                bool first = _fps.Recoil.BurstOver(now);
+                // A burst drifts one way, like a pattern; each burst rolls its own.
+                if (first) _recoilBias = (_recoilRng.Next(2) == 0 ? -1 : 1) * (0.5 + 0.5 * _recoilRng.NextDouble());
+                var (up, side) = ViewRecoil.ShotKick(wd, first, aimed, _recoilBias, _recoilRng.NextDouble() * 2 - 1);
+                // Phase 30: a worn weapon kicks harder, as the server's spread grows (ViewModel.WearScale).
+                float wear = 1f; // Phase 32: wear is in the folded table (WeaponFold) wd already is
+                _fps.Kick((float)up * wear, (float)side * wear, ViewRecoil.SettleDelay(wd.FireInterval), wd.RecoilRecover);
+            }
+            if (_character.Primary != _coneWeapon) { _cone.Reset(); _coneWeapon = _character.Primary; }
+            _cone.Shot(wd, now, ConeStance(wd, aimed));
+            _localShots++;
+        }
+
+        /// <summary>The server's stance rule on the predicted body (a seat: 1).</summary>
+        private double ConeStance(WeaponDef wd, bool aimed)
+        {
+            if (_seat != 0) return 1;
+            State st = _predictor.State;
+            return ConeOfFire.Stance(wd, aimed, HorizontalSpeed(st) > ConeOfFire.MovingSpeed, !st.Grounded);
         }
 
         private void SendTick(LocalInput li)
@@ -1736,12 +1827,20 @@ namespace SpaceAdventure.Game
             {
                 li.MoveX = 0; li.MoveY = 0; li.ActionMask = 0; li.FirePressed = false;
             }
+            // Phase 31: downed crawls -- no sprint, jump, aim or trigger.
+            if (_selfDowned) { li.ActionMask = 0; li.FirePressed = false; }
             var input = new Sim.Input
             {
                 MoveX = li.MoveX,
                 MoveY = li.MoveY,
                 LookDir = li.Look,
                 ActionMask = li.ActionMask,
+                // Phase 30: the server's own numbers (the `gear` event), so the
+                // prediction runs the step the server runs: Athletics × the
+                // heaviest worn weight class, and the encumbrance state.
+                SprintMult = (1 + _skills.EfficacyBonus(_character.Defs, "athletics")) * _character.Gear.Sprint,
+                // Phase 31: crawling while our row says downed.
+                Load = PredictedLoad(_selfDowned, _character.Gear.Load),
             };
             _predictor.SetColliders(WithMovingBodies(0));
             _predictor.Apply(_seq, input);
@@ -1767,18 +1866,25 @@ namespace SpaceAdventure.Game
                 {
                     _nextFireAt = Clock.Now + (melee.Interval > 0 ? melee.Interval : 0.6);
                     _net.Send(Encode.Fire(_seq, (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z));
-                    _viewModel.Swing(_character.Defs.SwingClip(_character.Held));
+                    _viewModel.Swing(_character.Defs.SwingClip(_character.Held), melee.Interval > 0 ? melee.Interval : 0.6);
                     _sfx.Swing(melee.Hands >= 2);
                 }
             }
-            else if (li.FirePressed && _viewModel.Armed && CanShoot && _character.Magazine != 0 && Clock.Now >= _nextFireAt)
+            // No shot while the gun is still in its sprint or lowered pose:
+            // the press ended the sprint (GunplayInput), the gun comes up, then it fires.
+            else if (li.FirePressed && _viewModel.Armed && CanShoot && _character.Magazine != 0 && Clock.Now >= _nextFireAt
+                     && (_seat != 0 || _viewModel.GunUp) && !Phase32Reloading)
             {
-                double fi = _character.Defs.Item(_character.Primary)?.Weapon?.FireInterval ?? 0;
+                WeaponDef wd = _character.PrimaryWeapon; // Phase 32: folded (attachments, ammo, wear)
+                double fi = wd?.FireInterval ?? 0;
                 _nextFireAt = Clock.Now + (fi > 0 ? fi : FireIntervalSeconds);
                 _net.Send(Encode.Fire(_seq, (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z));
-                _fx.OnLocalFire(_viewModel.Muzzle, _viewModel.Layers);
-                _viewModel.Fire(); // the arms kick; the camera never does
-                _sfx.OwnShot(_character.Primary);
+                if (!(wd?.NoFlash ?? false)) _fx.OnLocalFire(_viewModel.Muzzle, _viewModel.Layers); // Phase 32: a suppressor shows none
+                // The arms kick (scaled by the gun's climb against the pulse
+                // rifle's) and, on foot, the view does too (Phase 28 recoil).
+                _viewModel.Fire(wd != null && wd.RecoilV > 0 ? (float)(wd.RecoilV / PulseRecoilV) : 1f);
+                if (wd != null) LocalShotRecoil(wd, (li.ActionMask & Net.Action.Aim) != 0);
+                _sfx.OwnShot(_character.Primary, Phase32Loudness(_character.Primary, wd)); // Phase 32: folded sound_radius over the bare gun's
             }
             else if (li.FirePressed && _viewModel.Armed && CanShoot && _character.Magazine == 0 && Clock.Now >= _nextFireAt)
             {
@@ -1883,6 +1989,7 @@ namespace SpaceAdventure.Game
                     _timeline.Add(snap, Clock.Now);
                     foreach (var row in snap.Entities)
                     {
+                        Phase31Row(row); // Boot.Phase31.cs: the downed set, our own downed flag
                         if (row.Id == _net.EntityId)
                         {
                             // Occupancy is whatever our row says. On a seat
@@ -1947,7 +2054,7 @@ namespace SpaceAdventure.Game
                             {
                                 var sr = new WireReader(ev.Data);
                                 Vector3 from = Frame.ToGodot(new Vec3(sr.ReadF32(), sr.ReadF32(), sr.ReadF32()));
-                                _sfx.ShotAt(from, _views.TryGet(ev.EntityId, out var shooter) ? shooter.EquippedItem : "");
+                                _sfx.ShotAt(from, _views.TryGet(ev.EntityId, out var shooter) ? shooter.EquippedItem : "", Phase32Loudness(ev.EntityId)); // Phase 32: a suppressor carries less
                             }
                             break;
                         case EventId.Hit:
@@ -1967,6 +2074,8 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.MissionComplete:
                             _missionLog.OnComplete(WireReader.Utf8.GetString(ev.Data));
+                            // The event carries the reward, not the total: ask for the wallet now.
+                            if (_missionLog.TakeWalletStale()) _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
                             if (_journalView.Open) _journalView.Rebuild();
                             break;
                         case EventId.PriorityOffer:
@@ -2018,8 +2127,21 @@ namespace SpaceAdventure.Game
                         case EventId.PickUpEnd:
                             OnPickUpEnd(WireReader.Utf8.GetString(ev.Data));
                             break;
+                        case EventId.Gear:
+                            // Phase 30: carry, load, armor per zone, and the bag / worn map with fresh durability.
+                            _character.OnGear(WireReader.Utf8.GetString(ev.Data));
+                            if (_bagsView.Open) _bagsView.Rebuild();
+                            if (_sheetView.Open) _sheetView.Rebuild();
+                            if (_benchView.Open) _benchView.Rebuild();
+                            break;
                         case EventId.CraftEnd:
                             OnCraftEnd(ChannelEnd.Parse(ev.Data));
+                            break;
+                        case EventId.Downed:
+                            OnDownedEvent(ev); // Phase 31
+                            break;
+                        case EventId.ChannelEnd:
+                            OnReviveChannelEnd(WireReader.Utf8.GetString(ev.Data)); // Phase 31
                             break;
                         case EventId.Worn:
                         {
@@ -2029,7 +2151,8 @@ namespace SpaceAdventure.Game
                             int eq = data.IndexOf('=');
                             if (eq > 0)
                             {
-                                string slot = data.Substring(0, eq), item = data.Substring(eq + 1);
+                                // Phase 29: "slot=item\0skin" when skinned; the display id renders it.
+                                string slot = data.Substring(0, eq), item = SkinnedId(data.Substring(eq + 1));
                                 _views.OnWorn(ev.EntityId, slot, item);
                                 if (ev.EntityId == _net.EntityId)
                                 {
@@ -2052,7 +2175,8 @@ namespace SpaceAdventure.Game
                         }
                         case EventId.Equipped:
                         {
-                            string item = WireReader.Utf8.GetString(ev.Data);
+                            Phase32Equipped(ev.EntityId, WireReader.Utf8.GetString(ev.Data)); // Phase 32: the fitted tail, before the view re-holds
+                            string item = SkinnedId(WireReader.Utf8.GetString(ev.Data)); // Phase 29: "item\0skin"
                             _views.OnEquipped(ev.EntityId, item);
                             // Our own weapon comes down the same channel, and
                             // is replayed at join, so a reconnect holding a
@@ -2093,12 +2217,22 @@ namespace SpaceAdventure.Game
                     CmdResult r = Decode.CmdResult(frame.Reader);
                     _hud.OnCmdResult(r);
                     if (r.Ok && (r.Opcode == Op.Inventory || r.Opcode == Op.ShopBuy || r.Opcode == Op.ShopSell || r.Opcode == Op.ShopBuyback || r.Opcode == Op.Craft
-                        || r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.Deliver)) _character.OnWallet(r.Body);
-                    if (r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.PickUp) OnStructureResult(r);
+                        || r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.Deliver || r.Opcode == Op.Drop || r.Opcode == Op.Repair || r.Opcode == Op.MissionTurnin)) _character.OnWallet(r.Body);
+                    if (r.Ok && r.Opcode == Op.MissionTurnin) _net.Send(Interaction.InventoryCmd(NextCmdSeq())); // the hand-in took items; the reply carries only credits
+                    if (r.Opcode == Op.Repair)
+                    {
+                        // Phase 30: the bench's REPAIR tab.
+                        _benchView.Status = r.Ok ? "repaired" : Reason(r.Body);
+                        if (_benchView.Open) _benchView.Rebuild();
+                    }
+                    Phase32Result(r); // Boot.Phase32.cs: mod / ammo replies, the reload's reload_time
+                    if (Phase33Result(r)) { } // Boot.Phase33.cs: the machine op, and a machine's buffer moves
+                    else if (r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.PickUp) OnStructureResult(r);
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
                     if (r.Opcode == Op.Use) OnUseResult(r);
                     if (r.Opcode == Op.Craft) OnCraftResult(r);
+                    if (r.Opcode == Op.Revive || r.Opcode == Op.Execute || r.Opcode == Op.GiveUp) OnReviveResult(r); // Phase 31
                     if (r.Opcode == Op.Chat && !r.Ok)
                     {
                         _interact.Notice = r.StatusCode switch
@@ -2110,7 +2244,7 @@ namespace SpaceAdventure.Game
                         };
                         _noticeUntil = Clock.Now + 2;
                     }
-                    if (r.Opcode == Op.ShopSell && !r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; }
+                    if ((r.Opcode == Op.ShopSell || r.Opcode == Op.Drop) && !r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; }
                     if (r.Ok && r.Opcode == Op.Equip) _character.OnEquipResult(r.Body);
                     if (r.Ok && (r.Opcode == Op.Equip || r.Opcode == Op.Inventory || r.Opcode == Op.ShopBuy))
                     {
@@ -2121,6 +2255,8 @@ namespace SpaceAdventure.Game
                     byte[] followUp = _interact.OnCmdResult(r, NextCmdSeq);
                     if (followUp != null) _net.Send(followUp);
                     if (r.Opcode == Op.MissionList && r.Ok) _missionLog.OnListResult(r.Body);
+                    // Playtest 2026-12-20: a refused hand-in or accept said nothing at all.
+                    if ((r.Opcode == Op.MissionTurnin || r.Opcode == Op.MissionAccept) && !r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 3; }
                     if (r.Opcode == Op.MissionAccept)
                     {
                         _missionLog.OnAcceptResult(r.Ok, r.Body);
@@ -2232,6 +2368,7 @@ namespace SpaceAdventure.Game
                 case "craft": _bagsView.ShowCraft(true); OpenPanel(_bagsView, _sheetView); _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}")); break;
                 case "settings": _settingsView.Show(true); break;
                 case "controls": _controlsView.Show(true); break;
+                default: if (!OpenPhase30Panel(name) && !OpenPhase31Panel(name) && !OpenPhase32Panel(name)) OpenPhase33Panel(name); break; // Boot.Phase30.cs, Boot.Phase31.cs, Boot.Phase33.cs
             }
         }
 
@@ -2246,6 +2383,20 @@ namespace SpaceAdventure.Game
             _hudView.SetAmmo(_character.Magazine, _character.Reserve,
                 _character.Magazine >= 0 && !string.IsNullOrEmpty(_character.Primary) && _character.Held == _character.Primary);
             _hudView.SetCredits(_character.Credits);
+            _hudView.SetCarry(_character.Gear.Kg, _character.Gear.Cap, _character.Gear.Load);
+            FirstStepsFrame(); // the 2026-12-20 playtest: the new player's pointer (Boot.Playtest.cs)
+            // Phase 28: a gun's crosshair opens with the predicted cone (the
+            // server's rule, GameCore ConeOfFire) and fades out as the sights
+            // come up; a blade or empty hands keep the closed plus.
+            WeaponDef cw = Swung == null && _viewModel.Armed && CanShoot ? _character.HeldWeapon : null; // Phase 32: folded
+            if (cw != null)
+            {
+                if (_character.Primary != _coneWeapon) { _cone.Reset(); _coneWeapon = _character.Primary; }
+                double coneDeg = _cone.Next(cw, Clock.Now, ConeStance(cw, _seat == 0 && _viewModel.Aiming));
+                _hudView.SetCrosshair((float)ConeOfFire.GapPixels(coneDeg, _camera.Fov, _hudView.RootHeight),
+                    1f - _viewModel.AdsWeight, (float)Clock.Dt);
+            }
+            else _hudView.SetCrosshair(0f, 1f, (float)Clock.Dt);
             _hotbarView.Refresh(Clock.Now);
             if (_channelEnd > 0)
             {
@@ -2266,9 +2417,12 @@ namespace SpaceAdventure.Game
                     EntityType.Npc when v.Label == "npc.warlord" => "WARLORD",
                     EntityType.Vehicle => "ROVER",
                     EntityType.Ship => "SHIP",
+                    // Playtest 2026-12-20: a dropped bag had no pointer back to it.
+                    EntityType.Structure when v.Def == "bag.body" => v.Label == _views.LabelOf(_net.EntityId) ? "YOUR BAG" : "BAG",
                     _ => null,
                 };
                 if (name == null) continue;
+                if (name == "YOUR BAG") name = BagMarker(Frame.ToGodot(me.Pos), v.Root.GlobalPosition); // live distance back to it
                 markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(v.Root.GlobalPosition))));
             }
 
@@ -2298,13 +2452,14 @@ namespace SpaceAdventure.Game
 
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
-            _promptView.Set(ModalOpen || _map.Open ? "" : !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt);
+            _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt);
 
             double now = Clock.Now;
+            string payout = null;
             if (_missionLog.PriorityMission != null && now < _missionLog.PriorityUntil)
                 _hudView.SetBanner($"PRIORITY: warlord sighted at {_missionLog.PriorityPoi?.ToUpperInvariant()} — open the journal (J)", true);
-            else if (now - _missionLog.LastCompletedAt < 5)
-                _hudView.SetBanner($"MISSION COMPLETE  +{_missionLog.LastCompletedCredits} CR", false);
+            else if ((payout = _missionLog.PayoutBanner((float)now)) != null)
+                _hudView.SetBanner(payout, false);
             else if (now - _missionLog.LastSharedAt < 6)
                 _hudView.SetBanner($"{_missionLog.LastSharedBy} shared \"{_missionLog.LastSharedName}\" — J for the journal", false);
             else if (_partyState.PendingFrom != 0 && now - _partyState.PendingAt < 10)
@@ -2315,7 +2470,7 @@ namespace SpaceAdventure.Game
                 _hudView.SetBanner($"UPDATE {_updateReady.Version} READY — restart the game to play it", false);
             else
                 _hudView.SetBanner(null, false);
-            _hudView.SetVersion(_updateReady != null ? $"{BuildLabel} → v{_updateReady.Version}" : BuildLabel);
+            _hudView.SetVersion(_updateReady != null ? $"{BuildLabel} » v{_updateReady.Version}" : BuildLabel);
 
             UpdateFlightReadout();
 
@@ -2447,9 +2602,9 @@ namespace SpaceAdventure.Game
                 if (v.Root == null) continue;
                 if (v.Root.GlobalPosition.DistanceTo(mast) > near) continue;
                 if (!scrap && v.Type == EntityType.Npc && v.Label == "npc.dispatcher") return "Relay";
-                if (scrap && v.Type == EntityType.Node && v.Label == "node.wreck") return "Outpost";
+                if (scrap && v.Type == EntityType.Node && v.Label == "node.wreck") return "Outpost · raiders";
             }
-            return scrap ? "Camp" : "Range";
+            return scrap ? "Raider camp · DANGER" : "Range";
         }
 
         /// <summary>
@@ -2474,15 +2629,18 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void OnHitFeedback(EventMsg ev)
         {
-            if (ev.Data.Length < 20) return;
-            var r = new WireReader(ev.Data);
-            uint shooter = r.ReadU32();
-            var simPoint = new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32());
-            int damage = r.ReadU16();
-            int healthAfter = r.ReadU16();
+            if (!HitEvent.TryParse(ev, out HitEvent hit)) return;
+            uint shooter = hit.Shooter;
+            int healthAfter = hit.HealthAfter;
 
-            _combatFeed.Damage(Frame.ToGodot(simPoint), damage, healthAfter == 0);
-            if (shooter == _net.EntityId) _combatFeed.HitMarker(healthAfter == 0);
+            _combatFeed.Damage(Frame.ToGodot(hit.Point), hit.Damage, healthAfter == 0, hit.Stopped);
+            if (shooter == _net.EntityId)
+            {
+                // Phase 28: a headshot has its own marker and its own sound;
+                // Phase 30: armor's verdict, stopped or penetrated.
+                _combatFeed.HitMarker(healthAfter == 0, hit.Headshot, hit.Armored, hit.Stopped);
+                if (hit.Headshot) _sfx.Headshot();
+            }
             if (ev.EntityId == _net.EntityId && _views.TryGet(shooter, out var sv) && sv.Root != null)
             {
                 var me = Viewer;
@@ -2549,16 +2707,20 @@ namespace SpaceAdventure.Game
         /// <summary>GDD "Interaction" `ui_close_dist`: how far from its NPC an open counter survives.</summary>
         private const float CounterCloseDist = 5.0f;
 
-        private bool OutOfCounterRange(uint npc)
+        /// <summary>Phase 30: a cargo hold opens from board_dist (8 m), so it closes a little past it.</summary>
+        private const float HoldCloseDist = 9f;
+
+        private bool OutOfCounterRange(uint npc, float dist = CounterCloseDist)
         {
             if (!_views.TryGet(npc, out var v) || v.Root == null) return true;
-            return Frame.ToGodot(_predictor.State.Pos).DistanceTo(v.Root.GlobalPosition) > CounterCloseDist;
+            return Frame.ToGodot(_predictor.State.Pos).DistanceTo(v.Root.GlobalPosition) > dist;
         }
 
         /// <summary>Phase 13: a hotbar slot fired — an item or a worn ability sends `use`.</summary>
         private void FireHotbar(int slot)
         {
             if (slot < 0) return;
+            if (_selfDowned) { _interact.Notice = "you are down"; _noticeUntil = Clock.Now + 1.5; return; } // Phase 31: the server refuses `use` while downed
             var r = _hotbar.Refs[slot];
             switch (r.Kind)
             {
@@ -2640,7 +2802,24 @@ namespace SpaceAdventure.Game
             if (_holdTarget != 0)
             {
                 if (_seat != 0 || !_views.TryGet(_holdTarget, out var hv)) { _holdTarget = 0; return; }
-                if (held && Clock.Now - _holdStart >= StructureRules.HoldSeconds)
+                bool vehicle = hv.Type == EntityType.Vehicle || hv.Type == EntityType.Ship;
+                if (vehicle && held && Clock.Now - _holdStart >= StructureRules.HoldSeconds)
+                {
+                    // Phase 30: hold F on a vehicle opens its cargo hold (the
+                    // chest panel; the server says not_yours for anyone else's).
+                    _holdTarget = 0;
+                    _chestView.OpenOn(hv.Id, CargoOf(hv));
+                    _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
+                }
+                else if (vehicle && !held)
+                {
+                    // A tap: ask for the control seat; on "occupied" the
+                    // seat_result handler walks down the passenger seats.
+                    _holdTarget = 0;
+                    _net.Send(Encode.Board(hv.Id, 1));
+                }
+                else if (vehicle) { }
+                else if (held && Clock.Now - _holdStart >= StructureRules.HoldSeconds)
                 {
                     // A pick-up: no panel stays open over a thing that is leaving.
                     _holdTarget = 0;
@@ -2670,6 +2849,16 @@ namespace SpaceAdventure.Game
             }
         }
 
+        /// <summary>Phase 30: a vehicle's hold in kg, from the vehicle item whose asset it is drawn with.</summary>
+        private double CargoOf(EntityView v)
+        {
+            string asset = v.Type == EntityType.Ship ? "ship.v1" : "vehicle.rover.v1";
+            if (_character.Defs.Entities != null && _character.Defs.Entities.TryGetValue(v.Type == EntityType.Ship ? "ship" : "vehicle", out var ed) && !string.IsNullOrEmpty(ed.Asset)) asset = ed.Asset;
+            foreach (var kv in _character.Defs.Items ?? new System.Collections.Generic.Dictionary<string, ItemDef>())
+                if (kv.Value.Kind == "vehicle" && kv.Value.Asset == asset && kv.Value.Cargo > 0) return kv.Value.Cargo;
+            return 0;
+        }
+
         /// <summary>F on a structure: a station opens the craft panel on it, a chest the chest panel, a site the deliver panel.</summary>
         private void OpenStructure(EntityView v)
         {
@@ -2679,6 +2868,8 @@ namespace SpaceAdventure.Game
                 _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
                 return;
             }
+            if (OpenBag(v)) return; // Phase 31: a dropped bag, take only
+            if (OpenMachine(v)) return; // Phase 33: a production machine
             string station = UI.CraftRules.StationOfStructure(_character.Defs, v.Def);
             if (station != "") { OpenStation(v.Id, station); return; }
             _chestView.OpenOn(v.Id);
@@ -2696,6 +2887,9 @@ namespace SpaceAdventure.Game
                 if ((r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake) && _chestView.Open)
                 {
                     _chestView.OnChest(StructureRules.ParseChest(r.Body));
+                    // A public vehicle has no hold: the server answers not-found, which carries no reason.
+                    if (ReasonCode(r.Body) == "" && _views.TryGet(_chestView.Chest, out EntityView cv) && (cv.Type == EntityType.Vehicle || cv.Type == EntityType.Ship))
+                        why = "this vehicle has no cargo hold";
                     if (!r.Body.Contains("bad_qty")) { _chestView.Status = why; _chestView.Rebuild(); }
                     return;
                 }
@@ -2825,7 +3019,7 @@ namespace SpaceAdventure.Game
             if (dur <= 0) { _benchView.Status = "crafted"; if (_benchView.Open) _benchView.Rebuild(); return; } // an instant (Phase 12) server
             RecipeDef rd = _character.Defs.Recipes?.Find(x => x.Id == recipe);
             _craftRecipe = recipe;
-            _craftItem = _character.Defs.ItemName(rd?.Output?.Item ?? recipe);
+            _craftItem = _character.Defs.ItemName(rd?.Output != null ? SpaceAdventure.Net.Defs.DisplayId(rd.Output.Item, rd.Output.Skin) : recipe);
             _craftQty = Math.Max(1, qty);
             _craftDone = 0;
             _craftUnit = dur;
@@ -2881,6 +3075,7 @@ namespace SpaceAdventure.Game
             "cancel" => "cancelled",
             "missing_materials" => "out of materials",
             "no_space" => "no room in the bag",
+            "pinned" => UI.Refusals.Text("pinned"),
             "disconnect" => "",
             _ => (reason ?? "").Replace('_', ' '),
         };
@@ -2908,6 +3103,14 @@ namespace SpaceAdventure.Game
             _noticeUntil = Clock.Now + 2;
         }
 
+        /// <summary>Phase 29: an `equipped`/`worn` item field, "item" or "item\0skin", as the display id (Defs.DisplayId).</summary>
+        internal static string SkinnedId(string data)
+        {
+            data = WeaponFold.SplitFitted(data, out _); // Phase 32: the \x01 fitted tail is not part of the id
+            int nul = data.IndexOf('\0');
+            return nul < 0 ? data : SpaceAdventure.Net.Defs.DisplayId(data.Substring(0, nul), data.Substring(nul + 1));
+        }
+
         /// <summary>A refusal body's bare {"reason"} code ("" when none).</summary>
         private static string ReasonCode(string body)
         {
@@ -2916,48 +3119,15 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>A refusal's {"reason"} as the words the HUD shows.</summary>
-        private static string Reason(string body)
-        {
-            string code = "";
-            try { code = (string)Newtonsoft.Json.Linq.JObject.Parse(body ?? "{}")["reason"] ?? ""; }
-            catch (Newtonsoft.Json.JsonException) { }
-            return code switch
-            {
-                "no_tool" => "needs the right tool in TOOL",
-                "wrong_station" => "not made here",
-                "locked" => "skill too low",
-                "depleted" => "depleted",
-                "busy" => "already working",
-                "no_space" => "no room in the bag",
-                "out_of_range" => "too far away",
-                "missing_materials" => "missing materials",
-                "unsellable" => "no one buys that",
-                "equipped" => "take it off first",
-                "not_owned" => "you do not have that",
-                "insufficient_credits" => "cannot afford that",
-                "cooldown" => "not ready",
-                "unusable" => "cannot use that",
-                "no_effect" => "no need",
-                "no_buyback" => "nothing to buy back",
-                "dead" => "you are dead",
-                // Phase 23: placeable stations.
-                "no_room" => "no flat ground here",
-                "too_many" => "five is the limit",
-                "not_yours" => "not yours",
-                "no_account" => "guests cannot place",
-                "not_empty" => "empty it first",
-                "not_found" => "it is gone",
-                // Phase 24: sites (a site's too_many is reworded by its caller).
-                "not_wanted" => "the site does not need that",
-                "" => "refused",
-                _ => code.Replace('_', ' '),
-            };
-        }
+        /// <summary>A refusal body in the player's words (UI/Refusals: one table for every panel).</summary>
+        private static string Reason(string body) => UI.Refusals.Text(UI.Refusals.CodeOf(body));
 
         private void CloseAllPanels()
         {
             foreach (ModalView m in new ModalView[] { _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView })
                 if (m != null && m.Open) m.Show(false);
+            Phase33Close();
+            Phase32Close();
             if (_map.Open) _map.Toggle();
             if (_interact.ShopOpen) _interact.CloseShop();
         }
@@ -3100,7 +3270,7 @@ namespace SpaceAdventure.Game
             int Expected(string id, string surface)
             {
                 int n = 0;
-                foreach (MeshInstance3D mi in AssetRegistry.Descendants<MeshInstance3D>(Load(id) ?? new Node3D()))
+                foreach (MeshInstance3D mi in (Load(id) is Node3D lm ? AssetRegistry.Descendants<MeshInstance3D>(lm) : System.Array.Empty<MeshInstance3D>()))
                 {
                     string[] names = reg.Surfaces(id, mi.Name);
                     if (names != null) foreach (string nm in names) if (AssetRegistry.SurfaceIs(nm, surface)) n++;
@@ -3346,9 +3516,37 @@ namespace SpaceAdventure.Game
                 UI.StructureRules.ParsePickUpEnd("{\"structure\":9,\"ok\":true,\"inventory\":[]}") == (9u, true, "")
                 && UI.StructureRules.ParsePickUpEnd("{\"structure\":9,\"ok\":false,\"reason\":\"no_space\"}") == (9u, false, "no_space")
                 && UI.StructureRules.ParsePickUpEnd("junk") == (0u, false, ""));
+            // Phase 29: item instances.
+            {
+                var d29 = Defs.Parse("{\"items\":{\"weapon.pulse\":{\"name\":\"Pulse Rifle\",\"slot\":\"primary\",\"asset\":\"weapon.pulse\",\"unique\":true,"
+                    + "\"weapon\":{\"magazine\":30,\"ammo_item\":\"ammo.cell\"},\"skins\":[{\"id\":\"dune\",\"name\":\"Pulse Rifle (Dune)\",\"asset\":\"weapon.pulse.dune\",\"rarity\":\"epic\"}]},"
+                    + "\"ammo.cell\":{\"name\":\"Cell\",\"stack_max\":200}}}");
+                ItemDef dune = d29.Item("weapon.pulse.dune");
+                Check("instances: a display id is the base def in the skin's looks",
+                    dune != null && dune.Name == "Pulse Rifle (Dune)" && dune.Asset == "weapon.pulse.dune" && dune.Rarity == "epic"
+                    && dune.Weapon?.Magazine == 30 && dune.Slot == "primary" && d29.BaseId("weapon.pulse.dune") == "weapon.pulse"
+                    && d29.Item("weapon.pulse.nope") == null && d29.Item("weapon.pulse")?.DurMax == 100
+                    && SkinnedId("weapon.pulse\0dune") == "weapon.pulse.dune" && SkinnedId("weapon.pulse") == "weapon.pulse");
+                Check("instances: quality tiers are five even bands",
+                    Defs.QualityTier(1) == "Crude" && Defs.QualityTier(20) == "Crude" && Defs.QualityTier(21) == "Standard"
+                    && Defs.QualityTier(50) == "Fine" && Defs.QualityTier(61) == "Superior" && Defs.QualityTier(100) == "Masterwork" && Defs.QualityTier(0) == "");
+                var c29 = new Character { Defs = d29 };
+                c29.OnWallet("{\"credits\":5,\"inventory\":[{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":7,\"quality\":50,\"dur\":100,\"dur_max\":100,\"maker\":\"\",\"skin\":\"\",\"mods\":[]},"
+                    + "{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":-8,\"quality\":72,\"dur\":90,\"dur_max\":100,\"maker\":\"Kade\",\"skin\":\"dune\",\"mods\":[]},"
+                    + "{\"item\":\"ammo.cell\",\"qty\":90}],\"equipped\":{\"primary\":{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":-8,\"quality\":72,\"dur\":90,\"dur_max\":100,\"maker\":\"Kade\",\"skin\":\"dune\",\"mods\":[]}}}");
+                var shown29 = c29.BagShown();
+                string eq29 = Encoding.UTF8.GetString(c29.EquipCmd(1, "primary", "weapon.pulse"));
+                Check("instances: two rifles, only the worn one (by uid) is off the bag, equip sends a uid",
+                    c29.Primary == "weapon.pulse.dune" && c29.EquippedInst["primary"].maker == "Kade" && c29.Count("weapon.pulse") == 2
+                    && shown29.Count == 2 && shown29[0].uid == 7 && shown29[1].item == "ammo.cell" && c29.Reserve == 90
+                    && c29.SlotHolding(c29.Inventory[1]) == "primary" && c29.SlotHolding(c29.Inventory[0]) == ""
+                    && eq29.Contains("\"uid\":7") && Encoding.UTF8.GetString(Character.DropCmd(2, c29.Inventory[1], 1)).Contains("\"uid\":-8"));
+                c29.OnWallet("{\"equipped\":{\"primary\":\"weapon.pulse\"}}"); // an id-string map (older body) still reads
+                Check("instances: an id-string equipped map still reads", c29.Primary == "weapon.pulse");
+            }
             Check("structure: refusals in words",
-                Reason("{\"reason\":\"no_room\"}") == "no flat ground here" && Reason("{\"reason\":\"too_many\"}") == "five is the limit"
-                && Reason("{\"reason\":\"not_yours\"}") == "not yours" && Reason("{\"reason\":\"no_account\"}") == "guests cannot place"
+                Reason("{\"reason\":\"no_room\"}") == "no flat ground here" && Reason("{\"reason\":\"too_many\"}") == "you have placed as many as you can (20)"
+                && Reason("{\"reason\":\"not_yours\"}") == "that is not yours" && Reason("{\"reason\":\"no_account\"}") == "guests cannot place"
                 && Reason("{\"reason\":\"not_empty\"}") == "empty it first");
             Check("structure: the chest is a solid box, turned with the structure",
                 Sim.Collide.PropCollider("prop.chest", new Vec3(0, 100, 0), new Quat(0, 0.7071067811865476, 0, 0.7071067811865476), 1, out var cc)
@@ -3375,7 +3573,7 @@ namespace SpaceAdventure.Game
             Check("binds: a free key moves, nothing else changes", Binds.Of("forward") == Key.Up && Binds.Of("back") == Key.S);
             Binds.Reset();
             Check("binds: reset restores every default", Binds.Of("forward") == Key.W && Binds.Of("interact") == Key.F && Binds.Of("hotbar7") == Key.E
-                && Binds.Name(Key.W).Length > 0 && Binds.Table.Length == 25);
+                && Binds.Name(Key.W).Length > 0 && Binds.Table.Length == 27); // Phase 32: + gunsmith
         }
 
         private static void SiteChecks(Action<string, bool> Check)
@@ -3471,7 +3669,7 @@ namespace SpaceAdventure.Game
             Check("site: refusals in words (not_wanted, not_yours, a site's too_many)",
                 DeliverRules.Explain("not_wanted", true) == "the site does not need that" && DeliverRules.Explain("not_yours", true) == "not yours"
                 && DeliverRules.Explain("too_many", true) == "you already have a dock" && DeliverRules.Explain("too_many", false) == ""
-                && Reason("{\"reason\":\"not_wanted\"}") == "the site does not need that" && Reason("{\"reason\":\"too_many\"}") == "five is the limit"
+                && Reason("{\"reason\":\"not_wanted\"}") == "the site does not need that" && Reason("{\"reason\":\"too_many\"}") == "you have placed as many as you can (20)"
                 && ReasonCode("{\"reason\":\"too_many\"}") == "too_many" && ReasonCode("junk") == "");
             Check("site: the demolish bar reads DEMOLISHING; demolish seconds come from the reply",
                 DeliverRules.DemolishBar == "DEMOLISHING" && StructureRules.PickUpSeconds("{\"seconds\":3}") == 3.0);
@@ -3479,6 +3677,14 @@ namespace SpaceAdventure.Game
                 Sim.Collide.PropCollider("prop.dock", new Vec3(0, 100, 0), new Quat(0, 0, 0, 1), 1, out var dc)
                 && Math.Abs(dc.Half.X - 3.0) < 1e-6 && Math.Abs(dc.Half.Z - 3.0) < 1e-6 && Math.Abs(dc.Half.Y - 0.125) < 1e-6
                 && Math.Abs(dc.Center.Y - 100.125) < 1e-4);
+        }
+
+        /// <summary>The compass's own-bag marker with the surface distance to it: "YOUR BAG 84 m".</summary>
+        internal static string BagMarker(Vector3 me, Vector3 bag)
+        {
+            float chord = (bag - me).Length();
+            float surface = 2f * 150f * Mathf.Asin(Mathf.Clamp(chord / (2f * 150f), 0f, 1f));
+            return $"YOUR BAG {surface:0} m";
         }
 
         private static int SelfTest()
@@ -3506,10 +3712,24 @@ namespace SpaceAdventure.Game
             Transform3D fp = ViewModel.FpHolder(Basis.Identity, Vector3.Zero);
             Check("fp arms: the body's eye sits on the camera", (fp * (Frame.ModelFlip * new Vector3(0, FpsController.EyeHeight, 0))).Length() < 1e-4f);
             Check("fp arms: the model faces down the camera's −Z", (fp.Basis * Vector3.Back).DistanceTo(Vector3.Forward) < 1e-5f);
-            Check("fp clips: unarmed beats lowered beats aiming beats the gait",
-                FirstPersonAnim.Pick(9f, false, true, true) == "fp_unarmed" && FirstPersonAnim.Pick(9f, true, true, true) == "fp_lower"
-                && FirstPersonAnim.Pick(9f, true, true, false) == "fp_ads" && FirstPersonAnim.Pick(9f, true, false, false) == "fp_sprint"
-                && FirstPersonAnim.Pick(1f, true, false, false) == "fp_walk" && FirstPersonAnim.Pick(0f, true, false, false) == "fp_idle");
+            Check("fp base pose: unarmed beats lowered beats aiming beats the hip",
+                FirstPersonAnim.Pick(false, true, true) == "fp_unarmed" && FirstPersonAnim.Pick(true, true, true) == "fp_lower"
+                && FirstPersonAnim.Pick(true, true, false) == "fp_ads" && FirstPersonAnim.Pick(true, false, false) == "fp_idle");
+            // Task 4: every swing sweeps the blade through the middle of the view
+            // and never through the camera's near plane, at its weapons' intervals.
+            foreach (var (cls, clip, table) in SwingTable.All())
+                foreach (double len in cls == "_melee2h" ? new[] { 1.0, 1.3 } : new[] { 0.4, 0.6, 0.7 })
+                {
+                    float tanY = Mathf.Tan(Mathf.DegToRad(ViewModel.BaseFov / 2f));
+                    var (centre, breach) = table.Audit(cls, len, cls == "_melee2h" ? 1.17f : 0.83f, 0.05f, tanY * 16f / 9f, tanY);
+                    Check($"fp swing {cls}/{clip} over {len:F1} s: through the centre ({centre:F1} deg), not through the near plane", centre < 3f && breach <= 0f);
+                }
+            foreach (bool pistol in new[] { false, true })
+            {
+                var fore = new Transform3D(Basis.Identity, new Vector3(0f, 0.05f, 0.3f));
+                Check($"fp reload {(pistol ? "pistol" : "rifle")}: the left hand leaves fore and comes back to it, the gun ends at rest",
+                    ReloadPath.For(pistol, Vector3.Zero, fore, Vector3.Back, null).EndsOnFore(fore.Origin));
+            }
             Check("near cut: all eight variants compile with NearCut/NearCutBand", ViewModel.NearCutShadersParse());
             var wall = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = new Vec3(0, 151, -0.8), Half = new Vec3(1, 1, 0.1), Rot = new Quat(0, 0, 0, 1) } };
             var ball = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Sphere, Center = new Vec3(2, 151, -0.8), Half = new Vec3(0.5, 0, 0), Rot = new Quat(0, 0, 0, 1) } };
@@ -3543,6 +3763,12 @@ namespace SpaceAdventure.Game
                 return d.Length > 400 && peak > 25000 && peak < 32000;
             }));
             CraftChecks(Check);
+            GearChecks(Check); // Phase 30, Boot.Phase30.cs
+            Phase31Checks(Check); // Phase 31, Boot.Phase31.cs
+            Phase33Checks(Check); // Phase 33, Boot.Phase33.cs
+            ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
+            Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
+            PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);
             SiteChecks(Check);
             BindChecks(Check);
@@ -3746,6 +3972,14 @@ namespace SpaceAdventure.Game
             Check("outward CCW triangle is not inward", !TerrainMesh.FacesInward(verts, new[] { 0, 1, 2 }));
             Check("the same triangle reversed is inward", TerrainMesh.FacesInward(verts, new[] { 0, 2, 1 }));
 
+            // Recovering from death (2026-12-20): the downed screen's rule line and the bag marker.
+            Check("death rule: contested names the worn gear and the bag that drops",
+                DeathRule.Text(false, new[] { "Pocket Pulser", "Scout Suit" }, 12, 18.04)
+                    == "GIVE UP: you keep what you wear (Pocket Pulser, Scout Suit) · your bag drops here (12 items, 18 kg) — anyone can loot it");
+            Check("death rule: a safe zone drops nothing", DeathRule.Text(true, new[] { "Pocket Pulser" }, 12, 18).Contains("safe zone — nothing drops"));
+            Check("death rule: an empty bag in contested space drops nothing", DeathRule.Text(false, new string[0], 0, 0).Contains("bag is empty, nothing drops"));
+            Check("bag marker: the surface distance in metres",
+                BagMarker(new Vector3(0, 150, 0), new Vector3(150 * Mathf.Sin(0.56f), 150 * Mathf.Cos(0.56f), 0)) == "YOUR BAG 84 m");
             GD.Print(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;
         }

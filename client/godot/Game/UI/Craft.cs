@@ -19,6 +19,16 @@ namespace SpaceAdventure.Game.UI
     /// <summary>The station filter, the greying verdict, the bar text.</summary>
     public static class CraftRules
     {
+        /// <summary>Makeable first, then skill-allowed, then locked; the data order kept inside each band.</summary>
+        public static List<RecipeDef> Ranked(List<RecipeDef> rows, Func<RecipeDef, bool> makeable, Func<RecipeDef, bool> allowed)
+        {
+            var bands = new List<RecipeDef>[] { new List<RecipeDef>(), new List<RecipeDef>(), new List<RecipeDef>() };
+            foreach (RecipeDef r in rows) bands[makeable(r) ? 0 : allowed(r) ? 1 : 2].Add(r);
+            bands[0].AddRange(bands[1]);
+            bands[0].AddRange(bands[2]);
+            return bands[0];
+        }
+
         public const int MaxQty = 10;
 
         /// <summary>A recipe's station; an older server sends none, which is Phase 12's bench.</summary>
@@ -117,6 +127,26 @@ namespace SpaceAdventure.Game.UI
         public static string Seconds(double s) => s > 0 ? s.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " s" : "";
 
         /// <summary>The input line: "2/4 Iron Ingot · 0/2 Parts" (have/need).</summary>
+        /// <summary>
+        /// Stage 3 playthrough: a hand-crafted Workbench (25 kg) at the relay
+        /// left a new player PINNED 110 m from home. A row whose output would
+        /// take the bag past capacity says so before CRAFT: overloaded, or
+        /// pinned (over 1.5 × capacity, server sim.OverloadAt) with the hint
+        /// to make it where it will stand. "" when the output is light or fits.
+        /// </summary>
+        public static string WeightNote(Defs defs, RecipeDef r, int qty, double kgNow, double cap)
+        {
+            if (defs == null || r?.Output == null || cap <= 0) return "";
+            double outKg = (defs.Item(r.Output.Item)?.Weight ?? 0) * Math.Max(1, r.Output.Qty) * Math.Max(1, qty);
+            if (outKg < 5) return "";
+            double inKg = 0;
+            foreach (ItemQtyDef i in r.Inputs ?? new List<ItemQtyDef>()) inKg += (defs.Item(i.Item)?.Weight ?? 0) * i.Qty * Math.Max(1, qty);
+            double after = kgNow - inKg + outKg;
+            if (after > cap * 1.5) return $"{outKg:0} kg: you would be PINNED ({after:0}/{cap * 1.5:0} kg)  ·  make it where you will place it";
+            if (after > cap) return $"{outKg:0} kg: you would be overloaded ({after:0}/{cap:0} kg)";
+            return "";
+        }
+
         public static string InputLine(Defs defs, Verdict v)
         {
             var sb = new StringBuilder();
@@ -137,9 +167,207 @@ namespace SpaceAdventure.Game.UI
             return id ?? "";
         }
 
-        /// <summary>The `craft` cmd body; npc 0 is the hands.</summary>
-        public static string CmdBody(uint npc, string recipe, int qty) =>
-            $"{{\"npc\":{npc},\"recipe\":\"{recipe}\",\"qty\":{Math.Clamp(qty, 1, MaxQty)}}}";
+        /// <summary>
+        /// The `craft` cmd body; npc 0 is the hands. Phase 33: pick "high"
+        /// spends the highest grades first (a better output grade and
+        /// quality); "low" is the server's default and is left off the wire.
+        /// </summary>
+        public static string CmdBody(uint npc, string recipe, int qty, string pick = "low") =>
+            $"{{\"npc\":{npc},\"recipe\":\"{recipe}\",\"qty\":{Math.Clamp(qty, 1, MaxQty)}" +
+            (pick == "high" ? ",\"pick\":\"high\"" : "") + "}";
+
+        /// <summary>
+        /// Phase 33: a station's display name — the hands, the three world
+        /// stations, or the machine item whose station it is ("Assembler").
+        /// </summary>
+        public static string StationName(Defs defs, string station)
+        {
+            switch (station ?? "")
+            {
+                case "hand": return "by hand";
+                case "bench": return "Workbench";
+                case "forge": return "Forge";
+                case "dock": return "Dock";
+                case "": return "";
+            }
+            if (defs?.Items != null)
+                foreach (ItemDef it in defs.Items.Values)
+                    if (it?.Machine != null && it.Station == station && !string.IsNullOrEmpty(it.Name)) return it.Name;
+            return station;
+        }
+
+        /// <summary>Phase 33: is this station a production machine's own (assembler, smelter...)?</summary>
+        public static bool IsMachineStation(Defs defs, string station)
+        {
+            if (defs?.Items == null || string.IsNullOrEmpty(station)) return false;
+            foreach (ItemDef it in defs.Items.Values)
+                if (it?.Machine != null && it.Station == station) return true;
+            return false;
+        }
+
+        /// <summary>Phase 33: the machines that run r (their names), in id order.</summary>
+        public static List<string> MachinesFor(Defs defs, RecipeDef r)
+        {
+            var names = new List<string>();
+            if (defs?.Items == null || r == null) return names;
+            var ids = new List<string>(defs.Items.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            foreach (string id in ids)
+            {
+                ItemDef it = defs.Items[id];
+                if (it?.Machine != null && it.Machine.ServesRecipe(r)) names.Add(string.IsNullOrEmpty(it.Name) ? id : it.Name);
+            }
+            return names;
+        }
+
+        /// <summary>Phase 33: "made at Assembler" (a recipe this host cannot make; the machines that also run it after).</summary>
+        public static string MadeAt(Defs defs, RecipeDef r)
+        {
+            string st = StationOf(r);
+            var also = MachinesFor(defs, r);
+            also.Remove(StationName(defs, st));
+            string where = st == "hand" ? "by hand" : "made at " + StationName(defs, st);
+            return also.Count == 0 ? where : $"{where} · or {string.Join(", ", also)}";
+        }
+
+        /// <summary>Phase 33: a recipe's tier ("final" when untiered or from an older server).</summary>
+        public static string TierOf(RecipeDef r) => string.IsNullOrEmpty(r?.Tier) ? "final" : r.Tier;
+    }
+
+    /// <summary>
+    /// Phase 33: a recipe's whole tree, down to the raws. Every node is an
+    /// item with what this many runs need of it, what the bag can put toward
+    /// it (each unit counted once across the tree: two branches both wanting
+    /// Steel share the bag's Steel), its tier and the station that makes it.
+    /// Only a shortfall is expanded further: two Steel held means the Iron
+    /// Ingots under it are not needed.
+    /// </summary>
+    public static class RecipeTree
+    {
+        public const int MaxDepth = 10;
+
+        public sealed class Node
+        {
+            public string Item = "";
+            public string Name = "";
+            /// <summary>Units this tree needs.</summary>
+            public int Need;
+            /// <summary>Units the bag puts toward them (≤ Need).</summary>
+            public int Have;
+            /// <summary>raw | refined | part | component | final.</summary>
+            public string Tier = "";
+            /// <summary>The recipe that makes it; null for a raw (gathered, bought).</summary>
+            public RecipeDef Recipe;
+            public string Station = "";
+            public int Depth;
+            public readonly List<Node> Inputs = new List<Node>();
+            public bool Raw => Recipe == null;
+            public bool Short => Have < Need;
+        }
+
+        /// <summary>The first base-look recipe whose output is item, or null.</summary>
+        public static RecipeDef RecipeFor(Defs defs, string item)
+        {
+            if (defs?.Recipes == null || string.IsNullOrEmpty(item)) return null;
+            foreach (RecipeDef r in defs.Recipes)
+                if (r?.Output != null && r.Output.Item == item && string.IsNullOrEmpty(r.Output.Skin)) return r;
+            return null;
+        }
+
+        /// <summary>The tree for `qty` runs of root; held counts the bag (any grade).</summary>
+        public static Node Build(Defs defs, RecipeDef root, int qty, Func<string, int> held)
+        {
+            var budget = new Dictionary<string, int>();
+            int Take(string item, int want)
+            {
+                if (!budget.TryGetValue(item, out int left)) left = Math.Max(0, held?.Invoke(item) ?? 0);
+                int got = Math.Min(left, want);
+                budget[item] = left - got;
+                return got;
+            }
+            qty = Math.Max(1, qty);
+            string outItem = Defs.DisplayId(root?.Output?.Item ?? "", root?.Output?.Skin);
+            var n = new Node
+            {
+                Item = outItem,
+                Name = root?.Name ?? defs?.ItemName(outItem) ?? outItem,
+                Need = qty * Math.Max(1, root?.Output?.Qty ?? 1),
+                Recipe = root,
+                Tier = CraftRules.TierOf(root),
+                Station = CraftRules.StationOf(root),
+            };
+            n.Have = Math.Min(n.Need, Math.Max(0, held?.Invoke(outItem) ?? 0));
+            var path = new HashSet<string> { root?.Output?.Item ?? "" };
+            Expand(defs, n, qty, Take, path);
+            return n;
+        }
+
+        private static void Expand(Defs defs, Node n, int runs, Func<string, int, int> take, HashSet<string> path)
+        {
+            if (n.Recipe?.Inputs == null || runs <= 0 || n.Depth >= MaxDepth) return;
+            foreach (ItemQtyDef input in n.Recipe.Inputs)
+            {
+                if (input == null || string.IsNullOrEmpty(input.Item)) continue;
+                RecipeDef r = path.Contains(input.Item) ? null : RecipeFor(defs, input.Item);
+                ItemDef def = defs?.Item(input.Item);
+                var c = new Node
+                {
+                    Item = input.Item,
+                    Name = defs?.ItemName(input.Item) ?? input.Item,
+                    Need = input.Qty * runs,
+                    Recipe = r,
+                    Depth = n.Depth + 1,
+                    Tier = !string.IsNullOrEmpty(def?.Tier) ? def.Tier : r != null ? CraftRules.TierOf(r) : "raw",
+                    Station = r != null ? CraftRules.StationOf(r) : "",
+                };
+                c.Have = take(input.Item, c.Need);
+                n.Inputs.Add(c);
+                int shortfall = c.Need - c.Have;
+                if (r == null || shortfall <= 0) continue;
+                int sub = (shortfall + Math.Max(1, r.Output?.Qty ?? 1) - 1) / Math.Max(1, r.Output?.Qty ?? 1);
+                path.Add(input.Item);
+                Expand(defs, c, sub, take, path);
+                path.Remove(input.Item);
+            }
+        }
+
+        /// <summary>Every node, depth first (the root first).</summary>
+        public static List<Node> Flatten(Node root)
+        {
+            var list = new List<Node>();
+            void Walk(Node n) { if (n == null) return; list.Add(n); foreach (Node c in n.Inputs) Walk(c); }
+            Walk(root);
+            return list;
+        }
+
+        /// <summary>The leaves (nodes with no inputs drawn): what the tree bottoms out in.</summary>
+        public static List<Node> Leaves(Node root) => Flatten(root).FindAll(n => n.Inputs.Count == 0 && n != root);
+
+        /// <summary>"Barrel (component, Workbench)", "Iron Ore (raw)".</summary>
+        public static string Label(Defs defs, Node n) =>
+            n.Raw ? $"{n.Name} (raw)" : $"{n.Name} ({n.Tier}, {CraftRules.StationName(defs, n.Station)})";
+
+        /// <summary>
+        /// The first thing in the way, top down: "missing: Barrel (component,
+        /// Workbench) ← Cooled Tube (part, Forge) ← Steel (refined, Forge) ←
+        /// Iron Ore (raw) + Carbon (raw)". "" when the bag covers the tree.
+        /// </summary>
+        public static string MissingPath(Defs defs, Node root)
+        {
+            // One step per level: the first short input that expands, plus
+            // its short raw siblings ("Iron Ingot (refined, Forge) + Carbon (raw)").
+            var parts = new List<string>();
+            Node n = root;
+            while (n != null)
+            {
+                List<Node> missing = n.Inputs.FindAll(c => c.Short);
+                Node next = missing.Find(c => !c.Raw && c.Inputs.Count > 0);
+                List<Node> step = missing.FindAll(c => c == next || c.Raw || c.Inputs.Count == 0);
+                if (step.Count > 0) parts.Add(string.Join(" + ", step.ConvertAll(c => Label(defs, c))));
+                n = next;
+            }
+            return parts.Count == 0 ? "" : "missing: " + string.Join(" « ", parts);
+        }
     }
 
     /// <summary>
@@ -157,6 +385,12 @@ namespace SpaceAdventure.Game.UI
 
         /// <summary>Units per CRAFT, 1–10, kept across rebuilds.</summary>
         public int Qty = 1;
+        /// <summary>Phase 33: which grades a craft spends, "low" (default) or "high".</summary>
+        public string Pick = "low";
+        /// <summary>Phase 33: the hands' tab lists every recipe (made at… for the rest), not just the hands'.</summary>
+        public bool ShowAll;
+        /// <summary>Phase 33: TREE on a row (the host opens the tree panel on it).</summary>
+        public Action<RecipeDef> OnTree;
 
         /// <summary>Called after CRAFT sends (the panel rebuilds or closes).</summary>
         public Action<RecipeDef, int> Crafted;
@@ -192,7 +426,7 @@ namespace SpaceAdventure.Game.UI
             if (r == null) { why = "unknown recipe"; return false; }
             CraftRules.Verdict v = Verdict(r);
             if (!v.Ok) { why = v.Reason; return false; }
-            _send(Encode.Cmd(_nextSeq(), Op.Craft, CraftRules.CmdBody(npc, r.Id, Qty)));
+            _send(Encode.Cmd(_nextSeq(), Op.Craft, CraftRules.CmdBody(npc, r.Id, Qty, Pick)));
             Crafted?.Invoke(r, Qty);
             return true;
         }
@@ -211,19 +445,36 @@ namespace SpaceAdventure.Game.UI
             head.AddChild(qtyLabel);
             head.AddChild(Styles.Button("+", false, () => { Qty = Math.Min(CraftRules.MaxQty, Qty + 1); rebuild(); }));
             body.AddChild(head);
+            // Phase 33: the grade pick, and (the hands' tab) every recipe in the tree.
+            var opts = Styles.Row(6);
+            if (station == "hand")
+            {
+                opts.AddChild(Styles.Button("HAND", !ShowAll, () => { ShowAll = false; rebuild(); }));
+                opts.AddChild(Styles.Button("ALL", ShowAll, () => { ShowAll = true; rebuild(); }));
+            }
+            opts.AddChild(Styles.Grow(new Control()));
+            opts.AddChild(Styles.Display_("GRADES", 12, Styles.Dust));
+            opts.AddChild(Styles.Button("LOW", Pick != "high", () => { Pick = "low"; rebuild(); }));
+            opts.AddChild(Styles.Button("HIGH", Pick == "high", () => { Pick = "high"; rebuild(); }));
+            body.AddChild(opts);
             body.AddChild(Styles.Gap(4));
 
-            List<RecipeDef> rows = CraftRules.For(defs.Recipes, station);
+            List<RecipeDef> rows = ShowAll && station == "hand" ? new List<RecipeDef>(defs.Recipes ?? new List<RecipeDef>()) : CraftRules.For(defs.Recipes, station);
             var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 400), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             var list = Styles.Column(4);
             list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             scroll.AddChild(list);
+            // Playtest 2026-12-20: a new player's one craftable recipe (the
+            // crude drill) sat below grenades they could not make. What you
+            // can make now comes first, then what your skill allows, then the
+            // rest; data order within each.
+            rows = CraftRules.Ranked(rows, r => Verdict(r).Ok && CraftRules.StationOf(r) == station, r => _skills.Level(CraftRules.SkillOf(r)) >= r.Level);
             if (rows.Count == 0)
                 list.AddChild(Styles.Display_(station == "hand" ? "nothing to make by hand" : "nothing to make here", 12, Styles.Dust));
             foreach (RecipeDef r in rows)
             {
                 string id = r.Id;
-                string output = r.Output?.Item ?? "";
+                string output = Defs.DisplayId(r.Output?.Item ?? "", r.Output?.Skin); // Phase 29: a skinned output shows its skin
                 int outQty = r.Output?.Qty ?? 0;
                 CraftRules.Verdict v = Verdict(r);
                 string skill = CraftRules.SkillOf(r);
@@ -239,10 +490,14 @@ namespace SpaceAdventure.Game.UI
                 meta.AddChild(secs);
                 meta.CustomMinimumSize = new Vector2(110, 0);
 
-                Control act = v.Ok
+                // Phase 33: a recipe this host does not make says where it is made.
+                bool here = CraftRules.StationOf(r) == station;
+                Control act = !here
+                    ? Styles.Display_(CraftRules.MadeAt(defs, r).ToUpperInvariant(), 11, Styles.Shield)
+                    : v.Ok
                     ? Styles.Button("CRAFT", false, () =>
                     {
-                        _send(Encode.Cmd(_nextSeq(), Op.Craft, CraftRules.CmdBody(npc, id, Qty)));
+                        _send(Encode.Cmd(_nextSeq(), Op.Craft, CraftRules.CmdBody(npc, id, Qty, Pick)));
                         Crafted?.Invoke(r, Qty);
                     })
                     : Styles.Display_(v.Reason, 11, Styles.Danger);
@@ -252,11 +507,16 @@ namespace SpaceAdventure.Game.UI
                     why.AutowrapMode = TextServer.AutowrapMode.Word;
                     why.HorizontalAlignment = HorizontalAlignment.Center;
                 }
+                Control tree = OnTree == null || r.Inputs == null || r.Inputs.Count == 0 ? null
+                    : Styles.Button("TREE", false, () => OnTree(r));
 
                 Color rarity = Styles.Rarity(defs.ItemRarity(output));
                 string title = outQty > 1 ? $"{r.Name}  ×{outQty}" : r.Name;
-                PanelContainer card = Styles.Card(v.Ok ? rarity : Styles.Dust, slot, title, v.Ok ? rarity : Styles.Dust, CraftRules.InputLine(defs, v), meta, act);
-                if (!v.Ok) card.Modulate = new Color(1, 1, 1, 0.72f);
+                bool live = v.Ok && here;
+                string heavy = live ? CraftRules.WeightNote(defs, r, Qty, _character.Gear?.Kg ?? 0, _character.Gear?.Cap ?? 40) : "";
+                PanelContainer card = Styles.Card(live ? rarity : Styles.Dust, slot, title, live ? rarity : Styles.Dust,
+                    CraftRules.InputLine(defs, v) + $"  ·  {CraftRules.TierOf(r)}" + (heavy != "" ? "  ·  " + heavy.ToUpperInvariant() : ""), meta, tree, act);
+                if (!live) card.Modulate = new Color(1, 1, 1, 0.72f);
                 list.AddChild(card);
             }
             body.AddChild(scroll);

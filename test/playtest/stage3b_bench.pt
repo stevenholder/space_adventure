@@ -1,0 +1,23 @@
+# Stage 3a cont.: pinned at the relay by the 25 kg Workbench -> drop scrap, walk home, place it by the pad forge
+note stage 3a: pinned at the relay
+state
+shot s3b_01_pinned
+panel bags
+shot s3b_02_bag_pinned
+close
+drop mat.scrap 18
+state
+goto npc.forge 6
+turn 140
+walk 1.2
+state
+place structure.bench
+turn 180
+wait 1
+shot s3b_03_bench_placed
+goto mine:structure.bench 2.4
+e
+shot s3b_04_mybench
+close
+state
+quit

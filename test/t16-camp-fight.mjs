@@ -17,7 +17,7 @@
 const enc=new TextEncoder(), dec=new TextDecoder(), u8=n=>new Uint8Array(n)
 const frame=(t,b)=>{const o=u8(2+b.length);new DataView(o.buffer).setUint16(0,t,true);o.set(b,2);return o}
 function hello(n_,tk){const n=enc.encode(n_),t=enc.encode(tk);const b=u8(2+4+n.length+4+t.length),d=new DataView(b.buffer)
- d.setUint16(0,2,true);d.setUint32(2,n.length,true);b.set(n,6);d.setUint32(6+n.length,t.length,true);b.set(t,10+n.length);return frame(1,b)}
+ d.setUint16(0,3,true);d.setUint32(2,n.length,true);b.set(n,6);d.setUint32(6+n.length,t.length,true);b.set(t,10+n.length);return frame(1,b)}
 function input(mx,my,lk,mask,seq){const b=u8(24),d=new DataView(b.buffer)
  d.setFloat32(0,mx,true);d.setFloat32(4,my,true);d.setFloat32(8,lk[0],true);d.setFloat32(12,lk[1],true);d.setFloat32(16,lk[2],true)
  d.setUint16(20,mask,true);d.setUint16(22,seq,true);return frame(3,b)}

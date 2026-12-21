@@ -2,7 +2,10 @@
 // at the hit's world point rising 0.8 m over 0.6 s, amber for kills; a
 // 120 ms four-tick hit marker at the reticle for YOUR landed shots; a 500 ms
 // danger arc at the screen edge in the attacker's direction when the hit is
-// on YOU. The single loudest Borderlands signature, and the whole reason
+// on YOU. A headshot (Phase 28) draws the ticks larger and in a warm red-orange
+// (a kill stays amber, larger if it was a headshot). Phase 30: a hit armor
+// STOPPED (pen below class) draws small steel-blue ticks and the word under the
+// reticle; one that went through armor says PEN. The single loudest Borderlands signature, and the whole reason
 // shots need to feel landed.
 
 using System.Collections.Generic;
@@ -30,7 +33,9 @@ namespace SpaceAdventure.Game.UI
         private readonly ColorRect[] _markerTicks = new ColorRect[4];
         private readonly ColorRect[] _incoming = new ColorRect[8];
         private double _markerUntil;
-        private bool _markerKill;
+        private bool _markerKill, _markerHead, _markerStopped;
+        private Label _markerWord;
+        private static readonly Color HeadshotColor = Color.FromHtml("#FF6A2B");
         private readonly double[] _incomingUntil = new double[8];
 
         public CombatFeed(Control root)
@@ -51,6 +56,15 @@ namespace SpaceAdventure.Game.UI
                 _markerTicks[i] = t;
             }
 
+            // 16 px with a dark outline (gap fix 2026-12-20): at 13 px with no
+            // outline STOPPED vanished on bright sand and sky in the field.
+            _markerWord = Styles.Display_("", 16, Styles.Shield);
+            _markerWord.AddThemeConstantOverride("outline_size", 5);
+            _markerWord.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
+            _markerWord.MouseFilter = Control.MouseFilterEnum.Ignore;
+            _markerWord.Visible = false;
+            _root.AddChild(_markerWord);
+
             // Eight incoming-damage sectors hugging the screen edge.
             for (int i = 0; i < 8; i++)
             {
@@ -65,20 +79,39 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>A landed hit somewhere in the world: pop the number.</summary>
-        public void Damage(Vector3 worldPoint, int amount, bool kill)
+        public void Damage(Vector3 worldPoint, int amount, bool kill, bool stopped = false)
         {
-            var l = Styles.Display_(amount.ToString(), kill ? 26 : 18, kill ? Styles.Amber : Styles.Cream);
+            var l = Styles.Display_(amount.ToString(), kill ? 26 : stopped ? 15 : 18, kill ? Styles.Amber : stopped ? Styles.Shield : Styles.Cream);
             _root.AddChild(l);
             // Volley legibility: stagger siblings horizontally a touch.
             _popups.Add(new Popup { Label = l, WorldPos = worldPoint, BornAt = Clock.Now, Stagger = (_popups.Count % 3 - 1) * 14 });
         }
 
-        /// <summary>Your shot landed (kill turns the marker amber).</summary>
-        public void HitMarker(bool kill)
+        /// <summary>Your shot landed (kill turns the marker amber; a headshot is larger and red-orange).</summary>
+        public void HitMarker(bool kill, bool headshot = false, bool armored = false, bool stopped = false)
         {
-            _markerUntil = Clock.Now + MarkerSeconds;
+            // A headshot holds a little longer so it reads in a stream of body
+            // hits; so does armor's word (Phase 30), or nobody reads it.
+            _markerUntil = Clock.Now + (headshot || armored ? MarkerSeconds * 1.5 : MarkerSeconds);
             _markerKill = kill;
+            _markerHead = headshot;
+            _markerStopped = stopped;
+            _markerWord.Text = !armored ? "" : stopped ? "STOPPED" : "PEN";
+            _markerWord.AddThemeColorOverride("font_color", stopped ? Styles.Shield : Styles.Cream);
+            OnMarker?.Invoke(headshot, armored, stopped);
         }
+
+        /// <summary>The rig's ear on every marker (headshot, armored, stopped); null in play.</summary>
+        public System.Action<bool, bool, bool> OnMarker;
+
+        /// <summary>The rig: keep the CURRENT marker (the last real hit's) on screen that long.</summary>
+        public void HoldMarker(double seconds) => _markerUntil = Clock.Now + seconds;
+
+        /// <summary>True while a marker is drawn.</summary>
+        public bool MarkerHeld => Clock.Now < _markerUntil;
+
+        /// <summary>The word under the reticle ("STOPPED", "PEN", "" for an unarmored hit); the rig and the selftest read it.</summary>
+        public string MarkerWord => _markerWord?.Text ?? "";
 
         /// <summary>You were hit from `bearingRad` (egocentric, + = right).</summary>
         public void Incoming(double bearingRad)
@@ -123,11 +156,17 @@ namespace SpaceAdventure.Game.UI
                 var t = _markerTicks[i];
                 t.Visible = marker;
                 if (!marker) continue;
-                t.Color = _markerKill ? Styles.Amber : Styles.Cream;
-                float dx = (i % 2 == 0 ? 1 : -1) * 11;
-                float dy = (i < 2 ? -1 : 1) * 11;
-                t.Position = new Vector2(cx + dx - 6, cy + dy - 1.5f);
+                t.Color = _markerKill ? Styles.Amber : _markerHead ? HeadshotColor : _markerStopped ? Styles.Shield : Styles.Cream;
+                float len = _markerHead ? 16 : _markerStopped ? 9 : 12, thick = _markerHead ? 4 : 3, off = _markerHead ? 14 : 11;
+                t.Size = new Vector2(len, thick);
+                t.PivotOffset = new Vector2(len / 2, thick / 2);
+                float dx = (i % 2 == 0 ? 1 : -1) * off;
+                float dy = (i < 2 ? -1 : 1) * off;
+                t.Position = new Vector2(cx + dx - len / 2, cy + dy - thick / 2);
             }
+
+            _markerWord.Visible = marker && _markerWord.Text != "";
+            if (_markerWord.Visible) _markerWord.Position = new Vector2(cx - _markerWord.Size.X / 2, cy + 26);
 
             // Incoming arcs: sector 0 top-center, clockwise.
             for (int i = 0; i < 8; i++)

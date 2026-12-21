@@ -27,8 +27,9 @@ Exactly one message per WebSocket message — the transport already preserves
 message boundaries, so the frame carries no length prefix and the payload runs
 to the end of the message.
 
-Max message size: 64 KiB. A message that exceeds it closes the connection
-(code 1009).
+Max message size: 64 KiB client → server; 128 KiB server → client (Phase
+33: the `defs` message passed 64 KiB, ~72 KiB with the production tree). A
+message that exceeds its direction's cap closes the connection (code 1009).
 
 ## Message types
 
@@ -104,8 +105,18 @@ Constants:
   below); when it completes it becomes its `site.becomes` IN PLACE — the
   same `entity_id` is sent `despawn` then `spawn` with the new data
   (`structure.dock\0Kade`). A `structure.dock`'s `health` is 0 again.
+  Loop polish 2: an OWNED ground vehicle (`0x0005`) or ship (`0x0002`)
+  spawns with `def NUL owner name` (`rover\0Kade`), so a client can tell
+  its own vehicle (and offer its cargo hold) from someone else's; the
+  public world rover's row stays the bare def. The public rover has a
+  shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
 - `action_mask` bits: `0x0001` sprint, `0x0002` jump (mode 0); `0x0004`
-  boost (mode 1, Phase 5). Other bits ignored.
+  boost (mode 1, Phase 5); `0x0008` aim (mode 0, Phase 28): aiming down
+  sights. On foot an aimed body's target speed is `walk_speed × 0.5`
+  (2.25 m/s) and the sprint bit is ignored (both sims, GDD integrator step
+  4; the snapshot's sprinting flag stays clear); a shot fired while the
+  input in effect carries it draws from the weapon's cone × `spread_ads`
+  (GDD "Cone of fire"). Ignored in a seat. Other bits ignored.
 - **`input`'s mode byte is trailing and optional** (landed in Phase 3.5;
   earlier drafts described a *leading* byte that was never built — following
   that draft misaligns every field by one). The 25-byte layout is the table
@@ -120,7 +131,8 @@ Constants:
   field is u16 — more seats later is a rule-table change, not a wire change.
 - `seat_result` `result` (Phase 4): `0` granted; `1` seat occupied; `2` out of
   range; `3` not seated / invalid.
-- `health`: current hit points, `0` = dead. Maximum comes from the entity's
+- `health`: current hit points, `0` = dead (Phase 31: or downed — read the
+  flags). Maximum comes from the entity's
   def in `defs`, not the wire. An entity with no health concept (loot, a
   projectile) sends `0` and sets no `dead` flag. Phase 24: a `site.*`
   structure's `health` is its completion percent, `floor(100 · Σ
@@ -130,7 +142,10 @@ Constants:
   `0x10` space (Phase 5: the entity — a ship — is in the space regime, GDD
   "Space regime"; carried state mirrored onto the wire the same way a
   vehicle's grounded is, so the client renders the regime it will predict)
-  (set on the tick a shot is resolved). `0x10`–`0x80` reserved, sent as 0.
+  (set on the tick a shot is resolved). Phase 31: `0x20` downed — a player
+  (or a humanoid NPC) at 0 health that is NOT dead: it crawls and bleeds
+  (see "Soft death"); `dead` and `downed` are never set together. `0x40`–`0x80`
+  reserved, sent as 0.
 - `pitch_q`: the entity's view pitch quantised as
   `round(pitch / (π/2) · 127)`, clamped to `[−127, 127]` — about 0.7° of
   resolution. **Visual only.** Hit resolution never reads it; the server uses
@@ -164,7 +179,7 @@ Constants:
   Levels derive from XP through the curve both ends compute (GDD "Skills").
   Phase 12 (GDD "Phase 12 — the artisan loop"):
   `0x000F` `shop_sell` `{"npc": <entity_id>, "item": "<id>", "qty": <n>}` —
-  the mirror of `shop_buy`; pays `floor(qty × value × sell_rate × (1 +
+  (Phase 29: `{"npc", "uid"}` for one instance) — the mirror of `shop_buy`; pays `floor(qty × value × sell_rate × (1 +
   sell_bonus))`;
   `0x0010` `gather` `{"node": <entity_id>}` — starts the server-timed
   channel on a node; result `{"node", "duration", "hand"}` (seconds, after
@@ -173,7 +188,9 @@ Constants:
   the channel ×3, ONE unit per yield instead of the loot table's count,
   half the node's XP — except a node whose tool is `tool.drill.mk2`
   (copper), refused `no_tool`. A worn tool with `gather_mult` (the crude
-  drill, 1.5) multiplies its channel;
+  drill, 1.5) multiplies its channel. Loop defaults (2026-12-20): refused
+  `pinned` when one unit of the node's lightest yield would take the bag
+  past 1.5 × carry capacity (OVERLOADED is allowed, PINNED never);
   `0x0011` `gather_cancel` `{}` — ends the channel with nothing granted;
   from Phase 22 it cancels ANY channel, a craft included (the running
   unit's inputs are back in the bag by the reply);
@@ -187,7 +204,9 @@ Constants:
   "pos", "health"}]}`).
   `0x0014` `shop_buyback` `{"npc": <entity_id>, "item": "<id>"}` — the
   newest sale of that item this session comes back whole at what the
-  shop paid; result is `shop_buy`'s shape.
+  shop paid; result is `shop_buy`'s shape. Phase 29: `{"npc", "uid"}`
+  names one sold instance, and the SAME instance comes back (uid,
+  quality, maker, skin).
   `0x0015` `wield` `{"slot": "primary"|"melee"}` (melee, 2026-10-03) —
   which weapon is in the hand: the gun in `primary` or the hand weapon in
   `melee` (Tab on the client). Per connection, never persisted: a join holds
@@ -206,7 +225,13 @@ Constants:
   Phase 23 (GDD "Placeable stations"): `0x0017` `place`, `0x0018`
   `chest_put`, `0x0019` `chest_take`, `0x001B` `pick_up` — bodies in the
   cmd table. Phase 24 (GDD "Buildings and the dock"): `0x001A` `deliver`.
-  `0x001C`+ still reserved.
+  Phase 29 (GDD "Item instances"): `0x001C` `drop` — body in the cmd table.
+  Phase 30 (GDD "Armor and damage"): `0x001D` `repair` — body in the cmd
+  table. Phase 31 (GDD "Death and the bag"): `0x001E` `revive`,
+  `0x001F` `execute`, `0x0020` `give_up` — bodies in "Soft death".
+  Phase 33 (GDD "The production chain"): `0x0021` `machine` — body in
+  "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
+  `0x0023` `ammo` — bodies in the cmd table. `0x0024`+ still reserved.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.
@@ -230,8 +255,10 @@ Constants:
   second; `leveled: true` raises the banner);
   Phase 12: `0x000E` `gather_end` `{"node","reason","item","qty"}` (to the
   channelling player; `reason` is `done` — then `item`/`qty` are the yield —
-  or `moved` / `hit` / `died` / `cancel` / `depleted`, with `item`/`qty`
-  absent; `entity_id` is the player);
+  or `moved` / `hit` / `died` / `cancel` / `depleted` / `pinned`, with
+  `item`/`qty` absent; `entity_id` is the player. Loop defaults: a yield
+  lands only the units that keep the bag at or under the pinned weight —
+  `done` with the smaller `qty`, or `pinned` when none fit);
   Phase 22: `0x0012` `craft_end` `{"recipe","reason","item","qty"}` (to
   the crafting player, `entity_id` the player) — one per finished unit
   with `reason` `done` and `item`/`qty` what landed (a `craft_extra`
@@ -253,7 +280,9 @@ Constants:
   added — the bag is as it was, whatever the site held is lost;
   and `0x0006` `equipped`
   (Phase 3.5) — `entity_id` is the body whose item IN HAND changed and
-  `data` is the item id as UTF-8, empty for "nothing equipped". Since melee
+  `data` is the item id as UTF-8, empty for "nothing equipped". Phase 29:
+  a skinned instance is `item` | `0x00` | `skin` (`weapon.pulse\0dune`) —
+  the LOOK only; uid, quality and maker never go to other players. Since melee
   (2026-10-03) that is the gun or the melee weapon, whichever `wield` picked
   (an NPC that carries both swaps by range and says so the same way). Broadcast when
   the slot changes, and sent once per already-armed player when a client
@@ -264,7 +293,8 @@ Constants:
   And `0x000F` `worn` (own art, 2026-09-30) — `entity_id` is the player whose
   armor changed and `data` is `slot=item` as UTF-8 (`slot` one of `head`,
   `chest`, `legs`, `hands`, `feet`, `back`; `item` empty when the slot was
-  cleared). Broadcast per changed slot, and replayed per worn slot when a
+  cleared). Phase 29: a skinned instance is `slot=item` | `0x00` | `skin`,
+  the same look rule as `equipped`. Broadcast per changed slot, and replayed per worn slot when a
   client joins, exactly like `equipped`. The client resolves the model from
   the item's `asset` in `defs` and hangs it on the wearer's skeleton.
   Slot `hair` (Phase 17) rides the same event with `item` a `hair.<style>`
@@ -293,6 +323,159 @@ Constants:
   character's row name) and the line as the server accepted it (stripped,
   trimmed, 1–200 bytes). Neither part can hold a NUL. Broadcast to every
   connected client, the speaker included; no history, not replayed at join.
+  Phase 31: `0x0015` `downed` and `0x0016` `channel_end` — layouts in
+  "Soft death".
+
+### Soft death (Phase 31)
+
+GDD "Death and the bag". A player (or a humanoid NPC — one with
+`headshots`) at 0 health is DOWNED, not dead: the snapshot row carries flag
+`0x20`, `health` 0. A headshot kill, or a blast whose overkill exceeds the
+victim's max health, skips downed and kills outright. A downed player:
+
+- moves at `0.8` m/s whatever it sends — the client predicts it by sending
+  `load` = `3` (downed) in its own input to its predictor; sprint, jump and
+  aim are ignored (both sims, t20). The server sets the same load itself;
+  the wire `input` has no load field.
+- bleeds: the bleed starts at `round(60 s × clamp(1 − overkill / max, 0.25,
+  1) × 20)` ticks (15–60 s), does not regenerate, and runs out to death.
+  A further hit while downed takes `0.6 s` of bleed per hit point; a
+  headshot, or a blast over 100, kills.
+- may only send: `inventory`, `skills`, `chat`, party ops, `mission_list` /
+  `mission_abandon`, `gather_cancel`, `wield`, and `give_up`. Every other
+  cmd is status 3 `{"reason":"downed"}`; `fire`, melee swings, throws,
+  `seat_request`, `place` are refused or ignored.
+
+A downed NPC lies still for 8 s and dies (its kill credited to whoever
+downed it); ANY hit on it finishes it (credit to the finisher).
+
+**Cmds** (JSON bodies, status per the cmd table; all rate-limited):
+
+- `0x001E` `revive` `{"target": <entity_id>, "item": "<id>"?}` — start a
+  channel on a downed PLAYER within 2 m. `item` names a carried consumable
+  with `consumable.revive` (`not_owned` / `unusable` otherwise); omitted, the
+  best carried one is used (highest `health`), or none: bare hands, 4 s to
+  25 %. A medkit is 2 s to 60 %; a stim 1 s to 40 % and the reviver may
+  move (`moving`). Result `{"target","seconds","item","health_pct"}` (`item`
+  `""` for hands). The item leaves the bag when the channel completes.
+- `0x001F` `execute` `{"target": <entity_id>}` — 2 s channel on a downed
+  player (PvP must be allowed for both, see "Zones") or a downed NPC.
+  Result `{"target","seconds"}`. Completing it kills the target.
+- `0x0020` `give_up` `{}` — the downed player dies now. `not_downed`
+  otherwise.
+
+Refusal reasons, in check order: `downed` (the actor is), `dead`, `busy`
+(seated), `self`, status 5 (no such entity), `not_downed`, `wrong_target`
+(revive on an NPC), `out_of_range` (> 2 m), `safe_zone` (execute on a
+player without PvP), `busy` (already channelling).
+
+A channel breaks when the channeller moves > 0.5 m (unless `moving`), the
+two drift > 2.5 m apart, the channeller is hurt / downed / dies, the target
+dies, or an execute's PvP condition stops holding.
+
+**Events:**
+
+- `0x0015` `downed`, BROADCAST, `entity_id` the downed body, `data` 11
+  bytes LE: `u16 left` (bleed ticks remaining) | `u16 max` (the bleed it
+  started with) | `u32 actor` (the lowest-id player channelling on it, 0
+  none) | `u8 channel` (`0` none, `1` revive, `2` execute) | `u16
+  channel_ticks` (that channel's total). Sent when it goes down, when a
+  channel starts or ends on it, and with `left = max = 0` when it stands up
+  or dies (clear the bar). The client counts `left` down at 20 Hz itself.
+- `0x0016` `channel_end`, UNICAST to the channeller, `entity_id` the
+  channeller, UTF-8 JSON `{"target","kind","reason"}` — `kind` `revive` /
+  `execute`, `reason` `done` / `moved` / `range` / `hit` / `downed` /
+  `died` / `gone` / `safe_zone` / `cancel`.
+
+**The bag.** A player who dies in contested space drops everything it
+CARRIES — every inventory stack not referenced by `equipped` (a worn
+stackable keeps its whole stack) — as a structure entity (type 9, spawn
+data `bag.body` | `0x00` | `<owner name>`, `prop.loot.crate` art, not
+solid). ANYONE opens it with `chest_take` (peek) and takes from it with
+`chest_take`; `chest_put` into it is `wrong_station`. Emptied, it
+despawns; unlooted, it expires after 300 s. Not persisted across a restart.
+A death in a safe zone drops nothing. Credits are never dropped. Quitting
+while downed in contested space drops the bag too.
+
+**The bank.** `npc.bank` (an NPC row, verb `Open`) in each safe zone is a
+chest: `chest_put` / `chest_take` / peek with `{"structure": <the bank's
+entity id>}`, 60 stacks, per CHARACTER (any bank terminal opens the same
+one), kept through death and restart. A guest's bank is session-only.
+
+**Zones.** `defs` gains `security`: `[{"zone","security","dir","radius"}]`
+sorted by zone id — `security` `safe` / `contested`, `dir` the zone's unit
+origin direction, `radius` a safe zone's arc radius in metres (0 for
+contested). A point is SAFE when its great-circle distance to a safe zone's
+`dir` is within `radius`; everywhere else is contested. PvP damage — shots,
+swings, a player's thrown charge — lands only when the attacker AND the
+victim stand in contested space on that tick (positions now, never
+rewound). Friendly fire is on there: a party is no filter. A player who
+hurts another player, or a guard, is an AGGRESSOR for 60 s; `npc.guard`
+targets only aggressors standing in a safe zone. PvP pays no XP.
+
+No version bump: flag `0x20`, the two events, the three opcodes and the
+`security` key were all reserved or additive; an old client ignores them
+(it would show a downed body as alive at 0 health).
+
+### Production chain and machines (Phase 33)
+
+**Grade.** Every stackable material, part and component stack may carry
+`"grade"` 1–5; absent (or 0) means grade 1 and grade 1 is always written
+absent, so nothing before Phase 33 changes on the wire or in the store. Two
+stacks of one item with different grades are separate stacks and never
+merge. Bodies that move a stackable take an optional `"grade"` (0/absent =
+lowest grades first): `shop_sell`, `chest_put`, `chest_take`, `deliver`,
+`drop`. `craft` takes an optional `"pick"`: `"low"` (default, spends the
+lowest grades first) or `"high"`. A unit's output grade is the floor of its
+inputs' quantity-weighted mean grade (ungraded inputs do not count; 1 when
+none is graded). A unique output's quality is `clamp(skill term + round(6 ×
+mean grade), 1, 100)`, the skill term `10 + (60 × (level − 1) + 49) / 98`
+(10 at level 1, 70 at 99). `gather_end` carries `"grade"` when above 1.
+
+**Vendor caps.** A stock row with `daily` sells at most that many units per
+character per UTC day: `shop_buy` past it is refused `daily_limit` (nothing
+changes); an accepted buy of such a row adds `"daily_left"` to the result;
+`shop_list` adds `"daily_left": {"<item>": n}` for every capped row.
+
+**Machines.** A structure whose item has `machine` (smelter, fabricator,
+assembler, chem plant) has an input buffer, an output buffer (20 stacks
+each, no weight limit) and a queue of up to 20 jobs. `chest_put` /
+`chest_take` on it take `"side"`: `"in"` (put's default) or `"out"` (take's
+default); a put to `"out"` is `wrong_station`; `side` on anything else is
+malformed. Their result adds `"machine"`, the view below.
+
+- `0x0021` `machine` `{"structure": <entity_id>, "action": "peek" | "queue" |
+  "cancel" | "link", ...}` — reach and access as `chest_put` (the owner, or
+  the owner online in your party):
+  - `queue` `{"recipe", "qty": 1–100, "pick"?}`: refused
+    `unknown_recipe`, `wrong_station` (not served: the recipe's station,
+    tier and skill must be in the machine's lists), `bad_qty`, `locked`
+    (below the recipe's level), `queue_full` (20). The job freezes the
+    queuer's name (maker), level (quality, channel length) and token.
+  - `cancel` `{"index"}`: removes that job; the running unit's held inputs
+    go back to the input buffer. `no_job` for a bad index.
+  - `link` `{"side": "in" | "out", "target": <entity_id> | 0}`: one linked
+    container per side — a chest placed by the machine's owner, or your own
+    vehicle's hold, within 6 m. 0 unlinks. Refused `no_target`,
+    `out_of_range`, `wrong_station` (not a container), `not_yours`.
+  - Result (every action): `{"structure", "item", "jobs": [{"recipe",
+    "qty", "done", "maker", "level", "pick"?}], "in": [stacks], "out":
+    [stacks], "elapsed_ms", "unit_ms", "stalled"?: "missing_materials" |
+    "output_full", "link_in": <entity_id>|0, "link_out": <entity_id>|0,
+    "paid"?: {"<skill>": xp}}` — `elapsed_ms`/`unit_ms` are the running unit
+    (0, 0 when idle); a link out of reach reads 0.
+- Jobs run on wall-clock timestamps: a 1 s server step (and the first step
+  after a boot) lands every unit whose time has come, each next unit
+  starting where the last ended, so a queue finishes while the owner is
+  offline and across a restart. A unit pulls what it still lacks from the
+  linked input container (by the job's pick) and every landed unit is
+  pushed to the linked output container as far as it fits.
+- XP for landed units is owed to the queuer and paid on that character's
+  next touch of the machine (any `machine` action or buffer move): `paid`.
+- A machine with anything in a buffer or queue is `not_empty` to `pick_up`.
+
+No version bump: the opcode was reserved and every field is additive (an
+old client renders a graded stack as grade 1 and ignores the rest).
 
 ## Semantics
 
@@ -485,21 +668,25 @@ Bodies per opcode:
 
 | opcode | request | success body |
 |---|---|---|
-| `shop_list` | `{"npc": <entity_id>}` | `{"stock":[{"item":"weapon.pulse","price":250}],"buyback":[{"item":"mat.ore.iron","qty":4,"price":12}]}` — `buyback` (Phase 13) is this connection's sales, newest last |
-| `shop_buy` | `{"npc": <entity_id>, "item":"weapon.pulse", "qty":1}` | `{"credits":750,"inventory":[{"item":"weapon.pulse","qty":1}]}` |
-| `equip` | `{"slot":"primary","item":"weapon.pulse"}` — slot is one of `defs.equip_slots`; an `accessory` item fits `accessory1`/`accessory2`; an empty `item` clears the slot (Phase 11.7) | `{"equipped":{"primary":"weapon.pulse", …}}` — the WHOLE worn map, every slot |
+| `shop_list` | `{"npc": <entity_id>}` | `{"stock":[{"item":"weapon.pulse","price":250},{"item":"weapon.pulse","skin":"dune","price":1300}],"buyback":[{"item":"mat.ore.iron","qty":4,"price":12}]}` — `buyback` (Phase 13) is this connection's sales, newest last. Phase 29: a stock row may carry `skin` (the base item sold in that look); a buyback row is the sold stack or INSTANCE (every instance field) plus `price` |
+| `shop_buy` | `{"npc": <entity_id>, "item":"weapon.pulse", "qty":1}` — Phase 29: optional `"skin":"dune"` picks that stock row | `{"credits":750,"inventory":[{"item":"weapon.pulse","qty":1,"uid":17,…}]}` — a unique item lands as `qty` new instances, quality 50, no maker |
+| `equip` | `{"slot":"primary","item":"weapon.pulse"}` — slot is one of `defs.equip_slots`; an `accessory` item fits `accessory1`/`accessory2`; an empty `item` (and no `uid`) clears the slot (Phase 11.7). Phase 29: `{"slot","uid"}` wears that instance; an `item` naming a unique def picks one: the one already in that slot, else the first not worn elsewhere | `{"equipped":{"primary":{"item":"weapon.pulse","qty":1,"uid":17,…}, …}}` — the WHOLE worn map, every slot; Phase 29: slot → the worn stack/instance object (was slot → item id) |
 | `inventory` | `{}` | `{"credits":750,"inventory":[…],"equipped":{…}}` |
-| `reload` | `{}` | `{"magazine":30,"reserve":90}` |
-| `shop_sell` (Phase 12) | `{"npc": <entity_id>, "item":"mat.ore.iron", "qty":4}` | `{"credits":762,"inventory":[…]}` — same shape as `shop_buy` |
+| `reload` | `{}` | `{"magazine":30,"reserve":90}` — Phase 32: plus `"reload_time":2` (the effective seconds, attachments in) and `"ammo":"ammo.cell"` (the type loaded). The reload is a CHANNEL: every `fire` before `reload_time` has passed is dropped (a weapon switch cancels it). The reserve is the chosen ammo type only: none of it carried = refused `no_ammo`, never another type. A magazine above the current capacity (a magazine attachment came off) is clamped and the surplus goes back to the bag, with no channel |
+| `shop_sell` (Phase 12) | `{"npc": <entity_id>, "item":"mat.ore.iron", "qty":4}` — Phase 29: `{"npc","uid"}` sells one instance (refused `equipped` if worn); an `item` naming a unique def sells unworn instances only | `{"credits":762,"inventory":[…]}` — same shape as `shop_buy`; each sold stack/instance becomes a buyback row |
 | `gather` (Phase 12) | `{"node": <entity_id>}` | `{"node":1048577,"duration":2.85,"hand":false}` — `hand` (Phase 22) is the bare-hands channel |
 | `gather_cancel` (Phase 12) | `{}` | `{}` (refused `not_gathering` if no channel is running) — Phase 22: ends a craft too |
 | `use` (Phase 13) | `{"item":"consumable.medkit"}` | `{"item":"consumable.medkit","effect":{"health":100},"cooldown":8}` |
 | `craft` (Phase 22) | `{"npc": <entity_id> \| 0, "recipe":"recipe.mat.parts", "qty":3}` | `{"recipe":"recipe.mat.parts","qty":3,"duration":1}` — `duration` is ONE unit's seconds × (1 − the recipe skill's `craft_speed` and its synergies), floored at 0.5. Units run back to back: a unit's inputs leave the bag when it starts (the first with this reply), its output and the recipe's `xp` (in the recipe's `skill`) land when it ends, each as a `craft_end` event; a stackable output may land one extra (`craft_extra`, Engineering). Moving 0.5 m, a hit, death, disconnecting or `gather_cancel` ends it, the running unit's inputs returned. Refusals in order: `out_of_range` (a `bench`/`forge` recipe: the NPC must be in reach; status 5 if `npc` names nothing; a `hand` recipe ignores `npc`), `busy` (any channel running), `unknown_recipe`, `wrong_station` (the recipe's `station` is not the NPC's kind, or `npc` 0 for a station recipe), `bad_qty`, `locked` (below `level` in the recipe's `skill`), `missing_materials` (for the first unit), `no_space` (its output, once its inputs are out) |
 | `place` (Phase 23) | `{"item":"structure.bench"}` | `{"structure":<entity_id>,"inventory":[…]}` — the structure lands 2 m ahead along the body's facing, on the ground, facing the placer; one leaves the bag. Refusals in order: `unknown_item` (not a `structure` item, or one a site becomes — `structure.dock` is never placed by hand), `not_owned` (none in the bag), `no_account` (a guest — no owning account or no token), `too_many` (5 benches/forges/chests already placed by this character; Phase 24: for a `site.*`, the character already has a site or a dock — one each, and neither counts toward the 5), `no_room` (slope over 15° at the point or 1.5 m out along ±facing/±right; or a structure, NPC, node, target, vehicle, ship or other body within 1.5 m horizontally, or a wall, rock or solid prop within 1.5 m of its surface; or seated/dead. Phase 24: a site's rule is its `site` def — clearance `footprint/2` (3 m for `site.dock`) and slope ≤ `slope_max` (8°) at the centre and `footprint/2` out along ±facing/±right; the placer's own body is not an obstacle — it stands 2 m from the centre, on the pad's edge). Nothing is taken on a refusal |
-| `chest_put` (Phase 23) | `{"structure":<entity_id>,"item":"mat.parts","qty":7}` | `{"inventory":[…],"chest":[…]}` — bag → chest. Status 5 if `structure` names none. Refusals in order: `out_of_range` (aim height 0.6), `wrong_station` (a bench or forge, not a chest), `not_yours` (neither the owner nor the owner online in your party), `bad_qty` (1–1000), `not_owned` (the bag lacks it), `no_space` (the chest's 20 stacks / the item's `stack_max`). An item that leaves the bag entirely is unworn |
-| `chest_take` (Phase 23) | `{"structure":<entity_id>,"item":"mat.parts","qty":2}` — `"item":"", "qty":0` is a PEEK (the panel opening): no transfer | `{"inventory":[…],"chest":[…]}` — chest → bag. Refusals as `chest_put`, `not_owned` meaning the chest lacks it and `no_space` the bag is full; a peek is subject to `out_of_range`, `wrong_station` and `not_yours` only |
+| `chest_put` (Phase 23) | `{"structure":<entity_id>,"item":"mat.parts","qty":7}` — Phase 29: `{"structure","uid"}` moves one instance whole (`qty` defaults to 1) | `{"inventory":[…],"chest":[…]}` — Phase 30: `structure` may also name YOUR rover or ship, whose cargo hold opens like a chest (reach 8 m, `board_dist`; `not_yours` for anyone else's unless the owner is online in your party; refused `too_heavy` when the put would take the hold past the vehicle item's `cargo` kg; `pick_up` on a vehicle is `wrong_station`). The hold persists with its owner — bag → chest. Status 5 if `structure` names none. Refusals in order: `out_of_range` (aim height 0.6), `wrong_station` (a bench or forge, not a chest), `not_yours` (neither the owner nor the owner online in your party), `bad_qty` (1–1000), `not_owned` (the bag lacks it), `no_space` (the chest's 20 stacks / the item's `stack_max`). An item that leaves the bag entirely is unworn |
+| `chest_take` (Phase 23; Phase 30: a vehicle's hold as `chest_put`) | `{"structure":<entity_id>,"item":"mat.parts","qty":2}` — `"item":"", "qty":0` (and no `uid`) is a PEEK (the panel opening): no transfer. Phase 29: `{"structure","uid"}` takes that instance | `{"inventory":[…],"chest":[…]}` — chest → bag. Refusals as `chest_put`, `not_owned` meaning the chest lacks it and `no_space` the bag is full; a peek is subject to `out_of_range`, `wrong_station` and `not_yours` only |
 | `pick_up` (Phase 23) | `{"structure":<entity_id>}` | `{"seconds":1.5}` — starts a 1.5 s channel; it ends with event `pick_up_end`. Moving 0.5 m, death, disconnecting or `gather_cancel` breaks it. Status 5 if `structure` names none. Refusals in order: `out_of_range`, `not_yours` (owner only), `busy` (any channel running), `not_empty` (a chest with anything in it), `no_space` (the bag cannot take the item — checked again at the end). Phase 24 DEMOLISH: on an item with `demolish: true` (`site.dock`, `structure.dock`) the reply is `{"seconds":3}` — a 3.0 s channel, same breaks, owner only — and it ends `pick_up_end ok` with nothing added; `not_empty` and `no_space` do not apply (a half-delivered site is demolished with what it holds) |
 | `deliver` (Phase 24) | `{"structure":<entity_id>,"item":"mat.plate.steel","qty":60}` — `"qty":0` is a PEEK (any `item`, `""` is usual): nothing moves | `{"bill":[{"item":"mat.plate.steel","qty":0},{"item":"mat.wiring","qty":24},…],"pct":55,"inventory":[…]}` — bag → a building site's bill. `bill` is every line's REMAINING count in the def's order, zeros included; `pct` the completion percent (the row `health` rule). qty is clamped to min(qty, the line's remaining, carried). Status 5 if `structure` names none or is not a `site.*`. Refusals in order: `out_of_range` (aim height 0.6), `not_yours` (neither the owner nor the owner online in your party), `bad_qty` (outside 0–1000), `not_wanted` (the item is not in the bill, or its line is already full), `not_owned` (none carried). An item that leaves the bag entirely is unworn. On the LAST unit the site becomes its `site.becomes` in place: same `entity_id`, `despawn` then `spawn` (type `0x0009`, data `structure.dock\0<owner>`) broadcast, its stacks cleared, and the deliverer of that unit earns Construction XP `floor(Σ item value × qty over the whole bill / 2)` (1580 for `site.dock`; a `skill_xp` event as usual). The reply to that cmd reads `pct` 100, every line 0 |
+| `repair` (Phase 30) | `{"uid":17,"station":<entity_id>}` — one instance, at a workbench (the NPC bench or a placed `structure.bench`) | `{"item":{<the instance>},"cost":{"item":"mat.plate.steel","qty":2},"inventory":[…]}` — `dur` back to full, `dur_max` lowered by `max(1, round(dur_max × 0.03))`, `cost` (the item's `repair` material × `ceil(qty × (dur_max − dur)/dur_max)`, at least 1) gone from the bag. Refusals in order: status 2 no `uid`; status 5 `station` names no NPC or structure (a vehicle is none); `out_of_range` (the craft reach); `wrong_station` (not a bench); `not_owned` (no such uid in the bag, worn included); `not_repairable` (no `repair` in defs); `full` (nothing to repair); `missing_inputs` (short of the material — the body carries `cost` too). A worn instance is repaired in place; the next `gear` event carries the new numbers |
+| `drop` (Phase 29) | `{"uid":17}` — one instance — or `{"item":"mat.parts","qty":5}` — a stackable | `{"inventory":[…],"equipped":{…},"drops":[<entity_id>…]}` — what left the bag lies on the ground 2 m ahead along the look (projected level), as loot (`spawn` type `0x0006`, data the item id), carried WHOLE: picking it up gives back the same instance. The dropper's own walk-over is ignored for 1 s. A dropped worn instance is unworn. Refusals: `not_owned` (no such uid / not enough), `bad_qty` |
+| `mod` (Phase 32, `0x0022`) | `{"weapon":<uid>,"slot":"optic","attach":<uid>}` fits the bag attachment into that slot of the bag weapon (worn or not); `{"weapon":<uid>,"slot":"optic","strip":true}` takes it back out. Exactly one of `attach` / `strip` (else status 2) | `{"inventory":[…],"equipped":{…},"weapon":{<the weapon instance>},"stats":{<the effective weapon table>}}` — a fitted attachment LEAVES the bag and lives in the weapon's `mods` (whole: uid, quality, dur, maker, plus `"slot"`); stripping puts the same instance back. `stats` is the server's fold (`sim.FoldWeapon`): the weapon table's keys plus `spread_hip`, `sound_radius`, `ads_time`, `zoom` (absent = none), `no_flash`, `laser`. Allowed anywhere; a held gun's change is broadcast as `equipped`. Refusals in order: `downed`, `busy` (any channel), `dead`, `not_yours` (either uid not in the bag, or not a weapon / an attachment), `no_slot` (the weapon has no such slot, or the attachment is for another one), `wrong_class` (the attachment's `fits` lacks the weapon's `family`), `occupied`; strip: `not_yours`, `no_slot`, `empty` (nothing fitted there), `bag_full` (no free bag slot for it) |
+| `ammo` (Phase 32, `0x0023`) | `{"weapon":<uid>,"type":"ammo.cell.ap"}` | as `mod`. The weapon loads that type from now on (its `ammo`; the standard round is stored as absent). On the HELD gun the magazine is unloaded into the bag (its rounds of the old type) and left empty: the next `reload` loads the new type. Refusals: `downed`, `busy`, `dead`, `not_yours`, `wrong_ammo` (not the weapon's `ammo_item` nor an ammo whose `ammo.base` it is) |
 | `chat` (Phase 20) | `{"text":"over here"}` | `{}` — refusals: status 3 `{"reason":"empty"}` (nothing left after strip + trim), status 2 (over 200 bytes after the strip), status 4 (the chat bucket: burst 3, 1 per s) |
 
 A refusal (`status` 3) carries `{"reason":"<machine-readable code>"}` — e.g.
@@ -532,10 +719,55 @@ away from the dock (its forward is the dock's). With no dock: a ship on
 the Phase 5 pad, a rover by the world rover's scan (25 m+ from spawn,
 +10 m steps, the next free slot past the world rover). `stack_max: 1`
 on a vehicle item makes a second craft `no_space` — one each.
+Phase 29 adds `try_again` (a unique item could not be given a uid —
+the store's uid block was unavailable; nothing moved).
 Phase 13 adds `unusable`, `dead`, `no_effect` and `cooldown` (`use`; a
 `cooldown` refusal carries `"ready_in": <s>` beside the reason) and
 `no_buyback` (`shop_buyback`). The
 client maps codes to text; the server never sends prose for display.
+
+### Item instances (Phase 29)
+
+Every `inventory`, `chest`, `equipped` and buyback entry is one of two JSON
+shapes:
+
+- a STACK (a stackable item — materials, ammo, consumables, mods):
+  `{"item":"ammo.cell","qty":90}`;
+- an INSTANCE (an item with `unique: true` in `defs`): `{"item":"weapon.pulse",
+  "qty":1,"uid":17,"quality":63,"dur":100,"dur_max":104,"maker":"Kade",
+  "skin":"dune","mods":[]}` — every field always present (`maker` and `skin`
+  may be `""`). One bag slot each; several of one def may be carried.
+  Phase 32: `mods` holds a weapon's fitted attachments, each a whole
+  instance (all of the fields above, its own `mods` `[]`) plus
+  `"slot"` (`optic` \| `muzzle` \| `underbarrel` \| `magazine`); a weapon
+  that loads a special ammo type carries `"ammo":"ammo.cell.ap"` (absent =
+  its `ammo_item`). The weapon carries them through every move, store,
+  bank, bag drop and restart; its weight includes theirs.
+  Loop defaults (2026-12-20): a weapon instance with shots or swings since
+  its last durability point carries `"uses":N` (absent = 0; 50 shots or
+  10 swings take a point). It is saved with the instance, so the count
+  survives a reconnect, a restart and a trade.
+
+A list of entries (`inventory`, `chest`, a machine's `in`/`out`, a drop's
+`drops`) is always a JSON array: an empty bag is `[]`, never `null`
+(integration 2026-12-20; before it, a character with nothing carried got
+`"inventory": null`). Readers should still treat a missing or null list as
+empty.
+
+`uid` is a signed 64-bit integer, unique per item for the life of the world:
+positive from the store's sequence, negative on a server with no database
+(process-local, never saved). `quality` is 1–100: shop and loot instances
+are 50; a crafted one is `min(100, 25 + round(75·(L−1)/98))` (half up) for the recipe
+skill's level L (25 at level 1, 100 at 99), its `maker` the crafter's
+character name. Weapon damage and armor class / resist are scaled by
+`f(q) = 1 + 0.15·(q − 50)/50` (0.85 at 1, 1.0 at 50, 1.15 at 100), rounded,
+at least 1; `dur_max` is `round(item dur_max × f(q))`. Phase 30: hits wear armor
+and firing / swinging wears weapons (`repair` restores; the `gear` event
+reports). Tiers for display: Crude 1–20, Standard
+21–40, Fine 41–60, Superior 61–80, Masterwork 81–100.
+
+A command that acts on one instance names its `uid`; the id forms stay for
+stackables (and, for a unique def, pick an instance as each row says).
 
 ### `defs` — the data the client needs (Phase 2)
 
@@ -547,6 +779,20 @@ tooltips run the server's own arithmetic. It is the server's own `server/data/`
 content, filtered to what a client needs to render and predict.
 
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
+
+Phase 30 REPLACES `armor:{value}` with `armor:{zones?, class, resist:{kinetic,energy,explosive,thermal,corrosive}, weight_class}` (`zones` absent = the slot's own: head→head, chest→torso+arms, hands→arms, legs and feet→legs; `weight_class` light/medium/heavy), and adds per item `weight` (kg, every item), `carry` (kg of capacity a worn pack adds), `cargo` (kg a vehicle item's hold takes), `repair:{item,qty}` (a full repair's material), and `damage_type` + `pen` on every `weapon`, `melee` and `throw` table. A client that read `armor.value` must move to `class`.
+
+Phase 28 adds, additively, per weapon table: `spread_ads` (cone multiplier
+while aiming; default 0.25 when the data omits it), `headshot_mult` (damage
+multiplier on a headshot; default 2.0) — both always present in `defs`, the
+server fills the defaults — and the client-side recoil numbers the server only
+passes through: `recoil_v` (deg of muzzle climb per shot), `recoil_h` (deg,
+max random left/right per shot), `recoil_first` (multiplier on a burst's first
+shot), `recoil_recover` (deg/s the view settles back once firing stops),
+`recoil_ads` (multiplier while aiming); absent recoil keys mean 0 (no recoil).
+`spread_base`/`spread_max`/`spread_per_shot`/`spread_decay` were always in
+the table; they are the HIP cone. `entities.player` and an NPC archetype may
+carry `headshots: true` (server-side only for archetypes; not in `npcs[]`).
 
 Phase 12 adds, additively: `nodes` (the `nodes.json` table — `id`, `name`,
 `asset`, `skill`, `level`, `tool`, `channel`, `yields`; the client draws
@@ -581,14 +827,35 @@ Phase 13 adds, additively: per item `consumable: {heal, cooldown}`,
 falloff_start, falloff_end}` (each key optional, a delta), and `mod`
 in `equip_slots`. Nothing about the hotbar is on the wire.
 
+Phase 29 adds, additively: per item `unique` (true for weapons — melee
+included — armor, tools, gadgets, accessories and vehicles: each one carried
+is an INSTANCE, below), `dur_max` (absent = 100) and `skins: [{id, name,
+asset, rarity, value, desc}]` (a look worn by an instance of that item;
+`weapon.pulse` → `dune`, `weapon.smg` → `frost` — the old items
+`weapon.pulse.dune` / `weapon.smg.frost` are gone); per recipe `output.skin`
+(the output instance's skin); top level `planet: {id, name, radius, seed}`
+(the world's planet; one, `home`, radius 150).
+
+Playtest 2026-12-20 adds, additively: `constants.time_scale` (the server's
+`SA_TIME_SCALE`; absent = 1, as in prod): channels, machine jobs and node
+respawns run at that multiple of their length, so a client's depleted-node
+countdown multiplies the node's `respawn` by it.
+
 The client **must not fire, predict damage, or draw an inventory before `defs`
 arrives** — the same rule as `terrain`, for the same reason: it has no data to
 do it with. One source of truth, shipped, rather than a copy of the same JSON
 checked into the client.
 
-Like `terrain`, it is one message and therefore capped at 64 KiB. That is
-generous for Phase 2 and is a known, bounded place where chunking becomes
-necessary later — not a surprise to discover at runtime.
+Like `terrain`, it is one message and therefore capped — at 128 KiB since
+Phase 33 (the server → client cap; it was 64 KiB, and the four-tier recipe
+tree took the payload to ~72 KiB). It is a known, bounded place where
+chunking becomes necessary later — not a surprise to discover at runtime.
+Phase 33 adds, all optional: an item's `tier` (`raw` | `refined` | `part` |
+`component`; absent = a final item), a machine item's `machine`
+`{"serves":[stations],"tiers":[...],"skills":[...]}`, a recipe's `tier`
+(`refined` | `part` | `component` | `final`), a stock row's `daily` (a cap
+per character per UTC day), and new recipe stations `smelter`, `fabricator`,
+`assembler`, `chemplant`.
 
 ### `fire` — shooting (Phase 2)
 
@@ -635,12 +902,53 @@ arrives. Not command state, not idempotent, not replayed.
 | event | `entity_id` | `data` |
 |---|---|---|
 | shot fired `0x0002` | shooter | `f32 origin[3]` \| `f32 dir[3]` \| `f32 dist` |
-| hit `0x0003` | victim | `u32 shooter` \| `f32 point[3]` \| `u16 damage` \| `u16 health_after` |
+| hit `0x0003` | victim | `u32 shooter` \| `f32 point[3]` \| `u16 damage` \| `u16 health_after` \| `u8 flags` (Phase 28, optional) |
 | death `0x0004` | victim | `u32 killer` (0 = none) |
-| equipped `0x0006` | the player | item id, UTF-8 (empty = nothing equipped) |
+| equipped `0x0006` | the player | item id, UTF-8 (empty = nothing equipped); Phase 29: `item` \| `u8 0x00` \| `skin` when skinned; Phase 32: then `u8 0x01` \| the fitted attachment ids, comma-joined in slot order (optic, muzzle, underbarrel, magazine) when any are fitted — a change of fitted parts on the held gun is a new `equipped` |
 | explosion `0x0001` | thrower | `f32 pos[3]` \| `f32 radius` \| item id, UTF-8 |
 | attack `0x0010` | attacker | `u32 target` (0 = a player's melee swing) |
 | chat `0x0011` (Phase 20) | speaker | `name` UTF-8 \| `u8 0x00` \| `text` UTF-8 (1–200 bytes) |
+
+**`hit` flags (Phase 28).** A player's hitscan `hit` is 21 bytes: the 20 above
+plus a trailing `u8 flags`, bit `0x01` = headshot (GDD "Headshots"; the damage
+already includes `headshot_mult`). A decoder MUST read a 20-byte `hit` as
+flags 0 (and tolerate bytes past 21 for later flags).
+
+**Phase 30 (GDD "Armor and damage").** EVERY `hit` is now 21 bytes — hitscan,
+projectile, melee swing, NPC blow, blast — and the flags carry armor's verdict:
+`0x02` armored (the zone hit had a guard of class > 0), `0x04` stopped (the
+strike's pen was below the guard's class: resist counted in full and the
+class gap cut it further; clear on an armored hit = penetrated), bits 4–6
+(`(flags >> 4) & 7`) the zone: `0` unknown, `1` head, `2` torso, `3` arms,
+`4` legs, `5` spread (a blast, split over every zone; armored/stopped then
+describe the torso share). `0x08` and `0x80` stay reserved, sent 0. `damage`
+is after armor. No version bump: the bits were reserved and a Phase 28
+decoder ignores them.
+
+### `gear` event (Phase 30)
+
+`0x0014` `gear`, UNICAST to its player (`entity_id` the player), UTF-8 JSON:
+
+```json
+{"kg":39,"cap":40.3,"load":0,"sprint":0.88,"heaviest":"heavy",
+ "zones":{"head":{"class":4,"resist":{"kinetic":0.45,…},"item":"armor.helmet.bulwark","uid":4,"slot":"head"},
+          "torso":{…},"arms":{…},"legs":{"class":0}},
+ "inventory":[…],"equipped":{…}}
+```
+
+`kg` is everything carried (bag and worn; a vehicle's hold weighs nothing),
+`cap` = 40 + 0.3 × Athletics level + any worn `carry` (a pack), `load` `0`
+free / `1` over `cap` (no sprint, speed × 0.75) / `2` over 1.5 × `cap`
+(cannot move or jump). The client feeds `load` to its movement predictor as
+`Input.Load` — the server's step applies the same rule. `sprint` is the
+heaviest worn weight class's sprint multiplier (light 1, medium 0.95, heavy
+0.88), applied on top of Athletics. Each zone is the best guard covering it,
+as worn: `class` and `resist` already scaled by quality and wear (below half
+durability they fall linearly to half at 0; resist capped at 0.8). Sent at
+join, after any cmd that changes the bag or the worn set, and when wear
+lands — wear is batched, at most one event per 0.5 s, and only when the
+body differs from the last one sent. `inventory` / `equipped` are the
+`inventory` cmd's shapes with the instances' current `dur`.
 
 ### `colliders` — static world geometry (Phase 2)
 
@@ -684,5 +992,7 @@ left to the GDD's prose.
 ## Versioning
 
 `client_ver` / `server_ver` are u16 protocol versions: Phase 1 = `1`,
-Phase 2 = `2`. The server rejects a `hello` carrying a different version by
+Phase 2 = `2`, Phase 29 = `3` (item instances: the `equipped` map and every
+inventory list carry instance objects, and `equipped`/`worn` events may
+carry a skin — an old client would misread all three). The server rejects a `hello` carrying a different version by
 closing the connection (code 1002).

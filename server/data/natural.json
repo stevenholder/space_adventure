@@ -1,0 +1,13 @@
+{
+ "$comment": "Phase 30 (docs/GDD.md 'Armor and damage'): wildlife's natural armor by archetype id prefix (longest prefix wins). Applies on every body zone through the same code as worn armor (sim.NPCProtection). Its own file because mobs.json is generated from the art library (art/tools/mobs.mjs); ponytail: moves into mobs.mjs's role table when that is next regenerated.",
+ "version": 1,
+ "families": [
+  {"prefix": "mob.blob.", "class": 1, "resist": {"kinetic": 0.4, "corrosive": 0.3}},
+  {"prefix": "mob.big.", "class": 2, "resist": {"kinetic": 0.3, "thermal": 0.2}},
+  {"prefix": "mob.mech.", "class": 3, "resist": {"kinetic": 0.4, "energy": 0.2, "thermal": 0.3}},
+  {"prefix": "mob.alien.", "class": 2, "resist": {"corrosive": 0.6, "energy": 0.2}},
+  {"prefix": "mob.dungeon.", "class": 1, "resist": {"thermal": 0.5}},
+  {"prefix": "mob.flying.", "class": 0, "resist": {"explosive": 0.2}},
+  {"prefix": "mob.human.", "class": 1, "resist": {"kinetic": 0.1}}
+ ]
+}

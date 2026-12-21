@@ -72,6 +72,15 @@ func codecEmit(path string) error {
 	put("seat_result", protocol.EncodeSeatResult(protocol.SeatResult{
 		EntityID: 0x0A0B0C0D, Seat: 2, Result: protocol.SeatOutOfRange,
 	}))
+	// Phase 28: a hitscan hit with the trailing flags byte (headshot), and
+	// the 20-byte form every other hit source still sends (flags read as 0).
+	hit := protocol.HitData(0x01020304, [3]float32{1.5, -2.25, 150.125}, 50, 0x0102, protocol.HitFlagHeadshot)
+	put("hit", protocol.EncodeEvent(protocol.Event{EntityID: 0x0A0B0C0D, EventID: protocol.EventHit, Data: hit}))
+	put("hit_legacy", protocol.EncodeEvent(protocol.Event{EntityID: 0x0A0B0C0E, EventID: protocol.EventHit, Data: hit[:20]}))
+	// Phase 30: armored + stopped, zone 3 (arms) in bits 4-6.
+	armored := protocol.HitData(0x01020304, [3]float32{1.5, -2.25, 150.125}, 7, 0x0102,
+		protocol.HitFlagArmored|protocol.HitFlagStopped|3<<protocol.HitZoneShift)
+	put("hit_armor", protocol.EncodeEvent(protocol.Event{EntityID: 0x0A0B0C0F, EventID: protocol.EventHit, Data: armored}))
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 

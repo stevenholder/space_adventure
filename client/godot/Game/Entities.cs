@@ -31,12 +31,23 @@ namespace SpaceAdventure.Game
         public string Label;
         /// <summary>Phase 23: a structure's item id (Label is then its owner's name); "" otherwise.</summary>
         public string Def = "";
+        /// <summary>Loop polish 2: an owned rover's or ship's owner name (spawn `def\0name`); "" = public.</summary>
+        public string Owner = "";
         public Node3D Root;
         public ushort Health;
         public bool Dead;
         public string EquippedItem = "";
         /// <summary>Screenshot rig only (-uiDie): play the death without the server's say-so.</summary>
         public bool RigDead;
+        /// <summary>
+        /// Phase 31 downed (arms pass 4): set each frame by Boot.Arms from the
+        /// downed set. The body plays downed_idle / crawl instead of the held
+        /// death, its weapon is put away (the hold IK eases off with it), and
+        /// it plays `revive` when the flag clears.
+        /// </summary>
+        public bool Downed;
+        /// <summary>The Downed value the weapon's visibility was last set for.</summary>
+        public bool DownDrawn;
 
         /// <summary>Set once the model loads, null for anything without clips.</summary>
         public CharacterAnim Anim;
@@ -66,6 +77,8 @@ namespace SpaceAdventure.Game
 
         /// <summary>Phase 12: the tint last applied, so it is set once per change.</summary>
         public bool DepletedDrawn;
+        /// <summary>When this client saw the node go depleted (Clock.Now); -1 = it was depleted when first seen.</summary>
+        public double DepletedAt = -1;
 
         /// <summary>Phase 24: how many of a site ghost's parts are drawn solid (-1 = not drawn yet).</summary>
         public int GhostDrawn = -1;
@@ -165,6 +178,10 @@ namespace SpaceAdventure.Game
                 "npc.dispatcher" => "board",
                 "npc.workbench" => "bench",
                 "npc.forge" => "bench",
+                // Playtest 2026-12-20: the bank, the guards and the spawn's
+                // traders drew as red hostile triangles.
+                "npc.bank" or "npc.recruit" or "npc.veteran" => "shop",
+                "npc.guard" => "friendly",
                 _ => "hostile",
             },
             EntityType.Node => v.Label.Contains("copper") ? "copper" : v.Label.Contains("wreck") ? "wreck" : "iron",
@@ -172,7 +189,7 @@ namespace SpaceAdventure.Game
             EntityType.Vehicle => "rover",
             EntityType.Ship => "ship",
             EntityType.Target => "target",
-            EntityType.Structure => v.Def == "structure.chest" ? "" : "bench",
+            EntityType.Structure => v.Def == "bag.body" ? "bag" : v.Def == "structure.chest" ? "" : "bench",
             _ => "",
         };
 
@@ -184,7 +201,8 @@ namespace SpaceAdventure.Game
         private static string MapLabel(EntityView v) => v.Type switch
         {
             EntityType.Player => v.Label,
-            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", _ => "" },
+            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", "npc.bank" => "Bank", _ => "" },
+            EntityType.Structure when v.Def == "bag.body" => string.IsNullOrEmpty(v.Label) ? "Bag" : $"{v.Label}'s bag",
             EntityType.Node => v.Label.Contains("copper") ? "Copper" : "",
             _ => "",
         };
@@ -234,8 +252,17 @@ namespace SpaceAdventure.Game
                 _pendingDefs[spawn.EntityId] = item;
                 _pendingLabels[spawn.EntityId] = owner;
             }
+            else if (spawn.EntityType == EntityType.Vehicle || spawn.EntityType == EntityType.Ship)
+            {
+                var (def, owner) = SplitStructureData(data); // loop polish 2: `rover\0Kade`, the public one bare
+                _pendingLabels[spawn.EntityId] = def;
+                _pendingOwners[spawn.EntityId] = owner;
+            }
             else _pendingLabels[spawn.EntityId] = data;
         }
+
+        /// <summary>Vehicles' owner names, for the view that follows the spawn.</summary>
+        private readonly Dictionary<uint, string> _pendingOwners = new Dictionary<uint, string>();
 
         /// <summary>A structure spawn's data: the item id, and the owner's name after the first NUL ("" when absent).</summary>
         public static (string item, string owner) SplitStructureData(string data)
@@ -450,7 +477,7 @@ namespace SpaceAdventure.Game
             string asset = Defs.ItemAsset(view.EquippedItem);
             if (string.IsNullOrEmpty(asset)) return;
 
-            Hold(_assets, view.Model, asset, blade: Defs.Item(view.EquippedItem)?.Melee != null, held: weapon =>
+            Hold(_assets, view.Model, asset, blade: Defs.Item(view.EquippedItem)?.Melee != null, holdClass: Defs.HoldSuffix(view.EquippedItem), held: weapon =>
             {
                 view.Held = weapon;
                 if (view.Anim != null) view.Anim.Armed = true;
@@ -461,7 +488,9 @@ namespace SpaceAdventure.Game
         /// Hangs `asset` in `model`'s right hand, barrel down the forearm,
         /// grip in the palm. Shared with the character panel's doll.
         /// </summary>
-        public static void Hold(AssetRegistry assets, Node3D model, string asset, Action<Node3D> held, bool blade = false)
+        /// `holdClass` is the item's hold suffix (Defs.HoldSuffix: "", "_pistol",
+        /// "_melee", "_melee2h"); null guesses it from the weapon's nodes.
+        public static void Hold(AssetRegistry assets, Node3D model, string asset, Action<Node3D> held, bool blade = false, string holdClass = null)
         {
             Node3D hand = AssetRegistry.FindNode(model, "hand.r");
             if (hand == null) return;
@@ -474,7 +503,7 @@ namespace SpaceAdventure.Game
                 // The mount is a BoneAttachment3D, and it is not posed until
                 // the skeleton has updated; aligned at attach time the barrel
                 // landed wherever the unposed mount happened to be (up, once).
-                weapon.AddChild(new AlignToForearm { Weapon = weapon, Hand = hand, Model = model, Blade = blade });
+                weapon.AddChild(new AlignToForearm { Weapon = weapon, Hand = hand, Model = model, Blade = blade, HoldClass = AlignToForearm.HoldOf(holdClass) });
 
                 // Undo the body's scale: `hand.r` lives inside the model, under
                 // the wrapper that fits the character to 1.8 m, and a child
@@ -612,6 +641,8 @@ namespace SpaceAdventure.Game
                     view.Root.Scale = Vector3.One * (dep ? 0.6f : 1f);
                     if (dep != view.DepletedDrawn)
                     {
+                        // Seen going empty: the prompt counts the respawn down from here.
+                        view.DepletedAt = dep && view.Root.Visible ? Clock.Now : -1;
                         view.DepletedDrawn = dep;
                         foreach (GeometryInstance3D g in AssetRegistry.Descendants<GeometryInstance3D>(view.Root))
                             g.Transparency = dep ? 0.45f : 0f;
@@ -631,7 +662,13 @@ namespace SpaceAdventure.Game
                 }
                 view.LastDrawn = drawn;
                 view.HasLastDrawn = true;
-                view.Anim?.Drive(view.Speed, view.Dead || view.RigDead);
+                bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
+                view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed);
+                if (downed != view.DownDrawn)
+                {
+                    view.DownDrawn = downed;
+                    if (view.Held != null) view.Held.Visible = !downed;
+                }
                 if (view.Type == EntityType.Vehicle) UpdateDash(view);
                 if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null)
                 {
@@ -771,6 +808,34 @@ namespace SpaceAdventure.Game
         internal const float SitDrop = 0.45f;
 
         /// <summary>
+        /// A remote body whose standing axis (feet to head, 1.8 m) comes
+        /// closer than this to the camera is not drawn, so the view never
+        /// shows the inside of a mesh (playtest 2026-12-20: a reviver's camera
+        /// at 0.8 m over a body). Bodies touching (2 x 0.35 m) stay drawn.
+        /// </summary>
+        public const float NearHide = 0.6f;
+        public const float BodyAxis = 1.8f;
+
+        /// <summary>The near-hide rule: the camera within NearHide of the segment feet..feet+up*BodyAxis.</summary>
+        public static bool TooNearCamera(Vector3 cam, Vector3 feet, Vector3 up)
+        {
+            float t = Mathf.Clamp((cam - feet).Dot(up), 0f, BodyAxis);
+            return cam.DistanceTo(feet + up * t) < NearHide;
+        }
+
+        /// <summary>Hides (shows again) the model of every on-foot remote player or NPC by TooNearCamera. Call once the camera is placed.</summary>
+        public void HideNearCamera(Vector3 cam, uint selfId)
+        {
+            foreach (EntityView v in _views.Values)
+            {
+                if (v.Id == selfId || v.Model == null || v.Root == null || (v.Type != EntityType.Player && v.Type != EntityType.Npc)) continue;
+                bool hide = v.ParentId == 0 && v.Root.Visible
+                    && TooNearCamera(cam, v.Root.GlobalPosition, v.Root.GlobalBasis.Y.Normalized());
+                if (v.Model.Visible == hide) v.Model.Visible = !hide;
+            }
+        }
+
+        /// <summary>
         /// Puts every seated body (Render's list) in its seat: its eye on the
         /// seat's eye mount, facing the vehicle's way, playing `sit_drive`
         /// at a rover's wheel, `sit_armed` with a gun in hand, `sit` else.
@@ -887,6 +952,30 @@ namespace SpaceAdventure.Game
             return view;
         }
 
+        /// <summary>
+        /// Screenshot rig only (-uiThird): dress a local demo body with model
+        /// ids directly (-rigWorn gives asset ids, not items).
+        /// </summary>
+        public void RigDress(uint id, string slot, string asset)
+        {
+            if (!_views.TryGetValue(id, out var v)) return;
+            v.Worn[slot] = asset ?? "";
+            if (v.Model != null) Dress(_assets, a => a, v.Model, v.Worn, v.WornDrawn, v.WornNodes);
+        }
+
+        /// <summary>Screenshot rig only (-uiThird): one frame of a local demo body's motion, as Render drives a remote's.</summary>
+        public static void DriveLocal(EntityView view, float speed, bool dead, bool downed)
+        {
+            view.Speed = speed;
+            bool d = downed && !dead && view.Anim != null && view.Anim.HasDownedClips;
+            view.Anim?.Drive(speed, dead, d);
+            if (d != view.DownDrawn)
+            {
+                view.DownDrawn = d;
+                if (view.Held != null) view.Held.Visible = !d;
+            }
+        }
+
         private EntityView Create(uint id)
         {
             _pendingTypes.TryGetValue(id, out ushort type);
@@ -903,7 +992,8 @@ namespace SpaceAdventure.Game
             // missing .glb is never an error — worst case, an entity is boxes.
             MeshInstance3D box = BoxMesh.Attach(root, "model", MeshFor(type, label), _material, 0);
 
-            var view = new EntityView { Id = id, Type = type, Label = label ?? "", Def = def ?? "", Root = root };
+            _pendingOwners.TryGetValue(id, out string vowner);
+            var view = new EntityView { Id = id, Type = type, Label = label ?? "", Def = def ?? "", Owner = vowner ?? "", Root = root };
             if (_pendingEquipped.TryGetValue(id, out string held)) { view.EquippedItem = held; _pendingEquipped.Remove(id); }
             if (_pendingWorn.TryGetValue(id, out var wornEarly))
             {
@@ -995,32 +1085,149 @@ namespace SpaceAdventure.Game
         { Pos = pos; Type = type; Label = label; Icon = icon; Dim = dim; }
     }
 
-        /// <summary>
-    /// Turns a held weapon so its `grip` -> `muzzle` line runs along the
-    /// wearer's elbow -> wrist line, once the bone attachment carrying it
-    /// has been posed. Assumes nothing about either model's axes: the
-    /// mount's frame turned out not to be the bone's, and two guessed
-    /// fixed turns put the barrel vertical. Frees itself when done.
+    /// <summary>
+    /// Seats a held weapon in a body's hand. Two ways (Phase 27 task 6):
+    ///
+    /// THIRD PERSON, a body with hold empties (the eight human.py bodies:
+    /// `hold.<rifle|pistol|melee|melee2h>.<r|l>`, each the weapon's `grip` /
+    /// `fore` frame as that hand holds it, art/tools/bpy/human.py's contact
+    /// grip): the weapon's `grip` goes ON the right hand's empty, position and
+    /// turn, so the fingers close where the art closed them. The right arm
+    /// stays the clip's. The left hand goes onto `fore` by HandIk (rifle,
+    /// smg, dmr, pistol, two-handers; not a one-handed blade), both hands'
+    /// fingers take the class's hold grip, and the support hand eases in on
+    /// equip, out on unequip, for a death and for a two-hander swing it
+    /// cannot reach (ThirdPersonHold).
+    ///
+    /// OTHERWISE (a creature-style body without the empties, an old asset,
+    /// and the first-person arms' blade, which are the first-person code's):
+    /// the old rule -- the barrel turned along the forearm, or from the right
+    /// hand toward the left, a blade on the fist's blade frame.
     /// </summary>
     public sealed partial class AlignToForearm : Node
     {
         public Node3D Weapon, Hand, Model;
         /// <summary>A hand weapon: rides the fist's blade frame (EntityViews.BladeFrame) every frame, so a swing clip swings it.</summary>
         public bool Blade;
+        /// <summary>The body's hold for this weapon ("rifle", "pistol", "melee", "melee2h"); null: guessed from the weapon's nodes.</summary>
+        public string HoldClass;
         private int _frames;
         private Node3D _left;
 
+        // Third person, by the hold empties.
+        private bool _decided, _byHold;
+        private Node3D _holdR, _holdL, _grip, _fore;
+        private Transform3D _gripInv;   // the weapon's frame from its grip's (grip^-1 in weapon space)
+        private ThirdPersonHold _tp;
+
+        /// <summary>Defs.HoldSuffix ("", "_pistol", "_melee", "_melee2h", "_smg"...) as a hold empty's class; null for null.</summary>
+        public static string HoldOf(string suffix) => suffix switch
+        {
+            null => null,
+            "_pistol" => "pistol",
+            "_melee" => "melee",
+            "_melee2h" => "melee2h",
+            _ => "rifle",   // long guns share the rifle's grip and fore-end (human.py FP_GUN)
+        };
+
+        /// <summary>The clip-name suffix of a hold class (for its fp_idle grip fingers).</summary>
+        internal static string SuffixOf(string hold) => hold switch
+        {
+            "pistol" => "_pistol",
+            "melee" => "_melee",
+            "melee2h" => "_melee2h",
+            _ => "",
+        };
+
         /// <summary>
-        /// Every frame: the barrel (grip -> muzzle) runs from the right hand
-        /// toward the LEFT hand (`hand.l`, the fore-end) when the body has
-        /// one -- a two-handed hold whatever the clip does -- or along the
-        /// forearm (elbow -> wrist) when it does not. Then the weapon's top
-        /// is rolled to the wearer's up and its grip seated in the hand.
+        /// The support hand on a pistol: the UAL pistol clips aim two-handed,
+        /// but their left hand lands about 8 cm off the sidearm's `fore` (the
+        /// palm cupping the firing fist), measured with -uiHands -uiHandsIk 0;
+        /// so it is IK'd like a rifle's.
         /// </summary>
+        internal const bool PistolLeftIk = true;
+
         public override void _Process(double delta)
         {
             if (++_frames < 3) return;
             if (!IsInstanceValid(Weapon) || !IsInstanceValid(Model)) { QueueFree(); return; }
+            if (!_decided) Decide();
+            if (_byHold) { SeatInHold(); return; }
+            Legacy();
+        }
+
+        public override void _ExitTree()
+        {
+            // The weapon is going (unequip, a swap, the body freed): the
+            // support hand eases back to the clip on its own (ThirdPersonHold).
+            if (_tp != null && IsInstanceValid(_tp)) _tp.Release();
+        }
+
+        /// <summary>Once the mounts are posed: which rule this body gets.</summary>
+        private void Decide()
+        {
+            _decided = true;
+            _grip = AssetRegistry.FindNode(Weapon, "grip");
+            _fore = AssetRegistry.FindNode(Weapon, "fore");
+            // The first-person arms live under the camera: theirs is the first-person code's rule.
+            for (Node n = Model; n != null; n = n.GetParent())
+                if (n is Camera3D) return;
+            if (_grip == null || HandsLog.Legacy) return;
+            string hold = HoldClass ?? Guess();
+            _holdR = AssetRegistry.FindNode(Model, $"hold.{hold}.r");
+            if (_holdR == null) return;
+            bool left = _fore != null && (hold == "rifle" || hold == "melee2h" || (hold == "pistol" && PistolLeftIk));
+            _holdL = left ? AssetRegistry.FindNode(Model, $"hold.{hold}.l") : null;
+            _byHold = true;
+            // The weapon's own frame seen from its grip, at world scale 1
+            // (Hold counter-scaled the holder): weapon = grip_world * this.
+            Transform3D g = Weapon.GlobalTransform.AffineInverse() * _grip.GlobalTransform;
+            g.Basis = g.Basis.Orthonormalized();
+            _gripInv = g.AffineInverse();
+            SeatInHold();
+            _tp = ThirdPersonHold.Rig(Model, Weapon, _holdR, _holdL, _grip, _fore, _gripInv, hold);
+            HandsLog.Note(this);
+        }
+
+        /// <summary>A weapon's hold class from its nodes, for callers that did not say (the local body, the doll).</summary>
+        private string Guess()
+        {
+            if (Blade) return _fore != null ? "melee2h" : "melee";
+            if (_fore == null) return "rifle";
+            return _fore.GlobalPosition.DistanceTo(_grip.GlobalPosition) < 0.15f ? "pistol" : "rifle";
+        }
+
+        /// <summary>The weapon's grip frame on the right hand's hold empty (rigid under the hand, so it then rides the bone).</summary>
+        private void SeatInHold()
+        {
+            if (!IsInstanceValid(_holdR)) return;
+            Transform3D h = _holdR.GlobalTransform;
+            h.Basis = h.Basis.Orthonormalized();
+            Weapon.GlobalTransform = h * _gripInv;
+            if (HandsLog.On) HandsLog.Sample(this);
+        }
+
+        /// <summary>For the rig's hand log: (gap right hold -> grip, gap left hold -> fore or -1), metres, as drawn.</summary>
+        internal (float r, float l) Gaps()
+        {
+            float r = IsInstanceValid(_holdR) && IsInstanceValid(_grip) ? _holdR.GlobalPosition.DistanceTo(_grip.GlobalPosition) : -1f;
+            float l = _holdL != null && IsInstanceValid(_holdL) && IsInstanceValid(_fore) ? _holdL.GlobalPosition.DistanceTo(_fore.GlobalPosition) : -1f;
+            return (r, l);
+        }
+
+        internal ThirdPersonHold Tp => _tp;
+        internal string Hold => _tp?.HoldName ?? HoldClass ?? "?";
+
+        /// <summary>
+        /// The pre-Phase-27 rule. Every frame: the barrel (grip -> muzzle)
+        /// runs from the right hand toward the LEFT hand (`hand.l`, the
+        /// fore-end) when the body has one -- a two-handed hold whatever the
+        /// clip does -- or along the forearm (elbow -> wrist) when it does
+        /// not. Then the weapon's top is rolled to the wearer's up and its
+        /// grip seated in the hand.
+        /// </summary>
+        private void Legacy()
+        {
             Node3D grip = AssetRegistry.FindNode(Weapon, "grip");
             Node3D muzzle = AssetRegistry.FindNode(Weapon, "muzzle");
             if (grip == null || muzzle == null) { QueueFree(); return; }
@@ -1099,6 +1306,346 @@ namespace SpaceAdventure.Game
                 Weapon.GlobalBasis = new Basis(arm, have.SignedAngleTo(want, arm)) * Weapon.GlobalBasis;
             Weapon.GlobalPosition += Hand.GlobalPosition - grip.GlobalPosition;
             if (_left == null) QueueFree();   // one-handed (old bodies): once is enough
+        }
+    }
+
+    /// <summary>
+    /// A third-person body's hands on its weapon (Phase 27 task 6), as two
+    /// skeleton modifiers that run after the AnimationPlayer: this one, then
+    /// a HandIk.
+    ///
+    /// This one poses a stand-in of the weapon (`ik_weapon`, carrying copies
+    /// of its `grip` and `fore`) from the clip's hands as this frame leaves
+    /// them: the grip where the clip puts the right hand's hold empty; for a
+    /// two-handed hold (long guns, two-handers) the grip -> fore-end line
+    /// along the clip's right -> left hold empties and the top between the
+    /// two hands' tops, so the weapon points where the clip's two hands
+    /// point it (the static rifle and two-hander uppers were authored for
+    /// the old palm grip, and the right empty's frame alone tipped the rifle
+    /// 40 degrees down); for a pistol or a one-handed blade, the right
+    /// empty's frame as it is. HandIk then puts BOTH hold empties on the
+    /// stand-in's sockets, position and turn, fingers in the class's grip
+    /// (fp_idle's), so the hands hold it as the art solved them; the right
+    /// arm moves only by the wrist turn (and the pull below). The real
+    /// weapon rides the right hand's bone attachment and lands on the
+    /// stand-in. A support arm too short for the clip's fore-end draws the
+    /// weapon toward that shoulder (as first person does, HandIk.Short).
+    ///
+    /// Weights ease (EaseTime): in on equip, out on unequip, for a death,
+    /// and for a two-hander swing the support hand cannot reach. The real
+    /// weapon is not read inside the solve: it rides an attachment that
+    /// moves only after the modifiers, so it is a frame behind.
+    /// </summary>
+    public sealed partial class ThirdPersonHold : SkeletonModifier3D
+    {
+        /// <summary>Seconds to ease the hands fully on or off (task: at least 0.15 s).</summary>
+        public const float EaseTime = 0.2f;
+        /// <summary>A swing whose fore-end is further than this past the support arm's reach eases that hand off.</summary>
+        public const float ReachSlack = 0.03f;
+        /// <summary>The most the weapon is drawn in so a short support arm reaches the fore-end.</summary>
+        public const float MaxPull = 0.08f;
+        /// <summary>The support arm keeps this much slack once the weapon is drawn in.</summary>
+        private const float Slack = 0.01f;
+
+        public string HoldName = "";
+        /// <summary>The rig's `-uiHandsIk 0`: the hands stay the clip's (to measure the clip).</summary>
+        public bool ForceOff;
+
+        private Node3D _weapon, _proxy, _proxyGrip, _proxyFore;
+        private HandIk _ik;
+        private int _handR = -1, _handL = -1, _shoulderL = -1;
+        private Transform3D _boneToHoldR, _boneToHoldL;   // the hold empties in their hand bones' frames
+        private Transform3D _gripInv, _foreInv;           // the weapon's frame from its grip's / fore-end's
+        private bool _left, _twoHand, _released;
+        private float _w, _wL;
+        private float _pull;
+        private string _offFor;            // a clip the support hand gave up on (a swing out of reach)
+        private readonly List<HandIk> _pieces = new List<HandIk>();
+        private int _scan;
+        private AnimationPlayer _player;
+
+        /// <summary>Whether the support hand is IK'd at all.</summary>
+        public bool HasLeft => _left;
+        /// <summary>The support hand's weight now (0 clip .. 1 on `fore`).</summary>
+        public float WeightL => _wL;
+        /// <summary>HandIk's last reach (m past the worse arm's length, negative = slack).</summary>
+        public float Short => _ik != null && IsInstanceValid(_ik) ? _ik.Short : 0f;
+        /// <summary>The last solve's wrist bends (degrees, right / left; -1 unknown).</summary>
+        public (float r, float l) Wrists => _ik != null && IsInstanceValid(_ik) ? (_ik.WristBend(0), _ik.WristBend(1)) : (-1f, -1f);
+        /// <summary>The last solve's flex/deviation/roll per hand (HandIk.AnatomyText).</summary>
+        public string Anat => _ik != null && IsInstanceValid(_ik) ? _ik.AnatomyText() : "-,-";
+        public float Pull => _pull;
+
+        private static BoneAttachment3D AttachmentOf(Node n, Skeleton3D sk)
+        {
+            for (; n != null && n != sk; n = n.GetParent())
+                if (n is BoneAttachment3D a) return a;
+            return null;
+        }
+
+        /// <summary>
+        /// Builds the modifiers under `model`'s skeleton for `weapon` held by
+        /// `holdR` (and `holdL` on the support side, or null for one hand).
+        /// Null when the body has no skeleton, no hand bone or no hold clip.
+        /// </summary>
+        public static ThirdPersonHold Rig(Node3D model, Node3D weapon, Node3D holdR, Node3D holdL, Node3D grip, Node3D fore, Transform3D gripInv, string hold)
+        {
+            Skeleton3D sk = null;
+            foreach (Skeleton3D s in AssetRegistry.Descendants<Skeleton3D>(model)) { sk = s; break; }
+            if (sk == null) return null;
+            BoneAttachment3D attR = AttachmentOf(holdR, sk);
+            if (attR == null || attR.BoneIdx < 0) return null;
+            AnimationPlayer player = null;
+            foreach (AnimationPlayer p in AssetRegistry.Descendants<AnimationPlayer>(model)) { player = p; break; }
+            // The hold clip: the fingers the hold empties were solved with.
+            Animation clip = null;
+            if (player != null)
+            {
+                string name = CharacterAnim.Clip(player, "fp_idle", AlignToForearm.SuffixOf(hold));
+                if (player.HasAnimation(name)) clip = player.GetAnimation(name);
+            }
+            if (clip == null) return null;
+
+            // A previous weapon's rig still easing out goes now: two solves would fight.
+            foreach (Node c in sk.GetChildren())
+                if (c is ThirdPersonHold old && old._released) old.Remove();
+
+            var tp = new ThirdPersonHold { Name = "TpHold", HoldName = hold, _weapon = weapon, _gripInv = gripInv, _handR = attR.BoneIdx, _player = player };
+            tp._boneToHoldR = attR.GlobalTransform.AffineInverse() * holdR.GlobalTransform;   // rigid: both under the hand bone
+
+            // The stand-in weapon: its grip and fore-end where the real ones are, nothing drawn.
+            tp._proxy = new Node3D { Name = "ik_weapon" };
+            sk.AddChild(tp._proxy);
+            tp._proxy.GlobalTransform = Ortho(holdR.GlobalTransform) * gripInv;
+            Transform3D wInv = weapon.GlobalTransform.AffineInverse();
+            tp._proxyGrip = new Node3D { Name = "grip", Transform = Ortho(wInv * grip.GlobalTransform) };
+            tp._proxy.AddChild(tp._proxyGrip);
+            if (fore != null)
+            {
+                tp._proxyFore = new Node3D { Name = "fore", Transform = Ortho(wInv * fore.GlobalTransform) };
+                tp._proxy.AddChild(tp._proxyFore);
+                tp._foreInv = tp._proxyFore.Transform.AffineInverse();
+            }
+
+            BoneAttachment3D attL = holdL != null ? AttachmentOf(holdL, sk) : null;
+            tp._left = attL != null && attL.BoneIdx >= 0 && fore != null;
+            if (tp._left)
+            {
+                tp._handL = attL.BoneIdx;
+                tp._boneToHoldL = attL.GlobalTransform.AffineInverse() * holdL.GlobalTransform;
+                int low = sk.GetBoneParent(tp._handL);
+                tp._shoulderL = low >= 0 ? sk.GetBoneParent(low) : -1;
+                tp._twoHand = hold == "rifle" || hold == "melee2h";
+            }
+
+            sk.AddChild(tp);
+            // Pose anatomy pass: guns take the elbow the arm wants (HandIk.Straight:
+            // the least wrist and forearm roll), not only the clip's -- the UAL
+            // pistol clips' elbows rolled the support forearm past 80.
+            // Arms pass 4: the two-hander too -- on the clip's elbow its support
+            // wrist stood 43 radial at the ready (the limit is 15).
+            tp._ik = new HandIk { Name = "TpHandIk", Straight = hold == "rifle" || hold == "pistol" || hold == "melee2h" ? 1f : 0f };
+            sk.AddChild(tp._ik);
+            // HandIk takes `hold` for the empties' names (`hold.<hold>.<r|l>`);
+            // for a one-handed blade there is no left empty and it falls back
+            // to the palm mount: the left arm is never weighted then.
+            if (!tp._ik.Reference(model, clip, tp._proxy, hold) || tp._ik.MountOf(0) == null)
+            {
+                tp._ik.QueueFree(); tp._ik = null; tp._left = false;
+            }
+            else { tp._ik.WeightR = 0f; tp._ik.WeightL = 0f; }
+            tp.ScanPieces(sk);
+            return tp;
+        }
+
+        private static Transform3D Ortho(Transform3D t) => new Transform3D(t.Basis.Orthonormalized(), t.Origin);
+
+        /// <summary>The shortest turn taking `from` onto `to`, scaled by `k` (0 none .. 1 all).</summary>
+        private static Basis Turn(Vector3 from, Vector3 to, float k = 1f)
+        {
+            Vector3 f = from.Normalized(), t = to.Normalized(), ax = f.Cross(t);
+            if (ax.LengthSquared() < 1e-12f) return Basis.Identity;
+            return new Basis(ax.Normalized(), f.AngleTo(t) * k);
+        }
+
+        /// <summary>A worn piece's skeleton (armor, beside the body's) repeats the solve, or a glove stays on the clip's hand.</summary>
+        private void ScanPieces(Skeleton3D sk)
+        {
+            if (_ik == null || sk.GetParent() == null) return;
+            foreach (Skeleton3D other in AssetRegistry.Descendants<Skeleton3D>(sk.GetParent()))
+            {
+                if (other == sk) continue;
+                bool has = false;
+                foreach (Node c in other.GetChildren())
+                    if (c is HandIk h && h.Source == _ik) { has = true; break; }
+                if (has) continue;
+                var piece = new HandIk { Name = "TpHandIk", Source = _ik };
+                other.AddChild(piece);
+                _pieces.Add(piece);
+            }
+        }
+
+        /// <summary>The weapon is gone: ease the hands back to the clip, then remove the rig.</summary>
+        public void Release() => _released = true;
+
+        private void Remove()
+        {
+            if (_ik != null && IsInstanceValid(_ik)) _ik.QueueFree();
+            foreach (HandIk p in _pieces) if (IsInstanceValid(p)) p.QueueFree();
+            if (_proxy != null && IsInstanceValid(_proxy)) _proxy.QueueFree();
+            _ik = null;
+            QueueFree();
+        }
+
+        private static float Smooth(float x) => x * x * (3f - 2f * x);   // no kink at either end
+
+        public override void _ProcessModificationWithDelta(double delta)
+        {
+            Skeleton3D sk = GetSkeleton();
+            if (sk == null || _ik == null || !IsInstanceValid(_ik) || _handR >= sk.GetBoneCount() || _handL >= sk.GetBoneCount()) return;
+            if (!_released && (_weapon == null || !IsInstanceValid(_weapon))) _released = true;
+
+            // Weights.
+            string clip = _player != null && IsInstanceValid(_player) ? _player.AssignedAnimation : "";
+            bool dying = clip == "die";
+            // Seated at a wheel or with the gun put away (PlaceSeated hides it): the clip's hands.
+            bool away = !_released && !_weapon.IsVisibleInTree();
+            if (_offFor != null && clip != _offFor) _offFor = null;
+            // A two-hander's swing moves both hands; the left one keeps to the
+            // haft unless the clip carries the haft out of its reach.
+            if (_left && clip.StartsWith("attack") && _wL > 0.5f && _ik.Short > ReachSlack + _pull) _offFor = clip;
+            float step = (float)delta / EaseTime;
+            bool off = _released || dying || away || ForceOff;
+            _w = Mathf.MoveToward(_w, off ? 0f : 1f, step);
+            _wL = Mathf.MoveToward(_wL, _left && !off && _offFor == null ? 1f : 0f, step);
+            float eR = Smooth(_w), eL = Smooth(_wL);
+
+            // The stand-in, from this frame's clip.
+            Transform3D hr = Ortho(sk.GlobalTransform * sk.GetBoneGlobalPose(_handR) * _boneToHoldR);
+            Transform3D w = hr * _gripInv;
+            if (_left && _proxyFore != null)
+            {
+                Transform3D hl = Ortho(sk.GlobalTransform * sk.GetBoneGlobalPose(_handL) * _boneToHoldL);
+                if (_twoHand)
+                {
+                    // Grip -> fore-end along the clip's right -> left empties,
+                    // the top between the two hands' tops; by the support weight,
+                    // so a death or a let-go swing leaves the right hand's frame.
+                    Vector3 have = w.Basis * (_proxyFore.Position - _proxyGrip.Position);
+                    Vector3 want = hl.Origin - hr.Origin;
+                    Basis b = Turn(have, want, eL) * w.Basis;
+                    Vector3 axis = (b * (_proxyFore.Position - _proxyGrip.Position)).Normalized();
+                    Vector3 upL = (hl * _foreInv).Basis.Y;
+                    Vector3 upW = (b.Y + upL).Normalized();
+                    Vector3 have2 = b.Y - axis * b.Y.Dot(axis), want2 = upW - axis * upW.Dot(axis);
+                    if (have2.LengthSquared() > 1e-6f && want2.LengthSquared() > 1e-6f)
+                        b = new Basis(axis, have2.SignedAngleTo(want2, axis) * eL) * b;
+                    w.Basis = b.Orthonormalized();
+                    w.Origin = hr.Origin - w.Basis * _proxyGrip.Position;
+                }
+                if (_shoulderL >= 0 && eL > 0f && _pull > 0f)
+                {
+                    Vector3 sh = sk.GlobalTransform * sk.GetBoneGlobalPose(_shoulderL).Origin;
+                    Vector3 dir = sh - w * _proxyFore.Position;
+                    if (dir.LengthSquared() > 1e-6f) w.Origin += dir.Normalized() * _pull * eL;
+                }
+            }
+            if (_proxy != null && IsInstanceValid(_proxy)) _proxy.GlobalTransform = w;
+
+            _ik.WeightR = eR;
+            _ik.WeightL = eL;
+            if (_left && _offFor == null && eL >= 1f) _pull = Mathf.Clamp(_pull + 0.5f * (_ik.Short + Slack), 0f, MaxPull);
+
+            if (++_scan % 30 == 0) ScanPieces(sk);
+            if (_released && _w <= 0f && _wL <= 0f) Remove();
+        }
+    }
+
+    /// <summary>
+    /// The rig's hand log (`-uiHands`, read here so Rig.cs needs no flag):
+    /// for every third-person body holding by its hold empties within
+    /// HandsLog.Range of the camera (and the local body), the gap from the
+    /// right hold empty to the weapon's `grip` and from the left hold empty
+    /// to its `fore`, as drawn, split idle / moving, printed as min / mean /
+    /// max every Period seconds with the clip, the gait rate and the speed.
+    /// `-uiHandsIk 0` turns the support-hand IK off (to measure the clip's
+    /// own left hand).
+    /// </summary>
+    internal static class HandsLog
+    {
+        public static readonly bool On = Array.IndexOf(OS.GetCmdlineUserArgs(), "-uiHands") >= 0;
+        public static readonly bool IkOff = Arg("-uiHandsIk") == "0";
+        /// <summary>`-uiHandsLegacy`: every body holds by the pre-task-6 rule (to compare).</summary>
+        public static readonly bool Legacy = Array.IndexOf(OS.GetCmdlineUserArgs(), "-uiHandsLegacy") >= 0;
+        private const float Range = 15f;
+        private const double Period = 3.0;
+
+        private static string Arg(string name)
+        {
+            string[] a = OS.GetCmdlineUserArgs();
+            int i = Array.IndexOf(a, name);
+            return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
+        }
+
+        private sealed class Acc
+        {
+            public int N; public float MinR = 9, MaxR, SumR, MinL = 9, MaxL, SumL, SumSpeed, SumRate; public int NL;
+            public string Clips = "";
+            public void Add(float r, float l, float speed, float rate, string clip)
+            {
+                N++; SumR += r; MinR = Mathf.Min(MinR, r); MaxR = Mathf.Max(MaxR, r);
+                if (l >= 0) { NL++; SumL += l; MinL = Mathf.Min(MinL, l); MaxL = Mathf.Max(MaxL, l); }
+                SumSpeed += speed; SumRate += rate;
+                if (clip != "" && !Clips.Contains(clip)) Clips += (Clips == "" ? "" : "+") + clip;
+            }
+        }
+
+        private sealed class Track
+        {
+            public Vector3 Last; public bool Has; public float Speed; public double Since = Clock.Now;
+            public readonly Acc Idle = new Acc(), Moving = new Acc();
+        }
+
+        private static readonly Dictionary<AlignToForearm, Track> Tracks = new Dictionary<AlignToForearm, Track>();
+
+        public static void Note(AlignToForearm a)
+        {
+            if (!On) return;
+            GD.Print($"hands: {Name(a)} holds by {a.Hold} empties, support ik {(a.Tp == null ? "none" : a.Tp.HasLeft ? "on" : "off (one hand)")}");
+        }
+
+        private static string Name(AlignToForearm a)
+        {
+            string body = a.Model.HasMeta("asset") ? (string)a.Model.GetMeta("asset") : a.Model.Name;
+            Node root = a.Model.GetParent();
+            return $"{root?.Name}/{body}";
+        }
+
+        public static void Sample(AlignToForearm a)
+        {
+            if (IkOff && a.Tp != null) a.Tp.ForceOff = true;
+            Camera3D cam = a.GetViewport()?.GetCamera3D();
+            Vector3 at = a.Model.GlobalPosition;
+            bool local = a.Model.GetParent()?.Name == "LocalBody";
+            if (!local && (cam == null || cam.GlobalPosition.DistanceTo(at) > Range)) return;
+            if (!Tracks.TryGetValue(a, out Track t)) Tracks[a] = t = new Track();
+            float dt = (float)Clock.Dt;
+            if (t.Has && dt > 1e-5f) t.Speed = Mathf.Lerp(t.Speed, at.DistanceTo(t.Last) / dt, 0.25f);
+            t.Last = at; t.Has = true;
+            var (r, l) = a.Gaps();
+            AnimationPlayer ap = null;
+            foreach (AnimationPlayer p in AssetRegistry.Descendants<AnimationPlayer>(a.Model)) { ap = p; break; }
+            (t.Speed > CharacterAnim.WalkAt ? t.Moving : t.Idle).Add(r, l, t.Speed, ap?.SpeedScale ?? 1f, ap?.AssignedAnimation ?? "");
+            if (Clock.Now - t.Since < Period) return;
+            t.Since = Clock.Now;
+            foreach (var (phase, acc) in new[] { ("idle", t.Idle), ("moving", t.Moving) })
+            {
+                if (acc.N == 0) continue;
+                string left = acc.NL > 0 ? $"L {acc.MinL * 100:F1}/{acc.SumL / acc.NL * 100:F1}/{acc.MaxL * 100:F1} cm" : "L none";
+                GD.Print(FormattableString.Invariant(
+                    $"hands: {Name(a)} {a.Hold} {phase} n={acc.N} R {acc.MinR * 100:F1}/{acc.SumR / acc.N * 100:F1}/{acc.MaxR * 100:F1} cm {left} ikL={a.Tp?.WeightL ?? 0:F2} short={a.Tp?.Short ?? 0:F3} pull={a.Tp?.Pull ?? 0:F3} wrist={a.Tp?.Wrists.r ?? -1:F0},{a.Tp?.Wrists.l ?? -1:F0} anat={a.Tp?.Anat ?? "-,-"} speed={acc.SumSpeed / acc.N:F2} rate={acc.SumRate / acc.N:F2} clips={acc.Clips}"));
+            }
+            Tracks[a] = new Track { Last = t.Last, Has = true, Speed = t.Speed };
         }
     }
 }

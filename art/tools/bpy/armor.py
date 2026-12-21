@@ -859,6 +859,7 @@ def build_for(body_id):
     global EYE
     bpy.ops.wm.read_factory_settings(use_empty=True)
     human.ACTIVE.clear()
+    human.ACTIVE["_id"] = body_id or "char.player"   # normalise_ubc_skin reads it
     if body_id:                                   # the shape only, not the colours
         v = human.VARIANTS[body_id]
         human.ACTIVE.update({k: v[k] for k in ("macro", "targets", "eye", "ubc") if k in v})
@@ -870,6 +871,7 @@ def build_for(body_id):
     h.data.update()
     body = Body(h, rig)
     built = pieces(body)
+    human.twist.add_bones(rig)          # the bodies' twist bones (human.build); same order, same rest
     h_name = h.name
     for asset_id, parts in built.items():
         # Hide everything, show this piece and the rig, export, then remove it.
@@ -877,6 +879,7 @@ def build_for(body_id):
             o.hide_set(False)
         for p in parts:
             human.bind(p, rig)
+            human.twist.reweight(p, rig)   # skinned and rigid arm pieces turn with the skin under them
         bpy.ops.object.select_all(action="DESELECT")
         for p in parts:
             p.select_set(True)

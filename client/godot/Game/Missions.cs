@@ -83,6 +83,56 @@ namespace SpaceAdventure.Game
             LastCompletedCredits = p.credits;
             LastCompletedAt = (float)Clock.Now;
             if (p.id == PriorityMission) PriorityMission = null;
+            // Playtest 2026-12-20: a kill mission pays at the last kill, and
+            // this event was the only word of it -- the wallet read 13 CR
+            // instead of 213 until a rejoin. `credits` is the REWARD, not the
+            // new total (PROTOCOL 0x0008), so Boot asks for the wallet.
+            WalletStale = true;
+            string name = Offers.Find(o => o.id == p.id)?.name;
+            Payouts.Add(new Payout { Id = p.id, Name = name ?? "", Credits = p.credits }); // unnamed when no board was ever listed
+        }
+
+        /// <summary>A mission paid out: the wallet the client shows is old until the next inventory reply.</summary>
+        public bool WalletStale;
+
+        /// <summary>True once per payout: Boot sends the inventory cmd.</summary>
+        public bool TakeWalletStale()
+        {
+            bool was = WalletStale;
+            WalletStale = false;
+            return was;
+        }
+
+        public sealed class Payout
+        {
+            public string Id;
+            public string Name;
+            public long Credits;
+            public float ShownAt = -1f; // -1 until it reaches the banner
+        }
+
+        /// <summary>Payouts waiting for, or on, the banner, oldest first. Queued: two at once (a party bounty) or one under another shout both show.</summary>
+        public readonly List<Payout> Payouts = new List<Payout>();
+        public const float PayoutSeconds = 5f;
+
+        /// <summary>
+        /// The banner line for the payout on show, or null. Each one's clock
+        /// starts when it is first shown, so a payout that lands under the
+        /// priority shout (or behind another payout) waits instead of
+        /// expiring unseen.
+        /// </summary>
+        public string PayoutBanner(float now)
+        {
+            while (Payouts.Count > 0)
+            {
+                Payout p = Payouts[0];
+                if (p.ShownAt < 0) p.ShownAt = now;
+                if (now - p.ShownAt < PayoutSeconds)
+                    return "MISSION COMPLETE  ·  " + (p.Name == "" ? "" : p.Name.ToUpperInvariant() + "  ·  ") + $"+{p.Credits} CR"
+                        + (Payouts.Count > 1 ? $"  (+{Payouts.Count - 1} more)" : "");
+                Payouts.RemoveAt(0);
+            }
+            return null;
         }
 
         public void OnPriorityOffer(string data)

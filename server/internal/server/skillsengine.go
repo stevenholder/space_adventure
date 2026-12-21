@@ -42,8 +42,7 @@ func (s *Server) skillsTick() {
 	type pickupHit struct {
 		c     *client
 		entID uint32
-		item  string
-		qty   int
+		stack store.Stack // the instance whole, or what a grant mints
 	}
 	type discoveryHit struct {
 		c   *client
@@ -92,7 +91,7 @@ func (s *Server) skillsTick() {
 					continue
 				}
 				st, ok := e.Data.(*sim.LootState)
-				if !ok || st.Claimed {
+				if !ok || st.Claimed || st.HoldTicks > 0 {
 					continue
 				}
 				dx, dy, dz := e.Pos[0]-pos[0], e.Pos[1]-pos[1], e.Pos[2]-pos[2]
@@ -100,14 +99,14 @@ func (s *Server) skillsTick() {
 					continue
 				}
 				st.Claimed = true // single-grant, decided under the lock
-				pickups = append(pickups, pickupHit{c, e.ID, st.Item, st.Qty})
+				pickups = append(pickups, pickupHit{c, e.ID, st.Stack()})
 			}
 		}
 
 		// POI discovery: entering any layout-zone's mast radius for the
 		// first time EVER pays Recon once. The cache mirrors the persisted
 		// set for the same reason scoutTargets does.
-		for _, id := range s.poisNear(c.entity.State.Pos) {
+		for _, id := range s.poisWithin(c.entity.State.Pos, s.discoveryMeters(c)) {
 			if c.discovered != nil && c.discovered[id] {
 				continue
 			}
@@ -138,7 +137,7 @@ func (s *Server) skillsTick() {
 	for _, ph := range pickups {
 		var granted bool
 		ph.c.ident.Mutate(func(p *store.Player) {
-			granted = sim.AddItem(p, ph.item, ph.qty, s.reg) == nil
+			granted = sim.GrantLoot(p, ph.stack, s.reg) == nil
 		})
 		s.mu.Lock()
 		if granted {
@@ -146,7 +145,7 @@ func (s *Server) skillsTick() {
 				s.world.Remove(ph.entID)
 			}
 			s.syncWorldEnts()
-			ph.c.awardLocked("scavenging", int64(ph.qty)*aw.PickupXPPerItem)
+			ph.c.awardLocked("scavenging", int64(ph.stack.Qty)*aw.PickupXPPerItem)
 		} else if e := s.world.Ents[ph.entID]; e != nil {
 			if st, ok := e.Data.(*sim.LootState); ok {
 				st.Claimed = false // no space: back on the ground for anyone
@@ -301,7 +300,7 @@ func synergyBonusFor(reg *defs.Registry, p *store.Player, what, where, target st
 // without an identity lock. The movement step applies effMult's identity for
 // any that are still 0/1.0.
 func (s *Server) refreshSkillMults(c *client) {
-	var sp, dr, fl, dm, le, lp float64
+	var sp, dr, fl, dm, le, lp, rr float64
 	c.ident.Mutate(func(p *store.Player) {
 		sp = efficacyMult(s.reg, p, "athletics")
 		dr = efficacyMult(s.reg, p, "driving")
@@ -309,16 +308,28 @@ func (s *Server) refreshSkillMults(c *client) {
 		dm = efficacyMult(s.reg, p, "marksmanship")
 		le = efficacyBonus(s.reg, p, "scavenging") + synergyBonus(s.reg, p, "loot_extra_roll", "")
 		lp = le + synergyBonus(s.reg, p, "loot_extra_roll", "poi")
+		rr = kindBonus(s.reg, p, "recon", "discovery_range")
 	})
 	s.mu.Lock()
 	c.sprintMult, c.driveMult, c.flightMult = sp, dr, fl
 	c.damageMult, c.lootExtra, c.lootExtraPOI = dm, le, lp
+	c.reconRange = rr
 	s.mu.Unlock()
 }
 
 // poisNear lists the layout zones whose discovery radius covers pos — the
 // same radius the scout sweep and Recon discovery use.
-func (s *Server) poisNear(pos [3]float64) []string {
+func (s *Server) poisNear(pos [3]float64) []string { return s.poisWithin(pos, scoutDiscoveryMeters) }
+
+// discoveryMeters is how close c must come to discover a POI (first-visit
+// Recon XP, scout missions): 84 m stretched by Recon's discovery_range.
+// "Inside a discovered POI" (poisNear) stays the fixed 84 m. Caller holds s.mu.
+func (s *Server) discoveryMeters(c *client) float64 {
+	return scoutDiscoveryMeters * (1 + c.reconRange)
+}
+
+// poisWithin lists the layout zones within r metres (great-circle) of pos.
+func (s *Server) poisWithin(pos [3]float64, r float64) []string {
 	unit := terrain.Normalize(pos)
 	var ids []string
 	for id, z := range s.reg.Zones {
@@ -329,7 +340,7 @@ func (s *Server) poisNear(pos [3]float64) []string {
 		if dot > 1 {
 			dot = 1
 		}
-		if math.Acos(dot)*terrain.PlanetRadius <= scoutDiscoveryMeters {
+		if math.Acos(dot)*s.reg.Planet.Radius <= r {
 			ids = append(ids, id)
 		}
 	}
@@ -361,4 +372,5 @@ func (s *Server) loadSkillCaches(c *client) {
 	c.discovered = set
 	s.mu.Unlock()
 	s.refreshSkillMults(c) // a reconnecting player arrives already trained
+	s.refreshGear(c)       // and already carrying (Phase 30)
 }

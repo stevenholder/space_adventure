@@ -26,7 +26,7 @@ namespace SpaceAdventure.Game
         private readonly Node _root;
         private readonly Dictionary<string, AudioStreamWav> _shot = new Dictionary<string, AudioStreamWav>();
         private readonly AudioStreamWav[] _steps = new AudioStreamWav[4];
-        private readonly AudioStreamWav _impact, _magOut, _magIn, _rack, _dry, _swing, _swingHeavy, _boom;
+        private readonly AudioStreamWav _impact, _magOut, _magIn, _rack, _dry, _swing, _swingHeavy, _boom, _headshot;
 
         public Sfx(Node root)
         {
@@ -46,6 +46,7 @@ namespace SpaceAdventure.Game
             _swing = Whoosh(rng, 0.28, 1400);
             _swingHeavy = Whoosh(rng, 0.45, 800);
             _boom = Shot(rng, 300, 1.1, 45, 0.7);   // a shot's recipe, long and low: a burst
+            _headshot = Ding(rng);
         }
 
         /// <summary>Every sound by name (self-test, -dumpSfx).</summary>
@@ -56,7 +57,7 @@ namespace SpaceAdventure.Game
             for (int i = 0; i < _steps.Length; i++) all.Add(($"step_{i}", _steps[i]));
             all.Add(("impact", _impact)); all.Add(("mag_out", _magOut)); all.Add(("mag_in", _magIn));
             all.Add(("rack", _rack)); all.Add(("dry", _dry));
-            all.Add(("swing", _swing)); all.Add(("swing_heavy", _swingHeavy)); all.Add(("boom", _boom));
+            all.Add(("swing", _swing)); all.Add(("swing_heavy", _swingHeavy)); all.Add(("boom", _boom)); all.Add(("headshot", _headshot));
             return all.ToArray();
         }
 
@@ -68,6 +69,15 @@ namespace SpaceAdventure.Game
 
         public void OwnShot(string item) => Play2D(_shot[Family(item)], -4f);
         public void ShotAt(Vector3 at, string item) => PlayAt(at, _shot[Family(item)], 2f, 120f);
+        /// <summary>
+        /// Phase 32: a shot as loud as its folded sound_radius over the bare
+        /// gun's (`loudness` 1 = unchanged; a suppressor's 0.25 is 12 dB
+        /// quieter and carries a quarter as far, a compensator's 1.3 louder).
+        /// </summary>
+        public void OwnShot(string item, double loudness) => Play2D(_shot[Family(item)], -4f + LoudnessDb(loudness));
+        public void ShotAt(Vector3 at, string item, double loudness) =>
+            PlayAt(at, _shot[Family(item)], 2f + LoudnessDb(loudness), 120f * (float)Math.Clamp(loudness <= 0 ? 1 : loudness, 0.1, 2.0));
+        public static float LoudnessDb(double loudness) => loudness <= 0 ? 0f : (float)(20 * Math.Log10(Math.Clamp(loudness, 0.05, 4.0)));
         public void ImpactAt(Vector3 at) => PlayAt(at, _impact, -2f, 40f);
         // Steps are background: -18/-10 dB was the loudest thing in the
         // 2026-10-01 playtest, -30/-24 still "a little loud" on 10-02. Others' carry 12 m, not 18, so a camp of
@@ -75,6 +85,8 @@ namespace SpaceAdventure.Game
         public void StepAt(Vector3 at, int n) => PlayAt(at, _steps[n & 3], -27f, 12f);
         public void OwnStep(int n) => Play2D(_steps[n & 3], -33f);
         public void DryFire() => Play2D(_dry, -8f);
+        /// <summary>Phase 28: your shot was a headshot. Bright and short, never confused with the impact's smack.</summary>
+        public void Headshot() => Play2D(_headshot, -9f);
         public void Swing(bool heavy) => Play2D(heavy ? _swingHeavy : _swing, -6f);
         public void SwingAt(Vector3 at, bool heavy) => PlayAt(at, heavy ? _swingHeavy : _swing, -2f, 25f);
         /// <summary>A thrown charge bursting; a bigger blast carries further.</summary>
@@ -230,6 +242,27 @@ namespace SpaceAdventure.Game
                 lp = a * lp + (1 - a) * (rng.NextDouble() * 2 - 1);
                 ph += 2 * Math.PI * 220 / Rate;
                 x[i] = (float)((lp * 2.5 + 0.5 * Math.Sin(ph)) * Math.Exp(-t / 0.03));
+            }
+            return Wav(x);
+        }
+
+        /// <summary>
+        /// The headshot cue: a tick, then two inharmonic bell partials (2.6 and
+        /// 3.9 kHz, a struck-plate ratio) dying in ~90 ms -- high and pitched
+        /// where every gunshot and impact is low and noisy.
+        /// </summary>
+        private static AudioStreamWav Ding(Random rng)
+        {
+            int n = (int)(Rate * 0.16);
+            var x = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / Rate;
+                double tick = (rng.NextDouble() * 2 - 1) * Math.Exp(-t / 0.002) * 0.5;
+                double bell = Math.Sin(2 * Math.PI * 2600 * t) * Math.Exp(-t / 0.035)
+                    + 0.55 * Math.Sin(2 * Math.PI * 3900 * t) * Math.Exp(-t / 0.022);
+                double attack = Math.Min(1, t / 0.0015);   // no click at sample 0
+                x[i] = (float)((tick + bell) * attack);
             }
             return Wav(x);
         }

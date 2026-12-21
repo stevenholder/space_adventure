@@ -3,8 +3,9 @@
  * t40 — melee, the weapon swap and thrown charges, over the wire
  * (docs/GDD.md "Melee", "Throwables"; PROTOCOL.md `wield`, `explosion`).
  *
- * One fresh player buys a rifle, a cutlass and two frag grenades at the
- * quartermaster and wears the rifle (primary) and the blade (melee).
+ * One fresh player carries a rifle, a cutlass and two frag grenades and
+ * wears the rifle (primary) and the blade (melee). Phase 33 took all three
+ * off the quartermaster's shelf, so the server's SA_START seeds them.
  *   - `wield melee` / `wield primary` swap the hand: each answers with the
  *     item held and broadcasts it as `equipped`;
  *   - a `fire` with the blade in hand is a SWING: one `attack` event
@@ -16,7 +17,10 @@
  * TestBurstHurtsTheArea, TestNPCDrawsBladeUpClose): the range dummies sit
  * behind walls a scripted walk does not get round.
  *
- * Run: node test/t40-melee.mjs   (needs a live server; SA_PORT picks the port)
+ * Run: node test/t40-melee.mjs   (needs a live server whose SA_START seeds
+ *   the kit, e.g. SA_GUESTS=1
+ *   SA_START="credits=3000,ammo.cell=120,weapon.pulse=1,melee.sword=1,throw.frag=2";
+ *   SA_PORT picks the port)
  */
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -24,7 +28,7 @@ function frame (type, body) { const o = u8(2 + body.length); new DataView(o.buff
 function hello (name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -51,7 +55,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const tangent = (d, up) => { const k = dot(d, up); return norm([d[0] - up[0] * k, d[1] - up[1] * k, d[2] - up[2] * k]) }
 
-const OP = { BUY: 0x0002, EQUIP: 0x0003, USE: 0x0013, WIELD: 0x0015 }
+const OP = { BUY: 0x0002, EQUIP: 0x0003, INVENTORY: 0x0004, USE: 0x0013, WIELD: 0x0015 }
 const EV = { EXPLOSION: 0x0001, SHOT: 0x0002, HIT: 0x0003, EQUIPPED: 0x0006, ATTACK: 0x0010 }
 
 const ws = new WebSocket(`ws://127.0.0.1:${process.env.SA_PORT ?? 18080}/ws`); ws.binaryType = 'arraybuffer'
@@ -98,11 +102,13 @@ async function call (op, body) {
 
 const npc = [...spawns].find(([, v]) => v.type === 3 && v.data === 'npc.quartermaster')?.[0]
 await walkTo(ents.get(npc).pos, 2.4)
-for (const item of ['weapon.pulse', 'melee.sword']) await call(OP.BUY, { npc, item, qty: 1 })
-const buyFrag = await call(OP.BUY, { npc, item: 'throw.frag', qty: 2 })
+// Phase 33: none of the three is sold any more — SA_START seeds them
+// (weapon.pulse=1, melee.sword=1, throw.frag=2) and they come from the bag.
+const fragsHeld = (await call(OP.INVENTORY, {}))?.body?.inventory?.find?.(s => s.item === 'throw.frag')?.qty ?? 0
 await call(OP.EQUIP, { slot: 'primary', item: 'weapon.pulse' })
 const eqMelee = await call(OP.EQUIP, { slot: 'melee', item: 'melee.sword' })
-console.log('equipped', JSON.stringify(eqMelee?.body?.equipped), 'frag buy', buyFrag?.status)
+console.log('equipped', JSON.stringify(eqMelee?.body?.equipped), 'frags held', fragsHeld)
+if (fragsHeld < 1 || eqMelee?.status !== 0) throw new Error('SA_START must seed weapon.pulse=1,melee.sword=1,throw.frag=2')
 
 // --- the swap -------------------------------------------------------------
 const heldNow = () => events.filter(e => e.ev === EV.EQUIPPED && e.id === myId).at(-1)?.data

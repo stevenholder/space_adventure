@@ -49,7 +49,7 @@ func TestSellAt(t *testing.T) {
 	reg := artisanReg()
 	shop := defs.NPC{ID: "npc.quartermaster", Kind: "shop"}
 	p := &store.Player{Credits: 100, Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 10}, {Item: "ammo.cell", Qty: 5}, {Item: "armor.plate.iron", Qty: 1}},
-		Equipped: map[string]string{"chest": "armor.plate.iron"}}
+		Equipped: map[string]store.Stack{"chest": {Item: "armor.plate.iron", Qty: 1}}}
 
 	paid, err := SellAt(p, shop, "mat.ore.iron", 4, reg, 0)
 	if err != nil || paid != 12 || p.Credits != 112 || CountItem(p, "mat.ore.iron") != 6 {
@@ -126,11 +126,11 @@ func TestCraftUnits(t *testing.T) {
 	// mk2 eats the worn drill.
 	mk2 := reg.Recipes["recipe.drill.mk2"]
 	p = &store.Player{Inventory: []store.Stack{{Item: "mat.ore.iron", Qty: 8}, {Item: "mat.scrap", Qty: 6}, {Item: "tool.drill", Qty: 1}},
-		Equipped: map[string]string{"tool": "tool.drill"}}
+		Equipped: map[string]store.Stack{"tool": {Item: "tool.drill", Qty: 1}}}
 	if err := TakeUnit(p, mk2); err != nil {
 		t.Fatalf("mk2: %v", err)
 	}
-	if _, err := LandUnit(p, mk2, 0, reg); err != nil || CountItem(p, "tool.drill") != 0 || CountItem(p, "tool.drill.mk2") != 1 || p.Equipped["tool"] != "" {
+	if _, err := LandUnit(p, mk2, 0, reg); err != nil || CountItem(p, "tool.drill") != 0 || CountItem(p, "tool.drill.mk2") != 1 || p.Equipped["tool"].Item != "" {
 		t.Fatalf("mk2 aftermath: err=%v inv=%v equipped=%v", err, p.Inventory, p.Equipped)
 	}
 }

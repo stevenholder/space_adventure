@@ -18,7 +18,12 @@
  * (server/internal/server/client.go), so one step is 0.709 deg and the
  * quantisation alone can account for +-0.355 deg of the 1 deg budget.
  *
- * Run: node test/t19-remote-fidelity.mjs   (needs `make up`)
+ * Phase 33: the quartermaster no longer sells the pulse rifle, so the
+ * server's SA_START seeds it and the shooter equips it from the bag.
+ *
+ * Run: node test/t19-remote-fidelity.mjs   (needs a server whose SA_START
+ *   includes weapon.pulse=1, e.g. SA_GUESTS=1
+ *   SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_PORT picks the port)
  */
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -31,7 +36,7 @@ function frame(type, body) { const o = u8(2 + body.length); new DataView(o.buffe
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -133,8 +138,10 @@ check('remote aim pitch within 1 deg', worstPitchErr <= 1.0, `worst ${worstPitch
 // --- clause 3: one shot_fired per shot, ordered ----------------------------
 const npcId = [...shooter.spawns].find(([, v]) => v.type === 3 && v.data === 'npc.quartermaster')?.[0]
 await shooter.walkTo(shooter.ents.get(npcId).pos, 2.4, 120)
-await shooter.call(0x0002, { npc: npcId, item: 'weapon.pulse', qty: 1 })
-await shooter.call(0x0003, { slot: 'primary', item: 'weapon.pulse' })
+// Phase 33: the rifle is no longer sold; SA_START seeds it (weapon.pulse=1)
+// and the shooter equips it from the bag.
+const eqRifle = await shooter.call(0x0003, { slot: 'primary', item: 'weapon.pulse' })
+if (eqRifle?.status !== 0) throw new Error(`equip weapon.pulse refused (does SA_START seed weapon.pulse=1?): ${JSON.stringify(eqRifle)}`)
 
 const N = 8
 observer.events.length = 0

@@ -23,9 +23,14 @@ What it builds, in order:
   5. `hand.r` / `hand.l` empties riding the hand bones at the palm: the
      weapon's grip goes in the right, its barrel points at the left (third
      person); and `hold.<rifle|pistol>.<r|l>`, the gun's `grip` / `fore`
-     frame as each hand holds it by contact (solve_hold; first person);
-  6. clips: idle/walk/sprint (+_armed), die, and the fp_* set, posed by
-     world-space swings and an analytic two-bone IK toward hand targets.
+     frame as each hand holds it (solve_hold, constructed; first person),
+     `hold.melee.r` and `hold.melee2h.<r|l>` the same on the sword's and
+     greatsword's hilts (solve_melee);
+  6. clips: third person (idle/walk/sprint and their _armed sets, hit,
+     die, attacks) from the Universal Animation Library, retargeted by
+     tools/bpy/ual.py (third_person); the seated clips and the fp_* set
+     posed here by world-space swings and an analytic two-bone IK toward
+     hand targets.
 Materials carry real roughness/metallic (the recipe says `pbr`, so the
 import keeps them instead of baking to vertex colour).
 
@@ -45,7 +50,9 @@ from bl_ext.user_default.mpfb.services.targetservice import TargetService
 ART = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import textures  # noqa: E402 -- generated surface maps
+import ual  # noqa: E402 -- third-person clips from the Universal Animation Library
 import skin as skinpaint  # noqa: E402 -- the Colonist's painted face and eyes
+import twist  # noqa: E402 -- forearm / upper-arm twist bones (client ArmTwist.cs drives them)
 
 EYE = 1.70          # GDD eye_height; the camera and the server's shot origin
 BODY_TRIS = 5600    # body + arms + head; armor gets the rest of ~15k
@@ -152,6 +159,11 @@ VARIANTS = {
                       "eye": (0.70, 0.12, 0.08)},
         "hair": "topknot",
         "head_parts": "orc",
+        # Arms pass 3: the orc's own pistol and lowered-greatsword grips. At
+        # everyone's spots its left wrist bent 56-61 back on the pistol (68
+        # back, 49 to the thumb seated) and 35 to the thumb lowered.
+        "holds": {"_pistol_fp_G": (0.12, 0.33, 1.50), "_pistol_sit_G": (0.08, 0.46, 0.88),
+                  "_melee2h_lower": dict(G=(0.14, 0.42, 1.25), forward=(0.20, 0.30, 0.93))},
     },
     "char.ubc": {                              # spike: Quaternius Universal Base Characters body (CC0)
         "ubc": {"body": "Superhero_Male_FullBody"},     # hair: tools/bpy/hair.py
@@ -482,9 +494,114 @@ def refit(obj, src_bvh, dst_bvh, place, k, reach=None, gap=0.0008, smooth=6):
     me.update()
 
 
+# ---- thumb proportions --------------------------------------------------------
+# Both packs' thumbs read too long (playtest 2026-12-19: "our thumbs are just
+# too long"): the Colonist's proximal phalanx is the longest segment on its
+# hand, the Vanguard's distal one is longer than its proximal. Measured off
+# the skin (a joint = the middle of the band its two bones share; a tip =
+# the segment's furthest vertex) against an adult hand (Buchholz 1992 and
+# the anthropometric tables, as fractions of hand length H, wrist crease to
+# middle fingertip): proximal phalanx at most THUMB_PROX H, distal at most
+# THUMB_DIST H and at most proximal / THUMB_PD (the distal is the SHORT
+# one). Laid along the index the tip then reaches about the middle of its
+# first segment, never past its middle joint.
+THUMB_PROX = 0.179     # 3.4 cm on a 19 cm hand
+THUMB_DIST = 0.132     # 2.5 cm on a 19 cm hand
+THUMB_PD = 1.35        # proximal : distal, at least
+
+
+def skin_hand(h, rig, side):
+    """The hand's joints off the skin: {digit: (MCP-ish, next, next, tip)},
+    the wrist, and the hand length (wrist to the middle fingertip, along
+    the finger). A joint whose band is too thin to find is its bone's head."""
+    gid = {g.name: g.index for g in h.vertex_groups}
+    V = [(v.co.copy(), {g.group: g.weight for g in v.groups}) for v in h.data.vertices]
+
+    def joint(a, b):
+        ia, ib = gid[f"{a}_{side}"], gid[f"{b}_{side}"]
+        pts = [p for p, w in V if w.get(ia, 0) >= 0.25 and w.get(ib, 0) >= 0.25]
+        return sum(pts, Vector()) / len(pts) if len(pts) >= 4 else rig.data.bones[f"{b}_{side}"].head_local.copy()
+
+    def tip(b, frm):
+        i = gid[f"{b}_{side}"]
+        pts = [p for p, w in V if w.get(i, 0) > 0.5]
+        d = (sum(pts, Vector()) / len(pts) - frm).normalized()
+        return max(pts, key=lambda p: (p - frm).dot(d))
+    W = joint("lowerarm", "hand")
+    out = {}
+    for f in ("thumb",) + FINGERS:
+        J = [joint("hand", f + "_01"), joint(f + "_01", f + "_02"), joint(f + "_02", f + "_03")]
+        out[f] = J + [tip(f + "_03", J[2])]
+    m = out["middle"]
+    H = (m[0] - W).length + sum((m[i + 1] - m[i]).length for i in range(3))
+    return out, W, H
+
+
+def fix_thumbs(h, rig):
+    """Shorten a thumb whose proximal or distal phalanx is past the limits
+    above, both hands alike, mesh and bones together, at the rest pose
+    (before the mesh is bound). Along the segment's own axis only (girth
+    kept): the proximal phalanx shrinks evenly; the distal shrinks over its
+    base, the last 13 mm (pad and nail) carried along whole, so no nail is
+    squashed. Everything past a shortened joint moves back with it."""
+    for side in ("r", "l"):
+        dig, W, H = skin_hand(h, rig, side)
+        t = dig["thumb"]
+        prox, dist = (t[2] - t[1]).length, (t[3] - t[2]).length
+        prox2 = min(prox, THUMB_PROX * H)
+        dist2 = min(dist, THUMB_DIST * H, prox2 / THUMB_PD)
+        print(f"thumb {ACTIVE.get('_id')} {side}: hand {H * 100:.1f} cm, proximal {prox * 100:.2f} -> {prox2 * 100:.2f}, "
+              f"distal {dist * 100:.2f} -> {dist2 * 100:.2f} cm")
+        if prox - prox2 < 0.0005 and dist - dist2 < 0.0005:
+            continue
+        b2, b3 = rig.data.bones[f"thumb_02_{side}"], rig.data.bones[f"thumb_03_{side}"]
+        mcp, ip = b2.head_local.copy(), b3.head_local.copy()
+        ax2 = (ip - mcp).normalized()
+        ax3 = (b3.tail_local - b3.head_local).normalized()
+        ids = {h.vertex_groups[f"thumb_02_{side}"].index, h.vertex_groups[f"thumb_03_{side}"].index}
+        hid = h.vertex_groups[f"hand_{side}"].index
+        dp, dd = prox - prox2, dist - dist2
+        L3 = (t[3] - ip).dot(ax3)                   # bone head to the skin tip, along its axis
+        # the pad and nail move whole; a long cut (the Vanguard's 2 cm) keeps only
+        # the pad so the rest is squeezed less (a hard squeeze ridges the IP crease)
+        keep = 0.013 if (L3 - 0.013 - dd) / (L3 - 0.013) >= 0.6 else 0.006
+        for v in h.data.vertices:
+            if not any(g.group in ids and g.weight > 0 for g in v.groups):
+                continue
+            if any(g.group == hid and g.weight > 0.5 for g in v.groups):
+                continue        # the palm stays put: palm() places the hand mounts from it
+            p = v.co
+            # distal first, in its own frame
+            u = (p - ip).dot(ax3)
+            if u > 0 and dd > 0:
+                if u >= L3 - keep:
+                    p = p - ax3 * dd
+                else:
+                    p = p - ax3 * (u - u * (L3 - dd - keep) / (L3 - keep))
+            # then the proximal, which carries everything past the IP joint
+            u = (p - mcp).dot(ax2)
+            Lp = (ip - mcp).length
+            if u > 0 and dp > 0:
+                p = p - ax2 * (dp if u >= Lp else u * dp / Lp)
+            v.co = p
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode="EDIT")
+        e2, e3 = rig.data.edit_bones[f"thumb_02_{side}"], rig.data.edit_bones[f"thumb_03_{side}"]
+        new_ip = ip - ax2 * dp
+        n3 = (e3.tail - e3.head).length * max(0.3, 1 - dd / max(L3, 1e-6))
+        e3.head = new_ip
+        e3.tail = new_ip + ax3 * n3
+        e2.tail = new_ip
+        bpy.ops.object.mode_set(mode="OBJECT")
+        t = skin_hand(h, rig, side)[0]["thumb"]
+        print(f"   now proximal {(t[2] - t[1]).length * 100:.2f}, distal {(t[3] - t[2]).length * 100:.2f} cm")
+
+
 def make_human(decimate=True):
     if ACTIVE.get("ubc"):
-        return ubc_human()      # ponytail: no decimation, ~14k tris; decimate if the budget holds after the look is judged
+        h, rig, eyes = ubc_human()      # ponytail: no decimation, ~14k tris; decimate if the budget holds after the look is judged
+        fix_thumbs(h, rig)
+        return h, rig, eyes
     macro = dict(MACRO)
     macro.update(ACTIVE.get("macro", {}))
     h = HumanService.create_human(scale=0.1, macro_detail_dict=macro, feet_on_ground=True)
@@ -551,11 +668,15 @@ def make_human(decimate=True):
             h.vertex_groups.remove(g)
 
     if not decimate:                     # armor.py cuts panels from the clean quads
+        fix_thumbs(h, rig)
         h.name = "human"
         return h, rig, eyes
+    # fix_thumbs after decimating: the decimator would otherwise pick different
+    # edges all over the body (and move the hand mounts) for a thumb edit
     if ACTIVE.get("lod"):
         paint_skin(h, eyes, rig)
         lod_decimate(h, eyes)
+        fix_thumbs(h, rig)
         new_eyeballs(h, eyes)
         h.name = "human"
         return h, rig, eyes
@@ -565,6 +686,7 @@ def make_human(decimate=True):
     dec.ratio = min(1.0, BODY_TRIS / tris)
     bpy.context.view_layer.objects.active = h
     bpy.ops.object.modifier_apply(modifier=dec.name)
+    fix_thumbs(h, rig)
     new_eyeballs(h, eyes)
     h.name = "human"
     return h, rig, eyes
@@ -1521,7 +1643,13 @@ def rifle(rig, G, forward, pole_r=(0.6, -0.3, -0.8), pole_l=(-0.7, 0.2, -0.7)):
 SIT_DROP = 0.45
 WHEEL_R, WHEEL_AHEAD, WHEEL_BELOW = 0.17, 0.30, 0.40
 
-AIM3P = dict(G=(0.17, 0.24, 1.12), forward=(-0.35, 0.92, 0.18))    # third person, low ready
+# Third person, a compressed ready (pose anatomy pass): the stock in the
+# shoulder, the grip at the chest, the muzzle a little down and in -- the
+# first-person hold (gun_hold: the same hands on the same gun, the bladed
+# stance) seen from outside. Was (0.17, 0.24, 1.12) muzzle UP 18 degrees on
+# the old palm grip: with the cradle's support hand the client's stand-in
+# rifle tipped and the wrists went to 59-72 with the elbows over them.
+AIM3P = dict(G=(0.12, 0.32, 1.34), forward=(-0.10, 1.0, -0.15))
 # THE FIRST-PERSON RULE: every fp_* pose puts the hands where the VIEW wants
 # them (eye at (0, 0, 1.70), looking down +Y), so the client's framing shift
 # is ~0 and the shoulders stay where a body's shoulders are -- 0.25 m under
@@ -1531,9 +1659,14 @@ AIM3P = dict(G=(0.17, 0.24, 1.12), forward=(-0.35, 0.92, 0.18))    # third perso
 # shoulders at eye height: upper arms across the frame's edges, hidden by a
 # dissolve that ate the sleeves (playtests 2026-10-08, -10-11, 2026-11-14).
 # The rig prints the shift on every shot (`fp: ... lift=`); keep it under 5 cm.
-FP_HOLD = dict(G=(0.12, 0.30, 1.42), forward=(-0.03, 1.0, 0.03))    # first person hold: straight down the view (the client converges it on the crosshair)
-FP_ADS = dict(G=(0.00, 0.18, 1.53), forward=(0.0, 1.0, 0.02))       # sights; the client lifts it to the eye
-FP_LOWER = dict(G=(0.15, 0.24, 1.42), forward=(-0.40, 0.80, -0.45))   # low ready: down and across, not at the feet (a wrist will not point a gun 50 degrees down from the chest)
+# Pose anatomy pass: where the client's ViewModel puts the gun (grip point,
+# bore), so the elbows baked here are the ones HandIk starts from and the
+# arm audit measures what is drawn. The grip sits ~0.34 m ahead of the eye
+# and 0.21 under it: nearer (0.17 m, the framing pass) left the firing hand
+# no room in front of its own shoulder (forearm rolled 80-110 degrees).
+FP_HOLD = dict(G=(0.13, 0.38, 1.46), forward=(-0.01, 1.0, -0.12))   # hip: converged on the crosshair, 7 degrees down (arms pass 3: 0.34 / 1.485 -> 0.38 / 1.46, the client hip gun is further out and lower; char.player.f bent the wrist 50-55. Arms pass 4 tried 0.11 / 0.32 to follow ViewModel 0.20 / 0.52: the in-game wrists did not move (the client IK re-solves the arm) and char.player lost the ring finger off the face, so it stays)
+FP_ADS = dict(G=(0.00, 0.30, 1.54), forward=(0.0, 1.0, 0.0))       # sights on the eye line, the grip 0.30 m out (ViewModel SightDistanceRifle 0.325)
+FP_LOWER = dict(G=(0.12, 0.34, 1.44), forward=(-0.35, 1.0, -0.30))   # low ready: down and across, the stock still in the shoulder
 
 
 # The pistol: its `fore` (tools/gen_weapon.py) is where the support palm cups
@@ -1569,9 +1702,13 @@ def pistol(rig, G, forward, pole_r=(0.6, -0.4, -0.7), pole_l=(-0.6, -0.4, -0.7))
 
 
 P_AIM3P = dict(G=(0.08, 0.34, 1.20), forward=(-0.10, 1.0, -0.20))   # third person: pistol at the ready
-P_FP_HOLD = dict(G=(0.12, 0.36, 1.47), forward=(-0.02, 1.0, 0.03))   # elbows bent: forearms clear of the lens   # arms near straight: forearms clear of the eye
+P_FP_HOLD = dict(G=(0.12, 0.38, 1.455), forward=(-0.02, 1.0, 0.03))   # arms pass 3: 0.36 / 1.47 -> 0.38 / 1.455 (char.player.f right wrist 56 up at 0.36; npc.grunt left 61 back at 0.40)   # elbows bent: forearms clear of the lens   # arms near straight: forearms clear of the eye
 P_FP_ADS = dict(G=(0.00, 0.42, 1.58), forward=(0.0, 1.0, 0.02))     # client puts the rear sight 0.42 m out
-P_FP_LOWER = dict(G=(0.14, 0.28, 1.48), forward=(-0.35, 0.80, -0.32))
+# Lowered pistol (pose anatomy pass): a two-handed low ready -- both hands
+# on it, the muzzle down and ahead, the gun low and near the middle, elbows
+# bent, wrists near straight. Was (0.14, 0.28, 1.48) turned 25 degrees
+# across: wrists 63-86 flexed with 65-84 sideways.
+P_FP_LOWER = dict(G=(0.04, 0.32, 1.32), forward=(-0.05, 1.0, -0.45))
 
 
 # ---- contact grips (Phase 27) ---------------------------------------------------
@@ -1580,9 +1717,12 @@ P_FP_LOWER = dict(G=(0.14, 0.28, 1.48), forward=(-0.35, 0.80, -0.32))
 # (`grip` for the right, `fore` for the left; client HandIk), the fingers as
 # fp_idle has them. Both come from here, solved ONCE per body and kind against
 # the real weapon (tools/gen_weapon.py boxes) in the gun's own frame -- x
-# right, y down the bore, z up: the palm slid onto the surface, each finger
-# closed segment by segment until it touches, the thumb swept round the other
-# side to its spot. Contact, not fixed angles: hand sizes differ per body.
+# right, y down the bore, z up. The hand is PLACED as people hold the thing
+# (fist_on_haft: the grip across the palm along the knuckle row, the wrist
+# straight, only the seat depth chosen), then each finger closes segment by
+# segment until it touches and the thumb is swept to its spot. A free
+# search over palm turns found twisted, splayed holds nobody uses (playtest
+# 2026-12-19). Contact, not fixed angles, for the fingers: hand sizes differ.
 # (rifle()/pistol() above stay the third-person holds, on the hand mounts.)
 GUN_ASSET = {"rifle": "weapon.pulse", "pistol": "weapon.sidearm"}   # long guns share the rifle's grip and fore-end
 FINGER_MAX = (95, 105, 80)     # degrees per joint, knuckle first: a closed finger
@@ -1599,10 +1739,10 @@ def gun_pt(p):
 class Gun:
     """A weapon's boxes and nodes, gun frame, with a signed distance."""
 
-    def __init__(self, kind):
+    def __init__(self, kind, asset=None):
         sys.path.append(os.path.join(ART, "tools"))
         import gen_weapon   # noqa: E402 -- the boxes the game draws
-        _, _, build_, nodes = next(w for w in gen_weapon.WEAPONS if w[0] == GUN_ASSET[kind])
+        _, _, build_, nodes = next(w for w in gen_weapon.WEAPONS if w[0] == (asset or GUN_ASSET[kind]))
         tris = build_()
         self.boxes = []
         for i in range(0, len(tris), 12):     # glb.box: 12 tris a box, corners 0 1 3 4 at these slots
@@ -1668,22 +1808,38 @@ class HandGeo:
         self.k = (inv @ pb(rig, "middle_01_" + side).matrix.translation).normalized()
         row = inv @ pb(rig, "index_01_" + side).matrix.translation - inv @ pb(rig, "pinky_01_" + side).matrix.translation
         self.n = self.k.cross(row).normalized() * (-1 if side == "r" else 1)
+        self.flesh = {}      # digit -> per segment, its skin's vertices (hand frame)
+        self.fleshn = {}     # ...and their normals (snug_row: neighbour contact, signed)
+        nr = inv.to_3x3() @ arms.matrix_world.to_3x3()
         for f in FINGERS + ("thumb",):
             bones = [pb(rig, f"{f}_{s}_{side}") for s in ("01", "02", "03")]
             pts = [inv @ b.matrix.translation for b in bones] + [inv @ (bones[2].matrix @ Vector((0, bones[2].bone.length, 0)))]
+            self.chain[f] = pts
+            self.flesh[f] = [[w for w, g in wv if g.get(gid.get(bone.name, -1), 0) > 0.5] for bone in bones]
+            self.fleshn[f] = [[(nr @ v.normal).normalized() for v, (w, g) in zip(arms.data.vertices, wv)
+                               if g.get(gid.get(bone.name, -1), 0) > 0.5] for bone in bones]
             # The hinge rides the straight digit: a finger's first segment,
             # the thumb's second (its first is the metacarpal, swung apart).
-            b = bones[1 if f == "thumb" else 0]
-            h = (inv.to_3x3() @ (b.matrix.to_3x3() @ Vector((0, 1, 0)))).normalized().cross(self.bone_n).normalized()
-            offs, rads = [], []
-            for s_, bone in enumerate(bones):
-                a, ax = pts[s_], (pts[s_ + 1] - pts[s_]).normalized()
-                hn = h.cross(ax).normalized()            # the segment's palm side
-                d = sorted((w - a - ax * (w - a).dot(ax)).dot(hn) for w, g in wv if g.get(gid.get(bone.name, -1), 0) > 0.5)
-                lo, hi = (d[len(d) // 10], d[len(d) * 9 // 10]) if d else (-0.007, 0.007)
-                offs.append((hi + lo) / 2)
-                rads.append((hi - lo) / 2)
-            self.chain[f], self.hinge[f], self.off[f], self.rad[f] = pts, h, offs, rads
+            # Square to it and to the KNUCKLE ROW's normal: the bone's (40
+            # degrees off it on MakeHuman) bent every finger in a slanted
+            # plane, the fist splayed into a fan.
+            d = (pts[2] - pts[1] if f == "thumb" else pts[1] - pts[0]).normalized()
+            self.set_hinge(f, d.cross(self.n if f != "thumb" else self.bone_n).normalized())
+        self.hinge0 = dict(self.hinge)
+
+    def set_hinge(self, f, h):
+        """Digit f bends about `h` (hand frame): its flesh capsules measured
+        off the skin toward that bend's palm side."""
+        pts = self.chain[f]
+        offs, rads = [], []
+        for s_ in range(3):
+            a, ax = pts[s_], (pts[s_ + 1] - pts[s_]).normalized()
+            hn = h.cross(ax).normalized()            # the segment's palm side
+            d = sorted((w - a - ax * (w - a).dot(ax)).dot(hn) for w in self.flesh[f][s_])
+            lo, hi = (d[len(d) // 10], d[len(d) * 9 // 10]) if d else (-0.007, 0.007)
+            offs.append((hi + lo) / 2)
+            rads.append((hi - lo) / 2)
+        self.hinge[f], self.off[f], self.rad[f] = h, offs, rads
 
 
 def bend(pts, hinge, angles):
@@ -1733,19 +1889,22 @@ def digit_caps(geo, d, M, angles, pre=None):
     return caps([M @ p for p in bend(pts, h, angles)], M.to_3x3() @ h, geo.off[d], geo.rad[d])
 
 
-def close_digit(geo, d, M, sd, maxes, joints=(0, 1, 2), step=1.0, pre=None):
+def close_digit(geo, d, M, sd, maxes, joints=(0, 1, 2), step=1.0, pre=None, whole=False):
     """Wrap a digit round `sd` (gun frame; M takes the hand's frame into it),
     knuckle first: each joint in `joints` closes until its own segment
     touches or it reaches its max, the segments beyond it riding along
     straight, then the next. (All joints closing together let a straight
-    fingertip touch the magazine first and froze the finger in a claw.)"""
+    fingertip touch the magazine first and froze the finger in a claw.)
+    `whole`: a joint stops when ANY segment past it touches (joints closed
+    tip first, the curled finger then swung in at the knuckle)."""
     a = [0.0, 0.0, 0.0]
+    depth = (lambda cs, j: min(seg_depth(cs, sd, k) for k in range(j, 3))) if whole else (lambda cs, j: seg_depth(cs, sd, j))
     for j in joints:
-        now = seg_depth(digit_caps(geo, d, M, a, pre), sd, j)
+        now = depth(digit_caps(geo, d, M, a, pre), j)
         while a[j] < maxes[j]:
             trial = list(a)
             trial[j] = min(maxes[j], a[j] + step)
-            dep = seg_depth(digit_caps(geo, d, M, trial, pre), sd, j)
+            dep = depth(digit_caps(geo, d, M, trial, pre), j)
             # Touching stops it only when closing presses it IN: a straight
             # finger grazing the trigger guard still closes round the grip.
             if dep < -SKIN and dep < now:
@@ -1762,84 +1921,96 @@ def capsules_sd(sd, cs):
 PALM_SINK = 0.004   # metres the palm's flesh may give round a grip
 
 
-def place_palm(geo, k, n, fix, sd):
-    """The hand frame (hand bone -> gun) with its knuckles along `k` and palm
-    along `n`, each (axis, digit, value) in `fix` (three orthogonal axes)
-    putting that digit's knuckle at `value` along `axis`; then backed off
-    along -n while the palm's flesh sinks into `sd` deeper than PALM_SINK."""
-    R = frame(k, n) @ frame(geo.k, geo.n).inverted()
-    T = Vector()
-    for axis, digit, value in fix:
-        T += axis * (value - (R @ geo.chain[digit][0]).dot(axis))
-    back = -Vector(n).normalized()
-    for _ in range(60):
-        # The deepest few vertices aside: a pad of flesh gives round a grip.
-        if sorted(sd(R @ v + T) for v in geo.palm)[len(geo.palm) // 30] >= -PALM_SINK:
-            break
-        T += back * 0.001
-    return Matrix.Translation(T) @ R.to_4x4()
+def face_dist(face, p, r):
+    """How far a capsule end p (radius r) is from lying ON `face`: a
+    rectangle (centre, outward normal, (axis, half), (axis, half)) of the
+    weapon's surface, the capsule's skin touching it."""
+    o, nrm, (a1, h1), (a2, h2) = face
+    d = p - o
+    off = [max(0.0, abs(d.dot(a)) - h) for a, h in ((a1, h1), (a2, h2))]
+    return math.sqrt(off[0] ** 2 + off[1] ** 2 + (d.dot(nrm) - r) ** 2)
 
 
-def grasp(geo, sd, tries, score, maxes, level=None):
-    """The best of several palm placements: `tries` yields (label, M); each
-    has its fingers wrapped (close_digit) and is scored by `score(tips)`,
-    tips = per finger (fingertip capsule end, radius). Returns (label, M, angles)."""
-    best = None
-    for label, M in tries:
-        if level is not None:
-            # The trigger finger along the bore, not up the grip's rake into the frame.
-            def lie(a):
-                geo.spread["index"] = a
-                cs = digit_caps(geo, "index", M, (0, 0, 0))
-                along = (cs[2][1] - cs[0][0]).normalized().dot(level) + 0.05
-                return abs(along) + 50 * max(0.0, -min(seg_depth(cs, sd, s) for s in (1, 2)))   # ...and clear of the guard
-            geo.spread["index"] = min(range(-60, 61, 5), key=lie)
-        ang = {d: close_digit(geo, d, M, sd, maxes.get(d, FINGER_MAX)) for d in FINGERS}
-        tips, inside = {}, []
-        for d in FINGERS:
-            cs = digit_caps(geo, d, M, ang[d])
-            tips[d] = (cs[2][1], cs[2][2])
-            # Reported, not scored: a wrapping finger crosses the pistol's
-            # thin trigger-guard bar at nearly every placement, and scoring
-            # it only drove the hand to worse ones.
-            inside += [f"{d}{s}" for s in range(1, 3) if seg_depth(cs, sd, s) < -0.005]
-        sc = score(tips)
-        if best is None or sc > best[0] + 1e-9:
-            best = (sc, label, M, ang, dict(geo.spread), inside)
-    geo.spread = best[4]
-    print(f"  grasp {ACTIVE.get('_id')} {geo.side}: {best[1]} score {best[0]:.2f} spread {geo.spread} inside {best[5]}")
-    return best[1], best[2], best[3]
+THUMB_MAX = (60, 75)    # degrees its two outer joints bend
+THUMB_LAY = 15          # ...and at most, a thumb laid along a pistol's frame
 
 
-def solve_thumb(geo, M, sd, target):
+def solve_thumb(geo, M, sd, target, face=None, along=None, meta=None):
     """Swing the thumb about its base -- opposition (about the knuckle line)
-    and spread (about the palm normal) -- and bend its two joints, keeping
-    the pose clear of `sd` whose tip rests nearest `target` (gun frame).
-    Returns (opposition axis, spread axis, the two swing angles, joint angles)."""
+    and spread (about the palm normal), a twist about itself -- and bend its
+    two joints, keeping the pose clear of `sd`. Without `face` the tip rests
+    nearest `target`; with one, the last segment lies ON that face (tip and
+    middle touching it; a thumb hovering behind a grip read as floating),
+    `target` only breaking ties. A grid, then two finer passes round the
+    best (fixed counts: the same answer every build). `meta` = (sd, depth):
+    how far the swung metacarpal may sink into that (None: it is palm, unchecked).
+    With `along` (a direction, weapon frame) the thumb is laid, not
+    reached: nearly straight (each joint 0..THUMB_LAY, never back), its two
+    outer segments flat on `face` and within 15 degrees of `along`, clear of `sd`.
+    Returns (opposition axis, spread axis, the two swing angles, joint angles, twist)."""
     pts = geo.chain["thumb"]
     sd_ = sd
     sd = lambda p: sd_(p) + 0.003       # its root rides the palm, pressed to the gun: a little give
     out = pts[3] - pts[0]
     out -= geo.k * out.dot(geo.k)
     A = geo.k if geo.k.cross(out).dot(geo.n) > 0 else -geo.k     # + brings the thumb to the palm side
-    best = None
-    for al in range(-90, 121, 20):
-        for be in range(-90, 61, 20):
-            for tw in range(-60, 61, 30):     # and a twist about itself: which way its joints bend
-                R = thumb_rot((A, geo.n, al, be, None, tw), pts)
-                for g2 in range(0, 61, 15):
-                    for g3 in range(0, 61, 20):
-                        cs = digit_caps(geo, "thumb", M, (0, g2, g3), R)
-                        if seg_hit(cs, sd, 1) is not None:     # its metacarpal is palm
-                            continue
-                        cost = (cs[2][1] - target).length + 0.5 * max(0.0, seg_depth(cs, sd, 2) - 0.004)   # resting on something
-                        if best is None or cost < best[0]:
-                            best = (cost, al, be, (0, g2, g3), tw)
-    if best is None:
+
+    def cost(al, be, tw, g2, g3):
+        if not (0 <= g2 <= THUMB_MAX[0] and 0 <= g3 <= THUMB_MAX[1]):
+            return None
+        cs = digit_caps(geo, "thumb", M, (0, g2, g3), thumb_rot((A, geo.n, al, be, None, tw), pts))
+        if seg_hit(cs, sd, 1) is not None:     # its metacarpal is palm
+            return None
+        if meta is not None and seg_depth(cs, meta[0], 0) < -meta[1]:     # ...but not swung into the gun (the Vanguard's, 15 mm)
+            return None
+        tip, r = cs[2][1], cs[2][2]
+        if along is not None:
+            if g2 > THUMB_LAY or g3 > THUMB_LAY or min(seg_depth(cs, sd_, k) for k in (1, 2)) < -0.001:
+                return None
+            d = (tip - cs[1][0]).normalized()
+            return (face_dist(face, tip, r) + face_dist(face, cs[2][0].lerp(tip, 0.5), r)
+                    + face_dist(face, cs[1][0].lerp(cs[1][1], 0.5), cs[1][2])
+                    + 0.2 * max(0.0, math.acos(max(-1.0, min(1.0, d.dot(along)))) - math.radians(15)) + 0.1 * (tip - target).length)
+        if face is None:
+            return (tip - target).length + 0.5 * max(0.0, seg_depth(cs, sd, 2) - 0.004)   # resting on something
+        # ...and the middle segment hugging the gun too: a thumb whose tip
+        # lies on the face but whose middle arcs out reads as a loop.
+        hug = max(0.0, sd_(cs[1][0].lerp(cs[1][1], 0.5)) - cs[1][2] - 0.004)
+        return face_dist(face, tip, r) + face_dist(face, cs[2][0].lerp(tip, 0.5), r) + hug + 0.25 * (tip - target).length
+
+    starts, top = [], None
+    fine = along is not None        # a laid thumb: nearly straight, so a finer swing grid for the same cost
+    for al in range(-130, 151, 10 if fine else 20):
+        for be in range(-130, 91, 10 if fine else 20):
+            for tw in range(-60, 61, 15 if fine else 30):     # and a twist about itself: which way its joints bend
+                for g2 in (range(0, THUMB_LAY + 1, 15) if fine else range(0, 61, 15)):
+                    for g3 in (range(0, THUMB_LAY + 1, 15) if fine else range(0, 61, 20)):
+                        c_ = cost(al, be, tw, g2, g3)
+                        if c_ is not None:
+                            starts.append((c_, (al, be, tw, g2, g3)))
+    if not starts:
         print(f"  thumb {ACTIVE.get('_id')} {geo.side}: no pose clears the gun")
         return A, geo.n, 0, 0, (0, 0, 0), 0
-    print(f"  thumb {ACTIVE.get('_id')} {geo.side}: tip {best[0] * 100:.1f} cm off its spot")
-    return A, geo.n, best[1], best[2], best[3], best[4]
+    starts.sort(key=lambda t: t[0])     # stable: ties keep the grid order
+    # Refine the best grid pose; a laid thumb refines its best few (its cost
+    # has narrow valleys between the gun and the other hand).
+    for best in starts[:8 if fine else 1]:
+        for step in (8, 4, 2):
+            for _ in range(2):
+                for i in range(5):
+                    for s in (-step, step):
+                        q = list(best[1])
+                        q[i] += s
+                        c_ = cost(*q)
+                        if c_ is not None and c_ < best[0]:
+                            best = (c_, tuple(q))
+        top = best if top is None or best[0] < top[0] else top
+    al, be, tw, g2, g3 = top[1]
+    cs = digit_caps(geo, "thumb", M, (0, g2, g3), thumb_rot((A, geo.n, al, be, None, tw), pts))
+    print(f"  thumb {ACTIVE.get('_id')} {geo.side}: tip {(cs[2][1] - target).length * 100:.1f} cm off its spot" +
+          (f", {face_dist(face, cs[2][1], cs[2][2]) * 100:.1f} cm off its face" if face else "") +
+          f", last segment {seg_depth(cs, sd_, 2) * 1000:.1f} mm clear")
+    return A, geo.n, al, be, (0, g2, g3), tw
 
 
 def thumb_rot(th, pts):
@@ -1859,108 +2030,887 @@ def hand_caps(geo, M, ang, th=None):
     return out
 
 
+def lay_finger(geo, d, M, sd, p0, along):
+    """A trigger finger: straight along the weapon, its own hinge (not the
+    haft's), turned about the palm normal and bent a little (TRIGGER_MAX) so
+    its flesh lies along the line p0 + t * along (weapon frame), clear of
+    `sd`. Returns its joint angles (geo.spread[d] set)."""
+    geo.set_hinge(d, geo.hinge0[d])
+    along = Vector(along).normalized()
+    r = geo.rad[d][1]
+
+    def off(p):
+        v = p - p0
+        return (v - along * v.dot(along)).length
+
+    best = None
+    for sig in range(-40, 41, 4):
+        geo.spread[d] = sig
+        for j0 in range(0, TRIGGER_MAX[0] + 1, 4):
+            for j1 in range(0, TRIGGER_MAX[1] + 1, 6):
+                for j2 in range(0, TRIGGER_MAX[2] + 1, 5):
+                    cs = digit_caps(geo, d, M, (j0, j1, j2))
+                    c_ = sum(off(a.lerp(b, 0.5)) + off(b) for a, b, _ in cs[1:]) + \
+                        20 * max(0.0, -min(seg_depth(cs, sd, k) for k in range(3)) - SKIN)
+                    if best is None or c_ < best[0]:
+                        best = (c_, sig, (j0, j1, j2))
+    geo.spread[d] = best[1]
+    cs = digit_caps(geo, d, M, best[2])
+    print(f"  trigger finger {ACTIVE.get('_id')} {geo.side}: spread {best[1]} bend {best[2]}, "
+          f"{max(off(b) for _, b, _ in cs) * 1000:.0f} mm off its line, {min(seg_depth(cs, sd, k) for k in range(3)) * 1000:.1f} mm clear")
+    return list(best[2])
+
+
+def on_axis(c, u, z):
+    """The point of the line c + t u at height z (gun frame)."""
+    return c + u * ((z - c.z) / u.z)
+
+
+# A gun's grip runs DIAGONALLY across the palm, from the index finger's root
+# to the heel of the hand (pose anatomy pass): leaned 30 degrees past square
+# to the knuckles, not a sword's 20. At 20 a forearm coming up to the grip
+# from a low elbow (where a held gun's elbow goes) asked 30-40 degrees of
+# ulnar deviation, the wrist's limit.
+GUN_LEAN = 30
+RIFLE_ROLL = 12   # degrees the firing palm turns round a rifle's back strap: the thumb's root to the left side, so it wraps round onto the fingers
+RIFLE_ROOT = 0.006   # metres the thumb's root (its metacarpal's flesh) may sit in the receiver/stock before the hand goes down the grip
+PISTOL_ROLL = 14   # degrees the firing palm turns round the back strap: see solve_hold
+PISTOL_ROLL_BODY = {"char.player.f": 9}   # less where fp_lower_pistol's wrist passes 90 (WRIST_MAX) at 14
+PISTOL_FRAME = (0.09, 0.062)   # gen_weapon build_pistol: the frame's flat under the slide, glTF y (top, bottom)
+THUMB_UNDER = 0.005   # metres a firing thumb's capsule keeps under the slide line (its skin rides past the capsule: the Vanguard F's was 2.6 mm over at 0.003, 1.8 mm at the framing pass)
+THUMB_DROOP = Vector((0, math.cos(math.radians(4)), -math.sin(math.radians(4))))   # forward, 4 degrees down
+
+
+def lay_face(geo, M, nrm, top, fwd):
+    """Where a thumb laid along a pistol's left side may lie: the side's
+    plane (x = -0.014, the frame and the grip panel), from the thumb's own
+    knuckle forward to `fwd` and up to `top` (capsule centres, gun frame)."""
+    mcp = M @ geo.chain["thumb"][1]
+    zb = min(mcp.z, top)
+    yb = min(mcp.y, fwd)
+    return (Vector((-0.014, (yb + fwd) / 2, (zb + top) / 2)), nrm,
+            (Vector((0, 0, 1)), (top - zb) / 2), (Vector((0, 1, 0)), (fwd - yb) / 2))
+
+
+def flesh_pose(geo, d, M, angles):
+    """Digit d's skin bent by `angles` (as digit_caps bends its joints: one
+    hinge, each segment turned by the joints before it), per segment
+    (points in M's frame, each point's place along the segment) as numpy arrays."""
+    import numpy as np
+    P = geo.chain[d]
+    h = geo.hinge[d]
+    pre = Matrix.Rotation(math.radians(geo.spread.get(d, 0)), 3, geo.n)
+    P = [P[0]] + [P[0] + pre @ (p - P[0]) for p in P[1:]]
+    h = pre @ h
+    Pb = bend(P, h, angles)
+    R3 = M.to_3x3()
+    out, A = [], 0.0
+    for s_ in range(3):
+        A += angles[s_]
+        R = R3 @ Matrix.Rotation(math.radians(A), 3, h) @ pre
+        Rn = np.array(R)
+        X = np.array(geo.flesh[d][s_]).reshape(-1, 3)
+        root0 = np.array(geo.chain[d][s_])
+        pts = (X - root0) @ Rn.T + np.array(M @ Pb[s_])
+        seg = np.array(geo.chain[d][s_ + 1]) - root0
+        out.append((pts, (X - root0) @ seg / seg.dot(seg)))      # and each vertex's place along the segment, 0..1
+    return out
+
+
+def skin_gap(A, B, ax):
+    """Signed skin clearance between two fingers' posed segments
+    (flesh_pose entries) stacked along the haft `ax` (M's frame): where
+    their skin overlaps across the haft (within 3 mm), the lower one's top
+    to the upper one's bottom; negative where one is through the other;
+    with no overlap, the nearest vertices' distance."""
+    import numpy as np
+    pa, pb_ = A[0], B[0]
+    if not len(pa) or not len(pb_):
+        return 1.0
+    u = np.array(ax.normalized())
+    if (pa @ u).mean() < (pb_ @ u).mean():
+        pa, pb_ = pb_, pa                      # pa the upper
+    ua, ub = pa @ u, pb_ @ u
+    qa, qb = pa - ua[:, None] * u, pb_ - ub[:, None] * u
+    D = qa[:, None, :] - qb[None, :, :]
+    near = (D * D).sum(-1) < 0.003 ** 2
+    if near.any():
+        return float((ua[:, None] - ub[None, :])[near].min())
+    E = pa[:, None, :] - pb_[None, :, :]
+    return float(np.sqrt((E * E).sum(-1).min()))
+
+
+SNUG = -0.0003     # metres: a closed fist's neighbours, middle segments' skin touching (a little pressed: their rest skin, not the skinned mesh)
+SNUG_SPAN = 30     # degrees either side of FIST_TILT a finger may be drawn toward its neighbour
+SNUG_TIP = 0.5     # ...the fingertips' gap weighed at half the middle segments'
+SNUG_LIKE = 0.0001   # metres a degree away from its neighbour's bend costs (each curls as the one beside it)
+SNUG_BEND = 30     # ...and each joint either side of its neighbour's bend
+
+
+def snug_row(geo, M, sd, a, row, ang, maxes=FINGER_MAX, span=SNUG_SPAN):
+    """Close a fist's fingers up against each other (the rifle photo: one
+    row, no daylight between them, each curled as its neighbour is).
+    `row[0]` stays as fist_on_haft closed it; each next finger is drawn
+    toward the one before (its tilt to the haft `a`, ring_one) and bent
+    near its neighbour's bend, kept on `sd` (no segment through it, the
+    outer two touching), its middle segment's skin against its
+    neighbour's (SNUG), no segment through another. Returns the angles."""
+    ang = dict(ang)
+    hx = M.to_3x3() @ a
+    tip = lambda e: (e[0][e[1] > 0.5], e[1][e[1] > 0.5])
+    for p, f in zip(row, row[1:]):
+        fp = flesh_pose(geo, p, M, ang[p])
+        base = FIST_TILT[f]
+
+        def cost(t, q):
+            cs = digit_caps(geo, f, M, q)
+            dep = [seg_depth(cs, sd, k) for k in range(3)]
+            sink = max(0.0, -min(dep) - 2 * SKIN)        # through the grip: allowed, dearly (a short pinky may not clear it near its neighbour's bend)
+            ff = flesh_pose(geo, f, M, q)
+            g1 = skin_gap(fp[1], ff[1], hx)
+            g3 = skin_gap(tip(fp[2]), tip(ff[2]), hx)       # the fingertips too: parallel, not fanned
+            worst = min(g1, g3, skin_gap(fp[1], ff[2], hx), skin_gap(fp[2], ff[1], hx), skin_gap(fp[2], ff[2], hx))
+            hug = sum(max(0.0, x_ - 0.003) for x_ in dep[1:])
+            c_ = (abs(g1 - SNUG) + 3 * max(0.0, g1 - 0.002) + SNUG_TIP * abs(g3 - SNUG) + 4 * max(0.0, -0.0005 - worst) + 0.5 * hug + 10 * sink
+                  + 0.00002 * abs(t - base) + SNUG_LIKE * sum(abs(x_ - y_) for x_, y_ in zip(q, ang[p])))
+            return c_, g1, worst, g3, hug, sink
+        best = None
+        for t in range(base - span, base + span + 1, 3):
+            ring_one(geo, f, a, t, 60)
+            for d0 in range(-SNUG_BEND, SNUG_BEND + 1, 6):
+                for d1 in range(-SNUG_BEND, SNUG_BEND + 1, 6):
+                    for d2 in range(-SNUG_BEND, SNUG_BEND + 1, 10):
+                        q = [min(mx, max(0.0, x_ + dd)) for x_, dd, mx in zip(ang[p], (d0, d1, d2), maxes)]
+                        r_ = cost(t, q)
+                        if r_ is not None and (best is None or r_[0] < best[0]):
+                            best = (r_[0], t, q, r_[1], r_[2], r_[3], r_[4], r_[5])
+        if best is None:
+            print(f"  snug {ACTIVE.get('_id')} {geo.side}: {f} no pose clears the grip, left as closed")
+            ring_one(geo, f, a, base)
+            continue
+        # ...then finer, round the best.
+        for step in (2, 1):
+            for _ in range(2):
+                for i_ in range(4):
+                    for sgn in (-step, step):
+                        t, q = best[1], list(best[2])
+                        if i_ == 0:
+                            t = max(base - span, min(base + span, t + sgn))
+                        else:
+                            q[i_ - 1] = min(maxes[i_ - 1], max(0.0, q[i_ - 1] + sgn))
+                        ring_one(geo, f, a, t, 60)
+                        r_ = cost(t, q)
+                        if r_ is not None and r_[0] < best[0]:
+                            best = (r_[0], t, q, r_[1], r_[2], r_[3], r_[4], r_[5])
+        _, t, q, g1, worst, g3, hug, sink = best
+        ring_one(geo, f, a, t, 60)
+        ang[f] = q
+        print(f"  snug {ACTIVE.get('_id')} {geo.side}: {f} tilt {t} (was {base}) against {p}: middle segments "
+              f"{g1 * 1000:.1f} mm, tips {g3 * 1000:.1f} mm, deepest {worst * 1000:.1f} mm, off the gun {hug * 1000:.1f}, "
+              f"in it {sink * 1000:.1f}; " + "/".join(f"{x_:.0f}" for x_ in q))
+    return ang
+
+
+# ---- the rifle's support hand: a cradle -------------------------------------
+# The user's own hand (playtest 2026-12-19, a photo): an open, relaxed C, the
+# fore-end IN THE SADDLE between thumb and index -- its belly on the web and
+# the upper palm, the thumb standing up its left side, the four fingers
+# together and gently curled up its right side, the WRIST STRAIGHT. Built,
+# not searched for contact: the hand's frame comes from the gun (the web
+# under the belly at `fore`, the palm toward the bore); only its turn in that
+# family -- the bore's angle across the palm (psi), the palm rolled about the
+# bore (rho) and pitched back toward the shooter (beta) -- is chosen, for the
+# ARM: the turn whose first-person hip and ADS holds ask least of the wrist
+# and the forearm's roll with the elbow hanging under the gun (cradle_arm).
+# A closed fist palm-up under the gun asked 135-175 degrees of forearm roll
+# and a 40-degree sideways wrist; a forearm turns ~85 at most.
+CRADLE_PSI = range(25, 76, 10)         # degrees: the bore across the palm, off the knuckle line (0: along the fingers, a tray; arms pass 3: to 75, so the ring and little finger reach round too)
+CRADLE_PSI_MAX = 40                   # arms pass 4: past this the hand turned so far across the bore that char.ubc's hip wrist sat at ulnar 29 in game (psi 45) and sprint took it to 34
+CRADLE_RHO = range(-20, 41, 10)        # degrees: the palm rolled from facing up toward the gun's right (the hand low on its left)
+CRADLE_BETA = range(10, 51, 10)       # degrees: ...and pitched back, toward the shooter (the photo: palm toward the eye)
+CRADLE_CROSS = 35                     # degrees (at least) the knuckle line points across the bore, to the right: the fingers come up the far side
+CRADLE_FINGERS = {"index": (60, 60, 25), "middle": (60, 60, 25), "ring": (90, 85, 35), "pinky": (95, 90, 40)}   # arms pass 3: ring (75, 70, 25), pinky (85, 75, 25)   # degrees at most, knuckle first: a relaxed curl (the photo), not a fist; the short outer two curl a little further to reach
+CRADLE_ROOT = 0.004                   # metres the index's and thumb's roots (the web) may press into the belly
+CRADLE_WRIST = (20, 12, 25)           # degrees of wrist bend before it costs: flex/extension, toward the thumb, toward the little finger
+CRADLE_ROLL = (-10, 50)               # degrees of forearm roll (0: thumb up, + palm up) before it costs
+CRADLE_WEB_X = (-0.5, 0.0, 0.5)       # where the web sits under the belly, of the half width from the middle (- left)
+CRADLE_CLASS = ("weapon.smg", "weapon.dmr")   # the other long guns whose fore-ends the cradle closes on
+CRADLE_THUMB_N = 2                    # the best this many turns at each web place get their thumb solved (solve_thumb)
+CRADLE_THUMB_LAID = 0.006             # metres off the left face past which the laid thumb is bent onto it instead
+CRADLE_THUMB = 2.0                    # a millimetre of thumb off the left face against a millimetre of fingertip
+CRADLE_ARM_MAX = 90                   # the arm's cost (degrees past its limits) past which a turn is not fitted to the gun (arms pass 3: 25 -> 90; CRADLE_ROLL_MAX guards the forearm)
+CRADLE_ROLL_MAX = 80                  # arms pass 3: degrees of forearm roll (hip or ADS) past which a turn is refused (ROLL_HARD is 85)
+CRADLE_ARM_W = 0.25                   # arms pass 3 (2026-12-20): the arm's cost against the fit. The first-person shoulders are free now
+                                      # (client ViewModel.ShoulderTable puts them where the wrist is neutral), so the hand's shape on the
+                                      # gun -- the photo's open C -- leads and the bladed shoulder here only breaks ties (third person).
+CRADLE_FIT_W = 1.0                    # a millimetre of fingertip off the right face against a degree of wrist
+CRADLE_HANG = 0.05                   # metres the elbow stays under the wrist
+CRADLE_WING = 0.20                    # ...and at most this far out to the left of it (not winged), never right of it (across the chest)
+
+
+def cradle_web(geo):
+    """The saddle: the web of skin between the thumb and the index, on the
+    palm side (hand frame)."""
+    mid = (geo.chain["thumb"][1] + geo.chain["index"][0]) * 0.5
+    near = [v for v in geo.palm if (v - mid).length < 0.02] or geo.palm
+    return mid + geo.n * max((v - mid).dot(geo.n) for v in near)
+
+
+def cradle_frame(geo, psi, rho, beta):
+    """The hand bone's turn into the gun frame for one cradle (see above)."""
+    a_h = (geo.k * math.cos(math.radians(psi)) + geo.n.cross(geo.k).normalized() * math.sin(math.radians(psi)) *
+           (1 if geo.n.cross(geo.k).dot(geo.chain["index"][0] - geo.chain["pinky"][0]) > 0 else -1)).normalized()
+    nw = Vector((math.sin(math.radians(rho)), 0, math.cos(math.radians(rho))))
+    return Matrix.Rotation(math.radians(beta), 3, Vector((1, 0, 0))) @ frame(Vector((0, 1, 0)), nw) @ frame(a_h, geo.n).inverted()
+
+
+def cradle_place(geo, sd, R, at, web):
+    """The hand turned by R with its web at `at`, backed off along its palm
+    normal until the palm -- and the index's and thumb's roots, which the
+    web joins -- clear `sd` (4 mm of flesh at most, 1 sample in 30)."""
+    nrm = R @ geo.n
+    roots = geo.flesh["index"][0][::2] + geo.flesh["thumb"][0][::2]
+    for t in range(0, 61):
+        M = Matrix.Translation(at - nrm * (t / 1000) - R @ web) @ R.to_4x4()
+        if (sorted(sd(M @ v) for v in geo.palm)[len(geo.palm) // 30] >= -GUN_SINK[0]
+                and min(sd(M @ v) for v in roots) >= -CRADLE_ROOT):
+            break
+    return M, t
+
+
+CRADLE_PAD = 0.003       # metres a resting fingertip may stand off the gun
+CRADLE_REACH = {"index": 1.0, "middle": 1.0, "ring": 1.5, "pinky": 1.5}   # arms pass 4: ring, pinky 1.0 -> 1.5. How much each finger's pad on the right face counts (arms pass 3: ring 0.7, pinky 0.4 -- the photo has all four on it)
+
+
+def cradle_fit(geo, M, sd, box):
+    """How badly the fingers of a placed cradle miss the fore-end's right
+    face (mm, weighted): each pad's gap past CRADLE_PAD, how far it is short of
+    the face (below the belly or left of the face), and any segment sunk
+    past 4 mm. Returns (cost, fingers)."""
+    c2, x2, u2, f2, hx2, hu2, hf2 = box
+    fing = cradle_fingers(geo, M, sd)
+    cost = 0.0
+    for f, w in CRADLE_REACH.items():
+        cs = digit_caps(geo, f, M, fing[f])
+        tip = cs[2][0].lerp(cs[2][1], 0.6)
+        gap = seg_depth(cs, sd, 2)
+        v = tip - c2
+        # index and middle up the right face; the short outer two resting on
+        # the gun anywhere near (the photo: staggered, the little finger lowest)
+        short = max(0.0, (hx2 - 0.004) - v.dot(x2)) + max(0.0, (-hu2 + 0.008) - v.dot(u2)) if f in ("index", "middle") else 0.0
+        # Arms pass 4: every pad ON the right face, none over the top (the
+        # Colonist's curled fingers lay across the top of the fore-end).
+        over = max(0.0, v.dot(u2) - (hu2 - CRADLE_TOP)) + max(0.0, (hx2 - 0.004) - v.dot(x2)) * (f in ("ring", "pinky"))
+        curl = max(0.0, 30 - fing[f][1]) * 0.001          # ...curled, not a straight finger pressed on the side
+        sunk = max(0.0, -min(seg_depth(cs, sd, s) for s in range(3)) - 0.004)
+        cost += w * 1000 * (max(0.0, gap - CRADLE_PAD) + short + curl) + 3000 * sunk + CRADLE_OVER * 1000 * over
+        if os.environ.get("SA_CRADLE_DEBUG") == "2":
+            print(f"      fit {f}: gap {gap * 1000:.1f} short {short * 1000:.1f} sunk {sunk * 1000:.1f} ang {fing[f]}")
+    # ...and the thumb's knuckle beside the left face, near the belly, so the
+    # thumb can stand up it (solve_thumb is too dear to run on every turn).
+    v = M @ geo.chain["thumb"][1] - c2
+    beside = v.dot(x2) + hx2 + geo.rad["thumb"][1]          # 0: its flesh on the left face's plane
+    cost += 2000 * (max(0.0, abs(beside) - 0.006) + max(0.0, -hu2 - 0.012 - v.dot(u2)))
+    return cost, fing
+
+
+CRADLE_TOP = 0.012       # arms pass 4: metres under the fore-end's top edge a fingertip pad must stay (on the right face, not over the top)
+CRADLE_OVER = 3.0        # ...a millimetre past it against a millimetre of fingertip off the gun
+CRADLE_SADDLE = 1.0      # a millimetre of web under the belly (the gun not down in the saddle) against a millimetre of fingertip
+
+
+def wrist_numbers(geo, Hb, e, wr):
+    """A hand bone at Hb (body) on a forearm elbow e -> wrist wr: (flex + toward
+    the palm, deviation + toward the thumb, forearm roll + palm up from thumb
+    up, measured against the elbow's plane)."""
+    R3 = Hb.to_3x3()
+    k, n = (R3 @ geo.k).normalized(), (R3 @ geo.n).normalized()
+    r = n.cross(k).normalized()
+    if r.dot(R3 @ (geo.chain["index"][0] - geo.chain["pinky"][0])) < 0:
+        r = -r
+    f = (wr - e).normalized()
+    flex = math.degrees(math.atan2(-f.dot(n), f.dot(k)))
+    dev = math.degrees(math.atan2(-f.dot(r), f.dot(k)))
+    return flex, dev, f, n
+
+
+def cradle_elbow(geo, Hb, S, l1, l2, side="l"):
+    """Where the support elbow hangs for the hand at Hb (body frame), the
+    shoulder at S: round its circle, the place that asks least of the wrist
+    and the forearm's roll, under the wrist and a little out to the left.
+    Returns (cost, elbow, numbers)."""
+    wr = Hb.translation
+    d = wr - S
+    dist = max(1e-3, min(d.length, (l1 + l2) * REACH))
+    dn = d.normalized()
+    ca = max(-1.0, min(1.0, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)))
+    a = math.acos(ca)
+    down = Vector((0, 0, -1))
+    p0 = (down - dn * down.dot(dn)).normalized()
+    w = S + dn * dist
+    best = None
+    for phi in range(-90, 91, 5):
+        p = Quaternion(dn, math.radians(phi)) @ p0
+        e = S + dn * math.cos(a) * l1 + p * math.sin(a) * l1
+        flex, dev, f, n = wrist_numbers(geo, Hb, e, w)
+        u = (e - S).normalized()
+        m = u.cross(f) if side == "l" else f.cross(u)       # medial: a forearm's roll is 0 with the palm this way (thumb up)
+        m = (m - f * m.dot(f)).normalized()
+        aw = -(u - f * u.dot(f)).normalized()
+        nn = (n - f * n.dot(f)).normalized()
+        roll = math.degrees(math.atan2(nn.dot(aw), nn.dot(m)))
+        fl, rd, ul = CRADLE_WRIST
+        c = (2 * max(0.0, abs(flex) - fl) + 2 * max(0.0, dev - rd) + 2 * max(0.0, -dev - ul)
+             + 1.5 * max(0.0, roll - CRADLE_ROLL[1]) + 1.5 * max(0.0, CRADLE_ROLL[0] - roll)
+             + 2000 * max(0.0, e.z - (w.z - CRADLE_HANG)) + 500 * max(0.0, e.x - w.x) + 500 * max(0.0, w.x - e.x - CRADLE_WING)
+             + 0.02 * abs(phi))
+        if best is None or c < best[0]:
+            best = (c, e, (flex, dev, roll, phi))
+    return best
+
+
+# The rifle's stance (pose anatomy pass): the chest turned right this far
+# under a head that stays on the target. A rifle is held with the firing
+# shoulder BACK and the support shoulder forward (a shooter stands bladed);
+# at 25 degrees the firing hand sat 17 cm in front of its own shoulder and
+# the elbow could only wing out sideways (forearm rolled 90-110 degrees,
+# the playtest's "wrists twisted oddly"), and the support arm was at full
+# stretch for the fore-end.
+BLADE_RIFLE = 50
+
+
+def blade_stance(rig, deg):
+    """The chest turned right by `deg` (spine_02 and spine_03 half each), the
+    neck and head turned back so the face stays on the target."""
+    for b, k_ in (("spine_02", -0.5), ("spine_03", -0.5), ("neck_01", 0.6), ("head", 0.4)):
+        swing(rig, b, (0, 0, 1), deg * k_)
+
+
+def bladed_shoulder(rig, side="l"):
+    """The shoulder where gun_hold's bladed stance puts it (from rest)."""
+    pose_rest(rig)
+    blade_stance(rig, BLADE_RIFLE)
+    S = head_of(rig, "upperarm_" + side)
+    pose_rest(rig)
+    return S
+
+
+def cradle_fingers(geo, M, sd):
+    """The four fingers on their own hinges, drawn together (each turned
+    about the palm normal toward the middle finger's line, the rest hand's
+    fan undone), curled tip first to a relaxed C, then swung in at the
+    knuckle until a segment touches (close_digit, whole)."""
+    P = geo.chain["middle"]
+    mid = (P[1] - P[0]).normalized()
+    ang = {}
+    for f in FINGERS:
+        geo.set_hinge(f, geo.hinge0[f])
+        d = (geo.chain[f][1] - geo.chain[f][0]).normalized()
+        dd = d - geo.n * d.dot(geo.n)
+        mm = mid - geo.n * mid.dot(geo.n)
+        sig = math.degrees(math.atan2(dd.cross(mm).dot(geo.n), dd.dot(mm)))
+        geo.spread[f] = sig if f != "middle" else 0.0
+        # Arms pass 3: the curl is chosen, not maxed. Each finger's outer two
+        # joints are bent to a share of their range, then it swings in at the
+        # knuckle until it touches; the share whose PAD ends nearest the gun
+        # wins (fully hooked first, the ring and little finger met the belly
+        # with their middle segments and stood 17-37 mm off with the tips).
+        mx = CRADLE_FINGERS[f]
+        best = None
+        for c in (0.35, 0.5, 0.65, 0.8, 1.0):
+            m = (mx[0], mx[1] * c, mx[2] * c)
+            a_ = close_digit(geo, f, M, sd, m, joints=(1, 2, 0), whole=True)
+            gap = seg_depth(digit_caps(geo, f, M, a_), sd, 2)
+            score = abs(gap - 0.001) + (0.0 if gap > -0.004 else 1.0)
+            if best is None or score < best[0] - 1e-6:
+                best = (score, a_)
+        ang[f] = best[1]
+    return ang
+
+
+def cradle_gaps(geo, M, sd, ang):
+    """Each finger's nearest segment off the gun (mm; negative: pressed in)."""
+    return {f: 1000 * min(seg_depth(digit_caps(geo, f, M, ang[f]), sd, s_) for s_ in range(3)) for f in FINGERS}
+
+
+def solve_cradle(rig, geo, g, nodes):
+    """The support hand's cradle on the rifle's fore-end (see CRADLE_PSI):
+    the turn chosen for the arm in the first-person hip and ADS holds, the
+    web under the belly at `fore`, the fingers curled up the right side.
+    Returns (M, fingers, the thumb's spot, its face, along)."""
+    S = bladed_shoulder(rig, geo.side)
+    l1, l2 = pb(rig, "upperarm_" + geo.side).bone.length, pb(rig, "lowerarm_" + geo.side).bone.length
+    c2, x2, u2, f2, hx2, hu2, hf2 = g.box(tuple(a_ + b_ for a_, b_ in zip(nodes["fore"], (0, 0.01, 0))))
+    if u2.z < 0:
+        u2 = -u2
+    if f2.y < 0:
+        f2 = -f2
+    if x2.x < 0:
+        x2 = -x2
+    # Every long gun's fore-end (they share the hold): the SMG's shroud is
+    # 5 mm wider than the pulse rifle's, so the hand closes on the widest.
+    ends = [min(o.boxes, key=lambda b_: Gun._sd(b_, o.nodes["fore"] + Vector((0, 0, 0.01)))) for o in (Gun("rifle", a_) for a_ in CRADLE_CLASS)]
+    hx2 = max([hx2] + [b_[2][0] for b_ in ends])
+
+    def sd(p):
+        return min([g.sd(p)] + [Gun._sd(b_, p) for b_ in ends])
+    web = cradle_web(geo)
+    box = (c2, x2, u2, f2, hx2, hu2, hf2)
+    memo = {}
+
+    def judge(psi, rho, beta, ox):
+        """One cradle: (total, fit, fingers, (arm cost, psi, rho, beta, ox, M, web depth, numbers, cross)), None off the family."""
+        key = (psi, rho, beta, ox)
+        if key in memo:
+            return memo[key]
+        memo[key] = None
+        R = cradle_frame(geo, psi, rho, beta)
+        kg = R @ geo.k
+        cross = math.degrees(math.atan2(kg.x, kg.y))
+        if cross < CRADLE_CROSS:
+            return None
+        if psi > CRADLE_PSI_MAX:
+            return None
+        M, t = cradle_place(geo, sd, R, g.nodes["fore"] + x2 * (ox * hx2), web)
+        cost, rep = 0.0, []
+        for C in (FP_HOLD, FP_ADS):
+            c_, e, num = cradle_elbow(geo, gun_frame("rifle", C["G"], C["forward"]) @ M, S, l1, l2, geo.side)
+            cost += c_
+            rep.append(num)
+        cost += 3 * max(0, t - 25)
+        # Arms pass 3: the arm's cost now weighs little against the fit, so a
+        # forearm rolled near the hard limit is refused outright (char.player.f
+        # took an ADS roll of 85).
+        if cost > CRADLE_ARM_MAX or any(abs(n_[2]) > CRADLE_ROLL_MAX for n_ in rep):
+            return None
+        fit, fing = cradle_fit(geo, M, sd, box)
+        fit += CRADLE_SADDLE * t
+        total = CRADLE_ARM_W * cost + CRADLE_FIT_W * fit
+        if os.environ.get("SA_CRADLE_DEBUG"):
+            print(f"    cradle cand psi {psi} rho {rho} beta {beta} ox {ox} t {t} arm {cost:.1f} fit {fit:.1f} total {total:.1f} " +
+                  " ".join(f"{fl_:.0f}/{dv:.0f}/{rl:.0f}" for fl_, dv, rl, ph in rep))
+        memo[key] = (total, fit, fing, (cost, psi, rho, beta, ox, M, t, rep, cross))
+        return memo[key]
+
+    # A coarse pass over the family, then a finer one round its best.
+    best = None
+    for psi in CRADLE_PSI:
+        for rho in CRADLE_RHO:
+            for beta in CRADLE_BETA:
+                for ox in CRADLE_WEB_X:
+                    r_ = judge(psi, rho, beta, ox)
+                    if r_ is not None and (best is None or r_[0] < best[0] - 1e-9):
+                        best = r_
+    if best is None:
+        raise SystemExit(f"cradle {ACTIVE.get('_id')}: no support-hand turn keeps the arm within CRADLE_ARM_MAX")
+    for step in (5,):
+        _, _, _, (_, p0, r0, b0, o0, *_rest) = best
+        for psi in (p0 - step, p0, p0 + step):
+            for rho in (r0 - step, r0, r0 + step):
+                for beta in (b0 - step, b0, b0 + step):
+                    r_ = judge(psi, rho, beta, o0)
+                    if r_ is not None and r_[0] < best[0] - 1e-9:
+                        best = r_
+    # The thumb, up the left face, laid nearly straight, up and a little
+    # forward: solved for the few best turns (too dear for every one), and
+    # how far it lies off that face counted in.
+    lt = geo.rad["thumb"][2]
+    face = (c2 - x2 * hx2, -x2, (u2, hu2 * 0.9), (f2, 0.04))
+    target = c2 - x2 * (hx2 + lt) + u2 * hu2 * 0.3 + f2 * (g.nodes["fore"] - c2).dot(f2)
+    along = (u2 * 0.94 + f2 * 0.34).normalized()
+    ranked = sorted((r_ for r_ in memo.values() if r_ is not None), key=lambda r_: r_[0])
+    top = [r_ for ox in CRADLE_WEB_X for r_ in [q for q in ranked if q[3][4] == ox][:CRADLE_THUMB_N]]   # the best few at each web place: where the web sits decides whether the thumb can stand up the side
+    best = None
+    for total, fit, fing, cand in top:
+        M = cand[5]
+        sdt = capsules_sd(sd, hand_caps(geo, M, fing))
+
+        def thumb_off(th):
+            cs = digit_caps(geo, "thumb", M, th[4], thumb_rot(th, geo.chain["thumb"]))
+            return face_dist(face, cs[2][1], cs[2][2]) + face_dist(face, cs[2][0].lerp(cs[2][1], 0.5), cs[2][2])
+        th = solve_thumb(geo, M, sdt, target, face, along, meta=(sd, CRADLE_ROOT))
+        off = thumb_off(th)
+        if off > CRADLE_THUMB_LAID:
+            # Laid straight it cannot reach the side from where its root is:
+            # let its joints bend onto the face instead.
+            th2 = solve_thumb(geo, M, sdt, target, face, meta=(sd, CRADLE_ROOT))
+            if thumb_off(th2) < off:
+                th, off = th2, thumb_off(th2)
+        total += CRADLE_FIT_W * CRADLE_THUMB * 1000 * off
+        print(f"  cradle {ACTIVE.get('_id')} rifle.l: psi {cand[1]} rho {cand[2]} beta {cand[3]} web x {cand[4]}: thumb {off * 1000:.0f} mm off the left face, total {total:.1f}")
+        if best is None or total < best[0] - 1e-9:
+            best = (total, fit, fing, cand, th)
+    total, fit, fl, (cost, psi, rho, beta, ox, M, t, rep, cross), th = best
+    print(f"  cradle {ACTIVE.get('_id')} rifle.l: psi {psi} rho {rho} beta {beta} web x {ox}, knuckles {cross:.0f} deg across the bore, "
+          f"web {t} mm under the belly, arm cost {cost:.1f} fit {fit:.1f} total {total:.1f}; " +
+          "; ".join(f"{p} flex {fl_:.0f} dev {dv:.0f} roll {rl:.0f} elbow {ph:.0f}" for p, (fl_, dv, rl, ph) in zip(("hip", "ads"), rep)))
+    fl = cradle_fingers(geo, M, sd)
+    print(f"  cradle {ACTIVE.get('_id')} rifle.l fingers off the gun (mm): " +
+          " ".join(f"{f} {v:.1f}" for f, v in cradle_gaps(geo, M, sd, fl).items()))
+    pads = []
+    for f in FINGERS:
+        cs = digit_caps(geo, f, M, fl[f])
+        v = cs[2][0].lerp(cs[2][1], 0.6) - c2
+        pads.append(f"{f} {1000 * (v.dot(x2) - hx2):.0f}/{1000 * (hu2 - v.dot(u2)):.0f}")
+    print(f"  cradle {ACTIVE.get('_id')} rifle.l pads (mm past the right face / under the top): " + " ".join(pads))
+    return M, fl, th
+
+
+SUPPORT_TURN = (0, -15, -30, -45, 15, 30)   # degrees the pistol's support hand may turn about the grip (- brings its palm forward), tried in order
+GUN_SINK = (0.004, 0)   # a gun's palm: none of it past 4 mm into the grip (1 in 30 let the Vanguard's heel 11 mm in)
+
+
 def solve_hold(rig, parts, kind):
-    """Both hands on `kind` by contact. Returns per side the hand bone's
-    frame in the gun frame (M) and the digits' pose bones' local matrices."""
+    """Both hands on `kind`, constructed as people hold it (fist_on_haft),
+    not a free search. Firing hand: a hammer grip on the pistol grip -- its
+    axis across the palm along the knuckle row, the web of the thumb high in
+    the back, middle/ring/pinky wrapped round the front in one row, the
+    index straight along the frame (lay_finger), the thumb round the left.
+    Rifle support: the fore-end across the palm from BELOW, palm up, the
+    fingers up its right side, the thumb up its left (a cup). Pistol
+    support: the same grip on the grip's axis from the left, its fingers
+    over the firing hand's, the index under the trigger guard, the thumb
+    forward along the frame. Returns per side the hand bone's frame in the
+    gun frame (M) and the digits' pose bones' local matrices."""
     g = gun(kind)
     pose_rest(rig)
     R_, L_ = HandGeo(rig, parts, "r"), HandGeo(rig, parts, "l")
     nodes = gun_nodes_gl(kind)
     c, x, u, f, hx, hu, hf = g.box(nodes["grip"])
-    top, front = c.dot(u) + hu, c.dot(f) + hf
-    trig = {"index": TRIGGER_MAX}
-    # Right: the index knuckle high on the grip (under the receiver), the
-    # palm on its right side, turned so the web of the thumb comes round its
-    # back and the knuckles sit off its front right corner; the three fingers
-    # wrap the front face and end on the left side. Placement searched: the
-    # one whose fingertips get furthest round, touching. The index lies
-    # along the frame (trigger finger), the thumb round the left side.
-    def tries_r():
-        for yaw in range(0, 31, 10):
-            Y = Matrix.Rotation(math.radians(-yaw), 3, u)
-            for du in (6, 12, 18, 24):     # the middle finger under the trigger, not on it
-                for df in range(0, 31, 5):
-                    yield (f"yaw {yaw} down {du} front {df} mm", place_palm(R_, Y @ f, Y @ -x, [
-                        (u, "index", top - du / 1000), (f, "middle", front + df / 1000), (x, "middle", c.dot(x) + hx)], g.sd))
-    on = lambda box, p, r: g._sd(box, p) < r + 0.004                 # a fingertip on THAT box
-    gbox = min(g.boxes, key=lambda b: g._sd(b, gun_pt(nodes["grip"])))
-    left_of = lambda tips: sum((1 + max(-1.0, min(1.0, (c - p).dot(x) / hx))) * on(gbox, p, r) for d, (p, r) in tips.items() if d != "index")
-    _, Mr, fr = grasp(R_, g.sd, tries_r(), left_of, trig, level=Vector((0, 0, 1)))
+    if u.z < 0:
+        u, f = -u, -f
+    if f.y < 0:
+        f = -f
+    bore = Vector((0, 1, 0))
+    rifle = kind == "rifle"
+    three = ("middle", "ring", "pinky")
+    # Right: the knuckles' heights on the grip. Rifle: the index knuckle
+    # just under the receiver (the web high in the back of the grip).
+    # Pistol: the middle finger snug under the trigger guard.
+    a = haft_axis(R_, GUN_LEAN)
+    ring_fingers(R_, a)
+    if rifle:
+        at, level = on_axis(c, u, gun_pt((0, 0.11, 0)).z - 0.012), "index"
+        line = (Vector((0.03 + R_.rad["index"][1], 0, gun_pt((0, 0.11, 0)).z)), bore)    # along the receiver's lower right edge
+    else:
+        guard = gun_pt((0, 0.040 - 0.003, 0)).z
+        at, level = on_axis(c, u, guard - R_.rad["middle"][0] - 0.002), "middle"
+        line = (Vector((0.014 + R_.rad["index"][1], 0, gun_pt((0, 0.07, 0)).z)), bore)    # along the frame's right side, above the guard
+    # The fingers close on the grip alone: the trigger guard and the receiver
+    # stopped them early, open and fanned (rifle photo: a closed fist).
+    gb = min(g.boxes, key=lambda b: g._sd(b, gun_pt(nodes["grip"])))
+    # Pistol: the palm turned a little round the back strap (PISTOL_ROLL), the
+    # web behind the grip and the thumb's root on its left, so the thumb can
+    # lie forward along the frame; palm square to the right panel, its root
+    # sat behind-right and the thumb could only reach up the slide.
+    roll = math.radians(RIFLE_ROLL if rifle else PISTOL_ROLL_BODY.get(ACTIVE.get("_id"), PISTOL_ROLL))
+    n_r = -x * math.cos(roll) + f * math.sin(roll)
+    sd_r = (lambda p: g._sd(gb, p)) if rifle else g.sd
+    for drop in range(0, 31, 3):
+        Mr, fr, _ = fist_on_haft(R_, sd_r, a, n_r, at - u * (drop / 1000), ax=u, wrap=three, level=level, sink=GUN_SINK)
+        # The web high on the back strap, but the thumb's root (its
+        # metacarpal's flesh) not in the receiver or stock: the Vanguard's
+        # thick thenar sat 15 mm in them with its index knuckle at the receiver.
+        root = min(g.sd(Mr @ v) for v in R_.flesh["thumb"][0])
+        if root >= -RIFLE_ROOT or not rifle:
+            break
+    if drop:
+        print(f"  grip {ACTIVE.get('_id')} {kind}.r: {drop} mm down the grip, the thumb's root {root * 1000:.1f} mm in")
+    # Both guns (pose anatomy pass: the pistol's firing fingers stood 3-6 mm
+    # apart, a fan, with the rifle's alone drawn together).
+    fr = snug_row(R_, Mr, sd_r, a, three, fr)
+    if drop:      # straight along the frame at its knuckle's height (beside the trigger), not climbing to the receiver
+        line = (Vector((0.016 + R_.rad["index"][1], 0, line[0].z - drop / 1000)), line[1])
+    fr["index"] = lay_finger(R_, "index", Mr, g.sd, *line)
     rt = R_.rad["thumb"][2]
-    if kind == "rifle":
-        t_r = c - x * (hx + rt) + u * (hu - 0.035)        # round the grip's left side, high
+    if rifle:
+        # Round the grip's left side onto the middle finger's last segment
+        # (a fist's thumb: over the fingers, not up on the receiver).
+        cm = digit_caps(R_, "middle", Mr, fr["middle"])
+        mid = cm[2][0].lerp(cm[2][1], 0.5)
+        t_r = mid - x * (cm[2][2] + rt)
+        face_r = None
     else:
-        t_r = gun_pt((-0.014 - rt, 0.08, -0.045))         # along the frame, under the slide
-    th_r = solve_thumb(R_, Mr, capsules_sd(g.sd, hand_caps(R_, Mr, fr)), t_r)
+        # Laid forward along the left side, frame and grip panel, from its
+        # own knuckle to over the trigger, no higher than the frame's flat
+        # under the slide (pistol photos: both thumbs along the bore,
+        # drooping a little, never up the slide; the support thumb under it).
+        hi = gun_pt((0, PISTOL_FRAME[0], 0)).z
+        t_r = Vector((-0.014 - rt, 0.03, hi - rt - THUMB_UNDER))
+        face_r = lay_face(R_, Mr, -x, hi - rt - THUMB_UNDER, 0.03)
+    th_r = solve_thumb(R_, Mr, capsules_sd(g.sd, hand_caps(R_, Mr, fr)), t_r, face_r,
+                       None if rifle else THUMB_DROOP, meta=(g.sd, 0.008))
+    if th_r[2:] == (0, 0, (0, 0, 0), 0):      # none keeps its root out: as before, unchecked
+        th_r = solve_thumb(R_, Mr, capsules_sd(g.sd, hand_caps(R_, Mr, fr)), t_r, face_r, None if rifle else THUMB_DROOP)
     lt = L_.rad["thumb"][2]
-    if kind == "rifle":
-        # Left: under the fore-end at `fore`, palm up, the fingers up its
-        # right side and the thumb up its left: a C round the handguard.
-        c2, x2, u2, f2, hx2, hu2, hf2 = g.box(tuple(a + b for a, b in zip(nodes["fore"], (0, 0.01, 0))))
+    a = haft_axis(L_, GUN_LEAN)
+    ring_fingers(L_, a)
+    if rifle:
+        # A cradle under the fore-end (solve_cradle): the web under its
+        # belly, the thumb up its left side, the fingers up its right.
         sd_l = g.sd
-
-        def tries_l():
-            for yaw in range(0, 46, 15):
-                k = Matrix.Rotation(math.radians(yaw), 3, u2) @ x2
-                for dx in range(-15, 16, 5):
-                    yield (f"yaw {yaw} side {dx} mm", place_palm(L_, k, u2, [
-                        (x2, "middle", c2.dot(x2) + hx2 + dx / 1000), (f2, "middle", g.nodes["fore"].dot(f2)),
-                        (u2, "middle", c2.dot(u2) - hu2)], g.sd))
-        bottom = c2.dot(u2) - hu2
-        fbox = min(g.boxes, key=lambda b: g._sd(b, c2))
-        score_l = lambda tips: sum((1 + max(0.0, min(1.0, (p.dot(u2) - bottom) / (2 * hu2)))) * on(fbox, p, r) for p, r in tips.values())
-        t_l = gun_pt((-0.0275 - lt, 0.165, -0.30))
+        Ml, fl, th_l = solve_cradle(rig, L_, g, nodes)
     else:
-        # Support: palm on the grip's left side over the right fingertips,
-        # the four fingers over the right hand's three on the front face and
-        # round to the right, the thumb forward along the frame under the
-        # right thumb.
-        sd_l = capsules_sd(g.sd, hand_caps(R_, Mr, fr, th_r))
-        rk = (Mr @ R_.chain["middle"][0]).dot(u)
+        rcaps = hand_caps(R_, Mr, fr, th_r)
+        sd_l = capsules_sd(g.sd, rcaps)
+        at = on_axis(c, u, guard - L_.rad["index"][0] - 0.002)
+        top = hi - 2 * rt - 0.002
+        t_l = Vector((-0.014 - lt, 0.045, top))
+        # Square to the left panel first; where its thumb cannot then be laid
+        # along the frame (the Vanguard's: its root behind and inside the
+        # firing hand, 17 mm right of the frame), the hand turned about the
+        # grip, a little more each time, until the thumb's root comes round
+        # to the left side and the thumb lies forward under the firing thumb.
+        best = None
+        for turn in SUPPORT_TURN:
+            r_ = math.radians(turn)
+            ring_fingers(L_, a)
+            Ml, fl, _ = fist_on_haft(L_, sd_l, a, x * math.cos(r_) + f * math.sin(r_), at, ax=u, level="index", sink=GUN_SINK)
+            face_l = lay_face(L_, Ml, -x, top, 0.045)
+            sd_lt = capsules_sd(sd_l, hand_caps(L_, Ml, fl))
+            th_l = solve_thumb(L_, Ml, sd_lt, t_l, face_l, THUMB_DROOP)
+            cs = digit_caps(L_, "thumb", Ml, th_l[4], thumb_rot(th_l, L_.chain["thumb"]))
+            off = face_dist(face_l, cs[2][1], cs[2][2])
+            print(f"  support {ACTIVE.get('_id')} pistol.l: turned {turn} deg, thumb {off * 100:.1f} cm off the frame")
+            if best is None or off < best[0] - 0.002:
+                best = (off, Ml, fl, th_l, face_l, sd_lt, dict(L_.spread), dict(L_.hinge), dict(L_.off), dict(L_.rad))
+            if off <= 0.005:
+                break
+        off, Ml, fl, th_l, face_l, sd_lt, L_.spread, L_.hinge, L_.off, L_.rad = best
+    if not rifle:
+        if off > 0.01:
+            # Still too deep behind the firing hand to lay it: reach forward
+            # under the firing thumb instead.
+            th_l = solve_thumb(L_, Ml, sd_lt, gun_pt((-0.014 - lt, 0.066, -0.06)))
+    return {side: digits_basis(rig, kind, side, geo, M, fing, th)
+            for side, geo, M, fing, th in (("r", R_, Mr, fr, th_r), ("l", L_, Ml, fl, th_l))}
 
-        def tries_l():
-            for yaw in range(0, 41, 10):
-                Y = Matrix.Rotation(math.radians(yaw), 3, u)
-                for df in range(10, 51, 5):        # one layer out: over the right hand's fingers
-                    yield (f"yaw {yaw} front {df} mm", place_palm(L_, Y @ f, Y @ x, [
-                        (u, "index", rk - 0.004), (f, "middle", front + df / 1000), (x, "middle", c.dot(x) - hx)], sd_l))
-        score_l = lambda tips: sum((1 + max(-1.0, min(1.0, (p - c).dot(x) / hx))) * (sd_l(p) < r + 0.004 and abs((p - c).dot(u)) < hu + 0.01)
-                                   for p, r in tips.values())
-        t_l = gun_pt((-0.014 - lt, 0.066, -0.06))
-    _, Ml, fl = grasp(L_, sd_l, tries_l(), score_l, {})
-    th_l = solve_thumb(L_, Ml, capsules_sd(sd_l, hand_caps(L_, Ml, fl)), t_l)
-    out = {}
-    for side, geo, M, fing, th in (("r", R_, Mr, fr, th_r), ("l", L_, Ml, fl, th_l)):
-        pose_rest(rig)
-        R0 = geo.M0.to_3x3()
-        for d, a in fing.items():
-            pre = Matrix.Rotation(math.radians(geo.spread.get(d, 0)), 3, geo.n)
-            if geo.spread.get(d):
-                swing(rig, f"{d}_01_{side}", R0 @ geo.n, geo.spread[d])
-            for seg, deg_ in zip(("01", "02", "03"), a):
-                swing(rig, f"{d}_{seg}_{side}", R0 @ (pre @ geo.hinge[d]), deg_)
-        A, B, al, be, gg, tw = th
-        tp = geo.chain["thumb"]
-        swing(rig, f"thumb_01_{side}", R0 @ A, al)
-        swing(rig, f"thumb_01_{side}", R0 @ B, be)
-        Rab = Matrix.Rotation(math.radians(be), 3, B) @ Matrix.Rotation(math.radians(al), 3, A)
-        swing(rig, f"thumb_01_{side}", R0 @ (Rab @ (tp[1] - tp[0])).normalized(), tw)
-        for seg, deg_ in zip(("02", "03"), gg[1:]):
-            swing(rig, f"thumb_{seg}_{side}", R0 @ (thumb_rot(th, tp) @ geo.hinge["thumb"]), deg_)
-        # The model and the rig must agree: the index tip, both ways.
-        tip = geo.M0.inverted() @ (pb(rig, f"index_03_{side}").matrix @ Vector((0, pb(rig, f"index_03_{side}").bone.length, 0)))
-        ip = Matrix.Rotation(math.radians(geo.spread.get("index", 0)), 3, geo.n)
-        ic = geo.chain["index"]
-        drift = (tip - bend([ic[0]] + [ic[0] + ip @ (p - ic[0]) for p in ic[1:]], ip @ geo.hinge["index"], fing["index"])[3]).length
-        Rt = thumb_rot(th, tp)
-        ttip = geo.M0.inverted() @ (pb(rig, f"thumb_03_{side}").matrix @ Vector((0, pb(rig, f"thumb_03_{side}").bone.length, 0)))
-        drift = max(drift, (ttip - bend([tp[0]] + [tp[0] + Rt @ (p - tp[0]) for p in tp[1:]], Rt @ geo.hinge["thumb"], gg)[3]).length)
-        basis = {n: pb(rig, n).matrix_basis.copy() for d in FINGERS + ("thumb",) for n in (f"{d}_01_{side}", f"{d}_02_{side}", f"{d}_03_{side}")}
-        out[side] = dict(M=M, basis=basis, geo=geo)
-        print(f"grip {ACTIVE.get('_id')} {kind}.{side}: fingers " +
-              " ".join(f"{d}=" + "/".join(f"{x_:.0f}" for x_ in fing[d]) for d in FINGERS) +
-              f" thumb={al}/{be}/{tw}/" + "/".join(f"{x_:.0f}" for x_ in gg[1:]) + f" model drift {drift * 1000:.1f} mm")
+
+def digits_basis(rig, kind, side, geo, M, fing, th):
+    """A solved hand (fingers `fing`, thumb `th`) as its digits' pose-bone
+    local matrices, checked against the model: the index and thumb tips,
+    both ways. Leaves the rig at rest."""
     pose_rest(rig)
+    R0 = geo.M0.to_3x3()
+    for d, a in fing.items():
+        pre = Matrix.Rotation(math.radians(geo.spread.get(d, 0)), 3, geo.n)
+        if geo.spread.get(d):
+            swing(rig, f"{d}_01_{side}", R0 @ geo.n, geo.spread[d])
+        for seg, deg_ in zip(("01", "02", "03"), a):
+            swing(rig, f"{d}_{seg}_{side}", R0 @ (pre @ geo.hinge[d]), deg_)
+    A, B, al, be, gg, tw = th
+    tp = geo.chain["thumb"]
+    swing(rig, f"thumb_01_{side}", R0 @ A, al)
+    swing(rig, f"thumb_01_{side}", R0 @ B, be)
+    Rab = Matrix.Rotation(math.radians(be), 3, B) @ Matrix.Rotation(math.radians(al), 3, A)
+    swing(rig, f"thumb_01_{side}", R0 @ (Rab @ (tp[1] - tp[0])).normalized(), tw)
+    for seg, deg_ in zip(("02", "03"), gg[1:]):
+        swing(rig, f"thumb_{seg}_{side}", R0 @ (thumb_rot(th, tp) @ geo.hinge["thumb"]), deg_)
+    # The model and the rig must agree: the index tip, both ways.
+    tip = geo.M0.inverted() @ (pb(rig, f"index_03_{side}").matrix @ Vector((0, pb(rig, f"index_03_{side}").bone.length, 0)))
+    ip = Matrix.Rotation(math.radians(geo.spread.get("index", 0)), 3, geo.n)
+    ic = geo.chain["index"]
+    drift = (tip - bend([ic[0]] + [ic[0] + ip @ (p - ic[0]) for p in ic[1:]], ip @ geo.hinge["index"], fing["index"])[3]).length
+    Rt = thumb_rot(th, tp)
+    ttip = geo.M0.inverted() @ (pb(rig, f"thumb_03_{side}").matrix @ Vector((0, pb(rig, f"thumb_03_{side}").bone.length, 0)))
+    drift = max(drift, (ttip - bend([tp[0]] + [tp[0] + Rt @ (p - tp[0]) for p in tp[1:]], Rt @ geo.hinge["thumb"], gg)[3]).length)
+    basis = {n: pb(rig, n).matrix_basis.copy() for d in FINGERS + ("thumb",) for n in (f"{d}_01_{side}", f"{d}_02_{side}", f"{d}_03_{side}")}
+    print(f"grip {ACTIVE.get('_id')} {kind}.{side}: fingers " +
+          " ".join(f"{d}=" + "/".join(f"{x_:.0f}" for x_ in fing[d]) for d in FINGERS) +
+          f" thumb={al}/{be}/{tw}/" + "/".join(f"{x_:.0f}" for x_ in gg[1:]) + f" model drift {drift * 1000:.1f} mm")
+    pose_rest(rig)
+    return dict(M=M, basis=basis, geo=geo)
+
+
+# ---- contact grips, melee (Phase 27) -----------------------------------------
+# The same construction on a hand weapon's real mesh (art/items/<id>.glb,
+# rpg_items.py's frame: blade or haft along +Y out of the fist, edge +Z,
+# `grip` at the origin, `fore` the second hand on a two-hander): a hammer
+# grip -- the haft along the knuckle row, the thumb side toward the blade,
+# the knuckles toward the edge, the blade leaning GRIP_LEAN past square to a
+# straight wrist; the four fingers close round it in one row; the thumb the
+# other way round, across them.
+# One-handers share the sword's hilt, two-handers the greatsword's (both
+# hilts ~4 cm thick; rpg_items.py SPACING puts every `fore` 0.18 m down).
+MELEE_ASSET = {"melee": "melee.sword", "melee2h": "melee.greatsword"}
+_BLADES = {}
+
+
+class Blade:
+    """A hand weapon's mesh, weapon frame, with a signed distance (by the
+    nearest face's normal) and its nodes."""
+
+    def __init__(self, kind):
+        from mathutils.bvhtree import BVHTree
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ART, "items", MELEE_ASSET[kind] + ".glb"))
+        new = [o for o in bpy.data.objects if o not in before]
+        update()
+        verts, polys, self.nodes = [], [], {}
+        for o in new:
+            if o.type == "MESH":
+                b = len(verts)
+                verts += [o.matrix_world @ v.co for v in o.data.vertices]
+                polys += [[b + i for i in p.vertices] for p in o.data.polygons]
+            elif o.type == "EMPTY":
+                self.nodes[o.name.split(".")[0]] = o.matrix_world.translation.copy()
+        meshes = {o.data for o in new if o.type == "MESH"}
+        mats = {m for me in meshes for m in me.materials if m is not None}
+        for o in new:
+            bpy.data.objects.remove(o, do_unlink=True)
+        for me in meshes:
+            bpy.data.meshes.remove(me)
+        for m in mats:
+            if m.users == 0:
+                bpy.data.materials.remove(m)
+        for im in list(bpy.data.images):
+            if im.users == 0:
+                bpy.data.images.remove(im)
+        self.bvh = BVHTree.FromPolygons(verts, polys)
+
+    def sd(self, p):
+        loc, nrm, _, d = self.bvh.find_nearest(p)
+        if loc is None:
+            return 1.0
+        return d if (p - loc).dot(nrm) >= 0 else -d
+
+
+def blade(kind):
+    if kind not in _BLADES:
+        _BLADES[kind] = Blade(kind)
+    return _BLADES[kind]
+
+
+GRIP_LEAN = 20     # degrees (at least) a held blade leans past square to the forearm, toward the fingers (hammer grip, wrist straight)
+FIST_TILT = {"index": 86, "middle": 83, "ring": 80, "pinky": 77}   # degrees each closing finger makes with the haft: the rings lean a little toward the thumb, more toward the pinky, so the four close up against each other as a fist's do
+
+
+def haft_axis(geo, lean=GRIP_LEAN):
+    """A hammer grip's haft in the hand frame: across the palm along the
+    knuckle row, the index (thumb) end toward the blade, at 90 - lean degrees
+    to the knuckle direction (the forearm, wrist straight). The knuckle row
+    itself runs 76 (MakeHuman) / 69 (Vanguard) degrees off it: the haft
+    lies along it, turned toward the fingers only as far as `lean` asks
+    (MakeHuman 6 degrees; a haft crossing the row further pressed the
+    index knuckle into it and left the pinky's off it)."""
+    across = geo.n.cross(geo.k).normalized()
+    row = geo.chain["index"][0] - geo.chain["pinky"][0]
+    if across.dot(row) < 0:
+        across = -across
+    t = min(math.radians(90 - lean), row.angle(geo.k))
+    return (geo.k * math.cos(t) + across * math.sin(t)).normalized()
+
+
+def ring_fingers(geo, a, tilt=None):
+    """Set each finger to close round a haft along `a` (hand frame): drawn
+    together about the palm normal until it meets the haft at `tilt` degrees
+    (the rest hand's fan undone: one row, neighbours touching), then bent
+    about the haft's own direction (made square to the finger), so the four
+    wrap it as parallel rings."""
+    for f in FINGERS:
+        ring_one(geo, f, a, (tilt or FIST_TILT)[f])
+
+
+def ring_one(geo, f, a, want, lim=45):
+    """ring_fingers() for one finger, at `want` degrees to the haft `a`
+    (drawn round at most `lim` degrees)."""
+    P = geo.chain[f]
+    d = (P[1] - P[0]).normalized()
+    sig = min(range(-lim, lim + 1), key=lambda s: abs(math.degrees((Matrix.Rotation(math.radians(s), 3, geo.n) @ d).angle(a)) - want) + 0.02 * abs(s))
+    pre = Matrix.Rotation(math.radians(sig), 3, geo.n)
+    d2 = pre @ d
+    h = (a - d2 * a.dot(d2)).normalized()
+    if h.dot(d2.cross(geo.n)) < 0:      # + closes toward the palm
+        h = -h
+    geo.spread[f] = sig
+    geo.set_hinge(f, pre.inverted() @ h)
+
+
+def fist_on_haft(geo, sd, a, n_w, at, ax=Vector((0, 1, 0)), wrap=FINGERS, level=None, seat=tuple(range(12, 46, 3)),
+                 maxes=FINGER_MAX, joints=(0, 1, 2), sink=(PALM_SINK, 30)):
+    """The constructed hammer grip: the hand frame (hand bone -> weapon)
+    with the haft axis `a` (hand frame) along `ax` (weapon), the palm toward
+    the haft (its normal along `n_w`, weapon), the haft running through the
+    palm where the fingers meet it -- the line of the knuckles, `s` mm
+    toward the wrist and as deep in as the palm's flesh allows (`sink`: how
+    deep, past 1 in n of the palm's samples; n = 0: none past it) -- through
+    `at`: the knuckles' middle there, or with `level` = digit, that digit's
+    knuckle level with `at` along the haft. Only that seat (s) is chosen:
+    the `wrap` fingers close by contact (close_digit), the seat whose
+    fingertips come furthest round the haft, none through it, wins.
+    Returns (M, fingers, s)."""
+    ax = Vector(ax).normalized()
+    R = frame(ax, n_w) @ frame(a, geo.n).inverted()
+    kn = sum((geo.chain[f][0] for f in FINGERS), Vector()) / 4
+    if level is not None:
+        at = Vector(at) - ax * (geo.chain[level][0] - kn).dot(a)
+    kperp = (geo.k - a * geo.k.dot(a)).normalized()
+    best = None
+    for s in seat:
+        for t in range(0, 70):
+            C = kn + geo.n * (t / 1000) - kperp * (s / 1000)
+            M = Matrix.Translation(at - R @ C) @ R.to_4x4()
+            if sorted(sd(M @ v) for v in geo.palm)[len(geo.palm) // sink[1] if sink[1] else 0] >= -sink[0]:
+                break
+        if t < 10 and (s != seat[-1] or best is not None):   # the palm clear with the haft at the knuckle line:
+            continue                                         # past the heel, no seat (the last one if none is left)
+        ang = {d: close_digit(geo, d, M, sd, maxes, joints, whole=joints[0] != 0) for d in wrap}
+        # Round the haft: each fingertip's angle from where its knuckle
+        # starts, about the haft, past the far side back to the palm.
+        score, inside = 0.0, 0
+        for d in wrap:
+            cs = digit_caps(geo, d, M, ang[d])
+            k0 = (M @ geo.chain[d][0]) - at
+            tp = cs[2][1] - at
+            u0 = k0 - ax * k0.dot(ax)
+            u1 = tp - ax * tp.dot(ax)
+            score += abs(math.degrees(math.atan2(u0.cross(u1).dot(ax), u0.dot(u1))))
+            inside += sum(1 for s_ in range(3) if seg_depth(cs, sd, s_) < -0.004)
+        score -= 40 * inside
+        print(f"  fist {ACTIVE.get('_id')} {geo.side}: seat {s} mm deep {t} mm score {score:.0f} inside {inside} fingers " +
+              " ".join("/".join(f"{x_:.0f}" for x_ in ang[d]) for d in wrap))
+        if best is None or score > best[0]:
+            best = (score, M, ang, s)
+    return best[1], best[2], best[3]
+
+
+def solve_melee(rig, parts, kind):
+    """One fist (`melee`) or two (`melee2h`) on the hilt: a constructed
+    hammer grip (fist_on_haft), not a free search. The haft along the knuckle
+    row, the thumb end toward the blade; two hands the same way up, the left
+    MELEE_SPACING lower at `fore`, palms on opposite sides of the haft.
+    Per side the hand bone's frame in the weapon's (M) and the digits' local
+    matrices."""
+    w = blade(kind)
+    pose_rest(rig)
+    X, Y = Vector((1, 0, 0)), Vector((0, 1, 0))
+    out = {}
+    for side in (("r", "l") if kind == "melee2h" else ("r",)):
+        geo = HandGeo(rig, parts, side)
+        at = w.nodes["grip" if side == "r" else "fore"]
+        a = haft_axis(geo)
+        ring_fingers(geo, a)
+        # Palms face each other across the haft: then both hands' knuckles
+        # come out toward the edge (+Z) and both thumbs toward the blade.
+        M, fing, _ = fist_on_haft(geo, w.sd, a, X if side == "r" else -X, at)
+        # The thumb the other way round the haft, across the fingers where
+        # they come round its far side: between the index's fingertip and
+        # the middle finger's last segment. (Over the index's middle
+        # segment, as on a thin hilt, it cannot reach: on a haft this thick
+        # that segment is still on the knuckle side.)
+        ci = digit_caps(geo, "index", M, fing["index"])
+        cm = digit_caps(geo, "middle", M, fing["middle"])
+        mid = (ci[2][1] + cm[2][0].lerp(cm[2][1], 0.5)) * 0.5
+        radial = mid - at - Y * (mid - at).dot(Y)
+        target = mid + radial.normalized() * (ci[2][2] + geo.rad["thumb"][2])
+        th = solve_thumb(geo, M, capsules_sd(w.sd, hand_caps(geo, M, fing)), target)
+        out[side] = digits_basis(rig, kind, side, geo, M, fing, th)
+        # The client still hangs a hand weapon on `hand.<side>` (until it
+        # reads this hold): how far that mount is from where this fist holds the grip.
+        mnt = geo.M0.inverted() @ (rig.matrix_world.inverted() @ bpy.data.objects["hand." + side].matrix_world.translation)
+        off = mnt - M.inverted() @ at
+        print(f"  melee {ACTIVE.get('_id')} {kind}.{side}: hand.{side} mount {off.length * 1000:.0f} mm from the solved socket "
+              f"(toward the knuckles {off.dot(geo.k) * 1000:.0f}, off the palm {off.dot(geo.n) * 1000:.0f})")
     return out
 
 
@@ -1971,11 +2921,15 @@ def gun_nodes_gl(kind):
 
 
 def hold_empties(rig, holds):
-    """`hold.<kind>.<side>`: the gun's socket (`grip` right, `fore` left) as
-    the solved hand holds it, riding the hand bone -- the client puts this
-    frame ON the socket (HandIk). Made at the rest pose."""
+    """`hold.<kind>.<side>`: the weapon's socket (`grip` right, `fore` left)
+    as the solved hand holds it, riding the hand bone -- the client puts this
+    frame ON the socket (HandIk). Made at the rest pose. Guns: rifle, pistol,
+    both sides; melee: `melee` right only, `melee2h` both."""
     for kind, H in holds.items():
+        nodes = gun(kind).nodes if kind in GUN_ASSET else blade(kind).nodes
         for side, socket in (("r", "grip"), ("l", "fore")):
+            if side not in H:
+                continue
             h = H[side]
             e = bpy.data.objects.new(f"hold.{kind}.{side}", None)
             bpy.context.scene.collection.objects.link(e)
@@ -1983,7 +2937,7 @@ def hold_empties(rig, holds):
             e.parent_type = "BONE"
             e.parent_bone = "hand_" + side
             update()
-            e.matrix_world = rig.matrix_world @ h["geo"].M0 @ h["M"].inverted() @ Matrix.Translation(gun(kind).nodes[socket])
+            e.matrix_world = rig.matrix_world @ h["geo"].M0 @ h["M"].inverted() @ Matrix.Translation(nodes[socket])
 
 
 def gun_frame(kind, G, forward):
@@ -1995,14 +2949,81 @@ def gun_frame(kind, G, forward):
     return Matrix.Translation(Vector(G) - R @ gun(kind).nodes["grip"]) @ R.to_4x4()
 
 
-def put_hand(rig, side, W, h, pole):
-    """The solved hand `h` on the gun at W (body space): the arm by IK (its
-    elbow is the client's hint), the hand turned exactly, the digits as
-    solved. Returns how far the wrist fell short."""
+def anat_cost(fl, dv, rl):
+    """The client's HandIk.AnatCost: degrees past each human limit (weighted)
+    plus a small pull toward the neutral wrist and an untwisted forearm."""
+    over = max(0.0, abs(fl) - FLEX_MAX) + max(0.0, -dv - ULNAR_MAX) + max(0.0, dv - RADIAL_MAX) + max(0.0, abs(rl) - ROLL_MAX)
+    return 6 * over + 0.5 * abs(fl) + 0.6 * abs(dv) + 0.4 * abs(rl)
+
+
+ELBOW_DROP = 0.06   # metres the elbow stays under the wrist (client HandIk.StraightDrop)
+
+
+def anat_elbow(rig, side, H, pole=None, drop=ELBOW_DROP):
+    """Where the elbow goes for the hand bone at H (armature space): of the
+    circle the two bones allow, the place that asks least of the wrist and
+    the forearm's roll (anat_cost; the client's HandIk.BestElbow), ELBOW_DROP
+    under the wrist; `pole`, if given, a light tie-break toward it.
+    Returns (elbow, cost, (flex, dev, roll))."""
+    B = rig.data.bones
+    Mh = B["hand_" + side].matrix_local.inverted()
+    kl = Mh @ B["middle_01_" + side].head_local
+    rl_ = (Mh @ B["index_01_" + side].head_local) - (Mh @ B["pinky_01_" + side].head_local)
+    R3 = H.to_3x3().normalized()
+    k, row = R3 @ kl, R3 @ rl_
+    S = head_of(rig, "upperarm_" + side)
+    l1, l2 = pb(rig, "upperarm_" + side).bone.length, pb(rig, "lowerarm_" + side).bone.length
+    W = H.translation
+    d = W - S
+    dist = max(abs(l1 - l2) + 1e-4, min(d.length, (l1 + l2) * REACH))
+    dn = d.normalized()
+    ca = max(-1.0, min(1.0, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)))
+    a = math.acos(ca)
+    ref = Vector((0, 0, -1))
+    p0 = (ref - dn * ref.dot(dn))
+    p0 = p0.normalized() if p0.length > 1e-6 else Vector((1, 0, 0))
+    w = S + dn * dist
+    best = None
+    for phi in range(0, 360, 5):
+        p = Quaternion(dn, math.radians(phi)) @ p0
+        e = S + dn * math.cos(a) * l1 + p * math.sin(a) * l1
+        fl, dv, rl = _anat(S, e, w, k, row, side)
+        c = anat_cost(fl, dv, rl)
+        if drop is not None and e.z > w.z - drop:
+            c += 1000 + (e.z - w.z) * 1000
+        if pole is not None:
+            c += 0.03 * math.degrees(p.angle(Vector(pole) - dn * Vector(pole).dot(dn))) if (Vector(pole) - dn * Vector(pole).dot(dn)).length > 1e-6 else 0
+        if best is None or c < best[1]:
+            best = (e, c, (fl, dv, rl))
+    return best
+
+
+def best_turn(rig, side, target, hand_at, span=180, step=10, pref=0.03, drop=None):
+    """The turn (radians) whose hand frame hand_at(turn) (3x3, armature
+    space), the wrist at `target`, asks least of the arm (anat_elbow), a
+    little cost per degree of turn."""
+    best = None
+    for d in range(-span, span + 1, step):
+        r_ = math.radians(d)
+        Hm = hand_at(r_).to_4x4()
+        Hm.translation = Vector(target)
+        c = anat_elbow(rig, side, Hm, drop=drop)[1] + pref * abs(d)
+        if best is None or c < best[0]:
+            best = (c, r_)
+    return best[1]
+
+
+def put_hand(rig, side, W, h, pole, drop=ELBOW_DROP):
+    """The solved hand `h` on the gun at W (body space): the arm by IK, its
+    elbow where the wrist and forearm are asked least (anat_elbow; the
+    client's HandIk takes it as its hint), the hand turned exactly, the
+    digits as solved. Returns how far the wrist fell short."""
     H = W @ h["M"]
     rest_fingers(rig, side)
     target = H.translation
-    reach(rig, side, target, pole, toward=H.to_3x3() @ h["geo"].k)
+    e, _, _ = anat_elbow(rig, side, H, drop=drop)
+    reach(rig, side, target, e - head_of(rig, "upperarm_" + side))
+    hinge_roll(rig, side)
     update()
     cur = pb(rig, "hand_" + side).matrix.to_3x3().normalized()
     rotate_about_head(rig, "hand_" + side, (H.to_3x3().normalized() @ cur.inverted()).to_quaternion())
@@ -2018,21 +3039,63 @@ def gun_hold(rig, kind, G, forward, pole_r=(0.6, -0.3, -0.8), pole_l=(-0.7, 0.2,
     gun to it (as rifle()/pistol() do). Returns the grip point used."""
     H = ACTIVE["_holds"][kind]
     if kind == "rifle":
-        swing(rig, "spine_02", (0, 0, 1), -BLADE * 0.5)
-        swing(rig, "spine_03", (0, 0, 1), -BLADE * 0.5)
-        swing(rig, "neck_01", (0, 0, 1), BLADE * 0.6)
-        swing(rig, "head", (0, 0, 1), BLADE * 0.4)
+        blade_stance(rig, BLADE_RIFLE)
     else:
         pole_r, pole_l = (0.6, -0.4, -0.7), (-0.6, -0.4, -0.7)
     f = Vector(forward).normalized()
     G = Vector(G)
+    left = put_cradle if kind == "rifle" else put_hand
     for _ in range(3):   # a fixed count: a hold that corrects on one key and not the next pops
         G = G - put_hand(rig, "r", gun_frame(kind, G, f), H["r"], pole_r)
-        miss = put_hand(rig, "l", gun_frame(kind, G, f), H["l"], pole_l)
+        miss = left(rig, "l", gun_frame(kind, G, f), H["l"], pole_l)
         G = G - (f * miss.length * 1.3 if kind == "rifle" else miss)
     put_hand(rig, "r", gun_frame(kind, G, f), H["r"], pole_r)
-    OFF_WEAPON["l"] = put_hand(rig, "l", gun_frame(kind, G, f), H["l"], pole_l).length
+    OFF_WEAPON["l"] = left(rig, "l", gun_frame(kind, G, f), H["l"], pole_l).length
     return G
+
+
+def hinge_roll(rig, side):
+    """Turn the upper arm about its own line (the humerus's roll: the elbow
+    stays put) until the elbow bends about the hinge it has at rest, then
+    aim the forearm again. reach() aims each bone by its least turn, which
+    leaves the forearm rolled off the elbow's hinge: the hand's turn about
+    the forearm (ArmTwist's share, the wrist's skin) then read 20-35 degrees
+    more than the forearm really turns (cradle: 85-95 for a 60-degree roll)."""
+    B = rig.data.bones
+    up, lo, ha = B["upperarm_" + side], B["lowerarm_" + side], B["hand_" + side]
+    h0 = (lo.head_local - up.head_local).cross(ha.head_local - lo.head_local)
+    h0 = up.matrix_local.inverted().to_3x3() @ h0.normalized()
+    S, E, Wr = head_of(rig, "upperarm_" + side), head_of(rig, "lowerarm_" + side), head_of(rig, "hand_" + side)
+    u = (E - S).normalized()
+    want = (E - S).cross(Wr - E)
+    if want.length < 1e-6:
+        return
+    have = pb(rig, "upperarm_" + side).matrix.to_3x3().normalized() @ h0
+    a = (have - u * have.dot(u)).normalized()
+    b = (want - u * want.dot(u)).normalized()
+    rotate_about_head(rig, "upperarm_" + side, Quaternion(u, math.atan2(a.cross(b).dot(u), a.dot(b))))
+    aim(rig, "lowerarm_" + side, Wr - head_of(rig, "lowerarm_" + side))
+    update()
+
+
+def put_cradle(rig, side, W, h, pole):
+    """put_hand() for the rifle's support hand: the elbow hung where the
+    cradle asks least of the wrist and the forearm (cradle_elbow) -- the
+    client's HandIk takes this clip's elbow as its pole -- then the hand
+    turned exactly and the digits as solved. `pole` is unused."""
+    H = W @ h["M"]
+    rest_fingers(rig, side)
+    S = head_of(rig, "upperarm_" + side)
+    l1, l2 = pb(rig, "upperarm_" + side).bone.length, pb(rig, "lowerarm_" + side).bone.length
+    _, e, _ = cradle_elbow(h["geo"], H, S, l1, l2, side)
+    reach(rig, side, H.translation, e - S)
+    hinge_roll(rig, side)
+    cur = pb(rig, "hand_" + side).matrix.to_3x3().normalized()
+    rotate_about_head(rig, "hand_" + side, (H.to_3x3().normalized() @ cur.inverted()).to_quaternion())
+    for n, m in h["basis"].items():
+        pb(rig, n).matrix_basis = m
+    update()
+    return H.translation - head_of(rig, "hand_" + side)
 
 # ---- melee -------------------------------------------------------------------
 # A hand weapon sits in the fist with its blade (haft) out of the THUMB side
@@ -2063,28 +3126,35 @@ def edge_for(blade):
     return e.normalized()
 
 
-def grip_blade(rig, side, want, blade, edge, pole):
+def grip_blade(rig, side, want, blade, edge, pole, solved=None):
     """Close a fist on `want` with the blade along `blade` and the edge along
-    `edge` (world): grip()'s loop, turning the hand by its knuckle row."""
+    `edge` (world): grip()'s loop, turning the hand by its knuckle row. With
+    `solved` (solve_melee: first person) the fingers are that contact hold's,
+    closed on the real hilt, instead of a fixed curl."""
     A, E = Vector(blade).normalized(), Vector(edge).normalized()
+    if solved is not None and side in solved:
+        return grip_solved(rig, side, want, A, E, pole, solved[side])
     want = comfortable(rig, side, want)
     target = Vector(want) - E * 0.07
+    E0 = (Vector(edge) - A * Vector(edge).dot(A)).normalized()
     for _ in range(5):
         rest_fingers(rig, side)
         reach(rig, side, target, pole, toward=E)
-        # The edge leads where the pose says only as far as the wrist goes:
-        # past WRIST_EASE the fist rolls round the haft toward the forearm
-        # (a swing keyed edge-first across the body folded the hand back on
-        # the arm, 120-170 degrees).
-        fore = (head_of(rig, "hand_" + side) - head_of(rig, "lowerarm_" + side)).normalized()
-        easy = fore - A * fore.dot(A)
-        if easy.length > 0.2:
-            E0 = (Vector(edge) - A * Vector(edge).dot(A)).normalized()
-            turn = math.atan2(E0.cross(easy).dot(A), E0.dot(easy))   # about the haft, E0 -> easy
-            for k in range(11):
-                E = Quaternion(A, turn * k / 10) @ E0
-                if E.angle(fore) <= math.radians(WRIST_EASE):
-                    break
+        # The edge leads where the pose says only as far as the arm goes
+        # (pose anatomy pass): the fist turned round the haft to the turn
+        # whose arm asks least of the wrist and the forearm's roll
+        # (best_turn / anat_elbow), the elbow where that puts it. (The old
+        # rule turned it only until the knuckles were within 60 degrees of
+        # the pole's forearm: third-person swings at 84-94 sideways, 95 bent.)
+        a0, k0 = blade_frame(rig, side)
+        D = frame(k0, a0).inverted() @ pb(rig, "hand_" + side).matrix.to_3x3().normalized()
+        turn = best_turn(rig, side, target, lambda r_: frame(Quaternion(A, r_) @ E0, A) @ D)
+        E = Quaternion(A, turn) @ E0
+        Hm = (frame(E, A) @ D).to_4x4()
+        Hm.translation = target
+        e, _, _ = anat_elbow(rig, side, Hm, drop=None)
+        reach(rig, side, target, e - head_of(rig, "upperarm_" + side))
+        hinge_roll(rig, side)
         a0, k0 = blade_frame(rig, side)
         rotate_about_head(rig, "hand_" + side, (frame(E, A) @ frame(k0, a0).inverted()).to_quaternion())
         curl_each(rig, side, (85, 90, 90, 90), 0)
@@ -2095,24 +3165,90 @@ def grip_blade(rig, side, want, blade, edge, pole):
         target += miss
 
 
-def melee1(rig, G, forward, edge=None, pole_r=(0.7, -0.3, -0.6)):
+def weapon_rot(A, E):
+    """The weapon frame's turn, world: +Y along the blade A, +Z the edge E."""
+    Z = (E - A * E.dot(A)).normalized()
+    return Matrix((A.cross(Z), A, Z)).transposed()
+
+
+def grip_solved(rig, side, want, A, E, pole, h):
+    """grip_blade() with a solved hold `h` (first person): the hand turned
+    exactly as the hammer grip holds the weapon (blade A, edge E), the
+    forearm led along the hand's knuckles (a straight wrist), the digits as
+    solved; the palm mount on `want`. Past WRIST_EASE the weapon rolls round
+    its haft toward the forearm, as grip_blade's does."""
+    want = comfortable(rig, side, want)
+    E0 = (E - A * E.dot(A)).normalized()
+    k = h["M"].to_3x3() @ h["geo"].k            # the knuckles, weapon frame
+    roll = 0.0
+    target = None
+    for _ in range(5):
+        if target is None:
+            target = Vector(want) - (weapon_rot(A, E0) @ k).normalized() * 0.07
+        # Pose anatomy pass: the weapon (the fist with it) turned round its
+        # haft to where the arm holds it with the least wrist bend and
+        # forearm roll (anat_elbow), a little cost per degree off the
+        # authored edge; the elbow where that search put it. (The old
+        # rule -- the smallest turn bringing the knuckles within 60 degrees
+        # of whatever forearm the pole gave -- rolled forearms 100-160.)
+        roll = best_turn(rig, side, target, lambda r_: Quaternion(A, r_).to_matrix() @ weapon_rot(A, E0) @ h["M"].to_3x3())
+        Rw = Quaternion(A, roll).to_matrix() @ weapon_rot(A, E0)
+        H = Rw @ h["M"].to_3x3()
+        rest_fingers(rig, side)
+        Hm = H.to_4x4()
+        Hm.translation = target
+        e, _, _ = anat_elbow(rig, side, Hm, drop=None)
+        reach(rig, side, target, e - head_of(rig, "upperarm_" + side))
+        hinge_roll(rig, side)
+        cur = pb(rig, "hand_" + side).matrix.to_3x3().normalized()
+        rotate_about_head(rig, "hand_" + side, (H.normalized() @ cur.inverted()).to_quaternion())
+        for n, m in h["basis"].items():
+            pb(rig, n).matrix_basis = m
+        update()
+        miss = Vector(want) - mount_at(rig, side)
+        if miss.length < 0.002:
+            break
+        target += miss
+
+
+def melee1(rig, G, forward, edge=None, pole_r=(0.7, -0.3, -0.6), solved=None):
     """One hand on the hilt at G, blade along `forward`; the left hand loose
     at the hip, a fist."""
-    grip_blade(rig, "r", G, forward, edge if edge is not None else edge_for(forward), pole_r)
+    grip_blade(rig, "r", G, forward, edge if edge is not None else edge_for(forward), pole_r, solved)
     reach(rig, "l", (-0.24, 0.16, 1.02), (-0.6, -0.2, -0.8), hand_dir=(0.1, 0.5, -0.85))
     curl(rig, "l", CURL * 1.6, thumb=CURL * 0.4)
 
 
-def melee2(rig, G, forward, edge=None, pole_r=(0.7, -0.3, -0.6), pole_l=(-0.7, -0.2, -0.7)):
+def melee2(rig, G, forward, edge=None, pole_r=(0.7, -0.3, -0.6), pole_l=(-0.7, -0.2, -0.7), solved=None):
     """Both fists on the haft: the right at G (nearer the blade), the left
-    MELEE_SPACING down toward the pommel, same blade and edge."""
+    MELEE_SPACING down toward the pommel, same blade and edge. With `solved`
+    (first person) the weapon is where the right fist's contact hold has it
+    and the left hand goes on its `fore` as solved (put_hand, as gun_hold
+    does): the two fists' mounts are not where either hand holds the hilt."""
     A = Vector(forward).normalized()
     E = Vector(edge) if edge is not None else edge_for(A)
     G = Vector(G)
     for _ in range(8):
-        grip_blade(rig, "r", G, A, E, pole_r)
+        grip_blade(rig, "r", G, A, E, pole_r, solved)
+        if solved is not None:
+            W = pb(rig, "hand_r").matrix @ solved["r"]["M"].inverted()
+            F = blade("melee2h").nodes["fore"]
+            # The left fist may turn round the haft (it is round enough):
+            # whichever turn bends its wrist least, a little cost per degree
+            # so an easy hold stays square (a spin's far side folded it 116).
+            # Pose anatomy pass: judged by the arm (anat_cost: wrist and
+            # forearm roll against the human limits), not the bend alone.
+            def bent(deg_):
+                Wt = W @ Matrix.Translation(F) @ Matrix.Rotation(math.radians(deg_), 4, "Y") @ Matrix.Translation(-F)
+                put_hand(rig, "l", Wt, solved["l"], pole_l, drop=None)
+                return anat_cost(*arm_numbers(rig, "l")) + 0.05 * abs(deg_)
+            turn = min(range(-120, 121, 15), key=bent)
+            miss = put_hand(rig, "l", W @ Matrix.Translation(F) @ Matrix.Rotation(math.radians(turn), 4, "Y") @ Matrix.Translation(-F), solved["l"], pole_l, drop=None)
+            OFF_WEAPON["l"] = miss.length
+            G = G - miss
+            continue
         L = mount_at(rig, "r") - A * MELEE_SPACING      # the haft is rigid in the right fist
-        grip_blade(rig, "l", L, A, E, pole_l)
+        grip_blade(rig, "l", L, A, E, pole_l, solved)
         miss = L - mount_at(rig, "l")
         OFF_WEAPON["l"] = miss.length
         G = G - miss                                     # the left cannot get there: bring the haft to it
@@ -2140,15 +3276,11 @@ M1_FP = dict(G=(0.22, 0.50, 1.42), forward=(-0.12, 0.45, 0.88))   # first person
 M1_LOWER = dict(G=(0.24, 0.44, 1.47), forward=(-0.75, 0.60, -0.15))   # point down and across, the fist still in view
 M2_AIM3P = dict(G=(0.04, 0.32, 1.10), forward=(0.30, 0.42, 0.86))       # two-hander held up across the body: blade over the RIGHT shoulder, so the pommel hand sits ahead of the belly, not through it (playtest 2026-10-06: the old left-leaning blade put the left fist at the right hip and the forearm through the torso)
 M2_FP = dict(G=(0.16, 0.50, 1.40), forward=(-0.10, 0.45, 0.88))
-M2_LOWER = dict(G=(0.20, 0.44, 1.45), forward=(-0.75, 0.60, -0.15))   # the blade across the view, low: a wall is in the way
+M2_LOWER = dict(G=(0.18, 0.40, 1.22), forward=(0.10, 0.30, 0.95))   # arms pass 3: forward (-0.05, 0.25, 0.97) -> (0.10, 0.30, 0.95), the left hand was 32-43 radial   # a wall is in the way: the blade upright, the fists dropped to the belt (pose anatomy pass: across the view at (0.20, 0.44, 1.45) bent the right wrist 48-56 toward the little finger, low and forward 47-65)
 
 # Swings: (t, fist, blade, edge). The edge leads the motion. Third person
-# twists the chest with it (TWIST, degrees, negative = turned right).
-SWING1 = [(0.0, *M1_AIM3P.values(), None),
-          (0.30, (0.32, 0.00, 1.55), (0.2, -0.5, 0.84), (0.0, 0.86, 0.5)),
-          (0.55, (0.00, 0.48, 1.25), (-0.75, 0.65, 0.1), (-0.4, -0.45, -0.8)),
-          (0.78, (-0.22, 0.32, 0.95), (-0.55, 0.1, -0.83), (-0.6, -0.6, 0.35)),
-          (1.0, *M1_AIM3P.values(), None)]
+# twists the chest with it. The one-handed third-person swing is UAL's
+# (third_person); the two-hander has no UAL clip and keeps these.
 SWING2 = [(0.0, *M2_AIM3P.values(), None),
           (0.35, (0.30, -0.02, 1.60), (0.35, -0.55, 0.75), (0.1, 0.8, 0.55)),
           (0.60, (0.02, 0.50, 1.15), (-0.55, 0.8, -0.2), (-0.3, 0.0, -0.95)),
@@ -2177,19 +3309,34 @@ FP_SPIN = [(0.0, *M2_FP.values(), None),                     # first person: a w
 # Weapon classes: a clip-name suffix, the hold, its targets and where its
 # magazine is (reload). The client picks the suffix from the weapon's def.
 # A melee class has swings instead of fire/reload/ads.
+def held_rifle(rig_, G, forward):
+    """Third person and seated: the first-person contact hold (gun_hold), so
+    the client's stand-in rifle and its hold empties agree with the clip."""
+    return gun_hold(rig_, "rifle", G, forward)
+
+
+def held_pistol(rig_, G, forward):
+    return gun_hold(rig_, "pistol", G, forward)
+
+
 CLASSES = {
-    "": dict(hold=rifle, aim3p=AIM3P, fp=FP_HOLD, ads=FP_ADS, lower=FP_LOWER,
+    "": dict(hold=held_rifle, aim3p=AIM3P, fp=FP_HOLD, ads=FP_ADS, lower=FP_LOWER,
              fore=(FORE_ALONG, FORE_UP), mag=(0.12, -0.04)),
-    "_pistol": dict(hold=pistol, aim3p=P_AIM3P, fp=P_FP_HOLD, ads=P_FP_ADS, lower=P_FP_LOWER,
+    "_pistol": dict(hold=held_pistol, aim3p=P_AIM3P, fp=P_FP_HOLD, ads=P_FP_ADS, lower=P_FP_LOWER,
                     fore=PISTOL_FORE, mag=(0.0, -0.09)),
     "_melee": dict(hold=melee1, aim3p=M1_AIM3P, fp=M1_FP, ads=M1_FP, lower=M1_LOWER,
-                   melee={"attack": (SWING1, 0.55), "fp_attack": (FP_SWING1, 0.45)}),
+                   melee={"fp_attack": (FP_SWING1, 0.45)}),
     "_melee2h": dict(hold=melee2, aim3p=M2_AIM3P, fp=M2_FP, ads=M2_FP, lower=M2_LOWER,
                      melee={"attack": (SWING2, 0.85), "fp_attack": (FP_SWING2, 0.75),
                             "attack_spin": (SPIN, 1.0), "fp_attack_spin": (FP_SPIN, 0.8)}),
 }
-TWIST = {"attack": 25, "attack_spin": 0}
 FP_GUN = {"": "rifle", "_pistol": "pistol"}   # first-person class -> contact hold (client: _pistol or a long gun)
+FP_MELEE = {"_melee": "melee", "_melee2h": "melee2h"}   # ... and the melee classes' (fingers only: the fist stays where melee1/melee2 put it)
+
+
+def solved_melee(C, sfx):
+    """A melee class's hold with its contact fingers (first person only)."""
+    return lambda rig_, G, forward, edge=None, h=C["hold"], kind=FP_MELEE[sfx]: h(rig_, G, forward, edge, solved=ACTIVE["_holds"][kind])
 
 
 def pose_rest(rig):
@@ -2219,6 +3366,8 @@ def clip(rig, name, seconds, pose_at, keys, loop=True):
         pose_at(t)
         if name.startswith("fp_"):
             audit_fp(rig, name, t)
+        if name.startswith(("fp_", "sit_armed", "sit_drive")):
+            audit_arm(rig, name, t, ("r",) if name.endswith("_melee") else ("r", "l"), swing="attack" in name)
         key(rig, 1 + t * frames)
     if loop:
         pose_rest(rig)
@@ -2256,6 +3405,128 @@ def audit_fp(rig, name, t):
             FP_FAULTS.append(f"{tag}: wrist bent {bend:.0f} deg (max {most})")
 
 
+# ---- the arm anatomy audit (pose anatomy pass, 2026-12-19) --------------------
+# The wrist bend above is one angle; a wrist turns three ways, each with its
+# own range, and the forearm rolls about its own axis on top. A pose can keep
+# the knuckles within 90 degrees of the forearm and still be twisted past
+# anything a forearm does (the playtest's "wrists twisted oddly": 135-170
+# degrees of roll). Measured as the client's HandIk.Measure does:
+#   roll  the palm about the forearm axis from thumb-up (palm toward the
+#         midline, the elbow's hinge as reference), + palm up (supination)
+#   flex  + toward the palm, - extension
+#   dev   + toward the thumb (radial), - toward the little finger (ulnar)
+# both the knuckle line (wrist -> middle knuckle, the third metacarpal)
+# against the forearm, 0 in line. Not from the rest hand: UBC's rest hand is
+# modelled 18 degrees radial, 9 flexed (arm_rest, printed per body). The palm
+# is the knuckle row's normal (MakeHuman's hand bone +Z is ~40 degrees off it).
+# Human limits (the acceptance numbers): roll 70 (85 at most), flex 40 either
+# way, ulnar 30, radial 15. Held poses past them print ARM-POSE; a hold past
+# the hard roll or 15 degrees past a wrist limit fails the build with FP-POSE.
+ROLL_MAX, ROLL_HARD, FLEX_MAX, ULNAR_MAX, RADIAL_MAX = 70, 85, 40, 30, 15
+ARM_SLACK = 15                 # degrees past a wrist limit that fails the build (a held pose)
+ARM_FAULTS = []                # ARM-POSE lines
+ARM_TABLE = {}                 # (clip, side) -> worst (|roll|, flex min, flex max, dev min, dev max)
+
+
+def _anat(S, E, W, k, row, side):
+    f, u = (W - E).normalized(), (E - S).normalized()
+    k = k.normalized()
+    c = k.cross(row).normalized()
+    n = -c if side == "r" else c
+    r = n.cross(k).normalized()
+    if r.dot(row) < 0:
+        r = -r
+    flex = math.degrees(math.atan2(-f.dot(n), f.dot(k)))
+    dev = math.degrees(math.atan2(-f.dot(r), f.dot(k)))
+    m = f.cross(u) if side == "r" else u.cross(f)
+    m = m - f * m.dot(f)
+    aw = -(u - f * u.dot(f))
+    nn = n - f * n.dot(f)
+    if min(m.length, aw.length, nn.length) < 1e-4:
+        return flex, dev, 0.0
+    m, aw, nn = m.normalized(), aw.normalized(), nn.normalized()
+    return flex, dev, math.degrees(math.atan2(nn.dot(aw), nn.dot(m)))
+
+
+def arm_rest(rig, side):
+    """The rest hand's (flex, dev) on its own forearm: the body's neutral."""
+    B = rig.data.bones
+    k = B["middle_01_" + side].head_local - B["hand_" + side].head_local
+    row = B["index_01_" + side].head_local - B["pinky_01_" + side].head_local
+    fl, dv, _ = _anat(B["upperarm_" + side].head_local, B["lowerarm_" + side].head_local, B["hand_" + side].head_local, k, row, side)
+    return fl, dv
+
+
+def arm_numbers(rig, side):
+    """(flex, dev, roll) of the posed arm."""
+    S, E, W = head_of(rig, "upperarm_" + side), head_of(rig, "lowerarm_" + side), head_of(rig, "hand_" + side)
+    k = head_of(rig, "middle_01_" + side) - W
+    row = head_of(rig, "index_01_" + side) - head_of(rig, "pinky_01_" + side)
+    return _anat(S, E, W, k, row, side)
+
+
+def audit_arm(rig, name, t, sides=("r", "l"), swing=False):
+    """Every key of a held clip: the worst per clip and side into ARM_TABLE,
+    a line per pose past the human limits into ARM_FAULTS (and FP-POSE, which
+    fails the build, past the hard roll or ARM_SLACK past a wrist limit,
+    outside reloads and swings)."""
+    for side in sides:
+        fl, dv, rl = arm_numbers(rig, side)
+        w = ARM_TABLE.get((name, side))
+        ARM_TABLE[(name, side)] = (max(abs(rl), w[0]), min(fl, w[1]), max(fl, w[2]), min(dv, w[3]), max(dv, w[4])) if w else (abs(rl), fl, fl, dv, dv)
+        past = []
+        if abs(rl) > ROLL_MAX:
+            past.append(f"roll {rl:.0f}")
+        if abs(fl) > FLEX_MAX:
+            past.append(f"flex {fl:.0f}")
+        if dv < -ULNAR_MAX:
+            past.append(f"ulnar {-dv:.0f}")
+        if dv > RADIAL_MAX:
+            past.append(f"radial {dv:.0f}")
+        if past:
+            tag = f"{ACTIVE['_id']} {name}@{t:.2f} {side}"
+            ARM_FAULTS.append(f"{tag}: " + ", ".join(past))
+            hard = abs(rl) > ROLL_HARD or abs(fl) > FLEX_MAX + ARM_SLACK or dv < -(ULNAR_MAX + ARM_SLACK) or dv > RADIAL_MAX + ARM_SLACK
+            if hard and not swing and "reload" not in name:
+                FP_FAULTS.append(f"{tag}: arm past the human limits ({', '.join(past)})")
+
+
+SWING_LIMITS = (85, 60, 40, 25)   # arms pass 4: a swing's |roll|, |flex|, ulnar, radial (degrees)
+
+
+def clamp_arm(rig, side, lim=SWING_LIMITS):
+    """Turn the hand back inside `lim` on its own forearm (children and a
+    held blade follow): the roll about the forearm, flex about the knuckle
+    row, deviation about the palm normal, each by its excess, whichever way
+    lowers it. Arms pass 4: the third-person two-hander swings rolled the
+    firing forearm 91-138 and bent the wrist 68-83 ulnar; the client seats
+    the blade on this hand, so the swing keeps its path within a few
+    degrees and the support hand IKs to the haft where it now is."""
+    R, F, U, D = lim
+
+    def excess():
+        fl, dv, rl = arm_numbers(rig, side)
+        return (max(0.0, abs(rl) - R), max(0.0, abs(fl) - F), max(0.0, -dv - U) + max(0.0, dv - D))
+
+    for _ in range(4):
+        ex = excess()
+        if sum(ex) < 0.5:
+            break
+        for i, e in enumerate(ex):
+            if e < 0.5:
+                continue
+            W, E = head_of(rig, "hand_" + side), head_of(rig, "lowerarm_" + side)
+            k = head_of(rig, "middle_01_" + side) - W
+            row = (head_of(rig, "index_01_" + side) - head_of(rig, "pinky_01_" + side)).normalized()
+            axis = ((W - E) if i == 0 else row if i == 1 else k.cross(row)).normalized()
+            before = excess()[i]
+            swing(rig, "hand_" + side, axis, e)
+            if excess()[i] >= before:
+                swing(rig, "hand_" + side, axis, -2 * e)
+                if excess()[i] >= before:
+                    swing(rig, "hand_" + side, axis, e)     # neither way helps: leave it
+
+
 def quat_continuity(act):
     """Flip each quaternion key into the previous key's hemisphere: a pose
     past 180 degrees (a spin) decomposes to the opposite sign, and the
@@ -2281,43 +3552,293 @@ def quat_continuity(act):
             fc.update()
 
 
-def gait(rig, t, leg, knee, arm, lean, armed=None):
-    c = math.cos(2 * math.pi * t)
-    swing(rig, "spine_01", (1, 0, 0), lean)
-    swing(rig, "thigh_r", (1, 0, 0), leg * c)
-    swing(rig, "thigh_l", (1, 0, 0), -leg * c)
-    # A knee bends while its leg comes through (behind -> forward).
-    bend_r = max(0.0, math.sin(2 * math.pi * t))
-    bend_l = max(0.0, -math.sin(2 * math.pi * t))
-    swing(rig, "calf_r", (1, 0, 0), -knee * bend_r)
-    swing(rig, "calf_l", (1, 0, 0), -knee * bend_l)
-    if armed:
-        armed[0](rig, **armed[1])
-    else:
-        arms_down(rig)
-        swing(rig, "upperarm_r", (1, 0, 0), -arm * c)
-        swing(rig, "upperarm_l", (1, 0, 0), arm * c)
+# ---- third person: the Universal Animation Library (Phase 27) ---------------------
+# Every third-person clip but the seated ones comes from UAL1/UAL2 (CC0,
+# art/vendor; tools/bpy/ual.py retargets by bone name). The free tier has no
+# long-gun or two-hander clips: those classes hold ONE static upper body
+# (their aim3p hold, below) over UAL legs. Class -> where its upper body
+# comes from while it moves: a UAL clip's first frame, or None for the
+# static hold.
+UAL_ARMED = {"": None, "_pistol": "Pistol_Idle_Loop", "_melee": "Sword_Idle", "_melee2h": None}
+# GDD M1 on-foot speeds. CharacterAnim plays a gait at one rate whatever the
+# body's speed, so each gait's cycle is timed for its feet to keep this pace.
+WALK_SPEED, SPRINT_SPEED = 4.5, 7.5
+GAITS = {"idle": ("Idle_Loop", None), "walk": ("Jog_Fwd_Loop", WALK_SPEED), "sprint": ("Sprint_Loop", SPRINT_SPEED)}
+# The one-handed swing: UAL's quick slash (0.43 s) and SWING_TAIL back to
+# the stance, 0.57 s in all (a sword's interval is 0.6 s; the client
+# restarts the clip on every swing).
+SWING_UAL = "Sword_Regular_A"
+SWING_TAIL = 0.134
+
+
+# ---- downed (Phase 31; arms pass 4, 2026-12-20) -------------------------------
+# The Universal Animation Library has no crawl, prone or get-up-from-prone
+# clip: its lying clips (Death01's end, LayToIdle, Hit_Knockback) are all on
+# the BACK, and Swim_Fwd_Loop is a breaststroke whose hands sweep 1.07 m in
+# half a 1.33 s cycle (1.6 m/s: twice the crawl, they would skate). So the
+# downed set is posed here: prone, propped on the forearms, head up; the
+# crawl is an army crawl whose planted hand slides back at exactly
+# CRAWL_SPEED (the client plays it at speed / CRAWL_SPEED), the legs
+# frog-kicking in turn; `revive` pushes up through UAL's kneel
+# (Fixing_Kneeling) to its idle.
+CRAWL_SPEED = 0.8       # m/s: the server's downed crawl (CharacterAnim.CrawlClipSpeed)
+CRAWL_CYCLE = 1.3       # s: one left + right stroke (each hand slides CRAWL_SPEED * CYCLE / 2 = 0.52 m planted)
+CRAWL_REACH = 0.40      # m: a planted hand lands this far ahead of its shoulder...
+CRAWL_LIFT = 0.07       # ...and is carried forward this high off the ground
+DOWN_HIP = 0.13         # m: the hips' height lying prone
+DOWN_CHEST = 26         # degrees the chest is raised off the ground (on the forearms)
+DOWN_BREATH = 3.0       # s: downed_idle's breathing loop
+REVIVE_SECS = 1.0
+REVIVE_KNEEL = ("Fixing_Kneeling", 0.25)    # UAL clip and time: the kneel half way up
+
+
+def bone_ends(rig, n):
+    update()
+    p = pb(rig, n)
+    return p.matrix.translation.copy(), p.matrix @ Vector((0, p.bone.length, 0))
+
+
+def lie_prone(rig, chest=DOWN_CHEST, roll=0.0, twist=0.0, bob=0.0):
+    """Prone from rest: the body tipped face down about the hips, the hips
+    DOWN_HIP off the ground, the chest raised `chest` degrees, head up to
+    look ahead; legs straight back, toes pointed. `roll` (about the body's
+    long axis) and `twist` (chest against hips) sway it."""
+    pose_rest(rig)
+    swing(rig, "pelvis", (1, 0, 0), -88)
+    if roll:
+        swing(rig, "pelvis", (0, 1, 0), roll)
+    for b, k in (("spine_01", 0.2), ("spine_02", 0.4), ("spine_03", 0.4)):
+        swing(rig, b, (1, 0, 0), chest * k)
+        if twist:
+            swing(rig, b, (0, 1, 0), twist * k)
+    swing(rig, "neck_01", (1, 0, 0), 24)
+    swing(rig, "head", (1, 0, 0), 30)
+    for s in "rl":
+        swing(rig, "calf_" + s, (1, 0, 0), 3)       # shins on the ground, not kicked up
+        swing(rig, "foot_" + s, (1, 0, 0), -70)     # toes pointed back, along the ground
+    h, _ = bone_ends(rig, "pelvis")
+    p = pb(rig, "pelvis")
+    p.matrix = Matrix.Translation((0, 0, DOWN_HIP + bob - h.z)) @ p.matrix
+    update()
+
+
+def frog_leg(rig, side, k):
+    """One leg drawn up and out along the ground (k 0..1), knee bent, as a
+    crawler pushes with it."""
+    if k <= 1e-3:
+        return
+    sx = 1 if side == "r" else -1
+    swing(rig, "thigh_" + side, (0, 0, 1), 38 * k * sx)
+    swing(rig, "calf_" + side, (0, 0, 1), -70 * k * sx)
+    swing(rig, "calf_" + side, (1, 0, 0), -10 * k)
+
+
+def plant_hand(rig, side, at, out=0.25):
+    """The arm reaching a hand to `at` on the ground, elbow down and out, palm down, fingers ahead."""
+    sx = 1 if side == "r" else -1
+    reach(rig, side, at, (sx * out, 0.1, -1.0))
+    aim(rig, "hand_" + side, (-0.15 * sx, 1.0, -0.15))
+    curl(rig, side, CURL * 0.3)
+
+
+def hand_spots(rig):
+    """Each shoulder's ground point under it (x, y), and where its hand rests."""
+    out = {}
+    for s in "rl":
+        S, _ = bone_ends(rig, "upperarm_" + s)
+        out[s] = S
+    return out
+
+
+def downed_clips(rig, rt, lib):
+    """downed_idle, crawl and revive (see CRAWL_SPEED)."""
+    ground = 0.035     # m: a hand's centre on the ground
+
+    def idle_pose(t):
+        lie_prone(rig, chest=DOWN_CHEST + 1.5 * math.sin(2 * math.pi * t), bob=0.004 * math.sin(2 * math.pi * t))
+        S = hand_spots(rig)
+        # Propped on the left forearm, the right hand under the chest (the wound).
+        plant_hand(rig, "l", Vector((S["l"].x + 0.06, S["l"].y + 0.30, ground)))
+        plant_hand(rig, "r", Vector((S["r"].x - 0.12, S["r"].y + 0.12, ground + 0.03)), out=0.6)
+        swing(rig, "head", (0, 0, 1), 6 * math.sin(2 * math.pi * t))
+        return rt.capture()
+
+    n = ual.frames_for(DOWN_BREATH)
+    rt.bake("downed_idle", [idle_pose(i / n) for i in range(n + 1)], True)
+
+    stroke = CRAWL_SPEED * CRAWL_CYCLE / 2
+
+    def crawl_pose(u):
+        # u 0..1 over the cycle; the left hand planted for u < 0.5, the right after.
+        c = math.cos(2 * math.pi * u)
+        lie_prone(rig, chest=DOWN_CHEST - 4, roll=6 * c, twist=-8 * c, bob=0.01 * abs(math.sin(2 * math.pi * u)))
+        S = hand_spots(rig)
+        for s, ph in (("l", 0.0), ("r", 0.5)):
+            v = (u - ph) % 1.0
+            sx = 1 if s == "r" else -1
+            if v < 0.5:          # planted: slides back under the body at CRAWL_SPEED
+                y, z = CRAWL_REACH - stroke * (v / 0.5), ground
+            else:                # carried forward, lifted
+                w = (v - 0.5) / 0.5
+                y = CRAWL_REACH - stroke + stroke * (w * w * (3 - 2 * w))
+                z = ground + CRAWL_LIFT * math.sin(math.pi * w)
+            plant_hand(rig, s, Vector((S[s].x + 0.04 * sx, S[s].y + y, z)))
+        # The leg on the side of the hand that is reaching pushes (draws up while it reaches).
+        frog_leg(rig, "l", max(0.0, math.sin(2 * math.pi * (u - 0.5))))
+        frog_leg(rig, "r", max(0.0, math.sin(2 * math.pi * u)))
+        return rt.capture()
+
+    n = ual.frames_for(CRAWL_CYCLE)
+    frames = [crawl_pose(i / n) for i in range(n + 1)]
+    rt.bake("crawl", frames, True)
+    # The planted hand's slide measured on the baked frames (it must keep pace).
+    W = [rt.fk(B) for B in frames]
+    sl = [(W[i]["hand_l"].translation.y - W[i + 1]["hand_l"].translation.y) * ual.FPS for i in range(n // 2 - 2)]
+    print(f"downed {ACTIVE['_id']}: crawl {CRAWL_CYCLE} s, planted hand slides {sum(sl) / len(sl):.2f} m/s "
+          f"(want {CRAWL_SPEED}), lowest hand {min(min(w['hand_l'].translation.z, w['hand_r'].translation.z) for w in W):.3f} m")
+
+    # Revive: prone -> UAL's kneel -> UAL's idle, each leg of it eased.
+    lie_prone(rig)
+    S = hand_spots(rig)
+    for s in "rl":
+        sx = 1 if s == "r" else -1
+        plant_hand(rig, s, Vector((S[s].x + 0.04 * sx, S[s].y + 0.10, ground)))
+    a = rt.capture()
+    b = rt.frame(lib.sample(*REVIVE_KNEEL))
+    c = rt.frame(lib.sample("Idle_Loop", 0.0))
+    n = ual.frames_for(REVIVE_SECS)
+    frames = []
+    for i in range(n + 1):
+        t = i / n
+        if t < 0.5:
+            w = t / 0.5
+            frames.append(ual.blend(a, b, w * w * (3 - 2 * w)))
+        else:
+            w = (t - 0.5) / 0.5
+            frames.append(ual.blend(b, c, w * w * (3 - 2 * w)))
+    rt.bake("revive", frames, False)
+    pose_rest(rig)
+
+
+def third_person(rig):
+    lib = ual.Library()
+    try:
+        rt = ual.Retarget(lib, rig)
+        print(f"ual: {ACTIVE['_id']} leg ratio {rt.k:.3f}")
+
+        seconds = {}
+
+        def src_times(clip, speed=None):
+            """Source times, one per output frame. A gait is re-timed so its
+            planted foot slides back at `speed` (measured on this body)."""
+            L = lib.length(clip)
+            if speed and clip not in seconds:
+                n = ual.frames_for(L)
+                natural = rt.stance_speed([rt.frame(lib.sample(clip, L * i / n)) for i in range(n + 1)])
+                seconds[clip] = L * natural / speed
+                print(f"ual: {ACTIVE['_id']} {clip} feet at {natural:.2f} m/s -> {seconds[clip]:.3f} s a cycle for {speed} m/s")
+            n = ual.frames_for(seconds[clip] if speed else L)
+            return [L * i / n for i in range(n + 1)]
+
+        def bake(name, clip, upper=None, speed=None, loop=True, flinch=False):
+            """upper: a basis pose, or t (0..1) -> one, for spine_01 and above."""
+            ts = src_times(clip, speed)
+            settled = lib.sample(clip, lib.length(clip))     # a flinch is measured from where it settles
+            frames = []
+            for i, t in enumerate(ts):
+                up = upper(i / (len(ts) - 1)) if callable(upper) else upper
+                frames.append(rt.frame(lib.sample(clip, t), up, flinch, settled))
+            rt.bake(name, frames, loop)
+
+        def static(pose, audit=None, swing=False):
+            pose_rest(rig)
+            OFF_WEAPON.clear()
+            pose()
+            if audit:
+                audit_arm(rig, audit[0], audit[1], audit[2], swing)
+            out = rt.capture()
+            pose_rest(rig)
+            return out
+
+        for name, (clip, speed) in GAITS.items():
+            bake(name, clip, speed=speed)
+        bake("hit", "Hit_Chest", loop=False)
+        bake("die", "Death01", loop=False)
+        downed_clips(rig, rt, lib)
+
+        for sfx, C in CLASSES.items():
+            src = UAL_ARMED[sfx]
+            if src:
+                upper = rt.frame(lib.sample(src, 0.0))
+                bake("idle_armed" + sfx, src)
+            else:
+                upper = static(lambda C=C: C["hold"](rig, **C["aim3p"]), ("tp idle_armed" + sfx, 0.0, ("r", "l")))
+                bake("idle_armed" + sfx, "Idle_Loop", upper)
+            bake("walk_armed" + sfx, "Jog_Fwd_Loop", upper, speed=WALK_SPEED)
+            bake("sprint_armed" + sfx, "Sprint_Loop", upper, speed=SPRINT_SPEED)
+            bake("hit_armed" + sfx, "Hit_Chest", upper, loop=False, flinch=True)
+
+        # The one-handed swing: UAL's slash for the arms and chest over the
+        # sword stance's legs (the slash lunges a metre forward and the server
+        # does not move the body), eased in from and back out to the stance.
+        stance = rt.frame(lib.sample("Sword_Idle", 0.0))
+        slash, ease_in = SWING_UAL, 0.1
+        L = lib.length(slash)
+        n = ual.frames_for(L)
+        frames = []
+        for i in range(n + 1):
+            t = L * i / n
+            up = ual.blend(stance, rt.frame(lib.sample(slash, t)), min(1.0, t / ease_in))
+            frames.append(rt.frame(lib.sample("Sword_Idle", t), up))
+        end, m = up, ual.frames_for(SWING_TAIL)
+        for i in range(1, m + 1):
+            t = L + SWING_TAIL * i / m
+            frames.append(rt.frame(lib.sample("Sword_Idle", t), ual.blend(end, stance, i / m)))
+        rt.bake("attack_melee", frames, False)
+
+        # Two-handed swings: no UAL clip. The solver's swing (keyed(), the
+        # arms on the haft by melee2) over UAL's idle legs; the chest turns
+        # with the blade, a spin turns the whole body once round.
+        C = CLASSES["_melee2h"]
+        for name, (keys, secs) in C["melee"].items():
+            if name.startswith("fp_"):
+                continue
+            spin = name.endswith("spin")
+
+            def swing_at(t, keys=keys, spin=spin):
+                G, A, E = keyed(keys, t)
+                if not spin:
+                    tw = 25 * math.sin(math.pi * t) * (1 if t > 0.4 else -0.8)
+                    swing(rig, "spine_02", (0, 0, 1), tw * 0.5)
+                    swing(rig, "spine_03", (0, 0, 1), tw * 0.5)
+                else:
+                    k = max(0.0, min(1.0, (t - 0.15) / 0.7))
+                    swing(rig, "Root", (0, 0, 1), -360 * k * k * (3 - 2 * k))
+                C["hold"](rig, G, A, E)
+                for side_ in ("r", "l"):
+                    clamp_arm(rig, side_)
+            n = ual.frames_for(secs)
+            frames = []
+            for i in range(n + 1):
+                up = static(lambda t=i / n, f=swing_at: f(t), ("tp " + name + "_melee2h", i / n, ("r", "l")), swing=True)
+                turn = up["Root"][0].copy()          # the spin: the legs turn with it
+                up["Root"] = [Quaternion(), Vector()]
+                B = rt.frame(lib.sample("Idle_Loop", secs * i / n), up)
+                B["Root"][0] = turn
+                frames.append(B)
+            rt.bake(name + "_melee2h", frames, False)
+    finally:
+        lib.close()
+    rig.animation_data.action = None
 
 
 def clips(rig):
+    """The clips human.py still poses itself: seated and first person."""
     bpy.context.scene.render.fps = 30
     Q = (0.0, 0.25, 0.5, 0.75)
 
     def breathe(t):
         swing(rig, "spine_03", (1, 0, 0), 1.2 * math.sin(2 * math.pi * t))
-
-    clip(rig, "idle", 3.0, lambda t: (arms_down(rig), breathe(t)), Q)
-    clip(rig, "walk", 0.70, lambda t: gait(rig, t, 26, 40, 18, 3), Q)
-    clip(rig, "sprint", 0.50, lambda t: gait(rig, t, 42, 65, 35, 10), Q)
-    for sfx, C in CLASSES.items():
-        hold3 = (C["hold"], C["aim3p"])
-        clip(rig, "idle_armed" + sfx, 3.0, lambda t, h=hold3: (breathe(t), h[0](rig, **h[1])), Q)
-        clip(rig, "walk_armed" + sfx, 0.70, lambda t, h=hold3: gait(rig, t, 26, 40, 0, 3, armed=h), Q)
-        clip(rig, "sprint_armed" + sfx, 0.50, lambda t, h=hold3: gait(rig, t, 42, 65, 0, 10, armed=h), Q)
-
-    def ease(a, b, t):
-        x = max(0.0, min(1.0, (t - a) / (b - a)))
-        return x * x * (3 - 2 * x)
 
     def drop(dz):
         """Lower the whole body (Root) by dz metres."""
@@ -2325,42 +3846,6 @@ def clips(rig):
         update()
         p.matrix = Matrix.Translation((0, 0, -dz)) @ p.matrix
         update()
-
-    # Hit: a short flinch -- the chest snaps back and twists, the head
-    # follows late. Unarmed and holding a rifle (arms stay on the gun).
-    def flinch(t, armed, C=CLASSES[""]):
-        k = math.sin(math.pi * min(1.0, t * 1.4)) * (1.0 - 0.4 * t)
-        if armed:
-            C["hold"](rig, **C["aim3p"])
-        else:
-            arms_down(rig)
-        swing(rig, "spine_02", (1, 0, 0), 16 * k)
-        swing(rig, "spine_03", (0, 0, 1), 11 * k)
-        swing(rig, "head", (1, 0, 0), 20 * ease(0.1, 0.5, t) * (1 - ease(0.6, 1.0, t)))
-        swing(rig, "calf_r", (1, 0, 0), -10 * k)
-        swing(rig, "calf_l", (1, 0, 0), -10 * k)
-    clip(rig, "hit", 0.35, lambda t: flinch(t, False), (0.0, 0.25, 0.5, 0.75, 1.0), loop=False)
-    for sfx, C in CLASSES.items():
-        clip(rig, "hit_armed" + sfx, 0.35, lambda t, C=C: flinch(t, True, C), (0.0, 0.25, 0.5, 0.75, 1.0), loop=False)
-
-    # Death: the knees go, the body drops onto them, then topples back and
-    # to one side, arms falling loose -- not a stiff plank pivoting at the feet.
-    def die(t):
-        k1 = ease(0.0, 0.38, t)                 # knees buckle
-        k2 = ease(0.30, 1.0, t)                 # topple
-        arms_down(rig)
-        swing(rig, "thigh_r", (1, 0, 0), 55 * k1)
-        swing(rig, "thigh_l", (1, 0, 0), 48 * k1)
-        swing(rig, "calf_r", (1, 0, 0), -95 * k1)
-        swing(rig, "calf_l", (1, 0, 0), -85 * k1)
-        swing(rig, "spine_01", (1, 0, 0), -18 * k1 + 10 * k2)
-        swing(rig, "head", (1, 0, 0), -20 * k1 + 25 * k2)
-        swing(rig, "upperarm_r", (0, 1, 0), 55 * k2)
-        swing(rig, "upperarm_l", (0, 1, 0), -40 * k2)
-        drop(0.42 * k1 * (1.0 - k2))            # down onto the knees, back up as it tips over
-        swing(rig, "Root", (1, 0, 0), 78 * k2)       # positive tips the body backward
-        swing(rig, "Root", (0, 1, 0), 18 * k2)
-    clip(rig, "die", 1.1, die, (0.0, 0.15, 0.3, 0.45, 0.6, 0.8, 1.0), loop=False)
 
     # Seated (playtest 2026-10-02: drivers stood on the roof, then vanished).
     # Thighs level, shins down, the whole body dropped SIT_DROP so the eye
@@ -2389,29 +3874,47 @@ def clips(rig):
         breathe(t)
         for side, sx in (("r", 1), ("l", -1)):
             rim = (sx * WHEEL_R, WHEEL_AHEAD, eye_seated - WHEEL_BELOW)
-            grip(rig, side, rim, (0.0, 0.35, 0.94), (-sx, 0.0, 0.0), (sx * 0.7, -0.1, -0.7),
-                 fingers=(70, 75, 75, 75), thumb=30)
+            # A fist round the rim at 9 and 3, the wrist straight: the
+            # knuckles carry on from the forearm, the palm toward the hub,
+            # thumb up (pose anatomy pass: knuckles up the rim bent both
+            # wrists 50 degrees back and 51-65 toward the thumb).
+            fwd = Vector((0.0, 1.0, 0.0))
+            for _ in range(2):
+                grip(rig, side, rim, fwd, (-sx, 0.0, 0.0), (sx * 0.7, -0.1, -0.7),
+                     fingers=(70, 75, 75, 75), thumb=30)
+                fwd = (head_of(rig, "hand_" + side) - head_of(rig, "lowerarm_" + side)).normalized()
     clip(rig, "sit_drive", 2.0, on_wheel, Q)
     for sfx, C in CLASSES.items():
         a3 = C["aim3p"]
-        held = dict(G=(a3["G"][0], a3["G"][1], a3["G"][2] - SIT_DROP), forward=a3["forward"])
+        sg = ACTIVE.get("holds", {}).get(sfx + "_sit_G") or (tuple(float(x_) for x_ in os.environ["SA_SIT_G" + sfx].split(",")) if os.environ.get("SA_SIT_G" + sfx) else None)
+        held = dict(G=sg or (a3["G"][0], a3["G"][1], a3["G"][2] - SIT_DROP), forward=a3["forward"])
         clip(rig, "sit_armed" + sfx, 2.0, lambda t, C=C, h=held: (seat_legs(), breathe(t), C["hold"](rig, **h)), Q)
 
     # First person: only the arms are ever seen, but every bone is keyed so a
     # clip fully overrides the one before it. One set per weapon class.
     for sfx, C in CLASSES.items():
         hold, fp = C["hold"], C["fp"]
+        if (sfx + "_fp_G") in ACTIVE.get("holds", {}):   # arms pass 3: a body's own first-person grip point (npc.grunt's pistol)
+            fp = dict(fp, G=ACTIVE["holds"][sfx + "_fp_G"])
+        if os.environ.get("SA_FP_G" + sfx):
+            fp = dict(fp, G=tuple(float(x_) for x_ in os.environ["SA_FP_G" + sfx].split(",")))
         if sfx in FP_GUN:   # a gun: the contact hold (gun_hold), its grip at G
             hold = lambda rig_, G, forward, kind=FP_GUN[sfx]: gun_hold(rig_, kind, G, forward)
+        elif sfx in FP_MELEE:
+            hold = solved_melee(C, sfx)
 
         def held(t, bob=0.0, amp=0.0, hold=hold, fp=fp):
             G = Vector(fp["G"]) + Vector((amp * math.sin(2 * math.pi * t), 0, bob * math.sin(4 * math.pi * t)))
             hold(rig, G, fp["forward"])
         clip(rig, "fp_idle" + sfx, 3.0, lambda t, h=held: h(t, bob=0.004), Q)
         clip(rig, "fp_walk" + sfx, 0.70, lambda t, h=held: h(t, bob=0.008, amp=0.010), Q)
-        clip(rig, "fp_sprint" + sfx, 0.50, lambda t, h=held: h(t, bob=0.014, amp=0.020), Q)
+        clip(rig, "fp_sprint" + sfx, 0.50, lambda t, h=held: h(t, bob=0.010, amp=0.012), Q)   # arms pass 3: 0.014 / 0.020 (the client sprints by code; this only keys the base pose)
         clip(rig, "fp_ads" + sfx, 1.0, lambda t, C=C, hold=hold: hold(rig, **C["ads"]), (0.0,))
-        clip(rig, "fp_lower" + sfx, 1.0, lambda t, C=C, hold=hold: hold(rig, **C["lower"]), (0.0,))
+        low = dict(C["lower"], **ACTIVE.get("holds", {}).get(sfx + "_lower", {}))   # arms pass 3: a body's own lowered pose
+        if os.environ.get("SA_LOWER" + sfx):
+            v_ = [float(x_) for x_ in os.environ["SA_LOWER" + sfx].split(",")]
+            low = dict(G=tuple(v_[:3]), forward=tuple(v_[3:]))
+        clip(rig, "fp_lower" + sfx, 1.0, lambda t, low=low, hold=hold: hold(rig, **low), (0.0,))
 
         if "melee" in C:
             continue
@@ -2429,8 +3932,8 @@ def clips(rig):
             # was two seconds of nothing). The left hand goes to the
             # magazine, works it, and comes back.
             k = math.sin(math.pi * min(1.0, max(0.0, (t - 0.1) / 0.8)))
-            G = Vector(C["fp"]["G"]) + Vector((-0.03, 0.02, 0.05)) * k
-            f = (Vector(C["fp"]["forward"]).normalized() + Vector((-0.30, 0, 0.45)) * k).normalized()
+            G = Vector(fp["G"]) + Vector((-0.03, 0.02, 0.05)) * k
+            f = (Vector(fp["forward"]).normalized() + Vector((-0.30, 0, 0.45)) * k).normalized()
             at = hold(rig, G, f)                      # where the grip ended up
             if k > 0:
                 up = (Vector((0, 0, 1)) - f * f.z).normalized()
@@ -2440,23 +3943,16 @@ def clips(rig):
                      (-0.7, 0.2, -0.7), fingers=(45, 50, 50, 50), thumb=30)
         clip(rig, "fp_reload" + sfx, 2.0, reload, (0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0), loop=False)
 
-    # Melee swings. Third person twists the chest with the blade (a spin
-    # turns the whole body round once); first person only moves the arms.
+    # First-person melee swings: only the arms move (third person's are in
+    # third_person).
     for sfx, C in CLASSES.items():
         for name, (keys, secs) in C.get("melee", {}).items():
-            fp = name.startswith("fp_")
+            if not name.startswith("fp_"):
+                continue
             spin = name.endswith("spin")
 
-            def swing_at(t, keys=keys, hold=C["hold"], fp=fp, spin=spin):
-                G, A, E = keyed(keys, t)
-                if not fp and not spin:
-                    tw = 25 * math.sin(math.pi * t) * (1 if t > 0.4 else -0.8)
-                    swing(rig, "spine_02", (0, 0, 1), tw * 0.5)
-                    swing(rig, "spine_03", (0, 0, 1), tw * 0.5)
-                if spin and not fp:
-                    k = max(0.0, min(1.0, (t - 0.15) / 0.7))
-                    swing(rig, "Root", (0, 0, 1), -360 * k * k * (3 - 2 * k))
-                hold(rig, G, A, E)
+            def swing_at(t, keys=keys, hold=solved_melee(C, sfx)):
+                hold(rig, *keyed(keys, t))
             n = 16 if spin else 10
             clip(rig, name + sfx, secs, swing_at, tuple(i / n for i in range(n + 1)), loop=False)
             quat_continuity(bpy.data.actions[name + sfx])
@@ -2565,8 +4061,18 @@ def build():
         mount("hand." + side, rig, "hand_" + side, palm(parts, side) + palm_n * (0.025 if side == "r" else 0.03))
     # First-person gun holds, by contact (Phase 27), and their hold.* empties.
     ACTIVE["_holds"] = {kind: solve_hold(rig, parts, kind) for kind in GUN_ASSET}
+    ACTIVE["_holds"].update({kind: solve_melee(rig, parts, kind) for kind in MELEE_ASSET})
     hold_empties(rig, ACTIVE["_holds"])
     clips(rig)
+    third_person(rig)
+    # Twist bones last: appended after the 53, so no clip keys them and no
+    # pose above saw them; the weights move onto them by position.
+    twist.add_bones(rig)
+    if ACTIVE.get("lod"):   # the head-weighted decimation left the forearm no loops for them to turn
+        print(f"twist rings {ACTIVE['_id']}: +{twist.add_rings(parts['arms'], rig)} tris")
+    print(f"twist cuff {ACTIVE['_id']}: {twist.clean_cuff(parts['arms'], rig)} tris")
+    for n, o in parts.items():
+        print(f"twist {ACTIVE['_id']} {n}: {twist.reweight(o, rig)} influences {sorted(twist.influences(o).items())}")
     return rig, parts
 
 
@@ -2596,10 +4102,16 @@ def main():
         ACTIVE.update(VARIANTS[asset_id])
         ACTIVE["_id"] = asset_id
         rig, parts = build()
+        print(f"ARM {asset_id} rest hand (flex, dev): r {arm_rest(rig, 'r')[0]:.0f}/{arm_rest(rig, 'r')[1]:.0f} l {arm_rest(rig, 'l')[0]:.0f}/{arm_rest(rig, 'l')[1]:.0f}")
+        for (name, side), (r_, f0, f1, d0, d1) in sorted(ARM_TABLE.items()):
+            print(f"ARM {asset_id} {name:28} {side}: |roll| {r_:4.0f}  flex {f0:4.0f}..{f1:<4.0f} dev {d0:4.0f}..{d1:<4.0f}")
+        ARM_TABLE.clear()
         tris = {n: sum(len(p.vertices) - 2 for p in o.data.polygons) for n, o in parts.items()}
         out = os.path.join(ART, "build", asset_id + ".raw.glb")
         export(out)
         print("wrote", out, tris, "total", sum(tris.values()))
+    for f in ARM_FAULTS:
+        print("ARM-POSE", f)
     for f in FP_FAULTS:
         print("FP-POSE", f)
     if FP_FAULTS:

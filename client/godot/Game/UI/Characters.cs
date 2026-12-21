@@ -563,8 +563,8 @@ namespace SpaceAdventure.Game.UI
             // HAIR: ◀  LONG  ▶ -- the toggles' buttons, the style between them.
             create.AddChild(FieldLabel("HAIR"));
             var hairs = Styles.Row(10);
-            Button prev = Toggle("◀", () => onHairPrev?.Invoke());
-            Button next = Toggle("▶", () => onHairNext?.Invoke());
+            Button prev = Toggle("‹", () => onHairPrev?.Invoke());
+            Button next = Toggle("›", () => onHairNext?.Invoke());
             prev.CustomMinimumSize = next.CustomMinimumSize = new Vector2(72, 56);
             Face(prev, false);
             Face(next, false);
@@ -791,8 +791,8 @@ namespace SpaceAdventure.Game.UI
             head.AddChild(Styles.Grow(name));
             col.AddChild(head);
             var row = Styles.Row(10);
-            Button prev = Toggle("◀", () => onPrev?.Invoke());
-            Button next = Toggle("▶", () => onNext?.Invoke());
+            Button prev = Toggle("‹", () => onPrev?.Invoke());
+            Button next = Toggle("›", () => onNext?.Invoke());
             prev.CustomMinimumSize = next.CustomMinimumSize = new Vector2(72, 56);
             Face(prev, false);
             Face(next, false);

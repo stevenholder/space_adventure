@@ -268,12 +268,14 @@ def build_for(body_id, sources, src_of):
     if body_id:
         v = human.VARIANTS[body_id]
         human.ACTIVE.update({k: v[k] for k in ("macro", "targets", "eye", "ubc") if k in v})
+        human.ACTIVE["_id"] = body_id    # normalise_ubc_skin names its texture by it
     # The rig (and, for the base build, the surface) from human.py; the
     # surface for a shipped body from its finished glb: the head the hair
     # will actually sit on, after decimation and the import's simplify
     # (fitting to the raw head left the crown poking through in places).
     h, rig, eyes = human.make_human(decimate=not body_id)
     h.data.update()
+    human.twist.add_bones(rig)      # the bodies' bone list and order (a worn piece's skeleton repeats the body's IK by index)
     shipped = shipped_body(body_id)
     db, dpts = body_surface(shipped or h, eyes)
     dst = (db, eyes, dpts)

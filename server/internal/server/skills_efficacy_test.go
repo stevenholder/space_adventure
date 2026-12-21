@@ -76,10 +76,7 @@ func TestEfficacyAndSynergyMath(t *testing.T) {
 
 func TestUnlockGateOnPurchase(t *testing.T) {
 	npc := defs.NPC{Kind: "shop"}
-	npc.Stock = append(npc.Stock, struct {
-		Item  string `json:"item"`
-		Price int64  `json:"price"`
-	}{Item: "widget", Price: 10})
+	npc.Stock = append(npc.Stock, defs.StockRow{Item: "widget", Price: 10})
 	p := &store.Player{Credits: 100}
 	w := testWorld(p, npc, 1)
 	w.Reg.Unlocks = []defs.UnlockRequirement{{Item: "widget", Skill: "marksmanship", Level: 5}}

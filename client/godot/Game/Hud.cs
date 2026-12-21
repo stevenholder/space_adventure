@@ -53,7 +53,7 @@ namespace SpaceAdventure.Game
                     break;
                 case EventId.Equipped:
                 {
-                    string item = WireReader.Utf8.GetString(ev.Data);
+                    string item = Boot.SkinnedId(WireReader.Utf8.GetString(ev.Data));
                     Log($"{ev.EntityId} equipped {(item.Length == 0 ? "nothing" : item)}");
                     break;
                 }

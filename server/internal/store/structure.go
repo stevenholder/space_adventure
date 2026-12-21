@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 )
@@ -20,7 +19,12 @@ type Structure struct {
 	Pos       [3]float64
 	Yaw       float64
 	PlacedMs  int64
-	Stacks    []Stack
+	Stacks    Stacks
+	// Planet (Phase 29) the structure stands on; "" saves as DefaultPlanet.
+	Planet string
+	// Machine (Phase 33, migration 010) is a production machine's state as
+	// the server's JSON ("" for anything else); the store does not read it.
+	Machine string
 }
 
 // Clone is st with its stacks copied, for a write that leaves the lock.
@@ -29,7 +33,7 @@ func (st Structure) Clone() Structure {
 	return st
 }
 
-const structureColumns = `id, owner, owner_name, item, x, y, z, yaw, placed_ms, stacks`
+const structureColumns = `id, owner, owner_name, item, x, y, z, yaw, placed_ms, stacks, planet, machine`
 
 // ListStructures returns every placed structure, oldest first (the server
 // loads them all at boot).
@@ -44,12 +48,13 @@ func (s *Store) ListStructures(ctx context.Context) ([]Structure, error) {
 		var st Structure
 		var stacks string
 		if err := rows.Scan(&st.ID, &st.Owner, &st.OwnerName, &st.Item,
-			&st.Pos[0], &st.Pos[1], &st.Pos[2], &st.Yaw, &st.PlacedMs, &stacks); err != nil {
+			&st.Pos[0], &st.Pos[1], &st.Pos[2], &st.Yaw, &st.PlacedMs, &stacks, &st.Planet, &st.Machine); err != nil {
 			return nil, fmt.Errorf("store: scanning structure: %w", err)
 		}
 		// Unreadable contents are corrupt, not empty: refusing the boot beats
 		// loading an empty chest the next change would save over the real one.
-		if err := json.Unmarshal([]byte(stacks), &st.Stacks); err != nil {
+		var err error
+		if st.Stacks, err = DecodeStacks([]byte(stacks)); err != nil {
 			return nil, fmt.Errorf("store: structure %q has unreadable stacks: %w", st.ID, err)
 		}
 		if st.Stacks == nil {
@@ -66,22 +71,22 @@ func (s *Store) ListStructures(ctx context.Context) ([]Structure, error) {
 // PutStructure inserts or updates the row for st.ID (one ON CONFLICT
 // statement, both engines, as PutPlayer).
 func (s *Store) PutStructure(ctx context.Context, st *Structure) error {
-	stacks := st.Stacks
-	if stacks == nil {
-		stacks = []Stack{}
-	}
-	raw, err := json.Marshal(stacks)
+	raw, err := EncodeStacks(st.Stacks)
 	if err != nil {
 		return fmt.Errorf("store: encoding stacks: %w", err)
 	}
+	planet := st.Planet
+	if planet == "" {
+		planet = DefaultPlanet
+	}
 	_, err = s.DB.ExecContext(ctx,
 		`INSERT INTO structure (`+structureColumns+`)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		 ON CONFLICT (id) DO UPDATE SET
 		   owner = $2, owner_name = $3, item = $4, x = $5, y = $6, z = $7,
-		   yaw = $8, placed_ms = $9, stacks = $10`,
+		   yaw = $8, placed_ms = $9, stacks = $10, planet = $11, machine = $12`,
 		st.ID, st.Owner, st.OwnerName, st.Item, st.Pos[0], st.Pos[1], st.Pos[2],
-		st.Yaw, st.PlacedMs, string(raw))
+		st.Yaw, st.PlacedMs, string(raw), planet, st.Machine)
 	if err != nil {
 		return fmt.Errorf("store: upserting structure: %w", err)
 	}

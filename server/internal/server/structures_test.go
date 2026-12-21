@@ -242,16 +242,17 @@ func TestPlaceStructure(t *testing.T) {
 		t.Fatalf("on a slope: %s", r)
 	}
 
-	// The cap: five placed (four more injected) refuses the sixth.
+	// The cap: twenty placed (nineteen more injected; Phase 33 raised it
+	// from five) refuses the twenty-first.
 	s.mu.Lock()
-	for i := 0; i < 4; i++ {
+	for i := 0; i < structureCap-1; i++ {
 		s.world.Add(s.newStructureEnt("structure.bench", ground(s, sim.Vec{0, 0, 1}),
 			&structureState{Key: fmt.Sprintf("cap%d", i), Owner: kade, OwnerName: "Kade"}))
 	}
 	s.mu.Unlock()
 	standAt(s, c, pos, f, sim.Vec{})
 	if r := refusal(t, a.cmd(t, 6, protocol.OpPlace, `{"item":"structure.chest"}`)); r != "too_many" {
-		t.Fatalf("a sixth: %s", r)
+		t.Fatalf("past the cap: %s", r)
 	}
 }
 

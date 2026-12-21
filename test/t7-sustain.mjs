@@ -49,7 +49,7 @@ import {
 import fs from 'node:fs'
 
 const HOST = '127.0.0.1'
-const PORT = 18080
+const PORT = Number(process.env.SA_PORT ?? 18080)
 const TICK_MS = 50
 const SEED_NS = null // deterministic by construction
 

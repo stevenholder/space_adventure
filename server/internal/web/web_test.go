@@ -74,7 +74,7 @@ func newTestSiteH(t *testing.T) (*httptest.Server, *store.Store, *Handler) {
 		NewPlayer: func(token, name string) store.Player {
 			return store.Player{Token: token, Name: name, Credits: 1000,
 				Inventory: []store.Stack{{Item: "ammo.cell", Qty: 120}},
-				Equipped:  map[string]string{}}
+				Equipped:  map[string]store.Stack{}}
 		},
 		Online: func() int { return 3 },
 	}
@@ -443,7 +443,7 @@ func TestGameLoginAndCharacters(t *testing.T) {
 		t.Fatalf("cross-account KADE = %d", r.StatusCode)
 	}
 	// A guest's name never collides.
-	guest := store.Player{Token: "guest-1", Name: "Wanderer", Equipped: map[string]string{}}
+	guest := store.Player{Token: "guest-1", Name: "Wanderer", Equipped: map[string]store.Stack{}}
 	if err := st.PutPlayer(context.Background(), &guest); err != nil {
 		t.Fatal(err)
 	}

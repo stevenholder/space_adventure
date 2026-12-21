@@ -29,7 +29,7 @@ func handleUse(w cmdWorld, item string, reply func(uint8, []byte) protocol.CmdRe
 	} else {
 		worn := false
 		for _, held := range w.Player.Equipped {
-			if held == item {
+			if held.Item == item {
 				worn = true
 			}
 		}

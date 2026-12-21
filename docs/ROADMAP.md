@@ -2482,6 +2482,301 @@ alone.
   UAL clips with the support hand on the weapon.
 - **C215 Nothing else moved.** Sweep green; no server or wire change.
 
+# Phase 28 — gunplay (drafted 2026-12-19)
+
+User, 2026-12-19: "keep working until the fps combat is smooth and
+comparable with PlanetSide 2's combat". Phase 27 makes the hands and the
+weapon move right; this phase makes shooting itself play right. Measured
+against that reference, four things were missing: the cone never bloomed
+(`fireLocked` always passed `spread_base`), aiming changed nothing but the
+picture (no tighter cone, no slower walk, the server never knew), there
+were no headshots, and recoil moved the arms and never the aim.
+
+**Decisions (main thread, defaults taken; the user's eyes overrule any
+number).** Hitscan stays. Recoil is the client's: it turns the view, and
+the view is what `fire` sends, so the server needs no recoil rule. The
+cone, the aimed walk and headshots are the server's. GDD "the camera
+never kicks" is superseded.
+
+### Rules
+
+- **Aim bit** `ActionAim 0x0008` in `action_mask`. Aimed: walk at
+  `0.5 x walk_speed`, sprint ignored (both sims, conformance-proven).
+- **Cone of fire.** `spread_*` are hip values. Cone for a shot =
+  `clamp(base + bloom, base, max) x stance`; then `bloom += per_shot`;
+  bloom decays at `spread_decay` only after `1.25 x fire_interval`
+  without a shot. Stance: aiming x `spread_ads`, moving x 1.5, airborne
+  x 2.0.
+- **Headshots.** Entity def `headshots`; top 0.30 m of the hitbox pays
+  `headshot_mult` (2.0). `hit` carries a headshot flag.
+- **Recoil (client).** Per weapon `recoil_v`, `recoil_h`, `recoil_first`,
+  `recoil_recover`, `recoil_ads`: each shot turns the view up and a
+  little sideways over ~50 ms; when firing stops the view settles back by
+  what the player did not already pull down.
+- **Sprint and guns.** Firing or aiming ends the sprint; sprinting lowers
+  the gun (Phase 27 sprint pose).
+- **Feedback.** The hip crosshair opens with the predicted cone and hides
+  aimed; headshot marker and sound.
+
+### Task list
+
+| # | Wave | Task | Where | Verify |
+|---|---|---|---|---|
+| 1 | 1 | Aim bit, aimed walk in both sims, bloom + stance, headshots, hit flag, weapon def fields, data; PROTOCOL + GDD | `server/`, `client/shared/`, codec, `test/` | sweep; `t45-gunplay`; harness A/B vs main |
+| 2 | 2 | Client: send the aim bit, view recoil + recovery, sprint/aim/fire rules, crosshair bloom, headshot marker + sound; `-uiMotion` gains a recoil burst phase | `client/godot/Game/` | `fp_motion.py`; rig log of view pitch over a burst; `make godot-test` |
+| 3 | 3 | QA-STATUS "Phase 28"; numbers tuned from a playtest | `docs/`, `server/data/items.json` | sweep green |
+
+### Acceptance criteria (C216-C220)
+
+- **C216 Aiming matters.** Aimed cone under a third of the hip cone;
+  aimed walk 2.25 m/s; sprint cannot be held while aiming.
+- **C217 Bloom.** Ten held shots open the cone; a pause of a second
+  closes it.
+- **C218 Headshots.** A head hit on a humanoid does twice the body
+  damage and is marked; a creature has no head zone.
+- **C219 Recoil is real.** A held burst climbs the view by the weapon's
+  numbers and the shots follow it; releasing settles it back; no frame of
+  the burst is a pop (C212's measure).
+- **C220 Nothing else moved.** Sweep green; existing conformance
+  scenarios bit-identical.
+
+# Phases 29–36 — gear, production, economy, worlds (drafted 2026-12-19)
+
+Decisions (user, 2026-12-19):
+
+| Topic | Decision |
+|---|---|
+| PvP | On. Friendly fire is on and unpenalised; party / guild / team membership is social, not a damage filter. Security gradient: faction core planets are safe zones defended by NPC and player defences (ground and orbital intercept); risk grows with distance from faction influence |
+| Death | Soft death first: downed, then revived or executed. On death you keep what is equipped (it takes a durability hit) and drop your bags, lootable by anyone. No bag drop in a safe zone |
+| Storage | Safe-zone / NPC storage is never lost. Player-base storage is lootable when the base falls |
+| Bases | Can be assaulted, conquered, destroyed — only under a declared war / active hostilities |
+| Ships | Not equipment: a place you are inside, some are moving bases. Destroyed = lost with cargo; the wreck is lootable / salvageable for a while, then cleaned up |
+| Vendors | Low-rank starter gear and basic materials only. Everything else is crafted |
+| Production | Raw → refined → part → component → item / ship component / building component. Unattended machines; guild-scale bases |
+| Quality | Deterministic from crafter skill + material grade. 1–100, shown as Crude / Standard / Fine / Superior / Masterwork; about ±15 % on stats and max durability |
+| Attachments | Per-weapon slots; visible on the model and change stats |
+| Carry | Weight-based. Haul by ground vehicle or ship |
+| Factions | 3 main joinable factions, not sworn: switching costs reputation and a cooldown. Many minor NPC factions with standing, each with pros and cons |
+| Worlds | Many planets: local variants of the basic materials everywhere, exotics per planet. One shard per planet and per space lane (ship combat, stations, space mining) |
+
+| Phase | Name | Scope |
+|---|---|---|
+| 29 | Item instances | Unique items get identity and state. Planet id on everything placed. No new gameplay |
+| 30 | Armor that matters | Damage types, armor per body zone, penetration, durability + repair, NPC armor applies, weight + encumbrance |
+| 31 | PvP and soft death | Player damage, security levels per zone, guard response, downed / revive / execute, bag drop, safe storage |
+| 32 | Weapon customization | Sockets on meshes, attachment items, ammo types, gunsmith screen |
+| 33 | Production chain | Parts and components tier, machines with offline queues, quality, ship and building components, damageable structures |
+| 34 | Economy and factions | Trade with escrow, local markets, finite-stock faction stores, contracts, standing, the 3 main factions, minor factions, outpost capture, guilds (roster only). Wars and base assault wait (see "Further decisions") |
+| 35 | Planets | Planet as data, biome resource tables, procedural nodes, shard per planet, travel |
+| 36 | Space lanes | Lane shards, ship interiors as moving bases, ship combat, wrecks, stations, space mining |
+
+## Starting worlds (user, 2026-12-19)
+
+Five planets at launch of Phase 35:
+
+| Planet | Role | Security |
+|---|---|---|
+| The proof-of-concept world we have now | Testing / starter world, kept as is | Safe |
+| One home planet per main faction (3) | Faction capital, safe storage, starter vendors, basic materials in that planet's variants | Safe; hostiles are engaged by NPC and player defences |
+| One contested planet between the three | A small PlanetSide: one main base per faction, many outposts and camps that players and NPCs capture and hold | Open PvP |
+
+The contested planet is where the faction war is played: capture points on outposts, NPC garrisons and patrols per faction, spawn at held outposts, front lines that move. It is also where the best non-exotic resources are, so production pulls players into the fight. The current planet radius is 150 m; the contested planet needs to be far larger — size is set in Phase 35.
+
+## Further decisions (user, 2026-12-19)
+
+- Downed players can crawl and bleed out over time; bleed rate follows the severity of the killing hit. Anyone can revive; some items revive faster or with more health.
+- No guild war declarations for now. The three-faction fight on the contested planet is the PvP loop; player-base assault waits.
+- On the contested planet a player or guild fights for a faction; with no allegiance, all three factions are hostile. Factions own outposts, not guilds. Holding an outpost gives its faction a spawn point, resource income and local market access.
+- Vehicles fight: armed ground vehicles first, air later.
+- Minor factions (miners' union, traders' league, mercenary company, salvagers, scientists, pirates) get their own small planets, bases or space stations.
+
+## Phase 29 — item instances
+
+An item def says whether it is `unique`. Unique = weapons, armor, tools, gadgets, accessories, vehicles. Everything else stays a stack.
+
+A unique item is an instance: `uid` (server-issued, never reused), `item` (def id), `quality` 1–100, `dur` / `dur_max`, `maker` (character name, empty for vendor and loot), `skin`, `mods` (list, empty until Phase 32). Stats = def × quality curve; the def stays the single source for base numbers.
+
+- Inventory: a bag slot holds a stack or one instance. Any number of the same unique def. Stackables keep one stack per id.
+- Equip, drop, pick up, loot, sell, buyback, chest in/out, craft output, shop purchase, death spill all carry the instance whole.
+- `equipped` maps slot → instance. The global `mod` slot stays until Phase 32.
+- Skins: `weapon.pulse.dune` and `weapon.smg.frost` become `skin` on the base item; saves migrate.
+- Quality in this phase: vendor and loot = 50; crafted = deterministic from the recipe's skill level (materials have no grade until Phase 33). Durability exists and is shown; nothing consumes it until Phase 30.
+- Store: inventory / equipped / chest JSON gain the instance fields; `uid` from a Postgres sequence. `ponytail:` JSON columns kept — move to rows when the market (Phase 34) needs to query items.
+- Planet id: zones, nodes, structures, the player's saved position and the world carry `planet` (one value today). Terrain radius and seed are read from the planet, not from constants.
+- Wire: inventory, equipped, worn, loot and chest messages carry instances. Three ends: server, client, harness.
+- Client: tooltips show quality tier, durability, maker; bag shows several of the same gun.
+
+Criteria: C221 two rifles in one bag, each with its own uid, survive reconnect and a server restart; C222 an instance keeps uid / quality / maker through drop → pick up → chest → sell → buyback; C223 an old save (stacks, skin items) loads and migrates; C224 crafted item carries the maker and a quality that rises with skill; C225 every existing harness test still passes.
+
+## Phase 30 — armor that matters (defaults chosen 2026-12-19, open to review)
+
+- Damage types: kinetic, energy, explosive, thermal, corrosive. Every weapon, ammo, throwable and NPC attack has one. `ammo.cell` = energy; frag = explosive, fire = thermal, acid = corrosive; melee = kinetic.
+- Zones: head (top 0.30 m, as headshots today), torso, arms, legs — by hit height and lateral offset on the capsule; melee and blasts hit the torso zone, blasts spread over all zones.
+- Armor piece: `zones` it covers, `class` 1–6, `resist` per damage type (0–0.8), all scaled by quality. Slots as today: head → head; chest → torso + arms; hands → arms; legs, feet → legs.
+- A hit: weapon/ammo `pen` vs the zone's best armor `class`. pen ≥ class: damage × (1 − resist × 0.25) (penetrated). pen < class: damage × (1 − resist) × 0.6^(class − pen) (stopped). Minimum 1. Headshot multiplier applies before armor, so a helmet matters.
+- Durability: armor loses `damage absorbed × 0.1`, at least 1 per hit; below 50 % durability its class and resist scale down linearly to half at 0; at 0 it still occupies the slot. Weapons lose 1 per 50 shots / 10 swings; below 25 % spread and recoil grow. Death: equipped items lose 10 % of max.
+- Repair: at a bench, costs the item's refined material, restores to full, lowers `dur_max` by 3 % each time (items wear out; the sink the economy needs).
+- NPC worn armor applies with the same code. Wildlife gets natural `resist` on its def.
+- Weight: every item def has `weight` kg. Carry capacity 40 kg + 0.3 per Athletics level; a pack adds its `carry`. Over capacity: no sprint and speed × 0.75; over 1.5 ×: cannot move. Vehicles and ships get `cargo` kg and a cargo hold (chest UI).
+- Armor weight classes: light (Scout), medium (Raider), heavy (Bulwark): heavier = more class, more weight, sprint speed − 0 / 5 / 12 %.
+- UI: paper doll shows per-zone protection and durability; hit feed shows "stopped" vs "penetrated".
+
+Criteria: C226 a helmet reduces head damage and nothing else; C227 the same shot does more through class-below-pen armor than class-above; C228 a thermal-resistant suit takes less from fire than from kinetic; C229 armor durability falls with absorbed damage, repair restores it and lowers the max; C230 an armoured NPC takes less than an unarmoured one; C231 over capacity blocks sprint, a vehicle hold takes the load.
+
+## Phase 31 — PvP and soft death (defaults chosen 2026-12-19, open to review)
+
+- Zones carry `security`: safe (players cannot damage players; no bag drop), contested (open). The proof-of-concept world: spawn + relay safe, outpost / camp / range contested. Friendly fire is on everywhere PvP is on.
+- Party members show as friendly (marker colour, no hit-marker sound change) — nothing blocks the damage.
+- Health reaching 0 = downed, not dead: crawl at 0.8 m/s, cannot use items or weapons, bleed bar. Bleed time 60 s, less by overkill: 60 s × clamp(1 − overkill / max_health, 0.25, 1). Further damage shortens it. A headshot kill or blast overkill above 100 % max health = dead at once.
+- Revive: anyone, 4 s channel at 2 m, up at 25 % health. Medkit: 2 s, 60 %. A new stim item: 1 s, 40 %, usable while moving.
+- Execute: anyone hostile, 2 s channel at 2 m, or damage through the bleed bar. Give up: hold a key 2 s.
+- Dead: bag contents (not equipped, not ammo loaded in the equipped gun) drop as one lootable bag for 5 min, visible to all; equipped gear takes the Phase 30 durability hit; respawn at the bound safe zone.
+- Safe storage: a bank terminal in safe zones, 60 slots, unlimited weight, never lost.
+- NPCs: humanoid NPCs go down the same way (short bleed, 8 s) so executions and revives exist in PvE; guards in safe zones engage a player who damages another near the border.
+
+Criteria: C232 no PvP damage in a safe zone, damage in a contested one; C233 a downed player crawls, bleeds out, and a revive stops it; C234 execute drops the bag, equipped stays, anyone can loot; C235 no bag drop in a safe zone; C236 bank contents survive death and restart.
+
+## Phase 33 — production chain (defaults chosen 2026-12-20, open to review)
+
+Built before Phase 32 because it has no art dependency; Phase 32 (attachments) follows when the first-person art pass lands.
+
+- Tiers: raw → refined material → part → component → final item. Every weapon, armor piece, tool, vehicle, station and structure is built from components; nothing final is made straight from materials.
+  - Raws (nodes or drops): iron ore, copper ore, crystal, scrap, hide + new: carbon (coal seam), silica (sand), sulfur (vent), resin (plant), ice (water). Each raw has a `grade` 1–5 by node.
+  - Refined: iron ingot, copper ingot, steel, glass, polymer, wiring, leather, powder cell chem, coolant, focus crystal.
+  - Parts: plate, rod, gear, spring, tube, lens, circuit, power cell, casing, strap, blade blank, fabric weave.
+  - Components: weapon — receiver, barrel, stock, grip frame, emitter, magazine body; armor — plating, padding, harness, visor; tool — drill head, motor; vehicle/ship — chassis, hull section, engine, reactor, avionics, wheel set; building — frame, panel, machine core.
+  - Recipes stay generated (`tools/gen_recipes.py` + `craft.json`): a final item's shape lists components; rarity scales counts and tier of machine needed.
+- Grade and quality: stackable materials, parts and components carry `grade` 1–5 (stacks split by grade). Output grade = floor of the input-weighted mean. Final item quality = clamp(skill term (Phase 29 formula, rescaled to 10–70) + 6 × mean component grade, 1, 100). Vendor materials are grade 1.
+- Machines (placeable, powered by nothing for now — `ponytail:` power grid later): smelter (raw → refined), fabricator (refined → parts), assembler (parts → components → finals), chem plant (chems, cells). Each has an input buffer, an output buffer and a job queue (up to 20 jobs). Jobs run unattended and while the owner is offline: completion is computed from timestamps on load and on a 1 s tick. Hand crafting remains for basics (crude tools, bandage-level items) and is slow; bench and forge stay as tier-0 stations for parts so a new player can bootstrap.
+- Hauling: machines take from and give to an adjacent chest or vehicle hold (one linked container in, one out; manual load otherwise). No conveyors yet.
+- Structure cap per character rises 5 → 20; machines count.
+- Vendor: sells only crude tools, Scout-tier (light) armor, sidearm, ammo cells, medkit, and grade-1 basic raws/refined in limited daily amounts per character; buys anything at the existing sell formula. Everything else leaves the stock list.
+- Nodes: the five new raws placed in the existing zones; grades rise with distance from spawn (grade 1–2 safe, 3–4 contested, 5 rare in contested). Respawn as today.
+- UI: craft panel shows the tree for a recipe (what is missing, at which tier), machine panel (queue, buffers, progress, linked containers), grade on stacks.
+
+Criteria: C237 a rifle is built only through receiver + barrel + stock + grip frame + emitter, each from parts, each from refined, from raws mined; C238 higher-grade inputs and higher skill give a higher-quality rifle, deterministically; C239 a machine queue finishes while the owner is logged out and across a server restart; C240 a machine pulls from its linked chest and fills its output chest; C241 the vendor no longer sells mid- or high-tier gear, and a new character can still bootstrap to a crafted rifle from nothing; C242 stacks of different grade never merge.
+
+## Stage 3 playthrough fixes (defaults chosen 2026-12-20, open to review)
+
+- Craft weight warning: a craft card warns only when the output is 5 kg or more. It says PINNED when the bag after crafting would pass 1.5 × carry, and OVERLOADED when it would pass carry. It warns and never blocks.
+- Bulk buy: a stackable shop row gets one ×10 button, shown only when the wallet and today's cap both cover 10. There is no quantity field.
+- FIRST STEPS "crafted armor": a piece counts while it is in the bag or worn, but only if this character is its maker. Bought pieces and pieces made by others do not count.
+
+## Phase 32 — weapon customization
+
+Defaults chosen, open to review.
+
+- Slots by class: rifle/SMG/DMR = optic, muzzle, underbarrel, magazine; pistol = optic, muzzle, magazine. Melee none.
+- An attachment is an item instance (quality, maker, weight). Fitted, it lives in the weapon's `mods`; the weapon carries it through trade, drop, bank and death.
+- Fit or strip anywhere, not while downed or mid-channel. No vendor sells attachments or special ammo: crafted (recipe tree) or looted.
+- First set: reflex sight, 4x scope, suppressor, compensator, vertical grip, laser, extended magazine, quick magazine. Every one is a trade (a gain and a cost), scaled by quality.
+- Ammo types: standard, armor-piercing (pen up, damage down), hollow (damage up, pen down). Penetration comes from the loaded ammo plus the weapon.
+- Every fitted part shows on the gun in first person, third person and the sheet doll.
+
+| # | Criterion |
+|---|---|
+| C243 | A fitted attachment changes the server-side numbers it claims (spread, recoil, magazine, reload, sound radius, zoom) and nothing else |
+| C244 | A weapon keeps its attachments through drop, pick-up, bank, death and a server restart |
+| C245 | Each ammo type changes damage and penetration against each armor class as the table says |
+| C246 | Every attachment is visible on every gun in first person, third person and on the doll; a sight puts the aim point on the optic |
+| C247 | The gunsmith screen shows each slot, what fits, and the stat change before committing |
+| C248 | Attachments and special ammo come from the recipe tree and loot only |
+
+## Loop defaults (defaults chosen 2026-12-20, open to review)
+
+Five rules the loop playtests found undecided ("Loop polish 2", QA-STATUS).
+
+| # | Topic | Default | Alternative not taken |
+|---|---|---|---|
+| 1 | Gathering past PINNED | A gather (hand or tool) never lands a unit that would take the carrier past 1.5 × capacity. The cmd refuses `pinned` when one unit of the node's lightest yield would; a yield lands only the units that fit (`done` with fewer, or `pinned` when none, no XP). Landed units stay. OVERLOADED (no sprint) is still reachable by gathering. Client words: "you can carry no more — unload into a chest or a rover hold" | an early pad chest for new players |
+| 2 | Herd respawn on top of loot | A wildlife herd member (wildlife.json) does not respawn while a living, not-downed player is within its `aggro_radius` of its own post; it respawns the first tick the area is clear. Zone NPCs (camp, outpost) unchanged | a longer herd respawn |
+| 3 | Hide | Hide was already on every beast herd (`loot.wild.small`, `loot.wild.big`); the drones (mech) drop none. Tuned by size: small 2 at 60 % → 75 %, big 2 → 4 (always). Recipe unchanged (scout gloves/boots take 6 hide). Two clears of the starter herd (8 kills) give ≥ 6 hide with p 0.996 (was 0.950); one clear expects 6.0 (was 4.8) | a 4-hide recipe |
+| 4 | Gun wear across sessions | The shot / swing count toward the next durability point lives on the weapon instance (`uses`, saved with the item, sent on the wire when non-zero). It survives reconnect, restart, trade and drop; owed wear and uses are also flushed into the final save on disconnect. Old saves load with 0 | a per-character counter |
+| 5 | Starter cull ammo vs payout | `mission.cull.wild` pays 200 CR (was 120). A Crude Pocket Pulser (q16) does 18 a hit to a 23 hp green blob, 2 hits a kill, 8 for the four; at 2 CR a cell that is 16 cells / 32 CR at a 60 % hit rate (16 %) and 24 cells / 48 CR at the playtest's one in three (24 %). Weapon balance untouched | 30 reward cells (missions carry no item reward yet) |
+
+## Phase 34 — economy and factions (defaults chosen 2026-12-20, open to review)
+
+Built on the proof-of-concept world (the starter relay world of `docs/visual/WORLD_BIBLE.md`), which has two contested points already (`outpost`, `camp`). Phase 35's contested planet reuses every rule here with more points. No war declarations and no player-base assault (owner, 2026-12-19): the faction fight over outposts is the loop.
+
+**Factions and standing**
+
+- Three main factions, joinable. Identities are approved (VIS-01, `docs/visual/FACTIONS.md`, which owns names, colours, marks and voice):
+
+  | Id | Name | Short label | Home (Phase 35) | Swatch |
+  |---|---|---|---|---|
+  | `compact` | The Breakwater Compact | Compact | Tidemark | Cobalt #2458B8 |
+  | `league` | The Kiln League | League | Cinderbank | Vermilion #BC442B |
+  | `assembly` | The Canopy Assembly | Assembly | Ilex | Jade #17664F |
+
+  Each has a recruiter in the relay safe zone. The relay itself stays neutral.
+- Identifiers. The ids above and `pirates` (the raiders) are new and are the storage keys from the first Phase 34 save on; they never change after that. Two older identifiers stay as they are: the zone layout field `faction` with values `scrap` and `colony` is a building-kit skin (`server/internal/defs/layout.go`, `art/structs/<role>.<skin>.glb`), not an allegiance. Phase 34 data uses `owner` for who holds a point and `faction` only on characters; the layout field is not renamed in this phase. Faction kit skins for held outposts are VIS-09 and change no collision.
+- A character has `faction` (one of the three, or none) and `standing` −100…+100 per faction, main and minor. Starts at 0.
+- Join: free at a recruiter with standing ≥ 0. Leave or switch: standing with the faction left drops by 30, and no new pledge for 24 h. Standing below −25 with a faction: its recruiter refuses and its NPCs are hostile.
+- Standing moves: +1 per enemy-faction NPC killed near a capture point (cap 20 a day), +5 per capture taken part in, + contract rewards; −5 per own-faction NPC or member downed, −10 per execution of a member. Friendly fire stays on and does damage; standing is the only brake.
+- Rank from standing with your own faction: 0 Recruit, 25 Trooper, 50 Veteran, 75 Officer. Rank gates the faction store rows and the market fee (5 / 4 / 3 / 2 %).
+- Minor factions in this phase are standing + contracts only, two of them, at the relay: Miners' Union (supply contracts for raws and refined) and Traders' League (hauling contracts between markets; its standing lowers the listing fee by up to 2 points). Raiders become the minor faction `pirates`: hostile at any standing below +50, which nothing grants yet. Their own planets, bases and stations are Phase 35/36.
+- Faction mates show in the faction colour on markers, compass and map. Unaligned players: neutral to faction NPCs on this world; hostile to all three on the contested planet (Phase 35).
+
+**Outpost capture**
+
+- A zone may carry `capture`: a point (position, radius 12 m), an `owner` faction and a garrison list. `outpost` and `camp` get one each; both start owned by `pirates`.
+- Presence = living, not downed, characters and NPCs of a faction inside the radius. One faction present alone moves the bar: 60 s to neutralise an owned point, then 60 s to take it. 2 capturers ×1.5, 3 or more ×2. Two or more factions present: the bar holds. Nobody present: it drifts back to the owner at half speed. Unaligned players can neutralise but not take.
+- On capture: the old garrison stops respawning; the new owner's garrison (grunt/gunner archetypes in the faction's colours, same numbers as today's raiders) spawns over 60 s; map, compass and a server-wide line announce it. Everyone present on the winning side gets the standing and 100 CR.
+- A held point gives its faction: a respawn choice for members (nearest held point or safe zone), a market terminal and faction store there (members only), and income: every 10 min the faction store gains grade-2/3 raws from that zone's node table, and each member online gets 15 CR (cap 180 a day).
+- Counter-attack keeps the fight alive at low population: every 15–25 min the pirates send a raid party (4–6 NPCs, by the number of defenders online, never more than 8) from off-zone at a point they do not hold. NPC garrisons can lose a point to it.
+- Owner, bar and next raid time persist; a restart keeps them.
+- Vehicles fight is not in this phase (armed rover: Phase 35 with the larger world).
+
+**Trade**
+
+- Direct trade: two characters within 5 m, not downed, not mid-channel. Each side puts items (instances whole, stacks by quantity) and credits into an offer and confirms; any change clears both confirmations; on both confirmed the swap is one atomic server step that checks ownership, credits and that neither side ends past the pinned weight. Walking past 8 m or taking damage cancels.
+- Market terminal: in the relay safe zone (open to all) and at each held capture point (holder's members). A market is local: a listing is bought and collected at the terminal it was posted on, so hauling between markets is play.
+- Sell orders only (buy orders are `ponytail:` — add when sell orders show thin markets). Post: item or stack, a price per unit, the item moves to escrow, a non-refundable listing fee (5 % of the ask by rank, minimum 1 CR) is the sink. Up to 20 listings per character. Unsold after 72 h: back to the seller's collect box at that terminal. A sale pays the seller's collect box; credits and returned items wait there with no expiry.
+- A point that changes hands: listings stay, but only the new holder's members (and each seller, for their own collect box and cancellations) can use the terminal.
+- Store: listings and collect boxes are rows (`market_listings`, `market_box`), item as JSON with its instance fields. Inventories stay JSON columns.
+- The panel: browse by category, sort by unit price, filter by quality tier and grade; a listing shows what the tooltip shows (quality, durability, maker, mods).
+
+**Faction stores and contracts**
+
+- Vendors stay as decided: starter gear and basic materials only. A faction store sells only what its faction was given or earned: outpost income and contract deliveries. Stock is finite, shared by all members, persisted. Price = item value × 1.2, paid in credits; rows are gated by rank.
+- Contracts come from a faction board (main and minor factions), built on the mission system:
+  - supply: deliver N of an item at grade or quality ≥ a floor; pays credits (value × 1.3) and standing; the goods enter that faction's store. Generated daily from what the store is short of against a target list per faction;
+  - combat: take part in a capture, defend a held point through a raid, down N enemies near a point;
+  - haul (Traders' League): move a sealed crate from one market to another within a time.
+- A character holds up to 3 contracts. Supply contracts are open to non-members with standing ≥ 0 (that is how an unaligned crafter earns standing).
+
+**Guilds (roster only)**
+
+- Persistent named group: create for 1000 CR at the relay, tag of 2–4 letters shown by the name, leader / officer / member, invite and kick, guild chat channel, guild colour on markers. Up to 50 members. No shared bank, no pledge to a faction, no wars in this phase.
+
+**Wire and UI.** New messages for faction state, standing, capture state per zone, trade offer, market list / post / buy / collect, contracts, guild roster. Each has three ends: server, client, `.mjs` harness. HUD: a capture bar when inside a radius, owner colours on map and compass, faction and rank on the sheet. Placement, states and the recruiter and market screens follow `docs/visual/UI_DESIGN_SYSTEM.md`; the three 16 px marks and the capture states are coordinated with the VIS track before the panels are built.
+
+Task list:
+
+1. Factions and standing: data (`factions.json`), character fields, recruiters, join / leave rules, hostility by standing, markers. Store migration.
+2. Capture points: zone data, the bar, garrison swap, persistence, announcements, respawn choice.
+3. Pirate raids and outpost income.
+4. Direct trade.
+5. Market: rows, terminal, listing / buying / collect box / expiry, fees.
+6. Faction stores and contracts (supply, combat, haul); minor factions.
+7. Guild roster and chat.
+8. Client panels and HUD for all of the above; playtest of the loop with two clients in different factions; QA-STATUS evidence.
+
+| # | Criterion |
+|---|---|
+| C249 | A character joins a faction at a recruiter; switching costs 30 standing and blocks a new pledge for 24 h; faction and standing survive reconnect and restart |
+| C250 | Standing below −25 makes that faction's NPCs hostile and its recruiter refuse; above it they are not |
+| C251 | One faction alone on a point neutralises then takes it in the stated time; two factions present hold the bar; an empty point drifts back to its owner |
+| C252 | A capture swaps the garrison, the map colour, the respawn choice and the terminal's users; owner and bar survive a restart |
+| C253 | A pirate raid arrives on schedule, scales with defenders, and can retake a point from an NPC garrison |
+| C254 | A direct trade moves both offers atomically or not at all: a changed offer clears confirmations, a disconnect or a walk-away leaves both bags as they were, and no item or credit is duplicated or lost under concurrent confirms |
+| C255 | A listed instance keeps uid, quality, maker and mods from seller to buyer; the fee is charged once; the seller is paid through the collect box; an expired listing returns whole |
+| C256 | A listing posted at one market cannot be bought or collected at another |
+| C257 | A faction store never sells what was not delivered or earned: its stock falls with each sale, rises with outpost income and supply contracts, and survives a restart |
+| C258 | A supply contract takes goods at or above its floor only, pays credits and standing once, and the goods appear in the store |
+| C259 | A guild's roster, ranks and tag survive restart; guild chat reaches members only |
+| C260 | Every earlier harness test passes; listings, boxes, capture state and standing pass on SQLite and Postgres |
+
 ## Deferred — and what would earn each one a place
 
 Named so nobody builds them speculatively, and so the trigger is explicit.

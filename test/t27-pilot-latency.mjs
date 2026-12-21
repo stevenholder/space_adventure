@@ -16,7 +16,7 @@
  *
  * Run: node test/t27-pilot-latency.mjs   (needs dotnet and a server whose
  *   SA_START includes ship.v1=1, e.g. SA_GUESTS=1
- *   SA_START="credits=3000,ammo.cell=120,ship.v1=1"; SA_PORT=1809x for a
+ *   SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1"; SA_PORT=1809x for a
  *   bare one, default 18080)
  */
 import { spawn, execFileSync } from 'node:child_process'
@@ -25,7 +25,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const PROXY_PORT = 19180
+const PROXY_PORT = Number(process.env.SA_PROXY_PORT ?? 19180) // SA_PROXY_PORT: a bare run's own free port
 const TARGET_HOST = '127.0.0.1'
 const TARGET_PORT = Number(process.env.SA_PORT ?? 18080)
 const EVIDENCE = path.join(root, 'test/out/t27-pilot-latency.json')
@@ -36,7 +36,7 @@ const frame = (type, body) => { const o = u8(2 + body.length); new DataView(o.bu
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }

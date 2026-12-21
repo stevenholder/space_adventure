@@ -1,0 +1,49 @@
+# Stage 2 end + stage 3 line 1: parts at the pad forge, frame + panel + repair at the relay workbench, hand-craft the Workbench
+note stage 3a start
+state
+gather 2 resin
+gather 1 sulfur
+goto npc.forge 2.4
+e
+craft recipe.mat.polymer 1
+waitchannel 30
+craft recipe.mat.rod 2
+waitchannel 30
+craft recipe.mat.steel 1
+waitchannel 30
+craft recipe.mat.plate.steel 3
+waitchannel 30
+close
+craft recipe.mat.parts 1
+waitchannel
+state
+note walk to the relay workbench
+goto npc.workbench 2.4
+shot s3_01_relay
+e
+craft recipe.mat.casing 1
+waitchannel 30
+craft recipe.comp.frame 1
+waitchannel 30
+craft recipe.comp.panel 1
+waitchannel 30
+repairtab
+shot s3_02_repairtab
+repair
+repair
+repair
+shot s3_03_repaired
+close
+craft recipe.structure.bench 1
+waitchannel 30
+state
+shot s3_04_benchmade
+note walk home to the pad forge
+goto npc.forge 5
+turn 90
+walk 1.5
+state
+place structure.bench
+shot s3_05_placed
+state
+quit

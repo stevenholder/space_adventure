@@ -38,7 +38,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const PROXY_PORT = 28092
+const PROXY_PORT = Number(process.env.SA_PROXY_PORT ?? 28092) // SA_PROXY_PORT: a bare run's own free port
 const TARGET_HOST = process.env.SA_TARGET_HOST ?? '127.0.0.1'
 const TARGET_PORT = Number(process.env.SA_TARGET_PORT ?? 18080)
 

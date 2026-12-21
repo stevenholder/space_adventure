@@ -19,6 +19,12 @@
 // it toward up × facing, which is LEFT — so mouse-right applies a negative
 // yaw. Pitch is positive = looking up, rotating about that same right vector.
 // SelfCheck below pins both, headless.
+//
+// 4. Recoil turns the REAL view (Phase 28; GDD "the camera never kicks" is
+//    superseded): Kick queues an impulse that ViewRecoil (GameCore) eases
+//    into the owned pitch and heading over ~60 ms, and settles back after
+//    the burst by what the player did not pull down. The look vector `fire`
+//    and `input` send is the kicked one, so the shots follow the climb.
 
 using System;
 using Godot;
@@ -73,6 +79,24 @@ namespace SpaceAdventure.Game
         public Vector2 LookDelta { get; private set; }
         /// <summary>Pixels of mouse motion the rig adds every frame (-uiTurn): a turn with the sway a real mouse has.</summary>
         public Vector2 RigLook;
+
+        /// <summary>Phase 28 view recoil: what the kicks turned and what is still owed.</summary>
+        public readonly ViewRecoil Recoil = new ViewRecoil();
+        /// <summary>Off in a seat (no view recoil there): anything owed is dropped.</summary>
+        public bool RecoilEnabled { get; set; } = true;
+        /// <summary>Every yaw turn applied (mouse + recoil), degrees, + = right: the rig's view-yaw column.</summary>
+        public double YawTurnedDeg { get; private set; }
+        public double PitchDeg => _pitch * 180.0 / Math.PI;
+
+        /// <summary>
+        /// One shot's view recoil: `upDeg` of climb and `sideDeg` (+ right),
+        /// eased in; after `settleSeconds` without another, what is owed
+        /// settles back at `recoverDegPerSec`.
+        /// </summary>
+        public void Kick(float upDeg, float sideDeg, double settleSeconds, double recoverDegPerSec)
+        {
+            if (RecoilEnabled) Recoil.Kick(Clock.Now, upDeg, sideDeg, settleSeconds, recoverDegPerSec);
+        }
 
         public FpsController(Camera3D camera, InputState input)
         {
@@ -153,11 +177,28 @@ namespace SpaceAdventure.Game
             // still while you walk over a hill.
             _heading = Tangent(_heading, up);
 
+            // The player's turn, then the recoil's on top of it: the mouse
+            // pulling against the climb pays off what recovery would return.
+            float mouseYaw = delta.X * Sensitivity, mousePitch = -delta.Y * Sensitivity;
+            float kickYaw = 0f, kickPitch = 0f;
+            if (RecoilEnabled)
+            {
+                Recoil.Player(mousePitch * R2D, mouseYaw * R2D);
+                var (rp, ry) = Recoil.Step(Clock.Now, Clock.Dt);
+                kickPitch = (float)(rp / R2D); kickYaw = (float)(ry / R2D);
+            }
+            else Recoil.Clear();
+            float yaw = mouseYaw + kickYaw;
+            YawTurnedDeg += yaw * R2D;
+
             // Yaw as a DELTA to the heading we own. Negative: +θ about `up`
             // turns toward up × facing, the movement frame's LEFT.
-            if (delta.X != 0f) _heading = Tangent(_heading.Rotated(up, -delta.X * Sensitivity), up);
+            if (yaw != 0f) _heading = Tangent(_heading.Rotated(up, -yaw), up);
             // Pointer +Y is down; looking up is positive pitch.
-            _pitch = Mathf.Clamp(_pitch - delta.Y * Sensitivity, -PitchLimit, PitchLimit);
+            float wantPitch = _pitch + mousePitch + kickPitch;
+            _pitch = Mathf.Clamp(wantPitch, -PitchLimit, PitchLimit);
+            // A kick the clamp ate was never turned, so it is never recovered.
+            if (kickPitch > 0f && wantPitch > _pitch) Recoil.Clamped(Mathf.Min(wantPitch - _pitch, kickPitch) * R2D);
 
             // Pitch about the body's right (facing × up). Absolute and
             // clamped, so it is rebuilt from the angle rather than accumulated.
@@ -185,13 +226,16 @@ namespace SpaceAdventure.Game
             return t.Normalized();
         }
 
+        /// <summary>Phase 31: metres the eye sits under a standing one (downed: on the ground). Camera only; shots stay the server's.</summary>
+        public float EyeDrop;
+
         /// <summary>Places the camera at the eye of a body standing at `simPos`.</summary>
         public void PlaceCamera(Vec3 simPos)
         {
             if (_camera == null) return;
             Vector3 pos = Frame.ToGodot(simPos);
             Vector3 up = pos.Normalized();
-            Vector3 eye = pos + up * EyeHeight;
+            Vector3 eye = pos + up * (EyeHeight - EyeDrop);
             // Looking down, the camera leans out over the body (Phase 19,
             // GDD "First-person body, in the world"): from DipStartDeg it
             // rises (DipLift) and moves out along the facing (DipBack is
@@ -213,6 +257,8 @@ namespace SpaceAdventure.Game
             }
             _camera.GlobalPosition = eye;
         }
+
+        private const double R2D = 180.0 / Math.PI;
 
         private const float DipStartDeg = 20f, DipFullDeg = 89f, DipLift = 0.16f, DipBack = -0.30f;
 

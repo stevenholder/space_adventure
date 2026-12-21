@@ -16,6 +16,8 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
+	"strings"
 	"time"
 
 	"space-adventure/server/internal/defs"
@@ -27,7 +29,7 @@ import (
 
 const (
 	// structureCap is how many structures one character may have placed.
-	structureCap = 5
+	structureCap = 20 // Phase 33: 5 -> 20, machines included
 	// placeReach is how far in front of the body a structure lands.
 	placeReach = 2.0
 	// placeClear is the free radius a structure needs around its centre,
@@ -132,6 +134,13 @@ type structureState struct {
 	Yaw       float64
 	PlacedMs  int64
 	Stacks    []store.Stack // a chest's contents; nil for a station
+	// Bag (Phase 31) is a dead body's dropped bag: no owner, anyone takes,
+	// nobody puts, gone at ExpiresTick or when emptied; never persisted.
+	Bag         bool
+	ExpiresTick uint32
+	// Machine (Phase 33) is a production machine's buffers, queue and
+	// links (machines.go); nil for anything else.
+	Machine *machineState
 }
 
 // pickUpState is one player's running pick-up channel. Zero = none.
@@ -149,6 +158,27 @@ type structureInfo struct {
 	Mine  bool // the requester placed it
 	Party bool // its owner is online in the requester's party
 	Empty bool // no chest contents
+	// Hold (Phase 30) is a vehicle's cargo hold opened like a chest: its
+	// Item is the vehicle item, Reach replaces the 3 m interact check
+	// (board_dist: a hull is bigger than a chest).
+	Hold   bool
+	Reach  float64
+	HoldKg float64 // what the hold carries now
+	// Phase 31: Bag is a dropped bag (anyone takes, put is wrong_station);
+	// Bank is a bank terminal opening the requester's own bank, Slots its
+	// size (0 = the bag's InvSlots).
+	Bag   bool
+	Bank  bool
+	Slots int
+}
+
+// inReach is the chest panel's range rule: a hold within its Reach of the
+// body, anything else the 3 m interact check.
+func inReach(w cmdWorld, st structureInfo) bool {
+	if st.Reach > 0 {
+		return st.Pos.Sub(w.Pos).Len() <= st.Reach
+	}
+	return inRangeAt(w, st.Pos, structureAimHeight)
 }
 
 // errStructureGone is a structure that vanished between lookup and use.
@@ -172,11 +202,26 @@ func spawnData(e *sim.Ent) []byte {
 	if st := structureOf(e); st != nil {
 		return []byte(e.Def + "\x00" + st.OwnerName)
 	}
+	// Loop polish 2: an owned vehicle's row names its owner like a
+	// structure's (`rover\0Kade`); the public rover's stays bare.
+	switch v := e.Data.(type) {
+	case *sim.VehicleState:
+		if v.Owner != "" {
+			return []byte(e.Def + "\x00" + v.OwnerName)
+		}
+	case *sim.ShipState:
+		if v.Owner != "" {
+			return []byte(e.Def + "\x00" + v.OwnerName)
+		}
+	}
 	return []byte(e.Def)
 }
 
 // structureCollider is a placed structure's box, from its item's asset.
 func (s *Server) structureCollider(e *sim.Ent) (protocol.Collider, bool) {
+	if st := structureOf(e); st != nil && st.Bag {
+		return protocol.Collider{}, false // Phase 31: a dropped bag is walked over
+	}
 	return sim.PropCollider(protocol.Prop{
 		Asset: s.reg.Items[e.Def].Asset,
 		Pos:   v3f32(e.Pos),
@@ -228,9 +273,23 @@ func (s *Server) loadStructures(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var migrated []string
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	for _, r := range rows {
+		if strings.HasPrefix(r.ID, "bank:") { // Phase 31: a character's bank
+			if err := s.loadBankLocked(r); err != nil {
+				s.mu.Unlock()
+				return fmt.Errorf("structures: bank %s: %w", r.ID, err)
+			}
+			continue
+		}
+		if it, ok := s.reg.Items[r.Item]; ok && it.Kind == "vehicle" && strings.HasPrefix(r.ID, "cargo:") {
+			if err := s.loadHoldLocked(r); err != nil {
+				s.mu.Unlock()
+				return fmt.Errorf("structures: cargo %s: %w", r.ID, err)
+			}
+			continue
+		}
 		if it, ok := s.reg.Items[r.Item]; !ok || it.Kind != "structure" {
 			log.Printf("structures: skipping %s: %q is not a structure item", r.ID, r.Item)
 			continue
@@ -238,7 +297,24 @@ func (s *Server) loadStructures(ctx context.Context) error {
 		st := &structureState{Key: r.ID, Owner: r.Owner, OwnerName: r.OwnerName,
 			Yaw: r.Yaw, PlacedMs: r.PlacedMs}
 		if s.reg.Items[r.Item].Station == "" {
-			st.Stacks = r.Stacks
+			// Phase 29: an older chest's stacks become instances on load.
+			chest := store.Player{Inventory: r.Stacks}
+			if err := sim.Normalize(&chest, s.reg); err != nil {
+				s.mu.Unlock()
+				return fmt.Errorf("structures: migrating %s: %w", r.ID, err)
+			}
+			if !slices.Equal(chest.Inventory, r.Stacks) {
+				migrated = append(migrated, r.ID)
+			}
+			st.Stacks = chest.Inventory
+		}
+		if s.reg.Items[r.Item].Machine != nil {
+			m, err := s.decodeMachine(r.Machine)
+			if err != nil {
+				s.mu.Unlock()
+				return fmt.Errorf("structures: machine %s: %w", r.ID, err)
+			}
+			st.Machine = m
 		}
 		e := s.newStructureEnt(r.Item, sim.Vec(r.Pos), st)
 		// Phase 24: a half-built site's row health is its percent.
@@ -248,8 +324,14 @@ func (s *Server) loadStructures(ctx context.Context) error {
 		s.world.Add(e)
 	}
 	s.syncWorldEnts()
+	s.mu.Unlock()
 	if len(rows) > 0 {
 		log.Printf("structures: loaded %d", len(rows))
+	}
+	// A migrated chest is written back now, so its new uids are the ones
+	// the next boot reads.
+	for _, key := range migrated {
+		s.persistStructure(key)
 	}
 	return nil
 }
@@ -260,7 +342,8 @@ func (s *Server) structureRowLocked(key string) (store.Structure, bool) {
 	for _, e := range s.world.Ents {
 		if st := structureOf(e); st != nil && st.Key == key {
 			return store.Structure{ID: st.Key, Owner: st.Owner, OwnerName: st.OwnerName, Item: e.Def,
-				Pos: e.Pos, Yaw: st.Yaw, PlacedMs: st.PlacedMs, Stacks: append([]store.Stack{}, st.Stacks...)}, true
+				Pos: e.Pos, Yaw: st.Yaw, PlacedMs: st.PlacedMs, Stacks: append([]store.Stack{}, st.Stacks...),
+				Planet: s.reg.Planet.ID, Machine: encodeMachine(st.Machine)}, true
 		}
 	}
 	return store.Structure{}, false
@@ -322,13 +405,19 @@ func (s *Server) structureFor(c *client, id uint32) (structureInfo, bool) {
 	e := s.world.Ents[id]
 	st := structureOf(e)
 	if st == nil {
+		if s.isBank(e) {
+			return s.bankInfoLocked(c, e), true // Phase 31: your own bank
+		}
+		if e != nil {
+			return s.holdInfoLocked(c, e) // Phase 30: a vehicle's cargo hold
+		}
 		return structureInfo{}, false
 	}
 	it, ok := s.reg.Items[e.Def]
 	if !ok {
 		return structureInfo{}, false
 	}
-	info := structureInfo{Item: it, Pos: sim.Vec(e.Pos), Empty: len(st.Stacks) == 0}
+	info := structureInfo{Item: it, Pos: sim.Vec(e.Pos), Empty: len(st.Stacks) == 0 && st.Machine.empty(), Bag: st.Bag}
 	tok := ""
 	if c.ident != nil {
 		tok = c.ident.token
@@ -376,7 +465,7 @@ func (s *Server) placeLocked(c *client, item string, take func() error) (id uint
 	if !family && n >= structureCap {
 		return 0, "", "too_many"
 	}
-	if c.seat != 0 || c.vitals.DeadTicks > 0 {
+	if c.seat != 0 || c.vitals.DeadTicks > 0 || c.vitals.Downed() {
 		return 0, "", reasonNoRoom
 	}
 	body := c.entity.State.Pos
@@ -405,6 +494,9 @@ func (s *Server) placeLocked(c *client, item string, take func() error) (id uint
 	}
 	if s.reg.Items[item].Station == "" {
 		st.Stacks = []store.Stack{}
+	}
+	if s.reg.Items[item].Machine != nil {
+		st.Machine = &machineState{}
 	}
 	e := s.newStructureEnt(item, target, st)
 	s.world.Add(e)
@@ -470,10 +562,42 @@ func refusalReason(err error) string {
 // chestMove runs f on structure id's chest under s.mu — f also moves the
 // requester's own bag, which the cmd path already holds — and persists the
 // change. Returns the chest after. Called with s.mu NOT held.
-func (s *Server) chestMove(id uint32, f func(chest *store.Player) error) ([]store.Stack, error) {
+func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error) {
 	s.mu.Lock()
+	if m := s.machineOf(s.world.Ents[id]); m != nil && side != "" {
+		// Phase 33: a machine's buffer, run to now first so a take sees
+		// what has landed.
+		e := s.world.Ents[id]
+		keys := s.stepMachineLocked(e, m, nowMs())
+		buf := &m.In
+		if side == "out" {
+			buf = &m.Out
+		}
+		box := store.Player{Inventory: *buf}
+		if err := f(&box); err != nil {
+			s.mu.Unlock()
+			s.persistKeys(keys)
+			return nil, err
+		}
+		*buf = box.Inventory
+		keys = append(keys, s.stepMachineLocked(e, m, nowMs())...) // a put may start a unit
+		keys = append(keys, structureOf(e).Key)
+		out := append([]store.Stack{}, (*buf)...)
+		s.mu.Unlock()
+		s.persistKeys(keys)
+		return out, nil
+	}
 	st := structureOf(s.world.Ents[id])
 	if st == nil {
+		if e := s.world.Ents[id]; e != nil {
+			// Phase 30: a vehicle's cargo hold.
+			out, key, err := s.holdMoveLocked(e, f)
+			s.mu.Unlock()
+			if err == nil {
+				s.persistHold(key)
+			}
+			return out, err
+		}
 		s.mu.Unlock()
 		return nil, errStructureGone
 	}
@@ -485,6 +609,10 @@ func (s *Server) chestMove(id uint32, f func(chest *store.Player) error) ([]stor
 	st.Stacks = chest.Inventory
 	out := append([]store.Stack{}, st.Stacks...)
 	key := st.Key
+	if st.Bag && len(st.Stacks) == 0 {
+		s.world.Remove(id) // Phase 31: an emptied bag goes at once
+		s.syncWorldEnts()
+	}
 	s.mu.Unlock()
 	s.persistStructure(key)
 	return out, nil
@@ -512,7 +640,7 @@ func (s *Server) startPickUp(c *client, id uint32) string {
 		return "not_found"
 	case c.ident == nil || st.Owner != c.ident.token:
 		return "not_yours"
-	case len(st.Stacks) > 0 && !s.reg.Items[e.Def].Demolish:
+	case (len(st.Stacks) > 0 || !st.Machine.empty()) && !s.reg.Items[e.Def].Demolish:
 		return "not_empty"
 	case s.channelling(c):
 		return "busy"
@@ -524,7 +652,7 @@ func (s *Server) startPickUp(c *client, id uint32) string {
 
 // endPickUp clears c's pick-up and sends pick_up_end: ok with the bag, or
 // the reason. Under s.mu.
-func (s *Server) endPickUp(c *client, reason string, inventory []store.Stack) {
+func (s *Server) endPickUp(c *client, reason string, inventory store.Stacks) {
 	id := c.pickup.structure
 	c.pickup = pickUpState{}
 	body := map[string]any{"structure": id, "ok": reason == ""}
@@ -548,7 +676,7 @@ func (s *Server) stepPickUps() []*client {
 		if c.entity == nil || k.structure == 0 || k.pending {
 			continue
 		}
-		if end := channelBroken(k.from, c.entity.State.Pos, c.vitals.DeadTicks > 0); end != "" {
+		if end := channelBroken(k.from, c.entity.State.Pos, c.vitals.DeadTicks > 0 || c.vitals.Downed()); end != "" {
 			s.endPickUp(c, end, nil)
 			continue
 		}
@@ -591,7 +719,7 @@ func (s *Server) drainPickUps(due []*client) {
 				return
 			}
 			demolish := s.reg.Items[e.Def].Demolish
-			if len(st.Stacks) > 0 && !demolish {
+			if (len(st.Stacks) > 0 || !st.Machine.empty()) && !demolish {
 				s.endPickUp(c, "not_empty", nil) // a party member filled it mid-channel
 				return
 			}
@@ -623,7 +751,7 @@ type deliverResult struct {
 // n out of the requester's bag — the cmd path's own player row, already
 // held — and returns how many it moved (sim refusal not_owned for none).
 // Called with s.mu NOT held.
-func (s *Server) deliver(c *client, id uint32, item string, qty int, take func(item string, n int) (int, error)) (deliverResult, error) {
+func (s *Server) deliver(c *client, id uint32, item string, qty int, take func(item string, n int) ([]store.Stack, error)) (deliverResult, error) {
 	s.mu.Lock()
 	res, key, err := s.deliverLocked(c, id, item, qty, take)
 	s.mu.Unlock()
@@ -637,7 +765,7 @@ func (s *Server) deliver(c *client, id uint32, item string, qty int, take func(i
 // row changed. On the last unit the site becomes its Becomes in place:
 // same entity id, the def swapped, a despawn then a spawn broadcast, the
 // bill's Construction XP (Σ value × qty / 2) to c.
-func (s *Server) deliverLocked(c *client, id uint32, item string, qty int, take func(item string, n int) (int, error)) (deliverResult, string, error) {
+func (s *Server) deliverLocked(c *client, id uint32, item string, qty int, take func(item string, n int) ([]store.Stack, error)) (deliverResult, string, error) {
 	e := s.world.Ents[id]
 	st := structureOf(e)
 	if st == nil {
@@ -659,20 +787,24 @@ func (s *Server) deliverLocked(c *client, id uint32, item string, qty int, take 
 	if need <= 0 {
 		return deliverResult{}, "", sim.RefusalError{Reason: "not_wanted"}
 	}
-	n, err := take(item, min(qty, need))
+	taken, err := take(item, min(qty, need))
 	if err != nil {
 		return deliverResult{}, "", err
 	}
-	merged := false
-	for i := range st.Stacks {
-		if st.Stacks[i].Item == item {
-			st.Stacks[i].Qty += n
-			merged = true
-			break
+	// Phase 33: a bill counts units of any grade; each grade keeps its
+	// own stack in what the site holds.
+	for _, got := range taken {
+		merged := false
+		for i := range st.Stacks {
+			if st.Stacks[i].Item == got.Item && st.Stacks[i].UID == 0 && sim.GradeOf(st.Stacks[i]) == sim.GradeOf(got) {
+				st.Stacks[i].Qty += got.Qty
+				merged = true
+				break
+			}
 		}
-	}
-	if !merged {
-		st.Stacks = append(st.Stacks, store.Stack{Item: item, Qty: n})
+		if !merged {
+			st.Stacks = append(st.Stacks, got)
+		}
 	}
 	res := deliverResult{Bill: siteRemaining(site, st.Stacks), Pct: sitePct(site, st.Stacks)}
 	e.Health = res.Pct

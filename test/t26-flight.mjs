@@ -17,7 +17,8 @@
  * buyer's token does not duplicate the ship (C33's persistence half).
  *
  * Run: node test/t26-flight.mjs   (needs a server whose SA_START includes
- *   ship.v1=1, e.g. SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1";
+ *   ship.v1=1, e.g. SA_GUESTS=1
+ *   SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1";
  *   SA_SERVER_URL=ws://127.0.0.1:1809x/ws for a bare one)
  */
 import { readFileSync } from 'node:fs'
@@ -30,7 +31,7 @@ const frame = (type, body) => { const o = u8(2 + body.length); new DataView(o.bu
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }

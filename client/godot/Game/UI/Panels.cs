@@ -284,6 +284,13 @@ namespace SpaceAdventure.Game.UI
         /// <summary>The rig's scroll proof: where the list is, and a way to move it.</summary>
         public int ScrollOffset => _scrollBox != null && GodotObject.IsInstanceValid(_scrollBox) ? _scrollBox.ScrollVertical : -1;
         public void ScrollTo(int px) { if (_scrollBox != null && GodotObject.IsInstanceValid(_scrollBox)) _scrollBox.ScrollVertical = px; }
+        /// <summary>Phase 33 rig: scroll the stock list so row `index` is at the top.</summary>
+        public void ScrollToRow(int index)
+        {
+            if (_scrollBox == null || !GodotObject.IsInstanceValid(_scrollBox) || _scrollBox.GetChildCount() == 0) return;
+            if (_scrollBox.GetChild(0) is Control list && index >= 0 && index < list.GetChildCount() && list.GetChild(index) is Control row)
+                _scrollBox.ScrollVertical = (int)row.Position.Y;
+        }
 
         /// <summary>Phase 13: STOCK or BUYBACK, WoW's two tabs.</summary>
         private bool _buybackTab;
@@ -325,21 +332,43 @@ namespace SpaceAdventure.Game.UI
                 scroll.AddChild(list);
                 foreach (var e in stock)
                 {
-                    string item = e.item;
+                    // Phase 29: a skinned row is the base item in that look: drawn as the skin, bought with it.
+                    string item = e.Display;
                     int price = e.price;
                     SpaceAdventure.Net.Defs defs = _character.Defs;
                     var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = item, Qty = 1 };
-                    bool owned = _character.SlotHolding(item) != "";
+                    bool owned = _character.Equipped.ContainsValue(item);
                     bool canAfford = credits < 0 || credits >= price;
-                    Control buy = canAfford
-                        ? Styles.Button("BUY", false, () => { _send(_interact.BuyCmd(_nextSeq(), item, price)); Rebuild(); })
+                    // Phase 33: a capped row (the vendor's basic materials) says what today leaves.
+                    string daily = _interact.DailyNote(e);
+                    bool soldOut = daily == "sold out today";
+                    Control buy = canAfford && !soldOut
+                        ? Styles.Button("BUY", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin)); Rebuild(); })
                         : Styles.Display_("—", 12, Styles.Dust);
+                    int bulk = Interaction.BulkQty(defs.Item(e.item)?.StackMax ?? 1, price, credits, e.daily, _interact.DailyLeftFor(e));
+                    if (bulk > 0 && !soldOut)
+                    {
+                        var both = Styles.Column(2);
+                        both.AddChild(buy);
+                        both.AddChild(Styles.Button($"×{bulk}", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin, bulk)); Rebuild(); }));
+                        buy = both;
+                    }
                     var priceLab = Styles.Display_($"{price} cr", 13, canAfford ? Styles.Amber : Styles.Dust);
-                    priceLab.CustomMinimumSize = new Vector2(60, 0);
+                    priceLab.CustomMinimumSize = new Vector2(96, 0);
                     priceLab.HorizontalAlignment = HorizontalAlignment.Right;
+                    Control priceCol = priceLab;
+                    if (daily != "")
+                    {
+                        var col = Styles.Column(0);
+                        col.AddChild(priceLab);
+                        var left = Styles.Display_(daily, 11, soldOut ? Styles.Danger : Styles.Dust);
+                        left.HorizontalAlignment = HorizontalAlignment.Right;
+                        col.AddChild(left);
+                        priceCol = col;
+                    }
                     list.AddChild(Styles.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
                         defs.ItemName(item) + (owned ? "  ·  worn" : ""), Styles.Rarity(defs.ItemRarity(item)),
-                        defs.Item(item)?.Desc ?? "", priceLab, buy));
+                        defs.Item(item)?.Desc ?? "", priceCol, buy));
                 }
                 body.AddChild(scroll);
             }
@@ -363,12 +392,13 @@ namespace SpaceAdventure.Game.UI
                 for (int i = entries.Length - 1; i >= 0; i--)
                 {
                     var e = entries[i];
-                    string item = e.item;
+                    string item = e.Display;
                     SpaceAdventure.Net.Defs defs = _character.Defs;
-                    var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = item, Qty = e.qty };
+                    // Phase 29: an instance row is that very item (its quality and maker on hover), bought back by uid.
+                    var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = item, Qty = e.qty, Inst = e };
                     bool canAfford = _character.Credits < 0 || _character.Credits >= e.price;
                     Control back = canAfford
-                        ? Styles.Button("BUY BACK", false, () => { _send(_interact.BuybackCmd(_nextSeq(), item)); Rebuild(); })
+                        ? Styles.Button("BUY BACK", false, () => { _send(_interact.BuybackCmd(_nextSeq(), e)); Rebuild(); })
                         : Styles.Display_("—", 12, Styles.Dust);
                     var priceLab = Styles.Display_($"{e.price} cr", 13, canAfford ? Styles.Amber : Styles.Dust);
                     priceLab.CustomMinimumSize = new Vector2(60, 0);

@@ -1541,6 +1541,1651 @@ of frame and guard (the gap is narrower than a finger); on the Vanguard
 bodies the support fingers on the pistol hook forward of the grip. The
 user's eyes in a playtest are the word on C213.
 
+## Phase 27 task 3, finished: melee grips and the gun-grip defects (2026-12-19)
+
+**Melee grips are now solved by contact.** `human.py` `solve_melee` grips the real item mesh, the same way the gun holds are built. The meshes are imported from `art/items/<id>.glb`, with a BVH for distance and the sign taken from the nearest face normal. The representative mesh is `melee.sword` for one-handers and `melee.greatsword` for two-handers. The palm is searched along and round the haft, and each fingertip is scored by how far round the haft it gets. The thumb aims outside the index finger's middle segment.
+
+The four player bodies now carry `hold.melee.r`, `hold.melee2h.r` and `hold.melee2h.l`. Each is the item's `grip` or `fore` frame as that hand holds it, and `verify.mjs` requires all three. Every `fp_*_melee*` clip carries the solved fingers. In two-handed swings, the left hand is placed on the solved weapon frame and may turn up to ±60° round the haft to keep the wrist easy.
+
+Third person is bit-identical on all eight bodies: 30/30 non-fp clips, plus the `hand.r` and `hand.l` mounts. The checker compared each GLB against its HEAD version.
+
+**Gun-grip fixes:**
+
+- **Firing thumb.** The thumb now has a face to lie on: the receiver's upper left face on the rifle, and the grip's left face below the slide on the pistol. Its cost is now the distance to that face, not to a point. The grid is wider (base swing −130..150, lift −130..90). The palm search also scores how far the thumb web sits behind the grip, and penalises any finger segment inside the gun.
+- **Pistol mesh.** `gen_weapon.py` `build_pistol`: the guard bar used to float 12 mm under the frame. It now runs from the grip's front to a front post that rises into the frame. `weapon.sidearm` goes from 120 to 132 tris. The trigger finger lies along the frame, above the guard; the middle finger sits under the guard.
+- **Pistol support hand.** The search now scores fingers that hook forward of the firing hand's front layer. The support hand is held square to the grip, with no yaw or pitch, because either one put `fp_lower_pistol` past FP-POSE's 90° wrist limit on six bodies. Lower-pose wrists, left hand, now range from 58 to 82 across all eight bodies.
+
+Thumb results, from the solver log: distance from its face (rifle r / pistol r), then pistol l distance from its spot.
+
+| body | rifle r | pistol r | pistol l spot |
+|---|---|---|---|
+| char.player | 0.7 cm | 0.0 cm | 0.1 cm |
+| char.player.f | 0.0 cm | 0.8 cm | 0.8 cm |
+| char.ubc | 0.0 cm | 0.0 cm | 5.6 cm |
+| char.ubc.f | 0.9 cm | 1.7 cm | 3.0 cm |
+
+Before, the firing thumbs were 1.9–8.9 cm off their spot. Measured the same way, they are still 0.7–5.0 cm off it now (most 2.9–3.7 cm), because the tip now rests on the face instead of on that one point. Hold-pose wrists range from 27 to 62 on every body and class. Melee mounts sit 34–64 mm from the solved sockets, mostly toward the wrist.
+
+`-uiMotion` (960x540, about 15 fps) measures the gap from each hold empty to its socket. Pops are under 2 everywhere.
+
+| body / gun | worst gap outside reload | reload (left hand off on purpose) |
+|---|---|---|
+| char.player rifle | 0.0 cm | 11.3 cm |
+| char.player pistol | 0.0 cm | 5.1 cm |
+| char.ubc rifle | 1.4 cm (unaim, left) | 13.6 cm |
+| char.ubc pistol | 0.0 cm | 7.2 cm |
+
+Other checks:
+
+- `npm --prefix art test`: OVERALL PASS, verify 282/282.
+- Body builds: all eight exit 0, with no FP-POSE.
+- `make fp-sheet`: every clip framed within 0.05 m (4 bodies x 50 frames), no FAIL.
+
+**Still off:**
+
+- **MakeHuman pistol firing hand (char.player, char.player.f).** It is the weakest grip: the fingers do not clearly reach the grip's left side, the thumb sometimes loops, and the skin sinks about 1 cm into the grip at the palm and thumb base.
+- **Skin through the mesh.** Fingers sink 2–10 mm into the gun or haft in places. On the char.ubc greatsword right hand, three base segments read 14–17 mm deep. That reading may be a sign artifact of the non-manifold mesh; it does not show in the renders.
+- **Rifle support fingers** are splayed open on the right side.
+- **Left thumbs.** Some are still 3–6 cm off their spot (char.ubc pistol l 5.6 cm, char.ubc.f 3.0–4.0 cm).
+- **MakeHuman two-handed left wrist.** It shows a candy-wrapper twist.
+- **Melee in the current client.** The client still hangs melee weapons on `hand.r` with BladeFrame. Until it hangs them from the `hold.melee*` empties, first-person melee draws the weapon 3.5–6 cm from where the fingers close.
+
+## Phase 27 task 5: third person on the Universal Animation Library (2026-12-19)
+
+**What moved.** All eight bodies `human.py` builds (`char.player`, `char.player.f`, `char.ubc`, `char.ubc.f`, and the NPC bodies `npc.grunt`, `npc.gunner`, `npc.shopkeeper`, `npc.dispatcher`) now take their third-person clips from UAL1/UAL2 [Standard] (`art/vendor/ual1`, `ual2`, CC0). They share the 53-bone skeleton, so the NPCs moved with no extra code. A new module, `art/tools/bpy/ual.py`, does the retarget. Its docstring has the method; in short:
+
+- It works in armature space. Each bone takes the source bone's turn from its rest and applies it to the target's rest. The target's rest is first lined up with the pack's T-pose: bone direction, and for forearms, hands and fingers the knuckle row too.
+- The pelvis moves by the source offset scaled by leg length (target/source 1.03–1.20).
+- The lowest of heel, ball and toe tip is lifted exactly as the source's is.
+- The Root bone never moves. A loop's pelvis drift is removed and its last key is its first.
+- Every bone is keyed on every frame (30 fps), so every clip keys the same 159 tracks.
+
+| our clip | from |
+|---|---|
+| `idle` | `Idle_Loop` |
+| `walk` | `Jog_Fwd_Loop`, re-timed: planted foot at 4.5 m/s (1.23–1.51 s a cycle by body) |
+| `sprint` | `Sprint_Loop`, re-timed: planted foot at 7.5 m/s (0.80–0.95 s) |
+| `hit` | `Hit_Chest` |
+| `die` | `Death01` (2.4 s; was 1.1 s) |
+| `idle_armed_pistol` | `Pistol_Idle_Loop` |
+| `walk/sprint_armed_pistol` | jog/sprint legs + `Pistol_Idle_Loop` frame 0 above the waist |
+| `idle_armed_melee` | `Sword_Idle` |
+| `walk/sprint_armed_melee` | jog/sprint legs + `Sword_Idle` frame 0 above the waist |
+| `attack_melee` | `Sword_Regular_A` above the waist over `Sword_Idle` legs; eased in from the stance over 0.1 s, out over 0.13 s; 0.57 s as before |
+| `hit_armed*` (all four classes) | `Hit_Chest` legs; the class's upper body turned by the source chest's flinch |
+| `idle/walk/sprint_armed` (long guns) | `Idle_Loop` / jog / sprint legs + the static `AIM3P` rifle hold above the waist |
+| `idle/walk/sprint_armed_melee2h` | the same legs + the static `M2_AIM3P` hold |
+| `attack_melee2h`, `attack_spin_melee2h` | the solver's swings (`SWING2`, `SPIN`; UAL has no two-hander) above the waist over `Idle_Loop` legs |
+| `sit`, `sit_drive`, `sit_armed*` | unchanged, still posed by `human.py` (UAL's `Sitting_Idle_Loop` and `Driving_Loop` would not line up with the seat eye or the wheel) |
+
+"Above the waist" means that `spine_01` holds the pose's armature-space turn and the pelvis swivels under it. Every bone above `spine_01` keeps the pose's local turn.
+
+**Deleted from `human.py`:** `gait()`, the solver idle/walk/sprint and armed gaits, the `flinch` hit and `die` clips, `ease`, `SWING1` and the third-person one-handed swing, and the unused `TWIST`. The `fp_*` set, the seated clips, the static holds and the two-hander swing targets stay.
+
+**Measured:**
+
+- **First-person and seated clips bit-identical** on all eight bodies: 28/28 `fp_*` and 6/6 `sit*` clips, the `hand.r`/`hand.l` mounts, all seven `hold.*` empties and every other node's rest. The comparer decoded each GLB against a copy taken before the rebuild.
+- **Builds:** all eight exit 0, no `FP-POSE`. `npm --prefix art test`: OVERALL PASS, verify 282/282. `make fp-sheet`: "every clip framed within 0.05 m", no FAIL, exit 0.
+- **New check in `verify.mjs`, every `animated` body:**
+  - Every loop ends where it starts.
+  - No loop moves `Root`.
+
+  The old GLBs pass it too. A doctored clip fails both checks.
+- **Planted-foot speed** (`char.player` / `char.ubc`): walk 4.32 / 4.47 m/s, sprint 7.28 / 7.49 m/s.
+- **Sole height** against the rest sole: no lower than 2.5 cm in any gait frame (a toe dipping at heel strike), and within 0.6 cm in idle, hits and attacks.
+- **GLB size** up 0.26–0.30 MB per body. Example: `player.glb` 2.81 → 3.07 MB, `ubc.glb` 5.32 → 5.61 MB. All are under `BODY_BYTES` (8 MB).
+- **Clip count** unchanged at 58 per body.
+
+**Looked at:**
+
+- Blender strips, side and front: walk, sprint, rifle walk, rifle sprint, pistol walk/sprint, sword swing, two-hander swing and spin, hit, die on `char.player` and `char.ubc`, beside the UAL mannequin's strips. Hand close-ups too.
+- In game: a stand-in jogging with a rifle, one idling with a pistol, one unarmed jogging, and two NPCs idling armed. All rest on the ground, and no `anim:` lines appeared.
+
+**Still off:**
+
+- **Gait speed is fixed.** The client plays a gait at one rate, so the walk is a jog timed for 4.5 m/s. Bodies moving slower skate: NPCs at 3–4 m/s, and the 2.25 m/s aimed walk (Phase 28) shows the feet sliding 2x. The client would need gait playback scaled by observed speed, or a slow walk clip (UAL `Walk_Loop`).
+- **Static uppers look stiff.** The rifle and two-hander upper bodies are static by design and look stiff at a sprint.
+- **The sword swing starts upright.** UAL's slash starts from a neutral stand, not the sword stance. The 0.1 s ease-in hides most of it.
+- **Bodies not looked at:** `char.player.f`, `char.ubc.f` and the NPC bodies, by eye in Blender. They were built, verified and compared only.
+
+## Phase 27 task 6: third-person hands and gait speed (2026-12-19)
+
+**Hands (C214).** `AlignToForearm` (Entities.cs) now seats a third-person weapon by the body's hold empties when it has them (all eight human.py bodies): the weapon's `grip` frame on `hold.<class>.r`. A new `ThirdPersonHold` skeleton modifier, followed by a `HandIk` used as it is, then puts both hold empties on a stand-in of the weapon posed from this frame's clip (`ik_weapon`, a copy of `grip`/`fore`; the real weapon rides the hand's bone attachment, which moves only after the modifiers). For long guns and two-handers the stand-in's grip -> fore-end runs along the clip's right -> left empties, its top between the two hands' tops; the right empty's frame alone tipped the rifle about 40 degrees down, because the static `AIM3P` upper was authored for the old palm grip. Pistol and one-handed blade: the right empty's frame as it is. Fingers take the class's `fp_idle` grip. When a support arm is too short for where the clip puts the fore-end, the weapon is drawn toward that shoulder, up to 8 cm (char.player's rifle hold was 4.6 cm short). The weights ease over 0.2 s: in on equip, out on unequip, during `die`, when the weapon is hidden (seated), and on a swing whose fore-end is out of reach. Applies to remote players, armed humanoid NPCs, the local body (its shadow) and the sheet doll. Bodies without empties, and the first-person arms, keep the old rule. The UAL pistol clips' own left hand is 7.9–8.4 cm off the sidearm's `fore` (`-uiHandsIk 0`), so the pistol is IK'd too.
+
+**Gait.** Human.py bodies (those that carry `fp_idle`) play `walk*` at speed / 4.5 and `sprint*` at speed / 7.5, clamped to 0.45–1.35 and eased (rate 6/s). Idle, hit, attack and die play at 1. Hysteresis: walk at > 0.35 m/s, back to idle under 0.25; sprint at > 6.0, back to walk under 5.5. The rule is speed only: `Pose` (shared Timeline) drops the snapshot's sprinting flag, and there is no aim flag on the wire. Creatures keep their pack's rate.
+
+| speed (m/s) | gait | rate |
+|---|---|---|
+| 2.25 (aimed walk) | walk | 0.50 (stand-in measured 2.22 -> 0.49) |
+| 3.0 (gunner) | walk | 0.67 (grunt measured 3.24 -> 0.76) |
+| 4.0 | walk | 0.89 |
+| 4.5 | walk | 1.00 (stand-in 4.37 -> 0.97) |
+| 7.5 | sprint | 1.00 (stand-in 7.03 -> 0.99) |
+
+**Death length.** `DeathLength` already read the `die` clip (2.4 s), and the corpse hides exactly then. The new defect was the rate: a body that died mid-walk would play `die` at the walk's rate (0.5 at 2.25 m/s, so 4.8 s), and Render would hide it halfway through. `die` and the other one-shots now always play at 1. Server-side, nothing else assumes a length: player respawn is 5 s and NPC respawn is 20 s, and loot is dropped by the server at death.
+
+**Measured** with `-uiHands`, read in Entities.cs; Rig.cs is unchanged. It logs every 3 s for each body within 15 m and for the local body. Each gap is the distance from a hold empty to the weapon's `grip`/`fore` as drawn, min/mean/max in cm, split into idle and moving:
+
+| body | class | idle R / L | moving R / L |
+|---|---|---|---|
+| stand-in char.player | rifle | 0.0 / 0.0 | 0.0 / 0.0 (walk, aimed walk, sprint) |
+| stand-in char.player | pistol | 0.0 / 0.0 | 0.0 / 0.0 |
+| stand-in char.player | sword | 0.0 / none | 0.0 / none |
+| stand-in char.player | greatsword | 0.0 / 0.0, swings 0.0 / max 3.5 | 0.0 / 0.0 |
+| Recruit Tam (char.player NPC) | rifle | 0.0 / 0.0 | — |
+| Veteran Kade (char.ubc NPC) | dmr | 0.0 / 0.0 | — |
+| npc.gunner | rifle | 0.0 / 0.0 | 0.0 / 0.0 (1.3 m/s) |
+| local body | rifle | 0.0 / 0.0 | 0.0 / 0.0 |
+
+The 3.5 cm is one swing frame. Wrist bend (right, left), in degrees: char.player rifle 49,41; char.ubc dmr 63,32; gunner 56,26; pistol 17–19, 49–50; greatsword 28,42 at rest and up to 90 in a swing.
+
+**Looked at** (`/tmp/sa-t6/*.png`): rifle front/side, pistol front/side, sword, greatsword front/side/mid-swing, Recruit and Veteran close-ups, death, local shadow. Left hand on the fore-end, the weapon seated in the right hand, nothing twisted. The rifle sits at a level low ready. The UAL `Sword_Idle` holds the blade out to the side; the old rule gave the same direction.
+
+**Still off:**
+
+- The stand-in cannot pick a body, so char.ubc was seen only as Veteran Kade. `char.player.f` and `char.ubc.f` were not looked at.
+- `sit_armed` was not looked at.
+- The UAL sword stance holds the blade out sideways.
+- A swing can bend the right wrist to 90 degrees.
+## Phase 27 task 4: reload, swings and fists as curves (2026-12-19)
+
+First-person melee is now weapon-first like the guns. Reloads, swings and empty hands are posed by code from authored curves (`PoseCurve`: cubic Hermite, Catmull-Rom tangents, at rest at both ends). The `fp_reload`, `fp_attack*` and `fp_fire*` clips are no longer played in first person. Only the static base pose (`fp_idle`, `fp_ads`, `fp_lower`, `fp_unarmed`) still plays under HandIk; it now blends over 0.18 s, the same time as the gun's ease to the sight.
+
+**What changed (client only):**
+
+- **Blades.** The weapon is posed in camera space: ready, lowered and sprint poses (sprint: blade back over the right shoulder), with sway and bob, eased between. The right hand is on `hold.melee`/`hold.melee2h`; a two-hander's left hand turns round the haft. A per-frame elbow pole keeps both wrists straight. `AlignToForearm` is no longer used in first person; third person still uses it.
+- **Swings.** `attack` is a diagonal cut, upper right to lower left. The two-hander's version is held closer so char.ubc's left arm reaches. `attack_spin` is a flat sweep right to left. Timing follows the weapon's `interval`: the action keys keep their seconds and the recovery stretches. The strike crosses the view centre about 0.15 s (1h) or 0.24 s (2h) after the press; the server resolves the hit at the press.
+- **Reload.** The gun rises, cants and rolls so the magazine side faces the eye. The left hand goes fore → magazine → out (down and away) → in → slap → fore, at IK weight 1. The pistol has a smaller curve (k 0.65) to its grip-base cell. Neither gun has a `mag` node, so the magazine point is derived from `grip` using the boxes in `art/tools/gen_weapon.py`.
+- **Fists.** Empty hands are two IK targets with sway and bob (the `UnarmedHand` trim is gone). There is no jab, because unarmed cannot attack (Boot gates fire on `Armed`, and the server drops an unarmed fire).
+- **No ADS on a blade.** Blades never set the aim bit, so there is no FOV zoom.
+- **Reach margin.** `ReachSlack` went from 2 cm to 3.5 cm, because char.ubc's support hand was 1.2–2.1 cm short mid-ease.
+- **`-uiMotion`.** Gaps are now measured against the moving IK target. Two new tail columns: `short` and `curve`. Melee runs: idle, walk, sprint, stop, swing ×3 (or spin), settle, sprint, sprint-swing, stop.
+- **`fp_motion.py`.** Reads columns by header name, prints a handR column and `short`, and a bore with no gun reads 0.
+- **`-uiFpSheet`.** Now shows code poses plus frozen curves at u = 0, .12, .20, .28, .36, .48, .62, .80. `-uiFpSheetOnly <prefix>` limits it to one set. The `lift=` value is always 0.
+- **Self-tests.** simdump: 5 pose-curve checks. Engine: base-pose pick, a swing audit (every table × interval crosses the view centre and stays out of the near plane), and reload-returns-to-fore checks for both guns.
+
+`fp_motion --max-gap 0.02 --max-pop 8`, no exemptions (960x540; the machine was shared, so fps varied). Worst values per run:
+
+| body / item | min fps | worst gap cm | worst pop (phase) | worst short cm | result |
+|---|---|---|---|---|---|
+| char.player weapon.pulse | 14 | 0.0 | 2.1 (reload) | -5.6 | within limits |
+| char.player weapon.sidearm | 14 | 0.0 | 1.8 (burst) | -10.8 | within limits |
+| char.player melee.sword | 4 | 0.0 | 2.2 (sprint2) | -15.9 | within limits |
+| char.player melee.greatsword | 13 | 0.0 | 2.3 (swing) | -7.1 | within limits |
+| char.ubc weapon.pulse | 14 | 0.6 | 2.2 (reload) | +0.6 | within limits |
+| char.ubc weapon.sidearm | 14 | 0.0 | 2.1 (sprint) | -2.2 | within limits |
+| char.ubc melee.sword | 10 | 0.0 | 4.3 (swingend) | -2.3 | within limits |
+| char.ubc melee.greatsword | 3 | 1.7 | 2.5 (swing) | +1.7 | within limits |
+| char.player.f weapon.pulse | 14 | 0.0 | 2.1 (reload) | -2.6 | within limits |
+| char.player.f melee.sword | 5 | 0.0 | 2.3 (sprintswing) | -9.8 | within limits |
+| char.player.f melee.greatsword | 13 | 0.0 | 3.9 (swing) | -6.9 | within limits |
+| char.ubc.f weapon.pulse | 14 | 1.5 | 1.8 (sprint) | +1.5 | within limits |
+| char.ubc.f melee.sword | 5 | 0.0 | 2.0 (sprint) | -4.4 | within limits |
+| char.ubc.f melee.greatsword | 7 | 0.0 | 4.4 (swingend) | -1.3 | within limits |
+
+Fists (`-uiMotion`, no item): char.player and char.ubc.f both within limits, gaps 0.0, pops ≤ 1.9.
+
+Wrists from the sheet (`fp: wrist=(r,l)`, degrees):
+
+- **Held poses.**
+  - Sword: 2–22 on char.player, 11–40 on char.ubc.
+  - Greatsword: 6–30 on char.player, 1–37 on char.ubc.
+  - Fists: 3–21.
+- **Swings.**
+  - `attack`: at most 43 (char.player) and 59 (char.ubc).
+  - `attack_spin`: at most 74 (char.player) and 102 (char.ubc, at u 0.28).
+- **Reload, left hand.**
+  - Rifle on char.player: 16–61 at the magazine, and 108–113 while it is out under the frame.
+  - Rifle on char.ubc: 87–98 out.
+  - Pistol: 25–59.
+
+**By eye** (char.player, eye view and `-uiFpOrbit` side view):
+
+- **Rifle reload.** The gun rises and cants. The left hand is seen leaving fore (u .12–.28) and slapping back (.80). From the side it reaches the magazine, drops away and returns.
+- **Pistol reload.** The left hand stays in view at the grip base.
+- **Sword `attack`.** It reads as a diagonal cut through the centre.
+- **Greatsword `attack`.** The blade sweeps low across the view. At the wind-up the left forearm shows as a large grey slab in the bottom-left.
+- **Spin.** A flat sweep, with both hands on the haft throughout.
+
+**Still off:**
+
+- The magazine is part of the gun mesh, so nothing comes out; the hand mimes the swap.
+- The rifle's left wrist bends 108–113° for about 0.3 s mid-reload, while the hand is below the frame. Seven turns were tried; none brought both bodies under 105.
+- `attack_spin` reaches 102° on char.ubc.
+- In the eye view, the follow-through (u ≈ .36–.48) leaves the frame almost empty.
+- The two-hander's wind-up shows the left forearm big and close to the lens.
+- The char.ubc greatsword run was measured at 3 fps (machine load 80). Its sprint-swing left hand was 1.7 cm short, within the 2 cm limit but close to it.
+
+## First-person framing pass (2026-12-19)
+
+Hip and ADS framing toward the PlanetSide 2 reference, plus the task-4 leftovers. Client only: `client/godot/Game/{ViewModel,HandIk,Boot,Rig}.cs` and `tools/fp_motion.py`. No art was rebuilt. The `fp:` audit line now carries `frame=(top left right bottom clip muzzle hand.r hand.l)`: screen fractions from the held mesh's real vertices, and `clip` (cm) for a near-plane breach inside the view.
+
+**What changed (old → new):**
+
+- **Rifle-class hip (pulse, smg, dmr).**
+  - `HoldSight`: (0.12, −0.12) → (0.18, −0.04).
+  - `HoldDepthRifle`: 0.27 → 0.30.
+  - New `HipCantRifle` 4° (top to the right) and `HipPitchRifle` 7° (muzzle down).
+- **Pistol hip.**
+  - New `HoldSightPistol` (0.07, −0.062).
+  - `HoldDepthPistol`: 0.36 → 0.34.
+  - New `HipCantPistol` 4°.
+- **ADS.**
+  - `SightDistanceRifle`: 0.20 → 0.24.
+  - Removed the −1.2 cm sight-line drop. It had put the rear posts 73 px below the crosshair.
+- **Lower and sprint, long guns only.**
+  - They now pivot about the grip, not the rear sight.
+  - Lower: pitch 15 → 20, yaw 25 → 28, lift +0.035 → −0.035.
+  - Sprint: pitch 12 → 14, yaw 22 → 30, roll 16 → 22, lift +0.045 → −0.03.
+  - The pistol keeps the old values and the rear-sight pivot (`PLower*`, `PSprint*`).
+- **Elbows.**
+  - New `HandIk.Straight`. When it is above 0, the elbow is searched on the IK circle (36 tries) for the straightest wrist against the knuckle line.
+  - The search also keeps the elbow at least 6 cm below the wrist and penalises an elbow inside the view (`HandIk.InView`).
+  - `Straight` is 1 on long guns and 0.5 on the pistol (rising to 1 in lower and sprint). It is 0 on blades and fists.
+- **Reach.**
+  - The hip pull-in goes along `HipReachDir` (−0.3, −0.1, 1), not straight back.
+  - Sprint, lower and reload hold the pull and never release it mid-motion. This fixed one-frame 4–6 cm support-hand gaps on char.ubc and char.ubc.f.
+- **ReloadPath gun keys.** Rifle and pistol lift and pitch were lowered (rifle u .12 key: 0.07 / 14° → 0.02 / 8°). The muzzle now stays at about (0.56, 0.60–0.65) and no longer climbs onto the crosshair.
+- **Fists.**
+  - `FistR`: (0.19, −0.20, −0.43) → (0.17, −0.17, −0.42).
+  - `FistL`: (−0.16, −0.22, −0.39) → (−0.15, −0.19, −0.38).
+- **SwingTable.**
+  - `Ready1` and `Ready2` are raised. Follow-throughs are raised from y −0.23/−0.25 to −0.15/−0.18, so they stay in frame.
+  - `Attack2` wind-up: (0.22, −0.02, 0.32) → (0.20, −0.12, 0.36).
+  - `Attack2` strike: (0.02, −0.10, 0.36 | −0.85, 0.30, 0.40) → (−0.06, −0.10, 0.31 | −0.75, 0.40, 0.40). This keeps char.ubc's left hand in reach.
+  - `Spin` wind-up and follow-through are moved inboard.
+- **Sway and bob.**
+  - `SwayDegrees` 0.9 per px/frame (unclamped) → `SwayPerPxS` 0.004° per px/s, clamped to ±2.5°.
+  - Smoothing: 12 → 10.
+  - `BobAmount`: 0.010 → 0.006.
+- **Third-person body.** The first-person `Hold()` now passes `HoldClass` to `AlignToForearm`, as `Entities` does. Before, it was dropped and the local shadow guessed its hold.
+- **Rig.**
+  - `-uiFpSheetOnly` takes a comma list.
+  - The rig light moved above and to the left of the eye.
+  - `fp_motion.py` prints the worst wrist per phase (`wR wL`) and takes `--max-wrist`.
+
+**Hip framing, char.player at 1920×1080** (fractions of width and height from the top left; the reference wants top 0.55–0.65, muzzle 0.60–0.70 × 0.65–0.75, span ≈ 0.33):
+
+| item | top | span (left → right) | muzzle (x, y) | wrists (R, L) |
+|---|---|---|---|---|
+| pulse | 0.61 | 0.60 → 0.96 | 0.62, 0.69 | 64, 28 |
+| smg | 0.61 | 0.62 → 0.97 | 0.63, 0.69 | 64, 28 |
+| dmr | 0.57 | 0.56 → 0.94 | 0.57, 0.69 | 64, 31 |
+| sidearm | 0.61 | 0.55 → 0.63 | 0.56, 0.66 | 42, 31 |
+
+- **Sword.** The blade runs 0.51 → 0.78, rising to the top edge. The right hand is at (0.74, 0.80). Wrist 22.
+- **Greatsword.** The blade runs 0.40 → 0.72. The right hand is at (0.66, 0.68); the left is below the frame (y 1.19). Wrists 42, 39.
+- **Fists.** The right fist is at (0.70, 0.85) and the left at (0.31, 0.93). Wrists 9, 16.
+
+The other bodies have the same tops and muzzles to within ±0.04. char.ubc and char.ubc.f sit lower (top 0.65, muzzle y 0.75) because their shorter arms pull the gun in. Hip right wrists:
+
+- char.player.f: 69–75.
+- char.ubc: 67–73.
+- char.ubc.f: 53–54.
+
+**ADS:**
+
+- Pulse, smg and dmr put the front post and rear sight on the centre (muzzle x 0.50).
+- The dmr looks through its scope.
+- The receiver covers the lower middle 0.31–0.69 (pulse) and does not swallow the screen.
+- Pistol ADS is centred.
+- `clip` is 0.0 on every hip and ADS frame on all four bodies.
+
+**Aspect ratios:**
+
+| resolution | pulse hip span | pulse hip muzzle | sidearm hip span | blades and fists |
+|---|---|---|---|---|
+| 2560×1080 | 0.58 → 0.98 | 0.59, 0.69 | 0.54 → 0.60 | in frame, no `IN` flags |
+| 1280×960 | 0.64 → 0.99 | 0.66, 0.69 | 0.57 → 0.67 | in frame, no `IN` flags |
+
+- ADS stays centred at both.
+- `clip` is 0.0 at both.
+
+**fp_motion** (`--max-gap 0.02 --max-pop 8`): exit 0 on all 12 runs:
+
+- char.player: pulse, sidearm, sword, greatsword, smg, dmr.
+- char.ubc: pulse, sidearm, sword, greatsword.
+- char.player.f: pulse, sword.
+- char.ubc.f: pulse, sword.
+
+Every phase's support-hand gap is 0.0. char.ubc greatsword was re-run after the `Attack2` strike change: short −2.1 cm at the swing.
+
+**Wrists (−uiMotion, the worst per phase, R/L):**
+
+| body / gun | idle | sprint | reload |
+|---|---|---|---|
+| char.player pulse | 64/28 | 64/52 | 65/72 |
+| char.ubc pulse | 73/26 | 73/58 | 74/64 |
+| char.player.f pulse | 70/27 | 70/55 | 71/**90** |
+| char.ubc.f pulse | 54/29 | 54/50 | 55/62 |
+| char.player smg | 64/28 | 64/54 | 65/77 |
+| char.player dmr | 64/31 | 64/46 | 66/60 |
+
+- Sidearm: at most 51/56.
+- Greatsword swing: at most 66/66.
+- The rifle reload's left wrist was 108–113. It is now at most 90 (char.player.f).
+
+**Gates:**
+
+- `make godot-gate`: "C91 clean: one scene, no resources, shared/ engine-free".
+- `make godot-test`: "OVERALL: PASS".
+- `-selftest`: "OVERALL: PASS". This includes the swing audits, for example "PASS fp swing _melee2h/attack over 1.0 s: through the centre (0.8 deg), not through the near plane".
+- No `ERROR:` lines other than X11 `NO GRAB`.
+
+**Sheets:**
+
+- `/tmp/sa-frame/sheet_char.player.png`, `sheet_char.player.f.png`, `sheet_char.ubc.png` and `sheet_char.ubc.f.png`: each item at the hip, fists, and ADS for the 4 guns.
+- `/tmp/sa-frame/sheet_motion.png`: rifle reload and sword swing on char.player.
+
+**Still short:**
+
+- **Rifle-class hip.** The near top edge is right at 0.61 where the gun enters the view, but the stock end at the right frame edge sits at about 0.75–0.80 down. The span is about 0.36–0.40 of the width, against the reference's 0.33.
+- **The firing hand is not seen on long guns at the hip.** The grip is about 15 cm under the sight, so hand.r projects below the frame (y 1.25 on char.player, about 2.3 on the ubc bodies). Only the support hand shows.
+- **The char.player.f reload left wrist peaks at 90.** It is under the 105 limit but not under the 90 target.
+- **The greatsword's left hand sits below the frame at rest.**
+- **Sword swing frames.** At u .48 the blade sweeps low and reads as mostly hilt, and at the recover (u .62) the right forearm looms large in the bottom right. Every frame has something in view.
+- **`attack_spin` was not re-measured** after its keys moved inboard (it was 102° on char.ubc).
+- **Local shadow.** It shows the two-hand hold at the chest (rig light, yaw 120, pitch −50). The rifle itself does not read in the silhouette from that angle.
+
+## Pose anatomy pass (2026-12-19)
+
+The user's complaints were "the arms and wrists look awful", "the wrists look twisted oddly", and that the rifle's support hand should hold the barrel in the web between thumb and index finger (their photo). This pass makes the arms obey human joint limits and stops searching orientations by contact. Each hold is now built from the anatomy, and contact only closes the fingers.
+
+**Limits used** (degrees):
+
+| measure | limit |
+|---|---|
+| forearm roll | ≤ 70, hard 85 |
+| wrist flex / extension | ≤ 40 |
+| ulnar deviation | ≤ 30 |
+| radial deviation | ≤ 15 |
+| power-grip neutral | 15–35 extension, 0–15 ulnar |
+
+The elbow stays below or outboard of the hand on gun holds.
+
+**How it is measured** (the same code in `HandIk.Measure` and human.py `_anat`): the knuckle line is the middle metacarpal, from `hand` to `middle_01`. The palm normal comes from that line and the index−pinky row.
+
+- **flex / dev** are the forearm against that frame. They are absolute, not relative to the rest pose. The UBC rest hand sits at 18° radial, so rest-relative numbers read wrong.
+- **roll** is the palm about the forearm against the elbow's hinge plane. 0 is thumb up (a handshake), − is pronation and + is supination.
+- The convention was sign-tested in Blender on UBC: handshake 0, palm down −90, palm up +90.
+
+### What changed
+
+**Client (`client/godot/Game/`)**
+
+- `HandIk.cs`:
+  - New `Measure`, `AnatCost` and `ArmCost`.
+  - `BestElbow` now costs each of 36 elbow positions on the circle by the anatomy: 6 × degrees past any limit, plus 0.5·|flex| + 0.6·|dev| + 0.4·|roll|. The old cost was the bare wrist angle. It keeps the clip pull, the elbow-in-view penalty, and the elbow kept 6 cm below the wrist (`KeepUnder`, guns only).
+  - `Anatomy()` and `AnatomyText()` expose the numbers.
+- `ViewModel.cs`:
+  - `PistolElbowStraight` 0.5 → 1. New `BladeElbowStraight` = 1. Blades lost their fixed elbow poles, which had wound the forearms 134–180°.
+  - New `BladeSpin`: the blade turns about its own axis to the least arm cost. It searches the full circle on the first frame, then ±40° steps.
+  - Rifle hip `HoldSight` (0.18, −0.04) → (0.17, −0.075). `HoldDepthRifle` 0.30 → 0.36. `SightDistanceRifle` 0.24 → 0.325.
+  - Blade guards: `Ready1` (0.17, −0.15, −0.40)/(−0.22, 0.88, −0.30) → (0.15, −0.20, −0.50)/(−0.25, 0.95, −0.15). `Ready2` (0.10, −0.11, −0.42)/(−0.28, 0.70, −0.62) → (0.10, −0.18, −0.48)/(−0.20, 0.95, −0.20). Blade lowered offset (0.03, −0.05, 0.02)/(0.25, −0.35, −0.90) → (0, −0.12, 0)/(−0.25, 0.80, −0.55).
+  - Swing elbows: `ElbowOutR` (0.12, −0.04, 0) → (0.05, −0.12, 0). The left forearm elbow (−0.10, −0.07) → (−0.05, −0.12).
+  - `MotionTail` and the fp audit line carry `flexR,devR,rollR,flexL,devL,rollL` and `anat=`.
+  - The pose constants read `SA_VM_<name>` overrides, for rig tuning only.
+- `Entities.cs`: the third-person `TpHandIk` uses `Straight` = 1 on rifle and pistol, so its elbows are anatomical too. The `hands:` line prints `anat=`.
+
+**Art (`art/tools/bpy/human.py`)**
+
+- `anat_elbow` is the same 5° elbow-circle search in Blender. `put_hand` uses it.
+- New `best_turn`: each blade fist turns about the haft to its least arm cost.
+  - `grip_solved` (first person) and `grip_blade` (third person) use it.
+  - Before, the fist only turned until the knuckles were within 60° of whatever forearm the pole gave.
+  - The two-hander's left hand now judges its turn by the anatomy cost, over ±120°.
+- `BLADE_RIFLE` = 50 (bladed stance, rifle). `GUN_LEAN` = 30: the grip-diagonal lean of both gun hands.
+- Pose constants:
+  - `AIM3P` → (0.12, 0.32, 1.34). The third-person rifle uses the first-person contact hold (`held_rifle`/`held_pistol`), so first and third person share one hold.
+  - `FP_HOLD` → (0.13, 0.34, 1.485). `FP_ADS` → (0, 0.30, 1.54). `FP_LOWER` → (0.12, 0.34, 1.44).
+  - `P_FP_LOWER` → (0.04, 0.32, 1.32), a two-hand low ready.
+  - `M2_LOWER` → upright blade, fists at the belt.
+- `sit_drive`: fists on the rim with the wrist straight. It is solved twice, along the forearm.
+- `THUMB_UNDER` 0.003 → 0.005. `snug_row` now runs on the pistol firing hand too.
+- The audit (permanent guard):
+  - Every `fp_*`, `sit_armed*`, `sit_drive`, third-person `idle_armed*` and third-person two-hander swing frame is measured. Each is printed as `ARM <body> <clip>` (range per clip) and `ARM-POSE` (each frame past a limit).
+  - A non-swing, non-reload pose more than 15° past a limit, or past roll 85, is an `FP-POSE` fault. It fails the build (exit 1); the glb is still written.
+
+**Weapons (`art/tools/gen_weapon.py`)**
+
+- Receivers are narrow over the pistol grip: 40 mm behind z −0.06, full width ahead (`RECEIVER`, `NARROW`).
+- The rifle stock went from 50 to 40 mm.
+- The dmr's folded bipod moved 11 cm forward, under the barrel and ahead of the fore-end.
+- The dmr charge strip moved onto the wide receiver.
+- Tris: pulse 156 → 168, smg 168 → 180, dmr 360 → 372. `manifest.json` was updated.
+- The rifle firing hand now sits 12 mm down the grip on char.player and 9 mm on UBC. It was 21–24 mm.
+
+**Motion check (documented):** `python3 tools/fp_motion.py <csv> --max-gap 0.02 --max-pop 8 --anat` prints the anatomy table per phase and side. It fails a phase past roll 85, flex ±40, ulnar 30 or radial 15. Swing, spin and reload phases are allowed roll 85, flex 60, ulnar 40 and radial 25.
+
+### Before / after: first person, in game (client `anat=`, flex/dev/roll, R | L)
+
+| body | pose | before | after |
+|---|---|---|---|
+| char.player | pulse hip | 59/−34/−82 \| −3/−3/63 | 39/−25/−53 \| 25/−6/16 |
+| char.player | pulse ADS | 7/−14/−108 \| −14/9/119 | 9/−30/−59 \| 6/−20/65 |
+| char.player | pulse lowered | −41/−46/90 \| −8/−9/24 | −13/−31/73 \| 0/−2/31 |
+| char.player | sidearm hip | 27/−39/−81 \| 11/−31/−82 | 22/−34/−73 \| 38/−26/−49 |
+| char.player | sidearm ADS | 9/−29/−97 \| 25/−29/−82 | 7/−38/−72 \| −35/−26/54 |
+| char.player | sidearm lowered | −65/−44/102 \| −39/−34/−126 | 66/−36/−97 \| −3/−35/−75 |
+| char.player | sword ready | 18/14/142 | 1/−30/38 |
+| char.player | sword lowered | roll 134–180 | −12/−29/68 |
+| char.player | greatsword ready | 33/−31/172 \| −4/39/139 | −5/−27/68 \| 20/2/2 |
+| char.player | greatsword lowered | roll 134–180 | −31/−31/73 \| 29/−8/6 |
+| char.player.f | pulse hip | 80/−59/−68 | 55/−28/−58 \| 20/−16/20 |
+| char.player.f | pulse ADS | 21/−15/−112 \| −14/5/110 | 22/−29/−65 \| 0/−26/67 |
+| char.player.f | sidearm hip | 50/−87/−32 | 41/−33/−70 \| 44/−32/−46 |
+| char.player.f | sidearm lowered | −63/−44/101 \| −30/−33/−126 | −60/−32/101 \| 7/−30/−82 |
+| char.ubc | pulse hip | 57/−35/−61 \| −8/−9/38 | −13/−31/16 \| −6/−9/49 |
+| char.ubc | pulse ADS | 14/−6/−93 \| −9/11/142 | −1/−26/−32 \| −23/−29/61 |
+| char.ubc | pulse lowered | −44/−48/69 | 7/−27/62 \| −24/9/62 |
+| char.ubc | sidearm lowered | 60/−42/−80 \| −37/−33/−108 | 57/−32/−81 \| 0/−30/−42 |
+| char.ubc.f | pulse hip | −65/−30/69 | −27/−30/34 \| 2/−15/53 |
+| char.ubc.f | pulse ADS | 25/−9/−93 \| −5/4/154 | 11/−29/−38 \| −5/−29/69 |
+| char.ubc.f | sidearm lowered | −48/−32/90 \| −22/−29/−103 | −47/−32/76 \| −32/−33/−112 |
+
+Framing at the rifle hip on char.player: muzzle at (0.60, 0.71), clip 0. ADS is centred, with the muzzle at (0.50, 0.61).
+
+### Before / after: baked clips (Blender audit, `ARM` lines)
+
+| body | clip | before (R \| L) | after (R \| L) |
+|---|---|---|---|
+| char.player | fp_ads | roll 100 | 9/−30/59 \| 11/−27/54 |
+| char.player | fp_lower | −49/−66 | −25/−28/53 \| 6/1/47 |
+| char.player | fp_lower_pistol | −76/−78 \| −64/−64 roll 105 | 12/−24/65 \| 0/−29/9 |
+| char.player | tp idle_armed (rifle) | 17/16/41 \| 12/−1/40 | −2/−26/7 \| 27/11/47 |
+| char.player | sit_drive | −50/+51 (both hands) | −4/4/38 |
+| char.player | tp attack_melee2h | roll 169, dev −86 | roll 138, dev −83 (R) |
+| char.player | tp attack_spin_melee2h | flex 119, dev −95 | flex ±40, dev −70, roll 100 |
+| char.ubc | sit_drive | radial 65 | 1/6/3 |
+| char.ubc | fp_lower_melee2h | roll −115 flex 44 \| radial 41 | 3/−21/4 \| −7/29/1 |
+| char.ubc | tp idle_armed | 30/24/1 \| roll 84 | 4/−10/1 \| 12/−3/56 |
+
+In third person in game (`-uiHands`, NPCs): Recruit Tam (char.player, rifle) is R −2/−26/−7, L 28/9/43, with wrist bends 26 and 29 (task 6: 49 and 41). Veteran Kade (char.ubc, dmr) is R 1/−10/6, L 11/0/65, with wrist bends 10 and 11 (task 6: 63 and 32).
+
+### Gates (final build)
+
+- `npm --prefix art test`: "OVERALL: PASS". The manifest weapon tris were updated.
+- `make godot-gate`: "C91 clean: one scene, no resources, shared/ engine-free".
+- `make godot-test`: "OVERALL: PASS".
+- `godot --headless --path client/godot -- -selftest`: "OVERALL: PASS", exit 0.
+- `fp_motion.py <csv> --max-gap 0.02 --max-pop 8` prints "within limits" with exit 0 on all 14 runs:
+  - pulse, sidearm, sword and greatsword on char.player and char.ubc;
+  - pulse and sword on char.player.f and char.ubc.f;
+  - smg and dmr on char.player.
+- All 8 bodies were rebuilt (`human.py`), imported per recipe, and run through the Godot `--import` (exit 0).
+- The skeleton, weights and meshes are unchanged, so armor and hair were not rebuilt.
+- No tracebacks in any log.
+
+### Still outside the limits
+
+**Blender audit.** `FP-POSE` faults still fail the build (exit 1) on 7 of 8 bodies; char.ubc builds clean. The glb is written anyway.
+
+- `fp_lower_melee2h`, left hand: radial 32–36 on every body but char.ubc (npc.grunt 43).
+- char.player.f firing hand:
+  - fp_idle rifle and pistol: flex 50–52.
+  - The bob frames of fp_sprint, fp_walk_pistol, fp_sprint_pistol and fp_fire_pistol reach flex 55–58.
+- npc.grunt `sit_armed_pistol` left hand: flex −68, radial 49.
+- Third-person two-hander swings (audited as swings, so not faults):
+  - attack_melee2h: right roll 131–138, ulnar 75–83.
+  - attack_spin: right roll 91–103, ulnar 68–70.
+
+**`fp_motion --anat`** fails a phase on every run. The worst per run:
+
+| run | worst |
+|---|---|
+| sidearm | firing hand ulnar 32–38, roll 72–96 (sprint) |
+| char.player.f pulse | hip flex 55 |
+| smg | hip flex 42 |
+| pulse and dmr sprint | flex −44 to −48 |
+| greatsword swing | right roll 100–128, ulnar 62–84 |
+| sword swing | ulnar 55–62 |
+| char.ubc pulse | ulnar 31 |
+| greatsword sprint | left radial 20–23 |
+
+**Pistol lowered (client).** It is still 15° down and 25° left about the rear sight, at 57–66 flex and roll 76–112. The baked `P_FP_LOWER` low ready is within the limits (char.player 12/−24/65 | 0/−29/9), but the client's lowered pose does not follow it. Three tried variants (30°/8°/−8 cm, 40°/5°/−12 cm, 25°/10°/+3 cm) all came out at roll 106–128.
+
+**Support hand (rifle).**
+
+- UBC bodies: all four fingers touch the gun (−0.6 to −1.0 mm).
+- char.player: index −4.4, middle 7.9, ring 33.7 and pinky 58.2 mm off the gun.
+- char.player.f: ring 24 and pinky 46 mm off.
+- In the orbit views the hand sits under the fore-end with the fingers curled. The user's photo is an open C with the fingers together.
+
+**Firing hand at the hip.** It is still below the frame on long guns: hand.r at y 1.28 on char.player. Bringing the grip up into view puts the wrist back past 40 flex.
+
+**Elbow volume when bent** (item 9) was not done.
+
+**Pictures:**
+
+- `/tmp/sa-anat/final/fp_<body>.png` for the 4 player bodies.
+- `/tmp/sa-anat/final/support_hand.png`: the photo, then 4 angles each for char.player and char.ubc and 1 each for the F bodies.
+- `/tmp/sa-anat/final/tp_char.player.png` and `tp_char.ubc.png`: the NPCs Recruit Tam and Veteran Kade, standing rifle, front view only. A guest stand-in could not be armed on this server, so walking, aiming, pistol and swing third-person views were not taken.
+
+## Phase 29: item instances (2026-12-19)
+
+Unique items (weapons including melee, armor, tools, gadgets, accessories and vehicles) are now instances: `{uid, item, quality, dur, dur_max, maker, skin, mods}`. Skins are a field on the base item. Protocol version is 3, the new command is `drop` 0x001C, and the planet def is in `server/data/planets.json`. The shapes are documented in PROTOCOL.md "Item instances (Phase 29)" and GDD "Items and currency".
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| C221 two rifles, each with its own uid, survive a reconnect and a restart | PASS | `test/t47-item-instances.mjs` (SQLite, SIGTERM, then a second server on the same db): "C221 three rifles, three bag slots, three uids", "C221 reconnect: the same three instances", "C221 restart: every instance identical", "C221 restart: the dune rifle still worn". Go tests: `TestInstancesSurviveRestart` (the restarted server's next uid is past both), `TestTwoRiflesOneBag`. |
+| C222 an instance keeps uid, quality and maker through drop → pick up → chest → sell → buyback | PASS | t47: "C222 walk onto it: the same instance back", "C222 the chest holds that instance", "C222 back in the bag whole", "the buyback row is that instance, with a price", "C222 the same instance comes back". Go tests: `TestInstanceCmdPaths` (a quality-77 crafted dune rifle goes through each command by uid), `TestInstanceMovesWhole`. |
+| C223 an old save (stacks, skin items) loads and migrates | PASS | t47 rewrites a character's row in the v1 shape (bare array, `weapon.pulse.dune`, slot → id) while the server is down. On rejoin: "C223 weapon.pulse.dune → weapon.pulse skin dune, a fresh instance at 50", "…the worn slot points at the migrated instance", "…a rejoin reads the same uids". Go tests: `TestNormalizeOldSave`, `TestPlayerReadsV1Columns`, `TestChestMigratesOnBoot` (a v1 chest row is migrated and written back at boot). |
+| C224 a crafted item carries the maker, with quality rising with skill | PASS | t47: "C224 drill 1: maker = <name>, quality = CraftQuality(1) = 25" (twice). The harness only reaches Engineering 1. The rise with level, 25 at L1 up to 100 at L99, is covered by `TestQualityCurve`. |
+| C225 every existing harness test still passes | PASS except known reds | Each test ran on a fresh bare server (SQLite, SA_GUESTS=1, ports 18120–18125). See below. |
+
+**Harness results:**
+
+- Passed: t2, t3, t4, t6, t7, t14, t15, t16, t17, t19, t21, t24, t26, t27, t28, t29, t34, t36, t37, t40, t41, t42, t44 (84 checks), t45 (96), t46, t47 (63), plus the offline t13, t20, t22, t23, t25, t35 and t38.
+- t15 needs `SA_START` credits=1000. It hardcodes 1000 for a fresh character.
+- t26, t27 and t34 need `ship.v1=1`.
+- t34 passed in full, including "sheet survives reconnect".
+- t18 failed "credits untouched" (1/7), a known red.
+- t43 fails "C183 … structure.dock:0" and "defs recipes carry station/skill/seconds", then hits its 600 s timeout after the crude-drill gather. A HEAD-built server running HEAD's t43 does exactly the same: the same 2 FAILs, 19 PASS, the same timeout. This is pre-existing (Phase 24's dock). t43's C183 now counts each skin as its own output.
+
+**Server:**
+
+- `go build`, `go vet`, `go test ./...`: all ok.
+- `go test -race ./internal/server ./internal/sim`: ok.
+
+**Client** (from the client agent's run):
+
+- `dotnet build`: 0 warnings, 0 errors.
+- `make godot-gate`, `godot-test`, `godot-codec` (11), `godot-conformance`: PASS.
+- Godot `-selftest` OVERALL: PASS. This includes 4 new instance checks.
+- simdump `--join` performs the version-3 handshake.
+
+**Not proven:**
+
+- The Godot UI (tooltips, Ctrl+right-click drop, shop skin rows) has not been checked visually.
+- The Postgres uid sequence path compiles and has a migration, but was not run: no Postgres server is available.
+
+## Phase 30: armor that matters (2026-12-19)
+
+Damage types, body zones, armor class and resists, penetration, durability, repair, weight, and cargo holds. The design is in GDD "Armor and damage (Phase 30)" and "Weight and carrying (Phase 30)". The wire changes are in PROTOCOL: `hit` flags, the `gear` event 0x0014, `repair` 0x001D, and cargo holds through `chest_put` / `chest_take`.
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| C226 a piece guards only its zones; zone from the hit point | PASS | `sim/armor_test.go` TestZoneOf, TestHelmetHeadOnly, TestProtectionOfSlots, TestBlastSpreads. t48: "C226 the helmet guards the head only: head class 4 (quality 50), torso/arms/legs 0" and "C226 the suit guards torso AND arms: class 5; legs still 0". t46 (d) now reads the zone bits off live grunt hits (`zone` head / torso) |
+| C227 pen ≥ class penetrates (resist × 0.25); pen < class is stopped (× (1 − resist) × 0.6^gap); min 1; headshot before armor | PASS | TestPenFactorBranches. t46 (d), live: DMR (pen 5) on a Raider-armored grunt (class 3, energy 0.20) did 114 = round(120 × 0.95) on the head with flags 0x13 (headshot, armored, zone head) and 57 on the torso with flags 0x22 |
+| C228 resist by damage type | PASS | TestResistByType. The defs check in t48 (resists per type ride `armor.resist`) |
+| C229 wear, degrade below 50 %, weapon wear, death wear, repair | PASS | TestDurabilityWearAndDegrade, TestWearAndRepair. `server/gear_test.go` TestGearEventAndWear checks that a 60 kinetic pen-2 hit leaves health 93 and wear 5, and that a death costs 10 % after the blast wear. TestRepairAtBench. t48: "C229 50 shots cost the rifle 1 durability", "C229 repaired to full; dur_max down 3 %" (100 → 97), "it cost ceil(3 x 1/max) = 1 steel plate", "a second repair is refused: full", and "after a restart: the repaired rifle kept dur = dur_max = 97 %" |
+| C230 NPC worn armor uses the same code; wildlife natural armor | PASS | TestNPCProtection, TestArmoredNPCTakesLess. The live t46 (d) numbers above (camp grunts wear Raider) |
+| C231 weight: capacity, over (no sprint, × 0.75), pinned (> 1.5 ×), armor sprint penalty, vehicle cargo | PASS | TestCarryThresholds, TestLoadMovement, TestCargoHold (too_heavy, not_yours, wrong_station, and the hold survives a restart). t20 has a new load scenario: Go vs C# agree within 2.2e-16 m, with "over capacity ignores sprint, walks at 0.75 (3.375 m/s)", "pinned comes to rest" and "free again sprints". t48 (live): "pinned: the body does not move", "over capacity: sprint refused, walk x 0.75 (3.375 m/s) median 3.375", "with the suit in the hold: load free again", "the sprint is back, at 7.5 x 0.88 (heavy armor) = 6.6 m/s median 6.600", and "the hold survived the restart" |
+
+**Tuned numbers (chosen here; review later):**
+
+| What | Value |
+|---|---|
+| Zones | head = top 0.30 m; legs = below 0.45 × height; arms = the ray's closest approach to the axis > 0.6 × radius; melee = torso |
+| Blast shares | head 0.10, torso 0.45, arms 0.20, legs 0.25 (stopped/armored flags describe the torso share) |
+| Armor wear | max(1, round(absorbed × 0.1)) per hit to the piece that guarded it; full stats to 50 % durability, then linearly to half at 0 |
+| Weapon wear | −1 per 50 shots or 10 swings; below 25 % the spread and recoil grow to × 1.5 at 0 |
+| Death | −10 % of dur_max on every worn item |
+| Repair | the recipe's biggest non-core input × ceil(qty / 2), × the worn fraction, rounded up, at least 1; dur_max −max(1, round(3 %)) |
+| Carry | 40 kg + 0.3 per Athletics level + a pack's carry (Scout pack +15); over → × 0.75 and no sprint; over 1.5 × → pinned |
+| Sprint by heaviest worn | light 0, medium 5 %, heavy 12 % |
+| Weapons | pulse energy pen 3, smg energy 2, DMR energy 5, sidearm energy 2; dagger kinetic 2, sword/axe 3, greatsword/greataxe 4, hammer 5; frag explosive 4, fire thermal 2, acid corrosive 3 |
+| Armor (kin/en/exp/th/cor) | Scout light class 2: .15/.25/.10/.15/.10. Raider medium class 3: .25/.20/.20/.40/.15. Bulwark heavy class 4 (suit 5): .45/.35/.35/.25/.25. Iron plate heavy class 4: .50/.15/.30/.10/.05 |
+| Natural (`server/data/natural.json`) | blob 1, big 2, mech 3, alien 2, dungeon 1, flying 0, human 1 (resists in GDD) |
+| Weights | Bulwark suit 12 kg, Raider suit 6, Scout suit 3; pulse 3.5; ore 1/unit; plate 1; bench 25; forge 40; dock 200; ship and rover items 0.1 (the item is a deed). Holds: ship 1500 kg, rover 400 |
+
+**Harness** (each test on a fresh bare server: SQLite, SA_GUESTS=1, SA_START as usual, ports 18141–18149):
+
+- Passed: t2, t3, t4, t6, t7, t13, t14, t15, t16, t17, t19, t20 (19, including the new load scenario), t21, t22 (11, including a new armored/stopped/zone hit vector), t23, t24, t25, t26, t27, t28 (91), t29, t34, t35, t36, t37, t38, t40, t41, t42, t44 (84), t45 (96), t46 (17), t47 (63), t48 (44).
+- t44, t45 and t47 first failed. Their SA_START seeds structure bills far over 40 kg, so the body was pinned (no_room, out_of_range, could not walk onto loot). They now set `SA_CARRY_KG=1000`, a new dev-only server knob that lifts the base capacity. Passed on rerun.
+- t46 (d) first failed. Camp grunts wear Raider armor, so the DMR now does 114 / 57 instead of 120 / 60. The expectations now come from defs (Raider energy resist through the penetrate branch) and assert the armored + zone flags. Passed on rerun.
+- Known reds, unchanged: t18 "credits untouched" (1/7), and t43 C183 `structure.dock:0`, "defs recipes carry station/skill/seconds" and its 600 s timeout.
+
+**Postgres 18** (docker `postgres:18-alpine` on :55434):
+
+- `make test-pg`: `ok space-adventure/server/internal/store`.
+- t48 ran against Postgres three times: `OVERALL: PASS (44 checks)`. After each run, `psql` shows the player row's pulse at `"dur":97,"dur_max":97` and the hold row `cargo:<owner>:ship.v1`.
+- t14 ran across two servers on one database: `PASS (8 checks)` both times, and the rows carry the worn Scout suit. No new migration (schema_version stays 9).
+- The first Postgres runs exposed a real shutdown race: a disconnect racing a SIGTERM saved into a closed database and the session was lost ("upserting player: sql: database is closed"). `Server.leave` is now counted, and `CloseAll` waits for in-flight final saves.
+
+**Server:**
+
+- `go build`, `go vet`, `go test ./...`: ok, except `internal/web` TestCharacterColours, which is flaky (1/10 on this tree, 0/10 on the base; row order by last-seen ms; web is untouched).
+- `go test -race ./internal/server ./internal/sim`: ok.
+
+**Client:**
+
+- `dotnet build`: 0 errors.
+- `make godot-gate`, `godot-test`, `godot-codec`, `godot-conformance`: PASS.
+- `-selftest` OVERALL: PASS (10 new gear/armor/repair checks).
+
+**Screenshots** (1920×1080, `/tmp/sa-p30/`), checked by eye:
+
+- `sheet-armor.png`: HEAD class 4 / TORSO 5 / ARMS 5 at 100 %, the TORSO tooltip with resists and the pen rule, and HUD "OVERLOADED 49.5 / 40.3 KG · NO SPRINT".
+- `tooltip-suit.png`: Bulwark plate, "CLASS 5 · TORSO + ARMS · HEAVY", the per-type resists, 12 KG and durability.
+- `repair.png`: the bench REPAIR tab. The helm was worn to 40 % locally by the rig for the shot; it costs 2 steel plate.
+- `cargo.png`: hold F on your own ship opens CARGO, "0 / 1500 KG", with the bag in kg.
+
+**Not done / not proven:**
+
+- The client's visual recoil does not grow with weapon wear. Only the server's spread grows, and the recoil code lives in files this phase may not touch.
+- The stopped hit marker (small steel-blue ticks and STOPPED/PEN under the reticle) is built and its flags are proven on the wire and in the codec. There is no screenshot of it.
+- No PvP: players are not damageable by player gunfire (entity def `damageable: false`), so armor protects against NPCs and blasts only until PvP lands.
+- The doll on the sheet does not draw worn armor. This predates this phase.
+
+## Phase 31: PvP and soft death (2026-12-20)
+
+Spec: ROADMAP "Phase 31". Design as built: GDD "Soft death", "Death and the
+bag", "PvP and zones"; wire: PROTOCOL "Soft death (Phase 31)". Protocol
+version stays 3: flag `0x20`, events `0x0015`/`0x0016`, opcodes
+`0x001E`–`0x0020` and the defs `security` key were all reserved or additive.
+
+**Criteria evidence** (`test/t49-pvp-soft-death.mjs`, 3 accounts, SQLite:
+`OVERALL: PASS (60 checks) 160 s`; the same run on Postgres 18.7:
+`OVERALL: PASS (60 checks) 158 s`):
+
+- **C232** at the pad (arc 5.9 / 9.8 m) A's 8 point-blank shots: no hit, health 100 → 100. Past the 40 m border (arc 50.2 / 55.0 m): 4 hits in 4 shots. Go: `TestPvPGateBothEnds` (4 border cases + a real `fire`).
+- **C233** at 0 health B is DOWNED (`flags` 33 = grounded + downed, health 0, `downed` event `left 1200 / max 1200`). `use` refused `downed`. Sprint + jump held crawls at a median 0.800 m/s. C's medkit revive replies `{seconds 2, health_pct 60}`; the downed event at its start carries `left 971 < 1200`, `actor` C, `channel 1`, `channel_ticks 40`. `channel_end {kind revive, reason done}`; B stands at 60; C's medkits 2 → 1. Bleed-out to death and the hit-shortened bleed: `TestDownedReviveAndBleed`, `TestBleedOutAndDamageWhileDowned`. t20: `downed crawls at 0.8 m/s with sprint + jump held (both sims, diffed above) 0.8000 m/s`.
+- **C234** A executes from 0.68 m (`{seconds 2}`): B dies, `bag.body\0<B>` spawns. C (not B, no party) peeks it: `ammo.cell 120, mat.ore.iron 5, consumable.medkit 2`, not the worn rifle. A put into it is refused `wrong_station`. C loots all three, and the emptied bag despawns. B respawns at arc 0.0 m with the same rifle uid equipped and only that rifle in its inventory. Go: `TestExecuteDropsBag`.
+- **C235** B is downed 2.5 m outside the border (arc 42.5), crawls back to arc 38.4, and gives up: 0 bags; B keeps its 30 cells.
+- **C236** 5 iron ore put in the bank survive two deaths and a server restart. The Postgres row after the restart: `docker exec sa-pg31 psql -U test -d test -Atc "select * from structure where id like 'bank:%'"` → `bank:9048485e…|9048485e…||npc.bank|0|0|0|0|0|{"v":2,"stacks":[{"item":"mat.ore.iron","qty":5}]}|home`. Go: `TestBankSurvivesDeathAndRestart` (27 stacks, past 20 bag slots, through a death and a second server on the same store).
+- **Guards (spec bullet)**: A, an aggressor, walks back into spawn and is hit 5 times, every hit from guard 1048610. C, not an aggressor, walks the same way: 0 hits. Go: `TestAggressorGuard`.
+
+**Numbers I chose** (the spec left them open):
+
+- `safe_radius` 40 m of arc around the spawn and relay origins.
+- Bleed loss while downed is 0.6 s per hp taken. A headshot, or a blast over 100, kills a downed body.
+- Revive reach 2 m; the channel holds to 2.5 m. The channeller may move 0.5 m, or freely with an item marked `moving`.
+- Aggressor flag: 60 s, set by hurting another player or a guard.
+- Guards target only aggressors standing INSIDE the safe zone. The spec says "damages another near the border"; this reading lets you flee.
+- `npc.guard` "Colony Guard": 400 hp, full Bulwark armor, DMR at 22 per 0.8 s, aggro 55 m, range 45 m, leash 60 m, headshots on.
+- A downed NPC is finished by any hit, and the kill goes to the finisher. Left alone it dies after 8 s and the kill goes to whoever downed it. Only `headshots` (humanoid) archetypes go down.
+- `consumable.stim`: Chemistry 5, hand station, 6 s, 2 leather + 2 parts → 2 stims, heal 20, 8 s cooldown, value 20, 0.2 kg.
+- The bag lasts 300 s and is not solid. A worn stackable (a mod) keeps its whole stack.
+- Bank: 60 stacks with no weight cap, one per character (every terminal opens it). It is stored as a `structure` row `bank:<owner>` (no migration). A guest's bank lasts the session.
+- PvP pays no XP. Credits never drop. Quitting while downed in contested space drops the bag.
+
+**Tests changed**:
+
+- t17 C22: the camp now downs the player, so the test gives up (`give_up`) to die and respawn.
+- t20: two load segments added (downed crawl, then revived sprint).
+- t43: `bag.body` is exempt from "exactly one recipe" (never made, like the Go audit).
+- t45: waits up to 2 s for a placed structure's first snapshot row. The place reply can lead the row by a tick; measured on the base build too (`now false after 25 ms`). The base passed by luck and this tree failed 3/3.
+- None weakened.
+
+**Harness** (fresh servers, SQLite, `SA_GUESTS=1`, `SA_START="credits=3000,ammo.cell=120"` unless noted):
+
+- PASS: t2, t3, t4, t6, t7, t13, t14, t15 (credits=1000), t16, t17 8/8, t19, t20 21/21, t21, t22, t23, t24, t25, t26 (ship.v1=1), t27 (ship.v1=1), t28 91, t29 21, t34 32 (ship.v1=1), t35, t36 47, t37 14, t38, t40, t41 24, t42 21, t44 84, t45 96, t46 17, t47 63, t48 44, t49 60.
+- Known red, unchanged: t18 `credits untouched by the refused commands` (1/7).
+- t34 failed once with 6 harness runs in parallel (downed in the camp before its first hit). It passed 32/32 alone.
+- Known red, unchanged: t43 (fresh guest server, no `SA_START`). It shows the same two FAILs as the base: C183 `structure.dock:0` and `defs recipes carry station/skill/seconds`. It then times out at 600 s after the crude-drill gather step. `bag.body` is now exempt and no longer listed.
+
+**Go**:
+
+- `go build ./...`, `go vet ./...`: clean.
+- `go test -count=1 ./...`: every package ok (server 84.5 s) except `internal/web` TestCharacterColours. That test is the known flake: it fails when rows are ordered by an equal last-seen ms. It failed twice, then passed 5/5 on rerun.
+- `go test -race ./internal/server ./internal/sim`: ok (108 s / 8.6 s).
+- `make test-pg`: ok.
+## Gap fixes (2026-12-20)
+
+Shots are 1920×1080 in `/tmp/sa-gaps/`. Contact sheets: `sheet.png` (doll before/after, the three hit markers, feet close-ups) and `armor_sheet.png` (set × body × view).
+
+| Gap | Cause | Fix | Evidence |
+|---|---|---|---|
+| 1 Doll shows no armor | Same root cause as gap 10/11. `BoneMirror.Fits` matched raw bone names. Godot renames bones on every `GenerateScene` of a cached GLTF (`Root_2_2`, `hand_l_2`), so every piece was refused (`61 vs 61 bones; first missing: hand_l`). | `AssetRegistry.cs` `BoneMirror.Find/Canon/Missing`: match by name, then by name with the generator's `_N` tails stripped (`spine_01` keeps its number). `_Process` maps by that name. The warning names the first missing bone. | `doll-before/after-{scout,raider,bulwark}-{player,ubc}.png` plus `doll-after-{scout,iron}-playerf`, `doll-after-bulwark-ubcf`. Before: bare suit, tapered legs. After: full sets with boots, lit. |
+| 2 Stopped marker unproven | Never shot. The word was 13 px with no outline. | `CombatFeed.cs`: word 16 px, black outline 5. `OnMarker`/`HoldMarker` hooks for the rig. Rig token `-uiPanel fireat=<npc>:<h>:<kind>` (`Boot.Gaps.cs`). | `marker-stopped.png` (sidearm pen 2 vs Raider grunt class 3, steel-blue STOPPED), `marker-pen.png` (DMR torso, PEN), `marker-head.png` (DMR head, amber). Log `fireat hit #1: stopped word="STOPPED"`. |
+| 3 t43 red | Test expectations: a BUILT set from `site.becomes` counted as an orphan; the `dock` station was missing; the road order starved the smelter. | `test/t43-refinery.mjs` only. | PASS (28 checks), 582 s. Run it with `timeout 900`. |
+| 4 t18 credits 1/7 | The test hard-coded the cell price. The cell costs 2 cr. | t18 reads the price from `shop_list`; added `SA_PROXY_PORT`. | PASS (7 checks). |
+| 5 TestCharacterColours flake | `ORDER BY created_ms, token` tied when two creates landed in the same ms. | `web.go` `mintCharacter`: `CreatedMs = max(now, newest+1)`. | `-count=20` ok, `-count=100` ok. |
+| 6 t24 scarp SKIP | Approach loop was bounded by steps, not by distance. | `test/t24-rover.mjs`: ≤240 steps, stop at 45 m. | 5/5 PASS (22 checks) on fresh servers. Never reproduced a SKIP. |
+| 7 SMG 0.075 s | 0.075 × 20 Hz = 1.5 ticks; the server rounds to 2, so it fired every 0.1 s. | `items.json`: SMG 0.1 s with damage 14→19 (keeps the designed 14/0.075 ≈ 187 DPS; it was really delivering 140), sidearm 0.22→0.2 (already fired at 4 ticks). `defs/cadence_test.go` `TestFireIntervalWholeTicks` covers guns and melee. The client already reads `wd.FireInterval` for cadence (Boot.cs `_nextFireAt`), recoil settle (`ViewRecoil.SettleDelay`), one sound per shot. | go test ok. t46 PASS (17), t36 PASS (47), t47 OK (63). |
+| 8 Stale docs | GDD out of date; the armor.go comment was already gone in Phase 30. | GDD: start credits 0 / no start items, mod recipe table from recipes.json, armoury SMG row, whole-tick note, Recon and Driving rows. | `grep "46" server/internal/sim/armor.go` → none. |
+| 9 Unwired stats | — | `charm.rabbit`: wired, `loot_extra 0.05` (+5 % second loot roll while worn; `gear.go` → `c.lootCharm` → `n.lootExtra`). `pack.scout`: already wired (+15 kg via `CarryOf`). Recon `discovery_range`: wired, 84 m × (1 + bonus) for discovery and scout missions. `drive_grip`: removed (shared-sim constant; wiring it needs the wire and both sims). | `gaps_test.go` `TestCharmLootExtra`, `TestReconDiscoveryRange` ok. t34 PASS (32). |
+| 10 Feet missing | `Cover` hides `legs/boot` for the WHOLE worn set. Every boot piece failed to hang (gap 1's cause), so the bare feet were hidden with nothing over them. NPCs with `worn` boots too. | Same fix as gap 1. No Entities.cs change. | `feet-{before,after}-{flat,slope}.png`. Selftest: `feet:` lowest boot vertex ≤0.05 m on all 8 humanoids; bare feet draw; boots hang and hide; boots off, the feet draw again. |
+| 11 Visible armor | (a)–(c) as gap 1. (d)/(e) `BoneMirror` ran at process priority 0 next to the AnimationPlayer, so a piece copied last frame's pose. At a walk the hips bob and the scalp came up through the helmet; shin guards trailed. | `AssetRegistry.cs` `AttachSkinned`: `ProcessPriority = MirrorPriority (1000)`, after every AnimationPlayer. | `armor_sheet.png`. Rig `-uiPanel mirrorlag`: worst local-pose error 66.8° (calf) before, 0.06° after (walk, sprint, swing). `wornlog`: every piece hung on remote players on all 4 bodies; camp grunts, gunners, Tam, Kade and the warlord all show `hung` = `worn`. Selftest `bones:` every wearable piece attaches to char.player/.f and char.ubc/.f with every bone resolved; `hair:` a helmet hides the hair. Crouch/sit: no crouch on the wire; not shot. |
+
+**Verify:**
+
+- `go build`, `go vet`, `go test -count=1 ./...`: all ok. `go test -count=20 ./internal/web -run TestCharacterColours`: ok.
+- `--import` ok. `dotnet build`: 0 warnings, 0 errors. `make godot-gate` (C91 clean), `godot-test`, `godot-codec` (11), `godot-conformance` (13): all PASS.
+- `-selftest`: OVERALL: PASS (239). One of three runs segfaulted at exit after printing PASS (leak finalizers on shutdown).
+- Harness on fresh SQLite servers (18200–18219): every `test/t*.mjs` (36 tests) green. t24 ×5 all PASS (22).
+
+## Phase 33: production chain (2026-12-20)
+
+Built in one worktree with no commits. Every default below is open to review (ROADMAP "Phase 33").
+
+**What landed**:
+
+- **Tree.** Items now carry `tier` (raw | refined | part | component; no tier = final). The data has 10 raws, 11 refined, 12 parts and 22 components, 108 items in all. `tools/gen_recipes.py` generates 98 recipes (version 3), checks the tier rules, and writes `docs/RECIPE-TREE.md` (each tier's recipes and each final's raw bill). `--check` covers both files.
+- **Grade.** `store.Stack.Grade` (1–5; grade 1 is written absent). Stacks merge only on the same item and grade. A take spends the lowest grade first by default; `pick` high spends the highest first, and exact-grade bodies take one grade only. Output grade = floor of the inputs' quantity-weighted mean grade. Quality = clamp(10 + (60(L−1)+49)/98 + round(6 × mean grade), 1, 100). Node grade comes from the zone entity, or by default 1 in safe zones and 3 in contested ones. Loot rows can carry a grade.
+- **Machines.** smelter / fabricator / assembler / chemplant are `structure.*` items with `machine {serves, tiers, skills}`. Each has 20-slot in and out buffers and a queue of 20. Units run on wall-clock stamps (1 s step), chaining from the end of the last unit. One linked chest or vehicle hold per side, within 6 m. XP is owed to the queuer and paid on that player's next touch. State is stored in the `structure.machine` column (migration 010, the same SQL on both engines).
+- **Wire.** New op 0x0021 `machine`. Optional `grade`, `side` and `pick` fields; `daily_left` on shop_buy and shop_list; refusal `daily_limit`. Server → client cap raised to 128 KiB (defs is ~72 KiB).
+- **Vendor.** Daily caps are per character per UTC day, held in memory.
+- **Structure cap** raised from 5 to 20.
+- **Dev knob.** `SA_TIME_SCALE` (0, 1] scales gather/craft channels, node respawn and machine units. It is dev only; the kind and prod manifests do not set it.
+- **`SA_START`** accepts `item@G=qty`. A unique item may be seeded at qty up to the bag's slot count.
+
+**Numbers changed (old → new, and why)**:
+
+- **Level gates** by rarity, common/uncommon/rare/epic: 1/5/10/15 → 1/3/5/10. With every final now ~30 crafts deep, the old gates put the first rifle hours away.
+- **Rarity multipliers.** count_scale {1,1,1,2} is new (epic takes two of each component). Seconds scale {1,2,3,4} is unchanged.
+- **Station.** Rare and epic finals move from bench to assembler (`machine_station`).
+- **Skill levels.** Copper ingot moves from Smithing 10 to 1, and wiring from 10 to 1. The bootstrap needs copper at level 1, and copper ore still needs Mining 10 and the mk2 drill (so the vendor's grade-1 copper is the early source).
+- **Structure recipes**:
+  - bench: hand, frame + panel.
+  - forge: Construction 3, frame + 2 panels.
+  - chest: 2 panels.
+  - smelter, fabricator, chemplant: Construction 3, frame + panel + machine core.
+  - assembler: Construction 5, 2 frames + 2 panels + core.
+  - dock site: Construction 10, 4 frames + 4 panels.
+  - rover (dock, Construction 5): chassis + wheels + engine.
+  - ship (Construction 10): 4 hulls + 2 engines + core + avionics.
+- **Machines**: weight 45 kg; values 403 / 403 / 659 / 403 (derived by `gen_recipes`).
+- **New raws**: carbon 5, silica 4, sulfur 6, resin 5, ice 3 credits. All are Mining 1 with the crude drill, loot qty 2. Channel / yields / respawn: carbon 3 s/5/90 s, silica 3 s/5/90 s, sulfur 3 s/4/100 s, resin 2.5 s/5/80 s, ice 3 s/4/90 s.
+- **Node placements**:
+  - spawn: 5 new raws.
+  - relay: grade 2 (carbon, silica, sulfur, resin, ice, iron).
+  - outpost outskirts: iron 3, carbon 3, sulfur 3, silica 4.
+  - camp outskirts: iron 4, crystal 5, copper 5.
+  - Totals: iron 6, copper 2, wreck 3, crystal 5, carbon 3, silica 3, sulfur 3, resin 2, ice 2.
+- **Loot grades**: wild.big hide/iron 2; wild.mech copper 3, wiring 2, core 3, scrap 2; grunt/gunner parts 2; warlord parts 4.
+- **Quartermaster stock**:
+  - Before: pulse (+dune), SMG (+frost), DMR, all melee weapons, throwables, the Bulwark set, charm, potion, Scout set, sidearm, drill, cutter, cells, medkit.
+  - After: sidearm 200; Scout helmet 210, suit 350, legs 200, gloves 120, boots 120 (was 90/180/90/90/90; raised to clear the 1.5× material audit); pack.scout 170; drill 150; cutter 180; cell 2; medkit 30.
+  - Plus capped daily-20 rows: iron ore 10, scrap 13, carbon 8, resin 8, sulfur 9, copper ore 21, iron ingot 21, copper ingot 45, steel 36, polymer 15.
+- **Repair derivation**: Steel Plate if the item's tree holds any, otherwise its most-used part; qty (n+1)/2.
+- **Kept on purpose**:
+  - The dock site's Phase 24 bill (plates / wiring / iron / cores) is kept.
+  - C→S stays at 64 KiB.
+
+**Real-time budget, nothing → Pulse Rifle** (measured path from t50; channels at time scale 1):
+
+| Work | Count | Real time |
+|---|---|---|
+| Scrap by hand at the pad wreck (×3 channel, 1 per gather) | 56 gathers | 8.4 min channel + up to 26 min waiting on the single pad wreck's 120 s respawn (outpost wrecks or a cutter cut this) |
+| Ore / carbon / resin / sulfur / ice / silica / crystal with the crude drill | 80 gathers | 4 min channel + ~12 min respawn, mostly overlapped with crafting |
+| 45 ingots, 31 steel, 27 plates, 26 rods, 16 polymer, … 6 frames, 10 panels, 2 cores, 5 components (bench/forge/hand) | ~250 units | 12.3 min |
+| Pulse Rifle on the assembler | 1 | 30 s (unattended) |
+| Walking: pad ↔ relay twice, node to node, placements (measured in t50; not scaled) | — | ~13 min |
+| **Total** | | **≈ 45–60 min** for a focused player. Iron ore alone is 96 kg against 40 kg carry, so a real player makes ~3 trips to a chest or parks a rover; t50 lifts carry to 1000 kg. |
+
+t50's time budget per phase at ×0.02 (seconds) is in its last line.
+
+**Criteria** (`test/t50-production.mjs`; SQLite: `PASS t50: 204 checks passed in 872 s`; Postgres 18: `PASS t50: 197 checks passed in 843 s`):
+
+- **C237** The data check passes: the rifle is receiver + barrel + stock + grip + emitter at the assembler, each component is made from parts, and each part from refined. Live, a character starting with 0 cr and an empty bag mined 56 scrap, 96 iron, 32 carbon, 16 resin, 10 sulfur, 2 ice, 2 silica and 2 crystal, and bought 8 copper ore. It then made the five components at its own bench. The assembler took them from its input buffer and landed `weapon.pulse` with that character as maker. Unit tests: `TestTreeRifleThroughComponents`, `TestTreeTiersAndCounts` and `TestTreeReachableNoCycles` (every final is reachable from raws, depth 4–5 recipes, no orphans, no cycles).
+- **C238**
+  - The rifle's quality is 22, equal to formula(Engineering 10, grade 1).
+  - On server 4, sidearms from grade-1 components came out 16 and 16, and from grade-5 components 40, all at level 1.
+  - Unit tests: `TestOutputGradeAndQuality` (monotone in level and grade), `TestTakeUnitPickAllOrNone`.
+- **C239**
+  - Without a time scale, 8 ingots were queued (unit 2849 ms) and the owner logged out. The server was SIGTERMed 6.0 s later, stayed down 8.2 s, and came back up. On rejoin, all 8 were in the output buffer and 56 smithing XP was paid on that first touch.
+  - Postgres 18 (`postgres:18-alpine`), after the run: `schema_version` reached 10. The `structure` rows read `structure.smelter | {"in":[],"out":[{"item":"mat.ingot.iron","qty":8}],"jobs":[]}` and `structure.assembler | {"in":[],"out":[],"jobs":[]}`.
+  - Unit tests: `TestMachineTimingAndOfflineCatchUp` (exact unit edges, a one-hour catch-up, a stall, then a restart from the time the inputs arrive) and `TestMachineSurvivesRestart` (a store row mid-queue → reboot → landed and stored).
+- **C240** Live: 6 ore in the input chest, both chests linked, 3 ingots queued. The input chest ended empty and the output chest held 3 ingots. Unit test: `TestMachineLinkedChests` (a unit pulls only what it needs, lowest grade first; a chest beyond 6 m is not linked).
+- **C241**
+  - The bootstrap above, from nothing to the rifle.
+  - Server 4's stock is 21 rows, all basics, with no rifle, SMG, DMR, melee weapon or Bulwark piece.
+  - The 21st iron ore is refused `daily_limit`. Unit test: `TestVendorDailyCap` (cap, rollback on a refused buy, per-character, UTC day reset).
+- **C242**
+  - Relay carbon (grade 2) sits beside pad carbon (grade 1) as two stacks.
+  - Seeded grade 1 + grade 3 iron are two stacks, and bought ore merges into the grade-1 stack.
+  - A grade-3 sell leaves the grade-1 stack untouched.
+  - Unit tests: `TestGradeStacksNeverMerge`, `TestGradePickOrder`.
+
+**Go**:
+
+- `go build ./...` and `go vet ./...` are clean.
+- `go test -count=1 ./...`: all 9 packages ok.
+- `go test -race ./internal/server ./internal/sim`: ok. That needed two test fixes:
+  - `TestBodiesCollide` read `rover.Pos` without the lock while the tick writes it every step. It now reads the pose locked.
+  - `TestMachineCmd`'s `queue_full` case now fills the queue with stalled jobs.
+- `make test-pg` (pg17): ok. The store tests against `postgres:18-alpine`: `TestMigrate_Postgres`, `TestOpenPostgres` and `TestPlayerRoundTripPostgres` all PASS.
+- `python3 tools/gen_recipes.py --check`: `recipes.json up to date (98 recipes)`.
+
+**Harness**: fresh servers with SQLite, `SA_GUESTS=1`, and `SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1"` plus each test's extras (test/README "The bare-server seed").
+
+- Tests that bought a removed item now seed it, or buy the sidearm where the check is about the shop. No check was weakened.
+- PASS: t2, t3, t4, t6, t7, t13, t14 8/8, t15 2/2, t16, t17 9/0, t19 6/6, t20, t21, t22, t23, t24, t25, t26, t27, t28 92, t29 22, t34 34 (alone), t35, t36 51, t37 15, t38, t40 7, t41 49, t42 22, t44 93, t45 96, t46 18, t47 65, t48 53, t49 61, t50.
+- Known red: t18 is still `credits untouched` (1/7). The cell price was already 2 at HEAD.
+- t43 now runs to the end (about 7.4 min, 28 pass / 1 fail) instead of timing out at 600 s.
+  - The remaining FAIL is C183 `structure.dock:0`, the same as before.
+  - `defs recipes carry station/skill/seconds` now passes against the eight known stations.
+  - Its crude-drill "gathers faster" check no longer runs, because the road reaches the plate first.
+- t34 died in the camp once in a parallel sweep. It passed alone twice.
+
+**Client**:
+
+- `dotnet build`: 0 errors.
+- `make godot-gate`, `godot-test`, `godot-codec`, `godot-conformance`: PASS.
+- `-selftest`: `OVERALL: PASS` (251 checks, 18 of them new).
+- Screenshots in `/tmp/sa-p33/`: `tree-rifle.png`, `machine-midjob.png`, `bag-two-grades.png`, `vendor-trimmed.png`.
+
+**Not proven**:
+
+- t50's "move a chest beside the smelter" fallback (both passing runs placed the chests within reach).
+- Live machine drag-and-drop, CANCEL, UNLINK and LINK MY VEHICLE in the client.
+- A vehicle hold as a machine link (code path shared with chests, no test).
+- Daily caps across a restart: they reset, by design.
+
+## First-person arms pass 3 (2026-12-20)
+
+The user's verdicts after pass 2: "The hand holding the rifle barrel still looks awful. The hand should be like my hand here with the rifle in the area between my thumb and index finger", and "The wrists look twisted oddly". The bar is PlanetSide 2's first-person combat.
+
+**The unlock: free first-person shoulders.** Shipped shooters do not hang viewmodel arms off a torso at the camera. The torso is never drawn, so the shoulders go wherever the hands and forearms look right.
+
+- `ViewModel.ShoulderTable` holds one shoulder point per side, per hold (rifle, pistol, melee, melee2h, fists) and per state (hip, ADS, lowered, sprint, reload). Points are in camera space, z ahead of the eye.
+- `ShoulderFor` eases between the states with the same weights as the weapon's pose.
+- `PlaceShoulders` turns each point into world space each frame.
+- `HandIk.ShoulderAt` + `MoveShoulder` translate the clavicle so the upper arm's root lands there, before the two-bone solve. The change does not persist: Godot restores the clip pose every frame.
+- Where the wrist looks bent is decided only by where the forearm comes from. With a free shoulder, flex and deviation are a choice, so the table values were read off `HandIk.BestShoulder`. That is a search over wrist flex (−35..35), deviation (−28..12), the upper arm's turn and the elbow's bend, costed by `AnatCost` plus `ViewModel.ShoulderPlace`. `ShoulderPlace` keeps the point under and beside the eye, out of the view and clear of the lens.
+- **The curves** (reload: left arm; swing: both arms) and the lowered and sprint poses use an automatic shoulder: the same search on a coarse grid every frame, about 2,000 tries a side. Its result is drawn toward last frame's, eased (18/s), and blended over the authored point by `HandIk.AutoW`. On guns the search's elbow is the pole too (`AutoPole`). On blades the existing elbow search (`Straight`) does better through a swing: 48 ulnar with the auto pole.
+- A shoulder set for the longest arm is drawn in along the line to the hand until a shorter arm reaches with 3% to spare (char.player.f / char.ubc were 2.5 cm off the gun at ADS without this).
+- Rig-only tuning: `SA_VM_Sh_<hold>_<Pose>_<R|L>`, `SA_VM_AutoShoulders`, `SA_VM_ShoulderFree`, `SA_VM_SheetU`. FpAudit prints `bestR=`/`bestL=`/`ideal=`, rig only.
+
+**Authored shoulders** (m, camera space x right, y up, z ahead; R / L):
+
+| hold | hip | ADS | lowered | sprint |
+|---|---|---|---|---|
+| rifle | (0.25,−0.12,−0.01) / (−0.16,−0.49,0.47) | (0.06,−0.10,−0.26) / (−0.35,−0.44,0.26) | (0.55,−0.11,−0.08) / (−0.12,−0.40,0.21) | (0.60,−0.15,−0.06) / (−0.14,−0.29,0.14) |
+| pistol | (0.17,−0.22,−0.06) / (−0.20,−0.19,0.04) | (0.07,−0.19,−0.26) / (−0.31,−0.20,−0.14) | (0.24,−0.10,−0.25) / (−0.16,−0.10,−0.20) | (0.26,−0.12,−0.24) / (−0.11,−0.13,−0.22) |
+| melee | (0.31,−0.15,−0.09) / (−0.19,−0.29,0) | = hip | (0.38,−0.12,−0.03) / (−0.19,−0.29,0) | (0.23,−0.29,0.02) / (−0.19,−0.29,0) |
+| melee2h | (0.46,−0.12,−0.04) / (−0.29,−0.30,0.15) | = hip | (0.39,−0.10,−0.04) / (−0.33,−0.38,0.18) | (0.21,−0.24,0.05) / (−0.20,−0.34,0.05) |
+| fists | (0.19,−0.29,0) / (−0.19,−0.29,0) | = | = | = |
+
+Reload rows equal hip; the automatic shoulder takes over inside the reload window.
+
+**Framing constants** (old → new):
+
+- `HoldSight` (0.17, −0.075) → (0.22, −0.075).
+- `HoldDepthRifle` 0.36 → 0.58.
+- `HoldSightPistol` (0.07, −0.062) → (0.11, −0.02).
+- `HoldDepthPistol` 0.34 → 0.55.
+- Lowered 20/28/−0.035 → 20/26/0.
+- Sprint 13/32/24/0.01 (was 14/30/22/−0.03).
+- Pistol lowered 15/25/+0.035 → 22/10/−0.04, now about the grip.
+- Pistol sprint 12/22/16/+0.045 → 25/15/10/−0.05.
+
+**Support hand** (`human.py` cradle; `gen_weapon.py`):
+
+- The rifle fore-ends are narrowed to `FORE_W, FORE_H` = 0.038 × 0.046 m (pulse, smg, dmr).
+- The cradle's arm cost weighs 0.25 against the fit (`CRADLE_ARM_W`). `CRADLE_ARM_MAX` 25 → 90, guarded by `CRADLE_ROLL_MAX` 80.
+- `CRADLE_REACH` ring/pinky 0.7/0.4 → 1.0. `CRADLE_FINGERS` ring (90,85,35), pinky (95,90,40). `CRADLE_PSI` to 75.
+- Each cradle finger's curl is now chosen, not maxed: its two outer joints are bent to 35–100% of range and it swings in at the knuckle. The share whose pad ends nearest the gun wins.
+- Fingers off the gun (mm; index / middle / ring / pinky):
+
+  | body | index | middle | ring | pinky |
+  |---|---|---|---|---|
+  | char.player | −5.0 | −0.2 | −0.5 | 29.3 |
+  | char.player.f | −0.9 | −0.4 | −0.5 | 21.3 |
+  | char.ubc | −0.8 | −0.2 | 0.0 | 1.3 |
+  | char.ubc.f | −0.9 | 2.4 | −0.5 | 0.6 |
+
+  Pass 2 had the ring and pinky 31 and 53 mm off on char.player.
+
+**Other `human.py` changes:**
+
+- `FP_HOLD` G (0.13, 0.34, 1.485) → (0.13, 0.38, 1.46).
+- `P_FP_HOLD` G (0.12, 0.36, 1.47) → (0.12, 0.38, 1.455).
+- `M2_LOWER` forward (−0.05, 0.25, 0.97) → (0.10, 0.30, 0.95).
+- `fp_sprint` bob/amp 0.014/0.020 → 0.010/0.012.
+- A body may carry its own grips (`"holds"`): npc.grunt's pistol (fp and seated) and lowered greatsword.
+- `SA_FP_G<sfx>`, `SA_SIT_G<sfx>` and `SA_LOWER<sfx>` override them for experiments.
+
+**Weapon wear** (coordinator request, Phase 30): `ViewModel.WearScale(dur, durMax)` scales the local view kick in `Boot.LocalShotRecoil`. It is ×1 at or above 25% durability and rises linearly to ×1.5 at 0, read from `EquippedInst["primary"]`.
+
+**Results** (final build):
+
+- `fp_motion.py --anat --max-gap 0.02 --max-pop 8`: 14/14 within limits. Every hold's gaps are 0.0, and the worst pop is 6.5 (char.player sidearm). The table gives the worst wrist anywhere in held states vs. pass 2 (roll / flex / dev):
+
+| run | pass 2 held R | pass 3 held R | pass 2 held L | pass 3 held L | pass 3 curve R | pass 3 curve L |
+|---|---|---|---|---|---|---|
+| char.player pulse | 74 / −44..39 / −38..0 | 34 / −26..1 / −17..1 | 69 / 0..29 / −24..0 | 31 / −19..1 / −23..0 | 21 / −6..0 / −8..0 | 12 / −18..12 / −19..4 |
+| char.player sidearm | 96 / 0..40 / −38..0 | 41 / −24..0 / −30..0 | 75 / −40..41 / −55..0 | 9 / −16..2 / −26..1 | 43 / −23..2 / −24..0 | 14 / −14..9 / −23..8 |
+| char.player smg | 74 / −48..43 / −40..0 | 28 / −26..0 / −17..0 | 70 / 0..8 / −27..0 | 33 / −20..0 / −21..0 | 21 / −2..5 / −11..0 | 14 / −19..12 / −19..4 |
+| char.player dmr | 69 / −30..42 / −32..0 | 19 / −25..0 / −15..14 | 57 / 0..38 / −26..3 | 16 / −9..0 / −28..0 | 22 / −16..2 / 0..12 | 13 / −10..12 / −20..4 |
+| char.player sword | 38 / −4..2 / −30..0 | 4 / −3..3 / −11..7 | – | – | 62 / −14..40 / −30..6 | – |
+| char.player greatsword | 68 / −5..0 / −30..0 | 6 / −6..4 / −12..9 | 2 / −1..20 / 0..20 | 4 / −5..3 / −8..4 | 71 / −40..22 / −34..7 | 15 / −9..10 / −15..9 |
+| char.player.f pulse | 76 / −50..56 / −42..0 | 34 / −26..1 / −16..0 | 67 / −12..25 / −29..0 | 33 / −21..0 / −18..0 | 29 / −4..3 / −13..0 | 34 / −19..16 / −20..6 |
+| char.player.f sword | 48 / −2..5 / −30..0 | 4 / −3..3 / −13..7 | – | – | 68 / −13..16 / −29..7 | – |
+| char.ubc pulse | 73 / −21..12 / −31..0 | 33 / −26..1 / −17..0 | 61 / −28..0 / −30..0 | 28 / −22..0 / −15..4 | 28 / −8..2 / −9..0 | 38 / −23..28 / −17..6 |
+| char.ubc sidearm | 76 / −13..34 / −35..0 | 50 / −25..1 / −29..0 | 66 / −14..38 / −36..0 | 26 / −8..17 / −21..0 | 48 / −18..1 / −25..0 | 20 / −7..16 / −18..9 |
+| char.ubc sword | 5 / −5..2 / −14..24 | 5 / −3..3 / −8..7 | – | – | 61 / −17..21 / −30..6 | – |
+| char.ubc greatsword | 65 / −4..1 / −29..3 | 7 / −6..5 / −14..9 | 5 / −3..30 / 0..23 | 6 / −6..3 / −9..4 | 70 / −28..23 / −30..7 | 16 / −9..7 / −15..9 |
+| char.ubc.f pulse | 73 / −39..22 / −33..0 | 34 / −26..1 / −16..2 | 69 / −21..6 / −29..0 | 31 / −30..0 / −8..10 | 29 / −5..2 / −8..0 | 17 / −33..17 / −12..4 |
+| char.ubc.f sword | 7 / −4..3 / −12..19 | 3 / −2..4 / −9..7 | – | – | 22 / −13..35 / −29..8 | – |
+
+Each cell is |roll| / flex range / deviation range. Flex + is toward the palm; deviation − is ulnar, + is radial. "Curve" is the reload (left hand) or the swing phases. Pass 2 is the pass-2 final `fpm-*` runs.
+
+**Hip framing** at 1920×1080, fractions of the screen:
+
+| weapon | near top | muzzle | span (left..right) | firing hand | support hand |
+|---|---|---|---|---|---|
+| pulse | 0.61 | (0.60, 0.67) | 0.59..0.87 | (0.72, 0.92) | (0.62, 0.74) |
+| smg | 0.61 | (0.61, 0.66) | 0.60..0.83 | (0.73, 0.91) | (0.63, 0.74) |
+| dmr | 0.58 | (0.57, 0.67) | 0.56..0.87 | (0.70, 0.95) | (0.61, 0.77) |
+| sidearm | 0.52 | (0.57, 0.56) | 0.56..0.61 | (0.61, 0.75) | (0.58, 0.79) |
+
+- The other bodies are within 0.01–0.05 on the pulse: their firing fist sits at 0.97–1.02, nearer the edge.
+- 2560×1080: the pulse is at top 0.61, muzzle (0.58, 0.67), span 0.57..0.78. The pistol is centred at 0.55..0.59.
+- 1280×960: the pulse is at top 0.61, muzzle (0.64, 0.67), span 0.62..1.00. The pistol sits at 0.58..0.65.
+- ADS is centred (muzzle at 0.50) at every resolution.
+- No near-plane clip.
+
+- Build audit: 8/8 bodies built with 0 FP-POSE lines. npc.grunt had 6 on the base before this pass (sit_armed_pistol L flex −68 / radial 49, fp_sprint_pistol L flex −56, fp_lower_melee2h L radial 43); its body grips fix them.
+- char.player and char.player.f print Blender's "Tangent space can only be computed for tris/quads" for the `arms` primitive on export. The build still exits 0. Not seen in the pass-2 logs on hand; not investigated.
+**Commands** (2026-12-20, main tree, the final build):
+
+- `npm --prefix art test`: OVERALL: PASS (282/282 assets).
+- `make godot-gate`: C91 clean.
+- `make godot-test`: OVERALL: PASS.
+- `godot --headless --path client/godot -- -selftest`: OVERALL: PASS.
+- Every rebuilt body was imported (`node tools/import_pack.mjs recipes/<id>.json`): char.player, char.player.f, char.ubc, char.ubc.f, npc.grunt, npc.gunner, npc.dispatcher, npc.shopkeeper. `python3 tools/gen_weapon.py` regenerated the weapons.
+- Rig: `-uiFpSheet`, `-uiMotion`, `-uiFpOrbit`. The rig server was rebuilt after Phase 30 and runs with `SA_CARRY_KG=1000`.
+
+**Still short:**
+
+- **The support hand is closer to the photo, but not there.**
+  - The fore-end is in the web and the wrist is straight (support-wrist flex/deviation at hip is within 0–18 on every body).
+  - On char.player and char.player.f the fingers wrap over the top of the 4.6 cm fore-end, and the pinky stands 21–29 mm off.
+  - From the left, the thumb does not read as "straight up the left face".
+- **Third person** is shown with a wire stand-in (a second guest that equips by item). Its body is always char.player. A guest cannot choose char.ubc, so char.ubc's third person is Veteran Kade, an NPC on the same body.
+- The first-person sprint and lowered rifle are big in the frame: the gun crosses the upper right.
+- The upper arms float when seen from outside (orbit views). This is expected with free shoulders, but it means the first-person body must never be shown from outside.
+
+## Integration of Phases 29–33 (2026-12-20)
+
+The main tree holds Phase 29 (item instances), Phase 30 (armor / weight / cargo), Phase 31 (PvP / soft death / bank), the gap fixes and Phase 33 (production chain), 3-way merged by hand. Gap fixes and Phase 33 were built in parallel from different bases, so this is the first run of the combination.
+
+### What was reconciled
+
+| Item | Finding | Resolution |
+|---|---|---|
+| `test/t18-authority-and-lagcomp.mjs` (3 conflict hunks) | Both sides added `SA_PROXY_PORT`, under two names (`PROXY` / `PROXY_PORT`). The gap fix (the cell price read from `shop_list`) and Phase 33 (the sidearm is bought, the pulse is seeded and equipped) had merged cleanly around them. | Took `PROXY_PORT` everywhere. Both features kept. PASS (7). |
+| `test/t43-refinery.mjs` (4 hunks) | Gap fix: `site.becomes` is not an orphan, the `dock` station, the wreck-first road order (rocks while the wreck is down, wait at the wreck, ore smelted in batches of 6), `T43_DEBUG`. Phase 33: eight stations, the steel step (an ingot plus carbon), `plateParts` from the recipe. | Phase 33's station list and steel-gated conditions, plus all of the gap fix's road logic (`partsNow`, wreck wait, `rocks()`, the batch of 6), with the smelt condition gated on the steel recipe. The header drops Phase 33's "C183 known red". PASS (29), 389 s. |
+| Other conflict markers | None anywhere else in the tree. | — |
+| `docs/QA-STATUS.md` | Each section (First-person framing, Pose anatomy, 29, 30, 31, Gap fixes, 33) is present once and matches its worktree's copy. The only defect was a missing blank line before "## Phase 29". | Added the blank line. |
+| `items.json` gap-fix values | Present: SMG `fire_interval` 0.1 / damage 19, sidearm 0.2, `charm.rabbit` `loot_extra` 0.05. Phase 31's `entity_defs` player row (damageable, `headshots`) is a superset of the gap-fix row. A per-key diff of the gap-fix data against HEAD finds nothing lost, except the quartermaster stock, which Phase 33 trimmed on purpose. | Nothing to restore. `TestFireIntervalWholeTicks` ok. |
+| `skills.json` | `drive_grip` is gone (no reference left in Go, C#, JSON or the harness). Recon `discovery_range` is wired. | — |
+| Charm on the kill path | `TestCharmLootExtra` only read `c.lootCharm`. It never killed anything, so it did not exercise `softdeath.go` `killLocked`. | Extended: it now kills through `killLocked` with the charm on and off and checks the stashed `n.lootExtra` (+0.05 / +0). A mutation (dropping `+ c.lootCharm`) turns it red. |
+| `SA_START` / vendor trim | t18, t34, t37, t40, t46 buy only what the trimmed shop sells and get the rest from the seed. The kind manifest's seed parses against the current item ids (every bare server in the sweep ran it). | — |
+| Client hooks | Every hook in `Boot.Phase30/Gaps/Phase31/Phase33.cs` is defined once and called once (`DownedPromptFor` and `DescribeEntity` are passed as delegates). | — |
+| `tools/gen_recipes.py --check` | "recipes.json up to date (98 recipes)". `docs/RECIPE-TREE.md` is current. | — |
+| `sim/spill_test.go` | Present in the gap-fix worktree, absent here. Phase 31 replaced `SpillMaterials` with the body bag (`sim/bag.go`) and moved `TestLootExpires` to `loot_expire_test.go`. | Correct as it is. Nothing lost. |
+
+### Fixes
+
+| Fix | Cause | Change |
+|---|---|---|
+| `"inventory": null` for an empty bag | A nil Go slice marshals as `null`. | `store.Stacks` (a `[]Stack` with `MarshalJSON`: nil → `[]`) is now the type of `Player.Inventory`, `Structure.Stacks`, the machine `in`/`out`/`held` buffers, the account page's list and `endPickUp`'s list. The chest reply wraps its list. `drop`'s `drops` starts as `[]`. Tests: `TestEmptyBagIsArray` (a nil bag over `inventory` gives `"inventory":[]`; the machine view and state give `[]`; it fails if the marshaller writes `null`) and `TestStacksMarshalNilAsArray`. The client (`Character.cs` null checks) and the harness (`?? []`) accept both. PROTOCOL.md "Item instances" documents the rule. |
+| t34 timing-fragile in the camp | Since Phase 31, a player at 0 health goes DOWN (flag 0x20) and does not die. `dead()` looked only for a death event, so a downed player kept "fighting" and then failed the loot act. The walk-in also ended about 9 m from the first hostile, inside the whole camp's fire. One run in five failed under parallel load ("0 hits … went down"). | `dead()` now counts downed. The walk stops at a 25 m standoff, in the middle of a leg if needed. The bot buys and wears Scout suit and helmet at the counter (counted in the Commerce sum). 6/6 runs passed with 6 in parallel; health was 100 at the kill. PASS (35). |
+| t37 red in the sweep | The same Phase 31 cause. The retreat from the camp ended downed (health 0), so the medkit was refused `downed`. "Took a hit and lived" passed anyway, because it tested the health at the moment of the hit. | `dead()` counts downed. "Lived" now checks health after the retreat. Scout suit and helmet are worn into the camp. 4/4 runs, then the sweep. PASS (16). |
+| Selftest exit segfault | Not reproduced: 0 crashes in 10 runs before the change, idle machine (`--verbose` reports no leaked instances). The gap-fix selftest left its attach stage to `QueueFree` on the quit frame, and leaked `?? new Node3D()` fallbacks into exit teardown. `BoneMirror._Process` checked only `Source`. | `ArmorAttachChecks` frees its stage synchronously. The fallbacks are empty enumerables (no orphan nodes). `BoneMirror` also checks `IsInstanceValid(Target)`. After the change: 10/10 rc 0, run while a parallel harness sweep was going. |
+
+### Results (final tree)
+
+| Gate | Result |
+|---|---|
+| `gofmt -l` | empty. Three merged files were formatted: `defs/zone.go`, `server/server.go`, `server/artisan_cmd_test.go`. |
+| `go build`, `go vet`, `go test -count=1 ./...` | all ok (server 79 s) |
+| `go test -race ./internal/server ./internal/sim` | ok (97 s / 6 s) |
+| `go test -count=20 ./internal/web -run TestCharacterColours` | ok |
+| `make test-pg` (Postgres 17) | ok |
+| store tests on Postgres 18.7 (`TEST_DATABASE_URL`) | ok |
+| t48 / t49 / t50 on Postgres 18.7 (one database each) | PASS 52 / 60 / 204 checks. Every database has `schema_version` 1–10. t50's database holds machine state for the smelter and assembler rows. |
+| `dotnet build client/godot` | 0 warnings, 0 errors |
+| `make godot-gate` / `godot-test` / `godot-codec` / `godot-conformance` | C91 clean / PASS (107) / PASS (11) / t20 21, t23 14, t25 10, t13 13 scenarios, t38 PASS |
+| Godot `-selftest` | OVERALL: PASS (269 checks). 10/10 rc 0 before the change and 10/10 after |
+| Harness `node test/run-all.mjs` (ports 18240–18264, 4 lanes + 1 dotnet lane) | **40/40 PASS** in about 17 min |
+
+Harness (final sweep; checks as reported, or PASS-line count):
+
+| test | checks | s | test | checks | s |
+|---|---|---|---|---|---|
+| t2 | PASS | 2 | t27 | 3 | 29 |
+| t3 | 3 | 4 | t28 | 91 | 12 |
+| t4 | PASS | 12 | t28-strict | 91 | 10 |
+| t6 | 7 | 22 | t29 | 21 | 97 |
+| t7 | GATE PASS (p95 7.7 ms) | 71 | t34 | 35 | 172 |
+| t9 | PASS | 7 | t35 | 6 | 5 |
+| t13 | 13 scenarios | 2 | t36 | 50 | 70 |
+| t14 | 8 | 22 | t37 | 16 | 68 |
+| t15 | 2 | 3 | t38 | 3 | 2 |
+| t16 | 6 | 186 | t40 | 7 | 4 |
+| t17 | 8 | 235 | t41 | 24 | 73 |
+| t18 | 7 | 101 | t42 | 21 | 7 |
+| t19 | 6 | 8 | t43 | 29 | 389 |
+| t20 | 21 | 5 | t44 | 93 | 280 |
+| t21 | 3 | 60 | t45 | 96 | 63 |
+| t22 | 11 | 4 | t46 | 17 | 100 |
+| t23 | 14 | 4 | t47 | 65 | 38 |
+| t24 | 22 | 28 | t48 | 52 | 36 |
+| t25 | 10 | 2 | t49 | 60 | 158 |
+| t26 | 13 | 63 | t50 | 204 | 867 |
+
+### Upgrade path (prod's: HEAD 25bb96f → this tree, Postgres 18.7)
+
+1. Built the server from `git worktree add --detach /tmp/sa-int-head HEAD`. Ran it on an empty database with SA_START `credits=3000,ammo.cell=120,ship.v1=1`. HEAD's own t14 passed against it (8 checks). Before the upgrade (`schema_version` 1–8):
+   ```
+   e2e-loop-1797758779790 | shopper | 1760 | [{"item":"ammo.cell","qty":120},{"item":"ship.v1","qty":1},{"item":"weapon.pulse","qty":1},{"item":"armor.suit.scout","qty":1}] | {"chest":"armor.suit.scout","primary":"weapon.pulse"}
+   ```
+2. Stopped it (SIGTERM) and started this tree's server on the same database. Migrations 009 and 010 applied (`schema_version` 1–10). Joining with the old token reads back, and the row after save is:
+   ```
+   e2e-loop-1797758779790 | shopper | 1760 | home | {"v":2,"stacks":[{"item":"ammo.cell","qty":120},{"item":"ship.v1",…"uid":1003,"quality":50,…},{"item":"weapon.pulse",…"uid":1004,…},{"item":"armor.suit.scout",…"uid":1005,…}]} | {"v":2,"slots":{"chest":{…"uid":1005…},"primary":{…"uid":1004…}}}
+   ```
+   Nothing was lost: credits are the same, all four lines are there, the three unique items became instances (quality 50, dur 100), and the worn slots point at the same uids. `item_uid_seq` stands at 1001.
+3. A second restart reads back the same uids (1003, 1004, 1005; worn 1005 and 1004).
+
+### The sweep runner
+
+`node test/run-all.mjs` (or `make harness`, `ARGS=` passes options) is described in test/README.md under "Running the sweep". It builds the server, starts fresh servers per test on ports 18240+, refuses any range that touches 18080 or an occupied port, sets every port variable, runs the dotnet tests in a lane of their own, kills each test's process group and server by PID, prints one PASS/FAIL line per test, and exits non-zero on any failure.
+
+### Still open
+
+- The selftest exit crash was never reproduced in 22 runs, so the fix is defensive and not proven against the original failure.
+- The upgrade path was proven for player rows only. No v1 structure (chest) row was seeded before the upgrade. Chest stacks go through the same v1/v2 stack decoder as the bag, which `TestPlayerReadsV1Columns` and instances_test.go C223 cover for player rows. No test loads a v1 structure row end to end.
+
+## Phase 32: weapon customization (2026-12-20)
+
+Attachments are whole item instances inside a weapon's `mods`; ops `0x0022`
+`mod` and `0x0023` `ammo`; one fold (`sim.FoldWeapon`) with a C# mirror
+(`client/shared/Core/WeaponFold.cs`). Design and tables: GDD "Weapon
+customization"; wire: PROTOCOL `mod` / `ammo` / `reload` / `equipped`.
+Harness: `test/t51-attachments.mjs` (self mode, restarts its own server).
+
+| Criterion | Evidence | Result |
+|---|---|---|
+| C243 | t51: each of the 8 attachments fitted on the rifle, the `stats` diff is exactly its claimed keys (`att.muzzle.suppressor: stats change exactly falloff_start, falloff_end, no_flash, sound_radius  … sound_radius 45 -> 11.25`); ext mag `{"magazine":45,"reload_time":2.5}`, first accepted shot after 2.519 s; quick mag 27 rounds / 1.4 s (1.414 s); 28 server rays: hip bare max 1.073°, laser max 0.828° (≤ 0.84), ADS bare max 0.2396°, scope max 0.1413° (≤ 0.144), scope hip max 1.405° (> 1.2); camp hearing: `suppressed (sound 11.25 m): three shots, nobody comes  max drift 0.00 m`, `unsuppressed (sound 45 m): … npc.grunt 3.2m, npc.grunt 2.7m, npc.grunt 3.2m, npc.gunner 2.4m, npc.gunner 2.4m`. Go: `TestAttachmentChangesOnlyWhatItClaims` (28 gun × attachment pairs), `TestAttachmentQualityScaling`, `TestNoWeaponReaderBypassesFold`, `TestNPCHearsShots` | PASS |
+| C244 | t51: drop → pick up (`["att.muzzle.comp","att.mag.quick"]`), bank in/out, death (worn rifle keeps `["att.optic.reflex","att.under.grip"]`; bag pistol drops with its suppressor, looted whole: same uid 13, suppressor uid 17), restart (`{"mods":["att.optic.reflex","att.muzzle.suppressor"],"ammo":"ammo.cell.ap"}`, a later joiner sees the tail). Both engines: `OVERALL: PASS (140 checks)  301 s` on SQLite and on Postgres 18 (`PASS store  postgres`); `TestKittedWeaponRoundTrip/sqlite` + `/postgres` PASS | PASS |
+| C245 | t51, one torso shot each, raider suit (class 3, energy resist 0.2) vs none: `ammo.cell/class 3=24  ammo.cell/none=25  ammo.cell.ap/class 3=19  ammo.cell.ap/none=20  ammo.cell.hp/class 3=9 stopped  ammo.cell.hp/none=31`; no AP left → reload `no_ammo`, never another type. `TestAmmoTypesAgainstArmorClasses` classes 0–6: std 25 25 25 25 15 9 5, AP 20 20 20 20 20 20 12, HP 31 31 19 11 7 4 2 | PASS |
+| C246 | selftest 86 `p32:` checks (every att model, every gun + skin has every slot's socket, every fitting attachment lands on it); `/tmp/sa-p32/fp_attachments.png`, `fp_orbit.png`, `tp_attachments.png` (scope ADS: dot centred through the tube, reflex frame centred; remote + doll show scope and suppressor). Gaps: grip and laser hidden by the first-person support hand; remote laser dot not photographed | PASS with gaps |
+| C247 | `/tmp/sa-p32/gunsmith.png`: slots, what fits (tier), current → would-be in green / red (4x over reflex: ADS spread −25 %, hip +20 %, ADS time +75 %, zoom 0→4), ammo row with counts. Tooltip lines not photographed | PASS |
+| C248 | `TestAttachmentsAreCraftedOrLootedOnly` PASS (no vendor stock, one recipe each, grunt/warlord loot); `gen_recipes.py --check`: `recipes.json up to date (108 recipes)` | PASS |
+
+Also: `node test/tools/fold-parity.mjs` (in `make godot-conformance`):
+`PASS fold parity: 164 cases × 19 numbers, 0 mismatches`.
+
+Changed along the way: `reload` is now a timed channel (shots dropped until
+`reload_time` passes; before, the reload was instant server-side); NPCs hear
+shots (aggro radius widened to the shooter for 5 s within the folded
+`sound_radius`); the reflex does not fit the DMR (its sight line sits in
+the DMR's built-in scope).
+
+Sweep: `node test/run-all.mjs --base 18320` → `run-all: 41/41 PASS` (t51
+301 s). Two earlier sweeps: the first failed t46 (it reloads and fires at
+once; its `reload()` now waits out `reload_time`) and t37 (a camp hit
+downed the player; green on rerun); the second failed t34 (0 hits, its
+target is `hostiles()[0]` in spawn order; green 2/2 on rerun). Both
+flaked before Phase 32 code touched their path, as far as the logs show.
+## Playtest of the loop (2026-12-20)
+
+One playtester played the whole Phases 29–33 loop through the real Godot client at 1920×1080, the way a new player would. A script driver (`-playtest <file>`, `client/godot/Game/Boot.Playtest.cs`) pressed the same keys a player presses and took a screenshot at each step. The server was this tree's build on `:18360`, SQLite, `SA_GUESTS=1`, `SA_TIME_SCALE=0.1`.
+
+Characters:
+
+- **Nova** (F1, F2): a new character with 0 CR, an empty bag and the real carry limit. No `SA_START`. The final F1 and F2 runs used a fresh guest identity in an empty data dir. That is the same start state, but guests cannot place structures.
+- **Builder** (F3): an account character created while the server ran with `SA_START="structure.smelter=1,structure.chest=2,mat.ore.iron=20,vehicle.rover=1"`. This is the only seeded character. Step 6 needs Construction 3 and Engineering 3, and owning a rover (step 4) needs Construction 5 at a dock (Construction 10). A first session cannot reach either, so this character stands in for a player some hours in.
+- **Nova and Rival** (F4): two account clients, each with its own `XDG_DATA_HOME`, for the PvP steps.
+
+Contact sheets from the final build are in `/tmp/sa-play/storyboard_1.png` … `_7.png`, and before/after shots are in `/tmp/sa-play/before_after.png`. These are local files and are not committed.
+
+### Verdict per step
+
+| # | Step | Verdict |
+|---|------|---------|
+| 1 | Spawn clarity | **OK after fix.** Before, nothing on screen said what to do. Now a FIRST STEPS card shows six steps, each with its key, ticks them off as they happen, and has a credits line ("J beside Quartermaster Vex for paid work (10 scrap = 180 CR), or sell to him"). |
+| 2 | Vendor kit and daily caps | OK. Vex sells gloves and cells. The rows show "N left today" / "sold out today", and "NOT ENOUGH CREDITS" appears when it should. After selling 26 ore and buying 3 carbon the panel read "BOUGHT CARBON · 17 LEFT TODAY". |
+| 3 | Gather by hand and with the crude drill; grades, weight, over-weight | OK. 10 scrap by hand, then a crude drill from the B craft tab, then iron, carbon, ice, resin and sulfur with the drill. The bag shows grade badges and weights. Going over the limit shows "OVERLOADED 45.9/40.3 KG · NO SPRINT". A depleted node now says when it comes back. |
+| 4 | Rover cargo hold in and out | OK, but only for an owned rover (Builder): 6 ingots in, "3 / 400 kg", and out again. On the public spawn rover a new player no longer sees a hold offer. If they hold F anyway, the message reads "only your own rover or ship has a cargo hold (built at a dock)". |
+| 5 | Bench and forge, recipe tree | OK. At the scrapyard forge: ingots, steel, plates, gear, spring, coolant, tube, rod, polymer. The workbench TREE shows the whole Pocket Pulser bill. |
+| 6 | Smelter and chests: link, queue, walk away, come back to output and XP | OK (Builder). The machine was linked in and out to a chest. 4 ore went into the chest and 2 ingots were queued. The XP arrived on the next open ("+14 smithing XP (machine)") and the ingots were in the chest. At scale 0.1 the 2-ingot job had finished before the panel redrew. The earlier exploratory run (s6c) showed a longer job running while away (+56 smithing XP, 8 ingots). |
+| 7 | First real item: quality and maker | OK. Pocket Pulser tooltip: "crude quality · 17 · durability 90/90 · Made by <name>". |
+| 8 | Raiders at the camp in armor: markers, wear, repair | **Works, but the camp is lethal to a starter.** STOPPED was seen against an armored grunt. A starter is downed in about 2 s. Worn gear loses 10 % durability per death (gloves 100→90, pulser 90→81). The workbench REPAIR tab lists both items and says the cost in red: "costs 1 steel plate · have 0". |
+| 9 | Downed, crawl, bleed, give up, respawn, keep gear, drop bag, loot own bag | OK. The screen shows "YOU ARE DOWN", "BLEEDING OUT · 58 S", "HOLD G TO GIVE UP" and "CRAWL WITH WASD". Respawn is at the pad, worn gear is kept, and the bag drops. A YOUR BAG marker sits on the compass (new). Looting your own bag at the camp alone is not possible: the camp downs you again first. |
+| 10 | Bank, safe-zone PvP, contested PvP with a second client: revive, then execute and loot | **OK after two fixes.** In the safe zone, 2 s of fire left Rival at 100/100. Outside it the HUD showed CONTESTED · PVP, Nova downed Rival, the prompt read "hold F · revive Rival (bare hands, 4 s) · hold G · execute", and the revive worked ("Rival is back up"). Nova downed Rival again and executed, the prompt changed to "F · loot dropped bag (Rival's)", and the bag panel opened with 6 scrap, all taken. Bank (F5, after a fix): from 2 m, 16 ore deposited, the panel closed and reopened ("1 / 60", 16 ore still there), and 4 taken back. |
+| 11 | Credits and missions | OK after fix. First Scrap paid 180 CR at Vex, and the wallet updated at once. Thin the Herd was accepted at Dispatcher Oru. Ore sells at value × 0.5. |
+
+**Can a new player finish the loop alone?**
+
+- Yes: steps 1–3, 5, 7, 9, 10 and 11, with this session's fixes.
+- Not in a first session: steps 4 and 6. They are gated behind Construction 3/5/10 and about 450 s of crafting for the smelter bill. That gate is a design choice, not a bug.
+- Not winnable at the start: step 8. The camp sits at the top of the security gradient. The starter cull mission names it, so that mission points new players at a fight they cannot win.
+
+### Findings
+
+| Severity | Finding | Fix or reason deferred |
+|---|---|---|
+| BLOCKER | A safe-zone guard's rounds hurt bystanders. If you shoot a guard by mistake you become an aggressor, and the guard's fire then hit the player standing between you and it. In the playtest Rival dropped to 34/100 inside the safe zone. | `server/internal/server/npcs.go` `damagePlayer`: a guard's round or swing lands only on aggressors. Covered by `TestAggressorGuard`, which shows a bystander takes no damage and the aggressor does; the test fails without the fix. |
+| BLOCKER | The bank refused every deposit with "too far away" at 2.0–2.8 m. The client offered "F · open Bank Terminal", but the server checked a 20° aim cone at chest height (0.6 m). A player looking at the terminal's screen misses that cone. | `softdeath.go` `bankInfoLocked`: the bank uses `Reach: interactDist` (3 m feet to feet), the same rule a cargo hold uses. Covered by `TestBankReachNotCone`: it opens at 2.4 m looking level, refuses at 4 m, and is red without the fix. |
+| CONFUSING | Nothing at spawn says what to do. | FIRST STEPS card (`UI/FirstSteps.cs`), with checks in the selftest. |
+| CONFUSING | The first craft was slow. The wreck gave 4 scrap and then sat depleted with no time shown (239 s of the 365 s to the first drill were waiting). | `node.wreck` yields 4 → 10. The depleted prompt now gives the countdown (`Interaction.RespawnText`, selftest). |
+| CONFUSING | Paid starter work was only on the relay board. | `mission.first_scrap` gets `starter: true`, so Vex offers it at spawn. `refinery_audit_test.go` now requires it. |
+| CONFUSING | Mission accept and turn-in were silent, and the wallet did not refresh. | Boot: a refusal shows its words for 3 s, and a turn-in refreshes the inventory and wallet. |
+| CONFUSING | A fetch bar read "0 / 10" while the bag held 13 scrap. The server counts a fetch only at turn-in. | `JournalView.Progress`: a fetch bar counts what you carry, capped at the ask. Selftest added. |
+| CONFUSING | Raw refusal codes or JSON appeared in many panels. | `UI/Refusals.cs`, one table. The selftest checks all 58 codes the server sends have words. |
+| CONFUSING | The public spawn rover offered "hold for cargo" and then showed a bare "REFUSED". | The prompt offers a hold only when you own a vehicle, and the refusal now explains itself. |
+| CONFUSING | "hold F · revive" showed beyond the server's 2 m reach. The 2 s "get closer" notice was easy to miss while the body bled out. | `DownedLine`: beyond 2.4 m (the reach plus slack for the lying pose) the prompt reads "step closer to revive" and no hold starts. Selftest added. Not proven: that this mismatch caused the one failed revive in this session. |
+| CONFUSING | The map drew the bank and guards as hostiles, and a dropped bag had no marker. | Map and compass glyphs for friendly, bank and bag. |
+| CONFUSING | The CRAFT tab order hid what you could make now. | `CraftRules.Ranked`: makeable first, then allowed, then locked. Selftest added. |
+| UGLY | Item slots with no icon showed initials that collided ("ME", "ME", "OS"). | The full item name, word-wrapped. |
+| CONFUSING | Refusal words that only restated the code ("not yours", "missing materials", "try again", "not gathering"). | Clearer words in `Refusals.cs`. The 58-code selftest flags any reply that is only the code with spaces. |
+| UGLY | The energy cell description mentioned only the pulse rifle. | `items.json` text now names the Pocket Pulser too. |
+| CONFUSING (deferred) | The camp is lethal to a starter, and the starter cull mission points there. | Design: security gradient (ROADMAP, owner's decision). The outpost is the starter fight. |
+| CONFUSING (deferred) | A bag dropped inside the camp cannot be recovered alone. | Follows from the gradient; a party or better gear is the answer. |
+| CONFUSING (deferred) | Steps 4 and 6 cannot be reached in a first session. | Skill gates are design. The FIRST STEPS card says "needs Construction 3: craft benches". |
+| CONFUSING (deferred) | Respawn is always at the spawn pad. | t17 and t49 depend on it. |
+| UGLY (deferred) | The machine panel names its link "CHEST #1048656". | Needs a structure label. Small, but out of scope. |
+| UGLY (deferred) | Your own bag's prompt says "(<your name>'s)" instead of "yours". | Small client change; not done. |
+| UGLY (deferred) | The display font draws stray quote marks before some words. | Art (font). |
+| UGLY (deferred) | Revive at 0.8 m puts the camera inside the other body. | No player–player push. |
+| dev-only | The depleted countdown ignores `SA_TIME_SCALE`. | Correct at scale 1 (prod). |
+| dev-only | Guests share the host name. | Guests are dev-only. |
+
+### Balance changes (data only)
+
+| Data | Old → new | Why |
+|---|---|---|
+| `server/data/nodes.json` `node.wreck` yields | 4 → 10 | One wreck now fills First Scrap (10). The first session no longer waits out a respawn. |
+| `server/data/missions.json` `mission.first_scrap` | starter absent → `"starter": true` | Vex at spawn offers the only paid starter job next to the wreck it needs. |
+| `server/data/items.json` `ammo.cell` desc | "…for the pulse rifle." → "…for pulse weapons: the rifle and the Pocket Pulser." | Text only. |
+
+### Timings (final runs, `SA_TIME_SCALE=0.1`: craft, gather channels and respawn timers ×0.1; walking is real)
+
+| From spawn | t |
+|---|---|
+| 10 scrap pulled, crude drill crafted | 38 s |
+| First Scrap turned in: 180 CR | 84 s |
+| Gloves + 25 cells bought | 98 s |
+| 20 iron drilled, over weight | 155 s |
+| Sold 26 ore, bought carbon | 207 s |
+| Forge chain done | 225 s |
+| Pocket Pulser crafted, quality and maker read | 257–261 s |
+| F2 (next session): cull accepted at the relay | 27 s |
+| Downed at the camp | ~100 s |
+| Respawned, gear kept | 116 s |
+| F4: safe-zone check done | 65 s (after funding cells) |
+| Contested down → revive → execute → loot | 86 → 95 → 110 → 115 s |
+| F5: bank deposit, reopen, take | 8 → 16 s |
+
+Not measured: a run at scale 1. Estimated from the data, spawn to crude drill takes about 2 min at scale 1: 10 hand pulls plus two short crafts, no respawn wait now that a wreck yields 10.
+
+### Harness change
+
+- `test/t43-refinery.mjs`: the road gathers crystal and copper **before** making the crude drill. With the wreck at 10 the wreck no longer runs dry before the drill exists, so "crystal by hand" was being drilled. The check itself is unchanged: a hand gather, ×3 channel, one unit.
+
+### Checks
+
+- Go: gofmt clean, build and vet clean, `go test -count=1 ./...` all ok (internal/server 80.3 s).
+- `make godot-gate godot-test godot-codec godot-conformance`: 0 warnings, 0 errors, every OVERALL: PASS.
+- Godot `-selftest`: OVERALL: PASS (277 checks).
+- `node test/run-all.mjs --base 18360`, first sweep: 39/40, with t43 red. The road change above fixed it: `t43` alone then passed 28/28.
+- Final sweep, after the bank fix: 39/40. t37 failed once in the 4-lane sweep: the bot was downed during its camp retreat, so the later medkit checks saw "downed". t37 passed 3/3 alone and also passed in the first sweep. The data tests named for this pass all passed: t14 (8), t34 (35), t36 (50), t43 (28), t44 (93), t49 (60) and t50 (206).
+
+## Arms pass 4 (2026-12-20)
+
+Four of the five items are done. Item 5 (elbow volume) was not started: it changes the skeleton, so every body, every armor piece and the hair would need a rebuild and a re-check, and there was no time left to verify that.
+
+**1. Rifle support hand vs the user's photo (`gen_weapon.py`, `human.py`)**
+
+- The fore-end is now taller than it is wide.
+  - `FORE_W, FORE_H`: 0.038 × 0.046 → 0.040 × 0.058 m, on the pulse rifle, the SMG and the DMR.
+  - The belly stays at y 0.117 (`FORE_BELLY`), so the extra height goes up.
+  - On the 46 mm section the Colonist's curled fingers went over the top. The 58 mm section gives the pads a right face to rest on, and the top is out of their reach.
+- `cradle_fit` now charges for any pad within `CRADLE_TOP` (12 mm) of the top edge, and for the ring or little finger sitting left of the right face (`CRADLE_OVER` 3).
+- `CRADLE_REACH` for the ring and pinky: 1.0 → 1.5.
+- The build prints each pad's place (`cradle … pads`).
+
+Pads (mm past the right face / mm under the top):
+
+| body | index | middle | ring | pinky |
+|---|---|---|---|---|
+| char.player | 10 / 25 | 14 / 36 | 12 / 59 | 25 / 88 |
+| char.player.f | 11 / 29 | 12 / 27 | 12 / 55 | 19 / 79 |
+| char.ubc | 13 / 22 | 12 / 18 | 13 / 29 | 14 / 52 |
+| char.ubc.f | 18 / 23 | 16 / 23 | 15 / 43 | 14 / 51 |
+
+- No pad is over the top on any body.
+- On the Vanguard bodies the fingers touch the right face (char.ubc −0.8..1.2 mm; char.ubc.f middle 4.5 mm off).
+- `CRADLE_PSI_MAX = 40`: the new fit picked psi 45 on char.ubc, and its support wrist then sat at ulnar 29 at the hip in game and reached 34 in sprint (limit 30). Capped, char.ubc takes psi 35 (in-game hip ulnar 19, sprint 26).
+- On the Colonist the index and middle pads are on the right face, the ring is at the belly corner, and the little finger curls under the belly, 21–31 mm off (it was 21–29).
+- The thumb runs straight up the left face, its pad on it.
+- Pushing the knuckle line further across the bore (psi 45–55) to bring the little finger up roughly tripled the fit cost: the other fingers left the face.
+
+**2. Hip framing vs PlanetSide 2 (`ViewModel.cs`)**
+
+Constants, old → new:
+
+- `HoldSight`: (0.22, −0.075) → (0.20, −0.075).
+- `HoldDepthRifle`: 0.58 → 0.52.
+- Lowered, pitch / yaw / lift: 20 / 26 / 0 → 28 / 30 / −0.05.
+- Sprint, pitch / yaw / roll / lift: 13 / 32 / 24 / +0.01 → 18 / 16 / 24 / −0.03 (roll 30 took char.ubc's support wrist past ulnar 30).
+- `ReachRelax` 0.25 m/s (new): the hip pull a reload built up let go in one frame at the reload's end (the gun jumped 4.8 cm, reload pop 8.7 on char.ubc sidearm and char.player pulse); now it relaxes at most 0.25 m/s (pop 1.7 / 3.7).
+
+Pulse framing at 1920×1080 (fractions of the screen), before → after:
+
+| pose | near top | span | muzzle | firing hand |
+|---|---|---|---|---|
+| hip | 0.61 → 0.61 | 0.59..0.88 → 0.59..0.92 (0.29 → 0.33) | (0.60, 0.67) → (0.60, 0.68) | 0.93 → 0.98 |
+| lowered | 0.57 → 0.66 | 0.49..0.98 → 0.47..1.00 | (0.50, 0.85) → (0.48, 1.00) | |
+| sprint | 0.66 → 0.77 | 0.45..1.00 → 0.52..1.00 | (0.47, 0.82) → (0.53, 0.91) | |
+
+The other bodies at hip:
+
+| body | near top | span | firing hand |
+|---|---|---|---|
+| char.player.f | 0.62 | 0.59..0.92 | 0.96 |
+| char.ubc | 0.61 | 0.59..0.92 | 1.00 |
+| char.ubc.f | 0.62 | 0.59..0.94 | 1.01 |
+
+- On every body the firing hand's mount sits at 0.96–1.01, so the fist's top stays inside the frame.
+- Lowered now sits in the lower third, muzzle down and to the left. Sprint lies across the lower right, canted, clear of the centre.
+- Rig tuning still works through `SA_VM_*`.
+
+**3. Third person for the rig: `-uiThird <yaw>:<pitch>:<dist>` (`Boot.Arms.cs`)**
+
+- `-uiThird` hides the first-person arms and the local body (`ViewModel.RigThird`).
+- It spawns a local stand-in (`EntityViews.SpawnLocalDemo`, the same Create / Equip / Dress path a remote player takes) on our body (`-rigBody`), armed with our held item (`-rigHold`) and dressed by asset id (`-rigWorn`, through `EntityViews.RigDress`).
+- The stand-in is placed where the predictor puts us, at the predictor's ground speed.
+- A rig swing (`-uiSwing`) plays the stand-in's attack.
+- The camera circles the stand-in's chest: yaw 0 behind, 90 its right, 180 front, 270 its left; pitch + is above. `-uiThirdAt <m>` sets the look-at height.
+- Other players within 6 m of the stand-in are hidden for the shot.
+- Downed flags:
+  - `-uiThirdDowned`: the stand-in starts downed.
+  - `-uiThirdSpeed <m/s>`: it drags itself forward at that speed.
+  - `-uiThirdRevive <s>`: it gets up that many seconds in.
+  - `-uiThirdFps <s>`: its clip freezes that many seconds in, for stills.
+
+Third-person holds, judged with the new camera (in-game `HandIk` anatomy, |roll| / flex / deviation, right ; left):
+
+| hold | result |
+|---|---|
+| rifle | 7 / −2 / −26 ; 52 / 1 / −22, within limits |
+| pistol | 0 / −6 / −4 ; 4 / −7 / −5 |
+| sword ready | 12 / −6 / −9 |
+| two-hander ready | left 1 / −18 / +40 radial: **over the 15 radial limit** |
+
+- Two-hander ready: the clip's left hand stands 5.5 cm off the haft, and the IK turns it onto the hold empty. Changing `TpHandIk.Straight` for `melee2h` from 0 to 1 moved it only from 43 to 40.
+- Two-hander swings: `clamp_arm` (`human.py`) turns each hand back inside the swing limits (85 roll / 60 flex / 40 ulnar / 25 radial) after the pose. The firing hand carries the blade, so the swing path barely changes.
+  - Build table before: roll 138, ulnar 83.
+  - After: |roll| ≤ 85, ulnar ≤ 40, flex 40–43, on all 8 bodies (both swings).
+
+**4. Downed, crawl, revive**
+
+- UAL has no crawl, prone or get-up-from-prone clip:
+  - Its lying clips are all on the back: `Death01`'s end, `LayToIdle`, `Hit_Knockback`.
+  - `Swim_Fwd_Loop` is prone, but its hands sweep 1.07 m in half a 1.33 s cycle, about 1.6 m/s, so they would skate at a 0.8 m/s crawl.
+- So `human.py downed_clips` poses the clips itself, on all 8 bodies:
+  - `downed_idle`: prone, propped on the left forearm, right hand under the chest, a 3 s breathing loop.
+  - `crawl`: an army crawl, 1.3 s a cycle. Each planted hand slides back at 0.78–0.79 m/s on every body, measured on the baked frames, so it does not skate at 0.8. The legs frog-kick in turn.
+  - `revive`: 1.0 s, eased from the prone pose through UAL's kneel (`Fixing_Kneeling` at 0.25 s) into `Idle_Loop`.
+- `verify.mjs`:
+  - The `animated` contract now requires the three clips.
+  - `revive` is a one-shot.
+- Client wiring:
+  - `CharacterAnim.Drive(speed, dead, downed)`: still plays `downed_idle`; moving plays `crawl` (in above 0.15, out under 0.08 m/s) at speed / 0.8, clamped 0.4–1.6. When the flag clears, `revive` plays once, then the gaits take over.
+  - `EntityView.Downed` is set each frame from Phase 31's downed set (`Boot.Arms.ArmsFrame`).
+  - The weapon is hidden while down, so the third-person hold eases off with it.
+  - A body without the clips keeps the held death pose.
+  - Armor and hair follow, because they mirror the skeleton.
+- Local first person while downed: the empty hands sit low at the bottom edge and pull in turn while crawling (`ViewModel.DownedArms`, `FistDownR/L`). No weapon is shown.
+
+**Checks (final build)**
+
+- 14 `fp_motion.py --anat --max-gap 0.02 --max-pop 8` runs: all exit 0.
+- 8 body builds: exit 0, 0 FP-POSE lines, 0 tangent warnings.
+- `npm --prefix art test`, `make godot-gate`, `make godot-test`, Godot `-selftest`: PASS.
+
+**Also**
+
+- `twist.py` `_no_ngons`: the twist rings' and cuff's bisects left 5-gons on the Colonist `arms` primitive.
+  - The glTF exporter then printed "Tangent space can only be computed for tris/quads" and shipped the primitive without tangents.
+  - The warning dates from the anatomy pass at the latest (it is in its `fin2` logs).
+  - Fix: triangulate any face with more than four corners. The 8 build logs now show 0 such lines.
+- Selftest `ArmsChecks`: four checks.
+
+**Not done**
+
+- Item 5, elbow volume (half-angle helper joint): not started.
+- Two-hander ready, third person: the left wrist sits at radial 40 (limit 15).
+- The Colonist little finger curls under the belly, 21–31 mm off the gun, instead of up the right face.
+## Loop polish 2 (2026-12-20)
+
+A playtester-who-fixes pass on the first three hours. Stopped part-way through
+for a machine handoff: stages 1–2 were played for real, stage 3 was not
+finished (see "Not done").
+
+**Fixed and tested**
+- **Starter fight.** `mission.cull.wild` "Pest control" (4 green blobs, about
+  100 m east, 120 CR, starter) replaces the any-kill `mission.cull` as the
+  starter kill. "Thin the herd" is now a 250 CR contested-ground mission.
+  NPC data bugs fixed:
+  - gunner knife 20 dmg/s (Shiv cadence 0.4 s) → 8 per 1.0 s (`melee_interval`);
+  - warlord: a 26 m 360° Maul → a pulse shooter, with the Maul up close.
+
+  `TestFightTable` prints every archetype × armor and asserts the balance
+  rules.
+- **Danger signposts.** The zone `danger` / `danger_radius` text shows as a red
+  HUD banner (`UI/Danger.cs`). Map labels now read "Raider camp · DANGER" and
+  "Outpost · raiders".
+- **Starter repair.** Vendor gear and Crude/Standard (q ≤ 40) repair with scrap
+  (`repair_basic`); Fine+ keeps the derived material. The dur_max −3 % rule is
+  unchanged. The REPAIR row says "needs N · you have M". Test:
+  `TestStarterRepairWithScrap`, and `TestRepairAtBench` was updated.
+- **Hauling.** The public rover has a shared 400 kg hold that anyone can use and
+  that is never persisted; the prompt says so. Owned vehicles' spawn rows
+  carry the owner name, and the "ponytail" any-vehicle prompt hack is gone.
+  The OVERLOADED line points at a rover hold or a chest. Test:
+  `TestPublicRoverSharedHold`.
+- **Smelter.** Construction gate 3 → 2 (bench + one chest reach it).
+- **FIRST STEPS.** A staged path of four stages, each self-ticking from real
+  state (`UI/FirstSteps.cs`). The display font's stray marks came from MSDF
+  artifacts on W/Y, not from missing glyphs. The fix is
+  `multichannel_signed_distance_field=false` and `generate_mipmaps=false` in
+  `fonts/Staatliches-Regular.ttf.import`, checked by eye in the playtest shots.
+- **Quit while downed.** Logging out while downed in contested space dropped the
+  bag but skipped the 10 % death wear; it now pays it. Test:
+  `TestQuitDownedPaysDeathWear`, which fails without the fix.
+- **Machine linking.** "LINK NEAREST CHEST" on the second side skips the chest
+  the first side already holds; before, both sides linked the same chest.
+- **Done by sibling agents:**
+  - respawn at the nearest safe zone, with bag distance on the compass;
+  - the downed rule text;
+  - bodies are solid while downed, and near-camera bodies hide;
+  - readable machine link names;
+  - "your bag" prompt;
+  - depleted countdown honours `SA_TIME_SCALE`;
+  - refusal words for every code;
+  - t34/t37 made deterministic (8× parallel each PASS).
+
+**Played (real time, a new account, no SA_START)**
+- spawn → 10 scrap 1:50 → crude drill 1:55 → First Scrap paid 5:31 → Scout
+  gloves worn 5:48 (stage 2) → forge chain and a crafted Pocket Pulser ~17:20.
+- Starter fight attempts:
+  - 4/4 blobs in 6.6 s (lowest hp 85);
+  - 8.8 s (100);
+  - 7.8 s (100);
+  - one attempt the driver wasted on a ridge (driver fixed);
+  - one attempt where it ran the gun dry and was downed;
+  - redos 3.2 s and 5.4 s (100).
+
+  That is 5 clean wins of 7, and no defeat with ammo in the gun.
+
+**Still weak (found by playing)**
+- **Ore and the 40 kg bag.** Drilling does not stop at PINNED. A player with no
+  chest yet fills the bag and freezes. Crafting from raw ore at the forge
+  needs many trips. The shared rover hold helps, but you must stand within 8 m.
+- **The herd respawns in 20 s on top of its own loot.** A bag dropped among the
+  blobs is a death loop: the playtest bot died four times recovering bags.
+  Recommended: no NPC respawn while a player is within aggro radius of the
+  post, or a longer herd respawn.
+- **Hide only comes from blobs**, and padding needs 6 hide for the first crafted
+  armor piece.
+- **Gun wear counts shots per session** (`client.shotsFired`). Short sessions
+  never wear a gun, so the "repair" step may have nothing to repair.
+
+**Not done:**
+- stage 3 end to end: bench and chests placed, smelter linked, armor from its
+  output;
+- two-client overlap and revive-at-range screenshots;
+- the second full sweep.
+
+## Loop defaults (2026-12-20)
+
+Five rules left undecided by "Loop polish 2" ("Still weak"), each given a
+default (ROADMAP "Loop defaults", open to review). Every Go test named below
+was run red against the old code before the fix.
+
+**Changed**
+- **Gathering stops short of PINNED.** `cmd.go` gather refuses `pinned`
+  when one unit of the node's lightest yield would take the bag past
+  1.5 × capacity (`gather.go gatherUnpinned`). `drainYields` lands only the
+  units that fit (`sim.FitUnpinned`): `done` with the smaller qty, or
+  `gather_end` `pinned` with no XP when none fit. OVERLOADED is still
+  reachable. Client: `Refusals.cs` "pinned" → "you can carry no more —
+  unload into a chest or a rover hold", the gather end reason uses it, and
+  the selftest code list has it (66 codes). Test: `TestGatherStopsAtPinned`.
+- **Herd respawn waits for a clear post.** `npcs.go holdHerdRespawn`: a dead
+  wildlife herd member (`npcAI.herd`, set from wildlife.json at boot) holds
+  its respawn timer at 2 ticks while a living, not-downed player is within
+  its `aggro_radius` of its own post, so it respawns the first tick the
+  area is clear. Zone NPCs are not held. Note: dead NPCs keep health 0, so
+  the hold sits in stepNPCs' `Health <= 0` branch, not the `FlagDead` one.
+  Test: `TestHerdRespawnWaitsForClearPost` (yeti held with a player on its
+  post, back once the player is 35 m off; a camp NPC respawns on time).
+  t41's C145 still passes (the bot walks toward spawn; respawn at 20.0 s).
+- **Hide.** The data already dropped hide from every beast herd
+  (`loot.wild.small` 2 at 60 %, `loot.wild.big` 2 at 100 %); only the
+  drones (mech) have none, so "only blobs" was not literally true. Tuned by
+  size in `loot.json`: small 60 % → 75 %, big ×2 → ×4. Recipe unchanged
+  (scout gloves/boots: 6 hide via 3 leather). Arithmetic: the starter herd
+  is 4 green blobs; one clear expects 4.8 → 6.0 hide; two clears (8 kills)
+  reach 6 with p 0.950 → 0.996. Test: `TestHideIsAWildlifeDrop` (every
+  non-mech herd drops hide; a big beast ≥ 2 × a small one per kill; two
+  starter clears reach the first armor's hide with p ≥ 0.99).
+  `refinery_audit_test.go` pins the new rows.
+- **Gun wear lives on the instance.** `client.shotsFired` / `swingsMade` are
+  gone. Each shot or swing queues a `sim.Use`; the gear sweep pays it with
+  `sim.UseUID`, which keeps the remainder in `store.Stack.Uses` (JSON
+  `uses`, omitted at 0, so old saves load as 0) and takes 1 durability per
+  50 shots / 10 swings. Wear and uses still owed at disconnect go into the
+  final save. Wire: `uses` rides inventory / equipped / chest entries;
+  client `ItemStack.uses`; harness `wire.mjs` notes it and `instanceKey`
+  leaves it out. Tests: `TestGunWearSurvivesReconnect` (30 shots, reconnect,
+  10, a fresh server on the same store, 10 → 1 durability; sqlite and
+  Postgres subtests), `TestUseUIDCountsOnTheInstance`,
+  `TestWeaponUsesRoundTrip` (store, both engines, plus an old-save decode).
+- **Starter cull pays for its ammo.** `mission.cull.wild` 120 → 200 CR. A
+  Crude Pocket Pulser (q16) does 18 a hit to a 23 hp green blob (class 1,
+  no energy resist): 2 hits a kill, 8 for four. At 2 CR a cell: 16 cells /
+  32 CR at the fight table's 60 % hit rate (was 27 % of 120, now 16 %), 24
+  cells / 48 CR at the playtest's one in three (was 40 %, now 24 %). No
+  weapon number changed. Test: `TestStarterCullPaysForItsAmmo`;
+  `TestFightTable` unchanged and green. Missions carry no item reward, so
+  "reward cells" was not an option without a feature.
+- `missions_test.go TestMissionCmdSurface`: the two stale comments (the
+  quartermaster's starter list; "a fresh player starts with 120 cells").
+- Docs: GDD (the channel's validation order and the pinned line, the carry
+  table, the herd respawn rule in the AI table and "Placement", weapon
+  durability, hide row, the starter fight's reward), PROTOCOL (`gather`
+  `pinned`, `gather_end` `pinned`, the instance's `uses`), ROADMAP "Loop
+  defaults".
+
+**Checks**
+- `cd server && gofmt -l . && go build ./... && go vet ./... && go test
+  -count=1 ./...`: clean, all ok (internal/server 96.5 s).
+- `python3 tools/gen_recipes.py --check`: up to date (108 recipes; no
+  recipe changed).
+- Postgres (Docker, postgres:17-alpine): `make test-pg` ok; store tests and
+  `TestGunWearSurvivesReconnect/postgres` on a throwaway container of my
+  own (port 55441) pass; `t48` with `T48_DATABASE_URL` on it: 52/52 (a bad
+  URL fails it, so the URL is used).
+- `dotnet build client/godot/SpaceAdventure.csproj`: 0 warnings, 0 errors.
+  `make godot-gate godot-test godot-codec godot-conformance`: all
+  OVERALL: PASS. Godot `-selftest`: OVERALL: PASS.
+- `node test/run-all.mjs t14 t34 t36 t37 t40 t41 t43 t46 t47 t48 t49 t50 t51
+  --base 18400`: 12/13. t34 failed in the 4-lane sweep (downed during the
+  drive, then 0 hits at the camp, the connection dropped at the sheet).
+  Alone it passed 3/3 on this tree (35/35) and 1/1 on a HEAD build; the
+  known camp-bot load flake. t43 (real carry, no SA_START) 28/28, t50
+  206/206, t41 24/24.
+
+**Not done / not verified**
+- Not played through the client: no screenshot of the `pinned` notice or of
+  recovering a bag among the blobs.
+- A yield that lands nothing at the pinned line still spends the node's
+  yield (the server cannot weigh the bag under s.mu without the identity);
+  only reachable when the bag got heavier mid-channel.
+- Thin the herd (250 CR, contested) is now close to the starter cull
+  (200 CR); not rebalanced.
+
+## Stage 3 playthrough (2026-12-20)
+
+Branch `feat/phase27-combat-feel` (b422f2c) plus this pass's changes. The real
+Godot client was driven by `-playtest` scripts, kept as played in
+`test/playtest/`. The display ran at ~11 fps (llvmpipe).
+
+**Characters**
+- **Nova** (`char.player.f`): a new account, no `SA_START`. Every item and skill
+  point was earned in play.
+- **Rival**: a second new account, used only for the revive pair.
+
+**Server**
+- Accounts only, sqlite, port 18500.
+- `SA_TIME_SCALE=0.1` for stages 1 to 3d, then a restart at scale 1 for 3e on
+  (haul, machine, armor).
+
+**Verdict: yes.** A new player can finish stage 3 alone. The driver's script
+time is about 8.5 min for stage 3; a human at scale 1 is estimated at 10 to
+15 min. The FIRST STEPS card reaches STAGE 4 OF 4 with the crafted boots worn.
+
+| Step | Verdict | Time |
+|---|---|---|
+| 1. 10 scrap, First Scrap, ore sold, Scout gloves worn | PASS | 114 s (0.1) |
+| 2. drill, Pocket Pulser, forge, Pest control, repair at the relay bench | PASS after a driver ammo fault | 238 s + 94 s (0.1) |
+| 3a. frame + panel + casing at the relay, workbench hand-crafted there | PASS, then PINNED 70.3/40.3 kg | 78 s (0.1) |
+| 3b. 18 scrap dropped; rejoin put her at the pad; bench placed by the forge | PASS | 16 s |
+| 3c. 2 chests crafted and placed | PASS | 98 s (0.1) |
+| 3d. copper ore bought (2 × 21 CR), core, smelter crafted (Construction 4) and placed | PASS | 80 s (0.1) |
+| 3e. public rover to the iron node, 10 ore into the shared hold, home, into chest A | PASS; link out FAILED, second chest 6.3 m away | 71 s (1) |
+| 3f. chest picked up (hold F), re-placed, IN = ore chest, OUT = new chest, 5 iron ingots queued, walked to Vex | PASS: on return RUNNING 3/5, +21 SMITHING XP (MACHINE) | 42 s (1) |
+| 3g. 5 ingots from the OUT chest, then 2 steel, 2 plates, plating + padding, then Scout Boots q19 d91/91, crafted and worn | PASS; card shows STAGE 4 | 51 s + 69 s (1) |
+
+At scale 1, from data, no gate is unreasonably long:
+- recipes take 1 to 20 s each (smelter 20, bench 10, chest 8, components 5);
+- an iron ingot takes 3 s in the smelter;
+- gather channels take 2.5 to 4 s;
+- nodes respawn in 80 to 150 s.
+
+Walking and hauling set the pace, not channels.
+
+**Starter fight (Pest control, 4 green blobs, scale 1)**
+- Take 3 (`starter_fight.pt`): 5 clean wins of 5. The rounds were 5.9, 5.1,
+  9.0, 6.7 and 8.5 s, lowest hp 100 in every round. In this take the driver
+  loots within 15 m and leaves before the 20 s herd respawn.
+- Takes 1 and 2 were downed. The driver looted and waited inside the herd's
+  aggro while it respawned, which is the sibling-owned respawn finding. Each
+  take did win one clean round first.
+- Gun and armor took visible wear across the takes. Gloves went 97 → 47 and
+  pulser 97 → 46, mostly from the 10 % death wear.
+
+**Revive pair** (`revive_a.pt` + `revive_b.pt`)
+- Nova downed Rival in contested ground once both stood outside the safe zone.
+  The first attempt fired from inside it and did nothing, as the border rule
+  says.
+- At 2.33 m (feet to feet) the cone offers "hold F · revive Rival". Holding it
+  for 2.5 s did nothing.
+- At 1.37 m the revive went through: Rival was up at hp 25, 11 s after going
+  down.
+- At 0.7 m the two bodies overlap with no push. The shot shows Rival's legs
+  through the camera.
+- Rival's downed screen is clean: YOU ARE DOWN, the bleed-out bar, hold G to
+  give up, the give-up rule line, and the crawl/revive hint.
+
+**Findings**
+
+| Severity | Finding | Fix or reason deferred |
+|---|---|---|
+| BLOCKER-ish | Hand-crafting the 25 kg Workbench at the relay pins you (70/40 kg), 110 m from home. Nothing warned. | Fixed. The card line now says to carry frame + panel home and craft it there. Craft cards show "N KG: YOU WOULD BE PINNED (x/y KG) · MAKE IT WHERE YOU WILL PLACE IT", or OVERLOADED, for outputs ≥ 5 kg (`CraftRules.WeightNote`, `UI/Craft.cs`). Selftest has 5 cases. |
+| BUG | FIRST STEPS stage 3's last line ("craft an armor piece") unticked once the piece was worn: only the bag was scanned. | Fixed. Worn instances count too (`Boot.Playtest.cs` `FirstStepsState`). Selftest: a worn one counts, a bought one does not, another maker's does not. Seen in play: STAGE 4 after wearing. |
+| CONFUSING | The second chest was 6.3 m from the smelter, past the 6 m link reach. The card did not say so. | Fixed in text: "place it within 6 m of two chests". The machine panel already says "no chest of yours within 6 m". |
+| UGLY | The shop sold one unit per BUY click: 40 cells took 40 clicks. | Fixed. Stackable rows get a ×10 button when the wallet and the daily cap both cover 10 (`Interaction.BulkQty`, `UI/Panels.cs`; `BuyCmd` sends `qty`, which the server already took). Selftest has cases. |
+| CONFUSING | A revive at 2.0 to 2.4 m is offered by the prompt and silently refused by the server (2.0 m). | Deferred. `ReviveReach` 2.4 is deliberate slack for the lying pose's root. The fix is to measure the downed body's root against the server's feet, or to reply with a notice. |
+| UGLY | During the revive pair a second, standing Rival-like figure stood beside the downed body. | Not diagnosed. It may be a stale entity from Rival's first session (which quit in contested) or a client draw. Needs a two-client repro with entity ids. |
+| CONFUSING | Rejoining always spawns at the pad. Relogging escapes PINNED and walks away from a far bench. | Deferred: server join behaviour. |
+| UGLY | The LEVEL UP toast overlaps panel text (chest and machine panels). | Deferred. |
+| MINOR | Hand-craft QTY persists across recipes (4 carried over). Armor icons are missing in the REPAIR list. | Deferred. |
+| MINOR | Mission accept and turn-in notices are empty in the `state` line. The "MISSION COMPLETE +180 CR" toast does show. | Deferred. |
+| Sibling-owned | Death loop at the herd (respawn in aggro), ore past PINNED, hide only from blobs, Pest control economics. | Noted only. |
+
+Driver changes (`Boot.Playtest.cs`):
+- `open` uses the F-tap path (a bag opens as a bag) and waits for the server's
+  aim cone;
+- `mopen` approaches the machine;
+- `mlink` uses LINK NEAREST;
+- new selectors `linkin`, `linkout` and `@far`;
+- `buy … x10`;
+- `standoff <who> <m>`;
+- `-playtestSync <dir>`.
+
+**Contact sheets.** `test/playtest/sheet.gd` builds them from the frames of
+this pass. The frames span several client builds of this session, not one
+final build. Between builds only the driver, the card text, the weight note and
+the worn-armor tick changed.
+
+**Not proven**
+- Stage 3 at scale 1 end to end in one sitting. Stages 3a to 3d ran at 0.1;
+  their channels add about 1 to 2 min at 1.
+- Stage 4 lines (bank, extended magazine, pack, raiders).
+- The cause of the standing duplicate body.
+- Revive at exactly 2.0 m.
+- Contact sheets from one single final build.
+
+### Mission payout shown at once (2026-12-20)
+
+Found in a real-client playtest. Client-only fix; no wire change.
+
+- **Stale wallet after a kill job.** The server pays a kill (and scout) mission at the last kill and sends `mission_complete {"id","credits"}`, where `credits` is the REWARD, not the new total (PROTOCOL 0x0008). The client updated only the journal, so the HUD and the shop read 13 CR instead of 213 until a rejoin. Fix: `MissionLog.OnComplete` marks the wallet stale and Boot sends the inventory cmd at once (`Game/Missions.cs`, `Game/Boot.cs`). The banner is now a queue (`MissionLog.PayoutBanner`): "MISSION COMPLETE · PEST CONTROL · +200 CR", each payout's 5 s starts when it is first shown, so one under the warlord shout or behind another payout waits instead of expiring unseen. The LEVEL UP box is a separate widget and both show together.
+- **Turn-in after auto-pay looked broken.** The board's kill and scout cards now say "paid on the spot, no hand-in", and one done says "done, paid" / "done ×N, paid" (`JournalView.BoardSub`, `UI/MissionPanels.cs`). The `not_a_fetch` refusal reads "no hand-in: kill and scout jobs pay the moment they are done" (`UI/Refusals.cs`).
+- **Character sheet showed the host name.** A token join skips the select, so `Character.Name` stayed empty and the sheet fell back to `Environment.MachineName` ("STEVEN-LEGINO"). It now uses the server's label for our own entity, then the selected row, then "you" (`CharacterView.SheetName`, `UI/Inventory.cs`; wired in Boot).
+
+Checks: selftest "mission payout: completion asks for the wallet once…", "journal board: a kill job says it pays on the spot…", "character sheet: the server's name for us…" (all PASS, OVERALL: PASS). `dotnet build` 0 errors 0 warnings; `make godot-gate godot-test godot-codec godot-conformance` all PASS.
+On screen (playtest server on a scratch port, the earlier playtest character, `-playtest` script: accept Pest control at Vex, kill the herd): the frame right after the 4th kill shows 473 CR (273 before) with "MISSION COMPLETE · PEST CONTROL · +200 CR" and LEVEL UP together; turn-in at Vex shows the new refusal words; the journal board shows "paid on the spot, no hand-in · done ×3, paid".
+Not proven on screen: the character sheet's name (selftest only). The harness was not run (client-only change).
+
+### t34 under load (2026-12-20)
+
+**Cause: a test-path weakness, not a regression.** t34 flew the t25 flight
+script open-loop, one input per `sleep(50)`. The server pops one queued
+input per tick and holds the last one when the queue is empty, so on a
+loaded box (late Node timers) some inputs ran for two ticks and the ship
+landed somewhere else each time: 134 / 138 m from the pad alone, 153 m with
+4 lanes, 164 m in the failing full sweep. The bot then walked from there to
+the rover, through whatever herd lay on the way. Reproduced by pacing the
+flight at 51–54 ms instead of 50: at 52 ms it came down 726 m away and the
+eye drones shot it on the walk back (`hit by … (mob.mech.eye_drone) during
+drive`, seat refused); at 53 ms 750 m away beside the imps (`hit by …
+(mob.dungeon.imp) during drive, 13 dmg` ×2 → `downed` → `death`) — the
+sweep's exact signature, down to `0 hits` and the `1006` during sheet. The
+committed HEAD server (b422f2c, `git archive`) with HEAD's t34 at 53 ms
+fails the same way (777 m, not landed, driver seat refused), so none of the
+loop-default rules is involved (no herd member dies before the rover;
+`holdHerdRespawn` never runs). "Loop polish 2"'s determinism covered the
+camp fight (targets by sight, standoff, armor), not the flight.
+
+The cascade: `dead()` counted ANY death event of the run, so after the
+respawn the fight loop exited at once (0 hits) even at health 100; then the
+waits after it (marksmanship 3 s, loot 3 s, scavenging 3.5 s, flush 1.5 s)
+sent nothing for 11 s and the server dropped the connection by the 10 s
+silence rule (`silentTimeout`) — a 1006 with no close frame. The server log
+has no panic and no error: the server behaved as PROTOCOL says.
+
+**Fix (test only, `test/t34-skills-loop.mjs`):**
+- the flight is paced by the snapshot's `ack_seq`: send the next script
+  input only while fewer than 2 are queued ahead of the tick, so each runs
+  for exactly one tick;
+- before boarding, a neutral input (as a ship input: thrust, roll, yaw and
+  pitch 0) is sent and acknowledged. The pilot seat flies the HELD input
+  until the script's first one arrives, and the walker's last one read as
+  roll 1 plus a yaw/pitch from its look vector for a round trip's worth of
+  ticks. With pacing alone the sweep still landed 76 m out and a lone run
+  108 m; with both, every run lands at the same spot;
+- a 2 s `ping` heartbeat on the connection (PROTOCOL "Heartbeat");
+- `dead()` in the fight counts only deaths since the fight began;
+- a `[diag] hit by <id> (<def>) during <act>` line, once per shooter per
+  act.
+
+Nothing it checks was relaxed.
+
+**Evidence (final test).** Every run printed `flew to 756 m altitude,
+landed, 108 m from the pad` and `rover is 77 m away`, with no hit during the
+drive act:
+- 4 t34s in parallel (4 lanes busy the whole run): 4 × `PASS t34 158–160 s
+  OVERALL: PASS (35 checks)`;
+- `node test/run-all.mjs t34 t37 t43 t29 -j 4` ×3: `4/4 PASS` each, t34
+  161 / 159 / 160 s, 35 checks;
+- t34 alone ×2: `PASS t34 158 s` and `159 s`, 35 checks.
+
+No Go was touched. **Not proven:** the heartbeat against a real 11 s
+silence. The fixed path no longer produces that silence, and the heartbeat
+was not forced separately. The 4-lane runs used t29/t37/t43 as neighbours,
+not the full 41-test sweep.
+
 ## Release engineering: manual releases (#152)
 
 Branch `ci/manual-release` (from main 25bb96f, 2026-12-20). Merging to
@@ -2150,3 +3795,112 @@ decision read are not detected; they create no revision, and the undo
 "no undo" now needs three guarded writes in a row each losing to another
 write within the sub-second gap after its own decision read: exit 4, the
 failed build stays live (RUNBOOK (c)).
+
+## #155 gunsmith SWAP continuation, #156 LINK MY VEHICLE pick (2026-12-20)
+
+Client-only (no server, wire or data change). Both review claims confirmed
+in the code before the fix.
+
+- **#155:** `GunsmithView` kept only the replacement uid across the strip
+  (`_fitAfterStrip`); `Boot.Phase32Result` passed every mod AND ammo reply
+  to `OnResult(ok, words)`, which fitted on the first OK using the CURRENT
+  `Weapon()` / `SelSlot`. An ammo reply, or a switch to gun B, before the
+  strip's reply could fit the part to B or leave A stripped. Now
+  `client/shared/Core/GunsmithSwap.cs` records the strip's seq + opcode,
+  the gun uid, the slot and the part uid; only that reply (matched by the
+  echoed `seq` and `opcode`, PROTOCOL "cmd / cmd_result") moves it on, and
+  the fit goes to the recorded gun and slot. While a swap runs, FIT /
+  STRIP / SWAP / ammo are disabled and refused with "a swap is in
+  progress: wait for it to finish" (viewing another gun is allowed). A
+  refused fit, or a part / gun gone from the bag after the strip, says
+  "partial swap: <old> is off <SLOT> (in the bag), <new> was NOT fitted:
+  <why>" (panel and HUD notice). A lost link or a new session clears it
+  with "connection lost during the swap: check the gun". Closing and
+  reopening keeps the swap, its line and its gun.
+- **#156:** `NearestLinkTarget(vehicle: true)` took any Vehicle / Ship by
+  distance. Now `client/shared/Core/VehicleLink.cs` filters first to the
+  server's `linkTargetLocked` rules: owner name = ours (the spawn row's
+  owner, as Interact's hold prompt), the vehicle item's `cargo` > 0
+  (mirrors `cargo.go vehicleItemOf` via the entity defs' assets), within
+  `machineLinkReach` 6 m (≤, as the server); then the nearest. None
+  eligible: no cmd is sent and the panel says why (a shared / someone
+  else's vehicle in reach; "your vehicle is 6.5 m away: park it within
+  6 m"; no cargo hold). Server check untouched.
+
+Commands and results (this checkout, feat/phase27-combat-feel):
+
+    dotnet build client/godot/SpaceAdventure.csproj      0 Warning(s) 0 Error(s)
+    make godot-gate godot-test godot-codec godot-conformance   exit 0
+      C91 clean: one scene, no resources, shared/ engine-free
+      simdump --selftest: OVERALL: PASS (148 PASS lines, 26 new swap:/link:)
+      t22 codec PASS (11), t20 PASS (21), t23 PASS (14), t25 PASS (10),
+      t13 PASS (13 scenarios), t38 PASS, fold-parity PASS
+    $GODOT --headless --path client/godot -- -selftest   OVERALL: PASS (405 PASS; 386 before)
+
+New `-selftest` cases drive the real panels with hand-fed replies:
+`p32 swap:` slow strip with B picked + FIT/STRIP/SWAP/AMMO pressed + ammo
+and other-mod replies in between (nothing sent, still pending), the
+strip's own reply fits the scope into A and no cmd ever names B, the fit
+ends it; refused fit (partial line); close/reopen mid-swap; part gone
+before the strip landed (no fit, partial line); lost link; refused strip
+("nothing changed"). `link in` / `link out`: shared rover 2 m + my hauler
+4 m → hauler; Mira's rover 2 m + my ship 4 m → ship; only shared/foreign
+→ nothing sent + reason; my hauler at 6.5 m → nothing sent + "park it
+within 6 m". `simdump --selftest` covers the same at the pure-class level
+plus exactly-6 m in reach, no-cargo vehicle, empty own name, non-vehicles.
+
+Follow-up the same day: any gunsmith cmd in flight now serializes the
+next. FIT / STRIP / ammo record their seq + opcode; until that reply,
+FIT / STRIP / SWAP / ammo are disabled and refused with "wait for the last
+change to finish". The wait (and a swap's current step) clears on its
+matching reply, on a lost link / new session, or after
+`GunsmithView.ReplyTimeout` = 10 s ("no reply to the last change after
+10 s: check the gun"). New `-selftest` cases (`p32 wait:`): SWAP / STRIP /
+AMMO while a plain FIT is unanswered send nothing; a reply with another
+seq or opcode does not free it; the FIT's own reply does and SWAP then
+sends A's strip; held at 9.5 s, freed after 10 s; a swap with no reply is
+given up after 10 s; a lost link frees an unanswered ammo cmd.
+
+    dotnet build client/godot/SpaceAdventure.csproj      0 Warning(s) 0 Error(s)
+    make godot-gate godot-test godot-codec godot-conformance   exit 0 (simdump 148 PASS, all OVERALL: PASS)
+    $GODOT --headless --path client/godot -- -selftest   OVERALL: PASS (411 PASS)
+
+End to end on a real server: a throwaway .mjs harness (not committed;
+t51's scaffolding) that builds `server/`, starts a fresh server on
+127.0.0.1:18240 (SQLite in a temp dir, accounts, SA_START
+`credits=500,vehicle.rover=1,structure.smelter=1,weapon.pulse=1,att.optic.reflex=1,att.optic.scope4=1,ammo.cell=60,ammo.cell.ap=10`),
+two account characters A and B, then stops the server by its PID.
+`OVERALL: PASS (26 checks)`, excerpts:
+
+    A's own player spawn data "t51a-tfqrp" -> LabelOf(self) = "t51a-tfqrp"
+    vehicle 1048629 type 0x5 raw "vehicle" -> def "vehicle" owner ""                (public rover)
+    vehicle 1048655 type 0x5 raw "vehicle\u0000t51a-tfqrp" -> owner "t51a-tfqrp"   (A's)
+    vehicle 1048656 type 0x5 raw "vehicle\u0000t51b-tfqrp" -> owner "t51b-tfqrp"   (B's)
+    PASS #156 defs carry entities.vehicle.asset = vehicle.rover's asset, vehicle.rover cargo > 0
+      from the smelter: public rover 3.08 m, A's rover 3.44 m, B's rover 13.80 m
+      link in  -> public rover: status 3 "not_yours";  link in  -> my rover: status 0 link_in 1048655
+      link out -> public rover: status 3 "not_yours";  link out -> my rover: status 0 link_out 1048655
+      B's rover (13.8 m): status 3 "out_of_range"
+      fit reflex: sent seq 10 op 0x22 -> reply seq 10 op 0x22 status 0
+      sent seq 11 op 0x22 (strip) -> reply seq 11 op 0x22 status 0
+      sent seq 12 op 0x23 (ammo, same burst) -> reply seq 12 op 0x23 status 0
+      fit scope: sent seq 13 op 0x22 -> reply seq 13 op 0x22 status 0 fitted ["att.optic.scope4"]
+      fit into an occupied slot: sent seq 14 op 0x22 -> reply seq 14 op 0x22 status 3 occupied
+
+So on the wire the public rover's owner is empty, another player's is
+their character name, ours equals our own player label, as
+`VehicleLink.IsMyHold` assumes. The public rover stood NEARER than A's
+own (the old pick's failure case), and the server refused it and took
+A's. Not proven: another player's vehicle inside 6 m refused `not_yours`
+(B's spawned 13.8 m off, so the server's answer was `out_of_range`), and
+no Godot client ran against this server; the C# pick and the panel are
+proven by `-selftest` on the same shapes of data. The client measures the
+rendered position, the server the sim position, so a vehicle right at
+6 m may still be refused `out_of_range`.
+
+**Full sweep on this tree (orchestrator, 2026-12-20):** gofmt clean; `go build`,
+`go vet`, `go test -count=1 ./...` ok; `dotnet build` 0/0; `make godot-gate
+godot-test godot-codec godot-conformance` rc=0; `-selftest` OVERALL: PASS (411
+PASS lines); `npm --prefix art test` OVERALL: PASS; `make harness` 41/41 PASS;
+`make test-pg` ok. Not re-run: the kind checks and the upgrade proof from a
+`main`-written database (no server, wire or stored-data change since 52028f9).

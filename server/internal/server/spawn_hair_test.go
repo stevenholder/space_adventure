@@ -192,7 +192,7 @@ func TestSpawn_HairWornFrame(t *testing.T) {
 func TestHairIsNotAnEquipSlot(t *testing.T) {
 	srv, _ := newTestServer(t)
 	for _, item := range []string{"hair.buns", ""} {
-		p := &store.Player{Equipped: map[string]string{}}
+		p := &store.Player{Equipped: map[string]store.Stack{}}
 		err := sim.Equip(p, slotHair, item, srv.reg)
 		if err == nil || !strings.Contains(err.Error(), sim.ReasonWrongSlot) {
 			t.Errorf("Equip(hair, %q) = %v, want %s", item, err, sim.ReasonWrongSlot)

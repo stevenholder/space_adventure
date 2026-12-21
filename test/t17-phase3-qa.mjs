@@ -10,13 +10,14 @@
  * Run: node test/t17-phase3-qa.mjs   (needs `make up`)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { nearestSafe, arcBetween } from './lib/safe-zones.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
 function hello(name, tok) {
   const n = enc.encode(name), t = enc.encode(tok)
   const b = u8(2 + 4 + n.length + 4 + t.length), d = new DataView(b.buffer)
-  d.setUint16(0, 2, true); d.setUint32(2, n.length, true); b.set(n, 6)
+  d.setUint16(0, 3, true); d.setUint32(2, n.length, true); b.set(n, 6)
   d.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length); return frame(1, b)
 }
 function input(mx, my, lk, mask, seq) {
@@ -63,6 +64,12 @@ function connect(name, token) {
     }
   })
   c.send = (mx, my, lk, mask = 0) => ws.send(input(mx, my, lk, mask, c.seq++))
+  // Phase 31: one cmd (u16 seq | u16 op | u32 len | JSON), fire and forget.
+  c.cmd = (op, body) => {
+    const d = enc.encode(JSON.stringify(body)), b = u8(8 + d.length), dv = new DataView(b.buffer)
+    dv.setUint16(0, c.seq++ & 0xffff, true); dv.setUint16(2, op, true); dv.setUint32(4, d.length, true); b.set(d, 8)
+    ws.send(frame(0x000e, b))
+  }
   // Heartbeat. The server drops a connection silent for 10 s (PROTOCOL), and
   // this harness has stretches — the leash trace waits up to 60 s — where it
   // sends no input at all. Without this the socket dies mid-run and every
@@ -128,7 +135,7 @@ record('C19a', 'NPC notices a player inside its aggro radius and pursues',
 const hpBefore = A.ents.get(A.id).health
 A.events.length = 0
 const standT0 = Date.now()
-while (Date.now() - standT0 < 12000 && (A.ents.get(A.id).flags & 0x04) === 0) {
+while (Date.now() - standT0 < 12000 && (A.ents.get(A.id).flags & 0x24) === 0) { // dead, or (Phase 31) downed
   const me = A.ents.get(A.id).pos
   A.send(0, 0, tangentTo(me, A.ents.get(watch).pos))
   await sleep(50)
@@ -149,21 +156,30 @@ record('C21b', 'a gunner engages: its projectiles reach the client, or it draws 
   sawProjectile || drewBlade, `projectile spawns seen: ${sawProjectile}; gunner drew blade: ${drewBlade}`)
 
 // ---- C22: death and respawn ----------------------------------------------
-// Stay in the fight until it kills us. The stand above is 12 s, and 100 hp
-// at a gunner's 8 per 1.6 s round is ~13 hits (~21 s): sampled here and now,
-// the death had not happened yet and C22 read died=false for a player the
-// respawn wait below then found back at spawn at full health.
-await wait(() => A.selfDeaths > 0 || (A.ents.get(A.id).flags & 0x04) !== 0, 45000)
-const deadSeen = A.selfDeaths > 0 || died || (A.ents.get(A.id).flags & 0x04) !== 0
+// Stay in the fight until it takes us down. The stand above is 12 s, and
+// 100 hp at a gunner's 8 per 1.6 s round is ~13 hits (~21 s): sampled here
+// and now, the death had not happened yet and C22 read died=false for a
+// player the respawn wait below then found back at spawn at full health.
+// Phase 31 (soft death): health 0 is DOWNED (flag 0x20), not dead; the NPCs
+// leave a downed body alone and it would bleed for up to 60 s. Give up (the
+// `give_up` cmd, 0x0020) to die now — the death and respawn are the same.
+const downedSeen = await wait(() => A.selfDeaths > 0 || (A.ents.get(A.id).flags & 0x24) !== 0, 45000)
+if ((A.ents.get(A.id).flags & 0x20) !== 0) A.cmd(0x0020, {})
+await wait(() => A.selfDeaths > 0 || (A.ents.get(A.id).flags & 0x04) !== 0, 8000)
+const deadSeen = !!downedSeen && (A.selfDeaths > 0 || died || (A.ents.get(A.id).flags & 0x04) !== 0)
 const respawnT0 = Date.now()
+const deathPos = [...A.ents.get(A.id).pos]
 const alive = await wait(() => A.ents.get(A.id).health >= 100 && (A.ents.get(A.id).flags & 0x04) === 0, 30000)
 const respawnMs = Date.now() - respawnT0
-const spawnDist = dist(A.ents.get(A.id).pos, [0, 150.0002, 0])
-record('C22', 'player dies and respawns at the spawn point with full health',
-  deadSeen && !!alive && spawnDist < 5,
-  `died=${deadSeen} respawned=${!!alive} after ${(respawnMs / 1000).toFixed(1)} s, ${spawnDist.toFixed(2)} m from spawn`)
+// 2026-12-20: a death respawns at the safe zone nearest the body, by arc
+// (zone data, server/data/zones/*.json); the clear-spot ring is <= 8 m out.
+const home = nearestSafe(deathPos)
+const spawnDist = arcBetween(A.ents.get(A.id).pos, home.dir)
+record('C22', 'player goes down, gives up, dies and respawns at the nearest safe zone with full health',
+  deadSeen && !!alive && spawnDist < 10,
+  `died=${deadSeen} respawned=${!!alive} after ${(respawnMs / 1000).toFixed(1)} s, ${spawnDist.toFixed(2)} m from ${home.id} (nearest safe zone to the death, ${arcBetween(deathPos, home.dir).toFixed(1)} m away)`)
 
-// ---- C19b: the leash, now that the player is back at spawn ----------------
+// ---- C19b: the leash, now that the player respawned out of the camp ------
 let gap = dist(A.ents.get(watch).pos, post)
 for (let i = 0; i < 30 && gap > 2.5; i++) { await sleep(1000); gap = dist(A.ents.get(watch).pos, post) }
 record('C19b', 'NPC leashes back to its post and stays on the surface',

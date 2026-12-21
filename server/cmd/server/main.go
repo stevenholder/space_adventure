@@ -21,9 +21,11 @@ import (
 	"os"
 	"os/signal"
 	"space-adventure/server/internal/store"
+	"strconv"
 	"syscall"
 	"time"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
@@ -54,11 +56,20 @@ const (
 	// anything mounted there is on the public internet. Prometheus
 	// scrapes this port from inside the cluster; nothing routes it out.
 	defaultMetrics = ":9100"
-	// defaultSeed is fixed on purpose (ARCHITECTURE "Server"): a changing
-	// seed gives a different asteroid every restart, which makes movement
-	// iteration and bug reports unreproducible.
-	defaultSeed = 1337
 )
+
+// defaultSeed is the planet's (server/data/planets.json, Phase 29), fixed on
+// purpose (ARCHITECTURE "Server"): a changing seed gives a different
+// asteroid every restart, which makes movement iteration and bug reports
+// unreproducible. A registry that will not load falls back to 1337 here;
+// server.New then fails on the same error with its message.
+var defaultSeed = func() uint {
+	reg, err := defs.Load()
+	if err != nil {
+		return 1337
+	}
+	return uint(reg.Planet.Seed)
+}()
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -149,6 +160,28 @@ func runServer(args []string) error {
 			return fmt.Errorf("SA_START: %w", err)
 		}
 		log.Printf("start: overridden by SA_START (%s)", spec)
+	}
+	// Phase 30: SA_CARRY_KG lifts the 40 kg base carry for a harness whose
+	// SA_START seeds more than a body can carry. Dev fleets only.
+	if v := os.Getenv("SA_CARRY_KG"); v != "" {
+		kg, err := strconv.ParseFloat(v, 64)
+		if err != nil || kg <= 0 {
+			return fmt.Errorf("SA_CARRY_KG: %q is not a positive number", v)
+		}
+		world.SetCarryBase(kg)
+		log.Printf("carry: base capacity %g kg (SA_CARRY_KG)", kg)
+	}
+	// Phase 33: SA_TIME_SCALE runs every gather/craft channel, machine job
+	// and node respawn at that multiple (0.05 = twenty times faster) so a
+	// harness walks the production chain from nothing in minutes. Dev
+	// fleets only: NEVER set in prod (the kind/pandas manifests do not).
+	if v := os.Getenv("SA_TIME_SCALE"); v != "" {
+		f, err := strconv.ParseFloat(v, 64)
+		if err != nil || f <= 0 || f > 1 {
+			return fmt.Errorf("SA_TIME_SCALE: %q is not a number in (0, 1]", v)
+		}
+		world.SetTimeScale(f)
+		log.Printf("time: channels, machine jobs and respawns x%g (SA_TIME_SCALE — never in prod)", f)
 	}
 
 	// Phase 16: a server with a store seats only account characters.

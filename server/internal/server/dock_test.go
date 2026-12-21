@@ -338,8 +338,9 @@ func TestDockCraftsRover(t *testing.T) {
 		}
 		p.Skills.XP["construction"] = skills.PointsForLevel(10)
 	})
-	give(c, store.Stack{Item: "mat.plate.steel", Qty: 40}, store.Stack{Item: "mat.wiring", Qty: 16},
-		store.Stack{Item: "mat.ingot.iron", Qty: 20})
+	// Phase 33: a rover is three components.
+	give(c, store.Stack{Item: "comp.chassis", Qty: 2}, store.Stack{Item: "comp.wheels", Qty: 2},
+		store.Stack{Item: "comp.engine", Qty: 2}) // two units: the second finds no room
 	craft := fmt.Sprintf(`{"npc":%d,"recipe":"recipe.vehicle.rover","qty":1}`, dock)
 
 	// The world rover is nobody's.
@@ -514,7 +515,7 @@ func TestSiteSurvivesRestart(t *testing.T) {
 func TestShopSellsNoShip(t *testing.T) {
 	s, url := newTestServer(t)
 	a := dialWS(t, url)
-	a.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: "browser"}))
+	a.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: "browser"}))
 	ha, err := protocol.DecodeHelloAck(a.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {
 		t.Fatal(err)

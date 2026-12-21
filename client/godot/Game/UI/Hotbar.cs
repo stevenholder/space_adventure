@@ -48,7 +48,7 @@ namespace SpaceAdventure.Game.UI
         /// <summary>A fresh profile: an empty bar. Interact and reload are keys of their own.</summary>
         public void Defaults() => Array.Clear(Refs, 0, Slots);
 
-        public static string Label(int slot) => (slot >= Row ? "⇧" : "") + Binds.Name(Keys[slot % Row]);
+        public static string Label(int slot) => (slot >= Row ? "^" : "") + Binds.Name(Keys[slot % Row]);
 
         public void Load()
         {

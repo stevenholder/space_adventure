@@ -23,7 +23,7 @@ using SpaceAdventure.Game;
 using SpaceAdventure.Net;
 using SpaceAdventure.Sim;
 
-internal static class Program
+internal static partial class Program
 {
     private static int _failed;
 
@@ -38,6 +38,7 @@ internal static class Program
         int dumpAt = Array.IndexOf(args, "--dump");
         if (dumpAt >= 0) return Dump(Arg(args, "--dump"), Arg(args, "--world"));
         if (Array.IndexOf(args, "--selftest") >= 0) return SelfTest();
+        if (Array.IndexOf(args, "--fold") >= 0) return FoldCli(Arg(args, "--fold"), Array.IndexOf(args, "--items") >= 0 ? Arg(args, "--items") : null); // Phase 32, Program.Fold.cs
         if (Array.IndexOf(args, "--drive") >= 0) return DriveDump(Arg(args, "--drive"), Arg(args, "--world"));
         if (Array.IndexOf(args, "--flight") >= 0) return FlightDump(Arg(args, "--flight"), Arg(args, "--world"));
         if (Array.IndexOf(args, "--pilot") >= 0)
@@ -67,6 +68,7 @@ internal static class Program
         Console.Error.WriteLine("       SimDump --codec-encode <out.hex>  write C->S frames for Go");
         Console.Error.WriteLine("       SimDump --join <ws-url>           join a live server, report what arrives");
         Console.Error.WriteLine("       SimDump --collide <in.json> <out.json>  run the collider scenarios");
+        Console.Error.WriteLine("       SimDump --fold <cases.json> [--items <items.json>]  Phase 32 weapon fold, one JSON line per case");
         Console.Error.WriteLine("       SimDump --authority <ws-url> --evidence <out.json>  C3 server authority");
         Console.Error.WriteLine("       SimDump --predict <ws-url> --evidence <out.json>    C6 prediction quality");
         return 2;
@@ -137,6 +139,7 @@ internal static class Program
                 LookDir = ReadVec(ie.GetProperty("look")),
                 ActionMask = ie.GetProperty("action_mask").GetInt32(),
                 SprintMult = ie.TryGetProperty("sprint_mult", out var sm) ? sm.GetDouble() : 0,
+                Load = ie.TryGetProperty("load", out var ld) ? ld.GetInt32() : 0,
             };
             if (!havePrevLook) { prevLook = state.Facing; havePrevLook = true; }
             prevLook = Step.Apply(ref state, inp, prevLook, field, Rules.DT);
@@ -151,6 +154,92 @@ internal static class Program
         Console.Out.Write(outBuf.ToString());
         Console.Error.WriteLine($"simdump: {tick} ticks");
         return 0;
+    }
+
+    // Phase 28: the client's cone mirror (server/internal/sim/gunplay.go) and
+    // the view recoil rule (ROADMAP Phase 28 "Recoil (client)", C217, C219).
+    private static void GunplayChecks()
+    {
+        var pulse = new WeaponDef
+        {
+            FireInterval = 0.15, SpreadBase = 1.2, SpreadMax = 3.5, SpreadPerShot = 0.2, SpreadDecay = 6.0, SpreadAds = 0.2,
+            RecoilV = 0.32, RecoilH = 0.18, RecoilFirst = 2.0, RecoilRecover = 14, RecoilAds = 0.75,
+        };
+        var cone = new ConeOfFire();
+        double c1 = cone.Shot(pulse, 10.0, 1), c10 = 0;
+        for (int i = 1; i < 10; i++) c10 = cone.Shot(pulse, 10.0 + 0.15 * i, 1);
+        double last = 10.0 + 0.15 * 9;
+        Check("cone: the first shot draws spread_base", Math.Abs(c1 - 1.2) < 1e-12, $"{c1}");
+        Check("cone: ten held shots open it by 9 × per_shot", Math.Abs(c10 - 3.0) < 1e-9, $"{c10}");
+        Check("cone: a held trigger never decays", Math.Abs(cone.Next(pulse, last + 0.15, 1) - 3.2) < 1e-9);
+        Check("cone: grace is whole ticks (0.1875 s -> 0.2 s)", Math.Abs(cone.Next(pulse, last + 0.2, 1) - 3.2) < 1e-9
+            && cone.Next(pulse, last + 0.25, 1) < 3.2);
+        Check("cone: a one-second pause closes it", Math.Abs(cone.Next(pulse, last + 1.0, 1) - 1.2) < 1e-12);
+        for (int i = 0; i < 30; i++) cone.Shot(pulse, 20 + 0.15 * i, 1);
+        Check("cone: clamped at spread_max", Math.Abs(cone.Next(pulse, 20 + 0.15 * 30, 1) - 3.5) < 1e-12);
+        Check("cone: stance aimed = spread_ads", Math.Abs(ConeOfFire.Stance(pulse, true, false, false) - 0.2) < 1e-12);
+        Check("cone: stance moving 1.5, airborne 2 replaces it",
+            ConeOfFire.Stance(pulse, false, true, false) == 1.5 && ConeOfFire.Stance(pulse, false, true, true) == 2.0);
+        Check("cone: gap is 0 at 0, half the screen at half the fov",
+            ConeOfFire.GapPixels(0, 60, 1080) == 0 && Math.Abs(ConeOfFire.GapPixels(30, 60, 1080) - 540) < 1e-9);
+
+        // A held 10-shot aimed burst at 15 fps (the box's software GL) and
+        // at 60, then 1.5 s still, with an optional pull-down per frame.
+        (double climb, double end, double maxStep, double sumKick, double pulled) Burst(double fps, double pullPerFrame)
+        {
+            var r = new ViewRecoil();
+            double dt = 1 / fps, t = 0, view = 0, top = 0, maxStep = 0, sumKick = 0, next = 0, pulledTotal = 0;
+            int shots = 0;
+            while (t < 0.15 * 10 + 1.5)
+            {
+                if (shots < 10 && t >= next)
+                {
+                    var (up, side) = ViewRecoil.ShotKick(pulse, r.BurstOver(t), true, 0.8, shots % 2 == 0 ? 0.5 : -0.5);
+                    r.Kick(t, up, side, ViewRecoil.SettleDelay(pulse.FireInterval), pulse.RecoilRecover);
+                    sumKick += up; shots++; next += 0.15;
+                }
+                double pull = t >= 0.1 && shots <= 10 && t < next ? pullPerFrame : 0;   // once the first kick has landed
+                view -= pull; pulledTotal += pull;
+                r.Player(-pull, 0);
+                var (p, _) = r.Step(t, dt);
+                view += p;
+                maxStep = Math.Max(maxStep, Math.Abs(p));
+                top = Math.Max(top, view);
+                t += dt;
+            }
+            return (top, view, maxStep, sumKick, pulledTotal);
+        }
+        var b15 = Burst(15, 0);
+        var b60 = Burst(60, 0);
+        double expect = (2.0 + 9) * 0.32 * 0.75;
+        Check("recoil: the burst's kicks sum to v × (first + 9) × ads", Math.Abs(b60.sumKick - expect) < 1e-9, $"{b60.sumKick}");
+        Check("recoil: the climb reaches the kicks before it settles", b60.climb > expect * 0.85 && b60.climb <= expect + 1e-9, $"{b60.climb:F3}/{expect:F3}");
+        Check("recoil: unopposed, it settles back to where the burst began", Math.Abs(b15.end) < 1e-6 && Math.Abs(b60.end) < 1e-6, $"{b15.end} {b60.end}");
+        // A smoothstep's steepest frame is 1.5·dt/apply of its kick; recovery's is recover·dt.
+        Check("recoil: no frame turns more than a kick's steepest share or recover·dt (60 fps)",
+            b60.maxStep <= Math.Max(1.5 * (1 / 60.0) / ViewRecoil.ApplySeconds * 0.48, 14 / 60.0) + 1e-9, $"{b60.maxStep:F3}");
+        var pulled = Burst(60, 0.05);
+        Check("recoil: pulled down past the climb, recovery adds nothing (the pull is the player's)",
+            pulled.pulled > pulled.sumKick && Math.Abs(pulled.end - (pulled.sumKick - pulled.pulled)) < 1e-6, $"{pulled.end:F3}");
+        var some = Burst(60, 0.01);
+        Check("recoil: a partial pull leaves the view at the start once settled", Math.Abs(some.end) < 1e-6, $"{some.end}");
+        var rs = new ViewRecoil();
+        Check("recoil: no shot yet = a burst's first", rs.BurstOver(0));
+        rs.Kick(1, 0.5, 0.2, 0.225, 14);
+        Check("recoil: the burst is open inside the settle delay", !rs.BurstOver(1.2) && rs.BurstOver(1.23));
+        for (double tt = 1; tt < 3; tt += 1 / 60.0) rs.Step(tt, 1 / 60.0);
+        Check("recoil: side drift settles too", Math.Abs(rs.OwedYaw) < 1e-9 && Math.Abs(rs.OwedPitch) < 1e-9);
+        var rh = new ViewRecoil();
+        rh.Kick(1, 0.85, 0, ViewRecoil.SettleDelay(0.45), 10);   // a DMR: slower than its settle
+        for (double tt = 1; tt < 1.45; tt += 1 / 60.0) { rh.Hold(tt); rh.Step(tt, 1 / 60.0); }
+        Check("recoil: a held trigger keeps the burst open past the settle delay", !rh.BurstOver(1.45) && Math.Abs(rh.OwedPitch - 0.85) < 1e-9);
+        var rn = new ViewRecoil();
+        rn.Hold(5);
+        Check("recoil: a held trigger with no burst open opens none", rn.BurstOver(5));
+        var k1 = ViewRecoil.ShotKick(pulse, true, false, 1, 1);
+        var k2 = ViewRecoil.ShotKick(pulse, false, true, -1, -1);
+        Check("recoil: first × recoil_first, aimed × recoil_ads, side within ±recoil_h",
+            Math.Abs(k1.up - 0.64) < 1e-12 && Math.Abs(k1.side - 0.18) < 1e-12 && Math.Abs(k2.up - 0.24) < 1e-12 && Math.Abs(k2.side + 0.135) < 1e-12);
     }
 
     private static int SelfTest()
@@ -182,6 +271,28 @@ internal static class Program
         Check("hypot matches Go on the overflow case",
             !double.IsInfinity(Step.Hypot(1e200, 1e200)), $"got {F(Step.Hypot(1e200, 1e200))}");
         Check("hypot is exact on a 3-4-5 triangle", Step.Hypot(3, 4) == 5);
+
+        // Arm twist bones (ArmTwist): the swing/twist split and its continuity.
+        {
+            Vec3 ax = new Vec3(0.2, 0.9, -0.1).Normalized(), sw = Vec3.Cross(ax, new Vec3(1, 0, 0)).Normalized();
+            Quat tw = ArmTwist.AxisAngle(ax, 1.1), swing = ArmTwist.AxisAngle(sw, 0.7);
+            double got = ArmTwist.TwistAbout(ArmTwist.Mul(swing, tw), ax);
+            Check("arm twist: swing * twist gives back the twist", Math.Abs(got - 1.1) < 1e-12, $"got {F(got)}");
+            double pure = ArmTwist.TwistAbout(swing, ax);
+            Check("arm twist: a pure swing has no twist", Math.Abs(pure) < 1e-12, $"got {F(pure)}");
+            Quat neg = ArmTwist.Mul(swing, tw);
+            double flipped = ArmTwist.TwistAbout(new Quat(-neg.X, -neg.Y, -neg.Z, -neg.W), ax);
+            Check("arm twist: q and -q give the same twist", Math.Abs(flipped - 1.1) < 1e-12, $"got {F(flipped)}");
+            double big = ArmTwist.TwistAbout(ArmTwist.AxisAngle(ax, 3.3), ax);
+            Check("arm twist: twist is wrapped into [-pi, pi)", Math.Abs(big - (3.3 - 2 * Math.PI)) < 1e-12, $"got {F(big)}");
+            double un = ArmTwist.Unwrap(3.0, big);
+            Check("arm twist: through 180 it keeps going (no flip)", Math.Abs(un - 3.3) < 1e-12, $"got {F(un)}");
+            double back = ArmTwist.Unwrap(ArmTwist.Limit - 0.01, ArmTwist.Wrap(ArmTwist.Limit + 0.1));
+            Check("arm twist: past the limit it wraps back a turn", Math.Abs(back - (ArmTwist.Limit + 0.1 - 2 * Math.PI)) < 1e-12, $"got {F(back)}");
+            Check("arm twist: forearm shares sit at 1/3, 2/3 and the wrist, shoulder counter-turns by half",
+                ArmTwist.LowerShares.Length == 3 && Math.Abs(ArmTwist.LowerShares[0] - 1.0 / 3) < 1e-15 && Math.Abs(ArmTwist.LowerShares[1] - 2.0 / 3) < 1e-15
+                && ArmTwist.LowerShares[2] == 1.0 && ArmTwist.UpperShare == -0.5);
+        }
 
         // Phase 27: analytic two-bone hand IK.
         {
@@ -247,6 +358,64 @@ internal static class Program
                 $"over {F(oB)} in {F(oA)}");
         }
 
+        // Phase 27 task 4: authored pose curves (reload, swings, fists).
+        {
+            static Quat AxisAngle(Vec3 ax, double deg)
+            {
+                Vec3 n = ax.Normalized(); double h = deg * Math.PI / 360;
+                return new Quat(n.X * Math.Sin(h), n.Y * Math.Sin(h), n.Z * Math.Sin(h), Math.Cos(h));
+            }
+            static double QDiff(Quat a, Quat b) => 1 - Math.Abs(a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W);
+            var up = new Vec3(0, 1, 0);
+            // Uneven spacing, and key 2's quaternion given on the far hemisphere (same rotation).
+            Quat q2 = AxisAngle(up, 80);
+            var keys = new[]
+            {
+                new PoseKey(0.0, new Vec3(0, 0, 0), Quat.Identity),
+                new PoseKey(0.2, new Vec3(0.3, 0.1, 0), AxisAngle(up, 40)),
+                new PoseKey(0.3, new Vec3(0.1, -0.2, 0.2), new Quat(-q2.X, -q2.Y, -q2.Z, -q2.W)),
+                new PoseKey(1.0, new Vec3(0, 0, 0), Quat.Identity),
+            };
+            double errK = 0, errQ = 0;
+            foreach (PoseKey key in keys)
+            {
+                PoseCurve.Eval(keys, key.T, out Vec3 p, out Quat q);
+                errK = Math.Max(errK, (p - key.P).Length); errQ = Math.Max(errQ, QDiff(q, key.Q));
+            }
+            Check("pose curve: passes through every key (position and rotation)", errK < 1e-12 && errQ < 1e-12,
+                $"pos {F(errK)} rot {F(errQ)}");
+
+            PoseCurve.Eval(keys, -1, out Vec3 pLo, out _); PoseCurve.Eval(keys, 2, out Vec3 pHi, out Quat qHi);
+            Check("pose curve: clamps outside its keys", pLo.Equals(keys[0].P) && pHi.Equals(keys[3].P) && QDiff(qHi, Quat.Identity) < 1e-12);
+
+            // Speed at an interior key is the same from both sides (C1), and zero at the ends.
+            const double e = 1e-6;
+            Vec3 V(double t) { PoseCurve.Eval(keys, t + e, out Vec3 a, out _); PoseCurve.Eval(keys, t - e, out Vec3 b, out _); return (a - b) * (0.5 / e); }
+            Vec3 Left(double t) { PoseCurve.Eval(keys, t, out Vec3 a, out _); PoseCurve.Eval(keys, t - e, out Vec3 b, out _); return (a - b) * (1 / e); }
+            Vec3 Right(double t) { PoseCurve.Eval(keys, t + e, out Vec3 a, out _); PoseCurve.Eval(keys, t, out Vec3 b, out _); return (a - b) * (1 / e); }
+            double kink = Math.Max((Left(0.2) - Right(0.2)).Length, (Left(0.3) - Right(0.3)).Length);
+            Vec3 v0 = Right(0), v1 = Left(1.0);
+            Check("pose curve: C1 at interior keys, at rest at both ends", kink < 1e-3 && v0.Length < 1e-3 && v1.Length < 1e-3,
+                $"kink {F(kink)} v0 {F(v0.Length)} v1 {F(v1.Length)} mid {F(V(0.25).Length)}");
+
+            // Rotation: unit everywhere, and no flip at the hemisphere change
+            // (unaligned, 40 -> "-80" would swing the long way round: a big
+            // step between neighbouring samples).
+            double worstN = 0, worstStep = 0;
+            PoseCurve.Eval(keys, 0, out _, out Quat qPrev);
+            for (int i = 1; i <= 1000; i++)
+            {
+                PoseCurve.Eval(keys, i / 1000.0, out _, out Quat q);
+                worstN = Math.Max(worstN, Math.Abs(Math.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W) - 1));
+                double d = Math.Abs(q.X * qPrev.X + q.Y * qPrev.Y + q.Z * qPrev.Z + q.W * qPrev.W);
+                worstStep = Math.Max(worstStep, 2 * Math.Acos(Math.Min(1, d)) * 180 / Math.PI);
+                qPrev = q;
+            }
+            Check("pose curve: rotation stays unit, no flip across a hemisphere-flipped key", worstN < 1e-12 && worstStep < 1.5,
+                $"norm {F(worstN)} worst step {F(worstStep)} deg / ms");
+            Check("pose curve: smoothstep ends and middle", PoseCurve.Smooth(-1) == 0 && PoseCurve.Smooth(2) == 1 && PoseCurve.Smooth(0.5) == 0.5);
+        }
+
         // Phase 11: the curve is RuneScape's, pinned at the same landmarks
         // server/internal/skills/curve_test.go pins (C79).
         Check("curve: level 2 at 83", SkillCurve.PointsForLevel(2) == 83);
@@ -257,6 +426,11 @@ internal static class Program
             $"92→{SkillCurve.PointsForLevel(92)}");
         Check("curve: LevelForXP inverts", SkillCurve.LevelForXP(82) == 1 && SkillCurve.LevelForXP(83) == 2
             && SkillCurve.LevelForXP(13034431) == 99 && SkillCurve.LevelForXP(101332) == 49);
+
+        GunplayChecks();
+        FoldChecks(); // Phase 32, Program.Fold.cs
+        GunsmithSwapChecks(); // #155, Program.Links.cs
+        VehicleLinkChecks(); // #156, Program.Links.cs
 
         // FaceOf/DirOf must invert each other, or seam crossings drift.
         foreach (var d in new[] { new Vec3(1, 0.3, -0.2), new Vec3(-0.1, 1, 0.4), new Vec3(0.2, -0.3, -1) })
@@ -1595,6 +1769,17 @@ internal static class Program
         Expect("seat_result", Msg.SeatResult, out var r5);
         var sr = Decode.SeatResult(r5);
         Console.WriteLine($"seat_result entity={sr.EntityId} seat={sr.Seat} result={sr.Result}");
+
+        // Phase 28: the hit event's trailing flags byte, and the 20-byte form.
+        foreach (string name in new[] { "hit", "hit_legacy", "hit_armor" })
+        {
+            Expect(name, Msg.Event, out var rh);
+            var ev = Decode.Event(rh);
+            if (!HitEvent.TryParse(ev, out var h)) throw new InvalidDataException($"{name}: short hit payload");
+            Console.WriteLine($"{name} victim={h.Victim} shooter={h.Shooter} point={G((float)h.Point.X)},{G((float)h.Point.Y)},{G((float)h.Point.Z)}" +
+                              $" damage={h.Damage} health_after={h.HealthAfter} flags={h.Flags} headshot={(h.Headshot ? 1 : 0)}" +
+                              (name == "hit_armor" ? $" armored={(h.Armored ? 1 : 0)} stopped={(h.Stopped ? 1 : 0)} zone={h.Zone}" : ""));
+        }
 
         return 0;
     }

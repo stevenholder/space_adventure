@@ -51,7 +51,7 @@ func TestLoad(t *testing.T) {
 		t.Fatal("Payload is not valid JSON")
 	}
 	if len(reg.Payload) >= MaxPayload {
-		t.Errorf("Payload is %d bytes, want < %d (64 KiB)", len(reg.Payload), MaxPayload)
+		t.Errorf("Payload is %d bytes, want < %d (128 KiB)", len(reg.Payload), MaxPayload)
 	}
 
 	var decoded map[string]json.RawMessage
@@ -68,8 +68,8 @@ func TestLoad(t *testing.T) {
 	// the placements the GDD names. Phase 22 generates the recipes
 	// (tools/gen_recipes.py, one per item past the raws): the count is
 	// TestRecipesAreGenerated's business, not a literal here.
-	if len(reg.Nodes) != 4 || len(reg.Recipes) < 8 {
-		t.Errorf("nodes=%d recipes=%d, want 4 (Phase 22 adds crystal) and at least the Phase 12 eight", len(reg.Nodes), len(reg.Recipes))
+	if len(reg.Nodes) != 9 || len(reg.Recipes) < 8 {
+		t.Errorf("nodes=%d recipes=%d, want 9 (Phase 22 adds crystal, Phase 33 five raws) and at least the Phase 12 eight", len(reg.Nodes), len(reg.Recipes))
 	}
 	// Phase 13: the use verb's items and the mod slot.
 	if c := reg.Items["consumable.medkit"].Consumable; c == nil || c.Heal != 50 || c.Cooldown != 8 {
@@ -105,7 +105,9 @@ func TestLoad(t *testing.T) {
 			placed[e.Type+":"+e.Def]++
 		}
 	}
-	for def, want := range map[string]int{"node:node.ore.iron": 3, "node:node.ore.copper": 1, "node:node.wreck": 3, "npc:npc.workbench": 1, "npc:npc.forge": 1, "node:node.crystal": 4} {
+	for def, want := range map[string]int{"node:node.ore.iron": 6, "node:node.ore.copper": 2, "node:node.wreck": 3, "npc:npc.workbench": 1, "npc:npc.forge": 1, "node:node.crystal": 5,
+		// Phase 33: the five new raws at spawn (grade 1) and the relay (grade 2), three at the outpost (3-4)
+		"node:node.carbon": 3, "node:node.silica": 3, "node:node.sulfur": 3, "node:node.resin": 2, "node:node.ice": 2} {
 		if placed[def] != want {
 			t.Errorf("%s placed %d times, want %d", def, placed[def], want)
 		}
@@ -160,5 +162,39 @@ func TestHostileNPCsAreShootable(t *testing.T) {
 	}
 	if shop.MaxHealth != 0 {
 		t.Errorf("npc.quartermaster max_health = %d, want 0 — the shopkeeper's immunity depends on it", shop.MaxHealth)
+	}
+}
+
+// Phase 28: every weapon reaches the registry (and so the client's defs)
+// with spread_ads and headshot_mult filled; humanoids take headshots,
+// creatures do not.
+func TestGunplayDefs(t *testing.T) {
+	reg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, it := range reg.Items {
+		if it.Weapon == nil {
+			continue
+		}
+		if it.Weapon.SpreadAds <= 0 || it.Weapon.HeadshotMult <= 0 {
+			t.Fatalf("%s: spread_ads %v headshot_mult %v", id, it.Weapon.SpreadAds, it.Weapon.HeadshotMult)
+		}
+	}
+	if w := reg.Items["weapon.dmr"].Weapon; w.SpreadAds != 0.03 || w.RecoilV != 0.85 || w.SpreadBase != 2.0 {
+		t.Fatalf("dmr = %+v", w)
+	}
+	if !reg.Entities["player"].Headshots || !reg.NPCs["npc.grunt"].Headshots || !reg.NPCs["npc.gunner"].Headshots {
+		t.Fatal("player/grunt/gunner must take headshots")
+	}
+	for id, n := range reg.NPCs {
+		if len(id) > 4 && id[:4] == "mob." && n.Headshots {
+			t.Fatalf("creature %s takes headshots", id)
+		}
+	}
+	var w Weapon
+	applyWeaponDefaults(&w)
+	if w.SpreadAds != DefaultSpreadAds || w.HeadshotMult != DefaultHeadshotMult {
+		t.Fatalf("defaults %+v", w)
 	}
 }

@@ -1,0 +1,248 @@
+#!/usr/bin/env node
+/**
+ * run-all — the whole harness sweep on fresh servers, never on :18080.
+ *
+ *   node test/run-all.mjs                 every test in TESTS below
+ *   node test/run-all.mjs t14 t43         just those (a prefix: t4 is t4 only)
+ *   node test/run-all.mjs --list          the table, nothing run
+ *   options: -j N (parallel lanes, default 4), --base PORT (default 18240),
+ *            --skip t50,t7 (leave those out)
+ *   make harness                          the same, all of it
+ *
+ * Every test gets its own block of 5 ports (base + 5 x lane): the server,
+ * the latency proxy, and spares (t45 scans n..n+4, t50 pins n..n+3). A "bare" test gets a
+ * server this script starts from a binary it builds out of server/ in this
+ * tree — SA_GUESTS=1, the test's SA_START seed, a throwaway SQLite store —
+ * and kills by its PID when the test ends. A "self" test starts its own
+ * servers from the same binary (SA_SERVER_BIN) on the block's ports. An
+ * "offline" test needs no server. Every port-shaped variable a test reads is
+ * set explicitly (SA_PORT, SA_SERVER_URL, SA_SITE_URL, SA_PROXY_PORT,
+ * SA_TARGET_PORT, T4x_PORT, T50_PORT) because unset, several default to
+ * 18080, which is the kind cluster's. The script REFUSES any block that
+ * touches 18080, and any port something already answers on.
+ *
+ * Tests that run `dotnet run --project client/simdump` share one build
+ * output, so they run one at a time in their own lane (simdump is built
+ * once up front). Logs go to a temp dir printed at the start; one
+ * PASS/FAIL line per test (its OVERALL line, check count and wall time);
+ * the exit code is non-zero if any test failed.
+ *
+ * The tests write evidence into test/out/; a sweep leaves those modified.
+ * `git checkout test/out` puts the committed evidence back.
+ */
+import { spawn, spawnSync } from 'node:child_process'
+import { createWriteStream, mkdtempSync } from 'node:fs'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const KIND_PORT = 18080
+
+// The standard seed (deploy/manifests/10-server.yaml carries the same).
+const STD = 'credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2'
+
+/**
+ * name, file, mode (bare | self | offline), start (bare: the SA_START seed;
+ * null = none), env (extra), dotnet (uses client/simdump), min (timeout,
+ * minutes), args (argv after the file).
+ */
+const TESTS = [
+  { name: 't2', file: 't2-two-client.mjs', mode: 'bare', start: STD, min: 3 },
+  { name: 't3', file: 't3-authority.mjs', mode: 'bare', start: STD, dotnet: true, min: 5 },
+  { name: 't4', file: 't4-despawn.mjs', mode: 'bare', start: STD, min: 3 },
+  { name: 't6', file: 't6-prediction.mjs', mode: 'bare', start: STD, dotnet: true, min: 5 },
+  { name: 't7', file: 't7-sustain.mjs', mode: 'bare', start: STD, min: 4, args: ['run'] },
+  { name: 't9', file: 't9-terrain.py', mode: 'offline', min: 3, python: true },
+  { name: 't13', file: 't13-collide-parity.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't14', file: 't14-buy-and-shoot.mjs', mode: 'bare', start: STD, min: 3 },
+  { name: 't15', file: 't15-persistence.mjs', mode: 'bare', start: 'credits=1000', min: 3 },
+  { name: 't16', file: 't16-camp-fight.mjs', mode: 'bare', start: STD, min: 5 },
+  { name: 't17', file: 't17-phase3-qa.mjs', mode: 'bare', start: STD, min: 8 },
+  { name: 't18', file: 't18-authority-and-lagcomp.mjs', mode: 'bare', start: STD, min: 5 },
+  { name: 't19', file: 't19-remote-fidelity.mjs', mode: 'bare', start: STD, min: 5 },
+  { name: 't20', file: 't20-csharp-conformance.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't21', file: 't21-lagcomp-moving.mjs', mode: 'bare', start: STD, min: 5 },
+  { name: 't22', file: 't22-csharp-codec.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't23', file: 't23-drive-conformance.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't24', file: 't24-rover.mjs', mode: 'bare', start: STD, min: 6 },
+  { name: 't25', file: 't25-flight-conformance.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't26', file: 't26-flight.mjs', mode: 'bare', start: STD, min: 6 },
+  { name: 't27', file: 't27-pilot-latency.mjs', mode: 'bare', start: STD, dotnet: true, min: 6 },
+  { name: 't28', file: 't28-accounts.mjs', mode: 'bare', start: STD, min: 4 },
+  { name: 't28-strict', file: 't28-accounts.mjs', mode: 'bare', start: STD, guests: false, env: { SA_STRICT: '1' }, min: 4 },
+  { name: 't29', file: 't29-journey.mjs', mode: 'bare', start: STD, min: 10 },
+  { name: 't34', file: 't34-skills-loop.mjs', mode: 'bare', start: STD, min: 8 },
+  { name: 't35', file: 't35-skill-conformance.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't36', file: 't36-artisan.mjs', mode: 'bare', start: STD, min: 6 },
+  { name: 't37', file: 't37-use.mjs', mode: 'bare', start: STD, min: 5 },
+  { name: 't38', file: 't38-rock-parity.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't40', file: 't40-melee.mjs', mode: 'bare', start: STD, min: 6 },
+  { name: 't41', file: 't41-wildlife.mjs', mode: 'bare', start: STD, min: 6 },
+  { name: 't42', file: 't42-chat.mjs', mode: 'bare', start: STD, min: 3 },
+  { name: 't43', file: 't43-refinery.mjs', mode: 'bare', start: null, min: 15 },
+  { name: 't44', file: 't44-structures.mjs', mode: 'self', min: 8 },
+  { name: 't45', file: 't45-dock.mjs', mode: 'self', min: 8 },
+  { name: 't46', file: 't46-gunplay.mjs', mode: 'bare', start: STD, min: 6 },
+  { name: 't47', file: 't47-item-instances.mjs', mode: 'self', min: 6 },
+  { name: 't48', file: 't48-armor.mjs', mode: 'self', min: 6 },
+  { name: 't49', file: 't49-pvp-soft-death.mjs', mode: 'self', min: 8 },
+  { name: 't50', file: 't50-production.mjs', mode: 'self', min: 25 },
+  { name: 't51', file: 't51-attachments.mjs', mode: 'self', min: 12 },
+]
+
+// ---- arguments ---------------------------------------------------------
+const argv = process.argv.slice(2)
+let lanes = 4, base = 18240, list = false
+const only = [], skip = []
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i]
+  if (a === '-j') lanes = Number(argv[++i])
+  else if (a === '--base') base = Number(argv[++i])
+  else if (a === '--list') list = true
+  else if (a === '--skip') skip.push(...argv[++i].split(','))
+  else if (a.startsWith('-')) { console.error(`run-all: unknown option ${a}`); process.exit(2) }
+  else only.push(a)
+}
+const picked = TESTS.filter((t) => (only.length === 0 || only.includes(t.name)) && !skip.includes(t.name))
+if (only.some((n) => !TESTS.some((t) => t.name === n))) {
+  console.error(`run-all: unknown test(s) ${only.filter((n) => !TESTS.some((t) => t.name === n)).join(' ')}; --list shows them`)
+  process.exit(2)
+}
+if (list) {
+  for (const t of TESTS) console.log(`${t.name.padEnd(11)} ${t.mode.padEnd(8)} ${t.mode === 'bare' ? `SA_START=${t.start ?? '(none)'}${t.guests === false ? ' no guests' : ''}` : ''}${t.env ? ' ' + Object.entries(t.env).map(([k, v]) => `${k}=${v}`).join(' ') : ''}${t.dotnet ? ' [dotnet lane]' : ''} <=${t.min} min`)
+  process.exit(0)
+}
+if (!(lanes >= 1) || !(base > 1024)) { console.error('run-all: bad -j or --base'); process.exit(2) }
+
+// ---- the port rule: never the kind cluster -----------------------------
+const BLOCK = 5 // server, proxy, spare: t45 scans n..n+4, t50 pins n..n+3
+const blockOf = (lane) => base + BLOCK * lane
+const dotLane = picked.some((t) => t.dotnet) ? lanes : null // the dotnet lane, when one is needed, is lane `lanes`
+const lastPort = blockOf(dotLane ?? lanes - 1)
+if (base <= KIND_PORT + 1 && lastPort + BLOCK > KIND_PORT - 1) {
+  console.error(`run-all: REFUSED — ports ${base}..${lastPort + BLOCK - 1} include ${KIND_PORT} (the kind cluster) or its proxy neighbour. Pick another --base.`)
+  process.exit(2)
+}
+const portFree = (port) => new Promise((resolve) => {
+  const s = net.createServer().once('error', () => resolve(false)).once('listening', () => s.close(() => resolve(true)))
+  s.listen(port, '127.0.0.1')
+})
+for (let p = base; p < lastPort + BLOCK; p++) {
+  if (!(await portFree(p))) { console.error(`run-all: REFUSED — port ${p} is in use; something is already listening in ${base}..${lastPort + BLOCK - 1}`); process.exit(2) }
+}
+
+// ---- builds --------------------------------------------------------------
+const tmp = mkdtempSync(path.join(os.tmpdir(), 'sa-run-all-'))
+console.log(`run-all: logs and stores in ${tmp}; ports ${base}..${lastPort + BLOCK - 1}; ${lanes} lane(s)${dotLane === null ? '' : ' + 1 dotnet lane'}`)
+const bin = path.join(tmp, 'sa-server')
+let b = spawnSync('go', ['build', '-o', bin, './cmd/server'], { cwd: path.join(root, 'server'), stdio: 'inherit' })
+if (b.status !== 0) { console.error('run-all: go build failed'); process.exit(1) }
+if (picked.some((t) => t.dotnet)) {
+  b = spawnSync('dotnet', ['build', 'client/simdump', '-v', 'q', '--nologo'], { cwd: root, stdio: 'inherit' })
+  if (b.status !== 0) { console.error('run-all: dotnet build client/simdump failed'); process.exit(1) }
+}
+
+// ---- one test ------------------------------------------------------------
+// Every server and test process alive, so an interrupt leaves nothing behind.
+const live = new Set()
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    for (const ch of live) { try { process.kill(ch.group ? -ch.pid : ch.pid, 'SIGKILL') } catch {} }
+    console.error(`run-all: ${sig}, killed ${live.size} child process(es)`)
+    process.exit(130)
+  })
+}
+const track = (ch) => { live.add(ch); ch.once('exit', () => live.delete(ch)); return ch }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+async function healthy (port, ms) {
+  const until = Date.now() + ms
+  while (Date.now() < until) {
+    try { const r = await fetch(`http://127.0.0.1:${port}/healthz`); if (r.ok) return true } catch {}
+    await sleep(200)
+  }
+  return false
+}
+function stop (child) {
+  return new Promise((resolve) => {
+    if (!child || child.exitCode !== null || child.signalCode !== null) return resolve()
+    const t = setTimeout(() => { try { process.kill(child.pid, 'SIGKILL') } catch {} }, 5000)
+    child.once('exit', () => { clearTimeout(t); resolve() })
+    try { process.kill(child.pid, 'SIGTERM') } catch { clearTimeout(t); resolve() }
+  })
+}
+
+async function runOne (t, lane) {
+  const P = blockOf(lane)
+  const log = path.join(tmp, `${t.name}.log`)
+  const out = createWriteStream(log)
+  const t0 = Date.now()
+  let server = null
+  const env = {
+    ...process.env,
+    SA_PORT: String(P), SA_SERVER_URL: `ws://127.0.0.1:${P}/ws`, SA_SITE_URL: `http://127.0.0.1:${P}`,
+    SA_PROXY_PORT: String(P + 1), SA_TARGET_HOST: '127.0.0.1', SA_TARGET_PORT: String(P),
+    T44_PORT: String(P), T45_PORT: String(P), T47_PORT: String(P), T48_PORT: String(P), T49_PORT: String(P), T50_PORT: String(P), T51_PORT: String(P),
+    SA_SERVER_BIN: bin,
+    ...(t.env ?? {}),
+  }
+  // A test that reads its own *_DATABASE_URL runs on SQLite unless the caller set one.
+  for (const k of ['T48_DATABASE_URL', 'T49_DATABASE_URL', 'T50_DATABASE_URL', 'T51_DATABASE_URL']) if (!process.env[k]) delete env[k]
+  try {
+    if (t.mode === 'bare') {
+      const senv = { ...process.env, DATABASE_URL: `sqlite://${path.join(tmp, t.name + '.db')}` }
+      for (const k of ['SA_START', 'SA_GUESTS', 'SA_CARRY_KG', 'SA_TIME_SCALE']) delete senv[k]
+      if (t.guests !== false) senv.SA_GUESTS = '1'
+      if (t.start) senv.SA_START = t.start
+      server = track(spawn(bin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
+      const slog = createWriteStream(path.join(tmp, `${t.name}.server.log`))
+      server.stdout.pipe(slog); server.stderr.pipe(slog)
+      if (!(await healthy(P, 30000))) throw new Error(`server on :${P} never answered /healthz`)
+      out.write(`[run-all] server pid ${server.pid} on :${P} SA_START=${t.start ?? '(none)'}\n`)
+    }
+    const [cmd, args] = t.python ? ['python3', [path.join('test', t.file)]] : ['node', [path.join('test', t.file), ...(t.args ?? [])]]
+    // Its own process group: a self test's servers are its children, and a
+    // timeout or an interrupt kills the whole group (-pid), not just node.
+    const child = track(spawn(cmd, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true }))
+    child.group = true
+    let tail = '', pass = 0, fail = 0, partial = ''
+    const keep = (d) => {
+      out.write(d)
+      tail = (tail + d).slice(-20000)
+      const lines = (partial + d).split('\n'); partial = lines.pop()
+      for (const l of lines) { if (/^\s*PASS\b/.test(l)) pass++; else if (/^\s*FAIL\b/.test(l)) fail++ }
+    }
+    child.stdout.on('data', keep); child.stderr.on('data', keep)
+    const timer = setTimeout(() => { keep(`\n[run-all] TIMEOUT after ${t.min} min\n`); try { process.kill(-child.pid, 'SIGKILL') } catch {} }, t.min * 60000)
+    const code = await new Promise((resolve) => child.once('exit', (c, sig) => resolve(c ?? (sig ? 128 : 1))))
+    clearTimeout(timer)
+    const overall = tail.split('\n').reverse().find((l) => /OVERALL|^(OK|FAILED): \d+ checks|^(PASS|FAIL) t50: \d+ checks|^GATE:/.test(l)) ?? ''
+    return { t, ok: code === 0, code, overall: `${overall.trim()} [${pass} PASS / ${fail} FAIL lines]`, secs: (Date.now() - t0) / 1000, log }
+  } catch (e) {
+    out.write(`[run-all] ${e.message}\n`)
+    return { t, ok: false, code: -1, overall: e.message, secs: (Date.now() - t0) / 1000, log }
+  } finally {
+    await stop(server)
+    out.end()
+  }
+}
+
+// ---- lanes ---------------------------------------------------------------
+const results = []
+const report = (r) => {
+  results.push(r)
+  console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.t.name.padEnd(11)} ${r.secs.toFixed(0).padStart(5)} s  ${r.overall}${r.ok ? '' : `  (exit ${r.code}; log ${r.log})`}`)
+}
+const dotq = picked.filter((t) => t.dotnet)
+const q = picked.filter((t) => !t.dotnet).sort((a, b) => b.min - a.min) // longest first
+const workers = []
+for (let lane = 0; lane < lanes; lane++) {
+  workers.push((async () => { for (let t; (t = q.shift());) report(await runOne(t, lane)) })())
+}
+workers.push((async () => { for (let t; (t = dotq.shift());) report(await runOne(t, dotLane)) })())
+await Promise.all(workers)
+
+const failed = results.filter((r) => !r.ok)
+console.log(`\nrun-all: ${results.length - failed.length}/${results.length} PASS${failed.length ? ' — FAILED: ' + failed.map((r) => r.t.name).join(' ') : ''} (logs ${tmp}; server logs <test>.server.log)`)
+process.exit(failed.length ? 1 : 0)

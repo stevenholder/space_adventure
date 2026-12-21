@@ -212,15 +212,19 @@ namespace SpaceAdventure.Game
                 if (scene == null) return null;
                 Skeleton3D own = null;
                 foreach (Skeleton3D sk in Descendants<Skeleton3D>(scene)) { own = sk; break; }
-                if (own == null || own.GetBoneCount() != wearer.GetBoneCount())
+                if (own == null || !BoneMirror.Fits(own, wearer))
                 {
                     scene.QueueFree();
-                    GD.PushWarning($"asset {assetId}: no skeleton, or not the wearer's ({own?.GetBoneCount()} vs {wearer.GetBoneCount()} bones)");
+                    GD.PushWarning($"asset {assetId}: no skeleton, or not the wearer's ({own?.GetBoneCount()} vs {wearer.GetBoneCount()} bones; first missing: {(own == null ? "-" : BoneMirror.Missing(own, wearer))})");
                     return null;
                 }
                 var holder = new Node3D { Name = assetId.Replace('.', '_') };
                 holder.AddChild(scene);
-                holder.AddChild(new BoneMirror { Source = wearer, Target = own });
+                // After every animation player (priority 0): a mirror that copies
+                // before the wearer's clip has advanced draws the piece a frame
+                // behind -- at a walk the hips bob and the scalp came up through
+                // the helmet, the shin guards trailed the legs (gap fix 2026-12-20).
+                holder.AddChild(new BoneMirror { Source = wearer, Target = own, ProcessPriority = MirrorPriority });
                 // Beside the wearer's skeleton, under the same fit/flip parents.
                 wearer.GetParent().AddChild(holder);
                 ApplyMaterials(holder, IsPbr(assetId));
@@ -232,6 +236,9 @@ namespace SpaceAdventure.Game
                 return null;
             }
         }
+
+        /// <summary>BoneMirror's process priority: after every AnimationPlayer (0) has advanced this frame.</summary>
+        public const int MirrorPriority = 1000;
 
         /// <summary>True when an id has a .glb behind it at all.</summary>
         public bool Has(string assetId) =>
@@ -620,6 +627,7 @@ namespace SpaceAdventure.Game
                 parent.MoveChild(mi, at);
                 imi.Free();
             }
+            ArmTwist.Fit(scene);   // the arms' twist bones, where a skeleton has them
             return scene;
         }
 
@@ -686,16 +694,72 @@ namespace SpaceAdventure.Game
     {
         public Skeleton3D Source;
         public Skeleton3D Target;
+        private int[] _from;   // target bone -> source bone, by name (a body with twist bones has them mid-list)
+
+        /// <summary>Every bone of `piece` is in `wearer` by name (a 53-bone piece fits a body that adds twist bones).</summary>
+        public static bool Fits(Skeleton3D piece, Skeleton3D wearer) => Missing(piece, wearer) == null;
+
+        /// <summary>
+        /// The wearer's bone for a piece's bone name, or -1, compared by
+        /// Canon. Godot's GLTF generator keeps scene names unique and the
+        /// registry generates every instance from ONE cached GltfState, so
+        /// names pick up a "_2" per instance ("Root_2_2_2" on the fourth
+        /// piece), and the bodies' socket nodes `hand.l`/`hand.r` sanitise
+        /// to `hand_l`/`hand_r` and push those bones to `hand_l_2`. Matching
+        /// raw names (the twist-bone change) refused every armor piece.
+        /// </summary>
+        public static int Find(Skeleton3D sk, string name)
+        {
+            int b = sk.FindBone(name);
+            if (b >= 0) return b;
+            string want = Canon(name);
+            for (int i = 0; i < sk.GetBoneCount(); i++)
+                if (Canon(sk.GetBoneName(i)) == want) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// A bone name without the generator's uniqueness tails: every
+        /// trailing "_N" with N a number that does not start with 0. The rig's
+        /// own numbered bones are zero-padded (spine_01, neck_01, twist_01_l),
+        /// so they keep their number. ponytail: holds while that naming does.
+        /// </summary>
+        public static string Canon(string n)
+        {
+            while (true)
+            {
+                int u = n.LastIndexOf('_');
+                if (u <= 0 || u >= n.Length - 1 || n[u + 1] == '0') return n;
+                for (int k = u + 1; k < n.Length; k++) if (!char.IsDigit(n[k])) return n;
+                n = n.Substring(0, u);
+            }
+        }
+
+        /// <summary>The first bone of `piece` the wearer lacks, or null (for the warning and the selftest).</summary>
+        public static string Missing(Skeleton3D piece, Skeleton3D wearer)
+        {
+            for (int i = 0; i < piece.GetBoneCount(); i++)
+                if (Find(wearer, piece.GetBoneName(i)) < 0) return piece.GetBoneName(i);
+            return null;
+        }
 
         public override void _Process(double delta)
         {
-            if (Source == null || Target == null || !IsInstanceValid(Source)) return;
-            int n = Math.Min(Source.GetBoneCount(), Target.GetBoneCount());
-            for (int i = 0; i < n; i++)
+            // Both ends are checked: at teardown (the selftest's quit, a scene
+            // change) either skeleton can be freed before this node is.
+            if (Source == null || Target == null || !IsInstanceValid(Source) || !IsInstanceValid(Target)) return;
+            if (_from == null || _from.Length != Target.GetBoneCount())
             {
-                Target.SetBonePosePosition(i, Source.GetBonePosePosition(i));
-                Target.SetBonePoseRotation(i, Source.GetBonePoseRotation(i));
-                Target.SetBonePoseScale(i, Source.GetBonePoseScale(i));
+                _from = new int[Target.GetBoneCount()];
+                for (int i = 0; i < _from.Length; i++) _from[i] = Find(Source, Target.GetBoneName(i));
+            }
+            for (int i = 0; i < _from.Length; i++)
+            {
+                int j = _from[i];
+                if (j < 0) continue;
+                Target.SetBonePosePosition(i, Source.GetBonePosePosition(j));
+                Target.SetBonePoseRotation(i, Source.GetBonePoseRotation(j));
+                Target.SetBonePoseScale(i, Source.GetBonePoseScale(j));
             }
         }
     }

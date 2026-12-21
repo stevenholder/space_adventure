@@ -95,19 +95,31 @@ type Server struct {
 	// npcAI is the per-tick AI runner state for the combat NPCs, parallel to
 	// the subset of worldEnts that are combat NPCs. Shop NPCs have no entry.
 	npcAI []*npcAI
+	// npcProt caches each archetype's armor (gear.go protectEnt). Under mu.
+	npcProt map[string]*sim.Protection
+	// cargo is every vehicle hold by owner|item (gear.go, Phase 30). Under mu.
+	cargo map[string]*cargoHold
+	// ownerNames maps an owner key to its display name for owned vehicles' spawn rows (loop polish 2). Under s.mu.
+	ownerNames map[string]string
 	// worldID is the next id for a runtime-spawned world entity (projectiles,
 	// loot). It continues the zone-placed range so the two never collide.
 	worldID uint32
 	history *sim.History
 	rng     *rand.Rand // ResolveShot's shared RNG; guarded by mu (fire() and tick() both hold it)
-	// pendingSpills are deaths whose material spill waits for the identity
-	// (gather.go); guarded by mu, drained by tick() after it unlocks.
-	pendingSpills []spill
+	// pendingDeaths are deaths whose bag drop waits for the identity
+	// (softdeath.go); guarded by mu, drained by tick() after it unlocks.
+	pendingDeaths []death
+	// banks is every character's bank by "bank:"+owner (softdeath.go,
+	// Phase 31). Under mu.
+	banks map[string]*cargoHold
 	// pendingRefunds are craft units cancelled inside the tick (a hit, a
 	// death, a step) whose inputs go back to the bag after it unlocks;
 	// craftGen numbers craft channels (craft.go). Both guarded by mu.
 	pendingRefunds []refund
-	craftGen       uint64
+	// vendorDaily (Phase 33) is what each character bought today of the
+	// stock rows with a daily cap: owner key -> day.
+	vendorDaily map[string]*vendorDay
+	craftGen    uint64
 	// pendingKills are thrown-charge kills (burstLocked, inside the tick)
 	// whose mission/bounty credit waits for s.mu to drop, like spills.
 	pendingKills []kill
@@ -131,10 +143,14 @@ type Server struct {
 	upgrader websocket.Upgrader
 	gate     *gatekeeper
 
-	mu       sync.Mutex
-	nextID   uint32
-	clients  map[uint32]*client
-	closing  bool
+	mu      sync.Mutex
+	nextID  uint32
+	clients map[uint32]*client
+	closing bool
+	// leaving counts leaves whose final save is in flight; CloseAll waits
+	// for them, so a disconnect racing a SIGTERM is not saved into a
+	// closed database (found by t48 on Postgres, 2026-12-19).
+	leaving  sync.WaitGroup
 	tickNo   uint32
 	list     []*client // tick-scoped, reused
 	snapBuf  []byte    // tick-scoped snapshot body, reused
@@ -162,6 +178,15 @@ func (s *Server) SetStore(st *store.Store) error {
 	if st == nil {
 		return nil
 	}
+	// Phase 29: instance uids come from the store's sequence from here on;
+	// the first block is read now, so a broken sequence fails the boot.
+	uids := &uidBlocks{st: st}
+	start, err := uids.reserve()
+	if err != nil {
+		return err
+	}
+	uids.next, uids.end = start, start+store.UIDBlock
+	s.reg.NewUID = uids.take
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := s.loadStructures(ctx); err != nil {
@@ -179,6 +204,27 @@ func (s *Server) SetGuests(on bool) { s.guests = on }
 // prod starts from nothing, a dev fleet's harness buys). Call before
 // serving: the registry is read without a lock.
 func (s *Server) SetStart(spec string) error { return defs.ApplyStartOverride(s.reg, spec) }
+
+// SetCarryBase overrides the base carry capacity (SA_CARRY_KG). Call before
+// serving, like SetStart.
+func (s *Server) SetCarryBase(kg float64) { s.reg.CarryBase = kg }
+
+// SetTimeScale runs every channel, machine job and node respawn at f times
+// its length (SA_TIME_SCALE, Phase 33: a harness's bootstrap in minutes).
+// Never in prod. Call before serving; the placed nodes take it now.
+func (s *Server) SetTimeScale(f float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reg.TimeScale = f
+	if err := s.reg.RebuildPayload(); err == nil { // defs constants.time_scale: the client's countdowns
+		s.defsF = protocol.EncodeDefs(protocol.Defs{Data: s.reg.Payload})
+	}
+	for _, e := range s.world.Ents {
+		if ns, ok := e.Data.(*sim.NodeState); ok {
+			ns.RespawnTotal = int(s.reg.Nodes[e.Def].Respawn * timeScale(s.reg) * sim.TickHz)
+		}
+	}
+}
 
 // Guests reports whether join seats tokens that own no character.
 func (s *Server) Guests() bool { return s.guests || s.store == nil }
@@ -249,7 +295,9 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 				// guarantees the def exists).
 				kind = sim.EntityKind(protocol.EntityTypeNode)
 				nd := reg.Nodes[p.Def]
-				data = sim.NewNodeState(nd.Yields, nd.Respawn)
+				ns := sim.NewNodeState(nd.Yields, nd.Respawn*timeScale(reg))
+				ns.Grade = p.Grade
+				data = ns
 			}
 			ent := &sim.Ent{
 				ID:     worldID,
@@ -296,6 +344,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	// placement; the audit guarantees a combat archetype, so CombatStateFor
 	// always returns a post.
 	wanderOf := map[uint32]float64{}
+	herdOf := map[uint32]bool{} // loop defaults: a herd member holds its respawn while its post is occupied
 	for _, h := range reg.Herds {
 		arch := reg.NPCs[h.Def]
 		for _, p := range defs.ComposeHerd(h, radiusFn) {
@@ -316,6 +365,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 			world.Add(ent)
 			worldEnts = append(worldEnts, ent)
 			wanderOf[worldID] = h.Wander
+			herdOf[worldID] = true
 		}
 	}
 
@@ -346,6 +396,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 		}
 		if n := newNPCAI(e, reg.NPCs[e.Def]); n != nil {
 			n.wander = wanderOf[e.ID] // 0 for every zone NPC
+			n.herd = herdOf[e.ID]
 			s.npcAI = append(s.npcAI, n)
 		}
 	}
@@ -504,6 +555,7 @@ func (s *Server) CloseAll() {
 	for _, c := range cs {
 		c.teardown()
 	}
+	s.leaving.Wait() // leaves that began before closing: their saves land first
 }
 
 // tick advances the whole world by one step and fans out the snapshot.
@@ -529,11 +581,13 @@ func (s *Server) tick() {
 	}
 	// Everyone else is an obstacle too: on-foot players and live NPCs as
 	// body spheres, rovers as hull boxes, at their start-of-tick positions
-	// (sim/collide.go "Moving bodies as colliders").
+	// (sim/collide.go "Moving bodies as colliders"). A DOWNED body (health
+	// 0, not dead) stays solid, as the client already predicts it: a
+	// reviver stops at it instead of walking into it (playtest 2026-12-20).
 	s.dynColliders = s.dynColliders[:0]
 	s.dynOwners = s.dynOwners[:0]
 	for _, c := range s.clients {
-		if c.seat == 0 && c.entity.Health > 0 {
+		if c.seat == 0 && (c.entity.Health > 0 || c.vitals.Downed()) {
 			s.dynColliders = append(s.dynColliders, sim.BodyCollider(sim.Vec(c.entity.State.Pos), sim.BodyRadius))
 			s.dynOwners = append(s.dynOwners, c.entity.ID)
 		}
@@ -546,7 +600,7 @@ func (s *Server) tick() {
 		case e.Kind == sim.EntityKind(protocol.EntityTypeShip):
 			s.dynColliders = append(s.dynColliders, sim.ShipCollider(sim.Vec(e.Pos), sim.Quat(e.Quat)))
 			s.dynOwners = append(s.dynOwners, e.ID)
-		case e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && e.Health > 0:
+		case e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && (e.Health > 0 || e.Flags&protocol.FlagDowned != 0):
 			s.dynColliders = append(s.dynColliders, sim.BodyCollider(sim.Vec(e.Pos), s.reg.NPCs[e.Def].Radius()))
 			s.dynOwners = append(s.dynOwners, e.ID)
 		case e.Kind == sim.EntityKind(protocol.EntityTypeStructure):
@@ -593,11 +647,11 @@ func (s *Server) tick() {
 	}
 	s.stepNPCs(tick)
 	s.stepPlayerVitals()
+	revives := s.stepDownChannels()
+	s.sweepBags(tick)
 	yields := s.stepGathers()
 	crafts := s.stepCrafts()
 	pickUps := s.stepPickUps()
-	spills := s.pendingSpills
-	s.pendingSpills = nil
 
 	events := s.pendingEvents
 	s.pendingEvents = nil
@@ -619,11 +673,14 @@ func (s *Server) tick() {
 		DefOf:        s.entityDef,
 		CollidersFor: s.collidersFor,
 		Bodies:       s.bodies,
-		HitBody:      func(id, attacker uint32, dmg int) { s.damagePlayer(id, dmg, attacker) },
+		HitBody:      func(id, attacker uint32, st sim.Strike, z sim.Zone) { s.damagePlayer(id, st, z, attacker) },
+		Protect:      s.protectEnt,
 		Burst:        s.burstLocked,
 	})
 	kills := s.pendingKills
 	s.pendingKills = nil
+	deaths := s.pendingDeaths
+	s.pendingDeaths = nil
 	for _, e := range s.worldEnts {
 		s.history.Record(tick, e.ID, e.Pos, [3]float64(terrain.Normalize(terrain.Vec(e.Pos))))
 	}
@@ -643,7 +700,7 @@ func (s *Server) tick() {
 			if d < 5 { // a respawn teleport is not training
 				switch {
 				case c.seat == 0:
-					if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && c.entity.State.Grounded {
+					if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && c.entity.State.Grounded {
 						c.sprintMeters += d
 					}
 				case c.seat == 1:
@@ -707,15 +764,30 @@ func (s *Server) tick() {
 	}
 	refunds := s.pendingRefunds
 	s.pendingRefunds = nil
+	// Phase 33: the machines' 1 s step (machines.go); their rows are
+	// written after the lock drops.
+	var machineKeys []string
+	if tick%machineStepTicks == 0 {
+		machineKeys = s.stepMachinesLocked()
+	}
+	var gearDue []*client
+	if tick%gearSweepTicks == 0 {
+		gearDue = s.gearDueLocked()
+	}
 	s.mu.Unlock()
 	s.drainYields(yields)
 	s.drainCrafts(crafts)
 	s.drainPickUps(pickUps)
-	// Refunds before spills: a unit cut short by death comes back to the
-	// bag and falls with the rest of the materials.
+	// Refunds before deaths: a unit cut short by death comes back to the
+	// bag and falls with the rest of it.
 	s.drainRefunds(refunds)
-	s.drainSpills(spills)
+	s.drainDeaths(deaths)
+	s.drainRevives(revives)
+	s.drainGear(gearDue)
 	s.payKills(kills)
+	if len(machineKeys) > 0 {
+		go s.persistKeys(machineKeys)
+	}
 	step := time.Since(t0)
 	tickSeconds.Observe(step.Seconds())
 	if step > 5*time.Millisecond {
@@ -866,8 +938,16 @@ func lookFrames(e *entity) [][]byte {
 // front of it), onto the ground there. self is
 // the player being placed (0 at join). Caller holds s.mu.
 func (s *Server) clearSpawn(self uint32) sim.State {
-	st := sim.SpawnState(s.terrain)
+	return s.clearSpawnAt(self, sim.SpawnState(s.terrain))
+}
+
+// clearSpawnAt is clearSpawn around any base state (a safe zone's origin:
+// the relay's has its mast on it). A spot is free of standing players, of
+// every solid (rocks, zone pieces, NPC bodies, benches) and 1.5 m from any
+// world entity (nodes, bags).
+func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
+	solid := s.collidersFor(self)
 	free := func(p sim.Vec) bool {
 		for _, o := range s.clients {
 			if o.entity == nil || o.entity.ID == self || o.seat != 0 || o.entity.Health <= 0 {
@@ -877,12 +957,23 @@ func (s *Server) clearSpawn(self uint32) sim.State {
 				return false
 			}
 		}
+		chest := p.Add(terrain.Normalize(p)) // 1 m up: clear of the ground and a pad's floor
+		for _, col := range solid {
+			if sim.ColliderWithin(chest, sim.BodyRadius+0.1, col) {
+				return false
+			}
+		}
+		for _, id := range s.world.Order() {
+			if sim.Vec(s.world.Ents[id].Pos).Sub(p).Len() < 1.5 {
+				return false
+			}
+		}
 		return true
 	}
 	if free(st.Pos) {
 		return st
 	}
-	for ring := 1; ring <= 4; ring++ {
+	for ring := 1; ring <= 8; ring++ {
 		for k := 0; k < 8; k++ {
 			a := math.Pi/2 + float64(k)*math.Pi/4 // side first: not in the line everyone spawns facing
 			dir := terrain.Normalize(st.Pos.Add(st.Facing.Scale(float64(ring) * math.Cos(a))).Add(side.Scale(float64(ring) * math.Sin(a))))
@@ -894,11 +985,11 @@ func (s *Server) clearSpawn(self uint32) sim.State {
 			}
 		}
 	}
-	return st // ponytail: 32 spots taken, stack them; a bigger search if a crowd ever spawns at once
+	return st // ponytail: 64 spots taken, stack them; a bigger search if a crowd ever spawns at once
 }
 
 func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
-	if h.ClientVer != protocol.VersionPhase2 {
+	if h.ClientVer != protocol.VersionPhase29 {
 		c.fail() // wrong protocol version (PROTOCOL.md "Versioning"): close 1002
 		return
 	}
@@ -998,7 +1089,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	})
 	selfLooks := lookFrames(c.entity) // none: a guest, nothing follows the spawn
 	c.send(msg{data: protocol.EncodeHelloAck(protocol.HelloAck{
-		ServerVer: protocol.VersionPhase2,
+		ServerVer: protocol.VersionPhase29,
 		TickHz:    s.tickHz,
 		WorldSeed: uint32(s.seed),
 		EntityID:  id,
@@ -1137,8 +1228,18 @@ func (s *Server) leave(c *client) {
 		return
 	}
 	id := c.entity.ID
+	s.leaving.Add(1)
+	defer s.leaving.Done()
 	s.freeSeat(c)
 	_, owed := s.cancelChannel(c, "disconnect")
+	// Phase 31: logging out while downed in contested space is dying —
+	// the bag drops (no escaping an execute by quitting).
+	pos := [3]float64(c.entity.State.Pos)
+	quitDowned := c.vitals.Downed() && !s.safeAt(pos)
+	// Loop defaults: wear and weapon uses not yet swept go in the final
+	// save, so a quick disconnect keeps the shots it fired.
+	wear, uses := c.wearPending, c.usesPending
+	c.wearPending, c.usesPending = nil, nil
 	s.removeFromParty(c) // roster updates reach the survivors (GDD, Phase 10)
 	delete(s.clients, id)
 	s.history.Forget(id)
@@ -1150,9 +1251,30 @@ func (s *Server) leave(c *client) {
 	s.bountyClientGone(c)
 
 	if c.ident != nil {
+		if len(wear) > 0 || len(uses) > 0 {
+			c.ident.Mutate(func(p *store.Player) {
+				for _, w := range wear {
+					sim.WearUID(p, w.UID, w.Amount)
+				}
+				for _, u := range uses {
+					sim.UseUID(p, u.UID, u.N, u.Per)
+				}
+			})
+		}
 		if owed != nil {
 			// A craft cut short by the disconnect is in the final save.
-			c.ident.Mutate(func(p *store.Player) { sim.ReturnUnit(p, *owed, s.reg) })
+			c.ident.Mutate(func(p *store.Player) { sim.ReturnStacks(p, owed, s.reg) })
+		}
+		if quitDowned {
+			var bag []store.Stack
+			// ...and pays the death's durability hit on worn gear, like any
+			// other death (loop polish 2: quitting dodged it).
+			c.ident.Mutate(func(p *store.Player) { bag = sim.StripBag(p); sim.DeathWearAll(p) })
+			if len(bag) > 0 {
+				s.mu.Lock()
+				s.spawnBagLocked(c.entity.Name, pos, bag)
+				s.mu.Unlock()
+			}
 		}
 		c.ident.Close(context.Background())
 	}
@@ -1196,6 +1318,11 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return s.wieldCmd(c, req)
 	case protocol.OpChat:
 		return s.chatCmd(c, req)
+	case protocol.OpRevive, protocol.OpExecute, protocol.OpGiveUp:
+		return s.softDeathCmd(c, req)
+	}
+	if res, refused := s.downedRefusal(c, req); refused {
+		return res // Phase 31: a downed body uses no items and touches nothing
 	}
 	pos, look := s.poseOf(c)
 	var result protocol.CmdResult
@@ -1204,7 +1331,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	var creditsBefore, creditsAfter int64
 	c.ident.Mutate(func(p *store.Player) {
 		creditsBefore = p.Credits
-		before = heldItem(p.Equipped, c.wieldMelee.Load())
+		before = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
 		wornBefore = wornOf(p.Equipped)
 		result = handleCmd(c.rate, time.Now(), req, cmdWorld{
 			Player:  p,
@@ -1225,6 +1352,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				f()
 			},
+			Tick: func() uint32 { return s.tickNo }, // under EntLock
+
 			Busy: func() bool {
 				s.mu.Lock()
 				defer s.mu.Unlock()
@@ -1235,10 +1364,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				return s.startGather(c, node, ticks, hand)
 			},
-			Craft: func(r defs.Recipe, qty, ticks int) bool {
+			Craft: func(r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				return s.startCraft(c, r, qty, ticks)
+				return s.startCraft(c, r, qty, ticks, pick, taken)
 			},
 			// Inside Mutate: a cancelled unit's inputs go straight back to
 			// p, so the cmd's reply already shows them.
@@ -1247,7 +1376,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				ok, r := s.cancelChannel(c, "cancel")
 				s.mu.Unlock()
 				if r != nil {
-					sim.ReturnUnit(p, *r, s.reg)
+					sim.ReturnStacks(p, r, s.reg)
 				}
 				return ok
 			},
@@ -1266,10 +1395,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				c.pushBuyback(e)
 			},
-			PopBuyback: func(item string) (buybackEntry, bool) {
+			PopBuyback: func(item string, uid int64) (buybackEntry, bool) {
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				return c.popBuyback(item)
+				return c.popBuyback(item, uid)
 			},
 			Vitals: func() (int, bool) {
 				s.mu.Lock()
@@ -1308,13 +1437,27 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			Place: func(item string, take func() error) (uint32, string) {
 				return s.placeStructure(c, item, take)
 			},
-			ChestMove: s.chestMove,
-			PickUp:    func(id uint32) string { return s.startPickUp(c, id) },
-			Deliver: func(id uint32, item string, qty int, take func(string, int) (int, error)) (deliverResult, error) {
+			ChestMove: func(id uint32, side string, f func(*store.Player) error) ([]store.Stack, error) {
+				return s.chestMoveFor(c, id, side, f)
+			},
+			Machine: func(id uint32, req machineReq) (machineView, error) { return s.machineRequest(c, p, id, req) },
+			Daily: func(item string, n, limit int) (int, bool) {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return s.dailyTakeLocked(c.ownerKey(), item, n, limit, time.Now())
+			},
+			DailyLeft: func(item string, limit int) int {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return s.dailyLeftLocked(c.ownerKey(), item, limit, time.Now())
+			},
+			PickUp: func(id uint32) string { return s.startPickUp(c, id) },
+			Deliver: func(id uint32, item string, qty int, take func(string, int) ([]store.Stack, error)) (deliverResult, error) {
 				return s.deliver(c, id, item, qty, take)
 			},
+			Drop: func(st store.Stack) uint32 { return s.dropAhead(c, st) },
 		})
-		after = heldItem(p.Equipped, c.wieldMelee.Load())
+		after = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
 		wornAfter = wornOf(p.Equipped)
 		creditsAfter = p.Credits
 	})
@@ -1359,6 +1502,9 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	if req.Opcode == protocol.OpShopBuy && result.Status == protocol.StatusOK {
 		s.syncOwnedVehicles(c)
 	}
+	// Phase 30: an equip, a buy or a repair changes armor and weight now,
+	// not at the next sweep.
+	s.refreshGear(c)
 	return result
 }
 
@@ -1371,18 +1517,18 @@ const slotPrimary = "primary"
 // not visible and stay off the wire.
 var wornSlots = []string{"head", "chest", "legs", "hands", "feet", "back"}
 
-// wornOf copies the visible slots out of a worn map.
-func wornOf(equipped map[string]string) map[string]string {
+// wornOf is the look of each visible slot of a worn map.
+func wornOf(equipped map[string]store.Stack) map[string]string {
 	out := make(map[string]string, len(wornSlots))
 	for _, slot := range wornSlots {
-		out[slot] = equipped[slot]
+		out[slot] = lookOf(equipped[slot])
 	}
 	return out
 }
 
 // wornFrame renders the `worn` event: data is "slot=item", item empty when
 // the slot was cleared. The slot rides along because a clear has no item to
-// look it up from.
+// look it up from. item is a look (item NUL skin when skinned).
 func wornFrame(entityID uint32, slot, item string) []byte {
 	return protocol.EncodeEvent(protocol.Event{
 		EntityID: entityID,
@@ -1424,17 +1570,17 @@ func (s *Server) syncEquipped(c *client) {
 	frames := make([][]byte, 0, len(peers))
 	for _, oc := range peers {
 		eq := oc.ident.Snapshot().Equipped
-		if item := heldItem(eq, oc.wieldMelee.Load()); item != "" {
+		if item := lookOf(heldItem(eq, oc.wieldMelee.Load())); item != "" {
 			frames = append(frames, equippedFrame(oc.entity.ID, item))
 		}
 		for _, slot := range wornSlots {
-			if item := eq[slot]; item != "" {
+			if item := lookOf(eq[slot]); item != "" {
 				frames = append(frames, wornFrame(oc.entity.ID, slot, item))
 			}
 		}
 	}
 	selfEq := c.ident.Snapshot().Equipped
-	self := heldItem(selfEq, c.wieldMelee.Load())
+	self := lookOf(heldItem(selfEq, c.wieldMelee.Load()))
 
 	for _, f := range frames {
 		c.send(msg{data: f})
@@ -1442,7 +1588,7 @@ func (s *Server) syncEquipped(c *client) {
 	// The joiner's own armor, to everyone including itself (same reasoning
 	// as the weapon below).
 	for _, slot := range wornSlots {
-		if item := selfEq[slot]; item != "" {
+		if item := lookOf(selfEq[slot]); item != "" {
 			wf := wornFrame(c.entity.ID, slot, item)
 			c.send(msg{data: wf})
 			s.mu.Lock()
@@ -1508,19 +1654,6 @@ func (s *Server) findNode(entityID uint32) (defs.Node, sim.Vec, int, bool) {
 	return nd, sim.Vec(e.Pos), e.Health, true
 }
 
-// weaponFor resolves id (a player's equipped primary item) to its weapon
-// rule table. false when id names no item, or an item with no weapon table.
-func (s *Server) weaponFor(id string) (defs.Weapon, bool) {
-	if id == "" {
-		return defs.Weapon{}, false
-	}
-	item, ok := s.reg.Items[id]
-	if !ok || item.Weapon == nil {
-		return defs.Weapon{}, false
-	}
-	return *item.Weapon, true
-}
-
 // fire resolves one MsgFire request (docs/PROTOCOL.md "fire — shooting"):
 // cadence and ammunition are enforced server-side against the shooter's
 // equipped weapon and this connection's ephemeral magazine; the rewind is
@@ -1529,24 +1662,26 @@ func (s *Server) weaponFor(id string) (defs.Weapon, bool) {
 // follows a tick later from sim.StepTarget's own health check, reused
 // rather than duplicated here).
 func (s *Server) fire(c *client, f protocol.Fire) {
-	if it, ok := s.reg.Items[c.held()]; ok && it.Melee != nil {
-		s.swing(c, f, *it.Melee)
+	if h := c.held(); s.reg.Items[h.Item].Melee != nil {
+		m := *s.reg.Items[h.Item].Melee
+		m.Damage = sim.ScaleByQuality(m.Damage, h.Quality) // Phase 29
+		s.swing(c, f, m, h.UID)
 		return
 	}
-	members, victimArch, victimID, killed := s.fireLocked(c, f)
-	if killed {
+	if k := s.fireLocked(c, f); k != nil {
 		// Identity locks are only safe with s.mu released (doCmd's order);
 		// the attribution was captured under the lock, the pay happens here.
-		s.missionKillCredit(members, victimArch)
-		s.bountyResolveKill(c, victimID)
+		s.payKills([]kill{*k})
 	}
 }
 
 // fireLocked is fire's original body: everything that needs s.mu. It reports
 // a kill's attribution so the mission credit can run after release.
-func (s *Server) fireLocked(c *client, f protocol.Fire) (members []*client, victimArch string, victimID uint32, killed bool) {
+func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	snap := c.ident.Snapshot()
-	primary := snap.Equipped[slotPrimary]
+	// The instance, not the def: swapping one rifle for another is a new
+	// magazine (Phase 29).
+	primary := fmt.Sprintf("%s#%d", snap.Equipped[slotPrimary].Item, snap.Equipped[slotPrimary].UID)
 	wp, ok := sim.WeaponWith(s.reg, &snap)
 	if !ok {
 		return // nothing equipped, or an unknown item: drop the shot
@@ -1554,6 +1689,9 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (members []*client, vict
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if c.vitals.Downed() || c.vitals.Dead() {
+		return // Phase 31: a downed body holds no weapon
+	}
 
 	// Seated, only a rover passenger fires: the driver's hands are on the
 	// wheel, and a ship's crew is inside a hull.
@@ -1583,10 +1721,12 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (members []*client, vict
 
 	if primary != c.entity.EquippedWeapon {
 		c.entity.EquippedWeapon = primary
-		c.entity.Magazine = wp.Magazine
+		c.entity.Magazine = switchMagazine(s.reg, snap.Equipped[slotPrimary], wp)
+		c.entity.Bloom.Reset() // a weapon switch starts a fresh cone (GDD "Cone of fire")
+		c.entity.ReloadUntil = 0
 	}
-	if c.entity.Magazine <= 0 {
-		return // empty magazine: dropped
+	if c.entity.Magazine <= 0 || tick < c.entity.ReloadUntil {
+		return // empty magazine, or mid-reload (Phase 32): dropped
 	}
 
 	rewindTicks := c.rewindTicks(tick, f.Seq)
@@ -1604,15 +1744,35 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (members []*client, vict
 	c.entity.LastFireTick = tick
 	c.entity.FiringTick = tick
 
+	// Cone of fire (Phase 28, GDD "Cone of fire"): bloom grows per shot and
+	// decays lazily from tick numbers; the stance scales it. A seated
+	// gunner's stance is 1 — the aim bit is ignored in a seat.
+	stanceMult := 1.0
+	if c.seat == 0 {
+		aiming := false
+		if w := c.input.Load(); w != nil {
+			aiming = w.ActionMask&protocol.ActionAim != 0
+		}
+		stanceMult = sim.StanceOf(aiming, c.entity.State).Mult(wp)
+	}
+	coneDeg := c.entity.Bloom.Shot(wp, tick, stanceMult)
+	s.hearShotLocked([3]float64(c.entity.State.Pos), wp.SoundRadius, tick) // Phase 32: NPCs hear it
+
 	shot := sim.Shot{
 		Shooter:       c.entity.ID,
 		Dir:           [3]float64(dir),
 		Tick:          tick,
 		RewindTicks:   rewindTicks,
-		ConeHalfAngle: wp.SpreadBase * math.Pi / 180,
+		ConeHalfAngle: coneDeg * math.Pi / 180,
 		DamageMult:    c.damageMult,
 		EyeHeight:     eyeHeight,
+		Headshots:     true,
+		Protect:       s.protectEnt,
+		Bodies:        s.pvpBodies(c), // Phase 31: players, where PvP is on
 	}
+	// Phase 30: a gun loses 1 durability per ShotsPerWear shots fired,
+	// counted on the instance (loop defaults: it survives a reconnect).
+	c.use(snap.Equipped[slotPrimary].UID, sim.ShotsPerWear)
 	ray, hit, found := sim.ResolveShot(s.world, s.history, shot, wp, s.entityDef, s.rng)
 
 	// Broadcast the ray the SERVER resolved — its rewound origin and its
@@ -1641,14 +1801,20 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (members []*client, vict
 		oc.send(msg{data: shotFrame})
 	}
 
+	if found && hit.Body {
+		// Phase 31 PvP: the damage is pre-armor and unapplied; the victim's
+		// own door applies armor, soft death and the hit event. No XP: a
+		// player is not training.
+		s.hurtPlayer(hit.Victim, sim.Strike{Damage: hit.Damage, Type: wp.DamageType, Pen: wp.Pen}, hit.Zone, c.entity.ID, hit.Headshot, false)
+		return nil
+	}
 	if found {
-		hitData := make([]byte, 0, 20)
-		hitData = binary.LittleEndian.AppendUint32(hitData, c.entity.ID)
-		for i := 0; i < 3; i++ {
-			hitData = appendF32(hitData, float32(hit.Point[i]))
-		}
-		hitData = binary.LittleEndian.AppendUint16(hitData, uint16(hit.Damage))
-		hitData = binary.LittleEndian.AppendUint16(hitData, uint16(hit.HealthAfter))
+		// Phase 28: the trailing u8 flags, bit 0 headshot; Phase 30 adds
+		// armored, stopped and the zone (protocol.HitData).
+		hitFlags := sim.HitFlags(hit.Headshot, sim.Struck{Zone: hit.Zone, Armored: hit.Armored, Stopped: hit.Stopped})
+		hitData := protocol.HitData(c.entity.ID,
+			[3]float32{float32(hit.Point[0]), float32(hit.Point[1]), float32(hit.Point[2])},
+			uint16(hit.Damage), uint16(hit.HealthAfter), hitFlags)
 		hitFrame := protocol.EncodeEvent(protocol.Event{
 			EntityID: hit.Victim,
 			EventID:  protocol.EventHit,
@@ -1658,25 +1824,16 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (members []*client, vict
 			oc.send(msg{data: hitFrame})
 		}
 		c.awardLocked("marksmanship", int64(hit.Damage)*s.reg.Awards.DamageXPPerPoint)
+		if n := s.npcOf(hit.Victim); n != nil && n.arch.Guard {
+			s.markAggressor(c) // shooting a guard makes you its business
+		}
 		if hit.HealthAfter == 0 {
-			killed = true
-			victimID = hit.Victim
-			victimArch = s.npcArchetypeOf(hit.Victim)
-			if n := s.npcOf(hit.Victim); n != nil {
-				n.lootExtra = c.lootExtra
-				if s.inDiscoveredPOI(c, n.ent.Pos) {
-					n.lootExtra = c.lootExtraPOI
-				}
-			}
-			members = append([]*client{}, s.partyMembers(c)...)
-			kxp := s.reg.Awards.KillXP
-			if victimArch == "npc.warlord" {
-				kxp = s.reg.Awards.KillXPWarlord
-			}
-			c.awardLocked("marksmanship", kxp)
+			// Phase 31: a humanoid goes down first; the kill (and its XP,
+			// loot and credit) lands at death, here or later.
+			k = s.npcFell(c, "marksmanship", hit.Victim, hit.Headshot, false, hit.Overkill)
 		}
 	}
-	return members, victimArch, victimID, killed
+	return k
 }
 
 // npcArchetypeOf maps a victim entity id to its archetype id ("npc.grunt"),
@@ -1705,6 +1862,7 @@ func (s *Server) entityDef(e *sim.Ent) defs.EntityDef {
 	if e.Kind == sim.EntityKind(protocol.EntityTypeNPC) {
 		arch := s.reg.NPCs[e.Def]
 		d.Hitbox.Radius, d.Hitbox.Height = arch.Radius(), arch.Height()
+		d.Headshots = arch.Headshots // humanoid archetypes only (Phase 28)
 	}
 	return d
 }

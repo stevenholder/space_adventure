@@ -97,7 +97,7 @@ type cmdWorld struct {
 	// gather or craft.
 	Busy         func() bool
 	Gather       func(node uint32, ticks int, hand bool) bool
-	Craft        func(r defs.Recipe, qty, ticks int) bool
+	Craft        func(r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool
 	CancelGather func() bool
 	Rand         func() float64
 	// Phase 13 (use.go): the connection's vitals and cooldowns live under
@@ -105,7 +105,7 @@ type cmdWorld struct {
 	// Phase 13 buyback (shop.go): the connection's sale log, under s.mu.
 	Buyback       func() []buybackEntry
 	PushBuyback   func(buybackEntry)
-	PopBuyback    func(item string) (buybackEntry, bool)
+	PopBuyback    func(item string, uid int64) (buybackEntry, bool)
 	Vitals        func() (health int, dead bool)
 	Heal          func(n int) (after int)
 	CoolingFor    func(item string) (readyIn float64)
@@ -120,12 +120,23 @@ type cmdWorld struct {
 	// take s.mu themselves. Nil in fixtures without structures.
 	FindStructure func(id uint32) (structureInfo, bool)
 	Place         func(item string, take func() error) (id uint32, reason string)
-	ChestMove     func(id uint32, f func(chest *store.Player) error) ([]store.Stack, error)
+	ChestMove     func(id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error)
 	PickUp        func(id uint32) string
 	// Phase 24: Deliver moves up to qty of item into a site's bill under
 	// the world lock (take moves from Player, returns how many), saves it,
 	// and swaps a finished site for what it becomes. qty 0 is a peek.
-	Deliver func(id uint32, item string, qty int, take func(item string, n int) (int, error)) (deliverResult, error)
+	Deliver func(id uint32, item string, qty int, take func(item string, n int) ([]store.Stack, error)) (deliverResult, error)
+	// Phase 29: Drop puts st on the ground in front of the body (s.mu
+	// inside) and returns the loot entity; 0 when there is nowhere to.
+	Drop func(st store.Stack) uint32
+	// Phase 33 (machines.go): Machine runs one machine request for this
+	// requester under the world lock and returns the machine's view;
+	// Daily reserves n (negative: hands back) of item against today's cap,
+	// returning what is left and false when n does not fit; DailyLeft
+	// peeks. Nil in fixtures without machines or a vendor cap.
+	Machine   func(id uint32, req machineReq) (machineView, error)
+	Daily     func(item string, n, limit int) (left int, ok bool)
+	DailyLeft func(item string, limit int) int
 
 	// Ent is the requester's own server-side entity, for the rounds
 	// currently in the magazine. The magazine lives on the connection
@@ -136,6 +147,9 @@ type cmdWorld struct {
 	// so the magazine has one owner however `fire` and cmds are dispatched.
 	// Nil in fixtures: f then runs bare.
 	EntLock func(f func())
+	// Tick is the server tick (Phase 32: a reload's end); call it under
+	// EntLock. Nil in fixtures: tick 0.
+	Tick func() uint32
 }
 
 // findStructure is FindStructure, false when the fixture has none.
@@ -253,6 +267,17 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuse("out_of_range")
 		}
 		out := map[string]any{"stock": npc.Stock}
+		if w.DailyLeft != nil { // Phase 33: what today's caps leave this character
+			left := map[string]int{}
+			for _, st := range npc.Stock {
+				if st.Daily > 0 {
+					left[st.Item] = w.DailyLeft(st.Item, st.Daily)
+				}
+			}
+			if len(left) > 0 {
+				out["daily_left"] = left
+			}
+		}
 		if w.Buyback != nil {
 			bb := w.Buyback()
 			if bb == nil {
@@ -266,6 +291,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		var body struct {
 			NPC  uint32 `json:"npc"`
 			Item string `json:"item"`
+			Skin string `json:"skin"` // Phase 29: the stock row's look
 			Qty  int    `json:"qty"`
 		}
 		if !decodeStrict(req.Data, &body) {
@@ -287,27 +313,46 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		}
 		// Commerce: −per_level on buy prices per level (cap −19.6% at 99).
 		buyMult := 1 - efficacyBonus(w.Reg, w.Player, "commerce")
-		if err := sim.BuyAt(w.Player, npc, body.Item, body.Qty, w.Reg, buyMult); err != nil {
+		// Phase 33: a stock row with a daily cap sells at most that many
+		// units per character per UTC day (Daily reserves them; a refused
+		// buy hands them back).
+		daily := stockDaily(npc, body.Item, body.Skin)
+		left := -1
+		if daily > 0 && w.Daily != nil {
+			var okDaily bool
+			if left, okDaily = w.Daily(body.Item, body.Qty, daily); !okDaily {
+				return refuse("daily_limit")
+			}
+		}
+		if err := sim.BuySkin(w.Player, npc, body.Item, body.Skin, body.Qty, w.Reg, buyMult); err != nil {
+			if daily > 0 && w.Daily != nil {
+				w.Daily(body.Item, -body.Qty, daily)
+			}
 			var re sim.RefusalError
 			if errors.As(err, &re) {
 				return refuse(re.Reason)
 			}
 			return refuse("refused")
 		}
-		return reply(protocol.StatusOK, encodeJSON(map[string]any{
+		out := map[string]any{
 			"credits":   w.Player.Credits,
 			"inventory": w.Player.Inventory,
-		}))
+		}
+		if left >= 0 {
+			out["daily_left"] = left
+		}
+		return reply(protocol.StatusOK, encodeJSON(out))
 
 	case protocol.OpEquip:
 		var body struct {
 			Slot string `json:"slot"`
 			Item string `json:"item"`
+			UID  int64  `json:"uid"` // Phase 29: the instance; wins over item
 		}
 		if !decodeStrict(req.Data, &body) {
 			return reply(protocol.StatusMalformed, nil)
 		}
-		if err := sim.Equip(w.Player, body.Slot, body.Item, w.Reg); err != nil {
+		if err := sim.EquipUID(w.Player, body.Slot, body.Item, body.UID, w.Reg); err != nil {
 			var re sim.RefusalError
 			if errors.As(err, &re) {
 				return refuse(re.Reason)
@@ -315,6 +360,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuse("refused")
 		}
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{"equipped": w.Player.Equipped}))
+
+	case protocol.OpMod, protocol.OpAmmo: // Phase 32 (attach.go)
+		return gunsmithCmd(w, req.Opcode, req.Data, reply, refuse)
 
 	case protocol.OpInventory:
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
@@ -366,20 +414,26 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			}
 			e.Magazine += take
 			mag, reserve = e.Magazine, reserve-take
+			startReload(w, e, wp) // Phase 32: the channel; shots wait for it
 		})
 		if why != "" {
 			return refuse(why)
 		}
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
-			"magazine": mag,
-			"reserve":  reserve,
+			"magazine":    mag,
+			"reserve":     reserve,
+			"reload_time": wp.ReloadTime, // Phase 32: effective, attachments in
+			"ammo":        wp.AmmoItem,
 		}))
 
 	case protocol.OpShopSell:
 		var body struct {
 			NPC  uint32 `json:"npc"`
 			Item string `json:"item"`
+			UID  int64  `json:"uid"` // Phase 29: that instance (qty 1)
 			Qty  int    `json:"qty"`
+			// Phase 33: that grade only (0 = lowest grades first).
+			Grade int `json:"grade"`
 		}
 		if !decodeStrict(req.Data, &body) {
 			return reply(protocol.StatusMalformed, nil)
@@ -392,12 +446,14 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuse("out_of_range")
 		}
 		bonus := synergyBonus(w.Reg, w.Player, "sell_bonus", "")
-		paid, err := sim.SellAt(w.Player, npc, body.Item, body.Qty, w.Reg, bonus)
+		_, sold, err := sim.SellPick(w.Player, npc, body.Item, body.UID, body.Qty, sim.ParsePick("", body.Grade), w.Reg, bonus)
 		if err != nil {
 			return refuseErr(err)
 		}
 		if w.PushBuyback != nil {
-			w.PushBuyback(buybackEntry{Item: body.Item, Qty: body.Qty, Price: paid})
+			for _, so := range sold {
+				w.PushBuyback(buybackEntry{Stack: so.Stack, Price: so.Price})
+			}
 		}
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
 			"credits": w.Player.Credits, "inventory": w.Player.Inventory,
@@ -409,6 +465,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		var body struct {
 			NPC  uint32 `json:"npc"`
 			Item string `json:"item"`
+			UID  int64  `json:"uid"` // Phase 29: that instance
 		}
 		if !decodeStrict(req.Data, &body) {
 			return reply(protocol.StatusMalformed, nil)
@@ -423,7 +480,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if npc.Kind != "shop" || w.PopBuyback == nil {
 			return refuse(sim.ReasonNoStock)
 		}
-		e, ok := w.PopBuyback(body.Item)
+		e, ok := w.PopBuyback(body.Item, body.UID)
 		if !ok {
 			return refuse("no_buyback")
 		}
@@ -431,7 +488,8 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			w.PushBuyback(e)
 			return refuse(sim.ReasonInsufficientCredits)
 		}
-		if err := sim.AddItem(w.Player, e.Item, e.Qty, w.Reg); err != nil {
+		// The very stack or instance sold comes back (Phase 29).
+		if err := sim.AddStack(w.Player, e.Stack, w.Reg); err != nil {
 			w.PushBuyback(e)
 			return refuseErr(err)
 		}
@@ -449,6 +507,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			NPC    uint32 `json:"npc"`
 			Recipe string `json:"recipe"`
 			Qty    int    `json:"qty"`
+			// Phase 33: which grades the units spend — "low" (default:
+			// lowest first, keep the good stuff) or "high".
+			Pick string `json:"pick"`
 		}
 		if !decodeStrict(req.Data, &body) {
 			return reply(protocol.StatusMalformed, nil)
@@ -487,24 +548,27 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if body.Qty < 1 || body.Qty > 100 {
 			return refuse(sim.ReasonBadQty)
 		}
-		if err := sim.CraftCheck(w.Player, r, skillLevel(w.Player, r.Skill), w.Reg); err != nil {
+		pick := sim.ParsePick(body.Pick, 0)
+		if err := sim.CraftCheckPick(w.Player, r, skillLevel(w.Player, r.Skill), pick, w.Reg); err != nil {
 			return refuseErr(err)
 		}
 		if w.Craft == nil {
 			return refuse("busy")
 		}
 		// The first unit starts now: its inputs leave the bag with the reply.
-		equipped := make(map[string]string, len(w.Player.Equipped))
+		equipped := make(map[string]store.Stack, len(w.Player.Equipped))
 		for k, v := range w.Player.Equipped {
 			equipped[k] = v
 		}
-		if err := sim.TakeUnit(w.Player, r); err != nil {
+		taken, err := sim.TakeUnitPick(w.Player, r, pick)
+		if err != nil {
 			return refuseErr(err)
 		}
 		duration := craftDuration(w.Reg, w.Player, r)
-		if !w.Craft(r, body.Qty, craftTicks(duration)) {
-			sim.ReturnUnit(w.Player, r, w.Reg)
+		if !w.Craft(r, body.Qty, craftTicks(duration), pick, taken) {
+			sim.ReturnStacks(w.Player, taken, w.Reg)
 			w.Player.Equipped = equipped
+			sim.PruneEquipped(w.Player)
 			return refuse("busy")
 		}
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
@@ -535,7 +599,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		}
 		// Phase 22: no worn tool means the hands (×3, one unit, half XP),
 		// except where the tool is the node's gate (copper's mk2).
-		worn := w.Player.Equipped["tool"]
+		worn := w.Player.Equipped["tool"].Item
 		hand := !toolSatisfies(w.Reg, worn, nd.Tool)
 		if hand && nd.Tool == handRefusedTool {
 			return refuse("no_tool")
@@ -556,6 +620,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if !sim.CanFit(w.Player, w.Reg, nd.Loot) {
 			return refuse(sim.ReasonNoSpace)
 		}
+		if !gatherUnpinned(w.Reg, w.Player, nd.Loot) {
+			return refuse(sim.ReasonPinned) // loop defaults: OVERLOADED yes, PINNED never
+		}
 		if w.Gather == nil {
 			return refuse("busy")
 		}
@@ -564,6 +631,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuse("busy")
 		}
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{"node": body.Node, "duration": duration, "hand": hand}))
+
+	case protocol.OpRepair:
+		return repairCmd(w, req.Data, reply, refuse)
 
 	case protocol.OpUse:
 		var body struct {
@@ -608,32 +678,64 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		var body struct {
 			Structure uint32 `json:"structure"`
 			Item      string `json:"item"`
+			UID       int64  `json:"uid"` // Phase 29: that instance (qty 1)
 			Qty       int    `json:"qty"`
+			// Phase 33: that grade only (0 = lowest grades first); on a
+			// machine, side "in" or "out" names the buffer (put defaults to
+			// in, take to out).
+			Grade int    `json:"grade"`
+			Side  string `json:"side"`
 		}
 		if !decodeStrict(req.Data, &body) {
 			return reply(protocol.StatusMalformed, nil)
+		}
+		if body.UID != 0 && body.Qty == 0 {
+			body.Qty = 1
 		}
 		st, ok := w.findStructure(body.Structure)
 		if !ok || w.ChestMove == nil {
 			return reply(protocol.StatusNotFound, nil)
 		}
-		if !inRangeAt(w, st.Pos, structureAimHeight) {
+		if !inReach(w, st) {
 			return refuse("out_of_range")
 		}
-		if st.Item.Station != "" || st.Item.Site != nil {
+		if (st.Item.Station != "" && st.Item.Machine == nil) || st.Item.Site != nil {
 			return refuse("wrong_station") // a bench, forge, dock or site is no chest
 		}
-		if !st.Mine && !st.Party {
-			return refuse("not_yours")
+		side := ""
+		if st.Item.Machine != nil {
+			// Phase 33: a machine's buffers open like a chest.
+			side = body.Side
+			if side == "" {
+				side = map[bool]string{true: "in", false: "out"}[req.Opcode == protocol.OpChestPut]
+			}
+			if side != "in" && side != "out" {
+				return reply(protocol.StatusMalformed, nil)
+			}
+			if side == "out" && req.Opcode == protocol.OpChestPut {
+				return refuse("wrong_station") // nothing goes into the output buffer by hand
+			}
+		} else if body.Side != "" {
+			return reply(protocol.StatusMalformed, nil)
+		}
+		if !st.Mine && !st.Party && !st.Bag {
+			return refuse("not_yours") // a dropped bag is anyone's (Phase 31)
 		}
 		put := req.Opcode == protocol.OpChestPut
+		if put && st.Bag {
+			return refuse("wrong_station") // nothing goes INTO a dead body's bag
+		}
 		// chest_take with no item and qty 0 is a peek (the panel opening):
 		// the same access checks, no transfer.
-		peek := !put && body.Item == "" && body.Qty == 0
+		peek := !put && body.Item == "" && body.UID == 0 && body.Qty == 0
 		if !peek && (body.Qty < 1 || body.Qty > 1000) {
 			return refuse(sim.ReasonBadQty)
 		}
-		chest, err := w.ChestMove(body.Structure, func(chest *store.Player) error {
+		// Phase 30: a hold takes no more than its vehicle's cargo kg.
+		if st.Hold && put && st.HoldKg+movedKg(w, body.Item, body.UID, body.Qty) > st.Item.Cargo+1e-9 {
+			return refuse(reasonTooHeavy)
+		}
+		chest, err := w.ChestMove(body.Structure, side, func(chest *store.Player) error {
 			if peek {
 				return nil
 			}
@@ -641,26 +743,17 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			if !put {
 				from, to = chest, w.Player
 			}
-			if sim.CountItem(from, body.Item) < body.Qty {
-				return sim.RefusalError{Reason: sim.ReasonNotOwned}
+			// Instances move whole; a refusal never leaves one side moved,
+			// and whatever left the bag entirely is no longer worn. A bank
+			// holds Slots stacks (Phase 31), not the bag's.
+			reg := w.Reg
+			if put && st.Slots > 0 {
+				reg = withSlots(w.Reg, st.Slots)
 			}
-			// Take first: a failed add puts the stack straight back, so a
-			// refusal never leaves one side moved.
-			if err := sim.TakeItem(from, body.Item, body.Qty); err != nil {
-				return err
+			if put && side != "" {
+				reg = withSlots(w.Reg, machineSlots)
 			}
-			if err := sim.AddItem(to, body.Item, body.Qty, w.Reg); err != nil {
-				_ = sim.AddItem(from, body.Item, body.Qty, w.Reg)
-				return err
-			}
-			// Whatever left the bag entirely is no longer worn (TakeUnit's
-			// rule).
-			for slot, held := range w.Player.Equipped {
-				if sim.CountItem(w.Player, held) == 0 {
-					delete(w.Player.Equipped, slot)
-				}
-			}
-			return nil
+			return sim.TransferPick(from, to, body.Item, body.UID, body.Qty, sim.ParsePick("", body.Grade), reg)
 		})
 		if errors.Is(err, errStructureGone) {
 			return reply(protocol.StatusNotFound, nil)
@@ -668,9 +761,13 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if err != nil {
 			return refuseErr(err)
 		}
-		return reply(protocol.StatusOK, encodeJSON(map[string]any{
-			"inventory": w.Player.Inventory, "chest": chest,
-		}))
+		out := map[string]any{"inventory": w.Player.Inventory, "chest": store.Stacks(chest)}
+		if side != "" && w.Machine != nil {
+			if m, err := w.Machine(body.Structure, machineReq{Action: "peek"}); err == nil {
+				out["machine"] = m
+			}
+		}
+		return reply(protocol.StatusOK, encodeJSON(out))
 
 	case protocol.OpPickUp:
 		var body struct {
@@ -682,6 +779,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		st, ok := w.findStructure(body.Structure)
 		if !ok || w.PickUp == nil {
 			return reply(protocol.StatusNotFound, nil)
+		}
+		if st.Hold {
+			return refuse("wrong_station") // a vehicle is not picked up
 		}
 		if !inRangeAt(w, st.Pos, structureAimHeight) {
 			return refuse("out_of_range")
@@ -698,8 +798,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			if !st.Empty {
 				return refuse("not_empty")
 			}
-			scratch := store.Player{Inventory: w.Player.Inventory}
-			if err := sim.AddItem(&scratch, st.Item.ID, 1, w.Reg); err != nil {
+			if err := sim.Fits(w.Player.Inventory, st.Item.ID, 1, w.Reg); err != nil {
 				return refuseErr(err)
 			}
 		}
@@ -716,6 +815,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			Structure uint32 `json:"structure"`
 			Item      string `json:"item"`
 			Qty       int    `json:"qty"`
+			Grade     int    `json:"grade"` // Phase 33: that grade only (0 = lowest first)
 		}
 		if !decodeStrict(req.Data, &body) {
 			return reply(protocol.StatusMalformed, nil)
@@ -733,20 +833,13 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if body.Qty < 0 || body.Qty > 1000 {
 			return refuse(sim.ReasonBadQty)
 		}
-		res, err := w.Deliver(body.Structure, body.Item, body.Qty, func(item string, n int) (int, error) {
-			n = min(n, sim.CountItem(w.Player, item))
+		pick := sim.ParsePick("", body.Grade)
+		res, err := w.Deliver(body.Structure, body.Item, body.Qty, func(item string, n int) ([]store.Stack, error) {
+			n = min(n, sim.CountPick(w.Player, item, pick))
 			if n <= 0 {
-				return 0, sim.RefusalError{Reason: sim.ReasonNotOwned}
+				return nil, sim.RefusalError{Reason: sim.ReasonNotOwned}
 			}
-			if err := sim.TakeItem(w.Player, item, n); err != nil {
-				return 0, err
-			}
-			for slot, held := range w.Player.Equipped {
-				if sim.CountItem(w.Player, held) == 0 {
-					delete(w.Player.Equipped, slot)
-				}
-			}
-			return n, nil
+			return sim.TakeStacksPick(w.Player, item, n, pick)
 		})
 		if errors.Is(err, errStructureGone) {
 			return reply(protocol.StatusNotFound, nil)
@@ -757,6 +850,45 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
 			"bill": res.Bill, "pct": res.Pct, "inventory": w.Player.Inventory,
 		}))
+
+	case protocol.OpDrop:
+		// Phase 29: an instance (uid) or qty of a stackable leaves the bag
+		// and lands on the ground 2 m ahead as loot, carried whole.
+		var body struct {
+			Item  string `json:"item"`
+			UID   int64  `json:"uid"`
+			Qty   int    `json:"qty"`
+			Grade int    `json:"grade"` // Phase 33: that grade only (0 = lowest first)
+		}
+		if !decodeStrict(req.Data, &body) {
+			return reply(protocol.StatusMalformed, nil)
+		}
+		if w.Drop == nil {
+			return refuse("refused")
+		}
+		var taken []store.Stack
+		if body.UID != 0 {
+			st, err := sim.TakeUID(w.Player, body.UID)
+			if err != nil {
+				return refuseErr(err)
+			}
+			taken = []store.Stack{st}
+		} else {
+			var err error
+			if taken, err = sim.TakeStacksPick(w.Player, body.Item, body.Qty, sim.ParsePick("", body.Grade)); err != nil {
+				return refuseErr(err)
+			}
+		}
+		drops := []uint32{}
+		for _, st := range taken {
+			drops = append(drops, w.Drop(st))
+		}
+		return reply(protocol.StatusOK, encodeJSON(map[string]any{
+			"inventory": w.Player.Inventory, "equipped": w.Player.Equipped, "drops": drops,
+		}))
+
+	case protocol.OpMachine:
+		return machineCmd(w, req.Data, reply, refuse, refuseErr)
 
 	case protocol.OpGatherCancel:
 		var body struct{}
@@ -806,4 +938,26 @@ func encodeJSON(v any) []byte {
 		panic("server: cmd result failed to marshal: " + err.Error())
 	}
 	return b
+}
+
+// stockDaily is the stock row's daily cap for item in skin (0 = none).
+func stockDaily(npc defs.NPC, item, skin string) int {
+	for _, st := range npc.Stock {
+		if st.Item == item && st.Skin == skin {
+			return st.Daily
+		}
+	}
+	return 0
+}
+
+// movedKg is what a chest_put of item (or instance uid) × qty from the bag
+// weighs.
+func movedKg(w cmdWorld, item string, uid int64, qty int) float64 {
+	if uid != 0 {
+		if st, ok := sim.FindUID(w.Player, uid); ok {
+			return w.Reg.Items[st.Item].Weight
+		}
+		return 0
+	}
+	return w.Reg.Items[item].Weight * float64(qty)
 }

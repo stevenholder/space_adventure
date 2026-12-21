@@ -15,7 +15,7 @@ import (
 // draining frames up to the hello_ack.
 func joinSeat(t *testing.T, ws *wsClient, name string) uint32 {
 	t.Helper()
-	ws.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase2, Name: name}))
+	ws.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: name}))
 	ha, err := protocol.DecodeHelloAck(ws.nextOf(t, protocol.MsgHelloAck))
 	if err != nil {
 		t.Fatal(err)
@@ -245,7 +245,7 @@ func TestSeatRaceRefusalsPassenger(t *testing.T) {
 			if err := sim.AddItem(p, "weapon.pulse", 1, s.reg); err != nil {
 				t.Fatalf("AddItem: %v", err)
 			}
-			p.Equipped[slotPrimary] = "weapon.pulse"
+			p.Equipped[slotPrimary] = store.Stack{Item: "weapon.pulse", Qty: 1}
 		})
 		return c
 	}

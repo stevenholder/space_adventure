@@ -31,6 +31,8 @@ namespace SpaceAdventure.Game.UI
             ("journal", "journal", Key.J),
             ("party", "party", Key.P),
             ("skills", "skills", Key.K),
+            ("execute", "execute / give up (hold)", Key.G), // Phase 31
+            ("gunsmith", "gunsmith", Key.N), // Phase 32
             ("hotbar1", "hotbar 1", Key.Key1),
             ("hotbar2", "hotbar 2", Key.Key2),
             ("hotbar3", "hotbar 3", Key.Key3),

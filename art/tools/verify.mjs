@@ -57,6 +57,7 @@ const BUDGETS = [
   [/^ship\./, 15000],
   [/^vehicle\./, 15000],
   [/^weapon\./, 3000],
+  [/^att\./, 300],      // weapon attachments (Phase 32, tools/gen_weapon.py)
   [/^tool\./, 1000],
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\./, 1500],
@@ -92,53 +93,73 @@ const CLIP_CONTRACTS = {
   animated: ["idle", "walk", "sprint", "die",
     "idle_armed", "walk_armed", "sprint_armed",
     "sit", "sit_drive", "sit_armed",
-    "fp_idle", "fp_walk", "fp_sprint", "fp_ads", "fp_lower", "fp_unarmed", "fp_fire", "fp_reload"],
+    "fp_idle", "fp_walk", "fp_sprint", "fp_ads", "fp_lower", "fp_unarmed", "fp_fire", "fp_reload",
+    // Phase 31 downed (arms pass 4): prone breathing, the army crawl, getting up.
+    "downed_idle", "crawl", "revive"],
   // A pack creature on its own skeleton (mobs/mobs.json). Only idle is
   // guaranteed: a few ship nothing else, and the client falls back
   // sprint -> walk -> idle and fells a body with no die clip itself.
   creature: ["idle"],
 };
 
-// First-person contact holds (human.py solve_hold, Phase 27): the client puts
-// each on its gun's socket (HandIk). The player bodies carry them.
-const HOLDS = ["hold.rifle.r", "hold.rifle.l", "hold.pistol.r", "hold.pistol.l"];
+// First-person contact holds (human.py solve_hold / solve_melee, Phase 27):
+// the client puts each on its weapon's socket (HandIk). The player bodies
+// carry them: guns both hands, one-handers the right, two-handers both.
+const HOLDS = ["hold.rifle.r", "hold.rifle.l", "hold.pistol.r", "hold.pistol.l",
+  "hold.melee.r", "hold.melee2h.r", "hold.melee2h.l"];
+
+// Arm twist bones (tools/bpy/twist.py; client ArmTwist.cs drives them):
+// every humanoid body carries them, and every piece skinned to it (armor,
+// hair) carries the body's exact joint list, in order (a worn piece's
+// skeleton repeats the body's IK by bone index).
+const TWIST = ["lowerarm_twist_01_r", "lowerarm_twist_02_r", "lowerarm_twist_03_r", "upperarm_twist_01_r",
+  "lowerarm_twist_01_l", "lowerarm_twist_02_l", "lowerarm_twist_03_l", "upperarm_twist_01_l"];
+const bodyJoints = {};   // body id -> its glb's joint names, in order
+function jointNames(json) {
+  const skin = (json.skins ?? [])[0];
+  return skin ? skin.joints.map((i) => json.nodes[i].name) : null;
+}
+
+// Weapon attachment sockets (Phase 32, tools/gen_weapon.py SOCKETS).
+const SOCKETS = ["socket.optic", "socket.muzzle", "socket.mag"];
+const LONG_SOCKETS = [...SOCKETS, "socket.under"];
 
 const NODE_CONTRACTS = {
   // The MakeHuman body (tools/bpy/human.py): game-engine bone names, both
   // hand mounts (grip in the right, barrel toward the left).
   "char.player": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...HOLDS],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST, ...HOLDS],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
   },
   "npc.shopkeeper": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03"],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
   },
   "char.player.f": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...HOLDS],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST, ...HOLDS],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
   },
   // Quaternius UBC bodies (human.py variants char.ubc, char.ubc.f): same rig names after their import.
   "char.ubc.f": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...HOLDS],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST, ...HOLDS],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
   },
   "char.ubc": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...HOLDS],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST, ...HOLDS],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
   },
   "npc.dispatcher": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03"],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
@@ -147,25 +168,34 @@ const NODE_CONTRACTS = {
   // health-bar and animation code walks these names and does not care which
   // archetype it is looking at.
   "npc.grunt": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03"],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
   },
   "npc.gunner": {
-    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03"],
+    nodes: ["eye", "head", "arms", "chest", "torso", "legs", "hand.r", "hand.l", "upperarm_r", "lowerarm_r", "hand_r", "spine_03", ...TWIST],
     eyeHeadSiblings: true,
     legsCut: true,
     chestCut: true,
   },
   "ship.v1": { nodes: ["seat.pilot", "seat.passenger.0", "seat.passenger.1"] },
   "vehicle.rover.v1": { nodes: ["seat.driver", "seat.passenger.0"] },
-  "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front"] },
-  "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front"] },
-  "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front"] },
-  "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front"] },
-  "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front"] },
-  "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front"] },
+  // Phase 32: every gun carries its attachment sockets (long guns an under
+  // rail too); the client parents att.* on them by name.
+  "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...SOCKETS] },
+  "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  // Attachments (Phase 32): optics carry their sight line, muzzle devices
+  // their new tip, the laser its emitter.
+  "att.optic.reflex": { nodes: ["sight", "front"] },
+  "att.optic.scope4": { nodes: ["sight", "front"] },
+  "att.muzzle.suppressor": { nodes: ["muzzle"] },
+  "att.muzzle.comp": { nodes: ["muzzle"] },
+  "att.under.laser": { nodes: ["beam"] },
   // Phase 12 hand tools ride the weapon mount path: the client lines `grip`
   // up with hand.r and the channel effect starts at `muzzle`.
   // Hand weapons: `grip` in the fist, `muzzle` the tip (the client aims the
@@ -227,6 +257,34 @@ function countTriangles(object) {
 function findByName(root, name) {
   const out = [];
   root.traverse((o) => { if (o.name === name) out.push(o); });
+  return out;
+}
+
+// The client's CharacterAnim.OneShot: these play once and hold; every other clip loops.
+const oneShot = (name) => name === "die" || name === "revive" || /^(fp_fire|fp_reload|hit|attack|fp_attack)/.test(name);
+
+function clipMotionProblems(animations) {
+  const out = [];
+  for (const clip of animations) {
+    const loop = !oneShot(clip.name);
+    for (const t of clip.tracks) {
+      const v = t.values, w = t.getValueSize(), n = v.length / w;
+      if (n < 2) continue;
+      const quat = t.name.endsWith(".quaternion");
+      if (!loop) continue;
+      const first = Array.from(v.slice(0, w)), last = Array.from(v.slice((n - 1) * w));
+      const off = quat
+        ? 1 - Math.abs(first.reduce((s, x, j) => s + x * last[j], 0))
+        : Math.max(...first.map((x, j) => Math.abs(x - last[j])));
+      if (off > (quat ? 1e-5 : 1e-3)) out.push(`loop "${clip.name}" ends off its start on ${t.name}`);
+      if (t.name.startsWith("Root.") && !t.name.endsWith(".scale")) {
+        for (let i = 1; i < n; i++) {
+          const moved = Array.from(v.slice(i * w, (i + 1) * w)).some((x, j) => Math.abs(x - first[j]) > 1e-4);
+          if (moved) { out.push(`loop "${clip.name}" moves Root (${t.name}): the server moves the body`); break; }
+        }
+      }
+    }
+  }
   return out;
 }
 
@@ -352,6 +410,9 @@ if (onlyId && selected.length === 0) {
   process.exit(1);
 }
 
+for (const a of manifest.assets)
+  if (/^(char|npc)\./.test(a.id) && a.file && NODE_CONTRACTS[a.id])
+    bodyJoints[a.id] = jointNames((await loadGlb(a.file)).parser.json);
 for (const asset of selected) {
   const budget = budgetFor(asset.id);
   if (budget === null) {
@@ -408,6 +469,14 @@ for (const asset of selected) {
   for (const [name, set] of trackSets)
     if (set.size !== everyTrack.size)
       problems.push(`clip "${name}" keys ${set.size} of the model's ${everyTrack.size} tracks`);
+
+  // A body's clips (Phase 27: third person is retargeted from the Universal
+  // Animation Library, tools/bpy/ual.py): the client loops every clip but
+  // the one-shots (CharacterAnim.OneShot), so a loop must end where it
+  // starts, and the server moves the body, so a loop must not move Root.
+  // (A quaternion key may change sign: Godot and three.js both interpolate
+  // the short way round, and Blender's exporter writes flipped keys anyway.)
+  if (rig === "animated") problems.push(...clipMotionProblems(gltf.animations ?? []));
 
   problems.push(...textureProblems(asset));
   if (tris !== asset.tris)
@@ -520,6 +589,14 @@ for (const asset of selected) {
   // material `hair`, and every skinned vertex on the `head` bone alone
   // (a strand weighted to the neck would tear when the head turns).
   if (asset.id.startsWith("hair.")) problems.push(...hairProblems(gltf));
+
+  // One rig: a worn piece (armor, pack, hair) has its wearer's joints, in
+  // order -- `@body`, or the base build's for an unsuffixed piece.
+  const joints = jointNames(gltf.parser.json);
+  const want = bodyJoints[asset.id.split("@")[1] ?? "npc.gunner"];
+  if (joints && want && /^(armor|pack|hair)\./.test(asset.id) && JSON.stringify(joints) !== JSON.stringify(want))
+    problems.push(`skin joints differ from its wearer's (${joints.length} vs ${want.length}; first difference ` +
+      `${joints.findIndex((n, i) => n !== want[i])}): rebuild it on the current rig`);
 
   rows.push({ id: asset.id, file: asset.file, tris, budget, ok: problems.length === 0 });
   for (const p of problems) failures.push(`${asset.id}: ${p}`);

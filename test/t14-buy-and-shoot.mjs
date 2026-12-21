@@ -15,6 +15,9 @@
  *   - PROTOCOL.md documented an `input` mode byte the code does not have,
  *     misaligning every field for anyone who believed the doc.
  *
+ * Phase 33: the vendor sells starter gear only, so the gun bought and fired
+ * is the sidearm (60 m range, 0.9 deg hip cone) rather than the pulse rifle.
+ *
  * Run: node test/t14-buy-and-shoot.mjs   (needs `make up`)
  */
 import { readFileSync } from 'node:fs'
@@ -24,7 +27,7 @@ function frame(type, body) { const o = u8(2 + body.length); new DataView(o.buffe
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -110,9 +113,13 @@ console.log('shop_list ->', list?.status === 0 ? JSON.stringify(list.body.stock)
 const priceOf = (item) => list?.body?.stock?.find(s => s.item === item)?.price
 ws.send(cmd(++seq, 0x0004, {})); const inv0 = await wait(() => results.find(r => r.op === 4))
 const purse = inv0?.body?.credits ?? 0
-ws.send(cmd(++seq, 0x0002, { npc: npcId, item: 'weapon.pulse', qty: 1 })); const buy = await wait(() => results.find(r => r.op === 2))
+// Phase 33: the quartermaster stocks starter gear only (the pulse rifle is
+// crafted now), so the loop buys and fires the sidearm — the bought gun is
+// still the one that is drawn and hits.
+const GUN = 'weapon.sidearm'
+ws.send(cmd(++seq, 0x0002, { npc: npcId, item: GUN, qty: 1 })); const buy = await wait(() => results.find(r => r.op === 2))
 console.log('shop_buy  ->', buy?.status === 0 ? `OK credits=${buy.body.credits} inv=${JSON.stringify(buy.body.inventory)}` : `REFUSED ${JSON.stringify(buy?.body)}`)
-ws.send(cmd(++seq, 0x0003, { slot: 'primary', item: 'weapon.pulse' })); const eq = await wait(() => results.find(r => r.op === 3))
+ws.send(cmd(++seq, 0x0003, { slot: 'primary', item: GUN })); const eq = await wait(() => results.find(r => r.op === 3))
 console.log('equip     ->', eq?.status === 0 ? JSON.stringify(eq.body.equipped) : `REFUSED ${JSON.stringify(eq?.body)}`)
 
 // --- wear armor: the chest slot rides the wire as a `worn` event (0x000F) ---
@@ -142,7 +149,10 @@ const u2 = norm(me())
 const eye = me().map((x, i) => x + u2[i] * 1.7)
 const tEye = tPos.map((x, i) => x + norm(tPos)[i] * 0.9) // aim mid-body
 const aim = norm(sub(tEye, eye))
-ws.send(input(0, 0, aim, 0, seq++)); await sleep(120)
+// Aim down sights (action bit 0x0008, Phase 28) for the shot: hip fire's
+// cone (sidearm 0.9 deg, 0.39 m at 25 m) is near the 0.45 m target, so an unaimed
+// single shot here would be a coin toss rather than the loop's proof.
+ws.send(input(0, 0, aim, 0x0008, seq++)); await sleep(120)
 
 const before = ents.get(tid).health
 events.length = 0
@@ -158,9 +168,9 @@ console.log(`fire -> shot_fired=${shot} hit=${hits} target health ${before} -> $
 // recorded as a PASS — a test that cannot fail is not a test.
 const checks = [
   ['shop_list returned stock', list?.status === 0 && Array.isArray(list.body.stock) && list.body.stock.length > 0],
-  ['shop_buy granted the rifle', buy?.status === 0 && buy.body.credits === purse - priceOf('weapon.pulse')],
-  ['equip set primary', eq?.status === 0 && eq.body.equipped?.primary === 'weapon.pulse'],
-  ['equip set chest', eqArmor?.status === 0 && eqArmor.body.equipped?.chest === 'armor.suit.scout'],
+  ['shop_buy granted the sidearm', buy?.status === 0 && buy.body.credits === purse - priceOf(GUN)],
+  ['equip set primary', eq?.status === 0 && eq.body.equipped?.primary?.item === GUN],
+  ['equip set chest', eqArmor?.status === 0 && eqArmor.body.equipped?.chest?.item === 'armor.suit.scout'],
   ['worn event announced the chest slot', !!worn],
   ['fire produced a shot_fired event', shot > 0],
   ['the shot hit the target', hits > 0],

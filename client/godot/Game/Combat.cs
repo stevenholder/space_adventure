@@ -124,15 +124,14 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>
-        /// Marks where a shot landed. Payload: u32 shooter | f32 point[3] |
-        /// u16 damage | u16 health_after.
+        /// Marks where a shot landed (HitEvent: shooter, point, damage,
+        /// health_after, Phase 28 flags). Your headshot puffs a little bigger.
         /// </summary>
         public void OnHit(EventMsg ev, uint selfId)
         {
-            if (ev.Data.Length < 20) return;
-            var r = new WireReader(ev.Data);
-            uint shooter = r.ReadU32();
-            Vector3 point = Frame.ToGodot(new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32()));
+            if (!HitEvent.TryParse(ev, out HitEvent hit)) return;
+            uint shooter = hit.Shooter;
+            Vector3 point = Frame.ToGodot(hit.Point);
 
             // Your own hits read white; someone else's read orange, so a
             // crossfire is legible without a damage-number system.
@@ -143,7 +142,7 @@ namespace SpaceAdventure.Game
                 MaterialOverride = Unlit(shooter == selfId ? new Color(1f, 1f, 1f, 0.9f) : new Color(1f, 0.5f, 0.2f, 0.9f)),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Position = point,
-                Scale = Vector3.One * 0.22f,
+                Scale = Vector3.One * (hit.Headshot && shooter == selfId ? 0.3f : 0.22f),
             };
             _parent.AddChild(impact);
             Add(impact, ImpactSeconds, scaleOut: true);

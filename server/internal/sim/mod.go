@@ -22,19 +22,20 @@ func ApplyMod(w defs.Weapon, m *defs.Mod) defs.Weapon {
 	return w
 }
 
-// WeaponWith resolves p's worn primary to its weapon table with the worn
-// mod applied. false when nothing with a weapon table is worn.
+// WeaponWith resolves p's worn primary to its weapon table: FoldWeapon
+// (quality, wear, Phase 32 attachments and ammo) with the Phase 13 worn mod
+// on top. false when nothing with a weapon table is worn.
 func WeaponWith(reg *defs.Registry, p *store.Player) (defs.Weapon, bool) {
 	if p == nil || reg == nil {
 		return defs.Weapon{}, false
 	}
-	item, ok := reg.Items[p.Equipped["primary"]]
-	if !ok || item.Weapon == nil {
+	w, ok := FoldWeapon(reg, p.Equipped["primary"])
+	if !ok {
 		return defs.Weapon{}, false
 	}
 	var m *defs.Mod
-	if md, ok := reg.Items[p.Equipped["mod"]]; ok {
+	if md, ok := reg.Items[p.Equipped["mod"].Item]; ok {
 		m = md.Mod
 	}
-	return ApplyMod(*item.Weapon, m), true
+	return ApplyMod(w, m), true
 }

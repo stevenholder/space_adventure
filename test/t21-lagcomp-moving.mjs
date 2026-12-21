@@ -52,7 +52,10 @@
  * sat red on main.
  *
  * Run: SA_PORT=18085 node test/t21-lagcomp-moving.mjs   (SA_PORT: the
- * server's port, kind's 18080 by default; the latency proxy takes :18082)
+ * server's port, kind's 18080 by default; the latency proxy takes :18082,
+ * SA_PROXY_PORT moves it). The server's SA_START must seed weapon.pulse=1
+ * (Phase 33: the rifle is crafted, not sold), e.g. SA_GUESTS=1
+ * SA_START="credits=3000,ammo.cell=120,weapon.pulse=1".
  */
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -74,7 +77,11 @@ const dist = (a, b) => Math.hypot(...sub(a, b))
 
 // --- world constants this script reasons about (server/data) ---------------
 const HITBOX_RADIUS = 0.35   // items.json entity_defs, npc capsule radius
-const SPREAD_BASE_DEG = 0.6  // items.json weapon.pulse spread_base: the server's whole cone
+// The shooter stands still AIMING (action bit 0x0008, Phase 28) with shots
+// 520 ms apart, so the bloom has decayed between shots and the server's whole
+// cone is weapon.pulse spread_base 1.2 x spread_ads 0.2 (items.json).
+const SPREAD_BASE_DEG = 1.2 * 0.2
+const ACTION_AIM = 0x0008
 const AIM_MARGIN = 0.1       // m: tick quantisation of the rewind (50 ms × 4 m/s / 2)
 const ONE_WAY_MS = 250       // injected per direction; 500 ms RTT (rewind 5 + 2 ticks, under rewind_max 10)
 const INTERP_DELAY_MS = 100  // GDD "Lag compensation" interp_delay; the client owes this
@@ -90,7 +97,7 @@ function frame(type, body) { const o = u8(2 + body.length); new DataView(o.buffe
 function hello(name, token) {
   const n = enc.encode(name), t = enc.encode(token)
   const b = u8(2 + 4 + n.length + 4 + t.length), dv = new DataView(b.buffer)
-  dv.setUint16(0, 2, true); dv.setUint32(2, n.length, true); b.set(n, 6)
+  dv.setUint16(0, 3, true); dv.setUint32(2, n.length, true); b.set(n, 6)
   dv.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(0x0001, b)
 }
@@ -172,7 +179,8 @@ async function session(name, port, lagMs = 0) {
   // around between shots.
   s.look = null
   s.walking = false
-  s.hold = () => { if (s.look) ws.send(input(0, 0, s.look, 0, s.seq++)) }
+  s.mask = 0 // the standing mask: ACTION_AIM once the shooter is at its stand
+  s.hold = () => { if (s.look) ws.send(input(0, 0, s.look, s.mask, s.seq++)) }
   // The server drops a connection silent for 10 s, and each session stands
   // idle for far longer than that while the other one walks. A stopped
   // session that goes quiet does not error — it freezes, and every position
@@ -182,7 +190,7 @@ async function session(name, port, lagMs = 0) {
   s.lookAt = (p_) => {
     const up = norm(s.me()), d = sub(p_, s.me())
     s.look = norm(sub(d, mul(up, dot(d, up))))
-    ws.send(input(0, 0, s.look, 0, s.seq++))
+    ws.send(input(0, 0, s.look, s.mask, s.seq++))
   }
   // A lagged walker sees itself one trip late and its stop lands one trip
   // later still: it coasts 2·lag·speed past where it let go. Let go early by
@@ -209,34 +217,16 @@ async function session(name, port, lagMs = 0) {
   return s
 }
 
-// armed walks to the quartermaster by spawn, buys the pulse and equips it.
+// armed walks to the quartermaster by spawn (where every earlier version of
+// this run set off from) and equips the pulse. Phase 33 took the rifle out
+// of the shop, so SA_START seeds it (weapon.pulse=1) and it is equipped
+// from the bag — no purchase, so no interact-range retry loop.
 async function armed(s) {
   const npcId = [...s.spawns].find(([, v]) => v.type === 3 && v.def === 'npc.quartermaster')?.[0]
   if (!npcId) throw new Error('no quartermaster in the spawn set')
-  const npcPos = s.ents.get(npcId).pos
-  // interact_dist is 3.0 m and this session's view of its own position is one
-  // one-way delay stale, so a single walk-and-fire can stop just outside. Walk
-  // in, face the shopkeeper, let the look reach the server, and retry.
-  let buy = null
-  for (let attempt = 1; attempt <= 4 && buy?.status !== 0; attempt++) {
-    if (attempt === 1) await s.walkTo(npcPos, 2.0, 200)
-    else {
-      // Settled, so the view is current: step the rest blind, one sprint
-      // tick (0.375 m) per input, rather than walk-and-watch a stale view.
-      const n = Math.max(0, Math.ceil((dist(s.me(), npcPos) - 2.0) / 0.375))
-      for (let i = 0; i < n; i++) {
-        const d = sub(npcPos, s.me()), up = norm(s.me())
-        s.send(input(0, 1, norm(sub(d, mul(up, dot(d, up)))), 0x0001, s.seq++)); await sleep(50)
-      }
-    }
-    s.lookAt(npcPos)
-    await sleep(2 * ONE_WAY_MS + 100)
-    buy = await s.call(0x0002, { npc: npcId, item: 'weapon.pulse', qty: 1 })
-    console.log(`  buy attempt ${attempt}: ${dist(s.me(), npcPos).toFixed(2)} m from the quartermaster -> status ${buy?.status}`)
-  }
-  if (buy?.status !== 0) throw new Error(`buy refused: ${JSON.stringify(buy)}`)
+  await s.walkTo(s.ents.get(npcId).pos, 2.0, 200)
   const eq = await s.call(0x0003, { slot: 'primary', item: 'weapon.pulse' })
-  if (eq?.status !== 0) throw new Error(`equip refused: ${JSON.stringify(eq)}`)
+  if (eq?.status !== 0) throw new Error(`equip refused (does SA_START seed weapon.pulse=1?): ${JSON.stringify(eq)}`)
 }
 
 /**
@@ -372,7 +362,8 @@ const SHOOTER_STAND = campPoint(-26, -14)
 
 // --- setup -----------------------------------------------------------------
 const SA_PORT = Number(process.env.SA_PORT ?? 18080)
-const proxy = spawn('node', [path.join(root, 'test/lib/proxy.mjs'), '18082', '127.0.0.1', String(SA_PORT), String(ONE_WAY_MS)], { stdio: 'ignore' })
+const PROXY_PORT = Number(process.env.SA_PROXY_PORT ?? 18082) // SA_PROXY_PORT: a bare run's own free port
+const proxy = spawn('node', [path.join(root, 'test/lib/proxy.mjs'), String(PROXY_PORT), '127.0.0.1', String(SA_PORT), String(ONE_WAY_MS)], { stdio: 'ignore' })
 process.on('exit', () => proxy.kill()) // the ceiling exits too; an orphan holds :18082 with ITS delay
 await sleep(400)
 // A proxy left by a killed run still listens on :18082 with whatever delay
@@ -383,7 +374,7 @@ const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.me
 const camp = route.waypoints[route.waypoints.length - 1]
 const wp12 = route.waypoints[12] // the last waypoint outside the gate
 
-const shooter = await session('lagshooter', 18082, ONE_WAY_MS)
+const shooter = await session('lagshooter', PROXY_PORT, ONE_WAY_MS)
 const bait = await session('lagbait', SA_PORT)
 console.log(`${stamp()} shooter id=${shooter.myId} (RTT ${2 * ONE_WAY_MS} ms), bait id=${bait.myId} (direct)`)
 await armed(shooter)
@@ -397,6 +388,11 @@ console.log(`${stamp()} shooter armed with the pulse rifle`)
 await Promise.all([walkRoute(bait, route, 34), walkRoute(shooter, route, 34)])
 await shooter.walkTo(SHOOTER_STAND, 1.0, 200)
 console.log(`${stamp()} shooter at its stand, ${dist(shooter.me(), SHOOTER_STAND).toFixed(1)} m off`)
+// Aim down sights from here on: every keep-alive carries the aim bit, so the
+// input in effect at each shot is an aimed one (the cone SPREAD_BASE_DEG
+// assumes).
+shooter.mask = ACTION_AIM
+shooter.hold()
 
 const gruntIds = [...bait.spawns].filter(([, v]) => v.type === 3 && v.def === 'npc.grunt').map(([k]) => k)
   .filter(id => bait.ents.get(id) && dist(bait.ents.get(id).pos, camp) < 30)

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"space-adventure/server/internal/ai"
-	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
@@ -20,13 +19,16 @@ func TestNPCProjectileHitsPlayer(t *testing.T) {
 		want  int // health after one 20-damage round
 	}{
 		{"bare", "", 80},
-		{"bulwark suit", "armor.suit.bulwark", 100 - sim.Mitigate(20, 18)},
+		// Phase 30: an energy round at pen 2 is stopped by the class-5 suit
+		// on the torso: 20 × (1 − 0.35) × 0.6³ = 2.8 → 3.
+		{"bulwark suit", "armor.suit.bulwark", 97},
 	} {
 		srv, url := newTestServer(t) // one body per world: a second spawns on the first and would soak the round
 		_, id := joinClient(t, url, "target")
 		cl := published(srv, id)
 		if c.chest != "" {
-			cl.ident.Mutate(func(p *store.Player) { p.Equipped["chest"] = c.chest })
+			cl.ident.Mutate(func(p *store.Player) { p.Equipped["chest"] = store.Stack{Item: c.chest, Qty: 1} })
+			srv.refreshGear(cl) // the cache the hit reads (the sweep would, within 0.5 s)
 		}
 
 		srv.mu.Lock()

@@ -7,68 +7,13 @@
    "name": "Quartermaster Vex",
    "asset": "npc.shopkeeper",
    "kind": "shop",
+   "headshots": true,
    "verb": "Talk",
    "greeting": "shop.quartermaster.greeting",
    "stock": [
     {
-     "item": "weapon.pulse",
-     "price": 890
-    },
-    {
-     "item": "weapon.pulse.dune",
-     "price": 1300
-    },
-    {
      "item": "weapon.sidearm",
      "price": 200
-    },
-    {
-     "item": "weapon.smg",
-     "price": 590
-    },
-    {
-     "item": "weapon.smg.frost",
-     "price": 890
-    },
-    {
-     "item": "weapon.dmr",
-     "price": 1300
-    },
-    {
-     "item": "melee.dagger",
-     "price": 70
-    },
-    {
-     "item": "melee.sword",
-     "price": 140
-    },
-    {
-     "item": "melee.axe",
-     "price": 140
-    },
-    {
-     "item": "melee.greatsword",
-     "price": 590
-    },
-    {
-     "item": "melee.greataxe",
-     "price": 600
-    },
-    {
-     "item": "melee.hammer",
-     "price": 910
-    },
-    {
-     "item": "throw.fire",
-     "price": 20
-    },
-    {
-     "item": "throw.frag",
-     "price": 30
-    },
-    {
-     "item": "throw.acid",
-     "price": 36
     },
     {
      "item": "ammo.cell",
@@ -76,7 +21,7 @@
     },
     {
      "item": "armor.helmet.scout",
-     "price": 90
+     "price": 210
     },
     {
      "item": "armor.suit.scout",
@@ -84,43 +29,19 @@
     },
     {
      "item": "armor.legs.scout",
-     "price": 180
+     "price": 200
     },
     {
      "item": "armor.gloves.scout",
-     "price": 90
+     "price": 120
     },
     {
      "item": "armor.boots.scout",
-     "price": 90
-    },
-    {
-     "item": "armor.helmet.bulwark",
-     "price": 270
-    },
-    {
-     "item": "armor.suit.bulwark",
-     "price": 820
-    },
-    {
-     "item": "armor.legs.bulwark",
-     "price": 530
-    },
-    {
-     "item": "armor.gloves.bulwark",
-     "price": 270
-    },
-    {
-     "item": "armor.boots.bulwark",
-     "price": 270
+     "price": 120
     },
     {
      "item": "pack.scout",
      "price": 170
-    },
-    {
-     "item": "charm.rabbit",
-     "price": 150
     },
     {
      "item": "tool.drill",
@@ -135,13 +56,60 @@
      "price": 30
     },
     {
-     "item": "consumable.potion.heal",
-     "price": 16
+     "item": "mat.ore.iron",
+     "price": 10,
+     "daily": 20
+    },
+    {
+     "item": "mat.scrap",
+     "price": 13,
+     "daily": 20
+    },
+    {
+     "item": "mat.carbon",
+     "price": 8,
+     "daily": 20
+    },
+    {
+     "item": "mat.resin",
+     "price": 8,
+     "daily": 20
+    },
+    {
+     "item": "mat.sulfur",
+     "price": 9,
+     "daily": 20
+    },
+    {
+     "item": "mat.ore.copper",
+     "price": 21,
+     "daily": 20
+    },
+    {
+     "item": "mat.ingot.iron",
+     "price": 21,
+     "daily": 20
+    },
+    {
+     "item": "mat.ingot.copper",
+     "price": 45,
+     "daily": 20
+    },
+    {
+     "item": "mat.steel",
+     "price": 36,
+     "daily": 20
+    },
+    {
+     "item": "mat.polymer",
+     "price": 15,
+     "daily": 20
     }
    ],
    "worn": {
     "feet": "armor.boots.scout"
-   }
+   },
+   "$comment": "Phase 33 (GDD 'The vendor'): starter stock only -- the sidearm, Scout (light) armor, the drill and cutter, cells, medkits -- and grade-1 basic raws and refined, each capped at `daily` units per character per UTC day. Everything else is crafted."
   },
   {
    "$comment": "Phase 10 mission board. Shop-shaped (no move_speed = non-combat), stands at the relay; mission_list/turnin validate against this archetype.",
@@ -149,6 +117,7 @@
    "name": "Dispatcher Oru",
    "asset": "npc.dispatcher",
    "kind": "shop",
+   "headshots": true,
    "verb": "talk",
    "worn": {
     "feet": "armor.boots.scout"
@@ -175,6 +144,7 @@
    "name": "Camp Grunt",
    "asset": "npc.grunt",
    "kind": "melee",
+   "headshots": true,
    "max_health": 60,
    "move_speed": 4.0,
    "aggro_radius": 22.0,
@@ -198,6 +168,7 @@
    "name": "Camp Gunner",
    "asset": "npc.gunner",
    "kind": "ranged",
+   "headshots": true,
    "max_health": 40,
    "move_speed": 3.0,
    "aggro_radius": 30.0,
@@ -216,7 +187,8 @@
     "feet": "armor.boots.scout"
    },
    "melee": "melee.dagger",
-   "melee_damage": 8
+   "melee_damage": 8,
+   "melee_interval": 1.0
   },
   {
    "$comment": "Phase 10 bounty target. Spawned by the bounty scheduler at a solver-eligible POI, never by a zone. Tough enough to want a party, generous enough to be worth one.",
@@ -224,6 +196,7 @@
    "name": "Warlord",
    "asset": "npc.grunt",
    "kind": "ranged",
+   "headshots": true,
    "max_health": 300,
    "move_speed": 4.5,
    "aggro_radius": 40.0,
@@ -232,6 +205,11 @@
    "attack_damage": 14,
    "attack_interval": 1.0,
    "attack_windup": 0.25,
+   "$note": "Loop polish 2: 'ranged' with no projectile_speed fell to the brawler branch, which stretches a held weapon's reach to attack_range -- a 360-degree Maul at 26 m. Now it shoots (projectile_speed, primary) and swings the Maul only up close.",
+   "projectile_speed": 45.0,
+   "primary": "weapon.pulse",
+   "melee_damage": 20,
+   "melee_interval": 1.3,
    "turn_rate": 360.0,
    "loot": "loot.warlord",
    "worn": {
@@ -248,6 +226,7 @@
    "name": "Recruit Tam",
    "asset": "char.player",
    "kind": "shop",
+   "headshots": true,
    "verb": "talk",
    "worn": {
     "chest": "armor.suit.scout",
@@ -264,6 +243,7 @@
    "name": "Veteran Kade",
    "asset": "char.ubc",
    "kind": "shop",
+   "headshots": true,
    "verb": "talk",
    "worn": {
     "chest": "armor.suit.bulwark",
@@ -272,6 +252,42 @@
     "feet": "armor.boots.bulwark"
    },
    "primary": "weapon.dmr"
+  },
+  {
+   "$comment": "Phase 31 bank terminal (GDD 'Safe storage'): shop-shaped like the workbench (no move_speed, no health, no stock). chest_put / chest_take with its entity id open the CHARACTER's bank: 60 slots, no weight limit, never dropped on death. One at spawn, one at the relay.",
+   "id": "npc.bank",
+   "name": "Bank Terminal",
+   "asset": "prop.chest",
+   "kind": "bank",
+   "verb": "Open"
+  },
+  {
+   "$comment": "Phase 31 guard (GDD 'Guards'): stationed in the safe zones. `guard: true` = its brain only ever targets a player flagged AGGRESSOR (they hurt another player, or a guard, in the last 60 s) who stands INSIDE the safe zone; everyone else walks past it. Strong on purpose: a safe zone should be a bad place to start a fight. No loot.",
+   "id": "npc.guard",
+   "name": "Colony Guard",
+   "asset": "char.player",
+   "kind": "ranged",
+   "guard": true,
+   "headshots": true,
+   "max_health": 400,
+   "move_speed": 4.0,
+   "aggro_radius": 55.0,
+   "leash_radius": 60.0,
+   "attack_range": 45.0,
+   "attack_damage": 22,
+   "attack_interval": 0.8,
+   "attack_windup": 0.2,
+   "projectile_speed": 90.0,
+   "turn_rate": 360.0,
+   "loot": "",
+   "primary": "weapon.dmr",
+   "worn": {
+    "head": "armor.helmet.bulwark",
+    "chest": "armor.suit.bulwark",
+    "legs": "armor.legs.bulwark",
+    "hands": "armor.gloves.bulwark",
+    "feet": "armor.boots.bulwark"
+   }
   }
  ]
 }

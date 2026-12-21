@@ -26,6 +26,7 @@ import (
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
@@ -212,11 +213,12 @@ func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				status = "not_active"
 				return
 			}
-			if countItem(p, m.Item) < m.Count {
+			if sim.CountItem(p, m.Item) < m.Count {
 				status = "not_enough"
 				return
 			}
-			removeItem(p, m.Item, m.Count)
+			// Instances of a unique item go whole, unworn first (Phase 29).
+			_ = sim.TakeItem(p, m.Item, m.Count)
 			st.Active = false
 			st.Count = 0
 			st.Done++
@@ -291,35 +293,6 @@ func snapshotMissions(p *store.Player) map[string]*store.MissionState {
 		out[k] = &cp
 	}
 	return out
-}
-
-func countItem(p *store.Player, item string) int {
-	n := 0
-	for _, s := range p.Inventory {
-		if s.Item == item {
-			n += s.Qty
-		}
-	}
-	return n
-}
-
-func removeItem(p *store.Player, item string, n int) {
-	kept := p.Inventory[:0]
-	for _, s := range p.Inventory {
-		if s.Item == item && n > 0 {
-			take := s.Qty
-			if take > n {
-				take = n
-			}
-			s.Qty -= take
-			n -= take
-			if s.Qty == 0 {
-				continue
-			}
-		}
-		kept = append(kept, s)
-	}
-	p.Inventory = kept
 }
 
 // ---- progress: kills --------------------------------------------------------
@@ -437,7 +410,7 @@ func (s *Server) scoutSweep() {
 			if dot > 1 {
 				dot = 1
 			}
-			if math.Acos(dot)*terrain.PlanetRadius <= scoutDiscoveryMeters {
+			if math.Acos(dot)*s.reg.Planet.Radius <= s.discoveryMeters(c) {
 				hits = append(hits, hit{append([]*client{}, s.partyMembers(c)...), id})
 			}
 		}

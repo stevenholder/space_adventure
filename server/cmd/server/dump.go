@@ -57,6 +57,7 @@ type scriptInput struct {
 	Look       [3]float64 `json:"look"`
 	ActionMask uint16     `json:"action_mask"`
 	SprintMult float64    `json:"sprint_mult"`
+	Load       uint8      `json:"load"` // Phase 30 encumbrance
 }
 
 type dumpLine struct {
@@ -165,6 +166,7 @@ func runDump(args []string) error {
 				Look:       sim.Vec(l.Input.Look),
 				ActionMask: l.Input.ActionMask,
 				SprintMult: l.Input.SprintMult,
+				Load:       l.Input.Load,
 			}
 			// Mirror the server's join: the first step's prevLook is the
 			// spawn (or script) facing.

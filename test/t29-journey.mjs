@@ -5,8 +5,9 @@
  * The other tests each prove one layer. This one plays a session the way a
  * player would, in order, in a single connection:
  *
- *   join fresh -> shop with the quartermaster (list, buy rifle + ammo,
- *   equip, reload) -> board the rover, DRIVE out along the first legs of
+ *   join fresh -> shop with the quartermaster (list, buy a sidearm + ammo;
+ *   Phase 33 took the rifle off the shelf, so SA_START seeds it; equip it,
+ *   reload) -> board the rover, DRIVE out along the first legs of
  *   the solved camp route with waypoint steering, then drive back and
  *   park where it stood -> disembark clean -> walk the route into the
  *   camp -> pick a hostile and fight it to the death (ours or its) ->
@@ -28,7 +29,10 @@
  * a legitimate outcome — respawn ends the fight, and the checks care that
  * damage flowed both ways, not that we won.
  *
- * Run: node test/t29-journey.mjs   (needs `make up`)
+ * Run: node test/t29-journey.mjs   (needs a server whose SA_START includes
+ *   weapon.pulse=1, e.g. SA_GUESTS=1
+ *   SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_SERVER_URL
+ *   points it elsewhere than kind)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { downhillTangent, loadField, sampleRadius, slopeDeg } from './lib/field.mjs'
@@ -39,7 +43,7 @@ const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).set
 function hello (n_, tk) {
   const n = enc.encode(n_), t = enc.encode(tk)
   const b = u8(2 + 4 + n.length + 4 + t.length), d = new DataView(b.buffer)
-  d.setUint16(0, 2, true); d.setUint32(2, n.length, true); b.set(n, 6)
+  d.setUint16(0, 3, true); d.setUint32(2, n.length, true); b.set(n, 6)
   d.setUint32(6 + n.length, t.length, true); b.set(t, 10 + n.length)
   return frame(1, b)
 }
@@ -182,12 +186,15 @@ check('shop_list returned stock', list?.status === 0 && list.body.stock?.length 
 // with SA_START): read them, never hard-code them.
 const priceOf = (item) => list?.body?.stock?.find((s) => s.item === item)?.price
 const purse = (await sendCmd(0x0004, {}))?.body?.credits ?? 0
-const buyGun = await sendCmd(0x0002, { npc: shopId, item: 'weapon.pulse', qty: 1 })
-check(`bought the rifle (${purse} -> ${purse - priceOf('weapon.pulse')})`, buyGun?.status === 0 && buyGun.body.credits === purse - priceOf('weapon.pulse'), `credits ${buyGun?.body?.credits}`)
+// Phase 33: the vendor stocks starter gear only. The shop act buys the
+// sidearm (the gun it does sell) and a cell; the rifle the fight needs is
+// seeded by SA_START (weapon.pulse=1) and equipped from the bag.
+const buyGun = await sendCmd(0x0002, { npc: shopId, item: 'weapon.sidearm', qty: 1 })
+check(`bought the sidearm (${purse} -> ${purse - priceOf('weapon.sidearm')})`, buyGun?.status === 0 && buyGun.body.credits === purse - priceOf('weapon.sidearm'), `credits ${buyGun?.body?.credits}`)
 const buyAmmo = await sendCmd(0x0002, { npc: shopId, item: 'ammo.cell', qty: 1 })
-check(`bought a cell (-${priceOf('ammo.cell')})`, buyAmmo?.status === 0 && buyAmmo.body.credits === purse - priceOf('weapon.pulse') - priceOf('ammo.cell'), `credits ${buyAmmo?.body?.credits}`)
+check(`bought a cell (-${priceOf('ammo.cell')})`, buyAmmo?.status === 0 && buyAmmo.body.credits === purse - priceOf('weapon.sidearm') - priceOf('ammo.cell'), `credits ${buyAmmo?.body?.credits}`)
 const eq = await sendCmd(0x0003, { slot: 'primary', item: 'weapon.pulse' })
-check('equipped the rifle', eq?.status === 0 && eq.body.equipped?.primary === 'weapon.pulse')
+check('equipped the rifle', eq?.status === 0 && eq.body.equipped?.primary?.item === 'weapon.pulse')
 const rl = await sendCmd(0x0005, {})
 check('reload accepted', rl?.status === 0, `magazine ${rl?.body?.magazine}/${rl?.body?.reserve}`)
 
@@ -348,7 +355,7 @@ while (Date.now() - fightT0 < 45000) {
   const tUp = norm(t.pos)
   const tEye = t.pos.map((x, i) => x + tUp[i] * 0.9)
   const aim = norm(sub(tEye, eye))
-  ws.send(input(0, 0, aim, 0, seq++))
+  ws.send(input(0, 0, aim, 0x0008, seq++)) // aimed (Phase 28): hip bloom would make this a spread test
   ws.send(fire(seq - 1, aim))
   await sleep(200) // fire_interval is 150 ms; 200 keeps every shot legal
 }

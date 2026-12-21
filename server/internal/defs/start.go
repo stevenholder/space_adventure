@@ -10,12 +10,12 @@ import (
 // spec, "credits=N,item=qty,...": a dev fleet's way back to a funded
 // guest now that a new character starts with nothing (Phase 22). Every
 // pair is checked before anything changes; credits left out stays 0.
+// Phase 33: "item@G=qty" seeds a graded item at grade G (1–5), and a pair
+// must fit the bag as it lands — a stackable is one stack (qty <=
+// stack_max per id and grade), a unique item qty instances (<= the slots).
 func ApplyStartOverride(reg *Registry, spec string) error {
 	var credits int64
-	var items []struct {
-		Item string `json:"item"`
-		Qty  int    `json:"qty"`
-	}
+	var items []StartItem
 	for _, pair := range strings.Split(spec, ",") {
 		pair = strings.TrimSpace(pair)
 		if pair == "" {
@@ -31,17 +31,29 @@ func ApplyStartOverride(reg *Registry, spec string) error {
 			credits = n
 			continue
 		}
+		grade := 0
+		if id, g, ok := strings.Cut(k, "@"); ok {
+			gn, err := strconv.Atoi(g)
+			if err != nil || gn < 1 || gn > MaxGrade {
+				return fmt.Errorf("start override: %q: grade must be 1-%d", pair, MaxGrade)
+			}
+			k, grade = id, gn
+		}
 		it, known := reg.Items[k]
 		if !known {
 			return fmt.Errorf("start override: item %q unknown", k)
 		}
-		if n < 1 || n > int64(max(it.StackMax, 1)*max(reg.InvSlots, 1)) {
-			return fmt.Errorf("start override: %s=%d does not fit a bag", k, n)
+		if grade > 0 && !it.Graded() {
+			return fmt.Errorf("start override: %s has no grade", k)
 		}
-		items = append(items, struct {
-			Item string `json:"item"`
-			Qty  int    `json:"qty"`
-		}{k, int(n)})
+		limit := max(it.StackMax, 1)
+		if it.Unique {
+			limit = max(reg.InvSlots, 1)
+		}
+		if n < 1 || n > int64(limit) {
+			return fmt.Errorf("start override: %s=%d does not fit a bag (at most %d)", k, n, limit)
+		}
+		items = append(items, StartItem{Item: k, Qty: int(n), Grade: grade})
 	}
 	reg.StartCredits, reg.StartItems = credits, items
 	return nil

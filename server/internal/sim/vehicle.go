@@ -71,6 +71,9 @@ type VehicleState struct {
 	// item this is (Phase 24: owning the item IS owning the rover, the
 	// ship's rule). The Phase 4 world rover keeps "".
 	Owner string
+	// OwnerName is the owner's display name, for the spawn row ("" for the
+	// public rover).
+	OwnerName string
 }
 
 // NewVehicleState builds the rover's state, parked.

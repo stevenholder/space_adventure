@@ -1,0 +1,36 @@
+# Stage 3e cont. (scale 1): take the 5 smelted ingots from the output chest, steel + plates, plating, Scout Boots, wear them
+note stage 3e: collect + craft armor (2)
+goto mine:structure.smelter 2.4
+mopen
+close
+closeto linkout 1.8
+open linkout
+shot s8b_01_outchest
+takeall
+close
+state
+goto npc.forge 2.4
+e
+craft recipe.mat.steel 2
+waitchannel 30
+craft recipe.mat.plate.steel 2
+waitchannel 30
+close
+goto mine:structure.bench 2.4
+e
+craft recipe.comp.plating 1
+waitchannel 30
+craft recipe.armor.boots.scout 1
+waitchannel 30
+shot s8b_02_boots_made
+close
+state
+equip armor.boots.scout
+wait 1.5
+state
+shot s8b_03_worn
+panel sheet
+wait 1
+shot s8b_04_sheet
+close
+quit

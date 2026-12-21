@@ -30,8 +30,10 @@ export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3 }
 // Must track the server: it closes 1002 on any other client_ver
 // (docs/PROTOCOL.md "Versioning"). The harness still sends a token-less hello
 // on purpose — that is the backward-compatible path, and it stays tested.
-export const PROTOCOL_VERSION = 2
-export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002 }
+export const PROTOCOL_VERSION = 3
+// AIM (Phase 28): aiming down sights — on foot half walk speed, sprint
+// ignored, and the shot cone x the weapon's spread_ads.
+export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008 }
 
 // ---------------------------------------------------------------- encode
 export function encodeHello(clientVer, name) {
@@ -163,7 +165,7 @@ export function decodeSpawn(p) {
 }
 
 // event (0x0007): u32 entity_id | u16 event_id | u32 data_len | bytes data.
-export const EVENT = { EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013 }
+export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016 }
 export function decodeEvent(p) {
   if (p.length < 10) throw new Error(`event: bad size ${p.length}`)
   const entityId = p.readUInt32LE(0)
@@ -171,13 +173,85 @@ export function decodeEvent(p) {
   const dataLen = p.readUInt32LE(6)
   return { entityId, eventId, data: p.slice(10, 10 + dataLen) }
 }
+// A `shot fired` event's data: f32 origin[3] | f32 dir[3] | f32 dist — the
+// ray the SERVER resolved (rewound eye, post-spread direction).
+export function decodeShotFired(data) {
+  const b = Buffer.from(data.buffer ?? data, data.byteOffset ?? 0, data.length)
+  const f = (i) => b.readFloatLE(i * 4)
+  return { origin: [f(0), f(1), f(2)], dir: [f(3), f(4), f(5)], dist: f(6) }
+}
+
+// A `hit` event's data: u32 shooter | f32 point[3] | u16 damage |
+// u16 health_after | u8 flags (Phase 28; bit 0 headshot). Phase 30: every
+// hit carries flags; bit 1 armored, bit 2 stopped, bits 4-6 the zone
+// (HIT_ZONES). A 20-byte form still reads as flags 0.
+// Phase 31 `downed` event: u16 bleed_left | u16 bleed_max | u32 actor |
+// u8 channel | u16 channel_ticks (ticks, 20 Hz). 0/0 = no longer downed.
+export const CHANNEL = { NONE: 0, REVIVE: 1, EXECUTE: 2 }
+export function decodeDowned(data) {
+  const b = Buffer.from(data)
+  return { left: b.readUInt16LE(0), max: b.readUInt16LE(2), actor: b.readUInt32LE(4), channel: b.readUInt8(8), channelTicks: b.readUInt16LE(9) }
+}
+// Snapshot entity flags (PROTOCOL "flags bits"); Phase 31 adds downed.
+export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08, SPACE: 0x10, DOWNED: 0x20 }
+
+export const HIT_FLAG = { HEADSHOT: 0x01, ARMORED: 0x02, STOPPED: 0x04 }
+export const HIT_ZONES = ['', 'head', 'torso', 'arms', 'legs', 'spread']
+export function decodeHit(data) {
+  const b = Buffer.from(data.buffer ?? data, data.byteOffset ?? 0, data.length)
+  if (b.length < 20) throw new Error(`hit: bad size ${b.length}`)
+  const flags = b.length > 20 ? b.readUInt8(20) : 0
+  return {
+    shooter: b.readUInt32LE(0),
+    point: [b.readFloatLE(4), b.readFloatLE(8), b.readFloatLE(12)],
+    damage: b.readUInt16LE(16),
+    healthAfter: b.readUInt16LE(18),
+    flags,
+    headshot: (flags & HIT_FLAG.HEADSHOT) !== 0,
+    armored: (flags & HIT_FLAG.ARMORED) !== 0,
+    stopped: (flags & HIT_FLAG.STOPPED) !== 0,
+    zone: HIT_ZONES[(flags >> 4) & 7] ?? '',
+  }
+}
+
 // A `worn` event's data is `slot=item` (item empty when the slot cleared);
 // slot `hair` since Phase 17, `skin` and `suit` since Phase 21.
+// Phase 29: a skinned item is `slot=item NUL skin`; `item` stays the def id
+// and `skin` is '' when there is none.
 export function decodeWorn(data) {
   const s = Buffer.isBuffer(data) ? data.toString('utf8') : String(data)
   const i = s.indexOf('=')
-  return i < 0 ? { slot: s, item: '' } : { slot: s.slice(0, i), item: s.slice(i + 1) }
+  if (i < 0) return { slot: s, item: '', skin: '' }
+  return { slot: s.slice(0, i), ...decodeLook(s.slice(i + 1)) }
 }
+
+// An `equipped` event's data (and a `worn` item) is a LOOK (Phase 29): the
+// item id, or `item NUL skin` when the instance wears a skin. Phase 32: a
+// gun with attachments fitted adds 0x01 + the attachment ids, comma-joined
+// in slot order (optic, muzzle, underbarrel, magazine): `mods`.
+export function decodeLook(data) {
+  let s = Buffer.isBuffer(data) ? data.toString('utf8') : String(data)
+  let mods = []
+  const t = s.indexOf('\x01')
+  if (t >= 0) { mods = s.slice(t + 1).split(',').filter(Boolean); s = s.slice(0, t) }
+  const i = s.indexOf('\0')
+  return i < 0 ? { item: s, skin: '', mods } : { item: s.slice(0, i), skin: s.slice(i + 1), mods }
+}
+
+// Phase 29 item instances: an inventory / chest / equipped entry is a stack
+// `{item, qty}` or an instance `{item, qty: 1, uid, quality, dur, dur_max,
+// maker, skin, mods}` (every field present; a weapon also carries `uses`, its
+// shots/swings toward the next durability point, when non-zero — loop
+// defaults 2026-12-20). The instances of `item` in a bag.
+export const instancesOf = (inv, item) => (inv ?? []).filter(s => s.uid && (item == null || s.item === item))
+// The instance fields that must survive every move, as one comparable string
+// (`uses` is left out: firing changes it).
+export const instanceKey = s => s ? JSON.stringify([s.uid, s.item, s.quality, s.dur, s.dur_max, s.maker, s.skin]) : 'none'
+// Phase 32: a weapon's fitted attachments ride inside it (`mods`, each a
+// whole instance + `slot`) with its `ammo` choice; this key covers them too.
+export const kitKey = s => s ? JSON.stringify([instanceKey(s), s.ammo ?? '', (s.mods ?? []).map(m => [m.slot, instanceKey(m)])]) : 'none'
+// The five quality bands (GDD "Item instances").
+export const qualityTier = q => q <= 20 ? 'Crude' : q <= 40 ? 'Standard' : q <= 60 ? 'Fine' : q <= 80 ? 'Superior' : 'Masterwork'
 
 // A `chat` event's data is `name` NUL `text` (Phase 20); split on the first NUL.
 export function decodeChat(data) {
@@ -209,6 +283,14 @@ export const OP = {
   SHOP_LIST: 0x0001,
   // Phase 23 placeable stations; Phase 24 `deliver` (a site's bill).
   PLACE: 0x0017, CHEST_PUT: 0x0018, CHEST_TAKE: 0x0019, DELIVER: 0x001a, PICK_UP: 0x001b,
+  // Phase 29: shop verbs by name, and `drop` (bag -> loot 2 m ahead).
+  SHOP_BUY: 0x0002, SHOP_SELL: 0x000f, SHOP_BUYBACK: 0x0014, DROP: 0x001c,
+  // Phase 30: `repair` at a bench {uid, station}.
+  REPAIR: 0x001d,
+  // Phase 31: soft death.
+  REVIVE: 0x001e, EXECUTE: 0x001f, GIVE_UP: 0x0020, MACHINE: 0x0021, USE: 0x0013,
+  // Phase 32: fit/strip an attachment {weapon, slot, attach | strip}; the ammo type {weapon, type}.
+  RELOAD: 0x0005, MOD: 0x0022, AMMO: 0x0023,
 }
 
 // A `deliver` cmd_result body (Phase 24): `{bill:[{item,qty}...], pct,

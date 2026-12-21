@@ -30,9 +30,10 @@ them.
 
 ## What's here
 
-- `tNN-*.mjs` harnesses, `t2`–`t37` (t30–t33 were never written). Run as `node test/tNN-*.mjs` against the
-  deployed stack (`make up`, then `make check-server`). No runner, no
-  framework; each exits non-zero on failure. The per-criterion map lives in
+- `tNN-*.mjs` harnesses, `t2`–`t51` (t30–t33 and t39 were never written). Each runs
+  alone as `node test/tNN-*.mjs` against a server (see the table below for
+  what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
+  them all on fresh servers. The per-criterion map lives in
   `docs/QA-STATUS.md` under "Harnesses, for the C43 re-run".
 - `t9-terrain.py` — terrain field audit (walkability, landmarks, craters).
 - Go entry points the harnesses shell out to: `server codec emit|parse`,
@@ -44,3 +45,99 @@ them.
   artifacts held back by `.gitignore`.
 - The latency-injecting WS proxy used for prediction-error measurement lives in
   the harnesses (`lib/proxy.mjs`, driven by `t6`), not in the product.
+
+## Running the sweep
+
+One command runs every harness on fresh servers it starts itself, never on
+the kind cluster's :18080:
+
+    make harness                        # = node test/run-all.mjs
+    node test/run-all.mjs t34 t43       # just those
+    node test/run-all.mjs --list        # the table it runs from
+    node test/run-all.mjs -j 2 --base 18240 --skip t50,t7
+
+`test/run-all.mjs` builds `server/` into a temp dir, gives each lane a block
+of 5 ports from `--base` (default 18240; 4 lanes + 1 dotnet lane =
+18240–18264), and REFUSES to start if the range touches 18080 or anything
+already listens in it. A **bare** test gets a server it starts
+(`SA_GUESTS=1`, the test's `SA_START`, a throwaway SQLite store) and kills by
+PID afterwards; a **self** test starts its own servers from the same binary
+(`SA_SERVER_BIN`, `T4x_PORT`/`T50_PORT` set to the block); an **offline**
+test needs no server. Every port variable is set explicitly (`SA_PORT`,
+`SA_SERVER_URL`, `SA_SITE_URL`, `SA_PROXY_PORT`, `SA_TARGET_PORT`,
+`T44_PORT`…`T50_PORT`). Tests that `dotnet run` client/simdump share one
+build output, so they run one at a time in their own lane. It prints one
+PASS/FAIL line per test (the test's summary line, its PASS/FAIL line count,
+wall time), writes logs and server logs to a temp dir it names, and exits
+non-zero if anything failed. A full run is about 17 min (t50 is ~15 of it).
+To put Postgres under t48–t50, export `T48_DATABASE_URL`, `T49_DATABASE_URL`, `T51_DATABASE_URL`,
+`T50_DATABASE_URL` (one database each) before running them. The sweep
+rewrites evidence in `test/out/`; `git checkout test/out` restores it.
+
+| test | mode | needs (the runner sets it) | typical wall time |
+|---|---|---|---|
+| t2 two-client | bare | std seed | 2 s |
+| t3 authority | bare, dotnet | std seed; URL as argv/`SA_SERVER_URL` | 3 s |
+| t4 despawn | bare | std seed | 12 s |
+| t6 prediction | bare, dotnet | `SA_TARGET_PORT`, `SA_PROXY_PORT` | 21 s |
+| t7 sustain | bare | std seed; `run` argument (10 clients × 60 s) | 71 s |
+| t9 terrain | offline (python3) | committed `test/out/world-seed1337.json` | 7 s |
+| t13 collide parity | offline, dotnet | — | 1 s |
+| t14 buy and shoot | bare | std seed | 22 s |
+| t15 persistence | bare | `SA_START=credits=1000`, a store | 3 s |
+| t16 camp fight | bare | std seed | 3 min |
+| t17 phase 3 QA | bare | std seed | 4 min |
+| t18 authority + lag comp | bare | std seed (`weapon.pulse=1`), `SA_PROXY_PORT` | 100 s |
+| t19 remote fidelity | bare | std seed | 8 s |
+| t20 C# conformance | offline, dotnet | — | 4 s |
+| t21 lag comp moving | bare | std seed, `SA_PROXY_PORT` | 61 s |
+| t22 C# codec | offline, dotnet | — | 3 s |
+| t23 drive conformance | offline, dotnet | — | 3 s |
+| t24 rover | bare | std seed | 28 s |
+| t25 flight conformance | offline, dotnet | — | 1 s |
+| t26 flight | bare | std seed (`ship.v1=1`) | 63 s |
+| t27 pilot latency | bare, dotnet | std seed, `SA_PROXY_PORT` | 28 s |
+| t28 accounts | bare | std seed, a store, `SA_SITE_URL` | 12 s |
+| t28-strict | bare, no `SA_GUESTS` | `SA_STRICT=1`, a store | 10 s |
+| t29 journey | bare | std seed | 92 s |
+| t34 skills loop | bare | std seed (`ship.v1`, `weapon.pulse`), a store | 2.7 min |
+| t35 skill conformance | offline, dotnet | — | 4 s |
+| t36 artisan | bare | std seed | 69 s |
+| t37 use | bare | std seed | 68 s |
+| t38 rock parity | offline, dotnet | — | 1 s |
+| t40 melee | bare | std seed (`melee.sword`, `throw.frag`) | 4 s |
+| t41 wildlife | bare | std seed | 73 s |
+| t42 chat | bare | std seed | 7 s |
+| t43 refinery | bare | NO `SA_START` (the road from nothing); cap ≥ 900 s | 6.5–10 min |
+| t44 structures | self | `T44_PORT` (n, n+1), `SA_SERVER_BIN` | 4.5 min |
+| t45 dock | self | `T45_PORT` (scans n..n+4) | 63 s |
+| t46 gunplay | bare | std seed (`weapon.dmr`) | 99 s |
+| t47 item instances | self (SQLite only) | `T47_PORT` | 38 s |
+| t48 armor | self | `T48_PORT`; `T48_DATABASE_URL` = Postgres | 36 s |
+| t49 PvP / soft death | self | `T49_PORT`; `T49_DATABASE_URL` = Postgres | 2.6 min |
+| t50 production | self | `T50_PORT` (n..n+3); `T50_DATABASE_URL` = Postgres; sets its own `SA_TIME_SCALE=0.02`, `SA_CARRY_KG` | 14.5 min |
+| t51 attachments | self | `T51_PORT` (n); `T51_DATABASE_URL` = Postgres; restarts its own server | 5 min |
+
+"std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
+the same as kind's `deploy/manifests/10-server.yaml`.
+
+## The bare-server seed (Phase 33)
+
+A new character starts with nothing, and since Phase 33 the quartermaster
+sells only starter gear (sidearm, Scout armor, drill, cutter, cells,
+medkits, grade-1 raws/refined on a daily cap). A harness that needs
+anything else gets it from the server's `SA_START` seed, granted when the
+character is created:
+
+- the standard recipe (kind's `deploy/manifests/10-server.yaml` carries it):
+  `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`
+  — t15 wants `credits=1000` instead (its fresh-token check); the DMR is
+  t46's, the cutlass and frags t40's;
+- t43 wants NO `SA_START` at all (the road from nothing);
+- t44, t45, t47, t48, t49, t50 start their own servers with their own seeds
+  (t50: `T50_PORT` pins n..n+3, `T50_DATABASE_URL` runs it on Postgres).
+
+Ports for a bare run: `SA_PORT` / `SA_SERVER_URL` pick the server (t6:
+`SA_TARGET_PORT`);
+`SA_PROXY_PORT` moves the latency proxy of t6, t18, t21 and t27; `T44_PORT`,
+`T45_PORT`, `T47_PORT`, `T48_PORT`, `T49_PORT` pin the self-starting ones.

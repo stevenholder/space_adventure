@@ -32,7 +32,7 @@ func TestReloadWhileTicking(t *testing.T) {
 	ws, id := joinClient(t, url, "reloader")
 	cl := published(srv, id)
 	cl.ident.Mutate(func(p *store.Player) {
-		p.Equipped["primary"] = "weapon.pulse"
+		p.Equipped["primary"] = store.Stack{Item: "weapon.pulse", Qty: 1}
 		_ = sim.AddItem(p, "ammo.cell", 200, srv.reg)
 	})
 	for i := uint16(1); i <= 40; i++ {
