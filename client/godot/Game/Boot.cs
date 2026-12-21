@@ -2452,7 +2452,9 @@ namespace SpaceAdventure.Game
 
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
-            _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt);
+            string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt;
+            if (_wreckProgress.Length > 0) prompt += "   |   " + _wreckProgress;
+            _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : prompt);
 
             double now = Clock.Now;
             string payout = null;
@@ -2769,7 +2771,7 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 12: the gather reply — a duration starts the bar, a refusal explains itself.</summary>
         private void OnGatherResult(CmdResult r)
         {
-            if (!r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; return; }
+            if (!r.Ok) { _interact.Notice = UI.SalvageFeedback.Recovery(UI.Refusals.CodeOf(r.Body), Reason(r.Body)); _noticeUntil = Clock.Now + 2; return; }
             double dur = 0;
             bool hand = false;
             try
@@ -3105,7 +3107,7 @@ namespace SpaceAdventure.Game
                 _interact.Notice = qty > 0 ? $"+{qty} {_character.Defs.ItemName(item)}" : "nothing came out";
                 _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
             }
-            else _interact.Notice = EndWords(reason);
+            else _interact.Notice = UI.SalvageFeedback.Recovery(reason, EndWords(reason));
             _noticeUntil = Clock.Now + 2;
         }
 

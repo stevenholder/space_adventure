@@ -2877,6 +2877,12 @@ Third-person holds, judged with the new camera (in-game `HandIk` anatomy, |roll|
 - Item 5, elbow volume (half-angle helper joint): not started.
 - Two-hander ready, third person: the left wrist sits at radial 40 (limit 15).
 - The Colonist little finger curls under the belly, 21–31 mm off the gun, instead of up the right face.
+## Show confirmed wreck progress and gather recovery actions (#169)
+
+Godot 4.7.2 selftest covers zero, partial, sorted, ready, drill ownership and paid states, plus recovery copy for moving, range, cancellation, full bag, depletion and unknown reasons. In the normal-speed combined starter build based on f3ac120, a fresh local character saw [zero](visual-review/169/wreck.webp), [one confirmed scrap](visual-review/169/partial.webp) and [ready](visual-review/169/ready.webp) at 3.7, 13.6 and 103.0 s. The prompt previously only showed the interaction or last result. The channel UI is unchanged. After crafting the prompt distinguished First Scrap from drill materials. Rejoin retained the equipped drill and mining objective.
+
+These captures include the companion HUD and art changes. Failure wording has state tests only. Check actual interruptions and a packed bag with a player. The initial target assumes the current four scrap plus two three-scrap parts recipe.
+
 ## Loop polish 2 (2026-12-20)
 
 A playtester-who-fixes pass on the first three hours. Stopped part-way through
