@@ -2717,6 +2717,10 @@ Not measured: a run at scale 1. Estimated from the data, spawn to crude drill ta
 - `node test/run-all.mjs --base 18360`, first sweep: 39/40, with t43 red. The road change above fixed it: `t43` alone then passed 28/28.
 - Final sweep, after the bank fix: 39/40. t37 failed once in the 4-lane sweep: the bot was downed during its camp retreat, so the later medkit checks saw "downed". t37 passed 3/3 alone and also passed in the first sweep. The data tests named for this pass all passed: t14 (8), t34 (35), t36 (50), t43 (28), t44 (93), t49 (60) and t50 (206).
 
+## Starter HUD · #168
+
+On f3ac120 plus this change, `dotnet run --project client/simdump -- --selftest` passed, including full-turn wrap, the pad wreck, a second surface position and the zone pole fallback. The Godot client built with zero warnings or errors and Godot 4.7.2 Mono headless `-selftest` passed. A temporary combined fixture with #176 showed separate heading and marker rows with two names competing at the same edge. The closest to centre takes precedence. Repeat discovery timing with a fresh human under #166.
+
 ## Arms pass 4 (2026-12-20)
 
 Four of the five items are done. Item 5 (elbow volume) was not started: it changes the skeleton, so every body, every armor piece and the hair would need a rebuild and a re-check, and there was no time left to verify that.
