@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contested Frontier | Points of interest</title>
+<style>
+body{background:#10131a;color:#e8e2d0;font:16px system-ui;margin:3vw auto;padding:0 3vw;max-width:1680px}header{letter-spacing:.14em;color:#ffae19;font-size:.8rem}h1{margin:.35em 0}nav{display:flex;gap:6px;flex-wrap:wrap;margin:1em 0}button{font:inherit;padding:.55em .85em;background:#2a3140;color:inherit;border:1px solid #445065;border-radius:6px;cursor:pointer}button[aria-pressed=true]{background:#ffae19;color:#10131a}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr));gap:22px}a{color:inherit;text-decoration:none}img{width:100%;display:block;margin-top:.6em;border-radius:6px}button:hover,img:hover{outline:2px solid #ffae19}p{color:#bac2ca}
+</style>
+<header>SUNWARD DIVIDE / CONTESTED FRONTIER</header><h1>Points of interest · V1</h1>
+<p>Use A–E to switch locations and 0 for all five. Select an image to open it at full size.</p>
+<nav><button aria-pressed="true">All five</button><button aria-pressed="false">A · Abandoned homestead</button><button aria-pressed="false">B · Crashed spacecraft</button><button aria-pressed="false">C · Derelict mine</button><button aria-pressed="false">D · Military checkpoint</button><button aria-pressed="false">E · Anomalous geology</button></nav>
+<main><a href="A.webp">A · Abandoned homestead<img alt="Abandoned homestead from the trail" src="A.webp"></a>
+<a href="B.webp">B · Crashed spacecraft<img alt="Crashed spacecraft from the trail" src="B.webp"></a>
+<a href="C.webp">C · Derelict mine<img alt="Derelict mine from the trail" src="C.webp"></a>
+<a href="D.webp">D · Military checkpoint<img alt="Military checkpoint from the trail" src="D.webp"></a>
+<a href="E.webp">E · Anomalous geology<img alt="Anomalous geology from the trail" src="E.webp"></a></main>
+<script>
+const buttons=Array.from(document.querySelectorAll('button'))
+buttons.forEach((b,i)=>b.onclick=()=>{
+ buttons.forEach(x=>x.setAttribute('aria-pressed',x===b))
+ document.querySelectorAll('main a').forEach((a,j)=>a.hidden=i!==0&&i!==j+1)
+})
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ const index='0ABCDE'.indexOf(e.key.toUpperCase())
+ if(index>=0)buttons[index].click()
+})
+</script></html>

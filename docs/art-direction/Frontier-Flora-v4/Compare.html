@@ -1,0 +1,18 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Steppe tree | Contested Frontier</title>
+<style>
+body{max-width:1420px;margin:24px auto;background:#10171c;color:#fff4e4;font:16px system-ui;padding:0 3%}small,a{color:#ffc078}small{letter-spacing:2px}h1{margin:5px 0 15px}nav{display:flex;flex-wrap:wrap;gap:6px}button{border:1px solid #41515b;background:#1b2830;color:inherit;padding:8px 12px;font:inherit;border-radius:6px;cursor:pointer}button[aria-pressed=true],button:hover{background:#ffc078;color:#161c20}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:12px;margin:18px auto}main.single{max-width:min(100%,100vh)}section{position:relative;aspect-ratio:627/418;background:#1a252c;overflow:hidden;border-radius:6px}div{overflow:hidden;position:absolute;aspect-ratio:627/418}img{display:block;width:200%}p{color:#b8cbd4;font-size:14px}
+</style>
+<small>CONT​ESTED FRONTIER / FLORA</small><h1>Steppe tree lifecycle</h1>
+<nav></nav><main></main><p>Each frame uses the colonist’s height as a common scale. Use the arrow keys to step through growth stages. <a href="Comparison.webp">Original board</a></p>
+<script>
+const names=['All stages','Seedling','Sapling','Young adult','Mature','Ancient','Dead / Decaying'],nav=document.querySelector('nav'),main=document.querySelector('main')
+let active=0
+function show(i){active=i;main.className=i?'single':'';main.innerHTML='';[...nav.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+for(let j=0;j<6;j++){if(i&&j+1!==i)continue
+const row=Math.floor(j/2),s=row===2?135/150:1,x=row===2?134:140,y=[364,364,380][row]
+let frame=document.createElement('section')
+frame.innerHTML='<div style="width:'+s*100+'%;left:'+(140-x*s)/627*100+'%;top:'+(364-y*s)/418*100+'%"><img alt="'+names[j+1]+'" src="Comparison.webp" style="transform:translate('+(-50*(j%2))+'%,'+(-100*row/3)+'%)"></div>'
+main.append(frame)}}
+names.forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);nav.append(b)})
+document.onkeydown=e=>{if(e.key==='ArrowRight')show(active%6+1);if(e.key==='ArrowLeft')show(active<=1?6:active-1)}
+show(0)</script></html>

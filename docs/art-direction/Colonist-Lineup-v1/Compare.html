@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sunward Divide | Colonist lineup</title>
+<style>
+body{margin:2vw;background:#0b1522;color:#f4efdd;font:15px system-ui}header,nav,main{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header{justify-content:space-between}small,b{color:#ffae19}small{letter-spacing:.17em}h1{font-size:24px;margin:4px 0}button{font:inherit;color:inherit;background:#18293c;border:1px solid #476078;padding:8px 12px;border-radius:6px;cursor:pointer}button[aria-pressed=true]{color:#0b1522;background:#ffae19}main{align-items:start;justify-content:center}figure{margin:0;width:min(calc(96vw / var(--count) - 6px),max(215px,calc((100vh - 215px)*.46875)))}figure div{aspect-ratio:480/1024;position:relative;overflow:hidden;background:linear-gradient(#aec4fc,#d5dfff 72%,#a9bbeb 77%,#f2d2bb 94%);border-radius:6px}img{height:100%;position:absolute}figcaption{margin-top:6px;text-align:center;font-size:14px}p,footer{color:#adc0d2}footer{margin-top:18px}a{color:#a5dfff;margin-right:16px}@media(max-width:1050px){figure{width:min(23vw,300px)}main:has(figure:nth-child(2):last-child) figure,figure:only-child{width:min(46vw,350px)}}@media(max-width:600px){figure{width:46vw}}
+</style>
+<header><div><small>SUNWARD DIVIDE</small><h1>Civilian undersuit · Character range</h1></div><nav></nav></header>
+<p>Choose two letters to compare builds. Choose another to replace the first. Press Esc to reset.</p><main></main>
+<footer>Original lineups &nbsp; <a href="A-D.webp">A–D</a><a href="E-H.webp">E–H</a></footer>
+<script>
+const ids='ABCDEFGH', names=['Athletic','Tall and lean','Short and sturdy','Broad and heavyset','Short and wiry','Tall and powerful','Slender','Compact and muscular'];
+const stage=document.querySelector('main'), bar=document.querySelector('nav');
+let selected=[];
+function draw(){
+  stage.replaceChildren();
+  const list=selected.length?selected:[...ids];
+  stage.style.setProperty('--count',list.length);
+  for(const key of list){
+    const i=ids.indexOf(key), j=i%4;
+    const bounds=i<4?[0,392,760,1096,1536]:[0,365,780,1080,1536];
+    const start=bounds[j], end=bounds[j+1];
+    const figure=document.createElement('figure');
+    const left=(480-end-start)/2;
+    figure.innerHTML='<div><img alt="'+names[i]+'" src="'+(i<4?'A-D':'E-H')+'.webp" style="left:'+left/4.8+'%;clip-path:inset(0 '+(1536-end)/15.36+'% 0 '+start/15.36+'%)"></div><figcaption><b>'+key+'</b> '+names[i]+'</figcaption>';
+    stage.append(figure);
+  }
+  for(const b of bar.children)b.setAttribute('aria-pressed',String(b.value?selected.includes(b.value):!selected.length))
+}
+function select(k){
+ if(!k)selected=[];
+ else if(selected.includes(k))selected=selected.filter(x=>x!==k);
+ else selected=[...selected.slice(-1),k];
+ draw();
+}
+for(const key of ['',...ids]){
+ const b=document.createElement('button');b.value=key;b.textContent=key||'All eight';b.onclick=()=>select(key);bar.append(b);
+}
+document.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape')select('');else if(/^[a-h]$/i.test(e.key))select(e.key.toUpperCase())};
+draw();
+</script></html>

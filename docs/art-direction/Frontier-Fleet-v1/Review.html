@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sunward Divide • Fleet review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101518;color:#f2ebdf;font:15px system-ui;display:grid;grid-template-columns:260px 1fr}aside{padding:30px 18px;background:#182024;min-height:100vh}small,.labels,b{font: bold 12px monospace;letter-spacing:1.4px;text-transform:uppercase;color:#ffb559}small{display:block;margin:0 10px}h1{font-size:27px;letter-spacing:-1px;margin:5px 10px 25px}button,select,a{font:inherit;color:inherit;cursor:pointer;border:1px solid #39454a;border-radius:6px;background:#1a2226;padding:8px 12px;text-decoration:none}nav button{background:none;text-align:left;width:100%;border:0;padding:10px;font-size:14px}button:hover,a:hover,select:hover{background:#334046}button.active{color:#ffbe68;background:#3d352a}b{margin-right:12px}p{font-size:13px;color:#a4b4ba;margin:22px 10px 8px;line-height:1.6}main{min-width:0;padding:18px 3vw}header,.labels{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h2{font-size:23px;letter-spacing:-.6px;margin:0 auto 0 0}section{margin:20px auto 0;width:min(100%,var(--fit))}.labels{margin-bottom:9px;letter-spacing:1px;text-align:center;display:grid;grid-template-columns:1fr 1fr}.frame{overflow:hidden;border-radius:6px;cursor:zoom-in}img{width:100%;display:block}section.big{width:100%}.big .frame{cursor:zoom-out}footer{color:#a4b4ba;font-size:13px;text-align:center;padding:10px} @media(max-width:900px){body{display:block}aside{min-height:auto;padding:12px}nav{display:flex;overflow:auto}nav button{white-space:nowrap}p{display:none}h1{font-size:20px;margin:4px 10px}h2{width:100%}main{padding:14px}header{font-size:13px}.labels{font-size:10px}}
+</style><aside><small>Sunward Divide</small><h1>Fleet review</h1><nav></nav><p>Contested Frontier · Study 01<br>9 classes &nbsp; / &nbsp; 3 manufacturers<br>27 exteriors &nbsp; / &nbsp; 39 interiors</p><p>Use ← and → to change boards. Click the art to expand it.</p></aside>
+<main><header><h2></h2><select aria-label="Manufacturer"><option>All manufacturers</option><option>Rivet Works</option><option>Lumen Instruments</option><option>Switchback Cooperative</option></select><a download>PNG ↓</a><button aria-label="Previous" onclick="go(-1)">←</button><button aria-label="Next" onclick="go(1)">→</button></header>
+<section><div class=labels></div><div class=frame><img></div><footer></footer></section></main>
+<script>
+const boards=[["01-Buggy","Personal Buggy"],["02-Utility","Utility Rover"],["03-Expedition","Expedition Rover"],["04-Cargo","Cargo Hauler"],["05-Industrial","Industrial Vehicle"],["06-Transport","Armored Transport"],["07-Heavy-Tank","Heavy Tank"],["08-Artillery","Self-Propelled Artillery"],["09-Mobile-Base","Mobile Base"],["10-Crew","Behind the cab"],["11-Decks","Mobile Base decks"]],$=q=>document.querySelector(q),im=$('img'),s=$('section'),filter=$('select')
+let n=0
+boards.forEach(([file,title],i)=>{let btn=document.createElement('button');btn.innerHTML='<b>'+file.slice(0,2)+'</b>'+title;btn.onclick=()=>show(i);$('nav').append(btn)})
+function show(i){
+n=i;let [file,title]=boards[i];$('h2').textContent=title
+document.querySelectorAll('nav button').forEach((btn,k)=>btn.classList.toggle('active',i===k))
+let labels=i===10?['Lower • Workshop','Upper • Living quarters']:i===9?['Expedition • Sleeper','Transport • Passenger bay']:['Exterior','Driver’s view']
+$('.labels').innerHTML=labels.map(x=>'<span>'+x+'</span>').join('')
+im.alt=title+' — '+labels.join(' and ');im.src=$('a').href=file+'.webp';$('a').download=file+'.webp'
+$('footer').textContent=file.slice(0,2)+' / 11    ·    '+(i===2||i===5?'See board 10 for the rear compartment.':i===8?'See board 11 for both decks.':i===9?'Cab views on boards 03 and 06.':i===10?'Cab view on board 09.':'Contested Frontier   /   Daylight')
+}
+function fit(){
+let r=filter.selectedIndex,h=im.naturalHeight,w=im.naturalWidth;if(!w)return
+let cuts=[0,h/3,2*h/3,h];if(n===9)cuts=[0,438,875,h]
+let a=r?cuts[r-1]:0,z=r?cuts[r]:h
+$('.frame').style.aspectRatio=w+'/'+(z-a);im.style.transform='translateY('+(-100*a/h)+'%)'
+s.style.setProperty('--fit','max(460px, calc((100vh - 154px) * '+w/(z-a)+'))')
+}
+im.onload=fit;filter.onchange=fit;$('.frame').onclick=()=>s.classList.toggle('big')
+function go(d){show((n+d+11)%11)}
+onkeydown=e=>{if(e.target===filter)return;if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)}
+show((Number(location.hash.slice(1))||1)-1)
+</script></html>

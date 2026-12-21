@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sunward Divide | Contested Frontier</title>
+<style>
+body{background:#0b1522;color:#f4efdd;margin:0;font:15px system-ui}main{width:min(96vw,1672px,calc((100vh - 155px)*1.777));margin:3vh auto}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}small{color:#ffae19;letter-spacing:.18em;font-weight:bold}h1{font-size:22px;margin:4px 0}button{background:#18293c;color:inherit;border:1px solid #476078;padding:10px 14px;font:inherit;cursor:pointer;border-radius:5px}button[aria-pressed=true]{background:#ffae19;color:#0b1522;border-color:#ffae19}section{display:grid;margin:14px 0}img{width:100%;grid-area:1/1;visibility:hidden}img.active{visibility:visible}footer{color:#adc0d2;font-size:13px}@media(max-width:950px),(max-height:550px){main{width:96vw}button{padding:8px;font-size:13px}}
+</style>
+<main><header><div><small>SUNWARD DIVIDE</small><h1>Contested Frontier</h1></div>
+<nav><button aria-pressed="false">A · Low-poly</button><button aria-pressed="false">B · Mid-poly</button><button aria-pressed="false">D · Hybrid</button><button aria-pressed="false">E · Trail</button><button aria-pressed="true">F · Outpost</button><button aria-pressed="false">G · Valley</button><button aria-pressed="false">C · Realism</button></nav></header>
+<section><img src="A.webp" alt="Contested Frontier A · Low-poly"><img src="B.webp" alt="Contested Frontier B · Mid-poly"><img src="D.webp" alt="Contested Frontier D · Hybrid"><img src="E.webp" alt="Contested Frontier E · Trail"><img class="active" src="F.webp" alt="Contested Frontier F · Outpost"><img src="G.webp" alt="Contested Frontier G · Valley"><img src="C.webp" alt="Contested Frontier C · Realism"></section>
+<footer>Use ← and → to compare in detail order, or press A–G to jump to a view. &nbsp; / &nbsp; First-person concept mockups</footer></main>
+<script>
+const buttons=[...document.querySelectorAll('button')];
+let current=4;
+function show(i){
+ current=(i+buttons.length)%buttons.length;
+ buttons.forEach((b,j)=>{
+   b.setAttribute('aria-pressed',String(current===j));
+   document.images[j].classList.toggle('active',current===j)
+ })
+}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));
+document.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault();show(current+(e.key==='ArrowRight'?1:-1));return
+ }
+ const i='ABDEFGC'.indexOf(e.key.toUpperCase());
+ if(i>=0)show(i)
+}
+</script></html>
