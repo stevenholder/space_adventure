@@ -2705,6 +2705,25 @@ Contact sheets from the final build are in `/tmp/sa-play/storyboard_1.png` … `
 
 Not measured: a run at scale 1. Estimated from the data, spawn to crude drill takes about 2 min at scale 1: 10 hand pulls plus two short crafts, no respawn wait now that a wreck yields 10.
 
+### Follow-up #174 · Starter salvage landmark
+
+On base f3ac120 we compared [the old and new wreck](visual-review/174/wreck.png) with
+the offline renderer in art/tools/render_check.py. Each row shows old/new at
+8 m then old/new at 2.2 m with a 44° vertical FOV. The three view angles
+(60°, 140°, −20°) exercise both faces using the yaw values of the starter
+and two scrapyard placements. The broken stripe and exposed spar remain
+visible from behind. The shadowed side loses contrast on the ribs.
+
+The original CC0 generator keeps the same prop.wreck ID and ground pivot.
+The revised hull fits inside the previous bounds, including the fragments.
+Triangle count rises from 120 to 184 (+64, under 200). Both node.wreck and
+mat.scrap use this asset. Collision, reach and spawn data are unchanged.
+Repeated python3 art/tools/gen_nodes.py runs produced byte-identical GLBs
+for the wreck. npm --prefix art test passed with the new bounds check.
+
+Still to verify in Godot at all three sites: day/night shadows, rover access,
+approach with and without the HUD, and unassisted recognition under #166.
+
 ### Harness change
 
 - `test/t43-refinery.mjs`: the road gathers crystal and copper **before** making the crude drill. With the wreck at 10 the wreck no longer runs dry before the drill exists, so "crystal by hand" was being drilled. The check itself is unchanged: a hand gather, ×3 channel, one unit.

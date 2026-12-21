@@ -230,6 +230,7 @@ const BOUNDS_CONTRACTS = {
   "prop.node.ore.iron": NODE_BOUNDS,
   "prop.node.ore.copper": NODE_BOUNDS,
   "prop.node.crystal": NODE_BOUNDS,
+  "prop.wreck": { minTop: 0.9, maxTop: 1, halfX: 1.24, halfZ: 0.62 },
   "prop.bench": STATION_BOUNDS,
   "prop.forge": STATION_BOUNDS,
 };

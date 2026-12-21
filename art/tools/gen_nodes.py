@@ -4,7 +4,7 @@
 Five files from one script, like the old gen_kit.py (retired by Phase 25):
 
     props/node_crystal.glb      prop.node.crystal    hex prisms out of a rock
-    props/wreck.glb             prop.wreck           hull section, snapped strut
+    props/wreck.glb             prop.wreck           sheared stabilizer, exposed ribs
     props/bench.glb             prop.bench           workbench with vise + rack
     weapons/drill.glb           tool.drill           hand drill, grip/muzzle
     weapons/cutter.glb          tool.cutter          plasma cutter, grip/muzzle
@@ -42,9 +42,7 @@ CRYSTAL_PALE = (0.66, 0.90, 0.96)    # pale cyan facet
 CRYSTAL_VIOLET = (0.62, 0.52, 0.90)  # violet facet
 CRYSTAL_CORE = (0.88, 0.98, 1.00)    # the lit core: the tips and the inner shard
 
-SCRAP = (0.52, 0.54, 0.57)
 SCRAP_DARK = (0.34, 0.36, 0.39)
-SCORCH = (0.12, 0.10, 0.09)
 
 STEEL = (0.64, 0.66, 0.70)
 NAVY = (0.12, 0.17, 0.36)        # bench legs
@@ -182,26 +180,44 @@ def build_crystal():
 
 # ---- wreck -----------------------------------------------------------------
 
-LEAN = 18.0    # the panel leans back (+Z, away from the viewer)
-
-
 def build_wreck():
-    panel = []
-    panel += box(-0.10, 0.50, 0.0, 1.50, 1.00, 0.08, SCRAP)          # main plate
-    panel += shift(tilt_z(box(0.0, 0.0, 0.0, 0.46, 0.72, 0.08, SCRAP), 9.0),
-                   0.86, 0.40, 0.0)                                  # broken shard
-    for x in (-0.72, -0.34, 0.06, 0.46):                              # ribs
-        panel += box(x, 0.50, -0.065, 0.06, 0.94, 0.05, SCRAP_DARK)
-    panel += box(-0.10, 0.64, -0.045, 1.44, 0.22, 0.012, SCORCH)     # scorch band
-    panel = shift(tilt_x(panel, LEAN), 0.0, 0.015, 0.0)  # lean, then lift the
-    # tilted plate's low edge to y=0 (base at origin)
+    """A sheared stabilizer with its spar exposed through the missing skin."""
+    ivory = (0.96, 0.89, 0.73)
+    red = (0.85, 0.18, 0.09)
+    graphite = (0.23, 0.24, 0.27)
 
-    strut = shift(tilt_z(box(0.0, 0.0, 0.0, 0.09, 0.78, 0.09, SCRAP_DARK), 34.0),
-                  -0.90, 0.35, 0.08)                                 # snapped strut
-    snap = shift(tilt_z(box(0.0, 0.0, 0.0, 0.09, 0.16, 0.09, SCORCH), 62.0),
-                 -1.14, 0.70, 0.08)                                  # its broken tip
-    rubble = box(0.62, 0.03, -0.36, 0.48, 0.06, 0.34, SCRAP_DARK, angle=0.45)
-    return panel + strut + snap + rubble
+    def skin(rows, colours):
+        # Taper the same stripe through both faces. Share the seam edges
+        # between paint bands so the pieces have no coplanar internal caps.
+        rings = [[(left, y, -0.06), (left, y, 0.06),
+                  (right, y, 0.06), (right, y, -0.06)]
+                 for y, left, right in rows]
+        tris = []
+        for base, top, paint in zip(rings, rings[1:], colours):
+            tris += tube(base, top, paint)
+        for a, b, c, d in (rings[0][::-1], rings[-1]):
+            tris += [(a, b, c, graphite), (a, c, d, graphite)]
+        return tris
+
+    # Ragged diagonal break, with a large notch that reads at pad distance.
+    panel = skin([(0, -0.73, -0.03), (0.39, -0.86, -0.17),
+                  (0.58, -0.92, -0.07), (0.73, -0.97, -0.42),
+                  (0.98, -1.06, -0.70)], [ivory, red, ivory, ivory])
+    panel += skin([(0, 0.12, 1.08), (0.39, 0.30, 0.78),
+                   (0.58, 0.20, 0.63), (0.69, 0.44, 0.54)], [ivory, red, ivory])
+    # Charred spar and cut frames stand proud of the skin on either side.
+    panel += box(0, 0.15, 0, 1.66, 0.18, 0.19, graphite)
+    for x, height in [(-0.29, 0.82), (0.01, 0.53), (0.32, 0.76)]:
+        panel += box(x, 0.06 + height / 2, 0, 0.065, height, 0.17, SCRAP_DARK)
+        panel += box(x, 0.06 + height, 0, 0.095, 0.046, 0.18, STEEL)
+    panel = shift(tilt_x(panel, 16), 0, 0.017, 0)
+
+    # Bent frame and two fragments pointing back along the impact line.
+    frame = tilt_z(box(0, 0, 0, 0.075, 0.66, 0.12, graphite), 49)
+    panel += shift(frame, -0.94, 0.25, -0.04)
+    panel += box(0.55, 0.028, -0.32, 0.49, 0.056, 0.22, ivory, angle=0.48)
+    panel += box(0.89, 0.023, -0.51, 0.20, 0.046, 0.10, red, angle=0.64)
+    return panel
 
 
 # ---- bench -----------------------------------------------------------------
