@@ -2771,16 +2771,21 @@ namespace SpaceAdventure.Game
         {
             if (!r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; return; }
             double dur = 0;
+            bool hand = false;
             try
             {
                 var o = Newtonsoft.Json.Linq.JObject.Parse(r.Body);
                 dur = (double?)o["duration"] ?? 0;
+                hand = (bool?)o["hand"] ?? false;
             }
             catch (Newtonsoft.Json.JsonException) { }
             if (dur <= 0) return;
             _channelStart = Clock.Now;
             _channelEnd = Clock.Now + dur;
             var nd = _views.TryGet(_interact.Target, out var tv) ? _character.Defs.Node(tv.Label) : null;
+            if (hand) _viewModel.StartGather((float)dur, false);
+            else if (_character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill")
+                _viewModel.StartGather((float)dur, true);
             _channelLabel = nd?.Skill == "salvaging" ? "cutting" : "drilling";
         }
 
@@ -3083,6 +3088,7 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 12: gather_end — clear the bar, say why, refresh the bag on a yield.</summary>
         private void OnGatherEnd(string json)
         {
+            _viewModel.StopGather();
             _channelStart = _channelEnd = -1;
             string reason = "", item = "";
             int qty = 0;
