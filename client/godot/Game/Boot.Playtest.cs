@@ -864,6 +864,10 @@ namespace SpaceAdventure.Game
             Check("drill plan: missing scrap, parts progress and live costs",
                 Plan(9)?.Scrap == 1 && Plan(10) is { Ready: true, Parts: 2 } &&
                 Plan(7, 1) is { Ready: true, Parts: 1 } && Plan(4, 2) is { Ready: true, Parts: 0 });
+            int AfterHandMining(int scrap) => FirstStepsRules.Current(FirstStepsRules.Compute(
+                new LoopState { Guide = Plan(scrap), Xp = id => id == "mining" ? 5 : 0 }, _ => "K")[0].Steps);
+            Check("drill plan: hand mining cannot skip scrap or crafting",
+                AfterHandMining(9) == 0 && AfterHandMining(10) == 1);
             var pendingTool = FirstStepsRules.Compute(new LoopState { Guide = Plan(0, 0, 1) }, _ => "K")[0];
             Check("drill plan: owned is not equipped and uses the remapped bag key",
                 FirstStepsRules.Current(pendingTool.Steps) == 1 && pendingTool.Steps[1].Text.Contains("(K, BAG)"));

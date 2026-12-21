@@ -61,7 +61,7 @@ namespace SpaceAdventure.Game.UI
             bool drill = s.Count("tool.drill.crude") + s.Count("tool.drill") + s.Count("tool.drill.mk2") > 0;
             bool paid = s.MissionDone("mission.first_scrap") || s.Credits >= 150;
             var guide = s.Guide;
-            bool[] a = Chain(guide?.Ready ?? (s.Count("mat.scrap") >= 10), guide?.Equipped ?? drill, s.Xp("mining") > 0, paid, s.WearsArmor);
+            bool[] a = Chain(guide?.Ready ?? (s.Count("mat.scrap") >= 10), guide?.Equipped ?? drill, s.Xp("mining") > 0 && (guide?.Equipped ?? true), paid, s.WearsArmor);
             // Keep the equip action visible after crafting even if the player mined by hand.
             if (guide is { Owned: true, Equipped: false } && !paid && !s.WearsArmor)
             {
