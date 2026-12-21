@@ -1291,10 +1291,10 @@
     {
       "id": "prop.wreck",
       "file": "props/wreck.glb",
-      "tris": 120,
+      "tris": 184,
       "license": "CC0",
       "source": "tools/gen_nodes.py",
-      "description": "Phase 12 salvage wreck. Base at origin, up +Y, faces -Z: a broken hull panel ~2.4 m long and 0.96 m tall leaning back (+Z) with four ribs and a scorched band on its -Z face, a broken shard at the +X end, a snapped strut at the -X end and a scrap plate on the ground in front."
+      "description": "Starter and scrapyard salvage wreck. Base at origin, up +Y, faces -Z. Torn ivory stabilizer with interrupted red stripe, exposed spar, three ribs and two fragments within the original footprint."
     },
     {
       "id": "prop.bench",
