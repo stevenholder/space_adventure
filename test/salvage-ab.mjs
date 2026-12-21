@@ -42,6 +42,7 @@ try {
   assert.equal(count(inventory.inventory, 'mat.scrap'), 10)
   // XP is flushed once per second.
   assert(await wait(() => A.lastXP('salvaging') === 150, 3000))
+  assert.equal(B.lastXP('salvaging') ?? 0, 0, 'cancelled pull awarded delayed XP')
   const depleted = Date.now()
   assert(await wait(() => B.ents.get(node).health === 0))
   assert.equal((await B.call(OP.GATHER, { node })).body.reason, 'depleted')
@@ -58,6 +59,7 @@ try {
   await approach(A, iron, 2, NODE_AIM)
   const g = await gatherOnce(A, iron)
   assert.equal(g.r.body.hand, false)
+  assert.equal(g.r.body.duration, 4.5)
   assert.equal(g.end.item, 'mat.ore.iron')
   assert.equal(g.end.qty, 2)
   console.log(arm, 'tool ok, awaiting shared respawn')
