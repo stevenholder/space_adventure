@@ -6,6 +6,8 @@
 
 ## Sequence
 
+Use the [playable starter slice](PLAYABLE_SLICE.md) to review VIS-02 through VIS-08 together. The first QA observation is [#166](https://github.com/stevenholder/space_adventure/issues/166). Track progress and evidence on [#165](https://github.com/stevenholder/space_adventure/issues/165). Preserve existing owners and dependencies, including the separate lighting control. The pass covers one representative set. Broader kit work remains in its original issues.
+
 VIS-01 delivers documentation and five concept references for review. The remaining milestones are proposed work. Owner columns indicate module responsibilities, with assignment tracked in GitHub.
 
 | ID | Outcome | Lead and dependency | Evidence to close |

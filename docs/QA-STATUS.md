@@ -3912,3 +3912,7 @@ Closed the concept pass through Points of Interest V2. The archive retains all v
 - Node, Sharp and SHA-256 checks verified 280 original hashes and matching image dimensions, 14 approved WebP checksums and 345 case-sensitive local Markdown references in the archive.
 - Playwright against a loopback HTTP server in headless Edge loaded 71 pages. The HUD proof, inventory V6–V8 tests and 18 point-of-interest viewer combinations passed.
 - The browser checks cover reference material. In-game scale, timing and performance remain for production review.
+
+## Playable starter slice planning · #165
+
+Linked the gameplay and visual roadmaps to the fresh-player observation in #166 and coordinator planning issue stevenholder/sunward-coordinator#40. Checked local document paths, route steps against FirstSteps.cs, asset IDs against the manifest and the staged diff. This is planning evidence only. No new game run, timing result or coordinator activation is claimed.

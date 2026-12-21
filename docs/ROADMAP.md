@@ -1,5 +1,7 @@
 # Roadmap
 
+Current integration objective · [Playable starter slice](visual/PLAYABLE_SLICE.md) ([#165](https://github.com/stevenholder/space_adventure/issues/165)). Start with [an unassisted opening run](https://github.com/stevenholder/space_adventure/issues/166). Prove the first upgrade, fight, rover haul and working base before scaling up art. This samples existing systems across phases 29–33 and leaves Phase 34 and later planning in place.
+
 Status: **Phases 1–3 complete**, and both open Phase 2 criteria closed
 2026-08-27. C16's weapon clause landed as the `equipped` event. C14, re-pointed
 at a moving NPC, first went red — lag compensation rewound by RTT/2, which
