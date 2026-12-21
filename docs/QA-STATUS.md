@@ -2925,6 +2925,12 @@ finished (see "Not done").
 - two-client overlap and revive-at-range screenshots;
 - the second full sweep.
 
+## Guide hand crafting from scrap through drill equipment (#170)
+
+Godot 4.7.2 selftest covers 9 and 10 scrap, existing parts, ownership and a rebound bag key. The guide reads the hand recipes and confirmed bag and tool contents. It never submits a command. A cancelled or refused craft leaves guidance based on the last confirmed items. The existing craft list, quantity controls and #161 stay unchanged.
+
+[Two parts](visual-review/170/guide.webp) → [one drill](visual-review/170/parts.webp) → [equip TOOL](visual-review/170/owned.webp) → [mine](visual-review/170/equipped.webp). Previously the initial prompt skipped the intermediate parts. The combined client based on f3ac120 reached the mining step at 117.5 s and retained it on rejoin. Normal speed, fresh isolated save, 1280×720. Screens include companion HUD and art work. The driver opened CRAFT and submitted actions directly. Manual recipe discovery, click-through, rebound controls, full bag and failed crafts still need player verification.
+
 ## Loop defaults (2026-12-20)
 
 Five rules left undecided by "Loop polish 2" ("Still weak"), each given a
