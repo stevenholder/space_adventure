@@ -129,14 +129,25 @@ namespace SpaceAdventure.Game
             return s;
         }
 
+        private string _wreckProgress = "";
+
         /// <summary>The FIRST STEPS card and the danger banner: built with the HUD, fed each frame.</summary>
         private void FirstStepsFrame()
         {
+            _wreckProgress = "";
             if (_hudView == null || _character?.Defs == null) return;
             _firstSteps ??= new FirstStepsView(_ui.Root);
             _danger ??= new DangerBanner(_ui.Root);
             if (_character.Inventory == null || !_skills.Loaded) { _firstSteps.Set(new List<FirstStepsRules.Stage>(), true, ""); return; }
-            var stages = FirstStepsRules.Compute(FirstStepsState(), k => Binds.Name(Binds.Of(k)));
+            var state = FirstStepsState();
+            if (!ModalOpen && !_map.Open && !_selfDowned && _character.Inventory != null &&
+                _views.TryGet(_interact.Target, out var salvage) && salvage.Label == "node.wreck")
+            {
+                bool drill = state.Count("tool.drill.crude") + state.Count("tool.drill") + state.Count("tool.drill.mk2") > 0;
+                _wreckProgress = UI.SalvageFeedback.Progress(state.Count("mat.scrap"), state.Count("mat.parts"), drill,
+                    state.MissionDone("mission.first_scrap") || state.Credits >= 150 || state.WearsArmor);
+            }
+            var stages = FirstStepsRules.Compute(state, k => Binds.Name(Binds.Of(k)));
             bool hide = ModalOpen || _map.Open || _selfDowned || _hud.Dead || _seat != 0 || Flag("-uiNoFirstSteps");
             _firstSteps.Set(stages, hide, Binds.Name(Binds.Of("journal")));
             var p = _seat == 0 ? _predictor.State.Pos : Viewer.Pos;
@@ -796,6 +807,20 @@ namespace SpaceAdventure.Game
         /// <summary>Every refusal code the server sends reads as words: none raw, none blank, none JSON.</summary>
         private static void PlaytestChecks(Action<string, bool> Check)
         {
+            Check("salvage: confirmed counts, converted parts and a separate mission",
+                SalvageFeedback.Progress(0, 0, false, false).Contains("0/10")
+                && SalvageFeedback.Progress(6, 1, false, false).Contains("6/7")
+                && SalvageFeedback.Progress(4, 2, false, false).Contains("ready")
+                && SalvageFeedback.Progress(10, 0, false, false).Contains("ready")
+                && SalvageFeedback.Progress(0, 0, true, false).StartsWith("First Scrap")
+                && SalvageFeedback.Progress(0, 0, true, true) == "");
+            Check("salvage: explain failures without guessing pending inventory",
+                SalvageFeedback.Recovery("moved", "").Contains("stand still")
+                && SalvageFeedback.Recovery("depleted", "").Contains("wait")
+                && SalvageFeedback.Recovery("no_space", "").Contains("store")
+                && SalvageFeedback.Recovery("out_of_range", "").Contains("closer")
+                && SalvageFeedback.Recovery("cancel", "").Contains("retry")
+                && SalvageFeedback.Recovery("other", "unchanged") == "unchanged");
             string[] codes =
             {
                 "no_tool", "wrong_station", "locked", "depleted", "busy", "no_space", "out_of_range", "missing_materials",
