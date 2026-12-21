@@ -1,0 +1,37 @@
+# First-person regression #175. Use isolated seed 1337 and a new account
+# with SA_START=tool.drill.crude=1,armor.gloves.scout=1,weapon.pulse=1
+# at default timing. Repeat for each body. See docs/QA-STATUS.md.
+# Each shot records the state. Expect +1 Scrap, cancellation with no
+# second scrap, +2 Iron Ore twice, then the rifle with no visible drill.
+goto node:wreck 2.4
+shot idle
+e
+shot pull
+wait 0.55
+shot pull2
+waitchannel
+wait 0.4
+shot done
+e
+shot pulling
+back 0.75
+wait 0.55
+shot cancel
+equip tool.drill.crude
+goto node:ore.iron 2.4
+shot ready
+e
+shot bare
+waitchannel
+equip armor.gloves.scout
+e
+shot drill
+wait 0.6
+shot drill2
+waitchannel
+wait 0.4
+shot idle2
+equip weapon.pulse
+wait 0.6
+shot rifle
+quit

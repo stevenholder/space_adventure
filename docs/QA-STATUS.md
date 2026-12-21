@@ -2364,6 +2364,16 @@ t50's time budget per phase at ×0.02 (seconds) is in its last line.
 - A vehicle hold as a machine link (code path shared with chests, no test).
 - Daily caps across a restart: they reset, by design.
 
+## First-person gathering (#175)
+
+Seed 1337, isolated SQLite, Godot 4.7.2 Mono in WSL, 1280×720, default FOV and timing. A fresh test account had a drill, Scout gloves and Pulse Rifle in its bag solely for pose coverage. No onboarding or hardware performance claims. Compare the [f3ac120 control](visual-review/gather-175/before.webp) (idle / pull, ready / drilling) with the revised sheets. In the control the hands stayed curled in the same pose through gathering. The camera and FOV settings stayed fixed but automated approach positions vary.
+
+- [Colonist](visual-review/gather-175/fpcharplayer.webp) · [Colonist F](visual-review/gather-175/fpcharplayerf.webp) · [UBC](visual-review/gather-175/fpcharubc.webp) · [UBC F](visual-review/gather-175/fpcharubcf.webp)
+- Read rows left to right. Idle and first reach, opposite reach and cancel by walking back, drill bare and in Scout gloves, recovery and Pulse Rifle. The 0.22 s easing is a presentation setting. Alternating reaches last about 1.26 s per cycle. The tool uses a steady feed with 4 mm axial oscillation. The hands retain their authored finger curl. This simulates work in the lower view and does not solve for literal contact with a distant collider.
+- Reproduce via [gather-hands.pt](../test/playtest/gather-hands.pt) and the playtest driver with a new account per body. Use the fixture inventory listed in the script, default seed, and the same resolution per run. Pass each asset ID to -rigBody. Check the shot log for one Scrap, movement cancellation without another yield, two iron yields and a return to weapon IK. This fixture samples motion and outcomes. It does not certify wrist angles or finger contacts.
+- Checks in a clean export of f3ac120 with the changed C# files overlaid passed. Ran dotnet build client/godot/SpaceAdventure.csproj, make godot-gate godot-test, Godot --headless --path client/godot -- -selftest, and npm --prefix art test.
+
+
 ## First-person arms pass 3 (2026-12-20)
 
 The user's verdicts after pass 2: "The hand holding the rifle barrel still looks awful. The hand should be like my hand here with the rifle in the area between my thumb and index finger", and "The wrists look twisted oddly". The bar is PlanetSide 2's first-person combat.

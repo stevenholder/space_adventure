@@ -767,6 +767,7 @@ void fragment() {
         private void HoldFp(string asset)
         {
             if (_fpModel == null || asset == _fpHeldAsset) return;
+            ResetGather();
             _fpHeldAsset = asset;
             if (_fpHeld != null) { _fpHeld.QueueFree(); _fpHeld = null; _fpMuzzle = null; _fpGrip = null; }
             if (_fpIk != null) { _fpIk.Active = false; _fpIk.Weapon = null; _fpIk.Grab[0] = _fpIk.Grab[1] = null; _fpIk.Pole[0] = _fpIk.Pole[1] = null; }
@@ -1384,6 +1385,78 @@ void fragment() {
 
         // ---- empty hands (task 4): two fists on IK targets ------------------
 
+        // Server-approved gather only. Keep the drill outside HoldFp: it is
+        // never a weapon, never enables aim/fire and never moves the camera.
+        private Node3D _drill;
+        private Vector3 _drillGrip;
+        private bool _drilling;
+        private float _workRemaining, _workElapsed, _workWeight;
+
+        public void StartGather(float seconds, bool drill)
+        {
+            if (_kind != HoldKind.Fists || DownedArms || !float.IsFinite(seconds)) return;
+            _workRemaining = seconds;
+            _workElapsed = 0f;
+            _drilling = drill;
+            if (!drill || _drill != null) return;
+            _assets.Attach("tool.drill", _fp, model =>
+            {
+                model.Visible = false;
+                Node3D grip = AssetRegistry.FindNode(model, "grip");
+                if (grip == null) { model.QueueFree(); return; }
+                _drillGrip = model.ToLocal(grip.GlobalPosition);
+                _drill = model;
+                AssetRegistry.SetLayers(model, _layers);
+                FpOverride(model);
+                foreach (GeometryInstance3D mesh in AssetRegistry.Descendants<GeometryInstance3D>(model))
+                    mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            });
+        }
+
+        public void StopGather() => _workRemaining = 0f;
+
+        private void ResetGather()
+        {
+            _workWeight = _workRemaining = 0f;
+            if (_drill != null) _drill.Visible = false;
+        }
+
+        private void AdvanceGather(float dt)
+        {
+            if (_kind != HoldKind.Fists || DownedArms)
+            {
+                ResetGather();
+                return;
+            }
+            _workRemaining = Mathf.Max(0f, _workRemaining - dt);
+            if (_workRemaining > 0f) _workElapsed += dt;
+            _workWeight = Mathf.MoveToward(_workWeight, _workRemaining > 0f ? 1f : 0f, dt / 0.22f);
+            if (_drill != null) _drill.Visible = _drilling && _workWeight > 0f;
+        }
+
+        private void GatherPose(ref Vector3 right, ref Vector3 left, Transform3D frame)
+        {
+            float w = Ease(_workWeight);
+            if (!_drilling)
+            {
+                // Alternate reach and pull, preserving the palm orientation
+                // from fp_unarmed. Coordinates in metres in the eye frame.
+                float stroke = Mathf.Sin(5f * _workElapsed);
+                right += new Vector3(-0.026f, 0.026f, -0.038f) * ((1f - stroke) * w);
+                left += new Vector3(0.022f, 0.033f, -0.044f) * ((1f + stroke) * w);
+                return;
+            }
+            // A steady feed with shallow axial vibration. Lower the drill
+            // past the bottom of the frame on release rather than popping.
+            right += new Vector3(-0.01f, 0.015f, -0.045f + 0.004f * Mathf.Sin(28f * _workElapsed)) * w;
+            left += new Vector3(0.054f, 0.033f, -0.05f) * w;
+            if (_drill == null) return;
+            Basis aim = Basis.FromEuler(new Vector3(0.075f, 0.23f, 0f)) * Frame.ModelFlip;
+            Vector3 at = right + new Vector3(0f, -0.32f * (1f - w), 0f);
+            _drill.GlobalTransform = _eye.GlobalTransform * frame * new Transform3D(aim, at + Vector3.Up * 0.024f - aim * _drillGrip);
+        }
+
+
         private void PoseFists(Vector2 sway, Vector3 bob)
         {
             if (_fists == null || !IsInstanceValidNode(_fists)) return;
@@ -1396,6 +1469,7 @@ void fragment() {
                 fr = FistDownR + new Vector3(0f, 0f, -DownStroke * c);
                 fl = FistDownL + new Vector3(0f, 0f, DownStroke * c);
             }
+            else if (_workWeight > 0f) GatherPose(ref fr, ref fl, t);
             if (_fists.GetNodeOrNull<Node3D>("grip") is Node3D r) r.GlobalPosition = _eye.GlobalTransform * (t * fr);
             if (_fists.GetNodeOrNull<Node3D>("fore") is Node3D l) l.GlobalPosition = _eye.GlobalTransform * (t * fl);
         }
@@ -1408,6 +1482,7 @@ void fragment() {
         /// </summary>
         public void Tick(Vector2 lookDelta, float speed, float dt, bool aiming, float aheadClear)
         {
+            AdvanceGather(dt);
             if (_lowered) _lowered = aheadClear < RaiseAt;
             else _lowered = aheadClear < LowerAt;
             // Only a gun aims (a blade or empty hands never set the aim bit: Boot GunplayInput).
