@@ -836,9 +836,13 @@ namespace SpaceAdventure.Game.UI
                 head.AddChild(Styles.Display_(_character.Credits < 0 ? "— cr" : $"{_character.Credits} cr", 14, Styles.Amber));
                 body.AddChild(head);
                 body.AddChild(Styles.Gap(4));
+                var plan = DrillGuide.Plan(_character.Defs.Recipes, _character.Count,
+                    _character.Equipped.TryGetValue("tool", out var wornTool) && DrillGuide.Worn(wornTool));
+                if (plan is { Equipped: false } guide && _character.Credits < 150)
+                    Line(body, guide.Next, Styles.Amber, 15);
                 Craft.Fill(body, "hand", 0, Rebuild);
                 body.AddChild(Styles.Gap(4));
-                Line(body, "B closes  ·  moving or a hit stops the work", Styles.Dust, 11);
+                Line(body, $"{Binds.Name(Binds.Of("bags"))} closes  ·  moving or a hit stops the work", Styles.Dust, 11);
                 return;
             }
             head.AddChild(Styles.Grow(Styles.Display_($"{_character.UsedSlots} / {Character.InventorySlots} slots", 12, Styles.Dust)));

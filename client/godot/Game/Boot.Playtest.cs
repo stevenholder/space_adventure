@@ -93,6 +93,8 @@ namespace SpaceAdventure.Game
                 Credits = _character.Credits,
                 InParty = _partyState.InParty,
             };
+            s.Guide = DrillGuide.Plan(defs.Recipes, _character.Count,
+                _character.Equipped.TryGetValue("tool", out var toolId) && DrillGuide.Worn(toolId));
             s.MissionDone = id => _firstMemory.Note("done:" + id, _missionLog.State.TryGetValue(id, out var ms) && ms.done > 0);
             foreach (ItemStack st in _character.Inventory)
             {
@@ -926,6 +928,23 @@ namespace SpaceAdventure.Game
             // FIRST STEPS (staged): a fresh character is on stage 1 line 1; a drill and mining XP is line 4;
             // a later line ticks the earlier ones inside a stage; stage 3 waits for a loaded hold AND a filled chest.
             Func<string, string> key = _ => "F";
+            var planRecipes = new List<RecipeDef>
+            {
+                new() { Id = "recipe.mat.parts", Inputs = new() { new() { Item = "mat.scrap", Qty = 3 } }, Output = new() { Qty = 1 } },
+                new() { Id = "recipe.tool.drill.crude", Inputs = new() { new() { Item = "mat.scrap", Qty = 4 }, new() { Item = "mat.parts", Qty = 2 } } }
+            };
+            DrillGuide? Plan(int scrap, int parts = 0, int tools = 0) => DrillGuide.Plan(planRecipes,
+                id => id == "mat.scrap" ? scrap : id == "mat.parts" ? parts : id == "tool.drill.crude" ? tools : 0, false);
+            Check("drill plan: missing scrap, parts progress and live costs",
+                Plan(9)?.Scrap == 1 && Plan(10) is { Ready: true, Parts: 2 } &&
+                Plan(7, 1) is { Ready: true, Parts: 1 } && Plan(4, 2) is { Ready: true, Parts: 0 });
+            int AfterHandMining(int scrap) => FirstStepsRules.Current(FirstStepsRules.Compute(
+                new LoopState { Guide = Plan(scrap), Xp = id => id == "mining" ? 5 : 0 }, _ => "K")[0].Steps);
+            Check("drill plan: hand mining cannot skip scrap or crafting",
+                AfterHandMining(9) == 0 && AfterHandMining(10) == 1);
+            var pendingTool = FirstStepsRules.Compute(new LoopState { Guide = Plan(0, 0, 1) }, _ => "K")[0];
+            Check("drill plan: owned is not equipped and uses the remapped bag key",
+                FirstStepsRules.Current(pendingTool.Steps) == 1 && pendingTool.Steps[1].Text.Contains("(K, BAG)"));
             var fresh = FirstStepsRules.Compute(new LoopState(), key);
             var drilled = FirstStepsRules.Compute(new LoopState { Count = i => i == "tool.drill.crude" ? 1 : 0, Xp = x => x == "mining" ? 5 : 0 }, key);
             var kitted = FirstStepsRules.Compute(new LoopState { WearsArmor = true }, key);

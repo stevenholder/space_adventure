@@ -22,6 +22,7 @@ namespace SpaceAdventure.Game.UI
         public Func<string, long> Xp = _ => 0;        // a skill's XP
         public Func<string, bool> MissionDone = _ => false;
         public long Credits;
+        public DrillGuide? Guide;
         public bool WearsArmor, Weapon, Repaired, Machine, Linked, HoldLoaded, ChestFilled;
         public bool OwnsBench, OwnsChest, CraftedArmor, OwnsAttachment, Fitted, InParty, Banked;
     }
@@ -59,7 +60,14 @@ namespace SpaceAdventure.Game.UI
         {
             bool drill = s.Count("tool.drill.crude") + s.Count("tool.drill") + s.Count("tool.drill.mk2") > 0;
             bool paid = s.MissionDone("mission.first_scrap") || s.Credits >= 150;
-            bool[] a = Chain(s.Count("mat.scrap") >= 10, drill, s.Xp("mining") > 0, paid, s.WearsArmor);
+            var guide = s.Guide;
+            bool[] a = Chain(guide?.Ready ?? (s.Count("mat.scrap") >= 10), guide?.Equipped ?? drill, s.Xp("mining") > 0 && (guide?.Equipped ?? true), paid, s.WearsArmor);
+            // Keep the equip action visible after crafting even if the player mined by hand.
+            if (guide is { Owned: true, Equipped: false } && !paid && !s.WearsArmor)
+            {
+                a[0] = true;
+                a[1] = false;
+            }
             bool steel = s.Count("mat.steel") + s.Count("mat.plate.steel") > 0 || s.Xp("smithing") >= 50;
             bool[] b = Chain(steel, s.Weapon, s.MissionDone("mission.cull.wild"), s.Repaired);
             bool[] c = Chain(s.OwnsBench, s.OwnsChest, s.HoldLoaded && s.ChestFilled, s.Machine, s.Linked, s.CraftedArmor);
@@ -67,8 +75,14 @@ namespace SpaceAdventure.Game.UI
             {
                 new Stage("STAGE 1 OF 4  ·  GEAR UP", new List<Step>
                 {
-                    new Step($"Pull 10 scrap off the wreck west of the pad  ·  look at it, {key("interact")}", a[0]),
-                    new Step($"Craft a Crude Drill ({key("bags")}, CRAFT) and wear it as TOOL", a[1]),
+                    new Step(guide is { Scrap: > 0, Owned: false } g && !a[0]
+                        ? $"Pull {g.Scrap} more scrap west of the pad · face wreck, {key("interact")}"
+                        : $"Pull 10 scrap off the wreck west of the pad  ·  look at it, {key("interact")}", a[0]),
+                    new Step(guide is { Owned: true, Equipped: false } && !a[1]
+                        ? $"Equip drill as TOOL ({key("bags")}, BAG) · right-click"
+                        : guide is { Ready: true, Parts: > 0 } next && !a[1]
+                            ? $"Make Sorted Parts ×{next.Parts} ({key("bags")}, CRAFT) · save {next.Reserve} scrap"
+                            : $"Craft a Crude Drill ({key("bags")}, CRAFT) and wear it as TOOL", a[1]),
                     new Step("Drill iron ore and carbon east and north-west of the pad", a[2]),
                     new Step($"Get paid: First Scrap at Quartermaster Vex ({key("journal")}), sell spare ore", a[3]),
                     new Step("Buy a Scout piece from Vex and wear it (gloves 120, helmet 210 CR)", a[4]),
