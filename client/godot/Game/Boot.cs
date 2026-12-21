@@ -2443,7 +2443,7 @@ namespace SpaceAdventure.Game
             _scanPings.RemoveAll(p => Clock.Now > p.until);
             foreach (var (name, pos, _) in _scanPings)
                 markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
-            _hudView.SetMarkers(markers);
+            _hudView.SetMarkers(markers, Bearing.Cardinals(me.Pos, me.Facing));
 
             // The shop view mirrors Interaction's state: stock arriving opens
             // it, CloseShop (or a despawned NPC) closes it.

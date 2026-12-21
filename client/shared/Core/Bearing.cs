@@ -14,6 +14,19 @@ namespace SpaceAdventure.Game
 {
     public static class Bearing
     {
+        // Mirror server/internal/defs/zone.go, including the pole fallback.
+        // The authored west side of the pad is -X, even though it appears
+        // to the right when the player faces +Z in simulation coordinates.
+        public static (double north, double east, double south, double west) Cardinals(Sim.Vec3 pos, Sim.Vec3 facing)
+        {
+            var up = pos.Normalized();
+            var reference = Math.Abs(up.Z) > 0.999 ? new Sim.Vec3(1, 0, 0) : new Sim.Vec3(0, 0, 1);
+            var north = reference.RejectFrom(up).Normalized();
+            var east = Sim.Vec3.Cross(up, north);
+            return (To(pos, facing, pos + north), To(pos, facing, pos + east),
+                    To(pos, facing, pos - north), To(pos, facing, pos - east));
+        }
+
         /// <summary>
         /// Signed angle in radians from `facing` to the direction of
         /// `target`, both projected into the tangent plane at `pos`

@@ -89,14 +89,14 @@ namespace SpaceAdventure.Game.UI
             // ---- top-center: the compass strip -------------------------------
             var bg = Styles.Slate; bg.A = Styles.PanelOpacity;
             _compass = Styles.Box(bg, Styles.Ink, 3);
-            _compass.CustomMinimumSize = new Vector2(CompassWidth, 30);
+            _compass.CustomMinimumSize = new Vector2(CompassWidth, 36);
             _compass.ClipContents = true;
             Styles.Pin(_compass, Control.LayoutPreset.CenterTop, 0, 16, CompassWidth);
             // Center tick: where you look.
             _compass.AddChild(new ColorRect
             {
                 Color = Styles.Amber, Position = new Vector2(CompassWidth / 2 - 1, 0),
-                Size = new Vector2(2, 30), MouseFilter = Control.MouseFilterEnum.Ignore,
+                Size = new Vector2(2, 5), MouseFilter = Control.MouseFilterEnum.Ignore,
             });
             root.AddChild(_compass);
 
@@ -436,25 +436,69 @@ namespace SpaceAdventure.Game.UI
         public void SetCredits(long credits) =>
             _credits.Text = credits < 0 ? "— CR" : $"{credits} CR"; // −1 = not fetched yet
 
-        /// <summary>
-        /// Rebuilds the marker set (cheap at our marker count) and lays each
-        /// out by bearing: the strip spans ±90°, markers past that clamp to
-        /// the edges so "behind you" still shows AT an edge.
-        /// </summary>
-        public void SetMarkers(IEnumerable<(string name, double bearingRad)> markers)
+        // Separate heading and destination lanes. Pool labels across frames.
+        public void SetMarkers(List<(string name, double bearingRad)> markers,
+            (double north, double east, double south, double west) cardinal)
         {
-            foreach (Label l in _markers) l.QueueFree();
-            _markers.Clear();
-            foreach (var (name, bearing) in markers)
+            const double half = System.Math.PI / 2;
+            int used = 0;
+            float X(double angle) => CompassWidth * 0.5f + (CompassWidth / 2 - 14) *
+                (float)System.Math.Clamp(angle / half, -1, 1);
+
+            Label Next(string text, int size, Color color)
             {
-                if (double.IsNaN(bearing)) continue;
-                double half = System.Math.PI / 2;
-                double x = System.Math.Clamp(bearing / half, -1, 1); // −1..1 across the strip
-                var l = Styles.Display_(name, 12, System.Math.Abs(bearing) > half ? Styles.Dust : Styles.Cream);
-                l.Position = new Vector2((float)(CompassWidth * (0.5 + x * 0.48)) - 14, 4);
-                _compass.AddChild(l);
-                _markers.Add(l);
+                if (used == _markers.Count)
+                {
+                    var label = Styles.Display_("", size, color);
+                    _compass.AddChild(label);
+                    _markers.Add(label);
+                }
+                var l = _markers[used];
+                l.Text = text;
+                l.AddThemeFontSizeOverride("font_size", size);
+                l.AddThemeColorOverride("font_color", color);
+                l.ResetSize();
+                l.Visible = true;
+                return l;
             }
+
+            void Tick(string name, double angle)
+            {
+                if (!(System.Math.Abs(angle) <= half)) return;
+                var l = Next(name, 14, Styles.Amber);
+                l.Position = new Vector2(X(angle) - l.Size.X / 2, 3);
+                used++;
+            }
+            Tick("N", cardinal.north);
+            Tick("E", cardinal.east);
+            Tick("S", cardinal.south);
+            Tick("W", cardinal.west);
+
+            // Keep the nearest-to-centre name at a collision. Turning reveals
+            // the next label. Never place half a name beyond a clipped edge.
+            int first = used;
+            markers.Sort((a, b) => System.Math.Abs(a.bearingRad).CompareTo(System.Math.Abs(b.bearingRad)));
+            foreach (var (name, angle) in markers)
+            {
+                if (!double.IsFinite(angle)) continue;
+                var l = Next(name, 13, System.Math.Abs(angle) > half ? Styles.Dust : Styles.Cream);
+                if (l.Size.X > CompassWidth - 12) continue;
+                float left = Mathf.Clamp(X(angle) - l.Size.X / 2, 6, CompassWidth - 6 - l.Size.X);
+                bool overlaps = false;
+                for (int i = first; i < used; i++)
+                {
+                    var prior = _markers[i];
+                    if (left < prior.Position.X + prior.Size.X + 6 && left + l.Size.X + 6 > prior.Position.X)
+                    {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if (overlaps) continue;
+                l.Position = new Vector2(left, 17);
+                used++;
+            }
+            for (int i = used; i < _markers.Count; i++) _markers[i].Visible = false;
         }
     }
 }
