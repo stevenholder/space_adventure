@@ -3795,3 +3795,112 @@ decision read are not detected; they create no revision, and the undo
 "no undo" now needs three guarded writes in a row each losing to another
 write within the sub-second gap after its own decision read: exit 4, the
 failed build stays live (RUNBOOK (c)).
+
+## #155 gunsmith SWAP continuation, #156 LINK MY VEHICLE pick (2026-12-20)
+
+Client-only (no server, wire or data change). Both review claims confirmed
+in the code before the fix.
+
+- **#155:** `GunsmithView` kept only the replacement uid across the strip
+  (`_fitAfterStrip`); `Boot.Phase32Result` passed every mod AND ammo reply
+  to `OnResult(ok, words)`, which fitted on the first OK using the CURRENT
+  `Weapon()` / `SelSlot`. An ammo reply, or a switch to gun B, before the
+  strip's reply could fit the part to B or leave A stripped. Now
+  `client/shared/Core/GunsmithSwap.cs` records the strip's seq + opcode,
+  the gun uid, the slot and the part uid; only that reply (matched by the
+  echoed `seq` and `opcode`, PROTOCOL "cmd / cmd_result") moves it on, and
+  the fit goes to the recorded gun and slot. While a swap runs, FIT /
+  STRIP / SWAP / ammo are disabled and refused with "a swap is in
+  progress: wait for it to finish" (viewing another gun is allowed). A
+  refused fit, or a part / gun gone from the bag after the strip, says
+  "partial swap: <old> is off <SLOT> (in the bag), <new> was NOT fitted:
+  <why>" (panel and HUD notice). A lost link or a new session clears it
+  with "connection lost during the swap: check the gun". Closing and
+  reopening keeps the swap, its line and its gun.
+- **#156:** `NearestLinkTarget(vehicle: true)` took any Vehicle / Ship by
+  distance. Now `client/shared/Core/VehicleLink.cs` filters first to the
+  server's `linkTargetLocked` rules: owner name = ours (the spawn row's
+  owner, as Interact's hold prompt), the vehicle item's `cargo` > 0
+  (mirrors `cargo.go vehicleItemOf` via the entity defs' assets), within
+  `machineLinkReach` 6 m (≤, as the server); then the nearest. None
+  eligible: no cmd is sent and the panel says why (a shared / someone
+  else's vehicle in reach; "your vehicle is 6.5 m away: park it within
+  6 m"; no cargo hold). Server check untouched.
+
+Commands and results (this checkout, feat/phase27-combat-feel):
+
+    dotnet build client/godot/SpaceAdventure.csproj      0 Warning(s) 0 Error(s)
+    make godot-gate godot-test godot-codec godot-conformance   exit 0
+      C91 clean: one scene, no resources, shared/ engine-free
+      simdump --selftest: OVERALL: PASS (148 PASS lines, 26 new swap:/link:)
+      t22 codec PASS (11), t20 PASS (21), t23 PASS (14), t25 PASS (10),
+      t13 PASS (13 scenarios), t38 PASS, fold-parity PASS
+    $GODOT --headless --path client/godot -- -selftest   OVERALL: PASS (405 PASS; 386 before)
+
+New `-selftest` cases drive the real panels with hand-fed replies:
+`p32 swap:` slow strip with B picked + FIT/STRIP/SWAP/AMMO pressed + ammo
+and other-mod replies in between (nothing sent, still pending), the
+strip's own reply fits the scope into A and no cmd ever names B, the fit
+ends it; refused fit (partial line); close/reopen mid-swap; part gone
+before the strip landed (no fit, partial line); lost link; refused strip
+("nothing changed"). `link in` / `link out`: shared rover 2 m + my hauler
+4 m → hauler; Mira's rover 2 m + my ship 4 m → ship; only shared/foreign
+→ nothing sent + reason; my hauler at 6.5 m → nothing sent + "park it
+within 6 m". `simdump --selftest` covers the same at the pure-class level
+plus exactly-6 m in reach, no-cargo vehicle, empty own name, non-vehicles.
+
+Follow-up the same day: any gunsmith cmd in flight now serializes the
+next. FIT / STRIP / ammo record their seq + opcode; until that reply,
+FIT / STRIP / SWAP / ammo are disabled and refused with "wait for the last
+change to finish". The wait (and a swap's current step) clears on its
+matching reply, on a lost link / new session, or after
+`GunsmithView.ReplyTimeout` = 10 s ("no reply to the last change after
+10 s: check the gun"). New `-selftest` cases (`p32 wait:`): SWAP / STRIP /
+AMMO while a plain FIT is unanswered send nothing; a reply with another
+seq or opcode does not free it; the FIT's own reply does and SWAP then
+sends A's strip; held at 9.5 s, freed after 10 s; a swap with no reply is
+given up after 10 s; a lost link frees an unanswered ammo cmd.
+
+    dotnet build client/godot/SpaceAdventure.csproj      0 Warning(s) 0 Error(s)
+    make godot-gate godot-test godot-codec godot-conformance   exit 0 (simdump 148 PASS, all OVERALL: PASS)
+    $GODOT --headless --path client/godot -- -selftest   OVERALL: PASS (411 PASS)
+
+End to end on a real server: a throwaway .mjs harness (not committed;
+t51's scaffolding) that builds `server/`, starts a fresh server on
+127.0.0.1:18240 (SQLite in a temp dir, accounts, SA_START
+`credits=500,vehicle.rover=1,structure.smelter=1,weapon.pulse=1,att.optic.reflex=1,att.optic.scope4=1,ammo.cell=60,ammo.cell.ap=10`),
+two account characters A and B, then stops the server by its PID.
+`OVERALL: PASS (26 checks)`, excerpts:
+
+    A's own player spawn data "t51a-tfqrp" -> LabelOf(self) = "t51a-tfqrp"
+    vehicle 1048629 type 0x5 raw "vehicle" -> def "vehicle" owner ""                (public rover)
+    vehicle 1048655 type 0x5 raw "vehicle\u0000t51a-tfqrp" -> owner "t51a-tfqrp"   (A's)
+    vehicle 1048656 type 0x5 raw "vehicle\u0000t51b-tfqrp" -> owner "t51b-tfqrp"   (B's)
+    PASS #156 defs carry entities.vehicle.asset = vehicle.rover's asset, vehicle.rover cargo > 0
+      from the smelter: public rover 3.08 m, A's rover 3.44 m, B's rover 13.80 m
+      link in  -> public rover: status 3 "not_yours";  link in  -> my rover: status 0 link_in 1048655
+      link out -> public rover: status 3 "not_yours";  link out -> my rover: status 0 link_out 1048655
+      B's rover (13.8 m): status 3 "out_of_range"
+      fit reflex: sent seq 10 op 0x22 -> reply seq 10 op 0x22 status 0
+      sent seq 11 op 0x22 (strip) -> reply seq 11 op 0x22 status 0
+      sent seq 12 op 0x23 (ammo, same burst) -> reply seq 12 op 0x23 status 0
+      fit scope: sent seq 13 op 0x22 -> reply seq 13 op 0x22 status 0 fitted ["att.optic.scope4"]
+      fit into an occupied slot: sent seq 14 op 0x22 -> reply seq 14 op 0x22 status 3 occupied
+
+So on the wire the public rover's owner is empty, another player's is
+their character name, ours equals our own player label, as
+`VehicleLink.IsMyHold` assumes. The public rover stood NEARER than A's
+own (the old pick's failure case), and the server refused it and took
+A's. Not proven: another player's vehicle inside 6 m refused `not_yours`
+(B's spawned 13.8 m off, so the server's answer was `out_of_range`), and
+no Godot client ran against this server; the C# pick and the panel are
+proven by `-selftest` on the same shapes of data. The client measures the
+rendered position, the server the sim position, so a vehicle right at
+6 m may still be refused `out_of_range`.
+
+**Full sweep on this tree (orchestrator, 2026-12-20):** gofmt clean; `go build`,
+`go vet`, `go test -count=1 ./...` ok; `dotnet build` 0/0; `make godot-gate
+godot-test godot-codec godot-conformance` rc=0; `-selftest` OVERALL: PASS (411
+PASS lines); `npm --prefix art test` OVERALL: PASS; `make harness` 41/41 PASS;
+`make test-pg` ok. Not re-run: the kind checks and the upgrade proof from a
+`main`-written database (no server, wire or stored-data change since 52028f9).

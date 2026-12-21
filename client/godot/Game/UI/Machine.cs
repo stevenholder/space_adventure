@@ -194,6 +194,8 @@ namespace SpaceAdventure.Game.UI
 
         /// <summary>Boot: the nearest chest of mine (vehicle false) or vehicle of mine (true) within reach, 0 for none.</summary>
         public Func<bool, uint> FindLinkTarget;
+        /// <summary>Boot: why FindLinkTarget(vehicle) found none, in words (null: the generic line).</summary>
+        public Func<bool, string> WhyNoLinkTarget;
         /// <summary>Boot: what an entity id is, for the link lines ("Chest", "Rover").</summary>
         public Func<uint, string> Describe;
         /// <summary>TREE on a picker row.</summary>
@@ -414,7 +416,8 @@ namespace SpaceAdventure.Game.UI
             uint t = FindLinkTarget?.Invoke(vehicle) ?? 0;
             if (t == 0)
             {
-                Status = vehicle ? $"no vehicle of yours within {MachineRules.LinkReach:0} m" : $"no chest of yours within {MachineRules.LinkReach:0} m";
+                // #156: say why (a shared rover in reach, ours too far) rather than send a doomed link.
+                Status = WhyNoLinkTarget?.Invoke(vehicle) ?? (vehicle ? $"no vehicle of yours within {MachineRules.LinkReach:0} m" : $"no chest of yours within {MachineRules.LinkReach:0} m");
                 Rebuild();
                 return;
             }

@@ -46,6 +46,7 @@ namespace SpaceAdventure.Game
             _machineView = new MachineView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b), () => Clock.Now)
             {
                 FindLinkTarget = NearestLinkTarget,
+                WhyNoLinkTarget = v => v ? _lastVehicleLinkWhy : null,
                 Describe = DescribeEntity,
                 OnTree = r => _treeView.ShowFor(r, _machineView.Qty),
             };
@@ -133,11 +134,26 @@ namespace SpaceAdventure.Game
             return true;
         }
 
-        /// <summary>The link buttons: my nearest chest (vehicle false) or nearest vehicle within reach of the machine; 0 for none.</summary>
+        /// <summary>Why the last vehicle pick found none (VehicleLink.Pick's words).</summary>
+        private string _lastVehicleLinkWhy;
+
+        /// <summary>The link buttons: my nearest chest (vehicle false) or my own cargo vehicle (true) within reach of the machine; 0 for none.</summary>
         private uint NearestLinkTarget(bool vehicle)
         {
-            if (!_views.TryGet(_machineView.Machine, out EntityView m) || m.Root == null) return 0;
+            if (!_views.TryGet(_machineView.Machine, out EntityView m) || m.Root == null) { _lastVehicleLinkWhy = null; return 0; }
             Vector3 at = m.Root.GlobalPosition;
+            if (vehicle)
+            {
+                // #156: filter to the server's link rules (machines.go linkTargetLocked) BEFORE
+                // ranking by distance -- a shared rover at 2 m must not shadow my hauler at 4 m.
+                var cands = new List<VehicleLink.Candidate>();
+                foreach (EntityView v in _views.All)
+                    if (v.Root != null && v.Id != m.Id && (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship))
+                        cands.Add(new VehicleLink.Candidate(v.Id, v.Type, v.Owner, v.Root.GlobalPosition.DistanceTo(at)));
+                uint pick = VehicleLink.Pick(_character.Defs, _views.LabelOf(_interact._selfId), cands, MachineRules.LinkReach, out string why);
+                _lastVehicleLinkWhy = pick == 0 ? why : null;
+                return pick;
+            }
             uint best = 0;
             float bestD = MachineRules.LinkReach;
             foreach (EntityView v in _views.All)
@@ -145,11 +161,8 @@ namespace SpaceAdventure.Game
                 if (v.Root == null || v.Id == m.Id) continue;
                 // Loop polish 2: LINK NEAREST CHEST on the second side skips the chest
                 // the first side already holds -- "nearest" picked the same chest twice.
-                if (!vehicle && _machineView.State is MachineState ls && (v.Id == ls.link_in || v.Id == ls.link_out)) continue;
-                bool ok = vehicle
-                    ? v.Type == EntityType.Vehicle || v.Type == EntityType.Ship // the server says not_yours for anyone else's
-                    : v.Type == EntityType.Structure && _interact.IsMine(v) && IsPlainChest(v.Def);
-                if (!ok) continue;
+                if (_machineView.State is MachineState ls && (v.Id == ls.link_in || v.Id == ls.link_out)) continue;
+                if (!(v.Type == EntityType.Structure && _interact.IsMine(v) && IsPlainChest(v.Def))) continue;
                 float d = v.Root.GlobalPosition.DistanceTo(at);
                 if (d <= bestD) { bestD = d; best = v.Id; }
             }
@@ -395,6 +408,53 @@ namespace SpaceAdventure.Game
             Check("machine: the smelter serves iron ingots, not the rifle", smelter != null && ingot != null && smelter.ServesRecipe(ingot) && !smelter.ServesRecipe(pulse));
             Check("vendor: a capped row says what today leaves", Interaction.DailyLeftOf("{\"credits\":1,\"daily_left\":12}") == 12 && Interaction.DailyLeftOf("{\"credits\":1}") == null);
             Check("wire: a server frame may be 128 KiB (defs outgrew 64)", Wire.MaxServerMessageSize == 128 * 1024 && Wire.MaxServerMessageSize > Wire.MaxMessageSize);
+            Phase33LinkChecks(Check, real);
+        }
+
+        /// <summary>
+        /// #156: LINK MY VEHICLE on the real panel, the pick as Boot's
+        /// NearestLinkTarget makes it (VehicleLink.Pick over the vehicles in
+        /// view): which target each side's link names, and the line when none.
+        /// </summary>
+        private static void Phase33LinkChecks(System.Action<string, bool> Check, Defs real)
+        {
+            var defs = new Defs { Items = real.Items, Recipes = real.Recipes, Entities = new Dictionary<string, EntityDef>
+            {
+                ["vehicle"] = new EntityDef { Type = "vehicle", Asset = real.Item("vehicle.rover")?.Asset ?? "vehicle.rover.v1" },
+                ["ship"] = new EntityDef { Type = "ship", Asset = real.Item("ship.v1")?.Asset ?? "ship.v1" },
+            } };
+            var root = new Control();
+            var sent = new List<string>();
+            ushort seq = 0;
+            var view = new MachineView(root, new Character { Defs = defs }, new SkillSheet(), null, () => ++seq, b => sent.Add(System.Text.Encoding.UTF8.GetString(b)), () => 0);
+            VehicleLink.Candidate[] near = null;
+            string why = null;
+            view.FindLinkTarget = vehicle => vehicle ? VehicleLink.Pick(defs, "Kade", near, MachineRules.LinkReach, out why) : 0;
+            view.WhyNoLinkTarget = vehicle => vehicle ? why : null;
+            view.OpenOn(9, "structure.smelter");
+            view.Show(false);
+            const ushort V = EntityType.Vehicle, S = EntityType.Ship;
+            (string body, string status) Press(string side, params VehicleLink.Candidate[] cs)
+            {
+                near = cs;
+                sent.Clear();
+                view.Status = "";
+                view.LinkNearest(side, true);
+                return (sent.Count == 1 ? sent[0] : sent.Count == 0 ? "" : "MANY", view.Status);
+            }
+            string Want(string side, uint target) => MachineRules.LinkBody(9, side, target);
+            foreach (string side in new[] { "in", "out" })
+            {
+                var r = Press(side, new VehicleLink.Candidate(31, V, "", 2), new VehicleLink.Candidate(32, V, "Kade", 4));
+                Check($"link {side}: shared rover at 2 m, my hauler at 4 m -> links my hauler", r.body.EndsWith(Want(side, 32)));
+                r = Press(side, new VehicleLink.Candidate(33, V, "Mira", 2), new VehicleLink.Candidate(34, S, "Kade", 4));
+                Check($"link {side}: Mira's rover at 2 m, my ship at 4 m -> links my ship", r.body.EndsWith(Want(side, 34)));
+                r = Press(side, new VehicleLink.Candidate(31, V, "", 2), new VehicleLink.Candidate(33, V, "Mira", 3));
+                Check($"link {side}: only shared / foreign vehicles -> nothing sent, says why ('{r.status}')", r.body == "" && r.status.Contains("shared or someone else's"));
+                r = Press(side, new VehicleLink.Candidate(32, V, "Kade", 6.5f));
+                Check($"link {side}: my hauler at 6.5 m (reach 6) -> nothing sent, says park it nearer ('{r.status}')", r.body == "" && r.status.Contains("park it within 6 m"));
+            }
+            root.Free();
         }
 
         /// <summary>server/data items + recipes from the checkout (the defs payload's source), else a cut-down rifle chain.</summary>

@@ -61,7 +61,7 @@ namespace SpaceAdventure.Game
 
         private void Phase32Init()
         {
-            _gunsmith = new GunsmithView(_ui.Root, _character, _icons, _assets, NextCmdSeq, b => _net.Send(b));
+            _gunsmith = new GunsmithView(_ui.Root, _character, _icons, _assets, NextCmdSeq, b => _net.Send(b)) { Now = () => Clock.Now };
             _laserDots = new LaserDots(this);
             ItemSlot.OnGunsmith = st => OpenGunsmith(st);
         }
@@ -168,13 +168,14 @@ namespace SpaceAdventure.Game
                 try { weapon = (long?)Newtonsoft.Json.Linq.JObject.Parse(r.Body ?? "{}")["weapon"]?["uid"] ?? 0; } catch (Newtonsoft.Json.JsonException) { }
                 _character.OnModResult(r.Body, r.Opcode == Op.Ammo && weapon == held && held != 0);
                 string after = _character.EquippedInst.TryGetValue("primary", out ItemStack p2) ? p2.ammo ?? "" : "";
-                _gunsmith.OnResult(true, r.Opcode == Op.Ammo ? $"loads {_character.Defs.ItemName(LoadedOf(weapon))} on the next reload" : "fitted parts updated");
+                string okWords = r.Opcode == Op.Ammo ? $"loads {_character.Defs.ItemName(LoadedOf(weapon))} on the next reload" : "fitted parts updated";
+                string line = _gunsmith.OnResult(r.Seq, r.Opcode, true, okWords);
+                if (line != okWords) { _interact.Notice = line; _noticeUntil = Clock.Now + 3; } // a swap's step: said even with the panel shut
                 GD.Print($"p32: {(r.Opcode == Op.Ammo ? "ammo" : "mod")} ok weapon={weapon} fitted=[{string.Join(",", Character.FittedIds(FindInst(weapon)))}] ammo {before}->{after}");
             }
             else
             {
-                string words = ModWords(ReasonCode(r.Body));
-                _gunsmith.OnResult(false, words);
+                string words = _gunsmith.OnResult(r.Seq, r.Opcode, false, ModWords(ReasonCode(r.Body)));
                 _interact.Notice = words;
                 _noticeUntil = Clock.Now + 2;
                 GD.Print($"p32: {(r.Opcode == Op.Ammo ? "ammo" : "mod")} refused {ReasonCode(r.Body)}");
@@ -204,9 +205,21 @@ namespace SpaceAdventure.Game
             return _fittedById.TryGetValue(_net?.EntityId ?? 0, out string[] ids) ? ids : Array.Empty<string>();
         }
 
+        /// <summary>The session a pending swap's replies belong to (#155): a new client or a new join drops it.</summary>
+        private NetClient _p32Net;
+        private uint _p32Entity;
+
         private void Phase32Frame()
         {
             if (_gunsmith == null) return;
+            if (_gunsmith.AwaitingReply && (_net != _p32Net || _net.EntityId != _p32Entity || _net.State != LinkState.Joined))
+            {
+                GD.Print($"p32: gunsmith wait dropped: link {_net.State}");
+                _gunsmith.LinkLost();
+            }
+            _gunsmith.Expire();
+            _p32Net = _net;
+            _p32Entity = _net.EntityId;
             if (_gunsmith.Open) _gunsmith.Tick((float)Clock.Dt);
             Defs defs = _character.Defs;
             string[] own = OwnFitted();
@@ -500,6 +513,148 @@ namespace SpaceAdventure.Game
                 }
             }
             bin.Free();
+            Phase32SwapChecks(Check, d, assets);
+        }
+
+        /// <summary>
+        /// #155: the gunsmith's SWAP on the real panel, replies fed by hand:
+        /// a slow strip with an ammo reply and a weapon switch in between, a
+        /// refused fit, a reopen, the part gone, a lost link, a refused strip.
+        /// Every cmd the panel sends is recorded with its seq.
+        /// </summary>
+        private static void Phase32SwapChecks(Action<string, bool> Check, Defs d, AssetRegistry assets)
+        {
+            const long A = 101, B = 202, Reflex = 500, Scope = 900;
+            string Rifle(long uid, bool reflexOn) => $"{{\"item\":\"weapon.pulse\",\"qty\":1,\"uid\":{uid},\"quality\":50,\"dur\":100,\"dur_max\":100"
+                + (reflexOn ? $",\"mods\":[{{\"item\":\"att.optic.reflex\",\"qty\":1,\"uid\":{(uid == A ? Reflex : Reflex + 1)},\"quality\":50,\"slot\":\"optic\"}}]" : "") + "}";
+            string Part(string item, long uid) => $"{{\"item\":\"{item}\",\"qty\":1,\"uid\":{uid},\"quality\":60}}";
+            string Bag(params string[] rows) => "{\"inventory\":[" + string.Join(",", rows) + "]}";
+            // Before: A and B both carry a reflex; a scope in the bag.
+            string before = Bag(Rifle(A, true), Rifle(B, true), Part("att.optic.scope4", Scope));
+            // After A's strip: A bare, its reflex back in the bag, the scope still there.
+            string stripped = Bag(Rifle(A, false), Rifle(B, true), Part("att.optic.reflex", Reflex), Part("att.optic.scope4", Scope));
+
+            var root = new Control();
+            double clock = 0;
+            (GunsmithView v, Character ch, List<(ushort seq, string body)> sent) Make()
+            {
+                var c = new Character { Defs = d };
+                c.OnWallet(before);
+                var log = new List<(ushort, string)>();
+                ushort seq = 0;
+                ushort last = 0;
+                var view = new GunsmithView(root, c, null, assets, () => last = ++seq, bytes => log.Add((last, System.Text.Encoding.UTF8.GetString(bytes))));
+                view.Now = () => clock;
+                view.WeaponUid = A;
+                view.SelSlot = "optic";
+                view.SelAttach = Scope;
+                return (view, c, log);
+            }
+            bool Names(string body, long weapon) => body.Contains($"\"weapon\":{weapon},");
+
+            // 1. Slow strip; B picked and FIT / AMMO pressed meanwhile; an unrelated ammo reply; then the strip lands.
+            var (g, chr, cmds) = Make();
+            g.SwapIn();
+            bool stripOut = cmds.Count == 1 && Names(cmds[0].body, A) && cmds[0].body.Contains("\"strip\":true") && g.Swap.Pending;
+            Check("p32 swap: SWAP sends A's strip only, and waits", stripOut);
+            ushort stripSeq = cmds.Count > 0 ? cmds[0].seq : (ushort)0;
+            g.WeaponUid = B; g.SelSlot = "optic"; g.SelAttach = Scope; // the player switches to B mid-swap
+            g.Fit(); g.Strip(); g.SwapIn(); g.LoadAmmo("ammo.cell.ap");
+            Check("p32 swap: FIT / STRIP / SWAP / AMMO on B while it runs are refused and say why", cmds.Count == 1 && g.Status == GunsmithView.SwapBusy);
+            g.OnResult((ushort)(stripSeq + 50), Op.Ammo, true, "loads AP on the next reload");
+            g.OnResult(stripSeq, Op.Ammo, true, "loads AP on the next reload");
+            g.OnResult((ushort)(stripSeq + 51), Op.Mod, false, "nothing fitted there");
+            Check("p32 swap: unrelated ammo / mod replies send nothing and keep it pending", cmds.Count == 1 && g.Swap.Pending && g.Swap.State == GunsmithSwap.Step.Stripping);
+            chr.OnWallet(stripped);
+            g.OnResult(stripSeq, Op.Mod, true, "fitted parts updated");
+            bool fitA = cmds.Count == 2 && Names(cmds[1].body, A) && cmds[1].body.Contains("\"slot\":\"optic\"") && cmds[1].body.Contains($"\"attach\":{Scope}");
+            Check("p32 swap: the strip's own reply fits the scope into A (the recorded gun), though B is on screen", fitA);
+            Check("p32 swap: nothing ever names B", !cmds.Exists(x => Names(x.body, B)));
+            ushort fitSeq = cmds.Count > 1 ? cmds[1].seq : (ushort)0;
+            g.OnResult(fitSeq, Op.Mod, true, "fitted parts updated");
+            Check("p32 swap: the fit's reply ends it: 'fitted …', idle", !g.Swap.Pending && g.Status.StartsWith("fitted ") && cmds.Count == 2);
+
+            // 2. A rejected fit: the partial result, plainly.
+            (g, chr, cmds) = Make();
+            g.SwapIn();
+            chr.OnWallet(stripped);
+            g.OnResult(cmds[0].seq, Op.Mod, true, "fitted parts updated");
+            g.OnResult(cmds.Count > 1 ? cmds[1].seq : (ushort)0, Op.Mod, false, "does not fit this gun");
+            Check($"p32 swap: a refused fit says the old part is off and the new NOT fitted ('{g.Status}')", !g.Swap.Pending && g.Status.StartsWith("partial swap")
+                && g.Status.Contains("NOT fitted") && g.Status.Contains("does not fit this gun") && !g.Status.StartsWith("fitted"));
+
+            // 3. Close and reopen mid-swap: the line and the gun are kept, the strip's reply still fits A.
+            (g, chr, cmds) = Make();
+            g.SwapIn();
+            g.OpenOn(null);
+            g.Show(false);
+            g.WeaponUid = B;
+            g.OpenOn(null);
+            bool kept = g.Swap.Pending && g.WeaponUid == A && g.Status.StartsWith("swap: stripping");
+            g.Show(false);
+            chr.OnWallet(stripped);
+            g.OnResult(cmds[0].seq, Op.Mod, true, "fitted parts updated");
+            Check($"p32 swap: reopened mid-swap it shows A and its line; the strip's reply still fits A ('{g.Status}')", kept && cmds.Count == 2 && Names(cmds[1].body, A));
+
+            // 4. The part left the bag before the strip landed: no fit, the partial said.
+            (g, chr, cmds) = Make();
+            g.SwapIn();
+            chr.OnWallet(Bag(Rifle(A, false), Rifle(B, true), Part("att.optic.reflex", Reflex)));
+            g.OnResult(cmds[0].seq, Op.Mod, true, "fitted parts updated");
+            Check($"p32 swap: the scope gone: no fit sent, the partial said ('{g.Status}')", cmds.Count == 1 && !g.Swap.Pending && g.Status.StartsWith("partial swap") && g.Status.Contains("no longer in the bag"));
+
+            // 5. The link drops mid-swap: cleared, a late reply sends nothing.
+            (g, chr, cmds) = Make();
+            g.SwapIn();
+            g.LinkLost();
+            string lost = g.Status;
+            g.OnResult(cmds[0].seq, Op.Mod, true, "fitted parts updated");
+            Check($"p32 swap: a lost link clears it and says check the gun; a late reply sends nothing ('{lost}')", !g.Swap.Pending && cmds.Count == 1 && lost.StartsWith("connection lost"));
+
+            // 6. A refused strip: nothing changed, said so.
+            (g, chr, cmds) = Make();
+            g.SwapIn();
+            g.OnResult(cmds[0].seq, Op.Mod, false, "no room in the bag");
+            Check($"p32 swap: a refused strip sends no fit and says nothing changed ('{g.Status}')", cmds.Count == 1 && !g.Swap.Pending && g.Status.Contains("nothing changed"));
+
+            // 7. Any gunsmith cmd in flight serializes the next: a plain FIT unanswered, SWAP waits; the FIT's reply frees it.
+            (g, chr, cmds) = Make();
+            g.SelSlot = "muzzle"; g.SelAttach = Scope; // a plain FIT (here into a slot the server would refuse: the reply is what matters)
+            g.Fit();
+            ushort plain = cmds.Count == 1 ? cmds[0].seq : (ushort)0;
+            g.SelSlot = "optic"; g.SelAttach = Scope;
+            g.SwapIn(); g.Strip(); g.LoadAmmo("ammo.cell.ap");
+            Check($"p32 wait: SWAP / STRIP / AMMO while a plain FIT is unanswered send nothing ('{g.Status}')", cmds.Count == 1 && g.AwaitingReply && !g.Swap.Pending && g.Status == GunsmithView.WaitBusy);
+            g.OnResult(plain, Op.Ammo, true, "x");
+            g.OnResult((ushort)(plain + 7), Op.Mod, true, "x");
+            g.SwapIn();
+            Check("p32 wait: a reply with another opcode or seq does not free it", cmds.Count == 1 && g.AwaitingReply);
+            g.OnResult(plain, Op.Mod, false, "that slot does not take it");
+            g.SwapIn();
+            Check("p32 wait: the FIT's own reply frees it, and SWAP then sends A's strip", g.Swap.Pending && cmds.Count == 2 && Names(cmds[1].body, A) && cmds[1].body.Contains("\"strip\":true"));
+
+            // 8. A lost reply cannot lock the panel: ReplyTimeout frees a plain wait and a swap.
+            clock = 0;
+            (g, chr, cmds) = Make();
+            g.Fit();
+            clock = GunsmithView.ReplyTimeout - 0.5;
+            g.SwapIn();
+            bool held = cmds.Count == 1 && g.Status == GunsmithView.WaitBusy;
+            clock = GunsmithView.ReplyTimeout + 0.5;
+            g.Expire();
+            string freed = g.Status;
+            g.SwapIn();
+            Check($"p32 wait: held at {GunsmithView.ReplyTimeout - 0.5:0.0} s, freed after {GunsmithView.ReplyTimeout:0} s with a line, then SWAP sends ('{freed}')",
+                held && freed.StartsWith("no reply to the last change") && cmds.Count == 2 && g.Swap.Pending);
+            clock += GunsmithView.ReplyTimeout + 0.5;
+            g.Expire();
+            Check($"p32 wait: a swap with no reply is given up after {GunsmithView.ReplyTimeout:0} s ('{g.Status}')", !g.AwaitingReply && g.Status.StartsWith("no reply to the swap"));
+            clock = 0;
+            (g, chr, cmds) = Make();
+            g.LoadAmmo("ammo.cell.ap");
+            g.LinkLost();
+            Check($"p32 wait: a lost link frees an unanswered ammo cmd ('{g.Status}')", !g.AwaitingReply && g.Status.StartsWith("connection lost"));
+            root.Free();
         }
     }
 }

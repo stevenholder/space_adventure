@@ -238,13 +238,13 @@ namespace SpaceAdventure.Game.UI
             return WeaponFold.Fold(D, weapon.item, weapon.quality, weapon.dur, weapon.dur_max, weapon.uid, mods, weapon.ammo);
         }
 
-        /// <summary>Opens on a weapon (null: the worn one).</summary>
+        /// <summary>Opens on a weapon (null: the worn one; a pending swap's gun while one runs).</summary>
         public void OpenOn(ItemStack weapon)
         {
-            WeaponUid = weapon?.uid ?? 0;
+            WeaponUid = weapon?.uid ?? (Swap.Pending ? Swap.Weapon : 0);
             SelSlot = "";
             SelAttach = 0;
-            Status = "";
+            if (!Swap.Pending) Status = ""; // a running swap keeps its line across close / reopen
             Show(true);
         }
 
@@ -258,38 +258,201 @@ namespace SpaceAdventure.Game.UI
 
         public void Tick(float dt) => _stage?.Tick(dt);
 
-        private long _fitAfterStrip;
+        /// <summary>
+        /// A SWAP in flight (#155): the strip's seq, the gun, the slot and the
+        /// replacement, recorded when it was sent. Only the strip's own reply
+        /// moves it on, and the fit goes to the recorded gun and slot whatever
+        /// the panel shows by then.
+        /// </summary>
+        public readonly GunsmithSwap Swap = new GunsmithSwap();
+        private string _swapOld = "", _swapNew = "";
 
-        /// <summary>A mod / ammo reply (Boot.Phase32): the status line; a SWAP's strip went through, so fit the pick.</summary>
-        public void OnResult(bool ok, string words)
+        public const string SwapBusy = "a swap is in progress: wait for it to finish";
+        public const string WaitBusy = "wait for the last change to finish";
+
+        /// <summary>
+        /// How long an unanswered gunsmith cmd (or a swap's step) holds the
+        /// panel before it is given up on, seconds. The server answers every
+        /// cmd on the tick it arrives, so 10 s only ever trips on a lost reply.
+        /// </summary>
+        public const double ReplyTimeout = 10.0;
+
+        /// <summary>The clock (Boot: Clock.Now); the selftest drives its own.</summary>
+        public Func<double> Now = () => 0;
+
+        // A plain FIT / STRIP / ammo cmd not yet answered, by its seq + opcode.
+        private bool _waiting;
+        private ushort _waitSeq, _waitOp;
+        private double _waitSince, _swapSince;
+
+        /// <summary>A gunsmith cmd is out (a plain one, or a swap's step): further changes wait.</summary>
+        public bool AwaitingReply => _waiting || Swap.Pending;
+
+        private void Await(ushort seq, ushort op) { _waiting = true; _waitSeq = seq; _waitOp = op; _waitSince = Now(); }
+
+        /// <summary>Per frame (and before any action): an answer overdue by ReplyTimeout is given up on, said so.</summary>
+        public void Expire()
         {
-            Status = words;
-            if (ok && _fitAfterStrip != 0) { SelAttach = _fitAfterStrip; _fitAfterStrip = 0; Fit(); }
-            else if (!ok) _fitAfterStrip = 0;
+            double now = Now();
+            bool changed = false;
+            if (_waiting && now - _waitSince > ReplyTimeout)
+            {
+                _waiting = false;
+                Status = $"no reply to the last change after {ReplyTimeout:0} s: check the gun";
+                changed = true;
+            }
+            if (Swap.Pending && now - _swapSince > ReplyTimeout)
+            {
+                bool stripping = Swap.State == GunsmithSwap.Step.Stripping;
+                Swap.Clear();
+                Status = stripping
+                    ? $"no reply to the swap after {ReplyTimeout:0} s: check the gun ({D.ItemName(_swapOld)} may or may not be off)"
+                    : $"no reply to the swap after {ReplyTimeout:0} s: {D.ItemName(_swapOld)} is off, {D.ItemName(_swapNew)} may not be fitted: check the gun";
+                changed = true;
+            }
+            if (changed && Open) Rebuild();
+        }
+
+        /// <summary>
+        /// A mod / ammo reply (Boot.Phase32) by its echoed seq and opcode: the
+        /// status line, and the swap's next step when it is the swap's reply.
+        /// Returns the line for the HUD notice.
+        /// </summary>
+        public string OnResult(ushort seq, ushort op, bool ok, string words)
+        {
+            if (_waiting && seq == _waitSeq && op == _waitOp) _waiting = false;
+            string slot = GunsmithRules.SlotLabel(Swap.Slot);
+            switch (Swap.OnReply(seq, op, ok))
+            {
+                case GunsmithSwap.Outcome.Unrelated:
+                    if (!Swap.Pending) Status = words; // a running swap keeps its line
+                    break;
+                case GunsmithSwap.Outcome.StripRefused:
+                    Status = $"swap stopped: {words} (nothing changed)";
+                    words = Status;
+                    break;
+                case GunsmithSwap.Outcome.FitNext:
+                    Status = ContinueSwap();
+                    words = Status;
+                    break;
+                case GunsmithSwap.Outcome.Swapped:
+                    Status = $"fitted {D.ItemName(_swapNew)} in {slot} ({D.ItemName(_swapOld)} back in the bag)";
+                    words = Status;
+                    break;
+                case GunsmithSwap.Outcome.FitRefused:
+                    Status = Partial(slot, words);
+                    words = Status;
+                    break;
+            }
             if (Open) Rebuild();
+            return words;
+        }
+
+        private string Partial(string slot, string why) =>
+            $"partial swap: {D.ItemName(_swapOld)} is off {slot} (in the bag), {D.ItemName(_swapNew)} was NOT fitted: {why}";
+
+        /// <summary>The strip landed: fit the recorded replacement into the recorded gun and slot (never the one on screen).</summary>
+        private string ContinueSwap()
+        {
+            ItemStack w = Weapons().Find(x => x.uid == Swap.Weapon);
+            ItemStack att = null;
+            if (_character.Inventory != null)
+                foreach (ItemStack st in _character.Inventory)
+                    if (st != null && st.IsInstance && st.uid == Swap.Replacement) { att = st; break; }
+            string slot = GunsmithRules.SlotLabel(Swap.Slot);
+            if (w == null || att == null || !WeaponFold.Fits(D, w.item, Swap.Slot, att.item))
+            {
+                string why = w == null ? "the gun is no longer in the bag" : att == null ? "the part is no longer in the bag" : "it does not fit that slot";
+                Swap.Clear();
+                return Partial(slot, why);
+            }
+            ushort seq = _nextSeq();
+            _send(Character.ModCmd(seq, Swap.Weapon, Swap.Slot, Swap.Replacement));
+            Swap.Fitting(seq);
+            _swapSince = Now();
+            return $"swap: {D.ItemName(_swapOld)} stripped, fitting {D.ItemName(_swapNew)}…";
+        }
+
+        /// <summary>The connection dropped (or a new session began) with a swap out: its replies will never come.</summary>
+        public void LinkLost()
+        {
+            if (_waiting && !Swap.Pending)
+            {
+                _waiting = false;
+                Status = "connection lost: the last change may or may not have happened: check the gun";
+                if (Open) Rebuild();
+                return;
+            }
+            _waiting = false;
+            if (!Swap.Pending) return;
+            bool stripping = Swap.State == GunsmithSwap.Step.Stripping;
+            Swap.Clear();
+            Status = stripping
+                ? $"connection lost during the swap: check the gun ({D.ItemName(_swapOld)} may or may not be off)"
+                : $"connection lost during the swap: {D.ItemName(_swapOld)} is off, {D.ItemName(_swapNew)} may not be fitted: check the gun";
+            if (Open) Rebuild();
+        }
+
+        /// <summary>A conflicting action while a swap runs or a change is unanswered: refused, said so.</summary>
+        private bool Busy()
+        {
+            Expire();
+            if (!AwaitingReply) return false;
+            Status = Swap.Pending ? SwapBusy : WaitBusy;
+            if (Open) Rebuild();
+            return true;
         }
 
         public void Fit()
         {
+            if (Busy()) return;
             ItemStack w = Weapon();
             if (w == null || SelSlot == "" || SelAttach == 0) return;
-            _send(Character.ModCmd(_nextSeq(), w.uid, SelSlot, SelAttach));
+            ushort seq = _nextSeq();
+            Await(seq, Op.Mod);
+            _send(Character.ModCmd(seq, w.uid, SelSlot, SelAttach));
             Status = "fitting…";
         }
 
         public void Strip()
         {
+            if (Busy()) return;
             ItemStack w = Weapon();
             if (w == null || SelSlot == "" || FittedIn(w, SelSlot) == null) return;
-            _send(Character.StripCmd(_nextSeq(), w.uid, SelSlot));
+            ushort seq = _nextSeq();
+            Await(seq, Op.Mod);
+            _send(Character.StripCmd(seq, w.uid, SelSlot));
             Status = "stripping…";
+        }
+
+        /// <summary>SWAP: strip the picked slot, then (on that strip's own success) fit the picked part. An empty slot just fits.</summary>
+        public void SwapIn()
+        {
+            if (Busy()) return;
+            ItemStack w = Weapon();
+            if (w == null || SelSlot == "" || SelAttach == 0) return;
+            ItemStack fitted = FittedIn(w, SelSlot);
+            if (fitted == null) { Fit(); return; }
+            ItemStack att = Candidates(w, SelSlot).Find(c => c.uid == SelAttach);
+            if (att == null) return;
+            ushort seq = _nextSeq();
+            if (!Swap.Begin(seq, Op.Mod, w.uid, SelSlot, SelAttach)) return;
+            _swapOld = fitted.item;
+            _swapNew = att.item;
+            _swapSince = Now();
+            _send(Character.StripCmd(seq, w.uid, SelSlot));
+            Status = $"swap: stripping {D.ItemName(_swapOld)}…";
+            if (Open) Rebuild();
         }
 
         public void LoadAmmo(string type)
         {
+            if (Busy()) return;
             ItemStack w = Weapon();
             if (w == null) return;
-            _send(Character.AmmoCmd(_nextSeq(), w.uid, type));
+            ushort seq = _nextSeq();
+            Await(seq, Op.Ammo);
+            _send(Character.AmmoCmd(seq, w.uid, type));
             Status = "loading…";
         }
 
@@ -424,8 +587,8 @@ namespace SpaceAdventure.Game.UI
             {
                 ItemStack fitted = FittedIn(w, SelSlot);
                 var head = LabelRow(body, $"{GunsmithRules.SlotLabel(SelSlot)}  ·  {(fitted == null ? "empty" : "fitted: " + D.ItemName(fitted.item))}  ·  {cands.Count} in the bag fit", 14, Styles.Cream);
-                if (sel != null) head.AddChild(Styles.Button(fitted == null ? "FIT" : "SWAP", false, () => { if (FittedIn(Weapon(), SelSlot) == null) Fit(); else { _fitAfterStrip = SelAttach; Strip(); } }));
-                if (fitted != null) head.AddChild(Styles.Button("STRIP", true, Strip));
+                if (sel != null) { Button fb = Styles.Button(fitted == null ? "FIT" : "SWAP", false, SwapIn); fb.Disabled = AwaitingReply; head.AddChild(fb); }
+                if (fitted != null) { Button sb = Styles.Button("STRIP", true, Strip); sb.Disabled = AwaitingReply; head.AddChild(sb); }
                 var grid = new HFlowContainer();
                 grid.AddThemeConstantOverride("h_separation", 6);
                 grid.AddThemeConstantOverride("v_separation", 6);
@@ -453,7 +616,13 @@ namespace SpaceAdventure.Game.UI
                 string a = id;
                 Button b = Styles.Button($"{(id == loaded ? "› " : "")}{D.ItemName(id).ToUpperInvariant()} ×{count}", false, () => { if (a != loaded) LoadAmmo(a); });
                 if (id != loaded) b.Modulate = new Color(1, 1, 1, 0.7f);
+                b.Disabled = AwaitingReply;
                 ammoRow.AddChild(b);
+            }
+            if (Swap.Pending)
+            {
+                ItemStack sw = Weapons().Find(x => x.uid == Swap.Weapon);
+                Line(body, $"swap running on {(sw == null ? "a gun" : D.ItemName(sw.Display))} ({GunsmithRules.SlotLabel(Swap.Slot)}): other changes wait for it", Styles.Shield, 12);
             }
             if (Status != "") Line(body, Status, Status.StartsWith("fitted") || Status.StartsWith("stripped") || Status.StartsWith("loads") ? Styles.Good : Styles.Amber, 13);
             Line(body, "switching ammo unloads the magazine; the next reload loads the new type", Styles.Dust, 11);

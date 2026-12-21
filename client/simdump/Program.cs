@@ -429,6 +429,8 @@ internal static partial class Program
 
         GunplayChecks();
         FoldChecks(); // Phase 32, Program.Fold.cs
+        GunsmithSwapChecks(); // #155, Program.Links.cs
+        VehicleLinkChecks(); // #156, Program.Links.cs
 
         // FaceOf/DirOf must invert each other, or seam crossings drift.
         foreach (var d in new[] { new Vec3(1, 0.3, -0.2), new Vec3(-0.1, 1, 0.4), new Vec3(0.2, -0.3, -1) })
