@@ -960,6 +960,7 @@ namespace SpaceAdventure.Game
             Check("first steps: an attachment owned points at the gunsmith; repaired = max under the quality's max",
                 FirstStepsRules.Compute(new LoopState { OwnsAttachment = true }, k => k == "gunsmith" ? "N" : "F")[3].Steps[1].Text.Contains("gunsmith (N)")
                 && FirstStepsRules.WasRepaired(100, 50, 97) && !FirstStepsRules.WasRepaired(100, 50, 100) && !FirstStepsRules.WasRepaired(100, 17, 90));
+            FirstStepsNormalPathCheck(Check, Plan);
             // Stage 3's last line: a piece I made counts in the bag and worn; bought or someone else's does not.
             {
                 Func<string, ItemDef> armorDef = id => id.StartsWith("armor.") ? new ItemDef { Armor = new ArmorDef() } : new ItemDef();
@@ -1057,6 +1058,75 @@ namespace SpaceAdventure.Game
                         if (ch > ' ' && !font.HasChar(ch)) missing.Add(ch);
             Check($"font: the display font has every glyph the UI strings use{(font == null ? " (font not loaded)" : missing.Count > 0 ? "; missing: " + string.Join(" ", missing) : "")}",
                 font != null && missing.Count == 0);
+        }
+
+        /// <summary>
+        /// #157: the intended FIRST STEPS path, one real milestone at a time. After each, the card
+        /// must stand on exactly the next line, with nothing after it ticked. Every milestone is
+        /// reached in order, so this holds whatever is decided about shortcuts (docs/QA-STATUS.md #157).
+        /// </summary>
+        private static void FirstStepsNormalPathCheck(Action<string, bool> Check, Func<int, int, int, DrillGuide?> plan)
+        {
+            var bag = new Dictionary<string, int>();
+            var xp = new Dictionary<string, long>();
+            var missions = new HashSet<string>();
+            int Has(string id) => bag.TryGetValue(id, out int n) ? n : 0;
+            var s = new LoopState
+            {
+                Count = Has,
+                Xp = id => xp.TryGetValue(id, out long x) ? x : 0,
+                MissionDone = missions.Contains,
+            };
+            bool drillWorn = false;
+            Func<string, ItemDef> def = id => id.StartsWith("armor.") ? new ItemDef { Armor = new ArmorDef() } : new ItemDef();
+            var made = new ItemStack { item = "armor.gloves.scout", uid = 7, maker = "Nova" };
+
+            // After the milestone: the stage and line (1-based, as the card prints them) the player should read; 0.0 = path done.
+            var path = new (string What, System.Action Do, int Stage, int Line)[]
+            {
+                ("spawned", () => { }, 1, 1),
+                ("9 scrap", () => bag["mat.scrap"] = 9, 1, 1),
+                ("10 scrap", () => bag["mat.scrap"] = 10, 1, 2),
+                ("drill crafted, not worn", () => { bag["mat.scrap"] = 0; bag["tool.drill.crude"] = 1; }, 1, 2),
+                ("drill worn", () => drillWorn = true, 1, 3),
+                ("ore drilled", () => xp["mining"] = 5, 1, 4),
+                ("First Scrap paid", () => { missions.Add("mission.first_scrap"); s.Credits = 180; }, 1, 5),
+                ("Scout Gloves bought and worn", () => { s.Credits = 60; s.WearsArmor = true; }, 2, 1),
+                ("steel smelted", () => { bag["mat.steel"] = 1; xp["smithing"] = 19; }, 2, 2),
+                ("pulser owned", () => s.Weapon = true, 2, 3),
+                ("Pest control paid", () => missions.Add("mission.cull.wild"), 2, 4),
+                ("worn gear repaired", () => s.Repaired = FirstStepsRules.WasRepaired(100, 50, 97), 3, 1),
+                ("workbench placed", () => s.OwnsBench = true, 3, 2),
+                ("chest placed", () => s.OwnsChest = true, 3, 3),
+                ("rover hold loaded, not yet unloaded", () => s.HoldLoaded = true, 3, 3),
+                ("unloaded into own chest", () => s.ChestFilled = true, 3, 4),
+                ("smelter placed", () => s.Machine = true, 3, 5),
+                ("chests linked in and out", () => s.Linked = true, 3, 6),
+                ("armor crafted", () => s.CraftedArmor = FirstStepsRules.MadeArmor(new[] { made }, Array.Empty<ItemStack>(), def, "Nova"), 4, 1),
+                ("banked", () => s.Banked = true, 4, 2),
+                ("attachment crafted, not fitted", () => s.OwnsAttachment = true, 4, 2),
+                ("attachment fitted", () => s.Fitted = true, 4, 3),
+                ("in a party", () => s.InParty = true, 4, 4),
+                ("Thin the herd paid", () => missions.Add("mission.cull"), 0, 0),
+            };
+            string wrong = "";
+            foreach (var (what, act, stage, line) in path)
+            {
+                act();
+                // What Boot's DrillGuide.Plan(..., equipped) hands the card: a worn drill leaves nothing to make.
+                s.Guide = plan(Has("mat.scrap"), Has("mat.parts"), Has("tool.drill.crude")) is DrillGuide g ? g with { Equipped = drillWorn } : null;
+                var stages = FirstStepsRules.Compute(s, _ => "F");
+                int si = FirstStepsRules.CurrentStage(stages);
+                int li = si < 0 ? -1 : FirstStepsRules.Current(stages[si].Steps);
+                bool ahead = si >= 0 && (stages[si].Steps.FindLastIndex(x => x.Done) > li
+                    || stages.FindLastIndex(x => x.Steps.Exists(y => y.Done)) > si);
+                if (si + 1 != stage || li + 1 != line || ahead)
+                {
+                    wrong = $"; after \"{what}\": at {si + 1}.{li + 1}{(ahead ? " with a later line ticked" : "")}, want {stage}.{line}";
+                    break;
+                }
+            }
+            Check($"first steps: the normal path, stages 1-4, one milestone at a time ({path.Length} states){wrong}", wrong == "");
         }
     }
 }
