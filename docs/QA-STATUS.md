@@ -3996,3 +3996,86 @@ Closed the concept pass through Points of Interest V2. The archive retains all v
 ## Playable starter slice planning · #165
 
 Linked the gameplay and visual roadmaps to the fresh-player observation in #166 and coordinator planning issue stevenholder/sunward-coordinator#40. Checked local document paths, route steps against FirstSteps.cs, asset IDs against the manifest and the staged diff. This is planning evidence only. No new game run, timing result or coordinator activation is claimed.
+
+## FIRST STEPS shortcuts: test and diagnosis · #157
+
+Base cc39624f62aedbfa37ee077543ba502d973696c7. Test and evidence only: no production code or
+rule changed. Changed files: `client/godot/Game/Boot.Playtest.cs` (selftest code only) and this file.
+
+**Added:** `first steps: the normal path, stages 1-4, one milestone at a time (24 states)`. It
+reaches every milestone in order and requires the card to stand on exactly the next line with
+nothing later ticked. It asserts no shortcut. With "pulser owned" blanked it fails as it should:
+`after "pulser owned": at 2.2, want 2.3`. The older check at `Boot.Playtest.cs:950-959` does
+encode chain skips (`kitted`, `base1`, `vet`); it is unchanged and may need to move with the decision.
+
+| Command | Before | After |
+|---|---|---|
+| `make godot-test` | exit 0, OVERALL: PASS | exit 0, OVERALL: PASS |
+| `$GODOT --headless --path client/godot -- -selftest` | exit 0, 421 PASS, 0 FAIL | exit 0, 422 PASS, 0 FAIL |
+
+No failures before the change; neither suite reports skips.
+
+**Probe method.** A temporary selftest hook (removed) built a `Boot` with real `Character`,
+`Interaction`, `ChestView`, `MissionLog` and `FirstStepsMemory`, fed it wallet JSON, entity rows
+and chest contents, and printed `FirstStepsState()` through `Compute`. `user://` pointed at a
+scratch directory. No server or live client ran; server facts below are read from the source.
+`2.1` is stage 2, line 1. "Expected" is the card's own wording, not a decision.
+
+| Case | State fed | Actual | Expected by the wording |
+|---|---|---|---|
+| a. Early repair | Stage 1 done; pulser worn to 90/100; no steel, no Pest control | 2.3 | 2.1 (no steel) |
+| | Same pulser repaired (97/97) | **3.1**, all of stage 2 ticked | not past 2.3: Pest control never done |
+| | Pulser sold, client restarted | 3.1 (`repaired` remembered) | as above |
+| | Never repaired; holds gloves another player repaired and dropped (`dur_max` 97) | **3.1** | 2.1 |
+| b. Armor, no machine | Stage 2 done; Scout Gloves made by me in the bag; no bench, chest or smelter | **4.1**, all of stage 3 ticked | 3.1 |
+| | Those gloves sold or stored | back to 3.1 | a finished line stays finished |
+| | Another maker's gloves | 3.1 | 3.1 |
+| c. Shared hold | Own bench and chest; hold open but empty, or refused | 3.3, nothing noted | 3.3 |
+| | Hold open, 30 ore someone else loaded, nothing moved | 3.3, `hold` noted for good | 3.3, nothing noted |
+| | Then own chest opened, empty | 3.3 | 3.3 |
+| | Then own chest opened, holding ore already there, nothing moved | **3.4**, Haul ticked | 3.3 |
+| Progress lost | Path done, then left the party | 4.3 | a finished line stays finished |
+| | Path done, then armor taken off (60 CR) | 1.5 | a finished line stays finished |
+| | Bench, chest, smelter placed (3.5), then gone | 3.1 | open: owning may be the point |
+
+Reproduce a, b and the hold tick in the selftest (`key` as in `PlaytestChecks`):
+
+```csharp
+Func<string, bool> fs = m => m == "mission.first_scrap";
+var a = FirstStepsRules.Compute(new LoopState { WearsArmor = true, MissionDone = fs, Weapon = true, Repaired = true }, key);      // CurrentStage 2 (0-based): stage 3
+var b = FirstStepsRules.Compute(new LoopState { WearsArmor = true, MissionDone = fs, Repaired = true, CraftedArmor = true }, key); // CurrentStage 3: stage 4
+var c = FirstStepsRules.Compute(new LoopState { WearsArmor = true, Repaired = true, OwnsChest = true, HoldLoaded = true, ChestFilled = true }, key)[2]; // Current 3: Smelter
+```
+
+In play: (a) buy a pulser, fire it until it loses durability (50 shots a point) or die wearing it,
+repair at a bench before the four blobs; (b) after stage 2, make plating, padding and gloves at the
+relay bench from forge steel or stored parts; (c) A loads the public rover, B holds F on it, closes,
+then opens B's own chest with anything in it. These in-play routes were not run.
+
+**Why.** `Chain` (`FirstSteps.cs:48`) ticks every earlier line in a stage from a later one, so one
+flag stands in for the rest. What the inputs can tell apart:
+
+- **Repair:** `WasRepaired` only sees `dur_max` under the quality's full max: not who repaired it,
+  when, or whether a fight wore it. The flag is remembered. The client does get its own `OpRepair` reply, unused here.
+- **Armor:** `maker` proves who made it. Nothing records where the inputs came from: stacks carry no
+  origin, so "from its ingots" cannot be checked from today's data. Not remembered.
+- **Hold:** `FirstStepsState` tests "a vehicle's panel is open and not empty". It does not look at
+  `Owner` or at whether we put anything in. The server lets anyone peek a public hold, and an owned one
+  for its owner or their party (`cargo.go holdInfoLocked`, `cmd.go` chest_take); others get `not_yours`,
+  which ticks nothing. The reply names no depositor. The client does know when its own `chest_put`
+  succeeded (`OnStructureResult`), unused here.
+- **Chest:** the same test on our own chest, after `hold`. Neither flag means goods moved.
+- **Remembered** in `user://first_steps.cfg`, per character name on that machine: missions seen done,
+  hold, chest, linked, bank, fitted, repaired. **Live only:** worn armor, crafted armor, weapon, bench,
+  chest and machine owned, party. "Bank" has the hold's flaw too: opening a non-empty bank ticks it (read, not probed).
+
+**Decisions needed from the owner:**
+
+1. May a later line stand in for an earlier one? Either yes (veterans skip by doing), or required
+   lines need their own evidence and veterans get an explicit "skip tutorial". Pest control is the sharp case.
+2. Does the armor line require a machine, or is any self-made piece enough? If a machine, does "own a
+   linked machine and made armor" do, or must ingot origin be tracked (a server and wire change)?
+3. Does Haul mean *I* loaded and *I* unloaded (successful puts), and does loading a party member's rover count?
+4. Once ticked, does a line stay ticked after selling, undressing or leaving a party?
+
+No failing test was left in the suite: each would assert an answer to one of these.
