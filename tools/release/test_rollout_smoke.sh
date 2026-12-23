@@ -57,6 +57,11 @@ case "${args[0]} ${args[1]}" in
       if [ "$l" -gt 0 ]; then
         echo $((l - 1)) >"$S/lag"
         printf '%s\t%s\t%s\t%s' "$(( $(cat "$S/rev") - 1 ))" "$(cat "$S/gen")" "$(( $(cat "$S/gen") - 1 ))" "$(cat "$S/img")"
+      elif w=$(cat "$S/oldpod" 2>/dev/null || echo 0); [ "$w" -gt 0 ]; then
+        # Recreate: for $S/oldpod reads the old pod is still stopping. The
+        # new spec is observed, but the new revision does not exist yet.
+        echo $((w - 1)) >"$S/oldpod"
+        printf '%s\t%s\t%s\t%s' "$(( $(cat "$S/rev") - 1 ))" "$(cat "$S/gen")" "$(cat "$S/gen")" "$(cat "$S/img")"
       else
         printf '%s\t%s\t%s\t%s' "$(cat "$S/rev")" "$(cat "$S/gen")" "$(cat "$S/gen")" "$(cat "$S/img")"
       fi
@@ -264,6 +269,12 @@ fresh 1 "$OLD"; baseline_now; apply_only; echo 3 >"$S/lag"
 check "revision annotation lags the apply, then appears -> applied record is revision 2" 0 "applied deploy/server: revision 2, generation 4" any -- "${AFTER[@]}"
 echo wrong0 >"$S/smoke"
 check "... and that record lets the undo proceed (verified)" 1 "rolled back deploy/server: verified" undo -- "${SMOKE[@]}"
+fresh 1 "$OLD"; baseline_now; apply_only; echo 3 >"$S/oldpod"
+check "Recreate: old pod still stopping (spec observed, old revision) -> waits, applied record is revision 2" 0 "applied deploy/server: revision 2, generation 4" any -- "${AFTER[@]}"
+printf 'timeout\nok\n' >"$S/status"
+check "... and a failed rollout is undone (exit 1)" 1 "rolled back deploy/server: verified on the baseline image $OLD" undo -- "${ROLL[@]}"
+fresh 1 "$OLD"; baseline_now; apply_only; echo 99 >"$S/oldpod"
+check "Recreate: old pod never stops -> no applied record" 0 "is the old pod still stopping" any -- "${AFTER[@]}"
 fresh 1 "$OLD"; baseline_now; apply_only; echo 99 >"$S/lag"
 check "controller never catches up within the bound -> no applied record" 0 "did not settle" any -- "${AFTER[@]}"
 
