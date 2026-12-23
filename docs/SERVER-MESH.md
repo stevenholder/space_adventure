@@ -143,8 +143,15 @@ Consequences for the code as it stands (each one is M1 work):
 
 ## Durable records (frozen on merge)
 
-One migration, number `012` or the next free one. Types are Postgres; SQLite
-gets the same columns so the single host and the tests keep working.
+One migration, number `012` or the next free one. Column types follow the
+portable rules of [ARCHITECTURE](ARCHITECTURE.md) "Persistence": times are Unix
+milliseconds in `BIGINT`, JSON is `TEXT`. SQLite gets the same tables, so the
+single host and its tests keep working there.
+
+**Mesh hosts need Postgres.** The locks below have no equivalent in SQLite, which
+one process owns anyway. The queries that use them live in
+`server/internal/mesh/` and nowhere else, and `SA_MESH=1` with a SQLite database
+is refused at start. `server/internal/store/` stays portable.
 
 ```sql
 ALTER TABLE player ADD COLUMN character_id TEXT       -- random, not secret
@@ -164,7 +171,7 @@ CREATE TABLE mesh_host (                              -- one row per process sta
   host_uid TEXT PRIMARY KEY, addr TEXT NOT NULL,
   build TEXT NOT NULL, contract INTEGER NOT NULL, data_hash TEXT NOT NULL,
   state TEXT NOT NULL,                                -- starting, ready, draining
-  capacity INTEGER NOT NULL, lease_until TIMESTAMPTZ NOT NULL);
+  capacity INTEGER NOT NULL, lease_until_ms BIGINT NOT NULL);
 
 CREATE TABLE mesh_place (                             -- who simulates a place
   place TEXT, instance INTEGER, host_uid TEXT, epoch BIGINT NOT NULL,
@@ -176,24 +183,34 @@ CREATE TABLE mesh_transfer (
   dst_host TEXT NOT NULL, dst_place TEXT NOT NULL, dst_instance INTEGER NOT NULL, dst_epoch BIGINT NOT NULL,
   members TEXT NOT NULL,                              -- [{character_id, epoch}]
   snapshot TEXT, snapshot_version INTEGER, src_tick BIGINT,  -- written by the commit
-  expires_at TIMESTAMPTZ NOT NULL, committed_at TIMESTAMPTZ);
+  expires_ms BIGINT NOT NULL, committed_ms BIGINT);
 
-CREATE TABLE mesh_party (party_id TEXT, character_id TEXT UNIQUE, joined_at TIMESTAMPTZ NOT NULL,
+CREATE TABLE mesh_party (party_id TEXT, character_id TEXT UNIQUE, joined_ms BIGINT NOT NULL,
   PRIMARY KEY (party_id, character_id));
 CREATE TABLE mesh_inbox (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, grant_json TEXT NOT NULL);
 ```
 
 SQLite cannot add a NOT NULL column with a random default, so its version of
 the migration rebuilds `player` with `DEFAULT (lower(hex(randomblob(16))))`.
-On both engines a build from before the migration can still insert a player.
+On both engines a build from before the migration can still insert a player. The
+default is for that and for the existing rows; new code makes the ID in Go.
 
 ### Leases
 
-Database time only, read with `clock_timestamp()`. (`now()` is the start of the
-transaction, which is wrong after waiting for a lock.)
+Database time only. Below, `db_now` stands for
+`(extract(epoch FROM clock_timestamp()) * 1000)::bigint`. (`now()` is the start of
+the transaction, which is wrong after waiting for a lock.)
+
+**Lock first, then check the time in a statement of its own.** Postgres tests a
+`WHERE` before it waits for a row lock, and again afterwards only if the row
+changed. A single `… WHERE lease_until_ms > db_now FOR SHARE`, or the same in an
+`UPDATE`, can therefore pass on a lease that ended while it waited (reproduced
+on Postgres 17 for both). This holds for every time in these tables, a
+transfer's `expires_ms` included.
 
 - A host lease lasts 15 s and is renewed every 5 s. **An expired lease cannot be
-  renewed**: the renewal has `AND lease_until > clock_timestamp()`. The process
+  renewed**: the renewal locks its row (`FOR NO KEY UPDATE`), then updates it
+  `WHERE lease_until_ms > db_now`, in one transaction. With zero rows the process
   must register again under a new `host_uid`. So once expired means expired for
   good, and nothing depends on whether somebody has taken over yet.
 - A host that has not completed a renewal for 10 s, counted on its own monotonic
@@ -207,28 +224,27 @@ host plays on through an outage; with the switch off it still does.
 ### The fence
 
 Every durable write by a mesh host, for a character or a building, is one
-transaction that begins with these two locks and rolls back unless each finds
-its row:
+transaction in this order. It rolls back unless every statement finds its row:
 
 ```sql
-SELECT 1 FROM mesh_host                               -- 1. my lease is live
- WHERE host_uid = $host AND lease_until > clock_timestamp() FOR SHARE;
-SELECT 1 FROM mesh_place                              -- 2. the place is still mine, same generation
+SELECT 1 FROM mesh_host WHERE host_uid = $host FOR SHARE;    -- 1. nobody takes over while I write
+SELECT 1 FROM mesh_place                                     -- 2. the place is still mine, same generation
  WHERE place = $place AND instance = $inst AND host_uid = $host AND epoch = $place_epoch FOR SHARE;
-```
-
-A character write then takes its row, and rolls back unless exactly one changed:
-
-```sql
-UPDATE player SET save_rev = $rev                     -- 3. the character is still mine
+UPDATE player SET save_rev = $rev                            -- 3. the character is still mine
  WHERE character_id = $id AND owner_host = $host AND owner_epoch = $epoch
    AND planet = $place AND instance = $inst AND save_rev < $rev;
+-- the write itself: the rest of the row, bank, holds, buildings
+SELECT 1 FROM mesh_host                                      -- 4. last, with every lock held: my lease is live
+ WHERE host_uid = $host AND lease_until_ms > db_now;
 ```
 
-- A write that arrives after the lease ended is refused by lock 1, **whether or
-  not anyone has taken the character since**.
-- A write that got lock 1 in time holds the host's row until it ends. A takeover
-  needs that row `FOR UPDATE`, so it waits, and then reads what was saved.
+A write that touches only buildings leaves out statement 3.
+
+- A write that arrives after the lease ended is refused by statement 4,
+  **whether or not anyone has taken the character since**, and however long it
+  waited for a lock.
+- A write holds the host's row from statement 1 to its end. A takeover needs that
+  row `FOR UPDATE`, so it waits, and then reads what was saved.
 - The host numbers its saves, so a late duplicate of an old save is refused too.
 - A save **never inserts** the player row, so it cannot bring back a deleted
   character.
@@ -240,11 +256,11 @@ UPDATE player SET save_rev = $rev                     -- 3. the character is sti
 
 ### Taking over
 
-- **A place:** lock the old host's row `FOR UPDATE`, check
-  `lease_until <= clock_timestamp()`, then set `host_uid` and `epoch + 1`. A
+- **A place:** lock the old host's row `FOR UPDATE`, then check
+  `lease_until_ms <= db_now`, then set `host_uid` and `epoch + 1`. A
   place released by a clean shutdown has `host_uid` NULL and needs no wait.
 - **A character** (a join, or a recovery): only the host that holds the
-  character's place may take it, under locks 1 and 2 of its own. It sets
+  character's place may take it, with statements 1, 2 and 4 for itself. It sets
   `owner_host` and `owner_epoch + 1` where `owner_host` is NULL, or where that
   host's lease has ended, checked as for a place. If the owner is live, nothing
   is taken: see "Connections".
@@ -303,7 +319,8 @@ stateDiagram-v2
 4. **Prepare.** The destination checks the snapshot's version, the data hash,
    every item uid and that it still has room. The copy is inert: not stepped,
    not visible, paid nothing, saved nowhere.
-5. **Commit**, by the destination, in one transaction that locks and checks:
+5. **Commit**, by the destination, in one transaction that locks all
+   the rows first, in the order above, and then checks:
    - **both** hosts' leases are live;
    - `src_place` and `dst_place` are still held by those hosts **at the epochs
      in the transfer row**;
@@ -487,6 +504,7 @@ M1 (store and two processes), M3 (over the wire) or M4 (under load).
 | F27 | Gateway **and** destination die right after commit | the next host of that place | as F6 | M3 |
 | F28 | A host of `haven` meets a `home` building with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
 | F29 | A client is slow to build the destination | destination | flies on; the ground appears when built | M3 |
+| F30 | A renewal, a save or a commit waits for a lock while the lease runs out | nobody; it is refused once it has the lock | reconnects | M1 |
 
 **Must hold after every test**, checked by a query over the database: one owner
 per character; every item uid exists once across bags, equipment, fitted
@@ -540,7 +558,7 @@ about the production nodes; the 30-minute run is M4.
 
 | Slice | Delivers | Main files |
 |---|---|---|
-| M1 durable authority | migration, fence, leases, transfer records, two-process tests F2–F12, F17, F23–F25 and F28 | `server/internal/store/`, new `server/internal/mesh/`, `server/internal/server/{identity,cargo,softdeath,structures,machines}.go` |
+| M1 durable authority | migration, fence, leases, transfer records, two-process tests F2–F12, F17, F23–F25, F28 and F30 | `server/internal/store/`, new `server/internal/mesh/`, `server/internal/server/{identity,cargo,softdeath,structures,machines}.go` |
 | M2 sector hosts | development-only kind overlay in its own namespace, registration, readiness, drain | `deploy/mesh/` (new), `server/cmd/server/` |
 | M3 gateway and travel | one solo crossing, then the station, neighbours across the border, then a crew | `server/cmd/gateway/` (new), `client/shared/Net/`, a new `client/godot/Game/Travel.cs`, `test/` |
 | M4 load and faults | failure injection, 1,000 repeated crossings, the 30-minute run | `server/cmd/meshload/` |
