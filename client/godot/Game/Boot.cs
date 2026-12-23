@@ -285,6 +285,7 @@ namespace SpaceAdventure.Game
         private double _statWorstDt;
 
         private double _quitAfter = -1;
+        private bool _boardCheck, _orbitalDeployed;
         private double _elapsed;
 
         /// <summary>
@@ -810,6 +811,7 @@ namespace SpaceAdventure.Game
 
         public override void _Ready()
         {
+            _boardCheck = Flag("-stationBoardCheck");
             string q = Arg("-quitAfter");
             if (q != null) _quitAfter = double.Parse(q, CultureInfo.InvariantCulture);
 
@@ -1062,6 +1064,12 @@ namespace SpaceAdventure.Game
 
             DrainNetwork();
             if (CharacterRefused()) { CloseStation(); return; }
+            if (privateStation?.Descending == true)
+            {
+                if (!FinishLanding(delta)) return;
+                CloseStation();
+                return;
+            }
             if (privateStation != null)
             {
                 if (Godot.Input.IsKeyPressed(Key.F10))
@@ -1587,11 +1595,13 @@ namespace SpaceAdventure.Game
 
         private void DrainNetwork()
         {
+            if (!PumpLanding()) return;
             while (_net != null && _net.Poll(out Net.Frame frame))
             {
                 try
                 {
                     HandleFrame(frame);
+                    if (_landingWork != null) return;
                 }
                 catch (WireException e)
                 {
@@ -1609,12 +1619,18 @@ namespace SpaceAdventure.Game
                     break;
                 case Msg.Terrain:
                 {
-                    CloseStation();
+                    if (privateStation != null)
+                    {
+                        privateStation.BeginDescent();
+                        _landingProgress = 5;
+                        _landed = false;
+                    }
+                    _orbitalDeployed = false;
                     TerrainMsg t = Decode.Terrain(frame.Reader);
                     _terrain = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
                     _sfx.Terrain = _terrain;
                     _hudView.Terrain = _terrain;
-                    BuildWorld();
+                    LoadStage(BuildWorld());
                     break;
                 }
                 case Msg.Colliders:
@@ -1644,7 +1660,7 @@ namespace SpaceAdventure.Game
                     // Drawn by Structures; the solid ones collide.
                 {
                     var props = Decode.Props(frame.Reader);
-                    _structures.BuildProps(props);
+                    LoadStage(_structures.BuildProps(props, privateStation?.Descending == true));
                     // ...and, since full collision, the solid ones are walls
                     // (sim/props.go): prediction pushes out of them as the
                     // server does.
@@ -1679,6 +1695,12 @@ namespace SpaceAdventure.Game
                 case Msg.Snapshot:
                 {
                     Snapshot snap = Decode.Snapshot(frame.Reader);
+                    if (privateStation?.Descending == true && !_landed &&
+                        Array.Exists(snap.Entities, row => row.Id == _net.EntityId))
+                    {
+                        _landed = true;
+                        LoadStage(PrepareArrival(snap));
+                    }
                     _gotSnapshot = true;
                     _timeline.Add(snap, Clock.Now);
                     foreach (var row in snap.Entities)
@@ -1686,6 +1708,12 @@ namespace SpaceAdventure.Game
                         Phase31Row(row); // Boot.Phase31.cs: the downed set, our own downed flag
                         if (row.Id == _net.EntityId)
                         {
+                            if (privateStation == null && _boardCheck && _orbitalDeployed && new System.Uri(_serverUrl).IsLoopback)
+                            {
+                                _boardCheck = false;
+                                GD.Print($"COLONY PASS: public snapshot for {row.Id}");
+                                GetTree().Quit();
+                            }
                             // Occupancy is whatever our row says. On a seat
                             // change, drop the stale predictor.
                             if (row.ParentId != _seatVehicle || row.Seat != _seat)
@@ -1737,6 +1765,9 @@ namespace SpaceAdventure.Game
                     EventMsg ev = Decode.Event(frame.Reader);
                     switch (ev.EventId)
                     {
+                        case EventId.Deployed when ev.EntityId == _net.EntityId:
+                            _orbitalDeployed = true;
+                            break;
                         case EventId.ShotFired when ev.EntityId == _net.EntityId:
                             _character.OnShotFired();
                             goto case EventId.ShotFired;
@@ -1970,7 +2001,7 @@ namespace SpaceAdventure.Game
             }
         }
 
-        private void BuildWorld()
+        private IEnumerable<int> BuildWorld()
         {
             // The sky is scenery. If generating it fails, say so and carry on
             // with the flat environment rather than losing the planet.
@@ -1982,14 +2013,17 @@ namespace SpaceAdventure.Game
             {
                 GD.PushWarning($"sky unavailable, keeping the flat environment: {e.Message}");
             }
+            yield return 20;
             _planet?.QueueFree();
             _planet = TerrainMesh.Build(_terrain, _material, this, _net.WorldSeed);
+            yield return 35;
             _predictor.Seed(_terrain, _colliders);
             _rover.Seed(_terrain);
             _ship.Seed(_terrain);
             // Scatter is pure in (terrain, world_seed), so it can only run
             // once the terrain has landed -- which is here, and not earlier.
             _rocks.Build(_terrain, _net.WorldSeed);
+            yield return 42;
             _worldBuilt = true;
             _rigArmed = Flag("-rigArmed");
             _rigHold = Arg("-rigHold");

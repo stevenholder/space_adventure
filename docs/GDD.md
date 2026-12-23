@@ -4032,8 +4032,13 @@ drops are disabled here. Recovery keeps completed objectives. The range
 tops up to two practice magazines including the loaded rounds. Hit all
 three different targets and complete a reload to qualify. Rejoining after
 qualification or a confirmed skip leads to the dock. Replay is disposable
-and leaves live possessions and rewards untouched. Deployment and the
-permanent starter kit are reserved for #194.
+and leaves live possessions and rewards untouched. At dock 05, E shows the destination and starter kit. Enter confirms
+boarding and Escape cancels. Deployment lands the character near the safe
+relay mast in Colony 01. Keep the chosen suit and one Pocket Pulser, using
+the crafted instance or an equivalent for skips when no live Pulser exists.
+Equip it if the primary slot is empty. Top up to 24 live cells once. No
+training ammo crosses to the planet. Returning characters with a completed
+deployment rejoin at the relay without a new grant.
 
 ## Station presentation (#191)
 

@@ -4,10 +4,14 @@
 
 Current integration objective · [Playable starter slice](visual/PLAYABLE_SLICE.md) ([#165](https://github.com/stevenholder/space_adventure/issues/165)). Start with [an unassisted opening run](https://github.com/stevenholder/space_adventure/issues/166). Prove the first upgrade, fight, rover haul and working base before scaling up art. This samples existing systems across phases 29–33 and leaves Phase 34 and later planning in place.
 
+**Shuttle deployment #194 — defaults chosen, open to review.**
+[Colony 01 boarding](ORBITAL-SESSIONS.md#shuttle-handoff-194) uses the relay pad,
+the chosen suit, one Pocket Pulser and a top-up to 24 live cells.
+Existing characters without station records keep their original route.
+
 **Orbital scenes #191 — defaults chosen, open to review.**
 [Caption timing and camera shots](ORBITAL-SCENES.md) keep control available on arrival.
-The dock preview uses the existing relay mast and a provisional landing pad.
-Confirm the pad with #193 and #194 before connecting the preview to deployment.
+The dock preview uses the existing relay mast and the #194 landing pad.
 
 **Orbital training #190 — defaults chosen, open to review.**
 The [opt-in private session implementation](ORBITAL-SESSIONS.md) gives each new character

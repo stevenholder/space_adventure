@@ -1,0 +1,78 @@
+using Godot;
+using System.Collections.Generic;
+using SpaceAdventure.Net;
+
+namespace SpaceAdventure.Game;
+
+public partial class Boot
+{
+    private IEnumerator<int> _landingWork;
+    private int _landingProgress;
+    private bool _landed;
+
+    // Preserve wire order. Godot scene mutations must stay on the main thread.
+    // Normal planet logins still finish each message synchronously.
+    private void LoadStage(IEnumerable<int> work)
+    {
+        if (privateStation?.Descending == true)
+            _landingWork = work.GetEnumerator();
+        else
+            foreach (int _ in work) { }
+    }
+
+    private bool PumpLanding()
+    {
+        if (_landingWork == null) return true;
+        ulong start = Time.GetTicksUsec();
+        while (_landingWork.MoveNext())
+        {
+            // -1 waits for an in-flight parse without advancing the bar.
+            if (_landingWork.Current == -1) return false;
+            _landingProgress = _landingWork.Current;
+            if (_landingProgress < 42 || Time.GetTicksUsec() - start >= 7000) return false;
+        }
+        _landingWork.Dispose();
+        _landingWork = null;
+        return true;
+    }
+
+    private IEnumerable<int> PrepareArrival(Snapshot snapshot)
+    {
+        for (int i = 0; i < snapshot.Entities.Length; i++)
+        {
+            var row = snapshot.Entities[i];
+            if (row.Id != _net.EntityId || row.ParentId != 0)
+            {
+                foreach (string model in _views.ArrivalModels(row.Id))
+                    foreach (bool _ in _assets.PrepareModel(model)) yield return -1;
+                ulong start = Time.GetTicksMsec();
+                _views.PrepareArrival(row.Id);
+                if (_boardCheck && Time.GetTicksMsec() - start > 80)
+                    GD.Print($"Descent model {_views.LabelOf(row.Id)}: {Time.GetTicksMsec()-start} ms");
+            }
+            yield return 65 + 32 * (i+1) / snapshot.Entities.Length;
+        }
+        // Let the public camera and the first weapon render under cover before revealing them.
+        if (CanShoot && !string.IsNullOrEmpty(_character.Held))
+        {
+            string held = _character.Held;
+            string asset = _views.Defs.ItemAsset(held);
+            foreach (bool _ in _assets.PrepareModel(asset)) yield return -1;
+            _viewModel.Hold(asset, _views.Defs.HoldSuffix(held));
+        }
+        _views.Render(_timeline,_net.EntityId);
+        _views.PlaceSeated();
+        _fps.PlaceCamera(_predictor.Smooth.Pos);
+        yield return 100;
+    }
+
+    private bool FinishLanding(double delta)
+    {
+        if (_net.State != LinkState.Joined)
+        {
+            CloseStation();
+            return false;
+        }
+        return privateStation.AdvanceFlight(delta,_landingProgress) && _landingWork == null && _landed;
+    }
+}
