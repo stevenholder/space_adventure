@@ -2799,6 +2799,15 @@ Defaults chosen, open to review:
 | 6 | A 401 in the select | The game clears session and token but keeps the email; the launcher shows `SIGNED OUT · sign in again` once for "email, no session", then erases the email. SIGN OUT clears all three (`Sign in to play`) | a second hand-back exit code |
 | 7 | Headless select rig | `-uiSelectPlay <s>` under a rig reads the session in `sa.cfg` and goes through the select (replaces `-uiPlayReal`); the launcher's `--autoplay` presses PLAY for an e2e | a rig flag carrying a session |
 
+**A second launcher (#201).** Defaults chosen, open to review (the owner
+has not decided between refusing quietly and telling the player): **one
+launcher per user; a second start exits quietly** (exit 0, nothing
+written but a `launcher.show` request), and if the first launcher's
+window is showing it comes to the front. While the game runs the second
+start does nothing visible. Alternative not taken: a second window or a
+message saying "the game is already running". Contract: GDD "Launcher",
+"One launcher per user".
+
 Verification: launcher `--selftest` in CI; shots of the six update and
 four login states; Linux e2e against kind; a local Velopack feed proving
 update → restart → game inside the AppImage (QA-STATUS, #196). Windows

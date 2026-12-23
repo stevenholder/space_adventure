@@ -4433,3 +4433,72 @@ launcher, stray windows during the restart, Tab/Enter on PLAY, SIGN OUT
 returning to the launcher, and no launcher process left after quitting. The
 released AppImage on a real Linux desktop (#202). A second launcher started
 while the game runs (#201).
+
+## #201 — one launcher per user (2026-12-23)
+
+Branch `fix/201-single-launcher`. Contract: GDD "Launcher", "One launcher
+per user"; default in ROADMAP "Launcher — a separate executable (#196)",
+"A second launcher (#201)". Every run used `XDG_DATA_HOME=/tmp/…` (no real
+`sa.cfg`), a throwaway account registered on kind through `/api/register`
++ `/api/game-login` with one character, its session written into `[identity]`.
+Builds: the Godot game payload was **copied** from the main checkout's
+`client/build/linux/game` (exported from main, the game is unchanged
+here), not re-exported; only the launcher was published from this tree
+(`dotnet publish -r linux-x64`, `.pdb` removed, renamed to
+`SpaceAdventure.x86_64`, as `godot-cli build`), exec bits stripped and set
+back as `pack.sh` does, then `vpk pack --packId SpaceAdventure --mainExe
+SpaceAdventure.x86_64` (vpk 1.2.161) into a local feed. Game args in every
+launcher run: `--headless -- -serverUrl ws://127.0.0.1:18080/ws
+-uiSelectPlay 3 -quitAfter <60|120|25>`, `SA_UPDATE_SOURCE=<feed>`, `DISPLAY=:0`.
+
+**Reproduction before the fix** (main's launcher packed as 1.0.0 and 1.0.1):
+
+| Run | What happened |
+|---|---|
+| 1.0.0 AppImage `--autoplay` → game running; `update-ready` written by hand (`1.0.9`); a second 1.0.0 AppImage `--autoplay`, feed holding 1.0.0 only | The second launcher **truncated `launcher.log`** (only its own three lines left), **deleted the first one's marker**, and **started a second game**. Both games reached `select: play` and `world ready` as the **same character** (entities 9 and 10) and both launchers ended `game exited 0: Exit` |
+| 1.0.0 AppImage `--autoplay` → game running; 1.0.1 then put into the feed; a second 1.0.0 AppImage `--autoplay` | The second launcher found `1.0.0 -> 1.0.1`, `restarting into 1.0.1`; Velopack's UpdateNix waited only for **that** pid (`WaitPid`), then **replaced the AppImage** the first launcher and its game were running from (`Moving temp AppImage …`, `applied successfully`) and restarted it: a 1.0.1 launcher started a **second game** (entity 12, same character). On Linux the first game survived the swap (its FUSE mount keeps the old file) and exited 0 at its `-quitAfter`; the AppImage on disk was then byte-equal to 1.0.1 |
+
+Not reproduced: what Velopack's apply does on **Windows** with the first
+launcher and game running from `current\` (no Windows install here).
+Observed in passing, not part of this fix: the server let one character
+join twice at once (two entities); open an issue if that is not intended.
+
+**After the fix** (this tree packed as 1.0.10 and 1.0.11; new version
+numbers so Velopack's shared package cache in `/var/tmp/velopack` could not
+hand back a pre-fix 1.0.1):
+
+| Command / run | Result |
+|---|---|
+| `dotnet build client/SpaceAdventure.Client.slnx` | 0 warnings, 0 errors |
+| `make launcher-test` | 59 PASS, `OVERALL: PASS`; new: `guard: the first launcher takes the lock (and its directory)`, `a second launcher cannot while the first holds it`, `the lock file stays on disk after its holder`, `a leftover file does not block, only a live holder`, `a lock that cannot be made (unwritable dir) runs unguarded, with a reason`, `no signal, nothing to show`, `a second start's signal is taken once and deleted` |
+| `make godot-gate` | `C91 clean` |
+| Windows launcher cross-published (`dotnet publish -r win-x64`), `SpaceAdventure.exe --selftest` through WSL interop | `OVERALL: PASS`, all 7 guard checks |
+| Windows lock across two processes: a 10-line .NET 10 test exe (win-x64) holding `FileShare.None` on a file in `%TEMP%` for 6 s, a second process opening it | second process: `IOException 0x80070020` (sharing violation, what the guard reads as "held"); after the first exited, a new process opened the leftover file fine |
+| First run of the guard on Linux | the second-acquire check **failed**: .NET's flock refusal on Linux carries HResult `11` (EWOULDBLOCK), not Windows' `0x20`. `Held` now checks per OS; then PASS |
+| 1.0.10 AppImage `--autoplay` → game running; marker `1.0.99` written; 1.0.11 put into the feed; a second 1.0.10 AppImage `--autoplay` | second exit **0 in 0.30 s**, stderr `launcher: another launcher is running for this user; asked it to show its window, exiting`, stdout empty; `launcher.log` byte-equal to before (`cmp`); marker still `1.0.99`; `launcher.show` left; no second game process, no UpdateNix; AppImage hash unchanged. The hidden first launcher did not react to `launcher.show` and ended `game exited 0: Exit` |
+| The game's open fds while its launcher holds the lock | `/proc/<game>/fd` has no `launcher.lock` (not inherited); the launcher's has it |
+| Update → restart with the guard: after the above, the same AppImage (1.0.10, `launcher.lock` and a stale `launcher.show` left on disk) `--autoplay` | `update: 1.0.10 -> 1.0.11`, `restarting into 1.0.11`, UpdateNix `Restart: true`, `WaitPid(<old>)`, `applied successfully`; the restarted launcher took the lock: `up to date (1.0.11)`, `launcher: play`, game exited 0. A further start while that game ran: exit 0, the same one line. AppImage byte-equal to 1.0.11 |
+| Window showing (no `--autoplay`), a second start | second exit 0; the first logged `launcher: a second launcher started, window to the front` and stayed alive; `launcher.show` gone |
+| Same, with another user dir's launcher window opened on top first | the first logged `window to the front` again. Whether the window really came forward was **not seen**: WSLg reports `_NET_ACTIVE_WINDOW` as `0x0` and there is no input or window automation here |
+| `kill -9` of a launcher holding the lock, then a new start | the new launcher starts (`launcher: start`, `up to date`): the leftover file did not block |
+| Hand-back: dead session in `sa.cfg`, `--autoplay`, a second start while the game booted | second exit 0 (left `launcher.show`); game `select: session refused` → exit 64 → `ShowWindow` → `window back`; `launcher.show` deleted, no `window to the front` logged |
+| `--selftest` and `--shot` from the installed AppImage while a launcher window runs | 59 PASS, `OVERALL: PASS`; `shot: … 560x360 UpToDate SignedOut`; the running launcher untouched |
+| User dir `chmod 555` | `launcher: no single-launcher lock (Access to the path '…/launcher.lock' is denied.), running unguarded`, the window came up (no `launcher.log` either: the same dir) |
+
+**Not verified.**
+
+- Windows installed builds: a second start from the Start menu shortcut,
+  Velopack's hook runs with the guard, the update restart on Windows. The
+  lock semantics were checked on Windows (selftest + two processes), the
+  launcher flow was not.
+- That the first window actually comes to the front (and un-minimizes):
+  `Activate()` is called and logged; a window manager may refuse focus
+  stealing. Needs eyes on a desktop.
+- Narrow races left open: a start in the moment between an old launcher's
+  exit and Velopack starting the new one takes the lock first, and the
+  restarted launcher then exits quietly (one launcher still runs; on
+  Windows that one could be running from `current\` while the apply
+  happens). Same for a start during `ApplyAndExit`'s apply after the
+  launcher exited.
+- `make harness`, `make test-pg`, the Godot `-selftest` / codec /
+  conformance: not run; no server, wire or game change.
