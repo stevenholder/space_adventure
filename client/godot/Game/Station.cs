@@ -108,11 +108,22 @@ public partial class Station : Node3D
     public override void _Input(InputEvent e)
     {
         if (Check || Capture != null) return;
+        if (workshop != null)
+        {
+            if (e is InputEventKey { Pressed: true, Echo: false } key)
+            {
+                var code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
+                if (locker != null && code == UI.Binds.Of("sheet")) locker.Show(!locker.Inspecting);
+                else if (locker?.Inspecting == true && (code == Key.Escape || code == UI.Binds.Of("bags"))) locker.Show(false);
+                else if (code == Key.Escape || code == UI.Binds.Of("bags")) CloseWorkshop();
+            }
+            return;
+        }
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
             if (boarding) return;
             if (Link != null && SceneKey(k.Keycode)) return;
-            if (Link != null) OnlineKey(k.Keycode);
+            if (Link != null) OnlineKey(k.PhysicalKeycode == Key.None ? k.Keycode : k.PhysicalKeycode);
             else GateKey(k.Keycode);
             if (k.Keycode == Key.Escape) Input.MouseMode = Input.MouseModeEnum.Visible;
             if (Link == null && k.Keycode == Key.R) ResetWalk();
@@ -144,13 +155,25 @@ public partial class Station : Node3D
         else AdvanceCue(delta);
         if (!AtGate) confirm = false;
         bool free = !SessionCheck && Input.MouseMode != Input.MouseModeEnum.Captured;
-        prompt.Text = Link != null ? OnlineHint(delta, free) : free ? "Click to resume    /    R  Reset walk" :
+        if (Link != null)
+        {
+            TickOnline(delta);
+            UpdateGuidance(free);
+        }
+        else prompt.Text = free ? "Click to resume    /    R  Reset walk" :
             AtGate && !bypass ? (confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : "E  Skip training") :
             walker.Position.X > 39 && Mathf.Abs(walker.Position.Z-18) < 2 ? "Shuttle airlock    /    R  Restart walk" : "";
+        if (pistol != null && step == "range")
+        {
+            bool aiming = !free && Input.IsMouseButtonPressed(MouseButton.Right);
+            pistol.ArmsVisible = workshop == null;
+            pistol.Tick(Vector2.Zero, 0, (float)delta, aiming, float.PositiveInfinity);
+        }
         if (boarding || cue == SceneCue.Approach || free || (Link != null && Link.State != SpaceAdventure.Net.LinkState.Joined)) return;
         if (SessionCheck) { CheckSession(delta); return; }
         float Axis(Key a, Key b) => (Input.IsPhysicalKeyPressed(a) ? 1 : 0) - (Input.IsPhysicalKeyPressed(b) ? 1 : 0);
-        var dir = new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W));
+        var dir = Link == null ? new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W))
+            : new Vector3(Axis(UI.Binds.Of("right"), UI.Binds.Of("left")), 0, Axis(UI.Binds.Of("back"), UI.Binds.Of("forward")));
         Walk(walker.Basis * dir.Normalized() * Speed * (float)delta);
     }
 }

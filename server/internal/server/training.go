@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
@@ -25,6 +26,9 @@ type trainingRoom struct {
 	name                            string
 	active, lastMove, due, nextShot time.Time
 	x, z, credit                    float64
+	aim                             [3]float64
+	poseDirty                       bool
+	lastSave                        time.Time
 	busy                            string
 	loaded, reserve                 int
 }
@@ -34,7 +38,16 @@ type stationRequest struct {
 	X, Z   float64
 	Aim    [3]float64
 }
+
+// Send only the station recipe and its item definitions. A public defs
+// frame would make the game request a public inventory before deployment.
+type stationWorkshop struct {
+	Items   map[string]defs.Item `json:"items"`
+	Recipes []defs.Recipe        `json:"recipes"`
+}
+
 type stationView struct {
+	Workshop *stationWorkshop `json:",omitempty"`
 	store.Training
 	Replay, Reset   bool
 	X, Z            float64
@@ -97,6 +110,15 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 		c.fail()
 		return true
 	}
+	// Older saves only have a step. New saves retain the validated deck
+	// coordinates even if the player hasn't interacted with anything.
+	if p := state.Pose; p != nil {
+		if onDeck(p.X, p.Z) {
+			r.x, r.z, r.aim = p.X, p.Z, p.Aim
+		} else {
+			state.Pose = nil
+		}
+	}
 	if !r.save(c, *state) {
 		c.fail()
 		return true
@@ -123,6 +145,9 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 }
 
 func (r *trainingRoom) save(c *client, next store.Training) bool {
+	if r.poseDirty || r.state.Pose != nil {
+		next.Pose = &store.StationPose{X: r.x, Z: r.z, Aim: r.aim}
+	}
 	if !r.replay {
 		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 		defer cancel()
@@ -130,6 +155,7 @@ func (r *trainingRoom) save(c *client, next store.Training) bool {
 			return false
 		}
 	}
+	r.lastSave, r.poseDirty = time.Now(), false
 	r.rev++
 	r.state = next
 	return true
@@ -138,6 +164,15 @@ func (r *trainingRoom) save(c *client, next store.Training) bool {
 func (r *trainingRoom) reply(c *client, reset bool, text string) {
 	v := stationView{Training: r.state, Reset: reset, Replay: r.replay, X: r.x, Z: r.z,
 		Loaded: r.loaded, Reserve: r.reserve, Busy: r.busy, Notice: text}
+	if reset {
+		reg := c.srv.reg
+		recipe := reg.Recipes[pulserRecipe]
+		items := map[string]defs.Item{recipe.Output.Item: reg.Items[recipe.Output.Item]}
+		for _, part := range recipe.Inputs {
+			items[part.Item] = reg.Items[part.Item]
+		}
+		v.Workshop = &stationWorkshop{Items: items, Recipes: []defs.Recipe{recipe}}
+	}
 	if !r.replay && (r.state.Step == "qualified" || r.state.Step == "skipped") {
 		v.StarterCells = starterCells
 	}
@@ -156,11 +191,16 @@ func crosses(a, b, u, v, wall, door float64) bool {
 	}
 	return math.Abs(u+(v-u)*(wall-a)/(b-a)-door) > 1.5
 }
+func onDeck(x, z float64) bool {
+	return x >= 0 && z >= -.98 && x <= 44 && z <= 24 &&
+		(x <= 40 || math.Abs(z-18) <= 1.5) && (z >= 0 || x >= 26 && x <= 38)
+}
+
 func (r *trainingRoom) move(x, z float64, now time.Time) bool {
 	r.credit = math.Min(2.5, r.credit+now.Sub(r.lastMove).Seconds()*3.65)
 	r.lastMove = now
 	d := math.Hypot(x-r.x, z-r.z)
-	if d > r.credit || x < 0 || z < -.98 || x > 44 || z > 24 || x > 40 && math.Abs(z-18) > 1.5 || z < 0 && (x < 26 || x > 38) {
+	if d > r.credit || !onDeck(x, z) {
 		return false
 	}
 	if crosses(r.z, z, r.x, x, 12, 8) && crosses(r.z, z, r.x, x, 12, 36) {
@@ -213,6 +253,15 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 		if !r.move(q.X, q.Z, now) {
 			r.reply(c, true, "")
 			return true
+		}
+		dx, dy, dz := q.Aim[0], q.Aim[1], q.Aim[2]
+		if math.Abs(dx*dx+dy*dy+dz*dz-1) < .01 {
+			r.aim = q.Aim
+		}
+		r.poseDirty = true
+		// Coalesce movement writes. The reader also flushes on disconnect.
+		if now.Sub(r.lastSave) >= 2*time.Second && !r.save(c, r.state) {
+			return false
 		}
 		if r.busy == "" && (!wasAtLine || r.atLine() || r.state.Step != "range") {
 			return true

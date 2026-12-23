@@ -70,6 +70,7 @@ namespace SpaceAdventure.Game
 
         private void OpenGunsmith(ItemStack weapon)
         {
+            CloseLocker();
             _gunsmith.OpenOn(weapon);
             _net.Send(Character.RefreshCmd(NextCmdSeq()));
         }

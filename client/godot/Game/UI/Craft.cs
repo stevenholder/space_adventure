@@ -472,54 +472,56 @@ namespace SpaceAdventure.Game.UI
             if (rows.Count == 0)
                 list.AddChild(Styles.Display_(station == "hand" ? "nothing to make by hand" : "nothing to make here", 12, Styles.Dust));
             foreach (RecipeDef r in rows)
-            {
-                string id = r.Id;
-                string output = Defs.DisplayId(r.Output?.Item ?? "", r.Output?.Skin); // Phase 29: a skinned output shows its skin
-                int outQty = r.Output?.Qty ?? 0;
-                CraftRules.Verdict v = Verdict(r);
-                string skill = CraftRules.SkillOf(r);
-                bool locked = _skills.Level(skill) < r.Level;
-
-                var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = output, Qty = outQty };
-                var meta = Styles.Column(0);
-                var level = Styles.Display_(CraftRules.SkillLabel(CraftRules.SkillName(defs, skill), r.Level), 12, locked ? Styles.Danger : Styles.Amber);
-                level.HorizontalAlignment = HorizontalAlignment.Right;
-                meta.AddChild(level);
-                var secs = Styles.Display_(CraftRules.Seconds(r.Seconds), 12, Styles.Dust);
-                secs.HorizontalAlignment = HorizontalAlignment.Right;
-                meta.AddChild(secs);
-                meta.CustomMinimumSize = new Vector2(110, 0);
-
-                // Phase 33: a recipe this host does not make says where it is made.
-                bool here = CraftRules.StationOf(r) == station;
-                Control act = !here
-                    ? Styles.Display_(CraftRules.MadeAt(defs, r).ToUpperInvariant(), 11, Styles.Shield)
-                    : v.Ok
-                    ? Styles.Button("CRAFT", false, () =>
-                    {
-                        _send(Encode.Cmd(_nextSeq(), Op.Craft, CraftRules.CmdBody(npc, id, Qty, Pick)));
-                        Crafted?.Invoke(r, Qty);
-                    })
-                    : Styles.Display_(v.Reason, 11, Styles.Danger);
-                if (act is Label why)
-                {
-                    why.CustomMinimumSize = new Vector2(84, 0);
-                    why.AutowrapMode = TextServer.AutowrapMode.Word;
-                    why.HorizontalAlignment = HorizontalAlignment.Center;
-                }
-                Control tree = OnTree == null || r.Inputs == null || r.Inputs.Count == 0 ? null
-                    : Styles.Button("TREE", false, () => OnTree(r));
-
-                Color rarity = Styles.Rarity(defs.ItemRarity(output));
-                string title = outQty > 1 ? $"{r.Name}  ×{outQty}" : r.Name;
-                bool live = v.Ok && here;
-                string heavy = live ? CraftRules.WeightNote(defs, r, Qty, _character.Gear?.Kg ?? 0, _character.Gear?.Cap ?? 40) : "";
-                PanelContainer card = Styles.Card(live ? rarity : Styles.Dust, slot, title, live ? rarity : Styles.Dust,
-                    CraftRules.InputLine(defs, v) + $"  ·  {CraftRules.TierOf(r)}" + (heavy != "" ? "  ·  " + heavy.ToUpperInvariant() : ""), meta, tree, act);
-                if (!live) card.Modulate = new Color(1, 1, 1, 0.72f);
-                list.AddChild(card);
-            }
+                list.AddChild(RecipeCard(r, station, () => Press(npc, r.Id, out _), out _));
             body.AddChild(scroll);
+        }
+
+        // Private training uses the same card and verdict with a station action
+        // instead of submitting public inventory commands.
+        public PanelContainer RecipeCard(RecipeDef r, string station, Action craft, out Button button)
+        {
+            Defs defs = _character.Defs;
+            string output = Defs.DisplayId(r.Output?.Item ?? "", r.Output?.Skin); // Phase 29: a skinned output shows its skin
+            int outQty = r.Output?.Qty ?? 0;
+            CraftRules.Verdict v = Verdict(r);
+            string skill = CraftRules.SkillOf(r);
+            bool locked = _skills.Level(skill) < r.Level;
+
+            var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = output, Qty = outQty };
+            var meta = Styles.Column(0);
+            var level = Styles.Display_(CraftRules.SkillLabel(CraftRules.SkillName(defs, skill), r.Level), 12, locked ? Styles.Danger : Styles.Amber);
+            level.HorizontalAlignment = HorizontalAlignment.Right;
+            meta.AddChild(level);
+            var secs = Styles.Display_(CraftRules.Seconds(r.Seconds), 12, Styles.Dust);
+            secs.HorizontalAlignment = HorizontalAlignment.Right;
+            meta.AddChild(secs);
+            meta.CustomMinimumSize = new Vector2(110, 0);
+
+            // Phase 33: a recipe this host does not make says where it is made.
+            bool here = CraftRules.StationOf(r) == station;
+            Control act = !here
+                ? Styles.Display_(CraftRules.MadeAt(defs, r).ToUpperInvariant(), 11, Styles.Shield)
+                : v.Ok
+                ? Styles.Button("CRAFT", false, craft)
+                : Styles.Display_(v.Reason, 11, Styles.Danger);
+            button = act as Button;
+            if (act is Label why)
+            {
+                why.CustomMinimumSize = new Vector2(84, 0);
+                why.AutowrapMode = TextServer.AutowrapMode.Word;
+                why.HorizontalAlignment = HorizontalAlignment.Center;
+            }
+            Control tree = OnTree == null || r.Inputs == null || r.Inputs.Count == 0 ? null
+                : Styles.Button("TREE", false, () => OnTree(r));
+
+            Color rarity = Styles.Rarity(defs.ItemRarity(output));
+            string title = outQty > 1 ? $"{r.Name}  ×{outQty}" : r.Name;
+            bool live = v.Ok && here;
+            string heavy = live ? CraftRules.WeightNote(defs, r, Qty, _character.Gear?.Kg ?? 0, _character.Gear?.Cap ?? 40) : "";
+            PanelContainer card = Styles.Card(live ? rarity : Styles.Dust, slot, title, live ? rarity : Styles.Dust,
+                CraftRules.InputLine(defs, v) + $"  ·  {CraftRules.TierOf(r)}" + (heavy != "" ? "  ·  " + heavy.ToUpperInvariant() : ""), meta, tree, act);
+            if (!live) card.Modulate = new Color(1, 1, 1, 0.72f);
+            return card;
         }
     }
 }

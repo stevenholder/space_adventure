@@ -20,7 +20,7 @@ public partial class Station
         ? starterCells == 0 ? "P  Preview descent    /    F10  Leave station"
             : boarding ? "Boarding for Colony 01…"
             : boardConfirm ? "Colony 01   /   Relay landing pad\nSuit  ·  Pocket Pulser  ·  " + starterCells + " live cells\nEnter  Board shuttle    /    Esc  Cancel"
-            : "Colony 01    /    E  Review kit and board    /    P  Preview descent"
+            : $"Colony 01    /    {UseKey}  Review kit and board    /    P  Preview descent"
         : step == "skipped" ? "Through the gate to 05 Shuttle dock"
         : "Follow the 05 signs to the shuttle dock";
 
@@ -41,13 +41,10 @@ public partial class Station
         if (caption == null)
         {
             caption = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            caption.AddThemeStyleboxOverride("panel", new StyleBoxFlat {
-                BgColor = new Color("10131aeb"), BorderColor = new Color("ffae19"),
-                BorderWidthLeft = 4, ContentMarginLeft = 18, ContentMarginRight = 18,
-                ContentMarginTop = 11, ContentMarginBottom = 13 });
+            caption.AddThemeStyleboxOverride("panel", UI.FrontierHud.Surface());
             AddChild(caption);
             caption.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft);
-            caption.Position = new(24,24);
+            caption.Position = new(40,32);
             var stack = new VBoxContainer();
             caption.AddChild(stack);
             Label Line(int size, Color tint)
@@ -59,7 +56,7 @@ public partial class Station
                 return label;
             }
             heading = Line(16,new Color("ffae19"));
-            narration = Line(21,new Color("e8e2d0"));
+            narration = Line(19,new Color("e8e2d0"));
         }
         caption.Show();
         if (next == SceneCue.Approach)

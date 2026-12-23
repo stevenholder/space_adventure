@@ -1708,8 +1708,9 @@ Rules:
   the game clears `session` and `token`, keeps `email` and exits 64; the
   launcher reads "an email without a session" as this state, shows it
   once and erases the email. Any other failure → `COULD NOT LOAD
-  CHARACTERS · retry` with a RETRY button. One character: it is pre-selected. None:
-  the create form opens at once.
+  CHARACTERS · retry` with a RETRY button. Select the last played token if it belongs
+  to this roster, otherwise select the first row. An empty roster opens creation.
+  Successful creation plays the returned character immediately.
 - PLAY frees the stage, builds the world and connects with the row's
   token, exactly today's `Connect` from there on. SIGN OUT is the
   launcher's: `POST /api/logout`, keys cleared, the game exits 64 and
@@ -4106,23 +4107,44 @@ and crew (M2 spec)"; the decisions stand, the phase number moved):
   motivating case.
 - Ship customization: parked until the loop is closed.
 
-## Orbital training (#190, opt-in)
+## Orbital training (#190)
 
-On a server enrolling new characters, each starts alone aboard the
+New account characters start alone aboard the
 [orbital station](ORBITAL-SESSIONS.md). The motor supplies the four
-components for one Pocket Pulser. The bench uses the existing recipe and
+components for one Pocket Pulser. Use Interact at the fabrication bench,
+click CRAFT on the regular recipe card and open the backpack. Choose Equip,
+right-click the pistol or drag it to Primary. The compact FIRST STEPS tracker
+shows the current objective from arrival through boarding. The locker shows
+the objective inside the panel. The journal binding expands the four
+certification steps. A diamond points to the next doorway or destination.
+Movement,
+interaction, backpack and reload follow the saved physical bindings.
+The bench uses the existing recipe and
 keeps its inputs reserved until completion or cancellation. Death and item
 drops are disabled here. Recovery keeps completed objectives. The range
 tops up to two practice magazines including the loaded rounds. Hit all
-three different targets and complete a reload to qualify. Rejoining after
-qualification or a confirmed skip leads to the dock. Replay is disposable
-and leaves live possessions and rewards untouched. At dock 05, E shows the destination and starter kit. Enter confirms
+three different targets and complete a reload to qualify. Rejoining restores the last server-accepted deck position and view direction,
+even before the first interaction. Qualification or a confirmed skip points
+the player toward the dock. Replay is disposable
+and leaves live possessions and rewards untouched. At dock 05, Interact shows the destination and starter kit. Enter confirms
 boarding and Escape cancels. Deployment lands the character near the safe
 relay mast in Colony 01. Keep the chosen suit and one Pocket Pulser, using
 the crafted instance or an equivalent for skips when no live Pulser exists.
 Equip it if the primary slot is empty. Top up to 24 live cells once. No
 training ammo crosses to the planet. Returning characters with a completed
 deployment rejoin at the relay without a new grant.
+
+## Inventory V8 and outfit inspection (#189)
+
+The [V8 reference](art-direction/Frontier-Inventory-v8/Approved.md) guides
+the locker. B opens carried items and C opens the rotating outfit view.
+Both follow the saved bindings. Compact is the default. Density and character
+visibility are local preferences. The station shows the four recipe inputs
+and the server-confirmed pistol in isolation. In the world, the locker reads
+the existing 20-slot inventory and 13 equipment positions. Open a chest and
+press the backpack key to see its contents alongside carried items. Crafting
+and character stats retain their existing detail panels. The concept's
+nested pouches and larger packs need storage rules before they can hold items.
 
 ## Station presentation (#191)
 

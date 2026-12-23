@@ -26,7 +26,21 @@ namespace SpaceAdventure.Game.UI
         private readonly string _dir;
         private readonly Dictionary<string, Texture2D> _cache = new Dictionary<string, Texture2D>();
 
-        public Icons(string artRoot) { _dir = Path.Combine(artRoot, "icons"); }
+        public Icons(string artRoot)
+        {
+            _dir = Path.Combine(artRoot, "icons");
+            using var stream = typeof(Icons).Assembly.GetManifestResourceStream("Sunward.LockerIcons.png");
+            if (stream == null) return;
+            using var image = new Image();
+            var bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            if (image.LoadPngFromBuffer(bytes) != Error.Ok) return;
+            var atlas = ImageTexture.CreateFromImage(image);
+            string[] ids = { "comp.receiver", "comp.barrel", "comp.grip", "comp.magazine", "weapon.sidearm", "ammo.cell" };
+            int w = image.GetWidth() / 3, h = image.GetHeight() / 2;
+            for (int i = 0; i < ids.Length; i++)
+                _cache[ids[i]] = new AtlasTexture { Atlas = atlas, Region = new Rect2(i % 3 * w, i / 3 * h, w, h) };
+        }
 
         public Texture2D Get(string itemId)
         {
@@ -52,6 +66,15 @@ namespace SpaceAdventure.Game.UI
     public partial class ItemSlot : Control
     {
         public const int Cell = 60;
+        public int CellSize = Cell;
+        public bool Locker, Training;
+        public void Highlight(bool active)
+        {
+            var box = FrameStyle(new Color(Item == "" ? "161413" : "312a24"),
+                new Color(active ? "ffb336" : Item == "" ? "584d40" : "89735a"), active ? 3 : 1);
+            box.SetCornerRadiusAll(7);
+            _box.AddThemeStyleboxOverride("panel", box);
+        }
 
         public string SlotName = "";       // "" for a backpack cell
         /// <summary>A display-only slot (shop stock): tooltip yes, drag and right-click no.</summary>
@@ -92,7 +115,7 @@ namespace SpaceAdventure.Game.UI
 
         public override void _Ready()
         {
-            CustomMinimumSize = new Vector2(Cell, Cell);
+            CustomMinimumSize = new Vector2(CellSize, CellSize);
             MouseFilter = MouseFilterEnum.Stop;
             _box = Styles.Box(Styles.Steel, Styles.Ink, 2);
             _box.MouseFilter = MouseFilterEnum.Ignore;
@@ -151,7 +174,12 @@ namespace SpaceAdventure.Game.UI
         private void Refresh()
         {
             bool filled = !string.IsNullOrEmpty(Item);
-            _empty.Text = filled ? "" : EmptyLabel(SlotName);
+            _empty.Text = filled ? "" : Locker && SlotName == "primary" ? "PRIMARY" : EmptyLabel(SlotName);
+            if (Locker)
+            {
+                _empty.AddThemeFontSizeOverride("font_size",16);
+                _empty.AddThemeColorOverride("font_color", new Color("d2bfa8"));
+            }
             Texture2D tex = filled && Icons != null ? Icons.Get(Item) : null;
             _icon.Texture = tex;
             _icon.Visible = tex != null;
@@ -161,7 +189,8 @@ namespace SpaceAdventure.Game.UI
             _grade.AddThemeColorOverride("font_color", GradeColor(Grade));
             Color rarity = filled ? Styles.Rarity(Defs.ItemRarity(Item)) : Styles.Ink;
             _box.AddThemeStyleboxOverride("panel", FrameStyle(filled ? Styles.Steel : new Color(Styles.Steel, 0.55f), rarity, filled ? 3 : 2));
-            TooltipText = filled ? " " : ""; // non-empty: Godot asks _MakeCustomTooltip
+            if (Locker) Highlight(false);
+            TooltipText = filled ? " " : Locker && SlotName != "" ? SlotName : ""; // non-empty: Godot asks _MakeCustomTooltip
         }
 
         /// <summary>Phase 33: grade 1 in dust, rising through cream and amber to good at 5.</summary>
@@ -201,7 +230,7 @@ namespace SpaceAdventure.Game.UI
 
         public override void _GuiInput(InputEvent e)
         {
-            if (!Static && OnGunsmith != null && e is InputEventMouseButton gs && gs.Pressed && gs.ButtonIndex == MouseButton.Right && gs.ShiftPressed
+            if (!Training && !Static && OnGunsmith != null && e is InputEventMouseButton gs && gs.Pressed && gs.ButtonIndex == MouseButton.Right && gs.ShiftPressed
                 && Inst != null && Inst.IsInstance && WeaponFold.SlotsOf(Defs, Inst.item).Count > 0)
             {
                 OnGunsmith(Inst);
@@ -248,6 +277,7 @@ namespace SpaceAdventure.Game.UI
 
         public override Control _MakeCustomTooltip(string forText)
         {
+            if (Item == "") return null;
             ItemDef def = Defs.Item(Item);
             var panel = Styles.Panel(Styles.SkewNone);
             Styles.SetPadding(panel, 10, 8, 10, 8);
@@ -392,7 +422,7 @@ namespace SpaceAdventure.Game.UI
         private readonly AssetRegistry _assets;
         private bool _attached;
         // ponytail: static, there is one doll; survives the rebuild on every equip
-        private static float _yaw;
+        private static float _yaw = .42f;
         /// <summary>Phase 32: the doll's gun (null: none yet), so Boot.Phase32 fits its attachments.</summary>
         public static Node3D Gun;
 
@@ -405,7 +435,7 @@ namespace SpaceAdventure.Game.UI
                 if (e is InputEventMouseMotion m && (m.ButtonMask & MouseButtonMask.Left) != 0)
                     _turn.Rotation = new Vector3(0f, _yaw += m.Relative.X * 0.01f, 0f);
             };
-            var vp = new SubViewport { OwnWorld3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Size = new Vector2I(width, height) };
+            var vp = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always, Size = new Vector2I(width, height) };
             View.AddChild(vp);
             // A 1.8 m body filling ~90% of the height: 36° vertical at 3.1 m sees ~2 m.
             var cam = new Camera3D { Fov = 36f, Near = 0.05f, Far = 20f, Position = new Vector3(0f, 0.92f, 3.1f) };
@@ -440,6 +470,7 @@ namespace SpaceAdventure.Game.UI
             var worn = new Dictionary<string, string>();
             foreach (string slot in bodySlots) worn[slot] = character.Worn(slot);
             // Phase 21: the doll in our own colours (Dress tints these two).
+            worn["hair"] = character.Hair;
             worn["skin"] = character.Skin;
             worn["suit"] = character.Suit;
             string inHand = character.Held;
@@ -448,7 +479,7 @@ namespace SpaceAdventure.Game.UI
             {
                 CharacterAnim anim = CharacterAnim.For(model);
                 if (anim != null) { anim.Class = defs.HoldSuffix(inHand); anim.Armed = weapon != ""; anim.Drive(0f, false); }
-                EntityViews.Dress(_assets, defs.ItemAsset, model, worn, new Dictionary<string, string>(), new Dictionary<string, Node3D>());
+                EntityViews.Dress(_assets, id => EntityViews.WornAsset(defs, id), model, worn, new Dictionary<string, string>(), new Dictionary<string, Node3D>());
                 if (weapon != "") EntityViews.Hold(_assets, model, weapon, w => Gun = w, blade: defs.Item(inHand)?.Melee != null); // Phase 32: Boot fits its attachments
             });
         }

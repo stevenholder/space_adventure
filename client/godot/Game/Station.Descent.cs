@@ -20,7 +20,7 @@ public partial class Station
         if (Descending) return;
         ShowCue(SceneCue.None);
         prompt.Hide();
-        sight?.Hide();
+        guidance?.Hide();
         SetPhysicsProcess(false);
         SetProcessInput(false);
         shuttle = new Node3D();

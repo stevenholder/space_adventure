@@ -205,8 +205,8 @@ func runServer(args []string) error {
 		reg := world.Registry()
 		spawn := [3]float64(sim.SpawnState(field).Pos)
 		site := &web.Handler{
-			TrainNewCharacters: os.Getenv("SA_ORBITAL_TRAINING") == "1",
-			Store:              st,
+			SkipNewTraining: os.Getenv("SA_ORBITAL_TRAINING") == "0",
+			Store:           st,
 			NewPlayer: func(token, name string) store.Player {
 				return server.NewDefaultPlayer(reg, token, name, spawn)
 			},
@@ -215,7 +215,7 @@ func runServer(args []string) error {
 			Retag:  world.Retag,
 		}
 		site.Mount(mux)
-		log.Printf("account site: enabled")
+		log.Printf("account site: enabled, orbital training for new characters: %t", !site.SkipNewTraining)
 	}
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)

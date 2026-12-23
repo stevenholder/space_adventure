@@ -424,6 +424,9 @@ func TestGameLoginAndCharacters(t *testing.T) {
 		t.Fatalf("rows = %+v", rows)
 	}
 	first := rows[0].Token
+	if checkpoint, _, err := st.LoadTraining(t.Context(), first); err != nil || checkpoint == nil || checkpoint.Step != "salvage" || checkpoint.Deployed {
+		t.Fatalf("new character missing arrivals checkpoint: %+v, %v", checkpoint, err)
+	}
 	r = c.bearerReq("GET", "/api/me", sid, nil)
 	decode(t, r, &me)
 	if len(me.Players) != 1 || me.Players[0].Name != "pilot" || me.Players[0].Body != store.DefaultBody {

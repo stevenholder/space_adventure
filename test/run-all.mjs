@@ -194,6 +194,8 @@ async function runOne (t, lane) {
     if (t.mode === 'bare') {
       const senv = { ...process.env, DATABASE_URL: `sqlite://${path.join(tmp, t.name + '.db')}` }
       for (const k of ['SA_START', 'SA_GUESTS', 'SA_CARRY_KG', 'SA_TIME_SCALE']) delete senv[k]
+      // Surface fixtures expect the first connection to receive world snapshots.
+      senv.SA_ORBITAL_TRAINING = '0'
       if (t.guests !== false) senv.SA_GUESTS = '1'
       if (t.start) senv.SA_START = t.start
       server = track(spawn(bin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))

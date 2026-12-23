@@ -231,6 +231,7 @@ namespace SpaceAdventure.Game
         // Phase 12 gather channel as drawn: the bar runs from start to end.
         private double _channelStart = -1, _channelEnd = -1;
         private string _channelLabel = "";
+        private EquipmentLocker _locker;
         private BackpackView _bagsView;
         private CharacterView _sheetView;
         private Icons _icons;
@@ -246,7 +247,7 @@ namespace SpaceAdventure.Game
         private MapView _map;
         private readonly List<(string, int, int, bool, bool)> _framesScratch = new List<(string, int, int, bool, bool)>();
 
-        private bool ModalOpen =>
+        private bool ModalOpen => _locker != null ||
             (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
             (_sheetView?.Open ?? false) ||
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
@@ -554,7 +555,7 @@ namespace SpaceAdventure.Game
         /// <summary>GET /api/characters (RETRY, a vanished character): a fresh model in Loading, then the rows.</summary>
         private async System.Threading.Tasks.Task LoadCharacters()
         {
-            var chars = _chars = new Characters { Notice = _selectNotice, SelectToken = _selectNoticeToken };
+            var chars = _chars = new Characters { Notice = _selectNotice, SelectToken = _selectNoticeToken ?? Identity("token") };
             _selectNotice = "";
             _selectNoticeToken = null;
             try
@@ -630,6 +631,7 @@ namespace SpaceAdventure.Game
                 }
                 CharacterRow row = ParseRow(Newtonsoft.Json.Linq.JObject.Parse(text));
                 chars.Created(row);
+                PlaySelected();
                 GD.Print($"select: created {row.Name} ({row.Body}, {row.Hair}, {row.Skin}, {row.Suit})");
             }
             catch (Exception e)
@@ -737,6 +739,9 @@ namespace SpaceAdventure.Game
             _viewModel.SetBody(SelfBody);
             _character.Body = SelfBody;
             _character.Name = row.Name ?? "";
+            _character.Skin = row.Skin;
+            _character.Suit = row.Suit;
+            _character.Hair = row.Hair ?? "";
             SaveToken(row.Token); // Reconnect keeps working
             CloseSelect();
             _ui.Root.Visible = true;
@@ -1128,7 +1133,8 @@ namespace SpaceAdventure.Game
             // old "Esc frees the cursor" latch is gone.
             if (_input.Pressed(Key.Escape))
             {
-                if (ModalOpen || _map.Open) CloseAllPanels();
+                if (_locker?.Inspecting == true) _locker.Show(false);
+                else if (ModalOpen || _map.Open) CloseAllPanels();
                 else _gameMenu.Show(true);
             }
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
@@ -1158,8 +1164,8 @@ namespace SpaceAdventure.Game
             _hotbarView.Shift = (Hotbar.ShiftRow && _input.Held(Binds.Of("sprint"))) || _rigShift;
             foreach (Key k in Hotbar.Keys)
                 if (_input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
-            if (_input.Pressed(Binds.Of("bags"))) OpenPanel(_bagsView, _sheetView);
-            if (_input.Pressed(Binds.Of("sheet"))) OpenPanel(_sheetView, _bagsView);
+            if (_input.Pressed(Binds.Of("bags"))) ToggleLocker(false);
+            if (_input.Pressed(Binds.Of("sheet"))) ToggleLocker(true);
             if (_input.Pressed(Binds.Of("journal")))
             {
                 bool open = !_journalView.Open;
@@ -1244,7 +1250,8 @@ namespace SpaceAdventure.Game
             else if (Clock.Now > _noticeUntil) _interact.Notice = "";
             // After the clear above, or the hint is wiped the frame it is set.
             if (_seat != 0 && Clock.Now > _noticeUntil) _interact.Notice = SeatKind == EntityType.Ship ? "F  ·  exit ship" : "F  ·  exit rover";
-            if (li.InteractPressed && !_map.Open && !(_bagsView.Open || _sheetView.Open)) OnInteract();
+            if (_locker?.Chest != null && !_chestView.Open) CloseLocker();
+            if (li.InteractPressed && _locker == null && !_map.Open && !(_bagsView.Open || _sheetView.Open)) OnInteract();
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
 
             Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
@@ -1881,6 +1888,7 @@ namespace SpaceAdventure.Game
                         case EventId.Gear:
                             // Phase 30: carry, load, armor per zone, and the bag / worn map with fresh durability.
                             _character.OnGear(WireReader.Utf8.GetString(ev.Data));
+                            _locker?.Refresh();
                             if (_bagsView.Open) _bagsView.Rebuild();
                             if (_sheetView.Open) _sheetView.Rebuild();
                             if (_benchView.Open) _benchView.Rebuild();
@@ -1910,6 +1918,7 @@ namespace SpaceAdventure.Game
                                     _viewModel.Wear(slot, string.IsNullOrEmpty(item) ? "" : EntityViews.WornAsset(_views.Defs, item));
                                     // Phase 21: our colours, for the sheet doll.
                                     if (slot == "skin") _character.Skin = item ?? "";
+                                    else if (slot == "hair") _character.Hair = item ?? "";
                                     else if (slot == "suit") _character.Suit = item ?? "";
                                 }
                             }
@@ -2014,6 +2023,8 @@ namespace SpaceAdventure.Game
                         if (_journalView.Open) _journalView.Rebuild();
                     }
                     if (r.Opcode == Op.Skills && r.Ok) _skills.OnSheet(r.Body);
+                    if (r.Opcode is Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.ChestPut or Op.ChestTake)
+                        _locker?.Refresh();
                     if (_skillsView.Open) _skillsView.Rebuild();
                     if (_shopView.Open) _shopView.Rebuild();
                     if (_bagsView.Open) _bagsView.Rebuild();
@@ -2892,8 +2903,51 @@ namespace SpaceAdventure.Game
         /// <summary>A refusal body in the player's words (UI/Refusals: one table for every panel).</summary>
         private static string Reason(string body) => UI.Refusals.Text(UI.Refusals.CodeOf(body));
 
+        private void CloseLocker()
+        {
+            if (_locker == null) return;
+            _locker.Root.Hide();
+            _locker.Root.QueueFree();
+            _locker.Chest?.Show(false);
+            _locker = null;
+        }
+
+        private void ToggleLocker(bool inspect)
+        {
+            if (_locker != null)
+            {
+                if (_locker.Inspecting == inspect) CloseLocker();
+                else _locker.Show(inspect);
+                return;
+            }
+            // Trading, crafting and other paired panels retain their side-by-side controls.
+            if (ModalOpen && !_chestView.Open)
+            {
+                if (inspect) OpenPanel(_sheetView, _bagsView);
+                else OpenPanel(_bagsView, _sheetView);
+                return;
+            }
+            _locker = new EquipmentLocker(_ui.Root,_character,_icons,_assets) {
+                Chest = _chestView.Open ? _chestView : null,
+                Close = CloseLocker,
+                Equip = (st,slot) => _net.Send(_character.EquipCmd(NextCmdSeq(),slot,st)),
+                Remove = slot => _net.Send(_character.UnequipCmd(NextCmdSeq(),slot)),
+                Drop = st => _net.Send(GradeRules.DropCmd(NextCmdSeq(),st,st.qty)),
+                Use = st => {
+                    var def = _character.Defs.Item(st.item);
+                    if (def?.Kind == "structure") _net.Send(StructureRules.PlaceCmd(NextCmdSeq(),st.item));
+                    else if (def?.Consumable != null) _net.Send(Character.UseCmd(NextCmdSeq(),st.item));
+                },
+                Stats = () => { CloseLocker(); OpenPanel(_sheetView,_bagsView); },
+                Craft = () => { CloseLocker(); OpenUiPanel("craft"); }
+            };
+            _locker.Show(inspect);
+            _net.Send(Character.RefreshCmd(NextCmdSeq()));
+        }
+
         private void CloseAllPanels()
         {
+            CloseLocker();
             foreach (ModalView m in new ModalView[] { _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView })
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
@@ -2930,6 +2984,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void LeaveWorld()
         {
+            CloseLocker();
             _net.Dispose();
             _predictor.Reset();
             _rover.Reset();
@@ -3543,6 +3598,12 @@ namespace SpaceAdventure.Game
             ch.Loaded(three);
             Check("chars: Loaded(3) is List, row 0 selected, PLAY lit, stage on row 0's body",
                 ch.Now == Characters.State.List && ch.Selected == 0 && ch.CanPlay && ch.StageBody == "char.ubc.f");
+            ch.SelectToken = "t-Tam";
+            ch.Loaded(three);
+            Check("chars: reopen on last played pilot", ch.Selected == 1 && ch.CanPlay);
+            ch.SelectToken = "deleted";
+            ch.Loaded(three);
+            Check("chars: missing last pilot falls back to first owned row", ch.Selected == 0);
             ch.Select(2);
             Check("chars: Select(2) stages row 2's body", ch.Selected == 2 && ch.StageBody == "char.player.f");
             var ce = new Characters();

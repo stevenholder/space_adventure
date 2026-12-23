@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"log"
 	"math"
 	"sync"
 	"sync/atomic"
@@ -453,6 +454,13 @@ func clampRewind(ticks int) int {
 func (c *client) reader() {
 	defer func() {
 		c.teardown()
+		// Only the reader owns the room. Flush before another login can
+		// acquire this seat, including after an abrupt socket close.
+		if r := c.training; r != nil && r.poseDirty {
+			if !r.save(c, r.state) {
+				log.Printf("station: could not persist final position")
+			}
+		}
 		if c.seatToken != "" {
 			c.srv.mu.Lock()
 			if c.srv.seats[c.seatToken] == c { // only our own seat, never the holder's

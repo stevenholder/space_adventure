@@ -1,4 +1,5 @@
 using Godot;
+using SpaceAdventure.Game.UI;
 using SpaceAdventure.Net;
 using System.Buffers.Binary;
 using System.Text.Json;
@@ -26,6 +27,19 @@ public partial class Boot
             stationScreen.AddChild(view);
             privateStation = new Station {
                 Link = _net,
+                WorkshopIcons = _icons, WorkshopAssets = _assets, Pilot = _character,
+                MakeArms = (camera, parent) => {
+                    camera.AddChild(new OmniLight3D {
+                        Position = new(-.10f, .30f, .05f), LightEnergy = 2.5f,
+                        OmniRange = 3f, LightCullMask = VmLayer, ShadowEnabled = false
+                    });
+                    var arms = new ViewModel(camera, _material, VmLayer, parent, _assets);
+                    arms.SetBody(SelfBody);
+                    arms.BodyVisible = false;
+                    return arms;
+                },
+                WorkshopShots = Arg("-stationWorkshopShots"),
+                WalkCheck = Flag("-stationWalkCheck"),
                 BoardCheck = Flag("-stationBoardCheck") && new System.Uri(_serverUrl).IsLoopback,
                 SessionCheck = (Flag("-stationSessionCheck") || Flag("-stationBoardCheck")) && new System.Uri(_serverUrl).IsLoopback
             };
@@ -49,23 +63,84 @@ public partial class Boot
 public partial class Station
 {
     public NetClient Link;
-    public bool SessionCheck, BoardCheck;
+    public bool SessionCheck, BoardCheck, WalkCheck;
     private bool boardConfirm, boarding;
     private int starterCells;
     private string boardNotice;
     private double boardWait;
     private string step, busy;
     private double nextAction;
+    public string WorkshopShots;
+    private double reviewTime;
+    private bool reviewedBag, reviewedOutfit;
+
+    // Exercise the live controls after containers have had time to lay out.
+    private void CheckClick(Control control, MouseButton button)
+    {
+        if (control == null) return;
+        GD.Print($"Station control: {step} {button}");
+        if (WorkshopShots != null && DisplayServer.GetName() != "headless")
+        {
+            using var image = GetViewport().GetTexture().GetImage();
+            image.SavePng(System.IO.Path.Combine(WorkshopShots, step + ".png"));
+        }
+        Vector2 point = control.GetGlobalRect().GetCenter();
+        var root = GetTree().Root;
+        root.PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point }, true);
+        foreach (bool down in new[] { true, false })
+            root.PushInput(new InputEventMouseButton {
+                Position = point, GlobalPosition = point, ButtonIndex = button, Pressed = down
+            }, true);
+    }
 
     // Loopback-only two-client smoke check. Walk the real capsule and submit
     // ordinary actions. There are no test grants or special server commands.
     private void CheckSession(double delta)
     {
+        if (WorkshopShots != null && DisplayServer.GetName() != "headless" && step == "salvage" && reviewTime < 9)
+        {
+            reviewTime += delta;
+            if (reviewTime >= 4 && reviewTime-delta < 4) OnlineKey(Binds.Of("journal"));
+            if (reviewTime >= 7 && reviewTime-delta < 7) OnlineKey(Binds.Of("journal"));
+            if ((reviewTime >= 1 && reviewTime-delta < 1) || (reviewTime >= 5 && reviewTime-delta < 5) || reviewTime >= 9)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                image.SavePng(System.IO.Path.Combine(WorkshopShots, reviewTime < 5 ? "arrival.png" : reviewTime < 9 ? "steps.png" : "objective.png"));
+            }
+            return;
+        }
+        if (WorkshopShots != null && DisplayServer.GetName() != "headless" &&
+            (step == "bench" && !reviewedBag || step == "range" && !reviewedOutfit))
+        {
+            if (locker == null)
+            {
+                OnlineKey(Binds.Of(step == "bench" ? "bags" : "sheet"));
+                reviewTime = 0;
+            }
+            else if ((reviewTime += delta) >= 1)
+            {
+                using var image = GetViewport().GetTexture().GetImage();
+                image.SavePng(System.IO.Path.Combine(WorkshopShots, step == "bench" ? "parts.png" : "outfit.png"));
+                if (step == "bench") reviewedBag = true;
+                else reviewedOutfit = true;
+                CloseWorkshop();
+            }
+            return;
+        }
         if (step == "qualified" && hits == 7 && loaded + reserve == 0)
         {
+            if (BoardCheck && !AtDock)
+            {
+                // Rejoining after qualification now leaves us at the firing line.
+                var waypoint = walker.Position.X < 35.99f ? Route[4] : Route[5];
+                Walk((waypoint - walker.Position).LimitLength(Speed * (float)delta));
+                nextAction = .4;
+                return;
+            }
             if (BoardCheck && AtDock)
             {
-                if (!boarding) { OnlineKey(Key.E); OnlineKey(Key.Enter); }
+                if ((nextAction -= delta) > 0) return;
+                if (!boarding) { OnlineKey(Binds.Of("interact")); OnlineKey(Key.Enter); }
                 return;
             }
             GD.Print("PRIVATE STATION PASS: salvage, craft, equip, reload, three targets and qualification");
@@ -88,10 +163,34 @@ public partial class Station
         nextAction -= delta;
         if (nextAction <= 0 && busy == "")
         {
-            if (step != "range" || loaded + reserve == 0) OnlineKey(Key.E);
-            else if (loaded == 0) OnlineKey(Key.R);
+            if (WalkCheck && step == "salvage")
+            {
+                GD.Print("STATION WALK: quit at motor before gathering");
+                GetTree().Quit();
+                return;
+            }
+            if (step == "bench" && recipe != null)
+            {
+                walker.Rotation = Vector3.Zero;
+                if (workshop == null) OnlineKey(Binds.Of("interact"));
+                else CheckClick(craftButton, MouseButton.Left);
+            }
+            else if (step == "equip" && recipe != null)
+            {
+                if (workshop == null) OnlineKey(Binds.Of("bags"));
+                else if (WorkshopShots != null && DisplayServer.GetName() != "headless")
+                    CheckClick(locker.EquipButton, MouseButton.Left);
+                else CheckClick(locker.PistolSlot, MouseButton.Right);
+            }
+            else if (step != "range" || loaded + reserve == 0) OnlineKey(Binds.Of("interact"));
+            else if (loaded == 0) OnlineKey(Binds.Of("reload"));
             else
             {
+                if (hits == 1 && WorkshopShots != null && DisplayServer.GetName() != "headless")
+                {
+                    using var image = GetViewport().GetTexture().GetImage();
+                    image.SavePng(System.IO.Path.Combine(WorkshopShots, "range.png"));
+                }
                 int lane = (hits & 1) == 0 ? 0 : (hits & 2) == 0 ? 1 : 2;
                 eye.LookAt(new Vector3(28.25f + lane * 3.75f, 2, -14.68f));
                 SendStation("fire");
@@ -102,8 +201,7 @@ public partial class Station
     private bool replay;
     private int loaded, reserve, hits;
     private double sendAfter;
-    private Vector3 lastSent;
-    private Label sight;
+    private Vector3 lastSent, lastLook;
 
     public void Receive(byte[] frame)
     {
@@ -112,6 +210,8 @@ public partial class Station
         string next = state.GetProperty("Step").GetString();
         if (step != next) GD.Print($"Private station checkpoint: {next}");
         string previous = step;
+        int oldLoaded = loaded;
+        string oldBusy = busy;
         step = next;
         busy = state.GetProperty("Busy").GetString();
         loaded = state.GetProperty("Loaded").GetInt32();
@@ -124,33 +224,54 @@ public partial class Station
             boardNotice = notice;
             boarding = false;
         }
+        bool resumed = state.TryGetProperty("Pose", out var pose);
         if (state.GetProperty("Reset").GetBoolean())
         {
             lastSent = walker.Position = new(state.GetProperty("X").GetSingle(), 0, state.GetProperty("Z").GetSingle());
             walker.RotationDegrees = new(0, step switch {
                 "salvage" => 80, "skipped" or "qualified" => -90, _ => 0 }, 0);
             eye.Rotation = Vector3.Zero;
+            if (resumed)
+            {
+                var aim = pose.GetProperty("Aim");
+                var look = new Vector3(aim[0].GetSingle(), aim[1].GetSingle(), aim[2].GetSingle());
+                if (look.LengthSquared() > .99f)
+                {
+                    walker.Rotation = new(0, Mathf.Atan2(-look.X, -look.Z), 0);
+                    eye.Rotation = new(Mathf.Asin(Mathf.Clamp(look.Y, -1, 1)), 0, 0);
+                }
+                if (step == "skipped") SetGateTravel(1);
+            }
+            lastLook = -eye.GlobalBasis.Z;
+            if (SessionCheck) GD.Print($"Station start: {walker.Position} restored={resumed}");
             confirm = boardConfirm = boarding = false;
             boardNotice = null;
         }
         if (previous != step || (cue == SceneCue.Approach && !AtDock))
         {
             ShowCue(step switch {
-                "salvage" when previous == null => SceneCue.Arrival,
+                "salvage" when previous == null && !resumed => SceneCue.Arrival,
                 "qualified" when previous == "range" => SceneCue.Certified,
                 _ => SceneCue.None
             });
         }
-        bypass = step == "skipped";
-        if (sight == null)
+        ReadWorkshop(state, previous);
+        if (step == "range" && recipe != null)
         {
-            sight = new Label { Text = "+", HorizontalAlignment = HorizontalAlignment.Center };
-            sight.AddThemeFontSizeOverride("font_size", 29);
-            sight.AddThemeConstantOverride("outline_size", 5);
-            AddChild(sight);
-            sight.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+            if (pistol == null)
+            {
+                pistol = MakeArms(eye, this);
+                string item = recipe.Output.Item;
+                pistol.Hold(trainee.Defs.ItemAsset(item), trainee.Defs.HoldSuffix(item));
+            }
+            if (busy == "reload" && oldBusy != busy)
+                pistol.Reload(trainee.Defs.Item(recipe.Output.Item).Weapon.ReloadTime);
+            if (oldLoaded > loaded && AtLine && !state.GetProperty("Reset").GetBoolean())
+                pistol.Fire();
         }
-        sight.Visible = step == "range";
+        if (pistol != null) pistol.ArmsVisible = step == "range";
+        bypass = step == "skipped";
+        UpdateGuidance(false);
     }
 
     private void SendStation(string action)
@@ -173,10 +294,11 @@ public partial class Station
     private void OnlineKey(Key key)
     {
         if (boarding) return;
+        if (key == Binds.Of("journal")) { expanded = !expanded; return; }
         if (key == Key.Escape) { confirm = boardConfirm = false; return; }
         if (AtDock && !replay && starterCells > 0)
         {
-            if (key == Key.E) { boardNotice = null; boardConfirm = true; }
+            if (key == Binds.Of("interact")) { boardNotice = null; boardConfirm = true; }
             if (key == Key.Enter && boardConfirm)
             {
                 boardConfirm = false;
@@ -191,53 +313,51 @@ public partial class Station
             SendStation("skip");
             confirm = false;
         }
-        if (key == Key.R && step == "range") SendStation("reload");
+        if (key == Binds.Of("reload") && step == "range" && AtLine) SendStation("reload");
         if (key == Key.F5) SendStation("recover");
-        if (key != Key.E || busy != "") return;
+        if (busy != "") return;
+        if ((key == Binds.Of("bags") || key == Binds.Of("sheet")) && recipe != null && step is "salvage" or "bench" or "equip" or "range")
+        {
+            ShowWorkshop(false, key == Binds.Of("sheet"));
+            return;
+        }
+        if (key != Binds.Of("interact")) return;
         if (CanSkip) { confirm = true; return; }
-        if (step == "salvage") SendStation("gather");
-        if (step == "bench") SendStation("craft");
-        if (step == "equip") SendStation("equip");
+        if (step == "salvage" && NearMotor) SendStation("gather");
+        if (step == "bench" && NearBench)
+        {
+            if (recipe != null) ShowWorkshop(true);
+            else SendStation("craft");
+        }
+        if (step == "equip" && recipe == null) SendStation("equip");
         if (step == "range" && AtLine) SendStation("refill");
     }
 
-    private const string SalvageHint = "WASD  Move    /    Mouse  Look    /    Find 02 Salvage";
-
-    private string OnlineHint(double delta, bool free)
+    private bool NearMotor => walker.Position.DistanceTo(new Vector3(8,0,3.8f)) <= 3.5f;
+    private bool NearBench => walker.Position.DistanceTo(new Vector3(20,0,3.8f)) <= 3.5f;
+    private static string Bind(string action) => Binds.Name(Binds.Of(action));
+    private static string UseKey => Bind("interact");
+    private void TickOnline(double delta)
     {
-        if (Link.State != LinkState.Joined) return "Reconnecting to training station…";
+        if (Link.State != LinkState.Joined)
+        {
+            CloseWorkshop();
+            return;
+        }
         if (!AtDock) { boardConfirm = false; boardNotice = null; }
         if (boarding && (boardWait -= delta) <= 0) boarding = false;
         sendAfter -= delta;
         if (sendAfter <= 0)
         {
-            sendAfter = .18;
-            if (walker.Position != lastSent)
+            sendAfter = .1;
+            Vector3 look = -eye.GlobalBasis.Z;
+            if (walker.Position != lastSent || !look.IsEqualApprox(lastLook))
             {
                 lastSent = walker.Position;
+                lastLook = look;
                 SendStation("move");
             }
             else if (busy != "") SendStation("poll");
         }
-        if (cue == SceneCue.Approach) return "";
-        if (free) return "Click to resume    /    F5  Recover    /    F10  Leave";
-        if (CanSkip) return confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : "E  Skip training";
-        bool Near(float x) => walker.Position.DistanceTo(new Vector3(x,0,3.8f)) <= 3.5f;
-        return busy switch {
-            "gather" => "Reclaiming parts…",
-            "craft" => "Fabricating Pocket Pulser…",
-            "reload" => "Reloading…",
-            _ => step switch {
-                "salvage" => Near(8) ? "E  Reclaim four parts from the motor" : SalvageHint,
-                "bench" => Near(20) ? "4/4 parts    /    E  Craft Pocket Pulser" : "4/4 parts    /    Go to 03 Fabrication",
-                "equip" => "Pocket Pulser in bag    /    E  Equip",
-                "range" when !AtLine => "Go to the firing line in 04 Range",
-                "range" when loaded + reserve == 0 => "E  Collect practice cells",
-                "range" when loaded == 0 => "R  Reload Pocket Pulser",
-                "range" => $"Click to shoot    /    Targets {System.Numerics.BitOperations.PopCount((uint)hits)}/3    /    Cells {loaded} + {reserve}",
-                _ when replay => "Replay complete    /    F10  Leave",
-                _ => boardNotice == null ? DockHint : boardNotice + "\n" + DockHint
-            }
-        };
     }
 }
