@@ -5,9 +5,12 @@
 # their expected gates, needs, environments and permissions, or if another
 # workflow carries a known production marker.
 #
-#   gh workflow run deploy.yml --ref main \
-#     -f run_id=<successful ci push run on main> -f sha=<its exact 40-char sha> \
-#     -f target=production
+#   gh workflow run deploy.yml --ref main -f target=production
+#
+# With run_id and sha left blank the candidate is the newest successful ci
+# run of the dispatched branch (main: its push runs; another branch, which
+# can only rehearse: its pull request runs). Name both to release an
+# older commit (a rollback); naming only one is refused.
 #
 # docs/RUNBOOK.md "Deploy and release" is the procedure; this is the how.
 #
@@ -59,18 +62,18 @@
 #              published. fail_smoke makes the smoke expect a wrong build,
 #              to prove the undo runs and the release is skipped.
 name: deploy
-run-name: "${{ inputs.target }} ${{ inputs.sha }} (ci run ${{ inputs.run_id }})"
+run-name: "${{ inputs.target }} ${{ inputs.sha || format('newest green ci of {0}', github.ref_name) }}${{ inputs.run_id && format(' (ci run {0})', inputs.run_id) || '' }}"
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "ID of a successful `ci` run of a push to main (the candidate)"
-        required: true
+        description: "Blank = newest successful `ci` run of this branch. Or: ID of a successful `ci` run of a push to main"
+        required: false
         type: string
       sha:
-        description: "The exact 40-char commit that run tested (confirm it)"
-        required: true
+        description: "Blank with run_id blank. Or: the exact 40-char commit that run tested"
+        required: false
         type: string
       target:
         description: "rehearsal = kind in the runner, publishes nothing; production = the pandas + a GitHub release"
@@ -145,6 +148,16 @@ jobs:
       - id: cand
         name: Resolve the candidate (rejects before any production write)
         run: |
+          # Nothing named: the newest successful ci run of the dispatched
+          # branch. Every rule in resolve-candidate.sh still judges it.
+          if [ -z "$IN_RUN_ID" ] && [ -z "$IN_SHA" ]; then
+            EV=push; [ "$GITHUB_REF_NAME" = main ] || EV=pull_request
+            read -r IN_RUN_ID IN_SHA < <(gh run list --workflow ci.yml --branch "$GITHUB_REF_NAME" \
+              --event "$EV" --status success --limit 1 --json databaseId,headSha \
+              --jq '.[] | "\(.databaseId) \(.headSha)"') || true
+            [ -n "$IN_RUN_ID" ] || { echo "::error::no successful ci $EV run found for $GITHUB_REF_NAME: name run_id and sha"; exit 1; }
+            echo "candidate defaulted to ci run $IN_RUN_ID ($IN_SHA)"
+          fi
           # --rehearsal also admits a pull_request run of this repository (a
           # PR rehearsed before merge). Never for production.
           if [ "$TARGET" = rehearsal ]; then
@@ -178,6 +191,7 @@ jobs:
           BUILD: ${{ steps.cand.outputs.build_id }}
           SUBJECT: ${{ steps.cand.outputs.subject }}
           RUN_URL: ${{ steps.cand.outputs.run_url }}
+          IN_RUN_ID: ${{ steps.cand.outputs.run_id }}
           ATTEMPT: ${{ steps.cand.outputs.run_attempt }}
           REHEARSAL_ONLY: ${{ steps.cand.outputs.rehearsal_only }}
           TAG: ${{ steps.meta.outputs.tag }}

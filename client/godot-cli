@@ -4,11 +4,11 @@
 #   ./client/godot-cli where              print the editor, version and project paths
 #   ./client/godot-cli templates          install the export templates for this version
 #   ./client/godot-cli import             generate .godot/ (idempotent; build and run need it)
-#   ./client/godot-cli build [preset]     export a player to client/build/<preset>/ (default: Linux)
-#   ./client/godot-cli play-win           export Windows, stage under C:\Users\<you>\SpaceAdventure, launch natively against this WSL's IP
-#   ./client/godot-cli run [seconds]      run the packaged Linux player headless against the server
+#   ./client/godot-cli build [preset]     launcher + game/ export into client/build/<preset>/ (default: Linux)
+#   ./client/godot-cli play-win           build Windows, stage under C:\Users\<you>\SpaceAdventure, start its launcher against this WSL's IP
+#   ./client/godot-cli run [seconds]      run the packaged Linux game (game/) headless against the server
 #   ./client/godot-cli dev [seconds]      run from source, headless (no export needed)
-#   ./client/godot-cli play               run from source, windowed
+#   ./client/godot-cli play [args]        run from source, windowed: the select with a session in sa.cfg (else exit 64), -play/-token straight in
 #   ./client/godot-cli editor             open the editor on this project
 #
 # What this exists to get right:
@@ -122,15 +122,19 @@ case "$cmd" in
     ;;
 
   build)
+    # The package's layout (docs/GDD.md "Launcher"): the launcher at the top
+    # under the name the single exe had (shortcuts, installs and pack.sh's
+    # --mainExe keep working), the Godot export and its art in game/.
     preset="${1:-Linux}"
     [[ -d "$templates" ]] || { echo "godot-cli: no export templates — run: ./client/godot-cli templates" >&2; exit 1; }
     "$0" import
     case "$preset" in
-      Linux)   out="$build/linux";   exe="$out/SpaceAdventure.x86_64" ;;
-      Windows) out="$build/windows"; exe="$out/SpaceAdventure.exe" ;;
+      Linux)   out="$build/linux";   rid=linux-x64; name=SpaceAdventure.x86_64 ;;
+      Windows) out="$build/windows"; rid=win-x64;   name=SpaceAdventure.exe ;;
       *) echo "godot-cli: unknown preset '$preset' (Linux|Windows)" >&2; exit 2 ;;
     esac
-    rm -rf "$out"; mkdir -p "$out"
+    exe="$out/game/$name"
+    rm -rf "$out"; mkdir -p "$out/game"
     log="$build/export-$preset.log"
     set +e
     "$editor" --headless --path "$proj" --export-release "$preset" "$exe" >"$log" 2>&1
@@ -141,36 +145,52 @@ case "$cmd" in
       grep -nE "$fatal_re|error|Error" "$log" | head -30 >&2 || tail -30 "$log" >&2
       exit 1
     fi
-    stage_art "$out"
+    stage_art "$out/game"
+    # The launcher (client/launcher), self-contained and trimmed for the
+    # preset's RID; .NET cross-publishes, so Windows builds here too.
+    dotnet publish "$here/launcher/Launcher.csproj" -c Release -r "$rid" -o "$out" -v q --nologo >"$build/launcher-$preset.log" 2>&1 || {
+      echo "godot-cli: launcher publish $preset failed" >&2; tail -30 "$build/launcher-$preset.log" >&2; exit 1; }
+    rm -f "$out"/*.pdb # SkiaSharp's native symbols (~100 MB on Windows): not shipped
+    if [[ "$preset" == Linux ]]; then mv "$out/SpaceAdventure" "$out/$name"; fi
     # Windows: stamp VERSIONINFO (product name, company, versions from git)
-    # onto the exe. An exe with blank metadata is what SmartScreen calls
+    # onto both exes. An exe with blank metadata is what SmartScreen calls
     # "unrecognized"; this does not replace signing, it just stops the
     # binary being anonymous. go-winres patches PE resources in pure Go,
     # so it works on the Linux export host where Godot's own
-    # application/* fields would need rcedit under wine.
+    # application/* fields would need rcedit under wine, and the .NET SDK
+    # only customises an apphost when it builds on Windows.
     if [[ "$preset" == Windows ]]; then
       if command -v go >/dev/null 2>&1; then
         fver="$(git -C "$here" log -1 --format=%cd --date=format:%Y.%-m.%-d).0"
         pver="$(git -C "$here" describe --always --dirty --tags 2>/dev/null || git -C "$here" rev-parse --short HEAD)"
-        (cd "$here" && go run github.com/tc-hib/go-winres@v0.3.3 patch --in "$here/winres.json" --no-backup \
-          --file-version "$fver" --product-version "$pver" "$exe" >/dev/null) \
-          && echo "build: stamped $fver / $pver" \
-          || echo "godot-cli: version stamp failed (exe still runs, just unlabelled)" >&2
+        # The launcher's apphost already carries the SDK's language-neutral
+        # VERSIONINFO (product "SpaceAdventure", SpaceAdventure.dll), which
+        # Windows shows first; the same block as language 0000 replaces it.
+        neutral="$build/winres-neutral.json"
+        sed 's/"0409"/"0000"/g' "$here/winres.json" >"$neutral"
+        for pair in "$out/$name=$neutral" "$exe=$here/winres.json"; do
+          target="${pair%%=*}" res="${pair#*=}"
+          (cd "$here" && go run github.com/tc-hib/go-winres@v0.3.3 patch --in "$res" --no-backup \
+            --file-version "$fver" --product-version "$pver" "$target" >/dev/null) \
+            && echo "build: stamped ${target#"$out"/} $fver / $pver" \
+            || echo "godot-cli: version stamp failed on $target (exe still runs, just unlabelled)" >&2
+        done
       else
-        echo "godot-cli: no go on PATH, exe left unstamped" >&2
+        echo "godot-cli: no go on PATH, exes left unstamped" >&2
       fi
     fi
-    echo "build: $exe ($(du -sh "$out" | cut -f1))"
+    echo "build: $out/$name + game/$name ($(du -sh "$out" | cut -f1))"
     ;;
 
   run)
     seconds="${1:-20}"
-    exe="$build/linux/SpaceAdventure.x86_64"
+    exe="$build/linux/game/SpaceAdventure.x86_64"
     [[ -x "$exe" ]] || { echo "godot-cli: no player at $exe — run './client/godot-cli build' first" >&2; exit 1; }
     log="$build/run.log"
     url="${SA_SERVER_URL:-ws://127.0.0.1:18080/ws}"
     echo "godot-cli: running the player for ${seconds}s against $url"
     set +e
+    # -quitAfter is a rig: it connects with no session or select (Boot.SkipsSelect).
     timeout "$((seconds + 15))" "$exe" --headless -- -serverUrl "$url" -quitAfter "$seconds" >"$log" 2>&1
     status=$?
     set -e
@@ -221,7 +241,7 @@ case "$cmd" in
     rsync -a --delete "$build/windows/" "$stage/"
     ip="$(hostname -I | awk '{print $1}')"
     url="${SA_SERVER_URL:-ws://$ip:18080/ws}"
-    echo "godot-cli: launching C:\\Users\\$winuser\\SpaceAdventure\\SpaceAdventure.exe against $url"
+    echo "godot-cli: starting the launcher C:\\Users\\$winuser\\SpaceAdventure\\SpaceAdventure.exe against $url"
     powershell.exe -NoProfile -Command "Start-Process -FilePath 'C:\\Users\\$winuser\\SpaceAdventure\\SpaceAdventure.exe' -WorkingDirectory 'C:\\Users\\$winuser\\SpaceAdventure' -ArgumentList @('--','-serverUrl','$url')"
     ;;
 

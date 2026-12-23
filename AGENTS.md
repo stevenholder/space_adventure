@@ -106,7 +106,7 @@ this repo.
 ```sh
 (cd server && gofmt -l . && go build ./... && go vet ./... && go test -count=1 ./...)
 dotnet build client/godot/SpaceAdventure.csproj
-make godot-gate godot-test godot-codec godot-conformance
+make godot-gate godot-test godot-codec godot-conformance launcher-test
 $GODOT --headless --path client/godot -- -selftest     # OVERALL: PASS
 npm --prefix art test
 make harness                                            # all harness tests, ~17 min
