@@ -12,6 +12,9 @@
 //     the game's HUD offers the restart.
 //   - The game exits 64 (HandBack: SIGN OUT, a dead session): the window
 //     comes back. Anything else: a downloaded update is applied, and we exit.
+//   - A second launcher (Program, #201) exits at once and leaves
+//     launcher.show: a visible window comes to the front; a hidden one
+//     (the game running) ignores it.
 
 using System;
 using System.Diagnostics;
@@ -63,6 +66,7 @@ namespace SpaceAdventure.Launch
         private readonly string _serverUrl;
         private readonly string _cfg = SaCfg.DefaultPath();
         private readonly string _marker = Path.Combine(SaCfg.UserDir(), "update-ready");
+        private readonly string _show = Path.Combine(SaCfg.UserDir(), Program.ShowFile);
         private readonly Launcher _launch = new Launcher();
         private readonly Login _login = new Login();
         private LauncherWindow _window;
@@ -90,7 +94,9 @@ namespace SpaceAdventure.Launch
         {
             Log.Open(Path.Combine(SaCfg.UserDir(), "launcher.log"));
             Log.Line($"launcher: start, server {_serverUrl}, game {GameExe()}");
+            if (Program.Unguarded != null) Log.Line($"launcher: no single-launcher lock ({Program.Unguarded}), running unguarded");
             TryDelete(_marker); // a marker from a run that ended without applying is stale
+            TryDelete(_show);
             _window = new LauncherWindow(Play, () => Exit(0),
                 (email, pw) => _ = SignIn(email, pw, false),
                 (email, pw) => _ = SignIn(email, pw, true),
@@ -132,6 +138,12 @@ namespace SpaceAdventure.Launch
         private void Tick()
         {
             if (!_window.IsVisible) return;
+            if (Program.TakeSignal(_show))
+            {
+                if (_window.WindowState == Avalonia.Controls.WindowState.Minimized) _window.WindowState = Avalonia.Controls.WindowState.Normal;
+                _window.Activate();
+                Log.Line("launcher: a second launcher started, window to the front");
+            }
             Redraw();
             // Rig: --autoplay presses PLAY the first time both gates open,
             // so the launcher → game path runs with nobody at the window.
@@ -415,6 +427,7 @@ namespace SpaceAdventure.Launch
                 case After.ShowWindow:
                     LoadLogin();
                     _nextStats = DateTime.MinValue;
+                    TryDelete(_show); // a second start while the game ran is not a request now
                     Redraw();
                     _window.Show();
                     _window.Activate();

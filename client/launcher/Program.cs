@@ -9,9 +9,15 @@
 // Every argument that is not the launcher's own is forwarded to the game on
 // PLAY (`-- -serverUrl ws://…`), so a shortcut that pointed at the old
 // single exe keeps working.
+//
+// One launcher per user (#201): the launcher mode first takes launcher.lock
+// beside sa.cfg, held until the process exits. A second start finds it held,
+// leaves launcher.show for the first one's window, and exits 0 having
+// written nothing else: no log, no marker, no window, no game, no update.
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
@@ -33,8 +39,65 @@ namespace SpaceAdventure.Launch
             if (Array.IndexOf(args, "--selftest") >= 0) return SelfTest.Run();
             if (Arg(args, "--shot") is string shot) return Shot(shot, Arg(args, "--state") ?? "checking", Arg(args, "--login"), Arg(args, "--focus"));
 
+            if (!TryLock(Path.Combine(SaCfg.UserDir(), LockFile), out _lock, out Unguarded))
+            {
+                LeaveSignal(Path.Combine(SaCfg.UserDir(), ShowFile));
+                Console.Error.WriteLine("launcher: another launcher is running for this user; asked it to show its window, exiting");
+                return 0;
+            }
             App.Args = args;
             return Builder().UsePlatformDetect().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+        }
+
+        public const string LockFile = "launcher.lock", ShowFile = "launcher.show";
+
+        /// <summary>Held, never read, for the process's life: a static so the GC cannot finalize it early.</summary>
+        private static FileStream _lock;
+
+        /// <summary>Why this launcher runs without the lock (Controller logs it), or null.</summary>
+        public static string Unguarded;
+
+        /// <summary>
+        /// An exclusive handle on `path`. False only when another live process
+        /// holds it: the OS drops the lock with its holder, so a file left by
+        /// a crashed launcher does not block. Any other failure (an unwritable
+        /// dir) is true with `held` null and `why` set: never lock the player out.
+        /// </summary>
+        public static bool TryLock(string path, out FileStream held, out string why)
+        {
+            held = null;
+            why = null;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                held = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                return true;
+            }
+            catch (IOException e) when (Held(e)) { return false; }
+            catch (Exception e) { why = e.Message; return true; }
+        }
+
+        /// <summary>
+        /// "Another handle holds it": Windows' share mode is ERROR_SHARING_VIOLATION
+        /// (0x80070020); on Linux .NET takes flock(LOCK_EX | LOCK_NB) and the
+        /// IOException carries the raw errno, EWOULDBLOCK (11).
+        /// </summary>
+        private static bool Held(IOException e) => OperatingSystem.IsWindows() ? (e.HResult & 0xFFFF) == 32 : e.HResult == 11;
+
+        /// <summary>A second start's request: launcher.show beside the lock.</summary>
+        public static void LeaveSignal(string path)
+        {
+            try { File.WriteAllText(path, ""); }
+            catch (Exception) { /* the first launcher just stays where it is */ }
+        }
+
+        /// <summary>The show signal: true once per launcher.show left by a second start, which it deletes.</summary>
+        public static bool TakeSignal(string path)
+        {
+            if (!File.Exists(path)) return false;
+            try { File.Delete(path); }
+            catch (Exception) { return false; }
+            return true;
         }
 
         /// <summary>The launcher's own flags; everything else goes to the game.</summary>

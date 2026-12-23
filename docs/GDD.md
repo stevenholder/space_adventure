@@ -1521,6 +1521,18 @@ fight.
 64 is the game's only use of that code; `0`/`1` are its normal and rig
 exits.
 
+**One launcher per user (#201).** The launcher takes `launcher.lock`
+beside `sa.cfg` (an exclusive handle, held until the process exits; the
+OS drops it with its holder, so a file left by a crash does not block)
+before it writes anything. A second start that finds it held writes
+`launcher.show` there, prints one line and exits 0: no `launcher.log`,
+no marker, no window, no game, no update check. A launcher whose window
+is showing deletes `launcher.show` and brings its window to the front;
+while hidden (the game running) it ignores it and deletes it when the
+window comes back. Velopack hook runs, `--selftest` and `--shot` take no
+lock. A lock that cannot be made for another reason (an unwritable
+directory) is logged and the launcher runs unguarded.
+
 **The game without the launcher.** A non-rigged start reads `sa.cfg`:
 a session opens the character select; no session prints `boot: no
 session: sign in with the launcher, or pass -token` and exits 64. Every
@@ -1534,7 +1546,8 @@ godot-run` / `godot-dev` still print `world ready`.
 **Rigs.** The launcher's `--selftest` (headless, exit 0/1, one line per
 check, `OVERALL: PASS`): both models, the `sa.cfg` identity edit (other
 sections byte for byte, odd characters, a missing file), the exit-code
-table, argument forwarding, the stall guard, a button from the keyboard; CI runs it (`make
+table, argument forwarding, the stall guard, the single-launcher lock and
+its show signal, a button from the keyboard; CI runs it (`make
 launcher-test`, and the published Linux launcher in `client-export`).
 `--shot <abs png> --state
 <checking|updating|restarting|uptodate|devbuild|offline> [--login
