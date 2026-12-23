@@ -1433,15 +1433,13 @@ of the launcher's `Main`; an install/update/uninstall hook run
 longer references Velopack, and its window opens as a normal game window
 (no transparent boot window, no launcher/game curtain).
 
-**Window.** 560 × 360, centred, windowed, not resizable, title "Space
-Adventure", the Scrapyard Comic palette and the display font
-(`client/godot/fonts`, linked into the launcher) on a plain dark panel.
+**Window.** Sunward Divide opens in a centred 1024 × 576 window. The sunrise artwork sits behind a separate vector wordmark and the live controls.
 
 | Region | Content |
 |---|---|
-| Header | `SPACE ADVENTURE`, the build label (`v1.0.41 · 3cbd797` installed / `dev · 3cbd797`) right-aligned |
-| Account column (left, ~40 %) | the sign-in column of "Accounts, launcher login and characters (Phase 16)" below |
-| Status column (right) | the update line and its progress bar; the server line; `PLAY` (wide, primary) and `QUIT` (small) underneath |
+| Left | Sign in or create an account. Once signed in, show the email, PLAY and SIGN OUT. |
+| Below account | Update status and download progress |
+| Footer | Server status, build label and QUIT |
 
 **Update line, binding states** (the `Launcher` model is a pure state
 machine, checked by the launcher's `--selftest`):
@@ -1553,8 +1551,8 @@ game's `-uiLauncher`, `-uiLogin`, `-uiPlayAfter`, `-uiPlayReal` and
 Phase 15 reserved the launcher's left column. This fills it, closes the
 side doors, and puts characters between PLAY and the world. **The only
 way into the world is an account, and an account plays one of its
-characters.** Sign up and sign in happen in the launcher; PLAY is dark
-until signed in; PLAY opens the game window on a character select, and
+characters.** Sign up and sign in happen in the launcher; PLAY appears
+after sign-in; PLAY opens the game window on a character select, and
 the world is joined as the chosen character. Phase 7's coexistence rule
 (anonymous tokens join as guests), its link codes, the site's mint/import
 page and the game's F1 link panel are removed — one identity, one door.
@@ -1604,10 +1602,10 @@ a gender, and armor is built for every one of them (`armor.py`
 
 | Model (picker) | Gender | id | source |
 |---|---|---|---|
-| `COLONIST` | M | `char.player` | human.py, as today |
-| `COLONIST` | F | `char.player.f` | human.py variant, `gender` macro 0.0 |
-| `VANGUARD` | M | `char.ubc` | Quaternius UBC Superhero_Male, as today |
-| `VANGUARD` | F | `char.ubc.f` | Quaternius UBC Superhero_Female, the same recipe |
+| `BODY A` | M | `char.player` | human.py, as today |
+| `BODY A` | F | `char.player.f` | human.py variant, `gender` macro 0.0 |
+| `BODY B` | M | `char.ubc` | Quaternius UBC Superhero_Male, as today |
+| `BODY B` | F | `char.ubc.f` | Quaternius UBC Superhero_Female, the same recipe |
 
 The player **spawn row** carries the body: `data` is the name, and a
 player whose body is not `char.player` appends `\0` + the body id. A
@@ -1626,9 +1624,11 @@ UI base, Scrapyard Comic), not the launcher's.
 
 | Region | Content |
 |---|---|
-| Stage (right ~60 %) | the selected character's body on a plain dark floor under one key light, idle clip, turning slowly — drawn in the main viewport by the asset registry, no SubViewport (gl_compat draws those unlit) |
-| List (left) | `CHARACTERS`; one row per character: name, model + gender, credits, `last played`; the selected row framed; `NEW CHARACTER` (dark when five exist); `PLAY` (primary, dark with nothing selected); `SIGN OUT` (small) |
-| Create (replaces the list) | `NAME` field; `GENDER` toggle `M / F`; `MODEL` toggle `COLONIST / VANGUARD` — the stage swaps as you toggle; `CREATE` (primary, dark until the name passes the client-side length rule), `CANCEL`; the server's reason under the buttons on 400/409 |
+| Stage (right 62.5%) | A live character in the main viewport against an orbital observation deck. Drag to rotate. |
+| List (left) | Slot count, numbered names, credits and last played. NEW CHARACTER is available below five slots. EDIT and PLAY use the highlighted character. SIGN OUT and EXIT GAME are always available on the list. |
+| Create | Name, gender, body type, hair, skin and suit colour. The preview updates immediately. CREATE requires a valid name. CANCEL returns to the list. |
+
+Body A and Body B are cosmetic model choices. Neither commits the player to a class or faction. Character creation and orbital training have no faction selection step.
 
 Rules:
 
@@ -1643,7 +1643,7 @@ Rules:
   token, exactly today's `Connect` from there on. SIGN OUT is the
   launcher's: `POST /api/logout`, keys cleared, the game exits 64 and
   the launcher window comes back (`SignedOut`).
-- `SignedIn` in the launcher shows `SIGNED IN · name@host` (there is no
+- `SignedIn` in the launcher shows `name@host` (there is no
   character yet to name); the character's name is the nametag.
 - Rig runs (`-token`, `-play`, the `Rigged` set) skip the screen and
   connect as today (`-uiSelectPlay` goes through it) — the server they talk to seats them (storeless or `SA_GUESTS=1`).
@@ -1655,16 +1655,16 @@ Rules:
 
 #### Account column in the launcher
 
-(Left, ~40 %), a pure `Login` model beside the update model (both in
+(Left, ~30 %), a pure `Login` model beside the update model (both in
 `client/launcher/Models.cs` since #196), checked by the launcher's
 `--selftest`:
 
 | State | Column | PLAY |
 |---|---|---|
-| `SignedOut` | `ACCOUNT`; `EMAIL`, `PASSWORD` (masked); `SIGN IN` (primary), `CREATE ACCOUNT` (small); `Sign in to play` | **disabled** |
+| `SignedOut` | `Email address`, `Password` (masked); `SIGN IN` (primary), `CREATE ACCOUNT` (small); `Sign in to play` | **disabled** |
 | `Busy(what)` | fields disabled, `SIGNING IN…` / `CREATING ACCOUNT…` | disabled |
-| `SignedIn(email)` | `SIGNED IN · name@host` (shortened with `…` past the column); `SIGN OUT` | per the update state |
-| `Failed(reason)` | the `SignedOut` column with the reason under the buttons: `WRONG EMAIL OR PASSWORD` (401), `EMAIL ALREADY REGISTERED` (409), `PASSWORD TOO SHORT` (400), `TOO MANY TRIES · wait a moment` (429), `SIGNED OUT · sign in again` (a 401 on PLAY), `SITE UNREACHABLE` (anything else, detail in the log) | disabled |
+| `SignedIn(email)` | `name@host` (shortened with `…` past the column); `SIGN OUT` | per the update state |
+| `Failed(reason)` | the `SignedOut` column with the reason above the fields: `WRONG EMAIL OR PASSWORD` (401), `EMAIL ALREADY REGISTERED` (409), `PASSWORD TOO SHORT` (400), `TOO MANY TRIES · wait a moment` (429), `SIGNED OUT · sign in again` (a 401 on PLAY), `SITE UNREACHABLE` (anything else, detail in the log) | disabled |
 
 - **PLAY = signed in AND the update state allows it.** Both gates.
 - **Remembered.** A successful sign-in or sign-up writes the session and
@@ -4032,8 +4032,13 @@ drops are disabled here. Recovery keeps completed objectives. The range
 tops up to two practice magazines including the loaded rounds. Hit all
 three different targets and complete a reload to qualify. Rejoining after
 qualification or a confirmed skip leads to the dock. Replay is disposable
-and leaves live possessions and rewards untouched. Deployment and the
-permanent starter kit are reserved for #194.
+and leaves live possessions and rewards untouched. At dock 05, E shows the destination and starter kit. Enter confirms
+boarding and Escape cancels. Deployment lands the character near the safe
+relay mast in Colony 01. Keep the chosen suit and one Pocket Pulser, using
+the crafted instance or an equivalent for skips when no live Pulser exists.
+Equip it if the primary slot is empty. Top up to 24 live cells once. No
+training ammo crosses to the planet. Returning characters with a completed
+deployment rejoin at the relay without a new grant.
 
 ## Station presentation (#191)
 

@@ -157,7 +157,8 @@ public partial class Station
         ("28-ship",37.8f,21.3f,-119,7), ("29-arrival",36,13.4f,-168,1),
         ("30-reverse",24,18,90,5), ("31-reader",17.32f,19.3f,-76,0),
         ("32-open",15,18,-90,5), ("33-welcome",8,18,80,0),
-        ("34-certified",32,.5f,0,0), ("35-orbit",36,18,-90,0), ("36-relay",36,18,-90,0), ("37-pad",36,18,-90,0)
+        ("34-certified",32,.5f,0,0), ("35-orbit",36,18,-90,0), ("36-relay",36,18,-90,0), ("37-pad",36,18,-90,0), ("38-kit",36,18,-90,0),
+        ("39-departure",36,18,-90,0), ("40-descent",36,18,-90,0), ("41-landing",36,18,-90,0)
     };
     private int frame;
     private int warmup = 18; // Let the one-shot reflection probe finish before the first capture.
@@ -190,6 +191,16 @@ public partial class Station
             }
             if (shot.Name == "36-relay") AdvanceCue(5);
             if (shot.Name == "37-pad") AdvanceCue(2.95);
+            if (shot.Name == "39-departure") { BeginDescent(); AdvanceFlight(.4,18); }
+            if (shot.Name == "40-descent") AdvanceFlight(.85,56);
+            if (shot.Name == "41-landing") AdvanceFlight(1,97);
+            if (shot.Name == "38-kit")
+            {
+                ShowCue(SceneCue.None);
+                starterCells = 24;
+                OnlineKey(Key.E);
+                prompt.Text = DockHint;
+            }
         }
         if (++frame % 6 != 0) return;
         using var image = GetViewport().GetTexture().GetImage();

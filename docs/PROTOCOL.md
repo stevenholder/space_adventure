@@ -1000,7 +1000,7 @@ closing the connection (code 1002).
 
 ## Private station session (#190)
 
-After an authenticated hello, a character with a training checkpoint
+After an authenticated hello, a character with an undeployed training checkpoint
 receives hello_ack (room-local entity 1, seed 0), then station instead of
 terrain, definitions, public spawns and snapshots. An established character
 can explicitly request a disposable replay with `/ws?replay=1`. A public
@@ -1016,12 +1016,12 @@ are limited to 512 bytes. The server applies its normal command rate limit.
   in the #192 deck coordinate system. The server bounds distance by elapsed
   time, caps saved movement at 2.5 m and checks bulkhead crossings.
 - Other Action values are gather, craft, equip, refill, reload, fire,
-  recover, skip and poll. Fire takes Aim, a unit vector [x,y,z] in Godot
+  recover, skip, board and poll. Fire takes Aim, a unit vector [x,y,z] in Godot
   coordinates. Only the server resolves hits. Skip represents the explicit
   confirmation at the gate. No request carries a token, grant or milestone.
 - A server frame contains Step, Bag and Held (arrays of store stacks or
   null), Equipped, Hits (three-bit mask), Reloaded, Loaded, Reserve,
-  Replay, Reset, X, Z, Busy and Notice. On Reset apply the server position.
+  Replay, Reset, X, Z, Busy, StarterCells and Notice. On Reset apply the server position.
   Movement can succeed silently. During a channel send poll or movement
   roughly every 180 ms. The first valid sample after the deadline settles
   the action. A disconnected uncommitted craft returns its escrow on join.
@@ -1031,3 +1031,19 @@ are limited to 512 bytes. The server applies its normal command rate limit.
   reconnect can load durable truth. No player token is included in a reply.
 
 See [private session lifecycle](ORBITAL-SESSIONS.md) for admission and replay.
+
+## Shuttle boarding (#194)
+
+A positive StarterCells advertises boarding for qualified or skipped
+characters. Missing or zero keeps the dock preview-only. Send
+`{"Action":"board"}` after confirmation. The server checks the room,
+clearance and last accepted location. A busy pad returns a station
+Notice and keeps the room. On commit, the same socket receives a second
+hello_ack with the public ID and seed followed by the normal terrain,
+definitions, props, spawns and snapshots. Terrain closes the private view.
+On each deployed public join the server unicasts event 0x0017 (Deployed)
+after self spawn, with the player's entity ID and empty data. The client
+clears this flag on terrain and suppresses the legacy FIRST STEPS card
+when the event arrives. Late station frames on this deployed connection are ignored. No grant
+request is needed on reconnect. The visual prop `station.landing` marks
+the relay pad without adding a solid collider.

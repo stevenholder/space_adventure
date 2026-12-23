@@ -4489,6 +4489,48 @@ Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
   #190 server with seed 1337 and SQLite. Both clients qualified and
   resumed at the dock. No actual shuttle transfer or human timing trial.
 
+### #194 — Shuttle boarding and the one-time starter kit
+
+- Base 81a23c8. The Go suite passed on the boarding implementation.
+  After adding the deployed HUD event, reran go test -race ./internal/server
+  -run TestStation -count=1 plus the protocol, store and web tests. All passed.
+- On SQLite, injected an aborted player update, retried and checked that
+  a stale writer could neither pay twice nor reopen the receipt.
+  TestStationBoard also passed with DEPLOYMENT_TEST_DATABASE_URL on
+  disposable PostgreSQL 18. Covered blocked landing positions, retry,
+  simultaneous arrivals, repeated board frames, disconnect before receipt,
+  restart, replay, seeded qualified and skipped checkpoints, existing
+  equipment, preserved suit and credits, and a distinct safe spawn.
+- Godot 4.7.2 .NET build and -stationCheck passed. Reviewed shot 38-kit.
+  On a separate seed 1337 local SQLite server ran node test/station-pair.mjs
+  <Godot-console> 29194 --board. Both automated clients qualified,
+  reconnected at the dock, boarded and received public snapshots, then
+  joined directly on the planet. The rendered surface check exposed the
+  old FIRST STEPS prompt at the new pad. The deployed event suppresses
+  it for those characters only.
+- Single-host testing. No human timing study or production deployment.
+
+### #194 — Animated shuttle loading screen
+
+- The client keeps the station viewport visible as the public handshake
+  arrives. Load work yields between stages, props and entity builds.
+  A worker parses individual model files. The main thread creates nodes.
+- Built the .NET solution and reviewed Godot captures 39–41 plus a live
+  1280×720 flight on localhost, seed 1337. The initial staged descent
+  still stalled for 2464 ms. After background parsing the longest frame
+  was 126 ms in a rendered run. The run saving a live PNG recorded a
+  377 ms frame at capture. These are observations on one machine.
+- node test/station-pair.mjs <Godot-console> 29198 --board passed.
+  Both headless clients finished the flight, received their own public
+  snapshots and reconnected without replaying the loading sequence.
+  Longest measured descent frames were 98 and 100 ms.
+
+### #194 verification on main aff8798
+
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors. Godot 4.7.2 `--headless --path client/godot -- -station -stationCheck` passed.
+- From server, `go test -race ./internal/server -run TestStation -count=1` and `go test ./internal/protocol ./internal/store ./internal/web` passed.
+- `make godot-codec` passed all 11 checks in an isolated WSL build directory.
+
 ## #213 — `make test-pg` green again (2026-12-23)
 
 On main `81a23c8`, `make test-pg` exits 2: every Postgres store test after
@@ -4506,9 +4548,10 @@ throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
 Test code only; no server behaviour changes. Not done: adding `make test-pg`
 to CI, which is how this went unnoticed.
 
-**#218 — the Postgres store tests in CI.** New `ci.yml` job `server-pg`: a
-`postgres:17-alpine` service (the Makefile's image and credentials) and
-`go test -count=1 ./internal/store/...` with `TEST_DATABASE_URL` set.
-`tools/release/check-triggers.py`: OK. Proven by this PR's own CI run (the
-job's result is in the PR checks); on main before #213's fix the same
-command fails, as recorded above.
+## #145 — Sunward Divide launcher and character screens
+
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors.
+- `SpaceAdventure.exe --selftest` and Godot 4.7.2 `--headless --path client/godot -- -selftest` both reported OVERALL PASS. The headless renderer reported resource leaks on exit. The graphical runs logged no errors.
+- Launcher `--shot` captured sign-in, signed-in, busy, failure, checking, updating, restarting, offline and development states.
+- Godot `-uiChars` captured select, create, empty, edit, delete confirmation, loading and failed with sample data at 720p. Rechecked selection and failure at 1080p.
+- Opened the launcher against the local station server using a development helper for Play. Packaged sign-in through deployment remains unverified.
