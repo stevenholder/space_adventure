@@ -359,7 +359,7 @@ the server's `worn` event for slot `hair` names `hair.<style>`, and
 `file: null` and `tris: 0`; the client's registry skips rows without a
 file, so wearing it hangs nothing. verify.mjs holds every `hair.*` glb to
 one mesh named `hair`, every primitive in material `hair`, weights on the
-`head` bone only, 1500 tris.
+`head` bone only, at most 9,000 tris.
 
     blender -b --python tools/bpy/hair.py [-- char.player ...|base]
     for r in recipes/hair.*.json; do node tools/import_pack.mjs $r; done
@@ -679,11 +679,12 @@ For a hair revision, run the same Blender pass and use
 `node tools/colonists.mjs --hair-only` to keep the shipped body meshes intact.
 Each style shares its color and normal maps across all fits in `art/tex/hair-*`.
 The upper half of the atlas shades the fitted shell. The lower half supplies
-strand masks for curved hair cards on Waves, Sweep, Curly Crop and High Bun.
+strand masks for Curly Crop and High Bun and opaque shading for Waves and Sweep.
 Waves and Sweep use the millimetre guides in `parted_locks` for the fringe,
 part and curls around the ears. The front five locks get more curve samples
 for close-ups. The shell follows the guides to fill the gaps below raised curls.
-Keep the shell and ribbons under 1,500 triangles combined.
+The main locks have six or eight sides and thinner strands have four. Keep the shell
+and locks within the combined budget of 9,000 triangles per hair piece.
 Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that
 the helmet still hides the entire piece.

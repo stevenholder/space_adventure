@@ -39,7 +39,7 @@ human = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(human)
 
 ART = human.ART
-BUDGET = 1500        # tris per piece (verify.mjs hair.*)
+BUDGET = 1500        # legacy import target, below the wearable ceiling
 GAP = 0.002          # m: hair never closer to the skin than this
 
 # style id -> pack file. Every glTF in the folder but the eyebrows (those
