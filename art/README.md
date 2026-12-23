@@ -620,13 +620,16 @@ blender -b --python-exit-code 1 -P tools/bpy/colonist_study.py
 
 Open `build/colonists.blend` for the editable pair. Select a body in the
 viewport and open **Object Properties → Custom Properties → Hair**.
-Choose **0** for a bare scalp, **1** for Waves or **2** for Crop.
+Choose **0** for a bare scalp, **1** for Waves, **2** for Crop,
+**3** for High bun or **4** for Sweep.
 Each body has its own control. The change applies to viewport and render.
 Unhide the armatures in the Outliner for posing.
 
 The script renders the [front](docs/colonists/pair.webp),
 [back](docs/colonists/pair-back.webp), [portraits](docs/colonists/portraits.webp),
-[swapped styles](docs/colonists/swapped.webp), [bare heads](docs/colonists/bare.webp)
+[Crop and Waves](docs/colonists/swapped.webp),
+[High bun and Sweep](docs/colonists/styles.webp),
+[Sweep and High bun](docs/colonists/styles-swapped.webp), [bare heads](docs/colonists/bare.webp)
 and [profiles](docs/colonists/profile.webp) as PNGs in `build/`. The first two
 faces in [lineup V2](../docs/art-direction/Colonist-Lineup-v2/Revised-A-D.webp)
 are the design references.
@@ -635,14 +638,15 @@ The head, neck and body share one continuous MakeHuman surface. Each hairstyle
 has a fitted scalp mesh and editable Blender hair curves. The mesh is
 weighted to the head bone and the strands follow that bone directly.
 The Hair control switches both together. Eyes and facial details stay
-with the wearer. Use Cycles rendered view to judge strand color and
+with the wearer. Both irises face forward in head space. A small area
+light creates the catchlights in the Cycles portraits. Use Cycles rendered view to judge strand color and
 highlights. These curves are source art for a future game-ready hair mesh.
 The base includes only underclothes. Reserve outer clothing, footwear,
 gloves and equipment for worn items.
 
 Keep these dense studies out of the runtime manifest until body splits,
 triangle limits, palette swaps, animation and gear fit have been checked
-in game. To check all nine hairstyle combinations in the saved file, run
+in game. To check all 25 hairstyle combinations in the saved file, run
 
 ```sh
 blender -b --disable-autoexec build/colonists.blend --python-exit-code 1 -P tools/bpy/check_colonists.py

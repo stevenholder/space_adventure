@@ -48,7 +48,7 @@ class Style:
         self.vertices, self.faces, self.uv = [], [], []
         self.body = body
         self.style = style
-        self.name = 'Waves' if style == 1 else 'Crop'
+        self.name = ('Waves', 'Crop', 'High bun', 'Sweep')[style-1]
 
     def band(self, rings):
         n = len(rings[0])
@@ -238,6 +238,92 @@ class Style:
                 p = p + up*rand(-.001,.004) + n.cross(up)*rand(-.002,.002)
                 self.tuft([p-n*.001, p+n*.001, p+(up+.26*n)*height], 18,.003,.00016)
 
+    def bun(self, rings):
+        """Gather from the perimeter along the actual scalp, then wrap the knot."""
+        rand = self.rng.uniform
+        center = Vector((0, .045, 1.661))
+        pole = Vector((0, -.36, .933)).normalized()
+        tie = center + pole*.096
+        across = Vector((1, 0, 0))
+        along = pole.cross(across)
+        for j in range(240):
+            root = rings[0][int(j*96/240)]
+            direction = (root-center).normalized()
+            side = direction.cross(pole).normalized()
+            bend = rand(-.011,.011)
+            path = []
+            for i in range(19):
+                t = i/18
+                radial = direction.slerp(pole,t)
+                hit, p, normal, _ = self.body.ray_cast(center + radial*.22, -radial)
+                assert hit
+                lift = -.001 + .007*sin(pi*t) + .0015*sin(7*t+j*.39)
+                path.append(p + normal*lift + side*bend*sin(pi*t))
+            path.extend([tie, tie+pole*.02])
+            self.tuft(path, 48, .004, .000135)
+
+        # Offset the turns so the loops interleave and fall back under the tie.
+        for j in range(122):
+            phase = TAU*j/122
+            r = rand(.027,.039)
+            lift = rand(.043,.060)
+            turns = rand(2.8,5.3)
+            path = []
+            for i in range(32):
+                t = i/31
+                angle = phase + turns*t
+                radial = across*cos(angle) + along*sin(angle)
+                path.append(tie + radial*(.007+r*abs(sin(2*pi*t))**.85)
+                            + pole*(.004+lift*(.5-.5*cos(2*pi*t))+.006*sin(13*t+phase)))
+            self.tuft(path, 76, .0038, .00015)
+
+        # Loose tendrils above the ears.
+        for side in (-1, 1):
+            for j in range(4):
+                length = rand(.046,.090)
+                path = [Vector((side*(.060+.013*sin(pi*t)+.004*sin(8*t)), .103-.021*t,
+                                1.694-t*length)) for t in np.linspace(0,1,22)]
+                self.tuft(path, 6, .0023, .00009)
+
+    def sweep(self, rings):
+        """Low taper with an asymmetric lifted forelock brushed over the crown."""
+        rand = self.rng.uniform
+        for row in rings:
+            for p in row:
+                n = (p-Vector((0,.04,1.665))).normalized()
+                back = Vector((0,-1,.38))
+                tangent = (back - n*back.dot(n)).normalized()
+                length = rand(.014,.032)
+                if p.z < 1.681:
+                    length *= .45
+                p = p + n.cross(tangent)*rand(-.003,.003) + tangent*rand(-.002,.002)
+                lift = min(.012, max(.002, (p.z-1.665)*.12))
+                self.tuft([p-n*.001, p+n*lift*.87 + tangent*length*.34,
+                           p+n*lift*.8 + tangent*length*.66, p-n*.0005 + tangent*length],
+                          14, .0033, .00014)
+        for j in range(163):
+            f = (j+.5)/163
+            root = rings[0][round((f-.5)*38)%96] + Z*rand(-.002,.002)
+            x = root.x
+            edge = abs(2*f-1)
+            crest = 1.778 - .056*edge**1.7 + rand(-.008,.007)
+            shift = .045*sin(pi*f) + .005*sin(37*f)
+            path = []
+            controls = [root - .002*Z, Vector((x+shift*.26, root.y-.009, crest-.032)),
+                        Vector((x+shift*.59, root.y-.033, crest-.002)),
+                        Vector((x*.77+shift, .058, crest+.003)),
+                        Vector((x*.76+shift*.62, -.007, crest-.013)),
+                        Vector((x*.65+shift*.49, -.051+.022*edge, 1.715-.021*edge)),
+                        Vector((x*.54+shift*.31, -.044+.020*edge, rand(1.649,1.699)))]
+            for i,(a,b) in enumerate(zip(controls,controls[1:])):
+                before = controls[max(0,i-1)]
+                after = controls[min(len(controls)-1,i+2)]
+                for step in range(5):
+                    t = step/5
+                    path.append(a + .5*t*((b-before) + t*((2*before-5*a+4*b-after)
+                                + t*(3*(a-b)+after-before))))
+            self.tuft(path, 39, .0046, .000145)
+
     def strands(self, rig, name, base):
         curves = bpy.data.hair_curves.new(name + ' strands')
         sizes = [path.shape[1] for path in self.paths for _ in path]
@@ -255,9 +341,9 @@ class Style:
         nodes.remove(nodes['Principled BSDF'])
         shader = nodes.new('ShaderNodeBsdfHairPrincipled')
         shader.parametrization = 'MELANIN'
-        shader.inputs['Melanin'].default_value = .68 if self.style == 1 else .96
-        shader.inputs['Melanin Redness'].default_value = .4 if self.style == 1 else .08
-        shader.inputs['Roughness'].default_value = .4 if self.style == 1 else .51
+        shader.inputs['Melanin'].default_value = (.68, .96, .81, .74)[self.style-1]
+        shader.inputs['Melanin Redness'].default_value = (.4, .08, .27, .35)[self.style-1]
+        shader.inputs['Roughness'].default_value = .51 if self.style == 2 else .4
         shader.inputs['Random Color'].default_value = .12 if self.style == 1 else .05
         link(shader.outputs[0], nodes['Material Output'].inputs['Surface'])
         curves.materials.append(mat)
@@ -319,14 +405,18 @@ class Style:
 
 def hairstyles(rig, body, female):
     body['Hair'] = 1 if female else 2
-    body.id_properties_ui('Hair').update(min=0, max=2, description='0 Bare scalp   1 Waves   2 Crop')
+    body.id_properties_ui('Hair').update(min=0, max=4, description='0 Bare scalp   1 Waves   2 Crop   3 High bun   4 Sweep')
     body.update_tag()
     bpy.context.view_layer.update()
-    for choice in (1,2):
+    for choice in range(1,5):
         style = Style(body, choice)
         rings = style.scalp()
         if choice == 1:
             style.bob()
-        else:
+        elif choice == 2:
             style.crop(rings)
+        elif choice == 3:
+            style.bun(rings)
+        else:
+            style.sweep(rings)
         style.attach(rig)
