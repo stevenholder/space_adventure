@@ -191,7 +191,8 @@ retired 11-bone skeleton and is kept for its older docs.
 GDD "Faces and hair". The Colonist (`char.player`, `char.player.f`) is a
 deliberately different body from the Vanguard (UBC): slimmer and shorter,
 eyes at **1.65 m** (`eye` per VARIANT in human.py; UBC stays 1.70), the
-same 9000-tri ceiling.
+9,000-triangle ceiling for the original import. The playable Colonist pass
+below has a 15,000-triangle ceiling (#276).
 
 - **Build**: MakeHuman macros muscle 0.40 / 0.38, weight 0.45 / 0.42,
   proportions 0.75 / 0.8, plus detail targets (`targets` in the variant,
@@ -663,7 +664,11 @@ npm test
 ```
 
 Blender reduces the bodies, cuts and caps the first-person parts and adds
-forearm twist weights. The eyes sample the same rings as the study.
+forearm twist weights. The playable Colonists retain up to 15,000 triangles
+each. Head normals are sampled from the sculpt before reduction. The exporter
+embeds a 512 × 512 face texture for each head, with neutral margins so the
+skin palette applies continuously across the neck. The eyes sample the same
+rings as the study. Rebuild all fitted styles whenever the head changes.
 The four curve grooms supply the silhouette of the wearable meshes.
 Buzz Fade is generated directly against each rest head. Its hair density
 texture lets the selected skin show through the temples and nape.

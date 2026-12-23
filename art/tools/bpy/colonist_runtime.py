@@ -48,6 +48,8 @@ def face(parts, eyes, head, female):
                 color = paint[i].color
                 if ring in (3, 5):
                     color = tuple(min(1, c*2.4) for c in color)
+                if ring >= 9:
+                    color = tuple(min(1, c*1.43) for c in color)
                 if ring == 3 and k == 2:
                     color = (.92, .87, .82)
                 a = ball.point(v.co, v.normal, color)
@@ -60,7 +62,7 @@ def face(parts, eyes, head, female):
             t = j/12
             x = sign*(.012+.041*t)
             for edge in (-1, 1):
-                z = 1.667+.004*sin(pi*t)-.002*t + sign*edge*(.0027 if female else .0032)*(1-.94*t**3)
+                z = 1.667+.004*sin(pi*t)-.002*t + sign*edge*(.0027 if female else .0032)*(1-.94*t**3)*min(1, .42+5*t)
                 hit, p, n, _ = head.ray_cast((x, .25, z), (0, -1, 0))
                 assert hit
                 a = brow.point(p+Vector((0, .0011, 0)), n, (.041, .018, .011))
@@ -80,14 +82,14 @@ def reduce(body, rig):
         x, y, z = v.co
         weight = 1
         if z > 1.53:
-            weight = .012 if y > .085 and 1.556 < z < 1.68 else .21
+            weight = .002 if y > .085 and 1.548 < z < 1.68 else .14
         elif bone and bone.startswith(human.FINGER_BONES):
             weight = .16
         elif len(materials[v.index]) > 1 and not 1.00 < z < 1.07:
             weight = .017
         group.add([v.index], weight, 'REPLACE')
     dec = body.modifiers.new('Game mesh', 'DECIMATE')
-    dec.ratio = 7550 / sum(len(f.vertices)-2 for f in mesh.polygons)
+    dec.ratio = 13300 / sum(len(f.vertices)-2 for f in mesh.polygons)
     dec.vertex_group, dec.vertex_group_factor = group.name, .04
     bpy.context.view_layer.objects.active = body
     bpy.ops.object.modifier_apply(modifier=dec.name)
@@ -119,10 +121,64 @@ def reduce(body, rig):
     return pieces
 
 
-def surfaces(obj, rig):
+def portrait_normals(body):
+    """Sample the sculpt before collapse, keeping opposite lip/lid surfaces apart."""
+    from mathutils.kdtree import KDTree
+    mesh = body.data
+    tree = KDTree(len(mesh.vertices))
+    normals = {}
+    for v in mesh.vertices:
+        if v.co.z > 1.50:
+            tree.insert(v.co, v.index)
+            normals[v.index] = v.normal.copy()
+    tree.balance()
+
+    def sample(v):
+        x, y, z = v.co
+        if z < 1.52:
+            return v.normal
+        detail = y > .11 and (abs(z-1.65) < .011 or abs(x) < .03 and 1.565 < z < 1.63)
+        radius = .004 if detail else .011
+        n = v.normal.copy() * .4
+        for _, i, distance in tree.find_range(v.co, radius):
+            if normals[i].dot(v.normal) > .12:
+                n += normals[i] * (1-distance/radius)**2
+        return n.normalized()
+    return sample
+
+
+def complexion(key):
+    """Neutral albedo modulation in facial millimetres, tinted by the skin palette."""
+    female = key.endswith('.f')
+    z, x = np.mgrid[1510:1766:512j, -128:128:512j]
+    x = abs(x)
+
+    def wash(cx, cz, w, h):
+        return np.exp(-((x-cx)/w)**2-((z-cz)/h)**2)
+
+    cheek = wash(44, 1622, 22, 16)
+    eye = wash(32, 1655, 21, 10)
+    nose = wash(7, 1614, 12, 9)
+    u = np.minimum(1, x/(25 if female else 29))
+    dz = z - (1586 if female else 1581) - 4*u*u
+    height = (1-u**2)**.7 * np.where(dz > 0, 6+2*wash(7, 1590, 4, 12), 6)
+    lip = np.clip((height+1.6-abs(dz))/3.2, 0, 1)*(1-u**12)
+    seam = np.exp(-(dz/1.35)**2)*(1-u**10)
+    shade = 1-.21*eye-.13*wash(10, 1609, 6, 3)-.34*seam
+    lip *= .81 if female else .54
+    warmth = .095*cheek+.11*nose+.08*eye
+    rgb = [1-.21*lip, 1-warmth-.59*lip, 1-.73*warmth-.45*lip]
+    pixels = np.stack([*(shade*c for c in rgb), np.ones_like(x)], axis=-1)
+    image = bpy.data.images.new(key, width=512, height=512, alpha=True)
+    image.pixels.foreach_set(pixels.astype('f').ravel())
+    image.filepath_raw = str(OUT / (key+'.png'))
+    image.file_format = 'PNG'
+    image.save()
+
+
+def surfaces(obj, rig, sample=None):
     mesh = obj.data
     names = ['skin', 'linen', 'suit', 'elastic', 'amber', 'binding']
-    paint = mesh.color_attributes['Flush'].data
     groups = {g.index: g.name for g in obj.vertex_groups if g.name in rig.data.bones}
     result, seen = {}, {}
     mesh.calc_loop_triangles()
@@ -134,16 +190,14 @@ def surfaces(obj, rig):
         for loop in tri.loops:
             i = mesh.loops[loop].vertex_index
             v = mesh.vertices[i]
-            n = mesh.corner_normals[loop].vector
+            n = sample(v) if sample else mesh.corner_normals[loop].vector
             key = name, i, tuple(n)
             if key not in seen:
                 influences = sorted([(groups[g.group], g.weight) for g in v.groups
                                      if g.group in groups and g.weight > 0], key=lambda g: -g[1])[:4]
                 total = sum(w for _, w in influences)
                 assert total, (obj.name, v.co)
-                color = paint[i].color if name == 'skin' else (1, 1, 1)
-
-                seen[key] = surface.point(v.co, n, color, [(b, w/total) for b, w in influences])
+                seen[key] = surface.point(v.co, n, (1, 1, 1), [(b, w/total) for b, w in influences])
             surface.indices.append(seen[key])
     return result
 
@@ -158,8 +212,10 @@ def build(key):
     bpy.context.view_layer.update()
     human.ACTIVE.clear()
     human.ACTIVE.update(human.VARIANTS[key], _id=key)
+    sample = portrait_normals(body)
+    complexion(key)
     pieces = reduce(body, rig)
-    parts = {name: surfaces(obj, rig) for name, obj in pieces.items()}
+    parts = {name: surfaces(obj, rig, sample if name == 'head' else None) for name, obj in pieces.items()}
     face(parts['head'], bpy.data.objects[key+' eyes'].data, pieces['head'], key.endswith('.f'))
     save(key, parts)
     hairstyles(key, pieces['head'], rig)
@@ -385,6 +441,7 @@ def parted_locks(surface, center, style, rng):
                 curl *= .65
                 span *= 1.12
                 roll *= .55
+            rear = waves and not wisp and (10 <= index <= 15 or 20 <= index <= 23)
             segments = 2 if wisp else 4
             for i in range(steps+1):
                 t = i/steps
@@ -406,6 +463,8 @@ def parted_locks(surface, center, style, rng):
                 side = side*cos(twist)+n*sin(twist)
                 n = side.cross(tangent)
                 taper = (.32+.68*sin(pi*t**arch))*(1-.94*t**4)
+                if rear:
+                    taper += .22*sin(pi*t)**2 + .23*sin(pi*t**3)
                 radius = width*taper*(1+.08*sin(8*t+phase+leaf*2))
                 drift = offset*(.54+.46*sin(pi*t)) + bend*t*(1-.5*t)
                 # Keep the roots together and let the ends independently
@@ -455,15 +514,29 @@ def parted_locks(surface, center, style, rng):
                  if waves else (1.05, 1.23, 1.55, 1.84))[i]
         drop = 56+12*sin(i*2.3)-37*min(0, cos(angle)) if waves else (49, 26, 41, 12)[i]
         z = rng.uniform(-7, 8)
+        width = rng.uniform(21, 30)-9*min(0, cos(angle))
+        if waves and 2 <= i <= 7:
+            # Underlayer rolls in towards the neck under the longer waves.
+            angle = (1.97, 2.40, 2.86, 3.31, 3.76, 4.21)[i-2]
+            turn = (.18, -.16, -.23, .15, .19, -.14)[i-2]
+            end = (-53, -71, -85, -72, -79, -56)[i-2]
+            def nape(r, da, height):
+                return (r*sin(angle+da), 1.12*r*cos(angle+da), height)
+            layers.append((34, nape(54, -.28, 81), nape(97, -.23, 94),
+                           nape(110, -.12, 53), nape(109, 0, 13),
+                           nape(108, .12, -27), nape(94, turn, end+7),
+                           nape(62, turn-.14, end)))
+            continue
         turn = .21*sin(i*2.6+.6)*min(1, abs(sin(angle))+.22)
         def point(radius, da, height):
             a = angle-da if angle > pi else angle+da
             return (radius*sin(a), radius*cos(a)*(1+.15*max(0, -cos(a))), height+z)
-        layers.append((rng.uniform(21, 30)-9*min(0, cos(angle)), point(72, -.3, 64), point(112, -.19, 64),
+        layers.append((width, point(72, -.3, 64), point(112, -.19, 64),
             point(115, .15+turn, 29), point(105, .14+turn, 10), point(91, .12+turn, -17),
             point(106, .21, -drop-3), point((110, 92, 103, 100, 90)[i % 5], .34-.5*turn, -drop+8*sin(i*3.7)+3)))
     for i, guide in enumerate(layers):
-        lock(i+len(front), guide, 14 if i >= 3 else 16)
+        steps = 12 if waves and 5 <= i <= 10 else 14
+        lock(i+len(front), guide, steps if i >= 3 else 16)
     # The part curves back toward the crown. Cross the ends of the lifted
     # forelocks with lower layers that turn toward the occipital ridge.
     lock(24, (25, (-23,40,86), (-12,30,123), (22,-7,125), (49,-38,99),
@@ -488,13 +561,20 @@ def parted_locks(surface, center, style, rng):
         if i in (2, 4, 6, 9, 12, 14):
             lock(i, (width, *path), 16, wisp=True)
     if waves:
-        for i in range(4):
-            angle = 2.28+i*.53
-            def curl(r, offset, z):
-                return (r*sin(angle+offset), 1.12*r*cos(angle+offset), z)
-            lock(20+i, (29, curl(62, -.32, 87), curl(113, -.32, 97),
-                curl(120, .03, 28), curl(117, .09, -9), curl(114, .15, -46),
-                curl(100, .12*sin(i*3), -83), curl(76, .18*sin(i*2), -79+12*sin(i*2))), 12)
+        # Stagger the surface waves across the shorter, tucked underlayer.
+        # The crest travels sideways before folding back at the neckline.
+        rear = [
+            (33, (14,-24,93), (73,-51,115), (96,-72,52), (78,-93,25),
+             (60,-114,-2), (68,-96,-57), (98,-63,-46)),
+            (35, (-19,-25,91), (19,-53,126), (67,-99,71), (45,-119,33),
+             (23,-139,-5), (6,-126,-45), (54,-95,-68)),
+            (32, (-34,-35,88), (-4,-74,116), (25,-124,53), (-9,-129,13),
+             (-43,-134,-27), (-55,-96,-53), (-20,-90,-80)),
+            (32, (-37,-21,83), (-72,-48,107), (-37,-105,61), (-64,-106,22),
+             (-91,-107,-17), (-106,-68,-41), (-74,-65,-65)),
+        ]
+        for i, guide in enumerate(rear):
+            lock(20+i, guide, 12)
         lock(18, (24, (-49,36,65), (-88,49,67), (-103,28,43), (-95,12,9),
                   (-87,-4,-25), (-112,-12,-38), (-91,-39,-61)), 12)
         lock(19, (18, (54,38,54), (91,52,57), (103,30,29), (91,7,6),
@@ -543,6 +623,14 @@ def parted_locks(surface, center, style, rng):
     else:
         lock(7, (18, (-28,52,80), (-59,65,119), (-84,52,90), (-91,26,67),
                  (-98,0,44), (-93,-29,49), (-79,-46,14)), 16)
+    if waves:
+        # Loose ends trace the wave, then peel away across the tucked hair.
+        lock(29, (4, (24,-80,65), (61,-103,54), (36,-138,21), (13,-139,-2),
+                  (-10,-140,-25), (3,-116,-64), (32,-101,-72)), 16, wisp=True)
+        lock(30, (5, (-27,-84,66), (-8,-121,50), (-26,-140,19), (-53,-124,-6),
+                  (-80,-108,-31), (-68,-90,-58), (-31,-85,-71)), 16, wisp=True)
+        lock(31, (3, (76,-52,54), (96,-82,29), (60,-103,4), (59,-107,-21),
+                  (58,-111,-46), (83,-86,-60), (97,-61,-52)), 16, wisp=True)
     return support
 
 
