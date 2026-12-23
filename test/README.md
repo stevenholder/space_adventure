@@ -35,6 +35,10 @@ them.
   what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
   them all on fresh servers. The per-criterion map lives in
   `docs/QA-STATUS.md` under "Harnesses, for the C43 re-run".
+- `mesh-baseline.sh` (#254) — the load baseline: seeded bots
+  (`server/cmd/meshload`) against a fresh server and a throwaway Postgres per
+  row, 2 to 128 clients in four traffic mixes. Needs Docker. Not a pass/fail
+  test and not part of the sweep.
 - `t9-terrain.py` — terrain field audit (walkability, landmarks, craters).
 - Go entry points the harnesses shell out to: `server codec emit|parse`,
   `server dump`, `server collide`.

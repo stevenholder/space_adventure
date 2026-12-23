@@ -792,6 +792,10 @@ The server's own series
 are `space_adventure_build_info{build=...}` (equals `/version`),
 `space_adventure_players_online`, and `space_adventure_tick_seconds`
 (histogram; the 50 ms budget of 20 Hz is the line that matters).
+`space_adventure_tick_phase_seconds{phase=...}` splits a tick into `lock`,
+`sim`, `encode`, `fanout` and `after`, and `space_adventure_tick_late_seconds`
+is how late ticks start. Measure a server under load with
+`test/mesh-baseline.sh`, never against kind or production.
 
 **Logs.** The server writes JSON lines to stdout (`log/slog`; every
 `log.Printf` arrives as `level=INFO`). Alloy tails every pod's stdout in
