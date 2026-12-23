@@ -10,6 +10,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).parent))
 import human
 import colonist_portrait
+import colonist_hair
 
 ART = Path(human.ART)
 OUT = ART / 'build'
@@ -74,18 +75,18 @@ def cut(bm, field, values):
 
 def garment(obj, female):
     bpy.context.view_layer.objects.active = obj
+    # Keep the continuous MakeHuman head and neck. Only replace the helper eyes.
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if human.ACTIVE['_eyeball'][v.index]],
+                     context='VERTS')
+    bm.to_mesh(obj.data)
+    bm.free()
     finish = obj.modifiers.new('Finish', 'SUBSURF')
     finish.levels = 1
     bpy.ops.object.modifier_apply(modifier=finish.name)
     bm = bmesh.new()
     bm.from_mesh(obj.data)
-    # Keep the high resolution hands and feet. Use the game's painted head.
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 1.53], context='VERTS')
-    for v in bm.verts:
-        x, y, z = v.co
-        if z > 1.48:
-            v.co.y *= 1 - min(.23, (z - 1.48) * 7)
-            v.co.x *= 1 - min(.19, (z - 1.48) * 6)
     # Relax cloth across the chest and seat before tracing the pattern.
     for _ in range(3):
         bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts
@@ -152,28 +153,6 @@ def load(relative):
     return [o for o in scene.objects if o not in before]
 
 
-def shade(mat, tint, neck):
-    nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
-    base = nodes['Principled BSDF'].inputs['Base Color']
-    mix = nodes.new('ShaderNodeMixRGB')
-    mix.blend_type = 'MULTIPLY'
-    mix.inputs[0].default_value = 1
-    mix.inputs[2].default_value = (*tint, 1)
-    link(base.links[0].from_socket, mix.inputs[1])
-    coord = nodes.new('ShaderNodeTexCoord')
-    split = nodes.new('ShaderNodeSeparateXYZ')
-    fade = nodes.new('ShaderNodeMapRange')
-    fade.inputs['From Min'].default_value = .22
-    fade.inputs['From Max'].default_value = .40
-    blend = nodes.new('ShaderNodeMixRGB')
-    blend.inputs[1].default_value = neck.diffuse_color
-    link(coord.outputs['Generated'], split.inputs[0])
-    link(split.outputs['Z'], fade.inputs[0])
-    link(fade.outputs[0], blend.inputs[0])
-    link(mix.outputs[0], blend.inputs[2])
-    link(blend.outputs[0], base)
-
-
 def colonist(female, offset):
     key = 'char.player.f' if female else 'char.player'
     human.ACTIVE.clear()
@@ -192,16 +171,19 @@ def colonist(female, offset):
     tint = (.76, .427, .276) if female else (.265, .124, .065)
     dermis = material('Complexion', tuple(a * b for a, b in zip((.85, .67, .54), tint)))
     body.material_slots[0].material = dermis
-    head.material_slots[0].material = dermis
-    # Blend the painted neck into the body using the same base skin colour.
-    for v in head.data.vertices:
-        if v.co.z < 1.515:
-            v.co.y *= .80 if v.co.y < 0 else .94
-    shade(head.material_slots[1].material, tint, dermis)
+    # Retain the textured iris and sclera from the game rig.
+    bm = bmesh.new()
+    bm.from_mesh(head.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index < 2], context='FACES')
+    bm.to_mesh(head.data)
+    bm.free()
+    head.name = key + ' eyes'
     # Ray casts for brows, freckles and curls must sample the rest surface.
     rig.data.pose_position = "REST"
     bpy.context.view_layer.update()
-    colonist_portrait.refine(rig, head, female, material)
+    colonist_portrait.refine(rig, body, head, female, material)
+    body.name = key + ' • foundation'
+    colonist_hair.hairstyles(rig, body, female)
     rig.data.pose_position = "POSE"
     body.parent = rig
     body.modifiers.new('Pose', 'ARMATURE').object = rig
@@ -217,7 +199,6 @@ def colonist(female, offset):
     rig.rotation_mode = 'XYZ'
     rig.rotation_euler.z = .26 if female else -.14
     rig.location.x = offset
-    body.name = key + ' • foundation'
     rig.name = key + ' • study'
     print(body.name, len(body.data.polygons))
 
@@ -268,6 +249,10 @@ for screen in bpy.data.screens:
             space.region_3d.view_perspective = 'CAMERA'
             space.overlay.show_overlays = False
             space.shading.color_type = 'MATERIAL'
+bpy.ops.object.select_all(action='DESELECT')
+active = scene.objects['char.player.f • foundation']
+active.select_set(True)
+bpy.context.view_layer.objects.active = active
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT / 'colonists.blend'), compress=True)
 bpy.ops.render.render(write_still=True)
@@ -291,3 +276,22 @@ scene.render.resolution_x = 1728
 scene.render.resolution_y = 930
 scene.render.filepath = str(OUT / 'portraits.png')
 bpy.ops.render.render(write_still=True)
+
+
+# Exercise the wardrobe on both heads. Check visibility in viewport and render.
+bodies = [o for o in scene.objects if 'Hair' in o]
+assert len(bodies) == 2
+for plate in ('swapped', 'bare', 'profile'):
+    for body in bodies:
+        body['Hair'] = 3 - body['Hair'] if plate == 'swapped' else 0
+        body.update_tag()
+        if plate != 'swapped':
+            body.parent.rotation_euler.z = 0 if plate == 'bare' else math.pi/2
+    bpy.context.view_layer.update()
+    for body in bodies:
+        styles = [o for o in body.parent.children if 'style_id' in o]
+        assert sorted(o['style_id'] for o in styles) == [1, 2]
+        for obj in styles:
+            assert obj.hide_viewport == obj.hide_render == (obj['style_id'] != body['Hair'])
+    scene.render.filepath = str(OUT / (plate + '.png'))
+    bpy.ops.render.render(write_still=True)
