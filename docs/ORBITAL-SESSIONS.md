@@ -36,8 +36,10 @@ to fire. F5 cancels work and recovers the kit. F10 leaves the station.
 Use E and Enter at the skip gate to bypass training. Use `-stationReplay`
 when connecting with an established character for a disposable replay.
 
-This increment ends at the dock. #194 owns the live transfer and starter
-grant. #189 still needs the full inventory, crafting and weapon interfaces.
+At dock 05 press E to review the kit and Enter to board. Escape cancels.
+P only previews the flight. Append `--board` to the pair command above
+to continue from the saved dock through deployment and public reconnect.
+#189 still needs the full inventory, crafting and weapon interfaces.
 Movement checks cover travel speed and deck partitions. Godot handles
 furniture collisions. Server aim checks use the stationary target faces.
 No hostile entities, player damage or death events are enabled in the room.
@@ -85,6 +87,30 @@ recipe unchanged. The five-minute target in #189 still needs human timing.
    and marks the route deployed together with the one-time grant. Failed
    deployment leaves the dock checkpoint intact. Subsequent joins go to the
    planet. Never use cinematic completion as a deployment signal.
+
+## Shuttle handoff (#194)
+
+The station and public world share a single authoritative host. A pilot
+within 3.5 m of (39, 18) with saved clearance can board. Reserve walkable
+space on the safe relay pad, checking obstacles, other players and arrivals
+already in progress. If the pad is full, retain the dock and allow retry.
+
+One database transaction checks the revision and clearance, preserves
+qualified or skipped as the receipt, sets Deployed and terminal revision
+-1, discards private supplies and writes live gear and landing coordinates.
+No schema change is required. The chosen suit is the basic clothing.
+Keep an existing live Pulser, otherwise transfer the crafted instance
+or mint a level-one equivalent on skip. Fill an empty primary slot.
+Top up live cells to 24 without reducing larger holdings. No training
+ammo, other items, skills, currency or mission flags cross the boundary.
+
+If interrupted before commit, rejoin at the dock. After commit, even if
+the acknowledgement was lost, the public join reads the receipt and uses
+the relay pad with no grant. The receipt stays consumed after spending,
+selling or losing gear. Characters with no checkpoint use their existing
+public route. Replay is disposable on both public routes and cannot board.
+The transaction protects one grant. The in-memory landing reservation
+and seat ownership assume a single host.
 
 ## Isolation boundary
 

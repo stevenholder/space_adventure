@@ -161,6 +161,7 @@ const (
 	EventPickUpEnd       uint16 = 0x0013 // Phase 23: {structure,ok,inventory} or {structure,ok:false,reason}, unicast
 	EventGear            uint16 = 0x0014 // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, unicast on change
 	EventDowned          uint16 = 0x0015 // Phase 31: u16 bleed_left | u16 bleed_max | u32 actor | u8 channel | u16 channel_ticks (ticks), broadcast
+	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )
 

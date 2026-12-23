@@ -39,6 +39,7 @@ type stationView struct {
 	Replay, Reset   bool
 	X, Z            float64
 	Loaded, Reserve int
+	StarterCells    int
 	Busy, Notice    string
 }
 
@@ -49,6 +50,20 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 	if err != nil {
 		c.fail()
 		return true
+	}
+	if state != nil && state.Deployed {
+		if !c.replay {
+			// The initial read may have raced a previous socket's grant.
+			fresh, err := s.store.GetPlayer(ctx, p.Token)
+			if err != nil || fresh == nil || fresh.AccountID != p.AccountID {
+				c.fail()
+				return true
+			}
+			*p = *fresh
+			c.deployed = true
+			return false
+		}
+		state = nil
 	}
 	if state == nil && !c.replay {
 		return false
@@ -123,6 +138,9 @@ func (r *trainingRoom) save(c *client, next store.Training) bool {
 func (r *trainingRoom) reply(c *client, reset bool, text string) {
 	v := stationView{Training: r.state, Reset: reset, Replay: r.replay, X: r.x, Z: r.z,
 		Loaded: r.loaded, Reserve: r.reserve, Busy: r.busy, Notice: text}
+	if !r.replay && (r.state.Step == "qualified" || r.state.Step == "skipped") {
+		v.StarterCells = starterCells
+	}
 	data, _ := json.Marshal(v)
 	c.send(msg{data: append(binary.LittleEndian.AppendUint16(nil, protocol.MsgStation), data...)})
 }
@@ -318,6 +336,12 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 			n.Bag = p.Inventory
 			dirty = true
 		}
+	case "board":
+		if r.replay || n.Step != "qualified" && n.Step != "skipped" || !r.near(39, 18, 3.5) {
+			return deny()
+		}
+		r.active = now
+		return c.srv.boardStation(c, r)
 	case "skip":
 		if !r.near(20, 18, 3) || n.Step == "qualified" || n.Step == "skipped" {
 			return deny()

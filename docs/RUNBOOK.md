@@ -50,7 +50,7 @@ candidate is checked out separately into `candidate/`, which supplies the
 image build context, `deploy/prod` (or `deploy/manifests`) and the server
 build id. So a candidate older than the tooling, e.g. any commit from
 before #158, is releasable.
-A docs-only commit has no `ci` run (paths-ignore) and so is never a
+A docs-only commit on `main` has no `ci` run (paths-ignore on push) and so is never a
 candidate: release the last code commit; nothing a player runs changed.
 
 `run_id` and `sha` may both be left out (in the Actions "Run workflow"

@@ -70,6 +70,7 @@ type Server struct {
 	bounty         *bountyState
 	bountyRepostAt time.Time
 	bountyRotation int
+	pad            sim.State
 	propsF         []byte // pre-encoded props frame, built once at startup
 	colliders      []protocol.Collider
 	// Per-tick moving obstacles (tick) and the scratch list a body steps
@@ -267,6 +268,9 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	worldID := uint32(worldEntityIDBase)
 	for _, id := range zoneIDs {
 		z := reg.Zones[id]
+		if id == "relay" {
+			z.Props = append(z.Props, defs.ZoneProp{Asset: "station.landing", Pos: [3]float64{-6, 0, 12}, Scale: 1})
+		}
 		cols, placements, props, err := defs.ComposeZone(z, radiusFn)
 		if err != nil {
 			return nil, fmt.Errorf("compose zone %q: %w", id, err)
@@ -422,6 +426,9 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	}
 	// So are the solid dressing props (sim/props.go).
 	for _, p := range allProps {
+		if p.Asset == "station.landing" {
+			s.pad = sim.SpawnStateAt(t, sim.Vec{float64(p.Pos[0]), float64(p.Pos[1]), float64(p.Pos[2])})
+		}
 		if c, ok := sim.PropCollider(p); ok {
 			s.solid = append(s.solid, c)
 		}
@@ -954,9 +961,19 @@ func (s *Server) clearSpawn(self uint32) sim.State {
 // every solid (rocks, zone pieces, NPC bodies, benches) and 1.5 m from any
 // world entity (nodes, bags).
 func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
+	spot, _ := s.findSpawn(self, st)
+	return spot
+}
+
+func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
 	solid := s.collidersFor(self)
 	free := func(p sim.Vec) bool {
+		for _, seat := range s.seats {
+			if seat.landing != nil && seat.landing.Pos.Sub(p).Len() < 2*sim.BodyRadius+0.1 {
+				return false
+			}
+		}
 		for _, o := range s.clients {
 			if o.entity == nil || o.entity.ID == self || o.seat != 0 || o.entity.Health <= 0 {
 				continue
@@ -979,7 +996,7 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 		return true
 	}
 	if free(st.Pos) {
-		return st
+		return st, true
 	}
 	for ring := 1; ring <= 8; ring++ {
 		for k := 0; k < 8; k++ {
@@ -989,11 +1006,11 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 			if free(p) {
 				st.Pos = p
 				st.Grounded = s.terrain.Walkable(dir)
-				return st
+				return st, true
 			}
 		}
 	}
-	return st // ponytail: 64 spots taken, stack them; a bigger search if a crowd ever spawns at once
+	return st, false // ponytail: 64 spots taken, stack them; a bigger search if a crowd ever spawns at once
 }
 
 func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
@@ -1055,6 +1072,21 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 			return
 		}
 	}
+	if c.deployed && !s.reserveLanding(c) {
+		s.mu.Unlock()
+		c.fail()
+		return
+	}
+	s.joinPublic(ctx, c, h, row)
+}
+
+// Called with s.mu held. Both normal joins and boarding publish through this path.
+func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, row *store.Player) {
+	token := h.Token
+	if s.store == nil {
+		token = ""
+	}
+	owned := row != nil && row.AccountID != ""
 	s.nextID++
 	id := s.nextID
 	c.id = id
@@ -1065,7 +1097,12 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		name, body, hair = SanitizeName(row.Name, id), row.Body, row.Hair
 		skin, suit = row.Skin, row.Suit
 	}
-	spawnState := s.clearSpawn(0)
+	var spawnState sim.State
+	if c.landing != nil {
+		spawnState = *c.landing
+	} else {
+		spawnState = s.clearSpawn(0)
+	}
 	c.entity = &entity{
 		ID:     id,
 		Name:   name,
@@ -1120,8 +1157,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 			others = append(others, msg{data: f})
 		}
 	}
-	s.mu.Unlock()
-
+	// Keep the reservation and publication atomic against a simultaneous arrival or teardown.
 	self := protocol.EncodeSpawn(protocol.Spawn{
 		EntityID:   id,
 		EntityType: protocol.EntityTypePlayer,
@@ -1142,12 +1178,14 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		c.send(m)
 	}
 	c.send(msg{data: self})
+	if c.deployed {
+		c.send(msg{data: protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed})})
+	}
 	for _, f := range selfLooks {
 		c.send(msg{data: f})
 	}
 
 	// Publish, then tell the existing clients a body appeared.
-	s.mu.Lock()
 	// Only a row that was still OWNED when read is stale here: a guest-mode
 	// rejoin of a deleted character's token is a fresh guest, not a zombie.
 	if _, gone := s.kicked[token]; gone && owned {
@@ -1157,6 +1195,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		c.refuse()
 		return
 	}
+	c.landing = nil
 	s.clients[id] = c
 	for _, oc := range s.clients {
 		if oc != c {

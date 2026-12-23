@@ -6,7 +6,7 @@
 // -- with no engine types, so -selftest walks it. `CharactersView` draws it at
 // the 1920×1080 UI base: an opaque list column on the left, a transparent
 // right side the stage shows through. `CharacterStage` is that stage: the
-// body on a dark floor under one key light, idling and turning, drawn by its
+// body on the observation deck, turning when dragged, drawn by its
 // own camera in the MAIN viewport (gl_compat draws SubViewports unlit).
 
 using System;
@@ -308,14 +308,7 @@ namespace SpaceAdventure.Game.UI
             return id ?? "";
         }
 
-        public static string ModelName(bool vanguard) => vanguard ? "VANGUARD" : "COLONIST";
-
-        /// <summary>"COLONIST · M" for a row's body.</summary>
-        public static string BodyLine(string id)
-        {
-            var (female, vanguard) = ParseBody(id);
-            return ModelName(vanguard) + " · " + (female ? "F" : "M");
-        }
+        public static string ModelName(bool vanguard) => vanguard ? "BODY B" : "BODY A";
 
         /// <summary>
         /// The server's rule (web.go nameOK): 3–16 runes of letters, digits,
@@ -392,7 +385,7 @@ namespace SpaceAdventure.Game.UI
     public sealed class CharactersView
     {
         /// <summary>The list column's share of the screen; the stage has the rest.</summary>
-        public const float ListShare = 0.4f;
+        public const float ListShare = 0.375f;
         /// <summary>Horizontal drag across the stage side, in pixels; Boot turns the stage body with it.</summary>
         public Action<float> OnStageDrag { get; set; }
         /// <summary>EXIT GAME: Boot quits the tree.</summary>
@@ -405,6 +398,7 @@ namespace SpaceAdventure.Game.UI
         private readonly Button _new, _edit, _play, _signOut;
         private readonly LineEdit _name;
         private readonly Button _male, _female, _colonist, _vanguard, _createBtn, _deleteBtn;
+        private readonly Label _heading, _count, _rotate;
         private readonly Label _createReason, _failReason, _hair, _confirmLine, _skin, _suit;
         private readonly ColorRect _skinSwatch, _suitSwatch;
         private readonly Control _bodyRows, _formButtons, _confirm;
@@ -431,14 +425,14 @@ namespace SpaceAdventure.Game.UI
             _root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             parent.AddChild(_root);
 
-            // The list column: opaque slate, a 3 px ink edge on the stage side.
-            var column = new ColorRect { Name = "list", Color = Styles.Slate, MouseFilter = Control.MouseFilterEnum.Stop };
+            // The roster covers the left edge of the stage.
+            var column = new ColorRect { Name = "list", Color = Color.FromHtml("#0D1926"), MouseFilter = Control.MouseFilterEnum.Stop };
             column.AnchorLeft = 0; column.AnchorTop = 0; column.AnchorBottom = 1; column.AnchorRight = ListShare;
             column.OffsetLeft = column.OffsetTop = column.OffsetRight = column.OffsetBottom = 0;
             _root.AddChild(column);
-            var edge = new ColorRect { Color = Styles.Ink, MouseFilter = Control.MouseFilterEnum.Ignore };
+            var edge = new ColorRect { Color = Color.FromHtml("#385064"), MouseFilter = Control.MouseFilterEnum.Ignore };
             edge.AnchorLeft = 1; edge.AnchorRight = 1; edge.AnchorTop = 0; edge.AnchorBottom = 1;
-            edge.OffsetLeft = -4; edge.OffsetRight = 0;
+            edge.OffsetLeft = -2; edge.OffsetRight = 0;
             column.AddChild(edge);
 
             // The stage side: transparent, catches a left-button drag and
@@ -451,20 +445,34 @@ namespace SpaceAdventure.Game.UI
                 if (e is InputEventMouseMotion m && (m.ButtonMask & MouseButtonMask.Left) != 0) OnStageDrag?.Invoke(m.Relative.X);
             };
             _root.AddChild(stage);
+            _rotate = Styles.Display_("DRAG TO ROTATE", 19, Styles.Cream);
+            Styles.LetterSpacing(_rotate, 3);
+            _rotate.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+            _rotate.OffsetTop = -52;
+            _rotate.HorizontalAlignment = HorizontalAlignment.Center;
+            _rotate.MouseFilter = Control.MouseFilterEnum.Ignore;
+            stage.AddChild(_rotate);
 
             var margin = new MarginContainer();
             margin.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            margin.AddThemeConstantOverride("margin_left", 72);
+            margin.AddThemeConstantOverride("margin_left", 64);
             margin.AddThemeConstantOverride("margin_right", 64);
-            margin.AddThemeConstantOverride("margin_top", 72);
-            margin.AddThemeConstantOverride("margin_bottom", 64);
+            margin.AddThemeConstantOverride("margin_top", 44);
+            margin.AddThemeConstantOverride("margin_bottom", 44);
             column.AddChild(margin);
             var page = Styles.Column(14);
             margin.AddChild(page);
 
-            var title = Styles.Display_("CHARACTERS", 64, Styles.Amber);
-            Styles.LetterSpacing(title, 2);
-            page.AddChild(title);
+            var brand = Styles.Display_("SUNWARD DIVIDE", 22, Styles.Amber);
+            Styles.LetterSpacing(brand, 5);
+            page.AddChild(brand);
+            var header = Styles.Row(12);
+            _heading = Styles.Display_("CHARACTERS", 54, Styles.Cream);
+            header.AddChild(Styles.Grow(_heading));
+            _count = Styles.Display_("", 24, Styles.Dust);
+            _count.VerticalAlignment = VerticalAlignment.Center;
+            header.AddChild(_count);
+            page.AddChild(header);
             var rule = Styles.Rule();
             rule.Color = Styles.Steel;
             rule.CustomMinimumSize = new Vector2(0, 3);
@@ -517,7 +525,7 @@ namespace SpaceAdventure.Game.UI
             _name.AddThemeFontSizeOverride("font_size", 26);
             if (Styles.Display != null) _name.AddThemeFontOverride("font", Styles.Display);
             _name.AddThemeColorOverride("font_color", Styles.Cream);
-            _name.AddThemeColorOverride("font_placeholder_color", new Color(Styles.Dust, 0.6f));
+            _name.AddThemeColorOverride("font_placeholder_color", new Color(Styles.Dust, 0.9f));
             _name.AddThemeColorOverride("caret_color", Styles.Amber);
             foreach (var (state, border) in new[] { ("normal", Styles.Ink), ("focus", Styles.Amber), ("read_only", Styles.Ink) })
             {
@@ -542,15 +550,15 @@ namespace SpaceAdventure.Game.UI
             create.AddChild(bodyRows);
             bodyRows.AddChild(FieldLabel("GENDER"));
             var genders = Styles.Row(10);
-            _male = Toggle("M", () => onFemale?.Invoke(false));
-            _female = Toggle("F", () => onFemale?.Invoke(true));
+            _male = Toggle("MALE", () => onFemale?.Invoke(false));
+            _female = Toggle("FEMALE", () => onFemale?.Invoke(true));
             _male.CustomMinimumSize = _female.CustomMinimumSize = new Vector2(120, 56);
-            genders.AddChild(_male);
-            genders.AddChild(_female);
+            genders.AddChild(Styles.Grow(_male));
+            genders.AddChild(Styles.Grow(_female));
             bodyRows.AddChild(genders);
             bodyRows.AddChild(Styles.Gap(8));
 
-            bodyRows.AddChild(FieldLabel("MODEL"));
+            bodyRows.AddChild(FieldLabel("BODY TYPE"));
             var models = Styles.Row(10);
             _colonist = Toggle(Characters.ModelName(false), () => onVanguard?.Invoke(false));
             _vanguard = Toggle(Characters.ModelName(true), () => onVanguard?.Invoke(true));
@@ -653,6 +661,11 @@ namespace SpaceAdventure.Game.UI
             bool entered = st != _lastState;
             _lastState = st;
 
+            Txt(_heading, st == Characters.State.Create
+                ? (model.Editing == null ? "CREATE CHARACTER" : "EDIT CHARACTER")
+                : "CHARACTERS");
+            Vis(_rotate, !string.IsNullOrEmpty(model.StageBody));
+            Vis(_count, st == Characters.State.List);
             Vis(_loading, st == Characters.State.Loading);
             Vis(_list, st == Characters.State.List);
             Vis(_create, st == Characters.State.Create);
@@ -661,6 +674,7 @@ namespace SpaceAdventure.Game.UI
             switch (st)
             {
                 case Characters.State.List:
+                    Txt(_count, $"{model.Rows.Count} / {Characters.MaxCharacters}");
                     SetRows(model);
                     Dis(_new, !model.CanNew);
                     Dis(_edit, !model.CanPlay);
@@ -720,15 +734,16 @@ namespace SpaceAdventure.Game.UI
             {
                 var (box, last, frame) = _rowViews[i];
                 bool sel = i == model.Selected;
-                Color border = sel ? Styles.Amber : Styles.Ink;
-                int width = sel ? 4 : 2;
+                Color border = box.HasFocus() ? Styles.Cream : sel ? Styles.Amber : Color.FromHtml("#33495B");
+                int width = sel ? 2 : 1;
                 if (frame.BorderColor != border || frame.BorderWidthTop != width)
                 {
                     frame.BorderColor = border;
                     frame.SetBorderWidthAll(width);
-                    frame.BgColor = sel ? Styles.Steel.Lightened(0.06f) : Styles.Steel;
+                    frame.BorderWidthLeft = sel ? 7 : 1;
+                    frame.BgColor = Color.FromHtml(sel ? "#23384B" : "#142435");
                 }
-                Txt(last, "last played " + Characters.Relative(rows[i].LastSeenMs, now));
+                Txt(last, "Last played " + Characters.Relative(rows[i].LastSeenMs, now));
             }
         }
 
@@ -737,33 +752,40 @@ namespace SpaceAdventure.Game.UI
             var frame = new StyleBoxFlat
             {
                 BgColor = Styles.Steel, BorderColor = Styles.Ink,
-                ContentMarginLeft = 22, ContentMarginRight = 22, ContentMarginTop = 12, ContentMarginBottom = 14,
+                ContentMarginLeft = 22, ContentMarginRight = 22, ContentMarginTop = 10, ContentMarginBottom = 10,
             };
             frame.SetBorderWidthAll(2);
-            var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+            var box = new PanelContainer { FocusMode = Control.FocusModeEnum.All, MouseFilter = Control.MouseFilterEnum.Stop, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
             box.AddThemeStyleboxOverride("panel", frame);
             box.GuiInput += e =>
             {
-                if (e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+                if ((e is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+                    || e.IsActionPressed("ui_accept"))
+                {
+                    box.AcceptEvent();
                     _onSelect?.Invoke(index);
+                }
             };
 
             var line = Styles.Row(16);
             line.MouseFilter = Control.MouseFilterEnum.Ignore;
             box.AddChild(line);
+            var slot = Styles.Display_($"{index + 1:00}", 22, Styles.Dust);
+            slot.VerticalAlignment = VerticalAlignment.Center;
+            slot.MouseFilter = Control.MouseFilterEnum.Ignore;
+            line.AddChild(slot);
             var text = Styles.Column(2);
             text.MouseFilter = Control.MouseFilterEnum.Ignore;
             line.AddChild(Styles.Grow(text));
-            var name = Styles.Display_(row.Name ?? "", 36, Styles.Cream);
+            var name = Styles.Display_(row.Name ?? "", 32, Styles.Cream);
             name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             text.AddChild(name);
-            text.AddChild(Styles.Display_(Characters.BodyLine(row.Body), 20, Styles.Dust));
-            var last = Styles.Display_("", 16, Styles.Dust);
+            var last = Styles.Display_("", 20, Styles.Dust);
             text.AddChild(last);
 
             var credits = Styles.Display_($"{row.Credits:N0} CR", 26, Styles.Amber);
             credits.HorizontalAlignment = HorizontalAlignment.Right;
-            credits.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
+            credits.VerticalAlignment = VerticalAlignment.Center;
             line.AddChild(credits);
 
             _rowsBox.AddChild(box);
@@ -862,7 +884,7 @@ namespace SpaceAdventure.Game.UI
                 b.AddThemeColorOverride(s, Styles.Cream);
             b.AddThemeColorOverride("font_disabled_color", new Color(Styles.Dust, 0.5f));
             foreach (var (state, tint) in new[] { ("normal", 1f), ("hover", 1.3f), ("pressed", 0.85f), ("focus", 1f) })
-                b.AddThemeStyleboxOverride(state, Flat(new Color(Styles.Steel.R * tint, Styles.Steel.G * tint, Styles.Steel.B * tint), Styles.Ink, 2));
+                b.AddThemeStyleboxOverride(state, Flat(new Color(Styles.Steel.R * tint, Styles.Steel.G * tint, Styles.Steel.B * tint), state == "focus" ? Styles.Amber : Color.FromHtml("#415265"), 2));
             b.AddThemeStyleboxOverride("disabled", Flat(Styles.Ink, Styles.Steel, 2));
             return b;
         }
@@ -872,7 +894,7 @@ namespace SpaceAdventure.Game.UI
         {
             var b = Styles.Button(text, false, onPressed);
             b.AddThemeFontSizeOverride("font_size", 24);
-            b.FocusMode = Control.FocusModeEnum.None;
+            b.FocusMode = Control.FocusModeEnum.All;
             b.SetMeta("on", -1);
             return b;
         }
@@ -887,25 +909,60 @@ namespace SpaceAdventure.Game.UI
             foreach (string s in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
                 b.AddThemeColorOverride(s, fg);
             foreach (var (state, tint) in new[] { ("normal", 1f), ("hover", on ? 1.05f : 1.3f), ("pressed", 0.85f), ("focus", 1f) })
-                b.AddThemeStyleboxOverride(state, Flat(new Color(bg.R * tint, bg.G * tint, bg.B * tint), Styles.Ink, on ? 3 : 2));
+                b.AddThemeStyleboxOverride(state, Flat(new Color(bg.R * tint, bg.G * tint, bg.B * tint), state == "focus" ? Styles.Cream : Color.FromHtml("#415265"), 2));
         }
     }
 
     /// <summary>
     /// The select's 3D preview, in the main viewport, far below where the
-    /// world will be: its own camera, a dark floor disc, a key spot and a
+    /// world will be: its own camera, an observation deck, a key spot and a
     /// faint fill, and the body on a turntable.
     /// </summary>
     public sealed class CharacterStage
     {
+        // Camera-relative scenery stays behind the live, rotatable character.
+        private void AddObservationDeck()
+        {
+            using var stream = typeof(CharacterStage).Assembly.GetManifestResourceStream("Sunward.Observatory.png");
+            if (stream == null) return;
+            byte[] bytes = new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            using var image = new Image();
+            if (image.LoadPngFromBuffer(bytes) != Error.Ok) return;
+            var material = new ShaderMaterial
+            {
+                Shader = new Shader { Code = """
+                    shader_type spatial;
+                    render_mode unshaded, fog_disabled, cull_disabled;
+                    uniform sampler2D deck : source_color, filter_linear;
+                    uniform float split;
+                    void fragment() {
+                        vec2 uv = vec2((SCREEN_UV.x - split) / (1.0 - split), SCREEN_UV.y);
+                        float ratio = VIEWPORT_SIZE.x * (1.0 - split) / VIEWPORT_SIZE.y / 1.77778;
+                        vec2 crop = vec2(min(ratio, 1.0), min(1.0 / ratio, 1.0));
+                        vec2 coord = (uv - 0.5) * crop + 0.5;
+                        ALBEDO = texture(deck, coord).rgb * (0.88 - 0.7 * distance(uv, vec2(0.5)));
+                    }
+                    """ }
+            };
+            material.SetShaderParameter("deck", ImageTexture.CreateFromImage(image));
+            material.SetShaderParameter("split", CharactersView.ListShare);
+            _camera.AddChild(new MeshInstance3D
+            {
+                Name = "ObservationDeck", Position = new Vector3(0, 0, -20),
+                Mesh = new QuadMesh { Size = new Vector2(100, 100) },
+                MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+
         /// <summary>Far below any world, so nothing of one ever shares the frame.</summary>
         private static readonly Vector3 Origin = new Vector3(0, -5000f, 0);
         private const float DragRadPerPx = 0.012f;   // a full turn is ~520 px of drag
-        private const float EyeDistance = 6.2f, EyeHeight = 1.75f, LookHeight = 0.95f;
+        private const float EyeDistance = 5.1f, EyeHeight = 1.48f, LookHeight = 0.95f;
         private const float FovDeg = 30f;
 
         private readonly AssetRegistry _assets;
-        private readonly Node3D _root, _turntable;
+        private readonly Node3D _root, _turntable, _deckGuide;
         private readonly Camera3D _camera;
         private Node3D _body;
         private string _bodyId, _hairId, _skinId, _suitId;
@@ -920,7 +977,7 @@ namespace SpaceAdventure.Game.UI
             _root = new Node3D { Name = "CharacterStage", Position = Origin };
             parent.AddChild(_root);
 
-            // The camera's own environment: a plain dark backdrop and a low
+            // The camera's own environment: a dark fallback and a low
             // ambient, whatever the world's WorldEnvironment says.
             var env = new Godot.Environment
             {
@@ -936,12 +993,14 @@ namespace SpaceAdventure.Game.UI
             _camera.Transform = new Transform3D(Basis.Identity, new Vector3(0, EyeHeight, EyeDistance))
                 .LookingAt(new Vector3(0, LookHeight, 0), Vector3.Up);
 
+            AddObservationDeck();
+
             // The key light is a spot, not a DirectionalLight3D: under
             // gl_compatibility a second directional (the world's sun is the
             // first) lights nothing. Overhead, front-left, warm.
             var key = new SpotLight3D
             {
-                Name = "Key", LightEnergy = 3.5f, SpotRange = 14f, SpotAngle = 24f, SpotAttenuation = 0.6f,
+                Name = "Key", LightEnergy = 1.7f, SpotRange = 14f, SpotAngle = 24f, SpotAttenuation = 0.6f,
                 LightColor = new Color(1f, 0.93f, 0.82f), ShadowEnabled = true,
                 // Against acne on the suit's smooth curves: a little more bias
                 // than the default, and the world's Sun is off while the stage
@@ -952,33 +1011,37 @@ namespace SpaceAdventure.Game.UI
                 .LookingAt(new Vector3(0, 0.9f, 0), Vector3.Up);
             _root.AddChild(key);
             // A faint cool fill from the other side, and a rim from behind.
-            var fill = new OmniLight3D { Name = "Fill", LightEnergy = 0.5f, OmniRange = 8f, LightColor = new Color(0.55f, 0.7f, 1f) };
+            var fill = new OmniLight3D { Name = "Fill", LightEnergy = 1.2f, OmniRange = 8f, LightColor = new Color(0.55f, 0.7f, 1f) };
             _root.AddChild(fill);
             fill.Position = new Vector3(2.6f, 1.6f, 2.4f);
-            var rim = new OmniLight3D { Name = "Rim", LightEnergy = 0.8f, OmniRange = 6f, LightColor = Styles.Amber };
+            var rim = new OmniLight3D { Name = "Rim", LightEnergy = 1.35f, OmniRange = 6f, LightColor = Styles.Amber };
             _root.AddChild(rim);
             rim.Position = new Vector3(0.6f, 2.2f, -2.2f);
 
-            // The floor: a dark steel disc with an amber ring set into it.
-            var floorMat = new StandardMaterial3D { AlbedoColor = Color.FromHtml("#141922"), Roughness = 0.95f };
-            var floor = new MeshInstance3D
+            // A soft contact shadow and inset deck guide follow the stage perspective.
+            var guide = new ShaderMaterial
             {
-                Name = "Floor",
-                Mesh = new CylinderMesh { TopRadius = 1.05f, BottomRadius = 1.12f, Height = 0.12f, RadialSegments = 48 },
-                MaterialOverride = floorMat,
-                Position = new Vector3(0, -0.06f, 0),
+                Shader = new Shader { Code = """
+                    shader_type spatial;
+                    render_mode unshaded, cull_disabled, fog_disabled;
+                    uniform vec3 accent : source_color;
+                    void fragment() {
+                        float r = length(UV - 0.5) * 2.0;
+                        float aa = fwidth(r);
+                        float line = 1.0 - smoothstep(0.003, 0.003 + aa, abs(r - 0.75));
+                        float shadow = 0.80 * (1.0 - smoothstep(0.12, 0.82, r));
+                        ALBEDO = mix(vec3(0.004, 0.012, 0.02), accent, line);
+                        ALPHA = max(shadow, line * 0.78);
+                    }
+                    """ }
             };
-            _root.AddChild(floor);
-            var ringMat = new StandardMaterial3D { AlbedoColor = Styles.Amber, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-            var ring = new MeshInstance3D
+            guide.SetShaderParameter("accent", Styles.Amber);
+            _deckGuide = new MeshInstance3D
             {
-                Name = "Ring",
-                Mesh = new TorusMesh { InnerRadius = 1.02f, OuterRadius = 1.06f, Rings = 64, RingSegments = 6 },
-                MaterialOverride = ringMat,
-                Position = new Vector3(0, 0.005f, 0),
-                Scale = new Vector3(1f, 0.15f, 1f),
+                Name = "DeckGuide", Mesh = new PlaneMesh { Size = new Vector2(1.9f, 1.9f) },
+                MaterialOverride = guide, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
             };
-            _root.AddChild(ring);
+            _root.AddChild(_deckGuide);
 
             _turntable = new Node3D { Name = "Turntable" };
             _root.AddChild(_turntable);
@@ -992,6 +1055,7 @@ namespace SpaceAdventure.Game.UI
         public void Show(string bodyId, string hairId, string skinId = null, string suitId = null)
         {
             _root.Visible = true;
+            _deckGuide.Visible = !string.IsNullOrEmpty(bodyId);
             if (!_camera.Current) _camera.Current = true;
             if (hairId != _hairId || skinId != _skinId || suitId != _suitId)
             {

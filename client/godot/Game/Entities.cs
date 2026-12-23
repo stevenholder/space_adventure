@@ -227,6 +227,36 @@ namespace SpaceAdventure.Game
             if (_views.TryGetValue(victim, out var v)) v.Anim?.Hit(Clock.Now);
         }
 
+        private string ModelFor(uint id, ushort type, string label, string def)
+        {
+            if (type == EntityType.Player && _pendingBodies.TryGetValue(id, out string body))
+            {
+                if (_assets.Has(body)) return body;
+                GD.Print($"entities: body {body} not in the manifest, drawing {AssetFor(type,label)}");
+            }
+            return AssetFor(type, type == EntityType.Structure ? def : label);
+        }
+
+        public IEnumerable<string> ArrivalModels(uint id)
+        {
+            if (!_pendingTypes.TryGetValue(id, out ushort type) || _views.ContainsKey(id)) yield break;
+            _pendingLabels.TryGetValue(id, out string label);
+            _pendingDefs.TryGetValue(id, out string def);
+            yield return ModelFor(id,type,label,def);
+            if (_pendingEquipped.TryGetValue(id,out string item) && !string.IsNullOrEmpty(item))
+                yield return Defs.ItemAsset(item);
+            if (_pendingWorn.TryGetValue(id,out var worn))
+                foreach (string piece in worn.Values)
+                    if (!string.IsNullOrEmpty(piece)) yield return WornAsset(Defs,piece);
+        }
+
+        // Match Render's creation rule, spread over multiple frames behind the shuttle.
+        public void PrepareArrival(uint id)
+        {
+            if (_pendingTypes.ContainsKey(id) && !_views.ContainsKey(id))
+                _views[id] = Create(id);
+        }
+
         public void OnAttack(uint attacker)
         {
             if (_views.TryGetValue(attacker, out var v)) v.Anim?.Attack(Clock.Now, Defs.SwingClip(v.EquippedItem ?? ""));
@@ -1001,14 +1031,7 @@ namespace SpaceAdventure.Game
                 _pendingWorn.Remove(id);
             }
 
-            string asset = AssetFor(type, type == EntityType.Structure ? def : label);
-            if (type == EntityType.Player && _pendingBodies.TryGetValue(id, out string body))
-            {
-                // The body the row names; its "asset" meta is this id, so the
-                // armor dresser picks the `@<body>` pieces built for it.
-                if (_assets.Has(body)) asset = body;
-                else GD.Print($"entities: body {body} not in the manifest, drawing {asset}");
-            }
+            string asset = ModelFor(id,type,label,def);
             _assets.Attach(asset, root, model =>
             {
                 box?.QueueFree();
