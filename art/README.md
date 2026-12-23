@@ -679,12 +679,14 @@ For a hair revision, run the same Blender pass and use
 `node tools/colonists.mjs --hair-only` to keep the shipped body meshes intact.
 Each style shares its color and normal maps across all fits in `art/tex/hair-*`.
 The upper half of the atlas shades the fitted shell. The lower half supplies
-strand masks for Curly Crop and High Bun and opaque shading for Waves and Sweep.
+strand masks for Curly Crop, High Bun, Waves and Sweep. Each of these styles
+uses a second surface on the same mesh for the blended hairline. Both surfaces
+share textures and normals along their boundary. The main locks use alpha
+testing so overlapping strands write depth.
 Waves and Sweep use the millimetre guides in `parted_locks` for the fringe,
-part and curls around the ears. The front five locks get more curve samples
-for close-ups. The shell follows the guides to fill the gaps below raised curls.
-The main locks have six or eight sides and thinner strands have four. Keep the shell
-and locks within the combined budget of 9,000 triangles per hair piece.
+part and curls around the ears. Each guide fans out into two curved strips
+with different widths and tip lengths. Narrower strips add loose hairs.
+Keep the combined mesh within 9,000 triangles per hair piece.
 Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that
 the helmet still hides the entire piece.

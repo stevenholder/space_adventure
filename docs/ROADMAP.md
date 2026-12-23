@@ -1,5 +1,9 @@
 # Roadmap
 
+**#266 Hair detail — defaults chosen, open to review.** Sweep uses the cool
+silver from the owner’s side-swept reference. Waves and Sweep use layered,
+tapered locks. Both styles, Curly Crop and High Bun use blended hairlines.
+
 **#261 Wearable hair — defaults chosen, open to review.** Allow up to 9,000
 triangles per equipped hairstyle for smooth portrait silhouettes. Waves and
 Sweep use rounded locks. Lower-density styles retain their existing meshes.
