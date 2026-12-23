@@ -4473,3 +4473,19 @@ Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
   server-timed actions and camera rays. It does not grant items.
 - These were automated runs. User input, rendered online UI, unassisted
   timing, multi-host arbitration and the #194 planet transfer are unverified.
+
+## #209 — Linux requirements beside the download link (2026-12-23)
+
+One paragraph in the Play panel of `server/internal/web/site/index.html`,
+from the #202 findings (`docs/RUNBOOK.md` "Linux client host requirements").
+
+| What | Result |
+|---|---|
+| `(cd server && gofmt -l . && go vet ./... && go test -count=1 ./...)` | gofmt empty; all packages ok |
+| This branch's server on `127.0.0.1:18263` with a SQLite store, `curl /` | the page carries the note |
+| Headless Edge screenshot of that page, 1100×900, looked at | the note sits between the install text and the account line, same dim style, wraps cleanly |
+
+**Not verified.** kind (`make up`) was not rebuilt for this: other work was
+using the cluster; owed before merge. The page was not checked at phone
+width. Seen, not changed: the "create an account" link in the same panel
+renders in the browser's default blue, hard to read on the dark panel.
