@@ -4397,3 +4397,39 @@ handler. Reviewed rendered views from both sides of the doorway.
 The final Godot `-selftest` reported OVERALL: PASS. All 32 WebP views
 were captured with the complete station kit loaded, including the
 [arrivals lounge](visual/reference/orbital-station/lounge-v4/01-arrivals.webp).
+
+## #196 — the separate launcher, rehearsed and released (2026-12-23)
+
+Follows the #196 entry above (PR #200, merged as `c99f0de`).
+
+| What | Result |
+|---|---|
+| `ci` on main `c99f0de` (run 51260835383) | success: server, client, client-export, release-guard |
+| `deploy.yml target=rehearsal`, run_id 51260835383, sha `c99f0de` (run 51261525539) | success: prepare, rehearse, release-rehearsal; deploy and release skipped. Packed the two-exe layout as Velopack 1.0.112 with `pack.sh` |
+| `deploy.yml target=production`, same run_id and sha (run 51262461654), both `production` approvals by the owner | success: prepare, deploy, release. Published pre-release `v2026.12.23-c99f0de` = Velopack **1.0.113** on `c99f0de` |
+| Release assets | `SpaceAdventure-1.0.113-full.nupkg` 183.5 MB, `-delta.nupkg` 181.4 MB, `-linux-full.nupkg` 169.6 MB, `-linux-delta.nupkg` 42.3 MB, `SpaceAdventure-win-Setup.exe` 191.0 MB, `SpaceAdventure.AppImage` 170.5 MB, plus the index files |
+| `GET https://game.stevenholder.info/download/windows` after the release | 302 to the `v2026.12.23-c99f0de` Setup.exe |
+| `GET https://game.stevenholder.info/api/stats` after the deploy | 200 |
+| Windows, installed client, owner, 2026-12-23 | "Launcher seems to work fine" on 1.0.113 |
+
+**Notes.**
+
+- The delta from 1.0.99 is close to the full package on Windows (181 MB;
+  1.0.99's own delta was 0.2 MB). Every game file moved into `game/` in this
+  release, which is the likely cause; the delta's contents were not inspected.
+  The next release's delta should be small again: check it in that release's
+  rehearsal.
+- Main had moved to `1181c5f` (#199) when production was dispatched; the
+  release is the rehearsed candidate `c99f0de` and does not carry #199. The
+  check of main's head ran in the same command as the dispatch, so it did not
+  gate it. Check first, then dispatch.
+- The deploy job's rollout and smoke lines were not read (the log returned
+  nothing while the run was in progress); the job's success status is the
+  evidence. #196 changed no server code.
+
+**Not verified.** Which launcher steps the owner exercised on Windows was not
+recorded step by step: the update from 1.0.99 through the old in-game
+launcher, stray windows during the restart, Tab/Enter on PLAY, SIGN OUT
+returning to the launcher, and no launcher process left after quitting. The
+released AppImage on a real Linux desktop (#202). A second launcher started
+while the game runs (#201).
