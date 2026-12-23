@@ -11,9 +11,7 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
-	"log"
 	"math"
 	"sort"
 	"time"
@@ -273,7 +271,8 @@ func (s *Server) drainDeaths(deaths []death) {
 		s.mu.Lock()
 		s.spawnBagLocked(d.c.entity.Name, d.pos, bag)
 		s.mu.Unlock()
-		s.refreshGear(d.c) // the bag weighed something
+		go s.persistMove(d.c) // before a looter's bag is saved with the same items
+		s.refreshGear(d.c)    // the bag weighed something
 	}
 }
 
@@ -710,45 +709,22 @@ func (s *Server) bankMoveLocked(c *client, f func(chest *store.Player) error) ([
 }
 
 // chestMoveFor is cmdWorld.ChestMove for c: a bank terminal opens c's
-// bank, anything else the structure / hold chest. s.mu NOT held.
+// bank, anything else the structure / hold chest. Under c's identity, s.mu
+// NOT held.
 func (s *Server) chestMoveFor(c *client, id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error) {
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	if s.isBank(s.world.Ents[id]) {
 		out, key, err := s.bankMoveLocked(c, f)
 		s.mu.Unlock()
 		if err == nil {
-			s.persistBank(key)
+			s.writeMoveLocked(c.ident.copyLocked(), key)
 		}
 		return out, err
 	}
 	s.mu.Unlock()
-	return s.chestMove(id, side, f)
-}
-
-// persistBank writes bank key as a structure row (ponytail: the cargo
-// hold's trick — no table of its own, no migration; boot loads it back).
-// s.mu NOT held.
-func (s *Server) persistBank(key string) {
-	if s.store == nil || key == "" {
-		return
-	}
-	s.structWriteMu.Lock()
-	defer s.structWriteMu.Unlock()
-	s.mu.Lock()
-	b := s.banks[key]
-	var row store.Structure
-	if b != nil {
-		row = store.Structure{ID: b.Key, Owner: b.Owner, Item: b.Item, Stacks: append([]store.Stack{}, b.Stacks...), Planet: s.reg.Planet.ID}
-	}
-	s.mu.Unlock()
-	if b == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-	defer cancel()
-	if err := s.store.PutStructure(ctx, &row); err != nil {
-		log.Printf("bank: persisting %s: %v", key, err)
-	}
+	return s.chestMove(c, id, side, f)
 }
 
 // loadBankLocked takes a stored bank row at boot. Caller holds s.mu.

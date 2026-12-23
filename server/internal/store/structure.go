@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -72,9 +73,76 @@ func (s *Store) ListStructures(ctx context.Context) ([]Structure, error) {
 	return out, nil
 }
 
+// execer is *sql.DB or *sql.Tx.
+type execer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+// SaveMove writes what one move of items changed, all or nothing (issue
+// #258): the storage rows in put, the ones gone in del, and p's bag (nil for
+// none). Of p's row it writes what a bag's contents are paid from, and
+// nothing else: skills belong to DeleteStructurePaying and the full save, the
+// name and looks to the web edit. A p with no row yet, or none any more, is
+// skipped: this never creates a character.
+func (s *Store) SaveMove(ctx context.Context, put []Structure, del []string, p *Player) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", err)
+	}
+	defer tx.Rollback()
+	for i := range put {
+		if err := putStructure(ctx, tx, &put[i]); err != nil {
+			return err
+		}
+	}
+	for _, id := range del {
+		if err := deleteStructure(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	if err := putBag(ctx, tx, p); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: saving a move: %w", err)
+	}
+	return nil
+}
+
+// putBag is SaveMove's part of p's row; nil is nothing to do.
+func putBag(ctx context.Context, db execer, p *Player) error {
+	if p == nil {
+		return nil
+	}
+	inventory, err := EncodeStacks(p.Inventory)
+	if err != nil {
+		return fmt.Errorf("store: encoding inventory: %w", err)
+	}
+	equipped, err := encodeEquipped(p.Equipped)
+	if err != nil {
+		return fmt.Errorf("store: encoding equipped: %w", err)
+	}
+	missions := []byte("{}")
+	if p.Missions != nil {
+		if missions, err = json.Marshal(p.Missions); err != nil {
+			return fmt.Errorf("store: encoding missions: %w", err)
+		}
+	}
+	if _, err := db.ExecContext(ctx,
+		`UPDATE player SET credits = $1, inventory = $2, equipped = $3, missions = $4, updated_ms = $5 WHERE token = $6`,
+		p.Credits, string(inventory), string(equipped), string(missions), time.Now().UnixMilli(), p.Token); err != nil {
+		return fmt.Errorf("store: saving a bag: %w", err)
+	}
+	return nil
+}
+
 // PutStructure inserts or updates the row for st.ID (one ON CONFLICT
 // statement, both engines, as PutPlayer).
 func (s *Store) PutStructure(ctx context.Context, st *Structure) error {
+	return putStructure(ctx, s.DB, st)
+}
+
+func putStructure(ctx context.Context, db execer, st *Structure) error {
 	raw, err := EncodeStacks(st.Stacks)
 	if err != nil {
 		return fmt.Errorf("store: encoding stacks: %w", err)
@@ -83,7 +151,7 @@ func (s *Store) PutStructure(ctx context.Context, st *Structure) error {
 	if planet == "" {
 		planet = DefaultPlanet
 	}
-	_, err = s.DB.ExecContext(ctx,
+	_, err = db.ExecContext(ctx,
 		`INSERT INTO structure (`+structureColumns+`)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		 ON CONFLICT (id) DO UPDATE SET
@@ -99,7 +167,11 @@ func (s *Store) PutStructure(ctx context.Context, st *Structure) error {
 
 // DeleteStructure removes one structure. Absent is not an error.
 func (s *Store) DeleteStructure(ctx context.Context, id string) error {
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM structure WHERE id = $1`, id); err != nil {
+	return deleteStructure(ctx, s.DB, id)
+}
+
+func deleteStructure(ctx context.Context, db execer, id string) error {
+	if _, err := db.ExecContext(ctx, `DELETE FROM structure WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("store: deleting structure: %w", err)
 	}
 	return nil
@@ -114,8 +186,10 @@ var ErrCommitUnknown = errors.New("store: commit outcome unknown")
 // leaves its row exactly when it reaches the queuers' (issue #163). With the
 // row already gone it pays nothing, so a repeat is harmless; the caller must
 // have stored the row first, or that is a debt dropped, not a repeat. A token
-// without a row (a deleted character, a tokenless session) is skipped.
-func (s *Store) DeleteStructurePaying(ctx context.Context, id string, owed map[string]map[string]int64) error {
+// without a row (a deleted character, a tokenless session) is skipped. bag,
+// if any, is the character who picked it up: the item reaches their row in the
+// same transaction (issue #258).
+func (s *Store) DeleteStructurePaying(ctx context.Context, id string, owed map[string]map[string]int64, bag *Player) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", err)
@@ -163,6 +237,9 @@ func (s *Store) DeleteStructurePaying(ctx context.Context, id string, owed map[s
 		if _, err := tx.ExecContext(ctx, `UPDATE player SET skills = $1 WHERE token = $2`, string(out), token); err != nil {
 			return fmt.Errorf("store: paying owed xp: %w", err)
 		}
+	}
+	if err := putBag(ctx, tx, bag); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: paying owed xp: %w: %w", ErrCommitUnknown, err)

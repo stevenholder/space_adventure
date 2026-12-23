@@ -57,7 +57,7 @@ func newPickUpWorld(t *testing.T, st *store.Store, owner string) *pickUpWorld {
 // the wire (machineRequest, the cmd's own world call), with the ore put in.
 func (w *pickUpWorld) queue(t *testing.T, token, name string, units int) {
 	t.Helper()
-	if _, err := w.s.chestMove(w.smelter.ID, "in", func(in *store.Player) error {
+	if _, err := w.s.chestMoveFor(&client{ident: &identity{}}, w.smelter.ID, "in", func(in *store.Player) error {
 		return sim.AddStack(in, store.Stack{Item: "mat.ore.iron", Qty: 2 * units}, w.s.reg)
 	}); err != nil {
 		t.Fatal(err)
@@ -506,7 +506,7 @@ func TestPickUpWaitsForSaveInFlight(t *testing.T) {
 	saved := make(chan struct{})
 	go func() { defer close(saved); c.ident.save(ctx) }()
 	eventually(t, "the old sheet waits at the store", func() bool { return st.DB.Stats().WaitCount == queued+1 })
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "the settlement started", func() bool {
 		if w.s.sessionMu.TryLock() {
 			w.s.sessionMu.Unlock()
@@ -644,7 +644,7 @@ func TestPickUpWaitsForJoinReadingItsRow(t *testing.T) {
 	queued := st.DB.Stats().WaitCount
 	hello(t, w.url, ana, "")
 	eventually(t, "the join waits for its row", func() bool { return st.DB.Stats().WaitCount == queued+1 })
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "the settlement started", func() bool {
 		if st.DB.Stats().WaitCount > queued+1 {
 			return true // it went past the join: the check below says so
@@ -802,7 +802,7 @@ func TestPickUpSettlesBesideAQueuersCommand(t *testing.T) {
 	defer conn.Close()
 	queued := st.DB.Stats().WaitCount
 	done := make(chan struct{}, 2)
-	go func() { w.s.settlePickUp(smelterKey); done <- struct{}{} }()
+	go func() { w.s.settlePickUp(smelterKey, nil); done <- struct{}{} }()
 	eventually(t, "the settlement is at the store", func() bool { return st.DB.Stats().WaitCount == queued+1 })
 	go func() {
 		c.ident.Mutate(func(p *store.Player) { // as doCmd does
@@ -909,7 +909,7 @@ func TestPickUpCommitUnknownHoldsStaleSaves(t *testing.T) {
 	k, a := w.join(t, kade), w.join(t, ana)
 	w.owe(t, kade, map[string]int64{kade: 7, ana: 14, bo: 21})
 	db.lose.Store(true)
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "a retry failed", func() bool { return db.refused.Load() > 0 })
 	wantRow(t, st, "landed unanswered", kade, 7)
 	saved, left := make(chan struct{}), make(chan struct{})
@@ -950,7 +950,7 @@ func TestPickUpCommitUnknownAtShutdown(t *testing.T) {
 	w.join(t, kade)
 	w.owe(t, kade, map[string]int64{kade: 7})
 	db.lose.Store(true)
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "a retry failed", func() bool { return db.refused.Load() > 0 })
 	w.s.CloseAll()
 	wantRow(t, st, "closed", kade, 7)

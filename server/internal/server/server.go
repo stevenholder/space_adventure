@@ -624,7 +624,7 @@ func (s *Server) CloseAll() {
 	keys := slices.Collect(maps.Keys(s.settling))
 	s.mu.Unlock()
 	for _, key := range keys {
-		s.settlePickUp(key)
+		s.settlePickUp(key, nil) // sessions are saved: the item is in its bag
 	}
 }
 
@@ -1618,6 +1618,12 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			},
 			Drop: func(st store.Stack) uint32 { return s.dropAhead(c, st) },
 		})
+		if req.Opcode == protocol.OpDrop && result.Status == protocol.StatusOK {
+			// Whoever picks it up saves it too: it must be off this row first (#258).
+			s.structWriteMu.Lock()
+			s.writeMoveLocked(c.ident.copyLocked())
+			s.structWriteMu.Unlock()
+		}
 		after = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
 		wornAfter = wornOf(p.Equipped)
 		creditsAfter = p.Credits

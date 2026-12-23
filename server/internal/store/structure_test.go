@@ -134,7 +134,7 @@ func TestDeleteStructurePaying(t *testing.T) {
 		}
 		owed := map[string]map[string]int64{"tok-a": {"smithing": 14}, "tok-b": {"smithing": 7, "chemistry": 3}, "tok-gone": {"smithing": 1}}
 		for range 2 { // the repeat pays nothing
-			if err := s.DeleteStructurePaying(ctx, "s_1", owed); err != nil {
+			if err := s.DeleteStructurePaying(ctx, "s_1", owed, nil); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -153,6 +153,67 @@ func TestDeleteStructurePaying(t *testing.T) {
 		}
 		if p, err := s.GetPlayer(ctx, "tok-gone"); err != nil || p != nil {
 			t.Errorf("a missing character came back: %+v, %v", p, err)
+		}
+	})
+}
+
+// Issue #258: both sides of a move are written, or neither; the skills and
+// the name stay the row's own, and a missing character is not created.
+func TestSaveMove(t *testing.T) {
+	eachEngine(t, func(t *testing.T, s *Store) {
+		ctx := context.Background()
+		rifle := Stacks{{Item: "weapon.pulse", Qty: 1, UID: 7}}
+		row := Player{Token: "tok-a", Name: "Ana", Credits: 5, Inventory: rifle,
+			Skills: SkillsState{XP: map[string]int64{"mining": 9}}}
+		if err := s.PutPlayer(ctx, &row); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PutStructure(ctx, &Structure{ID: "s_old", Owner: "tok-a", Item: "structure.chest"}); err != nil {
+			t.Fatal(err)
+		}
+		bag := Player{Token: "tok-a", Name: "Stale", Credits: 4}
+		bank := []Structure{{ID: "bank:tok-a", Owner: "tok-a", Item: "bank", Stacks: rifle}}
+		state := func() (Player, map[string]int) {
+			t.Helper()
+			p, err := s.GetPlayer(ctx, "tok-a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows, err := s.ListStructures(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			held := map[string]int{}
+			for _, r := range rows {
+				held[r.ID] = len(r.Stacks)
+			}
+			return *p, held
+		}
+
+		// The last statement fails: nothing of the move may be left.
+		if _, err := s.DB.ExecContext(ctx, `ALTER TABLE player RENAME TO player_away`); err != nil {
+			t.Fatal(err)
+		}
+		err := s.SaveMove(ctx, bank, []string{"s_old"}, &bag)
+		if _, back := s.DB.ExecContext(ctx, `ALTER TABLE player_away RENAME TO player`); back != nil {
+			t.Fatal(back)
+		}
+		if p, held := state(); err == nil || len(p.Inventory) != 1 || !reflect.DeepEqual(held, map[string]int{"s_old": 0}) {
+			t.Fatalf("after a failed move (%v): bag %+v, rows %v; want it as before", err, p.Inventory, held)
+		}
+
+		if err := s.SaveMove(ctx, bank, []string{"s_old"}, &bag); err != nil {
+			t.Fatal(err)
+		}
+		if p, held := state(); len(p.Inventory) != 0 || p.Credits != 4 || p.Name != "Ana" || p.Skills.XP["mining"] != 9 ||
+			!reflect.DeepEqual(held, map[string]int{"bank:tok-a": 1}) {
+			t.Fatalf("after the move: %+v, rows %v", p, held)
+		}
+		if err := s.SaveMove(ctx, nil, nil, &Player{Token: "tok-gone"}); err != nil {
+			t.Fatal(err)
+		}
+		if p, _ := s.GetPlayer(ctx, "tok-gone"); p != nil {
+			t.Fatal("a missing character was created")
 		}
 	})
 }
