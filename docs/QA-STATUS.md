@@ -4219,3 +4219,101 @@ Godot 4.7.2 .NET, Windows GL Compatibility, Blender 4.5.9. Solution build clean,
 300 manifest records verified and both art self-tests passed. Both station routes
 passed, including the locked gate and firing barrier. Bench to range remained
 5.02 seconds. Human wayfinding and frame-time profiling remain untested.
+
+### #192 — Salvage bay visual review
+
+Run Godot with `-- -station -salvage` to start facing the crane. R resets to
+that view. The normal station start remains in arrivals. Salvage and crafting
+interactions remain outside this offline walkthrough.
+
+Blender 4.5.9 exported ten salvage modules from `art/tools/bpy/salvage.py`.
+The shared generator also rebuilt all ten arrivals modules in isolation.
+Godot 4.7.2 .NET on Windows GL Compatibility loaded all 20. Clean solution
+build, 310/310 art checks and both art self-tests passed. The capsule reached
+the marked work area, stopped at the tray and cleared the fabrication turn.
+Training and direct dock routes passed, including the gate and firing barrier.
+Bench to range took 5.02 seconds. Human wayfinding and frame times remain untested.
+
+[Entry](visual/reference/orbital-station/salvage-v1/02-salvage.webp) ·
+[Hoist](visual/reference/orbital-station/salvage-v1/12-workcell.webp) ·
+[Bench](visual/reference/orbital-station/salvage-v1/13-tools.webp) ·
+[Exit](visual/reference/orbital-station/salvage-v1/15-exit.webp)
+
+### #192 — Fabrication bay visual review
+
+Run Godot with `-- -station -fabrication` to face the Pocket Pulser bench.
+R returns to that position. The recipe display and carriage are static props.
+Normal station entry and the salvage shortcut remain available.
+
+Blender 4.5.9 exported ten fabrication modules from `art/tools/bpy/fabrication.py`
+and rebuilt the salvage kit separately after sharing the tube helpers. Godot
+4.7.2 .NET on Windows GL Compatibility loaded 30 modules. Clean build,
+320/320 assets verified, both art self-tests passed. The training and bypass
+walks passed with bench approach and collision checks. The range took 5.02 s
+from the bench. Human wayfinding and frame times remain untested.
+
+[Approach](visual/reference/orbital-station/fabrication-v1/03-fabrication.webp) ·
+[Bench](visual/reference/orbital-station/fabrication-v1/16-printer.webp) ·
+[Recipe](visual/reference/orbital-station/fabrication-v1/17-recipe.webp) ·
+[Storage](visual/reference/orbital-station/fabrication-v1/18-stores.webp) ·
+[Range access](visual/reference/orbital-station/fabrication-v1/19-range.webp)
+
+### #192 — Firing range visual review
+
+Run Godot with `-- -station -range` to face the three lanes. R resets the
+walk to the same view. Targets, carriers and practice packs are static art.
+Shooting, scoring and dispensing remain outside this offline walkthrough.
+
+Blender 4.5.9 exported ten modules from `art/tools/bpy/range.py`. Godot 4.7.2
+.NET on Windows GL Compatibility loaded all 40 station modules. Clean build,
+330/330 assets verified and both art self-tests passed. Both walking routes
+passed including the counter approach and barrier checks. Bench to range
+remained 5.02 seconds. Human wayfinding and frame times remain untested.
+
+[Approach](visual/reference/orbital-station/range-v1/20-approach.webp) ·
+[Firing line](visual/reference/orbital-station/range-v1/04-range.webp) ·
+[Lane guards](visual/reference/orbital-station/range-v1/21-line.webp) ·
+[Supply](visual/reference/orbital-station/range-v1/22-supply.webp) ·
+[Shuttle exit](visual/reference/orbital-station/range-v1/23-shuttle.webp)
+
+### #192 — Shuttle dock visual review
+
+Run Godot with `-- -station -shuttle` to face the boarding gate. R resets
+to this view. The glass beside the gate faces the docked vessel. The seating
+area overlooks the landing world. The boarding readers, display and shuttle
+are static props. The walkthrough ends at the pressure hatch.
+
+Blender 4.5.9 exported eleven modules from `art/tools/bpy/shuttle.py`.
+Godot 4.7.2 .NET on Windows GL Compatibility loaded all 51 station modules.
+Clean build, 341/341 assets verified and both art self-tests passed. Both
+routes reached the transfer passage and passed the pressure hatch clearance
+and collision checks. Human wayfinding and frame times remain untested.
+
+[Gate](visual/reference/orbital-station/shuttle-v1/24-boarding.webp) ·
+[Departures](visual/reference/orbital-station/shuttle-v1/25-departures.webp) ·
+[Transfer](visual/reference/orbital-station/shuttle-v1/26-transfer.webp) ·
+[World](visual/reference/orbital-station/shuttle-v1/27-world.webp) ·
+[Shuttle](visual/reference/orbital-station/shuttle-v1/28-ship.webp) ·
+[From range](visual/reference/orbital-station/shuttle-v1/29-arrival.webp)
+
+### #192 — Tutorial shortcut gate
+
+Run with `-- -station -skipGate` to face the shortcut. Approach and press E,
+then Enter to open or Esc to cancel. R resets the walk and closes the gate.
+The confirmation opens two sliding leaves over 0.72 s. The barrier clears
+after the animation and the access pads change from E to a check mark.
+
+Blender 4.5.9 exported the two gate modules from `art/tools/bpy/gate.py`.
+Godot 4.7.2 .NET on Windows loaded all 53 modules. The solution built cleanly.
+343/343 assets and both art self-tests passed. The station check exercised
+cancellation, confirmation, the direct route and reset using the gate key
+handler. Reviewed rendered views from both sides of the doorway.
+
+[Closed](visual/reference/orbital-station/gate-v1/09-skip.webp) ·
+[Dock side](visual/reference/orbital-station/gate-v1/30-reverse.webp) ·
+[Reader](visual/reference/orbital-station/gate-v1/31-reader.webp) ·
+[Open](visual/reference/orbital-station/gate-v1/32-open.webp)
+
+The final Godot `-selftest` reported OVERALL: PASS. All 32 WebP views
+were captured with the complete station kit loaded, including the
+[arrivals lounge](visual/reference/orbital-station/lounge-v4/01-arrivals.webp).

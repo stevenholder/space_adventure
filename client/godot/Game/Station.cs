@@ -7,7 +7,7 @@ namespace SpaceAdventure.Game;
 // Offline spatial review only. No character, inventory, or multiplayer state.
 public partial class Station : Node3D
 {
-    public bool Check;
+    public bool Check, StartInSalvage, StartInFabrication, StartInRange, StartInShuttle, StartAtGate;
     public string Capture;
     private readonly CharacterBody3D walker = new();
     private readonly Camera3D eye = new() { Fov = 72, Near = .04f };
@@ -70,18 +70,37 @@ public partial class Station : Node3D
 
     private void ResetWalk()
     {
-        walker.Position = new(8,0,18);
-        walker.RotationDegrees = new(0,38,0);
+        bool bay = StartInSalvage && !Check;
+        walker.Position = new(8,0,bay ? 11 : 18);
+        walker.RotationDegrees = new(0,bay ? 0 : 38,0);
         eye.Rotation = Vector3.Zero;
+        if (StartAtGate && !Check)
+        {
+            walker.Position = new(15, 0, 18);
+            walker.RotationDegrees = new(0, -90, 0);
+            eye.RotationDegrees = new(5, 0, 0);
+        }
+        else if (StartInShuttle && !Check)
+        {
+            walker.Position = new(33, 0, 16);
+            walker.RotationDegrees = new(0, -107, 0);
+            eye.RotationDegrees = new(4, 0, 0);
+        }
+        else if (StartInRange && !Check)
+        {
+            walker.Position = new(32, 0, 5.1f);
+            walker.RotationDegrees = Vector3.Zero;
+            eye.RotationDegrees = new(5, 0, 0);
+        }
+        else if (StartInFabrication && !Check)
+        {
+            walker.Position = new(19, 0, 8.5f);
+            walker.RotationDegrees = new(0, -12, 0);
+            eye.RotationDegrees = new(6, 0, 0);
+        }
         confirm = false;
-        Bypass(false);
-    }
-
-    private void Bypass(bool open)
-    {
-        bypass = open;
-        skip.Visible = !open;
-        skip.CollisionLayer = open ? 0u : 1u;
+        bypass = false;
+        SetGateTravel(0);
     }
 
     private bool AtGate => walker.Position.DistanceTo(new Vector3(20,0,18)) < 3;
@@ -91,14 +110,9 @@ public partial class Station : Node3D
         if (Check || Capture != null) return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
-            if (k.Keycode == Key.Escape)
-            {
-                confirm = false;
-                Input.MouseMode = Input.MouseModeEnum.Visible;
-            }
+            GateKey(k.Keycode);
+            if (k.Keycode == Key.Escape) Input.MouseMode = Input.MouseModeEnum.Visible;
             if (k.Keycode == Key.R) ResetWalk();
-            if (k.Keycode == Key.E && AtGate && !bypass) confirm = true;
-            if (k.Keycode == Key.Enter && AtGate && confirm) Bypass(true);
         }
         if (e is InputEventMouseButton { Pressed: true }) Input.MouseMode = Input.MouseModeEnum.Captured;
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
@@ -116,6 +130,8 @@ public partial class Station : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
+        if (bypass && gateTravel < 1)
+            SetGateTravel(Mathf.Min(1, gateTravel + (float)delta / .72f));
         if (Check) { Review((float)delta); return; }
         if (Capture != null) return;
         if (!AtGate) confirm = false;

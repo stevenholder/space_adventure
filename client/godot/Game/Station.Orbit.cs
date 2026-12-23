@@ -37,9 +37,21 @@ public partial class Station
                 LightSpecular = .38f, LightCullMask = 1 });
         }
         WorkLight(8,6,9,new Color("ffd3a0"),1.64f);
-        WorkLight(19,6,9,Light,1.85f);
+        WorkLight(2.6f,5,7,new Color("a3d8ff"),1.38f);
+        WorkLight(11.5f,3,6,new Color("ffcf97"),1.15f);
+        WorkLight(19,6,9,new Color("ffdbad"),2.07f);
+        WorkLight(23.8f,5,7,new Color("ffc68d"),1.39f);
+        WorkLight(20,9,8,new Color("bddfff"),1.57f);
+        WorkLight(18,2,6,Light,1.19f);
         WorkLight(31,5,10,new Color("a9ddff"),1.5f);
-        WorkLight(32,-12,9,Light,2.6f);
+        WorkLight(32,-12,9,Light,1.54f);
+        WorkLight(32,-5.5f,8,new Color("b8daff"),1.22f);
+        foreach (float x in new[] { 28.1f, 35.9f })
+            WorkLight(x,-7.4f,8,new Color("ffd4a3"),1.93f);
+        WorkLight(28.7f,1.6f,7,new Color("ffcf93"),1.75f);
+        WorkLight(35.4f,1.6f,7,new Color("ffcf93"),1.75f);
+        WorkLight(37,6.7f,6,Light,1.62f);
+        WorkLight(33,10,7,new Color("ffdab3"),1.24f);
         WorkLight(7,14,8,new Color("ffd5a6"),.92f);
         WorkLight(2.8f,17,8,new Color("ffdbb4"),1.23f);
         WorkLight(4,21,7,new Color("b3ddff"),1.07f);
@@ -48,8 +60,13 @@ public partial class Station
             LightColor = new Color("ffc07c"), LightEnergy = .49f, LightCullMask = 1,
             OmniRange = 8, OmniAttenuation = .39f, LightSpecular = .09f });
         WorkLight(10,21,10,new Color("ffe7c6"),1.18f);
-        WorkLight(16,18,9,Teal,.8f);
+        WorkLight(16,18,9,new Color("c1f1ec"),1.23f);
         WorkLight(36,15,9,Light,1.8f);
+        WorkLight(26,16,9,new Color("ffdeb2"),1.62f);
+        WorkLight(28,21,9,new Color("aedfff"),1.36f);
+        WorkLight(34,21,8,new Color("ffc48f"),1.82f);
+        WorkLight(38,18,6,new Color("a7f4f3"),.92f);
+        WorkLight(42,18,5,Light,1.61f);
     }
 
     // Procedural orbital panorama. No reference image or external texture imports.

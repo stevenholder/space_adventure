@@ -2,134 +2,20 @@
 --python-exit-code 1 --python tools/bpy/arrivals.py [-- /absolute/kit.blend]
 from art/. Units are metres. +Y faces the player after AssetRegistry.ModelFlip.
 """
-import json
 import math
 import random
 import sys
+from functools import partial
 from pathlib import Path
 
-import bpy
-import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
-art = Path(__file__).resolve().parents[2]
-bpy.ops.wm.read_factory_settings(use_empty=True)
-materials = {}
-models = []
-rows = []
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from station_kit import (bm, box, brass, export, finish_kit, frame, greens, ink,
+                         ivory, leather, materials, mint, navy, piping, rim,
+                         safety, shape, steel, warm)
 
-
-def finish(name, rgb, rough=.55, metal=0, light=0):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    shader = m.node_tree.nodes.get('Principled BSDF')
-    col = [pow(b / 255, 2.2) for b in bytes.fromhex(rgb)] + [1]
-    m.diffuse_color = col
-    shader.inputs['Base Color'].default_value = col
-    shader.inputs['Roughness'].default_value = rough
-    shader.inputs['Metallic'].default_value = metal
-    if light:
-        shader.inputs['Emission Color'].default_value = col
-        shader.inputs['Emission Strength'].default_value = light
-    materials[name] = m
-    return name
-
-
-ivory = finish('Porcelain enamel', 'f2e5ca', .39, .12)
-rim = finish('Aged aluminium', '9ea6a2', .34, .52)
-steel = finish('Gunmetal', '465464', .42, .42)
-ink = finish('Graphite gasket', '18212c', .78)
-navy = finish('Marine powder coat', '20425a', .4, .16)
-safety = finish('Tangerine enamel', 'fa701d', .32, .13)
-brass = finish('Hoist ochre', 'e89a27', .45, .22)
-leather = finish('Saddle cloth', 'e07036', .84)
-piping = finish('Burnt leather', '833820', .74)
-warm = finish('Porcelain light', 'ffe5b5', .3, light=2)
-mint = finish('Status light', '87ffef', .28, light=1.7)
-greens = [finish('Leaf %s' % i, c, .68) for i, c in enumerate(
-    ['34623c', '63913b', '98b741', 'c4d65a', '3e804c'])]
-bm = bmesh.new()
-
-
-def shape(points, faces, color, bevel=0, cuts=1, smooth=False):
-    vertices = [bm.verts.new(p) for p in points]
-    polygons = [bm.faces.new([vertices[i] for i in f]) for f in faces]
-    bmesh.ops.recalc_face_normals(bm, faces=polygons)
-    for face in polygons:
-        face.material_index = list(materials).index(color)
-        face.smooth = smooth
-    edges = set(e for p in polygons for e in p.edges)
-    if bevel:
-        # The operator's default profile is concave. A circular section makes
-        # upholstery roll over at the edges and gives trim a broad highlight.
-        result = bmesh.ops.bevel(bm, geom=list(edges)+vertices, offset=bevel, profile=.5,
-                                 segments=cuts, affect='EDGES', clamp_overlap=True, material=list(materials).index(color))
-        polygons += result['faces']
-    for face in polygons:
-        if face.is_valid:
-            face.material_index = list(materials).index(color)
-            face.smooth = smooth
-
-
-def box(x, y, z, w, d, h, color, bevel=0, cuts=1, roll=0, tilt=0, soft=False):
-    rot = Matrix.Rotation(math.radians(roll), 3, 'Y') @ Matrix.Rotation(math.radians(tilt), 3, 'X')
-    points = [Vector((x,y,z))+rot @ Vector((a*w/2,b*d/2,c*h/2))
-              for c in (-1,1) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]]
-    shape(points, [(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],
-          color, bevel, cuts, soft)
-
-
-def frame(width, bottom, top, clip, y, depth, band, color):
-    # A continuous, clipped pressure ring with a clear opening.
-    def ring(inset, v):
-        w, a, b, c = width/2-inset, bottom+inset, top-inset, clip-inset*.58
-        return [(-w+c,v,a),(w-c,v,a),(w,v,a+c),(w,v,b-c),
-                (w-c,v,b),(-w+c,v,b),(-w,v,b-c),(-w,v,a+c)]
-    points = [p for u,v in [(0,y),(0,y+depth),(band,y+depth),(band,y)] for p in ring(u,v)]
-    faces = []
-    for j in range(4):
-        for i in range(8):
-            a, b, k = j*8, (j+1)%4*8, (i+1)%8
-            faces.append((a+i,a+k,b+k,b+i))
-    shape(points, faces, color)
-
-
-def save(key, description, preview):
-    bm.normal_update()
-    # Distances in metres to opposite sides of each untriangulated panel.
-    # The shader can wear the perimeter without outlining internal diagonals.
-    near = bm.loops.layers.uv.new('Panel')
-    far = bm.loops.layers.uv.new('Opposite')
-    for face in bm.faces:
-        tangent = max(face.edges, key=lambda edge: edge.calc_length())
-        u = (tangent.verts[0].co - tangent.verts[1].co).normalized()
-        v = face.normal.cross(u).normalized()
-        coords = [(loop.vert.co.dot(u), loop.vert.co.dot(v)) for loop in face.loops]
-        xs, ys = zip(*coords)
-        for loop, (x, y) in zip(face.loops, coords):
-            loop[near].uv = x-min(xs), y-min(ys)
-            loop[far].uv = max(xs)-x, max(ys)-y
-    bmesh.ops.triangulate(bm, faces=list(bm.faces))
-    mesh = bpy.data.meshes.new(key)
-    bm.to_mesh(mesh)
-    bm.clear()
-    for mat in materials.values():
-        mesh.materials.append(mat)
-    bpy.ops.object.select_all(action='DESELECT')
-    obj = bpy.data.objects.new(key, mesh)
-    bpy.context.collection.objects.link(obj)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    bpy.ops.object.material_slot_remove_unused()
-    path = 'structs/lounge_' + key + '.glb'
-    bpy.ops.export_scene.gltf(filepath=str(art/path), export_format='GLB',
-                              use_selection=True, export_yup=True, export_animations=False)
-    rows.append(dict(id='struct.lounge.'+key, file=path, tris=len(mesh.polygons),
-                     license='CC0', source='tools/bpy/arrivals.py', description=description,
-                     author='Space Adventure', pbr=True))
-    models.append((obj, preview))
-    print('LOUNGE', key, len(mesh.polygons))
-
+save = partial(export, 'lounge')
 
 # One metre upholstered suspension seat. Narrow seam around each pad.
 box(0,0,.16,.988,.78,.29,ink,.036)
@@ -324,13 +210,4 @@ for i in range(5):
     box(.19-i*.095,.755,.04,.047,.014,.14,ink,roll=-18)
 save('motor','Decommissioned induction motor with radial cooling fins and sling collars.',(0,4,1.5))
 
-# Preserve unrelated records and keep the kit refresh idempotent.
-manifest = art/'manifest.json'
-doc = json.loads(manifest.read_text(encoding='utf8'))
-doc['assets'] = [r for r in doc['assets'] if r['id'] not in {row['id'] for row in rows}] + rows
-manifest.write_text(json.dumps(doc, ensure_ascii=False, indent=2)+'\n', encoding='utf8')
-for model, pos in models:
-    model.location = pos
-if '--' in sys.argv:
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(Path(sys.argv[sys.argv.index('--')+1]).resolve()))
+finish_kit()

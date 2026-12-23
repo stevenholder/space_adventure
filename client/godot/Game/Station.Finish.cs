@@ -125,6 +125,28 @@ public partial class Station
                 shade = max(shade,shadow_box(p,vec2(14.,23.),vec2(2.67,.55)));
                 shade = max(shade,shadow_box(p,vec2(10.,12.),vec2(10.,.23)) *
                                          smoothstep(1.1,1.65,abs(p.x-8.)));
+                if (p.y > 12. && p.x > 20.) {
+                    shade = max(shade,shadow_box(p,vec2(26.,23.),vec2(2.67,.55)));
+                    shade = max(shade,shadow_box(p,vec2(35.,23.),vec2(2.67,.55)));
+                    shade = max(shade,shadow_box(p,vec2(27.46,14.16),vec2(1.23,.51)));
+                    shade = max(shade,shadow_box(vec2(p.x,abs(p.y-18.)),vec2(38.54,1.62),vec2(.37)));
+                    shade = max(shade,shadow_box(p,vec2(32.42,21.91),vec2(.32,.21)));
+                    shade = max(shade,shadow_box(p,vec2(31.54,13.35),vec2(.32,.21)));
+                } else if (p.y < 12. && p.x >= 26.) {
+                    shade = max(shade,shadow_box(p,vec2(32.,-1.75),vec2(5.84,.4)));
+                    shade = max(shade,shadow_box(p,vec2(39.,6.),vec2(.69,3.2)));
+                    if (p.y < 0.) shade = max(shade,smoothstep(4.94,5.75,abs(p.x-32.)));
+                } else if (p.y < 12. && p.x >= 14.) {
+                    shade = max(shade,shadow_box(p,vec2(20.,3.8),vec2(2.63,.8)));
+                    shade = max(shade,shadow_box(p,vec2(20.,11.16),vec2(4.55,.57)));
+                } else if (p.y < 12.) {
+                    shade = max(shade,shadow_box(p,vec2(8.,3.8),vec2(2.47,.95)));
+                    shade = max(shade,shadow_box(p,vec2(1.2,6.27),vec2(.53,1.39)));
+                    shade = max(shade,shadow_box(p,vec2(3.4,10.91),vec2(1.39,.53)));
+                    shade = max(shade,shadow_box(p,vec2(12.2,10.),vec2(1.2,.54)));
+                    shade = max(shade,shadow_box(p,vec2(2.24,3.31),vec2(.42)));
+                    shade = max(shade,shadow_box(vec2(abs(p.x-7.),p.y),vec2(5.,1.06),vec2(1.5,.6)));
+                }
                 contact = 1.-.44*shade;
                 float path = 1.-smoothstep(.18,1.45,abs(p.x-8.));
                 shine = .395-.09*path;

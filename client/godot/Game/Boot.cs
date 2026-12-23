@@ -1135,7 +1135,10 @@ namespace SpaceAdventure.Game
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
                 if (DisplayServer.GetName() != "headless") OpenGameWindow();
-                AddChild(new Station { Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
+                AddChild(new Station {
+                    StartAtGate = Flag("-skipGate"), StartInShuttle = Flag("-shuttle"), StartInRange = Flag("-range"),
+                    StartInFabrication = Flag("-fabrication"), StartInSalvage = Flag("-salvage"),
+                    Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
                 return;
             }
 

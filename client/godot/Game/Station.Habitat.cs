@@ -15,10 +15,12 @@ public partial class Station
         => shell.AddChild(new CollisionShape3D { Position = new(x,y,z),
             Shape = new BoxShape3D { Size = new(w,h,d) } });
 
-    private void Sign(string text,float x,float y,float z,float yaw,float scale,Color tint)
+    private Label3D Sign(string text,float x,float y,float z,float yaw,float scale,Color tint)
     {
-        AddChild(new Label3D { Text = text, Position = new(x,y,z), RotationDegrees = new(0,yaw,0),
-            FontSize = 96, PixelSize = scale / 96, Modulate = tint, OutlineSize = 0 });
+        var label = new Label3D { Text = text, Position = new(x,y,z), RotationDegrees = new(0,yaw,0),
+            FontSize = 96, PixelSize = scale / 96, Modulate = tint, OutlineSize = 0 };
+        AddChild(label);
+        return label;
     }
 
     private void Wall(float x,float z,float length,bool vertical = false,bool glass = false)
@@ -70,31 +72,6 @@ public partial class Station
         }
     }
 
-    // A 3 m opening. The jambs sit outside its clear width.
-    private void Door(float x,float z,bool vertical,string minus,string plus,Color trim)
-    {
-        void Bar(float u,float y,float w,float h,float t,Color c)
-        {
-            if (vertical) Part(x,y,z+u,t,h,w,c);
-            else Part(x+u,y,z,w,h,t,c);
-        }
-        foreach (int side in new[]{-1,1})
-        {
-            Bar(side*1.72f,1.7f,.44f,3.4f,.58f,Black);
-            Bar(side*1.6f,1.7f,.16f,3.4f,.64f,trim);
-            Bar(side*1.8f,1.6f,.06f,1.3f,.65f,Light);
-            Bar(side*1.75f,.33f,.53f,.66f,.73f,Steel);
-            if (!vertical) Part(x+side*1.36f,3.13f,z,.71f,.2f,.6f,trim,-side*45);
-            Bar(side*1.72f,2.7f,.44f,.11f,.7f,Steel);
-            Bar(side*1.72f,.78f,.44f,.12f,.7f,Black);
-            Sign(side<0 ? minus : plus,x+(vertical ? side*.36f : 0),3.81f,z+(vertical ? 0 : side*.36f),
-                vertical ? 90*side : side==1 ? 0 : 180, .384f,Light);
-        }
-        Bar(0,4.14f,3.95f,1.72f,.55f,Black);
-        Bar(0,3.32f,3.85f,.16f,.65f,trim);
-        Bar(0,4.25f,3.6f,.055f,.59f,trim);
-    }
-
     private void Deck(float x,float z,int w,int d)
     {
         Part(x,-.12f,z,w,.2f,d,Black);
@@ -103,10 +80,10 @@ public partial class Station
         for (int j=1;j<d;j+=2)
         {
             float u=x-w/2+i, v=z-d/2+j;
-            if (u < 20 && v > 12) Place("deck", u, -.002f, v);
-            else Part(u,-.04f,v,1.982f,.08f,1.982f,(i+j)%6==0 ? new("556778") : new("596c7c"));
+            Place("deck", u, -.002f, v);
+
             Part(u,4.99f,v,1.96f,.06f,1.96f,Navy);
-            if (i%4==1 && j%4==1)
+            if (v > 0 && i%4==1 && j%4==1)
             {
                 Part(u,4.9f,v,1.85f,.14f,.42f,Black);
                 Part(u,4.82f,v,1.62f,.04f,.21f,Light,glow:true);
@@ -120,30 +97,22 @@ public partial class Station
         Deck(20,12,40,24);
         Deck(32,-9,12,18);
         Wall(13,0,26); Wall(39,0,2);
-        Wall(0,6,12,true);
-        Wall(40,8.25f,16.5f,true); Wall(40,21.75f,4.5f,true);
+        Wall(0,2,4,true);
+        Wall(40,6,12,true);
+        Wall(40,16.25f,.5f,true); Wall(40,19.75f,.5f,true);
         Wall(2,24,4); Wall(20,24,8);
-        Wall(30,24,12,glass:true); Wall(38,24,4);
+        // The observation windows and collision are installed with the lounge glass.
         foreach (int x in new[]{14,26})
         {
             Wall(x,2.25f,4.5f,true); Wall(x,9.75f,4.5f,true);
         }
         Wall(3.25f,12,6.5f); Wall(22,12,25); Wall(39.25f,12,1.5f);
         Wall(20,14.25f,4.5f,true); Wall(20,21.75f,4.5f,true);
-        Door(14,6,true,"03   FABRICATION","02   SALVAGE",Orange);
-        Door(26,6,true,"04   RANGE","03   FABRICATION",Orange);
-        Door(36,12,false,"05   SHUTTLE","04   RANGE",Orange);
-        Door(20,18,true,"SKIP   /   DOCK","01   ARRIVALS",Teal);
-        Door(40,18,true,"BOARD","05   SHUTTLE",Teal);
-        skip = new StaticBody3D { Position = new(20,1.62f,18) };
-        AddChild(skip);
-        var size = new Vector3(.28f,3.3f,3);
-        skip.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
-        skip.AddChild(new MeshInstance3D { Mesh = new Godot.BoxMesh { Size = size },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = Navy } });
+
+        SkipGate();
         Deck(42,18,4,4);
         Wall(42,16,4); Wall(42,20,4); Wall(44,18,4,true);
-        Sign("COLONY   /   01",43.8f,2.1f,18,-90,.32f,Navy);
+
 
         // Twin orange stripe, broken cyan direct route.
         foreach (float offset in new[]{-.105f,.105f})

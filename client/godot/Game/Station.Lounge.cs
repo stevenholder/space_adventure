@@ -5,16 +5,24 @@ namespace SpaceAdventure.Game;
 
 public partial class Station
 {
-    // Authoring coordinates and dimensions live in art/tools/bpy/arrivals.py.
+    // Authoring coordinates and dimensions live in the station kit generators under art/tools/bpy/.
     // Keep the GLBs outside res:// and the review collision independent of detail.
     private readonly Dictionary<string, Node3D> modules = new();
 
     private bool LoadLounge()
     {
         var registry = new AssetRegistry(null);
-        foreach (string part in new[] { "window", "seat", "arm", "rib", "planter", "foliage", "portal", "liner", "deck", "motor" })
+        string[] lounge = { "window", "seat", "arm", "rib", "planter", "foliage", "portal", "liner", "deck", "motor" };
+        string[] salvage = { "column", "rail", "winch", "tray", "case", "bench", "tools", "rack", "manifold", "spool" };
+        string[] fabrication = { "cabinet", "bridge", "carriage", "recipe", "clamp", "pegboard", "bins", "rotor", "locker", "harness" };
+        string[] range = { "bullseye", "carrier", "track", "baffle", "trap", "shelf", "guard", "lintel", "dispenser", "pack" };
+        string[] shuttle = { "fuselage", "livery", "nacelle", "pylon", "collar", "hatch", "reader", "board", "suitcase", "trolley", "tunnel" };
+        foreach (var (group, parts) in new[] {
+            ("lounge", lounge), ("salvage", salvage), ("fabrication", fabrication), ("range", range),
+            ("shuttle", shuttle), ("gate", new[] { "leaf", "pad" }) })
+        foreach (string part in parts)
         {
-            string id = "struct.lounge." + part;
+            string id = $"struct.{group}.{part}";
             registry.Attach(id, this, node => modules.Add(part, node));
             if (!modules.ContainsKey(part))
             {
@@ -27,7 +35,7 @@ public partial class Station
         return true;
     }
 
-    private void Place(string part, float x, float y, float z, float angle = 0)
+    private Node3D Place(string part, float x, float y, float z, float angle = 0)
     {
         var source = modules[part];
         // Reuse the first instance and share the imported mesh/material resources.
@@ -40,12 +48,13 @@ public partial class Station
         else source.SetMeta("placed", true);
         node.Position = new(x, y, z);
         node.RotationDegrees = new(0, angle, 0);
+        return node;
     }
 
     private void Lounge()
     {
         // Panoramic port bay and the forward observation window.
-        Block(0, 2.5f, 18, .88f, 5, 12);
+        Block(0, 2.5f, 14, .88f, 5, 20);
         Block(10, 2.5f, 24, 12, 5, .88f);
         var glass = new QuadMesh {
             Size = new(3.61f, 4.02f),
@@ -55,6 +64,23 @@ public partial class Station
             Mesh = glass, Position = position, RotationDegrees = new(0, yaw, 0),
             Layers = 2, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
+        Block(32, 2.5f, 24, 16, 5, .88f);
+        foreach (int x in new[] { 26, 30, 34, 38 })
+        {
+            Place("window", x, 0, 24, 180);
+            Pane(new(x, 2.64f, 23.81f), 180);
+        }
+        foreach (int z in new[] { 14, 22 })
+        {
+            Place("window", 40, 0, z, -90);
+            Pane(new(39.81f, 2.64f, z), -90);
+            Block(40, 2.5f, z, .88f, 5, 4);
+        }
+        foreach (int z in new[] { 6, 10 })
+        {
+            Place("window", 0, 0, z, 90);
+            Pane(new(.19f, 2.64f, z), 90);
+        }
         for (int i = 0; i < 3; i++)
         {
             Place("window", 0, 0, 14 + i * 4, 90);

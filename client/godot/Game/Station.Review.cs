@@ -28,9 +28,28 @@ public partial class Station
             if (walker.Position.DistanceTo(Route[leg]) >= diff.Length()) Fail($"blocked on leg {leg}");
             return;
         }
-        if (leg == 3 && (!walker.TestMove(walker.GlobalTransform, Vector3.Forward*4) || rangeSeconds >= 60))
+        if (leg == 0 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*.68f) ||
+                         !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2)))
+        {
+            Fail("salvage tray clearance or barrier");
+            return;
+        }
+        if (leg == 1 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*.79f) ||
+                         !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2)))
+        {
+            Fail("fabrication bench clearance or barrier");
+            return;
+        }
+        if (leg == 3 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*1.3f) ||
+                         !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2) || rangeSeconds >= 60))
         {
             Fail("range barrier or timing");
+            return;
+        }
+        if (leg == 6 && (walker.TestMove(walker.GlobalTransform, Vector3.Right*.65f) ||
+                         !walker.TestMove(walker.GlobalTransform, Vector3.Right*1.1f)))
+        {
+            Fail("shuttle transfer clearance or pressure hatch");
             return;
         }
         if (++leg < Route.Length) return;
@@ -38,12 +57,40 @@ public partial class Station
         {
             GD.Print($"Station bench to range: {rangeSeconds:F2} s at {Speed} m/s");
             ResetWalk();
-            Bypass(true);
+            walker.Position = new(18, 0, 18);
+            GateKey(Key.Enter);
+            GateKey(Key.E);
+            GateKey(Key.Escape);
+            GateKey(Key.Enter);
+            if (bypass || confirm || skip.CollisionLayer == 0)
+            {
+                Fail("skip without confirmation or after cancel");
+                return;
+            }
+            GateKey(Key.E);
+            GateKey(Key.Enter);
+            if (!bypass || skip.CollisionLayer == 0)
+            {
+                Fail("skip confirmation or premature unlock");
+                return;
+            }
+            walker.Position = new(8, 0, 18);
             direct = true;
             leg = 5;
             return;
         }
-        GD.Print("STATION PASS: training, firing barrier, closed gate and direct dock route");
+        if (gateTravel != 1 || gatePads[0].Text != "✓")
+        {
+            Fail("gate did not finish opening");
+            return;
+        }
+        ResetWalk();
+        if (gateTravel != 0 || gatePads[0].Text != "E" || skip.CollisionLayer == 0)
+        {
+            Fail("gate reset");
+            return;
+        }
+        GD.Print("STATION PASS: training, firing barrier, gate cancel, confirmation, direct dock route and reset");
         GetTree().Quit();
         SetPhysicsProcess(false);
     }
@@ -57,11 +104,22 @@ public partial class Station
 
     private static readonly (string Name, float X, float Z, float Yaw, float Pitch)[] Shots = {
         ("01-arrivals",8,18,38,0), ("02-salvage",8,11,0,4),
-        ("03-fabrication",16,8,-60,0), ("04-range",32,.5f,0,0),
+        ("03-fabrication",16,8.45f,-59,6), ("04-range",32,.5f,0,0),
         ("05-dock",36,8,180,0), ("06-observation",8,17,125,0),
         ("07-departures",34,15,139,0), ("08-airlock",34,18,-90,0),
-        ("09-skip",15,18,-90,0), ("10-seat",3.2f,16.7f,86,-21),
-        ("11-threshold",6.5f,15.6f,-21,-18)
+        ("09-skip",15,18,-90,5), ("10-seat",3.2f,16.7f,86,-21),
+        ("11-threshold",6.5f,15.6f,-21,-18),
+        ("12-workcell",4.3f,9.3f,-32,0), ("13-tools",4.2f,6.5f,88,-6),
+        ("14-sort",8,6.2f,35,-3), ("15-exit",9,6.6f,-94,0),
+        ("16-printer",19,8.5f,-12,6), ("17-recipe",20.6f,6.04f,-4,5),
+        ("18-stores",20,6,180,0), ("19-range",21.8f,6.5f,-81,0),
+        ("20-approach",32,5.1f,0,5), ("21-line",29.1f,2.8f,-26,3),
+        ("22-supply",35.1f,5.6f,-95,8), ("23-shuttle",34.8f,4,187,0),
+        ("24-boarding",33,16,-107,4), ("25-departures",28,18,6,3),
+        ("26-transfer",39.75f,18,-90,5), ("27-world",30,18,158,1),
+        ("28-ship",37.8f,21.3f,-119,7), ("29-arrival",36,13.4f,-168,1),
+        ("30-reverse",24,18,90,5), ("31-reader",17.32f,19.3f,-76,0),
+        ("32-open",15,18,-90,5)
     };
     private int frame;
     private int warmup = 18; // Let the one-shot reflection probe finish before the first capture.
@@ -70,6 +128,7 @@ public partial class Station
         if (Capture == null || Check) return;
         if (warmup-- > 0) return;
         var shot = Shots[frame / 6];
+        if (shot.Name == "32-open" && gateTravel == 0) SetGateTravel(1);
         walker.Position = new(shot.X,0,shot.Z);
         walker.RotationDegrees = new(0,shot.Yaw,0);
         eye.RotationDegrees = new(shot.Pitch,0,0);
