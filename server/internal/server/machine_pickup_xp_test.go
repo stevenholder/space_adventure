@@ -574,44 +574,35 @@ func TestMachineKeepsDebtWhenToucherIsLeaving(t *testing.T) {
 	}
 }
 
-// Review R3: connections of one guest overlap (a reconnect before the old
-// socket dies; an account's character has one seat, so cannot). Whichever
-// saves last, the settled XP is in the row.
-func TestPickUpWithOverlappingSessions(t *testing.T) {
-	for _, last := range []string{"old", "new"} {
-		t.Run(last+" session saves last", func(t *testing.T) {
-			ctx := context.Background()
-			st := openTestStore(t)
-			kade, _, _ := structureRows(t, st)
-			const ana = "tok-guest"
-			if err := st.PutPlayer(ctx, &store.Player{Token: ana, Name: "Ana"}); err != nil {
-				t.Fatal(err)
-			}
-			w := newStillWorld(t, st)
-			w.s.SetGuests(true)
-			owner := w.join(t, kade)
-			a, b := w.join(t, ana), w.join(t, ana)
-			w.machine(kade, map[string]int64{ana: 7})
-			w.pickUp(t, owner, smelterKey)
-			w.settled(t)
-			if last == "old" {
-				a, b = b, a
-			}
-			a.ident.save(ctx)
-			wantRow(t, st, "one autosaved", ana, 7)
-			b.ident.save(ctx)
-			wantRow(t, st, "both autosaved", ana, 7)
-			a.teardown()
-			wantRow(t, st, "one left", ana, 7)
-			c := w.join(t, ana) // a reconnect while the other is still up
-			b.teardown()
-			wantRow(t, st, "both left", ana, 7)
-			c.ident.save(ctx)
-			wantRow(t, st, "the reconnect autosaved", ana, 7)
-			w.s.CloseAll()
-			wantRow(t, st, "closed", ana, 7)
-		})
+// Review R3, after #217: a token has one seat, guest or account, so two
+// sessions of one player can no longer overlap (a second hello is closed
+// 4001; TestJoin_OneSeatPerToken). What is left of the case is the
+// sequence: the settled XP is in the row through the session's saves, its
+// leaving, and a reconnect's saves.
+func TestPickUpAcrossAReconnect(t *testing.T) {
+	ctx := context.Background()
+	st := openTestStore(t)
+	kade, _, _ := structureRows(t, st)
+	const ana = "tok-guest"
+	if err := st.PutPlayer(ctx, &store.Player{Token: ana, Name: "Ana"}); err != nil {
+		t.Fatal(err)
 	}
+	w := newStillWorld(t, st)
+	w.s.SetGuests(true)
+	owner := w.join(t, kade)
+	a := w.join(t, ana)
+	w.machine(kade, map[string]int64{ana: 7})
+	w.pickUp(t, owner, smelterKey)
+	w.settled(t)
+	a.ident.save(ctx)
+	wantRow(t, st, "autosaved", ana, 7)
+	a.teardown()
+	wantRow(t, st, "left", ana, 7)
+	c := w.join(t, ana) // the reconnect, once the old session has gone
+	c.ident.save(ctx)
+	wantRow(t, st, "the reconnect autosaved", ana, 7)
+	w.s.CloseAll()
+	wantRow(t, st, "closed", ana, 7)
 }
 
 // Review R3: a session that is not in the world but has a save still to come

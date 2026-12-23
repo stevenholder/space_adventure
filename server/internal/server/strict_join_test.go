@@ -84,15 +84,22 @@ func hello(t *testing.T, url, token, name string) *wsClient {
 // wantRefused reads until the close and demands 1008 with nothing before it.
 func wantRefused(t *testing.T, ws *wsClient) {
 	t.Helper()
+	wantRefusedCode(t, ws, websocket.ClosePolicyViolation)
+}
+
+// wantRefusedCode reads until the close and demands code with nothing
+// before it.
+func wantRefusedCode(t *testing.T, ws *wsClient, code int) {
+	t.Helper()
 	ws.conn.SetReadDeadline(time.Now().Add(testTimeout))
 	_, data, err := ws.conn.ReadMessage()
 	if err == nil {
 		typ, _, _ := protocol.DecodeServerFrame(data)
-		t.Fatalf("got frame %04x, want a 1008 close before any spawn/hello_ack", typ)
+		t.Fatalf("got frame %04x, want a %d close before any spawn/hello_ack", typ, code)
 	}
 	var ce *websocket.CloseError
-	if !errors.As(err, &ce) || ce.Code != websocket.ClosePolicyViolation {
-		t.Fatalf("read err = %v, want close 1008", err)
+	if !errors.As(err, &ce) || ce.Code != code {
+		t.Fatalf("read err = %v, want close %d", err, code)
 	}
 }
 
@@ -100,12 +107,18 @@ func wantRefused(t *testing.T, ws *wsClient) {
 // close, and demands it be 1008.
 func wantClosed(t *testing.T, ws *wsClient) {
 	t.Helper()
+	wantClosedCode(t, ws, websocket.ClosePolicyViolation)
+}
+
+// wantClosedCode is wantClosed for any close code.
+func wantClosedCode(t *testing.T, ws *wsClient, code int) {
+	t.Helper()
 	ws.conn.SetReadDeadline(time.Now().Add(testTimeout))
 	for {
 		if _, _, err := ws.conn.ReadMessage(); err != nil {
 			var ce *websocket.CloseError
-			if !errors.As(err, &ce) || ce.Code != websocket.ClosePolicyViolation {
-				t.Fatalf("read err = %v, want close 1008", err)
+			if !errors.As(err, &ce) || ce.Code != code {
+				t.Fatalf("read err = %v, want close %d", err, code)
 			}
 			return
 		}
@@ -172,4 +185,51 @@ func TestStrictJoin_NoStoreSeatsAnyone(t *testing.T) {
 	if name := wantSeated(t, hello(t, url, "made-up-token", "Bare")); name != "Bare" {
 		t.Errorf("storeless join seated as %q, want Bare", name)
 	}
+}
+
+// TestJoin_OneSeatPerToken: every token is seated at most once (#210,
+// #217) — an account character on a strict server and a guest token on a
+// guests server alike. The second hello is closed 4001 before any frame
+// (#216); the first keeps the seat; once it leaves the token is free again.
+// An empty token names nobody and is never seated.
+func TestJoin_OneSeatPerToken(t *testing.T) {
+	st := openTestStore(t)
+	owned, guest := putRows(t, st)
+	for _, tc := range []struct {
+		name   string
+		guests bool
+		token  string
+	}{
+		{"account character", false, owned},
+		{"account character, guests on", true, owned},
+		{"guest row", true, guest},
+		{"new guest token", true, "fresh-guest-token"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, url := newStrictWorld(t, st, tc.guests)
+			first := hello(t, url, tc.token, "First")
+			wantSeated(t, first)
+			wantRefusedCode(t, hello(t, url, tc.token, "Second"), protocol.CloseAlreadyPlaying)
+			w.mu.Lock()
+			holder := w.seats[tc.token]
+			w.mu.Unlock()
+			if holder == nil || w.OnlineCount() != 1 {
+				t.Fatalf("after the refusal: seat holder %v, online %d; want the first, 1", holder != nil, w.OnlineCount())
+			}
+			first.conn.Close()
+			waitRelease(t, w, tc.token)
+			wantSeated(t, hello(t, url, tc.token, "Third"))
+		})
+	}
+	t.Run("empty token is never seated", func(t *testing.T) {
+		w, url := newStrictWorld(t, st, true)
+		wantSeated(t, hello(t, url, "", "A"))
+		wantSeated(t, hello(t, url, "", "B"))
+		w.mu.Lock()
+		n := len(w.seats)
+		w.mu.Unlock()
+		if n != 0 {
+			t.Fatalf("%d seats for anonymous sessions, want 0", n)
+		}
+	})
 }

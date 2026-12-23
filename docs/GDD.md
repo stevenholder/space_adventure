@@ -1645,6 +1645,13 @@ with a **body** beside the name. Up to five per account. The row's token
 is the character's credential on the wire — `hello` carries it unchanged
 — and the server seats a token only when it owns such a row; any other
 hello is closed `1008` (policy violation) before a spawn. A character
+is in the world at most once: a hello for a character that is already
+seated is closed `4001` (already playing, #216; it was `1008` until then)
+before any frame, and the first connection keeps the seat (#190; kept
+2026-12-23, #210; `test/t52-one-entity.mjs`). The rule covers every token,
+a guest's under `SA_GUESTS=1` too (#217); only a hello with no token is
+never seated. A dead socket holds the seat until the 10 s silence rule
+drops it. A character
 token's `hello.name` is ignored: the character's name and body are the
 row's, not the client's. Phase 7's "one player per account" rule is gone
 with its link codes; the player each account already has is its first
@@ -1711,11 +1718,22 @@ Rules:
   character yet to name); the character's name is the nametag.
 - Rig runs (`-token`, `-play`, the `Rigged` set) skip the screen and
   connect as today (`-uiSelectPlay` goes through it) — the server they talk to seats them (storeless or `SA_GUESTS=1`).
-  `-uiChars <select|create|empty|loading|failed>` photographs it with
-  fake rows.
+  `-uiChars <select|create|edit|delete|empty|loading|failed|playing>`
+  photographs it with fake rows (`playing`: Tam selected, the 4001 line).
 - A `1008` close before the first snapshot (the character was deleted
-  under you — only the site's account delete can, today) returns to the
-  character select, reloaded.
+  under you by the site's account delete) returns to the character select,
+  reloaded.
+- A `4001` close at join (the character is already playing on another
+  connection — after a crash, for up to 10 s) returns to the select too,
+  reloaded with that character selected and one line above PLAY:
+  `THIS CHARACTER IS ALREADY PLAYING · try again in a few seconds`. The
+  player presses PLAY again; nothing retries by itself. A `4001` once the
+  session was in (a snapshot arrived, or the private station is up) is our
+  own dropped socket still holding the seat: the connection's normal
+  reconnect loop keeps going (a refused attempt retries after 0.5 s,
+  inside the join-rate gate; `RECONNECTING … (server closed: 4001 already
+  playing)` on the banner) and lands when the server
+  drops the old socket. That loop has no give-up, as before.
 
 #### Account column in the launcher
 

@@ -41,6 +41,15 @@ namespace SpaceAdventure.Net
         public const ushort Colliders = 0x0012;
     }
 
+    /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>
+    public static class CloseCode
+    {
+        /// <summary>Policy violation: this token may not play here (no character, deleted, kicked).</summary>
+        public const int Refused = 1008;
+        /// <summary>#216: the token is already seated on another connection; the first keeps it.</summary>
+        public const int AlreadyPlaying = 4001;
+    }
+
     /// <summary>entity_type values (PROTOCOL.md constants).</summary>
     public static class EntityType
     {

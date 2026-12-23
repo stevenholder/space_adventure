@@ -90,6 +90,7 @@ const TESTS = [
   { name: 't49', file: 't49-pvp-soft-death.mjs', mode: 'self', min: 8 },
   { name: 't50', file: 't50-production.mjs', mode: 'self', min: 25 },
   { name: 't51', file: 't51-attachments.mjs', mode: 'self', min: 12 },
+  { name: 't52', file: 't52-one-entity.mjs', mode: 'self', min: 3 },
 ]
 
 // ---- arguments ---------------------------------------------------------
@@ -183,7 +184,7 @@ async function runOne (t, lane) {
     ...process.env,
     SA_PORT: String(P), SA_SERVER_URL: `ws://127.0.0.1:${P}/ws`, SA_SITE_URL: `http://127.0.0.1:${P}`,
     SA_PROXY_PORT: String(P + 1), SA_TARGET_HOST: '127.0.0.1', SA_TARGET_PORT: String(P),
-    T44_PORT: String(P), T45_PORT: String(P), T47_PORT: String(P), T48_PORT: String(P), T49_PORT: String(P), T50_PORT: String(P), T51_PORT: String(P),
+    T44_PORT: String(P), T45_PORT: String(P), T47_PORT: String(P), T48_PORT: String(P), T49_PORT: String(P), T50_PORT: String(P), T51_PORT: String(P), T52_PORT: String(P),
     SA_SERVER_BIN: bin,
     ...(t.env ?? {}),
   }

@@ -30,7 +30,7 @@ them.
 
 ## What's here
 
-- `tNN-*.mjs` harnesses, `t2`–`t51` (t30–t33 and t39 were never written). Each runs
+- `tNN-*.mjs` harnesses, `t2`–`t52` (t30–t33 and t39 were never written). Each runs
   alone as `node test/tNN-*.mjs` against a server (see the table below for
   what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
   them all on fresh servers. The per-criterion map lives in
@@ -123,6 +123,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t49 PvP / soft death | self | `T49_PORT`; `T49_DATABASE_URL` = Postgres | 2.6 min |
 | t50 production | self | `T50_PORT` (n..n+3); `T50_DATABASE_URL` = Postgres; sets its own `SA_TIME_SCALE=0.02`, `SA_CARRY_KG` | 14.5 min |
 | t51 attachments | self | `T51_PORT` (n); `T51_DATABASE_URL` = Postgres; restarts its own server | 5 min |
+| t52 one entity per token | self | `T52_PORT` (n); `T52_DATABASE_URL` = Postgres; restarts its own server twice (the last with `SA_GUESTS=1`, a guest token); asserts close 4001; waits out the 10 s silence rule once | 23 s |
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
 the same as kind's `deploy/manifests/10-server.yaml`.
@@ -146,4 +147,4 @@ character is created:
 Ports for a bare run: `SA_PORT` / `SA_SERVER_URL` pick the server (t6:
 `SA_TARGET_PORT`);
 `SA_PROXY_PORT` moves the latency proxy of t6, t18, t21 and t27; `T44_PORT`,
-`T45_PORT`, `T47_PORT`, `T48_PORT`, `T49_PORT` pin the self-starting ones.
+`T45_PORT`, `T47_PORT`, `T48_PORT`, `T49_PORT`, `T52_PORT` pin the self-starting ones.

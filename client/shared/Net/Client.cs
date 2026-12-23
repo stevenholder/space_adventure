@@ -76,8 +76,13 @@ namespace SpaceAdventure.Net
         public string LastError { get; private set; }
 
         /// <summary>
-        /// The status of the last close frame the server sent (1008 = the
-        /// hello was refused, Phase 16), 0 when none since Connect.
+        /// The status of the last close frame the server sent (<see cref="CloseCode"/>:
+        /// 1008 = the hello was refused, Phase 16; 4001 = the character is
+        /// already playing on another connection, #216), 0 when none since
+        /// Connect. Either way the pump keeps retrying: a 4001 clears by
+        /// itself once the old connection is gone (the 10 s silence rule), so
+        /// a mid-session reconnect simply lands; the caller decides whether to
+        /// stop (Boot.CharacterRefused).
         /// </summary>
         public int LastCloseCode { get; private set; }
 

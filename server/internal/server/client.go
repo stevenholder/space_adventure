@@ -455,7 +455,9 @@ func (c *client) reader() {
 		c.teardown()
 		if c.seatToken != "" {
 			c.srv.mu.Lock()
-			delete(c.srv.seats, c.seatToken)
+			if c.srv.seats[c.seatToken] == c { // only our own seat, never the holder's
+				delete(c.srv.seats, c.seatToken)
+			}
 			c.srv.mu.Unlock()
 		}
 	}()
@@ -682,6 +684,14 @@ func (c *client) teardown() {
 // token owns no character on a strict server (Phase 16).
 func (c *client) refuse() {
 	c.closeCode(websocket.ClosePolicyViolation)
+	c.teardown()
+}
+
+// refuseSeated closes 4001 and tears down: a hello for a token another
+// connection already holds (#216). The reason text is for logs and HUDs.
+func (c *client) refuseSeated() {
+	_ = c.conn.WriteControl(websocket.CloseMessage,
+		websocket.FormatCloseMessage(protocol.CloseAlreadyPlaying, "already playing"), time.Now().Add(time.Second))
 	c.teardown()
 }
 

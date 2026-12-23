@@ -92,7 +92,7 @@ func TestStationTwoPlayers(t *testing.T) {
 	if !reflect.DeepEqual(first, second) || first.Step != "salvage" || world.OnlineCount() != 0 {
 		t.Fatal("public seat or wrong start")
 	}
-	wantClosed(t, hello(t, url, "Alba", "duplicate"))
+	wantClosedCode(t, hello(t, url, "Alba", "duplicate"), protocol.CloseAlreadyPlaying)
 	if stationDo(t, a, "craft").Notice == "" {
 		t.Fatal("craft before salvage")
 	}
@@ -207,7 +207,7 @@ func TestStationTwoPlayers(t *testing.T) {
 	if !v.Replay || v.Step != "salvage" {
 		t.Fatal("replay")
 	}
-	wantClosed(t, hello(t, addr, "Cy", "live"))
+	wantClosedCode(t, hello(t, addr, "Cy", "live"), protocol.CloseAlreadyPlaying)
 	walk(8, 18, 0, -1, replay)
 	stationDo(t, replay, "gather")
 	time.Sleep(2100 * time.Millisecond)
