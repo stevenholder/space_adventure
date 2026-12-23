@@ -1,5 +1,7 @@
 # Roadmap
 
+**#145 front end — defaults chosen, open to review.** The launcher opens on a frontier sunrise and the roster uses the orbital observation deck. Body types remain cosmetic. Keep faction recruitment out of creation and training. Decide how classes interact with skill progression before adding a class picker.
+
 Current integration objective · [Playable starter slice](visual/PLAYABLE_SLICE.md) ([#165](https://github.com/stevenholder/space_adventure/issues/165)). Start with [an unassisted opening run](https://github.com/stevenholder/space_adventure/issues/166). Prove the first upgrade, fight, rover haul and working base before scaling up art. This samples existing systems across phases 29–33 and leaves Phase 34 and later planning in place.
 
 **Orbital scenes #191 — defaults chosen, open to review.**

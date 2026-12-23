@@ -4505,3 +4505,11 @@ throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
 
 Test code only; no server behaviour changes. Not done: adding `make test-pg`
 to CI, which is how this went unnoticed.
+
+## #145 — Sunward Divide launcher and character screens
+
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors.
+- `SpaceAdventure.exe --selftest` and Godot 4.7.2 `--headless --path client/godot -- -selftest` both reported OVERALL PASS. The headless renderer reported resource leaks on exit. The graphical runs logged no errors.
+- Launcher `--shot` captured sign-in, signed-in, busy, failure, checking, updating, restarting, offline and development states.
+- Godot `-uiChars` captured select, create, empty, edit, delete confirmation, loading and failed with sample data at 720p. Rechecked selection and failure at 1080p.
+- Opened the launcher against the local station server using a development helper for Play. Packaged sign-in through deployment remains unverified.
