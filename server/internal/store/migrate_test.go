@@ -40,8 +40,8 @@ func TestMigrate_SQLite(t *testing.T) {
 	if err := row.Scan(&count); err != nil {
 		t.Fatalf("counting schema_version: %v", err)
 	}
-	if count != 10 {
-		t.Fatalf("schema_version row count = %d, want 10 (001..010)", count)
+	if count != 11 {
+		t.Fatalf("schema_version row count = %d, want 11 (001..011)", count)
 	}
 }
 
@@ -59,11 +59,8 @@ func TestMigrate_Postgres(t *testing.T) {
 
 	ctx := context.Background()
 
-	t.Cleanup(func() {
-		s.DB.ExecContext(ctx, `DROP TABLE IF EXISTS player`)
-		s.DB.ExecContext(ctx, `DROP TABLE IF EXISTS structure`)
-		s.DB.ExecContext(ctx, `DROP TABLE IF EXISTS schema_version`)
-	})
+	ResetPostgres(s)
+	t.Cleanup(func() { ResetPostgres(s) })
 
 	if err := s.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate (1st call): %v", err)
@@ -85,8 +82,8 @@ func TestMigrate_Postgres(t *testing.T) {
 	if err := row.Scan(&count); err != nil {
 		t.Fatalf("counting schema_version: %v", err)
 	}
-	if count != 10 {
-		t.Fatalf("schema_version row count = %d, want 10 (001..010)", count)
+	if count != 11 {
+		t.Fatalf("schema_version row count = %d, want 11 (001..011)", count)
 	}
 }
 

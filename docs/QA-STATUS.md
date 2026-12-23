@@ -4434,6 +4434,78 @@ returning to the launcher, and no launcher process left after quitting. The
 released AppImage on a real Linux desktop (#202). A second launcher started
 while the game runs (#201).
 
+### #190 — Private station checkpoint design
+
+Based on merged station revision 1181c5f. Run
+`node --test test/station-checkpoint-model.mjs` (Windows, Node 25.0.0,
+temporary SQLite). Five model checks passed. Two logical sessions reclaimed
+the same motor independently. Cancellation restored one set of inputs.
+A rejected save left the prior revision intact. Restart after completion
+retained one pistol. Death and idle cleanup preserved range progress.
+Replay left the simulated public rows unchanged.
+
+See [the proposed lifecycle and live verification plan](ORBITAL-SESSIONS.md).
+No game server, PostgreSQL, real client pair or production data was used.
+The model does not establish multiplayer isolation in the running game.
+
+### #190 — Connected station on the merged #192 base
+
+Working tree based on 1181c5f. Windows Godot 4.7.2 .NET, Go 1.26.6 on
+Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
+
+- `go test ./...` passed in server/. The initial simulation rule failure
+  identified a direct weapon read, now routed through sim.FoldWeapon.
+- `go test -race ./internal/server -run TestStation -count=1 -v` passed
+  using a fresh STATION_TEST_DATABASE_URL on PostgreSQL. The ordinary suite
+  exercised SQLite. Both characters obtained four components from the same
+  motor. Disconnecting A during fabrication restored the kit once. Both
+  crafted unique pistols (UIDs 1 and 2 in the empty test databases).
+  A new world instance on the same store restored the distinct equipment
+  states. Qualification, disposable replay, live player equality, a public
+  observer, duplicate login refusal, deletion and idle cleanup passed.
+  The SQLite store test also forced an insertion failure and a stale write.
+- Client solution built cleanly. Offline `-station -stationCheck` and
+  `-selftest` passed. Follow the [paired client instructions](ORBITAL-SESSIONS.md)
+  to run `test/station-pair.mjs`. Two headless Godot clients with fresh
+  accounts joined the ordinary loopback Go executable with enrollment on.
+  Both traversed salvage → bench → crafting → equip → range → qualified.
+  Both reconnected at the qualified step. The automation uses movement,
+  server-timed actions and camera rays. It does not grant items.
+- These were automated runs. User input, rendered online UI, unassisted
+  timing, multi-host arbitration and the #194 planet transfer are unverified.
+
+### #191 — Arrival, certification and flight preview
+
+- Base ab3fd73, Godot 4.7.2 .NET on Windows. Client solution build passed
+  with no warnings. Muted 960×540 captures with --audio-driver Dummy
+  and -station -stationCapture showed the planet, qualification and relay.
+  Review found sky and fog intruding on the approach model. Rechecked
+  the final frame with separate chart lighting.
+- --headless -- -station -stationCheck passed. Bench to range took
+  5.02 s at 3.5 m/s. The check dismisses all three scenes, compares
+  transforms and checkpoints, tests duplicate arrival and dock resume,
+  and lets a confirmed skip preview return automatically.
+- node test/station-pair.mjs <Godot-console> 29192 passed on the local
+  #190 server with seed 1337 and SQLite. Both clients qualified and
+  resumed at the dock. No actual shuttle transfer or human timing trial.
+
+## #213 — `make test-pg` green again (2026-12-23)
+
+On main `81a23c8`, `make test-pg` exits 2: every Postgres store test after
+the first fails with `applying migration 011_training.sql: ERROR: relation
+"training" already exists`. Four tests dropped a hand-kept list of tables
+that did not include `training` (added by #190). They now reset the
+throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
+
+| What | Result |
+|---|---|
+| `make test-pg` on main `81a23c8`, before | exit 2, the error above in `TestCountAndListAccountPlayers`, `TestMigrate_Postgres`, `TestKittedWeaponRoundTrip`, `TestPlayerRoundTripPostgres`, `TestStructureRoundTrip` and others |
+| `make test-pg` on this branch | exit 0, `ok space-adventure/server/internal/store` |
+| `gofmt -l .`, `go vet ./internal/store/...`, `go test -count=1 ./internal/store/...` (SQLite) | clean, ok |
+
+Test code only; no server behaviour changes. Not done: adding `make test-pg`
+to CI, which is how this went unnoticed.
+
 ## #201 — one launcher per user (2026-12-23)
 
 Branch `fix/201-single-launcher`. Contract: GDD "Launcher", "One launcher
