@@ -272,6 +272,7 @@ for o in scene.objects:
 scene.camera.location = (0, 5, 1.634)
 aim(scene.camera, (0, 0, 1.634))
 scene.camera.data.ortho_scale = .765
+scene.cycles.samples = 32
 scene.render.resolution_x = 1728
 scene.render.resolution_y = 930
 scene.render.filepath = str(OUT / 'portraits.png')
@@ -293,5 +294,6 @@ for plate in ('swapped', 'bare', 'profile'):
         assert sorted(o['style_id'] for o in styles) == [1, 2]
         for obj in styles:
             assert obj.hide_viewport == obj.hide_render == (obj['style_id'] != body['Hair'])
+    scene.cycles.samples = 32 if plate == "swapped" else 16
     scene.render.filepath = str(OUT / (plate + '.png'))
     bpy.ops.render.render(write_still=True)
