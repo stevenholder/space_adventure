@@ -14,7 +14,10 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
     production-release, main only and no reviewers, #232), and
     `permissions` is exactly the expected map (rehearsal jobs read-only).
   * Only the deploy job references a secret other than GITHUB_TOKEN,
-    except release, which may read RELEASE_TAG_TOKEN and no other.
+    except pack and release, which may read RELEASE_TAG_TOKEN and no
+    other.
+  * pack runs before deploy (deploy needs it, #244) and publishes
+    nothing: only the release job may contain the publish command.
   * Ordered steps: in deploy, the strict resolver re-check and the
     not-superseded check run before the first production write (registry
     login/push, tailnet, kubectl apply); in release, the not-superseded
@@ -59,16 +62,19 @@ REH_IF = "inputs.target == 'rehearsal'"
 # job: (if, needs, environment, permissions)
 EXPECTED = {
     "prepare": (None, set(), None, {"contents": "read", "actions": "read"}),
-    "deploy": (PROD_IF, {"prepare"}, "production",
+    "pack": (PROD_IF, {"prepare"}, "production-release",
+             {"contents": "read", "actions": "read"}),
+    "deploy": (PROD_IF, {"prepare", "pack"}, "production",
                {"contents": "read", "packages": "write", "actions": "read"}),
     "release": (PROD_IF, {"prepare", "deploy"}, "production-release",
-                {"contents": "write", "actions": "read"}),
+                {"contents": "write"}),
     "rehearse": (REH_IF, {"prepare"}, None, {"contents": "read"}),
     "release-rehearsal": (REH_IF, {"prepare", "rehearse"}, None,
                           {"contents": "read", "actions": "read"}),
 }
 # job: the secrets it may name (None = any)
-SECRET_JOBS = {"deploy": None, "release": {"secrets.RELEASE_TAG_TOKEN"}}
+SECRET_JOBS = {"deploy": None, "pack": {"secrets.RELEASE_TAG_TOKEN"},
+               "release": {"secrets.RELEASE_TAG_TOKEN"}}
 
 MARKERS = [
     (re.compile(r"TS_OAUTH_"), "tailnet secret TS_OAUTH_*"),
@@ -173,7 +179,9 @@ def check_deploy(f, doc, errors):
         if SECRET_JOBS.get(name, set()) is not None:
             secrets -= SECRET_JOBS.get(name, set())
             if secrets:
-                err(f"job {name}: references {sorted(secrets)}; only {sorted(SECRET_JOBS)} may read secrets (release: RELEASE_TAG_TOKEN only)")
+                err(f"job {name}: references {sorted(secrets)}; only {sorted(SECRET_JOBS)} may read secrets (pack, release: RELEASE_TAG_TOKEN only)")
+        if name != "release" and PUBLISH.search(text):
+            err(f"job {name}: contains the publish command; only the release job publishes")
         if want_if == PROD_IF and LAX.search(text):
             err(f"job {name}: is a production job but runs the resolver with --rehearsal")
         if want_if == REH_IF:

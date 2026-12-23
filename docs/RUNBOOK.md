@@ -121,6 +121,14 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   job summary: commit, subject, CI run link, server build id, the tag and
   version it will publish, what is **live now** (public `/version`) and the
   **latest published release**. Read it before approving.
+- `pack` (before `deploy`, which needs it; #244): everything about the
+  client that can fail, before the server changes. Checks that
+  `RELEASE_TAG_TOKEN` is accepted (an expired token stops the run here),
+  the not-superseded check, packs the candidate run's exports (by
+  artifact id) with Velopack, writes the notes bounded by the previous
+  `v*` tag reachable from the sha, and keeps the files as the run's
+  artifact `release-<tag>` (3 days). Publishes nothing. The approval
+  prompt for `deploy` appears when this job is done, about two minutes in.
 - `deploy` (**the approval**, environment `production`): before any write,
   re-resolves the candidate strictly and runs
   `tools/release/check-not-superseded.sh` (no release may already carry a
@@ -134,10 +142,9 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   On failure either undoes **only a change this run made** (Roll back,
   "The undo rule").
 - `release` (no approval of its own, environment `production-release`):
-  runs only after `deploy` succeeded. Not-superseded check, pack the candidate run's
-  exports (by artifact id) with Velopack, notes bounded by the previous
-  `v*` tag reachable from the sha, then -- immediately before publishing --
-  the not-superseded check again plus `--live-build`: the public
+  runs only after `deploy` succeeded. Downloads what `pack` kept, then --
+  immediately before publishing -- the not-superseded check plus
+  `--live-build`: the public
   `/version` must still serve this candidate. Then the pre-release, tagged
   on the candidate.
 
@@ -226,11 +233,12 @@ own rollout and smoke, and its own approval.
 | Failed in | State | Do |
 |---|---|---|
 | `prepare` | nothing written | fix the cause (wrong sha, expired artifacts, tag exists) and dispatch again |
+| `pack` (token check, not-superseded, pack, notes) | nothing written; the server is unchanged | fix the cause (renew `RELEASE_TAG_TOKEN`, a failed export download) and "Re-run failed jobs", or dispatch again |
 | `deploy` before apply (re-check, build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs" (push is idempotent: an existing tag skips the build) — or dispatch again |
 | `deploy` rollout / smoke, exit 1 | this run's change undone and verified; no release | investigate; **dispatch again** |
 | `deploy` rollout / smoke, exit 4 | **no undo attempted** (no-op, unreadable, not ours); no release | Roll back, "No undo was attempted"; then dispatch again |
 | `deploy` rollout / smoke, exit 3 | undo attempted, recovery **INCOMPLETE**; no release | Roll back, "Undo did not complete" first |
-| `release` pack / notes | production serves the new build; nothing published | "Re-run failed jobs" if nothing newer was released and the build is still live (the checks verify both); else dispatch again |
+| `release` artifact download | production serves the new build; nothing published | "Re-run failed jobs" within 3 days (the artifact's life) if nothing newer was released and the build is still live (the check verifies both); else dispatch again |
 | `release` not-superseded / live-build check | nothing published | **dispatch again** (the message names what superseded it) |
 | `release` publish, HTTP 403 "Resource not accessible by integration" | nothing published; production serves the new build | the candidate's workflow files differ from `main`'s head and `RELEASE_TAG_TOKEN` is missing or expired ("Protect the production environment"): set it and "Re-run failed jobs", or dispatch the head of `main` |
 | `release` publish | maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |

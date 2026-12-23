@@ -31,7 +31,16 @@
 #              this repo, marked rehearsal_only), refuses a tag collision
 #              unless rerelease is set, and prints candidate vs. what is
 #              live to the job summary. No secrets, no writes.
-# deploy       production only, only from main, environment `production`
+# pack         production only, BEFORE deploy (#244): everything about the
+#              client that can fail runs before the server changes. Checks
+#              that RELEASE_TAG_TOKEN is accepted, check-not-superseded.sh,
+#              packs the candidate run's exports (by artifact id) with
+#              Velopack as 1.0.<this workflow's run number>, writes the
+#              notes (bounded by the previous v* tag), and keeps both as
+#              this run's artifact. Publishes nothing. Environment
+#              `production-release` (main only, no reviewers), for the
+#              token check alone.
+# deploy       production only, only from main, after pack, environment `production`
 #              (THE approval: required reviewers). Before any write: the strict candidate
 #              re-check and check-not-superseded.sh (no release carries a
 #              Velopack version >= this run's). Image tag = the server-
@@ -51,13 +60,11 @@
 #              holds RELEASE_TAG_TOKEN and nothing else: GITHUB_TOKEN may
 #              not create a tag on a commit whose workflow files differ
 #              from main's head (403), which is any candidate main has
-#              moved past and every rollback. The candidate run's exports (by artifact id) packed
-#              by Velopack as 1.0.<this workflow's run number>, then,
-#              immediately before publishing, check-not-superseded.sh again
+#              moved past and every rollback. Downloads what pack kept,
+#              then, immediately before publishing, check-not-superseded.sh
 #              with --live-build (the public /version must still be this
 #              candidate). Published as a GitHub pre-release tagged
-#              vYYYY.MM.DD-<sha7> on the candidate, notes bounded by the
-#              previous v* tag.
+#              vYYYY.MM.DD-<sha7> on the candidate.
 # rehearse +   rehearsal only: the same build, rollout, smoke and pack
 # release-     against a kind cluster inside the runner. Default
 # rehearsal    GITHUB_TOKEN read scopes, no tailnet, no registry push, no
@@ -229,8 +236,67 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
 
-  deploy:
+  pack:
     needs: [prepare]
+    if: inputs.target == 'production' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production-release
+    permissions:
+      contents: read
+      actions: read    # downloads the candidate run's client exports
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ needs.prepare.outputs.sha }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      V: ${{ needs.prepare.outputs.version }}
+      PREV: ${{ needs.prepare.outputs.prev }}
+      BUILD: ${{ needs.prepare.outputs.build_id }}
+      LINUX_ART: ${{ needs.prepare.outputs.linux_artifact_id }}
+      WIN_ART: ${{ needs.prepare.outputs.windows_artifact_id }}
+    steps:
+      - name: Tooling (this workflow's revision, full history for the notes)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: The publish token is accepted (expired or revoked stops here, before the server changes)
+        env:
+          TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::RELEASE_TAG_TOKEN is not set: the publish falls back to GITHUB_TOKEN, which is refused when the candidate's workflow files differ from main's head"
+            exit 0
+          fi
+          # Proves the token is valid, not that it may write: bad
+          # credentials are a 401 even on a public repository.
+          GH_TOKEN=$TOKEN gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" >/dev/null || {
+            echo "::error::RELEASE_TAG_TOKEN was refused (expired or revoked?): renew it in the production-release environment (RUNBOOK). Nothing was deployed."
+            exit 1
+          }
+
+      - name: Not superseded (before spending time packing)
+        run: tools/release/check-not-superseded.sh "$V"
+
+      - name: Pack with Velopack (full + delta against the previous release)
+        run: tools/release/pack.sh "$V" "$LINUX_ART" "$WIN_ART"
+
+      - name: Notes
+        run: tools/release/notes.sh "$TAG" "$SHA" "$PREV" "$BUILD" > notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ needs.prepare.outputs.tag }}
+          path: |
+            publish/
+            notes.md
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    needs: [prepare, pack]
     if: inputs.target == 'production' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
@@ -359,32 +425,23 @@ jobs:
       url: https://github.com/${{ github.repository }}/releases
     permissions:
       contents: write  # tags and publishes
-      actions: read    # downloads the candidate run's client exports
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       SHA: ${{ needs.prepare.outputs.sha }}
       TAG: ${{ needs.prepare.outputs.tag }}
       V: ${{ needs.prepare.outputs.version }}
-      PREV: ${{ needs.prepare.outputs.prev }}
       BUILD: ${{ needs.prepare.outputs.build_id }}
-      LINUX_ART: ${{ needs.prepare.outputs.linux_artifact_id }}
-      WIN_ART: ${{ needs.prepare.outputs.windows_artifact_id }}
     steps:
-      - name: Tooling (this workflow's revision, full history for the notes)
+      - name: Tooling (this workflow's revision)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0
 
-      - name: Not superseded (before spending time packing)
-        run: tools/release/check-not-superseded.sh "$V"
-
-      - name: Pack with Velopack (full + delta against the previous release)
-        run: tools/release/pack.sh "$V" "$LINUX_ART" "$WIN_ART"
-
-      - name: Notes
-        run: tools/release/notes.sh "$TAG" "$SHA" "$PREV" "$BUILD" > notes.md
+      - name: What the pack job kept (publish/ and notes.md)
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ needs.prepare.outputs.tag }}
 
       - name: Not superseded, and the live server is still this candidate
         run: tools/release/check-not-superseded.sh "$V" --live-build "$BUILD"
