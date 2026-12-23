@@ -1583,6 +1583,10 @@ with a **body** beside the name. Up to five per account. The row's token
 is the character's credential on the wire — `hello` carries it unchanged
 — and the server seats a token only when it owns such a row; any other
 hello is closed `1008` (policy violation) before a spawn. A character
+is in the world at most once: a hello for a character that is already
+seated is closed `1008` before any frame, and the first connection keeps
+the seat (#190; kept 2026-12-23, #210; `test/t52-one-entity.mjs`). A
+dead socket holds the seat until the 10 s silence rule drops it. A character
 token's `hello.name` is ignored: the character's name and body are the
 row's, not the client's. Phase 7's "one player per account" rule is gone
 with its link codes; the player each account already has is its first
@@ -1650,8 +1654,8 @@ Rules:
   `-uiChars <select|create|empty|loading|failed>` photographs it with
   fake rows.
 - A `1008` close before the first snapshot (the character was deleted
-  under you — only the site's account delete can, today) returns to the
-  character select, reloaded.
+  under you by the site's account delete, or the character is already
+  seated on another connection) returns to the character select, reloaded.
 
 #### Account column in the launcher
 

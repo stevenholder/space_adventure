@@ -4488,3 +4488,58 @@ Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
 - node test/station-pair.mjs <Godot-console> 29192 passed on the local
   #190 server with seed 1337 and SQLite. Both clients qualified and
   resumed at the dock. No actual shuttle transfer or human timing trial.
+
+### #210 — One entity per character: t52 regression test
+
+Before #190, one character token could join twice: both connections were
+seated as two entities, so a dropped stack could come back through the last
+save. #190 fixed this by refusing a second hello for a seated account
+character (close 1008, policy violation) in every mode. On 2026-12-23 the
+owner kept that refusal rule and turned down newest-wins. The known cost is
+a dead socket, which keeps the seat until the 10 s silence rule drops it.
+
+`test/t52-one-entity.mjs` is self-contained: it uses its own server, a
+throwaway SQLite database, `T52_PORT` (default 18152) and
+`T52_DATABASE_URL` for Postgres. It is registered in `test/run-all.mjs`.
+Runs used base 81a23c8 on WSL2 Linux with Go 1.26.6 and Node 22.22.3.
+
+- A refused connection gets no frame at all: no hello_ack, no spawn and no
+  snapshot. The server sends a close frame with code 1008 and drops the
+  socket (`client.refuse()` in `server/internal/server/client.go`, reached
+  from the `s.seats[token]` check in the join path). The client sees
+  `closes [1008] frames []`.
+- `node test/t52-one-entity.mjs` passed three times in a row, each with
+  `OK: 39 checks passed`, in 22 s, 20.5 s and 20.5 s of wall time.
+  - Refusal: B is closed 1008 and the observer sees one X, still A's
+    entity. A gets +20 snapshots in 1 s, its bag is 55 and the dropped
+    stack is on the ground once. The world holds 120 cells.
+  - Races: five drop-plus-hello races, each one refused and 120 cells each
+    time.
+  - Dead socket: a join is refused while the silent holder keeps the seat.
+    A join is seated **10.0 s** after the holder's last frame, the same in
+    all three runs and on Postgres. The bag is intact.
+  - Clean hand-over: after a normal close, a join 20 ms later is seated on
+    its first try.
+  - Restart: X's bag is back as left (48). Ground loot is in memory only.
+    After the restart the world is the two bags, 108, which is 120 less
+    the 12 that were on the ground.
+- `node test/run-all.mjs t52` gave `PASS t52 20 s OK: 39 checks passed
+  [39 PASS / 0 FAIL lines]`.
+- Postgres: a throwaway `postgres:18` container (`sa210-pg` on
+  127.0.0.1:55432, removed afterwards) with `T52_DATABASE_URL=postgres://…`
+  gave `OK: 39 checks passed in 21 s`. `make test-pg` was not used because
+  it is currently broken on main for an unrelated reason.
+- The test can fail: a server built from 60b9bd0 (main just before PR #204
+  merged #190), passed through `SA_SERVER_BIN`, gave `FAIL B (X, second
+  connection) is closed 1008 before any frame, never seated  closes []
+  frames [2,10,16,18,19,5]`. B was acked and seated, and the run ended
+  `FAILED: 10 checks passed`.
+- t52 writes nothing to `test/out/`, so it needed no checkout there.
+
+Not verified:
+
+- t52 has not been run against kind.
+- No two real game windows were used.
+- Guest tokens: under `SA_GUESTS=1`, a token with no account character
+  never enters `s.seats` (the check is guarded by `owned`). Guests are
+  therefore still outside the one-seat rule, and t52 does not cover them.
