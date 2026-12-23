@@ -71,7 +71,7 @@ def write(f, text):
     return lambda d: (d / f).write_text(text)
 
 
-DEP_HEAD = "  deploy:\n    needs: [prepare]\n    if: inputs.target == 'production' && github.ref == 'refs/heads/main'\n"
+DEP_HEAD = "  deploy:\n    needs: [prepare, pack]\n    if: inputs.target == 'production' && github.ref == 'refs/heads/main'\n"
 REL_HEAD = "  release:\n    needs: [prepare, deploy]\n    if: inputs.target == 'production' && github.ref == 'refs/heads/main'\n"
 STRICT_STEP = """      - name: Strict candidate re-check (no --rehearsal; a PR run is refused)
         run: |
@@ -159,6 +159,12 @@ results = [
     case("release: gate wrapped in ${{ }} still passes (normalized)", False,
          sub("deploy.yml", REL_HEAD, REL_HEAD.replace("    if: inputs.target == 'production' && github.ref == 'refs/heads/main'",
                                                     "    if: ${{ inputs.target == 'production' &&   github.ref == 'refs/heads/main' }}")), "OK"),
+    case("deploy does not wait for pack", True,
+         sub("deploy.yml", DEP_HEAD, DEP_HEAD.replace("needs: [prepare, pack]", "needs: [prepare]")), "job deploy: needs must be"),
+    case("pack publishes", True,
+         sub("deploy.yml", "tools/release/pack.sh \"$V\" \"$LINUX_ART\" \"$WIN_ART\"\n\n      - name: Notes\n        run: tools/release/notes.sh \"$TAG\" \"$SHA\" \"$PREV\" \"$BUILD\" > notes.md\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: release-${{ needs.prepare.outputs.tag }}\n          path: |",
+             "tools/release/pack.sh \"$V\" \"$LINUX_ART\" \"$WIN_ART\" && gh release create x\n\n      - name: Notes\n        run: tools/release/notes.sh \"$TAG\" \"$SHA\" \"$PREV\" \"$BUILD\" > notes.md\n\n      - uses: actions/upload-artifact@v4\n        with:\n          name: release-${{ needs.prepare.outputs.tag }}\n          path: |"),
+         "job pack: contains the publish command"),
     case("release: missing needs deploy", True,
          sub("deploy.yml", REL_HEAD, REL_HEAD.replace("needs: [prepare, deploy]", "needs: [prepare]")), "job release: needs must be"),
     case("release-rehearsal: missing needs rehearse", True,
@@ -179,8 +185,8 @@ results = [
     case("release drops the live-build check", True,
          sub("deploy.yml", 'tools/release/check-not-superseded.sh "$V" --live-build "$BUILD"', "true"), "--live-build before the publish"),
     case("release job resolves with --rehearsal", True,
-         sub("deploy.yml", "      - name: Notes\n        run: tools/release/notes.sh \"$TAG\" \"$SHA\" \"$PREV\" \"$BUILD\" > notes.md\n\n      - name: Not superseded, and",
-             "      - run: tools/release/resolve-candidate.sh --rehearsal 1 x\n      - name: Notes\n        run: tools/release/notes.sh \"$TAG\" \"$SHA\" \"$PREV\" \"$BUILD\" > notes.md\n\n      - name: Not superseded, and"),
+         sub("deploy.yml", "      - name: Not superseded, and",
+             "      - run: tools/release/resolve-candidate.sh --rehearsal 1 x\n\n      - name: Not superseded, and"),
          "job release: is a production job but runs the resolver with --rehearsal"),
     case("release reads a secret other than its tag token", True,
          sub("deploy.yml", "secrets.RELEASE_TAG_TOKEN || github.token", "secrets.TS_OAUTH_SECRET || github.token"), "job release: references"),
