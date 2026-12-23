@@ -164,7 +164,7 @@ results = [
     case("release-rehearsal: missing needs rehearse", True,
          sub("deploy.yml", "    needs: [prepare, rehearse]", "    needs: [prepare]"), "job release-rehearsal: needs must be"),
     case("deploy leaves the production environment", True,
-         sub("deploy.yml", "    environment:\n      name: production\n      url: https://game", "    environment:\n      name: staging\n      url: https://game"), "job deploy: environment must be"),
+         sub("deploy.yml", "    environment:\n      name: production\n      url: https://api", "    environment:\n      name: staging\n      url: https://api"), "job deploy: environment must be"),
     case("release without environment", True,
          sub("deploy.yml", "    environment:\n      name: production-release\n      url: https://github.com", "    x-env:\n      name: production-release\n      url: https://github.com"), "job release: environment must be"),
     case("an extra job in deploy.yml", True, lambda d: (d / "deploy.yml").write_text((d / "deploy.yml").read_text() + EXTRA_JOB), "unexpected job sneaky"),

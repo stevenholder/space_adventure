@@ -70,7 +70,7 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>The public door (docs/RUNBOOK.md): Cloudflare → NPM → Traefik.</summary>
-        private const string PublicServerUrl = "wss://game.stevenholder.info/ws";
+        private const string PublicServerUrl = "wss://api.sunwarddivide.com/ws";
         private string _serverUrl;
 
         private const string ConfigPath = "user://sa.cfg";
@@ -3506,7 +3506,7 @@ namespace SpaceAdventure.Game
             Check("chat: Open toggles", closedAtStart && opened && !open.Open);
             // The site the select's account calls go to (the launcher has the same rule).
             Check("site: URL from the game URL",
-                SiteUrl("wss://game.stevenholder.info/ws") == "https://game.stevenholder.info"
+                SiteUrl("wss://api.sunwarddivide.com/ws") == "https://api.sunwarddivide.com"
                 && SiteUrl("ws://127.0.0.1:18080/ws") == "http://127.0.0.1:18080");
             // Phase 16: the character select's model (GDD "Character select").
             CharacterRow Row(string name, string body) => new CharacterRow { Token = "t-" + name, Name = name, Body = body, Credits = 10, LastSeenMs = 0 };

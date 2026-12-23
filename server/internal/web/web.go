@@ -103,7 +103,7 @@ type loginBucket struct {
 func (h *Handler) Mount(mux *http.ServeMux) {
 	h.rate = make(map[string]*loginBucket)
 	site, _ := fs.Sub(siteFS, "site")
-	mux.Handle("/", siteCache(http.FileServer(http.FS(site))))
+	mux.Handle("/", pagesOnSiteHost(siteCache(http.FileServer(http.FS(site)))))
 
 	mux.Handle("/download/", newDownloads())
 	mux.HandleFunc("/api/stats", h.stats)

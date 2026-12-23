@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
 done
 [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "check-not-superseded: '$V' is not a x.y.z version" >&2; exit 2; }
 REPO=${REPO:-$GITHUB_REPOSITORY}
-LIVE_URL=${LIVE_URL:-https://game.stevenholder.info/version}
+LIVE_URL=${LIVE_URL:-https://api.sunwarddivide.com/version}
 
 die() {
   echo "SUPERSEDED: $*" >&2

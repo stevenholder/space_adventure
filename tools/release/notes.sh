@@ -16,7 +16,7 @@ TAG=$1 SHA=$2 PREV=$3 BUILD=$4
 R=$GITHUB_REPOSITORY
 
 cat <<EOF
-Live now at **wss://game.stevenholder.info/ws** — server build \`$BUILD\`, commit \`${SHA:0:7}\`.
+Live now at **wss://api.sunwarddivide.com/ws** — server build \`$BUILD\`, commit \`${SHA:0:7}\`.
 
 ### Install once, then it updates itself
 - **Windows**: run \`SpaceAdventure-win-Setup.exe\`. It installs and starts the game, and later launches update it automatically before connecting. The build is not code-signed yet, so SmartScreen shows "Windows protected your PC" the first time: click **More info → Run anyway**.

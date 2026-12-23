@@ -1,14 +1,19 @@
 # Client exposure through the cluster's existing Traefik LoadBalancer,
-# two rules with the same three paths:
+# the public doors and the LAN door:
 #
-#   - game.stevenholder.info — the public door. Cloudflare-proxied DNS to
-#     the router; TLS terminates at Cloudflare, so public clients dial
-#     wss://game.stevenholder.info/ws and the origin still speaks plain
+#   - the public doors, all Cloudflare-proxied DNS to the router, all the
+#     whole origin (the server sorts pages from game traffic by host,
+#     server/internal/web hosts.go):
+#       sunwarddivide.com      the site, accounts and downloads
+#       www.sunwarddivide.com  redirects to it
+#       api.sunwarddivide.com  the game and launcher: /ws, /api/*, /version
+#     TLS terminates at Cloudflare, so public clients dial
+#     wss://api.sunwarddivide.com/ws and the origin still speaks plain
 #     HTTP behind it. Cloudflare proxies WebSockets natively.
 #   - hostless — the LAN door (ws://<node-ip>/ws) and the in-cluster
 #     smoke check; nothing local depends on public DNS resolving.
 #
-# Only the three paths the server serves are claimed, so Traefik's port 80
+# The hostless rule claims only three paths, so Traefik's port 80
 # stays free for anything else this cluster hosts.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -23,7 +28,27 @@ spec:
     # The whole origin: game (/ws), account site (/, /api/*) — Phase 7
     # widened this from three exact paths to the root prefix, because the
     # server binary now serves the site too.
-    - host: game.stevenholder.info
+    - host: sunwarddivide.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: server
+                port:
+                  name: http
+    - host: www.sunwarddivide.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: server
+                port:
+                  name: http
+    - host: api.sunwarddivide.com
       http:
         paths:
           - path: /
