@@ -63,7 +63,7 @@ flowchart TB
   H & S -- "lease, fenced saves,<br/>transfer commit" --> P[(Postgres)]
   G -- "who owns this character?" --> P
   P --- R1["player row: owner_host, owner_epoch<br/>bag, equipment, skills, bank, ship hold"]
-  P --- R2["mesh_sector: host, epoch, lease_until<br/>placed buildings, chests, machines"]
+  P --- R2["mesh_sector: host, epoch (lease: mesh_host)<br/>placed buildings, chests, machines"]
 ```
 
 | State | Owner | Moves in a crossing |
