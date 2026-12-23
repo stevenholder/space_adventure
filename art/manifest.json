@@ -4,7 +4,7 @@
     {
       "id": "char.player",
       "file": "chars/player.glb",
-      "tris": 8906,
+      "tris": 14720,
       "license": "CC0",
       "source": "recipes/char.player.json",
       "description": "Colonist in a jersey undershirt and fitted briefs. Blender study reduced for the original player rig, first-person cuts and Scout fittings.",
@@ -13,9 +13,10 @@
       "rig": "animated",
       "surfaces": {
         "arms": [
-          "skin",
           "binding",
+          "skin",
           "linen",
+          "suit",
           "amber"
         ],
         "chest": [
@@ -28,7 +29,6 @@
         "head": [
           "skin",
           "binding",
-          "linen",
           "eye",
           "brow"
         ],
@@ -55,7 +55,7 @@
     {
       "id": "char.player.f",
       "file": "chars/player_f.glb",
-      "tris": 8880,
+      "tris": 14677,
       "license": "CC0",
       "source": "recipes/char.player.f.json",
       "description": "Colonist in a jersey undershirt and fitted briefs. Blender study reduced for the original player rig, first-person cuts and Scout fittings.",
@@ -71,8 +71,8 @@
         ],
         "chest": [
           "amber",
-          "skin",
           "linen",
+          "skin",
           "binding",
           "suit"
         ],
@@ -91,9 +91,9 @@
         ],
         "torso": [
           "linen",
-          "amber",
-          "suit",
           "binding",
+          "suit",
+          "amber",
           "elastic"
         ],
         "hair": [

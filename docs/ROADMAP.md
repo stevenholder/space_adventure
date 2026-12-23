@@ -1,5 +1,9 @@
 # Roadmap
 
+**#276 Colonist detail — defaults chosen, open to review.** The two playable
+Body A meshes can use up to 15,000 triangles each to preserve the sculpt
+around the eyes, mouth and jaw. Hair remains capped at 9,000 per style.
+
 **#268 Character portraits — defaults chosen, open to review.** The character
 stage uses at least 4× MSAA to smooth strand edges and restores the previous
 viewport setting when it closes.
