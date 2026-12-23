@@ -45,9 +45,9 @@ const (
 	// rather than blocking the tick loop.
 	// 256, up from 32: send() now KILLS a client whose queue overflows
 	// (client.go send — the poison-client wedge), so the buffer must absorb
-	// any legitimate burst. The join replay alone is ~30 frames back to
-	// back; 256 small frames is cheap insurance against killing a healthy
-	// client whose writer is one syscall behind.
+	// any legitimate burst; 256 small frames is cheap insurance against
+	// killing a healthy client whose writer is one syscall behind. The join
+	// replay grows with the world and is a single entry (msg.replay).
 	outQueue = 256
 	// worldEntityIDBase is where zone-placed NPC/target entity ids start
 	// (see New): far above where player ids, which start at 1 and increment
@@ -1165,35 +1165,33 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	// publishing self. World entities exist from server start and never
 	// despawn, so a joining client learns them exactly once, here — the same
 	// contract PROTOCOL states for any entity already in the world.
-	others := make([]msg, 0, len(s.clients)+len(s.worldEnts))
+	others := make([][]byte, 0, len(s.clients)+len(s.worldEnts))
 	for _, e := range s.worldEnts {
-		others = append(others, msg{data: protocol.EncodeSpawn(protocol.Spawn{
+		others = append(others, protocol.EncodeSpawn(protocol.Spawn{
 			EntityID:   e.ID,
 			EntityType: uint16(e.Kind),
 			Data:       spawnData(e),
-		})})
+		}))
 		// An NPC archetype can wear armor (npcs.json `worn`): same event as
 		// a player's, right after the spawn it belongs to.
 		if a, ok := s.reg.NPCs[e.Def]; ok {
 			if h := s.npcHeld(e.ID, a); h != "" {
-				others = append(others, msg{data: equippedFrame(e.ID, h)})
+				others = append(others, equippedFrame(e.ID, h))
 			}
 			for _, slot := range wornSlots {
 				if item := a.Worn[slot]; item != "" {
-					others = append(others, msg{data: wornFrame(e.ID, slot, item)})
+					others = append(others, wornFrame(e.ID, slot, item))
 				}
 			}
 		}
 	}
 	for _, oc := range s.clients {
-		others = append(others, msg{data: protocol.EncodeSpawn(protocol.Spawn{
+		others = append(others, protocol.EncodeSpawn(protocol.Spawn{
 			EntityID:   oc.entity.ID,
 			EntityType: protocol.EntityTypePlayer,
 			Data:       playerSpawnData(oc.entity),
-		})})
-		for _, f := range lookFrames(oc.entity) {
-			others = append(others, msg{data: f})
-		}
+		}))
+		others = append(others, lookFrames(oc.entity)...)
 	}
 	// Keep the reservation and publication atomic against a simultaneous arrival or teardown.
 	self := protocol.EncodeSpawn(protocol.Spawn{
@@ -1202,26 +1200,17 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 		Data:       playerSpawnData(c.entity),
 	})
 	selfLooks := lookFrames(c.entity) // none: a guest, nothing follows the spawn
-	c.send(msg{data: protocol.EncodeHelloAck(protocol.HelloAck{
+	replay := append([][]byte{protocol.EncodeHelloAck(protocol.HelloAck{
 		ServerVer: protocol.VersionPhase29,
 		TickHz:    s.tickHz,
 		WorldSeed: uint32(s.seed),
 		EntityID:  id,
-	})})
-	c.send(msg{data: s.terrainF})
-	c.send(msg{data: s.defsF})
-	c.send(msg{data: s.collidersF})
-	c.send(msg{data: s.propsF})
-	for _, m := range others {
-		c.send(m)
-	}
-	c.send(msg{data: self})
+	}), s.terrainF, s.defsF, s.collidersF, s.propsF}, others...)
+	replay = append(replay, self)
 	if c.deployed {
-		c.send(msg{data: protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed})})
+		replay = append(replay, protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed}))
 	}
-	for _, f := range selfLooks {
-		c.send(msg{data: f})
-	}
+	c.send(msg{replay: append(replay, selfLooks...)})
 
 	// Publish, then tell the existing clients a body appeared.
 	// Only a row that was still OWNED when read is stale here: a guest-mode
@@ -1714,8 +1703,8 @@ func (s *Server) syncEquipped(c *client) {
 	selfEq := c.ident.Snapshot().Equipped
 	self := lookOf(heldItem(selfEq, c.wieldMelee.Load()))
 
-	for _, f := range frames {
-		c.send(msg{data: f})
+	if len(frames) > 0 {
+		c.send(msg{replay: frames}) // up to seven a player: one entry, as in joinPublic
 	}
 	// The joiner's own armor, to everyone including itself (same reasoning
 	// as the weapon below).
