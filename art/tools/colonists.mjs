@@ -9,7 +9,7 @@ const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const manifest = read('manifest.json')
 const skin = [.68, .49, .37]
 const hair = { waves: [.25, .098, .046], crop: [.069, .044, .032],
-  sweep: [.96, .78, .55], high_bun: [.092, .042, .022], fade: [.026, .017, .014] }
+  sweep: [.85, .91, 1], high_bun: [.092, .042, .022], fade: [.026, .017, .014] }
 const colors = { skin, boot: skin, linen: [.57, .45, .32], elastic: [.017, .026, .039],
   amber: [.94, .235, .017], binding: [.32, .25, .19] }
 
@@ -34,8 +34,11 @@ async function replace(asset, template, source, style) {
   asset.surfaces = {}
   for (const mesh of root.listMeshes()) {
     const name = mesh.getName()
-    asset.surfaces[name] = Object.keys(parts[name])
+    asset.surfaces[name] = Object.keys(parts[name]).map(id => id === 'roots' ? 'hair' : id)
     for (const [id, {vertices, indices}] of Object.entries(parts[name])) {
+      if (style && id === 'roots') {
+        mats.set(id, mats.get('hair').clone().setAlphaMode('BLEND').setDoubleSided(false))
+      }
       if (!mats.has(id)) {
         const mat = doc.createMaterial(id).setMetallicFactor(0).setRoughnessFactor(id === 'eye' ? .26 : id === 'boot' ? .74 : .72)
           .setBaseColorFactor([...(colors[id] ?? [1, 1, 1]), 1])
@@ -43,8 +46,7 @@ async function replace(asset, template, source, style) {
           mat.setBaseColorTexture(doc.createTexture().setMimeType('image/png').setImage(readFileSync('build/knit.png')))
         }
         if (style) {
-          const solid = style === 'waves' || style === 'sweep'
-          mat.setDoubleSided(!solid && style !== 'fade').setBaseColorFactor([...hair[style], 1])
+          mat.setDoubleSided(style !== 'fade').setBaseColorFactor([...hair[style], 1])
           // All five rig fits use the same maps. Keep one copy in art/tex.
           asset.textures = []
           const map = suffix => {
@@ -56,8 +58,8 @@ async function replace(asset, template, source, style) {
             return doc.createTexture().setMimeType('image/png').setImage(data).setURI('../' + file)
           }
           mat.setBaseColorTexture(map('')).setNormalTexture(map('-normal'))
-          mat.setRoughnessFactor(style === 'fade' ? .79 : style === 'crop' ? .76 : .66)
-          mat.setAlphaMode(solid ? 'OPAQUE' : style === 'fade' ? 'BLEND' : 'MASK')
+          mat.setRoughnessFactor(style === 'fade' ? .79 : style === 'crop' ? .76 : style === 'high_bun' ? .66 : .78)
+          mat.setAlphaMode(style === 'fade' ? 'BLEND' : 'MASK')
         }
         mats.set(id, mat)
       }
