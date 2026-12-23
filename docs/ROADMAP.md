@@ -1,6 +1,6 @@
 # Roadmap
 
-**#225 Colonist Blender studies — defaults chosen, open to review.** The owner wants underclothes only on the base body and clothing supplied by worn items. The [first pair](../art/README.md#colonist-base-studies-225) uses sleeveless undershirts and fitted boxer briefs with amber trim. The playable models remain unchanged.
+**#232 Colonist Blender studies — defaults chosen, open to review.** The owner wants underclothes only on the base body and clothing supplied by worn items. The [first pair](../art/README.md#colonist-base-studies-225) uses sleeveless undershirts and fitted boxer briefs with amber trim. The playable models remain unchanged.
 
 **#145 front end — defaults chosen, open to review.** The launcher opens on a frontier sunrise and the roster uses the orbital observation deck. Body types remain cosmetic. Keep faction recruitment out of creation and training. Decide how classes interact with skill progression before adding a class picker.
 

@@ -77,7 +77,7 @@ this repo.
   `deploy/`, `tools/release/`), and anything that deletes player data.
 - **Merging to `main` deploys nothing.** A production release is a manual
   dispatch of `deploy.yml` from `main` that names a successful `main` CI run
-  and its exact commit, approved twice in the `production` environment
+  and its exact commit, approved once in the `production` environment
   (`docs/RUNBOOK.md` "Deploy and release"). No release without the owner's
   approval. Before a merge that changes the server: prove it on kind
   (`make up`, then the harness against it) and, if stored data changes
