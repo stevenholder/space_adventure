@@ -8,8 +8,8 @@ const io = new NodeIO()
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const manifest = read('manifest.json')
 const skin = [.68, .49, .37]
-const hair = { waves: [.164, .068, .029], crop: [.069, .044, .032],
-  sweep: [.13, .057, .023], high_bun: [.092, .042, .022], fade: [.026, .017, .014] }
+const hair = { waves: [.25, .098, .046], crop: [.069, .044, .032],
+  sweep: [.96, .78, .55], high_bun: [.092, .042, .022], fade: [.026, .017, .014] }
 const colors = { skin, boot: skin, linen: [.57, .45, .32], elastic: [.017, .026, .039],
   amber: [.94, .235, .017], binding: [.32, .25, .19] }
 
