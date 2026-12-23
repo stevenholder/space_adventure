@@ -77,7 +77,7 @@ namespace SpaceAdventure.Launch
 
         /// <summary>
         /// --shot: the window in a named state with fake text, rendered offscreen
-        /// with Skia (no display, no network), saved as a PNG at 560×360.
+        /// with Skia (no display, no network), saved as a PNG at 1024×576.
         /// </summary>
         private static int Shot(string path, string state, string login, string focus)
         {
