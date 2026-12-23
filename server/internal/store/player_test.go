@@ -129,7 +129,8 @@ func TestPlayerRoundTripPostgres(t *testing.T) {
 		t.Fatalf("Open: %v", err)
 	}
 	defer s.Close()
-	t.Cleanup(func() { s.DB.Exec(`DROP TABLE IF EXISTS player`); s.DB.Exec(`DROP TABLE IF EXISTS schema_version`) })
+	ResetPostgres(s)
+	t.Cleanup(func() { ResetPostgres(s) })
 	if err := s.Migrate(context.Background()); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}

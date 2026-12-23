@@ -136,11 +136,7 @@ func eachEngine(t *testing.T, f func(t *testing.T, s *Store)) {
 		if err != nil {
 			t.Fatalf("Open: %v", err)
 		}
-		drop := func() {
-			for _, tbl := range []string{"player", "account", "web_session", "link_code", "structure", "schema_version"} {
-				s.DB.Exec(`DROP TABLE IF EXISTS ` + tbl)
-			}
-		}
+		drop := func() { ResetPostgres(s) }
 		drop()
 		t.Cleanup(func() { drop(); s.Close() })
 		if err := s.Migrate(context.Background()); err != nil {
