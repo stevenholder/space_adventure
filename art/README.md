@@ -632,8 +632,11 @@ faces in [lineup V2](../docs/art-direction/Colonist-Lineup-v2/Revised-A-D.webp)
 are the design references.
 
 The head, neck and body share one continuous MakeHuman surface. Each hairstyle
-has a separate mesh for each fit, including its hairline, weighted to the
-existing head bone. Eyes and facial details stay with the wearer.
+has a fitted scalp mesh and editable Blender hair curves. The mesh is
+weighted to the head bone and the strands follow that bone directly.
+The Hair control switches both together. Eyes and facial details stay
+with the wearer. Use Cycles rendered view to judge strand color and
+highlights. These curves are source art for a future game-ready hair mesh.
 The base includes only underclothes. Reserve outer clothing, footwear,
 gloves and equipment for worn items.
 
