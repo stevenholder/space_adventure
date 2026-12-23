@@ -139,8 +139,8 @@ function shareTextures(doc, out) {
     const name = (t.getName() || `tex${i}`).replace(/[^A-Za-z0-9_.-]/g, "_");
     const file = path.join(texDir, `${name}.${ext}`);
     if (!existsSync(file)) writeFileSync(file, t.getImage());
-    t.setURI(path.posix.relative(path.dirname(out), file));
-    files.push(path.posix.relative(artDir, file));
+    t.setURI(path.relative(path.dirname(out), file).split(path.sep).join("/"));
+    files.push(path.relative(artDir, file).split(path.sep).join("/"));
   });
   return [...new Set(files)].sort();
 }

@@ -7986,6 +7986,536 @@
         "tex/T_Trim_02_Normal.png",
         "tex/T_Trim_02_ORM.png"
       ]
+    },
+    {
+      "id": "struct.lounge.seat",
+      "file": "structs/lounge_seat.glb",
+      "tris": 1392,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "One metre lounge seat with upholstered pads and recessed toe light.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.arm",
+      "file": "structs/lounge_arm.glb",
+      "tris": 364,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "End cap and armrest for a bank of suspension seats.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.window",
+      "file": "structs/lounge_window.glb",
+      "tris": 1424,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Four metre panoramic bay with nested seals, amber trim and reading light.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.planter",
+      "file": "structs/lounge_planter.glb",
+      "tris": 408,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Hydroponic planter shell with recessed mesh bed.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.foliage",
+      "file": "structs/lounge_foliage.glb",
+      "tris": 1088,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Arched broadleaf cluster for planting in groups.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.rib",
+      "file": "structs/lounge_rib.glb",
+      "tris": 1156,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Overhead truss with diagonal braces and recessed light bars.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.portal",
+      "file": "structs/lounge_portal.glb",
+      "tris": 1324,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Salvage portal with low bumper, light strips and bevelled jambs.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.liner",
+      "file": "structs/lounge_liner.glb",
+      "tris": 772,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Service lining with corner transit locks and ventilation slots.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.deck",
+      "file": "structs/lounge_deck.glb",
+      "tris": 284,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Two metre walkable access panel with inset fasteners.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.motor",
+      "file": "structs/lounge_motor.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Decommissioned induction motor with radial cooling fins and sling collars.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.column",
+      "file": "structs/salvage_column.glb",
+      "tris": 1056,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Service crane upright with hydraulic riser and pendant controls.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.rail",
+      "file": "structs/salvage_rail.glb",
+      "tris": 636,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Box rail with reinforced end stops and inspection lights.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.winch",
+      "file": "structs/salvage_winch.glb",
+      "tris": 860,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Vented winch and slings aligned to the motor collars.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.tray",
+      "file": "structs/salvage_tray.glb",
+      "tris": 928,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Slotted fluid catchment bed with striped safety corners.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.case",
+      "file": "structs/salvage_case.glb",
+      "tris": 716,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Stacking recovery case with skids, side grips and latches.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.bench",
+      "file": "structs/salvage_bench.glb",
+      "tris": 952,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Strip bench with colour-coded top drawers and illuminated tool board.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.tools",
+      "file": "structs/salvage_tools.glb",
+      "tris": 1092,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Socket keys, drivers, clamp and dismantled gearbox spindle.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.rack",
+      "file": "structs/salvage_rack.glb",
+      "tris": 716,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Two-wide three-shelf return cage.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.manifold",
+      "file": "structs/salvage_manifold.glb",
+      "tris": 944,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Service risers with analog pressure gauges.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.salvage.spool",
+      "file": "structs/salvage_spool.glb",
+      "tris": 1216,
+      "license": "CC0",
+      "source": "tools/bpy/salvage.py",
+      "description": "Chocked high-current cable drum.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.cabinet",
+      "file": "structs/fabrication_cabinet.glb",
+      "tris": 1000,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Service hatch, pull drawers and steel assembly bed.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.bridge",
+      "file": "structs/fabrication_bridge.glb",
+      "tris": 1316,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Enamel fascia, braced uprights and twin work lamps.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.carriage",
+      "file": "structs/fabrication_carriage.glb",
+      "tris": 956,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Twin slide rails and articulated cable feed with lit print head.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.recipe",
+      "file": "structs/fabrication_recipe.glb",
+      "tris": 632,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Pocket Pulser schematic terminal and linked component slots.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.clamp",
+      "file": "structs/fabrication_clamp.glb",
+      "tris": 492,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Bench clamp with steel jaws and sliding handle.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.pegboard",
+      "file": "structs/fabrication_pegboard.glb",
+      "tris": 1048,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Pliers, square, ring keys and colour coded drivers.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.bins",
+      "file": "structs/fabrication_bins.glb",
+      "tris": 1056,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Open feedstock bins with shelf tabs.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.rotor",
+      "file": "structs/fabrication_rotor.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Recovered rotor with copper windings and stock billets.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.locker",
+      "file": "structs/fabrication_locker.glb",
+      "tris": 620,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Double stock locker with vents and access pads.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.fabrication.harness",
+      "file": "structs/fabrication_harness.glb",
+      "tris": 736,
+      "license": "CC0",
+      "source": "tools/bpy/fabrication.py",
+      "description": "Bent utility conduit, bolted saddles and breaker cover.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.bullseye",
+      "file": "structs/range_bullseye.glb",
+      "tris": 1428,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Ivory target with concentric scoring bands and orange centre.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.carrier",
+      "file": "structs/range_carrier.glb",
+      "tris": 724,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Overhead trolley with braced target yoke and spring clips.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.track",
+      "file": "structs/range_track.glb",
+      "tris": 684,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Suspended twin flange carrier rail and recessed lane lights.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.baffle",
+      "file": "structs/range_baffle.glb",
+      "tris": 1276,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Ribbed sound treatment and shielded floor lamp.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.trap",
+      "file": "structs/range_trap.glb",
+      "tris": 988,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Angled steel backstop, return trough and upper exhaust.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.shelf",
+      "file": "structs/range_shelf.glb",
+      "tris": 636,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Padded firing counter, enamel lip and recessed number plate.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.guard",
+      "file": "structs/range_guard.glb",
+      "tris": 644,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Low return panel with rolled orange rail and marker light.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.lintel",
+      "file": "structs/range_lintel.glb",
+      "tris": 456,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Numbered lane fascia with amber wash light.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.dispenser",
+      "file": "structs/range_dispenser.glb",
+      "tris": 732,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Range supply kiosk with status strip and collection tray.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.range.pack",
+      "file": "structs/range_pack.glb",
+      "tris": 652,
+      "license": "CC0",
+      "source": "tools/bpy/range.py",
+      "description": "Reusable six-cell practice pack.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.fuselage",
+      "file": "structs/shuttle_fuselage.glb",
+      "tris": 1216,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Colony transfer shuttle with glazed flight deck and pressure seals.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.nacelle",
+      "file": "structs/shuttle_nacelle.glb",
+      "tris": 824,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Fluted propulsion pod with insulated exhaust bell.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.pylon",
+      "file": "structs/shuttle_pylon.glb",
+      "tris": 552,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Thruster wing and twin swept tail fins with navigation lights.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.collar",
+      "file": "structs/shuttle_collar.glb",
+      "tris": 784,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Docking collar with lit compression seals and bolted clamps.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.hatch",
+      "file": "structs/shuttle_hatch.glb",
+      "tris": 1244,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Shuttle pressure doors with circular transfer port and interlocks.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.reader",
+      "file": "structs/shuttle_reader.glb",
+      "tris": 348,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Boarding pedestal with lit pass slot.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.board",
+      "file": "structs/shuttle_board.glb",
+      "tris": 748,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Suspended departure display and transfer diagram.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.suitcase",
+      "file": "structs/shuttle_suitcase.glb",
+      "tris": 916,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Ribbed roller case with telescoping handle and baggage tag.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.trolley",
+      "file": "structs/shuttle_trolley.glb",
+      "tris": 764,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Luggage trolley with orange rails and rubber tyres.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.tunnel",
+      "file": "structs/shuttle_tunnel.glb",
+      "tris": 720,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Umbilical wall panels with handrails and deck lighting.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.shuttle.livery",
+      "file": "structs/shuttle_livery.glb",
+      "tris": 544,
+      "license": "CC0",
+      "source": "tools/bpy/shuttle.py",
+      "description": "Tapered flight stripe, identification bars and inset vents.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.gate.leaf",
+      "file": "structs/gate_leaf.glb",
+      "tris": 972,
+      "license": "CC0",
+      "source": "tools/bpy/gate.py",
+      "description": "Two-sided sliding panel with split illuminated centre seal.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.gate.pad",
+      "file": "structs/gate_pad.glb",
+      "tris": 344,
+      "license": "CC0",
+      "source": "tools/bpy/gate.py",
+      "description": "Recessed shortcut access pad with enamel surround.",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {
