@@ -687,6 +687,8 @@ multisample anti-aliasing along the whole silhouette.
 Waves and Sweep use the millimetre guides in `parted_locks` for the fringe,
 part and curls around the ears. Each guide fans out into two curved strips
 with different widths and tip lengths. Narrower strips add loose hairs.
+The style seed varies the taper, twist and curl of each strip across the same
+set of guides for every fit. Four texture strips vary the grain and highlights.
 Keep the combined mesh within 9,000 triangles per hair piece.
 Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that

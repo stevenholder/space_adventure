@@ -279,15 +279,26 @@ def groom_texture(style):
     if style == 'crop':
         card = value
     if style in ('waves', 'sweep'):
-        # Paint soft, broken ribbons of light over broad root shadows.
-        # Stagger the highlight and groove pattern on the four atlas strips.
-        phase = (x//128)*1.71
-        brush = u+.083*np.sin(t*6+phase+u*2)+.026*np.cos(10*t+3*u)
-        ridge = np.cos(12*brush+phase+1.3*np.sin(6*brush))
-        catch = np.exp(-((t-.39-.12*np.sin(phase+u*2))/.17)**2)
-        streak = .035*np.cos(42*brush+phase)+.022*np.sin(87*brush)
-        card = (.57+.065*ridge+.12*catch+.55*streak+.05*fibres)*(1-.18*u*u)
-        card *= .61+.42*np.sin(2.72*t)
+        # Follow the grain with broken highlights. Give each strip its own
+        # mix of broad colour changes, narrow grooves and fine glints.
+        card = np.empty_like(t)
+        for strip in range(4):
+            section = np.s_[:, strip*128:(strip+1)*128]
+            along, across = t[section], u[section]
+            phase = rng.uniform(0, 2*pi)
+            grain = across+.09*np.sin(5*along+phase+across)+.03*np.sin(10*along+3*across)
+            light = rng.uniform(.29, .56)+.075*np.sin(3*across+phase)
+            colour = (.54+.018*(strip-1.5))+.145*np.exp(-((along-light)/.18)**2)
+            for scale, amplitude in ((.16, .095), (.056, .05), (.022, .022)):
+                knots = rng.uniform(-1, 1, 1+int(3/scale))
+                colour += amplitude*np.interp(grain, np.linspace(-1.5, 1.5, len(knots)), knots)
+            for _ in range(21):
+                centre = rng.uniform(-1, 1)+rng.uniform(-.22, .22)*along
+                stroke = (grain-centre)/rng.uniform(.023, .056)
+                fade = (along-rng.uniform(.12, .88))/rng.uniform(.12, .36)
+                colour += rng.uniform(-.095, .12)*np.exp(-stroke**2-fade**2)
+            card[section] = (colour+.044*fibres[section])*(1-.15*across**2)
+        card *= .62+.42*np.sin(2.72*t)+.08*t**2
         value = (.43+.14*group+.09*fine)*(.82+.18*np.cos(2*t))
         if style == 'sweep':
             card *= 1.31
@@ -332,9 +343,9 @@ def parted_locks(surface, center, style, rng):
     # at the join keep the tips moving smoothly out of the main arc.
     if waves:
         front = [
-            (29, (-30,76,63), (-15,108,123), (24,114,107), (41,103,73), (58,92,39), (97,60,35), (100,29,57)),
-            (22, (-36,52,67), (-18,68,132), (32,91,130), (57,79,82), (82,67,34), (86,24,18), (103,-4,41)),
-            (16, (-28,78,51), (-6,112,110), (26,116,84), (33,111,56), (36,105,18), (78,92,22), (90,59,43)),
+            (29, (-30,76,63), (-15,108,123), (24,114,107), (41,103,73), (58,92,39), (93,68,47), (104,34,74)),
+            (22, (-36,52,67), (-18,68,132), (26,100,126), (56,83,81), (86,66,36), (94,48,9), (108,29,36)),
+            (16, (-28,78,51), (-6,114,115), (26,120,86), (33,111,56), (40,106,28), (64,98,17), (80,63,34)),
             (21, (-16,77,65), (-39,99,112), (-65,94,76), (-74,77,49), (-84,60,18), (-102,39,34), (-88,24,50)),
             (11, (-37,60,71), (-76,75,104), (-94,54,66), (-86,52,34), (-78,50,8), (-69,63,4), (-85,34,-9)),
         ]
@@ -342,11 +353,12 @@ def parted_locks(surface, center, style, rng):
         front = [
             (22, (-36,72,60), (-27,114,122), (4,115,77), (36,106,54), (68,98,28), (84,67,35), (107,35,56)),
             (23, (-35,47,69), (-11,77,134), (23,104,108), (56,81,80), (89,63,50), (99,27,27), (110,-7,52)),
-            (12, (-30,82,56), (7,114,84), (34,111,42), (55,95,22), (76,79,2), (70,75,-34), (55,83,-60)),
+            (12, (-30,82,56), (7,114,84), (34,111,42), (55,95,22), (76,79,2), (53,87,-24), (71,70,-54)),
             (13, (-19,82,58), (-42,97,98), (-74,70,65), (-79,49,41), (-84,28,17), (-78,11,16), (-71,-12,12)),
             (17, (3,82,77), (42,106,77), (64,92,58), (73,78,29), (82,64,0), (95,59,-17), (74,69,-51)),
         ]
     support = []
+    variation = np.random.default_rng(273 if waves else 274)
 
     def lock(index, guide, steps, *, wisp=False):
         """Split a guide into overlapping leaves with independently tapered tips."""
@@ -357,11 +369,22 @@ def parted_locks(surface, center, style, rng):
         # Offset, half width and length along the common parent curve.
         split = rng.uniform(-.21, .21)
         leaves = [(0, 1, 1)] if wisp else [
-            (-.43+split, .65+split, rng.uniform(.84, .99)),
-            (.45+split, .64-split, rng.uniform(.95, 1.01))]
+            (-.43+split, .65+split, rng.uniform(.78, .98)),
+            (.45+split, .64-split, rng.uniform(.93, 1.0))]
         for leaf, (offset, span, length) in enumerate(leaves):
-            strip = (index+leaf) % 4
+            strip = variation.integers(4)
+            arch = variation.uniform(.72, 1.24)
+            curl = variation.uniform(-.25, .25)
+            lift = variation.uniform(-1.25, 3.2)
+            roll = variation.uniform(-.25, .25)
+            brush_width = variation.uniform(.71, .98)
             bend = rng.uniform(-.3, .3)
+            # Let broad sections overlap through the back. Only their ends
+            # should separate, with a tighter twist on the narrow tips.
+            if index >= 8 and not wisp:
+                curl *= .65
+                span *= 1.12
+                roll *= .55
             segments = 2 if wisp else 4
             for i in range(steps+1):
                 t = i/steps
@@ -379,13 +402,18 @@ def parted_locks(surface, center, style, rng):
                     outward.y += .52
                 side = tangent.cross(outward).normalized()
                 n = side.cross(tangent)
-                twist = .17*sin(5*t+phase)+bend*t
+                twist = .17*sin(5*t+phase)+bend*t+roll*sin(pi*t)
                 side = side*cos(twist)+n*sin(twist)
                 n = side.cross(tangent)
-                taper = (.27+.73*sin(pi*t**.81))*(1-.92*t**3)
-                radius = width*taper
+                taper = (.32+.68*sin(pi*t**arch))*(1-.94*t**4)
+                radius = width*taper*(1+.08*sin(8*t+phase+leaf*2))
                 drift = offset*(.54+.46*sin(pi*t)) + bend*t*(1-.5*t)
-                p += width*drift*side + n*(leaf*1.9-1.2)*sin(pi*t)
+                # Keep the roots together and let the ends independently
+                # tuck under, lift or turn away from their neighbours.
+                drift += curl*t*t*(1.3-.3*t)+.075*sin(pi*t)*sin(6*t+phase+leaf*2)
+                p += width*drift*side + n*((leaf*1.9-1.2)*sin(pi*t)+lift*sin(pi*t**1.6))
+                if not waves and index in (8, 9, 10):
+                    p.x += 4*sin(pi*t)
                 if not wisp and .12 < t < .8:
                     support.append((np.array(p)*.001, radius*.001))
                 for col in range(segments+1):
@@ -394,9 +422,9 @@ def parted_locks(surface, center, style, rng):
                     # Blend into the larger silhouette to avoid a bright pipe
                     # highlight around each small lock.
                     normal = (.58*radial+.42*n+.32*x*side).normalized()
-                    tint = tone*(.99-.15*x*x)*(.54+.46*min(1, t*3.5))
+                    tint = tone*(.99-.11*x*x)*(.54+.46*min(1, t*3.5))
                     v = surface.point(center+.001*q, normal, [tint]*3)
-                    surface.vertices[v].append([(strip+.5+.48*x)/4, .506+.49*t])
+                    surface.vertices[v].append([(strip+.5+.49*brush_width*x)/4, .506+.49*t])
                     if i and col:
                         surface.quad(v-segments-2, v-segments-1, v, v-1)
 
@@ -407,21 +435,25 @@ def parted_locks(surface, center, style, rng):
     layers = [
         (22, (-30,52,81), (-15,56,128), (25,60,137), (55,55,94), (85,50,51), (93,28,54), (103,11,68)),
         (23, (-21,22,90), (6,33,129), (53,27,121), (72,5,79), (91,-17,37), (102,-39,59), (101,-64,35)),
-        (18, (-11,54,88), (-41,59,112), (-79,45,89), (-88,21,51), (-90,9,21), (-86,-22,33), (-68,-44,18)),
+        (18, (-19,53,74), (-47,67,116), (-86,49,94), (-91,24,56), (-98,-3,17), (-83,-24,28), (-76,-50,11)),
     ]
+    if waves:
+        layers[-1] = (18, (-11,54,88), (-41,59,112), (-79,45,89), (-88,21,51),
+                      (-90,9,21), (-86,-22,33), (-68,-44,18))
     for i in range(10):
         if not waves and i >= 4:
             # On the short side comb the hair into the nape.
-            a = 2.08+(i-4)*.46
+            a = (2.04, 2.46, 2.95, 3.39, 3.91, 4.4)[i-4]
             def back(r, da, z):
                 return (r*sin(a+da), r*cos(a+da), z)
-            length = 12*sin(i*2.4)+max(0, i-7)*9
+            length = 11*sin(i*2.4)+max(0, i-7)*13
             layers.append((32, back(29, -.62, 84), back(62, -.34, 130),
-                back(98, -.26, 87), back(106, 0, 54), back(110, .26, 21),
-                back(96, .28, length-30), back(70, .36, length-51)))
+                back(98, -.26, 87), back(108, 0, 54), back(112, .26, 21),
+                back(94, .28, length-32), back(58, .31, length-42)))
             continue
-        angle = 1.01+i*.47 if waves else 1.05+i*.24
-        drop = 56+12*sin(i*2.3)-37*min(0, cos(angle)) if waves else 49-9*i
+        angle = ((1.02, 1.44, 1.88, 2.32, 2.93, 3.29, 3.91, 4.27, 4.86, 5.21)
+                 if waves else (1.05, 1.23, 1.55, 1.84))[i]
+        drop = 56+12*sin(i*2.3)-37*min(0, cos(angle)) if waves else (49, 26, 41, 12)[i]
         z = rng.uniform(-7, 8)
         turn = .21*sin(i*2.6+.6)*min(1, abs(sin(angle))+.22)
         def point(radius, da, height):
@@ -429,15 +461,19 @@ def parted_locks(surface, center, style, rng):
             return (radius*sin(a), radius*cos(a)*(1+.15*max(0, -cos(a))), height+z)
         layers.append((rng.uniform(21, 30)-9*min(0, cos(angle)), point(72, -.3, 64), point(112, -.19, 64),
             point(115, .15+turn, 29), point(105, .14+turn, 10), point(91, .12+turn, -17),
-            point(109, .21, -drop-6), point(110 if i % 2 else 91, .33-.5*turn, -drop-3)))
+            point(106, .21, -drop-3), point((110, 92, 103, 100, 90)[i % 5], .34-.5*turn, -drop+8*sin(i*3.7)+3)))
     for i, guide in enumerate(layers):
-        lock(i+len(front), guide, 16)
+        lock(i+len(front), guide, 14 if i >= 3 else 16)
     # The part curves back toward the crown. Cross the ends of the lifted
     # forelocks with lower layers that turn toward the occipital ridge.
     lock(24, (25, (-23,40,86), (-12,30,123), (22,-7,125), (49,-38,99),
               (69,-69,63), (82,-79,36), (70,-93,12)), 16)
-    lock(25, (21, (-11,54,86), (-34,39,111), (-50,7,111), (-68,-24,85),
-              (-84,-52,55), (-78,-63,48), (-80,-74,28)), 16)
+    if waves:
+        lock(25, (21, (-11,54,86), (-34,39,111), (-50,7,111), (-68,-24,85),
+                  (-84,-52,55), (-78,-63,48), (-80,-74,28)), 16)
+    else:
+        lock(25, (21, (-14,54,87), (-42,42,117), (-65,7,113), (-75,-24,82),
+                  (-84,-55,51), (-78,-63,48), (-72,-72,21)), 16)
     lock(26, (20, (-23,65,74), (-16,68,114), (17,49,123), (37,35,111),
               (57,21,99), (62,9,88), (75,-12,75)), 14)
     if waves:
@@ -449,16 +485,16 @@ def parted_locks(surface, center, style, rng):
         path = [Vector(p)+offset*sin(j*pi/7) for j, p in enumerate(guide[1:])]
         path[-1] += Vector((2, 1, 5 if i % 2 else -6))
         width = rng.uniform(2, 4)
-        if i in (2, 4, 6, 9, 12, 14, 16):
+        if i in (2, 4, 6, 9, 12, 14):
             lock(i, (width, *path), 16, wisp=True)
     if waves:
         for i in range(4):
             angle = 2.28+i*.53
             def curl(r, offset, z):
                 return (r*sin(angle+offset), 1.12*r*cos(angle+offset), z)
-            lock(20+i, (29, curl(60, -.32, 86), curl(111, -.28, 97),
-                curl(115, .04, 28), curl(114, .09, -9), curl(105, .14, -43),
-                curl(96, .12*sin(i*3), -82), curl(61, .21*sin(i*2), -72+13*sin(i*2))), 12)
+            lock(20+i, (29, curl(62, -.32, 87), curl(113, -.32, 97),
+                curl(120, .03, 28), curl(117, .09, -9), curl(114, .15, -46),
+                curl(100, .12*sin(i*3), -83), curl(76, .18*sin(i*2), -79+12*sin(i*2))), 12)
         lock(18, (24, (-49,36,65), (-88,49,67), (-103,28,43), (-95,12,9),
                   (-87,-4,-25), (-112,-12,-38), (-91,-39,-61)), 12)
         lock(19, (18, (54,38,54), (91,52,57), (103,30,29), (91,7,6),
@@ -469,8 +505,8 @@ def parted_locks(surface, center, style, rng):
         # Comb the short side down from the part, leaving the ear exposed.
         lock(19, (19, (-16,80,59), (-37,96,91), (-62,81,72), (-75,58,40),
                   (-88,35,8), (-79,18,23), (-72,14,7)), 18)
-        lock(20, (14, (-26,67,64), (-45,81,111), (-76,61,83), (-86,30,54),
-                  (-96,-1,25), (-85,-26,8), (-75,-44,-10)), 17)
+        lock(20, (14, (-26,67,64), (-44,88,112), (-80,67,83), (-88,30,54),
+                  (-97,7,27), (-83,-15,28), (-74,-30,6)), 17)
         lock(21, (9, (-39,73,59), (-14,108,80), (18,115,56), (39,107,36),
                   (60,99,16), (61,84,-4), (49,94,-24)), 18)
     # Fine strands cross the hairline and curl away from the main part.
@@ -478,7 +514,7 @@ def parted_locks(surface, center, style, rng):
              (34,112,32), (57,101,26), (69,82,14)), 18, wisp=True)
     lock(3, (3, (-22,80,62), (-41,92,72), (-62,83,53), (-68,74,31),
              (-74,64,11), (-76,59,6), (-70,66,-9)), 18, wisp=True)
-    lock(2, (12, (-28,82,47), (-10,111,93), (11,117,79), (29,110,55),
+    lock(2, (12, (-28,82,47), (-10,113,97), (15,119,84), (29,114,55),
              (47,105,32), (56,93,13), (73,80,9)), 18)
     if not waves:
         lock(19, (14, (-18,84,63), (-45,94,94), (-69,71,75), (-79,48,45),
@@ -486,6 +522,27 @@ def parted_locks(surface, center, style, rng):
     # A narrow arc follows the part toward the back to hide the pole.
     lock(0, (11, (-25,65,77), (-23,49,115), (-13,34,119), (4,12,118),
              (21,-10,117), (32,-39,108), (48,-65,88)), 19, wisp=True)
+    # Shorter independent arcs break up the pairs along the silhouette.
+    if waves:
+        lock(28, (15, (43, -9, 74), (87, -20, 92), (111, -39, 51), (97, -49, 15),
+                  (83, -59, -21), (94, -69, -60), (74, -76, -69)), 13)
+        lock(4, (5, (-27,76,68), (-3,113,104), (26,114,61), (42,107,44),
+                 (58,100,27), (80,91,27), (92,68,52)), 18, wisp=True)
+        lock(3, (4, (-40,73,67), (-70,79,86), (-102,52,42), (-85,56,9),
+                 (-68,60,-24), (-78,48,-41), (-92,32,-30)), 16, wisp=True)
+    else:
+        lock(2, (6, (-26,82,63), (-11,113,89), (16,119,64), (35,110,47),
+                 (54,101,30), (74,73,9), (66,70,-25)), 19, wisp=True)
+        lock(5, (12, (-26,25,80), (-53,33,115), (-93,21,94), (-94,5,57),
+                 (-95,-11,20), (-78,-22,26), (-73,-34,14)), 15)
+    if waves:
+        lock(2, (3.3, (-23,88,60), (-3,122,82), (16,118,64), (24,114,45),
+                 (32,110,26), (47,107,14), (69,88,19)), 19, wisp=True)
+        lock(4, (4, (-38,72,76), (-71,87,90), (-91,77,47), (-77,72,23),
+                 (-63,67,-1), (-75,68,-25), (-83,55,-31)), 18, wisp=True)
+    else:
+        lock(7, (18, (-28,52,80), (-59,65,119), (-84,52,90), (-91,26,67),
+                 (-98,0,44), (-93,-29,49), (-79,-46,14)), 16)
     return support
 
 
@@ -615,7 +672,7 @@ def groom(style, head, center, curves):
         for p, width in parted_locks(surface, center, style, rng):
             projection = rays @ p
             dist2 = np.maximum(0, p @ p-projection**2)
-            depth = projection-.004-dist2/(4*width)
+            depth = projection-.005-dist2/(4*width)
             radii[2:] = np.maximum(radii[2:], depth[2:])
         # Keep the underlying scalp continuous across the off-centre part.
         x, y, z = np.moveaxis(rays, 2, 0)
