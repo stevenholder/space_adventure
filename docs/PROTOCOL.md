@@ -275,7 +275,8 @@ Constants:
   ended without it: `moved` / `died` / `cancel` / `disconnect` (the
   gather rules), `no_space` (the bag filled during the channel; the
   structure stays), `not_empty` (a party member filled the chest
-  mid-channel), `not_found` (it went away). Phase 24: a demolish (an item
+  mid-channel), `not_found` (it went away), `try_again` (the XP a machine
+  still owes could not be stored; the machine stays). Phase 24: a demolish (an item
   with `demolish: true` — a site or a dock) ends `{"structure": <id>,
   "ok": true, "inventory": [...]}` with the structure gone and NOTHING
   added — the bag is as it was, whatever the site held is lost;
@@ -473,6 +474,9 @@ malformed. Their result adds `"machine"`, the view below.
   pushed to the linked output container as far as it fits.
 - XP for landed units is owed to the queuer and paid on that character's
   next touch of the machine (any `machine` action or buffer move): `paid`.
+  A completed `pick_up` also pays each queuer, online or not, what is still
+  owed. The debt is stored before the machine goes; if the store refuses it,
+  the pick-up ends `try_again` and the machine stays.
 - A machine with anything in a buffer or queue is `not_empty` to `pick_up`.
 
 No version bump: the opcode was reserved and every field is additive (an

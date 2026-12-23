@@ -296,14 +296,14 @@ in `deploy/prod`.
 
 ```sh
 curl -s http://192.168.1.163/version              # LAN, any node IP
-curl -s https://game.stevenholder.info/version    # public, via Cloudflare
+curl -s https://api.sunwarddivide.com/version    # public, via Cloudflare
 kubectl --context default -n space-adventure get pods,cluster
 ```
 
 Both must equal `git rev-parse --short HEAD:server`. The public door is
 Cloudflare-proxied DNS to the router: TLS ends at Cloudflare, clients dial
-`wss://game.stevenholder.info/ws` (the packaged client:
-`-serverUrl wss://game.stevenholder.info/ws`). Per-IP limits identify
+`wss://api.sunwarddivide.com/ws` (the packaged client:
+`-serverUrl wss://api.sunwarddivide.com/ws`). Per-IP limits identify
 public callers by CF-Connecting-IP — if the Cloudflare proxying is ever
 turned off, that header disappears and the limits fall back to the
 Traefik-appended X-Forwarded-For hop, which is then the router; check
@@ -360,7 +360,7 @@ The landing page's download buttons hit `/download/windows` and
 (`server/internal/web/download.go`), so the links never go stale.
 
 ```sh
-curl -sI https://game.stevenholder.info/download/windows | grep -i location
+curl -sI https://sunwarddivide.com/download/windows | grep -i location
 ```
 
 ### Linux client host requirements (#202)
@@ -427,7 +427,7 @@ system needs" (`server/internal/web/site/index.html`). Keep the two in step.
 
 ```sh
 kubectl --context default -n space-adventure rollout undo deploy/server
-curl -s https://game.stevenholder.info/version    # the previous build id
+curl -s https://api.sunwarddivide.com/version    # the previous build id
 ```
 
 The next release supersedes it. Every server build ever deployed is in
@@ -473,7 +473,7 @@ $K get rs -l app.kubernetes.io/name=server \
   -o custom-columns='REV:.metadata.annotations.deployment\.kubernetes\.io/revision,IMAGE:.spec.template.spec.containers[0].image,READY:.status.readyReplicas'
 $K get deploy/server -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'   # what it is trying to run
 $K get pods -l app.kubernetes.io/name=server                                       # ErrImagePull? CrashLoopBackOff?
-curl -s https://game.stevenholder.info/version                                       # what players get
+curl -s https://api.sunwarddivide.com/version                                       # what players get
 ```
 
 ### The undo rule
@@ -650,7 +650,7 @@ baseline's), and pin it:
 $K rollout undo deploy/server --to-revision=<good revision>
 $K rollout status deploy/server --timeout=180s
 $K get deploy/server -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
-curl -s https://game.stevenholder.info/version
+curl -s https://api.sunwarddivide.com/version
 ```
 
 If no listed revision is good, pin a GHCR build by hand (Deploy, "By

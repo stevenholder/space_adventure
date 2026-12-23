@@ -1485,14 +1485,20 @@ downloads with the bar, shows `RESTARTING…`, hands the swap to Velopack
 (`WaitExitThenApplyUpdates`, restart, the launcher's own arguments) and
 exits; the restarted launcher shows `UpToDate` and waits for PLAY.
 
+**Public names.** The site lives at `https://sunwarddivide.com`; the game
+and launcher use `api.sunwarddivide.com` (`/ws`, `/api/*`, `/version`).
+Pages asked for on `www.` or `api.` redirect to the site. The site calls
+`/api/*` on its own host, so its cookie stays same-origin. The earlier
+public name is retired (#237).
+
 **Server line.** `SERVER · ONLINE · 3 PLAYING` from `GET <site>/api/stats`
 (`online`, `players`) where `<site>` is the game URL's host over http(s)
-(`wss://game.stevenholder.info/ws` → `https://game.stevenholder.info`,
+(`wss://api.sunwarddivide.com/ws` → `https://api.sunwarddivide.com`,
 `ws://127.0.0.1:18080/ws` → `http://127.0.0.1:18080`), polled every 10 s
 while the window shows; `SERVER · UNREACHABLE` on any failure. PLAY is
 never gated on it. The game URL is the game's own rule: `-serverUrl`
 (anywhere in the launcher's arguments), else `SA_SERVER_URL`, else the
-public `wss://game.stevenholder.info/ws`.
+public `wss://api.sunwarddivide.com/ws`.
 
 **PLAY** (enabled when the update state allows it AND signed in) starts
 `game/<exe>` beside the launcher with:
@@ -2254,7 +2260,8 @@ one chest the owner placed, or the owner's vehicle hold, within 6 m) and
 lands its output in the output buffer, pushed on to the **linked output
 container** as far as it fits. A queue with nothing to take stalls
 `missing_materials`; a full output buffer stalls `output_full`. XP is
-owed to the queuer and paid on their next touch of the machine. No
+owed to the queuer and paid on their next touch of the machine; picking
+the machine up also pays each queuer, online or not, what it still owes. No
 conveyors, one link per side, no `craft_extra` bonus unit on a machine.
 Bench and forge stay tier-0 stations, so a new player can bootstrap
 without a machine.

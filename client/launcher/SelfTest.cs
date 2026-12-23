@@ -195,7 +195,7 @@ namespace SpaceAdventure.Launch
             l5.NotInstalled();
             Check("launcher: NotInstalled is DevBuild, PLAY enabled", l5.Now == Launcher.State.DevBuild && l5.PlayEnabled && l5.Line == "DEV BUILD · not installed, no update check");
             Check("launcher: site URL from the game URL",
-                Launcher.SiteUrl("wss://game.stevenholder.info/ws") == "https://game.stevenholder.info"
+                Launcher.SiteUrl("wss://api.sunwarddivide.com/ws") == "https://api.sunwarddivide.com"
                 && Launcher.SiteUrl("ws://127.0.0.1:18080/ws") == "http://127.0.0.1:18080");
             Check("launcher: server line", Launcher.ServerLine(3) == "SERVER · ONLINE · 3 PLAYING" && Launcher.ServerLine(null) == "SERVER · UNREACHABLE");
 
