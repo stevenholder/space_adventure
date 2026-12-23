@@ -4505,3 +4505,10 @@ throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
 
 Test code only; no server behaviour changes. Not done: adding `make test-pg`
 to CI, which is how this went unnoticed.
+
+**#218 — the Postgres store tests in CI.** New `ci.yml` job `server-pg`: a
+`postgres:17-alpine` service (the Makefile's image and credentials) and
+`go test -count=1 ./internal/store/...` with `TEST_DATABASE_URL` set.
+`tools/release/check-triggers.py`: OK. Proven by this PR's own CI run (the
+job's result is in the PR checks); on main before #213's fix the same
+command fails, as recorded above.
