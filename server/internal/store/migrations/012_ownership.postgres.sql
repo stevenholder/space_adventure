@@ -65,10 +65,12 @@ CREATE TABLE mesh_party (
   PRIMARY KEY (party_id, character_id)
 );
 
--- What a host owes a character it does not own; the owner collects it.
+-- What a host owes a character it does not own; the owner collects it. A
+-- collected grant stays for a while, so that one sent twice is paid once.
 CREATE TABLE mesh_inbox (
   id            TEXT  PRIMARY KEY,
   character_id  TEXT  NOT NULL,
-  grant_json    TEXT  NOT NULL
+  grant_json    TEXT  NOT NULL,
+  collected_ms  BIGINT
 );
 CREATE INDEX mesh_inbox_character ON mesh_inbox (character_id);

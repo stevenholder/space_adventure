@@ -146,12 +146,19 @@ func TestOwnershipFollowsDeleteAndEdit(t *testing.T) {
 			}
 			return n
 		}
+		if _, err := s.DB.ExecContext(ctx, `UPDATE player SET owner_host = 'h', arrival_id = 'a'`); err != nil {
+			t.Fatal(err)
+		}
 		if err := s.EditCharacter(ctx, "t1", "New", "hair.none", "skin.01", "suit.slate"); err != nil {
 			t.Fatal(err)
 		}
 		var epoch int
 		if err := s.DB.QueryRowContext(ctx, `SELECT owner_epoch FROM player WHERE token = 't1'`).Scan(&epoch); err != nil || epoch != 1 {
 			t.Fatalf("epoch after an edit: %d, %v; want 1", epoch, err)
+		}
+		var free bool
+		if err := s.DB.QueryRowContext(ctx, `SELECT owner_host IS NULL AND arrival_id IS NULL FROM player WHERE token = 't1'`).Scan(&free); err != nil || !free {
+			t.Fatalf("an edited character still has an owner (%v)", err)
 		}
 		if err := s.DeletePlayer(ctx, "t1"); err != nil {
 			t.Fatal(err)

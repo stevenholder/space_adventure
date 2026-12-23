@@ -334,7 +334,18 @@ const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, '') FRO
 // the caller distinguish sql.ErrNoRows from a real failure is how a database
 // outage gets silently treated as "new player" and wipes someone's progress.
 func (s *Store) GetPlayer(ctx context.Context, token string) (*Player, error) {
-	p, err := scanPlayer(s.DB.QueryRowContext(ctx, playerSelect+` WHERE token = $1`, token))
+	return ReadPlayer(ctx, s.DB, token)
+}
+
+// Queryer is *sql.DB or *sql.Tx.
+type Queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// ReadPlayer is GetPlayer inside a caller's transaction.
+func ReadPlayer(ctx context.Context, q Queryer, token string) (*Player, error) {
+	p, err := scanPlayer(q.QueryRowContext(ctx, playerSelect+` WHERE token = $1`, token))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -388,6 +399,32 @@ func scanPlayer(row scanner) (*Player, error) {
 	return &p, nil
 }
 
+// PlayerJSON is a player row's JSON columns.
+type PlayerJSON struct{ Inventory, Equipped, Missions, Skills string }
+
+// EncodePlayer renders p's JSON columns.
+func EncodePlayer(p *Player) (out PlayerJSON, err error) {
+	inventory, err := EncodeStacks(p.Inventory)
+	if err != nil {
+		return out, fmt.Errorf("store: encoding inventory: %w", err)
+	}
+	equipped, err := encodeEquipped(p.Equipped)
+	if err != nil {
+		return out, fmt.Errorf("store: encoding equipped: %w", err)
+	}
+	missions := []byte("{}")
+	if p.Missions != nil {
+		if missions, err = json.Marshal(p.Missions); err != nil {
+			return out, fmt.Errorf("store: encoding missions: %w", err)
+		}
+	}
+	skills, err := json.Marshal(p.Skills)
+	if err != nil {
+		return out, fmt.Errorf("store: encoding skills: %w", err)
+	}
+	return PlayerJSON{string(inventory), string(equipped), string(missions), string(skills)}, nil
+}
+
 // PutPlayer inserts or updates the row for p.Token, stamping UpdatedMs.
 //
 // One statement, ON CONFLICT DO UPDATE — supported by both engines
@@ -397,27 +434,10 @@ func (s *Store) PutPlayer(ctx context.Context, p *Player) error {
 	return putPlayer(ctx, s.DB, p, false)
 }
 
-func putPlayer(ctx context.Context, db interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, p *Player, createOnly bool) error {
-	inventory, err := EncodeStacks(p.Inventory)
+func putPlayer(ctx context.Context, db execer, p *Player, createOnly bool) error {
+	doc, err := EncodePlayer(p)
 	if err != nil {
-		return fmt.Errorf("store: encoding inventory: %w", err)
-	}
-	equipped, err := encodeEquipped(p.Equipped)
-	if err != nil {
-		return fmt.Errorf("store: encoding equipped: %w", err)
-	}
-	missions, err := json.Marshal(p.Missions)
-	if err != nil {
-		return fmt.Errorf("store: encoding missions: %w", err)
-	}
-	if p.Missions == nil {
-		missions = []byte("{}")
-	}
-	skillsCol, err := json.Marshal(p.Skills)
-	if err != nil {
-		return fmt.Errorf("store: encoding skills: %w", err)
+		return err
 	}
 
 	now := time.Now().UnixMilli()
@@ -456,7 +476,7 @@ func putPlayer(ctx context.Context, db interface {
 		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17`
 	}
 	_, err = db.ExecContext(ctx, query,
-		p.Token, p.Name, p.Credits, string(inventory), string(equipped), string(missions), string(skillsCol),
+		p.Token, p.Name, p.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
 		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.CharacterID, p.AccountID)
 	if err != nil {
 		if isUnique(err) {

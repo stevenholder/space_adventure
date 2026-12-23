@@ -43,7 +43,13 @@ const structureColumns = `id, owner, owner_name, item, x, y, z, yaw, placed_ms, 
 // ListStructures returns every placed structure, oldest first (the server
 // loads them all at boot).
 func (s *Store) ListStructures(ctx context.Context) ([]Structure, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+structureColumns+` FROM structure ORDER BY placed_ms, id`)
+	return ReadStructures(ctx, s.DB, `TRUE`)
+}
+
+// ReadStructures returns the rows where matches (portable SQL with $N for
+// args), oldest first, inside a caller's transaction if q is one.
+func ReadStructures(ctx context.Context, q Queryer, where string, args ...any) ([]Structure, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+structureColumns+` FROM structure WHERE `+where+` ORDER BY placed_ms, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("store: listing structures: %w", err)
 	}
@@ -114,23 +120,13 @@ func putBag(ctx context.Context, db execer, p *Player) error {
 	if p == nil {
 		return nil
 	}
-	inventory, err := EncodeStacks(p.Inventory)
+	doc, err := EncodePlayer(p)
 	if err != nil {
-		return fmt.Errorf("store: encoding inventory: %w", err)
-	}
-	equipped, err := encodeEquipped(p.Equipped)
-	if err != nil {
-		return fmt.Errorf("store: encoding equipped: %w", err)
-	}
-	missions := []byte("{}")
-	if p.Missions != nil {
-		if missions, err = json.Marshal(p.Missions); err != nil {
-			return fmt.Errorf("store: encoding missions: %w", err)
-		}
+		return err
 	}
 	if _, err := db.ExecContext(ctx,
 		`UPDATE player SET credits = $1, inventory = $2, equipped = $3, missions = $4, updated_ms = $5 WHERE token = $6`,
-		p.Credits, string(inventory), string(equipped), string(missions), time.Now().UnixMilli(), p.Token); err != nil {
+		p.Credits, doc.Inventory, doc.Equipped, doc.Missions, time.Now().UnixMilli(), p.Token); err != nil {
 		return fmt.Errorf("store: saving a bag: %w", err)
 	}
 	return nil

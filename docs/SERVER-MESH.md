@@ -187,7 +187,8 @@ CREATE TABLE mesh_transfer (
 
 CREATE TABLE mesh_party (party_id TEXT, character_id TEXT UNIQUE, joined_ms BIGINT NOT NULL,
   PRIMARY KEY (party_id, character_id));
-CREATE TABLE mesh_inbox (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, grant_json TEXT NOT NULL);
+CREATE TABLE mesh_inbox (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, grant_json TEXT NOT NULL,
+  collected_ms BIGINT);                               -- kept an hour, so a grant sent twice is paid once
 ```
 
 SQLite cannot add a NOT NULL column with a random default, so its version of
@@ -246,6 +247,7 @@ A write that touches only buildings leaves out statement 3.
 - A write holds the host's row from statement 1 to its end. A takeover needs that
   row `FOR UPDATE`, so it waits, and then reads what was saved.
 - The host numbers its saves, so a late duplicate of an old save is refused too.
+  Every try takes a new number: one whose answer was lost may have been written.
 - A save **never inserts** the player row, so it cannot bring back a deleted
   character.
 - Locks are always taken in this order: host rows by `host_uid`, place rows by
@@ -267,7 +269,12 @@ A write that touches only buildings leaves out statement 3.
 - The final save on leaving clears `owner_host`.
 
 A character's epoch only rises: on taking it, committing a transfer, deleting or
-editing it from the site, and recovering it from a dead host.
+editing it from the site, and recovering it from a dead host. An edit also clears
+`owner_host` and `arrival_id`, so the player can log in again at once.
+
+The answer to any of these can be lost after the database did the work. A host
+that finds itself as the owner of a place or character it does not know it has
+takes it again, with the next epoch.
 
 ### Where a building belongs
 
