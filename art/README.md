@@ -679,10 +679,11 @@ For a hair revision, run the same Blender pass and use
 `node tools/colonists.mjs --hair-only` to keep the shipped body meshes intact.
 Each style shares its color and normal maps across all fits in `art/tex/hair-*`.
 The upper half of the atlas shades the fitted shell. The lower half supplies
-strand masks for Curly Crop, High Bun, Waves and Sweep. Each of these styles
-uses a second surface on the same mesh for the blended hairline. Both surfaces
-share textures and normals along their boundary. The main locks use alpha
-testing so overlapping strands write depth.
+strand masks for Curly Crop and High Bun and opaque shading for Waves and
+Sweep. Each style uses a second surface for the blended hairline. Both surfaces
+share textures and normals along their boundary. The main locks write depth.
+Waves and Sweep taper to geometric tips so the character stage can apply
+multisample anti-aliasing along the whole silhouette.
 Waves and Sweep use the millimetre guides in `parted_locks` for the fringe,
 part and curls around the ears. Each guide fans out into two curved strips
 with different widths and tip lengths. Narrower strips add loose hairs.

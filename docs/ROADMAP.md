@@ -1,5 +1,9 @@
 # Roadmap
 
+**#268 Character portraits — defaults chosen, open to review.** The character
+stage uses at least 4× MSAA to smooth strand edges and restores the previous
+viewport setting when it closes.
+
 **#266 Hair detail — defaults chosen, open to review.** Sweep uses the cool
 silver from the owner’s side-swept reference. Waves and Sweep use layered,
 tapered locks. Both styles, Curly Crop and High Bun use blended hairlines.

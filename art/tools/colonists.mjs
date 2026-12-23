@@ -59,7 +59,9 @@ async function replace(asset, template, source, style) {
           }
           mat.setBaseColorTexture(map('')).setNormalTexture(map('-normal'))
           mat.setRoughnessFactor(style === 'fade' ? .79 : style === 'crop' ? .76 : style === 'high_bun' ? .66 : .78)
-          mat.setAlphaMode(style === 'fade' ? 'BLEND' : 'MASK')
+          // Waves and Sweep taper in geometry, so MSAA can cover even subpixel tips.
+          const masked = style === 'crop' || style === 'high_bun'
+          mat.setAlphaMode(style === 'fade' ? 'BLEND' : masked ? 'MASK' : 'OPAQUE')
         }
         mats.set(id, mat)
       }
