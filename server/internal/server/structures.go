@@ -359,7 +359,7 @@ func (s *Server) persistStructure(key string) {
 	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	row, live := s.structureRowLocked(key)
-	_, owing := s.settling[key]
+	owing := s.settling[key] != nil
 	s.mu.Unlock()
 	if owing {
 		return // issue #163: the row holds the debt until settlePickUp pays it
@@ -734,18 +734,19 @@ func (s *Server) drainPickUps(due []*client) {
 					return
 				}
 			}
-			s.world.Remove(e.ID)
 			key = st.Key
 			if st.Machine != nil && len(st.Machine.XPOwed) > 0 {
+				row, _ := s.structureRowLocked(key)
 				if s.settling == nil {
-					s.settling = map[string]map[string]map[string]int64{}
+					s.settling = map[string]*pickUpDebt{}
 				}
-				s.settling[key], owing = st.Machine.XPOwed, true
+				s.settling[key], owing = &pickUpDebt{row: row, owed: st.Machine.XPOwed}, true
 			}
+			s.world.Remove(e.ID)
 			s.endPickUp(c, "", append([]store.Stack{}, p.Inventory...))
 		})
 		if owing {
-			go s.settlePickUp(key, false)
+			go s.settlePickUp(key)
 		} else if key != "" {
 			go s.persistStructure(key)
 		}

@@ -107,8 +107,9 @@ func (s *Store) DeleteStructure(ctx context.Context, id string) error {
 // DeleteStructurePaying removes one structure and adds owed (token -> skill
 // -> XP) to those characters' rows, in one transaction: a machine's debt
 // leaves its row exactly when it reaches the queuers' (issue #163). With the
-// row already gone it pays nothing, so a repeat is harmless. A token without
-// a row (a deleted character, a tokenless session) is skipped.
+// row already gone it pays nothing, so a repeat is harmless; the caller must
+// have stored the row first, or that is a debt dropped, not a repeat. A token
+// without a row (a deleted character, a tokenless session) is skipped.
 func (s *Store) DeleteStructurePaying(ctx context.Context, id string, owed map[string]map[string]int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

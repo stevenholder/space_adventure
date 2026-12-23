@@ -275,6 +275,11 @@ func (s *Server) payMachineXPLocked(c *client, m *machineState) map[string]int64
 	if len(owed) == 0 {
 		return nil
 	}
+	select {
+	case <-c.done:
+		return nil // disconnecting: the final save may be past taking awards
+	default:
+	}
 	delete(m.XPOwed, c.ownerKey())
 	for skill, xp := range owed {
 		c.awardLocked(skill, xp)
@@ -282,48 +287,89 @@ func (s *Server) payMachineXPLocked(c *client, m *machineState) map[string]int64
 	return owed
 }
 
+// pickUpDebt is what a picked-up machine still owed (token -> skill -> XP)
+// and its last row. stored is set once that row is known to be in the store,
+// debt and all: only from then on does an absent row prove the debt was paid.
+type pickUpDebt struct {
+	row    store.Structure
+	owed   map[string]map[string]int64
+	stored bool
+}
+
 // settlePickUp pays every queuer what picked-up machine key still owed them
-// and deletes its row, all in one store transaction (issue #163). That is the
-// queuers' last touch: the machine is gone. A character in the world is paid
-// in memory too, since their next save replaces the row; sessionMu keeps
-// anyone from being between the two. If the store fails nobody is paid and
-// the row keeps the debt. final is CloseAll's call, after every session's
-// last save; the background call leaves a closing server's to it. Called
-// with no lock held: a leave under sessionMu waits for its own identity.
-func (s *Server) settlePickUp(key string, final bool) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
-	s.structWriteMu.Lock()
-	defer s.structWriteMu.Unlock()
-	s.mu.Lock()
-	owed, ok := s.settling[key]
-	if !ok || s.closing && !final {
-		s.mu.Unlock()
-		return
+// and deletes its row (issue #163). That is the queuers' last touch: the
+// machine is gone. A queuer's open sessions are paid in memory as well, every
+// one of them, because each save replaces the whole row; their saves wait
+// from before the commit until the sheet has the XP, so none can write a
+// sheet from before it. If the store fails nobody is paid and the debt stays
+// for CloseAll to retry. Called with no lock held.
+func (s *Server) settlePickUp(key string) {
+	type paid struct {
+		c       *client
+		results []xpResult
 	}
-	live := map[string]*client{}
-	for _, c := range s.clients {
-		live[c.ownerKey()] = c
-	}
-	s.mu.Unlock()
-	if s.store != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-		defer cancel()
-		if err := s.store.DeleteStructurePaying(ctx, key, owed); err != nil {
-			log.Printf("machines: settling %s: %v", key, err)
+	var told []paid
+	func() {
+		s.sessionMu.Lock()
+		defer s.sessionMu.Unlock()
+		s.structWriteMu.Lock()
+		defer s.structWriteMu.Unlock()
+		s.mu.Lock()
+		debt := s.settling[key]
+		if debt == nil {
+			s.mu.Unlock()
 			return
 		}
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.settling, key)
-	for token, skills := range owed {
-		if c := live[token]; c != nil {
-			for skill, xp := range skills {
-				c.awardLocked(skill, xp)
+		open := map[*client]map[string]int64{}
+		for c := range s.seated {
+			if owed := debt.owed[c.ownerKey()]; len(owed) > 0 {
+				open[c] = owed
 			}
 		}
+		s.mu.Unlock()
+		for c := range open { // everything else holds one saveMu at a time
+			c.ident.saveMu.Lock()
+			defer c.ident.saveMu.Unlock()
+		}
+		if s.store != nil && !s.settleRow(key, debt) {
+			return
+		}
+		s.mu.Lock()
+		delete(s.settling, key)
+		s.mu.Unlock()
+		for c, owed := range open {
+			told = append(told, paid{c, c.creditXP(func() map[string]int64 { return owed })})
+		}
+	}()
+	for _, p := range told {
+		s.announceXP(p.c, p.results)
 	}
+}
+
+// settleRow is settlePickUp's store half; false when the debt is not known
+// to be paid. The row goes in first, whatever the store held (a machine whose
+// earlier writes failed has none, or an old one). A failed payment is tried
+// again at once: its commit may have landed, and the saves are still held.
+func (s *Server) settleRow(key string, debt *pickUpDebt) bool {
+	if !debt.stored {
+		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		defer cancel()
+		if err := s.store.PutStructure(ctx, &debt.row); err != nil {
+			log.Printf("machines: settling %s: %v", key, err)
+			return false
+		}
+		debt.stored = true
+	}
+	for range 2 {
+		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		err := s.store.DeleteStructurePaying(ctx, key, debt.owed)
+		cancel()
+		if err == nil {
+			return true
+		}
+		log.Printf("machines: settling %s: %v", key, err)
+	}
+	return false
 }
 
 // machineViewLocked is m as the panel shows it. Under s.mu.

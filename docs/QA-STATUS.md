@@ -4142,12 +4142,13 @@ units' XP. No wire, refusal, schema, client or balance change.
 honest refusal needs a new reason and client text. It would also lock the machine for good if a queuer
 never returned or left the party.
 
-**How.** `drainPickUps` hands the debt to `settlePickUp` (`machines.go`). One store transaction
-(`DeleteStructurePaying`) deletes the machine's row and adds the XP to each queuer's row; a repeat pays
-nothing. Online queuers are paid in memory too, because their next save replaces the row. `sessionMu` keeps
-the payment out of a login (row read to publish) and a logout (unpublish to final save). If the store
-fails, nobody is paid and the row keeps the debt. `leave` now also saves XP not yet swept (up to 1 s of
-it, from any source), which used to be lost on a quick quit.
+**How** (as corrected in review round 1, below). `drainPickUps` hands the debt and the machine's last row to
+`settlePickUp` (`machines.go`). It stores that row, then in one transaction (`DeleteStructurePaying`) deletes
+it and adds the XP to each queuer's row; a repeat pays nothing. Every open session of a queuer is credited in
+memory too, because each save replaces the whole row, and those sessions' saves wait from before the commit
+until the sheet has the XP. If the store fails, nobody is paid and the debt is kept for the shutdown's retry.
+`leave` now also saves XP not yet swept (up to 1 s of it, from any source), which used to be lost on a quick
+quit.
 
 **Before the fix**, the new tests on unmodified server code
 (from `server/`: `go test -count=1 -v -run 'TestPickUp' ./internal/server/`), exit 1:
@@ -4169,7 +4170,7 @@ TestPickUpWhileQueuerComesAndGoes
 Each also failed the same way after both restarts. `TestPickUpStoreFailureKeepsTheDebt` and
 `TestPickUpWithNothingOwed` passed before and after: they guard, they do not show the bug.
 
-**After the fix**, from `server/`:
+**After the first version of the fix**, from `server/` (round 1 has the current results):
 
 | Command | Result |
 |---|---|
@@ -4180,8 +4181,30 @@ Each also failed the same way after both restarts. `TestPickUpStoreFailureKeepsT
 | `go test -count=1 -json ./...` (counted) | 437 tests and 49 subtests PASS, 0 FAIL, 12 skipped (all Postgres) |
 | `go test -race -count=1 ./internal/server/ ./internal/store/` | ok, no race |
 
-With `sessionMu` made shared in `settlePickUp`, the comes-and-goes test loses XP (63 of 84); with the
-`leave` save disabled, the immediate-restart test does (0 of 7). Both were put back.
+**Review round 1** (independent review of PR #188 at `2f82fc1`, four blocking findings):
+
+| Finding | Correction | Tests |
+|---|---|---|
+| R1: an autosave before the sweep writes the unpaid sheet over the payment | The payment goes straight to the sheet, not through the 1 s sweep; the session's saves (`saveMu`) are held across the commit | `TestPickUpAutosaveBeforeSweepKeepsAward`, `TestPickUpWaitsForSaveInFlight` |
+| R2: a disconnect while the sweep holds XP it has not applied | The sweep takes the batch with the identity already locked, so the final save waits for it. A touch by a session being torn down leaves the debt on the machine | `TestDisconnectDuringXPSweepKeepsAward`, `TestMachineKeepsDebtWhenToucherIsLeaving` |
+| R3: overlapping sessions of one character | `Server.seated` holds every session from its row read to its final save; all of a queuer's are credited, so any may save last | `TestPickUpWithOverlappingSessions` (both orders, with a reconnect), `TestPickUpPaysSessionOutsideTheWorld`, `TestPickUpWaitsForJoinReadingItsRow` |
+| R4: no row was taken as proof of payment | The row is stored, debt and all, before the first payment; only then does its absence mean paid | `TestPickUpOfMachineTheStoreMissed` (no row, old row), `TestPickUpWhileStoreNeverTookTheMachine`, `TestPickUpRetryAfterLostAnswer` |
+
+`TestPickUpStoreFailureKeepsTheDebt` now goes on to pick the machine up again after the restart and checks the
+XP through two more. The R1 to R4 tests run in a world whose tick and sweep never start, so they make the order
+themselves, and the crash checks read the store without a shutdown. Each defect was put back alone through
+`go test -overlay` (eight variants, including the join guard and the torn-down touch): every one made its test
+fail.
+
+From `server/`:
+
+| Command | Result |
+|---|---|
+| `gofmt -l .` | lists nothing |
+| `go build ./...`, `go vet ./...` | exit 0 |
+| `go test -count=1 -json ./...` (counted) | exit 0, 9 packages ok; 447 tests and 53 subtests PASS, 0 FAIL, 12 skipped (all Postgres) |
+| `go test -race -count=1 ./internal/server/ ./internal/store/` | ok, no race |
+| `go test -race -count=5` on the round 1 tests that do not restart, and two that do | ok, no race |
 
 **Not verified, needed before merge.** `AGENTS.md` requires a server change to be proven on kind
 (`make up`, then the harness against it). That was not run, nor were `make harness`, `make test-pg` or any
@@ -4196,5 +4219,12 @@ that `make test-pg` will run.
 - Deleting the owner's character still removes their machines with any XP owed to others. Not #163.
 - A hard crash can still bring back a machine whose row was not deleted yet, as before this fix. It comes
   back with its debt unpaid, so the XP is not doubled; the item may be.
-- An online queuer's row is credited at once, but an autosave inside the next second can write the sheet
-  from before the sweep. A hard crash before the save after that (30 s) loses the award.
+- Two live connections of one character are still allowed, as before, and the last save still wins for
+  everything else, XP paid by an ordinary touch included. Only a pick-up's payment is safe from it. Ending
+  that means one session per character, which is the owner's rule to make.
+- XP from an ordinary touch still reaches the row with the next save (30 s), so a hard crash can lose it.
+- A failed settlement is retried only at shutdown. After a hard crash instead, the machine is back with its
+  debt, if its row was ever stored; if the store never took it, the debt is lost with the process.
+- If a payment's commit lands but its answer is lost, it is retried at once. If the retry fails too, a session
+  saving, joining or leaving before the shutdown's retry can lose or double that one payment. Likewise a save
+  that timed out after 5 s could still land late inside Postgres. Both need the store failing mid-write.
