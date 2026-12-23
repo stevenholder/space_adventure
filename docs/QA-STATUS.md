@@ -4488,3 +4488,20 @@ Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
 - node test/station-pair.mjs <Godot-console> 29192 passed on the local
   #190 server with seed 1337 and SQLite. Both clients qualified and
   resumed at the dock. No actual shuttle transfer or human timing trial.
+
+## #213 — `make test-pg` green again (2026-12-23)
+
+On main `81a23c8`, `make test-pg` exits 2: every Postgres store test after
+the first fails with `applying migration 011_training.sql: ERROR: relation
+"training" already exists`. Four tests dropped a hand-kept list of tables
+that did not include `training` (added by #190). They now reset the
+throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
+
+| What | Result |
+|---|---|
+| `make test-pg` on main `81a23c8`, before | exit 2, the error above in `TestCountAndListAccountPlayers`, `TestMigrate_Postgres`, `TestKittedWeaponRoundTrip`, `TestPlayerRoundTripPostgres`, `TestStructureRoundTrip` and others |
+| `make test-pg` on this branch | exit 0, `ok space-adventure/server/internal/store` |
+| `gofmt -l .`, `go vet ./internal/store/...`, `go test -count=1 ./internal/store/...` (SQLite) | clean, ok |
+
+Test code only; no server behaviour changes. Not done: adding `make test-pg`
+to CI, which is how this went unnoticed.
