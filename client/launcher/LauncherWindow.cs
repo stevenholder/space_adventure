@@ -229,6 +229,7 @@ namespace SpaceAdventure.Launch
 
         /// <summary>Both gates open: what a click on PLAY would do (the shot rig and --autoplay read it).</summary>
         public bool PlayEnabled => _play.Enabled;
+        public void FocusPlay() => _play.Focus();
 
         private static TextBlock Text(string text, double size, Color color) => new TextBlock
         {
@@ -319,6 +320,17 @@ namespace SpaceAdventure.Launch
                 Paint();
                 if (click) _onPressed?.Invoke();
             };
+            // Keyboard: a tab stop, Enter or Space presses it, and focus shows
+            // as a double outline (cream edge, outer ring) per UI_DESIGN_SYSTEM.
+            Focusable = true;
+            KeyDown += (_, e) =>
+            {
+                if (e.Key is not (Key.Enter or Key.Space) || !_enabled) return;
+                e.Handled = true;
+                _onPressed?.Invoke();
+            };
+            GotFocus += (_, _) => Paint();
+            LostFocus += (_, _) => Paint();
             Paint();
         }
 
@@ -338,7 +350,7 @@ namespace SpaceAdventure.Launch
         public bool Enabled
         {
             get => _enabled;
-            set { if (_enabled == value) return; _enabled = value; Paint(); }
+            set { if (_enabled == value) return; _enabled = value; Focusable = value; Paint(); }
         }
 
         private void Paint()
@@ -346,6 +358,8 @@ namespace SpaceAdventure.Launch
             Color face = !_enabled ? _offFace : _down && _over ? Scale(_face, 0.85f) : _over ? Scale(_face, _hover) : _face;
             Background = new SolidColorBrush(face);
             _label.Foreground = new SolidColorBrush(_enabled ? _text : LauncherWindow.Dust);
+            BorderBrush = new SolidColorBrush(IsFocused ? LauncherWindow.Cream : LauncherWindow.Ink);
+            BoxShadow = IsFocused ? new BoxShadows(new BoxShadow { Spread = 2, Color = LauncherWindow.Amber }) : default;
         }
 
         private static Color Scale(Color c, float k) => Color.FromRgb(

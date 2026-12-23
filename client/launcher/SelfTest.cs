@@ -14,6 +14,22 @@ namespace SpaceAdventure.Launch
 {
     public static class SelfTest
     {
+        /// <summary>A launcher button from the keyboard: a tab stop while enabled, Enter and Space press it.</summary>
+        private static void ButtonChecks(Action<string, bool> Check)
+        {
+            Program.Headless();
+            int pressed = 0;
+            Btn b = Btn.Primary("PLAY", 22, () => pressed++);
+            void Key(Avalonia.Input.Key k) => b.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = k });
+            Key(Avalonia.Input.Key.Enter);
+            Key(Avalonia.Input.Key.Space);
+            Key(Avalonia.Input.Key.A);
+            Check("button: Enter and Space press it, another key does not", pressed == 2 && b.Focusable);
+            b.Enabled = false;
+            Key(Avalonia.Input.Key.Enter);
+            Check("button: disabled is no tab stop and ignores Enter", pressed == 2 && !b.Focusable);
+        }
+
         public static int Run()
         {
             int failed = 0;
@@ -64,6 +80,11 @@ namespace SpaceAdventure.Launch
             catch (Exception e) { moving = e; }
             Check("stall: a download that keeps moving finishes", moving == null && last == 100);
             Check("stall: the limit is 120 s", Controller.StallLimit == TimeSpan.FromSeconds(120));
+
+            // Last: it starts Avalonia, whose synchronization context would
+            // deadlock the blocking waits above.
+            try { ButtonChecks(Check); }
+            catch (Exception e) { Check($"button: no exception ({e.Message})", false); }
 
             Console.WriteLine(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;

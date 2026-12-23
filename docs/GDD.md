@@ -1536,12 +1536,14 @@ godot-run` / `godot-dev` still print `world ready`.
 **Rigs.** The launcher's `--selftest` (headless, exit 0/1, one line per
 check, `OVERALL: PASS`): both models, the `sa.cfg` identity edit (other
 sections byte for byte, odd characters, a missing file), the exit-code
-table, argument forwarding, the stall guard; CI runs it (`make
+table, argument forwarding, the stall guard, a button from the keyboard; CI runs it (`make
 launcher-test`, and the published Linux launcher in `client-export`).
 `--shot <abs png> --state
 <checking|updating|restarting|uptodate|devbuild|offline> [--login
-<signedout|busy|signedin|failed>]` renders the window offscreen (Skia, no
-display) with fake text, for `test/out/ui/`. `--autoplay` presses PLAY
+<signedout|busy|signedin|failed>] [--focus play]` renders the window offscreen (Skia, no
+display) with fake text, for `test/out/ui/`. Every button is a tab stop
+while enabled, pressed by Enter or Space, and shows keyboard focus as a
+cream edge with an outer amber ring. `--autoplay` presses PLAY
 the first time both gates open (an e2e with nobody at the window). The
 game's `-uiLauncher`, `-uiLogin`, `-uiPlayAfter`, `-uiPlayReal` and
 `-uiDot` are gone with the in-game launcher.

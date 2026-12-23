@@ -4201,3 +4201,13 @@ godot-conformance`, Godot `-selftest`: PASS. `make harness`: 41 PASS / 0 FAIL.
 the game alone with no session exits 64; launcher `--autoplay` → `launcher:
 play` → `select: open` → `game exited 0: Exit`, with a `[settings]` line in
 `sa.cfg` kept.
+
+**Review fix (Codex, PR #200): launcher buttons from the keyboard.** The
+buttons were pointer-only. Now each is a tab stop while enabled, Enter or
+Space presses it, and focus draws a cream edge with an outer amber ring.
+`make launcher-test`: `PASS button: Enter and Space press it, another key
+does not`, `PASS button: disabled is no tab stop and ignores Enter`,
+`OVERALL: PASS`. `--shot … --state uptodate --login signedin --focus play` →
+`test/out/ui/p196-launcher-focus-play.png`: the cream edge reads; the amber
+ring blends into PLAY's amber face. Not verified: tabbing through the real
+window (the checks raise key events on the button).

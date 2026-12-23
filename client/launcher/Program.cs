@@ -4,7 +4,7 @@
 //
 //   SpaceAdventure [game args…]                       the launcher (Controller)
 //   SpaceAdventure --selftest                         headless checks, exit 0/1
-//   SpaceAdventure --shot <png> --state <s> [--login <s>]   the faked window to a PNG
+//   SpaceAdventure --shot <png> --state <s> [--login <s>] [--focus play]   the faked window to a PNG
 //
 // Every argument that is not the launcher's own is forwarded to the game on
 // PLAY (`-- -serverUrl ws://…`), so a shortcut that pointed at the old
@@ -31,7 +31,7 @@ namespace SpaceAdventure.Launch
             VelopackApp.Build().Run();
 
             if (Array.IndexOf(args, "--selftest") >= 0) return SelfTest.Run();
-            if (Arg(args, "--shot") is string shot) return Shot(shot, Arg(args, "--state") ?? "checking", Arg(args, "--login"));
+            if (Arg(args, "--shot") is string shot) return Shot(shot, Arg(args, "--state") ?? "checking", Arg(args, "--login"), Arg(args, "--focus"));
 
             App.Args = args;
             return Builder().UsePlatformDetect().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
@@ -71,13 +71,17 @@ namespace SpaceAdventure.Launch
             .WithInterFont()
             .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
 
+        /// <summary>Avalonia offscreen (Skia): no display, for --shot and --selftest's button checks.</summary>
+        public static void Headless() =>
+            Builder().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+
         /// <summary>
         /// --shot: the window in a named state with fake text, rendered offscreen
         /// with Skia (no display, no network), saved as a PNG at 560×360.
         /// </summary>
-        private static int Shot(string path, string state, string login)
+        private static int Shot(string path, string state, string login, string focus)
         {
-            Builder().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+            Headless();
             var launch = new Launcher();
             switch (state)
             {
@@ -104,6 +108,7 @@ namespace SpaceAdventure.Launch
             w.SetLogin(lg);
             w.SetServer(Launcher.ServerLine(3));
             w.Show();
+            if (focus == "play") w.FocusPlay(); // the keyboard-focus outline, for a shot
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             using var frame = w.CaptureRenderedFrame();
             if (frame == null) { Console.Error.WriteLine("shot: nothing rendered"); return 1; }
