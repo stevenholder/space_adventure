@@ -1,6 +1,7 @@
 // --selftest: the launcher's checks that need no display, no network and no
 // install -- the two models (moved here from the game's -selftest with them),
-// the sa.cfg identity edit, the exit-code table, the stall guard, the
+// the sa.cfg identity edit, the exit-code table, the stall guard, the lines a
+// window that cannot open prints, the libssl and game-library checks, the
 // single-launcher lock. Console runner, one line per check, exit 0/1, same
 // shape as the game's -selftest.
 
@@ -44,12 +45,24 @@ namespace SpaceAdventure.Launch
             try { CfgChecks(Check); }
             catch (Exception e) { Check($"sa.cfg: no exception ({e.Message})", false); }
 
-            // The game's exit code (GDD "Launcher"): 64 hands back, anything else ends the launcher.
-            Check("exit: 64 shows the window", Controller.AfterGame(64, false) == Controller.After.ShowWindow);
-            Check("exit: 64 with an update ready restarts into it", Controller.AfterGame(64, true) == Controller.After.RestartIntoUpdate);
-            Check("exit: 0 ends the launcher", Controller.AfterGame(0, false) == Controller.After.Exit);
-            Check("exit: 0 with an update ready applies it, no restart", Controller.AfterGame(0, true) == Controller.After.ApplyAndExit);
-            Check("exit: 1 (a crash) ends the launcher", Controller.AfterGame(1, false) == Controller.After.Exit);
+            // The game's exit code (GDD "Launcher"): 64 hands back, 0 ends the
+            // launcher, anything else brings the window back saying so (#208).
+            Check("exit: 64 shows the window", Controller.AfterGame(64, false, false) == Controller.After.ShowWindow);
+            Check("exit: 64 with an update ready restarts into it", Controller.AfterGame(64, true, false) == Controller.After.RestartIntoUpdate);
+            Check("exit: 0 ends the launcher", Controller.AfterGame(0, false, false) == Controller.After.Exit);
+            Check("exit: 0 with an update ready applies it, no restart", Controller.AfterGame(0, true, false) == Controller.After.ApplyAndExit);
+            Check("exit: 1 and 139 (a crash) show the window with the stopped line",
+                Controller.AfterGame(1, false, false) == Controller.After.ShowStopped && Controller.AfterGame(139, false, false) == Controller.After.ShowStopped);
+            Check("exit: a crash with an update ready restarts into it", Controller.AfterGame(139, true, false) == Controller.After.RestartIntoUpdate);
+            Check("exit: --autoplay, a crash ends the launcher (nobody at the window)",
+                Controller.AfterGame(1, false, true) == Controller.After.Exit && Controller.AfterGame(137, true, true) == Controller.After.ApplyAndExit);
+            Check("exit: --autoplay, 0 and 64 as without it",
+                Controller.AfterGame(0, false, true) == Controller.After.Exit && Controller.AfterGame(64, false, true) == Controller.After.ShowWindow);
+            var stopped = Controller.StoppedLine(139);
+            Check("exit: the stopped line names the code and the game's log",
+                stopped.Head == "THE GAME STOPPED UNEXPECTEDLY · EXIT 139" && stopped.Detail.StartsWith("its log: ", StringComparison.Ordinal)
+                && stopped.Detail.EndsWith(Path.Combine("app_userdata", "Space Adventure", "logs", "godot.log"), StringComparison.Ordinal)
+                && Controller.GameLog() == Path.Combine(SaCfg.UserDir(), "logs", "godot.log"));
 
             // Arguments: ours stay here, the game's go through in order.
             string[] args = { "--autoplay", "--", "-serverUrl", "ws://127.0.0.1:18240/ws" };
@@ -82,6 +95,9 @@ namespace SpaceAdventure.Launch
             Check("stall: a download that keeps moving finishes", moving == null && last == 100);
             Check("stall: the limit is 120 s", Controller.StallLimit == TimeSpan.FromSeconds(120));
 
+            StartFailedChecks(Check);
+            LibraryChecks(Check);
+
             try { GuardChecks(Check); }
             catch (Exception e) { Check($"guard: no exception ({e.Message})", false); }
 
@@ -92,6 +108,67 @@ namespace SpaceAdventure.Launch
 
             Console.WriteLine(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;
+        }
+
+        /// <summary>
+        /// #202: a window that cannot open says why. The messages are the ones
+        /// the released AppImage printed in bare containers.
+        /// </summary>
+        private static void StartFailedChecks(Action<string, bool> Check)
+        {
+            const string skia = "Unable to load shared library 'libSkiaSharp' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \n"
+                + "libfontconfig.so.1: cannot open shared object file: No such file or directory\n"
+                + "libSkiaSharp.so: cannot open shared object file: No such file or directory\n"
+                + "/app/usr/bin/liblibSkiaSharp.so: cannot open shared object file: No such file or directory\n";
+            const string x11 = "Unable to load shared library 'libX11.so.6' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \n"
+                + "/app/usr/bin/libX11.so.6: cannot open shared object file: No such file or directory\n"
+                + "/app/usr/bin/liblibX11.so.6: cannot open shared object file: No such file or directory\n";
+            string[] font = Program.StartFailed(new TypeInitializationException("SkiaSharp.SKImageInfo", new DllNotFoundException(skia)), ":0", null);
+            Check("start: Skia failing on fontconfig names libfontconfig.so.1",
+                font.Length == 2 && font[0] == "launcher: cannot open its window: missing system library libfontconfig.so.1, install it with your package manager");
+            Check("start: the exception's own message is kept, on one line",
+                font[1].StartsWith("launcher: DllNotFoundException: Unable to load shared library 'libSkiaSharp'", StringComparison.Ordinal)
+                && font[1].Contains("libfontconfig.so.1: cannot open shared object file", StringComparison.Ordinal) && font[1].IndexOf('\n') < 0);
+            Check("start: a missing libX11 names libX11.so.6", Program.StartFailed(new DllNotFoundException(x11), ":0", null)[0].Contains("missing system library libX11.so.6,", StringComparison.Ordinal));
+            Check("start: Windows' wording names the DLL", Program.MissingLibrary("Unable to load DLL 'libSkiaSharp' or one of its dependencies: The specified module could not be found.") == "libSkiaSharp");
+            var noDisplay = new Exception("XOpenDisplay failed");
+            Check("start: no DISPLAY and no WAYLAND_DISPLAY is no display", Program.StartFailed(noDisplay, null, "")[0] == "launcher: cannot open its window: no display: neither DISPLAY nor WAYLAND_DISPLAY is set");
+            Check("start: Wayland without DISPLAY asks for X11 or XWayland", Program.StartFailed(noDisplay, "", "wayland-0")[0].Contains("WAYLAND_DISPLAY is set but DISPLAY is not", StringComparison.Ordinal));
+            Check("start: a DISPLAY that does not answer is named", Program.StartFailed(noDisplay, ":99", null)[0] == "launcher: cannot open its window: cannot connect to the X display :99");
+            string[] other = Program.StartFailed(new InvalidOperationException("boom"), ":0", null);
+            Check("start: anything else is unexpected, with its message", other[0] == "launcher: cannot open its window: unexpected error" && other[1] == "launcher: InvalidOperationException: boom");
+        }
+
+        /// <summary>#207 and #208: the libssl names the runtime tries, and the game's X11 libraries, with a fake loader.</summary>
+        private static void LibraryChecks(Action<string, bool> Check)
+        {
+            Check("ssl: the runtime's order, no override",
+                string.Join(" ", Program.SslNames(null)) == "libssl.so.3 libssl.so.1.1 libssl.so.1.0.2 libssl.so.1.0.0 libssl.so.10 libssl.so.4");
+            Check("ssl: DOTNET_OPENSSL_VERSION_OVERRIDE is tried first", Program.SslNames("1.1")[0] == "libssl.so.1.1" && Program.SslNames("1.1").Count == 7);
+            Check("ssl: an override over 32 bytes is ignored, as the shim does",
+                Program.SslNames(new string('9', 32)).Count == 7 && Program.SslNames(new string('9', 33)).Count == 6);
+            Check("ssl: any one name loading is a pass", Program.NoSsl(n => n == "libssl.so.10", null) == null);
+            Check("ssl: only the override loading is a pass", Program.NoSsl(n => n == "libssl.so.7", "7") == null);
+            Check("ssl: a loader that throws is a pass (fail open)", Program.NoSsl(_ => throw new InvalidOperationException("boom"), null) == null);
+            string[] none = Program.NoSsl(_ => false, null);
+            Check("ssl: none loading names libssl and the package",
+                none != null && none.Length == 2 && none[0].StartsWith("launcher: cannot start: missing system library libssl", StringComparison.Ordinal)
+                && none[0].Contains("libssl3", StringComparison.Ordinal) && none[0].Contains("openssl-libs", StringComparison.Ordinal)
+                && none[1] == "launcher: none of libssl.so.3, libssl.so.1.1, libssl.so.1.0.2, libssl.so.1.0.0, libssl.so.10, libssl.so.4 could be loaded");
+
+            // The messages NativeLibrary.Load gave in debian:12-slim with the library, or its dependency, deleted.
+            const string head = "' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \n";
+            const string noRandr = "Unable to load shared library 'libXrandr.so.2" + head + "libXrandr.so.2: cannot open shared object file: No such file or directory\n";
+            const string noRender = "Unable to load shared library 'libXcursor.so.1" + head + "libXrender.so.1: cannot open shared object file: No such file or directory\n";
+            Check("game libs: all loading is none missing", Controller.MissingGameLibrary(_ => null) == null);
+            Check("game libs: libXrandr missing is named", Controller.MissingGameLibrary(n => n == "libXrandr.so.2" ? noRandr : null) == "libXrandr.so.2");
+            Check("game libs: libXcursor failing on libXrender names libXrender", Controller.MissingGameLibrary(n => n == "libXcursor.so.1" ? noRender : null) == "libXrender.so.1");
+            Check("game libs: a message naming nothing names the library tried", Controller.MissingGameLibrary(n => n == "libXi.so.6" ? "odd" : null) == "libXi.so.6");
+            Check("game libs: the four, Godot's order",
+                string.Join(" ", Controller.GameX11) == "libXcursor.so.1 libXext.so.6 libXrandr.so.2 libXi.so.6");
+            Check("game libs: a loader that throws starts the game (fail open)", Controller.MissingGameLibrary(_ => throw new InvalidOperationException("boom")) == null);
+            Check("game libs: the window line", Controller.CannotStartLine("MISSING", "libXi.so.6, install it") == ("THE GAME CANNOT START · MISSING", "libXi.so.6, install it")
+                && Controller.CannotStartLine(null, "boom").Head == "THE GAME CANNOT START");
         }
 
         /// <summary>Phase 15 + 16: the update table and the account column, as the game's -selftest had them.</summary>
