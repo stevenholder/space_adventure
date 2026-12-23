@@ -31,10 +31,10 @@ async function create(name) {
   return { name, token }
 }
 
-function run({name, token}, resume, board = false) {
+function run({name, token}, resume, board = false, walk = false) {
   return new Promise((resolve, reject) => {
     const child = spawn(godot, ['--headless','--path',project,'--max-fps','60','--',
-      '-serverUrl','ws://' + host + '/ws','-token',token,...(board ? ['-stationBoardCheck', '-quitAfter','52'] : ['-stationSessionCheck','-quitAfter','52'])],
+      '-serverUrl','ws://' + host + '/ws','-token',token,...(walk ? ['-stationWalkCheck'] : []),...(board ? ['-stationBoardCheck', '-quitAfter','52'] : ['-stationSessionCheck','-quitAfter','52'])],
     { windowsHide: true, timeout: 65000 })
     let log = ''
     child.on('error', reject)
@@ -44,6 +44,12 @@ function run({name, token}, resume, board = false) {
       console.log(name, steps.join(' → '))
       try {
         assert.equal(code, 0)
+        if (walk) {
+          assert.deepEqual(steps, ['salvage'])
+          assert(log.includes('STATION WALK: quit at motor before gathering'))
+          if (resume) assert(log.includes('Station start: (8, 0, 6) restored=True'), 'walk to motor was lost')
+          return resolve()
+        }
         if (board) {
           assert(log.includes('world ready: entity='), 'missing surface handshake')
           assert(log.includes('COLONY PASS'), 'missing player snapshot')
@@ -51,6 +57,10 @@ function run({name, token}, resume, board = false) {
           if (resume) console.log(log.match(/Descent complete:.*/)[0])
           assert.deepEqual(steps, resume ? ['qualified'] : [])
           return resolve()
+        }
+        if (!resume) {
+          assert(log.includes('Station control: bench Left'), 'missing workbench click')
+          assert(log.includes('Station control: equip Right'), 'missing backpack right-click')
         }
         assert(log.includes('PRIVATE STATION PASS'), 'missing qualification result')
         assert.deepEqual(steps, resume ? ['qualified'] : ['salvage','bench','crafting','equip','range','qualified'])
@@ -61,9 +71,14 @@ function run({name, token}, resume, board = false) {
 }
 
 const pair = await Promise.all(['Alba','Bex'].map(create))
+if (process.argv.includes('--walk')) {
+  await run(pair[0], false, false, true)
+  await run(pair[0], true, false, true)
+  console.log('PASS: resumed at the salvage motor before gathering')
+}
 await Promise.all(pair.map(player => run(player, false)))
 await Promise.all(pair.map(player => run(player, true)))
-console.log('PASS: two independent qualifications and two dock reconnects')
+console.log('PASS: two independent qualifications and two qualification reconnects')
 if (process.argv.includes('--board')) {
   await Promise.all(pair.map(player => run(player, true, true)))
   await Promise.all(pair.map(player => run(player, false, true)))

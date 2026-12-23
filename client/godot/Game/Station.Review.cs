@@ -101,7 +101,7 @@ public partial class Station
         void Snapshot(string current, bool reset)
         {
             var body = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {
-                Step = current, Busy = "", Loaded = 0, Reserve = 0, Hits = 0,
+                Step = current, Busy = "", Reloaded = false, Loaded = 0, Reserve = 0, Hits = 0,
                 Replay = false, Reset = reset, X = 36, Z = 18
             });
             byte[] packet = new byte[body.Length + 2];
@@ -117,17 +117,38 @@ public partial class Station
         }
         Snapshot("salvage",true);
         if (!Dismiss("salvage",SceneCue.Arrival)) return false;
+        UpdateGuidance(false);
+        if (!guidance.Visible || CurrentGoal().Stage != 1) return false;
+        OnlineKey(UI.Binds.Of("journal"));
+        if (!expanded || step != "salvage") return false;
+        OnlineKey(UI.Binds.Of("journal"));
+        if (expanded) return false;
+        ShowCue(SceneCue.Arrival);
+        AdvanceCue(9);
+        UpdateGuidance(false);
+        if (caption.Visible || !guidance.Visible || CurrentGoal().Stage != 1) return false;
+        walker.Position = new(8,0,18);
+        if (Waypoint(1) != Doors[0]) return false;
+        walker.Position = Route[1];
+        if (Waypoint(3) != Doors[2]) return false;
         Snapshot("salvage",true);
         if (cue != SceneCue.None) return false;
+        Snapshot("bench",true);
+        if (CurrentGoal().Stage != 2) return false;
+        Snapshot("equip",true);
+        if (CurrentGoal().Stage != 3) return false;
         Snapshot("range",true);
+        if (CurrentGoal().Stage != 4) return false;
         Snapshot("qualified",false);
         if (!Dismiss("qualified",SceneCue.Certified)) return false;
         Snapshot("qualified",true);
         if (cue != SceneCue.None || !DockHint.Contains("Preview") || !SceneKey(Key.P)) return false;
         AdvanceCue(4);
+        UpdateGuidance(false);
+        if (guidance.Visible) return false;
         if (!chart.Visible || !feed.Current || !Dismiss("qualified",SceneCue.Approach)) return false;
         Snapshot("skipped",true);
-        if (!bypass || cue != SceneCue.None || !SceneKey(Key.P)) return false;
+        if (!guidance.Visible || CurrentGoal().Complete || !bypass || cue != SceneCue.None || !SceneKey(Key.P)) return false;
         AdvanceCue(8);
         return step == "skipped" && bypass && eye.Current && !chart.Visible && !caption.Visible;
     }
@@ -176,17 +197,19 @@ public partial class Station
             if (shot.Name == "33-welcome")
             {
                 ShowCue(SceneCue.Arrival);
-                prompt.Text = SalvageHint;
+                step = "salvage";
+                UpdateGuidance(false);
             }
             if (shot.Name == "34-certified")
             {
                 step = "qualified";
                 ShowCue(SceneCue.Certified);
-                prompt.Text = DockHint;
+                UpdateGuidance(false);
             }
             if (shot.Name == "35-orbit")
             {
                 ShowCue(SceneCue.Approach);
+                UpdateGuidance(false);
                 prompt.Text = "";
             }
             if (shot.Name == "36-relay") AdvanceCue(5);
@@ -198,8 +221,8 @@ public partial class Station
             {
                 ShowCue(SceneCue.None);
                 starterCells = 24;
-                OnlineKey(Key.E);
-                prompt.Text = DockHint;
+                OnlineKey(UI.Binds.Of("interact"));
+                UpdateGuidance(false);
             }
         }
         if (++frame % 6 != 0) return;

@@ -7,9 +7,15 @@ import (
 	"errors"
 )
 
-// Only station possessions belong here. No live character row, position,
-// currency, skills or loaded ammunition can be written by SaveTraining.
+// StationPose is local to the private deck, never the public planet.
+type StationPose struct {
+	X, Z float64
+	Aim  [3]float64
+}
+
+// SaveTraining cannot write the live character, currency, skills or loaded ammo.
 type Training struct {
+	Pose     *StationPose `json:",omitempty"`
 	Step     string
 	Deployed bool `json:",omitempty"`
 	Bag      []Stack

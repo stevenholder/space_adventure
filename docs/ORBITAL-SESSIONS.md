@@ -1,10 +1,16 @@
 # Private orbital training sessions
 
 Server and client integration for [#190](https://github.com/stevenholder/space_adventure/issues/190)
-on the station layout merged at `1181c5f`. Enable enrollment with `SA_ORBITAL_TRAINING=1` on a
-single test server with a persistent `DATABASE_URL` and matching client.
-Enrollment defaults off. Existing checkpoints remain authoritative when
-enrollment is turned off. The `-station` shortcut is still offline.
+on the station layout merged at `1181c5f`. New account characters enroll by
+default. Use a persistent `DATABASE_URL` and a matching client. Set
+`SA_ORBITAL_TRAINING=0` to create surface-only fixtures. Existing checkpoints
+remain authoritative, and characters without a checkpoint keep their world
+progress. The `-station` shortcut is still offline.
+
+Creating a character connects it immediately. On a later launch the roster
+highlights the last pilot played on this device if it still belongs to the account.
+Press Play to resume that pilot's saved objective at the last accepted position,
+even if they only walked or turned before disconnecting.
 
 ## Running a local pair
 
@@ -12,7 +18,7 @@ From `server/` on a development machine with Go 1.26, start an isolated server
 with a new scratch database. Use a fresh file each time. Keep both ports local.
 
 ```sh
-SA_ORBITAL_TRAINING=1 DATABASE_URL="sqlite://$(mktemp -d)/world.db" \
+DATABASE_URL="sqlite://$(mktemp -d)/world.db" \
   go run ./cmd/server -listen 127.0.0.1:29190 -metrics=127.0.0.1:29191
 ```
 
@@ -30,16 +36,22 @@ database only. The accounts stay in that database until it is discarded.
 `-stationSessionCheck` drives the capsule on loopback only.
 
 For a manual test use normal character creation on that server. Walk with
-WASD. E gathers at the motor, crafts at the bench, equips the pistol or
-collects cells at the firing line. R reloads. Aim with the mouse and click
-to fire. F5 cancels work and recovers the kit. F10 leaves the station.
-Use E and Enter at the skip gate to bypass training. Use `-stationReplay`
+WASD. The following keys are defaults. Movement, Interact, Backpack and
+Reload follow the saved bindings. F gathers at the motor. B shows parts
+owned and required. F at the workbench opens the Pocket Pulser recipe.
+Click CRAFT, wait for the pistol, then press B and right-click its icon.
+Escape closes either panel. F collects practice cells at the line.
+R reloads. Hold right click to aim and left-click to fire. F5 cancels work
+and recovers the kit. F10 leaves the station.
+Use F and Enter at the skip gate to bypass training. Use `-stationReplay`
 when connecting with an established character for a disposable replay.
 
-At dock 05 press E to review the kit and Enter to board. Escape cancels.
+At dock 05 press F to review the kit and Enter to board. Escape cancels.
 P only previews the flight. Append `--board` to the pair command above
-to continue from the saved dock through deployment and public reconnect.
-#189 still needs the full inventory, crafting and weapon interfaces.
+to walk from the saved firing line through deployment and public reconnect.
+Append `--walk` to quit at the salvage motor before interacting and verify
+the next Godot process starts there with salvage still pending.
+The station limits the backpack to training gear and the workbench to the starter recipe.
 Movement checks cover travel speed and deck partitions. Godot handles
 furniture collisions. Server aim checks use the stationary target faces.
 No hostile entities, player damage or death events are enabled in the room.
@@ -82,7 +94,7 @@ recipe unchanged. The five-minute target in #189 still needs human timing.
    crash needs no shutdown save. On reconnect, claim a new revision before
    starting any actions. Limit one host to 128 rooms and refuse admission
    at capacity. Never fall through to the colony.
-5. A qualified or explicitly skipped character returns at the dock until
+5. A qualified or explicitly skipped character retains clearance to board until
    #194 commits deployment. The deployment transaction consumes eligibility
    and marks the route deployed together with the one-time grant. Failed
    deployment leaves the dock checkpoint intact. Subsequent joins go to the
@@ -148,7 +160,13 @@ outside the public tick lock. Use a single owning host per character for the
 first release. Multiple simultaneous hosts require a fenced ownership lease
 before enabling this route across replicas.
 
-| Saved step | Committed facts | Resume location and next action |
+The server stores the last accepted deck X/Z and view direction in the
+optional `Pose` field. Movement saves are coalesced while walking at two-second
+intervals. Objective saves and reader shutdown also flush the latest sample
+before releasing the seat. The public character's planet position stays
+separate. The locations below are fallbacks for saves without a pose.
+
+| Saved step | Committed facts | Fallback location and next action |
 | --- | --- | --- |
 | Salvage | Motor available, empty station bag | Arrivals facing the planet. Reclaim the motor. |
 | Bench | Complete recipe inputs, motor spent | Fabrication. Select Pocket Pulser. |

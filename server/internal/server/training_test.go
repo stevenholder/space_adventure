@@ -20,7 +20,20 @@ func stationJoin(t *testing.T, url, token string) (*wsClient, stationView) {
 	if typ, _ := c.next(t); typ != protocol.MsgHelloAck {
 		t.Fatalf("first frame %d", typ)
 	}
-	return c, stationRead(t, c)
+	v := stationRead(t, c)
+	if v.Workshop == nil || len(v.Workshop.Recipes) != 1 || v.Workshop.Recipes[0].ID != pulserRecipe {
+		t.Fatal("station missing its workbench recipe")
+	}
+	recipe := v.Workshop.Recipes[0]
+	if len(v.Workshop.Items) != len(recipe.Inputs)+1 || v.Workshop.Items[recipe.Output.Item].Name == "" {
+		t.Fatal("station should expose only the parts and the pistol")
+	}
+	for _, part := range recipe.Inputs {
+		if v.Workshop.Items[part.Item].Name == "" {
+			t.Fatalf("missing training component %s", part.Item)
+		}
+	}
+	return c, v
 }
 func stationRead(t *testing.T, c *wsClient) stationView {
 	t.Helper()
@@ -115,6 +128,15 @@ func TestStationTwoPlayers(t *testing.T) {
 		t.Fatal("allowed teleport")
 	}
 	walk(8, 18, 0, -1, a, b)
+	// Quit at the motor without interacting. Neither an objective change
+	// nor a later message should be needed to save the last accepted move.
+	stationSend(t, a, stationRequest{Action: "move", X: 8.125, Z: 6, Aim: [3]float64{1, 0, 0}})
+	a.conn.Close()
+	waitRelease(t, world, "Alba")
+	a, arrived := stationJoin(t, url, "Alba")
+	if arrived.Step != "salvage" || len(arrived.Bag) != 0 || arrived.X != 8.125 || arrived.Z != 6 || arrived.Pose == nil || arrived.Pose.Aim[0] != 1 {
+		t.Fatalf("lost walk to salvage before interaction: %q (%g, %g)", arrived.Step, arrived.X, arrived.Z)
+	}
 	for _, c := range []*wsClient{a, b} {
 		if v := stationDo(t, c, "gather"); v.Busy != "gather" {
 			t.Fatalf("gather %+v", v)
@@ -177,6 +199,11 @@ func TestStationTwoPlayers(t *testing.T) {
 	}
 	b.conn.Close()
 	waitRelease(t, next, "Bex")
+	if restored.X != 20 || restored.Z != 6 {
+		t.Fatalf("equip moved pilot on restart: (%g,%g)", restored.X, restored.Z)
+	}
+	walk(20, 6, 1, 0, a)
+	walk(32, 6, 0, -5.5/12, a)
 	if v := stationDo(t, a, "refill"); v.Reserve != 24 {
 		t.Fatal(v)
 	}
@@ -193,6 +220,21 @@ func TestStationTwoPlayers(t *testing.T) {
 		length := math.Hypot(x, 15.18)
 		stationSend(t, a, stationRequest{Action: "fire", Aim: [3]float64{x / length, 0, -15.18 / length}})
 		restored = stationRead(t, a)
+		if i == -1 {
+			a.conn.Close()
+			waitRelease(t, next, "Alba")
+			a, restored = stationJoin(t, addr, "Alba")
+			if restored.Step != "range" || restored.Hits != 1 || !restored.Reloaded || !restored.Equipped ||
+				!reflect.DeepEqual(restored.Bag, av.Bag) || restored.Loaded+restored.Reserve != 0 {
+				t.Fatalf("lost range progress or retained temporary rounds: %+v", restored)
+			}
+			stationDo(t, a, "refill")
+			stationDo(t, a, "reload")
+			time.Sleep(1500 * time.Millisecond)
+			if v := stationDo(t, a, "poll"); v.Loaded != 12 {
+				t.Fatal(v)
+			}
+		}
 	}
 	if restored.Step != "qualified" || restored.Hits != 7 || restored.Loaded+restored.Reserve != 0 {
 		t.Fatalf("range %+v", restored)
@@ -200,7 +242,7 @@ func TestStationTwoPlayers(t *testing.T) {
 	a.conn.Close()
 	waitRelease(t, next, "Alba")
 	a, restored = stationJoin(t, addr, "Alba")
-	if restored.Step != "qualified" || restored.X != 36 {
+	if restored.Step != "qualified" || restored.X != 32 || restored.Z != .5 {
 		t.Fatal(restored)
 	}
 	replay, v := stationJoin(t, addr+"?replay=1", "Cy")

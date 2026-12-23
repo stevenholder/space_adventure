@@ -16,21 +16,28 @@ operator. Every line is captioned. No voice track or sound cue is required.
 For replay the qualification caption reads “Practice complete. Your colony gear is unchanged.”
 The dock model uses the existing colony structures and the layout in
 `server/data/zones/relay.json`. The 01 ring matches the relay landing point at local (-6, 12).
-E followed by Enter at the dock confirms the separate #194 transfer. The preview has no
+Interact followed by Enter at the dock confirms the separate #194 transfer. The preview has no
 authority to board, grant equipment or change location.
 
 ## Guidance and timing
 
-The arrival prompt reads “WASD Move / Mouse Look / Find 02 Salvage”.
-At the motor it changes to “E Reclaim four parts from the motor”.
+An upper-right FIRST STEPS tracker remains after the arrival caption ends
+or the player skips it. Press the journal key (default J) to toggle details.
+The compass uses deck north (negative Z). The diamond shows distance to
+the next doorway or interaction point. The lower-left card shows movement,
+look, backpack and checklist controls. The weapon display shows practice
+rounds in the magazine and reserve. The tracker stays visible in the bag
+and workbench. Preview and descent hide it.
+At the motor it changes to “F Reclaim pistol parts from the motor” with default controls.
 After qualification, “Follow the 05 signs to the shuttle dock” remains
-until the dock offers “P Preview descent / F10 Leave station”.
+until the dock offers kit review and a descent preview.
 An explicit training skip routes through the gate instead. A reconnect
-uses the saved step. A player already cleared for travel sees the dock
-action immediately, without another range announcement.
+restores the last accepted position and view direction without replaying
+the arrival or qualification caption. Players cleared for travel get
+directions to the dock, or the boarding action if already there.
 
 Space dismisses a scene. P or Escape also closes the flight preview.
-Only E followed by Enter at the gate requests a training skip.
+Only Interact followed by Enter at the gate requests a training skip.
 Skipping all captions leaves the action prompt in place.
 
 Record total time from launch separately from the #189 five-minute clock.
@@ -40,7 +47,7 @@ comes after clearance and does not count toward qualification.
 
 ## Live boarding and loading (#194)
 
-E reviews the manifest and Enter requests boarding. A refusal stays at
+Interact reviews the manifest and Enter requests boarding. A refusal stays at
 the dock. After the public terrain frame arrives, a chase camera follows
 the dock shuttle over the planet. The player keeps the same connection.
 No key or timer can complete the transfer. P remains a separate preview.
@@ -61,4 +68,4 @@ Shots 33–37 cover the opening, qualification, orbital view and approach.
 Shot 38 shows boarding confirmation and shots 39–41 sample the descent.
 The live pair test with `--board` checks that the sequence finishes on
 both boarding clients and stays off for both public reconnects.
-Use a new character on a server with `SA_ORBITAL_TRAINING=1` to play the route.
+Create a character on a persistent server with default enrollment to play the route.

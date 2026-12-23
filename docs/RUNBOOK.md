@@ -290,6 +290,9 @@ an account character; any other `hello` is closed `1008` and counted as
 
 - no `DATABASE_URL` (the bare dev server): nothing to log into, anyone
   is seated, every session ephemeral;
+- New account characters start in orbital training. Use a matching station-capable
+  client and persistent store. `SA_ORBITAL_TRAINING=0` opts new characters out for
+  surface-only testing. It leaves existing checkpoints intact.
 - `SA_GUESTS=1`: the kind overlay sets it so the harness fleet (which
   joins with made-up tokens) and `make godot-run` keep working.
 - `SA_START=credits=3000,ammo.cell=120` (Phase 22): a character starts

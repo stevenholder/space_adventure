@@ -1044,6 +1044,7 @@ are limited to 512 bytes. The server applies its normal command rate limit.
 - Send `{"Action":"move","X":8,"Z":6}` for a movement sample, in metres
   in the #192 deck coordinate system. The server bounds distance by elapsed
   time, caps saved movement at 2.5 m and checks bulkhead crossings.
+  Optional `Aim` on a move carries the unit view vector, including turns in place.
 - Other Action values are gather, craft, equip, refill, reload, fire,
   recover, skip, board and poll. Fire takes Aim, a unit vector [x,y,z] in Godot
   coordinates. Only the server resolves hits. Skip represents the explicit
@@ -1051,8 +1052,14 @@ are limited to 512 bytes. The server applies its normal command rate limit.
 - A server frame contains Step, Bag and Held (arrays of store stacks or
   null), Equipped, Hits (three-bit mask), Reloaded, Loaded, Reserve,
   Replay, Reset, X, Z, Busy, StarterCells and Notice. On Reset apply the server position.
+  If present, `Pose` contains saved deck X, Z and Aim. Use the top-level X and Z
+  for corrections and restore the view from a valid Aim on reset.
+  Reset frames also include optional `Workshop` with `recipes` and `items`
+  in the defs format. Only the Pocket Pulser and its ingredients are sent.
+  Older servers omit this field and retain direct craft and equip actions.
+  Training uses station actions exclusively, with no public inventory query.
   Movement can succeed silently. During a channel send poll or movement
-  roughly every 180 ms. The first valid sample after the deadline settles
+  roughly every 100 ms. The first valid sample after the deadline settles
   the action. A disconnected uncommitted craft returns its escrow on join.
 - Unsupported station actions return a refusal notice. A public command
   frame on a private connection closes the connection. Rate-limited

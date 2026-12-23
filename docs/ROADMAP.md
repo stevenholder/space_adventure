@@ -7,6 +7,8 @@ Body B keeps the Vanguard models. Both body types can wear Buzz Fade,
 Waves, Curly Crop, High Bun and Sweep. Creation still opens on Buzzed.
 Use the wheel over the model for a closer look and drag to turn.
 
+**FIRST STEPS #189 — defaults chosen, open to review.** Enter training immediately on character creation by default. Remember the last pilot on the roster and resume each character at its last accepted deck position with its saved objectives. Teach the workbench and V8 locker with a single station recipe. B shows the backpack and C inspects equipment. Equip by button, right-click or dragging to Primary. Nested pouches and larger packs remain future work. Show the saved controls and keep the current objective inside both panels. Use the Compact HUD concept on station, with J for checklist details and distance to the next doorway. The five-minute goal needs two fresh uncoached attempts.
+
 **#145 front end — defaults chosen, open to review.** The launcher opens on a frontier sunrise and the roster uses the orbital observation deck. Body types remain cosmetic. Keep faction recruitment out of creation and training. Decide how classes interact with skill progression before adding a class picker.
 
 Current integration objective · [Playable starter slice](visual/PLAYABLE_SLICE.md) ([#165](https://github.com/stevenholder/space_adventure/issues/165)). Start with [an unassisted opening run](https://github.com/stevenholder/space_adventure/issues/166). Prove the first upgrade, fight, rover haul and working base before scaling up art. This samples existing systems across phases 29–33 and leaves Phase 34 and later planning in place.
