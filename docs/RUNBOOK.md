@@ -121,7 +121,7 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   job summary: commit, subject, CI run link, server build id, the tag and
   version it will publish, what is **live now** (public `/version`) and the
   **latest published release**. Read it before approving.
-- `deploy` (**approval 1**, environment `production`): before any write,
+- `deploy` (**the approval**, environment `production`): before any write,
   re-resolves the candidate strictly and runs
   `tools/release/check-not-superseded.sh` (no release may already carry a
   Velopack version >= this run's). Then builds/pushes the image from
@@ -133,20 +133,19 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   Alloy) and `tools/release/smoke.sh` (`/version` must equal the build).
   On failure either undoes **only a change this run made** (Roll back,
   "The undo rule").
-- `release` (**approval 2**, environment `production` too): runs only
-  after `deploy` succeeded. Not-superseded check, pack the candidate run's
+- `release` (no approval of its own, environment `production-release`):
+  runs only after `deploy` succeeded. Not-superseded check, pack the candidate run's
   exports (by artifact id) with Velopack, notes bounded by the previous
   `v*` tag reachable from the sha, then -- immediately before publishing --
   the not-superseded check again plus `--live-build`: the public
   `/version` must still serve this candidate. Then the pre-release, tagged
   on the candidate.
 
-**Two approvals, deliberately.** With required reviewers, a production
-run waits twice: before `deploy` and before `release`. The second gate is
-what makes a later "re-run failed jobs" of `release` alone (which skips
-`deploy`) ask for approval again -- without it, a retry could publish
-clients with nobody looking. Approve the second after reading the deploy
-job's rollout and smoke output.
+**One approval (#232).** A production run waits once, before `deploy`;
+`release` follows by itself when `deploy` succeeds. The cost, accepted: a
+later "re-run failed jobs" of `release` alone publishes without asking.
+Only someone with write access can start that, and the not-superseded and
+`--live-build` checks still refuse a stale one.
 
 Every job uses the resolved sha for everything that is the candidate:
 `candidate/`, the image tag, the client exports, the notes bounds and the
@@ -172,8 +171,19 @@ environment is the one a branch copy cannot remove. Delete the
 repository-level copies of the two secrets once the environment has them:
 until then, `check-triggers.py`'s marker scan is the only thing between
 another workflow and the tailnet, and it only knows the markers it knows.
-Both `deploy` and `release` run in this environment, so required
-reviewers means two approvals per release (above).
+Only `deploy` runs in this environment, so required reviewers means one
+approval per release (above).
+
+`release` runs in a second environment, `production-release`: deployment
+branches limited to `main`, **no** required reviewers, and one secret,
+`RELEASE_TAG_TOKEN`. GitHub refuses (403 "Resource not accessible by
+integration") to let `GITHUB_TOKEN` create a tag on a commit whose
+workflow files differ from the head of `main`: a candidate `main` has
+moved past, and every rollback. The secret is a fine-grained personal
+access token for this repository only, with Contents: read and write and
+Workflows: read and write; it expires, so renew it. Without the secret
+the publish step falls back to `GITHUB_TOKEN` and works only while the
+candidate's workflow files equal `main`'s.
 
 ### Tag collisions and re-releases
 
@@ -211,7 +221,7 @@ checks enforce it -- `deploy` and `release` both start with
 right before publishing -- and a refused retry says "superseded by <tag>"
 or "the live server is <x>, not this candidate: dispatch again". **In
 every other case dispatch again**: a fresh run gets a higher number, its
-own rollout and smoke, and its own approvals.
+own rollout and smoke, and its own approval.
 
 | Failed in | State | Do |
 |---|---|---|
@@ -222,12 +232,13 @@ own rollout and smoke, and its own approvals.
 | `deploy` rollout / smoke, exit 3 | undo attempted, recovery **INCOMPLETE**; no release | Roll back, "Undo did not complete" first |
 | `release` pack / notes | production serves the new build; nothing published | "Re-run failed jobs" if nothing newer was released and the build is still live (the checks verify both); else dispatch again |
 | `release` not-superseded / live-build check | nothing published | **dispatch again** (the message names what superseded it) |
+| `release` publish, HTTP 403 "Resource not accessible by integration" | nothing published; production serves the new build | the candidate's workflow files differ from `main`'s head and `RELEASE_TAG_TOKEN` is missing or expired ("Protect the production environment"): set it and "Re-run failed jobs", or dispatch the head of `main` |
 | `release` publish | maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |
 
 `gh run rerun <deploy run id> --failed` is the CLI form. Re-running uses the
 workflow file of the original dispatch, keeps the run number, and re-asks
-the `production` environment for approval of each job it re-runs (both
-`deploy` and `release` are in it). A full re-run ("Re-run all jobs")
+the `production` environment for approval when it re-runs `deploy`
+(`release` alone re-runs without asking). A full re-run ("Re-run all jobs")
 repeats `prepare`, so a release that did publish is refused by the tag
 check and by the not-superseded check.
 

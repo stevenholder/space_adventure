@@ -32,7 +32,7 @@
 #              unless rerelease is set, and prints candidate vs. what is
 #              live to the job summary. No secrets, no writes.
 # deploy       production only, only from main, environment `production`
-#              (approval 1 of 2). Before any write: the strict candidate
+#              (THE approval: required reviewers). Before any write: the strict candidate
 #              re-check and check-not-superseded.sh (no release carries a
 #              Velopack version >= this run's). Image tag = the server-
 #              subtree hash of the candidate (the BUILD_ID /version serves),
@@ -45,9 +45,13 @@
 #              then tools/release/rollout.sh and smoke.sh; on failure they
 #              undo ONLY a revision this run created, to the baseline,
 #              verified (lib-deploy.sh). Any failure skips the release.
-# release      production only, after deploy, environment `production`
-#              (approval 2 of 2: a re-run of only this job is approved
-#              again). The candidate run's exports (by artifact id) packed
+# release      production only, after deploy, environment
+#              `production-release`: main only, NO reviewers, so the one
+#              approval of deploy covers the whole release (#232). It
+#              holds RELEASE_TAG_TOKEN and nothing else: GITHUB_TOKEN may
+#              not create a tag on a commit whose workflow files differ
+#              from main's head (403), which is any candidate main has
+#              moved past and every rollback. The candidate run's exports (by artifact id) packed
 #              by Velopack as 1.0.<this workflow's run number>, then,
 #              immediately before publishing, check-not-superseded.sh again
 #              with --live-build (the public /version must still be this
@@ -351,7 +355,7 @@ jobs:
     if: inputs.target == 'production' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
-      name: production
+      name: production-release
       url: https://github.com/${{ github.repository }}/releases
     permissions:
       contents: write  # tags and publishes
@@ -386,6 +390,10 @@ jobs:
         run: tools/release/check-not-superseded.sh "$V" --live-build "$BUILD"
 
       - name: Publish
+        env:
+          # Falls back to GITHUB_TOKEN until the secret exists: that works
+          # only while the candidate's workflow files equal main's head.
+          GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN || github.token }}
         run: |
           # prepare checked the tag; this catches a draft or tag a failed
           # earlier attempt left behind (RUNBOOK "Retry after a partial failure").
