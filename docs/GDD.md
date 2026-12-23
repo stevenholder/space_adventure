@@ -2236,7 +2236,8 @@ one chest the owner placed, or the owner's vehicle hold, within 6 m) and
 lands its output in the output buffer, pushed on to the **linked output
 container** as far as it fits. A queue with nothing to take stalls
 `missing_materials`; a full output buffer stalls `output_full`. XP is
-owed to the queuer and paid on their next touch of the machine. No
+owed to the queuer and paid on their next touch of the machine; picking
+the machine up also pays each queuer, online or not, what it still owes. No
 conveyors, one link per side, no `craft_extra` bonus unit on a machine.
 Bench and forge stay tier-0 stations, so a new player can bootstrap
 without a machine.

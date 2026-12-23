@@ -10,9 +10,11 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"math/rand"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -140,6 +142,21 @@ type Server struct {
 	// structWriteMu serialises structure store writes (structures.go
 	// persistStructure); never held with s.mu across a store call.
 	structWriteMu sync.Mutex
+	// seated is every session that may still write its character's row: from
+	// the join's row read to the end of the final save, so longer than
+	// clients, and two for one token when connections overlap. Guarded by mu.
+	seated map[*client]struct{}
+	// sessionMu keeps settlePickUp (machines.go) out of a join between
+	// reading its row and entering seated, which holds it shared. Lock order:
+	// sessionMu, identity.saveMu, identity.mu, structWriteMu, mu.
+	sessionMu sync.RWMutex
+	// settling is what picked-up machines still owed (token -> skill -> XP),
+	// by structure key, until settlePickUp has paid it. The machine's row
+	// holds the same debt from before the entry exists. Guarded by mu.
+	settling map[string]map[string]map[string]int64
+	// xpTaken, set by tests only, runs in the XP sweep between taking a
+	// client's awards and adding them to the sheet.
+	xpTaken func(*client)
 
 	upgrader websocket.Upgrader
 	gate     *gatekeeper
@@ -571,6 +588,13 @@ func (s *Server) CloseAll() {
 		c.teardown()
 	}
 	s.leaving.Wait() // leaves that began before closing: their saves land first
+	// Pick-ups the background had not settled yet (issue #163).
+	s.mu.Lock()
+	keys := slices.Collect(maps.Keys(s.settling))
+	s.mu.Unlock()
+	for _, key := range keys {
+		s.settlePickUp(key)
+	}
 }
 
 // tick advances the whole world by one step and fans out the snapshot.
@@ -1024,6 +1048,8 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	}
 	// One read serves both the strict check and the identity. Outside s.mu:
 	// a store round trip must not stall the tick.
+	s.sessionMu.RLock() // from here until the row's session is seated
+	defer s.sessionMu.RUnlock()
 	var row *store.Player
 	if token != "" {
 		var err error
@@ -1080,7 +1106,8 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	s.joinPublic(ctx, c, h, row)
 }
 
-// Called with s.mu held. Both normal joins and boarding publish through this path.
+// Called with s.mu held, and sessionMu shared since before row was read. Both
+// normal joins and boarding publish through this path.
 func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, row *store.Player) {
 	token := h.Token
 	if s.store == nil {
@@ -1122,6 +1149,10 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	c.rate = newCmdRate(time.Now())
 	c.chatRate = newChatRate(time.Now())
 	c.ident = joinIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
+	if s.seated == nil {
+		s.seated = map[*client]struct{}{}
+	}
+	s.seated[c] = struct{}{}
 
 	// Collect the world's entities and the existing players' spawn rows before
 	// publishing self. World entities exist from server start and never
@@ -1328,6 +1359,10 @@ func (s *Server) leave(c *client) {
 	// save, so a quick disconnect keeps the shots it fired.
 	wear, uses := c.wearPending, c.usesPending
 	c.wearPending, c.usesPending = nil, nil
+	// ...and XP not yet swept: a machine it was collected from will not pay
+	// it again (issue #163).
+	xp := c.xpPending
+	c.xpPending = nil
 	s.removeFromParty(c) // roster updates reach the survivors (GDD, Phase 10)
 	delete(s.clients, id)
 	s.history.Forget(id)
@@ -1349,6 +1384,7 @@ func (s *Server) leave(c *client) {
 				}
 			})
 		}
+		c.creditXP(func() map[string]int64 { return xp })
 		if owed != nil {
 			// A craft cut short by the disconnect is in the final save.
 			c.ident.Mutate(func(p *store.Player) { sim.ReturnStacks(p, owed, s.reg) })
@@ -1369,6 +1405,7 @@ func (s *Server) leave(c *client) {
 
 	f := protocol.EncodeDespawn(protocol.Despawn{EntityID: id})
 	s.mu.Lock()
+	delete(s.seated, c) // its last save is done
 	for _, oc := range s.clients {
 		oc.send(msg{data: f})
 	}

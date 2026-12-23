@@ -119,16 +119,10 @@ func (s *Server) skillsTick() {
 		}
 	}
 
-	// Collect and clear every pending batch while still under the lock.
-	type flush struct {
-		c      *client
-		awards map[string]int64
-	}
-	var flushes []flush
+	var flushes []*client
 	for _, c := range s.clients {
 		if len(c.xpPending) > 0 {
-			flushes = append(flushes, flush{c, c.xpPending})
-			c.xpPending = nil
+			flushes = append(flushes, c)
 		}
 	}
 	s.mu.Unlock()
@@ -166,42 +160,74 @@ func (s *Server) skillsTick() {
 		})
 	}
 
-	// Flush XP: mutate, detect level-ups, tell the player.
-	for _, f := range flushes {
-		type result struct {
-			skill   string
-			xp      int64
-			level   int
-			leveled bool
+	// Flush XP. The batch is taken with the identity already held, so a
+	// disconnect either takes it itself or its final save waits for the sheet
+	// to have it (issue #163).
+	for _, c := range flushes {
+		s.announceXP(c, c.creditXP(func() map[string]int64 {
+			s.mu.Lock()
+			awards := c.xpPending
+			c.xpPending = nil
+			s.mu.Unlock()
+			if s.xpTaken != nil {
+				s.xpTaken(c)
+			}
+			return awards
+		}))
+	}
+}
+
+// xpResult is one skill after an award, as the skill_xp event tells it.
+type xpResult struct {
+	skill   string
+	xp      int64
+	level   int
+	leveled bool
+}
+
+// creditXP adds what take returns to c's sheet. take runs under the
+// identity's lock and may take s.mu. Called with s.mu NOT held.
+func (c *client) creditXP(take func() map[string]int64) []xpResult {
+	var results []xpResult
+	c.ident.Mutate(func(p *store.Player) {
+		if p.Skills.XP == nil {
+			p.Skills.XP = map[string]int64{}
 		}
-		var results []result
-		f.c.ident.Mutate(func(p *store.Player) {
-			if p.Skills.XP == nil {
-				p.Skills.XP = map[string]int64{}
-			}
-			for skill, add := range f.awards {
-				before := skills.LevelForXP(p.Skills.XP[skill])
-				p.Skills.XP[skill] += add
-				after := skills.LevelForXP(p.Skills.XP[skill])
-				results = append(results, result{skill, p.Skills.XP[skill], after, after > before})
-			}
+		for skill, add := range take() {
+			before := skills.LevelForXP(p.Skills.XP[skill])
+			p.Skills.XP[skill] += add
+			after := skills.LevelForXP(p.Skills.XP[skill])
+			results = append(results, xpResult{skill, p.Skills.XP[skill], after, after > before})
+		}
+	})
+	return results
+}
+
+// announceXP tells c's player what creditXP did and applies any level-up.
+// A session not in the world (still joining, or leaving) is told nothing: its
+// join reads the sheet once published. Called with no lock held.
+func (s *Server) announceXP(c *client, results []xpResult) {
+	s.mu.Lock()
+	in := s.clients[c.id] == c
+	s.mu.Unlock()
+	if !in {
+		return
+	}
+	leveled := false
+	for _, r := range results {
+		if r.leveled {
+			leveled = true
+		}
+		data, _ := json.Marshal(map[string]any{
+			"skill": r.skill, "xp": r.xp, "level": r.level,
+			"next_at": skills.PointsForLevel(r.level + 1), "leveled": r.leveled,
 		})
-		leveled := false
-		for _, r := range results {
-			if r.leveled {
-				leveled = true
-			}
-			data, _ := json.Marshal(map[string]any{
-				"skill": r.skill, "xp": r.xp, "level": r.level,
-				"next_at": skills.PointsForLevel(r.level + 1), "leveled": r.leveled,
-			})
-			f.c.send(msg{data: protocol.EncodeEvent(protocol.Event{
-				EventID: protocol.EventSkillXP, Data: data,
-			})})
-		}
-		if leveled {
-			s.refreshSkillMults(f.c)
-		}
+		c.send(msg{data: protocol.EncodeEvent(protocol.Event{
+			EventID: protocol.EventSkillXP, Data: data,
+		})})
+	}
+	if leveled {
+		s.refreshSkillMults(c)
 	}
 }
 

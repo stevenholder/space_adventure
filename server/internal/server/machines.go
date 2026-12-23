@@ -12,7 +12,8 @@
 // time) and token. XP is owed to that token per landed unit and paid when
 // that character next opens or works the machine (any machine cmd, or a
 // buffer move) — "XP on collection", so an offline crafter's level never
-// changes behind the store's back.
+// changes behind the store's back. Picking the machine up is the last touch
+// there can be, so it pays everyone still owed (settlePickUp).
 //
 // Hauling: one linked container feeds the input side (a unit pulls exactly
 // what it still needs, by the job's grade pick) and one takes the output
@@ -26,6 +27,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -273,11 +275,135 @@ func (s *Server) payMachineXPLocked(c *client, m *machineState) map[string]int64
 	if len(owed) == 0 {
 		return nil
 	}
+	select {
+	case <-c.done:
+		return nil // disconnecting: the final save may be past taking awards
+	default:
+	}
 	delete(m.XPOwed, c.ownerKey())
 	for skill, xp := range owed {
 		c.awardLocked(skill, xp)
 	}
 	return owed
+}
+
+// storePickUp makes durable what the machine of c's finished pick-up owes,
+// then lands the pick-up: the machine leaves the world only once its row holds
+// the debt (issue #163). If the store refuses, the machine stays and the
+// player is told to try again. Called with no lock held, off the tick.
+func (s *Server) storePickUp(c *client, id uint32, key string) {
+	row, err := s.persistStructure(key)
+	s.mu.Lock()
+	if k := &c.pickup; k.structure != id || !k.pending {
+		s.mu.Unlock()
+		return // cancelled meanwhile
+	}
+	if err != nil {
+		s.endPickUp(c, sim.ReasonNoUID, nil)
+		s.mu.Unlock()
+		return
+	}
+	c.pickup.stored = row.Machine
+	s.mu.Unlock()
+	s.drainPickUps([]*client{c})
+}
+
+// settlePickUp pays every queuer what picked-up machine key still owed them
+// and deletes its row (issue #163), trying until the store does it or the
+// server closes; CloseAll then tries once more, and past that the row still
+// holds the debt for the next boot. Called with no lock held.
+func (s *Server) settlePickUp(key string) {
+	for !s.payPickUp(key) && !s.isClosing() {
+		time.Sleep(storeTimeout)
+	}
+}
+
+func (s *Server) isClosing() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.closing
+}
+
+// payPickUp is one try at settlePickUp; false when the debt is not paid. A
+// queuer's open sessions are paid in memory as well, every one of them,
+// because each save replaces the whole row; their saves wait from before the
+// commit until the sheet has the XP, so none can write a sheet from before it.
+//
+// A commit whose answer was lost may have landed, so then neither the saves
+// nor a join may go on until the store has said which. If the server closes
+// first, those sessions are not saved again: their sheets could erase XP.
+func (s *Server) payPickUp(key string) bool {
+	type paid struct {
+		c       *client
+		results []xpResult
+	}
+	var told []paid
+	ok := func() bool {
+		s.sessionMu.Lock()
+		defer s.sessionMu.Unlock()
+		s.mu.Lock()
+		debt := s.settling[key]
+		open := map[*client]map[string]int64{}
+		for c := range s.seated {
+			if owed := debt[c.ownerKey()]; len(owed) > 0 {
+				open[c] = owed
+			}
+		}
+		s.mu.Unlock()
+		if debt == nil {
+			return true
+		}
+		for c := range open { // everything else holds one saveMu at a time
+			c.ident.saveMu.Lock()
+			defer c.ident.saveMu.Unlock()
+		}
+		err := s.deletePaying(key, debt)
+		for unknown := errors.Is(err, store.ErrCommitUnknown); unknown && err != nil; {
+			time.Sleep(time.Second)
+			last := s.isClosing()
+			if err = s.deletePaying(key, debt); err != nil && last {
+				for c := range open {
+					c.ident.discarded = true
+				}
+				log.Printf("machines: settling %s: closing with the payment unconfirmed, %d session(s) not saved", key, len(open))
+			}
+			if last {
+				break
+			}
+		}
+		if err != nil {
+			return false
+		}
+		s.mu.Lock()
+		delete(s.settling, key)
+		s.mu.Unlock()
+		for c, owed := range open {
+			told = append(told, paid{c, c.creditXP(func() map[string]int64 { return owed })})
+		}
+		return true
+	}()
+	for _, p := range told {
+		s.announceXP(p.c, p.results)
+	}
+	return ok
+}
+
+// deletePaying is payPickUp's store call. structWriteMu waits out a write of
+// the machine's row still in flight, and is let go before any sheet is
+// touched: a command holds its identity while it waits to write a structure.
+func (s *Server) deletePaying(key string, debt map[string]map[string]int64) error {
+	if s.store == nil {
+		return nil
+	}
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	err := s.store.DeleteStructurePaying(ctx, key, debt)
+	if err != nil {
+		log.Printf("machines: settling %s: %v", key, err)
+	}
+	return err
 }
 
 // machineViewLocked is m as the panel shows it. Under s.mu.

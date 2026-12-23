@@ -56,6 +56,8 @@ func (s *Server) boardStation(c *client, r *trainingRoom) bool {
 			return false
 		}
 	}
+	s.sessionMu.RLock() // from here until the row's session is seated
+	defer s.sessionMu.RUnlock()
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	row, err := s.store.DeployTraining(ctx, c.seatToken, r.rev, r.state.Step, func(p *store.Player) error {
