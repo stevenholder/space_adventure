@@ -1,0 +1,94 @@
+using Godot;
+using System.Linq;
+
+namespace SpaceAdventure.Game;
+
+// Appearance is keyed by occupation, not spawn order. Equipment still comes
+// from the server. Never recolor the mesh shared by other players.
+internal sealed record HavenLook(string Hair, string Dye, string Skin, string Jacket,
+    string Trousers, string Trim, float Jaw, float Nose, float Stride, float Tempo, bool Beard=false)
+{
+    public static HavenLook For(string role) => role switch
+    {
+        "npc.quartermaster" => new("sweep","746357","04","255857","43332b","efa442",1.14f,1.14f,1.33f,.81f,true),
+        "npc.dispatcher" => new("high_bun","241919","06","cb6432","2a4053","f2e3bc",.91f,.96f,1.3f,1.05f),
+        "npc.haven.porter" => new("fade","271c19","07","e29d28","334054","f5e8bd",1.09f,1.05f,1.41f,.93f),
+        "npc.haven.courier" => new("crop","733b2a","02","26748a","222c45","e4ce87",.96f,.94f,1.27f,1.16f),
+        "npc.haven.trader" => new("waves","452622","05","93394b","473b32","e7bb6c",1.1f,1.08f,1.22f,.85f),
+        "npc.haven.tech" => new("high_bun","914727","03","be5025","443b36","ffca53",1.04f,1.12f,1.34f,1.01f),
+        "npc.haven.runner" => new("crop","211817","05","547948","273a39","ecddaa",.88f,.92f,1.43f,1.2f),
+        "npc.haven.rigger" => new("fade","514645","02","465883","443936","ffa54a",1.12f,1.08f,1.38f,.87f,true),
+        _ => null
+    };
+
+    public void Prepare(EntityView view,AssetRegistry assets)
+    {
+        var body=view.Model;
+        view.Worn["hair"]="hair."+Hair;
+        if(Beard) view.Worn["beard"]="hair.beard";
+        if(view.Label=="npc.quartermaster") view.Worn["feet"]="armor.boots.scout";
+        var head=AssetRegistry.Descendants<MeshInstance3D>(body).FirstOrDefault(m=>m.Name=="head");
+        if(head!=null) ShapeFace(head);
+        assets.TintSlot(body,"skin","skin."+Skin);
+        assets.Tint(body,"linen",new Color(Jacket),false);
+        assets.Tint(body,"amber",new Color(Trim),false);
+        assets.Tint(body,"binding",new Color(Trousers),false);
+        assets.Tint(body,"suit",new Color(Trousers),false);
+        HavenWorkwear.Fit(view,this,assets);
+        view.Motion=HavenMotion.Create(body,Stride,Tempo,view.Label);
+    }
+
+    // Adjust the lower face in bind space. Keep the orbital sockets, brows,
+    // hairline and neck seam fixed, along with the original skinning weights.
+    private void ShapeFace(MeshInstance3D head)
+    {
+        if(head.Mesh is not ArrayMesh source) return;
+        var mesh=new ArrayMesh();
+        for(int i=0;i<source.GetSurfaceCount();i++)
+        {
+            var data=source.SurfaceGetArrays(i);
+            if(i==0)
+            {
+                var verts=data[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                for(int v=0;v<verts.Length;v++)
+                {
+                    var p=verts[v];
+                    float face=Mathf.SmoothStep(.04f,.115f,-p.Z);
+                    float jaw=face*Mathf.SmoothStep(1.505f,1.55f,p.Y)*(1-Mathf.SmoothStep(1.58f,1.644f,p.Y));
+                    float nose=Mathf.SmoothStep(.125f,.158f,-p.Z)*(1-Mathf.SmoothStep(.005f,.029f,Mathf.Abs(p.X)))
+                        *(1-Mathf.SmoothStep(.009f,.036f,Mathf.Abs(p.Y-1.61f)));
+                    p.X*=1+jaw*(Jaw-1);
+                    p.Y-=jaw*(Jaw-1)*.027f;
+                    p.Z-=nose*(Nose-1)*.054f;
+                    verts[v]=p;
+                }
+                data[(int)Mesh.ArrayType.Vertex]=verts;
+            }
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,data,flags:source.SurfaceGetFormat(i)&Mesh.ArrayFormat.FlagUse8BoneWeights);
+            mesh.SurfaceSetMaterial(i,source.SurfaceGetMaterial(i));
+        }
+        head.Mesh=mesh;
+    }
+
+    public void Finish(EntityView v)
+    {
+        foreach(var (slot,node) in v.WornNodes)
+        {
+            if(node.HasMeta("haven_color")) continue;
+            node.SetMeta("haven_color",true);
+            foreach(var mi in AssetRegistry.Descendants<MeshInstance3D>(node))
+            for(int i=0;i<mi.Mesh.GetSurfaceCount();i++)
+            {
+                var mat=mi.GetActiveMaterial(i);
+                if(mat==null) continue;
+                string color=slot is "hair" or "beard" ? Dye : mat.ResourceName switch {
+                    "armor_plate" or "armor_heavy" => slot=="legs" ? Trousers : Jacket,
+                    "armor_trim" or "armor_decal" => Trim,
+                    _ => null
+                };
+                if(color!=null && AssetRegistry.Tinted(mat,new Color(color),false) is Material copy)
+                    mi.SetSurfaceOverrideMaterial(i,copy);
+            }
+        }
+    }
+}

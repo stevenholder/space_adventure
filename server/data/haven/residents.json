@@ -1,0 +1,67 @@
+{
+  "npcs": [
+    {
+      "id": "npc.haven.porter",
+      "name": "Freight porter",
+      "asset": "char.player",
+      "kind": "resident",
+      "worn": {
+        "feet": "armor.boots.scout",
+        "back": "pack.scout"
+      }
+    },
+    {
+      "id": "npc.haven.courier",
+      "name": "Port courier",
+      "asset": "char.player.f",
+      "kind": "resident",
+      "worn": {
+        "feet": "armor.boots.scout",
+        "back": "pack.scout",
+        "legs": "armor.legs.scout"
+      }
+    },
+    {
+      "id": "npc.haven.trader",
+      "name": "Produce buyer",
+      "asset": "char.player.f",
+      "kind": "resident",
+      "worn": {
+        "feet": "armor.boots.scout"
+      }
+    },
+    {
+      "id": "npc.haven.tech",
+      "name": "Fabricator",
+      "asset": "char.player.f",
+      "kind": "resident",
+      "worn": {
+        "feet": "armor.boots.bulwark",
+        "hands": "armor.gloves.bulwark",
+        "legs": "armor.legs.bulwark"
+      }
+    },
+    {
+      "id": "npc.haven.runner",
+      "name": "Depot runner",
+      "asset": "char.player",
+      "kind": "resident",
+      "worn": {
+        "feet": "armor.boots.scout",
+        "back": "pack.scout"
+      }
+    },
+    {
+      "id": "npc.haven.rigger",
+      "name": "Dock rigger",
+      "asset": "char.player",
+      "kind": "resident",
+      "worn": {
+        "feet": "armor.boots.bulwark",
+        "chest": "armor.suit.bulwark",
+        "hands": "armor.gloves.bulwark",
+        "legs": "armor.legs.bulwark"
+      }
+    }
+  ]
+}

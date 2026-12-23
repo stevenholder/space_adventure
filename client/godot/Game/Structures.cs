@@ -96,6 +96,8 @@ namespace SpaceAdventure.Game
             Masts.Clear();
             if (props == null) yield break;
 
+            bool haven = System.Array.Exists(props, part => part.Asset=="haven.port");
+            var port = haven && _assets.Has("struct.haven.gateway") ? new HavenPort() : null;
             for (int i = 0; i < props.Length; i++)
             {
                 yield return 42 + 23 * i / props.Length;
@@ -114,6 +116,23 @@ namespace SpaceAdventure.Game
                 // a wall you walk into; a barrel you cannot see is just not
                 // there yet, and a grey cube standing in for it would be more
                 // distracting than the gap.
+                if (port != null && HavenPort.Model(p.Asset,node.GlobalPosition) is string key && _assets.Has("struct.haven."+key))
+                {
+                    if (preload)
+                    {
+                        if (key=="gateway")
+                            foreach(bool _ in _assets.PrepareModel("struct.haven.apron")) yield return -1;
+                        foreach(bool _ in _assets.PrepareModel("struct.haven."+key)) yield return -1;
+                    }
+                    port.Place(_assets,node,key);
+                    if (key=="beacon") Masts.Add((node.GlobalPosition,false));
+                    continue;
+                }
+                if (p.Asset.StartsWith("haven."))
+                {
+                    Haven.Build(node,p.Asset);
+                    continue;
+                }
                 if (p.Asset == "station.landing")
                 {
                     LandingPad(node);

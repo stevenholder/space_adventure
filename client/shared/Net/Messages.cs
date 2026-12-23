@@ -76,6 +76,10 @@ namespace SpaceAdventure.Net
     /// <summary>Entity row flag bits.</summary>
     public static class EntityFlags
     {
+        public const byte ResidentMask = 0xc0;
+        public const byte ResidentActive = 0x40;
+        public const byte ResidentCarrying = 0x80;
+        public const byte ResidentExchange = 0xc0;
         public const byte Grounded = 0x01;
         public const byte Sprinting = 0x02;
         public const byte Dead = 0x04;

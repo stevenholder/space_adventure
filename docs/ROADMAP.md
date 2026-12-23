@@ -1,5 +1,11 @@
 # Roadmap
 
+**#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Prototype the
+first shared world on a separate save with a neutral port, optional jobs,
+planet-wide PvP protection and three settlement sites. Follow with multiplayer
+contract tests and voluntary recruitment. The proposed system adds three
+faction worlds, one conflict planet and playable space around one star.
+
 **#276 Colonist detail — defaults chosen, open to review.** The two playable
 Body A meshes can use up to 15,000 triangles each to preserve the sculpt
 around the eyes, mouth and jaw. Hair remains capped at 9,000 per style.

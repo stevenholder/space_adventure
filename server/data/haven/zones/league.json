@@ -1,0 +1,91 @@
+{
+  "id": "league",
+  "origin_dir": [0.51718642, 0.80209576, -0.29859772],
+  "security": "safe",
+  "safe_radius": 25,
+  "flatten_radius": 18,
+  "flatten_falloff": 10,
+  "layout": {
+    "faction": "colony",
+    "pieces": [
+      {
+        "kind": "hab",
+        "pos": [6.6, 0, 5.43],
+        "yaw": 120
+      },
+      {
+        "kind": "tower",
+        "pos": [-0.17, 0, -10.29],
+        "yaw": 120
+      },
+      {
+        "kind": "hab",
+        "pos": [10.39, 0, -6],
+        "yaw": 120
+      }
+    ]
+  },
+  "entities": [
+    {
+      "type": "npc",
+      "def": "npc.forge",
+      "pos": [0.27, 0, 4.46],
+      "yaw": 300
+    },
+    {
+      "type": "npc",
+      "def": "npc.dispatcher",
+      "pos": [-3.73, 0, -2.46],
+      "yaw": 300
+    },
+    {
+      "type": "node",
+      "def": "node.ore.iron",
+      "pos": [0.3, 0, 12.53],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.ore.iron",
+      "pos": [-11.2, 0, -7.39],
+      "yaw": 0
+    }
+  ],
+  "props": [
+    {
+      "asset": "haven.league",
+      "pos": [-8.66, 0, 5],
+      "yaw": 300
+    },
+    {
+      "asset": "prop.dish",
+      "pos": [0.04, 0, 8.06],
+      "yaw": 0
+    },
+    {
+      "asset": "prop.generator",
+      "pos": [-6.96, 0, -4.06],
+      "yaw": 0
+    },
+    {
+      "asset": "haven.trail.league",
+      "pos": [-68.63, 0, 37.31],
+      "yaw": 300
+    },
+    {
+      "asset": "haven.trail.league",
+      "pos": [-47.93, 0, 25.36],
+      "yaw": 300
+    },
+    {
+      "asset": "haven.trail.league",
+      "pos": [-29.14, 0, 14.52],
+      "yaw": 300
+    },
+    {
+      "asset": "haven.trail.league",
+      "pos": [-16.66, 0, 7.31],
+      "yaw": 300
+    }
+  ]
+}

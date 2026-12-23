@@ -75,14 +75,18 @@ const (
 	HitZoneMask     uint8 = 0x70
 )
 
-// Entity.Flags bits (PROTOCOL.md constants). 0x40-0x80 reserved, sent as 0.
+// Entity.Flags bits (PROTOCOL.md constants). Top two bits encode a civilian activity only.
 const (
-	FlagGrounded  uint8 = 0x01
-	FlagSprinting uint8 = 0x02
-	FlagDead      uint8 = 0x04
-	FlagFiring    uint8 = 0x08
-	FlagSpace     uint8 = 0x10 // Phase 5: the ship is in the space regime
-	FlagDowned    uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
+	ResidentActive   uint8 = 0x40
+	ResidentCarrying uint8 = 0x80
+	ResidentExchange uint8 = 0xc0
+	ResidentMask     uint8 = 0xc0
+	FlagGrounded     uint8 = 0x01
+	FlagSprinting    uint8 = 0x02
+	FlagDead         uint8 = 0x04
+	FlagFiring       uint8 = 0x08
+	FlagSpace        uint8 = 0x10 // Phase 5: the ship is in the space regime
+	FlagDowned       uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
 )
 
 // cmd opcodes (PROTOCOL.md constants).

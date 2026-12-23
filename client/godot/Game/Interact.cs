@@ -222,6 +222,8 @@ namespace SpaceAdventure.Game
                     v.Type != EntityType.Player && v.Type != EntityType.Node &&
                     v.Type != EntityType.Structure) continue;
                 if (v.Type == EntityType.Player && v.Id == _selfId) continue;
+                // Passing civilians must never take focus from a vendor or terminal.
+                if (v.Type == EntityType.Npc && v.Label?.StartsWith("npc.haven.") == true) continue;
 
                 // A corpse is not a conversation. This used to be implied by
                 // activeSelf -- a dead body was switched off, so it fell out of

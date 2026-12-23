@@ -5,6 +5,7 @@ package defs
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"sort"
@@ -597,7 +598,17 @@ type ZoneEntity struct {
 	Yaw  float64    `json:"yaw"`
 	// Grade (Phase 33) is a node's yield grade 1–5; 0 = the zone's default
 	// (1 in a safe zone, 3 in a contested one).
-	Grade int `json:"grade,omitempty"`
+	Grade int           `json:"grade,omitempty"`
+	Route [][3]float64  `json:"route,omitempty"` // resident stops after Pos, in zone coordinates
+	Jobs  []ResidentJob `json:"jobs,omitempty"`
+}
+
+// ResidentJob references a zero-based route stop. Face is a point in the
+// same frame as the route until ComposeZone projects both onto the planet.
+type ResidentJob struct {
+	Stop   int        `json:"stop"`
+	Action string     `json:"action"`
+	Face   [3]float64 `json:"face"`
 }
 
 // ZoneProp is one piece of visual dressing authored in a zone's local tangent
@@ -795,6 +806,36 @@ func Load() (*Registry, error) { return load(data.FS) }
 
 // load is Load over any file system, so a test can add or break a file.
 func load(fsys fs.FS) (*Registry, error) {
+	return loadWorld(fsys, fsys)
+}
+
+// LoadHaven shares the item, recipe and combat rules but reads an independent
+// planet, settlement layout and wildlife distribution.
+func LoadHaven() (*Registry, error) {
+	world, err := fs.Sub(data.FS, "haven")
+	if err != nil {
+		return nil, err
+	}
+	reg, err := loadWorld(data.FS, world)
+	if err != nil {
+		return nil, err
+	}
+	if reg.Planet.ID != "haven" {
+		return nil, fmt.Errorf("missing Haven planet definition")
+	}
+	for _, id := range []string{"relay", "compact", "league", "assembly", "camp", "outpost"} {
+		if _, ok := reg.Zones[id]; !ok {
+			return nil, fmt.Errorf("missing Haven zone %s", id)
+		}
+	}
+	if len(reg.Missions) == 0 || len(reg.Herds) == 0 {
+		return nil, fmt.Errorf("missing Haven missions or wildlife")
+	}
+	reg.Zones["relay"] = fitHavenPort(reg.Zones["relay"])
+	return reg, nil
+}
+
+func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	raw, err := fs.ReadFile(fsys, "items.json")
 	if err != nil {
 		return nil, fmt.Errorf("defs: read items.json: %w", err)
@@ -822,6 +863,17 @@ func load(fsys fs.FS) (*Registry, error) {
 		npcsF.NPCs = append(npcsF.NPCs, mobsF.NPCs...)
 	}
 
+	// Only worlds with civilian routes supply additional resident outfits.
+	if raw, err := fs.ReadFile(world, "residents.json"); err == nil {
+		var residents npcsFile
+		if err := json.Unmarshal(raw, &residents); err != nil {
+			return nil, fmt.Errorf("defs: residents: %w", err)
+		}
+		npcsF.NPCs = append(npcsF.NPCs, residents.NPCs...)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+
 	// Loot tables live in the registry with everything else under
 	// server/data. They were briefly parsed in internal/sim instead, which
 	// meant two parsers over one embedded dataset — the second one drifts the
@@ -835,7 +887,7 @@ func load(fsys fs.FS) (*Registry, error) {
 		return nil, fmt.Errorf("defs: parse loot.json: %w", err)
 	}
 
-	zoneFiles, err := fs.Glob(fsys, "zones/*.json")
+	zoneFiles, err := fs.Glob(world, "zones/*.json")
 	if err != nil {
 		return nil, fmt.Errorf("defs: glob zones: %w", err)
 	}
@@ -867,7 +919,7 @@ func load(fsys fs.FS) (*Registry, error) {
 		reg.Awards = sf.Awards
 		reg.Unlocks = sf.Unlocks
 	}
-	if raw, err := fs.ReadFile(fsys, "missions.json"); err == nil {
+	if raw, err := fs.ReadFile(world, "missions.json"); err == nil {
 		var mf struct {
 			Missions []Mission `json:"missions"`
 		}
@@ -945,7 +997,7 @@ func load(fsys fs.FS) (*Registry, error) {
 		reg.NPCs[n.ID] = n
 	}
 	for _, zf := range zoneFiles {
-		raw, err := fs.ReadFile(fsys, zf)
+		raw, err := fs.ReadFile(world, zf)
 		if err != nil {
 			return nil, fmt.Errorf("defs: read %s: %w", zf, err)
 		}
@@ -959,7 +1011,7 @@ func load(fsys fs.FS) (*Registry, error) {
 		reg.Zones[z.ID] = z
 	}
 
-	if err := loadPlanets(fsys, reg); err != nil {
+	if err := loadPlanets(world, reg); err != nil {
 		return nil, err
 	}
 	for id, z := range reg.Zones {
@@ -984,7 +1036,7 @@ func load(fsys fs.FS) (*Registry, error) {
 	if err := auditArmor(reg); err != nil {
 		return nil, err
 	}
-	if reg.Herds, err = loadHerds(fsys); err != nil {
+	if reg.Herds, err = loadHerds(world); err != nil {
 		return nil, err
 	}
 	if err := auditHerds(reg); err != nil {

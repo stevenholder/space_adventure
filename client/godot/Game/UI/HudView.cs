@@ -1,8 +1,3 @@
-// The permanent HUD cluster in Scrapyard Comic (GDD "UI style guide":
-// health bottom-left with shield above, ammo/credits bottom-right, the
-// compass strip top-center), plus crosshair, event log, F3 debug overlay,
-// and health bars over the wounded.
-
 using System.Collections.Generic;
 using Godot;
 using SpaceAdventure.Net;
@@ -12,22 +7,8 @@ namespace SpaceAdventure.Game.UI
     public sealed class HudView
     {
         private readonly Control _root;
-        private readonly ColorRect _healthFill;
-        private readonly ColorRect _shieldFill;
-        private readonly Label _healthNum;
-        private readonly Label _ammoMag;
-        private readonly Label _ammoReserve;
-        private readonly Label _credits;
-        private readonly Label _carry; // Phase 30: kg / capacity, red and named when over
-        private readonly ColorRect[] _cross = new ColorRect[4];
-        private float _crossGap = -1f;
-        private const float CrossTick = 6f, CrossThick = 2f;
-        private readonly Panel _compass;
-        private const float CompassWidth = 440f;
-        private readonly Label _flight;
+        private readonly FrontierHud _field = new();
         private readonly Label _version;
-        private readonly Label _banner;
-        private readonly List<Label> _markers = new List<Label>();
         private readonly Label[] _log;
         private readonly Label _debug;
         private readonly PanelContainer _debugPanel;
@@ -47,90 +28,12 @@ namespace SpaceAdventure.Game.UI
         {
             _root = root;
 
-            // ---- bottom-left: health + shield --------------------------------
-            var vitals = Styles.Panel(Styles.SkewLeft);
-            vitals.MouseFilter = Control.MouseFilterEnum.Ignore;
-            Styles.Pin(vitals, Control.LayoutPreset.BottomLeft, 24, 24, 240);
-            var vbody = Styles.Body(vitals);
-            vbody.AddThemeConstantOverride("separation", 4);
-            var (shieldBar, shieldFill) = Styles.Bar(Styles.Shield, 8);
-            _shieldFill = shieldFill;
-            vbody.AddChild(shieldBar);
-            var (healthBar, healthFill) = Styles.Bar(Styles.Danger, 20);
-            _healthFill = healthFill;
-            _healthNum = Styles.Display_("100", 16, Styles.Cream);
-            _healthNum.Position = new Vector2(8, -2);
-            healthBar.AddChild(_healthNum);
-            vbody.AddChild(healthBar);
-            root.AddChild(vitals);
-
-            // ---- bottom-right: ammo + credits --------------------------------
-            var supply = Styles.Panel(Styles.SkewRight);
-            supply.MouseFilter = Control.MouseFilterEnum.Ignore;
-            Styles.Pin(supply, Control.LayoutPreset.BottomRight, 24, 24);
-            var sbody = Styles.Body(supply);
-            _credits = Styles.Display_("0 CR", 16, Styles.Amber);
-            _credits.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-            sbody.AddChild(_credits);
-            _carry = Styles.Display_("", 13, Styles.Dust);
-            _carry.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-            sbody.AddChild(_carry);
-            var ammoRow = Styles.Row(6);
-            ammoRow.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-            _ammoMag = Styles.Display_("--", 30, Styles.Cream);
-            _ammoMag.VerticalAlignment = VerticalAlignment.Bottom;
-            _ammoReserve = Styles.Display_("/ --", 16, Styles.Dust);
-            _ammoReserve.VerticalAlignment = VerticalAlignment.Bottom;
-            ammoRow.AddChild(_ammoMag);
-            ammoRow.AddChild(_ammoReserve);
-            sbody.AddChild(ammoRow);
-            root.AddChild(supply);
-
-            // ---- top-center: the compass strip -------------------------------
-            var bg = Styles.Slate; bg.A = Styles.PanelOpacity;
-            _compass = Styles.Box(bg, Styles.Ink, 3);
-            _compass.CustomMinimumSize = new Vector2(CompassWidth, 36);
-            _compass.ClipContents = true;
-            Styles.Pin(_compass, Control.LayoutPreset.CenterTop, 0, 16, CompassWidth);
-            // Center tick: where you look.
-            _compass.AddChild(new ColorRect
-            {
-                Color = Styles.Amber, Position = new Vector2(CompassWidth / 2 - 1, 0),
-                Size = new Vector2(2, 5), MouseFilter = Control.MouseFilterEnum.Ignore,
-            });
-            root.AddChild(_compass);
-
-            // ---- flight readout, under the compass while seated --------------
-            // ---- top-right: which build this is ------------------------------
+            root.AddChild(_field);
+            _field.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
             _version = Styles.Display_("", 12, Styles.Dust);
             Styles.Pin(_version, Control.LayoutPreset.TopRight, 14, 10);
             _version.HorizontalAlignment = HorizontalAlignment.Right;
             root.AddChild(_version);
-
-            _flight = Styles.Display_("", 14, Styles.Cream);
-            Styles.Pin(_flight, Control.LayoutPreset.CenterTop, 0, 52);
-            _flight.Visible = false;
-            root.AddChild(_flight);
-
-            // ---- mission/party banner, below the flight line -----------------
-            _banner = Styles.Display_("", 15, Styles.Amber);
-            Styles.Pin(_banner, Control.LayoutPreset.CenterTop, 0, 76);
-            _banner.Visible = false;
-            root.AddChild(_banner);
-
-            // ---- crosshair ---------------------------------------------------
-            // Four ticks (up, right, down, left) on the screen centre. Closed
-            // (gap 0) they are the old 12 px plus -- melee and empty hands; a
-            // gun opens them to its predicted cone (Phase 28, SetCrosshair).
-            for (int i = 0; i < 4; i++)
-            {
-                var bar = new ColorRect { Color = Styles.Cream, MouseFilter = Control.MouseFilterEnum.Ignore };
-                bar.AnchorLeft = bar.AnchorRight = 0.5f;
-                bar.AnchorTop = bar.AnchorBottom = 0.5f;
-                root.AddChild(bar);
-                _cross[i] = bar;
-            }
-            PlaceCrosshair(0f);
 
             // ---- Phase 12 channel bar, under the crosshair -------------------
             _channel = Styles.Progress(0f, Styles.Amber, "", 260f); // Phase 22: wide enough for "MAKING STEEL PLATE 2/4"
@@ -335,48 +238,8 @@ namespace SpaceAdventure.Game.UI
             foreach (var kv in _siteLabels) yield return (kv.Key, kv.Value.Text);
         }
 
-        /// <summary>The death screen; negative hides it, otherwise seconds to respawn.</summary>
-        /// <summary>
-        /// Phase 28: the crosshair's ticks `gapPx` (UI pixels) from the centre,
-        /// eased so a shot's bloom opens them over a few frames rather than
-        /// in one; `alpha` fades them (0 while aimed down the sights).
-        /// </summary>
-        public void SetCrosshair(float gapPx, float alpha, float dt)
-        {
-            float g = _crossGap < 0f ? gapPx : Mathf.Lerp(_crossGap, gapPx, 1f - Mathf.Exp(-25f * dt));
-            if (Mathf.Abs(g - _crossGap) > 0.01f) PlaceCrosshair(g);
-            foreach (var bar in _cross)
-            {
-                bar.Modulate = new Color(1, 1, 1, alpha);
-                bar.Visible = alpha > 0.01f;
-            }
-        }
-
-        private void PlaceCrosshair(float gap)
-        {
-            _crossGap = gap;
-            for (int i = 0; i < 4; i++)
-            {
-                bool vertical = i % 2 == 0;            // 0 up, 1 right, 2 down, 3 left
-                float sign = i < 2 ? -1f : 1f;         // up/left are negative screen offsets
-                float near = gap, far = gap + CrossTick;
-                var bar = _cross[i];
-                if (vertical)
-                {
-                    bar.OffsetLeft = -CrossThick / 2; bar.OffsetRight = CrossThick / 2;
-                    bar.OffsetTop = sign < 0 ? -far : near; bar.OffsetBottom = sign < 0 ? -near : far;
-                }
-                else
-                {
-                    float s = i == 1 ? 1f : -1f;       // right is +x
-                    bar.OffsetTop = -CrossThick / 2; bar.OffsetBottom = CrossThick / 2;
-                    bar.OffsetLeft = s < 0 ? -far : near; bar.OffsetRight = s < 0 ? -near : far;
-                }
-            }
-        }
-
-        /// <summary>Screen height in UI pixels, for the cone-to-pixels rule.</summary>
         public float RootHeight => _root.Size.Y;
+        public void SetCrosshair(float gap,float alpha,float dt) => _field.Aim(gap,alpha,dt);
 
         public void SetDeath(double respawnIn)
         {
@@ -384,121 +247,20 @@ namespace SpaceAdventure.Game.UI
             if (respawnIn >= 0) _deathLine.Text = respawnIn > 0.05 ? $"RESPAWNING IN {System.Math.Ceiling(respawnIn):0}" : "RESPAWNING…";
         }
 
-        public void SetVitals(int health, int maxHealth)
-        {
-            float f = maxHealth > 0 ? Mathf.Clamp((float)health / maxHealth, 0f, 1f) : 0f;
-            Styles.SetFill(_healthFill, f);
-            _healthNum.Text = health.ToString();
-            // No shield stat exists yet; the bar reads full as a placeholder
-            // and becomes real when a shield item does.
-            Styles.SetFill(_shieldFill, 1f);
-        }
-
-        public void SetAmmo(int mag, int reserve, bool armed)
-        {
-            _ammoMag.Text = armed ? mag.ToString() : "--";
-            _ammoReserve.Text = armed ? $"/ {reserve}" : "";
-        }
-
-        /// <summary>Mission/party banner under the compass; null hides it.</summary>
-        public void SetBanner(string text, bool priority)
-        {
-            _banner.Visible = !string.IsNullOrEmpty(text);
-            _banner.Text = text ?? "";
-            _banner.AddThemeColorOverride("font_color", priority ? Styles.Amber : Styles.Good);
-        }
-
-        /// <summary>Flight readout; null hides it (on foot).</summary>
-        public void SetFlight(string line)
-        {
-            _flight.Visible = !string.IsNullOrEmpty(line);
-            _flight.Text = line ?? "";
-        }
-
+        public void SetVitals(int health, int maxHealth) => _field.Health=(health,maxHealth);
+        public void SetAmmo(int mag,int reserve,bool armed,string item,int capacity) =>
+            _field.Ammo=(mag,reserve,armed,item,capacity);
+        public void SetBanner(string text,bool priority) => _field.Notice=(text,priority);
+        public void SetFlight(string line) => _field.Flight=line;
         public void SetVersion(string text)
         {
-            if (_version.Text != text) _version.Text = text;
+            if (_version.Text != text) _version.Text=text;
+            _field.QueueRedraw();
         }
-
-        /// <summary>Phase 30: carried kg / capacity; over capacity reads OVERLOADED, past 1.5 × PINNED, in red.</summary>
-        public void SetCarry(double kg, double cap, int load)
-        {
-            string text = load switch
-            {
-                1 => $"OVERLOADED  {kg:0.#} / {cap:0.#} KG  ·  NO SPRINT  ·  load a rover's hold or a chest",
-                2 => $"PINNED  {kg:0.#} / {cap:0.#} KG  ·  CANNOT MOVE  ·  drop or bank something",
-                _ => $"{kg:0.#} / {cap:0.#} KG",
-            };
-            if (_carry.Text != text) _carry.Text = text;
-            _carry.AddThemeColorOverride("font_color", load == 0 ? Styles.Dust : Styles.Danger);
-        }
-
-        public void SetCredits(long credits) =>
-            _credits.Text = credits < 0 ? "— CR" : $"{credits} CR"; // −1 = not fetched yet
-
-        // Separate heading and destination lanes. Pool labels across frames.
-        public void SetMarkers(List<(string name, double bearingRad)> markers,
-            (double north, double east, double south, double west) cardinal)
-        {
-            const double half = System.Math.PI / 2;
-            int used = 0;
-            float X(double angle) => CompassWidth * 0.5f + (CompassWidth / 2 - 14) *
-                (float)System.Math.Clamp(angle / half, -1, 1);
-
-            Label Next(string text, int size, Color color)
-            {
-                if (used == _markers.Count)
-                {
-                    var label = Styles.Display_("", size, color);
-                    _compass.AddChild(label);
-                    _markers.Add(label);
-                }
-                var l = _markers[used];
-                l.Text = text;
-                l.AddThemeFontSizeOverride("font_size", size);
-                l.AddThemeColorOverride("font_color", color);
-                l.ResetSize();
-                l.Visible = true;
-                return l;
-            }
-
-            void Tick(string name, double angle)
-            {
-                if (!(System.Math.Abs(angle) <= half)) return;
-                var l = Next(name, 14, Styles.Amber);
-                l.Position = new Vector2(X(angle) - l.Size.X / 2, 3);
-                used++;
-            }
-            Tick("N", cardinal.north);
-            Tick("E", cardinal.east);
-            Tick("S", cardinal.south);
-            Tick("W", cardinal.west);
-
-            // Keep the nearest-to-centre name at a collision. Turning reveals
-            // the next label. Never place half a name beyond a clipped edge.
-            int first = used;
-            markers.Sort((a, b) => System.Math.Abs(a.bearingRad).CompareTo(System.Math.Abs(b.bearingRad)));
-            foreach (var (name, angle) in markers)
-            {
-                if (!double.IsFinite(angle)) continue;
-                var l = Next(name, 13, System.Math.Abs(angle) > half ? Styles.Dust : Styles.Cream);
-                if (l.Size.X > CompassWidth - 12) continue;
-                float left = Mathf.Clamp(X(angle) - l.Size.X / 2, 6, CompassWidth - 6 - l.Size.X);
-                bool overlaps = false;
-                for (int i = first; i < used; i++)
-                {
-                    var prior = _markers[i];
-                    if (left < prior.Position.X + prior.Size.X + 6 && left + l.Size.X + 6 > prior.Position.X)
-                    {
-                        overlaps = true;
-                        break;
-                    }
-                }
-                if (overlaps) continue;
-                l.Position = new Vector2(left, 17);
-                used++;
-            }
-            for (int i = used; i < _markers.Count; i++) _markers[i].Visible = false;
-        }
+        public void SetCarry(double kg,double cap,int load) => _field.Carry=(kg,cap,load);
+        public void SetCredits(long credits) => _field.Credits=credits;
+        public void SetMarkers(List<(string name,double bearingRad)> markers,
+            (double north,double east,double south,double west) cardinal) =>
+            _field.Navigate(markers,cardinal.north);
     }
 }

@@ -136,7 +136,7 @@ public partial class FrontierHud : Control
         int bearing = Mathf.RoundToInt(frame.Bearing);
         for (int deg = (bearing/5-20)*5; deg <= bearing+100; deg+=5)
         {
-            float offset = (deg-frame.Bearing)*2.8f;
+            float offset = (deg-frame.Bearing)*(surfacePlay ? -2.8f : 2.8f);
             if (Mathf.Abs(offset)>268) continue;
             int d = (deg+360)%360;
             float x = cx+offset;
@@ -168,19 +168,23 @@ public partial class FrontierHud : Control
         DrawPolyline([new(x+22*s,y-9),new(x+31*s,y),new(x+22*s,y+9)], Gold,3,true);
     }
 
-    private void Reticle(Vector2 center)
+    private void Reticle(Vector2 center, float gap=9, float alpha=1)
     {
+        if (alpha<=.01f) return;
+        var ink = new Color(Ink,alpha);
+        var light = new Color(White,alpha);
         foreach (Vector2 v in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
         {
-            DrawLine(center+v*9,center+v*20,Ink,5,true);
-            DrawLine(center+v*9,center+v*20,White,2,true);
+            DrawLine(center+v*gap,center+v*(gap+11),ink,5,true);
+            DrawLine(center+v*gap,center+v*(gap+11),light,2,true);
         }
-        DrawCircle(center,5,Ink);
-        DrawCircle(center,3,White);
+        DrawCircle(center,5,ink);
+        DrawCircle(center,3,light);
     }
 
     public override void _Draw()
     {
+        if (surfacePlay) { DrawSurface(); return; }
         if (frame.Goal.Title == null) return;
         font = GetThemeDefaultFont();
         var center = Size/2;

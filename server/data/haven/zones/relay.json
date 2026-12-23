@@ -1,0 +1,375 @@
+{
+  "id": "relay",
+  "origin_dir": [0, 1, 0],
+  "security": "safe",
+  "safe_radius": 472,
+  "flatten_radius": 31,
+  "flatten_falloff": 10,
+  "layout": {
+    "faction": "colony",
+    "pieces": [
+      {
+        "kind": "hab",
+        "pos": [-10, 0, -7.6],
+        "yaw": 0
+      },
+      {
+        "kind": "wall_run",
+        "from": [-2, 0, -14],
+        "to": [-18, 0, -14]
+      },
+      {
+        "kind": "wall_run",
+        "from": [-2, 0, 22],
+        "to": [-18, 0, 22]
+      },
+      {
+        "kind": "wall_run",
+        "from": [-18, 0, -14],
+        "to": [-18, 0, -2]
+      },
+      {
+        "kind": "wall_run",
+        "from": [-18, 0, 2],
+        "to": [-18, 0, 22]
+      },
+      {
+        "kind": "hab",
+        "pos": [10, 0, -7.6],
+        "yaw": 0
+      },
+      {
+        "kind": "wall_run",
+        "from": [2, 0, -14],
+        "to": [18, 0, -14]
+      },
+      {
+        "kind": "wall_run",
+        "from": [2, 0, 22],
+        "to": [18, 0, 22]
+      },
+      {
+        "kind": "wall_run",
+        "from": [18, 0, -14],
+        "to": [18, 0, -2]
+      },
+      {
+        "kind": "wall_run",
+        "from": [18, 0, 2],
+        "to": [18, 0, 22]
+      }
+    ]
+  },
+  "entities": [
+    {
+      "type": "npc",
+      "def": "npc.quartermaster",
+      "pos": [-3.76, 0, 4.55],
+      "yaw": 38
+    },
+    {
+      "type": "npc",
+      "def": "npc.dispatcher",
+      "pos": [2.04, 0, 1.8],
+      "yaw": 15
+    },
+    {
+      "type": "npc",
+      "def": "npc.bank",
+      "pos": [-6, 0, -2.7],
+      "yaw": 25
+    },
+    {
+      "type": "npc",
+      "def": "npc.workbench",
+      "pos": [4.6, 0, 5.35],
+      "yaw": -34
+    },
+    {
+      "type": "npc",
+      "def": "npc.forge",
+      "pos": [6.5, 0, 6.9],
+      "yaw": -34
+    },
+    {
+      "type": "node",
+      "def": "node.wreck",
+      "pos": [-24, 0, 6],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.wreck",
+      "pos": [-27, 0, 0],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.wreck",
+      "pos": [-24, 0, -6],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.ore.iron",
+      "pos": [24, 0, 6],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.ore.iron",
+      "pos": [27, 0, 1],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.ore.copper",
+      "pos": [24, 0, -4],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.carbon",
+      "pos": [22, 0, -8],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.crystal",
+      "pos": [26, 0, -10],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.silica",
+      "pos": [9, 0, -18],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.sulfur",
+      "pos": [14, 0, -21],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.resin",
+      "pos": [-11, 0, 25],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.ice",
+      "pos": [-5, 0, 27],
+      "yaw": 0
+    },
+    {
+      "type": "npc",
+      "def": "npc.haven.porter",
+      "pos": [-5.6, 0, 9.3],
+      "yaw": 0,
+      "route": [
+        [-8.1, 0, 12.63],
+        [-7.45, 0, 8.9],
+        [-7.12, 0, 5.84]
+      ],
+      "jobs": [
+        {
+          "stop": 0,
+          "action": "load",
+          "face": [-8.1, 0, 14]
+        },
+        {
+          "stop": 2,
+          "action": "deliver",
+          "face": [-7.76, 0, 4.94]
+        }
+      ]
+    },
+    {
+      "type": "npc",
+      "def": "npc.haven.courier",
+      "pos": [1.1, 0, -6.9],
+      "yaw": 0,
+      "route": [
+        [-2.65, 0, -3.22],
+        [0.94, 0, 2.9],
+        [2.65, 0, 6.2],
+        [1.3, 0, 8.4],
+        [0.7, 0, 3]
+      ],
+      "jobs": [
+        {
+          "stop": 0,
+          "action": "meet",
+          "face": [-4.15, 0, -3.22]
+        }
+      ]
+    },
+    {
+      "type": "npc",
+      "def": "npc.haven.trader",
+      "pos": [-5.4, 0, 7.3],
+      "yaw": 0,
+      "route": [
+        [-4.69, 0, 4.29],
+        [-4.83, 0, 6.2],
+        [-3.42, 0, 8.72],
+        [-4.68, 0, 9.8]
+      ],
+      "jobs": [
+        {
+          "stop": 0,
+          "action": "shop",
+          "face": [-5.26, 0, 3.43]
+        }
+      ]
+    },
+    {
+      "type": "npc",
+      "def": "npc.haven.tech",
+      "pos": [7.92, 0, 2.14],
+      "yaw": 0,
+      "route": [
+        [6.63, 0, 3.47],
+        [5.14, 0, 4.54],
+        [6.41, 0, 3.62],
+        [8.36, 0, 1.29]
+      ],
+      "jobs": [
+        {
+          "stop": 1,
+          "action": "forge",
+          "face": [4.6, 0, 5.35]
+        }
+      ]
+    },
+    {
+      "type": "npc",
+      "def": "npc.haven.runner",
+      "pos": [-12.7, 0, -2],
+      "yaw": 0,
+      "route": [
+        [-8.4, 0, -1.75],
+        [-5.6, 0, -1.36],
+        [-4.15, 0, -3.22],
+        [-4.25, 0, -1.41],
+        [-8.2, 0, -0.7]
+      ],
+      "jobs": [
+        {
+          "stop": 2,
+          "action": "meet",
+          "face": [-2.65, 0, -3.22]
+        }
+      ]
+    },
+    {
+      "type": "npc",
+      "def": "npc.haven.rigger",
+      "pos": [12, 0, -2.25],
+      "yaw": 0,
+      "route": [
+        [10.8, 0, 1.99],
+        [11.52, 0, 4.55],
+        [12.3, 0, 5.06],
+        [10.94, 0, 5.67],
+        [10.25, 0, 2.36]
+      ],
+      "jobs": [
+        {
+          "stop": 2,
+          "action": "service",
+          "face": [12.6, 0, 3.8]
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "asset": "haven.watch",
+      "pos": [-14, 0, 17],
+      "yaw": 30
+    },
+    {
+      "asset": "haven.cargo",
+      "pos": [-9, 0, 14],
+      "yaw": 12
+    },
+    {
+      "asset": "haven.watch",
+      "pos": [14, 0, 17],
+      "yaw": -30
+    },
+    {
+      "asset": "haven.cargo",
+      "pos": [9, 0, 14],
+      "yaw": -12
+    },
+    {
+      "asset": "haven.port",
+      "pos": [0, 0, 0],
+      "yaw": 0
+    },
+    {
+      "asset": "struct.mast.colony",
+      "pos": [0, 4.8, 0],
+      "yaw": 0
+    },
+    {
+      "asset": "haven.market",
+      "pos": [-6.65, 0, 3.78],
+      "yaw": 33
+    },
+    {
+      "asset": "haven.shop",
+      "pos": [6.95, 0, 3.65],
+      "yaw": -34
+    },
+    {
+      "asset": "haven.cart",
+      "pos": [5.4, 0, 9.2],
+      "yaw": -18
+    },
+    {
+      "asset": "haven.cart",
+      "pos": [-5.3, 0, -5],
+      "yaw": 16
+    },
+    {
+      "asset": "haven.build",
+      "pos": [0, 0, -16.5],
+      "yaw": 0
+    },
+    {
+      "asset": "haven.salvage",
+      "pos": [-20.5, 0, 0],
+      "yaw": 90
+    },
+    {
+      "asset": "haven.quarry",
+      "pos": [20.5, 0, 0],
+      "yaw": -90
+    },
+    {
+      "asset": "prop.barrels",
+      "pos": [13.5, 0, 5],
+      "yaw": 0
+    },
+    {
+      "asset": "prop.generator",
+      "pos": [12.6, 0, 3.8],
+      "yaw": -34
+    },
+    {
+      "asset": "prop.dish",
+      "pos": [-14.8, 0, -8],
+      "yaw": 0
+    },
+    {
+      "asset": "prop.loot.crate",
+      "pos": [-10, 0, 11],
+      "yaw": 0
+    }
+  ]
+}

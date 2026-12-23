@@ -30,6 +30,7 @@ namespace SpaceAdventure.Game
         public Vec3 Vel; // the newest row's; extrapolation only
         public ushort Health;
         public bool Dead;
+        public byte Activity;
 
         // Phase 4 occupancy, carried through so the renderer can apply the
         // GDD rule "a seated body is not rendered" without a second lookup.
@@ -97,6 +98,7 @@ namespace SpaceAdventure.Game
                     Vel = new Vec3(e.VelX, e.VelY, e.VelZ),
                     Health = e.Health,
                     Dead = e.Dead,
+                    Activity = (byte)(e.Flags & EntityFlags.ResidentMask),
                     ParentId = e.ParentId,
                     Seat = e.Seat,
                 };

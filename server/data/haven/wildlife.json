@@ -1,0 +1,12 @@
+{
+  "herds": [
+    {
+      "id": "herd.blobs.east",
+      "def": "mob.blob.green_blob",
+      "count": 6,
+      "origin_dir": [0.50840655, 0.86111717, 0],
+      "spread": 6,
+      "wander": 7
+    }
+  ]
+}

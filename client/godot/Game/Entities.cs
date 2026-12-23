@@ -51,6 +51,8 @@ namespace SpaceAdventure.Game
 
         /// <summary>Set once the model loads, null for anything without clips.</summary>
         public CharacterAnim Anim;
+        internal HavenLook Look;
+        internal HavenMotion Motion;
 
         /// <summary>The loaded body, once it arrives; null while it is boxes.</summary>
         public Node3D Model;
@@ -182,6 +184,7 @@ namespace SpaceAdventure.Game
                 // traders drew as red hostile triangles.
                 "npc.bank" or "npc.recruit" or "npc.veteran" => "shop",
                 "npc.guard" => "friendly",
+                string label when label.StartsWith("npc.haven.") => "friendly",
                 _ => "hostile",
             },
             EntityType.Node => v.Label.Contains("copper") ? "copper" : v.Label.Contains("wreck") ? "wreck" : "iron",
@@ -229,6 +232,11 @@ namespace SpaceAdventure.Game
 
         private string ModelFor(uint id, ushort type, string label, string def)
         {
+            if (type==EntityType.Npc && Defs.Planet?.Id=="haven")
+            {
+                if(label=="npc.quartermaster") return "char.player";
+                if(label=="npc.dispatcher") return "char.player.f";
+            }
             if (type == EntityType.Player && _pendingBodies.TryGetValue(id, out string body))
             {
                 if (_assets.Has(body)) return body;
@@ -350,7 +358,11 @@ namespace SpaceAdventure.Game
         /// whatever that slot showed before. Called from the worn event and
         /// from the model load, because either can arrive first.
         /// </summary>
-        private void Dress(EntityView view) => Dress(_assets, item => WornAsset(Defs, item), view.Model, view.Worn, view.WornDrawn, view.WornNodes);
+        private void Dress(EntityView view)
+        {
+            Dress(_assets, item => WornAsset(Defs, item), view.Model, view.Worn, view.WornDrawn, view.WornNodes);
+            view.Look?.Finish(view);
+        }
 
         /// <summary>
         /// A worn item's model id. Armor is an item (items.json names its
@@ -685,15 +697,18 @@ namespace SpaceAdventure.Game
                 // raw per-frame delta is spiky enough to flicker a body
                 // between idle and walk while it moves steadily.
                 Vector3 drawn = view.Root.GlobalPosition;
+                float distance = view.HasLastDrawn ? drawn.DistanceTo(view.LastDrawn) : 0;
                 if (view.HasLastDrawn && dt > 1e-5f)
                 {
-                    float instant = drawn.DistanceTo(view.LastDrawn) / dt;
+                    float instant = distance / dt;
                     view.Speed = Mathf.Lerp(view.Speed, instant, 0.25f);
                 }
                 view.LastDrawn = drawn;
                 view.HasLastDrawn = true;
                 bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
-                view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed);
+                if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
+                    view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
+                else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed);
                 if (downed != view.DownDrawn)
                 {
                     view.DownDrawn = downed;
@@ -1038,6 +1053,11 @@ namespace SpaceAdventure.Game
                 view.Anim = CharacterAnim.For(model);
                 if (view.Anim != null) view.Anim.Armed = view.Held != null;
                 view.Model = model;
+                if(type==EntityType.Npc && Defs.Planet?.Id=="haven")
+                {
+                    view.Look=HavenLook.For(label);
+                    view.Look?.Prepare(view,_assets);
+                }
                 // The equip event usually beats the model here, so the weapon
                 // is mounted once the thing to mount it ON exists.
                 Equip(view);

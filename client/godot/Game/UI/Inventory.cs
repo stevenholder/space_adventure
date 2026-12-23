@@ -618,14 +618,20 @@ namespace SpaceAdventure.Game.UI
             // holding a weapon reads the hand's global transform.
             _doll.Ensure(_character, LeftSlots); // LeftSlots: the slots drawn on the body
             body.AddChild(Styles.Gap(6));
-            body.AddChild(Styles.Header("Stats"));
+            FillStats(body);
+        }
+
+        public void FillStats(VBoxContainer body, bool embedded = false)
+        {
+            _tips.Clear();
+            if (!embedded) body.AddChild(Styles.Header("Stats"));
 
             // Every stat and skill explains itself on hover (Tip). The numbers
             // and rules are the server's (sim/combat.go, sim/player_death.go,
             // server/skillsengine.go); a line starting "!" is a caveat, drawn amber.
             var grid = new GridContainer { Columns = 2 };
             grid.AddThemeConstantOverride("h_separation", 18);
-            grid.AddThemeConstantOverride("v_separation", 2);
+            grid.AddThemeConstantOverride("v_separation", embedded ? 9 : 2);
             static Tip Lines(Tip t, string[] lines)
             {
                 foreach (string l in lines)
@@ -636,11 +642,11 @@ namespace SpaceAdventure.Game.UI
             {
                 var row = Lines(new Tip { Title = k.ToUpperInvariant() }, lines);
                 var key = Styles.Display_(k, 12, Styles.Dust);
-                key.CustomMinimumSize = new Vector2(84, 0);
+                key.CustomMinimumSize = new Vector2(embedded ? 156 : 84, 0);
                 row.AddChild(key);
                 var val = Styles.Display_(v, 13, c);
                 val.HorizontalAlignment = HorizontalAlignment.Right;
-                val.CustomMinimumSize = new Vector2(80, 0);
+                val.CustomMinimumSize = new Vector2(embedded ? 125 : 80, 0);
                 row.AddChild(val);
                 grid.AddChild(row); _tips.Add(row);
             }
@@ -761,7 +767,7 @@ namespace SpaceAdventure.Game.UI
 
             body.AddChild(Styles.Gap(6));
             body.AddChild(Styles.Header("Skills"));
-            var sk = new GridContainer { Columns = 5 };
+            var sk = new GridContainer { Columns = embedded ? 3 : 5 };
             sk.AddThemeConstantOverride("h_separation", 16);
             if (defs.Skills != null)
                 foreach (var s in defs.Skills)
@@ -795,7 +801,7 @@ namespace SpaceAdventure.Game.UI
                 }
             body.AddChild(sk);
             body.AddChild(Styles.Gap(4));
-            Line(body, "C closes  ·  right-click a slot to unequip  ·  drag from the backpack (B)", Styles.Dust, 11);
+            if (!embedded) Line(body, "C closes  ·  right-click a slot to unequip  ·  drag from the backpack (B)", Styles.Dust, 11);
         }
     }
 

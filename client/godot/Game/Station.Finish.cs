@@ -21,7 +21,7 @@ public partial class Station
 
     // A single mipmapped swatch for the entire kit. Red is fine grain, green is
     // a field of directional scratches and blue is a repeating twill weave.
-    private static ImageTexture SurfaceMap()
+    internal static ImageTexture SurfaceMap()
     {
         const int n = 512;
         byte[] pixels = new byte[n * n * 3];
@@ -80,7 +80,7 @@ public partial class Station
         GD.Print($"Station: {finishes.Count} surface finishes");
     }
 
-    private const string FinishCode = """
+    internal const string FinishCode = """
         shader_type spatial;
         uniform sampler2D swatch : repeat_enable, filter_linear_mipmap_anisotropic;
         uniform vec4 paint : source_color;
@@ -88,10 +88,18 @@ public partial class Station
         uniform float rough;
         uniform bool fabric;
         uniform bool deck;
+        uniform bool port_floor;
+        uniform bool exterior;
+        uniform bool enamel;
+        uniform bool tarmac;
         varying vec3 world;
         varying vec3 axis;
         void vertex() {
             world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+            if (port_floor) {
+                world = normalize(world)*(150.+VERTEX.y);
+                VERTEX = (inverse(MODEL_MATRIX)*vec4(world,1.)).xyz;
+            }
             axis = abs(MODEL_NORMAL_MATRIX * NORMAL);
         }
 
@@ -160,11 +168,44 @@ public partial class Station
                 vec2 bulb = .5+.5*cos(6.283185*p);
                 EMISSION = vec3(.17,.122,.066)*(side*bulb.y+front*bulb.x);
             }
+            if (exterior) {
+                float h = length(world)-150.;
+                float foot = 1.-smoothstep(.0,.67,h);
+                contact = 1.-.36*foot;
+                // Long rain deposits on vertical enamel, short chips at joints.
+                if(enamel) {
+                    float runoff = texture(swatch,p*vec2(.123,.0035)).r;
+                    float rust = smoothstep(.64,.88,.53*runoff+.3*dust+.17*fine.r);
+                    float nicks = smoothstep(.69,.85,.57*fine.r+.43*dust);
+                    float stain = clamp(rust*(1.-axis.y)*.39+nicks*(.1+edge)+foot*.23,0.,1.);
+                    base = mix(base,vec3(.19,.065,.023),stain);
+                    wear += .16*edge;
+                    shine += .2;
+                    base *= .86;
+                }
+                if(port_floor) {
+                    // Rotate into the landing lane. Twin tyre marks, patched
+                    // slabs and inset drain shadows follow the dock grid.
+                    vec2 lane = vec2(2.*p.x+p.y,2.*p.y-p.x)*.4472136;
+                    float track = abs(abs(lane.x)-1.47+.13*sin(lane.y*.77));
+                    float rubber = 1.-smoothstep(.09,.27,track+.1*grit);
+                    float drain = 1.-smoothstep(.11,.38,abs(abs(lane.x)-3.66));
+                    float stain = smoothstep(.52,.77,.46*dust+.29*mottle+.25*fine.r);
+                    contact = .93-.21*drain-.15*rubber;
+                    wear *= .54;
+                    metallic = min(metallic,.08);
+                    if(tarmac) {
+                        shine = .71+.12*stain-.12*rubber;
+                        base *= (.81+.32*mottle-.28*stain);
+                        base += vec3(.044,.027,.014)*dust;
+                    }
+                }
+            }
             if (fabric) {
                 float weave = texture(swatch,p*1.63).b;
                 base *= .88+.16*weave-.07*edge;
                 // Seat backs shade the join to the lower cushion.
-                base *= .76+.24*smoothstep(.0,.15,abs(world.y-.6));
+                if (!exterior) base *= .76+.24*smoothstep(.0,.15,abs(world.y-.6));
                 base += vec3(.095,.058,.03)*mottle;
                 shine = .84;
                 wear = .0;
@@ -178,7 +219,7 @@ public partial class Station
             ROUGHNESS = clamp(shine+.23*(mottle-.5)+.085*grit+.19*wear,.27,.95);
             METALLIC = metallic;
             vec2 slope = vec2(dFdx(dust+.3*grit),dFdy(dust+.3*grit));
-            NORMAL = normalize(NORMAL + vec3(slope*.042,0.));
+            NORMAL = normalize(NORMAL + vec3(slope*(exterior ? .105 : .042),0.));
         }
         """;
 }
