@@ -681,8 +681,9 @@ Each style shares its color and normal maps across all fits in `art/tex/hair-*`.
 The upper half of the atlas shades the fitted shell. The lower half supplies
 strand masks for curved hair cards on Waves, Sweep, Curly Crop and High Bun.
 Waves and Sweep use the millimetre guides in `parted_locks` for the fringe,
-part and curls around the ears. The front three locks get more curve samples
-for close-ups. Keep the shell and ribbons under 1,500 triangles combined.
+part and curls around the ears. The front five locks get more curve samples
+for close-ups. The shell follows the guides to fill the gaps below raised curls.
+Keep the shell and ribbons under 1,500 triangles combined.
 Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that
 the helmet still hides the entire piece.

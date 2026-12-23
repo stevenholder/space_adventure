@@ -269,21 +269,25 @@ def groom_texture(style):
     w = u+.047*np.sin(10*t+u*5)
     fibres = field[(x+3*np.sin(10*t+u*5)).astype(int) % 512]
     width = (.91-.38*t**2)*np.minimum(1, .06+t*5)
-    if style in ('waves', 'sweep'):
-        width = (.97-.47*t**3)*np.minimum(1, .56+t*4)
     mask = (np.abs(w) < width) & (t < .78+.21*fibres-.24*w*w) & (fibres > .035)
     card = (.23+.64*fibres+.12*noise)*(1-.63*w*w)*(.36+.54*np.sin(pi*t))
     if style == 'crop':
         card = value
     if style in ('waves', 'sweep'):
-        # Group neighbouring fibres so fine highlights survive portrait minification.
-        silk = .5*fibres+.25*(np.roll(fibres, 1, axis=1)+np.roll(fibres, -1, axis=1))
-        streak = np.cos(18*w+np.sin(7*t))
-        card = (.39+.39*silk+.039*streak+.075*(noise-.5))*(1-.46*w*w)*(.62+.44*np.sin(pi*t))
+        # Paint soft, broken ribbons of light over broad root shadows.
+        # Stagger the highlight and groove pattern on the four atlas strips.
+        phase = (x//128)*1.71
+        brush = u+.083*np.sin(t*6+phase+u*2)+.026*np.cos(10*t+3*u)
+        ridge = np.cos(12*brush+phase+1.3*np.sin(6*brush))
+        catch = np.exp(-((t-.39-.12*np.sin(phase+u*2))/.17)**2)
+        streak = .035*np.cos(42*brush+phase)+.022*np.sin(87*brush)
+        card = (.52+.085*ridge+.15*catch+streak+.085*fibres)*(1-.53*u*u)
+        card *= .47+.54*np.sin(2.72*t)
+        value = (.32+.16*group+.11*fine)*(.69+.31*np.cos(2*t))
         if style == 'sweep':
-            card *= 1.45
-            value = .12+value*1.25
-        mask = (np.abs(w) < width) & (t < .84+.15*fibres-.32*w*w)
+            card *= 1.36
+            value *= 1.43
+        mask = (np.abs(brush) < .96-.21*t) & (t < .96+.038*fibres-.13*brush**2)
     shade = np.vstack((card[::-1], value))
     opacity = np.vstack((mask[::-1], alpha))
     # Tangent-space relief lets individual curls and locks catch the rim
@@ -312,72 +316,98 @@ def groom_texture(style):
 
 
 def parted_locks(surface, center, style, rng):
-    """Comb overlapping ribbons from a shared part. Guides in mm, +Y forward."""
+    """Layer primary tufts, secondary curls and loose strands, in head-local mm."""
     waves = style == 'waves'
-    guides = []
-    for i in range(8):
-        # Progressively lift the roots from the forehead towards the crown.
-        y = 84-13*i
-        h = min(34, 9*i)
-        drop = 10*sin(i*1.6)
-        guides.append((14 if i == 0 else 20, [(-32, y+5, 64+h), (-13, y+22, 93+h*.76),
-            (15+i*3, y+27, 94+h*.68-drop*.55),
-            (42+i*4, y+24, (69 if waves else 58)+h*.79-drop),
-            (63+i*4, y+11, (41 if waves else 24)+h*.62-drop),
-            (91+i*2, y-16, (38 if waves else 2)+h*.7-drop),
-            (100+7*sin(i), y-44, (49 if waves else -31)+h*.6-drop)]))
-    # A thin, lower strand breaks away across the temple.
-    guides[0] = (9, [(-29, 83, 63), (-10, 103, 83), (15, 111, 79),
-        (32, 109, 50), (54, 102, 25 if waves else 12),
-        (83, 78, 23 if waves else -7), (93, 47, 42 if waves else -42)])
-    for i in range(4):
-        y = 81-i*24
-        h = min(32, 13*i)
-        if not waves:
-            guides.append((15, [(-19, y, 57+h), (-44, y+6, 76+h*.72),
-                (-63, y-8, 59+h*.63), (-78, y-28, 31+h*.7), (-76, y-52, 14+h*.65)]))
-            continue
-        guides.append((19, [(-21, y, 58+h), (-46, y+8, 88+h*.67),
-            (-71, y+2, 63+h*.7), (-85, y-14, 32+h*.84),
-            (-78-i*4, y-21, 9+h*.76), (-98, y-40, -19+9*i)]))
-    # Layer shorter, reversing curls around the ears and behind the jaw.
-    for i in range(10):
-        side = -1 if waves and i >= 5 else 1
-        f = i % 5 / 4 if waves else i/9
-        a = 1.08+f*(1.82 if waves else 1.26)
-        def offset(radius, angle, z):
-            return (side*radius*sin(a+angle), radius*cos(a+angle), z)
-        z = 14*sin(17*f)-(40*f if waves else 0)
-        guides.append((19, [offset(68, -.17, 61), offset(93, -.1, 48+z*.3),
-            offset(111, .15, 21+z), offset(103, .28, -9+z),
-            offset(96, .28, -41+z), offset(88, .47, -51+z if waves else -58+z)]))
+    # Each row gives a width and two joined cubic Beziers. Opposing handles
+    # at the join keep the tips moving smoothly out of the main arc.
+    if waves:
+        front = [
+            (26, (-30,72,63), (-15,113,138), (24,116,118), (41,103,74), (58,90,30), (100,63,36), (105,38,63)),
+            (23, (-36,52,67), (-25,72,143), (39,84,139), (60,71,89), (75,67,50), (97,48,64), (110,14,75)),
+            (13, (-19,89,65), (4,116,110), (26,115,75), (30,111,52), (36,105,18), (78,92,22), (90,59,43)),
+            (16, (-16,73,69), (-39,97,112), (-65,94,76), (-74,77,49), (-84,60,18), (-102,39,34), (-88,24,50)),
+            (11, (-37,60,71), (-76,75,104), (-94,54,66), (-86,52,34), (-78,50,8), (-69,63,4), (-85,34,-9)),
+        ]
+    else:
+        front = [
+            (27, (-36,74,58), (-16,114,136), (12,116,108), (37,102,54), (58,91,14), (89,72,12), (108,44,33)),
+            (23, (-38,48,62), (-18,71,147), (36,86,127), (59,74,84), (80,64,45), (90,40,62), (118,25,59)),
+            (12, (-23,82,63), (9,111,111), (25,111,60), (47,99,32), (69,87,4), (96,64,-1), (83,49,-43)),
+            (15, (-27,75,63), (-50,84,93), (-66,76,66), (-74,55,46), (-82,34,26), (-78,9,21), (-69,-17,17)),
+            (14, (5,75,86), (46,97,102), (56,85,58), (75,72,40), (94,59,22), (101,32,24), (109,19,-9)),
+        ]
 
-    for index, (width, controls) in enumerate(guides):
-        path = [Vector(p)+Vector(rng.uniform(-1.6, 1.6, 3)) for p in controls]
-        path = [path[0], *path, path[-1]]
-        tone = rng.uniform(.75, 1)
-        steps = 17 if index < 3 else 9 if index < 12 else 8
+    support = []
+
+    def ribbon(index, guide, steps, fine=False):
+        width, *controls = guide
+        a, b, c, d, e, f, g = map(Vector, controls)
+        tone = rng.uniform(.72, 1)
+        phase = rng.uniform(0, 2*pi)
+        stride = 2 if fine else 3
         for i in range(steps+1):
             t = i/steps
-            u = t*(len(path)-3)
-            k = min(int(u), len(path)-4)
-            s = u-k
-            # Catmull-Rom position and tangent keep the strand UVs continuous.
-            a, b, c, d = path[k:k+4]
-            v, w, x = c-a, 2*a-5*b+4*c-d, 3*(b-c)+d-a
-            p = b+.5*s*(v+s*(w+s*x))
-            tangent = (v+s*(2*w+3*s*x)).normalized()
+            if t < .55:
+                h, j, k, l, s = a, b, c, d, t/.55
+            else:
+                h, j, k, l, s = d, e, f, g, (t-.55)/.45
+            r = 1-s
+            p = r**3*h + 3*r*r*s*j + 3*r*s*s*k + s**3*l
+            tangent = (r*r*(j-h)+2*r*s*(k-j)+s*s*(l-k)).normalized()
+            if index < len(front):
+                p.y -= 3*(1-t)
+                p.z -= 2*(1-t)
+                p.x *= .99
+                tangent = (tangent+Vector((0, .013, .009))).normalized()
             outward = p.normalized()
-            if index < 12:
-                outward.y += .85
+            if index < len(front):
+                outward.y += .49
             side = tangent.cross(outward).normalized()
             n = side.cross(tangent)
-            for sign in (-1, 0, 1):
-                q = p+(side*(sign*width)+n*(4-7*abs(sign)))*(1-.66*t*t)
-                j = surface.point(center+q*.001, (n+side*(sign*.68)).normalized(), [tone]*3)
-                surface.vertices[j].append([((index % 4)+.5+.49*sign)/4, .506+.49*t])
+            twist = .24*sin(5*t+phase)
+            side = side*cos(twist)+n*sin(twist)
+            n = side.cross(tangent)
+            size = width*(.52+.56*sin(pi*t+.25))*(1-.93*t**4)
+            if not fine and .12 < t < .74:
+                support.append((np.array(p)*.001, size*.001))
+            for sign in ((-1, 1) if fine else (-1, 0, 1)):
+                q = p+size*(sign*side+.22*n)
+                if not fine:
+                    q -= abs(sign)*size*.54*n
+                normal = (n+.58*sign*side).normalized()
+                v = surface.point(center+.001*q, normal, [tone]*3)
+                surface.vertices[v].append([((index % 4)+.5+.49*sign)/4, .506+.49*t])
                 if i and sign != -1:
-                    surface.quad(j-4, j-3, j, j-1)
+                    surface.quad(v-stride-1, v-stride, v, v-1)
+
+    for index, guide in enumerate(front):
+        ribbon(index, guide, 16)
+    # Crown and temple layers travel on different arcs, with a few tips
+    # curling back up and others tucked in behind the jaw.
+    layers = [
+        (22, (-40,34,71), (-13,42,156), (47,44,133), (71,35,89), (96,26,43), (105,1,68), (106,-24,52)),
+        (23, (-37,0,77), (-4,-14,148), (54,-8,126), (77,-14,76), (101,-20,24), (96,-43,49), (111,-66,32)),
+        (18, (-23,33,79), (-56,38,130), (-86,33,81), (-88,21,51), (-90,9,21), (-86,-22,33), (-68,-44,18)),
+    ]
+    for i in range(10):
+        angle = 1.01+i*.47 if waves else 1.05+i*.24
+        drop = 50+10*cos(4*angle) if waves else (45 if i < 4 else 0)
+        z = rng.uniform(-9, 9)
+        def point(radius, da, height):
+            a = angle-da if angle > pi else angle+da
+            return (radius*sin(a), radius*cos(a), height+z)
+        layers.append((rng.uniform(21, 30), point(72, -.3, 64), point(112, -.19, 64),
+            point(115, .15, 29), point(105, .14, 10), point(91, .12, -17),
+            point(107, .33, -drop-17), point(116 if i % 2 else 84, .42, 6-drop)))
+    for i, guide in enumerate(layers):
+        ribbon(i+len(front), guide, 11)
+    # Fine strokes peel off one side of a few major locks.
+    for i, guide in enumerate(front+layers[:4]):
+        offset = Vector((rng.uniform(-5, 5), 2, rng.uniform(-7, 7)))
+        path = [Vector(p)+offset*sin(j*pi/7) for j, p in enumerate(guide[1:])]
+        path[-1] += Vector((6, 1, 9 if i % 2 else -12))
+        ribbon(i, (rng.uniform(2, 4), *path), 12, True)
+    return support
 
 
 def locks(surface, points, center, style, rng):
@@ -430,7 +460,7 @@ def locks(surface, points, center, style, rng):
 
 
 def groom(style, head, center, curves):
-    n, rows = {'waves': (32, 9), 'sweep': (32, 9), 'crop': (36, 9),
+    n, rows = {'waves': (24, 7), 'sweep': (24, 7), 'crop': (36, 9),
                'high_bun': (36, 11), 'fade': (52, 13)}[style]
     angles = np.arange(n)*2*pi/n
     c = np.cos(angles)
@@ -440,7 +470,7 @@ def groom(style, head, center, curves):
     if style == 'high_bun':
         edges += .04*np.sin(3*angles)+.015*np.cos(9*angles)
     if style == 'waves':
-        edges -= .58*np.clip((.72-c)*4, 0, 1)*np.clip(1+c, .25, 1)
+        edges -= .41*np.clip((.72-c)*4, 0, 1)*np.clip(1+c, .25, 1)
     if style == 'fade':
         edges = np.interp(c, [-1, 0, .38, .49, .59, .7, 1], [-.55, .065, .035, .17, .55, .53, .47])
     grid = envelope(curves, n, rows, edges) if curves else None
@@ -465,10 +495,13 @@ def groom(style, head, center, curves):
         if style == 'high_bun':
             grid = np.minimum(grid, radii+.004)
         if style in ('waves', 'sweep'):
-            grid = radii+.51*(grid-radii)
+            grid = radii+.39*(grid-radii)
+            # Round the foundation under the elevated front locks.
+            ridge = np.clip(rays[:, :, 2]*2-.5, 0, 1)*np.maximum(0, c)
+            grid = np.maximum(grid, radii+ridge*.010)
         if style == 'waves':
             # Fill out the underside of the bob as it curves under the ears.
-            grid = np.maximum(grid, radii+.014*(1-c*c)*np.clip(.6-rays[:, :, 2], 0, 1))
+            grid = np.maximum(grid, radii+.009*(1-c*c)*np.clip(.6-rays[:, :, 2], 0, 1))
         if style == 'crop':
             grid = radii+np.clip(rays[:, :, 2]*1.8, .08, 1)*(grid-radii)
         grid = np.maximum(grid, radii)
@@ -493,10 +526,17 @@ def groom(style, head, center, curves):
     shade[0] = .35
     uv = np.linspace(.01, .99, rows+2)[:, None]*np.ones(n)
     surface = Surface()
-    band(surface, points, shade[:, :, None]*np.ones(3), uv)
     if style in ('waves', 'sweep'):
-        parted_locks(surface, center, style, rng)
-    elif style != 'fade':
+        # Close gaps below raised locks. Each scalp ray picks up the smooth
+        # falloff of nearby guide points, leaving a recess for contact shade.
+        for p, width in parted_locks(surface, center, style, rng):
+            projection = rays @ p
+            dist2 = np.maximum(0, p @ p-projection**2)
+            depth = projection-.009-dist2/(3.5*width)
+            radii[2:] = np.maximum(radii[2:], depth[2:])
+        points[3:] = np.array(center)+rays[2:]*radii[2:, :, None]
+    band(surface, points, shade[:, :, None]*np.ones(3), uv)
+    if style in ('crop', 'high_bun'):
         locks(surface, points, center, style, rng)
     if style == 'high_bun':
         pole = Vector((0, -.36, .933)).normalized()
