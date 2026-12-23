@@ -65,7 +65,7 @@ this repo.
   time from an idea or playtest note to a build the owner can play. Finish
   the task, open the pull request, and turn on auto-merge
   (`gh pr merge --auto --squash`): it merges by itself when the required CI
-  checks (`release-guard`, `server`, `client`, `client-export`) pass. Nobody
+  checks (`release-guard`, `server`, `server-pg`, `client`, `client-export`) pass. Nobody
   waits for the owner, and a direct push to `main` is refused. If `main`
   moved and the pull request conflicts, rebase it yourself. Commits need
   `SA_ALLOW_COMMIT=1` where the local hook is installed.
