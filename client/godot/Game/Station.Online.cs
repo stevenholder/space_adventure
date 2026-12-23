@@ -98,6 +98,7 @@ public partial class Station
         var state = doc.RootElement;
         string next = state.GetProperty("Step").GetString();
         if (step != next) GD.Print($"Private station checkpoint: {next}");
+        string previous = step;
         step = next;
         busy = state.GetProperty("Busy").GetString();
         loaded = state.GetProperty("Loaded").GetInt32();
@@ -108,9 +109,17 @@ public partial class Station
         {
             lastSent = walker.Position = new(state.GetProperty("X").GetSingle(), 0, state.GetProperty("Z").GetSingle());
             walker.RotationDegrees = new(0, step switch {
-                "salvage" => 38, "skipped" or "qualified" => -90, _ => 0 }, 0);
+                "salvage" => 80, "skipped" or "qualified" => -90, _ => 0 }, 0);
             eye.Rotation = Vector3.Zero;
             confirm = false;
+        }
+        if (previous != step || (cue == SceneCue.Approach && !AtDock))
+        {
+            ShowCue(step switch {
+                "salvage" when previous == null => SceneCue.Arrival,
+                "qualified" when previous == "range" => SceneCue.Certified,
+                _ => SceneCue.None
+            });
         }
         bypass = step == "skipped";
         if (sight == null)
@@ -159,6 +168,8 @@ public partial class Station
         if (step == "range" && AtLine) SendStation("refill");
     }
 
+    private const string SalvageHint = "WASD  Move    /    Mouse  Look    /    Find 02 Salvage";
+
     private string OnlineHint(double delta, bool free)
     {
         if (Link.State != LinkState.Joined) return "Reconnecting to training station…";
@@ -173,6 +184,7 @@ public partial class Station
             }
             else if (busy != "") SendStation("poll");
         }
+        if (cue == SceneCue.Approach) return "";
         if (free) return "Click to resume    /    F5  Recover    /    F10  Leave";
         if (CanSkip) return confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : "E  Skip training";
         bool Near(float x) => walker.Position.DistanceTo(new Vector3(x,0,3.8f)) <= 3.5f;
@@ -181,7 +193,7 @@ public partial class Station
             "craft" => "Fabricating Pocket Pulser…",
             "reload" => "Reloading…",
             _ => step switch {
-                "salvage" => Near(8) ? "E  Reclaim four parts from the motor" : "Follow orange lines to 02 Salvage",
+                "salvage" => Near(8) ? "E  Reclaim four parts from the motor" : SalvageHint,
                 "bench" => Near(20) ? "4/4 parts    /    E  Craft Pocket Pulser" : "4/4 parts    /    Go to 03 Fabrication",
                 "equip" => "Pocket Pulser in bag    /    E  Equip",
                 "range" when !AtLine => "Go to the firing line in 04 Range",
@@ -189,7 +201,7 @@ public partial class Station
                 "range" when loaded == 0 => "R  Reload Pocket Pulser",
                 "range" => $"Click to shoot    /    Targets {System.Numerics.BitOperations.PopCount((uint)hits)}/3    /    Cells {loaded} + {reserve}",
                 _ when replay => "Replay complete    /    F10  Leave",
-                _ => "05 Shuttle dock    /    Deployment pending    /    F10  Leave"
+                _ => DockHint
             }
         };
     }

@@ -90,9 +90,46 @@ public partial class Station
             Fail("gate reset");
             return;
         }
-        GD.Print("STATION PASS: training, firing barrier, gate cancel, confirmation, direct dock route and reset");
+        if (!ReviewScenes()) { Fail("scene skip, resume or approach camera"); return; }
+        GD.Print("STATION PASS: training, firing barrier, gate cancel, confirmation, direct dock route, reset, scene skip and return");
         GetTree().Quit();
         SetPhysicsProcess(false);
+    }
+
+    private bool ReviewScenes()
+    {
+        void Snapshot(string current, bool reset)
+        {
+            var body = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {
+                Step = current, Busy = "", Loaded = 0, Reserve = 0, Hits = 0,
+                Replay = false, Reset = reset, X = 36, Z = 18
+            });
+            byte[] packet = new byte[body.Length + 2];
+            body.CopyTo(packet,2);
+            Receive(packet);
+        }
+        bool Dismiss(string expected, SceneCue scene)
+        {
+            var before = walker.GlobalTransform;
+            if (cue != scene || !caption.Visible || !SceneKey(Key.Space)) return false;
+            return !caption.Visible && eye.Current && step == expected &&
+                walker.GlobalTransform == before && !confirm && !bypass;
+        }
+        Snapshot("salvage",true);
+        if (!Dismiss("salvage",SceneCue.Arrival)) return false;
+        Snapshot("salvage",true);
+        if (cue != SceneCue.None) return false;
+        Snapshot("range",true);
+        Snapshot("qualified",false);
+        if (!Dismiss("qualified",SceneCue.Certified)) return false;
+        Snapshot("qualified",true);
+        if (cue != SceneCue.None || !DockHint.Contains("Preview") || !SceneKey(Key.P)) return false;
+        AdvanceCue(4);
+        if (!chart.Visible || !feed.Current || !Dismiss("qualified",SceneCue.Approach)) return false;
+        Snapshot("skipped",true);
+        if (!bypass || cue != SceneCue.None || !SceneKey(Key.P)) return false;
+        AdvanceCue(8);
+        return step == "skipped" && bypass && eye.Current && !chart.Visible && !caption.Visible;
     }
 
     private void Fail(string why)
@@ -119,7 +156,8 @@ public partial class Station
         ("26-transfer",39.75f,18,-90,5), ("27-world",30,18,158,1),
         ("28-ship",37.8f,21.3f,-119,7), ("29-arrival",36,13.4f,-168,1),
         ("30-reverse",24,18,90,5), ("31-reader",17.32f,19.3f,-76,0),
-        ("32-open",15,18,-90,5)
+        ("32-open",15,18,-90,5), ("33-welcome",8,18,80,0),
+        ("34-certified",32,.5f,0,0), ("35-orbit",36,18,-90,0), ("36-relay",36,18,-90,0), ("37-pad",36,18,-90,0)
     };
     private int frame;
     private int warmup = 18; // Let the one-shot reflection probe finish before the first capture.
@@ -132,6 +170,27 @@ public partial class Station
         walker.Position = new(shot.X,0,shot.Z);
         walker.RotationDegrees = new(0,shot.Yaw,0);
         eye.RotationDegrees = new(shot.Pitch,0,0);
+        if (frame % 6 == 0)
+        {
+            if (shot.Name == "33-welcome")
+            {
+                ShowCue(SceneCue.Arrival);
+                prompt.Text = SalvageHint;
+            }
+            if (shot.Name == "34-certified")
+            {
+                step = "qualified";
+                ShowCue(SceneCue.Certified);
+                prompt.Text = DockHint;
+            }
+            if (shot.Name == "35-orbit")
+            {
+                ShowCue(SceneCue.Approach);
+                prompt.Text = "";
+            }
+            if (shot.Name == "36-relay") AdvanceCue(5);
+            if (shot.Name == "37-pad") AdvanceCue(2.95);
+        }
         if (++frame % 6 != 0) return;
         using var image = GetViewport().GetTexture().GetImage();
         if (image == null || image.SavePng(System.IO.Path.Combine(Capture,shot.Name+".png")) != Error.Ok)

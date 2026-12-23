@@ -4034,3 +4034,11 @@ three different targets and complete a reload to qualify. Rejoining after
 qualification or a confirmed skip leads to the dock. Replay is disposable
 and leaves live possessions and rewards untouched. Deployment and the
 permanent starter kit are reserved for #194.
+
+## Station presentation (#191)
+
+[Arrival and certification captions](ORBITAL-SCENES.md) play over normal
+movement. Space dismisses a caption or returns from the optional P flight
+preview at the dock. The preview pauses local walking and preserves the
+camera and character position. Only the confirmed gate action skips
+training. Previewing the approach never boards the shuttle.
