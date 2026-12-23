@@ -60,7 +60,9 @@ def shape(points, faces, color, bevel=0, cuts=1, smooth=False):
         face.smooth = smooth
     edges = set(e for p in polygons for e in p.edges)
     if bevel:
-        result = bmesh.ops.bevel(bm, geom=list(edges)+vertices, offset=bevel,
+        # The operator's default profile is concave. A circular section makes
+        # upholstery roll over at the edges and gives trim a broad highlight.
+        result = bmesh.ops.bevel(bm, geom=list(edges)+vertices, offset=bevel, profile=.5,
                                  segments=cuts, affect='EDGES', clamp_overlap=True, material=list(materials).index(color))
         polygons += result['faces']
     for face in polygons:
@@ -134,15 +136,19 @@ box(0,0,.16,.988,.78,.29,ink,.036)
 box(0,.03,.305,.996,1.06,.21,ivory,.046,2)
 box(0,-.41,.81,.99,.18,1.02,navy,.045,2,tilt=8)
 box(0,.065,.427,.976,.88,.075,piping,.031,2)
-box(0,.078,.497,.962,.868,.185,leather,.084,4,soft=True)
-box(0,-.307,.902,.977,.223,.86,piping,.081,3,tilt=8,soft=True)
-box(0,-.273,.91,.94,.226,.819,leather,.094,4,tilt=8,soft=True)
+box(0,.078,.497,.973,.884,.202,leather,.093,3,soft=True)
+box(0,-.307,.902,.977,.223,.86,piping,.081,2,tilt=8,soft=True)
+box(0,-.254,.91,.956,.247,.831,leather,.112,3,tilt=8,soft=True)
 box(0,-.134,.675,.91,.177,.203,leather,.074,3,tilt=9,soft=True)
 box(0,.567,.3,.64,.018,.068,ink,.007)
 box(0,.581,.3,.41,.016,.023,warm)
 for side in [-1,1]:
     box(side*.432,.557,.3,.028,.022,.09,rim)
     box(side*.37,0,.068,.12,.92,.126,steel,.024)
+    box(side*.404,-.117,.978,.012,.013,.49,piping,.005,tilt=8)
+    box(side*.408,.121,.599,.009,.562,.005,piping)
+    for j in range(3):
+        box(side*(.292+j*.041),.565,.3,.018,.016,.071,safety,roll=-23)
 save('seat','One metre lounge seat with upholstered pads and recessed toe light.',(-5,0,0))
 
 box(0,0,.472,.24,1.17,.92,ivory,.084,3)
@@ -168,6 +174,13 @@ for side in (-1,1):
         box(side*1.912,.39,z,.15,.22,.263,brass,.023)
         box(side*1.915,.51,z,.057,.031,.057,steel)
     box(side*1.552,.26,4.375,.09,.359,.676,brass,.02,roll=-side*45)
+    for z in (1.29,3.86):
+        box(side*1.84,.452,z,.23,.13,.14,steel,.025)
+        for dx in (-.057,.057):
+            box(side*1.84+dx,.523,z,.033,.027,.033,rim)
+    box(side*1.725,.451,2.56,.041,.063,2.33,brass,.014)
+    for j in range(6):
+        box(side*1.822,.449,1.65+j*.349,.088,.025,.022,rim)
 save('window','Four metre panoramic bay with nested seals, amber trim and reading light.',(0,0,0))
 
 # Planter shell with removable top and lower vent.
@@ -184,22 +197,22 @@ save('planter','Hydroponic planter shell with recessed mesh bed.',(4,0,0))
 
 # Veined leaves with a raised midrib, varied arch and two visible surfaces.
 rng = random.Random(192)
-for i in range(26):
+for i in range(34):
     a = i*2.4
     direction = Vector((math.sin(a), math.cos(a), 0))
     across = Vector((-direction.y, direction.x, 0))
     base = direction*rng.uniform(0,.14)
-    height = rng.uniform(.3,.83)
+    height = rng.uniform(.38,1.08)
     spread = rng.uniform(.22,.58)
     points = []
-    for j in range(5):
-        t = j/4
-        center = base + direction*spread*t**1.65 + Vector((0,0,height*(1.72*t-t*t)))
-        width = (.005,.07,.096,.069,.002)[j]
+    for j in range(9):
+        t = j/8
+        center = base + direction*spread*t**1.38 + Vector((0,0,height*(1.92*t-1.25*t*t)))
+        width = .003 + .086*math.sin(math.pi*t)**.78
         for k in (-1,0,1):
             points.append(center + across*k*width + Vector((0,0,.024 if k==0 else 0)))
-    faces = [(q,q+1,q+4,q+3) for q in range(12) if q%3!=2]
-    shape(points,faces,greens[i%5])
+    faces = [(q,q+1,q+4,q+3) for q in range(24) if q%3!=2]
+    shape(points,faces,greens[i%5],smooth=True)
 for mat in greens:
     materials[mat].use_backface_culling = False
 save('foliage','Arched broadleaf cluster for planting in groups.',(4,0,.95))
@@ -214,6 +227,10 @@ for side in [-1,1]:
         box(side*.311,1.16+i*.451,4.71,.014,.048,.309,brass,tilt=(-1)**i*48)
 box(0,.337,3.721,.495,.507,.681,steel,.055)
 box(0,.585,3.748,.37,.086,.38,brass,.025)
+for side in (-1,1):
+    for y in (.9,1.98,3.24):
+        box(side*.247,y,4.488,.19,.104,.21,rim,.024)
+    box(side*.254,2.285,4.488,.082,3.2,.084,brass,.032,2)
 for y in (1.85,3.18):
     box(0,y,4.497,.445,1.167,.127,ivory,.044)
     box(0,y,4.427,.327,1.08,.05,steel,.012)
@@ -239,6 +256,10 @@ for s in (-1,1):
         box(s*1.96,.46,2.836+i*.067,.178,.049,.029,brass)
     box(s*1.933,.448,.799,.268,.108,.203,ink,.027)
     box(s*1.933,.51,.799,.151,.019,.048,mint)
+    for z in (1.08,2.34):
+        box(s*1.68,.474,z,.246,.073,.084,steel,.014)
+        box(s*1.68,.519,z,.071,.026,.037,rim)
+    box(s*1.261,.456,3.243,.414,.104,.042,ink,.01)
 save('portal','Salvage portal with low bumper, light strips and bevelled jambs.',(12,0,0))
 
 # 3 m pressurised utility wall. Local plane y=0 coincides with deck partition.
@@ -271,6 +292,37 @@ for s in (-1,1):
     for i in range(3):
         box(.862*s,-.652+i*.055,.001,.057,.022,.005,rim)
 save('deck','Two metre walkable access panel with inset fasteners.',(19,0,0))
+
+# One turned shell with stepped end caps, bronze windings and cooling fins.
+# Keep the hanging points at +/-0.96 m, under the hoist sling.
+profile = [
+    (-1.57,.16,steel),(-1.31,.16,rim),(-1.31,.39,ink),(-1.22,.49,steel),
+    (-1.22,.62,rim),(-1.11,.72,navy),(-1.01,.72,brass),(-1.01,.75,safety),
+    (-.91,.75,safety),(-.91,.66,ink),(-.72,.66,steel),(-.72,.51,rim),
+    (-.54,.51,brass),(-.54,.58,ink),(.53,.58,navy),(.53,.53,rim),
+    (.74,.53,brass),(.74,.68,steel),(.91,.68,navy),(.91,.75,ink),
+    (1.01,.75,safety),(1.01,.68,steel),(1.25,.68,navy),(1.32,.59,rim),
+    (1.32,.4,steel),(1.24,.4,ink),(1.24,.21,steel),(1.46,.21,brass)]
+steps = 18
+verts = [[bm.verts.new((x, radius*math.cos(i*math.tau/steps), radius*math.sin(i*math.tau/steps)))
+          for i in range(steps)] for x,radius,_ in profile]
+for j in range(1,len(profile)):
+    for i in range(steps):
+        a,b = verts[j-1],verts[j]
+        face = bm.faces.new((a[i-1],a[i],b[i],b[i-1]))
+        face.material_index = list(materials).index(profile[j][2])
+for cap in (verts[0][::-1],verts[-1]):
+    bm.faces.new(cap).material_index = list(materials).index(ink)
+for i in range(16):
+    a = i*math.tau/16
+    box(0,.618*math.cos(a),.618*math.sin(a),1.045,.103,.051,steel,tilt=math.degrees(a))
+    if i%2 == 0:
+        box(1.33,.49*math.cos(a),.49*math.sin(a),.048,.083,.083,ink,tilt=math.degrees(a))
+box(0,.651,.04,.674,.13,.335,ink,.024)
+box(0,.727,.04,.595,.048,.25,brass,.018)
+for i in range(5):
+    box(.19-i*.095,.755,.04,.047,.014,.14,ink,roll=-18)
+save('motor','Decommissioned induction motor with radial cooling fins and sling collars.',(0,4,1.5))
 
 # Preserve unrelated records and keep the kit refresh idempotent.
 manifest = art/'manifest.json'

@@ -7990,7 +7990,7 @@
     {
       "id": "struct.lounge.seat",
       "file": "structs/lounge_seat.glb",
-      "tris": 792,
+      "tris": 1392,
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "One metre lounge seat with upholstered pads and recessed toe light.",
@@ -8000,7 +8000,7 @@
     {
       "id": "struct.lounge.arm",
       "file": "structs/lounge_arm.glb",
-      "tris": 220,
+      "tris": 364,
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "End cap and armrest for a bank of suspension seats.",
@@ -8010,7 +8010,7 @@
     {
       "id": "struct.lounge.window",
       "file": "structs/lounge_window.glb",
-      "tris": 920,
+      "tris": 1424,
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "Four metre panoramic bay with nested seals, amber trim and reading light.",
@@ -8020,7 +8020,7 @@
     {
       "id": "struct.lounge.planter",
       "file": "structs/lounge_planter.glb",
-      "tris": 360,
+      "tris": 408,
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "Hydroponic planter shell with recessed mesh bed.",
@@ -8030,7 +8030,7 @@
     {
       "id": "struct.lounge.foliage",
       "file": "structs/lounge_foliage.glb",
-      "tris": 416,
+      "tris": 1088,
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "Arched broadleaf cluster for planting in groups.",
@@ -8040,7 +8040,7 @@
     {
       "id": "struct.lounge.rib",
       "file": "structs/lounge_rib.glb",
-      "tris": 676,
+      "tris": 1156,
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "Overhead truss with diagonal braces and recessed light bars.",
@@ -8050,7 +8050,7 @@
     {
       "id": "struct.lounge.portal",
       "file": "structs/lounge_portal.glb",
-      "tris": 1012,
+      "tris": 1324,
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "Salvage portal with low bumper, light strips and bevelled jambs.",
@@ -8074,6 +8074,16 @@
       "license": "CC0",
       "source": "tools/bpy/arrivals.py",
       "description": "Two metre walkable access panel with inset fasteners.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.motor",
+      "file": "structs/lounge_motor.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Decommissioned induction motor with radial cooling fins and sling collars.",
       "author": "Space Adventure",
       "pbr": true
     }

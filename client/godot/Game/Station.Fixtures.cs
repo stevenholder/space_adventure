@@ -28,17 +28,34 @@ public partial class Station
         {
             Part(x,1.94f,3.8f,.28f,3.88f,.38f,Yellow);
             Part(x,.28f,3.8f,.58f,.56f,1.5f,Black);
-            Part(x,3.44f,3.8f,.28f,1.45f,.34f,Yellow,x<8?-45:45);
+            float side = x < 8 ? -1 : 1;
+            Part(x-side*.47f,3.44f,3.8f,.2f,1.45f,.34f,Yellow,side*45);
+            Part(x,1.94f,4,.14f,3.64f,.032f,Steel);
+            Part(x,1.94f,4.02f,.075f,3.64f,.029f,Black);
+            foreach (float y in new[]{.68f,2.96f,3.83f})
+            {
+                Part(x,y,3.8f,.39f,.22f,.51f,Navy);
+                Part(x,y,4.07f,.105f,.095f,.04f,Steel);
+            }
+            for (int j=0;j<4;j++)
+                Part(x-.19f+j*.126f,.28f,4.56f,.078f,.395f,.026f,Yellow,-24);
             Block(x,2,3.8f,.58f,4,1.5f);
         }
         Part(8,4,3.8f,5.6f,.38f,.48f,Yellow);
+        Part(8,4,4.05f,5.5f,.18f,.045f,Black);
+        Part(8,4.18f,3.8f,5.64f,.067f,.58f,Steel);
+        Part(8,3.88f,4.11f,1.19f,.56f,.28f,Yellow);
+        Part(8,3.88f,4.27f,.89f,.34f,.07f,Navy);
+        for (int i=0;i<7;i++) Part(7.7f+i*.1f,3.88f,4.32f,.046f,.22f,.047f,Steel,12);
         Part(8,3.68f,3.8f,1.18f,.4f,.77f,Black);
         Part(8,3.54f,4.21f,.86f,.12f,.08f,Light,glow:true);
-        foreach (float x in new[]{7.28f,8.72f})
-            Part(x,2.75f,3.8f,.062f,1.72f,.08f,Orange,x<8?-17:17);
-        Drum(new(8,1.49f,3.8f),.63f,2.7f,Black,false);
-        for (int i=0;i<13;i++)
-            Drum(new(6.8f+i*.2f,1.49f,3.8f),i%5==1?.79f:.69f,.11f,i%5==1?Orange:Steel,false);
+        Place("motor",8,1.49f,3.8f,12);
+        foreach (int s in new[]{-1,1})
+        {
+            Part(8+s*.695f,2.86f,3.8f-s*.2f,.08f,1.56f,.095f,Orange,s*19);
+            Part(8+s*.94f,2.2f,3.8f-s*.2f,.16f,.21f,.19f,Steel);
+            Part(8+s*.44f,3.6f,3.8f-s*.2f,.19f,.27f,.25f,Yellow);
+        }
         Part(8,.09f,3.8f,3.6f,.18f,2,Black);
         Block(8,1.4f,3.8f,3.6f,2.8f,2);
         Part(10.2f,2.67f,4.13f,2.9f,.64f,.18f,Black);

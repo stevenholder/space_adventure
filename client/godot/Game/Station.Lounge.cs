@@ -12,7 +12,7 @@ public partial class Station
     private bool LoadLounge()
     {
         var registry = new AssetRegistry(null);
-        foreach (string part in new[] { "window", "seat", "arm", "rib", "planter", "foliage", "portal", "liner", "deck" })
+        foreach (string part in new[] { "window", "seat", "arm", "rib", "planter", "foliage", "portal", "liner", "deck", "motor" })
         {
             string id = "struct.lounge." + part;
             registry.Attach(id, this, node => modules.Add(part, node));

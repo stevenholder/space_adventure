@@ -14,7 +14,7 @@ public partial class Station
             float seal = 1.-smoothstep(.04,.095,min(edge.x,edge.y));
             ALBEDO = vec3(.58,.73,.81);
             METALLIC = .92;
-            ROUGHNESS = .09+.19*seal;
+            ROUGHNESS = .27+.15*seal;
             ALPHA = .095+.5*grazing+.17*seal;
         }
         """;
@@ -140,7 +140,9 @@ public partial class Station
             }
             if (fabric) {
                 float weave = texture(swatch,p*1.63).b;
-                base *= .96+.16*weave-.07*edge;
+                base *= .88+.16*weave-.07*edge;
+                // Seat backs shade the join to the lower cushion.
+                base *= .76+.24*smoothstep(.0,.15,abs(world.y-.6));
                 base += vec3(.095,.058,.03)*mottle;
                 shine = .84;
                 wear = .0;

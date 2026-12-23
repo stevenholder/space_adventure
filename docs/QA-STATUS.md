@@ -4203,3 +4203,19 @@ Windows GL Compatibility, Godot 4.7.2 .NET and Blender 4.5.9. The solution built
 without warnings. Art verification passed all 299 rows and both art self-tests.
 The fixed-step station run passed the gate and range checks and both routes
 with a 5.02 s bench-to-range walk. No gameplay changes or frame-time benchmark.
+
+### Arrivals lounge • Geometry and atmosphere pass 3 (#192)
+
+Compare the [spawn view](visual/reference/orbital-station/lounge-v3/01-arrivals.webp)
+with [pass 2](visual/reference/orbital-station/lounge-v2/01-arrivals.webp).
+The same station commands capture the [window bays](visual/reference/orbital-station/lounge-v3/06-observation.webp),
+[upholstery](visual/reference/orbital-station/lounge-v3/10-seat.webp) and
+[salvage hoist](visual/reference/orbital-station/lounge-v3/02-salvage.webp).
+The Blender kit now builds ten modules including a suspended motor. Lighting,
+distance haze and the procedural sky are shared across the offline walkthrough.
+The motor is visual only. The existing station collision layout is unchanged.
+
+Godot 4.7.2 .NET, Windows GL Compatibility, Blender 4.5.9. Solution build clean,
+300 manifest records verified and both art self-tests passed. Both station routes
+passed, including the locked gate and firing barrier. Bench to range remained
+5.02 seconds. Human wayfinding and frame-time profiling remain untested.
