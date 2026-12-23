@@ -993,6 +993,7 @@ namespace SpaceAdventure.Game.UI
         private readonly Node3D _root, _turntable, _deckGuide;
         private readonly Camera3D _camera;
         private Node3D _body;
+        private Viewport.Msaa? _previousMsaa;
         private Skeleton3D _skeleton;
         private int _head = -1;
         private string _bodyId, _hairId, _skinId, _suitId;
@@ -1017,7 +1018,7 @@ namespace SpaceAdventure.Game.UI
                 AmbientLightColor = new Color(0.30f, 0.32f, 0.40f),
                 AmbientLightEnergy = 0.6f,
             };
-            _camera = new Camera3D { Name = "StageEye", Fov = FovDeg, Near = 0.05f, Far = 60f, Environment = env };
+            _camera = new Camera3D { Name = "StageEye", Fov = FovDeg, Near = 0.5f, Far = 60f, Environment = env };
             _root.AddChild(_camera);
             Zoom(0f);
 
@@ -1078,6 +1079,14 @@ namespace SpaceAdventure.Game.UI
         /// </summary>
         public void Show(string bodyId, string hairId, string skinId = null, string suitId = null)
         {
+            // Thin silhouette geometry needs subpixel coverage in the portrait.
+            // The stage shares the main viewport, so preserve gameplay settings.
+            if (_previousMsaa == null)
+            {
+                Viewport viewport = _camera.GetViewport();
+                _previousMsaa = viewport.Msaa3D;
+                if (viewport.Msaa3D < Viewport.Msaa.Msaa4X) viewport.Msaa3D = Viewport.Msaa.Msaa4X;
+            }
             _root.Visible = true;
             _deckGuide.Visible = !string.IsNullOrEmpty(bodyId);
             if (!_camera.Current) _camera.Current = true;
@@ -1169,6 +1178,9 @@ namespace SpaceAdventure.Game.UI
         public void Free()
         {
             _generation++;
+            if (_previousMsaa is Viewport.Msaa previous && GodotObject.IsInstanceValid(_camera) && _camera.IsInsideTree())
+                _camera.GetViewport().Msaa3D = previous;
+            _previousMsaa = null;
             if (GodotObject.IsInstanceValid(_root)) _root.QueueFree();
             _body = null;
             _bodyId = _hairId = _skinId = _suitId = null;
