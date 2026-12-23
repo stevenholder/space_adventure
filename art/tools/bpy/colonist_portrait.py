@@ -1,12 +1,12 @@
 """Rest-space sculpt and groom for the two Blender studies, lineup V2 A and B."""
-from math import sin, cos, exp, pi
+from math import sin, cos, exp, pi, asin
 from random import Random
 
 import bpy
 from mathutils import Vector
 
 
-def face(head, eyes, female):
+def face(head, female):
     """Sculpt around the eyes and mouth, keeping the ocular meshes together."""
     mesh = head.data
     paint = mesh.color_attributes.new(name='Flush', type='FLOAT_COLOR', domain='POINT')
@@ -36,7 +36,7 @@ def face(head, eyes, female):
         v.co.x += sign * (.001 * cheek - (.004 if female else .001)*jaw - .002*ear
                           + (.003 if female else .006)*corner + (.0004 if female else .0028)*nose)
         v.co.z += ((.002 if female else .004)*corner + .001*cheek + .007*ear
-                   + (z - 1.65)*.11*lid + .0008*lid*(u-eye)/.014)
+                   - (z - 1.65)*.03*lid + .0008*lid*(u-eye)/.014)
         v.co.y += (.001*cheek - .001*corner - .002*ridge + .003*chin
                    - .002*nose + .002*spot(0, lip, .022, .010)*front)
         # Define the vermilion border, with a shallow cupid's bow and a
@@ -62,18 +62,74 @@ def face(head, eyes, female):
     mix.inputs[1].default_value = base.default_value
     link(attr.outputs['Color'], mix.inputs[2])
     link(mix.outputs[0], base)
-    iris = eyes.material_slots[2].material.node_tree
-    shader = iris.nodes['Principled BSDF']
-    shader.inputs['Roughness'].default_value = .18
-    shader.inputs['Coat Weight'].default_value = .45
-    color = shader.inputs['Base Color']
-    tint = iris.nodes.new('ShaderNodeMixRGB')
-    tint.blend_type = 'MULTIPLY'
-    tint.inputs[0].default_value = 1
-    tint.inputs[2].default_value = (.68, .31, .17, 1) if female else (.52, .38, .27, 1)
-    iris.links.new(color.links[0].from_socket, tint.inputs[1])
-    iris.links.new(tint.outputs[0], color)
     mesh.update()
+
+
+def gaze(eyes, female, material):
+    """Build smooth eyes from the rig's socket bounds, with parallel visual axes."""
+    verts, faces, colors = [], [], []
+    eye = material('Hazel' if female else 'Umber', (.6, .54, .47))
+    shader = eye.node_tree.nodes['Principled BSDF']
+    shader.inputs['Roughness'].default_value = .23
+    shader.inputs['Coat Weight'].default_value = .34
+    shader.inputs['Coat Roughness'].default_value = .12
+    attr = eye.node_tree.nodes.new('ShaderNodeVertexColor')
+    attr.layer_name = 'Iris'
+    eye.node_tree.links.new(attr.outputs['Color'], shader.inputs['Base Color'])
+    iris = (.109, .075, .035) if female else (.079, .039, .019)
+    segments = 128
+    for side in (-1, 1):
+        old = [v.co for v in eyes.data.vertices if v.co.x*side > 0]
+        center = Vector([(max(axis)+min(axis))/2 for axis in zip(*old)])
+        radius = max(v.z for v in old) - center.z
+        # The nasal bridge covers more of the socket than the outer corner.
+        # Shift the iris centre towards the temple without rotating the gaze.
+        offset = (.00097 if female else .00172)*side
+        start = len(verts)
+        rng = Random(89+side)
+        fibers = [rng.uniform(.56, 1.42) for _ in range(segments)]
+        rings = [(.00001, 0), (.00253, 0), (.00274, .49), (.003, .83),
+                 (.0036, 1.26), (.0044, 1.04), (.00545, .7), (.00587, .28),
+                 (.00619, .19), (.00648, -1)]
+        angles = [asin(r/radius) for r, _ in rings]
+        rim = angles[-1]
+        angles.extend(rim + (pi-.001-rim)*i/48 for i in range(1, 49))
+        for j, angle in enumerate(angles):
+            r = radius*sin(angle)
+            gain = rings[j][1] if j < len(rings) else -1
+            for k in range(segments):
+                theta = k*2*pi/segments
+                x = r*cos(theta)
+                z = r*sin(theta)
+                # Keep the outer globe seated against the lids.
+                shift = max(0, min(1, (1.52-angle)/.9))
+                verts.append(center + Vector((x+shift*offset, radius*cos(angle), z+.00020*shift)))
+                if gain == 0:
+                    color = (.003, .002, .002)
+                elif gain > 0:
+                    ray = fibers[k]*rng.uniform(.78, 1.24)
+                    color = tuple(c*gain*ray*(1-.35*sin(theta)) for c in iris)
+                else:
+                    shade = 1-.25*min(1,abs(x)/radius)-.2*max(0,sin(theta))
+                    color = tuple(c*shade for c in (.66, .61, .55))
+                colors.append((*color, 1))
+                if j:
+                    a = start+j*segments+k
+                    b = start+j*segments+(k+1)%segments
+                    faces.append((a-segments, b-segments, b, a))
+        faces.append(tuple(reversed(range(start, start+segments))))
+        faces.append(tuple(range(len(verts)-segments, len(verts))))
+    mesh = bpy.data.meshes.new('Eyes')
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(eye)
+    paint = mesh.color_attributes.new(name='Iris', type='FLOAT_COLOR', domain='POINT')
+    for item, value in zip(paint.data, colors):
+        item.color = value
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    eyes.data = mesh
+    eyes.vertex_groups.clear()
+    eyes.vertex_groups.new(name='head').add(list(range(len(verts))), 1, 'REPLACE')
 
 
 class FaceDetails:
@@ -139,10 +195,10 @@ class FaceDetails:
             for i in range(21):
                 t = i/20
                 x = sign * (eye - .014 + .029*t)
-                z = 1.6485 + (.0066 if female else .0053)*sin(t*pi) + .0015*t
+                z = 1.6485 + (.0061 if female else .0047)*sin(t*pi) + .0015*t
                 p = surface(x, z)
                 lid.append((x, p.y+.00035, z))
-            self.tube(lid, .00082 if female else .00055, 5)
+            self.tube(lid, .00052 if female else .00034, 5)
 
     def bind(self, rig, name):
         mesh = bpy.data.meshes.new(name)
@@ -160,7 +216,8 @@ class FaceDetails:
 
 
 def refine(rig, body, eyes, female, material):
-    face(body, eyes, female)
+    face(body, female)
+    gaze(eyes, female, material)
     bpy.context.view_layer.update()
     groom = FaceDetails(female, material)
     groom.details(body, female)

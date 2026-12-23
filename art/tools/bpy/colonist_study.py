@@ -171,7 +171,7 @@ def colonist(female, offset):
     tint = (.76, .427, .276) if female else (.265, .124, .065)
     dermis = material('Complexion', tuple(a * b for a, b in zip((.85, .67, .54), tint)))
     body.material_slots[0].material = dermis
-    # Retain the textured iris and sclera from the game rig.
+    # Keep the original eye bounds to locate the sockets.
     bm = bmesh.new()
     bm.from_mesh(head.data)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index < 2], context='FACES')
@@ -222,6 +222,14 @@ for pos, color, power, size in [
     light = bpy.context.object
     light.data.energy, light.data.color, light.data.size = power, color, size
     aim(light, (0, 0, 1))
+# Small near-camera softbox gives a consistent reflection in the corneas.
+bpy.ops.object.light_add(type='AREA', location=(.66, 2.3, 2.15))
+catchlight = bpy.context.object
+aim(catchlight, (0, 0, 1.65))
+catchlight.data.shape = 'DISK'
+catchlight.data.size = .24
+catchlight.data.energy = 13
+catchlight.data.diffuse_factor = 0
 scene.world = bpy.data.worlds.new('Studio')
 scene.world.color = (.15, .19, .25)
 bpy.ops.object.camera_add(location=(0, 6, 1.12))
@@ -282,18 +290,20 @@ bpy.ops.render.render(write_still=True)
 # Exercise the wardrobe on both heads. Check visibility in viewport and render.
 bodies = [o for o in scene.objects if 'Hair' in o]
 assert len(bodies) == 2
-for plate in ('swapped', 'bare', 'profile'):
+for plate, choices in [('swapped', (2, 1)), ('styles', (3, 4)), ('styles-swapped', (4, 3)),
+                       ('bare', (0, 0)), ('profile', (0, 0))]:
     for body in bodies:
-        body['Hair'] = 3 - body['Hair'] if plate == 'swapped' else 0
+        body['Hair'] = choices[0 if '.f ' in body.name else 1]
         body.update_tag()
-        if plate != 'swapped':
+        if plate in ('bare', 'profile'):
             body.parent.rotation_euler.z = 0 if plate == 'bare' else math.pi/2
     bpy.context.view_layer.update()
     for body in bodies:
         styles = [o for o in body.parent.children if 'style_id' in o]
-        assert sorted(o['style_id'] for o in styles) == [1, 2]
+        assert sorted(o['style_id'] for o in styles) == [1, 2, 3, 4]
         for obj in styles:
             assert obj.hide_viewport == obj.hide_render == (obj['style_id'] != body['Hair'])
-    scene.cycles.samples = 32 if plate == "swapped" else 16
+    scene.cycles.samples = 32 if any(choices) else 16
+    scene.camera.location.z = 1.664 if plate.startswith('styles') else 1.634
     scene.render.filepath = str(OUT / (plate + '.png'))
     bpy.ops.render.render(write_still=True)
