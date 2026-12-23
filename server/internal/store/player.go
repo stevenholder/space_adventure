@@ -3,7 +3,9 @@ package store
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -227,10 +229,14 @@ func decodeEquipped(raw []byte) (map[string]Stack, error) {
 // restores your own progress, and so the seam real accounts slot into exists
 // before there is anything worth stealing.
 type Player struct {
-	Token     string
-	Name      string
-	Credits   int64
-	Inventory Stacks
+	Token string
+	// CharacterID names the character where the token must not appear: mesh
+	// records, streams, metrics (docs/SERVER-MESH.md). Written when the row is
+	// created and never changed.
+	CharacterID string
+	Name        string
+	Credits     int64
+	Inventory   Stacks
 	// Equipped is slot → the worn instance (or {item} for a stackable worn
 	// item, the mod). The instance stays in Inventory too: a worn slot is
 	// a view of something carried, matched by uid.
@@ -307,11 +313,18 @@ const (
 	DefaultSuit = "suit.slate"
 )
 
+// NewCharacterID makes a character's public id.
+func NewCharacterID() string {
+	var b [16]byte
+	rand.Read(b[:]) // never fails (crypto/rand)
+	return hex.EncodeToString(b[:])
+}
+
 // ErrNameTaken is the player_character_name index refusing a character name
 // another account-owned row already has (case-insensitive).
 var ErrNameTaken = errors.New("store: character name taken")
 
-const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet`
+const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet, character_id`
 
 // playerSelect reads account_id last; NULL (a guest) scans as "".
 const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, '') FROM player`
@@ -337,7 +350,7 @@ func scanPlayer(row scanner) (*Player, error) {
 	var p Player
 	var inventory, equipped, missions, skillsCol string
 	err := row.Scan(&p.Token, &p.Name, &p.Credits, &inventory, &equipped, &missions, &skillsCol,
-		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.AccountID)
+		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.CharacterID, &p.AccountID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -427,12 +440,15 @@ func putPlayer(ctx context.Context, db interface {
 	if p.Planet == "" {
 		p.Planet = DefaultPlanet
 	}
+	if p.CharacterID == "" {
+		p.CharacterID = NewCharacterID()
+	}
 
-	// account_id is written on INSERT only, so a new character is created
+	// character_id and account_id are written on INSERT only, so a new character is created
 	// owned in one statement (the name index checks it there); the update
 	// arm leaves it alone, so a game save never orphans or re-homes a row.
 	query := `INSERT INTO player (` + playerColumns + `, account_id)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULLIF($18, ''))`
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NULLIF($19, ''))`
 	if !createOnly {
 		query += ` ON CONFLICT (token) DO UPDATE SET
 		   name = $2, credits = $3, inventory = $4, equipped = $5,
@@ -441,7 +457,7 @@ func putPlayer(ctx context.Context, db interface {
 	}
 	_, err = db.ExecContext(ctx, query,
 		p.Token, p.Name, p.Credits, string(inventory), string(equipped), string(missions), string(skillsCol),
-		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.AccountID)
+		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.CharacterID, p.AccountID)
 	if err != nil {
 		if isUnique(err) {
 			return ErrNameTaken

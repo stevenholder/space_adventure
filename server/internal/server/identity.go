@@ -146,12 +146,13 @@ func NewDefaultPlayer(reg *defs.Registry, token, name string, spawn [3]float64) 
 
 func defaultPlayer(reg *defs.Registry, token, name string, spawn [3]float64) store.Player {
 	p := store.Player{
-		Token:    token,
-		Name:     name,
-		Credits:  reg.StartCredits,
-		Equipped: map[string]store.Stack{},
-		Pos:      spawn,
-		Planet:   reg.Planet.ID,
+		Token:       token,
+		CharacterID: store.NewCharacterID(),
+		Name:        name,
+		Credits:     reg.StartCredits,
+		Equipped:    map[string]store.Stack{},
+		Pos:         spawn,
+		Planet:      reg.Planet.ID,
 	}
 	for _, it := range reg.StartItems {
 		if err := sim.Grant(&p, reg, defs.ItemQty{Item: it.Item, Qty: it.Qty, Grade: it.Grade}, "", sim.BaseQuality); err != nil {

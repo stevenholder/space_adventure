@@ -110,6 +110,8 @@ func (s *Store) DeleteAccount(ctx context.Context, accountID string) ([]string, 
 		// Phase 23: the characters' placed structures go with them.
 		`DELETE FROM structure WHERE owner IN (SELECT token FROM player WHERE account_id = $1)`,
 		`DELETE FROM training WHERE token IN (SELECT token FROM player WHERE account_id = $1)`,
+		`DELETE FROM mesh_party WHERE character_id IN (SELECT character_id FROM player WHERE account_id = $1)`,
+		`DELETE FROM mesh_inbox WHERE character_id IN (SELECT character_id FROM player WHERE account_id = $1)`,
 		`DELETE FROM player WHERE account_id = $1`,
 		`DELETE FROM web_session WHERE account_id = $1`,
 		`DELETE FROM account WHERE id = $1`,
@@ -220,10 +222,12 @@ func (s *Store) SetPlayerAccount(ctx context.Context, token, accountID string) e
 
 // EditCharacter sets a character's name, hair, skin and suit (Phases 18
 // and 21), nothing else: a live session's save must not be raced by a whole-row write of a
-// copy read moments earlier. ErrNameTaken when the name index refuses.
+// copy read moments earlier. Raising owner_epoch ends a mesh host's right to
+// save the character, wherever it plays (docs/SERVER-MESH.md); a server
+// without the mesh ignores it and is told by Retag. ErrNameTaken when the name index refuses.
 func (s *Store) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
 	if _, err := s.DB.ExecContext(ctx,
-		`UPDATE player SET name = $1, hair = $2, skin = $3, suit = $4, updated_ms = $5 WHERE token = $6`,
+		`UPDATE player SET name = $1, hair = $2, skin = $3, suit = $4, updated_ms = $5, owner_epoch = owner_epoch + 1 WHERE token = $6`,
 		name, hair, skin, suit, time.Now().UnixMilli(), token); err != nil {
 		if isUnique(err) {
 			return ErrNameTaken
@@ -246,6 +250,8 @@ func (s *Store) DeletePlayer(ctx context.Context, token string) error {
 	for _, q := range []string{
 		`DELETE FROM structure WHERE owner = $1`,
 		`DELETE FROM training WHERE token = $1`,
+		`DELETE FROM mesh_party WHERE character_id = (SELECT character_id FROM player WHERE token = $1)`,
+		`DELETE FROM mesh_inbox WHERE character_id = (SELECT character_id FROM player WHERE token = $1)`,
 		`DELETE FROM player WHERE token = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, token); err != nil {
