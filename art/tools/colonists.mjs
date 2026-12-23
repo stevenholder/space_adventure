@@ -43,7 +43,8 @@ async function replace(asset, template, source, style) {
           mat.setBaseColorTexture(doc.createTexture().setMimeType('image/png').setImage(readFileSync('build/knit.png')))
         }
         if (style) {
-          mat.setDoubleSided(style !== 'fade').setBaseColorFactor([...hair[style], 1])
+          const solid = style === 'waves' || style === 'sweep'
+          mat.setDoubleSided(!solid && style !== 'fade').setBaseColorFactor([...hair[style], 1])
           // All five rig fits use the same maps. Keep one copy in art/tex.
           asset.textures = []
           const map = suffix => {
@@ -56,7 +57,7 @@ async function replace(asset, template, source, style) {
           }
           mat.setBaseColorTexture(map('')).setNormalTexture(map('-normal'))
           mat.setRoughnessFactor(style === 'fade' ? .79 : style === 'crop' ? .76 : .66)
-          mat.setAlphaMode(style === 'fade' ? 'BLEND' : 'MASK')
+          mat.setAlphaMode(solid ? 'OPAQUE' : style === 'fade' ? 'BLEND' : 'MASK')
         }
         mats.set(id, mat)
       }
@@ -85,7 +86,7 @@ async function replace(asset, template, source, style) {
       asset.tris += indices.length / 3
     }
   }
-  if (asset.tris > (style ? 1500 : 9000)) throw Error(asset.id + ' exceeds budget')
+  if (asset.tris > 9000) throw Error(asset.id + ' exceeds budget')
   if (style) await writeGlbWithUris(doc, asset.file)
   else await io.write(asset.file, doc)
 }

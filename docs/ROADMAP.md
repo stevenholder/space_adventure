@@ -1,5 +1,9 @@
 # Roadmap
 
+**#261 Wearable hair — defaults chosen, open to review.** Allow up to 9,000
+triangles per equipped hairstyle for smooth portrait silhouettes. Waves and
+Sweep use rounded locks. Lower-density styles retain their existing meshes.
+
 **#227 Playable Colonists — defaults chosen, open to review.** Body A uses
 the [Blender pair](../art/README.md#colonist-base-studies-225) with sleeveless
 undershirts and fitted briefs. The suit swatch colors the slate panels.
