@@ -1,6 +1,6 @@
 # Server mesh: contracts for the first crossing
 
-Status: **proposed, owner decisions in** (M0, [#253](https://github.com/stevenholder/space_adventure/issues/253)).
+Status: **agreed, not built** (M0, [#253](https://github.com/stevenholder/space_adventure/issues/253)).
 Nothing here is built. The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
@@ -613,7 +613,7 @@ Answered by Steven on 2026-12-23, on #263.
 | Q2 | May a crew split up? | Everyone aboard goes together or nobody does. To stay behind, leave the ship first |
 | Q3 | Destination full: refuse, or queue? | Refuse with the reason and keep flying. A queue later, if full places turn out to be common |
 | Q4 | Entering the conflict world | No warning. A notice that the world changed, and nothing else |
-| Q5 | Characters and buildings on today's world | A character wipe. Nothing is carried over to Haven. The date is not set; it needs its own go-ahead |
+| Q5 | Characters and buildings on today's world | A character wipe. Nothing is carried over to Haven. It happens at Haven's launch. Accounts stay |
 | Q6 | How long does a party keep a disconnected member? | Two minutes |
 
 Defaults chosen here, open to review: the distances above; 10 s in the world

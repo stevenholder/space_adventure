@@ -2611,7 +2611,7 @@ Decisions (user, 2026-12-19):
 | 36 | Space lanes | Lane shards, ship interiors as moving bases, ship combat, wrecks, stations, space mining |
 
 How the shards of Phases 35 and 36 own characters and hand them over:
-[SERVER-MESH.md](SERVER-MESH.md) (proposed).
+[SERVER-MESH.md](SERVER-MESH.md) (agreed, not built).
 
 ## Starting worlds (user, 2026-12-19)
 
