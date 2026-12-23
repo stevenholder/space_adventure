@@ -349,16 +349,16 @@ func scanPlayer(row scanner) (*Player, error) {
 	// error keeps the session ephemeral instead of handing the player a blank
 	// inventory and then overwriting the real one on the next save.
 	if p.Inventory, err = DecodeStacks([]byte(inventory)); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable inventory: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable inventory: %w", LogID(p.Token), err)
 	}
 	if p.Equipped, err = decodeEquipped([]byte(equipped)); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable equipped: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable equipped: %w", LogID(p.Token), err)
 	}
 	if err := json.Unmarshal([]byte(missions), &p.Missions); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable missions: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable missions: %w", LogID(p.Token), err)
 	}
 	if err := json.Unmarshal([]byte(skillsCol), &p.Skills); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable skills: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable skills: %w", LogID(p.Token), err)
 	}
 	if p.Inventory == nil {
 		p.Inventory = []Stack{}
