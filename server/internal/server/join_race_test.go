@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/sim"
 )
 
 // Two hellos in the same instant: each joiner must learn the other's spawn,
@@ -73,4 +74,35 @@ func TestJoin_SimultaneousPairsSeeEachOther(t *testing.T) {
 			waitRelease(t, w, owned)
 		}
 	}
+}
+
+// A join replays every entity in the world. As one queue entry per frame a
+// built-up world overflowed the joiner's queue, and an overflow closes the
+// connection, so nobody could join it.
+func TestJoinLargeWorld(t *testing.T) {
+	s, url := newStrictWorld(t, nil, true)
+	const extra = 4 * outQueue
+	s.mu.Lock()
+	for range extra {
+		s.world.Add(&sim.Ent{ID: s.nextWorldID(), Kind: sim.EntityKind(protocol.EntityTypeTarget), Pos: [3]float64{0, -150, 0}, Quat: [4]float64{0, 0, 0, 1}, Health: 1, Def: "target"})
+	}
+	s.syncWorldEnts()
+	s.mu.Unlock()
+	ws := hello(t, url, "", "Kade")
+	ack, err := protocol.DecodeHelloAck(ws.nextOf(t, protocol.MsgHelloAck))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spawns := map[uint32]bool{}
+	for !spawns[ack.EntityID] {
+		sp, err := protocol.DecodeSpawn(ws.nextOf(t, protocol.MsgSpawn))
+		if err != nil {
+			t.Fatal(err)
+		}
+		spawns[sp.EntityID] = true
+	}
+	if len(spawns) <= extra {
+		t.Fatalf("own spawn after %d others, want more than %d", len(spawns)-1, extra)
+	}
+	ws.nextOf(t, protocol.MsgSnapshot) // still connected
 }
