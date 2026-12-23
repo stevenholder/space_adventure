@@ -496,6 +496,7 @@ namespace SpaceAdventure.Game
                         new ItemStack { item = "mat.ore.iron", qty = 17 },
                         new ItemStack { item = "mat.plate.steel", qty = 6 },
                     });
+                    _locker?.Refresh();
                     GD.Print("ui: bag demo (local)");
                     return true;
                 case "waitdown":

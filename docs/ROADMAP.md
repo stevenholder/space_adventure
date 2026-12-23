@@ -1,5 +1,11 @@
 # Roadmap
 
+**#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Prototype the
+first shared world on a separate save with a neutral port, optional jobs,
+planet-wide PvP protection and three settlement sites. Follow with multiplayer
+contract tests and voluntary recruitment. The proposed system adds three
+faction worlds, one conflict planet and playable space around one star.
+
 **#227 Playable Colonists — defaults chosen, open to review.** Body A uses
 the [Blender pair](../art/README.md#colonist-base-studies-225) with sleeveless
 undershirts and fitted briefs. The suit swatch colors the slate panels.

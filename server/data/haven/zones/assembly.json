@@ -1,0 +1,91 @@
+{
+  "id": "assembly",
+  "origin_dir": [-0.51718642, 0.80209576, -0.29859772],
+  "security": "safe",
+  "safe_radius": 25,
+  "flatten_radius": 18,
+  "flatten_falloff": 10,
+  "layout": {
+    "faction": "colony",
+    "pieces": [
+      {
+        "kind": "hab",
+        "pos": [1.4, 0, -8.43],
+        "yaw": 240
+      },
+      {
+        "kind": "tower",
+        "pos": [-8.83, 0, 5.29],
+        "yaw": 240
+      },
+      {
+        "kind": "hab",
+        "pos": [-10.39, 0, -6],
+        "yaw": 240
+      }
+    ]
+  },
+  "entities": [
+    {
+      "type": "npc",
+      "def": "npc.workbench",
+      "pos": [3.73, 0, -2.46],
+      "yaw": 420
+    },
+    {
+      "type": "npc",
+      "def": "npc.dispatcher",
+      "pos": [-0.27, 0, 4.46],
+      "yaw": 420
+    },
+    {
+      "type": "node",
+      "def": "node.resin",
+      "pos": [10.7, 0, -6.53],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.resin",
+      "pos": [-0.8, 0, 13.39],
+      "yaw": 0
+    }
+  ],
+  "props": [
+    {
+      "asset": "haven.assembly",
+      "pos": [8.66, 0, 5],
+      "yaw": 420
+    },
+    {
+      "asset": "prop.dish",
+      "pos": [6.96, 0, -4.06],
+      "yaw": 0
+    },
+    {
+      "asset": "prop.generator",
+      "pos": [-0.04, 0, 8.06],
+      "yaw": 0
+    },
+    {
+      "asset": "haven.trail.assembly",
+      "pos": [66.63, 0, 40.78],
+      "yaw": 420
+    },
+    {
+      "asset": "haven.trail.assembly",
+      "pos": [45.93, 0, 28.83],
+      "yaw": 420
+    },
+    {
+      "asset": "haven.trail.assembly",
+      "pos": [27.14, 0, 17.98],
+      "yaw": 420
+    },
+    {
+      "asset": "haven.trail.assembly",
+      "pos": [14.66, 0, 10.78],
+      "yaw": 420
+    }
+  ]
+}

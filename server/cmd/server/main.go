@@ -20,14 +20,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"space-adventure/server/internal/store"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/server"
-	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/web"
 
@@ -101,6 +102,7 @@ func runServer(args []string) error {
 	listen := fs.String("listen", defaultListen, "HTTP listen address")
 	metrics := fs.String("metrics", defaultMetrics, "Prometheus /metrics listen address (empty disables)")
 	seed := fs.Uint("seed", defaultSeed, "world seed (terrain generation + world_seed on the wire)")
+	haven := fs.String("haven-db", "", "run the Haven multiplayer prototype with a separate .haven.db SQLite file")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -118,8 +120,25 @@ func runServer(args []string) error {
 		_ = shutdownTracing(ctx) // flush the last spans on SIGTERM
 	}()
 
-	field := terrain.Generate(uint64(*seed))
-	world, err := server.New(field, uint64(*seed))
+	dsn := os.Getenv("DATABASE_URL")
+	var world *server.Server
+	if *haven != "" {
+		if dsn != "" || !strings.HasSuffix(*haven, ".haven.db") || strings.ContainsAny(*haven, "?#") {
+			return errors.New("Haven requires a dedicated .haven.db file and DATABASE_URL unset")
+		}
+		path, pathErr := filepath.Abs(*haven)
+		if pathErr != nil {
+			return pathErr
+		}
+		dsn = "sqlite://" + filepath.ToSlash(path)
+		world, err = server.NewHaven()
+		if err == nil {
+			*seed = uint(world.Registry().Planet.Seed)
+		}
+	} else {
+		field := terrain.Generate(uint64(*seed))
+		world, err = server.New(field, uint64(*seed))
+	}
 	if err != nil {
 		return err
 	}
@@ -130,7 +149,7 @@ func runServer(args []string) error {
 	// progress was never saved. An unset DATABASE_URL is a deliberate
 	// choice (every session ephemeral); a set-but-broken one is a mistake.
 	var st *store.Store
-	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
+	if dsn != "" {
 		var err error
 		st, err = store.Open(dsn)
 		if err != nil {
@@ -203,7 +222,7 @@ func runServer(args []string) error {
 	// storeless run simply has no site (the game endpoints stand alone).
 	if st != nil {
 		reg := world.Registry()
-		spawn := [3]float64(sim.SpawnState(field).Pos)
+		spawn := world.StartPosition()
 		site := &web.Handler{
 			SkipNewTraining: os.Getenv("SA_ORBITAL_TRAINING") == "0",
 			Store:           st,

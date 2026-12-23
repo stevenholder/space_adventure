@@ -98,6 +98,9 @@ namespace SpaceAdventure.Game.UI
             CustomMinimumSize = new Vector2(CellPx, CellPx);
             MouseFilter = MouseFilterEnum.Stop;
             _frame = Styles.Panel(Styles.SkewNone);
+            var plate=FrontierHud.Surface(false);
+            plate.SetContentMarginAll(0);
+            _frame.AddThemeStyleboxOverride("panel",plate);
             _frame.SetAnchorsPreset(LayoutPreset.FullRect);
             _frame.MouseFilter = MouseFilterEnum.Ignore;
             AddChild(_frame);
@@ -234,7 +237,7 @@ namespace SpaceAdventure.Game.UI
         {
             _bar = bar;
             _character = character;
-            var row = Styles.Row(4);
+            var row = _row = Styles.Row(4);
             row.MouseFilter = Control.MouseFilterEnum.Ignore;
             for (int i = 0; i < Hotbar.Row; i++)
             {
@@ -242,8 +245,23 @@ namespace SpaceAdventure.Game.UI
                 _cells[i] = cell;
                 row.AddChild(cell);
             }
-            Styles.Pin(row, Control.LayoutPreset.CenterBottom, 0, 24);
-            root.AddChild(row);
+            Styles.Pin(_home, Control.LayoutPreset.CenterBottom, 0, 38);
+            root.AddChild(_home);
+            _home.AddChild(row);
+        }
+
+        private readonly CenterContainer _home = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+        private readonly HBoxContainer _row;
+
+        public void Dock(Control editor)
+        {
+            if (_row.GetParent() != (editor ?? _home)) _row.Reparent(editor ?? _home, false);
+            RefreshVisibility();
+        }
+
+        private void RefreshVisibility()
+        {
+            _row.Visible = _row.GetParent() != _home || Array.Exists(_bar.Refs, r => !r.Empty);
         }
 
         /// <summary>Screen centre of a visible cell, for the rig's drag proof.</summary>
@@ -259,6 +277,7 @@ namespace SpaceAdventure.Game.UI
 
         public void Refresh(double now)
         {
+            RefreshVisibility();
             int baseIdx = Shift ? Hotbar.Row : 0;
             for (int i = 0; i < Hotbar.Row; i++)
             {

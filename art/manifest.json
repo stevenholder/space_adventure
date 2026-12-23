@@ -9017,6 +9017,126 @@
         "tex/hair-sweep.png",
         "tex/hair-sweep-normal.png"
       ]
+    },
+    {
+      "id": "struct.haven.gateway",
+      "file": "structs/haven_gateway.glb",
+      "tris": 6036,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Haven Port pressure arch and arrivals signage",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.beacon",
+      "file": "structs/haven_beacon.glb",
+      "tris": 5400,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Four-spoke amber navigation halo",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.market",
+      "file": "structs/haven_market.glb",
+      "tris": 24756,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Market pavilion with tensioned saffron cloth, hanging lights and produce",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.foundry",
+      "file": "structs/haven_foundry.glb",
+      "tris": 12732,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Foundry workshop with an active kiln and traveling hoist",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.hab",
+      "file": "structs/haven_hab.glb",
+      "tris": 9348,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Service block with louvered rooftop plant",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.apron",
+      "file": "structs/haven_apron.glb",
+      "tris": 14712,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Modular curved port apron with guide stripes",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.pad",
+      "file": "structs/haven_pad.glb",
+      "tris": 1664,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Landing ring with sixteen inset marker lights",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.cart",
+      "file": "structs/haven_cart.glb",
+      "tris": 1576,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Port freight trolley",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.wall",
+      "file": "structs/haven_wall.glb",
+      "tris": 1672,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Segmented perimeter blast shield",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.post",
+      "file": "structs/haven_post.glb",
+      "tris": 308,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Perimeter signal bollard",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.watch",
+      "file": "structs/haven_watch.glb",
+      "tris": 4284,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Perimeter lookout with wraparound catwalk",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.haven.cargo",
+      "file": "structs/haven_cargo.glb",
+      "tris": 564,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Strapped dock freight",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

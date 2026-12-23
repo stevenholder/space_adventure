@@ -960,6 +960,7 @@ namespace SpaceAdventure.Game
             _deliverView = new DeliverView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _hotbar = new Hotbar();
             _hotbar.Load();
+            _chestView.OpenLocker = () => { if (_locker == null) ToggleLocker(false); };
             _hotbarView = new HotbarView(_ui.Root, _hotbar, _character, _icons);
             _chatView = new ChatView(_ui.Root, SendChat) { Closed = () => _chat.Open = false };
             _bagsView = new BackpackView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b), _interact, _skills);
@@ -1133,7 +1134,7 @@ namespace SpaceAdventure.Game
             // old "Esc frees the cursor" latch is gone.
             if (_input.Pressed(Key.Escape))
             {
-                if (_locker?.Inspecting == true) _locker.Show(false);
+                if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
                 else if (ModalOpen || _map.Open) CloseAllPanels();
                 else _gameMenu.Show(true);
             }
@@ -1250,7 +1251,7 @@ namespace SpaceAdventure.Game
             else if (Clock.Now > _noticeUntil) _interact.Notice = "";
             // After the clear above, or the hint is wiped the frame it is set.
             if (_seat != 0 && Clock.Now > _noticeUntil) _interact.Notice = SeatKind == EntityType.Ship ? "F  ·  exit ship" : "F  ·  exit rover";
-            if (_locker?.Chest != null && !_chestView.Open) CloseLocker();
+            if (_locker?.Chest != null && !_chestView.Open || _locker?.Sell != null && !_interact.ShopOpen) CloseLocker();
             if (li.InteractPressed && _locker == null && !_map.Open && !(_bagsView.Open || _sheetView.Open)) OnInteract();
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
 
@@ -1713,6 +1714,9 @@ namespace SpaceAdventure.Game
                     Defs defs = Decode.Defs(frame.Reader);
                     _character.Defs = defs;
                     _views.Defs = defs;
+                    // The surface handshake sends terrain before planet definitions.
+                    if (defs.Planet?.Id == "haven" && _planet != null && !_planet.HasNode("TidalFlats"))
+                        LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed));
                     // The wallet and the worn set are only ever pushed in a
                     // reply, so ask once now: the credits and ammo boxes read
                     // "—" until the first shop or reload otherwise.
@@ -2023,7 +2027,7 @@ namespace SpaceAdventure.Game
                         if (_journalView.Open) _journalView.Rebuild();
                     }
                     if (r.Opcode == Op.Skills && r.Ok) _skills.OnSheet(r.Body);
-                    if (r.Opcode is Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.ChestPut or Op.ChestTake)
+                    if (r.Opcode is Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
                         _locker?.Refresh();
                     if (_skillsView.Open) _skillsView.Rebuild();
                     if (_shopView.Open) _shopView.Rebuild();
@@ -2120,8 +2124,8 @@ namespace SpaceAdventure.Game
         {
             switch (name)
             {
-                case "bags": case "backpack": OpenPanel(_bagsView, _sheetView); break;
-                case "sheet": case "character": OpenPanel(_sheetView, _bagsView); break;
+                case "bags": case "backpack": ToggleLocker(false); break;
+                case "sheet": case "character": ToggleLocker(true); break;
                 case "map": _map.Toggle(); break;
                 case "journal": _journalView.Show(true); break;
                 case "party": _partyView.Show(true); break;
@@ -2130,7 +2134,8 @@ namespace SpaceAdventure.Game
                 case "menu": _gameMenu.Show(true); break;
                 case "bench": _benchView.Bench = 0; _benchView.Station = "bench"; _benchView.Show(true); break;
                 case "forge": _benchView.Bench = 0; _benchView.Station = "forge"; _benchView.Show(true); break;
-                case "craft": _bagsView.ShowCraft(true); OpenPanel(_bagsView, _sheetView); _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}")); break;
+                case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
+                case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
                 case "settings": _settingsView.Show(true); break;
                 case "controls": _controlsView.Show(true); break;
                 default: if (!OpenPhase30Panel(name) && !OpenPhase31Panel(name) && !OpenPhase32Panel(name)) OpenPhase33Panel(name); break; // Boot.Phase30.cs, Boot.Phase31.cs, Boot.Phase33.cs
@@ -2146,7 +2151,9 @@ namespace SpaceAdventure.Game
             _hudView.SetVitals(_hud.Health, 100);
             _hudView.SetDeath(_hud.Dead ? _hud.RespawnIn : -1);
             _hudView.SetAmmo(_character.Magazine, _character.Reserve,
-                _character.Magazine >= 0 && !string.IsNullOrEmpty(_character.Primary) && _character.Held == _character.Primary);
+                _character.Magazine >= 0 && !string.IsNullOrEmpty(_character.Primary) && _character.Held == _character.Primary,
+                string.IsNullOrEmpty(_character.Held) ? "Unarmed" : _character.Defs.ItemName(_character.Held),
+                _character.HeldWeapon?.Magazine ?? 0);
             _hudView.SetCredits(_character.Credits);
             _hudView.SetCarry(_character.Gear.Kg, _character.Gear.Cap, _character.Gear.Load);
             FirstStepsFrame(); // the 2026-12-20 playtest: the new player's pointer (Boot.Playtest.cs)
@@ -2208,6 +2215,7 @@ namespace SpaceAdventure.Game
             _scanPings.RemoveAll(p => Clock.Now > p.until);
             foreach (var (name, pos, _) in _scanPings)
                 markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
+            if (Flag("-uiNoMarkers")) markers.Clear();
             _hudView.SetMarkers(markers, Bearing.Cardinals(me.Pos, me.Facing));
 
             // The shop view mirrors Interaction's state: stock arriving opens
@@ -2236,7 +2244,7 @@ namespace SpaceAdventure.Game
             else if (_updateReady != "")
                 _hudView.SetBanner($"UPDATE {_updateReady} READY — restart the game to play it", false);
             else
-                _hudView.SetBanner(null, false);
+                _hudView.SetBanner(HavenHint() is { Length: > 0 } hint ? hint : null, false);
             _hudView.SetVersion(_updateReady != "" ? $"{BuildLabel} » v{_updateReady}" : BuildLabel);
 
             UpdateFlightReadout();
@@ -2363,6 +2371,17 @@ namespace SpaceAdventure.Game
         /// </summary>
         private string PoiName(Vector3 mast, bool scrap)
         {
+            if (_character.Defs?.Planet?.Id == "haven")
+            {
+                string name = "Haven";
+                float closest = float.MaxValue;
+                foreach (var (pos, label) in HavenSites())
+                {
+                    float distance = pos.DistanceSquaredTo(mast);
+                    if (distance < closest) { closest = distance; name = label; }
+                }
+                return name;
+            }
             const float near = 60f;
             foreach (EntityView v in _views.All)
             {
@@ -2374,6 +2393,22 @@ namespace SpaceAdventure.Game
             return scrap ? "Raider camp · DANGER" : "Range";
         }
 
+        private IEnumerable<(Vector3, string)> HavenSites()
+        {
+            foreach (var site in _character.Defs.Security)
+            {
+                if (site.Dir is not { Length: 3 }) continue;
+                var axis = new Vec3(site.Dir[0], site.Dir[1], site.Dir[2]).Normalized();
+                string label = site.Zone switch
+                {
+                    "relay" => "Haven Port", "compact" => "Breakwater Compact",
+                    "league" => "Kiln League", "assembly" => "Canopy Assembly",
+                    "camp" => "Abandoned camp", "outpost" => "Old scrapyard", _ => site.Zone
+                };
+                yield return (Frame.ToGodot(axis * _terrain.SampleRadius(axis)), label);
+            }
+        }
+
         /// <summary>
         /// Everything on the map: the live entities, plus the spawn point. The
         /// map is heading-up with no compass rose, so one landmark that never
@@ -2382,6 +2417,12 @@ namespace SpaceAdventure.Game
         private IEnumerable<MapMarker> MapMarkers()
         {
             foreach (MapMarker m in _views.Markers()) yield return m;
+            if (_character.Defs?.Planet?.Id == "haven")
+            {
+                foreach (var (point, label) in HavenSites())
+                    yield return new MapMarker(point, EntityType.Target, label, "poi");
+                yield break;
+            }
             Vec3 dir = Step.SpawnDir.Normalized();
             yield return new MapMarker(Frame.ToGodot(dir * _terrain.SampleRadius(dir)), EntityType.Ship, "Spawn", "spawn");
             // The POIs by their masts, named: a map is for finding places.
@@ -2906,6 +2947,7 @@ namespace SpaceAdventure.Game
         private void CloseLocker()
         {
             if (_locker == null) return;
+            _hotbarView.Dock(null);
             _locker.Root.Hide();
             _locker.Root.QueueFree();
             _locker.Chest?.Show(false);
@@ -2916,18 +2958,13 @@ namespace SpaceAdventure.Game
         {
             if (_locker != null)
             {
-                if (_locker.Inspecting == inspect) CloseLocker();
+                if (!_locker.InSection && _locker.Inspecting == inspect) CloseLocker();
                 else _locker.Show(inspect);
                 return;
             }
-            // Trading, crafting and other paired panels retain their side-by-side controls.
-            if (ModalOpen && !_chestView.Open)
-            {
-                if (inspect) OpenPanel(_sheetView, _bagsView);
-                else OpenPanel(_bagsView, _sheetView);
-                return;
-            }
             _locker = new EquipmentLocker(_ui.Root,_character,_icons,_assets) {
+                Hotbar = _hotbarView,
+                PilotName = () => CharacterView.SheetName(_views.LabelOf(_net.EntityId),_character.Name),
                 Chest = _chestView.Open ? _chestView : null,
                 Close = CloseLocker,
                 Equip = (st,slot) => _net.Send(_character.EquipCmd(NextCmdSeq(),slot,st)),
@@ -2938,8 +2975,18 @@ namespace SpaceAdventure.Game
                     if (def?.Kind == "structure") _net.Send(StructureRules.PlaceCmd(NextCmdSeq(),st.item));
                     else if (def?.Consumable != null) _net.Send(Character.UseCmd(NextCmdSeq(),st.item));
                 },
-                Stats = () => { CloseLocker(); OpenPanel(_sheetView,_bagsView); },
-                Craft = () => { CloseLocker(); OpenUiPanel("craft"); }
+                Sell = _interact.ShopOpen ? st => {
+                    if (_character.Defs.SellPrice(st.item)<=0) { _interact.Notice="no one buys that"; return; }
+                    _net.Send(_interact.SellCmd(NextCmdSeq(),st,Godot.Input.IsKeyPressed(Key.Shift)?st.qty:1));
+                } : null,
+                Stats = () => {
+                    _locker.ShowSection("Character stats",body=>_sheetView.FillStats(body,true));
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                },
+                Craft = () => {
+                    _locker.ShowSection("Craft by hand",body=>_bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh()));
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                }
             };
             _locker.Show(inspect);
             _net.Send(Character.RefreshCmd(NextCmdSeq()));

@@ -1,0 +1,91 @@
+{
+  "id": "compact",
+  "origin_dir": [0, 0.80209576, 0.59719544],
+  "security": "safe",
+  "safe_radius": 25,
+  "flatten_radius": 18,
+  "flatten_falloff": 10,
+  "layout": {
+    "faction": "colony",
+    "pieces": [
+      {
+        "kind": "hab",
+        "pos": [-8, 0, 3],
+        "yaw": 0
+      },
+      {
+        "kind": "tower",
+        "pos": [9, 0, 5],
+        "yaw": 0
+      },
+      {
+        "kind": "hab",
+        "pos": [0, 0, 12],
+        "yaw": 0
+      }
+    ]
+  },
+  "entities": [
+    {
+      "type": "npc",
+      "def": "npc.bank",
+      "pos": [-4, 0, -2],
+      "yaw": 180
+    },
+    {
+      "type": "npc",
+      "def": "npc.dispatcher",
+      "pos": [4, 0, -2],
+      "yaw": 180
+    },
+    {
+      "type": "node",
+      "def": "node.ice",
+      "pos": [-11, 0, -6],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.ice",
+      "pos": [12, 0, -6],
+      "yaw": 0
+    }
+  ],
+  "props": [
+    {
+      "asset": "haven.compact",
+      "pos": [0, 0, -10],
+      "yaw": 180
+    },
+    {
+      "asset": "prop.dish",
+      "pos": [-7, 0, -4],
+      "yaw": 0
+    },
+    {
+      "asset": "prop.generator",
+      "pos": [7, 0, -4],
+      "yaw": 0
+    },
+    {
+      "asset": "haven.trail.compact",
+      "pos": [2, 0, -78.09],
+      "yaw": 180
+    },
+    {
+      "asset": "haven.trail.compact",
+      "pos": [2, 0, -54.19],
+      "yaw": 180
+    },
+    {
+      "asset": "haven.trail.compact",
+      "pos": [2, 0, -32.49],
+      "yaw": 180
+    },
+    {
+      "asset": "haven.trail.compact",
+      "pos": [2, 0, -18.09],
+      "yaw": 180
+    }
+  ]
+}

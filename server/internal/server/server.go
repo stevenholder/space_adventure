@@ -97,7 +97,8 @@ type Server struct {
 	worldEnts []*sim.Ent
 	// npcAI is the per-tick AI runner state for the combat NPCs, parallel to
 	// the subset of worldEnts that are combat NPCs. Shop NPCs have no entry.
-	npcAI []*npcAI
+	npcAI     []*npcAI
+	residents []resident
 	// npcProt caches each archetype's armor (gear.go protectEnt). Under mu.
 	npcProt map[string]*sim.Protection
 	// cargo is every vehicle hold by owner|item (gear.go, Phase 30). Under mu.
@@ -260,6 +261,20 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 		return nil, fmt.Errorf("load defs: %w", err)
 	}
 
+	return newWorld(t, seed, reg)
+}
+
+// NewHaven provides an isolated multiplayer starter world. The planet
+// definition owns the seed so the same database always gets the same terrain.
+func NewHaven() (*Server, error) {
+	reg, err := defs.LoadHaven()
+	if err != nil {
+		return nil, err
+	}
+	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg)
+}
+
+func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry) (*Server, error) {
 	// Zone iteration order must be deterministic (world entity ids are
 	// assigned in this order), and map range order is not — sort zone ids.
 	zoneIDs := make([]string, 0, len(reg.Zones))
@@ -276,6 +291,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 
 	world := sim.NewWorld()
 	var worldEnts []*sim.Ent
+	var residents []resident
 	var allColliders []protocol.Collider
 	var allProps []protocol.Prop
 	// World entity ids are drawn from a separate range above where player
@@ -339,6 +355,13 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 			}
 			if kind == sim.EntityKind(protocol.EntityTypeNode) {
 				ent.Health = reg.Nodes[p.Def].Yields
+			}
+			if len(p.Route) > 0 {
+				arch := reg.NPCs[p.Def]
+				if p.Type != "npc" || arch.Kind != "resident" || arch.MoveSpeed != 0 || arch.MaxHealth != 0 {
+					return nil, fmt.Errorf("invalid civilian route for %s", p.Def)
+				}
+				residents = append(residents, newResident(ent, p.Route, p.Jobs))
 			}
 			world.Add(ent)
 			worldEnts = append(worldEnts, ent)
@@ -412,6 +435,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 		history:   sim.NewHistory(sim.HistoryTicks),
 		rng:       rand.New(rand.NewSource(int64(seed))),
 		colliders: allColliders,
+		residents: residents,
 		worldID:   worldID,
 	}
 	for _, e := range worldEnts {
@@ -521,6 +545,9 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 // Registry exposes the content registry for the account site's player
 // minting (Phase 7) — read-only after New.
 func (s *Server) Registry() *defs.Registry { return s.reg }
+
+// StartPosition is the public fallback for newly minted characters.
+func (s *Server) StartPosition() [3]float64 { return [3]float64(sim.SpawnState(s.terrain).Pos) }
 
 // OnlineCount is the landing page's live-connection statistic (Phase 7).
 func (s *Server) OnlineCount() int {
@@ -685,6 +712,7 @@ func (s *Server) tick() {
 		s.list = append(s.list, c)
 	}
 	s.stepNPCs(tick)
+	s.stepResidents()
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
 	s.sweepBags(tick)

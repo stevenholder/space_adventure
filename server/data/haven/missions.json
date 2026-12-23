@@ -1,0 +1,45 @@
+{
+  "missions": [
+    {
+      "id": "mission.first_scrap",
+      "type": "fetch",
+      "name": "First Scrap",
+      "text": "Bring ten scrap from the west wreck yard to any board. Turn in before spending the scrap.",
+      "item": "mat.scrap",
+      "count": 10,
+      "reward": 180,
+      "board": true,
+      "starter": true
+    },
+    {
+      "id": "mission.cull.wild",
+      "type": "kill",
+      "name": "Pest Control",
+      "text": "Accept first. Check your pistol and cells. Hunt Green Blobs east of the mine, 80 m from the mast. The fourth pays automatically.",
+      "archetype": "mob.blob.green_blob",
+      "count": 4,
+      "reward": 200,
+      "board": true,
+      "starter": true
+    },
+    {
+      "id": "mission.scout.outpost",
+      "type": "scout",
+      "name": "Lost freight",
+      "text": "Scout the old scrapyard northwest of Haven Port.",
+      "poi": "outpost",
+      "reward": 75,
+      "board": true,
+      "starter": true
+    },
+    {
+      "id": "mission.scout.camp",
+      "type": "scout",
+      "name": "Silent relay",
+      "text": "Locate the abandoned camp northeast of Haven Port.",
+      "poi": "camp",
+      "reward": 75,
+      "board": true
+    }
+  ]
+}

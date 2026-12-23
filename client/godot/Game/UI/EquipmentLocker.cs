@@ -16,6 +16,17 @@ public sealed class EquipmentLocker
     public ItemSlot PistolSlot { get; private set; }
     public System.Action Close, Craft, Stats;
     public Action<ItemStack> Drop;
+    public Action<ItemStack> Sell;
+    private Action<VBoxContainer> section;
+    private string sectionName;
+    public bool InSection => section != null;
+    public void ShowSection(string title, Action<VBoxContainer> render)
+    {
+        Inspecting=false;
+        section=render;
+        sectionName=title;
+        Refresh();
+    }
     public Action<ItemStack,string> Equip;
     public Action<string> Remove;
     public Action<ItemStack> Use;
@@ -35,7 +46,9 @@ public sealed class EquipmentLocker
     private const string Gold = "ffb336", Mint = "85edd6", Ivory = "fff4df", Dust = "d2bfa8";
     private static readonly string[] Slots = { "head","chest","hands","feet","back","legs","accessory1","accessory2","tool","gadget","mod","primary","melee" };
     private bool Training => Recipe != null;
-    private string Pilot => string.IsNullOrEmpty(ch.Name) ? "Colonist" : ch.Name;
+    public HotbarView Hotbar;
+    public Func<string> PilotName;
+    private string Pilot => PilotName?.Invoke() ?? (string.IsNullOrEmpty(ch.Name) ? "Colonist" : ch.Name);
     private string Kit => $"KIT    {Slots.Count(s => ch.Worn(s) != "")} / {Slots.Length}";
     private const string Settings = "user://locker.cfg";
 
@@ -135,12 +148,14 @@ void fragment(){
 
     public void Show(bool inspect)
     {
+        section=null;
         Inspecting = inspect;
         Refresh();
     }
 
     public void Refresh()
     {
+        Hotbar?.Dock(null);
         if (Root.GetChildCount() > 1) { var old = Root.GetChild(1); Root.RemoveChild(old); old.QueueFree(); }
         EquipButton = null;
         focus = PistolSlot = null;
@@ -166,7 +181,22 @@ void fragment(){
         Button(top,"Close   ×",Close);
         var main = Add(body,Styles.Row(16),true);
         var bag = GradeRules.BagShown(ch);
-        if (Inspecting) Inspect(main,bag);
+        if (section != null)
+        {
+            Backpack(main,bag);
+            var card=Panel(main,18,true);
+            var header=Heading(card,sectionName);
+            Button(header,"Back to gear",()=>Show(false));
+            var scroll=Add(card,new ScrollContainer(),true);
+            var content=Add(scroll,Styles.Column(8),true);
+            section(content);
+            foreach (var label in AssetRegistry.Descendants<Label>(content))
+            {
+                label.RemoveThemeFontOverride("font");
+                label.AddThemeFontSizeOverride("font_size",Math.Max(18,label.GetThemeFontSize("font_size")));
+            }
+        }
+        else if (Inspecting) Inspect(main,bag);
         else
         {
             if (!hidden) CharacterPanel(main);
@@ -181,6 +211,7 @@ void fragment(){
         var foot = Add(Panel(body,13,false,"191615f7"),Styles.Row(28));
         Text(foot,$"  [ {Binds.Name(Binds.Of("bags"))} ]   Backpack      [ {Binds.Name(Binds.Of("sheet"))} ]   Inspect",18);
         Text(foot,Inspecting && Training ? Goal : Training ? PistolSlot == null ? "Select an item to see its details" : "Right-click the pistol or drag it to Primary" :
+            Sell != null ? "Right-click to sell one    /    Shift + right-click to sell stack" :
             "Drag to equip    /    Right-click for quick action    /    Ctrl + right-click to drop",18,Dust,true);
         Text(foot,Inspecting ? "[ Esc ]   Back  " : "[ Esc ]   Close  ",18);
     }
@@ -309,6 +340,7 @@ void fragment(){
         if (location == "storage") Chest.Move(false,st);
         else if (location != "") Remove?.Invoke(location);
         else if (Chest != null) Chest.Move(true,st);
+        else if (Sell != null) Sell(st);
         else if (Target(st) != "") Equip(st,Target(st));
         else Use?.Invoke(st);
     }
@@ -336,6 +368,7 @@ void fragment(){
         if (hidden) Button(actions,"Inspect outfit",() => Show(true));
         if (Craft != null) Button(actions,"Craft",Craft);
         if (Stats != null) Button(actions,"Stats",Stats);
+        if (Hotbar != null) Hotbar.Dock(Add(col,new CenterContainer()));
         if (Training)
         {
             var guide = Panel(col,15,false,"30261dd9","826342");
@@ -357,9 +390,10 @@ void fragment(){
 
     private void Storage(Node right)
     {
-        Heading(right,string.IsNullOrEmpty(Chest.Title) ? "Locker" : Chest.Title,Chest.Status ?? "");
+        Heading(right,string.IsNullOrEmpty(Chest.Title) ? (Chest.HoldCap > 0 ? "Cargo" : "Chest") : Chest.Title,Chest.Capacity);
+        if (!string.IsNullOrEmpty(Chest.Status)) Text(right,Chest.Status,18,Gold);
         var scroll = Add(right,new ScrollContainer(),true);
-        Grid(scroll,Chest.Stacks ?? new(),Chest.Slots,true);
+        Grid(scroll,Chest.Stacks ?? new(),Chest.TakeOnly ? Math.Max(5,Chest.Stacks?.Count ?? 0) : Chest.Slots,true);
     }
 
     private void Equipment(Node right)

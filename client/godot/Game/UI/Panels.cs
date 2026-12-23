@@ -180,6 +180,10 @@ namespace SpaceAdventure.Game.UI
             _root = root;
             _key = title.ToLowerInvariant().Replace(' ', '_');
             Box = Styles.Panel(Styles.SkewNone);
+            var surface=FrontierHud.Surface(false);
+            surface.ContentMarginLeft=surface.ContentMarginRight=14;
+            surface.ContentMarginTop=surface.ContentMarginBottom=11;
+            Box.AddThemeStyleboxOverride("panel",surface);
             Styles.PinAt(Box, left, top, width);
             Box.Visible = false;
             VBoxContainer stack = Styles.Body(Box);
@@ -197,7 +201,7 @@ namespace SpaceAdventure.Game.UI
             root.AddChild(Box);
         }
 
-        public bool Open => Box.Visible;
+        public virtual bool Open => Box.Visible;
 
         private readonly Label _title;
         /// <summary>Renames the header (one panel serving two stations).</summary>
@@ -209,6 +213,7 @@ namespace SpaceAdventure.Game.UI
             if (on)
             {
                 Rebuild();
+                Box.MoveToFront();
                 RestorePosition();
             }
         }
@@ -222,7 +227,7 @@ namespace SpaceAdventure.Game.UI
         public Vector2 HeaderCentre => Box.GlobalPosition + new Vector2(Box.Size.X * 0.5f, 18f);
 
         /// <summary>Clears and repopulates the body from current state.</summary>
-        public void Rebuild()
+        public virtual void Rebuild()
         {
             foreach (Node child in _body.GetChildren())
             {

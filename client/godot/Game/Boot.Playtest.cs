@@ -150,7 +150,7 @@ namespace SpaceAdventure.Game
                     state.MissionDone("mission.first_scrap") || state.Credits >= 150 || state.WearsArmor);
             }
             var stages = FirstStepsRules.Compute(state, k => Binds.Name(Binds.Of(k)));
-            bool hide = _orbitalDeployed || ModalOpen || _map.Open || _selfDowned || _hud.Dead || _seat != 0 || Flag("-uiNoFirstSteps");
+            bool hide = _orbitalDeployed || _character.Defs.Planet?.Id == "haven" || ModalOpen || _map.Open || _selfDowned || _hud.Dead || _seat != 0 || Flag("-uiNoFirstSteps");
             _firstSteps.Set(stages, hide, Binds.Name(Binds.Of("journal")));
             var p = _seat == 0 ? _predictor.State.Pos : Viewer.Pos;
             _danger.Set(DangerRules.At(_character.Defs, p.X, p.Y, p.Z), ModalOpen || _map.Open, Clock.Now);

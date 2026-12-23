@@ -4,6 +4,10 @@ Status: **v2 — frozen for Phase 2. Both ends implement exactly this set.**
 A change requires both ends updated in the same phase; the main thread
 coordinates the edit.
 
+Haven (#193) uses the existing planet ID `haven` in the definitions payload,
+security zone directions for named map sites, and the `haven.*` prop namespace
+for decorative signs, trail posts and gates. No new frame types or fields.
+
 > **Phase 4/5 sections are marked as such.** `board`, `disembark`,
 > `seat_result`, input mode `1` (pilot) and the entity row's
 > `parent_id`/`seat` fields are specified here in full but are **not built in
@@ -145,8 +149,11 @@ Constants:
   vehicle's grounded is, so the client renders the regime it will predict)
   (set on the tick a shot is resolved). Phase 31: `0x20` downed — a player
   (or a humanoid NPC) at 0 health that is NOT dead: it crawls and bleeds
-  (see "Soft death"); `dead` and `downed` are never set together. `0x40`–`0x80`
-  reserved, sent as 0.
+  (see "Soft death"); `dead` and `downed` are never set together. The two high bits encode one activity for Haven residents.
+  `0x00` is ordinary walking or waiting, `0x40` is a task at a station,
+  `0x80` is carrying goods and `0xc0` is an exchange (a delivery for
+  the porter, a conversation for the courier and runner). Other entities
+  send zero in these bits. The activities have no inventory effects.
 - `pitch_q`: the entity's view pitch quantised as
   `round(pitch / (π/2) · 127)`, clamped to `[−127, 127]` — about 0.7° of
   resolution. **Visual only.** Hit resolution never reads it; the server uses
