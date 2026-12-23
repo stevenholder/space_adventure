@@ -1,0 +1,189 @@
+# Private orbital training sessions
+
+Server and client integration for [#190](https://github.com/stevenholder/space_adventure/issues/190)
+on the station layout merged at `1181c5f`. Enable enrollment with `SA_ORBITAL_TRAINING=1` on a
+single test server with a persistent `DATABASE_URL` and matching client.
+Enrollment defaults off. Existing checkpoints remain authoritative when
+enrollment is turned off. The `-station` shortcut is still offline.
+
+## Running a local pair
+
+From `server/` on a development machine with Go 1.26, start an isolated server
+with a new scratch database. Use a fresh file each time. Keep both ports local.
+
+```sh
+SA_ORBITAL_TRAINING=1 DATABASE_URL="sqlite://$(mktemp -d)/world.db" \
+  go run ./cmd/server -listen 127.0.0.1:29190 -metrics=127.0.0.1:29191
+```
+
+From the repository root in another terminal, run:
+
+```sh
+dotnet build client/SpaceAdventure.Client.slnx
+node test/station-pair.mjs "$GODOT" 29190
+```
+
+Use Node 22.13+ and set `GODOT` to the Godot 4.7.2 .NET executable.
+The script registers two disposable accounts, creates two characters,
+runs both headless clients concurrently and reconnects them. Use a test
+database only. The accounts stay in that database until it is discarded.
+`-stationSessionCheck` drives the capsule on loopback only.
+
+For a manual test use normal character creation on that server. Walk with
+WASD. E gathers at the motor, crafts at the bench, equips the pistol or
+collects cells at the firing line. R reloads. Aim with the mouse and click
+to fire. F5 cancels work and recovers the kit. F10 leaves the station.
+Use E and Enter at the skip gate to bypass training. Use `-stationReplay`
+when connecting with an established character for a disposable replay.
+
+This increment ends at the dock. #194 owns the live transfer and starter
+grant. #189 still needs the full inventory, crafting and weapon interfaces.
+Movement checks cover travel speed and deck partitions. Godot handles
+furniture collisions. Server aim checks use the stationary target faces.
+No hostile entities, player damage or death events are enabled in the room.
+
+## Player experience
+
+Two colonists can reach the same suspended motor at the same moment. Each
+gets a complete kit. If one disconnects four seconds into fabrication, that
+player comes back at the bench with the four parts returned and can try again.
+If the craft already committed, the player returns with the same pistol.
+The other colonist's session never changes.
+
+Use a two-second station salvage action and the shared crafting simulation. Read the ingredients from `recipe.weapon.sidearm` in
+[recipes.json](../server/data/recipes.json). Today that is one receiver,
+one barrel, one grip frame and one magazine body. The level-one engineering
+recipe takes eight seconds before speed modifiers. Supply finished components
+from this private wreck only. Keep the public wreck drops, skill curves and
+recipe unchanged. The five-minute target in #189 still needs human timing.
+
+## Who joins which world
+
+1. When onboarding is enabled, insert the first checkpoint in the **same
+   transaction** as creation of a new account character. If either write
+   fails, roll back both. Never infer eligibility from playtime, credits,
+   inventory or objective text. Existing characters without a checkpoint
+   stay on their planet. Leave development guests on their existing path.
+2. In [Server.join](../server/internal/server/server.go), validate version
+   and ownership first. Resolve the selected character's route before
+   `clearSpawn`, `joinIdentity`, world frames or insertion into `s.clients`.
+   A failed read must be retryable. Only a successful lookup can establish
+   that the row is absent. Recheck deletion before publishing the session.
+3. Give the character one private room within the authoritative server.
+   Share immutable station geometry and definitions. Allocate private
+   inventory, a target mask and server-timed action channels. Reject a
+   second active connection for the character across all modes. A second
+   character on the account has a different checkpoint.
+4. Close the room on disconnect or after 15 minutes without player input.
+   Stop callbacks, release the connection and discard the in-memory world.
+   Heartbeats do not extend idle time. Preserve the checkpoint. A process
+   crash needs no shutdown save. On reconnect, claim a new revision before
+   starting any actions. Limit one host to 128 rooms and refuse admission
+   at capacity. Never fall through to the colony.
+5. A qualified or explicitly skipped character returns at the dock until
+   #194 commits deployment. The deployment transaction consumes eligibility
+   and marks the route deployed together with the one-time grant. Failed
+   deployment leaves the dock checkpoint intact. Subsequent joins go to the
+   planet. Never use cinematic completion as a deployment signal.
+
+## Isolation boundary
+
+Keep the station connection out of public snapshots, presence, chat, parties,
+trades, PvP, shared drops and resource updates **in both directions**.
+Dispatch by the authenticated connection's room. Ignore any client claim to
+another room, checkpoint or target result. Resolve entity IDs locally and
+reject unsupported operations before invoking any public handler.
+
+Allow movement, station interaction, bag inspection, the designated bench
+recipe, equip/draw, firing at the three local targets, reload, recovery and
+the explicit skip and departure flows. Reuse the normal range checks,
+channels, item definitions, input bindings and combat simulation on private
+state. No world pickup, public storage, market, salvage of the issued weapon,
+mission payouts or shared XP. The bench takes one unit at a time. Never pass
+a station identity to the public [player save](../server/internal/store/player.go),
+which can overwrite inventory, equipment, credits, skills and position.
+
+## Durable record and transitions
+
+Migration 011 adds one training row per enrolled character. The account and
+character delete transactions explicitly remove dependent rows. Never log
+the credential. The record holds a monotonic revision, step, station bag,
+reserved input stacks, equipped flag, three-bit target mask and reload flag.
+Keep the original UID, quality, maker, grade and durability where applicable.
+Equipping references the same weapon. It never copies the item.
+
+Every state change reads a committed revision, validates a candidate and
+writes the entire replacement **only if the revision still matches**.
+Increment on successful writes and on room acquisition. Bind delayed actions
+to the room generation and craft revision. On conflict discard stale work.
+On failure do not acknowledge success or publish the candidate. Reload the
+durable state before retrying an uncertain commit. Serialize room mutations
+outside the public tick lock. Use a single owning host per character for the
+first release. Multiple simultaneous hosts require a fenced ownership lease
+before enabling this route across replicas.
+
+| Saved step | Committed facts | Resume location and next action |
+| --- | --- | --- |
+| Salvage | Motor available, empty station bag | Arrivals facing the planet. Reclaim the motor. |
+| Bench | Complete recipe inputs, motor spent | Fabrication. Select Pocket Pulser. |
+| Crafting | Exact inputs moved to escrow, no output | Atomically restore escrow once and return to Bench. |
+| Equip | Escrow consumed and one unique pistol in the bag | Fabrication. Equip and draw the saved pistol. |
+| Range | Equipped pistol, target mask and reload progress | Behind the barrier. Refill and complete outstanding actions. |
+| Qualified | Three distinct targets and a completed reload, pistol retained | Dock. Board for the colony. |
+| Skipped | Explicit confirmation recorded, private items discarded | Dock. Preview the equivalent kit from #194. |
+| Deployed | Live handoff committed by #194 | Colony. Never grant again. |
+
+Use the same reservation and refund behavior as
+[craft.go](../server/internal/server/craft.go). A completed unit consumes
+escrow and creates the pistol in one write. A cancelled unit returns the
+exact reserved stacks. Discard incomplete gathering or reload timers.
+A duplicate finish, stale refund or late disconnect cannot pay twice.
+
+F5 cancels work, clears practice rounds and rebuilds a missing component
+kit at the bench. After crafting, the room has no action that can remove
+the weapon. Equipping references the sole bag instance. Recovery preserves
+its UID and hit progress. If damage is added later, death must use this
+same recovery path before respawn.
+
+## Range and replay
+
+For #189, start with an empty training magazine. A refill tops up to two
+magazines **including loaded rounds** (currently 24 cells). Only a completed
+reload moving at least one round counts. Count each distinct server-confirmed
+target once. Save qualification with the last requirement, in either order.
+Discard practice ammo, including the loaded count, on leaving the range,
+death, disconnect, skip and qualification. Refill is free on return.
+No live ammunition is read or consumed.
+
+Offer replay only from a deployed or established character. Release their
+public seat first and save their live position through the normal path.
+Construct a disposable empty session without a durable training row update.
+Replay completion, cancellation, timeouts and crashes return to the original
+live state. There is no deployment or reward capability in this mode.
+
+## Verification
+
+Run `go test ./...` in `server/`. For PostgreSQL set `STATION_TEST_DATABASE_URL` to a fresh disposable database and run `go test -race ./internal/server -run TestStation -count=1 -v`. The test migrates and writes the database. Do not point it at an existing game database.
+
+Run `node --test test/station-checkpoint-model.mjs` with Node 22.13 or later.
+The [executable model](../test/station-checkpoint-model.mjs) reads the game
+recipe and magazine size. It uses a temporary SQLite file, two concurrent
+logical rooms, synthetic server outcomes and an injected failed write.
+The room revision stands in for a private item ID. This tests transitions
+and rollback, not the production server, client, SQL migrations or transport.
+
+Extended acceptance checklist for human review and later integrations
+
+- Seat two new characters and a public observer on one revision. Record
+  inventories, credits, XP, public resource counts and visible player lists.
+  Gather from the same motor concurrently. Attempt chat, trade, party join,
+  storage, a public target ID and a second login. Check both sides for leaks.
+- Disconnect A halfway through crafting. Let B finish. After cleanup, A has
+  one set of inputs, B one pistol. Restart immediately after A's output
+  commits but before its acknowledgement. Compare UIDs and bag contents.
+- Interrupt a reload, repeat one target, die, idle out and resume. Verify
+  the remaining prompt, zero exported rounds and the same weapon. Confirm
+  that skipping a scene changes none of these facts.
+- Test skip, qualification and reconnect at the dock with #194. Replay on
+  an established character, disconnect and compare the public snapshot and
+  checkpoint against the baseline. Record build, seed and any discrepancies.

@@ -54,6 +54,7 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0011` | `fire` | C→S | `u16 seq` \| `f32 dir[3]` |
 | `0x0012` | `colliders` | S→C | `u16 count` \| `collider × count` |
 | `0x0013` | `props` | S→C | `u16 count` \| `prop × count` |
+| `0x0014` | `station` | both | UTF-8 JSON through end of frame, private connections only (#190) |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
@@ -996,3 +997,37 @@ Phase 2 = `2`, Phase 29 = `3` (item instances: the `equipped` map and every
 inventory list carry instance objects, and `equipped`/`worn` events may
 carry a skin — an old client would misread all three). The server rejects a `hello` carrying a different version by
 closing the connection (code 1002).
+
+## Private station session (#190)
+
+After an authenticated hello, a character with a training checkpoint
+receives hello_ack (room-local entity 1, seed 0), then station instead of
+terrain, definitions, public spawns and snapshots. An established character
+can explicitly request a disposable replay with `/ws?replay=1`. A public
+connection cannot switch to station mode mid-session. One owned character
+may occupy only one seat per host. Require a matching client when enabling
+enrollment. Existing public frames keep their current encoding.
+
+Within a room only ping/pong and station frames are allowed. Type 0x0014
+is a little-endian u16 followed by a single JSON object. Request bodies
+are limited to 512 bytes. The server applies its normal command rate limit.
+
+- Send `{"Action":"move","X":8,"Z":6}` for a movement sample, in metres
+  in the #192 deck coordinate system. The server bounds distance by elapsed
+  time, caps saved movement at 2.5 m and checks bulkhead crossings.
+- Other Action values are gather, craft, equip, refill, reload, fire,
+  recover, skip and poll. Fire takes Aim, a unit vector [x,y,z] in Godot
+  coordinates. Only the server resolves hits. Skip represents the explicit
+  confirmation at the gate. No request carries a token, grant or milestone.
+- A server frame contains Step, Bag and Held (arrays of store stacks or
+  null), Equipped, Hits (three-bit mask), Reloaded, Loaded, Reserve,
+  Replay, Reset, X, Z, Busy and Notice. On Reset apply the server position.
+  Movement can succeed silently. During a channel send poll or movement
+  roughly every 180 ms. The first valid sample after the deadline settles
+  the action. A disconnected uncommitted craft returns its escrow on join.
+- Unsupported station actions return a refusal notice. A public command
+  frame on a private connection closes the connection. Rate-limited
+  requests can be silently dropped. A stale save ends the session so a
+  reconnect can load durable truth. No player token is included in a reply.
+
+See [private session lifecycle](ORBITAL-SESSIONS.md) for admission and replay.
