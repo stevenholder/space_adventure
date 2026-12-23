@@ -133,6 +133,7 @@ func TestStationBoard(t *testing.T) {
 }
 
 func TestStationGrantRollback(t *testing.T) {
+	singleHostOnly(t, "a SQLite trigger is the fault")
 	ctx := context.Background()
 	st := openTestStore(t)
 	p := store.Player{Token: "test", AccountID: "owner", Name: "Test"}

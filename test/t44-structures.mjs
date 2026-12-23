@@ -335,7 +335,7 @@ try {
   // ---- 1. build, start, accounts, join
   const bin = build()
   check('server builds', true, bin)
-  const port = await freePort(), dbUrl = `sqlite://${join(tmp, 't44.db')}`
+  const port = await freePort(), dbUrl = process.env.T44_DATABASE_URL || `sqlite://${join(tmp, 't44.db')}`
   const env1 = { DATABASE_URL: dbUrl, SA_START: START }
   servers.main = await startServer(bin, port, env1, 'server 1')
   check('server 1 up (store, accounts only)', true, `:${port}`)
@@ -505,7 +505,7 @@ try {
 
   // ---- 9. guest refusal
   const gport = await freePort()
-  servers.guest = await startServer(bin, gport, { DATABASE_URL: `sqlite://${join(tmp, 'guest.db')}`, SA_GUESTS: '1', SA_START: 'structure.bench=1' }, 'server 3')
+  servers.guest = await startServer(bin, gport, { DATABASE_URL: `sqlite://${join(tmp, 'guest.db')}`, SA_MESH: '', SA_GUESTS: '1', SA_START: 'structure.bench=1' }, 'server 3')
   const G = await joinGame(`ws://127.0.0.1:${gport}/ws`, 'guest44', '')
   const gb = await bag(G)
   check('the guest holds a workbench (SA_START)', count(gb, 'structure.bench') === 1, J(gb))

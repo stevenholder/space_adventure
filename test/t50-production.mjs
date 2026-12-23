@@ -604,7 +604,7 @@ try {
   const port4 = await freePort()
   const START4 = 'credits=3000,mat.ore.iron=5,mat.ore.iron@3=5,' +
     'comp.receiver=2,comp.barrel=2,comp.grip=2,comp.magazine=2,comp.receiver@5=1,comp.barrel@5=1,comp.grip@5=1,comp.magazine@5=1'
-  srv = await startServer(bin, port4, { DATABASE_URL: `sqlite://${join(tmp, 't50-guest.db')}`, SA_GUESTS: '1', SA_START: START4, SA_TIME_SCALE: String(TS) }, 'server 4')
+  srv = await startServer(bin, port4, { DATABASE_URL: `sqlite://${join(tmp, 't50-guest.db')}`, SA_MESH: '', SA_GUESTS: '1', SA_START: START4, SA_TIME_SCALE: String(TS) }, 'server 4')
   servers.push(srv)
   const G = await joinGame(`ws://127.0.0.1:${port4}/ws`, 'guest50', '')
   const qm4 = G.byDef('npc.quartermaster')[0]

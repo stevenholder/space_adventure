@@ -39,6 +39,9 @@ func (s *Server) writeMoveLocked(row *rowCopy, keys ...string) error {
 	if s.store == nil {
 		return nil
 	}
+	if s.mesh != nil {
+		return s.meshWrite(row, keys, nil)
+	}
 	var put []store.Structure
 	var del []string
 	seen := map[string]bool{"": true}

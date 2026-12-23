@@ -222,7 +222,7 @@ func TestPickUpPaysEveryQueuerTheirOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := row.Skills.XP["smithing"]; got != 5+2*xp {
+	if got := row.Skills.XP["smithing"]; !meshTests() && got != 5+2*xp { // a mesh pays the inbox; the restarts below collect it
 		t.Errorf("offline Ana's row holds %d smithing XP, want %d", got, 5+2*xp)
 	}
 	if row.Credits != 41 || row.Skills.XP["mining"] != 9 || !reflect.DeepEqual(row.Skills.Discovered, before.Skills.Discovered) ||
@@ -297,6 +297,7 @@ func TestPickUpWhileQueuerComesAndGoes(t *testing.T) {
 // The store refuses the delete: nobody is paid and the row keeps the debt,
 // so the machine a restart brings back still pays each queuer once.
 func TestPickUpStoreFailureKeepsTheDebt(t *testing.T) {
+	singleHostOnly(t, "a SQLite trigger is the fault")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -491,6 +492,7 @@ func TestPickUpAutosaveBeforeSweepKeepsAward(t *testing.T) {
 // Review R1: an autosave that took its copy before the pick-up and is still
 // on its way to the store must land before the payment, not over it.
 func TestPickUpWaitsForSaveInFlight(t *testing.T) {
+	singleHostOnly(t, "it takes SQLite's only connection")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
@@ -631,6 +633,7 @@ func TestPickUpPaysSessionOutsideTheWorld(t *testing.T) {
 // Review R3: a (re)connect that is reading its row as the pick-up lands. The
 // payment waits for it to be seated, so it cannot start from the unpaid row.
 func TestPickUpWaitsForJoinReadingItsRow(t *testing.T) {
+	singleHostOnly(t, "it takes SQLite's only connection")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -716,6 +719,7 @@ func TestPickUpOfMachineTheStoreMissed(t *testing.T) {
 // The pick-up is refused in words and the machine stays, since nothing durable
 // holds the debt; with the store well again, the same pick-up pays it.
 func TestPickUpRefusedWhileStoreCannotHoldTheDebt(t *testing.T) {
+	singleHostOnly(t, "a SQLite trigger is the fault")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -757,6 +761,7 @@ func TestPickUpRefusedWhileStoreCannotHoldTheDebt(t *testing.T) {
 // Review B2: by the time the machine leaves the world its row holds the whole
 // debt, so a crash before the payment brings it back with everything owed.
 func TestPickUpDebtIsDurableBeforeTheMachineGoes(t *testing.T) {
+	singleHostOnly(t, "a SQLite trigger is the fault")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -788,6 +793,7 @@ func TestPickUpDebtIsDurableBeforeTheMachineGoes(t *testing.T) {
 // Review B1: a queuer's command holds their sheet and waits to write a
 // structure while the settlement is at the store. Both must finish.
 func TestPickUpSettlesBesideAQueuersCommand(t *testing.T) {
+	singleHostOnly(t, "it takes SQLite's only connection")
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
 	w := newStillWorld(t, st)

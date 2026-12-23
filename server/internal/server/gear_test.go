@@ -254,7 +254,10 @@ func TestCargoHold(t *testing.T) {
 
 	// The hold survives a restart.
 	rows := waitRows(t, st, func(r []store.Structure) bool { return len(r) == 1 && sim.StacksKg(s.reg, r[0].Stacks) == 390 })
-	s2, _ := newStrictWorld(t, st, false)
+	s2, url2 := newStrictWorld(t, st, false)
+	if meshTests() {
+		joinToken(t, s2, url2, kade) // there the hold comes with its owner
+	}
 	s2.mu.Lock()
 	h := s2.cargo[cargoKey(kade, "vehicle.rover")]
 	s2.mu.Unlock()

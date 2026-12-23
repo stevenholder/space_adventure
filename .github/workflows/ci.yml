@@ -85,6 +85,11 @@ jobs:
       - run: go test -count=1 -p 1 ./internal/store/... ./internal/mesh/...
         env:
           TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
+      # The server's own tests again, each server as a mesh host (docs/SERVER-MESH.md).
+      - run: go test -count=1 ./internal/server/...
+        env:
+          SA_TEST_MESH: '1'
+          TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
 
   client:
     runs-on: ubuntu-latest

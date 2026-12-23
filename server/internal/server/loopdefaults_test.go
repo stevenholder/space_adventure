@@ -202,6 +202,7 @@ func TestHerdRespawnWaitsForClearPost(t *testing.T) {
 // a server restart still add up: 30 + 10 + 10 shots cost the rifle 1
 // durability (it used to be a per-connection counter, reset each join).
 func TestGunWearSurvivesReconnect(t *testing.T) {
+	singleHostOnly(t, "it brings its own stores")
 	t.Run("sqlite", func(t *testing.T) { gunWearAcrossSessions(t, openTestStore(t)) })
 	t.Run("postgres", func(t *testing.T) {
 		dsn := os.Getenv("TEST_DATABASE_URL")

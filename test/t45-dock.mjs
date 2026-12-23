@@ -365,7 +365,7 @@ try {
   // ---- 1. build, start, accounts, join, defs
   const bin = build()
   check('server builds', true, bin)
-  const port = await freePort(), dbUrl = `sqlite://${join(tmp, 't45.db')}`
+  const port = await freePort(), dbUrl = process.env.T45_DATABASE_URL || `sqlite://${join(tmp, 't45.db')}`
   const env1 = { DATABASE_URL: dbUrl, SA_START: START }
   servers.main = await startServer(bin, port, env1, 'server 1')
   check('server 1 up (store, accounts only)', true, `:${port}`)

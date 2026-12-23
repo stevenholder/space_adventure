@@ -32,6 +32,7 @@ func newStrictWorld(t *testing.T, st *store.Store, guests bool) (*Server, string
 		t.Fatal(err)
 	}
 	if st != nil {
+		startTestMesh(t, world, st)
 		if err := world.SetStore(st); err != nil {
 			t.Fatal(err)
 		}

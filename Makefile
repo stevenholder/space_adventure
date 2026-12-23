@@ -51,7 +51,7 @@ LOGDIR := deploy/.logs
 # always pin the context: kubectl's current-context may point elsewhere
 KUBECTL := kubectl --context kind-$(CLUSTER)
 
-.PHONY: up down check cluster images apply forward test-pg dashboards
+.PHONY: up down check cluster images apply forward test-pg harness-mesh dashboards
 
 # The Grafana dashboard, upserted from code (deploy/observability/dashboards.py).
 # Needs GRAFANA_TOKEN in the environment; same dashboard reads both clusters,
@@ -196,10 +196,23 @@ test-pg:
 		docker rm -f $(PG_TEST_CONTAINER) >/dev/null; \
 		exit 1; \
 	fi
-	@cd server && TEST_DATABASE_URL='$(PG_TEST_URL)' go test -count=1 -p 1 ./internal/store/... ./internal/mesh/...; \
+	@( cd server && export TEST_DATABASE_URL='$(PG_TEST_URL)' && \
+		go test -count=1 -p 1 ./internal/store/... ./internal/mesh/... && \
+		SA_TEST_MESH=1 go test -count=1 ./internal/server/... ); \
 	status=$$?; \
 	docker rm -f $(PG_TEST_CONTAINER) >/dev/null; \
 	exit $$status
+
+# The harness against mesh hosts (docs/SERVER-MESH.md): SA_MESH=1, a Postgres
+# database per test. The database container is removed afterwards.
+harness-mesh:
+	@docker rm -f sa-harness-pg >/dev/null 2>&1 || true
+	@docker run -d --rm --name sa-harness-pg -e POSTGRES_PASSWORD=test -e POSTGRES_USER=test \
+		-p 55433:5432 postgres:17-alpine -c max_connections=400 >/dev/null
+	@until docker exec sa-harness-pg pg_isready -h 127.0.0.1 -U test >/dev/null 2>&1; do sleep 1; done; \
+	SA_HARNESS_PG=postgres://test:test@localhost:55433 SA_HARNESS_PG_CONTAINER=sa-harness-pg \
+		node test/run-all.mjs --mesh $(ARGS); \
+	status=$$?; docker rm -f sa-harness-pg >/dev/null; exit $$status
 
 # ---- Godot client ----------------------------------------------------------
 # C44: the whole client compiles and its checks run with NO engine installed.

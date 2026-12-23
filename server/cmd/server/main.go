@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/web"
@@ -149,6 +150,10 @@ func runServer(args []string) error {
 	// progress was never saved. An unset DATABASE_URL is a deliberate
 	// choice (every session ephemeral); a set-but-broken one is a mistake.
 	var st *store.Store
+	meshOn := os.Getenv("SA_MESH") == "1"
+	if meshOn && os.Getenv("DATABASE_URL") == "" {
+		return errors.New("SA_MESH=1 needs DATABASE_URL")
+	}
 	if dsn != "" {
 		var err error
 		st, err = store.Open(dsn)
@@ -161,6 +166,24 @@ func runServer(args []string) error {
 		if err != nil {
 			st.Close()
 			return fmt.Errorf("migrating store: %w", err)
+		}
+		// SA_MESH=1: one host of several on this database, each with its own
+		// place (docs/SERVER-MESH.md). Development only, never in production.
+		if meshOn {
+			if err := world.StartMesh(context.Background(), server.MeshOptions{DSN: dsn, Place: os.Getenv("SA_MESH_PLACE"),
+				Addr: os.Getenv("SA_MESH_ADDR"), Build: buildID}); err != nil {
+				st.Close()
+				return err
+			}
+		} else if st.Dialect == "postgres" {
+			n, err := mesh.LiveHosts(context.Background(), st.DB)
+			if err == nil && n > 0 {
+				err = fmt.Errorf("%d mesh host(s) run on this database; a server without SA_MESH=1 would overwrite their saves", n)
+			}
+			if err != nil {
+				st.Close()
+				return err
+			}
 		}
 		if err := world.SetStore(st); err != nil {
 			st.Close()
@@ -227,11 +250,16 @@ func runServer(args []string) error {
 			SkipNewTraining: os.Getenv("SA_ORBITAL_TRAINING") == "0",
 			Store:           st,
 			NewPlayer: func(token, name string) store.Player {
-				return server.NewDefaultPlayer(reg, token, name, spawn)
+				p := server.NewDefaultPlayer(reg, token, name, spawn)
+				p.Planet = world.Place()
+				return p
 			},
 			Online: world.OnlineCount,
 			Kick:   world.Kick,
 			Retag:  world.Retag,
+		}
+		if meshOn {
+			site.Retag, site.EndSession = nil, world.EndSession
 		}
 		site.Mount(mux)
 		log.Printf("account site: enabled, orbital training for new characters: %t", !site.SkipNewTraining)
@@ -282,6 +310,7 @@ func runServer(args []string) error {
 	defer stopWorld()
 	go world.Run(runCtx)
 
+	world.MeshState("ready")
 	errCh := make(chan error, 2)
 	go func() {
 		log.Printf("listening on %s (seed %d, build %s)", *listen, *seed, buildID)
@@ -304,9 +333,14 @@ func runServer(args []string) error {
 			return nil
 		}
 		return err
+	case err := <-world.MeshLost():
+		stopWorld()
+		world.CloseAll()
+		return err
 	case <-ctx.Done():
 		stop() // a second signal ends the process at once
 		log.Printf("shutting down: %d player(s) online, notice %s", world.OnlineCount(), notice)
+		world.MeshState("draining")
 		world.WarnRestart(notice)
 		stopWorld()
 		// Close the WebSocket connections first: they are not "idle"

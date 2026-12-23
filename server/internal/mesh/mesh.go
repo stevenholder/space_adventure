@@ -37,9 +37,7 @@ import (
 const Contract = 1
 
 const (
-	leaseFor   = 15 * time.Second // how long a lease lasts
-	RenewEvery = 5 * time.Second  // how often the host renews it
-	stopAfter  = 10 * time.Second // without a renewal, the host stops itself
+	leaseFor   = 15 * time.Second // how long a lease lasts; see Live and RenewEvery for the rest
 	reserveFor = 10 * time.Second // how long a transfer stays reserved
 	txTimeout  = "3000"           // ms; a stuck transaction must not block its own takeover
 	keepDone   = time.Hour        // a finished transfer can still be asked about
@@ -91,6 +89,9 @@ func Open(dsn string) (*DB, error) {
 	db.SetConnMaxLifetime(30 * time.Minute)
 	return &DB{sql: db, lease: leaseFor}, nil
 }
+
+// SetLease shortens the leases of hosts registered from now on, for tests.
+func (d *DB) SetLease(l time.Duration) { d.lease = l }
 
 // Close closes the pool. Leases run out by themselves; see Host.Release.
 func (d *DB) Close() error { return d.sql.Close() }
@@ -173,13 +174,16 @@ func (h *Host) Renew(ctx context.Context) error {
 	return err
 }
 
+// RenewEvery is how often to call Renew: every 5 s.
+func (h *Host) RenewEvery() time.Duration { return h.db.lease / 3 }
+
 // Live is whether the host may go on simulating: it renewed its lease in the
 // last 10 s by its own clock. It spares players from playing on for nothing;
 // the protection is in the writes.
 func (h *Host) Live() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return time.Since(h.good) < h.db.lease*stopAfter/leaseFor
+	return time.Since(h.good) < h.db.lease/3*2
 }
 
 // TakePlace makes this host the one that simulates p, if nobody does or the
@@ -261,6 +265,13 @@ func (h *Host) Buildings(ctx context.Context, p Place) ([]store.Structure, error
 		return t.live(h.UID)
 	})
 	return out, err
+}
+
+// LiveHosts counts the hosts whose lease runs. A server without the mesh must
+// not start beside one: its saves prove no ownership.
+func LiveHosts(ctx context.Context, db *sql.DB) (n int, err error) {
+	err = db.QueryRowContext(ctx, `SELECT count(*) FROM mesh_host WHERE lease_until_ms > `+dbNow).Scan(&n)
+	return n, err
 }
 
 func newID() string {

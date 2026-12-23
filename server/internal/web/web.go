@@ -90,6 +90,10 @@ type Handler struct {
 	// and looks so its saves do not write the old ones back (server.Retag).
 	// Nil: no game server in-process.
 	Retag func(token, name, hair, skin, suit string)
+	// EndSession, on a mesh host instead of Retag, saves and disconnects a
+	// live session before its character is edited: the edit ends the host's
+	// ownership, and with it every later save (server.EndSession).
+	EndSession func(token string)
 
 	mu   sync.Mutex
 	rate map[string]*loginBucket
@@ -704,6 +708,9 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 			http.Error(w, "name taken", http.StatusConflict)
 			return
 		}
+	}
+	if h.EndSession != nil {
+		h.EndSession(row.Token)
 	}
 	if err := h.Store.EditCharacter(ctx, row.Token, name, hair, skin, suit); err != nil {
 		if errors.Is(err, store.ErrNameTaken) { // the index caught a racing edit

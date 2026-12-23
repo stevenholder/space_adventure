@@ -559,6 +559,53 @@ func TestSaveAndDeleteDoNotDeadlock(t *testing.T) {
 	}
 }
 
+// What a host does for characters it is playing: a write to the hold alone,
+// a payment by token, and finding out that one was edited meanwhile.
+func TestWhilePlaying(t *testing.T) {
+	w := newWorld(t)
+	h := w.host(haven)
+	kade, vex := w.take(h, "kade", haven), w.take(h, "vex", haven)
+	hold := kade.Storage[0]
+	hold.Stacks = append(hold.Stacks, store.Stack{Item: "mat.parts", Qty: 9})
+	w.ok(h.Save(ctx, Save{Place: haven, Characters: []CharacterSave{{Character: kade.Character, Storage: []store.Structure{hold}}},
+		Grants: []Grant{{ID: "g", Token: "tok-vex", JSON: "{}"}, {ID: "none", Token: "tok-gone", JSON: "{}"}}}))
+	if n := w.credits("kade"); n != 100 {
+		t.Fatalf("a storage write changed the row: %d credits", n)
+	}
+	both := []*Character{kade.Character, vex.Character}
+	lost, inbox, err := h.Check(ctx, both)
+	w.ok(err)
+	if len(lost) != 0 || len(inbox) != 1 || inbox[0].CharacterID != "vex" {
+		t.Fatalf("lost %v, inbox %+v", lost, inbox)
+	}
+	w.ok(w.st.EditCharacter(ctx, "tok-kade", "Kade2", "hair.none", "skin.01", "suit.slate"))
+	if lost, _, err = h.Check(ctx, both); err != nil || len(lost) != 1 || lost[0].ID != "kade" {
+		t.Fatalf("lost %v, %v; want kade", lost, err)
+	}
+	w.want(h.Save(ctx, Save{Place: haven, Characters: []CharacterSave{{Character: kade.Character, Storage: []store.Structure{hold}}}}), ErrNotOwner)
+	if n, err := LiveHosts(ctx, w.st.DB); err != nil || n != 1 {
+		t.Fatalf("%d live hosts, %v", n, err)
+	}
+	w.audit()
+}
+
+// A host stops itself 10 s after its last good renewal, 5 s before anybody
+// can take over.
+func TestLive(t *testing.T) {
+	h := &Host{db: &DB{lease: leaseFor}, good: time.Now()}
+	if h.RenewEvery() != 5*time.Second || !h.Live() {
+		t.Fatalf("a new host renews every %v, live %v", h.RenewEvery(), h.Live())
+	}
+	h.good = time.Now().Add(-9500 * time.Millisecond)
+	if !h.Live() {
+		t.Fatal("stopped too early")
+	}
+	h.good = time.Now().Add(-10 * time.Second)
+	if h.Live() {
+		t.Fatal("still running after 10 s without a renewal")
+	}
+}
+
 // A clean shutdown leaves nothing to wait for.
 func TestRelease(t *testing.T) {
 	w := newWorld(t)

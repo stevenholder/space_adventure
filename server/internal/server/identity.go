@@ -38,6 +38,7 @@ const storeTimeout = 5 * time.Second
 // lock the tick loop needs.
 type identity struct {
 	st    *store.Store // nil for an ephemeral session (Token == "")
+	mesh  *meshSession // nil without the mesh (mesh.go), and for an ephemeral session
 	token string
 	// session carries the join span (no deadline, no cancel) so autosaves
 	// land in the player's session trace instead of one root trace each.
@@ -76,12 +77,18 @@ type rowCopy struct {
 	id  *identity
 	p   store.Player
 	rev uint64
+	// collect names the grants p contains (mesh.go).
+	collect []string
 }
 
 // copyLocked copies the row for a store write. Under id.mu.
 func (id *identity) copyLocked() *rowCopy {
 	id.rev++
-	return &rowCopy{id: id, p: id.player.Clone(), rev: id.rev}
+	r := &rowCopy{id: id, p: id.player.Clone(), rev: id.rev}
+	if id.mesh != nil {
+		r.collect = id.mesh.collect // only ever appended to
+	}
+	return r
 }
 
 func (id *identity) copyRow() *rowCopy {
@@ -113,6 +120,21 @@ func loadPlayer(ctx context.Context, st *store.Store, token string) *store.Playe
 // so an empty one means no row is ever read or written for it
 // (docs/PROTOCOL.md).
 func joinIdentity(ctx context.Context, st *store.Store, reg *defs.Registry, token, name string, spawn [3]float64, loaded *store.Player) *identity {
+	id := newIdentity(ctx, st, reg, token, name, spawn, loaded)
+	id.start()
+	return id
+}
+
+// start begins the autosaves; there are none for an ephemeral session.
+func (id *identity) start() {
+	if id.st != nil {
+		id.wg.Add(1)
+		go id.autosave()
+	}
+}
+
+// newIdentity is joinIdentity before the first autosave is due.
+func newIdentity(ctx context.Context, st *store.Store, reg *defs.Registry, token, name string, spawn [3]float64, loaded *store.Player) *identity {
 	id := &identity{token: token, stop: make(chan struct{}),
 		session: trace.ContextWithSpanContext(context.Background(), trace.SpanContextFromContext(ctx))}
 	id.player = defaultPlayer(reg, token, name, spawn)
@@ -129,9 +151,6 @@ func joinIdentity(ctx context.Context, st *store.Store, reg *defs.Registry, toke
 			log.Printf("identity: migrating %s: %v", store.LogID(token), err)
 		}
 	}
-
-	id.wg.Add(1)
-	go id.autosave()
 	return id
 }
 
@@ -211,6 +230,13 @@ func (id *identity) save(parent context.Context) {
 		return
 	}
 	row := id.copyRow()
+	if id.mesh != nil {
+		s := id.mesh.srv
+		s.structWriteMu.Lock()
+		defer s.structWriteMu.Unlock()
+		s.meshWrite(row, nil, nil)
+		return
+	}
 	id.putMu.Lock()
 	for row.rev < id.written { // a move wrote a newer bag since the copy
 		id.putMu.Unlock()
@@ -249,6 +275,10 @@ func (id *identity) retag(name, hair, skin, suit string) {
 func (id *identity) Close(ctx context.Context) {
 	id.stopOnce.Do(func() { close(id.stop) })
 	id.wg.Wait()
+	if id.mesh != nil {
+		id.mesh.srv.meshRelease(id)
+		return
+	}
 	id.save(ctx)
 	id.putMu.Lock()
 	id.closed = true

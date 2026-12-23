@@ -425,6 +425,12 @@ func EncodePlayer(p *Player) (out PlayerJSON, err error) {
 	return PlayerJSON{string(inventory), string(equipped), string(missions), string(skills)}, nil
 }
 
+// CreatePlayer inserts p's row; one that already exists is an error and stays
+// as it is.
+func (s *Store) CreatePlayer(ctx context.Context, p *Player) error {
+	return putPlayer(ctx, s.DB, p, true)
+}
+
 // PutPlayer inserts or updates the row for p.Token, stamping UpdatedMs.
 //
 // One statement, ON CONFLICT DO UPDATE — supported by both engines

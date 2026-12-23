@@ -46,6 +46,9 @@ type Grant struct {
 	ID          string
 	CharacterID string // public id of who gets it
 	JSON        string
+	// Token names who gets it when the payer knows no public id: a machine's
+	// jobs carry their maker's token. Never set on a grant that was read.
+	Token string
 }
 
 // ownStorage matches the rows of one character's bank and holds.
@@ -175,7 +178,12 @@ func (t *tx) take(h *Host, token string, p Place) (*Taken, error) {
 			return nil, fmt.Errorf("character %s has an unreadable safe place: %w", c.ID, err)
 		}
 	}
-	rows, err := t.QueryContext(t.ctx, `SELECT id, character_id, grant_json FROM mesh_inbox WHERE character_id = $1 AND collected_ms IS NULL ORDER BY id`, c.ID)
+	out.Inbox, err = readInbox(t.ctx, t.Tx, []string{c.ID})
+	return out, err
+}
+
+func readInbox(ctx context.Context, q store.Queryer, ids []string) (out []Grant, err error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, character_id, grant_json FROM mesh_inbox WHERE character_id = ANY($1) AND collected_ms IS NULL ORDER BY id`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -185,14 +193,54 @@ func (t *tx) take(h *Host, token string, p Place) (*Taken, error) {
 		if err := rows.Scan(&g.ID, &g.CharacterID, &g.JSON); err != nil {
 			return nil, err
 		}
-		out.Inbox = append(out.Inbox, g)
+		out = append(out, g)
 	}
 	return out, rows.Err()
+}
+
+// Check looks after characters that are being played: which of them are not
+// h's any more (edited or deleted on the site), and what waits for the rest.
+// One that is released meanwhile counts as lost; the caller knows.
+func (h *Host) Check(ctx context.Context, chars []*Character) (lost []*Character, inbox []Grant, err error) {
+	if len(chars) == 0 {
+		return nil, nil, nil
+	}
+	ids := make([]string, len(chars))
+	for i, c := range chars {
+		ids[i] = c.ID
+	}
+	rows, err := h.db.sql.QueryContext(ctx, `SELECT character_id, owner_epoch FROM player WHERE character_id = ANY($1) AND owner_host = $2`, ids, h.UID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("mesh: checking characters: %w", err)
+	}
+	defer rows.Close()
+	epochs := map[string]int64{}
+	for rows.Next() {
+		var id string
+		var e int64
+		if err := rows.Scan(&id, &e); err != nil {
+			return nil, nil, fmt.Errorf("mesh: checking characters: %w", err)
+		}
+		epochs[id] = e
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("mesh: checking characters: %w", err)
+	}
+	for _, c := range chars {
+		if e, ok := epochs[c.ID]; !ok || e != c.Epoch {
+			lost = append(lost, c)
+		}
+	}
+	if inbox, err = readInbox(ctx, h.db.sql, ids); err != nil {
+		return nil, nil, fmt.Errorf("mesh: reading the inbox: %w", err)
+	}
+	return lost, inbox, nil
 }
 
 // CharacterSave is one character's part of a Save.
 type CharacterSave struct {
 	*Character
+	// Row is nil for a write to the character's storage only.
 	Row *store.Player
 	// Storage is its bank and holds as they are now: rows not named here are
 	// left alone.
@@ -261,8 +309,12 @@ func (h *Host) Save(ctx context.Context, s Save) error {
 		for _, g := range s.Grants {
 			// Repeating a grant is harmless, even after it was collected; one
 			// for a deleted character is dropped.
+			who, by := g.CharacterID, `character_id`
+			if g.Token != "" {
+				who, by = g.Token, `token`
+			}
 			if _, err := t.exec(`INSERT INTO mesh_inbox (id, character_id, grant_json)
-				SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM player WHERE character_id = $2) ON CONFLICT (id) DO NOTHING`, g.ID, g.CharacterID, g.JSON); err != nil {
+				SELECT $1, character_id, $3 FROM player WHERE `+by+` = $2 ON CONFLICT (id) DO NOTHING`, g.ID, who, g.JSON); err != nil {
 				return err
 			}
 		}
@@ -282,21 +334,24 @@ func (h *Host) Save(ctx context.Context, s Save) error {
 // saveRow is the fence's third statement with the row's own columns, and says
 // why it was refused. The name and looks are the site's to change, not ours.
 func (t *tx) saveRow(h *Host, c *CharacterSave) error {
-	doc, err := store.EncodePlayer(c.Row)
-	if err != nil {
-		return err
-	}
 	safe, err := safeJSON(c.Safe)
 	if err != nil {
 		return err
 	}
-	n, err := t.exec(`UPDATE player SET save_rev = $1, credits = $2, inventory = $3, equipped = $4, missions = $5, skills = $6,
-			pos_x = $7, pos_y = $8, pos_z = $9, updated_ms = $10, safe_place = COALESCE($11, safe_place),
-			arrival_id = CASE WHEN $12 OR $13 THEN NULL ELSE arrival_id END, owner_host = CASE WHEN $13 THEN NULL ELSE owner_host END
-		WHERE character_id = $14 AND owner_host = $15 AND owner_epoch = $16 AND planet = $17 AND instance = $18 AND save_rev < $1`,
-		c.Rev, c.Row.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
-		c.Row.Pos[0], c.Row.Pos[1], c.Row.Pos[2], time.Now().UnixMilli(), safe, c.Arrived, c.Release,
-		c.ID, h.UID, c.Epoch, c.Place.ID, c.Place.Instance)
+	set, args := "", []any{c.Rev, safe, c.Arrived, c.Release, c.ID, h.UID, c.Epoch, c.Place.ID, c.Place.Instance}
+	if c.Row != nil {
+		doc, err := store.EncodePlayer(c.Row)
+		if err != nil {
+			return err
+		}
+		set = `, credits = $10, inventory = $11, equipped = $12, missions = $13, skills = $14,
+			pos_x = $15, pos_y = $16, pos_z = $17, updated_ms = $18`
+		args = append(args, c.Row.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
+			c.Row.Pos[0], c.Row.Pos[1], c.Row.Pos[2], time.Now().UnixMilli())
+	}
+	n, err := t.exec(`UPDATE player SET save_rev = $1, safe_place = COALESCE($2, safe_place),
+			arrival_id = CASE WHEN $3 OR $4 THEN NULL ELSE arrival_id END, owner_host = CASE WHEN $4 THEN NULL ELSE owner_host END`+set+`
+		WHERE character_id = $5 AND owner_host = $6 AND owner_epoch = $7 AND planet = $8 AND instance = $9 AND save_rev < $1`, args...)
 	if err != nil {
 		return err
 	}

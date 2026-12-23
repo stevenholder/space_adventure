@@ -13,6 +13,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"log"
 	"math"
@@ -271,59 +272,21 @@ func (s *Server) newStructureEnt(item string, pos sim.Vec, st *structureState) *
 // before serving). A row naming an item that is no longer a structure is
 // skipped with a log line, not loaded as something else.
 func (s *Server) loadStructures(ctx context.Context) error {
-	rows, err := s.store.ListStructures(ctx)
+	rows, err := s.storedStructures(ctx)
 	if err != nil {
 		return err
 	}
 	var migrated []string
 	s.mu.Lock()
 	for _, r := range rows {
-		if strings.HasPrefix(r.ID, "bank:") { // Phase 31: a character's bank
-			if err := s.loadBankLocked(r); err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: bank %s: %w", store.LogKey(r.ID), err)
-			}
-			continue
+		changed, err := s.loadRowLocked(r)
+		if err != nil {
+			s.mu.Unlock()
+			return err
 		}
-		if it, ok := s.reg.Items[r.Item]; ok && it.Kind == "vehicle" && strings.HasPrefix(r.ID, "cargo:") {
-			if err := s.loadHoldLocked(r); err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: cargo %s: %w", store.LogKey(r.ID), err)
-			}
-			continue
+		if changed {
+			migrated = append(migrated, r.ID)
 		}
-		if it, ok := s.reg.Items[r.Item]; !ok || it.Kind != "structure" {
-			log.Printf("structures: skipping %s: %q is not a structure item", store.LogKey(r.ID), r.Item)
-			continue
-		}
-		st := &structureState{Key: r.ID, Owner: r.Owner, OwnerName: r.OwnerName,
-			Yaw: r.Yaw, PlacedMs: r.PlacedMs}
-		if s.reg.Items[r.Item].Station == "" {
-			// Phase 29: an older chest's stacks become instances on load.
-			chest := store.Player{Inventory: r.Stacks}
-			if err := sim.Normalize(&chest, s.reg); err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: migrating %s: %w", store.LogKey(r.ID), err)
-			}
-			if !slices.Equal(chest.Inventory, r.Stacks) {
-				migrated = append(migrated, r.ID)
-			}
-			st.Stacks = chest.Inventory
-		}
-		if s.reg.Items[r.Item].Machine != nil {
-			m, err := s.decodeMachine(r.Machine)
-			if err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: machine %s: %w", store.LogKey(r.ID), err)
-			}
-			st.Machine = m
-		}
-		e := s.newStructureEnt(r.Item, sim.Vec(r.Pos), st)
-		// Phase 24: a half-built site's row health is its percent.
-		if site := s.reg.Items[r.Item].Site; site != nil {
-			e.Health = sitePct(site, st.Stacks)
-		}
-		s.world.Add(e)
 	}
 	s.syncWorldEnts()
 	s.mu.Unlock()
@@ -336,6 +299,62 @@ func (s *Server) loadStructures(ctx context.Context) error {
 		s.persistStructure(key)
 	}
 	return nil
+}
+
+// storedStructures is what this server loads: every row, or on a mesh host its
+// place's buildings (a bank or hold comes with its character).
+func (s *Server) storedStructures(ctx context.Context) ([]store.Structure, error) {
+	if s.mesh != nil {
+		return s.mesh.host.Buildings(ctx, s.mesh.place)
+	}
+	return s.store.ListStructures(ctx)
+}
+
+// loadRowLocked puts one stored row into the world; true when an older
+// chest's stacks became instances. Under s.mu.
+func (s *Server) loadRowLocked(r store.Structure) (migrated bool, err error) {
+	if strings.HasPrefix(r.ID, "bank:") { // Phase 31: a character's bank
+		if err := s.loadBankLocked(r); err != nil {
+			return false, fmt.Errorf("structures: bank %s: %w", store.LogKey(r.ID), err)
+		}
+		return false, nil
+	}
+	it, ok := s.reg.Items[r.Item]
+	if ok && it.Kind == "vehicle" && strings.HasPrefix(r.ID, "cargo:") {
+		if err := s.loadHoldLocked(r); err != nil {
+			return false, fmt.Errorf("structures: cargo %s: %w", store.LogKey(r.ID), err)
+		}
+		return false, nil
+	}
+	if !ok || it.Kind != "structure" {
+		log.Printf("structures: skipping %s: %q is not a structure item", store.LogKey(r.ID), r.Item)
+		return false, nil
+	}
+	st := &structureState{Key: r.ID, Owner: r.Owner, OwnerName: r.OwnerName,
+		Yaw: r.Yaw, PlacedMs: r.PlacedMs}
+	if it.Station == "" {
+		// Phase 29: an older chest's stacks become instances on load.
+		chest := store.Player{Inventory: r.Stacks}
+		if err := sim.Normalize(&chest, s.reg); err != nil {
+			return false, fmt.Errorf("structures: migrating %s: %w", store.LogKey(r.ID), err)
+		}
+		migrated = !slices.Equal(chest.Inventory, r.Stacks)
+		st.Stacks = chest.Inventory
+	}
+	if it.Machine != nil {
+		m, err := s.decodeMachine(r.Machine)
+		if err != nil {
+			return false, fmt.Errorf("structures: machine %s: %w", store.LogKey(r.ID), err)
+		}
+		st.Machine = m
+	}
+	e := s.newStructureEnt(r.Item, sim.Vec(r.Pos), st)
+	// Phase 24: a half-built site's row health is its percent.
+	if it.Site != nil {
+		e.Health = sitePct(it.Site, st.Stacks)
+	}
+	s.world.Add(e)
+	return migrated, nil
 }
 
 // structureRowLocked is key's current store row; false once it left the
@@ -481,7 +500,7 @@ func (s *Server) placeLocked(c *client, item string, take func() error) (id uint
 		return 0, "", refusalReason(err)
 	}
 	st := &structureState{
-		Key:       fmt.Sprintf("s_%d_%08x", time.Now().UnixMilli(), s.rng.Uint32()),
+		Key:       "s_" + rand.Text(), // the world's seeded rng is shared by hosts (SERVER-MESH)
 		Owner:     tok,
 		OwnerName: c.entity.Name,
 		// Faces the placer: its forward points back at the body.
