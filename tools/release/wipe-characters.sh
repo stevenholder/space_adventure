@@ -15,7 +15,8 @@
 # Do not run it while a release is running.
 #
 # Deleted: player (bags, equipment, credits, skills, missions, looks),
-# structure (buildings, chests, machines, vehicle holds, banks), training.
+# structure (buildings, chests, machines, vehicle holds, banks), training,
+# parties, crossings and grants of the mesh (from migration 012 on).
 # Kept: account, web_session, item uid numbers (never reused).
 set -euo pipefail
 
@@ -97,6 +98,13 @@ BEGIN;
 DELETE FROM structure;
 DELETE FROM training;
 DELETE FROM player;
+DO $$ BEGIN
+  IF to_regclass('mesh_transfer') IS NOT NULL THEN
+    DELETE FROM mesh_party;
+    DELETE FROM mesh_inbox;
+    DELETE FROM mesh_transfer;
+  END IF;
+END $$;
 COMMIT;
 SQL
 after=$(counts)
