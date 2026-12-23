@@ -2610,6 +2610,9 @@ Decisions (user, 2026-12-19):
 | 35 | Planets | Planet as data, biome resource tables, procedural nodes, shard per planet, travel |
 | 36 | Space lanes | Lane shards, ship interiors as moving bases, ship combat, wrecks, stations, space mining |
 
+How the shards of Phases 35 and 36 own characters and hand them over:
+[SERVER-MESH.md](SERVER-MESH.md) (proposed).
+
 ## Starting worlds (user, 2026-12-19)
 
 Five planets at launch of Phase 35:
@@ -2858,7 +2861,7 @@ Named so nobody builds them speculatively, and so the trigger is explicit.
 
 | Thing | Build it when |
 |---|---|
-| Sharding, delta snapshots, multiple server processes | one process actually saturates — measure first |
+| Delta snapshots, more than one process for the same place | one process actually saturates — measured in `docs/SERVER-MESH.md` "Baseline". One process per place is Phase 35/36 work, contracts in the same document |
 | OAuth / password reset email | Phase 16 made accounts the only door; reset needs SMTP that does not exist |
 | More bodies and hair styles | colours landed in Phase 21; a new body is a third model, a style is one hair.py row — when the two models and six styles feel thin |
 | Managed/hosted Postgres, replicas, backups | deploying somewhere real — the DSN is already the only thing that changes |
