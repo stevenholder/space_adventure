@@ -9,6 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 import human
+import colonist_portrait
 
 ART = Path(human.ART)
 OUT = ART / 'build'
@@ -151,7 +152,7 @@ def load(relative):
     return [o for o in scene.objects if o not in before]
 
 
-def shade(mat, tint, neck=None):
+def shade(mat, tint, neck):
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
     base = nodes['Principled BSDF'].inputs['Base Color']
     mix = nodes.new('ShaderNodeMixRGB')
@@ -159,9 +160,6 @@ def shade(mat, tint, neck=None):
     mix.inputs[0].default_value = 1
     mix.inputs[2].default_value = (*tint, 1)
     link(base.links[0].from_socket, mix.inputs[1])
-    if neck is None:
-        link(mix.outputs[0], base)
-        return
     coord = nodes.new('ShaderNodeTexCoord')
     split = nodes.new('ShaderNodeSeparateXYZ')
     fade = nodes.new('ShaderNodeMapRange')
@@ -176,86 +174,7 @@ def shade(mat, tint, neck=None):
     link(blend.outputs[0], base)
 
 
-def locks(rig, female):
-    """Tapered swept locks over the existing hair cap, in head rest space."""
-    from random import Random
-    from math import sin, cos, pi
-    rng = Random(31)
-    verts, faces, shades = [], [], []
-    base = (.066, .023, .012) if female else (.011, .006, .004)
-    materials = [material('Chestnut' if female else 'Espresso',
-                          tuple(c * gain for c in base)) for gain in (.65, 1, 1.4)]
-
-    def strand(points, radius):
-        start = len(verts)
-        path = list(map(Vector, points))
-        shade_index = rng.randrange(3)
-        tangent = Vector((0, 0, 1))
-        for j, point in enumerate(path):
-            axis = (path[min(j + 1, len(path) - 1)] - path[max(j - 1, 0)]).normalized()
-            if j == 0:
-                tangent = axis.orthogonal()
-            across = axis.cross(tangent).normalized()
-            tangent = across.cross(axis).normalized()
-            r = radius * (.03 + sin(pi * (j + .7) / (len(path) - .25)) ** .6)
-            for k in range(8):
-                a = k * pi / 4
-                verts.append(point + r * (cos(a) * across + sin(a) * tangent))
-                if j:
-                    v = start + j * 8 + k
-                    w = start + j * 8 + (k + 1) % 8
-                    faces.append((v - 8, v, w, w - 8))
-                    shades.append(shade_index)
-
-    if female:
-        # Sweep from the part across the forehead and around the temples.
-        for sign in (-1, 1):
-            for j in range(17):
-                f = j / 16
-                y = .14 - .201 * f
-                lift = rng.uniform(.002, .016)
-                path = []
-                for i in range(15):
-                    t = i / 14
-                    a = 1.97 * t
-                    x = .021 * (1 - t) + sign * (.088 - .012 * f) * sin(a)
-                    z = 1.686 + (.076 + lift) * cos(a) + .014 * sin(2 * a)
-                    path.append((x, y + .011 * sin(2 * a), z - .019 * f ** 2))
-                strand(path, rng.uniform(.010, .016))
-        for j in range(26):
-            a = .86 + j * (2 * pi - 1.72) / 25
-            length = rng.uniform(.096, .149)
-            path = []
-            for i in range(13):
-                t = i / 12
-                r = .07 + .021 * sin(t * pi) + .011 * t
-                angle = a + .11 * sin(6 * t + j * .3)
-                path.append((r * sin(angle), .042 + r * cos(angle), 1.715 - length * t))
-            strand(path, .017)
-    else:
-        # Short textured crown with tapered sides.
-        for j in range(185):
-            a = j * 2.4
-            r = math.sqrt(j / 185)
-            x, y = .072 * r * sin(a), .091 * r * cos(a)
-            z = 1.781 - .055 * r ** 2 + rng.uniform(-.007, .008)
-            strand([(x + .009 * cos(i * .61 + a), .041 + y + .009 * sin(i * .61 + a),
-                     z - .039 + .005 * i) for i in range(10)], rng.uniform(.008, .012))
-    mesh = bpy.data.meshes.new('Locks')
-    mesh.from_pydata(verts, [], faces)
-    for mat in materials:
-        mesh.materials.append(mat)
-    for face, idx in zip(mesh.polygons, shades):
-        face.material_index = idx
-        face.use_smooth = True
-    obj = bpy.data.objects.new('Waves' if female else 'Coils', mesh)
-    scene.collection.objects.link(obj)
-    obj.parent = rig
-    obj.vertex_groups.new(name='head').add(list(range(len(verts))), 1, 'REPLACE')
-    obj.modifiers.new('Pose', 'ARMATURE').object = rig
-
-
-def colonist(female, offset, style):
+def colonist(female, offset):
     key = 'char.player.f' if female else 'char.player'
     human.ACTIVE.clear()
     human.ACTIVE.update(human.VARIANTS[key])
@@ -270,7 +189,7 @@ def colonist(female, offset, style):
     for o in objects:
         if o not in (head, rig):
             bpy.data.objects.remove(o, do_unlink=True)
-    tint = (.82, .56, .42) if female else (.26, .12, .073)
+    tint = (.76, .427, .276) if female else (.265, .124, .065)
     dermis = material('Complexion', tuple(a * b for a, b in zip((.85, .67, .54), tint)))
     body.material_slots[0].material = dermis
     head.material_slots[0].material = dermis
@@ -279,17 +198,11 @@ def colonist(female, offset, style):
         if v.co.z < 1.515:
             v.co.y *= .80 if v.co.y < 0 else .94
     shade(head.material_slots[1].material, tint, dermis)
-    hair_objects = load(f'hair/{style}.{key}.glb')
-    hair = next(o for o in hair_objects if o.type == 'MESH')
-    shade(hair.data.materials[0], (.24, .135, .11) if female else (.05, .035, .03))
-    locks(rig, female)
-    hair.parent = rig
-    for mod in hair.modifiers:
-        if mod.type == 'ARMATURE':
-            mod.object = rig
-    for o in hair_objects:
-        if o != hair:
-            bpy.data.objects.remove(o, do_unlink=True)
+    # Ray casts for brows, freckles and curls must sample the rest surface.
+    rig.data.pose_position = "REST"
+    bpy.context.view_layer.update()
+    colonist_portrait.refine(rig, head, female, material)
+    rig.data.pose_position = "POSE"
     body.parent = rig
     body.modifiers.new('Pose', 'ARMATURE').object = rig
 
@@ -302,15 +215,15 @@ def colonist(female, offset, style):
     for side, sign in [('l', -1), ('r', 1)]:
         human.aim(rig, 'upperarm_' + side, (.25 * sign, .02, -1))
     rig.rotation_mode = 'XYZ'
-    rig.rotation_euler.z = .18 if female else -.18
+    rig.rotation_euler.z = .26 if female else -.14
     rig.location.x = offset
     body.name = key + ' • foundation'
     rig.name = key + ' • study'
     print(body.name, len(body.data.polygons))
 
 
-colonist(True, .42, 'simple_parted')
-colonist(False, -.42, 'buzzed')
+colonist(True, .42)
+colonist(False, -.42)
 scene.frame_set(2)
 bpy.ops.mesh.primitive_plane_add(size=200)
 bpy.context.object.data.materials.append(material('Deck', (.19, .26, .34)))
@@ -322,7 +235,7 @@ def aim(o, at):
 
 for pos, color, power, size in [
         ((2.6, 2.3, 3.5), (1, .81, .64), 260, 2.2),
-        ((-2, 2, 2), (.64, .8, 1), 100, 2),
+        ((-2, 2, 2), (.64, .8, 1), 75, 2),
         ((-1, -1, 2.8), (1, .88, .68), 205, 1.8)]:
     bpy.ops.object.light_add(type='AREA', location=pos)
     light = bpy.context.object
@@ -363,4 +276,18 @@ for o in scene.objects:
     if o.type == 'ARMATURE':
         o.rotation_euler.z += math.pi
 scene.render.filepath = str(OUT / 'pair-back.png')
+bpy.ops.render.render(write_still=True)
+
+
+# Bring the rigs closer only for the portrait plate, after saving the full scene.
+for o in scene.objects:
+    if o.type == 'ARMATURE':
+        o.rotation_euler.z -= math.pi
+        o.location.x *= .45
+scene.camera.location = (0, 5, 1.634)
+aim(scene.camera, (0, 0, 1.634))
+scene.camera.data.ortho_scale = .765
+scene.render.resolution_x = 1728
+scene.render.resolution_y = 930
+scene.render.filepath = str(OUT / 'portraits.png')
 bpy.ops.render.render(write_still=True)

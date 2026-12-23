@@ -620,11 +620,16 @@ blender -b --python-exit-code 1 -P tools/bpy/colonist_study.py
 
 Open `build/colonists.blend` for the editable pair. The script renders
 [front](docs/colonists/pair.webp) and [back](docs/colonists/pair-back.webp)
-views to `build/pair.png` and `build/pair-back.png`. The armatures are hidden
+views to `build/pair.png` and `build/pair-back.png`. The
+[portrait](docs/colonists/portraits.webp) renders to `build/portraits.png`
+using the first two faces in [lineup V2](../docs/art-direction/Colonist-Lineup-v2/Revised-A-D.webp)
+as references. The armatures are hidden
 in the viewport. Unhide them in the Outliner for posing.
 
 The base includes only underclothes. Reserve outer clothing, footwear,
 gloves and equipment for worn items. These dense Blender studies use the
-Colonist MakeHuman targets, shipped heads, hair caps and game rigs. Keep
+Colonist MakeHuman targets, sculpted variants of the shipped heads and game
+rigs. In the Outliner, hide Waves or Coils independently of Face accents
+(brows, lashes and freckles). The short fade is painted on the scalp. Keep
 them out of the runtime manifest until the body splits, triangle limits,
 palette swaps, animation and gear fit have been checked in game.
