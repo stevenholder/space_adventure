@@ -225,7 +225,7 @@ namespace SpaceAdventure.Launch
         }
 
         /// <summary>The public door (docs/RUNBOOK.md), as the game's Boot.ResolveServerUrl.</summary>
-        public const string PublicServerUrl = "wss://game.stevenholder.info/ws";
+        public const string PublicServerUrl = "wss://api.sunwarddivide.com/ws";
 
         /// <summary>-serverUrl, else SA_SERVER_URL, else the public door: the game resolves the same way.</summary>
         public static string ServerUrl(string[] args)

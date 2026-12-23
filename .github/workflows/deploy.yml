@@ -202,7 +202,7 @@ jobs:
           V: ${{ steps.meta.outputs.version }}
           PREV: ${{ steps.meta.outputs.prev }}
         run: |
-          live=$(curl -fsS --max-time 10 https://game.stevenholder.info/version || echo "unreachable")
+          live=$(curl -fsS --max-time 10 https://api.sunwarddivide.com/version || echo "unreachable")
           latest=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // "none"')
           note=""
           [ "$FAIL_SMOKE" = true ] && note=" (fail_smoke: the smoke WILL fail)"
@@ -235,7 +235,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://game.stevenholder.info/version
+      url: https://api.sunwarddivide.com/version
     permissions:
       contents: read
       packages: write
@@ -388,6 +388,10 @@ jobs:
 
       - name: Not superseded, and the live server is still this candidate
         run: tools/release/check-not-superseded.sh "$V" --live-build "$BUILD"
+
+      # The clients about to be published dial api.; the site hands them out.
+      - name: The public doors answer (site, www, game API, WebSocket)
+        run: tools/release/check-doors.sh
 
       - name: Publish
         env:
