@@ -719,6 +719,27 @@ To rotate the superuser password: patch the `password` key of
 `uri` keys within seconds. (Done 2026-09-02 after debug output echoed the
 old one into container logs.)
 
+## Wipe every character (#271)
+
+Only on the owner's word, by a person, and never during a release. It deletes
+every character with its bags, equipment, credits, skills and missions, all
+buildings, chests, banks and vehicle holds, and the training progress. Accounts
+stay: people sign in as before and make a new character.
+
+```sh
+tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups                    # shows the counts, changes nothing
+tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups --yes-delete <n>   # <n> = the characters it showed
+```
+
+It stops the server, takes a backup and checks it, deletes in one transaction,
+and starts the server again, also when a step failed. The game is down
+meanwhile. The backup holds e-mail addresses and password hashes: keep it
+private, and delete it when it is no longer needed. To undo a wipe, stop the
+server, restore that file into an empty database, and start the server.
+
+Proven on kind, with a restore. Not yet run against the production database
+(CloudNativePG), so run the first form there well ahead of the day.
+
 ## Why there is no NetworkPolicy
 
 There was one (Postgres reachable only from the server, its replicas and
