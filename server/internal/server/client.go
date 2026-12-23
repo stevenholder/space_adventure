@@ -73,6 +73,8 @@ type client struct {
 	seatToken string
 	replay    bool
 	training  *trainingRoom
+	landing   *sim.State // reserved until public spawn, under server.mu
+	deployed  bool       // reader only
 	// session is the join span's context: cmd spans hang off it, so one
 	// trace in Tempo is one player session (join, then its commands).
 	session context.Context
@@ -486,6 +488,12 @@ func (c *client) reader() {
 			}
 		}
 		switch typ {
+		case protocol.MsgStation:
+			// A second click or movement can already be in flight at boarding.
+			if !c.deployed {
+				c.fail()
+				return
+			}
 		case protocol.MsgHello:
 			h, err := protocol.DecodeHello(payload)
 			if err != nil {

@@ -4505,3 +4505,45 @@ throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
 
 Test code only; no server behaviour changes. Not done: adding `make test-pg`
 to CI, which is how this went unnoticed.
+
+### #194 — Shuttle boarding and the one-time starter kit
+
+- Base 81a23c8. The Go suite passed on the boarding implementation.
+  After adding the deployed HUD event, reran go test -race ./internal/server
+  -run TestStation -count=1 plus the protocol, store and web tests. All passed.
+- On SQLite, injected an aborted player update, retried and checked that
+  a stale writer could neither pay twice nor reopen the receipt.
+  TestStationBoard also passed with DEPLOYMENT_TEST_DATABASE_URL on
+  disposable PostgreSQL 18. Covered blocked landing positions, retry,
+  simultaneous arrivals, repeated board frames, disconnect before receipt,
+  restart, replay, seeded qualified and skipped checkpoints, existing
+  equipment, preserved suit and credits, and a distinct safe spawn.
+- Godot 4.7.2 .NET build and -stationCheck passed. Reviewed shot 38-kit.
+  On a separate seed 1337 local SQLite server ran node test/station-pair.mjs
+  <Godot-console> 29194 --board. Both automated clients qualified,
+  reconnected at the dock, boarded and received public snapshots, then
+  joined directly on the planet. The rendered surface check exposed the
+  old FIRST STEPS prompt at the new pad. The deployed event suppresses
+  it for those characters only.
+- Single-host testing. No human timing study or production deployment.
+
+### #194 — Animated shuttle loading screen
+
+- The client keeps the station viewport visible as the public handshake
+  arrives. Load work yields between stages, props and entity builds.
+  A worker parses individual model files. The main thread creates nodes.
+- Built the .NET solution and reviewed Godot captures 39–41 plus a live
+  1280×720 flight on localhost, seed 1337. The initial staged descent
+  still stalled for 2464 ms. After background parsing the longest frame
+  was 126 ms in a rendered run. The run saving a live PNG recorded a
+  377 ms frame at capture. These are observations on one machine.
+- node test/station-pair.mjs <Godot-console> 29198 --board passed.
+  Both headless clients finished the flight, received their own public
+  snapshots and reconnected without replaying the loading sequence.
+  Longest measured descent frames were 98 and 100 ms.
+
+### #194 verification on main aff8798
+
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors. Godot 4.7.2 `--headless --path client/godot -- -station -stationCheck` passed.
+- From server, `go test -race ./internal/server -run TestStation -count=1` and `go test ./internal/protocol ./internal/store ./internal/web` passed.
+- `make godot-codec` passed all 11 checks in an isolated WSL build directory.

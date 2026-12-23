@@ -26,6 +26,24 @@ namespace SpaceAdventure.Game
     /// </summary>
     public sealed class Structures
     {
+        // Flush painted markings on the flattened relay terrain. No new collision.
+        private static void LandingPad(Node3D pad)
+        {
+            var paint = new StandardMaterial3D { AlbedoColor = new Color("ffae19"),
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+            for (int i = 0; i < 32; i++)
+            {
+                float angle = i * Mathf.Tau / 32;
+                pad.AddChild(new MeshInstance3D {
+                    Mesh = new Godot.BoxMesh { Size = new(.65f,.014f, i % 8 == 0 ? .55f : .18f) },
+                    Position = new(3.85f*Mathf.Sin(angle),.024f,3.85f*Mathf.Cos(angle)),
+                    Rotation = new(0,angle,0), MaterialOverride = paint });
+            }
+            pad.AddChild(new Label3D { Position = new(0,.045f,0), Text = "01",
+                RotationDegrees = new(-90,0,0), FontSize = 96, PixelSize = .029f,
+                Modulate = paint.AlbedoColor, OutlineSize = 0 });
+        }
+
         private readonly Node _parent;
         private readonly Material _material;
         private readonly AssetRegistry _assets;
@@ -70,16 +88,18 @@ namespace SpaceAdventure.Game
         /// the same transform the colliders go through. No collider of their
         /// own. Walk straight through a barrel.
         /// </summary>
-        public void BuildProps(Prop[] props)
+        public IEnumerable<int> BuildProps(Prop[] props, bool preload)
         {
             _propRoot?.QueueFree();
             _propRoot = new Node3D { Name = "props" };
             _parent.AddChild(_propRoot);
             Masts.Clear();
-            if (props == null) return;
+            if (props == null) yield break;
 
-            foreach (Prop p in props)
+            for (int i = 0; i < props.Length; i++)
             {
+                yield return 42 + 23 * i / props.Length;
+                Prop p = props[i];
                 float s = p.Scale <= 0f ? 1f : p.Scale;
                 var q = new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW);
                 var node = new Node3D
@@ -94,6 +114,13 @@ namespace SpaceAdventure.Game
                 // a wall you walk into; a barrel you cannot see is just not
                 // there yet, and a grey cube standing in for it would be more
                 // distracting than the gap.
+                if (p.Asset == "station.landing")
+                {
+                    LandingPad(node);
+                    continue;
+                }
+                if (preload)
+                    foreach (bool _ in _assets.PrepareModel(p.Asset)) yield return -1;
                 _assets.Attach(p.Asset, node, null);
 
                 if (p.Asset.StartsWith("struct.mast."))
