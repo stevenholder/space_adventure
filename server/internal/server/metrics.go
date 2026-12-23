@@ -16,6 +16,44 @@ var tickSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{
 	Buckets: prometheus.ExponentialBuckets(0.0005, 2, 10), // 0.5 ms .. 256 ms
 })
 
+// tickPhase splits tickSeconds by what the time went to, so a slow tick
+// names its cause. The phases of one tick add up to tickSeconds:
+//
+//	lock    waiting for the world lock (commands and joins hold it)
+//	sim     movement, NPCs, projectiles, vitals, channels
+//	encode  the shared snapshot body
+//	fanout  queueing the snapshot and events, one copy per client
+//	after   machines, and the work done once the lock is dropped
+//
+// The buckets are finer than tickSeconds' around the 40 ms target and the
+// 50 ms budget.
+var tickPhase = prometheus.NewHistogramVec(prometheus.HistogramOpts{
+	Name:    "space_adventure_tick_phase_seconds",
+	Help:    "Wall time of one simulation tick by phase.",
+	Buckets: tickBuckets,
+}, []string{"phase"})
+
+// tickLate is how long after its scheduled time a tick began: time lost to
+// the previous tick, the Go scheduler or a CPU limit, which tickSeconds
+// cannot see. A ticker drops the ticks it cannot deliver, so a deadline
+// missed outright shows as a tick rate below 20 Hz.
+var tickLate = prometheus.NewHistogram(prometheus.HistogramOpts{
+	Name:    "space_adventure_tick_late_seconds",
+	Help:    "Delay between a tick's scheduled time and its start.",
+	Buckets: tickBuckets,
+})
+
+var tickBuckets = []float64{.00005, .0001, .0002, .0005, .001, .002, .003, .005, .0075, .01, .015, .02, .03, .04, .05, .075, .1, .25}
+
+// Resolved once: the tick observes all five, twenty times a second.
+var (
+	phaseLock   = tickPhase.WithLabelValues("lock")
+	phaseSim    = tickPhase.WithLabelValues("sim")
+	phaseEncode = tickPhase.WithLabelValues("encode")
+	phaseFanout = tickPhase.WithLabelValues("fanout")
+	phaseAfter  = tickPhase.WithLabelValues("after")
+)
+
 // joinRefused counts hellos a strict server closed 1008 (Phase 16): a
 // climbing count after a release is a client still joining as a guest.
 var joinRefused = prometheus.NewCounter(prometheus.CounterOpts{
@@ -30,4 +68,4 @@ var chatLines = prometheus.NewCounter(prometheus.CounterOpts{
 	Help: "Chat lines accepted and broadcast.",
 })
 
-func init() { prometheus.MustRegister(tickSeconds, joinRefused, chatLines) }
+func init() { prometheus.MustRegister(tickSeconds, tickPhase, tickLate, joinRefused, chatLines) }

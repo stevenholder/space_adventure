@@ -556,6 +556,7 @@ func (s *Server) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
+			tickLate.Observe(time.Since(now).Seconds())
 			s.tick()
 			if now.Sub(lastLog) >= 5*time.Second {
 				lastLog = now
@@ -603,6 +604,7 @@ func (s *Server) CloseAll() {
 func (s *Server) tick() {
 	t0 := time.Now()
 	s.mu.Lock()
+	locked := time.Now()
 	s.tickNo++
 	tick := s.tickNo
 	s.list = s.list[:0]
@@ -788,7 +790,9 @@ func (s *Server) tick() {
 	// the type of.
 	s.syncWorldEnts()
 
+	simmed := time.Now()
 	body := s.encodeSnapshot(tick)
+	encoded := time.Now()
 	// Fan out under the lock: sendSnapshot is a non-blocking channel
 	// send, and the shared body must not be recycled by the next tick
 	// while copies are in flight.
@@ -801,6 +805,7 @@ func (s *Server) tick() {
 			c.send(msg{data: f})
 		}
 	}
+	fanned := time.Now()
 	refunds := s.pendingRefunds
 	s.pendingRefunds = nil
 	// Phase 33: the machines' 1 s step (machines.go); their rows are
@@ -829,6 +834,11 @@ func (s *Server) tick() {
 	}
 	step := time.Since(t0)
 	tickSeconds.Observe(step.Seconds())
+	phaseLock.Observe(locked.Sub(t0).Seconds())
+	phaseSim.Observe(simmed.Sub(locked).Seconds())
+	phaseEncode.Observe(encoded.Sub(simmed).Seconds())
+	phaseFanout.Observe(fanned.Sub(encoded).Seconds())
+	phaseAfter.Observe((step - fanned.Sub(t0)).Seconds())
 	if step > 5*time.Millisecond {
 		log.Printf("slow tick %d: step %s with %d entities", tick, step, len(s.list))
 		// Started at t0 so the span covers the tick's real duration.
