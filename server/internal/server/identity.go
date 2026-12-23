@@ -101,7 +101,7 @@ func loadPlayer(ctx context.Context, st *store.Store, token string) *store.Playe
 		return st.GetPlayer(ctx, token)
 	})
 	if err != nil {
-		log.Printf("identity: load %q: %v", token, err)
+		log.Printf("identity: load %s: %v", store.LogID(token), err)
 		return nil
 	}
 	return loaded
@@ -126,7 +126,7 @@ func joinIdentity(ctx context.Context, st *store.Store, reg *defs.Registry, toke
 		// Phase 29: an older row's stacks of unique items, skin ids and
 		// item-id worn slots become instances, lazily, here.
 		if err := sim.Normalize(&id.player, reg); err != nil {
-			log.Printf("identity: migrating %q: %v", token, err)
+			log.Printf("identity: migrating %s: %v", store.LogID(token), err)
 		}
 	}
 
@@ -220,7 +220,7 @@ func (id *identity) save(parent context.Context) {
 	if _, err := callStore(parent, "store.put_player", func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, id.st.PutPlayer(ctx, &row.p)
 	}); err != nil {
-		log.Printf("identity: save %q: %v", id.token, err)
+		log.Printf("identity: save %s: %v", store.LogID(id.token), err)
 		return
 	}
 	id.written = row.rev

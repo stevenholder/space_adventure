@@ -60,7 +60,7 @@ func (s *Store) ListStructures(ctx context.Context) ([]Structure, error) {
 		// loading an empty chest the next change would save over the real one.
 		var err error
 		if st.Stacks, err = DecodeStacks([]byte(stacks)); err != nil {
-			return nil, fmt.Errorf("store: structure %q has unreadable stacks: %w", st.ID, err)
+			return nil, fmt.Errorf("store: structure %q has unreadable stacks: %w", LogKey(st.ID), err)
 		}
 		if st.Stacks == nil {
 			st.Stacks = []Stack{}

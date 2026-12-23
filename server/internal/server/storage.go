@@ -68,7 +68,11 @@ func (s *Server) writeMoveLocked(row *rowCopy, keys ...string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	if err := s.store.SaveMove(ctx, put, del, bag); err != nil {
-		log.Printf("storage: persisting %s: %v", strings.Join(keys, ", "), err)
+		shown := make([]string, len(keys))
+		for i, key := range keys {
+			shown[i] = store.LogKey(key)
+		}
+		log.Printf("storage: persisting %q: %v", shown, err)
 		return err
 	}
 	row.wrote()

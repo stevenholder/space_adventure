@@ -281,19 +281,19 @@ func (s *Server) loadStructures(ctx context.Context) error {
 		if strings.HasPrefix(r.ID, "bank:") { // Phase 31: a character's bank
 			if err := s.loadBankLocked(r); err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: bank %s: %w", r.ID, err)
+				return fmt.Errorf("structures: bank %s: %w", store.LogKey(r.ID), err)
 			}
 			continue
 		}
 		if it, ok := s.reg.Items[r.Item]; ok && it.Kind == "vehicle" && strings.HasPrefix(r.ID, "cargo:") {
 			if err := s.loadHoldLocked(r); err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: cargo %s: %w", r.ID, err)
+				return fmt.Errorf("structures: cargo %s: %w", store.LogKey(r.ID), err)
 			}
 			continue
 		}
 		if it, ok := s.reg.Items[r.Item]; !ok || it.Kind != "structure" {
-			log.Printf("structures: skipping %s: %q is not a structure item", r.ID, r.Item)
+			log.Printf("structures: skipping %s: %q is not a structure item", store.LogKey(r.ID), r.Item)
 			continue
 		}
 		st := &structureState{Key: r.ID, Owner: r.Owner, OwnerName: r.OwnerName,
@@ -303,7 +303,7 @@ func (s *Server) loadStructures(ctx context.Context) error {
 			chest := store.Player{Inventory: r.Stacks}
 			if err := sim.Normalize(&chest, s.reg); err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: migrating %s: %w", r.ID, err)
+				return fmt.Errorf("structures: migrating %s: %w", store.LogKey(r.ID), err)
 			}
 			if !slices.Equal(chest.Inventory, r.Stacks) {
 				migrated = append(migrated, r.ID)
@@ -314,7 +314,7 @@ func (s *Server) loadStructures(ctx context.Context) error {
 			m, err := s.decodeMachine(r.Machine)
 			if err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: machine %s: %w", r.ID, err)
+				return fmt.Errorf("structures: machine %s: %w", store.LogKey(r.ID), err)
 			}
 			st.Machine = m
 		}
