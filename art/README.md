@@ -674,3 +674,12 @@ For a Godot portrait, pass `-uiChars create -uiBody char.player -uiHair hair.fad
 -uiPortrait -uiStageDrag 100 -uiShot /tmp/fade.png -quitAfter 6` to the
 game. Drop `-uiPortrait` to see the full body. Set `-uiStageDrag` to zero
 for a front view.
+
+For a hair revision, run the same Blender pass and use
+`node tools/colonists.mjs --hair-only` to keep the shipped body meshes intact.
+Each style shares its color and normal maps across all fits in `art/tex/hair-*`.
+The upper half of the atlas shades the fitted shell. The lower half supplies
+strand masks for curved hair cards on Waves, Sweep, Curly Crop and High Bun.
+Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
+the forehead, temples and crown with the portrait flags above and check that
+the helmet still hides the entire piece.

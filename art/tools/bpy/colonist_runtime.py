@@ -169,27 +169,13 @@ STYLES = ['waves', 'crop', 'high_bun', 'sweep', 'fade']
 CENTER = Vector((0, .045, 1.661))
 
 
-def texture(style):
-    # A tile of grain for short hair, directional fibres on the longer cuts.
-    rng = np.random.default_rng(51)
+def knit_texture():
+    style = 'knit'
     y, x = np.mgrid[:256, :512]
-    noise = rng.random(x.shape)
-    coord = x + 6*np.sin(y*.046+x*.025) + y*(.54 if style == 'sweep' else .07)
-    grain = rng.random(512)[coord.astype(int) % 512]
-    value = .24+.76*noise if style in ('crop', 'fade') else .27+.48*grain+.25*noise
+    noise = np.random.default_rng(51).random(x.shape)
+    value = .61+.51*noise+.16*np.cos(y*2.4)+.10*np.sin(x*1.6)
+    rgb = [value*c for c in (.047, .071, .104)]
     alpha = np.ones_like(value)
-    if style == 'fade':
-        # UV height encodes density at the temples. The fade reveals actual
-        # skin underneath, including the wearer's current palette selection.
-        front = np.clip((np.cos(2*pi*x/512)-.36)*5, 0, 1)
-        density = np.clip((255-y)/72+front-.19, .01, 1)
-        alpha = np.clip(density + (noise-.5)*.33, 0, 1)
-        alpha[density >= 1] = 1
-    if style == 'knit':
-        value = .61+.51*noise+.16*np.cos(y*2.4)+.10*np.sin(x*1.6)
-        rgb = [value*c for c in (.047, .071, .104)]
-    else:
-        rgb = [value]*3
     image = bpy.data.images.new(style, width=512, height=256, alpha=True)
     image.pixels.foreach_set(np.stack([*rgb, alpha], axis=-1).astype('f').ravel())
     image.filepath_raw = str(OUT / (style+'.png'))
@@ -216,6 +202,8 @@ def envelope(curves, n, rows, edges):
 def band(surface, points, colors, uv):
     rows, cols = points.shape[:2]
     up = np.gradient(points, axis=0)
+    # Keep the rolled underside from casting a dark band on the hairline.
+    up[1] = points[2]-points[1]
     across = np.roll(points, -1, axis=1)-np.roll(points, 1, axis=1)
     normals = np.cross(up, across)
     normals /= np.maximum(1e-10, np.linalg.norm(normals, axis=2, keepdims=True))
@@ -223,47 +211,162 @@ def band(surface, points, colors, uv):
         for k in range(cols+1):
             i = k % cols
             a = surface.point(points[j, i], normals[j, i], colors[j, i])
-            surface.vertices[a].append([k/cols, uv[j, i]])
+            surface.vertices[a].append([k/cols, uv[j, i]*.5])
             if j and k:
                 surface.quad(a-cols-2, a-1, a, a-cols-1)
 
 
+def groom_texture(style):
+    """Top half covers the scalp, bottom half holds four tapered lock masks."""
+    rng = np.random.default_rng(247)
+    y, x = np.mgrid[:256, :512]
+    noise = rng.random(x.shape)
+    t = y/255
+    a = 2*pi*x/512
+    bend = {'waves': 13, 'sweep': 4, 'high_bun': 2}.get(style, 0)
+    strand = x + bend*np.sin(9*t + 3*a) + (.6 if style == 'sweep' else .035)*y
+    # Separate broad comb lines, fine fibres, and light catching curved locks.
+    field = rng.random(512)
+    fine = field[np.floor(strand*2+.9*np.sin(13*t+8*a)).astype(int) % 512]
+    group = .5+.5*np.sin(strand*.23 + 2*np.sin(5*a))
+    value = (.16+.53*fine+.18*noise)*(.54+.46*group)
+    alpha = np.ones_like(t)
+    if style == 'crop':
+        # Shade overlapping clumps, each with a soft centre and a dark rim.
+        mass = np.zeros_like(t)
+        for _ in range(550):
+            cx, cy = rng.integers(512), rng.integers(256)
+            r = rng.uniform(7, 16)
+            dy, dx = np.mgrid[-16:17, -16:17]
+            idx = ((cy+dy) % 256, (cx+dx) % 512)
+            bump = np.maximum(0, 1-(dx*dx+dy*dy)/r**2)
+            mass[idx] = np.maximum(mass[idx], bump*rng.uniform(.6, 1))
+        value = (.19+.35*noise)*(.32+.84*mass)
+        # Overlapping, irregular arcs rather than parallel lines on the curls.
+        for _ in range(1250):
+            cx, cy = rng.integers(512), rng.integers(256)
+            r = rng.uniform(3, 11)
+            angle = rng.uniform(0, 2*pi)+np.linspace(0, rng.uniform(2, 5), 40)
+            u = (cx+r*np.cos(angle)).astype(int) % 512
+            v = (cy+r*.76*np.sin(angle)).astype(int) % 256
+            value[v, u] *= .36
+            light = rng.uniform(.08, .32)
+            value[(v+1) % 256, u] += light
+            value[(v+2) % 256, u] += .5*light
+        value = np.clip(value, .04, 1)
+    if style == 'fade':
+        # A little grain breaks up both the lined forehead and the taper.
+        front = np.clip((np.cos(a)-.4)*6, 0, 1)
+        density = np.clip((1-t)*3.45+front-.22, 0, 1)
+        alpha = np.clip(density + (noise-.5)*.54, 0, 1)
+        alpha[density >= 1] = 1
+        value = .12+.76*noise**1.55
+    elif style in ('high_bun', 'crop'):
+        alpha = ((1-t)*255 > 17+noise*9+2*np.sin(19*a)).astype(float)
+    # Each card follows the comb direction. Split the tip into strands of
+    # varying lengths so the edge does not read as a row of triangular teeth.
+    u = ((x % 128)-64)/64
+    w = u+.047*np.sin(10*t+u*5)
+    fibres = field[(x+3*np.sin(10*t+u*5)).astype(int) % 512]
+    width = (.91-.38*t**2)*np.minimum(1, .06+t*5)
+    mask = (np.abs(w) < width) & (t < .78+.21*fibres-.24*w*w) & (fibres > .035)
+    card = (.23+.64*fibres+.12*noise)*(1-.63*w*w)*(.36+.54*np.sin(pi*t))
+    if style == 'crop':
+        card = value
+    shade = np.vstack((card[::-1], value))
+    opacity = np.vstack((mask[::-1], alpha))
+    # Tangent-space relief lets individual curls and locks catch the rim
+    # light without increasing the number of skinned triangles.
+    height = shade.copy()
+    if style == 'crop':
+        height += np.vstack((mass[::-1], mass))*1.65
+    for axis in (0, 1):
+        height = (2*height+np.roll(height, 1, axis)+np.roll(height, -1, axis))/4
+    dy, dx = np.gradient(height)
+    slope = 1.45 if style == 'crop' else 1.1 if style == 'fade' else 1.8
+    normal = np.stack([-dx*slope, dy*slope, np.ones_like(height)], axis=-1)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    relief = bpy.data.images.new(style+' relief', width=512, height=512, alpha=False)
+    relief.colorspace_settings.name = 'Non-Color'
+    rgba = np.dstack((normal*.5+.5, np.ones_like(height)))
+    relief.pixels.foreach_set(rgba.astype('f').ravel())
+    relief.filepath_raw = str(OUT / (style+'-normal.png'))
+    relief.file_format = 'PNG'
+    relief.save()
+    image = bpy.data.images.new(style, width=512, height=512, alpha=True)
+    image.pixels.foreach_set(np.stack([shade]*3+[opacity], axis=-1).astype('f').ravel())
+    image.filepath_raw = str(OUT / (style+'.png'))
+    image.file_format = 'PNG'
+    image.save()
+
+
 def locks(surface, points, center, style, rng):
-    """Comb a few curved, tapered locks over the outline of the main groom."""
-    # Each lock has five cross sections, with a highlight along the ridge.
-    for k in ([-9, -6, -4, -2, 0, 2, 4, 6, 8, 11, 15, 19, 23, 26] if style == 'waves'
-              else [-10, -7, -5, -3, -1, 1, 3, 5, 7, 10]):
-        angle = 2*pi*k/points.shape[1]
-        radial = Vector((sin(angle), cos(angle), 0))
-        tangent = Vector((cos(angle), -sin(angle), 0))
-        length = rng.uniform(.009, .021) if style == 'waves' else rng.uniform(.004, .012)
-        width = rng.uniform(.008, .014)
-        curl = rng.uniform(-.014, .014) if style == 'waves' else -.014
-        for i in range(5):
-            t = i/4
-            row = max(1, 4-i)
-            p = Vector(points[row, k])+tangent*(curl*sin(pi*t*1.35))
-            if i == 4:
-                p.z -= length
-            outward = (p-center).normalized()
-            p += outward*(-.005 if i == 0 else .002+.002*sin(pi*t))
-            for j in (-1, 0, 1):
-                q = p+tangent*(width*j*(1-.98*t**3))
-                q += outward*((.003 if j == 0 else -.001)*(1-t))
-                normal = (outward+tangent*(j*.55)).normalized()
-                shade = (.96 if j == 0 else .53)*(1-.3*t)
-                a = surface.point(q, normal, [shade]*3)
-                surface.vertices[a].append([k/points.shape[1]+j*.018, .6-.45*t])
-                if i and j > -1:
-                    surface.quad(a-4, a-3, a, a-1)
+    """Layer curved hair cards along the fitted groom, sharing its material."""
+    rows, cols = points.shape[:2]
+    def sample(j, k):
+        j = min(rows-1.001, max(1, j))
+        k %= cols
+        u, v = int(k), int(j)
+        def row(i):
+            return (1-k+u)*points[i, u]+(k-u)*points[i, (u+1) % cols]
+        return Vector((1-j+v)*row(v)+(j-v)*row(v+1))
+
+    counts = {'waves': 68, 'sweep': 66, 'crop': 92, 'high_bun': 26}
+    steps = 4 if style == 'crop' else 6
+    for index in range(counts[style]):
+        k = (index*.618034 % 1)*cols
+        angle = k*2*pi/cols
+        front = max(0, cos(angle))
+        phase = rng.uniform(-pi, pi)
+        width = rng.uniform(.006, .012)
+        if style == 'crop':
+            start = rng.uniform(2, rows-2)
+            width = rng.uniform(.006, .009)
+        else:
+            start = 1 if index < 34 else rng.uniform(2, rows-4)
+        path = []
+        for i in range(steps+1):
+            t = i/steps
+            # Trace from the roots outwards, reversing for the hanging waves.
+            if style == 'waves':
+                j = start+(1-t)*5
+                col = k+.73*sin(5*t+phase)+front*2.9*(1-t)
+            elif style == 'crop':
+                j = start+.7*t+.48*sin(5*t+phase)
+                col = k+.48*cos(5*t+phase)
+            else:
+                j = start+4*t
+                col = k+(3.2*front+.7)*t if style == 'sweep' else k+.5*sin(3*t+phase)
+            p = sample(j, col)
+            n = (p-center).normalized()
+            lift = .005 if style == 'crop' else .0018 if style == 'high_bun' else .003
+            p += n*(lift*sin(pi*t)-.001*cos(2*pi*t))
+            if style == 'waves' and start == 1:
+                p.z -= t**3*(.029-.016*front+.006*sin(phase))
+            path.append(p)
+        for i, p in enumerate(path):
+            t = i/steps
+            n = (p-center).normalized()
+            direction = path[min(steps,i+1)]-path[max(0,i-1)]
+            side = direction.cross(n).normalized()
+            for sign in (-1, 1):
+                q = p+side*(sign*width*(1-.4*t))
+                a = surface.point(q, (n+side*(sign*.18)).normalized(), [.95]*3)
+                surface.vertices[a].append([((index % 4)+.5+.49*sign)/4, .506+.49*t])
+            if i:
+                surface.quad(a-3, a-2, a, a-1)
 
 
 def groom(style, head, center, curves):
-    n = 40
-    rows = {'waves': 14, 'sweep': 15, 'high_bun': 15}.get(style, 17)
+    n, rows = {'waves': (32, 9), 'sweep': (32, 10), 'crop': (36, 9),
+               'high_bun': (36, 11), 'fade': (52, 13)}[style]
     angles = np.arange(n)*2*pi/n
     c = np.cos(angles)
     edges = .46*np.maximum(0, c)**1.33 + .66*np.minimum(0, c)
+    if style == 'crop':
+        edges += .018*np.cos(3*angles)+.026*np.sin(11*angles)
+    if style == 'high_bun':
+        edges += .04*np.sin(3*angles)+.015*np.cos(9*angles)
     if style == 'waves':
         edges -= .29*np.clip((.68-c)*4, 0, 1)
     if style == 'fade':
@@ -292,6 +395,8 @@ def groom(style, head, center, curves):
         grid = np.maximum(grid, radii)
         smooth = (np.roll(grid, 1, axis=1)+np.roll(grid, -1, axis=1)+2*grid)/4
         radii = np.maximum(radii, .35*grid+.65*smooth)
+    if style == 'crop':
+        radii[2:-1] += np.random.default_rng(52).uniform(0, .006, radii[2:-1].shape)
     radii[-1] = radii[-1].max()
     if style in ('waves', 'sweep'):
         # Stagger the ends of the locks and follow the off-centre part.
@@ -303,23 +408,23 @@ def groom(style, head, center, curves):
                 rays[j, k, 2] += fringe*(1-j/4)/radii[j, k]
     points = np.array(center)+rays*radii[:, :, None]
     # Roll the exposed edge back into the scalp.
-    points = np.concatenate([np.array(center)+rays[:1]*.059, points])
+    points = np.concatenate([points[:1]-rays[:1]*.008 if style == 'fade' else np.array(center)+rays[:1]*.059, points])
     rng = np.random.default_rng(926)
     shade = rng.uniform(.65, 1.0, points.shape[:2])
     shade[0] = .35
     uv = np.linspace(.01, .99, rows+2)[:, None]*np.ones(n)
     surface = Surface()
     band(surface, points, shade[:, :, None]*np.ones(3), uv)
-    if style in ('waves', 'sweep'):
+    if style != 'fade':
         locks(surface, points, center, style, rng)
     if style == 'high_bun':
         pole = Vector((0, -.36, .933)).normalized()
-        tie = center+pole*.126
+        tie = center+pole*.12
         knots = np.empty((9, 13, 3))
         for j, k in np.ndindex(knots.shape[:2]):
             a, lat = 2*pi*k/13, (j/8-.5)*(pi-.002)
-            r = .046+.003*cos(6*a+lat*3)
-            knots[j, k] = tie+Vector((r*sin(a)*cos(lat), r*cos(a)*cos(lat), .036*sin(lat)))
+            r = .047+.006*cos(4*a+lat*3)+.004*sin(3*a-lat*5)
+            knots[j, k] = tie+Vector((r*sin(a)*cos(lat)+.008*sin(lat), r*cos(a)*cos(lat), .031*sin(lat)+.007*sin(2*a)*cos(lat)))
         band(surface, knots, rng.uniform(.72, 1., (9, 13, 1))*np.ones(3), np.linspace(.01, .99, 9)[:, None]*np.ones(13))
     return {'hair': {'hair': surface}}
 
@@ -338,7 +443,7 @@ def hairstyles(key, head, rig):
         parts = groom(style, head, CENTER, curves.get(style))
         save(name+'@'+key, parts)
         if not female:
-            texture(style)
+            groom_texture(style)
             # Unsuffixed MakeHuman fallback has eyes 5 cm higher.
             for vertex in parts['hair']['hair'].vertices:
                 vertex[0][1] += .05
@@ -347,6 +452,6 @@ def hairstyles(key, head, rig):
         save(name+'@'+key.replace('player', 'ubc'), groom(style, vanguard, center, curves.get(style)))
 
 
-texture('knit')
+knit_texture()
 for key in ('char.player', 'char.player.f'):
     build(key)

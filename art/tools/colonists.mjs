@@ -1,14 +1,15 @@
 // Run from art/ after bpy/colonist_runtime.py. Swap geometry in place so the
 // skeleton, bind matrices, animation tracks and gameplay mounts stay intact.
 import { readFileSync, writeFileSync } from 'node:fs'
+import { writeGlbWithUris } from './import_pack.mjs'
 import { NodeIO } from '@gltf-transform/core'
 
 const io = new NodeIO()
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const manifest = read('manifest.json')
 const skin = [.68, .49, .37]
-const hair = { waves: [.105, .042, .018], crop: [.028, .019, .014],
-  sweep: [.078, .033, .015], high_bun: [.058, .027, .014], fade: [.026, .017, .014] }
+const hair = { waves: [.164, .068, .029], crop: [.069, .044, .032],
+  sweep: [.13, .057, .023], high_bun: [.092, .042, .022], fade: [.026, .017, .014] }
 const colors = { skin, boot: skin, linen: [.57, .45, .32], elastic: [.017, .026, .039],
   amber: [.94, .235, .017], binding: [.32, .25, .19] }
 
@@ -43,9 +44,19 @@ async function replace(asset, template, source, style) {
         }
         if (style) {
           mat.setDoubleSided(style !== 'fade').setBaseColorFactor([...hair[style], 1])
-          mat.setBaseColorTexture(doc.createTexture().setMimeType('image/png')
-            .setImage(readFileSync('build/' + style + '.png')))
-          if (style === 'fade') mat.setAlphaMode('BLEND')
+          // All five rig fits use the same maps. Keep one copy in art/tex.
+          asset.textures = []
+          const map = suffix => {
+            const name = style + suffix + '.png'
+            const file = 'tex/hair-' + name
+            const data = readFileSync('build/' + name)
+            if (!asset.id.includes('@')) writeFileSync(file, data)
+            asset.textures.push(file)
+            return doc.createTexture().setMimeType('image/png').setImage(data).setURI('../' + file)
+          }
+          mat.setBaseColorTexture(map('')).setNormalTexture(map('-normal'))
+          mat.setRoughnessFactor(style === 'fade' ? .79 : style === 'crop' ? .76 : .66)
+          mat.setAlphaMode(style === 'fade' ? 'BLEND' : 'MASK')
         }
         mats.set(id, mat)
       }
@@ -75,10 +86,12 @@ async function replace(asset, template, source, style) {
     }
   }
   if (asset.tris > (style ? 1500 : 9000)) throw Error(asset.id + ' exceeds budget')
-  await io.write(asset.file, doc)
+  if (style) await writeGlbWithUris(doc, asset.file)
+  else await io.write(asset.file, doc)
 }
 
 for (const asset of manifest.assets.filter(a => ['char.player', 'char.player.f'].includes(a.id))) {
+  if (process.argv.includes('--hair-only')) continue
   asset.description = 'Colonist in a jersey undershirt and fitted briefs. Blender study reduced for the original player rig, first-person cuts and Scout fittings.'
   asset.source_url = 'tools/bpy/colonist_runtime.py'
   await replace(asset, asset.file, asset.id)
