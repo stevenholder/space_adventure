@@ -472,6 +472,7 @@ malformed. Their result adds `"machine"`, the view below.
   pushed to the linked output container as far as it fits.
 - XP for landed units is owed to the queuer and paid on that character's
   next touch of the machine (any `machine` action or buffer move): `paid`.
+  A completed `pick_up` also pays each queuer, online or not, what is still owed.
 - A machine with anything in a buffer or queue is `not_empty` to `pick_up`.
 
 No version bump: the opcode was reserved and every field is additive (an

@@ -4131,3 +4131,70 @@ any client test.
   leaves `output_full`. The gap was real in the code but not reachable in play.
 - The two rows are still separate writes, container and machine, not one transaction. A crash or a
   failed write between them can still lose the move. That is older than this fix and unchanged by it.
+
+## Picking up a machine pays the XP it owes · #163
+
+Base `2bef5fd`. A machine whose output went to its linked chest looks empty, so `pick_up` removed it and
+the XP it still owed. Now the pick-up settles the debt: every queuer, online or offline, gets their own
+units' XP. No wire, refusal, schema, client or balance change.
+
+**Why settle, not refuse.** `not_empty` reads "empty it first" on a machine with nothing in it, so an
+honest refusal needs a new reason and client text. It would also lock the machine for good if a queuer
+never returned or left the party.
+
+**How.** `drainPickUps` hands the debt to `settlePickUp` (`machines.go`). One store transaction
+(`DeleteStructurePaying`) deletes the machine's row and adds the XP to each queuer's row; a repeat pays
+nothing. Online queuers are paid in memory too, because their next save replaces the row. `sessionMu` keeps
+the payment out of a login (row read to publish) and a logout (unpublish to final save). If the store
+fails, nobody is paid and the row keeps the debt. `leave` now also saves XP not yet swept (up to 1 s of
+it, from any source), which used to be lost on a quick quit.
+
+**Before the fix**, the new tests on unmodified server code
+(from `server/`: `go test -count=1 -v -run 'TestPickUp' ./internal/server/`), exit 1:
+
+```
+TestPickUpPaysXPOwedAfterLinkedOutput
+  after the pick-up the queuer holds 0 smithing XP, want 7
+TestPickUpPaysEveryQueuerTheirOwn
+  the owner holds 0 smithing XP, want their own 21
+  Bo holds 0 smithing XP, want 7
+  offline Ana's row holds 5 smithing XP, want 19
+TestPickUpThenImmediateRestartKeepsXP
+  boot 1: tok-kade holds 0 smithing XP, want 7
+  boot 1: tok-ana holds 0 smithing XP, want 14
+TestPickUpWhileQueuerComesAndGoes
+  boot 1: tok-ana holds 0 smithing XP, want 84
+```
+
+Each also failed the same way after both restarts. `TestPickUpStoreFailureKeepsTheDebt` and
+`TestPickUpWithNothingOwed` passed before and after: they guard, they do not show the bug.
+
+**After the fix**, from `server/`:
+
+| Command | Result |
+|---|---|
+| `go test -count=1 -v -run 'TestPickUp\|TestMachine' ./internal/server/` | 15 PASS, 0 FAIL |
+| `gofmt -l .` | lists nothing |
+| `go build ./...`, `go vet ./...` | exit 0 |
+| `go test -count=1 ./...` | exit 0, 9 packages ok |
+| `go test -count=1 -json ./...` (counted) | 437 tests and 49 subtests PASS, 0 FAIL, 12 skipped (all Postgres) |
+| `go test -race -count=1 ./internal/server/ ./internal/store/` | ok, no race |
+
+With `sessionMu` made shared in `settlePickUp`, the comes-and-goes test loses XP (63 of 84); with the
+`leave` save disabled, the immediate-restart test does (0 of 7). Both were put back.
+
+**Not verified, needed before merge.** `AGENTS.md` requires a server change to be proven on kind
+(`make up`, then the harness against it). That was not run, nor were `make harness`, `make test-pg` or any
+client test. The new transaction has run on SQLite only; `TestDeleteStructurePaying` has a Postgres case
+that `make test-pg` will run.
+
+**Limits.**
+
+- `docs/GDD.md` ("Machines") and `docs/PROTOCOL.md` now say a pick-up pays the XP still owed. Text only:
+  no message or field changed.
+- An offline queuer sees no message: the XP, and any level, is simply there at the next login.
+- Deleting the owner's character still removes their machines with any XP owed to others. Not #163.
+- A hard crash can still bring back a machine whose row was not deleted yet, as before this fix. It comes
+  back with its debt unpaid, so the XP is not doubled; the item may be.
+- An online queuer's row is credited at once, but an autosave inside the next second can write the sheet
+  from before the sweep. A hard crash before the save after that (30 s) loses the award.

@@ -359,7 +359,11 @@ func (s *Server) persistStructure(key string) {
 	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	row, live := s.structureRowLocked(key)
+	_, owing := s.settling[key]
 	s.mu.Unlock()
+	if owing {
+		return // issue #163: the row holds the debt until settlePickUp pays it
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	var err error
@@ -697,10 +701,11 @@ func (s *Server) stepPickUps() []*client {
 // no_space, the structure stays) — nothing for a demolish (Phase 24) —
 // the structure out of the world, the row deleted. Takes the identity, then s.mu — the cmd path's order. Called
 // with s.mu NOT held, on the tick goroutine: the store delete runs in the
-// background.
+// background. A machine that still owes XP (its output hauled away, nobody
+// back to collect) pays each queuer as it goes (issue #163, settlePickUp).
 func (s *Server) drainPickUps(due []*client) {
 	for _, c := range due {
-		key := ""
+		key, owing := "", false
 		c.ident.Mutate(func(p *store.Player) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -731,9 +736,17 @@ func (s *Server) drainPickUps(due []*client) {
 			}
 			s.world.Remove(e.ID)
 			key = st.Key
+			if st.Machine != nil && len(st.Machine.XPOwed) > 0 {
+				if s.settling == nil {
+					s.settling = map[string]map[string]map[string]int64{}
+				}
+				s.settling[key], owing = st.Machine.XPOwed, true
+			}
 			s.endPickUp(c, "", append([]store.Stack{}, p.Inventory...))
 		})
-		if key != "" {
+		if owing {
+			go s.settlePickUp(key, false)
+		} else if key != "" {
 			go s.persistStructure(key)
 		}
 	}

@@ -10,9 +10,11 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"math/rand"
 	"net/http"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -139,6 +141,14 @@ type Server struct {
 	// structWriteMu serialises structure store writes (structures.go
 	// persistStructure); never held with s.mu across a store call.
 	structWriteMu sync.Mutex
+	// sessionMu keeps settlePickUp (machines.go) out of the two spans where
+	// a character's row and session disagree, which hold it shared: a join
+	// from reading its row to publishing, a leave from unpublishing to its
+	// final save. Taken before every other lock.
+	sessionMu sync.RWMutex
+	// settling is the XP picked-up machines owed, structure key -> token ->
+	// skill, until settlePickUp has paid it. Guarded by mu.
+	settling map[string]map[string]map[string]int64
 
 	upgrader websocket.Upgrader
 	gate     *gatekeeper
@@ -556,6 +566,13 @@ func (s *Server) CloseAll() {
 		c.teardown()
 	}
 	s.leaving.Wait() // leaves that began before closing: their saves land first
+	// Pick-ups the background had not settled yet (issue #163).
+	s.mu.Lock()
+	keys := slices.Collect(maps.Keys(s.settling))
+	s.mu.Unlock()
+	for _, key := range keys {
+		s.settlePickUp(key, true)
+	}
 }
 
 // tick advances the whole world by one step and fans out the snapshot.
@@ -999,6 +1016,9 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	}
 	// One read serves both the strict check and the identity. Outside s.mu:
 	// a store round trip must not stall the tick.
+	s.sessionMu.RLock()
+	seated := sync.OnceFunc(s.sessionMu.RUnlock) // before any refuse/fail: their leave takes it again
+	defer seated()
 	row := loadPlayer(ctx, s.store, token)
 	owned := row != nil && row.AccountID != ""
 	if !owned && !s.Guests() {
@@ -1006,12 +1026,14 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		// log — it is the player's whole credential.
 		joinRefused.Inc()
 		log.Printf("join: refused (has_token=%v row=%v)", token != "", row != nil)
+		seated()
 		c.refuse()
 		return
 	}
 	s.mu.Lock()
 	if c.entity != nil || s.closing {
 		s.mu.Unlock()
+		seated()
 		c.fail() // already joined or server shutting down
 		return
 	}
@@ -1114,6 +1136,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		s.mu.Unlock()
 		c.ident.discard()
 		log.Printf("join: refused entity %d (account deleted mid-join)", id)
+		seated()
 		c.refuse()
 		return
 	}
@@ -1127,6 +1150,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		}
 	}
 	s.mu.Unlock()
+	seated()
 
 	// After publishing, so every client that must hear the joiner's weapon
 	// is already in s.clients.
@@ -1222,6 +1246,8 @@ func (s *Server) Retag(token, name, hair, skin, suit string) {
 }
 
 func (s *Server) leave(c *client) {
+	s.sessionMu.RLock()
+	defer s.sessionMu.RUnlock()
 	s.mu.Lock()
 	if c.entity == nil {
 		s.mu.Unlock()
@@ -1240,6 +1266,10 @@ func (s *Server) leave(c *client) {
 	// save, so a quick disconnect keeps the shots it fired.
 	wear, uses := c.wearPending, c.usesPending
 	c.wearPending, c.usesPending = nil, nil
+	// ...and XP not yet swept: a settled pick-up has no machine left to
+	// pay it again (issue #163).
+	xp := c.xpPending
+	c.xpPending = nil
 	s.removeFromParty(c) // roster updates reach the survivors (GDD, Phase 10)
 	delete(s.clients, id)
 	s.history.Forget(id)
@@ -1258,6 +1288,16 @@ func (s *Server) leave(c *client) {
 				}
 				for _, u := range uses {
 					sim.UseUID(p, u.UID, u.N, u.Per)
+				}
+			})
+		}
+		if len(xp) > 0 {
+			c.ident.Mutate(func(p *store.Player) {
+				if p.Skills.XP == nil {
+					p.Skills.XP = map[string]int64{}
+				}
+				for skill, n := range xp {
+					p.Skills.XP[skill] += n
 				}
 			})
 		}

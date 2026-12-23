@@ -12,7 +12,8 @@
 // time) and token. XP is owed to that token per landed unit and paid when
 // that character next opens or works the machine (any machine cmd, or a
 // buffer move) — "XP on collection", so an offline crafter's level never
-// changes behind the store's back.
+// changes behind the store's back. Picking the machine up is the last touch
+// there can be, so it pays everyone still owed (settlePickUp).
 //
 // Hauling: one linked container feeds the input side (a unit pulls exactly
 // what it still needs, by the job's grade pick) and one takes the output
@@ -26,6 +27,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -278,6 +280,50 @@ func (s *Server) payMachineXPLocked(c *client, m *machineState) map[string]int64
 		c.awardLocked(skill, xp)
 	}
 	return owed
+}
+
+// settlePickUp pays every queuer what picked-up machine key still owed them
+// and deletes its row, all in one store transaction (issue #163). That is the
+// queuers' last touch: the machine is gone. A character in the world is paid
+// in memory too, since their next save replaces the row; sessionMu keeps
+// anyone from being between the two. If the store fails nobody is paid and
+// the row keeps the debt. final is CloseAll's call, after every session's
+// last save; the background call leaves a closing server's to it. Called
+// with no lock held: a leave under sessionMu waits for its own identity.
+func (s *Server) settlePickUp(key string, final bool) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
+	s.mu.Lock()
+	owed, ok := s.settling[key]
+	if !ok || s.closing && !final {
+		s.mu.Unlock()
+		return
+	}
+	live := map[string]*client{}
+	for _, c := range s.clients {
+		live[c.ownerKey()] = c
+	}
+	s.mu.Unlock()
+	if s.store != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		defer cancel()
+		if err := s.store.DeleteStructurePaying(ctx, key, owed); err != nil {
+			log.Printf("machines: settling %s: %v", key, err)
+			return
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.settling, key)
+	for token, skills := range owed {
+		if c := live[token]; c != nil {
+			for skill, xp := range skills {
+				c.awardLocked(skill, xp)
+			}
+		}
+	}
 }
 
 // machineViewLocked is m as the panel shows it. Under s.mu.

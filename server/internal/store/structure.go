@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
+	"time"
 )
 
 // Structure is one row of the `structure` table (Phase 23, migration 008):
@@ -97,6 +100,66 @@ func (s *Store) PutStructure(ctx context.Context, st *Structure) error {
 func (s *Store) DeleteStructure(ctx context.Context, id string) error {
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM structure WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("store: deleting structure: %w", err)
+	}
+	return nil
+}
+
+// DeleteStructurePaying removes one structure and adds owed (token -> skill
+// -> XP) to those characters' rows, in one transaction: a machine's debt
+// leaves its row exactly when it reaches the queuers' (issue #163). With the
+// row already gone it pays nothing, so a repeat is harmless. A token without
+// a row (a deleted character, a tokenless session) is skipped.
+func (s *Store) DeleteStructurePaying(ctx context.Context, id string, owed map[string]map[string]int64) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", err)
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `DELETE FROM structure WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("store: deleting structure: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("store: deleting structure: %w", err)
+	} else if n == 0 {
+		return nil // an earlier call paid it
+	}
+	for _, token := range slices.Sorted(maps.Keys(owed)) { // one lock order
+		// The write first: it holds the row on both engines, so the sheet
+		// read next is the one the last statement replaces.
+		res, err := tx.ExecContext(ctx, `UPDATE player SET updated_ms = $1 WHERE token = $2`, time.Now().UnixMilli(), token)
+		if err != nil {
+			return fmt.Errorf("store: paying owed xp: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return fmt.Errorf("store: paying owed xp: %w", err)
+		} else if n == 0 {
+			continue
+		}
+		var raw string
+		if err := tx.QueryRowContext(ctx, `SELECT skills FROM player WHERE token = $1`, token).Scan(&raw); err != nil {
+			return fmt.Errorf("store: paying owed xp: %w", err)
+		}
+		var sheet SkillsState
+		if err := json.Unmarshal([]byte(raw), &sheet); err != nil {
+			return fmt.Errorf("store: player has unreadable skills: %w", err)
+		}
+		if sheet.XP == nil {
+			sheet.XP = map[string]int64{}
+		}
+		for skill, xp := range owed[token] {
+			sheet.XP[skill] += xp
+		}
+		out, err := json.Marshal(sheet)
+		if err != nil {
+			return fmt.Errorf("store: encoding skills: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE player SET skills = $1 WHERE token = $2`, string(out), token); err != nil {
+			return fmt.Errorf("store: paying owed xp: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: paying owed xp: %w", err)
 	}
 	return nil
 }

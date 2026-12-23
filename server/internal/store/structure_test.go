@@ -114,3 +114,45 @@ func TestStructureDeleteCascades(t *testing.T) {
 		}
 	})
 }
+
+// Issue #163: the row goes and its debt lands on the queuers' sheets
+// together, once; the rest of each sheet and a missing character are left be.
+func TestDeleteStructurePaying(t *testing.T) {
+	eachEngine(t, func(t *testing.T, s *Store) {
+		ctx := context.Background()
+		for _, p := range []*Player{
+			{Token: "tok-a", Name: "Ana", Skills: SkillsState{XP: map[string]int64{"smithing": 5, "mining": 9}, Discovered: []string{"relay"}}},
+			{Token: "tok-b", Name: "Bo"},
+			{Token: "tok-c", Name: "Cy"},
+		} {
+			if err := s.PutPlayer(ctx, p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.PutStructure(ctx, &Structure{ID: "s_1", Owner: "tok-c", Item: "structure.smelter"}); err != nil {
+			t.Fatal(err)
+		}
+		owed := map[string]map[string]int64{"tok-a": {"smithing": 14}, "tok-b": {"smithing": 7, "chemistry": 3}, "tok-gone": {"smithing": 1}}
+		for range 2 { // the repeat pays nothing
+			if err := s.DeleteStructurePaying(ctx, "s_1", owed); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if rows, err := s.ListStructures(ctx); err != nil || len(rows) != 0 {
+			t.Fatalf("rows %+v, %v; want none", rows, err)
+		}
+		for token, want := range map[string]SkillsState{
+			"tok-a": {XP: map[string]int64{"smithing": 19, "mining": 9}, Discovered: []string{"relay"}},
+			"tok-b": {XP: map[string]int64{"smithing": 7, "chemistry": 3}},
+			"tok-c": {XP: map[string]int64{}},
+		} {
+			p, err := s.GetPlayer(ctx, token)
+			if err != nil || p == nil || !reflect.DeepEqual(p.Skills, want) {
+				t.Errorf("%s: %+v, %v; want sheet %+v", token, p, err, want)
+			}
+		}
+		if p, err := s.GetPlayer(ctx, "tok-gone"); err != nil || p != nil {
+			t.Errorf("a missing character came back: %+v, %v", p, err)
+		}
+	})
+}
