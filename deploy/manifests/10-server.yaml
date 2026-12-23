@@ -8,6 +8,12 @@ metadata:
     app.kubernetes.io/part-of: space-adventure
 spec:
   replicas: 1
+  # Recreate, not RollingUpdate: a server loads every bank, hold and building
+  # at boot, so one that starts while the old one still has players misses
+  # what they move, and loses it (#257). The old pod warns its players, saves
+  # and exits first; the game and the site are down in between.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: server
@@ -17,6 +23,9 @@ spec:
         app.kubernetes.io/name: server
         app.kubernetes.io/part-of: space-adventure
     spec:
+      # SA_SHUTDOWN_NOTICE, then the final saves (at most 10 s) and the HTTP
+      # shutdown (5 s). Past this the pod is killed with saves unwritten.
+      terminationGracePeriodSeconds: 60
       securityContext:
         runAsNonRoot: true
       containers:
@@ -40,6 +49,9 @@ spec:
             # took the pulse rifle out of the shop, so it is seeded too.
             - name: SA_START
               value: "credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"
+            # How long players are warned before a restart.
+            - name: SA_SHUTDOWN_NOTICE
+              value: 30s
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

@@ -186,6 +186,7 @@ async function runOne (t, lane) {
     SA_PROXY_PORT: String(P + 1), SA_TARGET_HOST: '127.0.0.1', SA_TARGET_PORT: String(P),
     T44_PORT: String(P), T45_PORT: String(P), T47_PORT: String(P), T48_PORT: String(P), T49_PORT: String(P), T50_PORT: String(P), T51_PORT: String(P), T52_PORT: String(P),
     SA_SERVER_BIN: bin,
+    SA_ORBITAL_TRAINING: '0', // a self test's servers too: its new characters start on the planet
     ...(t.env ?? {}),
   }
   // A test that reads its own *_DATABASE_URL runs on SQLite unless the caller set one.

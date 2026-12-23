@@ -265,9 +265,22 @@ func runServer(args []string) error {
 		Help: "Live WebSocket sessions.",
 	}, func() float64 { return float64(world.OnlineCount()) }))
 
+	// SA_SHUTDOWN_NOTICE: how long players are warned before a SIGTERM ends
+	// the world (RUNBOOK "What players see"). Unset: no warning, a harness
+	// or a developer wants the process gone. The pod's
+	// terminationGracePeriodSeconds must cover it plus the final saves.
+	var notice time.Duration
+	if v := os.Getenv("SA_SHUTDOWN_NOTICE"); v != "" {
+		if notice, err = time.ParseDuration(v); err != nil || notice < 0 {
+			return fmt.Errorf("SA_SHUTDOWN_NOTICE: %q is not a duration like 30s", v)
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go world.Run(ctx)
+	runCtx, stopWorld := context.WithCancel(context.Background()) // outlives ctx by the warning
+	defer stopWorld()
+	go world.Run(runCtx)
 
 	errCh := make(chan error, 2)
 	go func() {
@@ -292,6 +305,10 @@ func runServer(args []string) error {
 		}
 		return err
 	case <-ctx.Done():
+		stop() // a second signal ends the process at once
+		log.Printf("shutting down: %d player(s) online, notice %s", world.OnlineCount(), notice)
+		world.WarnRestart(notice)
+		stopWorld()
 		// Close the WebSocket connections first: they are not "idle"
 		// connections, so Shutdown alone would wait out its timeout.
 		world.CloseAll()

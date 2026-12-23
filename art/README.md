@@ -191,7 +191,8 @@ retired 11-bone skeleton and is kept for its older docs.
 GDD "Faces and hair". The Colonist (`char.player`, `char.player.f`) is a
 deliberately different body from the Vanguard (UBC): slimmer and shorter,
 eyes at **1.65 m** (`eye` per VARIANT in human.py; UBC stays 1.70), the
-same 9000-tri ceiling.
+9,000-triangle ceiling for the original import. The playable Colonist pass
+below has a 15,000-triangle ceiling (#276).
 
 - **Build**: MakeHuman macros muscle 0.40 / 0.38, weight 0.45 / 0.42,
   proportions 0.75 / 0.8, plus detail targets (`targets` in the variant,
@@ -359,7 +360,7 @@ the server's `worn` event for slot `hair` names `hair.<style>`, and
 `file: null` and `tris: 0`; the client's registry skips rows without a
 file, so wearing it hangs nothing. verify.mjs holds every `hair.*` glb to
 one mesh named `hair`, every primitive in material `hair`, weights on the
-`head` bone only, 1500 tris.
+`head` bone only, at most 9,000 tris.
 
     blender -b --python tools/bpy/hair.py [-- char.player ...|base]
     for r in recipes/hair.*.json; do node tools/import_pack.mjs $r; done
@@ -663,7 +664,11 @@ npm test
 ```
 
 Blender reduces the bodies, cuts and caps the first-person parts and adds
-forearm twist weights. The eyes sample the same rings as the study.
+forearm twist weights. The playable Colonists retain up to 15,000 triangles
+each. Head normals are sampled from the sculpt before reduction. The exporter
+embeds a 512 × 512 face texture for each head, with neutral margins so the
+skin palette applies continuously across the neck. The eyes sample the same
+rings as the study. Rebuild all fitted styles whenever the head changes.
 The four curve grooms supply the silhouette of the wearable meshes.
 Buzz Fade is generated directly against each rest head. Its hair density
 texture lets the selected skin show through the temples and nape.
@@ -679,7 +684,17 @@ For a hair revision, run the same Blender pass and use
 `node tools/colonists.mjs --hair-only` to keep the shipped body meshes intact.
 Each style shares its color and normal maps across all fits in `art/tex/hair-*`.
 The upper half of the atlas shades the fitted shell. The lower half supplies
-strand masks for curved hair cards on Waves, Sweep, Curly Crop and High Bun.
+strand masks for Curly Crop and High Bun and opaque shading for Waves and
+Sweep. Each style uses a second surface for the blended hairline. Both surfaces
+share textures and normals along their boundary. The main locks write depth.
+Waves and Sweep taper to geometric tips so the character stage can apply
+multisample anti-aliasing along the whole silhouette.
+Waves and Sweep use the millimetre guides in `parted_locks` for the fringe,
+part and curls around the ears. Each guide fans out into two curved strips
+with different widths and tip lengths. Narrower strips add loose hairs.
+The style seed varies the taper, twist and curl of each strip across the same
+set of guides for every fit. Four texture strips vary the grain and highlights.
+Keep the combined mesh within 9,000 triangles per hair piece.
 Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that
 the helmet still hides the entire piece.

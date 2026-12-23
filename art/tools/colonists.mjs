@@ -8,8 +8,8 @@ const io = new NodeIO()
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const manifest = read('manifest.json')
 const skin = [.68, .49, .37]
-const hair = { waves: [.164, .068, .029], crop: [.069, .044, .032],
-  sweep: [.13, .057, .023], high_bun: [.092, .042, .022], fade: [.026, .017, .014] }
+const hair = { waves: [.25, .098, .046], crop: [.069, .044, .032],
+  sweep: [.85, .91, 1], high_bun: [.092, .042, .022], fade: [.026, .017, .014] }
 const colors = { skin, boot: skin, linen: [.57, .45, .32], elastic: [.017, .026, .039],
   amber: [.94, .235, .017], binding: [.32, .25, .19] }
 
@@ -29,13 +29,19 @@ async function replace(asset, template, source, style) {
   for (const obj of [...old, ...root.listMaterials(), ...root.listTextures()]) obj?.dispose()
 
   const mats = new Map()
+  const portrait = style ? null : doc.createMaterial('skin').setMetallicFactor(0)
+    .setRoughnessFactor(.76).setBaseColorFactor([...skin, 1])
+    .setBaseColorTexture(doc.createTexture().setMimeType('image/png').setImage(readFileSync('build/' + asset.id + '.png')))
   const acc = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array)
   asset.tris = 0
   asset.surfaces = {}
   for (const mesh of root.listMeshes()) {
     const name = mesh.getName()
-    asset.surfaces[name] = Object.keys(parts[name])
+    asset.surfaces[name] = Object.keys(parts[name]).map(id => id === 'roots' ? 'hair' : id)
     for (const [id, {vertices, indices}] of Object.entries(parts[name])) {
+      if (style && id === 'roots') {
+        mats.set(id, mats.get('hair').clone().setAlphaMode('BLEND').setDoubleSided(false))
+      }
       if (!mats.has(id)) {
         const mat = doc.createMaterial(id).setMetallicFactor(0).setRoughnessFactor(id === 'eye' ? .26 : id === 'boot' ? .74 : .72)
           .setBaseColorFactor([...(colors[id] ?? [1, 1, 1]), 1])
@@ -55,8 +61,10 @@ async function replace(asset, template, source, style) {
             return doc.createTexture().setMimeType('image/png').setImage(data).setURI('../' + file)
           }
           mat.setBaseColorTexture(map('')).setNormalTexture(map('-normal'))
-          mat.setRoughnessFactor(style === 'fade' ? .79 : style === 'crop' ? .76 : .66)
-          mat.setAlphaMode(style === 'fade' ? 'BLEND' : 'MASK')
+          mat.setRoughnessFactor(style === 'fade' ? .79 : style === 'crop' ? .76 : style === 'high_bun' ? .66 : .78)
+          // Waves and Sweep taper in geometry, so MSAA can cover even subpixel tips.
+          const masked = style === 'crop' || style === 'high_bun'
+          mat.setAlphaMode(style === 'fade' ? 'BLEND' : masked ? 'MASK' : 'OPAQUE')
         }
         mats.set(id, mat)
       }
@@ -77,7 +85,13 @@ async function replace(asset, template, source, style) {
         .setAttribute('NORMAL', acc('VEC3', floats(1)))
         .setAttribute('JOINTS_0', acc('VEC4', new Uint8Array(ids)))
         .setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array(weights)))
-      if (name === 'head' || style) p.setAttribute('COLOR_0', acc('VEC3', floats(2)))
+      if (name === 'head' && id === 'skin') {
+        // Project the portrait on the face. Slide the rear UVs into the
+        // neutral lower margin to avoid projecting the lips onto the nape.
+        p.setMaterial(portrait).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(
+          vertices.flatMap(([[x, y, z]]) => [.5 + x / .256,
+            Math.min(.99, (1.766 - y + Math.max(0, z + .095) * 4) / .256)]))))
+      } else if (name === 'head' || style) p.setAttribute('COLOR_0', acc('VEC3', floats(2)))
       if (id === 'suit') p.setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(
         vertices.flatMap(([[x, y, z]]) => [x + z, y]))))
       if (style) p.setAttribute('TEXCOORD_0', acc('VEC2', floats(4)))
@@ -85,7 +99,7 @@ async function replace(asset, template, source, style) {
       asset.tris += indices.length / 3
     }
   }
-  if (asset.tris > (style ? 1500 : 9000)) throw Error(asset.id + ' exceeds budget')
+  if (asset.tris > (style ? 9000 : 15000)) throw Error(asset.id + ' exceeds budget')
   if (style) await writeGlbWithUris(doc, asset.file)
   else await io.write(asset.file, doc)
 }

@@ -59,6 +59,35 @@ type identity struct {
 	// PutPlayer would re-INSERT it, owned by an account that is gone.
 	saveMu    sync.Mutex
 	discarded bool
+
+	// Two paths write the row: save, and a move of items between the bag and
+	// storage (storage.go). A copy of the row takes the next rev under mu;
+	// putMu is held across the store write, and a copy older than the last
+	// one written is not written over it. closed: the final save is done, and
+	// the row may already be another session's. putMu guards written, closed.
+	rev     uint64
+	putMu   sync.Mutex
+	written uint64
+	closed  bool
+}
+
+// rowCopy is the row at one moment. rev orders copies of one identity.
+type rowCopy struct {
+	id  *identity
+	p   store.Player
+	rev uint64
+}
+
+// copyLocked copies the row for a store write. Under id.mu.
+func (id *identity) copyLocked() *rowCopy {
+	id.rev++
+	return &rowCopy{id: id, p: id.player.Clone(), rev: id.rev}
+}
+
+func (id *identity) copyRow() *rowCopy {
+	id.mu.Lock()
+	defer id.mu.Unlock()
+	return id.copyLocked()
 }
 
 // loadPlayer reads token's row: nil for an empty token, a missing row, or
@@ -72,7 +101,7 @@ func loadPlayer(ctx context.Context, st *store.Store, token string) *store.Playe
 		return st.GetPlayer(ctx, token)
 	})
 	if err != nil {
-		log.Printf("identity: load %q: %v", token, err)
+		log.Printf("identity: load %s: %v", store.LogID(token), err)
 		return nil
 	}
 	return loaded
@@ -97,7 +126,7 @@ func joinIdentity(ctx context.Context, st *store.Store, reg *defs.Registry, toke
 		// Phase 29: an older row's stacks of unique items, skin ids and
 		// item-id worn slots become instances, lazily, here.
 		if err := sim.Normalize(&id.player, reg); err != nil {
-			log.Printf("identity: migrating %q: %v", token, err)
+			log.Printf("identity: migrating %s: %v", store.LogID(token), err)
 		}
 	}
 
@@ -117,12 +146,13 @@ func NewDefaultPlayer(reg *defs.Registry, token, name string, spawn [3]float64) 
 
 func defaultPlayer(reg *defs.Registry, token, name string, spawn [3]float64) store.Player {
 	p := store.Player{
-		Token:    token,
-		Name:     name,
-		Credits:  reg.StartCredits,
-		Equipped: map[string]store.Stack{},
-		Pos:      spawn,
-		Planet:   reg.Planet.ID,
+		Token:       token,
+		CharacterID: store.NewCharacterID(),
+		Name:        name,
+		Credits:     reg.StartCredits,
+		Equipped:    map[string]store.Stack{},
+		Pos:         spawn,
+		Planet:      reg.Planet.ID,
 	}
 	for _, it := range reg.StartItems {
 		if err := sim.Grant(&p, reg, defs.ItemQty{Item: it.Item, Qty: it.Qty, Grade: it.Grade}, "", sim.BaseQuality); err != nil {
@@ -180,12 +210,21 @@ func (id *identity) save(parent context.Context) {
 	if id.discarded {
 		return
 	}
-	p := id.Snapshot()
-	if _, err := callStore(parent, "store.put_player", func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, id.st.PutPlayer(ctx, &p)
-	}); err != nil {
-		log.Printf("identity: save %q: %v", id.token, err)
+	row := id.copyRow()
+	id.putMu.Lock()
+	for row.rev < id.written { // a move wrote a newer bag since the copy
+		id.putMu.Unlock()
+		row = id.copyRow()
+		id.putMu.Lock()
 	}
+	defer id.putMu.Unlock()
+	if _, err := callStore(parent, "store.put_player", func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, id.st.PutPlayer(ctx, &row.p)
+	}); err != nil {
+		log.Printf("identity: save %s: %v", store.LogID(id.token), err)
+		return
+	}
+	id.written = row.rev
 }
 
 // discard makes every later save a no-op, after waiting out one in flight.
@@ -211,6 +250,9 @@ func (id *identity) Close(ctx context.Context) {
 	id.stopOnce.Do(func() { close(id.stop) })
 	id.wg.Wait()
 	id.save(ctx)
+	id.putMu.Lock()
+	id.closed = true
+	id.putMu.Unlock()
 }
 
 // callStore runs fn on a background goroutine under a storeTimeout

@@ -52,6 +52,7 @@ const CELL = 4.0;
 const CELL_MARGIN = 0.45;
 
 const BUDGETS = [
+  [/^char\.player(\.f)?$/, 15000],
   [/^char\./, 9000],
   [/^npc\./, 9000],
   [/^ship\./, 15000],
@@ -75,7 +76,7 @@ const BUDGETS = [
   [/^melee\./, 2000],  // hand weapons (tools/bpy/rpg_items.py)
   [/^throw\./, 2000],  // thrown charges
   [/^potion\./, 2000],
-  [/^hair\./, 1500],   // worn hair pieces (tools/bpy/hair.py), per body    // the mob library (mobs/mobs.json): pack creatures, the Bestiary Imp is 15k
+  [/^hair\./, 9000],   // one equipped style per body
 ];
 
 // Node-name contracts: the client mounts things by these names, so a rename

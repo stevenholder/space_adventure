@@ -6,6 +6,22 @@ planet-wide PvP protection and three settlement sites. Follow with multiplayer
 contract tests and voluntary recruitment. The proposed system adds three
 faction worlds, one conflict planet and playable space around one star.
 
+**#276 Colonist detail — defaults chosen, open to review.** The two playable
+Body A meshes can use up to 15,000 triangles each to preserve the sculpt
+around the eyes, mouth and jaw. Hair remains capped at 9,000 per style.
+
+**#268 Character portraits — defaults chosen, open to review.** The character
+stage uses at least 4× MSAA to smooth strand edges and restores the previous
+viewport setting when it closes.
+
+**#266 Hair detail — defaults chosen, open to review.** Sweep uses the cool
+silver from the owner’s side-swept reference. Waves and Sweep use layered,
+tapered locks. Both styles, Curly Crop and High Bun use blended hairlines.
+
+**#261 Wearable hair — defaults chosen, open to review.** Allow up to 9,000
+triangles per equipped hairstyle for smooth portrait silhouettes. Waves and
+Sweep use rounded locks. Lower-density styles retain their existing meshes.
+
 **#227 Playable Colonists — defaults chosen, open to review.** Body A uses
 the [Blender pair](../art/README.md#colonist-base-studies-225) with sleeveless
 undershirts and fitted briefs. The suit swatch colors the slate panels.
@@ -2604,6 +2620,9 @@ Decisions (user, 2026-12-19):
 | 35 | Planets | Planet as data, biome resource tables, procedural nodes, shard per planet, travel |
 | 36 | Space lanes | Lane shards, ship interiors as moving bases, ship combat, wrecks, stations, space mining |
 
+How the shards of Phases 35 and 36 own characters and hand them over:
+[SERVER-MESH.md](SERVER-MESH.md) (agreed, not built).
+
 ## Starting worlds (user, 2026-12-19)
 
 Five planets at launch of Phase 35:
@@ -2852,7 +2871,7 @@ Named so nobody builds them speculatively, and so the trigger is explicit.
 
 | Thing | Build it when |
 |---|---|
-| Sharding, delta snapshots, multiple server processes | one process actually saturates — measure first |
+| Delta snapshots, more than one process for the same place | one process actually saturates — measured in `docs/SERVER-MESH.md` "Baseline". One process per place is Phase 35/36 work, contracts in the same document |
 | OAuth / password reset email | Phase 16 made accounts the only door; reset needs SMTP that does not exist |
 | More bodies and hair styles | colours landed in Phase 21; a new body is a third model, a style is one hair.py row — when the two models and six styles feel thin |
 | Managed/hosted Postgres, replicas, backups | deploying somewhere real — the DSN is already the only thing that changes |

@@ -1,0 +1,363 @@
+package mesh
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"space-adventure/server/internal/store"
+)
+
+// Character is the right to save one character, from taking it until it is
+// released or moved. Not safe for concurrent use: a host saves a character
+// from one goroutine at a time.
+type Character struct {
+	ID    string // public
+	Place Place
+	Epoch int64
+	Rev   int64 // of the last save that was tried
+
+	token string
+}
+
+// Taken is a character as the database has it when a host takes it.
+type Taken struct {
+	*Character
+	Row     *store.Player
+	Storage []store.Structure // its bank and holds
+	Safe    *SafePlace        // nil: none saved yet
+	Inbox   []Grant
+}
+
+// SafePlace is where a character comes back.
+type SafePlace struct {
+	Place string     `json:"place"`
+	Pos   [3]float64 `json:"pos"`
+	Quat  [4]float64 `json:"quat"`
+}
+
+// Grant is something owed to a character by a host that does not own it.
+type Grant struct {
+	ID          string
+	CharacterID string // public id of who gets it
+	JSON        string
+}
+
+// ownStorage matches the rows of one character's bank and holds.
+const ownStorage = `owner = $1 AND (id LIKE 'bank:%' OR id LIKE 'cargo:%')`
+
+// TakeCharacter makes h the one host that may save token's character, if
+// nobody else may. p is where the character is; h must hold it. ErrHeld: it
+// is being played, on h or elsewhere. A character left by a dead host in the
+// middle of an arrival is Recover's, and refused here with ErrTransfer.
+func (h *Host) TakeCharacter(ctx context.Context, token string, p Place) (*Taken, error) {
+	// The database may already name h, from a take whose answer was lost: what
+	// h has is what it knows it has.
+	h.mu.Lock()
+	before := h.taken[token]
+	if before == taking {
+		h.mu.Unlock()
+		return nil, fmt.Errorf("mesh: taking a character: %w", ErrHeld)
+	}
+	h.taken[token] = taking
+	h.mu.Unlock()
+	var out *Taken
+	err := h.db.tx(ctx, "taking a character", func(t *tx) error {
+		var old sql.NullString
+		err := t.row(`SELECT owner_host FROM player WHERE token = $1`, token).Scan(&old)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNoCharacter
+		}
+		if err != nil {
+			return err
+		}
+		if old.String == h.UID && before == has {
+			return ErrHeld
+		}
+		before = no // the database knows better: it went to another host
+		epoch, ok := h.epochOf(p)
+		if !ok {
+			return ErrPlaceLost
+		}
+		if err := t.lockHosts(h.UID, old.String); err != nil {
+			return err
+		}
+		if err := t.lockPlace(h.UID, p, epoch); err != nil {
+			return err
+		}
+		var now, arrival sql.NullString
+		err = t.row(`SELECT owner_host, arrival_id FROM player WHERE token = $1 AND planet = $2 AND instance = $3 FOR UPDATE`,
+			token, p.ID, p.Instance).Scan(&now, &arrival)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNoCharacter
+		}
+		if err != nil {
+			return err
+		}
+		if now != old {
+			return ErrHeld // taken since we looked
+		}
+		if old.String != h.UID {
+			if err := t.dead(old.String); err != nil {
+				return err
+			}
+		}
+		if arrival.Valid {
+			return ErrTransfer
+		}
+		if out, err = t.take(h, token, p); err != nil {
+			return err
+		}
+		return t.live(h.UID)
+	})
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err != nil {
+		if h.taken[token] == taking {
+			h.taken[token] = before
+		}
+		if h.taken[token] == no {
+			delete(h.taken, token)
+		}
+		return nil, err
+	}
+	h.taken[token] = has
+	return out, nil
+}
+
+// What a host knows about a token.
+type hold int
+
+const (
+	no hold = iota
+	taking
+	has
+)
+
+func (h *Host) forget(token string) {
+	h.mu.Lock()
+	delete(h.taken, token)
+	h.mu.Unlock()
+}
+
+// remember notes characters that came to h by a transfer.
+func (h *Host) remember(tokens ...string) {
+	h.mu.Lock()
+	for _, t := range tokens {
+		h.taken[t] = has
+	}
+	h.mu.Unlock()
+}
+
+// take gives a locked, unowned character to h and reads all of it.
+func (t *tx) take(h *Host, token string, p Place) (*Taken, error) {
+	c := &Character{Place: p, token: token}
+	var safe sql.NullString
+	if err := t.row(`UPDATE player SET owner_host = $2, owner_epoch = owner_epoch + 1 WHERE token = $1
+		RETURNING character_id, owner_epoch, save_rev, safe_place`, token, h.UID).Scan(&c.ID, &c.Epoch, &c.Rev, &safe); err != nil {
+		return nil, err
+	}
+	out := &Taken{Character: c}
+	var err error
+	if out.Row, err = store.ReadPlayer(t.ctx, t.Tx, token); err != nil {
+		return nil, err
+	}
+	if out.Storage, err = store.ReadStructures(t.ctx, t.Tx, ownStorage, token); err != nil {
+		return nil, err
+	}
+	if safe.Valid {
+		if err := json.Unmarshal([]byte(safe.String), &out.Safe); err != nil {
+			return nil, fmt.Errorf("character %s has an unreadable safe place: %w", c.ID, err)
+		}
+	}
+	rows, err := t.QueryContext(t.ctx, `SELECT id, character_id, grant_json FROM mesh_inbox WHERE character_id = $1 AND collected_ms IS NULL ORDER BY id`, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var g Grant
+		if err := rows.Scan(&g.ID, &g.CharacterID, &g.JSON); err != nil {
+			return nil, err
+		}
+		out.Inbox = append(out.Inbox, g)
+	}
+	return out, rows.Err()
+}
+
+// CharacterSave is one character's part of a Save.
+type CharacterSave struct {
+	*Character
+	Row *store.Player
+	// Storage is its bank and holds as they are now: rows not named here are
+	// left alone.
+	Storage []store.Structure
+	Safe    *SafePlace // nil keeps the one there is
+	Arrived bool       // the first save after a crossing: the snapshot is done with
+	Release bool       // the last save: nobody plays the character any more
+	Collect []string   // inbox grants that Row now includes
+}
+
+// Save is one write by a host in one place: everything in it, or nothing.
+type Save struct {
+	Place      Place
+	Characters []CharacterSave
+	Put        []store.Structure // buildings; Planet is ignored, they stand in Place
+	Delete     []string          // buildings
+	Grants     []Grant           // for characters of any host
+}
+
+// Save writes s if h still may. After any error nothing was written, unless
+// the answer to the commit was lost; saving the present state again is right in
+// both cases. ErrNotOwner is final: stop playing the character.
+func (h *Host) Save(ctx context.Context, s Save) error {
+	chars := slices.Clone(s.Characters)
+	slices.SortFunc(chars, func(a, b CharacterSave) int { return strings.Compare(a.ID, b.ID) })
+	// Every try has its own number: one that failed may have been written, or
+	// be written yet.
+	for i := range chars {
+		chars[i].Character.Rev++
+	}
+	err := h.db.tx(ctx, "saving", func(t *tx) error {
+		if err := t.fence(h, s.Place); err != nil {
+			return err
+		}
+		for i := range chars { // every player lock before any structure lock
+			if chars[i].Place != s.Place {
+				return ErrPlaceLost
+			}
+			if err := t.saveRow(h, &chars[i]); err != nil {
+				return err
+			}
+		}
+		// Structures by id, whatever is done to them.
+		type write struct {
+			id string
+			do func() error
+		}
+		var writes []write
+		for _, c := range chars {
+			for i := range c.Storage {
+				writes = append(writes, write{c.Storage[i].ID, func() error { return t.putOwn(c.token, s.Place, &c.Storage[i]) }})
+			}
+		}
+		for i := range s.Put {
+			writes = append(writes, write{s.Put[i].ID, func() error { return t.putBuilding(s.Place, &s.Put[i]) }})
+		}
+		for _, id := range s.Delete {
+			writes = append(writes, write{id, func() error { return t.deleteBuilding(s.Place, id) }})
+		}
+		slices.SortStableFunc(writes, func(a, b write) int { return strings.Compare(a.id, b.id) })
+		for _, w := range writes {
+			if err := w.do(); err != nil {
+				return err
+			}
+		}
+		for _, g := range s.Grants {
+			// Repeating a grant is harmless, even after it was collected; one
+			// for a deleted character is dropped.
+			if _, err := t.exec(`INSERT INTO mesh_inbox (id, character_id, grant_json)
+				SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM player WHERE character_id = $2) ON CONFLICT (id) DO NOTHING`, g.ID, g.CharacterID, g.JSON); err != nil {
+				return err
+			}
+		}
+		return t.live(h.UID)
+	})
+	if err != nil {
+		return err
+	}
+	for _, c := range chars {
+		if c.Release {
+			h.forget(c.token)
+		}
+	}
+	return nil
+}
+
+// saveRow is the fence's third statement with the row's own columns, and says
+// why it was refused. The name and looks are the site's to change, not ours.
+func (t *tx) saveRow(h *Host, c *CharacterSave) error {
+	doc, err := store.EncodePlayer(c.Row)
+	if err != nil {
+		return err
+	}
+	safe, err := safeJSON(c.Safe)
+	if err != nil {
+		return err
+	}
+	n, err := t.exec(`UPDATE player SET save_rev = $1, credits = $2, inventory = $3, equipped = $4, missions = $5, skills = $6,
+			pos_x = $7, pos_y = $8, pos_z = $9, updated_ms = $10, safe_place = COALESCE($11, safe_place),
+			arrival_id = CASE WHEN $12 OR $13 THEN NULL ELSE arrival_id END, owner_host = CASE WHEN $13 THEN NULL ELSE owner_host END
+		WHERE character_id = $14 AND owner_host = $15 AND owner_epoch = $16 AND planet = $17 AND instance = $18 AND save_rev < $1`,
+		c.Rev, c.Row.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
+		c.Row.Pos[0], c.Row.Pos[1], c.Row.Pos[2], time.Now().UnixMilli(), safe, c.Arrived, c.Release,
+		c.ID, h.UID, c.Epoch, c.Place.ID, c.Place.Instance)
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		if err := t.one(ErrNotOwner, `SELECT 1 FROM player WHERE character_id = $1 AND owner_host = $2 AND owner_epoch = $3`, c.ID, h.UID, c.Epoch); err != nil {
+			return err
+		}
+		return ErrStale
+	}
+	if len(c.Collect) > 0 {
+		// Only the owner collects, so one that is already collected was so by a
+		// save whose answer was lost. Row has it either way.
+		if _, err := t.exec(`UPDATE mesh_inbox SET collected_ms = `+dbNow+`
+			WHERE character_id = $1 AND id = ANY($2) AND collected_ms IS NULL`, c.ID, c.Collect); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func safeJSON(s *SafePlace) (any, error) {
+	if s == nil {
+		return nil, nil
+	}
+	b, err := json.Marshal(s)
+	return string(b), err
+}
+
+// putOwn writes one of a character's bank and hold rows. They are the
+// character's wherever it is; Planet only records where it last was.
+func (t *tx) putOwn(token string, p Place, st *store.Structure) error {
+	if st.Owner != token || !strings.HasPrefix(st.ID, "bank:") && !strings.HasPrefix(st.ID, "cargo:") {
+		return fmt.Errorf("%q is not this character's storage", store.LogKey(st.ID))
+	}
+	return t.put(p, st, `structure.owner = excluded.owner`)
+}
+
+func (t *tx) putBuilding(p Place, st *store.Structure) error {
+	if strings.HasPrefix(st.ID, "bank:") || strings.HasPrefix(st.ID, "cargo:") {
+		return fmt.Errorf("%q is a character's, not a building", store.LogKey(st.ID))
+	}
+	return t.put(p, st, `structure.planet = excluded.planet AND structure.instance = excluded.instance`)
+}
+
+func (t *tx) deleteBuilding(p Place, id string) error {
+	_, err := t.exec(`DELETE FROM structure WHERE id = $1 AND planet = $2 AND instance = $3
+		AND id NOT LIKE 'bank:%' AND id NOT LIKE 'cargo:%'`, id, p.ID, p.Instance)
+	return err
+}
+
+// put upserts st in p; an existing row is changed only where only holds.
+func (t *tx) put(p Place, st *store.Structure, only string) error {
+	stacks, err := store.EncodeStacks(st.Stacks)
+	if err != nil {
+		return err
+	}
+	return t.one(ErrIDTaken, `INSERT INTO structure (id, owner, owner_name, item, x, y, z, yaw, placed_ms, stacks, machine, planet, instance)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		ON CONFLICT (id) DO UPDATE SET owner = excluded.owner, owner_name = excluded.owner_name, item = excluded.item,
+			x = excluded.x, y = excluded.y, z = excluded.z, yaw = excluded.yaw, placed_ms = excluded.placed_ms,
+			stacks = excluded.stacks, machine = excluded.machine, planet = excluded.planet, instance = excluded.instance
+		WHERE `+only,
+		st.ID, st.Owner, st.OwnerName, st.Item, st.Pos[0], st.Pos[1], st.Pos[2], st.Yaw, st.PlacedMs, string(stacks), st.Machine, p.ID, p.Instance)
+}

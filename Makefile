@@ -196,7 +196,7 @@ test-pg:
 		docker rm -f $(PG_TEST_CONTAINER) >/dev/null; \
 		exit 1; \
 	fi
-	@cd server && TEST_DATABASE_URL='$(PG_TEST_URL)' go test -count=1 ./internal/store/...; \
+	@cd server && TEST_DATABASE_URL='$(PG_TEST_URL)' go test -count=1 -p 1 ./internal/store/... ./internal/mesh/...; \
 	status=$$?; \
 	docker rm -f $(PG_TEST_CONTAINER) >/dev/null; \
 	exit $$status

@@ -154,6 +154,18 @@ later "re-run failed jobs" of `release` alone publishes without asking.
 Only someone with write access can start that, and the not-superseded and
 `--live-build` checks still refuse a stale one.
 
+**What players see (#257).** The old server stops before the new one starts
+(`strategy: Recreate`), because two servers on one database overwrite each
+other's saves. Players get a 30 s countdown (`SA_SHUTDOWN_NOTICE`), are saved
+and disconnected, and their clients reconnect by themselves. On kind the game was
+away for about 11 s; pulling a new image adds to that. **If the new server does
+not start, nobody can play** until the undo has finished: up to 180 s for the
+rollout check, then the previous build's start. `kubectl rollout undo` and
+`rollout restart` go through the same warning. `terminationGracePeriodSeconds`
+(60) must stay longer than the notice plus the final saves. The first release
+that carries this still warns nobody: the server it stops predates the
+countdown.
+
 Every job uses the resolved sha for everything that is the candidate:
 `candidate/`, the image tag, the client exports, the notes bounds and the
 tag target. The workspace root (`github.sha`) is tooling only. If `main`
@@ -601,8 +613,9 @@ became ready within 180 s (bad image tag, crash loop, failing probe).
 pod states, then applied the undo rule. Exit 1: the last line is `rolled
 back deploy/server: verified on the baseline image <image> (baseline
 revision N, now revision M), rollout complete` -- recovered. Exit 4 or 3:
-next sections. Smoke did not run; nothing was released. The old pods keep
-serving throughout a stuck rolling update. If it was **Alloy** that
+next sections. Smoke did not run; nothing was released. **The game is down
+while a server rollout is stuck** (the old pod has already stopped, #257), so
+on exit 4 or 3 recover by hand at once. If it was **Alloy** that
 failed, nothing is undone (exit 4) and the server may already be on the
 new build with no release: fix and dispatch again, or `rollout undo
 deploy/server --to-revision=<baseline>` by hand to match the previous
@@ -719,6 +732,27 @@ To rotate the superuser password: patch the `password` key of
 `uri` keys within seconds. (Done 2026-09-02 after debug output echoed the
 old one into container logs.)
 
+## Wipe every character (#271)
+
+Only on the owner's word, by a person, and never during a release. It deletes
+every character with its bags, equipment, credits, skills and missions, all
+buildings, chests, banks and vehicle holds, and the training progress. Accounts
+stay: people sign in as before and make a new character.
+
+```sh
+tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups                    # shows the counts, changes nothing
+tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups --yes-delete <n>   # <n> = the characters it showed
+```
+
+It stops the server, takes a backup and checks it, deletes in one transaction,
+and starts the server again, also when a step failed. The game is down
+meanwhile. The backup holds e-mail addresses and password hashes: keep it
+private, and delete it when it is no longer needed. To undo a wipe, stop the
+server, restore that file into an empty database, and start the server.
+
+Proven on kind, with a restore. Not yet run against the production database
+(CloudNativePG), so run the first form there well ahead of the day.
+
 ## Why there is no NetworkPolicy
 
 There was one (Postgres reachable only from the server, its replicas and
@@ -792,6 +826,10 @@ The server's own series
 are `space_adventure_build_info{build=...}` (equals `/version`),
 `space_adventure_players_online`, and `space_adventure_tick_seconds`
 (histogram; the 50 ms budget of 20 Hz is the line that matters).
+`space_adventure_tick_phase_seconds{phase=...}` splits a tick into `lock`,
+`sim`, `encode`, `fanout` and `after`, and `space_adventure_tick_late_seconds`
+is how late ticks start. Measure a server under load with
+`test/mesh-baseline.sh`, never against kind or production.
 
 **Logs.** The server writes JSON lines to stdout (`log/slog`; every
 `log.Printf` arrives as `level=INFO`). Alloy tails every pod's stdout in

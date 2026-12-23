@@ -281,19 +281,19 @@ func (s *Server) loadStructures(ctx context.Context) error {
 		if strings.HasPrefix(r.ID, "bank:") { // Phase 31: a character's bank
 			if err := s.loadBankLocked(r); err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: bank %s: %w", r.ID, err)
+				return fmt.Errorf("structures: bank %s: %w", store.LogKey(r.ID), err)
 			}
 			continue
 		}
 		if it, ok := s.reg.Items[r.Item]; ok && it.Kind == "vehicle" && strings.HasPrefix(r.ID, "cargo:") {
 			if err := s.loadHoldLocked(r); err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: cargo %s: %w", r.ID, err)
+				return fmt.Errorf("structures: cargo %s: %w", store.LogKey(r.ID), err)
 			}
 			continue
 		}
 		if it, ok := s.reg.Items[r.Item]; !ok || it.Kind != "structure" {
-			log.Printf("structures: skipping %s: %q is not a structure item", r.ID, r.Item)
+			log.Printf("structures: skipping %s: %q is not a structure item", store.LogKey(r.ID), r.Item)
 			continue
 		}
 		st := &structureState{Key: r.ID, Owner: r.Owner, OwnerName: r.OwnerName,
@@ -303,7 +303,7 @@ func (s *Server) loadStructures(ctx context.Context) error {
 			chest := store.Player{Inventory: r.Stacks}
 			if err := sim.Normalize(&chest, s.reg); err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: migrating %s: %w", r.ID, err)
+				return fmt.Errorf("structures: migrating %s: %w", store.LogKey(r.ID), err)
 			}
 			if !slices.Equal(chest.Inventory, r.Stacks) {
 				migrated = append(migrated, r.ID)
@@ -314,7 +314,7 @@ func (s *Server) loadStructures(ctx context.Context) error {
 			m, err := s.decodeMachine(r.Machine)
 			if err != nil {
 				s.mu.Unlock()
-				return fmt.Errorf("structures: machine %s: %w", r.ID, err)
+				return fmt.Errorf("structures: machine %s: %w", store.LogKey(r.ID), err)
 			}
 			st.Machine = m
 		}
@@ -352,8 +352,8 @@ func (s *Server) structureRowLocked(key string) (store.Structure, bool) {
 }
 
 // persistStructure writes key's current state, or deletes its row when it
-// is no longer in the world. Returns the row as read and the store's error,
-// already logged. Called with s.mu NOT held.
+// is no longer in the world. Returns the row as read before and the store's
+// error, already logged. Called with s.mu NOT held.
 func (s *Server) persistStructure(key string) (store.Structure, error) {
 	if s.store == nil || key == "" {
 		return store.Structure{}, nil
@@ -361,24 +361,9 @@ func (s *Server) persistStructure(key string) (store.Structure, error) {
 	s.structWriteMu.Lock()
 	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
-	row, live := s.structureRowLocked(key)
-	owing := s.settling[key] != nil
+	row, _ := s.structureRowLocked(key)
 	s.mu.Unlock()
-	if owing {
-		return row, nil // issue #163: the row holds the debt until settlePickUp pays it
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-	defer cancel()
-	var err error
-	if live {
-		err = s.store.PutStructure(ctx, &row)
-	} else {
-		err = s.store.DeleteStructure(ctx, key)
-	}
-	if err != nil {
-		log.Printf("structures: persisting %s: %v", key, err)
-	}
-	return row, err
+	return row, s.writeMoveLocked(nil, key)
 }
 
 // removeOwnedStructures takes every structure the tokens own out of the
@@ -441,13 +426,16 @@ func (s *Server) structureFor(c *client, id uint32) (structureInfo, bool) {
 
 // placeStructure puts item down in front of c: the cap, the ground and the
 // clearance, then take (the bag's unit), then the world. Returns the new
-// entity id or the refusal. Called with s.mu NOT held; persists after.
+// entity id or the refusal. Called with c's identity held and s.mu NOT;
+// persists the bag and the structure.
 func (s *Server) placeStructure(c *client, item string, take func() error) (uint32, string) {
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	id, key, reason := s.placeLocked(c, item, take)
 	s.mu.Unlock()
 	if reason == "" {
-		s.persistStructure(key)
+		s.writeMoveLocked(c.ident.copyLocked(), key)
 	}
 	return id, reason
 }
@@ -568,9 +556,10 @@ func refusalReason(err error) string {
 }
 
 // chestMove runs f on structure id's chest under s.mu — f also moves the
-// requester's own bag, which the cmd path already holds — and persists the
-// change. Returns the chest after. Called with s.mu NOT held.
-func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error) {
+// requester's own bag, which the cmd path already holds — and persists both
+// sides together. Returns the chest after. Under structWriteMu and c's
+// identity, s.mu NOT held.
+func (s *Server) chestMove(c *client, id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error) {
 	s.mu.Lock()
 	if m := s.machineOf(s.world.Ents[id]); m != nil && side != "" {
 		// Phase 33: a machine's buffer, run to now first so a take sees
@@ -584,7 +573,7 @@ func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) e
 		box := store.Player{Inventory: *buf}
 		if err := f(&box); err != nil {
 			s.mu.Unlock()
-			s.persistKeys(keys)
+			s.writeMoveLocked(nil, keys...)
 			return nil, err
 		}
 		*buf = box.Inventory
@@ -592,7 +581,7 @@ func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) e
 		keys = append(keys, structureOf(e).Key)
 		out := append([]store.Stack{}, (*buf)...)
 		s.mu.Unlock()
-		s.persistKeys(keys)
+		s.writeMoveLocked(c.ident.copyLocked(), keys...)
 		return out, nil
 	}
 	st := structureOf(s.world.Ents[id])
@@ -602,7 +591,7 @@ func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) e
 			out, key, err := s.holdMoveLocked(e, f)
 			s.mu.Unlock()
 			if err == nil {
-				s.persistHold(key)
+				s.writeMoveLocked(c.ident.copyLocked(), key)
 			}
 			return out, err
 		}
@@ -622,7 +611,7 @@ func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) e
 		s.syncWorldEnts()
 	}
 	s.mu.Unlock()
-	s.persistStructure(key)
+	s.writeMoveLocked(c.ident.copyLocked(), key)
 	return out, nil
 }
 
@@ -759,9 +748,9 @@ func (s *Server) drainPickUps(due []*client) {
 		case unstored:
 			go s.storePickUp(c, id, key)
 		case owing:
-			go s.settlePickUp(key)
+			go s.settlePickUp(key, c)
 		default:
-			go s.persistStructure(key)
+			go s.persistMove(c, key)
 		}
 	}
 }
@@ -777,13 +766,15 @@ type deliverResult struct {
 // (Phase 24) and persists it; qty 0 is a peek. take(item, n) moves at most
 // n out of the requester's bag — the cmd path's own player row, already
 // held — and returns how many it moved (sim refusal not_owned for none).
-// Called with s.mu NOT held.
+// Called with c's identity held and s.mu NOT.
 func (s *Server) deliver(c *client, id uint32, item string, qty int, take func(item string, n int) ([]store.Stack, error)) (deliverResult, error) {
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	res, key, err := s.deliverLocked(c, id, item, qty, take)
 	s.mu.Unlock()
 	if err == nil && key != "" {
-		s.persistStructure(key)
+		s.writeMoveLocked(c.ident.copyLocked(), key)
 	}
 	return res, err
 }

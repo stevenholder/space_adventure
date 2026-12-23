@@ -17,7 +17,9 @@
 #     metadata.generation EQUALS the response generation -- higher means
 #     someone wrote after us (a restart, scale, edit), and that state is
 #     not ours to undo. Revision, generation and image come from that one
-#     GET, so the pair is consistent.
+#     GET, so the pair is consistent. The revision must be the one made for
+#     this template: a Recreate deployment makes it only after the old pod
+#     has gone (lib-deploy.sh, read_settled_state).
 # Otherwise that deployment gets no record: the run goes on, but a later
 # failure is "no undo" (exit 4). Always exits 0.
 #
@@ -58,7 +60,7 @@ if [ "$AFTER" = true ]; then
     if [ "$resp" -ne "$b_gen" ] && [ "$resp" -ne $((b_gen + 1)) ]; then
       no "our write returned generation $resp, baseline was $b_gen: another write landed between the baseline and ours"; continue
     fi
-    if ! st=$(read_settled_state "$d"); then no "did not settle (observedGeneration < generation, or no revision) or could not be read"; continue; fi
+    if ! st=$(read_settled_state "$d"); then no "did not settle (observedGeneration < generation, or no revision with its template yet: is the old pod still stopping?) or could not be read"; continue; fi
     IFS=$'\t' read -r rev gen img <<<"$st"
     if [ "$gen" != "$resp" ]; then
       no "generation is $gen but our write returned $resp: someone wrote after us"; continue

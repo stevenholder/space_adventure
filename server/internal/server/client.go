@@ -67,6 +67,10 @@ type entity struct {
 type msg struct {
 	data   []byte
 	pooled bool // data came from the server's snapPool
+	// replay is what a joiner is told of the world, written in order; data is
+	// unused. One entry whatever the size of the world: a frame each
+	// overflowed the queue and killed the joiner at about 26 players online.
+	replay [][]byte
 }
 
 // client is one WebSocket connection and the entity it drives.
@@ -596,8 +600,17 @@ func (c *client) writer() {
 	for {
 		select {
 		case m := <-c.out:
-			c.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
-			err := c.conn.WriteMessage(websocket.BinaryMessage, m.data)
+			frames := m.replay
+			if frames == nil {
+				frames = [][]byte{m.data}
+			}
+			var err error
+			for _, f := range frames {
+				c.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+				if err = c.conn.WriteMessage(websocket.BinaryMessage, f); err != nil {
+					break
+				}
+			}
 			if m.pooled {
 				c.srv.snapPool.Put(m.data)
 			}

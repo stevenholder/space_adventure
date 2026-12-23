@@ -175,6 +175,14 @@ on a laptop" and "Postgres across a network in a cluster" interchangeable at
 all. Get this wrong — a `SELECT` on the hot path — and no amount of interface
 polish saves it.
 
+**Items that move are the exception to "periodically".** A move between a bag
+and a chest, bank, hold, machine, building site or the ground writes both sides
+at once, in one transaction, before the command is answered
+(`server/internal/server/storage.go`, #258). A crash then finds the item on one
+side. The command's goroutine waits for that write, never the tick. The two
+moves that finish on the tick, a pick-up and a death's bag, are written from the
+background a moment later.
+
 ### One driver seam: `database/sql` + a DSN
 
 `database/sql` **is** the portability layer. There is no repository interface,
@@ -218,6 +226,12 @@ Small, specific, and cheap to follow from the start; expensive to retrofit:
 - **`INSERT … ON CONFLICT … DO UPDATE` and `RETURNING` are fine** — both
   engines support them (SQLite ≥ 3.24 / ≥ 3.35).
 - **No stored procedures, no triggers, no engine-specific extensions.**
+
+One exception, not built yet: the server mesh. Its fence and leases need
+Postgres row locks and the database's clock, so those queries live in
+`server/internal/mesh/` and run on Postgres only
+([SERVER-MESH.md](SERVER-MESH.md) "Durable records"). Its tables keep to the
+rules above, and nothing in `server/internal/store/` branches on the engine.
 
 ### The `player` table (pinned — Phase 2 schema)
 
