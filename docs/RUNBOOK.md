@@ -50,7 +50,7 @@ candidate is checked out separately into `candidate/`, which supplies the
 image build context, `deploy/prod` (or `deploy/manifests`) and the server
 build id. So a candidate older than the tooling, e.g. any commit from
 before #158, is releasable.
-A docs-only commit has no `ci` run (paths-ignore) and so is never a
+A docs-only commit on `main` has no `ci` run (paths-ignore on push) and so is never a
 candidate: release the last code commit; nothing a player runs changed.
 
 `run_id` and `sha` may both be left out (in the Actions "Run workflow"
@@ -121,7 +121,7 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   job summary: commit, subject, CI run link, server build id, the tag and
   version it will publish, what is **live now** (public `/version`) and the
   **latest published release**. Read it before approving.
-- `deploy` (**approval 1**, environment `production`): before any write,
+- `deploy` (**the approval**, environment `production`): before any write,
   re-resolves the candidate strictly and runs
   `tools/release/check-not-superseded.sh` (no release may already carry a
   Velopack version >= this run's). Then builds/pushes the image from
@@ -133,20 +133,19 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   Alloy) and `tools/release/smoke.sh` (`/version` must equal the build).
   On failure either undoes **only a change this run made** (Roll back,
   "The undo rule").
-- `release` (**approval 2**, environment `production` too): runs only
-  after `deploy` succeeded. Not-superseded check, pack the candidate run's
+- `release` (no approval of its own, environment `production-release`):
+  runs only after `deploy` succeeded. Not-superseded check, pack the candidate run's
   exports (by artifact id) with Velopack, notes bounded by the previous
   `v*` tag reachable from the sha, then -- immediately before publishing --
   the not-superseded check again plus `--live-build`: the public
   `/version` must still serve this candidate. Then the pre-release, tagged
   on the candidate.
 
-**Two approvals, deliberately.** With required reviewers, a production
-run waits twice: before `deploy` and before `release`. The second gate is
-what makes a later "re-run failed jobs" of `release` alone (which skips
-`deploy`) ask for approval again -- without it, a retry could publish
-clients with nobody looking. Approve the second after reading the deploy
-job's rollout and smoke output.
+**One approval (#232).** A production run waits once, before `deploy`;
+`release` follows by itself when `deploy` succeeds. The cost, accepted: a
+later "re-run failed jobs" of `release` alone publishes without asking.
+Only someone with write access can start that, and the not-superseded and
+`--live-build` checks still refuse a stale one.
 
 Every job uses the resolved sha for everything that is the candidate:
 `candidate/`, the image tag, the client exports, the notes bounds and the
@@ -172,8 +171,19 @@ environment is the one a branch copy cannot remove. Delete the
 repository-level copies of the two secrets once the environment has them:
 until then, `check-triggers.py`'s marker scan is the only thing between
 another workflow and the tailnet, and it only knows the markers it knows.
-Both `deploy` and `release` run in this environment, so required
-reviewers means two approvals per release (above).
+Only `deploy` runs in this environment, so required reviewers means one
+approval per release (above).
+
+`release` runs in a second environment, `production-release`: deployment
+branches limited to `main`, **no** required reviewers, and one secret,
+`RELEASE_TAG_TOKEN`. GitHub refuses (403 "Resource not accessible by
+integration") to let `GITHUB_TOKEN` create a tag on a commit whose
+workflow files differ from the head of `main`: a candidate `main` has
+moved past, and every rollback. The secret is a fine-grained personal
+access token for this repository only, with Contents: read and write and
+Workflows: read and write; it expires, so renew it. Without the secret
+the publish step falls back to `GITHUB_TOKEN` and works only while the
+candidate's workflow files equal `main`'s.
 
 ### Tag collisions and re-releases
 
@@ -211,7 +221,7 @@ checks enforce it -- `deploy` and `release` both start with
 right before publishing -- and a refused retry says "superseded by <tag>"
 or "the live server is <x>, not this candidate: dispatch again". **In
 every other case dispatch again**: a fresh run gets a higher number, its
-own rollout and smoke, and its own approvals.
+own rollout and smoke, and its own approval.
 
 | Failed in | State | Do |
 |---|---|---|
@@ -222,12 +232,13 @@ own rollout and smoke, and its own approvals.
 | `deploy` rollout / smoke, exit 3 | undo attempted, recovery **INCOMPLETE**; no release | Roll back, "Undo did not complete" first |
 | `release` pack / notes | production serves the new build; nothing published | "Re-run failed jobs" if nothing newer was released and the build is still live (the checks verify both); else dispatch again |
 | `release` not-superseded / live-build check | nothing published | **dispatch again** (the message names what superseded it) |
+| `release` publish, HTTP 403 "Resource not accessible by integration" | nothing published; production serves the new build | the candidate's workflow files differ from `main`'s head and `RELEASE_TAG_TOKEN` is missing or expired ("Protect the production environment"): set it and "Re-run failed jobs", or dispatch the head of `main` |
 | `release` publish | maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |
 
 `gh run rerun <deploy run id> --failed` is the CLI form. Re-running uses the
 workflow file of the original dispatch, keeps the run number, and re-asks
-the `production` environment for approval of each job it re-runs (both
-`deploy` and `release` are in it). A full re-run ("Re-run all jobs")
+the `production` environment for approval when it re-runs `deploy`
+(`release` alone re-runs without asking). A full re-run ("Re-run all jobs")
 repeats `prepare`, so a release that did publish is refused by the tag
 check and by the not-superseded check.
 
@@ -351,6 +362,64 @@ The landing page's download buttons hit `/download/windows` and
 ```sh
 curl -sI https://game.stevenholder.info/download/windows | grep -i location
 ```
+
+### Linux client host requirements (#202)
+
+Found by running the released AppImage (1.0.113) in containers and
+removing packages until it failed (evidence in pull request #212). A desktop
+install of Ubuntu, Debian or Fedora has all of these; a minimal or server
+install does not. x86-64 glibc only: on musl (Alpine) the AppImage's exe
+is "not found".
+
+**Mount.** The AppImage's runtime is static (no libfuse2 needed) but wants
+`fusermount` or `fusermount3` on `PATH` and `/dev/fuse` (package `fuse3`).
+Without them it prints "Cannot mount AppImage, please check your FUSE
+setup"; `./SpaceAdventure.AppImage --appimage-extract-and-run` works
+instead.
+
+**Launcher** (Avalonia, X11 only: on Wayland it needs XWayland, i.e.
+`DISPLAY` set). Missing one of the first five, it does not open and
+says which, on stderr and in `launcher.log` (docs/GDD.md "Launcher").
+
+| Needs | Debian / Ubuntu | Fedora | Without it |
+|---|---|---|---|
+| `libfontconfig.so.1` | `libfontconfig1` | `fontconfig` | no window |
+| `libX11.so.6` | `libx11-6` | `libX11` | no window |
+| `libICE.so.6` | `libice6` | `libICE` | no window |
+| `libSM.so.6` | `libsm6` | `libSM` | no window |
+| libssl 3 (or 1.1) | `libssl3` (24.04: `libssl3t64`) | `openssl-libs` | no window: `launcher: cannot start: missing system library libssl …` and the names tried (#207; before it, the window opened and the process aborted ~1 s later with only "No usable version of libssl was found") |
+| CA certificates | `ca-certificates` | `ca-certificates` | runs, but `SERVER · UNREACHABLE` and sign-in cannot reach the site |
+
+Not needed by the launcher: font files (Inter and the display font are
+bundled; it ran with no font installed), libGL (it renders in software),
+libXrandr / libXi / libXcursor / libXext (PLAY checks those for the game,
+below). libstdc++, libgcc_s and zlib are
+in every base image tried.
+
+**Game** (`game/SpaceAdventure.x86_64`, Godot 4.7 .NET; PLAY starts it).
+Linked only against glibc; everything else is loaded at run time. PLAY
+checks the four X11 libraries first and, if one (or its dependency) is
+missing, does not start the game and names it in the launcher's window
+(#208); a game that exits with neither 0 nor 64 brings the window back
+with its exit code and the path of its `godot.log`.
+
+| Needs | Debian / Ubuntu | Fedora (names, not run) | Without it |
+|---|---|---|---|
+| `libXcursor.so.1`, `libXext.so.6`, `libXi.so.6` (and `libXrender.so.1`, a dependency of libXcursor and libXrandr) | `libxcursor1 libxext6 libxi6 libxrender1` | `libXcursor libXext libXi libXrender` | the launcher's window: `THE GAME CANNOT START · MISSING · <library>` (#208). The game alone: X11 driver fails ("Can't load XCursor dynamically" — also when only libXrender is gone —, "Can't load Xext …", "Can't load Xinput2 …"), Wayland fallback, then "Unable to create DisplayServer", exit 1 |
+| `libXrandr.so.2` | `libxrandr2` | `libXrandr` | the launcher's window: `THE GAME CANNOT START · MISSING · libXrandr.so.2` (#208). The game alone: **segfault, exit 139, no message at all** |
+| OpenGL 3.3 (`libGL.so.1`) or GLES 3 (`libEGL.so.1`) and a driver | `libgl1 libgl1-mesa-dri` | `mesa-libGL mesa-dri-drivers` | "Your video card drivers seem not to support the required OpenGL ES 3.0 version", exit 1 |
+| `libasound.so.2` or `libpulse.so.0` | `libasound2` / `libpulse0` | `alsa-lib` / `pulseaudio-libs` | runs silent ("All audio drivers failed, falling back to the dummy driver") |
+| libssl, CA certificates | as the launcher | as the launcher | cannot reach the server |
+
+Not needed by the game: `libXinerama.so.1` (with it deleted the game
+still reached its own start, #208).
+
+A Wayland-only session (no XWayland) would also need `libwayland-client`,
+`libwayland-cursor`, `libwayland-egl` and `libxkbcommon` for the game, and
+the launcher cannot run there at all; neither was tested.
+
+The site tells players the short version of this under Linux, "What your
+system needs" (`server/internal/web/site/index.html`). Keep the two in step.
 
 ## Roll back
 

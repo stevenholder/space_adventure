@@ -4489,142 +4489,69 @@ Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
   #190 server with seed 1337 and SQLite. Both clients qualified and
   resumed at the dock. No actual shuttle transfer or human timing trial.
 
-### #210 — One entity per character: t52 regression test
+### #194 — Shuttle boarding and the one-time starter kit
 
-Before #190, one character token could join twice: both connections were
-seated as two entities, so a dropped stack could come back through the last
-save. #190 fixed this by refusing a second hello for a seated account
-character (close 1008, policy violation) in every mode. On 2026-12-23 the
-owner kept that refusal rule and turned down newest-wins. The known cost is
-a dead socket, which keeps the seat until the 10 s silence rule drops it.
+- Base 81a23c8. The Go suite passed on the boarding implementation.
+  After adding the deployed HUD event, reran go test -race ./internal/server
+  -run TestStation -count=1 plus the protocol, store and web tests. All passed.
+- On SQLite, injected an aborted player update, retried and checked that
+  a stale writer could neither pay twice nor reopen the receipt.
+  TestStationBoard also passed with DEPLOYMENT_TEST_DATABASE_URL on
+  disposable PostgreSQL 18. Covered blocked landing positions, retry,
+  simultaneous arrivals, repeated board frames, disconnect before receipt,
+  restart, replay, seeded qualified and skipped checkpoints, existing
+  equipment, preserved suit and credits, and a distinct safe spawn.
+- Godot 4.7.2 .NET build and -stationCheck passed. Reviewed shot 38-kit.
+  On a separate seed 1337 local SQLite server ran node test/station-pair.mjs
+  <Godot-console> 29194 --board. Both automated clients qualified,
+  reconnected at the dock, boarded and received public snapshots, then
+  joined directly on the planet. The rendered surface check exposed the
+  old FIRST STEPS prompt at the new pad. The deployed event suppresses
+  it for those characters only.
+- Single-host testing. No human timing study or production deployment.
 
-`test/t52-one-entity.mjs` is self-contained: it uses its own server, a
-throwaway SQLite database, `T52_PORT` (default 18152) and
-`T52_DATABASE_URL` for Postgres. It is registered in `test/run-all.mjs`.
-Runs used base 81a23c8 on WSL2 Linux with Go 1.26.6 and Node 22.22.3.
+### #194 — Animated shuttle loading screen
 
-- A refused connection gets no frame at all: no hello_ack, no spawn and no
-  snapshot. The server sends a close frame with code 1008 and drops the
-  socket (`client.refuse()` in `server/internal/server/client.go`, reached
-  from the `s.seats[token]` check in the join path). The client sees
-  `closes [1008] frames []`.
-- `node test/t52-one-entity.mjs` passed three times in a row, each with
-  `OK: 39 checks passed`, in 22 s, 20.5 s and 20.5 s of wall time.
-  - Refusal: B is closed 1008 and the observer sees one X, still A's
-    entity. A gets +20 snapshots in 1 s, its bag is 55 and the dropped
-    stack is on the ground once. The world holds 120 cells.
-  - Races: five drop-plus-hello races, each one refused and 120 cells each
-    time.
-  - Dead socket: a join is refused while the silent holder keeps the seat.
-    A join is seated **10.0 s** after the holder's last frame, the same in
-    all three runs and on Postgres. The bag is intact.
-  - Clean hand-over: after a normal close, a join 20 ms later is seated on
-    its first try.
-  - Restart: X's bag is back as left (48). Ground loot is in memory only.
-    After the restart the world is the two bags, 108, which is 120 less
-    the 12 that were on the ground.
-- `node test/run-all.mjs t52` gave `PASS t52 20 s OK: 39 checks passed
-  [39 PASS / 0 FAIL lines]`.
-- Postgres: a throwaway `postgres:18` container (`sa210-pg` on
-  127.0.0.1:55432, removed afterwards) with `T52_DATABASE_URL=postgres://…`
-  gave `OK: 39 checks passed in 21 s`. `make test-pg` was not used because
-  it is currently broken on main for an unrelated reason.
-- The test can fail: a server built from 60b9bd0 (main just before PR #204
-  merged #190), passed through `SA_SERVER_BIN`, gave `FAIL B (X, second
-  connection) is closed 1008 before any frame, never seated  closes []
-  frames [2,10,16,18,19,5]`. B was acked and seated, and the run ended
-  `FAILED: 10 checks passed`.
-- t52 writes nothing to `test/out/`, so it needed no checkout there.
+- The client keeps the station viewport visible as the public handshake
+  arrives. Load work yields between stages, props and entity builds.
+  A worker parses individual model files. The main thread creates nodes.
+- Built the .NET solution and reviewed Godot captures 39–41 plus a live
+  1280×720 flight on localhost, seed 1337. The initial staged descent
+  still stalled for 2464 ms. After background parsing the longest frame
+  was 126 ms in a rendered run. The run saving a live PNG recorded a
+  377 ms frame at capture. These are observations on one machine.
+- node test/station-pair.mjs <Godot-console> 29198 --board passed.
+  Both headless clients finished the flight, received their own public
+  snapshots and reconnected without replaying the loading sequence.
+  Longest measured descent frames were 98 and 100 ms.
 
-Not verified:
+### #194 verification on main aff8798
 
-- t52 has not been run against kind.
-- No two real game windows were used.
-- Guest tokens: under `SA_GUESTS=1`, a token with no account character
-  never enters `s.seats` (the check is guarded by `owned`). Guests are
-  therefore still outside the one-seat rule, and t52 does not cover them.
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors. Godot 4.7.2 `--headless --path client/godot -- -station -stationCheck` passed.
+- From server, `go test -race ./internal/server -run TestStation -count=1` and `go test ./internal/protocol ./internal/store ./internal/web` passed.
+- `make godot-codec` passed all 11 checks in an isolated WSL build directory.
 
-## #217 — the one-seat rule covers every token (guest tokens too)
+## #213 — `make test-pg` green again (2026-12-23)
 
-Branch `fix/210-one-entity-per-character`, on top of PR #215 (t52).
+On main `81a23c8`, `make test-pg` exits 2: every Postgres store test after
+the first fails with `applying migration 011_training.sql: ERROR: relation
+"training" already exists`. Four tests dropped a hand-kept list of tables
+that did not include `training` (added by #190). They now reset the
+throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
 
-- Reproduction first: t52 step 7 restarts its server with `SA_GUESTS=1`,
-  joins guest token T, then a second hello with T. Against a server built
-  from origin/main `aff8798` (t52's CLOSE_SEATED set back to 1008 in a
-  /tmp copy so steps 1–6 pass there): `FAIL TB (T, second connection) is
-  closed 4001 before any frame, never seated  closes [] frames
-  [2,10,16,18,19,5]` — TB got hello_ack and a spawn: the same guest token
-  was in the world twice. `FAILED: 40 checks passed`.
-- Fix: the join path seats any non-empty token in `s.seats` (it was gated
-  on `owned`). An empty token is an anonymous session and is never seated.
-  The release in `client.reader`'s defer now deletes only its own seat
-  (`seats[token] == c`); a refused or failed join never set `seatToken`,
-  so it frees nothing. Training routing still runs for account characters
-  only. One `log.Printf("join: refused, already playing (guest=…)")`, no
-  token in the log.
-- Go: `TestJoin_OneSeatPerToken` (strict_join_test.go): an account
-  character (guests off and on), a guest row, a new guest token — each
-  seated once, the second hello closed 4001 before any frame, the first
-  keeps the seat, a rejoin after a clean close is seated; two empty-token
-  hellos both seated, zero seats. `go test -count=1 ./...` all ok
-  (`internal/server` 123 s); `gofmt -l .` empty; `go build`, `go vet` clean.
-- `make harness` in full, twice: `run-all: 42/42 PASS` both times. The
-  second run had the refusal log line in: `grep "already playing"` over
-  the 26 `*.server.log` files of the run found nothing, so no bare/std
-  harness test was refused by the rule. The self-mode tests (t44, t47–t52)
-  run their own servers, whose logs run-all does not keep; they all passed.
-  **No harness test needed a change.** `git checkout test/out` after each
-  run (and the two new `test/out/t7-*.json` files t7 writes removed).
+| What | Result |
+|---|---|
+| `make test-pg` on main `81a23c8`, before | exit 2, the error above in `TestCountAndListAccountPlayers`, `TestMigrate_Postgres`, `TestKittedWeaponRoundTrip`, `TestPlayerRoundTripPostgres`, `TestStructureRoundTrip` and others |
+| `make test-pg` on this branch | exit 0, `ok space-adventure/server/internal/store` |
+| `gofmt -l .`, `go vet ./internal/store/...`, `go test -count=1 ./internal/store/...` (SQLite) | clean, ok |
 
-## #216 — the "already playing" refusal is close 4001 and the select says so
+Test code only; no server behaviour changes. Not done: adding `make test-pg`
+to CI, which is how this went unnoticed.
 
-- Wire: `protocol.CloseAlreadyPlaying = 4001` (server), `client.refuseSeated()`
-  sends it with reason `already playing`; `CloseCode.AlreadyPlaying` /
-  `CloseCode.Refused` in `client/shared/Net/Messages.cs`; t52 asserts 4001.
-  `docs/PROTOCOL.md` "Close codes" (new) lists 1002/1008/1009/4001. 1008
-  keeps its other meanings (no character, deleted, kicked, replay, idle
-  room). gorilla's `FormatCloseMessage` takes any code; proxies pass the
-  close frame as stream bytes.
-- t52 (now 44 checks): `node test/t52-one-entity.mjs` ×3 → `OK: 44 checks
-  passed in 22 s / 22 s / 23 s`; `node test/run-all.mjs t52` → `PASS t52
-  22 s OK: 44 checks passed [44 PASS / 0 FAIL lines]`. Postgres: throwaway
-  `postgres:18` container `sa216-pg` (127.0.0.1:55436, removed) with
-  `T52_DATABASE_URL` → `OK: 44 checks passed in 23 s`, dead-socket seat
-  freed 10.0 s after the last frame. Against origin/main `aff8798`: `FAIL B
-  (X, second connection) is closed 4001 before any frame, never seated
-  closes [1008] frames []`.
-- t52 flake found and fixed: one run in about 57 failed at check 42 (`O
-  sees ONE T`; `FAILED: 41 checks passed`, detail not captured). Cause, pre-existing and not this change: `Server.join` collects
-  the existing players and publishes the joiner under two separate locks,
-  so two hellos in the same instant can each miss the other's spawn. A
-  /tmp probe (40 simultaneous guest pairs on this build) showed it in 1/40
-  pairs. t52 step 7 now joins the observer first, then T; with that, 3
-  runs plus `run-all t52` passed (the long loops above ran before it).
-- .NET transport: a /tmp console probe on `NetClient` against this server
-  (`SA_GUESTS=1`): the second client got `LastCloseCode=4001`, `LastError
-  'server closed: 4001 already playing'`, state Reconnecting; when the
-  first disposed, the second's own pump landed it (`Joined`, reconnects=1).
-  Run on the host .NET 10 runtime, not inside Godot.
-- Client: a 4001 before the first snapshot of a session that came from the
-  select (and with no private station up) returns to the select, reloads
-  the rows, re-selects that character and shows `THIS CHARACTER IS ALREADY
-  PLAYING · try again in a few seconds` above PLAY; the player presses
-  PLAY again. Mid-session (a snapshot seen, or the station up) a 4001 is
-  our own dead socket: `NetClient`'s existing reconnect loop carries on and
-  lands when the seat frees; no new retry logic anywhere.
-- Eyes: `--resolution 1920x1080 -- -uiChars playing -uiShot
-  test/out/ui/p216-chars-already-playing.png -uiShotAfter 4 -quitAfter 30`:
-  Tam selected, the line in the danger red on one line between NEW
-  CHARACTER / EDIT and PLAY, nothing overlaps. `-uiChars select` shot
-  (not kept) unchanged: the hidden line takes no space.
-- `dotnet build client/godot/SpaceAdventure.csproj`: 0 warnings, 0 errors.
-  `make godot-gate godot-test godot-codec godot-conformance`: exit 0, no
-  FAIL line. `-selftest`: `OVERALL: PASS` (three new `chars:` checks).
+## #145 — Sunward Divide launcher and character screens
 
-Not verified:
-
-- kind (not touched), two real game windows, Windows; the 4001 path in a
-  running Godot client was not driven end to end (the model, the view by
-  screenshot, and `NetClient` by the console probe were).
-- `make test-pg` (red on main for an unrelated reason); `npm --prefix art
-  test` not run (no art change).
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors.
+- `SpaceAdventure.exe --selftest` and Godot 4.7.2 `--headless --path client/godot -- -selftest` both reported OVERALL PASS. The headless renderer reported resource leaks on exit. The graphical runs logged no errors.
+- Launcher `--shot` captured sign-in, signed-in, busy, failure, checking, updating, restarting, offline and development states.
+- Godot `-uiChars` captured select, create, empty, edit, delete confirmation, loading and failed with sample data at 720p. Rechecked selection and failure at 1080p.
+- Opened the launcher against the local station server using a development helper for Play. Packaged sign-in through deployment remains unverified.

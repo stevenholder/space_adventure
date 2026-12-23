@@ -609,3 +609,38 @@ LD_LIBRARY_PATH=/usr/lib/wsl/lib $BLENDER -b --python tools/bpy/human.py -- char
 
 OptiX is not exposed through WSL (discovery returns nothing); CUDA is.
 EEVEE (the render sheets) draws through WSLg's GL and needs nothing extra.
+
+## Colonist base studies (#225)
+
+With Blender 4.5 and MPFB installed, run the following from `art/`.
+
+```sh
+blender -b --python-exit-code 1 -P tools/bpy/colonist_study.py
+```
+
+Open `build/colonists.blend` for the editable pair. Select a body in the
+viewport and open **Object Properties → Custom Properties → Hair**.
+Choose **0** for a bare scalp, **1** for Waves or **2** for Crop.
+Each body has its own control. The change applies to viewport and render.
+Unhide the armatures in the Outliner for posing.
+
+The script renders the [front](docs/colonists/pair.webp),
+[back](docs/colonists/pair-back.webp), [portraits](docs/colonists/portraits.webp),
+[swapped styles](docs/colonists/swapped.webp), [bare heads](docs/colonists/bare.webp)
+and [profiles](docs/colonists/profile.webp) as PNGs in `build/`. The first two
+faces in [lineup V2](../docs/art-direction/Colonist-Lineup-v2/Revised-A-D.webp)
+are the design references.
+
+The head, neck and body share one continuous MakeHuman surface. Each hairstyle
+has a separate mesh for each fit, including its hairline, weighted to the
+existing head bone. Eyes and facial details stay with the wearer.
+The base includes only underclothes. Reserve outer clothing, footwear,
+gloves and equipment for worn items.
+
+Keep these dense studies out of the runtime manifest until body splits,
+triangle limits, palette swaps, animation and gear fit have been checked
+in game. To check all nine hairstyle combinations in the saved file, run
+
+```sh
+blender -b --disable-autoexec build/colonists.blend --python-exit-code 1 -P tools/bpy/check_colonists.py
+```

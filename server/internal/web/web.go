@@ -30,6 +30,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"space-adventure/server/data"
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/store"
 )
@@ -102,7 +103,7 @@ type loginBucket struct {
 func (h *Handler) Mount(mux *http.ServeMux) {
 	h.rate = make(map[string]*loginBucket)
 	site, _ := fs.Sub(siteFS, "site")
-	mux.Handle("/", http.FileServer(http.FS(site)))
+	mux.Handle("/", siteCache(http.FileServer(http.FS(site))))
 
 	mux.Handle("/download/", newDownloads())
 	mux.HandleFunc("/api/stats", h.stats)
@@ -116,6 +117,39 @@ func (h *Handler) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("/api/password", h.mutating(h.withAccount(h.password)))
 	mux.HandleFunc("/api/delete", h.mutating(h.withAccount(h.deleteAccount)))
 }
+
+// siteCache lets browsers and the CDN keep art and fonts for a day, and
+// makes them ask again for pages, styles and scripts: those must change
+// together on a release, and embedded files carry no modification time.
+func siteCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cc := "no-cache"
+		if strings.HasPrefix(r.URL.Path, "/img/") || strings.HasPrefix(r.URL.Path, "/fonts/") {
+			cc = "public, max-age=86400"
+		}
+		w.Header().Set("Cache-Control", cc)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// itemNames is items.json's id → name, for the account page.
+var itemNames = func() map[string]string {
+	raw, err := data.FS.ReadFile("items.json")
+	if err != nil {
+		panic(err) // embedded: a build without it is broken
+	}
+	var table struct {
+		Items []struct{ ID, Name string }
+	}
+	if err := json.Unmarshal(raw, &table); err != nil {
+		panic(err)
+	}
+	names := make(map[string]string, len(table.Items))
+	for _, it := range table.Items {
+		names[it.ID] = it.Name
+	}
+	return names
+}()
 
 // ---- middleware ------------------------------------------------------------
 
@@ -442,11 +476,17 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request, a accountCtx) {
 		LastSeen  int64        `json:"last_seen_ms"`
 	}
 	views := make([]playerView, 0, len(players))
+	names := map[string]string{} // item id → display name, for what is listed
 	for _, p := range players {
+		for _, it := range p.Inventory {
+			if n := itemNames[it.Item]; n != "" {
+				names[it.Item] = n
+			}
+		}
 		views = append(views, playerView{Name: p.Name, Body: p.Body, Hair: p.Hair, Skin: p.Skin, Suit: p.Suit, Credits: p.Credits,
 			Inventory: p.Inventory, LastSeen: p.UpdatedMs})
 	}
-	writeJSON(w, map[string]any{"email": acc.Email, "players": views})
+	writeJSON(w, map[string]any{"email": acc.Email, "players": views, "names": names})
 }
 
 // characterView is one row of GET and POST /api/characters.

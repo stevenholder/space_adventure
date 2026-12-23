@@ -253,6 +253,44 @@ func TestStatsPublicAndSiteServes(t *testing.T) {
 	}
 }
 
+// Every local file a page or the stylesheet names is really served, and
+// nothing still carries the old name.
+func TestSiteAssetsServed(t *testing.T) {
+	ts, _ := newTestSite(t)
+	c := &site{t: t, ts: ts, c: http.DefaultClient}
+	ref := regexp.MustCompile(`(?:src|href)="(/[^"]*)"|url\((/[^)]*)\)`)
+	for _, page := range []string{"/", "/login.html", "/account.html", "/style.css"} {
+		r := c.get(page)
+		if cc := r.Header.Get("Cache-Control"); cc != "no-cache" {
+			t.Errorf("%s Cache-Control = %q", page, cc)
+		}
+		text := body(t, r)
+		if strings.Contains(strings.ToUpper(text), "SPACE ADVENTURE") {
+			t.Errorf("%s still says Space Adventure", page)
+		}
+		for _, m := range ref.FindAllStringSubmatch(text, -1) {
+			path := m[1] + m[2]
+			if strings.HasPrefix(path, "/download/") {
+				continue // redirects to GitHub
+			}
+			r := c.get(path)
+			r.Body.Close()
+			if r.StatusCode != 200 {
+				t.Errorf("%s names %s: %d", page, path, r.StatusCode)
+			}
+			if strings.HasPrefix(path, "/img/") && r.Header.Get("Cache-Control") != "public, max-age=86400" {
+				t.Errorf("%s is not cached", path)
+			}
+		}
+	}
+}
+
+func TestItemNames(t *testing.T) {
+	if n := itemNames["weapon.pulse"]; n != "Pulse Rifle" {
+		t.Fatalf("weapon.pulse = %q", n)
+	}
+}
+
 func TestLoginRateLimit(t *testing.T) {
 	ts, _ := newTestSite(t)
 	jar, _ := newJar()

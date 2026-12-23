@@ -59,11 +59,8 @@ func TestMigrate_Postgres(t *testing.T) {
 
 	ctx := context.Background()
 
-	t.Cleanup(func() {
-		s.DB.ExecContext(ctx, `DROP TABLE IF EXISTS player`)
-		s.DB.ExecContext(ctx, `DROP TABLE IF EXISTS structure`)
-		s.DB.ExecContext(ctx, `DROP TABLE IF EXISTS schema_version`)
-	})
+	ResetPostgres(s)
+	t.Cleanup(func() { ResetPostgres(s) })
 
 	if err := s.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate (1st call): %v", err)
