@@ -15,8 +15,6 @@
 package server
 
 import (
-	"context"
-	"log"
 	"slices"
 	"strconv"
 	"strings"
@@ -117,30 +115,6 @@ func (s *Server) holdMoveLocked(e *sim.Ent, f func(chest *store.Player) error) (
 		key = "" // an ephemeral player's or a public hold lives as long as the process
 	}
 	return append([]store.Stack{}, h.Stacks...), key, nil
-}
-
-// persistHold writes hold key (s.mu NOT held).
-func (s *Server) persistHold(key string) {
-	if s.store == nil || key == "" {
-		return
-	}
-	s.structWriteMu.Lock()
-	defer s.structWriteMu.Unlock()
-	s.mu.Lock()
-	h := s.cargo[key]
-	var row store.Structure
-	if h != nil {
-		row = store.Structure{ID: h.Key, Owner: h.Owner, Item: h.Item, Stacks: append([]store.Stack{}, h.Stacks...), Planet: s.reg.Planet.ID}
-	}
-	s.mu.Unlock()
-	if h == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-	defer cancel()
-	if err := s.store.PutStructure(ctx, &row); err != nil {
-		log.Printf("cargo: persisting %s: %v", key, err)
-	}
 }
 
 // loadHoldLocked takes a stored hold row at boot (loadStructures). Under

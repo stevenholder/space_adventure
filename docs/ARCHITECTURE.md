@@ -175,6 +175,14 @@ on a laptop" and "Postgres across a network in a cluster" interchangeable at
 all. Get this wrong — a `SELECT` on the hot path — and no amount of interface
 polish saves it.
 
+**Items that move are the exception to "periodically".** A move between a bag
+and a chest, bank, hold, machine, building site or the ground writes both sides
+at once, in one transaction, before the command is answered
+(`server/internal/server/storage.go`, #258). A crash then finds the item on one
+side. The command's goroutine waits for that write, never the tick. The two
+moves that finish on the tick, a pick-up and a death's bag, are written from the
+background a moment later.
+
 ### One driver seam: `database/sql` + a DSN
 
 `database/sql` **is** the portability layer. There is no repository interface,

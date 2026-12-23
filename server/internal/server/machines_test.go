@@ -344,7 +344,7 @@ func partialPullRestart(t *testing.T, st *store.Store, owner, containerKey strin
 	}
 	putOre := func(grade int) {
 		t.Helper()
-		if _, err := s.chestMove(box.ID, "", func(chest *store.Player) error {
+		if _, err := s.chestMoveFor(&client{ident: &identity{}}, box.ID, "", func(chest *store.Player) error {
 			return sim.AddStack(chest, store.Stack{Item: ore, Qty: 1, Grade: grade}, s.reg)
 		}); err != nil {
 			t.Fatal(err)
