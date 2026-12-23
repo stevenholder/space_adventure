@@ -15,9 +15,12 @@ public partial class Station
     private Godot.Environment chartLighting;
 
     private bool AtDock => step is "qualified" or "skipped" &&
-        walker.Position.X >= 34 && walker.Position.Z >= 14;
+        walker.Position.DistanceTo(new Vector3(39,0,18)) <= 3.5f;
     private string DockHint => AtDock
-        ? "P  Preview descent    /    F10  Leave station"
+        ? starterCells == 0 ? "P  Preview descent    /    F10  Leave station"
+            : boarding ? "Boarding for Colony 01…"
+            : boardConfirm ? "Colony 01   /   Relay landing pad\nSuit  ·  Pocket Pulser  ·  " + starterCells + " live cells\nEnter  Board shuttle    /    Esc  Cancel"
+            : "Colony 01    /    E  Review kit and board    /    P  Preview descent"
         : step == "skipped" ? "Through the gate to 05 Shuttle dock"
         : "Follow the 05 signs to the shuttle dock";
 
@@ -114,6 +117,7 @@ public partial class Station
             return true;
         }
         if (key != Key.P || !AtDock) return false;
+        boardConfirm = false;
         ShowCue(SceneCue.Approach);
         return true;
     }

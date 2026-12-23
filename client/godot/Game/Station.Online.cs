@@ -15,6 +15,7 @@ public partial class Boot
 
     private void StationFrame(byte[] frame)
     {
+        if (privateStation?.Descending == true) CloseStation();
         if (privateStation == null)
         {
             _ui.Root.Visible = false;
@@ -25,7 +26,8 @@ public partial class Boot
             stationScreen.AddChild(view);
             privateStation = new Station {
                 Link = _net,
-                SessionCheck = Flag("-stationSessionCheck") && new System.Uri(_serverUrl).IsLoopback
+                BoardCheck = Flag("-stationBoardCheck") && new System.Uri(_serverUrl).IsLoopback,
+                SessionCheck = (Flag("-stationSessionCheck") || Flag("-stationBoardCheck")) && new System.Uri(_serverUrl).IsLoopback
             };
             view.AddChild(privateStation);
         }
@@ -35,6 +37,8 @@ public partial class Boot
     private void CloseStation()
     {
         if (privateStation == null) return;
+        _landingWork?.Dispose();
+        _landingWork = null;
         stationScreen.QueueFree();
         privateStation = null;
         stationScreen = null;
@@ -45,7 +49,11 @@ public partial class Boot
 public partial class Station
 {
     public NetClient Link;
-    public bool SessionCheck;
+    public bool SessionCheck, BoardCheck;
+    private bool boardConfirm, boarding;
+    private int starterCells;
+    private string boardNotice;
+    private double boardWait;
     private string step, busy;
     private double nextAction;
 
@@ -55,6 +63,11 @@ public partial class Station
     {
         if (step == "qualified" && hits == 7 && loaded + reserve == 0)
         {
+            if (BoardCheck && AtDock)
+            {
+                if (!boarding) { OnlineKey(Key.E); OnlineKey(Key.Enter); }
+                return;
+            }
             GD.Print("PRIVATE STATION PASS: salvage, craft, equip, reload, three targets and qualification");
             SetPhysicsProcess(false);
             GetTree().Quit();
@@ -105,13 +118,20 @@ public partial class Station
         reserve = state.GetProperty("Reserve").GetInt32();
         hits = state.GetProperty("Hits").GetInt32();
         replay = state.GetProperty("Replay").GetBoolean();
+        starterCells = state.TryGetProperty("StarterCells", out var kit) ? kit.GetInt32() : 0;
+        if (boarding && state.TryGetProperty("Notice",out var message) && message.GetString() is { Length: > 0 } notice)
+        {
+            boardNotice = notice;
+            boarding = false;
+        }
         if (state.GetProperty("Reset").GetBoolean())
         {
             lastSent = walker.Position = new(state.GetProperty("X").GetSingle(), 0, state.GetProperty("Z").GetSingle());
             walker.RotationDegrees = new(0, step switch {
                 "salvage" => 80, "skipped" or "qualified" => -90, _ => 0 }, 0);
             eye.Rotation = Vector3.Zero;
-            confirm = false;
+            confirm = boardConfirm = boarding = false;
+            boardNotice = null;
         }
         if (previous != step || (cue == SceneCue.Approach && !AtDock))
         {
@@ -152,7 +172,20 @@ public partial class Station
 
     private void OnlineKey(Key key)
     {
-        if (key == Key.Escape) confirm = false;
+        if (boarding) return;
+        if (key == Key.Escape) { confirm = boardConfirm = false; return; }
+        if (AtDock && !replay && starterCells > 0)
+        {
+            if (key == Key.E) { boardNotice = null; boardConfirm = true; }
+            if (key == Key.Enter && boardConfirm)
+            {
+                boardConfirm = false;
+                boarding = true;
+                boardWait = 6;
+                SendStation("board");
+            }
+            return;
+        }
         if (key == Key.Enter && confirm && CanSkip)
         {
             SendStation("skip");
@@ -173,6 +206,8 @@ public partial class Station
     private string OnlineHint(double delta, bool free)
     {
         if (Link.State != LinkState.Joined) return "Reconnecting to training station…";
+        if (!AtDock) { boardConfirm = false; boardNotice = null; }
+        if (boarding && (boardWait -= delta) <= 0) boarding = false;
         sendAfter -= delta;
         if (sendAfter <= 0)
         {
@@ -201,7 +236,7 @@ public partial class Station
                 "range" when loaded == 0 => "R  Reload Pocket Pulser",
                 "range" => $"Click to shoot    /    Targets {System.Numerics.BitOperations.PopCount((uint)hits)}/3    /    Cells {loaded} + {reserve}",
                 _ when replay => "Replay complete    /    F10  Leave",
-                _ => DockHint
+                _ => boardNotice == null ? DockHint : boardNotice + "\n" + DockHint
             }
         };
     }

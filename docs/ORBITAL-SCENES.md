@@ -15,9 +15,8 @@ operator. Every line is captioned. No voice track or sound cue is required.
 
 For replay the qualification caption reads “Practice complete. Your colony gear is unchanged.”
 The dock model uses the existing colony structures and the layout in
-`server/data/zones/relay.json`. The 01 ring is a proposed pad location for
-#193 and #194. Confirm the approach against the final surface pad and #128
-scale before connecting this shot to actual travel. The preview has no
+`server/data/zones/relay.json`. The 01 ring matches the relay landing point at local (-6, 12).
+E followed by Enter at the dock confirms the separate #194 transfer. The preview has no
 authority to board, grant equipment or change location.
 
 ## Guidance and timing
@@ -39,10 +38,27 @@ Start the latter when movement becomes available on the first station frame.
 The opening eight seconds overlap play. The optional eight-second preview
 comes after clearance and does not count toward qualification.
 
+## Live boarding and loading (#194)
+
+E reviews the manifest and Enter requests boarding. A refusal stays at
+the dock. After the public terrain frame arrives, a chase camera follows
+the dock shuttle over the planet. The player keeps the same connection.
+No key or timer can complete the transfer. P remains a separate preview.
+
+The bar reports weighted milestones. It starts at 5% on terrain receipt,
+then advances through sky (20%), ground (35%), rock scatter (42%), props
+(65%), entities (97%) and camera and equipment preparation (100%).
+It eases toward the latest completed work. Percentages represent work
+stages, not a download size or time estimate. The shuttle continues to
+move while a model parses. A public reconnect skips the flight.
+
 ## Review
 
 Run Godot with `--headless -- -station -stationCheck` for the walk,
 dismissals, duplicate snapshots, dock resume and camera return.
 For a muted visual review use `--audio-driver Dummy -- -station -stationCapture <existing-directory>`.
 Shots 33–37 cover the opening, qualification, orbital view and approach.
+Shot 38 shows boarding confirmation and shots 39–41 sample the descent.
+The live pair test with `--board` checks that the sequence finishes on
+both boarding clients and stays off for both public reconnects.
 Use a new character on a server with `SA_ORBITAL_TRAINING=1` to play the route.
