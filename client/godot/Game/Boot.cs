@@ -330,7 +330,12 @@ namespace SpaceAdventure.Game
             return token != "" ? token : Guid.NewGuid().ToString("N");
         }
 
-        private void Connect(string token) => _net.Connect(_serverUrl, System.Environment.MachineName ?? "player", token);
+        private void Connect(string token)
+        {
+            var url = _serverUrl;
+            if (Flag("-stationReplay")) url += (url.Contains("?") ? "&" : "?") + "replay=1";
+            _net.Connect(url, System.Environment.MachineName ?? "player", token);
+        }
 
         // ---- the account calls the select makes (GDD "Character select") ------
 
@@ -1051,12 +1056,22 @@ namespace SpaceAdventure.Game
             if (_quitAfter >= 0 && _elapsed >= _quitAfter)
             {
                 GD.Print($"boot: quitting after {_elapsed:F1}s");
-                GetTree().Quit(0);
+                GetTree().Quit(Flag("-stationSessionCheck") ? 1 : 0);
                 return;
             }
 
             DrainNetwork();
-            if (CharacterRefused()) return;
+            if (CharacterRefused()) { CloseStation(); return; }
+            if (privateStation != null)
+            {
+                if (Godot.Input.IsKeyPressed(Key.F10))
+                {
+                    CloseStation();
+                    if (CanLeaveToSelect()) LeaveToSelect();
+                    else GetTree().Quit();
+                }
+                return;
+            }
             if (!_worldBuilt)
             {
                 // No world yet: the only thing worth drawing is why.
@@ -1589,8 +1604,12 @@ namespace SpaceAdventure.Game
         {
             switch (frame.Type)
             {
+                case Msg.Station:
+                    StationFrame(frame.Bytes);
+                    break;
                 case Msg.Terrain:
                 {
+                    CloseStation();
                     TerrainMsg t = Decode.Terrain(frame.Reader);
                     _terrain = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
                     _sfx.Terrain = _terrain;

@@ -205,7 +205,8 @@ func runServer(args []string) error {
 		reg := world.Registry()
 		spawn := [3]float64(sim.SpawnState(field).Pos)
 		site := &web.Handler{
-			Store: st,
+			TrainNewCharacters: os.Getenv("SA_ORBITAL_TRAINING") == "1",
+			Store:              st,
 			NewPlayer: func(token, name string) store.Player {
 				return server.NewDefaultPlayer(reg, token, name, spawn)
 			},

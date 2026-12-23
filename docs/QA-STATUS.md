@@ -4433,3 +4433,43 @@ launcher, stray windows during the restart, Tab/Enter on PLAY, SIGN OUT
 returning to the launcher, and no launcher process left after quitting. The
 released AppImage on a real Linux desktop (#202). A second launcher started
 while the game runs (#201).
+
+### #190 — Private station checkpoint design
+
+Based on merged station revision 1181c5f. Run
+`node --test test/station-checkpoint-model.mjs` (Windows, Node 25.0.0,
+temporary SQLite). Five model checks passed. Two logical sessions reclaimed
+the same motor independently. Cancellation restored one set of inputs.
+A rejected save left the prior revision intact. Restart after completion
+retained one pistol. Death and idle cleanup preserved range progress.
+Replay left the simulated public rows unchanged.
+
+See [the proposed lifecycle and live verification plan](ORBITAL-SESSIONS.md).
+No game server, PostgreSQL, real client pair or production data was used.
+The model does not establish multiplayer isolation in the running game.
+
+### #190 — Connected station on the merged #192 base
+
+Working tree based on 1181c5f. Windows Godot 4.7.2 .NET, Go 1.26.6 on
+Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
+
+- `go test ./...` passed in server/. The initial simulation rule failure
+  identified a direct weapon read, now routed through sim.FoldWeapon.
+- `go test -race ./internal/server -run TestStation -count=1 -v` passed
+  using a fresh STATION_TEST_DATABASE_URL on PostgreSQL. The ordinary suite
+  exercised SQLite. Both characters obtained four components from the same
+  motor. Disconnecting A during fabrication restored the kit once. Both
+  crafted unique pistols (UIDs 1 and 2 in the empty test databases).
+  A new world instance on the same store restored the distinct equipment
+  states. Qualification, disposable replay, live player equality, a public
+  observer, duplicate login refusal, deletion and idle cleanup passed.
+  The SQLite store test also forced an insertion failure and a stale write.
+- Client solution built cleanly. Offline `-station -stationCheck` and
+  `-selftest` passed. Follow the [paired client instructions](ORBITAL-SESSIONS.md)
+  to run `test/station-pair.mjs`. Two headless Godot clients with fresh
+  accounts joined the ordinary loopback Go executable with enrollment on.
+  Both traversed salvage → bench → crafting → equip → range → qualified.
+  Both reconnected at the qualified step. The automation uses movement,
+  server-timed actions and camera rays. It does not grant items.
+- These were automated runs. User input, rendered online UI, unassisted
+  timing, multi-host arbitration and the #194 planet transfer are unverified.

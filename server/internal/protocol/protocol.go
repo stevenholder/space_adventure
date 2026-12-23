@@ -39,6 +39,7 @@ const (
 	MsgFire       uint16 = 0x0011
 	MsgColliders  uint16 = 0x0012
 	MsgProps      uint16 = 0x0013
+	MsgStation    uint16 = 0x0014
 )
 
 // entity_type values (PROTOCOL.md constants).

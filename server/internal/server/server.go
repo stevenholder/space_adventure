@@ -146,7 +146,10 @@ type Server struct {
 	mu      sync.Mutex
 	nextID  uint32
 	clients map[uint32]*client
-	closing bool
+	// Owned character seats include pending, public and private connections.
+	seats          map[string]*client
+	stationTimeout time.Duration // test override, zero uses trainingIdle
+	closing        bool
 	// leaving counts leaves whose final save is in flight; CloseAll waits
 	// for them, so a disconnect racing a SIGTERM is not saved into a
 	// closed database (found by t48 on Postgres, 2026-12-19).
@@ -484,7 +487,7 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 	// Oversized frames are rejected with close code 1009 by the library
 	// (PROTOCOL: max message size 64 KiB).
 	conn.SetReadLimit(protocol.MaxMessageSize)
-	c := &client{srv: s, conn: conn, out: make(chan msg, outQueue), done: make(chan struct{})}
+	c := &client{srv: s, conn: conn, replay: r.URL.Query().Get("replay") == "1", out: make(chan msg, outQueue), done: make(chan struct{})}
 	conn.SetPongHandler(c.onPong)
 	conn.SetReadDeadline(time.Now().Add(silentTimeout))
 	go c.writer()
@@ -551,6 +554,11 @@ func (s *Server) CloseAll() {
 		cs = append(cs, c)
 	}
 	s.clients = make(map[uint32]*client)
+	for _, c := range s.seats {
+		if c.training != nil {
+			cs = append(cs, c)
+		}
+	}
 	s.mu.Unlock()
 	for _, c := range cs {
 		c.teardown()
@@ -999,9 +1007,19 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	}
 	// One read serves both the strict check and the identity. Outside s.mu:
 	// a store round trip must not stall the tick.
-	row := loadPlayer(ctx, s.store, token)
+	var row *store.Player
+	if token != "" {
+		var err error
+		row, err = callStore(ctx, "store.get_player", func(ctx context.Context) (*store.Player, error) {
+			return s.store.GetPlayer(ctx, token)
+		})
+		if err != nil {
+			c.fail()
+			return
+		}
+	}
 	owned := row != nil && row.AccountID != ""
-	if !owned && !s.Guests() {
+	if !owned && (!s.Guests() || c.replay) {
 		// Phase 16: only an account character is seated. No token in the
 		// log — it is the player's whole credential.
 		joinRefused.Inc()
@@ -1014,6 +1032,28 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		s.mu.Unlock()
 		c.fail() // already joined or server shutting down
 		return
+	}
+	if owned {
+		if s.seats == nil {
+			s.seats = make(map[string]*client)
+		}
+		if s.seats[token] != nil {
+			s.mu.Unlock()
+			c.refuse()
+			return
+		}
+		s.seats[token] = c
+		c.seatToken = token
+		s.mu.Unlock()
+		if s.routeTraining(ctx, c, row) {
+			return
+		}
+		s.mu.Lock()
+		if s.closing {
+			s.mu.Unlock()
+			c.fail()
+			return
+		}
 	}
 	s.nextID++
 	id := s.nextID
@@ -1182,12 +1222,21 @@ func (s *Server) Kick(tokens []string) {
 			s.kicked[t] = now
 		}
 	}
+	var private []*client
+	for token, c := range s.seats {
+		if want[token] && c.training != nil {
+			private = append(private, c)
+		}
+	}
 	for _, c := range s.clients {
 		if c.ident != nil && want[c.ident.token] {
 			hit = append(hit, c)
 		}
 	}
 	s.mu.Unlock()
+	for _, c := range private {
+		c.refuse()
+	}
 	for _, c := range hit {
 		c.ident.discard()
 		log.Printf("kick: entity %d (account deleted)", c.id)

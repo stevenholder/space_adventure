@@ -381,6 +381,12 @@ func scanPlayer(row scanner) (*Player, error) {
 // (SQLite >= 3.24 and Postgres), so there is no dialect branch here. Never
 // called from the tick loop: see docs/ARCHITECTURE.md, "Persistence".
 func (s *Store) PutPlayer(ctx context.Context, p *Player) error {
+	return putPlayer(ctx, s.DB, p, false)
+}
+
+func putPlayer(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, p *Player, createOnly bool) error {
 	inventory, err := EncodeStacks(p.Inventory)
 	if err != nil {
 		return fmt.Errorf("store: encoding inventory: %w", err)
@@ -425,13 +431,15 @@ func (s *Store) PutPlayer(ctx context.Context, p *Player) error {
 	// account_id is written on INSERT only, so a new character is created
 	// owned in one statement (the name index checks it there); the update
 	// arm leaves it alone, so a game save never orphans or re-homes a row.
-	_, err = s.DB.ExecContext(ctx,
-		`INSERT INTO player (`+playerColumns+`, account_id)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULLIF($18, ''))
-		 ON CONFLICT (token) DO UPDATE SET
+	query := `INSERT INTO player (` + playerColumns + `, account_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULLIF($18, ''))`
+	if !createOnly {
+		query += ` ON CONFLICT (token) DO UPDATE SET
 		   name = $2, credits = $3, inventory = $4, equipped = $5,
 		   missions = $6, skills = $7, pos_x = $8, pos_y = $9, pos_z = $10, updated_ms = $12,
-		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17`,
+		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17`
+	}
+	_, err = db.ExecContext(ctx, query,
 		p.Token, p.Name, p.Credits, string(inventory), string(equipped), string(missions), string(skillsCol),
 		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.AccountID)
 	if err != nil {

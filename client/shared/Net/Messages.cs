@@ -36,6 +36,7 @@ namespace SpaceAdventure.Net
         public const ushort CmdResult = 0x000F;
         public const ushort Defs = 0x0010;
         public const ushort Props = 0x0013;
+        public const ushort Station = 0x0014;
         public const ushort Fire = 0x0011;
         public const ushort Colliders = 0x0012;
     }

@@ -4021,3 +4021,16 @@ and crew (M2 spec)"; the decisions stand, the phase number moved):
   persistence — parking a ship on a planet and finding it later is the
   motivating case.
 - Ship customization: parked until the loop is closed.
+
+## Orbital training (#190, opt-in)
+
+On a server enrolling new characters, each starts alone aboard the
+[orbital station](ORBITAL-SESSIONS.md). The motor supplies the four
+components for one Pocket Pulser. The bench uses the existing recipe and
+keeps its inputs reserved until completion or cancellation. Death and item
+drops are disabled here. Recovery keeps completed objectives. The range
+tops up to two practice magazines including the loaded rounds. Hit all
+three different targets and complete a reload to qualify. Rejoining after
+qualification or a confirmed skip leads to the dock. Replay is disposable
+and leaves live possessions and rewards untouched. Deployment and the
+permanent starter kit are reserved for #194.

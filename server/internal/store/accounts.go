@@ -109,6 +109,7 @@ func (s *Store) DeleteAccount(ctx context.Context, accountID string) ([]string, 
 	for _, q := range []string{
 		// Phase 23: the characters' placed structures go with them.
 		`DELETE FROM structure WHERE owner IN (SELECT token FROM player WHERE account_id = $1)`,
+		`DELETE FROM training WHERE token IN (SELECT token FROM player WHERE account_id = $1)`,
 		`DELETE FROM player WHERE account_id = $1`,
 		`DELETE FROM web_session WHERE account_id = $1`,
 		`DELETE FROM account WHERE id = $1`,
@@ -244,6 +245,7 @@ func (s *Store) DeletePlayer(ctx context.Context, token string) error {
 	defer tx.Rollback()
 	for _, q := range []string{
 		`DELETE FROM structure WHERE owner = $1`,
+		`DELETE FROM training WHERE token = $1`,
 		`DELETE FROM player WHERE token = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, token); err != nil {
