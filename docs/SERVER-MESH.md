@@ -1,6 +1,6 @@
 # Server mesh: contracts for the first crossing
 
-Status: **proposed** (M0, [#253](https://github.com/stevenholder/space_adventure/issues/253)).
+Status: **proposed, owner decisions in** (M0, [#253](https://github.com/stevenholder/space_adventure/issues/253)).
 Nothing here is built. The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
@@ -11,8 +11,9 @@ With the switch off, the game is today's single host.
 
 ## What the first crossing proves
 
-Two Godot clients leave the same Haven landing area, fly through a space
-sector and dock at a station. One returns while the other stays in space. Each
+Two Godot clients leave the same Haven landing area, fly out through a space
+sector and dock at a station, with no loading screen and no stop on the way.
+One returns while the other stays in space. Each
 character, ship, cargo hold, party and equipment is the original one
 throughout, a reconnect finds it where it is, and at every moment exactly one
 process may change it.
@@ -22,10 +23,10 @@ process may change it.
 | # | Decision | Why | Not taken |
 |---|---|---|---|
 | D1 | A character has one durable owner, recorded **on its own `player` row** as a host and an epoch. Every write names the epoch and fails if it moved | One row to lock, so the check and the write cannot come apart. An owner table beside the row would need both locked in every save | A separate owner table; Kubernetes leases (they cannot fence a database write) |
-| D2 | A sector (one simulation) is leased by one host, by the database's clock | Placed buildings, machines and nodes belong to the place, not to a character | Leader election per pod |
+| D2 | A place is leased by one host, by the database's clock. Every durable write checks that lease and locks it | Placed buildings, machines and nodes belong to the place, not to a character | Leader election per pod |
 | D3 | Postgres is the coordinator. No Redis, no event bus | A crossing is rare and already needs a database transaction | Added only when a measurement asks for it |
 | D4 | A player's connection stays on one public `/ws`. A gateway relays frames to the host that owns the character | The client never learns host addresses, and a crossing needs no reconnect | Sending clients a new address |
-| D5 | A crossing is an explicit transition, not a seamless border | One owner at a time, and nothing is simulated twice | Overlapping borders with ghost entities |
+| D5 | Travel is seamless: the pilot flies across a border in empty space and nothing on screen stops. Underneath, ownership still moves at one instant | Owner's decision (Q1). The slow work is done ahead, while the ship approaches. The switch itself lasts a few ticks and the client flies on through it | A loading screen or a prompt; one ship simulated by two hosts |
 | D6 | Movement, hits, projectiles and nearby players stay inside one 20 Hz process. No database call in a tick | As today | Distributed physics |
 | D7 | The gateway is stateless. It asks the database who owns a character and never decides it | A lost gateway loses connections, never ownership | Sticky state in the gateway |
 
@@ -37,7 +38,7 @@ D4 depends on the relay's cost; see "Baseline".
 |---|---|---|
 | `haven` | surface | Safe from PvP and contested death drops. Open to everyone, no allegiance needed |
 | `tidemark`, `cinderbank`, `ilex` | surface | Homes of the Compact, the League and the Assembly. Protected |
-| `conflict` | surface | Open PvP. A warning must be confirmed before entry |
+| `conflict` | surface | Open PvP. Entering shows the place's name, as everywhere. No warning, no confirmation |
 | `space` | space | The shared region between planets. Later split into lanes (`space.<name>`) when a measurement justifies it |
 | `space.haven-station` | station | Orbital station. Simulated by the `space` sector at first |
 
@@ -46,12 +47,46 @@ D4 depends on the relay's cost; see "Baseline".
 - Private orbital training is not a place in the mesh. It stays a room of the
   host that accepted the connection ([ORBITAL-SESSIONS](ORBITAL-SESSIONS.md)).
 - `home`, the planet all saves are on today, is a legacy place outside this
-  map. Until Haven's map exists (#193), a development host may load `home`'s
-  terrain under the place `haven`.
+  map. It ends with the character wipe when Haven replaces it. Until Haven's
+  map exists (#193), a development host may load `home`'s terrain under the
+  place `haven`.
+- The place ID is the value of today's `planet` column on `player` and
+  `structure`. No second name for the same thing is added.
 - A **sector** is the set of places one process simulates: first `haven`, and
-  `space` with its station. An **instance** is one copy of a sector. Shared
-  sectors have instance `0` only: a second pod with the same key must fail to
-  get the lease, never open a second copy of the planet.
+  `space` with its station. It is configuration, not stored: the lease is per
+  place, so moving a place to another host later changes no data. An
+  **instance** is one copy of a place. Shared places have instance `0` only: a
+  second pod with the same key must fail to get the lease, never open a second
+  copy of the planet.
+
+### Distance and borders
+
+One coordinate system covers the whole system. Each place has a fixed **origin**
+in it (metres, 64-bit) and simulates in its own local coordinates, so the
+position on the wire stays small and exact. Places do not rotate or move.
+Changing place is a shift by the difference of two origins, and nothing else.
+
+`server/data/system.json` holds the origins, radii and borders,
+and reaches the client in `defs`. The client draws every planet at its true
+position from it, so the destination is visible from the start and grows as the
+ship nears. The distances are **defaults, open to review**:
+
+| | Default | At 40 m/s, 80 m/s with boost |
+|---|---|---|
+| Haven to its station | 4 km | 100 s, 50 s |
+| Haven to a home world | 15 km | 6¼ min, 3 min |
+| Haven to `conflict` | 25 km | 10½ min, 5 min |
+| Border, leaving a planet | 1,500 m from its centre | |
+| Border, approaching a planet | 1,400 m from its centre | |
+
+- The two borders differ, so a ship on the line does not cross back and forth.
+  It also cannot cross again within 5 s.
+- Only ships cross. Nobody can reach a border on foot.
+- **Neighbours stay visible across a border.** Each host sends the other the
+  ships within 600 m of the border, and shows the ones it receives as ordinary
+  entities that only move: they cannot be hit, boarded or saved. When such a
+  ship crosses, the new host keeps the entity ID it already had there, so
+  people watching see one ship fly on. Shots do not cross a border.
 
 ## Who owns what (frozen on merge)
 
@@ -63,7 +98,7 @@ flowchart TB
   H & S -- "lease, fenced saves,<br/>transfer commit" --> P[(Postgres)]
   G -- "who owns this character?" --> P
   P --- R1["player row: owner_host, owner_epoch<br/>bag, equipment, skills, bank, ship hold"]
-  P --- R2["mesh_sector: host, epoch (lease: mesh_host)<br/>placed buildings, chests, machines"]
+  P --- R2["mesh_place: host, epoch (lease: mesh_host)<br/>placed buildings, chests, machines"]
 ```
 
 | State | Owner | Moves in a crossing |
@@ -72,8 +107,8 @@ flowchart TB
 | Bank (`bank:` rows) and vehicle holds (`cargo:` rows) | the character's host | yes, all of them, wherever the vehicle is |
 | Ship flown | the character's host (having the item is owning the ship) | yes: position, velocity, health |
 | Other owned vehicles | the character's host | no: they leave the source world and reappear on return, as after a disconnect today |
-| Placed buildings, chests, machines, dock sites | the sector's host | no |
-| Loot on the ground, NPCs, nodes, public vehicles and their holds | the sector's host, in memory | no |
+| Placed buildings, chests, machines, dock sites | the place's host | no |
+| Loot on the ground, NPCs, nodes, public vehicles and their holds | the place's host, in memory | no |
 | Party | its own durable record; any member's host may change it | membership stays |
 | Training checkpoint | its own revision, as today | never crosses, nor does training ammunition |
 | Health, magazine and reserve, cooldowns, wear and XP not yet saved | the character's host, in memory | yes, in the snapshot |
@@ -83,7 +118,7 @@ Consequences for the code as it stands (each one is M1 work):
 
 - **Every host loads every bank, hold and building at boot** and later writes
   whole rows from memory. Two processes on one database already lose items this
-  way (#257). A host must load only its sector's buildings, and a character's
+  way (#257). A host must load only its places' buildings, and a character's
   bank and holds when it takes the character.
 - **The bag and the container are saved separately**, up to 30 s apart, so a
   crash can duplicate or lose what moved between them (#258). A fenced save
@@ -103,6 +138,8 @@ Consequences for the code as it stands (each one is M1 work):
   gateway, and goes no further than the host's own database access.
 - **A join always places the player at the pad.** There is no saved safe
   location to return to yet. `safe_place` below adds one.
+- **A lost connection removes the character at once**, and drops them from the
+  party. The mesh keeps both for a while ("Connections" below).
 
 ## Durable records (frozen on merge)
 
@@ -110,28 +147,35 @@ One migration, number `012` or the next free one. Types are Postgres; SQLite
 gets the same columns so the single host and the tests keep working.
 
 ```sql
-ALTER TABLE player ADD COLUMN character_id TEXT;      -- random, unique, not secret
+ALTER TABLE player ADD COLUMN character_id TEXT       -- random, not secret
+  NOT NULL DEFAULT gen_random_uuid()::text;           -- fills every existing row
+CREATE UNIQUE INDEX player_character_id ON player (character_id);
+ALTER TABLE player ADD COLUMN instance     INTEGER NOT NULL DEFAULT 0; -- with planet: where it is
 ALTER TABLE player ADD COLUMN owner_host   TEXT;      -- NULL: nobody is playing it
 ALTER TABLE player ADD COLUMN owner_epoch  BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE player ADD COLUMN save_rev     BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE player ADD COLUMN safe_place   TEXT;      -- JSON {place, pos, quat}
+ALTER TABLE player ADD COLUMN arrival_id   TEXT;      -- committed transfer not yet saved by its new owner
 
-CREATE TABLE mesh_host (                              -- one row per process
+ALTER TABLE structure ADD COLUMN instance  INTEGER NOT NULL DEFAULT 0; -- with planet: where it stands
+CREATE INDEX structure_place ON structure (planet, instance);
+
+CREATE TABLE mesh_host (                              -- one row per process start
   host_uid TEXT PRIMARY KEY, addr TEXT NOT NULL,
   build TEXT NOT NULL, contract INTEGER NOT NULL, data_hash TEXT NOT NULL,
   state TEXT NOT NULL,                                -- starting, ready, draining
   capacity INTEGER NOT NULL, lease_until TIMESTAMPTZ NOT NULL);
 
-CREATE TABLE mesh_sector (                            -- who simulates a place
-  sector TEXT, instance INTEGER, host_uid TEXT, epoch BIGINT NOT NULL,
-  PRIMARY KEY (sector, instance));
+CREATE TABLE mesh_place (                             -- who simulates a place
+  place TEXT, instance INTEGER, host_uid TEXT, epoch BIGINT NOT NULL,
+  PRIMARY KEY (place, instance));
 
 CREATE TABLE mesh_transfer (
-  id TEXT PRIMARY KEY, state TEXT NOT NULL,           -- see "A crossing"
-  src_host TEXT NOT NULL, dst_host TEXT NOT NULL,
-  dst_place TEXT NOT NULL, arrival TEXT NOT NULL,     -- the reserved safe spot
+  id TEXT PRIMARY KEY, state TEXT NOT NULL,           -- reserved, committed, aborted
+  src_host TEXT NOT NULL, src_place TEXT NOT NULL, src_instance INTEGER NOT NULL, src_epoch BIGINT NOT NULL,
+  dst_host TEXT NOT NULL, dst_place TEXT NOT NULL, dst_instance INTEGER NOT NULL, dst_epoch BIGINT NOT NULL,
   members TEXT NOT NULL,                              -- [{character_id, epoch}]
-  snapshot TEXT, snapshot_version INTEGER, src_tick BIGINT,
+  snapshot TEXT, snapshot_version INTEGER, src_tick BIGINT,  -- written by the commit
   expires_at TIMESTAMPTZ NOT NULL, committed_at TIMESTAMPTZ);
 
 CREATE TABLE mesh_party (party_id TEXT, character_id TEXT UNIQUE, joined_at TIMESTAMPTZ NOT NULL,
@@ -139,123 +183,270 @@ CREATE TABLE mesh_party (party_id TEXT, character_id TEXT UNIQUE, joined_at TIME
 CREATE TABLE mesh_inbox (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, grant_json TEXT NOT NULL);
 ```
 
-**The fence.** Every durable change to a character starts its transaction with
+SQLite cannot add a NOT NULL column with a random default, so its version of
+the migration rebuilds `player` with `DEFAULT (lower(hex(randomblob(16))))`.
+On both engines a build from before the migration can still insert a player.
 
-```sql
-UPDATE player SET save_rev = $rev
- WHERE character_id = $id AND owner_host = $host AND owner_epoch = $epoch AND save_rev < $rev;
-```
+### Leases
 
-and rolls back unless exactly one row changed. The host numbers its saves, so
-a late duplicate of an old save is refused as well. The row lock this takes
-orders the save against a commit, a delete and a takeover. A save **never
-inserts** the row, so it cannot bring back a deleted character. Building
-changes do the same against `mesh_sector.epoch`.
+Database time only, read with `clock_timestamp()`. (`now()` is the start of the
+transaction, which is wrong after waiting for a lock.)
 
-**Taking a character** (a join, or a recovery) sets `owner_host` and
-`owner_epoch + 1` in one statement, and only where `owner_host` is NULL or that
-host's lease has ended. A live owner means the character is already playing:
-close code `4001`, as today. The final save on leaving clears `owner_host`.
-
-The epoch only rises: on taking a character, committing a transfer, deleting
-or editing it from the site, and recovering it from a dead host.
-
-**Leases.** Database time only. A host lease lasts 15 s and is renewed every
-5 s. A host that has not completed a renewal for 10 s, counted on its own
-monotonic clock from *before* it sent the last good one, must stop accepting
-commands and stepping characters. That is 5 s before anyone may take over.
-A takeover requires `lease_until < now()` in the same transaction that raises
-the epoch.
+- A host lease lasts 15 s and is renewed every 5 s. **An expired lease cannot be
+  renewed**: the renewal has `AND lease_until > clock_timestamp()`. The process
+  must register again under a new `host_uid`. So once expired means expired for
+  good, and nothing depends on whether somebody has taken over yet.
+- A host that has not completed a renewal for 10 s, counted on its own monotonic
+  clock from *before* it sent the last good one, stops accepting commands and
+  stepping characters. This only saves players from playing on for nothing. The
+  protection is in the writes.
 
 A database outage longer than 10 s therefore pauses a mesh host. Today's single
 host plays on through an outage; with the switch off it still does.
+
+### The fence
+
+Every durable write by a mesh host, for a character or a building, is one
+transaction that begins with these two locks and rolls back unless each finds
+its row:
+
+```sql
+SELECT 1 FROM mesh_host                               -- 1. my lease is live
+ WHERE host_uid = $host AND lease_until > clock_timestamp() FOR SHARE;
+SELECT 1 FROM mesh_place                              -- 2. the place is still mine, same generation
+ WHERE place = $place AND instance = $inst AND host_uid = $host AND epoch = $place_epoch FOR SHARE;
+```
+
+A character write then takes its row, and rolls back unless exactly one changed:
+
+```sql
+UPDATE player SET save_rev = $rev                     -- 3. the character is still mine
+ WHERE character_id = $id AND owner_host = $host AND owner_epoch = $epoch
+   AND planet = $place AND instance = $inst AND save_rev < $rev;
+```
+
+- A write that arrives after the lease ended is refused by lock 1, **whether or
+  not anyone has taken the character since**.
+- A write that got lock 1 in time holds the host's row until it ends. A takeover
+  needs that row `FOR UPDATE`, so it waits, and then reads what was saved.
+- The host numbers its saves, so a late duplicate of an old save is refused too.
+- A save **never inserts** the player row, so it cannot bring back a deleted
+  character.
+- Locks are always taken in this order: host rows by `host_uid`, place rows by
+  key, the transfer, player rows by `character_id`, structure rows by `id`.
+- Mesh connections set `idle_in_transaction_session_timeout` and
+  `statement_timeout` to 3 s, so a host that stops inside a transaction cannot
+  hold up its own takeover.
+
+### Taking over
+
+- **A place:** lock the old host's row `FOR UPDATE`, check
+  `lease_until <= clock_timestamp()`, then set `host_uid` and `epoch + 1`. A
+  place released by a clean shutdown has `host_uid` NULL and needs no wait.
+- **A character** (a join, or a recovery): only the host that holds the
+  character's place may take it, under locks 1 and 2 of its own. It sets
+  `owner_host` and `owner_epoch + 1` where `owner_host` is NULL, or where that
+  host's lease has ended, checked as for a place. If the owner is live, nothing
+  is taken: see "Connections".
+- The final save on leaving clears `owner_host`.
+
+A character's epoch only rises: on taking it, committing a transfer, deleting or
+editing it from the site, and recovering it from a dead host.
+
+### Where a building belongs
+
+`structure.planet` and `structure.instance` are the durable key. Existing rows
+already have `planet = 'home'` (migration 009) and get `instance = 0`, which is
+the whole backfill.
+
+- A host reads buildings only with
+  `WHERE planet = $place AND instance = $inst`, for the places it holds, leaving
+  out `bank:` and `cargo:` rows. Those two belong to a character, whatever their
+  `planet` says, and are read by owner when the host takes the character.
+- `id` stays the primary key of the whole table, so the build before the
+  migration still works. An upsert that meets an existing ID changes it only
+  `WHERE structure.planet = $place AND structure.instance = $inst`; zero rows is
+  an error, and the host tries a new ID. A delete carries the same condition.
+  A host of `haven` can therefore neither load, overwrite nor delete a `home`
+  building, even with the same ID in hand.
+- New IDs come from the system's random source. Today's use the world's seeded
+  generator, which two hosts can share.
 
 ## A crossing (frozen on merge)
 
 ```mermaid
 stateDiagram-v2
-  [*] --> reserved: destination holds a slot and a clear spot
-  reserved --> frozen: source freezes, saves the snapshot
-  frozen --> prepared: destination built and checked an inert copy
-  prepared --> committed: one transaction moves ownership
-  committed --> active: destination simulates it
-  active --> [*]
-  reserved --> aborted
-  frozen --> aborted
-  prepared --> aborted
+  [*] --> reserved: while the ship approaches the border
+  reserved --> committed: at the border, one transaction moves ownership
+  reserved --> aborted: turned away, refused, failed or expired
+  committed --> [*]: the new owner's first save
+  aborted --> [*]
 ```
 
-1. **Reserve.** The source checks the route, landing permission, seats,
-   proximity and that nobody aboard is downed. It asks the destination for a
-   slot and a clear arrival spot. The reservation lasts 10 s. Full, draining,
-   unreachable or incompatible: the player is told why and **keeps flying at
-   the source**.
-2. **Freeze** at tick T. Live channels are cancelled under today's rules
-   (inputs refunded), projectiles already fired finish without the traveller,
-   pending XP, wear and refunds are applied. The source stops stepping the
-   group, writes the snapshot, and accepts no more of its commands.
-3. **Prepare.** The destination loads the snapshot, checks its version, the
-   data hash, every item uid and that the spot is still clear. The copy is
-   inert: not stepped, not visible, paid nothing, saved nowhere.
-4. **Commit.** One transaction: the transfer goes `prepared` → `committed`
-   while unexpired; every member still has the expected source host and epoch;
-   the destination's lease is live; then every member's row takes the snapshot,
-   the destination as owner and `epoch + 1`. Any check failing rolls back all
-   of it.
-5. **Activate.** The destination steps the group from the committed snapshot.
-   The source drops its copy without saving. The gateway re-reads the owner,
-   switches streams and sends a full baseline.
+**While flying toward the border**, nothing the player can notice:
 
-**Aborting** sets `aborted` where the state is still `reserved`, `frozen` or
-`prepared`. Abort and commit compete for the same row, so exactly one wins. The
-source unfreezes only after its abort has succeeded; if it cannot tell, it
-reads the row. If the freeze has lasted 5 s, the source aborts.
+1. **Reserve**, when the ship is within 10 s of the border at its present speed.
+   The source checks the route and that nobody aboard is downed. It asks the
+   destination for a slot for everyone aboard, and writes the `reserved` row
+   with both places' epochs. The reservation lasts 10 s and is renewed while the
+   ship keeps coming. Turning away cancels it.
+2. **Load ahead.** The destination sends its ground, colliders and props through
+   the gateway, and the client builds them in the background.
+
+**At the border**, a freeze of a few ticks. Target: 150 ms at p95, 500 ms at p99.
+
+3. **Freeze** at tick T. Live channels are cancelled under today's rules (inputs
+   refunded), projectiles already fired finish without the traveller, pending
+   XP, wear and refunds are applied. The source stops stepping the group, and
+   sends its snapshot to the destination. From here the source writes nothing
+   for these characters except an abort.
+4. **Prepare.** The destination checks the snapshot's version, the data hash,
+   every item uid and that it still has room. The copy is inert: not stepped,
+   not visible, paid nothing, saved nowhere.
+5. **Commit**, by the destination, in one transaction that locks and checks:
+   - **both** hosts' leases are live;
+   - `src_place` and `dst_place` are still held by those hosts **at the epochs
+     in the transfer row**;
+   - the transfer is `reserved` and has not expired;
+   - every member still has the source as owner, at the expected epoch.
+
+   Then the transfer becomes `committed` with the snapshot, and every member's
+   row takes its saved part, the new place, the destination as owner,
+   `epoch + 1`, and `arrival_id` = this transfer. Any check failing rolls back
+   all of it.
+6. **Activate.** The destination steps the group from the snapshot and applies
+   the inputs that waited, one per tick, up to 20 of them at once, so the ship is
+   where the pilot has already flown it. The source drops its copy without
+   saving.
+
+**If the destination is full or absent**, the source sends `refused` with the
+reason as soon as it knows, normally before the border. The ship stays in the
+source's world with full control. It cannot go more than 100 m past the border:
+there it slides along instead. The source asks again every 5 s while the ship is
+there.
+
+**Aborting** sets `aborted` where the state is `reserved`. Abort and commit
+compete for the same row, so exactly one wins. The source steps the group again
+only after its abort has succeeded; if it cannot tell, it reads the row. If the
+freeze has lasted 2 s, the source aborts. An ID is never reused: another attempt
+is another transfer.
+
+If the source loses its own lease while frozen, it cannot abort and does not
+need to: neither its writes nor a commit naming it can succeed any more. The
+characters wait for the next host of that place.
 
 **After commit there is no way back.** A lost reply, a closed socket or a dead
 source changes nothing: whoever asks reads `committed` and goes to the
-destination. If the destination died, the next host to lease that sector
-recovers the character from its row.
-
-All requests carry the transfer ID and may be repeated: a second `prepare`
-returns the first answer, a second `commit` finds `committed` and succeeds.
+destination. A repeated `reserve` or `prepare` returns the first answer, a
+repeated `commit` finds `committed` and succeeds.
 
 **Snapshot, version 1:** the character's full row without the token, with bank
-and holds; body
-position, velocity and facing; health; magazine, reserve and cooldowns left;
-the ship's position, velocity, rotation, health and seats; the party ID; the
-last applied input number; the source's tick. An unknown version is refused,
-never guessed.
+and holds; body position, velocity and facing; health; magazine, reserve and
+cooldowns left; the ship's position, velocity, rotation, health and seats; the
+party ID; the last applied input number; the source's tick. Positions are
+already in the destination's coordinates. An unknown version is refused, never
+guessed.
+
+### If the new owner dies before its first save
+
+`mesh_transfer.snapshot` is the durable record of everything the player row
+cannot hold: the ship, seats, health, cooldowns, velocity and arrival position.
+
+- It applies to a character exactly while `player.arrival_id` names it. The
+  commit sets `arrival_id` in the statement that raises the epoch, so the two
+  cannot disagree. A later epoch from a recovery keeps `arrival_id`.
+- **Recovery:** the next host to hold the place finds every character whose
+  owner is dead and whose `arrival_id` is that transfer. It takes them in one
+  transaction, and rebuilds the ship, seats and state from the snapshot, without
+  the inputs that waited. A member deleted meanwhile is left out.
+- **Retiring:** right after activating, the new owner makes one fenced save of
+  the whole group, which sets `safe_place` and clears `arrival_id`. From then on
+  a crash restores the last saved state at `safe_place`, as for anybody else. A
+  transfer row may be deleted once no player row names it, and not before.
 
 ## Wire (frozen on merge)
 
 **Client.** No change unless the client asks for it with `/ws?mesh=1`. A client
-that did not ask is never offered a crossing. Two message types are reserved,
-JSON after the type, like `station`:
+that did not ask cannot cross: its ship slides along the border. Three message
+types are reserved:
 
 | Type | Name | Dir | Body |
 |---|---|---|---|
-| `0x0015` | `transfer` | S→C | `{"id","phase":"hold"\|"arrive"\|"refused","place","reason"}` |
-| `0x0016` | `transfer_ready` | C→S | `{"id"}` |
+| `0x0015` | `transfer` | S→C | JSON `{"id","phase","place","offset":[x,y,z],"ids":{old:new},"reason"}`, each field only where named below |
+| `0x0016` | `transfer_ready` | C→S | JSON `{"id"}` |
+| `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders` or `props`), for the place in the latest `approach` |
 
-- `cmd` opcode `0x0024` `depart` `{"to":"<place id>","confirm":bool}` starts a
-  crossing. Refusals: `no_route`, `not_pilot`, `downed`, `crew_aboard`, `full`,
-  `unavailable`, `confirm_needed`.
-- `hold`: stop predicting and show the transition. `refused`: go on as before,
-  nothing moved.
-- `arrive` is followed on the **same socket** by a new `hello_ack` and the
-  normal join frames, as shuttle boarding already does. Entity IDs belong to
-  one host: drop them all.
-- From `hold` until `transfer_ready` the gateway discards the client's input,
-  fire and commands, so nothing aimed at the old world reaches the new one.
-  Input numbers restart at 1. Pings are still answered.
-- In a `space` place no `terrain` frame is sent. Its colliders and props are.
+There is no departure command. Flying is the command.
+
+| `phase` | Meaning | The client |
+|---|---|---|
+| `approach` | `place` is reserved; its `place_data` follows | builds it in the background, out of sight or in the distance |
+| `cancel` | the ship turned away | drops what it built |
+| `hold` | the source has frozen the ship | shows nothing. It keeps predicting and sending `input`, keeps the inputs not yet acknowledged, and sends no `fire` or `cmd` |
+| `arrive` | the destination owns it | shifts its world by `offset`, renames the entities in `ids` (everyone and everything that travelled, and mirrored neighbours), drops every other old entity, puts up the built place, shows the place's name, sends `transfer_ready` |
+| `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed` |
+
+- `arrive` is followed on the **same socket** by the normal join frames without
+  `hello_ack`, `terrain`, `colliders`, `props` and `defs`. In `space` no `terrain`
+  is ever sent.
+- **Input numbers run on.** They never restart in a crossing. The snapshot
+  carries the last applied number, so `ack_seq` means the same on both sides, and
+  the client corrects its prediction as in any other tick.
+
+### The gate
+
+The gateway holds the gate for each connection. No answer from the client is
+needed for the player to move, in any outcome.
+
+| | `input` | `fire`, `cmd`, `board`, `disembark` |
+|---|---|---|
+| Closes | when the gateway passes on `hold` | the same moment |
+| Meanwhile | kept in order, newest 40 (2 s) | dropped |
+| Opens after `arrive` | at once; the kept ones go to the destination | when `transfer_ready` for that ID comes back, because until then the client may name entities of the old world |
+| Opens after `refused` | at once; the kept ones go to the source | at once. The old world's entities are still right |
+
+- **Who opens it:** the host that owns the character after the crossing, by
+  sending `arrive` or `refused` on its own stream. The source sends `refused`
+  only after its abort has succeeded, then applies the kept inputs as in step 6.
+  Its snapshots of everything else never stopped.
+- **Nobody answers for 3 s, or the host's stream closes:** the gateway reads the
+  owner from the database and attaches there, as after a lost connection. That
+  host sends a full join and the gate opens.
+- **A `transfer_ready` counts only if its ID is the one the gate is waiting
+  for.** Any other (an earlier attempt, a refused one, a repeat) is dropped.
+- Pings are answered throughout.
+
+### Connections
 
 **Gateway to host.** One private WebSocket per player, carrying client frames
 unchanged. It opens with a header signed with a shared secret:
-`{character_id, epoch, host_uid, transfer_id?, client_ip, expires}`. It never
-holds the token. A host refuses an expired or foreign header, or an epoch it
-does not hold. Host to host: `reserve`, `prepare`, `activate`, `cancel` over
-the same private listener. Neither is reachable through an ingress.
+`{character_id, epoch, host_uid, stream_id, client_ip, expires}`. It never holds
+the token. A host refuses an expired or foreign header. Host to host: `reserve`,
+`prepare`, `cancel` and the border's neighbours, over the same private listener.
+Neither is reachable through an ingress.
+
+**Joining and coming back are one procedure.** The gateway reads the token,
+finds the character, and asks the owner; if there is none, or its lease has
+ended, the host of the character's place, which takes the character first. The
+owning host decides alone, since it alone knows its streams:
+
+| The host finds | It does |
+|---|---|
+| It owns the character, and no stream is attached | attaches: `hello_ack` and a full join, the character as it stands |
+| A stream is attached, and a client frame came through it in the last 3 s | waits up to 3 s for it to fall silent or close. Still alive: closes the **new** one with `4001`, as today |
+| A stream is attached but has been silent for 3 s | closes the old one and attaches the new one |
+| The character is frozen in a crossing | waits for the outcome, then as above or below |
+| It does not own the character | says so. The gateway reads the owner again, at most 5 times, then closes `1013` (try later) |
+
+A playing client sends `input` every tick, so three silent seconds mean a dead
+connection. Attaching changes the stream, not the owner or the epoch.
+
+**A lost connection.** With the switch on, the character stays in the world for
+10 s without input, and can be hit. Attaching within that time carries on. After
+it, the host saves, clears `owner_host` and removes the character. A player who
+quits is removed at once: the gateway tells a WebSocket close from a loss. A
+host that receives a character by a commit and has no stream for it starts the
+same 10 s. The party keeps a disconnected member for two minutes.
 
 **Contract number.** `mesh_host.contract` starts at 1. Hosts with a different
 contract number or data hash never exchange a character.
@@ -267,33 +458,41 @@ M1 (store and two processes), M3 (over the wire) or M4 (under load).
 
 | # | What fails | Owner | What the player sees | Slice |
 |---|---|---|---|---|
-| F1 | Destination full, draining or absent at reserve | source | "Full", keeps flying | M3 |
+| F1 | Destination full, draining or absent at reserve | source | the reason; flies on, held at the border | M3 |
 | F2 | Different build data or snapshot version | source | "Unavailable", keeps flying | M1 |
-| F3 | Destination dies before commit | source, after abort | at most 5 s hold, keeps flying | M1 |
-| F4 | Source dies before commit | nobody until its lease ends; then the next host for that sector | reconnects at the source, last saved state | M1 |
+| F3 | Destination dies between `hold` and commit | source, after abort | `refused` on the same socket within 2 s; the ship moves at the source again, and a late `transfer_ready` changes nothing | M1, M3 |
+| F4 | Source dies before commit | nobody until its lease ends; then the next host for that place | reconnects at the source, last saved state | M1 |
 | F5 | Source dies after commit | destination | arrives | M1 |
-| F6 | Destination dies after commit, before activating | the next host of that sector, `epoch + 1` | arrives late, state as committed | M1 |
+| F6 | Destination dies after commit, before its first save | the next host of that place, `epoch + 1` | arrives late, with ship, seats, health and cooldowns as committed | M1 |
 | F7 | Reply to commit lost | destination | arrives | M1 |
 | F8 | Commit and abort race | whichever changed the row | one of the two | M1 |
 | F9 | Reserve, prepare or commit repeated | unchanged | nothing | M1 |
 | F10 | Old source saves after commit | destination; the save is refused and counted | nothing | M1 |
 | F11 | A save that timed out lands late | unchanged; refused by `save_rev` | nothing | M1 |
-| F12 | Host is paused past its lease, then wakes | the new owner; the old host's writes are refused | reconnects | M1 |
+| F12 | Host is paused past its lease, then wakes, **after** a takeover | the new owner; the old host's writes are refused | reconnects | M1 |
 | F13 | Database down under 10 s | unchanged | nothing | M4 |
 | F14 | Database down longer | unchanged; hosts pause | hold, then resumes | M4 |
 | F15 | Client disconnects during a freeze | source or destination, by the row | reconnects to the owner | M3 |
 | F16 | Second login during a crossing | unchanged | second client is closed `4001` | M3 |
 | F17 | Character or account deleted mid-crossing | none; the epoch rose, so the commit fails | sent to the character select | M1 |
-| F18 | Gateway dies | unchanged | reconnects through another | M3 |
+| F18 | Gateway dies | unchanged | reconnects through another within 10 s and carries on where the character stands, not `4001` | M3 |
 | F19 | Host drains with crossings under way | each finishes or aborts first | nothing, or "Unavailable" | M2 |
-| F20 | Arrival spot taken between reserve and commit | source | "Full", keeps flying | M3 |
-| F21 | Two hosts start for one sector | the first to get the lease; the other stays not ready | nothing | M2 |
-| F22 | Some of a crew cannot cross | source, everyone together | the reason, keeps flying | M5 |
+| F20 | The slot is gone between reserve and commit | source | the reason; flies on | M3 |
+| F21 | Two hosts start for one place | the first to get the lease; the other stays not ready | nothing | M2 |
+| F22 | Some of a crew cannot cross | source, everyone together | the reason; flies on | M3 |
+| F23 | Lease expired, a save is pending, **nobody has taken the character** | nobody; the save is refused | reconnects, last saved state | M1 |
+| F24 | Source's or destination's lease expired, or its place changed hands, with a commit pending | source's place; the commit is refused | as F3 or F4 | M1 |
+| F25 | A save holds the host's row while a takeover starts | the new owner, after waiting; it reads that save | reconnects | M1 |
+| F26 | Gateway dies right after commit | destination | attaches to the destination, no `4001` | M3 |
+| F27 | Gateway **and** destination die right after commit | the next host of that place | as F6 | M3 |
+| F28 | A host of `haven` meets a `home` building with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
+| F29 | A client is slow to build the destination | destination | flies on; the ground appears when built | M3 |
 
 **Must hold after every test**, checked by a query over the database: one owner
 per character; every item uid exists once across bags, equipment, fitted
 attachments, banks, holds, chests, machines and unfinished snapshots; credits
-and stack totals unchanged by a crossing; one starter grant per character.
+and stack totals unchanged by a crossing; one starter grant per character;
+no `arrival_id` without its committed transfer.
 
 ## Rollback and kill switch
 
@@ -302,8 +501,9 @@ and stack totals unchanged by a crossing; one starter grant per character.
   to end, then start one host for every sector. It takes characters by the same
   epoch rule. A host **without** the mesh code must not run on this database
   while a lease is live, because its saves name no epoch.
-- The migration only adds. The build before it can still read and write the
-  tables, which M1 has to prove along with the migration from `main`.
+- The migration only adds (on SQLite it rebuilds `player` with the same
+  columns). The build before it can still read and write the tables, which M1 has
+  to prove along with the migration from `main`.
 
 ## Baseline
 
@@ -340,11 +540,11 @@ about the production nodes; the 30-minute run is M4.
 
 | Slice | Delivers | Main files |
 |---|---|---|
-| M1 durable authority | migration, fence, leases, transfer records, two-process tests F2–F12 and F17 | `server/internal/store/`, new `server/internal/mesh/`, `server/internal/server/{identity,cargo,softdeath,structures,machines}.go` |
+| M1 durable authority | migration, fence, leases, transfer records, two-process tests F2–F12, F17, F23–F25 and F28 | `server/internal/store/`, new `server/internal/mesh/`, `server/internal/server/{identity,cargo,softdeath,structures,machines}.go` |
 | M2 sector hosts | development-only kind overlay in its own namespace, registration, readiness, drain | `deploy/mesh/` (new), `server/cmd/server/` |
-| M3 gateway and travel | one solo crossing, then the station, then groups | `server/cmd/gateway/` (new), `client/shared/Net/`, a new `client/godot/Game/Travel.cs`, `test/` |
+| M3 gateway and travel | one solo crossing, then the station, neighbours across the border, then a crew | `server/cmd/gateway/` (new), `client/shared/Net/`, a new `client/godot/Game/Travel.cs`, `test/` |
 | M4 load and faults | failure injection, 1,000 repeated crossings, the 30-minute run | `server/cmd/meshload/` |
-| M5 expansion | the three homes, then `conflict` | later |
+| M5 expansion | the three homes, then `conflict`; chat and party credit across places | later |
 
 M1 comes first. M2 can start beside it with a separate database per host. M3
 needs both.
@@ -353,36 +553,50 @@ needs both.
 environment. Shared points, agreed here before either side builds on them:
 
 1. The place IDs above.
-2. A zone prop `station.landing` marks the landing area, as today. The server
-   picks a clear spot around it; the map keeps at least eight spots clear.
-3. Haven's zones carry `"security": "safe"` everywhere.
-4. `client/godot/Game/Boot.cs` changes only through a small pull request of its
-   own. Travel code stays in `Travel.cs`.
+2. The relay's `station.landing` prop marks the landing area, as today. The
+   server picks a clear spot around it, and the map keeps at least eight
+   **player** spots clear (tested on the #193 build). They are not ship-sized:
+   a returning ship arrives in flight at the border and lands by itself, so no
+   ship clearance is asked of the map.
+3. Haven's zones carry `"security": "safe"` over the whole planet.
+4. **For mesh work only:** travel code stays in `Travel.cs`, and its hook in
+   `client/godot/Game/Boot.cs` is a small pull request of its own, made on top
+   of #193's pending `Boot.cs` changes. #193's own edits are not limited.
+5. Haven's terrain must look right from 1,500 m, because the ship flies in
+   without a cut.
 
 ## Two-client demonstration (end of M3)
 
-1. Start the development stack with two sectors, one gateway and an empty
+1. Start the development stack with two hosts, one gateway and an empty
    database. Record builds, host IDs and the item list of each character.
 2. Clients A and B join at Haven and form a party. A puts a rifle with fitted
    attachments and 40 kg of ore in the ship's hold.
-3. A departs, then B. Both see each other in space.
+3. A flies up and out, and B follows. Both are recorded on video: no loading
+   screen, no stop, no jump, and each sees the other's ship throughout. The
+   freeze and the size of any correction are logged (under 0.5 m at p95).
 4. Both dock at the station. B's client is killed and restarted: it returns at
    the station, in the party, with the same items.
-5. A returns to Haven while B stays. The party still lists both. (Chat and
-   party credit across sectors are M5.)
+5. A flies back to Haven and lands while B stays. The party still lists both.
 6. The space host is killed while B is there. B returns after the lease ends
    with everything last saved.
-7. Fill Haven to its limit. B tries to land, is told it is full, and is still
-   flying its ship.
-8. Run the ownership and uid check. Compare the item lists with step 1.
+7. Fill Haven to its limit. B flies toward it, is told it is full, and still
+   flies its ship.
+8. Stop the Haven host between B's `hold` and the commit. B is refused and flies
+   on, on the same socket.
+9. Run the ownership and uid check. Compare the item lists with step 1.
 
-## Decisions needed from Steven
+## Owner decisions
 
-| # | Question | Recommended | Until answered |
-|---|---|---|---|
-| Q1 | Seamless flight, or a visible transition between places? | A short transition the pilot starts, shown as the ship leaving | built as recommended |
-| Q2 | May a crew split up? | Everyone aboard goes together or nobody does. To stay behind, leave the ship first | a ship with passengers cannot depart |
-| Q3 | Destination full: refuse, or queue? | Refuse with the reason and keep flying. A queue later, if full sectors turn out to be common | refused |
-| Q4 | Entering the conflict world | A warning on every entry that lists the cargo at risk. Each person aboard confirms; one "no" cancels | `conflict` stays closed |
-| Q5 | What becomes of characters and buildings on today's world when Haven replaces it as the arrival point? | Characters arrive at Haven with everything they carry. The old world stays reachable until its owners have moved their buildings | nothing is moved or deleted |
-| Q6 | How long does a party keep a disconnected member? Today it drops them at once, which breaks "party survives a reconnect" | Two minutes | two minutes, with the switch on only |
+Answered by Steven on 2026-12-23, on #263.
+
+| # | Question | Decision |
+|---|---|---|
+| Q1 | Seamless flight, or a visible transition? | Seamless, with no loading screens. The world has real distance, and travel is felt |
+| Q2 | May a crew split up? | Everyone aboard goes together or nobody does. To stay behind, leave the ship first |
+| Q3 | Destination full: refuse, or queue? | Refuse with the reason and keep flying. A queue later, if full places turn out to be common |
+| Q4 | Entering the conflict world | No warning. A notice that the world changed, and nothing else |
+| Q5 | Characters and buildings on today's world | A character wipe. Nothing is carried over to Haven. The date is not set; it needs its own go-ahead |
+| Q6 | How long does a party keep a disconnected member? | Two minutes |
+
+Defaults chosen here, open to review: the distances above; 10 s in the world
+after a lost connection; no shots across a border.

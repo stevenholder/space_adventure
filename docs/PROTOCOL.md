@@ -55,7 +55,7 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0012` | `colliders` | S→C | `u16 count` \| `collider × count` |
 | `0x0013` | `props` | S→C | `u16 count` \| `prop × count` |
 | `0x0014` | `station` | both | UTF-8 JSON through end of frame, private connections only (#190) |
-| `0x0015`, `0x0016` | reserved | | `transfer`, `transfer_ready`: [SERVER-MESH.md](SERVER-MESH.md) "Wire", not built |
+| `0x0015`–`0x0017` | reserved | | `transfer`, `transfer_ready`, `place_data`: [SERVER-MESH.md](SERVER-MESH.md) "Wire", not built |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
@@ -233,9 +233,7 @@ Constants:
   `0x001F` `execute`, `0x0020` `give_up` — bodies in "Soft death".
   Phase 33 (GDD "The production chain"): `0x0021` `machine` — body in
   "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
-  `0x0023` `ammo` — bodies in the cmd table. `0x0024`
-  is reserved for `depart` ([SERVER-MESH.md](SERVER-MESH.md)); `0x0025`+ still
-  reserved.
+  `0x0023` `ammo` — bodies in the cmd table. `0x0024`+ still reserved.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.
