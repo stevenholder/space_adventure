@@ -4474,6 +4474,38 @@ Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
 - These were automated runs. User input, rendered online UI, unassisted
   timing, multi-host arbitration and the #194 planet transfer are unverified.
 
+### #191 — Arrival, certification and flight preview
+
+- Base ab3fd73, Godot 4.7.2 .NET on Windows. Client solution build passed
+  with no warnings. Muted 960×540 captures with --audio-driver Dummy
+  and -station -stationCapture showed the planet, qualification and relay.
+  Review found sky and fog intruding on the approach model. Rechecked
+  the final frame with separate chart lighting.
+- --headless -- -station -stationCheck passed. Bench to range took
+  5.02 s at 3.5 m/s. The check dismisses all three scenes, compares
+  transforms and checkpoints, tests duplicate arrival and dock resume,
+  and lets a confirmed skip preview return automatically.
+- node test/station-pair.mjs <Godot-console> 29192 passed on the local
+  #190 server with seed 1337 and SQLite. Both clients qualified and
+  resumed at the dock. No actual shuttle transfer or human timing trial.
+
+## #213 — `make test-pg` green again (2026-12-23)
+
+On main `81a23c8`, `make test-pg` exits 2: every Postgres store test after
+the first fails with `applying migration 011_training.sql: ERROR: relation
+"training" already exists`. Four tests dropped a hand-kept list of tables
+that did not include `training` (added by #190). They now reset the
+throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
+
+| What | Result |
+|---|---|
+| `make test-pg` on main `81a23c8`, before | exit 2, the error above in `TestCountAndListAccountPlayers`, `TestMigrate_Postgres`, `TestKittedWeaponRoundTrip`, `TestPlayerRoundTripPostgres`, `TestStructureRoundTrip` and others |
+| `make test-pg` on this branch | exit 0, `ok space-adventure/server/internal/store` |
+| `gofmt -l .`, `go vet ./internal/store/...`, `go test -count=1 ./internal/store/...` (SQLite) | clean, ok |
+
+Test code only; no server behaviour changes. Not done: adding `make test-pg`
+to CI, which is how this went unnoticed.
+
 ## #209 — Linux requirements beside the download link (2026-12-23)
 
 One paragraph in the Play panel of `server/internal/web/site/index.html`,

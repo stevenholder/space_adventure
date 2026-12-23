@@ -110,11 +110,13 @@ public partial class Station : Node3D
         if (Check || Capture != null) return;
         if (e is InputEventKey { Pressed: true, Echo: false } k)
         {
+            if (Link != null && SceneKey(k.Keycode)) return;
             if (Link != null) OnlineKey(k.Keycode);
             else GateKey(k.Keycode);
             if (k.Keycode == Key.Escape) Input.MouseMode = Input.MouseModeEnum.Visible;
             if (Link == null && k.Keycode == Key.R) ResetWalk();
         }
+        if (cue == SceneCue.Approach) return;
         if (Link != null && step == "range" && Input.MouseMode == Input.MouseModeEnum.Captured &&
             e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) SendStation("fire");
         if (e is InputEventMouseButton { Pressed: true }) Input.MouseMode = Input.MouseModeEnum.Captured;
@@ -137,12 +139,14 @@ public partial class Station : Node3D
             SetGateTravel(Mathf.Min(1, gateTravel + (float)delta / .72f));
         if (Check) { Review((float)delta); return; }
         if (Capture != null) return;
+        if (Link != null && Link.State != SpaceAdventure.Net.LinkState.Joined) ShowCue(SceneCue.None);
+        else AdvanceCue(delta);
         if (!AtGate) confirm = false;
         bool free = !SessionCheck && Input.MouseMode != Input.MouseModeEnum.Captured;
         prompt.Text = Link != null ? OnlineHint(delta, free) : free ? "Click to resume    /    R  Reset walk" :
             AtGate && !bypass ? (confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : "E  Skip training") :
             walker.Position.X > 39 && Mathf.Abs(walker.Position.Z-18) < 2 ? "Shuttle airlock    /    R  Restart walk" : "";
-        if (free || (Link != null && Link.State != SpaceAdventure.Net.LinkState.Joined)) return;
+        if (cue == SceneCue.Approach || free || (Link != null && Link.State != SpaceAdventure.Net.LinkState.Joined)) return;
         if (SessionCheck) { CheckSession(delta); return; }
         float Axis(Key a, Key b) => (Input.IsPhysicalKeyPressed(a) ? 1 : 0) - (Input.IsPhysicalKeyPressed(b) ? 1 : 0);
         var dir = new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W));
