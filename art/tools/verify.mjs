@@ -385,7 +385,8 @@ function textureProblems(asset) {
       // A shared texture (art/tex, `shared_textures` recipes): must be there.
       const file = path.resolve(artDir, path.dirname(asset.file), img.uri);
       if (!existsSync(file)) { out.push(`image ${img.uri} missing`); continue; }
-      if (!(asset.textures ?? []).includes(path.relative(artDir, file)))
+      // Manifest paths use forward slashes on every host, including Windows.
+      if (!(asset.textures ?? []).includes(path.relative(artDir, file).split(path.sep).join("/")))
         out.push(`image ${img.uri} not in the manifest row's textures (staging would skip it)`);
       bytes = readFileSync(file);
     } else {

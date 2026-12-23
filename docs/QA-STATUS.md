@@ -4132,99 +4132,426 @@ any client test.
 - The two rows are still separate writes, container and machine, not one transaction. A crash or a
   failed write between them can still lose the move. That is older than this fix and unchanged by it.
 
-## Picking up a machine pays the XP it owes · #163
+## #197 — release dispatch with run_id and sha left blank (2026-12-22)
 
-Base `2bef5fd`. A machine whose output went to its linked chest looks empty, so `pick_up` removed it and
-the XP it still owed. Now the pick-up settles the debt: every queuer, online or offline, gets their own
-units' XP. No wire, refusal, schema, client or balance change.
-
-**Why settle, not refuse.** `not_empty` reads "empty it first" on a machine with nothing in it, so an
-honest refusal needs a new reason and client text. It would also lock the machine for good if a queuer
-never returned or left the party.
-
-**How** (as corrected in review round 1, below). `drainPickUps` hands the debt and the machine's last row to
-`settlePickUp` (`machines.go`). It stores that row, then in one transaction (`DeleteStructurePaying`) deletes
-it and adds the XP to each queuer's row; a repeat pays nothing. Every open session of a queuer is credited in
-memory too, because each save replaces the whole row, and those sessions' saves wait from before the commit
-until the sheet has the XP. If the store fails, nobody is paid and the debt is kept for the shutdown's retry.
-`leave` now also saves XP not yet swept (up to 1 s of it, from any source), which used to be lost on a quick
-quit.
-
-**Before the fix**, the new tests on unmodified server code
-(from `server/`: `go test -count=1 -v -run 'TestPickUp' ./internal/server/`), exit 1:
-
-```
-TestPickUpPaysXPOwedAfterLinkedOutput
-  after the pick-up the queuer holds 0 smithing XP, want 7
-TestPickUpPaysEveryQueuerTheirOwn
-  the owner holds 0 smithing XP, want their own 21
-  Bo holds 0 smithing XP, want 7
-  offline Ana's row holds 5 smithing XP, want 19
-TestPickUpThenImmediateRestartKeepsXP
-  boot 1: tok-kade holds 0 smithing XP, want 7
-  boot 1: tok-ana holds 0 smithing XP, want 14
-TestPickUpWhileQueuerComesAndGoes
-  boot 1: tok-ana holds 0 smithing XP, want 84
-```
-
-Each also failed the same way after both restarts. `TestPickUpStoreFailureKeepsTheDebt` and
-`TestPickUpWithNothingOwed` passed before and after: they guard, they do not show the bug.
-
-**After the first version of the fix**, from `server/` (round 1 has the current results):
+The Actions "Run workflow" form refused a dispatch of `deploy.yml` with `run_id` and `sha` blank
+("Workflow dispatch failed"): both were `required: true`. They are now optional; blank means the
+newest successful `ci` run of the dispatched branch, resolved in `prepare` and then judged by
+`resolve-candidate.sh` as before.
 
 | Command | Result |
 |---|---|
-| `go test -count=1 -v -run 'TestPickUp\|TestMachine' ./internal/server/` | 15 PASS, 0 FAIL |
-| `gofmt -l .` | lists nothing |
-| `go build ./...`, `go vet ./...` | exit 0 |
-| `go test -count=1 ./...` | exit 0, 9 packages ok |
-| `go test -count=1 -json ./...` (counted) | 437 tests and 49 subtests PASS, 0 FAIL, 12 skipped (all Postgres) |
-| `go test -race -count=1 ./internal/server/ ./internal/store/` | ok, no race |
+| `gh workflow run deploy.yml --ref main -f run_id=51206108621 -f sha=2bef5fd… -f target=rehearsal` (before the change) | accepted, run 51251460013, `prepare` success: the workflow on main was not broken, only the blank form |
+| `python3 tools/release/check-triggers.py` | OK |
+| `python3 tools/release/test_check_triggers.py` | 42/42 cases pass |
+| the default lookup (`gh run list --workflow ci.yml --branch main --event push --status success --limit 1`) run locally | `51206108621 2bef5fd4bc7cdfae9e11da14021375277e53a0bc` |
 
-**Review round 1** (independent review of PR #188 at `2f82fc1`, four blocking findings):
+**Not verified at the time of this commit:** the blank-input path on a runner (a rehearsal dispatched
+from this branch with no `run_id`/`sha`), and a production dispatch from the form.
 
-| Finding | Correction | Tests |
-|---|---|---|
-| R1: an autosave before the sweep writes the unpaid sheet over the payment | The payment goes straight to the sheet, not through the 1 s sweep; the session's saves (`saveMu`) are held across the commit | `TestPickUpAutosaveBeforeSweepKeepsAward`, `TestPickUpWaitsForSaveInFlight` |
-| R2: a disconnect while the sweep holds XP it has not applied | The sweep takes the batch with the identity already locked, so the final save waits for it. A touch by a session being torn down leaves the debt on the machine | `TestDisconnectDuringXPSweepKeepsAward`, `TestMachineKeepsDebtWhenToucherIsLeaving` |
-| R3: overlapping sessions of one character | `Server.seated` holds every session from its row read to its final save; all of a queuer's are credited, so any may save last | `TestPickUpWithOverlappingSessions` (both orders, with a reconnect), `TestPickUpPaysSessionOutsideTheWorld`, `TestPickUpWaitsForJoinReadingItsRow` |
-| R4: no row was taken as proof of payment | The row is stored, debt and all, before the first payment; only then does its absence mean paid | `TestPickUpOfMachineTheStoreMissed` (no row, old row), `TestPickUpWhileStoreNeverTookTheMachine`, `TestPickUpRetryAfterLostAnswer` |
+## #196 — the launcher as a separate executable (2026-12-22)
 
-`TestPickUpStoreFailureKeepsTheDebt` now goes on to pick the machine up again after the restart and checks the
-XP through two more. The R1 to R4 tests run in a world whose tick and sweep never start, so they make the order
-themselves, and the crash checks read the store without a shutdown. Each defect was put back alone through
-`go test -overlay` (eight variants, including the join guard and the torn-down touch): every one made its test
-fail.
-
-From `server/`:
+Branch `feat/196-separate-launcher`. Contract: GDD "Launcher"; defaults in
+ROADMAP "Launcher — a separate executable (#196)". The e2e runs used a
+throwaway account registered on kind and `XDG_DATA_HOME=/tmp/…` so no real
+`sa.cfg` was touched.
 
 | Command | Result |
 |---|---|
-| `gofmt -l .` | lists nothing |
-| `go build ./...`, `go vet ./...` | exit 0 |
-| `go test -count=1 -json ./...` (counted) | exit 0, 9 packages ok; 447 tests and 53 subtests PASS, 0 FAIL, 12 skipped (all Postgres) |
-| `go test -race -count=1 ./internal/server/ ./internal/store/` | ok, no race |
-| `go test -race -count=5` on the round 1 tests that do not restart, and two that do | ok, no race |
+| `dotnet build client/launcher/Launcher.csproj`, `dotnet build client/godot/SpaceAdventure.csproj` | 0 warnings, 0 errors each |
+| `make launcher-test` (launcher `--selftest`) | 50 PASS, `OVERALL: PASS`: both models (the checks moved from the game's `-selftest`), 15 `sa.cfg` checks (other sections byte for byte, erase, odd characters `" \ = [x] ; é ✓` and a newline, `\u`, missing file and directory, no final newline, CRLF), the exit-code table, argument forwarding, the stall guard (200 ms test limit) |
+| `make godot-gate godot-test godot-codec godot-conformance` | all PASS (slnx now builds the launcher too) |
+| `$GODOT --headless --path client/godot -- -selftest` | 400 PASS, `OVERALL: PASS` (launcher/login checks gone, `site: URL from the game URL` added) |
+| `./client/godot-cli build Linux` / `build Windows` | `client/build/linux` 327 MB = launcher 48 MB (86 top-level files) + `game/` 279 MB; `client/build/windows` 363 MB = launcher 49 MB (89 files) + `game/` 314 MB; both exes stamped on Windows |
+| `client/build/linux/SpaceAdventure.x86_64 --selftest` (the published, trimmed launcher) | `OVERALL: PASS` |
+| Windows launcher via WSL interop: `SpaceAdventure.exe --selftest`, `--shot` | `OVERALL: PASS`; a 560×360 PNG identical in look to the Linux shot; `VersionInfo`: Space Adventure / Steven Holder / `OriginalFilename SpaceAdventure.exe` (one language-neutral RT_VERSION; the first stamp left the SDK's `SpaceAdventure`/`.dll` block in front, fixed in godot-cli) |
+| `--shot test/out/ui/p196-launcher-{checking,updating,restarting,uptodate,devbuild,offline}.png`, `p196-login-{signedout,busy,signedin,failed}.png` | 560×360 each; layout, palette, font, lines and bar match the old `p15-launcher-*` / `p16-login-*` shots. Differences: the fields' placeholder font is Inter, not Godot's default; the EMAIL/PASSWORD fields are a touch lighter than Godot's LineEdit |
+| game as the launcher starts it: `game/SpaceAdventure.x86_64 --headless -- -serverUrl ws://127.0.0.1:18080/ws -uiSelectPlay 3 -quitAfter 20` with a session in `sa.cfg` | exit 0: `select: open`, `select: 1 characters`, `select: play …`, `world ready` |
+| same, no session, no rig | exit **64**, `boot: no session: sign in with the launcher, or pass -token (exit 64)`; with `-quitAfter 8` (a rig): `world ready`, exit 0 |
+| non-rigged windowed game (WSLg, `--quit-after 1500` engine frames) | `window: game 1920x1080 at 760,180`, `select: open`, `select: 1 characters` (one earlier run also logged `select: play`: something pressed PLAY on the shared desktop; not reproduced) |
+| launcher PLAY: `SpaceAdventure.x86_64 --autoplay --headless -- -serverUrl … -uiSelectPlay 3 -quitAfter 20` (DISPLAY=:0) | `launcher: play, game pid …` → game `world ready` → `launcher: game exited 0: Exit`, launcher exit 0; a stale `update-ready` marker was deleted at start; `sa.cfg` kept its `[settings]` line and gained the game's `token` |
+| hand-back: same with a dead session in `sa.cfg` | `select: session refused, signed out` → `select: back to the launcher (exit 64)` → `launcher: game exited 64: ShowWindow` → `launcher: window back (SIGNED OUT · sign in again)`, process alive; `[identity]` emptied (session/token by the game, email by the launcher); killed by PID |
+| HUD marker: `SA_BUILD_VERSION=1.0.199 SA_UPDATE_MARKER=<file with 1.0.200>` + `-uiShot` | `test/out/ui/p196-hud-update-ready.png`: `UPDATE 1.0.200 READY — RESTART THE GAME TO PLAY IT`, label `V1.0.199 · 2BEF5FD » V1.0.200` |
+| Velopack, Linux, local feed (`vpk` 1.2.161): artifact simulated (all exec bits stripped, then pack.sh's two `chmod` lines), packed 1.0.0 and 1.0.1; v1 AppImage run with `SA_UPDATE_SOURCE=<feed> --autoplay --headless -- …` | v1: `update: 1.0.0 -> 1.0.1`, `restarting into 1.0.1`, UpdateNix applied with the launcher's args; v2: `update: up to date (1.0.1)`, `launcher: play` with the game at `/tmp/.mount_…/usr/bin/game/SpaceAdventure.x86_64` → its godot.log `world ready` → `game exited 0`; the AppImage on disk byte-equal to the 1.0.1 one |
+| in-session update: 1.0.1 AppImage, `SA_UPDATE_EVERY=5`, 1.0.2 packed into the feed while the game ran | `update: 1.0.1 -> 1.0.2 ready, applies when the game exits` (delta applied), marker `1.0.2` written; `game exited 0: ApplyAndExit`, UpdateNix `Restart: false`, marker deleted, AppImage now byte-equal to 1.0.2 |
+| an old install updating in: `main`'s single-exe build packed as 1.0.99, this tree as 1.0.100, the 1.0.99 AppImage run windowed (non-rigged) | the old in-game launcher: `update: 1.0.99 -> 1.0.100`, quit; Velopack restarted the main exe name, now the launcher: `update: up to date (1.0.100)`. Its restart args were `None` (Godot's `OS.GetCmdlineArgs()` drops the user args after `--`), so it came up on the public server URL — as the old self-restart did |
 
-**Not verified, needed before merge.** `AGENTS.md` requires a server change to be proven on kind
-(`make up`, then the harness against it). That was not run, nor were `make harness`, `make test-pg` or any
-client test. The new transaction has run on SQLite only; `TestDeleteStructurePaying` has a Postgres case
-that `make test-pg` will run.
+**Not verified.**
 
-**Limits.**
+- Windows behaviour beyond `--selftest` / `--shot` through WSL interop: install, the
+  Velopack hook runs showing no window, update into this release, PLAY → hidden
+  launcher → game, hand-back. Needs the owner's machine (issue's verification list).
+- Signing in and creating an account by typing into the launcher (no input
+  automation here): the HTTP calls are a line-for-line port of Boot's; the e2e
+  started from a session written the way the launcher writes it.
+- SIGN OUT from the select (no click automation): same exit-64 path as the 401
+  run above, which was proven.
+- 64 with an update already downloaded (RestartIntoUpdate) and the stall guard
+  against a real stalled download: covered by `--selftest` (table and a fake
+  download), not by a live run.
+- `deploy.yml target=rehearsal`: not run (needs a pushed PR run). `shellcheck`
+  is not installed here; CI runs it on `pack.sh`.
 
-- `docs/GDD.md` ("Machines") and `docs/PROTOCOL.md` now say a pick-up pays the XP still owed. Text only:
-  no message or field changed.
-- An offline queuer sees no message: the XP, and any level, is simply there at the next login.
-- Deleting the owner's character still removes their machines with any XP owed to others. Not #163.
-- A hard crash can still bring back a machine whose row was not deleted yet, as before this fix. It comes
-  back with its debt unpaid, so the XP is not doubled; the item may be.
-- Two live connections of one character are still allowed, as before, and the last save still wins for
-  everything else, XP paid by an ordinary touch included. Only a pick-up's payment is safe from it. Ending
-  that means one session per character, which is the owner's rule to make.
-- XP from an ordinary touch still reaches the row with the next save (30 s), so a hard crash can lose it.
-- A failed settlement is retried only at shutdown. After a hard crash instead, the machine is back with its
-  debt, if its row was ever stored; if the store never took it, the debt is lost with the process.
-- If a payment's commit lands but its answer is lost, it is retried at once. If the retry fails too, a session
-  saving, joining or leaving before the shutdown's retry can lose or double that one payment. Likewise a save
-  that timed out after 5 s could still land late inside Postgres. Both need the store failing mid-write.
+**Full sweep (2026-12-23, after review; the stall guard went 30 s → 120 s in
+review, since Velopack reports whole percents only).** Go: `gofmt -l .` empty,
+`go build`, `go vet`, `go test -count=1 ./...` all ok. `npm --prefix art test`:
+`OVERALL: PASS`. `make launcher-test`, `make godot-gate godot-test godot-codec
+godot-conformance`, Godot `-selftest`: PASS. `make harness`: 41 PASS / 0 FAIL.
+`make test-pg`: ok. Reviewer's own run against kind from the built Linux layout:
+the game alone with no session exits 64; launcher `--autoplay` → `launcher:
+play` → `select: open` → `game exited 0: Exit`, with a `[settings]` line in
+`sa.cfg` kept.
+
+**Review fix (Codex, PR #200): launcher buttons from the keyboard.** The
+buttons were pointer-only. Now each is a tab stop while enabled, Enter or
+Space presses it, and focus draws a cream edge with an outer amber ring.
+`make launcher-test`: `PASS button: Enter and Space press it, another key
+does not`, `PASS button: disabled is no tab stop and ignores Enter`,
+`OVERALL: PASS`. `--shot … --state uptodate --login signedin --focus play` →
+`test/out/ui/p196-launcher-focus-play.png`: the cream edge reads; the amber
+ring blends into PLAY's amber face. Not verified: tabbing through the real
+window (the checks raise key events on the button).
+
+## Orbital station walkthrough (#192)
+
+Based on the [deck plan](visual/reference/orbital-station/floor-plan.svg) at 3b343de.
+Use the [nine player-height captures](visual/reference/orbital-station/blockout/) to compare the layout with the concepts.
+
+From the repository root, using Godot 4.7.2 .NET as GODOT, run the following in a shell.
+
+```sh
+dotnet build client/SpaceAdventure.Client.slnx
+"$GODOT" --path client/godot --resolution 1600x900 -- -station
+"$GODOT" --headless --path client/godot --fixed-fps 60 -- -station -stationCheck
+mkdir -p station-shots
+"$GODOT" --path client/godot --resolution 1280x720 -- -station -stationCapture "$PWD/station-shots"
+```
+
+WASD moves, mouse looks, Esc releases the pointer, click recaptures and R resets.
+Follow the twin stripes through salvage and fabrication, turn left to face the targets,
+then take the right turn behind the firing line. For the short route, approach the
+cyan door in arrivals, press E and confirm with Enter. Esc cancels.
+
+The offline walkthrough ends at the shuttle airlock. The hoist, tools, targets and
+dock do not run missions, modify characters or connect to a server. The 40 × 24 m
+habitat and 12 × 18 m range follow the drawing. An extra side window at spawn
+frames the planet and the hoist together. A 4 m boarding connector extends beyond the hull.
+
+Windows, Godot 4.7.2 .NET, GL Compatibility. Solution build and client self-test passed.
+The fixed-rate station check drove the 0.36 m radius capsule to the hoist, bench,
+range and dock and checked the firing barrier and both gate states. The 17.5 m
+bench-to-range leg took 5.02 s at 3.5 m/s. This measures unobstructed walking only.
+A fresh-player run with no markers must still record wrong turns, prompt reach and
+time to equip once #189 connects the interactions. Deployment belongs to #194.
+
+### Arrivals lounge • Blender pass 1 (#192)
+
+Compare the [entrance](visual/reference/orbital-station/lounge/01-arrivals.webp)
+and [window seating](visual/reference/orbital-station/lounge/06-observation.webp)
+with the [first blockout](visual/reference/orbital-station/blockout/01-arrivals.webp).
+The same offline -station command starts at the same eye position. The nine
+modules use shared mesh instances and imported materials. The lounge uses the
+same route and a new sunrise direction. Seat and arm units also appear at the dock.
+The rest of the station remains a blockout.
+
+To rebuild, run from art/ with Blender 4.5 LTS on PATH.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python tools/bpy/arrivals.py
+```
+
+Optionally append -- /absolute/path/to/kit.blend for an editable copy. The
+generator writes the nine GLBs under structs/ and refreshes their manifest rows.
+Windows checks passed with Blender 4.5.9 and Godot 4.7.2 .NET. All 299 manifest
+records passed verification, the Python winding and Node import self-tests passed,
+and the solution built cleanly. Station checks passed both routes and the firing
+barrier with all nine assets loaded. The timed leg remained 5.02 s. Texture URI
+checks now normalize native path separators to forward slashes on Windows.
+
+### Arrivals lounge • Surface pass 2 (#192)
+
+Compare [spawn](visual/reference/orbital-station/lounge-v2/01-arrivals.webp)
+and [seating](visual/reference/orbital-station/lounge-v2/06-observation.webp)
+at the previous camera poses. Inspect [upholstery](visual/reference/orbital-station/lounge-v2/10-seat.webp)
+and the [deck](visual/reference/orbital-station/lounge-v2/11-threshold.webp) at close range.
+The same Blender command generates two UV sets for panel edges. Godot adds a shared
+procedural swatch, contact shading, angle-dependent glazing and a static reflection
+probe. The lighting and planet changes affect views throughout the station.
+Allow the probe to warm up before comparing frames. Capture mode now writes 11 shots.
+
+Windows GL Compatibility, Godot 4.7.2 .NET and Blender 4.5.9. The solution built
+without warnings. Art verification passed all 299 rows and both art self-tests.
+The fixed-step station run passed the gate and range checks and both routes
+with a 5.02 s bench-to-range walk. No gameplay changes or frame-time benchmark.
+
+### Arrivals lounge • Geometry and atmosphere pass 3 (#192)
+
+Compare the [spawn view](visual/reference/orbital-station/lounge-v3/01-arrivals.webp)
+with [pass 2](visual/reference/orbital-station/lounge-v2/01-arrivals.webp).
+The same station commands capture the [window bays](visual/reference/orbital-station/lounge-v3/06-observation.webp),
+[upholstery](visual/reference/orbital-station/lounge-v3/10-seat.webp) and
+[salvage hoist](visual/reference/orbital-station/lounge-v3/02-salvage.webp).
+The Blender kit now builds ten modules including a suspended motor. Lighting,
+distance haze and the procedural sky are shared across the offline walkthrough.
+The motor is visual only. The existing station collision layout is unchanged.
+
+Godot 4.7.2 .NET, Windows GL Compatibility, Blender 4.5.9. Solution build clean,
+300 manifest records verified and both art self-tests passed. Both station routes
+passed, including the locked gate and firing barrier. Bench to range remained
+5.02 seconds. Human wayfinding and frame-time profiling remain untested.
+
+### #192 — Salvage bay visual review
+
+Run Godot with `-- -station -salvage` to start facing the crane. R resets to
+that view. The normal station start remains in arrivals. Salvage and crafting
+interactions remain outside this offline walkthrough.
+
+Blender 4.5.9 exported ten salvage modules from `art/tools/bpy/salvage.py`.
+The shared generator also rebuilt all ten arrivals modules in isolation.
+Godot 4.7.2 .NET on Windows GL Compatibility loaded all 20. Clean solution
+build, 310/310 art checks and both art self-tests passed. The capsule reached
+the marked work area, stopped at the tray and cleared the fabrication turn.
+Training and direct dock routes passed, including the gate and firing barrier.
+Bench to range took 5.02 seconds. Human wayfinding and frame times remain untested.
+
+[Entry](visual/reference/orbital-station/salvage-v1/02-salvage.webp) ·
+[Hoist](visual/reference/orbital-station/salvage-v1/12-workcell.webp) ·
+[Bench](visual/reference/orbital-station/salvage-v1/13-tools.webp) ·
+[Exit](visual/reference/orbital-station/salvage-v1/15-exit.webp)
+
+### #192 — Fabrication bay visual review
+
+Run Godot with `-- -station -fabrication` to face the Pocket Pulser bench.
+R returns to that position. The recipe display and carriage are static props.
+Normal station entry and the salvage shortcut remain available.
+
+Blender 4.5.9 exported ten fabrication modules from `art/tools/bpy/fabrication.py`
+and rebuilt the salvage kit separately after sharing the tube helpers. Godot
+4.7.2 .NET on Windows GL Compatibility loaded 30 modules. Clean build,
+320/320 assets verified, both art self-tests passed. The training and bypass
+walks passed with bench approach and collision checks. The range took 5.02 s
+from the bench. Human wayfinding and frame times remain untested.
+
+[Approach](visual/reference/orbital-station/fabrication-v1/03-fabrication.webp) ·
+[Bench](visual/reference/orbital-station/fabrication-v1/16-printer.webp) ·
+[Recipe](visual/reference/orbital-station/fabrication-v1/17-recipe.webp) ·
+[Storage](visual/reference/orbital-station/fabrication-v1/18-stores.webp) ·
+[Range access](visual/reference/orbital-station/fabrication-v1/19-range.webp)
+
+### #192 — Firing range visual review
+
+Run Godot with `-- -station -range` to face the three lanes. R resets the
+walk to the same view. Targets, carriers and practice packs are static art.
+Shooting, scoring and dispensing remain outside this offline walkthrough.
+
+Blender 4.5.9 exported ten modules from `art/tools/bpy/range.py`. Godot 4.7.2
+.NET on Windows GL Compatibility loaded all 40 station modules. Clean build,
+330/330 assets verified and both art self-tests passed. Both walking routes
+passed including the counter approach and barrier checks. Bench to range
+remained 5.02 seconds. Human wayfinding and frame times remain untested.
+
+[Approach](visual/reference/orbital-station/range-v1/20-approach.webp) ·
+[Firing line](visual/reference/orbital-station/range-v1/04-range.webp) ·
+[Lane guards](visual/reference/orbital-station/range-v1/21-line.webp) ·
+[Supply](visual/reference/orbital-station/range-v1/22-supply.webp) ·
+[Shuttle exit](visual/reference/orbital-station/range-v1/23-shuttle.webp)
+
+### #192 — Shuttle dock visual review
+
+Run Godot with `-- -station -shuttle` to face the boarding gate. R resets
+to this view. The glass beside the gate faces the docked vessel. The seating
+area overlooks the landing world. The boarding readers, display and shuttle
+are static props. The walkthrough ends at the pressure hatch.
+
+Blender 4.5.9 exported eleven modules from `art/tools/bpy/shuttle.py`.
+Godot 4.7.2 .NET on Windows GL Compatibility loaded all 51 station modules.
+Clean build, 341/341 assets verified and both art self-tests passed. Both
+routes reached the transfer passage and passed the pressure hatch clearance
+and collision checks. Human wayfinding and frame times remain untested.
+
+[Gate](visual/reference/orbital-station/shuttle-v1/24-boarding.webp) ·
+[Departures](visual/reference/orbital-station/shuttle-v1/25-departures.webp) ·
+[Transfer](visual/reference/orbital-station/shuttle-v1/26-transfer.webp) ·
+[World](visual/reference/orbital-station/shuttle-v1/27-world.webp) ·
+[Shuttle](visual/reference/orbital-station/shuttle-v1/28-ship.webp) ·
+[From range](visual/reference/orbital-station/shuttle-v1/29-arrival.webp)
+
+### #192 — Tutorial shortcut gate
+
+Run with `-- -station -skipGate` to face the shortcut. Approach and press E,
+then Enter to open or Esc to cancel. R resets the walk and closes the gate.
+The confirmation opens two sliding leaves over 0.72 s. The barrier clears
+after the animation and the access pads change from E to a check mark.
+
+Blender 4.5.9 exported the two gate modules from `art/tools/bpy/gate.py`.
+Godot 4.7.2 .NET on Windows loaded all 53 modules. The solution built cleanly.
+343/343 assets and both art self-tests passed. The station check exercised
+cancellation, confirmation, the direct route and reset using the gate key
+handler. Reviewed rendered views from both sides of the doorway.
+
+[Closed](visual/reference/orbital-station/gate-v1/09-skip.webp) ·
+[Dock side](visual/reference/orbital-station/gate-v1/30-reverse.webp) ·
+[Reader](visual/reference/orbital-station/gate-v1/31-reader.webp) ·
+[Open](visual/reference/orbital-station/gate-v1/32-open.webp)
+
+The final Godot `-selftest` reported OVERALL: PASS. All 32 WebP views
+were captured with the complete station kit loaded, including the
+[arrivals lounge](visual/reference/orbital-station/lounge-v4/01-arrivals.webp).
+
+## #196 — the separate launcher, rehearsed and released (2026-12-23)
+
+Follows the #196 entry above (PR #200, merged as `c99f0de`).
+
+| What | Result |
+|---|---|
+| `ci` on main `c99f0de` (run 51260835383) | success: server, client, client-export, release-guard |
+| `deploy.yml target=rehearsal`, run_id 51260835383, sha `c99f0de` (run 51261525539) | success: prepare, rehearse, release-rehearsal; deploy and release skipped. Packed the two-exe layout as Velopack 1.0.112 with `pack.sh` |
+| `deploy.yml target=production`, same run_id and sha (run 51262461654), both `production` approvals by the owner | success: prepare, deploy, release. Published pre-release `v2026.12.23-c99f0de` = Velopack **1.0.113** on `c99f0de` |
+| Release assets | `SpaceAdventure-1.0.113-full.nupkg` 183.5 MB, `-delta.nupkg` 181.4 MB, `-linux-full.nupkg` 169.6 MB, `-linux-delta.nupkg` 42.3 MB, `SpaceAdventure-win-Setup.exe` 191.0 MB, `SpaceAdventure.AppImage` 170.5 MB, plus the index files |
+| `GET https://game.stevenholder.info/download/windows` after the release | 302 to the `v2026.12.23-c99f0de` Setup.exe |
+| `GET https://game.stevenholder.info/api/stats` after the deploy | 200 |
+| Windows, installed client, owner, 2026-12-23 | "Launcher seems to work fine" on 1.0.113 |
+
+**Notes.**
+
+- The delta from 1.0.99 is close to the full package on Windows (181 MB;
+  1.0.99's own delta was 0.2 MB). Every game file moved into `game/` in this
+  release, which is the likely cause; the delta's contents were not inspected.
+  The next release's delta should be small again: check it in that release's
+  rehearsal.
+- Main had moved to `1181c5f` (#199) when production was dispatched; the
+  release is the rehearsed candidate `c99f0de` and does not carry #199. The
+  check of main's head ran in the same command as the dispatch, so it did not
+  gate it. Check first, then dispatch.
+- The deploy job's rollout and smoke lines were not read (the log returned
+  nothing while the run was in progress); the job's success status is the
+  evidence. #196 changed no server code.
+
+**Not verified.** Which launcher steps the owner exercised on Windows was not
+recorded step by step: the update from 1.0.99 through the old in-game
+launcher, stray windows during the restart, Tab/Enter on PLAY, SIGN OUT
+returning to the launcher, and no launcher process left after quitting. The
+released AppImage on a real Linux desktop (#202). A second launcher started
+while the game runs (#201).
+
+### #190 — Private station checkpoint design
+
+Based on merged station revision 1181c5f. Run
+`node --test test/station-checkpoint-model.mjs` (Windows, Node 25.0.0,
+temporary SQLite). Five model checks passed. Two logical sessions reclaimed
+the same motor independently. Cancellation restored one set of inputs.
+A rejected save left the prior revision intact. Restart after completion
+retained one pistol. Death and idle cleanup preserved range progress.
+Replay left the simulated public rows unchanged.
+
+See [the proposed lifecycle and live verification plan](ORBITAL-SESSIONS.md).
+No game server, PostgreSQL, real client pair or production data was used.
+The model does not establish multiplayer isolation in the running game.
+
+### #190 — Connected station on the merged #192 base
+
+Working tree based on 1181c5f. Windows Godot 4.7.2 .NET, Go 1.26.6 on
+Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
+
+- `go test ./...` passed in server/. The initial simulation rule failure
+  identified a direct weapon read, now routed through sim.FoldWeapon.
+- `go test -race ./internal/server -run TestStation -count=1 -v` passed
+  using a fresh STATION_TEST_DATABASE_URL on PostgreSQL. The ordinary suite
+  exercised SQLite. Both characters obtained four components from the same
+  motor. Disconnecting A during fabrication restored the kit once. Both
+  crafted unique pistols (UIDs 1 and 2 in the empty test databases).
+  A new world instance on the same store restored the distinct equipment
+  states. Qualification, disposable replay, live player equality, a public
+  observer, duplicate login refusal, deletion and idle cleanup passed.
+  The SQLite store test also forced an insertion failure and a stale write.
+- Client solution built cleanly. Offline `-station -stationCheck` and
+  `-selftest` passed. Follow the [paired client instructions](ORBITAL-SESSIONS.md)
+  to run `test/station-pair.mjs`. Two headless Godot clients with fresh
+  accounts joined the ordinary loopback Go executable with enrollment on.
+  Both traversed salvage → bench → crafting → equip → range → qualified.
+  Both reconnected at the qualified step. The automation uses movement,
+  server-timed actions and camera rays. It does not grant items.
+- These were automated runs. User input, rendered online UI, unassisted
+  timing, multi-host arbitration and the #194 planet transfer are unverified.
+
+### #191 — Arrival, certification and flight preview
+
+- Base ab3fd73, Godot 4.7.2 .NET on Windows. Client solution build passed
+  with no warnings. Muted 960×540 captures with --audio-driver Dummy
+  and -station -stationCapture showed the planet, qualification and relay.
+  Review found sky and fog intruding on the approach model. Rechecked
+  the final frame with separate chart lighting.
+- --headless -- -station -stationCheck passed. Bench to range took
+  5.02 s at 3.5 m/s. The check dismisses all three scenes, compares
+  transforms and checkpoints, tests duplicate arrival and dock resume,
+  and lets a confirmed skip preview return automatically.
+- node test/station-pair.mjs <Godot-console> 29192 passed on the local
+  #190 server with seed 1337 and SQLite. Both clients qualified and
+  resumed at the dock. No actual shuttle transfer or human timing trial.
+
+### #194 — Shuttle boarding and the one-time starter kit
+
+- Base 81a23c8. The Go suite passed on the boarding implementation.
+  After adding the deployed HUD event, reran go test -race ./internal/server
+  -run TestStation -count=1 plus the protocol, store and web tests. All passed.
+- On SQLite, injected an aborted player update, retried and checked that
+  a stale writer could neither pay twice nor reopen the receipt.
+  TestStationBoard also passed with DEPLOYMENT_TEST_DATABASE_URL on
+  disposable PostgreSQL 18. Covered blocked landing positions, retry,
+  simultaneous arrivals, repeated board frames, disconnect before receipt,
+  restart, replay, seeded qualified and skipped checkpoints, existing
+  equipment, preserved suit and credits, and a distinct safe spawn.
+- Godot 4.7.2 .NET build and -stationCheck passed. Reviewed shot 38-kit.
+  On a separate seed 1337 local SQLite server ran node test/station-pair.mjs
+  <Godot-console> 29194 --board. Both automated clients qualified,
+  reconnected at the dock, boarded and received public snapshots, then
+  joined directly on the planet. The rendered surface check exposed the
+  old FIRST STEPS prompt at the new pad. The deployed event suppresses
+  it for those characters only.
+- Single-host testing. No human timing study or production deployment.
+
+### #194 — Animated shuttle loading screen
+
+- The client keeps the station viewport visible as the public handshake
+  arrives. Load work yields between stages, props and entity builds.
+  A worker parses individual model files. The main thread creates nodes.
+- Built the .NET solution and reviewed Godot captures 39–41 plus a live
+  1280×720 flight on localhost, seed 1337. The initial staged descent
+  still stalled for 2464 ms. After background parsing the longest frame
+  was 126 ms in a rendered run. The run saving a live PNG recorded a
+  377 ms frame at capture. These are observations on one machine.
+- node test/station-pair.mjs <Godot-console> 29198 --board passed.
+  Both headless clients finished the flight, received their own public
+  snapshots and reconnected without replaying the loading sequence.
+  Longest measured descent frames were 98 and 100 ms.
+
+### #194 verification on main aff8798
+
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors. Godot 4.7.2 `--headless --path client/godot -- -station -stationCheck` passed.
+- From server, `go test -race ./internal/server -run TestStation -count=1` and `go test ./internal/protocol ./internal/store ./internal/web` passed.
+- `make godot-codec` passed all 11 checks in an isolated WSL build directory.
+
+## #213 — `make test-pg` green again (2026-12-23)
+
+On main `81a23c8`, `make test-pg` exits 2: every Postgres store test after
+the first fails with `applying migration 011_training.sql: ERROR: relation
+"training" already exists`. Four tests dropped a hand-kept list of tables
+that did not include `training` (added by #190). They now reset the
+throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
+
+| What | Result |
+|---|---|
+| `make test-pg` on main `81a23c8`, before | exit 2, the error above in `TestCountAndListAccountPlayers`, `TestMigrate_Postgres`, `TestKittedWeaponRoundTrip`, `TestPlayerRoundTripPostgres`, `TestStructureRoundTrip` and others |
+| `make test-pg` on this branch | exit 0, `ok space-adventure/server/internal/store` |
+| `gofmt -l .`, `go vet ./internal/store/...`, `go test -count=1 ./internal/store/...` (SQLite) | clean, ok |
+
+Test code only; no server behaviour changes. Not done: adding `make test-pg`
+to CI, which is how this went unnoticed.
+
+## #145 — Sunward Divide launcher and character screens
+
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors.
+- `SpaceAdventure.exe --selftest` and Godot 4.7.2 `--headless --path client/godot -- -selftest` both reported OVERALL PASS. The headless renderer reported resource leaks on exit. The graphical runs logged no errors.
+- Launcher `--shot` captured sign-in, signed-in, busy, failure, checking, updating, restarting, offline and development states.
+- Godot `-uiChars` captured select, create, empty, edit, delete confirmation, loading and failed with sample data at 720p. Rechecked selection and failure at 1080p.
+- Opened the launcher against the local station server using a development helper for Play. Packaged sign-in through deployment remains unverified.

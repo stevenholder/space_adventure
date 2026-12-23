@@ -149,6 +149,8 @@ type pickUpState struct {
 	ticks     int
 	from      [3]float64
 	pending   bool // finished; drainPickUps lands it
+	// stored is the machine state storePickUp last wrote, debt and all.
+	stored string
 }
 
 // structureInfo is what a cmd learns about a structure (cmdWorld).
@@ -350,10 +352,11 @@ func (s *Server) structureRowLocked(key string) (store.Structure, bool) {
 }
 
 // persistStructure writes key's current state, or deletes its row when it
-// is no longer in the world. Called with s.mu NOT held.
-func (s *Server) persistStructure(key string) {
+// is no longer in the world. Returns the row as read and the store's error,
+// already logged. Called with s.mu NOT held.
+func (s *Server) persistStructure(key string) (store.Structure, error) {
 	if s.store == nil || key == "" {
-		return
+		return store.Structure{}, nil
 	}
 	s.structWriteMu.Lock()
 	defer s.structWriteMu.Unlock()
@@ -362,7 +365,7 @@ func (s *Server) persistStructure(key string) {
 	owing := s.settling[key] != nil
 	s.mu.Unlock()
 	if owing {
-		return // issue #163: the row holds the debt until settlePickUp pays it
+		return row, nil // issue #163: the row holds the debt until settlePickUp pays it
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
@@ -375,6 +378,7 @@ func (s *Server) persistStructure(key string) {
 	if err != nil {
 		log.Printf("structures: persisting %s: %v", key, err)
 	}
+	return row, err
 }
 
 // removeOwnedStructures takes every structure the tokens own out of the
@@ -702,10 +706,11 @@ func (s *Server) stepPickUps() []*client {
 // the structure out of the world, the row deleted. Takes the identity, then s.mu — the cmd path's order. Called
 // with s.mu NOT held, on the tick goroutine: the store delete runs in the
 // background. A machine that still owes XP (its output hauled away, nobody
-// back to collect) pays each queuer as it goes (issue #163, settlePickUp).
+// back to collect) pays each queuer as it goes (issue #163): storePickUp
+// writes the debt and calls back here to land it, then settlePickUp pays.
 func (s *Server) drainPickUps(due []*client) {
 	for _, c := range due {
-		key, owing := "", false
+		key, id, unstored, owing := "", uint32(0), false, false
 		c.ident.Mutate(func(p *store.Player) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -728,6 +733,11 @@ func (s *Server) drainPickUps(due []*client) {
 				s.endPickUp(c, "not_empty", nil) // a party member filled it mid-channel
 				return
 			}
+			owing = st.Machine != nil && len(st.Machine.XPOwed) > 0
+			if owing && s.store != nil && k.stored != encodeMachine(st.Machine) {
+				key, id, unstored = st.Key, e.ID, true
+				return
+			}
 			if !demolish {
 				if err := sim.AddItem(p, e.Def, 1, s.reg); err != nil {
 					s.endPickUp(c, refusalReason(err), nil)
@@ -735,19 +745,22 @@ func (s *Server) drainPickUps(due []*client) {
 				}
 			}
 			key = st.Key
-			if st.Machine != nil && len(st.Machine.XPOwed) > 0 {
-				row, _ := s.structureRowLocked(key)
+			if owing {
 				if s.settling == nil {
-					s.settling = map[string]*pickUpDebt{}
+					s.settling = map[string]map[string]map[string]int64{}
 				}
-				s.settling[key], owing = &pickUpDebt{row: row, owed: st.Machine.XPOwed}, true
+				s.settling[key] = st.Machine.XPOwed
 			}
 			s.world.Remove(e.ID)
 			s.endPickUp(c, "", append([]store.Stack{}, p.Inventory...))
 		})
-		if owing {
+		switch {
+		case key == "": // refused
+		case unstored:
+			go s.storePickUp(c, id, key)
+		case owing:
 			go s.settlePickUp(key)
-		} else if key != "" {
+		default:
 			go s.persistStructure(key)
 		}
 	}

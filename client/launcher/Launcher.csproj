@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The launcher (docs/GDD.md "Launcher"): the package's main exe. Signs
+       the player in, updates the install through Velopack, starts the Godot
+       game in game/ and waits for it. Plain .NET + Avalonia, so a Velopack
+       hook run exits before any window and the engine never loads for a
+       sign-in or an update. UI built in code, like the game's. Published
+       self-contained by `client/godot-cli build` beside game/. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>SpaceAdventure</AssemblyName>
+    <RootNamespace>SpaceAdventure.Launch</RootNamespace>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Publish (godot-cli build): self-contained per RID, trimmed (222
+         files / 104 MB untrimmed, ~85 / 48 MB trimmed), no pdb. Not single
+         file: go-winres stamps the Windows exe's VERSIONINFO, which a
+         bundle's appended payload would not survive. -->
+    <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <PublishTrimmed Condition="'$(RuntimeIdentifier)' != ''">true</PublishTrimmed>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <!-- The shot rig renders the window offscreen (Skia), no display needed. -->
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Dawn.png" />
+    <AvaloniaResource Include="../godot/fonts/Staatliches-Regular.ttf" Link="Assets/Fonts/Staatliches-Regular.ttf" />
+  </ItemGroup>
+
+</Project>

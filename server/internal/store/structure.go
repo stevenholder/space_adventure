@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -104,6 +105,10 @@ func (s *Store) DeleteStructure(ctx context.Context, id string) error {
 	return nil
 }
 
+// ErrCommitUnknown marks a DeleteStructurePaying whose commit failed: it may
+// have landed all the same. Every other error means nothing was written.
+var ErrCommitUnknown = errors.New("store: commit outcome unknown")
+
 // DeleteStructurePaying removes one structure and adds owed (token -> skill
 // -> XP) to those characters' rows, in one transaction: a machine's debt
 // leaves its row exactly when it reaches the queuers' (issue #163). With the
@@ -160,7 +165,7 @@ func (s *Store) DeleteStructurePaying(ctx context.Context, id string, owed map[s
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("store: paying owed xp: %w", err)
+		return fmt.Errorf("store: paying owed xp: %w: %w", ErrCommitUnknown, err)
 	}
 	return nil
 }

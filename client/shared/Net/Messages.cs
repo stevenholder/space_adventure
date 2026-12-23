@@ -36,6 +36,7 @@ namespace SpaceAdventure.Net
         public const ushort CmdResult = 0x000F;
         public const ushort Defs = 0x0010;
         public const ushort Props = 0x0013;
+        public const ushort Station = 0x0014;
         public const ushort Fire = 0x0011;
         public const ushort Colliders = 0x0012;
     }
@@ -154,6 +155,7 @@ namespace SpaceAdventure.Net
         public const ushort PickUpEnd = 0x0013; // Phase 23: {structure,ok,inventory} or {structure,ok:false,reason}
         public const ushort Gear = 0x0014; // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, on change
         public const ushort Downed = 0x0015; // Phase 31: broadcast, DownedEvent's 11 bytes
+        public const ushort Deployed = 0x0017; // character has completed the station handoff
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
     }
 

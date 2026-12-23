@@ -631,6 +631,18 @@ namespace SpaceAdventure.Game
             return scene;
         }
 
+        // A worker owns a fresh document/state until parsing finishes. Scene
+        // generation, cache updates and the scene tree stay on the game thread.
+        public IEnumerable<bool> PrepareModel(string assetId)
+        {
+            if (!Has(assetId) || _loaded.ContainsKey(assetId)) yield break;
+            string path = _paths[assetId];
+            var parse = System.Threading.Tasks.Task.Run(() => LoadFile(path));
+            while (!parse.IsCompleted) yield return false;
+            if (parse.IsCompletedSuccessfully) _loaded.TryAdd(assetId,parse.Result);
+            else GD.PushWarning($"Cannot preload {assetId}: {parse.Exception?.GetBaseException().Message}");
+        }
+
         private GltfState LoadOnce(string assetId)
         {
             if (_loaded.TryGetValue(assetId, out GltfState existing)) return existing;

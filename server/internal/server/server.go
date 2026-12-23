@@ -72,6 +72,7 @@ type Server struct {
 	bounty         *bountyState
 	bountyRepostAt time.Time
 	bountyRotation int
+	pad            sim.State
 	propsF         []byte // pre-encoded props frame, built once at startup
 	colliders      []protocol.Collider
 	// Per-tick moving obstacles (tick) and the scratch list a body steps
@@ -146,12 +147,13 @@ type Server struct {
 	// clients, and two for one token when connections overlap. Guarded by mu.
 	seated map[*client]struct{}
 	// sessionMu keeps settlePickUp (machines.go) out of a join between
-	// reading its row and entering seated, which holds it shared. Taken
-	// before every other lock.
+	// reading its row and entering seated, which holds it shared. Lock order:
+	// sessionMu, identity.saveMu, identity.mu, structWriteMu, mu.
 	sessionMu sync.RWMutex
-	// settling is what picked-up machines still owed, by structure key,
-	// until settlePickUp has paid it. Guarded by mu.
-	settling map[string]*pickUpDebt
+	// settling is what picked-up machines still owed (token -> skill -> XP),
+	// by structure key, until settlePickUp has paid it. The machine's row
+	// holds the same debt from before the entry exists. Guarded by mu.
+	settling map[string]map[string]map[string]int64
 	// xpTaken, set by tests only, runs in the XP sweep between taking a
 	// client's awards and adding them to the sheet.
 	xpTaken func(*client)
@@ -162,7 +164,10 @@ type Server struct {
 	mu      sync.Mutex
 	nextID  uint32
 	clients map[uint32]*client
-	closing bool
+	// Owned character seats include pending, public and private connections.
+	seats          map[string]*client
+	stationTimeout time.Duration // test override, zero uses trainingIdle
+	closing        bool
 	// leaving counts leaves whose final save is in flight; CloseAll waits
 	// for them, so a disconnect racing a SIGTERM is not saved into a
 	// closed database (found by t48 on Postgres, 2026-12-19).
@@ -280,6 +285,9 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	worldID := uint32(worldEntityIDBase)
 	for _, id := range zoneIDs {
 		z := reg.Zones[id]
+		if id == "relay" {
+			z.Props = append(z.Props, defs.ZoneProp{Asset: "station.landing", Pos: [3]float64{-6, 0, 12}, Scale: 1})
+		}
 		cols, placements, props, err := defs.ComposeZone(z, radiusFn)
 		if err != nil {
 			return nil, fmt.Errorf("compose zone %q: %w", id, err)
@@ -435,6 +443,9 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	}
 	// So are the solid dressing props (sim/props.go).
 	for _, p := range allProps {
+		if p.Asset == "station.landing" {
+			s.pad = sim.SpawnStateAt(t, sim.Vec{float64(p.Pos[0]), float64(p.Pos[1]), float64(p.Pos[2])})
+		}
 		if c, ok := sim.PropCollider(p); ok {
 			s.solid = append(s.solid, c)
 		}
@@ -500,7 +511,7 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 	// Oversized frames are rejected with close code 1009 by the library
 	// (PROTOCOL: max message size 64 KiB).
 	conn.SetReadLimit(protocol.MaxMessageSize)
-	c := &client{srv: s, conn: conn, out: make(chan msg, outQueue), done: make(chan struct{})}
+	c := &client{srv: s, conn: conn, replay: r.URL.Query().Get("replay") == "1", out: make(chan msg, outQueue), done: make(chan struct{})}
 	conn.SetPongHandler(c.onPong)
 	conn.SetReadDeadline(time.Now().Add(silentTimeout))
 	go c.writer()
@@ -567,6 +578,11 @@ func (s *Server) CloseAll() {
 		cs = append(cs, c)
 	}
 	s.clients = make(map[uint32]*client)
+	for _, c := range s.seats {
+		if c.training != nil {
+			cs = append(cs, c)
+		}
+	}
 	s.mu.Unlock()
 	for _, c := range cs {
 		c.teardown()
@@ -969,9 +985,19 @@ func (s *Server) clearSpawn(self uint32) sim.State {
 // every solid (rocks, zone pieces, NPC bodies, benches) and 1.5 m from any
 // world entity (nodes, bags).
 func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
+	spot, _ := s.findSpawn(self, st)
+	return spot
+}
+
+func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
 	solid := s.collidersFor(self)
 	free := func(p sim.Vec) bool {
+		for _, seat := range s.seats {
+			if seat.landing != nil && seat.landing.Pos.Sub(p).Len() < 2*sim.BodyRadius+0.1 {
+				return false
+			}
+		}
 		for _, o := range s.clients {
 			if o.entity == nil || o.entity.ID == self || o.seat != 0 || o.entity.Health <= 0 {
 				continue
@@ -994,7 +1020,7 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 		return true
 	}
 	if free(st.Pos) {
-		return st
+		return st, true
 	}
 	for ring := 1; ring <= 8; ring++ {
 		for k := 0; k < 8; k++ {
@@ -1004,11 +1030,11 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 			if free(p) {
 				st.Pos = p
 				st.Grounded = s.terrain.Walkable(dir)
-				return st
+				return st, true
 			}
 		}
 	}
-	return st // ponytail: 64 spots taken, stack them; a bigger search if a crowd ever spawns at once
+	return st, false // ponytail: 64 spots taken, stack them; a bigger search if a crowd ever spawns at once
 }
 
 func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
@@ -1022,27 +1048,72 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	}
 	// One read serves both the strict check and the identity. Outside s.mu:
 	// a store round trip must not stall the tick.
-	s.sessionMu.RLock()
-	read := sync.OnceFunc(s.sessionMu.RUnlock)
-	defer read()
-	row := loadPlayer(ctx, s.store, token)
+	s.sessionMu.RLock() // from here until the row's session is seated
+	defer s.sessionMu.RUnlock()
+	var row *store.Player
+	if token != "" {
+		var err error
+		row, err = callStore(ctx, "store.get_player", func(ctx context.Context) (*store.Player, error) {
+			return s.store.GetPlayer(ctx, token)
+		})
+		if err != nil {
+			c.fail()
+			return
+		}
+	}
 	owned := row != nil && row.AccountID != ""
-	if !owned && !s.Guests() {
+	if !owned && (!s.Guests() || c.replay) {
 		// Phase 16: only an account character is seated. No token in the
 		// log — it is the player's whole credential.
 		joinRefused.Inc()
 		log.Printf("join: refused (has_token=%v row=%v)", token != "", row != nil)
-		read()
 		c.refuse()
 		return
 	}
 	s.mu.Lock()
 	if c.entity != nil || s.closing {
 		s.mu.Unlock()
-		read()
 		c.fail() // already joined or server shutting down
 		return
 	}
+	if owned {
+		if s.seats == nil {
+			s.seats = make(map[string]*client)
+		}
+		if s.seats[token] != nil {
+			s.mu.Unlock()
+			c.refuse()
+			return
+		}
+		s.seats[token] = c
+		c.seatToken = token
+		s.mu.Unlock()
+		if s.routeTraining(ctx, c, row) {
+			return
+		}
+		s.mu.Lock()
+		if s.closing {
+			s.mu.Unlock()
+			c.fail()
+			return
+		}
+	}
+	if c.deployed && !s.reserveLanding(c) {
+		s.mu.Unlock()
+		c.fail()
+		return
+	}
+	s.joinPublic(ctx, c, h, row)
+}
+
+// Called with s.mu held, and sessionMu shared since before row was read. Both
+// normal joins and boarding publish through this path.
+func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, row *store.Player) {
+	token := h.Token
+	if s.store == nil {
+		token = ""
+	}
+	owned := row != nil && row.AccountID != ""
 	s.nextID++
 	id := s.nextID
 	c.id = id
@@ -1053,7 +1124,12 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		name, body, hair = SanitizeName(row.Name, id), row.Body, row.Hair
 		skin, suit = row.Skin, row.Suit
 	}
-	spawnState := s.clearSpawn(0)
+	var spawnState sim.State
+	if c.landing != nil {
+		spawnState = *c.landing
+	} else {
+		spawnState = s.clearSpawn(0)
+	}
 	c.entity = &entity{
 		ID:     id,
 		Name:   name,
@@ -1077,7 +1153,6 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		s.seated = map[*client]struct{}{}
 	}
 	s.seated[c] = struct{}{}
-	read()
 
 	// Collect the world's entities and the existing players' spawn rows before
 	// publishing self. World entities exist from server start and never
@@ -1113,8 +1188,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 			others = append(others, msg{data: f})
 		}
 	}
-	s.mu.Unlock()
-
+	// Keep the reservation and publication atomic against a simultaneous arrival or teardown.
 	self := protocol.EncodeSpawn(protocol.Spawn{
 		EntityID:   id,
 		EntityType: protocol.EntityTypePlayer,
@@ -1135,12 +1209,14 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		c.send(m)
 	}
 	c.send(msg{data: self})
+	if c.deployed {
+		c.send(msg{data: protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed})})
+	}
 	for _, f := range selfLooks {
 		c.send(msg{data: f})
 	}
 
 	// Publish, then tell the existing clients a body appeared.
-	s.mu.Lock()
 	// Only a row that was still OWNED when read is stale here: a guest-mode
 	// rejoin of a deleted character's token is a fresh guest, not a zombie.
 	if _, gone := s.kicked[token]; gone && owned {
@@ -1150,6 +1226,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		c.refuse()
 		return
 	}
+	c.landing = nil
 	s.clients[id] = c
 	for _, oc := range s.clients {
 		if oc != c {
@@ -1215,12 +1292,21 @@ func (s *Server) Kick(tokens []string) {
 			s.kicked[t] = now
 		}
 	}
+	var private []*client
+	for token, c := range s.seats {
+		if want[token] && c.training != nil {
+			private = append(private, c)
+		}
+	}
 	for _, c := range s.clients {
 		if c.ident != nil && want[c.ident.token] {
 			hit = append(hit, c)
 		}
 	}
 	s.mu.Unlock()
+	for _, c := range private {
+		c.refuse()
+	}
 	for _, c := range hit {
 		c.ident.discard()
 		log.Printf("kick: entity %d (account deleted)", c.id)

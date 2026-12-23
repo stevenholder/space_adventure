@@ -70,6 +70,11 @@ type msg struct {
 
 // client is one WebSocket connection and the entity it drives.
 type client struct {
+	seatToken string
+	replay    bool
+	training  *trainingRoom
+	landing   *sim.State // reserved until public spawn, under server.mu
+	deployed  bool       // reader only
 	// session is the join span's context: cmd spans hang off it, so one
 	// trace in Tempo is one player session (join, then its commands).
 	session context.Context
@@ -446,7 +451,14 @@ func clampRewind(ticks int) int {
 // reader is the connection's inbound loop: it dispatches protocol messages
 // and enforces the 10 s silence rule via the read deadline.
 func (c *client) reader() {
-	defer c.teardown()
+	defer func() {
+		c.teardown()
+		if c.seatToken != "" {
+			c.srv.mu.Lock()
+			delete(c.srv.seats, c.seatToken)
+			c.srv.mu.Unlock()
+		}
+	}()
 	for {
 		_, data, err := c.conn.ReadMessage()
 		if err != nil {
@@ -458,7 +470,30 @@ func (c *client) reader() {
 			c.closeCode(websocket.CloseProtocolError)
 			return
 		}
+		if c.training != nil {
+			idle := c.srv.stationTimeout
+			if idle == 0 {
+				idle = trainingIdle
+			}
+			if time.Since(c.training.active) >= idle {
+				c.refuse()
+				return
+			}
+			if typ != protocol.MsgPing {
+				if typ != protocol.MsgStation || !c.training.handle(c, payload, time.Now()) {
+					c.fail()
+					return
+				}
+				continue
+			}
+		}
 		switch typ {
+		case protocol.MsgStation:
+			// A second click or movement can already be in flight at boarding.
+			if !c.deployed {
+				c.fail()
+				return
+			}
 		case protocol.MsgHello:
 			h, err := protocol.DecodeHello(payload)
 			if err != nil {

@@ -6,11 +6,16 @@ package server
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -409,7 +414,8 @@ func (w *stillWorld) machine(owner string, debt map[string]int64) {
 	addMachine(w.s, "structure.smelter", ground(w.s, sim.Vec{0, 1, 0}), owner, &machineState{XPOwed: owed})
 }
 
-// pickUp lands c's finished pick-up channel on structure key.
+// pickUp lands c's finished pick-up channel on structure key and waits for the
+// machine to leave the world (its debt is written first, in the background).
 func (w *stillWorld) pickUp(t *testing.T, c *client, key string) {
 	t.Helper()
 	e := structureByKey(t, w.s, key)
@@ -418,11 +424,28 @@ func (w *stillWorld) pickUp(t *testing.T, c *client, key string) {
 	w.s.mu.Unlock()
 	give(c)
 	w.s.drainPickUps([]*client{c})
-	w.s.mu.Lock()
-	defer w.s.mu.Unlock()
-	if w.s.world.Ents[e.ID] != nil {
-		t.Fatal("setup: the machine is still in the world")
+	eventually(t, "the machine left the world", func() bool {
+		w.s.mu.Lock()
+		defer w.s.mu.Unlock()
+		return w.s.world.Ents[e.ID] == nil
+	})
+}
+
+// owe leaves things as a pick-up does the moment the machine is gone and
+// nobody is paid yet: the debt in its row and in settling.
+func (w *stillWorld) owe(t *testing.T, owner string, debt map[string]int64) {
+	t.Helper()
+	owed := map[string]map[string]int64{}
+	for token, xp := range debt {
+		owed[token] = map[string]int64{"smithing": xp}
 	}
+	if err := w.s.store.PutStructure(context.Background(), &store.Structure{ID: smelterKey, Owner: owner,
+		Item: "structure.smelter", Machine: encodeMachine(&machineState{XPOwed: owed})}); err != nil {
+		t.Fatal(err)
+	}
+	w.s.mu.Lock()
+	w.s.settling = map[string]map[string]map[string]int64{smelterKey: owed}
+	w.s.mu.Unlock()
 }
 
 func (w *stillWorld) owing() bool {
@@ -473,7 +496,7 @@ func TestPickUpWaitsForSaveInFlight(t *testing.T) {
 	kade, _, _ := structureRows(t, st)
 	w := newStillWorld(t, st)
 	c := w.join(t, kade)
-	w.machine(kade, map[string]int64{kade: 7})
+	w.owe(t, kade, map[string]int64{kade: 7})
 	conn, err := st.DB.Conn(ctx) // SQLite's only one: every store call now queues
 	if err != nil {
 		t.Fatal(err)
@@ -483,7 +506,7 @@ func TestPickUpWaitsForSaveInFlight(t *testing.T) {
 	saved := make(chan struct{})
 	go func() { defer close(saved); c.ident.save(ctx) }()
 	eventually(t, "the old sheet waits at the store", func() bool { return st.DB.Stats().WaitCount == queued+1 })
-	w.pickUp(t, c, smelterKey)
+	go w.s.settlePickUp(smelterKey)
 	eventually(t, "the settlement started", func() bool {
 		if w.s.sessionMu.TryLock() {
 			w.s.sessionMu.Unlock()
@@ -551,15 +574,21 @@ func TestMachineKeepsDebtWhenToucherIsLeaving(t *testing.T) {
 	}
 }
 
-// Review R3: connections of one character overlap (a reconnect before the
-// old socket dies). Whichever saves last, the settled XP is in the row.
+// Review R3: connections of one guest overlap (a reconnect before the old
+// socket dies; an account's character has one seat, so cannot). Whichever
+// saves last, the settled XP is in the row.
 func TestPickUpWithOverlappingSessions(t *testing.T) {
 	for _, last := range []string{"old", "new"} {
 		t.Run(last+" session saves last", func(t *testing.T) {
 			ctx := context.Background()
 			st := openTestStore(t)
-			kade, ana, _ := structureRows(t, st)
+			kade, _, _ := structureRows(t, st)
+			const ana = "tok-guest"
+			if err := st.PutPlayer(ctx, &store.Player{Token: ana, Name: "Ana"}); err != nil {
+				t.Fatal(err)
+			}
 			w := newStillWorld(t, st)
+			w.s.SetGuests(true)
 			owner := w.join(t, kade)
 			a, b := w.join(t, ana), w.join(t, ana)
 			w.machine(kade, map[string]int64{ana: 7})
@@ -579,7 +608,8 @@ func TestPickUpWithOverlappingSessions(t *testing.T) {
 			wantRow(t, st, "both left", ana, 7)
 			c.ident.save(ctx)
 			wantRow(t, st, "the reconnect autosaved", ana, 7)
-			wantAfterRestarts(t, w.s, st, map[string]int64{ana: 7})
+			w.s.CloseAll()
+			wantRow(t, st, "closed", ana, 7)
 		})
 	}
 }
@@ -614,8 +644,7 @@ func TestPickUpWaitsForJoinReadingItsRow(t *testing.T) {
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
 	w := newStillWorld(t, st)
-	owner := w.join(t, kade)
-	w.machine(kade, map[string]int64{ana: 7})
+	w.owe(t, kade, map[string]int64{ana: 7})
 	conn, err := st.DB.Conn(ctx) // SQLite's only one: every store call now queues
 	if err != nil {
 		t.Fatal(err)
@@ -624,7 +653,7 @@ func TestPickUpWaitsForJoinReadingItsRow(t *testing.T) {
 	queued := st.DB.Stats().WaitCount
 	hello(t, w.url, ana, "")
 	eventually(t, "the join waits for its row", func() bool { return st.DB.Stats().WaitCount == queued+1 })
-	w.pickUp(t, owner, smelterKey)
+	go w.s.settlePickUp(smelterKey)
 	eventually(t, "the settlement started", func() bool {
 		if st.DB.Stats().WaitCount > queued+1 {
 			return true // it went past the join: the check below says so
@@ -692,59 +721,248 @@ func TestPickUpOfMachineTheStoreMissed(t *testing.T) {
 	}
 }
 
-// Review R4: the store refuses the machine's row from the day it is placed
-// until after the pick-up. Nobody is paid and the debt is kept, not taken for
-// paid; the shutdown's retry, with the store well again, pays it.
-func TestPickUpWhileStoreNeverTookTheMachine(t *testing.T) {
+// Review B2: the store refuses the machine's row from the day it is placed.
+// The pick-up is refused in words and the machine stays, since nothing durable
+// holds the debt; with the store well again, the same pick-up pays it.
+func TestPickUpRefusedWhileStoreCannotHoldTheDebt(t *testing.T) {
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
 	w := newStillWorld(t, st)
-	c := w.join(t, kade)
+	a, c := joinToken(t, w.s, w.url, kade)
 	if _, err := st.DB.ExecContext(ctx, `CREATE TRIGGER no_insert BEFORE INSERT ON structure
 		BEGIN SELECT RAISE(ABORT, 'store down'); END`); err != nil {
 		t.Fatal(err)
 	}
 	w.machine(kade, map[string]int64{kade: 7, ana: 14})
-	w.s.persistStructure(smelterKey) // the placement's write: fails
-	w.pickUp(t, c, smelterKey)
-	w.s.settlePickUp(smelterKey) // beside the background one: neither may drop it
-	if !w.owing() {
-		t.Fatal("the debt was dropped with no row and nobody paid")
+	give(c)
+	e := structureByKey(t, w.s, smelterKey)
+	w.s.mu.Lock()
+	c.pickup = pickUpState{structure: e.ID, pending: true}
+	w.s.mu.Unlock()
+	w.s.drainPickUps([]*client{c})
+	if end := nextPickUpEnd(t, a); end.OK || end.Reason != "try_again" {
+		t.Fatalf("pick_up_end %+v, want try_again", end)
 	}
-	c.ident.save(ctx)
-	wantRow(t, st, "store down", kade, 0)
-	wantRow(t, st, "store down", ana, 0)
+	if n := sim.CountItem(&store.Player{Inventory: c.ident.Snapshot().Inventory}, "structure.smelter"); n != 0 {
+		t.Errorf("%d smelters in the bag after a refusal", n)
+	}
+	w.s.mu.Lock()
+	owed := w.s.machineOf(e).XPOwed
+	stands := w.s.world.Ents[e.ID] != nil
+	w.s.mu.Unlock()
+	if !stands || owed[kade]["smithing"] != 7 || owed[ana]["smithing"] != 14 || w.owing() {
+		t.Fatalf("after the refusal: in the world %v, owes %v, settling %v", stands, owed, w.owing())
+	}
 	if _, err := st.DB.ExecContext(ctx, `DROP TRIGGER no_insert`); err != nil {
 		t.Fatal(err)
 	}
+	w.pickUp(t, c, smelterKey)
+	w.settled(t)
+	wantRow(t, st, "paid at last", ana, 14)
 	wantAfterRestarts(t, w.s, st, map[string]int64{kade: 7, ana: 14})
-	if rows, err := st.ListStructures(ctx); err != nil || len(rows) != 0 {
-		t.Errorf("rows left behind: %+v, %v", rows, err)
-	}
 }
 
-// The payment's commit lands but the answer is lost: the retry finds the row
-// gone, does not pay the store twice, and still pays the open session.
-func TestPickUpRetryAfterLostAnswer(t *testing.T) {
+// Review B2: by the time the machine leaves the world its row holds the whole
+// debt, so a crash before the payment brings it back with everything owed.
+func TestPickUpDebtIsDurableBeforeTheMachineGoes(t *testing.T) {
 	ctx := context.Background()
+	st := openTestStore(t)
+	kade, ana, _ := structureRows(t, st)
+	w := newStillWorld(t, st)
+	c := w.join(t, kade)
+	if _, err := st.DB.ExecContext(ctx, `CREATE TRIGGER no_delete BEFORE DELETE ON structure
+		BEGIN SELECT RAISE(ABORT, 'store down'); END`); err != nil {
+		t.Fatal(err)
+	}
+	w.machine(kade, map[string]int64{kade: 7, ana: 14}) // never written
+	w.pickUp(t, c, smelterKey)
+	owed := newStillWorld(t, st).s // the store as a crash leaves it, read by a fresh boot
+	got := owed.machineOf(structureByKey(t, owed, smelterKey)).XPOwed
+	if want := map[string]map[string]int64{kade: {"smithing": 7}, ana: {"smithing": 14}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("after the crash the machine owes %v, want %v", got, want)
+	}
+	// Still running: the payment is tried again without waiting for shutdown.
+	if _, err := st.DB.ExecContext(ctx, `DROP TRIGGER no_delete`); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(2 * storeTimeout); w.owing() && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	w.settled(t)
+	wantRow(t, st, "retried", kade, 7)
+	wantRow(t, st, "retried", ana, 14)
+}
+
+// Review B1: a queuer's command holds their sheet and waits to write a
+// structure while the settlement is at the store. Both must finish.
+func TestPickUpSettlesBesideAQueuersCommand(t *testing.T) {
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
 	w := newStillWorld(t, st)
 	c := w.join(t, kade)
-	debt := &pickUpDebt{row: store.Structure{ID: smelterKey, Owner: kade, Item: "structure.smelter"},
-		owed: map[string]map[string]int64{kade: {"smithing": 7}}, stored: true}
-	if err := st.PutStructure(ctx, &debt.row); err != nil {
+	addMachine(w.s, "structure.assembler", ground(w.s, sim.Vec{0, 1, 0}), kade, &machineState{})
+	other := structureByKey(t, w.s, "m_structure.assembler")
+	w.owe(t, kade, map[string]int64{kade: 7})
+	conn, err := st.DB.Conn(context.Background()) // SQLite's only one
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.DeleteStructurePaying(ctx, smelterKey, debt.owed); err != nil {
+	defer conn.Close()
+	queued := st.DB.Stats().WaitCount
+	done := make(chan struct{}, 2)
+	go func() { w.s.settlePickUp(smelterKey); done <- struct{}{} }()
+	eventually(t, "the settlement is at the store", func() bool { return st.DB.Stats().WaitCount == queued+1 })
+	go func() {
+		c.ident.Mutate(func(p *store.Player) { // as doCmd does
+			if _, err := w.s.machineRequest(c, p, other.ID, machineReq{Action: "peek"}); err != nil {
+				t.Error(err)
+			}
+		})
+		done <- struct{}{}
+	}()
+	eventually(t, "the command holds the sheet", func() bool {
+		if c.ident.mu.TryLock() {
+			c.ident.mu.Unlock()
+			return false
+		}
+		return true
+	})
+	conn.Close()
+	for range 2 {
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("deadlock between the settlement and the command")
+		}
+	}
+	c.ident.save(context.Background())
+	wantRow(t, st, "both done", kade, 7)
+}
+
+// lossyDB is SQLite whose next commit lands without an answer; from then on no
+// transaction starts until it is well. Plain writes, a sheet's save among
+// them, go through all along.
+type lossyDB struct {
+	drv        driver.Driver
+	path       string
+	lose, down atomic.Bool
+	refused    atomic.Int32
+}
+
+func (d *lossyDB) Driver() driver.Driver { return d.drv }
+func (d *lossyDB) Connect(context.Context) (driver.Conn, error) {
+	c, err := d.drv.Open(d.path)
+	return lossyConn{c, d}, err
+}
+
+type lossyConn struct {
+	driver.Conn
+	db *lossyDB
+}
+
+func (c lossyConn) Begin() (driver.Tx, error) {
+	if c.db.down.Load() {
+		c.db.refused.Add(1)
+		return nil, errors.New("store down")
+	}
+	tx, err := c.Conn.Begin() //nolint:staticcheck // the only one driver.Conn has
+	return lossyTx{tx, c.db}, err
+}
+
+type lossyTx struct {
+	driver.Tx
+	db *lossyDB
+}
+
+func (tx lossyTx) Commit() error {
+	err := tx.Tx.Commit()
+	if tx.db.lose.CompareAndSwap(true, false) {
+		tx.db.down.Store(true)
+		return errors.New("connection lost")
+	}
+	return err
+}
+
+func openLossyStore(t *testing.T) (*store.Store, *lossyDB) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "lossy.db")
+	st, err := store.Open("sqlite://" + path)
+	if err != nil {
 		t.Fatal(err)
 	}
+	if err := st.Migrate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	d := &lossyDB{drv: st.DB.Driver(), path: path}
+	st.DB.Close()
+	st.DB = sql.OpenDB(d)
+	st.DB.SetMaxOpenConns(1)
+	t.Cleanup(func() { st.Close() })
+	return st, d
+}
+
+// Review B3: the payment lands, its answer is lost and the retries fail. Until
+// the store says which it was, no save and no join may go by the unpaid sheet:
+// Kade autosaves, Ana disconnects, Bo logs in, and nobody loses the award or
+// gets it twice.
+func TestPickUpCommitUnknownHoldsStaleSaves(t *testing.T) {
+	ctx := context.Background()
+	st, db := openLossyStore(t)
+	kade, ana, _ := structureRows(t, st)
+	const bo = "tok-bo"
+	if err := st.PutPlayer(ctx, &store.Player{Token: bo, Name: "Bo", AccountID: "acc3"}); err != nil {
+		t.Fatal(err)
+	}
+	w := newStillWorld(t, st)
+	k, a := w.join(t, kade), w.join(t, ana)
+	w.owe(t, kade, map[string]int64{kade: 7, ana: 14, bo: 21})
+	db.lose.Store(true)
+	go w.s.settlePickUp(smelterKey)
+	eventually(t, "a retry failed", func() bool { return db.refused.Load() > 0 })
+	wantRow(t, st, "landed unanswered", kade, 7)
+	saved, left := make(chan struct{}), make(chan struct{})
+	go func() { defer close(saved); k.ident.save(ctx) }()
+	go func() { defer close(left); a.teardown() }()
+	joining := hello(t, w.url, bo, "")
+	time.Sleep(200 * time.Millisecond)
 	w.s.mu.Lock()
-	w.s.settling = map[string]*pickUpDebt{smelterKey: debt}
+	if n := len(w.s.seated); n != 2 {
+		t.Errorf("%d sessions seated, want 2: a join read its row while the payment was unconfirmed", n)
+	}
 	w.s.mu.Unlock()
-	w.s.settlePickUp(smelterKey)
-	wantRow(t, st, "retried", kade, 7)
-	c.ident.save(ctx)
-	wantRow(t, st, "autosaved", kade, 7)
+	select {
+	case <-saved:
+		t.Error("an autosave went by the unpaid sheet")
+	case <-left:
+		t.Error("a final save went by the unpaid sheet")
+	default:
+	}
+	wantRow(t, st, "unconfirmed", kade, 7)
+	wantRow(t, st, "unconfirmed", ana, 14)
+	db.down.Store(false)
+	w.settled(t)
+	<-saved
+	<-left
+	joining.nextOf(t, protocol.MsgHelloAck)
+	wantRow(t, st, "confirmed and saved", kade, 7)
+	wantRow(t, st, "confirmed and left", ana, 14)
+	wantAfterRestarts(t, w.s, st, map[string]int64{kade: 7, ana: 14, bo: 21})
+}
+
+// Review B3, the server closing before the store answers: it does close, and
+// the final save of the unpaid sheet is dropped, not written over the award.
+func TestPickUpCommitUnknownAtShutdown(t *testing.T) {
+	st, db := openLossyStore(t)
+	kade, _, _ := structureRows(t, st)
+	w := newStillWorld(t, st)
+	w.join(t, kade)
+	w.owe(t, kade, map[string]int64{kade: 7})
+	db.lose.Store(true)
+	go w.s.settlePickUp(smelterKey)
+	eventually(t, "a retry failed", func() bool { return db.refused.Load() > 0 })
+	w.s.CloseAll()
+	wantRow(t, st, "closed", kade, 7)
+	db.down.Store(false)
+	wantAfterRestarts(t, newStillWorld(t, st).s, st, map[string]int64{kade: 7})
 }

@@ -41,6 +41,12 @@ them.
 - C# entry point: `client/simdump/` (`SimDump` — `--selftest`, `--join`,
   `--predict`, `--authority`, `--collide`, `--dump`), which builds `Sim`/`Net`
   with no engine.
+- The launcher (`client/launcher`, #196) has no harness: `make
+  launcher-test` (its `--selftest`) covers its models, the `sa.cfg` edit and
+  the exit-code table, and `--shot` its window (`test/out/ui/p196-*.png`).
+  Game rigs that must go through the character select use `-uiSelectPlay`
+  with a session in `sa.cfg`; every other rig (`-quitAfter`, `-uiShot`,
+  `-token`) connects straight in, as before.
 - `test/out/` — committed evidence (result JSONs, reports) plus regenerable
   artifacts held back by `.gitignore`.
 - The latency-injecting WS proxy used for prediction-error measurement lives in

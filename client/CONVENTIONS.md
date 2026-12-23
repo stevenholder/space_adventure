@@ -73,7 +73,7 @@ camera only; entities take the Sim basis verbatim.
 
 ## 4. One build system, one source of truth
 
-`dotnet build SpaceAdventure.Client.slnx` compiles all four assemblies,
+`dotnet build SpaceAdventure.Client.slnx` compiles every assembly (the launcher too),
 including the engine-bound one: `Godot.NET.Sdk` pulls `GodotSharp` from
 NuGet, so no editor is needed to typecheck `Game/`. The editor and the
 exporter invoke the same csproj through the same MSBuild. Nothing is copied,
@@ -82,8 +82,14 @@ nothing is generated.
 ```
 make godot-test        # builds everything and runs the self-checks
 make godot-dev         # runs from source, headless, against the local server
-make godot-build       # exports a player to client/build/<preset>/
+make godot-build       # client/build/<preset>/: the launcher + game/ (the Godot export, its art)
+make launcher-test     # the launcher's --selftest
 ```
+
+The launcher (`client/launcher/`, docs/GDD.md "Launcher") is a plain .NET
+10 + Avalonia exe, not part of the Godot project: it signs in, updates
+through Velopack and starts `game/`. Its UI is built in code like the
+game's, in the game's palette and font. The game references no Velopack.
 
 `Sim`, `Net` and `Core` target `netstandard2.1`; the game targets `net8.0`
 (Godot's default). The runtime rolls forward to whatever .NET is installed.
