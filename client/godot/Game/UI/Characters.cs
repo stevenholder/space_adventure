@@ -277,12 +277,17 @@ namespace SpaceAdventure.Game.UI
 
         // ---- hair (GDD "Faces and hair") -----------------------------------
 
-        /// <summary>The HAIR row's order. Every style is built for every body (hair.py BODIES).</summary>
+        /// <summary>The HAIR row's order. Every style has a separate fit for each body.</summary>
         public static readonly (string id, string label)[] HairStyles =
         {
             ("hair.none", "NONE"),
             ("hair.buzzed", "BUZZED"),
             ("hair.buzzed_female", "BUZZED F"),
+            ("hair.fade", "BUZZ FADE"),
+            ("hair.waves", "WAVES"),
+            ("hair.crop", "CURLY CROP"),
+            ("hair.high_bun", "HIGH BUN"),
+            ("hair.sweep", "SWEEP"),
             ("hair.simple_parted", "PARTED"),
             ("hair.long", "LONG"),
             ("hair.buns", "BUNS"),
@@ -388,6 +393,7 @@ namespace SpaceAdventure.Game.UI
         public const float ListShare = 0.375f;
         /// <summary>Horizontal drag across the stage side, in pixels; Boot turns the stage body with it.</summary>
         public Action<float> OnStageDrag { get; set; }
+        public Action<float> OnStageZoom { get; set; }
         /// <summary>EXIT GAME: Boot quits the tree.</summary>
         public Action OnExit { get; set; }
 
@@ -442,10 +448,15 @@ namespace SpaceAdventure.Game.UI
             stage.OffsetLeft = stage.OffsetTop = stage.OffsetRight = stage.OffsetBottom = 0;
             stage.GuiInput += e =>
             {
+                if (e is InputEventMouseButton { Pressed: true } wheel)
+                {
+                    if (wheel.ButtonIndex == MouseButton.WheelUp) OnStageZoom?.Invoke(.2f);
+                    if (wheel.ButtonIndex == MouseButton.WheelDown) OnStageZoom?.Invoke(-.2f);
+                }
                 if (e is InputEventMouseMotion m && (m.ButtonMask & MouseButtonMask.Left) != 0) OnStageDrag?.Invoke(m.Relative.X);
             };
             _root.AddChild(stage);
-            _rotate = Styles.Display_("DRAG TO ROTATE", 19, Styles.Cream);
+            _rotate = Styles.Display_("DRAG TO ROTATE   ·   SCROLL TO ZOOM", 16, Styles.Cream);
             Styles.LetterSpacing(_rotate, 3);
             _rotate.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
             _rotate.OffsetTop = -52;
@@ -965,6 +976,8 @@ namespace SpaceAdventure.Game.UI
         private readonly Node3D _root, _turntable, _deckGuide;
         private readonly Camera3D _camera;
         private Node3D _body;
+        private Skeleton3D _skeleton;
+        private int _head = -1;
         private string _bodyId, _hairId, _skinId, _suitId;
         private int _generation;
         // The hair, worn exactly as a body in the world wears it (EntityViews.Dress).
@@ -989,9 +1002,7 @@ namespace SpaceAdventure.Game.UI
             };
             _camera = new Camera3D { Name = "StageEye", Fov = FovDeg, Near = 0.05f, Far = 60f, Environment = env };
             _root.AddChild(_camera);
-            // Aimed in local space: LookAt wants the node in the tree.
-            _camera.Transform = new Transform3D(Basis.Identity, new Vector3(0, EyeHeight, EyeDistance))
-                .LookingAt(new Vector3(0, LookHeight, 0), Vector3.Up);
+            Zoom(0f);
 
             AddObservationDeck();
 
@@ -1001,19 +1012,15 @@ namespace SpaceAdventure.Game.UI
             var key = new SpotLight3D
             {
                 Name = "Key", LightEnergy = 1.7f, SpotRange = 14f, SpotAngle = 24f, SpotAttenuation = 0.6f,
-                LightColor = new Color(1f, 0.93f, 0.82f), ShadowEnabled = true,
-                // Against acne on the suit's smooth curves: a little more bias
-                // than the default, and the world's Sun is off while the stage
-                // shows (Boot) -- its cascades were the stripes.
-                ShadowBias = 0.06f, ShadowNormalBias = 2.5f,
+                LightColor = new Color(1f, 0.93f, 0.82f), ShadowEnabled = false,
             };
             key.Transform = new Transform3D(Basis.Identity, new Vector3(-2.2f, 5.2f, 3.0f))
                 .LookingAt(new Vector3(0, 0.9f, 0), Vector3.Up);
             _root.AddChild(key);
             // A faint cool fill from the other side, and a rim from behind.
-            var fill = new OmniLight3D { Name = "Fill", LightEnergy = 1.2f, OmniRange = 8f, LightColor = new Color(0.55f, 0.7f, 1f) };
+            var fill = new OmniLight3D { Name = "Fill", LightEnergy = 1.7f, OmniRange = 8f, LightColor = new Color(0.55f, 0.7f, 1f) };
             _root.AddChild(fill);
-            fill.Position = new Vector3(2.6f, 1.6f, 2.4f);
+            fill.Position = new Vector3(1.6f, 1.68f, 2.4f);
             var rim = new OmniLight3D { Name = "Rim", LightEnergy = 1.35f, OmniRange = 6f, LightColor = Styles.Amber };
             _root.AddChild(rim);
             rim.Position = new Vector3(0.6f, 2.2f, -2.2f);
@@ -1069,6 +1076,7 @@ namespace SpaceAdventure.Game.UI
             }
             if (bodyId == _bodyId) return;   // an unknown or failed id is tried once, not every frame
             _bodyId = bodyId;
+            _head = -1;
             _body?.QueueFree();
             _body = null;
             _wornDrawn.Clear();   // the pieces went with the body
@@ -1080,6 +1088,12 @@ namespace SpaceAdventure.Game.UI
             {
                 if (gen != _generation) { holder.QueueFree(); return; }
                 _body = holder;
+                foreach (var skeleton in AssetRegistry.Descendants<Skeleton3D>(holder))
+                {
+                    _skeleton = skeleton;
+                    _head = EntityViews.Bone(skeleton, "head");
+                    if (_head >= 0) break;
+                }
                 Idle(holder);
                 Dress();
             });
@@ -1106,6 +1120,15 @@ namespace SpaceAdventure.Game.UI
         /// <summary>Drag across the stage turns the body: dx in pixels, left drag turns it left.</summary>
         public void Drag(float dx) => _turntable.RotateY(-dx * DragRadPerPx);
 
+        private float _zoom;
+        public void Zoom(float delta)
+        {
+            _zoom = Mathf.Clamp(_zoom + delta, 0f, 1f);
+            _camera.Fov = Mathf.Lerp(FovDeg, 5f, _zoom);
+            _camera.Transform = new Transform3D(Basis.Identity, new Vector3(0, Mathf.Lerp(EyeHeight, 1.67f, _zoom), EyeDistance))
+                .LookingAt(new Vector3(0, Mathf.Lerp(LookHeight, 1.635f, _zoom), 0), Vector3.Up);
+        }
+
         /// <summary>The camera kept so the body sits mid-stage at any aspect. The body only turns when dragged.</summary>
         public void Frame(double dt)
         {
@@ -1116,9 +1139,14 @@ namespace SpaceAdventure.Game.UI
             if (size.Y <= 0) return;
             // Shift the image so the body stands at the centre of the right
             // (1 − ListShare) of the screen: half of that share right of centre.
-            float visibleW = 2f * EyeDistance * Mathf.Tan(Mathf.DegToRad(FovDeg / 2f)) * (size.X / size.Y);
+            float visibleW = 2f * EyeDistance * Mathf.Tan(Mathf.DegToRad(_camera.Fov / 2f)) * (size.X / size.Y);
             float shift = (CharactersView.ListShare / 2f) * visibleW;
-            _camera.HOffset = -shift;
+            // The idle leans forward. At portrait scale a profile would
+            // move off the turntable centre by nearly half the viewport.
+            float offset = 0;
+            if (_zoom > 0 && _head >= 0)
+                offset = _root.ToLocal(_skeleton.ToGlobal(_skeleton.GetBoneGlobalPose(_head).Origin)).X;
+            _camera.HOffset = -shift + _zoom * offset;
         }
 
         public void Free()

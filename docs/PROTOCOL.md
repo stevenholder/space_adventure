@@ -305,6 +305,8 @@ Constants:
   to every peer, and after the join-time row a later joiner receives —
   and never as a change; a character with `hair.none` sends none. It is
   not an equip slot: an `equip` cmd naming it is `wrong_slot`.
+  The character API also accepts `hair.fade`, `hair.waves`, `hair.crop`,
+  `hair.high_bun` and `hair.sweep` with the same slot and replay rules.
   Slots `skin` and `suit` (Phase 21) ride it the same way with `item` a
   palette id (`skin.01`..`skin.08`, `suit.<colour>`; art/manifest.json
   `palettes`, not items in `defs`): sent once each, right after the hair

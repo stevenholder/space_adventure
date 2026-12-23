@@ -158,7 +158,7 @@ def colonist(female, offset):
     human.ACTIVE.clear()
     human.ACTIVE.update(human.VARIANTS[key])
     human.ACTIVE['_id'] = key
-    body, source, _ = human.make_human(decimate=False)
+    body, source, sockets = human.make_human(decimate=False)
     body.parent = None
     bpy.data.objects.remove(source, do_unlink=True)
     garment(body, female)
@@ -171,17 +171,12 @@ def colonist(female, offset):
     tint = (.76, .427, .276) if female else (.265, .124, .065)
     dermis = material('Complexion', tuple(a * b for a, b in zip((.85, .67, .54), tint)))
     body.material_slots[0].material = dermis
-    # Keep the original eye bounds to locate the sockets.
-    bm = bmesh.new()
-    bm.from_mesh(head.data)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index < 2], context='FACES')
-    bm.to_mesh(head.data)
-    bm.free()
+    # Reuse the skinned object, deriving both sockets from MPFB before reduction.
     head.name = key + ' eyes'
     # Ray casts for brows, freckles and curls must sample the rest surface.
     rig.data.pose_position = "REST"
     bpy.context.view_layer.update()
-    colonist_portrait.refine(rig, body, head, female, material)
+    colonist_portrait.refine(rig, body, head, female, material, sockets, human.eye_r())
     body.name = key + ' • foundation'
     colonist_hair.hairstyles(rig, body, female)
     rig.data.pose_position = "POSE"

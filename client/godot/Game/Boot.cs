@@ -466,6 +466,7 @@ namespace SpaceAdventure.Game
                 () => _chars.NextSuit());
             _charsView.Show(true);
             _stage = new CharacterStage(this, _assets);
+            _charsView.OnStageZoom = delta => _stage?.Zoom(delta);
             _charsView.OnStageDrag = dx => _stage?.Drag(dx);
             _charsView.OnExit = () => GetTree().Quit(0);
             _sun.Visible = false; // the world is not built; the Sun's shadow cascades only striped the stage
@@ -782,8 +783,9 @@ namespace SpaceAdventure.Game
                     _chars.Loaded(rows);
                     _chars.NewCharacter();
                     _chars.SetName("Ka");
-                    _chars.SetFemale(true);
-                    _chars.SetVanguard(true);
+                    string body = Arg("-uiBody") ?? "char.ubc.f";
+                    _chars.SetFemale(body.EndsWith(".f", StringComparison.Ordinal));
+                    _chars.SetVanguard(body.StartsWith("char.ubc", StringComparison.Ordinal));
                     _chars.SetHair(Arg("-uiHair") ?? "hair.buns");   // -uiHair <id>: the form's hair for a shot
                     _chars.SetSkin(Arg("-uiSkin"));   // -uiSkin / -uiSuit <id>: its colours (Phase 21)
                     _chars.SetSuit(Arg("-uiSuit"));
@@ -981,7 +983,11 @@ namespace SpaceAdventure.Game
             _net = new NetClient();
             _serverUrl = ResolveServerUrl();
             string fakeChars = Arg("-uiChars");
-            if (fakeChars != null) FakeChars(fakeChars);
+            if (fakeChars != null)
+            {
+                FakeChars(fakeChars);
+                if (Flag("-uiPortrait")) _stage?.Zoom(1f);
+            }
             else if (SkipsSelect)
             {
                 Connect(RigToken());
@@ -2937,6 +2943,7 @@ namespace SpaceAdventure.Game
         {
             double wait = double.Parse(Arg("-uiShotAfter") ?? "2", CultureInfo.InvariantCulture);
             await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
+            if (Arg("-uiStageDrag") is string dx) _stage?.Drag(float.Parse(dx, CultureInfo.InvariantCulture));
             await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
             await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
             Image img = GetViewport().GetTexture().GetImage();

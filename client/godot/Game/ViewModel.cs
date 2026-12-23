@@ -300,7 +300,13 @@ void fragment() {
                         if (!FpCopies.TryGetValue(src, out fp))
                         {
                             var sm = new ShaderMaterial { Shader = FpPbrShader };
-                            sm.SetShaderParameter("albedo", bm.AlbedoColor);
+                            // The eye light sits just above the bare knuckles.
+                            // Keep their highlights in range without dimming weapons.
+                            var albedo = bm.AlbedoColor;
+                            if (mi.Name == "arms" && bm.ResourceName == "skin" && root.HasMeta("asset")
+                                && ((string)root.GetMeta("asset") is "char.player" or "char.player.f"))
+                                albedo = new Color(albedo.R * .61f, albedo.G * .61f, albedo.B * .61f, albedo.A);
+                            sm.SetShaderParameter("albedo", albedo);
                             sm.SetShaderParameter("roughness", bm.Roughness);
                             sm.SetShaderParameter("metallic", bm.Metallic);
                             if (bm.AlbedoTexture != null) sm.SetShaderParameter("albedo_tex", bm.AlbedoTexture);

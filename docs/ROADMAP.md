@@ -1,6 +1,11 @@
 # Roadmap
 
-**#232 Colonist Blender studies — defaults chosen, open to review.** The owner wants underclothes only on the base body and clothing supplied by worn items. The [first pair](../art/README.md#colonist-base-studies-225) uses sleeveless undershirts and fitted boxer briefs with amber trim. The playable models remain unchanged.
+**#227 Playable Colonists — defaults chosen, open to review.** Body A uses
+the [Blender pair](../art/README.md#colonist-base-studies-225) with sleeveless
+undershirts and fitted briefs. The suit swatch colors the slate panels.
+Body B keeps the Vanguard models. Both body types can wear Buzz Fade,
+Waves, Curly Crop, High Bun and Sweep. Creation still opens on Buzzed.
+Use the wheel over the model for a closer look and drag to turn.
 
 **#145 front end — defaults chosen, open to review.** The launcher opens on a frontier sunrise and the roster uses the orbital observation deck. Body types remain cosmetic. Keep faction recruitment out of creation and training. Decide how classes interact with skill progression before adding a class picker.
 

@@ -350,7 +350,9 @@ namespace SpaceAdventure.Game
                 if (names == null || mi.Mesh == null) continue;
                 for (int i = 0; i < mi.Mesh.GetSurfaceCount() && i < names.Length; i++)
                 {
-                    if (!SurfaceIs(names[i], surface)) continue;
+                    // The Colonists’ bare feet keep the boot coverage key for Scout gear.
+                    bool bareFoot = surface == "skin" && names[i] == "boot" && (wearer is "char.player" or "char.player.f");
+                    if (!bareFoot && !SurfaceIs(names[i], surface)) continue;
                     string srcKey = "sa_tint_src_" + i, baseKey = "sa_base_" + i;
                     if (!mi.HasMeta(srcKey))
                     {

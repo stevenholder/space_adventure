@@ -640,14 +640,37 @@ weighted to the head bone and the strands follow that bone directly.
 The Hair control switches both together. Eyes and facial details stay
 with the wearer. Both irises face forward in head space. A small area
 light creates the catchlights in the Cycles portraits. Use Cycles rendered view to judge strand color and
-highlights. These curves are source art for a future game-ready hair mesh.
+highlights. The runtime builder samples these curves for the in-game styles.
 The base includes only underclothes. Reserve outer clothing, footwear,
 gloves and equipment for worn items.
 
-Keep these dense studies out of the runtime manifest until body splits,
-triangle limits, palette swaps, animation and gear fit have been checked
-in game. To check all 25 hairstyle combinations in the saved file, run
+Keep the dense studies in `build/`. To check all 25 hairstyle combinations in the saved file, run
 
 ```sh
 blender -b --disable-autoexec build/colonists.blend --python-exit-code 1 -P tools/bpy/check_colonists.py
 ```
+
+### Playable Colonists and fitted hair (#227)
+
+After the standard body and hair imports, run this final pass from `art/`
+using the saved pair above. The checked-in player and buzzed GLBs supply
+the rigs and animation tracks. Regenerate those first if starting from raw assets.
+
+```sh
+blender -b build/colonists.blend --python-exit-code 1 -P tools/bpy/colonist_runtime.py
+node tools/colonists.mjs
+npm test
+```
+
+Blender reduces the bodies, cuts and caps the first-person parts and adds
+forearm twist weights. The eyes sample the same rings as the study.
+The four curve grooms supply the silhouette of the wearable meshes.
+Buzz Fade is generated directly against each rest head. Its hair density
+texture lets the selected skin show through the temples and nape.
+The Node step replaces the mesh primitives and refreshes the manifest.
+Each hair asset uses its own body-specific skeleton and a single head weight.
+
+For a Godot portrait, pass `-uiChars create -uiBody char.player -uiHair hair.fade
+-uiPortrait -uiStageDrag 100 -uiShot /tmp/fade.png -quitAfter 6` to the
+game. Drop `-uiPortrait` to see the full body. Set `-uiStageDrag` to zero
+for a front view.

@@ -587,7 +587,7 @@ namespace SpaceAdventure.Game
         /// A bone by name, or -1. A second instance of a model (the doll, the
         /// FP arms) gets its bones suffixed `_2` by the importer.
         /// </summary>
-        private static int Bone(Skeleton3D sk, string name)
+        internal static int Bone(Skeleton3D sk, string name)
         {
             for (int b = 0; b < sk.GetBoneCount(); b++)
             {

@@ -438,6 +438,11 @@ check('C166 PATCH name + hair: 200 with the new values, same token and body', r.
 chars = await list()
 check('C166 the list reflects the edit', chars.length === 5 && rowOf(chars, k?.token)?.name === kadence &&
   rowOf(chars, k?.token)?.hair === 'hair.long', JSON.stringify(chars.map((c) => [c.name, c.hair])))
+for (const style of ['fade', 'waves', 'crop', 'high_bun', 'sweep']) {
+  const hair = 'hair.' + style
+  const result = await one(k?.token, { hair })
+  check('C166 selectable ' + hair, result.status === 200 && (await json(result))?.hair === hair, 'status ' + result.status)
+}
 r = await one(k?.token, { hair: 'hair.buzzed' })
 kr = await json(r)
 check('C166 PATCH hair only: the name is unchanged', r.status === 200 && kr?.name === kadence && kr?.hair === 'hair.buzzed',
