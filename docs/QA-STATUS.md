@@ -4537,3 +4537,120 @@ download were not exercised in containers. The libssl abort is not caught
 The sweep beyond the launcher (`make harness`, `godot-*`, `test-pg`) was
 not run: the change is the launcher's `Program.cs`, `Controller.cs` and
 `SelfTest.cs` only.
+
+## #207 — a missing libssl says why, before the window (2026-12-23)
+
+**Source mirrored.** `dotnet/runtime` branch `release/10.0`,
+`src/native/libs/System.Security.Cryptography.Native/opensslshim.c`,
+`OpenLibraryOnce` (fetched from GitHub): the override variable is
+`DOTNET_OPENSSL_VERSION_OVERRIDE` (not `CLR_…`), tried first as
+`libssl.so.<it>` when at most 32 bytes, then `libssl.so.3`, `.1.1`,
+`.1.0.2`, `.1.0.0`, `.10`, `.4` (Android and FreeBSD names do not apply).
+`Program.SslNames` is that list; `Program.NoSsl` `dlopen`s them
+(`NativeLibrary.TryLoad`) in order and fails open on any exception.
+
+**What ran.** The launcher published from the branch
+(`dotnet publish client/launcher/Launcher.csproj -c Release -r linux-x64
+-o /tmp/sa207/pub`, renamed `SpaceAdventure.x86_64`) into a copy of the
+released 1.0.113 AppDir (game/ unchanged), #202's recipe: read-only mount,
+`AppRun` under `timeout`, Xvfb `:99` in a sidecar container sharing its
+socket. Images built on `debian:12-slim` (12.15), `ubuntu:24.04`,
+`fedora:41`; Docker 29.7.2 on WSL2. `-- -serverUrl ws://127.0.0.1:9/ws`
+(nothing listens) except where named.
+
+| Case | Result |
+|---|---|
+| Debian slim + `libfontconfig1 libx11-6 libice6 libsm6` (no libssl), `:99` | exit 1, no window; stderr and `launcher.log`: `launcher: cannot start: missing system library libssl (OpenSSL 3 or 1.1), install libssl3 (Ubuntu 24.04: libssl3t64) or openssl-libs (Fedora) with your package manager` / `launcher: none of libssl.so.3, libssl.so.1.1, libssl.so.1.0.2, libssl.so.1.0.0, libssl.so.10, libssl.so.4 could be loaded` |
+| same image, `--selftest`; `--shot /tmp/x.png --state devbuild --game stopped` | OVERALL: PASS; `shot: … 560x360`, both exit 0 (neither is checked) |
+| + `libssl3 ca-certificates` | window up (still running at the timeout), `launcher: start, …` |
+| Ubuntu + `libfontconfig1 libx11-6 libice6 libsm6 ca-certificates` (base `libssl3t64`) | window up |
+| Fedora 41 + `fontconfig libX11 libICE libSM` | window up |
+| Debian + libssl3, `libssl.so.3` renamed `libssl.so.77`, `-serverUrl wss://example.com/ws` | refused as above; with `DOTNET_OPENSSL_VERSION_OVERRIDE=77`: window up and `stats unreachable (… 404 (Not Found).)`, i.e. the runtime's TLS ran through the override |
+| same rename, the **released** launcher (no check), `CLR_OPENSSL_VERSION_OVERRIDE=77` | `No usable version of libssl was found` / `Aborted`, exit 134: .NET 10 ignores `CLR_…`, so refusing there refuses nothing the runtime would take; with `DOTNET_…=77` it runs |
+
+The first four rows ran once more on the final build, with the
+same results. The earlier Debian+libssl3, Ubuntu and Fedora runs used the
+default server URL, so their stats poll made an anonymous
+`GET /api/stats` to production; all later runs used the dead address or
+`example.com`.
+
+**Not verified.** A host with only OpenSSL 1.1 or 1.0 (no image tried has
+one); a libssl that loads but lacks a symbol the shim needs (still a
+native abort, as before); arm64; a real desktop.
+
+## #208 — PLAY that cannot start the game, and a game that stops, say why (2026-12-23)
+
+**The libraries.** In the Debian image with the full game set
+(`libxcursor1 libxext6 libxinerama1 libxrandr2 libxi6 libxrender1 libgl1
+libgl1-mesa-dri`), the game alone (`game/SpaceAdventure.x86_64 --
+-serverUrl ws://127.0.0.1:9/ws`, no session), one library's files moved
+away at a time:
+
+| Removed | Game |
+|---|---|
+| none | exit 64, `boot: no session …` |
+| `libXinerama.so.1` | exit 64, the same: **not needed** |
+| `libXrender.so.1` | exit 1, "Can't load XCursor dynamically" (a dependency of libXcursor) |
+| `libXrandr.so.2` | exit 139, no output |
+| `libXcursor.so.1` / `libXext.so.6` / `libXi.so.6` | exit 1, "Can't load XCursor / Xext / Xinput2 dynamically" |
+
+In every row `logs/godot.log` existed under the user dir afterwards,
+including the segfault: the path the window gives is true.
+`NativeLibrary.Load` with libXrender gone says `Unable to load shared
+library 'libXcursor.so.1' …` + `libXrender.so.1: cannot open shared object
+file`, so the check names libXrender through #202's `MissingLibrary`
+(a selftest check holds that message).
+
+**PLAY, in containers** (`sa207-debclick` = the full set + `xdotool`;
+a fake session written to `sa.cfg` so PLAY's sign-in gate opens; the
+extracted AppDir is a DEV BUILD, so the update gate is open; dead server):
+
+| Case | Result |
+|---|---|
+| no `libXrandr.so.2`, `--autoplay` | `launcher: the game cannot start: missing system library libXrandr.so.2, install it with your package manager` (stderr and log), launcher exit 1, no game process |
+| no `libXrender.so.1`, `--autoplay` | the same naming `libXrender.so.1`, exit 1 |
+| no `libXrandr.so.2`, PLAY clicked (`xdotool`) | window stays; screenshot: `THE GAME CANNOT START · MISSING · libXrandr.so.2, install it with your package manager` under the server line; launcher still running |
+| full set, `--autoplay` | `launcher: play, game pid 96`, the game running 15 s later; its `godot.log` has the GL and audio lines; a screenshot during a clicked run shows the game's own CHARACTERS page ("could not load characters · retry": the dead server) |
+| full set, PLAY clicked, the game `kill -KILL <its pid>` | `game exited 137: ShowStopped`, `the game stopped unexpectedly, its log: /root/.local/share/godot/app_userdata/Space Adventure/logs/godot.log`, `window back (SIGNED IN · pilot@example.com)`; screenshot: `THE GAME STOPPED UNEXPECTEDLY · EXIT 137 · its log: ~/.local/share/godot/app_userdata/Space Adventure/logs/godot.log` |
+| full set, `--autoplay`, the game killed | `game exited 137: Exit`, the same log lines, launcher **exit 137**, no window left waiting |
+
+**Outside a container** (WSL2 Ubuntu, WSLg `DISPLAY=:0`, the same AppDir,
+`XDG_DATA_HOME=/tmp/sa207/xdg` so the real `sa.cfg` was untouched): a
+throwaway account registered on kind (`POST /api/register`,
+`/api/game-login`, `X-Requested-With: sa-client`), its session in the
+scratch `sa.cfg`; `AppRun -- -serverUrl ws://127.0.0.1:18080/ws`; PLAY
+clicked with `xdotool` (from a container on the host's X socket); 15 s
+later the game (pid 1116055, child of the launcher) was `kill -KILL`ed.
+`launcher.log`: `play, game pid 1116055` → `game exited 137: ShowStopped`
+→ `the game stopped unexpectedly, its log: /tmp/sa207/xdg/godot/
+app_userdata/Space Adventure/logs/godot.log` → `window back (SIGNED IN ·
+sa207-…@example.…)`; the window (`xwd`) showed `SERVER · ONLINE · 0
+PLAYING` and the stopped line. The launcher was then ended by its PID.
+
+**Shots** (`--shot … --state uptodate --login signedin --game
+<stopped|missing>`, looked at): `test/out/ui/p208-stopped.png`,
+`p208-missing.png`, and `p208-stopped-windows.png` (from the win-x64
+publish through WSL interop: the path reads `%APPDATA%\Godot\…`, no user
+name). The head is Staatliches in the danger colour, the library or path
+in the body font (Staatliches capitalised `LIBXRANDR.SO.2` and the path in
+the first try, which is wrong to copy on Linux); two lines at most on
+Linux and Windows.
+
+**Checks.** `make launcher-test`: OVERALL: PASS (78 checks: the exit
+table with and without `--autoplay`, the stopped and cannot-start lines,
+the libssl names and override, the game libraries with a fake loader and
+the real messages). `dotnet build client/SpaceAdventure.Client.slnx`: 0
+warnings, 0 errors. Windows: `dotnet publish … -r win-x64`, the exe's
+`--selftest` through WSL interop: OVERALL: PASS, 78.
+
+**Not verified.** A crash with an update already downloaded (RESTARTING…
+into it) was not run: it needs an installed build and a feed; it is the
+hand-back-with-update path, checked in the table only. A real segfault
+through the launcher (the library check now stops it first). That the
+line clears on the next successful PLAY (by reading). Windows was not run
+for real (no game crash, no window), and its game log path is by reading
+Godot's default. The game's run against kind was not followed past 15 s
+(no character, no world). Fedora was not tried for #208. The sweep
+beyond the launcher (`make harness`, `godot-*`, `test-pg`) was not run:
+the change is the launcher and docs only. The throwaway kind account
+(`sa207-…@example.com`) is still in kind's database.

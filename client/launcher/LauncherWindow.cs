@@ -31,7 +31,7 @@ namespace SpaceAdventure.Launch
         /// <summary>Staatliches, linked from client/godot/fonts.</summary>
         public static readonly FontFamily Display = new FontFamily("avares://SpaceAdventure/Assets/Fonts#Staatliches");
 
-        private readonly TextBlock _build, _line, _server, _loginLine;
+        private readonly TextBlock _build, _line, _server, _loginLine, _game;
         private readonly Border _bar;
         private readonly ColumnDefinition _fillCol, _restCol;
         private readonly Btn _play, _signIn, _create, _signOut;
@@ -164,6 +164,12 @@ namespace SpaceAdventure.Launch
             top.Children.Add(new Control { Height = 4 });
             _server = Text("", 13, Dust);
             top.Children.Add(_server);
+            // #208: why the last PLAY did not lead to a running game.
+            _game = Text("", 12, Danger);
+            _game.TextWrapping = TextWrapping.Wrap;
+            _game.Inlines = new Avalonia.Controls.Documents.InlineCollection();
+            _game.IsVisible = false;
+            top.Children.Add(_game);
             status.Children.Add(new Control()); // the fill between the top and PLAY
 
             Closing += (_, e) => { if (!_closingAllowed) { e.Cancel = true; onQuit?.Invoke(); } };
@@ -226,6 +232,26 @@ namespace SpaceAdventure.Launch
             _server.Text = line;
             _server.Foreground = new SolidColorBrush(line.Contains("ONLINE") ? Good : Danger);
         }
+
+        /// <summary>
+        /// The line under the server line: the game could not start or stopped
+        /// (#208); null hides it. The detail is in the body font: Staatliches
+        /// sets everything in capitals, and a library name or a path is case-sensitive.
+        /// </summary>
+        public void SetGame((string Head, string Detail)? line)
+        {
+            _game.IsVisible = line != null;
+            if (line == _shownGame) return;
+            _shownGame = line;
+            _game.Inlines.Clear();
+            if (line is not { } l) return;
+            _game.Inlines.Add(new Avalonia.Controls.Documents.Run(l.Head));
+            if (string.IsNullOrEmpty(l.Detail)) return;
+            _game.Inlines.Add(new Avalonia.Controls.Documents.Run(" · "));
+            _game.Inlines.Add(new Avalonia.Controls.Documents.Run(l.Detail) { FontFamily = FontFamily.Default, FontSize = 11 });
+        }
+
+        private (string, string)? _shownGame;
 
         /// <summary>Both gates open: what a click on PLAY would do (the shot rig and --autoplay read it).</summary>
         public bool PlayEnabled => _play.Enabled;

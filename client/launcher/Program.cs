@@ -4,7 +4,7 @@
 //
 //   SpaceAdventure [game args…]                       the launcher (Controller)
 //   SpaceAdventure --selftest                         headless checks, exit 0/1
-//   SpaceAdventure --shot <png> --state <s> [--login <s>] [--focus play]   the faked window to a PNG
+//   SpaceAdventure --shot <png> --state <s> [--login <s>] [--focus play] [--game stopped|missing]   the faked window to a PNG
 //
 // Every argument that is not the launcher's own is forwarded to the game on
 // PLAY (`-- -serverUrl ws://…`), so a shortcut that pointed at the old
@@ -31,7 +31,17 @@ namespace SpaceAdventure.Launch
             VelopackApp.Build().Run();
 
             if (Array.IndexOf(args, "--selftest") >= 0) return SelfTest.Run();
-            if (Arg(args, "--shot") is string shot) return Shot(shot, Arg(args, "--state") ?? "checking", Arg(args, "--login"), Arg(args, "--focus"));
+            if (Arg(args, "--shot") is string shot) return Shot(shot, Arg(args, "--state") ?? "checking", Arg(args, "--login"), Arg(args, "--focus"), Arg(args, "--game"));
+
+            // #207: without a libssl the window would open and the first HTTPS
+            // call abort natively a second later, uncatchable and unlogged.
+            if (OperatingSystem.IsLinux()
+                && NoSsl(LoadsLibrary, Environment.GetEnvironmentVariable("DOTNET_OPENSSL_VERSION_OVERRIDE")) is string[] noSsl)
+            {
+                Log.Open(Controller.LogFile());
+                foreach (string line in noSsl) Log.Line(line, true);
+                return 1;
+            }
 
             App.Args = args;
             try
@@ -91,6 +101,46 @@ namespace SpaceAdventure.Launch
             return named != "" ? named : "(unnamed)";
         }
 
+        /// <summary>
+        /// #207: the libssl names .NET 10's OpenSSL shim tries, in its order
+        /// (dotnet/runtime release/10.0,
+        /// src/native/libs/System.Security.Cryptography.Native/opensslshim.c,
+        /// OpenLibraryOnce, Linux): DOTNET_OPENSSL_VERSION_OVERRIDE first as
+        /// libssl.so.&lt;it&gt; when it is at most 32 bytes, then 3, 1.1,
+        /// 1.0.2, 1.0.0, 10, 4. The shim takes the first that dlopens.
+        /// </summary>
+        public static List<string> SslNames(string versionOverride)
+        {
+            var names = new List<string>();
+            if (versionOverride != null && System.Text.Encoding.UTF8.GetByteCount(versionOverride) <= 32)
+                names.Add("libssl.so." + versionOverride);
+            foreach (string v in new[] { "3", "1.1", "1.0.2", "1.0.0", "10", "4" }) names.Add("libssl.so." + v);
+            return names;
+        }
+
+        /// <summary>
+        /// The two lines for a host where none of SslNames loads, else null.
+        /// Fails open: a loader that throws lets the launcher start, so a
+        /// host the runtime would accept is never refused.
+        /// </summary>
+        public static string[] NoSsl(Func<string, bool> loads, string versionOverride)
+        {
+            List<string> names = SslNames(versionOverride);
+            try
+            {
+                foreach (string name in names) if (loads(name)) return null;
+            }
+            catch (Exception) { return null; }
+            return new[]
+            {
+                "launcher: cannot start: missing system library libssl (OpenSSL 3 or 1.1), install libssl3 (Ubuntu 24.04: libssl3t64) or openssl-libs (Fedora) with your package manager",
+                $"launcher: none of {string.Join(", ", names)} could be loaded",
+            };
+        }
+
+        /// <summary>dlopen by name, as the runtime's own loaders do; the handle is kept (the runtime opens the same one).</summary>
+        public static bool LoadsLibrary(string name) => System.Runtime.InteropServices.NativeLibrary.TryLoad(name, out _);
+
         /// <summary>The launcher's own flags; everything else goes to the game.</summary>
         private static readonly HashSet<string> Own = new HashSet<string> { "--autoplay" };
 
@@ -133,7 +183,7 @@ namespace SpaceAdventure.Launch
         /// --shot: the window in a named state with fake text, rendered offscreen
         /// with Skia (no display, no network), saved as a PNG at 560×360.
         /// </summary>
-        private static int Shot(string path, string state, string login, string focus)
+        private static int Shot(string path, string state, string login, string focus, string game)
         {
             Headless();
             var launch = new Launcher();
@@ -157,9 +207,18 @@ namespace SpaceAdventure.Launch
                 case "failed": lg.Submit(false); lg.Fail(401); break;
                 default: Console.Error.WriteLine($"--login: unknown state {login}"); return 2;
             }
+            (string, string)? gameLine;
+            switch (game)
+            {
+                case null: gameLine = null; break;
+                case "stopped": gameLine = Controller.StoppedLine(139); break;
+                case "missing": gameLine = Controller.CannotStartLine("MISSING", "libXrandr.so.2, install it with your package manager"); break;
+                default: Console.Error.WriteLine($"--game: unknown state {game}"); return 2;
+            }
             var w = new LauncherWindow(null, null, null, null, null);
             w.Set(launch, Controller.BuildLabel(null));
             w.SetLogin(lg);
+            w.SetGame(gameLine);
             w.SetServer(Launcher.ServerLine(3));
             w.Show();
             if (focus == "play") w.FocusPlay(); // the keyboard-focus outline, for a shot

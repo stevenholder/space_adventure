@@ -11,7 +11,8 @@
 //     (300); a downloaded update writes its version into the marker file and
 //     the game's HUD offers the restart.
 //   - The game exits 64 (HandBack: SIGN OUT, a dead session): the window
-//     comes back. Anything else: a downloaded update is applied, and we exit.
+//     comes back. 0: a downloaded update is applied, and we exit. Anything
+//     else (a crash): the window comes back saying so (#208).
 
 using System;
 using System.Diagnostics;
@@ -68,6 +69,10 @@ namespace SpaceAdventure.Launch
         private LauncherWindow _window;
         private DispatcherTimer _timer;
         private bool _autoplay;
+        /// <summary>--autoplay was given: nobody is at the window, so a game that cannot start or crashes ends us (#208).</summary>
+        private readonly bool _rig;
+        /// <summary>Why the last PLAY did not lead to a running game (#208), shown under the server line; null when nothing went wrong.</summary>
+        private (string Head, string Detail)? _gameLine;
         private DateTime _nextStats;
         private bool _statsBusy;
 
@@ -83,7 +88,7 @@ namespace SpaceAdventure.Launch
             _args = args;
             _gameArgs = Program.GameArgs(args);
             _serverUrl = Program.ServerUrl(args);
-            _autoplay = Array.IndexOf(args, "--autoplay") >= 0;
+            _autoplay = _rig = Array.IndexOf(args, "--autoplay") >= 0;
         }
 
         public void Start()
@@ -127,6 +132,7 @@ namespace SpaceAdventure.Launch
         {
             _window.Set(_launch, BuildLabel(_mgr));
             _window.SetLogin(_login);
+            _window.SetGame(_gameLine);
         }
 
         /// <summary>The window's frame: the models onto the view, the server poll, the rig's PLAY.</summary>
@@ -357,7 +363,14 @@ namespace SpaceAdventure.Launch
         {
             if (_game != null || !_launch.PlayEnabled || !_login.PlayAllowed) return;
             string exe = GameExe();
-            if (!File.Exists(exe)) { Log.Line($"launcher: no game at {exe}"); return; }
+            if (!File.Exists(exe)) { CannotStart($"no game at {exe}", CannotStartLine("NOT INSTALLED", exe)); return; }
+            // #208: without one of these the game dies before it can say why
+            // where a player would see it (no libXrandr: a silent segfault).
+            if (OperatingSystem.IsLinux() && MissingGameLibrary(LoadError) is string lib)
+            {
+                CannotStart($"missing system library {lib}, install it with your package manager", CannotStartLine("MISSING", $"{lib}, install it with your package manager"));
+                return;
+            }
             EnsureExecutable(exe);
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
             foreach (string a in _gameArgs) psi.ArgumentList.Add(a);
@@ -371,13 +384,85 @@ namespace SpaceAdventure.Launch
             }
             catch (Exception e)
             {
-                Log.Line($"launcher: the game did not start ({e.Message})");
+                CannotStart(e.Message, CannotStartLine(null, e.Message));
                 return;
             }
+            _gameLine = null;
             Log.Line($"launcher: play, game pid {_game.Id}");
             _window.Hide();
             _ = WaitForGame(_game);
             _ = WatchFeed(_game);
+        }
+
+        /// <summary>
+        /// #208: the X11 libraries the game cannot start without (docs/RUNBOOK.md
+        /// "Linux client host requirements"), in the order Godot's X11 driver
+        /// loads them. GL is not checked: Godot says that one itself.
+        /// </summary>
+        public static readonly string[] GameX11 = { "libXcursor.so.1", "libXext.so.6", "libXrandr.so.2", "libXi.so.6" };
+
+        /// <summary>
+        /// The library missing for the first of GameX11 that does not load,
+        /// else null. `loadError` is null when a library loads, else the
+        /// loader's message, which names a missing dependency (libXcursor
+        /// without libXrender) the way #202's start failure does. Fails open:
+        /// any other exception starts the game.
+        /// </summary>
+        public static string MissingGameLibrary(Func<string, string> loadError)
+        {
+            try
+            {
+                foreach (string lib in GameX11)
+                    if (loadError(lib) is string error)
+                        return Program.MissingLibrary(error) is var named && named != "(unnamed)" ? named : lib;
+            }
+            catch (Exception) { /* unsure: let the game try */ }
+            return null;
+        }
+
+        /// <summary>dlopen by name: null when it loads (the handle is kept, the game is about to load it anyway), else the loader's message.</summary>
+        private static string LoadError(string lib)
+        {
+            try
+            {
+                System.Runtime.InteropServices.NativeLibrary.Load(lib);
+                return null;
+            }
+            catch (DllNotFoundException e) { return e.Message; }
+        }
+
+        /// <summary>
+        /// The window's line when PLAY cannot start the game: a head in the
+        /// display font, and the detail (a library, a path: case matters) in
+        /// the body font, which does not set everything in capitals.
+        /// </summary>
+        public static (string Head, string Detail) CannotStartLine(string why, string detail) =>
+            (why == null ? "THE GAME CANNOT START" : $"THE GAME CANNOT START · {why}", detail);
+
+        /// <summary>The window's line when the game ends with a code that is neither 0 nor HandBack.</summary>
+        public static (string Head, string Detail) StoppedLine(int code) =>
+            ($"THE GAME STOPPED UNEXPECTEDLY · EXIT {code}", $"its log: {Home(GameLog())}");
+
+        /// <summary>Godot's own log (file logging is on by default for desktop exports), beside sa.cfg.</summary>
+        public static string GameLog() => Path.Combine(SaCfg.UserDir(), "logs", "godot.log");
+
+        /// <summary>A path under the home directory as ~/… (Linux) or %APPDATA%\… (Windows), to fit the window.</summary>
+        private static string Home(string path)
+        {
+            bool win = OperatingSystem.IsWindows();
+            string home = Environment.GetFolderPath(win ? Environment.SpecialFolder.ApplicationData : Environment.SpecialFolder.UserProfile);
+            char sep = Path.DirectorySeparatorChar;
+            return home.Length > 1 && path.StartsWith(home + sep, StringComparison.OrdinalIgnoreCase)
+                ? (win ? "%APPDATA%" : "~") + path.Substring(home.Length) : path;
+        }
+
+        /// <summary>PLAY led nowhere: logged, said in the window; with --autoplay nobody is there to read it, so we end.</summary>
+        private void CannotStart(string log, (string, string) line)
+        {
+            Log.Line($"launcher: the game cannot start: {log}", true);
+            if (_rig) { Exit(1); return; }
+            _gameLine = line;
+            Redraw();
         }
 
         /// <summary>The artifact zip drops exec bits; a loose Linux build may have lost the game's. Inside an AppImage it is read-only and pack.sh set it.</summary>
@@ -396,12 +481,18 @@ namespace SpaceAdventure.Launch
             }
         }
 
-        public enum After { ShowWindow, RestartIntoUpdate, ApplyAndExit, Exit }
+        public enum After { ShowWindow, ShowStopped, RestartIntoUpdate, ApplyAndExit, Exit }
 
-        /// <summary>What the game's exit code means, given whether an update is downloaded.</summary>
-        public static After AfterGame(int code, bool updateReady) => code == HandBack
-            ? updateReady ? After.RestartIntoUpdate : After.ShowWindow
-            : updateReady ? After.ApplyAndExit : After.Exit;
+        /// <summary>
+        /// What the game's exit code means, given whether an update is
+        /// downloaded and whether this is an --autoplay rig run. A crash (not
+        /// 0, not 64) is the hand-back with a line saying so; a rig run has
+        /// nobody at the window, so it ends instead, as a quit does.
+        /// </summary>
+        public static After AfterGame(int code, bool updateReady, bool rig) =>
+            code == HandBack ? updateReady ? After.RestartIntoUpdate : After.ShowWindow
+            : code == 0 || rig ? updateReady ? After.ApplyAndExit : After.Exit
+            : updateReady ? After.RestartIntoUpdate : After.ShowStopped;
 
         private async Task WaitForGame(Process game)
         {
@@ -409,11 +500,14 @@ namespace SpaceAdventure.Launch
             int code = game.ExitCode;
             game.Dispose();
             _game = null;
-            After next = AfterGame(code, _ready != null);
-            Log.Line($"launcher: game exited {code}: {next}");
+            After next = AfterGame(code, _ready != null, _rig);
+            Log.Line($"launcher: game exited {code}: {next}", code != 0 && code != HandBack);
+            if (code != 0 && code != HandBack) Log.Line($"launcher: the game stopped unexpectedly, its log: {GameLog()}", true);
             switch (next)
             {
                 case After.ShowWindow:
+                case After.ShowStopped:
+                    _gameLine = next == After.ShowStopped ? StoppedLine(code) : null;
                     LoadLogin();
                     _nextStats = DateTime.MinValue;
                     Redraw();
@@ -431,10 +525,10 @@ namespace SpaceAdventure.Launch
                     // The player chose to quit; the next launch is the new build.
                     try { _mgr.WaitExitThenApplyUpdates(_ready.TargetFullRelease, silent: true, restart: false); }
                     catch (Exception e) { Log.Line($"update: apply on exit failed ({e.Message})"); }
-                    Exit(0);
+                    Exit(code); // 0, or a rig run's crashed game's code passed on
                     break;
                 default:
-                    Exit(0);
+                    Exit(code); // 0, or a rig run's crashed game's code passed on
                     break;
             }
         }
