@@ -4079,3 +4079,55 @@ flag stands in for the rest. What the inputs can tell apart:
 4. Once ticked, does a line stay ticked after selling, undressing or leaving a party?
 
 No failing test was left in the suite: each would assert an answer to one of these.
+
+## Partial machine transfers survive a restart · #162
+
+Base `532118a`. `stepMachineLocked` (`server/internal/server/machines.go`) named the linked container
+after a pull or push, but its own row only when the job or stall reason changed. A job already
+stalled on `missing_materials` that pulled one of two ore wrote the emptied container and not the
+machine. Now any move marks both rows. No wire, schema, XP or balance change.
+
+**Before the fix**, new tests on the unmodified `machines.go`
+(from `server/`: `go test -count=1 -v -run 'TestMachine' ./internal/server/`), exit FAIL:
+
+```
+TestMachinePartialPullFromChestSurvivesRestart
+  tick returned rows [s_chest], want s_chest and s_smelter
+  after the restart: machine in [], container []; want the one grade-5 ore in the machine only
+TestMachinePartialPullFromHoldSurvivesRestart
+  tick returned rows [cargo:tok-kade:vehicle.rover], want cargo:tok-kade:vehicle.rover and s_smelter
+  after the restart: machine in [], container []; want the one grade-5 ore in the machine only
+TestMachinePartialPushNamesBothRows
+  changed rows [c_out], want the chest and the machine
+```
+
+`TestMachineIdleTickWritesNothing` passed before and after: it guards against extra writes, it does not
+show the bug.
+
+**What the tests prove.** Chest and owned-rover hold, each on SQLite: queue and link through
+`machineRequest`, one grade-5 ore, one `stepMachinesLocked`, only its returned keys persisted. After
+each of two reloads the ore is in the machine once, at grade 5, and the container is empty. A grade-3
+ore then makes exactly one grade-4 ingot (the floor of the mean, so both grades counted), nothing left
+over, also after a reload.
+
+**After the fix**, from `server/`:
+
+| Command | Result |
+|---|---|
+| `go test -count=1 -v -run 'TestMachine' ./internal/server/` | 8 PASS, 0 FAIL |
+| `go test -count=5 -run 'TestMachinePartial\|TestMachineIdle' ./internal/server/` | ok |
+| `gofmt -l .` | lists nothing |
+| `go build ./...`, `go vet ./...` | exit 0 |
+| `go test -count=1 ./...` | exit 0, 9 packages ok |
+| `go test -count=1 -json ./...` (counted) | 430 tests and 48 subtests PASS, 0 FAIL, 11 skipped (all Postgres) |
+
+**Not verified, needed before merge.** `AGENTS.md` requires a server change to be proven on kind
+(`make up`, then the harness against it). That was not run, nor were `make harness`, `make test-pg` or
+any client test.
+
+**Limits.**
+
+- The push case is synthetic: with today's recipes a push that moves anything frees a slot, so the job
+  leaves `output_full`. The gap was real in the code but not reachable in play.
+- The two rows are still separate writes, container and machine, not one transaction. A crash or a
+  failed write between them can still lose the move. That is older than this fix and unchanged by it.

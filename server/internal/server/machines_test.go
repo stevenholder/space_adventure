@@ -276,3 +276,263 @@ func TestMachineCmd(t *testing.T) {
 		t.Fatalf("pick up a busy machine: %s", r)
 	}
 }
+
+// bootMachineWorld is a fresh server on st with no tick loop running, so the
+// only machine steps are the ones the test takes.
+func bootMachineWorld(t *testing.T, st *store.Store) *Server {
+	t.Helper()
+	s, err := New(terrain.Generate(1337), 1337)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetStore(st); err != nil {
+		t.Fatal(err)
+	}
+	s.SetTimeScale(0.001) // a 3 s smelt is 3 ms
+	return s
+}
+
+// structureByKey is the world entity of structure row key.
+func structureByKey(t *testing.T, s *Server, key string) *sim.Ent {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range s.world.Ents {
+		if st := structureOf(e); st != nil && st.Key == key {
+			return e
+		}
+	}
+	t.Fatalf("structure %s is not in the world", key)
+	return nil
+}
+
+// backgroundTick is Server.step's machine part: the step under s.mu, then
+// exactly the keys it returned written.
+func backgroundTick(s *Server) []string {
+	s.mu.Lock()
+	keys := s.stepMachinesLocked()
+	s.mu.Unlock()
+	s.persistKeys(keys)
+	return keys
+}
+
+// partialPullRestart is issue #162: a smelter stalled on missing_materials
+// pulls ONE of the two ore a unit needs from its linked container on the
+// background tick. Both rows must hold the move after a restart, and a second
+// ore must finish exactly one ingot. container finds (or, for a vehicle,
+// parks) the container in a freshly booted world.
+func partialPullRestart(t *testing.T, st *store.Store, owner, containerKey string, container func(s *Server) *sim.Ent) {
+	t.Helper()
+	const ore, ingot = "mat.ore.iron", "mat.ingot.iron"
+	var s *Server
+	var smelter, box *sim.Ent
+	boot := func() {
+		t.Helper()
+		s = bootMachineWorld(t, st)
+		smelter, box = structureByKey(t, s, "s_smelter"), container(s)
+	}
+	state := func() (machineState, []store.Stack) {
+		t.Helper()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		m := s.machineOf(smelter)
+		_, stacks, ok := s.linkedLocked(smelter, m.LinkIn)
+		if !ok {
+			t.Fatalf("link %q does not resolve", m.LinkIn)
+		}
+		return *m, append([]store.Stack{}, *stacks...)
+	}
+	putOre := func(grade int) {
+		t.Helper()
+		if _, err := s.chestMove(box.ID, "", func(chest *store.Player) error {
+			return sim.AddStack(chest, store.Stack{Item: ore, Qty: 1, Grade: grade}, s.reg)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	onePulled := func(when string) {
+		t.Helper()
+		m, stacks := state()
+		if len(m.In) != 1 || m.In[0].Item != ore || m.In[0].Qty != 1 || m.In[0].Grade != 5 || len(stacks) != 0 {
+			t.Fatalf("%s: machine in %+v, container %+v; want the one grade-5 ore in the machine only", when, m.In, stacks)
+		}
+		if m.Stalled != sim.ReasonMissingMaterials || m.StartMs != 0 || len(m.Held) != 0 || len(m.Out) != 0 || len(m.Jobs) != 1 || m.Jobs[0].Done != 0 {
+			t.Fatalf("%s: machine %+v, want the job still stalled", when, m)
+		}
+	}
+
+	// Link and queue as the owner does (reach and ownership checked); the
+	// container is empty, so the job stalls.
+	boot()
+	p := &store.Player{Token: owner, Name: "Kade"}
+	c := &client{ident: &identity{token: owner}}
+	for _, req := range []machineReq{
+		{Action: "link", Side: "in", Target: box.ID},
+		{Action: "queue", Recipe: "recipe.mat.ingot.iron", Qty: 1},
+	} {
+		if _, err := s.machineRequest(c, p, smelter.ID, req); err != nil {
+			t.Fatalf("%s: %v", req.Action, err)
+		}
+	}
+	if m, stacks := state(); m.LinkIn != containerKey || m.Stalled != sim.ReasonMissingMaterials || len(m.In) != 0 || len(stacks) != 0 {
+		t.Fatalf("setup: machine %+v container %+v, want an empty linked stall", m, stacks)
+	}
+
+	// One ore, one background tick: the stall reason does not change.
+	putOre(5)
+	keys := backgroundTick(s)
+	onePulled("after the tick")
+	if len(keys) != 2 || !containsKey(keys, containerKey) || !containsKey(keys, "s_smelter") {
+		t.Errorf("tick returned rows %v, want %s and s_smelter", keys, containerKey)
+	}
+	boot()
+	onePulled("after the restart")
+	boot()
+	onePulled("after a second restart")
+
+	// The second ore completes the unit: grade floor((5+3)/2) = 4 needs both.
+	putOre(3)
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(2 * time.Millisecond) {
+		backgroundTick(s)
+		if m, _ := state(); len(m.Jobs) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			m, stacks := state()
+			t.Fatalf("the job never finished: %+v container %+v", m, stacks)
+		}
+	}
+	oneIngot := func(when string) {
+		t.Helper()
+		m, stacks := state()
+		if len(m.Out) != 1 || m.Out[0].Item != ingot || m.Out[0].Qty != 1 || m.Out[0].Grade != 4 ||
+			len(m.In) != 0 || len(m.Held) != 0 || len(m.Jobs) != 0 || len(stacks) != 0 {
+			t.Fatalf("%s: machine %+v container %+v; want one grade-4 ingot and nothing else", when, m, stacks)
+		}
+	}
+	oneIngot("finished")
+	boot()
+	oneIngot("finished, after a restart")
+	if keys := backgroundTick(s); len(keys) != 0 {
+		t.Errorf("a tick on the finished machine wrote %v", keys)
+	}
+	oneIngot("finished, after another tick")
+}
+
+// putSmelterRow stores an empty smelter of owner's and returns its position.
+func putSmelterRow(t *testing.T, st *store.Store, owner string) sim.Vec {
+	t.Helper()
+	w, err := New(terrain.Generate(1337), 1337)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pos := ground(w, sim.Vec{0, 1, 0})
+	if err := st.PutStructure(context.Background(), &store.Structure{ID: "s_smelter", Owner: owner, OwnerName: "Kade",
+		Item: "structure.smelter", Pos: pos, PlacedMs: 1}); err != nil {
+		t.Fatal(err)
+	}
+	return pos
+}
+
+// besideMachine is a spot 3 m from pos, inside machineLinkReach.
+func besideMachine(s *Server, pos sim.Vec) sim.Vec {
+	ref, _ := yawBasis(terrain.Normalize(pos))
+	return ground(s, pos.Add(ref.Scale(3)))
+}
+
+// Issue #162: a partial pull from a linked chest survives a restart.
+func TestMachinePartialPullFromChestSurvivesRestart(t *testing.T) {
+	st := openTestStore(t)
+	kade, _, _ := structureRows(t, st)
+	pos := putSmelterRow(t, st, kade)
+	w := bootMachineWorld(t, st)
+	if err := st.PutStructure(context.Background(), &store.Structure{ID: "s_chest", Owner: kade, OwnerName: "Kade",
+		Item: "structure.chest", Pos: besideMachine(w, pos), PlacedMs: 1}); err != nil {
+		t.Fatal(err)
+	}
+	partialPullRestart(t, st, kade, "s_chest", func(s *Server) *sim.Ent { return structureByKey(t, s, "s_chest") })
+}
+
+// Issue #162: the same through the owner's rover hold. The hold's row is
+// stored, the rover is not: each boot spawns it as a join does, then parks it
+// by the smelter.
+func TestMachinePartialPullFromHoldSurvivesRestart(t *testing.T) {
+	st := openTestStore(t)
+	kade, _, _ := structureRows(t, st)
+	pos := putSmelterRow(t, st, kade)
+	partialPullRestart(t, st, kade, cargoKey(kade, "vehicle.rover"), func(s *Server) *sim.Ent {
+		s.ensureVehicle(kade, "vehicle.rover")
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, e := range s.world.Ents {
+			if owner, ok := ownedVehicle(e); ok && owner == kade {
+				e.Pos = besideMachine(s, pos)
+				return e
+			}
+		}
+		t.Fatal("no rover")
+		return nil
+	})
+}
+
+// Issue #162, the push side: a push that moves goods while the job stays
+// output_full must name the machine's row too. Synthetic: only a second
+// vehicle is refused with slots free, and no machine serves a vehicle recipe
+// today.
+func TestMachinePartialPushNamesBothRows(t *testing.T) {
+	s, err := New(terrain.Generate(1337), 1337)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := ground(s, sim.Vec{0, 1, 0})
+	rover := func(uid int64) store.Stack { return store.Stack{Item: "vehicle.rover", Qty: 1, UID: uid} }
+	job := machineJob{Recipe: "recipe.vehicle.rover", Qty: 1, Level: 1, Maker: "Kade", UnitMs: 1000}
+	m := &machineState{Jobs: []machineJob{job}, StartMs: 1, Stalled: "output_full", LinkOut: "c_out",
+		Out: []store.Stack{rover(1), {Item: "mat.ingot.iron", Qty: 1, Grade: 3}}}
+	e := addMachine(s, "structure.assembler", base, "tok-kade", m)
+	out := addChest(s, "c_out", besideMachine(s, base), "tok-kade", rover(2))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	keys := s.stepMachineLocked(e, m, 10_000)
+	if got := structureOf(out).Stacks; len(got) != 2 || len(m.Out) != 1 || m.Stalled != "output_full" || len(m.Jobs) != 1 {
+		t.Fatalf("setup: chest %+v machine %+v, want the ingot pushed and the job still output_full", got, m)
+	}
+	if len(keys) != 2 || !containsKey(keys, "c_out") || !containsKey(keys, "m_structure.assembler") {
+		t.Fatalf("changed rows %v, want the chest and the machine", keys)
+	}
+	if keys := s.stepMachineLocked(e, m, 11_000); len(keys) != 0 {
+		t.Fatalf("an unchanged output_full tick wrote %v", keys)
+	}
+}
+
+// Issue #162: a stalled machine writes nothing while nothing moves, before
+// and after a partial pull.
+func TestMachineIdleTickWritesNothing(t *testing.T) {
+	s, err := New(terrain.Generate(1337), 1337)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := ground(s, sim.Vec{0, 1, 0})
+	m := &machineState{Jobs: []machineJob{ingotJob(1, 1000)}, LinkIn: "c_in"}
+	addMachine(s, "structure.smelter", base, "tok-kade", m)
+	in := addChest(s, "c_in", besideMachine(s, base), "tok-kade")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if keys := s.stepMachinesLocked(); len(keys) != 1 || keys[0] != "m_structure.smelter" {
+		t.Fatalf("the stall itself changed rows %v, want the machine", keys)
+	}
+	for range 3 {
+		if keys := s.stepMachinesLocked(); len(keys) != 0 {
+			t.Fatalf("an idle stalled tick wrote %v", keys)
+		}
+	}
+	structureOf(in).Stacks = []store.Stack{{Item: "mat.ore.iron", Qty: 1, Grade: 5}}
+	if keys := s.stepMachinesLocked(); !containsKey(keys, "c_in") {
+		t.Fatalf("the ore was not pulled: rows %v", keys)
+	}
+	for range 3 {
+		if keys := s.stepMachinesLocked(); len(keys) != 0 {
+			t.Fatalf("an idle tick after the partial pull wrote %v", keys)
+		}
+	}
+}

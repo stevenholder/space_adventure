@@ -398,6 +398,14 @@ func (s *Server) stepMachineLocked(e *sim.Ent, m *machineState, now int64) []str
 			keys = append(keys, k)
 		}
 	}
+	// moved marks both ends of a haul: the container k and the machine, even
+	// when the stall reason stays the same (issue #162).
+	moved := func(k string) {
+		if k != "" {
+			touch(k)
+			changed = true
+		}
+	}
 	reg := withSlots(s.reg, machineSlots)
 	var chain int64 // the last landed unit's end, where the next one starts
 	for range machineCatchUpMax {
@@ -416,7 +424,7 @@ func (s *Server) stepMachineLocked(e *sim.Ent, m *machineState, now int64) []str
 		}
 		pick := sim.ParsePick(j.Pick, 0)
 		if m.StartMs == 0 {
-			touch(s.machinePullLocked(e, m, r, pick, reg))
+			moved(s.machinePullLocked(e, m, r, pick, reg))
 			box := store.Player{Inventory: m.In}
 			taken, err := sim.TakeUnitPick(&box, r, pick)
 			if err != nil {
@@ -442,7 +450,7 @@ func (s *Server) stepMachineLocked(e *sim.Ent, m *machineState, now int64) []str
 		grade := sim.OutputGrade(s.reg, m.Held)
 		quality := sim.GradedQuality(j.Level, sim.MeanGrade(s.reg, m.Held))
 		if _, err := sim.LandUnitGraded(&box, r, 0, reg, j.Maker, quality, grade); err != nil {
-			touch(s.machinePushLocked(e, m))
+			moved(s.machinePushLocked(e, m))
 			box = store.Player{Inventory: m.Out}
 			if _, err := sim.LandUnitGraded(&box, r, 0, reg, j.Maker, quality, grade); err != nil {
 				if m.Stalled != "output_full" {
@@ -467,7 +475,7 @@ func (s *Server) stepMachineLocked(e *sim.Ent, m *machineState, now int64) []str
 			m.Jobs = m.Jobs[1:]
 		}
 		changed = true
-		touch(s.machinePushLocked(e, m))
+		moved(s.machinePushLocked(e, m))
 	}
 	if changed {
 		touch(st.Key)
