@@ -89,23 +89,51 @@ read_state() {
 # controller has observed the latest spec (status.observedGeneration >=
 # metadata.generation) -- the revision annotation is written by the
 # controller a moment AFTER an apply bumps the generation, so reading it
-# earlier would record the previous revision. Bounded: SETTLE_TRIES x
-# SETTLE_SLEEP.
-SETTLE_TRIES=${SETTLE_TRIES:-30}
+# earlier would record the previous revision. That is not enough for a
+# `Recreate` deployment (#257): its controller observes the new spec at once
+# but makes the new revision only when the old pod has gone, which takes the
+# players' warning and the last saves. So the ReplicaSet of the revision must
+# also carry the deployment's pod template. Bounded: SETTLE_TRIES x
+# SETTLE_SLEEP, which must cover terminationGracePeriodSeconds (60).
+SETTLE_TRIES=${SETTLE_TRIES:-90}
 SETTLE_SLEEP=${SETTLE_SLEEP:-1}
 read_settled_state() {
-  local d=$1 out rev gen obs img i
+  local d=$1 out rev gen obs img i dir
+  dir=$(mktemp -d)
   for ((i = 1; i <= SETTLE_TRIES; i++)); do
     if out=$(k get "deploy/$d" -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}{"\t"}{.metadata.generation}{"\t"}{.status.observedGeneration}{"\t"}{.spec.template.spec.containers[*].image}' 2>/dev/null); then
       IFS=$'\t' read -r rev gen obs img <<<"$out"
-      if [[ $rev =~ ^[0-9]+$ && $gen =~ ^[0-9]+$ && $obs =~ ^[0-9]+$ ]] && [ "$obs" -ge "$gen" ] && [ -n "$img" ]; then
+      if [[ $rev =~ ^[0-9]+$ && $gen =~ ^[0-9]+$ && $obs =~ ^[0-9]+$ ]] && [ "$obs" -ge "$gen" ] && [ -n "$img" ] &&
+         k get "deploy/$d" -o json >"$dir/deploy.json" 2>/dev/null && k get rs -o json >"$dir/rs.json" 2>/dev/null &&
+         revision_is_current "$dir/deploy.json" "$dir/rs.json" "$rev" "$gen"; then
+        rm -rf "$dir"
         printf '%s\t%s\t%s\n' "$rev" "$gen" "$img"
         return 0
       fi
     fi
     [ "$i" -lt "$SETTLE_TRIES" ] && sleep "$SETTLE_SLEEP"
   done
+  rm -rf "$dir"
   return 1
+}
+
+# revision_is_current <deployment-json> <replicasets-json> <revision>
+# <generation>: the deployment is still at that generation, and its own
+# ReplicaSet of that revision has exactly its pod template.
+revision_is_current() {
+  python3 - "$@" <<'PY'
+import json, sys
+dep, rsl = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+def template(o):
+    t = o["spec"]["template"]
+    (t.get("metadata") or {}).get("labels", {}).pop("pod-template-hash", None)
+    return t
+ok = str(dep["metadata"]["generation"]) == sys.argv[4] and any(
+    template(r) == template(dep) for r in rsl.get("items", [])
+    if any(o.get("uid") == dep["metadata"]["uid"] for o in r["metadata"].get("ownerReferences") or [])
+    and (r["metadata"].get("annotations") or {}).get("deployment.kubernetes.io/revision") == sys.argv[3])
+sys.exit(0 if ok else 1)
+PY
 }
 
 # read_object <deployment> <json-file> -> "revision<TAB>generation<TAB>

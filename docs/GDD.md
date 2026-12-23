@@ -1936,6 +1936,16 @@ are no guests.
   shows the same as anyone's. Rigs: `-uiChat` shows the log with three
   fake lines and the input open for a shot.
 
+### Restarts (#257)
+
+A server that is told to stop warns the players first. With
+`SA_SHUTDOWN_NOTICE` set (30 s in production) everyone sees "Restarting in 30
+seconds. Your progress will be saved and you will reconnect." in the chat and
+as a banner, again at 20 and at 10. The world runs on meanwhile and people can
+still join. Then every session is saved and closed with `1001`, and the client
+shows "THE SERVER IS RESTARTING" until it is back in. With nobody online the
+server stops at once.
+
 ### Skin and suit colours (Phase 21)
 
 Four bodies, two per model, read samey across a camp: same skin, same

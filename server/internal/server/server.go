@@ -569,8 +569,33 @@ func (s *Server) Run(ctx context.Context) {
 	}
 }
 
+// restartStep is how often WarnRestart repeats itself: a client shows a chat
+// line for 10 s.
+const restartStep = 10 * time.Second
+
+// WarnRestart tells everyone in the world that the server goes down after
+// notice, counts down to it, and returns when it is time to call CloseAll
+// (GDD "Restarts"). The world keeps running meanwhile. It returns at once
+// when nobody is left to warn. The warning is a chat line from entity 0,
+// which no player can have, so a client that predates it shows it too.
+func (s *Server) WarnRestart(notice time.Duration) {
+	for left := notice; left > 0 && s.OnlineCount() > 0; {
+		text := fmt.Sprintf("Restarting in %d seconds. Your progress will be saved and you will reconnect.", int(math.Ceil(left.Seconds())))
+		s.mu.Lock()
+		s.broadcast(chatFrame(0, "SERVER", text))
+		s.mu.Unlock()
+		// In steps, so the wait ends soon after the last player leaves.
+		for next := left - min(left, restartStep); left > next && s.OnlineCount() > 0; {
+			nap := min(left-next, 250*time.Millisecond)
+			time.Sleep(nap)
+			left -= nap
+		}
+	}
+}
+
 // CloseAll shuts the world down: stops admitting work, closes every
-// connection, and broadcasts nothing (the server is going away).
+// connection (1001, going away) and returns once every session is saved. All
+// at once, so a slow store costs one save's timeout, not one a player.
 func (s *Server) CloseAll() {
 	s.mu.Lock()
 	s.closing = true
@@ -585,9 +610,14 @@ func (s *Server) CloseAll() {
 		}
 	}
 	s.mu.Unlock()
+	var wg sync.WaitGroup
 	for _, c := range cs {
-		c.teardown()
+		wg.Go(func() {
+			c.closeCode(websocket.CloseGoingAway)
+			c.teardown()
+		})
 	}
+	wg.Wait()
 	s.leaving.Wait() // leaves that began before closing: their saves land first
 	// Pick-ups the background had not settled yet (issue #163).
 	s.mu.Lock()
