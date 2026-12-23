@@ -1033,17 +1033,24 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		c.fail() // already joined or server shutting down
 		return
 	}
-	if owned {
+	// One seat per token (#210, #217): an account character or a guest's
+	// token, whoever holds it first keeps it; the second hello is closed
+	// 4001 (#216). An empty token is an anonymous ephemeral session and
+	// names nobody to collide with.
+	if token != "" {
 		if s.seats == nil {
 			s.seats = make(map[string]*client)
 		}
 		if s.seats[token] != nil {
 			s.mu.Unlock()
-			c.refuse()
+			log.Printf("join: refused, already playing (guest=%v)", !owned) // no token: it is the credential
+			c.refuseSeated()
 			return
 		}
 		s.seats[token] = c
 		c.seatToken = token
+	}
+	if owned {
 		s.mu.Unlock()
 		if s.routeTraining(ctx, c, row) {
 			return

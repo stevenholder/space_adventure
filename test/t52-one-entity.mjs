@@ -5,16 +5,17 @@
  *
  * Two connections presenting one character token. The rule on main since
  * #190, kept by the owner on 2026-12-23: the FIRST connection keeps the
- * seat and a second hello for a seated character is refused — closed 1008
- * (policy violation) before any frame, no hello_ack, no entity. Before #190
+ * seat and a second hello for a seated character is refused — closed 4001
+ * (already playing, #216; 1008 before it) before any frame, no hello_ack,
+ * no entity. The rule covers every token, a guest's too (#217). Before #190
  * the server seated both (two entities; the last save wins, so a dropped
  * stack came back: duplication). The cost of the rule, measured here, not
  * hidden: a dead socket holds the seat until the server's 10 s silence
  * rule (server.go silentTimeout) drops it.
  *
  * Self-contained like t47: builds (or takes SA_SERVER_BIN) and runs the
- * server on a throwaway SQLite db, accounts only (no SA_GUESTS — a guest
- * token owns no account character and is outside the rule);
+ * server on a throwaway SQLite db, accounts only (no SA_GUESTS) for steps
+ * 1–6, then once more with SA_GUESTS=1 for step 7;
  * T52_DATABASE_URL runs it on Postgres instead (an empty database).
  * Every character starts with ammo.cell=60 (SA_START), and X (the
  * character under test) and O (an observer, another account) are the only
@@ -24,7 +25,7 @@
  *
  * Steps (one PASS/FAIL line each, exit 1 at the FIRST fail):
  *  1 build, start, register X and O; O joins and watches.
- *  2 refusal: A (X) drops 5 cells; B (X) hellos → B closed 1008, never
+ *  2 refusal: A (X) drops 5 cells; B (X) hellos → B closed 4001, never
  *    seated; O sees ONE X (A's id); A keeps its snapshots and can act;
  *    A's bag 55; the dropped stack on the ground once; 120 cells.
  *  3 races ×5: A drops 1 cell as a newcomer hellos in the same instant →
@@ -38,10 +39,14 @@
  *    database; X's bag comes back as left. Ground loot is in memory only,
  *    so after the restart the world is the two bags: 120 minus what lay
  *    on the ground.
+ *  7 a guest token (#217): restart with SA_GUESTS=1; guest token T joins;
+ *    a second hello with T is closed 4001 before any frame, O sees ONE
+ *    T; two hellos with NO token are both seated (anonymous, nobody to
+ *    collide with); T's holder closes and T is seated again at once.
  *
  * Run (from the repo root):  node test/t52-one-entity.mjs
  *   SA_SERVER_BIN=<path> skips the build; T52_PORT (default 18152) the port.
- * Budget: about 40 s.
+ * Budget: about 45 s.
  */
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -52,7 +57,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.T52_PORT ?? 18152)
 if (PORT === 18080) { console.log('FAIL T52_PORT=18080 is the kind cluster\'s'); process.exit(2) }
-const CLOSE_REFUSED = 1008 // policy violation: server client.go refuse()
+const CLOSE_SEATED = 4001 // already playing: protocol.CloseAlreadyPlaying, client.go refuseSeated()
 const SILENT_S = 10 // server.go silentTimeout
 const TYPE_PLAYER = 1, TYPE_LOOT = 6
 const AMMO = 'ammo.cell', START_AMMO = 60
@@ -184,8 +189,8 @@ function client (who, tag) {
   return c
 }
 const xs = (o, name) => [...o.players].filter(([, n]) => n === name).map(([id]) => id)
-// a refused newcomer: closed 1008 and never acked (no 0x0002, no entity)
-const refused = (n) => n.closes[0] === CLOSE_REFUSED && !n.ackAt && !n.frames.includes(0x0002)
+// a refused newcomer: closed 4001 and never acked (no 0x0002, no entity)
+const refused = (n) => n.closes[0] === CLOSE_SEATED && !n.ackAt && !n.frames.includes(0x0002)
 const seen = (n) => `closes ${J(n.closes)} frames ${J(n.frames.slice(0, 6))}`
 
 // ================================================================== run
@@ -223,7 +228,7 @@ try {
   const aId = A.id
   const B = client(X, 'B')
   const bJoined = await B.joined()
-  check('B (X, second connection) is closed 1008 before any frame, never seated', bJoined === 'closed' && refused(B) && B.frames.length === 0, seen(B))
+  check('B (X, second connection) is closed 4001 before any frame, never seated', bJoined === 'closed' && refused(B) && B.frames.length === 0, seen(B))
   await sleep(1000)
   check('O sees ONE X, still A\'s entity', J(xs(O, X.name)) === J([aId]) && A.id === aId, `X entities ${J(xs(O, X.name))}, A is ${aId}`)
   const aSnaps = A.snaps
@@ -242,7 +247,7 @@ try {
     const nJoined = await n.joined()
     const r = await wait(() => A.results.find((x) => x.seq === seq && x.op === OP_DROP), 3000)
     for (const id of r?.body?.drops ?? []) lootQty.set(id, 1)
-    check(`race ${i}: the newcomer refused 1008, A's drop answered, ONE X (A)`,
+    check(`race ${i}: the newcomer refused 4001, A's drop answered, ONE X (A)`,
       nJoined === 'closed' && refused(n) && r?.status === 0 && A.closes.length === 0 && J(xs(O, X.name)) === J([aId]),
       `${seen(n)}; drop ${r ? 'status ' + r.status : 'unanswered'}; X ${J(xs(O, X.name))}`)
     await conserved(A, `race ${i}`)
@@ -254,7 +259,7 @@ try {
   const lastHeard = A.sentAt // the server's read deadline runs from A's last frame
   await sleep(300)
   const D0 = client(X, 'D0')
-  check('while the silent A holds the seat, a join is refused 1008', (await D0.joined()) === 'closed' && refused(D0), seen(D0))
+  check('while the silent A holds the seat, a join is refused 4001', (await D0.joined()) === 'closed' && refused(D0), seen(D0))
   let D = null, tries = 1
   while (Date.now() - lastHeard < (SILENT_S + 8) * 1000) {
     const d = client(X, `D${tries++}`)
@@ -299,6 +304,30 @@ try {
   const groundNow = [...O2.loot.values()].filter((d) => d === AMMO).length
   check('after the restart: no ground loot (in memory only); X + O = 120 - what lay on the ground', groundNow === 0 && gBag + o2Bag === 2 * START_AMMO - ground,
     `X ${gBag} + O ${o2Bag} = ${gBag + o2Bag}; ${ground} were on the ground; loot now ${groundNow}`)
+
+  // ---- 7 a guest token is seated once too (#217)
+  G.stop(); O2.stop()
+  await sleep(800)
+  await stopServer(server)
+  server = await startServer(bin, { ...env, SA_GUESTS: '1' }, 'server 3 (SA_GUESTS=1)')
+  const T = { name: `t52g-${nonce}`, token: `t52-guest-${nonce}` }
+  // One after the other: two hellos in the same instant can miss each
+  // other's spawn (join collects the others and publishes itself in two
+  // separate locks) -- a separate bug, not this test's.
+  const O3 = client(Ochar, 'O3')
+  const o3Joined = await O3.joined()
+  const TA = client(T, 'TA')
+  check('guests on: O and the guest token T join', o3Joined === true && (await TA.joined()) === true, `T entity ${TA.id}`)
+  const TB = client(T, 'TB')
+  check('TB (T, second connection) is closed 4001 before any frame, never seated', (await TB.joined()) === 'closed' && refused(TB) && TB.frames.length === 0, seen(TB))
+  await sleep(1000)
+  check('O sees ONE T, still TA\'s entity; TA still live', J(xs(O3, T.name)) === J([TA.id]) && TA.closes.length === 0, `T entities ${J(xs(O3, T.name))}, TA is ${TA.id}`)
+  const N1 = client({ name: `t52n-${nonce}`, token: '' }, 'N1'), N2 = client({ name: `t52n-${nonce}`, token: '' }, 'N2')
+  check('two hellos with no token are both seated (anonymous, never seated by token)', (await N1.joined()) === true && (await N2.joined()) === true && N1.id !== N2.id, `${N1.id} ${N2.id}`)
+  TA.stop()
+  await wait(() => TA.closes.length, 3000)
+  const TC = client(T, 'TC')
+  check('after TA closes normally, T is seated again at once', (await TC.joined(3000)) === true, `${TC.ackAt - TC.helloAt} ms after hello; ${seen(TC)}`)
 } catch (e) {
   exitCode = 1
   if (!(e instanceof Fail)) console.log(`FAIL harness error: ${e?.stack ?? e}`)

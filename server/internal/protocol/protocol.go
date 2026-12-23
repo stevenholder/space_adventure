@@ -181,6 +181,13 @@ const VersionPhase2 uint16 = 2
 // event data may carry a NUL and a skin. The version hello must carry.
 const VersionPhase29 uint16 = 3
 
+// CloseAlreadyPlaying is the WebSocket close code (an application code,
+// 4000-4999) for a hello whose token is already seated on another
+// connection (#216): the first connection keeps the seat. Distinct from 1008,
+// which still means "this token may not play here" (no such character, a
+// deleted one, a kick). PROTOCOL.md "Close codes".
+const CloseAlreadyPlaying = 4001
+
 // MaxMessageSize is the maximum WebSocket message size in bytes (64 KiB).
 const MaxMessageSize = 64 << 10
 

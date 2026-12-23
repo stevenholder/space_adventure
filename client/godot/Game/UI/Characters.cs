@@ -40,6 +40,17 @@ namespace SpaceAdventure.Game.UI
         public int Selected { get; private set; } = -1;
         /// <summary>The Failed line, or the create form's server reason; "" otherwise.</summary>
         public string Reason { get; private set; } = "";
+        /// <summary>
+        /// The list's line about the last PLAY (#216: <see cref="AlreadyPlaying"/>),
+        /// "" for none. Set before the rows load and kept by <see cref="Loaded"/>;
+        /// the next PLAY opens a fresh model, so it lasts until then.
+        /// </summary>
+        public string Notice { get; set; } = "";
+        /// <summary>The token <see cref="Loaded"/> selects if it is listed (the row the Notice is about), null for row 0.</summary>
+        public string SelectToken { get; set; }
+
+        /// <summary>#216: PLAY was closed 4001 -- the character is still in the world on another connection.</summary>
+        public const string AlreadyPlaying = "THIS CHARACTER IS ALREADY PLAYING · try again in a few seconds";
 
         // The create form.
         public string Name { get; private set; } = "";
@@ -68,7 +79,7 @@ namespace SpaceAdventure.Game.UI
                 NewCharacter();
                 return;
             }
-            Selected = 0;
+            Selected = Math.Max(0, IndexOf(SelectToken));
             Now = State.List;
         }
 
@@ -405,7 +416,7 @@ namespace SpaceAdventure.Game.UI
         private readonly Button _new, _edit, _play, _signOut;
         private readonly LineEdit _name;
         private readonly Button _male, _female, _colonist, _vanguard, _createBtn, _deleteBtn;
-        private readonly Label _createReason, _failReason, _hair, _confirmLine, _skin, _suit;
+        private readonly Label _createReason, _failReason, _listNotice, _hair, _confirmLine, _skin, _suit;
         private readonly ColorRect _skinSwatch, _suitSwatch;
         private readonly Control _bodyRows, _formButtons, _confirm;
         private readonly Action _onCreate, _onSave;
@@ -493,6 +504,10 @@ namespace SpaceAdventure.Game.UI
             _edit.CustomMinimumSize = new Vector2(160, 52);
             newRow.AddChild(_edit);
             list.AddChild(newRow);
+            // #216: why the last PLAY came back (already playing); empty and hidden otherwise.
+            _listNotice = Styles.Display_("", 22, Styles.Danger);
+            _listNotice.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            list.AddChild(_listNotice);
             _play = Primary("PLAY", 34, 84, onPlay);
             list.AddChild(_play);
             var outRow = Styles.Row(0);
@@ -665,6 +680,8 @@ namespace SpaceAdventure.Game.UI
                     Dis(_new, !model.CanNew);
                     Dis(_edit, !model.CanPlay);
                     Dis(_play, !model.CanPlay);
+                    Txt(_listNotice, model.Notice);
+                    Vis(_listNotice, !string.IsNullOrEmpty(model.Notice));
                     break;
                 case Characters.State.Create:
                     if (_name.Text != model.Name)

@@ -4543,3 +4543,88 @@ Not verified:
 - Guest tokens: under `SA_GUESTS=1`, a token with no account character
   never enters `s.seats` (the check is guarded by `owned`). Guests are
   therefore still outside the one-seat rule, and t52 does not cover them.
+
+## #217 — the one-seat rule covers every token (guest tokens too)
+
+Branch `fix/210-one-entity-per-character`, on top of PR #215 (t52).
+
+- Reproduction first: t52 step 7 restarts its server with `SA_GUESTS=1`,
+  joins guest token T, then a second hello with T. Against a server built
+  from origin/main `aff8798` (t52's CLOSE_SEATED set back to 1008 in a
+  /tmp copy so steps 1–6 pass there): `FAIL TB (T, second connection) is
+  closed 4001 before any frame, never seated  closes [] frames
+  [2,10,16,18,19,5]` — TB got hello_ack and a spawn: the same guest token
+  was in the world twice. `FAILED: 40 checks passed`.
+- Fix: the join path seats any non-empty token in `s.seats` (it was gated
+  on `owned`). An empty token is an anonymous session and is never seated.
+  The release in `client.reader`'s defer now deletes only its own seat
+  (`seats[token] == c`); a refused or failed join never set `seatToken`,
+  so it frees nothing. Training routing still runs for account characters
+  only. One `log.Printf("join: refused, already playing (guest=…)")`, no
+  token in the log.
+- Go: `TestJoin_OneSeatPerToken` (strict_join_test.go): an account
+  character (guests off and on), a guest row, a new guest token — each
+  seated once, the second hello closed 4001 before any frame, the first
+  keeps the seat, a rejoin after a clean close is seated; two empty-token
+  hellos both seated, zero seats. `go test -count=1 ./...` all ok
+  (`internal/server` 123 s); `gofmt -l .` empty; `go build`, `go vet` clean.
+- `make harness` in full, twice: `run-all: 42/42 PASS` both times. The
+  second run had the refusal log line in: `grep "already playing"` over
+  the 26 `*.server.log` files of the run found nothing, so no bare/std
+  harness test was refused by the rule. The self-mode tests (t44, t47–t52)
+  run their own servers, whose logs run-all does not keep; they all passed.
+  **No harness test needed a change.** `git checkout test/out` after each
+  run (and the two new `test/out/t7-*.json` files t7 writes removed).
+
+## #216 — the "already playing" refusal is close 4001 and the select says so
+
+- Wire: `protocol.CloseAlreadyPlaying = 4001` (server), `client.refuseSeated()`
+  sends it with reason `already playing`; `CloseCode.AlreadyPlaying` /
+  `CloseCode.Refused` in `client/shared/Net/Messages.cs`; t52 asserts 4001.
+  `docs/PROTOCOL.md` "Close codes" (new) lists 1002/1008/1009/4001. 1008
+  keeps its other meanings (no character, deleted, kicked, replay, idle
+  room). gorilla's `FormatCloseMessage` takes any code; proxies pass the
+  close frame as stream bytes.
+- t52 (now 44 checks): `node test/t52-one-entity.mjs` ×3 → `OK: 44 checks
+  passed in 22 s / 22 s / 23 s`; `node test/run-all.mjs t52` → `PASS t52
+  22 s OK: 44 checks passed [44 PASS / 0 FAIL lines]`. Postgres: throwaway
+  `postgres:18` container `sa216-pg` (127.0.0.1:55436, removed) with
+  `T52_DATABASE_URL` → `OK: 44 checks passed in 23 s`, dead-socket seat
+  freed 10.0 s after the last frame. Against origin/main `aff8798`: `FAIL B
+  (X, second connection) is closed 4001 before any frame, never seated
+  closes [1008] frames []`.
+- t52 flake found and fixed: one run in about 57 failed at check 42 (`O
+  sees ONE T`; `FAILED: 41 checks passed`, detail not captured). Cause, pre-existing and not this change: `Server.join` collects
+  the existing players and publishes the joiner under two separate locks,
+  so two hellos in the same instant can each miss the other's spawn. A
+  /tmp probe (40 simultaneous guest pairs on this build) showed it in 1/40
+  pairs. t52 step 7 now joins the observer first, then T; with that, 3
+  runs plus `run-all t52` passed (the long loops above ran before it).
+- .NET transport: a /tmp console probe on `NetClient` against this server
+  (`SA_GUESTS=1`): the second client got `LastCloseCode=4001`, `LastError
+  'server closed: 4001 already playing'`, state Reconnecting; when the
+  first disposed, the second's own pump landed it (`Joined`, reconnects=1).
+  Run on the host .NET 10 runtime, not inside Godot.
+- Client: a 4001 before the first snapshot of a session that came from the
+  select (and with no private station up) returns to the select, reloads
+  the rows, re-selects that character and shows `THIS CHARACTER IS ALREADY
+  PLAYING · try again in a few seconds` above PLAY; the player presses
+  PLAY again. Mid-session (a snapshot seen, or the station up) a 4001 is
+  our own dead socket: `NetClient`'s existing reconnect loop carries on and
+  lands when the seat frees; no new retry logic anywhere.
+- Eyes: `--resolution 1920x1080 -- -uiChars playing -uiShot
+  test/out/ui/p216-chars-already-playing.png -uiShotAfter 4 -quitAfter 30`:
+  Tam selected, the line in the danger red on one line between NEW
+  CHARACTER / EDIT and PLAY, nothing overlaps. `-uiChars select` shot
+  (not kept) unchanged: the hidden line takes no space.
+- `dotnet build client/godot/SpaceAdventure.csproj`: 0 warnings, 0 errors.
+  `make godot-gate godot-test godot-codec godot-conformance`: exit 0, no
+  FAIL line. `-selftest`: `OVERALL: PASS` (three new `chars:` checks).
+
+Not verified:
+
+- kind (not touched), two real game windows, Windows; the 4001 path in a
+  running Godot client was not driven end to end (the model, the view by
+  screenshot, and `NetClient` by the console probe were).
+- `make test-pg` (red on main for an unrelated reason); `npm --prefix art
+  test` not run (no art change).

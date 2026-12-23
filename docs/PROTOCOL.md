@@ -998,14 +998,37 @@ inventory list carry instance objects, and `equipped`/`worn` events may
 carry a skin — an old client would misread all three). The server rejects a `hello` carrying a different version by
 closing the connection (code 1002).
 
+## Close codes
+
+The server ends a connection with a WebSocket close frame. The codes a
+client acts on:
+
+| code | meaning | client |
+|------|---------|--------|
+| `1002` | protocol error: a malformed frame, a wrong `client_ver`, input before `hello` | a bug; the pump reconnects |
+| `1008` | policy violation: this token may not play here — it owns no account character on an accounts-only server, the character was deleted (an account delete kicks), a replay or an idle private room ended | before the first snapshot: back to the character select |
+| `1009` | a message over its direction's cap | a bug |
+| `4001` | **already playing** (#216): the token is seated on another connection. The first connection keeps the seat; this one is closed before any frame (no `hello_ack`, no entity). Reason text `already playing` (informational) | see GDD "Characters" |
+
+One seat per token, every token (#210, #217): an account character's, and
+under `SA_GUESTS=1` a guest's alike. An empty token is an anonymous session
+and is never seated. A seat is freed when its connection ends: a clean close
+at once, a dead socket by the 10 s silence rule. `4001` is an application
+code (the 4000–4999 range RFC 6455 leaves to applications): it travels
+inside the WebSocket stream, so the proxies in front of the server
+(Cloudflare → NPM → Traefik, `docs/RUNBOOK.md`) pass it untouched, and
+browsers, `ClientWebSocket` and Node's `WebSocket` all accept 3000–4999
+from a server.
+
 ## Private station session (#190)
 
 After an authenticated hello, a character with a training checkpoint
 receives hello_ack (room-local entity 1, seed 0), then station instead of
 terrain, definitions, public spawns and snapshots. An established character
 can explicitly request a disposable replay with `/ws?replay=1`. A public
-connection cannot switch to station mode mid-session. One owned character
-may occupy only one seat per host. Require a matching client when enabling
+connection cannot switch to station mode mid-session. One token may
+occupy only one seat per host; a second hello is closed `4001` ("Close
+codes"). Require a matching client when enabling
 enrollment. Existing public frames keep their current encoding.
 
 Within a room only ping/pong and station frames are allowed. Type 0x0014

@@ -416,8 +416,10 @@ namespace SpaceAdventure.Game
         private string _stageBody, _stageHair, _stageSkin, _stageSuit;
         private bool _selectUp;
         private bool _createBusy;
-        /// <summary>The session came from the select: a 1008 before the first snapshot returns there.</summary>
+        /// <summary>The session came from the select: a 1008 or 4001 before the first snapshot returns there.</summary>
         private bool _selectBorn;
+        /// <summary>The line the next loaded select shows (#216), "" for none, and the row it is about.</summary>
+        private string _selectNotice = "", _selectNoticeToken;
         private bool _gotSnapshot;
 
         /// <summary>The chosen character's body (row.Body), set at PLAY in the select.</summary>
@@ -550,7 +552,9 @@ namespace SpaceAdventure.Game
         /// <summary>GET /api/characters (RETRY, a vanished character): a fresh model in Loading, then the rows.</summary>
         private async System.Threading.Tasks.Task LoadCharacters()
         {
-            var chars = _chars = new Characters();
+            var chars = _chars = new Characters { Notice = _selectNotice, SelectToken = _selectNoticeToken };
+            _selectNotice = "";
+            _selectNoticeToken = null;
             try
             {
                 string site = SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
@@ -744,15 +748,26 @@ namespace SpaceAdventure.Game
         /// <summary>
         /// GDD: a 1008 close before the first snapshot (the character went
         /// under you) returns to the select, reloaded. The pump would retry
-        /// the dead token forever, so the client is replaced.
+        /// the dead token forever, so the client is replaced. A 4001 at join
+        /// (#216: the character is still in the world on another connection,
+        /// e.g. for up to 10 s after a crash) does the same and says so; the
+        /// player presses PLAY again, nothing retries by itself. A 4001 on a
+        /// session that was already in (a snapshot, or the private station
+        /// up) is our own dead socket still holding the seat: the pump keeps
+        /// reconnecting and lands once the server drops it.
         /// </summary>
         private bool CharacterRefused()
         {
-            if (!_selectBorn || _gotSnapshot || _net.LastCloseCode != 1008) return false;
-            GD.Print("select: the server refused the character (1008), back to the select");
+            if (!_selectBorn || _gotSnapshot) return false;
+            int code = _net.LastCloseCode;
+            bool seated = code == CloseCode.AlreadyPlaying && privateStation == null;
+            if (code != CloseCode.Refused && !seated) return false;
+            GD.Print($"select: the server refused the character ({code}), back to the select");
             _selectBorn = false;
             _net.Dispose();
             _net = new NetClient();
+            _selectNotice = seated ? Characters.AlreadyPlaying : "";
+            _selectNoticeToken = seated ? Identity("token") : null;
             OpenSelect(fake: false);
             return true;
         }
@@ -801,6 +816,11 @@ namespace SpaceAdventure.Game
                 case "empty": _chars.Loaded(new List<CharacterRow>()); break;
                 case "loading": break;
                 case "failed": _chars.Fail(LoadFailed); break;
+                case "playing":   // #216: back from a PLAY of Tam closed 4001
+                    _chars.Notice = Characters.AlreadyPlaying;
+                    _chars.SelectToken = "fake-tam";
+                    _chars.Loaded(rows);
+                    break;
                 default: GD.PushError($"-uiChars: unknown state {state}"); break;
             }
             GD.Print($"select: faked {_chars.Now}");
@@ -3508,6 +3528,14 @@ namespace SpaceAdventure.Game
             ch.NewCharacter();
             ch.Created(Row("Zed", "char.player"));
             Check("chars: NEW dark at five", ch.Rows.Count == 5 && !ch.CanNew);
+            // #216: the 4001 line is set before the rows load and survives them; PLAY stays lit (the retry).
+            var cp = new Characters { Notice = Characters.AlreadyPlaying, SelectToken = "t-Tam" };
+            cp.Loaded(three);
+            Check("chars: a Notice survives Loaded, its row selected, PLAY lit", cp.Notice == Characters.AlreadyPlaying && cp.Now == Characters.State.List && cp.Selected == 1 && cp.CanPlay);
+            var cg = new Characters { SelectToken = "t-gone" };
+            cg.Loaded(three);
+            Check("chars: a SelectToken not listed selects row 0", cg.Selected == 0);
+            Check("chars: a fresh model has no Notice", new Characters().Notice == "");
             var cf = new Characters();
             cf.Fail("COULD NOT LOAD CHARACTERS · retry");
             Check("chars: Fail is Failed, PLAY dark", cf.Now == Characters.State.Failed && !cf.CanPlay && cf.Reason == "COULD NOT LOAD CHARACTERS · retry");
