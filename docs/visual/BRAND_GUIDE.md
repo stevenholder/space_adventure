@@ -40,4 +40,6 @@ Keep title and actionable controls in the left third. Feather a dark scrim behin
 
 Rebuild title, controls and scenery as separate layers. Start with a still background. Later, try one distant departure and subtle vegetation motion, with a static option. Never animate text under the cursor. For storefront crops keep the ring, both words and one focal subject visible. Do not bake the menu into promotional art.
 
+**Website (#228).** `server/internal/web/site/` follows the Dawn direction: the sunrise key art behind a midnight scrim, amber actions, Staatliches for headings, Barlow for body text. The first vector lockup is `site/img/logo.svg` (the launcher's SUNWARD lettering, a drawn DIVIDE and the emblem); `site/favicon.svg` is the thicker small-size emblem. Label concept art as concept art, and describe worlds that are not built as planned. Embedded art and fonts are cached for a day: a changed image needs a new file name. Raise `?v=` on the stylesheet and script links when either file changes.
+
 **Future masters** — editable vector lockup and emblem, monochrome versions, transparent exports, icon previews, independent background and documented source permissions. The reference above is a composite concept.

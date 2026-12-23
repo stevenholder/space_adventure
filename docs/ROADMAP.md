@@ -1,5 +1,7 @@
 # Roadmap
 
+**#225 Colonist Blender studies — defaults chosen, open to review.** The owner wants underclothes only on the base body and clothing supplied by worn items. The [first pair](../art/README.md#colonist-base-studies-225) uses sleeveless undershirts and fitted boxer briefs with amber trim. The playable models remain unchanged.
+
 **#145 front end — defaults chosen, open to review.** The launcher opens on a frontier sunrise and the roster uses the orbital observation deck. Body types remain cosmetic. Keep faction recruitment out of creation and training. Decide how classes interact with skill progression before adding a class picker.
 
 Current integration objective · [Playable starter slice](visual/PLAYABLE_SLICE.md) ([#165](https://github.com/stevenholder/space_adventure/issues/165)). Start with [an unassisted opening run](https://github.com/stevenholder/space_adventure/issues/166). Prove the first upgrade, fight, rover haul and working base before scaling up art. This samples existing systems across phases 29–33 and leaves Phase 34 and later planning in place.
@@ -2815,6 +2817,15 @@ Defaults chosen, open to review:
 | 5 | Stall guard | A download whose progress has not moved for 120 s (whole-percent progress: a ~20 KB/s floor on a full package) is abandoned: Offline, PLAY lit | no guard (a stall left PLAY dark for good) |
 | 6 | A 401 in the select | The game clears session and token but keeps the email; the launcher shows `SIGNED OUT · sign in again` once for "email, no session", then erases the email. SIGN OUT clears all three (`Sign in to play`) | a second hand-back exit code |
 | 7 | Headless select rig | `-uiSelectPlay <s>` under a rig reads the session in `sa.cfg` and goes through the select (replaces `-uiPlayReal`); the launcher's `--autoplay` presses PLAY for an e2e | a rig flag carrying a session |
+
+**A second launcher (#201).** Defaults chosen, open to review (the owner
+has not decided between refusing quietly and telling the player): **one
+launcher per user; a second start exits quietly** (exit 0, nothing
+written but a `launcher.show` request), and if the first launcher's
+window is showing it comes to the front. While the game runs the second
+start does nothing visible. Alternative not taken: a second window or a
+message saying "the game is already running". Contract: GDD "Launcher",
+"One launcher per user".
 
 Verification: launcher `--selftest` in CI; shots of the six update and
 four login states; Linux e2e against kind; a local Velopack feed proving

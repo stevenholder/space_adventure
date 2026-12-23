@@ -1433,12 +1433,33 @@ of the launcher's `Main`; an install/update/uninstall hook run
 longer references Velopack, and its window opens as a normal game window
 (no transparent boot window, no launcher/game curtain).
 
+**A window that cannot open says why** (#202). If Avalonia cannot start
+(no display, a missing system library, any exception before the window is
+shown), the launcher writes two lines to stderr and to `launcher.log` and
+exits 1: `launcher: cannot open its window: <why>` (no `DISPLAY` /
+`WAYLAND_DISPLAY`, an X display that does not answer, or the missing
+library by name, e.g. `libfontconfig.so.1`), then the exception's own type
+and message on one line. A crash after the window is up is not caught and
+behaves as before. The Linux host requirements are in docs/RUNBOOK.md
+"Linux client host requirements".
+
+**A missing libssl says why too** (#207). On Linux, once it holds the
+launcher lock (below) and before Avalonia starts (not for `--selftest` / `--shot`, which make no HTTPS call), the
+launcher `dlopen`s the libssl names .NET 10's OpenSSL shim tries, in its
+order (`opensslshim.c`: `libssl.so.$DOTNET_OPENSSL_VERSION_OVERRIDE` when
+set, then `.3`, `.1.1`, `.1.0.2`, `.1.0.0`, `.10`, `.4`). If none loads it
+writes `launcher: cannot start: missing system library libssl …` (with
+the package to install) and the names tried, to stderr and
+`launcher.log`, and exits 1. Without the check the window opened and the
+process aborted natively on the first HTTPS call a second later, logging
+nothing. The check fails open: if it throws, the launcher starts.
+
 **Window.** Sunward Divide opens in a centred 1024 × 576 window. The sunrise artwork sits behind a separate vector wordmark and the live controls.
 
 | Region | Content |
 |---|---|
 | Left | Sign in or create an account. Once signed in, show the email, PLAY and SIGN OUT. |
-| Below account | Update status and download progress |
+| Below account | When the last PLAY did not lead to a running game, why (#208, below); then update status and download progress |
 | Footer | Server status, build label and QUIT |
 
 **Update line, binding states** (the `Launcher` model is a pure state
@@ -1491,6 +1512,20 @@ until the game exits (a Linux AppImage unmounts when its main process
 ends, and one code path serves both platforms). On Linux it sets the
 game's exec bit first if a copy lost it. **QUIT** quits.
 
+**PLAY that cannot start the game says why** (#208). On Linux, PLAY
+first loads the X11 libraries the game cannot start without
+(`libXcursor.so.1`, `libXext.so.6`, `libXrandr.so.2`, `libXi.so.6`;
+without libXrandr the game segfaults with no output). One missing (or a
+dependency of one, e.g. `libXrender.so.1` under libXcursor): the game is
+not started, the window stays and shows, above the update line, `THE GAME
+CANNOT START · MISSING · <library>, install it with your package
+manager`, and the launcher log has the same. GL is not checked (Godot
+says that itself). A missing game exe or a failed process start shows
+the same line with its reason. The head is in the display font, the
+library or path in the body font (Staatliches sets everything in
+capitals; a library name is case-sensitive). A successful PLAY clears
+the line.
+
 **The session handoff.** The launcher reads and writes only the
 `[identity]` keys `session` and `email` (SIGN OUT also erases `token`) of
 Godot's `user://sa.cfg` — `%APPDATA%\Godot\app_userdata\Space
@@ -1516,10 +1551,30 @@ fight.
 | Game exits | Launcher |
 |---|---|
 | `64` (SIGN OUT, a dead session, no session at start) | re-reads `sa.cfg` and shows its window again; if an update is downloaded, `RESTARTING…` into it instead |
-| anything else (`0` a normal quit, `1` a rig failure, a crash) | applies a downloaded update (no restart: the player chose to quit) and exits |
+| `0` (a normal quit) | applies a downloaded update (no restart: the player chose to quit) and exits 0 |
+| anything else (`1` the game's own failure, a crash: `128+signal` on Linux, e.g. `139` a segfault, `137` killed) | shows its window again with `THE GAME STOPPED UNEXPECTEDLY · EXIT <code> · its log: <path>` above the update line (#208); if an update is downloaded, `RESTARTING…` into it instead, as for 64 |
+| anything else, under `--autoplay` | as `0` (nobody is at the window), but exits with the game's code |
 
 64 is the game's only use of that code; `0`/`1` are its normal and rig
-exits.
+exits. The log path is Godot's `user://logs/godot.log` (file logging is
+on by default in desktop exports): `~/.local/share/godot/app_userdata/
+Space Adventure/logs/godot.log` (`$XDG_DATA_HOME` honoured), `%APPDATA%\
+Godot\app_userdata\Space Adventure\logs\godot.log`; Godot writes it even
+for a run that segfaults, and moves it aside at the next start. Under
+`--autoplay` PLAY that cannot start the game also ends the launcher
+(exit 1).
+
+**One launcher per user (#201).** The launcher takes `launcher.lock`
+beside `sa.cfg` (an exclusive handle, held until the process exits; the
+OS drops it with its holder, so a file left by a crash does not block)
+before it writes anything. A second start that finds it held writes
+`launcher.show` there, prints one line and exits 0: no `launcher.log`,
+no marker, no window, no game, no update check. A launcher whose window
+is showing deletes `launcher.show` and brings its window to the front;
+while hidden (the game running) it ignores it and deletes it when the
+window comes back. Velopack hook runs, `--selftest` and `--shot` take no
+lock. A lock that cannot be made for another reason (an unwritable
+directory) is logged and the launcher runs unguarded.
 
 **The game without the launcher.** A non-rigged start reads `sa.cfg`:
 a session opens the character select; no session prints `boot: no
@@ -1534,11 +1589,14 @@ godot-run` / `godot-dev` still print `world ready`.
 **Rigs.** The launcher's `--selftest` (headless, exit 0/1, one line per
 check, `OVERALL: PASS`): both models, the `sa.cfg` identity edit (other
 sections byte for byte, odd characters, a missing file), the exit-code
-table, argument forwarding, the stall guard, a button from the keyboard; CI runs it (`make
-launcher-test`, and the published Linux launcher in `client-export`).
+table and its lines, argument forwarding, the stall guard, the start
+failure lines, the libssl names and the game's libraries (a fake
+loader), the single-launcher lock and its show signal, a button from the
+keyboard; CI runs it (`make launcher-test`, and the published Linux launcher in `client-export`).
 `--shot <abs png> --state
 <checking|updating|restarting|uptodate|devbuild|offline> [--login
-<signedout|busy|signedin|failed>] [--focus play]` renders the window offscreen (Skia, no
+<signedout|busy|signedin|failed>] [--focus play] [--game
+stopped|missing]` renders the window offscreen (Skia, no
 display) with fake text, for `test/out/ui/`. Every button is a tab stop
 while enabled, pressed by Enter or Space, and shows keyboard focus as a
 cream edge with an outer amber ring. `--autoplay` presses PLAY

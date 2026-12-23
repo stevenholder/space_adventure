@@ -13,11 +13,16 @@ function api (path, body) {
 
 function val (id) { return document.getElementById(id).value }
 
-function wire (buttonId, errId, fn) {
-  const err = document.getElementById(errId)
-  document.getElementById(buttonId).addEventListener('click', () => {
-    err.textContent = ''
-    err.classList.remove('ok')
-    fn().catch((e) => { err.textContent = e.message })
+// wire runs fn when the form is submitted (button or Enter), once at a time,
+// and shows its error, or what fn passes to say(), in the form's .msg line.
+function wire (formId, fn) {
+  const form = document.getElementById(formId)
+  const msg = form.querySelector('.msg'), button = form.querySelector('button')
+  const say = (text, ok) => { msg.textContent = text; msg.classList.toggle('ok', ok) }
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    say('', false)
+    button.disabled = true
+    fn((text) => say(text, true)).catch((err) => say(err.message, false)).finally(() => { button.disabled = false })
   })
 }
