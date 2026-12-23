@@ -7986,6 +7986,96 @@
         "tex/T_Trim_02_Normal.png",
         "tex/T_Trim_02_ORM.png"
       ]
+    },
+    {
+      "id": "struct.lounge.seat",
+      "file": "structs/lounge_seat.glb",
+      "tris": 792,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "One metre lounge seat with upholstered pads and recessed toe light.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.arm",
+      "file": "structs/lounge_arm.glb",
+      "tris": 220,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "End cap and armrest for a bank of suspension seats.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.window",
+      "file": "structs/lounge_window.glb",
+      "tris": 920,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Four metre panoramic bay with nested seals, amber trim and reading light.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.planter",
+      "file": "structs/lounge_planter.glb",
+      "tris": 360,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Hydroponic planter shell with recessed mesh bed.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.foliage",
+      "file": "structs/lounge_foliage.glb",
+      "tris": 416,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Arched broadleaf cluster for planting in groups.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.rib",
+      "file": "structs/lounge_rib.glb",
+      "tris": 676,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Overhead truss with diagonal braces and recessed light bars.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.portal",
+      "file": "structs/lounge_portal.glb",
+      "tris": 1012,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Salvage portal with low bumper, light strips and bevelled jambs.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.liner",
+      "file": "structs/lounge_liner.glb",
+      "tris": 772,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Service lining with corner transit locks and ventilation slots.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.lounge.deck",
+      "file": "structs/lounge_deck.glb",
+      "tris": 284,
+      "license": "CC0",
+      "source": "tools/bpy/arrivals.py",
+      "description": "Two metre walkable access panel with inset fasteners.",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

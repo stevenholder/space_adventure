@@ -15,7 +15,7 @@ public partial class Station
             ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled } });
         AddChild(new DirectionalLight3D {
             RotationDegrees = new(-23,-58,0), LightColor = new Color("ffdda6"),
-            LightEnergy = 1.35f, ShadowEnabled = true, DirectionalShadowMaxDistance = 70 });
+            LightEnergy = 1.03f, ShadowEnabled = true, DirectionalShadowMaxDistance = 70 });
         void WorkLight(float x,float z,float radius,Color tint,float energy)
         {
             AddChild(new OmniLight3D { Position = new(x,3.72f,z),
@@ -26,6 +26,8 @@ public partial class Station
         WorkLight(31,5,10,new Color("a9ddff"),1.5f);
         WorkLight(32,-12,9,Light,2.6f);
         WorkLight(7,14,8,Light,1.3f);
+        WorkLight(2.8f,17,8,new Color("ffcf97"),1.85f);
+        WorkLight(10,21,10,new Color("ffe7c6"),1.45f);
         WorkLight(16,18,9,Teal,.8f);
         WorkLight(36,15,9,Light,1.8f);
     }
@@ -56,9 +58,9 @@ public partial class Station
         }
         void sky() {
             vec3 d = EYEDIR;
-            vec3 center = normalize(vec3(-.37,-1.,.34));
+            vec3 center = normalize(vec3(-.47,-1.,.19));
             float limb = dot(d,center)-.119;
-            float sun = max(dot(d,normalize(vec3(-.95,.21,.20))),0.);
+            float sun = max(dot(d,normalize(vec3(-.91,.244,-.34))),0.);
             vec3 color = vec3(.012,.028,.071) + .52 * step(.9986,hash(floor(d.xz*953.+d.y*901.)));
             if(limb>0.) {
                 vec2 p = (d.xz * (1.1 - sqrt(limb*(limb+.238))))*12.;
@@ -71,8 +73,10 @@ public partial class Station
                 color = mix(color,vec3(.99,.96,.9),smoothstep(.49,.68,cloud));
                 color = mix(color,vec3(.43,.76,1.),.68*exp(-limb*9.));
             }
-            color += vec3(.35,.66,1.) * exp(-abs(limb)*65.);
-            color += vec3(1.,.59,.23) * (pow(sun,40.)*.57 + pow(sun,660.)*1.8);
+            float dusk = pow(sun, 6.);
+            color = mix(color,vec3(.96,.53,.29),.53*dusk*exp(-abs(limb)*6.));
+            color += mix(vec3(.35,.66,1.),vec3(1.,.72,.36),dusk) * exp(-abs(limb)*65.);
+            color += vec3(1.,.59,.23) * (pow(sun,30.)*.38 + pow(sun,500.)*1.15);
             COLOR = color;
         }
         """;

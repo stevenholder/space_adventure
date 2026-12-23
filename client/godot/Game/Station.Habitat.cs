@@ -103,7 +103,8 @@ public partial class Station
         for (int j=1;j<d;j+=2)
         {
             float u=x-w/2+i, v=z-d/2+j;
-            Part(u,-.04f,v,1.982f,.08f,1.982f,(i+j)%6==0 ? new("556778") : new("596c7c"));
+            if (u < 20 && v > 12) Place("deck", u, -.002f, v);
+            else Part(u,-.04f,v,1.982f,.08f,1.982f,(i+j)%6==0 ? new("556778") : new("596c7c"));
             Part(u,4.99f,v,1.96f,.06f,1.96f,Navy);
             if (i%4==1 && j%4==1)
             {
@@ -119,9 +120,9 @@ public partial class Station
         Deck(20,12,40,24);
         Deck(32,-9,12,18);
         Wall(13,0,26); Wall(39,0,2);
-        Wall(0,6,12,true); Wall(0,18,12,true,true);
+        Wall(0,6,12,true);
         Wall(40,8.25f,16.5f,true); Wall(40,21.75f,4.5f,true);
-        Wall(2,24,4); Wall(10,24,12,glass:true); Wall(20,24,8);
+        Wall(2,24,4); Wall(20,24,8);
         Wall(30,24,12,glass:true); Wall(38,24,4);
         foreach (int x in new[]{14,26})
         {
@@ -129,7 +130,6 @@ public partial class Station
         }
         Wall(3.25f,12,6.5f); Wall(22,12,25); Wall(39.25f,12,1.5f);
         Wall(20,14.25f,4.5f,true); Wall(20,21.75f,4.5f,true);
-        Door(8,12,false,"01   ARRIVALS","02   SALVAGE",Orange);
         Door(14,6,true,"03   FABRICATION","02   SALVAGE",Orange);
         Door(26,6,true,"04   RANGE","03   FABRICATION",Orange);
         Door(36,12,false,"05   SHUTTLE","04   RANGE",Orange);

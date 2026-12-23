@@ -4163,3 +4163,27 @@ range and dock and checked the firing barrier and both gate states. The 17.5 m
 bench-to-range leg took 5.02 s at 3.5 m/s. This measures unobstructed walking only.
 A fresh-player run with no markers must still record wrong turns, prompt reach and
 time to equip once #189 connects the interactions. Deployment belongs to #194.
+
+### Arrivals lounge • Blender pass 1 (#192)
+
+Compare the [entrance](visual/reference/orbital-station/lounge/01-arrivals.webp)
+and [window seating](visual/reference/orbital-station/lounge/06-observation.webp)
+with the [first blockout](visual/reference/orbital-station/blockout/01-arrivals.webp).
+The same offline -station command starts at the same eye position. The nine
+modules use shared mesh instances and imported materials. The lounge uses the
+same route and a new sunrise direction. Seat and arm units also appear at the dock.
+The rest of the station remains a blockout.
+
+To rebuild, run from art/ with Blender 4.5 LTS on PATH.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python tools/bpy/arrivals.py
+```
+
+Optionally append -- /absolute/path/to/kit.blend for an editable copy. The
+generator writes the nine GLBs under structs/ and refreshes their manifest rows.
+Windows checks passed with Blender 4.5.9 and Godot 4.7.2 .NET. All 299 manifest
+records passed verification, the Python winding and Node import self-tests passed,
+and the solution built cleanly. Station checks passed both routes and the firing
+barrier with all nine assets loaded. The timed leg remained 5.02 s. Texture URI
+checks now normalize native path separators to forward slashes on Windows.

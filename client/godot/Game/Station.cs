@@ -25,6 +25,11 @@ public partial class Station : Node3D
     {
         GetViewport().Msaa3D = Viewport.Msaa.Msaa4X;
         AddChild(shell);
+        if (!LoadLounge())
+        {
+            ProcessMode = ProcessModeEnum.Disabled;
+            return;
+        }
         Habitat();
         Furnish();
         Lighting();
