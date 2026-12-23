@@ -609,3 +609,22 @@ LD_LIBRARY_PATH=/usr/lib/wsl/lib $BLENDER -b --python tools/bpy/human.py -- char
 
 OptiX is not exposed through WSL (discovery returns nothing); CUDA is.
 EEVEE (the render sheets) draws through WSLg's GL and needs nothing extra.
+
+## Colonist base studies (#225)
+
+With Blender 4.5 and MPFB installed, run the following from `art/`.
+
+```sh
+blender -b --python-exit-code 1 -P tools/bpy/colonist_study.py
+```
+
+Open `build/colonists.blend` for the editable pair. The script renders
+[front](docs/colonists/pair.webp) and [back](docs/colonists/pair-back.webp)
+views to `build/pair.png` and `build/pair-back.png`. The armatures are hidden
+in the viewport. Unhide them in the Outliner for posing.
+
+The base includes only underclothes. Reserve outer clothing, footwear,
+gloves and equipment for worn items. These dense Blender studies use the
+Colonist MakeHuman targets, shipped heads, hair caps and game rigs. Keep
+them out of the runtime manifest until the body splits, triangle limits,
+palette swaps, animation and gear fit have been checked in game.
