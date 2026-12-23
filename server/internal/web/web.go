@@ -77,9 +77,10 @@ var suits = map[string]bool{
 // what a new player starts with); Online reports live connections for the
 // landing page.
 type Handler struct {
-	Store     *store.Store
-	NewPlayer func(token, name string) store.Player
-	Online    func() int
+	TrainNewCharacters bool
+	Store              *store.Store
+	NewPlayer          func(token, name string) store.Player
+	Online             func() int
 	// Kick drops live sessions of deleted characters so their saves cannot
 	// re-create the rows (server.Kick). Nil: no game server in-process.
 	Kick func(tokens []string)
@@ -364,7 +365,11 @@ func (h *Handler) mintCharacter(ctx context.Context, acc *store.Account, name, b
 			p.CreatedMs = e.CreatedMs + 1
 		}
 	}
-	if err := h.Store.PutPlayer(ctx, &p); err != nil {
+	create := h.Store.PutPlayer
+	if h.TrainNewCharacters {
+		create = h.Store.CreateTrainee
+	}
+	if err := create(ctx, &p); err != nil {
 		return store.Player{}, err
 	}
 	return p, nil

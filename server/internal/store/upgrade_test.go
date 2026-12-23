@@ -67,12 +67,7 @@ func TestUpgradeMainStructureRows(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		drop := func() {
-			for _, tbl := range []string{"player", "account", "web_session", "link_code", "structure", "item_uid", "schema_version"} {
-				st.DB.Exec(`DROP TABLE IF EXISTS ` + tbl)
-			}
-			st.DB.Exec(`DROP SEQUENCE IF EXISTS item_uid_seq`)
-		}
+		drop := func() { store.ResetPostgres(st) }
 		drop()
 		t.Cleanup(func() { drop(); st.Close() })
 		upgradeMainRows(t, st)
