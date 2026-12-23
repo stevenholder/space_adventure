@@ -219,6 +219,12 @@ Small, specific, and cheap to follow from the start; expensive to retrofit:
   engines support them (SQLite ≥ 3.24 / ≥ 3.35).
 - **No stored procedures, no triggers, no engine-specific extensions.**
 
+One exception, not built yet: the server mesh. Its fence and leases need
+Postgres row locks and the database's clock, so those queries live in
+`server/internal/mesh/` and run on Postgres only
+([SERVER-MESH.md](SERVER-MESH.md) "Durable records"). Its tables keep to the
+rules above, and nothing in `server/internal/store/` branches on the engine.
+
 ### The `player` table (pinned — Phase 2 schema)
 
 ```sql
