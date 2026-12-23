@@ -50,7 +50,7 @@ candidate is checked out separately into `candidate/`, which supplies the
 image build context, `deploy/prod` (or `deploy/manifests`) and the server
 build id. So a candidate older than the tooling, e.g. any commit from
 before #158, is releasable.
-A docs-only commit has no `ci` run (paths-ignore) and so is never a
+A docs-only commit on `main` has no `ci` run (paths-ignore on push) and so is never a
 candidate: release the last code commit; nothing a player runs changed.
 
 `run_id` and `sha` may both be left out (in the Actions "Run workflow"
@@ -355,7 +355,7 @@ curl -sI https://game.stevenholder.info/download/windows | grep -i location
 ### Linux client host requirements (#202)
 
 Found by running the released AppImage (1.0.113) in containers and
-removing packages until it failed (docs/QA-STATUS.md, #202). A desktop
+removing packages until it failed (evidence in pull request #212). A desktop
 install of Ubuntu, Debian or Fedora has all of these; a minimal or server
 install does not. x86-64 glibc only: on musl (Alpine) the AppImage's exe
 is "not found".

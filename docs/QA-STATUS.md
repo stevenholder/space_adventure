@@ -4489,6 +4489,48 @@ Ubuntu, disposable SQLite and PostgreSQL 18 databases. No production traffic.
   #190 server with seed 1337 and SQLite. Both clients qualified and
   resumed at the dock. No actual shuttle transfer or human timing trial.
 
+### #194 — Shuttle boarding and the one-time starter kit
+
+- Base 81a23c8. The Go suite passed on the boarding implementation.
+  After adding the deployed HUD event, reran go test -race ./internal/server
+  -run TestStation -count=1 plus the protocol, store and web tests. All passed.
+- On SQLite, injected an aborted player update, retried and checked that
+  a stale writer could neither pay twice nor reopen the receipt.
+  TestStationBoard also passed with DEPLOYMENT_TEST_DATABASE_URL on
+  disposable PostgreSQL 18. Covered blocked landing positions, retry,
+  simultaneous arrivals, repeated board frames, disconnect before receipt,
+  restart, replay, seeded qualified and skipped checkpoints, existing
+  equipment, preserved suit and credits, and a distinct safe spawn.
+- Godot 4.7.2 .NET build and -stationCheck passed. Reviewed shot 38-kit.
+  On a separate seed 1337 local SQLite server ran node test/station-pair.mjs
+  <Godot-console> 29194 --board. Both automated clients qualified,
+  reconnected at the dock, boarded and received public snapshots, then
+  joined directly on the planet. The rendered surface check exposed the
+  old FIRST STEPS prompt at the new pad. The deployed event suppresses
+  it for those characters only.
+- Single-host testing. No human timing study or production deployment.
+
+### #194 — Animated shuttle loading screen
+
+- The client keeps the station viewport visible as the public handshake
+  arrives. Load work yields between stages, props and entity builds.
+  A worker parses individual model files. The main thread creates nodes.
+- Built the .NET solution and reviewed Godot captures 39–41 plus a live
+  1280×720 flight on localhost, seed 1337. The initial staged descent
+  still stalled for 2464 ms. After background parsing the longest frame
+  was 126 ms in a rendered run. The run saving a live PNG recorded a
+  377 ms frame at capture. These are observations on one machine.
+- node test/station-pair.mjs <Godot-console> 29198 --board passed.
+  Both headless clients finished the flight, received their own public
+  snapshots and reconnected without replaying the loading sequence.
+  Longest measured descent frames were 98 and 100 ms.
+
+### #194 verification on main aff8798
+
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors. Godot 4.7.2 `--headless --path client/godot -- -station -stationCheck` passed.
+- From server, `go test -race ./internal/server -run TestStation -count=1` and `go test ./internal/protocol ./internal/store ./internal/web` passed.
+- `make godot-codec` passed all 11 checks in an isolated WSL build directory.
+
 ## #213 — `make test-pg` green again (2026-12-23)
 
 On main `81a23c8`, `make test-pg` exits 2: every Postgres store test after
@@ -4506,223 +4548,10 @@ throwaway database's whole schema (`ResetPostgres`, `export_test.go`).
 Test code only; no server behaviour changes. Not done: adding `make test-pg`
 to CI, which is how this went unnoticed.
 
-## #202 — the Linux launcher's host requirements, and a window that cannot open says why (2026-12-22)
+## #145 — Sunward Divide launcher and character screens
 
-**What ran.** The released AppImage `v2026.12.23-c99f0de` (Velopack
-1.0.113, 170.5 MB) downloaded to `/tmp`, extracted with
-`--appimage-extract`, its `squashfs-root` mounted read-only into containers
-and started as `AppRun` under `timeout` (a launcher still running at the
-limit is exit 124, busybox 143). Display: Xvfb `:99` (1280×800×24, no TCP)
-in a sidecar container, its socket shared through a volume, so the test
-containers held only the packages under test; one Ubuntu case ran Xvfb
-inside the container and the AppImage itself with
-`--appimage-extract-and-run`. Judged by stdout/stderr, `launcher.log`
-and `xwd` screenshots of the display (looked at: the full window,
-`SERVER · ONLINE · 0 PLAYING`, "Sign in to play"). No sign-in; the
-launcher's own stats poll reached production, and the update check ran
-only in the `--appimage-extract-and-run` case (a bare extract is a DEV
-BUILD). Images: `ubuntu:24.04` (24.04.5 LTS), `debian:12-slim` (12.15),
-`fedora:41`, `alpine:3.20` (3.20.10). Docker 29.7.2 on WSL2.
-
-**Released 1.0.113.**
-
-| Distro, packages added | Display | Result |
-|---|---|---|
-| Ubuntu / Debian / Fedora, bare | none or `:99` | exit 134, unhandled `DllNotFoundException` (`libSkiaSharp` → `libfontconfig.so.1`) with stack on stderr, **no `launcher.log`** |
-| Alpine, bare | none | exit 127, `AppRun: exec: line 11: SpaceAdventure.x86_64: not found` (no glibc loader) |
-| Ubuntu + `libfontconfig1` | none or `:99` | exit 134, `Unable to load shared library 'libX11.so.6'`, no log |
-| + `libx11-6` | none | exit 134, `System.Exception: XOpenDisplay failed`, no log |
-| + `libx11-6` | `WAYLAND_DISPLAY` only | same `XOpenDisplay failed` (Avalonia here is X11 only) |
-| + `libx11-6` | `:99` | exit 134, `Unable to load shared library 'libICE.so.6'`, no log |
-| + `libice6` | `:99` | exit 134, `Unable to load shared library 'libSM.so.6'`, no log |
-| + `libsm6` | `:99` | **window up**, `launcher: start, …`, `stats unreachable (The SSL connection could not be established …)` (no CA bundle) |
-| + `ca-certificates` | `:99` | window up, `SERVER · ONLINE` (screenshot) |
-| same, every font file removed (`fonts-dejavu-*`) | `:99` | window up, text correct (fonts are bundled) |
-| same, `libssl3t64` removed | `:99` | window opens, then exit 134 after ~1 s: `No usable version of libssl was found` / `Aborted`; the log has only the start lines |
-| Debian 12-slim + `libfontconfig1 libx11-6 libice6 libsm6` | `:99` | window opens, then the same libssl abort (slim has no `libssl3`) |
-| + `libssl3` | `:99` | window up, stats `SSL connection could not be established` |
-| + `ca-certificates` | `:99` | window up, `SERVER · ONLINE` (screenshot) |
-| Fedora 41 + `fontconfig libX11 libICE libSM` (no weak deps; `openssl-libs`, `ca-certificates` in base) | none | exit 134, `XOpenDisplay failed` |
-| same | `:99` | window up, `SERVER · ONLINE` (screenshot) |
-| Alpine + `gcompat libstdc++ fontconfig libx11 libice libsm` | `:99` | window up, `SERVER · ONLINE` (screenshot). Unsupported: the game was not tried there |
-| Ubuntu + `xvfb` (with recommends: pulls `libx11-6 libice6 libsm6 libgl1`, not fontconfig), Xvfb inside, `--appimage-extract-and-run` | `:1` | exit 127 from the runtime, the `libfontconfig.so.1` exception |
-| + `libfontconfig1 ca-certificates` | `:1` | window up, `update: up to date (1.0.113)`, `UP TO DATE · v1.0.113`, `SERVER · ONLINE` (screenshot) |
-| Ubuntu, the AppImage run directly (no FUSE in a container) | `:1` | exit 127, `Error: No suitable fusermount binary found on the $PATH` … `Cannot mount AppImage, please check your FUSE setup.` |
-
-**The game's needs** (`game/SpaceAdventure.x86_64`, Godot 4.7.2 mono).
-`readelf -d`: glibc only (`librt libpthread libdl libm libc`); its .NET
-`libSystem.IO.Compression.Native.so` also needs `libz.so.1` (the
-launcher's does not). Everything else is `dlopen`ed (strings: libX11,
-Xcursor, Xext, Xi, Xinerama, Xrandr, Xrender, libGL/EGL/GLESv2, vulkan,
-wayland-*, xkbcommon, decor, asound, pulse, dbus, udev, fontconfig,
-speechd). Run in the Debian container above (launcher set present) with
-`-- -serverUrl ws://127.0.0.1:9/ws` (nothing listens; no production
-contact), adding packages: `libxcursor1` missing → "Can't load XCursor
-dynamically"; then "Can't load Xext"; then (after `libxinerama1`,
-`libxrandr2`) "Can't load Xinput2"; with `libxi6` → "Can't load EGL …
-required OpenGL ES 3.0", exit 1; with `libgl1 libgl1-mesa-dri` → "OpenGL
-API 4.5 … llvmpipe", audio falls back to the dummy driver, and Boot exits
-64 "no session: sign in with the launcher" — the expected end without a
-session. With `libxrandr2` removed again: **segfault, exit 139, no output**.
-The list is in docs/RUNBOOK.md "Linux client host requirements".
-
-**The fix (fail readably).** `Program.Main` catches an exception out of
-`StartWithClassicDesktopLifetime` before the window is shown
-(`Program.WindowUp`, set after `Show()` in `Controller.Start`) and writes
-`Program.StartFailed`'s two lines to stderr and `launcher.log`, exit 1. Published from the
-branch (`dotnet publish client/launcher/Launcher.csproj -c Release -r
-linux-x64 -o /tmp/sa202/pub`, `SpaceAdventure` renamed `.x86_64`) into a
-copy of the released AppDir (game/ unchanged), same containers:
-
-| Case | Result |
-|---|---|
-| Ubuntu / Debian / Fedora bare, no display; Debian bare `:99` | exit 1; stderr and `launcher.log`: `launcher: cannot open its window: missing system library libfontconfig.so.1, install it with your package manager` / `launcher: DllNotFoundException: Unable to load shared library 'libSkiaSharp' … libfontconfig.so.1: cannot open shared object file …` |
-| Ubuntu + fontconfig, `:99` | exit 1, `… missing system library libX11.so.6 …`, in the log |
-| + libx11, no display | exit 1, `… no display: neither DISPLAY nor WAYLAND_DISPLAY is set` / `launcher: Exception: XOpenDisplay failed`, in the log |
-| + libx11, `WAYLAND_DISPLAY=wayland-0` only | exit 1, `… no X display: WAYLAND_DISPLAY is set but DISPLAY is not, the launcher needs X11 or XWayland` |
-| + libx11, `DISPLAY=:98` (no server) | exit 1, `… cannot connect to the X display :98` |
-| + libx11, `:99` | exit 1, `… missing system library libICE.so.6 …`, in the log |
-| + libice, `:99` | exit 1, `… missing system library libSM.so.6 …` |
-| + libsm + ca-certificates, `:99` | window up, `SERVER · ONLINE`, build label `DEV · 60B9BD0` (screenshot) |
-| Debian minimal without libssl3, `:99` | unchanged: window, then `No usable version of libssl was found` / `Aborted`, exit 134, not in the log |
-| Debian + libssl3 + ca-certificates; Fedora + the four; Alpine + gcompat set | window up, `launcher: start, …` |
-| Alpine + gcompat, no libice/libsm, `:99` | exit 1, `… missing system library libICE.so.6 …` (musl's loader wording, still named) |
-| Alpine bare | unchanged, exit 127 `not found`: the process never starts |
-| `--selftest`, Ubuntu container, no display | OVERALL: PASS, the 8 new `start:` checks included |
-| `--shot /tmp/l.png --state devbuild`, same, no display | `shot: /tmp/l.png 560x360 DevBuild SignedOut`, image looked at |
-
-Also: `dotnet build client/launcher/Launcher.csproj` 0 warnings / 0 errors;
-`env -u DISPLAY -u WAYLAND_DISPLAY dotnet run --project
-client/launcher/Launcher.csproj -- --selftest` on the host: OVERALL: PASS.
-
-**Not verified.** No real desktop session: Xvfb in a container has no
-Wayland compositor, no XWayland, no GPU, no window manager, no D-Bus
-session bus and no FUSE; the AppImage was never mounted (always extracted).
-No real distro install, outside WSL or not. Windows was not run: its
-behaviour changes only by the log lines on a start failure, by reading,
-not by test. The game was probed in Debian only (Fedora package names in
-the RUNBOOK are mapped, not run), never past Boot's no-session exit, with
-software GL only, no audio device, no Wayland. `libXinerama` and
-`libXrender` were not removed one at a time. Sign-in, PLAY and the update
-download were not exercised in containers. The libssl abort is not caught
-(a native `abort()` in .NET's OpenSSL shim) and still logs nothing.
-The sweep beyond the launcher (`make harness`, `godot-*`, `test-pg`) was
-not run: the change is the launcher's `Program.cs`, `Controller.cs` and
-`SelfTest.cs` only.
-
-## #207 — a missing libssl says why, before the window (2026-12-23)
-
-**Source mirrored.** `dotnet/runtime` branch `release/10.0`,
-`src/native/libs/System.Security.Cryptography.Native/opensslshim.c`,
-`OpenLibraryOnce` (fetched from GitHub): the override variable is
-`DOTNET_OPENSSL_VERSION_OVERRIDE` (not `CLR_…`), tried first as
-`libssl.so.<it>` when at most 32 bytes, then `libssl.so.3`, `.1.1`,
-`.1.0.2`, `.1.0.0`, `.10`, `.4` (Android and FreeBSD names do not apply).
-`Program.SslNames` is that list; `Program.NoSsl` `dlopen`s them
-(`NativeLibrary.TryLoad`) in order and fails open on any exception.
-
-**What ran.** The launcher published from the branch
-(`dotnet publish client/launcher/Launcher.csproj -c Release -r linux-x64
--o /tmp/sa207/pub`, renamed `SpaceAdventure.x86_64`) into a copy of the
-released 1.0.113 AppDir (game/ unchanged), #202's recipe: read-only mount,
-`AppRun` under `timeout`, Xvfb `:99` in a sidecar container sharing its
-socket. Images built on `debian:12-slim` (12.15), `ubuntu:24.04`,
-`fedora:41`; Docker 29.7.2 on WSL2. `-- -serverUrl ws://127.0.0.1:9/ws`
-(nothing listens) except where named.
-
-| Case | Result |
-|---|---|
-| Debian slim + `libfontconfig1 libx11-6 libice6 libsm6` (no libssl), `:99` | exit 1, no window; stderr and `launcher.log`: `launcher: cannot start: missing system library libssl (OpenSSL 3 or 1.1), install libssl3 (Ubuntu 24.04: libssl3t64) or openssl-libs (Fedora) with your package manager` / `launcher: none of libssl.so.3, libssl.so.1.1, libssl.so.1.0.2, libssl.so.1.0.0, libssl.so.10, libssl.so.4 could be loaded` |
-| same image, `--selftest`; `--shot /tmp/x.png --state devbuild --game stopped` | OVERALL: PASS; `shot: … 560x360`, both exit 0 (neither is checked) |
-| + `libssl3 ca-certificates` | window up (still running at the timeout), `launcher: start, …` |
-| Ubuntu + `libfontconfig1 libx11-6 libice6 libsm6 ca-certificates` (base `libssl3t64`) | window up |
-| Fedora 41 + `fontconfig libX11 libICE libSM` | window up |
-| Debian + libssl3, `libssl.so.3` renamed `libssl.so.77`, `-serverUrl wss://example.com/ws` | refused as above; with `DOTNET_OPENSSL_VERSION_OVERRIDE=77`: window up and `stats unreachable (… 404 (Not Found).)`, i.e. the runtime's TLS ran through the override |
-| same rename, the **released** launcher (no check), `CLR_OPENSSL_VERSION_OVERRIDE=77` | `No usable version of libssl was found` / `Aborted`, exit 134: .NET 10 ignores `CLR_…`, so refusing there refuses nothing the runtime would take; with `DOTNET_…=77` it runs |
-
-The first four rows ran once more on the final build, with the
-same results. The earlier Debian+libssl3, Ubuntu and Fedora runs used the
-default server URL, so their stats poll made an anonymous
-`GET /api/stats` to production; all later runs used the dead address or
-`example.com`.
-
-**Not verified.** A host with only OpenSSL 1.1 or 1.0 (no image tried has
-one); a libssl that loads but lacks a symbol the shim needs (still a
-native abort, as before); arm64; a real desktop.
-
-## #208 — PLAY that cannot start the game, and a game that stops, say why (2026-12-23)
-
-**The libraries.** In the Debian image with the full game set
-(`libxcursor1 libxext6 libxinerama1 libxrandr2 libxi6 libxrender1 libgl1
-libgl1-mesa-dri`), the game alone (`game/SpaceAdventure.x86_64 --
--serverUrl ws://127.0.0.1:9/ws`, no session), one library's files moved
-away at a time:
-
-| Removed | Game |
-|---|---|
-| none | exit 64, `boot: no session …` |
-| `libXinerama.so.1` | exit 64, the same: **not needed** |
-| `libXrender.so.1` | exit 1, "Can't load XCursor dynamically" (a dependency of libXcursor) |
-| `libXrandr.so.2` | exit 139, no output |
-| `libXcursor.so.1` / `libXext.so.6` / `libXi.so.6` | exit 1, "Can't load XCursor / Xext / Xinput2 dynamically" |
-
-In every row `logs/godot.log` existed under the user dir afterwards,
-including the segfault: the path the window gives is true.
-`NativeLibrary.Load` with libXrender gone says `Unable to load shared
-library 'libXcursor.so.1' …` + `libXrender.so.1: cannot open shared object
-file`, so the check names libXrender through #202's `MissingLibrary`
-(a selftest check holds that message).
-
-**PLAY, in containers** (`sa207-debclick` = the full set + `xdotool`;
-a fake session written to `sa.cfg` so PLAY's sign-in gate opens; the
-extracted AppDir is a DEV BUILD, so the update gate is open; dead server):
-
-| Case | Result |
-|---|---|
-| no `libXrandr.so.2`, `--autoplay` | `launcher: the game cannot start: missing system library libXrandr.so.2, install it with your package manager` (stderr and log), launcher exit 1, no game process |
-| no `libXrender.so.1`, `--autoplay` | the same naming `libXrender.so.1`, exit 1 |
-| no `libXrandr.so.2`, PLAY clicked (`xdotool`) | window stays; screenshot: `THE GAME CANNOT START · MISSING · libXrandr.so.2, install it with your package manager` under the server line; launcher still running |
-| full set, `--autoplay` | `launcher: play, game pid 96`, the game running 15 s later; its `godot.log` has the GL and audio lines; a screenshot during a clicked run shows the game's own CHARACTERS page ("could not load characters · retry": the dead server) |
-| full set, PLAY clicked, the game `kill -KILL <its pid>` | `game exited 137: ShowStopped`, `the game stopped unexpectedly, its log: /root/.local/share/godot/app_userdata/Space Adventure/logs/godot.log`, `window back (SIGNED IN · pilot@example.com)`; screenshot: `THE GAME STOPPED UNEXPECTEDLY · EXIT 137 · its log: ~/.local/share/godot/app_userdata/Space Adventure/logs/godot.log` |
-| full set, `--autoplay`, the game killed | `game exited 137: Exit`, the same log lines, launcher **exit 137**, no window left waiting |
-
-**Outside a container** (WSL2 Ubuntu, WSLg `DISPLAY=:0`, the same AppDir,
-`XDG_DATA_HOME=/tmp/sa207/xdg` so the real `sa.cfg` was untouched): a
-throwaway account registered on kind (`POST /api/register`,
-`/api/game-login`, `X-Requested-With: sa-client`), its session in the
-scratch `sa.cfg`; `AppRun -- -serverUrl ws://127.0.0.1:18080/ws`; PLAY
-clicked with `xdotool` (from a container on the host's X socket); 15 s
-later the game (pid 1116055, child of the launcher) was `kill -KILL`ed.
-`launcher.log`: `play, game pid 1116055` → `game exited 137: ShowStopped`
-→ `the game stopped unexpectedly, its log: /tmp/sa207/xdg/godot/
-app_userdata/Space Adventure/logs/godot.log` → `window back (SIGNED IN ·
-sa207-…@example.…)`; the window (`xwd`) showed `SERVER · ONLINE · 0
-PLAYING` and the stopped line. The launcher was then ended by its PID.
-
-**Shots** (`--shot … --state uptodate --login signedin --game
-<stopped|missing>`, looked at): `test/out/ui/p208-stopped.png`,
-`p208-missing.png`, and `p208-stopped-windows.png` (from the win-x64
-publish through WSL interop: the path reads `%APPDATA%\Godot\…`, no user
-name). The head is Staatliches in the danger colour, the library or path
-in the body font (Staatliches capitalised `LIBXRANDR.SO.2` and the path in
-the first try, which is wrong to copy on Linux); two lines at most on
-Linux and Windows.
-
-**Checks.** `make launcher-test`: OVERALL: PASS (78 checks: the exit
-table with and without `--autoplay`, the stopped and cannot-start lines,
-the libssl names and override, the game libraries with a fake loader and
-the real messages). `dotnet build client/SpaceAdventure.Client.slnx`: 0
-warnings, 0 errors. Windows: `dotnet publish … -r win-x64`, the exe's
-`--selftest` through WSL interop: OVERALL: PASS, 78.
-
-**Not verified.** A crash with an update already downloaded (RESTARTING…
-into it) was not run: it needs an installed build and a feed; it is the
-hand-back-with-update path, checked in the table only. A real segfault
-through the launcher (the library check now stops it first). That the
-line clears on the next successful PLAY (by reading). Windows was not run
-for real (no game crash, no window), and its game log path is by reading
-Godot's default. The game's run against kind was not followed past 15 s
-(no character, no world). Fedora was not tried for #208. The sweep
-beyond the launcher (`make harness`, `godot-*`, `test-pg`) was not run:
-the change is the launcher and docs only. The throwaway kind account
-(`sa207-…@example.com`) is still in kind's database.
+- `dotnet build client/SpaceAdventure.Client.slnx --no-restore` passed with zero warnings or errors.
+- `SpaceAdventure.exe --selftest` and Godot 4.7.2 `--headless --path client/godot -- -selftest` both reported OVERALL PASS. The headless renderer reported resource leaks on exit. The graphical runs logged no errors.
+- Launcher `--shot` captured sign-in, signed-in, busy, failure, checking, updating, restarting, offline and development states.
+- Godot `-uiChars` captured select, create, empty, edit, delete confirmation, loading and failed with sample data at 720p. Rechecked selection and failure at 1080p.
+- Opened the launcher against the local station server using a development helper for Play. Packaged sign-in through deployment remains unverified.

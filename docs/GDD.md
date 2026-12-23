@@ -1441,10 +1441,10 @@ exits 1: `launcher: cannot open its window: <why>` (no `DISPLAY` /
 library by name, e.g. `libfontconfig.so.1`), then the exception's own type
 and message on one line. A crash after the window is up is not caught and
 behaves as before. The Linux host requirements are in docs/RUNBOOK.md
-"Releases".
+"Linux client host requirements".
 
-**A missing libssl says why too** (#207). On Linux, before Avalonia
-starts (not for `--selftest` / `--shot`, which make no HTTPS call), the
+**A missing libssl says why too** (#207). On Linux, once it holds the
+launcher lock (below) and before Avalonia starts (not for `--selftest` / `--shot`, which make no HTTPS call), the
 launcher `dlopen`s the libssl names .NET 10's OpenSSL shim tries, in its
 order (`opensslshim.c`: `libssl.so.$DOTNET_OPENSSL_VERSION_OVERRIDE` when
 set, then `.3`, `.1.1`, `.1.0.2`, `.1.0.0`, `.10`, `.4`). If none loads it
@@ -1454,15 +1454,13 @@ the package to install) and the names tried, to stderr and
 process aborted natively on the first HTTPS call a second later, logging
 nothing. The check fails open: if it throws, the launcher starts.
 
-**Window.** 560 × 360, centred, windowed, not resizable, title "Space
-Adventure", the Scrapyard Comic palette and the display font
-(`client/godot/fonts`, linked into the launcher) on a plain dark panel.
+**Window.** Sunward Divide opens in a centred 1024 × 576 window. The sunrise artwork sits behind a separate vector wordmark and the live controls.
 
 | Region | Content |
 |---|---|
-| Header | `SPACE ADVENTURE`, the build label (`v1.0.41 · 3cbd797` installed / `dev · 3cbd797`) right-aligned |
-| Account column (left, ~40 %) | the sign-in column of "Accounts, launcher login and characters (Phase 16)" below |
-| Status column (right) | the update line and its progress bar; the server line; `PLAY` (wide, primary) and `QUIT` (small) underneath |
+| Left | Sign in or create an account. Once signed in, show the email, PLAY and SIGN OUT. |
+| Below account | When the last PLAY did not lead to a running game, why (#208, below); then update status and download progress |
+| Footer | Server status, build label and QUIT |
 
 **Update line, binding states** (the `Launcher` model is a pure state
 machine, checked by the launcher's `--selftest`):
@@ -1519,7 +1517,7 @@ first loads the X11 libraries the game cannot start without
 (`libXcursor.so.1`, `libXext.so.6`, `libXrandr.so.2`, `libXi.so.6`;
 without libXrandr the game segfaults with no output). One missing (or a
 dependency of one, e.g. `libXrender.so.1` under libXcursor): the game is
-not started, the window stays and shows, under the server line, `THE GAME
+not started, the window stays and shows, above the update line, `THE GAME
 CANNOT START · MISSING · <library>, install it with your package
 manager`, and the launcher log has the same. GL is not checked (Godot
 says that itself). A missing game exe or a failed process start shows
@@ -1554,7 +1552,7 @@ fight.
 |---|---|
 | `64` (SIGN OUT, a dead session, no session at start) | re-reads `sa.cfg` and shows its window again; if an update is downloaded, `RESTARTING…` into it instead |
 | `0` (a normal quit) | applies a downloaded update (no restart: the player chose to quit) and exits 0 |
-| anything else (`1` the game's own failure, a crash: `128+signal` on Linux, e.g. `139` a segfault, `137` killed) | shows its window again with `THE GAME STOPPED UNEXPECTEDLY · EXIT <code> · its log: <path>` under the server line (#208); if an update is downloaded, `RESTARTING…` into it instead, as for 64 |
+| anything else (`1` the game's own failure, a crash: `128+signal` on Linux, e.g. `139` a segfault, `137` killed) | shows its window again with `THE GAME STOPPED UNEXPECTEDLY · EXIT <code> · its log: <path>` above the update line (#208); if an update is downloaded, `RESTARTING…` into it instead, as for 64 |
 | anything else, under `--autoplay` | as `0` (nobody is at the window), but exits with the game's code |
 
 64 is the game's only use of that code; `0`/`1` are its normal and rig
@@ -1565,6 +1563,18 @@ Godot\app_userdata\Space Adventure\logs\godot.log`; Godot writes it even
 for a run that segfaults, and moves it aside at the next start. Under
 `--autoplay` PLAY that cannot start the game also ends the launcher
 (exit 1).
+
+**One launcher per user (#201).** The launcher takes `launcher.lock`
+beside `sa.cfg` (an exclusive handle, held until the process exits; the
+OS drops it with its holder, so a file left by a crash does not block)
+before it writes anything. A second start that finds it held writes
+`launcher.show` there, prints one line and exits 0: no `launcher.log`,
+no marker, no window, no game, no update check. A launcher whose window
+is showing deletes `launcher.show` and brings its window to the front;
+while hidden (the game running) it ignores it and deletes it when the
+window comes back. Velopack hook runs, `--selftest` and `--shot` take no
+lock. A lock that cannot be made for another reason (an unwritable
+directory) is logged and the launcher runs unguarded.
 
 **The game without the launcher.** A non-rigged start reads `sa.cfg`:
 a session opens the character select; no session prints `boot: no
@@ -1581,8 +1591,8 @@ check, `OVERALL: PASS`): both models, the `sa.cfg` identity edit (other
 sections byte for byte, odd characters, a missing file), the exit-code
 table and its lines, argument forwarding, the stall guard, the start
 failure lines, the libssl names and the game's libraries (a fake
-loader), a button from the keyboard; CI runs it (`make
-launcher-test`, and the published Linux launcher in `client-export`).
+loader), the single-launcher lock and its show signal, a button from the
+keyboard; CI runs it (`make launcher-test`, and the published Linux launcher in `client-export`).
 `--shot <abs png> --state
 <checking|updating|restarting|uptodate|devbuild|offline> [--login
 <signedout|busy|signedin|failed>] [--focus play] [--game
@@ -1599,8 +1609,8 @@ game's `-uiLauncher`, `-uiLogin`, `-uiPlayAfter`, `-uiPlayReal` and
 Phase 15 reserved the launcher's left column. This fills it, closes the
 side doors, and puts characters between PLAY and the world. **The only
 way into the world is an account, and an account plays one of its
-characters.** Sign up and sign in happen in the launcher; PLAY is dark
-until signed in; PLAY opens the game window on a character select, and
+characters.** Sign up and sign in happen in the launcher; PLAY appears
+after sign-in; PLAY opens the game window on a character select, and
 the world is joined as the chosen character. Phase 7's coexistence rule
 (anonymous tokens join as guests), its link codes, the site's mint/import
 page and the game's F1 link panel are removed — one identity, one door.
@@ -1650,10 +1660,10 @@ a gender, and armor is built for every one of them (`armor.py`
 
 | Model (picker) | Gender | id | source |
 |---|---|---|---|
-| `COLONIST` | M | `char.player` | human.py, as today |
-| `COLONIST` | F | `char.player.f` | human.py variant, `gender` macro 0.0 |
-| `VANGUARD` | M | `char.ubc` | Quaternius UBC Superhero_Male, as today |
-| `VANGUARD` | F | `char.ubc.f` | Quaternius UBC Superhero_Female, the same recipe |
+| `BODY A` | M | `char.player` | human.py, as today |
+| `BODY A` | F | `char.player.f` | human.py variant, `gender` macro 0.0 |
+| `BODY B` | M | `char.ubc` | Quaternius UBC Superhero_Male, as today |
+| `BODY B` | F | `char.ubc.f` | Quaternius UBC Superhero_Female, the same recipe |
 
 The player **spawn row** carries the body: `data` is the name, and a
 player whose body is not `char.player` appends `\0` + the body id. A
@@ -1672,9 +1682,11 @@ UI base, Scrapyard Comic), not the launcher's.
 
 | Region | Content |
 |---|---|
-| Stage (right ~60 %) | the selected character's body on a plain dark floor under one key light, idle clip, turning slowly — drawn in the main viewport by the asset registry, no SubViewport (gl_compat draws those unlit) |
-| List (left) | `CHARACTERS`; one row per character: name, model + gender, credits, `last played`; the selected row framed; `NEW CHARACTER` (dark when five exist); `PLAY` (primary, dark with nothing selected); `SIGN OUT` (small) |
-| Create (replaces the list) | `NAME` field; `GENDER` toggle `M / F`; `MODEL` toggle `COLONIST / VANGUARD` — the stage swaps as you toggle; `CREATE` (primary, dark until the name passes the client-side length rule), `CANCEL`; the server's reason under the buttons on 400/409 |
+| Stage (right 62.5%) | A live character in the main viewport against an orbital observation deck. Drag to rotate. |
+| List (left) | Slot count, numbered names, credits and last played. NEW CHARACTER is available below five slots. EDIT and PLAY use the highlighted character. SIGN OUT and EXIT GAME are always available on the list. |
+| Create | Name, gender, body type, hair, skin and suit colour. The preview updates immediately. CREATE requires a valid name. CANCEL returns to the list. |
+
+Body A and Body B are cosmetic model choices. Neither commits the player to a class or faction. Character creation and orbital training have no faction selection step.
 
 Rules:
 
@@ -1689,7 +1701,7 @@ Rules:
   token, exactly today's `Connect` from there on. SIGN OUT is the
   launcher's: `POST /api/logout`, keys cleared, the game exits 64 and
   the launcher window comes back (`SignedOut`).
-- `SignedIn` in the launcher shows `SIGNED IN · name@host` (there is no
+- `SignedIn` in the launcher shows `name@host` (there is no
   character yet to name); the character's name is the nametag.
 - Rig runs (`-token`, `-play`, the `Rigged` set) skip the screen and
   connect as today (`-uiSelectPlay` goes through it) — the server they talk to seats them (storeless or `SA_GUESTS=1`).
@@ -1701,16 +1713,16 @@ Rules:
 
 #### Account column in the launcher
 
-(Left, ~40 %), a pure `Login` model beside the update model (both in
+(Left, ~30 %), a pure `Login` model beside the update model (both in
 `client/launcher/Models.cs` since #196), checked by the launcher's
 `--selftest`:
 
 | State | Column | PLAY |
 |---|---|---|
-| `SignedOut` | `ACCOUNT`; `EMAIL`, `PASSWORD` (masked); `SIGN IN` (primary), `CREATE ACCOUNT` (small); `Sign in to play` | **disabled** |
+| `SignedOut` | `Email address`, `Password` (masked); `SIGN IN` (primary), `CREATE ACCOUNT` (small); `Sign in to play` | **disabled** |
 | `Busy(what)` | fields disabled, `SIGNING IN…` / `CREATING ACCOUNT…` | disabled |
-| `SignedIn(email)` | `SIGNED IN · name@host` (shortened with `…` past the column); `SIGN OUT` | per the update state |
-| `Failed(reason)` | the `SignedOut` column with the reason under the buttons: `WRONG EMAIL OR PASSWORD` (401), `EMAIL ALREADY REGISTERED` (409), `PASSWORD TOO SHORT` (400), `TOO MANY TRIES · wait a moment` (429), `SIGNED OUT · sign in again` (a 401 on PLAY), `SITE UNREACHABLE` (anything else, detail in the log) | disabled |
+| `SignedIn(email)` | `name@host` (shortened with `…` past the column); `SIGN OUT` | per the update state |
+| `Failed(reason)` | the `SignedOut` column with the reason above the fields: `WRONG EMAIL OR PASSWORD` (401), `EMAIL ALREADY REGISTERED` (409), `PASSWORD TOO SHORT` (400), `TOO MANY TRIES · wait a moment` (429), `SIGNED OUT · sign in again` (a 401 on PLAY), `SITE UNREACHABLE` (anything else, detail in the log) | disabled |
 
 - **PLAY = signed in AND the update state allows it.** Both gates.
 - **Remembered.** A successful sign-in or sign-up writes the session and
@@ -4078,8 +4090,13 @@ drops are disabled here. Recovery keeps completed objectives. The range
 tops up to two practice magazines including the loaded rounds. Hit all
 three different targets and complete a reload to qualify. Rejoining after
 qualification or a confirmed skip leads to the dock. Replay is disposable
-and leaves live possessions and rewards untouched. Deployment and the
-permanent starter kit are reserved for #194.
+and leaves live possessions and rewards untouched. At dock 05, E shows the destination and starter kit. Enter confirms
+boarding and Escape cancels. Deployment lands the character near the safe
+relay mast in Colony 01. Keep the chosen suit and one Pocket Pulser, using
+the crafted instance or an equivalent for skips when no live Pulser exists.
+Equip it if the primary slot is empty. Top up to 24 live cells once. No
+training ammo crosses to the planet. Returning characters with a completed
+deployment rejoin at the relay without a new grant.
 
 ## Station presentation (#191)
 

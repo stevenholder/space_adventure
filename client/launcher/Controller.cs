@@ -13,6 +13,9 @@
 //   - The game exits 64 (HandBack: SIGN OUT, a dead session): the window
 //     comes back. 0: a downloaded update is applied, and we exit. Anything
 //     else (a crash): the window comes back saying so (#208).
+//   - A second launcher (Program, #201) exits at once and leaves
+//     launcher.show: a visible window comes to the front; a hidden one
+//     (the game running) ignores it.
 
 using System;
 using System.Diagnostics;
@@ -64,6 +67,7 @@ namespace SpaceAdventure.Launch
         private readonly string _serverUrl;
         private readonly string _cfg = SaCfg.DefaultPath();
         private readonly string _marker = Path.Combine(SaCfg.UserDir(), "update-ready");
+        private readonly string _show = Path.Combine(SaCfg.UserDir(), Program.ShowFile);
         private readonly Launcher _launch = new Launcher();
         private readonly Login _login = new Login();
         private LauncherWindow _window;
@@ -71,7 +75,7 @@ namespace SpaceAdventure.Launch
         private bool _autoplay;
         /// <summary>--autoplay was given: nobody is at the window, so a game that cannot start or crashes ends us (#208).</summary>
         private readonly bool _rig;
-        /// <summary>Why the last PLAY did not lead to a running game (#208), shown under the server line; null when nothing went wrong.</summary>
+        /// <summary>Why the last PLAY did not lead to a running game (#208), shown in the window's status text; null when nothing went wrong.</summary>
         private (string Head, string Detail)? _gameLine;
         private DateTime _nextStats;
         private bool _statsBusy;
@@ -95,7 +99,9 @@ namespace SpaceAdventure.Launch
         {
             Log.Open(LogFile());
             Log.Line($"launcher: start, server {_serverUrl}, game {GameExe()}");
+            if (Program.Unguarded != null) Log.Line($"launcher: no single-launcher lock ({Program.Unguarded}), running unguarded");
             TryDelete(_marker); // a marker from a run that ended without applying is stale
+            TryDelete(_show);
             _window = new LauncherWindow(Play, () => Exit(0),
                 (email, pw) => _ = SignIn(email, pw, false),
                 (email, pw) => _ = SignIn(email, pw, true),
@@ -139,6 +145,12 @@ namespace SpaceAdventure.Launch
         private void Tick()
         {
             if (!_window.IsVisible) return;
+            if (Program.TakeSignal(_show))
+            {
+                if (_window.WindowState == Avalonia.Controls.WindowState.Minimized) _window.WindowState = Avalonia.Controls.WindowState.Normal;
+                _window.Activate();
+                Log.Line("launcher: a second launcher started, window to the front");
+            }
             Redraw();
             // Rig: --autoplay presses PLAY the first time both gates open,
             // so the launcher → game path runs with nobody at the window.
@@ -510,6 +522,7 @@ namespace SpaceAdventure.Launch
                     _gameLine = next == After.ShowStopped ? StoppedLine(code) : null;
                     LoadLogin();
                     _nextStats = DateTime.MinValue;
+                    TryDelete(_show); // a second start while the game ran is not a request now
                     Redraw();
                     _window.Show();
                     _window.Activate();

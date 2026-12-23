@@ -1,8 +1,9 @@
 // --selftest: the launcher's checks that need no display, no network and no
 // install -- the two models (moved here from the game's -selftest with them),
 // the sa.cfg identity edit, the exit-code table, the stall guard, the lines a
-// window that cannot open prints, the libssl and game-library checks. Console
-// runner, one line per check, exit 0/1, same shape as the game's -selftest.
+// window that cannot open prints, the libssl and game-library checks, the
+// single-launcher lock. Console runner, one line per check, exit 0/1, same
+// shape as the game's -selftest.
 
 using System;
 using System.Collections.Generic;
@@ -96,6 +97,9 @@ namespace SpaceAdventure.Launch
 
             StartFailedChecks(Check);
             LibraryChecks(Check);
+
+            try { GuardChecks(Check); }
+            catch (Exception e) { Check($"guard: no exception ({e.Message})", false); }
 
             // Last: it starts Avalonia, whose synchronization context would
             // deadlock the blocking waits above.
@@ -277,6 +281,40 @@ namespace SpaceAdventure.Launch
                 File.WriteAllText(crlf, "[identity]\r\n\r\nsession=\"old\"\r\n\r\n[x]\r\n\r\ny=1\r\n");
                 SaCfg.Write(crlf, new Dictionary<string, string> { ["session"] = "new" });
                 Check("sa.cfg: CRLF lines keep their endings", File.ReadAllText(crlf) == "[identity]\r\n\r\nsession=\"new\"\r\n\r\n[x]\r\n\r\ny=1\r\n");
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>One launcher per user (#201): the lock and the show signal, on separate handles as two processes would hold them.</summary>
+        private static void GuardChecks(Action<string, bool> Check)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "sa-launcher-guard-" + Environment.ProcessId);
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string path = Path.Combine(dir, "sub", Program.LockFile);
+                bool first = Program.TryLock(path, out FileStream held, out string why);
+                Check("guard: the first launcher takes the lock (and its directory)", first && held != null && why == null);
+                bool second = Program.TryLock(path, out FileStream twice, out string why2);
+                Check("guard: a second launcher cannot while the first holds it", !second && twice == null && why2 == null);
+                held.Dispose();
+                Check("guard: the lock file stays on disk after its holder", File.Exists(path));
+                bool after = Program.TryLock(path, out FileStream again, out _);
+                Check("guard: a leftover file does not block, only a live holder", after && again != null);
+                again?.Dispose();
+
+                string blocked = Path.Combine(dir, "a-file");
+                File.WriteAllText(blocked, "");
+                bool odd = Program.TryLock(Path.Combine(blocked, Program.LockFile), out FileStream none, out string reason);
+                Check("guard: a lock that cannot be made (unwritable dir) runs unguarded, with a reason", odd && none == null && !string.IsNullOrEmpty(reason));
+
+                string show = Path.Combine(dir, Program.ShowFile);
+                Check("guard: no signal, nothing to show", !Program.TakeSignal(show));
+                Program.LeaveSignal(show);
+                Check("guard: a second start's signal is taken once and deleted", Program.TakeSignal(show) && !File.Exists(show) && !Program.TakeSignal(show));
             }
             finally
             {

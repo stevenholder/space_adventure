@@ -35,7 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The game's display font, linked, not copied. -->
+    <AvaloniaResource Include="Dawn.png" />
     <AvaloniaResource Include="../godot/fonts/Staatliches-Regular.ttf" Link="Assets/Fonts/Staatliches-Regular.ttf" />
   </ItemGroup>
 
