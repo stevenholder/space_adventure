@@ -4187,3 +4187,19 @@ records passed verification, the Python winding and Node import self-tests passe
 and the solution built cleanly. Station checks passed both routes and the firing
 barrier with all nine assets loaded. The timed leg remained 5.02 s. Texture URI
 checks now normalize native path separators to forward slashes on Windows.
+
+### Arrivals lounge • Surface pass 2 (#192)
+
+Compare [spawn](visual/reference/orbital-station/lounge-v2/01-arrivals.webp)
+and [seating](visual/reference/orbital-station/lounge-v2/06-observation.webp)
+at the previous camera poses. Inspect [upholstery](visual/reference/orbital-station/lounge-v2/10-seat.webp)
+and the [deck](visual/reference/orbital-station/lounge-v2/11-threshold.webp) at close range.
+The same Blender command generates two UV sets for panel edges. Godot adds a shared
+procedural swatch, contact shading, angle-dependent glazing and a static reflection
+probe. The lighting and planet changes affect views throughout the station.
+Allow the probe to warm up before comparing frames. Capture mode now writes 11 shots.
+
+Windows GL Compatibility, Godot 4.7.2 .NET and Blender 4.5.9. The solution built
+without warnings. Art verification passed all 299 rows and both art self-tests.
+The fixed-step station run passed the gate and range checks and both routes
+with a 5.02 s bench-to-range walk. No gameplay changes or frame-time benchmark.

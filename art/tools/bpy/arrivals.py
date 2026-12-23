@@ -94,6 +94,19 @@ def frame(width, bottom, top, clip, y, depth, band, color):
 
 def save(key, description, preview):
     bm.normal_update()
+    # Distances in metres to opposite sides of each untriangulated panel.
+    # The shader can wear the perimeter without outlining internal diagonals.
+    near = bm.loops.layers.uv.new('Panel')
+    far = bm.loops.layers.uv.new('Opposite')
+    for face in bm.faces:
+        tangent = max(face.edges, key=lambda edge: edge.calc_length())
+        u = (tangent.verts[0].co - tangent.verts[1].co).normalized()
+        v = face.normal.cross(u).normalized()
+        coords = [(loop.vert.co.dot(u), loop.vert.co.dot(v)) for loop in face.loops]
+        xs, ys = zip(*coords)
+        for loop, (x, y) in zip(face.loops, coords):
+            loop[near].uv = x-min(xs), y-min(ys)
+            loop[far].uv = max(xs)-x, max(ys)-y
     bmesh.ops.triangulate(bm, faces=list(bm.faces))
     mesh = bpy.data.meshes.new(key)
     bm.to_mesh(mesh)

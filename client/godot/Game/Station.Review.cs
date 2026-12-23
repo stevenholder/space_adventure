@@ -60,12 +60,15 @@ public partial class Station
         ("03-fabrication",16,8,-60,0), ("04-range",32,.5f,0,0),
         ("05-dock",36,8,180,0), ("06-observation",8,17,125,0),
         ("07-departures",34,15,139,0), ("08-airlock",34,18,-90,0),
-        ("09-skip",15,18,-90,0)
+        ("09-skip",15,18,-90,0), ("10-seat",3.2f,16.7f,86,-21),
+        ("11-threshold",6.5f,15.6f,-21,-18)
     };
     private int frame;
+    private int warmup = 18; // Let the one-shot reflection probe finish before the first capture.
     public override void _Process(double delta)
     {
         if (Capture == null || Check) return;
+        if (warmup-- > 0) return;
         var shot = Shots[frame / 6];
         walker.Position = new(shot.X,0,shot.Z);
         walker.RotationDegrees = new(0,shot.Yaw,0);

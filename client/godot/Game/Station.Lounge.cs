@@ -47,10 +47,20 @@ public partial class Station
         // Panoramic port bay and the forward observation window.
         Block(0, 2.5f, 18, .88f, 5, 12);
         Block(10, 2.5f, 24, 12, 5, .88f);
+        var glass = new QuadMesh {
+            Size = new(3.61f, 4.02f),
+            Material = new ShaderMaterial { Shader = new Shader { Code = Glazing } }
+        };
+        void Pane(Vector3 position, float yaw) => AddChild(new MeshInstance3D {
+            Mesh = glass, Position = position, RotationDegrees = new(0, yaw, 0),
+            Layers = 2, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         for (int i = 0; i < 3; i++)
         {
             Place("window", 0, 0, 14 + i * 4, 90);
             Place("window", 6 + i * 4, 0, 24, 180);
+            Pane(new(.19f, 2.64f, 14 + i * 4), 90);
+            Pane(new(6 + i * 4, 2.64f, 23.81f), 180);
         }
         for (int i = 0; i <= 3; i++)
         {

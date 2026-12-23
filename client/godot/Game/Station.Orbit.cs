@@ -11,11 +11,19 @@ public partial class Station
         AddChild(new WorldEnvironment { Environment = new Godot.Environment {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = sky,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color("c8dbfa"), AmbientLightEnergy = .46f,
+            AmbientLightColor = new Color("c8d7f4"), AmbientLightEnergy = .39f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled } });
+        // Capture the interior once. Box projection keeps the overhead bars and
+        // windows aligned with the lounge rather than reflecting the bare sky.
+        AddChild(new ReflectionProbe {
+            Position = new(10,2.5f,18), Size = new(20.4f,5.5f,12.5f),
+            OriginOffset = new(-3,0,0), BoxProjection = true, Intensity = 1.05f,
+            AmbientMode = ReflectionProbe.AmbientModeEnum.Environment,
+            CullMask = 1, // Keep the glass out of its own reflection.
+            EnableShadows = true, UpdateMode = ReflectionProbe.UpdateModeEnum.Once });
         AddChild(new DirectionalLight3D {
-            RotationDegrees = new(-23,-58,0), LightColor = new Color("ffdda6"),
-            LightEnergy = 1.03f, ShadowEnabled = true, DirectionalShadowMaxDistance = 70 });
+            RotationDegrees = new(-20,-65,0), LightColor = new Color("ffd29a"),
+            LightEnergy = .79f, LightSpecular = .47f, ShadowEnabled = true, DirectionalShadowMaxDistance = 52 });
         void WorkLight(float x,float z,float radius,Color tint,float energy)
         {
             AddChild(new OmniLight3D { Position = new(x,3.72f,z),
@@ -25,9 +33,10 @@ public partial class Station
         WorkLight(19,6,9,Light,1.85f);
         WorkLight(31,5,10,new Color("a9ddff"),1.5f);
         WorkLight(32,-12,9,Light,2.6f);
-        WorkLight(7,14,8,Light,1.3f);
-        WorkLight(2.8f,17,8,new Color("ffcf97"),1.85f);
-        WorkLight(10,21,10,new Color("ffe7c6"),1.45f);
+        WorkLight(7,14,7,new Color("ffd391"),1.08f);
+        WorkLight(2.8f,17,7,new Color("ffdbb4"),1.48f);
+        WorkLight(4,21,6,new Color("b3ddff"),1.15f);
+        WorkLight(10,21,10,new Color("ffe7c6"),1.18f);
         WorkLight(16,18,9,Teal,.8f);
         WorkLight(36,15,9,Light,1.8f);
     }
@@ -64,13 +73,14 @@ public partial class Station
             vec3 color = vec3(.012,.028,.071) + .52 * step(.9986,hash(floor(d.xz*953.+d.y*901.)));
             if(limb>0.) {
                 vec2 p = (d.xz * (1.1 - sqrt(limb*(limb+.238))))*12.;
-                float rock = terrain(p);
+                float rock = terrain(p + .46*vec2(terrain(p*1.7),terrain(p*1.7-4.)));
                 float land = smoothstep(.53,.55,rock);
-                vec3 sea = mix(vec3(.018,.17,.36),vec3(.09,.76,.81),smoothstep(.345,.55,rock));
+                vec3 sea = mix(vec3(.028,.19,.32),vec3(.12,.57,.63),smoothstep(.345,.55,rock));
                 vec3 dry = mix(vec3(.97,.69,.36),vec3(.23,.32,.18),smoothstep(.54,.73,rock));
                 color = mix(sea,dry,land);
-                float cloud = terrain(p*1.9+vec2(2.0,1.1)*rock);
-                color = mix(color,vec3(.99,.96,.9),smoothstep(.49,.68,cloud));
+                vec2 wind = p*vec2(2.4,1.9)+vec2(2.0,1.1)*rock;
+                float cloud = terrain(wind + .78*terrain(wind*1.6));
+                color = mix(color,vec3(.95,.93,.89),smoothstep(.52,.7,cloud));
                 color = mix(color,vec3(.43,.76,1.),.68*exp(-limb*9.));
             }
             float dusk = pow(sun, 6.);

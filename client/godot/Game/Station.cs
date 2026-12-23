@@ -30,6 +30,7 @@ public partial class Station : Node3D
             ProcessMode = ProcessModeEnum.Disabled;
             return;
         }
+        FinishLounge();
         Habitat();
         Furnish();
         Lighting();
