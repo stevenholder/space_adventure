@@ -8646,7 +8646,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8868,
+      "tris": 8976,
       "surfaces": {
         "hair": [
           "hair",
@@ -8666,7 +8666,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8868,
+      "tris": 8976,
       "surfaces": {
         "hair": [
           "hair",
@@ -8686,7 +8686,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8868,
+      "tris": 8976,
       "surfaces": {
         "hair": [
           "hair",
@@ -8706,7 +8706,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8868,
+      "tris": 8976,
       "surfaces": {
         "hair": [
           "hair",
@@ -8726,7 +8726,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8868,
+      "tris": 8976,
       "surfaces": {
         "hair": [
           "hair",
@@ -8946,7 +8946,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8772,
+      "tris": 8960,
       "surfaces": {
         "hair": [
           "hair",
@@ -8966,7 +8966,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8772,
+      "tris": 8960,
       "surfaces": {
         "hair": [
           "hair",
@@ -8986,7 +8986,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8772,
+      "tris": 8960,
       "surfaces": {
         "hair": [
           "hair",
@@ -9006,7 +9006,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8772,
+      "tris": 8960,
       "surfaces": {
         "hair": [
           "hair",
@@ -9026,7 +9026,7 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 8772,
+      "tris": 8960,
       "surfaces": {
         "hair": [
           "hair",
