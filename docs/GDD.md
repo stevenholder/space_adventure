@@ -1773,21 +1773,22 @@ same body, and gives every character a **hair** choice.
   node, so the player sees from 1.65; the server's shot origin stays the
   shared 1.70 — a 5 cm offset, accepted and noted here, not a per-body
   server table.
-- **Eyebrows** are the Quaternius `Eyebrows_Regular` / `Eyebrows_Female`
-  meshes, refitted to the MakeHuman brow and weighted to the head bone,
-  shipped inside the body glb as part of `head` (the client hides `head`
-  for the local player; helmets cover `head`/`hair` as before).
-- Everything the client and armor.py rely on is unchanged: bone names,
-  the three meshes, the clips, `eye` and `hand.*` mounts, the `@body`
-  armor variants (rebuilt for the new shape).
+- Both Colonists start in sleeveless jersey undershirts and fitted briefs.
+  The suit palette colors the slate panels. Bare hands and feet take the
+  skin tone. The feet retain the `legs/boot` coverage key for worn boots.
+  Armor attaches over the underclothes.
+- Eyes and tapered brows belong to `head`. Both eyes face forward in
+  head space. The five body parts, clips, bones, `eye` and `hand.*`
+  mounts, and fitted armor variants retain their gameplay contracts.
 
-**Hair** is its own asset family, worn like armor:
+**Hair** is its own asset family, worn like armor.
 
-- `hair.<style>@<body>` glbs — the Quaternius styles (`buzzed`,
-  `buzzed_female`, `buns`, `long`, `simple_parted`, `beard`, and whatever
-  else the pack's glTF folder holds), each fitted to each of the four
-  heads and weighted to its head bone, built by `art/tools/bpy/hair.py`
-  the way armor.py builds `<piece>@<body>`. Plus `hair.none`.
+- Each style has a separate `hair.<style>@<body>` asset on the head joint
+  of each of the four bodies. Helmets hide it. The original Quaternius
+  styles are `buzzed`, `buzzed_female`, `buns`, `long`, `simple_parted`
+  and `beard`. The Blender styles are `fade` (Buzz Fade), `waves`,
+  `crop` (Curly Crop), `high_bun` and `sweep`. Pick `hair.none` to go bald.
+  Drag the character to rotate and scroll over it to zoom toward the face.
 - A character row carries `hair` (`hair.none` when omitted; migration 006;
   the create form itself starts on `hair.buzzed` so a player who ignores
   the row is not bald).

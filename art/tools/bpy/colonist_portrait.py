@@ -65,7 +65,7 @@ def face(head, female):
     mesh.update()
 
 
-def gaze(eyes, female, material):
+def gaze(eyes, female, material, sockets, radius):
     """Build smooth eyes from the rig's socket bounds, with parallel visual axes."""
     verts, faces, colors = [], [], []
     eye = material('Hazel' if female else 'Umber', (.6, .54, .47))
@@ -79,9 +79,7 @@ def gaze(eyes, female, material):
     iris = (.109, .075, .035) if female else (.079, .039, .019)
     segments = 128
     for side in (-1, 1):
-        old = [v.co for v in eyes.data.vertices if v.co.x*side > 0]
-        center = Vector([(max(axis)+min(axis))/2 for axis in zip(*old)])
-        radius = max(v.z for v in old) - center.z
+        center = next(point for point in sockets if point.x*side > 0)
         # The nasal bridge covers more of the socket than the outer corner.
         # Shift the iris centre towards the temple without rotating the gaze.
         offset = (.00097 if female else .00172)*side
@@ -215,9 +213,9 @@ class FaceDetails:
         obj.modifiers.new('Pose', 'ARMATURE').object = rig
 
 
-def refine(rig, body, eyes, female, material):
+def refine(rig, body, eyes, female, material, sockets, radius):
     face(body, female)
-    gaze(eyes, female, material)
+    gaze(eyes, female, material, sockets, radius)
     bpy.context.view_layer.update()
     groom = FaceDetails(female, material)
     groom.details(body, female)

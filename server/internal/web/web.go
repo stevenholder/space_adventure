@@ -58,6 +58,7 @@ var bodies = map[string]bool{
 var hairs = map[string]bool{
 	store.DefaultHair: true, "hair.beard": true, "hair.buns": true, "hair.buzzed": true,
 	"hair.buzzed_female": true, "hair.long": true, "hair.simple_parted": true,
+	"hair.waves": true, "hair.crop": true, "hair.high_bun": true, "hair.sweep": true, "hair.fade": true,
 }
 
 // skins and suits are the palette ids a character may pick (GDD "Skin and

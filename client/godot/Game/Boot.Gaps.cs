@@ -230,12 +230,20 @@ namespace SpaceAdventure.Game
             EntityViews.Dress(reg, x => x, b, worn, drawn, nodes);
             Check("feet: boots off, the feet draw again", Bare() && !nodes.ContainsKey("feet"));
             // Hair under a helmet: the helmet covers hair/hair, on a body that is not the first instance.
-            foreach (string body in new[] { "char.player", "char.ubc.f" })
+            foreach (string body in new[] { "char.player", "char.player.f", "char.ubc", "char.ubc.f" })
             {
                 Node3D h = Load(body);
                 var hw = new Dictionary<string, string> { ["hair"] = "hair.long" };
                 var hd = new Dictionary<string, string>(); var hn = new Dictionary<string, Node3D>();
                 EntityViews.Dress(reg, x => x, h, hw, hd, hn);
+                foreach (var (id, _) in UI.Characters.HairStyles)
+                {
+                    hw["hair"] = id == "hair.none" ? "" : id;
+                    EntityViews.Dress(reg, x => x, h, hw, hd, hn);
+                    Check($"hair: {id} on {body}", id == "hair.none" ? !hn.ContainsKey("hair")
+                        : reg.Has(id + "@" + body) && hn.ContainsKey("hair"));
+                }
+                hw["hair"] = "hair.fade";
                 hw["head"] = "armor.helmet.scout";
                 EntityViews.Dress(reg, x => x, h, hw, hd, hn);
                 var names = new List<string>(); bool hidden = false;
