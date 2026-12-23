@@ -1129,6 +1129,16 @@ namespace SpaceAdventure.Game
                      $"dotnet {RuntimeInformation.FrameworkDescription} " +
                      $"display {DisplayServer.GetName()} window {DisplayServer.WindowGetSize().X}x{DisplayServer.WindowGetSize().Y} at {DisplayServer.WindowGetPosition().X},{DisplayServer.WindowGetPosition().Y}");
 
+            if (Flag("-station"))
+            {
+                SetProcess(false);
+                SetProcessInput(false);
+                SetProcessUnhandledInput(false);
+                if (DisplayServer.GetName() != "headless") OpenGameWindow();
+                AddChild(new Station { Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
+                return;
+            }
+
             if (Flag("-selftest"))
             {
                 GetTree().Quit(SelfTest());

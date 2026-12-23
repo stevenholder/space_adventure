@@ -4131,3 +4131,35 @@ any client test.
   leaves `output_full`. The gap was real in the code but not reachable in play.
 - The two rows are still separate writes, container and machine, not one transaction. A crash or a
   failed write between them can still lose the move. That is older than this fix and unchanged by it.
+
+## Orbital station walkthrough (#192)
+
+Based on the [deck plan](visual/reference/orbital-station/floor-plan.svg) at 3b343de.
+Use the [nine player-height captures](visual/reference/orbital-station/blockout/) to compare the layout with the concepts.
+
+From the repository root, using Godot 4.7.2 .NET as GODOT, run the following in a shell.
+
+```sh
+dotnet build client/SpaceAdventure.Client.slnx
+"$GODOT" --path client/godot --resolution 1600x900 -- -station
+"$GODOT" --headless --path client/godot --fixed-fps 60 -- -station -stationCheck
+mkdir -p station-shots
+"$GODOT" --path client/godot --resolution 1280x720 -- -station -stationCapture "$PWD/station-shots"
+```
+
+WASD moves, mouse looks, Esc releases the pointer, click recaptures and R resets.
+Follow the twin stripes through salvage and fabrication, turn left to face the targets,
+then take the right turn behind the firing line. For the short route, approach the
+cyan door in arrivals, press E and confirm with Enter. Esc cancels.
+
+The offline walkthrough ends at the shuttle airlock. The hoist, tools, targets and
+dock do not run missions, modify characters or connect to a server. The 40 × 24 m
+habitat and 12 × 18 m range follow the drawing. An extra side window at spawn
+frames the planet and the hoist together. A 4 m boarding connector extends beyond the hull.
+
+Windows, Godot 4.7.2 .NET, GL Compatibility. Solution build and client self-test passed.
+The fixed-rate station check drove the 0.36 m radius capsule to the hoist, bench,
+range and dock and checked the firing barrier and both gate states. The 17.5 m
+bench-to-range leg took 5.02 s at 3.5 m/s. This measures unobstructed walking only.
+A fresh-player run with no markers must still record wrong turns, prompt reach and
+time to equip once #189 connects the interactions. Deployment belongs to #194.
