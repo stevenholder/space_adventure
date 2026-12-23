@@ -11,6 +11,7 @@ body {
   display: flex; flex-direction: column; align-items: center; min-height: 100vh;
 }
 main { width: min(560px, 92vw); padding: 2rem 0 4rem; }
+a { color: var(--accent); }
 h1 { font-size: 1.6rem; letter-spacing: 0.04em; }
 h1 a { color: var(--text); text-decoration: none; }
 h2 { font-size: 1.05rem; color: var(--dim); margin-top: 2rem; }

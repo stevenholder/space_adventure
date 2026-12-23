@@ -4489,3 +4489,11 @@ from the #202 findings (`docs/RUNBOOK.md` "Linux client host requirements").
 using the cluster; owed before merge. The page was not checked at phone
 width. Seen, not changed: the "create an account" link in the same panel
 renders in the browser's default blue, hard to read on the dark panel.
+
+**#219 — readable links in the site's panels.** `style.css` had no colour
+for a plain link, so "create an account" in the Play panel was the browser's
+default blue on the dark panel. One rule, `a { color: var(--accent); }`; the
+title, nav and button links keep their own. `go test -count=1
+./internal/web/...`: ok. Headless Edge screenshots of `/` and `/login.html`
+from this branch's server on `127.0.0.1:18263`, looked at: the link is the
+site's light blue and reads clearly. `account.html` has no plain link.
