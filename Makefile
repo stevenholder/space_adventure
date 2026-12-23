@@ -214,6 +214,12 @@ godot-test:
 	dotnet build $(CLIENT_SLN) -v q --nologo
 	dotnet run --project client/simdump --nologo -- --selftest
 
+# The launcher (client/launcher, docs/GDD.md "Launcher"): its models, the
+# sa.cfg identity edit, the exit-code table and the stall guard, headless.
+.PHONY: launcher-test
+launcher-test:
+	dotnet run --project client/launcher --nologo -- --selftest
+
 # C40: the C# sim must match the Go sim on the C5 route within 1e-10 m, and
 # agree on colliders (t13: bodies and vehicle hulls) and rocks (t38); the
 # Phase 32 weapon fold must match sim.FoldWeapon (tools/fold-parity.mjs).

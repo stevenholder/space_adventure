@@ -24,8 +24,11 @@ fetch() { # id dir
 fetch "$LINUX_ID" client-linux
 fetch "$WIN_ID" client-windows
 
-# The zip drops the executable bit.
+# The zip drops the executable bit. The main exe is the launcher (#196) and
+# the Godot game sits in game/; an older candidate (a rollback) is the
+# single game exe with no game/, and packs the same way.
 chmod +x client-linux/SpaceAdventure.x86_64
+if [ -f client-linux/game/SpaceAdventure.x86_64 ]; then chmod +x client-linux/game/SpaceAdventure.x86_64; fi
 command -v vpk >/dev/null || { dotnet tool install -g vpk && export PATH="$PATH:$HOME/.dotnet/tools"; }
 # The previous full package lets pack emit a delta. None yet (the
 # first Velopack release) is fine: that release is full-only.

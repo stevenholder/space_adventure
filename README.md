@@ -57,8 +57,8 @@ editor binary from it; nothing needs Windows, a project lock, or a licence.
 ./client/godot-cli where        # which editor, which project, are the templates installed
 ./client/godot-cli dev 8        # run from source, headless, against the live server
 ./client/godot-cli play         # run from source, windowed
-./client/godot-cli build        # export a Linux player to client/build/linux (Windows: build Windows)
-./client/godot-cli run 20       # run that player headless against the live server
+./client/godot-cli build        # client/build/linux: the launcher + game/ (Windows: build Windows)
+./client/godot-cli run 20       # run that build's game/ headless against the live server
 ./client/godot-cli editor       # open the editor
 ```
 

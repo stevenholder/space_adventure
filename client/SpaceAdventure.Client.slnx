@@ -4,4 +4,5 @@
   <Project Path="shared/Core/GameCore.csproj" />
   <Project Path="simdump/SimDump.csproj" />
   <Project Path="godot/SpaceAdventure.csproj" />
+  <Project Path="launcher/Launcher.csproj" />
 </Solution>

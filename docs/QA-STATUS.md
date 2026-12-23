@@ -4148,3 +4148,66 @@ newest successful `ci` run of the dispatched branch, resolved in `prepare` and t
 
 **Not verified at the time of this commit:** the blank-input path on a runner (a rehearsal dispatched
 from this branch with no `run_id`/`sha`), and a production dispatch from the form.
+
+## #196 — the launcher as a separate executable (2026-12-22)
+
+Branch `feat/196-separate-launcher`. Contract: GDD "Launcher"; defaults in
+ROADMAP "Launcher — a separate executable (#196)". The e2e runs used a
+throwaway account registered on kind and `XDG_DATA_HOME=/tmp/…` so no real
+`sa.cfg` was touched.
+
+| Command | Result |
+|---|---|
+| `dotnet build client/launcher/Launcher.csproj`, `dotnet build client/godot/SpaceAdventure.csproj` | 0 warnings, 0 errors each |
+| `make launcher-test` (launcher `--selftest`) | 50 PASS, `OVERALL: PASS`: both models (the checks moved from the game's `-selftest`), 15 `sa.cfg` checks (other sections byte for byte, erase, odd characters `" \ = [x] ; é ✓` and a newline, `\u`, missing file and directory, no final newline, CRLF), the exit-code table, argument forwarding, the stall guard (200 ms test limit) |
+| `make godot-gate godot-test godot-codec godot-conformance` | all PASS (slnx now builds the launcher too) |
+| `$GODOT --headless --path client/godot -- -selftest` | 400 PASS, `OVERALL: PASS` (launcher/login checks gone, `site: URL from the game URL` added) |
+| `./client/godot-cli build Linux` / `build Windows` | `client/build/linux` 327 MB = launcher 48 MB (86 top-level files) + `game/` 279 MB; `client/build/windows` 363 MB = launcher 49 MB (89 files) + `game/` 314 MB; both exes stamped on Windows |
+| `client/build/linux/SpaceAdventure.x86_64 --selftest` (the published, trimmed launcher) | `OVERALL: PASS` |
+| Windows launcher via WSL interop: `SpaceAdventure.exe --selftest`, `--shot` | `OVERALL: PASS`; a 560×360 PNG identical in look to the Linux shot; `VersionInfo`: Space Adventure / Steven Holder / `OriginalFilename SpaceAdventure.exe` (one language-neutral RT_VERSION; the first stamp left the SDK's `SpaceAdventure`/`.dll` block in front, fixed in godot-cli) |
+| `--shot test/out/ui/p196-launcher-{checking,updating,restarting,uptodate,devbuild,offline}.png`, `p196-login-{signedout,busy,signedin,failed}.png` | 560×360 each; layout, palette, font, lines and bar match the old `p15-launcher-*` / `p16-login-*` shots. Differences: the fields' placeholder font is Inter, not Godot's default; the EMAIL/PASSWORD fields are a touch lighter than Godot's LineEdit |
+| game as the launcher starts it: `game/SpaceAdventure.x86_64 --headless -- -serverUrl ws://127.0.0.1:18080/ws -uiSelectPlay 3 -quitAfter 20` with a session in `sa.cfg` | exit 0: `select: open`, `select: 1 characters`, `select: play …`, `world ready` |
+| same, no session, no rig | exit **64**, `boot: no session: sign in with the launcher, or pass -token (exit 64)`; with `-quitAfter 8` (a rig): `world ready`, exit 0 |
+| non-rigged windowed game (WSLg, `--quit-after 1500` engine frames) | `window: game 1920x1080 at 760,180`, `select: open`, `select: 1 characters` (one earlier run also logged `select: play`: something pressed PLAY on the shared desktop; not reproduced) |
+| launcher PLAY: `SpaceAdventure.x86_64 --autoplay --headless -- -serverUrl … -uiSelectPlay 3 -quitAfter 20` (DISPLAY=:0) | `launcher: play, game pid …` → game `world ready` → `launcher: game exited 0: Exit`, launcher exit 0; a stale `update-ready` marker was deleted at start; `sa.cfg` kept its `[settings]` line and gained the game's `token` |
+| hand-back: same with a dead session in `sa.cfg` | `select: session refused, signed out` → `select: back to the launcher (exit 64)` → `launcher: game exited 64: ShowWindow` → `launcher: window back (SIGNED OUT · sign in again)`, process alive; `[identity]` emptied (session/token by the game, email by the launcher); killed by PID |
+| HUD marker: `SA_BUILD_VERSION=1.0.199 SA_UPDATE_MARKER=<file with 1.0.200>` + `-uiShot` | `test/out/ui/p196-hud-update-ready.png`: `UPDATE 1.0.200 READY — RESTART THE GAME TO PLAY IT`, label `V1.0.199 · 2BEF5FD » V1.0.200` |
+| Velopack, Linux, local feed (`vpk` 1.2.161): artifact simulated (all exec bits stripped, then pack.sh's two `chmod` lines), packed 1.0.0 and 1.0.1; v1 AppImage run with `SA_UPDATE_SOURCE=<feed> --autoplay --headless -- …` | v1: `update: 1.0.0 -> 1.0.1`, `restarting into 1.0.1`, UpdateNix applied with the launcher's args; v2: `update: up to date (1.0.1)`, `launcher: play` with the game at `/tmp/.mount_…/usr/bin/game/SpaceAdventure.x86_64` → its godot.log `world ready` → `game exited 0`; the AppImage on disk byte-equal to the 1.0.1 one |
+| in-session update: 1.0.1 AppImage, `SA_UPDATE_EVERY=5`, 1.0.2 packed into the feed while the game ran | `update: 1.0.1 -> 1.0.2 ready, applies when the game exits` (delta applied), marker `1.0.2` written; `game exited 0: ApplyAndExit`, UpdateNix `Restart: false`, marker deleted, AppImage now byte-equal to 1.0.2 |
+| an old install updating in: `main`'s single-exe build packed as 1.0.99, this tree as 1.0.100, the 1.0.99 AppImage run windowed (non-rigged) | the old in-game launcher: `update: 1.0.99 -> 1.0.100`, quit; Velopack restarted the main exe name, now the launcher: `update: up to date (1.0.100)`. Its restart args were `None` (Godot's `OS.GetCmdlineArgs()` drops the user args after `--`), so it came up on the public server URL — as the old self-restart did |
+
+**Not verified.**
+
+- Windows behaviour beyond `--selftest` / `--shot` through WSL interop: install, the
+  Velopack hook runs showing no window, update into this release, PLAY → hidden
+  launcher → game, hand-back. Needs the owner's machine (issue's verification list).
+- Signing in and creating an account by typing into the launcher (no input
+  automation here): the HTTP calls are a line-for-line port of Boot's; the e2e
+  started from a session written the way the launcher writes it.
+- SIGN OUT from the select (no click automation): same exit-64 path as the 401
+  run above, which was proven.
+- 64 with an update already downloaded (RestartIntoUpdate) and the stall guard
+  against a real stalled download: covered by `--selftest` (table and a fake
+  download), not by a live run.
+- `deploy.yml target=rehearsal`: not run (needs a pushed PR run). `shellcheck`
+  is not installed here; CI runs it on `pack.sh`.
+
+**Full sweep (2026-12-23, after review; the stall guard went 30 s → 120 s in
+review, since Velopack reports whole percents only).** Go: `gofmt -l .` empty,
+`go build`, `go vet`, `go test -count=1 ./...` all ok. `npm --prefix art test`:
+`OVERALL: PASS`. `make launcher-test`, `make godot-gate godot-test godot-codec
+godot-conformance`, Godot `-selftest`: PASS. `make harness`: 41 PASS / 0 FAIL.
+`make test-pg`: ok. Reviewer's own run against kind from the built Linux layout:
+the game alone with no session exits 64; launcher `--autoplay` → `launcher:
+play` → `select: open` → `game exited 0: Exit`, with a `[settings]` line in
+`sa.cfg` kept.
+
+**Review fix (Codex, PR #200): launcher buttons from the keyboard.** The
+buttons were pointer-only. Now each is a tab stop while enabled, Enter or
+Space presses it, and focus draws a cream edge with an outer amber ring.
+`make launcher-test`: `PASS button: Enter and Space press it, another key
+does not`, `PASS button: disabled is no tab stop and ignores Enter`,
+`OVERALL: PASS`. `--shot … --state uptodate --login signedin --focus play` →
+`test/out/ui/p196-launcher-focus-play.png`: the cream edge reads; the amber
+ring blends into PLAY's amber face. Not verified: tabbing through the real
+window (the checks raise key events on the button).

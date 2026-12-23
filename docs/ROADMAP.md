@@ -2779,6 +2779,32 @@ Task list:
 | C259 | A guild's roster, ranks and tag survive restart; guild chat reaches members only |
 | C260 | Every earlier harness test passes; listings, boxes, capture state and standing pass on SQLite and Postgres |
 
+## Launcher — a separate executable (#196)
+
+Owner decisions (owner, 2026-12-22): **one Velopack package** holding both
+executables (same feed, full + delta packages, installer and AppImage
+names); **Linux stays** (the launcher is .NET + Avalonia, `win-x64` and
+`linux-x64`); **on PLAY the launcher closes** and the game opens at the
+character select. Contract as built: GDD "Launcher".
+
+Defaults chosen, open to review:
+
+| # | Topic | Default | Alternative not taken |
+|---|---|---|---|
+| 1 | Exe names | The launcher keeps the main exe's name (`SpaceAdventure.exe` / `SpaceAdventure.x86_64`); the game is `game/SpaceAdventure.exe`. Shortcuts, existing installs and `pack.sh --mainExe` are unchanged, and an old install's update restarts into the launcher | a new main exe name (Velopack would need a migration) |
+| 2 | "Closes" | The window hides; the process stays, hidden, until the game exits (an AppImage unmounts when its main process ends; one path for both OSes). The game hands back with exit code 64 (SIGN OUT, a 401, no session) and the window returns | exit, and the game restarts the launcher |
+| 3 | Session handoff | The launcher writes `[identity] session` / `email` into the `sa.cfg` the game already reads; only those lines change; nothing secret on a command line | an argument or a pipe |
+| 4 | Updates while playing | The hidden launcher re-checks every 300 s, downloads in the background and writes the version into a marker file (`SA_UPDATE_MARKER`); the HUD banner reads it; applied when the game exits. The game references no Velopack | the game keeps its own Velopack check |
+| 5 | Stall guard | A download whose progress has not moved for 120 s (whole-percent progress: a ~20 KB/s floor on a full package) is abandoned: Offline, PLAY lit | no guard (a stall left PLAY dark for good) |
+| 6 | A 401 in the select | The game clears session and token but keeps the email; the launcher shows `SIGNED OUT · sign in again` once for "email, no session", then erases the email. SIGN OUT clears all three (`Sign in to play`) | a second hand-back exit code |
+| 7 | Headless select rig | `-uiSelectPlay <s>` under a rig reads the session in `sa.cfg` and goes through the select (replaces `-uiPlayReal`); the launcher's `--autoplay` presses PLAY for an e2e | a rig flag carrying a session |
+
+Verification: launcher `--selftest` in CI; shots of the six update and
+four login states; Linux e2e against kind; a local Velopack feed proving
+update → restart → game inside the AppImage (QA-STATUS, #196). Windows
+(install the current release, update into this one, watch for stray
+windows) needs the owner's machine.
+
 ## Deferred — and what would earn each one a place
 
 Named so nobody builds them speculatively, and so the trigger is explicit.
