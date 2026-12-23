@@ -4132,6 +4132,23 @@ any client test.
 - The two rows are still separate writes, container and machine, not one transaction. A crash or a
   failed write between them can still lose the move. That is older than this fix and unchanged by it.
 
+## #197 — release dispatch with run_id and sha left blank (2026-12-22)
+
+The Actions "Run workflow" form refused a dispatch of `deploy.yml` with `run_id` and `sha` blank
+("Workflow dispatch failed"): both were `required: true`. They are now optional; blank means the
+newest successful `ci` run of the dispatched branch, resolved in `prepare` and then judged by
+`resolve-candidate.sh` as before.
+
+| Command | Result |
+|---|---|
+| `gh workflow run deploy.yml --ref main -f run_id=51206108621 -f sha=2bef5fd… -f target=rehearsal` (before the change) | accepted, run 51251460013, `prepare` success: the workflow on main was not broken, only the blank form |
+| `python3 tools/release/check-triggers.py` | OK |
+| `python3 tools/release/test_check_triggers.py` | 42/42 cases pass |
+| the default lookup (`gh run list --workflow ci.yml --branch main --event push --status success --limit 1`) run locally | `51206108621 2bef5fd4bc7cdfae9e11da14021375277e53a0bc` |
+
+**Not verified at the time of this commit:** the blank-input path on a runner (a rehearsal dispatched
+from this branch with no `run_id`/`sha`), and a production dispatch from the form.
+
 ## #196 — the launcher as a separate executable (2026-12-22)
 
 Branch `feat/196-separate-launcher`. Contract: GDD "Launcher"; defaults in

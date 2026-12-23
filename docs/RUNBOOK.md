@@ -53,6 +53,11 @@ before #158, is releasable.
 A docs-only commit has no `ci` run (paths-ignore) and so is never a
 candidate: release the last code commit; nothing a player runs changed.
 
+`run_id` and `sha` may both be left out (in the Actions "Run workflow"
+form: left blank): the candidate is then the newest successful `ci` run
+of the dispatched branch, judged by the same rules. Name both to pick an
+older commit; naming only one is refused.
+
 ### 2. Rehearse (optional, always safe)
 
 ```sh
