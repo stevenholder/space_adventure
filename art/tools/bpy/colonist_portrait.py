@@ -1,12 +1,12 @@
 """Rest-space sculpt and groom for the two Blender studies, lineup V2 A and B."""
-from math import sin, cos, exp, pi, sqrt
+from math import sin, cos, exp, pi
 from random import Random
 
 import bpy
 from mathutils import Vector
 
 
-def face(head, female):
+def face(head, eyes, female):
     """Sculpt around the eyes and mouth, keeping the ocular meshes together."""
     mesh = head.data
     paint = mesh.color_attributes.new(name='Flush', type='FLOAT_COLOR', domain='POINT')
@@ -14,6 +14,9 @@ def face(head, female):
     lip = 1.588 if female else 1.583
     for v in mesh.vertices:
         x, y, z = v.co
+        if z < 1.54:
+            paint.data[v.index].color = (1, 1, 1, 1)
+            continue
         u = abs(x)
         sign = 1 if x > 0 else -1
 
@@ -21,29 +24,31 @@ def face(head, female):
             return exp(-((u - cx) / w)**2 - ((z - cz) / h)**2)
 
         front = min(1, max(0, (y - .065) / .038))
-        cheek = spot(.044, 1.624, .026, .021) * front
-        corner = spot(.027, lip, .015, .014) * front
-        lips = spot(0, lip, .025, .009) * front
-        nose = spot(.012, 1.613, .014, .009) * front
+        cheek = spot(.044, 1.622, .027, .022) * front
+        corner = spot(.025, lip, .016, .012) * front
+        nose = spot(.012, 1.613, .015, .010) * front
         lid = spot(eye, 1.65, .021, .012) * front
-        jaw = spot(.05, 1.578, .03, .026) * front
-        v.co.x += sign * (.0024 * cheek - .005 * jaw + (.003 if female else .007) * corner
-                          + (.0004 if female else .0028) * nose)
-        v.co.z += ((.0012 if female else .003) * corner + .0025 * cheek
-                   - (z - 1.65) * .08 * lid + .00065 * lid * (u - eye) / .014)
-        v.co.y += .0024 * cheek - .0025 * corner - .0007 * nose
-        blush = .22 * cheek + .20 * nose + .14 * lid
-        # Graduate short hair into the temple without a separate helmet-shaped cap.
-        height = 1.633 + .064 * max(0, min(1, (y - .054) / .063))
-        fade = min(1, max(0, (z - height + .008) / .034))
-        fade = fade * fade * (3 - 2 * fade)
-        if z < 1.66 and u > .063 and .004 < y < .073:
-            fade = 0
-        dye = 1 - (.96 if female else .98) * fade
-        paint.data[v.index].color = ((1 - .20 * lips) * dye, (1 - blush - .44 * lips) * dye,
-                                     (1 - blush - .34 * lips) * dye, 1)
+        # Upper helix sits just below the brow. Keep the lobe near the nose base.
+        ear = spot(.079, 1.644, .013, .032) * exp(-((y-.046)/.031)**2)
+        jaw = spot(.05, 1.582, .03, .026) * front
+        chin = spot(0, 1.557, .034, .016) * front
+        ridge = spot(.022, 1.674, .040, .012) * front
+        v.co.x += sign * (.001 * cheek - (.004 if female else .001)*jaw - .002*ear
+                          + (.003 if female else .006)*corner + (.0004 if female else .0028)*nose)
+        v.co.z += ((.002 if female else .004)*corner + .001*cheek + .007*ear
+                   + (z - 1.65)*.11*lid + .0008*lid*(u-eye)/.014)
+        v.co.y += (.001*cheek - .001*corner - .002*ridge + .003*chin
+                   - .002*nose + .002*spot(0, lip, .022, .010)*front)
+        # Define the vermilion border, with a shallow cupid's bow and a
+        # rounder lower lip. Use rest coordinates so the tint follows the smile.
+        dz = z - lip
+        height = (.0058 + .0018*exp(-((u-.006)/.004)**2)) if dz > 0 else .008
+        radius = (u/.024)**2 + (dz/height)**2
+        lips = front * max(0, min(1, (1.32-radius)*1.65))
+        blush = .22*cheek + .20*nose + .19*lid + .12*ear
+        paint.data[v.index].color = (1-.18*lips, 1-blush-.51*lips, 1-blush-.36*lips, 1)
 
-    mat = head.material_slots[1].material
+    mat = head.material_slots[0].material
     nodes, link = mat.node_tree.nodes, mat.node_tree.links.new
     bsdf = nodes['Principled BSDF']
     bsdf.inputs['Subsurface Weight'].default_value = .075
@@ -54,10 +59,10 @@ def face(head, female):
     mix = nodes.new('ShaderNodeMixRGB')
     mix.blend_type = 'MULTIPLY'
     mix.inputs[0].default_value = 1
-    link(base.links[0].from_socket, mix.inputs[1])
+    mix.inputs[1].default_value = base.default_value
     link(attr.outputs['Color'], mix.inputs[2])
     link(mix.outputs[0], base)
-    iris = head.material_slots[2].material.node_tree
+    iris = eyes.material_slots[2].material.node_tree
     shader = iris.nodes['Principled BSDF']
     shader.inputs['Roughness'].default_value = .18
     shader.inputs['Coat Weight'].default_value = .45
@@ -71,7 +76,7 @@ def face(head, female):
     mesh.update()
 
 
-class Groom:
+class FaceDetails:
     """Build tapered tubes in a transported local frame, weighted to the head."""
     def __init__(self, female, material):
         self.rng = Random(31)
@@ -83,7 +88,7 @@ class Groom:
             shader = m.node_tree.nodes['Principled BSDF']
             shader.inputs['Roughness'].default_value = .60 if female else .7
             shader.inputs['Specular IOR Level'].default_value = .18 if female else .11
-        self.materials.append(material('Freckles', (.33, .105, .047)))
+        self.materials.append(material('Freckles', (.40, .158, .078)))
         self.materials.append(material('Lash', (.019, .007, .004)))
 
     def tube(self, points, radius, shade, sides=6):
@@ -103,110 +108,6 @@ class Groom:
                     self.faces.append((v - sides, v, w, w - sides))
                     self.shades.append(shade)
 
-    def wave(self, controls, radius):
-        """A curved centre lock with smaller ridges following its flow."""
-        a, b, c, d = map(Vector, controls)
-        path = []
-        swing = self.rng.uniform(-.012, .012)
-        for i in range(21):
-            t = i / 20
-            p = a*(1-t)**3 + b*3*t*(1-t)**2 + c*3*t*t*(1-t) + d*t**3
-            path.append(p + Vector((swing*sin(2*pi*t), swing*sin(pi*t), swing*sin(3*pi*t))))
-        self.tube(path, radius, self.rng.choice([0, 1, 1, 2]), 9)
-        for n in range(7):
-            line = []
-            phase = n * 2 * pi / 7
-            for i, p in enumerate(path):
-                t = i / 20
-                angle = phase + 2*t
-                delta = Vector((cos(angle), sin(angle), cos(angle + .8)))
-                line.append(p + delta * radius * (.95 * sin(t*pi)**.55 + .1*t))
-            self.tube(line, radius * self.rng.uniform(.075, .21), self.rng.randrange(4), 4)
-
-    def waves(self):
-        # Asymmetric part, temple waves and a turned-out nape.
-        rand = self.rng.uniform
-        for j in range(46):
-            a = 1.12 + j * (2*pi - 2.24) / 45
-            x, y = sin(a), cos(a)
-            h = rand(1.57, 1.635) + .034 * max(y, 0)
-            self.wave([(.042*x, .04+.064*y, 1.749),
-                       (.132*x+.032*y, .04+.15*y-.032*x, 1.686),
-                       (.066*x-.037*y, .04+.08*y+.037*x, h+.016),
-                       (.110*x+.032*y, .04+.118*y, h+.010)], rand(.011, .019))
-        for sign in (-1, 1):
-            for j in range(16):
-                f = j / 15
-                y = .111 - .16*f
-                lift = rand(.0, .022)
-                self.wave([(-.033, y, 1.725-.014*f),
-                           (-.029 + sign*.05, y+.038, 1.817+lift-.03*f),
-                           (sign*.096, y+.041, 1.707+lift-.04*f),
-                           (sign*rand(.086, .113), y-.014, rand(1.64, 1.704))], rand(.011, .016))
-        for j in range(14):
-            y = .122 - j*.011
-            self.wave([(-.035, y, 1.733), (-.020, y+.023, 1.807),
-                       (.053, y+.01, 1.784), (.090, y-.034, 1.701)], rand(.011, .016))
-        for j in range(10):
-            f = j / 10
-            self.wave([(-.036, .126, 1.705),
-                       (.006, .169, 1.786-.032*f),
-                       (.054, .126+.03*f, 1.694-.023*f),
-                       (.107, .085+.04*f, 1.711-.052*f)], rand(.005, .009))
-
-        for sign in (-1, 1):
-            for j in range(15):
-                y = rand(.042, .116)
-                h = rand(1.59, 1.65)
-                points = []
-                for i in range(25):
-                    t = i / 24
-                    x = .064 + .033*sin(2.1*t) + .015*sin(7*t+j*.3)
-                    points.append((sign*x, y-.047*t, 1.735 - (1.735-h)*t))
-                self.tube(points, rand(.00036, .0017), self.rng.randrange(4), 5)
-
-    def coils(self, head):
-        rand = self.rng.uniform
-        for j in range(540):
-            angle = j * 2.4
-            r = sqrt(j / 540)
-            x, y = .066*r*sin(angle), .084*r*cos(angle)
-            z = 1.778 - .043*r**3 + rand(-.007, .007)
-            phase = rand(0, 2*pi)
-            path = []
-            for i in range(17):
-                t = i / 16
-                a = phase + 10*t
-                path.append((x*(.86+.2*t) + .0036*cos(a),
-                             .044 + y*(.88+.18*t) + .004*sin(a),
-                             z - .023*(1-t) + .004*sin(a)))
-            self.tube(path, rand(.0032, .0052), self.rng.randrange(3), 5)
-
-        for j in range(270):
-            a = j * 2.4
-            r = rand(.74, .99)
-            x, y = .068*r*sin(a), .085*r*cos(a)
-            z = 1.76 - .05*r*r + rand(-.004, .004)
-            self.tube([(x*(1+.08*sin(t*pi/12))+.003*sin(t), .044 + y*(1+.08*sin(t*pi/12))+.003*cos(t),
-                        z + .012*cos(t*pi/12)) for t in range(13)], .0045, self.rng.randrange(3))
-
-        # Root short coils directly on the scalp, down to the temple fade.
-        for j in range(860):
-            a = 2.4 * j
-            bottom = 1.676 + .043 * max(0, cos(a))**2
-            z = rand(bottom, 1.746)
-            direction = Vector((sin(a), cos(a), 0))
-            hit, p, normal, _ = head.ray_cast(Vector((0, .04, z)) + .2*direction, -direction)
-            if not hit:
-                continue
-            tangent = Vector((cos(a), -sin(a), 0))
-            size = min(1, .24 + (z - bottom) / .022)
-            path = []
-            for i in range(10):
-                curl = tangent * (.003*cos(i*.81)) + Vector((0, 0, .003*sin(i*.81)))
-                path.append(p + size * (normal * (.001*i) + curl))
-            self.tube(path, size * .0034, self.rng.randrange(3), 5)
-
     def details(self, head, female):
         def surface(x, z):
             hit, point, _, _ = head.ray_cast((x, .25, z), (0, -1, 0))
@@ -215,27 +116,33 @@ class Groom:
         if female:
             for _ in range(180):
                 x = self.rng.uniform(-.056, .056)
-                z = self.rng.gauss(1.628, .0056)
+                z = self.rng.gauss(1.626, .0063)
                 p = surface(x, z)
-                r = self.rng.uniform(.00020, .00086)
+                r = self.rng.uniform(.00020, .00072)
                 self.tube([p + Vector((0, 0, r*i)) for i in (-1, 0, 1)], r, 4)
+        eye = .0306 if female else .0292
         for sign in (-1, 1):
-            line = []
-            for j in range(17):
-                t = j/16
-                x = sign * (.012 + t*.042)
-                z = 1.668 + .0025*sin(pi*t) - .002*t
-                line.append(surface(x, z))
-            self.tube(line, .0018, 0)
-            if female:
-                lid = []
-                for i in range(17):
-                    t = i/16
-                    x = sign * (.017 + .030*t)
-                    z = 1.649 + .005*sin(t*pi) + .001*t
-                    p = surface(x, z)
-                    lid.append((x, p.y+.0004, z))
-                self.tube(lid, .00082, 5)
+            # Build brows from overlapping strokes. Keep them separate from scalp hair.
+            for row in range(13):
+                line = []
+                thick = .0026 if female else .0031
+                start = .010 + self.rng.uniform(0, .003) + .003*abs(row/6-1)**2
+                end = .052 + self.rng.uniform(-.002, .002)
+                for j in range(21):
+                    t = j/20
+                    x = sign * (start*(1-t) + end*t)
+                    z = (1.667 + .004*sin(pi*t) - .002*t
+                         + thick*(row/6-1)*(1-t**3) + .0002*sin(5*t+row))
+                    line.append(surface(x, z))
+                self.tube(line, .00050, self.rng.choice((0, 1, 2)))
+            lid = []
+            for i in range(21):
+                t = i/20
+                x = sign * (eye - .014 + .029*t)
+                z = 1.6485 + (.0066 if female else .0053)*sin(t*pi) + .0015*t
+                p = surface(x, z)
+                lid.append((x, p.y+.00035, z))
+            self.tube(lid, .00082 if female else .00055, 5)
 
     def bind(self, rig, name):
         mesh = bpy.data.meshes.new(name)
@@ -252,15 +159,9 @@ class Groom:
         obj.modifiers.new('Pose', 'ARMATURE').object = rig
 
 
-def refine(rig, head, female, material):
-    face(head, female)
+def refine(rig, body, eyes, female, material):
+    face(body, eyes, female)
     bpy.context.view_layer.update()
-    groom = Groom(female, material)
-    groom.details(head, female)
+    groom = FaceDetails(female, material)
+    groom.details(body, female)
     groom.bind(rig, 'Face accents')
-    groom.verts, groom.faces, groom.shades = [], [], []
-    if female:
-        groom.waves()
-    else:
-        groom.coils(head)
-    groom.bind(rig, 'Waves' if female else 'Coils')

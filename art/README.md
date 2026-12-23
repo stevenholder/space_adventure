@@ -618,18 +618,29 @@ With Blender 4.5 and MPFB installed, run the following from `art/`.
 blender -b --python-exit-code 1 -P tools/bpy/colonist_study.py
 ```
 
-Open `build/colonists.blend` for the editable pair. The script renders
-[front](docs/colonists/pair.webp) and [back](docs/colonists/pair-back.webp)
-views to `build/pair.png` and `build/pair-back.png`. The
-[portrait](docs/colonists/portraits.webp) renders to `build/portraits.png`
-using the first two faces in [lineup V2](../docs/art-direction/Colonist-Lineup-v2/Revised-A-D.webp)
-as references. The armatures are hidden
-in the viewport. Unhide them in the Outliner for posing.
+Open `build/colonists.blend` for the editable pair. Select a body in the
+viewport and open **Object Properties → Custom Properties → Hair**.
+Choose **0** for a bare scalp, **1** for Waves or **2** for Crop.
+Each body has its own control. The change applies to viewport and render.
+Unhide the armatures in the Outliner for posing.
 
+The script renders the [front](docs/colonists/pair.webp),
+[back](docs/colonists/pair-back.webp), [portraits](docs/colonists/portraits.webp),
+[swapped styles](docs/colonists/swapped.webp), [bare heads](docs/colonists/bare.webp)
+and [profiles](docs/colonists/profile.webp) as PNGs in `build/`. The first two
+faces in [lineup V2](../docs/art-direction/Colonist-Lineup-v2/Revised-A-D.webp)
+are the design references.
+
+The head, neck and body share one continuous MakeHuman surface. Each hairstyle
+has a separate mesh for each fit, including its hairline, weighted to the
+existing head bone. Eyes and facial details stay with the wearer.
 The base includes only underclothes. Reserve outer clothing, footwear,
-gloves and equipment for worn items. These dense Blender studies use the
-Colonist MakeHuman targets, sculpted variants of the shipped heads and game
-rigs. In the Outliner, hide Waves or Coils independently of Face accents
-(brows, lashes and freckles). The short fade is painted on the scalp. Keep
-them out of the runtime manifest until the body splits, triangle limits,
-palette swaps, animation and gear fit have been checked in game.
+gloves and equipment for worn items.
+
+Keep these dense studies out of the runtime manifest until body splits,
+triangle limits, palette swaps, animation and gear fit have been checked
+in game. To check all nine hairstyle combinations in the saved file, run
+
+```sh
+blender -b --disable-autoexec build/colonists.blend --python-exit-code 1 -P tools/bpy/check_colonists.py
+```
