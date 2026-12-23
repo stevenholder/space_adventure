@@ -149,7 +149,7 @@ function shareTextures(doc, out) {
  * gltf-transform's own GLB writer embeds every image whatever its uri; this
  * packs the JSON it produces (uris intact) with the one binary buffer.
  */
-async function writeGlbWithUris(doc, out) {
+export async function writeGlbWithUris(doc, out) {
   const { json, resources } = await io.writeJSON(doc, { format: 0 /* Format.GLB */ });
   const binKey = Object.keys(resources).find((k) => !json.images?.some((im) => im.uri === k));
   const bin = Buffer.from(binKey ? resources[binKey] : new Uint8Array(0));

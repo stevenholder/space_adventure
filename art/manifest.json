@@ -8551,12 +8551,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-fade.png",
+        "tex/hair-fade-normal.png"
+      ]
     },
     {
       "id": "hair.fade@char.player",
@@ -8566,12 +8570,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-fade.png",
+        "tex/hair-fade-normal.png"
+      ]
     },
     {
       "id": "hair.fade@char.player.f",
@@ -8581,12 +8589,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-fade.png",
+        "tex/hair-fade-normal.png"
+      ]
     },
     {
       "id": "hair.fade@char.ubc",
@@ -8596,12 +8608,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-fade.png",
+        "tex/hair-fade-normal.png"
+      ]
     },
     {
       "id": "hair.fade@char.ubc.f",
@@ -8611,12 +8627,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-fade.png",
+        "tex/hair-fade-normal.png"
+      ]
     },
     {
       "id": "hair.waves",
@@ -8626,12 +8646,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1424,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-waves.png",
+        "tex/hair-waves-normal.png"
+      ]
     },
     {
       "id": "hair.waves@char.player",
@@ -8641,12 +8665,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1424,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-waves.png",
+        "tex/hair-waves-normal.png"
+      ]
     },
     {
       "id": "hair.waves@char.player.f",
@@ -8656,12 +8684,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1424,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-waves.png",
+        "tex/hair-waves-normal.png"
+      ]
     },
     {
       "id": "hair.waves@char.ubc",
@@ -8671,12 +8703,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1424,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-waves.png",
+        "tex/hair-waves-normal.png"
+      ]
     },
     {
       "id": "hair.waves@char.ubc.f",
@@ -8686,12 +8722,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1424,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-waves.png",
+        "tex/hair-waves-normal.png"
+      ]
     },
     {
       "id": "hair.crop",
@@ -8701,12 +8741,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-crop.png",
+        "tex/hair-crop-normal.png"
+      ]
     },
     {
       "id": "hair.crop@char.player",
@@ -8716,12 +8760,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-crop.png",
+        "tex/hair-crop-normal.png"
+      ]
     },
     {
       "id": "hair.crop@char.player.f",
@@ -8731,12 +8779,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-crop.png",
+        "tex/hair-crop-normal.png"
+      ]
     },
     {
       "id": "hair.crop@char.ubc",
@@ -8746,12 +8798,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-crop.png",
+        "tex/hair-crop-normal.png"
+      ]
     },
     {
       "id": "hair.crop@char.ubc.f",
@@ -8761,12 +8817,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1456,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-crop.png",
+        "tex/hair-crop-normal.png"
+      ]
     },
     {
       "id": "hair.high_bun",
@@ -8776,12 +8836,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1488,
+      "tris": 1384,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-high_bun.png",
+        "tex/hair-high_bun-normal.png"
+      ]
     },
     {
       "id": "hair.high_bun@char.player",
@@ -8791,12 +8855,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1488,
+      "tris": 1384,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-high_bun.png",
+        "tex/hair-high_bun-normal.png"
+      ]
     },
     {
       "id": "hair.high_bun@char.player.f",
@@ -8806,12 +8874,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1488,
+      "tris": 1384,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-high_bun.png",
+        "tex/hair-high_bun-normal.png"
+      ]
     },
     {
       "id": "hair.high_bun@char.ubc",
@@ -8821,12 +8893,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1488,
+      "tris": 1384,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-high_bun.png",
+        "tex/hair-high_bun-normal.png"
+      ]
     },
     {
       "id": "hair.high_bun@char.ubc.f",
@@ -8836,12 +8912,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1488,
+      "tris": 1384,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-high_bun.png",
+        "tex/hair-high_bun-normal.png"
+      ]
     },
     {
       "id": "hair.sweep",
@@ -8851,12 +8931,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1496,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-sweep.png",
+        "tex/hair-sweep-normal.png"
+      ]
     },
     {
       "id": "hair.sweep@char.player",
@@ -8866,12 +8950,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1496,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-sweep.png",
+        "tex/hair-sweep-normal.png"
+      ]
     },
     {
       "id": "hair.sweep@char.player.f",
@@ -8881,12 +8969,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1496,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-sweep.png",
+        "tex/hair-sweep-normal.png"
+      ]
     },
     {
       "id": "hair.sweep@char.ubc",
@@ -8896,12 +8988,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1496,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-sweep.png",
+        "tex/hair-sweep-normal.png"
+      ]
     },
     {
       "id": "hair.sweep@char.ubc.f",
@@ -8911,12 +9007,16 @@
       "source": "tools/bpy/colonist_runtime.py",
       "description": "Separate Blender groom fitted to the head joint.",
       "pbr": true,
-      "tris": 1440,
+      "tris": 1496,
       "surfaces": {
         "hair": [
           "hair"
         ]
-      }
+      },
+      "textures": [
+        "tex/hair-sweep.png",
+        "tex/hair-sweep-normal.png"
+      ]
     }
   ],
   "palettes": {
