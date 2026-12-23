@@ -71,6 +71,7 @@ jobs:
           node-version: '22'
       - run: make godot-gate
       - run: make godot-test
+      - run: make launcher-test
       - run: make godot-codec
       - run: make godot-conformance
 
@@ -102,9 +103,13 @@ jobs:
       # PR run). Fork PRs upload nothing. On a PR the export is of GitHub's
       # merge of the head into main, as everything else in this run is.
       # Expired? `gh run rerun <id>` rebuilds them (RUNBOOK).
+      # Each build is the launcher at the top and the Godot export in game/
+      # (docs/GDD.md "Launcher"); the published launcher's --selftest runs
+      # from the artifact's own tree, as a player's install would.
       - run: ./client/godot-cli build Linux
         env:
           GODOT: ${{ env.GODOT4 }}
+      - run: client/build/linux/SpaceAdventure.x86_64 --selftest
       - run: ./client/godot-cli build Windows
         env:
           GODOT: ${{ env.GODOT4 }}

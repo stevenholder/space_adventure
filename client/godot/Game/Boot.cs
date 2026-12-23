@@ -12,8 +12,6 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using Godot;
-using Velopack;
-using Velopack.Sources;
 using SpaceAdventure.Game.UI;
 using SpaceAdventure.Net;
 using SpaceAdventure.Sim;
@@ -108,12 +106,12 @@ namespace SpaceAdventure.Game
             cf.Save(ConfigPath);
         }
 
-        /// <summary>Signed out (or the session died): session, email and token all go.</summary>
-        private static void ClearIdentity()
+        /// <summary>Signed out (session, email and token) or the session died (session and token).</summary>
+        private static void ClearIdentity(params string[] keys)
         {
             var cf = new ConfigFile();
             if (cf.Load(ConfigPath) != Error.Ok) return;
-            foreach (string key in new[] { "session", "email", "token" })
+            foreach (string key in keys)
                 if (cf.HasSectionKey("identity", key)) cf.EraseSectionKey("identity", key);
             cf.Save(ConfigPath);
         }
@@ -289,97 +287,37 @@ namespace SpaceAdventure.Game
         private double _quitAfter = -1;
         private double _elapsed;
 
-        /// <summary>Set once installed: the feed this session keeps watching.</summary>
-        private UpdateManager _updates;
-        /// <summary>An update downloaded mid-session, applied when the game closes.</summary>
-        private VelopackAsset _updateReady;
-        private double _nextUpdateCheck;
-        private bool _updateChecking;
+        /// <summary>
+        /// The launcher's update marker (docs/GDD.md "Launcher"): SA_UPDATE_MARKER
+        /// names a file the launcher writes the downloaded version into while
+        /// the game runs. Polled every few seconds; "" until it appears.
+        /// </summary>
+        private static readonly string UpdateMarker = System.Environment.GetEnvironmentVariable("SA_UPDATE_MARKER");
+        private string _updateReady = "";
+        private double _nextMarkerCheck;
+
+        /// <summary>The marker's version, "" while there is none.</summary>
+        private static string ReadMarker()
+        {
+            try { return System.IO.File.Exists(UpdateMarker) ? System.IO.File.ReadAllText(UpdateMarker).Trim() : ""; }
+            catch (Exception) { return ""; }
+        }
+
+        /// <summary>The exit code that hands the player back to the launcher's window (SIGN OUT, a dead session, no session).</summary>
+        private const int HandBack = 64;
 
         /// <summary>
-        /// A deploy publishes its release a few minutes after the server
-        /// restarts; 12 checks an hour sits well under GitHub's 60/h anonymous
-        /// limit. SA_UPDATE_EVERY (seconds) shortens it for a test.
+        /// What build this is, top-right on the HUD and in a bug report: the
+        /// release number the launcher passes (SA_BUILD_VERSION, set when
+        /// installed: `v1.0.57`), `dev` otherwise, plus the commit the SDK
+        /// stamps into the assembly.
         /// </summary>
-        private static readonly double UpdateEvery =
-            double.TryParse(System.Environment.GetEnvironmentVariable("SA_UPDATE_EVERY"), NumberStyles.Float, CultureInfo.InvariantCulture, out double e) ? e : 300;
-
-        /// <summary>
-        /// What build this is, top-right on the HUD and in a bug report:
-        /// the release number when installed (`v1.0.57`), `dev` otherwise,
-        /// plus the commit the SDK stamps into the assembly.
-        /// </summary>
-        private string BuildLabel => _updates != null ? $"v{_updates.CurrentVersion}{Sha}" : $"dev{Sha}";
+        private static string BuildLabel => System.Environment.GetEnvironmentVariable("SA_BUILD_VERSION") is { Length: > 0 } v ? $"v{v}{Sha}" : $"dev{Sha}";
 
         /// <summary>" · abc1234" from the commit the SDK stamps into the assembly, or "".</summary>
         private static readonly string Sha = ((System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
             typeof(Boot).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))?.InformationalVersion is { } info
             && info.IndexOf('+') is int plus and >= 0 && info.Length >= plus + 8 ? $" · {info.Substring(plus + 1, 7)}" : "";
-
-        /// <summary>
-        /// An installed client (Setup.exe / AppImage) updates itself from the
-        /// GitHub releases; deploy.yml publishes the feed. Source runs,
-        /// godot-cli flows and loose exports are not installed (DevBuild).
-        /// The check gets 5 s; a timeout, a throw or a failed download is
-        /// Offline and plays the current build: an unreachable GitHub must
-        /// never keep anyone out of the game. Drives `_launch`; true when
-        /// an update was downloaded and the process is restarting into it.
-        /// </summary>
-        private async System.Threading.Tasks.Task<bool> UpdateStep()
-        {
-            try
-            {
-                // SA_UPDATE_SOURCE: a local dir or URL feed, for testing an update end to end.
-                string feed = System.Environment.GetEnvironmentVariable("SA_UPDATE_SOURCE");
-                var mgr = string.IsNullOrEmpty(feed)
-                    ? new UpdateManager(new GithubSource(ReleasesRepo, null, true))
-                    : new UpdateManager(feed);
-                if (!mgr.IsInstalled)
-                {
-                    _launch.NotInstalled();
-                    return false;
-                }
-                _updates = mgr;
-                _nextUpdateCheck = Clock.Now + UpdateEvery;
-
-                var check = mgr.CheckForUpdatesAsync();
-                if (await System.Threading.Tasks.Task.WhenAny(check, System.Threading.Tasks.Task.Delay(CheckBudgetMs)) != check)
-                {
-                    _ = check.ContinueWith(t => _ = t.Exception, System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
-                    throw new TimeoutException($"no answer in {CheckBudgetMs / 1000} s");
-                }
-                if (await check is not { } update)
-                {
-                    _launch.Current(mgr.CurrentVersion?.ToString());
-                    return false;
-                }
-                GD.Print($"update: {mgr.CurrentVersion} -> {update.TargetFullRelease.Version}");
-                _launch.Found(update.TargetFullRelease.Version.ToString());
-                await mgr.DownloadUpdatesAsync(update, p => _launch.Progress(p));
-                _launch.Downloaded();
-                await ToSignal(GetTree().CreateTimer(0.5), SceneTreeTimer.SignalName.Timeout); // let RESTARTING… draw
-                // Not ApplyUpdatesAndRestart: that Environment.Exit()s under a
-                // running engine. Hand the swap to Velopack and quit cleanly.
-                mgr.WaitExitThenApplyUpdates(update.TargetFullRelease, silent: true, restart: true, OS.GetCmdlineArgs());
-                GetTree().Quit(0);
-                return true;
-            }
-            catch (Exception e)
-            {
-                GD.Print($"update: skipped ({e.Message})");
-                _launch.Failed(e.Message);
-                return false;
-            }
-        }
-
-        private const int CheckBudgetMs = 5000;
-
-        /// <summary>The rig and -play: update (if installed), then straight in, no launcher.</summary>
-        private async System.Threading.Tasks.Task UpdateThenConnect()
-        {
-            if (await UpdateStep()) return;
-            Connect(RigToken());
-        }
 
         /// <summary>
         /// The token a run that skips the login connects with: -token, else
@@ -394,148 +332,41 @@ namespace SpaceAdventure.Game
 
         private void Connect(string token) => _net.Connect(_serverUrl, System.Environment.MachineName ?? "player", token);
 
-        // ---- the launcher (GDD "Launcher (Phase 15)") ------------------------
+        // ---- the account calls the select makes (GDD "Character select") ------
 
-        private readonly Launcher _launch = new Launcher();
-        private LauncherView _launcherView;
-        private bool _launcherUp;
-        private double _nextStats;
-        private bool _statsBusy;
-        private static readonly System.Net.Http.HttpClient StatsHttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-        // Phase 16: the account column (GDD "Accounts, launcher login and characters").
-        private readonly Login _login = new Login();
-        private bool _playBusy;
-        private ColorRect _curtain;
-        /// <summary>Sign in, register, characters, logout; each call carries its own 5 s budget.</summary>
+        /// <summary>Characters, logout; each call carries its own 5 s budget.</summary>
         private static readonly System.Net.Http.HttpClient AccountHttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
         private const int AccountBudgetMs = 5000;
-        private Window.ContentScaleModeEnum _gameScaleMode;
-        private Window.ContentScaleAspectEnum _gameScaleAspect;
-        private Vector2I _gameScaleSize;
-        /// <summary>OpenLauncherWindow kept the game's stretch (a rig select never opened the launcher).</summary>
-        private bool _launcherWindowSaved;
 
-        /// <summary>A player's launch: everything not rigged and not `-play`; `-uiLauncher` photographs it.</summary>
-        private bool LauncherMode => Arg("-uiChars") == null &&
-            ((!Rigged && !Flag("-play")) || Arg("-uiLauncher") != null || Arg("-uiPlayAfter") != null || Arg("-uiPlayReal") != null);
-
-        /// <summary>The 560×360 window at 1:1 pixels; the game's stretch is kept to restore on PLAY.</summary>
-        private void OpenLauncherWindow()
+        /// <summary>
+        /// The site behind a game URL: `wss://host/ws` → `https://host`,
+        /// `ws://host:port/ws` → `http://host:port`. Null if it does not parse.
+        /// The launcher derives its site the same way (client/launcher Models.cs).
+        /// </summary>
+        public static string SiteUrl(string gameUrl)
         {
-            Window w = GetWindow();
-            _launcherWindowSaved = true;
-            _gameScaleMode = w.ContentScaleMode;
-            _gameScaleAspect = w.ContentScaleAspect;
-            _gameScaleSize = w.ContentScaleSize;
-            w.ContentScaleMode = Window.ContentScaleModeEnum.Disabled;
-            w.ContentScaleFactor = 1f;
-            w.Mode = Window.ModeEnum.Windowed;
-            w.Borderless = false; // created as a transparent borderless dot (project.godot)
-            w.Transparent = false;
-            w.TransparentBg = false;
-            w.Unresizable = true;
-            w.Title = "Space Adventure";
-            w.Size = new Vector2I(LauncherView.Width, LauncherView.Height);
-            w.MoveToCenter();
-            GD.Print($"window: launcher {w.Size.X}x{w.Size.Y} at {w.Position.X},{w.Position.Y}");
+            if (!Uri.TryCreate(gameUrl, UriKind.Absolute, out Uri u)) return null;
+            string scheme = u.Scheme switch { "wss" => "https", "ws" => "http", _ => u.Scheme };
+            return $"{scheme}://{u.Authority}";
         }
 
         /// <summary>
-        /// The game's window: the project's canvas size clamped to the screen,
-        /// centred, resizable. The OS window opens at the LAUNCHER's size
-        /// (project.godot window_*_override, so the launcher never flashes a
-        /// 1920x1080 frame first); rig and -play runs grow it here at boot and
-        /// PLAY grows it after the launcher. A window that is not the launcher
-        /// size is left alone: a CLI --resolution, or a display mode already
-        /// applied.
+        /// The game's window: the project's canvas size clamped to the
+        /// screen, centred, resizable. A CLI --resolution (rig shots) is kept
+        /// as given; the saved display mode is applied after this
+        /// (ApplySettings) for a player's run.
         /// </summary>
         private void OpenGameWindow()
         {
             Window w = GetWindow();
-            w.Borderless = false; // created as a transparent borderless dot (project.godot)
-            w.Transparent = false;
-            w.TransparentBg = false;
-            w.Unresizable = false;
-            // The boot dot, or the launcher's window: grow to the canvas. A
-            // CLI --resolution (rig shots) is bigger than both and is kept.
-            if (w.Size.X <= LauncherView.Width)
+            if (Array.IndexOf(OS.GetCmdlineArgs(), "--resolution") < 0)
             {
                 Rect2I usable = DisplayServer.ScreenGetUsableRect(w.CurrentScreen);
-                var size = new Vector2I(Math.Min(w.ContentScaleSize.X, usable.Size.X), Math.Min(w.ContentScaleSize.Y, usable.Size.Y));
-                // Position first, for where the grown window will sit, then
-                // grow: the window expands in place instead of growing from
-                // the launcher's corner and jumping to the centre afterwards.
+                var size = new Vector2I(Math.Min(w.Size.X, usable.Size.X), Math.Min(w.Size.Y, usable.Size.Y));
                 w.Position = usable.Position + (usable.Size - size) / 2;
                 w.Size = size;
             }
-            else w.MoveToCenter();
             GD.Print($"window: game {w.Size.X}x{w.Size.Y} at {w.Position.X},{w.Position.Y}");
-        }
-
-        /// <summary>The launcher's UI, over everything; the HUD stays hidden until PLAY.</summary>
-        private void BuildLauncher()
-        {
-            var layer = new CanvasLayer { Name = "Launcher", Layer = 120 };
-            AddChild(layer);
-            var root = new Control { Name = "root", MouseFilter = Control.MouseFilterEnum.Ignore };
-            root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            layer.AddChild(root);
-            _launcherView = new LauncherView(root, Play, () => GetTree().Quit(0),
-                (email, pw) => _ = SignIn(email, pw, false),
-                (email, pw) => _ = SignIn(email, pw, true),
-                SignOut);
-            _launcherView.SetServer("SERVER · …");
-            // The curtain: a black full-rect over everything while the window
-            // changes shape between the launcher and the select. Without it the
-            // launcher's canvas is seen rescaled into the half-grown window for
-            // a frame or two, top-left, before the select appears.
-            var curtainLayer = new CanvasLayer { Name = "Curtain", Layer = 200 };
-            AddChild(curtainLayer);
-            _curtain = new ColorRect { Name = "curtain", Color = Styles.Ink, Visible = false, MouseFilter = Control.MouseFilterEnum.Stop };
-            _curtain.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            curtainLayer.AddChild(_curtain);
-            string savedEmail = Identity("email");
-            if (savedEmail != "" && Identity("session") != "") _login.Remembered(savedEmail);
-            _launcherUp = true;
-            _ui.Root.Visible = false;
-            Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
-        }
-
-        /// <summary>The launcher's frame: the model onto the view, the server poll.</summary>
-        private void LauncherFrame()
-        {
-            _launcherView.Set(_launch, BuildLabel);
-            _launcherView.SetLogin(_login);
-            // Rig: -uiPlayAfter <s> presses PLAY, so the restore-and-connect
-            // path runs headless (`world ready` under -quitAfter is the proof).
-            string playAfter = Arg("-uiPlayAfter");
-            if (playAfter != null && _elapsed >= double.Parse(playAfter, CultureInfo.InvariantCulture)) { Play(); return; }
-            // Rig: -uiPlayReal <s> presses PLAY with no rig bypass -- the real
-            // session, the real character select.
-            string playReal = Arg("-uiPlayReal");
-            if (playReal != null && _elapsed >= double.Parse(playReal, CultureInfo.InvariantCulture)) { Play(); if (!_launcherUp) return; }
-            if (Arg("-uiLauncher") != null || _statsBusy || Clock.Now < _nextStats) return;
-            _nextStats = Clock.Now + 10;
-            _ = PollStats();
-        }
-
-        /// <summary>GET &lt;site&gt;/api/stats; any failure is UNREACHABLE. Never gates PLAY.</summary>
-        private async System.Threading.Tasks.Task PollStats()
-        {
-            _statsBusy = true;
-            int? online = null;
-            try
-            {
-                string site = Launcher.SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
-                string body = await StatsHttp.GetStringAsync(site + "/api/stats");
-                online = (int?)Newtonsoft.Json.Linq.JObject.Parse(body)["online"];
-            }
-            catch (Exception e)
-            {
-                GD.Print($"launcher: stats unreachable ({e.Message})");
-            }
-            _statsBusy = false;
-            if (_launcherUp) _launcherView.SetServer(Launcher.ServerLine(online));
         }
 
         /// <summary>A POST with the sa-client header (every mutating route wants it) and an optional bearer.</summary>
@@ -548,62 +379,13 @@ namespace SpaceAdventure.Game
             return req;
         }
 
-        /// <summary>
-        /// SIGN IN / CREATE ACCOUNT: (register, then) game-login inside one
-        /// 5 s budget; the session and email are kept, the password never --
-        /// it lives in this call's arguments and is neither stored nor logged.
-        /// </summary>
-        private async System.Threading.Tasks.Task SignIn(string email, string password, bool creating)
-        {
-            if (_login.Now == Login.State.Busy) return;
-            _login.Submit(creating);
-            using var budget = new System.Threading.CancellationTokenSource(AccountBudgetMs);
-            try
-            {
-                string site = Launcher.SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
-                string body = new Newtonsoft.Json.Linq.JObject { ["email"] = email, ["password"] = password }.ToString(Newtonsoft.Json.Formatting.None);
-                if (creating)
-                {
-                    using HttpRequestMessage reg = AccountRequest(HttpMethod.Post, site + "/api/register", body, null);
-                    using HttpResponseMessage regResp = await AccountHttp.SendAsync(reg, budget.Token);
-                    if (!regResp.IsSuccessStatusCode)
-                    {
-                        GD.Print($"launcher: register refused ({(int)regResp.StatusCode})");
-                        _login.Fail((int)regResp.StatusCode);
-                        return;
-                    }
-                }
-                using HttpRequestMessage req = AccountRequest(HttpMethod.Post, site + "/api/game-login", body, null);
-                using HttpResponseMessage resp = await AccountHttp.SendAsync(req, budget.Token);
-                if (!resp.IsSuccessStatusCode)
-                {
-                    GD.Print($"launcher: sign-in refused ({(int)resp.StatusCode})");
-                    _login.Fail((int)resp.StatusCode);
-                    return;
-                }
-                string text = await resp.Content.ReadAsStringAsync(budget.Token);
-                string session = (string)Newtonsoft.Json.Linq.JObject.Parse(text)["session"];
-                if (string.IsNullOrEmpty(session)) throw new FormatException("no session in the game-login reply");
-                SaveIdentity("session", session);
-                SaveIdentity("email", email);
-                _login.Ok(email);
-                GD.Print("launcher: signed in");
-            }
-            catch (Exception e)
-            {
-                GD.Print($"launcher: sign-in unreachable ({e.GetType().Name})");
-                _login.Fail(0);
-            }
-        }
-
         /// <summary>SIGN OUT: end the session on the server (best effort), forget it here.</summary>
         private void SignOut()
         {
             string session = Identity("session");
-            string site = Launcher.SiteUrl(_serverUrl);
+            string site = SiteUrl(_serverUrl);
             if (session != "" && site != null) _ = Logout(site, session);
-            ClearIdentity();
-            _login.SignOut();
+            ClearIdentity("session", "email", "token");
         }
 
         private static async System.Threading.Tasks.Task Logout(string site, string session)
@@ -618,67 +400,6 @@ namespace SpaceAdventure.Game
             {
                 // Best effort: the session is forgotten here either way.
             }
-        }
-
-        /// <summary>
-        /// PLAY: (signed in) the game window on the character select (GDD
-        /// "Character select"); the world waits for a character. Rigs
-        /// (-token, -uiPlayAfter) skip the login and the select.
-        /// </summary>
-        private void Play()
-        {
-            if (!_launcherUp || _playBusy || !_launch.PlayEnabled) return;
-            if (Arg("-token") != null || Arg("-uiPlayAfter") != null) { EnterGame(RigToken()); return; }
-            if (!_login.PlayAllowed) return;
-            _ = PlayToSelect();
-        }
-
-        /// <summary>
-        /// PLAY → select behind the curtain: the launcher hides and the curtain
-        /// draws for one frame BEFORE the window changes shape, the select is
-        /// built and given two frames to lay out and draw its stage, then the
-        /// curtain lifts. Nothing in between is ever seen.
-        /// </summary>
-        private async System.Threading.Tasks.Task PlayToSelect()
-        {
-            _playBusy = true;
-            _curtain.Visible = true;
-            _launcherUp = false;
-            _launcherView.Show(false);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            OpenGame();
-            OpenSelect(fake: false);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            _curtain.Visible = false;
-            _playBusy = false;
-        }
-
-        /// <summary>
-        /// The game window after the launcher: the game's canvas stretch back,
-        /// the saved display mode and UI scale, the launcher hidden. No connect.
-        /// </summary>
-        private void OpenGame()
-        {
-            _launcherUp = false;
-            _launcherView?.Show(false);
-            Window w = GetWindow();
-            if (_launcherWindowSaved)
-            {
-                w.ContentScaleMode = _gameScaleMode;
-                w.ContentScaleAspect = _gameScaleAspect;
-                w.ContentScaleSize = _gameScaleSize;
-            }
-            OpenGameWindow();
-            ApplySettings();
-        }
-
-        private void EnterGame(string token)
-        {
-            OpenGame();
-            _ui.Root.Visible = true;
-            Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Captured;
-            Connect(token);
         }
 
         // ---- the character select (GDD "Character select", Phase 16) ----------
@@ -791,34 +512,27 @@ namespace SpaceAdventure.Game
             _camera.Current = true;
         }
 
-        /// <summary>The select gone, the launcher window back (a dead session, SIGN OUT).</summary>
+        /// <summary>
+        /// The select gone, the launcher's window back (a dead session, SIGN
+        /// OUT): the game exits HandBack (64) and the launcher, waiting on
+        /// it, re-reads sa.cfg and shows itself.
+        /// </summary>
         private void BackToLauncher()
         {
-            if (_launcherView == null) { CloseSelect(); GetTree().Quit(0); return; } // a rig select has no launcher to return to
-            _ = BackToLauncherCurtained();
-        }
-
-        private async System.Threading.Tasks.Task BackToLauncherCurtained()
-        {
-            _curtain.Visible = true;
             CloseSelect();
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            OpenLauncherWindow();
-            _launcherView.Show(true);
-            _launcherUp = true;
-            _ui.Root.Visible = false;
-            Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            _curtain.Visible = false;
+            GD.Print($"select: back to the launcher (exit {HandBack})");
+            GetTree().Quit(HandBack);
         }
 
-        /// <summary>A 401 anywhere in the select: both keys cleared, `SIGNED OUT · sign in again`.</summary>
+        /// <summary>
+        /// A 401 anywhere in the select: the session and token cleared, the
+        /// email kept -- the launcher reads an email without a session as
+        /// this, shows `SIGNED OUT · sign in again` and then forgets it.
+        /// </summary>
         private void SessionRefused()
         {
             GD.Print("select: session refused, signed out");
-            ClearIdentity();
-            _login.Refused();
+            ClearIdentity("session", "token");
             BackToLauncher();
         }
 
@@ -834,7 +548,7 @@ namespace SpaceAdventure.Game
             var chars = _chars = new Characters();
             try
             {
-                string site = Launcher.SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
+                string site = SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
                 using var budget = new System.Threading.CancellationTokenSource(AccountBudgetMs);
                 using HttpRequestMessage req = AccountRequest(HttpMethod.Get, site + "/api/characters", null, Identity("session"));
                 using HttpResponseMessage resp = await AccountHttp.SendAsync(req, budget.Token);
@@ -882,7 +596,7 @@ namespace SpaceAdventure.Game
             var chars = _chars;
             try
             {
-                string site = Launcher.SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
+                string site = SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
                 string json = new Newtonsoft.Json.Linq.JObject
                 {
                     ["name"] = chars.Name,
@@ -932,7 +646,7 @@ namespace SpaceAdventure.Game
             CharacterRow editing = chars.Editing;
             try
             {
-                string site = Launcher.SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
+                string site = SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
                 string json = new Newtonsoft.Json.Linq.JObject
                 {
                     ["name"] = chars.Name,
@@ -976,7 +690,7 @@ namespace SpaceAdventure.Game
             CharacterRow editing = chars.Editing;
             try
             {
-                string site = Launcher.SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
+                string site = SiteUrl(_serverUrl) ?? throw new FormatException(_serverUrl);
                 using var budget = new System.Threading.CancellationTokenSource(AccountBudgetMs);
                 using HttpRequestMessage req = AccountRequest(HttpMethod.Delete, site + "/api/characters/" + Uri.EscapeDataString(editing.Token), null, Identity("session"));
                 using HttpResponseMessage resp = await AccountHttp.SendAsync(req, budget.Token);
@@ -1087,41 +801,10 @@ namespace SpaceAdventure.Game
             GD.Print($"select: faked {_chars.Now}");
         }
 
-        /// <summary>
-        /// Mid-session: a newer release is downloaded in the background and
-        /// the HUD asks for a restart. Nobody is pulled out of a fight -- it
-        /// applies when the game closes (_ExitTree), and a player who
-        /// never closes gets it at the next launch anyway.
-        /// </summary>
-        private async System.Threading.Tasks.Task CheckForUpdateInSession()
-        {
-            _updateChecking = true;
-            try
-            {
-                if (await _updates.CheckForUpdatesAsync() is { } update)
-                {
-                    await _updates.DownloadUpdatesAsync(update);
-                    _updateReady = update.TargetFullRelease;
-                    GD.Print($"update: {_updates.CurrentVersion} -> {_updateReady.Version} ready, applies on exit");
-                }
-            }
-            catch (Exception e)
-            {
-                GD.Print($"update: check failed ({e.Message})");
-            }
-            _updateChecking = false;
-        }
-
-        private const string ReleasesRepo = "https://github.com/stevenholder/space_adventure";
-
         // ---- lifecycle ------------------------------------------------------
 
         public override void _Ready()
         {
-            // Velopack's install/update hooks arrive as process args; Godot
-            // hands them through untouched. A no-op for anything not installed.
-            VelopackApp.Build().SetArgs(OS.GetCmdlineArgs()).Run();
-
             string q = Arg("-quitAfter");
             if (q != null) _quitAfter = double.Parse(q, CultureInfo.InvariantCulture);
 
@@ -1136,14 +819,18 @@ namespace SpaceAdventure.Game
                 return;
             }
 
-            // A player's launch opens the launcher window first (GDD
-            // "Launcher"): sized and unscaled before anything else draws.
-            // Rig: -uiDot leaves the window exactly as the engine created it
-            // (what a Velopack hook run shows), for a screen capture.
-            bool launcher = LauncherMode;
-            if (Flag("-uiDot")) { /* stay the dot; -quitAfter ends the run */ }
-            else if (launcher) OpenLauncherWindow();
-            else OpenGameWindow();
+            // A player's run comes from the launcher (GDD "Launcher") with the
+            // session already in sa.cfg, and opens on the character select.
+            // No session: nothing to select with, so back to the launcher
+            // before a window or a model loads.
+            if (!SkipsSelect && Arg("-uiChars") == null && Identity("session") == "")
+            {
+                GD.Print($"boot: no session: sign in with the launcher, or pass -token (exit {HandBack})");
+                GetTree().Quit(HandBack);
+                SetProcess(false);
+                return;
+            }
+            OpenGameWindow();
 
             _material = new StandardMaterial3D
             {
@@ -1249,9 +936,7 @@ namespace SpaceAdventure.Game
             _gameMenu = new GameMenuView(_ui.Root, () => GetTree().Quit(0), () => _settingsView.Show(true), LeaveToSelect, CanLeaveToSelect, () => _controlsView.Show(true));
             // The rig fixes its own window (--resolution, headless shots), so
             // the saved display mode is for a player's session only.
-            // The launcher holds them back until PLAY.
-            if (launcher) _fps.Sensitivity = FpsController.BaseSensitivity * _settings.MouseSensitivity;
-            else if (!Rigged) ApplySettings();
+            if (!Rigged) ApplySettings();
             else GetTree().Root.ContentScaleFactor = _settings.UiScale;
 
             // -dumpNodes <asset id>: print the imported node tree and clips,
@@ -1275,41 +960,25 @@ namespace SpaceAdventure.Game
 
             _net = new NetClient();
             _serverUrl = ResolveServerUrl();
-            string fake = Arg("-uiLauncher");
             string fakeChars = Arg("-uiChars");
             if (fakeChars != null) FakeChars(fakeChars);
-            else if (launcher)
+            else if (SkipsSelect)
             {
-                BuildLauncher();
-                string fakeLogin = Arg("-uiLogin");
-                if (fake != null) FakeLauncher(fake);
-                if (fakeLogin != null) FakeLogin(fakeLogin);
-                if (fake == null && fakeLogin == null) _ = UpdateStep(); // a faked state is never overwritten by the real check
-            }
-            else
-            {
-                _ = UpdateThenConnect();
+                Connect(RigToken());
                 Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Captured;
             }
+            else OpenSelect(fake: false);
 
             // -uiShot <path>: save a screenshot once the world settles, the
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
             string shot = Arg("-uiShot");
-            if (shot != null && (fake != null || fakeChars != null || Arg("-uiPlayReal") != null)) _ = SaveLauncherShot(shot);
+            if (shot != null && fakeChars != null) _ = SaveSelectShot(shot);
             else if (shot != null) _ = SaveUiShot(shot);
         }
 
         public override void _ExitTree()
         {
-            // Quitting with an update downloaded: hand it to Velopack, which
-            // waits for this process to exit and swaps the files. No restart --
-            // the player chose to quit; the next launch is the new build.
-            if (_updates != null && _updateReady != null)
-            {
-                try { _updates.WaitExitThenApplyUpdates(_updateReady, silent: true, restart: false); }
-                catch (Exception e) { GD.Print($"update: apply on exit failed ({e.Message})"); }
-            }
             _net?.Dispose();
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
         }
@@ -1328,10 +997,10 @@ namespace SpaceAdventure.Game
 
         public override void _Process(double delta)
         {
-            if (_updates != null && _updateReady == null && !_updateChecking && Clock.Now > _nextUpdateCheck)
+            if (UpdateMarker != null && _updateReady == "" && Clock.Now > _nextMarkerCheck)
             {
-                _nextUpdateCheck = Clock.Now + UpdateEvery;
-                _ = CheckForUpdateInSession();
+                _nextMarkerCheck = Clock.Now + 5;
+                _updateReady = ReadMarker();
             }
             // Godot .NET reports an unhandled exception and keeps running, which
             // is the same lie Unity's batchmode told: a headless run would log
@@ -1345,13 +1014,6 @@ namespace SpaceAdventure.Game
                     _elapsed += delta;
                     if (_quitAfter >= 0 && _elapsed >= _quitAfter) GetTree().Quit(0);
                     else SelectFrame(delta);
-                    return;
-                }
-                if (_launcherUp)
-                {
-                    _elapsed += delta;
-                    if (_quitAfter >= 0 && _elapsed >= _quitAfter) GetTree().Quit(0);
-                    else LauncherFrame();
                     return;
                 }
                 RunFrame(delta);
@@ -2468,11 +2130,11 @@ namespace SpaceAdventure.Game
                 _hudView.SetBanner($"{_partyState.PendingName} invites you to a party — P to answer", false);
             else if (!_worldBuilt || _net.State != LinkState.Joined)
                 _hudView.SetBanner(LinkBanner(), true);
-            else if (_updateReady != null)
-                _hudView.SetBanner($"UPDATE {_updateReady.Version} READY — restart the game to play it", false);
+            else if (_updateReady != "")
+                _hudView.SetBanner($"UPDATE {_updateReady} READY — restart the game to play it", false);
             else
                 _hudView.SetBanner(null, false);
-            _hudView.SetVersion(_updateReady != null ? $"{BuildLabel} » v{_updateReady.Version}" : BuildLabel);
+            _hudView.SetVersion(_updateReady != "" ? $"{BuildLabel} » v{_updateReady}" : BuildLabel);
 
             UpdateFlightReadout();
 
@@ -2698,6 +2360,14 @@ namespace SpaceAdventure.Game
         /// <summary>Escape's first job: every panel, the map and the shop.</summary>
         /// <summary>The rig or a self-test owns the window; a player's settings do not apply.</summary>
         private bool Rigged => Arg("-uiShot") != null || Arg("-quitAfter") != null || Flag("-selftest") || Flag("-dumpNodes") || Arg("-dumpSfx") != null;
+
+        /// <summary>
+        /// Straight into the world with no select: -token, -play, and every
+        /// rig except one that asks for the select (-uiSelectPlay, the
+        /// headless sign-in → select → world path, which reads the session
+        /// in sa.cfg as a player's run does).
+        /// </summary>
+        private bool SkipsSelect => Arg("-token") != null || Flag("-play") || (Rigged && Arg("-uiSelectPlay") == null);
 
         /// <summary>Window mode, canvas scale and look speed from the settings.</summary>
         private void ApplySettings()
@@ -3196,42 +2866,8 @@ namespace SpaceAdventure.Game
         /// <summary>A select exists to go back to: a signed-in session, not a rig token (or the rig asks for the button).</summary>
         private bool CanLeaveToSelect() => Flag("-uiMenuChars") || (Identity("session") != "" && Arg("-token") == null);
 
-        // ---- launcher rig (-uiShot … -uiLauncher <state>) ----------------------
-
-        /// <summary>Puts the model in a named state with fake text: no update check, no network.</summary>
-        private void FakeLauncher(string state)
-        {
-            switch (state)
-            {
-                case "updating": _launch.Found("1.0.42"); _launch.Progress(37); break;
-                case "restarting": _launch.Found("1.0.42"); _launch.Downloaded(); break;
-                case "uptodate": _launch.Current("1.0.42"); break;
-                case "devbuild": _launch.NotInstalled(); break;
-                case "offline": _launch.Failed("fake"); break;
-                case "checking": break;
-                default: GD.PushError($"-uiLauncher: unknown state {state}"); break;
-            }
-            _launcherView.SetServer(Launcher.ServerLine(3));
-            GD.Print($"launcher: faked {_launch.Now}");
-        }
-
-        /// <summary>-uiLogin &lt;state&gt;: the account column in a named state, a fake email, no network.</summary>
-        private void FakeLogin(string state)
-        {
-            const string email = "pilot@example.com";
-            _login.SignOut(); // the model only: a remembered sign-in on this machine does not leak into the shot
-            switch (state)
-            {
-                case "signedout": break;
-                case "busy": _login.Submit(false); break;
-                case "signedin": _login.Remembered(email); break;
-                case "failed": _login.Submit(false); _login.Fail(401); break;
-                default: GD.PushError($"-uiLogin: unknown state {state}"); break;
-            }
-            GD.Print($"launcher: login faked {_login.Now}");
-        }
-
-        private async System.Threading.Tasks.Task SaveLauncherShot(string path)
+        /// <summary>-uiShot with -uiChars: the select's photograph, after -uiShotAfter (2 s) and two drawn frames.</summary>
+        private async System.Threading.Tasks.Task SaveSelectShot(string path)
         {
             double wait = double.Parse(Arg("-uiShotAfter") ?? "2", CultureInfo.InvariantCulture);
             await ToSignal(GetTree().CreateTimer(wait), SceneTreeTimer.SignalName.Timeout);
@@ -3802,60 +3438,10 @@ namespace SpaceAdventure.Game
             bool opened = open.Open;
             open.Open = false;
             Check("chat: Open toggles", closedAtStart && opened && !open.Open);
-            // Phase 15: the launcher's state machine (GDD table).
-            var l1 = new UI.Launcher();
-            Check("launcher: starts Checking with PLAY disabled", l1.Now == UI.Launcher.State.Checking && !l1.PlayEnabled && l1.Line == "CHECKING FOR UPDATES…");
-            l1.Found("1.0.42");
-            l1.Progress(37);
-            Check("launcher: Updating line is exact", l1.Line == "UPDATING TO v1.0.42 … 37 %" && Math.Abs(l1.Fraction - 0.37f) < 1e-6f && !l1.PlayEnabled);
-            l1.Downloaded();
-            Check("launcher: Found→Progress→Downloaded is Restarting, PLAY disabled", l1.Now == UI.Launcher.State.Restarting && !l1.PlayEnabled && l1.Line == "RESTARTING…");
-            var l2 = new UI.Launcher();
-            l2.Current("1.0.42");
-            Check("launcher: Current is UpToDate, PLAY enabled", l2.Now == UI.Launcher.State.UpToDate && l2.PlayEnabled && l2.Line == "UP TO DATE · v1.0.42" && l2.Fraction < 0);
-            var l3 = new UI.Launcher();
-            l3.Failed("timeout");
-            Check("launcher: Failed is Offline, PLAY enabled", l3.Now == UI.Launcher.State.Offline && l3.PlayEnabled && l3.Line == "UPDATE CHECK FAILED · playing the installed build" && l3.Reason == "timeout");
-            var l4 = new UI.Launcher();
-            l4.Found("1.0.42");
-            l4.Failed("download died");
-            Check("launcher: a download failing mid-way is Offline, PLAY enabled", l4.Now == UI.Launcher.State.Offline && l4.PlayEnabled);
-            var l5 = new UI.Launcher();
-            l5.NotInstalled();
-            Check("launcher: NotInstalled is DevBuild, PLAY enabled", l5.Now == UI.Launcher.State.DevBuild && l5.PlayEnabled && l5.Line == "DEV BUILD · not installed, no update check");
-            Check("launcher: site URL from the game URL",
-                UI.Launcher.SiteUrl("wss://game.stevenholder.info/ws") == "https://game.stevenholder.info"
-                && UI.Launcher.SiteUrl("ws://127.0.0.1:18080/ws") == "http://127.0.0.1:18080");
-            Check("launcher: server line", UI.Launcher.ServerLine(3) == "SERVER · ONLINE · 3 PLAYING" && UI.Launcher.ServerLine(null) == "SERVER · UNREACHABLE");
-            // Phase 16: the account column's model (GDD "Account column in the launcher").
-            var g = new UI.Login();
-            Check("login: starts SignedOut, PLAY not allowed", g.Now == UI.Login.State.SignedOut && !g.PlayAllowed && g.Line == "Sign in to play");
-            g.Remembered("pilot@example.com");
-            Check("login: Remembered is SignedIn, PLAY allowed", g.Now == UI.Login.State.SignedIn && g.PlayAllowed && g.Line == "SIGNED IN · pilot@example.com");
-            var gb = new UI.Login();
-            gb.Submit(false);
-            Check("login: Submit(sign in) is Busy", gb.Now == UI.Login.State.Busy && !gb.PlayAllowed && gb.Line == "SIGNING IN…");
-            var gc = new UI.Login();
-            gc.Submit(true);
-            Check("login: Submit(create) is Busy", gc.Now == UI.Login.State.Busy && gc.Creating && gc.Line == "CREATING ACCOUNT…");
-            gc.Ok("pilot@example.com");
-            Check("login: Ok is SignedIn", gc.Now == UI.Login.State.SignedIn && gc.PlayAllowed && gc.Email == "pilot@example.com");
-            foreach (var (status, reason) in new[] { (401, "WRONG EMAIL OR PASSWORD"), (409, "EMAIL ALREADY REGISTERED"), (400, "PASSWORD TOO SHORT"), (429, "TOO MANY TRIES · wait a moment"), (0, "SITE UNREACHABLE") })
-            {
-                var gf = new UI.Login();
-                gf.Submit(false);
-                gf.Fail(status);
-                Check($"login: Fail({status}) is Failed · {reason}", gf.Now == UI.Login.State.Failed && gf.Reason == reason && !gf.PlayAllowed);
-            }
-            var gr = new UI.Login();
-            gr.Remembered("pilot@example.com");
-            gr.Refused();
-            Check("login: Refused is SIGNED OUT · sign in again", gr.Now == UI.Login.State.Failed && gr.Reason == "SIGNED OUT · sign in again" && !gr.PlayAllowed);
-            g.SignOut();
-            Check("login: SignOut is SignedOut, email gone", g.Now == UI.Login.State.SignedOut && g.Email == "" && !g.PlayAllowed);
-            string longName = UI.Login.Shorten("averyveryverylongname@example.com");
-            Check("login: a long email is shortened with …", longName.Length <= 26 && longName.EndsWith("…", StringComparison.Ordinal));
-            Check("login: a short email is unchanged", UI.Login.Shorten("a@b.c") == "a@b.c");
+            // The site the select's account calls go to (the launcher has the same rule).
+            Check("site: URL from the game URL",
+                SiteUrl("wss://game.stevenholder.info/ws") == "https://game.stevenholder.info"
+                && SiteUrl("ws://127.0.0.1:18080/ws") == "http://127.0.0.1:18080");
             // Phase 16: the character select's model (GDD "Character select").
             CharacterRow Row(string name, string body) => new CharacterRow { Token = "t-" + name, Name = name, Body = body, Credits = 10, LastSeenMs = 0 };
             var three = new List<CharacterRow> { Row("Kade", "char.ubc.f"), Row("Tam", "char.player"), Row("Vex", "char.player.f") };

@@ -1406,43 +1406,45 @@ show as the user's own keycap; the hotbar cells relabel with them. Enter
 (chat), Esc (menu), F3 (debug) and the mouse buttons are fixed. Saved in
 `user://sa.cfg` `[keys]`.
 
-### Launcher (Phase 15)
+### Launcher (Phase 15, a separate executable since #196)
 
-The game no longer opens full screen into an update. The same executable
-boots into a **launcher**: one small window that owns the update, says
-whether the server is up, and hands over to the game on PLAY. One binary,
-one Velopack package; the update's restart lands back in the launcher.
+The game does not open into an update. A small **launcher** owns the
+update, the sign-in and the server line, and starts the game on PLAY.
+Since #196 it is its own executable (`client/launcher`, .NET 10 +
+Avalonia, self-contained for `win-x64` and `linux-x64`), not a scene in
+the Godot client: a player signs in and updates without loading the
+engine, and Velopack's hook runs never show a window. One Velopack
+package holds both executables.
+
+**Layout of a build** (`client/build/<linux|windows>/`, the CI artifacts
+`client-linux` / `client-windows`, and Velopack's `--packDir`):
+
+```
+SpaceAdventure.exe | SpaceAdventure.x86_64    the launcher: the package's main exe, under
+<the launcher's runtime files>                 the name the single game exe had, so shortcuts,
+                                               installs and pack.sh's --mainExe are unchanged
+game/SpaceAdventure.exe | game/SpaceAdventure.x86_64   the Godot export
+game/art/…                                             the staged art, beside the game exe
+```
+
+**Hook runs show nothing.** `VelopackApp.Build().Run()` is the first line
+of the launcher's `Main`; an install/update/uninstall hook run
+(`--veloapp-*`) exits there, before any window. The Godot client no
+longer references Velopack, and its window opens as a normal game window
+(no transparent boot window, no launcher/game curtain).
 
 **Window.** 560 × 360, centred, windowed, not resizable, title "Space
-Adventure", the Scrapyard Comic palette on a plain dark panel. The game's
-`canvas_items` stretch is OFF while the launcher shows (content scale
-`Disabled`, 1:1 pixels) and restored, with the saved display mode from
-Settings, when PLAY is pressed — the launcher never inherits the 1920×1080
-canvas scaled down to a thumbnail, and the game never runs in the
-launcher's window.
-
-**The engine's window is born invisible.** Velopack runs the executable
-twice around every update (`--veloapp-obsolete` on the old build,
-`--veloapp-updated` on the new) and there is no switch to skip those
-runs; each boots the engine far enough to show a window before any of our
-code can exit. So `project.godot` creates the OS window as a 1×1 (Godot
-floors it to 64×64) **borderless, per-pixel-transparent** window with a
-zero-alpha splash, and `Boot` gives it borders, opacity, its real size and
-the centre of the screen before the first frame of a real launch. A hook
-run shows nothing; off-screen placement does not work because Godot
-clamps the start position back onto a screen. Verified by screen capture
-on Windows: the corner during a hook-shaped run shows only the desktop.
-
-**Layout** (left to right, top to bottom):
+Adventure", the Scrapyard Comic palette and the display font
+(`client/godot/fonts`, linked into the launcher) on a plain dark panel.
 
 | Region | Content |
 |---|---|
-| Header | `SPACE ADVENTURE`, the build label (`v1.0.41 · 3cbd797` / `dev · 3cbd797`) right-aligned |
-| Account column (left, ~40 %) | reserved and empty in Phase 15; the sign-in column of "Accounts, launcher login and characters (Phase 16)" below |
+| Header | `SPACE ADVENTURE`, the build label (`v1.0.41 · 3cbd797` installed / `dev · 3cbd797`) right-aligned |
+| Account column (left, ~40 %) | the sign-in column of "Accounts, launcher login and characters (Phase 16)" below |
 | Status column (right) | the update line and its progress bar; the server line; `PLAY` (wide, primary) and `QUIT` (small) underneath |
 
-**Update line, binding states** (the launcher model is a pure state
-machine, testable in `-selftest`):
+**Update line, binding states** (the `Launcher` model is a pure state
+machine, checked by the launcher's `--selftest`):
 
 | State | Line | PLAY |
 |---|---|---|
@@ -1453,31 +1455,96 @@ machine, testable in `-selftest`):
 | `DevBuild` | `DEV BUILD · not installed, no update check` | enabled |
 | `Offline(reason)` | `UPDATE CHECK FAILED · playing the installed build` (reason in the log) | enabled |
 
-Rules: the check is given 5 s before it is declared `Offline` (an
-unreachable GitHub must never keep anyone out of the game — Phase 6's
-rule, kept); a download that fails mid-way is `Offline` too, not a
-half-applied client; after the Velopack restart the launcher shows
-`UpToDate` and waits for PLAY (no auto-launch); the in-session banner
-("update ready, applies on exit", Phase 8/#48) is unchanged.
+Rules: the feed is the GitHub releases (`SA_UPDATE_SOURCE`, a local dir
+or URL, overrides it for a test); not installed is `DevBuild`; the check
+is given 5 s before it is declared `Offline` (an unreachable GitHub must
+never keep anyone out of the game — Phase 6's rule, kept); a download
+that fails mid-way is `Offline` too, not a half-applied client, and so is
+a download whose progress has not moved for **120 s** (the stall guard;
+before #196 a stalled download left PLAY dark for good). A found update
+downloads with the bar, shows `RESTARTING…`, hands the swap to Velopack
+(`WaitExitThenApplyUpdates`, restart, the launcher's own arguments) and
+exits; the restarted launcher shows `UpToDate` and waits for PLAY.
 
 **Server line.** `SERVER · ONLINE · 3 PLAYING` from `GET <site>/api/stats`
 (`online`, `players`) where `<site>` is the game URL's host over http(s)
 (`wss://game.stevenholder.info/ws` → `https://game.stevenholder.info`,
 `ws://127.0.0.1:18080/ws` → `http://127.0.0.1:18080`), polled every 10 s
-while the launcher shows; `SERVER · UNREACHABLE` on any failure. PLAY is
-never gated on it — a connect failure is reported by the game as today.
+while the window shows; `SERVER · UNREACHABLE` on any failure. PLAY is
+never gated on it. The game URL is the game's own rule: `-serverUrl`
+(anywhere in the launcher's arguments), else `SA_SERVER_URL`, else the
+public `wss://game.stevenholder.info/ws`.
 
-**PLAY.** Applies the saved display mode and UI scale, restores the canvas
-stretch, hides the launcher, and connects exactly as `UpdateThenConnect`
-did after its update step. **QUIT** quits.
+**PLAY** (enabled when the update state allows it AND signed in) starts
+`game/<exe>` beside the launcher with:
 
-**Who skips it.** Every rig and harness flow: `-uiShot`, `-quitAfter`,
-`-selftest`, `-dumpNodes`, `-dumpSfx` (the existing `Rigged` set) and a
-new `-play` flag for a human who wants straight in. `make godot-run` /
-`godot-dev` still print `world ready` with no launcher in the way. For
-photographs: `-uiShot … -uiLauncher <state>` forces the launcher into
-one of the states above (with a fake version and a fake server line) so
-each one has a shot in `test/out/ui/`.
+- the launcher's own command-line arguments, forwarded in order (its own
+  flag, `--autoplay`, removed), so `SpaceAdventure.exe -- -serverUrl
+  ws://host:port/ws` reaches the game as before;
+- the session already written to the game's `user://sa.cfg` (below) —
+  nothing secret on a command line;
+- `SA_BUILD_VERSION=<the installed version>` in its environment (unset
+  when not installed): the game's build label is `v<it> · <sha>`, else
+  `dev · <sha>`;
+- `SA_UPDATE_MARKER=<path>` in its environment (below).
+
+The window then **hides**; the launcher process stays alive, hidden,
+until the game exits (a Linux AppImage unmounts when its main process
+ends, and one code path serves both platforms). On Linux it sets the
+game's exec bit first if a copy lost it. **QUIT** quits.
+
+**The session handoff.** The launcher reads and writes only the
+`[identity]` keys `session` and `email` (SIGN OUT also erases `token`) of
+Godot's `user://sa.cfg` — `%APPDATA%\Godot\app_userdata\Space
+Adventure\sa.cfg` on Windows, `${XDG_DATA_HOME:-~/.local/share}/godot/
+app_userdata/Space Adventure/sa.cfg` on Linux — in Godot's ConfigFile text
+format (quoted strings, `\` and `"` escaped). Every other line of the
+file (the game's settings, binds…) keeps its bytes. The launcher writes
+it only while the game is not running.
+
+**Background update and the marker.** While the game runs the launcher
+re-checks the feed every 300 s (`SA_UPDATE_EVERY` seconds overrides) and
+downloads a newer release in the background (same stall guard). When it
+is ready it writes the version (`1.0.43`) into the marker file
+(`update-ready` beside `sa.cfg`; a stale one is deleted at launcher
+start). The game polls `SA_UPDATE_MARKER` every 5 s and then shows the
+HUD banner `UPDATE 1.0.43 READY — restart the game to play it` and the
+build label suffix `» v1.0.43` (Phase 8/#48's banner, now fed by the
+marker; the game references no Velopack). Nobody is pulled out of a
+fight.
+
+**The game's exit code** is the hand-back:
+
+| Game exits | Launcher |
+|---|---|
+| `64` (SIGN OUT, a dead session, no session at start) | re-reads `sa.cfg` and shows its window again; if an update is downloaded, `RESTARTING…` into it instead |
+| anything else (`0` a normal quit, `1` a rig failure, a crash) | applies a downloaded update (no restart: the player chose to quit) and exits |
+
+64 is the game's only use of that code; `0`/`1` are its normal and rig
+exits.
+
+**The game without the launcher.** A non-rigged start reads `sa.cfg`:
+a session opens the character select; no session prints `boot: no
+session: sign in with the launcher, or pass -token` and exits 64. Every
+rig and harness flow skips the select and connects as before: `-token`,
+`-play`, and the `Rigged` set (`-uiShot`, `-quitAfter`, `-selftest`,
+`-dumpNodes`, `-dumpSfx`) — except a rig carrying `-uiSelectPlay <s>`,
+which goes through the select with the session in `sa.cfg` (the headless
+sign-in → select → world path; it replaces `-uiPlayReal`). `make
+godot-run` / `godot-dev` still print `world ready`.
+
+**Rigs.** The launcher's `--selftest` (headless, exit 0/1, one line per
+check, `OVERALL: PASS`): both models, the `sa.cfg` identity edit (other
+sections byte for byte, odd characters, a missing file), the exit-code
+table, argument forwarding, the stall guard; CI runs it (`make
+launcher-test`, and the published Linux launcher in `client-export`).
+`--shot <abs png> --state
+<checking|updating|restarting|uptodate|devbuild|offline> [--login
+<signedout|busy|signedin|failed>]` renders the window offscreen (Skia, no
+display) with fake text, for `test/out/ui/`. `--autoplay` presses PLAY
+the first time both gates open (an e2e with nobody at the window). The
+game's `-uiLauncher`, `-uiLogin`, `-uiPlayAfter`, `-uiPlayReal` and
+`-uiDot` are gone with the in-game launcher.
 
 ### Accounts, launcher login and characters (Phase 16)
 
@@ -1564,17 +1631,20 @@ UI base, Scrapyard Comic), not the launcher's.
 Rules:
 
 - Entering the screen is `GET /api/characters` with the session; 401 →
-  back to the launcher window in `Failed(SIGNED OUT · sign in again)`
-  with both keys cleared; any other failure → `COULD NOT LOAD CHARACTERS
-  · retry` with a RETRY button. One character: it is pre-selected. None:
+  back to the launcher window in `Failed(SIGNED OUT · sign in again)`:
+  the game clears `session` and `token`, keeps `email` and exits 64; the
+  launcher reads "an email without a session" as this state, shows it
+  once and erases the email. Any other failure → `COULD NOT LOAD
+  CHARACTERS · retry` with a RETRY button. One character: it is pre-selected. None:
   the create form opens at once.
 - PLAY frees the stage, builds the world and connects with the row's
   token, exactly today's `Connect` from there on. SIGN OUT is the
-  launcher's: `POST /api/logout`, keys cleared, launcher window back.
+  launcher's: `POST /api/logout`, keys cleared, the game exits 64 and
+  the launcher window comes back (`SignedOut`).
 - `SignedIn` in the launcher shows `SIGNED IN · name@host` (there is no
   character yet to name); the character's name is the nametag.
-- Rig runs (`-token`, `-uiPlayAfter`) skip the screen and connect as
-  today — the server they talk to seats them (storeless or `SA_GUESTS=1`).
+- Rig runs (`-token`, `-play`, the `Rigged` set) skip the screen and
+  connect as today (`-uiSelectPlay` goes through it) — the server they talk to seats them (storeless or `SA_GUESTS=1`).
   `-uiChars <select|create|empty|loading|failed>` photographs it with
   fake rows.
 - A `1008` close before the first snapshot (the character was deleted
@@ -1583,8 +1653,9 @@ Rules:
 
 #### Account column in the launcher
 
-(Left, ~40 %), a pure `Login` model beside the update model, testable in
-`-selftest`:
+(Left, ~40 %), a pure `Login` model beside the update model (both in
+`client/launcher/Models.cs` since #196), checked by the launcher's
+`--selftest`:
 
 | State | Column | PLAY |
 |---|---|---|
@@ -1599,12 +1670,14 @@ Rules:
   session is checked by the character list on PLAY, not at launch.
 - **Enter** in either field submits SIGN IN. Each request has the update
   check's 5 s; longer is `Failed(SITE UNREACHABLE)`.
-- **Site URL** is the derived one (`Launcher.SiteUrl`).
+- **Site URL** is the derived one (`Launcher.SiteUrl`; the game's select
+  uses the same rule, `Boot.SiteUrl`).
 - **In the game** F1 no longer opens anything; the game menu loses its
   ACCOUNT row; the HUD, reconnect and in-session banner are untouched.
 
-For photographs: `-uiLogin <signedout|busy|signedin|failed>` beside
-`-uiLauncher` forces the column into a state with a fake email.
+For photographs: the launcher's `--shot … --login
+<signedout|busy|signedin|failed>` forces the column into a state with a
+fake email.
 
 #### The machines
 

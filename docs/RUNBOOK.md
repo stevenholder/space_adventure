@@ -306,17 +306,30 @@ PRs since the previous `v*` tag (`tools/release/notes.sh`). It is the
 `release` job of `.github/workflows/deploy.yml`; a failed rollout or smoke
 means no release, so a release is always a build that was live.
 
-Installed clients update themselves: at launch `Boot.UpdateThenConnect` asks
-the newest pre-release's feed, downloads the delta, quits, and Velopack swaps
-the files and relaunches. Source runs, godot-cli flows and loose exports
-aren't installed and skip the check. Any failure (GitHub down, rate limit)
-plays the current build. While playing, an installed client re-checks every
+Installed clients update themselves through the **launcher**, the
+package's main exe (`client/launcher`; the Godot game is `game/` beside
+it, docs/GDD.md "Launcher"): at start it asks the newest pre-release's
+feed, downloads the delta, shows RESTARTING…, exits, and Velopack swaps
+the files and relaunches it. Loose builds (`client/build/<preset>`,
+godot-cli flows) aren't installed and skip the check (DEV BUILD). Any
+failure (GitHub down, rate limit, a download stalled for 120 s) plays the
+installed build. While the game runs the hidden launcher re-checks every
 5 minutes (`SA_UPDATE_EVERY` overrides), downloads a newer release in the
-background, shows "UPDATE … READY — restart the game", and applies it when
-the game quits; the build is top-right on the HUD (`v1.0.N · sha7`, `dev`
-from source). To test an update locally, pack two versions with
-`vpk pack` into a directory and launch the older one with
-`SA_UPDATE_SOURCE=<dir>`.
+background and writes its version to the marker file the game polls
+(`SA_UPDATE_MARKER`), so the HUD shows "UPDATE … READY — restart the
+game"; it applies when the game quits. The build is top-right on the HUD
+(`v1.0.N · sha7` from `SA_BUILD_VERSION`, `dev` otherwise). The launcher
+logs to `launcher.log` beside `sa.cfg` (`%APPDATA%\Godot\app_userdata\Space
+Adventure\` on Windows, `~/.local/share/godot/app_userdata/Space
+Adventure/` on Linux). To test an update locally, pack two versions of
+`client/build/linux` with `vpk pack` into a directory and start the older
+AppImage with `SA_UPDATE_SOURCE=<dir>` (docs/QA-STATUS.md, #196).
+
+An install from before #196 (the single Godot exe) updates into the
+launcher the same way: its in-game launcher downloads, Velopack restarts
+the main exe name, which is now the launcher. Its restart arguments are
+Godot's engine arguments only (a `-- -serverUrl` is dropped, as before),
+so it lands on the public server's launcher.
 
 ```sh
 gh release list --limit 5

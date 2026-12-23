@@ -61,6 +61,7 @@ cd server && go build ./... && go test -count=1 ./...         # ~90 s
 dotnet build client/godot/SpaceAdventure.csproj               # 0 errors
 $GODOT --headless --path client/godot --import                # once after clone
 make godot-gate godot-test godot-codec godot-conformance
+make launcher-test                                            # the launcher's --selftest (#196)
 $GODOT --headless --path client/godot -- -selftest            # OVERALL: PASS
 make harness            # = node test/run-all.mjs : all harness tests, fresh
                         # servers on ports 18240+, ~17 min, expect all PASS
@@ -157,6 +158,7 @@ daily vendor caps reset on server restart (in memory).
 | Rules as built | `docs/GDD.md`, `docs/PROTOCOL.md`, `docs/RECIPE-TREE.md` |
 | Evidence, commands, traps per phase | `docs/QA-STATUS.md` (newest at the end) |
 | Harness: per-test needs, sweep runner | `test/README.md`, `test/run-all.mjs` |
+| The launcher (sign-in, updates, PLAY; a separate exe since #196) | `client/launcher/`, GDD "Launcher"; rigs `--selftest`, `--shot`, `--autoplay` |
 | Client rig flags (scripted sessions, screenshots) | `client/godot/Game/Rig.cs`, `Boot.*.cs` (`-playtest`, `-uiShot`, `-rigHold`, `-rigBody`, `-rigWorn`, `-uiGunsmith`, …) |
 | Art pipeline | `art/README.md`, `art/tools/bpy/*.py`, `art/tools/gen_weapon.py` |
 | Deploy | `docs/RUNBOOK.md` |
