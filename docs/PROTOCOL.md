@@ -327,6 +327,8 @@ Constants:
   character's row name) and the line as the server accepted it (stripped,
   trimmed, 1–200 bytes). Neither part can hold a NUL. Broadcast to every
   connected client, the speaker included; no history, not replayed at join.
+  `entity_id` 0 is the server itself, under the name `SERVER`: the countdown
+  to a restart (GDD "Restarts"), which the client also shows as a banner.
   Phase 31: `0x0015` `downed` and `0x0016` `channel_end` — layouts in
   "Soft death".
 
@@ -1011,6 +1013,7 @@ client acts on:
 
 | code | meaning | client |
 |------|---------|--------|
+| `1001` | the server is going away (a restart), after the `SERVER` chat lines that count down to it | the pump reconnects |
 | `1002` | protocol error: a malformed frame, a wrong `client_ver`, input before `hello` | a bug; the pump reconnects |
 | `1008` | policy violation: this token may not play here — it owns no account character on an accounts-only server, the character was deleted (an account delete kicks), a replay or an idle private room ended | before the first snapshot: back to the character select |
 | `1009` | a message over its direction's cap | a bug |

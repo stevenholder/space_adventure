@@ -50,11 +50,21 @@ namespace SpaceAdventure.Game
         /// <summary>What the HUD says while there is no world to look at.</summary>
         private string LinkBanner() => _net == null ? "" : _net.State switch
         {
+            LinkState.Reconnecting when _serverNotice != null => "THE SERVER IS RESTARTING — reconnecting…",
             LinkState.Failed => $"CONNECTION FAILED: {_serverUrl} — {_net.LastError}",
             LinkState.Reconnecting => $"RECONNECTING to {_serverUrl}… ({_net.LastError})",
             LinkState.Joined => "JOINED — loading the world…",
             _ => $"CONNECTING to {_serverUrl}…",
         };
+
+        // The last line the server itself said (a chat event from entity 0:
+        // PROTOCOL 0x0011) and when. Kept through the reconnect it announces,
+        // which ends in a new terrain frame.
+        private string _serverNotice;
+        private double _serverNoticeAt;
+
+        /// <summary>The restart countdown, while it is fresh: the server repeats it every 10 s.</summary>
+        private bool ServerNoticeUp => _serverNotice != null && _net?.State == LinkState.Joined && Clock.Now - _serverNoticeAt < 12;
 
         private static string ResolveServerUrl()
         {
@@ -1659,6 +1669,7 @@ namespace SpaceAdventure.Game
                         _landed = false;
                     }
                     _orbitalDeployed = false;
+                    _serverNotice = null; // a new world: that restart is over
                     TerrainMsg t = Decode.Terrain(frame.Reader);
                     _terrain = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
                     _sfx.Terrain = _terrain;
@@ -1930,7 +1941,13 @@ namespace SpaceAdventure.Game
                             // our own line comes back the same way.
                             string data = WireReader.Utf8.GetString(ev.Data);
                             int nul = data.IndexOf('\0');
-                            if (nul >= 0) _chat.Push(data.Substring(0, nul), data.Substring(nul + 1), Clock.Now);
+                            if (nul < 0) break;
+                            _chat.Push(data.Substring(0, nul), data.Substring(nul + 1), Clock.Now);
+                            if (ev.EntityId == 0) // the server itself: a restart is coming
+                            {
+                                _serverNotice = data.Substring(nul + 1);
+                                _serverNoticeAt = Clock.Now;
+                            }
                             break;
                         }
                         case EventId.Equipped:
@@ -2223,7 +2240,9 @@ namespace SpaceAdventure.Game
 
             double now = Clock.Now;
             string payout = null;
-            if (_missionLog.PriorityMission != null && now < _missionLog.PriorityUntil)
+            if (ServerNoticeUp)
+                _hudView.SetBanner(_serverNotice, true);
+            else if (_missionLog.PriorityMission != null && now < _missionLog.PriorityUntil)
                 _hudView.SetBanner($"PRIORITY: warlord sighted at {_missionLog.PriorityPoi?.ToUpperInvariant()} — open the journal (J)", true);
             else if ((payout = _missionLog.PayoutBanner((float)now)) != null)
                 _hudView.SetBanner(payout, false);

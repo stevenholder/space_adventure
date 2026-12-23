@@ -154,6 +154,18 @@ later "re-run failed jobs" of `release` alone publishes without asking.
 Only someone with write access can start that, and the not-superseded and
 `--live-build` checks still refuse a stale one.
 
+**What players see (#257).** The old server stops before the new one starts
+(`strategy: Recreate`), because two servers on one database overwrite each
+other's saves. Players get a 30 s countdown (`SA_SHUTDOWN_NOTICE`), are saved
+and disconnected, and their clients reconnect by themselves. On kind the game was
+away for about 11 s; pulling a new image adds to that. **If the new server does
+not start, nobody can play** until the undo has finished: up to 180 s for the
+rollout check, then the previous build's start. `kubectl rollout undo` and
+`rollout restart` go through the same warning. `terminationGracePeriodSeconds`
+(60) must stay longer than the notice plus the final saves. The first release
+that carries this still warns nobody: the server it stops predates the
+countdown.
+
 Every job uses the resolved sha for everything that is the candidate:
 `candidate/`, the image tag, the client exports, the notes bounds and the
 tag target. The workspace root (`github.sha`) is tooling only. If `main`
@@ -601,8 +613,9 @@ became ready within 180 s (bad image tag, crash loop, failing probe).
 pod states, then applied the undo rule. Exit 1: the last line is `rolled
 back deploy/server: verified on the baseline image <image> (baseline
 revision N, now revision M), rollout complete` -- recovered. Exit 4 or 3:
-next sections. Smoke did not run; nothing was released. The old pods keep
-serving throughout a stuck rolling update. If it was **Alloy** that
+next sections. Smoke did not run; nothing was released. **The game is down
+while a server rollout is stuck** (the old pod has already stopped, #257), so
+on exit 4 or 3 recover by hand at once. If it was **Alloy** that
 failed, nothing is undone (exit 4) and the server may already be on the
 new build with no release: fix and dispatch again, or `rollout undo
 deploy/server --to-revision=<baseline>` by hand to match the previous
