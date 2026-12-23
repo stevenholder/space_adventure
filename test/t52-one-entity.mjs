@@ -311,9 +311,8 @@ try {
   await stopServer(server)
   server = await startServer(bin, { ...env, SA_GUESTS: '1' }, 'server 3 (SA_GUESTS=1)')
   const T = { name: `t52g-${nonce}`, token: `t52-guest-${nonce}` }
-  // One after the other: two hellos in the same instant can miss each
-  // other's spawn (join collects the others and publishes itself in two
-  // separate locks) -- a separate bug, not this test's.
+  // One after the other: this step is about the seat, not join timing.
+  // Simultaneous hellos are TestJoin_SimultaneousPairsSeeEachOther's (#241).
   const O3 = client(Ochar, 'O3')
   const o3Joined = await O3.joined()
   const TA = client(T, 'TA')
