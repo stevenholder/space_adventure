@@ -352,6 +352,58 @@ The landing page's download buttons hit `/download/windows` and
 curl -sI https://game.stevenholder.info/download/windows | grep -i location
 ```
 
+### Linux client host requirements (#202)
+
+Found by running the released AppImage (1.0.113) in containers and
+removing packages until it failed (docs/QA-STATUS.md, #202). A desktop
+install of Ubuntu, Debian or Fedora has all of these; a minimal or server
+install does not. x86-64 glibc only: on musl (Alpine) the AppImage's exe
+is "not found".
+
+**Mount.** The AppImage's runtime is static (no libfuse2 needed) but wants
+`fusermount` or `fusermount3` on `PATH` and `/dev/fuse` (package `fuse3`).
+Without them it prints "Cannot mount AppImage, please check your FUSE
+setup"; `./SpaceAdventure.AppImage --appimage-extract-and-run` works
+instead.
+
+**Launcher** (Avalonia, X11 only: on Wayland it needs XWayland, i.e.
+`DISPLAY` set). Missing one of the first four, it does not open and
+says which (docs/GDD.md "Launcher").
+
+| Needs | Debian / Ubuntu | Fedora | Without it |
+|---|---|---|---|
+| `libfontconfig.so.1` | `libfontconfig1` | `fontconfig` | no window |
+| `libX11.so.6` | `libx11-6` | `libX11` | no window |
+| `libICE.so.6` | `libice6` | `libICE` | no window |
+| `libSM.so.6` | `libsm6` | `libSM` | no window |
+| libssl 3 (or 1.1) | `libssl3` (24.04: `libssl3t64`) | `openssl-libs` | the window opens, then the process aborts within ~1 s, printing only "No usable version of libssl was found" on stderr (a native abort, not caught; not in `launcher.log`) |
+| CA certificates | `ca-certificates` | `ca-certificates` | runs, but `SERVER · UNREACHABLE` and sign-in cannot reach the site |
+
+Not needed by the launcher: font files (Inter and the display font are
+bundled; it ran with no font installed), libGL (it renders in software),
+libXrandr / libXi / libXcursor / libXext. libstdc++, libgcc_s and zlib are
+in every base image tried.
+
+**Game** (`game/SpaceAdventure.x86_64`, Godot 4.7 .NET; PLAY starts it).
+Linked only against glibc; everything else is loaded at run time:
+
+| Needs | Debian / Ubuntu | Fedora (names, not run) | Without it |
+|---|---|---|---|
+| `libXcursor.so.1`, `libXext.so.6`, `libXi.so.6` (and `libXinerama.so.1`, `libXrender.so.1`, pulled in as their dependencies, not removed one by one) | `libxcursor1 libxext6 libxi6 libxinerama1 libxrender1` | `libXcursor libXext libXi libXinerama libXrender` | X11 driver fails ("Can't load XCursor dynamically", "Can't load Xext …", "Can't load Xinput2 …"), Wayland fallback, then "Unable to create DisplayServer", exit 1 |
+| `libXrandr.so.2` | `libxrandr2` | `libXrandr` | **segfault, exit 139, no message at all** |
+| OpenGL 3.3 (`libGL.so.1`) or GLES 3 (`libEGL.so.1`) and a driver | `libgl1 libgl1-mesa-dri` | `mesa-libGL mesa-dri-drivers` | "Your video card drivers seem not to support the required OpenGL ES 3.0 version", exit 1 |
+| `libasound.so.2` or `libpulse.so.0` | `libasound2` / `libpulse0` | `alsa-lib` / `pulseaudio-libs` | runs silent ("All audio drivers failed, falling back to the dummy driver") |
+| libssl, CA certificates | as the launcher | as the launcher | cannot reach the server |
+
+A Wayland-only session (no XWayland) would also need `libwayland-client`,
+`libwayland-cursor`, `libwayland-egl` and `libxkbcommon` for the game, and
+the launcher cannot run there at all; neither was tested.
+
+The site's Linux line (`server/internal/web/site/index.html`, the "Play"
+panel: "`chmod +x SpaceAdventure.AppImage`, then run it") is where a
+one-line "needs X11 or XWayland, fontconfig and libICE/libSM; see …" note
+for players would go; it is not there yet.
+
 ## Roll back
 
 **Server only, fastest** (no client release, nothing to approve):

@@ -34,7 +34,61 @@ namespace SpaceAdventure.Launch
             if (Arg(args, "--shot") is string shot) return Shot(shot, Arg(args, "--state") ?? "checking", Arg(args, "--login"), Arg(args, "--focus"));
 
             App.Args = args;
-            return Builder().UsePlatformDetect().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+            try
+            {
+                return Builder().UsePlatformDetect().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+            }
+            catch (Exception e) when (!WindowUp)
+            {
+                // No window to say it in (#202): stderr and launcher.log.
+                if (!Log.IsOpen) Log.Open(Controller.LogFile());
+                foreach (string line in StartFailed(e, Environment.GetEnvironmentVariable("DISPLAY"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
+                    Log.Line(line, true);
+                return 1;
+            }
+        }
+
+        /// <summary>Set once the window is shown; a later crash is not a start failure and propagates as before.</summary>
+        public static bool WindowUp;
+
+        /// <summary>
+        /// The two lines a launcher that could not open its window prints: why,
+        /// naming what is missing where that can be told (no display, a system
+        /// library), then the exception's own message.
+        /// </summary>
+        public static string[] StartFailed(Exception e, string display, string wayland)
+        {
+            Exception b = e.GetBaseException();
+            string why =
+                b is DllNotFoundException ? $"missing system library {MissingLibrary(b.Message)}, install it with your package manager"
+                : !b.Message.Contains("XOpenDisplay", StringComparison.Ordinal) ? "unexpected error"
+                : !string.IsNullOrEmpty(display) ? $"cannot connect to the X display {display}"
+                : !string.IsNullOrEmpty(wayland) ? "no X display: WAYLAND_DISPLAY is set but DISPLAY is not, the launcher needs X11 or XWayland"
+                : "no display: neither DISPLAY nor WAYLAND_DISPLAY is set";
+            return new[]
+            {
+                $"launcher: cannot open its window: {why}",
+                $"launcher: {b.GetType().Name}: {string.Join(" ", b.Message.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))}",
+            };
+        }
+
+        /// <summary>
+        /// The library a DllNotFoundException could not load: the first
+        /// dependency the loader names by bare file name (libSkiaSharp failing
+        /// on libfontconfig.so.1), else the quoted library itself.
+        /// </summary>
+        public static string MissingLibrary(string message)
+        {
+            int q = message.IndexOf('\''), q2 = q < 0 ? -1 : message.IndexOf('\'', q + 1);
+            string named = q2 > q ? message.Substring(q + 1, q2 - q - 1) : "";
+            foreach (string line in message.Split('\n'))
+            {
+                int c = line.IndexOf(": cannot open shared object file", StringComparison.Ordinal);
+                if (c <= 0) continue;
+                string lib = line.Substring(0, c).Trim();
+                if (lib.IndexOf('/') < 0 && (named == "" || !lib.StartsWith(named, StringComparison.Ordinal))) return lib;
+            }
+            return named != "" ? named : "(unnamed)";
         }
 
         /// <summary>The launcher's own flags; everything else goes to the game.</summary>

@@ -4433,3 +4433,107 @@ launcher, stray windows during the restart, Tab/Enter on PLAY, SIGN OUT
 returning to the launcher, and no launcher process left after quitting. The
 released AppImage on a real Linux desktop (#202). A second launcher started
 while the game runs (#201).
+
+## #202 — the Linux launcher's host requirements, and a window that cannot open says why (2026-12-22)
+
+**What ran.** The released AppImage `v2026.12.23-c99f0de` (Velopack
+1.0.113, 170.5 MB) downloaded to `/tmp`, extracted with
+`--appimage-extract`, its `squashfs-root` mounted read-only into containers
+and started as `AppRun` under `timeout` (a launcher still running at the
+limit is exit 124, busybox 143). Display: Xvfb `:99` (1280×800×24, no TCP)
+in a sidecar container, its socket shared through a volume, so the test
+containers held only the packages under test; one Ubuntu case ran Xvfb
+inside the container and the AppImage itself with
+`--appimage-extract-and-run`. Judged by stdout/stderr, `launcher.log`
+and `xwd` screenshots of the display (looked at: the full window,
+`SERVER · ONLINE · 0 PLAYING`, "Sign in to play"). No sign-in; the
+launcher's own stats poll reached production, and the update check ran
+only in the `--appimage-extract-and-run` case (a bare extract is a DEV
+BUILD). Images: `ubuntu:24.04` (24.04.5 LTS), `debian:12-slim` (12.15),
+`fedora:41`, `alpine:3.20` (3.20.10). Docker 29.7.2 on WSL2.
+
+**Released 1.0.113.**
+
+| Distro, packages added | Display | Result |
+|---|---|---|
+| Ubuntu / Debian / Fedora, bare | none or `:99` | exit 134, unhandled `DllNotFoundException` (`libSkiaSharp` → `libfontconfig.so.1`) with stack on stderr, **no `launcher.log`** |
+| Alpine, bare | none | exit 127, `AppRun: exec: line 11: SpaceAdventure.x86_64: not found` (no glibc loader) |
+| Ubuntu + `libfontconfig1` | none or `:99` | exit 134, `Unable to load shared library 'libX11.so.6'`, no log |
+| + `libx11-6` | none | exit 134, `System.Exception: XOpenDisplay failed`, no log |
+| + `libx11-6` | `WAYLAND_DISPLAY` only | same `XOpenDisplay failed` (Avalonia here is X11 only) |
+| + `libx11-6` | `:99` | exit 134, `Unable to load shared library 'libICE.so.6'`, no log |
+| + `libice6` | `:99` | exit 134, `Unable to load shared library 'libSM.so.6'`, no log |
+| + `libsm6` | `:99` | **window up**, `launcher: start, …`, `stats unreachable (The SSL connection could not be established …)` (no CA bundle) |
+| + `ca-certificates` | `:99` | window up, `SERVER · ONLINE` (screenshot) |
+| same, every font file removed (`fonts-dejavu-*`) | `:99` | window up, text correct (fonts are bundled) |
+| same, `libssl3t64` removed | `:99` | window opens, then exit 134 after ~1 s: `No usable version of libssl was found` / `Aborted`; the log has only the start lines |
+| Debian 12-slim + `libfontconfig1 libx11-6 libice6 libsm6` | `:99` | window opens, then the same libssl abort (slim has no `libssl3`) |
+| + `libssl3` | `:99` | window up, stats `SSL connection could not be established` |
+| + `ca-certificates` | `:99` | window up, `SERVER · ONLINE` (screenshot) |
+| Fedora 41 + `fontconfig libX11 libICE libSM` (no weak deps; `openssl-libs`, `ca-certificates` in base) | none | exit 134, `XOpenDisplay failed` |
+| same | `:99` | window up, `SERVER · ONLINE` (screenshot) |
+| Alpine + `gcompat libstdc++ fontconfig libx11 libice libsm` | `:99` | window up, `SERVER · ONLINE` (screenshot). Unsupported: the game was not tried there |
+| Ubuntu + `xvfb` (with recommends: pulls `libx11-6 libice6 libsm6 libgl1`, not fontconfig), Xvfb inside, `--appimage-extract-and-run` | `:1` | exit 127 from the runtime, the `libfontconfig.so.1` exception |
+| + `libfontconfig1 ca-certificates` | `:1` | window up, `update: up to date (1.0.113)`, `UP TO DATE · v1.0.113`, `SERVER · ONLINE` (screenshot) |
+| Ubuntu, the AppImage run directly (no FUSE in a container) | `:1` | exit 127, `Error: No suitable fusermount binary found on the $PATH` … `Cannot mount AppImage, please check your FUSE setup.` |
+
+**The game's needs** (`game/SpaceAdventure.x86_64`, Godot 4.7.2 mono).
+`readelf -d`: glibc only (`librt libpthread libdl libm libc`); its .NET
+`libSystem.IO.Compression.Native.so` also needs `libz.so.1` (the
+launcher's does not). Everything else is `dlopen`ed (strings: libX11,
+Xcursor, Xext, Xi, Xinerama, Xrandr, Xrender, libGL/EGL/GLESv2, vulkan,
+wayland-*, xkbcommon, decor, asound, pulse, dbus, udev, fontconfig,
+speechd). Run in the Debian container above (launcher set present) with
+`-- -serverUrl ws://127.0.0.1:9/ws` (nothing listens; no production
+contact), adding packages: `libxcursor1` missing → "Can't load XCursor
+dynamically"; then "Can't load Xext"; then (after `libxinerama1`,
+`libxrandr2`) "Can't load Xinput2"; with `libxi6` → "Can't load EGL …
+required OpenGL ES 3.0", exit 1; with `libgl1 libgl1-mesa-dri` → "OpenGL
+API 4.5 … llvmpipe", audio falls back to the dummy driver, and Boot exits
+64 "no session: sign in with the launcher" — the expected end without a
+session. With `libxrandr2` removed again: **segfault, exit 139, no output**.
+The list is in docs/RUNBOOK.md "Linux client host requirements".
+
+**The fix (fail readably).** `Program.Main` catches an exception out of
+`StartWithClassicDesktopLifetime` before the window is shown
+(`Program.WindowUp`, set after `Show()` in `Controller.Start`) and writes
+`Program.StartFailed`'s two lines to stderr and `launcher.log`, exit 1. Published from the
+branch (`dotnet publish client/launcher/Launcher.csproj -c Release -r
+linux-x64 -o /tmp/sa202/pub`, `SpaceAdventure` renamed `.x86_64`) into a
+copy of the released AppDir (game/ unchanged), same containers:
+
+| Case | Result |
+|---|---|
+| Ubuntu / Debian / Fedora bare, no display; Debian bare `:99` | exit 1; stderr and `launcher.log`: `launcher: cannot open its window: missing system library libfontconfig.so.1, install it with your package manager` / `launcher: DllNotFoundException: Unable to load shared library 'libSkiaSharp' … libfontconfig.so.1: cannot open shared object file …` |
+| Ubuntu + fontconfig, `:99` | exit 1, `… missing system library libX11.so.6 …`, in the log |
+| + libx11, no display | exit 1, `… no display: neither DISPLAY nor WAYLAND_DISPLAY is set` / `launcher: Exception: XOpenDisplay failed`, in the log |
+| + libx11, `WAYLAND_DISPLAY=wayland-0` only | exit 1, `… no X display: WAYLAND_DISPLAY is set but DISPLAY is not, the launcher needs X11 or XWayland` |
+| + libx11, `DISPLAY=:98` (no server) | exit 1, `… cannot connect to the X display :98` |
+| + libx11, `:99` | exit 1, `… missing system library libICE.so.6 …`, in the log |
+| + libice, `:99` | exit 1, `… missing system library libSM.so.6 …` |
+| + libsm + ca-certificates, `:99` | window up, `SERVER · ONLINE`, build label `DEV · 60B9BD0` (screenshot) |
+| Debian minimal without libssl3, `:99` | unchanged: window, then `No usable version of libssl was found` / `Aborted`, exit 134, not in the log |
+| Debian + libssl3 + ca-certificates; Fedora + the four; Alpine + gcompat set | window up, `launcher: start, …` |
+| Alpine + gcompat, no libice/libsm, `:99` | exit 1, `… missing system library libICE.so.6 …` (musl's loader wording, still named) |
+| Alpine bare | unchanged, exit 127 `not found`: the process never starts |
+| `--selftest`, Ubuntu container, no display | OVERALL: PASS, the 8 new `start:` checks included |
+| `--shot /tmp/l.png --state devbuild`, same, no display | `shot: /tmp/l.png 560x360 DevBuild SignedOut`, image looked at |
+
+Also: `dotnet build client/launcher/Launcher.csproj` 0 warnings / 0 errors;
+`env -u DISPLAY -u WAYLAND_DISPLAY dotnet run --project
+client/launcher/Launcher.csproj -- --selftest` on the host: OVERALL: PASS.
+
+**Not verified.** No real desktop session: Xvfb in a container has no
+Wayland compositor, no XWayland, no GPU, no window manager, no D-Bus
+session bus and no FUSE; the AppImage was never mounted (always extracted).
+No real distro install, outside WSL or not. Windows was not run: its
+behaviour changes only by the log lines on a start failure, by reading,
+not by test. The game was probed in Debian only (Fedora package names in
+the RUNBOOK are mapped, not run), never past Boot's no-session exit, with
+software GL only, no audio device, no Wayland. `libXinerama` and
+`libXrender` were not removed one at a time. Sign-in, PLAY and the update
+download were not exercised in containers. The libssl abort is not caught
+(a native `abort()` in .NET's OpenSSL shim) and still logs nothing.
+The sweep beyond the launcher (`make harness`, `godot-*`, `test-pg`) was
+not run: the change is the launcher's `Program.cs`, `Controller.cs` and
+`SelfTest.cs` only.

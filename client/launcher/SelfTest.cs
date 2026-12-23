@@ -1,6 +1,7 @@
 // --selftest: the launcher's checks that need no display, no network and no
 // install -- the two models (moved here from the game's -selftest with them),
-// the sa.cfg identity edit, the exit-code table, the stall guard. Console
+// the sa.cfg identity edit, the exit-code table, the stall guard, the lines a
+// window that cannot open prints. Console
 // runner, one line per check, exit 0/1, same shape as the game's -selftest.
 
 using System;
@@ -81,6 +82,8 @@ namespace SpaceAdventure.Launch
             Check("stall: a download that keeps moving finishes", moving == null && last == 100);
             Check("stall: the limit is 120 s", Controller.StallLimit == TimeSpan.FromSeconds(120));
 
+            StartFailedChecks(Check);
+
             // Last: it starts Avalonia, whose synchronization context would
             // deadlock the blocking waits above.
             try { ButtonChecks(Check); }
@@ -88,6 +91,35 @@ namespace SpaceAdventure.Launch
 
             Console.WriteLine(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;
+        }
+
+        /// <summary>
+        /// #202: a window that cannot open says why. The messages are the ones
+        /// the released AppImage printed in bare containers.
+        /// </summary>
+        private static void StartFailedChecks(Action<string, bool> Check)
+        {
+            const string skia = "Unable to load shared library 'libSkiaSharp' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \n"
+                + "libfontconfig.so.1: cannot open shared object file: No such file or directory\n"
+                + "libSkiaSharp.so: cannot open shared object file: No such file or directory\n"
+                + "/app/usr/bin/liblibSkiaSharp.so: cannot open shared object file: No such file or directory\n";
+            const string x11 = "Unable to load shared library 'libX11.so.6' or one of its dependencies. In order to help diagnose loading problems, consider using a tool like strace. If you're using glibc, consider setting the LD_DEBUG environment variable: \n"
+                + "/app/usr/bin/libX11.so.6: cannot open shared object file: No such file or directory\n"
+                + "/app/usr/bin/liblibX11.so.6: cannot open shared object file: No such file or directory\n";
+            string[] font = Program.StartFailed(new TypeInitializationException("SkiaSharp.SKImageInfo", new DllNotFoundException(skia)), ":0", null);
+            Check("start: Skia failing on fontconfig names libfontconfig.so.1",
+                font.Length == 2 && font[0] == "launcher: cannot open its window: missing system library libfontconfig.so.1, install it with your package manager");
+            Check("start: the exception's own message is kept, on one line",
+                font[1].StartsWith("launcher: DllNotFoundException: Unable to load shared library 'libSkiaSharp'", StringComparison.Ordinal)
+                && font[1].Contains("libfontconfig.so.1: cannot open shared object file", StringComparison.Ordinal) && font[1].IndexOf('\n') < 0);
+            Check("start: a missing libX11 names libX11.so.6", Program.StartFailed(new DllNotFoundException(x11), ":0", null)[0].Contains("missing system library libX11.so.6,", StringComparison.Ordinal));
+            Check("start: Windows' wording names the DLL", Program.MissingLibrary("Unable to load DLL 'libSkiaSharp' or one of its dependencies: The specified module could not be found.") == "libSkiaSharp");
+            var noDisplay = new Exception("XOpenDisplay failed");
+            Check("start: no DISPLAY and no WAYLAND_DISPLAY is no display", Program.StartFailed(noDisplay, null, "")[0] == "launcher: cannot open its window: no display: neither DISPLAY nor WAYLAND_DISPLAY is set");
+            Check("start: Wayland without DISPLAY asks for X11 or XWayland", Program.StartFailed(noDisplay, "", "wayland-0")[0].Contains("WAYLAND_DISPLAY is set but DISPLAY is not", StringComparison.Ordinal));
+            Check("start: a DISPLAY that does not answer is named", Program.StartFailed(noDisplay, ":99", null)[0] == "launcher: cannot open its window: cannot connect to the X display :99");
+            string[] other = Program.StartFailed(new InvalidOperationException("boom"), ":0", null);
+            Check("start: anything else is unexpected, with its message", other[0] == "launcher: cannot open its window: unexpected error" && other[1] == "launcher: InvalidOperationException: boom");
         }
 
         /// <summary>Phase 15 + 16: the update table and the account column, as the game's -selftest had them.</summary>

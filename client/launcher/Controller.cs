@@ -88,7 +88,7 @@ namespace SpaceAdventure.Launch
 
         public void Start()
         {
-            Log.Open(Path.Combine(SaCfg.UserDir(), "launcher.log"));
+            Log.Open(LogFile());
             Log.Line($"launcher: start, server {_serverUrl}, game {GameExe()}");
             TryDelete(_marker); // a marker from a run that ended without applying is stale
             _window = new LauncherWindow(Play, () => Exit(0),
@@ -99,6 +99,7 @@ namespace SpaceAdventure.Launch
             LoadLogin();
             Redraw();
             _window.Show();
+            Program.WindowUp = true;
             _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Normal, (_, _) => Tick());
             _timer.Start();
             _ = UpdateStep();
@@ -465,6 +466,8 @@ namespace SpaceAdventure.Launch
             }
         }
 
+        public static string LogFile() => Path.Combine(SaCfg.UserDir(), "launcher.log");
+
         private void Exit(int code)
         {
             _timer?.Stop();
@@ -497,6 +500,8 @@ namespace SpaceAdventure.Launch
     {
         private static string _file;
 
+        public static bool IsOpen => _file != null;
+
         public static void Open(string file)
         {
             try
@@ -508,9 +513,10 @@ namespace SpaceAdventure.Launch
             catch (Exception) { _file = null; }
         }
 
-        public static void Line(string line)
+        /// <summary>A line to the log and stdout, or stderr when it is an error.</summary>
+        public static void Line(string line, bool error = false)
         {
-            Console.WriteLine(line);
+            (error ? Console.Error : Console.Out).WriteLine(line);
             if (_file == null) return;
             try { File.AppendAllText(_file, $"{DateTime.Now:HH:mm:ss} {line}\n"); }
             catch (Exception) { /* a log that cannot be written is not worth stopping for */ }

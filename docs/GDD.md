@@ -1433,6 +1433,16 @@ of the launcher's `Main`; an install/update/uninstall hook run
 longer references Velopack, and its window opens as a normal game window
 (no transparent boot window, no launcher/game curtain).
 
+**A window that cannot open says why** (#202). If Avalonia cannot start
+(no display, a missing system library, any exception before the window is
+shown), the launcher writes two lines to stderr and to `launcher.log` and
+exits 1: `launcher: cannot open its window: <why>` (no `DISPLAY` /
+`WAYLAND_DISPLAY`, an X display that does not answer, or the missing
+library by name, e.g. `libfontconfig.so.1`), then the exception's own type
+and message on one line. A crash after the window is up is not caught and
+behaves as before. The Linux host requirements are in docs/RUNBOOK.md
+"Releases".
+
 **Window.** 560 × 360, centred, windowed, not resizable, title "Space
 Adventure", the Scrapyard Comic palette and the display font
 (`client/godot/fonts`, linked into the launcher) on a plain dark panel.
