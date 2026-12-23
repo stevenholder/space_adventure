@@ -3,48 +3,109 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Space Adventure</title>
-  <link rel="stylesheet" href="/style.css">
+  <title>Sunward Divide</title>
+  <meta name="description" content="A first-person online frontier. Gather, build, fight and fly a small round world with everyone else who landed there.">
+  <meta name="theme-color" content="#0b1522">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sunward Divide">
+  <meta property="og:description" content="A first-person online frontier. Gather, build, fight and fly a small round world with everyone else who landed there.">
+  <meta property="og:image" content="https://game.stevenholder.info/img/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/icon-180.png">
+  <link rel="stylesheet" href="/style.css?v=2">
 </head>
 <body>
-<main>
-  <h1><a href="/">SPACE ADVENTURE</a></h1>
-  <p class="dim">A small round world: walk it, fight for it, buy a rover,
-  buy a ship, fly out of the sky and back down again.</p>
-
-  <div class="panel">
-    <span class="stat" id="online">–</span> <span class="dim">pilots online now</span><br>
-    <span class="stat" id="players">–</span> <span class="dim">players have set foot on the planet</span>
-  </div>
-
-  <div class="panel">
-    <h2 style="margin-top:0">Play</h2>
-    <p>
-      <a class="button" href="/download/windows">Download for Windows</a>
-      <a class="button" href="/download/linux">Download for Linux</a>
-    </p>
-    <p class="dim">Windows: run <code>SpaceAdventure-win-Setup.exe</code>. It is not
-    code-signed yet, so SmartScreen says "Windows protected your PC": click
-    <b>More info &rarr; Run anyway</b>. Linux: <code>chmod +x SpaceAdventure.AppImage</code>,
-    then run it. Both install once and update themselves, and connect to this
-    world on their own.</p>
-    <p class="dim">Linux needs a 64-bit desktop system with X11 or XWayland and OpenGL 3.3;
-    a desktop install of Ubuntu, Debian or Fedora has everything. If the AppImage says it
-    cannot mount, install <code>fuse3</code> or run it with
-    <code>--appimage-extract-and-run</code>. Alpine and other musl systems are not supported.</p>
-    <p class="dim">Then <a href="/login.html">create an account</a> here or in the game, and
-    sign in to the game with the same email and password.</p>
-  </div>
-
+<header class="top over"><div class="wrap">
+  <a href="/"><img src="/img/logo.svg" width="290" height="56" alt="Sunward Divide"></a>
   <nav>
-    <a href="/login.html">Sign in / register</a>
-    <a href="/account.html">Your account</a>
+    <a class="wide" href="#game">The game</a>
+    <a class="wide" href="#worlds">Worlds</a>
+    <a class="wide" href="#download">Download</a>
+    <a href="/login.html">Sign in</a>
   </nav>
+</div></header>
+<main>
+  <section class="hero"><div class="wrap">
+    <h1>Past the last charted lane, bring a crew.</h1>
+    <p>A first-person online frontier. Gather, build, fight and fly a small round world with everyone else who landed there.</p>
+    <div class="go">
+      <a class="btn arrow" id="main-dl" href="/download/windows">Download for Windows</a>
+      <a class="alt" id="alt-dl" href="/download/linux">Get the Linux build</a>
+    </div>
+    <div class="live" id="live" hidden>
+      <div><b id="online"></b>online now</div>
+      <div><b id="players"></b>have set foot on the planet</div>
+    </div>
+    <p class="art">Concept art</p>
+  </div></section>
+
+  <div class="wrap" id="game">
+    <section class="feature">
+      <figure><img src="/img/frontier.webp" width="1200" height="675" loading="lazy" alt="A field workshop and a six-wheeled rover beside a track, with three stone monoliths hanging over a distant lake."><figcaption>Concept art</figcaption></figure>
+      <div><h2>Make it from raw rock</h2>
+      <p>Mine ore, smelt it, press the parts, assemble the rifle. More than a hundred recipes run from the ground to the gun in your hands, and better ore makes a better one.</p></div>
+    </section>
+    <section class="feature flip">
+      <figure><img src="/img/shuttle.webp" width="1200" height="652" loading="lazy" alt="A white and orange shuttle docked outside a station window, with a planet below."><figcaption>From the game engine: the training station, in development</figcaption></figure>
+      <div><h2>One flies, everyone rides</h2>
+      <p>Rovers and ships are rooms you share. Take the pilot seat, fill the others with friends, and fly out of the sky together.</p></div>
+    </section>
+    <section class="feature">
+      <figure><img src="/img/gate.webp" width="1200" height="675" loading="lazy" alt="An armored officer and a rescue rover in front of a coastal floodgate."><figcaption>Concept art</figcaption></figure>
+      <div><h2>Risk what you carry</h2>
+      <p>Relays are safe ground. Past them, other players can drop you, revive you, or walk off with your bag. What you have equipped stays yours.</p></div>
+    </section>
+    <section class="worlds" id="worlds">
+      <h2>Three homeworlds ahead</h2>
+      <p>These worlds are planned. Each belongs to a faction with its own answer to who gets to close a supply route.</p>
+      <ul>
+        <li><img src="/img/tidemark.webp" loading="lazy" alt="A floodgate between a calm harbor and a storm sea."><div><h3>Tidemark</h3>The Breakwater Compact. No one is left adrift.</div></li>
+        <li><img src="/img/cinderbank.webp" loading="lazy" alt="An ore train on a red truss bridge above a quarry."><div><h3>Cinderbank</h3>Freight and foundries of the Kiln League.</div></li>
+        <li><img src="/img/ilex.webp" loading="lazy" alt="A field station under giant umbrella trees."><div><h3>Ilex</h3>Survey country of the Canopy Assembly.</div></li>
+      </ul>
+      <p class="note">Concept art</p>
+    </section>
+  </div>
+
+  <section class="get" id="download"><div class="wrap">
+    <div>
+      <h2>Come down and see</h2>
+      <p>The game is in active development. It installs once, keeps itself up to date and connects to the world on its own.</p>
+      <p style="margin-top:14px"><a href="/login.html#register">Create an account</a> here or in the launcher. The same email and password work in both.</p>
+    </div>
+    <div>
+      <div class="build">
+        <div><h3>Windows</h3>
+          <p>Run <code>SpaceAdventure-win-Setup.exe</code>. It is not code-signed yet, so SmartScreen says &ldquo;Windows protected your PC&rdquo;. Choose <b>More info</b>, then <b>Run anyway</b>.</p></div>
+        <a class="btn dark" href="/download/windows" aria-label="Download for Windows">Download</a>
+      </div>
+      <div class="build">
+        <div><h3>Linux</h3>
+          <p>Run <code>chmod +x SpaceAdventure.AppImage</code>, then start it.</p>
+          <details><summary>What your system needs</summary>
+            <p>A 64-bit desktop system with X11 or XWayland and OpenGL 3.3. A desktop install of Ubuntu, Debian or Fedora has everything. A minimal system may need fontconfig, libICE and libSM added; the launcher names whatever is missing.</p>
+            <p>If the AppImage says it cannot mount, install <code>fuse3</code> or run it with <code>--appimage-extract-and-run</code>. Alpine and other musl systems are not supported.</p>
+          </details></div>
+        <a class="btn dark" href="/download/linux" aria-label="Download for Linux">Download</a>
+      </div>
+    </div>
+  </div></section>
 </main>
+<footer class="foot"><div class="wrap">
+  <img src="/img/logo.svg" width="290" height="56" alt="Sunward Divide">
+  <nav><a href="/login.html#register">Create an account</a><a href="/login.html">Sign in</a><a href="/account.html">Your account</a></nav>
+</div></footer>
 <script>
-fetch('/api/stats').then(r => r.json()).then(s => {
-  document.getElementById('online').textContent = s.online
-  document.getElementById('players').textContent = s.players
+if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+  const main = document.getElementById('main-dl'), alt = document.getElementById('alt-dl')
+  main.href = '/download/linux'; main.textContent = 'Download for Linux'
+  alt.href = '/download/windows'; alt.textContent = 'Get the Windows build'
+}
+fetch('/api/stats').then(r => r.ok ? r.json() : Promise.reject()).then(s => {
+  document.getElementById('online').textContent = s.online.toLocaleString()
+  document.getElementById('players').textContent = s.players.toLocaleString()
+  document.getElementById('live').hidden = false
 }).catch(() => {})
 </script>
 </body>

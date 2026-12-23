@@ -407,10 +407,8 @@ A Wayland-only session (no XWayland) would also need `libwayland-client`,
 `libwayland-cursor`, `libwayland-egl` and `libxkbcommon` for the game, and
 the launcher cannot run there at all; neither was tested.
 
-The site's Linux line (`server/internal/web/site/index.html`, the "Play"
-panel: "`chmod +x SpaceAdventure.AppImage`, then run it") is where a
-one-line "needs X11 or XWayland, fontconfig and libICE/libSM; see …" note
-for players would go; it is not there yet.
+The site tells players the short version of this under Linux, "What your
+system needs" (`server/internal/web/site/index.html`). Keep the two in step.
 
 ## Roll back
 
