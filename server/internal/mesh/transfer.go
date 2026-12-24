@@ -21,6 +21,9 @@ var ErrSnapshot = errors.New("mesh: unknown snapshot version")
 // ErrIncompatible: the two hosts run different contracts or game data.
 var ErrIncompatible = errors.New("mesh: the hosts are not compatible")
 
+// ErrNotReady: the destination takes nobody now.
+var ErrNotReady = errors.New("mesh: the destination is not ready")
+
 // Transfer is one crossing of everyone aboard one ship.
 type Transfer struct {
 	ID      string
@@ -50,7 +53,8 @@ type Snapshot struct {
 
 // Reserve opens a crossing for travellers of from, all owned by h, to the
 // host that holds to now. The caller has asked that host for room.
-// ErrPlaceLost: nobody live holds to.
+// ErrPlaceLost: nobody live holds to. ErrNotReady: its host is starting or
+// draining.
 func (h *Host) Reserve(ctx context.Context, from, to Place, travellers []*Character) (*Transfer, error) {
 	tr := &Transfer{ID: newID(), From: from, To: to, fromHost: h.UID}
 	for _, c := range travellers {
@@ -71,9 +75,9 @@ func (h *Host) Reserve(ctx context.Context, from, to Place, travellers []*Charac
 		tr.fromEpoch, _ = h.epochOf(from)
 		// Read, not locked: the commit locks and checks both sides.
 		var contract int
-		var hash string
-		err := t.row(`SELECT p.host_uid, p.epoch, h.contract, h.data_hash FROM mesh_place p JOIN mesh_host h USING (host_uid)
-			WHERE p.place = $1 AND p.instance = $2 AND h.lease_until_ms > `+dbNow, to.ID, to.Instance).Scan(&tr.ToHost, &tr.toEpoch, &contract, &hash)
+		var hash, state string
+		err := t.row(`SELECT p.host_uid, p.epoch, h.contract, h.data_hash, h.state FROM mesh_place p JOIN mesh_host h USING (host_uid)
+			WHERE p.place = $1 AND p.instance = $2 AND h.lease_until_ms > `+dbNow, to.ID, to.Instance).Scan(&tr.ToHost, &tr.toEpoch, &contract, &hash, &state)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrPlaceLost
 		}
@@ -82,6 +86,9 @@ func (h *Host) Reserve(ctx context.Context, from, to Place, travellers []*Charac
 		}
 		if contract != Contract || hash != h.Info.DataHash {
 			return ErrIncompatible
+		}
+		if state != "ready" {
+			return ErrNotReady
 		}
 		if _, err := t.exec(`INSERT INTO mesh_transfer (id, state, src_host, src_place, src_instance, src_epoch,
 				dst_host, dst_place, dst_instance, dst_epoch, members, expires_ms)

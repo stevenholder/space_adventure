@@ -31,6 +31,8 @@ Override with `make up SERVER_PORT=...`.
 Files:
 
 - `kind.yaml` — kind cluster config (single control-plane node)
+- `mesh/` — development only: two sector hosts in their own namespace
+  (`make mesh-up`, `docs/SERVER-MESH.md` "Two hosts on kind")
 - `manifests/` — namespace, server Deployment+Service, Postgres; all labeled
   `app.kubernetes.io/part-of=space-adventure`, idempotent `kubectl apply`
 - `observability/` — `bootstrap/` (cluster-scoped: vendored ServiceMonitor

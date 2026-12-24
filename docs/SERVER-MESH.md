@@ -1,7 +1,7 @@
 # Server mesh: contracts for the first crossing
 
-Status: **agreed, not built** (M0, [#253](https://github.com/stevenholder/space_adventure/issues/253)).
-Nothing here is built. The parts marked **frozen on merge** are shared
+Status: **agreed; M1 and M2 built** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
+There is no gateway and no crossing yet (M3). The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
 
@@ -47,9 +47,7 @@ D4 depends on the relay's cost; see "Baseline".
 - Private orbital training is not a place in the mesh. It stays a room of the
   host that accepted the connection ([ORBITAL-SESSIONS](ORBITAL-SESSIONS.md)).
 - `home`, the planet all saves are on today, is a legacy place outside this
-  map. It ends with the character wipe when Haven replaces it. Until Haven's
-  map exists (#193), a development host may load `home`'s terrain under the
-  place `haven`.
+  map. It ends with the character wipe when Haven replaces it.
 - The place ID is the value of today's `planet` column on `player` and
   `structure`. No second name for the same thing is added.
 - A **sector** is the set of places one process simulates: first `haven`, and
@@ -524,7 +522,7 @@ no `arrival_id` without its committed transfer.
 | Variable | Meaning |
 |---|---|
 | `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres. Development only |
-| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet's own ID, `home` |
+| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet's own ID, `home`. Any other place loads Haven's world |
 | `SA_MESH_ADDR` | where other hosts will reach it. Recorded, not used yet |
 
 What differs from a single host, all in `server/internal/server/mesh.go`:
@@ -562,6 +560,34 @@ closed before two hosts serve one site (M3).
 
 `make harness-mesh` runs the harness on mesh hosts, and `make test-pg` the
 server's tests as well.
+
+## Two hosts on kind (M2)
+
+```sh
+make mesh-up        # beside the ordinary stack (`make up`), same cluster
+make mesh-status    # pods, and who holds which place until when
+make mesh-check     # restarts and kills hosts, about 45 s
+make mesh-forward PLACE=haven   # ws://127.0.0.1:18300/ws, until the gateway (M3)
+make mesh-down      # deletes the namespace with its database
+```
+
+`deploy/mesh/` is for development only. It has its own namespace
+(`space-adventure-mesh`), database and image tag, and no port outside the
+cluster. `make up` neither changes nor prunes it.
+
+- **One host for `haven`, one for `space`, both with Haven's world.** Hosts with
+  different data exchange nobody. So for now the `space` host also has Haven's
+  ground, its people and its wildlife. What it holds instead is M3.
+- **Private listener** (`:9100`, beside `/metrics`): `/healthz` says the process
+  is alive, also while it waits for its place. `/readyz` says it holds the
+  place, serves, and neither drains nor stands still without its lease.
+- **Draining** (SIGTERM): it is no longer ready and no longer a destination
+  (`ErrNotReady`), warns its players for `SA_SHUTDOWN_NOTICE`, saves everyone,
+  aborts the crossings still open on either side and gives up the place. The
+  next host has it at once.
+- **Two hosts for one place:** the second registers and waits, alive but not
+  ready. It takes over when the first leaves or its lease runs out.
+- Hosts that start together migrate one after the other.
 
 ## Rollback and kill switch
 

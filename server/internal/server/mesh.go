@@ -56,6 +56,9 @@ type meshState struct {
 	wg    sync.WaitGroup
 	end   sync.Once
 
+	state     atomic.Value // string: what this host last said it does
+	stateOwed atomic.Bool  // the database did not take it yet
+
 	// idents is every character this host may save, by token, from the join to
 	// the end of its last save. Under s.mu.
 	idents map[string]*identity
@@ -190,12 +193,24 @@ func (s *Server) MeshState(state string) {
 	if s.mesh == nil {
 		return
 	}
+	s.mesh.state.Store(state)
+	s.mesh.tellState()
+}
+
+// tellState writes the state down; upkeep repeats it until it is.
+func (m *meshState) tellState() {
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	if err := s.mesh.host.SetState(ctx, state); err != nil {
+	m.stateOwed.Store(false)
+	if err := m.host.SetState(ctx, m.state.Load().(string)); err != nil {
+		m.stateOwed.Store(true)
 		log.Printf("mesh: %v", err)
 	}
 }
+
+// MeshLive is whether the world runs; false while a mesh host stands still
+// without its lease renewed.
+func (s *Server) MeshLive() bool { return s.mesh.live() }
 
 // stopMesh gives up the place and the lease, at the end of CloseAll: the next
 // host starts at once.
@@ -274,6 +289,9 @@ func (s *Server) meshUpkeep(ctx context.Context) {
 		}
 		if !m.live() {
 			continue
+		}
+		if m.stateOwed.Load() {
+			m.tellState()
 		}
 		s.meshCheck(ctx)
 		s.structWriteMu.Lock()

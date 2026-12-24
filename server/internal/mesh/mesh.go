@@ -238,7 +238,11 @@ func (h *Host) Release(ctx context.Context) error {
 		if _, err := t.exec(`UPDATE mesh_host SET lease_until_ms = 0, state = 'draining' WHERE host_uid = $1`, h.UID); err != nil {
 			return err
 		}
-		_, err := t.exec(`UPDATE mesh_place SET host_uid = NULL WHERE host_uid = $1`, h.UID)
+		if _, err := t.exec(`UPDATE mesh_place SET host_uid = NULL WHERE host_uid = $1`, h.UID); err != nil {
+			return err
+		}
+		// Neither side could commit these now.
+		_, err := t.exec(`UPDATE mesh_transfer SET state = 'aborted' WHERE state = 'reserved' AND (src_host = $1 OR dst_host = $1)`, h.UID)
 		return err
 	})
 }

@@ -24,6 +24,7 @@ import (
 	"space-adventure/server/internal/store"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -122,6 +123,37 @@ func runServer(args []string) error {
 	}()
 
 	dsn := os.Getenv("DATABASE_URL")
+	meshOn := os.Getenv("SA_MESH") == "1"
+	if meshOn && os.Getenv("DATABASE_URL") == "" {
+		return errors.New("SA_MESH=1 needs DATABASE_URL")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// The private listener opens before everything slow, so that a mesh host
+	// waiting for its place is seen to be alive (/healthz) and not ready.
+	errCh := make(chan error, 2)
+	var ready atomic.Pointer[server.Server] // the world once it serves, nil again when it drains
+	if *metrics != "" {
+		mm := http.NewServeMux()
+		mm.Handle("/metrics", promhttp.Handler())
+		mm.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
+		mm.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+			if s := ready.Load(); s == nil || !s.MeshLive() {
+				http.Error(w, "not ready", http.StatusServiceUnavailable)
+				return
+			}
+			fmt.Fprint(w, "ready")
+		})
+		msrv := &http.Server{Addr: *metrics, Handler: mm}
+		defer msrv.Close()
+		go func() {
+			log.Printf("metrics: %s/metrics", *metrics)
+			errCh <- msrv.ListenAndServe()
+		}()
+	}
+
 	var world *server.Server
 	if *haven != "" {
 		if dsn != "" || !strings.HasSuffix(*haven, ".haven.db") || strings.ContainsAny(*haven, "?#") {
@@ -132,6 +164,13 @@ func runServer(args []string) error {
 			return pathErr
 		}
 		dsn = "sqlite://" + filepath.ToSlash(path)
+		world, err = server.NewHaven()
+		if err == nil {
+			*seed = uint(world.Registry().Planet.Seed)
+		}
+	} else if place := os.Getenv("SA_MESH_PLACE"); meshOn && place != "" && place != "home" {
+		// Haven's world on every place of the mesh: hosts with different data
+		// exchange nobody. What "space" holds instead of the ground is M3.
 		world, err = server.NewHaven()
 		if err == nil {
 			*seed = uint(world.Registry().Planet.Seed)
@@ -150,18 +189,14 @@ func runServer(args []string) error {
 	// progress was never saved. An unset DATABASE_URL is a deliberate
 	// choice (every session ephemeral); a set-but-broken one is a mistake.
 	var st *store.Store
-	meshOn := os.Getenv("SA_MESH") == "1"
-	if meshOn && os.Getenv("DATABASE_URL") == "" {
-		return errors.New("SA_MESH=1 needs DATABASE_URL")
-	}
 	if dsn != "" {
 		var err error
 		st, err = store.Open(dsn)
 		if err != nil {
 			return fmt.Errorf("opening store: %w", err)
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		err = st.Migrate(ctx)
+		migrating, cancel := context.WithTimeout(ctx, 30*time.Second)
+		err = st.Migrate(migrating)
 		cancel()
 		if err != nil {
 			st.Close()
@@ -170,7 +205,7 @@ func runServer(args []string) error {
 		// SA_MESH=1: one host of several on this database, each with its own
 		// place (docs/SERVER-MESH.md). Development only, never in production.
 		if meshOn {
-			if err := world.StartMesh(context.Background(), server.MeshOptions{DSN: dsn, Place: os.Getenv("SA_MESH_PLACE"),
+			if err := world.StartMesh(ctx, server.MeshOptions{DSN: dsn, Place: os.Getenv("SA_MESH_PLACE"),
 				Addr: os.Getenv("SA_MESH_ADDR"), Build: buildID}); err != nil {
 				st.Close()
 				return err
@@ -304,28 +339,16 @@ func runServer(args []string) error {
 		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	runCtx, stopWorld := context.WithCancel(context.Background()) // outlives ctx by the warning
 	defer stopWorld()
 	go world.Run(runCtx)
 
 	world.MeshState("ready")
-	errCh := make(chan error, 2)
 	go func() {
 		log.Printf("listening on %s (seed %d, build %s)", *listen, *seed, buildID)
 		errCh <- srv.ListenAndServe()
 	}()
-	if *metrics != "" {
-		mm := http.NewServeMux()
-		mm.Handle("/metrics", promhttp.Handler())
-		msrv := &http.Server{Addr: *metrics, Handler: mm}
-		defer msrv.Close()
-		go func() {
-			log.Printf("metrics: %s/metrics", *metrics)
-			errCh <- msrv.ListenAndServe()
-		}()
-	}
+	ready.Store(world)
 
 	select {
 	case err := <-errCh:
@@ -340,6 +363,7 @@ func runServer(args []string) error {
 	case <-ctx.Done():
 		stop() // a second signal ends the process at once
 		log.Printf("shutting down: %d player(s) online, notice %s", world.OnlineCount(), notice)
+		ready.Store(nil)
 		world.MeshState("draining")
 		world.WarnRestart(notice)
 		stopWorld()
