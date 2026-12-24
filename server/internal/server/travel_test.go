@@ -854,7 +854,7 @@ func TestTravelFirstSaveUndone(t *testing.T) {
 	}
 	f := fly(t, r.url, "?mesh=1")
 	r.space.structWriteMu.Lock() // no save gets through
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-20), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	exec(`CREATE TABLE standby AS SELECT * FROM player`)
 	defer exec(`DROP TABLE standby`)
@@ -899,7 +899,7 @@ func TestTravelCrossingUndone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer r.st.DB.Exec(`DROP TABLE standby`)
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-20), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	eventually(t, "Haven let go", func() bool { return r.haven.pilot() == nil })
 	was := r.space.pilot()

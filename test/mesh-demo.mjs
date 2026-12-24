@@ -75,7 +75,7 @@ await until(() => len3(a.ship().pos) > 260, 20000)
 check('3. bo sits in his ship', await boardShip(b, shipsOf(b, 'bo').pop()))
 await arrived(a, 'space')
 await sleep(1000)
-check('   he saw hers cross without a gap', gaps === 0 && b.spawns.has(watched) && len3(b.ents.get(watched).pos) > 1500, `${seen.length} ticks, ${gaps} without it`)
+check('   he saw hers cross without a gap', gaps === 0 && b.spawns.has(watched) && len3(b.ents.get(watched).pos) > 2850, `${seen.length} ticks, ${gaps} without it`)
 clearInterval(watch)
 const p95 = seen.sort((x, y) => x - y)[Math.floor(seen.length * 0.95)]
 check('   its corrections stay under 0.5 m (95 %)', p95 < 0.5, `p95 ${p95?.toFixed(3)} m, most ${seen.at(-1)?.toFixed(2)} m`)
@@ -137,7 +137,7 @@ const hellos = b.hellos
 const pid = pidOf('haven')
 home(b)
 await until(() => b.phases.slice(from).some((p) => p.phase === 'approach'), 60000)
-await until(() => len3(b.ship().pos) < 1530, 30000) // moments from the border
+await until(() => len3(b.ship().pos) < 2880, 30000) // moments from the border
 node('kill', '-STOP', pid)
 check('8. Haven stops: refused, on the same connection', await until(() => b.phases.slice(from).some((p) => p.phase === 'refused'), 10000) && b.hellos === hellos && b.closed === null, phases(b, from))
 const at = b.ship().pos

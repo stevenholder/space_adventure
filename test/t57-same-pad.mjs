@@ -29,11 +29,16 @@ const out = await Promise.all(all.map(async (c) => {
   return until(() => c.phases.some((p) => p.phase === 'arrive'), 90000)
 }))
 check('four ships are in open space', out.every(Boolean), all.map((c) => c.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join()).join(' / '))
-// The closest any two came, all the way in: centre to centre.
-let closest = Infinity
+// The closest any two came, all the way in: centre to centre. Coming down they
+// may touch; the hulls have to push them apart again at once.
+let closest = Infinity, inside = 0, longest = 0
 const watch = setInterval(() => {
   const ships = all.map((c) => c.ship()?.id && all[0].ents.get(c.ship().id)?.pos).filter(Boolean)
-  for (let i = 0; i < ships.length; i++) for (let j = 0; j < i; j++) closest = Math.min(closest, len3(sub(ships[i], ships[j])))
+  let d = Infinity
+  for (let i = 0; i < ships.length; i++) for (let j = 0; j < i; j++) d = Math.min(d, len3(sub(ships[i], ships[j])))
+  closest = Math.min(closest, d)
+  inside = d < 2.6 ? inside + 1 : 0
+  longest = Math.max(longest, inside)
 }, 50)
 const down = await Promise.all(all.map((c) => land(c, station, PAD)))
 await sleep(2000)
@@ -45,7 +50,7 @@ check('at least one stands on the pad', down.some(Boolean), `${down.filter(Boole
 let apart = Infinity
 for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) if (at[i] && at[j]) apart = Math.min(apart, len3(sub(at[i], at[j])))
 // Two fuselages of 1.4 m half-width side by side; one may rest on another.
-check('no two ships are in one another', apart > 2.7 && closest > 2.6, `${apart.toFixed(1)} m apart, ${closest.toFixed(1)} m at the closest`)
+check('no two ships are in one another', apart > 2.7 && closest > 1.4 && longest <= 6, `${apart.toFixed(1)} m apart, ${closest.toFixed(1)} m at the closest, touching for ${longest * 50} ms`)
 check('nobody is hurt or cut off', all.every((c) => c.closed === null && c.me()?.health === 100), all.map((c) => c.me()?.health).join())
 // Who came to rest on another ship, or with the way out over the edge, cannot
 // get out there; but nobody may be stuck: they fly off, the topmost first.

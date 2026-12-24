@@ -839,7 +839,7 @@ standby's lag, during a failover. A standby that commits wait for closes it, see
 "Before production".
 
 **Four ships on one pad** (`t57`): hulls push each other away or come to rest on
-one another. Whoever stands on the deck gets out; a pilot on top of another ship
+one another; coming down they may touch for a moment. Whoever stands on the deck gets out; a pilot on top of another ship
 cannot, and flies off.
 
 **The gateway** adds 0.3 ms to the round trip with 64 players and 1.6 ms with 128
@@ -852,7 +852,7 @@ within 25 m of them (`collidersNear`), with the same results to the last bit
 (`TestCollidersNear`). The same load on one desktop core: 6.9 ms before, 1.6 ms
 after.
 
-**The 30-minute run** (2026-12-24, on the production cluster in a namespace of
+**The 30-minute run** (2026-12-24, when Haven was still 300 m across, on the production cluster in a namespace of
 its own, deleted afterwards; both hosts on one node, everything else on another,
 neither the game server's; the time is 36 minutes, the last 30 with the crowd):
 

@@ -25,14 +25,26 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 )
 
-// Where a pilot turns round, in metres from the planet's centre. The border
-// is at 1,500 on the way out and 1,400 on the way in.
-const turnOut, turnIn = 1650, 1250
+// Haven, and where a pilot turns round, in metres from its centre: 150 past
+// the border, either way.
+var (
+	haven           = havenPlace()
+	turnOut, turnIn = haven.Leave + 150, haven.Enter - 150
+)
+
+func havenPlace() defs.Place {
+	reg, err := defs.LoadHaven()
+	if err != nil {
+		panic(err)
+	}
+	return *reg.PlaceByID("haven")
+}
 
 type crossing struct {
 	urls  []string // gateways: each login takes any
@@ -225,7 +237,9 @@ func (x *crossing) pilot(ctx context.Context, i int) {
 			p.lostAt = time.Now()
 		}
 		if err != nil {
-			x.lost.Add(1)
+			if p.seen { // else it never got in: a login refused, not a connection lost
+				x.lost.Add(1)
+			}
 			x.count(shortErr(err))
 			if x.trace {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", p.name, err)
@@ -263,7 +277,7 @@ var ways = [][][2]float64{
 const wayTime = 20 * time.Second // then the next one
 
 func inPlaza(at terrain.Vec) bool {
-	return math.Abs(at[0]) < 19 && at[2] > -15 && at[2] < 23 && at[1] > 0 && at.Len() < 170
+	return math.Abs(at[0]) < 19 && at[2] > -15 && at[2] < 23 && at[1] > 0 && at.Len() < haven.Radius+20
 }
 
 // heading is which way to walk from at to the ship: out of the plaza first,
@@ -582,7 +596,7 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 				} else {
 					in.Mode = 1
 				}
-				if length(vec(ship.Pos)) > 400 {
+				if length(vec(ship.Pos)) > haven.Radius+250 {
 					p.leavePad()
 				}
 				if !p.riding && now.After(nextCargo) {

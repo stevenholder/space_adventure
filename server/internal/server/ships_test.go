@@ -179,7 +179,7 @@ func TestShipAdriftComesBack(t *testing.T) {
 	ship := waitShips(t, s, 1)[0]
 	s.mu.Lock()
 	v := ship.Data.(*sim.ShipState)
-	ship.Pos, ship.Flags = [3]float64(terrain.Normalize(sim.Vec(ship.Pos)).Scale(1400)), protocol.FlagSpace
+	ship.Pos, ship.Flags = [3]float64(terrain.Normalize(sim.Vec(ship.Pos)).Scale(2800)), protocol.FlagSpace
 	v.Space, v.Grounded, v.Seats[2] = true, false, 77
 	s.mu.Unlock()
 	now := func() *sim.Ent {
