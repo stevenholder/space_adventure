@@ -169,9 +169,13 @@ func runServer(args []string) error {
 			*seed = uint(world.Registry().Planet.Seed)
 		}
 	} else if place := os.Getenv("SA_MESH_PLACE"); meshOn && place != "" && place != "home" {
-		// Haven's world on every place of the mesh: hosts with different data
-		// exchange nobody. What "space" holds instead of the ground is M3.
-		world, err = server.NewHaven()
+		// The same data on every place of the mesh: hosts with different data
+		// exchange nobody.
+		build := server.NewHaven
+		if place == "space" {
+			build = server.NewSpace
+		}
+		world, err = build()
 		if err == nil {
 			*seed = uint(world.Registry().Planet.Seed)
 		}
@@ -205,8 +209,16 @@ func runServer(args []string) error {
 		// SA_MESH=1: one host of several on this database, each with its own
 		// place (docs/SERVER-MESH.md). Development only, never in production.
 		if meshOn {
+			capacity := 0
+			if v := os.Getenv("SA_MESH_CAPACITY"); v != "" {
+				if capacity, err = strconv.Atoi(v); err != nil || capacity < 1 {
+					st.Close()
+					return fmt.Errorf("SA_MESH_CAPACITY: %q is not a number of players", v)
+				}
+			}
 			if err := world.StartMesh(ctx, server.MeshOptions{DSN: dsn, Place: os.Getenv("SA_MESH_PLACE"),
-				Addr: os.Getenv("SA_MESH_ADDR"), Build: buildID}); err != nil {
+				Addr: os.Getenv("SA_MESH_ADDR"), Build: buildID,
+				Capacity: capacity, NoTravel: os.Getenv("SA_MESH_TRAVEL") == "0"}); err != nil {
 				st.Close()
 				return err
 			}
@@ -361,6 +373,9 @@ func runServer(args []string) error {
 	defer stopWorld()
 	go world.Run(runCtx)
 
+	if err := world.RecoverArrivals(ctx); err != nil {
+		return err
+	}
 	world.MeshState("ready")
 	go func() {
 		log.Printf("listening on %s (seed %d, build %s)", *listen, *seed, buildID)

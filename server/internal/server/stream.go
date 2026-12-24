@@ -32,6 +32,9 @@ const (
 // Call it after StartMesh and SetStore.
 func (s *Server) StreamHandler(secret []byte) http.Handler {
 	mux := http.NewServeMux()
+	s.mu.Lock()
+	s.mesh.secret = secret // from now on it can talk to the others
+	s.mu.Unlock()
 	var up websocket.Upgrader
 	mux.HandleFunc("GET "+mesh.StreamPath, func(w http.ResponseWriter, r *http.Request) {
 		var h mesh.Stream
@@ -45,8 +48,25 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 		}
 		l := newLink(conn)
 		l.stream, l.char, l.epoch = true, h.CharacterID, h.Epoch
-		s.serve(l, r)
+		l.travel = r.URL.Query().Get("mesh") == "1"
+		if h.Transfer == "" {
+			s.serve(l, r)
+			return
+		}
+		l.ahead = true
+		waitAhead(l)
+		c := &client{srv: s, done: make(chan struct{}), session: context.Background()}
+		c.link.Store(l)
+		go c.writer(l)
+		if !s.ahead(c, h.Transfer, h.CharacterID) {
+			c.notOwner()
+			return
+		}
+		c.reader(l)
 	})
+	mux.HandleFunc("POST "+mesh.ReservePath, s.callHandler(secret, s.expect))
+	mux.HandleFunc("POST "+mesh.CancelPath, s.callHandler(secret, s.unexpect))
+	mux.HandleFunc("POST "+mesh.PreparePath, s.callHandler(secret, s.prepare))
 	mux.HandleFunc("POST "+mesh.GuestPath, func(w http.ResponseWriter, r *http.Request) {
 		var g mesh.Guest
 		body, err := io.ReadAll(io.LimitReader(r.Body, 4096))
@@ -133,6 +153,8 @@ func (s *Server) attach(ctx context.Context, c *client, l *link, h *protocol.Hel
 		}
 		on := old.link.Load()
 		switch {
+		case old.frozen.Load():
+			// Its crossing is being decided. Here or there: it is soon known.
 		case old.ending || ended(old) || old.entity == nil && old.training == nil:
 			// Its last save is under way, or it is still joining.
 		case on != nil && !on.stream:
@@ -196,7 +218,12 @@ func (c *client) forgetConnection() {
 // body, at once or within streamStay.
 func (c *client) outlive(l *link, quit bool) bool {
 	s := c.srv
+	c.awaitCrossing()
 	s.mu.Lock()
+	if c.moved { // another host has the body, and leave does nothing
+		s.mu.Unlock()
+		return true
+	}
 	if c.link.Load() != l {
 		s.mu.Unlock()
 		l.close()
@@ -211,12 +238,19 @@ func (c *client) outlive(l *link, quit bool) bool {
 	c.hand = hand
 	_, owed := s.cancelChannel(c, "disconnect")
 	c.forgetConnection()
-	stay := s.streamStay
 	s.mu.Unlock()
 	l.close()
 	if owed != nil {
 		c.ident.Mutate(func(p *store.Player) { sim.ReturnStacks(p, owed, s.reg) })
 	}
+	return c.linger(hand)
+}
+
+// linger keeps a body without a connection in the world for a while. False:
+// another connection has it.
+func (c *client) linger(hand chan struct{}) bool {
+	s := c.srv
+	stay := s.streamStay
 	if stay == 0 {
 		stay = streamStay
 	}
@@ -227,9 +261,10 @@ func (c *client) outlive(l *link, quit bool) bool {
 		return true
 	case <-time.After(stay):
 	}
+	c.awaitCrossing()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if c.link.Load() != nil {
+	if !c.moved && c.link.Load() != nil {
 		return false
 	}
 	c.ending = true

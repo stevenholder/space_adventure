@@ -19,6 +19,11 @@ const (
 	GuestPath  = "/mesh/guest"  // POST: make a guest's row (SA_GUESTS)
 	SignHeader = "X-SA-Mesh"    // the signed Stream, or the signature of a guest
 
+	// POST a signed Call, from the host a ship leaves to the one it enters.
+	ReservePath = "/mesh/reserve" // room for everyone aboard; repeated to keep it
+	CancelPath  = "/mesh/cancel"  // they turned away
+	PreparePath = "/mesh/prepare" // the frozen ship: check, commit, carry on
+
 	// CloseNotOwner ends a stream the host cannot serve: it does not have the
 	// character. The gateway looks again; a client never sees this code.
 	CloseNotOwner = 4409
@@ -38,11 +43,15 @@ type Stream struct {
 	StreamID    string `json:"stream_id"`
 	ClientIP    string `json:"client_ip"`
 	Expires     int64  `json:"expires"` // Unix ms
+	// Transfer is set on a stream opened ahead of an arrival: the host does
+	// not have the character yet, and speaks first.
+	Transfer string `json:"transfer,omitempty"`
 }
 
 // NewStream is a header for route r, good for the next half minute.
 func NewStream(r Route, clientIP string) Stream {
-	return Stream{r.CharacterID, r.Epoch, r.HostUID, newID(), clientIP, time.Now().Add(signedFor).UnixMilli()}
+	return Stream{CharacterID: r.CharacterID, Epoch: r.Epoch, HostUID: r.HostUID, StreamID: newID(), ClientIP: clientIP,
+		Expires: time.Now().Add(signedFor).UnixMilli()}
 }
 
 // Guest is a request for a guest's row. Guests' tokens are made up by
@@ -58,6 +67,26 @@ type Guest struct {
 func NewGuest(token, name, host string) Guest {
 	return Guest{token, name, host, time.Now().Add(signedFor).UnixMilli()}
 }
+
+// Call is what one host asks of another about a crossing.
+type Call struct {
+	HostUID    string          `json:"host_uid"`
+	Expires    int64           `json:"expires"`
+	Transfer   string          `json:"transfer"`
+	Characters []string        `json:"characters,omitempty"` // reserve
+	Version    int             `json:"version,omitempty"`    // prepare, and all below
+	Tick       int64           `json:"tick,omitempty"`
+	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
+}
+
+// NewCall is a call to host about a transfer.
+func NewCall(host, transfer string) Call {
+	return Call{HostUID: host, Transfer: transfer, Expires: time.Now().Add(signedFor).UnixMilli()}
+}
+
+func (s *Stream) forHost() (string, int64) { return s.HostUID, s.Expires }
+func (g *Guest) forHost() (string, int64)  { return g.HostUID, g.Expires }
+func (c *Call) forHost() (string, int64)   { return c.HostUID, c.Expires }
 
 // ErrUnsigned: the header or body is not from a gateway of this mesh, is too
 // old, or is for another host.
@@ -76,8 +105,8 @@ func Sign(secret []byte, v any) string {
 	return enc.EncodeToString(body) + "." + enc.EncodeToString(mac(secret, body))
 }
 
-// Verify reads what Sign rendered into v, a *Stream or *Guest for host uid.
-func Verify(secret []byte, signed, uid string, v any) error {
+// Verify reads what Sign rendered into v, which has to be for host uid.
+func Verify(secret []byte, signed, uid string, v interface{ forHost() (string, int64) }) error {
 	enc := base64.RawURLEncoding
 	b, m, ok := strings.Cut(signed, ".")
 	body, err1 := enc.DecodeString(b)
@@ -85,15 +114,7 @@ func Verify(secret []byte, signed, uid string, v any) error {
 	if !ok || err1 != nil || err2 != nil || len(secret) < MinSecret || !hmac.Equal(sum, mac(secret, body)) || json.Unmarshal(body, v) != nil {
 		return ErrUnsigned
 	}
-	var host string
-	var expires int64
-	switch v := v.(type) {
-	case *Stream:
-		host, expires = v.HostUID, v.Expires
-	case *Guest:
-		host, expires = v.HostUID, v.Expires
-	}
-	if host != uid || time.Now().UnixMilli() > expires {
+	if host, expires := v.forHost(); host != uid || time.Now().UnixMilli() > expires {
 		return ErrUnsigned
 	}
 	return nil

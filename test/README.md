@@ -30,7 +30,7 @@ them.
 
 ## What's here
 
-- `tNN-*.mjs` harnesses, `t2`–`t52` (t30–t33 and t39 were never written). Each runs
+- `tNN-*.mjs` harnesses, `t2`–`t53` (t30–t33 and t39 were never written). Each runs
   alone as `node test/tNN-*.mjs` against a server (see the table below for
   what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
   them all on fresh servers. The per-criterion map lives in
@@ -62,7 +62,8 @@ them.
 (`SA_MESH=1`, `docs/SERVER-MESH.md`) on a Postgres database of its own; it needs
 Docker, and takes `ARGS` like `make harness`. Left out: the offline tests, and
 t47, which rewrites a row in the SQLite file. `ARGS=--gateway` puts a gateway in
-front of each host and runs the bare tests through it.
+front of each host and runs the bare tests through it, and t53, which flies from
+Haven to open space and back between two hosts and is left out without it.
 
 ## Running the sweep
 
@@ -136,6 +137,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t50 production | self | `T50_PORT` (n..n+3); `T50_DATABASE_URL` = Postgres; sets its own `SA_TIME_SCALE=0.02`, `SA_CARRY_KG` | 14.5 min |
 | t51 attachments | self | `T51_PORT` (n); `T51_DATABASE_URL` = Postgres; restarts its own server | 5 min |
 | t52 one entity per token | self | `T52_PORT` (n); `T52_DATABASE_URL` = Postgres; restarts its own server twice (the last with `SA_GUESTS=1`, a guest token); asserts close 4001; waits out the 10 s silence rule once | 23 s |
+| t53 crossing | two mesh hosts and a gateway (`--gateway`, or `make mesh-forward`) | std seed; `SA_PORT` = the gateway; leaves its ship at Haven | 35 s |
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
 the same as kind's `deploy/manifests/10-server.yaml`.

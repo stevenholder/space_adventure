@@ -1,7 +1,7 @@
 # Server mesh: contracts for the first crossing
 
-Status: **agreed; M1, M2 and the gateway of M3 built** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
-There is no crossing yet. The parts marked **frozen on merge** are shared
+Status: **agreed; M1, M2 and, of M3, the gateway and the crossing of one pilot built, servers only** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
+The game client does not cross yet; scripted players do. The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
 
@@ -522,8 +522,10 @@ no `arrival_id` without its committed transfer.
 | Variable | Meaning |
 |---|---|
 | `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres. Development only |
-| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet's own ID, `home`. Any other place loads Haven's world |
-| `SA_MESH_ADDR` | where other hosts will reach it. Recorded, not used yet |
+| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet's own ID, `home`. `space` is open space; any other place loads Haven's world |
+| `SA_MESH_ADDR` | where gateways and other hosts reach it |
+| `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it |
+| `SA_MESH_TRAVEL=0` | no ship leaves this host; its border is a wall. Ships from others still arrive |
 
 What differs from a single host, all in `server/internal/server/mesh.go`:
 
@@ -549,14 +551,13 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
 - A server **without** `SA_MESH=1` refuses to start on a Postgres database while
   a mesh host's lease is live.
 
-Not there yet: recovering an arrival (there are none before the crossing),
-`safe_place` (everyone still lands at the pad), and the party's two minutes.
-They come with the crossing in M3.
+Not there yet: the party's two minutes.
 
 Known gap: an item dropped on the ground, or in a bag left by a death, exists
 in memory only. If the character was edited **through another host** in the last
 5 s, that drop is refused in the database but still lies there. This must be
-closed before two hosts serve one site (M3).
+closed before players meet a site with two hosts
+([#284](https://github.com/stevenholder/space_adventure/issues/284)).
 
 `make harness-mesh` runs the harness on mesh hosts, and `make test-pg` the
 server's tests as well.
@@ -575,9 +576,8 @@ make mesh-down      # deletes the namespace with its database
 (`space-adventure-mesh`), database and image tag, and no port outside the
 cluster. `make up` neither changes nor prunes it.
 
-- **One host for `haven`, one for `space`, both with Haven's world.** Hosts with
-  different data exchange nobody. So for now the `space` host also has Haven's
-  ground, its people and its wildlife. What it holds instead is M3.
+- **One host for `haven`, one for `space`,** with the same data files: hosts with
+  different data exchange nobody.
 - **Private listener** (`:9100`, beside `/metrics`): `/healthz` says the process
   is alive, also while it waits for its place. `/readyz` says it holds the
   place, serves, and neither drains nor stands still without its lease.
@@ -615,12 +615,42 @@ cluster. `make up` neither changes nor prunes it.
 - A lost connection cancels a running channel and refunds it. The party, the
   body, its health and its magazine stay as they are.
 - When the host's stream breaks, the gateway closes the client with `1001` and
-  the game reconnects. **Not there yet:** doing that on the same socket, for
-  clients that ask with `?mesh=1`. It comes with the crossing.
+  the game reconnects. For a client that asked with `?mesh=1` it looks for the
+  character again on the same socket instead (`gateway/stream.go`), and the
+  client gets a full join, with a second `hello_ack`.
 - Guests (`SA_GUESTS=1`) get their row from the home host first. A guest without
   a token gets a random one.
 
 `make harness-mesh ARGS=--gateway` runs the harness through a gateway.
+
+## One pilot crosses (M3, second part)
+
+The source's side is `server/internal/server/travel.go`, the destination's
+`arrive.go`, the gate `server/internal/gateway/stream.go`. Where places lie is
+`server/data/haven/system.json`; clients get it as `defs.system`.
+
+- **One pilot, alone in their own ship.** With anybody else aboard, or in
+  somebody else's ship, the pilot is refused with `unavailable`.
+- A client that did not ask with `?mesh=1` slides along the wall 100 m past the
+  border.
+- **Open space** has no ground, people or wildlife, and nobody can stand in it.
+  Getting up, dropping an item and placing a building are refused (the last two
+  with `no_ground`). A full join there sends no `terrain`. A login there sits in
+  the pilot's seat of its own ship; if that has left the world, of a new one at
+  the character's `safe_place`.
+- A party membership ends when the character leaves the host. It lasts once
+  parties are in the database.
+- A host takes the arrivals of a dead one before it is ready.
+- Metrics: `space_adventure_mesh_crossings_total{outcome}`,
+  `space_adventure_mesh_freeze_seconds` (hosts) and
+  `space_adventure_gateway_switches_total{how}`.
+
+`make harness-mesh ARGS="--gateway t53"` flies it with two hosts and a gateway:
+held 19 to 24 ms, 9 to 11 ms on kind. That is one pilot on idle hosts, not the
+p95 of the target.
+
+**Not there yet:** the game client, the station, neighbours across the border, a
+crew, and the durable party.
 
 ## Rollback and kill switch
 

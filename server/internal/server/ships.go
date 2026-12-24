@@ -142,7 +142,7 @@ func (s *Server) ensureVehicle(owner, item string) {
 // inventory, one vehicle per vehicle item carried. Safe to call often;
 // ensureVehicle early-returns. Called with s.mu NOT held.
 func (s *Server) syncOwnedVehicles(c *client) {
-	if c.ident == nil || c.entity == nil {
+	if c.ident == nil || c.entity == nil || s.inSpace() { // in space it came by ship, and a rover has no ground
 		return
 	}
 	p := c.ident.Snapshot()

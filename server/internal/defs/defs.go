@@ -781,7 +781,10 @@ type Registry struct {
 	TimeScale float64
 	// NewUID issues item instance uids (Phase 29): the server points it at
 	// its store's sequence; nil means sim's process-local counter.
-	NewUID  func() int64
+	NewUID func() int64
+	// System is the places of the mesh this world belongs to, none for a world
+	// that stands alone.
+	System  []Place
 	Payload []byte
 }
 
@@ -1046,6 +1049,10 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 
+	if reg.System, err = loadSystem(world); err != nil {
+		return nil, err
+	}
+
 	payload, err := buildPayload(reg)
 	if err != nil {
 		return nil, err
@@ -1106,6 +1113,8 @@ type payload struct {
 	Planet *Planet `json:"planet,omitempty"`
 	// Phase 31: every zone's security (SecurityList).
 	Security []SecurityZone `json:"security,omitempty"`
+	// System is every place of the mesh, for drawing the others from here.
+	System []Place `json:"system,omitempty"`
 }
 
 // RebuildPayload re-encodes the `defs` body after a load-time override that
@@ -1131,6 +1140,7 @@ func buildPayload(reg *Registry) ([]byte, error) {
 		Recipes:    reg.recipeList,
 		Planet:     &reg.Planet,
 		Security:   SecurityList(reg),
+		System:     reg.System,
 		NPCs:       make(map[string]payloadNPC, len(reg.NPCs)),
 		Constants: payloadConstants{
 			InteractDist: 3.0,

@@ -29,7 +29,7 @@ func (s *Server) board(c *client, b protocol.Board) {
 			switch {
 			case sim.Vec(ent.Pos).Sub(c.entity.State.Pos).Len() > boardDist:
 				result = protocol.SeatOutOfRange
-			case bank.Seats[b.Seat] != 0:
+			case bank.Seats[b.Seat] != 0 || heldShip(ent):
 				result = protocol.SeatOccupied
 			default:
 				bank.Seats[b.Seat] = c.entity.ID
@@ -43,13 +43,19 @@ func (s *Server) board(c *client, b protocol.Board) {
 	})})
 }
 
+// heldShip is a ship whose crossing is being decided (travel.go).
+func heldShip(e *sim.Ent) bool {
+	v, ok := e.Data.(*sim.ShipState)
+	return ok && v.Held
+}
+
 // disembark frees the requester's seat and places the body per the GDD
 // disembark rule. Always available, at any speed — C32: nobody is trapped.
 func (s *Server) disembark(c *client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if c.seat == 0 {
+	if c.seat == 0 || s.inSpace() { // nothing to stand on
 		c.send(msg{data: protocol.EncodeSeatResult(protocol.SeatResult{
 			EntityID: c.entity.ID, Result: protocol.SeatInvalid,
 		})})

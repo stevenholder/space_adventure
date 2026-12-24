@@ -1,0 +1,6 @@
+{
+  "places": [
+    { "id": "haven", "name": "Haven", "origin": [0, 0, 0], "radius": 150, "leave": 1500, "enter": 1400 },
+    { "id": "space", "name": "Open space", "origin": [0, 0, 0] }
+  ]
+}

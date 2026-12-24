@@ -44,6 +44,9 @@ func (s *Server) bountyTick() {
 	var toRelease []*client
 	var mission defs.Mission
 
+	if s.inSpace() {
+		return
+	}
 	s.mu.Lock()
 	now := time.Now()
 	if s.bounty == nil {

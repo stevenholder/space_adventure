@@ -41,6 +41,10 @@ type ShipState struct {
 	Grounded bool
 	Space    bool
 
+	// Held stops the ship where it is while its crossing to another host is
+	// decided (docs/SERVER-MESH.md). Never on a single host.
+	Held bool
+
 	// This tick's sanitised pilot input, written by the gateway before
 	// World.Step and zero whenever seat 1 is empty — the unpiloted ship
 	// coasts and stops on the same step, no special case.

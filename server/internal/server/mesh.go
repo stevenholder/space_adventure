@@ -31,13 +31,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 )
 
-// meshCapacity is what the host says it has room for (SERVER-MESH "Baseline").
-// Nothing enforces it before there are crossings to refuse.
+// meshCapacity is what the host has room for unless told otherwise
+// (SERVER-MESH "Baseline"): ships are refused beyond it, logins are not.
 const meshCapacity = 64
 
 // vehicleStay is how long a vehicle waits for its owner to come back: as long
@@ -66,6 +67,15 @@ type meshState struct {
 	// and stay how long it stands. Under s.mu.
 	left map[string]time.Time
 	stay time.Duration
+	// Crossings (travel.go, arrive.go). Under s.mu.
+	here     *defs.Place // this host's place; nil when the system has none such
+	secret   []byte      // for talking to the other hosts; nil until StreamHandler
+	capacity int
+	noTravel bool
+	trips    map[uint32]*trip     // on their way out, by ship
+	expect   map[string]*expected // on their way in, by transfer
+	crossing sync.WaitGroup       // decisions under way
+
 	// unsaved is what the database has not confirmed yet. Under structWriteMu.
 	unsaved meshBatch
 }
@@ -104,6 +114,9 @@ type meshSession struct {
 	char *mesh.Character
 	lost atomic.Bool // the database refused it: nothing of it is saved again
 	shut bool        // leaving: its holds are closed. Under s.mu
+	away atomic.Bool // handed to another host, or about to be: not written here
+	// arrived is set from a crossing until the first save. Under structWriteMu.
+	arrived bool
 
 	// Grants already on the sheet, and so never paid again; every save
 	// collects them. Under identity.mu.
@@ -118,6 +131,9 @@ type MeshOptions struct {
 	Place string // "" is the planet's own id
 	Addr  string // where other hosts would reach this one
 	Build string
+	// Capacity is how many players ships may bring it to; 0 is the default.
+	Capacity int
+	NoTravel bool // no new crossings, in or out
 	// Lease shortens the host lease, for tests; 0 is the contract's 15 s.
 	Lease time.Duration
 }
@@ -136,14 +152,18 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	if o.Place == "" {
 		o.Place = s.reg.Planet.ID
 	}
+	if o.Capacity == 0 {
+		o.Capacity = meshCapacity
+	}
 	hash := sha256.Sum256(append([]byte(fmt.Sprintf("%d\n", s.seed)), s.reg.Payload...))
-	host, err := db.Register(ctx, mesh.HostInfo{Addr: o.Addr, Build: o.Build, DataHash: hex.EncodeToString(hash[:]), Capacity: meshCapacity})
+	host, err := db.Register(ctx, mesh.HostInfo{Addr: o.Addr, Build: o.Build, DataHash: hex.EncodeToString(hash[:]), Capacity: o.Capacity})
 	if err != nil {
 		db.Close()
 		return err
 	}
 	run, stop := context.WithCancel(context.Background())
 	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{}, left: map[string]time.Time{}, stay: vehicleStay,
+		here: s.reg.PlaceByID(o.Place), capacity: o.Capacity, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
 		fatal: make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
 	m.wg.Go(func() { m.renew(run) })
 	for waited := false; ; {
@@ -412,6 +432,8 @@ func (s *Server) takeCharacter(ctx context.Context, c *client, token, name strin
 	}
 	taken, err := m.host.TakeCharacter(ctx, token, m.place)
 	switch {
+	case errors.Is(err, mesh.ErrTransfer) && c.notOwner():
+		return nil, false // arriving with the host that takes over; not yet there
 	case errors.Is(err, mesh.ErrHeld):
 		if c.notOwner() {
 			return nil, false
@@ -671,7 +693,7 @@ func (s *Server) meshFlush(leaving *identity) error {
 			if h == nil {
 				continue
 			}
-			if id := m.idents[h.Owner]; id != nil {
+			if id := m.idents[h.Owner]; id != nil && !id.mesh.away.Load() {
 				p := part(id)
 				p.Storage = append(p.Storage, store.Structure{ID: h.Key, Owner: h.Owner, Item: h.Item,
 					Stacks: append([]store.Stack{}, h.Stacks...)})
@@ -690,11 +712,15 @@ func (s *Server) meshFlush(leaving *identity) error {
 	}
 	s.mu.Unlock()
 	for id, row := range b.rows {
+		if id.mesh.away.Load() {
+			continue
+		}
 		bag, done := row.begin()
 		defer done()
 		if bag != nil {
 			p := part(id)
-			p.Row, p.Collect = bag, row.collect
+			p.Row, p.Collect, p.Arrived = bag, row.collect, id.mesh.arrived
+			p.Safe = s.safePlace(id.mesh.c)
 		}
 	}
 	if leaving != nil {
@@ -718,7 +744,10 @@ func (s *Server) meshFlush(leaving *identity) error {
 	}
 	switch {
 	case err == nil:
-		for _, row := range b.rows {
+		for id, row := range b.rows {
+			if p := chars[id]; p != nil && p.Row != nil {
+				id.mesh.arrived = false
+			}
 			row.wrote()
 		}
 		if leaving != nil {
@@ -737,6 +766,20 @@ func (s *Server) meshFlush(leaving *identity) error {
 		log.Printf("mesh: %d character(s) and %d building(s) not saved yet: %v", len(chars), len(buildings), err)
 	}
 	return err
+}
+
+// safePlace is where a character comes back to. On a planet that is the pad,
+// and nothing is written; in space it is wherever its ship was.
+func (s *Server) safePlace(c *client) *mesh.SafePlace {
+	if !s.inSpace() || c == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c.shipQuat == [4]float64{} {
+		return nil
+	}
+	return &mesh.SafePlace{Place: s.mesh.place.ID, Pos: c.shipPos, Quat: c.shipQuat}
 }
 
 // reloadBuildings puts the stored state of keys back into the world after a
