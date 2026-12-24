@@ -120,6 +120,9 @@ func (s *Server) refreshGear(c *client) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if gen < c.gearGen {
+		return // a newer row was stored while this one was being worked out
+	}
 	c.gear, c.carry, c.gearGen, c.lootCharm = prot, carry, gen, charm
 	if c.gearSent && string(body) == c.gearLast {
 		return
