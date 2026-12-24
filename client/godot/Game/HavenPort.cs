@@ -27,7 +27,7 @@ internal sealed class HavenPort
         };
     }
 
-    private void Finish(Node3D holder, bool floor)
+    internal void Finish(Node3D holder, bool floor)
     {
         foreach (var mi in AssetRegistry.Descendants<MeshInstance3D>(holder))
         {

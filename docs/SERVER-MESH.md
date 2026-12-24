@@ -697,8 +697,9 @@ home; `t54` docks the real client, walks, quits, comes back and flies home.
 
 **Defaults chosen, open to review:** the size (60 × 48 m, 14 m high), five pads,
 the position over the port, the righting, and that it is a plain dock. Shops, a
-bank, missions and people there are not decided. Its outside is boxes and
-light, with the arrivals kit inside, until the visual track draws one.
+bank, missions and people there are not decided. Its look is
+[HAVEN_STATION](visual/HAVEN_STATION.md) (#298); what stops a ship is `solids`,
+fitted to what is drawn.
 
 **Not there yet:** neighbours across the border, a crew, and the durable party.
 
