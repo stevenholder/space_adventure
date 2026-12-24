@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -91,23 +92,50 @@ type execer interface {
 // name and looks to the web edit. A p with no row yet, or none any more, is
 // skipped: this never creates a character.
 func (s *Store) SaveMove(ctx context.Context, put []Structure, del []string, p *Player) error {
+	return s.Save(ctx, Move{Put: put, Del: del, Bag: p})
+}
+
+// Save is SaveMove for a move with vehicles in it. One that is stale
+// (ErrVehicleStale) stops the whole of it.
+func (s *Store) Save(ctx context.Context, m Move) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("store: begin: %w", err)
 	}
 	defer tx.Rollback()
-	for i := range put {
-		if err := putStructure(ctx, tx, &put[i]); err != nil {
+	for i := range m.Put {
+		if err := putStructure(ctx, tx, &m.Put[i]); err != nil {
 			return err
 		}
 	}
-	for _, id := range del {
+	for _, id := range m.Del {
 		if err := deleteStructure(ctx, tx, id); err != nil {
 			return err
 		}
 	}
-	if err := putBag(ctx, tx, p); err != nil {
+	if err := putBag(ctx, tx, m.Bag); err != nil {
 		return err
+	}
+	// Vehicles last and by id, as everywhere (docs/SERVER-MESH.md "The fence").
+	type write struct {
+		v  *Vehicle
+		do func(context.Context, execer, *Vehicle) error
+	}
+	var ws []write
+	for i := range m.Make {
+		ws = append(ws, write{&m.Make[i], MakeVehicle})
+	}
+	for i := range m.Vehicles {
+		ws = append(ws, write{&m.Vehicles[i], PutVehicle})
+	}
+	for i := range m.Drop {
+		ws = append(ws, write{&m.Drop[i], DropVehicle})
+	}
+	slices.SortStableFunc(ws, func(a, b write) int { return strings.Compare(a.v.ID, b.v.ID) })
+	for _, w := range ws {
+		if err := w.do(ctx, tx, w.v); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: saving a move: %w", err)

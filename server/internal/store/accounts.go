@@ -117,6 +117,7 @@ func (s *Store) DeleteAccount(ctx context.Context, accountID string) ([]string, 
 		`DELETE FROM training WHERE token IN (SELECT token FROM player WHERE account_id = $1)`,
 		`DELETE FROM mesh_party WHERE character_id IN (SELECT character_id FROM player WHERE account_id = $1)`,
 		`DELETE FROM mesh_inbox WHERE character_id IN (SELECT character_id FROM player WHERE account_id = $1)`,
+		abandonVehicles + `account_id = $1)`,
 		`DELETE FROM player WHERE account_id = $1`,
 		`DELETE FROM web_session WHERE account_id = $1`,
 		`DELETE FROM account WHERE id = $1`,
@@ -271,6 +272,7 @@ func (s *Store) DeletePlayer(ctx context.Context, token string) error {
 		`DELETE FROM training WHERE token = $1`,
 		`DELETE FROM mesh_party WHERE character_id = (SELECT character_id FROM player WHERE token = $1)`,
 		`DELETE FROM mesh_inbox WHERE character_id = (SELECT character_id FROM player WHERE token = $1)`,
+		abandonVehicles + `token = $1)`,
 		`DELETE FROM player WHERE token = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, token); err != nil {
