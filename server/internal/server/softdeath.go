@@ -697,7 +697,7 @@ func (s *Server) bankMoveLocked(c *client, f func(chest *store.Player) error) ([
 	key := bankKey(owner)
 	b := s.banks[key]
 	if b == nil {
-		b = &cargoHold{Key: key, Owner: owner, Item: bankItem}
+		b = &bankBox{Key: key, Owner: owner, Item: bankItem}
 	}
 	chest := store.Player{Inventory: append([]store.Stack{}, b.Stacks...)}
 	if err := f(&chest); err != nil {
@@ -705,7 +705,7 @@ func (s *Server) bankMoveLocked(c *client, f func(chest *store.Player) error) ([
 	}
 	b.Stacks = chest.Inventory
 	if s.banks == nil {
-		s.banks = map[string]*cargoHold{}
+		s.banks = map[string]*bankBox{}
 	}
 	s.banks[key] = b
 	if c.ident == nil || c.ident.token == "" {
@@ -740,9 +740,9 @@ func (s *Server) loadBankLocked(r store.Structure) error {
 		return err
 	}
 	if s.banks == nil {
-		s.banks = map[string]*cargoHold{}
+		s.banks = map[string]*bankBox{}
 	}
-	s.banks[r.ID] = &cargoHold{Key: r.ID, Owner: r.Owner, Item: r.Item, Stacks: bank.Inventory}
+	s.banks[r.ID] = &bankBox{Key: r.ID, Owner: r.Owner, Item: r.Item, Stacks: bank.Inventory}
 	return nil
 }
 

@@ -37,8 +37,13 @@ func TestVehicleRows(t *testing.T) {
 	if e := reg.Entities["ship"]; e.Asset != "ship.v1" || e.MaxHealth != 400 || e.Hitbox != (Hitbox{2.0, 2.6}) || e.Damageable {
 		t.Errorf("ship entity %+v", e)
 	}
-	if reg.Items["vehicle.rover"].Cargo != 400 || reg.Items["ship.v1"].Cargo != 1500 {
-		t.Error("the items' holds are not the rows'")
+	if r.Cargo != 400 || s.Cargo != 1500 {
+		t.Error("the holds are not what they were")
+	}
+	for id := range reg.Vehicles {
+		if _, ok := reg.Items[id]; ok {
+			t.Errorf("%s is an item", id)
+		}
 	}
 	var p struct{ Vehicles []Vehicle }
 	if err := json.Unmarshal(reg.Payload, &p); err != nil || len(p.Vehicles) != 2 || p.Vehicles[0].ID != "vehicle.rover" {
@@ -53,9 +58,8 @@ func TestVehicleRowsRefused(t *testing.T) {
 	}
 	for name, c := range map[string][2]string{
 		"moves":   {`"moves": "air"`, `"moves": "water"`},
-		"id":      {`"id": "ship.v1"`, `"id": "ship.v2"`}, // the item ship.v1 has no row
+		"id":      {`"id": "ship.v1"`, `"id": "mat.parts"`}, // an item
 		"twice":   {`"id": "ship.v1"`, `"id": "vehicle.rover"`},
-		"asset":   {`"asset": "ship.v1"`, `"asset": "other"`},
 		"spheres": {`"r": 1.40`, `"r": 0`},
 		"health":  {`"health": 400`, `"health": 0`},
 	} {

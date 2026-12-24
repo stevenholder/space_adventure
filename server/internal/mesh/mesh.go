@@ -34,7 +34,7 @@ import (
 
 // Contract is mesh_host.contract: hosts with different numbers never
 // exchange a character.
-const Contract = 1
+const Contract = 2
 
 const (
 	leaseFor   = 15 * time.Second // how long a lease lasts; see Live and RenewEvery for the rest
@@ -264,6 +264,21 @@ func (h *Host) Buildings(ctx context.Context, p Place) ([]store.Structure, error
 			return err
 		}
 		if out, err = store.ReadStructures(t.ctx, t.Tx, `planet = $1 AND instance = $2 AND id NOT LIKE 'bank:%' AND id NOT LIKE 'cargo:%'`, p.ID, p.Instance); err != nil {
+			return err
+		}
+		return t.live(h.UID)
+	})
+	return out, err
+}
+
+// Vehicles returns every vehicle of p, in the world or not.
+func (h *Host) Vehicles(ctx context.Context, p Place) ([]store.Vehicle, error) {
+	var out []store.Vehicle
+	err := h.db.tx(ctx, "reading vehicles", func(t *tx) (err error) {
+		if err = t.fence(h, p); err != nil {
+			return err
+		}
+		if out, err = store.ReadVehicles(t.ctx, t.Tx, `planet = $1 AND instance = $2`, p.ID, p.Instance); err != nil {
 			return err
 		}
 		return t.live(h.UID)

@@ -131,9 +131,9 @@ The rule is in [GDD](GDD.md) "Cruise drive", its bits in
 
 ## Who owns what (frozen on merge)
 
-> [VEHICLES](VEHICLES.md) "On the mesh" (#309) amends this section, "The fence",
-> "A crossing", "Snapshot, version 1" and "Retiring": a vehicle and its hold belong to the host
-> of their place. It applies from slice V5 on. Until then this text does.
+> Changed by [VEHICLES](VEHICLES.md) "On the mesh" (#309), which also amends "The
+> fence", "A crossing" and "Retiring": a vehicle and its hold belong to the host
+> of their place. What is still missing of it is #337.
 
 ```mermaid
 flowchart TB
@@ -142,16 +142,16 @@ flowchart TB
   G -- private stream --> S[Host: sector space/0<br/>and its station]
   H & S -- "lease, fenced saves,<br/>transfer commit" --> P[(Postgres)]
   G -- "who owns this character?" --> P
-  P --- R1["player row: owner_host, owner_epoch<br/>bag, equipment, skills, bank, ship hold"]
-  P --- R2["mesh_place: host, epoch (lease: mesh_host)<br/>placed buildings, chests, machines"]
+  P --- R1["player row: owner_host, owner_epoch<br/>bag, equipment, skills, bank"]
+  P --- R2["mesh_place: host, epoch (lease: mesh_host)<br/>placed buildings, chests, machines,<br/>vehicles and their holds"]
 ```
 
 | State | Owner | Moves in a crossing |
 |---|---|---|
 | Bag, equipment, credits, skills, missions, looks | the character's host | yes |
-| Bank (`bank:` rows) and vehicle holds (`cargo:` rows) | the character's host | yes, all of them, wherever the vehicle is |
-| Ship flown | the character's host (having the item is owning the ship) | yes: position, velocity, health |
-| Other owned vehicles | the character's host | no: they leave the source world and reappear on return, as after a disconnect today |
+| Bank (`bank:` rows) | the character's host | yes |
+| Ship flown, whoever owns it | the place's host | yes, its row in the same commit: position, velocity, health, hold |
+| Every other vehicle and its hold | the place's host, whether its owner is there or not | no: it stays where it is |
 | Placed buildings, chests, machines, dock sites | the place's host | no |
 | Loot on the ground, NPCs, nodes, public vehicles and their holds | the place's host, in memory | no |
 | Party | its own durable record; any member's host may change it | membership stays |
@@ -329,8 +329,9 @@ the whole backfill.
 
 - A host reads buildings only with
   `WHERE planet = $place AND instance = $inst`, for the places it holds, leaving
-  out `bank:` and `cargo:` rows. Those two belong to a character, whatever their
-  `planet` says, and are read by owner when the host takes the character.
+  out `bank:` rows. Those belong to a character, whatever their `planet` says, and
+  are read by owner when the host takes the character. It reads the vehicles of
+  its places the same way.
 - `id` stays the primary key of the whole table, so the build before the
   migration still works. An upsert that meets an existing ID changes it only
   `WHERE structure.planet = $place AND structure.instance = $inst`; zero rows is
@@ -409,8 +410,8 @@ source changes nothing: whoever asks reads `committed` and goes to the
 destination. A repeated `reserve` or `prepare` returns the first answer, a
 repeated `commit` finds `committed` and succeeds.
 
-**Snapshot, version 1:** the character's full row without the token, with bank
-and holds; body position, velocity and facing; health; magazine, reserve and
+**Snapshot, version 2:** the character's full row without the token, with its
+bank; beside the crew the vehicle's id, kind, owner, hold and `rev`; body position, velocity and facing; health; magazine, reserve and
 cooldowns left; the ship's position, velocity, rotation, health and seats; the
 party ID; the last applied input number; the source's tick. Positions are
 already in the destination's coordinates. An unknown version is refused, never
@@ -517,7 +518,8 @@ quits is removed at once: the gateway tells a WebSocket close from a loss. A
 host that receives a character by a commit and has no stream for it starts the
 same 10 s. The party keeps a disconnected member for two minutes.
 
-**Contract number.** `mesh_host.contract` starts at 1. Hosts with a different
+**Contract number.** `mesh_host.contract` started at 1 and is 2 since vehicles
+have rows of their own (#309). Hosts with a different
 contract number or data hash never exchange a character.
 
 ## Failure matrix
@@ -590,10 +592,7 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
   reconnect to what the database has.
 - Editing a character on the site saves and disconnects it first. An edit made
   through another host is noticed at the next write, or within 5 s.
-- **An owner's vehicles leave the world 10 s after the owner does**, or later, as
-  soon as nobody sits in them. A shorter disconnect finds them where they stood.
-  Their holds close at once, and a machine linked to one waits. On a single host
-  they stay parked.
+- Vehicles stay where they are when their owner leaves, as on a single host.
 - Without a renewal for 10 s the world stands still and commands wait. Once the
   lease is lost the process ends, and its restart takes the place again.
 - A server **without** `SA_MESH=1` refuses to start on a Postgres database while
@@ -684,9 +683,8 @@ The source's side is `server/internal/server/travel.go`, the destination's
   border.
 - **Open space** has no ground, people or wildlife, and nobody can stand in it
   except in its station (below). Getting up, dropping an item and placing a building are refused (the last two
-  with `no_ground`). A full join there sends no `terrain`. A login there sits in
-  the pilot's seat of its own ship; if that has left the world, of a new one at
-  the character's `safe_place`.
+  with `no_ground`). A full join there sends no `terrain`. A login there sits
+  in the ship the character was saved in, or on the station's deck.
 - A host takes the arrivals of a dead one before it is ready.
 - Metrics: `space_adventure_mesh_crossings_total{outcome}`,
   `space_adventure_mesh_freeze_seconds` (hosts) and
@@ -734,9 +732,11 @@ server build the same from it.
 - **Safe**, without PvP or death drops. Whoever dies in space comes back there.
 - **Signing in.** Who left on foot comes back on foot, at the same spot, on
   another host too: `safe_place` then holds the body's position and
-  `"foot": true` (an addition to the JSON in "Durable records"). If their ship
-  is no longer there, one stands on a free pad, so nobody is stranded. With all
-  pads taken they come back in a ship in open space.
+  `"foot": true` (an addition to the JSON in "Durable records"). 
+- **The loaner.** An empty public ship without a hold stands on one of the pads,
+  so nobody is stranded. When it leaves, another stands there a minute later. One
+  that is empty and off its pad for a minute is removed, and so is a second empty
+  one on a pad. It is never anybody's and never saved.
 - Dropping and placing are refused as in the rest of space.
 
 `t55` flies two pilots there over the wire, cuts one line and sends the other
@@ -783,15 +783,13 @@ stream and gets every phase.
 - **Together or not at all.** Refused, with the reason shown to everyone:
   `full` when there is not room for all, `downed`, `unavailable` when
   somebody's game did not ask to travel.
-- **The owner must be aboard**, in any seat, else the reason is `owner`. The
-  ship belongs to whoever has it in their bag, and would otherwise be in one
-  place and its owner in another. Anybody may be at the stick.
+- **Whose ship it is does not matter** (#309). Its row goes along in the same
+  commit, and the owner may be on another host or offline. The reason `owner` is
+  no longer sent.
 - Who gets in, gets out or goes down before the border cancels the reservation,
   and it is asked again for the new crew.
 - A passenger whose line just broke goes along, and their next connection is
   taken to where the ship is.
-
-**Default chosen, open to review:** the rule about the owner.
 
 ## A party (M3, sixth part)
 

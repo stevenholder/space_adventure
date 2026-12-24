@@ -254,6 +254,9 @@ type Player struct {
 	// AccountID owns the row, "" for a guest (NULL). Read-only to
 	// PutPlayer on an existing row: SetPlayerAccount owns it.
 	AccountID string
+	// Safe is where the character comes back, nil for the place's port. A mesh
+	// host saves its own (mesh.CharacterSave) and leaves this alone.
+	Safe *SafePlace
 	// Body is the character's model + gender id; "" saves as char.player.
 	Body string
 	// Hair is the character's hair piece id (Phase 17); "" saves as hair.none.
@@ -265,10 +268,25 @@ type Player struct {
 	UpdatedMs int64
 }
 
+// SafePlace is where a character comes back.
+type SafePlace struct {
+	Place string     `json:"place"`
+	Pos   [3]float64 `json:"pos"`
+	Quat  [4]float64 `json:"quat"`
+	Foot  bool       `json:"foot,omitempty"` // Pos is the body's own, not its ship's
+	// Vehicle and Seat are what it sat in (docs/VEHICLES.md "Signing out").
+	Vehicle string `json:"vehicle,omitempty"`
+	Seat    uint16 `json:"seat,omitempty"`
+}
+
 // Clone is p with every map, slice and mission copied, so the copy can be
 // read with no lock held while the original keeps changing.
 func (p Player) Clone() Player {
 	p.Inventory = slices.Clone(p.Inventory)
+	if p.Safe != nil {
+		safe := *p.Safe
+		p.Safe = &safe
+	}
 	if p.BenchOrder != nil {
 		order := *p.BenchOrder
 		order.Output = slices.Clone(order.Output)
@@ -339,7 +357,7 @@ var ErrNameTaken = errors.New("store: character name taken")
 const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet, character_id, bench_order`
 
 // playerSelect reads account_id last; NULL (a guest) scans as "".
-const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, '') FROM player`
+const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, ''), safe_place FROM player`
 
 // GetPlayer returns the row for token, or (nil, nil) when there is none.
 // Absence is not an error: a first-time token is the normal case, and making
@@ -372,8 +390,9 @@ type scanner interface{ Scan(dest ...any) error }
 func scanPlayer(row scanner) (*Player, error) {
 	var p Player
 	var inventory, equipped, missions, skillsCol, order string
+	var safe sql.NullString
 	err := row.Scan(&p.Token, &p.Name, &p.Credits, &inventory, &equipped, &missions, &skillsCol,
-		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.CharacterID, &order, &p.AccountID)
+		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.CharacterID, &order, &p.AccountID, &safe)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -384,6 +403,11 @@ func scanPlayer(row scanner) (*Player, error) {
 	// A row whose JSON will not parse is corrupt, not empty. Returning an
 	// error keeps the session ephemeral instead of handing the player a blank
 	// inventory and then overwriting the real one on the next save.
+	if safe.Valid {
+		if err := json.Unmarshal([]byte(safe.String), &p.Safe); err != nil {
+			return nil, fmt.Errorf("store: player %s has an unreadable safe place: %w", LogID(p.Token), err)
+		}
+	}
 	var trays stationOrders
 	if err := json.Unmarshal([]byte(order), &trays); err != nil {
 		return nil, fmt.Errorf("store: invalid bench order: %w", err)
@@ -498,17 +522,25 @@ func putPlayer(ctx context.Context, db execer, p *Player, createOnly bool) error
 	// character_id and account_id are written on INSERT only, so a new character is created
 	// owned in one statement (the name index checks it there); the update
 	// arm leaves it alone, so a game save never orphans or re-homes a row.
-	query := `INSERT INTO player (` + playerColumns + `, account_id)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20, ''))`
+	var safe any
+	if p.Safe != nil {
+		b, err := json.Marshal(p.Safe)
+		if err != nil {
+			return fmt.Errorf("store: encoding a safe place: %w", err)
+		}
+		safe = string(b)
+	}
+	query := `INSERT INTO player (` + playerColumns + `, account_id, safe_place)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20, ''), $21)`
 	if !createOnly {
 		query += ` ON CONFLICT (token) DO UPDATE SET
 		   name = $2, credits = $3, inventory = $4, equipped = $5,
 		   missions = $6, skills = $7, pos_x = $8, pos_y = $9, pos_z = $10, updated_ms = $12,
-		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17, bench_order = $19`
+		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17, bench_order = $19, safe_place = $21`
 	}
 	_, err = db.ExecContext(ctx, query,
 		p.Token, p.Name, p.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
-		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.CharacterID, doc.BenchOrder, p.AccountID)
+		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.CharacterID, doc.BenchOrder, p.AccountID, safe)
 	if err != nil {
 		if isUnique(err) {
 			return ErrNameTaken

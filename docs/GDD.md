@@ -1020,6 +1020,8 @@ The seat table is in the ship's local frame. Both ends use these numbers
   player walking around the parked ship can visually clip the hull until
   they board. Accepted for M2; a post-M2 candidate. (Done 2026-10-02: "Full
   collision".)
+- **Who may take which seat**, and changing seats: "Vehicles are things in the
+  world" (#309).
 
 ### The flight model — M2 context
 
@@ -1295,9 +1297,8 @@ At origin-point contact (step 4) with inward radial speed `vr`:
   zeroes under `hold_speed` (the Phase 4 row, reused) — parked is parked,
   ships included. Thrust while grounded works (that is the takeoff).
 - **Between places** (server mesh, `docs/SERVER-MESH.md` "A crew") everyone in a
-  seat crosses together or nobody does. The ship's **owner must be aboard**, in
-  any seat; without them it is turned away at the border. So it is when somebody
-  aboard is down, or there is no room for all.
+  seat crosses together or nobody does, whoever owns the ship. It is turned away at the border
+  when somebody aboard is down, or there is no room for all.
 - **On a station's deck** (`docs/SERVER-MESH.md` "The station") the same holds,
   with its flat floor for the terrain and `space` false from the floor to the
   roof. In addition, while thrust is 0 the ship turns upright: each tick by the
@@ -1305,31 +1306,48 @@ At origin-point contact (step 4) with inward radial speed `vr`:
   `right_rate` 2.0 /s. A ship on its nose would rest on the hull under the floor
   and never have landed.
 
-### Ownership
+### Vehicles are things in the world
 
-> **To be replaced** by [VEHICLES](VEHICLES.md) (#309, contract, not built yet):
-> every vehicle is a thing in the world with a record of its own, and can be
-> stolen. What follows is the game as it is until then.
+The contract is [VEHICLES](VEHICLES.md) (#309). What is in the game: everything
+in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
+`server/data/vehicles.json` alike.
 
-A ship is an ITEM (`ship.v1`, kind `vehicle`, stack 1) sold by the
-quartermaster at `ship_price`, so purchase, refusal codes, inventory and
-persistence are all the Phase 2 machinery unchanged — ownership IS having
-the item, and it survives reconnects because inventory already does.
+- **No item.** A vehicle has a record of its own that names its owner. It is not
+  carried, sold, dropped or stored. A dock makes one ("Buildings and the dock"),
+  and `SA_START` gives one to a new character.
+- **It stays where it was left**, with what is in its hold, whoever is online,
+  and after a restart.
+- **Taking the controls is owning it.** In contested space anybody may take the
+  controls of a vehicle nobody is steering. From then on it is theirs, and the
+  old owner is told, now or at their next sign-in. In a safe zone that is refused
+  (`seat_result` 4). A member of the owner's party may always, and does not
+  become the owner. Passenger seats are free to all.
+- **The hold** opens for the owner and their party, and in contested space for
+  anybody.
+- **From seat to seat.** `board` from inside changes to another free seat of the
+  same vehicle. While it is not at rest and nobody steers, that includes the
+  controls, for anybody aboard: nobody is trapped.
+- **Signing out** in a seat: back in the same vehicle at the next sign-in, in the
+  same seat, or the next free one that is not the controls. The controls only if
+  that takes them from nobody. If the vehicle is gone or full, at the port.
+- **Left empty in open space** it is put `away` after 10 s, and is back where it
+  was when somebody who was saved in it signs in. After 24 h away, or 7 days
+  unused, it is **towed**: it stands at the owner's dock, or at the port, when they
+  next sign in there. One that belongs to nobody is removed.
+- **Public**: the rover at the spawn, and the station's loaner (SERVER-MESH "The
+  station"). They are nobody's and stay so.
+- **Where it is put down**: 5.5 m in front of the dock, or the pad scan above. A
+  place within 6 m of another vehicle is skipped. With the row full (seven
+  places) it stands on the nearest clear ground around its end: walkable, 8 m from
+  any vehicle, player or building and 4 m from anything solid. Two are never put
+  into one another.
+- It coasts with nobody at the controls (zero-input step) and is never destroyed.
 
-- **On purchase**: the server spawns the buyer's ship on the pad
-  (pad scan above; a slot within 6 m of an existing ship is skipped, so a
-  second buyer's ship lands on the next walkable slot). With the row full (seven
-  slots), or a dock's, the vehicle stands on the nearest clear ground around its
-  end: walkable, 8 m from any vehicle, player or building and 4 m from anything
-  solid. Two are never put into one another.
-- **On join**: a player whose inventory holds `ship.v1` and whose ship is
-  not in the world gets it spawned the same way. One ship per owner. An empty
-  ship of theirs that hangs in space counts as not in the world and is taken
-  out of it: its owner is on foot and could never reach it (2026-12-24, default
-  chosen, open to review; #309 will replace this).
-- The ship is a world entity like the rover: it persists for the server
-  run, coasts unpiloted (zero-input step), and is never destroyed —
-  `damageable: false`, same reasoning as the rover's def.
+A guest without a token has nothing saved, and so their vehicles last as long as
+the session: afterwards those are nobody's.
+
+All of Haven's ground is a safe zone today, so on Haven's world vehicles can
+change hands only in open space.
 
 Spec for `netcode` + `frontend`, same contract status as the on-foot rules:
 every number is in the rule table; every rule is a formula or a named
@@ -2343,12 +2361,9 @@ Vehicles are then **crafted at the dock** and leave the shop.
 - **Vehicles at the dock.** `recipe.station` `dock`: `vehicle.rover`
   (Construction 10: plate 20, wiring 8, ingot 10; 30 s) and `ship.v1`
   (Construction 20: plate 40, wiring 16, core 2; 60 s). The output is the
-  vehicle ITEM, stack 1 — Phase 5's rule unchanged: owning the item is
-  owning the vehicle, so a second rover is `no_space`. When the unit
-  lands the same spawn-and-own path the ship purchase used puts the
-  vehicle 5.5 m in front of the owner's dock (the legacy pad when they
-  have none), on purchase, craft and join alike. The shop stops stocking
-  the ship. The dock **is** the landing pad.
+  vehicle itself (#309): it stands 5.5 m in front of the dock it was made at,
+  whoever owns that dock, and is the maker's. Somebody who owns five is refused
+  `too_many` (default chosen, open to review). The shop does not stock ships. The dock **is** the landing pad.
 - **Demolish.** Owner only, hold F 3 s — the `pick_up` channel on a
   `demolish: true` item, nothing returned; materials are lost; the
   slot frees. The world's one Phase 4 rover stays, unowned.
@@ -2413,7 +2428,7 @@ timestamps**, so a queue keeps running unattended, while the owner is
 offline and across a restart (the state rides the structure row,
 migration 010). A unit takes its inputs from the input buffer when it
 starts (what is missing is pulled from the **linked input container**:
-one chest the owner placed, or the owner's vehicle hold, within 6 m) and
+one chest the owner placed, or the hold of one vehicle they may open, within 6 m) and
 lands its output in the output buffer, pushed on to the **linked output
 container** as far as it fits. A queue with nothing to take stalls
 `missing_materials`; a full output buffer stalls `output_full`. XP is
@@ -3610,13 +3625,12 @@ and t47 seed structure bills heavier than a body; they set 1000). Never in prod.
 **Armor weight class** costs sprint on top of Athletics: the heaviest worn
 piece's class — light 0 %, medium 5 %, heavy 12 %.
 
-**Cargo holds.** An owned rover (400 kg) or ship (1500 kg) has a hold:
+**Cargo holds.** A rover (400 kg) or ship (1500 kg) has a hold:
 hold F at it (a tap still boards) and the chest panel opens on it, titled
 CARGO and counted in kg; `chest_put` / `chest_take` with the vehicle's id,
-reach 8 m. A put past the hold's kg is refused `too_heavy`. The owner and
-online party members use it; it persists with the owner (ponytail: a row of
-the structures table, `cargo:<owner>:<item>`). Haul ore to the ship, fly it
-home. The ship and rover ITEMS weigh 0.1 kg (they are deeds, not the hull).
+reach 8 m. A put past the hold's kg is refused `too_heavy`. The hold is part
+of the vehicle and goes where it goes, with a thief too; who may open it is
+under "Vehicles are things in the world". Haul ore to the ship, fly it home.
 
 **The public rover's shared hold (loop polish 2).** The spawn rover (no
 owner) has a 400 kg hold too, so a new player's first haul needs no dock:

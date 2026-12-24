@@ -21,6 +21,7 @@ const (
 	SeatOccupied   uint8 = 1
 	SeatOutOfRange uint8 = 2
 	SeatInvalid    uint8 = 3
+	SeatLocked     uint8 = 4 // locked, or somebody else's controls in a safe zone
 )
 
 // SeatResult answers exactly one board or disembark request.

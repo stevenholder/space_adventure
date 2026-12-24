@@ -14,7 +14,7 @@ import (
 )
 
 // SnapshotVersion is the one snapshot layout this build writes and reads.
-const SnapshotVersion = 1
+const SnapshotVersion = 2
 
 // ErrSnapshot: a snapshot of a layout this build does not know.
 var ErrSnapshot = errors.New("mesh: unknown snapshot version")
@@ -51,6 +51,9 @@ type Snapshot struct {
 	Version int
 	Tick    int64
 	JSON    string
+	// Vehicle is the one they sit in, as JSON has it, for Commit to move with
+	// them; nil when it has no row (a loaner).
+	Vehicle *store.Vehicle
 }
 
 // Reserve opens a crossing for travellers of from, all owned by h, to the
@@ -159,16 +162,10 @@ type Arrival struct {
 	Storage     []store.Structure
 }
 
-// StorageKey is how a snapshot names a bank or hold row, without the token
-// that is part of the row's id: "bank", or "cargo:<item>".
+// StorageKey is how a snapshot names a bank row, without the token that is part
+// of the row's id: "bank".
 func StorageKey(token, id string) (string, bool) {
-	if id == "bank:"+token {
-		return "bank", true
-	}
-	if item, ok := strings.CutPrefix(id, "cargo:"+token+":"); ok {
-		return "cargo:" + item, true
-	}
-	return "", false
+	return "bank", id == "bank:"+token
 }
 
 // Commit moves everyone in transfer id to h, the destination, in one
@@ -245,6 +242,11 @@ func (h *Host) Commit(ctx context.Context, id string, snap Snapshot, arrivals []
 			}
 			out = append(out, c)
 		}
+		if snap.Vehicle != nil {
+			if err := t.moveVehicle(tr, snap.Vehicle); err != nil {
+				return err
+			}
+		}
 		// Every lock is held: now the clock.
 		if err := t.one(ErrTransfer, `UPDATE mesh_transfer SET state = 'committed', committed_ms = `+dbNow+`,
 				snapshot = $2, snapshot_version = $3, src_tick = $4
@@ -261,6 +263,20 @@ func (h *Host) Commit(ctx context.Context, id string, snap Snapshot, arrivals []
 	}
 	h.remember(out...)
 	return out, nil
+}
+
+// moveVehicle takes the row of what they sit in along, if it is still in the
+// source's world and nobody wrote it since the source froze it.
+func (t *tx) moveVehicle(tr *Transfer, v *store.Vehicle) error {
+	stacks, err := store.EncodeStacks(v.Stacks)
+	if err != nil {
+		return err
+	}
+	return t.one(ErrNotOwner, `UPDATE vehicle SET planet = $5, instance = $6, stacks = $7, rev = $4, used_ms = $8, arrival_id = $9,
+			x = $10, y = $11, z = $12, qx = $13, qy = $14, qz = $15, qw = $16
+		WHERE id = $1 AND planet = $2 AND instance = $3 AND state = 'world' AND rev < $4 RETURNING 1`,
+		v.ID, tr.From.ID, tr.From.Instance, v.Rev, tr.To.ID, tr.To.Instance, string(stacks), v.UsedMs, tr.ID,
+		v.Pos[0], v.Pos[1], v.Pos[2], v.Quat[0], v.Quat[1], v.Quat[2], v.Quat[3])
 }
 
 // arrive writes one traveller's row as h's.
@@ -282,14 +298,10 @@ func (t *tx) arrive(h *Host, tr *Transfer, token string, a *Arrival) (*Character
 	storage := slices.Clone(a.Storage)
 	slices.SortFunc(storage, func(a, b store.Structure) int { return strings.Compare(a.ID, b.ID) })
 	for _, st := range storage {
-		switch item, hold := strings.CutPrefix(st.ID, "cargo:"); {
-		case hold:
-			st.ID = "cargo:" + token + ":" + item
-		case st.ID == "bank":
-			st.ID = "bank:" + token
-		default:
+		if st.ID != "bank" {
 			return nil, ErrSnapshot
 		}
+		st.ID = "bank:" + token
 		st.Owner = token
 		if err := t.putOwn(token, tr.To, &st); err != nil {
 			return nil, err
@@ -507,6 +519,7 @@ func (d *DB) Sweep(ctx context.Context) error {
 		return err
 	}
 	_, err := d.sql.ExecContext(ctx, `DELETE FROM mesh_transfer t WHERE expires_ms < `+dbNow+` - $1
-		AND NOT EXISTS (SELECT 1 FROM player p WHERE p.arrival_id = t.id)`, keepDone.Milliseconds())
+		AND NOT EXISTS (SELECT 1 FROM player p WHERE p.arrival_id = t.id)
+		AND NOT EXISTS (SELECT 1 FROM vehicle v WHERE v.arrival_id = t.id)`, keepDone.Milliseconds())
 	return err
 }

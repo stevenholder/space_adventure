@@ -18,7 +18,7 @@ func recipeByOutput(reg *Registry) map[string]Recipe {
 	out := map[string]Recipe{}
 	for _, r := range reg.recipeList {
 		if r.Output.Skin == "" {
-			out[r.Output.Item] = r
+			out[r.Output.Item+r.Output.Vehicle] = r // one of the two is empty
 		}
 	}
 	return out
@@ -98,7 +98,7 @@ func TestTreeReachableNoCycles(t *testing.T) {
 	}
 	deepest := 0
 	for _, r := range reg.recipeList {
-		d := walk(r.Output.Item, nil)
+		d := walk(r.Output.Item+r.Output.Vehicle, nil)
 		if r.Tier == "final" && r.Output.Item != "tool.drill.mk2" {
 			deepest = max(deepest, d)
 		}

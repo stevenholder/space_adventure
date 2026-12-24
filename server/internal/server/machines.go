@@ -441,8 +441,8 @@ func (s *Server) machineViewLocked(e *sim.Ent, m *machineState, now int64) machi
 	return v
 }
 
-// linkTargetLocked resolves a link target for c: a chest c placed, or c's
-// own vehicle hold, within reach of the machine. Returns its key or the
+// linkTargetLocked resolves a link target for c: a chest c placed, or a
+// vehicle whose hold c may open, within reach of the machine. Returns its key or the
 // refusal. Under s.mu.
 func (s *Server) linkTargetLocked(c *client, machine *sim.Ent, target uint32) (string, string) {
 	t := s.world.Ents[target]
@@ -462,18 +462,14 @@ func (s *Server) linkTargetLocked(c *client, machine *sim.Ent, target uint32) (s
 		}
 		return st.Key, ""
 	}
-	owner, ok := ownedVehicle(t)
-	if !ok {
+	v := s.holdOf(t)
+	switch {
+	case v == nil:
 		return "", "wrong_station"
-	}
-	if owner != c.ownerKey() {
+	case v.public || !s.mayOpen(c.char, v):
 		return "", "not_yours"
 	}
-	item := s.vehicleItemOf(t)
-	if s.reg.Items[item].Cargo <= 0 {
-		return "", "wrong_station"
-	}
-	return cargoKey(owner, item), ""
+	return v.ID, ""
 }
 
 // linkedLocked finds a linked container by key: its entity id and its
@@ -484,23 +480,13 @@ func (s *Server) linkedLocked(machine *sim.Ent, key string) (uint32, *[]store.St
 		return 0, nil, false
 	}
 	near := func(e *sim.Ent) bool { return sim.Vec(e.Pos).Sub(sim.Vec(machine.Pos)).Len() <= machineLinkReach }
-	if h := s.cargo[key]; h != nil || len(key) > 6 && key[:6] == "cargo:" {
-		for _, e := range s.world.Ents {
-			if owner, ok := ownedVehicle(e); ok && cargoKey(owner, s.vehicleItemOf(e)) == key {
-				if !near(e) || !s.holdOpenLocked(owner) {
-					return 0, nil, false
-				}
-				if h == nil {
-					h = &cargoHold{Key: key, Owner: owner, Item: s.vehicleItemOf(e)}
-					if s.cargo == nil {
-						s.cargo = map[string]*cargoHold{}
-					}
-					s.cargo[key] = h
-				}
-				return e.ID, &h.Stacks, true
-			}
+	if v := s.vehicles[key]; v != nil {
+		// It waits while the vehicle is away, or belongs to somebody whose hold
+		// the machine's owner may not open.
+		if v.ent == nil || !near(v.ent) || s.holdOf(v.ent) == nil || !s.mayOpen(s.builders[structureOf(machine).Owner], v) {
+			return 0, nil, false
 		}
-		return 0, nil, false
+		return v.ent.ID, (*[]store.Stack)(&v.Stacks), true
 	}
 	for _, e := range s.world.Ents {
 		if st := structureOf(e); st != nil && st.Key == key && !st.Bag {
@@ -664,8 +650,8 @@ func (s *Server) machinePushLocked(e *sim.Ent, m *machineState) string {
 		return ""
 	}
 	cap := -1.0 // a hold's room in kg; -1 = a chest (slots only)
-	if h := s.cargo[m.LinkOut]; h != nil {
-		cap = s.reg.Items[h.Item].Cargo - sim.StacksKg(s.reg, *dst)
+	if v := s.vehicles[m.LinkOut]; v != nil {
+		cap = v.def(s.reg).Cargo - sim.StacksKg(s.reg, *dst)
 	}
 	to := store.Player{Inventory: *dst}
 	var left []store.Stack

@@ -83,7 +83,6 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Acid Vial (`throw.acid`) | 5 | hand | chemistry | 5 | 6 | Casing ×1, Cell Powder ×1, Sulfur ×2 |
 | Healing Draught (`consumable.potion.heal`) | 2 | hand | chemistry | 1 | 3 | Coolant ×1, Resin ×1 |
 | Energy Cell (`ammo.cell`) | 30 | hand | chemistry | 1 | 2 | Cell Powder ×1, Sorted Parts ×1 |
-| Scout Ship (`ship.v1`) | 1 | dock | construction | 10 | 60 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1 |
 | Scout Helmet (`armor.helmet.scout`) | 1 | bench | engineering | 1 | 6 | Armor Plating ×1, Padding ×1, Visor ×1 |
 | Scout Suit (`armor.suit.scout`) | 1 | bench | engineering | 3 | 16 | Armor Plating ×2, Padding ×1, Harness ×1 |
 | Scout Leggings (`armor.legs.scout`) | 1 | bench | engineering | 1 | 8 | Armor Plating ×2, Padding ×1, Harness ×1 |
@@ -129,6 +128,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Chem Plant (`structure.chemplant`) | 1 | bench | construction | 3 | 20 | Frame ×1, Panel ×1, Machine Core ×1 |
 | Dock Site (`site.dock`) | 1 | bench | construction | 10 | 30 | Frame ×4, Panel ×4 |
 | Rover (`vehicle.rover`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1 |
+| Scout Ship (`ship.v1`) | 1 | dock | construction | 10 | 60 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1 |
 
 ## Raw bill per final (one unit, fractional where a recipe makes several)
 
@@ -149,7 +149,6 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Acid Vial | Sulfur 3, Scrap 3, Resin 1, Carbon 0.5 |
 | Healing Draught | Ice 2, Resin 1 |
 | Energy Cell | Scrap 3, Sulfur 0.5, Carbon 0.5 |
-| Scout Ship | Iron Ore 41, Carbon 24.5, Scrap 24, Copper Ore 14, Resin 11, Sulfur 9.5, Ice 5, Silica Sand 2, Crystal 2 |
 | Scout Helmet | Hide 5, Iron Ore 4, Resin 3, Scrap 3, Carbon 2, Silica Sand 2, Crystal 2, Sulfur 1.5 |
 | Scout Suit | Iron Ore 9, Hide 8, Carbon 4, Resin 2, Sulfur 1 |
 | Scout Leggings | Iron Ore 9, Hide 8, Carbon 4, Resin 2, Sulfur 1 |
@@ -195,3 +194,4 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Chem Plant | Iron Ore 12, Carbon 4, Scrap 3, Resin 2, Copper Ore 2, Sulfur 1 |
 | Dock Site | Iron Ore 40, Carbon 12, Scrap 12, Resin 4, Sulfur 2 |
 | Rover | Iron Ore 14, Scrap 6, Carbon 5, Resin 2, Sulfur 2, Ice 2, Copper Ore 2 |
+| Scout Ship | Iron Ore 41, Carbon 24.5, Scrap 24, Copper Ore 14, Resin 11, Sulfur 9.5, Ice 5, Silica Sand 2, Crystal 2 |

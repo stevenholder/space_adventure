@@ -16,13 +16,13 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"space-adventure/server/internal/defs"
 	"time"
 
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
-	"space-adventure/server/internal/terrain"
 )
 
 // expectFor is how long room is kept after it was last asked for: a little
@@ -179,7 +179,11 @@ func (s *Server) commit(ctx context.Context, call *mesh.Call, snap *shipSnapshot
 		w := &snap.Crew[i]
 		arrivals[i] = mesh.Arrival{CharacterID: w.CharacterID, Row: &w.Row, Storage: w.Storage}
 	}
-	chars, err := s.mesh.host.Commit(ctx, call.Transfer, mesh.Snapshot{Version: call.Version, Tick: call.Tick, JSON: string(call.Snapshot)}, arrivals)
+	ship := &snap.Vehicle
+	if snap.Loaner {
+		ship = nil
+	}
+	chars, err := s.mesh.host.Commit(ctx, call.Transfer, mesh.Snapshot{Version: call.Version, Tick: call.Tick, JSON: string(call.Snapshot), Vehicle: ship}, arrivals)
 	for _, final := range []error{mesh.ErrTransfer, mesh.ErrNotOwner, mesh.ErrPlaceLost, mesh.ErrLeaseLost, mesh.ErrSnapshot, mesh.ErrIDTaken} {
 		if errors.Is(err, final) {
 			log.Printf("travel: %s refused: %v", call.Transfer, err)
@@ -202,11 +206,7 @@ func (s *Server) commit(ctx context.Context, call *mesh.Call, snap *shipSnapshot
 		t := &mesh.Taken{Character: ch, Row: &row}
 		for _, st := range w.Storage {
 			st.Owner = ch.Token()
-			if st.ID == "bank" {
-				st.ID = bankKey(ch.Token())
-			} else {
-				st.ID = cargoKey(ch.Token(), st.Item)
-			}
+			st.ID = bankKey(ch.Token())
 			t.Storage = append(t.Storage, st)
 		}
 		got = append(got, t)
@@ -240,9 +240,16 @@ func (s *Server) readSnapshot(version int, raw []byte) (*shipSnapshot, error) {
 		}
 		return nil
 	}
+	def := s.reg.Vehicles[snap.Vehicle.Def]
+	if def == nil || def.Moves != defs.MovesAir || snap.Vehicle.ID == "" {
+		return nil, fmt.Errorf("no such ship as %q", snap.Vehicle.Def)
+	}
+	if err := check(snap.Vehicle.Stacks); err != nil {
+		return nil, err
+	}
 	seats := map[uint16]bool{}
 	for _, w := range snap.Crew {
-		if w.Seat < 1 || int(w.Seat) > len(s.reg.Vehicles[sim.ShipItemID].Seats) || seats[w.Seat] {
+		if w.Seat < 1 || int(w.Seat) > len(def.Seats) || seats[w.Seat] {
 			return nil, fmt.Errorf("seat %d", w.Seat)
 		}
 		seats[w.Seat] = true
@@ -250,13 +257,13 @@ func (s *Server) readSnapshot(version int, raw []byte) (*shipSnapshot, error) {
 			return nil, err
 		}
 		for _, st := range w.Storage {
+			if st.ID != "bank" {
+				return nil, fmt.Errorf("storage %q", st.ID)
+			}
 			if err := check(st.Stacks); err != nil {
 				return nil, err
 			}
 		}
-	}
-	if snap.Owner != "" && !slices.ContainsFunc(snap.Crew, func(w traveller) bool { return w.CharacterID == snap.Owner }) {
-		return nil, errors.New("its owner is not aboard")
 	}
 	return &snap, nil
 }
@@ -270,16 +277,15 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		s.mu.Unlock()
 		return
 	}
-	owner, name := got[0].Token(), got[0].Row.Name // unless its owner was deleted on the way
-	for _, t := range got {
-		if t.ID == snap.Owner {
-			owner, name = t.Token(), t.Row.Name
-		}
-	}
 	known, knownCrew := s.takeGhost(snap.Host, snap.OldID)
-	ship := s.addShip(known, owner, name, snap.Pos, snap.Vel, snap.Quat, snap.Health)
+	rec := s.arriveIn(snap)
+	ship := s.stand(rec, known, snap.Pos, sim.Quat(snap.Quat))
+	ship.Vel, ship.Health = [3]float64(snap.Vel), snap.Health
 	v := ship.Data.(*sim.ShipState)
 	v.Omega = snap.Omega
+	if v.Grounded, v.Space, ship.Flags = false, s.isSpace(snap.Pos), 0; v.Space {
+		ship.Flags = protocol.FlagSpace
+	}
 	s.syncWorldEnts()
 
 	ids := s.ghostNames(snap.Host, true)
@@ -333,12 +339,17 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		}
 		c.rate, c.chatRate = newCmdRate(now), newChatRate(now)
 		c.airborneAt = float64(s.tickNo) / sim.TickHz
+		c.char = t.ID
 		c.ident = newIdentity(ctx, s.store, s.reg, t.Token(), t.Row.Name, [3]float64(snap.Pos), t.Row)
 		s.meshAttach(c, c.ident)
 		c.ident.mesh.arrived = true
+		if !rec.temp {
+			c.ident.mesh.ship = rec.ID
+		}
 		came = append(came, c.ident.copyRow()) // nobody else has it yet
 		v.Seats[w.Seat] = c.id
 		c.seatVehicle, c.seat = ship.ID, w.Seat
+		c.sat = s.seatedIn(c, rec)
 		c.shipPos, c.shipQuat = ship.Pos, ship.Quat
 		c.inMu.Lock()
 		c.ackSeq.Store(uint32(w.Ack))
@@ -356,6 +367,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		s.seated[c] = struct{}{}
 		crew = append(crew, c)
 	}
+	rec.crew = came
 	for _, c := range crew {
 		c.ident.mesh.crew = came // before anybody can save one of them
 		c.ident.start()
@@ -397,47 +409,22 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 	s.structWriteMu.Unlock()
 }
 
-// addShip puts owner's ship into the world, in flight, under a new id if id is
-// 0. Under s.mu; call syncWorldEnts after it.
-func (s *Server) addShip(id uint32, owner, name string, pos, vel sim.Vec, quat [4]float64, health int) *sim.Ent {
-	if s.ownerNames == nil {
-		s.ownerNames = map[string]string{}
-	}
-	s.ownerNames[owner] = name
-	v := sim.NewShipState(s.reg.Vehicles[sim.ShipItemID], owner)
-	v.OwnerName, v.Grounded = name, false
-	v.Space = pos.Len() >= s.terrain.Datum()-terrain.PlanetRadius+sim.SpaceRadius
-	if id == 0 {
-		id = s.nextWorldID()
-	}
-	e := &sim.Ent{ID: id, Kind: sim.EntityKind(protocol.EntityTypeShip), Pos: [3]float64(pos), Vel: [3]float64(vel),
-		Quat: quat, Health: health, Def: v.Def.ID, Data: v}
-	if v.Space {
-		e.Flags = protocol.FlagSpace
-	}
-	s.world.Add(e)
-	return e
-}
-
-// boardInSpace seats a joining character in its ship, in flight: there is
-// nothing else to be on. The ship is the one it left a moment ago, or stands
-// where it was last saved. Under s.mu, before the character is published.
-func (s *Server) boardInSpace(c *client) {
-	owner := c.ownerKey()
-	ship := s.shipOf(owner)
-	if ship == nil {
-		pos, quat := s.openSpace(), [4]float64{0, 0, 0, 1}
-		if safe := s.savedHere(c); safe != nil && !safe.Foot {
-			pos, quat = sim.Vec(safe.Pos), safe.Quat
+// arriveIn is the record of a ship that comes in. One that is here already is
+// from a crossing the database forgot (recoverLate): it is as it came, once more.
+// Under s.mu.
+func (s *Server) arriveIn(snap *shipSnapshot) *vehicle {
+	if old := s.vehicles[snap.Vehicle.ID]; old != nil {
+		if old.ent != nil {
+			s.world.Remove(old.ent.ID)
 		}
-		ship = s.addShip(0, owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Vehicles[sim.ShipItemID].Health)
+		snap.Vehicle.Rev = max(snap.Vehicle.Rev, old.Rev)
 	}
-	s.syncWorldEnts()
-	ship.Data.(*sim.ShipState).Seats[1] = c.id
-	c.seatVehicle, c.seat = ship.ID, 1
-	c.shipPos, c.shipQuat = ship.Pos, ship.Quat
-	c.entity.State.Pos = sim.ComposeSeat(sim.VehicleDef(ship), sim.Vec(ship.Pos), sim.Quat(ship.Quat), 1)
-	c.entity.State.Grounded = false
+	s.mesh.arriving = slices.DeleteFunc(s.mesh.arriving, func(r store.Vehicle) bool { return r.ID == snap.Vehicle.ID })
+	v := s.addVehicle(&vehicle{Vehicle: snap.Vehicle, stored: !snap.Loaner, public: snap.Loaner, temp: snap.Loaner})
+	if err := s.normalizeHold(v); err != nil {
+		log.Printf("travel: the hold of %s: %v", v.ID, err)
+	}
+	return v
 }
 
 // openSpace is a point well clear of the first open planet's border.
@@ -466,6 +453,18 @@ func (s *Server) RecoverArrivals(ctx context.Context) error {
 		log.Printf("travel: %s: %d character(s) arrive again", r.TransferID, len(r.Characters))
 		s.activate(r.TransferID, snap, r.Characters)
 	}
+	// The ones whose whole crew was deleted meanwhile are where they came in.
+	s.mu.Lock()
+	rest := s.mesh.arriving
+	s.mesh.arriving = nil
+	for _, r := range rest {
+		if bad := s.loadVehicle(r); bad != nil && err == nil {
+			err = bad
+		} else if v := s.vehicles[r.ID]; v != nil {
+			s.vehicleChanged(v)
+		}
+	}
+	s.mu.Unlock()
 	return err
 }
 
@@ -490,14 +489,6 @@ func (s *Server) recoverLate(token string) {
 		log.Printf("travel: recovering %s: %v", r.TransferID, err)
 		return
 	}
-	// The ship they were dropped from may still be here.
-	s.mu.Lock()
-	for _, c := range r.Characters {
-		if ship := s.shipOf(c.Token()); ship != nil && ship.Data.(*sim.ShipState).Empty() {
-			s.world.Remove(ship.ID)
-		}
-	}
-	s.mu.Unlock()
 	log.Printf("travel: %s: %d character(s) arrive again, late", r.TransferID, len(r.Characters))
 	s.activate(r.TransferID, snap, r.Characters)
 }

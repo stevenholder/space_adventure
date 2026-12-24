@@ -125,13 +125,6 @@ func TestTwoRiflesOneBag(t *testing.T) {
 	if err != nil || len(sold) != 1 || sold[0].Stack != rs[0] {
 		t.Fatalf("sell by id: %v %+v", err, sold)
 	}
-	// A vehicle is one per bag.
-	if err := AddItem(p, "vehicle.rover", 1, reg); err != nil {
-		t.Fatal(err)
-	}
-	if err := AddItem(p, "vehicle.rover", 1, reg); reason(err) != ReasonNoSpace {
-		t.Fatalf("second rover: %v", err)
-	}
 }
 
 // C222 (unit): one instance through drop → pick up → chest → sell →

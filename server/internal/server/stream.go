@@ -94,7 +94,11 @@ func (s *Server) createGuest(ctx context.Context, token, name string) error {
 	defer cancel()
 	p := defaultPlayer(s.reg, token, SanitizeName(name, 0), s.StartPosition())
 	p.Planet = s.mesh.place.ID
-	return s.store.CreatePlayer(ctx, &p)
+	if err := s.store.CreatePlayer(ctx, &p); err != nil {
+		return err
+	}
+	s.StartVehicles(p)
+	return nil
 }
 
 // notOwner tells a gateway to look for the character's host again. False:

@@ -16,6 +16,7 @@ import (
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
+	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -213,8 +214,11 @@ type client struct {
 	act        sync.Mutex
 	frozen     atomic.Bool
 	moved      bool
-	arrivedAt  time.Time  // under srv.mu
-	shipPos    [3]float64 // the ship it sits in, or sat in last; under srv.mu
+	fresh      bool             // it had no row before it joined
+	arrivedAt  time.Time        // under srv.mu
+	char       string           // its character's public id; set once, before it is published
+	sat        *store.SafePlace // the vehicle and seat it signs in to again, nil on foot; under srv.mu
+	shipPos    [3]float64       // the ship it sits in, or sat in last; under srv.mu
 	shipQuat   [4]float64
 	catchUp    int // waiting inputs that may be applied at once; under inMu
 	catchUntil time.Time

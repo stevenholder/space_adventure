@@ -51,31 +51,14 @@ type ShipState struct {
 	// EffMult is the pilot's Piloting efficacy (Phase 11), 0 = 1.0 identity.
 	// Scales thrust response (handling); both sims apply it the same.
 	EffMult float64
-
-	// Owner is the stable identity key of the player who bought this ship
-	// (GDD "Ownership": one ship per owner, spawned on purchase or join).
-	Owner string
-	// OwnerName is the owner's display name, for the spawn row (loop
-	// polish 2: the client offers a hold only on its own vehicle).
-	OwnerName string
 }
 
-// NewShipState builds a parked ship's state for the given owner.
-func NewShipState(def *defs.Vehicle, owner string) *ShipState {
-	return &ShipState{SeatBank: SeatBank{Def: def}, Grounded: true, Owner: owner}
+// NewShipState builds a parked ship's state.
+func NewShipState(def *defs.Vehicle) *ShipState {
+	return &ShipState{SeatBank: SeatBank{Def: def}, Grounded: true}
 }
 
 func (s *ShipState) Bank() *SeatBank { return &s.SeatBank }
-
-// Empty is whether nobody sits in the ship.
-func (s *ShipState) Empty() bool {
-	for _, who := range s.Seats {
-		if who != 0 {
-			return false
-		}
-	}
-	return true
-}
 
 // SpawnShip places a ship on the pad (GDD "Phase 5" rule table):
 // pad_dist from spawn along the spawn bearing rotated −90° about up,
@@ -87,9 +70,7 @@ func SpawnShip(t *terrain.Field, occupied []Vec) (pos Vec, quat Quat) {
 	return padScan(t, up0, bearing, PadDist, 10, 7, occupied)
 }
 
-// ShipItemID is the item whose possession IS ship ownership (GDD
-// "Ownership") — purchase, refusals and persistence are the Phase 2 shop
-// machinery unchanged.
-const ShipItemID = "ship.v1"
+// ShipID is the scout ship, the one ship there is: what a station lends.
+const ShipID = "ship.v1"
 
 var _ = protocol.EntityTypeShip // the kind flight.go registers against

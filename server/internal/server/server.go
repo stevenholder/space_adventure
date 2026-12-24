@@ -105,10 +105,16 @@ type Server struct {
 	residents []resident
 	// npcProt caches each archetype's armor (gear.go protectEnt). Under mu.
 	npcProt map[string]*sim.Protection
-	// cargo is every vehicle hold by owner|item (gear.go, Phase 30). Under mu.
-	cargo map[string]*cargoHold
-	// ownerNames maps an owner key to its display name for owned vehicles' spawn rows (loop polish 2). Under s.mu.
-	ownerNames map[string]string
+	// vehicles is every vehicle of this place by its id, in the world or not
+	// (vehicles.go); vehiclesDue the ones to write after this tick, vehicleNews
+	// the characters whose list of them changed. Under mu.
+	vehicles    map[string]*vehicle
+	vehiclesDue []string
+	vehicleNews map[string]bool
+	loanerSeen  time.Time // when a loaner last stood at the station
+	// builders is the public id of whoever owns a building, by the token it is
+	// under: a machine opens holds for its owner. Under mu.
+	builders map[string]string
 	// worldID is the next id for a runtime-spawned world entity (projectiles,
 	// loot). It continues the zone-placed range so the two never collide.
 	worldID uint32
@@ -119,7 +125,7 @@ type Server struct {
 	pendingDeaths []death
 	// banks is every character's bank by "bank:"+owner (softdeath.go,
 	// Phase 31). Under mu.
-	banks map[string]*cargoHold
+	banks map[string]*bankBox
 	// pendingRefunds are craft units cancelled inside the tick (a hit, a
 	// death, a step) whose inputs go back to the bag after it unlocks;
 	// craftGen numbers craft channels (craft.go). Both guarded by mu.
@@ -222,6 +228,9 @@ func (s *Server) SetStore(st *store.Store) error {
 	defer cancel()
 	if err := s.loadStructures(ctx); err != nil {
 		return fmt.Errorf("loading structures: %w", err)
+	}
+	if err := s.loadVehicles(ctx); err != nil {
+		return fmt.Errorf("loading vehicles: %w", err)
 	}
 	return nil
 }
@@ -430,7 +439,9 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		Def:    publicRover,
 		Data:   sim.NewVehicleState(reg.Vehicles[publicRover]),
 	}
+	public := &vehicle{Vehicle: store.Vehicle{ID: store.NewVehicleID(), Def: publicRover, State: store.VehicleWorld, Health: rover.Health}, ent: rover, public: true}
 	if !empty {
+		public.bank().ID = public.ID
 		world.Add(rover)
 		worldEnts = append(worldEnts, rover)
 	}
@@ -499,6 +510,9 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		colliders: allColliders,
 		residents: residents,
 		worldID:   worldID,
+	}
+	if !empty {
+		s.addVehicle(public)
 	}
 	for _, e := range worldEnts {
 		if e.Kind != sim.EntityKind(protocol.EntityTypeNPC) {
@@ -727,6 +741,7 @@ func (s *Server) CloseAll() {
 	if s.mesh != nil {
 		s.mesh.crossing.Wait() // each ship is here or there
 	}
+	s.lastVehicles()
 	s.meshDrain()
 	s.stopMesh()
 }
@@ -783,7 +798,7 @@ func (s *Server) tick() {
 		}
 	}
 	for _, g := range s.ghosts() { // the pilot's own game stops at it too
-		s.dynColliders = append(s.dynColliders, sim.VehicleCollider(s.reg.Vehicles[sim.ShipItemID], g.pos, sim.Quat(g.ship.Quat)))
+		s.dynColliders = append(s.dynColliders, sim.VehicleCollider(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat)))
 		s.dynOwners = append(s.dynOwners, g.id)
 	}
 	for _, c := range s.clients {
@@ -827,7 +842,7 @@ func (s *Server) tick() {
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
 	s.sweepBags(tick)
-	s.sweepVehiclesLocked(tick)
+	s.sweepVehicles(tick)
 	yields := s.stepGathers()
 	crafts := s.stepCrafts()
 	pickUps := s.stepPickUps()
@@ -960,6 +975,9 @@ func (s *Server) tick() {
 	if tick%gearSweepTicks == 0 {
 		gearDue = s.gearDueLocked()
 	}
+	s.sendVehicleNews()
+	vehiclesDue := s.vehiclesDue
+	s.vehiclesDue = nil
 	s.mu.Unlock()
 	s.drainYields(yields)
 	s.drainCrafts(crafts)
@@ -973,6 +991,9 @@ func (s *Server) tick() {
 	s.payKills(kills)
 	if len(machineKeys) > 0 {
 		go s.persistKeys(machineKeys)
+	}
+	if len(vehiclesDue) > 0 {
+		go s.writeVehicles(vehiclesDue)
 	}
 	step := time.Since(t0)
 	tickSeconds.Observe(step.Seconds())
@@ -1316,6 +1337,7 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		s.mu.Lock()
 	}
 	s.mu.Unlock()
+	c.fresh = row == nil
 	row, ok := s.takeCharacter(ctx, c, token, h.Name, row)
 	if !ok {
 		return
@@ -1377,16 +1399,26 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	c.rate = newCmdRate(time.Now())
 	c.chatRate = newChatRate(time.Now())
 	c.ident = newIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
+	c.char = c.ident.player.CharacterID
+	if s.builders == nil {
+		s.builders = map[string]string{}
+	}
+	s.builders[c.ownerKey()] = c.char
+	if c.fresh && (s.mesh == nil || c.sessionOnly()) { // else createGuest did
+		s.startVehicles(c.char, name, c.sessionOnly())
+	}
 	s.meshAttach(c, c.ident)
-	c.ident.start()
 	if s.seated == nil {
 		s.seated = map[*client]struct{}{}
 	}
 	s.seated[c] = struct{}{}
 
-	if s.inSpace() && !s.standInStation(c) {
-		s.boardInSpace(c)
+	safe := s.savedHere(c, c.ident.player.Safe)
+	if c.landing == nil && !s.sitBack(c, safe) && s.inSpace() {
+		s.standInSpace(c, safe)
 	}
+	c.ident.player.Safe = c.sat // nobody else has it yet
+	c.ident.start()
 
 	// Built before publishing self, in one step with it: atomic against a
 	// simultaneous arrival or teardown.
@@ -1436,10 +1468,13 @@ func (s *Server) settleIn(c *client) {
 	s.loadSkillCaches(c)   // and with its discoveries already made
 	s.offerBounty(c)
 
-	// An owner's ship and rover follow them across reconnects (GDD
-	// "Ownership": spawn on join; Phase 24 every vehicle item). After
-	// publishing, so the spawn broadcast lands on a registered client.
-	s.syncOwnedVehicles(c)
+	// What was towed is waiting for its owner (GDD "Vehicles").
+	s.mu.Lock()
+	if s.clients[c.id] == c {
+		s.deliverTowed(c)
+	}
+	s.mu.Unlock()
+	s.readNotes(c)
 	s.refreshParties() // back in the one it was in
 }
 
@@ -1562,6 +1597,11 @@ func (s *Server) Kick(tokens []string) {
 	// web handler's delete already took the rows; this sweeps any write
 	// that raced it).
 	s.removeOwnedStructures(want)
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	if err := s.abandonLost(ctx); err != nil {
+		log.Printf("vehicles: whose are left: %v", err) // the next start sees to them
+	}
 }
 
 // Retag points every live session of token at its edited row (Phase 18):
@@ -1604,6 +1644,9 @@ func (s *Server) leave(c *client) {
 	s.leaving.Add(1)
 	defer s.leaving.Done()
 	s.freeSeat(c)
+	if c.sessionOnly() {
+		s.ownerLeft(c)
+	}
 	owed := s.takePending(c, "disconnect")
 	// Phase 31: logging out while downed in contested space is dying —
 	// the bag drops (no escaping an execute by quitting).
@@ -1775,10 +1818,15 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				return s.startGather(c, node, ticks, hand)
 			},
-			Craft: func(r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
+			Craft: func(at uint32, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				return s.startCraft(c, r, qty, ticks, pick, taken)
+				return s.startCraft(c, at, r, qty, ticks, pick, taken)
+			},
+			OwnsMany: func() bool {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return s.ownsMany(c)
 			},
 			// Inside Mutate: a cancelled unit's inputs go straight back to
 			// p, so the cmd's reply already shows them.
@@ -1930,12 +1978,6 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			s.broadcast(f)
 			s.mu.Unlock()
 		}
-	}
-	// A successful buy may have put a vehicle in the inventory; make the
-	// world agree (GDD "Ownership": spawn on purchase). Idempotent. (Phase
-	// 24: no shop sells one today; a dock craft lands through drainCrafts.)
-	if req.Opcode == protocol.OpShopBuy && result.Status == protocol.StatusOK {
-		s.syncOwnedVehicles(c)
 	}
 	// Phase 30: an equip, a buy or a repair changes armor and weight now,
 	// not at the next sweep.

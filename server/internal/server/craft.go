@@ -22,7 +22,8 @@ const craftMinChannel = 0.5
 // craftState is one player's running craft. Zero value = not crafting.
 type craftState struct {
 	recipe    defs.Recipe
-	left      int // units still to finish, the running one included
+	at        uint32 // the station, 0 for the hands
+	left      int    // units still to finish, the running one included
 	unitTicks int
 	ticks     int // left on the running unit
 	from      [3]float64
@@ -67,12 +68,12 @@ func craftTicks(d float64) int {
 
 // startCraft begins qty units of r, the first unit's inputs already taken
 // by the caller. False when any channel is running (`busy`). Under s.mu.
-func (s *Server) startCraft(c *client, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
+func (s *Server) startCraft(c *client, at uint32, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
 	if s.channelling(c) {
 		return false
 	}
 	s.craftGen++
-	c.craft = craftState{recipe: r, left: qty, unitTicks: ticks, ticks: ticks,
+	c.craft = craftState{recipe: r, at: at, left: qty, unitTicks: ticks, ticks: ticks,
 		from: c.entity.State.Pos, held: true, gen: s.craftGen, pick: pick, taken: taken}
 	return true
 }
@@ -87,12 +88,20 @@ func (s *Server) sendCraftEnd(c *client, recipe, reason, item string, qty int) {
 	})})
 }
 
+// made is the id of what r makes: an item, or a vehicle.
+func made(r defs.Recipe) string {
+	if r.Output.Vehicle != "" {
+		return r.Output.Vehicle
+	}
+	return r.Output.Item
+}
+
 // endCraft clears c's craft with reason and returns the running unit's
 // inputs owed back, whole (nil when none are out). Under s.mu.
 func (s *Server) endCraft(c *client, reason string) []store.Stack {
 	k := c.craft
 	c.craft = craftState{}
-	s.sendCraftEnd(c, k.recipe.ID, reason, k.recipe.Output.Item, k.recipe.Output.Qty)
+	s.sendCraftEnd(c, k.recipe.ID, reason, made(k.recipe), k.recipe.Output.Qty)
 	if k.held {
 		return k.taken
 	}
@@ -130,12 +139,12 @@ func landCraftUnit(reg *defs.Registry, p *store.Player, r defs.Recipe, taken []s
 
 // drainCrafts lands each finished unit: output (+ craft_extra) or, with no
 // room, the inputs back and the end; the XP; then the next unit's inputs,
-// or missing_materials; a vehicle item spawns its vehicle. Called with s.mu
-// NOT held.
+// or missing_materials. A vehicle does not go into the bag but stands in front
+// of the dock. Called with s.mu NOT held.
 func (s *Server) drainCrafts(due []craftDue) {
 	for _, d := range due {
 		c := d.c
-		vehicle := false
+		vehicle := ""
 		c.ident.Mutate(func(p *store.Player) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -144,11 +153,23 @@ func (s *Server) drainCrafts(due []craftDue) {
 				return // cancelled since the tick: the cancel refunded it
 			}
 			r := k.recipe
+			if def := s.reg.Vehicles[r.Output.Vehicle]; def != nil {
+				v := s.giveVehicle(c, def)
+				dock := s.world.Ents[k.at]
+				if !s.isDock(dock) {
+					dock = nil // it was taken down meanwhile
+				}
+				s.park(v, dock)
+				vehicle = v.ID
+			}
 			bonus := 0
 			if s.rng.Float64() < kindBonus(s.reg, p, r.Skill, "craft_extra") {
 				bonus = 1
 			}
-			made, err := landCraftUnit(s.reg, p, r, k.taken, bonus)
+			qty, err := r.Output.Qty, error(nil)
+			if vehicle == "" {
+				qty, err = landCraftUnit(s.reg, p, r, k.taken, bonus)
+			}
 			if err != nil {
 				sim.ReturnStacks(p, k.taken, s.reg)
 				k.held = false
@@ -157,11 +178,14 @@ func (s *Server) drainCrafts(due []craftDue) {
 			}
 			k.held = false
 			c.awardLocked(r.Skill, r.XP)
-			s.sendCraftEnd(c, r.ID, "done", r.Output.Item, made)
-			vehicle = vehicle || s.reg.Items[r.Output.Item].Kind == "vehicle"
+			s.sendCraftEnd(c, r.ID, "done", made(r), qty)
 			k.left--
 			if k.left <= 0 {
 				c.craft = craftState{}
+				return
+			}
+			if vehicle != "" && s.ownsMany(c) {
+				s.endCraft(c, reasonTooMany)
 				return
 			}
 			taken, err := sim.TakeUnitPick(p, r, k.pick)
@@ -173,11 +197,8 @@ func (s *Server) drainCrafts(due []craftDue) {
 			k.taken = taken
 			k.held, k.pending, k.ticks = true, false, k.unitTicks
 		})
-		// Phase 24: a vehicle item landed (a dock craft): owning it is
-		// having it in the world. Outside Mutate — the sync snapshots the
-		// identity and takes s.mu itself.
-		if vehicle {
-			s.syncOwnedVehicles(c)
+		if vehicle != "" {
+			go s.persistMove(c, vehicle) // together with the bag that paid for it
 		}
 	}
 }

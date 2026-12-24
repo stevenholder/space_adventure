@@ -1977,6 +1977,7 @@ namespace SpaceAdventure.Game
                         {
                             SeatResult.Occupied => "seat taken",
                             SeatResult.OutOfRange => "too far away",
+                            SeatResult.Locked => "locked",
                             _ => "can't do that",
                         };
                         _noticeUntil = Clock.Now + 2;

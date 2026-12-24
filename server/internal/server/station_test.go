@@ -1,15 +1,15 @@
 package server
 
 import (
+	"slices"
+	"space-adventure/server/internal/mesh"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
 
-	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
-	"space-adventure/server/internal/terrain"
 )
 
 // The station in space (docs/SERVER-MESH.md "The station"): land, step out,
@@ -92,7 +92,7 @@ func TestHavenStation(t *testing.T) {
 			if d := c.entity.State.Pos.Sub(at).Len(); d > 1.5 {
 				t.Errorf("came back %.1f m from where it stood", d)
 			}
-			ship := r.space.shipOf(pilotToken)
+			ship := r.space.vehicles["ship-Kade"].ent
 			if ship == nil || r.space.terrain.At(ship.Pos).Deck == nil || ship.Flags&protocol.FlagGrounded == 0 {
 				t.Errorf("no way home: %+v", ship)
 			}
@@ -101,13 +101,13 @@ func TestHavenStation(t *testing.T) {
 		return g
 	}
 
-	// The ship is swept away with its owner, and is there again.
-	r.space.streamStay, r.space.mesh.stay = 100*time.Millisecond, 100*time.Millisecond
+	// The ship stands there meanwhile.
+	r.space.streamStay = 100 * time.Millisecond
 	at := quit(f)
-	eventually(t, "the deck is empty", func() bool {
+	eventually(t, "nobody is on the deck", func() bool {
 		r.space.mu.Lock()
 		defer r.space.mu.Unlock()
-		return len(r.space.clients) == 0 && len(r.space.world.Ents) == 0
+		return len(r.space.clients) == 0 && r.space.vehicles["ship-Kade"].ent != nil
 	})
 	f = back(at)
 
@@ -125,28 +125,76 @@ func TestHavenStation(t *testing.T) {
 	}
 }
 
-// Somebody without a pad to come back to joins in a ship, not on foot.
-func TestHavenStationFull(t *testing.T) {
+// C267: nobody at the station is ever without a way home.
+func TestStationLoaner(t *testing.T) {
 	s, err := NewSpace()
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.mesh = &meshState{place: mesh.Place{ID: "space"}, here: s.reg.PlaceByID("space")}
+	now := time.Now()
+	loaners := func() (out []*vehicle) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.keepLoaner(now)
+		for _, v := range s.byMade() {
+			if v.public {
+				out = append(out, v)
+			}
+		}
+		return out
+	}
+	first := loaners()
+	if len(first) != 1 || !s.onPad(first[0]) || s.holdOf(first[0].ent) != nil {
+		t.Fatalf("%d loaners", len(first))
+	}
+
+	// Somebody with nothing stands on the deck, and may take it. It stays
+	// nobody's.
+	c := &client{id: 7, char: "kade", entity: &entity{ID: 7, Name: "Kade"}}
+	s.mu.Lock()
+	s.standInSpace(c, nil)
+	if c.seat != 0 || s.terrain.At(c.entity.State.Pos).Deck == nil {
+		t.Fatalf("seat %d at %v", c.seat, c.entity.State.Pos)
+	}
+	if ok, theirs := s.controls(c, first[0], false); !ok || theirs {
+		t.Fatalf("the loaner: %v %v", ok, theirs)
+	}
+	first[0].bank().Seats[1] = c.id
+	first[0].ent.Pos = [3]float64(s.openSpace())
+	first[0].ent.Flags = protocol.FlagSpace
+	s.mu.Unlock()
+
+	// Another one stands there a minute later, not at once.
+	if now = now.Add(loanerStay - time.Second); len(loaners()) != 1 {
+		t.Fatal("too early")
+	}
+	now = now.Add(time.Second)
+	two := slices.DeleteFunc(loaners(), func(v *vehicle) bool { return v == first[0] })
+	if len(two) != 1 || !s.onPad(two[0]) {
+		t.Fatalf("%d more loaners after a minute", len(two))
+	}
+	// Left empty out there, the first is gone a minute later.
+	s.mu.Lock()
+	first[0].bank().Seats[1], first[0].empty = 0, time.Now().Add(-loanerStay)
+	s.sweepVehicles(uint32(sim.TickHz))
+	s.mu.Unlock()
+	if got := loaners(); len(got) != 1 || got[0] != two[0] {
+		t.Fatalf("%d loaners at the end", len(got))
+	}
+
+	// The other pads are for whoever has ships; the last one is not taken twice.
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	n := 0
-	for s.parkShip(string(rune('a'+n)), "") {
+	for {
+		v := owned(s, sim.ShipID, "kade", "Kade")
+		if s.park(v, nil); v.ent == nil {
+			break
+		}
 		n++
 	}
-	if n != len(s.station.Pads) {
+	if n != len(s.station.Pads)-1 {
 		t.Errorf("%d ships on %d pads", n, len(s.station.Pads))
-	}
-	c := &client{entity: &entity{ID: 1, Name: "Kade"}}
-	c.taken = &mesh.Taken{Safe: &mesh.SafePlace{Place: "space", Pos: s.station.Pos, Foot: true}}
-	c.ident = &identity{token: "kade"}
-	if s.standInStation(c) {
-		t.Error("left on foot without a ship")
-	}
-	s.boardInSpace(c)
-	if c.seat != 1 || s.terrain.At(terrain.Vec(c.shipPos)).Deck != nil {
-		t.Errorf("seat %d at %v", c.seat, c.shipPos)
 	}
 }

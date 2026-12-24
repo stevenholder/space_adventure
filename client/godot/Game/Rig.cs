@@ -182,7 +182,7 @@ namespace SpaceAdventure.Game
                     if (v.Type == EntityType.Vehicle && !before.Contains(v.Id) && v.Root != null && v.Root.GlobalPosition.DistanceTo(at) <= 8f) rover = v;
                 if (rover == null) await Wait(0.5);
             }
-            GD.Print($"ui: dock rover: bag holds {_character.Count("vehicle.rover")} vehicle.rover, " +
+            GD.Print($"ui: dock rover: " +
                 (rover == null ? "no new vehicle within 8 m" : $"vehicle {rover.Id} at {rover.Root.GlobalPosition.DistanceTo(at):F1} m from the dock") +
                 $", status \"{_benchView.Status}\"");
             if (_benchView.Open) _benchView.Show(false);

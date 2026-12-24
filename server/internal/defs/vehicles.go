@@ -15,6 +15,9 @@ const (
 // MaxSeats is the most seats a vehicle may have; it sizes the seat array.
 const MaxSeats = 3
 
+// MaxVehicles is how many somebody may own and still make another.
+const MaxVehicles = 5
+
 // Vehicle is one row of server/data/vehicles.json. Positions are in the
 // vehicle's own frame: +Y up, +Z ahead.
 type Vehicle struct {
@@ -57,9 +60,8 @@ type HullSphere struct {
 }
 
 // loadVehicles reads vehicles.json into reg, after the items and entity defs.
-// While a vehicle is still owned through an item (#333 to #335), the item's
-// hold is the row's; the entity defs "vehicle" and "ship" are what a client
-// from before this list draws, the first row that moves that way.
+// The entity defs "vehicle" and "ship" are what a client from before this list
+// draws, the first row that moves that way.
 func loadVehicles(fsys fs.FS, reg *Registry) error {
 	raw, err := fs.ReadFile(fsys, "vehicles.json")
 	if err != nil {
@@ -81,12 +83,8 @@ func loadVehicles(fsys fs.FS, reg *Registry) error {
 			return fmt.Errorf("defs: vehicle %q is there twice", v.ID)
 		}
 		reg.Vehicles[v.ID] = v
-		if it, ok := reg.Items[v.ID]; ok {
-			if it.Kind != "vehicle" || it.Asset != v.Asset {
-				return fmt.Errorf("defs: vehicle %q: its item is a %s drawn as %q", v.ID, it.Kind, it.Asset)
-			}
-			it.Cargo = v.Cargo
-			reg.Items[v.ID] = it
+		if _, ok := reg.Items[v.ID]; ok {
+			return fmt.Errorf("defs: vehicle %q is an item too", v.ID)
 		}
 		typ := "vehicle"
 		if v.Moves == MovesAir {
@@ -94,11 +92,6 @@ func loadVehicles(fsys fs.FS, reg *Registry) error {
 		}
 		if _, ok := reg.Entities[typ]; !ok {
 			reg.Entities[typ] = v.EntityDef(typ)
-		}
-	}
-	for id, it := range reg.Items {
-		if it.Kind == "vehicle" && reg.Vehicles[id] == nil {
-			return fmt.Errorf("defs: item %q: no such vehicle", id)
 		}
 	}
 	reg.VehicleList = f.Vehicles

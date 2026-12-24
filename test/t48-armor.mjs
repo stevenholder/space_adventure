@@ -329,9 +329,10 @@ try {
   check('defs: armor carries class, per-type resist and a weight class',
     helm?.armor?.class === 4 && helm.armor.resist?.kinetic === 0.45 && helm.armor.weight_class === 'heavy' && suit?.armor?.class === 5 &&
     items['armor.suit.scout']?.armor?.weight_class === 'light', J({ helm: helm?.armor, suit: suit?.armor }))
+  const ship = A.defs.vehicles?.find((v) => v.id === 'ship.v1')
   const weightless = Object.entries(items).filter(([, it]) => !(it.weight > 0)).map(([id]) => id)
-  check('defs: every item has a weight; the ship a cargo hold', weightless.length === 0 && items['ship.v1']?.cargo === 1500,
-    weightless.length ? `weightless: ${weightless.join(',')}` : `ship cargo ${items['ship.v1']?.cargo} kg`)
+  check('defs: every item has a weight; the ship a cargo hold', weightless.length === 0 && ship?.cargo === 1500,
+    weightless.length ? `weightless: ${weightless.join(',')}` : `ship cargo ${ship?.cargo} kg`)
 
   // ---- 2 the join's gear event
   let g = await wait(() => lastGear(A), 4000)

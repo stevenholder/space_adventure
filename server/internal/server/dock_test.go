@@ -319,27 +319,29 @@ func placeDock(s *Server, pos, f sim.Vec, owner, name string) uint32 {
 	return e.ID
 }
 
-// ownedRovers are the rovers owner holds in the world.
-func ownedRovers(s *Server, owner string) []*sim.Ent {
+// roversOf are the rovers of character owner in the world.
+func roversOf(s *Server, owner string) []*sim.Ent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []*sim.Ent
-	for _, e := range s.world.Ents {
-		if v, ok := e.Data.(*sim.VehicleState); ok && v.Owner == owner {
-			out = append(out, e)
+	for _, v := range s.vehicles {
+		if v.ent != nil && v.Def == "vehicle.rover" && v.Owner == owner {
+			out = append(out, v.ent)
 		}
 	}
 	return out
 }
 
+// The vehicle stands in front of the dock it was made at, whoever's that is,
+// and is its maker's (docs/VEHICLES.md "Getting one").
 func TestDockCraftsRover(t *testing.T) {
 	st := openTestStore(t)
-	kade, _, _ := structureRows(t, st)
+	kade, ana, _ := structureRows(t, st)
 	s, url := newStrictWorld(t, st, false)
 	a, c := joinToken(t, s, url, kade)
 	pos, f := siteSpot(t, s)
 	target := placeTarget(s, pos, f)
-	dock := placeDock(s, pos, f, kade, "Kade")
+	dock := placeDock(s, pos, f, ana, "Ana")
 	standAt(s, c, pos, f, aimLook(pos, target))
 	c.ident.Mutate(func(p *store.Player) {
 		if p.Skills.XP == nil {
@@ -349,30 +351,24 @@ func TestDockCraftsRover(t *testing.T) {
 	})
 	// Phase 33: a rover is three components.
 	give(c, store.Stack{Item: "comp.chassis", Qty: 2}, store.Stack{Item: "comp.wheels", Qty: 2},
-		store.Stack{Item: "comp.engine", Qty: 2}) // two units: the second finds no room
+		store.Stack{Item: "comp.engine", Qty: 2}) // for two
 	craft := fmt.Sprintf(`{"npc":%d,"recipe":"recipe.vehicle.rover","qty":1}`, dock)
 
 	// The world rover is nobody's.
-	if n := len(ownedRovers(s, "")); n != 1 {
+	if n := len(roversOf(s, "")); n != 1 {
 		t.Fatalf("%d unowned rovers, want the world's one", n)
 	}
 	a.cmdOK(t, 1, protocol.OpCraft, craft)
 	s.mu.Lock()
 	c.craft.ticks = 1 // the 30 s channel is the craft tests' business
 	s.mu.Unlock()
-	if e := nextCraftEnd(t, a); e.Reason != "done" || e.Item != "vehicle.rover" {
+	if e := nextCraftEnd(t, a); e.Reason != "done" || e.Item != "vehicle.rover" || e.Qty != 1 {
 		t.Fatalf("craft at the dock: %+v", e)
 	}
-	if count(c, "vehicle.rover") != 1 {
-		t.Fatal("no rover in the bag")
+	if n := count(c, "comp.engine"); n != 1 {
+		t.Fatalf("%d engines left", n)
 	}
-	var rovers []*sim.Ent
-	for deadline := time.Now().Add(2 * time.Second); len(rovers) == 0; time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("no owned rover spawned")
-		}
-		rovers = ownedRovers(s, kade)
-	}
+	rovers := roversOf(s, c.char)
 	if len(rovers) != 1 {
 		t.Fatalf("%d owned rovers", len(rovers))
 	}
@@ -394,43 +390,30 @@ func TestDockCraftsRover(t *testing.T) {
 		t.Fatalf("rover forward %v, want along the dock's %v", rf, fwd)
 	}
 
-	// One per owner: the second unit has no room in the bag.
-	if r := refusal(t, a.cmd(t, 2, protocol.OpCraft, craft)); r != "no_space" {
-		t.Fatalf("second rover: %s", r)
-	}
-	// A sync is idempotent; one gone from the world comes back on the next
-	// (the join hook).
-	s.syncOwnedVehicles(c)
-	s.syncOwnedVehicles(c)
-	if n := len(ownedRovers(s, kade)); n != 1 {
-		t.Fatalf("%d rovers after two syncs", n)
-	}
-	s.mu.Lock()
-	s.world.Remove(r.ID)
-	s.mu.Unlock()
-	s.syncOwnedVehicles(c)
-	if n := len(ownedRovers(s, kade)); n != 1 {
-		t.Fatalf("%d rovers after a resync", n)
-	}
-	if !hasVehicleItem(c.ident.Snapshot(), "vehicle.rover") {
-		t.Fatal("hasVehicleItem misses the rover")
-	}
-}
-
-// With no dock an owned rover parks beside the world rover, not on it.
-func TestOwnedRoverWithoutDock(t *testing.T) {
-	s, _ := newTestServer(t)
-	s.ensureVehicle("someone", "vehicle.rover")
-	s.ensureVehicle("other", "vehicle.rover")
-	world := ownedRovers(s, "")
-	mine, theirs := ownedRovers(s, "someone"), ownedRovers(s, "other")
-	if len(world) != 1 || len(mine) != 1 || len(theirs) != 1 {
-		t.Fatalf("rovers: world %d, someone %d, other %d", len(world), len(mine), len(theirs))
-	}
-	for _, p := range [][2]*sim.Ent{{world[0], mine[0]}, {world[0], theirs[0]}, {mine[0], theirs[0]}} {
-		if d := sim.Vec(p[0].Pos).Sub(sim.Vec(p[1].Pos)).Len(); d < 6 {
-			t.Fatalf("two rovers %.1f m apart", d)
+	// It and what it cost are saved together.
+	eventually(t, "the rover's row", func() bool {
+		row := rowsOf(t, st)
+		if len(row) == 0 {
+			return false
 		}
+		if len(row) != 1 || row[0].Owner != c.char || row[0].State != store.VehicleWorld || !row[0].Locked {
+			t.Fatalf("rows %+v", row)
+		}
+		p, err := st.GetPlayer(t.Context(), kade)
+		return err == nil && sim.CountItem(p, "comp.engine") == 1
+	})
+
+	// Five are enough; a stolen one is not refused (stealing asks nobody).
+	s.mu.Lock()
+	for range defs.MaxVehicles - 1 {
+		s.park(owned(s, "vehicle.rover", c.char, "Kade"), nil)
+	}
+	s.mu.Unlock()
+	if r := refusal(t, a.cmd(t, 2, protocol.OpCraft, craft)); r != "too_many" {
+		t.Fatalf("the sixth: %s", r)
+	}
+	if n := count(c, "comp.engine"); n != 1 {
+		t.Fatalf("the refused one cost an engine: %d left", n)
 	}
 }
 

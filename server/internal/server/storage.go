@@ -9,14 +9,15 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log"
 	"strings"
 
 	"space-adventure/server/internal/store"
 )
 
-// persistKeys writes every changed storage row, together: a hold by its cargo
-// key, a bank by its bank key, anything else as a structure. s.mu NOT held.
+// persistKeys writes every changed storage row, together: a hold by its
+// vehicle's id, a bank by its bank key, anything else as a structure. s.mu NOT held.
 func (s *Server) persistKeys(keys []string) {
 	s.structWriteMu.Lock()
 	defer s.structWriteMu.Unlock()
@@ -42,8 +43,8 @@ func (s *Server) writeMoveLocked(row *rowCopy, keys ...string) error {
 	if s.mesh != nil {
 		return s.meshWrite(row, keys, nil)
 	}
-	var put []store.Structure
-	var del []string
+	var m store.Move
+	var vw vehicleWrite
 	seen := map[string]bool{"": true}
 	s.mu.Lock()
 	for _, key := range keys {
@@ -51,26 +52,48 @@ func (s *Server) writeMoveLocked(row *rowCopy, keys ...string) error {
 			continue // issue #163: that row holds the debt until settlePickUp pays it
 		}
 		seen[key] = true
-		if h, ok := s.holdOrBankLocked(key); ok {
+		if v := s.vehicles[key]; v != nil {
+			vw.add(s, v)
+		} else if h, ok := s.bankLocked(key); ok {
 			if h != nil {
-				put = append(put, store.Structure{ID: h.Key, Owner: h.Owner, Item: h.Item,
+				m.Put = append(m.Put, store.Structure{ID: h.Key, Owner: h.Owner, Item: h.Item,
 					Stacks: append([]store.Stack{}, h.Stacks...), Planet: s.reg.Planet.ID})
 			}
 		} else if st, live := s.structureRowLocked(key); live {
-			put = append(put, st)
+			m.Put = append(m.Put, st)
 		} else {
-			del = append(del, key)
+			m.Del = append(m.Del, key)
 		}
 	}
 	s.mu.Unlock()
 	bag, done := row.begin()
 	defer done()
-	if len(put) == 0 && len(del) == 0 && bag == nil {
+	m.Bag, m.Make, m.Vehicles, m.Drop, m.Notes = bag, vw.mk, vw.put, vw.drop, vw.notes
+	if len(m.Put) == 0 && len(m.Del) == 0 && bag == nil && len(vw.of) == 0 {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	if err := s.store.SaveMove(ctx, put, del, bag); err != nil {
+	err := s.store.Save(ctx, m)
+	for range 2 {
+		if !errors.Is(err, store.ErrVehicleStale) {
+			break
+		}
+		// Its owner was deleted, which counts as a write of the row.
+		vw.done(s, err)
+		vw = vehicleWrite{}
+		s.mu.Lock()
+		for _, key := range keys {
+			if v := s.vehicles[key]; v != nil {
+				vw.add(s, v)
+			}
+		}
+		s.mu.Unlock()
+		m.Make, m.Vehicles, m.Drop, m.Notes = vw.mk, vw.put, vw.drop, vw.notes
+		err = s.store.Save(ctx, m)
+	}
+	vw.done(s, err)
+	if err != nil {
 		shown := make([]string, len(keys))
 		for i, key := range keys {
 			shown[i] = store.LogKey(key)
@@ -103,13 +126,15 @@ func (r *rowCopy) wrote() {
 	}
 }
 
-// holdOrBankLocked is key's hold or bank; false when key is neither. Under s.mu.
-func (s *Server) holdOrBankLocked(key string) (*cargoHold, bool) {
-	switch {
-	case strings.HasPrefix(key, "cargo:"):
-		return s.cargo[key], true
-	case strings.HasPrefix(key, "bank:"):
-		return s.banks[key], true
-	}
-	return nil, false
+// bankBox is what a character keeps at the terminals. Under s.mu.
+type bankBox struct {
+	Key    string // the store row id
+	Owner  string
+	Item   string
+	Stacks []store.Stack
+}
+
+// bankLocked is key's bank; false when key is none. Under s.mu.
+func (s *Server) bankLocked(key string) (*bankBox, bool) {
+	return s.banks[key], strings.HasPrefix(key, "bank:")
 }

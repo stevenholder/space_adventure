@@ -137,6 +137,11 @@ func (s *Store) Save(ctx context.Context, m Move) error {
 			return err
 		}
 	}
+	for i := range m.Notes {
+		if err := PutNote(ctx, tx, &m.Notes[i]); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: saving a move: %w", err)
 	}

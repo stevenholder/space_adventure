@@ -16,6 +16,7 @@ import (
 func ApplyStartOverride(reg *Registry, spec string) error {
 	var credits int64
 	var items []StartItem
+	var vehicles []string
 	for _, pair := range strings.Split(spec, ",") {
 		pair = strings.TrimSpace(pair)
 		if pair == "" {
@@ -39,6 +40,15 @@ func ApplyStartOverride(reg *Registry, spec string) error {
 			}
 			k, grade = id, gn
 		}
+		if reg.Vehicles[k] != nil && grade == 0 { // towed, so it stands at the port when they join
+			if n < 1 || n > MaxVehicles {
+				return fmt.Errorf("start override: %s=%d, not 1 to %d", k, n, MaxVehicles)
+			}
+			for range n {
+				vehicles = append(vehicles, k)
+			}
+			continue
+		}
 		it, known := reg.Items[k]
 		if !known {
 			return fmt.Errorf("start override: item %q unknown", k)
@@ -55,6 +65,6 @@ func ApplyStartOverride(reg *Registry, spec string) error {
 		}
 		items = append(items, StartItem{Item: k, Qty: int(n), Grade: grade})
 	}
-	reg.StartCredits, reg.StartItems = credits, items
+	reg.StartCredits, reg.StartItems, reg.StartVehicles = credits, items, vehicles
 	return nil
 }

@@ -356,8 +356,11 @@ type Recipe struct {
 
 // ItemQty is an item id and a count.
 type ItemQty struct {
-	Item string `json:"item"`
+	Item string `json:"item,omitempty"`
 	Qty  int    `json:"qty"`
+	// Vehicle, instead of Item, is what a dock's recipe makes: a row of
+	// vehicles.json (docs/VEHICLES.md "Getting one").
+	Vehicle string `json:"vehicle,omitempty"`
 	// Skin (Phase 29) is the look a unique output or stock row comes in;
 	// "" is the item's own.
 	Skin string `json:"skin,omitempty"`
@@ -740,7 +743,9 @@ type lootFile struct {
 type Registry struct {
 	StartCredits int64
 	StartItems   []StartItem
-	InvSlots     int
+	// StartVehicles is what SA_START gives a new character, one id a vehicle.
+	StartVehicles []string
+	InvSlots      int
 	// EquipSlots is the ordered slot set the character panel draws and
 	// Equip validates against (items.json equip_slots, Phase 11.7).
 	EquipSlots []string
@@ -1234,7 +1239,14 @@ func auditArtisan(reg *Registry) error {
 		if r.Seconds <= 0 {
 			return fmt.Errorf("defs: recipe %s: seconds must be positive", r.ID)
 		}
-		for _, in := range append([]ItemQty{r.Output}, r.Inputs...) {
+		of := append([]ItemQty{r.Output}, r.Inputs...)
+		if id := r.Output.Vehicle; id != "" {
+			if reg.Vehicles[id] == nil || r.Output.Item != "" || r.Output.Qty != 1 || r.Station != "dock" {
+				return fmt.Errorf("defs: recipe %s: makes one vehicle of vehicles.json, at a dock", r.ID)
+			}
+			of = r.Inputs
+		}
+		for _, in := range of {
 			if _, ok := reg.Items[in.Item]; !ok {
 				return fmt.Errorf("defs: recipe %s: item %q unknown", r.ID, in.Item)
 			}
@@ -1533,7 +1545,7 @@ func deriveBasicRepairs(reg *Registry) {
 func deriveRepairs(reg *Registry) {
 	byOut := map[string]Recipe{}
 	for _, r := range reg.recipeList {
-		if r.Output.Skin == "" {
+		if r.Output.Skin == "" && r.Output.Item != "" {
 			byOut[r.Output.Item] = r
 		}
 	}

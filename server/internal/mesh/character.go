@@ -38,12 +38,7 @@ type Taken struct {
 }
 
 // SafePlace is where a character comes back.
-type SafePlace struct {
-	Place string     `json:"place"`
-	Pos   [3]float64 `json:"pos"`
-	Quat  [4]float64 `json:"quat"`
-	Foot  bool       `json:"foot,omitempty"` // Pos is the body's own, not its ship's
-}
+type SafePlace = store.SafePlace
 
 // Grant is something owed to a character by a host that does not own it.
 type Grant struct {
@@ -262,6 +257,10 @@ type Save struct {
 	Put        []store.Structure // buildings; Planet is ignored, they stand in Place
 	Delete     []string          // buildings
 	Grants     []Grant           // for characters of any host
+	// Vehicles of the place: made, changed and gone (store.Move). Their Planet
+	// is ignored too. ErrVehicleStale: one of them was written since.
+	Make, Vehicles, Drop []store.Vehicle
+	Notes                []store.Note // for whoever owned one
 }
 
 // Save writes s if h still may. After any error nothing was written, unless
@@ -310,6 +309,14 @@ func (h *Host) Save(ctx context.Context, s Save) error {
 				return err
 			}
 		}
+		if err := t.putVehicles(&s); err != nil { // after every structure
+			return err
+		}
+		for i := range s.Notes {
+			if err := store.PutNote(t.ctx, t.Tx, &s.Notes[i]); err != nil {
+				return err
+			}
+		}
 		for _, g := range s.Grants {
 			// Repeating a grant is harmless, even after it was collected; one
 			// for a deleted character is dropped.
@@ -330,6 +337,38 @@ func (h *Host) Save(ctx context.Context, s Save) error {
 	for _, c := range chars {
 		if c.Release {
 			h.Forget(c.Character)
+		}
+	}
+	return nil
+}
+
+// putVehicles writes s's vehicles by id. The first write of one that came by a
+// crossing ends that.
+func (t *tx) putVehicles(s *Save) error {
+	type write struct {
+		v  store.Vehicle
+		do func(*store.Vehicle) error
+	}
+	var ws []write
+	add := func(vs []store.Vehicle, do func(*store.Vehicle) error) {
+		for _, v := range vs {
+			v.Planet, v.Instance = s.Place.ID, s.Place.Instance
+			ws = append(ws, write{v, do})
+		}
+	}
+	add(s.Make, func(v *store.Vehicle) error { return store.MakeVehicle(t.ctx, t.Tx, v) })
+	add(s.Vehicles, func(v *store.Vehicle) error {
+		if err := store.PutVehicle(t.ctx, t.Tx, v); err != nil {
+			return err
+		}
+		_, err := t.exec(`UPDATE vehicle SET arrival_id = NULL WHERE id = $1 AND arrival_id IS NOT NULL`, v.ID)
+		return err
+	})
+	add(s.Drop, func(v *store.Vehicle) error { return store.DropVehicle(t.ctx, t.Tx, v) })
+	slices.SortStableFunc(ws, func(a, b write) int { return strings.Compare(a.v.ID, b.v.ID) })
+	for i := range ws {
+		if err := ws[i].do(&ws[i].v); err != nil {
+			return err
 		}
 	}
 	return nil

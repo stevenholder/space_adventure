@@ -15,7 +15,7 @@ func newShip(t *terrain.Field) *Ent {
 		Kind: EntityKind(protocol.EntityTypeShip),
 		Pos:  [3]float64(pos),
 		Quat: [4]float64(quat),
-		Data: NewShipState(testVehicles[ShipItemID], ""),
+		Data: NewShipState(testVehicles[ShipID]),
 	}
 }
 
@@ -175,7 +175,7 @@ func TestSpawnShipPadAndSeparation(t *testing.T) {
 func TestShipTolerantStep(t *testing.T) {
 	e := &Ent{Kind: EntityKind(protocol.EntityTypeShip), Pos: [3]float64{0, 150, 0}}
 	StepShip(e, DT, StepCtx{})
-	e.Data = NewShipState(testVehicles[ShipItemID], "")
+	e.Data = NewShipState(testVehicles[ShipID])
 	StepShip(e, DT, StepCtx{})
 	if e.Pos != [3]float64{0, 150, 0} {
 		t.Fatal("ship moved with no terrain in ctx")

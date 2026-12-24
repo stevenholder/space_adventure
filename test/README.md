@@ -30,7 +30,7 @@ them.
 
 ## What's here
 
-- `tNN-*.mjs` harnesses, `t2`–`t57` (t30–t33 and t39 were never written). Each runs
+- `tNN-*.mjs` harnesses, `t2`–`t58` (t30–t33 and t39 were never written). Each runs
   alone as `node test/tNN-*.mjs` against a server (see the table below for
   what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
   them all on fresh servers. The per-criterion map lives in
@@ -142,6 +142,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t54 client crossing | as t53, and `GODOT` = the editor (left out without it), the client built | flies the real client headless, and docks it at the station; `SHOTS=<dir>` needs a display; `PART=a`, `b`, `c`: the flight, the sign-in in space, the station | 6 min |
 | t56 crew | as t53; with `GODOT` the passenger is the real client | a crew of two flies out and back, together and in one party, while a third member watches from Haven | 1.5 min |
 | t57 same pad | as t53 | four pilots land on one pad of the station at once; no ship inside another, everyone gets out or flies off | 2 min |
+| t58 theft | bare, once with `ship.v1` and once with `vehicle.rover`; `t58-haven` as t53 | a vehicle left behind stays; taking the controls in contested space makes it the thief's and the owner is told; safe ground refuses it | 30 s |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
@@ -160,6 +161,9 @@ character is created:
   — t15 wants `credits=1000` instead (its fresh-token check); the DMR is
   t46's, the cutlass and frags t40's;
 - t43 wants NO `SA_START` at all (the road from nothing);
+- On kind, what guests of a run leave standing stays there now: vehicles outlive
+  the server. When the pads fill up, scale the server to 0 and delete the rows of
+  your runs from `vehicle`.
 - t44, t45, t47, t48, t49, t50 start their own servers with their own seeds
   (t50: `T50_PORT` pins n..n+3, `T50_DATABASE_URL` runs it on Postgres).
 

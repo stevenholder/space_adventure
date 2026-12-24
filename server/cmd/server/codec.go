@@ -70,7 +70,7 @@ func codecEmit(path string) error {
 	// Phase 4: asymmetric values again — id and seat that cannot swap
 	// silently, a result code that is not zero.
 	put("seat_result", protocol.EncodeSeatResult(protocol.SeatResult{
-		EntityID: 0x0A0B0C0D, Seat: 2, Result: protocol.SeatOutOfRange,
+		EntityID: 0x0A0B0C0D, Seat: 2, Result: protocol.SeatLocked,
 	}))
 	// Phase 28: a hitscan hit with the trailing flags byte (headshot), and
 	// the 20-byte form every other hit source still sends (flags read as 0).

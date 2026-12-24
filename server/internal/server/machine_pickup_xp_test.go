@@ -500,7 +500,8 @@ func TestPickUpWaitsForSaveInFlight(t *testing.T) {
 	w := newStillWorld(t, st)
 	c := w.join(t, kade)
 	w.owe(t, kade, map[string]int64{kade: 7})
-	conn, err := st.DB.Conn(ctx) // SQLite's only one: every store call now queues
+	time.Sleep(100 * time.Millisecond) // the join has read what he missed
+	conn, err := st.DB.Conn(ctx)       // SQLite's only one: every store call now queues
 	if err != nil {
 		t.Fatal(err)
 	}
