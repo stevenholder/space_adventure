@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const WORLD = 'test/out/world-seed1337.json'
 const SCRIPT = 'test/t25-flight-script.jsonl'
+const SYSTEM = 'server/data/haven/system.json'
 const SEED = 1337
 const LIMIT = 1e-6
 const VMAX = 40, VMAX_BOOST = 80
@@ -45,7 +46,7 @@ const goOut = execFileSync(path.join(root, 'test/out/server-dump'),
 console.log('replaying the same script through the C# ship sim...')
 const csOut = execFileSync('dotnet',
   ['run', '--project', 'client/simdump', '--nologo', '--',
-    '--flight', SCRIPT, '--world', WORLD],
+    '--flight', SCRIPT, '--world', WORLD, '--system', SYSTEM],
   { cwd: root, maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'inherit'] })
 
 const parse = (buf) => buf.toString().split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
@@ -101,7 +102,7 @@ const fly = (n, thrust, pitch = 0) => Array(n).fill({ input: { thrust, roll: 0, 
 writeFileSync(deck, [{ state: { pos: [2, 4004, 60], vel: [0, 0, -16], quat: [0, Math.cos(0.6), Math.sin(0.6), 0] } },
   ...fly(30, 0), ...fly(120, 0), ...fly(12, 0, -1.5), ...fly(118, 1)].map((l) => JSON.stringify(l)).join('\n') + '\n')
 const gd = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', deck, '-seed', String(SEED)], { cwd: root, maxBuffer: 64 << 20 }))
-const cd = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', deck, '--world', WORLD],
+const cd = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', deck, '--world', WORLD, '--system', SYSTEM],
   { cwd: root, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
 rmSync(deck, { force: true })
 check(`the deck: both sims agree within ${LIMIT}`, gd.length === 280 && cd.length === 280 && gd.every((g, i) =>
@@ -110,6 +111,47 @@ const down = gd[149]
 check('the deck: it comes in on its nose, and stands upright', quatRotate(gd[0].quat, [0, 1, 0])[1] < 0.5 && quatRotate(down.quat, [0, 1, 0])[1] > 0.999)
 check('the deck: a ship lands and stays', down.grounded && !down.space && speed(down) < 0.001 && Math.abs(down.pos[1] - 4000) < 0.02, JSON.stringify(down.pos))
 check('the deck: and is in space again outside', gd[0].space && gd[279].space && !gd[279].grounded && gd[279].pos[1] > 4020, JSON.stringify(gd[279].pos))
+
+// The cruise drive (GDD "Cruise drive"), in Haven's open space: charge, cruise
+// and turn, out by key; a charge broken by reverse; out by reverse; into the
+// zone of a world and on through it; and at the edge of the chart.
+const script = path.join(tmpdir(), `sa-t25-cruise-${process.pid}.jsonl`)
+const sys = JSON.parse(readFileSync(path.join(root, SYSTEM), 'utf8')).places
+const tide = sys.find((p) => p.id === 'tidemark')
+const go1 = (n, cruise, o = {}) => Array(n).fill({ input: { thrust: 0, roll: 0, yaw_rate: 0, pitch_rate: 0, boost: false, cruise, ...o } })
+const from = (pos, vel, quat = [0, 0, 0, 1]) => ({ state: { pos, vel, quat } })
+const parts = {
+  leg: [from([3000, 3000, 3000], [30, 0, 30]), ...go1(180, true, { thrust: 1 }), ...go1(200, true, { yaw_rate: 1, pitch_rate: -0.5, roll: 0.5 }), ...go1(60, false, { boost: true })],
+  broken: [...go1(40, true), ...go1(1, true, { thrust: -1 }), ...go1(79, true), ...go1(41, true)],
+  reverse: [...go1(60, true, { thrust: -1 })],
+  zone: [from([tide.origin[0], tide.origin[1], tide.origin[2] - tide.enter - 1250 - 6000], [0, 0, 80]), ...go1(80, true), ...go1(900, true)],
+  edge: [from([0, 0, 399000], [0, 0, 80]), ...go1(400, true)],
+  back: [from([0, 0, 401000], [0, 0, 80], [0, 1, 0, 0]), ...go1(200, true)],
+}
+writeFileSync(script, Object.values(parts).flat().map((l) => JSON.stringify(l)).join('\n') + '\n')
+const gc = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', script, '-seed', String(SEED)], { cwd: root, maxBuffer: 64 << 20 }))
+const cc = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', script, '--world', WORLD, '--system', SYSTEM],
+  { cwd: root, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
+rmSync(script, { force: true })
+const seg = {}
+let at = 0
+for (const [k, v] of Object.entries(parts)) { const len = v.filter((l) => l.input).length; seg[k] = gc.slice(at, at + len); at += len }
+const worst = Math.max(...gc.map((g, i) => cc[i] ? Math.max(dist3(g.pos, cc[i].pos), dist3(g.vel, cc[i].vel), dist4(g.quat, cc[i].quat), dist3(g.omega, cc[i].omega)) : Infinity))
+check(`cruise: both sims agree within ${LIMIT}`, gc.length === at && cc.length === at && worst <= LIMIT && gc.every((g, i) =>
+  g.cruising === cc[i].cruising && g.charge === cc[i].charge && g.space === cc[i].space), `max ${worst.toExponential(3)} over ${at} ticks`)
+const turned = (a, b) => Math.acos(Math.min(1, quatRotate(a.quat, [0, 0, 1]).reduce((s, x, i) => s + x * quatRotate(b.quat, [0, 0, 1])[i], 0)))
+check('cruise: it starts on tick 80, not before', seg.leg[78].charge === 79 && !seg.leg[78].cruising && speed(seg.leg[78]) < 41 && seg.leg[79].cruising && seg.leg[79].charge === 0)
+check('cruise: then it is far faster, along its nose', speed(seg.leg[379]) > 500 && dist3(seg.leg[379].vel.map((x) => x / speed(seg.leg[379])), quatRotate(seg.leg[379].quat, [0, 0, 1])) < 1e-9, `${speed(seg.leg[379]).toFixed(0)} m/s`)
+check('cruise: it turns slowly', turned(seg.leg[200], seg.leg[220]) < 0.36 && turned(seg.leg[200], seg.leg[220]) > 0.3, `${turned(seg.leg[200], seg.leg[220]).toFixed(3)} rad in 1 s`)
+check('cruise: out by key, slow again in 2 s', !seg.leg[380].cruising && speed(seg.leg[420]) <= 80.001, `${speed(seg.leg[420]).toFixed(1)} m/s`)
+check('cruise: reverse breaks a charge, which begins again', seg.broken[39].charge === 40 && seg.broken[40].charge === 0 && !seg.broken[118].cruising && seg.broken[120].cruising)
+check('cruise: reverse ends it', !seg.reverse[0].cruising && speed(seg.reverse[45]) <= 40.001, `${speed(seg.reverse[45]).toFixed(1)} m/s`)
+const inside = (g) => dist3(g.pos, tide.origin) < tide.enter + 1250
+const first = seg.zone.findIndex(inside)
+check('cruise: it enters a zone below 81 m/s, and out of cruise', first > 0 && !seg.zone[first + 1].cruising && Math.max(...seg.zone.slice(first - 1).map(speed)) < 81 && Math.max(...seg.zone.map(speed)) > 400,
+  `${speed(seg.zone[first]).toFixed(2)} m/s`)
+check('cruise: it ends at the edge of the chart', !seg.edge.at(-1).cruising && speed(seg.edge.at(-1)) < 81 && seg.edge.some((g) => g.cruising))
+check('cruise: and works on the way back in', seg.back.at(-1).cruising && speed(seg.back.at(-1)) > 1500, `${speed(seg.back.at(-1)).toFixed(0)} m/s`)
 
 const fails = checks.filter(([, ok]) => !ok)
 console.log(fails.length ? `\nOVERALL: FAIL (${fails.map(([nm]) => nm).join(', ')})` : `\nOVERALL: PASS (${checks.length} checks)`)

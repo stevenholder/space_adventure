@@ -2,10 +2,10 @@
 // (test/t25-flight-conformance.mjs), the same shape as `server drive`.
 //
 // Script lines (JSONL): {"input": {"thrust", "roll", "yaw_rate",
-// "pitch_rate", "boost"}} — one per tick, from the mirrored start (spawn
+// "pitch_rate", "boost", "cruise"}} — one per tick, from the mirrored start (spawn
 // point, facing the spawn bearing, grounded). Output includes quat, ω,
 // grounded and the space flag: any carried state the two sims could
-// disagree on goes in the diff.
+// disagree on goes in the diff. The cruise zones are Haven's open space.
 
 package main
 
@@ -39,6 +39,7 @@ type flightScriptLine struct {
 		YawRate   float64 `json:"yaw_rate"`
 		PitchRate float64 `json:"pitch_rate"`
 		Boost     bool    `json:"boost"`
+		Cruise    bool    `json:"cruise"`
 		EffMult   float64 `json:"eff_mult"`
 	} `json:"input"`
 }
@@ -51,6 +52,8 @@ type flightDumpLine struct {
 	Omega    [3]float64 `json:"omega"`
 	Grounded bool       `json:"grounded"`
 	Space    bool       `json:"space"`
+	Cruising bool       `json:"cruising"`
+	Charge   int        `json:"charge"`
 }
 
 func runFlight(args []string) error {
@@ -73,6 +76,11 @@ func runFlight(args []string) error {
 	if err != nil {
 		return fmt.Errorf("flight: loading defs: %w", err)
 	}
+	haven, err := defs.LoadHaven()
+	if err != nil {
+		return fmt.Errorf("flight: loading Haven's system: %w", err)
+	}
+	zones := sim.CruiseZones(haven.System, haven.PlaceByID("space"))
 	field := defs.BuildTerrain(uint64(*seed), reg)
 	q, err := terrain.Decode(field.Encode())
 	if err != nil {
@@ -114,12 +122,12 @@ func runFlight(args []string) error {
 		}
 		st.Thrust, st.Roll = l.Input.Thrust, l.Input.Roll
 		st.YawRate, st.PitchRate = l.Input.YawRate, l.Input.PitchRate
-		st.Boost = l.Input.Boost
+		st.Boost, st.Cruise = l.Input.Boost, l.Input.Cruise
 		st.EffMult = l.Input.EffMult
-		sim.StepShip(e, sim.DT, sim.StepCtx{Terrain: field})
+		sim.StepShip(e, sim.DT, sim.StepCtx{Terrain: field, Zones: zones})
 		if err := enc.Encode(flightDumpLine{
 			Tick: tick, Pos: e.Pos, Vel: e.Vel, Quat: e.Quat,
-			Omega: [3]float64(st.Omega), Grounded: st.Grounded, Space: st.Space,
+			Omega: [3]float64(st.Omega), Grounded: st.Grounded, Space: st.Space, Cruising: st.Cruising, Charge: st.Charge,
 		}); err != nil {
 			return fmt.Errorf("flight: %w", err)
 		}

@@ -46,7 +46,12 @@ type ShipState struct {
 	// World.Step and zero whenever seat 1 is empty — the unpiloted ship
 	// coasts and stops on the same step, no special case.
 	Thrust, Roll, YawRate, PitchRate float64
-	Boost                            bool
+	Boost, Cruise                    bool
+
+	// Charge is the ticks the cruise drive has charged, Cruising whether it
+	// runs (GDD "Cruise drive"). Never both. The charge is not on the wire.
+	Charge   int
+	Cruising bool
 
 	// EffMult is the pilot's Piloting efficacy (Phase 11), 0 = 1.0 identity.
 	// Scales thrust response (handling); both sims apply it the same.

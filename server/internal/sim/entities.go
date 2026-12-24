@@ -65,6 +65,8 @@ type StepCtx struct {
 	// itself, as far as one at pos can touch them this tick. Vehicles push
 	// their hulls out of it (ResolveHull). Nil: none.
 	CollidersFor func(id uint32, pos Vec) []protocol.Collider
+	// Zones is where no ship cruises. Nil: nowhere can one.
+	Zones []CruiseZone
 	// Bodies are the live, on-foot players a projectile can strike (they
 	// are not World ents); HitBody applies such a hit (the server's
 	// damagePlayer). Nil: projectiles pass through where players would be.

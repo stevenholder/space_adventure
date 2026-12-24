@@ -100,6 +100,7 @@ namespace SpaceAdventure.Game
                     Vel = new Vec3(e.VelX, e.VelY, e.VelZ),
                     Health = e.Health,
                     Dead = e.Dead,
+                    // A resident's activity, or a ship's cruise drive: the same two bits.
                     Activity = (byte)(e.Flags & EntityFlags.ResidentMask),
                     ParentId = e.ParentId,
                     Seat = e.Seat,

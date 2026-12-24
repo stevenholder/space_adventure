@@ -125,7 +125,9 @@ func (s *Server) stepTravel() {
 			continue
 		}
 		t := s.mesh.trips[e.ID]
-		s.travel(e, v, t, to, gap, speed)
+		// A cruising ship is slow again before it is near a border: as far as a
+		// crossing goes it flies no faster than that.
+		s.travel(e, v, t, to, gap, min(speed, sim.FlightVmaxBoost))
 		if v.Held {
 			continue
 		}

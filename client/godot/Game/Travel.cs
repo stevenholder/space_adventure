@@ -155,6 +155,7 @@ public partial class Boot
     {
         _here = place;
         _ship.Walls = WallsOf(place, _character.Defs.Places);
+        _ship.Zones = PlaceDef.CruiseZones(_character.Defs.Places, place);
         GD.Print($"travel: in {place?.Id ?? "a world of its own"}");
     }
 
@@ -303,6 +304,8 @@ public partial class Boot
 
     private Vec3? _rigSpeed;  // the velocity to have; the nose then only rests along the course
 
+    private bool _rigCruise;  // the cruise drive's key is on
+
     private void RigPilot(ref FlightInput inp)
     {
         if (_rigCourse is not Vec3 course || !_ship.Ready) return;
@@ -319,6 +322,7 @@ public partial class Boot
         inp.PitchRate = Math.Clamp(-3 * Math.Atan2(d.Y, d.Z), -2, 2);
         inp.Thrust = d.Z > 0.95 && !hold ? 1 : 0;
         inp.Boost = _rigSpeed == null || _rigSpeed.Value.Length > FlightRules.Vmax;
+        inp.Cruise = _rigCruise;
     }
 
     private async System.Threading.Tasks.Task RigTravel(double outside)
@@ -343,6 +347,7 @@ public partial class Boot
                 // What the pilot sees: how far the drawn ship is from where its speed takes it.
                 Vec3 at = _ship.Smooth.Pos;
                 double off = (at - last).Length - FlightRules.VmaxBoost * took;
+                if (_ship.State.Vel.Length > CruiseRules.Fast) off = 0; // RigCruise measures that
                 if (seen && off > jump && at.Length > _terrain.Datum + 50) // sitting down is one, on the pad
                 {
                     jump = off;
@@ -390,6 +395,7 @@ public partial class Boot
         }
         else if (!await Until(() => Piloting && _ship.Ready, 10)) { Fail("not in our ship"); return; }
         Shot("2-arrived");
+        if (Arg("-rigCruise") is string target) { if (await RigCruise(target, Until, Shot)) { GD.Print("travel: PASS cruised"); GetTree().Quit(0); } else Fail("no cruise"); return; }
         if (Flag("-rigSteady")) { await RigSteady(Until, Shot); GetTree().Quit(0); return; }
         if (_station != null && Flag("-rigStation"))
         {
@@ -436,6 +442,7 @@ public partial class Boot
                 if (_seat == 0 || !_views.TryGet(_seatVehicle, out EntityView ship) || ship.Root == null) { seen = false; continue; }
                 Vec3 at = Frame.Where(ship.Root.GlobalPosition);
                 double off = (at - last).Length - FlightRules.VmaxBoost * took;
+                if (Flag("-rigCruise")) off = 0; // CockpitWatch instead
                 if (seen && off > jump && at.Length > 200)
                 {
                     jump = off;
@@ -461,6 +468,18 @@ public partial class Boot
         if (!await Until(() => _seat == 2, 5)) { End("no seat"); return; }
         GD.Print("travel: aboard");
         if (!await Until(() => _here?.Space == true, 90)) { End("not in space"); return; }
+        if (Flag("-rigCruise")) // to see the pilot cruise, and drop out of it
+        {
+            var watch = new CockpitWatch(this);
+            bool Cruising() => _views.TryGet(_seatVehicle, out EntityView s) && s.Cruising;
+            if (!await Until(() => { watch.Frame(); return Cruising(); }, 60)) { End("no cruise seen"); return; }
+            Vec3 from = Frame.Where(_camera.GlobalPosition);
+            if (!await Until(() => { watch.Frame(); return !Cruising(); }, 400)) { End("no end of it seen"); return; }
+            await Until(() => { watch.Frame(); return false; }, 3);
+            GD.Print($"travel: rode {(Frame.Where(_camera.GlobalPosition) - from).Length:F0} m in cruise, seat {_seat}, cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture)");
+            End(_seat == 2 ? null : "lost the seat");
+            return;
+        }
         await Until(() => false, 2);
         GD.Print($"travel: party {string.Join(", ", _partyState.Members.Select(m => $"{m.name} {PartyState.Where(m, _character.Defs.Places)}".Trim()))}");
         if (!await Until(() => _here?.Space == false, 90)) { End("not back"); return; }
@@ -549,6 +568,79 @@ public partial class Boot
     /// all: at rest and at 40 m/s, wherever we signed in (-rigSteady). And how far
     /// a thing that floats out there, and the scenery, move when the origin does.
     /// </summary>
+    /// <summary>How far the eye moves in the ship from one frame to the next, and the ship in the eye's picture, looking about included.</summary>
+    private sealed class CockpitWatch
+    {
+        private readonly Boot _boot;
+        private Vector3? _last, _lastEye;
+        public double Worst, Turned;
+        public int Frames;
+        public CockpitWatch(Boot boot) => _boot = boot;
+
+        public void Frame()
+        {
+            if (!_boot._views.TryGet(_boot._seatVehicle, out EntityView ship) || ship.Root == null) { _last = _lastEye = null; return; }
+            Vector3 seen = _boot._camera.GlobalTransform.AffineInverse() * ship.Root.GlobalPosition;
+            Vector3 eye = ship.Root.GlobalTransform.AffineInverse() * _boot._camera.GlobalPosition;
+            if (_last is Vector3 was && (seen - was).Length() is var turn && turn > Turned)
+            {
+                Turned = turn;
+                if (turn > .1) GD.Print($"travel: the view turns {turn:F2} m in frame {Frames}, eye basis {_boot._camera.GlobalBasis.Z}, hull {ship.Root.GlobalBasis.Z}, cruising {ship.Cruising}, {(Where: _boot._ship.State.Vel.Length, Seat: _boot._seat)}");
+            }
+            if (_lastEye is Vector3 at) Worst = Math.Max(Worst, (eye - at).Length());
+            _last = seen;
+            _lastEye = eye;
+            Frames++;
+        }
+    }
+
+    /// <summary>In cruise to the border of a place: out of it by key on the way, and at the place's zone.</summary>
+    private async System.Threading.Tasks.Task<bool> RigCruise(string id, Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
+    {
+        PlaceDef there = _character.Defs.Places.Find(p => p.Id == id);
+        Vec3 at = SolarSystem.At(there.Origin);
+        var watch = new CockpitWatch(this);
+        double top = 0, start = Clock.Now, jump = 0, slowSince = double.MaxValue;
+        Vec3 last = default;
+        ulong clock = 0;
+        bool seen = false, fastInside = false;
+        bool Fly()
+        {
+            _rigCourse = at - _ship.State.Pos;
+            watch.Frame();
+            double speed = _ship.State.Vel.Length, now = Clock.Now;
+            top = Math.Max(top, speed);
+            fastInside |= _rigCourse.Value.Length < there.Enter + CruiseRules.Clear && speed > CruiseRules.Fast;
+            slowSince = speed > CruiseRules.Fast ? double.MaxValue : Math.Min(slowSince, now);
+            // Slow for a second: a correction shows as before, as a step beyond its speed.
+            ulong ticks = Time.GetTicksUsec();
+            Vec3 drawn = _ship.Smooth.Pos;
+            if (seen && now - slowSince > 1) jump = Math.Max(jump, (drawn - last).Length - FlightRules.VmaxBoost * (ticks - clock) / 1e6);
+            clock = ticks;
+            last = drawn;
+            seen = true;
+            return false;
+        }
+        _rigCruise = true;
+        if (!await until(() => Fly() || _ship.State.Cruising, 60)) return false;
+        GD.Print($"travel: cruise after {Clock.Now - start:F1} s");
+        await until(Fly, 12);
+        shot("cruise-1");
+        double fast = _ship.State.Vel.Length;
+        _rigCruise = false;
+        await until(Fly, 2);
+        double slow = _ship.State.Vel.Length;
+        await until(Fly, 3);
+        _rigCruise = true;
+        if (!await until(() => Fly() || _ship.State.Cruising, 10)) return false;
+        if (!await until(() => Fly() || _rigCourse.Value.Length < there.Enter + CruiseRules.Clear - 300, 400)) return false;
+        GD.Print($"travel: cruised to {id} in {Clock.Now - start:F0} s, top {top:F0} m/s; by key from {fast:F0} to {slow:F1} m/s in 2 s; {(fastInside ? "fast" : "slow")} in the zone; " +
+            $"cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture); slow, jump {jump:F2} m");
+        shot("cruise-2");
+        _rigCruise = false;
+        return !_ship.State.Cruising;
+    }
+
     private async System.Threading.Tasks.Task RigSteady(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
     {
         var floats = new Node3D { Position = _camera.GlobalPosition };

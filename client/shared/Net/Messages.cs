@@ -78,6 +78,7 @@ namespace SpaceAdventure.Net
         public const ushort Jump = 0x0002;
         public const ushort Boost = 0x0004; // Phase 5
         public const ushort Aim = 0x0008; // Phase 28: aiming down sights (on foot)
+        public const ushort Cruise = 0x0010; // cruise drive (mode 1), a level
     }
 
     /// <summary>Entity row flag bits.</summary>
@@ -93,6 +94,9 @@ namespace SpaceAdventure.Net
         public const byte Firing = 0x08;
         public const byte Space = 0x10; // Phase 5: ship in the space regime
         public const byte Downed = 0x20; // Phase 31: down, bleeding out (health 0, Dead clear)
+        // On a ship the two high bits are the cruise drive, not a resident's activity.
+        public const byte Cruising = 0x40;
+        public const byte Charging = 0x80;
     }
 
     /// <summary>cmd opcodes.</summary>
@@ -328,6 +332,9 @@ namespace SpaceAdventure.Net
         public bool Firing => (Flags & EntityFlags.Firing) != 0;
         public bool Space => (Flags & EntityFlags.Space) != 0;
         public bool Downed => (Flags & EntityFlags.Downed) != 0;
+        /// <summary>Of a ship only.</summary>
+        public bool Cruising => (Flags & EntityFlags.Cruising) != 0;
+        public bool Charging => (Flags & EntityFlags.Charging) != 0;
 
         /// <summary>
         /// View pitch in radians, un-quantising PROTOCOL's i8. Visual only —

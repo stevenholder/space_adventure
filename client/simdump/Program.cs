@@ -41,7 +41,7 @@ internal static partial class Program
         if (Array.IndexOf(args, "--selftest") >= 0) return SelfTest();
         if (Array.IndexOf(args, "--fold") >= 0) return FoldCli(Arg(args, "--fold"), Array.IndexOf(args, "--items") >= 0 ? Arg(args, "--items") : null); // Phase 32, Program.Fold.cs
         if (Array.IndexOf(args, "--drive") >= 0) return DriveDump(Arg(args, "--drive"), Arg(args, "--world"));
-        if (Array.IndexOf(args, "--flight") >= 0) return FlightDump(Arg(args, "--flight"), Arg(args, "--world"));
+        if (Array.IndexOf(args, "--flight") >= 0) return FlightDump(Arg(args, "--flight"), Arg(args, "--world"), Arg(args, "--system"));
         if (Array.IndexOf(args, "--pilot") >= 0)
             return Pilot(Arg(args, "--pilot"), uint.Parse(Arg(args, "--ship")),
                          Arg(args, "--token"), Arg(args, "--evidence"));
@@ -63,7 +63,7 @@ internal static partial class Program
         Console.Error.WriteLine("usage: SimDump --selftest");
         Console.Error.WriteLine("       SimDump --dump <script.jsonl> --world <world.json>");
         Console.Error.WriteLine("       SimDump --drive <script> --world <world>  C30 drive dump");
-        Console.Error.WriteLine("       SimDump --flight <script> --world <world> C34 flight dump");
+        Console.Error.WriteLine("       SimDump --flight <script> --world <world> --system <system.json> C34 flight dump");
         Console.Error.WriteLine("       SimDump --pilot <ws> --ship <id> --token <t> --evidence <out>  C39");
         Console.Error.WriteLine("       SimDump --codec-decode <go.hex>   decode Go's S->C frames");
         Console.Error.WriteLine("       SimDump --codec-encode <out.hex>  write C->S frames for Go");
@@ -467,6 +467,7 @@ internal static partial class Program
         RockScatterChecks();
         TimelineChecks();
         SmoothingChecks();
+        CruisePredictionChecks();
         PropChecks();
         RoverPredictionChecks();
         BearingChecks();
@@ -780,6 +781,68 @@ internal static partial class Program
         Vec3 fwd = Quat.Rotate(r.Rot, new Vec3(0, 0, 1));
         Check("drawn rotation is blended between the last two ticks",
             Math.Abs(Math.Atan2(fwd.X, fwd.Z) - Math.PI / 4) < 1e-9, $"{fwd}");
+    }
+
+    // ---- the cruise drive under delay and jitter (GDD "Cruise drive", C276) --
+
+    private static void CruisePredictionChecks()
+    {
+        var zones = new[] { new CruiseZone(new Vec3(0, 0, 40000), 5000), new CruiseZone(new Vec3(0, 0, -3000), 1000) };
+        var terrain = TerrainField.FromWire(FlatCodes(65), 150, 150);
+        // Charge, cruise, turn, out by key, in again, and at a zone's edge.
+        FlightInput At(int k) => new FlightInput
+        {
+            Cruise = k < 260 || (k >= 330 && k < 900), Thrust = k < 40 ? 1 : 0,
+            YawRate = k is >= 150 and < 190 ? 0.2 : k is >= 190 and < 230 ? -0.2 : 0,
+        };
+        var truth = new ShipSimState { Quat = Quat.Identity, Pos = new Vec3(0, 0, 3000), Space = true };
+        var pilot = new ShipPredictor { Zones = zones };
+        pilot.Seed(terrain);
+        // 100 ms each way and up to 50 ms more: 2 or 3 ticks, never overtaking.
+        // A tick without an input repeats the last one, as the server does.
+        var rng = new Random(7);
+        var up = new Queue<(int due, ushort seq, FlightInput inp)>();
+        var down = new Queue<(int due, ShipSimState s, ushort ack)>();
+        var inbox = new Queue<(ushort seq, FlightInput inp)>();
+        int upAt = 0, downAt = 0, starts = 0, corrected = 0, slow = 0;
+        double worstSlow = 0, worstDrawn = 0, top = 0;
+        ushort ack = 0;
+        FlightInput last = default;
+        bool was = false;
+        pilot.Reconcile(truth.Pos, truth.Vel, truth.Quat, false, true, 0);
+        for (int k = 0; k < 1100; k++)
+        {
+            while (down.Count > 0 && down.Peek().due <= k)
+            {
+                var (_, s, a) = down.Dequeue();
+                Vec3 at = pilot.State.Pos;
+                // Off the wire: 32 bits, and no charge or omega.
+                Vec3 W(Vec3 v) => new Vec3((float)v.X, (float)v.Y, (float)v.Z);
+                var q = new Quat((float)s.Quat.X, (float)s.Quat.Y, (float)s.Quat.Z, (float)s.Quat.W);
+                if (!pilot.Reconcile(W(s.Pos), W(s.Vel), q, s.Grounded, s.Space, a, s.Cruising, s.Charge > 0)) continue;
+                double off = (pilot.State.Pos - at).Length;
+                if (off > 0.5) corrected++;
+                if (s.Vel.Length < CruiseRules.Fast && pilot.State.Vel.Length < CruiseRules.Fast) { slow++; worstSlow = Math.Max(worstSlow, off); }
+            }
+            FlightInput inp = At(k);
+            pilot.Apply((ushort)(k + 1), inp);
+            up.Enqueue((upAt = Math.Max(upAt, k + 2 + rng.Next(2)), (ushort)(k + 1), inp));
+            while (up.Count > 0 && up.Peek().due <= k) { var m = up.Dequeue(); inbox.Enqueue((m.seq, m.inp)); }
+            while (inbox.Count > 2) { ack = inbox.Dequeue().seq; } // the server's backlog
+            if (inbox.Count > 0) { var m = inbox.Dequeue(); ack = m.seq; last = m.inp; }
+            Flight.Apply(ref truth, last, terrain, Rules.DT, null, null, zones);
+            top = Math.Max(top, truth.Vel.Length);
+            if (truth.Cruising && !was) starts++;
+            was = truth.Cruising;
+            down.Enqueue((downAt = Math.Max(downAt, k + 2 + rng.Next(2)), truth, ack));
+            // The cockpit hangs on the drawn pose: that must stay with the state.
+            pilot.Smooth.Advance(1, Rules.DT);
+            worstDrawn = Math.Max(worstDrawn, (pilot.Smooth.Pos - pilot.State.Pos).Length);
+        }
+        Check("cruise under delay and jitter: it cruises twice, fast", starts == 2 && top > 1000, $"{starts} starts, {top:F0} m/s, {corrected} corrections over 0.5 m");
+        Check("the drawn ship stays with the predicted one", worstDrawn <= RenderSmoother.SnapDistance, $"{worstDrawn:F3} m");
+        Check("out of cruise corrections are those of any flight", slow > 200 && worstSlow < RenderSmoother.SnapDistance + 0.01, $"{worstSlow:F3} m over {slow}");
+        Check("and it ends where the server has it, outside the zone's edge or slow", (pilot.State.Pos - truth.Pos).Length < 80 * 0.3, $"{(pilot.State.Pos - truth.Pos).Length:F2} m, {truth.Vel.Length:F1} m/s");
     }
 
     private static void RockScatterChecks()
@@ -1987,7 +2050,7 @@ internal static partial class Program
                     predictor.Reconcile(rec.Auth,
                         new Vec3(row.VelX, row.VelY, row.VelZ),
                         new Quat(row.QuatX, row.QuatY, row.QuatZ, row.QuatW),
-                        row.Grounded, row.Space, snap.AckSeq);
+                        row.Grounded, row.Space, snap.AckSeq, row.Cruising, row.Charging);
                     rec.Post = predictor.State.Pos;
                     rec.Ahead = predictor.PendingCount;
                     snaps.Add(rec);
@@ -2053,8 +2116,10 @@ internal static partial class Program
     /// input script through Flight.Apply on the quantised wire field, from
     /// the same mirrored start `server flight` uses.
     /// </summary>
-    private static int FlightDump(string scriptPath, string worldPath)
+    private static int FlightDump(string scriptPath, string worldPath, string systemPath)
     {
+        var places = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(systemPath))["places"].ToObject<System.Collections.Generic.List<PlaceDef>>();
+        CruiseZone[] zones = PlaceDef.CruiseZones(places, places.Find(p => p.Space));
         using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
         var w = wdoc.RootElement;
         var codesEl = w.GetProperty("radii");
@@ -2100,9 +2165,10 @@ internal static partial class Program
                 YawRate = ie.GetProperty("yaw_rate").GetDouble(),
                 PitchRate = ie.GetProperty("pitch_rate").GetDouble(),
                 Boost = ie.GetProperty("boost").GetBoolean(),
+                Cruise = ie.TryGetProperty("cruise", out var fcr) && fcr.GetBoolean(),
                 EffMult = ie.TryGetProperty("eff_mult", out var fem) ? fem.GetDouble() : 0,
             };
-            Flight.Apply(ref s, inp, field, Rules.DT);
+            Flight.Apply(ref s, inp, field, Rules.DT, null, null, zones);
 
             outBuf.Append("{\"tick\":").Append(tick)
                   .Append(",\"pos\":[").Append(F(s.Pos.X)).Append(',').Append(F(s.Pos.Y)).Append(',').Append(F(s.Pos.Z))
@@ -2111,6 +2177,7 @@ internal static partial class Program
                   .Append("],\"omega\":[").Append(F(s.Omega.X)).Append(',').Append(F(s.Omega.Y)).Append(',').Append(F(s.Omega.Z))
                   .Append("],\"grounded\":").Append(s.Grounded ? "true" : "false")
                   .Append(",\"space\":").Append(s.Space ? "true" : "false")
+                  .Append(",\"cruising\":").Append(s.Cruising ? "true" : "false").Append(",\"charge\":").Append(s.Charge)
                   .Append("}\n");
             tick++;
         }

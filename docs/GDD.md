@@ -1201,7 +1201,7 @@ The transition changes NO state but the flag: position, velocity, attitude
 and ω all carry through untouched, which is C35's "no discontinuity" by
 construction rather than by tuning.
 
-### Cruise drive (#342, not built yet)
+### Cruise drive (#342; the rule is built, the key, screen, light and sound are not)
 
 For the long way between worlds. The trip shall take 2 to 5 minutes (owner,
 2026-12-24); everything else here is **defaults chosen, open to review**.
@@ -1243,16 +1243,19 @@ a distance too.
 2. *Charge:* if it may and is not cruising, the charge rises by one. At
    `cruise_charge` cruise is on. Until then thrust, boost and turning are
    unchanged.
-3. *Cruising:* yaw and pitch targets are clamped to `±cruise_turn`. Thrust and
+3. *Cruising:* yaw and pitch targets are clamped to `±cruise_turn`, from the
+   tick after cruise starts. Thrust and
    boost do nothing. With `v = max(0, vel · forward)` and
    `allowed = min(cruise_vmax, 80 + d / cruise_ease)`: above `allowed`, `v`
-   becomes `allowed`; below it,
+   becomes `allowed`, but loses no more in a tick than in 4 (near a zone that never
+   bites; it does when the nose turns outward at the edge); below it,
    `v += (allowed − v) · (1 − e^(−dt / cruise_up))`. Then `vel = forward · v`.
-4. *Out of cruise:* the usual step, except that a ship faster than 80 m/s is
-   not clamped at once: its limit this tick is
+4. *Out of cruise:* the usual step, except that a ship faster than 81 m/s (a
+   little over boost, so that no rounding of it counts) is not clamped at once: its limit this tick is
    `max(usual limit, ‖vel‖ · e^(−dt / cruise_drop))`.
-5. A cruising ship does not collide with other ships. Nothing else solid stands
-   outside a zone.
+5. A cruising ship, or one still slowing down from it, does not collide with
+   other ships. Nothing else solid stands outside a zone.
+6. Metres flown in cruise earn no piloting XP.
 
 The allowed speed depends only on where the ship is, so it slows for a world it
 only passes, and it never enters a zone faster than 81 m/s. Ships that start one

@@ -66,6 +66,7 @@ const (
 	ActionJump   uint16 = 0x0002
 	ActionBoost  uint16 = 0x0004 // Phase 5
 	ActionAim    uint16 = 0x0008 // Phase 28: aiming down sights (on foot)
+	ActionCruise uint16 = 0x0010 // cruise drive (mode 1), a level: held while the pilot wants it
 )
 
 // hit event flags (PROTOCOL.md "event payloads"): the trailing u8 every
@@ -80,7 +81,8 @@ const (
 	HitZoneMask     uint8 = 0x70
 )
 
-// Entity.Flags bits (PROTOCOL.md constants). Top two bits encode a civilian activity only.
+// Entity.Flags bits (PROTOCOL.md constants). The top two bits are a civilian's
+// activity on an NPC and the cruise drive on a ship: look at the type first.
 const (
 	ResidentActive   uint8 = 0x40
 	ResidentCarrying uint8 = 0x80
@@ -92,6 +94,8 @@ const (
 	FlagFiring       uint8 = 0x08
 	FlagSpace        uint8 = 0x10 // Phase 5: the ship is in the space regime
 	FlagDowned       uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
+	FlagCruising     uint8 = 0x40 // a ship in cruise
+	FlagCharging     uint8 = 0x80 // a ship whose cruise drive charges
 )
 
 // cmd opcodes (PROTOCOL.md constants).

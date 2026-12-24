@@ -38,7 +38,7 @@ export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3, LOCK
 export const PROTOCOL_VERSION = 3
 // AIM (Phase 28): aiming down sights — on foot half walk speed, sprint
 // ignored, and the shot cone x the weapon's spread_ads.
-export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008 }
+export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008, CRUISE: 0x0010 }
 
 // ---------------------------------------------------------------- encode
 export function encodeHello(clientVer, name) {
@@ -198,7 +198,8 @@ export function decodeDowned(data) {
   return { left: b.readUInt16LE(0), max: b.readUInt16LE(2), actor: b.readUInt32LE(4), channel: b.readUInt8(8), channelTicks: b.readUInt16LE(9) }
 }
 // Snapshot entity flags (PROTOCOL "flags bits"); Phase 31 adds downed.
-export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08, SPACE: 0x10, DOWNED: 0x20 }
+export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08, SPACE: 0x10, DOWNED: 0x20,
+  CRUISING: 0x40, CHARGING: 0x80 /* of a ship only */ }
 
 export const HIT_FLAG = { HEADSHOT: 0x01, ARMORED: 0x02, STOPPED: 0x04 }
 export const HIT_ZONES = ['', 'head', 'torso', 'arms', 'legs', 'spread']

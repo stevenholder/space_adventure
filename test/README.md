@@ -143,6 +143,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t56 crew | as t53; with `GODOT` the passenger is the real client | a crew of two flies out and back, together and in one party, while a third member watches from Haven | 1.5 min |
 | t57 same pad | as t53 | four pilots land on one pad of the station at once; no ship inside another, everyone gets out or flies off | 2 min |
 | t58 theft | bare, once with `ship.v1` and once with `vehicle.rover`; `t58-haven` as t53 | a vehicle left behind stays; taking the controls in contested space makes it the thief's and the owner is told; safe ground refuses it | 30 s |
+| t59 cruise | as t53; with `GODOT` a passenger is the real client, and another flies itself through 100 ms of delay and jitter | the cruise drive: Haven to a home world with a crew of three, to the contested world and to the sun, each in 2 to 5 minutes and slow in every zone; no start near Haven; out by key and home over the border; a broken line | 5 min |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,

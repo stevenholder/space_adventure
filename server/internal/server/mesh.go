@@ -35,6 +35,7 @@ import (
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/mesh"
+	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 )
 
@@ -203,6 +204,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 		}
 	}
 	s.mesh = m
+	s.zones = sim.CruiseZones(s.reg.System, m.here)
 	m.wg.Go(func() { s.meshUpkeep(run) })
 	s.startNeighbours(run, m)
 	m.wg.Go(func() { s.partyUpkeep(run) })

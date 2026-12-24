@@ -101,7 +101,7 @@ ship nears. The distances are **defaults, open to review**:
   ship crosses, the new host keeps the entity ID it already had there, so
   people watching see one ship fly on. Shots do not cross a border.
 
-### Cruise and the borders (#342; only the moving origin is built)
+### Cruise and the borders (#342)
 
 The rule is in [GDD](GDD.md) "Cruise drive", its bits in
 [PROTOCOL](PROTOCOL.md). What it means here:
@@ -112,8 +112,11 @@ The rule is in [GDD](GDD.md) "Cruise drive", its bits in
   the 100 m to a wall all lie inside zones. A crossing, its snapshot and
   `transfer` do not change, and none of them carries a charge.
 - **A new place gets its zone from `system.json`.** Moving a border moves it too.
-  `TestSystemLayout` shall also check that a zone covers all of the above, that
-  zones do not overlap, and that every trip takes 2 to 5 minutes.
+  `TestCruiseZones` and `TestCruiseTrips` check that a zone covers all of the
+  above, that zones do not overlap, and that every trip takes 2 to 5 minutes.
+- **A reservation counts normal flight only.** The 10 s ahead are reckoned with at
+  most 80 m/s, so a ship that cruises at a world does not ask for it, or hear that
+  it is closed, 20 km out.
 - **One tick is 100 m.** When a tick finds no new input, the server repeats the
   last one, and the pilot's client is then 100 m behind. That correction is
   applied whole, in one frame, to the ship, everyone aboard and the camera

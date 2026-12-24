@@ -1,6 +1,6 @@
 /**
  * A player on the bare wire that walks, boards, and flies between places
- * (docs/SERVER-MESH.md "A crossing"): t53, t55 and t56.
+ * (docs/SERVER-MESH.md "A crossing"): t53, t55, t56 and t59.
  */
 import { MSG, OP, EVENT, ACTION, SEAT, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
   decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
@@ -82,6 +82,9 @@ export const flyAlong = (c, dir, boost = true) => () => {
   const turn = (x) => Math.max(-2, Math.min(2, 3 * x))
   return [[d[2] > 0.95 ? 1 : 0, 0, turn(Math.atan2(d[0], d[2])), turn(-Math.atan2(d[1], d[2]))], boost ? ACTION.BOOST : 0]
 }
+
+/** The same with the cruise drive's key on. */
+export const cruiseAlong = (c, dir) => () => { const [v, mask] = flyAlong(c, dir)(); return [v, mask | ACTION.CRUISE] }
 
 /** Flies with the velocity want(); without engine the nose rests along rest. */
 export const flyAt = (c, want, rest) => () => {

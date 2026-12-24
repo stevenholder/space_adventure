@@ -86,9 +86,10 @@ type Server struct {
 	dynColliders []protocol.Collider
 	dynOwners    []uint32
 	collScratch  []protocol.Collider
-	solidBalls   []ball     // around each of solid, for collidersNear
-	bodies       []sim.Body // players NPC projectiles can strike this tick (tick)
-	fresh        []*sim.Ent // projectiles fired since the last syncWorldEnts
+	solidBalls   []ball           // around each of solid, for collidersNear
+	zones        []sim.CruiseZone // where no ship cruises; nil but in open space
+	bodies       []sim.Body       // players NPC projectiles can strike this tick (tick)
+	fresh        []*sim.Ent       // projectiles fired since the last syncWorldEnts
 
 	reg   *defs.Registry
 	world *sim.World // static NPC/target entities, composed from zones
@@ -765,7 +766,7 @@ func (s *Server) tick() {
 		case *sim.VehicleState:
 			v.Throttle, v.Steer = 0, 0
 		case *sim.ShipState:
-			v.Thrust, v.Roll, v.YawRate, v.PitchRate, v.Boost = 0, 0, 0, 0, false
+			v.Thrust, v.Roll, v.YawRate, v.PitchRate, v.Boost, v.Cruise = 0, 0, 0, 0, false, false
 		}
 	}
 	// Everyone else is an obstacle too: on-foot players and live NPCs as
@@ -783,6 +784,8 @@ func (s *Server) tick() {
 	}
 	for _, e := range s.worldEnts {
 		switch {
+		case e.Kind == sim.EntityKind(protocol.EntityTypeShip) && e.Flags&protocol.FlagCruising != 0:
+			// It passes through other ships, and they through it (GDD "Cruise drive").
 		case sim.VehicleDef(e) != nil:
 			s.dynColliders = append(s.dynColliders, sim.VehicleCollider(sim.VehicleDef(e), sim.Vec(e.Pos), sim.Quat(e.Quat)))
 			s.dynOwners = append(s.dynOwners, e.ID)
@@ -827,7 +830,7 @@ func (s *Server) tick() {
 					case *sim.ShipState:
 						c.steerShip(v, w)
 						for !v.Held && c.nextWaiting() { // a crossing froze it (travel.go)
-							sim.StepShip(ent, sim.DT, sim.StepCtx{Terrain: s.terrain, CollidersFor: s.collidersNear})
+							sim.StepShip(ent, sim.DT, sim.StepCtx{Terrain: s.terrain, CollidersFor: s.collidersNear, Zones: s.zones})
 							c.steerShip(v, c.input.Load())
 						}
 					}
@@ -866,6 +869,7 @@ func (s *Server) tick() {
 		Colliders:    s.colliders,
 		DefOf:        s.entityDef,
 		CollidersFor: s.collidersNear,
+		Zones:        s.zones,
 		Bodies:       s.bodies,
 		HitBody:      func(id, attacker uint32, st sim.Strike, z sim.Zone) { s.damagePlayer(id, st, z, attacker) },
 		Protect:      s.protectEnt,
@@ -1018,6 +1022,7 @@ func (c *client) steerShip(v *sim.ShipState, w *protocol.Input) {
 	v.YawRate = float64(w.LookDir[0])
 	v.PitchRate = float64(w.LookDir[1])
 	v.Boost = w.ActionMask&protocol.ActionBoost != 0
+	v.Cruise = w.ActionMask&protocol.ActionCruise != 0
 	v.EffMult = c.flightMult
 }
 

@@ -55,6 +55,10 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	roll := sanitiseAxis(s.Roll)
 	yawRate := clampRate(s.YawRate)
 	pitchRate := clampRate(s.PitchRate)
+	if s.Cruising { // slow to turn
+		yawRate = math.Max(-CruiseTurn, math.Min(CruiseTurn, yawRate))
+		pitchRate = math.Max(-CruiseTurn, math.Min(CruiseTurn, pitchRate))
+	}
 
 	pos, vel := Vec(e.Pos), Vec(e.Vel)
 	q := Quat(e.Quat)
@@ -77,8 +81,21 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		q = righted(q, up, 1-math.Exp(-RightRate*dt))
 	}
 
-	// 2. Translation — thrust along ship forward; damp only in atmosphere.
 	fwd := Rotate(q, Vec{0, 0, 1})
+
+	// 1a. The cruise drive: whether it charges, runs or is off (GDD "Cruise
+	// drive").
+	room := cruiseRoom(ctx.Zones, pos, fwd)
+	switch {
+	case !s.Cruise || !s.Space || thrust < 0 || room <= 0:
+		s.Charge, s.Cruising = 0, false
+	case !s.Cruising:
+		if s.Charge++; s.Charge >= CruiseCharge {
+			s.Charge, s.Cruising = 0, true
+		}
+	}
+
+	// 2. Translation — thrust along ship forward; damp only in atmosphere.
 	accel := FlightAccel * effMult(s.EffMult)
 	cap := FlightVmax
 	if s.Boost {
@@ -88,12 +105,28 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	if thrust < 0 {
 		factor = 0.5 * thrust
 	}
-	vel = vel.Add(fwd.Scale(accel * factor * dt))
-	if thrust == 0 && !s.Space {
-		vel = vel.Scale(math.Exp(-FlightDamp * dt))
+	// Out of cruise it slows down over some ticks, not in one.
+	before := vel.Len()
+	fast := s.Cruising || before > CruiseFast
+	if before > CruiseFast {
+		cap = math.Max(cap, before*math.Exp(-dt/CruiseDrop))
 	}
-	if l := vel.Len(); l > cap {
-		vel = vel.Scale(cap / l)
+	if s.Cruising {
+		v, allowed := math.Max(0, vel.Dot(fwd)), math.Min(CruiseVmax, FlightVmaxBoost+room/CruiseEase)
+		if v > allowed { // no faster than out of cruise: the edge appears as the nose turns
+			v = math.Max(allowed, v*math.Exp(-dt/CruiseDrop))
+		} else {
+			v += (allowed - v) * (1 - math.Exp(-dt/CruiseUp))
+		}
+		vel = fwd.Scale(v)
+	} else {
+		vel = vel.Add(fwd.Scale(accel * factor * dt))
+		if thrust == 0 && !s.Space {
+			vel = vel.Scale(math.Exp(-FlightDamp * dt))
+		}
+		if l := vel.Len(); l > cap {
+			vel = vel.Scale(cap / l)
+		}
 	}
 
 	// 3. Gravity — airborne and in atmosphere only.
@@ -116,8 +149,9 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	// 4. Integrate, then origin-point contact with the landing rules.
 	pos = pos.Add(vel.Scale(dt))
 	// 4a: the hull out of anything solid, by this tick's attitude (the
-	// rover's step 8b, three spheres for the fuselage).
-	if ctx.CollidersFor != nil {
+	// rover's step 8b, three spheres for the fuselage). Not at cruise speed:
+	// only other ships are out there, and a tick is longer than they are.
+	if ctx.CollidersFor != nil && !fast {
 		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), q, s.hull(), ctx.CollidersFor(e.ID, pos))
 		pos, vel = Vec(p2), Vec(v2)
 	}
@@ -164,6 +198,11 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	}
 	if s.Space {
 		e.Flags |= protocol.FlagSpace
+	}
+	if s.Cruising {
+		e.Flags |= protocol.FlagCruising
+	} else if s.Charge > 0 {
+		e.Flags |= protocol.FlagCharging
 	}
 }
 
