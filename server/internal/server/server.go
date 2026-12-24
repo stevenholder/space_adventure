@@ -1528,8 +1528,14 @@ func (s *Server) Retag(token, name, hair, skin, suit string) {
 
 // leave removes c's entity from the world and tells the remaining clients.
 func (s *Server) leave(c *client) {
-	c.awaitCrossing()
-	s.mu.Lock()
+	for {
+		c.awaitCrossing()
+		s.mu.Lock()
+		if !c.frozen.Load() || s.mesh.dead.Load() {
+			break
+		}
+		s.mu.Unlock() // the ship it sits in reached a border just now
+	}
 	if c.entity == nil || c.moved {
 		s.mu.Unlock()
 		return

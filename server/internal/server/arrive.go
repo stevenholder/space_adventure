@@ -254,6 +254,9 @@ func (s *Server) readSnapshot(version int, raw []byte) (*shipSnapshot, error) {
 			}
 		}
 	}
+	if snap.Owner != "" && !slices.ContainsFunc(snap.Crew, func(w traveller) bool { return w.CharacterID == snap.Owner }) {
+		return nil, errors.New("its owner is not aboard")
+	}
 	return &snap, nil
 }
 
@@ -266,13 +269,10 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		s.mu.Unlock()
 		return
 	}
-	pilot := slices.IndexFunc(snap.Crew, func(w traveller) bool { return w.Seat == 1 })
-	owner, name := got[0].Token(), got[0].Row.Name
-	if pilot >= 0 {
-		for _, t := range got {
-			if t.ID == snap.Crew[pilot].CharacterID {
-				owner, name = t.Token(), t.Row.Name
-			}
+	owner, name := got[0].Token(), got[0].Row.Name // unless its owner was deleted on the way
+	for _, t := range got {
+		if t.ID == snap.Owner {
+			owner, name = t.Token(), t.Row.Name
 		}
 	}
 	known, knownCrew := s.takeGhost(snap.Host, snap.OldID)
@@ -377,11 +377,15 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 
 	for _, c := range crew {
 		s.settleIn(c)
-		// The first save ends the crossing: from here a crash restores this.
-		s.structWriteMu.Lock()
-		s.meshWrite(c.ident.copyRow(), nil, nil)
-		s.structWriteMu.Unlock()
 	}
+	// The first save ends the crossing: from here a crash restores this. One
+	// for all, or a crash between two would leave a part of the crew behind.
+	s.structWriteMu.Lock()
+	for _, c := range crew {
+		s.mesh.unsaved.add(c.ident.copyRow(), nil, nil)
+	}
+	s.meshFlush(nil)
+	s.structWriteMu.Unlock()
 }
 
 // addShip puts owner's ship into the world, in flight, under a new id if id is
