@@ -2649,7 +2649,7 @@ borders". Decided by the owner: a trip takes 2 to 5 minutes. Defaults chosen, op
 
 | Slice | What | Needs |
 |---|---|---|
-| D1 | the client's moving origin; no change to play | |
+| D1 | the client's moving origin; no change to play (built) | |
 | D2 | the rule in both simulations with conformance cases, the bits, the server, prediction and harness | after or with Vehicles V3 (#335): both change the ship's state |
 | D3 | key (`R` also reloads on foot: it must not do both in the seat), screen, light and sound | D1, D2 |
 

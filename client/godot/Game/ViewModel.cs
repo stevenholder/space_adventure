@@ -1788,7 +1788,7 @@ void fragment() {
             float best = float.PositiveInfinity;
             foreach (Collider c in colliders ?? Array.Empty<Collider>())
             {
-                Vector3 centre = Frame.ToGodot(c.Center);
+                Vector3 centre = Frame.Draw(c.Center);
                 if ((centre - eye).Length() > reach + (float)Math.Max(c.Half.X, Math.Max(c.Half.Y, c.Half.Z)) + 1f) continue;
                 float t;
                 if (c.Kind == ColliderKind.Sphere)
@@ -1823,8 +1823,8 @@ void fragment() {
             }
             if (terrain != null)
             {
-                Vector3 p = eye + fwd * reach;
-                if (terrain.SampleRadius(Frame.ToSim(p.Normalized())) > p.Length()) best = Mathf.Min(best, reach);
+                Vec3 p = Frame.Where(eye + fwd * reach);
+                if (terrain.SampleRadius(p.Normalized()) > p.Length) best = Mathf.Min(best, reach);
             }
             return best;
         }

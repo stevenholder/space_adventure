@@ -95,7 +95,7 @@ namespace SpaceAdventure.Game
         {
             if (ev.Data.Length < 28) return;
             var r = new WireReader(ev.Data);
-            Vector3 origin = Frame.ToGodot(new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32()));
+            Vector3 origin = Frame.Draw(new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32()));
             Vector3 dir = Frame.ToGodot(new Vec3(r.ReadF32(), r.ReadF32(), r.ReadF32()));
             float dist = r.ReadF32();
             if (dir.LengthSquared() < 1e-8f) return;
@@ -131,7 +131,7 @@ namespace SpaceAdventure.Game
         {
             if (!HitEvent.TryParse(ev, out HitEvent hit)) return;
             uint shooter = hit.Shooter;
-            Vector3 point = Frame.ToGodot(hit.Point);
+            Vector3 point = Frame.Draw(hit.Point);
 
             // Your own hits read white; someone else's read orange, so a
             // crossfire is legible without a damage-number system.

@@ -10,6 +10,7 @@
 
 using System.Collections.Generic;
 using Godot;
+using SpaceAdventure.Sim;
 
 namespace SpaceAdventure.Game.UI
 {
@@ -140,7 +141,8 @@ namespace SpaceAdventure.Game.UI
                     continue;
                 }
                 float k = (float)(age / NumberSeconds);
-                Vector3 world = p.WorldPos + p.WorldPos.Normalized() * (NumberRiseMeters * k);
+                Vec3 at = Frame.ToSim(p.WorldPos);
+                Vector3 world = Frame.Draw(at + at.Normalized() * (NumberRiseMeters * k));
                 if (cam.IsPositionBehind(world)) { p.Label.Visible = false; continue; }
                 Vector2 sp = cam.UnprojectPosition(world);
                 p.Label.Visible = true;

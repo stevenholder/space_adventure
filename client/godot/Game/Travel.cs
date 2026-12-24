@@ -119,7 +119,7 @@ public partial class Boot
         if (_station == null && places.Find(p => p.Station != null)?.Station is StationDef station)
         {
             _station = station;
-            _stationWork = HavenStation.Build(station, this, _assets).GetEnumerator();
+            _stationWork = HavenStation.Build(station, _scenery, _assets).GetEnumerator();
             if (_terrain != null) WithDecks(_terrain); // it came before the definitions
             UseColliders(_planetColliders);
         }
@@ -244,10 +244,10 @@ public partial class Boot
 
         // A planet's fog and its blue sky are its air. From space the one
         // would hide the planet and the other the stars.
+        float air = AirAt((float)Frame.Where(_camera.GlobalPosition).Length - (float)(_terrain.Datum - TerrainField.PlanetRadius));
+        _air = air; // also without fog: signed in out here, no planet has brought its own yet
         if (_environment?.Environment is not { FogEnabled: true } env) return;
         if (_fogDensity < 0) _fogDensity = env.FogDensity;
-        float air = AirAt(_camera.GlobalPosition.Length() - (float)(_terrain.Datum - TerrainField.PlanetRadius));
-        _air = air;
         if (_fogDensity * air == env.FogDensity) return;
         env.FogDensity = _fogDensity * air;
         (env.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("air", air);
@@ -390,6 +390,7 @@ public partial class Boot
         }
         else if (!await Until(() => Piloting && _ship.Ready, 10)) { Fail("not in our ship"); return; }
         Shot("2-arrived");
+        if (Flag("-rigSteady")) { await RigSteady(Until, Shot); GetTree().Quit(0); return; }
         if (_station != null && Flag("-rigStation"))
         {
             if (!await RigDock(Until, Shot)) { Fail("not at the station"); return; }
@@ -421,7 +422,7 @@ public partial class Boot
         double jump = 0, worst = 0;
         bool party = true;
         ulong before = 0;
-        Vector3 last = default;
+        Vec3 last = default;
         bool seen = false;
         async System.Threading.Tasks.Task<bool> Until(Func<bool> done, double seconds)
         {
@@ -433,12 +434,12 @@ public partial class Boot
                 double took = (clock - before) / 1e6;
                 before = clock;
                 if (_seat == 0 || !_views.TryGet(_seatVehicle, out EntityView ship) || ship.Root == null) { seen = false; continue; }
-                Vector3 at = ship.Root.GlobalPosition;
-                double off = (at - last).Length() - FlightRules.VmaxBoost * took;
-                if (seen && off > jump && at.Length() > 200)
+                Vec3 at = Frame.Where(ship.Root.GlobalPosition);
+                double off = (at - last).Length - FlightRules.VmaxBoost * took;
+                if (seen && off > jump && at.Length > 200)
                 {
                     jump = off;
-                    if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length():F0} to {at.Length():F0} m from the centre, frame {took * 1000:F0} ms");
+                    if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length:F0} to {at.Length:F0} m from the centre, frame {took * 1000:F0} ms");
                 }
                 if (seen) worst = Math.Max(worst, took);
                 party &= _partyState.InParty;
@@ -510,11 +511,11 @@ public partial class Boot
         _rigSpeed = null;
         _net.Send(Encode.Disembark());
         if (!await until(() => _seat == 0 && OnDeck && _predictor.State.Grounded, 5)) return false;
-        await ApproachTo(Frame.ToGodot(deck + new Vec3(_station.Arrive[0], 0, _station.Arrive[1])), 2f);
+        await ApproachTo(Frame.Draw(deck + new Vec3(_station.Arrive[0], 0, _station.Arrive[1])), 2f);
         double worst = 0;
         await until(() => { worst = Math.Max(worst, Math.Abs(_predictor.State.Pos.Y - deck.Y)); return false; }, 1);
         shot("7-deck");
-        _fps.FaceToward(Eye, Frame.ToGodot(deck + new Vec3(6, 3, 24)));
+        _fps.FaceToward(Eye, Frame.Draw(deck + new Vec3(6, 3, 24)));
         await until(() => false, .5);
         shot("7-out");
         GD.Print($"travel: stands at {_predictor.State.Pos.X:F1} {_predictor.State.Pos.Z:F1}, {worst * 1000:F0} mm off the floor");
@@ -543,7 +544,74 @@ public partial class Boot
         return await until(() => { _rigCourse = new Vec3(1, 0, .2); return _ship.State.Pos.X > 150; }, 20);
     }
 
+    /// <summary>
+    /// How far the cockpit moves before the pilot's eye, which shall be not at
+    /// all: at rest and at 40 m/s, wherever we signed in (-rigSteady). And how far
+    /// a thing that floats out there, and the scenery, move when the origin does.
+    /// </summary>
+    private async System.Threading.Tasks.Task RigSteady(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
+    {
+        var floats = new Node3D { Position = _camera.GlobalPosition };
+        AddChild(floats);
+        Vec3 left = Frame.Where(floats.GlobalPosition), origin = Frame.Origin;
+        int moves = 0;
+        double slip = 0;
+        foreach (bool moving in new[] { false, true })
+        {
+            _rigCourse = (SolarSystem.At(_character.Defs.Places.Find(p => p.Closed == PlaceDef.Hot).Origin) - _ship.State.Pos).Normalized();
+            _rigSpeed = _rigCourse.Value * (moving ? 40 : 0);
+            await until(() => (_ship.State.Vel - _rigSpeed.Value).Length < 1.5, 20);
+            if (!moving) _rigCourse = _rigSpeed = null;
+            await until(() => false, 1); // the nose comes to rest
+            Vector3 low = Vector3.Inf, high = -Vector3.Inf;
+            int frames = 0;
+            await until(() =>
+            {
+                Vector3 seen = _camera.GlobalTransform.AffineInverse() * _views.All.First(v => v.Id == _seatVehicle).Root.GlobalPosition;
+                low = low.Min(seen);
+                high = high.Max(seen);
+                if ((Frame.Origin - origin).Length > 0) { moves++; origin = Frame.Origin; }
+                slip = Math.Max(slip, Math.Max((Frame.Where(floats.GlobalPosition) - left).Length, Frame.Where(_scenery.GlobalPosition).Length));
+                frames++;
+                return false;
+            }, 5);
+            GD.Print($"travel: cockpit {(moving ? "at 40 m/s" : "at rest")} moves {(high - low).Length() * 1000:F2} mm in {frames} frames, {_ship.State.Pos.Length:F0} m out, origin {Frame.Origin.Length:F0} m");
+            shot(moving ? "steady-moving" : "steady-rest");
+        }
+        GD.Print($"travel: the origin moved {moves} times, and what stands still by {slip * 1000:F2} mm");
+        floats.QueueFree();
+    }
+
     private readonly bool _rigStay = Flag("-rigTravelStay"); // ends in space, for a sign-in there
+
+    /// <summary>The picture round another point is the same picture (Frame.Origin).</summary>
+    private static void OriginChecks(Action<string, bool> Check)
+    {
+        Vec3 was = Frame.Origin;
+        Frame.Origin = Vec3.Zero;
+        Check("origin: it stays at zero around Haven and its station", Frame.OriginFor(new Vec3(0, 7900, 0)).Length == 0);
+        var far = new Vec3(188100.2, 179300.4, 149900.6);
+        Frame.Origin = Frame.OriginFor(far);
+        Check("origin: it comes along to the sun", Frame.Origin.Length > 290000 && Frame.Draw(far).Length() < 1);
+        Check("origin: and waits while we are near it", (Frame.OriginFor(far + new Vec3(1500, 0, 0)) - Frame.Origin).Length == 0
+            && (Frame.OriginFor(far + new Vec3(2500, 0, 0)) - Frame.Origin).Length > 2000);
+        Check("origin: a point drawn 100 m away is itself to a tenth of a millimetre",
+            (Frame.Where(Frame.Draw(far + new Vec3(100.123, 0, 0))) - far - new Vec3(100.123, 0, 0)).Length < 1e-4);
+        Check("origin: up is still away from the middle", Frame.Up(Frame.Draw(far)).DistanceTo(Frame.ToGodot(far.Normalized())) < 1e-6);
+        // A wall 10 m ahead, and one behind: seen from out there as from here.
+        var wall = new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = far + new Vec3(10, 0, 0), Half = new Vec3(1, 3, 3), Rot = Quat.Identity };
+        var ball = new TerrainField(Enumerable.Repeat(150.0, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), 150);
+        Vector3 eye = Frame.Draw(far);
+        Check("origin: a wall stops a hand where it stands",
+            Math.Abs(ViewModel.Blocked(eye, Vector3.Right, 20, new[] { wall }, ball) - 8.95) < .001
+            && float.IsInfinity(ViewModel.Blocked(eye, Vector3.Left, 20, new[] { wall }, ball)));
+        Check("origin: open space hides no sound", !Sfx.Occluded(eye, eye + Vector3.Left * 40, new[] { wall }, ball)
+            && Sfx.Occluded(eye, eye + Vector3.Right * 40, new[] { wall }, ball));
+        Frame.Origin = new Vec3(9000, 0, 0);
+        Check("origin: it goes back to zero on the way home, and not to and fro",
+            Frame.OriginFor(new Vec3(7600, 0, 0)).Length > 0 && Frame.OriginFor(new Vec3(7400, 0, 0)).Length == 0);
+        Frame.Origin = was;
+    }
 
     private static void TravelChecks(Action<string, bool> Check)
     {
@@ -568,6 +636,7 @@ public partial class Boot
         Check("travel: a closed planet stops a ship at its border", Math.Abs(s.Pos.Y - 6350) < 1e-9 && s.Vel.Y == 0);
         Check("sky: what is farther is drawn farther, and inside the camera's reach",
             Enumerable.Range(1, 600).All(i => SolarSystem.Drawn(i * 500) > SolarSystem.Drawn(i * 500 - 500)) && SolarSystem.Drawn(1e9f) <= 9500);
+        OriginChecks(Check);
         Check("travel: the air ends below the border", AirAt(150) == 1 && AirAt(1400) == 0);
     }
 }

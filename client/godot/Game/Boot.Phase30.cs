@@ -44,7 +44,7 @@ namespace SpaceAdventure.Game
                     foreach (EntityView v in _views.All)
                     {
                         if (v.Root == null || (v.Type != EntityType.Ship && v.Type != EntityType.Vehicle)) continue;
-                        float d = v.Root.GlobalPosition.DistanceTo(Frame.ToGodot(_predictor.State.Pos));
+                        float d = v.Root.GlobalPosition.DistanceTo(Frame.Draw(_predictor.State.Pos));
                         if (d < bestD) { bestD = d; best = v; }
                     }
                     if (best == null) { GD.Print("ui: cargo: no vehicle in view"); return true; }

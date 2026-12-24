@@ -19,6 +19,7 @@ using Godot;
 using SpaceAdventure.Net;
 using Collider = SpaceAdventure.Sim.Collider;
 using TerrainField = SpaceAdventure.Sim.TerrainField;
+using Vec3 = SpaceAdventure.Sim.Vec3;
 
 namespace SpaceAdventure.Game
 {
@@ -210,7 +211,7 @@ namespace SpaceAdventure.Game
                 }
             if (terrain != null)
             {
-                bool Under(float t) { Vector3 p = from + dir * t; return terrain.SampleRadius(Frame.ToSim(p.Normalized())) > p.Length(); }
+                bool Under(float t) { Vec3 p = Frame.Where(from + dir * t); return terrain.SampleRadius(p.Normalized()) > p.Length; }
                 float lim = Mathf.Min(best, reach);
                 for (float t = 0.5f; t <= lim; t += 0.5f)
                     if (Under(t))

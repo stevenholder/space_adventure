@@ -952,8 +952,9 @@ namespace SpaceAdventure.Game
             _timeline = new SnapshotTimeline();
             _assets = new AssetRegistry(_material);
             _views = new EntityViews(this, _material, _assets);
-            _structures = new Structures(this, _material, _assets);
-            _rocks = new Rocks(this, _assets);
+            AddChild(_scenery);
+            _structures = new Structures(_scenery, _material, _assets);
+            _rocks = new Rocks(_scenery, _assets);
             _viewModel = new ViewModel(_camera, _material, VmLayer, this, _assets);
             _viewModel.ArmsVisible = false; // until the world is up
             _fx = new CombatFx(this);
@@ -1222,6 +1223,7 @@ namespace SpaceAdventure.Game
             // The pilot's mouse steers the ship, never the view (GDD:
             // hull-fixed camera). Accumulate the raw delta for SendTick.
             bool captured = Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured;
+            MoveOrigin(Frame.OriginFor(Frame.Where(_camera.GlobalPosition)));
             bool piloting = Piloting;
             _fps.MouseLookEnabled = captured && !piloting;
             if (piloting && captured) _mouseAccum += _input.MouseDelta;
@@ -1260,8 +1262,8 @@ namespace SpaceAdventure.Game
             // does not immediately reopen it on the same key press.
             if (_seat == 0)
             {
-                Vector3 eye = Frame.ToGodot(state.Pos);
-                eye += eye.Normalized() * FpsController.EyeHeight;
+                Vector3 eye = Frame.Draw(state.Pos);
+                eye += Frame.Up(eye) * FpsController.EyeHeight;
                 _interact._selfId = _net.EntityId;
                 _interact.Update(eye, Frame.ToGodot(li.Look));
             }
@@ -1455,7 +1457,7 @@ namespace SpaceAdventure.Game
                 RenderSmoother sm = ship ? _ship.Smooth : _rover.Smooth;
                 Vec3 p = sm.Pos;
                 Quat q = sm.Rot;
-                hull = new Transform3D(Frame.BasisOf(q), Frame.ToGodot(p));
+                hull = new Transform3D(Frame.BasisOf(q), Frame.Draw(p));
                 if (haveView) vv.Root.GlobalTransform = hull;
             }
             else if (haveView)
@@ -1649,6 +1651,7 @@ namespace SpaceAdventure.Game
 
         private void HandleFrame(Net.Frame frame)
         {
+            if (frame.Type == Msg.HelloAck) MoveOrigin(Vec3.Zero); // a new world, or our own training deck
             if (_mesh && TravelFrame(frame)) return; // Travel.cs
             switch (frame.Type)
             {
@@ -1815,7 +1818,7 @@ namespace SpaceAdventure.Game
                             if (ev.EntityId != _net.EntityId && ev.Data.Length >= 12)
                             {
                                 var sr = new WireReader(ev.Data);
-                                Vector3 from = Frame.ToGodot(new Vec3(sr.ReadF32(), sr.ReadF32(), sr.ReadF32()));
+                                Vector3 from = Frame.Draw(new Vec3(sr.ReadF32(), sr.ReadF32(), sr.ReadF32()));
                                 _sfx.ShotAt(from, _views.TryGet(ev.EntityId, out var shooter) ? shooter.EquippedItem : "", Phase32Loudness(ev.EntityId)); // Phase 32: a suppressor carries less
                             }
                             break;
@@ -1825,7 +1828,7 @@ namespace SpaceAdventure.Game
                             {
                                 var hr = new WireReader(ev.Data);
                                 hr.ReadU32();
-                                _sfx.ImpactAt(Frame.ToGodot(new Vec3(hr.ReadF32(), hr.ReadF32(), hr.ReadF32())));
+                                _sfx.ImpactAt(Frame.Draw(new Vec3(hr.ReadF32(), hr.ReadF32(), hr.ReadF32())));
                             }
                             _views.OnHit(ev.EntityId);
                             OnHitFeedback(ev);
@@ -1880,7 +1883,7 @@ namespace SpaceAdventure.Game
                         {
                             // A thrown charge burst: pos, radius, item id.
                             var xr = new WireReader(ev.Data);
-                            Vector3 at = Frame.ToGodot(new Vec3(xr.ReadF32(), xr.ReadF32(), xr.ReadF32()));
+                            Vector3 at = Frame.Draw(new Vec3(xr.ReadF32(), xr.ReadF32(), xr.ReadF32()));
                             float radius = xr.ReadF32();
                             string what = WireReader.Utf8.GetString(ev.Data, 16, ev.Data.Length - 16);
                             _fx.OnExplosion(at, radius, what);
@@ -2080,7 +2083,7 @@ namespace SpaceAdventure.Game
                 yield return stage;
             _planet?.QueueFree();
             _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
-            AddChild(_planet);
+            _scenery.AddChild(_planet);
             yield return 35;
             _predictor.Seed(_terrain, _colliders);
             _rover.Seed(_terrain);
@@ -2218,8 +2221,8 @@ namespace SpaceAdventure.Game
                     _ => null,
                 };
                 if (name == null) continue;
-                if (name == "YOUR BAG") name = BagMarker(Frame.ToGodot(me.Pos), v.Root.GlobalPosition); // live distance back to it
-                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(v.Root.GlobalPosition))));
+                if (name == "YOUR BAG") name = BagMarker(Frame.ToGodot(me.Pos), Frame.Site(v.Root)); // live distance back to it
+                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.Where(v.Root.GlobalPosition))));
             }
 
             // POI markers, gated by mast visibility (C68): a site joins the
@@ -2330,6 +2333,24 @@ namespace SpaceAdventure.Game
             _map.Draw(_terrain, myPos, Frame.ToGodot(me.Facing), MapMarkers());
         }
 
+        /// <summary>What stands still in the place: terrain, buildings, rocks, the station. Inside it, the place's own coordinates.</summary>
+        private readonly Node3D _scenery = new Node3D { Name = "Scenery" };
+
+        /// <summary>
+        /// Draws the world around another point (Frame.Origin). All of it moves
+        /// in one go, before anything is placed for the frame, so nobody sees it.
+        /// </summary>
+        private void MoveOrigin(Vec3 to)
+        {
+            if ((to - Frame.Origin).Length == 0) return;
+            Vector3 by = Frame.ToGodot(Frame.Origin - to);
+            Frame.Origin = to;
+            foreach (Node child in GetChildren())
+                if (child is Node3D node && node != _scenery && node is not DirectionalLight3D) node.Position += by;
+            _scenery.Position = Frame.ToGodot(to * -1);
+            _views?.Moved(by);
+        }
+
         private readonly List<Sim.Collider> _moving = new List<Sim.Collider>();
         private Sim.Collider[] _propColliders = Array.Empty<Sim.Collider>();
 
@@ -2351,7 +2372,7 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except) continue;
-                Vec3 pos = Frame.ToSim(v.Root.GlobalPosition);
+                Vec3 pos = Frame.Where(v.Root.GlobalPosition);
                 if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship)
                 {
                     Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
@@ -2378,7 +2399,7 @@ namespace SpaceAdventure.Game
         /// with it (playtest 2026-10-02).
         /// </summary>
         private (Vec3 Pos, Vec3 Facing) Viewer =>
-            (Frame.ToSim(_camera.GlobalPosition), Frame.ToSim(-_camera.GlobalBasis.Z));
+            (Frame.Where(_camera.GlobalPosition), Frame.ToSim(-_camera.GlobalBasis.Z));
 
         /// <summary>The seat readout: rover speed and role, or the ship's speed, altitude, regime, role.</summary>
         private void UpdateFlightReadout()
@@ -2402,7 +2423,7 @@ namespace SpaceAdventure.Game
             }
             else if (_views.TryGet(_seatVehicle, out var vv) && vv.Root != null)
             {
-                p = Frame.ToSim(vv.Root.GlobalPosition);
+                p = Frame.Where(vv.Root.GlobalPosition);
                 v = Vec3.Zero;
                 space = p.Length >= _terrain.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius;
             }
@@ -2439,7 +2460,7 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null) continue;
-                if (v.Root.GlobalPosition.DistanceTo(mast) > near) continue;
+                if (Frame.Site(v.Root).DistanceTo(mast) > near) continue;
                 if (!scrap && v.Type == EntityType.Npc && v.Label == "npc.dispatcher") return "Relay";
                 if (scrap && v.Type == EntityType.Node && v.Label == "node.wreck") return "Outpost · raiders";
             }
@@ -2507,7 +2528,7 @@ namespace SpaceAdventure.Game
             if (ev.EntityId == _net.EntityId && _views.TryGet(shooter, out var sv) && sv.Root != null)
             {
                 var me = Viewer;
-                _combatFeed.Incoming(Bearing.To(me.Pos, me.Facing, Frame.ToSim(sv.Root.GlobalPosition)));
+                _combatFeed.Incoming(Bearing.To(me.Pos, me.Facing, Frame.Where(sv.Root.GlobalPosition)));
             }
         }
 
@@ -2609,7 +2630,7 @@ namespace SpaceAdventure.Game
         private bool OutOfCounterRange(uint npc, float dist = CounterCloseDist)
         {
             if (!_views.TryGet(npc, out var v) || v.Root == null) return true;
-            return Frame.ToGodot(_predictor.State.Pos).DistanceTo(v.Root.GlobalPosition) > dist;
+            return Frame.Draw(_predictor.State.Pos).DistanceTo(v.Root.GlobalPosition) > dist;
         }
 
         /// <summary>Phase 13: a hotbar slot fired — an item or a worn ability sends `use`.</summary>

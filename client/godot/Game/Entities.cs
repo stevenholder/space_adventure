@@ -177,7 +177,7 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.Values)
             {
                 if (v.Root == null || !v.Root.Visible || v.IsSelf) continue;
-                yield return new MapMarker(v.Root.GlobalPosition, v.Type, MapLabel(v), MapIcon(v), v.Depleted || v.Dead);
+                yield return new MapMarker(Frame.Site(v.Root), v.Type, MapLabel(v), MapIcon(v), v.Depleted || v.Dead);
             }
         }
 
@@ -939,6 +939,12 @@ namespace SpaceAdventure.Game
             return cam.DistanceTo(feet + up * t) < NearHide;
         }
 
+        /// <summary>Everything drawn moved by this much (Boot.MoveOrigin), and nobody walked.</summary>
+        public void Moved(Vector3 by)
+        {
+            foreach (EntityView v in _views.Values) v.LastDrawn += by;
+        }
+
         /// <summary>Hides (shows again) the model of every on-foot remote player or NPC by TooNearCamera. Call once the camera is placed.</summary>
         public void HideNearCamera(Vector3 cam, uint selfId)
         {
@@ -1049,9 +1055,9 @@ namespace SpaceAdventure.Game
             Vec3 up = pos.Normalized();
             Vec3 fwd = facing.RejectFrom(up);
             if (fwd.Length > 1e-8 && up.Length > 1e-8)
-                root.GlobalTransform = new Transform3D(Frame.OrientationBasis(pos, fwd.Normalized()), Frame.ToGodot(pos));
+                root.GlobalTransform = new Transform3D(Frame.OrientationBasis(pos, fwd.Normalized()), Frame.Draw(pos));
             else
-                root.GlobalPosition = Frame.ToGodot(pos);
+                root.GlobalPosition = Frame.Draw(pos);
         }
 
         /// <summary>

@@ -273,7 +273,7 @@ namespace SpaceAdventure.Game
             }
             if (m == null) { GD.Print("ui: p33machine: no machine of mine in view (-uiPlace structure.smelter with SA_START structure.smelter=1)"); return; }
             Vector3 at = m.Root.GlobalPosition;
-            _fps.FaceToward(Eye, at + at.Normalized() * 0.6f);
+            _fps.FaceToward(Eye, at + Frame.Up(at) * 0.6f);
             OpenMachine(m);
             for (double t = Clock.Now + 4; _machineView.State == null && Clock.Now < t;) await Wait(0.2);
             GD.Print($"ui: p33machine: {m.Def} {m.Id} at {Eye.DistanceTo(at):0.0} m, view={(_machineView.State != null)} status='{_machineView.Status}'");
@@ -301,7 +301,7 @@ namespace SpaceAdventure.Game
             if (Flag("-uiMachineLink") && _character.Count("structure.chest") > 0)
             {
                 _machineView.Show(false);
-                Vector3 up = Eye.Normalized();
+                Vector3 up = Frame.Up(Eye);
                 Vector3 right = CameraForward.Slide(up).Normalized().Cross(up).Normalized();
                 _fps.FaceToward(Eye, Eye + right * 5f - up * 1.5f);
                 await Wait(0.4);
@@ -309,7 +309,7 @@ namespace SpaceAdventure.Game
                 _net.Send(StructureRules.PlaceCmd(NextCmdSeq(), "structure.chest"));
                 for (double t = Clock.Now + 4; _lastPlaced == 0 && Clock.Now < t;) await Wait(0.2);
                 GD.Print($"ui: p33machine: chest placed {_lastPlaced} notice='{_interact.Notice}'");
-                _fps.FaceToward(Eye, at + at.Normalized() * 0.6f);
+                _fps.FaceToward(Eye, at + Frame.Up(at) * 0.6f);
                 await Wait(0.6);
                 OpenMachine(m);
                 await Wait(0.8);

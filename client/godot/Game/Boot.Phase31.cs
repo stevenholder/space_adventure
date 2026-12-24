@@ -254,7 +254,7 @@ namespace SpaceAdventure.Game
                 uint t = _interact.Target;
                 if (t == 0 || !_downedIds.Contains(t) || ModalOpen || _map.Open) return;
                 if (_views.TryGet(t, out EntityView tv) && tv.Root != null
-                    && tv.Root.GlobalPosition.DistanceTo(Frame.ToGodot(_predictor.State.Pos)) > ReviveReach) return; // the line says step closer
+                    && tv.Root.GlobalPosition.DistanceTo(Frame.Draw(_predictor.State.Pos)) > ReviveReach) return; // the line says step closer
                 if (li.InteractPressed) { _rvTarget = t; _rvKind = "revive"; _rvHoldStart = now; }
                 else if (_input.Pressed(Binds.Of("execute")) && CanExecute(t)) { _rvTarget = t; _rvKind = "execute"; _rvHoldStart = now; }
                 return;
@@ -325,7 +325,7 @@ namespace SpaceAdventure.Game
                 bool party = v.Type == EntityType.Player && InParty(v.Id);
                 if (!down && !party) continue;
                 Vector3 pos = v.Root.GlobalPosition;
-                Vector3 above = pos + pos.Normalized() * (down ? 0.9f : 2.1f);
+                Vector3 above = pos + Frame.Up(pos) * (down ? 0.9f : 2.1f);
                 if (eye.DistanceTo(above) > PlateRange) continue;
                 if (Sfx.Occluded(eye, above, _colliders, _terrain)) continue;
                 string n = NameOf(v.Id).ToUpperInvariant();
@@ -351,7 +351,7 @@ namespace SpaceAdventure.Game
             if (v == null || !_downedIds.Contains(v.Id) || (v.Type != EntityType.Player && v.Type != EntityType.Npc)) return null;
             string n = NameOf(v.Id);
             if (_selfDowned) return $"{n}  ·  down";
-            float d = v.Root == null ? 0f : v.Root.GlobalPosition.DistanceTo(Frame.ToGodot(_predictor.State.Pos));
+            float d = v.Root == null ? 0f : v.Root.GlobalPosition.DistanceTo(Frame.Draw(_predictor.State.Pos));
             return DownedLine(n, d, ReviveWith(), CanExecute(v.Id), _interact.InteractKey, Binds.Name(Binds.Of("execute")));
         }
 
@@ -391,7 +391,7 @@ namespace SpaceAdventure.Game
             if (!_views.TryGet(id, out EntityView v)) return false;
             if (v.Type == EntityType.Npc) return true;
             if (v.Type != EntityType.Player || v.Root == null) return false;
-            return !SafeAt(_predictor.State.Pos) && !SafeAt(Frame.ToSim(v.Root.GlobalPosition));
+            return !SafeAt(_predictor.State.Pos) && !SafeAt(Frame.Where(v.Root.GlobalPosition));
         }
 
         /// <summary>A player's name, an NPC's display name, "you", or the id.</summary>
@@ -466,7 +466,7 @@ namespace SpaceAdventure.Game
                     _downedIds.Add(best.Id);
                     _downInfo[best.Id] = new DownInfo { BleedLeft = 140, BleedMax = 160, At = Clock.Now };
                     Vector3 p = best.Root.GlobalPosition;
-                    _fps.FaceToward(Eye, p + p.Normalized() * 0.3f);
+                    _fps.FaceToward(Eye, p + Frame.Up(p) * 0.3f);
                     GD.Print($"ui: downnpc (local) {best.Id} {NameOf(best.Id)} at {Eye.DistanceTo(p):0.0} m");
                     return true;
                 }

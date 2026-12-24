@@ -11,6 +11,7 @@ using System.Linq;
 using Godot;
 using SpaceAdventure.Game.UI;
 using SpaceAdventure.Net;
+using SpaceAdventure.Sim;
 
 namespace SpaceAdventure.Game;
 
@@ -39,7 +40,7 @@ internal partial class SolarSystem : Node3D
     private const float Near = 6000, Far = 9500; // drawn at its true distance up to Near, never beyond Far
     private const float GroundFrom = 6000, GroundTo = 7200; // where Haven's terrain gives way to its ball
 
-    private sealed record Body(PlaceDef Place, Vector3 At, MeshInstance3D Ball, ShaderMaterial Paint, MeshInstance3D Glow);
+    private sealed record Body(PlaceDef Place, Vec3 At, MeshInstance3D Ball, ShaderMaterial Paint, MeshInstance3D Glow);
     private readonly List<Body> _bodies = new();
     private readonly Body _sun, _home;
     private readonly Tags _tags = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -86,7 +87,7 @@ internal partial class SolarSystem : Node3D
         return node;
     }
 
-    internal static Vector3 At(double[] v) => new((float)v[0], (float)v[1], (float)v[2]);
+    internal static Vec3 At(double[] v) => new(v[0], v[1], v[2]);
 
     /// <summary>How far away a body at distance d is drawn: always nearer than one behind it.</summary>
     internal static float Drawn(float d) => d <= Near ? d : Far - (Far - Near) * Near / d;
@@ -98,37 +99,38 @@ internal partial class SolarSystem : Node3D
     internal void Look(Camera3D eye, float air, Node3D ground, DirectionalLight3D light, bool tags)
     {
         if (eye == null) return;
-        Vector3 from = eye.GlobalPosition;
+        Vector3 drawn = eye.GlobalPosition;
+        Vec3 from = Frame.Where(drawn); // in 64 bits: these are far away
         foreach (Body b in _bodies)
         {
-            Vector3 way = b.At - from;
+            Vector3 way = Frame.ToGodot(b.At - from);
             float d = way.Length();
             if (d < 1) continue;
             float k = Drawn(d) / d, size = (float)b.Place.Radius * k;
             float solid = b == _home ? Mathf.SmoothStep(GroundFrom, GroundTo, d) : 1;
             if (solid < 1) { k *= .9f; size *= .9f; } // as large, but clear of the terrain it fades over
             b.Ball.Visible = solid > 0 && (b != _sun || air < 1); // by day the sky draws the sun
-            b.Ball.GlobalTransform = new Transform3D(Basis.FromScale(Vector3.One * size), from + way * k);
+            b.Ball.GlobalTransform = new Transform3D(Basis.FromScale(Vector3.One * size), drawn + way * k);
             b.Paint.SetShaderParameter("solid", b == _sun ? 1 - air : solid);
             if (b.Glow != null)
             {
                 b.Glow.Visible = b.Ball.Visible;
                 Basis face = eye.GlobalBasis.Orthonormalized();
-                b.Glow.GlobalTransform = new Transform3D(face.Scaled(Vector3.One * size * 6), from + way * k);
+                b.Glow.GlobalTransform = new Transform3D(face.Scaled(Vector3.One * size * 6), drawn + way * k);
                 ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter("strength", 1 - air);
                 ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter("limb", Limb((float)b.Place.Radius, d));
                 continue;
             }
             b.Paint.SetShaderParameter("air", air);
-            if (_sun != null) b.Paint.SetShaderParameter("sun", (_sun.At - b.At).Normalized());
+            if (_sun != null) b.Paint.SetShaderParameter("sun", Frame.ToGodot((_sun.At - b.At).Normalized()));
         }
 
         // Out here the terrain is a speck that the depth buffer cannot sort,
         // and the light is on us, no longer on the ground.
-        bool away = _home != null && from.DistanceTo(_home.At) > GroundTo;
+        bool away = _home != null && (from - _home.At).Length > GroundTo;
         if (ground != null) ground.Visible = !away;
         if (_sun != null && light != null && (away || _away))
-            light.LookAtFromPosition(Vector3.Zero, ((away ? from : _home.At) - _sun.At).Normalized(), Vector3.Up);
+            light.LookAtFromPosition(Vector3.Zero, Frame.ToGodot(((away ? from : _home.At) - _sun.At).Normalized()), Vector3.Up);
         _away = away;
 
         _tags.Names.Clear();
@@ -140,14 +142,14 @@ internal partial class SolarSystem : Node3D
         }
         _tags.QueueRedraw();
 
-        void Tag(string name, Vector3 at, float radius, Color ink, bool chosen)
+        void Tag(string name, Vec3 at, float radius, Color ink, bool chosen)
         {
-            Vector3 way = at - from;
+            Vector3 way = Frame.ToGodot(at - from);
             float d = way.Length();
             // Beside you it needs no name, and behind Haven it is not seen.
-            if (d < radius * 2.2f + 300 || eye.IsPositionBehind(from + way / d) || Hidden(from, at)) return;
-            Vector2 p = eye.UnprojectPosition(from + way / d * 100);
-            Vector2 edge = eye.UnprojectPosition(from + way / d * 100 + eye.GlobalBasis.Y.Normalized() * (-100 * radius / d * Limb(radius, d)));
+            if (d < radius * 2.2f + 300 || eye.IsPositionBehind(drawn + way / d) || Hidden(from, at)) return;
+            Vector2 p = eye.UnprojectPosition(drawn + way / d * 100);
+            Vector2 edge = eye.UnprojectPosition(drawn + way / d * 100 + eye.GlobalBasis.Y.Normalized() * (-100 * radius / d * Limb(radius, d)));
             _tags.Names.Add((new(p.X, Mathf.Max(edge.Y, p.Y + 6) + 8), $"{name.ToUpperInvariant()}   {SkyBody.Distance(d)}", ink, chosen));
         }
     }
@@ -155,11 +157,12 @@ internal partial class SolarSystem : Node3D
     /// <summary>How much wider than its radius a ball looks from this near.</summary>
     private static float Limb(float radius, float d) => 1 / Mathf.Sqrt(Mathf.Max(.02f, 1 - radius * radius / (d * d)));
 
-    private bool Hidden(Vector3 from, Vector3 at)
+    private bool Hidden(Vec3 from, Vec3 at)
     {
-        if (_home == null || at.DistanceTo(_home.At) < _home.Place.Radius) return false;
-        Vector3 close = Geometry3D.GetClosestPointToSegment(_home.At, from, at);
-        return close.DistanceTo(_home.At) < _home.Place.Radius;
+        if (_home == null || (at - _home.At).Length < _home.Place.Radius) return false;
+        Vec3 way = at - from;
+        double k = System.Math.Clamp(Vec3.Dot(_home.At - from, way) / Vec3.Dot(way, way), 0, 1);
+        return (from + way * k - _home.At).Length < _home.Place.Radius;
     }
 
     private partial class Tags : Control
