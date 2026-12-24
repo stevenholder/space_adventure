@@ -34,21 +34,16 @@ func (c *client) awardLocked(skill string, xp int64) {
 }
 
 // skillsTick runs from the once-a-second sweep goroutine: it converts the
-// tick loop's metre accumulators into XP, sweeps walk-over pickups and POI
+// tick loop's metre accumulators into XP, checks POI
 // discovery, then flushes every pending award.
 func (s *Server) skillsTick() {
 	aw := s.reg.Awards
 
-	type pickupHit struct {
-		c     *client
-		entID uint32
-		stack store.Stack // the instance whole, or what a grant mints
-	}
 	type discoveryHit struct {
 		c   *client
 		poi string
 	}
-	var pickups []pickupHit
+
 	var discoveries []discoveryHit
 
 	s.mu.Lock()
@@ -79,30 +74,6 @@ func (s *Server) skillsTick() {
 			}
 		}
 
-		// Walk-over pickups (GDD "Loot": no prompt, no keypress). The sim's
-		// TryPickup was built for this and never wired — the claim half runs
-		// here under s.mu, the grant half after release, because AddItem
-		// needs the identity and identities never nest under s.mu.
-		// ponytail: 1 Hz sweep; move into the tick if pickup ever feels laggy.
-		if c.seat == 0 {
-			pos := c.entity.State.Pos
-			for _, e := range s.worldEnts {
-				if e.Kind != sim.EntityKind(protocol.EntityTypeLoot) {
-					continue
-				}
-				st, ok := e.Data.(*sim.LootState)
-				if !ok || st.Claimed || st.HoldTicks > 0 {
-					continue
-				}
-				dx, dy, dz := e.Pos[0]-pos[0], e.Pos[1]-pos[1], e.Pos[2]-pos[2]
-				if dx*dx+dy*dy+dz*dz > sim.LootPickupRadius*sim.LootPickupRadius {
-					continue
-				}
-				st.Claimed = true // single-grant, decided under the lock
-				pickups = append(pickups, pickupHit{c, e.ID, st.Stack()})
-			}
-		}
-
 		// POI discovery: entering any layout-zone's mast radius for the
 		// first time EVER pays Recon once. The cache mirrors the persisted
 		// set for the same reason scoutTargets does.
@@ -126,27 +97,6 @@ func (s *Server) skillsTick() {
 		}
 	}
 	s.mu.Unlock()
-
-	// Grant the claimed pickups: identity first, then world removal.
-	for _, ph := range pickups {
-		var granted bool
-		ph.c.ident.Mutate(func(p *store.Player) {
-			granted = sim.GrantLoot(p, ph.stack, s.reg) == nil
-		})
-		s.mu.Lock()
-		if granted {
-			if s.world.Ents[ph.entID] != nil {
-				s.world.Remove(ph.entID)
-			}
-			s.syncWorldEnts()
-			ph.c.awardLocked("scavenging", int64(ph.stack.Qty)*aw.PickupXPPerItem)
-		} else if e := s.world.Ents[ph.entID]; e != nil {
-			if st, ok := e.Data.(*sim.LootState); ok {
-				st.Claimed = false // no space: back on the ground for anyone
-			}
-		}
-		s.mu.Unlock()
-	}
 
 	// Persist discoveries on the sheet.
 	for _, d := range discoveries {
@@ -399,4 +349,29 @@ func (s *Server) loadSkillCaches(c *client) {
 	s.mu.Unlock()
 	s.refreshSkillMults(c) // a reconnecting player arrives already trained
 	s.refreshGear(c)       // and already carrying (Phase 30)
+}
+
+// The caller holds the player identity and world lock, in that order.
+func (s *Server) collectLootLocked(c *client, p *store.Player, id uint32, receipt map[string]int) (int, bool, string) {
+	e := s.world.Ents[id]
+	if e == nil || e.Kind != sim.EntityKind(protocol.EntityTypeLoot) {
+		return 0, false, "gone"
+	}
+	st, ok := e.Data.(*sim.LootState)
+	if !ok || st.Claimed {
+		return 0, false, "gone"
+	}
+	if c.seat != 0 || c.entity.State.Pos.Sub(e.Pos).Len() > sim.LootPickupRadius {
+		return 0, false, "out_of_range"
+	}
+	if st.HoldTicks > 0 {
+		return 0, false, "busy"
+	}
+	count := sim.CollectLoot(s.world, e, c.entity.State.Pos, p, s.reg, receipt)
+	if count == 0 {
+		return 0, true, "no_space"
+	}
+	s.syncWorldEnts()
+	c.awardLocked("scavenging", int64(count)*s.reg.Awards.PickupXPPerItem)
+	return count, s.world.Ents[id] != nil, ""
 }

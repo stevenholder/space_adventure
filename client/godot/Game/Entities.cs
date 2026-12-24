@@ -40,6 +40,7 @@ namespace SpaceAdventure.Game
         public string EquippedItem = "";
         /// <summary>Screenshot rig only (-uiDie): play the death without the server's say-so.</summary>
         public bool RigDead;
+        public uint CorpseSource;
         /// <summary>
         /// Phase 31 downed (arms pass 4): set each frame by Boot.Arms from the
         /// downed set. The body plays downed_idle / crawl instead of the held
@@ -129,6 +130,7 @@ namespace SpaceAdventure.Game
     {
         private readonly Dictionary<uint, EntityView> _views = new Dictionary<uint, EntityView>();
         private readonly Dictionary<uint, string> _pendingLabels = new Dictionary<uint, string>();
+        private readonly Dictionary<uint, uint> _corpseSources = new();
         private readonly Dictionary<uint, ushort> _pendingTypes = new Dictionary<uint, ushort>();
         // Equipment that arrived before the view existed. A view is created on
         // the first SNAPSHOT row, but the join replay sends `equipped` and
@@ -246,6 +248,7 @@ namespace SpaceAdventure.Game
 
         private string ModelFor(uint id, ushort type, string label, string def)
         {
+            if (type == EntityType.Loot && !string.IsNullOrEmpty(def)) return AssetFor(EntityType.Npc, def);
             if (type==EntityType.Node && label=="node.wreck" && Defs.Planet?.Id=="haven" && _assets.Has("struct.reclaim.engine"))
                 return "struct.reclaim.engine";
             if (type==EntityType.Npc && Defs.Planet?.Id=="haven")
@@ -298,6 +301,12 @@ namespace SpaceAdventure.Game
                 _pendingLabels[spawn.EntityId] = name;
                 if (body != null) _pendingBodies[spawn.EntityId] = body;
                 else _pendingBodies.Remove(spawn.EntityId);
+            }
+            else if (spawn.EntityType == EntityType.Loot && data.Split('\0') is [var itemId, var mob, var source] && uint.TryParse(source, out uint npc))
+            {
+                _pendingLabels[spawn.EntityId] = itemId;
+                _pendingDefs[spawn.EntityId] = mob;
+                _corpseSources[spawn.EntityId] = npc;
             }
             else if (spawn.EntityType == EntityType.Structure)
             {
@@ -359,6 +368,7 @@ namespace SpaceAdventure.Game
             Rekey(_views);
             Rekey(_pendingTypes);
             Rekey(_pendingLabels);
+            Rekey(_corpseSources);
             Rekey(_pendingDefs);
             Rekey(_pendingOwners);
             Rekey(_pendingBodies);
@@ -406,6 +416,7 @@ namespace SpaceAdventure.Game
             }
             _pendingTypes.Remove(id);
             _pendingLabels.Remove(id);
+            _corpseSources.Remove(id);
             _pendingDefs.Remove(id);
             _pendingBodies.Remove(id);
             _pendingEquipped.Remove(id);
@@ -749,6 +760,13 @@ namespace SpaceAdventure.Game
                 view.Cruising = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Cruising) != 0;
                 view.Charging = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Charging) != 0;
                 Place(view.Root, kv.Value.Pos, kv.Value.Facing);
+                if (view.CorpseSource != 0)
+                {
+                    // Let the victim finish falling before revealing the stationary loot model.
+                    view.Root.Visible = !_views.TryGetValue(view.CorpseSource, out var victim)
+                        || !victim.Dead || !victim.Root.Visible || victim.Root.Position.DistanceTo(view.Root.Position) > 1;
+                    continue;
+                }
                 if (view.Type == EntityType.Structure && UI.DeliverRules.IsSite(view.Def)) DrawGhost(view);
                 if (view.Type == EntityType.Node)
                 {
@@ -1116,10 +1134,11 @@ namespace SpaceAdventure.Game
             // server resolves against. This is the FALLBACK, not the art: it
             // goes up first and comes down when the real model attaches, so a
             // missing .glb is never an error — worst case, an entity is boxes.
-            MeshInstance3D box = BoxMesh.Attach(root, "model", MeshFor(type, label), _material, 0);
+            _corpseSources.TryGetValue(id, out uint source);
+            MeshInstance3D box = source != 0 ? null : BoxMesh.Attach(root, "model", MeshFor(type, label), _material, 0);
 
             _pendingOwners.TryGetValue(id, out string vowner);
-            var view = new EntityView { Id = id, Type = type, Label = label ?? "", Def = def ?? "", Owner = vowner ?? "", Root = root };
+            var view = new EntityView { Id = id, Type = type, CorpseSource = source, Label = label ?? "", Def = def ?? "", Owner = vowner ?? "", Root = root };
             if (_pendingEquipped.TryGetValue(id, out string held)) { view.EquippedItem = held; _pendingEquipped.Remove(id); }
             if (_pendingWorn.TryGetValue(id, out var wornEarly))
             {
@@ -1144,6 +1163,12 @@ namespace SpaceAdventure.Game
                 view.Anim = CharacterAnim.For(model);
                 if (view.Anim != null) view.Anim.Armed = view.Held != null;
                 view.Model = model;
+                if (view.CorpseSource != 0)
+                {
+                    if (view.Anim != null) view.Anim.RestInDeathPose();
+                    else model.RotateX(-Mathf.Pi / 2);
+                    return;
+                }
                 if (asset=="struct.reclaim.engine")
                     model.RotationDegrees = new(0, 148 + 32*(id%3), 0);
                 if(type==EntityType.Npc && Defs.Planet?.Id=="haven")

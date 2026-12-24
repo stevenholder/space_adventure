@@ -49,7 +49,7 @@
 //   open [who]                  tap F on a chest / bag (default my nearest chest)
 //   fight <s> <who> [m]         a player's fight: aim, fire, reload, walk round cover
 //   drop <item> <qty>           Ctrl-click a bag stack out (lands 2 m ahead)
-//   loot [m]                    walk over every drop within m
+//   loot [m]                    interact with every drop within m
 //   note <text>                 a log line (the storyboard caption source)
 //   quit                        end the session
 
@@ -230,6 +230,7 @@ namespace SpaceAdventure.Game
         {
             EntityType.Npc when v.Label is "npc.forge" or "npc.workbench" => 0.9f,   // a station's aim point (cmd.go)
             EntityType.Npc => 1.6f,
+            EntityType.Loot => 0.3f,
             EntityType.Player => 0.4f,
             EntityType.Node => 0.4f,
             EntityType.Vehicle => 0.8f,
@@ -680,7 +681,7 @@ namespace SpaceAdventure.Game
                 }
                 case "loot":
                 {
-                    // loot [m]: every drop within m (default 40): walk to it (walk-over pickup), F if it is still there.
+                    // loot [m]: every drop within m (default 40): walk to it and interact.
                     float r = a.Length > 1 ? F(a[1]) : 40f;
                     int n = 0;
                     for (int k = 0; k < 12; k++)
@@ -689,10 +690,10 @@ namespace SpaceAdventure.Game
                         if (d == null) break;
                         await ApproachTo(d.Root.GlobalPosition, 2.2f);
                         await Wait(0.6);
-                        if (_views.TryGet(d.Id, out _)) { PtFace(d); await Wait(0.3); OnInteract(); await Wait(0.8); }   // F · pick up (a walk-over drop is gone already)
+                        if (_views.TryGet(d.Id, out _)) { PtFace(d); await Wait(0.3); OnInteract(); await Wait(0.8); }
                         n++;
                     }
-                    GD.Print($"pt: loot: walked over {n} drops; {PtState()}");
+                    GD.Print($"pt: loot: interacted with {n} drops; {PtState()}");
                     break;
                 }
                 case "board":

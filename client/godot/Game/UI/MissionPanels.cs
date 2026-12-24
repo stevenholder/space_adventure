@@ -42,6 +42,10 @@ namespace SpaceAdventure.Game.UI
         /// <summary>Bag + worn count of an item (Boot sets it); a fetch's bar shows what you carry.</summary>
         public Func<string, int> Carried;
         public Func<bool> OnHaven;
+        public Func<string> HuntAction;
+
+        internal static string HuntSub(MissionRow offer, int kills, string action) =>
+            $"{action}\n{kills} / {offer.count} credited • {offer.reward} CR paid automatically at {offer.count} kills";
 
         /// <summary>
         /// Playtest 2026-12-20: the server counts a fetch only at turn-in, so
@@ -123,6 +127,8 @@ namespace SpaceAdventure.Game.UI
                     Rebuild();
                 }));
                 string sub = offer == null ? "" : (string.IsNullOrEmpty(offer.text) ? $"{offer.reward} cr" : $"{offer.text}  ·  {offer.reward} cr");
+                if (haven && mid == "mission.cull.wild" && offer != null && HuntAction != null)
+                    sub = HuntSub(offer, kv.Value.count, HuntAction());
                 body.AddChild(Styles.Card(TypeColor(type), Styles.Tile(TypeGlyph(type), TypeColor(type)), name, Styles.Cream, sub, trailing.ToArray()));
             }
             if (!anyActive) Line(body, "no active missions", Styles.Dust);
@@ -138,7 +144,7 @@ namespace SpaceAdventure.Game.UI
                 {
                     Line(body, $"[{Binds.Name(Binds.Of("map"))}] Pin a destination and explore without a job.", Styles.Cream, 14);
                     Line(body, "West gate   /   Salvage wrecks or head northwest to the old scrapyard.", Styles.Dust, 13);
-                    Line(body, "East gate   /   Mine ore or hunt after accepting Pest Control.", Styles.Dust, 13);
+                    Line(body, "East gate   /   Mine ore or accept Pest Control at Vex or Oru before hunting.", Styles.Dust, 13);
                 }
             }
             else if (_log.Offers.Count == 0)
@@ -147,6 +153,8 @@ namespace SpaceAdventure.Game.UI
             }
             else
             {
+                if (haven)
+                    Line(body, $"Accept a mission here. [{Binds.Name(Binds.Of("journal"))}] Track progress in your journal.", Styles.Cream, 13);
                 foreach (var o in _log.Offers)
                 {
                     bool active = _log.State.TryGetValue(o.id, out var st) && st.active;

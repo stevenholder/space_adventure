@@ -9,7 +9,7 @@
  *   (Commerce) -> fly the committed C34 arc as pilot and land (Piloting,
  *   plus the clean-landing bonus) -> drive the rover out and back
  *   (Driving) -> walk the solved route into the camp (Recon fires on
- *   entering the POI) -> fight (Marksmanship) -> walk onto the kill's
+ *   entering the POI) -> fight (Marksmanship) -> interact with the kill's
  *   drop while still shooting (Scavenging) -> read the sheet, drop the
  *   connection, come back on the same token and read it again.
  *
@@ -461,8 +461,7 @@ check('a hostile died to us', killedId !== 0, `entity ${killedId}${dead() ? ' (w
 await wait(() => lastXP('marksmanship') > 0, 3000)
 check('Marksmanship trained on damage and the kill', lastXP('marksmanship') >= 2 * myHits, `${lastXP('marksmanship')} xp for ${myHits} hits`)
 
-// Walk onto the drop while still shooting whoever is left: the camp keeps
-// firing, and standing still on a crate is how t16's player died.
+// Approach and loot the body while still fighting the remaining enemies.
 act = 'loot'
 const lootId = await wait(() => [...c.spawns].find(([id, v]) => v.type === 6 && !lootBefore.has(id) && c.ents.get(id))?.[0], 3000)
 check('the kill dropped loot', !!lootId, `entity ${lootId}`)
@@ -474,6 +473,7 @@ if (lootId && !dead()) {
     if (!c.spawns.has(lootId)) break // taken: the drop despawns on grant
     const d = sub(lootPos, me().pos)
     const close = Math.hypot(...d) <= 1.0
+    if (close && (await sendCmd(0x0026, { target: lootId }))?.status === 0) break
     const up = norm(me().pos), lk = close ? [1, 0, 0] : norm(tangent(d, up))
     c.ws.send(input([0, close ? 0 : 1, lk[0], lk[1], lk[2]], close ? 0 : 0x0001, c.seq++))
     const foe = nearestVisible()

@@ -326,7 +326,7 @@ internal sealed class HavenPort
                 Sign("MARKET",3.55f,.46f,.52f);
                 Light(new(0,3.84f,-3.82f),"ffe8bc",1.5f,5.2f);
                 Sign("MARKET",3.68f,-1.93f,.47f);
-                Sign("VEX   /   TRADE",3.37f,-1.93f,.175f);
+                Sign("VEX • JOBS   /   MIRA • TRADE",3.37f,-1.93f,.175f);
                 Light(new(0,2.18f,-.29f),"ffc777",.85f,3.4f);
                 Light(new(0,2.12f,1.57f),"ffc777",.75f,5.4f);
                 Light(new(0,4,2.64f),"ffeed6",.48f,5);

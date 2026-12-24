@@ -243,7 +243,8 @@ namespace SpaceAdventure.Game
                 // A node is a metre of rock and the bench a slab at 0.9 m:
                 // aim at those, not 1.7 m over them, and an NPC at its own
                 // eye (server cmd.go aimHeight).
-                float aim = downed != null ? 0.3f
+                if (v.Type == EntityType.Loot && targetPos.DistanceTo(eye - eye.Normalized() * FpsController.EyeHeight) > 1.5f) continue;
+                float aim = downed != null || v.Type == EntityType.Loot ? 0.3f
                     : v.Type == EntityType.Node || v.Type == EntityType.Structure ? 0.6f
                     : v.Type == EntityType.Npc && UI.CraftRules.StationOfNpc(_character.Defs, v.Label) != "" ? 0.9f
                     : v.Type == EntityType.Npc ? _character.Defs.Npc(v.Label).EyeHeight
@@ -267,7 +268,8 @@ namespace SpaceAdventure.Game
                 TargetType = v.Type;
                 Prompt = downed ?? v.Type switch
                 {
-                    EntityType.Loot => $"{InteractKey}  ·  pick up",
+                    EntityType.Loot when v.CorpseSource != 0 => $"{InteractKey}  ·  loot body",
+                    EntityType.Loot => $"{InteractKey}  ·  pick up {_character.Defs.ItemName(v.Label)}",
                     EntityType.Vehicle => VehiclePrompt(InteractKey, "drive", v.Owner, _views.LabelOf(_selfId)),
                     EntityType.Ship => VehiclePrompt(InteractKey, "fly", v.Owner, _views.LabelOf(_selfId)),
                     EntityType.Player => $"{InteractKey}  ·  invite {v.Label} to party",

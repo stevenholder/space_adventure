@@ -202,6 +202,9 @@ func structureOf(e *sim.Ent) *structureState {
 // spawnData is a world ent's spawn row data: the def, and for a structure
 // NUL and the owner's name (PROTOCOL "spawn").
 func spawnData(e *sim.Ent) []byte {
+	if st, ok := e.Data.(*sim.LootState); ok && st.Corpse != "" {
+		return []byte(fmt.Sprintf("%s\x00%s\x00%d", e.Def, st.Corpse, st.Source))
+	}
 	if st := structureOf(e); st != nil {
 		return []byte(e.Def + "\x00" + st.OwnerName)
 	}

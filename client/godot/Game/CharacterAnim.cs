@@ -254,6 +254,22 @@ namespace SpaceAdventure.Game
         /// <summary>The body carries the downed set.</summary>
         public bool HasDownedClips => _player.HasAnimation("downed_idle") && _player.HasAnimation("crawl");
 
+        /// <summary>Hold a lootable model at the end of its death animation, even on late join.</summary>
+        internal void RestInDeathPose()
+        {
+            if (_player.HasAnimation("die"))
+            {
+                _player.Play("die", 0);
+                _player.Seek(DeathLength, true);
+            }
+            else if (_model != null)
+            {
+                _fellAt = Clock.Now - FallTime;
+                Fall(true);
+            }
+            _player.Pause();
+        }
+
         /// <summary>Call every frame with the body's observed ground speed.</summary>
         public void Drive(float speed, bool dead, bool downed = false)
         {

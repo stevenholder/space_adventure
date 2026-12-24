@@ -554,8 +554,13 @@ func (s *Server) dropNPCLoot(n *npcAI) {
 		return
 	}
 	n.dropped = true
-	sim.DropLoot(s.world, s.reg, n.arch.Loot, n.ent.Pos, s.nextWorldID, s.rng,
+	body := sim.DropLoot(s.world, s.reg, n.arch.Loot, n.ent.Pos, s.nextWorldID, s.rng,
 		sim.StepCtx{World: s.world, Events: &s.pendingEvents}, n.lootExtra)
+	if body != nil {
+		st := body.Data.(*sim.LootState)
+		st.Corpse, st.Source = n.ent.Def, n.ent.ID
+		body.Quat = n.ent.Quat
+	}
 	// Newly created drops have to reach worldEnts too, or they are simulated
 	// but never appear in a snapshot — the same shape as the Phase 2 bug where
 	// NPCs existed server-side and no client could see them.

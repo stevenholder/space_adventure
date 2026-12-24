@@ -88,6 +88,7 @@ type cmdWorld struct {
 	// (use.go). Takes s.mu itself. Nil in fixtures that never throw.
 	Throw   func(item string, t defs.Throw)
 	FindNPC func(entityID uint32) (npc defs.NPC, pos sim.Vec, ok bool)
+	Loot    func(uint32, map[string]int) (int, bool, string)
 	// FindNode resolves a resource node (Phase 12): its def, position and
 	// remaining yields. Nil in registries that place none.
 	FindNode func(entityID uint32) (node defs.Node, pos sim.Vec, health int, ok bool)
@@ -887,6 +888,26 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
 			"bill": res.Bill, "pct": res.Pct, "inventory": w.Player.Inventory,
 		}))
+
+	case protocol.OpLoot:
+		var body struct {
+			Target uint32 `json:"target"`
+		}
+		if !decodeStrict(req.Data, &body) || body.Target == 0 {
+			return reply(protocol.StatusMalformed, nil)
+		}
+		if w.Loot == nil {
+			return reply(protocol.StatusNotFound, nil)
+		}
+		if w.Busy != nil && w.Busy() {
+			return refuse("busy")
+		}
+		items := map[string]int{}
+		count, left, reason := w.Loot(body.Target, items)
+		if reason != "" {
+			return refuse(reason)
+		}
+		return reply(protocol.StatusOK, encodeJSON(map[string]any{"inventory": w.Player.Inventory, "equipped": w.Player.Equipped, "collected": count, "items": items, "remaining": left}))
 
 	case protocol.OpDrop:
 		// Phase 29: an instance (uid) or qty of a stackable leaves the bag
