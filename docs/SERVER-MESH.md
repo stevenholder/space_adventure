@@ -785,7 +785,9 @@ KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a
   every `arrival_id` needs its committed transfer. Its own test feeds it copies
   and losses (`TestBooks`).
 - **`test/mesh-faults.mjs`** starts two hosts, two gateways and a Postgres with an
-  asynchronous standby, and breaks them under the pilots.
+  asynchronous standby, and breaks them under the pilots. After each fault
+  **every** pilot that had crossed before it must cross twice more within 150 s;
+  the ones that do not are named.
 - **`test/mesh-cluster.sh`** does the long run in a namespace that it makes and
   deletes, with a database of its own.
 
@@ -813,6 +815,21 @@ host has the place):
 
 The audit found nothing after any of them, with three committed crossings lost
 in F31. So a lagging standby undoes, and does not copy.
+
+**What the check on every pilot found**, each fixed with a test of its own:
+
+- A host kept a note of characters it had let go. When a failover undid the
+  letting go, the host was the owner again and refused the player for good
+  (`Host.Forget`, `TestTravelCrossingUndone`).
+- When a failover undid the first save after an arrival, and the host lived on,
+  nothing finished the crossing until that host's next start. Now the login that
+  meets it does (`Host.RecoverLate`, `TestTravelFirstSaveUndone`).
+- A player on foot whose own empty ship was adrift in space had no ship. It is
+  taken away and a new one parked (`TestShipAdriftComesBack`).
+- After a restart everybody logs in at once. From the eighth ship on they were
+  parked inside one another, and some were later found adrift in space. Each now
+  gets ground of its own (`TestManyShipsPark`). The ordinary server had this
+  fault too.
 
 **One gap is left in F31.** The sequence that numbers items can go back as well.
 If a host reserved a block of numbers in the very moments that were lost, two
@@ -860,7 +877,7 @@ neither the game server's; the time is 36 minutes, the last 30 with the crowd):
 
 ## Before production
 
-Nothing here is done, and all of it needs the owner's approval. Read from the
+Nothing here is in production yet, and all of it needs the owner's approval. Read from the
 production cluster on 2026-12-24, without changing it: four equal nodes of 4
 cores and 8 GB, nearly idle, disks local to a node, one game server and two
 database instances.
@@ -873,7 +890,7 @@ database instances.
 - **The standby follows without being waited for**, so losing the primary can
   lose the last commits: F31. It undoes a crossing and copies nothing, but for
   one small gap ("Load and faults"). `postgresql.synchronous` with
-  `dataDurability: preferred` closes it. Tried 2026-12-24 with the production
+  `dataDurability: preferred` closes it (in the manifest since #316). Tried 2026-12-24 with the production
   manifest in a throwaway namespace: it takes effect without a restart, a commit
   takes 6 ms instead of 3, writes went on when the standby was deleted (the
   slowest took 0.8 s), and the last write before the primary was killed was there

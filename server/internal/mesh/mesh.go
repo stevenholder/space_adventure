@@ -123,14 +123,14 @@ type Host struct {
 	Info HostInfo
 
 	mu     sync.Mutex
-	places map[Place]int64 // the epoch each was taken at
-	taken  map[string]hold // by token
-	good   time.Time       // just before the last renewal that worked was sent
+	places map[Place]int64       // the epoch each was taken at
+	taken  map[string]*Character // by token; taking while the database is asked
+	good   time.Time             // just before the last renewal that worked was sent
 }
 
 // Register starts a lease for this process.
 func (d *DB) Register(ctx context.Context, info HostInfo) (*Host, error) {
-	h := &Host{db: d, UID: newID(), Info: info, places: map[Place]int64{}, taken: map[string]hold{}, good: time.Now()}
+	h := &Host{db: d, UID: newID(), Info: info, places: map[Place]int64{}, taken: map[string]*Character{}, good: time.Now()}
 	// Registrations nobody refers to any more, a day after they ended.
 	if _, err := d.sql.ExecContext(ctx, `DELETE FROM mesh_host h WHERE lease_until_ms < `+dbNow+` - 86400000
 		AND NOT EXISTS (SELECT 1 FROM mesh_place p WHERE p.host_uid = h.host_uid)

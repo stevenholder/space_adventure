@@ -8,6 +8,7 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 func shipsInWorld(s *Server) []*sim.Ent {
@@ -125,6 +126,85 @@ func TestShipPurchaseSpawnsAndPersists(t *testing.T) {
 	}
 	if n := len(shipsInWorld(s)); n != 1 {
 		t.Fatalf("%d ships after reconnect, want 1 (no duplicates)", n)
+	}
+}
+
+// After a restart everybody comes back at once: more ships than the row has
+// slots, all in one tick. Each gets ground of its own and stays there.
+func TestManyShipsPark(t *testing.T) {
+	s, err := NewHaven()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.CloseAll()
+	const n = 40
+	for i := range n {
+		s.ensureShip(fmt.Sprintf("owner %d", i))
+	}
+	was := map[uint32]sim.Vec{}
+	s.mu.Lock()
+	for id, e := range s.world.Ents {
+		if _, ok := e.Data.(*sim.ShipState); ok {
+			was[id] = sim.Vec(e.Pos)
+		}
+	}
+	s.mu.Unlock()
+	if len(was) != n {
+		t.Fatalf("%d ships parked", len(was))
+	}
+	for range 200 {
+		s.tick()
+	}
+	ships := shipsInWorld(s)
+	if len(ships) != n {
+		t.Fatalf("%d ships", len(ships))
+	}
+	for i, a := range ships {
+		if d := sim.Vec(a.Pos).Sub(was[a.ID]).Len(); d > 1 {
+			t.Errorf("ship %d moved %.1f m", a.ID, d)
+		}
+		for _, b := range ships[:i] {
+			if d := sim.Vec(a.Pos).Sub(sim.Vec(b.Pos)).Len(); d < 6 {
+				t.Errorf("ships %d and %d are %.1f m apart", a.ID, b.ID, d)
+			}
+		}
+	}
+}
+
+// An empty ship in space is out of its owner's reach: the next join has one on
+// the ground. One somebody sits in stays where it is.
+func TestShipAdriftComesBack(t *testing.T) {
+	s, _ := newTestServer(t)
+	s.ensureShip("test-pilot")
+	ship := waitShips(t, s, 1)[0]
+	s.mu.Lock()
+	v := ship.Data.(*sim.ShipState)
+	ship.Pos, ship.Flags = [3]float64(terrain.Normalize(sim.Vec(ship.Pos)).Scale(1400)), protocol.FlagSpace
+	v.Space, v.Grounded, v.Seats[2] = true, false, 77
+	s.mu.Unlock()
+	now := func() *sim.Ent {
+		s.ensureShip("test-pilot")
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		var out *sim.Ent
+		for _, e := range s.world.Ents {
+			if _, ok := e.Data.(*sim.ShipState); ok {
+				if out != nil {
+					t.Fatal("two ships")
+				}
+				out = e
+			}
+		}
+		return out
+	}
+	if now() != ship {
+		t.Fatal("the ship was taken from under its passenger")
+	}
+	s.mu.Lock()
+	v.Seats[2] = 0
+	s.mu.Unlock()
+	if e := now(); e == ship || sim.Vec(e.Pos).Len() > 200 {
+		t.Fatalf("the ship is still at %.0f m", sim.Vec(e.Pos).Len())
 	}
 }
 

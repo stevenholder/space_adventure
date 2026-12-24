@@ -468,6 +468,39 @@ func (s *Server) RecoverArrivals(ctx context.Context) error {
 	return err
 }
 
+// recoverLate is RecoverArrivals for one character while the host runs: a
+// standby that lacked the last commits became the database, and it has them
+// back in an arrival this host finished long ago, and dropped since. No lock
+// held.
+func (s *Server) recoverLate(token string) {
+	s.mesh.late.Lock()
+	defer s.mesh.late.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	r, err := s.mesh.host.RecoverLate(ctx, s.mesh.place, token)
+	if err != nil {
+		if !errors.Is(err, mesh.ErrHeld) && !errors.Is(err, mesh.ErrTransfer) {
+			log.Printf("travel: a late arrival: %v", err)
+		}
+		return // the next login tries again
+	}
+	snap, err := s.readSnapshot(r.Snapshot.Version, []byte(r.Snapshot.JSON))
+	if err != nil {
+		log.Printf("travel: recovering %s: %v", r.TransferID, err)
+		return
+	}
+	// The ship they were dropped from may still be here.
+	s.mu.Lock()
+	for _, c := range r.Characters {
+		if ship := s.shipOf(c.Token()); ship != nil && ship.Data.(*sim.ShipState).Empty() {
+			s.world.Remove(ship.ID)
+		}
+	}
+	s.mu.Unlock()
+	log.Printf("travel: %s: %d character(s) arrive again, late", r.TransferID, len(r.Characters))
+	s.activate(r.TransferID, snap, r.Characters)
+}
+
 // waitAhead makes l a stream opened ahead of an arrival: it is quiet until
 // then, and only pings tell that it lives.
 func waitAhead(l *link) {

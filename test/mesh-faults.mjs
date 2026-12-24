@@ -145,13 +145,13 @@ async function main () {
   if (process.env.TRACE) args.push('-trace')
   const load = spawn(path.join(dir, 'meshload'), args, { stdio: ['ignore', 'pipe', 'pipe'] })
   procs.load = { child: load }
-  let out = '', now = { arrivals: 0, lost: 0 }
+  let out = '', now = { arrivals: 0, lost: 0 }, each = [], left = ''
   load.stdout.on('data', (d) => { out += d })
   const log = createWriteStream(path.join(dir, 'meshload.log')); load.stderr.pipe(log)
   load.stderr.on('data', (d) => {
     for (const l of String(d).split('\n')) {
       const m = l.match(/s (\d+) arrivals, \d+ logins, (\d+) lost/)
-      if (m) now = { arrivals: +m[1], lost: +m[2] }; else if (l.includes('AUDIT')) say(l)
+      if (m) now = { arrivals: +m[1], lost: +m[2] }; else if (l.startsWith('each ')) each = l.slice(5).split(' ').map(Number); else if (l.includes('AUDIT')) say(l)
     }
   })
   const ended = new Promise((r) => load.on('exit', r))
@@ -159,16 +159,25 @@ async function main () {
   ended.then((c) => { done = c ?? 1 })
   const flying = async (n, ms) => { const from = now.arrivals; for (const end = Date.now() + ms; Date.now() < end && done === null; await sleep(500)) if (now.arrivals >= from + n) return true; return false }
 
+  // Every pilot that had crossed before, not only the busy ones, twice: the
+  // first arrival may be a crossing the fault only delayed.
+  const again = async (was, ms) => {
+    for (const end = Date.now() + ms; Date.now() < end && done === null; await sleep(500)) {
+      left = was.map((n, i) => n && each[i] < n + 2 ? i : -1).filter((i) => i >= 0).join()
+      if (!left) return true
+    }
+    return false
+  }
   if (pick.length) {
     if (!await flying(opt.pilots * 2, 240000)) throw new Error('the pilots do not cross')
     for (const n of pick) {
-      const from = { ...now }, t = Date.now(), was = await holders()
+      const from = { ...now }, before = [...each], t = Date.now(), was = await holders()
       say(`${n}: after ${now.arrivals} arrivals`)
       await FAULTS[n]()
       const lifted = Date.now()
       if (!await held(60000, GONE[n], was)) fail(`${n}: a place has no host a minute later`)
       const places = (Date.now() - lifted) / 1000
-      if (!await flying(opt.pilots, 120000)) fail(`${n}: the pilots do not cross again`)
+      if (!await again(before, 150000)) fail(`${n}: pilots ${left} do not cross again`)
       await sleep(6000) // one more audit
       const r = { fault: n, places_back_s: places, crossing_again_s: (Date.now() - lifted) / 1000 - 6, connections_lost: now.lost - from.lost, restarts: Object.entries(procs).filter(([, p]) => p.restarts).map(([k, p]) => `${k} ${p.restarts}`).join() }
       report.push(r)

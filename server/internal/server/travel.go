@@ -679,6 +679,7 @@ func (s *Server) departed(t *trip) {
 	for _, c := range t.crew {
 		c.frozen.Store(false)
 		s.meshForget(c.ident.token, c.ident)
+		s.mesh.host.Forget(c.ident.mesh.char)
 		s.bountyClientGone(c)
 	}
 	if len(late) > 0 {

@@ -45,6 +45,8 @@ type crossing struct {
 
 	crewed, arrived, logins, lost, cargo, parties, dropped, stranded atomic.Int64
 
+	each []atomic.Int64 // arrivals of each pilot
+
 	mu      sync.Mutex
 	freeze  []float64 // ms: hold to arrive
 	silence []float64 // ms: last snapshot before an arrival to the first after
@@ -94,7 +96,7 @@ func runCross(args []string) error {
 		return errors.New("-db is needed: without the audit a run proves nothing")
 	}
 	x := &crossing{urls: urls, run: fmt.Sprintf("meshload-%d", time.Now().UnixNano()), seed: *seed, n: *n, crew: *crew,
-		drop: *drop, trace: *trace, reasons: map[string]int{}, pads: make(chan struct{}, 4)}
+		drop: *drop, trace: *trace, reasons: map[string]int{}, each: make([]atomic.Int64, *n), pads: make(chan struct{}, 4)}
 	books, err := openBooks(*dsn, x.run)
 	if err != nil {
 		return err
@@ -146,6 +148,11 @@ func runCross(args []string) error {
 		}
 		audit(false)
 		fmt.Fprintf(os.Stderr, "%.0fs %d arrivals, %d logins, %d lost\n", time.Since(start).Seconds(), x.arrived.Load(), x.logins.Load(), x.lost.Load())
+		each := make([]int64, *n)
+		for i := range each {
+			each[i] = x.each[i].Load()
+		}
+		fmt.Fprintln(os.Stderr, "each", strings.Trim(fmt.Sprint(each), "[]")) // mesh-faults.mjs reads it
 	}
 	secs := time.Since(start).Seconds()
 	after := make([]series, len(pages))
@@ -228,6 +235,63 @@ func (x *crossing) pilot(ctx context.Context, i int) {
 	}
 }
 
+// detour is which way to walk after d on the way to the ship: straight on (0)
+// for 4 s, then to one side, to the other, each time longer, until whatever
+// stands between is passed.
+func detour(d time.Duration) float64 {
+	side := 1.0
+	for leg := 2 * time.Second; ; leg += time.Second {
+		if d < 4*time.Second {
+			return 0
+		}
+		if d -= 4 * time.Second; d < leg {
+			return side
+		}
+		d -= leg
+		side = -side
+	}
+}
+
+// Haven's spawn is a walled plaza, 36 m across. ways are the ways out, as
+// points (x, z) to walk to: the front gate, where a ship may be parked just
+// outside, and the gate on the left.
+var ways = [][][2]float64{
+	{{0, 10}, {0, 18}, {0, 23}},
+	{{0, 10}, {-12, 10}, {-12, 0}, {-24, 0}, {-24, 26}},
+}
+
+const wayTime = 20 * time.Second // then the next one
+
+func inPlaza(at terrain.Vec) bool {
+	return math.Abs(at[0]) < 19 && at[2] > -15 && at[2] < 23 && at[1] > 0 && at.Len() < 170
+}
+
+// heading is which way to walk from at to the ship: out of the plaza first,
+// then straight, each leg with detours.
+func (p *pilot) heading(now time.Time, at, ship terrain.Vec) terrain.Vec {
+	up := terrain.Normalize(at)
+	if p.wayAt.IsZero() || inPlaza(at) && now.Sub(p.wayAt) > wayTime {
+		p.wayAt, p.legAt, p.leg = now, now, 0
+		if p.way++; !inPlaza(at) {
+			p.leg = 99
+		}
+	}
+	to := ship
+	if way := ways[p.way%len(ways)]; p.leg < len(way) {
+		next := terrain.Vec{way[p.leg][0], at[1], way[p.leg][1]}
+		if math.Hypot(next[0]-at[0], next[2]-at[2]) < 1.5 {
+			p.leg, p.legAt = p.leg+1, now
+		}
+		to = next
+	}
+	d := to.Sub(at)
+	flat := terrain.Normalize(d.Sub(up.Scale(d.Dot(up))))
+	if side := detour(now.Sub(p.legAt)); side != 0 {
+		flat = terrain.Cross(up, flat).Scale(side)
+	}
+	return flat
+}
+
 func pilotName(i int) string { return fmt.Sprintf("pilot %03d", i) }
 
 func shortErr(err error) string {
@@ -250,15 +314,16 @@ var errStranded = errors.New("no ship to fly")
 
 // pilot is one player. Only its session goroutine touches it.
 type pilot struct {
-	x      *crossing
-	i      int
-	name   string
-	rng    *rand.Rand
-	ray    terrain.Vec
-	inward bool
-	onPad  bool
-	lostAt time.Time
-	seen   bool // this connection has shown our body
+	x       *crossing
+	i       int
+	name    string
+	rng     *rand.Rand
+	ray     terrain.Vec
+	inward  bool
+	onPad   bool
+	lostAt  time.Time
+	crossed time.Time
+	seen    bool // this connection has shown our body
 
 	conn   *websocket.Conn
 	self   uint32
@@ -270,6 +335,10 @@ type pilot struct {
 	crew   int  // the pilot this one rides with, or who rides with it; -1: nobody
 	rides  bool // wants to ride
 	riding bool // sits in a passenger's seat
+	way    int  // which of ways to walk, since wayAt; leg of it, since legAt
+	leg    int
+	wayAt  time.Time
+	legAt  time.Time
 	since  time.Time
 	held   int64 // the uid of the rifle that goes in and out
 }
@@ -353,6 +422,7 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 		boardAt, noShipSince time.Time
 		walkSince, toldAt    time.Time
 		lastIn               protocol.Input
+		told                 string          // the last thing about a crossing
 		before               protocol.Entity // our ship before the arrival
 		awaiting             bool
 	)
@@ -416,6 +486,7 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 				if t.Phase != "approach" {
 					x.count(strings.TrimSuffix(t.Phase+" "+t.Reason, " "))
 				}
+				told = fmt.Sprintf("%s %s %s %s", t.Phase, t.Place, t.Reason, now.Format("15:04:05"))
 				switch t.Phase {
 				case "hold":
 					holdAt = now
@@ -433,6 +504,8 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 						return err
 					}
 					x.arrived.Add(1)
+					x.each[p.i].Add(1)
+					p.crossed = now
 					if p.riding {
 						x.crewed.Add(1)
 					}
@@ -458,6 +531,15 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 				}
 				if !p.seen {
 					p.seen = true
+					if x.trace {
+						fmt.Fprintf(os.Stderr, "%s joined %s as %d: seat %d of %d at %.0f m, ships", p.name, now.Format("15:04:05.0"), p.self, me.Seat, me.ParentID, vec(me.Pos).Len())
+						for id, s := range p.spawns {
+							if s.EntityType == protocol.EntityTypeShip && strings.HasSuffix(string(s.Data), p.name) {
+								fmt.Fprintf(os.Stderr, " %d at %.0f m flags %#x", id, vec(p.ents[id].Pos).Len(), p.ents[id].Flags)
+							}
+						}
+						fmt.Fprintln(os.Stderr)
+					}
 					if !lostAt.IsZero() {
 						x.add(&x.rejoin, ms(now.Sub(lostAt)))
 					}
@@ -485,11 +567,11 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 			}
 			in := protocol.Input{}
 			ship, aboard := p.ents[me.ParentID]
-			if p.onPad && x.trace && now.After(toldAt) {
+			if x.trace && now.After(toldAt) && now.Sub(p.crossed) > 40*time.Second {
 				toldAt = now.Add(10 * time.Second)
 				own, has := p.shipOf(p.i)
-				fmt.Fprintf(os.Stderr, "%s on the ground: seat %d of %d, own ship %v %d, %.1f m away, flags %#x, speed %.1f, at %.1f m, rides %v, thrust %v\n",
-					p.name, me.Seat, me.ParentID, has, own.ID, vec(own.Pos).Sub(vec(me.Pos)).Len(), own.Flags, vec(own.Vel).Len(), vec(me.Pos).Len(), p.rides, lastIn)
+				fmt.Fprintf(os.Stderr, "%s not crossing: seat %d of %d, own ship %v %d, %.1f m away, flags %#x, speed %.1f, at %.1f m, rides %v, inward %v, last told %s, self %d, input %v, place %.2f, ship %.2f\n",
+					p.name, me.Seat, me.ParentID, has, own.ID, vec(own.Pos).Sub(vec(me.Pos)).Len(), own.Flags, vec(own.Vel).Len(), vec(me.Pos).Len(), p.rides, p.inward, told, p.self, lastIn, me.Pos, own.Pos)
 			}
 			switch {
 			case aboard && me.ParentID != 0:
@@ -549,18 +631,11 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 					}
 					break
 				}
-				up := terrain.Normalize(vec(me.Pos))
-				flat := terrain.Normalize(d.Sub(up.Scale(d.Dot(up))))
 				in.MoveY, in.ActionMask = 1, protocol.ActionSprint
-				in.LookDir = [3]float32{float32(flat[0]), float32(flat[1]), float32(flat[2])}
 				if walkSince.IsZero() {
-					walkSince = now
+					walkSince, p.wayAt, p.way = now, time.Time{}, -1
 				}
-				// Straight on for 4 s, then 3 s any other way: round whatever is
-				// between, as a player would see it.
-				if w := now.Sub(walkSince); w%(7*time.Second) > 4*time.Second {
-					flat = bearing(vec(me.Pos), float64(int(w/(7*time.Second))*(p.i+2))*2.399963)
-				}
+				flat := p.heading(now, vec(me.Pos), vec(own.Pos))
 				if now.Sub(walkSince) > 45*time.Second {
 					p.leavePad() // let the next one try
 				}

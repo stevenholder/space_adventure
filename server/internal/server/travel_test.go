@@ -839,6 +839,81 @@ func TestTravelRecovered(t *testing.T) {
 	})
 }
 
+// F31: a standby without the last commits takes over, and has the crossing but
+// not the first save after it. The host that made it is alive, and drops the
+// pilot, because its saves are refused now. The next login finishes the arrival.
+func TestTravelFirstSaveUndone(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	exec := func(q string) {
+		t.Helper()
+		if _, err := r.st.DB.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := fly(t, r.url, "?mesh=1")
+	r.space.structWriteMu.Lock() // no save gets through
+	r.launch(r.haven, up.Scale(1480), up, 40)
+	f.await(protocol.PhaseArrive, 1)
+	exec(`CREATE TABLE standby AS SELECT * FROM player`)
+	defer exec(`DROP TABLE standby`)
+	r.space.structWriteMu.Unlock()
+	left := func() (n int) { r.scan(&n, `SELECT count(*) FROM player WHERE arrival_id IS NOT NULL`); return n }
+	eventually(t, "the first save", func() bool { return left() == 0 })
+	was := r.space.pilot()
+	// By then the pilot may have crossed again: the host knows a later epoch.
+	exec(`UPDATE player p SET owner_epoch = s.owner_epoch - 1, arrival_id = s.arrival_id, save_rev = s.save_rev, safe_place = s.safe_place FROM standby s WHERE s.token = p.token`)
+	if left() != 1 {
+		t.Fatal("the database did not go back")
+	}
+	was.ident.save(context.Background()) // refused
+	eventually(t, "the pilot is dropped", func() bool { return r.space.pilot() != was })
+	f.conn.Close()
+
+	g := fly(t, r.url, "?mesh=1")
+	c := r.space.pilot()
+	if c == nil || g.id != c.id {
+		t.Fatalf("logged in as %d, the pilot is %+v", g.id, c)
+	}
+	r.space.mu.Lock()
+	ships, seat := 0, c.seat
+	for _, e := range r.space.world.Ents {
+		if _, ok := e.Data.(*sim.ShipState); ok {
+			ships++
+		}
+	}
+	r.space.mu.Unlock()
+	if ships != 1 || seat != 1 {
+		t.Errorf("%d ships, in seat %d", ships, seat)
+	}
+	eventually(t, "the first save again", func() bool { return left() == 0 })
+}
+
+// F31, one step further back: the whole crossing is undone. The host the pilot
+// left is alive, has let go of them, and takes them again.
+func TestTravelCrossingUndone(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	f := fly(t, r.url, "?mesh=1")
+	if _, err := r.st.DB.Exec(`CREATE TABLE standby AS SELECT * FROM player`); err != nil {
+		t.Fatal(err)
+	}
+	defer r.st.DB.Exec(`DROP TABLE standby`)
+	r.launch(r.haven, up.Scale(1480), up, 40)
+	f.await(protocol.PhaseArrive, 1)
+	eventually(t, "Haven let go", func() bool { return r.haven.pilot() == nil })
+	was := r.space.pilot()
+	if _, err := r.st.DB.Exec(`UPDATE player p SET owner_host = s.owner_host, owner_epoch = s.owner_epoch, planet = s.planet,
+		arrival_id = s.arrival_id, save_rev = s.save_rev, safe_place = s.safe_place FROM standby s WHERE s.token = p.token`); err != nil {
+		t.Fatal(err)
+	}
+	was.ident.save(context.Background()) // refused
+	eventually(t, "the pilot is dropped", func() bool { return r.space.pilot() != was })
+	f.conn.Close()
+	g := fly(t, r.url, "?mesh=1")
+	if c := r.haven.pilot(); c == nil || g.id != c.id || r.place() != "haven" {
+		t.Fatalf("logged in as %d in %s, the pilot is %+v", g.id, r.place(), c)
+	}
+}
+
 // Somebody who logs out in space comes back in their ship, where it was.
 func TestTravelLoginInSpace(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})

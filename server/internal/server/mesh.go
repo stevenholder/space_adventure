@@ -77,6 +77,7 @@ type meshState struct {
 	trips    map[uint32]*trip     // on their way out, by ship
 	expect   map[string]*expected // on their way in, by transfer
 	crossing sync.WaitGroup       // decisions under way
+	late     sync.Mutex           // one recoverLate at a time
 	// Ships across a border (neighbours.go). Under s.mu; feeds is never changed.
 	feeds  map[*defs.Place]chan *neighbourFrame
 	told   map[*defs.Place]bool  // whether the last frame there had any
@@ -450,8 +451,18 @@ func (s *Server) takeCharacter(ctx context.Context, c *client, token, name strin
 	}
 	taken, err := m.host.TakeCharacter(ctx, token, m.place)
 	switch {
-	case errors.Is(err, mesh.ErrTransfer) && c.notOwner():
-		return nil, false // arriving with the host that takes over; not yet there
+	case errors.Is(err, mesh.ErrTransfer):
+		// In the middle of an arrival that nobody here is making: bring it to
+		// an end, and let the gateway look again in a moment.
+		m.crossing.Add(1)
+		go func() {
+			defer m.crossing.Done()
+			s.recoverLate(token)
+		}()
+		if !c.notOwner() {
+			c.fail()
+		}
+		return nil, false
 	case errors.Is(err, mesh.ErrHeld):
 		if c.notOwner() {
 			return nil, false
@@ -593,6 +604,7 @@ func (s *Server) meshAgain() bool {
 
 // releaseUnsaved ends the ownership of a character and changes nothing else.
 func (s *Server) releaseUnsaved(token string, char *mesh.Character) {
+	defer s.mesh.host.Forget(char) // also when it is not this host's any more
 	for {
 		s.structWriteMu.Lock()
 		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
