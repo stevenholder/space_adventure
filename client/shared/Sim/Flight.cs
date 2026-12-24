@@ -26,6 +26,7 @@ namespace SpaceAdventure.Sim
         public const double LandSpeedMax = 8.0;
         public const double BounceK = 0.3;
         public const double LandGrip = 3.0;
+        public const double RightRate = 2.0; // 1/s: how fast a deck rights a ship with its engine off
     }
 
     /// <summary>Pilot input for one tick (PROTOCOL mode 1).</summary>
@@ -61,6 +62,7 @@ namespace SpaceAdventure.Sim
             Vec3 pos = s.Pos, vel = s.Vel;
             Quat q = s.Quat;
             Vec3 up = pos.Normalized();
+            t = t.At(pos); // a deck's floor, or the planet
 
             // 1. Rotation — first-order toward the target, ship frame.
             var wt = new Vec3(pitchRate, yawRate, roll * FlightRules.AngvelMaxRoll);
@@ -72,6 +74,8 @@ namespace SpaceAdventure.Sim
             double ang = w.Length * dt;
             if (ang > 1e-12)
                 q = QuatNormalize(QuatMul(q, QuatAxisAngle(w * (1 / w.Length), ang)));
+
+            if (t.Deck != null && thrust == 0) q = Righted(q, up, 1 - Math.Exp(-FlightRules.RightRate * dt));
 
             // 2. Translation — thrust along ship forward; damp in atmosphere.
             Vec3 fwd = Quat.Rotate(q, new Vec3(0, 0, 1));
@@ -124,13 +128,28 @@ namespace SpaceAdventure.Sim
             if (pos.Length > r + Rules.GroundSnap) s.Grounded = false;
 
             // Space regime, hysteresis on the radius.
-            if (pos.Length >= FlightRules.SpaceRadius + FlightRules.SpaceHyst / 2) s.Space = true;
+            if (t.Deck != null) s.Space = false; // over a deck it flies as over a planet, and lands
+            else if (pos.Length >= FlightRules.SpaceRadius + FlightRules.SpaceHyst / 2) s.Space = true;
             else if (pos.Length <= FlightRules.SpaceRadius - FlightRules.SpaceHyst / 2) s.Space = false;
 
             s.Pos = pos;
             s.Vel = vel;
             s.Quat = q;
             s.Omega = w;
+        }
+
+        /// <summary>Turns q the part k of the way to standing upright (flight.go righted).</summary>
+        private static Quat Righted(Quat q, Vec3 up, double k)
+        {
+            Vec3 top = Quat.Rotate(q, new Vec3(0, 1, 0));
+            Vec3 axis = Vec3.Cross(top, up);
+            double sin = axis.Length;
+            if (sin < 1e-9)
+            {
+                if (Vec3.Dot(top, up) > 0) return q;
+                return QuatNormalize(QuatMul(QuatAxisAngle(Quat.Rotate(q, new Vec3(0, 0, 1)), Math.PI * k), q)); // on its back: roll over
+            }
+            return QuatNormalize(QuatMul(QuatAxisAngle(axis * (1 / sin), Math.Atan2(sin, Vec3.Dot(top, up)) * k), q));
         }
 
         private static double ClampRate(double x)

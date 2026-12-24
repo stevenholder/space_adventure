@@ -106,6 +106,7 @@ func runDump(args []string) error {
 	} else {
 		return fmt.Errorf("dump: re-decoding terrain: %w", err)
 	}
+	field.AddDeck(testDeck)
 	state := sim.SpawnState(field)
 	var prevLook sim.Vec
 	havePrevLook, inputSeen, stateSeen := false, false, false

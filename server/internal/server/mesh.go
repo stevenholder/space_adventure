@@ -769,13 +769,17 @@ func (s *Server) meshFlush(leaving *identity) error {
 }
 
 // safePlace is where a character comes back to. On a planet that is the pad,
-// and nothing is written; in space it is wherever its ship was.
+// and nothing is written; in space it is where it stands on the station, or
+// wherever its ship was.
 func (s *Server) safePlace(c *client) *mesh.SafePlace {
 	if !s.inSpace() || c == nil {
 		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if e := c.entity; e != nil && c.seat == 0 && s.terrain.At(e.State.Pos).Deck != nil {
+		return &mesh.SafePlace{Place: s.mesh.place.ID, Pos: e.State.Pos, Foot: true}
+	}
 	if c.shipQuat == [4]float64{} {
 		return nil
 	}

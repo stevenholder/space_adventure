@@ -397,16 +397,11 @@ func (s *Server) addShip(owner, name string, pos, vel sim.Vec, quat [4]float64, 
 // where it was last saved. Under s.mu, before the character is published.
 func (s *Server) boardInSpace(c *client) {
 	owner := c.ownerKey()
-	var ship *sim.Ent
-	for _, e := range s.world.Ents {
-		if v, ok := e.Data.(*sim.ShipState); ok && v.Owner == owner && v.Seats[1] == 0 {
-			ship = e
-		}
-	}
+	ship := s.shipOf(owner)
 	if ship == nil {
 		pos, quat := s.openSpace(), [4]float64{0, 0, 0, 1}
-		if c.taken != nil && c.taken.Safe != nil && c.taken.Safe.Place == s.mesh.place.ID {
-			pos, quat = sim.Vec(c.taken.Safe.Pos), c.taken.Safe.Quat
+		if safe := s.savedHere(c); safe != nil && !safe.Foot {
+			pos, quat = sim.Vec(safe.Pos), safe.Quat
 		}
 		ship = s.addShip(owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Entities["ship"].MaxHealth)
 	}

@@ -198,6 +198,21 @@ namespace SpaceAdventure.Net
         [JsonProperty("leave")] public double Leave { get; set; }
         [JsonProperty("enter")] public double Enter { get; set; }
         public bool Space => Radius == 0;
+        [JsonProperty("station")] public StationDef Station { get; set; }
+    }
+
+    /// <summary>An orbital station (server/internal/defs/system.go Station): metres, relative to the middle of its floor.</summary>
+    public sealed class StationDef
+    {
+        [JsonProperty("id")] public string Id { get; set; } = "";
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("pos")] public double[] Pos { get; set; } = new double[3];
+        [JsonProperty("half")] public double[] Half { get; set; } = new double[2];
+        [JsonProperty("height")] public double Height { get; set; }
+        [JsonProperty("arrive")] public double[] Arrive { get; set; } = new double[2];
+        [JsonProperty("pads")] public double[][] Pads { get; set; } = Array.Empty<double[]>();
+        /// <summary>Boxes: middle, half size.</summary>
+        [JsonProperty("solids")] public double[][] Solids { get; set; } = Array.Empty<double[]>();
     }
 
     public sealed class ConsumableDef

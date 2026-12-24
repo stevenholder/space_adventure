@@ -75,6 +75,7 @@ func ComposeSeat(kind EntityKind, vehiclePos Vec, vehicleQuat Quat, seat uint16)
 func DisembarkState(kind EntityKind, t *terrain.Field, vehiclePos Vec, vehicleQuat Quat) State {
 	p := vehiclePos.Add(Rotate(vehicleQuat, disembarkLocal(kind)))
 	up := terrain.Normalize(p)
+	t = t.At(p)
 	pos := up.Scale(t.SampleRadius(up))
 
 	facing := tangential(Rotate(vehicleQuat, Vec{0, 0, 1}), up)

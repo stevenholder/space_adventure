@@ -58,6 +58,7 @@ const (
 
 // Server owns the world. All methods are safe for concurrent use.
 type Server struct {
+	station    *defs.Station // simulated here; nil on a planet
 	terrain    *terrain.Field
 	seed       uint64
 	tickHz     uint16
@@ -290,7 +291,13 @@ func NewSpace() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, true)
+	t := terrain.GenerateHaven(reg.Planet.Seed)
+	for i := range reg.System {
+		if st := reg.System[i].Station; st != nil {
+			t.AddDeck(st.Deck())
+		}
+	}
+	return newWorld(t, reg.Planet.Seed, reg, true)
 }
 
 // newWorld builds the world of reg on t; empty leaves out everything that
@@ -444,7 +451,16 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 	}
 
+	var station *defs.Station
+	for i := range reg.System {
+		if st := reg.System[i].Station; empty && st != nil {
+			station = st
+			allColliders = append(allColliders, st.Colliders()...)
+		}
+	}
+
 	s := &Server{
+		station: station,
 		terrain: t,
 		seed:    seed,
 		tickHz:  sim.TickHz,
@@ -758,6 +774,7 @@ func (s *Server) tick() {
 		switch {
 		case c.seat == 0:
 			c.step(s.terrain, s.collidersFor(c.entity.ID))
+			s.stationKeep(c)
 			s.history.Record(tick, c.entity.ID, [3]float64(c.entity.State.Pos), [3]float64(terrain.Normalize(c.entity.State.Pos)))
 		case c.seat == 1:
 			// The control seat's input drives the vehicle; the body itself
@@ -1117,6 +1134,7 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
 	solid := s.collidersFor(self)
+	ground := s.terrain.At(st.Pos)
 	free := func(p sim.Vec) bool {
 		for _, seat := range s.seats {
 			if seat.landing != nil && seat.landing.Pos.Sub(p).Len() < 2*sim.BodyRadius+0.1 {
@@ -1151,10 +1169,10 @@ func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 		for k := 0; k < 8; k++ {
 			a := math.Pi/2 + float64(k)*math.Pi/4 // side first: not in the line everyone spawns facing
 			dir := terrain.Normalize(st.Pos.Add(st.Facing.Scale(float64(ring) * math.Cos(a))).Add(side.Scale(float64(ring) * math.Sin(a))))
-			p := dir.Scale(s.terrain.SampleRadius(dir))
+			p := dir.Scale(ground.SampleRadius(dir))
 			if free(p) {
 				st.Pos = p
-				st.Grounded = s.terrain.Walkable(dir)
+				st.Grounded = ground.Walkable(dir)
 				return st, true
 			}
 		}
@@ -1294,7 +1312,7 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	}
 	s.seated[c] = struct{}{}
 
-	if s.inSpace() {
+	if s.inSpace() && !s.standInStation(c) {
 		s.boardInSpace(c)
 	}
 

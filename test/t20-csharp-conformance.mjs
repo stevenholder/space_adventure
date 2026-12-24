@@ -133,6 +133,20 @@ writeFileSync(aimScript, lines.join('\n') + '\n')
 const aimGo = compare('the aim scenario', aimScript, null, null)
 rmSync(aimScript, { force: true })
 
+// A station's deck (docs/SERVER-MESH.md "The station"): fall onto it, sprint
+// into its edge, jump, and slide along the edge.
+const deckLook = [0, 0, 1]
+const deckScript = path.join(tmpdir(), `sa-t20-deck-${process.pid}.jsonl`)
+writeFileSync(deckScript, [{ state: { pos: [3, 4004, 0], vel: [0, 0, 0], grounded: false, facing: deckLook } },
+  ...[[30, 0, 0, 0], [120, 0, 1, SPRINT], [2, 0, 1, JUMP], [40, 1, 0.5, 0], [30, 0, 0, 0]].flatMap(([n, x, y, mask]) =>
+    Array(n).fill({ input: { move_x: x, move_y: y, look: deckLook, action_mask: mask } }))].map((l) => JSON.stringify(l)).join('\n') + '\n')
+const deckGo = compare('the deck scenario', deckScript, null, null)
+rmSync(deckScript, { force: true })
+check('deck scenario: stands on the floor', deckGo[29].grounded && Math.abs(deckGo[29].pos[1] - 4000) < 1e-6, `y ${deckGo[29].pos[1]}`)
+check('deck scenario: grounded all the way across', deckGo.slice(30, 150).every((r) => r.grounded))
+check('deck scenario: the edge holds', deckGo.every((r) => r.pos[2] <= 23.65 + 1e-9) && Math.abs(deckGo[149].pos[2] - 23.65) < 1e-9, `z ${deckGo[149].pos[2]}`)
+check('deck scenario: and lets a body along it', Math.abs(deckGo.at(-1).pos[0] - 3) > 3 && deckGo.at(-1).grounded, `x ${deckGo.at(-1).pos[0].toFixed(2)}`)
+
 // The scenario must actually exercise the rule, or agreement proves nothing.
 const speed = (r) => Math.hypot(...r.vel)
 const segMax = (tag) => Math.max(...aimGo.filter((_, i) => tags[i] === tag).map(speed))

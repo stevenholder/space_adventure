@@ -55,7 +55,7 @@ func (s *Server) disembark(c *client) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if c.seat == 0 || s.inSpace() { // nothing to stand on
+	if c.seat == 0 || !s.canStepOut(c) {
 		c.send(msg{data: protocol.EncodeSeatResult(protocol.SeatResult{
 			EntityID: c.entity.ID, Result: protocol.SeatInvalid,
 		})})

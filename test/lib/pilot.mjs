@@ -1,0 +1,108 @@
+/**
+ * A player on the bare wire that walks, boards, and flies between places
+ * (docs/SERVER-MESH.md "A crossing"): t53 and t55.
+ */
+import { MSG, ACTION, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
+  decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
+
+const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
+const NAMES = { 0x000a: 'terrain', 0x0012: 'colliders', 0x0013: 'props' }
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+export const sub = (a, b) => a.map((x, i) => x - b[i])
+export const add = (a, b) => a.map((x, i) => x + b[i])
+const conj = (q) => [-q[0], -q[1], -q[2], q[3]]
+
+function hello (name, token) {
+  const n = Buffer.from(name), t = Buffer.from(token), b = Buffer.alloc(10 + n.length + t.length)
+  b.writeUInt16LE(PROTOCOL_VERSION, 0); b.writeUInt32LE(n.length, 2); n.copy(b, 6)
+  b.writeUInt32LE(t.length, 6 + n.length); t.copy(b, 10 + n.length)
+  return frame(MSG.HELLO, b)
+}
+
+/** A player that sends an input every tick; steer() says which. */
+export function play (name, token, query = '?mesh=1') {
+  const ws = new WebSocket(url + query)
+  ws.binaryType = 'arraybuffer'
+  const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], place: [], results: new Map(), seats: [], seq: 0, cmds: 0,
+    acks: [], path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
+  c.me = () => c.ents.get(c.id)
+  c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
+  ws.addEventListener('open', () => ws.send(hello(name, token)))
+  ws.addEventListener('close', (e) => { c.closed = e.code; clearInterval(c.timer) })
+  ws.addEventListener('message', (ev) => {
+    const b = Buffer.from(ev.data), typ = b.readUInt16LE(0), p = b.subarray(2)
+    if (typ === MSG.HELLO_ACK) { c.hellos++; c.id = p.readUInt32LE(8) }
+    if (typ === MSG.SPAWN) { const s = decodeSpawn(p); c.spawns.set(s.entityId, s) }
+    if (typ === MSG.DESPAWN) c.spawns.delete(p.readUInt32LE(0))
+    if (typ === MSG.SEAT_RESULT) c.seats.push(decodeSeatResult(p))
+    if (typ === MSG.CMD_RESULT) { const r = decodeCmdResult(p); c.results.set(r.seq, r) }
+    if (typ === MSG.PLACE_DATA) c.place.push(NAMES[p.readUInt16LE(0)])
+    if (typ === MSG.TRANSFER) {
+      const t = JSON.parse(p.toString())
+      c.phases.push({ ...t, at: performance.now(), path: c.path.length })
+      if (t.phase === 'arrive') {
+        c.id = t.ids[c.id]; c.origin = sub(c.origin, t.offset); c.spawns.clear(); c.ents.clear()
+        ws.send(frame(MSG.TRANSFER_READY, Buffer.from(JSON.stringify({ id: t.id }))))
+      }
+    }
+    if (typ === MSG.SNAPSHOT) {
+      const s = decodeSnapshot(p)
+      c.ents = new Map(s.entities.map((e) => [e.id, e])); c.acks.push(s.ackSeq); c.tick = s.tick
+      if (c.ship()) c.path.push(add(c.ship().pos, c.origin)) // in the coordinates it began in
+    }
+  })
+  c.timer = setInterval(() => {
+    if (ws.readyState !== 1 || !c.me()) return
+    const [v, mask] = c.steer()
+    c.seq = (c.seq + 1) & 0xffff
+    ws.send(frame(MSG.INPUT, encodeInput(v[0], v[1], [v[2], v[3], v[4] ?? 0], mask, c.seq, c.mode)))
+  }, 50)
+  c.cmd = async (op, body = {}) => {
+    const seq = ++c.cmds
+    ws.send(frame(MSG.CMD, encodeCmd(seq, op, JSON.stringify(body))))
+    return until(() => c.results.get(seq), 3000)
+  }
+  return c
+}
+export const until = async (f, ms = 10000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) { const v = f(); if (v) return v } return null }
+
+/** Turns the ship's nose along dir() and thrusts once it points there. */
+export const flyAlong = (c, dir, boost = true) => () => {
+  const s = c.ship()
+  if (!s) return [[0, 0, 0, 0], 0]
+  const d = quatRotate(conj(s.quat), norm3(dir()))
+  const turn = (x) => Math.max(-2, Math.min(2, 3 * x))
+  return [[d[2] > 0.95 ? 1 : 0, 0, turn(Math.atan2(d[0], d[2])), turn(-Math.atan2(d[1], d[2]))], boost ? ACTION.BOOST : 0]
+}
+
+/** Flies with the velocity want(); without engine the nose rests along rest. */
+export const flyAt = (c, want, rest) => () => {
+  const s = c.ship()
+  if (!s) return [[0, 0, 0, 0], 0]
+  const w = want(), missing = sub(w, s.vel), hold = len3(missing) < 1
+  const [v, mask] = flyAlong(c, () => hold ? rest : missing, len3(w) > 40)()
+  if (hold) v[0] = 0
+  return [v, mask]
+}
+
+/** Walks to at() and stops within near metres. */
+export const walkTo = (c, at, near = 1) => () => {
+  const p = c.me().pos, up = norm3(p), d = sub(at(), p), k = dot3(d, up), flat = d.map((x, i) => x - k * up[i])
+  return [[0, len3(flat) > near ? 1 : 0, ...norm3(flat)], ACTION.SPRINT]
+}
+
+/** The ships of the player called name that c knows. */
+export const shipsOf = (c, name) => [...c.spawns.values()].filter((s) => s.entityType === TYPE_SHIP && s.data.endsWith(name)).map((s) => s.entityId)
+
+/** Walks to a ship and takes its stick. False: could not. */
+export async function boardShip (c, ship) {
+  const near = () => len3(sub(c.ents.get(ship).pos, c.me().pos))
+  c.steer = walkTo(c, () => c.ents.get(ship).pos, 5)
+  await until(() => near() <= 5, 20000)
+  const n = c.seats.length
+  c.ws.send(frame(MSG.BOARD, encodeBoard(ship, 1)))
+  await until(() => c.seats.length > n)
+  c.steer = () => [[0, 0, 0, 0], 0]
+  c.mode = 1
+  return c.seats[n]?.result === 0 && !!await until(() => c.ship(), 2000)
+}

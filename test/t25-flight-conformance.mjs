@@ -17,8 +17,10 @@
  * Run: node test/t25-flight-conformance.mjs  (needs go + dotnet, no Editor)
  */
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { quatRotate } from './lib/wire.mjs'
 import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -91,6 +93,23 @@ check('the boost leg exceeded plain vmax', peak > VMAX * 1.05,
 check('the flight reached space', sawSpace)
 check('the flight came back down and landed', go[n - 1].grounded && speed(go[n - 1]) < 0.01,
   `final radius ${Math.hypot(...go[n - 1].pos).toFixed(1)} m, |v| ${speed(go[n - 1]).toFixed(3)}`)
+
+// A station's deck (docs/SERVER-MESH.md "The station"): fly in from open space
+// at its mouth, come down on the floor, stop, and fly out again.
+const deck = path.join(tmpdir(), `sa-t25-deck-${process.pid}.jsonl`)
+const fly = (n, thrust, pitch = 0) => Array(n).fill({ input: { thrust, roll: 0, yaw_rate: 0, pitch_rate: pitch, boost: thrust > 0 } })
+writeFileSync(deck, [{ state: { pos: [2, 4004, 60], vel: [0, 0, -16], quat: [0, Math.cos(0.6), Math.sin(0.6), 0] } },
+  ...fly(30, 0), ...fly(120, 0), ...fly(12, 0, -1.5), ...fly(118, 1)].map((l) => JSON.stringify(l)).join('\n') + '\n')
+const gd = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', deck, '-seed', String(SEED)], { cwd: root, maxBuffer: 64 << 20 }))
+const cd = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', deck, '--world', WORLD],
+  { cwd: root, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
+rmSync(deck, { force: true })
+check(`the deck: both sims agree within ${LIMIT}`, gd.length === 280 && cd.length === 280 && gd.every((g, i) =>
+  dist3(g.pos, cd[i].pos) <= LIMIT && dist3(g.vel, cd[i].vel) <= LIMIT && dist4(g.quat, cd[i].quat) <= LIMIT && g.grounded === cd[i].grounded && g.space === cd[i].space))
+const down = gd[149]
+check('the deck: it comes in on its nose, and stands upright', quatRotate(gd[0].quat, [0, 1, 0])[1] < 0.5 && quatRotate(down.quat, [0, 1, 0])[1] > 0.999)
+check('the deck: a ship lands and stays', down.grounded && !down.space && speed(down) < 0.001 && Math.abs(down.pos[1] - 4000) < 0.02, JSON.stringify(down.pos))
+check('the deck: and is in space again outside', gd[0].space && gd[279].space && !gd[279].grounded && gd[279].pos[1] > 4020, JSON.stringify(gd[279].pos))
 
 const fails = checks.filter(([, ok]) => !ok)
 console.log(fails.length ? `\nOVERALL: FAIL (${fails.map(([nm]) => nm).join(', ')})` : `\nOVERALL: PASS (${checks.length} checks)`)

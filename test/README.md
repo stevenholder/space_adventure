@@ -30,7 +30,7 @@ them.
 
 ## What's here
 
-- `tNN-*.mjs` harnesses, `t2`–`t54` (t30–t33 and t39 were never written). Each runs
+- `tNN-*.mjs` harnesses, `t2`–`t55` (t30–t33 and t39 were never written). Each runs
   alone as `node test/tNN-*.mjs` against a server (see the table below for
   what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
   them all on fresh servers. The per-criterion map lives in
@@ -63,7 +63,8 @@ them.
 Docker, and takes `ARGS` like `make harness`. Left out: the offline tests, and
 t47, which rewrites a row in the SQLite file. `ARGS=--gateway` puts a gateway in
 front of each host and runs the bare tests through it, and t53, which flies from
-Haven to open space and back between two hosts and is left out without it.
+Haven to open space and back between two hosts, t55 (the station) and t54, which
+are left out without it.
 
 ## Running the sweep
 
@@ -138,7 +139,8 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t51 attachments | self | `T51_PORT` (n); `T51_DATABASE_URL` = Postgres; restarts its own server | 5 min |
 | t52 one entity per token | self | `T52_PORT` (n); `T52_DATABASE_URL` = Postgres; restarts its own server twice (the last with `SA_GUESTS=1`, a guest token); asserts close 4001; waits out the 10 s silence rule once | 23 s |
 | t53 crossing | two mesh hosts and a gateway (`--gateway`, or `make mesh-forward`) | std seed; `SA_PORT` = the gateway; leaves its ship at Haven | 35 s |
-| t54 client crossing | as t53, and `GODOT` = the editor (left out without it), the client built | flies the real client headless, twice; `SHOTS=<dir>` needs a display; `PART=b` is only the sign-in in space | 2.5 min |
+| t54 client crossing | as t53, and `GODOT` = the editor (left out without it), the client built | flies the real client headless, and docks it at the station; `SHOTS=<dir>` needs a display; `PART=a`, `b`, `c`: the flight, the sign-in in space, the station | 6 min |
+| t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
 the same as kind's `deploy/manifests/10-server.yaml`.

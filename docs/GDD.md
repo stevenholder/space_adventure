@@ -1191,6 +1191,12 @@ At origin-point contact (step 4) with inward radial speed `vr`:
 - While grounded: tangential velocity decays `exp(−land_grip · dt)` and
   zeroes under `hold_speed` (the Phase 4 row, reused) — parked is parked,
   ships included. Thrust while grounded works (that is the takeoff).
+- **On a station's deck** (`docs/SERVER-MESH.md` "The station") the same holds,
+  with its flat floor for the terrain and `space` false from the floor to the
+  roof. In addition, while thrust is 0 the ship turns upright: each tick by the
+  part `1 − exp(−right_rate · dt)` of the angle between its up and the local up,
+  `right_rate` 2.0 /s. A ship on its nose would rest on the hull under the floor
+  and never have landed.
 
 ### Ownership
 

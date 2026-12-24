@@ -42,6 +42,7 @@ type SafePlace struct {
 	Place string     `json:"place"`
 	Pos   [3]float64 `json:"pos"`
 	Quat  [4]float64 `json:"quat"`
+	Foot  bool       `json:"foot,omitempty"` // Pos is the body's own, not its ship's
 }
 
 // Grant is something owed to a character by a host that does not own it.
