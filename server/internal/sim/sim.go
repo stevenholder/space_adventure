@@ -172,6 +172,8 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	}
 	look = terrain.Normalize(look)
 
+	t = t.At(s.Pos) // a deck's floor, or the planet
+
 	// 2. Frame and facing.
 	up := terrain.Normalize(s.Pos)
 	look = clampLook(look, up, s.Facing)
@@ -253,6 +255,9 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	up = terrain.Normalize(s.Pos)
 	s.Pos, s.Vel, s.Grounded = ResolveColliders(s.Pos, s.Vel, up, s.Grounded, in.Colliders,
 		func(d [3]float64) float64 { return t.SampleRadius(Vec(d)) })
+	if t.Deck != nil {
+		t.Deck.Keep(&s.Pos, &s.Vel, BodyRadius)
+	}
 	return look
 }
 

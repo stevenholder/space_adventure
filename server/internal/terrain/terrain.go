@@ -54,6 +54,9 @@ type Field struct {
 	// Clamped is the number of samples clamped to [RadiusMin, RadiusMax]
 	// during generation.
 	Clamped int
+	// Deck: this ground is a deck's flat floor, and nothing above counts.
+	Deck  *Deck
+	decks []*Field // over this planet (deck.go)
 }
 
 // CraterPos is one crater's centre direction and half-diameter in metres.
@@ -136,6 +139,9 @@ func DirOf(face int, u, v float64) Vec {
 // SampleRadius bilinearly samples the surface radius (metres from the
 // planet centre) for a direction d (GDD "Terrain sampling" steps 1–3).
 func (f *Field) SampleRadius(d Vec) float64 {
+	if f.Deck != nil {
+		return f.Deck.Pos[1] / d[1]
+	}
 	face, u, v := FaceOf(d)
 	// Map [−1, 1] to [0, grid−1] so face edges sit exactly on grid lines
 	// (PROTOCOL "Terrain sampling (pinned)"; generation fills the same way).

@@ -110,6 +110,8 @@ namespace SpaceAdventure.Sim
             if (!Finite(look) || look.Length < Rules.EpsDegen) look = prevLook;
             look = look.Normalized();
 
+            t = t.At(s.Pos); // a deck's floor, or the planet
+
             // 2. Frame and facing.
             Vec3 up = s.Pos.Normalized();
             look = ClampLook(look, up, s.Facing);
@@ -178,6 +180,7 @@ namespace SpaceAdventure.Sim
             up = s.Pos.Normalized();
             Collide.ResolveColliders(ref s.Pos, ref s.Vel, up, ref s.Grounded,
                 inp.Colliders, d => t.SampleRadius(d));
+            t.Deck?.Keep(ref s.Pos, ref s.Vel, Collide.BodyRadius);
             return look;
         }
 

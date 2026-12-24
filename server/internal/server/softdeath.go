@@ -63,6 +63,9 @@ type death struct {
 // safeAt reports whether pos lies inside a safe zone: within its
 // safe_radius of arc from the zone's origin. Everything else is contested.
 func (s *Server) safeAt(pos [3]float64) bool {
+	if s.terrain.At(terrain.Vec(pos)).Deck != nil {
+		return true // a station's deck
+	}
 	unit := terrain.Normalize(terrain.Vec(pos))
 	for _, z := range s.reg.Zones {
 		if z.Security != "safe" {
@@ -249,8 +252,11 @@ func (s *Server) stepPlayerVitals() {
 			s.onPlayerDeath(c, 0)
 		}
 		if respawned {
-			dir := s.nearestSafeOrigin([3]float64(c.entity.State.Pos))
-			c.entity.State = s.clearSpawnAt(c.entity.ID, sim.SpawnStateAt(s.terrain, dir))
+			at := sim.SpawnStateAt(s.terrain, s.nearestSafeOrigin([3]float64(c.entity.State.Pos)))
+			if s.station != nil {
+				at = s.onDeck(s.station.Arrive)
+			}
+			c.entity.State = s.clearSpawnAt(c.entity.ID, at)
 		}
 		c.entity.Health = c.vitals.Health
 	}

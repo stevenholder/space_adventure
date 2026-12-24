@@ -1679,7 +1679,7 @@ namespace SpaceAdventure.Game
                     _orbitalDeployed = false;
                     _serverNotice = null; // a new world: that restart is over
                     TerrainMsg t = Decode.Terrain(frame.Reader);
-                    _terrain = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
+                    _terrain = WithDecks(TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax));
                     _sfx.Terrain = _terrain;
                     _hudView.Terrain = _terrain;
                     LoadStage(BuildWorld());
@@ -1699,12 +1699,10 @@ namespace SpaceAdventure.Game
                             Rot = new Quat(rows[i].QuatX, rows[i].QuatY, rows[i].QuatZ, rows[i].QuatW),
                         };
                     }
-                    _predictor.SetColliders(_colliders);
                     // Same array to the predictor and to the renderer, so what
                     // you walk into is what you can see.
                     _structures.Build(_colliders);
-                    _sfx.Colliders = _colliders;   // and what you hear through
-                    _hudView.Colliders = _colliders;   // and whose health bar you see
+                    UseColliders(_colliders);
                     GD.Print($"colliders: {_colliders.Length}");
                     break;
                 }
@@ -2389,10 +2387,12 @@ namespace SpaceAdventure.Game
             }
             else { _hudView.SetFlight(null); return; }
 
-            double alt = p.Length - _terrain.SampleRadius(p.Normalized());
+            TerrainField ground = _terrain.At(p);
+            double alt = p.Length - ground.SampleRadius(p.Normalized());
+            string air = ground.Deck != null ? "DECK " : space ? "SPACE" : "ATMO ";
             _hudView.SetFlight(pilot
-                ? $"{v.Length,6:F1} m/s   alt {alt,5:F0} m   {(space ? "SPACE" : "ATMO ")}   PILOT"
-                : $"alt {alt,5:F0} m   {(space ? "SPACE" : "ATMO ")}   PASSENGER");
+                ? $"{v.Length,6:F1} m/s   alt {alt,5:F0} m   {air}   PILOT"
+                : $"alt {alt,5:F0} m   {air}   PASSENGER");
         }
 
         /// <summary>

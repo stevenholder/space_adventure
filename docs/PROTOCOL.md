@@ -797,9 +797,16 @@ per-level efficacy rates and the declared synergies, so the K panel's
 tooltips run the server's own arithmetic. It is the server's own `server/data/`
 content, filtered to what a client needs to render and predict.
 
-The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?}, …]`:
+The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?, station?}, …]`:
 where the places lie (metres, one frame for all of them) and how far from its
 centre a ship leaves or enters one.
+`station: {id, name, pos, half, height, arrive, pads, solids}` is an orbital
+station in open space (`docs/SERVER-MESH.md` "The station"): the middle of its
+floor in the place's coordinates, the floor's half size (x, z), the height of
+the hangar, where a body stands (x, z), where ships park (x, z), and its boxes
+as `[x, y, z, half x, half y, half z]` from the middle of the floor. The client
+takes its colliders from here. The `colliders` frame of open space lists the
+same boxes, and may be ignored.
 
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
 

@@ -2622,6 +2622,8 @@ Decisions (user, 2026-12-19):
 
 How the shards of Phases 35 and 36 own characters and hand them over:
 [SERVER-MESH.md](SERVER-MESH.md) (built in parts behind `SA_MESH=1`, development only).
+Its first station stands since 2026-12-23: a plain dock over Haven ("The station" there;
+defaults chosen, open to review).
 
 ## Starting worlds (user, 2026-12-19)
 

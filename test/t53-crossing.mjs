@@ -10,84 +10,15 @@
  * Needs guests, and SA_START with ship.v1.
  */
 import { writeFileSync } from 'node:fs'
-import { MSG, SEAT, OP, ACTION, TYPE_SHIP, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
-  decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3 } from './lib/wire.mjs'
+import { MSG, SEAT, OP, ACTION, TYPE_SHIP, encodeBoard, frame, norm3, len3, dot3 } from './lib/wire.mjs'
+import { play, until, flyAlong, sleep, sub } from './lib/pilot.mjs'
 
-const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
-const NAMES = { 0x000a: 'terrain', 0x0012: 'colliders', 0x0013: 'props' }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const sub = (a, b) => a.map((x, i) => x - b[i])
-const add = (a, b) => a.map((x, i) => x + b[i])
-const conj = (q) => [-q[0], -q[1], -q[2], q[3]]
 const evidence = { checks: [], crossings: [] }
 let fails = 0
 const check = (name, ok, detail = '') => {
   evidence.checks.push({ name, ok: !!ok, detail })
   if (!ok) fails++
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`)
-}
-
-function hello (name, token) {
-  const n = Buffer.from(name), t = Buffer.from(token), b = Buffer.alloc(10 + n.length + t.length)
-  b.writeUInt16LE(PROTOCOL_VERSION, 0); b.writeUInt32LE(n.length, 2); n.copy(b, 6)
-  b.writeUInt32LE(t.length, 6 + n.length); t.copy(b, 10 + n.length)
-  return frame(MSG.HELLO, b)
-}
-
-/** A player that sends an input every tick; steer() says which. */
-function play (name, token, query = '?mesh=1') {
-  const ws = new WebSocket(url + query)
-  ws.binaryType = 'arraybuffer'
-  const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], place: [], results: new Map(), seats: [], seq: 0, cmds: 0,
-    acks: [], path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
-  c.me = () => c.ents.get(c.id)
-  c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
-  ws.addEventListener('open', () => ws.send(hello(name, token)))
-  ws.addEventListener('close', (e) => { c.closed = e.code; clearInterval(c.timer) })
-  ws.addEventListener('message', (ev) => {
-    const b = Buffer.from(ev.data), typ = b.readUInt16LE(0), p = b.subarray(2)
-    if (typ === MSG.HELLO_ACK) { c.hellos++; c.id = p.readUInt32LE(8) }
-    if (typ === MSG.SPAWN) { const s = decodeSpawn(p); c.spawns.set(s.entityId, s) }
-    if (typ === MSG.DESPAWN) c.spawns.delete(p.readUInt32LE(0))
-    if (typ === MSG.SEAT_RESULT) c.seats.push(decodeSeatResult(p))
-    if (typ === MSG.CMD_RESULT) { const r = decodeCmdResult(p); c.results.set(r.seq, r) }
-    if (typ === MSG.PLACE_DATA) c.place.push(NAMES[p.readUInt16LE(0)])
-    if (typ === MSG.TRANSFER) {
-      const t = JSON.parse(p.toString())
-      c.phases.push({ ...t, at: performance.now(), path: c.path.length })
-      if (t.phase === 'arrive') {
-        c.id = t.ids[c.id]; c.origin = sub(c.origin, t.offset); c.spawns.clear(); c.ents.clear()
-        ws.send(frame(MSG.TRANSFER_READY, Buffer.from(JSON.stringify({ id: t.id }))))
-      }
-    }
-    if (typ === MSG.SNAPSHOT) {
-      const s = decodeSnapshot(p)
-      c.ents = new Map(s.entities.map((e) => [e.id, e])); c.acks.push(s.ackSeq); c.tick = s.tick
-      if (c.ship()) c.path.push(add(c.ship().pos, c.origin)) // in the coordinates it began in
-    }
-  })
-  c.timer = setInterval(() => {
-    if (ws.readyState !== 1 || !c.me()) return
-    const [v, mask] = c.steer()
-    c.seq = (c.seq + 1) & 0xffff
-    ws.send(frame(MSG.INPUT, encodeInput(v[0], v[1], [v[2], v[3], v[4] ?? 0], mask, c.seq, c.mode)))
-  }, 50)
-  c.cmd = async (op, body = {}) => {
-    const seq = ++c.cmds
-    ws.send(frame(MSG.CMD, encodeCmd(seq, op, JSON.stringify(body))))
-    return until(() => c.results.get(seq), 3000)
-  }
-  return c
-}
-const until = async (f, ms = 10000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) { const v = f(); if (v) return v } return null }
-
-/** Turns the ship's nose along dir() and thrusts once it points there. */
-const flyAlong = (c, dir, boost = true) => () => {
-  const s = c.ship()
-  if (!s) return [[0, 0, 0, 0], 0]
-  const d = quatRotate(conj(s.quat), norm3(dir()))
-  const turn = (x) => Math.max(-2, Math.min(2, 3 * x))
-  return [[d[2] > 0.95 ? 1 : 0, 0, turn(Math.atan2(d[0], d[2])), turn(-Math.atan2(d[1], d[2]))], boost ? ACTION.BOOST : 0]
 }
 
 const run = Date.now()

@@ -633,8 +633,8 @@ The source's side is `server/internal/server/travel.go`, the destination's
   somebody else's ship, the pilot is refused with `unavailable`.
 - A client that did not ask with `?mesh=1` slides along the wall 100 m past the
   border.
-- **Open space** has no ground, people or wildlife, and nobody can stand in it.
-  Getting up, dropping an item and placing a building are refused (the last two
+- **Open space** has no ground, people or wildlife, and nobody can stand in it
+  except in its station (below). Getting up, dropping an item and placing a building are refused (the last two
   with `no_ground`). A full join there sends no `terrain`. A login there sits in
   the pilot's seat of its own ship; if that has left the world, of a new one at
   the character's `safe_place`.
@@ -664,8 +664,43 @@ p95 of the target.
 `make harness-mesh ARGS="--gateway t54"` with `GODOT` set flies the real client,
 headless.
 
-**Not there yet:** the station, neighbours across the border, a crew, and the
-durable party.
+## The station (M3, third part)
+
+`space.haven-station` hangs 4 km over Haven's port: a hangar with one flat deck,
+open on one side. The `space` host simulates it, so flying in and out of it is
+no crossing, it has no lease of its own, and who stands there is in the place
+`space`. It is `station` of that place in `server/data/haven/system.json`: the
+floor, the pads, and the boxes that stop ships, people and shots. Client and
+server build the same from it.
+
+- **The deck is ground.** Over it, up to the roof, the rules of a planet hold:
+  weight, air, landing, walking. `terrain.Deck` replaces the terrain for
+  whatever is over it, in both simulations (`At`), so no rule was added for
+  walking or landing. It must lie across the +Y axis of the place, where up is
+  +Y to within half a degree.
+- **Landing.** Slower than the bounce speed, engine off. The station turns a
+  ship upright while its engine is off; with thrust the pilot has it back.
+- **Out of the seat** only from a landed ship, onto the deck. Elsewhere in space
+  it is refused as before.
+- **The open side** holds people in and lets ships through. Anyone on foot in
+  space who is not on the deck is put back on it.
+- **Safe**, without PvP or death drops. Whoever dies in space comes back there.
+- **Signing in.** Who left on foot comes back on foot, at the same spot, on
+  another host too: `safe_place` then holds the body's position and
+  `"foot": true` (an addition to the JSON in "Durable records"). If their ship
+  is no longer there, one stands on a free pad, so nobody is stranded. With all
+  pads taken they come back in a ship in open space.
+- Dropping and placing are refused as in the rest of space.
+
+`t55` flies two pilots there over the wire, cuts one line and sends the other
+home; `t54` docks the real client, walks, quits, comes back and flies home.
+
+**Defaults chosen, open to review:** the size (60 × 48 m, 14 m high), five pads,
+the position over the port, the righting, and that it is a plain dock. Shops, a
+bank, missions and people there are not decided. Its outside is boxes and
+light, with the arrivals kit inside, until the visual track draws one.
+
+**Not there yet:** neighbours across the border, a crew, and the durable party.
 
 ## Rollback and kill switch
 

@@ -75,6 +75,9 @@ internal static partial class Program
         return 2;
     }
 
+    /// <summary>The deck both dump tools put over their planet (server/cmd/server/flightdump.go testDeck).</summary>
+    private static Deck TestDeck => new Deck { Pos = new Vec3(0, 4000, 0), HalfX = 30, HalfZ = 24, Height = 14 };
+
     private static string Arg(string[] args, string name)
     {
         int i = Array.IndexOf(args, name);
@@ -105,7 +108,7 @@ internal static partial class Program
         for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
         var field = TerrainField.FromWire(codes,
             w.GetProperty("radius_min").GetDouble(),
-            w.GetProperty("radius_max").GetDouble());
+            w.GetProperty("radius_max").GetDouble()).AddDeck(TestDeck);
 
         var state = Step.SpawnState(field);
         Vec3 prevLook = Vec3.Zero;
@@ -2059,7 +2062,7 @@ internal static partial class Program
         for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
         var field = TerrainField.FromWire(codes,
             w.GetProperty("radius_min").GetDouble(),
-            w.GetProperty("radius_max").GetDouble());
+            w.GetProperty("radius_max").GetDouble()).AddDeck(TestDeck);
 
         var start = Step.SpawnState(field);
         Vec3 up = start.Pos.Normalized();
@@ -2079,6 +2082,15 @@ internal static partial class Program
             string t = line.Trim();
             if (t.Length == 0) continue;
             using var doc = JsonDocument.Parse(t);
+            if (doc.RootElement.TryGetProperty("state", out var st))
+            {
+                var q = st.GetProperty("quat");
+                s.Pos = ReadVec(st.GetProperty("pos"));
+                s.Vel = ReadVec(st.GetProperty("vel"));
+                s.Quat = new Quat(q[0].GetDouble(), q[1].GetDouble(), q[2].GetDouble(), q[3].GetDouble());
+                s.Space = true;
+                s.Grounded = false;
+            }
             if (!doc.RootElement.TryGetProperty("input", out var ie)) continue;
 
             var inp = new FlightInput

@@ -35,6 +35,7 @@ const (
 	LandSpeedMax = 8.0
 	BounceK      = 0.3
 	LandGrip     = 3.0
+	RightRate    = 2.0 // 1/s: how fast a deck rights a ship with its engine off
 )
 
 func init() {
@@ -58,6 +59,7 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	pos, vel := Vec(e.Pos), Vec(e.Vel)
 	q := Quat(e.Quat)
 	up := terrain.Normalize(pos)
+	ground := ctx.Terrain.At(pos) // a deck's floor, or the planet
 
 	// 1. Rotation — first-order toward the target, ship frame; ω carried.
 	wt := Vec{pitchRate, yawRate, roll * AngvelMaxRoll}
@@ -69,6 +71,10 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	}
 	if ang := w.Len() * dt; ang > 1e-12 {
 		q = quatNormalize(quatMulSim(q, quatAxisAngle(w.Scale(1/w.Len()), ang)))
+	}
+
+	if ground.Deck != nil && thrust == 0 {
+		q = righted(q, up, 1-math.Exp(-RightRate*dt))
 	}
 
 	// 2. Translation — thrust along ship forward; damp only in atmosphere.
@@ -116,7 +122,7 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		pos, vel = Vec(p2), Vec(v2)
 	}
 	dir := terrain.Normalize(pos)
-	r := ctx.Terrain.SampleRadius(dir)
+	r := ground.SampleRadius(dir)
 	if pos.Len() < r {
 		pos = dir.Scale(r)
 		if vr := vel.Dot(dir); vr < 0 {
@@ -140,6 +146,8 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	// Space regime, hysteresis on the radius (GDD "Space regime"): the
 	// transition changes no state but the flag.
 	switch {
+	case ground.Deck != nil:
+		s.Space = false // over a deck it flies as over a planet, and lands
 	case pos.Len() >= SpaceRadius+SpaceHyst/2:
 		s.Space = true
 	case pos.Len() <= SpaceRadius-SpaceHyst/2:
@@ -157,6 +165,22 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	if s.Space {
 		e.Flags |= protocol.FlagSpace
 	}
+}
+
+// righted turns q the part k of the way to standing upright. A ship on its
+// nose would rest on the hull under the floor and never have landed.
+func righted(q Quat, up Vec, k float64) Quat {
+	top := Rotate(q, Vec{0, 1, 0})
+	axis := terrain.Cross(top, up)
+	sin := axis.Len()
+	if sin < 1e-9 {
+		if top.Dot(up) > 0 {
+			return q
+		}
+		axis, sin = Rotate(q, Vec{0, 0, 1}), 1 // on its back: roll over
+		return quatNormalize(quatMulSim(quatAxisAngle(axis, math.Pi*k), q))
+	}
+	return quatNormalize(quatMulSim(quatAxisAngle(axis.Scale(1/sin), math.Atan2(sin, top.Dot(up))*k), q))
 }
 
 // clampRate sanitises a rate input to ±angvel_max, non-finite → 0.

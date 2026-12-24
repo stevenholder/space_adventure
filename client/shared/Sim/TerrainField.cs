@@ -121,6 +121,7 @@ namespace SpaceAdventure.Sim
         /// <summary>Bilinearly sampled surface radius for direction d.</summary>
         public double SampleRadius(Vec3 d)
         {
+            if (Deck != null) return Deck.Pos.Y / d.Y;
             FaceOf(d, out int face, out double u, out double v);
             // Map [-1, 1] to [0, grid-1] so face edges sit exactly on grid
             // lines; generation fills the same way.

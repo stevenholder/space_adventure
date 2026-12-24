@@ -23,7 +23,16 @@ import (
 	"space-adventure/server/internal/terrain"
 )
 
+// testDeck is the deck both dump tools put over their planet, so that a script
+// can walk and land on one (client/simdump TestDeck).
+var testDeck = terrain.Deck{Pos: terrain.Vec{0, 4000, 0}, HalfX: 30, HalfZ: 24, Height: 14}
+
 type flightScriptLine struct {
+	State *struct { // before the inputs: where the flight begins, in space
+		Pos  [3]float64 `json:"pos"`
+		Vel  [3]float64 `json:"vel"`
+		Quat [4]float64 `json:"quat"`
+	} `json:"state"`
 	Input *struct {
 		Thrust    float64 `json:"thrust"`
 		Roll      float64 `json:"roll"`
@@ -71,6 +80,7 @@ func runFlight(args []string) error {
 	}
 	q.Seed = field.Seed
 	field = q
+	field.AddDeck(testDeck)
 
 	start := sim.SpawnState(field)
 	up := terrain.Normalize(start.Pos)
@@ -94,6 +104,10 @@ func runFlight(args []string) error {
 		var l flightScriptLine
 		if err := json.Unmarshal(raw, &l); err != nil {
 			return fmt.Errorf("flight: tick %d: %w", tick, err)
+		}
+		if l.State != nil {
+			e.Pos, e.Vel, e.Quat = l.State.Pos, l.State.Vel, l.State.Quat
+			st.Space, st.Grounded = true, false
 		}
 		if l.Input == nil {
 			continue
