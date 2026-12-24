@@ -43,6 +43,20 @@ func fitHavenPort(z Zone) Zone {
 				box(3.45*k, .45, 0, 1.03, .94, 1.38)
 			}
 			box(0, 4.21, 0, 7.72, 1.31, 1.08)
+		case "haven.reclaim.trestle":
+			for _, side := range []float64{-1, 1} {
+				box(1.45*side, 1, 0, 1, 2.4, 1.2)
+			}
+		case "haven.reclaim.stock":
+			box(0, .53, 0, 2.92, 1.17, 1.4)
+		case "haven.reclaim.hopper":
+			box(0, .7, 0, 3, 1.5, 2.8)
+		case "haven.reclaim.lockups":
+			box(0, 1.8, 0, 4.8, 3.7, 2.07)
+		case "haven.reclaim.hull":
+			box(0, 1.6, 0, 5.65, 3.3, 3.25)
+		case "haven.reclaim.fence":
+			box(0, .9, 0, 6.1, 2, .15)
 		case "haven.port.residence":
 			for _, side := range []float64{-1, 1} {
 				box(side*3.4, 1.45, 0, .36, 3, 7.1)

@@ -1295,6 +1295,7 @@ namespace SpaceAdventure.Game
             _views.Render(_timeline, _net.EntityId);
             _structures.Hoist?.Pose(_timeline.RenderSeconds);
             _structures.Conveyor?.Pose(_timeline.RenderSeconds);
+            _structures.Crane?.Pose(_timeline.RenderSeconds);
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             _views.PlaceSeated();   // after the vehicle you drive has moved
@@ -2276,6 +2277,7 @@ namespace SpaceAdventure.Game
                     markers.Add(($"PIN  {pin.Name.ToUpperInvariant()}  {distance:0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(pin.Pos))));
             }
             if (Flag("-uiNoMarkers")) markers.Clear();
+            if (_logHavenWalk) LogHavenWalk();
             _hudView.SetMarkers(markers, Bearing.Cardinals(me.Pos, me.Facing));
 
             // The shop view mirrors Interaction's state: stock arriving opens

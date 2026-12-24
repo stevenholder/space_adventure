@@ -120,6 +120,21 @@ internal sealed class HavenPort
         }
         switch(model)
         {
+            case "reclaim.bridge":
+                foreach (float s in new[]{-1f,1f})
+                {
+                    pivot.AddChild(new Label3D { Text=s>0 ? "SALVAGE  YARD" : "HAVEN  PORT", FontSize=112,
+                        DoubleSided=false, Position=new(s>0 ? .99f : .752f,8.78f,0), RotationDegrees=new(0,s*90,0), PixelSize=.0083f,
+                        OutlineSize=0, Modulate=new Color("fff1d0"), VisibilityRangeEnd=100 });
+                    Light(new(0,7.42f,3*s),"ffdfa4",2,8);
+                }
+                break;
+            case "reclaim.cab":
+                pivot.Position=new(.96f,5.46f,-.68f);
+                break;
+            case "reclaim.lockups":
+                Sign("R E C L A I M     0 3",2.72f,-1.06f,.34f,"ffefc6");
+                break;
             case "breakwater.arch":
                 Sign("BREAKWATER",5.41f,1.235f,.86f,"fff1d8");
                 Sign("HAVEN PORT   /   1.2 KM",5.41f,-1.235f,.52f,"fff1d8");
@@ -274,7 +289,7 @@ internal sealed class HavenPort
             case "bulkhead":
                 var (title,route) = asset switch {
                     "haven.quarry" => ("EAST MINE", "E   ORE + HERD     /     SE   KILN"),
-                    "haven.salvage" => ("WEST YARD", "W   SALVAGE     /     SW   CANOPY"),
+                    "haven.salvage" => ("SALVAGE YARD", "W   RECLAIM     /     SW   CANOPY"),
                     "haven.causeway" => ("NORTH CAUSEWAY", "N   BREAKWATER COMPACT"),
                     _ => ("SOUTH COMMON", "S   OPEN BUILDING PLOTS")
                 };

@@ -39,7 +39,11 @@ internal sealed class HavenActivity
 
     public HavenActivity(Skeleton3D rig,string id)
     {
-        role=id;
+        role=id switch {
+            "npc.haven.breaker" => "npc.haven.quarryman",
+            "npc.haven.sorter" => "npc.haven.orehand",
+            _ => id
+        };
         rig.AddChild(prop);
         rig.AddChild(extra);
         prop.Visible=extra.Visible=false;

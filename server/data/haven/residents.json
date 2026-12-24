@@ -1,5 +1,7 @@
 {
   "npcs": [
+    { "id": "npc.haven.breaker", "name": "Hull breaker", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.sorter", "name": "Reclamation hand", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.quarryman", "name": "Quarry breaker", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.orehand", "name": "Ore carrier", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.belttech", "name": "Belt mechanic", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
