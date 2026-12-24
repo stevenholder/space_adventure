@@ -690,6 +690,19 @@ kubectl --context default -n space-adventure get cluster space-db   # PRIMARY co
 kubectl --context default -n space-adventure exec space-db-1 -- psql -U postgres -d app -c 'select count(*) from player;'
 ```
 
+**Commits wait for the standby** (`postgresql.synchronous` in
+`deploy/prod/10-postgres.yaml`), so a failover loses nothing that was saved.
+Without a standby they go on alone (`preferred`), and what is written then
+exists once. Check it, and that the standby keeps up:
+
+```sh
+kubectl --context default -n space-adventure exec space-db-1 -- psql -U postgres -tAc \
+  "SELECT current_setting('synchronous_standby_names'), application_name, state, sync_state, replay_lag FROM pg_stat_replication;"
+```
+
+`sync_state` must be `quorum`; `async`, or no row at all, means one copy. Ask
+the primary: on the standby the query returns nothing.
+
 App credentials live in secret `space-db-app` (CNPG-generated, not in git).
 
 ## Backups and the restore drill
