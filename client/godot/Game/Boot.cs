@@ -342,11 +342,14 @@ namespace SpaceAdventure.Game
             return token != "" ? token : Guid.NewGuid().ToString("N");
         }
 
+        /// <summary>A guest's name; -rigName tells two rigs on one machine apart.</summary>
+        private static string PlayerName => Arg("-rigName") ?? System.Environment.MachineName ?? "player";
+
         private void Connect(string token)
         {
             var url = _serverUrl;
             if (Flag("-stationReplay")) url += (url.Contains("?") ? "&" : "?") + "replay=1";
-            _net.Connect(url, System.Environment.MachineName ?? "player", token);
+            _net.Connect(TravelUrl(url), PlayerName, token);
         }
 
         // ---- the account calls the select makes (GDD "Character select") ------
@@ -1034,6 +1037,7 @@ namespace SpaceAdventure.Game
             // -uiShot <path>: save a screenshot once the world settles, the
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
+            if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
             if (shot != null && fakeChars != null) _ = SaveSelectShot(shot);
             else if (shot != null) _ = SaveUiShot(shot);
@@ -1105,6 +1109,7 @@ namespace SpaceAdventure.Game
             }
 
             DrainNetwork();
+            TravelFrame();
             if (CharacterRefused()) { CloseStation(); return; }
             if (privateStation?.Descending == true)
             {
@@ -1535,6 +1540,7 @@ namespace SpaceAdventure.Game
                     PitchRate = pitch,
                     Boost = (li.ActionMask & Net.Action.Sprint) != 0,
                 };
+                RigPilot(ref finp); // Travel.cs
                 _ship.Colliders = WithMovingBodies(_seatVehicle);
                 _ship.Apply(_seq, finp);
                 _net.Send(Encode.Input(
@@ -1656,6 +1662,7 @@ namespace SpaceAdventure.Game
 
         private void HandleFrame(Net.Frame frame)
         {
+            if (_mesh && TravelFrame(frame)) return; // Travel.cs
             switch (frame.Type)
             {
                 case Msg.Station:
@@ -1709,12 +1716,7 @@ namespace SpaceAdventure.Game
                     // ...and, since full collision, the solid ones are walls
                     // (sim/props.go): prediction pushes out of them as the
                     // server does.
-                    var solid = new List<Sim.Collider>();
-                    foreach (var p in props)
-                        if (Sim.Collide.PropCollider(p.Asset, new Vec3(p.PosX, p.PosY, p.PosZ),
-                                new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW), p.Scale, out Sim.Collider c))
-                            solid.Add(c);
-                    _propColliders = solid.ToArray();
+                    _propColliders = SolidProps(props);
                 }
                     break;
                 case Msg.Defs:
@@ -1725,6 +1727,7 @@ namespace SpaceAdventure.Game
                     Defs defs = Decode.Defs(frame.Reader);
                     _character.Defs = defs;
                     _views.Defs = defs;
+                    if (_mesh) TravelDefs(defs); // Travel.cs
                     // The surface handshake sends terrain before planet definitions.
                     if (defs.Planet?.Id == "haven" && _planet != null && !_planet.HasNode("TidalFlats"))
                         LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed));
@@ -2057,6 +2060,16 @@ namespace SpaceAdventure.Game
                     break;
                 }
             }
+        }
+
+        private static Sim.Collider[] SolidProps(Prop[] props)
+        {
+            var solid = new List<Sim.Collider>();
+            foreach (var p in props)
+                if (Sim.Collide.PropCollider(p.Asset, new Vec3(p.PosX, p.PosY, p.PosZ),
+                        new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW), p.Scale, out Sim.Collider c))
+                    solid.Add(c);
+            return solid.ToArray();
         }
 
         private IEnumerable<int> BuildWorld()
@@ -2522,7 +2535,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         /// <summary>Escape's first job: every panel, the map and the shop.</summary>
         /// <summary>The rig or a self-test owns the window; a player's settings do not apply.</summary>
-        private bool Rigged => Arg("-uiShot") != null || Arg("-quitAfter") != null || Flag("-selftest") || Flag("-dumpNodes") || Arg("-dumpSfx") != null;
+        private bool Rigged => Arg("-uiShot") != null || Arg("-rigTravel") != null || Arg("-quitAfter") != null || Flag("-selftest") || Flag("-dumpNodes") || Arg("-dumpSfx") != null;
 
         /// <summary>
         /// Straight into the world with no select: -token, -play, and every
@@ -3040,7 +3053,7 @@ namespace SpaceAdventure.Game
         private void Reconnect(string token)
         {
             LeaveWorld();
-            _net.Connect(ResolveServerUrl(), System.Environment.MachineName ?? "player", token);
+            _net.Connect(TravelUrl(ResolveServerUrl()), PlayerName, token);
         }
 
         /// <summary>
@@ -3555,6 +3568,7 @@ namespace SpaceAdventure.Game
             }
 
             FpsController.SelfCheck(Check);
+            TravelChecks(Check);
 
             // Frame: identity mapping, and the orientation basis puts +Z on
             // the facing and +Y on up, as Step.OrientationQuat promises.

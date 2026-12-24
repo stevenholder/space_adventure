@@ -325,6 +325,62 @@ namespace SpaceAdventure.Game
         /// <summary>Spawned players' bodies (only the non-default ones), for the row that follows.</summary>
         private readonly Dictionary<uint, string> _pendingBodies = new Dictionary<uint, string>();
 
+        /// <summary>
+        /// A crossing (Travel.cs): what came along gets its new id and stays as
+        /// it is drawn, everything else is another world's and goes.
+        /// </summary>
+        public void Arrive(IReadOnlyDictionary<uint, uint> ids)
+        {
+            foreach (uint id in new HashSet<uint>(_pendingTypes.Keys.Concat(_views.Keys)))
+                if (!ids.ContainsKey(id)) OnDespawn(id);
+            void Rekey<T>(Dictionary<uint, T> of)
+            {
+                var moved = of.ToList();
+                of.Clear();
+                foreach (var kv in moved)
+                    if (ids.TryGetValue(kv.Key, out uint now)) of[now] = kv.Value;
+            }
+            Rekey(_views);
+            Rekey(_pendingTypes);
+            Rekey(_pendingLabels);
+            Rekey(_pendingDefs);
+            Rekey(_pendingOwners);
+            Rekey(_pendingBodies);
+            Rekey(_pendingEquipped);
+            Rekey(_pendingWorn);
+            foreach (var kv in _views)
+            {
+                kv.Value.Id = kv.Key;
+                if (ids.TryGetValue(kv.Value.ParentId, out uint parent)) kv.Value.ParentId = parent;
+            }
+        }
+
+        /// <summary>
+        /// After a crossing a planet's people and things all come at once, far
+        /// below, while the ship is flying: one every so often then, its
+        /// models read in the background first. Players and ships are at once.
+        /// </summary>
+        public bool Gently;
+        private const double GentlyEvery = 0.2;
+        private uint _making;
+        private double _nextMake;
+        private IEnumerator<bool> _reading;
+
+        private bool MayMake(uint id)
+        {
+            if (!Gently || _pendingTypes[id] is EntityType.Player or EntityType.Ship) return true;
+            if (_making != 0 && !_pendingTypes.ContainsKey(_making)) _making = 0; // gone meanwhile
+            if (_making == 0 && Clock.Now >= _nextMake)
+            {
+                _making = id;
+                _reading = ArrivalModels(id).SelectMany(m => _assets.PrepareModel(m)).GetEnumerator();
+            }
+            if (_making != id || _reading.MoveNext()) return false;
+            _making = 0;
+            _nextMake = Clock.Now + GentlyEvery;
+            return true;
+        }
+
         public void OnDespawn(uint id)
         {
             if (_views.TryGetValue(id, out var v))
@@ -651,6 +707,7 @@ namespace SpaceAdventure.Game
                     // left. A spawn always precedes an entity's rows, so no
                     // known type means it is already gone.
                     if (!_pendingTypes.ContainsKey(id)) continue;
+                    if (!MayMake(id)) continue;
                     view = Create(id);
                     _views[id] = view;
                 }

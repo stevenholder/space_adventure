@@ -101,6 +101,8 @@ const TESTS = [
   { name: 't52', file: 't52-one-entity.mjs', mode: 'self', min: 3 },
   // Two hosts, Haven and space: only with --gateway.
   { name: 't53', file: 't53-crossing.mjs', mode: 'bare', start: STD, min: 4, space: true },
+  // The same with the real client; needs the editor.
+  ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 8, space: true }] : []),
 ]
 
 // ---- arguments ---------------------------------------------------------

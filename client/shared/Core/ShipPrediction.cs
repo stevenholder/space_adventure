@@ -17,6 +17,33 @@ using SpaceAdventure.Sim;
 
 namespace SpaceAdventure.Game
 {
+    /// <summary>
+    /// The end of a place for a ship that may not cross
+    /// (server/internal/server/travel.go stepTravel): past it, it slides along.
+    /// Outer: the ship stays within Radius of Centre; otherwise beyond it.
+    /// </summary>
+    public readonly struct TravelWall
+    {
+        /// <summary>How far past the border a ship is stopped.</summary>
+        public const double Past = 100;
+
+        public readonly Vec3 Centre;
+        public readonly double Radius;
+        public readonly bool Outer;
+        public TravelWall(Vec3 centre, double radius, bool outer) { Centre = centre; Radius = radius; Outer = outer; }
+
+        public void Hold(ref ShipSimState s)
+        {
+            Vec3 rel = s.Pos - Centre;
+            double r = rel.Length, over = Outer ? r - Radius : Radius - r;
+            if (r == 0 || over <= 0) return;
+            Vec3 ahead = rel * ((Outer ? 1 : -1) / r);
+            s.Pos -= ahead * over;
+            double speed = Vec3.Dot(s.Vel, ahead);
+            if (speed > 0) s.Vel -= ahead * speed;
+        }
+    }
+
     public sealed class ShipPredictor
     {
         private readonly struct Pending
@@ -52,10 +79,19 @@ namespace SpaceAdventure.Game
         /// <summary>Everything solid but this ship, set before each Apply (RoverPredictor.Colliders).</summary>
         public Collider[] Colliders;
 
+        /// <summary>The walls of the place the ship is in; none on a single host.</summary>
+        public TravelWall[] Walls = System.Array.Empty<TravelWall>();
+
+        private void Step(ref ShipSimState s, FlightInput input)
+        {
+            Flight.Apply(ref s, input, _terrain, Rules.DT, Colliders);
+            foreach (var w in Walls) w.Hold(ref s);
+        }
+
         public void Apply(ushort seq, FlightInput input)
         {
             if (!Ready) return;
-            Flight.Apply(ref _state, input, _terrain, Rules.DT, Colliders);
+            Step(ref _state, input);
             _pending.Add(new Pending(seq, input, _state.Omega));
             if (_pending.Count > MaxPending) _pending.RemoveAt(0);
             Smooth.Stepped(_state.Pos, _state.Quat);
@@ -85,7 +121,7 @@ namespace SpaceAdventure.Game
 
             var s = _state;
             foreach (var p in _pending)
-                Flight.Apply(ref s, p.Input, _terrain, Rules.DT, Colliders);
+                Step(ref s, p.Input);
             _state = s;
             Smooth.Corrected(_state.Pos, _state.Quat);
             return true;

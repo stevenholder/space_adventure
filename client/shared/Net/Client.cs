@@ -89,6 +89,16 @@ namespace SpaceAdventure.Net
         /// <summary>Our own entity id, from hello_ack. Zero until joined.</summary>
         public uint EntityId { get; private set; }
 
+        /// <summary>A crossing gave our body a new id (`transfer` arrive). Main thread.</summary>
+        public void Rename(uint id) => EntityId = id;
+
+        /// <summary>
+        /// While a crossing is decided, only `input` and `transfer_ready` go
+        /// out: no other frame is sure which host would get it
+        /// (docs/SERVER-MESH.md "The gate"). A new hello_ack ends it.
+        /// </summary>
+        public volatile bool Held;
+
         /// <summary>Server tick rate and world seed, from hello_ack.</summary>
         public ushort TickHz { get; private set; }
         public uint WorldSeed { get; private set; }
@@ -135,6 +145,7 @@ namespace SpaceAdventure.Net
         {
             var socket = _socket;
             if (socket == null || socket.State != WebSocketState.Open) return;
+            if (Held && frame[0] != Msg.Input && frame[0] != Msg.TransferReady) return;
             try
             {
                 await SendAsync(socket, frame, _cts?.Token ?? CancellationToken.None).ConfigureAwait(false);
@@ -299,6 +310,7 @@ namespace SpaceAdventure.Net
                         return true;
                     }
                     EntityId = ack.EntityId;
+                    Held = false;
                     TickHz = ack.TickHz;
                     WorldSeed = ack.WorldSeed;
                     State = LinkState.Joined;
