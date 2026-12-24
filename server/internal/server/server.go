@@ -331,7 +331,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	worldID := uint32(worldEntityIDBase)
 	for _, id := range zoneIDs {
 		z := reg.Zones[id]
-		if id == "relay" {
+		if id == "relay" && reg.Planet.ID != "haven" {
 			z.Props = append(z.Props, defs.ZoneProp{Asset: "station.landing", Pos: [3]float64{-6, 0, 12}, Scale: 1})
 		}
 		cols, placements, props, err := defs.ComposeZone(z, radiusFn)
@@ -403,6 +403,14 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	// its step is registered by Kind, its def carries the asset.
 	worldID++
 	roverPos, roverQuat := sim.SpawnRover(t)
+	if reg.Planet.ID == "haven" {
+		// The default 20 m east spawn sits under the mine arch. Park
+		// beside the outside wall, north of the ore and the junction.
+		up := terrain.Normalize(sim.Vec{22, reg.Planet.Radius, 10})
+		right := terrain.Normalize(terrain.Cross(up, sim.Vec{0, 0, 1}))
+		roverPos = up.Scale(t.SampleRadius(up))
+		roverQuat = sim.QuatFromBasis(right, up, terrain.Cross(right, up))
+	}
 	rover := &sim.Ent{
 		ID:     worldID,
 		Kind:   sim.EntityKind(protocol.EntityTypeVehicle),

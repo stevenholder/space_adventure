@@ -11,8 +11,8 @@ Distances are approximate surface distances from the mast. Directions use port-l
 | Walk from the mast | What is there | First thing to try |
 |---|---|---|
 | Within 10 m | Vex, Oru, bank, workbench, forge | Open the journal beside a board. Choose a job or simply trade. |
-| West 24–27 m | Three wrecks | First Scrap pays 180 for ten scrap. Turn in before crafting with it. |
-| East 23–28 m | Iron, copper, carbon, crystal | Gather with a friend and bring material back to the foundry. |
+| West 24–30 m | Three wrecks | First Scrap pays 180 for ten scrap. Turn in before crafting with it. |
+| East 23–31 m | Iron, copper, carbon, crystal | Gather with a friend and bring material back to the foundry. |
 | South 22 m | South Common | Try placing a starter structure on open ground. |
 | East 80 m | Green Blob herd | Accept Pest Control first. Equip a pistol and bring cells. The fourth qualifying kill pays 200 automatically. |
 | North 96 m | Breakwater Compact rescue depot | Follow the blue N posts to the broad lintel. Find ice and banking. |
@@ -28,7 +28,9 @@ From pad 01 the market is on the left, the workbench and forge on the right. The
 
 Six civilians circulate between the pad, market, fabrication shed and housing. Their outfits live in `server/data/haven/residents.json`. A resident starts at its relay placement, visits the stops in `route` and returns to its start. The server handles collisions, waiting and retracing a blocked leg. The `jobs` entries in `relay.json` attach activities to zero-based route stops. The shopper inspects produce, the porter delivers crates, the technician and rigger use tools, and the courier and runner wait for each other before talking. The server broadcasts activity and carrying state. Tools, purchases and freight are visual props with no effect on inventory or stock. Residents have no shop or mission prompts. The arch faces arrivals with the port name and points returning pilots toward the pad, foundry and market.
 
-Edit the dock grid in `server/data/haven/zones/relay.json`. Its +Z points toward the shuttle. After the kit expands the walls, `fitHavenPort` turns the entire plan to match the landing approach and adds compound collision boxes for the models in `art/tools/bpy/haven.py`. Keep the model origins at the server anchors. Run `go test ./internal/server -run Haven` from `server/` to check the approach, exits and representative solid props.
+The grid in `server/data/haven/zones/relay.json` uses the planet's tangent frame. +Z points north through the shuttle pad toward Breakwater, and +X points east toward the mine. Outside each side gate, the path branches south toward Canopy in the west and Kiln in the east. The branches meet the radial trails 40 m from the mast. The south gate leads to South Common.
+
+`fitHavenPort` adds compound collision boxes for the models in `art/tools/bpy/haven.py`. Keep model origins at the server anchors. Run `go test ./internal/server -run Haven` from `server/` to check the landing lane, gates, settlement paths and solid props.
 
 ## One star and five planets
 

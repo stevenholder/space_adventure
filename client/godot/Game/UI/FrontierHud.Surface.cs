@@ -37,20 +37,30 @@ public partial class FrontierHud
         var center=Size/2;
         Compass(center.X);
         Reticle(center,Mathf.Max(7,gap),alpha);
-        // A second lane keeps destination labels clear of the graduated dial.
-        var taken=new List<(float x,float w)>();
+        // Keep overlapping pins on their bearing by using a second row.
+        var taken=new List<Rect2>();
+        float span=Mathf.Min(290,center.X-16);
+        float noticeTop=150;
         sites.Sort((a,b)=>Math.Abs(a.bearingRad).CompareTo(Math.Abs(b.bearingRad)));
         foreach(var m in sites)
         {
             if (!double.IsFinite(m.bearingRad)) continue;
             float angle=Mathf.RadToDeg((float)m.bearingRad);
             string name=angle < -90 ? "‹ "+m.name : angle>90 ? m.name+" ›" : m.name;
-            float w=Width(name,15)+28;
-            float x=center.X+Mathf.Clamp(angle*2.8f,-290+w/2,290-w/2);
-            if(taken.Exists(p=>Mathf.Abs(x-p.x)<(w+p.w)/2+5)) continue;
-            taken.Add((x,w));
-            Plate(x-w/2,112,w,30);
-            Middle(x,133,name,15,Mathf.Abs(angle)<12 ? Gold : White);
+            float w=Width(name,15)+32;
+            if (w>span*2) continue;
+            float x=center.X+Mathf.Clamp(angle*2.8f,-span+w/2,span-w/2);
+            for(int row=0;row<2;row++)
+            {
+                float top=112+row*36;
+                var box=new Rect2(x-w/2,top,w,30);
+                if(taken.Exists(p=>p.Intersects(box.Grow(4)))) continue;
+                taken.Add(box);
+                Plate(box.Position.X,top,w,30);
+                Middle(x,top+21,name,15,Mathf.Abs(angle)<12 ? Gold : White);
+                noticeTop=Mathf.Max(noticeTop,top+38);
+                break;
+            }
         }
         float bottom=Size.Y-38;
         float y=bottom-108;
@@ -94,7 +104,7 @@ public partial class FrontierHud
             Plate(center.X-w/2,top,w,42,true);
             Text(center.X-w/2+26,top+28,text,18,tint,w-48);
         }
-        Message(Flight,150,Cyan);
-        Message(Notice.text,string.IsNullOrEmpty(Flight)?150:198,Notice.priority?Gold:White);
+        Message(Flight,noticeTop,Cyan);
+        Message(Notice.text,string.IsNullOrEmpty(Flight)?noticeTop:noticeTop+48,Notice.priority?Gold:White);
     }
 }

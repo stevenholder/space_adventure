@@ -9,12 +9,69 @@ public partial class Boot
     private IEnumerator<int> _landingWork;
     private int _landingProgress;
     private bool _landed;
+    private CanvasLayer _startupLayer;
+    private UI.StartupView _startup;
+    private bool _startupRendered;
+    private bool LoadingSurface => privateStation?.Descending == true || _startup != null;
+
+    private void BeginStartup()
+    {
+        if (DisplayServer.GetName() == "headless") return;
+        _startupRendered = false;
+        _landingProgress = 0;
+        _landed = false;
+        if (_startup != null) return;
+        _startupLayer = new CanvasLayer { Layer = 200, Name = "Startup" };
+        AddChild(_startupLayer);
+        _startup = new UI.StartupView();
+        _startupLayer.AddChild(_startup);
+        _startup.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+    }
+
+    private void EndStartup()
+    {
+        _startupLayer?.QueueFree();
+        _startupLayer = null;
+        _startup = null;
+    }
+
+    private bool WaitingForWorld()
+    {
+        if (_startup == null) return false;
+        if (_net.State is LinkState.Reconnecting or LinkState.Failed)
+        {
+            string message = _net.State == LinkState.Failed ? "Connection failed" : "Reconnecting…";
+            _startup.ShowStage(message + (CanLeaveToSelect() ? "   Esc to return to characters" : "   Esc to quit"),0);
+            if (Godot.Input.IsKeyPressed(Key.Escape))
+            {
+                if (CanLeaveToSelect()) LeaveToSelect();
+                else GetTree().Quit();
+            }
+            return true;
+        }
+        bool ready = privateStation != null || (_landed && _landingWork == null && _worldBuilt);
+        if (ready && _startupRendered)
+        {
+            EndStartup();
+            return false;
+        }
+        _startupRendered = ready;
+        _startup.ShowStage(ready ? "Ready" : _landingProgress switch {
+            0 => "Connecting to server…",
+            < 20 => "Preparing the sky…",
+            < 35 => "Building terrain…",
+            < 42 => "Placing surface details…",
+            < 65 => "Loading settlements…",
+            _ => "Preparing crew and equipment…"
+        }, ready ? 100 : _landingProgress);
+        return !ready;
+    }
 
     // Preserve wire order. Godot scene mutations must stay on the main thread.
-    // Normal planet logins still finish each message synchronously.
+    // Visible logins use the same incremental preparation as shuttle arrivals.
     private void LoadStage(IEnumerable<int> work)
     {
-        if (privateStation?.Descending == true)
+        if (LoadingSurface)
             _landingWork = work.GetEnumerator();
         else
             foreach (int _ in work) { }
@@ -28,7 +85,7 @@ public partial class Boot
         {
             // -1 waits for an in-flight parse without advancing the bar.
             if (_landingWork.Current == -1) return false;
-            _landingProgress = _landingWork.Current;
+            _landingProgress = System.Math.Max(_landingProgress, _landingWork.Current);
             if (_landingProgress < 42 || Time.GetTicksUsec() - start >= 7000) return false;
         }
         _landingWork.Dispose();

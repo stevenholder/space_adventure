@@ -89,6 +89,7 @@ public partial class Station
         uniform bool fabric;
         uniform bool deck;
         uniform bool port_floor;
+        uniform vec3 floor_glow;
         uniform bool exterior;
         uniform bool enamel;
         uniform bool tarmac;
@@ -184,9 +185,8 @@ public partial class Station
                     base *= .86;
                 }
                 if(port_floor) {
-                    // Rotate into the landing lane. Twin tyre marks, patched
-                    // slabs and inset drain shadows follow the dock grid.
-                    vec2 lane = vec2(2.*p.x+p.y,2.*p.y-p.x)*.4472136;
+                    // The port apron runs north along world Z.
+                    vec2 lane = p;
                     float track = abs(abs(lane.x)-1.47+.13*sin(lane.y*.77));
                     float rubber = 1.-smoothstep(.09,.27,track+.1*grit);
                     float drain = 1.-smoothstep(.11,.38,abs(abs(lane.x)-3.66));
@@ -216,6 +216,7 @@ public partial class Station
                 metallic = mix(metallic,.68,clamp(wear,0.,1.));
             }
             ALBEDO = base*contact*(1.+.135*(mottle-.5)+.085*grit+.065*(dust-.5));
+            if (port_floor) EMISSION = floor_glow;
             ROUGHNESS = clamp(shine+.23*(mottle-.5)+.085*grit+.19*wear,.27,.95);
             METALLIC = metallic;
             vec2 slope = vec2(dFdx(dust+.3*grit),dFdy(dust+.3*grit));

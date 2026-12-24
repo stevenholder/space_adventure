@@ -2,32 +2,11 @@ package defs
 
 import "math"
 
-// The relay plan is drawn on the dock grid, +Z towards the shuttle.
-// Turn the whole plan to the existing (-6,12) approach, including the
-// kit walls, service NPCs and their interaction points. Never offset the
-// artwork independently of the authoritative footprint.
+// The relay grid already uses the planet's tangent frame (+X east, +Z north).
+// Keep entrances, collision, work stops and walking routes in that frame.
 func fitHavenPort(z Zone) Zone {
-	angle := math.Atan2(-6, 12)
-	turn := func(p *[3]float64, yaw *float64) {
-		s, c := math.Sincos(angle)
-		p[0], p[2] = c*p[0]+s*p[2], c*p[2]-s*p[0]
-		*yaw += angle * 180 / math.Pi
-	}
-	for i := range z.Colliders {
-		c := &z.Colliders[i]
-		turn(&c.Pos, &c.Yaw)
-	}
 	for i := range z.Entities {
 		e := &z.Entities[i]
-		turn(&e.Pos, &e.Yaw)
-		for j := range e.Jobs {
-			var yaw float64
-			turn(&e.Jobs[j].Face, &yaw)
-		}
-		for j := range e.Route {
-			var yaw float64
-			turn(&e.Route[j], &yaw)
-		}
 		// Stationary service terminals use the full width of the prop, even
 		// when the NPC body at its centre would only block a narrow strip.
 		var half [3]float64
@@ -47,7 +26,6 @@ func fitHavenPort(z Zone) Zone {
 	}
 	for i := range z.Props {
 		p := &z.Props[i]
-		turn(&p.Pos, &p.Yaw)
 		// Bounds in Godot metres after import (+Z faces the customer).
 		// Separate components leave the pedestrian paths empty.
 		box := func(x, y, d, w, h, l float64) {
@@ -92,11 +70,13 @@ func fitHavenPort(z Zone) Zone {
 			box(-.81, 1.64, 0, 1.56, 1.1, 1.28)
 		case "haven.cart":
 			box(.06, .51, 0, 1.89, 1.03, .86)
-		case "haven.build", "haven.quarry", "haven.salvage":
+		case "haven.build", "haven.quarry", "haven.salvage", "haven.causeway":
+			// Slide pockets overlap the ends of the 4 m wall opening.
 			for _, k := range []float64{-1, 1} {
-				box(k*1.445, 1.25, 0, .31, 2.6, .36)
+				box(k*2.22, 1.78, 0, 1.68, 3.76, 2.12)
+				box(k*3.3, 1.44, 0, .54, 3.02, 1.38)
 			}
-			box(0, 2.65, 0, 3.4, 1.18, .4)
+			box(0, 3.48, 0, 6.34, 1.44, 1.92)
 		}
 	}
 	return z

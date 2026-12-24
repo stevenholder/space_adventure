@@ -15,7 +15,7 @@
       "id": "mission.cull.wild",
       "type": "kill",
       "name": "Pest Control",
-      "text": "Accept first. Check your pistol and cells. Hunt Green Blobs east of the mine, 80 m from the mast. The fourth pays automatically.",
+      "text": "Accept before hunting. Bring a pistol and cells. Kill 4 marked blobs 80 m east of the mast.",
       "archetype": "mob.blob.green_blob",
       "count": 4,
       "reward": 200,

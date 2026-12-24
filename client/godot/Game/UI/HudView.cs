@@ -183,12 +183,10 @@ namespace SpaceAdventure.Game.UI
         public const float SiteLabelHeight = 3.0f;
 
         /// <summary>
-        /// Phase 24: `DOCK 43 %` over each building site, on the health bars'
-        /// layer and by their rules (pooled by id, 45 m, hidden behind walls
-        /// and hills). No overhead nametags exist (Phase 23); this is the
-        /// ghost's. Gone the frame the site is (despawned or became the dock).
+        /// Construction progress and active hunt targets share the health bars'
+        /// distance and occlusion limits. Remove stale labels on the same frame.
         /// </summary>
-        public void UpdateSiteLabels(Camera3D cam, EntityViews views, bool visible)
+        public void UpdateWorldLabels(Camera3D cam, EntityViews views, bool visible, bool hunting)
         {
             _staleSites.Clear();
             foreach (var id in _siteLabels.Keys) _staleSites.Add(id);
@@ -197,9 +195,12 @@ namespace SpaceAdventure.Game.UI
             {
                 foreach (EntityView v in views.All)
                 {
-                    if (v.Type != EntityType.Structure || v.Root == null || !v.Root.Visible || !DeliverRules.IsSite(v.Def)) continue;
+                    if (v.Root == null || !v.Root.Visible) continue;
+                    bool pest = hunting && Haven.PestTarget(v);
+                    if (!pest && (v.Type != EntityType.Structure || !DeliverRules.IsSite(v.Def))) continue;
                     Vector3 world = v.Root.GlobalPosition;
-                    Vector3 above = world + world.Normalized() * SiteLabelHeight;
+                    float height = pest ? views.Defs.Npc(v.Label).Height + .25f : SiteLabelHeight;
+                    Vector3 above = world + world.Normalized() * height;
                     if (cam.IsPositionBehind(above)) continue;
                     float depth = cam.GlobalPosition.DistanceTo(above);
                     if (depth > HealthBarRange) continue;
@@ -217,7 +218,7 @@ namespace SpaceAdventure.Game.UI
                         _siteLabels[v.Id] = label;
                     }
                     _staleSites.Remove(v.Id);
-                    string text = DeliverRules.Label(views.Defs, v.Def, v.SitePct);
+                    string text = pest ? "BLOB ▼" : DeliverRules.Label(views.Defs, v.Def, v.SitePct);
                     if (label.Text != text) label.Text = text;
                     Vector2 size = label.GetCombinedMinimumSize();
                     label.Size = size;

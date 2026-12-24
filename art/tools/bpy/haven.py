@@ -5,7 +5,7 @@ import math
 import random
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from station_kit import (box, tube, shaft, shape, finish, export, finish_kit, ink, steel,
+from station_kit import (box, tube, shaft, shape, frame, finish, export, finish_kit, ink, steel,
                          brass, warm, rim, ivory, safety, navy, mint, piping, greens)
 
 random.seed(193)
@@ -443,4 +443,56 @@ crate(.85,0,1.13,1.55,1.06,ivory)
 for i in range(2):
     box(.85,.634,1.62+i*.095,.53,.022,.042,brass)
 export('haven','cargo','Strapped dock freight',(25,-7,0))
+
+# The wall runs end at +/-2 m. Wrap those end posts with the recessed
+# door pockets, retaining a 2.8 m opening on the road centreline.
+def decal(x,y,z,w,h,color,lean=0):
+    pts = [(x+a*w/2+b*lean, y, z+b*h/2) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+    # An isolated paint layer has no volume to infer its outward normal from.
+    import station_kit as kit
+    face = kit.bm.faces.new([kit.bm.verts.new(p) for p in (pts[::-1] if y>0 else pts)])
+    face.material_index = list(kit.materials).index(color)
+
+frame(3.72,-.64,3.29,.59,-.87,1.74,.46,steel)
+box(0,0,3.48,6.35,1.69,1.11,ink)
+box(0,0,4.04,6.04,1.8,.16,rim)
+box(0,0,4.16,5.9,1.63,.11,steel)
+for s in [-1,1]:
+    x=s*2.26
+    box(x,0,1.58,1.6,1.91,3.98,ink,.16)
+    box(x,0,.34,1.68,2.15,1.05,steel)
+    box(x,0,3.88,1.61,1.95,.64,sand)
+    box(x,0,4.21,1.47,1.86,.12,ink)
+    # Reinforced cheeks tie into the top and shoulders of the wall.
+    box(3.24*s,0,2.97,1.28,1.31,.55,steel,roll=s*24)
+    box(3.3*s,0,1.16,.51,1.35,2.92,sand)
+    box(3.3*s,0,2.32,.56,1.4,.15,brass)
+    for t in [-1,1]:
+        box(x,t*.94,1.72,1.28,.18,2.74,sand,.071)
+        box(x,t*1.037,2.32,1.27,.035,.15,brass)
+        box(s*1.64,t*1.03,1.73,.19,.14,2.69,steel)
+        box(s*1.64,t*1.11,1.94,.066,.026,1.56,mint)
+        box(x,t*1.07,1.48,.66,.16,.95,ink)
+        for j in range(6):
+            decal(x,t*1.16,1.21+j*.102,.52,.044,rim)
+        box(x,t*1.075,.57,1.39,.14,.37,brass)
+        for j in range(4):
+            decal(x+(j-1.5)*.3,t*1.155,.57,.14,.34,ink,.083*s)
+        box(x,t*.99,3.83,.74,.096,.245,steel)
+        for j in range(3):
+            decal(x+(j-1)*.184,t*1.05,3.83,.13,.09,sun)
+        # Open blast-door leaves recessed in the jambs.
+        box(s*1.47,t*.2,1.26,.14,.26,2.82,brass)
+        for j in range(3):
+            box(s*1.395,t*.2,.64+j*.53,.025,.26,.14,ink)
+for t in [-1,1]:
+    frame(3.26,-.36,3.07,.43,t*.88,.08*t,.17,brass)
+    box(0,t*.977,3.46,4.34,.26,.97,steel)
+    box(0,t*1.115,3.46,4.12,.075,.81,navy)
+    box(0,t*1.158,3.87,3.91,.032,.044,brass)
+    for s in [-1,1]:
+        box(1.91*s,t*1.16,3.46,.054,.027,.46,mint)
+    box(0,t*.67,2.81,1.88,.28,.095,ink)
+    box(0,t*.67,2.754,1.61,.21,.035,warm)
+export('haven','bulkhead','Twin-sided open blast gate with recessed doors and wall returns',(33,0,0))
 finish_kit()

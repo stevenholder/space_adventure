@@ -347,6 +347,7 @@ namespace SpaceAdventure.Game
 
         private void Connect(string token)
         {
+            BeginStartup();
             var url = _serverUrl;
             if (Flag("-stationReplay")) url += (url.Contains("?") ? "&" : "?") + "replay=1";
             _net.Connect(TravelUrl(url), PlayerName, token);
@@ -447,6 +448,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void OpenSelect(bool fake)
         {
+            if (!fake) BeginStartup();
             _ui.Root.Visible = false;
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
             _chars = new Characters();
@@ -495,6 +497,11 @@ namespace SpaceAdventure.Game
         /// <summary>The select's frame: the model onto the view, the stage turning, its body and hair following the model.</summary>
         private void SelectFrame(double dt)
         {
+            if (_startup != null)
+            {
+                if (_chars.Now == Characters.State.Loading) _startup.ShowStage("Loading characters…",0);
+                else EndStartup();
+            }
             _charsView.Set(_chars);
             string body = _chars.StageBody ?? "";   // "" = the empty stage (Loading, Failed)
             string hair = _chars.StageHair ?? "";
@@ -982,6 +989,7 @@ namespace SpaceAdventure.Game
             _promptView = new PromptView(_ui.Root);
             _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
             _journalView.Carried = _character.Count;
+            _journalView.OnHaven = () => _character.Defs?.Planet?.Id == "haven";
             _partyView = new PartyView(_ui.Root, _partyState, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
@@ -1111,6 +1119,7 @@ namespace SpaceAdventure.Game
             DrainNetwork();
             TravelFrame();
             if (CharacterRefused()) { CloseStation(); return; }
+            if (WaitingForWorld()) return;
             if (privateStation?.Descending == true)
             {
                 if (!FinishLanding(delta)) return;
@@ -1670,9 +1679,9 @@ namespace SpaceAdventure.Game
                     break;
                 case Msg.Terrain:
                 {
-                    if (privateStation != null)
+                    if (LoadingSurface || privateStation != null)
                     {
-                        privateStation.BeginDescent();
+                        privateStation?.BeginDescent();
                         _landingProgress = 5;
                         _landed = false;
                     }
@@ -1710,7 +1719,7 @@ namespace SpaceAdventure.Game
                     // Drawn by Structures; the solid ones collide.
                 {
                     var props = Decode.Props(frame.Reader);
-                    LoadStage(_structures.BuildProps(props, privateStation?.Descending == true));
+                    LoadStage(_structures.BuildProps(props, LoadingSurface));
                     // ...and, since full collision, the solid ones are walls
                     // (sim/props.go): prediction pushes out of them as the
                     // server does.
@@ -1744,7 +1753,7 @@ namespace SpaceAdventure.Game
                 case Msg.Snapshot:
                 {
                     Snapshot snap = Decode.Snapshot(frame.Reader);
-                    if (privateStation?.Descending == true && !_landed &&
+                    if (LoadingSurface && _worldBuilt && !_landed &&
                         Array.Exists(snap.Entities, row => row.Id == _net.EntityId))
                     {
                         _landed = true;
@@ -2237,7 +2246,11 @@ namespace SpaceAdventure.Game
                 float chord = (pos - myPos).Length();
                 float surface = 2f * 150f * Mathf.Asin(Mathf.Clamp(chord / (2f * 150f), 0f, 1f));
                 if (surface > mastDiscovery) continue;
-                markers.Add((PoiName(pos, scrap).ToUpperInvariant(), Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
+                string poi = PoiName(pos, scrap);
+                // Inside the port the overhead beacon flips sides as we cross
+                // the arch. Keep local services visible instead.
+                if (poi == "Haven Port" && surface < 24) continue;
+                markers.Add((poi.ToUpperInvariant(), Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
             }
             // Phase 13: scanner pings for scan_show seconds.
             _scanPings.RemoveAll(p => Clock.Now > p.until);
@@ -2304,7 +2317,9 @@ namespace SpaceAdventure.Game
             _hudView.SetLog(_hud.DebugOpen ? _hud.Lines : System.Array.Empty<string>());
             _hudView.SetDebug(_hud.DebugText(_net, _predictor, _character));
             _hudView.UpdateHealthBars(_camera, _views, !_map.Open);
-            _hudView.UpdateSiteLabels(_camera, _views, !_map.Open);
+            bool hunting = _character.Defs?.Planet?.Id == "haven" && !ModalOpen && !_selfDowned && !_hud.Dead
+                && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active && !Flag("-uiNoMarkers");
+            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting);
 
             _map.Draw(_terrain, Frame.ToGodot(me.Pos), Frame.ToGodot(me.Facing), MapMarkers());
         }
@@ -3063,6 +3078,8 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void LeaveWorld()
         {
+            _landingWork?.Dispose();
+            _landingWork = null;
             CloseLocker();
             _net.Dispose();
             _predictor.Reset();
@@ -3817,6 +3834,31 @@ namespace SpaceAdventure.Game
             Check("death rule: an empty bag in contested space drops nothing", DeathRule.Text(false, new string[0], 0, 0).Contains("bag is empty, nothing drops"));
             Check("bag marker: the surface distance in metres",
                 BagMarker(new Vector3(0, 150, 0), new Vector3(150 * Mathf.Sin(0.56f), 150 * Mathf.Cos(0.56f), 0)) == "YOUR BAG 84 m");
+            {
+                var blob = new EntityView { Type = EntityType.Npc, Label = "mob.blob.green_blob", Health = 10 };
+                Check("Haven: only the mission archetype is marked", Haven.PestTarget(blob)
+                    && !Haven.PestTarget(new EntityView { Type = EntityType.Npc, Label = "npc.grunt", Health = 10 })
+                    && !Haven.PestTarget(new EntityView { Type = EntityType.Player, Label = blob.Label, Health = 10 }));
+                blob.Health = 0;
+                Check("Haven: zero health removes the marker", !Haven.PestTarget(blob));
+                blob.Health = 10;
+                blob.Dead = true;
+                Check("Haven: dead targets stay unmarked", !Haven.PestTarget(blob));
+                var hunter = new Character { Defs = Defs.Parse(
+                    """{"items":{"weapon.sidearm":{"slot":"primary","weapon":{"magazine":12,"ammo_item":"ammo.cell"}}}}""") };
+                Check("Haven: missing gun points to backpack", Haven.PestAction(hunter).Contains("Backpack"));
+                hunter.Primary = "weapon.sidearm";
+                hunter.Equipped["melee"] = "weapon.sword";
+                hunter.WieldMelee = true;
+                Check("Haven: switch from melee", Haven.PestAction(hunter).Contains("Switch"));
+                hunter.WieldMelee = false;
+                hunter.OnReload("""{"magazine":0,"reserve":0}""");
+                Check("Haven: no cells points to Vex", Haven.PestAction(hunter).Contains("Vex"));
+                hunter.OnReload("""{"magazine":0,"reserve":12}""");
+                Check("Haven: empty gun with cells prompts reload", Haven.PestAction(hunter).Contains("Reload"));
+                hunter.OnReload("""{"magazine":12,"reserve":0}""");
+                Check("Haven: loaded gun needs no spare cells", Haven.PestAction(hunter).Contains("80 m east"));
+            }
             GD.Print(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;
         }

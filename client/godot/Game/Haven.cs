@@ -1,5 +1,6 @@
 using Godot;
 using SpaceAdventure.Game.UI;
+using SpaceAdventure.Net;
 
 namespace SpaceAdventure.Game;
 
@@ -7,6 +8,24 @@ namespace SpaceAdventure.Game;
 // guesses, teleport triggers, faction assignments or invisible walls.
 internal static class Haven
 {
+    internal static bool PestTarget(EntityView v) =>
+        v.Type == EntityType.Npc && v.Label == "mob.blob.green_blob" && !v.Dead && v.Health > 0;
+
+    internal static string PestAction(Character player)
+    {
+        static string Key(string id) => $"[{Binds.Name(Binds.Of(id))}]";
+        if (player.Primary == "") return $"{Key("bags")} Backpack • Equip a gun";
+        if (player.Held != player.Primary) return $"{Key("swap")} Switch to your gun";
+        if (player.Magazine == 0)
+        {
+            if (player.Reserve > 0) return $"{Key("reload")} Reload";
+            string ammo = player.PrimaryWeapon?.AmmoItem;
+            return ammo == "ammo.cell" ? "Buy cells from Vex" :
+                string.IsNullOrEmpty(ammo) ? "Find ammunition" : $"Find {player.Defs.ItemName(ammo)}";
+        }
+        return "Hunt marked blobs • 80 m east of the mast";
+    }
+
     private const string Ink = "162631", Steel = "475463", Cream = "f5eed6", Amber = "ffa637";
     private static MeshInstance3D Bar(Node3D parent, Vector3 pos, Vector3 size, string tint, float slope = 0, bool lit = false)
     {
@@ -33,10 +52,11 @@ internal static class Haven
         var (title, sub) = id switch {
             "port" => ("HAVEN   /   01", "PUBLIC LANDING   •   PEACE ZONE"),
             "build" => ("SOUTH COMMON", "OPEN BUILDING PLOTS"),
+            "causeway" => ("NORTH CAUSEWAY", "N    /    BREAKWATER COMPACT"),
             "market" => ("MARKET", "VEX    /    JOBS + TRADE"),
             "shop" => ("FOUNDRY", "WORKBENCH    /    FORGE"),
-            "salvage" => ("WEST YARD", "SALVAGE"),
-            "quarry" => ("EAST MINE", "ORE    /    WILDLIFE BEYOND"),
+            "salvage" => ("WEST YARD", "W  SALVAGE   /   SW  CANOPY"),
+            "quarry" => ("EAST MINE", "E  ORE + HERD   /   SE  KILN"),
             "compact" => ("BREAKWATER COMPACT", "N    /    RESCUE DEPOT"),
             "league" => ("KILN LEAGUE", "SE    /    METALWORKS"),
             "assembly" => ("CANOPY ASSEMBLY", "SW    /    SURVEY LAB"),
@@ -92,6 +112,7 @@ internal static class Haven
         var (backTitle,backSub) = id switch {
             "shop" or "market" => (title,sub),
             "port" => ("LANDING PAD   01", "FOUNDRY   /   MARKET"),
+            "causeway" => ("HAVEN PORT", "LANDING PAD   01"),
             "compact" => ("HAVEN PORT","S    /    RETURN TRAIL"),
             "league" => ("HAVEN PORT","NW    /    RETURN TRAIL"),
             "assembly" => ("HAVEN PORT","NE    /    RETURN TRAIL"),
@@ -112,9 +133,7 @@ public partial class Boot
             return "";
         if (_missionLog.State.TryGetValue("mission.cull.wild", out var pest) && pest.active)
         {
-            var prep = _character.Primary == "" ? $"[{Binds.Name(Binds.Of("bags"))}] Equip a pistol" :
-                _character.Count("ammo.cell") == 0 && _character.Magazine == 0 ? "Buy cells from Vex" : "Green Blob herd   /   80 m east of the mast";
-            return $"PEST CONTROL    {pest.count} / 4    •    {prep}    •    Auto-pay on 4";
+            return $"PEST CONTROL   {pest.count} / 4   •   {Haven.PestAction(_character)}   •   200 CR on fourth kill";
         }
         if (_missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active)
         {
