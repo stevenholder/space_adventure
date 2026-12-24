@@ -765,6 +765,77 @@ lasts across a border, a lost connection and a restarted host.
 - A single host is unchanged: its parties end with the connection.
 
 
+## Load and faults (M4)
+
+```sh
+node test/mesh-faults.mjs                        # every fault, about 7 min; name some to run only those
+node test/mesh-faults.mjs --pilots 40 --crossings 1000 none
+make harness-mesh ARGS="--gateway t57"           # four ships on one pad
+KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a real cluster
+```
+
+- **`meshload cross`** (`server/cmd/meshload/cross.go`): pilots fly from Haven to
+  open space and back, over and over. On the way they move ammunition and a rifle
+  between bag and hold, also during a freeze, change parties, and lose
+  their connection: 5 % of the crossings, half of them in the middle. With
+  `-crew`, one in four starts as another's passenger.
+- **The audit** (`books.go`) reads the whole database in one statement every 5 s
+  and once at the end. Every pilot must have the same credits and the same items
+  as at first, bag and hold together, every item uid must exist once, and
+  every `arrival_id` needs its committed transfer. Its own test feeds it copies
+  and losses (`TestBooks`).
+- **`test/mesh-faults.mjs`** starts two hosts, two gateways and a Postgres with an
+  asynchronous standby, and breaks them under the pilots.
+- **`test/mesh-cluster.sh`** does the long run in a namespace that it makes and
+  deletes, with a database of its own.
+
+**1,000 crossings without a fault** (40 pilots, i9-13900HX, 2026-12-24): 1,005
+arrivals in 325 s, 7,411 cargo moves, 1,206 party changes, 59 connections cut on
+purpose, none lost otherwise. The player is held for 12 ms (95 %), 14 ms (99 %).
+From the last snapshot before to the first after are 54 ms (95 %), which is one
+tick: the crossing cannot be seen. The audit found nothing.
+
+**Faults** (12 to 16 pilots; "back" is from the end of the fault until another
+host has the place):
+
+| Fault | Back | What the players saw |
+|---|---|---|
+| A host killed (`-9`) | 13 to 15 s: its lease has to end | everyone there reconnects |
+| Both hosts killed | 13 s | the same |
+| Both gateways and a host killed | 15 s | the same |
+| A host frozen for 22 s | 1.5 s | the same; the frozen host's late writes are refused |
+| A host drained (SIGTERM) | 3.4 s, 2 s of it the notice in this test | reconnect |
+| A gateway killed | nothing to wait for | its players reconnect through the other |
+| Database away for 5 s (F13) | nothing to wait for | nothing |
+| Database away for 25 s (F14) | 2 s | the world stands still, then the hosts restart and the players go on |
+| Primary lost, the standby 3 crossings behind (F31) | at once | some are back where they were a few seconds before |
+
+The audit found nothing after any of them, with three committed crossings lost
+in F31. So a lagging standby undoes, and does not copy.
+
+**One gap is left in F31.** The sequence that numbers items can go back as well.
+If a host reserved a block of numbers in the very moments that were lost, two
+hosts could hold the same block, and two new items could get one number. The
+window is one reservation (one per 1,000 new items and one per start) inside the
+standby's lag, during a failover. A standby that commits wait for closes it, see
+"Before production".
+
+**Four ships on one pad** (`t57`): hulls push each other away or come to rest on
+one another. Whoever stands on the deck gets out; a pilot on top of another ship
+cannot, and flies off.
+
+**The gateway** adds 0.3 ms to the round trip with 64 players and 1.6 ms with 128
+(95 %, loopback), against a budget of 5 ms.
+
+**The simulation was too slow for the production nodes.** Every body and ship was
+tested against all 500 solid things in the world, each tick. On a production node
+(i5-4590T) that took 18 ms of the 50 with 30 players. Movers now see only what is
+within 25 m of them (`collidersNear`), with the same results to the last bit
+(`TestCollidersNear`). The same load on one desktop core: 6.9 ms before, 1.6 ms
+after.
+
+@@CLUSTER@@
+
 ## Before production
 
 Nothing here is done, and all of it needs the owner's approval. Read from the
@@ -778,8 +849,8 @@ database instances.
   node), a round trip between nodes 1 ms. A crossing commits a handful of times,
   against a target of 500 ms.
 - **The standby follows without being waited for**, so losing the primary can
-  lose the last commits: F31. It can undo a crossing but should not copy
-  anything, which M4 has to prove. Waiting for the standby
+  lose the last commits: F31. It undoes a crossing and copies nothing, but for
+  one small gap ("Load and faults"). Waiting for the standby
   (`postgresql.synchronous`, `dataDurability: preferred`) costs about one more
   round trip and disk write per commit, and goes on alone if the standby is down.
 - **There are no network policies.** Host-to-host and gateway traffic relies on

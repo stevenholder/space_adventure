@@ -203,7 +203,7 @@ func TestShipStopsAtWall(t *testing.T) {
 		Half:   [3]float32{6, 6, 0.2},
 		Quat:   [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
 	}
-	ctx := StepCtx{Terrain: f, CollidersFor: func(uint32) []protocol.Collider { return []protocol.Collider{wall} }}
+	ctx := StepCtx{Terrain: f, CollidersFor: func(uint32, Vec) []protocol.Collider { return []protocol.Collider{wall} }}
 	for i := 0; i < 60; i++ {
 		StepShip(e, DT, ctx)
 	}

@@ -103,6 +103,7 @@ const TESTS = [
   { name: 't53', file: 't53-crossing.mjs', mode: 'bare', start: STD, min: 4, space: true },
   { name: 't55', file: 't55-station.mjs', mode: 'bare', start: STD, min: 8, space: true },
   { name: 't56', file: 't56-crew.mjs', mode: 'bare', start: STD, min: 5, space: true },
+  { name: 't57', file: 't57-same-pad.mjs', mode: 'bare', start: STD, space: true, min: 4 },
   // The same with the real client; needs the editor.
   ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true }] : []),
 ]
