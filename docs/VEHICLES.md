@@ -1,7 +1,8 @@
 # Vehicles are things in the world
 
 **Contract for [#309](https://github.com/stevenholder/space_adventure/issues/309).
-Built so far: V1, the rows in `vehicles.json`.** Until a slice lands, [GDD](GDD.md) "Ownership" and
+Built so far: V1, the rows in `vehicles.json`; V2, the table, its writes and the
+conversion, which no server calls yet.** Until a slice lands, [GDD](GDD.md) "Ownership" and
 "Cargo holds" describe the game. Each slice moves its rules there. After this is
 merged it changes only by a pull request that names the affected slices.
 
@@ -228,8 +229,8 @@ marker, so that it happens once:
 
 - Every `ship.v1` and `vehicle.rover` item becomes a `towed` vehicle, wherever it
   is saved: in a bag, a bank, a chest or another hold, in a **machine** (`in`,
-  `out` and `held` of `structure.machine`), or in a grant of `mesh_inbox`. It
-  belongs to the character whose bag, bank, hold, building or grant that is, and
+  `out` and `held` of `structure.machine`). It
+  belongs to the character whose bag, bank, hold or building that is, and
   is where that character is.
 - The contents of `cargo:<owner>:<item>` go into one vehicle of that kind of that
   owner. If there is none, one is made for them, so nothing is lost. The row is
@@ -238,7 +239,11 @@ marker, so that it happens once:
 - A database with a crossing not yet finished (any `player.arrival_id`) is not
   converted: the start is refused until the version before has finished it.
 - Counted over all of these places, before and after: vehicles, and every item
-  uid and quantity. A difference stops the start and changes nothing.
+  uid and quantity. A difference stops the start and changes nothing. So does a
+  vehicle that is still an item anywhere at the end, as in a grant of `mesh_inbox`,
+  which carries only experience today.
+- What belonged to a character that is no more becomes nobody's, with what is in
+  the hold.
 
 **There is no way back** to a build from before it: that build would find no
 ships. A release needs a backup, and a rehearsal on a copy of the production
