@@ -4,6 +4,58 @@ namespace SpaceAdventure.Game;
 
 public partial class Station
 {
+    // Keep the route invisible to the player during a blind walk.
+    public bool LogWalk;
+    private static readonly string[] BayNames = { "Arrivals", "Salvage", "Fabrication", "Range", "Shuttle" };
+    [System.Flags]
+    private enum WalkStop { Tray = 1, Bench = 2, Line = 4, Skip = 8 }
+    private WalkStop stops;
+    private int lastBay;
+    private readonly System.Collections.Generic.HashSet<int> visited = new();
+    private double elapsed, benchTime;
+    private bool finished;
+
+    private void ResetWalkLog()
+    {
+        lastBay = -1;
+        visited.Clear();
+        stops = 0;
+        elapsed = benchTime = 0;
+        finished = false;
+        RecordWalk(0);
+    }
+
+    private void RecordWalk(double delta)
+    {
+        if (finished) return;
+        elapsed += delta;
+        void Note(string message) => GD.Print($"Station walk {elapsed:F2}s  {message}");
+        int bay = Bay(walker.Position);
+        if (bay != lastBay)
+        {
+            Note(BayNames[bay] + (visited.Add(bay) ? "" : " (revisit)"));
+            lastBay = bay;
+        }
+        if (NearMotor && !stops.HasFlag(WalkStop.Tray)) { stops |= WalkStop.Tray; Note("Salvage tray"); }
+        if (NearBench && !stops.HasFlag(WalkStop.Bench))
+        {
+            stops |= WalkStop.Bench;
+            benchTime = elapsed;
+            Note("Fabrication bench");
+        }
+        if (AtLine && !stops.HasFlag(WalkStop.Line))
+        {
+            stops |= WalkStop.Line;
+            Note(!stops.HasFlag(WalkStop.Bench) ? "Firing line" : $"Firing line, {elapsed - benchTime:F2}s from bench");
+        }
+        if (bypass && !stops.HasFlag(WalkStop.Skip)) { stops |= WalkStop.Skip; Note("Skip confirmed"); }
+        if (AtAirlock)
+        {
+            Note("Airlock reached");
+            finished = true;
+        }
+    }
+
     // Run the actual collision capsule to each interaction point at walking speed.
     private static readonly Vector3[] Route = {
         new(8,0,6), new(20,0,6), new(32,0,6), new(32,0,.5f),
@@ -88,6 +140,12 @@ public partial class Station
             step = "skipped";
         }
         if (++leg < Route.Length) return;
+        var expected = direct ? WalkStop.Skip : WalkStop.Tray | WalkStop.Bench | WalkStop.Line;
+        if (LogWalk && (!finished || stops != expected || visited.Count != (direct ? 2 : BayNames.Length)))
+        {
+            Fail($"incomplete walk log: stops={stops}, bays={visited.Count}");
+            return;
+        }
         if (!direct)
         {
             GD.Print($"Station bench to range: {rangeSeconds:F2} s at {Speed} m/s");

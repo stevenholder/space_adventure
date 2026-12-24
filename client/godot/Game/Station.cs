@@ -101,6 +101,7 @@ public partial class Station : Node3D
         confirm = false;
         bypass = false;
         SetGateTravel(0);
+        if (LogWalk && Link == null) ResetWalkLog();
     }
 
     private bool AtGate => walker.Position.DistanceTo(new Vector3(20,0,18)) < 3;
@@ -149,6 +150,8 @@ public partial class Station : Node3D
     {
         if (bypass && gateTravel < 1)
             SetGateTravel(Mathf.Min(1, gateTravel + (float)delta / .72f));
+        if (LogWalk && Capture == null && (Check || Input.MouseMode == Input.MouseModeEnum.Captured || workshop != null))
+            RecordWalk(delta);
         if (Check) { Review((float)delta); return; }
         if (Capture != null) return;
         if (Link != null && Link.State != SpaceAdventure.Net.LinkState.Joined) ShowCue(SceneCue.None);

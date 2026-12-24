@@ -884,7 +884,7 @@ namespace SpaceAdventure.Game
                 AddChild(new Station {
                     StartAtGate = Flag("-skipGate"), StartInShuttle = Flag("-shuttle"), StartInRange = Flag("-range"),
                     StartInFabrication = Flag("-fabrication"), StartInSalvage = Flag("-salvage"),
-                    Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
+                    LogWalk = Flag("-stationLog"), Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
                 return;
             }
 
