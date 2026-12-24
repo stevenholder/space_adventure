@@ -75,6 +75,12 @@ type meshState struct {
 	trips    map[uint32]*trip     // on their way out, by ship
 	expect   map[string]*expected // on their way in, by transfer
 	crossing sync.WaitGroup       // decisions under way
+	// Ships across a border (neighbours.go). Under s.mu; feeds is never changed.
+	feeds  map[*defs.Place]chan *neighbourFrame
+	told   map[*defs.Place]bool  // whether the last frame there had any
+	heard  map[string]*neighbour // by host
+	ghosts map[uint32]*ghost     // by the id here
+	twins  map[uint32]twin       // of what crossed to here, by the id here
 
 	// unsaved is what the database has not confirmed yet. Under structWriteMu.
 	unsaved meshBatch
@@ -164,6 +170,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	run, stop := context.WithCancel(context.Background())
 	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{}, left: map[string]time.Time{}, stay: vehicleStay,
 		here: s.reg.PlaceByID(o.Place), capacity: o.Capacity, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
+		feeds: map[*defs.Place]chan *neighbourFrame{}, told: map[*defs.Place]bool{}, heard: map[string]*neighbour{}, ghosts: map[uint32]*ghost{}, twins: map[uint32]twin{},
 		fatal: make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
 	m.wg.Go(func() { m.renew(run) })
 	for waited := false; ; {
@@ -187,6 +194,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	}
 	s.mesh = m
 	m.wg.Go(func() { s.meshUpkeep(run) })
+	s.startNeighbours(run, m)
 	log.Printf("mesh: host %s has %s", host.UID, o.Place)
 	return nil
 }

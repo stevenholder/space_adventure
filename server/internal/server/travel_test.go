@@ -209,7 +209,9 @@ type flyer struct {
 	quiet    atomic.Bool // sends nothing
 }
 
-func fly(t *testing.T, url, query string) *flyer {
+func fly(t *testing.T, url, query string) *flyer { return flyAs(t, url, query, pilotToken, "Kade") }
+
+func flyAs(t *testing.T, url, query, token, name string) *flyer {
 	t.Helper()
 	conn, _, err := websocket.DefaultDialer.Dial(url+query, nil)
 	if err != nil {
@@ -218,7 +220,7 @@ func fly(t *testing.T, url, query string) *flyer {
 	conn.SetReadLimit(protocol.MaxServerMessageSize)
 	f := &flyer{t: t, conn: conn, stop: make(chan struct{})}
 	t.Cleanup(func() { conn.Close() })
-	f.send(protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Token: pilotToken, Name: "Kade"}))
+	f.send(protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Token: token, Name: name}))
 	go f.read()
 	eventually(t, "the join", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return len(f.acks) > 0 })
 	go func() {
@@ -330,11 +332,13 @@ func (f *flyer) await(phase string, n int) {
 	}
 }
 
-func (s *sector) pilot() *client {
+func (s *sector) pilot() *client { return s.player(pilotToken) }
+
+func (s *sector) player(token string) *client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, c := range s.clients {
-		if c.ident.token == pilotToken {
+		if c.ident.token == token {
 			return c
 		}
 	}
@@ -344,7 +348,12 @@ func (s *sector) pilot() *client {
 // launch puts the pilot into their ship at pos, nose and speed along dir.
 func (r *travelRig) launch(s *sector, pos, dir sim.Vec, speed float64) {
 	r.t.Helper()
-	c := s.pilot()
+	r.launchAs(pilotToken, s, pos, dir, speed)
+}
+
+func (r *travelRig) launchAs(token string, s *sector, pos, dir sim.Vec, speed float64) {
+	r.t.Helper()
+	c := s.player(token)
 	if c == nil {
 		r.t.Fatal("no pilot to launch")
 	}
@@ -352,7 +361,7 @@ func (r *travelRig) launch(s *sector, pos, dir sim.Vec, speed float64) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		for _, e := range s.worldEnts {
-			if v, ok := e.Data.(*sim.ShipState); ok && v.Owner == pilotToken {
+			if v, ok := e.Data.(*sim.ShipState); ok && v.Owner == token {
 				s.freeSeat(c)
 				v.Seats[1] = c.id
 				c.seat, c.seatVehicle = 1, e.ID

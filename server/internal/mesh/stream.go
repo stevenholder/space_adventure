@@ -24,6 +24,10 @@ const (
 	CancelPath  = "/mesh/cancel"  // they turned away
 	PreparePath = "/mesh/prepare" // the frozen ship: check, commit, carry on
 
+	// NeighboursPath takes the ships one host has near the border of another,
+	// every tick while there are any.
+	NeighboursPath = "/mesh/neighbours"
+
 	// CloseNotOwner ends a stream the host cannot serve: it does not have the
 	// character. The gateway looks again; a client never sees this code.
 	CloseNotOwner = 4409

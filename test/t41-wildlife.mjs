@@ -373,8 +373,17 @@ if (!reached) {
     // within the herd's aggro radius of its post (loop defaults), and the
     // respawned herd then has nobody to chase
     const respT0 = Date.now()
+    // around what is in the way, as on the walk here: from where some of
+    // them fall there is a rock behind us, 14 m from the post
+    let from = [...me()], fromAt = respT0, turn = 0, turnUntil = 0, stuck = 0
     while (!seenAt && Date.now() - deathAt < 25000) {
-      ws.send(input(0, 1, tangent(sub([0, R, 0], me()), myUp()), 0x0001, seq++)); await sleep(50)
+      let dir = tangent(sub([0, R, 0], me()), myUp())
+      if (Date.now() < turnUntil) dir = norm(rotAbout(dir, myUp(), turn))
+      ws.send(input(0, 1, dir, 0x0001, seq++)); await sleep(50)
+      if (Date.now() - fromAt > 1500) {
+        if (dist(me(), from) < 1) { stuck++; turn = (stuck % 2 ? 1 : -1) * 60 * Math.PI / 180; turnUntil = Date.now() + 2000 }
+        from = [...me()]; fromAt = Date.now()
+      }
     }
     snapHooks.delete(respHook)
     const tookS = seenAt ? (seenAt - deathAt) / 1000 : NaN
@@ -382,7 +391,7 @@ if (!reached) {
     Object.assign(out.c144, { victim, deathPos: r3(deathPos), respawnS: r2(tookS), respawnPos: seenPos && r3(seenPos), respawnHealth: respawn?.health, respawnOffPost: r2(off) })
     record('C145', `${victim} back within 25 s at full health at its post`,
       !!seenAt && tookS <= 25 && respawn.health === arch.max_health && off <= 1.5,
-      seenAt ? `alive after ${tookS.toFixed(1)} s, health ${respawn.health}/${arch.max_health}, ${off.toFixed(2)} m from post` : `not alive after ${((Date.now() - respT0) / 1000).toFixed(0)} s`)
+      seenAt ? `alive after ${tookS.toFixed(1)} s, health ${respawn.health}/${arch.max_health}, ${off.toFixed(2)} m from post` : `not alive after ${((Date.now() - respT0) / 1000).toFixed(0)} s, ${dist(me(), post.get(victim)).toFixed(1)} m from us (held within ${arch.aggro_radius}), our health ${ents.get(myId)?.health}`)
   }
 }
 
