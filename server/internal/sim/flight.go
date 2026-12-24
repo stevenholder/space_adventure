@@ -46,7 +46,7 @@ func init() {
 // coasts (in atmosphere) or drifts (in space).
 func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	s, ok := e.Data.(*ShipState)
-	if !ok || ctx.Terrain == nil {
+	if !ok || ctx.Terrain == nil || s.Held {
 		return // tolerant, same rule as every other kind
 	}
 

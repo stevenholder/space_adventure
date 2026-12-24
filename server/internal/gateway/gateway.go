@@ -6,7 +6,6 @@
 package gateway
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -44,6 +43,8 @@ var (
 	online = promauto.NewGauge(prometheus.GaugeOpts{Name: "space_adventure_gateway_streams", Help: "Players relayed to a host now."})
 	ends   = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_gateway_ends_total",
 		Help: "Connections ended, by reason: quit, lost, host (it closed), host_lost, no_host, refused."}, []string{"reason"})
+	switches = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_gateway_switches_total",
+		Help: "Players taken to another stream on the same connection: arrive (a crossing), again (the host was lost or silent)."}, []string{"how"})
 )
 
 // Gateway relays players to the hosts of one mesh.
@@ -59,23 +60,6 @@ type Gateway struct {
 	streams map[*stream]struct{}
 	closing bool
 	wg      sync.WaitGroup
-}
-
-// stream is one player: the public side and the private one.
-type stream struct {
-	client, host *websocket.Conn
-	once         sync.Once
-	reason       string
-}
-
-// end notes why the stream ended. The first reason counts: what follows is
-// the other side of it.
-func (p *stream) end(reason string) { p.once.Do(func() { p.reason = reason }) }
-
-// drop ends both sides without a word. For the host that is a lost connection.
-func (p *stream) drop() {
-	p.client.Close()
-	p.host.Close()
 }
 
 // New makes a gateway on db for hosts that share secret.
@@ -113,7 +97,7 @@ func (g *Gateway) Close() {
 	g.closing = true
 	for p := range g.streams {
 		sayClose(p.client, websocket.CloseGoingAway, "")
-		p.drop()
+		go p.drop()
 	}
 	g.mu.Unlock()
 	g.wg.Wait()
@@ -175,7 +159,11 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h, first, code := g.attach(r.Context(), hello, ip, r.URL.RawQuery)
+	p := &stream{g: g, client: c, hello: hello, ip: ip, query: r.URL.RawQuery, travel: r.URL.Query().Get("mesh") == "1"}
+	if hello.Token == "" {
+		p.hello.Token = "anon-" + rand.Text() // only a guest server lets it in
+	}
+	h, first, code := g.attach(r.Context(), p.hello, ip, p.query)
 	if h == nil {
 		reason := "refused"
 		if code == websocket.CloseTryAgainLater {
@@ -185,7 +173,7 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 		sayClose(c, code, "")
 		return
 	}
-	p := &stream{client: c, host: h}
+	p.host = &side{conn: h}
 	defer p.drop()
 	g.mu.Lock()
 	if g.closing {
@@ -211,9 +199,6 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 // host's first frame, or the code to close the client with.
 func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query string) (*websocket.Conn, []byte, int) {
 	token := hello.Token
-	if token == "" {
-		token = "anon-" + rand.Text() // only a guest server lets it in
-	}
 	hello.Token = ""
 	first := protocol.EncodeHello(hello) // no host is told the token
 	for try := range tries {
@@ -244,14 +229,11 @@ func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query st
 		if to.HostUID == "" {
 			continue // its host is gone and no other has the place yet
 		}
-		head := http.Header{mesh.SignHeader: {mesh.Sign(g.secret, mesh.NewStream(to, ip))}}
-		h, _, err := g.dialer.DialContext(ctx, "ws://"+to.Addr+mesh.StreamPath+"?"+query, head)
+		h, err := g.dial(ctx, to, mesh.NewStream(to, ip), query)
 		if err != nil {
 			log.Printf("gateway: host %s: %v", to.HostUID, err)
 			continue
 		}
-		h.SetReadLimit(protocol.MaxServerMessageSize)
-		h.SetReadDeadline(time.Now().Add(silent))
 		h.SetWriteDeadline(time.Now().Add(writeTimeout))
 		if err = h.WriteMessage(websocket.BinaryMessage, first); err == nil {
 			var data []byte
@@ -265,6 +247,17 @@ func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query st
 		}
 	}
 	return nil, nil, websocket.CloseTryAgainLater
+}
+
+// dial opens a player's stream to a host.
+func (g *Gateway) dial(ctx context.Context, to mesh.Route, as mesh.Stream, query string) (*websocket.Conn, error) {
+	h, _, err := g.dialer.DialContext(ctx, "ws://"+to.Addr+mesh.StreamPath+"?"+query, http.Header{mesh.SignHeader: {mesh.Sign(g.secret, as)}})
+	if err != nil {
+		return nil, err
+	}
+	h.SetReadLimit(protocol.MaxServerMessageSize)
+	h.SetReadDeadline(time.Now().Add(silent))
+	return h, nil
 }
 
 // guest asks the home place for a guest's row. False: no guests there.
@@ -302,89 +295,4 @@ func closeOf(err error) (int, string) {
 		return websocket.CloseNormalClosure, ""
 	}
 	return ce.Code, ce.Text
-}
-
-// relay passes frames both ways until one side ends, and says how.
-func (p *stream) relay(first []byte) string {
-	// The host measures the way to the player with WebSocket pings, and
-	// judges shots by it: they go through, and so do the answers.
-	p.host.SetPingHandler(func(data string) error {
-		p.host.SetReadDeadline(time.Now().Add(silent))
-		_ = p.client.WriteControl(websocket.PingMessage, []byte(data), time.Now().Add(time.Second))
-		return nil
-	})
-	p.client.SetPongHandler(func(data string) error {
-		_ = p.host.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(time.Second))
-		return nil
-	})
-	if send(p.client, first) != nil {
-		return "lost" // drop tells the host
-	}
-	done := make(chan struct{})
-	go func() { p.toHost(); close(done) }()
-	p.toClient()
-	p.drop() // so toHost ends as well
-	<-done
-	return p.reason
-}
-
-func send(c *websocket.Conn, data []byte) error {
-	c.SetWriteDeadline(time.Now().Add(writeTimeout))
-	return c.WriteMessage(websocket.BinaryMessage, data)
-}
-
-// toHost carries the player's frames.
-func (p *stream) toHost() {
-	hello := []byte{byte(protocol.MsgHello), byte(protocol.MsgHello >> 8)}
-	for {
-		_, data, err := p.client.ReadMessage()
-		if err != nil {
-			if code, _ := closeOf(err); code != 0 {
-				p.end("quit")
-				// The host saves, removes the character and closes.
-				sayClose(p.host, websocket.CloseNormalClosure, "")
-				return
-			}
-			p.end("lost")
-			p.host.Close() // without a word
-			return
-		}
-		if bytes.HasPrefix(data, hello) {
-			// It would have a token in it, and the protocol has only one.
-			p.end("refused")
-			sayClose(p.client, websocket.CloseProtocolError, "")
-			p.drop()
-			return
-		}
-		p.client.SetReadDeadline(time.Now().Add(silent))
-		if send(p.host, data) != nil {
-			return // toClient sees why
-		}
-	}
-}
-
-// toClient carries the host's frames.
-func (p *stream) toClient() {
-	for {
-		_, data, err := p.host.ReadMessage()
-		if err != nil {
-			code, text := closeOf(err)
-			switch code {
-			case 0:
-				// The game reconnects, and is taken to whoever has the character.
-				p.end("host_lost")
-				code = websocket.CloseGoingAway
-			case mesh.CloseNotOwner:
-				code = websocket.CloseTryAgainLater
-			}
-			p.end("host")
-			sayClose(p.client, code, text)
-			return
-		}
-		p.host.SetReadDeadline(time.Now().Add(silent))
-		if send(p.client, data) != nil {
-			p.end("lost")
-			return
-		}
-	}
 }

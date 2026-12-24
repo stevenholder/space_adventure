@@ -40,6 +40,11 @@ const (
 	MsgColliders  uint16 = 0x0012
 	MsgProps      uint16 = 0x0013
 	MsgStation    uint16 = 0x0014
+	// A crossing between two hosts (docs/SERVER-MESH.md "Wire"), only for a
+	// client that asked for it with ?mesh=1.
+	MsgTransfer      uint16 = 0x0015 // S→C JSON Transfer
+	MsgTransferReady uint16 = 0x0016 // C→S JSON {"id"}
+	MsgPlaceData     uint16 = 0x0017 // S→C u16 type | that message's payload
 )
 
 // entity_type values (PROTOCOL.md constants).

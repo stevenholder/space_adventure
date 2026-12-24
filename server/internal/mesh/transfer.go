@@ -30,6 +30,7 @@ type Transfer struct {
 	From    Place
 	To      Place
 	ToHost  string
+	ToAddr  string // where that host listens
 	Members []Member
 
 	fromHost           string
@@ -52,7 +53,8 @@ type Snapshot struct {
 }
 
 // Reserve opens a crossing for travellers of from, all owned by h, to the
-// host that holds to now. The caller has asked that host for room.
+// host that holds to now. The caller then asks that host for room, by the
+// transfer's ID, and aborts if there is none.
 // ErrPlaceLost: nobody live holds to. ErrNotReady: its host is starting or
 // draining.
 func (h *Host) Reserve(ctx context.Context, from, to Place, travellers []*Character) (*Transfer, error) {
@@ -76,8 +78,8 @@ func (h *Host) Reserve(ctx context.Context, from, to Place, travellers []*Charac
 		// Read, not locked: the commit locks and checks both sides.
 		var contract int
 		var hash, state string
-		err := t.row(`SELECT p.host_uid, p.epoch, h.contract, h.data_hash, h.state FROM mesh_place p JOIN mesh_host h USING (host_uid)
-			WHERE p.place = $1 AND p.instance = $2 AND h.lease_until_ms > `+dbNow, to.ID, to.Instance).Scan(&tr.ToHost, &tr.toEpoch, &contract, &hash, &state)
+		err := t.row(`SELECT p.host_uid, h.addr, p.epoch, h.contract, h.data_hash, h.state FROM mesh_place p JOIN mesh_host h USING (host_uid)
+			WHERE p.place = $1 AND p.instance = $2 AND h.lease_until_ms > `+dbNow, to.ID, to.Instance).Scan(&tr.ToHost, &tr.ToAddr, &tr.toEpoch, &contract, &hash, &state)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrPlaceLost
 		}

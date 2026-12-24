@@ -99,6 +99,8 @@ const TESTS = [
   { name: 't50', file: 't50-production.mjs', mode: 'self', min: 25 },
   { name: 't51', file: 't51-attachments.mjs', mode: 'self', min: 12 },
   { name: 't52', file: 't52-one-entity.mjs', mode: 'self', min: 3 },
+  // Two hosts, Haven and space: only with --gateway.
+  { name: 't53', file: 't53-crossing.mjs', mode: 'bare', start: STD, min: 4, space: true },
 ]
 
 // ---- arguments ---------------------------------------------------------
@@ -118,7 +120,7 @@ for (let i = 0; i < argv.length; i++) {
   else only.push(a)
 }
 const NO_MESH = ['t47'] // it rewrites a row in the SQLite file
-const picked = TESTS.filter((t) => (only.length === 0 || only.includes(t.name)) && !skip.includes(t.name) && !(mesh && (t.mode === 'offline' || NO_MESH.includes(t.name))) && !(gateway && t.mode !== 'bare'))
+const picked = TESTS.filter((t) => (only.length === 0 || only.includes(t.name)) && !skip.includes(t.name) && !(mesh && (t.mode === 'offline' || NO_MESH.includes(t.name))) && !(gateway && t.mode !== 'bare') && !(t.space && !gateway))
 if (only.some((n) => !TESTS.some((t) => t.name === n))) {
   console.error(`run-all: unknown test(s) ${only.filter((n) => !TESTS.some((t) => t.name === n)).join(' ')}; --list shows them`)
   process.exit(2)
@@ -202,7 +204,7 @@ async function runOne (t, lane) {
   const log = path.join(tmp, `${t.name}.log`)
   const out = createWriteStream(log)
   const t0 = Date.now()
-  let server = null, gw = null
+  let server = null, gw = null, space = null
   const env = {
     ...process.env,
     ...(gateway ? { SA_STAY_MS: '10000' } : {}),
@@ -229,12 +231,20 @@ async function runOne (t, lane) {
       // Behind a gateway the server itself is P+3 and its private side P+2.
       const own = gateway ? P + 3 : P
       if (gateway) Object.assign(senv, { SA_MESH_ADDR: `127.0.0.1:${P + 2}`, SA_MESH_LISTEN: `127.0.0.1:${P + 2}`, SA_MESH_SECRET: 'only-for-the-harness' })
+      if (t.space) senv.SA_MESH_PLACE = 'haven'
       server = track(spawn(bin, ['-listen', `127.0.0.1:${own}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
       const slog = createWriteStream(path.join(tmp, `${t.name}.server.log`))
       server.stdout.pipe(slog); server.stderr.pipe(slog)
       if (!(await healthy(own, 30000))) throw new Error(`server on :${own} never answered /healthz`)
+      if (t.space) { // the second host, private side on P+4
+        const addr = `127.0.0.1:${P + 4}`
+        space = track(spawn(bin, ['-listen', '127.0.0.1:0', '-metrics', ''], { cwd: path.join(root, 'server'), stdio: ['ignore', 'pipe', 'pipe'],
+          env: { ...senv, SA_MESH_PLACE: 'space', SA_MESH_ADDR: addr, SA_MESH_LISTEN: addr } }))
+        space.stdout.pipe(slog); space.stderr.pipe(slog)
+        if (!(await healthy(P + 4, 30000))) throw new Error('the space host never answered /healthz')
+      }
       if (gateway) {
-        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: 'home' }, stdio: ['ignore', 'pipe', 'pipe'] }))
+        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: t.space ? 'haven' : 'home' }, stdio: ['ignore', 'pipe', 'pipe'] }))
         gw.stdout.pipe(slog); gw.stderr.pipe(slog)
         if (!(await healthy(P, 30000))) throw new Error(`gateway on :${P} never answered /healthz`)
       }
@@ -263,7 +273,7 @@ async function runOne (t, lane) {
     return { t, ok: false, code: -1, overall: e.message, secs: (Date.now() - t0) / 1000, log }
   } finally {
     await stop(gw)
-    await stop(server)
+    await Promise.all([stop(server), stop(space)])
     out.end()
   }
 }

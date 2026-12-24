@@ -1,0 +1,107 @@
+{
+ "checks": [
+  {
+   "name": "the pilot has a ship at Haven",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "and sits in it",
+   "ok": true,
+   "detail": "result 0"
+  },
+  {
+   "name": "approach, hold, arrive",
+   "ok": true,
+   "detail": "approach,hold,arrive"
+  },
+  {
+   "name": "the new place came ahead: no ground",
+   "ok": true,
+   "detail": "colliders,props"
+  },
+  {
+   "name": "one flight: no step longer than the ship flies in a few ticks",
+   "ok": true,
+   "detail": "{\"to\":\"space\",\"held_ms\":10.7,\"largest_step_m\":4}"
+  },
+  {
+   "name": "held for less than half a second",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "still in the ship, in space",
+   "ok": true,
+   "detail": "1548 m"
+  },
+  {
+   "name": "nobody else is there",
+   "ok": true,
+   "detail": "2 entities told"
+  },
+  {
+   "name": "the same bag",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the ship is gone from Haven",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "acknowledged inputs only rise",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a new login finds the ship in space",
+   "ok": true,
+   "detail": "62 m on"
+  },
+  {
+   "name": "back to Haven the same way",
+   "ok": true,
+   "detail": "approach,hold,arrive"
+  },
+  {
+   "name": "its ground came ahead",
+   "ok": true,
+   "detail": "terrain,colliders,props"
+  },
+  {
+   "name": "one flight back",
+   "ok": true,
+   "detail": "{\"to\":\"haven\",\"held_ms\":9.2,\"largest_step_m\":4}"
+  },
+  {
+   "name": "the same bag again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the watcher sees the ship again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "one connection each time",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "crossings": [
+  {
+   "to": "space",
+   "held_ms": 10.7,
+   "largest_step_m": 4
+  },
+  {
+   "to": "haven",
+   "held_ms": 9.2,
+   "largest_step_m": 4
+  }
+ ],
+ "overall": "PASS"
+}

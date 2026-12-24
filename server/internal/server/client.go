@@ -206,6 +206,18 @@ type client struct {
 	// has to reconstruct. Written and read under the tick loop's own lock.
 	cmdTicks [sim.HistoryTicks]cmdTick
 
+	// Crossing to another host (travel.go, arrive.go). act is held over every
+	// command; frozen drops them and keeps the body as it is while a crossing is
+	// decided; moved (under srv.mu) says that another host has it.
+	act        sync.Mutex
+	frozen     atomic.Bool
+	moved      bool
+	arrivedAt  time.Time  // under srv.mu
+	shipPos    [3]float64 // the ship it sits in, or sat in last; under srv.mu
+	shipQuat   [4]float64
+	catchUp    int // waiting inputs that may be applied at once; under inMu
+	catchUntil time.Time
+
 	done chan struct{} // the body is leaving the world
 	once sync.Once
 }
@@ -223,6 +235,8 @@ type link struct {
 	stream bool
 	char   string
 	epoch  int64
+	travel bool // the game can cross between hosts (?mesh=1)
+	ahead  bool // opened before the character arrived
 
 	rttMu      sync.Mutex
 	rttEWMA    time.Duration
@@ -270,8 +284,12 @@ const (
 func (c *client) pushInput(in protocol.Input) {
 	c.inMu.Lock()
 	c.inQ = append(c.inQ, in)
-	if n := len(c.inQ); n > inputQueueMax {
-		c.inQ = append(c.inQ[:0], c.inQ[n-inputQueueMax:]...)
+	limit := inputQueueMax
+	if c.catchUp > 0 {
+		limit += maxCatchUp
+	}
+	if n := len(c.inQ); n > limit {
+		c.inQ = append(c.inQ[:0], c.inQ[n-limit:]...)
 	}
 	c.inMu.Unlock()
 }
@@ -286,7 +304,7 @@ func (c *client) popInput() {
 	}
 	in := c.inQ[0]
 	c.inQ = append(c.inQ[:0], c.inQ[1:]...)
-	if n := len(c.inQ); n > inputBacklog {
+	if n := len(c.inQ); n > inputBacklog && c.catchUp == 0 {
 		c.inQ = append(c.inQ[:0], c.inQ[n-inputBacklog:]...)
 	}
 	c.input.Store(&in)
@@ -500,7 +518,15 @@ func clampRewind(ticks int) int {
 // and enforces the 10 s silence rule via the read deadline.
 func (c *client) reader(l *link) {
 	quit := false // the player left; false: the connection was lost
+	var acting *client
+	acted := func() {
+		if acting != nil {
+			acting.act.Unlock()
+			acting = nil
+		}
+	}
 	defer func() {
+		acted()
 		if l.stream && !c.outlive(l, quit) {
 			return // another connection has the body
 		}
@@ -516,15 +542,10 @@ func (c *client) reader(l *link) {
 			c.srv.releaseUnsaved(c.seatToken, c.taken.Character)
 			c.srv.meshForget(c.seatToken, nil)
 		}
-		if c.seatToken != "" {
-			c.srv.mu.Lock()
-			if c.srv.seats[c.seatToken] == c { // only our own seat, never the holder's
-				delete(c.srv.seats, c.seatToken)
-			}
-			c.srv.mu.Unlock()
-		}
+		c.freeLogin()
 	}()
 	for {
+		acted()
 		_, data, err := l.conn.ReadMessage()
 		if err != nil {
 			var ce *websocket.CloseError
@@ -533,6 +554,11 @@ func (c *client) reader(l *link) {
 		}
 		l.last.Store(time.Now().UnixNano())
 		l.conn.SetReadDeadline(time.Now().Add(silentTimeout))
+		if l.ahead { // the arrival gave c its character under this lock
+			c.srv.mu.Lock()
+			l.ahead = false
+			c.srv.mu.Unlock()
+		}
 		typ, payload, err := protocol.DecodeFrame(data)
 		if err != nil {
 			c.closeCode(websocket.CloseProtocolError)
@@ -557,6 +583,14 @@ func (c *client) reader(l *link) {
 		}
 		if typ != protocol.MsgPing && typ != protocol.MsgInput && !c.srv.awaitLive(c) {
 			return
+		}
+		switch typ {
+		case protocol.MsgFire, protocol.MsgCmd, protocol.MsgBoard, protocol.MsgDisembark:
+			acting = c
+			c.act.Lock()
+			if c.frozen.Load() {
+				continue // the gateway drops them too, once it knows
+			}
 		}
 		switch typ {
 		case protocol.MsgStation:
@@ -657,6 +691,23 @@ func (c *client) reader(l *link) {
 			c.closeCode(websocket.CloseProtocolError) // wrong direction or unknown
 			return
 		}
+	}
+}
+
+// finish ends a body and frees its login.
+func (c *client) finish() {
+	c.teardown()
+	c.freeLogin()
+}
+
+// freeLogin gives up c's own seat, never the holder's.
+func (c *client) freeLogin() {
+	if c.seatToken != "" {
+		c.srv.mu.Lock()
+		if c.srv.seats[c.seatToken] == c {
+			delete(c.srv.seats, c.seatToken)
+		}
+		c.srv.mu.Unlock()
 	}
 }
 

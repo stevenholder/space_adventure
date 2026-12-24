@@ -25,6 +25,9 @@ type Character struct {
 	token string
 }
 
+// Token is the character's credential, for its host's own memory alone.
+func (c *Character) Token() string { return c.token }
+
 // Taken is a character as the database has it when a host takes it.
 type Taken struct {
 	*Character

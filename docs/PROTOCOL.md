@@ -59,7 +59,9 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0012` | `colliders` | S→C | `u16 count` \| `collider × count` |
 | `0x0013` | `props` | S→C | `u16 count` \| `prop × count` |
 | `0x0014` | `station` | both | UTF-8 JSON through end of frame, private connections only (#190) |
-| `0x0015`–`0x0017` | reserved | | `transfer`, `transfer_ready`, `place_data`: [SERVER-MESH.md](SERVER-MESH.md) "Wire", not built |
+| `0x0015` | `transfer` | S→C | UTF-8 JSON through end of frame. Only to a client that connected with `?mesh=1` ([SERVER-MESH.md](SERVER-MESH.md) "Wire") |
+| `0x0016` | `transfer_ready` | C→S | UTF-8 JSON `{"id"}`; ends at the gateway |
+| `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders`, `props`) |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
@@ -794,6 +796,10 @@ interactable metadata for the zone, and (Phase 11) the skill roster with its
 per-level efficacy rates and the declared synergies, so the K panel's
 tooltips run the server's own arithmetic. It is the server's own `server/data/`
 content, filtered to what a client needs to render and predict.
+
+The server mesh adds, additively, `system: {"places": [{id, name, origin, radius?, leave?, enter?}]}`:
+where the places lie (metres, one frame for all of them) and how far from its
+centre a ship leaves or enters one.
 
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
 

@@ -45,6 +45,21 @@ var tickLate = prometheus.NewHistogram(prometheus.HistogramOpts{
 
 var tickBuckets = []float64{.00005, .0001, .0002, .0005, .001, .002, .003, .005, .0075, .01, .015, .02, .03, .04, .05, .075, .1, .25}
 
+// crossings counts ships of the mesh by what became of them here: left,
+// arrived, refused_<reason>. freezeSeconds is how long a ship stood still at
+// the border until that was known (SERVER-MESH "A crossing": 150 ms at p95).
+var (
+	crossings = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "space_adventure_mesh_crossings_total",
+		Help: "Crossings between hosts of the mesh, by outcome.",
+	}, []string{"outcome"})
+	freezeSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name:    "space_adventure_mesh_freeze_seconds",
+		Help:    "How long a ship was frozen at a border.",
+		Buckets: []float64{.01, .025, .05, .075, .1, .15, .25, .5, 1, 2, 5},
+	})
+)
+
 // Resolved once: the tick observes all five, twenty times a second.
 var (
 	phaseLock   = tickPhase.WithLabelValues("lock")
@@ -77,5 +92,5 @@ var meshRefused = prometheus.NewCounter(prometheus.CounterOpts{
 })
 
 func init() {
-	prometheus.MustRegister(tickSeconds, tickPhase, tickLate, joinRefused, chatLines, meshRefused)
+	prometheus.MustRegister(tickSeconds, tickPhase, tickLate, joinRefused, chatLines, meshRefused, crossings, freezeSeconds)
 }
