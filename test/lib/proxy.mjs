@@ -3,11 +3,14 @@
  * direction (100 ms RTT). QA harness for criterion 6 (docs/ROADMAP.md):
  * prediction quality under injected network latency.
  *
- *   node test/lib/proxy.mjs <listenPort> <targetHost> <targetPort> [delayMs]
+ *   node test/lib/proxy.mjs <listenPort> <targetHost> <targetPort> [delayMs] [jitterMs]
  *
  * delayMs is the ONE-WAY injection and defaults to 50 (100 ms RTT, C6's
  * figure). t21 raises it: lag compensation rewinds by RTT/2, so the rewind
  * window only exceeds an NPC's own hitbox once the RTT is a few hundred ms.
+ *
+ * jitterMs, 0 unless given: each frame waits up to that much longer, and none
+ * overtakes another (t59).
  *
  * Transparency contract (locked by the C6 method):
  *   - byte-identical frame forwarding: each WebSocket frame is passed
@@ -31,6 +34,7 @@ if (!listenPort || !targetHost || !targetPort || !Number.isFinite(delayArg) || d
   process.exit(2)
 }
 const DELAY_MS = delayArg // one-way injection; RTT is twice this
+const JITTER_MS = Number(process.argv[6] ?? 0)
 
 const server = net.createServer((cli) => {
   const t0 = Date.now()
@@ -43,6 +47,7 @@ const server = net.createServer((cli) => {
   function pipeline(src, dst, dir, onHandshakeDone) {
     let mode = 'handshake'
     let acc = Buffer.alloc(0)
+    let due = 0 // of the last frame
     src.on('data', (chunk) => {
       if (tornDown) return
       if (mode === 'handshake') {
@@ -72,9 +77,10 @@ const server = net.createServer((cli) => {
         acc = r.rest
         stats[dir].frames++
         stats[dir].bytes += r.frame.length
+        due = Math.max(due, Date.now() + DELAY_MS + Math.random() * JITTER_MS)
         const timer = setTimeout(() => {
           if (!tornDown) dst.write(r.frame)
-        }, DELAY_MS)
+        }, JITTER_MS ? due - Date.now() : DELAY_MS)
         pending.push({ timer, dir })
       }
     }

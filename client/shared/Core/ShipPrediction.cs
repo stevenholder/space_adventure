@@ -10,6 +10,11 @@
 // same ω=0 start (an unpiloted ship's ω decays to zero, and boarding is
 // only possible when parked).
 //
+// The cruise drive's charge is carried the same way. Whether it runs is on the
+// wire. At 100 m a tick, one input the server had to repeat is a correction of
+// 100 m: the drawn pose takes it whole (RenderSmoother.SnapDistance), and so
+// do the camera and everyone aboard, who hang on the ship.
+//
 // No UnityEngine: engine-free so SimDump can drive it headless.
 
 using System.Collections.Generic;
@@ -51,9 +56,10 @@ namespace SpaceAdventure.Game
             public readonly ushort Seq;
             public readonly FlightInput Input;
             public readonly Vec3 OmegaAfter;
-            public Pending(ushort seq, FlightInput input, Vec3 omegaAfter)
+            public readonly int ChargeAfter;
+            public Pending(ushort seq, FlightInput input, in ShipSimState after)
             {
-                Seq = seq; Input = input; OmegaAfter = omegaAfter;
+                Seq = seq; Input = input; OmegaAfter = after.Omega; ChargeAfter = after.Charge;
             }
         }
 
@@ -85,9 +91,12 @@ namespace SpaceAdventure.Game
         /// <summary>The walls of the place the ship is in; none on a single host.</summary>
         public TravelWall[] Walls = System.Array.Empty<TravelWall>();
 
+        /// <summary>Where no ship cruises; none, and it cannot at all.</summary>
+        public CruiseZone[] Zones;
+
         private void Step(ref ShipSimState s, FlightInput input)
         {
-            Flight.Apply(ref s, input, _terrain, Rules.DT, Colliders, Hull);
+            Flight.Apply(ref s, input, _terrain, Rules.DT, Colliders, Hull, Zones);
             foreach (var w in Walls) w.Hold(ref s);
         }
 
@@ -95,12 +104,12 @@ namespace SpaceAdventure.Game
         {
             if (!Ready) return;
             Step(ref _state, input);
-            _pending.Add(new Pending(seq, input, _state.Omega));
+            _pending.Add(new Pending(seq, input, _state));
             if (_pending.Count > MaxPending) _pending.RemoveAt(0);
             Smooth.Stepped(_state.Pos, _state.Quat);
         }
 
-        public bool Reconcile(Vec3 pos, Vec3 vel, Quat quat, bool grounded, bool space, ushort ackSeq)
+        public bool Reconcile(Vec3 pos, Vec3 vel, Quat quat, bool grounded, bool space, ushort ackSeq, bool cruising = false, bool charging = false)
         {
             if (_terrain == null) return false;
             if (_seeded && !Predictor.SeqNewer(ackSeq, (ushort)_lastAck)) return false;
@@ -109,8 +118,9 @@ namespace SpaceAdventure.Game
             // server's ω at that tick (see the file comment). First reconcile
             // (nothing pending yet) starts from zero — a parked ship's ω.
             Vec3 omega = Vec3.Zero;
+            int charge = 1; // charging, and we did not know
             foreach (var p in _pending)
-                if (p.Seq == ackSeq) { omega = p.OmegaAfter; break; }
+                if (p.Seq == ackSeq) { omega = p.OmegaAfter; charge = System.Math.Max(1, p.ChargeAfter); break; }
 
             _lastAck = ackSeq;
             _seeded = true;
@@ -119,6 +129,7 @@ namespace SpaceAdventure.Game
             {
                 Pos = pos, Vel = vel, Quat = quat,
                 Omega = omega, Grounded = grounded, Space = space,
+                Cruising = cruising, Charge = charging ? charge : 0,
             };
             _pending.RemoveAll(p => !Predictor.SeqNewer(p.Seq, ackSeq));
 

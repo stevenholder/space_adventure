@@ -1546,7 +1546,7 @@ namespace SpaceAdventure.Game
                 _net.Send(Encode.Input(
                     (float)finp.Thrust, (float)finp.Roll,
                     (float)finp.YawRate, (float)finp.PitchRate, 0,
-                    finp.Boost ? Net.Action.Boost : (ushort)0, _seq, 1));
+                    (ushort)((finp.Boost ? Net.Action.Boost : 0) | (finp.Cruise ? Net.Action.Cruise : 0)), _seq, 1));
                 return;
             }
             if (_seat == 1)
@@ -1797,7 +1797,7 @@ namespace SpaceAdventure.Game
                             var vel = new Vec3(row.VelX, row.VelY, row.VelZ);
                             var q = new Quat(row.QuatX, row.QuatY, row.QuatZ, row.QuatW);
                             if (SeatKind == EntityType.Ship)
-                                _ship.Reconcile(pos, vel, q, row.Grounded, row.Space, snap.AckSeq);
+                                _ship.Reconcile(pos, vel, q, row.Grounded, row.Space, snap.AckSeq, row.Cruising, row.Charging);
                             else
                                 _rover.Reconcile(pos, vel, q, row.Grounded, snap.AckSeq);
                         }
@@ -2378,6 +2378,7 @@ namespace SpaceAdventure.Game
             {
                 if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except) continue;
                 Vec3 pos = Frame.Where(v.Root.GlobalPosition);
+                if (v.Type == EntityType.Ship && v.Cruising) continue; // it passes through
                 if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship)
                 {
                     Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();

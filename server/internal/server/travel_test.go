@@ -225,6 +225,7 @@ type flyer struct {
 	err      error
 	party    string      // the last roster: name@id, name>place or name-, in order
 	quiet    atomic.Bool // sends nothing
+	mask     atomic.Uint32
 }
 
 func fly(t *testing.T, url, query string) *flyer { return flyAs(t, url, query, pilotToken, "Kade") }
@@ -253,7 +254,7 @@ func flyAs(t *testing.T, url, query, token, name string) *flyer {
 			}
 			f.mu.Lock()
 			f.seq++
-			in := protocol.Input{MoveX: 1, Seq: f.seq, Mode: 1}
+			in := protocol.Input{MoveX: 1, Seq: f.seq, Mode: 1, ActionMask: uint16(f.mask.Load())}
 			f.mu.Unlock()
 			f.send(protocol.EncodeInput(in))
 		}
@@ -779,6 +780,65 @@ func TestTravelClosed(t *testing.T) {
 		defer r.space.mu.Unlock()
 		return sim.Vec(c.shipPos).Len() > 4050
 	})
+}
+
+// C274, C279: a pilot cruises at a closed world, whose place is not asked for
+// a crossing until the ship is slow; and one whose line breaks in cruise
+// leaves a ship that slows down.
+func TestTravelCruise(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	f := fly(t, r.url, "?mesh=1")
+	r.launch(r.haven, up.Scale(2830), up, 40)
+	f.await(protocol.PhaseArrive, 1)
+	f.mask.Store(uint32(protocol.ActionCruise))
+	p := r.space.reg.PlaceByID("tidemark")
+	at := shift(p, r.space.mesh.here)
+	out := at.Scale(1 / at.Len())
+	// speed is the ship's, and how far it is from the world's centre.
+	speed := func() (v, d float64, cruising bool) {
+		r.space.mu.Lock()
+		defer r.space.mu.Unlock()
+		for _, e := range r.space.worldEnts {
+			if s, ok := e.Data.(*sim.ShipState); ok && r.space.vehicleOf(e).Owner != "" {
+				return sim.Vec(e.Vel).Len(), sim.Vec(e.Pos).Sub(at).Len(), s.Cruising
+			}
+		}
+		t.Fatal("no ship")
+		return
+	}
+	r.launch(r.space, at.Add(out.Scale(p.Enter+5000)), out.Scale(-1), 40)
+	top := 0.0
+	comes := func() bool {
+		v, d, _ := speed()
+		top = max(top, v)
+		if d < p.Enter+sim.CruiseClear && v > sim.CruiseFast {
+			t.Fatalf("%.0f m/s in the zone", v)
+		}
+		return d < p.Enter+sim.CruiseClear-100
+	}
+	for end := time.Now().Add(60 * time.Second); !comes(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("it never comes to the world's zone")
+		}
+	}
+	if got := f.phases(); top < 200 || len(got) != 3 {
+		t.Errorf("at most %.0f m/s; phases %v", top, got)
+	}
+
+	r.launch(r.space, at.Add(out.Scale(p.Enter+8000)), out, 40)
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if v, _, on := speed(); on && v > 400 {
+			break
+		} else if time.Now().After(end) {
+			t.Fatalf("it does not cruise: %.0f m/s", v)
+		}
+	}
+	f.conn.NetConn().Close()
+	// The server notices the broken line at once: from here two seconds.
+	time.Sleep(2500 * time.Millisecond)
+	if v, _, on := speed(); on || v > sim.CruiseFast {
+		t.Errorf("without a pilot it still makes %.0f m/s", v)
+	}
 }
 
 func (r *travelRig) intercept(s *sector, f func(next http.Handler, w http.ResponseWriter, r *http.Request) bool) {

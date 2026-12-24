@@ -202,6 +202,19 @@ namespace SpaceAdventure.Net
         public const string Yet = "closed", Hot = "hot";
         public bool Space => Radius == 0;
         [JsonProperty("station")] public StationDef Station { get; set; }
+
+        /// <summary>Where no ship cruises, as here sees it; null outside open space (server sim/cruise.go).</summary>
+        public static Sim.CruiseZone[] CruiseZones(List<PlaceDef> places, PlaceDef here)
+        {
+            if (places == null || here == null || !here.Space) return null;
+            var zones = new List<Sim.CruiseZone>();
+            foreach (PlaceDef p in places)
+                if (!p.Space)
+                    zones.Add(new Sim.CruiseZone(new Sim.Vec3(p.Origin[0] - here.Origin[0], p.Origin[1] - here.Origin[1], p.Origin[2] - here.Origin[2]),
+                        p.Enter + Sim.CruiseRules.Clear));
+            if (here.Station is StationDef s) zones.Add(new Sim.CruiseZone(new Sim.Vec3(s.Pos[0], s.Pos[1], s.Pos[2]), Sim.CruiseRules.Station));
+            return zones.ToArray();
+        }
     }
 
     /// <summary>An orbital station (server/internal/defs/system.go Station): metres, relative to the middle of its floor.</summary>
