@@ -181,14 +181,19 @@ CREATE INDEX vehicle_owner ON vehicle (owner);
 The first start of the new version converts, in one transaction with its own
 marker, so that it happens once:
 
-- Every `ship.v1` and `vehicle.rover` item, in a bag, a bank, a chest or another
-  hold, becomes a `towed` vehicle. It belongs to the character whose bag, bank,
-  hold or chest it was in, and is where that character is.
+- Every `ship.v1` and `vehicle.rover` item becomes a `towed` vehicle, wherever it
+  is saved: in a bag, a bank, a chest or another hold, in a **machine** (`in`,
+  `out` and `held` of `structure.machine`), or in a grant of `mesh_inbox`. It
+  belongs to the character whose bag, bank, hold, building or grant that is, and
+  is where that character is.
 - The contents of `cargo:<owner>:<item>` go into one vehicle of that kind of that
   owner. If there is none, one is made for them, so nothing is lost. The row is
-  deleted.
-- Counted before and after: vehicles, and every item uid and quantity. A
-  difference stops the start and changes nothing.
+  deleted. A machine's `link_in` or `link_out` that named the row names the vehicle
+  afterwards.
+- A database with a crossing not yet finished (any `player.arrival_id`) is not
+  converted: the start is refused until the version before has finished it.
+- Counted over all of these places, before and after: vehicles, and every item
+  uid and quantity. A difference stops the start and changes nothing.
 
 **There is no way back** to a build from before it: that build would find no
 ships. A release needs a backup, and a rehearsal on a copy of the production
@@ -218,13 +223,14 @@ Additions only; the protocol version stays.
 ## On the mesh
 
 **A vehicle belongs to the host of its place**, like a building, and not to its
-owner's. This changes four frozen parts of [SERVER-MESH](SERVER-MESH.md):
+owner's. This changes five frozen parts of [SERVER-MESH](SERVER-MESH.md):
 
 | Part | Was | Is |
 |---|---|---|
 | "Who owns what" | ship, other vehicles and holds: the character's host | the place's host, in the world or `away` |
 | "The fence" | locks end with structure rows | vehicle rows by `id` come after them |
 | "A crossing" | the members' rows move | the vehicle's row moves in the **same commit** |
+| "Retiring" | a transfer may go when no player row names it | when no player **and no vehicle** row names it. `DB.Sweep` checks both |
 | "Snapshot, version 1" | owner and holds within the crew's part | version 2: the vehicle's id, def, owner, hold and `rev` stand beside the crew |
 
 - A host loads the vehicles of its places at start, and no `cargo:` rows. Its
@@ -254,7 +260,8 @@ has one row in one place; no item uid is both in a hold and anywhere else; every
 
 New faults, for `test/mesh-faults.mjs`: the source dies after the commit with an
 empty-handed thief at the controls and the owner on the other host; the
-destination dies before the first save; a failover undoes the commit.
+destination dies before the first save; the same, and everybody aboard is deleted
+before it recovers, more than an hour later; a failover undoes the commit.
 
 ## Slices
 
@@ -280,7 +287,7 @@ second to the last, `main` is not a release candidate for a world with players.
 | C265 | A pilot who signs out alone in open space and comes back sits in the same ship at the same spot |
 | C266 | A thief crosses a border with a stolen ship while its owner is on the other host; one row, one hold, nothing doubled, also with each of the new faults |
 | C267 | Nobody at the station is ever without a way home |
-| C268 | A database with today's ships, rovers and full holds converts with every uid and quantity kept; a second start changes nothing; on SQLite and Postgres |
+| C268 | A database with today's ships, rovers and full holds converts with every uid and quantity kept, vehicles in machines included, and links still working; a second start changes nothing; on SQLite and Postgres |
 | C269 | C261 to C265 pass for the rover and the ship with the same test, by changing only the id |
 
 ## Not in this
