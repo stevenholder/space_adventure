@@ -61,8 +61,25 @@ move while a model parses. A public reconnect skips the flight.
 
 ## Review
 
+The [walkthrough overview](visual/reference/orbital-station/walkthrough/overview.webp)
+shows both routes without objective markers. Open the [full-size views](visual/reference/orbital-station/walkthrough/)
+to inspect signs and doorways.
+
 Run Godot with `--headless -- -station -stationCheck` for the walk,
 dismissals, duplicate snapshots, dock resume and camera return.
+The route check walks the player capsule from arrivals twice at 3.5 m/s.
+It checks the live interaction distances at salvage, fabrication, the firing
+line and boarding. On the second walk it approaches the closed bypass,
+cancels once, confirms, waits for clearance and walks to the airlock.
+Use `--fixed-fps 60` before `--` for repeatable timing. The recorded
+walks exclude task time, reading signs and choosing turns.
+
+On the 067d600 station layout the scripted walk took 5.02 s from the
+bench to the firing line and 19.75 s from arrivals to boarding via all
+stations. The bypass took 9.73 s of walking plus about 0.72 s for the door.
+For a human wayfinding check, start with `-- -station` and record wrong
+turns separately. The offline walk has no objective markers. Press R to
+reset before testing the alternate path.
 For a muted visual review use `--audio-driver Dummy -- -station -stationCapture <existing-directory>`.
 Shots 33–37 cover the opening, qualification, orbital view and approach.
 Shot 38 shows boarding confirmation and shots 39–41 sample the descent.

@@ -10,7 +10,7 @@ public partial class Station
         new(36,0,.5f), new(36,0,18), new(42,0,18)
     };
     private int leg;
-    private float rangeSeconds;
+    private float rangeSeconds, walkSeconds, gateSeconds;
     private bool direct;
 
     private void Review(float dt)
@@ -20,44 +20,55 @@ public partial class Station
             Fail("skip door open without confirmation");
             return;
         }
-        Vector3 diff = Route[leg]-walker.Position;
-        if (diff.Length() > .001f)
+        if (direct && leg == 6 && gateTravel < 1)
         {
-            if (!direct && (leg == 2 || leg == 3)) rangeSeconds += dt;
-            Walk(diff.LimitLength(Speed*dt));
-            if (walker.Position.DistanceTo(Route[leg]) >= diff.Length()) Fail($"blocked on leg {leg}");
+            gateSeconds += dt;
+            if (skip.CollisionLayer == 0 || gateSeconds > 1) Fail("skip door opened early or stalled");
             return;
         }
-        if (leg == 0 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*.68f) ||
+        // For the bypass, approach the closed door on foot before confirming.
+        Vector3 target = direct && leg == 5 ? new Vector3(18,0,18) : Route[leg];
+        Vector3 diff = target-walker.Position;
+        if (diff.Length() > .001f)
+        {
+            walkSeconds += dt;
+            if (!direct && (leg == 2 || leg == 3)) rangeSeconds += dt;
+            Walk(diff.LimitLength(Speed*dt));
+            if (walker.Position.DistanceTo(target) >= diff.Length()) Fail($"blocked on leg {leg}");
+            return;
+        }
+        if (leg == 0 && (!NearMotor || walker.TestMove(walker.GlobalTransform, Vector3.Forward*.68f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2)))
         {
             Fail("salvage tray clearance or barrier");
             return;
         }
-        if (leg == 1 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*.79f) ||
+        if (leg == 1 && (!NearBench || walker.TestMove(walker.GlobalTransform, Vector3.Forward*.79f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2)))
         {
             Fail("fabrication bench clearance or barrier");
             return;
         }
-        if (leg == 3 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*1.3f) ||
+        if (leg == 3 && (!AtLine || walker.TestMove(walker.GlobalTransform, Vector3.Forward*1.3f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2) || rangeSeconds >= 60))
         {
             Fail("range barrier or timing");
             return;
         }
-        if (leg == 6 && (walker.TestMove(walker.GlobalTransform, Vector3.Right*.65f) ||
+        if (!direct && leg == 3) step = "qualified";
+        if (leg == 6 && (!AtDock || walker.TestMove(walker.GlobalTransform, Vector3.Right*.65f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Right*1.1f)))
         {
             Fail("shuttle transfer clearance or pressure hatch");
             return;
         }
-        if (++leg < Route.Length) return;
-        if (!direct)
+        if (direct && leg == 5)
         {
-            GD.Print($"Station bench to range: {rangeSeconds:F2} s at {Speed} m/s");
-            ResetWalk();
-            walker.Position = new(18, 0, 18);
+            if (!CanSkip || !walker.TestMove(walker.GlobalTransform,Vector3.Right * 4))
+            {
+                Fail("skip prompt unreachable or door already open");
+                return;
+            }
             GateKey(Key.Enter);
             GateKey(Key.E);
             GateKey(Key.Escape);
@@ -74,11 +85,22 @@ public partial class Station
                 Fail("skip confirmation or premature unlock");
                 return;
             }
-            walker.Position = new(8, 0, 18);
+            step = "skipped";
+        }
+        if (++leg < Route.Length) return;
+        if (!direct)
+        {
+            GD.Print($"Station bench to range: {rangeSeconds:F2} s at {Speed} m/s");
+            GD.Print($"Station training walk to dock: {walkSeconds:F2} s excluding tasks");
+            ResetWalk();
+            step = "salvage";
+            walkSeconds = 0;
             direct = true;
             leg = 5;
             return;
         }
+        GD.Print($"Station bypass walk to dock: {walkSeconds:F2} s plus {gateSeconds:F2} s waiting for door");
+        step = null; // Scene review starts before the first server snapshot.
         if (gateTravel != 1 || gatePads[0].Text != "✓")
         {
             Fail("gate did not finish opening");
