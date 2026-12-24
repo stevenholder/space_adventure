@@ -202,6 +202,10 @@ namespace SpaceAdventure.Game.UI
             return p;
         }
 
+        /// <summary>Plays an interface sound by name (Boot sets it; null = silent).</summary>
+        public static Action<string> Sound;
+        public static void Click() => Sound?.Invoke("ui.click");
+
         /// <summary>A style-guide button: amber (or danger) face, ink text and border.</summary>
         public static Button Button(string text, bool danger, Action onPressed)
         {
@@ -225,6 +229,7 @@ namespace SpaceAdventure.Game.UI
                 sb.SetBorderWidthAll(2);
                 b.AddThemeStyleboxOverride(state, sb);
             }
+            b.Pressed += Click;
             b.Pressed += onPressed;
             return b;
         }

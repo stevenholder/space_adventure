@@ -24,6 +24,31 @@ The Nature pack is fetched by hand: the quaternius.com page's Download button
 leads to itch.io, where the free (Standard) tier is the one used here. It has
 no crystals, so `prop.node.crystal` stays our own (`tools/gen_nodes.py`).
 
+## Sounds
+
+`sfx/*.wav` are cut, layered and levelled by `tools/sfx.py` from these CC0
+files, or synthesized there. `sfx/sfx.json` says which sound used which.
+Fetched by `tools/fetch_vendor.sh sfx` into gitignored `vendor/sfx`.
+
+| source | what | author | page |
+|---|---|---|---|
+| `100-CC0-SFX_0` | 100 CC0 SFX | rubberduck | opengameart.org/content/100-cc0-sfx |
+| `100-CC0-wood-metal-SFX` | 100 CC0 metal and wood SFX | rubberduck | opengameart.org/content/100-cc0-metal-and-wood-sfx |
+| `sfx_100_v2` | 100 CC0 SFX #2 | rubberduck | opengameart.org/content/100-cc0-sfx-2 |
+| `25-CC0-bang-sfx` | 25 CC0 bang / firework SFX | rubberduck | opengameart.org/content/25-cc0-bang-firework-sfx |
+| `sci-fi-sfx` | 50 CC0 Sci-Fi SFX | rubberduck | opengameart.org/content/50-cc0-sci-fi-sfx |
+| `sci-fi_sounds` | Sci-Fi Sounds | Kenney (kenney.nl) | opengameart.org/content/sci-fi-sounds |
+| `kenney_interfaceSounds` | Interface Sounds | Kenney (kenney.nl) | opengameart.org/content/interface-sounds |
+| `workshop` | 68 Workshop Sounds, recorded in the author's garage; credit appreciated | bart | opengameart.org/content/68-workshop-sounds |
+| `metal_steps_48k24b` | Metal footsteps on concrete | Thimras | opengameart.org/content/metal-footsteps-on-concrete |
+| `qubodup-edev.flac` | Electronic Device Loop | qubodup | opengameart.org/content/electronic-device-loop |
+| `22_Pistol.wav` | Gunshots | kurt | opengameart.org/content/gunshots |
+
+Two packs were left out on purpose. OpenGameArt's "Gunshot sounds" page says
+CC0 but the licence file inside the archive says CC BY 3.0. The Sonniss GDC
+bundles reportedly may not be redistributed as files, and this repository
+is public.
+
 ## Generators
 
 | assets | generator |

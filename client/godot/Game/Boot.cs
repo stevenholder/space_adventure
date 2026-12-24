@@ -145,6 +145,7 @@ namespace SpaceAdventure.Game
         private ViewModel _viewModel;
         private CombatFx _fx;
         private Sfx _sfx;
+        private AudioEffectRecord _record; // -recordAudio <file.wav>: what the speakers get, saved on exit (works headless)
         private float _stepDist;
         private int _stepN;
 
@@ -866,6 +867,14 @@ namespace SpaceAdventure.Game
                      $"dotnet {RuntimeInformation.FrameworkDescription} " +
                      $"display {DisplayServer.GetName()} window {DisplayServer.WindowGetSize().X}x{DisplayServer.WindowGetSize().Y} at {DisplayServer.WindowGetPosition().X},{DisplayServer.WindowGetPosition().Y}");
 
+            if (Arg("-recordAudio") != null)
+            {
+                Sfx.BuildBuses(); // the limiter first, so the file has what the speakers get
+                _record = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits };
+                AudioServer.AddBusEffect(0, _record);
+                _record.SetRecordingActive(true);
+            }
+
             if (Arg("-orbitalCapture") is string folder)
             {
                 SetProcess(false);
@@ -882,6 +891,7 @@ namespace SpaceAdventure.Game
                 SetProcessUnhandledInput(false);
                 if (DisplayServer.GetName() != "headless") OpenGameWindow();
                 AddChild(new Station {
+                    Sound = new Sfx(this, AssetRegistry.ResolveArtRoot()),
                     StartAtGate = Flag("-skipGate"), StartInShuttle = Flag("-shuttle"), StartInRange = Flag("-range"),
                     StartInFabrication = Flag("-fabrication"), StartInSalvage = Flag("-salvage"),
                     LogWalk = Flag("-stationLog"), Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
@@ -971,8 +981,9 @@ namespace SpaceAdventure.Game
             _viewModel = new ViewModel(_camera, _material, VmLayer, this, _assets);
             _viewModel.ArmsVisible = false; // until the world is up
             _fx = new CombatFx(this);
-            _sfx = new Sfx(this) { Ear = () => _camera.GlobalPosition };
+            _sfx = new Sfx(this, _assets.Root) { Ear = () => _camera.GlobalPosition };
             _views.Sfx = _sfx;
+            Styles.Sound = name => _sfx.Play(name);
             _hud = new Hud();
             _character = new Character();
             _interact = new Interaction(_views, _character);
@@ -1062,6 +1073,7 @@ namespace SpaceAdventure.Game
         public override void _ExitTree()
         {
             _net?.Dispose();
+            _record?.GetRecording()?.SaveToWav(Arg("-recordAudio"));
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
         }
 
@@ -1868,6 +1880,7 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.MissionComplete:
                             _missionLog.OnComplete(WireReader.Utf8.GetString(ev.Data));
+                            _sfx.Play("ui.complete");
                             // The event carries the reward, not the total: ask for the wallet now.
                             if (_missionLog.TakeWalletStale()) _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
                             if (_journalView.Open) _journalView.Rebuild();
@@ -1878,6 +1891,7 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.MissionShared:
                             _missionLog.OnShared(WireReader.Utf8.GetString(ev.Data));
+                            _sfx.Play("ui.notify");
                             if (_journalView.Open) _journalView.Rebuild();
                             break;
                         case EventId.PartyUpdate:
@@ -1886,12 +1900,14 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.PartyInvited:
                             _partyState.OnInvited(WireReader.Utf8.GetString(ev.Data));
+                            _sfx.Play("ui.notify");
                             if (_rigAutoParty)
                                 _net.Send(Encode.Cmd(NextCmdSeq(), Op.PartyRespond, "{\"accept\":true}"));
                             if (_partyView.Open) _partyView.Rebuild();
                             break;
                         case EventId.SkillXP:
                             _skills.OnXP(WireReader.Utf8.GetString(ev.Data), (float)Clock.Now);
+                            if (WireReader.Utf8.GetString(ev.Data).Contains("\"leveled\":true")) _sfx.Play("ui.objective");
                             if (_skillsView.Open) _skillsView.Rebuild();
                             if (_benchView.Open) _benchView.Rebuild();
                             break;
@@ -2586,10 +2602,23 @@ namespace SpaceAdventure.Game
         /// </summary>
         private bool SkipsSelect => Arg("-token") != null || Flag("-play") || (Rigged && Arg("-uiSelectPlay") == null);
 
-        /// <summary>Window mode, canvas scale and look speed from the settings.</summary>
+        /// <summary>One notch of the master volume (0 = none): the station has no settings page, only these keys.</summary>
+        private float StepVolume(int notches)
+        {
+            if (notches != 0)
+            {
+                _settings.Master = Mathf.Clamp(Mathf.Snapped(_settings.Master + 0.1f * notches, 0.1f), 0f, 1f);
+                _settings.ApplyVolume();
+                _settings.Save();
+            }
+            return _settings.Master;
+        }
+
+        /// <summary>Window mode, canvas scale, volumes and look speed from the settings.</summary>
         private void ApplySettings()
         {
             _settings.Apply(GetTree().Root);
+            _settings.ApplyVolume();
             _fps.Sensitivity = FpsController.BaseSensitivity * _settings.MouseSensitivity;
         }
 
@@ -3669,7 +3698,16 @@ namespace SpaceAdventure.Game
             Check("sfx: weapon families", Sfx.Family("weapon.dmr") == "dmr" && Sfx.Family("weapon.sidearm") == "pistol"
                 && Sfx.Family("weapon.smg") == "smg" && Sfx.Family("weapon.pulse") == "rifle" && Sfx.Family("") == "rifle"
                 && Sfx.Family("weapon.smg.frost") == "smg" && Sfx.Family("weapon.pulse.dune") == "rifle");
-            var sfx = new Sfx(null);
+            var sfx = new Sfx(null, AssetRegistry.ResolveArtRoot());
+            Check("sfx: the bank loads, and has the pistol's shot and the deck's steps", sfx.Count > 0 && sfx.Has("shot.pistol") && sfx.Has("step.deck"));
+            Check("sfx: the volume sliders' buses exist, at full by default",
+                Array.TrueForAll(new[] { "Master", Sfx.Effects, Sfx.Ambience, Sfx.Interface },
+                    b => AudioServer.GetBusIndex(b) >= 0 && AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex(b)) == 0f));
+            Sfx.SetVolume(Sfx.Ambience, 0f);
+            bool muted = AudioServer.IsBusMute(AudioServer.GetBusIndex(Sfx.Ambience));
+            Sfx.SetVolume(Sfx.Ambience, 1f);
+            Check("sfx: a slider at 0 mutes its bus, and 1 gives it back",
+                muted && !AudioServer.IsBusMute(AudioServer.GetBusIndex(Sfx.Ambience)));
             Check("sfx: every sound synthesizes, 16-bit, normalized", Array.TrueForAll(sfx.All(), s =>
             {
                 byte[] d = s.wav.Data;

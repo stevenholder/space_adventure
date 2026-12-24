@@ -51,6 +51,7 @@ public partial class Station
     private void CloseWorkshop()
     {
         if (workshop == null) return;
+        Sound?.Play("ui.close");
         workshop.Hide();
         workshop.QueueFree();
         workshop = null;
@@ -65,6 +66,7 @@ public partial class Station
     private void ShowWorkshop(bool bench, bool inspect = false)
     {
         if (workshop != null || recipe == null) return;
+        Sound?.Play("ui.open");
         confirm = false;
         ShowCue(SceneCue.None);
         Input.MouseMode = Input.MouseModeEnum.Visible;

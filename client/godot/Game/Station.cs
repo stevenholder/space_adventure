@@ -65,6 +65,7 @@ public partial class Station : Node3D
         prompt.GrowHorizontal = Control.GrowDirection.Both;
         prompt.Position -= new Vector2(0,120);
         ResetWalk();
+        StartSound();
         if (!Check && Capture == null) Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
@@ -131,7 +132,11 @@ public partial class Station : Node3D
         }
         if (cue == SceneCue.Approach) return;
         if (Link != null && step == "range" && Input.MouseMode == Input.MouseModeEnum.Captured &&
-            e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) SendStation("fire");
+            e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            if (loaded == 0 && busy == "" && AtLine) Sound?.DryFire();
+            SendStation("fire");
+        }
         if (e is InputEventMouseButton { Pressed: true }) Input.MouseMode = Input.MouseModeEnum.Captured;
         if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
@@ -142,12 +147,15 @@ public partial class Station : Node3D
 
     private void Walk(Vector3 motion)
     {
+        var from = walker.Position;
         var hit = walker.MoveAndCollide(motion);
         if (hit != null) walker.MoveAndCollide(hit.GetRemainder().Slide(hit.GetNormal()));
+        Footsteps(from);
     }
 
     public override void _PhysicsProcess(double delta)
     {
+        if (bypass && gateTravel == 0) Sound?.PlayAt("door.open", GateAt, parent: this);
         if (bypass && gateTravel < 1)
             SetGateTravel(Mathf.Min(1, gateTravel + (float)delta / .72f));
         if (LogWalk && Capture == null && (Check || SessionCheck || Input.MouseMode == Input.MouseModeEnum.Captured || workshop != null))
