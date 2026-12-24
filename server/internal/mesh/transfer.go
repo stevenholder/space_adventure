@@ -273,11 +273,11 @@ func (t *tx) arrive(h *Host, tr *Transfer, token string, a *Arrival) (*Character
 	c := &Character{ID: a.CharacterID, Place: tr.To, token: token}
 	if err := t.row(`UPDATE player SET credits = $2, inventory = $3, equipped = $4, missions = $5, skills = $6,
 			pos_x = $7, pos_y = $8, pos_z = $9, updated_ms = $10, planet = $11, instance = $12,
-			owner_host = $13, owner_epoch = owner_epoch + 1, save_rev = save_rev + 1, arrival_id = $14
+			owner_host = $13, owner_epoch = owner_epoch + 1, save_rev = save_rev + 1, arrival_id = $14, bench_order = $15
 		WHERE token = $1 RETURNING owner_epoch, save_rev`,
 		token, a.Row.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
 		a.Row.Pos[0], a.Row.Pos[1], a.Row.Pos[2], time.Now().UnixMilli(), tr.To.ID, tr.To.Instance,
-		h.UID, tr.ID).Scan(&c.Epoch, &c.Rev); err != nil {
+		h.UID, tr.ID, doc.BenchOrder).Scan(&c.Epoch, &c.Rev); err != nil {
 		return nil, err
 	}
 	storage := slices.Clone(a.Storage)

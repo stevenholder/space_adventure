@@ -1,9 +1,18 @@
 using Godot;
+using System.Linq;
 
 namespace SpaceAdventure.Game;
 
 public partial class Station
 {
+    private readonly MeshInstance3D[] targetOutlines = new MeshInstance3D[3];
+
+    private void UpdateTargetOutlines()
+    {
+        for (int lane=0; lane<targetOutlines.Length; lane++)
+            targetOutlines[lane].Visible = step == "range" && (hits & (1 << lane)) == 0;
+    }
+
     private void Range()
     {
         Wall(26,-9,18,true); Wall(38,-9,18,true); Wall(32,-18,12);
@@ -16,11 +25,12 @@ public partial class Station
         // Keep the three target faces visible from the middle of the route.
         // The continuous collision box also closes the gaps at the outer walls.
         Block(32, 1, -1.75f, 12, 2, .84f);
+        var targets = new Node3D[3];
         for (int i = 0; i < 3; i++)
         {
             float x = 28.25f + 3.75f*i;
             Place("trap", 28 + 4*i, 0, -17.63f);
-            Place("bullseye", x, 0, -14.8f);
+            targets[i] = Place("bullseye", x, 0, -14.8f);
             Place("carrier", x, 0, -14.8f);
             for (int j = 0; j < 4; j++)
                 Place("track", x, 0, -2.95f - 4*j);
@@ -39,6 +49,13 @@ public partial class Station
                 LightColor = new Color("ffead0"), LightEnergy = 5.3f, SpotRange = 6,
                 SpotAngle = 32, LightSpecular = .1f, LightCullMask = 1 });
         }
+        // Finish duplicating the three panels before adding their individual cues.
+        for (int lane=0; lane<targets.Length; lane++)
+        {
+            var face = AssetRegistry.Descendants<MeshInstance3D>(targets[lane]).First();
+            targetOutlines[lane] = InteractionOutline.Attach(face, .064f, outlineBounds: true);
+        }
+        UpdateTargetOutlines();
         foreach (float x in new[] { 26.51f, 30.125f, 33.875f, 37.49f })
         {
             Place("guard", x, 0, -1.14f);

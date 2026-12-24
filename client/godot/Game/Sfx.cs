@@ -106,10 +106,10 @@ namespace SpaceAdventure.Game
         public void ExplosionAt(Vector3 at, float radius) => PlayAt(at, _boom, 6f, 60f + radius * 20f);
 
         /// <summary>Mag out, mag in, rack -- timed to the reload.</summary>
-        public void Reload(double seconds)
+        public void Reload(double seconds, bool pistol = false)
         {
-            Later(seconds * 0.22, () => Own("gun.mag_out", _magOut, -8f));
-            Later(seconds * 0.60, () => Own("gun.mag_in", _magIn, -6f));
+            Later(seconds * (pistol ? .32 : .22), () => Own("gun.mag_out", _magOut, -8f));
+            Later(seconds * (pistol ? .75 : .60), () => Own("gun.mag_in", _magIn, -6f));
             Later(seconds * 0.85, () => Own("gun.rack", _rack, -6f));
         }
 

@@ -15,8 +15,10 @@ type StationPose struct {
 
 // SaveTraining cannot write the live character, currency, skills or loaded ammo.
 type Training struct {
+	Order    *BenchOrder  `json:",omitempty"`
 	Pose     *StationPose `json:",omitempty"`
 	Step     string
+	Salvaged int
 	Deployed bool `json:",omitempty"`
 	Bag      []Stack
 	Held     []Stack

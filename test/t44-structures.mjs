@@ -287,11 +287,16 @@ async function approach (c, id, close = 2.2) {
   await faceAt(c, at(), 0.6)
   return d
 }
-/** One craft, waiting out every unit; returns the craft_end events. */
+/** Collect bench batches, or wait for each hand craft event. */
 async function craft (c, npc, recipe, qty) {
   const from = c.crafts.length
   const r = await c.call(OP.CRAFT, { npc, recipe, qty })
   if (r?.status !== 0) return { r, ends: [] }
+  if (r.body.bench) {
+    await sleep(r.body.bench.Remaining * 1000 + 100)
+    const tray = await c.call(OP.CRAFT, { npc, collect: true })
+    return { r, collected: tray.body?.collected, units: r.body.bench.Units }
+  }
   const per = r.body.duration ?? 30
   await wait(() => { const e = c.crafts.slice(from); return e.length >= qty || e.some((x) => x.reason !== 'done') }, (per * qty + 5) * 1000)
   return { r, ends: c.crafts.slice(from) }
@@ -382,7 +387,7 @@ try {
   t = Date.now()
   const [bc, b2] = await Promise.all([craft(B, benchId, drillR.id, 1), craft(A, 0, benchR.id, 1)])
   okResult('B crafts tool.drill on A\'s bench (npc = structure id)', bc.r)
-  check('B\'s drill lands', bc.ends[0]?.reason === 'done' && bc.ends[0].item === 'tool.drill', `${J(bc.ends)} ${((Date.now() - t) / 1000).toFixed(1)} s`)
+  check('B\'s drill lands', bc.collected === drillR.id && count(await bag(B), 'tool.drill') >= 1, J(bc))
   okResult('A crafts bench 2', b2.r)
   check('bench 2 lands', b2.ends[0]?.reason === 'done', J(b2.ends))
   const p2 = await placeSomewhere(A, 'structure.bench', 'A bench 2', 4)
@@ -399,7 +404,7 @@ try {
     await approach(A, benchId)
     const r = await craft(A, benchId, chestR.id, 1)
     okResult(`A crafts ${tag} on its own bench`, r.r)
-    check(`${tag} lands`, r.ends[0]?.reason === 'done' && r.ends[0].item === 'structure.chest', J(r.ends))
+    check(`${tag} lands`, r.collected === chestR.id && count(await bag(A), 'structure.chest') >= 1, J(r))
   }
   await craftChest('chest 1')
   const cp = await placeSomewhere(A, 'structure.chest', 'A chest', 4)
@@ -447,7 +452,7 @@ try {
       await approach(A, benchId)
       const r = await craft(A, benchId, chestR.id, n)
       okResult(`A crafts ${n} chests on its own bench (structures ${mine + 1}–${mine + n})`, r.r)
-      check(`${n} chests land`, r.ends.length === n && r.ends.every((e) => e.reason === 'done' && e.item === 'structure.chest'), J(r.ends))
+      check(`${n} chests land`, r.collected === chestR.id && r.units === n && count(await bag(A), 'structure.chest') >= n, J(r))
       for (let i = 0; i < n; i++) {
         const pn = await placeSomewhere(A, 'structure.chest', `A chest ${mine + 1}`, 4)
         mine++

@@ -14,7 +14,7 @@
 //   shot <name>                 save <dir>/<name>.png and a `pt: state` line
 //   state                       log credits, carry, bag, worn, health, notice
 //   wait <s>                    let time pass
-//   waitchannel [max]           until the gather/craft/pick-up bar ends
+//   waitchannel [max]           wait for a channel or collect a bench order and reopen its panel
 //   face <who> / goto <who> <m> aim at / walk to the nearest <who>:
 //                               npc.<id> | node:<substr> | struct:<substr> | mine:<substr>
 //                               | vehicle | player | bag | hostile | linkin | linkout
@@ -267,7 +267,24 @@ namespace SpaceAdventure.Game
                 case "state": GD.Print($"pt: state {PtState()}"); break;
                 case "note": GD.Print($"pt: note {rest}"); break;
                 case "wait": await Wait(F(a[1])); break;
-                case "waitchannel": await PtWaitChannel(a.Length > 1 ? F(a[1]) : 60); break;
+                case "waitchannel":
+                {
+                    double max = a.Length > 1 ? F(a[1]) : 60;
+                    await PtWaitChannel(max);
+                    // Production scripts chain batches at the same table. Use real interactions.
+                    if (_views.Order != null)
+                    {
+                        for (double end = Clock.Now + max; Clock.Now < end && _views.Order?.Ready == false;) await Wait(0.2);
+                        if (_views.Order?.Ready == true)
+                        {
+                            await Wait(0.15);
+                            OnInteract();
+                            await Wait(0.8);
+                            if (_views.Order == null) { OnInteract(); await Wait(0.8); }
+                        }
+                    }
+                    break;
+                }
                 case "face":
                 case "goto":
                 {

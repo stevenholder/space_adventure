@@ -148,7 +148,7 @@ public partial class Station
                 return;
             }
             GateKey(Key.Enter);
-            GateKey(Key.E);
+            GateKey(UI.Binds.Of("interact"));
             GateKey(Key.Escape);
             GateKey(Key.Enter);
             if (bypass || confirm || skip.CollisionLayer == 0)
@@ -156,7 +156,7 @@ public partial class Station
                 Fail("skip without confirmation or after cancel");
                 return;
             }
-            GateKey(Key.E);
+            GateKey(UI.Binds.Of("interact"));
             GateKey(Key.Enter);
             if (!bypass || skip.CollisionLayer == 0)
             {
@@ -191,7 +191,7 @@ public partial class Station
             return;
         }
         ResetWalk();
-        if (gateTravel != 0 || gatePads[0].Text != "E" || skip.CollisionLayer == 0)
+        if (gateTravel != 0 || gatePads[0].Text != UseKey || skip.CollisionLayer == 0)
         {
             Fail("gate reset");
             return;

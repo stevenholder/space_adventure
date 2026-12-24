@@ -95,11 +95,11 @@ func TestHandleCmdPhase12Skeleton(t *testing.T) {
 		crafting = append(crafting, qty, ticks)
 		return true
 	}
-	if st, m := run(w, protocol.OpCraft, `{"npc":2,"recipe":"recipe.cells","qty":1}`); st != protocol.StatusOK || m["duration"].(float64) != 3 || m["recipe"] != "recipe.cells" {
+	if st, m := run(w, protocol.OpCraft, `{"npc":2,"recipe":"recipe.cells","qty":1}`); st != protocol.StatusOK || m["bench"] == nil || p.BenchOrder == nil || p.BenchOrder.ReadyMS-p.BenchOrder.StartedMS != 3000 || p.BenchOrder.Recipe != "recipe.cells" {
 		t.Fatalf("craft: status=%d body=%v", st, m)
 	}
 	// The first unit's inputs leave with the reply; the output lands later.
-	if sim.CountItem(p, "mat.ore.iron") != 4 || sim.CountItem(p, "ammo.cell") != 0 || len(crafting) != 2 || crafting[1] != 60 {
+	if sim.CountItem(p, "mat.ore.iron") != 4 || sim.CountItem(p, "ammo.cell") != 0 || len(crafting) != 0 || len(p.BenchOrder.Output) != 1 || p.BenchOrder.Output[0].Qty != 30 {
 		t.Fatalf("craft aftermath: %v started=%v", p.Inventory, crafting)
 	}
 	lookAt(&w, eyeHeightMeters)

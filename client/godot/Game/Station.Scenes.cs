@@ -86,7 +86,7 @@ public partial class Station
             _ when cueTime < 3 => ("COLONY 01   /   FLIGHT PREVIEW", "Our approach takes us over the colony relay."),
             _ => ("COLONY 01   /   APPROACH MODEL", "Look for the dish on the tall mast beside the landing pad.")
         };
-        heading.Text = title + "      ·      SPACE  Skip scene";
+        heading.Text = cue == SceneCue.Approach ? title + "      ·      ESC  Close" : title;
         narration.Text = line;
         if (cue != SceneCue.Approach) return;
         chart.Visible = cueTime >= 3;

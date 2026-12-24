@@ -506,6 +506,9 @@ void fragment() {
         private Vector3 _knuckleB = Vector3.Up; // the right hand's knuckle line in that frame (HandIk.KnuckleOf): blades are rolled by it
         private Vector3? _knuckleL;            // a two-hander's left knuckle line in the weapon's frame (it turns round the haft by it)
         private Transform3D _foreFrameL;       // the gun's `fore` socket in its own frame
+        private Node3D _slide, _cell, _spentCell;
+        internal float ReloadProgress => ReloadU();
+        private double _shotAt = -1;
         private ReloadPath _reloadPath;        // the left hand's reload path, built for the held gun
         private Node3D _fists;                 // empty hands: an invisible "weapon" whose grip/fore are the fists' targets
         private Node3D _bodyModel, _held;
@@ -806,6 +809,23 @@ void fragment() {
             _assets.Attach(asset, _fp, weapon =>
             {
                 _fpHeld = weapon;
+                _slide = AssetRegistry.FindNode(weapon,"pulserSlide");
+                _cell = AssetRegistry.FindNode(weapon,"pulserCell");
+                _spentCell = null;
+                if (_cell != null)
+                {
+                    _spentCell = (Node3D)_cell.Duplicate();
+                    _spentCell.Name = "SpentMagazine";
+                    _spentCell.Visible = false;
+                    _cell.GetParent().AddChild(_spentCell);
+                    // Only the incoming magazine has a bright charge strip at the feed end.
+                    // It disappears inside the grip when seated.
+                    var charge = WorkEffect.Box(_cell,new(.022f,.006f,.027f),new Color("52ebdd"),true);
+                    charge.Position = new(0,.048f,.016f);
+                    charge.RotationDegrees = new(-16,0,0);
+                    charge.Layers = _layers;
+                }
+                _shotAt = -1;
                 AssetRegistry.SetLayers(weapon, _layers);
                 FpOverride(weapon);
                 foreach (GeometryInstance3D g in AssetRegistry.Descendants<GeometryInstance3D>(weapon))
@@ -875,6 +895,7 @@ void fragment() {
 
         public void Fire(float scale = 1f)
         {
+            _shotAt = Clock.Now;
             _kick = KickMetres * Mathf.Clamp(Mathf.Sqrt(Mathf.Max(scale, 0f)), 0.6f, 1.8f);
         }
 
@@ -1215,6 +1236,9 @@ void fragment() {
         /// about its rear sight), eased between; then the reload cant, the recoil
         /// kick, sway and bob. No clip moves it. HandIk then puts the hands on it.
         /// </summary>
+        private double _inspectStart = -10;
+        public void Inspect() => _inspectStart = Clock.Now;
+
         private void PoseWeapon(Vector2 sway = default, Vector3 bob = default)
         {
             if (_fpHeld == null || !GodotObject.IsInstanceValid(_fpHeld) || !_fpHeld.IsInsideTree() || _cls.StartsWith("_melee")) return;
@@ -1263,6 +1287,52 @@ void fragment() {
             // 9 cm from the eye and folded its right wrist to 88 deg).
             float aw = Ease(_adsW);
             pose = new Transform3D(SwayBasis(sway, 0f), bob + HipReachDir * (_reachHip * (1f - aw)) + Vector3.Back * (_reachAim * aw)) * pose;
+            float inspection = (float)(Clock.Now - _inspectStart) / 1.6f;
+            if (inspection >= 0 && inspection < 1 && pistol && ru < 0)
+            {
+                float t = Mathf.Sin(inspection * Mathf.Pi);
+                float weight = t * t * (1 - aw);
+                var turn = Basis.FromEuler(new Vector3(.14f, .62f, -.32f) * weight);
+                pose = new Transform3D(turn * pose.Basis, pose.Origin + new Vector3(-.066f, .042f, 0) * weight);
+            }
+            if (pistol)
+            {
+                // Add muzzle lift about the wrist, keeping the grip in the firing hand.
+                float shot = (float)(Clock.Now - _shotAt);
+                float travel = shot < .035f ? Ease(shot / .035f) :
+                    1 - Ease(Mathf.Clamp((shot - .035f) / .095f, 0, 1));
+                float lift = shot < .05f ? Ease(shot / .05f) :
+                    1 - Ease(Mathf.Clamp((shot - .05f) / .16f, 0, 1));
+                var pitch = new Basis(Vector3.Right, .072f * lift * (1-.55f*aw));
+                var pivot = pose * _gripL;
+                pose = new Transform3D(pitch, pivot - pitch * pivot) * pose;
+                if (_slide != null)
+                {
+                    // Pull and release the slide after a fresh cell seats.
+                    float rack = ru is > .77f and < .89f ? Mathf.Sin((ru-.77f)*Mathf.Pi/.12f) : 0;
+                    _slide.Position = Vector3.Back * (.021f * Mathf.Max(travel,rack));
+                }
+                if (_cell != null && _reloadPath != null)
+                {
+                    // Remove the used magazine in the support hand. Both magazines
+                    // pass below the frame during the swap, with an empty well between.
+                    bool extracting = ru is >= 0 and < .50f;
+                    _spentCell.Visible = extracting;
+                    _cell.Visible = ru < 0 || ru >= .54f;
+                    var moving = extracting ? _spentCell : _cell;
+                    var offset = Vector3.Zero;
+                    if (ru is > .32f and < .75f)
+                    {
+                        var delta = _reloadPath.Hand(ru).Origin - _reloadPath.Hand(.32f).Origin;
+                        float down = Mathf.Max(0,-delta.Y);
+                        float free = Ease(Mathf.Clamp((down-.055f)/.038f,0,1));
+                        // Convert gun-space displacements to the GLB parent's frame.
+                        var local = moving.GetParent<Node3D>().GlobalBasis.Inverse() * (_fpHeld.GlobalBasis * delta);
+                        offset = new Vector3(local.X*free,-down,Mathf.Lerp(down*.287f,local.Z,free));
+                    }
+                    moving.Position = offset;
+                }
+            }
             _fpHeld.GlobalTransform = _eye.GlobalTransform * pose;
         }
 
@@ -1395,15 +1465,36 @@ void fragment() {
         // never a weapon, never enables aim/fire and never moves the camera.
         private Node3D _drill;
         private Vector3 _drillGrip;
-        private bool _drilling;
+        private bool _drilling, _prying;
+        private Node3D _bar;
+        private Vector3 _barRear, _barFront;
         private float _workRemaining, _workElapsed, _workWeight;
 
-        public void StartGather(float seconds, bool drill)
+        public void StartGather(float seconds, bool drill, bool pry = false)
         {
             if (_kind != HoldKind.Fists || DownedArms || !float.IsFinite(seconds)) return;
+            _assembling = false;
             _workRemaining = seconds;
             _workElapsed = 0f;
             _drilling = drill;
+            _prying = pry && !drill;
+            if (_prying && _bar == null)
+            {
+                _assets.Attach("prop.prybar", _fp, bar =>
+                {
+                    bar.Visible = false;
+                    var grip = AssetRegistry.FindNode(bar,"grip");
+                    var fore = AssetRegistry.FindNode(bar,"fore");
+                    if (grip == null || fore == null) { bar.QueueFree(); return; }
+                    _bar = bar;
+                    _barRear = bar.ToLocal(grip.GlobalPosition);
+                    _barFront = bar.ToLocal(fore.GlobalPosition);
+                    AssetRegistry.SetLayers(bar,_layers);
+                    FpOverride(bar);
+                    foreach (GeometryInstance3D mesh in AssetRegistry.Descendants<GeometryInstance3D>(bar))
+                        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                });
+            }
             if (!drill || _drill != null) return;
             _assets.Attach("tool.drill", _fp, model =>
             {
@@ -1419,12 +1510,21 @@ void fragment() {
             });
         }
 
+        private bool _assembling;
+        public void StartAssembly(float seconds)
+        {
+            StartGather(seconds, false);
+            _assembling = true;
+        }
+
         public void StopGather() => _workRemaining = 0f;
 
         private void ResetGather()
         {
             _workWeight = _workRemaining = 0f;
             if (_drill != null) _drill.Visible = false;
+            if (_bar != null) _bar.Visible = false;
+            ReleaseBar();
         }
 
         private void AdvanceGather(float dt)
@@ -1438,11 +1538,76 @@ void fragment() {
             if (_workRemaining > 0f) _workElapsed += dt;
             _workWeight = Mathf.MoveToward(_workWeight, _workRemaining > 0f ? 1f : 0f, dt / 0.22f);
             if (_drill != null) _drill.Visible = _drilling && _workWeight > 0f;
+            if (_bar != null)
+            {
+                _bar.Visible = _prying && _workWeight > 0;
+                if (!_bar.Visible) ReleaseBar();
+            }
+        }
+
+        internal bool Prying => _barGripped && _bar.Visible && _fpIk.Grab[0].HasValue && _fpIk.Grab[1].HasValue;
+        private bool _barGripped;
+        private void ReleaseBar()
+        {
+            if (_barGripped && _fpIk != null) _fpIk.Grab[0] = _fpIk.Grab[1] = null;
+            _barGripped = false;
+        }
+
+        // Keep the debris on the work surface. The rendered hand prop is in a
+        // separate first-person depth range, so project its tip out to the part.
+        internal Vector3 PryContact(Vector3 surface)
+        {
+            if (!Prying || _workWeight < .97f) return surface;
+            Vector3 eye = _eye.GlobalPosition;
+            Vector3 tip = _bar.ToGlobal(new Vector3(.023f,-.070f,0));
+            Vector3 along = (tip-eye).Normalized();
+            float depth = (surface-eye).Dot(along);
+            if (depth <= 0) return surface;
+            return surface + (eye + depth*along - surface).LimitLength(.38f);
+        }
+
+        private void PryPose(ref Vector3 right, ref Vector3 left, Transform3D frame, float weight)
+        {
+            // Seat the claw, load the shaft around its heel, break free and reset.
+            float phase = Mathf.PosMod(_workElapsed,1.12f) / 1.12f;
+            float load = Mathf.SmoothStep(.16f,.68f,phase) - Mathf.SmoothStep(.73f,1f,phase);
+            float lift = Mathf.SmoothStep(.67f,.79f,phase) - Mathf.SmoothStep(.79f,1f,phase);
+            var pivot = new Vector3(-.095f + .025f*lift, .074f + .017f*lift, -.697f + .044f*lift);
+            var shaft = new Basis(Vector3.Up,-.71f-.25f*load)
+                * new Basis(Vector3.Back,-.30f-.24f*load);
+            var placed = new Transform3D(shaft * Frame.ModelFlip,pivot);
+            placed.Origin += Vector3.Down * (.42f * (1f-weight));
+            float gripWeight = Mathf.SmoothStep(.06f,.70f,weight);
+            right = right.Lerp(placed * _barRear,gripWeight);
+            left = left.Lerp(placed * _barFront,gripWeight);
+
+            // Put both IK sockets and the prop in the same camera-space frame.
+            var eye = _eye.GlobalTransform * frame;
+            _bar.GlobalTransform = eye * placed;
+            var local = _fists.GlobalTransform.AffineInverse() * eye;
+            var basis = local.Basis.Orthonormalized();
+            var turn = new Basis(Vector3.Back,(.86f-.23f*load)*weight);
+            var grip = basis * turn * basis.Inverse();
+            _fpIk.Grab[0] = new Transform3D(grip,local*right);
+            _fpIk.Grab[1] = new Transform3D(grip,local*left);
+            _barGripped = true;
         }
 
         private void GatherPose(ref Vector3 right, ref Vector3 left, Transform3D frame)
         {
             float w = Ease(_workWeight);
+            if (_assembling)
+            {
+                float press = .5f - .5f * Mathf.Cos(8 * _workElapsed);
+                right += new Vector3(-.075f, .065f - .045f * press, -.04f) * w;
+                left += new Vector3(.062f, .026f, -.055f) * w;
+                return;
+            }
+            if (_prying && _bar != null)
+            {
+                PryPose(ref right,ref left,frame,w);
+                return;
+            }
             if (!_drilling)
             {
                 // Alternate reach and pull, preserving the palm orientation
@@ -1493,7 +1658,7 @@ void fragment() {
             else _lowered = aheadClear < LowerAt;
             // Only a gun aims (a blade or empty hands never set the aim bit: Boot GunplayInput).
             bool gun = _kind == HoldKind.Gun && Armed;
-            bool ads = aiming && gun && !_lowered;
+            bool ads = aiming && gun && !_lowered && (_cls != "_pistol" || ReloadU() < 0);
             _aiming = ads;
 
             float scale = ads ? AdsSway : 1f;
@@ -1781,6 +1946,22 @@ void fragment() {
                 H(0.78, mag + up * 0.015f),   // the slap
                 H(0.83, mag), H(0.93, f, false), H(1.00, f, false),
             };
+            if (pistol)
+            {
+                // Contact, straight extraction along the grip, reach to belt,
+                // present the fresh magazine, seat it and return to the two-hand hold.
+                r._hand = new[] {
+                    H(0,f,false), H(.09,f,false), H(.24,mag + left*.012f + down*.012f),
+                    H(.32,mag), H(.40,mag + down*.083f + back*.024f),
+                    H(.45,mag + down*.122f + left*.035f + back*.041f),
+                    O(.50,mag + down*.236f + left*.079f + back*.066f),
+                    O(.54,mag + down*.236f + left*.105f + back*.072f),
+                    H(.62,mag + down*.121f + left*.031f + back*.047f),
+                    H(.67,mag + down*.083f + back*.024f),
+                    H(.75,mag), H(.78,mag + up*.009f), H(.83,mag),
+                    H(.94,f,false), H(1,f,false)
+                };
+            }
             // The gun comes UP into the view (the magazine sits under the
             // bottom edge at the hip), turns its muzzle up and in and rolls
             // its top away to the right, so the magazine side faces the eye.

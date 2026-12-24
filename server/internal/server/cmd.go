@@ -78,11 +78,12 @@ func (r *cmdRate) allow(now time.Time) bool {
 // and look direction (for the interaction re-check), and a lookup from a
 // shop NPC's entity_id to its archetype and world position.
 type cmdWorld struct {
-	Player *store.Player
-	Reg    *defs.Registry
-	Pos    sim.Vec
-	Up     sim.Vec
-	Look   sim.Vec
+	BenchBonus func(string) int
+	Player     *store.Player
+	Reg        *defs.Registry
+	Pos        sim.Vec
+	Up         sim.Vec
+	Look       sim.Vec
 	// Throw launches a thrown charge from the player's hand along Look
 	// (use.go). Takes s.mu itself. Nil in fixtures that never throw.
 	Throw   func(item string, t defs.Throw)
@@ -366,6 +367,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 
 	case protocol.OpInventory:
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
+			"bench":     progressOf(w.Player.BenchOrder, now),
 			"credits":   w.Player.Credits,
 			"inventory": w.Player.Inventory,
 			"equipped":  w.Player.Equipped,
@@ -504,9 +506,10 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		// wrong_station, locked in its skill, the first unit's materials,
 		// room for its output.
 		var body struct {
-			NPC    uint32 `json:"npc"`
-			Recipe string `json:"recipe"`
-			Qty    int    `json:"qty"`
+			NPC     uint32 `json:"npc"`
+			Recipe  string `json:"recipe"`
+			Collect bool   `json:"collect"`
+			Qty     int    `json:"qty"`
 			// Phase 33: which grades the units spend — "low" (default:
 			// lowest first, keep the good stuff) or "high".
 			Pick string `json:"pick"`
@@ -539,6 +542,19 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if w.Busy != nil && w.Busy() {
 			return refuse("busy")
 		}
+		if body.Collect {
+			order := w.Player.BenchOrder
+			if station != "bench" {
+				return refuse("wrong_station")
+			}
+			if order == nil || now.UnixMilli() < order.ReadyMS {
+				return refuse("not_ready")
+			}
+			if err := takeTray(w.Reg, w.Player); err != nil {
+				return refuseErr(err)
+			}
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{"bench": nil, "collected": order.Recipe}))
+		}
 		if !known {
 			return refuse(sim.ReasonUnknownRecipe)
 		}
@@ -551,6 +567,15 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		pick := sim.ParsePick(body.Pick, 0)
 		if err := sim.CraftCheckPick(w.Player, r, skillLevel(w.Player, r.Skill), pick, w.Reg); err != nil {
 			return refuseErr(err)
+		}
+		if r.Station == "bench" {
+			if w.Player.BenchOrder != nil {
+				return refuse("tray_occupied")
+			}
+			if err := startBench(w.Reg, w.Player, r, body.Qty, pick, now, w.BenchBonus); err != nil {
+				return refuseErr(err)
+			}
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{"bench": progressOf(w.Player.BenchOrder, now)}))
 		}
 		if w.Craft == nil {
 			return refuse("busy")

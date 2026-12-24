@@ -122,9 +122,71 @@ namespace SpaceAdventure.Game.UI
             if (shown == 0) Line(body, "Nothing you carry can be repaired.", Styles.Dust);
         }
 
+        // Private sessions expose a single recipe through the same workbench.
+        // The public repair and batch controls require a world entity.
+        internal Net.RecipeDef Focus;
+        internal System.Collections.Generic.List<Net.RecipeDef> FocusChoices;
+        internal Action<Net.RecipeDef> SelectFocus;
+        internal bool Review;
+        internal Action CloseFocus, CraftFocus;
+        internal Button FocusButton;
+
+        // A saved desktop panel position can put Craft outside the private
+        // viewport. Center this one-recipe panel on every visit.
+        internal void ShowFocus()
+        {
+            Box.Visible = true;
+            Box.CustomMinimumSize = new(720,0);
+            Box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+            Box.GrowHorizontal = Box.GrowVertical = Control.GrowDirection.Both;
+            Rebuild();
+        }
+
+        private void FillFocus(VBoxContainer body)
+        {
+            if (FocusChoices != null)
+            {
+                body.AddChild(FrontierHud.Line("01   REFINE SCRAP     /     02   ASSEMBLE POCKET PULSER",16,true));
+                var choices = Styles.Row(8);
+                foreach (var part in FocusChoices)
+                {
+                    bool built = List.Held(part.Output.Item) > 0;
+                    var tab = Styles.Button(part.Name + (built ? "  ✓" : ""), part == Focus, () => SelectFocus(part));
+                    tab.Disabled = built;
+                    choices.AddChild(Styles.Grow(tab));
+                }
+                body.AddChild(choices);
+            }
+            var title = Review ? $"{Focus.Name}   /   Recipe" : $"Craft the {Focus.Name}";
+            body.AddChild(FrontierHud.Line(title, 22, true));
+            var parts = new GridContainer { Columns = 2 };
+            parts.AddThemeConstantOverride("h_separation", 10);
+            parts.AddThemeConstantOverride("v_separation", 10);
+            foreach (var part in Focus.Inputs)
+            {
+                int have = List.Held(part.Item);
+                var tile = new PanelContainer();
+                tile.AddThemeStyleboxOverride("panel",FrontierHud.Surface(false));
+                var row = Styles.Row(8);
+                row.AddChild(Styles.Grow(FrontierHud.Line(_character.Defs.ItemName(part.Item),16)));
+                row.AddChild(FrontierHud.Line(Review ? $"× {part.Qty}" : $"{have} / {part.Qty}",16,Review || have >= part.Qty));
+                tile.AddChild(row);
+                parts.AddChild(Styles.Grow(tile));
+            }
+            body.AddChild(parts);
+            if (!Review)
+            {
+                body.AddChild(List.RecipeCard(Focus,Station,CraftFocus,out FocusButton));
+                if (FocusButton != null) FocusButton.CustomMinimumSize = new(104,50);
+            }
+            Line(body,Status,Styles.Dust,15);
+            body.AddChild(Styles.Button("CLOSE   [Esc]",false,CloseFocus));
+        }
+
         protected override void Fill(VBoxContainer body)
         {
             SetTitle(TitleOf(Station));
+            if (Focus != null) { FillFocus(body); return; }
             if (Station == "bench")
             {
                 var tabs = Styles.Row(8);
@@ -141,7 +203,9 @@ namespace SpaceAdventure.Game.UI
             if (!string.IsNullOrEmpty(Status))
                 Line(body, Status, Styles.Dust);
             body.AddChild(Styles.Gap(4));
-            Line(body, "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
+            Line(body, Station == "bench" && !RepairTab
+                ? "Reserves the full batch   ·   Works offline   ·   Collect at any basic bench"
+                : "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
         }
     }
 }

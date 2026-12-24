@@ -15,7 +15,6 @@ public partial class FrontierHud
     internal (string text,bool priority) Notice;
     internal string Flight;
     private bool surfacePlay;
-    private float gap=-1, alpha;
     private List<(string name,double bearingRad)> sites;
     internal void Aim(float radius,float opacity,float delta)
     {
@@ -36,7 +35,7 @@ public partial class FrontierHud
         font=GetThemeDefaultFont();
         var center=Size/2;
         Compass(center.X);
-        Reticle(center,Mathf.Max(7,gap),alpha);
+        Reticle(center);
         // Keep overlapping pins on their bearing by using a second row.
         var taken=new List<Rect2>();
         float span=Mathf.Min(290,center.X-16);

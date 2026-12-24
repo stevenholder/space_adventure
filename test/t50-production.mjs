@@ -401,9 +401,14 @@ try {
     const from = A.crafts.length
     const res = await A.call(OP.CRAFT, { npc, recipe: r.id, qty: units, ...(pick ? { pick } : {}) })
     okResult(`craft ${units}× ${r.output.item} at ${r.station}`, res)
-    const ends = await wait(() => { const e = A.crafts.slice(from); return e.length >= units || e.some((x) => x.reason !== 'done') ? e : null }, (res.body.duration * units + 5) * 1000)
-    const bad = (ends ?? []).find((e) => e.reason !== 'done')
-    if (!ends || bad) throw new Fail(`craft ${r.id}: ${J(ends)}`)
+    if (res.body.bench) {
+      await sleep(res.body.bench.Remaining * 1000 + 100)
+      okResult('collect batch', await A.call(OP.CRAFT, { npc, collect: true }))
+    } else {
+      const ends = await wait(() => { const e = A.crafts.slice(from); return e.length >= units || e.some((x) => x.reason !== 'done') ? e : null }, (res.body.duration * units + 5) * 1000)
+      const bad = (ends ?? []).find((e) => e.reason !== 'done')
+      if (!ends || bad) throw new Fail(`craft ${r.id}: ${J(ends)}`)
+    }
     made[r.output.item] = (made[r.output.item] ?? 0) + units * r.output.qty
     await bag()
   }
@@ -639,9 +644,10 @@ try {
     await approach(G, bench4, 2.0, 0.9)
     await G.settle()
     const lvl = G.level(sideR.skill)
-    const from = G.crafts.length
-    okResult(`craft a sidearm (pick ${pick})`, await G.call(OP.CRAFT, { npc: bench4, recipe: sideR.id, qty: 1, pick }))
-    await wait(() => G.crafts.length > from, 20000)
+    const res = await G.call(OP.CRAFT, { npc: bench4, recipe: sideR.id, qty: 1, pick })
+    okResult('craft a sidearm', res)
+    await sleep(res.body.bench.Remaining * 1000 + 100)
+    okResult('collect sidearm', await G.call(OP.CRAFT, { npc: bench4, collect: true }))
     inv = await bag(G)
     const guns = inv.inventory.filter((s) => s.item === 'weapon.sidearm')
     const gun = guns.reduce((a, b) => (b.uid > (a?.uid ?? 0) ? b : a), null) // the newest instance

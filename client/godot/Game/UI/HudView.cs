@@ -36,10 +36,7 @@ namespace SpaceAdventure.Game.UI
             root.AddChild(_version);
 
             // ---- Phase 12 channel bar, under the crosshair -------------------
-            _channel = Styles.Progress(0f, Styles.Amber, "", 260f); // Phase 22: wide enough for "MAKING STEEL PLATE 2/4"
-            Styles.Pin(_channel, Control.LayoutPreset.Center, 0, 34);
-            _channel.Visible = false;
-            root.AddChild(_channel);
+            _channel = WorkBar.Create(root);
 
             // ---- health bars over the wounded (screen-projected) -------------
             _healthBarLayer = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -105,17 +102,7 @@ namespace SpaceAdventure.Game.UI
         /// Phase 12: the gather channel. frac in [0,1] fills the bar with the
         /// verb over it; a negative frac hides it.
         /// </summary>
-        public void SetChannel(float frac, string label)
-        {
-            if (_channel == null) return;
-            _channel.Visible = frac >= 0f;
-            if (frac < 0f) return;
-            foreach (Node n in _channel.GetChildren())
-            {
-                if (n is ColorRect fill) Styles.SetFill(fill, Mathf.Clamp(frac, 0f, 1f));
-                if (n is Label l) l.Text = label;
-            }
-        }
+        public void SetChannel(float frac, string label) => WorkBar.Set(_channel, frac, label);
 
         /// <summary>
         /// Screen-projected health bars above the wounded, pooled by entity id.

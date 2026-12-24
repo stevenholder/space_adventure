@@ -31,13 +31,20 @@ public partial class Station
             return point;
         }
         return destination switch {
-            1 => new(8,0,3.8f), 2 => new(20,0,3.8f), 3 => new(32,0,1), _ => new(39,0,18)
+            1 => SalvagePoint, 2 => new(20,0,3.8f), 3 => new(32,0,1), _ => new(39,0,18)
         };
     }
 
     private string PartsSummary(string bag)
     {
         if (recipe == null) return "Parts recovered.";
+        if (step == "salvage")
+        {
+            int recovered = trainee.Count("mat.scrap");
+            foreach (var part in recipe.Inputs)
+                if (part.Item != "comp.magazine") recovered += trainee.Count(part.Item);
+            return $"Scrap  {recovered}/3     Magazine  {trainee.Count("comp.magazine")}/1    [{bag}]";
+        }
         int owned = 0, required = 0;
         foreach (var part in recipe.Inputs)
         {
@@ -54,19 +61,45 @@ public partial class Station
     private Goal CurrentGoal()
     {
         string bag = Bind("bags");
-        if (workshop != null && step == "salvage")
-            return new(1,"02   /   SALVAGE BAY","Recover pistol parts",
-                $"Close the backpack with {bag}.",RouteHint("motor"),"","");
+        if (CanSkip && workshop == null)
+            return new(5,"01   /   ARRIVALS",confirm ? "Skip training?" : "Skip training",
+                confirm ? "Enter to open the door. Esc to cancel." : $"Press {UseKey} to review the shortcut.",
+                replay ? "This ends your training replay." : "Your starter kit is issued at the shuttle.",
+                confirm ? "Enter" : UseKey, confirm ? "Confirm skip" : "Review shortcut");
+        if (workshop != null && step == "salvage" && locker != null)
+            return new(1,"02   /   SALVAGE BAY","Gather raw materials",
+                $"Close the backpack with {bag}.",RouteHint(SalvageName),"","");
+        if (step == "salvage" && ModuleIndex == Shelf)
+            return new(1,"02   /   SALVAGE BAY","Gather raw materials",
+                NearMotor ? $"Press {UseKey} to pick up the magazine." : "Find the outlined magazine on the R 02 returns shelf.",
+                PartsSummary(bag), NearMotor ? UseKey : "", "Pick up");
         if (step == "salvage")
-            return new(1, "02   /   SALVAGE BAY", "Recover pistol parts",
-                NearMotor ? $"Press {UseKey} to reclaim the components." : RouteHint("motor"),
-                "Collect four parts for a Pocket Pulser.", NearMotor ? UseKey : "", "Reclaim parts");
-        if (step is "bench" or "crafting")
+            return new(1, "02   /   SALVAGE BAY", "Gather raw materials",
+                busy == "gather" ? "Stay still while salvaging." : NearMotor ? $"Press {UseKey} to salvage the {SalvageName}." : ModuleIndex switch {
+                    0 => "Strip scrap from the suspended motor.",
+                    1 => "Strip the satellite on the R 01 spares shelf.",
+                    _ => "Strip the regulator on the R 02 returns shelf."
+                },
+                PartsSummary(bag), NearMotor && busy == "" ? UseKey : "", "Salvage");
+        if (step == "crafting")
+        {
+            bool ready = order?.Ready == true;
+            return new(2,"03   /   FABRICATION BAY",ready ? $"Collect your {OrderName}" : $"Making {OrderName}",
+                ready ? NearBench ? $"Press {UseKey} to collect your {OrderName}." : RouteHint("workbench") :
+                    "You can explore while the bench works.",
+                "The tray turns green when ready.",ready && NearBench ? UseKey : "","Collect " + OrderName);
+        }
+        if (step == "bench" && SuggestedRecipe != recipe)
+            return new(2,"03   /   FABRICATION BAY","Refine scrap into parts",
+                craftButton != null ? "Choose a component and click Craft." :
+                NearBench ? $"Press {UseKey} to refine scrap." : RouteHint("workbench"),
+                $"{trainee.Count("mat.scrap")} scrap left   /   Make all three parts.",
+                NearBench && workshop == null ? UseKey : "", "Use workbench");
+        if (step == "bench")
             return new(2, "03   /   FABRICATION BAY", "Craft the Pocket Pulser",
-                step == "crafting" ? "Stay close while the bench runs." :
                 workshop != null && craftButton != null ? "Click Craft on the pistol recipe." :
                 NearBench ? $"Press {UseKey} to use the workbench." : RouteHint("workbench"),
-                step == "crafting" ? "Your pistol will go into your backpack." : PartsSummary(bag),
+                PartsSummary(bag),
                 NearBench && step == "bench" ? UseKey : "", "Open workbench");
         if (step == "equip")
             return new(3, "03   /   FABRICATION BAY", "Equip your pistol",
@@ -79,10 +112,11 @@ public partial class Station
             bool empty = loaded+reserve == 0;
             return new(4, "04   /   FIRING RANGE", $"Hit all three targets   {count} / 3",
                 !AtLine ? RouteHint("firing line") :
+                busy == "reload" ? "Loading a fresh magazine…" :
                 empty ? $"Press {UseKey} for free practice cells." :
                 loaded == 0 ? $"Press {Bind("reload")} to load your pistol." : "Hold right click to aim. Left click fires.",
                 !AtLine ? "Pocket Pulser equipped." : "Hit each target once and reload once.",
-                !AtLine ? "" : empty ? UseKey : loaded == 0 ? Bind("reload") : "",
+                !AtLine || busy == "reload" ? "" : empty ? UseKey : loaded == 0 ? Bind("reload") : "",
                 empty ? "Collect practice cells" : "Reload Pocket Pulser");
         }
         if (replay)
@@ -102,33 +136,34 @@ public partial class Station
             AddChild(guidance);
             guidance.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         }
-        guidance.Visible = locker == null && cue != SceneCue.Approach && !Descending;
+        guidance.Visible = MenuOpen?.Invoke() != true && locker == null && cue != SceneCue.Approach && !Descending;
         if (!guidance.Visible) return;
         var goal = CurrentGoal();
         bool offline = Link != null && Link.State != LinkState.Joined;
         string status = offline ? "Reconnecting to training station…" :
             volumeShown > 0 ? $"Volume  {Volume(0)*100:0}%    /    -  +  Change" :
             free && workshop == null ? "Click to resume    /    -  +  Volume    /    F5  Recover    /    F10  Leave" :
+            workNoticeTime > 0 ? workNotice :
+            step == "salvage" && NearBench ? $"{UseKey}  Check missing parts" :
             CanReviewRecipe && workshop == null ? $"{UseKey}  Review pistol recipe" :
             CanSkip ? (confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : $"{UseKey}  Skip training") :
             busy switch {
-                "gather" => "Reclaiming parts…",
-                "craft" => "Fabricating Pocket Pulser…",
+                "gather" => "Recovering scrap…",
                 "reload" => "Reloading…",
                 _ when AtDock && !replay => boardNotice == null ? DockHint : boardNotice + "\n" + DockHint,
                 _ => ""
             };
 
-        int bay = HideMarkers ? 0 : step switch {
+        int bay = HideMarkers || CanSkip ? 0 : step switch {
             "salvage" when !NearMotor => 1,
-            "bench" when !NearBench => 2,
+            "bench" or "crafting" when !NearBench => 2,
             "range" when !AtLine => 3,
             "qualified" or "skipped" when !AtDock && !replay => 4,
             _ => 0
         };
         Vector3 offset = bay == 0 ? Vector3.Zero : Waypoint(bay)-walker.Position;
         float? heading = bay == 0 ? null : Mathf.RadToDeg(Mathf.Atan2(offset.X,-offset.Z));
-        string destination = bay switch { 1 => "Salvage", 2 => "Fabrication", 3 => "Range", _ => "Shuttle" };
+        string destination = bay switch { 1 => SalvageName, 2 => "Fabrication", 3 => "Range", _ => "Shuttle" };
         if (bay != 0 && Bay(walker.Position) != bay) destination += " route";
         int magazine = recipe == null ? 0 : trainee.Defs.Item(recipe.Output.Item)?.Weapon?.Magazine ?? 0;
         guidance.Present(new(goal, Mathf.PosMod(-walker.RotationDegrees.Y,360),heading,destination,
