@@ -26,6 +26,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -126,6 +128,9 @@ type meshSession struct {
 	away atomic.Bool // handed to another host, or about to be: not written here
 	// arrived is set from a crossing until the first save. Under structWriteMu.
 	arrived bool
+	// crew is a copy of everybody's row who arrived in the same ship, as they
+	// came. Made before anybody could change one.
+	crew []*rowCopy
 
 	// Grants already on the sheet, and so never paid again; every save
 	// collects them. Under identity.mu.
@@ -678,6 +683,18 @@ func (s *Server) meshFlush(leaving *identity) error {
 	b := &m.unsaved
 	if m.dead.Load() {
 		return mesh.ErrLeaseLost
+	}
+	// Until a crew's first save is in, a save of one is a save of all: a crash
+	// after it would leave the others on the far side of the border.
+	for _, id := range slices.Collect(maps.Keys(b.rows)) {
+		if !id.mesh.arrived {
+			continue
+		}
+		for _, mate := range id.mesh.crew {
+			if mate.id.mesh.arrived {
+				b.add(mate, nil, nil) // unless a newer one waits already
+			}
+		}
 	}
 	save := mesh.Save{Place: m.place, Grants: b.grants}
 	chars := map[*identity]*mesh.CharacterSave{}

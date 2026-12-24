@@ -553,9 +553,19 @@ func (s *Server) cross(t *trip, since time.Time) {
 // nothing of anybody is left waiting for a later one. From then on nothing of
 // them is written here.
 func (s *Server) saveCrew(crew []*client) error {
+	// All their identities before structWriteMu: a command that began before
+	// the freeze holds one and waits for the other. Nobody else holds two.
+	rows := make([]*rowCopy, len(crew))
+	for _, c := range crew {
+		c.ident.mu.Lock()
+	}
 	s.structWriteMu.Lock()
 	defer s.structWriteMu.Unlock()
-	for _, c := range crew {
+	for i, c := range crew {
+		rows[i] = c.ident.copyLocked()
+		c.ident.mu.Unlock()
+	}
+	for i, c := range crew {
 		if c.ident.discarded || c.ident.mesh.lost.Load() {
 			return mesh.ErrNotOwner
 		}
@@ -565,7 +575,7 @@ func (s *Server) saveCrew(crew []*client) error {
 			keys = append(keys, h.Key)
 		}
 		s.mu.Unlock()
-		s.mesh.unsaved.add(c.ident.copyRow(), keys, nil)
+		s.mesh.unsaved.add(rows[i], keys, nil)
 	}
 	err := s.meshFlush(nil)
 	for _, c := range crew {

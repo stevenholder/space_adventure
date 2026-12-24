@@ -725,7 +725,8 @@ one tick of the freeze.
 
 Everyone in a seat crosses in one transfer: one reservation for all of them,
 one freeze, one snapshot, one commit, and one first save at the destination, so
-a crash at any moment leaves them all on one side. Each has their own gateway
+a crash at any moment leaves them all on one side. If one of them is saved before
+that, everybody is, in the same write. Each has their own gateway
 stream and gets every phase.
 
 - **Together or not at all.** Refused, with the reason shown to everyone:

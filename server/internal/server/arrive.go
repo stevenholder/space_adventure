@@ -295,6 +295,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		delete(s.mesh.expect, transfer)
 	}
 	var crew []*client
+	var came []*rowCopy
 	now := time.Now()
 	for _, t := range got {
 		w := &snap.Crew[slices.IndexFunc(snap.Crew, func(w traveller) bool { return w.CharacterID == t.ID })]
@@ -334,7 +335,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		c.ident = newIdentity(ctx, s.store, s.reg, t.Token(), t.Row.Name, [3]float64(snap.Pos), t.Row)
 		s.meshAttach(c, c.ident)
 		c.ident.mesh.arrived = true
-		c.ident.start()
+		came = append(came, c.ident.copyRow()) // nobody else has it yet
 		v.Seats[w.Seat] = c.id
 		c.seatVehicle, c.seat = ship.ID, w.Seat
 		c.shipPos, c.shipQuat = ship.Pos, ship.Quat
@@ -355,6 +356,8 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		crew = append(crew, c)
 	}
 	for _, c := range crew {
+		c.ident.mesh.crew = came // before anybody can save one of them
+		c.ident.start()
 		arrive := protocol.EncodeTransfer(protocol.Transfer{ID: transfer, Phase: protocol.PhaseArrive, Place: s.mesh.place.ID,
 			Offset: (*[3]float64)(&snap.Offset), IDs: ids})
 		c.send(msg{replay: append(append([][]byte{arrive}, s.worldFrames(c)...), lookFrames(c.entity)...)})
@@ -379,10 +382,15 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		s.settleIn(c)
 	}
 	// The first save ends the crossing: from here a crash restores this. One
-	// for all, or a crash between two would leave a part of the crew behind.
+	// for all, or a crash between two would leave a part of the crew behind;
+	// meshFlush sees to that if one of them is saved before this.
+	rows := make([]*rowCopy, len(crew))
+	for i, c := range crew {
+		rows[i] = c.ident.copyRow() // before structWriteMu, as a command does
+	}
 	s.structWriteMu.Lock()
-	for _, c := range crew {
-		s.mesh.unsaved.add(c.ident.copyRow(), nil, nil)
+	for _, row := range rows {
+		s.mesh.unsaved.add(row, nil, nil)
 	}
 	s.meshFlush(nil)
 	s.structWriteMu.Unlock()

@@ -2623,7 +2623,9 @@ Decisions (user, 2026-12-19):
 How the shards of Phases 35 and 36 own characters and hand them over:
 [SERVER-MESH.md](SERVER-MESH.md) (built in parts behind `SA_MESH=1`, development only).
 Its first station stands since 2026-12-23: a plain dock over Haven ("The station" there;
-defaults chosen, open to review).
+defaults chosen, open to review). A crew crosses only with the ship's owner aboard, since
+2026-12-24 ("A crew"; default chosen, open to review). A party lasts two minutes without
+one of its players (user, 2026-12-23).
 
 ## Starting worlds (user, 2026-12-19)
 
