@@ -406,7 +406,7 @@ There is no departure command. Flying is the command.
 | `cancel` | the ship turned away | drops what it built |
 | `hold` | the source has frozen the ship | shows nothing. It keeps predicting and sending `input`, keeps the inputs not yet acknowledged, and sends no `fire` or `cmd` |
 | `arrive` | the destination owns it | shifts its world by `offset`, renames the entities in `ids` (everyone and everything that travelled, and mirrored neighbours), drops every other old entity, puts up the built place, shows the place's name, sends `transfer_ready` |
-| `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed` |
+| `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed`, `owner` (the ship's owner is not aboard) |
 
 - `arrive` is followed on the **same socket** by the normal join frames without
   `hello_ack`, `terrain`, `colliders`, `props` and `defs`. In `space` no `terrain`
@@ -629,8 +629,7 @@ The source's side is `server/internal/server/travel.go`, the destination's
 `arrive.go`, the gate `server/internal/gateway/stream.go`. Where places lie is
 `server/data/haven/system.json`; clients get it as `defs.system`.
 
-- **One pilot, alone in their own ship.** With anybody else aboard, or in
-  somebody else's ship, the pilot is refused with `unavailable`.
+- **Everyone aboard, or nobody** (below).
 - A client that did not ask with `?mesh=1` slides along the wall 100 m past the
   border.
 - **Open space** has no ground, people or wildlife, and nobody can stand in it
@@ -701,7 +700,7 @@ bank, missions and people there are not decided. Its look is
 [HAVEN_STATION](visual/HAVEN_STATION.md) (#298); what stops a ship is `solids`,
 fitted to what is drawn.
 
-**Not there yet:** a crew, and the durable party.
+**Not there yet:** the durable party.
 
 ## Ships across the border (M3, fourth part)
 
@@ -726,6 +725,26 @@ while there are none). That host shows them as **ghosts**.
 `TestNeighbours` has a watcher on each side while a third player crosses twice:
 each saw one ship without a missing tick, at most 2 m off its course, which is
 one tick of the freeze.
+
+## A crew (M3, fifth part)
+
+Everyone in a seat crosses in one transfer: one reservation for all of them,
+one freeze, one snapshot, one commit, and one first save at the destination, so
+a crash at any moment leaves them all on one side. Each has their own gateway
+stream and gets every phase.
+
+- **Together or not at all.** Refused, with the reason shown to everyone:
+  `full` when there is not room for all, `downed`, `unavailable` when
+  somebody's game did not ask to travel.
+- **The owner must be aboard**, in any seat, else the reason is `owner`. The
+  ship belongs to whoever has it in their bag, and would otherwise be in one
+  place and its owner in another. Anybody may be at the stick.
+- Who gets in, gets out or goes down before the border cancels the reservation,
+  and it is asked again for the new crew.
+- A passenger whose line just broke goes along, and their next connection is
+  taken to where the ship is.
+
+**Default chosen, open to review:** the rule about the owner.
 
 ## Rollback and kill switch
 

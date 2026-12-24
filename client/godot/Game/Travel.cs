@@ -170,6 +170,7 @@ public partial class Boot
                 {
                     "full" => $"{to?.Name ?? t.Place} is full",
                     "downed" => "Somebody aboard is down",
+                    "owner" => "The ship's owner is not aboard",
                     _ => $"No way through to {to?.Name ?? t.Place}",
                 });
                 break;
