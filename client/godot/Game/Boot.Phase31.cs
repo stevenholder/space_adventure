@@ -341,7 +341,7 @@ namespace SpaceAdventure.Game
 
         private bool InParty(uint id)
         {
-            foreach (var (mid, _) in _partyState.Members) if (mid == id) return true;
+            foreach (var m in _partyState.Members) if (m.id == id) return true;
             return false;
         }
 

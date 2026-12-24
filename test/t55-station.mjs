@@ -10,8 +10,8 @@
  * Needs guests, and SA_START with ship.v1.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { MSG, OP, ACTION, SEAT, frame, len3, quatRotate } from './lib/wire.mjs'
-import { play, until, sleep, sub, add, flyAlong, flyAt, walkTo, shipsOf, boardShip } from './lib/pilot.mjs'
+import { OP, ACTION, len3, quatRotate } from './lib/wire.mjs'
+import { play, until, sleep, sub, add, flyAlong, walkTo, shipsOf, boardShip, land, stepOut } from './lib/pilot.mjs'
 
 const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.station).station
 const at = (x, y, z) => add(station.pos, [x, y, z])
@@ -21,8 +21,6 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`)
 }
 const run = Date.now()
-const GROUNDED = 1
-const still = () => [[0, 0, 0, 0], 0]
 const inv = async (c) => JSON.stringify((await c.cmd(OP.INVENTORY))?.body?.inventory)
 const phases = (c) => c.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join()
 
@@ -40,24 +38,11 @@ async function launch (name) {
 /** To the station's pad i, down, and out of the seat. */
 async function dock (c, name, i) {
   await until(() => c.phases.some((p) => p.phase === 'arrive'), 60000)
-  const x = station.pads[i][0]
-  const to = async (goal, near, most, ms) => {
-    c.steer = flyAt(c, () => { const d = sub(goal, c.ship().pos), l = len3(d), v = Math.min(most, 1 + Math.sqrt(4 * l)); return d.map((k) => k / l * v) }, [0, 0, -1])
-    return until(() => c.ship() && len3(sub(goal, c.ship().pos)) < near, ms)
-  }
-  await to(at(x * 4, 40, 700), 40, 78, 90000)
-  await to(at(x, 6, 110), 6, 30, 60000)
-  await to(at(x, 5, 34), 3, 7, 60000)
-  c.steer = still // engine off: it sails through the field and sets itself down
-  const down = await until(() => c.ship().flags & GROUNDED && len3(c.ship().vel) < 0.05, 15000)
+  const down = await land(c, station, i)
   check(`${name} lands on the deck, upright`, down && Math.abs(c.ship().pos[1] - station.pos[1]) < 0.05 && quatRotate(c.ship().quat, [0, 1, 0])[1] > 0.99,
     sub(c.ship().pos, station.pos).map((v) => v.toFixed(2)).join())
   c.dockedShip = c.me().parentId
-  const n = c.seats.length
-  c.mode = 0
-  c.ws.send(frame(MSG.DISEMBARK, Buffer.alloc(0)))
-  await until(() => c.seats.length > n)
-  check(`${name} steps out`, c.seats[n]?.result === SEAT.GRANTED && await until(() => c.me().parentId === 0, 2000))
+  check(`${name} steps out`, await stepOut(c))
 }
 
 const a = await launch('ada')

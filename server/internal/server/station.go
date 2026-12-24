@@ -95,7 +95,7 @@ next:
 				continue next // not on somebody's head
 			}
 		}
-		e := s.addShip(owner, name, at, sim.Vec{}, [4]float64{0, 0, 0, 1}, s.reg.Entities["ship"].MaxHealth)
+		e := s.addShip(0, owner, name, at, sim.Vec{}, [4]float64{0, 0, 0, 1}, s.reg.Entities["ship"].MaxHealth)
 		v := e.Data.(*sim.ShipState)
 		v.Grounded, v.Space, e.Flags = true, false, protocol.FlagGrounded
 		s.syncWorldEnts()

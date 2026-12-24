@@ -255,6 +255,9 @@ func (s *Server) readSnapshot(version int, raw []byte) (*shipSnapshot, error) {
 			}
 		}
 	}
+	if snap.Owner != "" && !slices.ContainsFunc(snap.Crew, func(w traveller) bool { return w.CharacterID == snap.Owner }) {
+		return nil, errors.New("its owner is not aboard")
+	}
 	return &snap, nil
 }
 
@@ -267,27 +270,33 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		s.mu.Unlock()
 		return
 	}
-	pilot := slices.IndexFunc(snap.Crew, func(w traveller) bool { return w.Seat == 1 })
-	owner, name := got[0].Token(), got[0].Row.Name
-	if pilot >= 0 {
-		for _, t := range got {
-			if t.ID == snap.Crew[pilot].CharacterID {
-				owner, name = t.Token(), t.Row.Name
-			}
+	owner, name := got[0].Token(), got[0].Row.Name // unless its owner was deleted on the way
+	for _, t := range got {
+		if t.ID == snap.Owner {
+			owner, name = t.Token(), t.Row.Name
 		}
 	}
-	ship := s.addShip(owner, name, snap.Pos, snap.Vel, snap.Quat, snap.Health)
+	known, knownCrew := s.takeGhost(snap.Host, snap.OldID)
+	ship := s.addShip(known, owner, name, snap.Pos, snap.Vel, snap.Quat, snap.Health)
 	v := ship.Data.(*sim.ShipState)
 	v.Omega = snap.Omega
 	s.syncWorldEnts()
 
-	ids := map[uint32]uint32{snap.OldID: ship.ID}
+	ids := s.ghostNames(snap.Host, true)
+	for there, here := range snap.Names {
+		if s.isHere(here) {
+			ids[there] = here
+		}
+	}
+	ids[snap.OldID] = ship.ID
+	s.mesh.twins[ship.ID] = twin{snap.Host, snap.OldID}
 	waiting := map[string]*client{}
 	if x := s.mesh.expect[transfer]; x != nil {
 		waiting = x.waiting
 		delete(s.mesh.expect, transfer)
 	}
 	var crew []*client
+	var came []*rowCopy
 	now := time.Now()
 	for _, t := range got {
 		w := &snap.Crew[slices.IndexFunc(snap.Crew, func(w traveller) bool { return w.CharacterID == t.ID })]
@@ -295,9 +304,12 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		if c == nil || ended(c) {
 			c = &client{srv: s, done: make(chan struct{}), session: ctx}
 		}
-		s.nextID++
-		c.id = s.nextID
+		if c.id = knownCrew[w.OldID]; c.id == 0 {
+			s.nextID++
+			c.id = s.nextID
+		}
 		ids[w.OldID] = c.id
+		s.mesh.twins[c.id] = twin{snap.Host, w.OldID}
 		c.taken, c.seatToken, c.arrivedAt = t, t.Token(), now
 		for _, st := range t.Storage {
 			if _, err := s.loadRowLocked(st); err != nil {
@@ -324,7 +336,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		c.ident = newIdentity(ctx, s.store, s.reg, t.Token(), t.Row.Name, [3]float64(snap.Pos), t.Row)
 		s.meshAttach(c, c.ident)
 		c.ident.mesh.arrived = true
-		c.ident.start()
+		came = append(came, c.ident.copyRow()) // nobody else has it yet
 		v.Seats[w.Seat] = c.id
 		c.seatVehicle, c.seat = ship.ID, w.Seat
 		c.shipPos, c.shipQuat = ship.Pos, ship.Quat
@@ -345,6 +357,8 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		crew = append(crew, c)
 	}
 	for _, c := range crew {
+		c.ident.mesh.crew = came // before anybody can save one of them
+		c.ident.start()
 		arrive := protocol.EncodeTransfer(protocol.Transfer{ID: transfer, Phase: protocol.PhaseArrive, Place: s.mesh.place.ID,
 			Offset: (*[3]float64)(&snap.Offset), IDs: ids})
 		c.send(msg{replay: append(append([][]byte{arrive}, s.worldFrames(c)...), lookFrames(c.entity)...)})
@@ -367,16 +381,25 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 
 	for _, c := range crew {
 		s.settleIn(c)
-		// The first save ends the crossing: from here a crash restores this.
-		s.structWriteMu.Lock()
-		s.meshWrite(c.ident.copyRow(), nil, nil)
-		s.structWriteMu.Unlock()
 	}
+	// The first save ends the crossing: from here a crash restores this. One
+	// for all, or a crash between two would leave a part of the crew behind;
+	// meshFlush sees to that if one of them is saved before this.
+	rows := make([]*rowCopy, len(crew))
+	for i, c := range crew {
+		rows[i] = c.ident.copyRow() // before structWriteMu, as a command does
+	}
+	s.structWriteMu.Lock()
+	for _, row := range rows {
+		s.mesh.unsaved.add(row, nil, nil)
+	}
+	s.meshFlush(nil)
+	s.structWriteMu.Unlock()
 }
 
-// addShip puts owner's ship into the world, in flight. Under s.mu; call
-// syncWorldEnts after it.
-func (s *Server) addShip(owner, name string, pos, vel sim.Vec, quat [4]float64, health int) *sim.Ent {
+// addShip puts owner's ship into the world, in flight, under a new id if id is
+// 0. Under s.mu; call syncWorldEnts after it.
+func (s *Server) addShip(id uint32, owner, name string, pos, vel sim.Vec, quat [4]float64, health int) *sim.Ent {
 	if s.ownerNames == nil {
 		s.ownerNames = map[string]string{}
 	}
@@ -384,7 +407,10 @@ func (s *Server) addShip(owner, name string, pos, vel sim.Vec, quat [4]float64, 
 	v := sim.NewShipState(owner)
 	v.OwnerName, v.Grounded = name, false
 	v.Space = pos.Len() >= s.terrain.Datum()-terrain.PlanetRadius+sim.SpaceRadius
-	e := &sim.Ent{ID: s.nextWorldID(), Kind: sim.EntityKind(protocol.EntityTypeShip), Pos: [3]float64(pos), Vel: [3]float64(vel),
+	if id == 0 {
+		id = s.nextWorldID()
+	}
+	e := &sim.Ent{ID: id, Kind: sim.EntityKind(protocol.EntityTypeShip), Pos: [3]float64(pos), Vel: [3]float64(vel),
 		Quat: quat, Health: health, Def: "ship", Data: v}
 	if v.Space {
 		e.Flags = protocol.FlagSpace
@@ -404,7 +430,7 @@ func (s *Server) boardInSpace(c *client) {
 		if safe := s.savedHere(c); safe != nil && !safe.Foot {
 			pos, quat = sim.Vec(safe.Pos), safe.Quat
 		}
-		ship = s.addShip(owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Entities["ship"].MaxHealth)
+		ship = s.addShip(0, owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Entities["ship"].MaxHealth)
 	}
 	s.syncWorldEnts()
 	ship.Data.(*sim.ShipState).Seats[1] = c.id

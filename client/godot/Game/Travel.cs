@@ -170,6 +170,7 @@ public partial class Boot
                 {
                     "full" => $"{to?.Name ?? t.Place} is full",
                     "downed" => "Somebody aboard is down",
+                    "owner" => "The ship's owner is not aboard",
                     _ => $"No way through to {to?.Name ?? t.Place}",
                 });
                 break;
@@ -192,7 +193,7 @@ public partial class Boot
         _seatVehicle = t.Ids.TryGetValue(_seatVehicle, out uint ship) ? ship : 0;
         _timeline.Clear(); // the other host counts its own ticks
         _downedIds.Clear();
-        _partyState.OnUpdate("{}"); // ponytail: a party ends at the border until it is durable
+        _partyState.Arrive(t.Ids);
         CloseAllPanels();
         SetPlace(to);
         _ahead = null;
@@ -215,7 +216,7 @@ public partial class Boot
         {
             if (!_stationWork.MoveNext()) _stationWork = null;
         }
-        else         if (_aheadWork != null)
+        else if (_aheadWork != null)
         {
             if (!_aheadWork.MoveNext()) _aheadWork = null;
         }
@@ -273,6 +274,8 @@ public partial class Boot
     // -rigTravel <seconds>: walk to our own ship, fly out into space, on for
     // that long, and back to the planet; quit 0 when both borders were crossed.
     // -rigStation: from space to the station instead, land, walk, and quit there.
+    // -rigPassenger <name>: into seat 2 of that player's ship, in their party, out
+    // and back as they fly; quit 0 at Haven.
     // -rigTravelShots <dir>: a picture on the way at each stage.
 
     private Vec3? _rigCourse; // where the nose goes; null = the player flies
@@ -299,6 +302,7 @@ public partial class Boot
 
     private async System.Threading.Tasks.Task RigTravel(double outside)
     {
+        if (Arg("-rigPassenger") is string with) { await RigRide(with); return; }
         double jump = 0, worst = 0;
         ulong before = 0;
         Vec3 last = default;
@@ -388,6 +392,59 @@ public partial class Boot
         GD.Print($"travel: back: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, at {_ship.State.Pos.Length:F0} m, {_views.Count} views, terrain {(_standIn ? "missing" : "there")}");
         GD.Print("travel: PASS");
         GetTree().Quit(0);
+    }
+
+    private async System.Threading.Tasks.Task RigRide(string pilot)
+    {
+        _rigAutoParty = true;
+        double jump = 0, worst = 0;
+        bool party = true;
+        ulong before = 0;
+        Vector3 last = default;
+        bool seen = false;
+        async System.Threading.Tasks.Task<bool> Until(Func<bool> done, double seconds)
+        {
+            for (double end = Clock.Now + seconds; Clock.Now < end;)
+            {
+                if (done()) return true;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                ulong clock = Time.GetTicksUsec();
+                double took = (clock - before) / 1e6;
+                before = clock;
+                if (_seat == 0 || !_views.TryGet(_seatVehicle, out EntityView ship) || ship.Root == null) { seen = false; continue; }
+                Vector3 at = ship.Root.GlobalPosition;
+                double off = (at - last).Length() - FlightRules.VmaxBoost * took;
+                if (seen && off > jump && at.Length() > 200)
+                {
+                    jump = off;
+                    if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length():F0} to {at.Length():F0} m from the centre, frame {took * 1000:F0} ms");
+                }
+                if (seen) worst = Math.Max(worst, took);
+                party &= _partyState.InParty;
+                last = at;
+                seen = true;
+            }
+            return done();
+        }
+        void End(string fail)
+        {
+            GD.Print(fail == null ? "travel: PASS rode" : $"travel: FAIL {fail}");
+            GetTree().Quit(fail == null ? 0 : 1);
+        }
+        EntityView theirs = null;
+        if (!await Until(() => _worldBuilt && _gotSnapshot && _partyState.InParty, 60)) { End("no party"); return; }
+        if (!await Until(() => (theirs = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.Owner == pilot && v.Root != null)) != null, 10)) { End("no ship"); return; }
+        await ApproachTo(theirs.Root.GlobalPosition, 5f);
+        _net.Send(Encode.Board(theirs.Id, 2));
+        if (!await Until(() => _seat == 2, 5)) { End("no seat"); return; }
+        GD.Print("travel: aboard");
+        if (!await Until(() => _here?.Space == true, 90)) { End("not in space"); return; }
+        await Until(() => false, 2);
+        GD.Print($"travel: party {string.Join(", ", _partyState.Members.Select(m => $"{m.name} {PartyState.Where(m, _character.Defs.Places)}".Trim()))}");
+        if (!await Until(() => _here?.Space == false, 90)) { End("not back"); return; }
+        await Until(() => false, 1);
+        GD.Print($"travel: ride: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, seat {_seat}, party {(party ? "kept" : "lost")}");
+        End(_seat == 2 && party ? null : "lost the seat or the party");
     }
 
     private bool OnDeck => _terrain.At(_predictor.State.Pos).Deck != null;

@@ -9169,6 +9169,126 @@
       "pbr": true
     },
     {
+      "id": "struct.orbital.hull",
+      "file": "structs/orbital_hull.glb",
+      "tris": 2384,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Double comb, lantern, heat exchanger and illuminated approach cheeks. Always visible.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.leaf",
+      "file": "structs/orbital_leaf.glb",
+      "tris": 1848,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Two strings of six photovoltaic blankets with hinge covers.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.skin",
+      "file": "structs/orbital_skin.glb",
+      "tris": 12160,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Heat shutters, spine, promenade glazing, armour scales and feed lines.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.lanes",
+      "file": "structs/orbital_lanes.glb",
+      "tris": 6204,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Flush deck plates, taxi lead-ins, transverse footway and arrivals arrows.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.pad",
+      "file": "structs/orbital_pad.glb",
+      "tris": 1680,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Segmented landing target with hold-downs and heading marks.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.rib",
+      "file": "structs/orbital_rib.glb",
+      "tris": 2232,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Recessed transverse beams with paired work lamps and longitudinal conduit.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.bay",
+      "file": "structs/orbital_bay.glb",
+      "tris": 648,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Eight metre infill wall, clerestory, ventilation and service stripe.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.reel",
+      "file": "structs/orbital_reel.glb",
+      "tris": 2664,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Wall power cabinet with wound umbilical and cell indicator.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.arrival",
+      "file": "structs/orbital_arrival.glb",
+      "tris": 1944,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Sealed split door, glowing pressure ring and high arrivals fascia.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.coast",
+      "file": "structs/orbital_coast.glb",
+      "tris": 3180,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Modular painted coast panorama on the blank rear wall bays.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.shutter",
+      "file": "structs/orbital_shutter.glb",
+      "tris": 384,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Louvred air returns above the shore power cabinets.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.orbital.plant",
+      "file": "structs/orbital_plant.glb",
+      "tris": 6096,
+      "license": "CC0",
+      "source": "tools/bpy/orbital.py",
+      "description": "Louvred bridge, antenna base, coolant loops and armoured intake vanes.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
       "id": "struct.breakwater.arch",
       "file": "structs/breakwater_arch.glb",
       "tris": 1120,

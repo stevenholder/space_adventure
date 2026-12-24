@@ -69,7 +69,8 @@ check('held for less than half a second', r && r.held_ms < 500)
 check('still in the ship, in space', a.ship() && len3(a.ship().pos) > 2750, a.ship() && `${len3(a.ship().pos).toFixed(0)} m`)
 check('nobody else is there', a.spawns.size === 2, `${a.spawns.size} entities told`)
 check('the same bag', (await invOf(a)) === before && before)
-check('the ship is gone from Haven', await until(() => !watcher.spawns.has(ship), 2000))
+const beyond = () => len3(watcher.ents.get(ship)?.pos ?? [0, 0, 0])
+check('Haven still sees it, on the other side', watcher.spawns.has(ship) && await until(() => beyond() > 2860, 3000), `${beyond().toFixed(0)} m`)
 
 // ---- the line breaks in space --------------------------------------------
 const last = a.path.at(-1), first = { phases: a.phases, acks: a.acks }
@@ -93,7 +94,8 @@ check('its ground came ahead', a.place.join() === 'terrain,colliders,props', a.p
 r = crossed(0)
 check('one flight back', r && r.largest_step_m < 20 && r.held_ms < 500, JSON.stringify(r))
 check('the same bag again', (await invOf(a)) === before)
-check('the watcher sees the ship again', await until(() => [...watcher.spawns.values()].some((s) => s.data.endsWith('pilot') && s.entityType === TYPE_SHIP), 2000))
+const seen = [...watcher.spawns.values()].filter((s) => s.data.endsWith('pilot') && s.entityType === TYPE_SHIP).map((s) => s.entityId)
+check('to the watcher it was one ship all along', seen.join() === `${ship}` && beyond() < 2850, `${seen.join()} at ${beyond().toFixed(0)} m, was ${ship}`)
 check('one connection each time', a.hellos === 1 && a.closed === null && watcher.closed === null)
 
 writeFileSync(new URL('./out/t53-crossing.json', import.meta.url), JSON.stringify({ ...evidence, overall: fails ? 'FAIL' : 'PASS' }, null, 1) + '\n')

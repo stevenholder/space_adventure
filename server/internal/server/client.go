@@ -129,6 +129,7 @@ type client struct {
 	// pendingInvite is the entity id of the latest inviter (newest wins),
 	// 0 when none.
 	party         *party
+	partyTold     []byte // the last roster sent, on a mesh host
 	pendingInvite uint32
 	// scoutTargets mirrors this player's active scout missions (mission id
 	// → zone origin dir) for the once-a-second sweep. Guarded by srv.mu;

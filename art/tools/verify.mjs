@@ -60,6 +60,7 @@ const BUDGETS = [
   [/^weapon\./, 3000],
   [/^att\./, 300],      // weapon attachments (Phase 32, tools/gen_weapon.py)
   [/^tool\./, 1000],
+  [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces

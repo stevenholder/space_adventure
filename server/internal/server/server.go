@@ -782,6 +782,10 @@ func (s *Server) tick() {
 			}
 		}
 	}
+	for _, g := range s.ghosts() { // the pilot's own game stops at it too
+		s.dynColliders = append(s.dynColliders, sim.ShipCollider(g.pos, sim.Quat(g.ship.Quat)))
+		s.dynOwners = append(s.dynOwners, g.id)
+	}
 	for _, c := range s.clients {
 		if !c.frozen.Load() {
 			c.popInput()
@@ -906,6 +910,7 @@ func (s *Server) tick() {
 	}
 
 	s.stepTravel()
+	s.stepNeighbours(tick)
 
 	// Seated bodies compose from the POST-step vehicle transform, so the
 	// snapshot's seat position and the vehicle it rides never disagree by a
@@ -1003,7 +1008,7 @@ func (s *Server) encodeSnapshot(tick uint32) []byte {
 	// tick: without them a client can see neither the shopkeeper it is meant
 	// to buy from nor the targets it is meant to shoot, which is the whole of
 	// Phase 2's playable loop.
-	n := len(s.list) + len(s.worldEnts)
+	n := len(s.list) + len(s.worldEnts) + s.ghostRows()
 	size := 2 + 8 + n*protocol.EntitySize // type | tick,ack,count | rows
 	if cap(s.snapBuf) < size {
 		s.snapBuf = make([]byte, 0, size)
@@ -1044,7 +1049,7 @@ func (s *Server) encodeSnapshot(tick uint32) []byte {
 			PitchQ: e.PitchQ,
 		})
 	}
-	return b
+	return s.appendGhosts(b)
 }
 
 // collidersFor is the static colliders plus every moving body but id's own,
@@ -1383,6 +1388,7 @@ func (s *Server) settleIn(c *client) {
 	// "Ownership": spawn on join; Phase 24 every vehicle item). After
 	// publishing, so the spawn broadcast lands on a registered client.
 	s.syncOwnedVehicles(c)
+	s.refreshParties() // back in the one it was in
 }
 
 // spawnFrame is a player's body as everyone learns of it.
@@ -1433,7 +1439,7 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 			frames = append(append(frames, spawnFrame(oc.entity)), lookFrames(oc.entity)...)
 		}
 	}
-	return append(frames, spawnFrame(c.entity))
+	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
 }
 
 // offerBounty replays a live unclaimed bounty's offer to c: the broadcast
@@ -1530,8 +1536,14 @@ func (s *Server) Retag(token, name, hair, skin, suit string) {
 
 // leave removes c's entity from the world and tells the remaining clients.
 func (s *Server) leave(c *client) {
-	c.awaitCrossing()
-	s.mu.Lock()
+	for {
+		c.awaitCrossing()
+		s.mu.Lock()
+		if !c.frozen.Load() || s.mesh.dead.Load() {
+			break
+		}
+		s.mu.Unlock() // the ship it sits in reached a border just now
+	}
 	if c.entity == nil || c.moved {
 		s.mu.Unlock()
 		return

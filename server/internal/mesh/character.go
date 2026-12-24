@@ -352,6 +352,8 @@ func (t *tx) saveRow(h *Host, c *CharacterSave) error {
 			pos_x = $15, pos_y = $16, pos_z = $17, updated_ms = $18`
 		args = append(args, c.Row.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
 			c.Row.Pos[0], c.Row.Pos[1], c.Row.Pos[2], time.Now().UnixMilli())
+	} else if c.Release { // since when nobody plays it (SweepParties)
+		set, args = `, updated_ms = $10`, append(args, time.Now().UnixMilli())
 	}
 	n, err := t.exec(`UPDATE player SET save_rev = $1, safe_place = COALESCE($2, safe_place),
 			arrival_id = CASE WHEN $3 OR $4 THEN NULL ELSE arrival_id END, owner_host = CASE WHEN $4 THEN NULL ELSE owner_host END`+set+`
@@ -419,4 +421,42 @@ func (t *tx) put(p Place, st *store.Structure, only string) error {
 			stacks = excluded.stacks, machine = excluded.machine, planet = excluded.planet, instance = excluded.instance
 		WHERE `+only,
 		st.ID, st.Owner, st.OwnerName, st.Item, st.Pos[0], st.Pos[1], st.Pos[2], st.Yaw, st.PlacedMs, string(stacks), st.Machine, p.ID, p.Instance)
+}
+
+// EditCharacter is the site's edit of a character nobody plays. ErrHeld: a
+// live host has it, and has to end the session first. Otherwise what the
+// player drops before that host notices would exist twice (#284).
+func (d *DB) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
+	return d.tx(ctx, "editing a character", func(t *tx) error {
+		const owner = `SELECT COALESCE(owner_host, '') FROM player WHERE token = $1`
+		read := func(q string) (host string, err error) {
+			if err = t.row(q, token).Scan(&host); errors.Is(err, sql.ErrNoRows) {
+				err = ErrNoCharacter
+			}
+			return host, err
+		}
+		// The host before the character, as everywhere: a renewal under way is
+		// waited for, and none comes in between.
+		host, err := read(owner)
+		if err != nil {
+			return err
+		}
+		if err := t.lockHosts("", host); err != nil {
+			return err
+		}
+		// This lock holds off a login until the edit is in.
+		now, err := read(owner + ` FOR UPDATE`)
+		if err != nil {
+			return err
+		}
+		if now != "" && now != host {
+			return ErrHeld // taken this moment
+		}
+		if now != "" {
+			if err := t.dead(now); err != nil {
+				return err
+			}
+		}
+		return store.EditCharacterIn(ctx, t.Tx, token, name, hair, skin, suit)
+	})
 }

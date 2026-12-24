@@ -231,7 +231,19 @@ func (s *Store) SetPlayerAccount(ctx context.Context, token, accountID string) e
 // save the character, wherever it plays (docs/SERVER-MESH.md); a server
 // without the mesh ignores it and is told by Retag. ErrNameTaken when the name index refuses.
 func (s *Store) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
-	if _, err := s.DB.ExecContext(ctx,
+	return editCharacter(ctx, s.DB, token, name, hair, skin, suit)
+}
+
+// EditCharacterIn is EditCharacter in a transaction of the caller's: a mesh
+// host first makes sure there that nobody plays the character.
+func EditCharacterIn(ctx context.Context, tx *sql.Tx, token, name, hair, skin, suit string) error {
+	return editCharacter(ctx, tx, token, name, hair, skin, suit)
+}
+
+func editCharacter(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, token, name, hair, skin, suit string) error {
+	if _, err := db.ExecContext(ctx,
 		`UPDATE player SET name = $1, hair = $2, skin = $3, suit = $4, updated_ms = $5,
 		   owner_epoch = owner_epoch + 1, owner_host = NULL, arrival_id = NULL WHERE token = $6`,
 		name, hair, skin, suit, time.Now().UnixMilli(), token); err != nil {

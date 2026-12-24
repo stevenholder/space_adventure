@@ -31,6 +31,7 @@ import (
 	"unicode/utf8"
 
 	"space-adventure/server/data"
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/store"
 )
@@ -90,10 +91,10 @@ type Handler struct {
 	// and looks so its saves do not write the old ones back (server.Retag).
 	// Nil: no game server in-process.
 	Retag func(token, name, hair, skin, suit string)
-	// EndSession, on a mesh host instead of Retag, saves and disconnects a
-	// live session before its character is edited: the edit ends the host's
-	// ownership, and with it every later save (server.EndSession).
-	EndSession func(token string)
+	// Edit, on a mesh host, writes an edit instead of the store and Retag: a
+	// live session is saved and ended first, on whichever host it is
+	// (server.EditCharacter). mesh.ErrHeld: it could not be.
+	Edit func(ctx context.Context, token, name, hair, skin, suit string) error
 
 	mu   sync.Mutex
 	rate map[string]*loginBucket
@@ -709,10 +710,15 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 			return
 		}
 	}
-	if h.EndSession != nil {
-		h.EndSession(row.Token)
+	edit := h.Store.EditCharacter
+	if h.Edit != nil {
+		edit = h.Edit
 	}
-	if err := h.Store.EditCharacter(ctx, row.Token, name, hair, skin, suit); err != nil {
+	if err := edit(ctx, row.Token, name, hair, skin, suit); err != nil {
+		if errors.Is(err, mesh.ErrHeld) {
+			http.Error(w, "character is in the game", http.StatusConflict)
+			return
+		}
 		if errors.Is(err, store.ErrNameTaken) { // the index caught a racing edit
 			http.Error(w, "name taken", http.StatusConflict)
 			return

@@ -26,6 +26,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -75,6 +77,15 @@ type meshState struct {
 	trips    map[uint32]*trip     // on their way out, by ship
 	expect   map[string]*expected // on their way in, by transfer
 	crossing sync.WaitGroup       // decisions under way
+	// Ships across a border (neighbours.go). Under s.mu; feeds is never changed.
+	feeds  map[*defs.Place]chan *neighbourFrame
+	told   map[*defs.Place]bool  // whether the last frame there had any
+	heard  map[string]*neighbour // by host
+	ghosts map[uint32]*ghost     // by the id here
+	twins  map[uint32]twin       // of what crossed to here, by the id here
+	// Parties (partymesh.go).
+	partyMu   sync.Mutex // one reading of them at a time; before s.mu
+	partyStay time.Duration
 
 	// unsaved is what the database has not confirmed yet. Under structWriteMu.
 	unsaved meshBatch
@@ -117,6 +128,9 @@ type meshSession struct {
 	away atomic.Bool // handed to another host, or about to be: not written here
 	// arrived is set from a crossing until the first save. Under structWriteMu.
 	arrived bool
+	// crew is a copy of everybody's row who arrived in the same ship, as they
+	// came. Made before anybody could change one.
+	crew []*rowCopy
 
 	// Grants already on the sheet, and so never paid again; every save
 	// collects them. Under identity.mu.
@@ -164,7 +178,9 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	run, stop := context.WithCancel(context.Background())
 	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{}, left: map[string]time.Time{}, stay: vehicleStay,
 		here: s.reg.PlaceByID(o.Place), capacity: o.Capacity, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
-		fatal: make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
+		feeds: map[*defs.Place]chan *neighbourFrame{}, told: map[*defs.Place]bool{}, heard: map[string]*neighbour{}, ghosts: map[uint32]*ghost{}, twins: map[uint32]twin{},
+		partyStay: partyStay,
+		fatal:     make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
 	m.wg.Go(func() { m.renew(run) })
 	for waited := false; ; {
 		if err = host.TakePlace(ctx, m.place); err == nil {
@@ -187,6 +203,8 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	}
 	s.mesh = m
 	m.wg.Go(func() { s.meshUpkeep(run) })
+	s.startNeighbours(run, m)
+	m.wg.Go(func() { s.partyUpkeep(run) })
 	log.Printf("mesh: host %s has %s", host.UID, o.Place)
 	return nil
 }
@@ -604,18 +622,52 @@ func (s *Server) meshForget(token string, id *identity) {
 	}
 }
 
-// EndSession disconnects token's player after a full save, and returns when it
-// is done: before the site edits the character.
-func (s *Server) EndSession(token string) {
+// EditCharacter is the site's edit on a mesh host: whichever host has the
+// character ends its session first, after a full save. ErrHeld: it could not,
+// or the player was back at once each time.
+func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
+	var err error
+	for range 3 {
+		var at mesh.Route
+		if at, err = s.mesh.db.Owner(ctx, token); err != nil {
+			return err
+		}
+		call := &mesh.Call{Characters: []string{at.CharacterID}}
+		var ended error
+		switch at.HostUID {
+		case "":
+		case s.mesh.host.UID:
+			_, ended = s.endSessions(ctx, call)
+		default:
+			one, cancel := context.WithTimeout(ctx, storeTimeout)
+			_, ended = s.callHost(one, &mesh.Transfer{ToHost: at.HostUID, ToAddr: at.Addr}, mesh.EndPath, func(c *mesh.Call) { c.Characters = call.Characters })
+			cancel()
+		}
+		if ended != nil {
+			log.Printf("mesh: ending a session before an edit: %v", ended)
+		}
+		if err = s.mesh.db.EditCharacter(ctx, token, name, hair, skin, suit); !errors.Is(err, mesh.ErrHeld) {
+			return err
+		}
+	}
+	return err
+}
+
+// endSessions disconnects the characters of call after a full save, and
+// returns when that is done (mesh.EndPath).
+func (s *Server) endSessions(_ context.Context, call *mesh.Call) (string, error) {
+	var end []*client
 	s.mu.Lock()
-	c := s.seats[token]
-	if c != nil && (c.entity == nil || token == "") {
-		c = nil
+	for _, c := range s.seats {
+		if c.ident != nil && c.ident.mesh != nil && slices.Contains(call.Characters, c.ident.mesh.char.ID) {
+			end = append(end, c)
+		}
 	}
 	s.mu.Unlock()
-	if c != nil {
+	for _, c := range end {
 		c.refuse()
 	}
+	return "", nil
 }
 
 // awaitLive holds a command while the host may not act (SERVER-MESH F14);
@@ -665,6 +717,18 @@ func (s *Server) meshFlush(leaving *identity) error {
 	b := &m.unsaved
 	if m.dead.Load() {
 		return mesh.ErrLeaseLost
+	}
+	// Until a crew's first save is in, a save of one is a save of all: a crash
+	// after it would leave the others on the far side of the border.
+	for _, id := range slices.Collect(maps.Keys(b.rows)) {
+		if !id.mesh.arrived {
+			continue
+		}
+		for _, mate := range id.mesh.crew {
+			if mate.id.mesh.arrived {
+				b.add(mate, nil, nil) // unless a newer one waits already
+			}
+		}
 	}
 	save := mesh.Save{Place: m.place, Grants: b.grants}
 	chars := map[*identity]*mesh.CharacterSave{}

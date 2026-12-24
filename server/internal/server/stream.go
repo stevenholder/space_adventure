@@ -67,6 +67,8 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 	mux.HandleFunc("POST "+mesh.ReservePath, s.callHandler(secret, s.expect))
 	mux.HandleFunc("POST "+mesh.CancelPath, s.callHandler(secret, s.unexpect))
 	mux.HandleFunc("POST "+mesh.PreparePath, s.callHandler(secret, s.prepare))
+	mux.HandleFunc("POST "+mesh.NeighboursPath, s.callHandler(secret, s.hear))
+	mux.HandleFunc("POST "+mesh.EndPath, s.callHandler(secret, s.endSessions))
 	mux.HandleFunc("POST "+mesh.GuestPath, func(w http.ResponseWriter, r *http.Request) {
 		var g mesh.Guest
 		body, err := io.ReadAll(io.LimitReader(r.Body, 4096))
@@ -195,9 +197,8 @@ func (s *Server) takeOverLocked(c *client, l *link) {
 		close(c.hand)
 	}
 	c.send(msg{replay: append(s.joinFrames(c), lookFrames(c.entity)...)})
-	if c.party != nil {
-		c.send(msg{data: partyUpdateFrame(c.party.members)})
-	}
+	c.partyTold = nil
+	s.tellParty(c)
 }
 
 // forgetConnection drops what belonged to the last connection: its inputs and

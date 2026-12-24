@@ -206,10 +206,13 @@ type flyer struct {
 	arrived  []int     // len(path) at each arrival
 	stray    int       // rows of a world it has left
 	err      error
+	party    string      // the last roster: name@id, name>place or name-, in order
 	quiet    atomic.Bool // sends nothing
 }
 
-func fly(t *testing.T, url, query string) *flyer {
+func fly(t *testing.T, url, query string) *flyer { return flyAs(t, url, query, pilotToken, "Kade") }
+
+func flyAs(t *testing.T, url, query, token, name string) *flyer {
 	t.Helper()
 	conn, _, err := websocket.DefaultDialer.Dial(url+query, nil)
 	if err != nil {
@@ -218,7 +221,7 @@ func fly(t *testing.T, url, query string) *flyer {
 	conn.SetReadLimit(protocol.MaxServerMessageSize)
 	f := &flyer{t: t, conn: conn, stop: make(chan struct{})}
 	t.Cleanup(func() { conn.Close() })
-	f.send(protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Token: pilotToken, Name: "Kade"}))
+	f.send(protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Token: token, Name: name}))
 	go f.read()
 	eventually(t, "the join", func() bool { f.mu.Lock(); defer f.mu.Unlock(); return len(f.acks) > 0 })
 	go func() {
@@ -272,6 +275,10 @@ func (f *flyer) read() {
 				f.id, f.ship = tr.IDs[f.id], tr.IDs[f.ship]
 				f.arrived = append(f.arrived, len(f.path))
 				ready = tr.ID
+			}
+		case protocol.MsgEvent:
+			if ev, _ := protocol.DecodeEvent(b[2:]); ev.EventID == protocol.EventPartyUpdate {
+				f.party = rosterText(ev.Data)
 			}
 		case protocol.MsgSnapshot:
 			sn, err := protocol.DecodeSnapshot(b[2:])
@@ -330,11 +337,13 @@ func (f *flyer) await(phase string, n int) {
 	}
 }
 
-func (s *sector) pilot() *client {
+func (s *sector) pilot() *client { return s.player(pilotToken) }
+
+func (s *sector) player(token string) *client {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, c := range s.clients {
-		if c.ident.token == pilotToken {
+		if c.ident.token == token {
 			return c
 		}
 	}
@@ -344,7 +353,12 @@ func (s *sector) pilot() *client {
 // launch puts the pilot into their ship at pos, nose and speed along dir.
 func (r *travelRig) launch(s *sector, pos, dir sim.Vec, speed float64) {
 	r.t.Helper()
-	c := s.pilot()
+	r.launchAs(pilotToken, s, pos, dir, speed)
+}
+
+func (r *travelRig) launchAs(token string, s *sector, pos, dir sim.Vec, speed float64) {
+	r.t.Helper()
+	c := s.player(token)
 	if c == nil {
 		r.t.Fatal("no pilot to launch")
 	}
@@ -352,7 +366,7 @@ func (r *travelRig) launch(s *sector, pos, dir sim.Vec, speed float64) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		for _, e := range s.worldEnts {
-			if v, ok := e.Data.(*sim.ShipState); ok && v.Owner == pilotToken {
+			if v, ok := e.Data.(*sim.ShipState); ok && v.Owner == token {
 				s.freeSeat(c)
 				v.Seats[1] = c.id
 				c.seat, c.seatVehicle = 1, e.ID
@@ -471,6 +485,191 @@ func TestTravelThereAndBack(t *testing.T) {
 			t.Logf("held for %v", f.at[i+1].Sub(f.at[i]))
 		}
 	}
+}
+
+// aboard puts token's character into seat of the pilot's ship.
+func (r *travelRig) aboard(s *sector, token string, seat uint16) {
+	r.t.Helper()
+	pilot, c := s.pilot(), s.player(token)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, bank := s.vehicleByID(pilot.seatVehicle)
+	if bank == nil || c == nil || bank.Seats[seat] != 0 {
+		r.t.Fatalf("no seat %d for %s", seat, token)
+	}
+	s.freeSeat(c)
+	bank.Seats[seat] = c.id
+	c.seat, c.seatVehicle = seat, pilot.seatVehicle
+}
+
+// A crew goes together, there and back, each on their own connection; one
+// whose line broke goes along. The ship stays its owner's.
+func TestTravelCrew(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	r.character("tok-wren", "Wren", "haven")
+	r.character("tok-sol", "Sol", "haven")
+	f, w := fly(t, r.url, "?mesh=1"), flyAs(t, r.url, "?mesh=1", "tok-wren", "Wren")
+	sol := flyAs(t, r.url, "?mesh=1", "tok-sol", "Sol")
+	r.launch(r.haven, up.Scale(1300), up, 40)
+	r.aboard(r.haven, "tok-wren", 2)
+	r.aboard(r.haven, "tok-sol", 3)
+	sol.conn.NetConn().Close()
+	for _, x := range []*flyer{f, w} {
+		x.await(protocol.PhaseArrive, 1)
+		if got := x.phases(); !slices.Equal(got, []string{"approach", "hold", "arrive"}) {
+			t.Errorf("phases: %v", got)
+		}
+	}
+	eventually(t, "everybody has let go and arrived", func() bool {
+		var n int
+		r.scan(&n, `SELECT count(*) FROM player WHERE planet = 'space' AND arrival_id IS NULL AND owner_epoch = 2`)
+		return n == 3
+	})
+	pilot := r.space.pilot()
+	r.space.mu.Lock()
+	ship, bank := r.space.vehicleByID(pilot.seatVehicle)
+	if ship == nil || ship.Data.(*sim.ShipState).Owner != pilotToken || len(r.space.world.Ents) != 1 {
+		t.Fatalf("the ship in space: %+v of %d", ship, len(r.space.world.Ents))
+	}
+	for seat, token := range map[uint16]string{1: pilotToken, 2: "tok-wren", 3: "tok-sol"} {
+		if c := r.space.clients[bank.Seats[seat]]; c == nil || c.ident.token != token || c.seat != seat {
+			t.Errorf("seat %d has %+v", seat, c)
+		}
+	}
+	r.space.mu.Unlock()
+	r.haven.mu.Lock()
+	if len(r.haven.clients)+len(r.haven.seats) != 0 {
+		t.Error("somebody is still at Haven")
+	}
+	r.haven.mu.Unlock()
+	f.mu.Lock()
+	w.mu.Lock()
+	if f.ship != ship.ID || w.ship != ship.ID || w.hellos != 1 || w.stray+f.stray != 0 {
+		t.Errorf("ship %d is %d and %d to them; %d joins, %d and %d snapshots without themselves", ship.ID, f.ship, w.ship, w.hellos, f.stray, w.stray)
+	}
+	w.mu.Unlock()
+	f.mu.Unlock()
+
+	// The pilot gives the stick to a passenger: it is still his ship.
+	r.space.mu.Lock()
+	wren := r.space.clients[bank.Seats[2]]
+	bank.Seats[1], bank.Seats[2] = bank.Seats[2], bank.Seats[1]
+	pilot.seat, wren.seat = 2, 1
+	r.space.mu.Unlock()
+	time.Sleep(travelRetry - time.Since(wren.arrivedAt))
+	r.space.mu.Lock()
+	ship.Pos, ship.Vel = [3]float64(offset().Add(up.Scale(1430))), [3]float64(up.Scale(-40))
+	ship.Quat = [4]float64(sim.QuatFromBasis(sim.Vec{1, 0, 0}, sim.Vec{0, 0, 1}, up.Scale(-1)))
+	r.space.mu.Unlock()
+	f.await(protocol.PhaseArrive, 2)
+	w.await(protocol.PhaseArrive, 2)
+	back := r.haven.pilot()
+	r.haven.mu.Lock()
+	defer r.haven.mu.Unlock()
+	e, _ := r.haven.vehicleByID(back.seatVehicle)
+	if back.seat != 2 || e == nil || e.Data.(*sim.ShipState).Owner != pilotToken {
+		t.Errorf("back in seat %d of %+v", back.seat, e)
+	}
+}
+
+// F22, Q2: together or not at all.
+func TestTravelCrewRefused(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{Capacity: 2})
+	r.character("tok-wren", "Wren", "haven")
+	f, w := fly(t, r.url, "?mesh=1"), flyAs(t, r.url, "?mesh=1", "tok-wren", "Wren")
+	r.space.mu.Lock()
+	r.space.mesh.expect["somebody"] = &expected{chars: []string{"x"}, until: time.Now().Add(time.Hour)}
+	r.space.mu.Unlock()
+	r.launch(r.haven, up.Scale(1580), up, 40)
+	r.aboard(r.haven, "tok-wren", 2)
+	both := func(phase string, n int) { t.Helper(); f.await(phase, n); w.await(phase, n) }
+	both("refused:full", 1) // room for one of them
+
+	retry := func(what string, change func(pilot, wren *client, v *sim.ShipState)) {
+		t.Helper()
+		pilot, wren := r.haven.pilot(), r.haven.player("tok-wren")
+		r.haven.mu.Lock()
+		e, _ := r.haven.vehicleByID(pilot.seatVehicle)
+		change(pilot, wren, e.Data.(*sim.ShipState))
+		r.haven.mesh.trips[e.ID].asked = time.Time{} // now, not in five seconds
+		r.haven.mu.Unlock()
+		both(what, 1)
+	}
+	retry("refused:downed", func(_, wren *client, _ *sim.ShipState) { wren.vitals.BleedTicks = 1000 })
+	retry("refused:owner", func(_, wren *client, v *sim.ShipState) { wren.vitals.BleedTicks, v.Owner = 0, "tok-else" })
+	retry("refused:unavailable", func(_, wren *client, v *sim.ShipState) { v.Owner = pilotToken; wren.link.Load().travel = false })
+	if r.haven.pilot() == nil || r.haven.player("tok-wren") == nil || r.place() != "haven" {
+		t.Fatal("somebody left")
+	}
+	r.space.mu.Lock()
+	delete(r.space.mesh.expect, "somebody")
+	r.space.mu.Unlock()
+	retry(protocol.PhaseArrive, func(_, wren *client, _ *sim.ShipState) { wren.link.Load().travel = true })
+}
+
+// The destination dies before the crew's first save: all of them come back.
+func TestTravelCrewRecovered(t *testing.T) {
+	t.Run("before any save", func(t *testing.T) { crewRecovered(t, false) })
+	t.Run("after a command of one saved", func(t *testing.T) { crewRecovered(t, true) })
+}
+
+func crewRecovered(t *testing.T, one bool) {
+	r := newTravelRig(t, MeshOptions{})
+	r.character("tok-wren", "Wren", "haven")
+	f, w := fly(t, r.url, "?mesh=1"), flyAs(t, r.url, "?mesh=1", "tok-wren", "Wren")
+	r.space.structWriteMu.Lock() // no save gets through
+	r.launch(r.haven, up.Scale(1440), up, 40)
+	r.aboard(r.haven, "tok-wren", 2)
+	f.await(protocol.PhaseArrive, 1)
+	w.await(protocol.PhaseArrive, 1)
+	if one {
+		if err := r.space.meshWrite(r.space.player("tok-wren").ident.copyRow(), nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		r.scan(&n, `SELECT count(*) FROM player WHERE planet = 'space' AND arrival_id IS NULL`)
+		r.space.structWriteMu.Unlock()
+		if n != 2 {
+			t.Fatalf("one of them was saved, and with them %d of 2: a crash now would part the crew", n)
+		}
+		return
+	}
+	crash(r.space.Server)
+	r.space.structWriteMu.Unlock()
+	r.space.private.CloseClientConnections()
+	r.space = startSector(t, r.st, "space", MeshOptions{})
+	pilot, wren := r.space.pilot(), r.space.player("tok-wren")
+	if pilot == nil || wren == nil {
+		t.Fatal("somebody did not arrive again")
+	}
+	r.space.mu.Lock()
+	defer r.space.mu.Unlock()
+	if pilot.seat != 1 || wren.seat != 2 || pilot.seatVehicle != wren.seatVehicle {
+		t.Errorf("seats %d and %d of %d and %d", pilot.seat, wren.seat, pilot.seatVehicle, wren.seatVehicle)
+	}
+}
+
+// A command has its character and waits to write; the crew's first save must
+// not have the one and wait for the other.
+func TestTravelCrewWhileACommandRuns(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	f := fly(t, r.url, "?mesh=1")
+	r.space.structWriteMu.Lock()
+	r.launch(r.haven, up.Scale(1440), up, 40)
+	f.await(protocol.PhaseArrive, 1)
+	time.Sleep(200 * time.Millisecond) // it waits to save
+	id := r.space.pilot().ident
+	id.mu.Lock()
+	r.space.structWriteMu.Unlock()
+	time.Sleep(50 * time.Millisecond)
+	eventually(t, "the command may write", r.space.structWriteMu.TryLock)
+	r.space.structWriteMu.Unlock()
+	id.mu.Unlock()
+	eventually(t, "the arrival is saved", func() bool {
+		var n int
+		r.scan(&n, `SELECT count(*) FROM player WHERE planet = 'space' AND arrival_id IS NULL`)
+		return n == 1
+	})
 }
 
 // F1: no room. The ship keeps flying, stops at the wall, and crosses when

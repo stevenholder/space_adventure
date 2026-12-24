@@ -3,8 +3,9 @@ package server
 // Parties (docs/GDD.md "Missions and parties", Phase 10).
 //
 // Max four, leaderless, session-scoped: any member invites, anyone leaves,
-// the party dissolves at one remaining member, and NOTHING persists — a
-// party is a set of live connections and dies with them. All party state
+// the party dissolves at one remaining member, and on a single host NOTHING
+// persists — a party is a set of live connections and dies with them (a mesh
+// keeps it in the database: partymesh.go). All party state
 // lives under s.mu beside the client map it indexes into; the cmds route
 // here from doCmd BEFORE handleCmd, because they read and write other
 // clients, which cmdWorld's single-player view deliberately cannot.
@@ -15,8 +16,10 @@ package server
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 )
 
@@ -24,8 +27,14 @@ import (
 const partyMax = 4
 
 type party struct {
-	members []*client
+	members []*client // here
+	// On a mesh host (partymesh.go): its id, and everybody wherever they are.
+	id     string
+	roster []mesh.PartyMember
 }
+
+// size is how many are in p.
+func (p *party) size() int { return max(len(p.members), len(p.roster)) }
 
 // partyCmd routes one party opcode. Caller holds NOTHING; s.mu is taken
 // here. Rate limiting mirrors handleCmd's order: an over-budget cmd does
@@ -39,6 +48,10 @@ func (s *Server) partyCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	}
 	if !c.rate.allow(time.Now()) {
 		return reply(protocol.StatusRateLimited, nil)
+	}
+
+	if s.mesh != nil && req.Opcode != protocol.OpPartyInvite {
+		return s.meshPartyCmd(c, req, reply, refuse)
 	}
 
 	s.mu.Lock()
@@ -60,7 +73,7 @@ func (s *Server) partyCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			return refuse("self")
 		}
 		if c.party != nil {
-			if len(c.party.members) >= partyMax {
+			if c.party.size() >= partyMax {
 				return refuse("party_full")
 			}
 			if target.party == c.party {
@@ -132,6 +145,10 @@ func (s *Server) removeFromParty(c *client) {
 		return
 	}
 	c.party = nil
+	if p.id != "" { // still a member: only gone from here
+		p.members = slices.DeleteFunc(slices.Clone(p.members), func(m *client) bool { return m == c })
+		return
+	}
 	kept := p.members[:0]
 	for _, m := range p.members {
 		if m != c {

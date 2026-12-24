@@ -347,6 +347,33 @@ func TestLeaseEndsWhileWaiting(t *testing.T) {
 	}
 }
 
+// #284: an edit of somebody who plays is refused, also when it meets a renewal
+// at the last moment of a lease; a dead host's character is free.
+func TestEditWaitsForTheHost(t *testing.T) {
+	w := newWorld(t)
+	h := w.host(haven)
+	kade := w.take(h, "kade", haven)
+	edit := func(name string) error {
+		return h.db.EditCharacter(ctx, "tok-kade", name, "hair.none", "skin.01", "suit.slate")
+	}
+	w.want(edit("Kade2"), ErrHeld)
+	w.exec(`UPDATE mesh_host SET lease_until_ms = `+dbNow+` + 100 WHERE host_uid = $1`, h.UID)
+	renewal, err := w.st.DB.Begin()
+	w.ok(err)
+	_, err = renewal.Exec(`UPDATE mesh_host SET lease_until_ms = `+dbNow+` + 15000 WHERE host_uid = $1`, h.UID)
+	w.ok(err)
+	time.Sleep(300 * time.Millisecond) // over, for whoever does not wait
+	done := make(chan error, 1)
+	go func() { done <- edit("Kade2") }()
+	time.Sleep(300 * time.Millisecond)
+	w.ok(renewal.Commit())
+	w.want(<-done, ErrHeld)
+	w.ok(save(h, kade, 1))
+	w.kill(h)
+	w.ok(edit("Kade2"))
+	w.want(h.db.EditCharacter(ctx, "tok-nobody", "X", "hair.none", "skin.01", "suit.slate"), ErrNoCharacter)
+}
+
 // F25: a takeover that starts during a save waits for it and reads it, even
 // when the lease ends while the save still holds its locks.
 func TestTakeoverWaitsForASave(t *testing.T) {
