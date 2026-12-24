@@ -51,7 +51,7 @@ func checkStationBoard(t *testing.T, st *store.Store, start func() (*Server, str
 		t.Fatal(err)
 	}
 	for _, name := range []string{"Alba", "Bex", "Kit"} {
-		p := store.Player{Token: name, Name: name, AccountID: "owner" + name, Credits: 71, Suit: "suit.test"}
+		p := store.Player{Token: name, Name: name, AccountID: "owner" + name, Planet: s.Place(), Credits: 71, Suit: "suit.test"}
 		cp := store.Training{Step: "skipped"}
 		if name == "Alba" {
 			cp = store.Training{Step: "qualified", Bag: []store.Stack{gun}, Equipped: true, Hits: 7, Reloaded: true}
