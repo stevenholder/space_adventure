@@ -428,15 +428,32 @@ func (t *tx) put(p Place, st *store.Structure, only string) error {
 // player drops before that host notices would exist twice (#284).
 func (d *DB) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
 	return d.tx(ctx, "editing a character", func(t *tx) error {
-		var host string
-		// The lock holds off a login until the edit is in.
-		if err := t.row(`SELECT COALESCE(owner_host, '') FROM player WHERE token = $1 FOR UPDATE`, token).Scan(&host); errors.Is(err, sql.ErrNoRows) {
-			return ErrNoCharacter
-		} else if err != nil {
+		const owner = `SELECT COALESCE(owner_host, '') FROM player WHERE token = $1`
+		read := func(q string) (host string, err error) {
+			if err = t.row(q, token).Scan(&host); errors.Is(err, sql.ErrNoRows) {
+				err = ErrNoCharacter
+			}
+			return host, err
+		}
+		// The host before the character, as everywhere: a renewal under way is
+		// waited for, and none comes in between.
+		host, err := read(owner)
+		if err != nil {
 			return err
 		}
-		if host != "" {
-			if err := t.dead(host); err != nil {
+		if err := t.lockHosts("", host); err != nil {
+			return err
+		}
+		// This lock holds off a login until the edit is in.
+		now, err := read(owner + ` FOR UPDATE`)
+		if err != nil {
+			return err
+		}
+		if now != "" && now != host {
+			return ErrHeld // taken this moment
+		}
+		if now != "" {
+			if err := t.dead(now); err != nil {
 				return err
 			}
 		}
