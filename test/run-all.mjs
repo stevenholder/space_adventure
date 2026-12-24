@@ -205,6 +205,7 @@ async function runOne (t, lane) {
   let server = null, gw = null
   const env = {
     ...process.env,
+    ...(gateway ? { SA_STAY_MS: '10000' } : {}),
     SA_PORT: String(P), SA_SERVER_URL: `ws://127.0.0.1:${P}/ws`, SA_SITE_URL: `http://127.0.0.1:${P}`,
     SA_PROXY_PORT: String(P + 1), SA_TARGET_HOST: '127.0.0.1', SA_TARGET_PORT: String(P),
     T44_PORT: String(P), T45_PORT: String(P), T47_PORT: String(P), T48_PORT: String(P), T49_PORT: String(P), T50_PORT: String(P), T51_PORT: String(P), T52_PORT: String(P),
