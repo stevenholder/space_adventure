@@ -142,6 +142,7 @@ async function main () {
   const args = ['cross', '-url', `ws://127.0.0.1:${B + 30}/ws,ws://127.0.0.1:${B + 40}/ws`, '-db', DSN, '-n', String(opt.pilots), '-seed', String(opt.seed), '-dur', '60m', '-crew',
     '-crossings', String(opt.crossings), '-label', pick.join() || 'no faults']
   if (!pick.length) args.push('-metrics', `http://127.0.0.1:${B + 11}/metrics,http://127.0.0.1:${B + 21}/metrics`)
+  if (process.env.TRACE) args.push('-trace')
   const load = spawn(path.join(dir, 'meshload'), args, { stdio: ['ignore', 'pipe', 'pipe'] })
   procs.load = { child: load }
   let out = '', now = { arrivals: 0, lost: 0 }

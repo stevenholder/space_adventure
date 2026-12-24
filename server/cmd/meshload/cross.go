@@ -351,7 +351,8 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 		cutAt                time.Time // lose the connection then
 		nextCargo, nextParty = p.soon(1, 4), p.soon(3, 15)
 		boardAt, noShipSince time.Time
-		walkSince            time.Time
+		walkSince, toldAt    time.Time
+		lastIn               protocol.Input
 		before               protocol.Entity // our ship before the arrival
 		awaiting             bool
 	)
@@ -484,6 +485,12 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 			}
 			in := protocol.Input{}
 			ship, aboard := p.ents[me.ParentID]
+			if p.onPad && x.trace && now.After(toldAt) {
+				toldAt = now.Add(10 * time.Second)
+				own, has := p.shipOf(p.i)
+				fmt.Fprintf(os.Stderr, "%s on the ground: seat %d of %d, own ship %v %d, %.1f m away, flags %#x, speed %.1f, at %.1f m, rides %v, thrust %v\n",
+					p.name, me.Seat, me.ParentID, has, own.ID, vec(own.Pos).Sub(vec(me.Pos)).Len(), own.Flags, vec(own.Vel).Len(), vec(me.Pos).Len(), p.rides, lastIn)
+			}
 			switch {
 			case aboard && me.ParentID != 0:
 				noShipSince, walkSince = time.Time{}, time.Time{}
@@ -549,12 +556,19 @@ func (p *pilot) session(ctx context.Context, lostAt time.Time) error {
 				if walkSince.IsZero() {
 					walkSince = now
 				}
-				if w := now.Sub(walkSince); w > 6*time.Second && w%(4*time.Second) < 1500*time.Millisecond {
-					in.MoveX = float32(1 - 2*(int(w/(8*time.Second))%2)) // round whatever is in the way
+				// Straight on for 4 s, then 3 s any other way: round whatever is
+				// between, as a player would see it.
+				if w := now.Sub(walkSince); w%(7*time.Second) > 4*time.Second {
+					flat = bearing(vec(me.Pos), float64(int(w/(7*time.Second))*(p.i+2))*2.399963)
 				}
+				if now.Sub(walkSince) > 45*time.Second {
+					p.leavePad() // let the next one try
+				}
+				in.LookDir = [3]float32{float32(flat[0]), float32(flat[1]), float32(flat[2])}
 			}
 			p.seq++
 			in.Seq = p.seq
+			lastIn = in
 			if err := p.send(protocol.EncodeInput(in)); err != nil {
 				return err
 			}

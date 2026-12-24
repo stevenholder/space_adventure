@@ -789,7 +789,8 @@ KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a
 - **`test/mesh-cluster.sh`** does the long run in a namespace that it makes and
   deletes, with a database of its own.
 
-**1,000 crossings without a fault** (40 pilots, i9-13900HX, 2026-12-24): 1,005
+**1,000 crossings without a fault** (40 pilots, i9-13900HX, 2026-12-24, before
+the faster simulation below): 1,005
 arrivals in 325 s, 7,411 cargo moves, 1,206 party changes, 59 connections cut on
 purpose, none lost otherwise. The player is held for 12 ms (95 %), 14 ms (99 %).
 From the last snapshot before to the first after are 54 ms (95 %), which is one
@@ -834,7 +835,28 @@ within 25 m of them (`collidersNear`), with the same results to the last bit
 (`TestCollidersNear`). The same load on one desktop core: 6.9 ms before, 1.6 ms
 after.
 
-@@CLUSTER@@
+**The 30-minute run** (2026-12-24, on the production cluster in a namespace of
+its own, deleted afterwards; both hosts on one node, everything else on another,
+neither the game server's; the time is 36 minutes, the last 30 with the crowd):
+
+| | Haven | Open space | Target |
+|---|---|---|---|
+| Tick, 99 % | 13.6 ms | 7.5 ms | 40 ms |
+| Missed ticks, of 43,200 | 0 | 0 | 0.1 % |
+| CPU | 0.26 cores | 0.16 cores | |
+| Memory | 37 MiB | 34 MiB | |
+
+- 41 pilots, one in four a passenger to begin with, and 24 players walking about
+  and firing at Haven. It was started for 48 pilots; seven never got to log in,
+  because four bots walked against obstacles on their way to their ships and kept
+  the landing area taken. The bots now walk round.
+- **7,741 arrivals**, 1,862 of them as passengers, with 40,556 cargo moves, 8,144
+  party changes and 374 connections cut on purpose. **No connection was lost
+  otherwise, and 433 audits found nothing missing or doubled.**
+- The player is held for 29 ms (95 %), 36 ms (99 %), 68 ms at most; the targets
+  are 150 and 500 ms. Round trip through the gateway: 1.0 ms (95 %).
+- **The limit of 64 players in a sector stays.** Haven had about 45 at a time here,
+  with room to spare; more has not been measured on these nodes.
 
 ## Before production
 
@@ -850,9 +872,12 @@ database instances.
   against a target of 500 ms.
 - **The standby follows without being waited for**, so losing the primary can
   lose the last commits: F31. It undoes a crossing and copies nothing, but for
-  one small gap ("Load and faults"). Waiting for the standby
-  (`postgresql.synchronous`, `dataDurability: preferred`) costs about one more
-  round trip and disk write per commit, and goes on alone if the standby is down.
+  one small gap ("Load and faults"). `postgresql.synchronous` with
+  `dataDurability: preferred` closes it. Tried 2026-12-24 with the production
+  manifest in a throwaway namespace: it takes effect without a restart, a commit
+  takes 6 ms instead of 3, writes went on when the standby was deleted (the
+  slowest took 0.8 s), and the last write before the primary was killed was there
+  after the switch. It reaches production only with an approved release.
 - **There are no network policies.** Host-to-host and gateway traffic relies on
   `SA_MESH_SECRET` alone; it needs a real one, and port 8090 no ingress.
 - **Hosts, gateways and the two database instances should not share a node**, or

@@ -23,7 +23,7 @@
   {
    "name": "one flight: no step longer than the ship flies in a few ticks",
    "ok": true,
-   "detail": "{\"to\":\"space\",\"held_ms\":10.7,\"largest_step_m\":4}"
+   "detail": "{\"to\":\"space\",\"held_ms\":20.2,\"largest_step_m\":4}"
   },
   {
    "name": "held for less than half a second",
@@ -33,7 +33,7 @@
   {
    "name": "still in the ship, in space",
    "ok": true,
-   "detail": "1548 m"
+   "detail": "1551 m"
   },
   {
    "name": "nobody else is there",
@@ -46,9 +46,9 @@
    "detail": ""
   },
   {
-   "name": "the ship is gone from Haven",
+   "name": "Haven still sees it, on the other side",
    "ok": true,
-   "detail": ""
+   "detail": "1551 m"
   },
   {
    "name": "acknowledged inputs only rise",
@@ -58,7 +58,7 @@
   {
    "name": "a new login finds the ship in space",
    "ok": true,
-   "detail": "62 m on"
+   "detail": "64 m on"
   },
   {
    "name": "back to Haven the same way",
@@ -73,7 +73,7 @@
   {
    "name": "one flight back",
    "ok": true,
-   "detail": "{\"to\":\"haven\",\"held_ms\":9.2,\"largest_step_m\":4}"
+   "detail": "{\"to\":\"haven\",\"held_ms\":10.9,\"largest_step_m\":4}"
   },
   {
    "name": "the same bag again",
@@ -81,9 +81,9 @@
    "detail": ""
   },
   {
-   "name": "the watcher sees the ship again",
+   "name": "to the watcher it was one ship all along",
    "ok": true,
-   "detail": ""
+   "detail": "1048627 at 1346 m, was 1048627"
   },
   {
    "name": "one connection each time",
@@ -94,12 +94,12 @@
  "crossings": [
   {
    "to": "space",
-   "held_ms": 10.7,
+   "held_ms": 20.2,
    "largest_step_m": 4
   },
   {
    "to": "haven",
-   "held_ms": 9.2,
+   "held_ms": 10.9,
    "largest_step_m": 4
   }
  ],
