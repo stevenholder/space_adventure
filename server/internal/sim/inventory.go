@@ -80,18 +80,10 @@ func applyStackG(stacks []store.Stack, item string, grade, qty int, stackMax int
 }
 
 // applyInstance returns a NEW slice with the instance st appended: one bag
-// slot each, any number of one def — except a vehicle, which is one per
-// owner (owning the item IS owning the vehicle, GDD "Ownership").
+// slot each, any number of one def.
 func applyInstance(stacks []store.Stack, st store.Stack, reg *defs.Registry) ([]store.Stack, error) {
 	if len(stacks) >= reg.InvSlots {
 		return nil, refuse(ReasonNoSpace)
-	}
-	if reg.Items[st.Item].Kind == "vehicle" {
-		for _, have := range stacks {
-			if have.Item == st.Item {
-				return nil, refuse(ReasonNoSpace)
-			}
-		}
 	}
 	st.Qty = 1
 	return append(slices.Clone(stacks), st), nil
@@ -592,13 +584,6 @@ func FitsGrade(stacks []store.Stack, item string, grade, qty int, reg *defs.Regi
 	}
 	if len(stacks)+qty > reg.InvSlots {
 		return refuse(ReasonNoSpace)
-	}
-	if def.Kind == "vehicle" {
-		for _, have := range stacks {
-			if have.Item == item || qty > 1 {
-				return refuse(ReasonNoSpace)
-			}
-		}
 	}
 	return nil
 }

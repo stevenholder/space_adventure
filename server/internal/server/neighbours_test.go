@@ -13,7 +13,6 @@ import (
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
-	"space-adventure/server/internal/store"
 )
 
 // watcher is a game that only looks: what it was told of every entity.
@@ -153,10 +152,10 @@ func (r *travelRig) character(token, name, place string) {
 	r.t.Helper()
 	p := NewDefaultPlayer(r.haven.reg, token, name, r.haven.StartPosition())
 	p.AccountID, p.Planet, p.Skin = "acc-"+token, place, "skin.3"
-	p.Inventory = append(p.Inventory, store.Stack{Item: sim.ShipItemID, Qty: 1})
 	if err := r.st.PutPlayer(context.Background(), &p); err != nil {
 		r.t.Fatal(err)
 	}
+	r.ship(&p)
 }
 
 func TestNeighbours(t *testing.T) {
@@ -164,6 +163,7 @@ func TestNeighbours(t *testing.T) {
 	r.character("tok-wren", "Wren", "haven")
 	r.character("tok-sol", "Sol", "space")
 	wren, sol := watch(t, r.url, "tok-wren", "Wren"), watch(t, r.url, "tok-sol", "Sol")
+	r.launchAs("tok-sol", r.space, r.space.openSpace(), up, 0) // off the pad
 	const kades, sols = "ship.v1\x00Kade", "ship.v1\x00Sol"
 
 	f := fly(t, r.url, "?mesh=1")
@@ -197,7 +197,7 @@ func TestNeighbours(t *testing.T) {
 	f.mu.Unlock()
 	r.space.mu.Lock()
 	for _, e := range r.space.world.Ents {
-		if v, ok := e.Data.(*sim.ShipState); ok && v.Owner == "tok-sol" && ids[at.sol] != e.ID {
+		if v := r.space.vehicleOf(e); v != nil && v.OwnerName == "Sol" && ids[at.sol] != e.ID {
 			t.Errorf("Kade was not told that Sol's ship %d is now %d: %v", at.sol, e.ID, ids)
 		}
 	}

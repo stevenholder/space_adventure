@@ -2623,8 +2623,8 @@ Decisions (user, 2026-12-19):
 How the shards of Phases 35 and 36 own characters and hand them over:
 [SERVER-MESH.md](SERVER-MESH.md) (built in parts behind `SA_MESH=1`, development only).
 Its first station stands since 2026-12-23: a plain dock over Haven ("The station" there;
-defaults chosen, open to review). A crew crosses only with the ship's owner aboard, since
-2026-12-24 ("A crew"; default chosen, open to review). A party lasts two minutes without
+defaults chosen, open to review). Vehicles are things in the world with an owner of their own and can be stolen
+([VEHICLES.md](VEHICLES.md), #309; the parts marked *default* there are open to review). A party lasts two minutes without
 one of its players (user, 2026-12-23).
 The sun and the four other planets are placeholders since 2026-12-24 (#341): on the map,
 in the sky, and closed to ships. Homes 150 km from Haven, the contested planet 250 km, the

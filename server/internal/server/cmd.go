@@ -97,8 +97,9 @@ type cmdWorld struct {
 	// server RNG. All take s.mu themselves. Nil in fixtures that never
 	// gather or craft.
 	Busy         func() bool
+	OwnsMany     func() bool // vehicles, too many to make another
 	Gather       func(node uint32, ticks int, hand bool) bool
-	Craft        func(r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool
+	Craft        func(at uint32, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool
 	CancelGather func() bool
 	Rand         func() float64
 	// Phase 13 (use.go): the connection's vitals and cooldowns live under
@@ -588,6 +589,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if w.Craft == nil {
 			return refuse("busy")
 		}
+		if r.Output.Vehicle != "" && w.OwnsMany != nil && w.OwnsMany() {
+			return refuse(reasonTooMany)
+		}
 		// The first unit starts now: its inputs leave the bag with the reply.
 		equipped := make(map[string]store.Stack, len(w.Player.Equipped))
 		for k, v := range w.Player.Equipped {
@@ -598,7 +602,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuseErr(err)
 		}
 		duration := craftDuration(w.Reg, w.Player, r)
-		if !w.Craft(r, body.Qty, craftTicks(duration), pick, taken) {
+		if !w.Craft(body.NPC, r, body.Qty, craftTicks(duration), pick, taken) {
 			sim.ReturnStacks(w.Player, taken, w.Reg)
 			w.Player.Equipped = equipped
 			sim.PruneEquipped(w.Player)

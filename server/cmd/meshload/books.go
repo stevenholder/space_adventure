@@ -14,8 +14,9 @@ import (
 
 // books audits the database against what "Must hold after every test" says in
 // docs/SERVER-MESH.md. One statement reads everything, so what it sees is one
-// moment; a host saves a bag and its holds together, so the totals must hold
-// at every such moment, not only at the end.
+// moment; a host saves a bag and the hold it filled together, so the totals must
+// hold at every such moment, not only at the end. A vehicle and its hold count for
+// its owner: here nobody steals.
 type books struct {
 	db     *sql.DB
 	run    string
@@ -44,6 +45,10 @@ func (b *books) Players() int { return len(b.first) }
 const everything = `
 SELECT 'player', token, credits, inventory::text, '' FROM player
 UNION ALL SELECT 'structure', owner, 0, stacks::text, machine::text FROM structure
+UNION ALL SELECT 'vehicle', coalesce(p.token, ''), 0, v.stacks::text, json_build_object('item', v.def, 'qty', 1)::text
+	FROM vehicle v LEFT JOIN player p ON p.character_id = v.owner
+UNION ALL SELECT 'orphan', '', 0, '', '' FROM vehicle v WHERE arrival_id IS NOT NULL
+	AND NOT EXISTS (SELECT 1 FROM mesh_transfer t WHERE t.id = v.arrival_id AND t.state = 'committed')
 UNION ALL SELECT 'orphan', token, 0, '', '' FROM player p WHERE arrival_id IS NOT NULL
 	AND NOT EXISTS (SELECT 1 FROM mesh_transfer t WHERE t.id = p.arrival_id AND t.state = 'committed')
 UNION ALL SELECT 'party', character_id, 0, '', '' FROM mesh_party GROUP BY character_id HAVING count(*) > 1`
@@ -123,6 +128,11 @@ func (b *books) judge(all []record) ([]string, error) {
 		if !ok {
 			b.first[who] = a
 			continue
+		}
+		for k, n := range a.items { // a new character's first ship is saved just after them
+			if _, had := was.items[k]; !had && strings.HasPrefix(k, "ship.") {
+				was.items[k] = n
+			}
 		}
 		if was.credits != a.credits {
 			faults = append(faults, fmt.Sprintf("%s: credits %d, were %d", b.public(who), a.credits, was.credits))

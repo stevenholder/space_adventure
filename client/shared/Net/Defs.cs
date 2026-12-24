@@ -320,6 +320,8 @@ namespace SpaceAdventure.Net
     public sealed class ItemQtyDef
     {
         [JsonProperty("item")] public string Item { get; set; } = "";
+        /// <summary>A recipe that makes a vehicle, which is no item: its id in <see cref="Defs.Vehicles"/>. Item is the same id then, for what is drawn.</summary>
+        [JsonProperty("vehicle")] public string Vehicle { get; set; } = "";
         [JsonProperty("qty")] public int Qty { get; set; }
         /// <summary>Phase 29: a recipe output's skin ("" = the base look).</summary>
         [JsonProperty("skin")] public string Skin { get; set; } = "";
@@ -601,12 +603,14 @@ namespace SpaceAdventure.Net
 
             defs ??= new Defs();
             defs.Raw = json;
+            foreach (RecipeDef r in defs.Recipes ?? new List<RecipeDef>())
+                if (!string.IsNullOrEmpty(r?.Output?.Vehicle)) r.Output.Item = r.Output.Vehicle;
             return defs;
         }
 
-        /// <summary>Display name for an item, falling back to its id.</summary>
+        /// <summary>Display name for an item or a vehicle, falling back to its id.</summary>
         public string ItemName(string id) =>
-            TryItem(id, out ItemDef it) && !string.IsNullOrEmpty(it.Name) ? it.Name : id;
+            TryItem(id, out ItemDef it) && !string.IsNullOrEmpty(it.Name) ? it.Name : Vehicle(id)?.Name ?? id;
 
         /// <summary>The equipment slot an item declares, or "" if it declares none.</summary>
         public string SlotOf(string id) => TryItem(id, out ItemDef it) ? it.Slot ?? "" : "";
@@ -665,7 +669,7 @@ namespace SpaceAdventure.Net
             itemSlot == slot || (itemSlot == "accessory" && slot.StartsWith("accessory"));
 
         /// <summary>The art/manifest.json model id for an item, or "".</summary>
-        public string ItemAsset(string id) => TryItem(id, out ItemDef it) ? it.Asset ?? "" : "";
+        public string ItemAsset(string id) => TryItem(id, out ItemDef it) ? it.Asset ?? "" : Vehicle(id)?.Asset ?? "";
 
         /// <summary>Clip-name suffix for the item's hold family: "", "_pistol", "_melee" or "_melee2h".</summary>
         public string HoldSuffix(string id)

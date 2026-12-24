@@ -156,6 +156,9 @@ func CraftCheckPick(p *store.Player, r defs.Recipe, level int, pick Pick, reg *d
 	if err != nil {
 		return err
 	}
+	if r.Output.Vehicle != "" {
+		return nil // it needs no room in a bag
+	}
 	return FitsGrade(scratch.Inventory, r.Output.Item, OutputGrade(reg, taken), r.Output.Qty, reg)
 }
 

@@ -406,18 +406,6 @@
       "weight": 0.02
     },
     {
-      "$comment": "Phase 5: owning this item IS owning a ship (GDD 'Ownership') - the server spawns the owner's ship at purchase/craft and on join. stack_max 1: one ship per owner. Phase 24: made at a dock, no longer sold.",
-      "id": "ship.v1",
-      "name": "Scout Ship",
-      "kind": "vehicle",
-      "unique": true,
-      "rarity": "epic",
-      "asset": "ship.v1",
-      "stack_max": 1,
-      "desc": "Your own ship, built at your dock and parked on its pad. Owning it is flying it.",
-      "weight": 0.1
-    },
-    {
       "id": "armor.helmet.scout",
       "name": "Scout Helmet",
       "kind": "armor",
@@ -2008,18 +1996,6 @@
       "demolish": true,
       "desc": "Rovers and ships are built here and parked on its pad. Yours; hold to demolish.",
       "weight": 200.0
-    },
-    {
-      "$comment": "Phase 24: owning this item IS owning a rover, exactly as ship.v1 is a ship. Built at a dock; parked in front of the owner's dock (else beside the world rover) on craft and on join.",
-      "id": "vehicle.rover",
-      "name": "Rover",
-      "kind": "vehicle",
-      "unique": true,
-      "rarity": "rare",
-      "asset": "vehicle.rover.v1",
-      "stack_max": 1,
-      "desc": "Your own rover, parked at your dock. Owning it is driving it.",
-      "weight": 0.1
     }
   ],
   "entity_defs": [

@@ -176,6 +176,8 @@ namespace SpaceAdventure.Net
         public const ushort Gear = 0x0014; // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, on change
         public const ushort Downed = 0x0015; // Phase 31: broadcast, DownedEvent's 11 bytes
         public const ushort Deployed = 0x0017; // character has completed the station handoff
+        public const ushort Vehicles = 0x0018; // our own vehicles: [{id,def,entity,place,state,pos,locked,auto}], on joining and on change
+        public const ushort VehicleTaken = 0x0019; // somebody stole one of ours: {id,def,by}
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
     }
 
@@ -508,6 +510,8 @@ namespace SpaceAdventure.Net
         public const byte Occupied = 1;
         public const byte OutOfRange = 2;
         public const byte Invalid = 3;
+        /// <summary>Somebody else's controls in a safe zone, or a locked vehicle (docs/VEHICLES.md).</summary>
+        public const byte Locked = 4;
 
         public uint EntityId;
         public ushort Seat;

@@ -205,17 +205,10 @@ func spawnData(e *sim.Ent) []byte {
 	if st := structureOf(e); st != nil {
 		return []byte(e.Def + "\x00" + st.OwnerName)
 	}
-	// Loop polish 2: an owned vehicle's row names its owner like a
-	// structure's (`vehicle.rover\0Kade`); the public rover's stays bare.
-	switch v := e.Data.(type) {
-	case *sim.VehicleState:
-		if v.Owner != "" {
-			return []byte(e.Def + "\x00" + v.OwnerName)
-		}
-	case *sim.ShipState:
-		if v.Owner != "" {
-			return []byte(e.Def + "\x00" + v.OwnerName)
-		}
+	// A vehicle's names its owner like a structure's (`vehicle.rover\0Kade`);
+	// nobody's stays bare.
+	if v, ok := e.Data.(sim.Seater); ok && v.Bank().Name != "" {
+		return []byte(e.Def + "\x00" + v.Bank().Name)
 	}
 	return []byte(e.Def)
 }
@@ -320,12 +313,6 @@ func (s *Server) loadRowLocked(r store.Structure) (migrated bool, err error) {
 		return false, nil
 	}
 	it, ok := s.reg.Items[r.Item]
-	if ok && it.Kind == "vehicle" && strings.HasPrefix(r.ID, "cargo:") {
-		if err := s.loadHoldLocked(r); err != nil {
-			return false, fmt.Errorf("structures: cargo %s: %w", store.LogKey(r.ID), err)
-		}
-		return false, nil
-	}
 	if !ok || it.Kind != "structure" {
 		log.Printf("structures: skipping %s: %q is not a structure item", store.LogKey(r.ID), r.Item)
 		return false, nil
@@ -421,7 +408,7 @@ func (s *Server) structureFor(c *client, id uint32) (structureInfo, bool) {
 			return s.bankInfoLocked(c, e), true // Phase 31: your own bank
 		}
 		if e != nil {
-			return s.holdInfoLocked(c, e) // Phase 30: a vehicle's cargo hold
+			return s.holdInfo(c, e) // Phase 30: a vehicle's cargo hold
 		}
 		return structureInfo{}, false
 	}
@@ -607,7 +594,7 @@ func (s *Server) chestMove(c *client, id uint32, side string, f func(chest *stor
 	if st == nil {
 		if e := s.world.Ents[id]; e != nil {
 			// Phase 30: a vehicle's cargo hold.
-			out, key, err := s.holdMoveLocked(e, f)
+			out, key, err := s.holdMove(c, e, f)
 			s.mu.Unlock()
 			if err == nil {
 				s.writeMoveLocked(c.ident.copyLocked(), key)

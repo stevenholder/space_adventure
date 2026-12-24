@@ -206,6 +206,15 @@ func runServer(args []string) error {
 			st.Close()
 			return fmt.Errorf("migrating store: %w", err)
 		}
+		// Ships and rovers that are items in a database from before become
+		// things in the world, once (docs/VEHICLES.md). There is no way back.
+		converting, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		err = world.ConvertVehicles(converting, st)
+		cancel()
+		if err != nil {
+			st.Close()
+			return err
+		}
 		// SA_MESH=1: one host of several on this database, each with its own
 		// place (docs/SERVER-MESH.md). Development only, never in production.
 		if meshOn {
@@ -301,9 +310,10 @@ func runServer(args []string) error {
 				p.Planet = world.Place()
 				return p
 			},
-			Online: world.OnlineCount,
-			Kick:   world.Kick,
-			Retag:  world.Retag,
+			Created: world.StartVehicles,
+			Online:  world.OnlineCount,
+			Kick:    world.Kick,
+			Retag:   world.Retag,
 		}
 		if meshOn {
 			site.Retag, site.Edit = nil, world.EditCharacter

@@ -83,6 +83,7 @@ type Handler struct {
 	SkipNewTraining bool
 	Store           *store.Store
 	NewPlayer       func(token, name string) store.Player
+	Created         func(store.Player) // told of every new character; may be nil
 	Online          func() int
 	// Kick drops live sessions of deleted characters so their saves cannot
 	// re-create the rows (server.Kick). Nil: no game server in-process.
@@ -411,6 +412,9 @@ func (h *Handler) mintCharacter(ctx context.Context, acc *store.Account, name, b
 	}
 	if err := create(ctx, &p); err != nil {
 		return store.Player{}, err
+	}
+	if h.Created != nil {
+		h.Created(p)
 	}
 	return p, nil
 }

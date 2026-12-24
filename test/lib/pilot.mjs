@@ -2,7 +2,7 @@
  * A player on the bare wire that walks, boards, and flies between places
  * (docs/SERVER-MESH.md "A crossing"): t53, t55 and t56.
  */
-import { MSG, OP, ACTION, SEAT, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
+import { MSG, OP, EVENT, ACTION, SEAT, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
   decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
 
 const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
@@ -24,7 +24,7 @@ export function play (name, token, query = '?mesh=1') {
   const ws = new WebSocket(url + query)
   ws.binaryType = 'arraybuffer'
   const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
-    acks: [], path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
+    acks: [], vehicles: null, taken: [], defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
   c.me = () => c.ents.get(c.id)
   c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
   ws.addEventListener('open', () => ws.send(hello(name, token)))
@@ -32,6 +32,7 @@ export function play (name, token, query = '?mesh=1') {
   ws.addEventListener('message', (ev) => {
     const b = Buffer.from(ev.data), typ = b.readUInt16LE(0), p = b.subarray(2)
     if (typ === MSG.HELLO_ACK) { c.hellos++; c.id = p.readUInt32LE(8) }
+    if (typ === MSG.DEFS) c.defs = JSON.parse(p.subarray(4, 4 + p.readUInt32LE(0)).toString())
     if (typ === MSG.SPAWN) { const s = decodeSpawn(p); c.spawns.set(s.entityId, s) }
     if (typ === MSG.DESPAWN) c.spawns.delete(p.readUInt32LE(0))
     if (typ === MSG.SEAT_RESULT) c.seats.push(decodeSeatResult(p))
@@ -48,6 +49,8 @@ export function play (name, token, query = '?mesh=1') {
     if (typ === MSG.EVENT) {
       const e = decodeEvent(p)
       if (e.eventId === 0x0009) c.party = JSON.parse(Buffer.from(e.data).toString()).members
+      if (e.eventId === EVENT.VEHICLES) c.vehicles = JSON.parse(Buffer.from(e.data).toString())
+      if (e.eventId === EVENT.VEHICLE_TAKEN) c.taken.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === 0x000B && c.accepts) c.cmd(OP.PARTY_RESPOND, { accept: true })
     }
     if (typ === MSG.SNAPSHOT) {

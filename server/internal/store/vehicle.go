@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Where a vehicle is (docs/VEHICLES.md).
@@ -132,17 +133,21 @@ func (v *Vehicle) args() ([]any, error) {
 	return append(out, v.Health, flag(v.Locked), flag(v.AutoLock), string(stacks), v.Rev, v.MadeMs, v.UsedMs), nil
 }
 
-// MakeVehicle inserts v. An id that is there already is an error.
+// MakeVehicle inserts v. Asked again, because the answer to the first time was
+// lost, it is PutVehicle.
 func MakeVehicle(ctx context.Context, db execer, v *Vehicle) error {
 	args, err := v.args()
 	if err != nil {
 		return err
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO vehicle (`+vehicleColumns+`)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`, args...); err != nil {
-		return fmt.Errorf("store: making a vehicle: %w", err)
-	}
-	return nil
+	return oneVehicle(db.ExecContext(ctx, `INSERT INTO vehicle (`+vehicleColumns+`)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+		ON CONFLICT (id) DO UPDATE SET owner = excluded.owner, owner_name = excluded.owner_name, state = excluded.state,
+		x = excluded.x, y = excluded.y, z = excluded.z, qx = excluded.qx, qy = excluded.qy, qz = excluded.qz, qw = excluded.qw,
+		health = excluded.health, locked = excluded.locked, autolock = excluded.autolock, stacks = excluded.stacks,
+		rev = excluded.rev, used_ms = excluded.used_ms
+		WHERE vehicle.def = excluded.def AND vehicle.planet = excluded.planet AND vehicle.instance = excluded.instance
+		AND vehicle.made_ms = excluded.made_ms AND vehicle.rev < excluded.rev`, args...))
 }
 
 // PutVehicle writes v over its row, if that is still in v's place and older
@@ -197,4 +202,80 @@ type Move struct {
 	Make []Vehicle   // vehicles made
 	// Vehicles are the ones changed, Drop the ones gone.
 	Vehicles, Drop []Vehicle
+	Notes          []Note
+}
+
+// Note is something a character is told when it next signs in: a row of
+// mesh_inbox, on a single host too. One for a deleted character is dropped.
+type Note struct{ ID, CharacterID, JSON string }
+
+// takenNotes picks the rows that are a TakenNote, not XP owed by a mesh host.
+const takenNotes = `character_id = $1 AND grant_json LIKE '{"taken":%' AND collected_ms IS NULL`
+
+// PutNote writes n, once.
+func PutNote(ctx context.Context, db execer, n *Note) error {
+	if _, err := db.ExecContext(ctx, `INSERT INTO mesh_inbox (id, character_id, grant_json)
+		SELECT $1, character_id, $3 FROM player WHERE character_id = $2 ON CONFLICT (id) DO NOTHING`, n.ID, n.CharacterID, n.JSON); err != nil {
+		return fmt.Errorf("store: leaving a note: %w", err)
+	}
+	return nil
+}
+
+// Notes returns the JSON of what characterID has to be told about its
+// vehicles, and forgets it. Not on a mesh host, whose saves collect it.
+func (s *Store) Notes(ctx context.Context, characterID string) ([]string, error) {
+	return s.texts(ctx, `DELETE FROM mesh_inbox WHERE `+takenNotes+` RETURNING grant_json`, characterID)
+}
+
+// Characters returns which of these public ids are characters.
+func (s *Store) Characters(ctx context.Context, ids []string) (map[string]bool, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	args, marks := make([]any, len(ids)), make([]string, len(ids))
+	for i, id := range ids {
+		args[i], marks[i] = id, fmt.Sprintf("$%d", i+1)
+	}
+	found, err := s.texts(ctx, `SELECT character_id FROM player WHERE character_id IN (`+strings.Join(marks, ", ")+`)`, args...)
+	out := map[string]bool{}
+	for _, id := range found {
+		out[id] = true
+	}
+	return out, err
+}
+
+// Builders maps the token of everybody who owns a structure to the
+// character's public id.
+func (s *Store) Builders(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT token, character_id FROM player WHERE token IN (SELECT owner FROM structure)`)
+	if err != nil {
+		return nil, fmt.Errorf("store: listing builders: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var token, id string
+		if err := rows.Scan(&token, &id); err != nil {
+			return nil, fmt.Errorf("store: listing builders: %w", err)
+		}
+		out[token] = id
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) texts(ctx context.Context, q string, args ...any) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
 }

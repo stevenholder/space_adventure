@@ -99,6 +99,9 @@ const TESTS = [
   { name: 't50', file: 't50-production.mjs', mode: 'self', min: 25 },
   { name: 't51', file: 't51-attachments.mjs', mode: 'self', min: 12 },
   { name: 't52', file: 't52-one-entity.mjs', mode: 'self', min: 3 },
+  { name: 't58-ship', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,ship.v1=1', args: ['ship.v1'], min: 5 },
+  { name: 't58-rover', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,vehicle.rover=1', args: ['vehicle.rover'], min: 5 },
+  { name: 't58-haven', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,ship.v1=1,vehicle.rover=1', min: 6, space: true },
   // Two hosts, Haven and space: only with --gateway.
   { name: 't53', file: 't53-crossing.mjs', mode: 'bare', start: STD, min: 4, space: true },
   { name: 't55', file: 't55-station.mjs', mode: 'bare', start: STD, min: 8, space: true },

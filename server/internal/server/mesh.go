@@ -35,17 +35,12 @@ import (
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/mesh"
-	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 )
 
 // meshCapacity is what the host has room for unless told otherwise
 // (SERVER-MESH "Baseline"): ships are refused beyond it, logins are not.
 const meshCapacity = 64
-
-// vehicleStay is how long a vehicle waits for its owner to come back: as long
-// as a lost connection is to keep its character (SERVER-MESH "Connections").
-const vehicleStay = 10 * time.Second
 
 type meshState struct {
 	db    *mesh.DB
@@ -65,10 +60,9 @@ type meshState struct {
 	// idents is every character this host may save, by token, from the join to
 	// the end of its last save. Under s.mu.
 	idents map[string]*identity
-	// left is when each owner of a vehicle still standing here left, by token,
-	// and stay how long it stands. Under s.mu.
-	left map[string]time.Time
-	stay time.Duration
+	// arriving are the vehicles whose crossing to here was never saved by the
+	// host before this one (RecoverArrivals).
+	arriving []store.Vehicle
 	// Crossings (travel.go, arrive.go). Under s.mu.
 	here     *defs.Place // this host's place; nil when the system has none such
 	secret   []byte      // for talking to the other hosts; nil until StreamHandler
@@ -132,12 +126,14 @@ type meshSession struct {
 	// crew is a copy of everybody's row who arrived in the same ship, as they
 	// came. Made before anybody could change one.
 	crew []*rowCopy
+	ship string // the vehicle they came in, "" for a loaner
 
 	// Grants already on the sheet, and so never paid again; every save
 	// collects them. Under identity.mu.
 	// ponytail: grows by one short id a payment until the player leaves.
 	applied map[string]bool
 	collect []string
+	notes   []string // not yet read out to the player (readNotes)
 }
 
 // MeshOptions is how this process takes part.
@@ -181,7 +177,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 		return err
 	}
 	run, stop := context.WithCancel(context.Background())
-	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{}, left: map[string]time.Time{}, stay: vehicleStay,
+	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{},
 		here: s.reg.PlaceByID(o.Place), capacity: o.Capacity, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
 		feeds: map[*defs.Place]chan *neighbourFrame{}, told: map[*defs.Place]bool{}, heard: map[string]*neighbour{}, ghosts: map[uint32]*ghost{}, twins: map[uint32]twin{},
 		partyStay: partyStay,
@@ -337,6 +333,7 @@ func (s *Server) meshUpkeep(ctx context.Context) {
 			m.tellState()
 		}
 		s.meshCheck(ctx)
+		s.vehicleCheck(ctx)
 		s.structWriteMu.Lock()
 		if !m.unsaved.empty() {
 			s.meshWrite(nil, nil, nil)
@@ -390,6 +387,12 @@ func (s *Server) meshCheck(ctx context.Context) {
 	for id, grants := range owed {
 		c := id.mesh.c
 		s.announceXP(c, c.creditXP(func() map[string]int64 { return id.mesh.takeGrants(grants) }))
+		s.mu.Lock()
+		here := s.clients[c.id] == c // else its join does it
+		s.mu.Unlock()
+		if here {
+			s.readNotes(c)
+		}
 	}
 }
 
@@ -399,15 +402,18 @@ type meshXP struct {
 }
 
 // takeGrants is the XP of the grants that are not on the sheet yet, and marks
-// them as on it. Under identity.mu, together with the change to the sheet.
+// them as on it; notes among them are kept for readNotes. Under identity.mu, together with the change to the sheet.
 func (ms *meshSession) takeGrants(grants []mesh.Grant) map[string]int64 {
 	sum := map[string]int64{}
 	for _, g := range grants {
 		if ms.applied[g.ID] {
 			continue
 		}
+		var note ownerNote
 		var v meshXP
-		if err := json.Unmarshal([]byte(g.JSON), &v); err != nil || len(v.XP) == 0 {
+		if json.Unmarshal([]byte(g.JSON), &note) == nil && len(note.Taken) > 0 {
+			ms.notes = append(ms.notes, g.JSON)
+		} else if err := json.Unmarshal([]byte(g.JSON), &v); err != nil || len(v.XP) == 0 {
 			log.Printf("mesh: grant %s is unreadable and stays: %v", g.ID, err)
 			continue
 		}
@@ -488,6 +494,16 @@ func (s *Server) takeCharacter(ctx context.Context, c *client, token, name strin
 		return nil, false
 	}
 	c.taken = taken
+	if at := taken.Safe; at != nil && at.Vehicle != "" && at.Place == m.place.ID {
+		s.mu.Lock()
+		known := s.vehicles[at.Vehicle] != nil
+		s.mu.Unlock()
+		if !known { // a crossing that brought it away was undone
+			s.structWriteMu.Lock()
+			s.sameVehicles(nil)
+			s.structWriteMu.Unlock()
+		}
+	}
 	s.mu.Lock()
 	for _, r := range taken.Storage {
 		if _, err = s.loadRowLocked(r); err != nil {
@@ -517,52 +533,6 @@ func (s *Server) meshAttach(c *client, id *identity) {
 		id.player.Skills.XP[skill] += xp
 	}
 	s.mesh.idents[id.token] = id
-}
-
-// holdOpenLocked is whether owner's holds are here to use: a mesh host has
-// them only while the owner plays here. Under s.mu.
-func (s *Server) holdOpenLocked(owner string) bool {
-	if s.mesh == nil || owner == "" || strings.HasPrefix(owner, "session:") {
-		return true
-	}
-	id := s.mesh.idents[owner]
-	return id != nil && !id.mesh.shut
-}
-
-// sweepVehiclesLocked takes the vehicles of characters that left out of the
-// world: owner and hold may be on another host by now. They come back with the
-// owner. Not before vehicleStay, so a short disconnect finds them where they
-// stood, and not from under a passenger. Their holds are closed meanwhile. It
-// looks once a second. Under s.mu.
-func (s *Server) sweepVehiclesLocked(tick uint32) {
-	if s.mesh == nil || tick%uint32(sim.TickHz) != 0 {
-		return
-	}
-	var gone []uint32
-next:
-	for _, id := range s.world.Order() {
-		e := s.world.Ents[id]
-		owner, ok := ownedVehicle(e)
-		if !ok || s.holdOpenLocked(owner) || time.Since(s.mesh.left[owner]) < s.mesh.stay {
-			continue
-		}
-		if v, ok := e.Data.(sim.Seater); ok {
-			for _, who := range v.Bank().Seats {
-				if who != 0 {
-					continue next
-				}
-			}
-		}
-		gone = append(gone, id)
-	}
-	for _, id := range gone {
-		s.world.Remove(id)
-	}
-	for owner, at := range s.mesh.left {
-		if time.Since(at) > s.mesh.stay {
-			delete(s.mesh.left, owner)
-		}
-	}
 }
 
 // meshRelease is an identity's last save: its row, bank and holds, and the end
@@ -629,13 +599,7 @@ func (s *Server) meshForget(token string, id *identity) {
 		return
 	}
 	delete(s.mesh.idents, token)
-	s.mesh.left[token] = time.Now()
 	delete(s.banks, bankKey(token))
-	for key, h := range s.cargo {
-		if h.Owner == token {
-			delete(s.cargo, key)
-		}
-	}
 }
 
 // EditCharacter is the site's edit on a mesh host: whichever host has the
@@ -729,6 +693,16 @@ func (s *Server) meshWrite(row *rowCopy, keys []string, grants []mesh.Grant) err
 // meshFlush writes everything unsaved; for leaving (nil for none) also all its
 // storage, and the release. Under structWriteMu, s.mu NOT held.
 func (s *Server) meshFlush(leaving *identity) error {
+	err := s.meshFlushOnce(leaving)
+	if errors.Is(err, store.ErrVehicleStale) {
+		// One vehicle that is not ours must not keep the rest from being saved.
+		s.sameVehicles(nil)
+		err = s.meshFlushOnce(leaving)
+	}
+	return err
+}
+
+func (s *Server) meshFlushOnce(leaving *identity) error {
 	m := s.mesh
 	b := &m.unsaved
 	if m.dead.Load() {
@@ -736,10 +710,23 @@ func (s *Server) meshFlush(leaving *identity) error {
 	}
 	// Until a crew's first save is in, a save of one is a save of all: a crash
 	// after it would leave the others on the far side of the border.
+	// So is a save of the ship they came in.
+	s.mu.Lock()
+	for _, key := range slices.Collect(maps.Keys(b.keys)) {
+		if v := s.vehicles[key]; v != nil {
+			for _, mate := range v.crew {
+				if mate.id.mesh.arrived {
+					b.add(mate, nil, nil)
+				}
+			}
+		}
+	}
+	s.mu.Unlock()
 	for _, id := range slices.Collect(maps.Keys(b.rows)) {
 		if !id.mesh.arrived {
 			continue
 		}
+		b.add(nil, []string{id.mesh.ship}, nil)
 		for _, mate := range id.mesh.crew {
 			if mate.id.mesh.arrived {
 				b.add(mate, nil, nil) // unless a newer one waits already
@@ -761,15 +748,15 @@ func (s *Server) meshFlush(leaving *identity) error {
 	}
 	if leaving != nil {
 		keys[bankKey(leaving.token)] = true
-		for key, h := range s.cargo {
-			if h.Owner == leaving.token {
-				keys[key] = true
-			}
-		}
 	}
 	var buildings []string
+	var vw vehicleWrite
 	for key := range keys {
-		if h, ok := s.holdOrBankLocked(key); ok {
+		if v := s.vehicles[key]; v != nil {
+			vw.add(s, v)
+			continue
+		}
+		if h, ok := s.bankLocked(key); ok {
 			if h == nil {
 				continue
 			}
@@ -791,6 +778,7 @@ func (s *Server) meshFlush(leaving *identity) error {
 		}
 	}
 	s.mu.Unlock()
+	save.Make, save.Vehicles, save.Drop, save.Notes = vw.mk, vw.put, vw.drop, vw.notes
 	for id, row := range b.rows {
 		if id.mesh.away.Load() {
 			continue
@@ -806,7 +794,7 @@ func (s *Server) meshFlush(leaving *identity) error {
 	if leaving != nil {
 		part(leaving).Release = true
 	}
-	if len(chars) == 0 && len(save.Put) == 0 && len(save.Delete) == 0 && len(save.Grants) == 0 {
+	if len(chars) == 0 && len(save.Put) == 0 && len(save.Delete) == 0 && len(save.Grants) == 0 && len(vw.of) == 0 {
 		*b = meshBatch{}
 		return nil
 	}
@@ -822,6 +810,7 @@ func (s *Server) meshFlush(leaving *identity) error {
 		err = m.host.Save(ctx, save)
 		cancel()
 	}
+	vw.done(s, err)
 	switch {
 	case err == nil:
 		for id, row := range b.rows {
@@ -833,6 +822,9 @@ func (s *Server) meshFlush(leaving *identity) error {
 		if leaving != nil {
 			leaving.closed = true // begin holds its putMu
 		}
+		for _, v := range vw.of {
+			v.crew = nil
+		}
 		*b = meshBatch{}
 	case errors.Is(err, mesh.ErrLeaseLost), errors.Is(err, mesh.ErrPlaceLost):
 		m.lose(err)
@@ -842,28 +834,155 @@ func (s *Server) meshFlush(leaving *identity) error {
 			s.meshDrop(id, err.Error())
 		}
 		s.reloadBuildings(buildings)
+		s.sameVehicles(vw.of)
 	default:
-		log.Printf("mesh: %d character(s) and %d building(s) not saved yet: %v", len(chars), len(buildings), err)
+		log.Printf("mesh: %d character(s) and %d building(s) and %d vehicle(s) not saved yet: %v", len(chars), len(buildings), len(vw.of), err)
 	}
 	return err
 }
 
-// safePlace is where a character comes back to. On a planet that is the pad,
-// and nothing is written; in space it is where it stands on the station, or
-// wherever its ship was.
+// safePlace is where a character comes back to: what it sits in, or sat in when
+// the connection ended, or where it stands on the station. On foot on a planet
+// that is the port.
 func (s *Server) safePlace(c *client) *mesh.SafePlace {
-	if !s.inSpace() || c == nil {
+	if c == nil {
 		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if e := c.entity; e != nil && c.seat == 0 && s.terrain.At(e.State.Pos).Deck != nil {
-		return &mesh.SafePlace{Place: s.mesh.place.ID, Pos: e.State.Pos, Foot: true}
+	at := &mesh.SafePlace{Place: s.mesh.place.ID, Foot: true}
+	if c.sat != nil {
+		*at = *c.sat
+		at.Pos, at.Quat = c.shipPos, c.shipQuat
+	} else if e := c.entity; e != nil {
+		at.Pos = e.State.Pos
 	}
-	if c.shipQuat == [4]float64{} {
-		return nil
+	return at
+}
+
+// vehicleCheck compares which vehicles are here with what the database says. They
+// differ after a failover to a standby that had not heard of a crossing: the
+// ship is then in two memories, or in none. No lock held.
+func (s *Server) vehicleCheck(ctx context.Context) {
+	s.mu.Lock()
+	here := map[string]bool{}
+	for id, v := range s.vehicles {
+		here[id] = v.stored && !v.gone && !v.handed && !v.held()
 	}
-	return &mesh.SafePlace{Place: s.mesh.place.ID, Pos: c.shipPos, Quat: c.shipQuat}
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	rows, err := s.mesh.host.VehicleIDs(ctx, s.mesh.place)
+	if err != nil {
+		if ctx.Err() == nil {
+			log.Printf("%v", err)
+		}
+		return
+	}
+	same := true
+	for id, arriving := range rows {
+		if _, ok := here[id]; !ok && !arriving {
+			same = false
+		}
+	}
+	for id, sure := range here {
+		if _, ok := rows[id]; !ok && sure {
+			same = false
+		}
+	}
+	if !same {
+		s.structWriteMu.Lock()
+		s.sameVehicles(nil)
+		s.structWriteMu.Unlock()
+	}
+}
+
+// sameVehicles makes the vehicles here the ones the database has in this place:
+// one it has elsewhere, or not at all, goes, and one it has here and we do not
+// know comes. The holds and owners of those in of are read back too: what went
+// in or out was a move with a bag that is not ours. Under structWriteMu, s.mu
+// NOT held.
+func (s *Server) sameVehicles(of []*vehicle) {
+	// Looked at before reading: what left by itself after that is not taken for
+	// lost, nor what came for unknown.
+	s.mu.Lock()
+	here := map[string]*vehicle{}
+	for id, v := range s.vehicles {
+		if v.stored && !v.handed && !v.held() {
+			here[id] = v
+		}
+	}
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	rows, err := s.mesh.host.Vehicles(ctx, s.mesh.place)
+	if err != nil {
+		log.Printf("mesh: reading the vehicles again: %v", err)
+		if of != nil {
+			s.mesh.lose(err) // the world shows what is not so, and must not be saved
+		}
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range rows {
+		v := s.vehicles[r.ID]
+		delete(here, r.ID)
+		switch {
+		case v == nil && r.ArrivalID == "":
+			log.Printf("vehicle: %s %s is here after all", r.Def, r.ID)
+			if err := s.loadVehicle(r); err != nil {
+				s.mesh.lose(err)
+				return
+			}
+			s.tellOwner(r.Owner)
+		case v == nil: // its crossing is not over
+		case slices.Contains(of, v), r.Rev > v.Rev: // or its owner was deleted
+			v.Rev = max(v.Rev, r.Rev)
+			if slices.Contains(of, v) {
+				v.Stacks = r.Stacks
+			}
+			if v.Owner != r.Owner {
+				s.setOwner(v, r.Owner, r.OwnerName)
+			}
+			if err := s.normalizeHold(v); err != nil {
+				s.mesh.lose(err)
+				return
+			}
+		}
+	}
+	for id, v := range here {
+		if s.vehicles[id] != v || v.handed || v.held() {
+			continue
+		}
+		log.Printf("vehicle: %s %s is not here", v.Def, id)
+		s.loseVehicle(v)
+	}
+	s.syncWorldEnts()
+}
+
+// loseVehicle forgets v, which has a row in another place or none. Whoever sits
+// in it is put down where one arrives. Under s.mu.
+func (s *Server) loseVehicle(v *vehicle) {
+	for _, c := range s.clients {
+		if v.ent == nil || c.seat == 0 || c.seatVehicle != v.ent.ID {
+			continue
+		}
+		c.seatVehicle, c.seat, c.sat = 0, 0, nil
+		if s.inSpace() {
+			s.standInSpace(c, nil)
+		} else {
+			c.entity.State = s.clearSpawn(c.entity.ID)
+			c.entity.PrevLook = c.entity.State.Facing
+		}
+	}
+	if v.ent != nil {
+		s.world.Remove(v.ent.ID)
+		v.ent = nil
+	}
+	delete(s.vehicles, v.ID)
+	delete(s.mesh.unsaved.keys, v.ID)
+	s.tellOwner(v.Owner)
 }
 
 // reloadBuildings puts the stored state of keys back into the world after a

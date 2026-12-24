@@ -74,7 +74,7 @@ check('S->C props[0]', decoded[4],
 check('S->C props[1]', decoded[5],
   'prop asset=prop.dish pos=-8,0.5,4 quat=0.5,-0.5,0.5,0.5 scale=1.5')
 check('S->C seat_result', decoded[6],
-  'seat_result entity=168496141 seat=2 result=2')
+  'seat_result entity=168496141 seat=2 result=4')
 // Phase 28: the hit event's trailing u8 flags (bit 0 headshot), and the
 // 20-byte form the other hit sources still send, read as flags 0.
 check('S->C hit (flags)', decoded[7],

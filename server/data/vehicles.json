@@ -4,7 +4,7 @@
     {
       "id": "vehicle.rover",
       "name": "Rover",
-      "desc": "Your own rover, parked at your dock. Owning it is driving it.",
+      "desc": "Two seats and a hold. It stands where it was left, with what is in it.",
       "asset": "vehicle.rover.v1",
       "moves": "ground",
       "seats": [
@@ -28,7 +28,7 @@
     {
       "id": "ship.v1",
       "name": "Scout Ship",
-      "desc": "Your own ship, built at your dock and parked on its pad. Owning it is flying it.",
+      "desc": "Three seats and a big hold, built at a dock. It stands where it was left, with what is in it.",
       "asset": "ship.v1",
       "moves": "air",
       "seats": [

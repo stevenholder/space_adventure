@@ -20,15 +20,14 @@ func TestLogsHoldNoToken(t *testing.T) {
 
 	st := openTestStore(t)
 	s := &Server{store: st, reg: testRegistry(),
-		cargo: map[string]*cargoHold{cargoKey(token, "ship.v1"): {Key: cargoKey(token, "ship.v1"), Owner: token, Item: "ship.v1"}},
-		banks: map[string]*cargoHold{bankKey(token): {Key: bankKey(token), Owner: token, Item: bankItem}}}
+		banks: map[string]*bankBox{bankKey(token): {Key: bankKey(token), Owner: token, Item: bankItem}}}
 	id := joinIdentity(context.Background(), st, s.reg, token, "Kade", [3]float64{}, nil)
 	st.Close() // every call fails from here
-	s.persistKeys([]string{cargoKey(token, "ship.v1"), bankKey(token)})
+	s.persistKeys([]string{bankKey(token)})
 	loadPlayer(context.Background(), st, token)
 	id.Close(context.Background())
 
-	for _, want := range []string{"storage: persisting", "identity: load", "identity: save", store.LogID(token), "ship.v1"} {
+	for _, want := range []string{"storage: persisting", "identity: load", "identity: save", store.LogID(token)} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the log misses %q", want)
 		}

@@ -27,7 +27,7 @@ var (
 )
 
 // world is an empty migrated database with characters kade and vex in haven,
-// each with a rifle, a bank and a ship's hold.
+// each with a rifle and a bank.
 type world struct {
 	t  *testing.T
 	st *store.Store
@@ -63,7 +63,6 @@ func newWorld(t *testing.T) *world {
 		w.ok(st.PutPlayer(ctx, &store.Player{Token: "tok-" + name, CharacterID: name, Name: name, AccountID: "acc", Credits: 100, Planet: "haven",
 			Inventory: store.Stacks{{Item: "weapon.pulse", Qty: 1, UID: uid + 1}, {Item: "mat.parts", Qty: 5}}}))
 		w.ok(st.PutStructure(ctx, &store.Structure{ID: "bank:tok-" + name, Owner: "tok-" + name, Item: "bank", Stacks: store.Stacks{{Item: "weapon.smg", Qty: 1, UID: uid + 2}}}))
-		w.ok(st.PutStructure(ctx, &store.Structure{ID: "cargo:tok-" + name + ":ship.v1", Owner: "tok-" + name, Item: "ship.v1", Stacks: store.Stacks{{Item: "weapon.dmr", Qty: 1, UID: uid + 3}}}))
 	}
 	return w
 }
@@ -154,14 +153,19 @@ func (w *world) audit(uids ...int64) {
 	for _, r := range rows {
 		add(r.Stacks)
 	}
+	vehicles, err := store.ReadVehicles(ctx, w.st.DB, "1 = 1")
+	w.ok(err)
+	for _, v := range vehicles {
+		add(v.Stacks)
+	}
 	slices.Sort(got)
 	if len(uids) == 0 {
-		uids = []int64{11, 12, 13, 21, 22, 23}
+		uids = []int64{11, 12, 21, 22}
 	}
 	if !slices.Equal(got, uids) {
 		w.t.Errorf("item uids %v, want %v", got, uids)
 	}
-	if n := w.count(`SELECT count(*) FROM player p WHERE arrival_id IS NOT NULL AND NOT EXISTS
+	if n := w.count(`SELECT count(*) FROM (SELECT arrival_id FROM player UNION ALL SELECT arrival_id FROM vehicle) p WHERE arrival_id IS NOT NULL AND NOT EXISTS
 		(SELECT 1 FROM mesh_transfer t WHERE t.id = p.arrival_id AND t.state = 'committed')`); n != 0 {
 		w.t.Errorf("%d arrivals without their transfer", n)
 	}
@@ -214,7 +218,7 @@ func TestTakeSaveRelease(t *testing.T) {
 	w := newWorld(t)
 	h := w.host(haven)
 	c := w.take(h, "kade", haven)
-	if c.ID != "kade" || c.Epoch != 1 || len(c.Row.Inventory) != 2 || len(c.Storage) != 2 {
+	if c.ID != "kade" || c.Epoch != 1 || len(c.Row.Inventory) != 2 || len(c.Storage) != 1 {
 		t.Fatalf("taken: %+v", c)
 	}
 	// F16: a second login finds a live owner, on this host or another.
@@ -452,7 +456,7 @@ func TestEditAndDeleteEndOwnership(t *testing.T) {
 	if n := w.count(`SELECT count(*) FROM player`); n != 1 {
 		t.Fatalf("%d characters, want 1", n)
 	}
-	w.audit(11, 12, 13)
+	w.audit(11, 12)
 }
 
 // F28: a host of haven neither reads, overwrites nor deletes a building of
@@ -691,6 +695,75 @@ func TestCrossing(t *testing.T) {
 	w.audit()
 }
 
+// The vehicle a crew sits in moves with them, in the same commit, or none of
+// them does (docs/VEHICLES.md "On the mesh"). Whose it is does not matter.
+func TestCrossingInAVehicle(t *testing.T) {
+	w := newWorld(t)
+	src, dst, tr, cs := w.crossing("kade")
+	ship := store.Vehicle{ID: "ship", Def: "ship.v1", Owner: "vex", OwnerName: "Vex", State: store.VehicleWorld, Health: 400,
+		Rev: 1, Stacks: store.Stacks{{Item: "weapon.dmr", Qty: 1, UID: 31}}, MadeMs: 1, UsedMs: 1}
+	uids := []int64{11, 12, 21, 22, 31}
+	w.ok(src.Save(ctx, Save{Place: haven, Make: []store.Vehicle{ship}}))
+	there := func(place string) {
+		t.Helper()
+		rows, err := store.ReadVehicles(ctx, w.st.DB, "planet = $1", place)
+		w.ok(err)
+		if len(rows) != 1 || rows[0].Owner != "vex" || len(rows[0].Stacks) != 1 {
+			t.Fatalf("in %s: %+v", place, rows)
+		}
+		w.audit(uids...)
+	}
+	frozen := ship
+	frozen.Rev, frozen.Pos = 2, [3]float64{1, 2, 3}
+	cross := snap(`{}`)
+	cross.Vehicle = &frozen
+
+	// Somebody wrote it after the freeze, or it is not there: nobody moves.
+	late := ship
+	late.Rev = 5
+	w.ok(src.Save(ctx, Save{Place: haven, Vehicles: []store.Vehicle{late}}))
+	_, err := dst.Commit(ctx, tr.ID, cross, w.arrivals(cs...))
+	w.want(err, ErrNotOwner)
+	if n := w.count(`SELECT count(*) FROM player WHERE character_id = 'kade' AND planet = 'haven' AND arrival_id IS NULL`); n != 1 {
+		t.Fatal("kade went without the ship")
+	}
+	there("haven")
+
+	frozen.Rev = 6
+	for range 2 { // the answer to the first was lost
+		_, err = dst.Commit(ctx, tr.ID, cross, w.arrivals(cs...))
+		w.ok(err)
+		there("space")
+	}
+	late.Rev = 7
+	w.want(src.Save(ctx, Save{Place: haven, Vehicles: []store.Vehicle{late}}), store.ErrVehicleStale)
+
+	// Its whole crew is deleted before anybody saved: the row stays, and the
+	// crossing with it, until the vehicle is written.
+	w.ok(w.st.DeletePlayer(ctx, "tok-kade"))
+	w.exec(`UPDATE mesh_transfer SET expires_ms = 1`)
+	w.ok(w.db.Sweep(ctx))
+	uids = []int64{21, 22, 31}
+	there("space")
+	rows, err := dst.Vehicles(ctx, space)
+	w.ok(err)
+	if len(rows) != 1 || rows[0].ArrivalID != tr.ID || rows[0].Pos != frozen.Pos {
+		t.Fatalf("the next host reads %+v", rows)
+	}
+	rows[0].Rev++
+	w.ok(dst.Save(ctx, Save{Place: space, Vehicles: rows}))
+	w.ok(w.db.Sweep(ctx))
+	if n := w.count(`SELECT (SELECT count(*) FROM mesh_transfer) + (SELECT count(*) FROM vehicle WHERE arrival_id IS NOT NULL)`); n != 0 {
+		t.Fatal("the crossing is not over")
+	}
+	rows[0].Rev++
+	w.ok(dst.Save(ctx, Save{Place: space, Drop: rows, Notes: []store.Note{{ID: "n", CharacterID: "vex", JSON: `{"taken":{}}`}}}))
+	w.audit(21, 22)
+	if n := w.count(`SELECT count(*) FROM mesh_inbox WHERE character_id = 'vex'`); n != 1 {
+		t.Fatal("no note")
+	}
+}
+
 // F2, F3, F20, F24: every way a commit is refused leaves the source owning.
 func TestCommitRefused(t *testing.T) {
 	for name, spoil := range map[string]struct {
@@ -724,7 +797,7 @@ func TestCommitRefused(t *testing.T) {
 	}
 	w := newWorld(t)
 	_, dst, tr, cs := w.crossing("kade")
-	_, err := dst.Commit(ctx, tr.ID, Snapshot{Version: 2}, w.arrivals(cs...))
+	_, err := dst.Commit(ctx, tr.ID, Snapshot{Version: SnapshotVersion + 1}, w.arrivals(cs...))
 	w.want(err, ErrSnapshot)
 	other, err := w.db.Register(ctx, HostInfo{DataHash: "other data"})
 	w.ok(err)
@@ -832,7 +905,7 @@ func TestRecover(t *testing.T) {
 	c := got[0].Characters[0]
 	w.exec(`UPDATE mesh_transfer SET expires_ms = 1`)
 	w.ok(w.db.Sweep(ctx))
-	w.audit(11, 12, 13) // the snapshot is still there
+	w.audit(11, 12) // the snapshot is still there
 	w.ok(third.Save(ctx, Save{Place: space, Characters: []CharacterSave{{Character: c.Character, Row: c.Row, Arrived: true}}}))
 	if got, err = third.Recover(ctx, space); err != nil || len(got) != 0 {
 		t.Fatalf("recovered %+v, %v after the first save", got, err)

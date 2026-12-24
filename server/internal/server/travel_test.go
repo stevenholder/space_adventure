@@ -123,21 +123,37 @@ func newTravelRig(t *testing.T, space MeshOptions) *travelRig {
 		uids = append(uids, it.UID)
 		stacks = append(stacks, it)
 	}
-	p.Inventory = append(p.Inventory, store.Stack{Item: sim.ShipItemID, Qty: 1}, stacks[0])
+	p.Inventory = append(p.Inventory, stacks[0])
 	if err := r.st.PutPlayer(context.Background(), &p); err != nil {
 		t.Fatal(err)
 	}
-	for id, st := range map[string]store.Stack{bankKey(pilotToken): stacks[1], cargoKey(pilotToken, sim.ShipItemID): stacks[2]} {
-		item := sim.ShipItemID
-		if strings.HasPrefix(id, "bank:") {
-			item = bankItem
-		}
-		if err := r.st.PutStructure(context.Background(), &store.Structure{ID: id, Owner: pilotToken, Item: item, Planet: "haven", Stacks: store.Stacks{st}}); err != nil {
-			t.Fatal(err)
-		}
+	if err := r.st.PutStructure(context.Background(), &store.Structure{ID: bankKey(pilotToken), Owner: pilotToken, Item: bankItem, Planet: "haven", Stacks: store.Stacks{stacks[1]}}); err != nil {
+		t.Fatal(err)
 	}
+	p.Planet = "haven"
+	r.ship(&p, stacks[2])
 	t.Cleanup(func() { r.wantOnce(uids) })
 	return r
+}
+
+// ship gives p one, towed: it stands where p comes in.
+func (r *travelRig) ship(p *store.Player, hold ...store.Stack) {
+	r.t.Helper()
+	v := store.Vehicle{ID: "ship-" + p.Name, Def: sim.ShipID, Owner: p.CharacterID, OwnerName: p.Name, Planet: p.Planet,
+		State: store.VehicleTowed, Health: 400, Stacks: hold, MadeMs: 1, UsedMs: time.Now().UnixMilli()}
+	if err := store.MakeVehicle(context.Background(), r.st.DB, &v); err != nil {
+		r.t.Fatal(err)
+	}
+	for _, s := range []*sector{r.haven, r.space} { // they have read their vehicles already
+		if s.Place() == p.Planet {
+			s.mu.Lock()
+			err := s.loadVehicle(v)
+			s.mu.Unlock()
+			if err != nil {
+				r.t.Fatal(err)
+			}
+		}
+	}
 }
 
 // wantOnce checks what must hold after every test: every item is in the
@@ -145,7 +161,7 @@ func newTravelRig(t *testing.T, space MeshOptions) *travelRig {
 func (r *travelRig) wantOnce(uids []int64) {
 	r.haven.CloseAll()
 	r.space.CloseAll()
-	rows, err := r.st.DB.Query(`SELECT inventory::text FROM player UNION ALL SELECT stacks::text FROM structure`)
+	rows, err := r.st.DB.Query(`SELECT inventory::text FROM player UNION ALL SELECT stacks::text FROM structure UNION ALL SELECT stacks FROM vehicle`)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -167,7 +183,8 @@ func (r *travelRig) wantOnce(uids []int64) {
 	}
 	var credits, bad int
 	r.scan(&credits, `SELECT credits FROM player WHERE token = $1`, pilotToken)
-	r.scan(&bad, `SELECT count(*) FROM player p WHERE arrival_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mesh_transfer t WHERE t.id = p.arrival_id AND t.state = 'committed')`)
+	r.scan(&bad, `SELECT count(*) FROM (SELECT arrival_id FROM player UNION ALL SELECT arrival_id FROM vehicle) p
+		WHERE arrival_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mesh_transfer t WHERE t.id = p.arrival_id AND t.state = 'committed')`)
 	if credits != 321 || bad != 0 {
 		r.t.Errorf("%d credits, %d arrivals without a transfer", credits, bad)
 	}
@@ -366,7 +383,7 @@ func (r *travelRig) launchAs(token string, s *sector, pos, dir sim.Vec, speed fl
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		for _, e := range s.worldEnts {
-			if v, ok := e.Data.(*sim.ShipState); ok && v.Owner == token {
+			if v, ok := e.Data.(*sim.ShipState); ok && s.vehicleOf(e).Owner == c.char {
 				s.freeSeat(c)
 				v.Seats[1] = c.id
 				c.seat, c.seatVehicle = 1, e.ID
@@ -375,6 +392,7 @@ func (r *travelRig) launchAs(token string, s *sector, pos, dir sim.Vec, speed fl
 				right = sim.Vec{up[1]*dir[2] - up[2]*dir[1], up[2]*dir[0] - up[0]*dir[2], up[0]*dir[1] - up[1]*dir[0]}
 				e.Pos, e.Vel, e.Quat = [3]float64(pos), [3]float64(dir.Scale(speed)), [4]float64(sim.QuatFromBasis(right, up, dir))
 				v.Grounded, v.Space, v.Omega = false, true, sim.Vec{}
+				c.sat, c.shipPos, c.shipQuat = s.seatedIn(c, s.vehicleOf(e)), e.Pos, e.Quat
 				return true
 			}
 		}
@@ -395,6 +413,9 @@ func TestTravelThereAndBack(t *testing.T) {
 	c.cooldowns = map[string]time.Time{"use.medkit": time.Now().Add(time.Minute)}
 	r.haven.mu.Unlock()
 	epoch := c.ident.mesh.char.Epoch
+	r.space.mu.Lock()
+	r.space.builders = nil // as if they had never built when it started
+	r.space.mu.Unlock()
 	r.launch(r.haven, up.Scale(2790), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	eventually(t, "the first save", func() bool {
@@ -414,17 +435,20 @@ func TestTravelThereAndBack(t *testing.T) {
 		t.Errorf("arrived with health %d, %d rounds, cooldown %v, epoch %d after %d", n.vitals.Health, n.entity.Magazine,
 			n.coolingFor("use.medkit", time.Now()), n.ident.mesh.char.Epoch, epoch)
 	}
-	if b, h := r.space.banks[bankKey(pilotToken)], r.space.cargo[cargoKey(pilotToken, sim.ShipItemID)]; b == nil || h == nil || len(b.Stacks) != 1 || len(h.Stacks) != 1 {
+	if b, h := r.space.banks[bankKey(pilotToken)], r.space.vehicles["ship-Kade"]; b == nil || h == nil || len(b.Stacks) != 1 || len(h.Stacks) != 1 {
 		t.Error("the bank or the hold did not come along")
+	}
+	if r.space.builders[pilotToken] != n.char {
+		t.Error("a machine they build there will not know their vehicle")
 	}
 	r.space.mu.Unlock()
 	r.haven.mu.Lock()
 	for _, e := range r.haven.world.Ents {
 		if v, ok := e.Data.(*sim.ShipState); ok {
-			t.Errorf("a ship of %q is still at Haven", v.OwnerName)
+			t.Errorf("a ship of %q is still at Haven", v.Name)
 		}
 	}
-	if len(r.haven.banks)+len(r.haven.cargo)+len(r.haven.seats) != 0 {
+	if len(r.haven.banks)+len(r.haven.seats) != 0 || r.haven.vehicles["ship-Kade"] != nil {
 		t.Error("Haven kept the bank, the hold or the login")
 	}
 	r.haven.mu.Unlock()
@@ -528,7 +552,7 @@ func TestTravelCrew(t *testing.T) {
 	pilot := r.space.pilot()
 	r.space.mu.Lock()
 	ship, bank := r.space.vehicleByID(pilot.seatVehicle)
-	if ship == nil || ship.Data.(*sim.ShipState).Owner != pilotToken || len(r.space.world.Ents) != 1 {
+	if ship == nil || r.space.vehicleOf(ship).Owner != pilot.char || len(r.space.world.Ents) != 2 {
 		t.Fatalf("the ship in space: %+v of %d", ship, len(r.space.world.Ents))
 	}
 	for seat, token := range map[uint16]string{1: pilotToken, 2: "tok-wren", 3: "tok-sol"} {
@@ -569,7 +593,7 @@ func TestTravelCrew(t *testing.T) {
 	r.haven.mu.Lock()
 	defer r.haven.mu.Unlock()
 	e, _ := r.haven.vehicleByID(back.seatVehicle)
-	if back.seat != 2 || e == nil || e.Data.(*sim.ShipState).Owner != pilotToken {
+	if back.seat != 2 || e == nil || r.haven.vehicleOf(e).Owner != back.char {
 		t.Errorf("back in seat %d of %+v", back.seat, e)
 	}
 }
@@ -598,8 +622,9 @@ func TestTravelCrewRefused(t *testing.T) {
 		both(what, 1)
 	}
 	retry("refused:downed", func(_, wren *client, _ *sim.ShipState) { wren.vitals.BleedTicks = 1000 })
-	retry("refused:owner", func(_, wren *client, v *sim.ShipState) { wren.vitals.BleedTicks, v.Owner = 0, "tok-else" })
-	retry("refused:unavailable", func(_, wren *client, v *sim.ShipState) { v.Owner = pilotToken; wren.link.Load().travel = false })
+	retry("refused:unavailable", func(_, wren *client, _ *sim.ShipState) {
+		wren.vitals.BleedTicks, wren.link.Load().travel = 0, false
+	})
 	if r.haven.pilot() == nil || r.haven.player("tok-wren") == nil || r.place() != "haven" {
 		t.Fatal("somebody left")
 	}
@@ -747,7 +772,12 @@ func TestTravelClosed(t *testing.T) {
 		t.Errorf("%d transfers", asked)
 	}
 	r.launch(r.space, up.Scale(4000), up, 40)
-	eventually(t, "it flies on", func() bool { return sim.Vec(r.space.pilot().shipPos).Len() > 4050 })
+	c := r.space.pilot()
+	eventually(t, "it flies on", func() bool {
+		r.space.mu.Lock()
+		defer r.space.mu.Unlock()
+		return sim.Vec(c.shipPos).Len() > 4050
+	})
 }
 
 func (r *travelRig) intercept(s *sector, f func(next http.Handler, w http.ResponseWriter, r *http.Request) bool) {
@@ -911,8 +941,8 @@ func TestTravelFirstSaveUndone(t *testing.T) {
 	}
 	r.space.mu.Lock()
 	ships, seat := 0, c.seat
-	for _, e := range r.space.world.Ents {
-		if _, ok := e.Data.(*sim.ShipState); ok {
+	for _, v := range r.space.vehicles {
+		if !v.public {
 			ships++
 		}
 	}
@@ -928,18 +958,43 @@ func TestTravelFirstSaveUndone(t *testing.T) {
 func TestTravelCrossingUndone(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
 	f := fly(t, r.url, "?mesh=1")
-	if _, err := r.st.DB.Exec(`CREATE TABLE standby AS SELECT * FROM player`); err != nil {
-		t.Fatal(err)
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-300), up, 40)
+	r.haven.pilot().ident.Mutate(func(*store.Player) {})
+	r.haven.pilot().ident.save(context.Background()) // in the ship
+	for _, table := range []string{"player", "vehicle"} {
+		if _, err := r.st.DB.Exec(`CREATE TABLE standby_` + table + ` AS SELECT * FROM ` + table); err != nil {
+			t.Fatal(err)
+		}
+		defer r.st.DB.Exec(`DROP TABLE standby_` + table)
 	}
-	defer r.st.DB.Exec(`DROP TABLE standby`)
-	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-20), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	eventually(t, "Haven let go", func() bool { return r.haven.pilot() == nil })
 	was := r.space.pilot()
 	if _, err := r.st.DB.Exec(`UPDATE player p SET owner_host = s.owner_host, owner_epoch = s.owner_epoch, planet = s.planet,
-		arrival_id = s.arrival_id, save_rev = s.save_rev, safe_place = s.safe_place FROM standby s WHERE s.token = p.token`); err != nil {
+		arrival_id = s.arrival_id, save_rev = s.save_rev, safe_place = s.safe_place FROM standby_player s WHERE s.token = p.token`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := r.st.DB.Exec(`UPDATE vehicle v SET planet = s.planet, x = s.x, y = s.y, z = s.z, rev = s.rev, arrival_id = s.arrival_id,
+		stacks = s.stacks FROM standby_vehicle s WHERE s.id = v.id`); err != nil {
+		t.Fatal(err)
+	}
+	// The ship alone first: its refusal must not keep anything else unsaved.
+	const ship = "ship-Kade"
+	r.space.structWriteMu.Lock()
+	r.space.mu.Lock()
+	r.space.vehicles[ship].crew, was.ident.mesh.arrived = nil, false
+	other := r.space.newVehicle(r.space.reg.Vehicles[sim.ShipID])
+	r.space.stand(other, 0, r.space.openSpace(), sim.Quat{0, 0, 0, 1})
+	r.space.mu.Unlock()
+	err := r.space.writeMoveLocked(nil, ship, other.ID)
+	r.space.structWriteMu.Unlock()
+	var saved int
+	r.scan(&saved, `SELECT count(*) FROM vehicle WHERE id = $1`, other.ID)
+	r.space.mu.Lock()
+	if r.space.vehicles[ship] != nil || was.seat != 0 || saved != 1 || err != nil {
+		t.Errorf("space still has the ship: seat %d, the other saved %d times, %v", was.seat, saved, err)
+	}
+	r.space.mu.Unlock()
 	was.ident.save(context.Background()) // refused
 	eventually(t, "the pilot is dropped", func() bool { return r.space.pilot() != was })
 	f.conn.Close()
@@ -947,12 +1002,18 @@ func TestTravelCrossingUndone(t *testing.T) {
 	if c := r.haven.pilot(); c == nil || g.id != c.id || r.place() != "haven" {
 		t.Fatalf("logged in as %d in %s, the pilot is %+v", g.id, r.place(), c)
 	}
+	c := r.haven.pilot()
+	r.haven.mu.Lock()
+	defer r.haven.mu.Unlock()
+	if v := r.haven.vehicles[ship]; v == nil || v.ent == nil || c.seat != 1 || c.seatVehicle != v.ent.ID || len(v.Stacks) != 1 {
+		t.Errorf("not back in the ship: seat %d, %+v", c.seat, v)
+	}
 }
 
 // Somebody who logs out in space comes back in their ship, where it was.
 func TestTravelLoginInSpace(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
-	r.space.streamStay, r.space.mesh.stay = 200*time.Millisecond, 200*time.Millisecond
+	r.space.streamStay = 200 * time.Millisecond
 	f := fly(t, r.url, "?mesh=1")
 	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
@@ -961,11 +1022,15 @@ func TestTravelLoginInSpace(t *testing.T) {
 	eventually(t, "the pilot and the ship are gone", func() bool {
 		r.space.mu.Lock()
 		defer r.space.mu.Unlock()
-		return len(r.space.clients) == 0 && len(r.space.world.Ents) == 0
+		v := r.space.vehicles["ship-Kade"]
+		if len(r.space.clients) == 0 && !v.empty.IsZero() {
+			v.empty = time.Now().Add(-vehicleAlone)
+		}
+		return v.ent == nil && v.State == store.VehicleAway
 	})
-	f.mu.Lock()
-	last := f.path[len(f.path)-1]
-	f.mu.Unlock()
+	r.space.mu.Lock()
+	last := sim.Vec(r.space.vehicles["ship-Kade"].Pos)
+	r.space.mu.Unlock()
 	g := fly(t, r.url, "?mesh=1")
 	eventually(t, "a snapshot with the ship", func() bool { g.mu.Lock(); defer g.mu.Unlock(); return len(g.path) > 0 })
 	g.mu.Lock()
@@ -981,17 +1046,28 @@ func TestTravelBadSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	good := shipSnapshot{Crew: []traveller{{CharacterID: "a", Seat: 1}}}
+	good := shipSnapshot{Vehicle: store.Vehicle{ID: "v", Def: sim.ShipID}, Crew: []traveller{{CharacterID: "a", Seat: 1}}}
+	const version = mesh.SnapshotVersion
 	for name, change := range map[string]func(*shipSnapshot) int{
-		"version":      func(*shipSnapshot) int { return 2 },
-		"nobody":       func(x *shipSnapshot) int { x.Crew = nil; return 1 },
-		"seat":         func(x *shipSnapshot) int { x.Crew[0].Seat = 9; return 1 },
-		"unknown item": func(x *shipSnapshot) int { x.Crew[0].Row.Inventory = store.Stacks{{Item: "nope", Qty: 1}}; return 1 },
+		"version":   func(*shipSnapshot) int { return version - 1 },
+		"nobody":    func(x *shipSnapshot) int { x.Crew = nil; return version },
+		"no ship":   func(x *shipSnapshot) int { x.Vehicle.ID = ""; return version },
+		"no flying": func(x *shipSnapshot) int { x.Vehicle.Def = "vehicle.rover"; return version },
+		"in the hold": func(x *shipSnapshot) int {
+			it := store.Stack{Item: "weapon.pulse", Qty: 1, UID: 5}
+			x.Crew[0].Row.Inventory, x.Vehicle.Stacks = store.Stacks{it}, store.Stacks{it}
+			return version
+		},
+		"seat": func(x *shipSnapshot) int { x.Crew[0].Seat = 9; return version },
+		"unknown item": func(x *shipSnapshot) int {
+			x.Crew[0].Row.Inventory = store.Stacks{{Item: "nope", Qty: 1}}
+			return version
+		},
 		"twice": func(x *shipSnapshot) int {
 			it := store.Stack{Item: "weapon.pulse", Qty: 1, UID: 5}
 			x.Crew[0].Row.Inventory = store.Stacks{it}
 			x.Crew[0].Storage = []store.Structure{{ID: "bank", Stacks: store.Stacks{it}}}
-			return 1
+			return version
 		},
 	} {
 		x := good
@@ -1003,7 +1079,7 @@ func TestTravelBadSnapshot(t *testing.T) {
 		}
 	}
 	raw, _ := json.Marshal(good)
-	if _, err := s.readSnapshot(1, raw); err != nil {
+	if _, err := s.readSnapshot(version, raw); err != nil {
 		t.Errorf("a good one: %v", err)
 	}
 }

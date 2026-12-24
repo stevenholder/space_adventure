@@ -9,14 +9,18 @@ import (
 func TestBooks(t *testing.T) {
 	const bag = `[{"item":"ammo.cell","qty":120},{"item":"weapon.dmr","qty":1,"uid":7,"mods":[{"item":"attach.scope","qty":1,"uid":8}]}]`
 	good := []record{{kind: "player", who: "run-1", credits: 5, stacks: bag}, {kind: "player", who: "run-2", credits: 5, stacks: `[]`}}
+	ship := record{kind: "vehicle", who: "run-1", stacks: `[]`, machine: `{"item":"ship.v1","qty":1}`}
 	for name, c := range map[string]struct {
 		after []record
 		want  string // "" is no fault
 	}{
 		"unchanged": {good, ""},
 		"moved to the hold": {[]record{{kind: "player", who: "run-1", credits: 5, stacks: `[{"item":"ammo.cell","qty":100}]`},
-			{kind: "structure", who: "run-1", stacks: `[{"item":"ammo.cell","qty":20},{"item":"weapon.dmr","qty":1,"uid":7,"mods":[{"item":"attach.scope","qty":1,"uid":8}]}]`}, good[1]}, ""},
-		"copied": {append([]record{{kind: "structure", who: "run-1", stacks: `[{"item":"weapon.dmr","qty":1,"uid":7}]`}}, good...), "item 7 exists 2 times"},
+			{kind: "vehicle", who: "run-1", stacks: `[{"item":"ammo.cell","qty":20},{"item":"weapon.dmr","qty":1,"uid":7,"mods":[{"item":"attach.scope","qty":1,"uid":8}]}]`}, good[1]}, ""},
+		"first ship":  {append([]record{ship}, good...), ""},
+		"ship copied": {append([]record{ship, ship}, good...), "ship.v1/0 2, was 1"},
+		"ship lost":   {good, "ship.v1/0 0, was 1"},
+		"copied":      {append([]record{{kind: "structure", who: "run-1", stacks: `[{"item":"weapon.dmr","qty":1,"uid":7}]`}}, good...), "item 7 exists 2 times"},
 		"a fitted one copied": {append([]record{{kind: "structure", who: "x", machine: `{"in":[{"item":"attach.scope","qty":1,"uid":8}]}`}}, good...),
 			"item 8 exists 2 times"},
 		"cells lost":      {[]record{{kind: "player", who: "run-1", credits: 5, stacks: strings.Replace(bag, "120", "119", 1)}, good[1]}, "ammo.cell/0 119, was 120"},
@@ -28,6 +32,9 @@ func TestBooks(t *testing.T) {
 		b := &books{run: "run", first: map[string]account{}}
 		if f, err := b.judge(good); err != nil || len(f) > 0 {
 			t.Fatal(f, err)
+		}
+		if strings.HasPrefix(name, "ship") {
+			b.judge(append([]record{ship}, good...))
 		}
 		f, err := b.judge(c.after)
 		if err != nil {

@@ -20,6 +20,11 @@ import (
 type SeatBank struct {
 	Seats [defs.MaxSeats + 1]uint32
 	Def   *defs.Vehicle
+	// ID is the vehicle's own, for as long as it exists (docs/VEHICLES.md);
+	// the entity's changes. Name is its owner's, for the spawn row, "" for
+	// nobody's.
+	ID   string
+	Name string
 }
 
 // Crew is how many seats there are.
@@ -37,6 +42,9 @@ func (b *SeatBank) hull() []defs.HullSphere {
 	}
 	return b.Def.Hull.Spheres
 }
+
+// Empty is whether nobody is aboard.
+func (b *SeatBank) Empty() bool { return b.Seats == [len(b.Seats)]uint32{} }
 
 // SeatOf returns the seat the entity occupies, 0 if not aboard.
 func (b *SeatBank) SeatOf(id uint32) uint16 {
@@ -83,14 +91,6 @@ type VehicleState struct {
 	// the input each tick; 0 (no driver, or untrained) reads as 1.0. Both
 	// sims apply it identically, keeping drive prediction conformant.
 	EffMult float64
-
-	// Owner is the stable identity key of the player whose vehicle.rover
-	// item this is (Phase 24: owning the item IS owning the rover, the
-	// ship's rule). The Phase 4 world rover keeps "".
-	Owner string
-	// OwnerName is the owner's display name, for the spawn row ("" for the
-	// public rover).
-	OwnerName string
 }
 
 // NewVehicleState builds a ground vehicle's state, parked.

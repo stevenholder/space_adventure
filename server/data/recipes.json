@@ -497,38 +497,6 @@
       "xp": 20
     },
     {
-      "id": "recipe.ship.v1",
-      "name": "Scout Ship",
-      "level": 10,
-      "skill": "construction",
-      "station": "dock",
-      "seconds": 60,
-      "tier": "final",
-      "inputs": [
-        {
-          "item": "comp.hull",
-          "qty": 4
-        },
-        {
-          "item": "comp.engine",
-          "qty": 2
-        },
-        {
-          "item": "mat.core",
-          "qty": 1
-        },
-        {
-          "item": "comp.avionics",
-          "qty": 1
-        }
-      ],
-      "output": {
-        "item": "ship.v1",
-        "qty": 1
-      },
-      "xp": 930
-    },
-    {
       "id": "recipe.armor.helmet.scout",
       "name": "Scout Helmet",
       "level": 1,
@@ -2703,10 +2671,42 @@
         }
       ],
       "output": {
-        "item": "vehicle.rover",
+        "vehicle": "vehicle.rover",
         "qty": 1
       },
       "xp": 490
+    },
+    {
+      "id": "recipe.ship.v1",
+      "name": "Scout Ship",
+      "level": 10,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 60,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.hull",
+          "qty": 4
+        },
+        {
+          "item": "comp.engine",
+          "qty": 2
+        },
+        {
+          "item": "mat.core",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "ship.v1",
+        "qty": 1
+      },
+      "xp": 930
     }
   ]
 }

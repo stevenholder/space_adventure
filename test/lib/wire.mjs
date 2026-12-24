@@ -22,6 +22,7 @@ export const MSG = {
   SEAT_RESULT: 0x000d,
   CMD: 0x000e,
   CMD_RESULT: 0x000f,
+  DEFS: 0x0010,
   // The crossing (docs/SERVER-MESH.md "Wire"), with ?mesh=1.
   TRANSFER: 0x0015,
   TRANSFER_READY: 0x0016,
@@ -29,7 +30,7 @@ export const MSG = {
 }
 
 // seat_result codes (docs/PROTOCOL.md "Constants").
-export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3 }
+export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3, LOCKED: 4 }
 
 // Must track the server: it closes 1002 on any other client_ver
 // (docs/PROTOCOL.md "Versioning"). The harness still sends a token-less hello
@@ -169,7 +170,7 @@ export function decodeSpawn(p) {
 }
 
 // event (0x0007): u32 entity_id | u16 event_id | u32 data_len | bytes data.
-export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016 }
+export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019 }
 export function decodeEvent(p) {
   if (p.length < 10) throw new Error(`event: bad size ${p.length}`)
   const entityId = p.readUInt32LE(0)

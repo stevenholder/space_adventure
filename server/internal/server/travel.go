@@ -46,7 +46,6 @@ const (
 	refusedFull        = "full"
 	refusedUnavailable = "unavailable"
 	refusedDowned      = "downed"
-	refusedOwner       = "owner" // whose ship it is stayed behind, and keeps it
 )
 
 type tripState int
@@ -174,7 +173,6 @@ func (s *Server) travel(e *sim.Ent, v *sim.ShipState, t *trip, to *defs.Place, g
 		v.Held = true
 		for _, c := range t.crew {
 			c.frozen.Store(true)
-			s.mesh.left[c.ident.token] = time.Now() // their other vehicles stay a moment
 		}
 		t.tell(protocol.Transfer{ID: t.tr.ID, Phase: protocol.PhaseHold})
 		s.mesh.crossing.Add(1)
@@ -203,7 +201,6 @@ func (t *trip) tell(p protocol.Transfer) {
 // together, "" if they may. A passenger whose connection was lost goes along,
 // and is found on the other side. Under s.mu.
 func (s *Server) aboard(v *sim.ShipState) (crew []*client, reason string) {
-	owner := false
 	for _, who := range v.Seats {
 		if who == 0 {
 			continue
@@ -214,16 +211,12 @@ func (s *Server) aboard(v *sim.ShipState) (crew []*client, reason string) {
 			continue
 		}
 		crew = append(crew, c)
-		owner = owner || v.Owner == c.ownerKey()
 		if l := c.link.Load(); l != nil && !l.travel {
 			reason = refusedUnavailable
 		}
 		if reason == "" && (c.vitals.Downed() || c.vitals.Dead()) {
 			reason = refusedDowned
 		}
-	}
-	if reason == "" && !owner {
-		reason = refusedOwner
 	}
 	return crew, reason
 }
@@ -406,19 +399,21 @@ func (s *Server) callHost(ctx context.Context, tr *mesh.Transfer, path string, f
 
 // ---- the snapshot ---------------------------------------------------------
 
-// shipSnapshot is version 1 of what a crossing carries (SERVER-MESH "A
+// shipSnapshot is version 2 of what a crossing carries (SERVER-MESH "A
 // crossing"). Positions are already the destination's.
 type shipSnapshot struct {
-	Host   string      `json:"host,omitempty"` // the one it leaves
-	OldID  uint32      `json:"old_id"`
-	Pos    sim.Vec     `json:"pos"`
-	Vel    sim.Vec     `json:"vel"`
-	Quat   [4]float64  `json:"quat"`
-	Omega  sim.Vec     `json:"omega"`
-	Health int         `json:"health"`
-	Offset sim.Vec     `json:"offset"`
-	Owner  string      `json:"owner,omitempty"` // the character whose ship it is
-	Crew   []traveller `json:"crew"`
+	Host   string     `json:"host,omitempty"` // the one it leaves
+	OldID  uint32     `json:"old_id"`
+	Pos    sim.Vec    `json:"pos"`
+	Vel    sim.Vec    `json:"vel"`
+	Quat   [4]float64 `json:"quat"`
+	Omega  sim.Vec    `json:"omega"`
+	Health int        `json:"health"`
+	Offset sim.Vec    `json:"offset"`
+	// Vehicle is the ship's record with its hold, Rev the number its row gets.
+	Vehicle store.Vehicle `json:"vehicle"`
+	Loaner  bool          `json:"loaner,omitempty"` // nobody's, and without a row
+	Crew    []traveller   `json:"crew"`
 	// Names is what the people aboard call the ships beyond the border: the
 	// id at the host they leave, to the one at the host they enter.
 	Names map[uint32]uint32 `json:"names,omitempty"`
@@ -461,10 +456,11 @@ func (s *Server) snapshotLocked(t *trip, e *sim.Ent, rows []store.Player) *shipS
 	out := &shipSnapshot{OldID: e.ID, Pos: sim.Vec(e.Pos).Add(off), Vel: sim.Vec(e.Vel), Quat: e.Quat, Omega: v.Omega,
 		Health: e.Health, Offset: off,
 		Host: s.mesh.host.UID, Names: s.ghostNames(t.tr.ToHost, false)}
+	ship := s.vehicleOf(e)
+	ship.Rev++
+	out.Vehicle, out.Loaner = ship.Vehicle, ship.temp
+	out.Vehicle.Pos, out.Vehicle.Quat, out.Vehicle.Stacks = [3]float64(out.Pos), e.Quat, slices.Clone(ship.Stacks)
 	for i, c := range t.crew {
-		if v.Owner == c.ownerKey() {
-			out.Owner = c.ident.mesh.char.ID
-		}
 		out.Crew = append(out.Crew, s.travellerLocked(c, rows[i], out.Pos))
 	}
 	return out
@@ -473,7 +469,7 @@ func (s *Server) snapshotLocked(t *trip, e *sim.Ent, rows []store.Player) *shipS
 // travellerLocked is c, about to be at pos of another place. Under s.mu.
 func (s *Server) travellerLocked(c *client, row store.Player, pos sim.Vec) traveller {
 	token := row.Token
-	row.Token, row.Pos = "", [3]float64(pos)
+	row.Token, row.Pos, row.Safe = "", [3]float64(pos), nil
 	w := traveller{CharacterID: c.ident.mesh.char.ID, OldID: c.id, Seat: c.seat, Row: row, Vitals: c.vitals,
 		InHand: c.entity.EquippedWeapon, Magazine: c.entity.Magazine, ReloadTicks: ticksLeft(c.entity.ReloadUntil, s.tickNo),
 		Aggressor: ticksLeft(c.aggressorUntil, s.tickNo), WieldMelee: c.wieldMelee.Load(), CooldownMs: map[string]int64{}}
@@ -493,15 +489,10 @@ func (s *Server) travellerLocked(c *client, row store.Player, pos sim.Vec) trave
 	return w
 }
 
-// ownStorageLocked is token's bank and holds as they are here. Under s.mu.
-func (s *Server) ownStorageLocked(token string) (out []*cargoHold) {
+// ownStorageLocked is token's bank as it is here. Under s.mu.
+func (s *Server) ownStorageLocked(token string) (out []*bankBox) {
 	if b := s.banks[bankKey(token)]; b != nil {
 		out = append(out, b)
-	}
-	for _, h := range s.cargo {
-		if h.Owner == token {
-			out = append(out, h)
-		}
 	}
 	return out
 }
@@ -551,10 +542,11 @@ func (s *Server) cross(t *trip, since time.Time) {
 	}
 }
 
-// saveCrew writes everything this host knows of the crew, in one write, so
-// nothing of anybody is left waiting for a later one. From then on nothing of
-// them is written here.
-func (s *Server) saveCrew(crew []*client) error {
+// saveCrew writes everything this host knows of the crew and of what they sit
+// in, in one write, so nothing of it is left waiting for a later one. From then
+// on nothing of them is written here.
+func (s *Server) saveCrew(t *trip) error {
+	crew := t.crew
 	// All their identities before structWriteMu: a command that began before
 	// the freeze holds one and waits for the other. Nobody else holds two.
 	rows := make([]*rowCopy, len(crew))
@@ -579,7 +571,18 @@ func (s *Server) saveCrew(crew []*client) error {
 		s.mu.Unlock()
 		s.mesh.unsaved.add(rows[i], keys, nil)
 	}
+	s.mu.Lock()
+	ship := s.vehicleOf(s.world.Ents[t.ship])
+	s.mu.Unlock()
+	if ship != nil {
+		s.mesh.unsaved.add(nil, []string{ship.ID}, nil)
+	}
 	err := s.meshFlush(nil)
+	s.mu.Lock()
+	if ship != nil {
+		ship.handed = err == nil
+	}
+	s.mu.Unlock()
 	for _, c := range crew {
 		c.ident.mesh.away.Store(err == nil)
 	}
@@ -592,7 +595,7 @@ func (s *Server) handOver(t *trip, since time.Time) (reason string, moved bool) 
 	ctx, cancel := context.WithDeadline(context.Background(), since.Add(travelFreeze))
 	defer cancel()
 	reason = refusedUnavailable
-	err := s.saveCrew(t.crew)
+	err := s.saveCrew(t)
 	if err == nil {
 		rows := make([]store.Player, len(t.crew))
 		for i, c := range t.crew {
@@ -652,6 +655,10 @@ func (s *Server) departed(t *trip) {
 	if e := s.world.Ents[t.ship]; e != nil {
 		s.leaveGhost(t, e)
 		seen = true
+		if v := s.vehicleOf(e); v != nil {
+			delete(s.vehicles, v.ID)
+			s.tellOwner(v.Owner) // a passenger's, if the thief took them along: it is elsewhere now
+		}
 	}
 	for _, c := range t.crew {
 		c.moved = true
@@ -702,11 +709,13 @@ func (s *Server) stays(t *trip, reason string, since time.Time) {
 	defer s.mu.Unlock()
 	if e := s.world.Ents[t.ship]; e != nil {
 		e.Data.(*sim.ShipState).Held = false
+		if v := s.vehicleOf(e); v != nil {
+			v.handed = false
+		}
 	}
 	for _, c := range t.crew {
 		c.ident.mesh.away.Store(false)
 		c.ident.mesh.shut = false
-		delete(s.mesh.left, c.ident.token)
 		c.catchUpFor(time.Since(since))
 	}
 	t.told = "" // the gate waits for this answer, whatever was said before

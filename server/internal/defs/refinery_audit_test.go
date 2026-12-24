@@ -63,7 +63,7 @@ func TestRefineryEveryItemHasOneRecipe(t *testing.T) {
 	reg := loadAudit(t)
 	makes := map[string]int{}
 	for _, r := range readAuditRecipes(t) {
-		makes[skinKey(r.Output.Item, r.Output.Skin)]++
+		makes[skinKey(r.Output.Item+r.Output.Vehicle, r.Output.Skin)]++
 	}
 	for id, it := range reg.Items {
 		switch {
@@ -122,7 +122,7 @@ func TestRefineryRecipesWellFormed(t *testing.T) {
 		if r.Level < 1 {
 			t.Errorf("%s: level %d, want >= 1", r.ID, r.Level)
 		}
-		if _, ok := reg.Items[r.Output.Item]; !ok || r.Output.Qty < 1 {
+		if _, ok := reg.Items[r.Output.Item]; !ok && reg.Vehicles[r.Output.Vehicle] == nil || r.Output.Qty < 1 {
 			t.Errorf("%s: output %s ×%d is not a known item in a positive count", r.ID, r.Output.Item, r.Output.Qty)
 		}
 		if len(r.Inputs) == 0 {
@@ -310,7 +310,7 @@ func TestRefineryShopPriceVsRecipe(t *testing.T) {
 	reg := loadAudit(t)
 	byOut := map[string]auditRecipe{}
 	for _, r := range readAuditRecipes(t) {
-		byOut[skinKey(r.Output.Item, r.Output.Skin)] = r
+		byOut[skinKey(r.Output.Item+r.Output.Vehicle, r.Output.Skin)] = r
 	}
 	memo := map[string]float64{}
 	var unit func(id string, depth int) float64

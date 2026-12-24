@@ -91,7 +91,7 @@ func TestHandleCmdPhase12Skeleton(t *testing.T) {
 
 	lookAt(&w, benchAimHeight)
 	var crafting []int
-	w.Craft = func(r defs.Recipe, qty, ticks int, _ sim.Pick, _ []store.Stack) bool {
+	w.Craft = func(_ uint32, r defs.Recipe, qty, ticks int, _ sim.Pick, _ []store.Stack) bool {
 		crafting = append(crafting, qty, ticks)
 		return true
 	}
@@ -195,7 +195,7 @@ func TestHandleCmdPhase22Stations(t *testing.T) {
 		}
 		return inner(id)
 	}
-	w.Craft = func(r defs.Recipe, qty, ticks int, _ sim.Pick, _ []store.Stack) bool { return true }
+	w.Craft = func(_ uint32, r defs.Recipe, qty, ticks int, _ sim.Pick, _ []store.Stack) bool { return true }
 	lookAt(&w, benchAimHeight) // the forge's ledge is the bench's height
 	want := func(body, reason string) {
 		t.Helper()

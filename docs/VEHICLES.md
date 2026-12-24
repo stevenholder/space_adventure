@@ -2,8 +2,8 @@
 
 **Contract for [#309](https://github.com/stevenholder/space_adventure/issues/309).
 Built so far: V1, the rows in `vehicles.json`; V2, the table, its writes and the
-conversion, which no server calls yet.** Until a slice lands, [GDD](GDD.md) "Ownership" and
-"Cargo holds" describe the game. Each slice moves its rules there. After this is
+conversion; V3, the server's rules but for locks, with most of what a crossing
+needs.** [GDD](GDD.md) "Vehicles are things in the world" says what is in the game. After this is
 merged it changes only by a pull request that names the affected slices.
 
 **Decided by Steven (2026-12-24):**
@@ -55,7 +55,7 @@ No rule below asks what kind of vehicle it is. What differs is a row in
   #309.
 - The numbers of the rover and the ship do not change. Their conformance tests
   must give the same results before and after.
-- *At rest* means: standing on ground or on a deck, or, for a boat, floating
+- *At rest* means: standing on ground, on a deck or on another vehicle, or, for a boat, floating
   without way. An empty vehicle runs its step with no input, as today, until it
   is at rest.
 
@@ -64,7 +64,7 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 ### Getting one
 
 - A `dock` still makes vehicles, with the same recipes. The recipe's output is
-  `{"vehicle": "ship.v1"}`. The vehicle stands in front of **the dock it was made
+  `{"vehicle": "ship.v1", "qty": 1}`. The vehicle stands in front of **the dock it was made
   at**, whoever owns the dock, and belongs to the maker.
 - *Default:* making one is refused with `too_many` for somebody who owns five.
   Vehicles taken from others do not count against anybody at the moment they are
@@ -148,7 +148,8 @@ data: better locks as a part to fit, better kits, a tracker, remote unlocking.
 - The vehicle stays, with everybody else in it. The one who left is saved with the
   vehicle's id and their seat.
 - **Signing in again**, they sit in that vehicle if it is still in the same place
-  and has a free seat: their own, or the next free one that is not the controls.
+  and has a free seat: their own, or the next free one that is not the controls. The
+  controls only where taking them makes nobody lose the vehicle.
   Otherwise they are on foot at the place's port, the spawn pad or the station's
   deck.
 - **Left empty in open space**, nobody can reach it: there is no walking out
@@ -171,7 +172,7 @@ data: better locks as a part to fit, better kits, a tracker, remote unlocking.
 - *Default:* **the station always has a loaner** on one of its pads: a public ship
   without a hold, so nobody is stranded. If it leaves the pad, another stands
   there a minute later. A loaner that is empty and not on its pad for a minute is
-  removed. It never becomes anybody's and is not saved. This replaces the ship
+  removed, and so is a second empty one on a pad. It never becomes anybody's and is not saved. This replaces the ship
   that is put there today for whoever has none.
 
 ### Destroyed
@@ -218,7 +219,8 @@ CREATE INDEX vehicle_owner ON vehicle (owner);
 - An item moved between bag and hold is one transaction over the player and the
   vehicle (as `SaveMove` today).
 - `player.safe_place` gets `"vehicle": id, "seat": n` for who left sitting in one.
-- A guest without an account has vehicles for the session, in memory only.
+- A guest without a token has vehicles for the session, in memory only. When they
+  go, those are nobody's, and removed like a loaner.
 - `SA_START` keeps its form: `ship.v1=1` gives a new character that vehicle,
   `towed`, so it stands at the port when they join.
 
@@ -306,10 +308,16 @@ owner's. This changes five frozen parts of [SERVER-MESH](SERVER-MESH.md):
 - A loaner has no row. The snapshot says so, and the commit has nothing to lock.
 - `contract` goes up by one, so hosts that do not agree on this exchange nobody.
 - An owner change is a write of the place's host. The old owner may be elsewhere:
-  `vehicle_taken` goes through `mesh_inbox`, and so does `vehicle_alarm` to an owner
+  `vehicle_taken` goes through `mesh_inbox` (on a single host too, for who is
+  offline), and so does `vehicle_alarm` to an owner
   who is in another place or offline. It arrives within 2 s: the inbox is read once
   a second, no longer only with the check every 5 s.
 - A break-in under way does not survive its host. The vehicle is found locked.
+- A host compares its vehicles with the database every 5 s, when a write of one is
+  refused, and when somebody signs in who was saved in one it does not know. One
+  that is elsewhere by the database leaves the world, and whoever sat in it is put
+  down where one arrives; one that is here comes back. A failover that undoes a
+  crossing needs this.
 - The sweep that takes vehicles out of the world 10 s after their owner goes away.
 
 **Must hold after every test**, besides what the audit checks today: every vehicle
