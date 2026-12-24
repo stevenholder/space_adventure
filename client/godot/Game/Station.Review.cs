@@ -12,7 +12,8 @@ public partial class Station
     private WalkStop stops;
     private int lastBay;
     private readonly System.Collections.Generic.HashSet<int> visited = new();
-    private double elapsed, benchTime;
+    private double elapsed, benchTime, movingTime;
+    private Vector3 lastWalkPosition;
     private bool finished;
 
     private void ResetWalkLog()
@@ -20,16 +21,41 @@ public partial class Station
         lastBay = -1;
         visited.Clear();
         stops = 0;
-        elapsed = benchTime = 0;
+        elapsed = benchTime = movingTime = 0;
+        lastWalkPosition = walker.Position;
         finished = false;
         RecordWalk(0);
+    }
+
+    private void Note(string message) =>
+        GD.Print(System.FormattableString.Invariant($"Station walk {elapsed:F2}s  {message}"));
+
+    // A snapshot on reconnect describes saved state, not a new accomplishment.
+    private void RecordTrainingStep(string previous, bool reset, bool resumed)
+    {
+        if (reset)
+        {
+            ResetWalkLog();
+            string mode = replay ? "replay" : resumed || previous != null || step != "salvage" ? "resume" : "start";
+            Note($"Training {mode}, step={step}, markers={!HideMarkers}, scripted={SessionCheck}");
+            return;
+        }
+        if (previous == step) return;
+        switch (step)
+        {
+            case "bench" when previous == "salvage": Note("Parts recovered"); break;
+            case "equip": Note("Pistol crafted"); break;
+            case "range": Note("Pistol equipped"); break;
+            case "qualified": Note("Qualified"); break;
+        }
     }
 
     private void RecordWalk(double delta)
     {
         if (finished) return;
         elapsed += delta;
-        void Note(string message) => GD.Print($"Station walk {elapsed:F2}s  {message}");
+        if (!lastWalkPosition.IsEqualApprox(walker.Position)) movingTime += delta;
+        lastWalkPosition = walker.Position;
         int bay = Bay(walker.Position);
         if (bay != lastBay)
         {
@@ -46,12 +72,12 @@ public partial class Station
         if (AtLine && !stops.HasFlag(WalkStop.Line))
         {
             stops |= WalkStop.Line;
-            Note(!stops.HasFlag(WalkStop.Bench) ? "Firing line" : $"Firing line, {elapsed - benchTime:F2}s from bench");
+            Note(!stops.HasFlag(WalkStop.Bench) ? "Firing line" : System.FormattableString.Invariant($"Firing line, {elapsed - benchTime:F2}s from bench"));
         }
         if (bypass && !stops.HasFlag(WalkStop.Skip)) { stops |= WalkStop.Skip; Note("Skip confirmed"); }
-        if (AtAirlock)
+        if (Link == null ? AtAirlock : AtDock)
         {
-            Note("Airlock reached");
+            Note(System.FormattableString.Invariant($"Airlock reached, {movingTime:F2}s moving"));
             finished = true;
         }
     }

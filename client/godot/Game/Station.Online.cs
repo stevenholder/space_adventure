@@ -227,7 +227,8 @@ public partial class Station
             boarding = false;
         }
         bool resumed = state.TryGetProperty("Pose", out var pose);
-        if (state.GetProperty("Reset").GetBoolean())
+        bool reset = state.GetProperty("Reset").GetBoolean();
+        if (reset)
         {
             lastSent = walker.Position = new(state.GetProperty("X").GetSingle(), 0, state.GetProperty("Z").GetSingle());
             walker.RotationDegrees = new(0, step switch {
@@ -245,11 +246,11 @@ public partial class Station
                 if (step == "skipped") SetGateTravel(1);
             }
             lastLook = -eye.GlobalBasis.Z;
-            if (LogWalk && Link != null) ResetWalkLog();
             if (SessionCheck) GD.Print($"Station start: {walker.Position} restored={resumed}");
             confirm = boardConfirm = boarding = false;
             boardNotice = null;
         }
+        if (LogWalk && Link != null) RecordTrainingStep(previous, reset, resumed);
         if (previous != step || (cue == SceneCue.Approach && !AtDock))
         {
             ShowCue(step switch {
@@ -269,7 +270,7 @@ public partial class Station
             }
             if (busy == "reload" && oldBusy != busy)
                 pistol.Reload(trainee.Defs.Item(recipe.Output.Item).Weapon.ReloadTime);
-            if (oldLoaded > loaded && AtLine && !state.GetProperty("Reset").GetBoolean())
+            if (oldLoaded > loaded && AtLine && !reset)
                 pistol.Fire();
         }
         if (pistol != null) pistol.ArmsVisible = step == "range";

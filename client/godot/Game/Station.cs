@@ -150,7 +150,7 @@ public partial class Station : Node3D
     {
         if (bypass && gateTravel < 1)
             SetGateTravel(Mathf.Min(1, gateTravel + (float)delta / .72f));
-        if (LogWalk && Capture == null && (Check || Input.MouseMode == Input.MouseModeEnum.Captured || workshop != null))
+        if (LogWalk && Capture == null && (Check || SessionCheck || Input.MouseMode == Input.MouseModeEnum.Captured || workshop != null))
             RecordWalk(delta);
         if (Check) { Review((float)delta); return; }
         if (Capture != null) return;

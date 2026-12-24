@@ -35,6 +35,32 @@ runs both headless clients concurrently and reconnects them. Use a test
 database only. The accounts stay in that database until it is discarded.
 `-stationSessionCheck` drives the capsule on loopback only.
 
+### First-session timing (#189)
+
+Use two independent players on the same build, each with a new character.
+Launch the live client with `-stationLog` after `--` and a separate
+`--log-file` path before `--` for each player. Leave guidance enabled
+for both runs. Let each player work without coaching. After qualification,
+ask them to find the pistol recipe again and record what they tried.
+
+| Record | Player A | Player B |
+| --- | --- | --- |
+| Client revision, server revision and seed from server startup | | |
+| Display, input settings and marker setting | | |
+| First pistol crafted / equipped (goal within 300 s) | | |
+| Bench to firing line (goal under 60 s) | | |
+| Qualified / airlock reached / time moving | | |
+| First obstacle and recipe rediscovery | | |
+
+Use the first `Pistol crafted`, `Pistol equipped` and `Qualified` entries.
+They time the client receiving the corresponding server transitions.
+Elapsed time includes inventory and crafting. Moving time counts physics
+ticks with a position change. Both clocks restart with a restored snapshot.
+Keep resumed, replay and scripted runs separate from fresh player results.
+The pair test exercises logging and reconnects automatically.
+
+### Manual controls
+
 For a manual test use normal character creation on that server. Walk with
 WASD. The following keys are defaults. Movement, Interact, Backpack and
 Reload follow the saved bindings. F gathers at the motor. B shows parts
