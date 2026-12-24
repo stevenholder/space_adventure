@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # fetch_vendor.sh [dir ...] -- recreate the gitignored art/vendor/<dir> packs
-# from art/vendor.lock.json, each from its own source (itch.io or the
-# author's Google Drive). Nothing is rehosted. A dir that exists and is not
+# from art/vendor.lock.json, each from its own source (itch.io, the
+# author's Google Drive or a plain address). Nothing is rehosted. A dir that exists and is not
 # empty is skipped. Every download is sha256-checked before it is unpacked,
 # and a pack lands in art/vendor/<dir> only whole (staged, then moved).
 #
 #   VENDOR_DIR=/some/where art/tools/fetch_vendor.sh   # other destination
 #   art/tools/fetch_vendor.sh ubc ual1                 # just these
 #
-# Needs curl, unzip, sha256sum, python3. Run it on demand (1.0 GB).
+# Needs curl, unzip, sha256sum, python3, and 7z for sfx. Run it on demand (1.0 GB).
 # (fetch runs under "|| rc=$?", where set -e is off: hence the explicit
 # "|| return 1" on every step inside it.)
 set -euo pipefail
@@ -68,6 +68,16 @@ fetch() { # <dir>: download + verify + unpack into $tmp/x
         curl -fsSL -A "$UA" -o "$tmp/x/$path" "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t" || return 1
         check "$tmp/x/$path" "$sum" || return 1
         sleep 1
+      done < <(q "$dir" files) ;;
+    url)
+      local name url sum
+      while IFS=$'\t' read -r name url sum; do
+        curl -fsSL -A "$UA" -o "$tmp/x/$name" "$url" || return 1
+        check "$tmp/x/$name" "$sum" || return 1
+        case $name in
+          *.zip) unzip -q "$tmp/x/$name" -d "$tmp/x/${name%.zip}" || return 1 ;;
+          *.7z) 7z x -y -bd -o"$tmp/x/${name%.7z}" "$tmp/x/$name" >/dev/null || { echo "  $name needs 7z (apt install 7zip)" >&2; return 1; } ;;
+        esac
       done < <(q "$dir" files) ;;
     manual)
       echo "  manual: $(q "$dir" reason)"; echo "  get it from $(q "$dir" source) and unpack into $dest/$dir"

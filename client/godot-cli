@@ -74,6 +74,8 @@ for f in files:
 shutil.copy2("manifest.json", os.path.join(out, "manifest.json"))
 if os.path.isdir("icons"):
     shutil.copytree("icons", os.path.join(out, "icons"), dirs_exist_ok=True)  # item icons (Phase 11.7)
+if os.path.isdir("sfx"):
+    shutil.copytree("sfx", os.path.join(out, "sfx"), dirs_exist_ok=True)  # recorded sounds and their catalog
 print("art: %d models -> %s" % (len(files) - len(missing), out))
 if missing:
     sys.stderr.write("art: MISSING %s\n" % missing)

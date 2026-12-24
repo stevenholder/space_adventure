@@ -698,3 +698,37 @@ Keep the combined mesh within 9,000 triangles per hair piece.
 Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that
 the helmet still hides the entire piece.
+
+## Sounds
+
+`art/sfx/` holds the recorded sounds and `sfx.json`, their catalog. The
+client plays them by name (`client/godot/Game/SfxBank.cs`). Both are written
+by `tools/sfx.py`: change the recipe there, never the files.
+
+```sh
+art/tools/fetch_vendor.sh sfx        # the CC0 sources, once (45 MB, needs 7z)
+npm --prefix art run sfx             # rebuild all; "-- shot" for some
+node art/tools/verify_sfx.mjs        # part of npm --prefix art test
+```
+
+A catalog row:
+
+| key | what |
+|---|---|
+| `name` | `group.sound`; renaming one is a client change too |
+| `files` | the variants; the client never plays one twice in a row |
+| `bus` | `Effects`, `Ambience` or `Interface`: which slider it obeys |
+| `db` | gain the client applies |
+| `level` | the loudness that gives, in LUFS over the loudest 200 ms; for a placed sound, at 4 m |
+| `pitch` | random pitch change per play, ± this fraction |
+| `range` | metres after which a placed sound is silent (40 when absent) |
+| `loop` | the one file repeats, end into start |
+| `sources` | the CC0 packs it was cut from, each listed in `ATTRIBUTION.md` |
+
+Files are 16-bit mono PCM: a loop in a compressed format gains padding, and
+padding is a gap. To add a sound, add its recipe and a `Play`, `PlayAt` or
+`Loop` with its name; the verifier fails if either is missing. Only CC0
+sources: the repository is public, so a file here is a file republished.
+
+To hear a run without speakers, `-recordAudio <file.wav>` after `--` saves
+what the mixer put out, headless included.

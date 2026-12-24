@@ -1422,9 +1422,24 @@ the window shrank. Three display modes — **windowed**, **windowed
 fullscreen** (borderless at the desktop size, the default) and
 **fullscreen** (exclusive) — on a SETTINGS page off the Esc menu, with
 a **UI scale** slider (0.75–1.5×, on top of the window scaling) and
-**mouse sensitivity** (0.25–3×). All three persist in `user://sa.cfg`
-`[settings]` and apply at boot; the rig and the self-test own their own
-window and ignore the display mode.
+**mouse sensitivity** (0.25–3×), and four volume sliders (below). All
+persist in `user://sa.cfg` `[settings]` and apply at boot; the rig and the
+self-test own their own window and ignore them.
+
+**Sound (#326).** Every sound plays through one of three buses, Effects,
+Ambience and Interface, under a master with a limiter. Each has a slider on
+the SETTINGS page. The training station has no menu, so `-` and `=` step
+the master volume there. Recorded sounds come from `art/sfx/` by name
+(`art/README.md` "Sounds"); a synthesized one plays where a gun has no
+recording yet. At most 32 one-shots play at once: past that the oldest
+placed one stops, never the player's own. A sound behind cover is muffled.
+
+The station is heard as well as seen: air and hum, boots on the deck, the
+bay and the bench at work, the gate, the pistol and its steel targets, the
+shuttle from hatch to touchdown. A sound for a step of the training plays
+when the server's frame says it happened, so a refused action is silent. A
+reconnect replays none of them. Guns are mechanical first, with a short
+electric tail well below the crack (owner, 2026-12-24).
 
 **Controls.** A CONTROLS page off the same menu lists every game key
 (move, sprint, jump, interact, reload, swap, the five panels, the ten

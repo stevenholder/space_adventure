@@ -1,7 +1,7 @@
 # Orbital training scenes · #191
 
 The relay crew needs a colonist on the surface. The station has no named
-operator. Every line is captioned. No voice track or sound cue is required.
+operator. Every line is captioned. No voice track is required, and no sound carries information a caption or prompt lacks (#326).
 
 ## Shot list
 
