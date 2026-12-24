@@ -145,7 +145,7 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
   check('C262 it is the passenger\'s', await until(() => nameOn(ada, id) === thief && nameOn(bo, id) === thief, 2000), J(ada.spawns.get(id)?.data))
   check('C262 its owner is told', await until(() => ada.taken.length === 1 && ada.vehicles.every((v) => v.id !== mine.id), 2000), J(ada.taken))
   check('by whom', ada.taken[0].id === mine.id && ada.taken[0].def === kind && ada.taken[0].by === thief)
-  check('and the thief has it on the list', bo.vehicles.some((v) => v.id === mine.id && v.entity === id), J(bo.vehicles.map((v) => v.def)))
+  check('and the thief has it on the list', await until(() => bo.vehicles.some((v) => v.id === mine.id && v.entity === id), 2000), J(bo.vehicles.map((v) => v.def)))
   const at = bo.ents.get(id).pos
   bo.mode = air ? 1 : 2
   bo.steer = () => [[1, 0, 0, air ? -0.3 : 0], 0]

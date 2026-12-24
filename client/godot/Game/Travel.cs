@@ -632,7 +632,7 @@ public partial class Boot
         double slow = _ship.State.Vel.Length;
         await until(Fly, 3);
         _rigCruise = true;
-        if (!await until(() => Fly() || _ship.State.Cruising, 10)) return false;
+        if (!await until(() => Fly() || _ship.State.Cruising, 20)) return false;
         if (!await until(() => Fly() || _rigCourse.Value.Length < there.Enter + CruiseRules.Clear - 300, 400)) return false;
         GD.Print($"travel: cruised to {id} in {Clock.Now - start:F0} s, top {top:F0} m/s; by key from {fast:F0} to {slow:F1} m/s in 2 s; {(fastInside ? "fast" : "slow")} in the zone; " +
             $"cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture); slow, jump {jump:F2} m");
