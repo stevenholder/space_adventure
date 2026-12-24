@@ -13,6 +13,8 @@
 // exists because of it), so this file never returns a payload alone.
 
 using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
 
 namespace SpaceAdventure.Net
 {
@@ -39,6 +41,11 @@ namespace SpaceAdventure.Net
         public const ushort Station = 0x0014;
         public const ushort Fire = 0x0011;
         public const ushort Colliders = 0x0012;
+        // The crossing to another host, only on a connection opened with
+        // ?mesh=1 (docs/SERVER-MESH.md "Wire").
+        public const ushort Transfer = 0x0015;
+        public const ushort TransferReady = 0x0016;
+        public const ushort PlaceData = 0x0017;
     }
 
     /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>
@@ -261,6 +268,13 @@ namespace SpaceAdventure.Net
         /// <summary>`disembark`: no payload — the server knows the seat.</summary>
         public static byte[] Disembark()
             => new WireWriter(2).U16(Msg.Disembark).ToArray();
+
+        /// <summary>`transfer_ready`: UTF-8 JSON. The place of that transfer is put up.</summary>
+        public static byte[] TransferReady(string id)
+            => new WireWriter(64)
+                .U16(Msg.TransferReady)
+                .Bytes(WireReader.Utf8.GetBytes(JsonConvert.SerializeObject(new { id })))
+                .ToArray();
 
         /// <summary>`cmd`: u16 seq | u16 opcode | u32 data_len | UTF-8 JSON body.</summary>
         public static byte[] Cmd(ushort seq, ushort opcode, string json)
@@ -501,6 +515,28 @@ namespace SpaceAdventure.Net
     }
 
     /// <summary>
+    /// `transfer`: where a crossing to another host stands (docs/SERVER-MESH.md
+    /// "Wire"). Each field is there only in the phases that have it.
+    /// </summary>
+    public sealed class Transfer
+    {
+        public const string Approach = "approach";
+        public const string Cancel = "cancel";
+        public const string Hold = "hold";
+        public const string Arrive = "arrive";
+        public const string Refused = "refused";
+
+        [JsonProperty("id")] public string Id;
+        [JsonProperty("phase")] public string Phase;
+        [JsonProperty("place")] public string Place;
+        /// <summary>New position = old + offset, x y z. Doubles: places lie far apart.</summary>
+        [JsonProperty("offset")] public double[] Offset;
+        /// <summary>Entity ids of all that travelled, old to new.</summary>
+        [JsonProperty("ids")] public Dictionary<uint, uint> Ids;
+        [JsonProperty("reason")] public string Reason;
+    }
+
+    /// <summary>
     /// One piece of zone dressing (PROTOCOL `props`): a model id from
     /// art/manifest.json, where it stands, and how it is turned.
     ///
@@ -671,6 +707,38 @@ namespace SpaceAdventure.Net
             };
             r.ExpectEnd("seat_result");
             return s;
+        }
+
+        /// <summary>`transfer`: UTF-8 JSON to the end of the frame.</summary>
+        public static Transfer Transfer(WireReader r)
+        {
+            Transfer t;
+            try
+            {
+                t = JsonConvert.DeserializeObject<Transfer>(r.ReadUtf8(r.Remaining, "transfer"));
+            }
+            catch (JsonException e)
+            {
+                throw new WireException($"transfer: {e.Message}");
+            }
+            if (t == null || string.IsNullOrEmpty(t.Phase)) throw new WireException("transfer: no phase");
+            if (t.Phase == Net.Transfer.Arrive && (t.Offset == null || t.Offset.Length != 3 || t.Ids == null))
+            {
+                throw new WireException("transfer: an arrival without its offset or ids");
+            }
+            return t;
+        }
+
+        /// <summary>
+        /// `place_data`: u16 type | that message's payload, for the place
+        /// ahead. Returns the type, and in <paramref name="inner"/> a reader
+        /// for the decoder of that type.
+        /// </summary>
+        public static ushort PlaceData(WireReader r, out WireReader inner)
+        {
+            ushort type = r.ReadU16("place_data type");
+            inner = r;
+            return type;
         }
 
         /// <summary>

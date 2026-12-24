@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -1797,6 +1798,19 @@ internal static partial class Program
                               (name == "hit_armor" ? $" armored={(h.Armored ? 1 : 0)} stopped={(h.Stopped ? 1 : 0)} zone={h.Zone}" : ""));
         }
 
+        foreach (string name in new[] { "transfer_arrive", "transfer_refused" })
+        {
+            Expect(name, Msg.Transfer, out var rt);
+            var t = Decode.Transfer(rt);
+            string offset = t.Offset == null ? "-" : string.Join(",", t.Offset.Select(v => v.ToString("R", CultureInfo.InvariantCulture)));
+            string ids = t.Ids == null ? "-" : string.Join(",", t.Ids.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}>{kv.Value}"));
+            Console.WriteLine($"{name} id={t.Id} phase={t.Phase} place={t.Place} offset={offset} ids={ids} reason={t.Reason ?? "-"}");
+        }
+
+        Expect("place_data", Msg.PlaceData, out var rp);
+        ushort inner = Decode.PlaceData(rp, out var ri);
+        Console.WriteLine($"place_data type={inner} asset={Decode.Props(ri)[0].Asset}");
+
         return 0;
     }
 
@@ -2102,6 +2116,7 @@ internal static partial class Program
         sb.Append("fire ").Append(Hex(Encode.Fire(513, 0, 0, 1))).Append('\n');
         sb.Append("board ").Append(Hex(Encode.Board(0x0A0B0C0D, 2))).Append('\n');
         sb.Append("disembark ").Append(Hex(Encode.Disembark())).Append('\n');
+        sb.Append("transfer_ready ").Append(Hex(Encode.TransferReady("t-1"))).Append('\n');
         File.WriteAllText(path, sb.ToString());
         return 0;
     }

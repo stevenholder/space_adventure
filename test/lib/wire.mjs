@@ -22,6 +22,10 @@ export const MSG = {
   SEAT_RESULT: 0x000d,
   CMD: 0x000e,
   CMD_RESULT: 0x000f,
+  // The crossing (docs/SERVER-MESH.md "Wire"), with ?mesh=1.
+  TRANSFER: 0x0015,
+  TRANSFER_READY: 0x0016,
+  PLACE_DATA: 0x0017,
 }
 
 // seat_result codes (docs/PROTOCOL.md "Constants").

@@ -14,7 +14,6 @@ import { MSG, SEAT, OP, ACTION, TYPE_SHIP, PROTOCOL_VERSION, encodeInput, encode
   decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3 } from './lib/wire.mjs'
 
 const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
-const TRANSFER = 0x0015, READY = 0x0016, PLACE_DATA = 0x0017
 const NAMES = { 0x000a: 'terrain', 0x0012: 'colliders', 0x0013: 'props' }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const sub = (a, b) => a.map((x, i) => x - b[i])
@@ -52,13 +51,13 @@ function play (name, token, query = '?mesh=1') {
     if (typ === MSG.DESPAWN) c.spawns.delete(p.readUInt32LE(0))
     if (typ === MSG.SEAT_RESULT) c.seats.push(decodeSeatResult(p))
     if (typ === MSG.CMD_RESULT) { const r = decodeCmdResult(p); c.results.set(r.seq, r) }
-    if (typ === PLACE_DATA) c.place.push(NAMES[p.readUInt16LE(0)])
-    if (typ === TRANSFER) {
+    if (typ === MSG.PLACE_DATA) c.place.push(NAMES[p.readUInt16LE(0)])
+    if (typ === MSG.TRANSFER) {
       const t = JSON.parse(p.toString())
       c.phases.push({ ...t, at: performance.now(), path: c.path.length })
       if (t.phase === 'arrive') {
         c.id = t.ids[c.id]; c.origin = sub(c.origin, t.offset); c.spawns.clear(); c.ents.clear()
-        ws.send(frame(READY, Buffer.from(JSON.stringify({ id: t.id }))))
+        ws.send(frame(MSG.TRANSFER_READY, Buffer.from(JSON.stringify({ id: t.id }))))
       }
     }
     if (typ === MSG.SNAPSHOT) {
