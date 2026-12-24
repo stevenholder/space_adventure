@@ -249,6 +249,7 @@ internal partial class HavenAtlas : Control
             if(m.Label=="" || m.Icon is not ("rover" or "ship")) continue;
             var p=At(m.Pos);
             if(!Chart.Grow(-10).HasPoint(p)) continue;
+            if(region && Arc(m.Pos).Length()<150) continue; // in the port: its own sheet shows them apart
             DrawCircle(p,12,Ink);
             DrawArc(p,12,0,Mathf.Tau,32,Cyan,2,true);
             if(m.Icon=="ship") DrawColoredPolygon([p+new Vector2(0,-8),p+new Vector2(6,6),p+new Vector2(0,3),p+new Vector2(-6,6)],Paper);
@@ -269,8 +270,8 @@ internal partial class HavenAtlas : Control
         if(Garage.Count==0) return;
         const float width=290, row=21;
         float high=30+Garage.Count*row;
-        // Where the sheet has nothing to cover: by region the far hills, else above the scale.
-        Vector2 at=region ? new(600,200) : new(50,Chart.End.Y-62-high);
+        // Where each sheet has nothing to cover.
+        Vector2 at=level switch { 0=>new(50,Chart.End.Y-62-high), 1=>new(600,200), _=>new(570,300) };
         DrawRect(new Rect2(at,width,high),new Color("08151fdd"));
         DrawRect(new Rect2(at,3,high),Cyan);
         Type(at.X+13,at.Y+19,"YOUR VEHICLES",13,Cyan);
