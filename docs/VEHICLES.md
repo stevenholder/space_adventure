@@ -93,7 +93,7 @@ position; a station's deck is safe.
   zone does not change the owner.
 - **Public** vehicles, the rover at the spawn and the loaner below, are nobody's
   and stay so. The rover's hold is shared, as today.
-- A machine that is linked to a hold (GDD "Machines") is linked to that vehicle by
+- A machine that is linked to a hold (GDD "The machines") is linked to that vehicle by
   id. It waits while the vehicle is away or belongs to somebody whose hold the
   machine's owner may not open.
 - The prompt says "steal" instead of "board" where taking the controls would be
