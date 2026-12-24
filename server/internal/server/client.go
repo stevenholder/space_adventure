@@ -570,12 +570,13 @@ func (c *client) reader(l *link) {
 			if idle == 0 {
 				idle = trainingIdle
 			}
-			if time.Since(c.training.active) >= idle {
+			now := c.srv.stationNow()
+			if now.Sub(c.training.active) >= idle {
 				c.refuse()
 				return
 			}
 			if typ != protocol.MsgPing {
-				if typ != protocol.MsgStation || !c.training.handle(c, payload, time.Now()) {
+				if typ != protocol.MsgStation || !c.training.handle(c, payload, now) {
 					c.fail()
 					return
 				}

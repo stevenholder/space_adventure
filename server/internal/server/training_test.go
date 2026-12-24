@@ -54,6 +54,21 @@ func stationDo(t *testing.T, c *wsClient, action string) stationView {
 	stationSend(t, c, stationRequest{Action: action})
 	return stationRead(t, c)
 }
+
+// stationPass lets d pass on the station's clock without sleeping. The
+// clients' earlier messages are handled first, at the time they were sent:
+// a move gets no answer, so each client pings and waits for the pong. Any
+// station frame before it is an answer the test did not expect.
+func stationPass(t *testing.T, w *Server, d time.Duration, clients ...*wsClient) {
+	t.Helper()
+	for _, c := range clients {
+		c.sendFrame(t, protocol.EncodePing(protocol.Ping{}))
+		if typ, b := c.next(t); typ != protocol.MsgPong {
+			t.Fatalf("unexpected frame %x before the clock moved: %s", typ, b)
+		}
+	}
+	w.stationSkip.Add(int64(d))
+}
 func waitRelease(t *testing.T, w *Server, token string) {
 	t.Helper()
 	until := time.Now().Add(3 * time.Second)
@@ -114,20 +129,23 @@ func TestStationTwoPlayers(t *testing.T) {
 			t.Fatal(op)
 		}
 	}
-	// Two independent network clients walk the same path at real speed.
-	walk := func(x, z, dx, dz float64, clients ...*wsClient) {
+	// Two independent network clients walk the same path at walking speed.
+	walk := func(w *Server, x, z, dx, dz float64, clients ...*wsClient) {
 		for i := 1; i <= 12; i++ {
-			time.Sleep(300 * time.Millisecond)
+			stationPass(t, w, 300*time.Millisecond, clients...)
 			for _, c := range clients {
 				stationSend(t, c, stationRequest{Action: "move", X: x + dx*float64(i), Z: z + dz*float64(i)})
 			}
 		}
 	}
-	stationSend(t, a, stationRequest{Action: "move", X: 20, Z: 6})
-	if v := stationRead(t, a); !v.Reset || v.X != 8 || v.Z != 18 {
-		t.Fatal("allowed teleport")
+	// Through the walls, then 3 m of clear deck at once.
+	for _, to := range [][2]float64{{20, 6}, {8, 15}} {
+		stationSend(t, a, stationRequest{Action: "move", X: to[0], Z: to[1]})
+		if v := stationRead(t, a); !v.Reset || v.X != 8 || v.Z != 18 {
+			t.Fatalf("allowed teleport to %v", to)
+		}
 	}
-	walk(8, 18, 0, -1, a, b)
+	walk(world, 8, 18, 0, -1, a, b)
 	// Quit at the motor without interacting. Neither an objective change
 	// nor a later message should be needed to save the last accepted move.
 	stationSend(t, a, stationRequest{Action: "move", X: 8.125, Z: 6, Aim: [3]float64{1, 0, 0}})
@@ -142,20 +160,20 @@ func TestStationTwoPlayers(t *testing.T) {
 			t.Fatalf("gather %+v", v)
 		}
 	}
-	time.Sleep(2100 * time.Millisecond)
+	stationPass(t, world, 2100*time.Millisecond, a, b)
 	av, bv := stationDo(t, a, "poll"), stationDo(t, b, "poll")
 	if av.Step != "bench" || len(av.Bag) != 4 || !reflect.DeepEqual(av.Bag, bv.Bag) {
 		t.Fatalf("independent kits %+v %+v", av, bv)
 	}
 	t.Log("both players reclaimed four components at the same motor")
-	walk(8, 6, 1, 0, a, b)
+	walk(world, 8, 6, 1, 0, a, b)
 	for _, c := range []*wsClient{a, b} {
 		v := stationDo(t, c, "craft")
 		if v.Step != "crafting" || len(v.Held) != 4 || len(v.Bag) != 0 {
 			t.Fatalf("escrow %+v", v)
 		}
 	}
-	time.Sleep(450 * time.Millisecond)
+	stationPass(t, world, 450*time.Millisecond, a)
 	a.conn.Close()
 	waitRelease(t, world, "Alba")
 	a, av = stationJoin(t, url, "Alba")
@@ -165,11 +183,11 @@ func TestStationTwoPlayers(t *testing.T) {
 	if v := stationDo(t, a, "craft"); v.Busy != "craft" {
 		t.Fatal(v)
 	}
-	time.Sleep(4 * time.Second)
+	stationPass(t, world, 4*time.Second, a, b)
 	for _, c := range []*wsClient{a, b} {
 		stationSend(t, c, stationRequest{Action: "poll"})
 	}
-	time.Sleep(4100 * time.Millisecond)
+	stationPass(t, world, 4100*time.Millisecond, a, b)
 	av, bv = stationDo(t, a, "poll"), stationDo(t, b, "poll")
 	for _, v := range []stationView{av, bv} {
 		if v.Step != "equip" || len(v.Bag) != 1 || v.Bag[0].Item != "weapon.sidearm" || v.Bag[0].UID == 0 || len(v.Held) != 0 {
@@ -202,20 +220,20 @@ func TestStationTwoPlayers(t *testing.T) {
 	if restored.X != 20 || restored.Z != 6 {
 		t.Fatalf("equip moved pilot on restart: (%g,%g)", restored.X, restored.Z)
 	}
-	walk(20, 6, 1, 0, a)
-	walk(32, 6, 0, -5.5/12, a)
+	walk(next, 20, 6, 1, 0, a)
+	walk(next, 32, 6, 0, -5.5/12, a)
 	if v := stationDo(t, a, "refill"); v.Reserve != 24 {
 		t.Fatal(v)
 	}
 	if v := stationDo(t, a, "reload"); v.Busy != "reload" {
 		t.Fatal(v)
 	}
-	time.Sleep(1500 * time.Millisecond)
+	stationPass(t, next, 1500*time.Millisecond, a)
 	if v := stationDo(t, a, "poll"); v.Loaded != 12 {
 		t.Fatal(v)
 	}
 	for i := -1; i <= 1; i++ {
-		time.Sleep(220 * time.Millisecond)
+		stationPass(t, next, 220*time.Millisecond, a)
 		x := float64(i) * 3.75
 		length := math.Hypot(x, 15.18)
 		stationSend(t, a, stationRequest{Action: "fire", Aim: [3]float64{x / length, 0, -15.18 / length}})
@@ -230,7 +248,7 @@ func TestStationTwoPlayers(t *testing.T) {
 			}
 			stationDo(t, a, "refill")
 			stationDo(t, a, "reload")
-			time.Sleep(1500 * time.Millisecond)
+			stationPass(t, next, 1500*time.Millisecond, a)
 			if v := stationDo(t, a, "poll"); v.Loaded != 12 {
 				t.Fatal(v)
 			}
@@ -250,9 +268,9 @@ func TestStationTwoPlayers(t *testing.T) {
 		t.Fatal("replay")
 	}
 	wantClosedCode(t, hello(t, addr, "Cy", "live"), protocol.CloseAlreadyPlaying)
-	walk(8, 18, 0, -1, replay)
+	walk(next, 8, 18, 0, -1, replay)
 	stationDo(t, replay, "gather")
-	time.Sleep(2100 * time.Millisecond)
+	stationPass(t, next, 2100*time.Millisecond, replay)
 	if v := stationDo(t, replay, "poll"); len(v.Bag) != 4 || v.Step != "bench" {
 		t.Fatal(v)
 	}
