@@ -1029,8 +1029,8 @@ left to the GDD's prose.
 ## Vehicles (#309, contract, not built yet)
 
 The additions are in [VEHICLES](VEHICLES.md) "Wire": `vehicles` in `defs`,
-`seat_result` 4 (locked), changing seats with `board`, and the events `0x0018`
-(`vehicles`) and `0x0019` (`vehicle_taken`). Both numbers are taken.
+`seat_result` 4 (locked), changing seats with `board`, the commands `0x0024` and
+`0x0025`, and the events `0x0018` to `0x001A`. These numbers are taken.
 
 ## Versioning
 

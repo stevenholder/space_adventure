@@ -2837,8 +2837,8 @@ Task list:
 ## Vehicles as things in the world (#309, decided 2026-12-24; defaults open to review)
 
 Vehicles stop being items: each has a record of its own, stays where it was left
-and can be stolen. Rules, storage, wire, mesh, slices V1 to V5 and criteria C261 to
-C269 are in `docs/VEHICLES.md`.
+and can be stolen. Locks, breaking in and the alarm are part of it. Rules, storage,
+wire, mesh, slices V1 to V6 and criteria C261 to C272 are in `docs/VEHICLES.md`.
 
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
 
