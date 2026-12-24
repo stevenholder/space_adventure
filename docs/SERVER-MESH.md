@@ -87,8 +87,8 @@ ship nears. The distances are **defaults, open to review**:
 
 - These are ten times the first defaults (owner, 2026-12-24): at 15 km a planet
   looked like a moon. A trip shall take 2 to 5 minutes, by the cruise drive
-  ([#342](https://github.com/stevenholder/space_adventure/issues/342)). Until
-  that is built the planets are to be seen, not to be reached.
+  ([#342](https://github.com/stevenholder/space_adventure/issues/342), contract
+  below). Until that is built the planets are to be seen, not to be reached.
 - The three home worlds stand on a ring around the line from Haven to
   `conflict`, so each is 150 km from Haven and 158 km from the fight. The sun is
   where Haven's daylight comes from. `TestSystemLayout` holds all of it.
@@ -100,6 +100,34 @@ ship nears. The distances are **defaults, open to review**:
   entities that only move: they cannot be hit, boarded or saved. When such a
   ship crosses, the new host keeps the entity ID it already had there, so
   people watching see one ship fly on. Shots do not cross a border.
+
+### Cruise and the borders (#342, not built yet)
+
+The rule is in [GDD](GDD.md) "Cruise drive", its bits in
+[PROTOCOL](PROTOCOL.md). What it means here:
+
+- **Cruise exists only in `space`, and never at a border.** A zone ends 1,250 m
+  outside `enter`, so a ship has at least 14 s of normal flight before any
+  border it can cross. The 10 s reservation, the 600 m of the neighbour feed and
+  the 100 m to a wall all lie inside zones. A crossing, its snapshot and
+  `transfer` do not change, and none of them carries a charge.
+- **A new place gets its zone from `system.json`.** Moving a border moves it too.
+  `TestSystemLayout` shall also check that a zone covers all of the above, that
+  zones do not overlap, and that every trip takes 2 to 5 minutes.
+- **One tick is 100 m.** When a tick finds no new input, the server repeats the
+  last one, and the pilot's client is then 100 m behind. That correction is
+  applied whole, in one frame, to the ship, everyone aboard and the camera
+  together. Nothing in view is near enough to show it. The ship must not be
+  seen to jump against its own cockpit.
+- **Positions stay `f32` on the wire.** 150 km out they step by 1.6 cm, 300 km
+  out by 3.1 cm. That is fine for where a ship is and too coarse to draw a cockpit
+  with. So the client draws around a **moving origin**: it keeps
+  positions in 64 bit, as its simulation does, and subtracts the origin before
+  anything reaches Godot. Those aboard are placed from the seat in the ship,
+  not from the difference of two far positions.
+- A home world that gets its own host gets its own origin at its centre, and
+  `transfer` then carries a real `offset`. That belongs to opening a planet, not
+  to cruise; the moving origin is the part of it that is needed first.
 
 ## Who owns what (frozen on merge)
 
