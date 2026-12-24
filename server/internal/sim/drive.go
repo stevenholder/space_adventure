@@ -110,7 +110,7 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	// other vehicles), by the pose it started the tick with. Before step 9,
 	// so the terrain follow re-seats whatever the push did to the height.
 	if ctx.CollidersFor != nil {
-		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), Quat(e.Quat), RoverHull, ctx.CollidersFor(e.ID))
+		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), Quat(e.Quat), RoverHull, ctx.CollidersFor(e.ID, pos))
 		pos, vel = Vec(p2), Vec(v2)
 	}
 

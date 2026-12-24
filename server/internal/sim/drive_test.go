@@ -196,7 +196,7 @@ func TestRoverStopsAtWall(t *testing.T) {
 		Quat:   [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
 	}
 	v := e.Data.(*VehicleState)
-	ctx := StepCtx{Terrain: f, CollidersFor: func(uint32) []protocol.Collider { return []protocol.Collider{wall} }}
+	ctx := StepCtx{Terrain: f, CollidersFor: func(uint32, Vec) []protocol.Collider { return []protocol.Collider{wall} }}
 	for i := 0; i < 120; i++ {
 		v.Throttle, v.Steer = 1, 0
 		StepRover(e, DT, ctx)

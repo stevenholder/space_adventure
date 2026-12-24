@@ -86,6 +86,7 @@ type Server struct {
 	dynColliders []protocol.Collider
 	dynOwners    []uint32
 	collScratch  []protocol.Collider
+	solidBalls   []ball     // around each of solid, for collidersNear
 	bodies       []sim.Body // players NPC projectiles can strike this tick (tick)
 	fresh        []*sim.Ent // projectiles fired since the last syncWorldEnts
 
@@ -794,7 +795,7 @@ func (s *Server) tick() {
 		}
 		switch {
 		case c.seat == 0:
-			c.step(s.terrain, s.collidersFor(c.entity.ID))
+			c.step(s.terrain, s.collidersNear(c.entity.ID, sim.Vec(c.entity.State.Pos)))
 			s.stationKeep(c)
 			s.history.Record(tick, c.entity.ID, [3]float64(c.entity.State.Pos), [3]float64(terrain.Normalize(c.entity.State.Pos)))
 		case c.seat == 1:
@@ -814,7 +815,7 @@ func (s *Server) tick() {
 					case *sim.ShipState:
 						c.steerShip(v, w)
 						for !v.Held && c.nextWaiting() { // a crossing froze it (travel.go)
-							sim.StepShip(ent, sim.DT, sim.StepCtx{Terrain: s.terrain, CollidersFor: s.collidersFor})
+							sim.StepShip(ent, sim.DT, sim.StepCtx{Terrain: s.terrain, CollidersFor: s.collidersNear})
 							c.steerShip(v, c.input.Load())
 						}
 					}
@@ -852,7 +853,7 @@ func (s *Server) tick() {
 		Terrain:      s.terrain,
 		Colliders:    s.colliders,
 		DefOf:        s.entityDef,
-		CollidersFor: s.collidersFor,
+		CollidersFor: s.collidersNear,
 		Bodies:       s.bodies,
 		HitBody:      func(id, attacker uint32, st sim.Strike, z sim.Zone) { s.damagePlayer(id, st, z, attacker) },
 		Protect:      s.protectEnt,
@@ -1062,6 +1063,58 @@ func (s *Server) collidersFor(id uint32) []protocol.Collider {
 		if owner != id {
 			s.collScratch = append(s.collScratch, s.dynColliders[i])
 		}
+	}
+	return s.collScratch
+}
+
+// ball is a sphere around a collider.
+type ball struct {
+	at sim.Vec
+	r  float64
+}
+
+func ballOf(c protocol.Collider) ball {
+	b := ball{at: sim.Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}, r: float64(c.Half[0])}
+	if c.Kind != protocol.ColliderSphere {
+		b.r = sim.Vec{float64(c.Half[0]), float64(c.Half[1]), float64(c.Half[2])}.Len()
+	}
+	return b
+}
+
+// solidReach is how far from its position a mover can touch something in one
+// tick: 4 m of hull, 6 m of flight, and room for pushes from one thing into
+// the next.
+const solidReach = 25
+
+// collidersNear is collidersFor without what is out of reach of a mover at
+// pos: what every body and vehicle steps against, each tick. The order stays,
+// and so does the result (TestCollidersNear). The same scratch slice.
+func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
+	if len(s.solidBalls) != len(s.solid) {
+		s.solidBalls = s.solidBalls[:0]
+		for _, c := range s.solid {
+			s.solidBalls = append(s.solidBalls, ballOf(c))
+		}
+	}
+	near := func(b *ball) bool {
+		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+solidReach
+		return x*x+y*y+z*z < r*r
+	}
+	s.collScratch = s.collScratch[:0]
+	for i := range s.solidBalls {
+		if near(&s.solidBalls[i]) {
+			s.collScratch = append(s.collScratch, s.solid[i])
+		}
+	}
+	for i, owner := range s.dynOwners {
+		if b := ballOf(s.dynColliders[i]); owner != id && near(&b) {
+			s.collScratch = append(s.collScratch, s.dynColliders[i])
+		}
+	}
+	// ResolveColliders seats a body on the ground only where there is anything
+	// solid at all, and clients always send it the whole list.
+	if len(s.collScratch) == 0 && len(s.solid) > 0 {
+		s.collScratch = append(s.collScratch, s.solid[0])
 	}
 	return s.collScratch
 }

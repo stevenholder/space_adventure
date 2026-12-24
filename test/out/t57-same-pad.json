@@ -1,0 +1,40 @@
+{
+ "checks": [
+  {
+   "name": "four ships are in open space",
+   "ok": true,
+   "detail": "approach,hold,arrive / approach,hold,arrive / approach,hold,arrive / approach,hold,arrive"
+  },
+  {
+   "name": "every pilot still has the ship",
+   "ok": true,
+   "detail": "1.8,0.0,23.4 / 0.0,0.0,15.2 / -27.5,7.0,23.9 / 0.4,2.7,12.1"
+  },
+  {
+   "name": "at least one stands on the pad",
+   "ok": true,
+   "detail": "2 down"
+  },
+  {
+   "name": "no two ships are in one another",
+   "ok": true,
+   "detail": "4.1 m apart, 2.7 m at the closest"
+  },
+  {
+   "name": "nobody is hurt or cut off",
+   "ok": true,
+   "detail": "100,100,100,100"
+  },
+  {
+   "name": "everyone gets out or flies off",
+   "ok": true,
+   "detail": "{\"cid\":\"flew off\",\"dot\":\"flew off\",\"ann\":\"flew off\",\"ben\":\"out\"}"
+  },
+  {
+   "name": "somebody stands on the deck",
+   "ok": true,
+   "detail": "2.2,0.0,19.6"
+  }
+ ],
+ "overall": "PASS"
+}

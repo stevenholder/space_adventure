@@ -519,7 +519,7 @@ func TestLostAnswers(t *testing.T) {
 	delete(h.places, haven) // as if TakePlace had failed
 	w.ok(h.TakePlace(ctx, haven))
 	c := w.take(h, "kade", haven)
-	h.forget("tok-kade") // as if TakeCharacter had
+	h.lose("tok-kade") // as if TakeCharacter had
 	c = w.take(h, "kade", haven)
 	_, err := h.TakeCharacter(ctx, "tok-kade", haven)
 	w.want(err, ErrHeld) // but what it knows it has, it has
@@ -580,7 +580,7 @@ func TestSaveAndDeleteDoNotDeadlock(t *testing.T) {
 			t.Errorf("delete: %v", err)
 		}
 		wg.Wait()
-		h.forget("tok-x")
+		h.lose("tok-x")
 		if n := w.count(`SELECT count(*) FROM structure WHERE owner = 'tok-x'`); n != 0 {
 			t.Fatalf("%d rows of a deleted character", n)
 		}
@@ -837,6 +837,26 @@ func TestRecover(t *testing.T) {
 	if got, err = third.Recover(ctx, space); err != nil || len(got) != 0 {
 		t.Fatalf("recovered %+v, %v after the first save", got, err)
 	}
+
+	// The database goes back to before that save (F31) while the host lives.
+	late := func(want error) *Recovered {
+		t.Helper()
+		r, err := third.RecoverLate(ctx, space, "tok-kade")
+		if want != nil {
+			w.want(err, want)
+		} else {
+			w.ok(err)
+		}
+		return r
+	}
+	late(ErrTransfer)
+	w.exec(`UPDATE player SET arrival_id = '` + tr.ID + `' WHERE token = 'tok-kade'`)
+	late(ErrHeld) // it is still played here
+	third.lose("tok-kade")
+	if r := late(nil); len(r.Characters) != 1 || r.Characters[0].Epoch <= c.Epoch {
+		t.Fatalf("recovered %+v late", r)
+	}
+	late(ErrHeld)
 }
 
 // ---- two processes --------------------------------------------------------
@@ -938,4 +958,11 @@ func TestPausedProcess(t *testing.T) {
 		t.Logf("round %d: taken over in %v; it woke to %q", round, time.Since(began).Round(time.Millisecond), last)
 	}
 	w.audit()
+}
+
+// lose is a host without its note that it has a character.
+func (h *Host) lose(token string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.taken, token)
 }

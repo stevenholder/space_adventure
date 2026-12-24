@@ -1217,9 +1217,15 @@ the item, and it survives reconnects because inventory already does.
 
 - **On purchase**: the server spawns the buyer's ship on the pad
   (pad scan above; a slot within 6 m of an existing ship is skipped, so a
-  second buyer's ship lands on the next walkable slot).
+  second buyer's ship lands on the next walkable slot). With the row full (seven
+  slots), or a dock's, the vehicle stands on the nearest clear ground around its
+  end: walkable, 8 m from any vehicle, player or building and 4 m from anything
+  solid. Two are never put into one another.
 - **On join**: a player whose inventory holds `ship.v1` and whose ship is
-  not in the world gets it spawned the same way. One ship per owner.
+  not in the world gets it spawned the same way. One ship per owner. An empty
+  ship of theirs that hangs in space counts as not in the world and is taken
+  out of it: its owner is on foot and could never reach it (2026-12-24, default
+  chosen, open to review; #309 will replace this).
 - The ship is a world entity like the rover: it persists for the server
   run, coasts unpiloted (zero-input step), and is never destroyed —
   `damageable: false`, same reasoning as the rover's def.

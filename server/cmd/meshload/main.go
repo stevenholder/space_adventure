@@ -2,6 +2,7 @@
 // #254). It never runs in production.
 //
 //	meshload -url ws://127.0.0.1:18400/ws -metrics http://127.0.0.1:18401/metrics -n 32
+//	meshload cross -url ws://127.0.0.1:18400/ws -db postgres://… -n 32 -crossings 1000
 //	meshload relay -listen 127.0.0.1:18410 -to ws://127.0.0.1:18400/ws
 //
 // The bots join as guests (SA_GUESTS=1), each from its own claimed address:
@@ -24,6 +25,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -50,6 +52,8 @@ func main() {
 	args := os.Args[1:]
 	if len(args) > 0 && args[0] == "relay" {
 		run, args = runRelay, args[1:]
+	} else if len(args) > 0 && args[0] == "cross" {
+		run, args = runCross, args[1:]
 	}
 	if err := run(args); err != nil {
 		fmt.Fprintln(os.Stderr, "meshload:", err)
@@ -104,19 +108,15 @@ func runLoad(args []string) error {
 	warm := fs.Duration("warmup", 5*time.Second, "time between the last join and the measurement")
 	seed := fs.Int64("seed", 1, "seed of the bots' choices")
 	label := fs.String("label", "", "copied into the report")
+	remote := fs.Bool("remote", false, "allow a target that is not loopback: only a throwaway namespace of your own")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if mixes[*mix] == "" {
 		return fmt.Errorf("unknown mix %q", *mix)
 	}
-	// A guard, not a formality: the bots write rows and open many sockets.
-	u, err := url.Parse(*target)
-	if err != nil || !local(u.Hostname()) {
-		return fmt.Errorf("-url must be a loopback address, not %q", *target)
-	}
-	if u.Port() == "18080" {
-		return errors.New("port 18080 belongs to the kind cluster")
+	if err := safeTarget(*target, *remote); err != nil {
+		return err
 	}
 
 	l := &load{url: *target, run: fmt.Sprintf("meshload-%d", time.Now().UnixNano()), mix: *mix, seed: *seed}
@@ -169,6 +169,23 @@ func runLoad(args []string) error {
 	}
 	enc := json.NewEncoder(os.Stdout)
 	return enc.Encode(out)
+}
+
+// safeTarget is a guard, not a formality: the bots write rows and open many
+// sockets.
+func safeTarget(target string, remote bool) error {
+	u, err := url.Parse(target)
+	if err != nil || u.Hostname() == "" || !remote && !local(u.Hostname()) {
+		return fmt.Errorf("-url must be a loopback address, not %q", target)
+	}
+	if u.Port() == "18080" {
+		return errors.New("port 18080 belongs to the kind cluster")
+	}
+	h := u.Hostname()
+	if strings.HasSuffix(h, "sunwarddivide.com") || strings.HasSuffix(h+".", ".space-adventure.") || strings.Contains(h, ".space-adventure.svc") || u.Scheme == "wss" {
+		return errors.New("never against the public game")
+	}
+	return nil
 }
 
 func local(host string) bool {
