@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -195,7 +196,9 @@ func TestStreamSecondLogin(t *testing.T) {
 	a.ws.conn.SetReadDeadline(time.Now().Add(testTimeout))
 	for err := error(nil); err == nil; {
 		if _, _, err = a.ws.conn.ReadMessage(); os.IsTimeout(err) {
-			t.Fatal("the old connection is still open")
+			stacks := make([]byte, 1<<20) // it only happens in CI (#297): who is waiting for what?
+			t.Fatalf("the old connection is still open; the body's is %p, quiet %v\n%s", c.link.Load(), c.link.Load().quiet(),
+				stacks[:runtime.Stack(stacks, true)])
 		}
 	}
 	time.Sleep(200 * time.Millisecond) // the old reader has ended
