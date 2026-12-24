@@ -23,75 +23,101 @@ internal partial class BasicBench : Node3D
 {
     private static readonly Color FrameColor = new("182938"), Trim = new("687e89"),
         Amber = new("ffa943"), Green = new("59f4ad"), Cyan = new("87e1f5");
-    private Node3D head, beam, output, fill, lamp, screen;
-    public bool Freestanding;
+    public AssetRegistry Assets;
+    public bool Forge, RaisedBed;
+    public string Station => Forge ? "forge" : "bench";
+    public static string Kit(bool forge) => forge ? "prop.press" : "prop.fabricator";
+    private Color Accent => Forge ? Amber : Cyan;
+    private Node3D bed, head, beam, output, fill, lamp, screen;
     private Label3D title, status;
     private WorkEffect sparks;
     private BenchOrder order;
     private bool finished;
-    private int lastPercent = -1, lastSecond = -1;
+    private int lastPercent, lastSecond;
+    private float surface;
+    private StandardMaterial3D billet;
+    private OmniLight3D heat;
+    private Vector3 Park => Forge ? new(0,.31f,0) : new(.253f,.36f,0);
 
-    private MeshInstance3D Part(Node3D parent, Vector3 at, Vector3 size, Color color, bool glow = false)
+    private static Node3D Part(Node3D parent, Vector3 at, Vector3 size, Color color, bool glow = false)
     {
         var part = WorkEffect.Box(parent,size,color,glow);
         part.Position = at;
         return part;
     }
 
-    private Label3D Line(Vector3 at, float height)
+    private static Label3D Line(Node3D parent, Vector3 at, float height, Color color, string text = "")
     {
-        var label = new Label3D { FontSize = 56, PixelSize = height / 56,
-            Position = at, Modulate = Cyan, OutlineSize = 0 };
-        screen.AddChild(label);
+        var label = new Label3D { FontSize = 56, PixelSize = height / 56, Text = text,
+            Position = at, Modulate = color, OutlineSize = 0, Shaded = false, DoubleSided = false };
+        parent.AddChild(label);
         return label;
     }
 
     public override void _Ready()
     {
-        // Recessed tray, runner, moving print head and interlock strip.
-        Part(this,new(.29f,.022f,0),new(.92f,.044f,.61f),FrameColor);
-        foreach (int side in new[]{-1,1})
+        // Both instruments are bolted to the deck. Keep the approach side
+        // clear and place the operator panel beside the moving tool.
+        float side = Forge ? -1 : 1;
+        float riser = RaisedBed ? .078f : 0;
+        if (RaisedBed)
         {
-            Part(this,new(.29f+.44f*side,.06f,0),new(.045f,.056f,.61f),Trim);
-            Part(this,new(.29f+.42f*side,.32f,-.24f),new(.07f,.63f,.08f),Trim);
-            Part(this,new(.29f+.42f*side,.34f,-.194f),new(.023f,.41f,.012f),Cyan,true);
+            Part(this,new(side*.32f,.033f,0),new(.92f,.066f,.69f),FrameColor);
+            Part(this,new(side*.32f,.071f,0),new(.954f,.014f,.703f),Trim);
         }
-        Part(this,new(.29f,.63f,-.22f),new(1,.11f,.14f),FrameColor);
-        Part(this,new(.29f,.63f,-.145f),new(.94f,.025f,.016f),Trim);
-        head = Part(this,new(.29f,.57f,-.06f),new(.17f,.15f,.4f),Trim);
-        Part(head,new(0,-.11f,.117f),new(.068f,.08f,.065f),FrameColor);
-        Part(head,new(0,-.154f,.117f),new(.04f,.014f,.04f),Cyan,true);
-        beam = Part(this,Vector3.Zero,new(.004f,.004f,1),Cyan,true);
-        beam.Hide();
-        // A swivelling instrument above the vise stays legible from the aisle.
-        screen = new Node3D { Position = new(-.52f,Freestanding ? .52f : .28f,0) };
+        bed = new Node3D { Position = new(side*.32f,riser,0) };
+        AddChild(bed);
+        Assets.Attach(Kit(Forge)+"_bridge",bed,null);
+        head = new Node3D();
+        bed.AddChild(head);
+        Assets.Attach(Kit(Forge)+"_tool",head,null);
+        if (Forge)
+        {
+            heat = new OmniLight3D { LightColor=new Color("ff641f"), OmniRange=.88f, LightEnergy=0 };
+            bed.AddChild(heat);
+        }
+        else
+        {
+            beam = Part(bed,Vector3.Zero,new(.009f,.009f,1),Cyan,true);
+            Part(head,new(0,.162f,.144f),new(.112f,.01f,.009f),Cyan,true);
+        }
+        // Work lights, illuminated side rails and a recessed status strip.
+        foreach (int i in new[]{-1,1})
+        {
+            Part(bed,new(i*.448f,.121f,0),new(.017f,.006f,.48f),Accent,true);
+            Part(bed,new(i*.372f,.343f,-.203f),new(.015f,.295f,.009f),Accent,true);
+        }
+        Part(bed,new(0,.565f,-.199f),new(.62f,.009f,.039f),Accent,true);
+        lamp = Part(bed,new(0,.024f,.375f),new(.72f,.013f,.009f),Accent,true);
+        // Both machine fronts face local +Z. Cant the fixed controls toward the operator.
+        screen = new Node3D { Position=new(-side*.549f, RaisedBed ? .255f : .205f,0),
+            RotationDegrees=new(RaisedBed ? -26 : -44,side*12,0) };
         AddChild(screen);
-        Part(this,new(-.52f,screen.Position.Y/2,0),new(.084f,screen.Position.Y,.09f),Trim);
-        Part(screen,Vector3.Zero,new(.72f,.44f,.105f),FrameColor);
-        foreach (int side in new[]{-1,1})
-        {
-            Part(screen,new(side*.34f,0,.043f),new(.022f,.39f,.037f),Trim);
-            Part(screen,new(side*.26f,.202f,.054f),new(.097f,.012f,.01f),Amber);
-        }
-        Part(screen,new(0,0,.055f),new(.65f,.34f,.018f),new Color("081720"));
-        title = Line(new(0,.095f,.071f),.037f);
-        status = Line(new(0,-.096f,.071f),.039f);
-        Part(screen,new(0,0,.071f),new(.56f,.032f,.012f),Trim);
-        fill = Part(screen,new(0,0,.081f),new(.56f,.031f,.01f),Amber,true);
-        lamp = Part(this,new(.29f,.038f,.312f),new(.83f,.021f,.012f),Cyan,true);
+        Part(this,new(-side*.549f,.039f,0),new(.525f,.078f,.51f),FrameColor);
+        Part(this,new(-side*.549f,.107f,-.074f),new(.396f,.165f,.17f),Trim);
+        Assets.Attach("prop.work_console",screen,null);
+        var glass = Part(screen,new(0,.01f,.052f),new(.606f,.343f,.009f),new Color("06141e"));
+        ((StandardMaterial3D)((MeshInstance3D)glass).MaterialOverride).ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded;
+        Line(screen,new(0,.145f,.061f),.022f,Accent,Forge ? "F O R G E     /     0 2" : "F A B     /     0 1");
+        title = Line(screen,new(0,.066f,.061f),.042f,Colors.White);
+        status = Line(screen,new(0,-.101f,.061f),.034f,Accent);
+        Part(screen,new(0,-.016f,.061f),new(.53f,.028f,.006f),Trim);
+        fill = Part(screen,new(0,-.016f,.066f),new(.53f,.028f,.005f),Amber,true);
         Idle();
     }
 
     private void Idle()
     {
-        title.Text = "BASIC FABRICATOR";
-        title.PixelSize = .037f / 56;
+        title.Text = Forge ? "THERMAL PRESS" : "FABRICATOR";
+        title.PixelSize = .042f / 56;
         status.Text = "AVAILABLE";
-        status.Modulate = Cyan;
+        status.Modulate = Accent;
         fill.Hide();
-        head.Position = new(.29f,.57f,-.06f);
-        Tint(lamp,Cyan);
-        SetProcess(Freestanding);
+        head.Position = Park;
+        beam?.Hide();
+        if (Forge) heat.LightEnergy = 0;
+        Tint(lamp,Accent);
+        SetProcess(false);
     }
 
     private static void Tint(Node3D part, Color tint)
@@ -100,58 +126,75 @@ internal partial class BasicBench : Node3D
         material.Emission = material.AlbedoColor = tint;
     }
 
+    private void LoadPress(RecipeDef recipe)
+    {
+        string item = recipe?.Output?.Item;
+        bool plate = item == "mat.plate.steel";
+        billet = new StandardMaterial3D {
+            AlbedoColor = item == "mat.ingot.copper" ? new Color("cf794d") : Trim,
+            Roughness = .32f, Metallic = .72f, EmissionEnabled = true, Emission = new Color("ff490a")
+        };
+        // The die bears on a single workpiece. The rest of the batch is
+        // stacked for collection once the last stroke finishes.
+        surface = plate ? .093f : .135f;
+        for (int i=0; i<Mathf.Min(order.Units,3); i++)
+        {
+            float h = surface-.06f;
+            var blank = new MeshInstance3D { Mesh = new Godot.BoxMesh { Size = new(plate ? .42f : .34f,h,.17f) }, MaterialOverride = billet };
+            blank.Position = new(0,.06f+(i+.5f)*h,.04f);
+            blank.Visible = i==0;
+            output.AddChild(blank);
+        }
+    }
+
     public void Present(BenchOrder next, Defs defs, AssetRegistry assets)
     {
         if (order == next) return;
         order = next;
         if (IsInstanceValid(output)) output.QueueFree();
         if (IsInstanceValid(sparks)) sparks.QueueFree();
-        beam.Hide();
         if (next == null) { Idle(); return; }
         var recipe = defs.Recipes?.Find(r => r.Id == next.Recipe);
-        string name = recipe?.Name ?? "Order";
-        title.Text = (name + (next.Units > 1 ? $" ×{next.Units}" : "")).ToUpperInvariant();
-        title.PixelSize = Mathf.Min(.037f,.95f / title.Text.Length) / 56;
-        output = new Node3D { Position = new(.29f,.16f,.06f) };
-        AddChild(output);
+        title.Text = ((recipe?.Name ?? "Order") + (next.Units > 1 ? $" ×{next.Units}" : "")).ToUpperInvariant();
+        title.PixelSize = Mathf.Min(.042f,.87f/title.Text.Length) / 56;
+        output = new Node3D();
+        bed.AddChild(output);
         string model = recipe?.Output == null ? "" : defs.ItemAsset(recipe.Output.Item);
-        if (model.StartsWith("prop.component.") && assets.Has(model))
-        {
-            // Component GLBs share a base pivot. The tray top is 44 mm above the bench.
+        surface = .14f;
+        if (Forge) LoadPress(recipe);
+        else if (model.StartsWith("prop.component.") && assets.Has(model))
             assets.Attach(model,output,n => {
-                n.Position = new(0,-.115f,0);
+                n.Position = new(0,.06f,.04f);
                 n.RotationDegrees = new(0,-9,0);
             });
-        }
         else if (model.StartsWith("weapon.") && assets.Has(model))
-            {
-                assets.Attach(model,output,n => n.RotationDegrees = new(0,90,36));
-                Part(output,new(.08f,-.082f,0),new(.13f,.156f,.078f),Trim);
-                Part(output,new(.08f,-.008f,0),new(.14f,.022f,.085f),FrameColor);
-            }
+        {
+            assets.Attach(model,output,n => {
+                n.Position = new(0,.194f,.036f);
+                n.RotationDegrees = new(0,90,36);
+            });
+            Part(output,new(.08f,.137f,0),new(.13f,.156f,.078f),Trim);
+            Part(output,new(.08f,.214f,0),new(.14f,.022f,.085f),FrameColor);
+            surface = .234f;
+        }
         else
         {
-            Part(output,Vector3.Zero,new(.39f,.18f,.27f),Trim);
-            Part(output,new(0,.095f,0),new(.41f,.034f,.29f),FrameColor);
-            Part(output,new(0,0,.138f),new(.16f,.036f,.008f),Green,true);
+            Part(output,new(0,.13f,0),new(.39f,.14f,.27f),Trim);
+            Part(output,new(0,.21f,0),new(.41f,.034f,.29f),FrameColor);
+            Part(output,new(0,.13f,.138f),new(.16f,.036f,.008f),Green,true);
+            surface = .226f;
         }
         finished = false;
         lastPercent = lastSecond = -1;
         fill.Show();
         if (!order.Ready)
-            sparks = WorkEffect.Start(this,new(.29f,.18f,.06f),(float)order.Left);
+            sparks = WorkEffect.Start(bed,new(0,surface-.035f,.04f),(float)order.Left, hot: Forge);
         SetProcess(true);
         _Process(0);
     }
 
     public override void _Process(double delta)
     {
-        if (Freestanding && GetViewport().GetCamera3D() is Camera3D camera &&
-            screen.GlobalPosition.DistanceSquaredTo(camera.GlobalPosition) < 36)
-        {
-            var local = ToLocal(camera.GlobalPosition) - screen.Position;
-            screen.Rotation = new(-.19f,Mathf.Atan2(local.X,local.Z),0);
-        }
         if (order == null || finished) return;
         float u = order.Progress;
         finished = order.Ready;
@@ -166,23 +209,36 @@ internal partial class BasicBench : Node3D
             Tint(lamp,status.Modulate);
         }
         fill.Scale = new(Mathf.Max(.001f,u),1,1);
-        fill.Position = new(-.28f+.28f*u,0,.081f);
-        output.Position = new(.29f,.16f,finished ? .15f : .06f);
-        beam.Visible = !finished && IsInstanceValid(sparks);
-        if (beam.Visible)
+        fill.Position = new(-.265f+.265f*u,-.016f,.066f);
+        if (Forge)
         {
-            var point = sparks.Contact;
-            head.Position = new(point.X,.57f,-.06f);
-            var emitter = head.Position + new Vector3(0,-.16f,.117f);
-            beam.Position = (emitter+point)/2;
-            beam.LookAt(ToGlobal(point),GlobalBasis.X);
-            beam.Scale = new(1,1,emitter.DistanceTo(point));
+            float stroke = finished ? 0 : Mathf.Pow(Mathf.Abs(Mathf.Sin((float)order.Left * 4)), 5);
+            head.Position = Park.Lerp(new(0,surface,0),stroke);
+            if (IsInstanceValid(sparks)) sparks.Visible = stroke > .56f;
+            billet.EmissionEnergyMultiplier = finished ? 0 : 1.3f + 1.2f*stroke;
+            heat.Position = new(0,.2f,.14f);
+            heat.LightEnergy = finished ? 0 : .42f+stroke;
+        }
+        else
+        {
+            beam.Visible = !finished && IsInstanceValid(sparks);
+            if (beam.Visible)
+            {
+                var point = sparks.Contact;
+                head.Position = new(point.X,.36f,point.Z-.04f);
+                var emitter = head.Position + new Vector3(0,0,.04f);
+                beam.Position = (emitter+point)/2;
+                beam.LookAt(bed.ToGlobal(point),bed.GlobalBasis.X);
+                beam.Scale = new(1,1,emitter.DistanceTo(point));
+            }
         }
         if (finished)
         {
-            head.Position = new(.64f,.57f,-.06f);
+            head.Position = Park;
+            foreach (Node3D piece in output.GetChildren()) piece.Show();
+            output.Position = new(0,0,.092f);
             if (IsInstanceValid(sparks)) sparks.QueueFree();
-            SetProcess(Freestanding);
+            SetProcess(false);
         }
     }
 }

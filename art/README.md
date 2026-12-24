@@ -699,6 +699,15 @@ Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that
 the helmet still hides the entire piece.
 
+## Working fabrication stations
+
+Run `blender -b --python art/tools/bpy/workshop.py` from the repository root with Blender 4.5.
+It regenerates the six machine modules, shared control pod, packed enamel texture and manifest entries.
+Each cabinet ends at 0.90 m. Godot mounts the bridge at deck height, moves the tool
+relative to the bed and draws live values on the fixed console. The training cabinet
+takes the same fabrication hardware. Keep the original generic bench and forge props
+for scenery and other production structures that use them.
+
 ## Sounds
 
 `art/sfx/` holds the recorded sounds and `sfx.json`, their catalog. The

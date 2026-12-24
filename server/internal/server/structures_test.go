@@ -289,9 +289,18 @@ func TestCraftOnPlacedStructure(t *testing.T) {
 	bpos := placeTarget(s, target, f)
 	standAt(s, cb, bpos, f.Scale(-1), aimLook(bpos, target))
 	give(cb, store.Stack{Item: "mat.ore.iron", Qty: 2})
-	b.cmdOK(t, 1, protocol.OpCraft, fmt.Sprintf(`{"npc":%d,"recipe":"recipe.mat.ingot.iron","qty":1}`, forge))
-	if e := nextCraftEnd(t, b); e.Reason != "done" || e.Item != "mat.ingot.iron" {
-		t.Fatalf("craft at a placed forge: %+v", e)
+	started := b.cmdOK(t, 1, protocol.OpCraft, fmt.Sprintf(`{"npc":%d,"recipe":"recipe.mat.ingot.iron","qty":1}`, forge))
+	var job struct{ Forge *benchProgress }
+	if json.Unmarshal(started.Data, &job) != nil || job.Forge == nil || job.Forge.Remaining <= 0 {
+		t.Fatalf("missing forge progress: %s", started.Data)
+	}
+	standAt(s, cb, pos.Add(pos.Sub(target).Scale(4)), f, sim.Vec{})
+	time.Sleep(time.Duration(job.Forge.Remaining*float64(time.Second)) + 50*time.Millisecond)
+	standAt(s, cb, bpos, f.Scale(-1), aimLook(bpos, target))
+	b.cmdOK(t, 4, protocol.OpCraft, fmt.Sprintf(`{"npc":%d,"collect":true}`, forge))
+	saved, err := st.GetPlayer(context.Background(), ana)
+	if err != nil || saved.ForgeOrder != nil || sim.CountItem(saved, "mat.ingot.iron") != 1 {
+		t.Fatalf("forge collection was not saved: %v", err)
 	}
 
 	// A chest serves no recipe.

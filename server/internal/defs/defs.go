@@ -1027,6 +1027,16 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	if err := loadPlanets(world, reg); err != nil {
 		return nil, err
 	}
+	if reg.Planet.ID == "haven" {
+		// Keep the prototype vendor and prices intact outside Haven.
+		vex := reg.NPCs["npc.quartermaster"]
+		reg.NPCs["npc.mira"] = NPC{ID: "npc.mira", Name: "Shopkeeper Mira", Asset: "char.player.f", Kind: "shop", Verb: "Trade with", Stock: vex.Stock}
+		for _, id := range []string{"npc.quartermaster", "npc.dispatcher"} {
+			board := reg.NPCs[id]
+			board.Kind, board.Stock = "board", nil
+			reg.NPCs[id] = board
+		}
+	}
 	for id, z := range reg.Zones {
 		if z.Planet == "" {
 			z.Planet = reg.Planet.ID

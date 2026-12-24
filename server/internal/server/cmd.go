@@ -267,6 +267,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if !inRange(w, npc, pos) {
 			return refuse("out_of_range")
 		}
+		if npc.Kind == "board" {
+			return refuse(sim.ReasonNoStock)
+		}
 		out := map[string]any{"stock": npc.Stock}
 		if w.DailyLeft != nil { // Phase 33: what today's caps leave this character
 			left := map[string]int{}
@@ -368,6 +371,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 	case protocol.OpInventory:
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
 			"bench":     progressOf(w.Player.BenchOrder, now),
+			"forge":     progressOf(w.Player.ForgeOrder, now),
 			"credits":   w.Player.Credits,
 			"inventory": w.Player.Inventory,
 			"equipped":  w.Player.Equipped,
@@ -542,18 +546,22 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if w.Busy != nil && w.Busy() {
 			return refuse("busy")
 		}
+		slot := &w.Player.BenchOrder
+		if station == "forge" {
+			slot = &w.Player.ForgeOrder
+		}
 		if body.Collect {
-			order := w.Player.BenchOrder
-			if station != "bench" {
+			order := *slot
+			if station != "bench" && station != "forge" {
 				return refuse("wrong_station")
 			}
 			if order == nil || now.UnixMilli() < order.ReadyMS {
 				return refuse("not_ready")
 			}
-			if err := takeTray(w.Reg, w.Player); err != nil {
+			if err := takeTray(w.Reg, w.Player, slot); err != nil {
 				return refuseErr(err)
 			}
-			return reply(protocol.StatusOK, encodeJSON(map[string]any{"bench": nil, "collected": order.Recipe}))
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: nil, "collected": order.Recipe}))
 		}
 		if !known {
 			return refuse(sim.ReasonUnknownRecipe)
@@ -568,14 +576,14 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if err := sim.CraftCheckPick(w.Player, r, skillLevel(w.Player, r.Skill), pick, w.Reg); err != nil {
 			return refuseErr(err)
 		}
-		if r.Station == "bench" {
-			if w.Player.BenchOrder != nil {
+		if r.Station == "bench" || r.Station == "forge" {
+			if *slot != nil {
 				return refuse("tray_occupied")
 			}
 			if err := startBench(w.Reg, w.Player, r, body.Qty, pick, now, w.BenchBonus); err != nil {
 				return refuseErr(err)
 			}
-			return reply(protocol.StatusOK, encodeJSON(map[string]any{"bench": progressOf(w.Player.BenchOrder, now)}))
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now)}))
 		}
 		if w.Craft == nil {
 			return refuse("busy")

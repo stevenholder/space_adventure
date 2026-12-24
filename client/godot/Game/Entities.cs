@@ -154,13 +154,14 @@ namespace SpaceAdventure.Game
 
         public IEnumerable<EntityView> All => _views.Values;
 
-        internal BenchOrder Order { get; private set; }
-        internal void ShowOrder(BenchOrder order)
+        private readonly Dictionary<string, BenchOrder> orders = new();
+        internal BenchOrder OrderAt(string station) => station != null && orders.TryGetValue(station, out var order) ? order : null;
+        internal void ShowOrder(string station, BenchOrder order)
         {
-            if (Order == order) return;
-            Order = order;
+            if (OrderAt(station) == order) return;
+            orders[station] = order;
             foreach (var view in All)
-                view.Bench?.Present(order,Defs,_assets);
+                if (view.Bench?.Station == station) view.Bench.Present(order,Defs,_assets);
         }
 
         /// <summary>How many entities are currently drawn, for framestats.</summary>
@@ -181,12 +182,13 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>The glyph a thing gets on the map (Map.cs draws these).</summary>
-        private static string MapIcon(EntityView v) => v.Type switch
+        private string MapIcon(EntityView v) => v.Type switch
         {
             EntityType.Player => "player",
             EntityType.Npc => v.Label switch
             {
-                "npc.quartermaster" => "shop",
+                "npc.quartermaster" => Defs?.Planet?.Id == "haven" ? "board" : "shop",
+                "npc.mira" => "shop",
                 "npc.dispatcher" => "board",
                 "npc.workbench" => "bench",
                 "npc.forge" => "bench",
@@ -214,7 +216,7 @@ namespace SpaceAdventure.Game
         private static string MapLabel(EntityView v) => v.Type switch
         {
             EntityType.Player => v.Label,
-            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", "npc.bank" => "Bank", _ => "" },
+            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.mira" => "Shopkeeper Mira", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", "npc.bank" => "Bank", _ => "" },
             EntityType.Structure when v.Def == "bag.body" => string.IsNullOrEmpty(v.Label) ? "Bag" : $"{v.Label}'s bag",
             EntityType.Node => v.Label.Contains("copper") ? "Copper" : "",
             _ => "",
@@ -1115,14 +1117,17 @@ namespace SpaceAdventure.Game
                 _pendingWorn.Remove(id);
             }
 
-            if ((type == EntityType.Npc && label == "npc.workbench") ||
-                (type == EntityType.Structure && def == "structure.bench"))
+            string station = type == EntityType.Npc ? UI.CraftRules.StationOfNpc(Defs,label)
+                : type == EntityType.Structure ? UI.CraftRules.StationOfStructure(Defs,def) : "";
+            if (station is "bench" or "forge")
             {
-                view.Bench = new BasicBench { Position = new(0,.907f,0), Freestanding = true };
+                bool forge = station == "forge";
+                view.Bench = new BasicBench { Position = new(0,.9f,0), Assets = _assets,
+                    Forge = forge, RaisedBed = type == EntityType.Npc };
                 root.AddChild(view.Bench);
-                view.Bench.Present(Order,Defs,_assets);
+                view.Bench.Present(OrderAt(station),Defs,_assets);
             }
-            string asset = ModelFor(id,type,label,def);
+            string asset = view.Bench == null ? ModelFor(id,type,label,def) : BasicBench.Kit(view.Bench.Forge)+"_base";
             _assets.Attach(asset, root, model =>
             {
                 box?.QueueFree();

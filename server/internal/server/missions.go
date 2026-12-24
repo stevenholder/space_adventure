@@ -55,6 +55,18 @@ func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		if !decodeStrict(req.Data, &body) {
 			return reply(protocol.StatusMalformed, nil)
 		}
+		// A personal journal returns active job descriptions, never new offers.
+		if body.NPC == 0 && s.reg.Planet.ID == "haven" {
+			var state map[string]*store.MissionState
+			c.ident.Mutate(func(p *store.Player) { state = snapshotMissions(p) })
+			active := []defs.Mission{}
+			for _, id := range s.reg.MissionOrder {
+				if st := state[id]; st != nil && st.Active {
+					active = append(active, s.reg.Missions[id])
+				}
+			}
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{"offers": active, "state": state}))
+		}
 		starterOnly, ok := s.boardKind(c, body.NPC)
 		if !ok {
 			return refuse("not_a_board")

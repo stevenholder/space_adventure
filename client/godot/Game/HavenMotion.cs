@@ -34,7 +34,7 @@ internal sealed class HavenMotion
     private HavenMotion(Skeleton3D skeleton,float stride,float tempo,string role)
     {
         rig=skeleton;
-        attendant=role is "npc.quartermaster" or "npc.dispatcher";
+        attendant=role is "npc.mira" or "npc.quartermaster" or "npc.dispatcher";
         if(!attendant) activity=new HavenActivity(rig,role);
         this.stride=stride;
         this.tempo=tempo;

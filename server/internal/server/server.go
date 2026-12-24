@@ -1731,7 +1731,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		creditsBefore = p.Credits
 		before = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
 		wornBefore = wornOf(p.Equipped)
-		prior := p.BenchOrder
+		prior, priorForge := p.BenchOrder, p.ForgeOrder
 		var beforeCraft store.Player
 		if req.Opcode == protocol.OpCraft {
 			beforeCraft = p.Clone()
@@ -1868,7 +1868,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			},
 			Drop: func(st store.Stack) uint32 { return s.dropAhead(c, st) },
 		})
-		if req.Opcode == protocol.OpCraft && prior != p.BenchOrder {
+		if req.Opcode == protocol.OpCraft && (prior != p.BenchOrder || priorForge != p.ForgeOrder) {
+			if priorForge != p.ForgeOrder {
+				prior = priorForge
+			}
 			s.structWriteMu.Lock()
 			err := s.writeMoveLocked(c.ident.copyLocked())
 			s.structWriteMu.Unlock()

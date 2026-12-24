@@ -1200,15 +1200,8 @@ namespace SpaceAdventure.Game
             if (_input.Pressed(Binds.Of("sheet"))) ToggleLocker(true);
             if (_input.Pressed(Binds.Of("journal")))
             {
-                bool open = !_journalView.Open;
-                _journalView.Show(open);
-                if (open)
-                {
-                    _partyView.Show(false);
-                    uint board = NearestBoard();
-                    if (board != 0)
-                        _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{board}}}"));
-                }
+                if (_journalView.Open) _journalView.Show(false);
+                else OpenJournal();
             }
             if (_input.Pressed(Binds.Of("party")))
             {
@@ -1420,11 +1413,9 @@ namespace SpaceAdventure.Game
                     _interact.Notice = "invite sent";
                     _noticeUntil = Clock.Now + 2;
                     break;
-                case EntityType.Npc when _views.TryGet(_interact.Target, out var tv) && tv.Label == "npc.dispatcher":
-                    // The dispatcher is a BOARD, not a shop: E opens the
-                    // journal and asks for the offers.
-                    _journalView.Show(true);
-                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{_interact.Target}}}"));
+                case EntityType.Npc when _views.TryGet(_interact.Target, out var tv) &&
+                    (tv.Label == "npc.dispatcher" || (tv.Label == "npc.quartermaster" && _character.Defs.Planet?.Id == "haven")):
+                    OpenJournal(tv.Id);
                     break;
                 case EntityType.Vehicle:
                 case EntityType.Ship:
@@ -2012,7 +2003,7 @@ namespace SpaceAdventure.Game
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
                     if (r.Opcode == Op.Use) OnUseResult(r);
-                    if (r.Ok && r.Opcode == Op.Inventory) ReadBenchOrder(r.Body);
+                    if (r.Ok && r.Opcode == Op.Inventory) ReadBenchOrder(r.Body, out _);
                     if (r.Opcode == Op.Craft) OnCraftResult(r);
                     if (r.Opcode == Op.Revive || r.Opcode == Op.Execute || r.Opcode == Op.GiveUp) OnReviveResult(r); // Phase 31
                     if (r.Opcode == Op.Chat && !r.Ok)
@@ -2159,7 +2150,7 @@ namespace SpaceAdventure.Game
                 case "bags": case "backpack": ToggleLocker(false); break;
                 case "sheet": case "character": ToggleLocker(true); break;
                 case "map": _map.Toggle(); break;
-                case "journal": _journalView.Show(true); break;
+                case "journal": OpenJournal(); break;
                 case "party": _partyView.Show(true); break;
                 case "skills": ToggleSkills(); break;
                 case "debug": _hud.DebugOpen = true; break;
@@ -2216,7 +2207,8 @@ namespace SpaceAdventure.Game
                 if (v.Root == null || !v.Root.Visible || (_seat != 0 && v.Id == _seatVehicle)) continue;
                 string name = v.Type switch
                 {
-                    EntityType.Npc when v.Label == "npc.quartermaster" => "SHOP",
+                    EntityType.Npc when v.Label == "npc.mira" => "SHOP",
+                    EntityType.Npc when v.Label == "npc.quartermaster" => _character.Defs.Planet?.Id == "haven" ? "VEX" : "SHOP",
                     EntityType.Npc when v.Label == "npc.warlord" => "WARLORD",
                     EntityType.Vehicle => "ROVER",
                     EntityType.Ship => "SHIP",
@@ -2267,10 +2259,13 @@ namespace SpaceAdventure.Game
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
             string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt;
-            if (string.IsNullOrEmpty(_interact.Notice) && _views.Order != null &&
-                _views.TryGet(_interact.Target,out var targetBench) && targetBench.Bench != null)
-                prompt = _views.Order.Ready ? $"{Binds.Name(Binds.Of("interact"))}  ·  Collect {BenchItem()}" :
-                    $"Fabricating {BenchItem()}  ·  Check the table";
+            if (string.IsNullOrEmpty(_interact.Notice) && _views.TryGet(_interact.Target,out var targetBench) &&
+                _views.OrderAt(targetBench.Bench?.Station) is { } order)
+            {
+                string item = _character.Defs.Recipes?.Find(r => r.Id == order.Recipe)?.Name ?? "order";
+                prompt = order.Ready ? $"{Binds.Name(Binds.Of("interact"))}  ·  Collect {item}" :
+                    targetBench.Bench.Forge ? $"Forging {item}" : $"Fabricating {item}  ·  Check the table";
+            }
             if (_wreckProgress.Length > 0) prompt += "   |   " + _wreckProgress;
             _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : prompt);
 
@@ -2324,7 +2319,9 @@ namespace SpaceAdventure.Game
             _hudView.UpdateHealthBars(_camera, _views, !_map.Open);
             bool hunting = _character.Defs?.Planet?.Id == "haven" && !ModalOpen && !_selfDowned && !_hud.Dead
                 && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active && !Flag("-uiNoMarkers");
-            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting);
+            bool services = _character.Defs?.Planet?.Id == "haven" && _here?.Space != true &&
+                !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
+            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services, _interact.Target);
 
             if (_map.Open && _character.Defs?.Planet?.Id == "haven")
                 _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius);
@@ -2513,6 +2510,17 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>The board NPC within interact reach, or 0.</summary>
+        private void OpenJournal(uint contact = 0)
+        {
+            bool haven = _character.Defs?.Planet?.Id == "haven";
+            if (!haven && contact == 0) contact = NearestBoard();
+            _partyView.Show(false);
+            if (haven) _missionLog.Offers.Clear();
+            _journalView.ShowMissions(contact, _views.LabelOf(contact));
+            if (haven || contact != 0)
+                _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{contact}}}"));
+        }
+
         private uint NearestBoard()
         {
             Vector3 eye = _camera.GlobalPosition;
@@ -2867,13 +2875,13 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 22: opens the station panel on a bench or forge NPC and refreshes what it counts against.</summary>
         private void OpenStation(uint npc, string station)
         {
-            if (station == "bench" && _views.Order != null)
+            if (_views.OrderAt(station) is { } order)
             {
-                if (_views.Order.Ready)
+                if (order.Ready)
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Craft,$"{{\"npc\":{npc},\"collect\":true}}"));
                 else
                 {
-                    _interact.Notice = "Fabricating   /   Return when the tray turns green";
+                    _interact.Notice = station == "forge" ? "Forging   /   Return when the tray turns green" : "Fabricating   /   Return when the tray turns green";
                     _noticeUntil = Clock.Now + 2;
                 }
                 return;
@@ -2896,10 +2904,11 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 22: the craft reply — a duration starts the bar on unit 1, a refusal explains itself.</summary>
         private void OnCraftResult(CmdResult r)
         {
-            if (r.Ok && ReadBenchOrder(r.Body))
+            if (r.Ok && ReadBenchOrder(r.Body, out var station))
             {
                 if (_benchView.Open) _benchView.Show(false);
-                _interact.Notice = _views.Order == null ? "Collected from tray" : "Order started   /   Collect at any basic bench";
+                _interact.Notice = _views.OrderAt(station) == null ? "Collected from tray" :
+                    station == "forge" ? "Order started   /   Collect at any forge" : "Order started   /   Collect at any basic bench";
                 _noticeUntil = Clock.Now + 2;
                 _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
                 return;
@@ -2939,18 +2948,21 @@ namespace SpaceAdventure.Game
             if (_benchView.Open) _benchView.Rebuild();
         }
 
-        private string BenchItem() => _character.Defs.Recipes?.Find(r => r.Id == _views.Order?.Recipe)?.Name ?? "order";
-
-        private bool ReadBenchOrder(string body)
+        private bool ReadBenchOrder(string body, out string station)
         {
             var data = Newtonsoft.Json.Linq.JObject.Parse(body);
-            if (!data.TryGetValue("bench",out var token)) return false;
-            var next = token.ToObject<BenchOrder>();
-            var current = _views.Order;
-            if (current == null || next == null || current.Recipe != next.Recipe ||
-                current.Units != next.Units || System.Math.Abs(current.Left - next.Left) > .25)
-                _views.ShowOrder(next);
-            return true;
+            station = null;
+            foreach (string key in new[] { "bench", "forge" })
+            {
+                if (!data.TryGetValue(key, out var token)) continue;
+                station = key;
+                var next = token.ToObject<BenchOrder>();
+                var current = _views.OrderAt(key);
+                if (current == null || next == null || current.Recipe != next.Recipe ||
+                    current.Units != next.Units || System.Math.Abs(current.Left - next.Left) > .25)
+                    _views.ShowOrder(key,next);
+            }
+            return station != null;
         }
 
         private WorkEffect _workFx;
@@ -3102,7 +3114,11 @@ namespace SpaceAdventure.Game
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
                 },
                 Craft = () => {
-                    _locker.ShowSection("Craft by hand",body=>_bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh()));
+                    _locker.ShowSection("Craft by hand", body => {
+                        if (_character.Defs?.Planet?.Id == "haven" && HavenWorkshopHint(false) is { Length: > 0 } hint)
+                            body.AddChild(Styles.Display_(hint, 14, Styles.Amber));
+                        _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
+                    });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
                 }
             };
@@ -3156,7 +3172,8 @@ namespace SpaceAdventure.Game
         private void LeaveWorld()
         {
             CloseStation();
-            _views?.ShowOrder(null);
+            _views?.ShowOrder("bench",null);
+            _views?.ShowOrder("forge",null);
             _map?.ResetGuide();
             _landingWork?.Dispose();
             _landingWork = null;
@@ -3399,6 +3416,11 @@ namespace SpaceAdventure.Game
             Check("craft: a station NPC's kind (defs kind, else the world ids)",
                 UI.CraftRules.StationOfNpc(defs, "npc.anvil") == "forge" && UI.CraftRules.StationOfNpc(defs, "npc.workbench") == "bench"
                 && UI.CraftRules.StationOfNpc(defs, "npc.forge") == "forge" && UI.CraftRules.StationOfNpc(defs, "npc.grunt") == "");
+            string Service(string id) => FrontierHud.ServiceFor(defs, new EntityView { Type = EntityType.Npc, Label = id });
+            Check("Haven: only job contacts and usable services have interaction badges",
+                Service("npc.quartermaster") == "Vex" && Service("npc.dispatcher") == "Oru" &&
+                Service("npc.mira") == "Mira" && Service("npc.bank") == "Bank" && Service("npc.workbench") == "Workbench" &&
+                Service("npc.anvil") == "Forge" && Service("npc.grunt") == null && Service("npc.haven.porter") == null);
             var bag = new Dictionary<string, int> { ["mat.ingot.iron"] = 5, ["mat.parts"] = 1, ["mat.scrap"] = 2 };
             int Held(string i) => bag.TryGetValue(i, out int n) ? n : 0;
             string Name(string id) => UI.CraftRules.SkillName(defs, id);
@@ -3941,7 +3963,7 @@ namespace SpaceAdventure.Game
                 Check("Haven: switch from melee", Haven.PestAction(hunter).Contains("Switch"));
                 hunter.WieldMelee = false;
                 hunter.OnReload("""{"magazine":0,"reserve":0}""");
-                Check("Haven: no cells points to Vex", Haven.PestAction(hunter).Contains("Vex"));
+                Check("Haven: no cells points to Mira", Haven.PestAction(hunter).Contains("Mira"));
                 hunter.OnReload("""{"magazine":0,"reserve":12}""");
                 Check("Haven: empty gun with cells prompts reload", Haven.PestAction(hunter).Contains("Reload"));
                 hunter.OnReload("""{"magazine":12,"reserve":0}""");

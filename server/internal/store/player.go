@@ -230,6 +230,7 @@ func decodeEquipped(raw []byte) (map[string]Stack, error) {
 // before there is anything worth stealing.
 type Player struct {
 	BenchOrder *BenchOrder
+	ForgeOrder *BenchOrder
 	Token      string
 	// CharacterID names the character where the token must not appear: mesh
 	// records, streams, metrics (docs/SERVER-MESH.md). Written when the row is
@@ -272,6 +273,11 @@ func (p Player) Clone() Player {
 		order := *p.BenchOrder
 		order.Output = slices.Clone(order.Output)
 		p.BenchOrder = &order
+	}
+	if p.ForgeOrder != nil {
+		order := *p.ForgeOrder
+		order.Output = slices.Clone(order.Output)
+		p.ForgeOrder = &order
 	}
 	p.Equipped = maps.Clone(p.Equipped)
 	if p.Missions != nil {
@@ -378,9 +384,11 @@ func scanPlayer(row scanner) (*Player, error) {
 	// A row whose JSON will not parse is corrupt, not empty. Returning an
 	// error keeps the session ephemeral instead of handing the player a blank
 	// inventory and then overwriting the real one on the next save.
-	if err := json.Unmarshal([]byte(order), &p.BenchOrder); err != nil {
+	var trays stationOrders
+	if err := json.Unmarshal([]byte(order), &trays); err != nil {
 		return nil, fmt.Errorf("store: invalid bench order: %w", err)
 	}
+	p.BenchOrder, p.ForgeOrder = trays.BenchOrder, trays.Forge
 	if p.Inventory, err = DecodeStacks([]byte(inventory)); err != nil {
 		return nil, fmt.Errorf("store: player %s has unreadable inventory: %w", LogID(p.Token), err)
 	}
@@ -431,7 +439,11 @@ func EncodePlayer(p *Player) (out PlayerJSON, err error) {
 	if err != nil {
 		return out, fmt.Errorf("store: encoding skills: %w", err)
 	}
-	order, err := json.Marshal(p.BenchOrder)
+	var trays *stationOrders
+	if p.BenchOrder != nil || p.ForgeOrder != nil {
+		trays = &stationOrders{BenchOrder: p.BenchOrder, Forge: p.ForgeOrder}
+	}
+	order, err := json.Marshal(trays)
 	if err != nil {
 		return out, err
 	}

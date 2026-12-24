@@ -305,6 +305,7 @@ namespace SpaceAdventure.Game.UI
 
         protected override void Fill(VBoxContainer body)
         {
+            SetTitle(_character.Defs?.Planet?.Id == "haven" ? "Shopkeeper Mira" : "Quartermaster Vex");
             long credits = _character.Credits;
             var head = Styles.Row(8);
             head.AddChild(Styles.Button("STOCK", !_buybackTab, () => { _buybackTab = false; Rebuild(); }));

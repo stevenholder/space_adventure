@@ -401,8 +401,9 @@ try {
     const from = A.crafts.length
     const res = await A.call(OP.CRAFT, { npc, recipe: r.id, qty: units, ...(pick ? { pick } : {}) })
     okResult(`craft ${units}× ${r.output.item} at ${r.station}`, res)
-    if (res.body.bench) {
-      await sleep(res.body.bench.Remaining * 1000 + 100)
+    const tray = res.body.bench ?? res.body.forge
+    if (tray) {
+      await sleep(tray.Remaining * 1000 + 100)
       okResult('collect batch', await A.call(OP.CRAFT, { npc, collect: true }))
     } else {
       const ends = await wait(() => { const e = A.crafts.slice(from); return e.length >= units || e.some((x) => x.reason !== 'done') ? e : null }, (res.body.duration * units + 5) * 1000)

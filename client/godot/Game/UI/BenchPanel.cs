@@ -203,7 +203,9 @@ namespace SpaceAdventure.Game.UI
             if (!string.IsNullOrEmpty(Status))
                 Line(body, Status, Styles.Dust);
             body.AddChild(Styles.Gap(4));
-            Line(body, Station == "bench" && !RepairTab
+            Line(body, Station == "forge"
+                ? "Reserves the full batch   ·   Works offline   ·   Collect at any forge"
+                : Station == "bench" && !RepairTab
                 ? "Reserves the full batch   ·   Works offline   ·   Collect at any basic bench"
                 : "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
         }
