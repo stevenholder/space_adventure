@@ -248,6 +248,18 @@ public partial class Station
         Snapshot("qualified",false);
         if (!Dismiss("qualified",SceneCue.Certified)) return false;
         Snapshot("qualified",true);
+        // A qualified player can look up parts again, without another craft.
+        var dock = walker.Position;
+        recipe = new() { Name = "Pocket Pulser", Seconds = 8, Inputs = { new() { Item = "comp.grip", Qty = 1 } } };
+        OnlineKey(UI.Binds.Of("interact"));
+        if (workshop != null) return false;
+        walker.Position = Route[1];
+        OnlineKey(UI.Binds.Of("interact"));
+        if (workshop == null || locker != null || craftButton != null) return false;
+        CloseWorkshop();
+        if (step != "qualified" || !CurrentGoal().Complete) return false;
+        recipe = null;
+        walker.Position = dock;
         if (cue != SceneCue.None || !DockHint.Contains("Preview") || !SceneKey(Key.P)) return false;
         AdvanceCue(4);
         UpdateGuidance(false);
