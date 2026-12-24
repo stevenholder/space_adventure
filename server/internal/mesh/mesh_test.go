@@ -89,6 +89,7 @@ func (w *world) host(places ...Place) *Host {
 	for _, p := range places {
 		w.ok(h.TakePlace(ctx, p))
 	}
+	w.ok(h.SetState(ctx, "ready"))
 	return h
 }
 
@@ -707,6 +708,31 @@ func TestCommitRefused(t *testing.T) {
 	src.places[haven] = 1
 	_, err = src.Reserve(ctx, haven, space, nil)
 	w.want(err, ErrIncompatible)
+}
+
+// F1, F19: a draining host is no destination; one that leaves ends its open
+// crossings, and nobody has moved.
+func TestDrain(t *testing.T) {
+	w := newWorld(t)
+	src, dst, tr, cs := w.crossing("kade")
+	w.ok(dst.SetState(ctx, "draining"))
+	_, err := src.Reserve(ctx, haven, space, chars(cs...))
+	w.want(err, ErrNotReady)
+	w.ok(dst.Release(ctx))
+	if n := w.count(`SELECT count(*) FROM mesh_transfer WHERE id = $1 AND state = 'aborted'`, tr.ID); n != 1 {
+		t.Fatal("the reservation outlived its destination")
+	}
+	w.ok(save(src, cs[0], 42))
+
+	next := w.host(space)
+	back, err := src.Reserve(ctx, haven, space, chars(cs...))
+	w.ok(err)
+	w.ok(src.Release(ctx))
+	_, err = next.Commit(ctx, back.ID, snap("{}"), w.arrivals(cs...))
+	if err == nil {
+		t.Fatal("a commit from a host that left")
+	}
+	w.audit()
 }
 
 // F8: commit and abort race; exactly one wins, and both know which.

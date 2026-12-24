@@ -24,7 +24,22 @@ type migration struct {
 // Migrate applies every migration newer than the recorded schema version,
 // each in its own transaction. Applying twice is a no-op. See
 // docs/ARCHITECTURE.md, "Persistence" ("Migrations without a dependency").
+//
+// On Postgres one process does it at a time: two mesh hosts may start
+// together, and the second finds the work done.
 func (s *Store) Migrate(ctx context.Context) error {
+	if s.Dialect == "postgres" {
+		c, err := s.DB.Conn(ctx)
+		if err != nil {
+			return fmt.Errorf("store: migrating: %w", err)
+		}
+		defer c.Close()
+		const lock = 0x5ade // any number, the same in every build
+		if _, err := c.ExecContext(ctx, `SELECT pg_advisory_lock($1)`, lock); err != nil {
+			return fmt.Errorf("store: waiting to migrate: %w", err)
+		}
+		defer c.ExecContext(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, lock) //nolint:errcheck // a broken connection has lost it already
+	}
 	if _, err := s.DB.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version (
   version INTEGER PRIMARY KEY, applied_ms BIGINT NOT NULL)`); err != nil {
 		return fmt.Errorf("store: ensuring schema_version table: %w", err)
