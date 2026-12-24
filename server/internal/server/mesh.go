@@ -26,6 +26,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -81,6 +83,9 @@ type meshState struct {
 	heard  map[string]*neighbour // by host
 	ghosts map[uint32]*ghost     // by the id here
 	twins  map[uint32]twin       // of what crossed to here, by the id here
+	// Parties (partymesh.go).
+	partyMu   sync.Mutex // one reading of them at a time; before s.mu
+	partyStay time.Duration
 
 	// unsaved is what the database has not confirmed yet. Under structWriteMu.
 	unsaved meshBatch
@@ -123,6 +128,9 @@ type meshSession struct {
 	away atomic.Bool // handed to another host, or about to be: not written here
 	// arrived is set from a crossing until the first save. Under structWriteMu.
 	arrived bool
+	// crew is a copy of everybody's row who arrived in the same ship, as they
+	// came. Made before anybody could change one.
+	crew []*rowCopy
 
 	// Grants already on the sheet, and so never paid again; every save
 	// collects them. Under identity.mu.
@@ -171,7 +179,8 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{}, left: map[string]time.Time{}, stay: vehicleStay,
 		here: s.reg.PlaceByID(o.Place), capacity: o.Capacity, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
 		feeds: map[*defs.Place]chan *neighbourFrame{}, told: map[*defs.Place]bool{}, heard: map[string]*neighbour{}, ghosts: map[uint32]*ghost{}, twins: map[uint32]twin{},
-		fatal: make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
+		partyStay: partyStay,
+		fatal:     make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
 	m.wg.Go(func() { m.renew(run) })
 	for waited := false; ; {
 		if err = host.TakePlace(ctx, m.place); err == nil {
@@ -195,6 +204,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	s.mesh = m
 	m.wg.Go(func() { s.meshUpkeep(run) })
 	s.startNeighbours(run, m)
+	m.wg.Go(func() { s.partyUpkeep(run) })
 	log.Printf("mesh: host %s has %s", host.UID, o.Place)
 	return nil
 }
@@ -673,6 +683,18 @@ func (s *Server) meshFlush(leaving *identity) error {
 	b := &m.unsaved
 	if m.dead.Load() {
 		return mesh.ErrLeaseLost
+	}
+	// Until a crew's first save is in, a save of one is a save of all: a crash
+	// after it would leave the others on the far side of the border.
+	for _, id := range slices.Collect(maps.Keys(b.rows)) {
+		if !id.mesh.arrived {
+			continue
+		}
+		for _, mate := range id.mesh.crew {
+			if mate.id.mesh.arrived {
+				b.add(mate, nil, nil) // unless a newer one waits already
+			}
+		}
 	}
 	save := mesh.Save{Place: m.place, Grants: b.grants}
 	chars := map[*identity]*mesh.CharacterSave{}

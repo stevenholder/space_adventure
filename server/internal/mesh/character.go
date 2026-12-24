@@ -352,6 +352,8 @@ func (t *tx) saveRow(h *Host, c *CharacterSave) error {
 			pos_x = $15, pos_y = $16, pos_z = $17, updated_ms = $18`
 		args = append(args, c.Row.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
 			c.Row.Pos[0], c.Row.Pos[1], c.Row.Pos[2], time.Now().UnixMilli())
+	} else if c.Release { // since when nobody plays it (SweepParties)
+		set, args = `, updated_ms = $10`, append(args, time.Now().UnixMilli())
 	}
 	n, err := t.exec(`UPDATE player SET save_rev = $1, safe_place = COALESCE($2, safe_place),
 			arrival_id = CASE WHEN $3 OR $4 THEN NULL ELSE arrival_id END, owner_host = CASE WHEN $4 THEN NULL ELSE owner_host END`+set+`

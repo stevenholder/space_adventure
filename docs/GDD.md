@@ -1191,6 +1191,10 @@ At origin-point contact (step 4) with inward radial speed `vr`:
 - While grounded: tangential velocity decays `exp(−land_grip · dt)` and
   zeroes under `hold_speed` (the Phase 4 row, reused) — parked is parked,
   ships included. Thrust while grounded works (that is the takeoff).
+- **Between places** (server mesh, `docs/SERVER-MESH.md` "A crew") everyone in a
+  seat crosses together or nobody does. The ship's **owner must be aboard**, in
+  any seat; without them it is turned away at the border. So it is when somebody
+  aboard is down, or there is no room for all.
 - **On a station's deck** (`docs/SERVER-MESH.md` "The station") the same holds,
   with its flat floor for the terrain and `space` false from the floor to the
   roof. In addition, while thrust is 0 the ship turns upright: each tick by the
@@ -2591,7 +2595,9 @@ progress and rewards; it asserts none of them.
 - **Max 4, session-scoped, leaderless.** Any member may invite; anyone
   may leave; the party dissolves when one member remains. Nothing about
   a party persists — reconnecting means re-inviting, which at this scale
-  is a feature, not a gap.
+  is a feature, not a gap. **On the server mesh** (`docs/SERVER-MESH.md`) a
+  party lasts: across a border, and two minutes for a member who lost the
+  connection.
 - **Forming**: two paths to the same cmd. Look at a player within
   interact range and press E ("invite to party"), or open the party
   panel (P) and invite from the nearby-player roster. The invitee gets

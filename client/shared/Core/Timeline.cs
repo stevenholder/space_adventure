@@ -162,7 +162,16 @@ namespace SpaceAdventure.Game
                 return Blend(a.Poses, b.Poses, k);
             }
 
-            foreach (var kv in _buf[0].Poses) _out[kv.Key] = kv.Value;
+            // Before the first snapshot there is, for interp_delay after a join
+            // or a crossing: back along the velocity, or a ship drawn until
+            // then would jump that far ahead and wait there.
+            double back = System.Math.Min((_buf[0].Tick - renderTick) * tickSeconds, InterpDelaySeconds);
+            foreach (var kv in _buf[0].Poses)
+            {
+                Pose p = kv.Value;
+                if (p.ParentId == 0 && !p.Dead) p.Pos -= p.Vel * back;
+                _out[kv.Key] = p;
+            }
             return _out;
         }
 

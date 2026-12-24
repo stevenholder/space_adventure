@@ -254,7 +254,10 @@ Constants:
   noted: `0x0007` `mission_progress` `{"id","count","goal"}`;
   `0x0008` `mission_complete` `{"id","credits"}`;
   `0x0009` `party_update` `{"members":[{"id","name"}...]}` (sent to every
-  member on any roster change; an empty list means the party dissolved);
+  member on any roster change; an empty list means the party dissolved). On a
+  mesh host a member may also have `place` (they are in another one, by its
+  id) and `away` (nobody plays them just now), and `id` is 0 for one who is
+  not drawn here;
   `0x000A` `priority_offer` `{"id","poi","expires_s"}` — BROADCAST when a
   bounty posts, so every HUD can raise the toast;
   `0x000B` `party_invited` `{"from","name"}` (to the invitee);

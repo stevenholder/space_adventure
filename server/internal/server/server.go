@@ -1381,6 +1381,7 @@ func (s *Server) settleIn(c *client) {
 	// "Ownership": spawn on join; Phase 24 every vehicle item). After
 	// publishing, so the spawn broadcast lands on a registered client.
 	s.syncOwnedVehicles(c)
+	s.refreshParties() // back in the one it was in
 }
 
 // spawnFrame is a player's body as everyone learns of it.

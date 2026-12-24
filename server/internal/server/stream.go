@@ -196,9 +196,8 @@ func (s *Server) takeOverLocked(c *client, l *link) {
 		close(c.hand)
 	}
 	c.send(msg{replay: append(s.joinFrames(c), lookFrames(c.entity)...)})
-	if c.party != nil {
-		c.send(msg{data: partyUpdateFrame(c.party.members)})
-	}
+	c.partyTold = nil
+	s.tellParty(c)
 }
 
 // forgetConnection drops what belonged to the last connection: its inputs and

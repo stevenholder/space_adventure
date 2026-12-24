@@ -1,8 +1,8 @@
 /**
  * A player on the bare wire that walks, boards, and flies between places
- * (docs/SERVER-MESH.md "A crossing"): t53 and t55.
+ * (docs/SERVER-MESH.md "A crossing"): t53, t55 and t56.
  */
-import { MSG, ACTION, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
+import { MSG, OP, ACTION, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
   decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
 
 const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
@@ -23,7 +23,7 @@ function hello (name, token) {
 export function play (name, token, query = '?mesh=1') {
   const ws = new WebSocket(url + query)
   ws.binaryType = 'arraybuffer'
-  const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], place: [], results: new Map(), seats: [], seq: 0, cmds: 0,
+  const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
     acks: [], path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
   c.me = () => c.ents.get(c.id)
   c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
@@ -44,6 +44,11 @@ export function play (name, token, query = '?mesh=1') {
         c.id = t.ids[c.id]; c.origin = sub(c.origin, t.offset); c.spawns.clear(); c.ents.clear()
         ws.send(frame(MSG.TRANSFER_READY, Buffer.from(JSON.stringify({ id: t.id }))))
       }
+    }
+    if (typ === MSG.EVENT) {
+      const e = decodeEvent(p)
+      if (e.eventId === 0x0009) c.party = JSON.parse(Buffer.from(e.data).toString()).members
+      if (e.eventId === 0x000B && c.accepts) c.cmd(OP.PARTY_RESPOND, { accept: true })
     }
     if (typ === MSG.SNAPSHOT) {
       const s = decodeSnapshot(p)
@@ -94,13 +99,13 @@ export const walkTo = (c, at, near = 1) => () => {
 /** The ships of the player called name that c knows. */
 export const shipsOf = (c, name) => [...c.spawns.values()].filter((s) => s.entityType === TYPE_SHIP && s.data.endsWith(name)).map((s) => s.entityId)
 
-/** Walks to a ship and takes its stick. False: could not. */
-export async function boardShip (c, ship) {
+/** Walks to a ship and takes its stick, or another seat. False: could not. */
+export async function boardShip (c, ship, seat = 1) {
   const near = () => len3(sub(c.ents.get(ship).pos, c.me().pos))
   c.steer = walkTo(c, () => c.ents.get(ship).pos, 5)
   await until(() => near() <= 5, 20000)
   const n = c.seats.length
-  c.ws.send(frame(MSG.BOARD, encodeBoard(ship, 1)))
+  c.ws.send(frame(MSG.BOARD, encodeBoard(ship, seat)))
   await until(() => c.seats.length > n)
   c.steer = () => [[0, 0, 0, 0], 0]
   c.mode = 1

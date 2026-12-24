@@ -206,6 +206,7 @@ type flyer struct {
 	arrived  []int     // len(path) at each arrival
 	stray    int       // rows of a world it has left
 	err      error
+	party    string      // the last roster: name@id, name>place or name-, in order
 	quiet    atomic.Bool // sends nothing
 }
 
@@ -274,6 +275,10 @@ func (f *flyer) read() {
 				f.id, f.ship = tr.IDs[f.id], tr.IDs[f.ship]
 				f.arrived = append(f.arrived, len(f.path))
 				ready = tr.ID
+			}
+		case protocol.MsgEvent:
+			if ev, _ := protocol.DecodeEvent(b[2:]); ev.EventID == protocol.EventPartyUpdate {
+				f.party = rosterText(ev.Data)
 			}
 		case protocol.MsgSnapshot:
 			sn, err := protocol.DecodeSnapshot(b[2:])
@@ -604,6 +609,11 @@ func TestTravelCrewRefused(t *testing.T) {
 
 // The destination dies before the crew's first save: all of them come back.
 func TestTravelCrewRecovered(t *testing.T) {
+	t.Run("before any save", func(t *testing.T) { crewRecovered(t, false) })
+	t.Run("after a command of one saved", func(t *testing.T) { crewRecovered(t, true) })
+}
+
+func crewRecovered(t *testing.T, one bool) {
 	r := newTravelRig(t, MeshOptions{})
 	r.character("tok-wren", "Wren", "haven")
 	f, w := fly(t, r.url, "?mesh=1"), flyAs(t, r.url, "?mesh=1", "tok-wren", "Wren")
@@ -612,6 +622,18 @@ func TestTravelCrewRecovered(t *testing.T) {
 	r.aboard(r.haven, "tok-wren", 2)
 	f.await(protocol.PhaseArrive, 1)
 	w.await(protocol.PhaseArrive, 1)
+	if one {
+		if err := r.space.meshWrite(r.space.player("tok-wren").ident.copyRow(), nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		r.scan(&n, `SELECT count(*) FROM player WHERE planet = 'space' AND arrival_id IS NULL`)
+		r.space.structWriteMu.Unlock()
+		if n != 2 {
+			t.Fatalf("one of them was saved, and with them %d of 2: a crash now would part the crew", n)
+		}
+		return
+	}
 	crash(r.space.Server)
 	r.space.structWriteMu.Unlock()
 	r.space.private.CloseClientConnections()
@@ -625,6 +647,29 @@ func TestTravelCrewRecovered(t *testing.T) {
 	if pilot.seat != 1 || wren.seat != 2 || pilot.seatVehicle != wren.seatVehicle {
 		t.Errorf("seats %d and %d of %d and %d", pilot.seat, wren.seat, pilot.seatVehicle, wren.seatVehicle)
 	}
+}
+
+// A command has its character and waits to write; the crew's first save must
+// not have the one and wait for the other.
+func TestTravelCrewWhileACommandRuns(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	f := fly(t, r.url, "?mesh=1")
+	r.space.structWriteMu.Lock()
+	r.launch(r.haven, up.Scale(1440), up, 40)
+	f.await(protocol.PhaseArrive, 1)
+	time.Sleep(200 * time.Millisecond) // it waits to save
+	id := r.space.pilot().ident
+	id.mu.Lock()
+	r.space.structWriteMu.Unlock()
+	time.Sleep(50 * time.Millisecond)
+	eventually(t, "the command may write", r.space.structWriteMu.TryLock)
+	r.space.structWriteMu.Unlock()
+	id.mu.Unlock()
+	eventually(t, "the arrival is saved", func() bool {
+		var n int
+		r.scan(&n, `SELECT count(*) FROM player WHERE planet = 'space' AND arrival_id IS NULL`)
+		return n == 1
+	})
 }
 
 // F1: no room. The ship keeps flying, stops at the wall, and crosses when

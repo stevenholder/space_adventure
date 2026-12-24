@@ -255,7 +255,7 @@ namespace SpaceAdventure.Game
         private SkillsView _skillsView;
         private SkillsFeed _skillsFeed;
         private MapView _map;
-        private readonly List<(string, int, int, bool, bool)> _framesScratch = new List<(string, int, int, bool, bool)>();
+        private readonly List<(string, int, int, bool, bool, string)> _framesScratch = new List<(string, int, int, bool, bool, string)>();
 
         private bool ModalOpen => _locker != null ||
             (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
@@ -999,7 +999,7 @@ namespace SpaceAdventure.Game
             _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
             _journalView.Carried = _character.Count;
             _journalView.OnHaven = () => _character.Defs?.Planet?.Id == "haven";
-            _partyView = new PartyView(_ui.Root, _partyState, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
+            _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
             _skillsFeed = new SkillsFeed(_ui.Root);
@@ -2309,14 +2309,15 @@ namespace SpaceAdventure.Game
                 if (_character.Defs.Entities != null &&
                     _character.Defs.Entities.TryGetValue("player", out var pd) && pd.MaxHealth > 0)
                     playerMax = pd.MaxHealth;
-                foreach (var (mid, mname) in _partyState.Members)
+                foreach (var member in _partyState.Members)
                 {
+                    var (mid, mname, _, _) = member;
                     if (mid == _net.EntityId)
-                        _framesScratch.Add((mname, _character.Health, playerMax, true, true));
+                        _framesScratch.Add((mname, _character.Health, playerMax, true, true, ""));
                     else if (_views.TryGet(mid, out var mv))
-                        _framesScratch.Add((mname, mv.Health, playerMax, true, false));
+                        _framesScratch.Add((mname, mv.Health, playerMax, true, false, ""));
                     else
-                        _framesScratch.Add((mname, 0, playerMax, false, false));
+                        _framesScratch.Add((mname, 0, playerMax, false, false, PartyState.Where(member, _character.Defs.Places)));
                 }
             }
             _partyFrames.Update(_framesScratch);
