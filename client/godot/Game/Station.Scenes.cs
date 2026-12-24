@@ -14,8 +14,8 @@ public partial class Station
     private Node3D chart;
     private Godot.Environment chartLighting;
 
-    private bool AtDock => step is "qualified" or "skipped" &&
-        walker.Position.DistanceTo(new Vector3(39,0,18)) <= 3.5f;
+    private bool AtAirlock => walker.Position.DistanceTo(new Vector3(39,0,18)) <= 3.5f;
+    private bool AtDock => step is "qualified" or "skipped" && AtAirlock;
     private string DockHint => AtDock
         ? starterCells == 0 ? "P  Preview descent    /    F10  Leave station"
             : boarding ? "Boarding for Colony 01…"

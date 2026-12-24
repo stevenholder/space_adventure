@@ -83,6 +83,8 @@ namespace SpaceAdventure.Game
 
         private readonly Dictionary<uint, Pose> _out = new Dictionary<uint, Pose>();
 
+        /// <summary>Server time sampled by the most recent interpolation, including the extrapolation cap.</summary>
+        public double RenderSeconds { get; private set; }
         /// <summary>One-way trip in seconds, from the transport's RTT.</summary>
         public double OneWaySeconds { get; set; }
 
@@ -137,6 +139,7 @@ namespace SpaceAdventure.Game
             double serverNow = (now + _offset + OneWaySeconds) / tickSeconds;
             double renderTick = serverNow - InterpDelaySeconds / tickSeconds;
 
+            RenderSeconds = System.Math.Min(renderTick*tickSeconds, newest.Tick*tickSeconds+MaxExtrapolateSeconds);
             if (renderTick >= newest.Tick)
             {
                 // Along the wire velocity, not the last two positions: a

@@ -198,7 +198,7 @@ test-pg:
 	fi
 	@( cd server && export TEST_DATABASE_URL='$(PG_TEST_URL)' && \
 		go test -count=1 -p 1 ./internal/store/... ./internal/mesh/... && \
-		SA_TEST_MESH=1 go test -count=1 ./internal/server/... ); \
+		SA_TEST_MESH=1 ../tools/test-shards.sh ./internal/server ); \
 	status=$$?; \
 	docker rm -f $(PG_TEST_CONTAINER) >/dev/null; \
 	exit $$status

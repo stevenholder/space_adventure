@@ -232,6 +232,8 @@ namespace SpaceAdventure.Game
 
         private string ModelFor(uint id, ushort type, string label, string def)
         {
+            if (type==EntityType.Node && label=="node.wreck" && Defs.Planet?.Id=="haven" && _assets.Has("struct.reclaim.engine"))
+                return "struct.reclaim.engine";
             if (type==EntityType.Npc && Defs.Planet?.Id=="haven")
             {
                 if(label=="npc.quartermaster") return "char.player";
@@ -1110,6 +1112,8 @@ namespace SpaceAdventure.Game
                 view.Anim = CharacterAnim.For(model);
                 if (view.Anim != null) view.Anim.Armed = view.Held != null;
                 view.Model = model;
+                if (asset=="struct.reclaim.engine")
+                    model.RotationDegrees = new(0, 148 + 32*(id%3), 0);
                 if(type==EntityType.Npc && Defs.Planet?.Id=="haven")
                 {
                     view.Look=HavenLook.For(label);

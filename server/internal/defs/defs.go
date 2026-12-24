@@ -835,6 +835,7 @@ func LoadHaven() (*Registry, error) {
 		return nil, fmt.Errorf("missing Haven missions or wildlife")
 	}
 	reg.Zones["relay"] = fitHavenPort(reg.Zones["relay"])
+	reg.Zones["compact"] = fitWatchtower(reg.Zones["compact"])
 	return reg, nil
 }
 
@@ -1347,10 +1348,12 @@ func loadPlanets(fsys fs.FS, reg *Registry) error {
 	}
 	reg.Planets = make(map[string]Planet, len(pf.Planets))
 	for _, p := range pf.Planets {
-		// ponytail: the generator is still built for one radius; Phase 35
-		// (planets as data) makes terrain.Generate take it.
-		if p.ID == "" || p.Radius != terrain.PlanetRadius {
-			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, terrain.PlanetRadius)
+		want := float64(terrain.PlanetRadius)
+		if p.ID == "haven" {
+			want = terrain.HavenRadius
+		}
+		if p.ID == "" || p.Radius != want {
+			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, want)
 		}
 		reg.Planets[p.ID] = p
 	}

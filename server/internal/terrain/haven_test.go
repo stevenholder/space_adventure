@@ -12,20 +12,31 @@ func TestHavenCoast(t *testing.T) {
 	}
 	for _, face := range f.Radii {
 		for _, r := range face {
-			if math.IsNaN(r) || r < 148.35 || r > RadiusMax {
+			if math.IsNaN(r) || r < HavenRadius-4 || r > HavenRadius+210 {
 				t.Fatalf("unsafe coast radius %g", r)
 			}
 		}
 	}
+	decoded, err := Decode(f.Encode())
+	if err != nil || decoded.Datum() != HavenRadius {
+		t.Fatal("Haven terrain wire datum", err)
+	}
+	for face, samples := range f.Radii {
+		for i, r := range samples {
+			if math.Abs(r-decoded.Radii[face][i]) > .00001 {
+				t.Fatalf("Haven wire height changed at %d/%d", face, i)
+			}
+		}
+	}
 	sample := func(x, z float64) float64 {
-		a := math.Hypot(x, z) / PlanetRadius
+		a := math.Hypot(x, z) / HavenRadius
 		b := math.Atan2(x, z)
 		return f.SampleRadius(Vec{math.Sin(b) * math.Sin(a), math.Cos(a), math.Cos(b) * math.Sin(a)})
 	}
-	if sample(0, 0) != PlanetRadius || sample(0, 65) < 149 || sample(-55, -11) >= 148.8 || sample(31, 69) >= 148.8 {
+	if sample(0, 0) != HavenRadius || sample(0, 650) < HavenRadius-1 || sample(290, 700) >= HavenRadius-1.2 {
 		t.Fatal("port, causeway or tide pools moved")
 	}
-	if sample(14, -59) < 179 || sample(30, -57) < 179 || sample(22, -58) > 175 {
-		t.Fatalf("lost split summit %v %v %v", sample(14, -59), sample(30, -57), sample(22, -58))
+	if sample(120, -490) < HavenRadius+95 || sample(395, -540) < HavenRadius+85 {
+		t.Fatal("lost southern peaks")
 	}
 }

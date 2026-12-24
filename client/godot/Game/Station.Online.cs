@@ -27,6 +27,8 @@ public partial class Boot
             stationScreen.AddChild(view);
             privateStation = new Station {
                 Link = _net,
+                LogWalk = Flag("-stationLog"),
+                HideMarkers = Flag("-stationNoMarkers"),
                 WorkshopIcons = _icons, WorkshopAssets = _assets, Pilot = _character,
                 MakeArms = (camera, parent) => {
                     camera.AddChild(new OmniLight3D {
@@ -72,7 +74,7 @@ public partial class Station
     private double nextAction;
     public string WorkshopShots;
     private double reviewTime;
-    private bool reviewedBag, reviewedOutfit;
+    private bool reviewedBag, reviewedOutfit, reviewedRecipe;
 
     // Exercise the live controls after containers have had time to lay out.
     private void CheckClick(Control control, MouseButton button)
@@ -126,6 +128,17 @@ public partial class Station
                 CloseWorkshop();
             }
             return;
+        }
+        if (step == "range" && NearBench && !reviewedRecipe && recipe != null)
+        {
+            OnlineKey(Binds.Of("interact"));
+            if (workshop == null || locker != null || craftButton != null)
+            {
+                Fail("expected a read-only recipe after equipping");
+                return;
+            }
+            CloseWorkshop();
+            reviewedRecipe = true;
         }
         if (step == "qualified" && hits == 7 && loaded + reserve == 0)
         {
@@ -225,7 +238,8 @@ public partial class Station
             boarding = false;
         }
         bool resumed = state.TryGetProperty("Pose", out var pose);
-        if (state.GetProperty("Reset").GetBoolean())
+        bool reset = state.GetProperty("Reset").GetBoolean();
+        if (reset)
         {
             lastSent = walker.Position = new(state.GetProperty("X").GetSingle(), 0, state.GetProperty("Z").GetSingle());
             walker.RotationDegrees = new(0, step switch {
@@ -247,6 +261,7 @@ public partial class Station
             confirm = boardConfirm = boarding = false;
             boardNotice = null;
         }
+        if (LogWalk && Link != null) RecordTrainingStep(previous, reset, resumed);
         if (previous != step || (cue == SceneCue.Approach && !AtDock))
         {
             ShowCue(step switch {
@@ -266,7 +281,7 @@ public partial class Station
             }
             if (busy == "reload" && oldBusy != busy)
                 pistol.Reload(trainee.Defs.Item(recipe.Output.Item).Weapon.ReloadTime);
-            if (oldLoaded > loaded && AtLine && !state.GetProperty("Reset").GetBoolean())
+            if (oldLoaded > loaded && AtLine && !reset)
                 pistol.Fire();
         }
         if (pistol != null) pistol.ArmsVisible = step == "range";
@@ -324,7 +339,7 @@ public partial class Station
         if (key != Binds.Of("interact")) return;
         if (CanSkip) { confirm = true; return; }
         if (step == "salvage" && NearMotor) SendStation("gather");
-        if (step == "bench" && NearBench)
+        if ((step == "bench" && NearBench) || CanReviewRecipe)
         {
             if (recipe != null) ShowWorkshop(true);
             else SendStation("craft");

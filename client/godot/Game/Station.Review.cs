@@ -4,6 +4,84 @@ namespace SpaceAdventure.Game;
 
 public partial class Station
 {
+    // Keep the route invisible to the player during a blind walk.
+    public bool LogWalk;
+    private static readonly string[] BayNames = { "Arrivals", "Salvage", "Fabrication", "Range", "Shuttle" };
+    [System.Flags]
+    private enum WalkStop { Tray = 1, Bench = 2, Line = 4, Skip = 8 }
+    private WalkStop stops;
+    private int lastBay;
+    private readonly System.Collections.Generic.HashSet<int> visited = new();
+    private double elapsed, benchTime, movingTime;
+    private Vector3 lastWalkPosition;
+    private bool finished;
+
+    private void ResetWalkLog()
+    {
+        lastBay = -1;
+        visited.Clear();
+        stops = 0;
+        elapsed = benchTime = movingTime = 0;
+        lastWalkPosition = walker.Position;
+        finished = false;
+        RecordWalk(0);
+    }
+
+    private void Note(string message) =>
+        GD.Print(System.FormattableString.Invariant($"Station walk {elapsed:F2}s  {message}"));
+
+    // A snapshot on reconnect describes saved state, not a new accomplishment.
+    private void RecordTrainingStep(string previous, bool reset, bool resumed)
+    {
+        if (reset)
+        {
+            ResetWalkLog();
+            string mode = replay ? "replay" : resumed || previous != null || step != "salvage" ? "resume" : "start";
+            Note($"Training {mode}, step={step}, markers={!HideMarkers}, scripted={SessionCheck}");
+            return;
+        }
+        if (previous == step) return;
+        switch (step)
+        {
+            case "bench" when previous == "salvage": Note("Parts recovered"); break;
+            case "equip": Note("Pistol crafted"); break;
+            case "range": Note("Pistol equipped"); break;
+            case "qualified": Note("Qualified"); break;
+        }
+    }
+
+    private void RecordWalk(double delta)
+    {
+        if (finished) return;
+        elapsed += delta;
+        if (!lastWalkPosition.IsEqualApprox(walker.Position)) movingTime += delta;
+        lastWalkPosition = walker.Position;
+        int bay = Bay(walker.Position);
+        if (bay != lastBay)
+        {
+            Note(BayNames[bay] + (visited.Add(bay) ? "" : " (revisit)"));
+            lastBay = bay;
+        }
+        if (NearMotor && !stops.HasFlag(WalkStop.Tray)) { stops |= WalkStop.Tray; Note("Salvage tray"); }
+        if (NearBench && !stops.HasFlag(WalkStop.Bench))
+        {
+            stops |= WalkStop.Bench;
+            benchTime = elapsed;
+            Note("Fabrication bench");
+        }
+        if (AtLine && !stops.HasFlag(WalkStop.Line))
+        {
+            stops |= WalkStop.Line;
+            Note(!stops.HasFlag(WalkStop.Bench) ? "Firing line" : System.FormattableString.Invariant($"Firing line, {elapsed - benchTime:F2}s from bench"));
+        }
+        if (bypass && !stops.HasFlag(WalkStop.Skip)) { stops |= WalkStop.Skip; Note("Skip confirmed"); }
+        if (Link == null ? AtAirlock : AtDock)
+        {
+            Note(System.FormattableString.Invariant($"Airlock reached, {movingTime:F2}s moving"));
+            finished = true;
+        }
+    }
+
     // Run the actual collision capsule to each interaction point at walking speed.
     private static readonly Vector3[] Route = {
         new(8,0,6), new(20,0,6), new(32,0,6), new(32,0,.5f),
@@ -88,6 +166,12 @@ public partial class Station
             step = "skipped";
         }
         if (++leg < Route.Length) return;
+        var expected = direct ? WalkStop.Skip : WalkStop.Tray | WalkStop.Bench | WalkStop.Line;
+        if (LogWalk && (!finished || stops != expected || visited.Count != (direct ? 2 : BayNames.Length)))
+        {
+            Fail($"incomplete walk log: stops={stops}, bays={visited.Count}");
+            return;
+        }
         if (!direct)
         {
             GD.Print($"Station bench to range: {rangeSeconds:F2} s at {Speed} m/s");
@@ -164,6 +248,18 @@ public partial class Station
         Snapshot("qualified",false);
         if (!Dismiss("qualified",SceneCue.Certified)) return false;
         Snapshot("qualified",true);
+        // A qualified player can look up parts again, without another craft.
+        var dock = walker.Position;
+        recipe = new() { Name = "Pocket Pulser", Seconds = 8, Inputs = { new() { Item = "comp.grip", Qty = 1 } } };
+        OnlineKey(UI.Binds.Of("interact"));
+        if (workshop != null) return false;
+        walker.Position = Route[1];
+        OnlineKey(UI.Binds.Of("interact"));
+        if (workshop == null || locker != null || craftButton != null) return false;
+        CloseWorkshop();
+        if (step != "qualified" || !CurrentGoal().Complete) return false;
+        recipe = null;
+        walker.Position = dock;
         if (cue != SceneCue.None || !DockHint.Contains("Preview") || !SceneKey(Key.P)) return false;
         AdvanceCue(4);
         UpdateGuidance(false);

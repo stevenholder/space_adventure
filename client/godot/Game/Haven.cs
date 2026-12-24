@@ -6,6 +6,11 @@ namespace SpaceAdventure.Game;
 
 // All route graphics use server-authored tangent frames. No local placement
 // guesses, teleport triggers, faction assignments or invisible walls.
+internal readonly record struct HavenStop(string Name, string Activity, Vector3 Pos, bool Regional = false)
+{
+    public float Distance(Vector3 from, float radius) => from.AngleTo(Pos) * radius;
+}
+
 internal static class Haven
 {
     internal static bool PestTarget(EntityView v) =>
@@ -127,10 +132,115 @@ internal static class Haven
 
 public partial class Boot
 {
+    private readonly bool _logHavenWalk = Flag("-havenLog");
+    private double _walkStart = -1, _walkSample;
+    private Vector3 _walkLast;
+    private bool _nearVex, _nearWreck;
+    private int _walkScrap;
+
+    private void LogHavenWalk()
+    {
+        if (_character.Defs?.Planet?.Id != "haven" || _here?.Space == true || Clock.Now < _walkSample) return;
+        _walkSample = Clock.Now + .1;
+        var p = Viewer.Pos;
+        var feet = Frame.ToGodot(p);
+        if (feet.Length() < 1) return;
+        void Log(string entry) => GD.Print(System.FormattableString.Invariant(
+            $"Haven walk {Clock.Now - _walkStart:F2}s  {entry}  x={p.X:F1} z={p.Z:F1}"));
+        int scrap = _character.Count("mat.scrap");
+        if (_walkStart < 0)
+        {
+            _walkStart = Clock.Now;
+            _walkLast = feet;
+            _walkScrap = scrap;
+            Log($"Start seed={_net.WorldSeed} markers={!Flag("-uiNoMarkers")}");
+        }
+        if (_walkLast.DistanceTo(feet) >= 2)
+        {
+            Log("Position");
+            _walkLast = feet;
+        }
+        bool vex = false, wreck = false;
+        foreach (var v in _views.All)
+        {
+            if (v.Root == null || !v.Root.Visible) continue;
+            if (v.Label == "npc.quartermaster") vex |= feet.DistanceTo(v.Root.GlobalPosition) <= 3;
+            if (v.Label == "node.wreck" && p.X < -18 && p.X > -40 && Mathf.Abs((float)p.Z) < 15)
+                wreck |= feet.DistanceTo(v.Root.GlobalPosition) <= 3;
+        }
+        if (vex != _nearVex) Log(vex ? "Within 3 m of Vex" : "Left Vex");
+        if (wreck != _nearWreck) Log(wreck ? "Within 3 m of yard wreck" : "Left wreck");
+        _nearVex = vex;
+        _nearWreck = wreck;
+        if (_walkScrap != scrap) Log($"Scrap in bag={scrap}");
+        _walkScrap = scrap;
+    }
+
+    private System.Collections.Generic.IEnumerable<HavenStop> HavenStops()
+    {
+        // Site centres come from the server. Local activities use the same tangent
+        // coordinates as relay.json, projected onto the surface.
+        HavenStop Local(string name, string activity, double x, double z)
+        {
+            var axis = new SpaceAdventure.Sim.Vec3(x, _character.Defs.Planet.Radius, z).Normalized();
+            return new(name, activity, Frame.ToGodot(axis * _terrain.SampleRadius(axis)));
+        }
+        yield return Local("Vex  /  Market", $"Trade or press [{Binds.Name(Binds.Of("journal"))}] here for jobs.", -3.76, 4.55);
+        yield return Local("Foundry", "Craft gear at the bench and forge.", 5.5, 5.9);
+        yield return Local("Salvage Yard", "First Scrap  /  Gather 10 scrap.", -27, 0);
+        yield return Local("East mine", "Ore for the foundry.", 26, 0);
+        yield return Local("South Common", "Build beyond the south gate.", 0, -22);
+        foreach (var site in _character.Defs.Security)
+        {
+            if (site.Dir is not { Length: 3 }) continue;
+            var axis = new SpaceAdventure.Sim.Vec3(site.Dir[0],site.Dir[1],site.Dir[2]).Normalized();
+            var pos = Frame.ToGodot(axis * _terrain.SampleRadius(axis));
+            switch (site.Zone)
+            {
+                case "relay": yield return new("Haven Port","Market, landing pad and workshops",pos,true); break;
+                case "outpost": yield return new("Old scrapyard","Lost Freight  /  Salvage the old works",pos,true); break;
+                case "camp": yield return new("Abandoned camp","Silent Relay  /  Scout the ruins",pos,true); break;
+                case "compact": yield return new("Breakwater Compact","North inlet  /  Rescue depot and ice",pos,true); break;
+                case "assembly": yield return new("Canopy Assembly","River valley  /  Resin and workbench",pos,true); break;
+                case "league": yield return new("Kiln League","Basalt ridge  /  Iron and forge",pos,true); break;
+            }
+        }
+        double radius = _character.Defs.Planet.Radius;
+        yield return Local("Eastern herd", "Pest Control  /  Accept before hunting.", radius * System.Math.Tan(80/radius), 0);
+    }
+
     private string HavenHint()
     {
-        if (_character.Defs?.Planet?.Id != "haven" || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
+        if (_here?.Space == true || _character.Defs?.Planet?.Id != "haven" || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
             return "";
+        var mapKey = Binds.Name(Binds.Of("map"));
+        bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24;
+        if (Viewer.Pos.Y > 0 && Viewer.Pos.X is < -20 and > -34 && System.Math.Abs(Viewer.Pos.Z)<10.5)
+        {
+            int held = _character.Count("mat.scrap");
+            if (_missionLog.State.TryGetValue("mission.first_scrap", out var scrapJob) && scrapJob.active)
+                return held >= 10 ? $"SALVAGE YARD   /   [{Binds.Name(Binds.Of("journal"))}] Turn in at Vex or Oru" :
+                    $"SALVAGE YARD   /   First Scrap    •    {held} / 10    •    Recover red-striped engines";
+            return $"SALVAGE YARD   /   Recover red-striped engines    •    {held} scrap in bag";
+        }
+        if (_map.Pin is { } pin && !Flag("-uiNoMarkers"))
+        {
+            float metres = pin.Distance(Frame.ToGodot(Viewer.Pos), (float)_character.Defs.Planet.Radius);
+            if (metres < 3 || (metres < 15 && pin.Name is "Old scrapyard" or "Abandoned camp"))
+                return $"{pin.Name}   /   {pin.Activity}   •   [{mapKey}] Manage pin";
+            if (nearPort && pin.Name == "Canopy Assembly")
+                return "CANOPY ASSEMBLY   /   West gate, then follow the southwest road through the river valley";
+            if (nearPort && pin.Name == "Kiln League")
+                return "KILN LEAGUE   /   East gate, then follow the southeast road to the basalt ridge";
+            if (nearPort && pin.Name == "Breakwater Compact")
+                return "BREAKWATER COMPACT   /   North gate behind the landing pad, then follow the causeway";
+            if (nearPort && pin.Name == "Old scrapyard")
+                return "OLD SCRAPYARD   /   Take the west gate past the market, then head northwest beyond the wrecks";
+            if (nearPort && pin.Name == "Abandoned camp")
+                return "ABANDONED CAMP   /   Take the east gate past the foundry, then head northeast";
+            if (pin.Name is "Old scrapyard" or "Abandoned camp")
+                return $"{pin.Name}   /   Look for the tower, wrecks and mineral deposits   •   [{mapKey}] Manage pin";
+        }
         if (_missionLog.State.TryGetValue("mission.cull.wild", out var pest) && pest.active)
         {
             return $"PEST CONTROL   {pest.count} / 4   •   {Haven.PestAction(_character)}   •   200 CR on fourth kill";
@@ -139,10 +249,16 @@ public partial class Boot
         {
             int n = _character.Count("mat.scrap");
             return n >= 10 ? $"FIRST SCRAP    [{Binds.Name(Binds.Of("journal"))}] Turn in at Vex or Oru" :
-                $"FIRST SCRAP    {n} / 10    •    Salvage wrecks in the west yard";
+                $"FIRST SCRAP    {n} / 10    •    Salvage Yard through the west gate";
         }
+        if (_missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
+            return $"LOST FREIGHT   /   West gate, then northwest to the old scrapyard   •   [{mapKey}] Pin site";
+        if (_missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
+            return $"SILENT RELAY   /   Scout the abandoned camp northeast of port   •   [{mapKey}] Pin site";
         if (NearestBoard() != 0)
-            return $"[{Binds.Name(Binds.Of("journal"))}] Open the journal and accept an optional job";
+            return $"[{Binds.Name(Binds.Of("journal"))}] Optional jobs    •    [{mapKey}] Explore Haven";
+        if (_map.Pin == null && nearPort)
+            return $"[{mapKey}] Explore Haven   •   Salvage, mining and scouting   /   [{Binds.Name(Binds.Of("journal"))}] Jobs at Vex or Oru";
         return "";
     }
 }

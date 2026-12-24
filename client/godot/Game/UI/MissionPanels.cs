@@ -125,6 +125,12 @@ namespace SpaceAdventure.Game.UI
             {
                 Line(body, OnHaven?.Invoke() == true ? "Visit Vex or Oru at Haven Port to accept jobs." :
                     "visit the dispatcher at the relay for work", Styles.Dust, 12);
+                if (OnHaven?.Invoke() == true)
+                {
+                    Line(body, $"[{Binds.Name(Binds.Of("map"))}] Pin a destination and explore without a job.", Styles.Cream, 14);
+                    Line(body, "West gate   /   Salvage wrecks or head northwest to the old scrapyard.", Styles.Dust, 13);
+                    Line(body, "East gate   /   Mine ore or hunt after accepting Pest Control.", Styles.Dust, 13);
+                }
             }
             else if (_log.Offers.Count == 0)
             {

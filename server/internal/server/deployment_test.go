@@ -26,13 +26,32 @@ func TestStationBoard(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s, url := newStrictWorld(t, st, false)
+	checkStationBoard(t, st, func() (*Server, string) { return newStrictWorld(t, st, false) })
+}
+
+// Run the same two live boarding sessions and restart on Haven's actual
+// terrain and colliders, with a separate store from the Home fixture.
+func TestHavenStationBoard(t *testing.T) {
+	st := openTestStore(t)
+	checkStationBoard(t, st, func() (*Server, string) {
+		world, err := NewHaven()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return serveStrictWorld(t, world, st, false)
+	})
+}
+
+func checkStationBoard(t *testing.T, st *store.Store, start func() (*Server, string)) {
+	t.Helper()
+	ctx := context.Background()
+	s, url := start()
 	gun, err := sim.NewInstance(s.reg, "weapon.sidearm", "", "Alba", sim.GradedQuality(1, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"Alba", "Bex", "Kit"} {
-		p := store.Player{Token: name, Name: name, AccountID: "owner" + name, Credits: 71, Suit: "suit.test"}
+		p := store.Player{Token: name, Name: name, AccountID: "owner" + name, Planet: s.Place(), Credits: 71, Suit: "suit.test"}
 		cp := store.Training{Step: "skipped"}
 		if name == "Alba" {
 			cp = store.Training{Step: "qualified", Bag: []store.Stack{gun}, Equipped: true, Hits: 7, Reloaded: true}
@@ -111,7 +130,7 @@ func TestStationBoard(t *testing.T) {
 	waitRelease(t, s, "Kit")
 	check("Kit")
 	s.CloseAll()
-	next, addr := newStrictWorld(t, st, false)
+	next, addr := start()
 	for _, name := range []string{"Alba", "Bex", "Kit"} {
 		before := check(name)
 		c := hello(t, addr, name, "other")

@@ -17,15 +17,19 @@ const HeaderSize = 10
 // radius_min, f32 radius_max, then grid²×6 u16 radii in little-endian, face
 // order +X, −X, +Y, −Y, +Z, −Z, row-major (row = v, col = u).
 func (f *Field) Encode() []byte {
+	lo, hi := float64(RadiusMin), float64(RadiusMax)
+	if f.haven {
+		lo, hi = HavenRadius-30, HavenRadius+225
+	}
 	buf := make([]byte, HeaderSize+NumFaces*FaceGrid*FaceGrid*2)
 	binary.LittleEndian.PutUint16(buf[0:], FaceGrid)
-	binary.LittleEndian.PutUint32(buf[2:], floatbits32(RadiusMin))
-	binary.LittleEndian.PutUint32(buf[6:], floatbits32(RadiusMax))
+	binary.LittleEndian.PutUint32(buf[2:], floatbits32(lo))
+	binary.LittleEndian.PutUint32(buf[6:], floatbits32(hi))
 	p := HeaderSize
 	for face := range NumFaces {
 		grid := f.Radii[face]
 		for i := 0; i < len(grid); i++ {
-			binary.LittleEndian.PutUint16(buf[p:], uint16(int32((grid[i]-RadiusMin)/(RadiusMax-RadiusMin)*65535+0.5)))
+			binary.LittleEndian.PutUint16(buf[p:], uint16(int32((grid[i]-lo)/(hi-lo)*65535+0.5)))
 			p += 2
 		}
 	}
@@ -52,7 +56,7 @@ func Decode(payload []byte) (*Field, error) {
 	if minR <= 0 || maxR <= minR {
 		return nil, ErrBadTerrain
 	}
-	f := &Field{}
+	f := &Field{haven: minR == HavenRadius-30}
 	p := HeaderSize
 	per := int(grid) * int(grid)
 	for face := range NumFaces {

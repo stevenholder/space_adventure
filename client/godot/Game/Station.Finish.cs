@@ -93,12 +93,17 @@ public partial class Station
         uniform bool exterior;
         uniform bool enamel;
         uniform bool tarmac;
+        uniform bool marine;
+        uniform bool kiln;
+        uniform bool teak;
+        uniform bool assembly;
+        uniform bool crag;
         varying vec3 world;
         varying vec3 axis;
         void vertex() {
             world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
             if (port_floor) {
-                world = normalize(world)*(150.+VERTEX.y);
+                world = normalize(world)*(1500.+VERTEX.y);
                 VERTEX = (inverse(MODEL_MATRIX)*vec4(world,1.)).xyz;
             }
             axis = abs(MODEL_NORMAL_MATRIX * NORMAL);
@@ -113,6 +118,33 @@ public partial class Station
             // Lock the grain to the deck instead of repeating it on every panel.
             vec2 p = axis.y > max(axis.x,axis.z) ? world.xz :
                      (axis.x > axis.z ? world.zy : world.xy);
+            if(marine) {
+                // Project in the harbour frame so rust runs down the walls at this latitude.
+                vec3 up=vec3(0.,.69670671,.71735609);
+                vec3 north=vec3(0.,-up.z,up.y);
+                vec3 wn=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+                vec3 local=vec3(world.x,dot(world,up)-1500.,dot(world,north));
+                vec3 side=abs(vec3(wn.x,dot(wn,up),dot(wn,north)));
+                p=side.y>max(side.x,side.z) ? local.xz : vec2(side.x>side.z ? local.z : local.x,local.y);
+            }
+            if(kiln) {
+                vec3 up=vec3(.72873525,.5403023,-.4207355);
+                vec3 across=vec3(-.5,0.,-.8660254);
+                vec3 north=cross(across,up);
+                vec3 wn=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+                vec3 local=vec3(dot(world,across),dot(world,up)-1500.,dot(world,north));
+                vec3 side=abs(vec3(dot(wn,across),dot(wn,up),dot(wn,north)));
+                p=side.y>max(side.x,side.z) ? local.xz : vec2(side.x>side.z ? local.z : local.x,local.y);
+            }
+            if(assembly) {
+                vec3 up=vec3(-.69594517,.5951586,-.40180413);
+                vec3 across=vec3(-.5,0.,.8660254);
+                vec3 tangent=cross(across,up);
+                vec3 wn=normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+                vec3 point=vec3(dot(world,across),dot(world,up)-1500.,dot(world,tangent));
+                vec3 side=abs(vec3(dot(wn,across),dot(wn,up),dot(wn,tangent)));
+                p=side.y>max(side.x,side.z) ? point.xz : vec2(side.x>side.z ? point.z : point.x,point.y);
+            }
             vec3 fine = texture(swatch,p*.68).rgb;
             float mottle = texture(swatch,p*.028).r*.55 + texture(swatch,p*.009).r*.45;
             float dust = texture(swatch,p*.135).r;
@@ -170,10 +202,30 @@ public partial class Station
                 EMISSION = vec3(.17,.122,.066)*(side*bulb.y+front*bulb.x);
             }
             if (exterior) {
-                float h = length(world)-150.;
+                float h = length(world)-1500.;
                 float foot = 1.-smoothstep(.0,.67,h);
                 contact = 1.-.36*foot;
                 // Long rain deposits on vertical enamel, short chips at joints.
+                if(marine && !port_floor) {
+                    float brine=texture(swatch,p*vec2(.24,.018)).r;
+                    float runs=smoothstep(.54,.82,brine*.67+dust*.33);
+                    float scale=smoothstep(.48,.74,fine.r*.46+mottle*.54);
+                    base*=.85+.3*dust;
+                    base=mix(base,vec3(.13,.054,.018),runs*(.24+.38*foot+.16*edge));
+                    base=mix(base,vec3(.58,.55,.48),scale*(.07+foot*.14));
+                    wear+=scale*(.055+.25*edge)+.085*arc;
+                    shine+=.15*(dust-.5);
+                }
+                if(kiln) {
+                    float trail=texture(swatch,p*vec2(.52,.027)).r;
+                    float oxide=smoothstep(.53,.77,trail*.56+dust*.32+fine.g*.12);
+                    float gritline=smoothstep(.44,.68,fine.r*.32+dust*.45+mottle*.23);
+                    base*=.83+.31*dust+.045*grit;
+                    base=mix(base,vec3(.21,.064,.024),oxide*(.34+.19*edge));
+                    base=mix(base,vec3(.51,.256,.119),foot*gritline*.51);
+                    wear+=edge*gritline*.56+.09*arc;
+                    shine+=.23*(dust-.46);
+                }
                 if(enamel) {
                     float runoff = texture(swatch,p*vec2(.123,.0035)).r;
                     float rust = smoothstep(.64,.88,.53*runoff+.3*dust+.17*fine.r);
@@ -198,6 +250,11 @@ public partial class Station
                         shine = .71+.12*stain-.12*rubber;
                         base *= (.81+.32*mottle-.28*stain);
                         base += vec3(.044,.027,.014)*dust;
+                        if(marine) {
+                            float damp=smoothstep(.23,.72,mottle+.27*stain);
+                            shine=mix(.54,.18,damp);
+                            base*=1.-.28*damp;
+                        }
                     }
                 }
             }
@@ -216,11 +273,55 @@ public partial class Station
                 metallic = mix(metallic,.68,clamp(wear,0.,1.));
             }
             ALBEDO = base*contact*(1.+.135*(mottle-.5)+.085*grit+.065*(dust-.5));
+            if(assembly) {
+                float height=length(world)-1500.;
+                float mineral=texture(swatch,p*vec2(.17,.013)).r;
+                float runoff=smoothstep(.51,.78,.6*mineral+.28*dust+.12*fine.r);
+                if(crag) {
+                    vec2 faceUV=p+vec2(.37*height,.24*p.x)+.31*mottle;
+                    float fissure=texture(swatch,faceUV*.063).r;
+                    float seam=fract(height*.66+.62*mottle+.091*grit+.19*fissure+.116*p.x);
+                    float layer=texture(swatch,faceUV*vec2(.021,.143)).r;
+                    float dry=smoothstep(.22,3.6,height+1.2*(dust-.5));
+                    float moss=smoothstep(.54,.77,mottle*.54+.46*mineral);
+                    ALBEDO=paint.rgb*(.61+.65*layer+.17*grit+.42*fissure)*(.72+.28*smoothstep(.0,.13,seam));
+                    ALBEDO=mix(ALBEDO,vec3(.11,.157,.041),moss*.62);
+                    ALBEDO*=mix(.49,1.,dry)*(1.-.32*runoff);
+                    EMISSION=ALBEDO*vec3(.063,.083,.105);
+                    shine=.32+.53*dry;
+                    metallic=0.;
+                }else{
+                    float patina=smoothstep(.55,.78,.53*fine.r+.47*dust);
+                    float grime=clamp(.19*runoff+.34*edge*patina+.29*(1.-smoothstep(.25,.75,height))*dust,0.,.78);
+                    ALBEDO=mix(ALBEDO,vec3(.135,.079,.032),grime);
+                    ALBEDO*=.84+.27*mottle+.11*grit;
+                    shine+=.11*runoff;
+                }
+            }
+            if(teak) {
+                vec2 plank=vec2(dot(world,vec3(-.5,0.,.8660254)),dot(world,vec3(-.51542247,-.80360826,-.2975793)));
+                float rings=texture(swatch,plank*vec2(.031,.82)+.024*dust).r;
+                float knots=texture(swatch,plank*vec2(.12,.65)).g;
+                float damp=smoothstep(.51,.79,.62*dust+.38*mottle);
+                ALBEDO*=.43+.67*rings+.24*mottle+.27*knots-.14*damp;
+                shine=.44+.28*rings-.22*damp;
+            }
             if (port_floor) EMISSION = floor_glow;
+            if (marine && port_floor) {
+                float road=dot(world,vec3(0.,-.71735609,.69670671));
+                if(road < -20.) {
+                    float drift=road+27.8-.21*world.x*world.x+2.4*(mottle-.5)+1.3*grit;
+                    if(drift<0.) discard;
+                    float sand=1.-smoothstep(.0,4.8,drift);
+                    ALBEDO=mix(ALBEDO,vec3(.45,.345,.234)*(.68+.64*dust),sand);
+                    shine=mix(shine,.91,sand);
+                    metallic*=1.-sand;
+                }
+            }
             ROUGHNESS = clamp(shine+.23*(mottle-.5)+.085*grit+.19*wear,.27,.95);
             METALLIC = metallic;
             vec2 slope = vec2(dFdx(dust+.3*grit),dFdy(dust+.3*grit));
-            NORMAL = normalize(NORMAL + vec3(slope*(exterior ? .105 : .042),0.));
+            NORMAL = normalize(NORMAL + vec3(slope*(kiln ? .059 : (exterior ? .105 : .042)),0.));
         }
         """;
 }

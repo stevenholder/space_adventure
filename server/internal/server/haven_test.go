@@ -20,7 +20,7 @@ func TestHavenWorld(t *testing.T) {
 	}
 	// The farthest point from the relay must still be within the safe sphere.
 	hub := s.reg.Zones["relay"]
-	if hub.Security != "safe" || hub.SafeRadius < math.Pi*s.reg.Planet.Radius || !s.safeAt([3]float64{0, -150, 0}) {
+	if hub.Security != "safe" || hub.SafeRadius < math.Pi*s.reg.Planet.Radius || !s.safeAt([3]float64{0, -terrain.HavenRadius, 0}) {
 		t.Fatal("incomplete planet-wide protection")
 	}
 	a, b := &client{}, &client{}
@@ -42,9 +42,15 @@ func TestHavenWorld(t *testing.T) {
 	}
 	s.seats = map[string]*client{}
 	// A player can place a starter structure on the south common.
-	lot := terrain.Normalize(sim.Vec{0, 150, -22})
+	lot := terrain.Normalize(sim.Vec{0, terrain.HavenRadius, -22})
 	if !s.roomAtLocked(lot.Scale(s.terrain.SampleRadius(lot)), sim.Vec{1, 0, 0}) {
 		t.Fatal("south common blocked")
+	}
+	for id, want := range map[string]float64{"outpost": 420, "camp": 520} {
+		site := terrain.Normalize(s.reg.Zones[id].OriginDir)
+		if math.Abs(math.Acos(site[1])*s.reg.Planet.Radius-want) > .1 {
+			t.Errorf("unexpected scout distance for %s", id)
+		}
 	}
 	for _, id := range []string{"compact", "league", "assembly"} {
 		zone := s.reg.Zones[id]
@@ -53,12 +59,12 @@ func TestHavenWorld(t *testing.T) {
 		}
 		bearing := terrain.Vec(zone.OriginDir)
 		distance := math.Acos(bearing[1]) * s.reg.Planet.Radius
-		if math.Abs(distance-96) > 0.1 {
+		if math.Abs(distance-map[string]float64{"compact": 1200, "league": 1500, "assembly": 1400}[id]) > 0.1 {
 			t.Fatalf("%s at %g m", id, distance)
 		}
 		// Check the terrain between the port perimeter and each approach.
-		for i := 25; i <= 86; i++ {
-			dir := terrain.Normalize(terrain.SpawnDir.Scale(math.Sin((distance - float64(i)) / 150)).Add(bearing.Scale(math.Sin(float64(i) / 150))))
+		for i := 25; i <= int(distance)-10; i++ {
+			dir := terrain.Normalize(terrain.SpawnDir.Scale(math.Sin((distance - float64(i)) / terrain.HavenRadius)).Add(bearing.Scale(math.Sin(float64(i) / terrain.HavenRadius))))
 			if !s.terrain.Walkable(dir) {
 				t.Errorf("%s trail blocked by slope at %dm", id, i)
 				break

@@ -9287,6 +9287,926 @@
       "description": "Louvred bridge, antenna base, coolant loops and armoured intake vanes.",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "struct.breakwater.arch",
+      "file": "structs/breakwater_arch.glb",
+      "tris": 1120,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Breakwater harbour lintel and chamfered pylons",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.lamp",
+      "file": "structs/breakwater_lamp.glb",
+      "tris": 1216,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Caged amber beacon, ventilation and coiled rescue rope",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.depot",
+      "file": "structs/breakwater_depot.glb",
+      "tris": 1324,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Walk-in harbour service module",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.doors",
+      "file": "structs/breakwater_doors.glb",
+      "tris": 1488,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Folded shutters, service lanes and ceiling light strips",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.cot",
+      "file": "structs/breakwater_cot.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Rescue cot, patient monitor and infusion rack",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rack",
+      "file": "structs/breakwater_rack.glb",
+      "tris": 768,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Insulated stores and latching cold-chain bins",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.bench",
+      "file": "structs/breakwater_bench.glb",
+      "tris": 796,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Intake counter with sample vials, drawers and monitor",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.chiller",
+      "file": "structs/breakwater_chiller.glb",
+      "tris": 428,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Compressor cabinets with fan grilles",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.chart",
+      "file": "structs/breakwater_chart.glb",
+      "tris": 640,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Port relief table and channel markers",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.watch",
+      "file": "structs/breakwater_watch.glb",
+      "tris": 1388,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Open harbour tower shaft with west entrance",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.flight",
+      "file": "structs/breakwater_flight.glb",
+      "tris": 1416,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Spiral flight with amber nosings and inside handrail",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.gallery",
+      "file": "structs/breakwater_gallery.glb",
+      "tris": 1148,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Panoramic watch room with structural glazing frame",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.guard",
+      "file": "structs/breakwater_guard.glb",
+      "tris": 660,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Lookout stairwell guard rails",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.glazing",
+      "file": "structs/breakwater_glazing.glb",
+      "tris": 192,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Wraparound observation windows",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.crown",
+      "file": "structs/breakwater_crown.glb",
+      "tris": 844,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Watch room ribbed canopy, strip lights and antennas",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.console",
+      "file": "structs/breakwater_console.glb",
+      "tris": 1492,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Harbour traffic workstation with dual displays",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.davit",
+      "file": "structs/breakwater_davit.glb",
+      "tris": 940,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Hydraulic launch davit and slings",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.strops",
+      "file": "structs/breakwater_strops.glb",
+      "tris": 264,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Rescue launch lifting bridle with travelling block",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.caisson",
+      "file": "structs/breakwater_caisson.glb",
+      "tris": 1196,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Offshore piled pedestal and tide fenders",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.controls",
+      "file": "structs/breakwater_controls.glb",
+      "tris": 512,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Quay crane joysticks and load monitor",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.launch",
+      "file": "structs/breakwater_launch.glb",
+      "tris": 632,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Compact lifeboat with rubber collar, wheelhouse and beacon",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.carrier",
+      "file": "structs/breakwater_carrier.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Six-wheel coast rescue tender with roof equipment",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.bogies",
+      "file": "structs/breakwater_bogies.glb",
+      "tris": 1320,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Armoured all-terrain tyres and hubs",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.quay",
+      "file": "structs/breakwater_quay.glb",
+      "tris": 960,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Wet dock panels with slotted storm drain",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rail",
+      "file": "structs/breakwater_rail.glb",
+      "tris": 336,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Galvanised quay wall and safety rails",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.radar",
+      "file": "structs/breakwater_radar.glb",
+      "tris": 276,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Marine radar dome",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rampart",
+      "file": "structs/breakwater_rampart.glb",
+      "tris": 1080,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Marine blast wall with twin service conduits",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.cradle",
+      "file": "structs/breakwater_cradle.glb",
+      "tris": 1376,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Lift-out dry dock with rubber keel blocks and guide beacons",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.stores",
+      "file": "structs/breakwater_stores.glb",
+      "tris": 528,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Strapped emergency stores and first aid cases",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.drums",
+      "file": "structs/breakwater_drums.glb",
+      "tris": 1492,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Emergency hose coils and sealed drums",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.flood",
+      "file": "structs/breakwater_flood.glb",
+      "tris": 292,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Twin deck floodlight",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.port.residence",
+      "file": "structs/port_residence.glb",
+      "tris": 1444,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Haven double-ended crew block",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.port.bunks",
+      "file": "structs/port_bunks.glb",
+      "tris": 1448,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Four berths with individual lamps and lockers",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.port.mess",
+      "file": "structs/port_mess.glb",
+      "tris": 1488,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Crew mess with breakfast booths and brewing stations",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.gate",
+      "file": "structs/kiln_gate.glb",
+      "tris": 1356,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Riveted red oxide transfer gantry",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.crest",
+      "file": "structs/kiln_crest.glb",
+      "tris": 1168,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "League double ingot crest and fastener kit",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.works",
+      "file": "structs/kiln_works.glb",
+      "tris": 1448,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Three-bay northlight production shed",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.furnace",
+      "file": "structs/kiln_furnace.glb",
+      "tris": 1176,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Open hearth and banded exhaust stack",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.stock",
+      "file": "structs/kiln_stock.glb",
+      "tris": 352,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Copper pigs on banded pallets",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.skip",
+      "file": "structs/kiln_skip.glb",
+      "tris": 1260,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Quarry transfer skip with unprocessed ironstone",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.incline",
+      "file": "structs/kiln_incline.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Ore transfer line with return hoses and roller mounts",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.rampart",
+      "file": "structs/kiln_rampart.glb",
+      "tris": 916,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "League perimeter with riveted cladding and marker lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.pier",
+      "file": "structs/kiln_pier.glb",
+      "tris": 300,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Armoured perimeter expansion joint",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.join",
+      "file": "structs/kiln_join.glb",
+      "tris": 300,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Armoured perimeter expansion joint",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.elevator",
+      "file": "structs/kiln_elevator.glb",
+      "tris": 876,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Bucket elevator with feed grate and access ladder",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.bunker",
+      "file": "structs/kiln_bunker.glb",
+      "tris": 1376,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Receiving hopper and crushed ore stock",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.scanner",
+      "file": "structs/kiln_scanner.glb",
+      "tris": 848,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Gate reader housings, conduits and guard rails",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.trestle",
+      "file": "structs/kiln_trestle.glb",
+      "tris": 488,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Cross-braced belt trestle",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.benchcut",
+      "file": "structs/kiln_benchcut.glb",
+      "tris": 864,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Stepped ironstone quarry face",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.shade",
+      "file": "structs/kiln_shade.glb",
+      "tris": 552,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Freight inspection awning",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.truck",
+      "file": "structs/kiln_truck.glb",
+      "tris": 1372,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Heavy ingot carrier with roll cage",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.pipes",
+      "file": "structs/kiln_pipes.glb",
+      "tris": 1008,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Shop floor utility risers and overhead feeds",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.deck",
+      "file": "structs/canopy_deck.glb",
+      "tris": 996,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Reclaimed teak with flush studs and perimeter lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.piles",
+      "file": "structs/canopy_piles.glb",
+      "tris": 792,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Braced steel stilt foundation",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.rail",
+      "file": "structs/canopy_rail.glb",
+      "tris": 588,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Bronze handrail with enclosed beacon",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.stairs",
+      "file": "structs/canopy_stairs.glb",
+      "tris": 792,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Lighted ten step boardwalk ascent",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.arch",
+      "file": "structs/canopy_arch.glb",
+      "tris": 980,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Inset jade and limestone garden hoop",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.portal",
+      "file": "structs/canopy_portal.glb",
+      "tris": 1408,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Entry lamp strips and bronze arch fittings",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.crest",
+      "file": "structs/canopy_crest.glb",
+      "tris": 1340,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Petal roof and divided solar seal",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.house",
+      "file": "structs/canopy_house.glb",
+      "tris": 824,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Ridge vent, bent glass skin and grow lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.ribs",
+      "file": "structs/canopy_ribs.glb",
+      "tris": 1100,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Greenhouse structural hoops and collars",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.end",
+      "file": "structs/canopy_end.glb",
+      "tris": 260,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Conservatory end window",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.bed",
+      "file": "structs/canopy_bed.glb",
+      "tris": 604,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Irrigated seed trays and nutrient controls",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.crop",
+      "file": "structs/canopy_crop.glb",
+      "tris": 1104,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Broadleaf canopy orchids and seed spikes",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.lab",
+      "file": "structs/canopy_lab.glb",
+      "tris": 828,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Lagoon observation lab with panoramic glazing",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.cupola",
+      "file": "structs/canopy_cupola.glb",
+      "tris": 912,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Cantilevered survey hood",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.relay",
+      "file": "structs/canopy_relay.glb",
+      "tris": 746,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Parabolic survey aerial with marker mast",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.desk",
+      "file": "structs/canopy_desk.glb",
+      "tris": 792,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Field analysis monitors and specimen tubes",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.stall",
+      "file": "structs/canopy_stall.glb",
+      "tris": 1280,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Shaded specimen counter and ceramic canisters",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.tree",
+      "file": "structs/canopy_tree.glb",
+      "tris": 680,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Forked umbrella tree and spreading roots",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.crown",
+      "file": "structs/canopy_crown.glb",
+      "tris": 432,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Layered savanna canopy",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.bluff",
+      "file": "structs/canopy_bluff.glb",
+      "tris": 1332,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Fractured caldera escarpment with mineral cap",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.shelf",
+      "file": "structs/canopy_shelf.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Moss ledges, hanging gardens and wet scree",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.spire",
+      "file": "structs/canopy_spire.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Split limestone ridgeline above the headwaters",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.falls",
+      "file": "structs/canopy_falls.glb",
+      "tris": 878,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Segmented waterfall curtains and aerated plunge pool",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.trim",
+      "file": "structs/canopy_trim.glb",
+      "tris": 1320,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Bolted arch seams and biometric reader plates",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.vines",
+      "file": "structs/canopy_vines.glb",
+      "tris": 1320,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Trailing coral pea vines across the arch",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.wares",
+      "file": "structs/canopy_wares.glb",
+      "tris": 1392,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Field drawers, tincture bottles and hanging lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.trestle",
+      "file": "structs/reclaim_trestle.glb",
+      "tris": 692,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Bolted splayed crane legs with service ladder",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.bridge",
+      "file": "structs/reclaim_bridge.glb",
+      "tris": 1124,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "West Yard lattice bridge and illuminated single rail",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.cab",
+      "file": "structs/reclaim_cab.glb",
+      "tris": 776,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Bridge operator cab and maintenance balcony",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.trolley",
+      "file": "structs/reclaim_trolley.glb",
+      "tris": 412,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Twin powered winch drums",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.magnet",
+      "file": "structs/reclaim_magnet.glb",
+      "tris": 344,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Four point lifting magnet",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.bale",
+      "file": "structs/reclaim_bale.glb",
+      "tris": 156,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Strapped stack of sheared plates",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.hopper",
+      "file": "structs/reclaim_hopper.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Impact-lined sorting hopper with striped lips",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.hull",
+      "file": "structs/reclaim_hull.glb",
+      "tris": 1376,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Stripped orbital tug with exposed pressure frames",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.manifold",
+      "file": "structs/reclaim_manifold.glb",
+      "tris": 900,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Dismantling cradles, fuel headers and avionics",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.lockups",
+      "file": "structs/reclaim_lockups.glb",
+      "tris": 1336,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Stacked marine freight lockers",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.fence",
+      "file": "structs/reclaim_fence.glb",
+      "tris": 588,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Louvred reclaim perimeter panel",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.mark",
+      "file": "structs/reclaim_mark.glb",
+      "tris": 168,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Recovery point deck markings and locator lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.engine",
+      "file": "structs/reclaim_engine.glb",
+      "tris": 1024,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Recoverable impeller with damaged cowling and torn tailplane",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.stock",
+      "file": "structs/reclaim_stock.glb",
+      "tris": 620,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Reclaimed pipe stock in a slotted stillage",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

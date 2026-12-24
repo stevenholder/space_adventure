@@ -49,6 +49,9 @@ namespace SpaceAdventure.Game
         private readonly AssetRegistry _assets;
         private Node3D _root;
         private Node3D _propRoot;
+        internal ReclaimCrane Crane { get; private set; }
+        internal KilnConveyor Conveyor { get; private set; }
+        internal BreakwaterHoist Hoist { get; private set; }
 
         public Structures(Node parent, Material material, AssetRegistry assets)
         {
@@ -94,6 +97,9 @@ namespace SpaceAdventure.Game
             _propRoot = new Node3D { Name = "props" };
             _parent.AddChild(_propRoot);
             Masts.Clear();
+            Hoist=null;
+            Conveyor=null;
+            Crane=null;
             if (props == null) yield break;
 
             bool haven = System.Array.Exists(props, part => part.Asset=="haven.port");
@@ -116,6 +122,18 @@ namespace SpaceAdventure.Game
                 // a wall you walk into; a barrel you cannot see is just not
                 // there yet, and a grey cube standing in for it would be more
                 // distracting than the gap.
+                if (port != null && (p.Asset.StartsWith("haven.breakwater.") ||
+                    p.Asset.StartsWith("haven.reclaim.") || p.Asset.StartsWith("haven.port.") || p.Asset.StartsWith("haven.kiln.") || p.Asset.StartsWith("haven.canopy.")))
+                {
+                    string model = p.Asset["haven.".Length..];
+                    if (preload)
+                        foreach (bool _ in _assets.PrepareModel("struct."+model)) yield return -1;
+                    port.Place(_assets,node,model,p.Asset);
+                    if (model=="reclaim.bridge") Crane = new ReclaimCrane(node,_assets,port);
+                    else if (model=="kiln.incline") Conveyor = new KilnConveyor(node);
+                    else (Hoist ??= new BreakwaterHoist()).Bind(model,node);
+                    continue;
+                }
                 if (port != null && HavenPort.Model(p.Asset,node.GlobalPosition) is string key && _assets.Has("struct.haven."+key))
                 {
                     if (preload)

@@ -33,13 +33,17 @@ func TestHavenStation(t *testing.T) {
 			}
 		}
 	}
+	haven := reg.PlaceByID("haven")
+	if haven.Radius != reg.Planet.Radius || st.Pos[1]-haven.Radius != 3850 || haven.Leave-haven.Radius != 1350 || haven.Enter-haven.Radius != 1250 {
+		t.Fatal("Haven surface, crossing bands and station must move together")
+	}
 	d := st.Deck()
 	for _, b := range st.Solids {
 		if b[1] < 0 && b[1]+b[4] > -1.49 {
 			t.Errorf("the hull %v reaches into the ground rules", b)
 		}
 	}
-	if d.Over(terrain.Vec{0, 3990, 0}) || !d.Over(terrain.Vec{0, 4000, 0}) || d.Over(terrain.Vec{0, 4000, 25}) {
+	if d.Over(terrain.Vec{0, st.Pos[1] - 10, 0}) || !d.Over(st.Pos) || d.Over(terrain.Vec{0, st.Pos[1], 25}) {
 		t.Error("the deck is not where its floor is")
 	}
 }

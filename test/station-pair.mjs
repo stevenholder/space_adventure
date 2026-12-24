@@ -34,7 +34,7 @@ async function create(name) {
 function run({name, token}, resume, board = false, walk = false) {
   return new Promise((resolve, reject) => {
     const child = spawn(godot, ['--headless','--path',project,'--max-fps','60','--',
-      '-serverUrl','ws://' + host + '/ws','-token',token,...(walk ? ['-stationWalkCheck'] : []),...(board ? ['-stationBoardCheck', '-quitAfter','52'] : ['-stationSessionCheck','-quitAfter','52'])],
+      '-stationLog','-serverUrl','ws://' + host + '/ws','-token',token,...(walk ? ['-stationWalkCheck'] : []),...(board ? ['-stationBoardCheck', '-quitAfter','52'] : ['-stationSessionCheck','-quitAfter','52'])],
     { windowsHide: true, timeout: 65000 })
     let log = ''
     child.on('error', reject)
@@ -44,6 +44,15 @@ function run({name, token}, resume, board = false, walk = false) {
       console.log(name, steps.join(' → '))
       try {
         assert.equal(code, 0)
+        const events = Array.from(log.matchAll(/Station walk (\d+\.\d+)s  (Parts recovered|Pistol crafted|Pistol equipped|Qualified)/g))
+        if (resume || board || walk) {
+          assert.equal(events.length, 0, 'saved steps must not generate new milestones')
+        } else {
+          assert.deepEqual(events.map(m => m[2]), ['Parts recovered','Pistol crafted','Pistol equipped','Qualified'])
+          const seconds = events.map(m => Number(m[1]))
+          assert(seconds[0] > 0 && seconds.every((s,i) => !i || s >= seconds[i-1]), 'invalid milestone timing')
+          console.log(name, events.map(m => m[2] + ' ' + m[1] + 's').join(', '))
+        }
         if (walk) {
           assert.deepEqual(steps, ['salvage'])
           assert(log.includes('STATION WALK: quit at motor before gathering'))
@@ -54,13 +63,17 @@ function run({name, token}, resume, board = false, walk = false) {
           assert(log.includes('world ready: entity='), 'missing surface handshake')
           assert(log.includes('COLONY PASS'), 'missing player snapshot')
           assert.equal(log.includes('Descent complete:'), resume, 'flight only on boarding')
-          if (resume) console.log(log.match(/Descent complete:.*/)[0])
+          if (resume) {
+            assert.match(log, /Airlock reached, [1-9]\d*\.\d+s moving/)
+            console.log(log.match(/Descent complete:.*/)[0])
+          }
           assert.deepEqual(steps, resume ? ['qualified'] : [])
           return resolve()
         }
         if (!resume) {
           assert(log.includes('Station control: bench Left'), 'missing workbench click')
           assert(log.includes('Station control: equip Right'), 'missing backpack right-click')
+          assert(log.includes('Recipe reviewed, step=range'), 'missing recipe review after equip')
         }
         assert(log.includes('PRIVATE STATION PASS'), 'missing qualification result')
         assert.deepEqual(steps, resume ? ['qualified'] : ['salvage','bench','crafting','equip','range','qualified'])

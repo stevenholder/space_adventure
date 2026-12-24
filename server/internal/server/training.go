@@ -88,7 +88,7 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 		}
 		state = &store.Training{Step: "salvage"}
 	}
-	now := time.Now()
+	now := s.stationNow()
 	r := &trainingRoom{rev: rev, name: p.Name, replay: c.replay, active: now, lastMove: now, credit: 1}
 	if state.Step == "crafting" {
 		if len(state.Held) == 0 || len(state.Bag) != 0 {
@@ -144,6 +144,12 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 	return true
 }
 
+// stationNow is the clock of the station's timers and movement budget: real
+// time, unless a test has moved it on instead of sleeping.
+func (s *Server) stationNow() time.Time {
+	return time.Now().Add(time.Duration(s.stationSkip.Load()))
+}
+
 func (r *trainingRoom) save(c *client, next store.Training) bool {
 	if r.poseDirty || r.state.Pose != nil {
 		next.Pose = &store.StationPose{X: r.x, Z: r.z, Aim: r.aim}
@@ -155,7 +161,7 @@ func (r *trainingRoom) save(c *client, next store.Training) bool {
 			return false
 		}
 	}
-	r.lastSave, r.poseDirty = time.Now(), false
+	r.lastSave, r.poseDirty = c.srv.stationNow(), false
 	r.rev++
 	r.state = next
 	return true

@@ -89,14 +89,14 @@ func TestPartyAcrossPlaces(t *testing.T) {
 
 	// Kade leaves. Wren still has the ship, and so its pilot, in sight.
 	at := f.id
-	r.launch(r.haven, up.Scale(1440), up, 40)
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-60), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	w.wantParty("Kade is in space", fmt.Sprintf("Kade@%d>space Wren@%d", at, w.id))
 	f.mu.Lock()
 	id := f.id
 	f.mu.Unlock()
 	f.wantParty("Wren is at Haven", fmt.Sprintf("Kade@%d Wren>haven", id))
-	r.launch(r.space, offset().Add(up.Scale(2500)), up, 40)
+	r.launch(r.space, offset().Add(up.Scale(r.haven.mesh.here.Leave+1000)), up, 40)
 	w.wantParty("Kade is out of sight", fmt.Sprintf("Kade>space Wren@%d", w.id))
 
 	// Wren quits, and is back in time.
