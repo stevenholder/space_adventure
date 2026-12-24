@@ -427,9 +427,10 @@ func TestTravelThereAndBack(t *testing.T) {
 		t.Fatalf("phases there: %v", got)
 	}
 	n := r.space.pilot()
-	if n == nil || r.haven.pilot() != nil {
-		t.Fatal("the pilot is not in space, and only there")
+	if n == nil {
+		t.Fatal("the pilot is not in space")
 	}
+	eventually(t, "Haven let go", func() bool { return r.haven.pilot() == nil })
 	r.space.mu.Lock()
 	if n.vitals.Health != 63 || n.entity.Magazine != 7 || n.coolingFor("use.medkit", time.Now()) < 40 || n.ident.mesh.char.Epoch != epoch+1 {
 		t.Errorf("arrived with health %d, %d rounds, cooldown %v, epoch %d after %d", n.vitals.Health, n.entity.Magazine,
@@ -961,6 +962,11 @@ func TestTravelCrossingUndone(t *testing.T) {
 	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-300), up, 40)
 	r.haven.pilot().ident.Mutate(func(*store.Player) {})
 	r.haven.pilot().ident.save(context.Background()) // in the ship
+	eventually(t, "the ship is saved where it stands", func() bool {
+		var n int
+		r.scan(&n, `SELECT count(*) FROM vehicle WHERE state = 'world'`)
+		return n == 1
+	})
 	for _, table := range []string{"player", "vehicle"} {
 		if _, err := r.st.DB.Exec(`CREATE TABLE standby_` + table + ` AS SELECT * FROM ` + table); err != nil {
 			t.Fatal(err)
