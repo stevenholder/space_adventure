@@ -52,6 +52,22 @@
   },
   "entities": [
     {
+      "type": "npc", "def": "npc.haven.breaker", "pos": [-23.8, 0, -4.5], "yaw": 180,
+      "route": [[-22.35, 0, -5], [-24, 0, -4.55], [-25.84, 0, -5]],
+      "jobs": [
+        { "stop": 0, "action": "forge", "face": [-22.35, 0, -6.3] },
+        { "stop": 2, "action": "service", "face": [-25.84, 0, -6.3] }
+      ]
+    },
+    {
+      "type": "npc", "def": "npc.haven.sorter", "pos": [-26, 0, 6.7], "yaw": 0,
+      "route": [[-25.42, 0, 7.1], [-27, 0, 6.22], [-28.51, 0, 5.84], [-27.2, 0, 5.62]],
+      "jobs": [
+        { "stop": 0, "action": "load", "face": [-25.42, 0, 8.45] },
+        { "stop": 2, "action": "deliver", "face": [-30, 0, 5.84] }
+      ]
+    },
+    {
       "type": "npc", "def": "npc.haven.custodian", "pos": [-10, 0, -7.6], "yaw": 0,
       "route": [[-11.02, 0, -5.19], [-10, 0, -7.45], [-8.99, 0, -10.01]],
       "jobs": [
@@ -292,6 +308,28 @@
     }
   ],
   "props": [
+    { "asset": "haven.reclaim.stock", "pos": [-21.3, 0, 5.4], "yaw": 90 },
+    { "asset": "haven.reclaim.stock", "pos": [-28.16, 0, -8.68], "yaw": 90 },
+    { "asset": "haven.reclaim.bridge", "pos": [-31, 0, 0], "yaw": 0 },
+    { "asset": "haven.reclaim.trestle", "pos": [-31, 0, 8.5], "yaw": 0 },
+    { "asset": "haven.reclaim.trestle", "pos": [-31, 0, -8.5], "yaw": 180 },
+    { "asset": "haven.reclaim.cab", "pos": [-30, 0, -7.82], "yaw": 0 },
+    { "asset": "haven.reclaim.hopper", "pos": [-31, 0, 5.85], "yaw": 0 },
+    { "asset": "haven.reclaim.hopper", "pos": [-31, 0, -5.85], "yaw": 0 },
+    { "asset": "haven.reclaim.hull", "pos": [-24, 0, -7.5], "yaw": 0 },
+    { "asset": "haven.reclaim.manifold", "pos": [-24, 0, -7.5], "yaw": 0 },
+    { "asset": "haven.reclaim.lockups", "pos": [-24, 0, 9], "yaw": 0 },
+    { "asset": "haven.reclaim.mark", "pos": [-24, 0, 6], "yaw": 90 },
+    { "asset": "haven.reclaim.mark", "pos": [-27, 0, 0], "yaw": 90 },
+    { "asset": "haven.reclaim.mark", "pos": [-29, 0, -5], "yaw": 0 },
+    { "asset": "haven.reclaim.fence", "pos": [-23, 0, -10.5], "yaw": 0 },
+    { "asset": "haven.reclaim.fence", "pos": [-29, 0, -10.5], "yaw": 0 },
+    { "asset": "haven.reclaim.fence", "pos": [-33.7, 0, -6.5], "yaw": 90 },
+    { "asset": "haven.reclaim.fence", "pos": [-20, 0, -7.5], "yaw": 90 },
+    { "asset": "haven.reclaim.fence", "pos": [-23, 0, 10.5], "yaw": 0 },
+    { "asset": "haven.reclaim.fence", "pos": [-29, 0, 10.5], "yaw": 0 },
+    { "asset": "haven.reclaim.fence", "pos": [-33.7, 0, 6.5], "yaw": 90 },
+    { "asset": "haven.reclaim.fence", "pos": [-20, 0, 7.5], "yaw": 90 },
     { "asset": "haven.port.residence", "pos": [-10, 0, -7.6], "yaw": 0 },
     { "asset": "haven.port.bunks", "pos": [-10, 0, -7.6], "yaw": 0 },
     { "asset": "haven.port.residence", "pos": [10, 0, -7.6], "yaw": 0 },

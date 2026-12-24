@@ -14,6 +14,8 @@ internal sealed record HavenLook(string Hair, string Dye, string Skin, string Ja
         "npc.dispatcher" => new("high_bun","241919","06","cb6432","2a4053","f2e3bc",.91f,.96f,1.3f,1.05f),
         "npc.haven.steward" => new("high_bun","49372c","05","d4b454","263744","f7c676",1,.98f,1.23f,.98f),
         "npc.haven.custodian" => new("crop","49372c","03","477f80","263744","f7c676",1,.98f,1.23f,.98f),
+        "npc.haven.breaker" => new("crop","332622","05","e29522","354a57","ffefd1",1.06f,1.1f,1.32f,.92f,true),
+        "npc.haven.sorter" => new("high_bun","5c3322","03","247978","353f50","ffbc38",.97f,1,1.24f,1.06f),
         "npc.haven.quarryman" => new("crop","281e19","06","e3ab41","344752","fff2c6",1.07f,1.09f,1.3f,.91f,true),
         "npc.haven.orehand" => new("fade","573826","03","bb5525","393f47","edcf6b",1,.95f,1.22f,.97f),
         "npc.haven.belttech" => new("high_bun","1e1712","04","c28c32","2f4446","f8db8e",.91f,1,1.26f,.93f),

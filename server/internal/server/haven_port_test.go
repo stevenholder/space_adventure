@@ -66,7 +66,7 @@ func TestHavenFootTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.CloseAll()
-	if len(s.residents) != 27 { // Port 8, Breakwater 6, Kiln 8, Canopy 5.
+	if len(s.residents) != 29 { // Port 10, Breakwater 6, Kiln 8, Canopy 5.
 		t.Fatalf("got %d residents", len(s.residents))
 	}
 	stops := make([]int, len(s.residents))
@@ -258,6 +258,7 @@ func TestHavenPortFootprints(t *testing.T) {
 		return false
 	}
 	for name, p := range map[string][2]float64{
+		"hopper": {-31, 5.85}, "hull": {-24, -7.5}, "lockups": {-24, 9}, "yard fence": {-23, 10.5},
 		"arch": {3.45, 0}, "cart": {5.4, 9.2}, "watch": {14, 17}, "wall": {18, 9},
 		"freight": {-9, 14}, "market counter": {-5.32, 3.16}, "kiln": {8.18, 5.4},
 		"bank": {-6, -2.7}, "forge": {6.5, 6.9}, "bench": {4.6, 5.35},
@@ -286,14 +287,18 @@ func TestHavenPortFootprints(t *testing.T) {
 	// Follow the painted branch from each side gate to the settlement
 	// arch. The shader measures surface arc length, not tangent distance.
 	for _, side := range []float64{-1, 1} {
+		fork, end := 22., 40.
+		if side < 0 {
+			fork, end = 34, 60 // through the gantry before branching to Canopy
+		}
 		for i := 0; i <= 288; i++ {
 			r := 16 + float64(i)/4
 			x, z := r*math.Sqrt(3)/2, -r/2
-			if r <= 22 {
+			if r <= fork {
 				x, z = r, 0
-			} else if r < 40 {
-				u := (r - 22) / 18
-				x, z = 22+(20*math.Sqrt(3)-22)*u, -20*u
+			} else if r < end {
+				u := (r - fork) / (end - fork)
+				x, z = fork+(end*math.Sqrt(3)/2-fork)*u, -end*u/2
 			}
 			rad := math.Hypot(x, z)
 			k := terrain.HavenRadius * math.Tan(rad/terrain.HavenRadius) / rad

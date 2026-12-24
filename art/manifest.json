@@ -10067,6 +10067,146 @@
       "description": "Field drawers, tincture bottles and hanging lamps",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "struct.reclaim.trestle",
+      "file": "structs/reclaim_trestle.glb",
+      "tris": 692,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Bolted splayed crane legs with service ladder",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.bridge",
+      "file": "structs/reclaim_bridge.glb",
+      "tris": 1124,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "West Yard lattice bridge and illuminated single rail",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.cab",
+      "file": "structs/reclaim_cab.glb",
+      "tris": 776,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Bridge operator cab and maintenance balcony",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.trolley",
+      "file": "structs/reclaim_trolley.glb",
+      "tris": 412,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Twin powered winch drums",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.magnet",
+      "file": "structs/reclaim_magnet.glb",
+      "tris": 344,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Four point lifting magnet",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.bale",
+      "file": "structs/reclaim_bale.glb",
+      "tris": 156,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Strapped stack of sheared plates",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.hopper",
+      "file": "structs/reclaim_hopper.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Impact-lined sorting hopper with striped lips",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.hull",
+      "file": "structs/reclaim_hull.glb",
+      "tris": 1376,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Stripped orbital tug with exposed pressure frames",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.manifold",
+      "file": "structs/reclaim_manifold.glb",
+      "tris": 900,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Dismantling cradles, fuel headers and avionics",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.lockups",
+      "file": "structs/reclaim_lockups.glb",
+      "tris": 1336,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Stacked marine freight lockers",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.fence",
+      "file": "structs/reclaim_fence.glb",
+      "tris": 588,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Louvred reclaim perimeter panel",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.mark",
+      "file": "structs/reclaim_mark.glb",
+      "tris": 168,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Recovery point deck markings and locator lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.engine",
+      "file": "structs/reclaim_engine.glb",
+      "tris": 1024,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Recoverable impeller with damaged cowling and torn tailplane",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.reclaim.stock",
+      "file": "structs/reclaim_stock.glb",
+      "tris": 620,
+      "license": "CC0",
+      "source": "tools/bpy/reclaim.py",
+      "description": "Reclaimed pipe stock in a slotted stillage",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

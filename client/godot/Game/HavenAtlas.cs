@@ -168,7 +168,7 @@ internal partial class HavenAtlas : Control
                 "Old scrapyard"=>new(-157,-30), "Abandoned camp"=>new(18,-20),
                 "Kiln League"=>new(-115,19), "Canopy Assembly"=>new(-52,20),
                 "Vex  /  Market"=>new(-152,-69), "Foundry"=>new(8,-68),
-                "South Common"=>new(-58,18), "West yard"=>new(-118,12),
+                "South Common"=>new(-58,18), "Salvage Yard"=>new(-151,12),
                 "East mine"=>new(-16,25), "Eastern herd"=>new(-123,-52), _=>new(18,-17)
             };
             string label=s.Name.ToUpperInvariant();
@@ -229,12 +229,14 @@ internal partial class HavenAtlas : Control
     private void Port()
     {
         var road=new Color("d4b27c");
-        Route(road,new(-57,31),new(-22,0),new(22,0),new(69,31));
-        Route(road,new(-32,0),new(89,0));
+        Route(road,new(-82,31),new(-34,0),new(22,0),new(69,31));
+        Route(road,new(-34,0),new(89,0));
         Route(road,new(0,55),new(0,-36));
         foreach(int side in new[]{-1,1})
         {
-            Route(road,new(22*side,0),new(34.64f*side,-20),new(90*side,-52));
+            if (side<0) Route(road,new(-34,0),new(-51.96f,-30),new(-90,-52));
+            else Route(road,new(22,0),new(34.64f,-20),new(90,-52));
+            DrawLine(Screen(new(-34,10.5f*side)),Screen(new(-20,10.5f*side)),Gold,2);
             foreach(int z in new[]{-14,22})
                 DrawLine(Screen(new(2*side,z)),Screen(new(18*side,z)),Paper,3);
             foreach(int z in new[]{-14,22})
@@ -251,7 +253,7 @@ internal partial class HavenAtlas : Control
             if(m.Icon is "rover" or "ship" || m.Type==EntityType.Player) DrawCircle(p,5,Cyan);
         }
         Type(391,281,"LANDING PAD    01",19,Paper,true);
-        Type(95,212,"TO SCRAPYARD",18,Gold,true);
+        Type(95,212,"TO OLD SCRAPYARD",18,Gold,true);
         Type(695,212,"TO CAMP",18,Gold,true);
         Type(662,698,"●   RESOURCE     ▲   WILDLIFE",14,Paper);
     }

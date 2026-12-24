@@ -132,6 +132,50 @@ internal static class Haven
 
 public partial class Boot
 {
+    private readonly bool _logHavenWalk = Flag("-havenLog");
+    private double _walkStart = -1, _walkSample;
+    private Vector3 _walkLast;
+    private bool _nearVex, _nearWreck;
+    private int _walkScrap;
+
+    private void LogHavenWalk()
+    {
+        if (_character.Defs?.Planet?.Id != "haven" || _here?.Space == true || Clock.Now < _walkSample) return;
+        _walkSample = Clock.Now + .1;
+        var p = Viewer.Pos;
+        var feet = Frame.ToGodot(p);
+        if (feet.Length() < 1) return;
+        void Log(string entry) => GD.Print(System.FormattableString.Invariant(
+            $"Haven walk {Clock.Now - _walkStart:F2}s  {entry}  x={p.X:F1} z={p.Z:F1}"));
+        int scrap = _character.Count("mat.scrap");
+        if (_walkStart < 0)
+        {
+            _walkStart = Clock.Now;
+            _walkLast = feet;
+            _walkScrap = scrap;
+            Log($"Start seed={_net.WorldSeed} markers={!Flag("-uiNoMarkers")}");
+        }
+        if (_walkLast.DistanceTo(feet) >= 2)
+        {
+            Log("Position");
+            _walkLast = feet;
+        }
+        bool vex = false, wreck = false;
+        foreach (var v in _views.All)
+        {
+            if (v.Root == null || !v.Root.Visible) continue;
+            if (v.Label == "npc.quartermaster") vex |= feet.DistanceTo(v.Root.GlobalPosition) <= 3;
+            if (v.Label == "node.wreck" && p.X < -18 && p.X > -40 && Mathf.Abs((float)p.Z) < 15)
+                wreck |= feet.DistanceTo(v.Root.GlobalPosition) <= 3;
+        }
+        if (vex != _nearVex) Log(vex ? "Within 3 m of Vex" : "Left Vex");
+        if (wreck != _nearWreck) Log(wreck ? "Within 3 m of yard wreck" : "Left wreck");
+        _nearVex = vex;
+        _nearWreck = wreck;
+        if (_walkScrap != scrap) Log($"Scrap in bag={scrap}");
+        _walkScrap = scrap;
+    }
+
     private System.Collections.Generic.IEnumerable<HavenStop> HavenStops()
     {
         // Site centres come from the server. Local activities use the same tangent
@@ -143,7 +187,7 @@ public partial class Boot
         }
         yield return Local("Vex  /  Market", $"Trade or press [{Binds.Name(Binds.Of("journal"))}] here for jobs.", -3.76, 4.55);
         yield return Local("Foundry", "Craft gear at the bench and forge.", 5.5, 5.9);
-        yield return Local("West yard", "First Scrap  /  Gather 10 scrap.", -27, 0);
+        yield return Local("Salvage Yard", "First Scrap  /  Gather 10 scrap.", -27, 0);
         yield return Local("East mine", "Ore for the foundry.", 26, 0);
         yield return Local("South Common", "Build beyond the south gate.", 0, -22);
         foreach (var site in _character.Defs.Security)
@@ -171,6 +215,14 @@ public partial class Boot
             return "";
         var mapKey = Binds.Name(Binds.Of("map"));
         bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24;
+        if (Viewer.Pos.Y > 0 && Viewer.Pos.X is < -20 and > -34 && System.Math.Abs(Viewer.Pos.Z)<10.5)
+        {
+            int held = _character.Count("mat.scrap");
+            if (_missionLog.State.TryGetValue("mission.first_scrap", out var scrapJob) && scrapJob.active)
+                return held >= 10 ? $"SALVAGE YARD   /   [{Binds.Name(Binds.Of("journal"))}] Turn in at Vex or Oru" :
+                    $"SALVAGE YARD   /   First Scrap    •    {held} / 10    •    Recover red-striped engines";
+            return $"SALVAGE YARD   /   Recover red-striped engines    •    {held} scrap in bag";
+        }
         if (_map.Pin is { } pin && !Flag("-uiNoMarkers"))
         {
             float metres = pin.Distance(Frame.ToGodot(Viewer.Pos), (float)_character.Defs.Planet.Radius);
@@ -197,7 +249,7 @@ public partial class Boot
         {
             int n = _character.Count("mat.scrap");
             return n >= 10 ? $"FIRST SCRAP    [{Binds.Name(Binds.Of("journal"))}] Turn in at Vex or Oru" :
-                $"FIRST SCRAP    {n} / 10    •    Salvage wrecks in the west yard";
+                $"FIRST SCRAP    {n} / 10    •    Salvage Yard through the west gate";
         }
         if (_missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
             return $"LOST FREIGHT   /   West gate, then northwest to the old scrapyard   •   [{mapKey}] Pin site";

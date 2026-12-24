@@ -66,21 +66,23 @@ internal static class HavenCoast
         uniform sampler2D contacts : hint_default_black, filter_linear_mipmap, repeat_disable;
         varying float slope;
         // Mirror LaneDistance in port-centred arc metres. Side roads fork
-        // outside the walls and meet the great-circle trails at radius 40.
+        // beyond the yards and meet the great-circle trails.
         float lane_distance(vec2 q){
             float end=q.x<0.?1400.:1500.;
             vec2 spur=q.x<0.?vec2(-.8660254,.5):vec2(.848048,.529919);
-            vec2 base=vec2(sign(q.x)*22.,0.);
+            float fork_x=q.x<0.?34.:22.;
+            float bend_end=q.x<0.?60.:40.;
+            vec2 base=vec2(sign(q.x)*fork_x,0.);
             vec2 leg2=spur*(q.x<0.?420.:520.)-base;
             float scout=length(q-base-leg2*clamp(dot(q-base,leg2)/dot(leg2,leg2),0.,1.));
             q.x=abs(q.x);
-            float axis=min(length(q-vec2(0.,clamp(q.y,-24.,1200.))),length(vec2(max(q.x-28.,0.),q.y)));
-            vec2 start=vec2(22.,0.);
+            float axis=min(length(q-vec2(0.,clamp(q.y,-24.,1200.))),length(vec2(max(q.x-max(28.,fork_x),0.),q.y)));
+            vec2 start=vec2(fork_x,0.);
             vec2 dir=vec2(.8660254,-.5);
-            vec2 leg=40.*dir-start;
+            vec2 leg=bend_end*dir-start;
             vec2 v=q-start;
             float fork=length(v-leg*clamp(dot(v,leg)/dot(leg,leg),0.,1.));
-            return min(scout,min(axis,min(fork,length(q-dir*clamp(dot(q,dir),40.,end)))));
+            return min(scout,min(axis,min(fork,length(q-dir*clamp(dot(q,dir),bend_end,end)))));
         }
         void vertex(){
             p=VERTEX;
@@ -129,6 +131,10 @@ internal static class HavenCoast
             dust*=1.-merge*(.14*tracks+.19*smoothstep(1168.,1176.,q.y));
             dust=mix(dust,clay*(1.-wheels*.26),slag);
             c=mix(c,dust,max(path,1.-smoothstep(-1.2,-.53,y)));
+            vec2 works=abs(q-vec2(-26.5,0.))-vec2(7.7,10.6);
+            float hardstand=1.-smoothstep(-.36,.59,max(works.x,works.y)+.37*(mottling-.5));
+            float rut=1.-smoothstep(.08,.25,abs(abs(q.y)-1.06+.065*sin(q.x*1.25)));
+            c=mix(c,mix(vec3(.20,.21,.20),vec3(.51,.44,.35),mottling)*(1.-.25*rut),hardstand);
             float wet=1.-smoothstep(-1.18,-.87,y+.13*fleck);
             ALBEDO=c*(.61+.4*mottling+.31*fleck)*(1.-wet*.38);
             float shade=texture(contacts,p.xz/256.+.5).r*smoothstep(.12,.4,u.y);
@@ -326,14 +332,15 @@ internal static class HavenCoast
     private static float LaneDistance(float x, float z)
     {
         var p = new Vector2(Mathf.Abs(x),z);
-        var start = new Vector2(22,0);
+        var start = new Vector2(x<0 ? 34 : 22,0);
+        float join=x<0 ? 60 : 40;
         var dir = new Vector2(.8660254f,-.5f);
-        var bend = Geometry2D.GetClosestPointToSegment(p,start,dir*40);
-        var trail = dir*Mathf.Max(40,p.Dot(dir));
+        var bend = Geometry2D.GetClosestPointToSegment(p,start,dir*join);
+        var trail = dir*Mathf.Max(join,p.Dot(dir));
         var spur = Geometry2D.GetClosestPointToSegment(p,start,x<0?new Vector2(363.73f,210):new Vector2(441,275.56f));
         if (p.DistanceTo(spur)<2.5f) return 0;
         var north = new Vector2(0,Mathf.Max(-24,z));
-        var east = new Vector2(Mathf.Min(28,p.X),0);
+        var east = new Vector2(Mathf.Min(x<0 ? 34 : 28,p.X),0);
         return Mathf.Min(Mathf.Min(p.DistanceTo(north),p.DistanceTo(east)),
                          Mathf.Min(p.DistanceTo(bend),p.DistanceTo(trail)));
     }
@@ -465,6 +472,7 @@ internal static class HavenCoast
             float r = Rand(11,132), az = Rand(0,Mathf.Tau);
             float x = r*Mathf.Sin(az), z = r*Mathf.Cos(az);
             if (Mathf.Abs(x)<19 && z is > -15 and < 23) continue;
+            if (x is < -18 and > -35 && Mathf.Abs(z)<11.5f) continue;
             float lane = LaneDistance(x,z);
             if (lane<2.3f) continue;
             Vector3 up = new(Mathf.Sin(az)*Mathf.Sin(r/1500),Mathf.Cos(r/1500),Mathf.Cos(az)*Mathf.Sin(r/1500));
