@@ -552,11 +552,15 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
 - A server **without** `SA_MESH=1` refuses to start on a Postgres database while
   a mesh host's lease is live.
 
-Known gap: an item dropped on the ground, or in a bag left by a death, exists
-in memory only. If the character was edited **through another host** in the last
-5 s, that drop is refused in the database but still lies there. This must be
-closed before players meet a site with two hosts
-([#284](https://github.com/stevenholder/space_adventure/issues/284)).
+**An edit on the site waits for the game.** The site runs on every host, and an
+edit ends the ownership of whoever plays the character. So the site first asks
+the host that has it (`POST /mesh/end`, signed, by `character_id`) to save it
+and end its session, and the database takes the edit only once no live host has
+the character. If that host does not answer, the edit is refused ("character is
+in the game") until its lease has ended. Without this, what the player had just
+dropped would lie on the ground and be in the bag again
+([#284](https://github.com/stevenholder/space_adventure/issues/284)). A
+deletion does not wait: there is no bag left to come back to.
 
 `make harness-mesh` runs the harness on mesh hosts, and `make test-pg` the
 server's tests as well.
@@ -857,6 +861,9 @@ environment. Shared points, agreed here before either side builds on them:
    without a cut.
 
 ## Two-client demonstration (end of M3)
+
+`test/mesh-demo.mjs` does all of it on kind and checks each step, on the bare
+wire; there is no video. t54 and t56 fly steps 3 to 5 with the real client.
 
 1. Start the development stack with two hosts, one gateway and an empty
    database. Record builds, host IDs and the item list of each character.

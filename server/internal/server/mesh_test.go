@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
@@ -328,6 +330,9 @@ func TestMeshFailedWriteIsRepeated(t *testing.T) {
 // with what the database has.
 func TestMeshEditedWhilePlaying(t *testing.T) {
 	r := newMeshRig(t)
+	if err := r.s.mesh.db.EditCharacter(context.Background(), r.c.seatToken, "Kade One", "hair.none", "skin.01", "suit.slate"); !errors.Is(err, mesh.ErrHeld) {
+		t.Fatalf("an edit of somebody who plays: %v", err)
+	}
 	r.ok(r.st.EditCharacter(context.Background(), r.c.seatToken, "Kade Two", "hair.none", "skin.01", "suit.slate"))
 	r.seq++
 	r.a.ws.sendFrame(t, protocol.EncodeCmd(protocol.Cmd{Seq: r.seq, Opcode: protocol.OpChestPut, Data: []byte(fmt.Sprintf(`{"structure":%d,"uid":%d}`, r.chest, r.uid))}))
@@ -347,9 +352,9 @@ func TestMeshEditedWhilePlaying(t *testing.T) {
 	// The site of this host ends the session first: nothing is lost.
 	_, c3 := joinToken(t, r.s, r.url, r.c.seatToken)
 	c3.ident.Mutate(func(p *store.Player) { p.Credits = 99 })
-	r.s.EndSession(r.c.seatToken)
-	if p, err := r.st.GetPlayer(context.Background(), r.c.seatToken); err != nil || p.Credits != 99 || owner(t, r.st, r.c.seatToken) != "" {
-		t.Fatalf("after EndSession: %+v, %v", p, err)
+	r.ok(r.s.EditCharacter(context.Background(), r.c.seatToken, "Kade Four", "hair.none", "skin.01", "suit.slate"))
+	if p, err := r.st.GetPlayer(context.Background(), r.c.seatToken); err != nil || p.Name != "Kade Four" || p.Credits != 99 || owner(t, r.st, r.c.seatToken) != "" {
+		t.Fatalf("after the edit: %+v, %v", p, err)
 	}
 }
 

@@ -28,6 +28,10 @@ const (
 	// every tick while there are any.
 	NeighboursPath = "/mesh/neighbours"
 
+	// EndPath saves and disconnects the characters named, and answers when
+	// that is done: the site of any host edits only who plays nowhere.
+	EndPath = "/mesh/end"
+
 	// CloseNotOwner ends a stream the host cannot serve: it does not have the
 	// character. The gateway looks again; a client never sees this code.
 	CloseNotOwner = 4409
@@ -77,7 +81,7 @@ type Call struct {
 	HostUID    string          `json:"host_uid"`
 	Expires    int64           `json:"expires"`
 	Transfer   string          `json:"transfer"`
-	Characters []string        `json:"characters,omitempty"` // reserve
+	Characters []string        `json:"characters,omitempty"` // reserve, end
 	Version    int             `json:"version,omitempty"`    // prepare, and all below
 	Tick       int64           `json:"tick,omitempty"`
 	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
@@ -149,6 +153,21 @@ func (d *DB) Locate(ctx context.Context, token string) (r Route, err error) {
 	}
 	if err != nil {
 		return r, fmt.Errorf("mesh: locating a character: %w", err)
+	}
+	return r, nil
+}
+
+// Owner is the live host that has the character of token; HostUID is empty when
+// none does.
+func (d *DB) Owner(ctx context.Context, token string) (r Route, err error) {
+	err = d.sql.QueryRowContext(ctx, `SELECT c.character_id, c.owner_epoch, COALESCE(o.host_uid, ''), COALESCE(o.addr, '')
+		FROM player c LEFT JOIN mesh_host o ON o.host_uid = c.owner_host AND o.lease_until_ms > `+dbNow+`
+		WHERE c.token = $1`, token).Scan(&r.CharacterID, &r.Epoch, &r.HostUID, &r.Addr)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, ErrNoCharacter
+	}
+	if err != nil {
+		return r, fmt.Errorf("mesh: looking for a character's host: %w", err)
 	}
 	return r, nil
 }
