@@ -862,6 +862,9 @@ environment. Shared points, agreed here before either side builds on them:
 
 ## Two-client demonstration (end of M3)
 
+`test/mesh-demo.mjs` does all of it on kind and checks each step, on the bare
+wire; there is no video. t54 and t56 fly steps 3 to 5 with the real client.
+
 1. Start the development stack with two hosts, one gateway and an empty
    database. Record builds, host IDs and the item list of each character.
 2. Clients A and B join at Haven and form a party. A puts a rifle with fitted

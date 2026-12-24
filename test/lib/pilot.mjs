@@ -2,7 +2,7 @@
  * A player on the bare wire that walks, boards, and flies between places
  * (docs/SERVER-MESH.md "A crossing"): t53, t55 and t56.
  */
-import { MSG, OP, ACTION, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
+import { MSG, OP, ACTION, SEAT, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
   decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
 
 const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
@@ -99,6 +99,9 @@ export const walkTo = (c, at, near = 1) => () => {
 /** The ships of the player called name that c knows. */
 export const shipsOf = (c, name) => [...c.spawns.values()].filter((s) => s.entityType === TYPE_SHIP && s.data.endsWith(name)).map((s) => s.entityId)
 
+const GROUNDED = 1
+export const still = () => [[0, 0, 0, 0], 0]
+
 /** Walks to a ship and takes its stick, or another seat. False: could not. */
 export async function boardShip (c, ship, seat = 1) {
   const near = () => len3(sub(c.ents.get(ship).pos, c.me().pos))
@@ -107,7 +110,30 @@ export async function boardShip (c, ship, seat = 1) {
   const n = c.seats.length
   c.ws.send(frame(MSG.BOARD, encodeBoard(ship, seat)))
   await until(() => c.seats.length > n)
-  c.steer = () => [[0, 0, 0, 0], 0]
+  c.steer = still
   c.mode = 1
   return c.seats[n]?.result === 0 && !!await until(() => c.ship(), 2000)
+}
+
+/** From open space onto the station's pad i. False: not down there. */
+export async function land (c, station, i) {
+  const at = (x, y, z) => add(station.pos, [x, y, z]), x = station.pads[i][0]
+  const to = async (goal, near, most, ms) => {
+    c.steer = flyAt(c, () => { const d = sub(goal, c.ship().pos), l = len3(d), v = Math.min(most, 1 + Math.sqrt(4 * l)); return d.map((k) => k / l * v) }, [0, 0, -1])
+    return until(() => c.ship() && len3(sub(goal, c.ship().pos)) < near, ms)
+  }
+  await to(at(x * 4, 40, 700), 40, 78, 90000)
+  await to(at(x, 6, 110), 6, 30, 60000)
+  await to(at(x, 5, 34), 3, 7, 60000)
+  c.steer = still // engine off: it sails through the field and sets itself down
+  return !!await until(() => c.ship().flags & GROUNDED && len3(c.ship().vel) < 0.05, 15000)
+}
+
+/** Out of the seat. */
+export async function stepOut (c) {
+  const n = c.seats.length
+  c.mode = 0
+  c.ws.send(frame(MSG.DISEMBARK, Buffer.alloc(0)))
+  await until(() => c.seats.length > n)
+  return c.seats[n]?.result === SEAT.GRANTED && !!await until(() => c.me().parentId === 0, 2000)
 }
