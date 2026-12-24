@@ -1625,6 +1625,14 @@ nothing. The check fails open: if it throws, the launcher starts.
 | Below account | When the last PLAY did not lead to a running game, why (#208, below); then update status and download progress |
 | Footer | Server status, build label and QUIT |
 
+**Name and icon.** Players see **Sunward Divide** and the emblem tile
+(`client/icon.ico`, `client/godot/icon.png`, both made by
+`art/tools/gen_app_icon.mjs`) on the shortcuts, both exes, both windows, the
+taskbar and Setup. On an update Velopack renames the shortcuts it made and
+refreshes their icon. The technical names stay `SpaceAdventure` (package id,
+exe names) and `Space Adventure` (Godot's `config/name`, so the settings
+folder): changing them would orphan installs and settings.
+
 **Update line, binding states** (the `Launcher` model is a pure state
 machine, checked by the launcher's `--selftest`):
 

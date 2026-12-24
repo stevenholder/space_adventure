@@ -348,8 +348,11 @@ namespace SpaceAdventure.Game
             return $"{scheme}://{u.Authority}";
         }
 
+        /// <summary>The name players see; project.godot's config/name stays, it names user://.</summary>
+        private const string GameTitle = "Sunward Divide";
+
         /// <summary>
-        /// The game's window: the project's canvas size clamped to the
+        /// The game's window: titled, the project's canvas size clamped to the
         /// screen, centred, resizable. A CLI --resolution (rig shots) is kept
         /// as given; the saved display mode is applied after this
         /// (ApplySettings) for a player's run.
@@ -357,6 +360,7 @@ namespace SpaceAdventure.Game
         private void OpenGameWindow()
         {
             Window w = GetWindow();
+            w.Title = GameTitle;
             if (Array.IndexOf(OS.GetCmdlineArgs(), "--resolution") < 0)
             {
                 Rect2I usable = DisplayServer.ScreenGetUsableRect(w.CurrentScreen);

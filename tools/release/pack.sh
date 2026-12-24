@@ -34,9 +34,12 @@ command -v vpk >/dev/null || { dotnet tool install -g vpk && export PATH="$PATH:
 # first Velopack release) is fine: that release is full-only.
 vpk download github --repoUrl "$REPO_URL" --pre --token "$GH_TOKEN" -o Releases --channel linux || true
 vpk download github --repoUrl "$REPO_URL" --pre --token "$GH_TOKEN" -o Releases --channel win || true
-vpk pack --packId SpaceAdventure --packVersion "$V" --packTitle "Space Adventure" \
+# The title names the shortcuts; on an update Velopack renames the existing
+# ones and repoints their icon at the main exe. packId and the exe names are the
+# install's identity and never change.
+vpk pack --packId SpaceAdventure --packVersion "$V" --packTitle "Sunward Divide" --icon client/godot/icon.png \
   --packDir client-linux --mainExe SpaceAdventure.x86_64 -o Releases
-vpk '[win]' pack --packId SpaceAdventure --packVersion "$V" --packTitle "Space Adventure" \
+vpk '[win]' pack --packId SpaceAdventure --packVersion "$V" --packTitle "Sunward Divide" --icon client/icon.ico \
   --packDir client-windows --mainExe SpaceAdventure.exe --noPortable -o Releases
 # Only this version's files go up; older nupkgs were inputs only.
 rm -rf publish && mkdir publish

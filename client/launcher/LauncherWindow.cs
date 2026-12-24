@@ -41,6 +41,8 @@ namespace SpaceAdventure.Launch
                               Action onSignOut)
         {
             Title = "Sunward Divide";
+            using (var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://SpaceAdventure/icon.ico")))
+                Icon = new WindowIcon(icon);
             Width = W;
             Height = H;
             CanResize = false;
