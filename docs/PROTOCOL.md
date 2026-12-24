@@ -1026,6 +1026,12 @@ left to the GDD's prose.
 - **Normal / slope.** Use the GDD "Terrain sampling" finite-difference formula
   verbatim (same `normal_eps` on both ends).
 
+## Vehicles (#309, contract, not built yet)
+
+The additions are in [VEHICLES](VEHICLES.md) "Wire": `vehicles` in `defs`,
+`seat_result` 4 (locked), changing seats with `board`, and the events `0x0018`
+(`vehicles`) and `0x0019` (`vehicle_taken`). Both numbers are taken.
+
 ## Versioning
 
 `client_ver` / `server_ver` are u16 protocol versions: Phase 1 = `1`,

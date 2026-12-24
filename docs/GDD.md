@@ -1210,6 +1210,10 @@ At origin-point contact (step 4) with inward radial speed `vr`:
 
 ### Ownership
 
+> **To be replaced** by [VEHICLES](VEHICLES.md) (#309, contract, not built yet):
+> every vehicle is a thing in the world with a record of its own, and can be
+> stolen. What follows is the game as it is until then.
+
 A ship is an ITEM (`ship.v1`, kind `vehicle`, stack 1) sold by the
 quartermaster at `ship_price`, so purchase, refusal codes, inventory and
 persistence are all the Phase 2 machinery unchanged — ownership IS having

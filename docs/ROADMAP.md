@@ -2834,6 +2834,12 @@ Task list:
 | C259 | A guild's roster, ranks and tag survive restart; guild chat reaches members only |
 | C260 | Every earlier harness test passes; listings, boxes, capture state and standing pass on SQLite and Postgres |
 
+## Vehicles as things in the world (#309, decided 2026-12-24; defaults open to review)
+
+Vehicles stop being items: each has a record of its own, stays where it was left
+and can be stolen. Rules, storage, wire, mesh, slices V1 to V5 and criteria C261 to
+C269 are in `docs/VEHICLES.md`.
+
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
 
 The owner's decisions: recorded CC0 files are used, and guns are a punchy

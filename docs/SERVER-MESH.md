@@ -88,6 +88,10 @@ ship nears. The distances are **defaults, open to review**:
 
 ## Who owns what (frozen on merge)
 
+> [VEHICLES](VEHICLES.md) "On the mesh" (#309) amends this section, "The fence",
+> "A crossing" and "Snapshot, version 1": a vehicle and its hold belong to the host
+> of their place. It applies from slice V5 on. Until then this text does.
+
 ```mermaid
 flowchart TB
   C1[Godot client A] & C2[Godot client B] -- "/ws, public" --> G[Gateway<br/>relays frames, owns nothing]
