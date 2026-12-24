@@ -210,7 +210,7 @@ Constants:
   from Phase 22 it cancels ANY channel, a craft included (the running
   unit's inputs are back in the bag by the reply);
   `0x0012` `craft` `{"npc": <entity_id>, "recipe": "<id>", "qty": <n>}` —
-  Phase 22: a CHANNEL of `qty` (1–100) units, see the cmd table.
+  Basic benches run persistent batches (see below). Other stations run a channel of `qty` (1–100) units, see the cmd table.
   Phase 13 (GDD "Phase 13 — use, modify, and the hotbar"):
   `0x0013` `use` `{"item": "<id>"}` — a carried consumable (one unit
   leaves the bag) or a worn item with an `ability`; result
@@ -703,7 +703,9 @@ Bodies per opcode:
 | `gather` (Phase 12) | `{"node": <entity_id>}` | `{"node":1048577,"duration":2.85,"hand":false}` — `hand` (Phase 22) is the bare-hands channel |
 | `gather_cancel` (Phase 12) | `{}` | `{}` (refused `not_gathering` if no channel is running) — Phase 22: ends a craft too |
 | `use` (Phase 13) | `{"item":"consumable.medkit"}` | `{"item":"consumable.medkit","effect":{"health":100},"cooldown":8}` |
-| `craft` (Phase 22) | `{"npc": <entity_id> \| 0, "recipe":"recipe.mat.parts", "qty":3}` | `{"recipe":"recipe.mat.parts","qty":3,"duration":1}` — `duration` is ONE unit's seconds × (1 − the recipe skill's `craft_speed` and its synergies), floored at 0.5. Units run back to back: a unit's inputs leave the bag when it starts (the first with this reply), its output and the recipe's `xp` (in the recipe's `skill`) land when it ends, each as a `craft_end` event; a stackable output may land one extra (`craft_extra`, Engineering). Moving 0.5 m, a hit, death, disconnecting or `gather_cancel` ends it, the running unit's inputs returned. Refusals in order: `out_of_range` (a `bench`/`forge` recipe: the NPC must be in reach; status 5 if `npc` names nothing; a `hand` recipe ignores `npc`), `busy` (any channel running), `unknown_recipe`, `wrong_station` (the recipe's `station` is not the NPC's kind, or `npc` 0 for a station recipe), `bad_qty`, `locked` (below `level` in the recipe's `skill`), `missing_materials` (for the first unit), `no_space` (its output, once its inputs are out) |
+| `craft` (basic bench) | `{"npc":42,"recipe":"recipe.weapon.sidearm","qty":1}` | `{"bench":{"Recipe":"recipe.weapon.sidearm","Units":1,"Duration":8,"Remaining":8}}` in seconds. Inventory includes the same private field or null. Inputs for the whole batch are reserved on acceptance. Movement and disconnect do not interrupt the order. No craft_end events. |
+| `craft` (collect) | `{"npc":42,"collect":true}` | `{"bench":null,"collected":"recipe.weapon.sidearm"}` at any reachable basic table after the deadline. A full bag leaves the batch available. |
+| `craft` (other stations and hand) | `{"npc": <entity_id> \| 0, "recipe":"recipe.mat.parts", "qty":3}` | `{"recipe":"recipe.mat.parts","qty":3,"duration":1}` — `duration` is ONE unit's seconds × (1 − the recipe skill's `craft_speed` and its synergies), floored at 0.5. Units run back to back: a unit's inputs leave the bag when it starts (the first with this reply), its output and the recipe's `xp` (in the recipe's `skill`) land when it ends, each as a `craft_end` event; a stackable output may land one extra (`craft_extra`, Engineering). Moving 0.5 m, a hit, death, disconnecting or `gather_cancel` ends it, the running unit's inputs returned. Refusals in order: `out_of_range` (a `bench`/`forge` recipe: the NPC must be in reach; status 5 if `npc` names nothing; a `hand` recipe ignores `npc`), `busy` (any channel running), `unknown_recipe`, `wrong_station` (the recipe's `station` is not the NPC's kind, or `npc` 0 for a station recipe), `bad_qty`, `locked` (below `level` in the recipe's `skill`), `missing_materials` (for the first unit), `no_space` (its output, once its inputs are out) |
 | `place` (Phase 23) | `{"item":"structure.bench"}` | `{"structure":<entity_id>,"inventory":[…]}` — the structure lands 2 m ahead along the body's facing, on the ground, facing the placer; one leaves the bag. Refusals in order: `unknown_item` (not a `structure` item, or one a site becomes — `structure.dock` is never placed by hand), `not_owned` (none in the bag), `no_account` (a guest — no owning account or no token), `too_many` (5 benches/forges/chests already placed by this character; Phase 24: for a `site.*`, the character already has a site or a dock — one each, and neither counts toward the 5), `no_room` (slope over 15° at the point or 1.5 m out along ±facing/±right; or a structure, NPC, node, target, vehicle, ship or other body within 1.5 m horizontally, or a wall, rock or solid prop within 1.5 m of its surface; or seated/dead. Phase 24: a site's rule is its `site` def — clearance `footprint/2` (3 m for `site.dock`) and slope ≤ `slope_max` (8°) at the centre and `footprint/2` out along ±facing/±right; the placer's own body is not an obstacle — it stands 2 m from the centre, on the pad's edge). Nothing is taken on a refusal |
 | `chest_put` (Phase 23) | `{"structure":<entity_id>,"item":"mat.parts","qty":7}` — Phase 29: `{"structure","uid"}` moves one instance whole (`qty` defaults to 1) | `{"inventory":[…],"chest":[…]}` — Phase 30: `structure` may also name YOUR rover or ship, whose cargo hold opens like a chest (reach 8 m, `board_dist`; `not_yours` for anyone else's unless the owner is online in your party; refused `too_heavy` when the put would take the hold past the vehicle item's `cargo` kg; `pick_up` on a vehicle is `wrong_station`). The hold persists with its owner — bag → chest. Status 5 if `structure` names none. Refusals in order: `out_of_range` (aim height 0.6), `wrong_station` (a bench or forge, not a chest), `not_yours` (neither the owner nor the owner online in your party), `bad_qty` (1–1000), `not_owned` (the bag lacks it), `no_space` (the chest's 20 stacks / the item's `stack_max`). An item that leaves the bag entirely is unworn |
 | `chest_take` (Phase 23; Phase 30: a vehicle's hold as `chest_put`) | `{"structure":<entity_id>,"item":"mat.parts","qty":2}` — `"item":"", "qty":0` (and no `uid`) is a PEEK (the panel opening): no transfer. Phase 29: `{"structure","uid"}` takes that instance | `{"inventory":[…],"chest":[…]}` — chest → bag. Refusals as `chest_put`, `not_owned` meaning the chest lacks it and `no_space` the bag is full; a peek is subject to `out_of_range`, `wrong_station` and `not_yours` only |
@@ -1075,18 +1077,34 @@ are limited to 512 bytes. The server applies its normal command rate limit.
 - Send `{"Action":"move","X":8,"Z":6}` for a movement sample, in metres
   in the #192 deck coordinate system. The server bounds distance by elapsed
   time, caps saved movement at 2.5 m and checks bulkhead crossings.
+  Horizontal travel allows the surface sprint speed. Optional `Y` is the
+  transient foot height above the deck for jumps and low props. It affects
+  work cancellation and the origin of range shots. Rejoins start grounded.
   Optional `Aim` on a move carries the unit view vector, including turns in place.
-- Other Action values are gather, craft, equip, refill, reload, fire,
+- Other Action values are gather, craft, collect, equip, refill, reload, fire,
   recover, skip, board and poll. Fire takes Aim, a unit vector [x,y,z] in Godot
-  coordinates. Only the server resolves hits. Skip represents the explicit
+  coordinates, and the Aiming flag for sighted fire. The room uses public
+  stance, bloom and directional spread rules against the practice targets. Only the server resolves hits. Skip represents the explicit
   confirmation at the gate. No request carries a token, grant or milestone.
 - A server frame contains Step, Bag and Held (arrays of store stacks or
   null), Equipped, Hits (three-bit mask), Reloaded, Loaded, Reserve,
-  Replay, Reset, X, Z, Busy, StarterCells and Notice. On Reset apply the server position.
+  Replay, Reset, X, Z, Busy, Duration, StarterCells and Notice.
+  Duration is the server-approved channel length in seconds, zero while idle.
+  Gather accepts Module 1 (motor), 2 (satellite), 3 (regulator) or
+  4 (loose magazine) in any order. Modules 1–3 each award one scrap. Module 4 is instant.
+  Omission selects the nearest available module. Salvaged is the saved depletion
+  mask with bit Module − 1 per pickup. Module identifies the active gather. Each
+  completed module updates Bag even when Step remains salvage. Moving beyond
+  the public channel tolerance interrupts gathering. During fabrication, Order
+  carries the same progress fields as bench above. Use collect in range once ready. On Reset apply the server position.
   If present, `Pose` contains saved deck X, Z and Aim. Use the top-level X and Z
   for corrections and restore the view from a valid Aim on reset.
   Reset frames also include optional `Workshop` with `recipes` and `items`
-  in the defs format. Only the Pocket Pulser and its ingredients are sent.
+  in the defs format. The station sends the Pocket Pulser and three training
+  component recipes. Send craft with Recipe set to training.recipe.comp.receiver,
+  training.recipe.comp.barrel or training.recipe.comp.grip to consume one scrap.
+  Collection returns to bench. Duplicate components are rejected. An omitted
+  Recipe or recipe.weapon.sidearm assembles the pistol once all four parts are present.
   Older servers omit this field and retain direct craft and equip actions.
   Training uses station actions exclusively, with no public inventory query.
   Movement can succeed silently. During a channel send poll or movement

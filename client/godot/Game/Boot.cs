@@ -149,19 +149,8 @@ namespace SpaceAdventure.Game
         private float _stepDist;
         private int _stepN;
 
-        /// <summary>
-        /// weapon.pulse fire_interval, from the GDD weapon table. The server
-        /// is the authority either way and simply drops anything early.
-        /// </summary>
-        private const double FireIntervalSeconds = 0.15;
-        private double _nextFireAt;
-        // Phase 28 gunplay: the predicted cone the crosshair draws, the burst's
-        // side bias (re-rolled each burst), the fire-ends-sprint hold, and the
-        // local shot count (the rig's burst phase counts it).
-        private readonly ConeOfFire _cone = new ConeOfFire();
-        private string _coneWeapon = "";
-        private double _recoilBias, _sprintHoldUntil;
-        private readonly Random _recoilRng = new Random();
+        private readonly Gunplay _gunplay = new();
+        private double _sprintHoldUntil;
         private int _localShots;
         private bool _sprintPose;
         private const double FireEndsSprintFor = 0.25;
@@ -1018,10 +1007,14 @@ namespace SpaceAdventure.Game
             Phase32Init(); // Boot.Phase32.cs: the gunsmith, fitted attachments on every gun
             _settings = new Settings();
             _settings.Load();
-            _settingsView = new SettingsView(_ui.Root, _settings, ApplySettings);
+            // Keep the same menus available above either world viewport.
+            var menus = new Control { Name = "Menus", MouseFilter = Control.MouseFilterEnum.Ignore };
+            _ui.Root.AddSibling(menus);
+            menus.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _settingsView = new SettingsView(menus, _settings, ApplySettings);
             Binds.Load();
-            _controlsView = new ControlsView(_ui.Root);
-            _gameMenu = new GameMenuView(_ui.Root, () => GetTree().Quit(0), () => _settingsView.Show(true), LeaveToSelect, CanLeaveToSelect, () => _controlsView.Show(true));
+            _controlsView = new ControlsView(menus);
+            _gameMenu = new GameMenuView(menus, () => GetTree().Quit(0), () => _settingsView.Show(true), LeaveToSelect, CanLeaveToSelect, () => _controlsView.Show(true));
             // The rig fixes its own window (--resolution, headless shots), so
             // the saved display mode is for a player's session only.
             if (!Rigged) ApplySettings();
@@ -1083,6 +1076,13 @@ namespace SpaceAdventure.Game
             if (_controlsView?.Listening != null && e is InputEventKey k && k.Pressed && !k.Echo)
             {
                 _controlsView.Capture(k.PhysicalKeycode);
+                GetViewport().SetInputAsHandled();
+            }
+            else if (privateStation != null && !privateStation.Descending &&
+                e is InputEventKey { Pressed: true, Echo: false } key &&
+                (key.PhysicalKeycode == Key.Escape || key.Keycode == Key.Escape))
+            {
+                privateStation.Escape();
                 GetViewport().SetInputAsHandled();
             }
         }
@@ -1148,7 +1148,8 @@ namespace SpaceAdventure.Game
             }
             if (privateStation != null)
             {
-                if (Godot.Input.IsKeyPressed(Key.F10))
+                privateStation.SyncMenu();
+                if (Godot.Input.IsKeyPressed(Key.F10) && !StationMenuOpen)
                 {
                     CloseStation();
                     if (CanLeaveToSelect()) LeaveToSelect();
@@ -1179,8 +1180,7 @@ namespace SpaceAdventure.Game
             if (_input.Pressed(Key.Escape))
             {
                 if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
-                else if (ModalOpen || _map.Open) CloseAllPanels();
-                else _gameMenu.Show(true);
+                else ToggleGameMenu();
             }
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
@@ -1201,7 +1201,7 @@ namespace SpaceAdventure.Game
                 // themselves to the weapon's reload_time.
                 double rt = Phase32ReloadPressed(); // Phase 32: the folded reload_time, shots held until it ends
                 _viewModel.Reload(rt > 0 ? rt : 2.0);
-                _sfx.Reload(rt > 0 ? rt : 2.0);
+                _sfx.Reload(rt > 0 ? rt : 2.0, _character.Defs.HoldSuffix(_character.Primary) == "_pistol");
             }
             // Phase 13: 1–5 Q E T Z X fire the hotbar; Shift picks the second
             // row (Shift is also sprint — a hotkey while sprinting fires the
@@ -1343,7 +1343,7 @@ namespace SpaceAdventure.Game
             }
             _viewModel.ArmsVisible = CanShoot && !_selfDowned;
             string held = _character.Held;
-            bool holding = CanShoot && !_selfDowned && !string.IsNullOrEmpty(held);
+            bool holding = CanShoot && !_selfDowned && _craftRecipe == "" && !_gatherHands && !string.IsNullOrEmpty(held);
             _viewModel.Hold(holding ? _views.Defs.ItemAsset(held) : "", holding ? _views.Defs.HoldSuffix(held) : "");
             _viewModel.BodyVisible = _seat == 0 && !_selfDowned; // downed: the eye is on the ground, inside the standing body
             State body = _predictor.State;
@@ -1497,7 +1497,6 @@ namespace SpaceAdventure.Game
             if (ship && _seat == 1) _camera.GlobalBasis = hull.Basis * Frame.ModelFlip;
         }
 
-        private const double PulseRecoilV = 0.32;   // the pulse rifle's recoil_v: the arms' kick is scaled against it
 
         /// <summary>Right mouse aims, only while the world has the pointer (a free cursor's right-click belongs to the bags and the hotbar).</summary>
         private bool AimHeld(bool captured) => _rigAim || (CanShoot && Swung == null && _input.RightButtonHeld && captured);
@@ -1518,28 +1517,14 @@ namespace SpaceAdventure.Game
         {
             bool gun = _seat == 0 && _viewModel.Armed && Swung == null && !_hud.Dead && !_selfDowned;
             bool aim = gun && AimHeld(captured) && !_viewModel.Lowered;
-            if (gun && li.FirePressed && (li.ActionMask & Net.Action.Sprint) != 0) _sprintHoldUntil = Clock.Now + FireEndsSprintFor;
-            if (aim || (gun && Clock.Now < _sprintHoldUntil)) li.ActionMask &= ~Net.Action.Sprint;
-            if (aim) li.ActionMask |= Net.Action.Aim;
+            ApplyGunActions(ref li,gun,aim,ref _sprintHoldUntil);
         }
 
-        /// <summary>One local gun shot: the view's kick (on foot) and the predicted cone's bloom.</summary>
-        private void LocalShotRecoil(WeaponDef wd, bool aimed)
+        internal static void ApplyGunActions(ref LocalInput li, bool gun, bool aim, ref double sprintHoldUntil)
         {
-            double now = Clock.Now;
-            if (_seat == 0)
-            {
-                bool first = _fps.Recoil.BurstOver(now);
-                // A burst drifts one way, like a pattern; each burst rolls its own.
-                if (first) _recoilBias = (_recoilRng.Next(2) == 0 ? -1 : 1) * (0.5 + 0.5 * _recoilRng.NextDouble());
-                var (up, side) = ViewRecoil.ShotKick(wd, first, aimed, _recoilBias, _recoilRng.NextDouble() * 2 - 1);
-                // Phase 30: a worn weapon kicks harder, as the server's spread grows (ViewModel.WearScale).
-                float wear = 1f; // Phase 32: wear is in the folded table (WeaponFold) wd already is
-                _fps.Kick((float)up * wear, (float)side * wear, ViewRecoil.SettleDelay(wd.FireInterval), wd.RecoilRecover);
-            }
-            if (_character.Primary != _coneWeapon) { _cone.Reset(); _coneWeapon = _character.Primary; }
-            _cone.Shot(wd, now, ConeStance(wd, aimed));
-            _localShots++;
+            if (gun && li.FirePressed && (li.ActionMask & Net.Action.Sprint) != 0) sprintHoldUntil = Clock.Now + FireEndsSprintFor;
+            if (aim || (gun && Clock.Now < sprintHoldUntil)) li.ActionMask &= ~Net.Action.Sprint;
+            if (aim) li.ActionMask |= Net.Action.Aim;
         }
 
         /// <summary>The server's stance rule on the predicted body (a seat: 1).</summary>
@@ -1642,9 +1627,9 @@ namespace SpaceAdventure.Game
             // its interval; the server resolves who the arc touches.
             if (Swung is MeleeDef melee)
             {
-                if (li.FirePressed && _viewModel.Armed && _seat == 0 && Clock.Now >= _nextFireAt)
+                if (li.FirePressed && _viewModel.Armed && _seat == 0 && Clock.Now >= _gunplay.NextFireAt)
                 {
-                    _nextFireAt = Clock.Now + (melee.Interval > 0 ? melee.Interval : 0.6);
+                    _gunplay.NextFireAt = Clock.Now + (melee.Interval > 0 ? melee.Interval : 0.6);
                     _net.Send(Encode.Fire(_seq, (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z));
                     _viewModel.Swing(_character.Defs.SwingClip(_character.Held), melee.Interval > 0 ? melee.Interval : 0.6);
                     _sfx.Swing(melee.Hands >= 2);
@@ -1652,24 +1637,16 @@ namespace SpaceAdventure.Game
             }
             // No shot while the gun is still in its sprint or lowered pose:
             // the press ended the sprint (GunplayInput), the gun comes up, then it fires.
-            else if (li.FirePressed && _viewModel.Armed && CanShoot && _character.Magazine != 0 && Clock.Now >= _nextFireAt
-                     && (_seat != 0 || _viewModel.GunUp) && !Phase32Reloading)
+            else if (li.FirePressed && _viewModel.Armed && CanShoot)
             {
-                WeaponDef wd = _character.PrimaryWeapon; // Phase 32: folded (attachments, ammo, wear)
-                double fi = wd?.FireInterval ?? 0;
-                _nextFireAt = Clock.Now + (fi > 0 ? fi : FireIntervalSeconds);
+                WeaponDef wd = _character.PrimaryWeapon;
+                if (!_gunplay.Trigger(wd, _character.Magazine, _seat != 0 || _viewModel.GunUp, Phase32Reloading, _sfx)) return;
                 _net.Send(Encode.Fire(_seq, (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z));
-                if (!(wd?.NoFlash ?? false)) _fx.OnLocalFire(_viewModel.Muzzle, _viewModel.Layers); // Phase 32: a suppressor shows none
-                // The arms kick (scaled by the gun's climb against the pulse
-                // rifle's) and, on foot, the view does too (Phase 28 recoil).
-                _viewModel.Fire(wd != null && wd.RecoilV > 0 ? (float)(wd.RecoilV / PulseRecoilV) : 1f);
-                if (wd != null) LocalShotRecoil(wd, (li.ActionMask & Net.Action.Aim) != 0);
-                _sfx.OwnShot(_character.Primary, Phase32Loudness(_character.Primary, wd)); // Phase 32: folded sound_radius over the bare gun's
-            }
-            else if (li.FirePressed && _viewModel.Armed && CanShoot && _character.Magazine == 0 && Clock.Now >= _nextFireAt)
-            {
-                _nextFireAt = Clock.Now + 0.3;   // an empty gun clicks, it does not rattle
-                _sfx.DryFire();
+                bool aimed = (li.ActionMask & Net.Action.Aim) != 0;
+                _gunplay.Fire(_character.Primary,wd,aimed,wd == null ? 1 : ConeStance(wd,aimed),
+                    _seat == 0 ? _fps : null, _viewModel,_fx);
+                if (wd != null) _localShots++;
+                _sfx.OwnShot(_character.Primary, Phase32Loudness(_character.Primary, wd));
             }
         }
 
@@ -2049,6 +2026,7 @@ namespace SpaceAdventure.Game
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
                     if (r.Opcode == Op.Use) OnUseResult(r);
+                    if (r.Ok && r.Opcode == Op.Inventory) ReadBenchOrder(r.Body);
                     if (r.Opcode == Op.Craft) OnCraftResult(r);
                     if (r.Opcode == Op.Revive || r.Opcode == Op.Execute || r.Opcode == Op.GiveUp) OnReviveResult(r); // Phase 31
                     if (r.Opcode == Op.Chat && !r.Ok)
@@ -2231,10 +2209,9 @@ namespace SpaceAdventure.Game
             WeaponDef cw = Swung == null && _viewModel.Armed && CanShoot ? _character.HeldWeapon : null; // Phase 32: folded
             if (cw != null)
             {
-                if (_character.Primary != _coneWeapon) { _cone.Reset(); _coneWeapon = _character.Primary; }
-                double coneDeg = _cone.Next(cw, Clock.Now, ConeStance(cw, _seat == 0 && _viewModel.Aiming));
-                _hudView.SetCrosshair((float)ConeOfFire.GapPixels(coneDeg, _camera.Fov, _hudView.RootHeight),
-                    1f - _viewModel.AdsWeight, (float)Clock.Dt);
+                var sight = _gunplay.Sight(_character.Primary,cw,ConeStance(cw,_seat == 0 && _viewModel.Aiming),
+                    _viewModel,_camera.Fov,_hudView.RootHeight);
+                _hudView.SetCrosshair(sight.gap,sight.opacity,(float)Clock.Dt);
             }
             else _hudView.SetCrosshair(0f, 1f, (float)Clock.Dt);
             _hotbarView.Refresh(Clock.Now);
@@ -2304,6 +2281,10 @@ namespace SpaceAdventure.Game
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
             string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt;
+            if (string.IsNullOrEmpty(_interact.Notice) && _views.Order != null &&
+                _views.TryGet(_interact.Target,out var targetBench) && targetBench.Bench != null)
+                prompt = _views.Order.Ready ? $"{Binds.Name(Binds.Of("interact"))}  ·  Collect {BenchItem()}" :
+                    $"Fabricating {BenchItem()}  ·  Check the table";
             if (_wreckProgress.Length > 0) prompt += "   |   " + _wreckProgress;
             _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : prompt);
 
@@ -2620,6 +2601,7 @@ namespace SpaceAdventure.Game
             _settings.Apply(GetTree().Root);
             _settings.ApplyVolume();
             _fps.Sensitivity = FpsController.BaseSensitivity * _settings.MouseSensitivity;
+            if (privateStation != null) privateStation.MouseSensitivity = _settings.MouseSensitivity;
         }
 
         /// <summary>GDD "Interaction" `ui_close_dist`: how far from its NPC an open counter survives.</summary>
@@ -2690,21 +2672,29 @@ namespace SpaceAdventure.Game
             if (!r.Ok) { _interact.Notice = UI.SalvageFeedback.Recovery(UI.Refusals.CodeOf(r.Body), Reason(r.Body)); _noticeUntil = Clock.Now + 2; return; }
             double dur = 0;
             bool hand = false;
+            uint node = _interact.Target;
             try
             {
                 var o = Newtonsoft.Json.Linq.JObject.Parse(r.Body);
                 dur = (double?)o["duration"] ?? 0;
                 hand = (bool?)o["hand"] ?? false;
+                node = (uint?)o["node"] ?? node;
             }
             catch (Newtonsoft.Json.JsonException) { }
             if (dur <= 0) return;
             _channelStart = Clock.Now;
             _channelEnd = Clock.Now + dur;
-            var nd = _views.TryGet(_interact.Target, out var tv) ? _character.Defs.Node(tv.Label) : null;
-            if (hand) _viewModel.StartGather((float)dur, false);
-            else if (_character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill")
-                _viewModel.StartGather((float)dur, true);
-            _channelLabel = nd?.Skill == "salvaging" ? "cutting" : "drilling";
+            var nd = _views.TryGet(node, out var tv) ? _character.Defs.Node(tv.Label) : null;
+            if (nd?.Skill == "salvaging" && tv.Root != null)
+                _workFx = WorkEffect.Start(tv.Root, new Vector3(0,.85f,0), (float)dur, hand ? _viewModel : null);
+            bool drill = !hand && _character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill";
+            _gatherHands = hand || drill || nd?.Skill == "salvaging";
+            if (_gatherHands)
+            {
+                _viewModel.Hold("");
+                _viewModel.StartGather((float)dur, drill, pry: hand && nd?.Skill == "salvaging");
+            }
+            _channelLabel = nd?.Skill == "salvaging" ? (hand ? "prying" : "cutting") : "drilling";
         }
 
         // Phase 23: hold F on my own structure to pick it up. _holdTarget is
@@ -2898,6 +2888,17 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 22: opens the station panel on a bench or forge NPC and refreshes what it counts against.</summary>
         private void OpenStation(uint npc, string station)
         {
+            if (station == "bench" && _views.Order != null)
+            {
+                if (_views.Order.Ready)
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Craft,$"{{\"npc\":{npc},\"collect\":true}}"));
+                else
+                {
+                    _interact.Notice = "Fabricating   /   Return when the tray turns green";
+                    _noticeUntil = Clock.Now + 2;
+                }
+                return;
+            }
             _benchView.Bench = npc;
             _benchView.Station = station;
             _benchView.Status = "";
@@ -2916,6 +2917,14 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 22: the craft reply — a duration starts the bar on unit 1, a refusal explains itself.</summary>
         private void OnCraftResult(CmdResult r)
         {
+            if (r.Ok && ReadBenchOrder(r.Body))
+            {
+                if (_benchView.Open) _benchView.Show(false);
+                _interact.Notice = _views.Order == null ? "Collected from tray" : "Order started   /   Collect at any basic bench";
+                _noticeUntil = Clock.Now + 2;
+                _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
+                return;
+            }
             if (!r.Ok)
             {
                 string why = Reason(r.Body);
@@ -2951,10 +2960,37 @@ namespace SpaceAdventure.Game
             if (_benchView.Open) _benchView.Rebuild();
         }
 
+        private string BenchItem() => _character.Defs.Recipes?.Find(r => r.Id == _views.Order?.Recipe)?.Name ?? "order";
+
+        private bool ReadBenchOrder(string body)
+        {
+            var data = Newtonsoft.Json.Linq.JObject.Parse(body);
+            if (!data.TryGetValue("bench",out var token)) return false;
+            var next = token.ToObject<BenchOrder>();
+            var current = _views.Order;
+            if (current == null || next == null || current.Recipe != next.Recipe ||
+                current.Units != next.Units || System.Math.Abs(current.Left - next.Left) > .25)
+                _views.ShowOrder(next);
+            return true;
+        }
+
+        private WorkEffect _workFx;
+        private bool _gatherHands;
+        private void ClearWork()
+        {
+            if (GodotObject.IsInstanceValid(_workFx)) _workFx.QueueFree();
+            _workFx = null;
+            _gatherHands = false;
+            _viewModel.StopGather();
+        }
+
         private void StartCraftUnit()
         {
             _channelStart = Clock.Now;
             _channelEnd = Clock.Now + _craftUnit;
+            ClearWork();
+            _viewModel.Hold("");
+            _viewModel.StartAssembly((float)_craftUnit);
             _channelLabel = UI.CraftRules.BarText(_craftItem, _craftDone + 1, _craftQty);
         }
 
@@ -2983,6 +3019,7 @@ namespace SpaceAdventure.Game
 
         private void EndCraft()
         {
+            ClearWork();
             _craftRecipe = "";
             _craftQty = _craftDone = 0;
             _channelStart = _channelEnd = -1;
@@ -3006,7 +3043,7 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 12: gather_end — clear the bar, say why, refresh the bag on a yield.</summary>
         private void OnGatherEnd(string json)
         {
-            _viewModel.StopGather();
+            ClearWork();
             _channelStart = _channelEnd = -1;
             string reason = "", item = "";
             int qty = 0;
@@ -3094,6 +3131,12 @@ namespace SpaceAdventure.Game
             _net.Send(Character.RefreshCmd(NextCmdSeq()));
         }
 
+        private void ToggleGameMenu()
+        {
+            if (ModalOpen || _map.Open) CloseAllPanels();
+            else _gameMenu.Show(true);
+        }
+
         private void CloseAllPanels()
         {
             CloseLocker();
@@ -3133,6 +3176,8 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void LeaveWorld()
         {
+            CloseStation();
+            _views?.ShowOrder(null);
             _map?.ResetGuide();
             _landingWork?.Dispose();
             _landingWork = null;

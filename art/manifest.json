@@ -2,6 +2,236 @@
   "version": 1,
   "assets": [
     {
+      "id": "prop.prybar",
+      "file": "props/prybar.glb",
+      "tris": 432,
+      "license": "CC0",
+      "source": "tools/gen_prybar.py",
+      "description": "Forged salvage crowbar with two grip sockets, claw and chisel.",
+      "source_url": "tools/gen_prybar.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.core",
+      "file": "props/component_core.glb",
+      "tris": 384,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Power Core for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.receiver",
+      "file": "props/component_receiver.glb",
+      "tris": 240,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Receiver for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.barrel",
+      "file": "props/component_barrel.glb",
+      "tris": 480,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Barrel for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.stock",
+      "file": "props/component_stock.glb",
+      "tris": 156,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Stock for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.grip",
+      "file": "props/component_grip.glb",
+      "tris": 156,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Grip Frame for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.emitter",
+      "file": "props/component_emitter.glb",
+      "tris": 456,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Emitter for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.magazine",
+      "file": "props/component_magazine.glb",
+      "tris": 96,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Magazine Body for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.edge",
+      "file": "props/component_edge.glb",
+      "tris": 60,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Honed Edge for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.plating",
+      "file": "props/component_plating.glb",
+      "tris": 252,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Armor Plating for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.padding",
+      "file": "props/component_padding.glb",
+      "tris": 132,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Padding for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.harness",
+      "file": "props/component_harness.glb",
+      "tris": 156,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Harness for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.visor",
+      "file": "props/component_visor.glb",
+      "tris": 192,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Visor for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.drillhead",
+      "file": "props/component_drillhead.glb",
+      "tris": 432,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Drill Head for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.motor",
+      "file": "props/component_motor.glb",
+      "tris": 408,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Motor for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.chassis",
+      "file": "props/component_chassis.glb",
+      "tris": 264,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Chassis for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.hull",
+      "file": "props/component_hull.glb",
+      "tris": 108,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Hull Section for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.engine",
+      "file": "props/component_engine.glb",
+      "tris": 456,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Engine for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.avionics",
+      "file": "props/component_avionics.glb",
+      "tris": 300,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Avionics for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.wheels",
+      "file": "props/component_wheels.glb",
+      "tris": 384,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Wheel Set for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.frame",
+      "file": "props/component_frame.glb",
+      "tris": 72,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Frame for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.panel",
+      "file": "props/component_panel.glb",
+      "tris": 432,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Panel for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
+      "id": "prop.component.machinecore",
+      "file": "props/component_machinecore.glb",
+      "tris": 492,
+      "license": "CC0",
+      "source": "tools/gen_components.py",
+      "description": "Machine Core for the fabrication tray.",
+      "source_url": "tools/gen_components.py",
+      "author": "Space Adventure"
+    },
+    {
       "id": "char.player",
       "file": "chars/player.glb",
       "tris": 14720,
@@ -303,10 +533,10 @@
     {
       "id": "weapon.sidearm",
       "file": "weapons/sidearm.glb",
-      "tris": 132,
+      "tris": 400,
       "license": "CC0",
       "source": "tools/gen_weapon.py",
-      "description": "Pocket Pulser (tools/gen_weapon.py): blocky pistol; weapon class `pistol` -- `fore` is where the support palm cups the firing fist.",
+      "description": "Pocket Pulser (tools/gen_weapon.py): bevelled pocket pistol with a reciprocating slide and removable cell; weapon class `pistol` -- `fore` is where the support palm cups the firing fist.",
       "source_url": "tools/gen_weapon.py",
       "author": "Space Adventure"
     },

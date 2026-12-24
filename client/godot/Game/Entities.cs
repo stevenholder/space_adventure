@@ -34,6 +34,7 @@ namespace SpaceAdventure.Game
         /// <summary>Loop polish 2: an owned rover's or ship's owner name (spawn `def\0name`); "" = public.</summary>
         public string Owner = "";
         public Node3D Root;
+        internal BasicBench Bench;
         public ushort Health;
         public bool Dead;
         public string EquippedItem = "";
@@ -152,6 +153,15 @@ namespace SpaceAdventure.Game
         }
 
         public IEnumerable<EntityView> All => _views.Values;
+
+        internal BenchOrder Order { get; private set; }
+        internal void ShowOrder(BenchOrder order)
+        {
+            if (Order == order) return;
+            Order = order;
+            foreach (var view in All)
+                view.Bench?.Present(order,Defs,_assets);
+        }
 
         /// <summary>How many entities are currently drawn, for framestats.</summary>
         public int Count => _views.Count;
@@ -1105,6 +1115,13 @@ namespace SpaceAdventure.Game
                 _pendingWorn.Remove(id);
             }
 
+            if ((type == EntityType.Npc && label == "npc.workbench") ||
+                (type == EntityType.Structure && def == "structure.bench"))
+            {
+                view.Bench = new BasicBench { Position = new(0,.907f,0), Freestanding = true };
+                root.AddChild(view.Bench);
+                view.Bench.Present(Order,Defs,_assets);
+            }
             string asset = ModelFor(id,type,label,def);
             _assets.Attach(asset, root, model =>
             {

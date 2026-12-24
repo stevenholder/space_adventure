@@ -520,7 +520,7 @@ The pulse rifle is ours (`tools/gen_weapon.py`, pure glb.py boxes, 156 tris):
 the barrel tip, a notched rear sight so aiming sees through it.
 The same file builds the rest of the armoury: `weapon.smg` (168 tris),
 `weapon.dmr` (348, a HOLLOW scope tube with a reticle so aiming looks
-through it) and `weapon.sidearm` (120). The long guns share the rifle's
+through it) and `weapon.sidearm` (400, moving slide and magazine). The long guns share the rifle's
 `grip`→`fore` geometry, so one set of hold clips fits all of them. The
 pistol's `fore` is where the support palm cups the fist (under the grip).
 That is too short to steer the barrel, so the client rides the barrel

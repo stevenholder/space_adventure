@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"math"
+	"math/rand"
 	"slices"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 const trainingIdle = 15 * time.Minute
@@ -21,25 +23,34 @@ const pulserRecipe = "recipe.weapon.sidearm"
 // inventory autosave, chat channel or server tick registration exists.
 type trainingRoom struct {
 	state                           store.Training
+	bloom                           sim.Bloom
+	rng                             *rand.Rand
+	movingUntil                     time.Time
 	rev                             int64
 	replay                          bool
 	name                            string
 	active, lastMove, due, nextShot time.Time
-	x, z, credit                    float64
+	x, y, z, credit                 float64
 	aim                             [3]float64
 	poseDirty                       bool
 	lastSave                        time.Time
 	busy                            string
+	module                          int
+	duration                        float64
+	from                            [3]float64
 	loaded, reserve                 int
 }
 
 type stationRequest struct {
-	Action string
-	X, Z   float64
-	Aim    [3]float64
+	Action  string
+	Aiming  bool
+	Module  int
+	Recipe  string
+	X, Y, Z float64
+	Aim     [3]float64
 }
 
-// Send only the station recipe and its item definitions. A public defs
+// Send only the training recipes and their item definitions. A public defs
 // frame would make the game request a public inventory before deployment.
 type stationWorkshop struct {
 	Items   map[string]defs.Item `json:"items"`
@@ -47,6 +58,8 @@ type stationWorkshop struct {
 }
 
 type stationView struct {
+	Module   int
+	Order    *benchProgress   `json:",omitempty"`
 	Workshop *stationWorkshop `json:",omitempty"`
 	store.Training
 	Replay, Reset   bool
@@ -54,6 +67,7 @@ type stationView struct {
 	Loaded, Reserve int
 	StarterCells    int
 	Busy, Notice    string
+	Duration        float64
 }
 
 func (s *Server) routeTraining(parent context.Context, c *client, p *store.Player) bool {
@@ -89,8 +103,9 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 		state = &store.Training{Step: "salvage"}
 	}
 	now := s.stationNow()
-	r := &trainingRoom{rev: rev, name: p.Name, replay: c.replay, active: now, lastMove: now, credit: 1}
-	if state.Step == "crafting" {
+	r := &trainingRoom{rng: rand.New(rand.NewSource(now.UnixNano())), rev: rev, name: p.Name, replay: c.replay, active: now, lastMove: now, credit: 1}
+	// Old channel saves had escrow but no deadline. Refund those only.
+	if state.Step == "crafting" && state.Order == nil {
 		if len(state.Held) == 0 || len(state.Bag) != 0 {
 			c.fail()
 			return true
@@ -99,8 +114,18 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 	}
 	switch state.Step {
 	case "salvage":
+		// Older checkpoints always collected the motor, then the relay.
+		if state.Salvaged == 0 && len(state.Bag) > 0 {
+			state.Salvaged = (1 << min(len(state.Bag), 2)) - 1
+		}
+		// The regulator used to give both the grip and magazine.
+		for _, part := range state.Bag {
+			if part.Item == "comp.magazine" {
+				state.Salvaged |= 1 << shelfModule
+			}
+		}
 		r.x, r.z = 8, 18
-	case "bench", "equip":
+	case "bench", "crafting", "equip":
 		r.x, r.z = 20, 6
 	case "range":
 		r.x, r.z = 32, .5
@@ -167,9 +192,22 @@ func (r *trainingRoom) save(c *client, next store.Training) bool {
 	return true
 }
 
+// Training fixtures can press a single scrap blank into each component.
+// Clone the recipe values, keeping Haven's materials and costs unchanged.
+func trainingRecipes(reg *defs.Registry) []defs.Recipe {
+	recipes := []defs.Recipe{reg.Recipes[pulserRecipe]}
+	for _, id := range []string{"recipe.comp.receiver", "recipe.comp.barrel", "recipe.comp.grip"} {
+		part := reg.Recipes[id]
+		part.ID = "training." + id
+		part.Inputs = []defs.ItemQty{{Item: "mat.scrap", Qty: 1}}
+		recipes = append(recipes, part)
+	}
+	return recipes
+}
+
 func (r *trainingRoom) reply(c *client, reset bool, text string) {
-	v := stationView{Training: r.state, Reset: reset, Replay: r.replay, X: r.x, Z: r.z,
-		Loaded: r.loaded, Reserve: r.reserve, Busy: r.busy, Notice: text}
+	v := stationView{Training: r.state, Order: progressOf(r.state.Order, c.srv.stationNow()), Reset: reset, Replay: r.replay, X: r.x, Z: r.z,
+		Loaded: r.loaded, Reserve: r.reserve, Busy: r.busy, Module: r.module, Notice: text, Duration: r.duration}
 	if reset {
 		reg := c.srv.reg
 		recipe := reg.Recipes[pulserRecipe]
@@ -177,7 +215,8 @@ func (r *trainingRoom) reply(c *client, reset bool, text string) {
 		for _, part := range recipe.Inputs {
 			items[part.Item] = reg.Items[part.Item]
 		}
-		v.Workshop = &stationWorkshop{Items: items, Recipes: []defs.Recipe{recipe}}
+		items["mat.scrap"] = reg.Items["mat.scrap"]
+		v.Workshop = &stationWorkshop{Items: items, Recipes: trainingRecipes(reg)}
 	}
 	if !r.replay && (r.state.Step == "qualified" || r.state.Step == "skipped") {
 		v.StarterCells = starterCells
@@ -187,7 +226,13 @@ func (r *trainingRoom) reply(c *client, reset bool, text string) {
 }
 
 func (r *trainingRoom) near(x, z, d float64) bool { return math.Hypot(r.x-x, r.z-z) <= d }
-func (r *trainingRoom) atLine() bool              { return r.z < 2.4 && r.x > 26.5 && r.x < 37.5 }
+
+// Motor, satellite, regulator and the loose magazine on the returns rack.
+const shelfModule = 3
+
+var salvagePoints = [...]struct{ x, z float64 }{{8, 4.75}, {2.34, 1.5}, {11.28, 1.5}, {12.66, 1.5}}
+
+func (r *trainingRoom) atLine() bool { return r.z < 2.4 && r.x > 26.5 && r.x < 37.5 }
 
 // Budget actual displacement in deck metres. Check the segment at each
 // bulkhead, including diagonal arrivals at the edge of a pressure door.
@@ -203,7 +248,8 @@ func onDeck(x, z float64) bool {
 }
 
 func (r *trainingRoom) move(x, z float64, now time.Time) bool {
-	r.credit = math.Min(2.5, r.credit+now.Sub(r.lastMove).Seconds()*3.65)
+	elapsed := now.Sub(r.lastMove).Seconds()
+	r.credit = math.Min(2.5, r.credit+elapsed*(sim.SprintSpeed+0.15))
 	r.lastMove = now
 	d := math.Hypot(x-r.x, z-r.z)
 	if d > r.credit || !onDeck(x, z) {
@@ -218,6 +264,9 @@ func (r *trainingRoom) move(x, z float64, now time.Time) bool {
 		}
 	} else if (r.x < 20) != (x < 20) && (r.state.Step != "skipped" || crosses(r.x, x, r.z, z, 20, 18)) {
 		return false
+	}
+	if d > math.Max(.001, elapsed*sim.MovingSpeed) {
+		r.movingUntil = now.Add(150 * time.Millisecond)
 	}
 	r.x, r.z = x, z
 	r.credit -= d
@@ -253,13 +302,34 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 	}
 	n := r.state
 	p := store.Player{Name: r.name, Inventory: slices.Clone(n.Bag), Equipped: map[string]store.Stack{}}
+	recoverPart := func(i int) bool {
+		item := "mat.scrap"
+		if i == shelfModule {
+			item = "comp.magazine"
+		}
+		if sim.AddItem(&p, item, 1, reg) != nil {
+			return false
+		}
+		n.Bag = p.Inventory
+		n.Salvaged |= 1 << i
+		if n.Salvaged == (1<<len(salvagePoints))-1 {
+			n.Step = "bench"
+		}
+		return true
+	}
 	deny := func() bool { r.reply(c, false, "Unavailable here"); return true }
 	if q.Action == "move" {
 		wasAtLine := r.atLine()
-		if !r.move(q.X, q.Z, now) {
+		// Jump height is transient. Rejoin on the deck, never in midair.
+		// Permit landing on low props but keep the capsule below the roof.
+		elapsed := now.Sub(r.lastMove).Seconds()
+		if q.Y < -.01 || q.Y > 3.2 || q.Y-r.y > sim.JumpSpeed*elapsed+.25 ||
+			!r.move(q.X, q.Z, now) {
+			r.y = 0
 			r.reply(c, true, "")
 			return true
 		}
+		r.y = math.Max(0, q.Y)
 		dx, dy, dz := q.Aim[0], q.Aim[1], q.Aim[2]
 		if math.Abs(dx*dx+dy*dy+dz*dz-1) < .01 {
 			r.aim = q.Aim
@@ -274,34 +344,22 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 		}
 	}
 	switch q.Action {
-	case "gather", "craft", "equip", "refill", "reload", "fire", "recover", "skip":
+	case "gather", "craft", "collect", "equip", "refill", "reload", "fire", "recover", "skip":
 		r.active = now
 	}
 	if r.busy != "" {
-		cancel := q.Action == "recover" || r.busy == "gather" && !r.near(8, 3.8, 3.5) ||
-			r.busy == "craft" && !r.near(20, 3.8, 3.5) || r.busy == "reload" && !r.atLine()
+		working := r.busy == "gather"
+		moved := working && channelBroken(r.from, [3]float64{r.x, r.y, r.z}, false) != ""
+		cancel := q.Action == "recover" || moved || r.busy == "reload" && !r.atLine()
 		if !cancel && now.Before(r.due) {
 			return true
 		}
-		if cancel {
-			if n.Step == "crafting" {
-				n.Bag, n.Held, n.Step = n.Held, nil, "bench"
-			}
-		} else {
+		if !cancel {
 			switch r.busy {
 			case "gather":
-				for _, in := range recipe.Inputs {
-					if sim.AddItem(&p, in.Item, in.Qty, reg) != nil {
-						return false
-					}
-				}
-				n.Bag, n.Step = p.Inventory, "bench"
-			case "craft":
-				quality := sim.GradedQuality(1, sim.MeanGrade(reg, n.Held))
-				if _, err := sim.LandUnitGraded(&p, recipe, 0, reg, r.name, quality, sim.OutputGrade(reg, n.Held)); err != nil {
+				if !recoverPart(r.module - 1) {
 					return false
 				}
-				n.Bag, n.Held, n.Step = p.Inventory, nil, "equip"
 			case "reload":
 				moved := min(w.Magazine-r.loaded, r.reserve)
 				if moved > 0 {
@@ -311,7 +369,7 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 				}
 			}
 		}
-		r.busy = ""
+		r.busy, r.duration, r.module = "", 0, 0
 		if !r.save(c, n) {
 			return false
 		}
@@ -319,28 +377,74 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 		return true
 	}
 	start := func(action string, seconds float64) {
-		r.busy = action
+		r.busy, r.duration = action, seconds
+		r.from = [3]float64{r.x, r.y, r.z}
 		r.due = now.Add(time.Duration(seconds * float64(time.Second)))
 	}
 	dirty := false
 	switch q.Action {
 	case "poll", "move":
 	case "gather":
-		if n.Step != "salvage" || !r.near(8, 3.8, 3.5) {
+		// One-based module IDs. Older clients omit the selection.
+		i := q.Module - 1
+		if q.Module == 0 {
+			best := math.Inf(1)
+			for j, pt := range salvagePoints {
+				if d := math.Hypot(r.x-pt.x, r.z-pt.z); n.Salvaged&(1<<j) == 0 && d < best {
+					i, best = j, d
+				}
+			}
+		}
+		if n.Step != "salvage" || i < 0 || i >= len(salvagePoints) || n.Salvaged&(1<<i) != 0 || !r.near(salvagePoints[i].x, salvagePoints[i].z, 1.95) {
 			return deny()
 		}
-		start("gather", 2)
+		if i == shelfModule {
+			// The loose magazine is already detached.
+			if !recoverPart(i) {
+				return false
+			}
+			dirty = true
+			break
+		}
+		// Pre-cut training panels take one third the work of a full wreck.
+		r.module = i + 1
+		panel := reg.Nodes["node.wreck"]
+		panel.Channel /= 3
+		start("gather", gatherDuration(reg, &p, panel, handGatherMult))
 	case "craft":
+		if q.Recipe != "" && q.Recipe != pulserRecipe {
+			for _, part := range trainingRecipes(reg)[1:] {
+				if part.ID == q.Recipe {
+					recipe = part
+					break
+				}
+			}
+			if recipe.ID != q.Recipe || sim.CountItem(&p, recipe.Output.Item) > 0 {
+				return deny()
+			}
+		}
 		if n.Step != "bench" || !r.near(20, 3.8, 3.5) || sim.CraftCheck(&p, recipe, 1, reg) != nil {
 			return deny()
 		}
-		held, err := sim.TakeUnitPick(&p, recipe, sim.PickLow)
-		if err != nil {
+		if err := startBench(reg, &p, recipe, 1, sim.PickLow, now, nil); err != nil {
 			return deny()
 		}
-		n.Held, n.Bag, n.Step = held, p.Inventory, "crafting"
+		n.Order, n.Bag, n.Step = p.BenchOrder, p.Inventory, "crafting"
 		dirty = true
-		start("craft", craftDuration(reg, &p, recipe))
+	case "collect":
+		if n.Step != "crafting" || n.Order == nil || now.UnixMilli() < n.Order.ReadyMS || !r.near(20, 3.8, 3.5) {
+			return deny()
+		}
+		p.BenchOrder = n.Order
+		if err := takeTray(reg, &p); err != nil {
+			return deny()
+		}
+		n.Step = "bench"
+		if n.Order.Recipe == pulserRecipe {
+			n.Step = "equip"
+		}
+		n.Order, n.Bag = nil, p.Inventory
+		dirty = true
 	case "equip":
 		if n.Step != "equip" || sim.Equip(&p, "primary", recipe.Output.Item, reg) != nil {
 			return deny()
@@ -366,10 +470,18 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 		// Intersect the validated sight ray with the three stationary target faces.
 		dx, dy, dz := q.Aim[0], q.Aim[1], q.Aim[2]
 		if dz < -.01 && math.Abs(dx*dx+dy*dy+dz*dz-1) < .01 {
+			stance := sim.Stance{Aiming: q.Aiming, Moving: now.Before(r.movingUntil), Airborne: r.y > .01}
+			tick := uint32(now.UnixMilli() * sim.TickHz / 1000)
+			cone := r.bloom.Shot(w, tick, stance.Mult(w))
+			dir := sim.ShotDirection(q.Aim, cone*math.Pi/180, r.rng)
+			dx, dy, dz = dir[0], dir[1], dir[2]
+			if dz >= -.01 {
+				break
+			}
 			distance := (-14.68 - r.z) / dz
 			for i := 0; i < 3; i++ {
 				if distance <= w.MaxRange && math.Abs(r.x+distance*dx-(28.25+3.75*float64(i))) <= 1.05 &&
-					math.Abs(1.65+distance*dy-2) <= 1.15 {
+					math.Abs(r.y+terrain.EyeHeightMeters+distance*dy-2) <= 1.15 {
 					n.Hits |= 1 << i
 					dirty = n.Hits != r.state.Hits
 				}
@@ -382,9 +494,15 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 	case "recover":
 		r.loaded, r.reserve = 0, 0
 		if n.Step == "bench" {
-			p.Inventory = nil
-			for _, in := range recipe.Inputs {
-				if sim.AddItem(&p, in.Item, in.Qty, reg) != nil {
+			// Repair missing raw materials without bypassing component fabrication.
+			need := 3
+			for _, part := range trainingRecipes(reg)[1:] {
+				if sim.CountItem(&p, part.Output.Item) > 0 {
+					need--
+				}
+			}
+			for item, qty := range map[string]int{"mat.scrap": need, "comp.magazine": 1} {
+				if missing := qty - sim.CountItem(&p, item); missing > 0 && sim.AddItem(&p, item, missing, reg) != nil {
 					return false
 				}
 			}

@@ -145,10 +145,7 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 	}
 	origin := Vec(eyePos).Add(Vec(eyeUp).Scale(eh))
 
-	dir := terrain.Normalize(s.Dir)
-	if s.ConeHalfAngle > 0 {
-		dir = deviate(dir, s.ConeHalfAngle, rng)
-	}
+	dir := ShotDirection(s.Dir, s.ConeHalfAngle, rng)
 	ray := Ray{Origin: [3]float64(origin), Dir: [3]float64(dir)}
 
 	bestT := math.Inf(1)
@@ -285,6 +282,15 @@ func falloffAt(dist float64, wp defs.Weapon) float64 {
 	}
 	frac := (dist - wp.FalloffStart) / span
 	return 1.0 + frac*(wp.FalloffMin-1.0)
+}
+
+// ShotDirection samples the same firing cone for public shots and practice targets.
+func ShotDirection(aim [3]float64, halfAngle float64, rng *rand.Rand) Vec {
+	dir := terrain.Normalize(aim)
+	if halfAngle > 0 {
+		return deviate(dir, halfAngle, rng)
+	}
+	return dir
 }
 
 // deviate rotates the unit vector d by a random angle drawn uniformly from

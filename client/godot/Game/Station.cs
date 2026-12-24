@@ -10,10 +10,14 @@ public partial class Station : Node3D
     public bool Check, StartInSalvage, StartInFabrication, StartInRange, StartInShuttle, StartAtGate;
     public string Capture;
     private readonly CharacterBody3D walker = new();
-    private readonly Camera3D eye = new() { Fov = 72, Near = .04f };
+    private readonly Camera3D eye = new() { Fov = ViewModel.BaseFov, Near = .05f };
     private readonly StaticBody3D shell = new();
     private readonly List<Box> panels = new(), lamps = new();
-    private const float Speed = 3.5f;
+    private const float Speed = (float)Sim.Rules.WalkSpeed;
+    public float MouseSensitivity = 1;
+    private readonly InputState deckInput = new();
+    private FpsController controller;
+    private float walkVelocity;
     private static readonly Color Cream = new("ede4cd"), Navy = new("234256"),
         Black = new("172632"), Steel = new("657782"), Orange = new("fb792b"),
         Yellow = new("ffae30"), Light = new("fff1cb"), Teal = new("73f4ee");
@@ -51,12 +55,13 @@ public partial class Station : Node3D
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
             AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material });
         }
-        walker.MotionMode = CharacterBody3D.MotionModeEnum.Floating;
+        walker.MotionMode = CharacterBody3D.MotionModeEnum.Grounded;
+        Block(22,-.102f,10,46,.2f,32);
         AddChild(walker);
         walker.AddChild(new CollisionShape3D {
-            Position = new(0,.92f,0), Shape = new CapsuleShape3D { Radius = .36f, Height = 1.8f } });
+            Position = new(0,(float)Sim.Collide.BodySphereH,0), Shape = new CapsuleShape3D { Radius = (float)Sim.Collide.BodyRadius, Height = 1.8f } });
         walker.AddChild(eye);
-        eye.Position = new(0,1.65f,0);
+        eye.Position = new(0,FpsController.EyeHeight,0);
         prompt = new Label { HorizontalAlignment = HorizontalAlignment.Center };
         prompt.AddThemeFontSizeOverride("font_size", 28);
         prompt.AddThemeConstantOverride("outline_size", 8);
@@ -102,6 +107,7 @@ public partial class Station : Node3D
         confirm = false;
         bypass = false;
         SetGateTravel(0);
+        ResetController();
         if (LogWalk && Link == null) ResetWalkLog();
     }
 
@@ -109,7 +115,8 @@ public partial class Station : Node3D
 
     public override void _Input(InputEvent e)
     {
-        if (Check || Capture != null) return;
+        if (Check || Capture != null || MenuOpen?.Invoke() == true) return;
+        if (Link != null && e is InputEventKey esc && (esc.Keycode == Key.Escape || esc.PhysicalKeycode == Key.Escape)) return;
         if (workshop != null)
         {
             if (e is InputEventKey { Pressed: true, Echo: false } key)
@@ -117,7 +124,7 @@ public partial class Station : Node3D
                 var code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
                 if (locker != null && code == UI.Binds.Of("sheet")) locker.Show(!locker.Inspecting);
                 else if (locker?.Inspecting == true && (code == Key.Escape || code == UI.Binds.Of("bags"))) locker.Show(false);
-                else if (code == Key.Escape || code == UI.Binds.Of("bags")) CloseWorkshop();
+                else if (code == Key.Escape || code == UI.Binds.Of("bags") || (locker == null && code == UI.Binds.Of("interact"))) CloseWorkshop();
             }
             return;
         }
@@ -131,18 +138,9 @@ public partial class Station : Node3D
             if (Link == null && k.Keycode == Key.R) ResetWalk();
         }
         if (cue == SceneCue.Approach) return;
-        if (Link != null && step == "range" && Input.MouseMode == Input.MouseModeEnum.Captured &&
-            e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
-        {
-            if (loaded == 0 && busy == "" && AtLine) Sound?.DryFire();
-            SendStation("fire");
-        }
+        deckInput.Feed(e);
         if (e is InputEventMouseButton { Pressed: true }) Input.MouseMode = Input.MouseModeEnum.Captured;
-        if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured)
-        {
-            walker.RotateY(-m.Relative.X * .002f);
-            eye.Rotation = new(Mathf.Clamp(eye.Rotation.X - m.Relative.Y * .002f, -1.45f, 1.45f),0,0);
-        }
+
     }
 
     private void Walk(Vector3 motion)
@@ -165,26 +163,38 @@ public partial class Station : Node3D
         if (Link != null && Link.State != SpaceAdventure.Net.LinkState.Joined) ShowCue(SceneCue.None);
         else AdvanceCue(delta);
         if (!AtGate) confirm = false;
-        bool free = !SessionCheck && Input.MouseMode != Input.MouseModeEnum.Captured;
+        if (gateTravel == 0) UpdateGatePads();
+        bool free = !SessionCheck && (Input.MouseMode != Input.MouseModeEnum.Captured || MenuOpen?.Invoke() == true);
+        bool live = !boarding && cue != SceneCue.Approach && (Link == null || Link.State == SpaceAdventure.Net.LinkState.Joined);
+        if (!SessionCheck && live) ControlDeck(delta, free);
+        deckInput.EndFrame();
         if (Link != null)
         {
             TickOnline(delta);
             UpdateGuidance(free);
         }
         else prompt.Text = free ? "Click to resume    /    R  Reset walk" :
-            AtGate && !bypass ? (confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : "E  Skip training") :
+            AtGate && !bypass ? (confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : $"{UseKey}  Skip training") :
             walker.Position.X > 39 && Mathf.Abs(walker.Position.Z-18) < 2 ? "Shuttle airlock    /    R  Restart walk" : "";
-        if (pistol != null && step == "range")
+        TickWork((float)delta);
+        if (pistol != null && step is "salvage" or "bench" or "crafting" or "equip" or "range")
         {
-            bool aiming = !free && Input.IsMouseButtonPressed(MouseButton.Right);
+            bool aiming = step == "range" && !free && (SessionCheck ? checkAim : rangeAim);
             pistol.ArmsVisible = workshop == null;
-            pistol.Tick(Vector2.Zero, 0, (float)delta, aiming, float.PositiveInfinity);
+            pistol.Tick(controller.LookDelta, walkVelocity, (float)delta, aiming, DeckClearance());
+            if (guidance != null && step == "range" && pistol.Armed)
+            {
+                var sight = rangeGun.Sight(recipe.Output.Item,RangeWeapon,RangeStance(pistol.Aiming),pistol,eye.Fov,guidance.Size.Y);
+                guidance.Aim(sight.gap,sight.opacity,(float)delta);
+            }
+            else guidance?.Aim(0,1,(float)delta);
         }
-        if (boarding || cue == SceneCue.Approach || free || (Link != null && Link.State != SpaceAdventure.Net.LinkState.Joined)) return;
-        if (SessionCheck) { CheckSession(delta); return; }
-        float Axis(Key a, Key b) => (Input.IsPhysicalKeyPressed(a) ? 1 : 0) - (Input.IsPhysicalKeyPressed(b) ? 1 : 0);
-        var dir = Link == null ? new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W))
-            : new Vector3(Axis(UI.Binds.Of("right"), UI.Binds.Of("left")), 0, Axis(UI.Binds.Of("back"), UI.Binds.Of("forward")));
-        Walk(walker.Basis * dir.Normalized() * Speed * (float)delta);
+        else if (pistol != null)
+        {
+            pistol.ArmsVisible = false;
+            guidance?.Aim(0,1,(float)delta);
+        }
+        rangeFx?.Tick();
+        if (SessionCheck && live) CheckSession(delta);
     }
 }

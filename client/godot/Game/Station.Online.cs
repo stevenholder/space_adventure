@@ -12,6 +12,7 @@ namespace SpaceAdventure.Game;
 public partial class Boot
 {
     private Station privateStation;
+    private bool StationMenuOpen => _gameMenu.Open || _controlsView.Open || _settingsView.Open;
     private SubViewportContainer stationScreen;
 
     private void StationFrame(byte[] frame)
@@ -19,6 +20,7 @@ public partial class Boot
         if (privateStation?.Descending == true) CloseStation();
         if (privateStation == null)
         {
+            CloseAllPanels();
             _ui.Root.Visible = false;
             stationScreen = new SubViewportContainer { Stretch = true };
             AddChild(stationScreen);
@@ -26,7 +28,10 @@ public partial class Boot
             var view = new SubViewport { OwnWorld3D = true, AudioListenerEnable3D = true };
             stationScreen.AddChild(view);
             privateStation = new Station {
-                Link = _net, Sound = _sfx, Volume = StepVolume,
+                Sound = _sfx, Volume = StepVolume,
+                MenuOpen = () => StationMenuOpen,
+                ToggleMenu = ToggleGameMenu,
+                Link = _net, MouseSensitivity = _settings.MouseSensitivity,
                 LogWalk = Flag("-stationLog"),
                 HideMarkers = Flag("-stationNoMarkers"),
                 WorkshopIcons = _icons, WorkshopAssets = _assets, Pilot = _character,
@@ -42,6 +47,8 @@ public partial class Boot
                 },
                 WorkshopShots = Arg("-stationWorkshopShots"),
                 WalkCheck = Flag("-stationWalkCheck"),
+                CheckControls = Flag("-stationControlsCheck") && DisplayServer.GetName() == "headless",
+                SkipCheck = Flag("-stationSkipCheck") && Flag("-stationBoardCheck") && new System.Uri(_serverUrl).IsLoopback,
                 BoardCheck = Flag("-stationBoardCheck") && new System.Uri(_serverUrl).IsLoopback,
                 SessionCheck = (Flag("-stationSessionCheck") || Flag("-stationBoardCheck")) && new System.Uri(_serverUrl).IsLoopback
             };
@@ -55,6 +62,7 @@ public partial class Boot
         if (privateStation == null) return;
         _landingWork?.Dispose();
         _landingWork = null;
+        if (StationMenuOpen) CloseAllPanels();
         stationScreen.QueueFree();
         privateStation = null;
         stationScreen = null;
@@ -65,7 +73,7 @@ public partial class Boot
 public partial class Station
 {
     public NetClient Link;
-    public bool SessionCheck, BoardCheck, WalkCheck;
+    public bool SessionCheck, BoardCheck, WalkCheck, SkipCheck;
     private bool boardConfirm, boarding;
     private int starterCells;
     private string boardNotice;
@@ -84,7 +92,7 @@ public partial class Station
         if (WorkshopShots != null && DisplayServer.GetName() != "headless")
         {
             using var image = GetViewport().GetTexture().GetImage();
-            image.SavePng(System.IO.Path.Combine(WorkshopShots, step + ".png"));
+            image.SavePng(System.IO.Path.Combine(WorkshopShots, (step == "bench" && SuggestedRecipe != recipe ? SuggestedRecipe.Id : step) + ".png"));
         }
         Vector2 point = control.GetGlobalRect().GetCenter();
         var root = GetTree().Root;
@@ -97,8 +105,30 @@ public partial class Station
 
     // Loopback-only two-client smoke check. Walk the real capsule and submit
     // ordinary actions. There are no test grants or special server commands.
+    private Vector3 CheckSalvageRoute()
+    {
+        int next = 0;
+        while (next < Shelf && (salvaged & (1<<next)) != 0) next++;
+        float x = ModulePoints[next].X;
+        var at = walker.Position;
+        if (Mathf.Abs(x-at.X) > .01f)
+            return at.Z < 5.99f ? new(at.X,0,6) : new(x,0,6);
+        return new(x,0,next == 0 ? 6 : 3);
+    }
+
     private void CheckSession(double delta)
     {
+        for (int lane=0; lane<targetOutlines.Length; lane++)
+        {
+            bool needed = step=="range" && (hits & (1<<lane)) == 0;
+            if (targetOutlines[lane].IsVisibleInTree() != needed)
+            {
+                Fail($"lane {lane+1} highlight disagrees with server hits {hits}");
+                return;
+            }
+        }
+        if (SkipCheck) { CheckSkipRoute(delta); return; }
+        if (CheckControls && TestControls(delta)) return;
         if (WorkshopShots != null && DisplayServer.GetName() != "headless" && step == "salvage" && reviewTime < 9)
         {
             reviewTime += delta;
@@ -162,7 +192,8 @@ public partial class Station
             return;
         }
         Vector3 target = step switch {
-            "salvage" => Route[0],
+            "salvage" => CheckSalvageRoute(),
+            "bench" when walker.Position.Z < 5.99f => new Vector3(walker.Position.X,0,6),
             "range" => walker.Position.X < 31.99f ? Route[2] : Route[3],
             _ => Route[1]
         };
@@ -176,6 +207,15 @@ public partial class Station
         nextAction -= delta;
         if (nextAction <= 0 && busy == "")
         {
+            if (step == "salvage" && !WalkCheck)
+            {
+                walker.Rotation = Vector3.Zero;
+                if (ModuleIndex == Shelf && WorkshopShots != null && DisplayServer.GetName() != "headless")
+                {
+                    using var image = GetViewport().GetTexture().GetImage();
+                    image.SavePng(System.IO.Path.Combine(WorkshopShots, "shelf.png"));
+                }
+            }
             if (WalkCheck && step == "salvage")
             {
                 GD.Print("STATION WALK: quit at motor before gathering");
@@ -206,7 +246,23 @@ public partial class Station
                 }
                 int lane = (hits & 1) == 0 ? 0 : (hits & 2) == 0 ? 1 : 2;
                 eye.LookAt(new Vector3(28.25f + lane * 3.75f, 2, -14.68f));
-                SendStation("fire");
+                if (!checkedSights)
+                {
+                    if (!checkAim) { checkAim = true; nextAction = .32; return; }
+                    if (guidance.ReticleOpacity > .01f) { Fail("aimed reticle still visible"); return; }
+                    if (WorkshopShots != null && DisplayServer.GetName() != "headless")
+                    {
+                        using var image = GetViewport().GetTexture().GetImage();
+                        image.SavePng(System.IO.Path.Combine(WorkshopShots, "aimed.png"));
+                    }
+                    checkedSights = true;
+                    checkAim = false;
+                    nextAction = .32;
+                    return;
+                }
+                if (hits == 0 && guidance.ReticleOpacity < .99f) { Fail("hip reticle not restored"); return; }
+                if (hits == 0) GD.Print("SIGHTS PASS: ADS hidden and hip reticle restored");
+                FireAtRange();
             }
             nextAction = .6;
         }
@@ -223,13 +279,14 @@ public partial class Station
         string next = state.GetProperty("Step").GetString();
         if (step != next) GD.Print($"Private station checkpoint: {next}");
         string previous = step;
-        int oldLoaded = loaded, oldReserve = reserve, oldHits = hits;
+        int oldReserve = reserve, oldHits = hits;
         string oldBusy = busy;
         step = next;
         busy = state.GetProperty("Busy").GetString();
         loaded = state.GetProperty("Loaded").GetInt32();
         reserve = state.GetProperty("Reserve").GetInt32();
         hits = state.GetProperty("Hits").GetInt32();
+        UpdateTargetOutlines();
         replay = state.GetProperty("Replay").GetBoolean();
         starterCells = state.TryGetProperty("StarterCells", out var kit) ? kit.GetInt32() : 0;
         if (boarding && state.TryGetProperty("Notice",out var message) && message.GetString() is { Length: > 0 } notice)
@@ -258,6 +315,7 @@ public partial class Station
                 if (step == "skipped") SetGateTravel(1);
             }
             lastLook = -eye.GlobalBasis.Z;
+            ResetController();
             if (SessionCheck) GD.Print($"Station start: {walker.Position} restored={resumed}");
             confirm = boardConfirm = boarding = false;
             boardNotice = null;
@@ -272,31 +330,35 @@ public partial class Station
             });
         }
         ReadWorkshop(state, previous);
-        HearState(previous, oldBusy ?? "", oldLoaded, oldReserve, oldHits, reset);
+        if (recipe != null && pistol == null && MakeArms != null)
+        {
+            pistol = MakeArms(eye, this);
+            pistol.Hold("");
+        }
+        SyncWork(state, oldBusy);
+        HearState(previous, oldBusy ?? "", oldReserve, oldHits, reset);
         if (step == "range" && recipe != null)
         {
-            if (pistol == null)
+            if (pistol != null && (previous != step || reset))
             {
-                pistol = MakeArms(eye, this);
                 string item = recipe.Output.Item;
+                rangeFx = null;
                 pistol.Hold(trainee.Defs.ItemAsset(item), trainee.Defs.HoldSuffix(item));
+                if (previous == "equip") pistol.Inspect();
             }
             if (busy == "reload" && oldBusy != busy)
                 pistol.Reload(trainee.Defs.Item(recipe.Output.Item).Weapon.ReloadTime);
-            if (oldLoaded > loaded && AtLine && !reset)
-                pistol.Fire();
         }
-        if (pistol != null) pistol.ArmsVisible = step == "range";
         bypass = step == "skipped";
         UpdateGuidance(false);
     }
 
-    private void SendStation(string action)
+    private void SendStation(string action, string recipeId = null)
     {
         if (Link.State != LinkState.Joined) return;
         Vector3 look = -eye.GlobalBasis.Z;
         byte[] body = JsonSerializer.SerializeToUtf8Bytes(new {
-            Action = action, X = walker.Position.X, Z = walker.Position.Z,
+            Action = action, Aiming = action == "fire" && rangeAim, Recipe = recipeId, Module = action == "gather" ? ModuleIndex + 1 : 0, X = walker.Position.X, Y = walker.Position.Y, Z = walker.Position.Z,
             Aim = new[] { look.X, look.Y, look.Z }
         });
         var frame = new byte[body.Length + 2];
@@ -320,6 +382,11 @@ public partial class Station
             volumeShown = 2;
             return;
         }
+        if ((key == Binds.Of("bags") || key == Binds.Of("sheet")) && recipe != null)
+        {
+            ShowWorkshop(false, key == Binds.Of("sheet"));
+            return;
+        }
         if (AtDock && !replay && starterCells > 0)
         {
             if (key == Binds.Of("interact")) { boardNotice = null; boardConfirm = true; }
@@ -333,23 +400,14 @@ public partial class Station
             }
             return;
         }
-        if (key == Key.Enter && confirm && CanSkip)
-        {
-            SendStation("skip");
-            confirm = false;
-        }
+        if (GateKey(key)) return;
         if (key == Binds.Of("reload") && step == "range" && AtLine) SendStation("reload");
         if (key == Key.F5) SendStation("recover");
         if (busy != "") return;
-        if ((key == Binds.Of("bags") || key == Binds.Of("sheet")) && recipe != null && step is "salvage" or "bench" or "equip" or "range")
-        {
-            ShowWorkshop(false, key == Binds.Of("sheet"));
-            return;
-        }
         if (key != Binds.Of("interact")) return;
-        if (CanSkip) { confirm = true; return; }
         if (step == "salvage" && NearMotor) SendStation("gather");
-        if ((step == "bench" && NearBench) || CanReviewRecipe)
+        if (step == "crafting" && NearBench && order?.Ready == true) SendStation("collect");
+        if ((step is "bench" or "salvage" && NearBench) || CanReviewRecipe)
         {
             if (recipe != null) ShowWorkshop(true);
             else SendStation("craft");
@@ -358,7 +416,7 @@ public partial class Station
         if (step == "range" && AtLine) SendStation("refill");
     }
 
-    private bool NearMotor => walker.Position.DistanceTo(new Vector3(8,0,3.8f)) <= 3.5f;
+    private bool NearMotor => walker.Position.DistanceTo(SalvagePoint) <= 1.95f;
     private bool NearBench => walker.Position.DistanceTo(new Vector3(20,0,3.8f)) <= 3.5f;
     private static string Bind(string action) => Binds.Name(Binds.Of(action));
     private static string UseKey => Bind("interact");

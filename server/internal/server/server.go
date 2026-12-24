@@ -1734,7 +1734,20 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		creditsBefore = p.Credits
 		before = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
 		wornBefore = wornOf(p.Equipped)
+		prior := p.BenchOrder
+		var beforeCraft store.Player
+		if req.Opcode == protocol.OpCraft {
+			beforeCraft = p.Clone()
+		}
 		result = handleCmd(c.rate, time.Now(), req, cmdWorld{
+			BenchBonus: func(skill string) int {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if s.rng.Float64() < kindBonus(s.reg, p, skill, "craft_extra") {
+					return 1
+				}
+				return 0
+			},
 			Player:  p,
 			Reg:     s.reg,
 			Pos:     pos,
@@ -1858,6 +1871,21 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			},
 			Drop: func(st store.Stack) uint32 { return s.dropAhead(c, st) },
 		})
+		if req.Opcode == protocol.OpCraft && prior != p.BenchOrder {
+			s.structWriteMu.Lock()
+			err := s.writeMoveLocked(c.ident.copyLocked())
+			s.structWriteMu.Unlock()
+			if err != nil {
+				*p = beforeCraft
+				result.Status = protocol.StatusRefused
+				result.Data = encodeJSON(map[string]string{"reason": "save_failed"})
+			} else if prior != nil {
+				recipe := s.reg.Recipes[prior.Recipe]
+				s.mu.Lock()
+				c.awardLocked(recipe.Skill, recipe.XP*int64(prior.Units))
+				s.mu.Unlock()
+			}
+		}
 		if req.Opcode == protocol.OpDrop && result.Status == protocol.StatusOK {
 			// Whoever picks it up saves it too: it must be off this row first (#258).
 			s.structWriteMu.Lock()

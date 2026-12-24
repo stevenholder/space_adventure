@@ -125,8 +125,8 @@ func putBag(ctx context.Context, db execer, p *Player) error {
 		return err
 	}
 	if _, err := db.ExecContext(ctx,
-		`UPDATE player SET credits = $1, inventory = $2, equipped = $3, missions = $4, updated_ms = $5 WHERE token = $6`,
-		p.Credits, doc.Inventory, doc.Equipped, doc.Missions, time.Now().UnixMilli(), p.Token); err != nil {
+		`UPDATE player SET credits = $1, inventory = $2, equipped = $3, missions = $4, updated_ms = $5, bench_order = $7 WHERE token = $6`,
+		p.Credits, doc.Inventory, doc.Equipped, doc.Missions, time.Now().UnixMilli(), p.Token, doc.BenchOrder); err != nil {
 		return fmt.Errorf("store: saving a bag: %w", err)
 	}
 	return nil

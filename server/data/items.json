@@ -823,6 +823,7 @@
     },
     {
       "id": "mat.core",
+      "asset": "prop.component.core",
       "name": "Power Core",
       "kind": "material",
       "tier": "component",
@@ -1010,6 +1011,7 @@
     },
     {
       "id": "comp.receiver",
+      "asset": "prop.component.receiver",
       "name": "Receiver",
       "kind": "material",
       "tier": "component",
@@ -1021,6 +1023,7 @@
     },
     {
       "id": "comp.barrel",
+      "asset": "prop.component.barrel",
       "name": "Barrel",
       "kind": "material",
       "tier": "component",
@@ -1032,6 +1035,7 @@
     },
     {
       "id": "comp.stock",
+      "asset": "prop.component.stock",
       "name": "Stock",
       "kind": "material",
       "tier": "component",
@@ -1043,6 +1047,7 @@
     },
     {
       "id": "comp.grip",
+      "asset": "prop.component.grip",
       "name": "Grip Frame",
       "kind": "material",
       "tier": "component",
@@ -1054,6 +1059,7 @@
     },
     {
       "id": "comp.emitter",
+      "asset": "prop.component.emitter",
       "name": "Emitter",
       "kind": "material",
       "tier": "component",
@@ -1065,6 +1071,7 @@
     },
     {
       "id": "comp.magazine",
+      "asset": "prop.component.magazine",
       "name": "Magazine Body",
       "kind": "material",
       "tier": "component",
@@ -1076,6 +1083,7 @@
     },
     {
       "id": "comp.edge",
+      "asset": "prop.component.edge",
       "name": "Honed Edge",
       "kind": "material",
       "tier": "component",
@@ -1087,6 +1095,7 @@
     },
     {
       "id": "comp.plating",
+      "asset": "prop.component.plating",
       "name": "Armor Plating",
       "kind": "material",
       "tier": "component",
@@ -1098,6 +1107,7 @@
     },
     {
       "id": "comp.padding",
+      "asset": "prop.component.padding",
       "name": "Padding",
       "kind": "material",
       "tier": "component",
@@ -1109,6 +1119,7 @@
     },
     {
       "id": "comp.harness",
+      "asset": "prop.component.harness",
       "name": "Harness",
       "kind": "material",
       "tier": "component",
@@ -1120,6 +1131,7 @@
     },
     {
       "id": "comp.visor",
+      "asset": "prop.component.visor",
       "name": "Visor",
       "kind": "material",
       "tier": "component",
@@ -1131,6 +1143,7 @@
     },
     {
       "id": "comp.drillhead",
+      "asset": "prop.component.drillhead",
       "name": "Drill Head",
       "kind": "material",
       "tier": "component",
@@ -1142,6 +1155,7 @@
     },
     {
       "id": "comp.motor",
+      "asset": "prop.component.motor",
       "name": "Motor",
       "kind": "material",
       "tier": "component",
@@ -1153,6 +1167,7 @@
     },
     {
       "id": "comp.chassis",
+      "asset": "prop.component.chassis",
       "name": "Chassis",
       "kind": "material",
       "tier": "component",
@@ -1164,6 +1179,7 @@
     },
     {
       "id": "comp.hull",
+      "asset": "prop.component.hull",
       "name": "Hull Section",
       "kind": "material",
       "tier": "component",
@@ -1175,6 +1191,7 @@
     },
     {
       "id": "comp.engine",
+      "asset": "prop.component.engine",
       "name": "Engine",
       "kind": "material",
       "tier": "component",
@@ -1186,6 +1203,7 @@
     },
     {
       "id": "comp.avionics",
+      "asset": "prop.component.avionics",
       "name": "Avionics",
       "kind": "material",
       "tier": "component",
@@ -1197,6 +1215,7 @@
     },
     {
       "id": "comp.wheels",
+      "asset": "prop.component.wheels",
       "name": "Wheel Set",
       "kind": "material",
       "tier": "component",
@@ -1208,6 +1227,7 @@
     },
     {
       "id": "comp.frame",
+      "asset": "prop.component.frame",
       "name": "Frame",
       "kind": "material",
       "tier": "component",
@@ -1219,6 +1239,7 @@
     },
     {
       "id": "comp.panel",
+      "asset": "prop.component.panel",
       "name": "Panel",
       "kind": "material",
       "tier": "component",
@@ -1230,6 +1251,7 @@
     },
     {
       "id": "comp.machinecore",
+      "asset": "prop.component.machinecore",
       "name": "Machine Core",
       "kind": "material",
       "tier": "component",

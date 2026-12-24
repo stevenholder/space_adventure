@@ -368,10 +368,11 @@ try {
   const made = []
   for (let n = 0; n < 2; n++) {
     await approach(A, benchId)
-    const lvl = engLevel(), from = A.crafts.length
+    const lvl = engLevel()
     const r = okResult(`craft drill ${n + 1} at the bench (Engineering ${lvl})`, await A.call(OP.CRAFT, { npc: benchId, recipe: drillR.id, qty: 1 }))
-    const end = await wait(() => A.crafts.slice(from)[0], ((r.duration ?? drillR.seconds) + 5) * 1000)
-    check(`drill ${n + 1} lands`, end?.reason === 'done' && end.item === 'tool.drill', J(end))
+    await sleep(r.bench.Remaining * 1000 + 100)
+    const tray = await A.call(OP.CRAFT, { npc: benchId, collect: true })
+    check('drill lands', tray.body?.collected === drillR.id, J(tray))
     await sleep(1200) // skill_xp batches once a second
     const drills = instancesOf((await bag(A)).inventory, 'tool.drill').filter((d) => !made.some((m) => m.uid === d.uid))
     const d = drills[0]

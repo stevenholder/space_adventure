@@ -11,9 +11,9 @@ public partial class Station
     /// <summary>Moves the master volume a step (0 = just say it) and returns it, 0-1.</summary>
     public System.Func<int, float> Volume;
 
-    private static readonly Vector3 MotorAt = new(8, 1.49f, 3.8f), BenchTop = new(20, 1.2f, 3.8f),
+    private static readonly Vector3 BenchTop = new(20, 1.2f, 3.8f),
         GateAt = new(20, 1.6f, 18), HatchAt = new(43.6f, 2, 18), ShuttleAt = new(47.8f, 1.5f, 18);
-    private Node air, idling, work, engine;
+    private Node air, idling, work, engine, fabrication;
     private float strode;
     private bool landed;
 
@@ -41,25 +41,24 @@ public partial class Station
     }
 
     /// <summary>A server frame, after its fields are read. `reset` replays saved state: nothing just happened.</summary>
-    private void HearState(string previous, string oldBusy, int oldLoaded, int oldReserve, int oldHits, bool reset)
+    private void HearState(string previous, string oldBusy, int oldReserve, int oldHits, bool reset)
     {
         if (Sound == null) return;
         if (busy != oldBusy)
         {
             Sfx.Stop(work); // may have ended and freed itself already
             work = busy switch {
-                "gather" => Sound.PlayAt("work.salvage", MotorAt, parent: this),
-                "craft" => Sound.Loop("work.fabricate", this, BenchTop, .2f),
+                "gather" => Sound.PlayAt("work.salvage", StripPoint(workingModule), parent: this),
                 _ => null
             };
             if (busy == "reload" && recipe != null)
-                Sound.Reload(trainee.Defs.Item(recipe.Output.Item)?.Weapon?.ReloadTime ?? 2);
+                Sound.Reload(trainee.Defs.Item(recipe.Output.Item)?.Weapon?.ReloadTime ?? 2, pistol: true);
         }
+        if (order != null && !order.Ready && fabrication == null)
+            fabrication = Sound.Loop("work.fabricate", this, BenchTop, .2f);
         if (reset || previous == null) return;
 
-        // The shot that qualifies arrives with the step already changed, and
-        // qualifying on a reload empties the magazine without a shot.
-        if (previous == "range" && oldLoaded > loaded && oldBusy != "reload") Sound.OwnShot("weapon.sidearm");
+        // Local fire is predicted. Hits and ammo are confirmed by the room.
         for (int lane = 0; lane < 3; lane++)
             if ((hits & ~oldHits & 1 << lane) != 0)
                 Sound.PlayAt("target.hit", new(28.25f + 3.75f*lane, 2, -14.7f), parent: this);
@@ -68,8 +67,7 @@ public partial class Station
         if (step == previous) return;
         if (step == "range") Sound.Play("gun.rack");
         if (step == "qualified") Sound.Play("ui.complete");
-        else if (step is "equip" or "range" || step == "bench" && previous == "salvage") Sound.Play("ui.objective");
-        else if (step == "bench") Sound.Play("ui.error"); // walked off, the bench stopped
+        else if (step is "equip" or "range" or "bench") Sound.Play("ui.objective");
     }
 
     private void HearDescent()
@@ -77,6 +75,7 @@ public partial class Station
         if (Sound == null) return;
         Sfx.Stop(air, .8f);
         Sfx.Stop(idling, .8f);
+        Sfx.Stop(fabrication);
         Sfx.Stop(work);
         Sound.Inside = false;
         Sound.Play("shuttle.launch");

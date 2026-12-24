@@ -188,7 +188,7 @@ const NODE_CONTRACTS = {
   "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...SOCKETS] },
+  "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front", "pulserSlide", "pulserCell", "mag", ...SOCKETS] },
   "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   // Attachments (Phase 32): optics carry their sight line, muzzle devices
@@ -210,6 +210,7 @@ const NODE_CONTRACTS = {
   "melee.hammer": { nodes: ["grip", "muzzle", "fore"] },
   "tool.drill": { nodes: ["grip", "muzzle"] },
   "tool.cutter": { nodes: ["grip", "muzzle"] },
+  "prop.prybar": { nodes: ["grip", "fore"] },
   "prop.target": { nodes: ["plate"] },
   // The dock's site ghost fills in by thirds, in this order (Entities.cs).
   "prop.dock": { nodes: ["pad", "gantry", "beacon"], topLevel: true },
@@ -404,6 +405,13 @@ function textureProblems(asset) {
 }
 
 const failures = [];
+if (!onlyId) {
+  const catalog = JSON.parse(readFileSync(path.join(artDir, "../server/data/items.json"), "utf8"));
+  for (const item of catalog.items.filter(it => it.tier === "component")) {
+    if (!item.asset?.startsWith("prop.component.") || !manifest.assets.some(a => a.id === item.asset && a.file))
+      failures.push(`Missing bench model for ${item.id}`);
+  }
+}
 const rows = [];
 
 const selected = onlyId

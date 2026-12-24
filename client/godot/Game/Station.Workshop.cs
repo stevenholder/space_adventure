@@ -14,7 +14,10 @@ public partial class Station
     // Never attach the player's public inventory, drop handlers or shop to this panel.
     private readonly Character trainee = new();
     private RecipeDef recipe;
-    private PanelContainer workshop;
+    private RecipeDef SuggestedRecipe => trainee.Defs.Recipes?.Find(r =>
+        r.Id.StartsWith("training.") && trainee.Count(r.Output.Item) == 0) ?? recipe;
+    private string OrderName => trainee.Defs.Recipes?.Find(r => r.Id == order?.Recipe)?.Name ?? "order";
+    private Control workshop;
     private Button craftButton;
     public AssetRegistry WorkshopAssets;
     public Character Pilot;
@@ -35,8 +38,8 @@ public partial class Station
             recipe = trainee.Defs.Recipes?.Find(r => r.Id == "recipe.weapon.sidearm");
         }
         reloaded = state.GetProperty("Reloaded").GetBoolean();
-        if (!reset && step == previous) return;
-        CloseWorkshop();
+        if (!reset && step == previous && step != "salvage") return;
+        if (reset || step != previous) CloseWorkshop();
         if (recipe == null) return;
         trainee.Primary = "";
         var bag = state.GetProperty("Bag");
@@ -73,11 +76,13 @@ public partial class Station
         if (!bench)
         {
             locker = new EquipmentLocker(this,trainee,WorkshopIcons,WorkshopAssets) {
-                Recipe = recipe, Close = CloseWorkshop,
+                Recipe = step == "bench" ? SuggestedRecipe : recipe, Close = CloseWorkshop,
                 Goal = step switch {
                     "salvage" => "Reclaim the missing parts at 02 Salvage.",
                     "bench" => $"Use the workbench at 03 Fabrication  [{UseKey}].",
+                    "crafting" => $"Collect the {OrderName} from the green tray when ready.",
                     "equip" => "Equip the Pocket Pulser in your Primary slot.",
+                    "qualified" or "skipped" => "Board the shuttle at 05 Dock.",
                     _ => "Pocket Pulser equipped. Head to 04 Range."
                 },
                 Equip = (item,slot) => {
@@ -90,60 +95,34 @@ public partial class Station
             locker.Show(inspect);
             return;
         }
-        workshop = Styles.Panel(0);
-        workshop.AddThemeStyleboxOverride("panel", FrontierHud.Surface());
-        workshop.CustomMinimumSize = new(750, 0);
-        AddChild(workshop);
-        workshop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        workshop.GrowHorizontal = workshop.GrowVertical = Control.GrowDirection.Both;
-        var body = Styles.Body(workshop);
-        body.AddThemeConstantOverride("separation", 17);
-        var top = Styles.Row();
-        top.AddChild(Styles.Grow(FrontierHud.Line("03    /    Workbench", 29)));
-        var close = new Button { Text = "Close   [Esc]" };
-        close.Pressed += CloseWorkshop;
-        close.AddThemeFontSizeOverride("font_size",17);
-        close.CustomMinimumSize = new(126,40);
-        top.AddChild(close);
-        body.AddChild(top);
-        body.AddChild(Styles.Rule());
         bool review = CanReviewRecipe;
         if (review && LogWalk) Note($"Recipe reviewed, step={step}");
-        body.AddChild(FrontierHud.Line(review ? $"{recipe.Name}   /   Recipe" : "Craft the Pocket Pulser", 22, true));
-        if (review || step is "bench" or "salvage")
+        workshop = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        AddChild(workshop);
+        workshop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        var selected = step == "bench" ? SuggestedRecipe : recipe;
+        var benchView = new BenchView(workshop, trainee, new SkillSheet(), WorkshopIcons, null, null) {
+            Focus = selected, Review = review, CloseFocus = CloseWorkshop,
+            CraftFocus = () => {
+                if (step == "bench" && NearBench && busy == "") SendStation("craft", selected.Id);
+                CloseWorkshop();
+            },
+            Status = review ? $"Assembly time   {CraftRules.Seconds(recipe.Seconds)}    /    Craft another at a surface workbench." :
+                step == "salvage" ? $"Missing parts   /   Return to the {SalvageName} in 02 Salvage." :
+                "Collect your pistol from the green output tray."
+        };
+        if (step == "bench" && selected != recipe)
         {
-            var parts = new GridContainer { Columns = 2 };
-            parts.AddThemeConstantOverride("h_separation", 12);
-            parts.AddThemeConstantOverride("v_separation", 12);
-            foreach (var part in recipe.Inputs)
-            {
-                int have = trainee.Count(part.Item);
-                var tile = new PanelContainer();
-                tile.AddThemeStyleboxOverride("panel",FrontierHud.Surface(false));
-                var row = Styles.Row(12);
-                row.AddChild(Styles.Grow(FrontierHud.Line(trainee.Defs.ItemName(part.Item),19)));
-                row.AddChild(FrontierHud.Line(review ? $"× {part.Qty}" : $"{have} / {part.Qty}",19,review || have >= part.Qty));
-                tile.AddChild(row);
-                parts.AddChild(Styles.Grow(tile));
-            }
-            body.AddChild(parts);
-            if (!review)
-            {
-                var list = new CraftList(trainee, new SkillSheet(), WorkshopIcons, null, null);
-                var card = list.RecipeCard(recipe, "bench", () => {
-                    if (step == "bench" && NearBench && busy == "") SendStation("craft");
-                    CloseWorkshop();
-                }, out craftButton);
-                body.AddChild(card);
-                if (craftButton != null)
-                {
-                    craftButton.AddThemeFontSizeOverride("font_size", 22);
-                    craftButton.CustomMinimumSize = new(112, 54);
-                }
-            }
+            benchView.Status = "Training press   /   1 scrap per part. Collect each part from the green tray.";
+            benchView.FocusChoices = trainee.Defs.Recipes.FindAll(r => r.Id.StartsWith("training."));
+            benchView.SelectFocus = part => {
+                selected = benchView.Focus = part;
+                Sound?.Play("ui.click");
+                benchView.Rebuild();
+                craftButton = benchView.FocusButton;
+            };
         }
-        body.AddChild(FrontierHud.Line(review
-            ? $"Assembly time   {CraftRules.Seconds(recipe.Seconds)}    /    Craft another at a surface workbench."
-            : $"The finished pistol goes to your backpack  [{Bind("bags")}]", 17));
+        benchView.ShowFocus();
+        craftButton = benchView.FocusButton;
     }
 }

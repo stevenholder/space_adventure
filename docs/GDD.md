@@ -2961,11 +2961,13 @@ refusals), and the entry leaves the list only on success.
 
 #### The workbench and recipes
 
-The **workbench** is an NPC archetype (`npc.workbench`, `kind: "bench"`,
-verb `Use`, asset `prop.bench`) placed at the relay beside the
-dispatcher — shop-shaped, no health, no stock. It is the only place
-`craft` works. Recipes live in `server/data/recipes.json` and ship in
-`defs.recipes`:
+The basic workbench is shared by orbital training, Haven NPC workbenches
+and player-built benches. Training teaches scrap conversion into a receiver,
+barrel and grip frame, then Pocket Pulser assembly with a salvaged magazine. Haven
+uses recipes marked `bench` and their skill requirements. A pilot can leave
+one batch running and return to any basic table in that world to collect it.
+The table displays progress and keeps the output private while offline.
+Recipes live in `server/data/recipes.json` and ship in `defs.recipes`:
 
 | field | meaning |
 |---|---|

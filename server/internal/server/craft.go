@@ -120,6 +120,14 @@ func (s *Server) stepCrafts() []craftDue {
 	return due
 }
 
+// landCraftUnit applies the same quality, grade and maker rules in both
+// the public world and private training. Only the public economy rolls bonuses.
+func landCraftUnit(reg *defs.Registry, p *store.Player, r defs.Recipe, taken []store.Stack, bonus int) (int, error) {
+	grade := sim.OutputGrade(reg, taken)
+	quality := sim.GradedQuality(skillLevel(p, r.Skill), sim.MeanGrade(reg, taken))
+	return sim.LandUnitGraded(p, r, bonus, reg, p.Name, quality, grade)
+}
+
 // drainCrafts lands each finished unit: output (+ craft_extra) or, with no
 // room, the inputs back and the end; the XP; then the next unit's inputs,
 // or missing_materials; a vehicle item spawns its vehicle. Called with s.mu
@@ -140,12 +148,7 @@ func (s *Server) drainCrafts(due []craftDue) {
 			if s.rng.Float64() < kindBonus(s.reg, p, r.Skill, "craft_extra") {
 				bonus = 1
 			}
-			// Phase 29: a unique output carries its maker; Phase 33 its
-			// quality from the skill and the inputs' grades, and a graded
-			// output the floor of their mean grade.
-			grade := sim.OutputGrade(s.reg, k.taken)
-			quality := sim.GradedQuality(skillLevel(p, r.Skill), sim.MeanGrade(s.reg, k.taken))
-			made, err := sim.LandUnitGraded(p, r, bonus, s.reg, p.Name, quality, grade)
+			made, err := landCraftUnit(s.reg, p, r, k.taken, bonus)
 			if err != nil {
 				sim.ReturnStacks(p, k.taken, s.reg)
 				k.held = false
