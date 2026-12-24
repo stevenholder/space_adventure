@@ -55,9 +55,12 @@ const EVIDENCE = new URL('./out/t4-despawn.json', import.meta.url)
 const HOST = '127.0.0.1'
 const A_PORT = Number(process.env.SA_PORT ?? 18080) // NodePort /ws — the only path since U18 retired nginx
 const B_PORT = A_PORT
-const DESPAWN_MAX_MS = 10_000 // criterion bound (phase a)
-const SILENT_EXPECT_MS = 10_000 // PROTOCOL heartbeat timeout (phase b)
-const SILENT_TOL_MS = 500 // +/- acceptance around 10 s
+// Behind a mesh gateway a lost connection leaves the body in the world this
+// much longer (docs/SERVER-MESH.md "Connections"); run-all.mjs --gateway sets it.
+const STAY_MS = Number(process.env.SA_STAY_MS ?? 0)
+const DESPAWN_MAX_MS = 10_000 + STAY_MS // criterion bound (phase a)
+const SILENT_EXPECT_MS = 10_000 + STAY_MS // PROTOCOL heartbeat timeout (phase b)
+const SILENT_TOL_MS = STAY_MS ? 1500 : 500 // +/- acceptance
 const KILL_GAP_MS = 200 // B's last write -> kill (no traffic in between)
 const PING_EVERY_MS = 2000 // game-level keep-alive (PROTOCOL heartbeat)
 
@@ -224,16 +227,17 @@ try {
   B.sentBytes.killed = true
   log(`B hard-killed at +${ms(tLastB, tKill).toFixed(1)} ms after its last write (kill() = socket destroy, no close frame)`)
 
-  const despA = await waitForDespawn(A, bAck.entityId, 'phase a', 15_000)
+  const despA = await waitForDespawn(A, bAck.entityId, 'phase a', 15_000 + STAY_MS)
   await new Promise((r) => setTimeout(r, 300)) // let post-teardown snapshots arrive
   const killToDespawnMs = ms(tKill, despA.atNs)
   const lastToDespawnMs = ms(tLastB, despA.atNs)
   const snapGoneA = firstSnapshotWithout(A, bAck.entityId, tKill)
   check(
-    'a1: B despawned on A within 10 s of the hard kill',
+    `a1: B despawned on A within ${DESPAWN_MAX_MS / 1000} s of the hard kill`,
     killToDespawnMs <= DESPAWN_MAX_MS,
     `kill->DESPAWN = ${killToDespawnMs.toFixed(1)} ms (limit ${DESPAWN_MAX_MS}); last-B2write->DESPAWN = ${lastToDespawnMs.toFixed(1)} ms`,
   )
+  if (STAY_MS) check('a1b: but not before its stay is over', killToDespawnMs >= STAY_MS, `kill->DESPAWN = ${killToDespawnMs.toFixed(1)} ms (stay ${STAY_MS})`)
   check(
     'a2: mechanism is connection loss, not a close frame (B sent none)',
     B.sentBytes.closeFrame === false && B.sentBytes.killed === true,
@@ -278,7 +282,7 @@ try {
   const tLastB2 = B2.lastInputAtNs
   log(`B2 final write at T0; now silent (open TCP, no traffic) — waiting for the server's 10 s deadline`)
 
-  const despB2 = await waitForDespawn(A2, b2Ack.entityId, 'phase b', 16_000)
+  const despB2 = await waitForDespawn(A2, b2Ack.entityId, 'phase b', 16_000 + STAY_MS)
   await new Promise((r) => setTimeout(r, 300)) // let post-teardown snapshots arrive
   // The server-initiated close of B2's socket arrives after the port-forward's
   // teardown propagation (observed ~1 s after the server teardown — see notes);
@@ -297,7 +301,7 @@ try {
   }
   const silentToDespawnMs = ms(tLastB2, despB2.atNs)
   check(
-    'b1: silent (open) connection dropped at ~10 s (heartbeat timeout)',
+    `b1: silent (open) connection despawned at ~${SILENT_EXPECT_MS / 1000} s (heartbeat timeout${STAY_MS ? ' + stay' : ''})`,
     silentToDespawnMs >= SILENT_EXPECT_MS - SILENT_TOL_MS && silentToDespawnMs <= SILENT_EXPECT_MS + SILENT_TOL_MS,
     `last-B2-write -> DESPAWN = ${silentToDespawnMs.toFixed(1)} ms (expected ~${SILENT_EXPECT_MS} ms, tolerance +/-${SILENT_TOL_MS})`,
   )

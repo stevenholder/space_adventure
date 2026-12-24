@@ -34,7 +34,14 @@ spec:
                 fieldRef:
                   fieldPath: status.podIP
             - name: SA_MESH_ADDR
-              value: $(POD_IP):8080
+              value: $(POD_IP):8090
+            - name: SA_MESH_LISTEN
+              value: ":8090"
+            - name: SA_MESH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mesh-secret
+                  key: SA_MESH_SECRET
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -54,6 +61,8 @@ spec:
               containerPort: 8080
             - name: metrics
               containerPort: 9100
+            - name: mesh # gateways
+              containerPort: 8090
           # Ready: holds its place, serves, and is neither draining nor
           # standing still without its lease. Alive: the process answers, also
           # while it waits for the place. A lost lease ends the process.
@@ -82,7 +91,7 @@ kind: Service
 metadata:
   name: sector
 spec:
-  # Inside the cluster only: `make mesh-forward`, and the gateway from M3.
+  # Inside the cluster only, for looking at one host past the gateway.
   ports:
     - name: http
       port: 8080

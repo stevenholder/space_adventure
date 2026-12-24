@@ -109,7 +109,7 @@ func TestWanderDropsOnAggro(t *testing.T) {
 	}
 	const pid = 1 << 30
 	s.clients[pid] = &client{
-		srv: s, out: make(chan msg, 256), done: make(chan struct{}),
+		srv: s, done: make(chan struct{}),
 		entity: &entity{ID: pid, State: sim.State{Pos: sim.Vec(pos)}, Health: 100},
 		vitals: sim.Vitals{Health: 100},
 	}

@@ -1,7 +1,7 @@
 # Server mesh: contracts for the first crossing
 
-Status: **agreed; M1 and M2 built** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
-There is no gateway and no crossing yet (M3). The parts marked **frozen on merge** are shared
+Status: **agreed; M1, M2 and the gateway of M3 built** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
+There is no crossing yet. The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
 
@@ -549,9 +549,9 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
 - A server **without** `SA_MESH=1` refuses to start on a Postgres database while
   a mesh host's lease is live.
 
-Not there yet: recovering an arrival (M3, there are none before it), `safe_place`
-(everyone still lands at the pad), the 10 seconds a lost connection keeps its
-character, and the party's two minutes. They come with the gateway in M3.
+Not there yet: recovering an arrival (there are none before the crossing),
+`safe_place` (everyone still lands at the pad), and the party's two minutes.
+They come with the crossing in M3.
 
 Known gap: an item dropped on the ground, or in a bag left by a death, exists
 in memory only. If the character was edited **through another host** in the last
@@ -567,7 +567,7 @@ server's tests as well.
 make mesh-up        # beside the ordinary stack (`make up`), same cluster
 make mesh-status    # pods, and who holds which place until when
 make mesh-check     # restarts and kills hosts, about 45 s
-make mesh-forward PLACE=haven   # ws://127.0.0.1:18300/ws, until the gateway (M3)
+make mesh-forward   # ws://127.0.0.1:18300/ws and the site, through a gateway
 make mesh-down      # deletes the namespace with its database
 ```
 
@@ -588,6 +588,39 @@ cluster. `make up` neither changes nor prunes it.
 - **Two hosts for one place:** the second registers and waits, alive but not
   ready. It takes over when the first leaves or its lease runs out.
 - Hosts that start together migrate one after the other.
+
+## The gateway (M3, first part)
+
+`server/cmd/gateway`, code in `server/internal/gateway/`. The host's side is
+`server/internal/server/stream.go`, what they say to each other
+`server/internal/mesh/stream.go`.
+
+| Variable | Where | Meaning |
+|---|---|---|
+| `SA_MESH_SECRET` | both | signs streams, 16 characters or more |
+| `SA_MESH_LISTEN` | host | its private listener for gateways, e.g. `:8090`. Unset: none. `SA_MESH_ADDR` must lead there |
+| `SA_GATEWAY_HOME` | gateway | the place whose host serves the account site and makes guests (default `haven`) |
+
+- The gateway reads the `hello` and sends it on **without the token**. The host
+  looks the token up by `character_id`.
+- It looks for the character's host at most 5 times, half a second apart, then
+  closes `1013`. A host that does not have the character closes the private
+  stream with `4409`, which only the gateway sees.
+- It passes WebSocket pings and pongs through, because the host judges shots by
+  its own measure of the way to the player.
+- Everything that is not `/ws` goes to the site on the home place's host.
+- **The attach rules and the 10 seconds hold for players behind a gateway.** One
+  that connects to a mesh host directly (`/ws` on the host, for development) is
+  treated as on a single host. Orbital training ends with its connection.
+- A lost connection cancels a running channel and refunds it. The party, the
+  body, its health and its magazine stay as they are.
+- When the host's stream breaks, the gateway closes the client with `1001` and
+  the game reconnects. **Not there yet:** doing that on the same socket, for
+  clients that ask with `?mesh=1`. It comes with the crossing.
+- Guests (`SA_GUESTS=1`) get their row from the home host first. A guest without
+  a token gets a random one.
+
+`make harness-mesh ARGS=--gateway` runs the harness through a gateway.
 
 ## Rollback and kill switch
 
