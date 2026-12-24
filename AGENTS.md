@@ -12,6 +12,7 @@ this repo.
 | Phase plan, decisions, criteria, what is next | `docs/ROADMAP.md` |
 | Visual direction, brand, world, factions, UI standards, VIS roadmap | `docs/visual/` (start at `ART_BIBLE.md`; work order in `ART_ROADMAP.md`) |
 | Rules as built | `docs/GDD.md`, `docs/PROTOCOL.md`, `docs/RECIPE-TREE.md` |
+| Contract for vehicles, being built (#309) | `docs/VEHICLES.md` |
 | Evidence per phase up to 2026-12, commands, traps (history; new evidence goes in the pull request) | `docs/QA-STATUS.md` |
 | Current state and open items | `docs/HANDOFF.md` |
 | Harness: per-test needs, sweep runner | `test/README.md`, `test/run-all.mjs` |
