@@ -6,7 +6,7 @@ Start with the [Contested Frontier F reference](Frontier-HUD-v1/F.webp) for the 
 
 These are generated visual references for Sunward Divide. No separate open image licence or CC0 dedication is granted here. Public access does not establish permission for reuse. Check applicable project permissions and source terms before redistribution. Recreate production assets under the project’s asset rules.
 
-Every iteration remains available at its original pixel dimensions in WebP. [Original file hashes](Originals.sha256) identify the full-quality source files held separately by the project owner. The approved-set checksums beside the galleries verify the WebP copies.
+The original archive preserves each iteration at its original pixel dimensions in WebP. [Original file hashes](Originals.sha256) identify the full-quality source files held separately by the project owner. The approved-set checksums beside the galleries verify the WebP copies. The [flight supplement](flight/README.md) selects key views and includes its own [source hashes](flight/Originals.sha256) and [WebP checksums](flight/Archive.sha256) in matching order.
 
 Open the galleries with the neighboring folders intact. For HUD image export and canvas pixel tests, serve this directory over local HTTP. For example, run ```python -m http.server 8000 --bind 127.0.0.1``` and open [the HUD comparison](Frontier-HUD-v2/Compare.html) from that server. Browsers restrict canvas access from local files.
 
@@ -20,6 +20,8 @@ Follow the production guides in `docs/visual` on main. These studies extend the 
 - **Production.** Follow ART_ROADMAP.md for implementation order and review evidence. Check routes at player height with markers off. Preserve clearance and collision, then validate performance in the game.
 
 ## Decisions and references
+
+See [First-person HUD and Switchback flight](flight/README.md) for the approved on-foot poses, flight instruments, boarding routes, configurable shuttle modules and interplanetary transport interiors.
 
 [Points of interest V2](Frontier-POI-v2/Approved.md) closes the current concept pass. [Compare the five approved approaches](Frontier-POI-v2/Compare.html) with the HUD off.
 
