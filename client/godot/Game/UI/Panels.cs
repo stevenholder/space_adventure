@@ -209,6 +209,7 @@ namespace SpaceAdventure.Game.UI
 
         public virtual void Show(bool on)
         {
+            if (Box.Visible != on) Styles.Sound?.Invoke(on ? "ui.open" : "ui.close");
             Box.Visible = on;
             if (on)
             {

@@ -107,7 +107,8 @@ public partial class Station
         var goal = CurrentGoal();
         bool offline = Link != null && Link.State != LinkState.Joined;
         string status = offline ? "Reconnecting to training station…" :
-            free && workshop == null ? "Click to resume    /    F5  Recover    /    F10  Leave" :
+            volumeShown > 0 ? $"Volume  {Volume(0)*100:0}%    /    -  +  Change" :
+            free && workshop == null ? "Click to resume    /    -  +  Volume    /    F5  Recover    /    F10  Leave" :
             CanReviewRecipe && workshop == null ? $"{UseKey}  Review pistol recipe" :
             CanSkip ? (confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : $"{UseKey}  Skip training") :
             busy switch {

@@ -2834,6 +2834,22 @@ Task list:
 | C259 | A guild's roster, ranks and tag survive restart; guild chat reaches members only |
 | C260 | Every earlier harness test passes; listings, boxes, capture state and standing pass on SQLite and Postgres |
 
+## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
+
+The owner's decisions: recorded CC0 files are used, and guns are a punchy
+mechanical shot with a light energy layer. Defaults chosen by the agent:
+
+- Loudness targets, LUFS over the loudest 200 ms: own pistol -21, range
+  target -22 at 4 m, shuttle drive -32, interface -31 to -39, deck steps
+  -47, station hum -49. Steps are quiet because two playtests called the
+  first ones too loud.
+- Three sliders under the master (effects, ambience, interface); a music
+  slider comes with the music.
+- `-` and `=` step the volume in the station, which has no menu.
+
+Next, each its own issue: combat (the other guns, impacts by surface, being
+hit, near misses), vehicles and machines, places and creatures, music.
+
 ## Launcher — a separate executable (#196)
 
 Owner decisions (owner, 2026-12-22): **one Velopack package** holding both

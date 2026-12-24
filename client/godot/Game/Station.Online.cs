@@ -23,10 +23,10 @@ public partial class Boot
             stationScreen = new SubViewportContainer { Stretch = true };
             AddChild(stationScreen);
             stationScreen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-            var view = new SubViewport { OwnWorld3D = true };
+            var view = new SubViewport { OwnWorld3D = true, AudioListenerEnable3D = true };
             stationScreen.AddChild(view);
             privateStation = new Station {
-                Link = _net,
+                Link = _net, Sound = _sfx, Volume = StepVolume,
                 LogWalk = Flag("-stationLog"),
                 HideMarkers = Flag("-stationNoMarkers"),
                 WorkshopIcons = _icons, WorkshopAssets = _assets, Pilot = _character,
@@ -223,7 +223,7 @@ public partial class Station
         string next = state.GetProperty("Step").GetString();
         if (step != next) GD.Print($"Private station checkpoint: {next}");
         string previous = step;
-        int oldLoaded = loaded;
+        int oldLoaded = loaded, oldReserve = reserve, oldHits = hits;
         string oldBusy = busy;
         step = next;
         busy = state.GetProperty("Busy").GetString();
@@ -236,6 +236,7 @@ public partial class Station
         {
             boardNotice = notice;
             boarding = false;
+            Sound?.Play("ui.error");
         }
         bool resumed = state.TryGetProperty("Pose", out var pose);
         bool reset = state.GetProperty("Reset").GetBoolean();
@@ -271,6 +272,7 @@ public partial class Station
             });
         }
         ReadWorkshop(state, previous);
+        HearState(previous, oldBusy ?? "", oldLoaded, oldReserve, oldHits, reset);
         if (step == "range" && recipe != null)
         {
             if (pistol == null)
@@ -311,6 +313,13 @@ public partial class Station
         if (boarding) return;
         if (key == Binds.Of("journal")) { expanded = !expanded; return; }
         if (key == Key.Escape) { confirm = boardConfirm = false; return; }
+        if (key is Key.Minus or Key.Equal && Volume != null)
+        {
+            Volume(key == Key.Equal ? 1 : -1);
+            Sound?.Play("ui.click");
+            volumeShown = 2;
+            return;
+        }
         if (AtDock && !replay && starterCells > 0)
         {
             if (key == Binds.Of("interact")) { boardNotice = null; boardConfirm = true; }
@@ -319,6 +328,7 @@ public partial class Station
                 boardConfirm = false;
                 boarding = true;
                 boardWait = 6;
+                Sound?.PlayAt("shuttle.hatch", HatchAt, parent: this);
                 SendStation("board");
             }
             return;
@@ -352,8 +362,10 @@ public partial class Station
     private bool NearBench => walker.Position.DistanceTo(new Vector3(20,0,3.8f)) <= 3.5f;
     private static string Bind(string action) => Binds.Name(Binds.Of(action));
     private static string UseKey => Bind("interact");
+    private double volumeShown;
     private void TickOnline(double delta)
     {
+        volumeShown -= delta;
         if (Link.State != LinkState.Joined)
         {
             CloseWorkshop();

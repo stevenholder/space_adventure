@@ -23,6 +23,7 @@ public partial class Station
         guidance?.Hide();
         SetPhysicsProcess(false);
         SetProcessInput(false);
+        HearDescent();
         shuttle = new Node3D();
         AddChild(shuttle);
         void PartCopy(string name, float x, float z)
@@ -98,6 +99,7 @@ public partial class Station
         shuttle.Position = chase.GlobalTransform * new Vector3(-2 + 6*t, -1.9f + .23f*Mathf.Sin(flightTime*2), -29 - 14*t);
         shuttle.RotationDegrees = new(17 + 18*t, -141 + t*10, 9 - 25*t + 2*Mathf.Sin(flightTime*1.8f));
         flightHud.QueueRedraw();
+        HearFlight(t);
         if (shown < 100) return false;
         touchdown += (float)delta;
         if (touchdown < .32f) return false;

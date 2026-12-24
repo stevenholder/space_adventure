@@ -33,6 +33,7 @@ public partial class Station
         }
         cue = next;
         cueTime = 0;
+        if (next is SceneCue.Arrival or SceneCue.Approach) Sound?.Play("ui.notify");
         if (next == SceneCue.None)
         {
             if (caption != null) caption.Hide();
