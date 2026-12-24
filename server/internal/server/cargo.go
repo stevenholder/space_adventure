@@ -45,20 +45,13 @@ func holdKeyOf(e *sim.Ent, owner, item string) string {
 // reasonTooHeavy refuses a put that would take a hold past its cargo kg.
 const reasonTooHeavy = "too_heavy"
 
-// vehicleItemOf is the vehicle item an owned vehicle entity is ("" for
-// none): the lowest item id whose entity is this one's kind.
+// vehicleItemOf is the item an owned vehicle is, the id of its row ("" for
+// none).
 func (s *Server) vehicleItemOf(e *sim.Ent) string {
-	kind := "vehicle"
-	if _, ok := e.Data.(*sim.ShipState); ok {
-		kind = "ship"
+	if v := sim.VehicleDef(e); v != nil {
+		return v.ID
 	}
-	best := ""
-	for id, it := range s.reg.Items {
-		if it.Kind == "vehicle" && s.vehicleEntity(id) == kind && (best == "" || id < best) {
-			best = id
-		}
-	}
-	return best
+	return ""
 }
 
 // holdInfoLocked is structureFor for a vehicle: its hold as a chest. Under

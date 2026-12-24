@@ -35,8 +35,8 @@ func TestPublicRoverSharedHold(t *testing.T) {
 	if pub == nil {
 		t.Fatal("no public rover")
 	}
-	if got := string(spawnData(pub)); strings.Contains(got, "\x00") {
-		t.Fatalf("the public rover's spawn row names an owner: %q", got)
+	if got := string(spawnData(pub)); got != publicRover {
+		t.Fatalf("the public rover's spawn row is %q", got)
 	}
 	vp := sim.Vec(pub.Pos)
 	up := terrain.Normalize(vp)

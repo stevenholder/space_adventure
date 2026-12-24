@@ -31,7 +31,7 @@ func (s *Server) canStepOut(c *client) bool {
 	if ship == nil || ship.Flags&protocol.FlagGrounded == 0 {
 		return false
 	}
-	st := sim.DisembarkState(ship.Kind, s.terrain, sim.Vec(ship.Pos), sim.Quat(ship.Quat))
+	st := sim.DisembarkState(sim.VehicleDef(ship), s.terrain, sim.Vec(ship.Pos), sim.Quat(ship.Quat))
 	return s.terrain.At(st.Pos).Deck != nil
 }
 
@@ -95,7 +95,7 @@ next:
 				continue next // not on somebody's head
 			}
 		}
-		e := s.addShip(0, owner, name, at, sim.Vec{}, [4]float64{0, 0, 0, 1}, s.reg.Entities["ship"].MaxHealth)
+		e := s.addShip(0, owner, name, at, sim.Vec{}, [4]float64{0, 0, 0, 1}, s.reg.Vehicles[sim.ShipItemID].Health)
 		v := e.Data.(*sim.ShipState)
 		v.Grounded, v.Space, e.Flags = true, false, protocol.FlagGrounded
 		s.syncWorldEnts()

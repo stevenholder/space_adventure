@@ -7,6 +7,7 @@ package sim
 import (
 	"math"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
@@ -30,55 +31,19 @@ const (
 // positions at the start of the tick, and nothing pushes the rover or an
 // NPC back. Good enough to stop walking through things; a mass-and-impulse
 // solver is the upgrade if anyone ever needs to shove a rover.
-const (
-	// RoverHalfX/Y/Z: the rover's hull as one box (rover.v1: tub, fenders
-	// and wheels ±0.91 m wide, bumper to cargo rack ±1.1 m long), its centre
-	// RoverBoxH over the rover origin along the rover's up. The top sits at
-	// the tub rim, so a body can stand on the rover but not in the cage.
-	RoverHalfX = 0.85
-	RoverHalfY = 0.55
-	RoverHalfZ = 1.12
-	RoverBoxH  = 0.75
-)
-
-// Ship hull box for bodies and rovers (gen_ship.py: fuselage ±3.55 m long,
-// ~1.4 m half-width, cockpit to ~2.5 m), centre ShipBoxH over the origin.
-// The wings are left out: a body ducks under them.
-const (
-	ShipHalfX = 1.40
-	ShipHalfY = 1.30
-	ShipHalfZ = 3.60
-	ShipBoxH  = 1.30
-)
-
-// HullSphere is one sphere of a vehicle's collision hull: Off in the
-// vehicle's local frame (+Y up, +Z its heading), radius R.
-type HullSphere struct {
-	Off Vec
-	R   float64
-}
-
-// RoverHull and ShipHull are the vehicles' own collision shapes -- a few
-// spheres strung along each, because a sphere is what nearest() resolves.
-// The rover's two cover its 1.7 x 2.2 m tub; the ship's three its fuselage.
-var (
-	RoverHull = []HullSphere{{Vec{0, 0.75, 0.55}, 0.80}, {Vec{0, 0.75, -0.55}, 0.80}}
-	ShipHull  = []HullSphere{{Vec{0, 1.30, 2.40}, 1.40}, {Vec{0, 1.30, 0}, 1.40}, {Vec{0, 1.30, -2.40}, 1.40}}
-)
-
 // ResolveHull pushes a vehicle out of colliders: each hull sphere, in order,
 // against each collider, in order -- the body rule (step 8) with the
 // sphere's centre carried by the vehicle's pose. Inbound velocity along the
 // push is removed, so a rover slides along a wall instead of sticking.
 // Orientation is not touched; the caller's own terrain step re-seats.
-func ResolveHull(pos, vel [3]float64, q Quat, hull []HullSphere, cs []protocol.Collider) (outPos, outVel [3]float64) {
+func ResolveHull(pos, vel [3]float64, q Quat, hull []defs.HullSphere, cs []protocol.Collider) (outPos, outVel [3]float64) {
 	if len(cs) == 0 {
 		return pos, vel
 	}
 	p, v := Vec(pos), Vec(vel)
 	up := terrain.Normalize(p)
 	for _, h := range hull {
-		off := Rotate(q, h.Off)
+		off := Rotate(q, Vec(h.At))
 		for i := range cs {
 			hit, n, depth := nearest(p.Add(off), h.R, cs[i], up)
 			if !hit {
@@ -93,13 +58,14 @@ func ResolveHull(pos, vel [3]float64, q Quat, hull []HullSphere, cs []protocol.C
 	return [3]float64(p), [3]float64(v)
 }
 
-// ShipCollider is a ship's hull box at pos, oriented by q.
-func ShipCollider(pos Vec, q Quat) protocol.Collider {
-	c := pos.Add(Rotate(q, Vec{0, ShipBoxH, 0}))
+// VehicleCollider is a vehicle's hull box at pos, oriented by q.
+func VehicleCollider(v *defs.Vehicle, pos Vec, q Quat) protocol.Collider {
+	box := &v.Hull.Box
+	c := pos.Add(Rotate(q, Vec(box.Center)))
 	return protocol.Collider{
 		Kind:   protocol.ColliderBox,
 		Center: [3]float32{float32(c[0]), float32(c[1]), float32(c[2])},
-		Half:   [3]float32{ShipHalfX, ShipHalfY, ShipHalfZ},
+		Half:   [3]float32{float32(box.Half[0]), float32(box.Half[1]), float32(box.Half[2])},
 		Quat:   [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
 	}
 }
@@ -115,17 +81,6 @@ func BodyCollider(pos Vec, radius float64) protocol.Collider {
 		Center: [3]float32{float32(c[0]), float32(c[1]), float32(c[2])},
 		Half:   [3]float32{float32(radius), 0, 0},
 		Quat:   [4]float32{0, 0, 0, 1},
-	}
-}
-
-// RoverCollider is a rover's hull box at pos, oriented by q.
-func RoverCollider(pos Vec, q Quat) protocol.Collider {
-	c := pos.Add(Rotate(q, Vec{0, RoverBoxH, 0}))
-	return protocol.Collider{
-		Kind:   protocol.ColliderBox,
-		Center: [3]float32{float32(c[0]), float32(c[1]), float32(c[2])},
-		Half:   [3]float32{RoverHalfX, RoverHalfY, RoverHalfZ},
-		Quat:   [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
 	}
 }
 

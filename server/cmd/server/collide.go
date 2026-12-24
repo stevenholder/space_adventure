@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"space-adventure/server/internal/defs"
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
@@ -86,9 +87,9 @@ func runCollide(args []string) error {
 		var pos, vel [3]float64
 		grounded := s.Grounded
 		if s.Hull != nil {
-			hull := make([]sim.HullSphere, len(s.Hull.Spheres))
+			hull := make([]defs.HullSphere, len(s.Hull.Spheres))
 			for i, h := range s.Hull.Spheres {
-				hull[i] = sim.HullSphere{Off: sim.Vec(h.Off), R: h.R}
+				hull[i] = defs.HullSphere{At: h.Off, R: h.R}
 			}
 			pos, vel = sim.ResolveHull(s.Pos, s.Vel, sim.Quat(s.Hull.Quat), hull, cs)
 		} else {

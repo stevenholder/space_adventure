@@ -37,7 +37,7 @@ func TestBodiesCollide(t *testing.T) {
 
 	// a straight into the rover's origin: the hull box shoves it out the
 	// shallowest way, which from the middle is up -- it ends standing on the
-	// roof, feet at RoverBoxH+RoverHalfY over the origin, minus the sphere's
+	// roof, feet at the box's top over the origin, minus the sphere's
 	// own offset. Anything less is still inside the hull.
 	s.mu.Lock()
 	roverPos := rover.Pos // read under the lock: the tick writes it every step
@@ -47,7 +47,8 @@ func TestBodiesCollide(t *testing.T) {
 		rowOf(t, a, aID)
 	}
 	ra = rowOf(t, a, aID)
-	out := sim.RoverBoxH + sim.RoverHalfY - sim.BodySphereH + sim.BodyRadius
+	box := s.reg.Vehicles[publicRover].Hull.Box
+	out := box.Center[1] + box.Half[1] - sim.BodySphereH + sim.BodyRadius
 	if d := dist32(ra.Pos, toF32(roverPos)); d < out-0.01 {
 		t.Errorf("a body inside the rover is %.3f m from its origin, want ≥ %.2f (out of the hull)", d, out)
 	}

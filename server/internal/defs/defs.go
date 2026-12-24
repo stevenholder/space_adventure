@@ -408,19 +408,22 @@ type Natural struct {
 // EntityDef is one entity type's render/health/hitbox def
 // (server/data/items.json, "entity_defs").
 type EntityDef struct {
-	Type      string `json:"type"`
-	Asset     string `json:"asset"`
-	MaxHealth int    `json:"max_health"`
-	Hitbox    struct {
-		Radius float64 `json:"radius"`
-		Height float64 `json:"height"`
-	} `json:"hitbox"`
+	Type       string  `json:"type"`
+	Asset      string  `json:"asset"`
+	MaxHealth  int     `json:"max_health"`
+	Hitbox     Hitbox  `json:"hitbox"`
 	Damageable bool    `json:"damageable"`
 	Respawn    float64 `json:"respawn,omitempty"`
 	// Headshots (Phase 28): a hitscan hit in the top HeadZone of this
 	// body's hitbox pays the weapon's headshot_mult. For NPCs the archetype's
 	// own `headshots` decides (one "npc" row serves every archetype).
 	Headshots bool `json:"headshots,omitempty"`
+}
+
+// Hitbox is an entity's upright capsule.
+type Hitbox struct {
+	Radius float64 `json:"radius"`
+	Height float64 `json:"height"`
 }
 
 // Mission is one template from server/data/missions.json (Phase 10,
@@ -751,9 +754,12 @@ type Registry struct {
 	Unlocks      []UnlockRequirement
 	Items        map[string]Item
 	Entities     map[string]EntityDef
-	NPCs         map[string]NPC
-	Zones        map[string]Zone
-	Loot         map[string][]LootEntry
+	// Vehicles is vehicles.json by id, VehicleList in file order.
+	Vehicles    map[string]*Vehicle
+	VehicleList []Vehicle
+	NPCs        map[string]NPC
+	Zones       map[string]Zone
+	Loot        map[string][]LootEntry
 	// Phase 14: wildlife herds (wildlife.json), file order kept.
 	Herds []Herd
 	// Phase 12: nodes and recipes, indexed by id; the slices keep file order
@@ -977,6 +983,9 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	for _, ed := range itemsF.EntityDefs {
 		reg.Entities[ed.Type] = ed
 	}
+	if err := loadVehicles(fsys, reg); err != nil {
+		return nil, err
+	}
 	if raw, err := fs.ReadFile(fsys, "natural.json"); err == nil {
 		var nf struct {
 			Families []Natural `json:"families"`
@@ -1097,6 +1106,7 @@ type payload struct {
 	Items     map[string]Item       `json:"items"`
 	Entities  map[string]EntityDef  `json:"entities"`
 	NPCs      map[string]payloadNPC `json:"npcs"`
+	Vehicles  []Vehicle             `json:"vehicles,omitempty"` // docs/VEHICLES.md
 	Constants payloadConstants      `json:"constants"`
 	// Phase 11: the skill roster and synergies ride to the client for the
 	// K panel and the predictor's efficacy mirror. Additive JSON — old
@@ -1133,6 +1143,7 @@ func buildPayload(reg *Registry) ([]byte, error) {
 	p := payload{
 		Items:      reg.Items,
 		Entities:   reg.Entities,
+		Vehicles:   reg.VehicleList,
 		Skills:     reg.Skills,
 		Synergies:  reg.Synergies,
 		EquipSlots: reg.EquipSlots,

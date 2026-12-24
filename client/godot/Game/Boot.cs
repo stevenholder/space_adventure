@@ -176,22 +176,9 @@ namespace SpaceAdventure.Game
         /// <summary>k_rate (GDD flight input map): mouse px/s → rad/s.</summary>
         private const float KRate = 0.0022f;
 
-        // GDD "Rover seats" seat_eye column, sim frame, indexed by seat.
-        private static readonly Vec3[] RoverSeatEye =
-        {
-            default,
-            new Vec3(-0.35, 1.55, +0.10), // driver
-            new Vec3(+0.35, 1.55, -0.40), // passenger
-        };
-
-        // GDD "Seats and occupancy" ship seat_eye column, sim frame.
-        private static readonly Vec3[] ShipSeatEye =
-        {
-            default,
-            new Vec3(0.00, 2.21, +1.90), // pilot
-            new Vec3(+0.35, 2.21, +0.75),
-            new Vec3(-0.35, 2.21, +0.75),
-        };
+        /// <summary>A vehicle's row in the defs, null before they came or for anything else.</summary>
+        private VehicleDef VehicleOf(uint id) =>
+            _views.TryGet(id, out var v) && (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship) ? _views.Defs.Vehicle(v.Label) : null;
 
         /// <summary>The seated vehicle's EntityType, 0 when on foot.</summary>
         private ushort SeatKind =>
@@ -1486,9 +1473,7 @@ namespace SpaceAdventure.Game
             }
             else return; // no vehicle row seen yet; keep last camera pose
 
-            var table = ship ? ShipSeatEye : RoverSeatEye;
-            int seat = _seat < table.Length ? _seat : 1;
-            _camera.GlobalPosition = hull * Frame.ToGodot(table[seat]);
+            _camera.GlobalPosition = hull * Frame.ToGodot(VehicleOf(_seatVehicle)?.Eye(_seat) ?? new Vec3(0, 1.6, 0));
 
             // The pilot's camera is hull-fixed: orientation IS the ship's
             // attitude, the mouse steers the ship, not the view (GDD "Camera
@@ -1559,6 +1544,7 @@ namespace SpaceAdventure.Game
                 };
                 RigPilot(ref finp); // Travel.cs
                 _ship.Colliders = WithMovingBodies(_seatVehicle);
+                _ship.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _ship.Apply(_seq, finp);
                 _net.Send(Encode.Input(
                     (float)finp.Thrust, (float)finp.Roll,
@@ -1572,6 +1558,7 @@ namespace SpaceAdventure.Game
                 // key is throttle, strafe keys steer (PROTOCOL "input").
                 double throttle = li.MoveY, steer = li.MoveX;
                 _rover.Colliders = WithMovingBodies(_seatVehicle);
+                _rover.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _rover.Apply(_seq, throttle, steer);
                 _net.Send(Encode.Input((float)throttle, (float)steer, 0, 0, 0, 0, _seq, 2));
                 return;
@@ -1986,8 +1973,7 @@ namespace SpaceAdventure.Game
                 case Msg.SeatResult:
                 {
                     SeatResult sr = Decode.SeatResult(frame.Reader);
-                    ushort crew = _views.TryGet(sr.EntityId, out var sv) && sv.Type == EntityType.Ship
-                        ? (ushort)3 : (ushort)2;
+                    int crew = VehicleOf(sr.EntityId)?.Seats.Count ?? 0;
                     if (sr.Result == SeatResult.Occupied && sr.Seat < crew)
                     {
                         // That seat is taken — walk down the bench.
@@ -2371,7 +2357,7 @@ namespace SpaceAdventure.Game
                 {
                     Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
                     var quat = new Quat(q.X, q.Y, q.Z, q.W);
-                    _moving.Add(v.Type == EntityType.Vehicle ? Sim.Collide.RoverCollider(pos, quat) : Sim.Collide.ShipCollider(pos, quat));
+                    if (_views.Defs.Vehicle(v.Label) is VehicleDef vd && vd.Collider(pos, quat, out var hull)) _moving.Add(hull);
                 }
                 else if (v.Type == EntityType.Structure)
                 {
@@ -2762,15 +2748,8 @@ namespace SpaceAdventure.Game
             }
         }
 
-        /// <summary>Phase 30: a vehicle's hold in kg, from the vehicle item whose asset it is drawn with.</summary>
-        private double CargoOf(EntityView v)
-        {
-            string asset = v.Type == EntityType.Ship ? "ship.v1" : "vehicle.rover.v1";
-            if (_character.Defs.Entities != null && _character.Defs.Entities.TryGetValue(v.Type == EntityType.Ship ? "ship" : "vehicle", out var ed) && !string.IsNullOrEmpty(ed.Asset)) asset = ed.Asset;
-            foreach (var kv in _character.Defs.Items ?? new System.Collections.Generic.Dictionary<string, ItemDef>())
-                if (kv.Value.Kind == "vehicle" && kv.Value.Asset == asset && kv.Value.Cargo > 0) return kv.Value.Cargo;
-            return 0;
-        }
+        /// <summary>Phase 30: a vehicle's hold in kg.</summary>
+        private double CargoOf(EntityView v) => _character.Defs.Vehicle(v.Label)?.Cargo ?? 0;
 
         /// <summary>F on a structure: a station opens the craft panel on it, a chest the chest panel, a site the deliver panel.</summary>
         private void OpenStructure(EntityView v)

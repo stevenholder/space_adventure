@@ -493,6 +493,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("skills")] public List<SkillDef> Skills { get; set; }
         [JsonProperty("synergies")] public List<SynergyDef> Synergies { get; set; }
         [JsonProperty("entities")] public Dictionary<string, EntityDef> Entities { get; set; }
+        /// <summary>vehicles.json; null from an older server.</summary>
+        [JsonProperty("vehicles")] public List<VehicleDef> Vehicles { get; set; }
         [JsonProperty("npcs")] public Dictionary<string, NpcDef> Npcs { get; set; }
         // Phase 12: nodes and recipes in file order, and the constants.
         [JsonProperty("nodes")] public List<NodeDef> Nodes { get; set; } = new List<NodeDef>();
@@ -680,6 +682,9 @@ namespace SpaceAdventure.Net
         public string EntityAsset(string type) =>
             Entities != null && type != null && Entities.TryGetValue(type, out EntityDef d)
                 ? d.Asset ?? "" : "";
+
+        /// <summary>A vehicle's row by the id its spawn names, null when there is none.</summary>
+        public VehicleDef Vehicle(string id) => Vehicles?.Find(v => v.Id == id);
 
         /// <summary>
         /// The model id for an NPC archetype ("npc.grunt"). Distinct from

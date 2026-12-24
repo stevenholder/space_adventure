@@ -415,8 +415,7 @@
       "asset": "ship.v1",
       "stack_max": 1,
       "desc": "Your own ship, built at your dock and parked on its pad. Owning it is flying it.",
-      "weight": 0.1,
-      "cargo": 1500.0
+      "weight": 0.1
     },
     {
       "id": "armor.helmet.scout",
@@ -2020,8 +2019,7 @@
       "asset": "vehicle.rover.v1",
       "stack_max": 1,
       "desc": "Your own rover, parked at your dock. Owning it is driving it.",
-      "weight": 0.1,
-      "cargo": 400.0
+      "weight": 0.1
     }
   ],
   "entity_defs": [
@@ -2058,28 +2056,6 @@
       },
       "damageable": true,
       "respawn": 3.0
-    },
-    {
-      "$comment": "Phase 4 rover. Not damageable: no criterion shoots it, and a destroyed only-vehicle would strand the playable proof. The hitbox exists for interaction targeting only - vehicle collision is the origin point (GDD).",
-      "type": "vehicle",
-      "asset": "vehicle.rover.v1",
-      "max_health": 200,
-      "hitbox": {
-        "radius": 1.2,
-        "height": 1.6
-      },
-      "damageable": false
-    },
-    {
-      "$comment": "Phase 5 ship. Same reasoning as the rover: not damageable, origin-point collision, hitbox for interaction targeting only.",
-      "type": "ship",
-      "asset": "ship.v1",
-      "max_health": 400,
-      "hitbox": {
-        "radius": 2.0,
-        "height": 2.6
-      },
-      "damageable": false
     },
     {
       "$comment": "Phase 12 node (ore/wreck). Not damageable: yields are taken with a tool, not a rifle. max_health here is unused - a placement takes its pool from nodes.json `yields`. The hitbox is for interaction targeting.",

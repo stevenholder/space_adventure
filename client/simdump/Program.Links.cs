@@ -5,6 +5,7 @@
 using System.Collections.Generic;
 using SpaceAdventure.Game;
 using SpaceAdventure.Net;
+using SpaceAdventure.Sim;
 
 internal static partial class Program
 {
@@ -61,18 +62,19 @@ internal static partial class Program
         Defs d;
         try { d = LoadItems(null); }
         catch (System.Exception e) { Check("link: items.json loads", false, e.Message); return; }
-        // LoadItems reads items only; the entity defs (asset per entity type) as the defs payload carries them.
-        d.Entities = new Dictionary<string, EntityDef>
-        {
-            ["vehicle"] = new EntityDef { Type = "vehicle", Asset = "vehicle.rover.v1" },
-            ["ship"] = new EntityDef { Type = "ship", Asset = "ship.v1" },
-        };
-        Check("link: the rover entity is vehicle.rover (cargo 400), the ship ship.v1 (cargo 1500), as cargo.go vehicleItemOf",
-            VehicleLink.VehicleItemOf(d, EntityType.Vehicle)?.Id == "vehicle.rover" && VehicleLink.VehicleItemOf(d, EntityType.Ship)?.Id == "ship.v1"
-            && VehicleLink.VehicleItemOf(d, EntityType.Vehicle).Cargo > 0);
+        string rows = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindItems()), "vehicles.json"));
+        d.Vehicles = Newtonsoft.Json.JsonConvert.DeserializeObject<Defs>(rows).Vehicles;
+        VehicleDef rover = d.Vehicle("vehicle.rover"), ship = d.Vehicle("ship.v1");
+        Check("vehicles: the rover and the ship are rows, with the holds and seats they had", rover?.Cargo == 400 && ship?.Cargo == 1500
+            && rover.Seats.Count == 2 && ship.Seats.Count == 3 && rover.Moves == "ground" && ship.Moves == "air");
+        Check("vehicles: a seat's eye is its row's, and one that is not there does not throw",
+            rover.Eye(2).Equals(new Vec3(0.35, 1.55, -0.40)) && ship.Eye(1).Equals(new Vec3(0, 2.21, 1.90)) && rover.Eye(9).Y == 1.6);
+        Check("vehicles: the ship's hull is three spheres of 1.4 m and a box round its middle", ship.Spheres.Length == 3
+            && ship.Spheres[0].R == 1.40 && ship.Spheres[0].Off.Equals(new Vec3(0, 1.30, 2.40))
+            && ship.Collider(new Vec3(0, 150, 0), Quat.Identity, out var box) && box.Half.Equals(new Vec3(1.40, 1.30, 3.60)) && box.Center.Y == 151.30);
         const string me = "Kade";
         const float reach = 6f;
-        VehicleLink.Candidate C(uint id, ushort t, string owner, float m) => new VehicleLink.Candidate(id, t, owner, m);
+        VehicleLink.Candidate C(uint id, ushort t, string owner, float m) => new VehicleLink.Candidate(id, t, t == EntityType.Ship ? "ship.v1" : "vehicle.rover", owner, m);
         string why;
         uint got = VehicleLink.Pick(d, me, new[] { C(1, EntityType.Vehicle, "", 2), C(2, EntityType.Vehicle, me, 4) }, reach, out why);
         Check("link: a shared rover at 2 m and my hauler at 4 m -> my hauler", got == 2 && why == "", $"{got} '{why}'");
@@ -90,7 +92,7 @@ internal static partial class Program
         Check("link: no name of mine yet never matches the public rover's empty owner", got == 0, $"{got}");
         got = VehicleLink.Pick(d, me, new[] { C(5, EntityType.Structure, me, 1), C(6, EntityType.Player, me, 1) }, reach, out why);
         Check("link: chests and players are not vehicles", got == 0 && why == "no vehicle of yours within 6 m", $"{got} '{why}'");
-        var noCargo = new Defs { Items = new Dictionary<string, ItemDef> { ["vehicle.rover"] = new ItemDef { Id = "vehicle.rover", Kind = "vehicle", Asset = "vehicle.rover.v1" } }, Entities = d.Entities };
+        var noCargo = new Defs { Vehicles = new List<VehicleDef> { new VehicleDef { Id = "vehicle.rover" } } };
         got = VehicleLink.Pick(noCargo, me, new[] { C(2, EntityType.Vehicle, me, 3) }, reach, out why);
         Check("link: my vehicle without a cargo hold -> none (server: wrong_station)", got == 0 && why.Contains("no cargo hold"), $"{got} '{why}'");
     }

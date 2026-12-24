@@ -89,7 +89,7 @@ func runDrive(args []string) error {
 		Kind: sim.EntityKind(protocol.EntityTypeVehicle),
 		Pos:  [3]float64(start.Pos),
 		Quat: [4]float64(sim.QuatFromBasis(terrain.Cross(up, start.Facing), up, start.Facing)),
-		Data: &sim.VehicleState{Grounded: true},
+		Data: sim.NewVehicleState(reg.Vehicles["vehicle.rover"]),
 	}
 	v := e.Data.(*sim.VehicleState)
 

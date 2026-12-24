@@ -9,13 +9,10 @@ package sim
 import (
 	"math"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
-
-// CrewSizeShip is crew_size_ship (GDD "Seats and occupancy"): seat 1 the
-// pilot, seats 2–3 passengers.
-const CrewSizeShip = 3
 
 // PadDist is pad_dist (GDD "Phase 5"): the landing pad sits this far from
 // spawn along the spawn bearing rotated −90° about up — perpendicular to
@@ -64,8 +61,8 @@ type ShipState struct {
 }
 
 // NewShipState builds a parked ship's state for the given owner.
-func NewShipState(owner string) *ShipState {
-	return &ShipState{SeatBank: SeatBank{Crew: CrewSizeShip}, Grounded: true, Owner: owner}
+func NewShipState(def *defs.Vehicle, owner string) *ShipState {
+	return &ShipState{SeatBank: SeatBank{Def: def}, Grounded: true, Owner: owner}
 }
 
 func (s *ShipState) Bank() *SeatBank { return &s.SeatBank }
