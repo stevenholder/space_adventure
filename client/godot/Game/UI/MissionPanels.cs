@@ -158,16 +158,18 @@ namespace SpaceAdventure.Game.UI
     public sealed class PartyView : ModalView
     {
         private readonly PartyState _party;
+        private readonly Func<IEnumerable<PlaceDef>> _places;
         private readonly Func<List<(uint id, string name)>> _nearby;
         private readonly Func<ushort> _nextSeq;
         private readonly Action<byte[]> _send;
 
-        public PartyView(Control root, PartyState party,
+        public PartyView(Control root, PartyState party, Func<IEnumerable<PlaceDef>> places,
             Func<List<(uint id, string name)>> nearby,
             Func<ushort> nextSeq, Action<byte[]> send)
             : base(root, "Party", 340)
         {
             _party = party;
+            _places = places;
             _nearby = nearby;
             _nextSeq = nextSeq;
             _send = send;
@@ -189,8 +191,12 @@ namespace SpaceAdventure.Game.UI
             body.AddChild(Styles.Header("Members"));
             if (_party.InParty)
             {
-                foreach (var (id, name) in _party.Members)
-                    body.AddChild(Styles.Card(Styles.Shield, Face(name, Styles.Shield), name, Styles.Cream, "in your party"));
+                foreach (var m in _party.Members)
+                {
+                    string where = PartyState.Where(m, _places());
+                    Color c = m.away ? Styles.Dust : Styles.Shield;
+                    body.AddChild(Styles.Card(c, Face(m.name, c), m.name, Styles.Cream, where == "" ? "in your party" : where));
+                }
                 body.AddChild(Styles.Gap(4));
                 var leave = Styles.Button("LEAVE PARTY", true, () => { _send(Cmd(Op.PartyLeave, "{}")); Rebuild(); });
                 leave.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;

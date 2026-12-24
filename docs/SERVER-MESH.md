@@ -510,6 +510,7 @@ M1 (store and two processes), M3 (over the wire) or M4 (under load).
 | F28 | A host of `haven` meets a `home` building with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
 | F29 | A client is slow to build the destination | destination | flies on; the ground appears when built | M3 |
 | F30 | A renewal, a save or a commit waits for a lock while the lease runs out | nobody; it is refused once it has the lock | reconnects | M1 |
+| F31 | The database's primary is lost and a standby takes over without the last commits | whoever the standby's rows name; saves built on lost ones are refused by epoch or `save_rev` | back to the last state the standby had, perhaps on the other side of a border | M4 |
 
 **Must hold after every test**, checked by a query over the database: one owner
 per character; every item uid exists once across bags, equipment, fitted
@@ -550,8 +551,6 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
   lease is lost the process ends, and its restart takes the place again.
 - A server **without** `SA_MESH=1` refuses to start on a Postgres database while
   a mesh host's lease is live.
-
-Not there yet: the party's two minutes.
 
 Known gap: an item dropped on the ground, or in a bag left by a death, exists
 in memory only. If the character was edited **through another host** in the last
@@ -637,8 +636,6 @@ The source's side is `server/internal/server/travel.go`, the destination's
   with `no_ground`). A full join there sends no `terrain`. A login there sits in
   the pilot's seat of its own ship; if that has left the world, of a new one at
   the character's `safe_place`.
-- A party membership ends when the character leaves the host. It lasts once
-  parties are in the database.
 - A host takes the arrivals of a dead one before it is ready.
 - Metrics: `space_adventure_mesh_crossings_total{outcome}`,
   `space_adventure_mesh_freeze_seconds` (hosts) and
@@ -700,8 +697,6 @@ bank, missions and people there are not decided. Its look is
 [HAVEN_STATION](visual/HAVEN_STATION.md) (#298); what stops a ship is `solids`,
 fitted to what is drawn.
 
-**Not there yet:** the durable party.
-
 ## Ships across the border (M3, fourth part)
 
 Code: `server/internal/server/neighbours.go`. Every tick a host sends the ships
@@ -745,6 +740,49 @@ stream and gets every phase.
   taken to where the ship is.
 
 **Default chosen, open to review:** the rule about the owner.
+
+## A party (M3, sixth part)
+
+A party is rows in `mesh_party`, with nothing about it in one host's hands: it
+lasts across a border, a lost connection and a restarted host.
+
+- **Any host with a member may change it**, one change at a time across the mesh
+  (an advisory lock; parties are few). A host reads the parties of its players
+  again every second and after each change, and what it reads is what holds.
+- **Two minutes** (Q6): a member nobody plays is marked `away` and dropped after
+  that. The time runs from the character's last save, or from its release.
+  Whoever is alone is in no party.
+- **`party_update`** (`docs/PROTOCOL.md`) names everybody. `id` is 0 for one this
+  host does not show, `place` says where one in another place is, and `away`
+  that nobody plays them. A member seen across the border keeps an id.
+- An invitation is still for somebody the host shows, and in the same place.
+  Mission credit and shared missions reach only members in the same place (M5).
+- A single host is unchanged: its parties end with the connection.
+
+
+## Before production
+
+Nothing here is done, and all of it needs the owner's approval. Read from the
+production cluster on 2026-12-24, without changing it: four equal nodes of 4
+cores and 8 GB, nearly idle, disks local to a node, one game server and two
+database instances.
+
+- **Room is no problem.** The server uses under 0.1 core and the mesh stack asks
+  for little more. Measured with a throwaway Postgres on each node: a commit
+  takes 1.4 to 3 ms (99 % under 4 ms on three nodes, 92 ms on the control-plane
+  node), a round trip between nodes 1 ms. A crossing commits a handful of times,
+  against a target of 500 ms.
+- **The standby follows without being waited for**, so losing the primary can
+  lose the last commits: F31. It can undo a crossing but should not copy
+  anything, which M4 has to prove. Waiting for the standby
+  (`postgresql.synchronous`, `dataDurability: preferred`) costs about one more
+  round trip and disk write per commit, and goes on alone if the standby is down.
+- **There are no network policies.** Host-to-host and gateway traffic relies on
+  `SA_MESH_SECRET` alone; it needs a real one, and port 8090 no ingress.
+- **Hosts, gateways and the two database instances should not share a node**, or
+  one node takes several of them at once. The server and a database instance
+  share one now.
+- A trial there gets its own namespace and its own database, never `space-db`.
 
 ## Rollback and kill switch
 

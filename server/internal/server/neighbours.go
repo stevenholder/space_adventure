@@ -67,6 +67,7 @@ type neighbourRider struct {
 	Health int               `json:"health"`
 	Flags  uint8             `json:"flags"`
 	Data   string            `json:"data"`
+	Char   string            `json:"char,omitempty"` // the character's public id
 	Held   string            `json:"held,omitempty"`
 	Worn   map[string]string `json:"worn,omitempty"` // looks and armor, by slot
 
@@ -160,6 +161,9 @@ func (s *Server) neighbourShip(e *sim.Ent, v *sim.ShipState, to *defs.Place) nei
 		}
 		r := neighbourRider{ID: who, was: s.mesh.twins[who], Seat: uint16(seat), Health: c.entity.Health, Flags: c.flags(s.tickNo),
 			Data: string(playerSpawnData(c.entity)), Worn: map[string]string{}, c: c}
+		if c.ident != nil && c.ident.mesh != nil {
+			r.Char = c.ident.mesh.char.ID
+		}
 		for slot, look := range map[string]string{slotHair: c.entity.Hair, slotSkin: c.entity.Skin, slotSuit: c.entity.Suit} {
 			if look != "" {
 				r.Worn[slot] = look

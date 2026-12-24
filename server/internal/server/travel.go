@@ -648,7 +648,7 @@ func (s *Server) departed(t *trip) {
 			c.xpPending = nil
 		}
 		s.freeSeat(c)
-		s.removeFromParty(c) // ponytail: until parties are durable (M3)
+		s.removeFromParty(c) // from the members here
 		delete(s.clients, c.id)
 		delete(s.seated, c)
 		if s.seats[c.seatToken] == c {

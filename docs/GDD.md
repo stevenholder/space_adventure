@@ -2591,7 +2591,9 @@ progress and rewards; it asserts none of them.
 - **Max 4, session-scoped, leaderless.** Any member may invite; anyone
   may leave; the party dissolves when one member remains. Nothing about
   a party persists — reconnecting means re-inviting, which at this scale
-  is a feature, not a gap.
+  is a feature, not a gap. **On the server mesh** (`docs/SERVER-MESH.md`) a
+  party lasts: across a border, and two minutes for a member who lost the
+  connection.
 - **Forming**: two paths to the same cmd. Look at a player within
   interact range and press E ("invite to party"), or open the party
   panel (P) and invite from the nearby-player roster. The invitee gets

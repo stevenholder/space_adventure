@@ -206,6 +206,7 @@ type flyer struct {
 	arrived  []int     // len(path) at each arrival
 	stray    int       // rows of a world it has left
 	err      error
+	party    string      // the last roster: name@id, name>place or name-, in order
 	quiet    atomic.Bool // sends nothing
 }
 
@@ -274,6 +275,10 @@ func (f *flyer) read() {
 				f.id, f.ship = tr.IDs[f.id], tr.IDs[f.ship]
 				f.arrived = append(f.arrived, len(f.path))
 				ready = tr.ID
+			}
+		case protocol.MsgEvent:
+			if ev, _ := protocol.DecodeEvent(b[2:]); ev.EventID == protocol.EventPartyUpdate {
+				f.party = rosterText(ev.Data)
 			}
 		case protocol.MsgSnapshot:
 			sn, err := protocol.DecodeSnapshot(b[2:])

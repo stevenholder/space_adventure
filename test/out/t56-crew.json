@@ -1,0 +1,90 @@
+{
+ "checks": [
+  {
+   "name": "ada sits in her ship",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "three in a party",
+   "ok": true,
+   "detail": "ada,bo,cy"
+  },
+  {
+   "name": "bo is aboard",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the ship crosses with both",
+   "ok": true,
+   "detail": "approach,hold,arrive"
+  },
+  {
+   "name": "nobody else is out there",
+   "ok": true,
+   "detail": "3 entities told"
+  },
+  {
+   "name": "the party is still one",
+   "ok": true,
+   "detail": "ada,bo,cy?>haven"
+  },
+  {
+   "name": "cy sees it fly on, with both aboard",
+   "ok": true,
+   "detail": "ada>space,bo>space,cy"
+  },
+  {
+   "name": "and knows where they are",
+   "ok": true,
+   "detail": "ada>space,bo>space,cy"
+  },
+  {
+   "name": "held for less than half a second",
+   "ok": true,
+   "detail": "14.8 ms"
+  },
+  {
+   "name": "back at Haven, both in their seats",
+   "ok": true,
+   "detail": "approach,hold,arrive,approach,hold,arrive"
+  },
+  {
+   "name": "all together again",
+   "ok": true,
+   "detail": "ada,bo,cy"
+  },
+  {
+   "name": "to cy it was one ship all along",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the same bag",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "one connection each",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the game rode along and kept seat and party",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "nothing went wrong in it",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "its ship did not jump, no frame stood still",
+   "ok": true,
+   "detail": "3.97 m beyond its speed, longest frame 55 ms"
+  }
+ ],
+ "overall": "PASS"
+}

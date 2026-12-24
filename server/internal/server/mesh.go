@@ -81,6 +81,9 @@ type meshState struct {
 	heard  map[string]*neighbour // by host
 	ghosts map[uint32]*ghost     // by the id here
 	twins  map[uint32]twin       // of what crossed to here, by the id here
+	// Parties (partymesh.go).
+	partyMu   sync.Mutex // one reading of them at a time; before s.mu
+	partyStay time.Duration
 
 	// unsaved is what the database has not confirmed yet. Under structWriteMu.
 	unsaved meshBatch
@@ -171,7 +174,8 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{}, left: map[string]time.Time{}, stay: vehicleStay,
 		here: s.reg.PlaceByID(o.Place), capacity: o.Capacity, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
 		feeds: map[*defs.Place]chan *neighbourFrame{}, told: map[*defs.Place]bool{}, heard: map[string]*neighbour{}, ghosts: map[uint32]*ghost{}, twins: map[uint32]twin{},
-		fatal: make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
+		partyStay: partyStay,
+		fatal:     make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
 	m.wg.Go(func() { m.renew(run) })
 	for waited := false; ; {
 		if err = host.TakePlace(ctx, m.place); err == nil {
@@ -195,6 +199,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	s.mesh = m
 	m.wg.Go(func() { s.meshUpkeep(run) })
 	s.startNeighbours(run, m)
+	m.wg.Go(func() { s.partyUpkeep(run) })
 	log.Printf("mesh: host %s has %s", host.UID, o.Place)
 	return nil
 }
