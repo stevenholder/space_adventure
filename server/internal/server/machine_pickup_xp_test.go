@@ -281,9 +281,10 @@ func TestPickUpWhileQueuerComesAndGoes(t *testing.T) {
 		waitRows(t, st, func(rows []store.Structure) bool { return len(rows) == 2 })
 		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
 			w.s.mu.Lock()
-			n := len(w.s.clients)
+			// Her seat stays taken until her last save is done.
+			left := len(w.s.clients) == 1 && w.s.seats[ana] == nil
 			w.s.mu.Unlock()
-			if n == 1 {
+			if left {
 				break
 			}
 			if time.Now().After(deadline) {
