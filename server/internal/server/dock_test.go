@@ -189,6 +189,15 @@ func TestDeliverBillPartyAndCompletion(t *testing.T) {
 	standAt(s, ca, pos, f, sim.Vec{})
 	give(ca, store.Stack{Item: "site.dock", Qty: 1})
 	site := placedID(t, a.cmdOK(t, 1, protocol.OpPlace, `{"item":"site.dock"}`))
+	// The next tick announces the site. Read that now: a late one would sit
+	// among the frames of the swap below (#312).
+	for {
+		if sp, err := protocol.DecodeSpawn(b.ws.nextOf(t, protocol.MsgSpawn)); err != nil {
+			t.Fatal(err)
+		} else if sp.EntityID == site {
+			break
+		}
+	}
 	standAt(s, ca, pos, f, aimLook(pos, target))
 	bpos := placeTarget(s, target, f)
 	standAt(s, cb, bpos, f.Scale(-1), aimLook(bpos, target))
