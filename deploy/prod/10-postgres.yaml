@@ -17,6 +17,15 @@ metadata:
     app.kubernetes.io/part-of: space-adventure
 spec:
   instances: 2
+  # A commit waits until the standby has it too, so a failover loses nothing
+  # the game was told is saved: no item, no crossing between places
+  # (docs/SERVER-MESH.md F31). `preferred`: while the standby is away, commits
+  # go on without it rather than stop the game, and are only on the primary.
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: preferred
   # The postgres superuser secret (space-db-superuser) exists for the
   # runbook's restore drill and future migrations — the app user can't
   # CREATE DATABASE, and a drill that can't run isn't a drill.
