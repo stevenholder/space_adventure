@@ -22,6 +22,7 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 // expectFor is how long room is kept after it was last asked for: a little
@@ -405,7 +406,7 @@ func (s *Server) addShip(id uint32, owner, name string, pos, vel sim.Vec, quat [
 	s.ownerNames[owner] = name
 	v := sim.NewShipState(owner)
 	v.OwnerName, v.Grounded = name, false
-	v.Space = pos.Len() >= sim.SpaceRadius
+	v.Space = pos.Len() >= s.terrain.Datum()-terrain.PlanetRadius+sim.SpaceRadius
 	if id == 0 {
 		id = s.nextWorldID()
 	}

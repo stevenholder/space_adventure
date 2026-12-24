@@ -184,6 +184,7 @@ namespace SpaceAdventure.Net
     {
         public const byte Box = 0;
         public const byte Sphere = 1;
+        public const byte Tread = 2;
     }
 
     public static class Wire

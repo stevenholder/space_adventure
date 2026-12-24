@@ -127,7 +127,7 @@ public partial class Boot
         // Signed in out here: until its terrain comes, the planet is a ball.
         _standIn = true;
         double radius = places.Find(p => !p.Space)?.Radius ?? TerrainField.PlanetRadius;
-        _terrain = WithDecks(new TerrainField(Enumerable.Repeat(radius, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray()));
+        _terrain = WithDecks(new TerrainField(Enumerable.Repeat(radius, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), radius));
         _sfx.Terrain = _terrain;
         _hudView.Terrain = _terrain;
         LoadStage(BuildWorld());
@@ -226,7 +226,7 @@ public partial class Boot
         // would hide the planet and the other the stars.
         if (_environment?.Environment is not { FogEnabled: true } env) return;
         if (_fogDensity < 0) _fogDensity = env.FogDensity;
-        float air = AirAt(_camera.GlobalPosition.Length());
+        float air = AirAt(_camera.GlobalPosition.Length() - (float)(_terrain.Datum - TerrainField.PlanetRadius));
         if (_fogDensity * air == env.FogDensity) return;
         env.FogDensity = _fogDensity * air;
         (env.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("air", air);
@@ -322,7 +322,7 @@ public partial class Boot
                 // What the pilot sees: how far the drawn ship is from where its speed takes it.
                 Vec3 at = _ship.Smooth.Pos;
                 double off = (at - last).Length - FlightRules.VmaxBoost * took;
-                if (seen && off > jump && at.Length > 200) // sitting down is one, on the pad
+                if (seen && off > jump && at.Length > _terrain.Datum + 50) // sitting down is one, on the pad
                 {
                     jump = off;
                     if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length:F0} to {at.Length:F0} m from the centre, frame {took * 1000:F0} ms, {_ship.PendingCount} inputs waiting, held {_net.Held}");
@@ -356,7 +356,7 @@ public partial class Boot
             _net.Send(Encode.Board(ship.Id, 1));
             if (!await Until(() => Piloting && _ship.Ready, 5)) { Fail("could not board"); return; }
             _rigCourse = _ship.State.Pos;
-            if (!await Until(() => _ship.State.Pos.Length > 700, 40)) { Fail("no flight"); return; }
+            if (!await Until(() => _ship.State.Pos.Length > _terrain.Datum + 550, 40)) { Fail("no flight"); return; }
             Shot("1-leaving");
             if (!await Until(() => _here?.Space == true, 40)) { Fail("not in space"); return; }
         }
@@ -387,7 +387,7 @@ public partial class Boot
         Shot("3-space");
         if (!await Until(() => { _rigCourse = _ship.State.Pos * -1; return _here?.Space == false; }, 90)) { Fail("not back"); return; }
         Shot("4-back");
-        if (!await Until(() => { _rigCourse = _ship.State.Pos * -1; return _ship.State.Pos.Length < 450; }, 40)) { Fail("no approach"); return; }
+        if (!await Until(() => { _rigCourse = _ship.State.Pos * -1; return _ship.State.Pos.Length < _terrain.Datum + 300; }, 40)) { Fail("no approach"); return; }
         Shot("5-near");
         GD.Print($"travel: back: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, at {_ship.State.Pos.Length:F0} m, {_views.Count} views, terrain {(_standIn ? "missing" : "there")}");
         GD.Print("travel: PASS");
@@ -526,19 +526,19 @@ public partial class Boot
 
     private static void TravelChecks(Action<string, bool> Check)
     {
-        var haven = new PlaceDef { Id = "haven", Radius = 150, Leave = 1500, Enter = 1400 };
+        var haven = new PlaceDef { Id = "haven", Radius = 1500, Leave = 2850, Enter = 2750 };
         var space = new PlaceDef { Id = "space" };
         var places = new List<PlaceDef> { haven, space };
         ShipSimState At(double r, double v) => new ShipSimState { Pos = new Vec3(0, r, 0), Vel = new Vec3(5, v, 0), Quat = Quat.Identity };
-        ShipSimState s = At(1610, 40);
+        ShipSimState s = At(2960, 40);
         WallsOf(haven, places)[0].Hold(ref s);
-        Check("travel: leaving, a ship stops 100 m past the border and slides", Math.Abs(s.Pos.Y - 1600) < 1e-9 && s.Vel.Y == 0 && s.Vel.X == 5);
-        s = At(1290, -40);
+        Check("travel: leaving, a ship stops 100 m past the border and slides", Math.Abs(s.Pos.Y - 2950) < 1e-9 && s.Vel.Y == 0 && s.Vel.X == 5);
+        s = At(2640, -40);
         WallsOf(space, places)[0].Hold(ref s);
-        Check("travel: entering, the same from outside", Math.Abs(s.Pos.Y - 1300) < 1e-9 && s.Vel.Y == 0 && s.Vel.X == 5);
-        s = At(1290, 40);
+        Check("travel: entering, the same from outside", Math.Abs(s.Pos.Y - 2650) < 1e-9 && s.Vel.Y == 0 && s.Vel.X == 5);
+        s = At(2640, 40);
         WallsOf(haven, places)[0].Hold(ref s);
-        Check("travel: no wall before it", s.Pos.Y == 1290 && s.Vel.Y == 40);
+        Check("travel: no wall before it", s.Pos.Y == 2640 && s.Vel.Y == 40);
         Check("travel: a world of its own has none", WallsOf(null, places).Length == 0);
         Check("travel: the air ends below the border", AirAt(150) == 1 && AirAt(1400) == 0);
     }

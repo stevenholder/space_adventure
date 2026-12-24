@@ -1,5 +1,20 @@
 {
   "npcs": [
+    { "id": "npc.haven.quarryman", "name": "Quarry breaker", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.orehand", "name": "Ore carrier", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.belttech", "name": "Belt mechanic", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.botanist", "name": "Field botanist", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.grower", "name": "Seed keeper", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.sampler", "name": "Sample courier", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.analyst", "name": "Lab analyst", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.surveyor", "name": "Water surveyor", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.smelter", "name": "Hearth operator", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.millwright", "name": "Millwright", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.loader", "name": "Ingot handler", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.fitter", "name": "Transport fitter", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.caster", "name": "Metal caster", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.steward", "name": "Galley steward", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.custodian", "name": "Crew attendant", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     {
       "id": "npc.haven.porter",
       "name": "Freight porter",
@@ -49,6 +64,38 @@
       "worn": {
         "feet": "armor.boots.scout",
         "back": "pack.scout"
+      }
+    },
+    {
+      "id": "npc.haven.medic",
+      "name": "Rescue medic",
+      "asset": "char.player.f",
+      "kind": "resident",
+      "worn": { "feet": "armor.boots.scout" }
+    },
+    {
+      "id": "npc.haven.planner",
+      "name": "Duty officer",
+      "asset": "char.player",
+      "kind": "resident",
+      "worn": { "feet": "armor.boots.scout" }
+    },
+    {
+      "id": "npc.haven.handler",
+      "name": "Cold-chain handler",
+      "asset": "char.player",
+      "kind": "resident",
+      "worn": { "feet": "armor.boots.scout", "back": "pack.scout" }
+    },
+    {
+      "id": "npc.haven.controller",
+      "name": "Harbour controller",
+      "asset": "char.player",
+      "kind": "resident",
+      "worn": {
+        "feet": "armor.boots.scout",
+        "chest": "armor.suit.bulwark",
+        "legs": "armor.legs.bulwark"
       }
     },
     {

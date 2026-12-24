@@ -7,11 +7,11 @@
 // or sink into ground the server thinks is somewhere else, and the mismatch
 // would be worst exactly at the cube-face seams where it is hardest to debug.
 //
-// One ArrayMesh with six surfaces, UNINDEXED: every triangle carries its own
+// Home uses six unindexed surfaces. Every triangle carries its own
 // three vertices, its own face normal and its own colour, so the ground is
 // flat-shaded like everything else on it (art/README: flat-shaded, vertex
 // colours, bold silhouettes). 6 x 64 x 64 x 2 triangles is ~147k vertices,
-// built once.
+// built once. Haven uses indexed, subdivided faces for its larger radius.
 
 using Godot;
 using SpaceAdventure.Sim;
@@ -20,30 +20,27 @@ namespace SpaceAdventure.Game
 {
     public static class TerrainMesh
     {
-        /// <summary>Builds the planet under `parent` and returns its node.</summary>
-        public static MeshInstance3D Build(TerrainField field, Material material, Node parent, uint worldSeed)
+        /// <summary>Yield between faces to keep the flight controls live during approach.</summary>
+        public static System.Collections.Generic.IEnumerable<int> Build(ArrayMesh mesh, TerrainField field, Material material, uint worldSeed)
         {
             // Visual only, so it never has to match the server -- but every
             // client seeds it the same way, so every client sees the same
             // patches. ~30 m features: big enough to read as ground types,
             // small enough that a walk crosses a few.
             _noise = new FastNoiseLite { Seed = (int)worldSeed, NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth, Frequency = 0.035f };
-            var mesh = new ArrayMesh();
             for (int face = 0; face < Face.Count; face++)
             {
                 mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, BuildFace(field, face));
                 mesh.SurfaceSetMaterial(face, material);
+                if (field.Datum == TerrainField.HavenRadius) yield return 22+face*2;
             }
-            var node = new MeshInstance3D { Name = "Planet", Mesh = mesh };
-            parent.AddChild(node);
-            return node;
         }
 
         private static FastNoiseLite _noise;
 
         private static Godot.Collections.Array BuildFace(TerrainField field, int face)
         {
-            const int n = TerrainField.FaceGrid;
+            int n = field.Datum == TerrainField.HavenRadius ? 4*(TerrainField.FaceGrid-1)+1 : TerrainField.FaceGrid;
             var lattice = new Vector3[n * n];
             var dirs = new Vec3[n * n];
             for (int row = 0; row < n; row++)
@@ -74,6 +71,30 @@ namespace SpaceAdventure.Game
             // planet is the one that must be reversed.
             bool flip = !FacesInward(lattice, new[] { 0, 1, n });
 
+            // Subdivide Haven's 47 m cells so chords follow the collision sphere.
+            // Reuse vertices rather than tripling the large planet's buffer.
+            if (field.Datum == TerrainField.HavenRadius)
+            {
+                var radial = new Vector3[n*n];
+                for (int i=0; i<radial.Length; i++)
+                    radial[i] = Frame.ToGodot(field.SurfaceNormal(dirs[i]));
+                var indices = new int[6*(n-1)*(n-1)];
+                int k=0;
+                for (int y=0; y<n-1; y++)
+                for (int x=0; x<n-1; x++)
+                {
+                    int a=y*n+x, b=a+1, c=a+n;
+                    if (flip) (b,c)=(c,b);
+                    indices[k++]=a; indices[k++]=b; indices[k++]=c;
+                    indices[k++]=c; indices[k++]=b; indices[k++]=a+n+1;
+                }
+                var buffers = new Godot.Collections.Array();
+                buffers.Resize((int)Mesh.ArrayType.Max);
+                buffers[(int)Mesh.ArrayType.Vertex]=lattice;
+                buffers[(int)Mesh.ArrayType.Normal]=radial;
+                buffers[(int)Mesh.ArrayType.Index]=indices;
+                return buffers;
+            }
             int triCount = (n - 1) * (n - 1) * 2;
             var verts = new Vector3[triCount * 3];
             var normals = new Vector3[triCount * 3];

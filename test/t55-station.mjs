@@ -31,7 +31,7 @@ async function launch (name) {
   c.bag = await inv(c)
   check(`${name} sits in a ship`, await boardShip(c, shipsOf(c, name).pop()), `seat result ${c.seats.at(-1)?.result}`)
   c.steer = flyAlong(c, () => c.ship().pos)
-  await until(() => c.ship() && len3(c.ship().pos) > 260, 20000)
+  await until(() => c.ship() && len3(c.ship().pos) > 1610, 20000)
   return c
 }
 

@@ -41,7 +41,10 @@ public partial class FrontierHud
         var taken=new List<Rect2>();
         float span=Mathf.Min(290,center.X-16);
         float noticeTop=150;
-        sites.Sort((a,b)=>Math.Abs(a.bearingRad).CompareTo(Math.Abs(b.bearingRad)));
+        sites.Sort((a,b)=>{
+            int pin = b.name.StartsWith("PIN  ", StringComparison.Ordinal).CompareTo(a.name.StartsWith("PIN  ", StringComparison.Ordinal));
+            return pin != 0 ? pin : Math.Abs(a.bearingRad).CompareTo(Math.Abs(b.bearingRad));
+        });
         foreach(var m in sites)
         {
             if (!double.IsFinite(m.bearingRad)) continue;

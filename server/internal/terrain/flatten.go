@@ -32,7 +32,7 @@ func Flatten(f *Field, originDir [3]float64, radius, falloff float64) {
 				} else if c < -1 {
 					c = -1
 				}
-				a := math.Acos(c) * PlanetRadius
+				a := math.Acos(c) * f.Datum()
 
 				idx := row*FaceGrid + col
 				switch {

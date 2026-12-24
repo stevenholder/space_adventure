@@ -34,14 +34,24 @@ const (
 	RadiusMin    = 124.0
 	RadiusMax    = 190.0
 	PlanetRadius = 150.0
+	HavenRadius  = 1500.0
 
 	// MaxSlope is max_slope 50° in radians: steeper ground is not
 	// walkable (the body slides).
 	MaxSlope = 50.0 * math.Pi / 180
 )
 
+// Datum returns the surface reference used by flight and zone distances.
+func (f *Field) Datum() float64 {
+	if f.haven {
+		return HavenRadius
+	}
+	return PlanetRadius
+}
+
 type Field struct {
-	Seed uint64
+	haven bool
+	Seed  uint64
 	// Radii[face][row*FaceGrid+col] with col = (u+1)/2·(grid−1),
 	// row = (v+1)/2·(grid−1) (PROTOCOL "Terrain sampling (pinned)").
 	Radii [NumFaces][FaceGrid * FaceGrid]float64

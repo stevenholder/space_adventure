@@ -71,11 +71,11 @@ ship nears. The distances are **defaults, open to review**:
 
 | | Default | At 40 m/s, 80 m/s with boost |
 |---|---|---|
-| Haven to its station | 4 km | 100 s, 50 s |
+| Haven surface to its station | 3.85 km | 96 s, 48 s |
 | Haven to a home world | 15 km | 6¼ min, 3 min |
 | Haven to `conflict` | 25 km | 10½ min, 5 min |
-| Border, leaving a planet | 1,500 m from its centre | |
-| Border, approaching a planet | 1,400 m from its centre | |
+| Border, leaving Haven | 2,850 m from its centre | |
+| Border, approaching Haven | 2,750 m from its centre | |
 
 - The two borders differ, so a ship on the line does not cross back and forth.
   It also cannot cross again within 5 s.
@@ -666,7 +666,7 @@ headless.
 
 ## The station (M3, third part)
 
-`space.haven-station` hangs 4 km over Haven's port: a hangar with one flat deck,
+`space.haven-station` hangs 3,850 m over Haven's port (5,350 m from the centre): a hangar with one flat deck,
 open on one side. The `space` host simulates it, so flying in and out of it is
 no crossing, it has no lease of its own, and who stands there is in the place
 `space`. It is `station` of that place in `server/data/haven/system.json`: the

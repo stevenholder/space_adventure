@@ -129,8 +129,8 @@ namespace SpaceAdventure.Sim
 
             // Space regime, hysteresis on the radius.
             if (t.Deck != null) s.Space = false; // over a deck it flies as over a planet, and lands
-            else if (pos.Length >= FlightRules.SpaceRadius + FlightRules.SpaceHyst / 2) s.Space = true;
-            else if (pos.Length <= FlightRules.SpaceRadius - FlightRules.SpaceHyst / 2) s.Space = false;
+            else if (pos.Length >= t.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius + FlightRules.SpaceHyst / 2) s.Space = true;
+            else if (pos.Length <= t.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius - FlightRules.SpaceHyst / 2) s.Space = false;
 
             s.Pos = pos;
             s.Vel = vel;

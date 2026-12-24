@@ -178,6 +178,7 @@ const (
 const (
 	ColliderBox    uint8 = 0
 	ColliderSphere uint8 = 1
+	ColliderTread  uint8 = 2 // oriented box with a walkable top face
 )
 
 // VersionM1 is the M1 protocol version (client_ver / server_ver).

@@ -35,6 +35,8 @@ namespace SpaceAdventure.Sim
         public const double RadiusMin = 124.0;
         public const double RadiusMax = 190.0;
         public const double PlanetRadius = 150.0;
+        public const double HavenRadius = 1500.0;
+        public double Datum { get; private set; } = PlanetRadius;
 
         /// <summary>max_slope 50 degrees, in radians. Steeper ground is slid, not walked.</summary>
         public const double MaxSlope = 50.0 * Math.PI / 180.0;
@@ -50,12 +52,13 @@ namespace SpaceAdventure.Sim
         /// <summary>radii[face*FaceGrid^2 + row*FaceGrid + col], metres from the centre.</summary>
         public readonly double[] Radii;
 
-        public TerrainField(double[] radii)
+        public TerrainField(double[] radii, double datum = PlanetRadius)
         {
             int n = Face.Count * FaceGrid * FaceGrid;
             if (radii == null || radii.Length != n)
                 throw new ArgumentException($"terrain needs {n} radii, got {radii?.Length ?? 0}");
             Radii = radii;
+            Datum = datum;
         }
 
         /// <summary>
@@ -77,7 +80,7 @@ namespace SpaceAdventure.Sim
             double span = radiusMax - radiusMin;
             var radii = new double[n];
             for (int i = 0; i < n; i++) radii[i] = radiusMin + (codes[i] / 65535.0) * span;
-            return new TerrainField(radii);
+            return new TerrainField(radii, radiusMin == HavenRadius - 30 ? HavenRadius : PlanetRadius);
         }
 
         /// <summary>

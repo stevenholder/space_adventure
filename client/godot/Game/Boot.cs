@@ -917,9 +917,8 @@ namespace SpaceAdventure.Game
             };
 
             // Far enough that the whole planet reads as a planet from any
-            // altitude a flight reaches (C36) — the world is ~380 m across
-            // and the scripted orbits sit within ~1500 m.
-            _camera = new Camera3D { Name = "Eye", Near = 0.05f, Far = 6000f, Fov = 60f };
+            // altitude a flight reaches, including Haven Station at 5,350 m.
+            _camera = new Camera3D { Name = "Eye", Near = 0.05f, Far = 10000f, Fov = 60f };
             AddChild(_camera);
             _camera.Current = true;
 
@@ -1294,6 +1293,8 @@ namespace SpaceAdventure.Game
             ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
             _timeline.OneWaySeconds = _net.RttMs > 0 ? _net.RttMs / 2000.0 : 0.0;
             _views.Render(_timeline, _net.EntityId);
+            _structures.Hoist?.Pose(_timeline.RenderSeconds);
+            _structures.Conveyor?.Pose(_timeline.RenderSeconds);
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             _views.PlaceSeated();   // after the vehicle you drive has moved
@@ -2101,8 +2102,12 @@ namespace SpaceAdventure.Game
                 GD.PushWarning($"sky unavailable, keeping the flat environment: {e.Message}");
             }
             yield return 20;
+            var surface = new ArrayMesh();
+            foreach (int stage in TerrainMesh.Build(surface, _terrain, _material, _net.WorldSeed))
+                yield return stage;
             _planet?.QueueFree();
-            _planet = TerrainMesh.Build(_terrain, _material, this, _net.WorldSeed);
+            _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
+            AddChild(_planet);
             yield return 35;
             _predictor.Seed(_terrain, _colliders);
             _rover.Seed(_terrain);
@@ -2252,8 +2257,7 @@ namespace SpaceAdventure.Game
             Vector3 myPos = Frame.ToGodot(me.Pos);
             foreach (var (pos, scrap) in _structures.Masts)
             {
-                float chord = (pos - myPos).Length();
-                float surface = 2f * 150f * Mathf.Asin(Mathf.Clamp(chord / (2f * 150f), 0f, 1f));
+                float surface = pos.AngleTo(myPos) * (float)_terrain.Datum;
                 if (surface > mastDiscovery) continue;
                 string poi = PoiName(pos, scrap);
                 // Inside the port the overhead beacon flips sides as we cross
@@ -2265,6 +2269,12 @@ namespace SpaceAdventure.Game
             _scanPings.RemoveAll(p => Clock.Now > p.until);
             foreach (var (name, pos, _) in _scanPings)
                 markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
+            if (_here?.Space != true && _map.Pin is { } pin && _character.Defs?.Planet?.Id == "haven")
+            {
+                float distance = pin.Distance(myPos,(float)_character.Defs.Planet.Radius);
+                if (distance > 2)
+                    markers.Add(($"PIN  {pin.Name.ToUpperInvariant()}  {distance:0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(pin.Pos))));
+            }
             if (Flag("-uiNoMarkers")) markers.Clear();
             _hudView.SetMarkers(markers, Bearing.Cardinals(me.Pos, me.Facing));
 
@@ -2331,7 +2341,9 @@ namespace SpaceAdventure.Game
                 && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active && !Flag("-uiNoMarkers");
             _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting);
 
-            _map.Draw(_terrain, Frame.ToGodot(me.Pos), Frame.ToGodot(me.Facing), MapMarkers());
+            if (_map.Open && _character.Defs?.Planet?.Id == "haven")
+                _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius);
+            _map.Draw(_terrain, myPos, Frame.ToGodot(me.Facing), MapMarkers());
         }
 
         private readonly List<Sim.Collider> _moving = new List<Sim.Collider>();
@@ -2408,7 +2420,7 @@ namespace SpaceAdventure.Game
             {
                 p = Frame.ToSim(vv.Root.GlobalPosition);
                 v = Vec3.Zero;
-                space = p.Length >= FlightRules.SpaceRadius;
+                space = p.Length >= _terrain.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius;
             }
             else { _hudView.SetFlight(null); return; }
 
@@ -2473,13 +2485,15 @@ namespace SpaceAdventure.Game
         /// </summary>
         private IEnumerable<MapMarker> MapMarkers()
         {
-            foreach (MapMarker m in _views.Markers()) yield return m;
             if (_character.Defs?.Planet?.Id == "haven")
             {
+                foreach (var m in _views.Markers())
+                    yield return m.Type is EntityType.Npc or EntityType.Node ? new MapMarker(m.Pos,m.Type,"",m.Icon,m.Dim) : m;
                 foreach (var (point, label) in HavenSites())
                     yield return new MapMarker(point, EntityType.Target, label, "poi");
                 yield break;
             }
+            foreach (MapMarker m in _views.Markers()) yield return m;
             Vec3 dir = Step.SpawnDir.Normalized();
             yield return new MapMarker(Frame.ToGodot(dir * _terrain.SampleRadius(dir)), EntityType.Ship, "Spawn", "spawn");
             // The POIs by their masts, named: a map is for finding places.
@@ -3088,6 +3102,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void LeaveWorld()
         {
+            _map?.ResetGuide();
             _landingWork?.Dispose();
             _landingWork = null;
             CloseLocker();
@@ -3580,8 +3595,7 @@ namespace SpaceAdventure.Game
         /// <summary>The compass's own-bag marker with the surface distance to it: "YOUR BAG 84 m".</summary>
         internal static string BagMarker(Vector3 me, Vector3 bag)
         {
-            float chord = (bag - me).Length();
-            float surface = 2f * 150f * Mathf.Asin(Mathf.Clamp(chord / (2f * 150f), 0f, 1f));
+            float surface = me.AngleTo(bag) * me.Length();
             return $"YOUR BAG {surface:0} m";
         }
 

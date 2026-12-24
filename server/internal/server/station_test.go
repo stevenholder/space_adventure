@@ -17,7 +17,7 @@ import (
 func TestHavenStation(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
 	f := fly(t, r.url, "?mesh=1")
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	rest := func(f *flyer) { // hands off the stick: the last input holds
 		f.quiet.Store(true)
@@ -118,7 +118,7 @@ func TestHavenStation(t *testing.T) {
 	f = back(at)
 
 	// Home again.
-	r.launch(r.space, up.Scale(1480), up.Scale(-1), 40)
+	r.launch(r.space, up.Scale(2830), up.Scale(-1), 40)
 	f.await(protocol.PhaseArrive, 1)
 	if p := r.place(); p != "haven" {
 		t.Errorf("home is %s", p)

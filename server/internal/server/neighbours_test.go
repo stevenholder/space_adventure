@@ -172,7 +172,7 @@ func TestNeighbours(t *testing.T) {
 	if sol.find(t, kades) != 0 {
 		t.Error("Sol sees a ship that stands on Haven's ground")
 	}
-	r.launch(r.haven, up.Scale(1300), up, 40)
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-200), up, 40)
 	eventually(t, "Sol sees Kade coming", func() bool { at.there = sol.find(t, kades); return at.there != 0 })
 	at.here = wren.find(t, kades)
 	since := [2]uint32{wren.now(), sol.now() + 2}
@@ -219,7 +219,7 @@ func TestNeighbours(t *testing.T) {
 
 	// And back, with the same names for everybody.
 	time.Sleep(travelRetry - time.Since(r.space.pilot().arrivedAt))
-	r.launch(r.space, offset().Add(up.Scale(1450)), up.Scale(-1), 40)
+	r.launch(r.space, offset().Add(up.Scale(r.haven.mesh.here.Enter+50)), up.Scale(-1), 40)
 	time.Sleep(100 * time.Millisecond)
 	since = [2]uint32{wren.now() + 2, sol.now()}
 	f.await(protocol.PhaseArrive, 2)
@@ -231,7 +231,7 @@ func TestNeighbours(t *testing.T) {
 	}
 
 	// Far from the border it is gone, and so is somebody who quits.
-	r.launch(r.haven, up.Scale(500), up.Scale(-1), 0)
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-1000), up.Scale(-1), 0)
 	eventually(t, "Kade is out of Sol's sight", func() bool { return sol.find(t, kades) == 0 && sol.find(t, "Kade") == 0 })
 	sol.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 	eventually(t, "Sol is out of Wren's sight", func() bool { return wren.find(t, "Sol") == 0 })

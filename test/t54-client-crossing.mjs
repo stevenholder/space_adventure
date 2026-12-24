@@ -54,7 +54,7 @@ if (part.includes('a')) {
   check('one connection', (r.out.match(/world ready/g) ?? []).length === 1)
   smooth(r, 'out')
   smooth(r, 'back')
-  check('space is empty', r.num(/m, (\d+) views\n/) === 2, `${r.num(/m, (\d+) views\n/)} views`)
+  check('space is empty', r.num(/m, (\d+) views\r?\n/) === 2, `${r.num(/m, (\d+) views\r?\n/)} views`)
   check('Haven has its people again', r.num(/(\d+) views, terrain/) > 10, `${r.num(/(\d+) views, terrain/)} views`)
 }
 
