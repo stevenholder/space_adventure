@@ -30,6 +30,7 @@ public partial class Boot
     private readonly Dictionary<ushort, byte[]> _placed = new(); // the frames the scenery was built from
     private readonly Queue<Net.Frame> _aheadFrames = new();
     private IEnumerator<int> _aheadWork;
+    private bool _placing;            // the frame in hand is a planet's, wherever we are
 
     private string TravelUrl(string url) => _mesh ? url + (url.Contains('?') ? "&" : "?") + "mesh=1" : url;
 
@@ -62,7 +63,7 @@ public partial class Boot
             case Msg.Colliders:
             case Msg.Props:
                 // Open space has none, and the planet keeps its own.
-                if (_here?.Space == true) return true;
+                if (_here?.Space == true && !_placing) return true;
                 _placed[frame.Type] = frame.Bytes;
                 return false;
             case Msg.Transfer:
@@ -197,7 +198,12 @@ public partial class Boot
     /// <summary>One frame of a planet not drawn before, a step at a time.</summary>
     private IEnumerable<int> Place(Net.Frame frame)
     {
-        _placed[frame.Type] = frame.Bytes;
+        foreach (int step in PlaceSteps(frame)) yield return step;
+        _placed[frame.Type] = frame.Bytes; // only now: a new join may cut it short
+    }
+
+    private IEnumerable<int> PlaceSteps(Net.Frame frame)
+    {
         if (frame.Type == Msg.Props)
         {
             Prop[] props = Decode.Props(frame.Reader);
@@ -207,7 +213,9 @@ public partial class Boot
         }
         if (frame.Type != Msg.Terrain)
         {
-            HandlePlaced(frame);
+            _placing = true;
+            try { HandleFrame(frame); }
+            finally { _placing = false; }
             yield break;
         }
         TerrainMsg t = Decode.Terrain(frame.Reader);
@@ -219,14 +227,6 @@ public partial class Boot
         if (_character.Defs.Planet?.Id != "haven") yield break;
         _fogDensity = -1;
         foreach (int step in HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed)) yield return step;
-    }
-
-    private void HandlePlaced(Net.Frame frame)
-    {
-        PlaceDef here = _here;
-        _here = _ahead ?? here; // these are the planet's, even while we are still outside
-        try { HandleFrame(frame); }
-        finally { _here = here; }
     }
 
     // ---- the rig --------------------------------------------------------------
