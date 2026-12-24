@@ -42,18 +42,23 @@ func startBench(reg *defs.Registry, p *store.Player, r defs.Recipe, qty int, pic
 		}
 	}
 	duration := time.Duration(float64(time.Second) * craftDuration(reg, p, r) * float64(qty))
-	p.BenchOrder = &store.BenchOrder{Recipe: r.ID, Units: qty, StartedMS: now.UnixMilli(), ReadyMS: now.Add(duration).UnixMilli(), Output: tray.Inventory}
+	order := &store.BenchOrder{Recipe: r.ID, Units: qty, StartedMS: now.UnixMilli(), ReadyMS: now.Add(duration).UnixMilli(), Output: tray.Inventory}
+	if r.Station == "forge" {
+		p.ForgeOrder = order
+	} else {
+		p.BenchOrder = order
+	}
 	p.Inventory, p.Equipped = bag.Inventory, bag.Equipped
 	return nil
 }
 
-func takeTray(reg *defs.Registry, p *store.Player) error {
+func takeTray(reg *defs.Registry, p *store.Player, slot **store.BenchOrder) error {
 	bag := p.Clone()
-	for _, st := range p.BenchOrder.Output {
+	for _, st := range (*slot).Output {
 		if err := sim.AddStack(&bag, st, reg); err != nil {
 			return err
 		}
 	}
-	p.Inventory, p.BenchOrder = bag.Inventory, nil
+	p.Inventory, *slot = bag.Inventory, nil
 	return nil
 }

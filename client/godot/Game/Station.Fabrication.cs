@@ -11,7 +11,7 @@ public partial class Station
         foreach (string part in new[] { "cabinet", "bridge" })
             Place(part, 20, 0, 3.8f);
         Place("carriage", 20, 0, 3.8f);
-        fabricator = new BasicBench { Position = new(19.87f,1.245f,4.28f) };
+        fabricator = new BasicBench { Assets = WorkshopAssets ?? new AssetRegistry(null), Position = new(19.87f,1.245f,4.28f) };
         AddChild(fabricator);
         foreach (float x in new[] { 17.833f, 22.167f })
             Place("clamp", x, 1.227f, 4.449f);

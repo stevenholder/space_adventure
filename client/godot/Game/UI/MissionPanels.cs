@@ -29,6 +29,14 @@ namespace SpaceAdventure.Game.UI
             _send = send;
         }
 
+        private uint _contact;
+        public void ShowMissions(uint contact, string label)
+        {
+            _contact = contact;
+            SetTitle(contact == 0 ? "Journal" : label == "npc.quartermaster" ? "Vex • Missions" : "Oru • Missions");
+            Show(true);
+        }
+
         private byte[] Cmd(ushort op, string body) => Encode.Cmd(_nextSeq(), op, body);
 
         /// <summary>Bag + worn count of an item (Boot sets it); a fetch's bar shows what you carry.</summary>
@@ -70,7 +78,8 @@ namespace SpaceAdventure.Game.UI
 
         protected override void Fill(VBoxContainer body)
         {
-            uint board = _boardNpc();
+            bool haven = OnHaven?.Invoke() == true;
+            uint board = haven ? _contact : _boardNpc();
 
             // Priority offer first — it is the shout.
             if (_log.PriorityMission != null)
@@ -120,10 +129,10 @@ namespace SpaceAdventure.Game.UI
 
             // The board's offers, when standing at one.
             body.AddChild(Styles.Gap(4));
-            body.AddChild(Styles.Header("Board"));
+            body.AddChild(Styles.Header(board == 0 && haven ? "Find work" : "Available missions"));
             if (board == 0)
             {
-                Line(body, OnHaven?.Invoke() == true ? "Visit Vex or Oru at Haven Port to accept jobs." :
+                Line(body, OnHaven?.Invoke() == true ? $"Face Vex or Oru and press [{Binds.Name(Binds.Of("interact"))}] for missions." :
                     "visit the dispatcher at the relay for work", Styles.Dust, 12);
                 if (OnHaven?.Invoke() == true)
                 {
@@ -156,7 +165,7 @@ namespace SpaceAdventure.Game.UI
                 }
             }
             body.AddChild(Styles.Gap(4));
-            Line(body, $"[{Binds.Name(Binds.Of("journal"))}] Close journal", Styles.Dust, 12);
+            if (board == 0) Line(body, $"[{Binds.Name(Binds.Of("journal"))}] Close journal", Styles.Dust, 12);
         }
     }
 

@@ -10437,6 +10437,83 @@
       "description": "Reclaimed pipe stock in a slotted stillage",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "prop.fabricator_base",
+      "file": "props/fabricator_base.glb",
+      "tris": 728,
+      "license": "CC0",
+      "source": "tools/bpy/workshop.py",
+      "description": "Marine enamel fabrication cabinet with sealed drawers.",
+      "author": "Space Adventure",
+      "source_url": "tools/bpy/workshop.py",
+      "pbr": true
+    },
+    {
+      "id": "prop.fabricator_bridge",
+      "file": "props/fabricator_bridge.glb",
+      "tris": 720,
+      "license": "CC0",
+      "source": "tools/bpy/workshop.py",
+      "description": "Twin rail microfabrication gantry and cable chain.",
+      "author": "Space Adventure",
+      "source_url": "tools/bpy/workshop.py",
+      "pbr": true
+    },
+    {
+      "id": "prop.fabricator_tool",
+      "file": "props/fabricator_tool.glb",
+      "tris": 352,
+      "license": "CC0",
+      "source": "tools/bpy/workshop.py",
+      "description": "Finned laser carriage with brass collet.",
+      "author": "Space Adventure",
+      "source_url": "tools/bpy/workshop.py",
+      "pbr": true
+    },
+    {
+      "id": "prop.press_base",
+      "file": "props/press_base.glb",
+      "tris": 728,
+      "license": "CC0",
+      "source": "tools/bpy/workshop.py",
+      "description": "Foundry cabinet with replaceable louvres.",
+      "author": "Space Adventure",
+      "source_url": "tools/bpy/workshop.py",
+      "pbr": true
+    },
+    {
+      "id": "prop.press_bridge",
+      "file": "props/press_bridge.glb",
+      "tris": 764,
+      "license": "CC0",
+      "source": "tools/bpy/workshop.py",
+      "description": "Hydraulic stamping bridge with paired rams.",
+      "author": "Space Adventure",
+      "source_url": "tools/bpy/workshop.py",
+      "pbr": true
+    },
+    {
+      "id": "prop.press_tool",
+      "file": "props/press_tool.glb",
+      "tris": 244,
+      "license": "CC0",
+      "source": "tools/bpy/workshop.py",
+      "description": "Replaceable hydraulic die.",
+      "author": "Space Adventure",
+      "source_url": "tools/bpy/workshop.py",
+      "pbr": true
+    },
+    {
+      "id": "prop.work_console",
+      "file": "props/work_console.glb",
+      "tris": 156,
+      "license": "CC0",
+      "source": "tools/bpy/workshop.py",
+      "description": "Recessed status instrument with armoured rails and physical controls.",
+      "author": "Space Adventure",
+      "source_url": "tools/bpy/workshop.py",
+      "pbr": true
     }
   ],
   "palettes": {

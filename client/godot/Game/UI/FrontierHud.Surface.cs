@@ -34,6 +34,7 @@ public partial class FrontierHud
     {
         font=GetThemeDefaultFont();
         var center=Size/2;
+        DrawServices();
         Compass(center.X);
         Reticle(center);
         // Keep overlapping pins on their bearing by using a second row.

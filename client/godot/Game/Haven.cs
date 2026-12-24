@@ -13,6 +13,20 @@ internal readonly record struct HavenStop(string Name, string Activity, Vector3 
 
 internal static class Haven
 {
+    internal static string WorkshopHint(DrillGuide? plan, int held, bool job, string bags, string interact, bool yard)
+    {
+        if (job && held >= 10)
+            return $"FIRST SCRAP   /   [{interact}] Turn in 10 scrap at Vex or Oru before crafting";
+        if (job)
+            return $"FIRST SCRAP   /   {held} / 10   •   Recover red-striped engines for Vex or Oru";
+        if (plan is not { Equipped: false } guide) return "";
+        if (guide.Owned) return $"[{bags}] Backpack   /   Equip the drill in TOOL";
+        if (!guide.Ready) return yard
+            ? $"SALVAGE YARD   /   Recover red-striped engines   •   {guide.Scrap} more scrap for a drill"
+            : $"Optional drill   /   {guide.Scrap} more scrap from the west salvage yard";
+        return yard ? $"[{bags}] Backpack → Craft   /   {guide.Next}" : $"Optional drill   /   {guide.Next}";
+    }
+
     internal static bool PestTarget(EntityView v) =>
         v.Type == EntityType.Npc && v.Label == "mob.blob.green_blob" && !v.Dead && v.Health > 0;
 
@@ -25,7 +39,7 @@ internal static class Haven
         {
             if (player.Reserve > 0) return $"{Key("reload")} Reload";
             string ammo = player.PrimaryWeapon?.AmmoItem;
-            return ammo == "ammo.cell" ? "Buy cells from Vex" :
+            return ammo == "ammo.cell" ? "Buy cells from Mira" :
                 string.IsNullOrEmpty(ammo) ? "Find ammunition" : $"Find {player.Defs.ItemName(ammo)}";
         }
         return "Hunt marked blobs • 80 m east of the mast";
@@ -185,7 +199,8 @@ public partial class Boot
             var axis = new SpaceAdventure.Sim.Vec3(x, _character.Defs.Planet.Radius, z).Normalized();
             return new(name, activity, Frame.ToGodot(axis * _terrain.SampleRadius(axis)));
         }
-        yield return Local("Vex  /  Market", $"Trade or press [{Binds.Name(Binds.Of("journal"))}] here for jobs.", -3.76, 4.55);
+        yield return Local("Vex  /  Missions", $"[{Binds.Name(Binds.Of("interact"))}] View starter missions.", -3.76, 4.55);
+        yield return Local("Mira  /  Market", "Trade scrap for credits, buy gear and cells.", -6.65, 6.05);
         yield return Local("Foundry", "Craft gear at the bench and forge.", 5.5, 5.9);
         yield return Local("Salvage Yard", "First Scrap  /  Gather 10 scrap.", -27, 0);
         yield return Local("East mine", "Ore for the foundry.", 26, 0);
@@ -209,6 +224,15 @@ public partial class Boot
         yield return Local("Eastern herd", "Pest Control  /  Accept before hunting.", radius * System.Math.Tan(80/radius), 0);
     }
 
+    private string HavenWorkshopHint(bool yard)
+    {
+        var plan = DrillGuide.Plan(_character.Defs.Recipes, _character.Count,
+            _character.Equipped.TryGetValue("tool", out var tool) && DrillGuide.Worn(tool));
+        return Haven.WorkshopHint(plan, _character.Count("mat.scrap"),
+            _missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active,
+            Binds.Name(Binds.Of("bags")), Binds.Name(Binds.Of("interact")), yard);
+    }
+
     private string HavenHint()
     {
         if (_here?.Space == true || _character.Defs?.Planet?.Id != "haven" || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
@@ -217,11 +241,9 @@ public partial class Boot
         bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24;
         if (Viewer.Pos.Y > 0 && Viewer.Pos.X is < -20 and > -34 && System.Math.Abs(Viewer.Pos.Z)<10.5)
         {
-            int held = _character.Count("mat.scrap");
-            if (_missionLog.State.TryGetValue("mission.first_scrap", out var scrapJob) && scrapJob.active)
-                return held >= 10 ? $"SALVAGE YARD   /   [{Binds.Name(Binds.Of("journal"))}] Turn in at Vex or Oru" :
-                    $"SALVAGE YARD   /   First Scrap    •    {held} / 10    •    Recover red-striped engines";
-            return $"SALVAGE YARD   /   Recover red-striped engines    •    {held} scrap in bag";
+            string hint = HavenWorkshopHint(true);
+            if (hint.Length > 0) return hint;
+            return $"SALVAGE YARD   /   Recover red-striped engines    •    {_character.Count("mat.scrap")} scrap in bag";
         }
         if (_map.Pin is { } pin && !Flag("-uiNoMarkers"))
         {
@@ -248,17 +270,13 @@ public partial class Boot
         if (_missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active)
         {
             int n = _character.Count("mat.scrap");
-            return n >= 10 ? $"FIRST SCRAP    [{Binds.Name(Binds.Of("journal"))}] Turn in at Vex or Oru" :
+            return n >= 10 ? $"FIRST SCRAP    [{Binds.Name(Binds.Of("interact"))}] Turn in at Vex or Oru" :
                 $"FIRST SCRAP    {n} / 10    •    Salvage Yard through the west gate";
         }
         if (_missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
             return $"LOST FREIGHT   /   West gate, then northwest to the old scrapyard   •   [{mapKey}] Pin site";
         if (_missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
             return $"SILENT RELAY   /   Scout the abandoned camp northeast of port   •   [{mapKey}] Pin site";
-        if (NearestBoard() != 0)
-            return $"[{Binds.Name(Binds.Of("journal"))}] Optional jobs    •    [{mapKey}] Explore Haven";
-        if (_map.Pin == null && nearPort)
-            return $"[{mapKey}] Explore Haven   •   Salvage, mining and scouting   /   [{Binds.Name(Binds.Of("journal"))}] Jobs at Vex or Oru";
         return "";
     }
 }

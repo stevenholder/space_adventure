@@ -173,8 +173,9 @@ namespace SpaceAdventure.Game.UI
         /// Construction progress and active hunt targets share the health bars'
         /// distance and occlusion limits. Remove stale labels on the same frame.
         /// </summary>
-        public void UpdateWorldLabels(Camera3D cam, EntityViews views, bool visible, bool hunting)
+        public void UpdateWorldLabels(Camera3D cam, EntityViews views, bool visible, bool hunting, bool services, uint target)
         {
+            _field.Services.Clear();
             _staleSites.Clear();
             foreach (var id in _siteLabels.Keys) _staleSites.Add(id);
 
@@ -183,6 +184,26 @@ namespace SpaceAdventure.Game.UI
                 foreach (EntityView v in views.All)
                 {
                     if (v.Root == null || !v.Root.Visible) continue;
+                    if (services && v.Type is EntityType.Npc or EntityType.Structure)
+                    {
+                        var pos = v.Root.GlobalPosition;
+                        float distance = cam.GlobalPosition.DistanceTo(pos);
+                        if (distance < 18 && FrontierHud.ServiceFor(views.Defs, v) is { } service)
+                        {
+                            float top = service switch {
+                                "Vex" or "Oru" or "Mira" => 1.84f, "Bank" => 1.15f, "Forge" => 1.8f, _ => 1.5f
+                            };
+                            var up = pos.Normalized();
+                            var anchor = pos + up * top;
+                            // Occluded raises its endpoint by one metre. Test the body below the icon.
+                            if (!cam.IsPositionBehind(anchor) && !Sfx.Occluded(cam.GlobalPosition, pos + up*(top-1.35f), Colliders, Terrain))
+                            {
+                                var point = cam.UnprojectPosition(anchor);
+                                if (_root.GetRect().HasPoint(point))
+                                    _field.Services.Add(new(point, service, distance, v.Id == target));
+                            }
+                        }
+                    }
                     bool pest = hunting && Haven.PestTarget(v);
                     if (!pest && (v.Type != EntityType.Structure || !DeliverRules.IsSite(v.Def))) continue;
                     Vector3 world = v.Root.GlobalPosition;

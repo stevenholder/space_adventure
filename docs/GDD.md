@@ -10,6 +10,10 @@ shared, PvP-safe world. Players can visit all three settlements and use the
 port without choosing a faction. The existing Home world remains the default
 during development.
 
+At Haven Port, F opens one interaction per character. Vex offers starter
+missions, Oru offers the full board, and Mira trades at the market. J shows
+the personal journal anywhere. Accept jobs and deliver scrap through F.
+
 Haven has a 1,500 m radius. The ship switches flight regimes at 110 m above
 the reference sphere with the same 10 m hysteresis as Home. The sector
 handoff is separate, at 1,350 m altitude outbound and 1,250 m inbound.
@@ -2971,6 +2975,9 @@ barrel and grip frame, then Pocket Pulser assembly with a salvaged magazine. Hav
 uses recipes marked `bench` and their skill requirements. A pilot can leave
 one batch running and return to any basic table in that world to collect it.
 The table displays progress and keeps the output private while offline.
+Forges have a separate tray with the same rules. A pilot may run one forge
+batch and one bench batch together. Collect a forge batch at any forge.
+Both stations show the remaining time on a fixed instrument panel.
 Recipes live in `server/data/recipes.json` and ship in `defs.recipes`:
 
 | field | meaning |

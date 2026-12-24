@@ -45,15 +45,15 @@ internal partial class WorkEffect : Node3D
     public Vector3 Contact => tip.Position + Position;
     public float Progress => Mathf.Clamp(elapsed / duration, 0, 1);
 
-    public static WorkEffect Start(Node3D parent, Vector3 position, float seconds, ViewModel pryHands = null)
+    public static WorkEffect Start(Node3D parent, Vector3 position, float seconds, ViewModel pryHands = null, bool hot = false)
     {
         var fx = new WorkEffect { pryHands = pryHands, Position = position, duration = Mathf.Max(.01f,seconds) };
         parent.AddChild(fx);
-        fx.tip = Box(fx, new(.016f,.023f,.016f), new Color("abfaff"), true);
+        fx.tip = Box(fx, new(.016f,.023f,.016f), new Color(hot ? "ff9236" : "abfaff"), true);
         for (int i = 0; i < fx.chips.Length; i++)
             fx.chips[i] = Box(fx, new(.008f,.008f,i%4 == 0 ? .012f : .043f),
                 new Color(i%4 == 0 ? "676f78" : i%2 == 0 ? "ff9a39" : "ffe8ad"), i%4 != 0);
-        fx.AddChild(new OmniLight3D { LightColor = new Color("92eaff"), OmniRange = .65f, LightEnergy = .55f });
+        fx.AddChild(new OmniLight3D { LightColor = new Color(hot ? "ff7920" : "92eaff"), OmniRange = .65f, LightEnergy = .55f });
         return fx;
     }
 

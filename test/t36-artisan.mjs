@@ -294,9 +294,10 @@ const forge = byDef('npc.forge')[0]
 await approach(forge, 2.2, BENCH_AIM)
 craftsBefore = c.crafts.length
 const pow = await sendCmd(OP.CRAFT, { npc: forge, recipe: powderR.id, qty: 1 })
-const powEnd = await wait(() => c.crafts.length > craftsBefore ? c.crafts.at(-1) : null, (powderR.seconds + 3) * 1000)
-check('powder beaten at the pad forge', pow?.status === 0 && powEnd?.reason === 'done' && powEnd.item === 'mat.powder' && powEnd.qty === powderR.output.qty, `${JSON.stringify(pow?.body)} ${JSON.stringify(powEnd)}`)
+await sleep(pow.body.forge.Remaining * 1000 + 100)
+const powEnd = await sendCmd(OP.CRAFT, { npc: forge, collect: true })
 const powderHeld = count((await sendCmd(OP.INV, {}))?.body?.inventory, 'mat.powder')
+check('powder collected at the pad forge', powEnd?.body?.collected === powderR.id && powderHeld >= powderR.output.qty, JSON.stringify(powEnd?.body))
 craftsBefore = c.crafts.length
 const load = await sendCmd(OP.CRAFT, { npc: 0, recipe: 'recipe.cells', qty: 1 })
 const cellsEnd = await wait(() => c.crafts.length > craftsBefore ? c.crafts.at(-1) : null, (cellsR.seconds + 3) * 1000)

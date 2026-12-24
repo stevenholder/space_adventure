@@ -55,7 +55,7 @@ func TestHavenMissionReturn(t *testing.T) {
 	stationSend(t, a, stationRequest{Action: "board"})
 	stationSend(t, b, stationRequest{Action: "board"})
 	pilot, idle := public(a), public(b)
-	visit := func(c *pClient, active bool) sim.Vec {
+	visit := func(c *pClient, active bool) (sim.Vec, uint32) {
 		t.Helper()
 		vex := c.findSpawnByDef(t, "npc.quartermaster")
 		pad := position(c)
@@ -79,15 +79,18 @@ func TestHavenMissionReturn(t *testing.T) {
 		if list.State["mission.first_scrap"].Active != active || list.State["mission.cull.wild"].Active {
 			t.Fatalf("unexpected mission state at Vex: %+v", list.State)
 		}
-		return pad
+		return pad, vex
 	}
 	other := position(idle)
-	pad := visit(pilot, false)
+	pad, vex := visit(pilot, false)
 	if pad.Sub(other).Len() < 2*sim.BodyRadius {
 		t.Fatal("arrivals overlap")
 	}
 	const job = `{"id":"mission.first_scrap"}`
 	pilot.cmdOK(t, 2, protocol.OpMissionAccept, job)
+	if pilot.cmd(t, 3, protocol.OpShopList, fmt.Sprintf(`{"npc":%d}`, vex)).Status == protocol.StatusOK {
+		t.Fatal("mission contact opened a shop")
+	}
 	stop := position(pilot)
 	if stop.Sub(pad).Len() < 1 || s.OnlineCount() != 2 {
 		t.Fatal("expected a walk away from the pad with both players online")
@@ -101,6 +104,11 @@ func TestHavenMissionReturn(t *testing.T) {
 	next, addr := start()
 	back := public(hello(t, addr, "Alba", "ignored"))
 	visit(back, true)
+	journal := back.cmdOK(t, 2, protocol.OpMissionList, `{"npc":0}`)
+	var personal struct{ Offers []struct{ ID string } }
+	if err := json.Unmarshal(journal.Data, &personal); err != nil || len(personal.Offers) != 1 || personal.Offers[0].ID != "mission.first_scrap" {
+		t.Fatalf("journal after rejoin: %s", journal.Data)
+	}
 	back.ws.conn.Close()
 	waitRelease(t, next, "Alba")
 	peer, err := st.GetPlayer(ctx, "Bex")

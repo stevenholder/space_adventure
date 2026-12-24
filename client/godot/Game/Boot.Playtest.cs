@@ -272,15 +272,16 @@ namespace SpaceAdventure.Game
                     double max = a.Length > 1 ? F(a[1]) : 60;
                     await PtWaitChannel(max);
                     // Production scripts chain batches at the same table. Use real interactions.
-                    if (_views.Order != null)
+                    string station = _views.TryGet(_interact.Target, out var machine) ? machine.Bench?.Station : null;
+                    if (_views.OrderAt(station) != null)
                     {
-                        for (double end = Clock.Now + max; Clock.Now < end && _views.Order?.Ready == false;) await Wait(0.2);
-                        if (_views.Order?.Ready == true)
+                        for (double end = Clock.Now + max; Clock.Now < end && _views.OrderAt(station)?.Ready == false;) await Wait(0.2);
+                        if (_views.OrderAt(station)?.Ready == true)
                         {
                             await Wait(0.15);
                             OnInteract();
                             await Wait(0.8);
-                            if (_views.Order == null) { OnInteract(); await Wait(0.8); }
+                            if (_views.OrderAt(station) == null) { OnInteract(); await Wait(0.8); }
                         }
                     }
                     break;
@@ -819,13 +820,9 @@ namespace SpaceAdventure.Game
                 }
                 case "journalkey":
                 {
-                    // What J does (Boot.cs): the journal, and the nearest board's offers.
-                    _partyView.Show(false);
-                    _journalView.Show(true);
-                    uint b = NearestBoard();
-                    if (b != 0) _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{b}}}"));
+                    OpenJournal();
                     await Wait(1.2);
-                    GD.Print($"pt: journal: board {b}, {_missionLog.Offers.Count} offers");
+                    GD.Print($"pt: journal: {_missionLog.Offers.Count} entries");
                     break;
                 }
                 case "repairtab": _benchView.RepairTab = true; _benchView.Rebuild(); await Wait(0.8); break;
@@ -956,6 +953,16 @@ namespace SpaceAdventure.Game
             Check("drill plan: missing scrap, parts progress and live costs",
                 Plan(9)?.Scrap == 1 && Plan(10) is { Ready: true, Parts: 2 } &&
                 Plan(7, 1) is { Ready: true, Parts: 1 } && Plan(4, 2) is { Ready: true, Parts: 0 });
+            string Workshop(int scrap, int parts = 0, int tools = 0, bool job = false) =>
+                Haven.WorkshopHint(Plan(scrap, parts, tools), scrap, job, "K", "L", true);
+            Check("Haven: First Scrap takes priority until turn-in",
+                Workshop(9, job: true).Contains("9 / 10") && Workshop(10, job: true).Contains("[L] Turn in 10") &&
+                Workshop(0).Contains("10 more") && Workshop(9).Contains("1 more"));
+            Check("Haven: drill route follows parts, inventory and remapped controls",
+                Workshop(10).Contains("[K] Backpack") && Workshop(10).Contains("Sorted Parts ×2") &&
+                Workshop(7, 1).Contains("Sorted Parts ×1") && Workshop(4, 2).Contains("Craft Crude Drill") &&
+                Workshop(0, 0, 1).Contains("Equip") &&
+                Haven.WorkshopHint(new DrillGuide(0,0,4,true,true), 0, false, "K", "L", true) == "");
             int AfterHandMining(int scrap) => FirstStepsRules.Current(FirstStepsRules.Compute(
                 new LoopState { Guide = Plan(scrap), Xp = id => id == "mining" ? 5 : 0 }, _ => "K")[0].Steps);
             Check("drill plan: hand mining cannot skip scrap or crafting",
