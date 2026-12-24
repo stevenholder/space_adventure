@@ -371,7 +371,7 @@ public partial class Boot
             string me = _views.LabelOf(_net.EntityId);
             EntityView ship = null;
             await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && v.Owner == me && v.Root != null)
-                .OrderByDescending(v => v.Id).FirstOrDefault()) != null, 10);
+                .OrderByDescending(v => v.Id).FirstOrDefault()) != null, 45); // with a window its model comes late
             if (ship == null) { Fail("no ship of ours"); return; }
             await ApproachTo(ship.Root.GlobalPosition, 5f);
             _net.Send(Encode.Board(ship.Id, 1));
