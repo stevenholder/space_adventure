@@ -127,6 +127,7 @@ void fragment(){
         b.AddThemeStyleboxOverride("hover",Surface("533d26",Gold,11));
         b.AddThemeStyleboxOverride("pressed",Surface("694622",Gold,11));
         b.AddThemeColorOverride("font_color",new Color(active ? "20170c" : Ivory));
+        b.Pressed += Styles.Click;
         b.Pressed += pressed;
         return b;
     }

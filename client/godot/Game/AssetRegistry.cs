@@ -182,7 +182,7 @@ namespace SpaceAdventure.Game
         /// <summary>The art/ directory in use (icons live beside the models).</summary>
         public string Root { get; private set; }
 
-        private static string ResolveArtRoot()
+        internal static string ResolveArtRoot()
         {
             string[] argv = OS.GetCmdlineUserArgs();
             for (int i = 0; i < argv.Length - 1; i++)

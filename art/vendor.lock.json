@@ -1,5 +1,5 @@
 {
-  "_comment": "Third-party art packs under the gitignored art/vendor/. art/tools/fetch_vendor.sh recreates them from their own sources; nothing here is rehosted. itch rows: one zip (sha256/bytes of the zip), unzipped into art/vendor/<dir> (unpack.root = the folder inside the zip that becomes <dir>). gdrive rows: only the files the tools read, one Drive file id each; files = [path under <dir>, Drive file id, sha256].",
+  "_comment": "Third-party art packs under the gitignored art/vendor/. art/tools/fetch_vendor.sh recreates them from their own sources; nothing here is rehosted. itch rows: one zip (sha256/bytes of the zip), unzipped into art/vendor/<dir> (unpack.root = the folder inside the zip that becomes <dir>). gdrive rows: only the files the tools read, one Drive file id each; files = [path under <dir>, Drive file id, sha256]. url rows: files = [name, address, sha256]; an archive is unpacked into a folder of its own name.",
   "packs": [
     {
       "dir": "bestiary",
@@ -294,6 +294,26 @@
         ["Sword_Golden.fbx", "1zPgE9oP-xmAIH3GkGRpNBFY62H2ChX29", "2b4ab61ecf0a7fb0c4d66150e5d904594be2a94f484fe055c2928407aa3475aa"],
         ["Sword_big.fbx", "1_7E8D78K3a65iHqmCRGqVt_y9nxnznpE", "d27573fc1f15a8a531cf7ea22eca79149038b6ff3ea0d4b386c4ff2f5e98f6d8"],
         ["Sword_big_Golden.fbx", "1QP1DuG6qfAOJlg28fMpJ63LldtIv3rSq", "e596f2d53ae3119aebed2cab57a4efbfa88e5f420d60be01c870bed0e2e8ee19"]
+      ]
+    },
+    {
+      "dir": "sfx",
+      "pack": "Sound effects for art/tools/sfx.py: 11 files",
+      "source": "https://opengameart.org (each file's page and author: art/ATTRIBUTION.md)",
+      "fetch": "url",
+      "licence": "CC0",
+      "files": [
+        ["100-CC0-SFX_0.zip", "https://opengameart.org/sites/default/files/100-CC0-SFX_0.zip", "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706"],
+        ["100-CC0-wood-metal-SFX.zip", "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip", "be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878"],
+        ["sfx_100_v2.zip", "https://opengameart.org/sites/default/files/sfx_100_v2.zip", "0fc61b4494e2e893c0c015ced4877b3f689c7d84a48cb61daecd7ddb52db797b"],
+        ["25-CC0-bang-sfx.zip", "https://opengameart.org/sites/default/files/25-CC0-bang-sfx.zip", "c0c9ecc11e2dc0d190f0cced755569858234b8528286bc83becb6314c663407f"],
+        ["sci-fi-sfx.zip", "https://opengameart.org/sites/default/files/sci-fi-sfx.zip", "7824c08e54b5b68d6c70ced9d8fe9e47f86ce19c1d8d47d093e1dc1b579f78ec"],
+        ["sci-fi_sounds.zip", "https://opengameart.org/sites/default/files/sci-fi_sounds.zip", "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04"],
+        ["kenney_interfaceSounds.zip", "https://opengameart.org/sites/default/files/kenney_interfaceSounds.zip", "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232"],
+        ["workshop.7z", "https://opengameart.org/sites/default/files/workshop.7z", "79d7801041b5fbc8e181d9aaaa8dafb94b68bb51f325017e82fb37448e2fb1d3"],
+        ["metal_steps_48k24b.7z", "https://opengameart.org/sites/default/files/metal_steps_48k24b.7z", "3df6f81f669dd2f5bf83b8dab46cd0942bd86e7d33cc4409f1ba8470a9df488d"],
+        ["qubodup-edev.flac", "https://opengameart.org/sites/default/files/qubodup-edev.flac", "d361ad8b7762bde722c5c941cc754c9bb1a07e6b6f02029a499d23713100f9f0"],
+        ["22_Pistol.wav", "https://opengameart.org/sites/default/files/22%20Pistol.wav", "32f12645134c1d8716f84ea984677ba0ae2cceab5fbc7db736c7754c3a9f4ebb"]
       ]
     }
   ]
