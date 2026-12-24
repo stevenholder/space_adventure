@@ -1400,10 +1400,7 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	c.chatRate = newChatRate(time.Now())
 	c.ident = newIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
 	c.char = c.ident.player.CharacterID
-	if s.builders == nil {
-		s.builders = map[string]string{}
-	}
-	s.builders[c.ownerKey()] = c.char
+	s.nowBuilds(c)
 	if c.fresh && (s.mesh == nil || c.sessionOnly()) { // else createGuest did
 		s.startVehicles(c.char, name, c.sessionOnly())
 	}

@@ -342,6 +342,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		c.char = t.ID
 		c.ident = newIdentity(ctx, s.store, s.reg, t.Token(), t.Row.Name, [3]float64(snap.Pos), t.Row)
 		s.meshAttach(c, c.ident)
+		s.nowBuilds(c)
 		c.ident.mesh.arrived = true
 		if !rec.temp {
 			c.ident.mesh.ship = rec.ID

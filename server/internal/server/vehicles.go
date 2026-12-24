@@ -141,6 +141,15 @@ func (c *client) ownerKey() string {
 	return "session:" + c.entity.Name
 }
 
+// nowBuilds notes whose c's buildings are, for the hold of a vehicle that one of
+// them is linked to. Under s.mu, for whoever comes, by signing in or across.
+func (s *Server) nowBuilds(c *client) {
+	if s.builders == nil {
+		s.builders = map[string]string{}
+	}
+	s.builders[c.ownerKey()] = c.char
+}
+
 // StartVehicles gives a character made just now what SA_START says, towed, so
 // that it stands at the port when they come.
 func (s *Server) StartVehicles(p store.Player) {

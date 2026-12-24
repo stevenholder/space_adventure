@@ -412,6 +412,9 @@ func TestTravelThereAndBack(t *testing.T) {
 	c.cooldowns = map[string]time.Time{"use.medkit": time.Now().Add(time.Minute)}
 	r.haven.mu.Unlock()
 	epoch := c.ident.mesh.char.Epoch
+	r.space.mu.Lock()
+	r.space.builders = nil // as if they had never built when it started
+	r.space.mu.Unlock()
 	r.launch(r.haven, up.Scale(2790), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	eventually(t, "the first save", func() bool {
@@ -433,6 +436,9 @@ func TestTravelThereAndBack(t *testing.T) {
 	}
 	if b, h := r.space.banks[bankKey(pilotToken)], r.space.vehicles["ship-Kade"]; b == nil || h == nil || len(b.Stacks) != 1 || len(h.Stacks) != 1 {
 		t.Error("the bank or the hold did not come along")
+	}
+	if r.space.builders[pilotToken] != n.char {
+		t.Error("a machine they build there will not know their vehicle")
 	}
 	r.space.mu.Unlock()
 	r.haven.mu.Lock()
