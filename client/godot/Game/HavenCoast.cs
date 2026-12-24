@@ -31,6 +31,9 @@ internal static class HavenCoast
     private const string Atmosphere = """
         shader_type sky;
         // NOISE
+        // 1 on the ground, 0 out in space, where only the stars are left (Travel.cs).
+        uniform float air = 1.;
+        uniform sampler2D stars : source_color, filter_linear, repeat_enable, hint_default_black;
         void sky() {
             vec3 up=normalize(POSITION+vec3(0,.001,0));
             vec3 ray=EYEDIR;
@@ -48,7 +51,7 @@ internal static class HavenCoast
             float horizon=dot(ray,up);
             c=mix(vec3(.46,.64,.76),c,smoothstep(-.19,.04,horizon+.09*(bank-.5)));
             c+=vec3(.062,.058,.051)*smoothstep(.39,.72,bank)*(1.-smoothstep(.0,.13,abs(horizon+.035)));
-            COLOR=c;
+            COLOR=air<1. ? mix(1.44*texture(stars,SKY_COORDS).rgb,c,air) : c;
         }
         """;
 
@@ -233,7 +236,9 @@ internal static class HavenCoast
     {
         env.BackgroundMode = Godot.Environment.BGMode.Sky;
         env.BackgroundEnergyMultiplier = .94f;
-        env.Sky = new Godot.Sky { SkyMaterial = Paint(Atmosphere), RadianceSize = Godot.Sky.RadianceSizeEnum.Size64 };
+        ShaderMaterial sky = Paint(Atmosphere);
+        if (env.Sky?.SkyMaterial is PanoramaSkyMaterial night) sky.SetShaderParameter("stars", night.Panorama);
+        env.Sky = new Godot.Sky { SkyMaterial = sky, RadianceSize = Godot.Sky.RadianceSizeEnum.Size64 };
         env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
         env.AmbientLightColor = new Color("b8d5ef");
         env.AmbientLightEnergy = .32f;

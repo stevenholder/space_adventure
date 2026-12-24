@@ -797,7 +797,7 @@ per-level efficacy rates and the declared synergies, so the K panel's
 tooltips run the server's own arithmetic. It is the server's own `server/data/`
 content, filtered to what a client needs to render and predict.
 
-The server mesh adds, additively, `system: {"places": [{id, name, origin, radius?, leave?, enter?}]}`:
+The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?}, …]`:
 where the places lie (metres, one frame for all of them) and how far from its
 centre a ship leaves or enters one.
 

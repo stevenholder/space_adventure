@@ -1,7 +1,7 @@
 # Server mesh: contracts for the first crossing
 
-Status: **agreed; M1, M2 and, of M3, the gateway and the crossing of one pilot built, servers only** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
-The game client does not cross yet; scripted players do. The parts marked **frozen on merge** are shared
+Status: **agreed; M1, M2 and, of M3, the gateway and the crossing of one pilot built** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
+The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
 
@@ -649,8 +649,23 @@ The source's side is `server/internal/server/travel.go`, the destination's
 held 19 to 24 ms, 9 to 11 ms on kind. That is one pilot on idle hosts, not the
 p95 of the target.
 
-**Not there yet:** the game client, the station, neighbours across the border, a
-crew, and the durable party.
+**The game** (`client/godot/Game/Travel.cs`) crosses when it is started with
+`-mesh`, a development switch. Without it the client connects as before.
+
+- The planet stays drawn where it is, from both sides. Its fog and its blue sky
+  fade out between 190 and 400 m from its centre, so the stars show.
+- Signed in out there, it draws a smooth ball until the terrain comes ahead.
+- Buildings, people and models of the place are put up one after the other
+  while the ship flies on. All at once they stopped the picture for 1.6 s.
+- An `offset` other than zero is reported and not applied: every place has the
+  same origin today, and the simulation wants its planet at zero. A second
+  planet needs that first.
+
+`make harness-mesh ARGS="--gateway t54"` with `GODOT` set flies the real client,
+headless.
+
+**Not there yet:** the station, neighbours across the border, a crew, and the
+durable party.
 
 ## Rollback and kill switch
 

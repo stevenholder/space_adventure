@@ -187,6 +187,19 @@ namespace SpaceAdventure.Net
         [JsonProperty("seed")] public long Seed { get; set; }
     }
 
+    /// <summary>A place of the server mesh (docs/SERVER-MESH.md "Places"): a planet, or open space, which has no radius.</summary>
+    public sealed class PlaceDef
+    {
+        [JsonProperty("id")] public string Id { get; set; } = "";
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("origin")] public double[] Origin { get; set; } = new double[3];
+        [JsonProperty("radius")] public double Radius { get; set; }
+        /// <summary>Metres from the centre at which a ship leaves for space, and enters from it.</summary>
+        [JsonProperty("leave")] public double Leave { get; set; }
+        [JsonProperty("enter")] public double Enter { get; set; }
+        public bool Space => Radius == 0;
+    }
+
     public sealed class ConsumableDef
     {
         [JsonProperty("heal")] public int Heal { get; set; }
@@ -472,6 +485,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("constants")] public ConstantsDef Constants { get; set; } = new ConstantsDef();
         /// <summary>Phase 29: the planet; null from an older server.</summary>
         [JsonProperty("planet")] public PlanetDef Planet { get; set; }
+        /// <summary>The server mesh's places; null from a world that is alone.</summary>
+        [JsonProperty("system")] public List<PlaceDef> Places { get; set; }
         /// <summary>Phase 31: safe and contested zones; empty from an older server (all contested).</summary>
         [JsonProperty("security")] public List<SecurityDef> Security { get; set; } = new List<SecurityDef>();
 
