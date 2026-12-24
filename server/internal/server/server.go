@@ -24,6 +24,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/gate"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
@@ -163,7 +164,7 @@ type Server struct {
 	xpTaken func(*client)
 
 	upgrader websocket.Upgrader
-	gate     *gatekeeper
+	gate     *gate.Gate
 
 	mu      sync.Mutex
 	nextID  uint32
@@ -171,6 +172,7 @@ type Server struct {
 	// Owned character seats include pending, public and private connections.
 	seats          map[string]*client
 	stationTimeout time.Duration // test override, zero uses trainingIdle
+	streamStay     time.Duration // test override, zero uses the constant
 	closing        bool
 	// leaving counts leaves whose final save is in flight; CloseAll waits
 	// for them, so a disconnect racing a SIGTERM is not saved into a
@@ -425,12 +427,12 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry) (*Server, error
 		tickHz:  sim.TickHz,
 		upgrader: websocket.Upgrader{
 			// Phase 6: no Origin (native clients) passes; a browser origin
-			// must be on SA_ALLOWED_ORIGINS (gatekeeper.go). The identity
+			// must be on SA_ALLOWED_ORIGINS (package gate). The identity
 			// token stays an unverified bearer per the Deferred table —
 			// its trigger is "players other than us", not "a LAN exists".
-			CheckOrigin: checkOrigin,
+			CheckOrigin: gate.CheckOrigin,
 		},
-		gate:      newGatekeeper(),
+		gate:      gate.New(),
 		clients:   make(map[uint32]*client),
 		reg:       reg,
 		world:     world,
@@ -524,25 +526,26 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 	// before the upgrade so a flood costs one HTTP response per attempt.
 	// HandleWS blocks for the connection's whole life, so the deferred
 	// release fires exactly when the socket dies.
-	ip := clientIP(r)
-	if !s.gate.admit(ip, time.Now()) {
+	ip := gate.ClientIP(r)
+	if !s.gate.Admit(ip, time.Now()) {
 		http.Error(w, "too many connections from this address", http.StatusTooManyRequests)
 		return
 	}
-	defer s.gate.release(ip)
+	defer s.gate.Release(ip)
 
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return // the upgrader already answered
 	}
-	// Oversized frames are rejected with close code 1009 by the library
-	// (PROTOCOL: max message size 64 KiB).
-	conn.SetReadLimit(protocol.MaxMessageSize)
-	c := &client{srv: s, conn: conn, replay: r.URL.Query().Get("replay") == "1", out: make(chan msg, outQueue), done: make(chan struct{})}
-	conn.SetPongHandler(c.onPong)
-	conn.SetReadDeadline(time.Now().Add(silentTimeout))
-	go c.writer()
-	c.reader() // blocks until the connection dies
+	s.serve(newLink(conn), r)
+}
+
+// serve runs one connection until it dies.
+func (s *Server) serve(l *link, r *http.Request) {
+	c := &client{srv: s, replay: r.URL.Query().Get("replay") == "1", done: make(chan struct{})}
+	c.link.Store(l)
+	go c.writer(l)
+	c.reader(l)
 }
 
 // Registry exposes the content registry for the account site's player
@@ -1249,56 +1252,14 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	}
 	s.seated[c] = struct{}{}
 
-	// Collect the world's entities and the existing players' spawn rows before
-	// publishing self. World entities exist from server start and never
-	// despawn, so a joining client learns them exactly once, here — the same
-	// contract PROTOCOL states for any entity already in the world.
-	others := make([][]byte, 0, len(s.clients)+len(s.worldEnts))
-	for _, e := range s.worldEnts {
-		others = append(others, protocol.EncodeSpawn(protocol.Spawn{
-			EntityID:   e.ID,
-			EntityType: uint16(e.Kind),
-			Data:       spawnData(e),
-		}))
-		// An NPC archetype can wear armor (npcs.json `worn`): same event as
-		// a player's, right after the spawn it belongs to.
-		if a, ok := s.reg.NPCs[e.Def]; ok {
-			if h := s.npcHeld(e.ID, a); h != "" {
-				others = append(others, equippedFrame(e.ID, h))
-			}
-			for _, slot := range wornSlots {
-				if item := a.Worn[slot]; item != "" {
-					others = append(others, wornFrame(e.ID, slot, item))
-				}
-			}
-		}
-	}
-	for _, oc := range s.clients {
-		others = append(others, protocol.EncodeSpawn(protocol.Spawn{
-			EntityID:   oc.entity.ID,
-			EntityType: protocol.EntityTypePlayer,
-			Data:       playerSpawnData(oc.entity),
-		}))
-		others = append(others, lookFrames(oc.entity)...)
-	}
-	// Keep the reservation and publication atomic against a simultaneous arrival or teardown.
-	self := protocol.EncodeSpawn(protocol.Spawn{
-		EntityID:   id,
-		EntityType: protocol.EntityTypePlayer,
-		Data:       playerSpawnData(c.entity),
-	})
-	selfLooks := lookFrames(c.entity) // none: a guest, nothing follows the spawn
-	replay := append([][]byte{protocol.EncodeHelloAck(protocol.HelloAck{
-		ServerVer: protocol.VersionPhase29,
-		TickHz:    s.tickHz,
-		WorldSeed: uint32(s.seed),
-		EntityID:  id,
-	}), s.terrainF, s.defsF, s.collidersF, s.propsF}, others...)
-	replay = append(replay, self)
+	// Built before publishing self, in one step with it: atomic against a
+	// simultaneous arrival or teardown.
+	frames := s.joinFrames(c)
 	if c.deployed {
-		replay = append(replay, protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed}))
+		frames = append(frames, protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed}))
 	}
-	c.send(msg{replay: append(replay, selfLooks...)})
+	self, selfLooks := spawnFrame(c.entity), lookFrames(c.entity) // no looks: a guest, nothing follows the spawn
+	c.send(msg{replay: append(frames, selfLooks...)})
 
 	// Publish, then tell the existing clients a body appeared.
 	// Only a row that was still OWNED when read is stale here: a guest-mode
@@ -1327,9 +1288,62 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	s.syncEquipped(c)
 	s.refreshScoutCache(c) // a reconnect arrives with its missions already live
 	s.loadSkillCaches(c)   // and with its discoveries already made
-	// A live unclaimed bounty replays its offer to the joiner — the
-	// broadcast happened once, possibly before this client existed.
+	s.offerBounty(c)
+
+	// An owner's ship and rover follow them across reconnects (GDD
+	// "Ownership": spawn on join; Phase 24 every vehicle item). After
+	// publishing, so the spawn broadcast lands on a registered client.
+	s.syncOwnedVehicles(c)
+}
+
+// spawnFrame is a player's body as everyone learns of it.
+func spawnFrame(e *entity) []byte {
+	return protocol.EncodeSpawn(protocol.Spawn{EntityID: e.ID, EntityType: protocol.EntityTypePlayer, Data: playerSpawnData(e)})
+}
+
+// joinFrames is what a connection is told first: the hello_ack, the world and
+// everyone in it, and last its own body. World entities exist from server
+// start and never despawn, so it learns them exactly once, here -- the same
+// contract PROTOCOL states for any entity already in the world. Under s.mu.
+func (s *Server) joinFrames(c *client) [][]byte {
+	frames := [][]byte{protocol.EncodeHelloAck(protocol.HelloAck{
+		ServerVer: protocol.VersionPhase29,
+		TickHz:    s.tickHz,
+		WorldSeed: uint32(s.seed),
+		EntityID:  c.id,
+	}), s.terrainF, s.defsF, s.collidersF, s.propsF}
+	for _, e := range s.worldEnts {
+		frames = append(frames, protocol.EncodeSpawn(protocol.Spawn{
+			EntityID:   e.ID,
+			EntityType: uint16(e.Kind),
+			Data:       spawnData(e),
+		}))
+		// An NPC archetype can wear armor (npcs.json `worn`): same event as
+		// a player's, right after the spawn it belongs to.
+		if a, ok := s.reg.NPCs[e.Def]; ok {
+			if h := s.npcHeld(e.ID, a); h != "" {
+				frames = append(frames, equippedFrame(e.ID, h))
+			}
+			for _, slot := range wornSlots {
+				if item := a.Worn[slot]; item != "" {
+					frames = append(frames, wornFrame(e.ID, slot, item))
+				}
+			}
+		}
+	}
+	for _, oc := range s.clients {
+		if oc != c {
+			frames = append(append(frames, spawnFrame(oc.entity)), lookFrames(oc.entity)...)
+		}
+	}
+	return append(frames, spawnFrame(c.entity))
+}
+
+// offerBounty replays a live unclaimed bounty's offer to c: the broadcast
+// happened once, possibly before this connection existed.
+func (s *Server) offerBounty(c *client) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if b := s.bounty; b != nil && !b.claimed {
 		c.send(msg{data: protocol.EncodeEvent(protocol.Event{
 			EntityID: b.entityID,
@@ -1340,15 +1354,8 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 			}),
 		})})
 	}
-	s.mu.Unlock()
-
-	// An owner's ship and rover follow them across reconnects (GDD
-	// "Ownership": spawn on join; Phase 24 every vehicle item). After
-	// publishing, so the spawn broadcast lands on a registered client.
-	s.syncOwnedVehicles(c)
 }
 
-// leave removes c's entity from the world and tells the remaining clients.
 // Kick disconnects (1008) every session whose token is in tokens and
 // discards its identity, so neither autosave nor the disconnect save
 // writes the row again. The web site calls it after DeleteAccount: a
@@ -1424,6 +1431,7 @@ func (s *Server) Retag(token, name, hair, skin, suit string) {
 	}
 }
 
+// leave removes c's entity from the world and tells the remaining clients.
 func (s *Server) leave(c *client) {
 	s.mu.Lock()
 	if c.entity == nil {

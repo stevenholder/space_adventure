@@ -1,4 +1,4 @@
-# Two sector hosts on the kind cluster (docs/SERVER-MESH.md, M2). DEVELOPMENT
+# Two sector hosts and their gateways on the kind cluster (docs/SERVER-MESH.md, M2). DEVELOPMENT
 # ONLY: applied by `make mesh-up`, removed by `make mesh-down`, never part of
 # a release. Its own namespace, database, image tag and part-of label, so
 # neither it nor `make up` (which prunes by that label) can touch the other.
@@ -8,6 +8,7 @@ namespace: space-adventure-mesh
 resources:
   - 00-namespace.yaml
   - 10-postgres.yaml
+  - 20-gateway.yaml
   - haven
   - space
 labels:

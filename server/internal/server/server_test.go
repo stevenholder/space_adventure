@@ -24,10 +24,17 @@ type wsClient struct {
 	conn *websocket.Conn
 }
 
-func dialWS(t *testing.T, url string) *wsClient {
+func dialWS(t *testing.T, url string) *wsClient { return dialFrom(t, url, "") }
+
+// dialFrom claims the address ip, for the per-address limits.
+func dialFrom(t *testing.T, url, ip string) *wsClient {
 	t.Helper()
 	d := websocket.Dialer{}
-	conn, _, err := d.Dial(url, nil)
+	h := http.Header{}
+	if ip != "" {
+		h.Set("X-Forwarded-For", ip)
+	}
+	conn, _, err := d.Dial(url, h)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}

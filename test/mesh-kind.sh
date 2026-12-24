@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The two sector hosts on kind (`make mesh-check`, after `make mesh-up`):
 # registration, readiness, drain (F19, as far as there are crossings), two
-# hosts for one place (F21), a killed host. docs/SERVER-MESH.md, M2.
+# hosts for one place (F21), a killed host, and the site through the gateways.
+# docs/SERVER-MESH.md, M2 and M3.
 #
 # It restarts hosts and leaves the stack as it found it: one pod per place.
 set -uo pipefail
@@ -29,6 +30,10 @@ endpoints() { k get endpoints "sector-$1" -o jsonpath='{range .subsets[*].addres
 restarts() { k get pods -l "space-adventure/place=$1" -o jsonpath='{range .items[*]}{.status.containerStatuses[0].restartCount}{"\n"}{end}' | paste -sd+ | bc; }
 one_pod() { [ "$(pods "$1" | wc -l)" = 1 ] && k rollout status "deploy/sector-$1" --timeout=1s >/dev/null 2>&1; }
 
+# The site, through the gateway Service: its answer comes from Haven's host.
+page() { k get --raw "/api/v1/namespaces/$NS/services/gateway:8080/proxy/" 2>/dev/null | grep -qi '<html'; }
+gateways() { k get deploy/gateway -o jsonpath='{.status.readyReplicas}'; }
+
 finish() { k scale deploy/sector-haven --replicas=1 >/dev/null; }
 trap finish EXIT
 
@@ -38,6 +43,8 @@ check "both places have a ready host" until_ok 30 eval '[ -n "$(holder haven)" ]
 check "two different hosts, one address each" is 2 sql "SELECT count(DISTINCT addr) FROM mesh_place JOIN mesh_host USING (host_uid)"
 check "same game data on both" is 1 sql "SELECT count(DISTINCT data_hash) FROM mesh_place JOIN mesh_host USING (host_uid)"
 space=$(holder space)
+check "two gateways ready" until_ok 30 is 2 gateways
+check "the site answers through a gateway" until_ok 10 page
 
 # ---- F21: a second host for one place -------------------------------------
 haven=$(holder haven)
@@ -62,6 +69,7 @@ check "a killed host is replaced once its lease ran out" until_ok 40 held_by_oth
 took=$(($(now) - t)); echo "     after $took ms"
 check "not before the lease ran out (it had 10 to 15 s left)" [ "$took" -gt 9000 ]
 haven=$(holder haven)
+check "the site is back through the gateways, on the new host" until_ok 15 page
 
 # ---- F19: a drained host --------------------------------------------------
 # A crossing to it that nobody will ever commit, as M3 would leave open.
@@ -79,6 +87,11 @@ echo "     after $(($(now) - t)) ms"
 check "F19 its open crossing was aborted" is aborted sql "SELECT state FROM mesh_transfer WHERE id = 'check-$haven'"
 sql "DELETE FROM mesh_transfer WHERE id = 'check-$haven'" >/dev/null
 check "ready again" until_ok 30 one_pod haven
+
+# ---- a gateway goes ---------------------------------------------------------
+k delete "$(k get pods -l app.kubernetes.io/name=gateway -o name | head -1)" --wait=false >/dev/null
+check "one gateway gone: the site still answers" until_ok 5 page
+check "two gateways again" until_ok 40 is 2 gateways
 
 check "the other sector noticed nothing" is "$space" holder space
 [ "$fails" = 0 ] && echo "OVERALL: PASS" || { echo "OVERALL: FAIL ($fails)"; exit 1; }

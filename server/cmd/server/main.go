@@ -133,7 +133,7 @@ func runServer(args []string) error {
 
 	// The private listener opens before everything slow, so that a mesh host
 	// waiting for its place is seen to be alive (/healthz) and not ready.
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 3)
 	var ready atomic.Pointer[server.Server] // the world once it serves, nil again when it drains
 	if *metrics != "" {
 		mm := http.NewServeMux()
@@ -311,6 +311,24 @@ func runServer(args []string) error {
 		fmt.Fprint(w, buildID)
 	})
 	mux.HandleFunc("/ws", world.HandleWS)
+
+	// SA_MESH_LISTEN: where gateways reach this host (SERVER-MESH
+	// "Connections"), with the site behind the same address. Private.
+	if addr := os.Getenv("SA_MESH_LISTEN"); meshOn && addr != "" {
+		secret := []byte(os.Getenv("SA_MESH_SECRET"))
+		if len(secret) < mesh.MinSecret {
+			return fmt.Errorf("SA_MESH_LISTEN needs SA_MESH_SECRET, %d characters or more", mesh.MinSecret)
+		}
+		private := http.NewServeMux()
+		private.Handle("/", mux)
+		private.Handle("/mesh/", world.StreamHandler(secret))
+		psrv := &http.Server{Addr: addr, Handler: private}
+		defer psrv.Close()
+		go func() {
+			log.Printf("mesh: gateways on %s", addr)
+			errCh <- psrv.ListenAndServe()
+		}()
+	}
 
 	srv := &http.Server{Addr: *listen, Handler: mux}
 

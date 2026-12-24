@@ -361,17 +361,22 @@ namespace SpaceAdventure.Net
 
         public void Dispose()
         {
-            try { _cts?.Cancel(); } catch { /* already gone */ }
+            // Say goodbye before cancelling: a cancelled receive aborts the
+            // socket, no close frame goes out, and the server cannot tell
+            // quitting from a lost connection (which keeps the character in
+            // the world for a while, docs/SERVER-MESH.md "Connections").
             var socket = _socket;
             if (socket != null && socket.State == WebSocketState.Open)
             {
                 try
                 {
-                    socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None)
-                          .GetAwaiter().GetResult();
+                    using var limit = new CancellationTokenSource(1000);
+                    Task.Run(() => socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", limit.Token))
+                        .GetAwaiter().GetResult();
                 }
                 catch { /* closing a dead socket is not an error worth raising */ }
             }
+            try { _cts?.Cancel(); } catch { /* already gone */ }
             _cts?.Dispose();
             _sendLock.Dispose();
             State = LinkState.Idle;

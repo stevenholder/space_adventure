@@ -11,6 +11,9 @@
  *            Postgres database, made with createdb in the container
  *            SA_HARNESS_PG_CONTAINER at SA_HARNESS_PG; without the tests that
  *            need no server or read the SQLite file
+ *            --gateway: --mesh, and the players come through a gateway
+ *            (server/cmd/gateway) in front of each server; only the tests
+ *            whose server this script starts
  *   make harness                          the same, all of it
  *   make harness-mesh                     the same with --mesh and a Postgres
  *
@@ -101,7 +104,7 @@ const TESTS = [
 // ---- arguments ---------------------------------------------------------
 const argv = process.argv.slice(2)
 let lanes = 4, base = 18240, list = false
-let mesh = false
+let mesh = false, gateway = false
 const only = [], skip = []
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]
@@ -109,12 +112,13 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--base') base = Number(argv[++i])
   else if (a === '--list') list = true
   else if (a === '--mesh') mesh = true
+  else if (a === '--gateway') mesh = gateway = true
   else if (a === '--skip') skip.push(...argv[++i].split(','))
   else if (a.startsWith('-')) { console.error(`run-all: unknown option ${a}`); process.exit(2) }
   else only.push(a)
 }
 const NO_MESH = ['t47'] // it rewrites a row in the SQLite file
-const picked = TESTS.filter((t) => (only.length === 0 || only.includes(t.name)) && !skip.includes(t.name) && !(mesh && (t.mode === 'offline' || NO_MESH.includes(t.name))))
+const picked = TESTS.filter((t) => (only.length === 0 || only.includes(t.name)) && !skip.includes(t.name) && !(mesh && (t.mode === 'offline' || NO_MESH.includes(t.name))) && !(gateway && t.mode !== 'bare'))
 if (only.some((n) => !TESTS.some((t) => t.name === n))) {
   console.error(`run-all: unknown test(s) ${only.filter((n) => !TESTS.some((t) => t.name === n)).join(' ')}; --list shows them`)
   process.exit(2)
@@ -148,6 +152,8 @@ console.log(`run-all: logs and stores in ${tmp}; ports ${base}..${lastPort + BLO
 const bin = path.join(tmp, 'sa-server')
 let b = spawnSync('go', ['build', '-o', bin, './cmd/server'], { cwd: path.join(root, 'server'), stdio: 'inherit' })
 if (b.status !== 0) { console.error('run-all: go build failed'); process.exit(1) }
+const gwbin = path.join(tmp, 'sa-gateway')
+if (gateway && spawnSync('go', ['build', '-o', gwbin, './cmd/gateway'], { cwd: path.join(root, 'server'), stdio: 'inherit' }).status !== 0) { console.error('run-all: go build failed'); process.exit(1) }
 if (picked.some((t) => t.dotnet)) {
   b = spawnSync('dotnet', ['build', 'client/simdump', '-v', 'q', '--nologo'], { cwd: root, stdio: 'inherit' })
   if (b.status !== 0) { console.error('run-all: dotnet build client/simdump failed'); process.exit(1) }
@@ -196,7 +202,7 @@ async function runOne (t, lane) {
   const log = path.join(tmp, `${t.name}.log`)
   const out = createWriteStream(log)
   const t0 = Date.now()
-  let server = null
+  let server = null, gw = null
   const env = {
     ...process.env,
     SA_PORT: String(P), SA_SERVER_URL: `ws://127.0.0.1:${P}/ws`, SA_SITE_URL: `http://127.0.0.1:${P}`,
@@ -219,10 +225,18 @@ async function runOne (t, lane) {
       senv.SA_ORBITAL_TRAINING = '0'
       if (t.guests !== false) senv.SA_GUESTS = '1'
       if (t.start) senv.SA_START = t.start
-      server = track(spawn(bin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
+      // Behind a gateway the server itself is P+3 and its private side P+2.
+      const own = gateway ? P + 3 : P
+      if (gateway) Object.assign(senv, { SA_MESH_ADDR: `127.0.0.1:${P + 2}`, SA_MESH_LISTEN: `127.0.0.1:${P + 2}`, SA_MESH_SECRET: 'only-for-the-harness' })
+      server = track(spawn(bin, ['-listen', `127.0.0.1:${own}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
       const slog = createWriteStream(path.join(tmp, `${t.name}.server.log`))
       server.stdout.pipe(slog); server.stderr.pipe(slog)
-      if (!(await healthy(P, 30000))) throw new Error(`server on :${P} never answered /healthz`)
+      if (!(await healthy(own, 30000))) throw new Error(`server on :${own} never answered /healthz`)
+      if (gateway) {
+        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: 'home' }, stdio: ['ignore', 'pipe', 'pipe'] }))
+        gw.stdout.pipe(slog); gw.stderr.pipe(slog)
+        if (!(await healthy(P, 30000))) throw new Error(`gateway on :${P} never answered /healthz`)
+      }
       out.write(`[run-all] server pid ${server.pid} on :${P} SA_START=${t.start ?? '(none)'}\n`)
     }
     const [cmd, args] = t.python ? ['python3', [path.join('test', t.file)]] : ['node', [path.join('test', t.file), ...(t.args ?? [])]]
@@ -247,6 +261,7 @@ async function runOne (t, lane) {
     out.write(`[run-all] ${e.message}\n`)
     return { t, ok: false, code: -1, overall: e.message, secs: (Date.now() - t0) / 1000, log }
   } finally {
+    await stop(gw)
     await stop(server)
     out.end()
   }

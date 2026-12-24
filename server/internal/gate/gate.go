@@ -17,7 +17,7 @@
 //   - Hello/join rate: joins from one IP are token-bucket limited. A
 //     reconnecting client is well inside it; a hammering loop is not.
 
-package server
+package gate
 
 import (
 	"net"
@@ -39,9 +39,9 @@ const (
 	joinPerSec = 2.0
 )
 
-// gatekeeper tracks per-IP live connections and join tokens. One per
-// Server; all methods are safe for concurrent use.
-type gatekeeper struct {
+// Gate tracks per-IP live connections and join tokens. One per
+// public listener; all methods are safe for concurrent use.
+type Gate struct {
 	mu    sync.Mutex
 	conns map[string]int
 	rate  map[string]*bucket
@@ -52,13 +52,13 @@ type bucket struct {
 	last   time.Time
 }
 
-func newGatekeeper() *gatekeeper {
-	return &gatekeeper{conns: make(map[string]int), rate: make(map[string]*bucket)}
+func New() *Gate {
+	return &Gate{conns: make(map[string]int), rate: make(map[string]*bucket)}
 }
 
-// admit reports whether a new connection from ip may proceed, counting it
-// if so. Callers MUST pair every true with a release(ip).
-func (g *gatekeeper) admit(ip string, now time.Time) bool {
+// Admit reports whether a new connection from ip may proceed, counting it
+// if so. Callers MUST pair every true with a Release(ip).
+func (g *Gate) Admit(ip string, now time.Time) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -83,7 +83,7 @@ func (g *gatekeeper) admit(ip string, now time.Time) bool {
 	return true
 }
 
-func (g *gatekeeper) release(ip string) {
+func (g *Gate) Release(ip string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.conns[ip] > 1 {
@@ -96,7 +96,7 @@ func (g *gatekeeper) release(ip string) {
 	}
 }
 
-// clientIP is the caller's address for the per-IP gate, chosen so a
+// ClientIP is the caller's address for the per-IP gate, chosen so a
 // public client cannot spoof its way past the caps:
 //
 //   - CF-Connecting-IP when present: the public path is Cloudflare-
@@ -107,7 +107,7 @@ func (g *gatekeeper) release(ip string) {
 //     trusting it (as this function first did) let anyone rotate fake
 //     addresses to dodge the rate limit.
 //   - else RemoteAddr (direct connections, kind, tests).
-func clientIP(r *http.Request) string {
+func ClientIP(r *http.Request) string {
 	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
 		return cf
 	}
@@ -122,9 +122,9 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-// checkOrigin is the upgrader's CheckOrigin: no Origin header (native
+// CheckOrigin is the upgrader's CheckOrigin: no Origin header (native
 // clients) passes; a browser origin must be allowlisted.
-func checkOrigin(r *http.Request) bool {
+func CheckOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" {
 		return true

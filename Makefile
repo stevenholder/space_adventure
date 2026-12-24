@@ -218,19 +218,23 @@ harness-mesh:
 # Development only: namespace space-adventure-mesh beside the ordinary stack
 # (`make up` first), with a database and an image tag of its own.
 MESH_IMG := space-adventure/server:mesh
+GATE_IMG := space-adventure/gateway:mesh
 MESH_K    = $(KUBECTL) -n space-adventure-mesh
 .PHONY: mesh-up mesh-down mesh-status mesh-check mesh-forward
 
 mesh-up: check cluster
 	docker build -f Dockerfile.server --provenance=false \
 		--build-arg BUILD_ID=$(BUILD_ID) -t $(MESH_IMG) $(ROOT)
-	kind load docker-image $(MESH_IMG) --name $(CLUSTER)
+	docker build -f Dockerfile.server --provenance=false --build-arg CMD=gateway \
+		--build-arg BUILD_ID=$(BUILD_ID) -t $(GATE_IMG) $(ROOT)
+	kind load docker-image $(MESH_IMG) $(GATE_IMG) --name $(CLUSTER)
 	$(KUBECTL) apply -k deploy/mesh
 	$(MESH_K) rollout status deploy/postgres --timeout=120s
 	# The tag stays the same, so apply alone keeps pods of the build before.
-	$(MESH_K) rollout restart deploy/sector-haven deploy/sector-space
+	$(MESH_K) rollout restart deploy/sector-haven deploy/sector-space deploy/gateway
 	$(MESH_K) rollout status deploy/sector-haven --timeout=120s
 	$(MESH_K) rollout status deploy/sector-space --timeout=120s
+	$(MESH_K) rollout status deploy/gateway --timeout=120s
 
 # Deletes the namespace WITH its database. The ordinary stack is not touched.
 mesh-down:
@@ -245,12 +249,12 @@ mesh-status:
 mesh-check:
 	KUBE_CONTEXT=kind-$(CLUSTER) bash test/mesh-kind.sh
 
-# A client or a harness test against one host, until the gateway (M3):
-#   make mesh-forward PLACE=haven MESH_PORT=18300
-PLACE     ?= haven
+# For a client or a harness test: ws://127.0.0.1:18300/ws through a gateway.
+# Straight to one host: make mesh-forward SVC=sector-space
+SVC       ?= gateway
 MESH_PORT ?= 18300
 mesh-forward:
-	$(MESH_K) port-forward svc/sector-$(PLACE) $(MESH_PORT):8080
+	$(MESH_K) port-forward svc/$(SVC) $(MESH_PORT):8080
 
 # ---- Godot client ----------------------------------------------------------
 # C44: the whole client compiles and its checks run with NO engine installed.

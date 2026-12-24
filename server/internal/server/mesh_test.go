@@ -98,9 +98,14 @@ func startTestMesh(t *testing.T, world *Server, st *store.Store) {
 
 func startMesh(t *testing.T, world *Server, dsn, place string) {
 	t.Helper()
+	startMeshAt(t, world, dsn, place, "")
+}
+
+func startMeshAt(t *testing.T, world *Server, dsn, place, addr string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if err := world.StartMesh(ctx, MeshOptions{DSN: dsn, Place: place, Lease: 3 * time.Second}); err != nil {
+	if err := world.StartMesh(ctx, MeshOptions{DSN: dsn, Place: place, Addr: addr, Lease: 3 * time.Second}); err != nil {
 		t.Fatalf("mesh: %v", err)
 	}
 	t.Cleanup(world.CloseAll)
@@ -116,10 +121,15 @@ func meshWorld(t *testing.T, st *store.Store, place string) (*Server, string) {
 		t.Fatal(err)
 	}
 	dsn, _ := meshDSN.Load(st)
-	startMesh(t, s, dsn.(string), place)
+	// Its private side, for gateways (stream_test.go).
+	private := http.NewServeMux()
+	ps := httptest.NewServer(private)
+	t.Cleanup(ps.Close)
+	startMeshAt(t, s, dsn.(string), place, strings.TrimPrefix(ps.URL, "http://"))
 	if err := s.SetStore(st); err != nil {
 		t.Fatal(err)
 	}
+	private.Handle("/mesh/", s.StreamHandler(testSecret))
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", s.HandleWS)
 	ts := httptest.NewServer(mux)

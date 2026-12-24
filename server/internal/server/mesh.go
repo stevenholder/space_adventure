@@ -404,10 +404,7 @@ func (s *Server) takeCharacter(ctx context.Context, c *client, token, name strin
 	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
 	if row == nil {
-		// A guest (dev fleets). A mesh save never inserts, so the row comes first.
-		p := defaultPlayer(s.reg, token, SanitizeName(name, 0), [3]float64(sim.SpawnState(s.terrain).Pos))
-		p.Planet = m.place.ID
-		if err := s.store.CreatePlayer(ctx, &p); err != nil {
+		if err := s.createGuest(ctx, token, name); err != nil {
 			log.Printf("mesh: a guest's row: %v", err)
 			c.fail()
 			return nil, false
@@ -416,10 +413,16 @@ func (s *Server) takeCharacter(ctx context.Context, c *client, token, name strin
 	taken, err := m.host.TakeCharacter(ctx, token, m.place)
 	switch {
 	case errors.Is(err, mesh.ErrHeld):
+		if c.notOwner() {
+			return nil, false
+		}
 		log.Printf("join: refused, already playing on another host")
 		c.refuseSeated()
 		return nil, false
 	case errors.Is(err, mesh.ErrNoCharacter):
+		if c.notOwner() {
+			return nil, false
+		}
 		joinRefused.Inc()
 		log.Printf("join: refused, the character is not in %s", m.place.ID)
 		c.refuse()

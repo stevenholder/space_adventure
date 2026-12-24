@@ -27,7 +27,7 @@ func stepSeqs(c *client, seqs []uint16) uint32 {
 func TestRewindIsOneWayPlusRenderOffset(t *testing.T) {
 	c := &client{}
 	now := stepSeqs(c, []uint16{1, 2, 3, 4, 5})
-	c.rttEWMA = 100 * time.Millisecond // L = 50 ms = 1 tick
+	linkOf(c).rttEWMA = 100 * time.Millisecond // L = 50 ms = 1 tick
 
 	if got, want := c.rewindTicks(now, 5), 1+sim.InterpTicks; got != want {
 		t.Errorf("rewindTicks(newest seq) = %d, want %d (L + interp)", got, want)
@@ -41,7 +41,7 @@ func TestRewindIsOneWayPlusRenderOffset(t *testing.T) {
 func TestRewindAddsStalenessForAnOlderSeq(t *testing.T) {
 	c := &client{}
 	now := stepSeqs(c, []uint16{1, 2, 3, 4, 5})
-	c.rttEWMA = 100 * time.Millisecond // L = 1 tick
+	linkOf(c).rttEWMA = 100 * time.Millisecond // L = 1 tick
 
 	// seq 3 ran on tick 3, now is tick 5: two ticks of staleness on top.
 	if got, want := c.rewindTicks(now, 3), 2+1+sim.InterpTicks; got != want {
@@ -56,7 +56,7 @@ func TestRewindAddsStalenessForAnOlderSeq(t *testing.T) {
 func TestRewindTakesTheEarliestTickForARepeatedSeq(t *testing.T) {
 	c := &client{}
 	now := stepSeqs(c, []uint16{7, 7, 7, 8})
-	c.rttEWMA = 100 * time.Millisecond // L = 1 tick
+	linkOf(c).rttEWMA = 100 * time.Millisecond // L = 1 tick
 
 	if got, want := c.rewindTicks(now, 7), 3+1+sim.InterpTicks; got != want {
 		t.Errorf("rewindTicks(repeated seq) = %d, want %d (earliest of the three ticks)", got, want)
@@ -89,13 +89,13 @@ func TestRewindIsBoundedByRewindMax(t *testing.T) {
 func TestRewindDropsStalenessForAnUnknownSeq(t *testing.T) {
 	c := &client{}
 	now := stepSeqs(c, []uint16{1, 2, 3})
-	c.rttEWMA = 100 * time.Millisecond // L = 1 tick
+	linkOf(c).rttEWMA = 100 * time.Millisecond // L = 1 tick
 
 	if got, want := c.rewindTicks(now, 9999), 1+sim.InterpTicks; got != want {
 		t.Errorf("rewindTicks(unknown seq) = %d, want %d (L + interp)", got, want)
 	}
 
-	c.rttEWMA = 10 * time.Second // absurd RTT must not escape the ring
+	linkOf(c).rttEWMA = 10 * time.Second // absurd RTT must not escape the ring
 	if got := c.rewindTicks(now, 9999); got != sim.HistoryTicks {
 		t.Errorf("rewindTicks with a 10 s RTT = %d, want the %d-tick clamp", got, sim.HistoryTicks)
 	}
@@ -140,4 +140,12 @@ func TestShopNPCIsAliveInTheRealWorld(t *testing.T) {
 	if combatants == 0 {
 		t.Fatal("no combat NPCs in the world — the check cannot tell the two apart")
 	}
+}
+
+// linkOf gives a client made for a test a connection to measure.
+func linkOf(c *client) *link {
+	if c.link.Load() == nil {
+		c.link.Store(&link{})
+	}
+	return c.link.Load()
 }
