@@ -44,7 +44,7 @@ func TestStationRangeRecovery(t *testing.T) {
 		if v = stationDo(t, c, "reload"); v.Busy != "reload" {
 			t.Fatalf("reload did not start: %+v", v)
 		}
-		time.Sleep(1500 * time.Millisecond)
+		stationPass(t, w, 1500*time.Millisecond, c)
 		v = stationDo(t, c, "poll")
 		if !v.Reloaded || v.Busy != "" {
 			t.Fatalf("reload did not finish: %+v", v)
@@ -52,7 +52,7 @@ func TestStationRangeRecovery(t *testing.T) {
 	}
 	fire := func(aim [3]float64) {
 		t.Helper()
-		time.Sleep(220 * time.Millisecond)
+		stationPass(t, w, 220*time.Millisecond, c)
 		stationSend(t, c, stationRequest{Action: "fire", Aim: aim})
 		v = stationRead(t, c)
 	}
@@ -77,7 +77,7 @@ func TestStationRangeRecovery(t *testing.T) {
 	check("leave with loaded pistol", 0, 0, 2)
 	v = stationDo(t, c, "refill")
 	check("outside the line", 0, 0, 2)
-	time.Sleep(600 * time.Millisecond)
+	stationPass(t, w, 600*time.Millisecond, c)
 	stationSend(t, c, stationRequest{Action: "move", X: 32, Z: .5})
 	v = stationDo(t, c, "refill")
 	check("return for free practice", 0, 24, 2)
@@ -86,14 +86,14 @@ func TestStationRangeRecovery(t *testing.T) {
 	if v = stationDo(t, c, "reload"); v.Busy != "reload" {
 		t.Fatal("reload on return did not start")
 	}
-	time.Sleep(600 * time.Millisecond)
+	stationPass(t, w, 600*time.Millisecond, c)
 	stationSend(t, c, stationRequest{Action: "move", X: 32, Z: 2.5})
 	v = stationRead(t, c)
 	check("cancel reload on exit", 0, 0, 2)
 	if v.Busy != "" {
 		t.Fatal("reload still active after leaving the line")
 	}
-	time.Sleep(600 * time.Millisecond)
+	stationPass(t, w, 600*time.Millisecond, c)
 	stationSend(t, c, stationRequest{Action: "move", X: 32, Z: .5})
 	v = stationDo(t, c, "refill")
 	check("practice after cancelled reload", 0, 24, 2)
