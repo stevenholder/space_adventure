@@ -504,6 +504,7 @@ func TestPickUp(t *testing.T) {
 // Stored structures come back on a fresh server: same item, owner, place
 // and chest contents, announced to a joiner as item NUL owner.
 func TestStructuresSurviveRestart(t *testing.T) {
+	singleHostOnly(t, "Postgres keeps positions as REAL")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)

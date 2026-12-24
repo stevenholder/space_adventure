@@ -56,6 +56,13 @@ them.
 - The latency-injecting WS proxy used for prediction-error measurement lives in
   the harnesses (`lib/proxy.mjs`, driven by `t6`), not in the product.
 
+## On mesh hosts
+
+`make harness-mesh` runs the same tests with every server as a mesh host
+(`SA_MESH=1`, `docs/SERVER-MESH.md`) on a Postgres database of its own; it needs
+Docker, and takes `ARGS` like `make harness`. Left out: the offline tests, and
+t47, which rewrites a row in the SQLite file.
+
 ## Running the sweep
 
 One command runs every harness on fresh servers it starts itself, never on

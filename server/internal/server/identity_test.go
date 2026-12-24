@@ -23,6 +23,9 @@ func testRegistry() *defs.Registry {
 
 func openTestStore(t *testing.T) *store.Store {
 	t.Helper()
+	if meshTests() {
+		return openMeshStore(t)
+	}
 	s, err := store.Open("sqlite://" + filepath.Join(t.TempDir(), "id.db"))
 	if err != nil {
 		t.Fatalf("Open: %v", err)

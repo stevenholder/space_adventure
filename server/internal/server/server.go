@@ -143,6 +143,9 @@ type Server struct {
 	// structWriteMu serialises structure store writes (structures.go
 	// persistStructure); never held with s.mu across a store call.
 	structWriteMu sync.Mutex
+	// mesh is this process as one host of several (mesh.go); nil without
+	// SA_MESH=1.
+	mesh *meshState
 	// seated is every session that may still write its character's row: from
 	// the join's row read to the end of the final save, so longer than
 	// clients, and two for one token when connections overlap. Guarded by mu.
@@ -571,6 +574,9 @@ func (s *Server) Run(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-scout.C:
+				if !s.mesh.live() {
+					continue
+				}
 				s.scoutSweep()
 				s.bountyTick()
 				s.skillsTick()
@@ -583,6 +589,9 @@ func (s *Server) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
+			if !s.mesh.live() {
+				continue // nothing that happens now could be saved
+			}
 			tickLate.Observe(time.Since(now).Seconds())
 			s.tick()
 			if now.Sub(lastLog) >= 5*time.Second {
@@ -653,6 +662,8 @@ func (s *Server) CloseAll() {
 	for _, key := range keys {
 		s.settlePickUp(key, nil) // sessions are saved: the item is in its bag
 	}
+	s.meshDrain()
+	s.stopMesh()
 }
 
 // tick advances the whole world by one step and fans out the snapshot.
@@ -748,6 +759,7 @@ func (s *Server) tick() {
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
 	s.sweepBags(tick)
+	s.sweepVehiclesLocked(tick)
 	yields := s.stepGathers()
 	crafts := s.stepCrafts()
 	pickUps := s.stepPickUps()
@@ -1167,11 +1179,17 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 			return
 		}
 		s.mu.Lock()
-		if s.closing {
-			s.mu.Unlock()
-			c.fail()
-			return
-		}
+	}
+	s.mu.Unlock()
+	row, ok := s.takeCharacter(ctx, c, token, h.Name, row)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	if s.closing {
+		s.mu.Unlock()
+		c.fail()
+		return
 	}
 	if c.deployed && !s.reserveLanding(c) {
 		s.mu.Unlock()
@@ -1223,7 +1241,9 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	c.vitals = sim.Vitals{Health: c.entity.Health}
 	c.rate = newCmdRate(time.Now())
 	c.chatRate = newChatRate(time.Now())
-	c.ident = joinIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
+	c.ident = newIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
+	s.meshAttach(c, c.ident)
+	c.ident.start()
 	if s.seated == nil {
 		s.seated = map[*client]struct{}{}
 	}
@@ -1453,7 +1473,7 @@ func (s *Server) leave(c *client) {
 			// A craft cut short by the disconnect is in the final save.
 			c.ident.Mutate(func(p *store.Player) { sim.ReturnStacks(p, owed, s.reg) })
 		}
-		if quitDowned {
+		if quitDowned && (c.ident.mesh == nil || !c.ident.mesh.lost.Load()) {
 			var bag []store.Stack
 			// ...and pays the death's durability hit on worn gear, like any
 			// other death (loop polish 2: quitting dodged it).

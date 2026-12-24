@@ -313,6 +313,10 @@ func (s *Server) storePickUp(c *client, id uint32, key string) {
 // server closes; CloseAll then tries once more, and past that the row still
 // holds the debt for the next boot. Called with no lock held.
 func (s *Server) settlePickUp(key string, by *client) {
+	if s.mesh != nil {
+		s.meshSettle(key, by)
+		return
+	}
 	for !s.payPickUp(key, by) && !s.isClosing() {
 		time.Sleep(storeTimeout)
 	}
@@ -483,7 +487,7 @@ func (s *Server) linkedLocked(machine *sim.Ent, key string) (uint32, *[]store.St
 	if h := s.cargo[key]; h != nil || len(key) > 6 && key[:6] == "cargo:" {
 		for _, e := range s.world.Ents {
 			if owner, ok := ownedVehicle(e); ok && cargoKey(owner, s.vehicleItemOf(e)) == key {
-				if !near(e) {
+				if !near(e) || !s.holdOpenLocked(owner) {
 					return 0, nil, false
 				}
 				if h == nil {

@@ -65,7 +65,7 @@ func (s *Server) vehicleItemOf(e *sim.Ent) string {
 // s.mu.
 func (s *Server) holdInfoLocked(c *client, e *sim.Ent) (structureInfo, bool) {
 	owner, ok := ownedVehicle(e)
-	if !ok {
+	if !ok || !s.holdOpenLocked(owner) {
 		return structureInfo{}, false
 	}
 	item := s.vehicleItemOf(e)
@@ -93,7 +93,7 @@ func (s *Server) holdInfoLocked(c *client, e *sim.Ent) (structureInfo, bool) {
 // key to persist ("" for a session-only owner). Under s.mu.
 func (s *Server) holdMoveLocked(e *sim.Ent, f func(chest *store.Player) error) ([]store.Stack, string, error) {
 	owner, ok := ownedVehicle(e)
-	if !ok {
+	if !ok || !s.holdOpenLocked(owner) {
 		return nil, "", errStructureGone
 	}
 	item := s.vehicleItemOf(e)

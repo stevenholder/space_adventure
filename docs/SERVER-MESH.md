@@ -519,6 +519,50 @@ attachments, banks, holds, chests, machines and unfinished snapshots; credits
 and stack totals unchanged by a crossing; one starter grant per character;
 no `arrival_id` without its committed transfer.
 
+## Running a mesh host (M1)
+
+| Variable | Meaning |
+|---|---|
+| `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres. Development only |
+| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet's own ID, `home` |
+| `SA_MESH_ADDR` | where other hosts will reach it. Recorded, not used yet |
+
+What differs from a single host, all in `server/internal/server/mesh.go`:
+
+- It starts serving when it holds its place. Behind a live host it waits; after
+  a crash that is until the old lease runs out, after a clean stop no time.
+- It seats only characters whose place it holds (`1008` otherwise) and that no
+  other live host has (`4001`).
+- Every write is one fenced transaction. One the database did not take is kept
+  whole and written with the next, within 5 s
+  ([#274](https://github.com/stevenholder/space_adventure/issues/274), which
+  stays open for the single host).
+- **A refused write means memory is wrong.** Every character in it is
+  disconnected without a save, its buildings are read again, and the players
+  reconnect to what the database has.
+- Editing a character on the site saves and disconnects it first. An edit made
+  through another host is noticed at the next write, or within 5 s.
+- **An owner's vehicles leave the world 10 s after the owner does**, or later, as
+  soon as nobody sits in them. A shorter disconnect finds them where they stood.
+  Their holds close at once, and a machine linked to one waits. On a single host
+  they stay parked.
+- Without a renewal for 10 s the world stands still and commands wait. Once the
+  lease is lost the process ends, and its restart takes the place again.
+- A server **without** `SA_MESH=1` refuses to start on a Postgres database while
+  a mesh host's lease is live.
+
+Not there yet: recovering an arrival (M3, there are none before it), `safe_place`
+(everyone still lands at the pad), the 10 seconds a lost connection keeps its
+character, and the party's two minutes. They come with the gateway in M3.
+
+Known gap: an item dropped on the ground, or in a bag left by a death, exists
+in memory only. If the character was edited **through another host** in the last
+5 s, that drop is refused in the database but still lies there. This must be
+closed before two hosts serve one site (M3).
+
+`make harness-mesh` runs the harness on mesh hosts, and `make test-pg` the
+server's tests as well.
+
 ## Rollback and kill switch
 
 - `SA_MESH_TRAVEL=0` refuses new crossings; those under way finish or abort.

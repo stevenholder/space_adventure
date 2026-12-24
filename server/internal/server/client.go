@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
@@ -75,6 +76,7 @@ type msg struct {
 
 // client is one WebSocket connection and the entity it drives.
 type client struct {
+	taken     *mesh.Taken // the character as the database gave it to this host (mesh.go); reader only
 	seatToken string
 	replay    bool
 	training  *trainingRoom
@@ -465,6 +467,10 @@ func (c *client) reader() {
 				log.Printf("station: could not persist final position")
 			}
 		}
+		if c.taken != nil && c.ident == nil { // the join ended between the two
+			c.srv.releaseUnsaved(c.seatToken, c.taken.Character)
+			c.srv.meshForget(c.seatToken, nil)
+		}
 		if c.seatToken != "" {
 			c.srv.mu.Lock()
 			if c.srv.seats[c.seatToken] == c { // only our own seat, never the holder's
@@ -500,6 +506,9 @@ func (c *client) reader() {
 				}
 				continue
 			}
+		}
+		if typ != protocol.MsgPing && typ != protocol.MsgInput && !c.srv.awaitLive(c) {
+			return
 		}
 		switch typ {
 		case protocol.MsgStation:

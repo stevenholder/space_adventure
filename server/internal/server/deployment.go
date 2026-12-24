@@ -81,6 +81,10 @@ func (s *Server) boardStation(c *client, r *trainingRoom) bool {
 	if err != nil {
 		return false
 	}
+	row, ok := s.takeCharacter(ctx, c, c.seatToken, "", row)
+	if !ok {
+		return false
+	}
 	s.mu.Lock()
 	_, gone := s.kicked[c.seatToken]
 	if gone || s.closing {

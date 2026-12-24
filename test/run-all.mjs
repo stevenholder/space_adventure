@@ -7,7 +7,12 @@
  *   node test/run-all.mjs --list          the table, nothing run
  *   options: -j N (parallel lanes, default 4), --base PORT (default 18240),
  *            --skip t50,t7 (leave those out)
+ *            --mesh: every server is a mesh host (SA_MESH=1) on its own
+ *            Postgres database, made with createdb in the container
+ *            SA_HARNESS_PG_CONTAINER at SA_HARNESS_PG; without the tests that
+ *            need no server or read the SQLite file
  *   make harness                          the same, all of it
+ *   make harness-mesh                     the same with --mesh and a Postgres
  *
  * Every test gets its own block of 5 ports (base + 5 x lane): the server,
  * the latency proxy, and spares (t45 scans n..n+4, t50 pins n..n+3). A "bare" test gets a
@@ -96,17 +101,20 @@ const TESTS = [
 // ---- arguments ---------------------------------------------------------
 const argv = process.argv.slice(2)
 let lanes = 4, base = 18240, list = false
+let mesh = false
 const only = [], skip = []
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]
   if (a === '-j') lanes = Number(argv[++i])
   else if (a === '--base') base = Number(argv[++i])
   else if (a === '--list') list = true
+  else if (a === '--mesh') mesh = true
   else if (a === '--skip') skip.push(...argv[++i].split(','))
   else if (a.startsWith('-')) { console.error(`run-all: unknown option ${a}`); process.exit(2) }
   else only.push(a)
 }
-const picked = TESTS.filter((t) => (only.length === 0 || only.includes(t.name)) && !skip.includes(t.name))
+const NO_MESH = ['t47'] // it rewrites a row in the SQLite file
+const picked = TESTS.filter((t) => (only.length === 0 || only.includes(t.name)) && !skip.includes(t.name) && !(mesh && (t.mode === 'offline' || NO_MESH.includes(t.name))))
 if (only.some((n) => !TESTS.some((t) => t.name === n))) {
   console.error(`run-all: unknown test(s) ${only.filter((n) => !TESTS.some((t) => t.name === n)).join(' ')}; --list shows them`)
   process.exit(2)
@@ -174,6 +182,15 @@ function stop (child) {
   })
 }
 
+// A new Postgres database for t's servers (--mesh).
+const pgBase = process.env.SA_HARNESS_PG ?? 'postgres://test:test@localhost:55432'
+function meshDatabase (t) {
+  const name = `h_${t.name.replaceAll('-', '_')}_${process.pid}`
+  const r = spawnSync('docker', ['exec', process.env.SA_HARNESS_PG_CONTAINER ?? 'sa-test-pg', 'createdb', '-U', 'test', name], { encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`createdb ${name}: ${r.stderr}`)
+  return `${pgBase}/${name}?sslmode=disable`
+}
+
 async function runOne (t, lane) {
   const P = blockOf(lane)
   const log = path.join(tmp, `${t.name}.log`)
@@ -192,8 +209,11 @@ async function runOne (t, lane) {
   // A test that reads its own *_DATABASE_URL runs on SQLite unless the caller set one.
   for (const k of ['T48_DATABASE_URL', 'T49_DATABASE_URL', 'T50_DATABASE_URL', 'T51_DATABASE_URL']) if (!process.env[k]) delete env[k]
   try {
+    const db = mesh ? meshDatabase(t) : `sqlite://${path.join(tmp, t.name + '.db')}`
+    if (mesh) { env.SA_MESH = '1'; env[`${t.name.toUpperCase()}_DATABASE_URL`] = db }
     if (t.mode === 'bare') {
-      const senv = { ...process.env, DATABASE_URL: `sqlite://${path.join(tmp, t.name + '.db')}` }
+      const senv = { ...process.env, DATABASE_URL: db }
+      if (mesh) senv.SA_MESH = '1'
       for (const k of ['SA_START', 'SA_GUESTS', 'SA_CARRY_KG', 'SA_TIME_SCALE']) delete senv[k]
       // Surface fixtures expect the first connection to receive world snapshots.
       senv.SA_ORBITAL_TRAINING = '0'

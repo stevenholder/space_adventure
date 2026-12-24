@@ -68,4 +68,14 @@ var chatLines = prometheus.NewCounter(prometheus.CounterOpts{
 	Help: "Chat lines accepted and broadcast.",
 })
 
-func init() { prometheus.MustRegister(tickSeconds, tickPhase, tickLate, joinRefused, chatLines) }
+// meshRefused counts characters dropped because the database refused their
+// save: edited or deleted on the site while playing, or taken by another host
+// (docs/SERVER-MESH.md). Always 0 without the mesh.
+var meshRefused = prometheus.NewCounter(prometheus.CounterOpts{
+	Name: "space_adventure_mesh_refused_total",
+	Help: "Characters dropped because this host no longer owned them.",
+})
+
+func init() {
+	prometheus.MustRegister(tickSeconds, tickPhase, tickLate, joinRefused, chatLines, meshRefused)
+}
