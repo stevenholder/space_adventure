@@ -24,9 +24,19 @@ type Place struct {
 	// forth.
 	Leave float64 `json:"leave,omitempty"`
 	Enter float64 `json:"enter,omitempty"`
+	// Closed is why no ship enters it, as the pilot is told on the wire:
+	// ClosedYet or ClosedHot. No host has such a place. It is there to be
+	// seen and flown up to, and a ship stops at its border.
+	Closed string `json:"closed,omitempty"`
 	// Station is one that the place's own host simulates.
 	Station *Station `json:"station,omitempty"`
 }
+
+// Values of Place.Closed.
+const (
+	ClosedYet = "closed" // a planet nobody has built yet
+	ClosedHot = "hot"    // the sun
+)
 
 // Station is an orbital station (docs/SERVER-MESH.md "The station"): one flat
 // deck in a hangar. Pos is the middle of its floor in the place's coordinates;
@@ -116,6 +126,16 @@ func loadSystem(fsys fs.FS) ([]Place, error) {
 		seen[p.ID] = true
 		if p.Space() {
 			spaces++
+			if p.Closed != "" {
+				return nil, fmt.Errorf("defs: system.json: %s is space and closed", p.ID)
+			}
+		} else if p.Closed != "" {
+			if p.Closed != ClosedYet && p.Closed != ClosedHot {
+				return nil, fmt.Errorf("defs: system.json: %s: closed %q is no reason", p.ID, p.Closed)
+			}
+			if p.Enter <= p.Radius || p.Leave != 0 {
+				return nil, fmt.Errorf("defs: system.json: %s: closed, want radius < enter and no leave", p.ID)
+			}
 		} else if p.Enter <= p.Radius || p.Leave <= p.Enter {
 			return nil, fmt.Errorf("defs: system.json: %s: want radius < enter < leave", p.ID)
 		}

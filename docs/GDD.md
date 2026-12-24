@@ -14,7 +14,16 @@ Haven has a 1,500 m radius. The ship switches flight regimes at 110 m above
 the reference sphere with the same 10 m hysteresis as Home. The sector
 handoff is separate, at 1,350 m altitude outbound and 1,250 m inbound.
 Haven Station's deck sits 3,850 m above the port. The north-up atlas offers
-a port plan and a regional relief map with voluntary navigation pins.
+a port plan and a regional relief map with voluntary navigation pins. Its
+third sheet is the system: the sun, the five worlds, the station, you, and the
+true distances. It opens first when you are in space. A world marked there has
+a brighter name tag in flight. Sizes on it are not to scale.
+
+**The other worlds (#341).** Tidemark, Cinderbank and Ilex stand 150 km from
+Haven, the contested world 250 km, the sun 300 km. They are plain balls in their
+faction's colour, violet for the contested one, until each is built. By day they
+show faintly in Haven's sky. A ship is stopped 1,150 m over a planet and 2,400 m
+over the sun, and told why. The sun does no harm. Defaults chosen, open to review.
 
 ## Vision
 

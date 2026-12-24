@@ -851,12 +851,12 @@ namespace SpaceAdventure.Game
                 _record.SetRecordingActive(true);
             }
 
-            if (Arg("-orbitalCapture") is string folder)
+            if ((Arg("-orbitalCapture") ?? Arg("-systemCapture")) is string folder)
             {
                 SetProcess(false);
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
-                AddChild(new OrbitalReview { Folder = folder });
+                AddChild(Arg("-systemCapture") == null ? new OrbitalReview { Folder = folder } : new SystemReview { Folder = folder });
                 return;
             }
 
@@ -1722,6 +1722,7 @@ namespace SpaceAdventure.Game
                     _character.Defs = defs;
                     _views.Defs = defs;
                     if (_mesh) TravelDefs(defs); // Travel.cs
+                    SkyDefs(defs);
                     // The surface handshake sends terrain before planet definitions.
                     if (defs.Planet?.Id == "haven" && _planet != null && !_planet.HasNode("TidalFlats"))
                         LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed));
@@ -2295,6 +2296,7 @@ namespace SpaceAdventure.Game
             _hudView.SetVersion(_updateReady != "" ? $"{BuildLabel} » v{_updateReady}" : BuildLabel);
 
             UpdateFlightReadout();
+            SkyFrame(); // Travel.cs
 
             // Party frames, left edge: name + live health per member.
             _framesScratch.Clear();
@@ -2327,7 +2329,7 @@ namespace SpaceAdventure.Game
             _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting);
 
             if (_map.Open && _character.Defs?.Planet?.Id == "haven")
-                _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius);
+                _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius, _character.Defs.Places);
             _map.Draw(_terrain, myPos, Frame.ToGodot(me.Facing), MapMarkers());
         }
 

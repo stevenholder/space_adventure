@@ -126,11 +126,29 @@ public partial class Boot
         if (_groundCame || _terrain != null) return;
         // Signed in out here: until its terrain comes, the planet is a ball.
         _standIn = true;
-        double radius = places.Find(p => !p.Space)?.Radius ?? TerrainField.PlanetRadius;
+        double radius = places.Find(p => !p.Space && p.Closed == null)?.Radius ?? TerrainField.PlanetRadius;
         _terrain = WithDecks(new TerrainField(Enumerable.Repeat(radius, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), radius));
         _sfx.Terrain = _terrain;
         _hudView.Terrain = _terrain;
         LoadStage(BuildWorld());
+    }
+
+    private SolarSystem _solar; // the sun and the planets, where a system came with the definitions
+    private float _air = 1;     // how much of a planet's sky is over us
+
+    private void SkyDefs(Defs defs)
+    {
+        _solar?.QueueFree();
+        _solar = null;
+        if (defs.Places?.Exists(p => p.Closed != null) != true) return;
+        AddChild(_solar = new SolarSystem(defs.Places, _ui.Root));
+    }
+
+    private void SkyFrame()
+    {
+        if (_solar == null || !_worldBuilt) return;
+        _solar.Chosen = _map.ChosenBody;
+        _solar.Look(GetViewport().GetCamera3D(), _air, _planet, _sun, !ModalOpen && !_map.Open && !Flag("-uiNoMarkers"));
     }
 
     private void SetPlace(PlaceDef place)
@@ -170,6 +188,8 @@ public partial class Boot
                 {
                     "full" => $"{to?.Name ?? t.Place} is full",
                     "downed" => "Somebody aboard is down",
+                    PlaceDef.Yet => $"{to?.Name ?? t.Place} is not open yet",
+                    PlaceDef.Hot => "Too hot to fly any closer",
                     "owner" => "The ship's owner is not aboard",
                     _ => $"No way through to {to?.Name ?? t.Place}",
                 });
@@ -227,6 +247,7 @@ public partial class Boot
         if (_environment?.Environment is not { FogEnabled: true } env) return;
         if (_fogDensity < 0) _fogDensity = env.FogDensity;
         float air = AirAt(_camera.GlobalPosition.Length() - (float)(_terrain.Datum - TerrainField.PlanetRadius));
+        _air = air;
         if (_fogDensity * air == env.FogDensity) return;
         env.FogDensity = _fogDensity * air;
         (env.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("air", air);
@@ -540,6 +561,13 @@ public partial class Boot
         WallsOf(haven, places)[0].Hold(ref s);
         Check("travel: no wall before it", s.Pos.Y == 2640 && s.Vel.Y == 40);
         Check("travel: a world of its own has none", WallsOf(null, places).Length == 0);
+        var far = new PlaceDef { Id = "tidemark", Origin = new double[] { 0, 9000, 0 }, Radius = 1500, Enter = 2750, Closed = PlaceDef.Yet };
+        places.Add(far);
+        s = At(6400, 40);
+        WallsOf(space, places)[1].Hold(ref s);
+        Check("travel: a closed planet stops a ship at its border", Math.Abs(s.Pos.Y - 6350) < 1e-9 && s.Vel.Y == 0);
+        Check("sky: what is farther is drawn farther, and inside the camera's reach",
+            Enumerable.Range(1, 600).All(i => SolarSystem.Drawn(i * 500) > SolarSystem.Drawn(i * 500 - 500)) && SolarSystem.Drawn(1e9f) <= 9500);
         Check("travel: the air ends below the border", AirAt(150) == 1 && AirAt(1400) == 0);
     }
 }

@@ -806,9 +806,11 @@ per-level efficacy rates and the declared synergies, so the K panel's
 tooltips run the server's own arithmetic. It is the server's own `server/data/`
 content, filtered to what a client needs to render and predict.
 
-The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?, station?}, …]`:
+The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?, station?, closed?}, …]`:
 where the places lie (metres, one frame for all of them) and how far from its
-centre a ship leaves or enters one.
+centre a ship leaves or enters one. `closed` (`closed`, `hot`) is why no ship
+enters it, as in `transfer` `refused`: a planet to come, or the sun. It has no
+`leave`. A client draws it and stops its own ship at the border.
 `station: {id, name, pos, half, height, arrive, pads, solids}` is an orbital
 station in open space (`docs/SERVER-MESH.md` "The station"): the middle of its
 floor in the place's coordinates, the floor's half size (x, z), the height of

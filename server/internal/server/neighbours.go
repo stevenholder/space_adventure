@@ -114,7 +114,7 @@ func (s *Server) startNeighbours(ctx context.Context, m *meshState) {
 		return
 	}
 	for i := range s.reg.System {
-		if p := &s.reg.System[i]; p.Space() != m.here.Space() {
+		if p := &s.reg.System[i]; p.Space() != m.here.Space() && p.Closed == "" {
 			ch := make(chan *neighbourFrame, 1)
 			m.feeds[p] = ch
 			m.wg.Go(func() { s.feedNeighbour(ctx, m, p, ch) })

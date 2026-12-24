@@ -43,7 +43,14 @@ D4 depends on the relay's cost; see "Baseline".
 | `space.haven-station` | station | Orbital station. Simulated by the `space` sector at first |
 
 - IDs are lower case, stable and stored. Display names are separate and may
-  change. The star is a mark on the chart, not a place.
+  change.
+- **Closed places** (#341). `tidemark`, `cinderbank`, `ilex` and `conflict` are
+  in `system.json` with `"closed": "closed"` until each is built: they have a
+  position and a border and nothing else. The sun is in it too, as `sun` with
+  `"closed": "hot"`: a body to fly up to, never a place anyone is in. No host
+  has a closed place (one told to refuses to start), nobody is told about ships
+  near it, and a ship that reaches its border stops at the wall with `refused`.
+  To open a planet, remove `closed`, give it `leave`, and start its host.
 - Private orbital training is not a place in the mesh. It stays a room of the
   host that accepted the connection ([ORBITAL-SESSIONS](ORBITAL-SESSIONS.md)).
 - `home`, the planet all saves are on today, is a legacy place outside this
@@ -72,11 +79,19 @@ ship nears. The distances are **defaults, open to review**:
 | | Default | At 40 m/s, 80 m/s with boost |
 |---|---|---|
 | Haven surface to its station | 3.85 km | 96 s, 48 s |
-| Haven to a home world | 15 km | 6¼ min, 3 min |
-| Haven to `conflict` | 25 km | 10½ min, 5 min |
+| Haven to a home world | 150 km | 63 min, 31 min |
+| Haven to `conflict` | 250 km | 104 min, 52 min |
+| Haven to the sun | 300 km | 2 h, 1 h |
 | Border, leaving Haven | 2,850 m from its centre | |
 | Border, approaching Haven | 2,750 m from its centre | |
 
+- These are ten times the first defaults (owner, 2026-12-24): at 15 km a planet
+  looked like a moon. A trip shall take 2 to 5 minutes, by the cruise drive
+  ([#342](https://github.com/stevenholder/space_adventure/issues/342)). Until
+  that is built the planets are to be seen, not to be reached.
+- The three home worlds stand on a ring around the line from Haven to
+  `conflict`, so each is 150 km from Haven and 158 km from the fight. The sun is
+  where Haven's daylight comes from. `TestSystemLayout` holds all of it.
 - The two borders differ, so a ship on the line does not cross back and forth.
   It also cannot cross again within 5 s.
 - Only ships cross. Nobody can reach a border on foot.
@@ -410,7 +425,7 @@ There is no departure command. Flying is the command.
 | `cancel` | the ship turned away | drops what it built |
 | `hold` | the source has frozen the ship | shows nothing. It keeps predicting and sending `input`, keeps the inputs not yet acknowledged, and sends no `fire` or `cmd` |
 | `arrive` | the destination owns it | shifts its world by `offset`, renames the entities in `ids` (everyone and everything that travelled, and mirrored neighbours), drops every other old entity, puts up the built place, shows the place's name, sends `transfer_ready` |
-| `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed`, `owner` (the ship's owner is not aboard) |
+| `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed`, `owner` (the ship's owner is not aboard), `closed` (a planet nobody has built yet), `hot` (the sun) |
 
 - `arrive` is followed on the **same socket** by the normal join frames without
   `hello_ack`, `terrain`, `colliders`, `props` and `defs`. In `space` no `terrain`

@@ -1,6 +1,11 @@
 {
   "places": [
     { "id": "haven", "name": "Haven", "origin": [0, 0, 0], "radius": 1500, "leave": 2850, "enter": 2750 },
+    { "id": "tidemark", "name": "Tidemark", "origin": [-48500, 32000, -138300], "radius": 1500, "enter": 2750, "closed": "closed" },
+    { "id": "cinderbank", "name": "Cinderbank", "origin": [-145600, 32000, -16400], "radius": 1500, "enter": 2750, "closed": "closed" },
+    { "id": "ilex", "name": "Ilex", "origin": [-36500, 142600, -29100], "radius": 1500, "enter": 2750, "closed": "closed" },
+    { "id": "conflict", "name": "Contested Frontier", "origin": [-160200, 143400, -127600], "radius": 2500, "enter": 3750, "closed": "closed" },
+    { "id": "sun", "name": "The Sun", "origin": [188100, 179300, 149900], "radius": 7500, "enter": 10000, "closed": "hot" },
     {
       "id": "space", "name": "Open space", "origin": [0, 0, 0],
       "station": {

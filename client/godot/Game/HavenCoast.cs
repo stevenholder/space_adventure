@@ -27,6 +27,10 @@ internal static class HavenCoast
         float field(vec2 p) {
             return .54*grain(p)+.27*grain(p*2.13)+.13*grain(p*4.37)+.06*grain(p*9.15);
         }
+        // The sky's clouds. SolarSystem.cs hides the planets behind the same ones.
+        vec2 cloud_uv(vec3 ray, vec3 up) { return cloud_plane(ray/(max(0.,dot(ray,up)+.075)+.14),up); }
+        float cloud_noise(vec2 uv) { return field(uv*2.2)+.12*field(uv*13.); }
+        float cloud_cover(float thick, float high) { return smoothstep(.535,.685,thick)*smoothstep(.0,.21,high); }
         """;
 
     internal static ShaderMaterial Paint(string source) =>
@@ -44,10 +48,9 @@ internal static class HavenCoast
             float h=max(0.,dot(ray,up)+.075);
             vec3 c=mix(vec3(.71,.85,.94),vec3(.045,.255,.59),pow(h,.39));
             float sun=max(dot(ray,normalize(vec3(.64,.61,.51))),0.);
-            vec3 pt=ray/(h+.14);
-            vec2 uv=cloud_plane(pt,up);
-            float n=field(uv*2.2)+.12*field(uv*13.);
-            float clouds=smoothstep(.535,.685,n)*smoothstep(.0,.21,h);
+            vec2 uv=cloud_uv(ray,up);
+            float n=cloud_noise(uv);
+            float clouds=cloud_cover(n,h);
             c=mix(c,mix(vec3(.57,.69,.82),vec3(1.,.98,.93),smoothstep(.56,.81,n+.07*grain(uv*8.+.09))),clouds);
             c+=vec3(1.,.87,.61)*(.25*pow(sun,15.)+.54*pow(sun,160.)+smoothstep(.99955,.9997,sun));
             // A low bank of marine haze softens the short horizon of the sphere.

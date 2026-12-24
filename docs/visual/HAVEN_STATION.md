@@ -38,4 +38,5 @@ From the repository root, regenerate the CC0 kit with
 run `godot --path client/godot --resolution 1280x720 --windowed -- -orbitalCapture /absolute/folder`
 with the .NET editor. The review uses Haven's sky and lighting and the
 space-login sphere in place of streamed terrain. It prints the instanced
-mesh totals before saving the views.
+mesh totals before saving the views. `-systemCapture` does the same for the sun,
+the planets and the system chart.
