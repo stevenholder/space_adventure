@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="../godot/Dawn.png" Link="Dawn.png" />
+    <AvaloniaResource Include="../icon.ico" Link="icon.ico" />
     <AvaloniaResource Include="../godot/fonts/Staatliches-Regular.ttf" Link="Assets/Fonts/Staatliches-Regular.ttf" />
   </ItemGroup>
 
