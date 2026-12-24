@@ -70,7 +70,7 @@ public partial class Station
                 NearBench && step == "bench" ? UseKey : "", "Open workbench");
         if (step == "equip")
             return new(3, "03   /   FABRICATION BAY", "Equip your pistol",
-                workshop != null ? "Find the pistol in your backpack." : recipe != null ? $"Open your backpack with {bag}." : $"Press {UseKey} to equip the pistol.",
+                locker != null ? "Find the pistol in your backpack." : recipe != null ? $"Open your backpack with {bag}." : $"Press {UseKey} to equip the pistol.",
                 recipe != null ? "Right-click the Pocket Pulser icon." : "The Pocket Pulser is in your backpack.",
                 recipe != null ? bag : UseKey, recipe != null ? "Open backpack" : "Equip pistol");
         if (step == "range")
@@ -108,6 +108,7 @@ public partial class Station
         bool offline = Link != null && Link.State != LinkState.Joined;
         string status = offline ? "Reconnecting to training station…" :
             free && workshop == null ? "Click to resume    /    F5  Recover    /    F10  Leave" :
+            CanReviewRecipe && workshop == null ? $"{UseKey}  Review pistol recipe" :
             CanSkip ? (confirm ? "Enter  Confirm skip to dock    /    Esc  Cancel" : $"{UseKey}  Skip training") :
             busy switch {
                 "gather" => "Reclaiming parts…",

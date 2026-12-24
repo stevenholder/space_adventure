@@ -42,6 +42,9 @@ Launch the live client with `-stationLog` after `--` and a separate
 `--log-file` path before `--` for each player. Leave guidance enabled
 for both runs. Let each player work without coaching. After qualification,
 ask them to find the pistol recipe again and record what they tried.
+The fabrication bench accepts Interact after crafting, including after
+qualification. The read-only view shows the ingredients and time. Look
+for `Recipe reviewed, step=qualified` in the log. Record any help given.
 
 | Record | Player A | Player B |
 | --- | --- | --- |

@@ -59,6 +59,9 @@ public partial class Station
         Input.MouseMode = Input.MouseModeEnum.Captured;
     }
 
+    private bool CanReviewRecipe => recipe != null && NearBench && busy == "" &&
+        step is "equip" or "range" or "qualified";
+
     private void ShowWorkshop(bool bench, bool inspect = false)
     {
         if (workshop != null || recipe == null) return;
@@ -102,8 +105,10 @@ public partial class Station
         top.AddChild(close);
         body.AddChild(top);
         body.AddChild(Styles.Rule());
-        body.AddChild(FrontierHud.Line("Craft the Pocket Pulser", 22, true));
-        if (step is "bench" or "salvage")
+        bool review = CanReviewRecipe;
+        if (review && LogWalk) Note($"Recipe reviewed, step={step}");
+        body.AddChild(FrontierHud.Line(review ? $"{recipe.Name}   /   Recipe" : "Craft the Pocket Pulser", 22, true));
+        if (review || step is "bench" or "salvage")
         {
             var parts = new GridContainer { Columns = 2 };
             parts.AddThemeConstantOverride("h_separation", 12);
@@ -115,12 +120,12 @@ public partial class Station
                 tile.AddThemeStyleboxOverride("panel",FrontierHud.Surface(false));
                 var row = Styles.Row(12);
                 row.AddChild(Styles.Grow(FrontierHud.Line(trainee.Defs.ItemName(part.Item),19)));
-                row.AddChild(FrontierHud.Line($"{have} / {part.Qty}",19,have >= part.Qty));
+                row.AddChild(FrontierHud.Line(review ? $"× {part.Qty}" : $"{have} / {part.Qty}",19,review || have >= part.Qty));
                 tile.AddChild(row);
                 parts.AddChild(Styles.Grow(tile));
             }
             body.AddChild(parts);
-            if (bench)
+            if (!review)
             {
                 var list = new CraftList(trainee, new SkillSheet(), WorkshopIcons, null, null);
                 var card = list.RecipeCard(recipe, "bench", () => {
@@ -135,6 +140,8 @@ public partial class Station
                 }
             }
         }
-        body.AddChild(FrontierHud.Line($"The finished pistol goes to your backpack  [{Bind("bags")}]", 17));
+        body.AddChild(FrontierHud.Line(review
+            ? $"Assembly time   {CraftRules.Seconds(recipe.Seconds)}    /    Craft another at a surface workbench."
+            : $"The finished pistol goes to your backpack  [{Bind("bags")}]", 17));
     }
 }

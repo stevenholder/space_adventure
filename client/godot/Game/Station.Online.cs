@@ -74,7 +74,7 @@ public partial class Station
     private double nextAction;
     public string WorkshopShots;
     private double reviewTime;
-    private bool reviewedBag, reviewedOutfit;
+    private bool reviewedBag, reviewedOutfit, reviewedRecipe;
 
     // Exercise the live controls after containers have had time to lay out.
     private void CheckClick(Control control, MouseButton button)
@@ -128,6 +128,17 @@ public partial class Station
                 CloseWorkshop();
             }
             return;
+        }
+        if (step == "range" && NearBench && !reviewedRecipe && recipe != null)
+        {
+            OnlineKey(Binds.Of("interact"));
+            if (workshop == null || locker != null || craftButton != null)
+            {
+                Fail("expected a read-only recipe after equipping");
+                return;
+            }
+            CloseWorkshop();
+            reviewedRecipe = true;
         }
         if (step == "qualified" && hits == 7 && loaded + reserve == 0)
         {
@@ -328,7 +339,7 @@ public partial class Station
         if (key != Binds.Of("interact")) return;
         if (CanSkip) { confirm = true; return; }
         if (step == "salvage" && NearMotor) SendStation("gather");
-        if (step == "bench" && NearBench)
+        if ((step == "bench" && NearBench) || CanReviewRecipe)
         {
             if (recipe != null) ShowWorkshop(true);
             else SendStation("craft");

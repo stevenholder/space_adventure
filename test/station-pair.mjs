@@ -73,6 +73,7 @@ function run({name, token}, resume, board = false, walk = false) {
         if (!resume) {
           assert(log.includes('Station control: bench Left'), 'missing workbench click')
           assert(log.includes('Station control: equip Right'), 'missing backpack right-click')
+          assert(log.includes('Recipe reviewed, step=range'), 'missing recipe review after equip')
         }
         assert(log.includes('PRIVATE STATION PASS'), 'missing qualification result')
         assert.deepEqual(steps, resume ? ['qualified'] : ['salvage','bench','crafting','equip','range','qualified'])
