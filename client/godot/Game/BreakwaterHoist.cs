@@ -56,7 +56,7 @@ internal sealed class BreakwaterHoist
             anchor.AddChild(label);
             return label;
         }
-        string station = anchor.GlobalPosition.X switch {
+        string station = Frame.Site(anchor).X switch {
             < -2 => "DISPATCH   /   01", < 5 => "DISPATCH   /   02",
             > 34 => "BREAKWATER   /   02", _ => "BREAKWATER   /   01"
         };

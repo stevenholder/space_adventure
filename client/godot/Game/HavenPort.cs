@@ -221,7 +221,7 @@ internal sealed class HavenPort
                 Light(new(0,2.81f,0),"ffc47d",2.1f,5.2f);
                 break;
             case "kiln.gate":
-                bool quarryGate=anchor.GlobalPosition.DistanceTo(new Vector3(.72873525f,.5403023f,-.4207355f)*1500)>18;
+                bool quarryGate=Frame.Site(anchor).DistanceTo(new Vector3(.72873525f,.5403023f,-.4207355f)*1500)>18;
                 foreach(int face in new[]{-1,1})
                 {
                     pivot.AddChild(new Label3D { Text=quarryGate ? (face>0 ? "KILN YARD" : "QUARRY") : (face>0 ? "KILN" : "HAVEN PORT"), FontSize=112,
@@ -256,7 +256,7 @@ internal sealed class HavenPort
                 break;
             case "port.residence":
                 foreach (int side in new[]{-1,1}) {
-                    Sign(anchor.GlobalPosition.X<0 ? "BUNKHOUSE" : "CREW MESS",2.91f,side*3.76f,.33f,"ffeed7");
+                    Sign(Frame.Site(anchor).X<0 ? "BUNKHOUSE" : "CREW MESS",2.91f,side*3.76f,.33f,"ffeed7");
                     Light(new(0,2.27f,side*4.13f),"ffc782",1.05f,3.6f);
                     Light(new(side*1.52f,2.38f,0),"ffe0ac",1.85f,5.25f);
                 }
@@ -276,15 +276,15 @@ internal sealed class HavenPort
                 Sign("DOCK   01",.38f,3.22f,.26f,"ffbf49");
                 break;
             case "breakwater.depot":
-                Sign(anchor.GlobalPosition.X switch { < -5 => "MARINE RESCUE", > 5 => "COLD STORAGE",
+                Sign(Frame.Site(anchor).X switch { < -5 => "MARINE RESCUE", > 5 => "COLD STORAGE",
                     _ => "HARBOUR OPS" },4.03f,3.53f,.46f,"fff1d8");
                 Light(new(0,2.85f,4.45f),"ffbb65",1.65f,5);
-                string tint=anchor.GlobalPosition.X switch { < -5 => "eafffa", > 5 => "9ddcff", _ => "ffe4b5" };
+                string tint=Frame.Site(anchor).X switch { < -5 => "eafffa", > 5 => "9ddcff", _ => "ffe4b5" };
                 Light(new(0,2.63f,1.49f),tint,1.8f,4.6f);
                 foreach (int side in new[]{-1,1})
                     Light(new(side*2.9f,2.65f,-.69f),tint,2.22f,5);
-                if(anchor.GlobalPosition.X<5)
-                    Sign(anchor.GlobalPosition.X < -5 ? "TRIAGE    /    01" : "PORT CONTROL",2.66f,-2.997f,.37f,"192f50",true);
+                if(Frame.Site(anchor).X<5)
+                    Sign(Frame.Site(anchor).X < -5 ? "TRIAGE    /    01" : "PORT CONTROL",2.66f,-2.997f,.37f,"192f50",true);
                 break;
             case "bulkhead":
                 var (title,route) = asset switch {
@@ -300,7 +300,7 @@ internal sealed class HavenPort
                 Light(new(0,2.52f,0),"ffe3ad",1.15f,3.5f);
                 break;
             case "hab":
-                string block = anchor.GlobalPosition.X < 0 ? "HAB   01" : "HAB   02";
+                string block = Frame.Site(anchor).X < 0 ? "HAB   01" : "HAB   02";
                 foreach(float side in new[]{-1f,1f})
                 {
                     Sign(block,2.91f,3.75f*side,.23f,"ffe6af");

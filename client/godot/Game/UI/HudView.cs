@@ -120,7 +120,7 @@ namespace SpaceAdventure.Game.UI
                     Vector3 world = v.Root.GlobalPosition;
                     // A quarter metre over the head: 2.05 m on a standing person.
                     float head = v.Type == EntityType.Npc ? views.Defs.Npc(v.Label).Height : 1.8f;
-                    Vector3 above = world + world.Normalized() * (head + 0.25f);
+                    Vector3 above = world + Frame.Up(world) * (head + 0.25f);
                     if (cam.IsPositionBehind(above)) continue;
                     Vector2 screen = cam.UnprojectPosition(above);
                     float depth = cam.GlobalPosition.DistanceTo(above);
@@ -193,7 +193,7 @@ namespace SpaceAdventure.Game.UI
                             float top = service switch {
                                 "Vex" or "Oru" or "Mira" => 1.84f, "Bank" => 1.15f, "Forge" => 1.8f, _ => 1.5f
                             };
-                            var up = pos.Normalized();
+                            var up = Frame.Up(pos);
                             var anchor = pos + up * top;
                             // Occluded raises its endpoint by one metre. Test the body below the icon.
                             if (!cam.IsPositionBehind(anchor) && !Sfx.Occluded(cam.GlobalPosition, pos + up*(top-1.35f), Colliders, Terrain))
@@ -208,7 +208,7 @@ namespace SpaceAdventure.Game.UI
                     if (!pest && (v.Type != EntityType.Structure || !DeliverRules.IsSite(v.Def))) continue;
                     Vector3 world = v.Root.GlobalPosition;
                     float height = pest ? views.Defs.Npc(v.Label).Height + .25f : SiteLabelHeight;
-                    Vector3 above = world + world.Normalized() * height;
+                    Vector3 above = world + Frame.Up(world) * height;
                     if (cam.IsPositionBehind(above)) continue;
                     float depth = cam.GlobalPosition.DistanceTo(above);
                     if (depth > HealthBarRange) continue;

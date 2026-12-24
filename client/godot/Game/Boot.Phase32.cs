@@ -257,7 +257,7 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null || v.Dead || v.Id == _net.EntityId) continue;
-                if (v.Type == EntityType.Player || v.Type == EntityType.Npc) bodies.Add(v.Root.GlobalPosition + v.Root.GlobalPosition.Normalized() * 1.1f);
+                if (v.Type == EntityType.Player || v.Type == EntityType.Npc) bodies.Add(v.Root.GlobalPosition + Frame.Up(v.Root.GlobalPosition) * 1.1f);
                 if (v.Held == null || !GodotObject.IsInstanceValid(v.Held)) continue;
                 string[] ids = _fittedById.TryGetValue(v.Id, out string[] x) ? x : Array.Empty<string>();
                 WeaponMods.Fit(_assets, defs, v.Held, ids, WeaponMods.WorldStyle);
@@ -368,7 +368,7 @@ namespace SpaceAdventure.Game
                 if (near != null)
                 {
                     Vector3 feet = near.Root.GlobalPosition;
-                    _fps.FaceToward(Eye, feet + feet.Normalized() * 1.25f);
+                    _fps.FaceToward(Eye, feet + Frame.Up(feet) * 1.25f);
                     await Wait(0.4);
                     GD.Print($"p32 rig: side-stepped, facing player {near.Id} at {nd:F1} m, their fitted [{string.Join(",", _fittedById.TryGetValue(near.Id, out string[] f) ? f : Array.Empty<string>())}]");
                 }

@@ -134,7 +134,7 @@ namespace SpaceAdventure.Game
                     else (Hoist ??= new BreakwaterHoist()).Bind(model,node);
                     continue;
                 }
-                if (port != null && HavenPort.Model(p.Asset,node.GlobalPosition) is string key && _assets.Has("struct.haven."+key))
+                if (port != null && HavenPort.Model(p.Asset,node.Position) is string key && _assets.Has("struct.haven."+key))
                 {
                     if (preload)
                     {
@@ -143,7 +143,7 @@ namespace SpaceAdventure.Game
                         foreach(bool _ in _assets.PrepareModel("struct.haven."+key)) yield return -1;
                     }
                     port.Place(_assets,node,key,p.Asset);
-                    if (key=="beacon") Masts.Add((node.GlobalPosition,false));
+                    if (key=="beacon") Masts.Add((node.Position,false));
                     continue;
                 }
                 if (p.Asset.StartsWith("haven."))
@@ -161,7 +161,7 @@ namespace SpaceAdventure.Game
                 _assets.Attach(p.Asset, node, null);
 
                 if (p.Asset.StartsWith("struct.mast."))
-                    Masts.Add((node.GlobalPosition, p.Asset.EndsWith(".scrap")));
+                    Masts.Add((node.Position, p.Asset.EndsWith(".scrap")));
             }
             // Logged like the colliders beside them, so a headless run says
             // whether the zone dressing arrived at all.

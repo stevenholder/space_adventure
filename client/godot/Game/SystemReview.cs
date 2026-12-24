@@ -30,7 +30,7 @@ internal partial class SystemReview : Node3D
         Directory.CreateDirectory(Folder);
         var path = ProjectSettings.GlobalizePath("res://../../server/data/haven/system.json");
         places = JObject.Parse(File.ReadAllText(path))["places"].ToObject<List<PlaceDef>>();
-        Vector3 Of(string id) => SolarSystem.At(places.Single(p => p.Id == id).Origin);
+        Vector3 Of(string id) => Frame.ToGodot(SolarSystem.At(places.Single(p => p.Id == id).Origin));
         float radius = (float)places.Single(p => p.Id == "haven").Radius;
         sun = new DirectionalLight3D();
         AddChild(sun);

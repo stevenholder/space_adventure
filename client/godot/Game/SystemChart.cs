@@ -40,7 +40,7 @@ internal partial class HavenAtlas
             DrawCircle(p, .6f + Hash(i + 31) * .8f, new Color(.75f, .85f, 1f, .12f + .4f * Hash(i + 63)));
         }
         var planets = places.Where(p => !p.Space).ToList();
-        var at = planets.ToDictionary(p => p, p => Flat(SolarSystem.At(p.Origin)));
+        var at = planets.ToDictionary(p => p, p => Flat(Frame.ToGodot(SolarSystem.At(p.Origin))));
         Vector2 low = at.Values.Aggregate((a, b) => a.Min(b)), high = at.Values.Aggregate((a, b) => a.Max(b));
         float k = Mathf.Min((Chart.Size.X - 230) / (high.X - low.X), (Chart.Size.Y - 210) / (high.Y - low.Y));
         Vector2 middle = (low + high) / 2;
@@ -54,13 +54,13 @@ internal partial class HavenAtlas
 
         StationDef dock = places.Find(p => p.Station != null)?.Station;
         var rows = new List<(string id, string name, string owner, string state, Color ink, Vector3 pos, double radius)>();
-        foreach (PlaceDef p in planets.OrderBy(p => sun == null ? 0 : SolarSystem.At(p.Origin).DistanceTo(SolarSystem.At(sun.Origin))))
+        foreach (PlaceDef p in planets.OrderBy(p => sun == null ? 0 : (SolarSystem.At(p.Origin) - SolarSystem.At(sun.Origin)).Length))
         {
             SkyBody look = SkyBody.Of(p.Id);
             rows.Add((p.Id, p.Name, look.Owner, p.Closed switch { null => "OPEN", PlaceDef.Hot => "NO LANDING", _ => "NOT OPEN YET" },
-                look.Ink, SolarSystem.At(p.Origin), p.Radius));
+                look.Ink, Frame.ToGodot(SolarSystem.At(p.Origin)), p.Radius));
             if (p == home && dock != null)
-                rows.Add((dock.Id, dock.Name, "In orbit over Haven Port", "OPEN", new Color("fff0cf"), SolarSystem.At(dock.Pos), 0));
+                rows.Add((dock.Id, dock.Name, "In orbit over Haven Port", "OPEN", new Color("fff0cf"), Frame.ToGodot(SolarSystem.At(dock.Pos)), 0));
         }
 
         for (int i = 0; i < rows.Count; i++)

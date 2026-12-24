@@ -114,7 +114,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         public void FaceToward(Vector3 eye, Vector3 worldPoint)
         {
-            Vector3 up = eye.Normalized();
+            Vector3 up = Frame.Up(eye);
             Vector3 to = worldPoint - eye;
             float rise = to.Dot(up);
             // The RAW horizontal component, not Tangent() — that helper
@@ -233,8 +233,8 @@ namespace SpaceAdventure.Game
         public void PlaceCamera(Vec3 simPos)
         {
             if (_camera == null) return;
-            Vector3 pos = Frame.ToGodot(simPos);
-            Vector3 up = pos.Normalized();
+            Vector3 pos = Frame.Draw(simPos);
+            Vector3 up = Frame.ToGodot(simPos.Normalized());
             Vector3 eye = pos + up * (EyeHeight - EyeDrop);
             // Looking down, the camera leans out over the body (Phase 19,
             // GDD "First-person body, in the world"): from DipStartDeg it

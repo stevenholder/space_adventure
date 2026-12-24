@@ -248,7 +248,7 @@ namespace SpaceAdventure.Game
                     : v.Type == EntityType.Npc && UI.CraftRules.StationOfNpc(_character.Defs, v.Label) != "" ? 0.9f
                     : v.Type == EntityType.Npc ? _character.Defs.Npc(v.Label).EyeHeight
                     : EyeHeight;
-                Vector3 targetEye = targetPos + targetPos.Normalized() * aim;
+                Vector3 targetEye = targetPos + Frame.Up(targetPos) * aim;
                 Vector3 to = targetEye - eye;
                 float d = to.Length();
                 // A vehicle is boarded from board_dist (GDD, 8 m), not

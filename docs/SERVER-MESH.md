@@ -101,7 +101,7 @@ ship nears. The distances are **defaults, open to review**:
   ship crosses, the new host keeps the entity ID it already had there, so
   people watching see one ship fly on. Shots do not cross a border.
 
-### Cruise and the borders (#342, not built yet)
+### Cruise and the borders (#342; only the moving origin is built)
 
 The rule is in [GDD](GDD.md) "Cruise drive", its bits in
 [PROTOCOL](PROTOCOL.md). What it means here:
@@ -121,10 +121,12 @@ The rule is in [GDD](GDD.md) "Cruise drive", its bits in
   seen to jump against its own cockpit.
 - **Positions stay `f32` on the wire.** 150 km out they step by 1.6 cm, 300 km
   out by 3.1 cm. That is fine for where a ship is and too coarse to draw a cockpit
-  with. So the client draws around a **moving origin**: it keeps
+  with. So the client draws around a **moving origin** (built, `Frame.Origin`): it keeps
   positions in 64 bit, as its simulation does, and subtracts the origin before
   anything reaches Godot. Those aboard are placed from the seat in the ship,
-  not from the difference of two far positions.
+  not from the difference of two far positions. Within 8 km of the middle of a
+  place the origin is zero, so nothing changes on a planet or at Haven's station;
+  farther out it follows whenever we are 2 km from it, all that is drawn at once.
 - A home world that gets its own host gets its own origin at its centre, and
   `transfer` then carries a real `offset`. That belongs to opening a planet, not
   to cruise; the moving origin is the part of it that is needed first.

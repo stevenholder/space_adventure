@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using Godot;
 using Collider = SpaceAdventure.Sim.Collider;
 using TerrainField = SpaceAdventure.Sim.TerrainField;
+using Vec3 = SpaceAdventure.Sim.Vec3;
 
 namespace SpaceAdventure.Game
 {
@@ -169,7 +170,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         public static bool Occluded(Vector3 ear, Vector3 at, Collider[] colliders, TerrainField terrain)
         {
-            Vector3 from = ear, to = at + at.Normalized();
+            Vector3 from = ear, to = at + Frame.Up(at);
             Vector3 d = to - from;
             float len = d.Length();
             if (len < 1.5f) return false;
@@ -181,8 +182,8 @@ namespace SpaceAdventure.Game
             int n = Math.Max(2, (int)(len / 2f));
             for (int i = 1; i < n; i++)
             {
-                Vector3 q = from + d * ((float)i / n);
-                if (terrain.SampleRadius(Frame.ToSim(q.Normalized())) > q.Length()) return true;
+                Vec3 q = Frame.Where(from + d * ((float)i / n));
+                if (terrain.SampleRadius(q.Normalized()) > q.Length) return true;
             }
             return false;
         }
