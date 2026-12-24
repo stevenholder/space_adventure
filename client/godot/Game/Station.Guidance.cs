@@ -47,21 +47,25 @@ public partial class Station
         return $"{owned} / {required} parts in your backpack  [{bag}]";
     }
 
+    public bool HideMarkers;
+    private string RouteHint(string place) => HideMarkers
+        ? $"Find the {place}." : $"Follow the diamond to the {place}.";
+
     private Goal CurrentGoal()
     {
         string bag = Bind("bags");
         if (workshop != null && step == "salvage")
             return new(1,"02   /   SALVAGE BAY","Recover pistol parts",
-                $"Close the backpack with {bag}.","Follow the diamond to the motor.","","");
+                $"Close the backpack with {bag}.",RouteHint("motor"),"","");
         if (step == "salvage")
             return new(1, "02   /   SALVAGE BAY", "Recover pistol parts",
-                NearMotor ? $"Press {UseKey} to reclaim the components." : "Follow the diamond to the motor.",
+                NearMotor ? $"Press {UseKey} to reclaim the components." : RouteHint("motor"),
                 "Collect four parts for a Pocket Pulser.", NearMotor ? UseKey : "", "Reclaim parts");
         if (step is "bench" or "crafting")
             return new(2, "03   /   FABRICATION BAY", "Craft the Pocket Pulser",
                 step == "crafting" ? "Stay close while the bench runs." :
                 workshop != null && craftButton != null ? "Click Craft on the pistol recipe." :
-                NearBench ? $"Press {UseKey} to use the workbench." : "Follow the diamond to the workbench.",
+                NearBench ? $"Press {UseKey} to use the workbench." : RouteHint("workbench"),
                 step == "crafting" ? "Your pistol will go into your backpack." : PartsSummary(bag),
                 NearBench && step == "bench" ? UseKey : "", "Open workbench");
         if (step == "equip")
@@ -74,7 +78,7 @@ public partial class Station
             int count = System.Numerics.BitOperations.PopCount((uint)hits);
             bool empty = loaded+reserve == 0;
             return new(4, "04   /   FIRING RANGE", $"Hit all three targets   {count} / 3",
-                !AtLine ? "Follow the diamond to the firing line." :
+                !AtLine ? RouteHint("firing line") :
                 empty ? $"Press {UseKey} for free practice cells." :
                 loaded == 0 ? $"Press {Bind("reload")} to load your pistol." : "Hold right click to aim. Left click fires.",
                 !AtLine ? "Pocket Pulser equipped." : "Hit each target once and reload once.",
@@ -85,7 +89,7 @@ public partial class Station
             return new(5,"TRAINING REPLAY","Practice complete","Your colony gear is unchanged.",
                 "Leave the station to return.","F10","Leave station",step == "qualified");
         return new(5,"05   /   SHUTTLE DOCK","Board the shuttle",
-            !AtDock ? "Follow the diamond to the shuttle." : starterCells == 0 ? "Press P to preview your descent." :
+            !AtDock ? RouteHint("shuttle") : starterCells == 0 ? "Press P to preview your descent." :
             boardConfirm ? "Press Enter to confirm boarding." : $"Press {UseKey} to review your starter kit.",
             "Destination   /   Colony 01", AtDock && starterCells > 0 ? UseKey : "", "Review kit and board",step == "qualified");
     }
@@ -113,7 +117,7 @@ public partial class Station
                 _ => ""
             };
 
-        int bay = step switch {
+        int bay = HideMarkers ? 0 : step switch {
             "salvage" when !NearMotor => 1,
             "bench" when !NearBench => 2,
             "range" when !AtLine => 3,

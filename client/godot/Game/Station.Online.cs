@@ -27,6 +27,8 @@ public partial class Boot
             stationScreen.AddChild(view);
             privateStation = new Station {
                 Link = _net,
+                LogWalk = Flag("-stationLog"),
+                HideMarkers = Flag("-stationNoMarkers"),
                 WorkshopIcons = _icons, WorkshopAssets = _assets, Pilot = _character,
                 MakeArms = (camera, parent) => {
                     camera.AddChild(new OmniLight3D {
@@ -243,6 +245,7 @@ public partial class Station
                 if (step == "skipped") SetGateTravel(1);
             }
             lastLook = -eye.GlobalBasis.Z;
+            if (LogWalk && Link != null) ResetWalkLog();
             if (SessionCheck) GD.Print($"Station start: {walker.Position} restored={resumed}");
             confirm = boardConfirm = boarding = false;
             boardNotice = null;
