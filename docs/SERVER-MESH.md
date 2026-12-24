@@ -542,9 +542,10 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
   reconnect to what the database has.
 - Editing a character on the site saves and disconnects it first. An edit made
   through another host is noticed at the next write, or within 5 s.
-- **An owner's vehicles, with their holds, leave the world when the owner does**,
-  unless somebody sits in them, and then as soon as they get out. On a single
-  host they stay parked. A machine linked to such a hold waits.
+- **An owner's vehicles leave the world 10 s after the owner does**, or later, as
+  soon as nobody sits in them. A shorter disconnect finds them where they stood.
+  Their holds close at once, and a machine linked to one waits. On a single host
+  they stay parked.
 - Without a renewal for 10 s the world stands still and commands wait. Once the
   lease is lost the process ends, and its restart takes the place again.
 - A server **without** `SA_MESH=1` refuses to start on a Postgres database while

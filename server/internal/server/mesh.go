@@ -40,6 +40,10 @@ import (
 // Nothing enforces it before there are crossings to refuse.
 const meshCapacity = 64
 
+// vehicleStay is how long a vehicle waits for its owner to come back: as long
+// as a lost connection is to keep its character (SERVER-MESH "Connections").
+const vehicleStay = 10 * time.Second
+
 type meshState struct {
 	db    *mesh.DB
 	host  *mesh.Host
@@ -55,6 +59,10 @@ type meshState struct {
 	// idents is every character this host may save, by token, from the join to
 	// the end of its last save. Under s.mu.
 	idents map[string]*identity
+	// left is when each owner of a vehicle still standing here left, by token,
+	// and stay how long it stands. Under s.mu.
+	left map[string]time.Time
+	stay time.Duration
 	// unsaved is what the database has not confirmed yet. Under structWriteMu.
 	unsaved meshBatch
 }
@@ -132,7 +140,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 		return err
 	}
 	run, stop := context.WithCancel(context.Background())
-	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{},
+	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{}, left: map[string]time.Time{}, stay: vehicleStay,
 		fatal: make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
 	m.wg.Go(func() { m.renew(run) })
 	for waited := false; ; {
@@ -446,8 +454,10 @@ func (s *Server) holdOpenLocked(owner string) bool {
 }
 
 // sweepVehiclesLocked takes the vehicles of characters that left out of the
-// world, once a second and not from under a passenger: owner and hold may be
-// on another host by now. They come back with the owner. Under s.mu.
+// world: owner and hold may be on another host by now. They come back with the
+// owner. Not before vehicleStay, so a short disconnect finds them where they
+// stood, and not from under a passenger. Their holds are closed meanwhile. It
+// looks once a second. Under s.mu.
 func (s *Server) sweepVehiclesLocked(tick uint32) {
 	if s.mesh == nil || tick%uint32(sim.TickHz) != 0 {
 		return
@@ -457,7 +467,7 @@ next:
 	for _, id := range s.world.Order() {
 		e := s.world.Ents[id]
 		owner, ok := ownedVehicle(e)
-		if !ok || s.holdOpenLocked(owner) {
+		if !ok || s.holdOpenLocked(owner) || time.Since(s.mesh.left[owner]) < s.mesh.stay {
 			continue
 		}
 		if v, ok := e.Data.(sim.Seater); ok {
@@ -471,6 +481,11 @@ next:
 	}
 	for _, id := range gone {
 		s.world.Remove(id)
+	}
+	for owner, at := range s.mesh.left {
+		if time.Since(at) > s.mesh.stay {
+			delete(s.mesh.left, owner)
+		}
 	}
 }
 
@@ -537,6 +552,7 @@ func (s *Server) meshForget(token string, id *identity) {
 		return
 	}
 	delete(s.mesh.idents, token)
+	s.mesh.left[token] = time.Now()
 	delete(s.banks, bankKey(token))
 	for key, h := range s.cargo {
 		if h.Owner == token {

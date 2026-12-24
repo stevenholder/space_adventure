@@ -370,6 +370,9 @@ func TestMeshLeaseLost(t *testing.T) {
 // and come back with them.
 func TestMeshVehicleLeavesWithItsOwner(t *testing.T) {
 	r := newMeshRig(t)
+	r.s.mu.Lock()
+	r.s.mesh.stay = 2 * time.Second
+	r.s.mu.Unlock()
 	give(r.c, store.Stack{Item: "vehicle.rover", Qty: 1})
 	r.s.syncOwnedVehicles(r.c)
 	token := r.c.seatToken
@@ -404,6 +407,12 @@ func TestMeshVehicleLeavesWithItsOwner(t *testing.T) {
 	if _, err := ore(veh); err == nil {
 		t.Fatal("the hold is open without its owner")
 	}
+	time.Sleep(1200 * time.Millisecond) // the world looks once a second
+	_, c := joinToken(t, r.s, r.url, token)
+	if find() != veh {
+		t.Fatal("a short disconnect lost the rover's place")
+	}
+	c.teardown()
 	eventually(t, "the rover left", func() bool { return find() == nil })
 	r.s.mu.Lock()
 	kept := r.s.cargo[key]
