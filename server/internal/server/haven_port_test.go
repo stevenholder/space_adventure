@@ -144,12 +144,20 @@ func TestHavenPortFootprints(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.CloseAll()
-	// Sample the player's chest sphere against the same composed world
-	// shapes that movement uses. Includes terrain curvature and prop yaw.
+	// Include the parked rover, which is absent from the static geometry.
+	solids := s.solid
+	for _, e := range s.worldEnts {
+		if e.Kind == sim.EntityKind(protocol.EntityTypeVehicle) {
+			solids = append(solids, sim.RoverCollider(sim.Vec(e.Pos), sim.Quat(e.Quat)))
+		}
+	}
+	if math.Abs(s.pad.Pos[0]) > .01 || math.Abs(s.pad.Pos[2]-13.4) > .15 {
+		t.Fatalf("pad off the north approach: %v", s.pad.Pos)
+	}
 	blocked := func(x, z float64) bool {
-		d := terrain.Normalize(sim.Vec{(2*x - z) / math.Sqrt(5), 150, (x + 2*z) / math.Sqrt(5)})
+		d := terrain.Normalize(sim.Vec{x, 150, z})
 		p := d.Scale(s.terrain.SampleRadius(d) + sim.BodySphereH)
-		for _, col := range s.solid {
+		for _, col := range solids {
 			if sim.ColliderWithin(p, sim.BodyRadius, col) {
 				return true
 			}
@@ -174,6 +182,30 @@ func TestHavenPortFootprints(t *testing.T) {
 		for x := -22.; x <= 22; x += .25 {
 			if math.Abs(x) > 15 && blocked(x, offset) {
 				t.Fatalf("side exit blocked at %v,%v", x, offset)
+			}
+		}
+	}
+	for r := 22.; r <= 86; r += .25 {
+		if blocked(0, 150*math.Tan(r/150)) {
+			t.Fatalf("north causeway blocked at %.2f m", r)
+		}
+	}
+	// Follow the painted branch from each side gate to the settlement
+	// arch. The shader measures surface arc length, not tangent distance.
+	for _, side := range []float64{-1, 1} {
+		for i := 0; i <= 288; i++ {
+			r := 16 + float64(i)/4
+			x, z := r*math.Sqrt(3)/2, -r/2
+			if r <= 22 {
+				x, z = r, 0
+			} else if r < 40 {
+				u := (r - 22) / 18
+				x, z = 22+(20*math.Sqrt(3)-22)*u, -20*u
+			}
+			rad := math.Hypot(x, z)
+			k := 150 * math.Tan(rad/150) / rad
+			if blocked(side*x*k, z*k) {
+				t.Fatalf("settlement path blocked at arc (%0.2f, %0.2f)", side*x, z)
 			}
 		}
 	}

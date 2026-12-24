@@ -33,6 +33,7 @@ namespace SpaceAdventure.Game.UI
 
         /// <summary>Bag + worn count of an item (Boot sets it); a fetch's bar shows what you carry.</summary>
         public Func<string, int> Carried;
+        public Func<bool> OnHaven;
 
         /// <summary>
         /// Playtest 2026-12-20: the server counts a fetch only at turn-in, so
@@ -122,7 +123,8 @@ namespace SpaceAdventure.Game.UI
             body.AddChild(Styles.Header("Board"));
             if (board == 0)
             {
-                Line(body, "visit the dispatcher at the relay for work", Styles.Dust, 12);
+                Line(body, OnHaven?.Invoke() == true ? "Visit Vex or Oru at Haven Port to accept jobs." :
+                    "visit the dispatcher at the relay for work", Styles.Dust, 12);
             }
             else if (_log.Offers.Count == 0)
             {
@@ -148,7 +150,7 @@ namespace SpaceAdventure.Game.UI
                 }
             }
             body.AddChild(Styles.Gap(4));
-            Line(body, "J closes", Styles.Dust, 12);
+            Line(body, $"[{Binds.Name(Binds.Of("journal"))}] Close journal", Styles.Dust, 12);
         }
     }
 

@@ -10,9 +10,10 @@ config/name="Space Adventure"
 run/main_scene="res://Boot.tscn"
 run/max_fps=120
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
-; No engine splash: the first frames are the UI's page colour (Styles.Ink
-; #10131A), so the window never shows grey or a logo before the game draws.
-boot_splash/show_image=false
+; Share the launcher's landscape with the first engine frame and world load.
+boot_splash/image="res://Dawn.png"
+boot_splash/show_image=true
+boot_splash/fullsize=true
 boot_splash/bg_color=Color(0.0627, 0.0745, 0.102, 1)
 
 [display]

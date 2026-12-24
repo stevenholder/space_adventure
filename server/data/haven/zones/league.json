@@ -54,8 +54,8 @@
   "props": [
     {
       "asset": "haven.league",
-      "pos": [-8.66, 0, 5],
-      "yaw": 300
+      "pos": [-9.09, 0, 4.21],
+      "yaw": -64.13
     },
     {
       "asset": "prop.dish",
@@ -69,23 +69,23 @@
     },
     {
       "asset": "haven.trail.league",
-      "pos": [-68.63, 0, 37.31],
-      "yaw": 300
+      "pos": [-63.76, 0, 41.09],
+      "yaw": -32
     },
     {
       "asset": "haven.trail.league",
-      "pos": [-47.93, 0, 25.36],
-      "yaw": 300
+      "pos": [-46.16, 0, 23.9],
+      "yaw": -63.84
     },
     {
       "asset": "haven.trail.league",
-      "pos": [-29.14, 0, 14.52],
-      "yaw": 300
+      "pos": [-27.62, 0, 15.19],
+      "yaw": -64.18
     },
     {
       "asset": "haven.trail.league",
-      "pos": [-16.66, 0, 7.31],
-      "yaw": 300
+      "pos": [-15.52, 0, 9.52],
+      "yaw": -64.88
     }
   ]
 }

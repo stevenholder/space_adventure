@@ -124,7 +124,7 @@ namespace SpaceAdventure.Game
                             foreach(bool _ in _assets.PrepareModel("struct.haven.apron")) yield return -1;
                         foreach(bool _ in _assets.PrepareModel("struct.haven."+key)) yield return -1;
                     }
-                    port.Place(_assets,node,key);
+                    port.Place(_assets,node,key,p.Asset);
                     if (key=="beacon") Masts.Add((node.GlobalPosition,false));
                     continue;
                 }

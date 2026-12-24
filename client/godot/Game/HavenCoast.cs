@@ -61,6 +61,18 @@ internal static class HavenCoast
         varying vec3 p;
         uniform sampler2D contacts : hint_default_black, filter_linear_mipmap, repeat_disable;
         varying float slope;
+        // Mirror LaneDistance in port-centred arc metres. Side roads fork
+        // outside the walls and meet the great-circle trails at radius 40.
+        float lane_distance(vec2 q){
+            q.x=abs(q.x);
+            float axis=min(length(vec2(q.x,min(q.y+24.,0.))),length(vec2(max(q.x-28.,0.),q.y)));
+            vec2 start=vec2(22.,0.);
+            vec2 dir=vec2(.8660254,-.5);
+            vec2 leg=40.*dir-start;
+            vec2 v=q-start;
+            float fork=length(v-leg*clamp(dot(v,leg)/dot(leg,leg),0.,1.));
+            return min(axis,min(fork,length(q-dir*max(40.,dot(q,dir)))));
+        }
         void vertex(){
             p=VERTEX;
             slope=1.-dot(normalize(p),NORMAL);
@@ -81,9 +93,7 @@ internal static class HavenCoast
             stone*=.62+.24*smoothstep(.0,.16,strata)+.24*crack;
             stone*=.68+.32*smoothstep(.12,.31,crack);
             vec3 c=mix(meadow,stone,smoothstep(.095,.31,slope+.12*(mottling-.5)));
-            float line=q.y>0.?abs(q.x):abs(abs(q.x)*.5+q.y*.8660254);
-            float dist=min(line-1.4, r-10.);
-            dist=min(dist,max(abs(q.y)-1.1,abs(q.x)-23.));
+            float dist=min(lane_distance(q)-1.4, r-10.);
             float path=1.-smoothstep(-.48,.52,dist+(mottling-.5)*1.6);
             vec3 dust=mix(vec3(.52,.37,.23),vec3(.78,.65,.47),mottling);
             c=mix(c,dust,max(path*(1.-smoothstep(88.,101.,r)),1.-smoothstep(-1.2,-.53,y)));
@@ -231,6 +241,19 @@ internal static class HavenCoast
         }
         """;
 
+    private static float LaneDistance(float x, float z)
+    {
+        var p = new Vector2(Mathf.Abs(x),z);
+        var start = new Vector2(22,0);
+        var dir = new Vector2(.8660254f,-.5f);
+        var bend = Geometry2D.GetClosestPointToSegment(p,start,dir*40);
+        var trail = dir*Mathf.Max(40,p.Dot(dir));
+        var north = new Vector2(0,Mathf.Max(-24,z));
+        var east = new Vector2(Mathf.Min(28,p.X),0);
+        return Mathf.Min(Mathf.Min(p.DistanceTo(north),p.DistanceTo(east)),
+                         Mathf.Min(p.DistanceTo(bend),p.DistanceTo(trail)));
+    }
+
     public static IEnumerable<int> Install(MeshInstance3D planet, TerrainField ground,
         Godot.Environment env, DirectionalLight3D sun, uint seed)
     {
@@ -337,13 +360,9 @@ internal static class HavenCoast
             if (i%5500==0) yield return 42;
             float r = Rand(11,132), az = Rand(0,Mathf.Tau);
             float x = r*Mathf.Sin(az), z = r*Mathf.Cos(az);
-            // Align the exclusion with the dock's (-6,12) approach.
-            float crossDock=(2*x+z)/Mathf.Sqrt(5);
-            float alongDock=(2*z-x)/Mathf.Sqrt(5);
-            if (Mathf.Abs(crossDock)<19 && alongDock is > -15 and < 23) continue;
-            float lane = z>0 ? Mathf.Abs(x) : Mathf.Abs(Mathf.Abs(x)*.5f+.8660254f*z);
-            if (lane<2 || (lane<17 && Mathf.Abs(r-96)<18) ||
-                (r<28 && (Mathf.Abs(z)<2 || new Vector2(x+6,z-12).Length()<7))) continue;
+            if (Mathf.Abs(x)<19 && z is > -15 and < 23) continue;
+            float lane = LaneDistance(x,z);
+            if (lane<2.3f || (lane<17 && Mathf.Abs(r-96)<18)) continue;
             Vector3 up = new(Mathf.Sin(az)*Mathf.Sin(r/150),Mathf.Cos(r/150),Mathf.Cos(az)*Mathf.Sin(r/150));
             var dir = Frame.ToSim(up).Normalized();
             float h = (float)field.SampleRadius(dir);

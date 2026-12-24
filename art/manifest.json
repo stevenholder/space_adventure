@@ -9157,6 +9157,16 @@
       "description": "Strapped dock freight",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "struct.haven.bulkhead",
+      "file": "structs/haven_bulkhead.glb",
+      "tris": 1388,
+      "license": "CC0",
+      "source": "tools/bpy/haven.py",
+      "description": "Twin-sided open blast gate with recessed doors and wall returns",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

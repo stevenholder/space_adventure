@@ -106,7 +106,7 @@
     {
       "type": "node",
       "def": "node.wreck",
-      "pos": [-24, 0, -6],
+      "pos": [-29, 0, -5],
       "yaw": 0
     },
     {
@@ -124,7 +124,7 @@
     {
       "type": "node",
       "def": "node.ore.copper",
-      "pos": [24, 0, -4],
+      "pos": [28, 0, -3.5],
       "yaw": 0
     },
     {
@@ -136,7 +136,7 @@
     {
       "type": "node",
       "def": "node.crystal",
-      "pos": [26, 0, -10],
+      "pos": [30, 0, -6],
       "yaw": 0
     },
     {
@@ -287,6 +287,11 @@
   ],
   "props": [
     {
+      "asset": "station.landing",
+      "pos": [0, 0, 13.4],
+      "scale": 1
+    },
+    {
       "asset": "haven.watch",
       "pos": [-14, 0, 17],
       "yaw": 30
@@ -337,18 +342,23 @@
       "yaw": 16
     },
     {
+      "asset": "haven.causeway",
+      "pos": [0, 0, 22],
+      "yaw": 180
+    },
+    {
       "asset": "haven.build",
-      "pos": [0, 0, -16.5],
+      "pos": [0, 0, -14],
       "yaw": 0
     },
     {
       "asset": "haven.salvage",
-      "pos": [-20.5, 0, 0],
+      "pos": [-18, 0, 0],
       "yaw": 90
     },
     {
       "asset": "haven.quarry",
-      "pos": [20.5, 0, 0],
+      "pos": [18, 0, 0],
       "yaw": -90
     },
     {

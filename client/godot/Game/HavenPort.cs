@@ -22,6 +22,7 @@ internal sealed class HavenPort
             "struct.hab.colony" => "hab", "struct.mast.colony" => "beacon",
             "haven.cart" => "cart", "haven.watch" => "watch", "haven.cargo" => "cargo",
             "struct.wall4.colony" => "wall", "struct.corner.colony" => "post",
+            "haven.build" or "haven.quarry" or "haven.salvage" or "haven.causeway" => "bulkhead",
             "station.landing" => "pad", _ => null
         };
     }
@@ -33,7 +34,8 @@ internal sealed class HavenPort
             if (floor) { mi.ExtraCullMargin=2; mi.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off; }
             for(int i=0;i<mi.Mesh.GetSurfaceCount();i++)
             {
-                if(mi.GetActiveMaterial(i) is not BaseMaterial3D mat || mat.EmissionEnabled) continue;
+                // The inset lamps must curve with the apron and pad.
+                if(mi.GetActiveMaterial(i) is not BaseMaterial3D mat || (mat.EmissionEnabled && !floor)) continue;
                 var key=(mat.ResourceName,floor);
                 if(!finishes.TryGetValue(key,out var surface))
                 {
@@ -47,6 +49,11 @@ internal sealed class HavenPort
                     surface.SetShaderParameter("enamel",mat.ResourceName is "Porcelain enamel" or "Sandstone enamel");
                     surface.SetShaderParameter("tarmac",floor && mat.ResourceName is ("Tarmac" or "Aged aluminium"));
                     surface.SetShaderParameter("port_floor",floor);
+                    if (floor && mat.EmissionEnabled)
+                    {
+                        Color glow = mat.Emission.SrgbToLinear();
+                        surface.SetShaderParameter("floor_glow",new Vector3(glow.R,glow.G,glow.B)*mat.EmissionEnergyMultiplier);
+                    }
                     surface.SetShaderParameter("fabric",canvas);
                     finishes.Add(key,surface);
                 }
@@ -55,7 +62,7 @@ internal sealed class HavenPort
         }
     }
 
-    public void Place(AssetRegistry assets,Node3D anchor,string model)
+    public void Place(AssetRegistry assets,Node3D anchor,string model,string asset)
     {
         void Attach(string key) => assets.Attach("struct.haven."+key,anchor,
             holder => Finish(holder,key is "pad" or "apron"));
@@ -75,6 +82,19 @@ internal sealed class HavenPort
         }
         switch(model)
         {
+            case "bulkhead":
+                var (title,route) = asset switch {
+                    "haven.quarry" => ("EAST MINE", "E   ORE + HERD     /     SE   KILN"),
+                    "haven.salvage" => ("WEST YARD", "W   SALVAGE     /     SW   CANOPY"),
+                    "haven.causeway" => ("NORTH CAUSEWAY", "N   BREAKWATER COMPACT"),
+                    _ => ("SOUTH COMMON", "S   OPEN BUILDING PLOTS")
+                };
+                Sign(title,3.58f,1.17f,.30f,"fff1d2");
+                Sign(route,3.27f,1.17f,.15f,"ffc36c");
+                Sign("HAVEN PORT",3.58f,-1.17f,.30f,"fff1d2");
+                Sign(asset=="haven.causeway" ? "LANDING PAD   01" : "MARKET    /    FOUNDRY",3.27f,-1.17f,.15f,"ffc36c");
+                Light(new(0,2.52f,0),"ffe3ad",1.15f,3.5f);
+                break;
             case "hab":
                 string block = anchor.GlobalPosition.X < 0 ? "HAB   01" : "HAB   02";
                 foreach(float side in new[]{-1f,1f})
