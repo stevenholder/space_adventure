@@ -143,7 +143,7 @@ func (s *Server) stepResidents() {
 		goal := r.stops[r.next]
 		before := vecDist(e.Pos, goal)
 		r.steer.Pos = e.Pos
-		ai.Step(&r.steer, goal, sim.DT, s.terrain, s.collidersFor(e.ID))
+		ai.Step(&r.steer, goal, sim.DT, s.terrain, s.collidersNear(e.ID, sim.Vec(e.Pos)))
 		e.Pos, e.Vel = r.steer.Pos, r.steer.Vel
 		e.Quat = quatFromForward(r.steer.Facing, e.Pos)
 		after := vecDist(e.Pos, goal)

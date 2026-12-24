@@ -202,9 +202,9 @@ func (s *Server) stepNPCs(tick uint32) {
 		// Against everything solid -- structures, rocks, props, players,
 		// rovers, ships, other NPCs -- not just the shipped walls.
 		case (state == ai.StateAggro || state == ai.StateAttack) && haveTarget:
-			n.stepSteer(target, s.terrain, s.collidersFor(n.ent.ID))
+			n.stepSteer(target, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
 		case state == ai.StateLeash:
-			n.stepSteer(n.brain.Post, s.terrain, s.collidersFor(n.ent.ID))
+			n.stepSteer(n.brain.Post, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
 		case state == ai.StatePatrol && n.wander > 0:
 			n.stepWander(s)
 		}
@@ -337,7 +337,7 @@ func (n *npcAI) stepWander(s *Server) {
 		n.legPoint, n.hasPoint, n.legTicks = p, true, 0
 	}
 	n.steer.Speed = n.arch.MoveSpeed * wanderSpeed
-	n.stepSteer(n.legPoint, s.terrain, s.collidersFor(n.ent.ID))
+	n.stepSteer(n.legPoint, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
 	n.legTicks++
 	if vecDist(n.ent.Pos, n.legPoint) <= wanderArrive || n.legTicks >= ticksOf(wanderLeg) {
 		n.hasPoint = false

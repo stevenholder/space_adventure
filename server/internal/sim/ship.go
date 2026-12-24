@@ -70,6 +70,16 @@ func NewShipState(owner string) *ShipState {
 
 func (s *ShipState) Bank() *SeatBank { return &s.SeatBank }
 
+// Empty is whether nobody sits in the ship.
+func (s *ShipState) Empty() bool {
+	for _, who := range s.Seats {
+		if who != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // SpawnShip places a ship on the pad (GDD "Phase 5" rule table):
 // pad_dist from spawn along the spawn bearing rotated −90° about up,
 // walkable-retry k at +10 m steps — the rover's scan on a different

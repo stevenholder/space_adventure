@@ -30,7 +30,7 @@ them.
 
 ## What's here
 
-- `tNN-*.mjs` harnesses, `t2`–`t56` (t30–t33 and t39 were never written). Each runs
+- `tNN-*.mjs` harnesses, `t2`–`t57` (t30–t33 and t39 were never written). Each runs
   alone as `node test/tNN-*.mjs` against a server (see the table below for
   what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
   them all on fresh servers. The per-criterion map lives in
@@ -141,6 +141,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t53 crossing | two mesh hosts and a gateway (`--gateway`, or `make mesh-forward`) | std seed; `SA_PORT` = the gateway; leaves its ship at Haven | 35 s |
 | t54 client crossing | as t53, and `GODOT` = the editor (left out without it), the client built | flies the real client headless, and docks it at the station; `SHOTS=<dir>` needs a display; `PART=a`, `b`, `c`: the flight, the sign-in in space, the station | 6 min |
 | t56 crew | as t53; with `GODOT` the passenger is the real client | a crew of two flies out and back, together and in one party, while a third member watches from Haven | 1.5 min |
+| t57 same pad | as t53 | four pilots land on one pad of the station at once; no ship inside another, everyone gets out or flies off | 2 min |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -258,9 +259,7 @@ func (h *Host) Commit(ctx context.Context, id string, snap Snapshot, arrivals []
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range out {
-		h.remember(c.token)
-	}
+	h.remember(out...)
 	return out, nil
 }
 
@@ -384,12 +383,44 @@ func (h *Host) Recover(ctx context.Context, p Place) ([]Recovered, error) {
 		}
 		if len(r.Characters) > 0 {
 			for _, c := range r.Characters {
-				h.remember(c.token)
+				h.remember(c.Character)
 			}
 			out = append(out, *r)
 		}
 	}
 	return out, nil
+}
+
+// RecoverLate takes over the crossing that token's character is in the middle
+// of, after Recover ran: the database went back to before the first save
+// (SERVER-MESH F31), and its owner is dead by now, or is h, which has dropped
+// those characters. ErrHeld: someone still has one of them. ErrTransfer: the
+// character is in no such crossing, or not any more.
+func (h *Host) RecoverLate(ctx context.Context, p Place, token string) (*Recovered, error) {
+	var id string
+	err := h.db.sql.QueryRowContext(ctx, `SELECT arrival_id FROM player
+		WHERE token = $1 AND arrival_id IS NOT NULL AND planet = $2 AND instance = $3`, token, p.ID, p.Instance).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrTransfer
+	}
+	if err != nil {
+		return nil, fmt.Errorf("mesh: looking for an arrival: %w", err)
+	}
+	r, err := h.recoverOne(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range r.Characters {
+		h.remember(c.Character)
+	}
+	return r, nil
+}
+
+// hasAny is whether h has one of these characters, or is taking it.
+func (h *Host) hasAny(tokens []string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return slices.ContainsFunc(tokens, func(t string) bool { return h.taken[t] != nil })
 }
 
 func (h *Host) recoverOne(ctx context.Context, p Place, id string) (*Recovered, error) {
@@ -425,17 +456,20 @@ func (h *Host) recoverOne(ctx context.Context, p Place, id string) (*Recovered, 
 				return ErrHeld // somebody was faster
 			}
 		}
+		tokens, err := t.strings(`SELECT token FROM player WHERE arrival_id = $1 ORDER BY character_id`, id)
+		if err != nil {
+			return err
+		}
+		if h.hasAny(tokens) {
+			return ErrHeld
+		}
 		for _, o := range owners {
 			if o == h.UID {
-				return ErrHeld
+				continue
 			}
 			if err := t.dead(o); err != nil {
 				return err
 			}
-		}
-		tokens, err := t.strings(`SELECT token FROM player WHERE arrival_id = $1 ORDER BY character_id`, id)
-		if err != nil {
-			return err
 		}
 		for _, token := range tokens {
 			c, err := t.take(h, token, p)

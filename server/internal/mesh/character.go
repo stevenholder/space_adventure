@@ -83,10 +83,10 @@ func (h *Host) TakeCharacter(ctx context.Context, token string, p Place) (*Taken
 		if err != nil {
 			return err
 		}
-		if old.String == h.UID && before == has {
+		if old.String == h.UID && before != nil {
 			return ErrHeld
 		}
-		before = no // the database knows better: it went to another host
+		before = nil // the database knows better: it went to another host
 		epoch, ok := h.epochOf(p)
 		if !ok {
 			return ErrPlaceLost
@@ -128,35 +128,35 @@ func (h *Host) TakeCharacter(ctx context.Context, token string, p Place) (*Taken
 		if h.taken[token] == taking {
 			h.taken[token] = before
 		}
-		if h.taken[token] == no {
+		if h.taken[token] == nil {
 			delete(h.taken, token)
 		}
 		return nil, err
 	}
-	h.taken[token] = has
+	h.taken[token] = out.Character
 	return out, nil
 }
 
-// What a host knows about a token.
-type hold int
+// taking marks a character the database is being asked for.
+var taking = new(Character)
 
-const (
-	no hold = iota
-	taking
-	has
-)
-
-func (h *Host) forget(token string) {
+// Forget notes that h does not play c any more, saved or not. Without it a
+// database that names h again, as after a failover that undid a crossing,
+// would be told for ever that c is being played. A later take of the same
+// character is not touched.
+func (h *Host) Forget(c *Character) {
 	h.mu.Lock()
-	delete(h.taken, token)
-	h.mu.Unlock()
+	defer h.mu.Unlock()
+	if h.taken[c.token] == c {
+		delete(h.taken, c.token)
+	}
 }
 
 // remember notes characters that came to h by a transfer.
-func (h *Host) remember(tokens ...string) {
+func (h *Host) remember(chars ...*Character) {
 	h.mu.Lock()
-	for _, t := range tokens {
-		h.taken[t] = has
+	for _, c := range chars {
+		h.taken[c.token] = c
 	}
 	h.mu.Unlock()
 }
@@ -329,7 +329,7 @@ func (h *Host) Save(ctx context.Context, s Save) error {
 	}
 	for _, c := range chars {
 		if c.Release {
-			h.forget(c.token)
+			h.Forget(c.Character)
 		}
 	}
 	return nil

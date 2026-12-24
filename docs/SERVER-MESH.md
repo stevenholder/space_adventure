@@ -765,9 +765,119 @@ lasts across a border, a lost connection and a restarted host.
 - A single host is unchanged: its parties end with the connection.
 
 
+## Load and faults (M4)
+
+```sh
+node test/mesh-faults.mjs                        # every fault, about 7 min; name some to run only those
+node test/mesh-faults.mjs --pilots 40 --crossings 1000 none
+make harness-mesh ARGS="--gateway t57"           # four ships on one pad
+KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a real cluster
+```
+
+- **`meshload cross`** (`server/cmd/meshload/cross.go`): pilots fly from Haven to
+  open space and back, over and over. On the way they move ammunition and a rifle
+  between bag and hold, also during a freeze, change parties, and lose
+  their connection: 5 % of the crossings, half of them in the middle. With
+  `-crew`, one in four starts as another's passenger.
+- **The audit** (`books.go`) reads the whole database in one statement every 5 s
+  and once at the end. Every pilot must have the same credits and the same items
+  as at first, bag and hold together, every item uid must exist once, and
+  every `arrival_id` needs its committed transfer. Its own test feeds it copies
+  and losses (`TestBooks`).
+- **`test/mesh-faults.mjs`** starts two hosts, two gateways and a Postgres with an
+  asynchronous standby, and breaks them under the pilots. After each fault
+  **every** pilot that had crossed before it must cross twice more within 150 s;
+  the ones that do not are named.
+- **`test/mesh-cluster.sh`** does the long run in a namespace that it makes and
+  deletes, with a database of its own.
+
+**1,000 crossings without a fault** (40 pilots, i9-13900HX, 2026-12-24, before
+the faster simulation below): 1,005
+arrivals in 325 s, 7,411 cargo moves, 1,206 party changes, 59 connections cut on
+purpose, none lost otherwise. The player is held for 12 ms (95 %), 14 ms (99 %).
+From the last snapshot before to the first after are 54 ms (95 %), which is one
+tick: the crossing cannot be seen. The audit found nothing.
+
+**Faults** (12 to 16 pilots; "back" is from the end of the fault until another
+host has the place):
+
+| Fault | Back | What the players saw |
+|---|---|---|
+| A host killed (`-9`) | 13 to 15 s: its lease has to end | everyone there reconnects |
+| Both hosts killed | 13 s | the same |
+| Both gateways and a host killed | 15 s | the same |
+| A host frozen for 22 s | 1.5 s | the same; the frozen host's late writes are refused |
+| A host drained (SIGTERM) | 3.4 s, 2 s of it the notice in this test | reconnect |
+| A gateway killed | nothing to wait for | its players reconnect through the other |
+| Database away for 5 s (F13) | nothing to wait for | nothing |
+| Database away for 25 s (F14) | 2 s | the world stands still, then the hosts restart and the players go on |
+| Primary lost, the standby 3 crossings behind (F31) | at once | some are back where they were a few seconds before |
+
+The audit found nothing after any of them, with three committed crossings lost
+in F31. So a lagging standby undoes, and does not copy.
+
+**What the check on every pilot found**, each fixed with a test of its own:
+
+- A host kept a note of characters it had let go. When a failover undid the
+  letting go, the host was the owner again and refused the player for good
+  (`Host.Forget`, `TestTravelCrossingUndone`).
+- When a failover undid the first save after an arrival, and the host lived on,
+  nothing finished the crossing until that host's next start. Now the login that
+  meets it does (`Host.RecoverLate`, `TestTravelFirstSaveUndone`).
+- A player on foot whose own empty ship was adrift in space had no ship. It is
+  taken away and a new one parked (`TestShipAdriftComesBack`).
+- After a restart everybody logs in at once. From the eighth ship on they were
+  parked inside one another, and some were later found adrift in space. Each now
+  gets ground of its own (`TestManyShipsPark`). The ordinary server had this
+  fault too.
+
+**One gap is left in F31.** The sequence that numbers items can go back as well.
+If a host reserved a block of numbers in the very moments that were lost, two
+hosts could hold the same block, and two new items could get one number. The
+window is one reservation (one per 1,000 new items and one per start) inside the
+standby's lag, during a failover. A standby that commits wait for closes it, see
+"Before production".
+
+**Four ships on one pad** (`t57`): hulls push each other away or come to rest on
+one another; coming down they may touch for a moment. Whoever stands on the deck gets out; a pilot on top of another ship
+cannot, and flies off.
+
+**The gateway** adds 0.3 ms to the round trip with 64 players and 1.6 ms with 128
+(95 %, loopback), against a budget of 5 ms.
+
+**The simulation was too slow for the production nodes.** Every body and ship was
+tested against all 500 solid things in the world, each tick. On a production node
+(i5-4590T) that took 18 ms of the 50 with 30 players. Movers now see only what is
+within 25 m of them (`collidersNear`), with the same results to the last bit
+(`TestCollidersNear`). The same load on one desktop core: 6.9 ms before, 1.6 ms
+after.
+
+**The 30-minute run** (2026-12-24, when Haven was still 300 m across, on the production cluster in a namespace of
+its own, deleted afterwards; both hosts on one node, everything else on another,
+neither the game server's; the time is 36 minutes, the last 30 with the crowd):
+
+| | Haven | Open space | Target |
+|---|---|---|---|
+| Tick, 99 % | 13.6 ms | 7.5 ms | 40 ms |
+| Missed ticks, of 43,200 | 0 | 0 | 0.1 % |
+| CPU | 0.26 cores | 0.16 cores | |
+| Memory | 37 MiB | 34 MiB | |
+
+- 41 pilots, one in four a passenger to begin with, and 24 players walking about
+  and firing at Haven. It was started for 48 pilots; seven never got to log in,
+  because four bots walked against obstacles on their way to their ships and kept
+  the landing area taken. The bots now walk round.
+- **7,741 arrivals**, 1,862 of them as passengers, with 40,556 cargo moves, 8,144
+  party changes and 374 connections cut on purpose. **No connection was lost
+  otherwise, and 433 audits found nothing missing or doubled.**
+- The player is held for 29 ms (95 %), 36 ms (99 %), 68 ms at most; the targets
+  are 150 and 500 ms. Round trip through the gateway: 1.0 ms (95 %).
+- **The limit of 64 players in a sector stays.** Haven had about 45 at a time here,
+  with room to spare; more has not been measured on these nodes.
+
 ## Before production
 
-Nothing here is done, and all of it needs the owner's approval. Read from the
+Nothing here is in production yet, and all of it needs the owner's approval. Read from the
 production cluster on 2026-12-24, without changing it: four equal nodes of 4
 cores and 8 GB, nearly idle, disks local to a node, one game server and two
 database instances.
@@ -778,10 +888,13 @@ database instances.
   node), a round trip between nodes 1 ms. A crossing commits a handful of times,
   against a target of 500 ms.
 - **The standby follows without being waited for**, so losing the primary can
-  lose the last commits: F31. It can undo a crossing but should not copy
-  anything, which M4 has to prove. Waiting for the standby
-  (`postgresql.synchronous`, `dataDurability: preferred`) costs about one more
-  round trip and disk write per commit, and goes on alone if the standby is down.
+  lose the last commits: F31. It undoes a crossing and copies nothing, but for
+  one small gap ("Load and faults"). `postgresql.synchronous` with
+  `dataDurability: preferred` closes it (in the manifest since #316). Tried 2026-12-24 with the production
+  manifest in a throwaway namespace: it takes effect without a restart, a commit
+  takes 6 ms instead of 3, writes went on when the standby was deleted (the
+  slowest took 0.8 s), and the last write before the primary was killed was there
+  after the switch. It reaches production only with an approved release.
 - **There are no network policies.** Host-to-host and gateway traffic relies on
   `SA_MESH_SECRET` alone; it needs a real one, and port 8090 no ingress.
 - **Hosts, gateways and the two database instances should not share a node**, or
