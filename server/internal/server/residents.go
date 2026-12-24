@@ -30,7 +30,27 @@ func (r *resident) show(state uint8) {
 	r.ent.Flags = r.ent.Flags&^protocol.ResidentMask | state
 }
 
-func (r *resident) arrive() {
+// Breakwater's hoist and crew share the snapshot clock (BreakwaterHoist.cs).
+// Each shift includes the walk back to the starting mark. The mechanic
+// stays off the apron until set-down and leaves before the return lift.
+func (r *resident) craneShift(tick uint32) (depart, finish, phase int, ok bool) {
+	switch r.jobs[0].Action {
+	case "operate":
+		// Two transfers per ten-minute cycle. Be at the controls for
+		// pickup, parking, reattachment and return to the water.
+		return ticksOf(276), ticksOf(42), int(tick % uint32(ticksOf(300))), true
+	case "repair":
+		// Visit the hull four times while the empty bridle is parked.
+		if tick%uint32(ticksOf(600)) >= uint32(ticksOf(240)) {
+			return 0, 0, 0, true
+		}
+		return ticksOf(41), ticksOf(56), int(tick % uint32(ticksOf(60))), true
+	default:
+		return
+	}
+}
+
+func (r *resident) arrive(tick uint32) {
 	r.job = r.jobs[r.next]
 	r.pause = ticksOf(.5 + .23*float64((int(r.ent.ID)+r.next)%6))
 	switch r.job.Action {
@@ -47,6 +67,15 @@ func (r *resident) arrive() {
 	case "shop":
 		r.pause = ticksOf(6)
 		r.show(protocol.ResidentActive)
+	case "operate", "repair":
+		_, end, phase, _ := r.craneShift(tick)
+		r.pause = end - phase
+		if r.pause < 0 {
+			r.pause += ticksOf(300)
+		}
+		if r.pause > 0 {
+			r.show(protocol.ResidentActive)
+		}
 	case "forge", "service":
 		r.pause = ticksOf(9)
 		r.show(protocol.ResidentActive)
@@ -101,6 +130,16 @@ func (s *Server) stepResidents() {
 			}
 			continue
 		}
+		if depart, end, phase, scheduled := r.craneShift(s.tickNo); scheduled && r.next == 0 {
+			onShift := phase >= depart && phase < end
+			if depart > end {
+				onShift = phase >= depart || phase < end
+			}
+			if !onShift {
+				e.Vel = [3]float64{}
+				continue
+			}
+		}
 		goal := r.stops[r.next]
 		before := vecDist(e.Pos, goal)
 		r.steer.Pos = e.Pos
@@ -114,7 +153,7 @@ func (s *Server) stepResidents() {
 			r.stalled = 0
 		}
 		if after < .09 {
-			r.arrive()
+			r.arrive(s.tickNo)
 		} else if r.stalled >= ticksOf(2) {
 			r.direction = -r.direction
 			r.pause = ticksOf(.6)

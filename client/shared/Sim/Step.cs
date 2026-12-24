@@ -180,8 +180,37 @@ namespace SpaceAdventure.Sim
             up = s.Pos.Normalized();
             Collide.ResolveColliders(ref s.Pos, ref s.Vel, up, ref s.Grounded,
                 inp.Colliders, d => t.SampleRadius(d));
+            SeatTreads(ref s, pOld, mode == Mode.Ground, inp.Colliders);
             t.Deck?.Keep(ref s.Pos, ref s.Vel, Collide.BodyRadius);
             return look;
+        }
+
+        // Mirrors seatTreads in sim.go. Stacked turns overlap in plan view.
+        private static void SeatTreads(ref State s, Vec3 old, bool walked, Collider[] cs)
+        {
+            if (cs == null) return;
+            double best = double.NegativeInfinity;
+            Vec3 normal = Vec3.Zero;
+            foreach (var c in cs)
+            {
+                if (c.Kind != ColliderKind.Tread) continue;
+                Vec3 d = s.Pos - c.Center;
+                if (Vec3.Dot(d,d) > 9) continue;
+                var q = c.Rot;
+                Vec3 p = Quat.Rotate(new Quat(-q.X,-q.Y,-q.Z,q.W),d);
+                if (Math.Abs(p.X)>c.Half.X || Math.Abs(p.Z)>c.Half.Z) continue;
+                Vec3 n = Quat.Rotate(q,new Vec3(0,1,0));
+                double dy = c.Half.Y-p.Y;
+                if (dy<=best || Vec3.Dot(s.Vel,n)>.1) continue;
+                if (walked ? Math.Abs(dy)>Rules.MaxStep+.04 :
+                    dy<0 || dy>Vec3.Dot(old-s.Pos,n)+.005) continue;
+                best=dy;
+                normal=n;
+            }
+            if (double.IsNegativeInfinity(best)) return;
+            s.Pos += normal*best;
+            s.Vel -= normal*Vec3.Dot(s.Vel,normal);
+            s.Grounded=true;
         }
 
         private static void Resolve(ref State s, Vec3 pOld, Mode mode, TerrainField t)

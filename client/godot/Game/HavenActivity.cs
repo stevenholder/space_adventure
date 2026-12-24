@@ -45,6 +45,16 @@ internal sealed class HavenActivity
         prop.Visible=extra.Visible=false;
         switch(role)
         {
+            case "npc.haven.orehand":
+                Box(prop,Vector3.Zero,new(.47f,.28f,.34f),"424451");
+                Box(prop,new(0,.103f,0),new(.502f,.053f,.364f),"f3ab43");
+                for(int j=0;j<6;j++)
+                    Part(prop,new SphereMesh { Radius=.089f,Height=.17f,RadialSegments=6,Rings=3 },
+                        new((j%3-1)*.14f,.13f,(j/3-.5f)*.135f),j%3==0 ? "925631" : "39333a");
+                break;
+            case "npc.haven.sampler":
+            case "npc.haven.loader":
+            case "npc.haven.handler":
             case "npc.haven.porter":
                 Box(prop,Vector3.Zero,new(.47f,.318f,.34f),"b5824f");
                 foreach(int s in new[]{-1,1})
@@ -56,6 +66,8 @@ internal sealed class HavenActivity
                 Box(prop,new(0,.016f,-.172f),new(.184f,.124f,.009f),"f5e1b7");
                 for(int i=0;i<5;i++) Box(prop,new(-.056f+.024f*i,.018f,-.18f),new(.009f,.068f,.005f),"343234");
                 break;
+            case "npc.haven.botanist":
+            case "npc.haven.grower":
             case "npc.haven.trader":
                 Fruit(extra,Vector3.Zero,"d73520");
                 Box(prop,new(0,-.185f,0),new(.235f,.211f,.19f),"b57d42");
@@ -65,14 +77,25 @@ internal sealed class HavenActivity
                     Box(prop,new(s*.067f,-.048f,0),new(.014f,.153f,.014f),"634027");
                 Box(prop,new(0,.025f,0),new(.144f,.015f,.015f),"634027");
                 break;
+            case "npc.haven.quarryman":
+            case "npc.haven.smelter":
+            case "npc.haven.millwright":
+            case "npc.haven.caster":
             case "npc.haven.tech":
                 Box(prop,new(0,.106f,0),new(.038f,.358f,.035f),"9e6026");
                 Box(prop,new(0,.263f,0),new(.096f,.11f,.2f),"434c56");
                 Box(prop,new(0,.263f,-.096f),new(.101f,.116f,.035f),"98acb5");
-                Box(extra,Vector3.Zero,new(.36f,.075f,.138f),"fb6126",true);
+                if(role=="npc.haven.quarryman")
+                    Box(extra,Vector3.Zero,new(.24f,.18f,.24f),"664738");
+                else
+                    Box(extra,Vector3.Zero,new(.36f,.075f,.138f),"fb6126",true);
                 for(int i=0;i<sparks.Length;i++)
                     sparks[i]=Box(extra,Vector3.Zero,new(.009f,.039f,.009f),"ffbc39",true);
                 break;
+            case "npc.haven.belttech":
+            case "npc.haven.surveyor":
+            case "npc.haven.analyst":
+            case "npc.haven.fitter":
             case "npc.haven.rigger":
                 Box(prop,new(0,0,-.125f),new(.043f,.042f,.36f),"586976");
                 Box(prop,new(0,0,-.293f),new(.123f,.04f,.063f),"cb962b");
@@ -114,6 +137,10 @@ internal sealed class HavenActivity
         float ease=SmoothStep(.52f,1.64f,age);
         switch(role)
         {
+            case "npc.haven.orehand":
+            case "npc.haven.sampler":
+            case "npc.haven.loader":
+            case "npc.haven.handler":
             case "npc.haven.porter":
                 float reach=state==Carry ? 0 : state==Active ? 1-ease : ease;
                 Lean=-.29f*reach-.046f;
@@ -124,6 +151,8 @@ internal sealed class HavenActivity
                 right=prop.Position+new Vector3(.248f,.019f,.067f);
                 l=r=state==Exchange ? 1-SmoothStep(1.76f,2.25f,age):1;
                 break;
+            case "npc.haven.botanist":
+            case "npc.haven.grower":
             case "npc.haven.trader":
                 bool shop=state==Active;
                 float examine=SmoothStep(.87f,1.72f,age);
@@ -140,6 +169,10 @@ internal sealed class HavenActivity
                 prop.Position=left+new Vector3(0,-.082f,-.021f);
                 l=1; r=shop ? 1-SmoothStep(4.56f,5.22f,age):0;
                 break;
+            case "npc.haven.quarryman":
+            case "npc.haven.smelter":
+            case "npc.haven.millwright":
+            case "npc.haven.caster":
             case "npc.haven.tech":
                 float beat=age%1.25f;
                 float strike=SmoothStep(.61f,.84f,beat)*(1-SmoothStep(.93f,1.24f,beat));
@@ -150,7 +183,13 @@ internal sealed class HavenActivity
                 prop.Position=right+new Vector3(0,-.045f,-.043f);
                 prop.Rotation=new(-.39f-1.17f*strike,0,0);
                 extra.Position=new(0,.972f,-.761f);
-                prop.Visible=extra.Visible=true;
+                prop.Visible=true;
+                extra.Visible=true;
+                if(prop.GlobalPosition.Z>900) {
+                    // The hull supplies the work surface at the marine berth.
+                    extra.GetChild<MeshInstance3D>(0).Visible=false;
+                    extra.Position=new(0,1.04f,-.87f);
+                }
                 for(int i=0;i<sparks.Length;i++)
                 {
                     var spark=sparks[i];
@@ -162,7 +201,38 @@ internal sealed class HavenActivity
                 }
                 l=r=1;
                 break;
+            case "npc.haven.steward":
+            case "npc.haven.custodian":
+            case "npc.haven.medic":
+                Lean=-.25f-.09f*Sin(cycle*.46f);
+                Nod=-.47f;
+                left=new(-.21f,1.11f,-.49f);
+                right=new(.13f+.12f*Sin(cycle*.34f),1.14f+.075f*Sin(cycle*.72f),-.62f);
+                l=r=1;
+                break;
+            case "npc.haven.planner":
+            case "npc.haven.controller":
+                float scan=Sin(cycle*.119f);
+                Lean=-.14f;
+                Nod=-.19f+.13f*scan;
+                Turn=.33f*scan;
+                left=new(-.24f,1.1f+.024f*Sin(cycle*2.2f),-.59f);
+                right=new(.24f+.14f*scan,1.12f+.05f*Sin(cycle*.89f),-.57f);
+                l=r=1;
+                break;
+            case "npc.haven.belttech":
+            case "npc.haven.surveyor":
+            case "npc.haven.analyst":
+            case "npc.haven.fitter":
             case "npc.haven.rigger":
+                // Breakwater's rigger works twin sticks instead of a wrench.
+                if(prop.GlobalPosition.Z>900) {
+                    Lean=-.14f; Nod=-.26f;
+                    left=new(-.38f,1.38f,-.54f);
+                    right=new(.38f,1.39f,-.55f+.045f*Sin(cycle*.45f));
+                    l=r=1;
+                    break;
+                }
                 Lean=-.36f; Nod=-.43f;
                 left=new(-.18f,1.21f,-.545f);
                 right=new(.144f,1.146f+.06f*Sin(cycle),-.5f);

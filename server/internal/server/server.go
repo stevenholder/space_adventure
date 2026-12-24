@@ -386,12 +386,19 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 			if kind == sim.EntityKind(protocol.EntityTypeNode) {
 				ent.Health = reg.Nodes[p.Def].Yields
 			}
+			// The watch officer stays at the instrument desk above the quay.
+			if p.Def == "npc.haven.controller" {
+				ent.Flags |= protocol.ResidentActive
+			}
 			if len(p.Route) > 0 {
 				arch := reg.NPCs[p.Def]
 				if p.Type != "npc" || arch.Kind != "resident" || arch.MoveSpeed != 0 || arch.MaxHealth != 0 {
 					return nil, fmt.Errorf("invalid civilian route for %s", p.Def)
 				}
-				residents = append(residents, newResident(ent, p.Route, p.Jobs))
+				r := newResident(ent, p.Route, p.Jobs)
+				// Civilian routes stay on the same deck as their authored spawn.
+				r.steer.DeckOffset = terrain.Vec(p.Pos).Len() - radiusFn(terrain.Normalize(p.Pos))
+				residents = append(residents, r)
 			}
 			world.Add(ent)
 			worldEnts = append(worldEnts, ent)

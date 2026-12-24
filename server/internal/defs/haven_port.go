@@ -43,6 +43,15 @@ func fitHavenPort(z Zone) Zone {
 				box(3.45*k, .45, 0, 1.03, .94, 1.38)
 			}
 			box(0, 4.21, 0, 7.72, 1.31, 1.08)
+		case "haven.port.residence":
+			for _, side := range []float64{-1, 1} {
+				box(side*3.4, 1.45, 0, .36, 3, 7.1)
+				box(side*2.44, 1.11, 0, 1.49, 2.22, 6.18)
+				for _, end := range []float64{-1, 1} {
+					box(side*2.32, 1.29, end*3.47, 2.42, 2.6, .48)
+				}
+			}
+			box(0, 3.17, 0, 7.17, .7, 7.17)
 		case "haven.market":
 			for _, k := range []float64{-1, 1} {
 				box(k*1.47, .6, .21, 1.95, 1.22, 1.26)

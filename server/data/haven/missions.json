@@ -26,7 +26,7 @@
       "id": "mission.scout.outpost",
       "type": "scout",
       "name": "Lost freight",
-      "text": "Scout the old scrapyard northwest of Haven Port.",
+      "text": "Leave by the west gate and head northwest. Scout the old scrapyard 420 m from port. Look for the tower and salvage the wrecks.",
       "poi": "outpost",
       "reward": 75,
       "board": true,
@@ -36,7 +36,7 @@
       "id": "mission.scout.camp",
       "type": "scout",
       "name": "Silent relay",
-      "text": "Locate the abandoned camp northeast of Haven Port.",
+      "text": "Scout the abandoned camp 520 m northeast of port. Search the wrecks for scrap, copper and crystal.",
       "poi": "camp",
       "reward": 75,
       "board": true

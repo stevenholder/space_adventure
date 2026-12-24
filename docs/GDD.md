@@ -10,6 +10,12 @@ shared, PvP-safe world. Players can visit all three settlements and use the
 port without choosing a faction. The existing Home world remains the default
 during development.
 
+Haven has a 1,500 m radius. The ship switches flight regimes at 110 m above
+the reference sphere with the same 10 m hysteresis as Home. The sector
+handoff is separate, at 1,350 m altitude outbound and 1,250 m inbound.
+Haven Station's deck sits 3,850 m above the port. The north-up atlas offers
+a port plan and a regional relief map with voluntary navigation pins.
+
 ## Vision
 
 A low-poly MMO played entirely in first person, where you crew vehicles with

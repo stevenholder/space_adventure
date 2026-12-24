@@ -200,6 +200,8 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 			kind = protocol.ColliderBox
 		case "sphere":
 			kind = protocol.ColliderSphere
+		case "tread":
+			kind = protocol.ColliderTread
 		default:
 			return nil, nil, nil, fmt.Errorf("defs: zone %q: unknown collider kind %q", z.ID, c.Kind)
 		}
@@ -236,7 +238,7 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 				return nil, nil, nil, fmt.Errorf("zone %s: invalid activity stop for %s", z.ID, e.Def)
 			}
 			switch job.Action {
-			case "load", "deliver", "shop", "forge", "service", "meet":
+			case "load", "deliver", "shop", "forge", "service", "meet", "operate", "repair":
 			default:
 				return nil, nil, nil, fmt.Errorf("unknown resident action %q", job.Action)
 			}

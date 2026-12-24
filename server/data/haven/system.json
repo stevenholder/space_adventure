@@ -1,11 +1,11 @@
 {
   "places": [
-    { "id": "haven", "name": "Haven", "origin": [0, 0, 0], "radius": 150, "leave": 1500, "enter": 1400 },
+    { "id": "haven", "name": "Haven", "origin": [0, 0, 0], "radius": 1500, "leave": 2850, "enter": 2750 },
     {
       "id": "space", "name": "Open space", "origin": [0, 0, 0],
       "station": {
         "id": "space.haven-station", "name": "Haven Station",
-        "pos": [0, 4000, 0], "half": [30, 24], "height": 14,
+        "pos": [0, 5350, 0], "half": [30, 24], "height": 14,
         "arrive": [0, -17],
         "pads": [[-20, 6], [0, 6], [20, 6], [-10, -6], [10, -6]],
         "solids": [

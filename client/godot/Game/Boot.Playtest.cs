@@ -469,6 +469,7 @@ namespace SpaceAdventure.Game
                     break;
                 }
                 case "panel": OpenUiPanel(a[1]); await Wait(1.0); break;
+                case "mapstop": _map.PressStop(rest); await Wait(.3); break;
                 case "close": CloseAllPanels(); await Wait(0.4); break;
                 case "craft":
                 {

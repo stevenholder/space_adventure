@@ -2,17 +2,12 @@
   "id": "relay",
   "origin_dir": [0, 1, 0],
   "security": "safe",
-  "safe_radius": 472,
+  "safe_radius": 4713,
   "flatten_radius": 31,
   "flatten_falloff": 10,
   "layout": {
     "faction": "colony",
     "pieces": [
-      {
-        "kind": "hab",
-        "pos": [-10, 0, -7.6],
-        "yaw": 0
-      },
       {
         "kind": "wall_run",
         "from": [-2, 0, -14],
@@ -32,11 +27,6 @@
         "kind": "wall_run",
         "from": [-18, 0, 2],
         "to": [-18, 0, 22]
-      },
-      {
-        "kind": "hab",
-        "pos": [10, 0, -7.6],
-        "yaw": 0
       },
       {
         "kind": "wall_run",
@@ -61,6 +51,22 @@
     ]
   },
   "entities": [
+    {
+      "type": "npc", "def": "npc.haven.custodian", "pos": [-10, 0, -7.6], "yaw": 0,
+      "route": [[-11.02, 0, -5.19], [-10, 0, -7.45], [-8.99, 0, -10.01]],
+      "jobs": [
+        { "stop": 0, "action": "service", "face": [-12.5, 0, -5.19] },
+        { "stop": 2, "action": "service", "face": [-7.5, 0, -10.01] }
+      ]
+    },
+    {
+      "type": "npc", "def": "npc.haven.steward", "pos": [10, 0, -7.6], "yaw": 0,
+      "route": [[8.98, 0, -5.19], [10, 0, -7.45], [11.01, 0, -10.01]],
+      "jobs": [
+        { "stop": 0, "action": "service", "face": [7.5, 0, -5.19] },
+        { "stop": 2, "action": "service", "face": [12.5, 0, -10.01] }
+      ]
+    },
     {
       "type": "npc",
       "def": "npc.quartermaster",
@@ -286,6 +292,10 @@
     }
   ],
   "props": [
+    { "asset": "haven.port.residence", "pos": [-10, 0, -7.6], "yaw": 0 },
+    { "asset": "haven.port.bunks", "pos": [-10, 0, -7.6], "yaw": 0 },
+    { "asset": "haven.port.residence", "pos": [10, 0, -7.6], "yaw": 0 },
+    { "asset": "haven.port.mess", "pos": [10, 0, -7.6], "yaw": 0 },
     {
       "asset": "station.landing",
       "pos": [0, 0, 13.4],

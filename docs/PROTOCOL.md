@@ -7,6 +7,9 @@ coordinates the edit.
 Haven (#193) uses the existing planet ID `haven` in the definitions payload,
 security zone directions for named map sites, and the `haven.*` prop namespace
 for decorative signs, trail posts and gates. No new frame types or fields.
+The existing terrain header carries 1,470 and 1,725 m as its radius bounds
+for Haven (1,500 m datum, 257 codes per metre). Home keeps 124 and 190 m.
+Both use the same 65 × 65 samples per face.
 
 > **Phase 4/5 sections are marked as such.** `board`, `disembark`,
 > `seat_result`, input mode `1` (pilot) and the entity row's
@@ -163,7 +166,8 @@ Constants:
   its own record of the shooter's aim (see `fire`).
 - `collider` `kind`: `0` box (`half` = half-extents along the collider's local
   axes), `1` sphere (`half[0]` = radius, `half[1]`/`half[2]` sent as 0 and
-  ignored). `_pad` is sent as 0 so the row stays 4-byte aligned for readers
+  ignored), `2` tread (same oriented box as `0`, with foot support on its top face).
+  `_pad` is sent as 0 so the row stays 4-byte aligned for readers
   that care.
 - `cmd` `opcode`: `0x0001` `shop_list`; `0x0002` `shop_buy`; `0x0003` `equip`;
   `0x0004` `inventory`; `0x0005` `reload`. Phase 10 (bodies are UTF-8 JSON,

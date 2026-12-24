@@ -6,7 +6,7 @@ using System;
 
 namespace SpaceAdventure.Sim
 {
-    public enum ColliderKind { Box = 0, Sphere = 1 }
+    public enum ColliderKind { Box = 0, Sphere = 1, Tread = 2 }
 
     /// <summary>One static collider (PROTOCOL `colliders`).</summary>
     public struct Collider

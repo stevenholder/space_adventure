@@ -148,9 +148,9 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	switch {
 	case ground.Deck != nil:
 		s.Space = false // over a deck it flies as over a planet, and lands
-	case pos.Len() >= SpaceRadius+SpaceHyst/2:
+	case pos.Len() >= ground.Datum()-terrain.PlanetRadius+SpaceRadius+SpaceHyst/2:
 		s.Space = true
-	case pos.Len() <= SpaceRadius-SpaceHyst/2:
+	case pos.Len() <= ground.Datum()-terrain.PlanetRadius+SpaceRadius-SpaceHyst/2:
 		s.Space = false
 	}
 

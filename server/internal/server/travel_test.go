@@ -381,7 +381,7 @@ func TestTravelThereAndBack(t *testing.T) {
 	c.cooldowns = map[string]time.Time{"use.medkit": time.Now().Add(time.Minute)}
 	r.haven.mu.Unlock()
 	epoch := c.ident.mesh.char.Epoch
-	r.launch(r.haven, up.Scale(1440), up, 40)
+	r.launch(r.haven, up.Scale(2790), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	eventually(t, "the first save", func() bool {
 		var n int
@@ -427,7 +427,7 @@ func TestTravelThereAndBack(t *testing.T) {
 
 	time.Sleep(travelRetry - time.Since(n.arrivedAt)) // not back at once
 	centre := offset()
-	r.launch(r.space, centre.Add(up.Scale(1450)), up.Scale(-1), 40)
+	r.launch(r.space, centre.Add(up.Scale(2800)), up.Scale(-1), 40)
 	f.await(protocol.PhaseArrive, 2)
 	eventually(t, "the save at Haven", func() bool { return r.place() == "haven" })
 	time.Sleep(200 * time.Millisecond)
@@ -481,13 +481,13 @@ func TestTravelFull(t *testing.T) {
 	r.space.mesh.expect["somebody"] = &expected{chars: []string{"x"}, until: time.Now().Add(time.Hour)}
 	r.space.mu.Unlock()
 	f := fly(t, r.url, "?mesh=1")
-	r.launch(r.haven, up.Scale(1570), up, 40)
+	r.launch(r.haven, up.Scale(2920), up, 40)
 	f.await("refused:full", 1)
 	time.Sleep(1500 * time.Millisecond)
 	f.mu.Lock()
 	h := f.path[len(f.path)-1].Len()
 	f.mu.Unlock()
-	if h < 1590 || h > 1601 {
+	if h < 2940 || h > 2951 {
 		t.Errorf("the ship is at %.0f m, want it at the wall", h)
 	}
 	r.space.mu.Lock()
@@ -503,9 +503,9 @@ func TestTravelFull(t *testing.T) {
 func TestTravelNotAllowed(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
 	f := fly(t, r.url, "")
-	r.launch(r.haven, up.Scale(1590), up, 40)
+	r.launch(r.haven, up.Scale(2940), up, 40)
 	time.Sleep(1500 * time.Millisecond)
-	if h := sim.Vec(r.haven.pilot().shipPos).Len(); len(f.phases()) != 0 || h < 1590 || h > 1601 {
+	if h := sim.Vec(r.haven.pilot().shipPos).Len(); len(f.phases()) != 0 || h < 2940 || h > 2951 {
 		t.Errorf("phases %v at %.0f m", f.phases(), h)
 	}
 	r.haven.mu.Lock()
@@ -528,7 +528,7 @@ func TestTravelDestinationDies(t *testing.T) {
 		panic(http.ErrAbortHandler)
 	})
 	f := fly(t, r.url, "?mesh=1")
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await("refused:unavailable", 1)
 	f.mu.Lock()
 	for i := range f.seen {
@@ -565,7 +565,7 @@ func TestTravelLostAnswer(t *testing.T) {
 		panic(http.ErrAbortHandler)
 	})
 	f := fly(t, r.url, "?mesh=1")
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	eventually(t, "Haven let go", func() bool { return r.haven.pilot() == nil })
 	if r.space.pilot() == nil || r.place() != "space" {
@@ -585,7 +585,7 @@ func TestTravelDisconnectWhileHeld(t *testing.T) {
 		return true
 	})
 	f := fly(t, r.url, "?mesh=1")
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(2830), up, 40)
 	<-held
 	f.conn.NetConn().Close()
 	time.AfterFunc(700*time.Millisecond, func() { close(on) })
@@ -611,7 +611,7 @@ func TestTravelRecovered(t *testing.T) {
 	c.vitals.Health = 44
 	r.haven.mu.Unlock()
 	r.space.structWriteMu.Lock() // no save gets through
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	crash(r.space.Server)
 	r.space.structWriteMu.Unlock()
@@ -626,7 +626,7 @@ func TestTravelRecovered(t *testing.T) {
 	h, seat := n.vitals.Health, n.seat
 	at := sim.Vec(n.shipPos).Sub(offset()).Len()
 	next.mu.Unlock()
-	if h < 44 || h > 50 || seat != 1 || at < 1495 {
+	if h < 44 || h > 50 || seat != 1 || at < 2845 {
 		t.Errorf("arrived with health %d in seat %d at %.0f m", h, seat, at)
 	}
 	g := fly(t, r.url, "?mesh=1")
@@ -645,7 +645,7 @@ func TestTravelLoginInSpace(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
 	r.space.streamStay, r.space.mesh.stay = 200*time.Millisecond, 200*time.Millisecond
 	f := fly(t, r.url, "?mesh=1")
-	r.launch(r.haven, up.Scale(1480), up, 40)
+	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	time.Sleep(500 * time.Millisecond)
 	f.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))

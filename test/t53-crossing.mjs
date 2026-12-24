@@ -66,7 +66,7 @@ check('the new place came ahead: no ground', a.place.join() === 'colliders,props
 let r = crossed(0)
 check('one flight: no step longer than the ship flies in a few ticks', r && r.largest_step_m < 20, JSON.stringify(r))
 check('held for less than half a second', r && r.held_ms < 500)
-check('still in the ship, in space', a.ship() && len3(a.ship().pos) > 1400, a.ship() && `${len3(a.ship().pos).toFixed(0)} m`)
+check('still in the ship, in space', a.ship() && len3(a.ship().pos) > 2750, a.ship() && `${len3(a.ship().pos).toFixed(0)} m`)
 check('nobody else is there', a.spawns.size === 2, `${a.spawns.size} entities told`)
 check('the same bag', (await invOf(a)) === before && before)
 check('the ship is gone from Haven', await until(() => !watcher.spawns.has(ship), 2000))
