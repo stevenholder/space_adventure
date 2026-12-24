@@ -622,18 +622,52 @@ func (s *Server) meshForget(token string, id *identity) {
 	}
 }
 
-// EndSession disconnects token's player after a full save, and returns when it
-// is done: before the site edits the character.
-func (s *Server) EndSession(token string) {
+// EditCharacter is the site's edit on a mesh host: whichever host has the
+// character ends its session first, after a full save. ErrHeld: it could not,
+// or the player was back at once each time.
+func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
+	var err error
+	for range 3 {
+		var at mesh.Route
+		if at, err = s.mesh.db.Owner(ctx, token); err != nil {
+			return err
+		}
+		call := &mesh.Call{Characters: []string{at.CharacterID}}
+		var ended error
+		switch at.HostUID {
+		case "":
+		case s.mesh.host.UID:
+			_, ended = s.endSessions(ctx, call)
+		default:
+			one, cancel := context.WithTimeout(ctx, storeTimeout)
+			_, ended = s.callHost(one, &mesh.Transfer{ToHost: at.HostUID, ToAddr: at.Addr}, mesh.EndPath, func(c *mesh.Call) { c.Characters = call.Characters })
+			cancel()
+		}
+		if ended != nil {
+			log.Printf("mesh: ending a session before an edit: %v", ended)
+		}
+		if err = s.mesh.db.EditCharacter(ctx, token, name, hair, skin, suit); !errors.Is(err, mesh.ErrHeld) {
+			return err
+		}
+	}
+	return err
+}
+
+// endSessions disconnects the characters of call after a full save, and
+// returns when that is done (mesh.EndPath).
+func (s *Server) endSessions(_ context.Context, call *mesh.Call) (string, error) {
+	var end []*client
 	s.mu.Lock()
-	c := s.seats[token]
-	if c != nil && (c.entity == nil || token == "") {
-		c = nil
+	for _, c := range s.seats {
+		if c.ident != nil && c.ident.mesh != nil && slices.Contains(call.Characters, c.ident.mesh.char.ID) {
+			end = append(end, c)
+		}
 	}
 	s.mu.Unlock()
-	if c != nil {
+	for _, c := range end {
 		c.refuse()
 	}
+	return "", nil
 }
 
 // awaitLive holds a command while the host may not act (SERVER-MESH F14);

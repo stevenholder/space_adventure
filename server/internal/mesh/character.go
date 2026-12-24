@@ -422,3 +422,24 @@ func (t *tx) put(p Place, st *store.Structure, only string) error {
 		WHERE `+only,
 		st.ID, st.Owner, st.OwnerName, st.Item, st.Pos[0], st.Pos[1], st.Pos[2], st.Yaw, st.PlacedMs, string(stacks), st.Machine, p.ID, p.Instance)
 }
+
+// EditCharacter is the site's edit of a character nobody plays. ErrHeld: a
+// live host has it, and has to end the session first. Otherwise what the
+// player drops before that host notices would exist twice (#284).
+func (d *DB) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
+	return d.tx(ctx, "editing a character", func(t *tx) error {
+		var host string
+		// The lock holds off a login until the edit is in.
+		if err := t.row(`SELECT COALESCE(owner_host, '') FROM player WHERE token = $1 FOR UPDATE`, token).Scan(&host); errors.Is(err, sql.ErrNoRows) {
+			return ErrNoCharacter
+		} else if err != nil {
+			return err
+		}
+		if host != "" {
+			if err := t.dead(host); err != nil {
+				return err
+			}
+		}
+		return store.EditCharacterIn(ctx, t.Tx, token, name, hair, skin, suit)
+	})
+}

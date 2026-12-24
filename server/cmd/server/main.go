@@ -306,7 +306,7 @@ func runServer(args []string) error {
 			Retag:  world.Retag,
 		}
 		if meshOn {
-			site.Retag, site.EndSession = nil, world.EndSession
+			site.Retag, site.Edit = nil, world.EditCharacter
 		}
 		site.Mount(mux)
 		log.Printf("account site: enabled, orbital training for new characters: %t", !site.SkipNewTraining)

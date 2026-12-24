@@ -258,6 +258,7 @@ namespace SpaceAdventure.Game.UI
             Reason = status switch
             {
                 409 when b.Contains("name taken") => "NAME TAKEN",
+                409 when b.Contains("in the game") => "STILL IN THE GAME. TRY AGAIN",
                 409 when b.Contains("character limit") => "CHARACTER LIMIT",
                 400 when b.Contains("bad name") => "BAD NAME",
                 400 when b.Contains("bad body") => "BAD BODY",
