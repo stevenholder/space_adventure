@@ -2632,6 +2632,39 @@ sun 300 km (user, 2026-12-24). Next: a cruise drive, so that a trip takes 2 to 5
 (#342). Radii (1,500 m, contested 2,500 m, sun 7,500 m), violet, the marks on the map and
 where a ship is stopped are defaults chosen, open to review.
 
+### Cruise drive (#342)
+
+Contract: GDD "Cruise drive", PROTOCOL (`input` and `flags`), SERVER-MESH "Cruise and the
+borders". Decided by the owner: a trip takes 2 to 5 minutes. Defaults chosen, open to review:
+
+| Topic | Default | Alternative not taken |
+|---|---|---|
+| Start | `R`, 4 s charge, flying on meanwhile | hold the key; stand still to charge |
+| Steering | by hand, a half turn in 13 s | no steering; an autopilot to the marked world |
+| Speed | set by the distance to the nearest world, at most 2 km/s | the pilot's throttle |
+| Arrival | drops out by itself 2.5 km above the surface, 3.8 km at the sun | the pilot has to brake, and can overshoot |
+| Other ships | a cruising ship passes through them | ramming at 2 km/s |
+| Cost | none | fuel, or a part to craft |
+| Fights | a hit resets the charge, once ships can be damaged | leaving at any time |
+
+| Slice | What | Needs |
+|---|---|---|
+| D1 | the client's moving origin; no change to play | |
+| D2 | the rule in both simulations with conformance cases, the bits, the server, prediction and harness | after or with Vehicles V3 (#335): both change the ship's state |
+| D3 | key (`R` also reloads on foot: it must not do both in the seat), screen, light and sound | D1, D2 |
+
+| # | Criterion |
+|---|---|
+| C273 | Every trip between two worlds, or a world and the sun, takes 2 to 5 minutes, flown by the harness for one home, the contested world and the sun |
+| C274 | A ship under cruise input aimed at any world, the sun or the station never enters a zone above 81 m/s and never passes through anything solid |
+| C275 | Go and C# give the same path through charge, cruise, turn, drop-out by key, by `S` and at a zone |
+| C276 | With 100 ms delay and jitter the pilot's ship never moves against its cockpit, and once out of cruise the usual limits for corrections hold |
+| C277 | Seated 300 km out, at rest and at 40 m/s, the cockpit, hands and crew are as steady as at the station |
+| C278 | A crew of three arrives together; a passenger's client shows the same ship and the same drop-out |
+| C279 | A pilot who loses the connection in cruise leaves a ship that is down to 80 m/s within 2 s of the server noticing |
+| C280 | Leaving Haven, cruising and coming back crosses the border both ways as before, with the mesh demonstration still passing |
+| C281 | In a zone, on a deck, outside `space` and on a single host the drive does not start, and the pilot is told why |
+
 ## Starting worlds (user, 2026-12-19)
 
 Five planets at launch of Phase 35:

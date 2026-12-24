@@ -1199,6 +1199,90 @@ The transition changes NO state but the flag: position, velocity, attitude
 and ω all carry through untouched, which is C35's "no discontinuity" by
 construction rather than by tuning.
 
+### Cruise drive (#342, not built yet)
+
+For the long way between worlds. The trip shall take 2 to 5 minutes (owner,
+2026-12-24); everything else here is **defaults chosen, open to review**.
+
+**How it feels.** The pilot presses `R` in open space. The drive charges for 4 s
+while the ship still flies as usual, then the ship leaps ahead and gathers speed.
+It goes where the nose points and turns slowly, like something heavy. Near a
+world it slows down by itself and hands the ship back at 80 m/s, 2.5 km above
+the surface (3.8 km at the sun), for the pilot to fly in by hand. `R` again, or `S`, drops out
+anywhere; the ship is back to normal speed in under 2 s and 1 km. There is no
+autopilot and no fuel.
+
+| name | value | unit | justification |
+|------|-------|------|---------------|
+| `cruise_vmax` | 2,000 | m/s | the longest trip stays under 5 min; at 1,000 the contested world and the sun took over 5 from Haven |
+| `cruise_charge` | 80 | ticks | 4 s: a decision, and a warning to whoever is chasing |
+| `cruise_ease` | 8 | s | the speed allowed is `80 + d / cruise_ease`, `d` the metres to the nearest zone |
+| `cruise_up` | 2 | s | how quickly the speed rises to what is allowed |
+| `cruise_turn` | 0.25 | rad/s | most yaw and pitch rate: a half turn in 13 s. Roll as usual |
+| `cruise_drop` | 0.5 | s | decay of any speed above 80 m/s once out of cruise |
+| `cruise_clear` | 1,250 | m | a zone reaches this far past `enter`: over 10 s at 80 m/s, so a crossing is reserved in normal flight |
+| `cruise_station` | 1,000 | m | radius of the zone around a station |
+| `cruise_edge` | 400,000 | m | from the centre of open space; beyond it cruise only works inward |
+
+**Zones.** No ship cruises inside a zone: a ball around every world and the sun
+(radius `enter + cruise_clear`) and around each station (`cruise_station`). Both
+simulations derive them from `system.json`. With today's file: 4,000 m from the
+centre of Haven and of the homes, 5,000 m at the contested world, 11,250 m at the
+sun.
+
+**The rule, per tick**, in the ship step after the rotation. `d` is the distance
+from the ship to the surface of the nearest zone, negative inside one. While the
+nose points away from the centre of open space, `cruise_edge − ‖pos‖` counts as
+a distance too.
+
+1. *May cruise:* the ship is in the place `space`, in the space regime, has a
+   pilot whose input holds the cruise bit, thrust is not negative, and `d > 0`.
+   If not, the charge is 0 and cruise is off.
+2. *Charge:* if it may and is not cruising, the charge rises by one. At
+   `cruise_charge` cruise is on. Until then thrust, boost and turning are
+   unchanged.
+3. *Cruising:* yaw and pitch targets are clamped to `±cruise_turn`. Thrust and
+   boost do nothing. With `v = max(0, vel · forward)` and
+   `allowed = min(cruise_vmax, 80 + d / cruise_ease)`: above `allowed`, `v`
+   becomes `allowed`; below it,
+   `v += (allowed − v) · (1 − e^(−dt / cruise_up))`. Then `vel = forward · v`.
+4. *Out of cruise:* the usual step, except that a ship faster than 80 m/s is
+   not clamped at once: its limit this tick is
+   `max(usual limit, ‖vel‖ · e^(−dt / cruise_drop))`.
+5. A cruising ship does not collide with other ships. Nothing else solid stands
+   outside a zone.
+
+The allowed speed depends only on where the ship is, so it slows for a world it
+only passes, and it never enters a zone faster than 81 m/s. Ships that start one
+after the other bunch up again on arrival.
+
+Trips by this rule, nose straight at the target, from the surface (or from where a
+closed world stops a ship) to the same at the other end, charging on the way:
+
+| | |
+|---|---|
+| Haven to Tidemark, Cinderbank / Ilex | 2:41 / 2:49 |
+| Haven to the contested world | 3:30 |
+| Haven to the sun | 3:52 |
+| Between homes, or a home and the contested world | 2:29 to 2:30 |
+| The longest: the contested world to the sun | 4:56 |
+
+Haven to Ilex takes longer because the way leads past the station.
+
+**Who and when.** Only the pilot's seat has it. The crew rides along and cannot
+stop it. A pilot who leaves the seat or signs out drops the ship out. Nothing can
+damage a ship yet; when something can, a hit shall set the charge back to 0, so
+that a fight is not left by pressing a key. Pulling a cruising ship out on
+purpose is not part of this.
+
+**On the screen.** While charging: a ring that fills, and a rising sound.
+Cruising: the speed, the name of the marked world, its distance and the time
+left (the rule above run forward), and streaks of light past the canopy. When it
+cannot start it says why: `Too close to Haven`, `Fly out to open space first`.
+The world marked on the system map gets a mark on the screen that also shows
+which way to turn when it is out of view; at 250 km a planet is less than a
+degree wide. Others see a charging ship glow and hear it when near.
+
 ### Landing
 
 At origin-point contact (step 4) with inward radial speed `vr`:

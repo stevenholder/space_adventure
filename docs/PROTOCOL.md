@@ -128,6 +128,11 @@ Constants:
   4; the snapshot's sprinting flag stays clear); a shot fired while the
   input in effect carries it draws from the weapon's cone × `spread_ads`
   (GDD "Cone of fire"). Ignored in a seat. Other bits ignored.
+  Cruise drive (#342, contract, not built yet): `0x0010` cruise (mode 1): the
+  pilot wants to cruise. A level, not a press: set in every input from the key
+  press until the client drops out or sees the ship drop out, clear otherwise.
+  The server decides by GDD "Cruise drive"; a client that never sets it is
+  unaffected.
 - **`input`'s mode byte is trailing and optional** (landed in Phase 3.5;
   earlier drafts described a *leading* byte that was never built — following
   that draft misaligns every field by one). The 25-byte layout is the table
@@ -160,6 +165,11 @@ Constants:
   `0x80` is carrying goods and `0xc0` is an exchange (a delivery for
   the porter, a conversation for the courier and runner). Other entities
   send zero in these bits. The activities have no inventory effects.
+  Cruise drive (#342, contract, not built yet): on a **ship** (`0x0002`) the
+  same two bits mean `0x40` cruising and `0x80` charging, never both. A reader
+  looks at the entity type first. How far the charge is, is not sent: the pilot's
+  client keeps it with each pending input, as it does ω, and takes *cruising*
+  from the flag. `defs` needs nothing new, the zones follow from its places.
 - `pitch_q`: the entity's view pitch quantised as
   `round(pitch / (π/2) · 127)`, clamped to `[−127, 127]` — about 0.7° of
   resolution. **Visual only.** Hit resolution never reads it; the server uses
