@@ -94,8 +94,8 @@ position; a station's deck is safe.
   occupied vehicle, its pilot has to get out, go down, or sign out.
 - **It stays stealable while its owner is offline.** A safe zone is where you
   park what you want to keep, and a lock buys time anywhere else.
-- **Nobody is trapped.** A lock never holds anybody in: one can always get out. Whoever sits in a vehicle may change to another free
-  seat. If it is not at rest and nobody is at the controls, that includes the
+- **Nobody is trapped.** A lock never holds anybody in: one can always get out.
+  Whoever sits in a vehicle may change to another free seat. If it is not at rest and nobody is at the controls, that includes the
   controls, whoever owns it and wherever it is. Taking them this way in a safe
   zone does not change the owner.
 - **Public** vehicles, the rover at the spawn and the loaner below, are nobody's
@@ -210,8 +210,8 @@ CREATE INDEX vehicle_owner ON vehicle (owner);
   Zero rows is an error. So a write that arrives late, after the vehicle has
   moved on or changed again, does nothing.
 - An `UPDATE` never inserts. Only making a vehicle and the conversion below do.
-- **Saved** when it is made, when its owner or its lock changes, with every move of items into
-  or out of its hold, when somebody gets in or out, every 30 s while somebody is
+- **Saved** when it is made, when its owner or its lock changes, with every move
+  of items into or out of its hold, when somebody gets in or out, every 30 s while somebody is
   in it, and at shutdown. A crash can put it back by at most 30 s of driving, and
   never loses or doubles an item.
 - An item moved between bag and hold is one transaction over the player and the
@@ -293,8 +293,8 @@ owner's. This changes five frozen parts of [SERVER-MESH](SERVER-MESH.md):
 - **Committing** also locks the vehicle's row, and checks that it is still in the
   source's place, in state `world`, with a `rev` below the snapshot's (the source
   takes the next number when it freezes, so a save still under way does no harm).
-  Then its row takes the new place, position, hold, that `rev` and `arrival_id`. If any member or the
-  vehicle fails its check, nothing moves.
+  Then its row takes the new place, position, hold, that `rev` and `arrival_id`. If any
+  member or the vehicle fails its check, nothing moves.
 - **The first save** after arriving clears `arrival_id` of the vehicle and of
   everyone aboard together. Recovery rebuilds the vehicle from the snapshot, also
   when all its members were deleted meanwhile.
@@ -350,5 +350,6 @@ second to the last, `main` is not a release candidate for a world with players.
 
 ## Not in this
 
-Boats and water, damage and wrecks, keys to hand out, better locks and kits, bounties on thieves, selling or giving a
+Boats and water, damage and wrecks, keys to hand out, better locks and
+kits, bounties on thieves, selling or giving a
 vehicle away, vehicles inside vehicles, towing by players, insurance, paint.
