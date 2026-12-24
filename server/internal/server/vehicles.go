@@ -25,6 +25,7 @@ import (
 
 const (
 	vehicleSave  = 30 * time.Second   // how often one that moves or is sat in is saved
+	vehicleRetry = 5 * time.Second    // a removal that was not written is tried again
 	vehicleAlone = 10 * time.Second   // empty in open space: saved as away
 	vehicleAway  = 24 * time.Hour     // away: towed
 	vehicleIdle  = 7 * 24 * time.Hour // nobody sat in it or opened it: towed
@@ -415,6 +416,9 @@ func (s *Server) sweepVehicles(tick uint32) {
 	now := time.Now()
 	s.keepLoaner(now)
 	for _, v := range s.vehicles {
+		if v.gone && v.dirty && !v.handed && now.Sub(v.saved) >= vehicleRetry {
+			s.saveSoon(v) // its row could not be dropped
+		}
 		if v.gone || v.handed || v.held() {
 			continue
 		}
@@ -598,7 +602,9 @@ func (w *vehicleWrite) done(s *Server, err error) {
 		}
 		v.stored = true
 		v.notes = v.notes[w.noted[i]:]
-		if v.gone && s.vehicles[v.ID] == v {
+		// Removed while an ordinary write was on its way: the next one drops it.
+		dropped := slices.ContainsFunc(w.drop, func(d store.Vehicle) bool { return d.ID == v.ID })
+		if dropped && s.vehicles[v.ID] == v {
 			delete(s.vehicles, v.ID)
 		}
 	}

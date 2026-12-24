@@ -469,6 +469,22 @@ func TestVehicleTowed(t *testing.T) {
 	})
 }
 
+// Removed while a save of it is on its way, a vehicle is dropped all the same.
+func TestVehicleRemovedDuringASave(t *testing.T) {
+	eachKind(t, func(r *ride) {
+		eventually(r.t, "it is saved", func() bool { return len(rowsOf(r.t, r.st)) == 1 })
+		var w vehicleWrite
+		r.s.structWriteMu.Lock()
+		r.s.mu.Lock()
+		w.add(r.s, r.v)
+		r.s.removeVehicle(r.v)
+		r.s.mu.Unlock()
+		w.done(r.s, nil)
+		r.s.structWriteMu.Unlock()
+		eventually(r.t, "its row is gone", func() bool { return len(rowsOf(r.t, r.st)) == 0 })
+	})
+}
+
 // A deleted character's vehicles are nobody's: whoever sits down has them, in
 // a safe zone too.
 func TestVehicleOfNobody(t *testing.T) {
