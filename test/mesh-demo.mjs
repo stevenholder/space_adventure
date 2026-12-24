@@ -121,7 +121,7 @@ const undo = () => k('set', 'env', 'deploy/sector-haven', 'SA_MESH_CAPACITY-')
 try {
   await slowly('rollout', 'status', 'deploy/sector-haven', '--timeout=90s')
   if (!await until(() => (a.hellos > 1 && a.me()) || a.closed !== null, 15000) || a.closed !== null) a = await join('ada')
-  check('7. his ship is there', await until(() => shipsOf(b, 'bo').length, 5000) && await boardShip(b, shipsOf(b, 'bo').pop()), `seat result ${b.seats.at(-1)?.result}`)
+  check('7. his ship is there', await until(() => shipsOf(b, 'bo').length, 5000) && await boardShip(b, shipsOf(b, 'bo').pop()), `seat result ${b.seats.at(-1)?.result}, closed ${b.closed}`)
   await leaveDeck(b)
   from = b.phases.length
   home(b)
