@@ -164,7 +164,7 @@ func TestNeighbours(t *testing.T) {
 	r.character("tok-wren", "Wren", "haven")
 	r.character("tok-sol", "Sol", "space")
 	wren, sol := watch(t, r.url, "tok-wren", "Wren"), watch(t, r.url, "tok-sol", "Sol")
-	const kades, sols = "ship\x00Kade", "ship\x00Sol"
+	const kades, sols = "ship.v1\x00Kade", "ship.v1\x00Sol"
 
 	f := fly(t, r.url, "?mesh=1")
 	var at calls
@@ -260,7 +260,7 @@ func TestNeighboursSilence(t *testing.T) {
 			s.mesh.heard["other"] = n
 		}
 		if !n.set || tick > n.tick {
-			n.frame = &neighbourFrame{Host: "other", Place: "space", Tick: tick, Ships: []neighbourShip{{ID: 7, Pos: sim.Vec{0, pos, 0}, Quat: [4]float64{0, 0, 0, 1}, Data: "ship"}}}
+			n.frame = &neighbourFrame{Host: "other", Place: "space", Tick: tick, Ships: []neighbourShip{{ID: 7, Pos: sim.Vec{0, pos, 0}, Quat: [4]float64{0, 0, 0, 1}, Data: "ship.v1"}}}
 		}
 	}
 	ghosts := func() []*ghost {

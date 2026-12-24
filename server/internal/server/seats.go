@@ -64,7 +64,7 @@ func (s *Server) disembark(c *client) {
 	seat := c.seat
 	if ent, bank := s.vehicleByID(c.seatVehicle); bank != nil {
 		bank.Seats[seat] = 0
-		st := sim.DisembarkState(ent.Kind, s.terrain, sim.Vec(ent.Pos), sim.Quat(ent.Quat))
+		st := sim.DisembarkState(bank.Def, s.terrain, sim.Vec(ent.Pos), sim.Quat(ent.Quat))
 		c.entity.State = st
 		c.entity.PrevLook = st.Facing
 	}

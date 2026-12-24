@@ -1166,7 +1166,7 @@ every rule is a formula or a named reference to one.
 | `land_grip` | 3 | 1/s | tangential decay while grounded — a landed ship slides to a stop |
 | `pad_dist` | 25 | m | the landing pad: `pad_dist` from spawn along the spawn bearing rotated −90° about up (the rover parks along +bearing; perpendicular keeps them apart), walkable-retry k = 1..7 at +10 m, exactly the rover's spawn scan |
 | `ship_price` | 600 | cr | above the rifle (250) + typical camp loot: buying the ship is Phase 5's goal, not its opening move |
-| `crew_size_ship` | 3 | — | pilot + 2 passengers, the "Seats and occupancy" table as written |
+| `crew_size_ship` | 3 | — | the ship's row in `server/data/vehicles.json`: pilot + 2 passengers, the "Seats and occupancy" table as written |
 
 ### Space regime
 
@@ -1260,7 +1260,7 @@ carried `grounded`; nothing beyond the wire triplet plus one bool.
 | `hold_speed` | 0.1 | m/s | static friction: with no throttle, a tangential speed under this zeroes outright — parked is parked, an exponential decay alone never reaches zero and a parked rover would creep downhill forever |
 | `drive_slope_max` | 40 | deg | throttle authority cutoff; less capable than feet (`max_slope` 50), so the last stretch of a climb is on foot. Uphill only (2026-10-07): past it, throttle that drives the rover downhill still works — a rover never wedges |
 | `rover_spawn_dist` | 20 | m | deterministic parked spawn along the spawn bearing (pseudocode below) |
-| `crew_size_rover` | 2 | — | 1 driver + 1 passenger; the wire `seat` field is u16, more later is a table change |
+| `crew_size_rover` | 2 | — | the rover's row in `server/data/vehicles.json`, with the seats, hull and hold (`docs/VEHICLES.md`): 1 driver + 1 passenger; the wire `seat` field is u16, more later is a table change |
 
 Reused M1/M2 rows, by reference: `tick_hz`/`dt`, `gravity` (9.8, along local
 −up, always), `ground_snap` (0.15 m), `eps_degen`, `board_dist` (8 m), and
@@ -3523,7 +3523,7 @@ owner) has a 400 kg hold too, so a new player's first haul needs no dock:
 anyone may put and anyone may take — it is **not** safe storage, and the
 prompt says so ("hold for the SHARED hold (anyone can take from it)"). It
 lives as long as the server process (never persisted). An owned vehicle's
-`spawn` row names its owner (`rover\0Kade`, PROTOCOL), so the client offers
+`spawn` row names its owner (`vehicle.rover\0Kade`, PROTOCOL), so the client offers
 "hold for your cargo hold" only on your own vehicle and "drive (Kade's)" on
 someone else's. Over capacity, the HUD line points at it: "OVERLOADED … ·
 load a rover's hold or a chest".

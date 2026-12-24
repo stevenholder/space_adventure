@@ -241,7 +241,7 @@ func TestHavenPortFootprints(t *testing.T) {
 	solids := s.solid
 	for _, e := range s.worldEnts {
 		if e.Kind == sim.EntityKind(protocol.EntityTypeVehicle) {
-			solids = append(solids, sim.RoverCollider(sim.Vec(e.Pos), sim.Quat(e.Quat)))
+			solids = append(solids, sim.VehicleCollider(sim.VehicleDef(e), sim.Vec(e.Pos), sim.Quat(e.Quat)))
 		}
 	}
 	if math.Abs(s.pad.Pos[0]) > .01 || math.Abs(s.pad.Pos[2]-13.4) > .15 {

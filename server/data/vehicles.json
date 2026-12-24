@@ -1,0 +1,55 @@
+{
+  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down.",
+  "vehicles": [
+    {
+      "id": "vehicle.rover",
+      "name": "Rover",
+      "desc": "Your own rover, parked at your dock. Owning it is driving it.",
+      "asset": "vehicle.rover.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [-0.35, 0.95, 0.10], "eye": [-0.35, 1.55, 0.10] },
+        { "pos": [0.35, 0.95, -0.40], "eye": [0.35, 1.55, -0.40] }
+      ],
+      "exit": [2.0, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0, 0.75, 0], "half": [0.85, 0.55, 1.12] },
+        "spheres": [
+          { "at": [0, 0.75, 0.55], "r": 0.80 },
+          { "at": [0, 0.75, -0.55], "r": 0.80 }
+        ]
+      },
+      "hitbox": { "radius": 1.2, "height": 1.6 },
+      "health": 200,
+      "cargo": 400,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "ship.v1",
+      "name": "Scout Ship",
+      "desc": "Your own ship, built at your dock and parked on its pad. Owning it is flying it.",
+      "asset": "ship.v1",
+      "moves": "air",
+      "seats": [
+        { "pos": [0.00, 1.44, 1.90], "eye": [0.00, 2.21, 1.90] },
+        { "pos": [0.35, 1.44, 0.75], "eye": [0.35, 2.21, 0.75] },
+        { "pos": [-0.35, 1.44, 0.75], "eye": [-0.35, 2.21, 0.75] }
+      ],
+      "exit": [4.0, 0.0, 1.5],
+      "hull": {
+        "box": { "center": [0, 1.30, 0], "half": [1.40, 1.30, 3.60] },
+        "spheres": [
+          { "at": [0, 1.30, 2.40], "r": 1.40 },
+          { "at": [0, 1.30, 0], "r": 1.40 },
+          { "at": [0, 1.30, -2.40], "r": 1.40 }
+        ]
+      },
+      "hitbox": { "radius": 2.0, "height": 2.6 },
+      "health": 400,
+      "cargo": 1500,
+      "lock": 90,
+      "clear": 8
+    }
+  ]
+}

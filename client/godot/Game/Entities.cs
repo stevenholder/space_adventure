@@ -304,7 +304,7 @@ namespace SpaceAdventure.Game
             }
             else if (spawn.EntityType == EntityType.Vehicle || spawn.EntityType == EntityType.Ship)
             {
-                var (def, owner) = SplitStructureData(data); // loop polish 2: `rover\0Kade`, the public one bare
+                var (def, owner) = SplitStructureData(data); // loop polish 2: `vehicle.rover\0Kade`, the public one bare
                 _pendingLabels[spawn.EntityId] = def;
                 _pendingOwners[spawn.EntityId] = owner;
             }
@@ -1177,8 +1177,8 @@ namespace SpaceAdventure.Game
             EntityType.Player => Defs.EntityAsset("player"),
             EntityType.Target => Defs.EntityAsset("target"),
             EntityType.Npc => Fallback(Defs.NpcAsset(def), Defs.EntityAsset("npc")),
-            EntityType.Vehicle => Defs.EntityAsset("vehicle"),
-            EntityType.Ship => Defs.EntityAsset("ship"),
+            EntityType.Vehicle => Fallback(Defs.Vehicle(def)?.Asset, Defs.EntityAsset("vehicle")),
+            EntityType.Ship => Fallback(Defs.Vehicle(def)?.Asset, Defs.EntityAsset("ship")),
             EntityType.Loot => "prop.loot.crate",
             EntityType.Node => Defs.NodeAsset(def),
             EntityType.Projectile => Defs.ItemAsset(def ?? ""),   // a thrown charge flies as its item; a round stays a box

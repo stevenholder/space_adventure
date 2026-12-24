@@ -117,7 +117,7 @@ Constants:
   same `entity_id` is sent `despawn` then `spawn` with the new data
   (`structure.dock\0Kade`). A `structure.dock`'s `health` is 0 again.
   Loop polish 2: an OWNED ground vehicle (`0x0005`) or ship (`0x0002`)
-  spawns with `def NUL owner name` (`rover\0Kade`), so a client can tell
+  spawns with `def NUL owner name` (`vehicle.rover\0Kade`; the first part is an id of `defs`' `vehicles`), so a client can tell
   its own vehicle (and offer its cargo hold) from someone else's; the
   public world rover's row stays the bare def. The public rover has a
   shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
@@ -1028,10 +1028,11 @@ left to the GDD's prose.
 - **Normal / slope.** Use the GDD "Terrain sampling" finite-difference formula
   verbatim (same `normal_eps` on both ends).
 
-## Vehicles (#309, contract, not built yet)
+## Vehicles (#309, contract)
 
-The additions are in [VEHICLES](VEHICLES.md) "Wire": `vehicles` in `defs`,
-`seat_result` 4 (locked), changing seats with `board`, the commands `0x0024` and
+Built: `vehicles` in `defs`, the rows of `server/data/vehicles.json`, and the id
+of a row as the first part of a vehicle's `spawn`. Not built yet, from
+[VEHICLES](VEHICLES.md) "Wire": `seat_result` 4 (locked), changing seats with `board`, the commands `0x0024` and
 `0x0025`, and the events `0x0018` to `0x001A`. These numbers are taken.
 
 ## Versioning

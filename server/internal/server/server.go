@@ -426,9 +426,9 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		Kind:   sim.EntityKind(protocol.EntityTypeVehicle),
 		Pos:    [3]float64(roverPos),
 		Quat:   [4]float64(roverQuat),
-		Health: reg.Entities["vehicle"].MaxHealth,
-		Def:    "vehicle",
-		Data:   sim.NewVehicleState(),
+		Health: reg.Vehicles[publicRover].Health,
+		Def:    publicRover,
+		Data:   sim.NewVehicleState(reg.Vehicles[publicRover]),
 	}
 	if !empty {
 		world.Add(rover)
@@ -768,11 +768,8 @@ func (s *Server) tick() {
 	}
 	for _, e := range s.worldEnts {
 		switch {
-		case e.Kind == sim.EntityKind(protocol.EntityTypeVehicle):
-			s.dynColliders = append(s.dynColliders, sim.RoverCollider(sim.Vec(e.Pos), sim.Quat(e.Quat)))
-			s.dynOwners = append(s.dynOwners, e.ID)
-		case e.Kind == sim.EntityKind(protocol.EntityTypeShip):
-			s.dynColliders = append(s.dynColliders, sim.ShipCollider(sim.Vec(e.Pos), sim.Quat(e.Quat)))
+		case sim.VehicleDef(e) != nil:
+			s.dynColliders = append(s.dynColliders, sim.VehicleCollider(sim.VehicleDef(e), sim.Vec(e.Pos), sim.Quat(e.Quat)))
 			s.dynOwners = append(s.dynOwners, e.ID)
 		case e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && (e.Health > 0 || e.Flags&protocol.FlagDowned != 0):
 			s.dynColliders = append(s.dynColliders, sim.BodyCollider(sim.Vec(e.Pos), s.reg.NPCs[e.Def].Radius()))
@@ -786,7 +783,7 @@ func (s *Server) tick() {
 		}
 	}
 	for _, g := range s.ghosts() { // the pilot's own game stops at it too
-		s.dynColliders = append(s.dynColliders, sim.ShipCollider(g.pos, sim.Quat(g.ship.Quat)))
+		s.dynColliders = append(s.dynColliders, sim.VehicleCollider(s.reg.Vehicles[sim.ShipItemID], g.pos, sim.Quat(g.ship.Quat)))
 		s.dynOwners = append(s.dynOwners, g.id)
 	}
 	for _, c := range s.clients {
@@ -923,7 +920,7 @@ func (s *Server) tick() {
 			continue
 		}
 		if ent, bank := s.vehicleByID(c.seatVehicle); bank != nil {
-			c.entity.State.Pos = sim.ComposeSeat(ent.Kind, sim.Vec(ent.Pos), sim.Quat(ent.Quat), c.seat)
+			c.entity.State.Pos = sim.ComposeSeat(bank.Def, sim.Vec(ent.Pos), sim.Quat(ent.Quat), c.seat)
 			c.shipPos, c.shipQuat = ent.Pos, ent.Quat
 			c.entity.State.Vel = sim.Vec(ent.Vel)
 			c.entity.State.Grounded = ent.Flags&protocol.FlagGrounded != 0
@@ -2136,7 +2133,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		if c.seat == 1 || ent == nil || ent.Kind != sim.EntityKind(protocol.EntityTypeVehicle) {
 			return
 		}
-		eyeHeight = sim.SeatEyeAbove
+		eyeHeight = sim.SeatEyeAbove(sim.VehicleDef(ent), c.seat)
 	}
 
 	tick := s.tickNo
@@ -2293,6 +2290,9 @@ func (s *Server) npcOf(id uint32) *npcAI {
 // entityDef is ResolveShot's defOf callback. An NPC's hitbox is its
 // archetype's size, not the one "npc" row.
 func (s *Server) entityDef(e *sim.Ent) defs.EntityDef {
+	if v := sim.VehicleDef(e); v != nil {
+		return v.EntityDef(entityDefKind(e.Kind))
+	}
 	d := s.reg.Entities[entityDefKind(e.Kind)]
 	if e.Kind == sim.EntityKind(protocol.EntityTypeNPC) {
 		arch := s.reg.NPCs[e.Def]

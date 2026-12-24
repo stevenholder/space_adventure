@@ -1,7 +1,7 @@
 # Vehicles are things in the world
 
 **Contract for [#309](https://github.com/stevenholder/space_adventure/issues/309).
-Nothing here is built yet.** Until a slice lands, [GDD](GDD.md) "Ownership" and
+Built so far: V1, the rows in `vehicles.json`.** Until a slice lands, [GDD](GDD.md) "Ownership" and
 "Cargo holds" describe the game. Each slice moves its rules there. After this is
 merged it changes only by a pull request that names the affected slices.
 
@@ -42,7 +42,7 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 | `moves` | which simulation steps it: `ground`, `air`, later `water` | `ground` | `air` |
 | `seats` | position and eye of each; the first has the controls | 2 | 3 |
 | `exit` | where one gets out | as today | as today |
-| `hull`, `hitbox`, `health` | what it collides with and can take | as today | as today |
+| `hull`, `hitbox`, `health` | what it collides with and can take. `hull.box` (`center`, `half`) is what people and other vehicles meet, `hull.spheres` (`at`, `r`) what it is itself pushed out of things by | as today | as today |
 | `cargo` | kg the hold takes, 0 for none | 400 | 1500 |
 | `lock` | seconds it takes to break into, 0 for no lock | 45 | 90 |
 | `clear` | free metres around it where it is put down | 8 | 8 |

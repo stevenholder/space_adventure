@@ -206,7 +206,7 @@ func spawnData(e *sim.Ent) []byte {
 		return []byte(e.Def + "\x00" + st.OwnerName)
 	}
 	// Loop polish 2: an owned vehicle's row names its owner like a
-	// structure's (`rover\0Kade`); the public rover's stays bare.
+	// structure's (`vehicle.rover\0Kade`); the public rover's stays bare.
 	switch v := e.Data.(type) {
 	case *sim.VehicleState:
 		if v.Owner != "" {

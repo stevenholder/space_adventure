@@ -377,7 +377,7 @@ func TestDockCraftsRover(t *testing.T) {
 		t.Fatalf("%d owned rovers", len(rovers))
 	}
 	r := rovers[0]
-	if r.Kind != sim.EntityKind(protocol.EntityTypeVehicle) || r.Def != "vehicle" {
+	if r.Kind != sim.EntityKind(protocol.EntityTypeVehicle) || r.Def != "vehicle.rover" {
 		t.Fatalf("rover ent kind %d def %q", r.Kind, r.Def)
 	}
 	d := sim.Vec(r.Pos).Sub(target)

@@ -79,12 +79,15 @@ namespace SpaceAdventure.Game
         /// <summary>Everything solid but this ship, set before each Apply (RoverPredictor.Colliders).</summary>
         public Collider[] Colliders;
 
+        /// <summary>The vehicle's hull spheres (VehicleDef.Spheres), set with Colliders.</summary>
+        public Collide.HullSphere[] Hull;
+
         /// <summary>The walls of the place the ship is in; none on a single host.</summary>
         public TravelWall[] Walls = System.Array.Empty<TravelWall>();
 
         private void Step(ref ShipSimState s, FlightInput input)
         {
-            Flight.Apply(ref s, input, _terrain, Rules.DT, Colliders);
+            Flight.Apply(ref s, input, _terrain, Rules.DT, Colliders, Hull);
             foreach (var w in Walls) w.Hold(ref s);
         }
 

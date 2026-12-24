@@ -41,8 +41,8 @@ func TestCollidersNear(t *testing.T) {
 		at := pos.Add(vel.Scale(sim.DT))
 		p1, v1, g1 := sim.ResolveColliders(at, vel, up, false, all, radius)
 		p2, v2, g2 := sim.ResolveColliders(at, vel, up, false, near, radius)
-		h1, w1 := sim.ResolveHull(at, vel, q, sim.ShipHull, all)
-		h2, w2 := sim.ResolveHull(at, vel, q, sim.ShipHull, near)
+		h1, w1 := sim.ResolveHull(at, vel, q, s.reg.Vehicles[sim.ShipItemID].Hull.Spheres, all)
+		h2, w2 := sim.ResolveHull(at, vel, q, s.reg.Vehicles[sim.ShipItemID].Hull.Spheres, near)
 		if p1 != p2 || v1 != v2 || g1 != g2 || h1 != h2 || w1 != w2 {
 			t.Fatalf("at %v: body %v or %v, hull %v or %v", pos, p1, p2, h1, h2)
 		}

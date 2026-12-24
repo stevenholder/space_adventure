@@ -242,7 +242,7 @@ func (s *Server) readSnapshot(version int, raw []byte) (*shipSnapshot, error) {
 	}
 	seats := map[uint16]bool{}
 	for _, w := range snap.Crew {
-		if w.Seat < 1 || w.Seat > sim.CrewSizeShip || seats[w.Seat] {
+		if w.Seat < 1 || int(w.Seat) > len(s.reg.Vehicles[sim.ShipItemID].Seats) || seats[w.Seat] {
 			return nil, fmt.Errorf("seat %d", w.Seat)
 		}
 		seats[w.Seat] = true
@@ -317,7 +317,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 			}
 		}
 		st := sim.SpawnState(s.terrain)
-		st.Pos, st.Vel, st.Grounded = sim.ComposeSeat(ship.Kind, sim.Vec(ship.Pos), sim.Quat(ship.Quat), w.Seat), snap.Vel, false
+		st.Pos, st.Vel, st.Grounded = sim.ComposeSeat(sim.VehicleDef(ship), sim.Vec(ship.Pos), sim.Quat(ship.Quat), w.Seat), snap.Vel, false
 		c.entity = &entity{ID: c.id, Name: SanitizeName(t.Row.Name, c.id), Body: t.Row.Body, Hair: t.Row.Hair, Skin: t.Row.Skin, Suit: t.Row.Suit,
 			State: st, PrevLook: st.Facing, Health: w.Vitals.Health, EquippedWeapon: w.InHand, Magazine: w.Magazine,
 			ReloadUntil: s.tickNo + w.ReloadTicks}
@@ -404,14 +404,14 @@ func (s *Server) addShip(id uint32, owner, name string, pos, vel sim.Vec, quat [
 		s.ownerNames = map[string]string{}
 	}
 	s.ownerNames[owner] = name
-	v := sim.NewShipState(owner)
+	v := sim.NewShipState(s.reg.Vehicles[sim.ShipItemID], owner)
 	v.OwnerName, v.Grounded = name, false
 	v.Space = pos.Len() >= s.terrain.Datum()-terrain.PlanetRadius+sim.SpaceRadius
 	if id == 0 {
 		id = s.nextWorldID()
 	}
 	e := &sim.Ent{ID: id, Kind: sim.EntityKind(protocol.EntityTypeShip), Pos: [3]float64(pos), Vel: [3]float64(vel),
-		Quat: quat, Health: health, Def: "ship", Data: v}
+		Quat: quat, Health: health, Def: v.Def.ID, Data: v}
 	if v.Space {
 		e.Flags = protocol.FlagSpace
 	}
@@ -430,13 +430,13 @@ func (s *Server) boardInSpace(c *client) {
 		if safe := s.savedHere(c); safe != nil && !safe.Foot {
 			pos, quat = sim.Vec(safe.Pos), safe.Quat
 		}
-		ship = s.addShip(0, owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Entities["ship"].MaxHealth)
+		ship = s.addShip(0, owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Vehicles[sim.ShipItemID].Health)
 	}
 	s.syncWorldEnts()
 	ship.Data.(*sim.ShipState).Seats[1] = c.id
 	c.seatVehicle, c.seat = ship.ID, 1
 	c.shipPos, c.shipQuat = ship.Pos, ship.Quat
-	c.entity.State.Pos = sim.ComposeSeat(ship.Kind, sim.Vec(ship.Pos), sim.Quat(ship.Quat), 1)
+	c.entity.State.Pos = sim.ComposeSeat(sim.VehicleDef(ship), sim.Vec(ship.Pos), sim.Quat(ship.Quat), 1)
 	c.entity.State.Grounded = false
 }
 

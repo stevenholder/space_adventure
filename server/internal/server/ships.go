@@ -14,6 +14,7 @@ import (
 	"math"
 	"slices"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
@@ -40,20 +41,8 @@ func hasVehicleItem(p store.Player, item string) bool {
 	return false
 }
 
-// vehicleEntity is the world entity kind a vehicle item spawns: the entity
-// def ("ship" or "vehicle") whose asset is the item's. "" = none.
-func (s *Server) vehicleEntity(item string) string {
-	it, ok := s.reg.Items[item]
-	if !ok || it.Kind != "vehicle" {
-		return ""
-	}
-	for _, def := range []string{"ship", "vehicle"} {
-		if ed, ok := s.reg.Entities[def]; ok && ed.Asset != "" && ed.Asset == it.Asset {
-			return def
-		}
-	}
-	return ""
-}
+// publicRover is the vehicle that stands at the spawn for everybody.
+const publicRover = "vehicle.rover"
 
 // ownedVehicle reports e's owner when it is an owned ship or rover.
 func ownedVehicle(e *sim.Ent) (owner string, ok bool) {
@@ -75,8 +64,8 @@ func (s *Server) ensureShip(owner string) { s.ensureVehicle(owner, sim.ShipItemI
 // inventory ⇒ vehicle in world. Reads s.world (not the per-tick worldEnts cache), so two calls inside one tick
 // still spawn one.
 func (s *Server) ensureVehicle(owner, item string) {
-	kind := s.vehicleEntity(item)
-	if kind == "" || owner == "" {
+	def := s.reg.Vehicles[item]
+	if def == nil || owner == "" {
 		return
 	}
 	s.mu.Lock()
@@ -92,7 +81,7 @@ func (s *Server) ensureVehicle(owner, item string) {
 		}
 		if o, ok := ownedVehicle(e); ok {
 			sh, isShip := e.Data.(*sim.ShipState)
-			if o == owner && isShip == (kind == "ship") {
+			if o == owner && sim.VehicleDef(e) == def {
 				if isShip && sh.Space && sh.Empty() {
 					adrift = id
 					continue
@@ -120,30 +109,30 @@ func (s *Server) ensureVehicle(owner, item string) {
 	case dock != nil:
 		dp := sim.Vec(dock.Pos)
 		pos, quat = sim.SpawnAtDock(s.terrain, dp, yawForward(structureOf(dock).Yaw, terrain.Normalize(dp)), all)
-	case kind == "ship":
+	case def.Moves == defs.MovesAir:
 		pos, quat = sim.SpawnShip(s.terrain, ships)
 	default:
 		pos, quat = sim.SpawnOwnedRover(s.terrain, all)
 	}
 	if crowded(pos, all) { // the row is full
-		pos, quat = s.parkNear(pos, quat, all)
+		pos, quat = s.parkNear(def, pos, quat, all)
 	}
 	e := &sim.Ent{
 		ID:     s.nextWorldID(),
 		Kind:   sim.EntityKind(protocol.EntityTypeVehicle),
 		Pos:    [3]float64(pos),
 		Quat:   [4]float64(quat),
-		Health: s.reg.Entities[kind].MaxHealth,
-		Def:    kind,
+		Health: def.Health,
+		Def:    def.ID,
 	}
-	if kind == "ship" {
+	if def.Moves == defs.MovesAir {
 		e.Kind = sim.EntityKind(protocol.EntityTypeShip)
 		e.Flags = protocol.FlagGrounded
-		sh := sim.NewShipState(owner)
+		sh := sim.NewShipState(def, owner)
 		sh.OwnerName = s.ownerNames[owner]
 		e.Data = sh
 	} else {
-		v := sim.NewVehicleState()
+		v := sim.NewVehicleState(def)
 		v.Owner = owner
 		v.OwnerName = s.ownerNames[owner]
 		e.Data = v
@@ -153,11 +142,6 @@ func (s *Server) ensureVehicle(owner, item string) {
 	// tick; worldEnts itself is rebuilt there too, from world.Order().
 }
 
-// parkSep is how far apart vehicles are parked: no two hulls (a ship is 7.6 m
-// long) touch, whichever way they face. Two put into one another are thrown
-// far apart, up to where nobody can reach them.
-const parkSep = 8.0
-
 func crowded(p sim.Vec, taken []sim.Vec) bool {
 	return slices.ContainsFunc(taken, func(o sim.Vec) bool { return o.Sub(p).Len() < parkMinSep })
 }
@@ -166,8 +150,10 @@ func crowded(p sim.Vec, taken []sim.Vec) bool {
 const parkMinSep = 6.0
 
 // parkNear is the nearest clear ground around a place in a full row, in rings
-// of 10 m. Under s.mu.
-func (s *Server) parkNear(at sim.Vec, quat sim.Quat, taken []sim.Vec) (sim.Vec, sim.Quat) {
+// of 10 m, with def.Clear free around it: no two hulls touch, whichever way they
+// face. Two put into one another are thrown far apart, up to where nobody can
+// reach them. Under s.mu.
+func (s *Server) parkNear(def *defs.Vehicle, at sim.Vec, quat sim.Quat, taken []sim.Vec) (sim.Vec, sim.Quat) {
 	up := terrain.Normalize(at)
 	ahead := yawForward(0, up)
 	side := terrain.Cross(up, ahead)
@@ -180,7 +166,7 @@ func (s *Server) parkNear(at sim.Vec, quat sim.Quat, taken []sim.Vec) (sim.Vec, 
 				continue
 			}
 			p := dir.Scale(s.terrain.SampleRadius(dir))
-			clear := func(o sim.Vec) bool { return o.Sub(p).Len() >= parkSep }
+			clear := func(o sim.Vec) bool { return o.Sub(p).Len() >= def.Clear }
 			ok := !slices.ContainsFunc(taken, func(o sim.Vec) bool { return !clear(o) })
 			for _, c := range s.clients {
 				ok = ok && (c.entity == nil || clear(sim.Vec(c.entity.State.Pos)))
@@ -188,9 +174,9 @@ func (s *Server) parkNear(at sim.Vec, quat sim.Quat, taken []sim.Vec) (sim.Vec, 
 			for _, e := range s.world.Ents { // buildings and people
 				ok = ok && clear(sim.Vec(e.Pos))
 			}
-			middle := p.Add(dir.Scale(sim.ShipBoxH))
+			middle := p.Add(dir.Scale(def.Hull.Box.Center[1]))
 			for _, c := range s.solid {
-				ok = ok && !sim.ColliderWithin(middle, parkSep/2, c)
+				ok = ok && !sim.ColliderWithin(middle, def.Clear/2, c)
 			}
 			if ok {
 				forward := terrain.Normalize(ahead.Sub(dir.Scale(ahead.Dot(dir))))

@@ -475,7 +475,7 @@ func (s *Server) appendGhosts(b []byte) []byte {
 		for i := range g.riders {
 			r := &g.riders[i]
 			row.ID, row.ParentID, row.Seat, row.Health, row.Flags = r.id, g.id, r.Seat, healthU16(r.Health), r.Flags
-			row.Pos = v3f32(sim.ComposeSeat(sim.EntityKind(protocol.EntityTypeShip), g.pos, sim.Quat(g.ship.Quat), r.Seat))
+			row.Pos = v3f32(sim.ComposeSeat(s.reg.Vehicles[sim.ShipItemID], g.pos, sim.Quat(g.ship.Quat), r.Seat))
 			b = protocol.AppendEntity(b, row)
 		}
 	}
