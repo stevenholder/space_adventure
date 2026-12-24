@@ -286,6 +286,26 @@ func (h *Host) Vehicles(ctx context.Context, p Place) ([]store.Vehicle, error) {
 	return out, err
 }
 
+// VehicleIDs returns the ids of p's vehicles, and for each whether a crossing
+// brought it that no save of its host has confirmed yet.
+func (h *Host) VehicleIDs(ctx context.Context, p Place) (map[string]bool, error) {
+	out := map[string]bool{}
+	rows, err := h.db.sql.QueryContext(ctx, `SELECT id, arrival_id IS NOT NULL FROM vehicle WHERE planet = $1 AND instance = $2`, p.ID, p.Instance)
+	if err != nil {
+		return nil, fmt.Errorf("mesh: listing vehicles: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var arriving bool
+		if err := rows.Scan(&id, &arriving); err != nil {
+			return nil, fmt.Errorf("mesh: listing vehicles: %w", err)
+		}
+		out[id] = arriving
+	}
+	return out, rows.Err()
+}
+
 // LiveHosts counts the hosts whose lease runs. A server without the mesh must
 // not start beside one: its saves prove no ownership.
 func LiveHosts(ctx context.Context, db *sql.DB) (n int, err error) {

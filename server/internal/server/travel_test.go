@@ -392,6 +392,7 @@ func (r *travelRig) launchAs(token string, s *sector, pos, dir sim.Vec, speed fl
 				right = sim.Vec{up[1]*dir[2] - up[2]*dir[1], up[2]*dir[0] - up[0]*dir[2], up[0]*dir[1] - up[1]*dir[0]}
 				e.Pos, e.Vel, e.Quat = [3]float64(pos), [3]float64(dir.Scale(speed)), [4]float64(sim.QuatFromBasis(right, up, dir))
 				v.Grounded, v.Space, v.Omega = false, true, sim.Vec{}
+				c.sat, c.shipPos, c.shipQuat = s.seatedIn(c, s.vehicleOf(e)), e.Pos, e.Quat
 				return true
 			}
 		}
@@ -771,7 +772,12 @@ func TestTravelClosed(t *testing.T) {
 		t.Errorf("%d transfers", asked)
 	}
 	r.launch(r.space, up.Scale(4000), up, 40)
-	eventually(t, "it flies on", func() bool { return sim.Vec(r.space.pilot().shipPos).Len() > 4050 })
+	c := r.space.pilot()
+	eventually(t, "it flies on", func() bool {
+		r.space.mu.Lock()
+		defer r.space.mu.Unlock()
+		return sim.Vec(c.shipPos).Len() > 4050
+	})
 }
 
 func (r *travelRig) intercept(s *sector, f func(next http.Handler, w http.ResponseWriter, r *http.Request) bool) {
@@ -952,24 +958,55 @@ func TestTravelFirstSaveUndone(t *testing.T) {
 func TestTravelCrossingUndone(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
 	f := fly(t, r.url, "?mesh=1")
-	if _, err := r.st.DB.Exec(`CREATE TABLE standby AS SELECT * FROM player`); err != nil {
-		t.Fatal(err)
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-300), up, 40)
+	r.haven.pilot().ident.Mutate(func(*store.Player) {})
+	r.haven.pilot().ident.save(context.Background()) // in the ship
+	for _, table := range []string{"player", "vehicle"} {
+		if _, err := r.st.DB.Exec(`CREATE TABLE standby_` + table + ` AS SELECT * FROM ` + table); err != nil {
+			t.Fatal(err)
+		}
+		defer r.st.DB.Exec(`DROP TABLE standby_` + table)
 	}
-	defer r.st.DB.Exec(`DROP TABLE standby`)
-	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-20), up, 40)
 	f.await(protocol.PhaseArrive, 1)
 	eventually(t, "Haven let go", func() bool { return r.haven.pilot() == nil })
 	was := r.space.pilot()
 	if _, err := r.st.DB.Exec(`UPDATE player p SET owner_host = s.owner_host, owner_epoch = s.owner_epoch, planet = s.planet,
-		arrival_id = s.arrival_id, save_rev = s.save_rev, safe_place = s.safe_place FROM standby s WHERE s.token = p.token`); err != nil {
+		arrival_id = s.arrival_id, save_rev = s.save_rev, safe_place = s.safe_place FROM standby_player s WHERE s.token = p.token`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := r.st.DB.Exec(`UPDATE vehicle v SET planet = s.planet, x = s.x, y = s.y, z = s.z, rev = s.rev, arrival_id = s.arrival_id,
+		stacks = s.stacks FROM standby_vehicle s WHERE s.id = v.id`); err != nil {
+		t.Fatal(err)
+	}
+	// The ship alone first: its refusal must not keep anything else unsaved.
+	const ship = "ship-Kade"
+	r.space.structWriteMu.Lock()
+	r.space.mu.Lock()
+	r.space.vehicles[ship].crew, was.ident.mesh.arrived = nil, false
+	other := r.space.newVehicle(r.space.reg.Vehicles[sim.ShipID])
+	r.space.stand(other, 0, r.space.openSpace(), sim.Quat{0, 0, 0, 1})
+	r.space.mu.Unlock()
+	err := r.space.writeMoveLocked(nil, ship, other.ID)
+	r.space.structWriteMu.Unlock()
+	var saved int
+	r.scan(&saved, `SELECT count(*) FROM vehicle WHERE id = $1`, other.ID)
+	r.space.mu.Lock()
+	if r.space.vehicles[ship] != nil || was.seat != 0 || saved != 1 || err != nil {
+		t.Errorf("space still has the ship: seat %d, the other saved %d times, %v", was.seat, saved, err)
+	}
+	r.space.mu.Unlock()
 	was.ident.save(context.Background()) // refused
 	eventually(t, "the pilot is dropped", func() bool { return r.space.pilot() != was })
 	f.conn.Close()
 	g := fly(t, r.url, "?mesh=1")
 	if c := r.haven.pilot(); c == nil || g.id != c.id || r.place() != "haven" {
 		t.Fatalf("logged in as %d in %s, the pilot is %+v", g.id, r.place(), c)
+	}
+	c := r.haven.pilot()
+	r.haven.mu.Lock()
+	defer r.haven.mu.Unlock()
+	if v := r.haven.vehicles[ship]; v == nil || v.ent == nil || c.seat != 1 || c.seatVehicle != v.ent.ID || len(v.Stacks) != 1 {
+		t.Errorf("not back in the ship: seat %d, %+v", c.seat, v)
 	}
 }
 

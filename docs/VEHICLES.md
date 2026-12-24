@@ -313,6 +313,11 @@ owner's. This changes five frozen parts of [SERVER-MESH](SERVER-MESH.md):
   who is in another place or offline. It arrives within 2 s: the inbox is read once
   a second, no longer only with the check every 5 s.
 - A break-in under way does not survive its host. The vehicle is found locked.
+- A host compares its vehicles with the database every 5 s, when a write of one is
+  refused, and when somebody signs in who was saved in one it does not know. One
+  that is elsewhere by the database leaves the world, and whoever sat in it is put
+  down where one arrives; one that is here comes back. A failover that undoes a
+  crossing needs this.
 - The sweep that takes vehicles out of the world 10 s after their owner goes away.
 
 **Must hold after every test**, besides what the audit checks today: every vehicle
