@@ -275,12 +275,20 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 			}
 		}
 	}
-	ship := s.addShip(owner, name, snap.Pos, snap.Vel, snap.Quat, snap.Health)
+	known, knownCrew := s.takeGhost(snap.Host, snap.OldID)
+	ship := s.addShip(known, owner, name, snap.Pos, snap.Vel, snap.Quat, snap.Health)
 	v := ship.Data.(*sim.ShipState)
 	v.Omega = snap.Omega
 	s.syncWorldEnts()
 
-	ids := map[uint32]uint32{snap.OldID: ship.ID}
+	ids := s.ghostNames(snap.Host, true)
+	for there, here := range snap.Names {
+		if s.isHere(here) {
+			ids[there] = here
+		}
+	}
+	ids[snap.OldID] = ship.ID
+	s.mesh.twins[ship.ID] = twin{snap.Host, snap.OldID}
 	waiting := map[string]*client{}
 	if x := s.mesh.expect[transfer]; x != nil {
 		waiting = x.waiting
@@ -294,9 +302,12 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		if c == nil || ended(c) {
 			c = &client{srv: s, done: make(chan struct{}), session: ctx}
 		}
-		s.nextID++
-		c.id = s.nextID
+		if c.id = knownCrew[w.OldID]; c.id == 0 {
+			s.nextID++
+			c.id = s.nextID
+		}
 		ids[w.OldID] = c.id
+		s.mesh.twins[c.id] = twin{snap.Host, w.OldID}
 		c.taken, c.seatToken, c.arrivedAt = t, t.Token(), now
 		for _, st := range t.Storage {
 			if _, err := s.loadRowLocked(st); err != nil {
@@ -373,9 +384,9 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 	}
 }
 
-// addShip puts owner's ship into the world, in flight. Under s.mu; call
-// syncWorldEnts after it.
-func (s *Server) addShip(owner, name string, pos, vel sim.Vec, quat [4]float64, health int) *sim.Ent {
+// addShip puts owner's ship into the world, in flight, under a new id if id is
+// 0. Under s.mu; call syncWorldEnts after it.
+func (s *Server) addShip(id uint32, owner, name string, pos, vel sim.Vec, quat [4]float64, health int) *sim.Ent {
 	if s.ownerNames == nil {
 		s.ownerNames = map[string]string{}
 	}
@@ -383,7 +394,10 @@ func (s *Server) addShip(owner, name string, pos, vel sim.Vec, quat [4]float64, 
 	v := sim.NewShipState(owner)
 	v.OwnerName, v.Grounded = name, false
 	v.Space = pos.Len() >= sim.SpaceRadius
-	e := &sim.Ent{ID: s.nextWorldID(), Kind: sim.EntityKind(protocol.EntityTypeShip), Pos: [3]float64(pos), Vel: [3]float64(vel),
+	if id == 0 {
+		id = s.nextWorldID()
+	}
+	e := &sim.Ent{ID: id, Kind: sim.EntityKind(protocol.EntityTypeShip), Pos: [3]float64(pos), Vel: [3]float64(vel),
 		Quat: quat, Health: health, Def: "ship", Data: v}
 	if v.Space {
 		e.Flags = protocol.FlagSpace
@@ -403,7 +417,7 @@ func (s *Server) boardInSpace(c *client) {
 		if safe := s.savedHere(c); safe != nil && !safe.Foot {
 			pos, quat = sim.Vec(safe.Pos), safe.Quat
 		}
-		ship = s.addShip(owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Entities["ship"].MaxHealth)
+		ship = s.addShip(0, owner, c.entity.Name, pos, sim.Vec{}, quat, s.reg.Entities["ship"].MaxHealth)
 	}
 	s.syncWorldEnts()
 	ship.Data.(*sim.ShipState).Seats[1] = c.id

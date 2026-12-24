@@ -606,7 +606,9 @@ func (s *Server) syncWorldEnts() {
 	}
 	for _, e := range s.worldEnts {
 		if !live[e.ID] {
-			s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID}))
+			if s.ghosts()[e.ID] == nil { // it crossed a border, and flies on over there
+				s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID}))
+			}
 			s.history.Forget(e.ID)
 		}
 	}

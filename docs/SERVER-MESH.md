@@ -700,7 +700,31 @@ the position over the port, the righting, and that it is a plain dock. Shops, a
 bank, missions and people there are not decided. Its outside is boxes and
 light, with the arrivals kit inside, until the visual track draws one.
 
-**Not there yet:** neighbours across the border, a crew, and the durable party.
+**Not there yet:** a crew, and the durable party.
+
+## Ships across the border (M3, fourth part)
+
+Code: `server/internal/server/neighbours.go`. Every tick a host sends the ships
+it has within 600 m of a border, with who is aboard and what they wear, to the
+host beyond (`POST /mesh/neighbours` on the private listener, signed; nothing
+while there are none). That host shows them as **ghosts**.
+
+- A ghost is an ordinary ship to every client, and clients needed no change. On
+  the host it is in no list that can be shot at, boarded, stored in or saved.
+  It is solid to other ships, because the pilots' own games already stop there.
+- **One ship, one id, on each side.** The host a ship enters takes over the
+  ghost's id. The host it leaves puts a ghost with the old id in its place, and
+  each feed says what the other host used to call a ship. The snapshot of a
+  crossing carries two more fields for this, `host` and `names`; a host that
+  does not know them ignores them. `ids` of `arrive` names the ghosts too.
+- **It flies evenly.** The two hosts' ticks are not in step. A ghost is drawn
+  where it was at the sender's tick, moved on by its speed.
+- No news for one second, and a ghost goes. That is a dead or draining host.
+- Not across a border: shots, hits, chat, the crew's seats and the hold.
+
+`TestNeighbours` has a watcher on each side while a third player crosses twice:
+each saw one ship without a missing tick, at most 2 m off its course, which is
+one tick of the freeze.
 
 ## Rollback and kill switch
 

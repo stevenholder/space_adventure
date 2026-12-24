@@ -351,6 +351,7 @@ func (s *Server) callHost(ctx context.Context, tr *mesh.Transfer, path string, f
 // shipSnapshot is version 1 of what a crossing carries (SERVER-MESH "A
 // crossing"). Positions are already the destination's.
 type shipSnapshot struct {
+	Host   string      `json:"host,omitempty"` // the one it leaves
 	OldID  uint32      `json:"old_id"`
 	Pos    sim.Vec     `json:"pos"`
 	Vel    sim.Vec     `json:"vel"`
@@ -359,6 +360,9 @@ type shipSnapshot struct {
 	Health int         `json:"health"`
 	Offset sim.Vec     `json:"offset"`
 	Crew   []traveller `json:"crew"`
+	// Names is what the people aboard call the ships beyond the border: the
+	// id at the host they leave, to the one at the host they enter.
+	Names map[uint32]uint32 `json:"names,omitempty"`
 }
 
 // traveller is one character aboard, with what no player row holds. Times are
@@ -395,7 +399,8 @@ func (s *Server) snapshotLocked(t *trip, e *sim.Ent, row store.Player) *shipSnap
 	c, v := t.c, e.Data.(*sim.ShipState)
 	off := shift(s.mesh.here, t.to)
 	out := &shipSnapshot{OldID: e.ID, Pos: sim.Vec(e.Pos).Add(off), Vel: sim.Vec(e.Vel), Quat: e.Quat, Omega: v.Omega,
-		Health: e.Health, Offset: off}
+		Health: e.Health, Offset: off,
+		Host: s.mesh.host.UID, Names: s.ghostNames(t.tr.ToHost, false)}
 	token := row.Token
 	row.Token, row.Pos = "", [3]float64(out.Pos)
 	w := traveller{CharacterID: c.ident.mesh.char.ID, OldID: c.id, Seat: c.seat, Row: row, Vitals: c.vitals,
@@ -543,6 +548,11 @@ func (s *Server) departed(t *trip) {
 	c.moved = true
 	late := c.xpPending // earned here by somebody else's hand since the freeze
 	c.xpPending = nil
+	if e := s.world.Ents[t.ship]; e != nil {
+		s.leaveGhost(t, e)
+	} else {
+		s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: c.id}))
+	}
 	s.freeSeat(c)
 	s.world.Remove(t.ship)
 	s.removeFromParty(c) // ponytail: until parties are durable (M3)
@@ -553,7 +563,6 @@ func (s *Server) departed(t *trip) {
 		delete(s.seats, c.seatToken)
 	}
 	s.history.Forget(c.id)
-	s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: c.id}))
 	s.syncWorldEnts()
 	l := c.link.Load()
 	s.mu.Unlock()
