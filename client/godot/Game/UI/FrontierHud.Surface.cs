@@ -42,7 +42,9 @@ public partial class FrontierHud
         float span=Mathf.Min(290,center.X-16);
         float noticeTop=150;
         sites.Sort((a,b)=>{
-            int pin = b.name.StartsWith("PIN  ", StringComparison.Ordinal).CompareTo(a.name.StartsWith("PIN  ", StringComparison.Ordinal));
+            // What the player set, then what is theirs, before all else that would take the room.
+            static int First(string name) => name.StartsWith("PIN  ", StringComparison.Ordinal) ? 0 : name.StartsWith("YOUR ", StringComparison.Ordinal) ? 1 : 2;
+            int pin = First(a.name).CompareTo(First(b.name));
             return pin != 0 ? pin : Math.Abs(a.bearingRad).CompareTo(Math.Abs(b.bearingRad));
         });
         foreach(var m in sites)

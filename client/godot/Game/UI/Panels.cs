@@ -64,7 +64,10 @@ namespace SpaceAdventure.Game.UI
         public void Set(string text)
         {
             _box.Visible = !string.IsNullOrEmpty(text);
+            if (_label.Text == (text ?? "")) return;
             _label.Text = text ?? "";
+            // Taking what is somebody's must not look like any other key press.
+            _label.AddThemeColorOverride("font_color", _label.Text.Contains("STEAL") ? Styles.Danger : Styles.Cream);
         }
     }
 

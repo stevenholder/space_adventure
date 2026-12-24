@@ -390,7 +390,13 @@ func (s *Server) stand(v *vehicle, id uint32, pos sim.Vec, quat sim.Quat) *sim.E
 	}
 	v.ent, v.State, v.Pos, v.Quat, v.empty = e, store.VehicleWorld, e.Pos, e.Quat, time.Time{}
 	b := v.bank()
-	b.ID, b.Name = v.ID, v.OwnerName
+	b.ID, b.Name, b.Public = v.ID, v.OwnerName, ""
+	if v.public {
+		b.Public = sim.PublicShared
+		if v.temp {
+			b.Public = sim.PublicLoaner
+		}
+	}
 	s.world.Add(e)
 	s.vehicleChanged(v)
 	return e

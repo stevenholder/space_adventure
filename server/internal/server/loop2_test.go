@@ -24,7 +24,7 @@ func TestPublicRoverSharedHold(t *testing.T) {
 	a, ca := joinToken(t, s, url, kade)
 	b, cb := joinToken(t, s, url, ana)
 	pub := roverOf(t, s)
-	if got := string(spawnData(pub)); got != publicRover {
+	if got := string(spawnData(pub)); got != publicRover+"\x00\x00shared" {
 		t.Fatalf("the public rover's spawn row is %q", got)
 	}
 	vp := sim.Vec(pub.Pos)

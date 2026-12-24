@@ -310,7 +310,8 @@ namespace SpaceAdventure.Game
             _downedView.SetPlates(_camera, Plates(now));
         }
 
-        private bool SafeAt(Vec3 p) => _character.Defs.IsSafe(p.X, p.Y, p.Z);
+        /// <summary>The server's rule: a station's deck is safe, the open space round it is not, whatever lies below.</summary>
+        private bool SafeAt(Vec3 p) => _terrain?.At(p).Deck != null || _here?.Space != true && _character.Defs.IsSafe(p.X, p.Y, p.Z);
 
         // ponytail: plates only for party members and downed bodies; nobody else has one yet.
         private IEnumerable<(uint, Vector3, string, Color)> Plates(double now)

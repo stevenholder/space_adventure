@@ -6,9 +6,7 @@
 // The pick mirrors those rules BEFORE ranking by distance, so a shared rover
 // parked closer never shadows the player's own hauler a little further out,
 // and says why when nothing qualifies instead of sending a doomed request.
-// Ownership is the owner NAME the spawn row carries (`vehicle.rover\0Kade`, the
-// public rover bare), matched against our own name, as Interact's hold
-// prompt does; the server keys on the token and stays the authority.
+// Which are ours is told by the event `vehicles` (OwnVehicles), never by a name.
 // Engine-free so the headless self-test pins the cases.
 
 using System;
@@ -19,31 +17,31 @@ namespace SpaceAdventure.Game
 {
     public static class VehicleLink
     {
-        /// <summary>One vehicle in view: its entity id and type, its owner's name ("" = the public one), metres from the machine.</summary>
+        /// <summary>One vehicle in view: its entity id and type, whether it is ours, metres from the machine.</summary>
         public readonly struct Candidate
         {
             public readonly uint Id;
             public readonly ushort Type;
             /// <summary>Its id in the defs' vehicles, as the spawn row names it.</summary>
             public readonly string Def;
-            public readonly string Owner;
+            public readonly bool Mine;
             public readonly float Metres;
-            public Candidate(uint id, ushort type, string def, string owner, float metres)
-            { Id = id; Type = type; Def = def; Owner = owner ?? ""; Metres = metres; }
+            public Candidate(uint id, ushort type, string def, bool mine, float metres)
+            { Id = id; Type = type; Def = def; Mine = mine; Metres = metres; }
         }
 
-        /// <summary>Whether `c` is a vehicle the server would link for player `me` (reach aside).</summary>
-        public static bool IsMyHold(Defs defs, string me, Candidate c) =>
+        /// <summary>Whether `c` is a vehicle the server would link for us (reach aside).</summary>
+        public static bool IsMyHold(Defs defs, Candidate c) =>
             (c.Type == EntityType.Vehicle || c.Type == EntityType.Ship)
-            && !string.IsNullOrEmpty(me) && c.Owner == me
+            && c.Mine
             && (defs?.Vehicle(c.Def)?.Cargo ?? 0) > 0;
 
         /// <summary>
-        /// The nearest of `me`'s own cargo vehicles within `reach` metres of
+        /// The nearest of our own cargo vehicles within `reach` metres of
         /// the machine, 0 for none; `why` then says what is wrong in the
         /// player's words ("" when one was picked).
         /// </summary>
-        public static uint Pick(Defs defs, string me, IEnumerable<Candidate> cands, float reach, out string why)
+        public static uint Pick(Defs defs, IEnumerable<Candidate> cands, float reach, out string why)
         {
             uint best = 0;
             float bestD = float.MaxValue;
@@ -52,10 +50,10 @@ namespace SpaceAdventure.Game
             foreach (Candidate c in cands ?? Array.Empty<Candidate>())
             {
                 if (c.Type != EntityType.Vehicle && c.Type != EntityType.Ship) continue;
-                bool mine = !string.IsNullOrEmpty(me) && c.Owner == me;
+                bool mine = c.Mine;
                 bool near = c.Metres <= reach;
                 if (!mine) { if (near) foreignNear = true; continue; }
-                if (!IsMyHold(defs, me, c)) { if (near) mineNoHold = true; continue; }
+                if (!IsMyHold(defs, c)) { if (near) mineNoHold = true; continue; }
                 if (!near) { mineFar = Math.Min(mineFar, c.Metres); continue; }
                 if (c.Metres < bestD) { bestD = c.Metres; best = c.Id; }
             }

@@ -192,7 +192,7 @@ namespace SpaceAdventure.Game
             foreach (var kv in _character.Equipped) if (!string.IsNullOrEmpty(kv.Value)) worn.Add($"{kv.Key}={kv.Value}");
             return $"cr={_character.Credits} kg={_character.Gear.Kg:0.0}/{_character.Gear.Cap:0.0} load={_character.Gear.Load} hp={_hud.Health} downed={_selfDowned} dead={_hud.Dead} " +
                    $"notice='{_interact.Notice}' prompt='{_interact.Prompt}' bag=[{string.Join(", ", bag)}] worn=[{string.Join(", ", worn)}] " +
-                   $"steps='{_firstSteps?.Shown}' danger='{_danger?.Text}'";
+                   $"taken='{(_takenLines.Count > 0 && _takenSince >= 0 ? _takenLines.Peek() : "")}' steps='{_firstSteps?.Shown}' danger='{_danger?.Text}'";
         }
 
         private EntityView PtFind(string who)
@@ -210,6 +210,8 @@ namespace SpaceAdventure.Game
                 if (who == "vehicle") return v.Type == EntityType.Vehicle;
                 if (who.StartsWith("vehicle:")) return v.Type == EntityType.Vehicle && v.Id.ToString() == who[8..];
                 if (who == "farvehicle") return v.Type == EntityType.Vehicle && v.Id != (Nearest(x => x.Type == EntityType.Vehicle)?.Id ?? 0);
+                if (who.StartsWith("own:")) return _owned.Of(v.Id)?.Def.Contains(who[4..]) == true; // our own ship or rover
+                if (who.StartsWith("of:")) return v.IsVehicle && v.Owner == who[3..];               // somebody's, by name
                 if (who == "player") return v.Type == EntityType.Player;
                 return Match(v, who, KindOf(who)) && !v.Dead;
             }
@@ -264,6 +266,16 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: shot {System.IO.Path.GetFileName(path)} {img.SavePng(path)} t={Clock.Now - _ptStart:0.0}s {PtState()}");
                     break;
                 }
+                case "loaded": // until the loading screen is gone, then an optional window size
+                    for (double t = Clock.Now + 60; _startup != null && Clock.Now < t;) await Wait(0.2);
+                    if (a.Length > 2) { GetWindow().Size = new Vector2I(int.Parse(a[1]), int.Parse(a[2])); await Wait(1); }
+                    GD.Print($"pt: loaded: {_startup == null}, window {GetWindow().Size}");
+                    break;
+                case "scale": // the 3D picture's share of the window: little of it to walk fast on a slow machine, 1 for a shot
+                    GetViewport().Scaling3DScale = F(a[1]);
+                    await Wait(0.5);
+                    GD.Print($"pt: scale {a[1]}, {Engine.GetFramesPerSecond()} fps");
+                    break;
                 case "state": GD.Print($"pt: state {PtState()}"); break;
                 case "note": GD.Print($"pt: note {rest}"); break;
                 case "wait": await Wait(F(a[1])); break;
@@ -458,7 +470,8 @@ namespace SpaceAdventure.Game
                 case "holdf":
                 {
                     _rigHoldF = true;
-                    if (_interact.Target != 0) { _holdTarget = _interact.Target; _holdStart = Clock.Now; }
+                    if (_seat != 0) PressInSeat();
+                    else if (_interact.Target != 0) { _holdTarget = _interact.Target; _holdStart = Clock.Now; }
                     await Wait(F(a[1]));
                     _rigHoldF = false;
                     await Wait(0.5);
@@ -834,8 +847,9 @@ namespace SpaceAdventure.Game
                     break;
                 }
                 case "vehicles":
+                    foreach (var (name, where) in OwnRows(Frame.ToGodot(Viewer.Pos))) GD.Print($"pt: ours: {name}: {where}");
                     foreach (EntityView v in _views.All)
-                        if (v.Type == EntityType.Vehicle && v.Root != null) GD.Print($"pt: vehicle {v.Id} '{v.Label}' at {Eye.DistanceTo(v.Root.GlobalPosition):0.0} m");
+                        if (v.IsVehicle && v.Root != null) GD.Print($"pt: vehicle {v.Id} '{v.Label}' of '{v.Owner}' {v.PublicKind} at {Eye.DistanceTo(v.Root.GlobalPosition):0.0} m");
                     break;
                 case "maccept":
                 case "mturnin":
@@ -1017,10 +1031,6 @@ namespace SpaceAdventure.Game
                 && UI.BenchView.RepairCost(made, new ItemStack { uid = 1, quality = 17, dur = 45, dur_max = 90 }).Item == "mat.scrap"
                 && UI.BenchView.RepairCost(made, new ItemStack { uid = 1, quality = 60, dur = 50, dur_max = 100 }) == ("mat.plate.steel", 1)
                 && UI.BenchView.RepairLine("Scrap", 2, 0, true).Contains("you have 0") && UI.BenchView.RepairLine("Scrap", 2, 0, true).Contains("wreck"));
-            Check("vehicle prompt: public = shared hold, mine = my hold, someone else's = no hold",
-                Interaction.VehiclePrompt("F", "drive", "", "Nova").Contains("SHARED")
-                && Interaction.VehiclePrompt("F", "drive", "Nova", "Nova").Contains("your cargo hold")
-                && Interaction.VehiclePrompt("F", "drive", "Kade", "Nova") == "F  ·  drive (Kade's)");
             Check("danger banner: inside the camp's radius its warning, far away nothing",
                 DangerRules.Pick(new[] { ("CAMP!", 75.0, 30.0), ("OUT", 60.0, 200.0) }) == "CAMP!" && DangerRules.Pick(new[] { ("CAMP!", 75.0, 80.0) }) == "");
 

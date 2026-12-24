@@ -23,9 +23,18 @@ type SeatBank struct {
 	// ID is the vehicle's own, for as long as it exists (docs/VEHICLES.md);
 	// the entity's changes. Name is its owner's, for the spawn row, "" for
 	// nobody's.
-	ID   string
-	Name string
+	// Public is "" for one that can become somebody's, else which kind it is:
+	// PublicShared or PublicLoaner.
+	ID     string
+	Name   string
+	Public string
 }
+
+// What the spawn row of a vehicle says that is nobody's and stays so.
+const (
+	PublicShared = "shared" // with a hold for everybody
+	PublicLoaner = "loaner" // without one
+)
 
 // Crew is how many seats there are.
 func (b *SeatBank) Crew() int {

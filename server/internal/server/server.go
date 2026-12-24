@@ -443,6 +443,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	public := &vehicle{Vehicle: store.Vehicle{ID: store.NewVehicleID(), Def: publicRover, State: store.VehicleWorld, Health: rover.Health}, ent: rover, public: true}
 	if !empty {
 		public.bank().ID = public.ID
+		public.bank().Public = sim.PublicShared
 		world.Add(rover)
 		worldEnts = append(worldEnts, rover)
 	}

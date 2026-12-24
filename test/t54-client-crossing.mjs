@@ -54,7 +54,8 @@ if (part.includes('a')) {
   check('one connection', (r.out.match(/world ready/g) ?? []).length === 1)
   smooth(r, 'out')
   smooth(r, 'back')
-  check('space is empty, but for the station\'s loaner', r.num(/m, (\d+) views\r?\n/) === 3, `${r.num(/m, (\d+) views\r?\n/)} views`)
+  const sight = r.out.match(/travel: in sight: (.*?)\r?\n/)?.[1]
+  check('space is empty but for the station\'s loaner', sight === 'self, ship.v1 loaner, ship.v1 ours', sight)
   check('Haven has its people again', r.num(/(\d+) views, terrain/) > 10, `${r.num(/(\d+) views, terrain/)} views`)
 }
 

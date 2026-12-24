@@ -268,8 +268,7 @@ namespace SpaceAdventure.Game
                 Prompt = downed ?? v.Type switch
                 {
                     EntityType.Loot => $"{InteractKey}  ·  pick up",
-                    EntityType.Vehicle => VehiclePrompt(InteractKey, "drive", v.Owner, _views.LabelOf(_selfId)),
-                    EntityType.Ship => VehiclePrompt(InteractKey, "fly", v.Owner, _views.LabelOf(_selfId)),
+                    EntityType.Vehicle or EntityType.Ship when Sight != null => VehicleRules.Prompt(InteractKey, Sight(v)),
                     EntityType.Player => $"{InteractKey}  ·  invite {v.Label} to party",
                     EntityType.Node => NodePrompt(v),
                     EntityType.Npc when _character.Defs.Planet?.Id == "haven" && v.Label is "npc.quartermaster" or "npc.dispatcher" =>
@@ -281,15 +280,8 @@ namespace SpaceAdventure.Game
             }
         }
 
-        /// <summary>
-        /// Loop polish 2: a vehicle's hold, by THIS vehicle's owner (its spawn
-        /// row names it): the public rover's shared hold is anyone's and not
-        /// safe storage; my own is mine; someone else's offers no hold.
-        /// </summary>
-        public static string VehiclePrompt(string key, string verb, string owner, string me) =>
-            owner == "" ? $"{key}  ·  {verb}  ·  hold for the SHARED hold (anyone can take from it)"
-            : owner == me ? $"{key}  ·  {verb}  ·  hold for your cargo hold"
-            : $"{key}  ·  {verb} ({owner}'s)";
+        /// <summary>Whose a vehicle is and who sits in it (Boot.Vehicles sets this).</summary>
+        public Func<EntityView, VehicleSight> Sight;
 
         /// <summary>Phase 31: a downed body's prompt (non-null = it is downed; Boot.Phase31 sets this).</summary>
         public Func<EntityView, string> DownedPrompt;
