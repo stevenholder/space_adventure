@@ -167,6 +167,10 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	if o.Place == "" {
 		o.Place = s.reg.Planet.ID
 	}
+	if p := s.reg.PlaceByID(o.Place); p != nil && p.Closed != "" {
+		db.Close()
+		return fmt.Errorf("mesh: %s is not open, no host has it", o.Place)
+	}
 	if o.Capacity == 0 {
 		o.Capacity = meshCapacity
 	}

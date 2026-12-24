@@ -21,7 +21,8 @@ internal partial class HavenAtlas : Control
     private Vector3 here, heading;
     private float radius, scale;
     private Vector2 origin, cursor;
-    private bool region = true;
+    private int level = 1; // 0 the port, 1 the region, 2 the system (SystemChart.cs)
+    private bool region => level == 1;
     private IEnumerable<MapMarker> entities;
     private static readonly Color Ink = new("08151f"), Paper = new("f8f4e7"), Dust = new("b0c7cd"),
         Gold = new("ffc16b"), Cyan = new("60e7ee"), Rule = new("294351");
@@ -34,7 +35,8 @@ internal partial class HavenAtlas : Control
         Pin = null;
         stops.Clear();
         hits.Clear();
-        region = true;
+        level = 1;
+        ChosenBody = null;
         field = null;
     }
 
@@ -62,11 +64,12 @@ internal partial class HavenAtlas : Control
 
     internal void SelectStop(string name)
     {
-        if (name == "Port view") { region=false; return; }
-        if (name == "Region view") { region=true; return; }
+        if (name == Port_) { level=0; return; }
+        if (name == Region_) { level=1; return; }
+        if (name == System_) { level=HasSystem?2:1; return; }
         var stop = stops.Find(s=>s.Name==name);
         if (stop.Name == null) throw new ArgumentException(name);
-        region = stop.Regional;
+        level = stop.Regional ? 1 : 0;
         Pin = Pin == stop ? null : stop;
     }
 
@@ -74,7 +77,7 @@ internal partial class HavenAtlas : Control
     {
         if (e is not InputEventMouseButton { Pressed:true } mouse || scale<=0) return;
         if (mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-            region = mouse.ButtonIndex == MouseButton.WheelDown;
+            level = Mathf.Clamp(level + (mouse.ButtonIndex == MouseButton.WheelDown ? 1 : -1), 0, HasSystem ? 2 : 1);
         else if (mouse.ButtonIndex == MouseButton.Left)
         {
             Vector2 point = (mouse.Position-origin)/scale;
@@ -119,15 +122,16 @@ internal partial class HavenAtlas : Control
         DrawRect(new Rect2(0,0,1300,790),Ink);
         DrawRect(new Rect2(0,0,1300,790),Rule,false,2);
         DrawRect(new Rect2(38,29,5,58),Gold);
-        Type(59,44,"S U N W A R D    /    S U R F A C E   A T L A S",14,Gold);
-        Type(57,87,region?"HAVEN    /    SETTLEMENT REGION":"HAVEN PORT    /    LOCAL SERVICES",40,Paper,true);
-        for(int i=0;i<2;i++)
+        Type(59,44,$"S U N W A R D    /    {(level==2?"S Y S T E M   C H A R T":"S U R F A C E   A T L A S")}",14,Gold);
+        Type(57,87,level==2?"SUNWARD    /    THE SYSTEM":region?"HAVEN    /    SETTLEMENT REGION":"HAVEN PORT    /    LOCAL SERVICES",40,Paper,true);
+        string[] sheet=HasSystem?["SYSTEM","REGION","PORT"]:["REGION","PORT"];
+        for(int i=0;i<sheet.Length;i++)
         {
-            bool wide=i==0;
-            var box=new Rect2(571+i*165,43,158,42);
-            DrawRect(box,region==wide ? Gold : box.HasPoint(cursor)?Rule:new Color("172d3a"));
-            Type(box.Position.X+18,71,wide?"01    REGION":"02    PORT",22,region==wide?Ink:Paper,true);
-            hits.Add((box,()=>region=wide));
+            int to=sheet.Length-1-i;
+            var box=new Rect2(904-sheet.Length*110+i*110,43,104,42);
+            DrawRect(box,level==to ? Gold : box.HasPoint(cursor)?Rule:new Color("172d3a"));
+            Type(box.Position.X+16,71,sheet[i],21,level==to?Ink:Paper,true);
+            hits.Add((box,()=>level=to));
         }
         Type(934,44,"NAVIGATION",16,Cyan,true);
         Type(932,84,"DESTINATIONS",36,Paper,true);
@@ -135,6 +139,12 @@ internal partial class HavenAtlas : Control
         DrawRect(close,close.HasPoint(cursor)?Rule:Ink);
         Type(1202,65,$"[{Binds.Name(Binds.Of("map"))}]  ×",19,Dust);
         hits.Add((close,Exit));
+        if (level==2)
+        {
+            DrawSystem();
+            MouseDefaultCursorShape=hits.Exists(h=>h.area.HasPoint(cursor))?CursorShape.PointingHand:CursorShape.Arrow;
+            return;
+        }
         DrawTextureRect(sheets[region?0:1] ??= Relief(),Chart,false);
         int interval=region?500:20;
         for(int i=-5;i<=5;i++)

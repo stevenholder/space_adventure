@@ -65,10 +65,12 @@ namespace SpaceAdventure.Game
 
         private readonly HavenAtlas _atlas = new() { Visible = false, ZIndex = 80 };
         internal HavenStop? Pin => _atlas.Pin;
+        internal string ChosenBody => _atlas.ChosenBody;
         internal void ResetGuide() { _atlas.Reset(); Close(); }
         internal void PressStop(string name) => _atlas.SelectStop(name);
-        internal void Guide(IEnumerable<HavenStop> stops, Vector3 player, float radius)
+        internal void Guide(IEnumerable<HavenStop> stops, Vector3 player, float radius, List<PlaceDef> system)
         {
+            if (!_atlas.Visible) _atlas.Opened(system, player.Length() > radius + 1350);
             _panel.Visible = false;
             _atlas.Visible = true;
             _atlas.UpdateStops(stops, player, radius);

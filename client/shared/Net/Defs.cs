@@ -197,6 +197,9 @@ namespace SpaceAdventure.Net
         /// <summary>Metres from the centre at which a ship leaves for space, and enters from it.</summary>
         [JsonProperty("leave")] public double Leave { get; set; }
         [JsonProperty("enter")] public double Enter { get; set; }
+        /// <summary>Why no ship enters it: Yet or Hot; null for a place that is open.</summary>
+        [JsonProperty("closed")] public string Closed { get; set; }
+        public const string Yet = "closed", Hot = "hot";
         public bool Space => Radius == 0;
         [JsonProperty("station")] public StationDef Station { get; set; }
     }

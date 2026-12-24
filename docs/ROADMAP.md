@@ -2626,6 +2626,11 @@ Its first station stands since 2026-12-23: a plain dock over Haven ("The station
 defaults chosen, open to review). A crew crosses only with the ship's owner aboard, since
 2026-12-24 ("A crew"; default chosen, open to review). A party lasts two minutes without
 one of its players (user, 2026-12-23).
+The sun and the four other planets are placeholders since 2026-12-24 (#341): on the map,
+in the sky, and closed to ships. Homes 150 km from Haven, the contested planet 250 km, the
+sun 300 km (user, 2026-12-24). Next: a cruise drive, so that a trip takes 2 to 5 minutes
+(#342). Radii (1,500 m, contested 2,500 m, sun 7,500 m), violet, the marks on the map and
+where a ship is stopped are defaults chosen, open to review.
 
 ## Starting worlds (user, 2026-12-19)
 

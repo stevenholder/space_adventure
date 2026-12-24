@@ -717,6 +717,39 @@ func TestTravelNotAllowed(t *testing.T) {
 	f.await("refused:unavailable", 1)
 }
 
+// A closed place, a planet to come or the sun, stops a ship at its border and
+// says why. It never asks for a host, and the ship flies away as it came.
+func TestTravelClosed(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	f := fly(t, r.url, "?mesh=1")
+	r.launch(r.haven, up.Scale(2830), up, 40)
+	f.await(protocol.PhaseArrive, 1)
+	for _, id := range []string{"tidemark", "sun"} {
+		p := r.space.reg.PlaceByID(id)
+		if _, asked := r.space.mesh.feeds[p]; asked {
+			t.Errorf("%s is told about our ships", id)
+		}
+		at := shift(p, r.space.mesh.here)
+		out := at.Scale(1 / at.Len())
+		r.launch(r.space, at.Add(out.Scale(p.Enter+30)), out.Scale(-1), 40)
+		f.await("refused:"+p.Closed, 1)
+		time.Sleep(4 * time.Second)
+		r.space.mu.Lock()
+		d := sim.Vec(r.space.world.Ents[r.space.clients[f.id].seatVehicle].Pos).Sub(at).Len()
+		r.space.mu.Unlock()
+		if want := p.Enter - travelWall; d < want-1 || d > want+5 {
+			t.Errorf("%s: the ship is %.0f m from its centre, want it held at %.0f", id, d, want)
+		}
+	}
+	var asked int
+	r.scan(&asked, `SELECT count(*) FROM mesh_transfer`)
+	if asked != 1 { // the way out of Haven
+		t.Errorf("%d transfers", asked)
+	}
+	r.launch(r.space, up.Scale(4000), up, 40)
+	eventually(t, "it flies on", func() bool { return sim.Vec(r.space.pilot().shipPos).Len() > 4050 })
+}
+
 func (r *travelRig) intercept(s *sector, f func(next http.Handler, w http.ResponseWriter, r *http.Request) bool) {
 	s.before.Store(&f)
 }

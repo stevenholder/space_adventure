@@ -440,10 +440,10 @@ func (s *Server) boardInSpace(c *client) {
 	c.entity.State.Grounded = false
 }
 
-// openSpace is a point well clear of the first planet's border.
+// openSpace is a point well clear of the first open planet's border.
 func (s *Server) openSpace() sim.Vec {
 	for i := range s.reg.System {
-		if p := &s.reg.System[i]; !p.Space() {
+		if p := &s.reg.System[i]; !p.Space() && p.Closed == "" {
 			return shift(p, s.mesh.here).Add(sim.Vec{0, p.Leave + 200, 0})
 		}
 	}

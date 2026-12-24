@@ -238,7 +238,9 @@ func (s *Server) unchanged(t *trip, v *sim.ShipState) bool {
 // ask starts a trip, or tries a refused one again. Under s.mu.
 func (s *Server) ask(t *trip, v *sim.ShipState) {
 	crew, reason := s.aboard(v)
-	if s.mesh.secret == nil || s.mesh.noTravel || s.closing {
+	if t.to.Closed != "" {
+		reason = t.to.Closed // whoever is aboard
+	} else if s.mesh.secret == nil || s.mesh.noTravel || s.closing {
 		reason = refusedUnavailable
 	}
 	if !slices.Equal(crew, t.crew) {
