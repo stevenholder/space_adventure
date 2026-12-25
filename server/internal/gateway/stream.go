@@ -148,6 +148,12 @@ func (p *stream) fromClient() {
 
 // gate says where a client's frame goes now; nil if it waits or is dropped.
 func (p *stream) gate(data []byte) *side {
+	if protocol.TypeOf(data) == protocol.MsgTransferReady {
+		// It can be back before arrive has let go of the frame it answers, and
+		// would be lost: no command would get through until the next crossing.
+		p.cw.Lock()
+		p.cw.Unlock() //nolint:staticcheck // only waits for arrive
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch protocol.TypeOf(data) {
