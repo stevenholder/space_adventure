@@ -1861,8 +1861,9 @@ page and the game's F1 link panel are removed — one identity, one door.
 #### The door
 
 `POST /api/game-login` `{email, password}` → `{session, name}`: verify
-the password (the site login's argon2id path and dummy-hash timing, the
-same per-IP bucket), then mint a session in `web_session` — the site's
+the password (the site login's argon2id path and dummy-hash timing, and the
+same bucket per address: five tries, then one per 5 s; an IPv6 address
+counts as its /64), then mint a session in `web_session` — the site's
 30-day session, returned in the body instead of a cookie. Every account
 route (`withAccount`) accepts it as `Authorization: Bearer <session>`
 beside the cookie. `POST /api/register` is unchanged; the launcher's

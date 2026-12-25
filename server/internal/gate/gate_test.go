@@ -104,3 +104,22 @@ func TestClientIPUnspoofable(t *testing.T) {
 		t.Fatalf("cf ip = %q", ip)
 	}
 }
+
+// A home has a /64 of IPv6 addresses to pick from: they are one caller, and the
+// site, which gets the answer from the gateway, reads it the same way.
+func TestClientIPv6(t *testing.T) {
+	for in, want := range map[string]string{
+		"2001:db8:1:2:aaaa::1": "2001:db8:1:2::",
+		"2001:db8:1:2:bbbb::9": "2001:db8:1:2::",
+		"2001:db8:1:2::":       "2001:db8:1:2::",
+		"2001:db8:1:3::1":      "2001:db8:1:3::",
+		"::ffff:203.0.113.9":   "203.0.113.9",
+		"203.0.113.9":          "203.0.113.9",
+	} {
+		r, _ := http.NewRequest("GET", "/ws", nil)
+		r.Header.Set("CF-Connecting-IP", in)
+		if got := ClientIP(r); got != want {
+			t.Errorf("%s = %q, want %q", in, got, want)
+		}
+	}
+}

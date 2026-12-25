@@ -22,10 +22,13 @@ package gate
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"space-adventure/server/internal/rate"
 )
 
 const (
@@ -44,16 +47,11 @@ const (
 type Gate struct {
 	mu    sync.Mutex
 	conns map[string]int
-	rate  map[string]*bucket
-}
-
-type bucket struct {
-	tokens float64
-	last   time.Time
+	joins *rate.Keyed
 }
 
 func New() *Gate {
-	return &Gate{conns: make(map[string]int), rate: make(map[string]*bucket)}
+	return &Gate{conns: make(map[string]int), joins: rate.NewKeyed(joinPerSec, joinBurst)}
 }
 
 // Admit reports whether a new connection from ip may proceed, counting it
@@ -65,20 +63,9 @@ func (g *Gate) Admit(ip string, now time.Time) bool {
 	if g.conns[ip] >= maxConnsPerIP {
 		return false
 	}
-	b := g.rate[ip]
-	if b == nil {
-		b = &bucket{tokens: joinBurst, last: now}
-		g.rate[ip] = b
-	}
-	b.tokens += now.Sub(b.last).Seconds() * joinPerSec
-	if b.tokens > joinBurst {
-		b.tokens = joinBurst
-	}
-	b.last = now
-	if b.tokens < 1 {
+	if !g.joins.Allow(ip, now) {
 		return false
 	}
-	b.tokens--
 	g.conns[ip]++
 	return true
 }
@@ -90,9 +77,6 @@ func (g *Gate) Release(ip string) {
 		g.conns[ip]--
 	} else {
 		delete(g.conns, ip)
-		// The rate bucket stays until it refills to full and is swept
-		// lazily on the next admit from a different state — a map of
-		// buckets for a LAN's worth of IPs is not a leak worth code.
 	}
 }
 
@@ -107,19 +91,35 @@ func (g *Gate) Release(ip string) {
 //     trusting it (as this function first did) let anyone rotate fake
 //     addresses to dodge the rate limit.
 //   - else RemoteAddr (direct connections, kind, tests).
+//
+// An IPv6 caller is its /64, the network one home or one rented server is
+// given: it may use any of the addresses in it.
 func ClientIP(r *http.Request) string {
 	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
-		return cf
+		return caller(cf)
 	}
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[len(parts)-1])
+		return caller(strings.TrimSpace(parts[len(parts)-1]))
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return host
+	return caller(host)
+}
+
+// caller is ip, or the first address of its /64. The gateway hands it on to the
+// site as an address, so it is one still.
+func caller(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	if a = a.Unmap(); a.Is4() {
+		return a.String()
+	}
+	return netip.PrefixFrom(a.WithZone(""), 64).Masked().Addr().String()
 }
 
 // CheckOrigin is the upgrader's CheckOrigin: no Origin header (native
