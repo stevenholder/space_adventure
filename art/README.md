@@ -610,6 +610,12 @@ eye is 40 cm away.
   `python3 tools/sites/layout.py A0` checks a layout: nothing overlaps, no door, bay, road or route is
   shut off, and a truck (8 x 2.8 m, turning in 10 m) gets from every bay to a gate.
   `tools/bpy/frontier_view.py -- site A0 <heights> ...` draws it from any eye.
+- `tools/sites/C0.mjs` writes the Compact's capital (`server/data/frontier/sites/C0.json`; not to be edited
+  by hand) on `tools/sites/town.mjs`: `pad`, `road`, `add`, `tryAdd` (puts a piece only where it fits), and
+  `save()`, which refuses the same faults as `layout.py` and people who walk through walls.
+  A site changes the ground it stands on: write the file, take the ground with
+  `node tools/sites/heights.mjs C0 <out>` (any site), then `node tools/sites/C0.mjs --ground=<out>.h`.
+  `tools/bpy/frontier_site.py` draws it on that ground (usage in the file).
 - `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 72 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
