@@ -15,7 +15,14 @@ T=$(mktemp -d)
 BOX=""
 trap '[ -z "$BOX" ] || docker rm -f "$BOX" >/dev/null; rm -rf "$T"' EXIT
 if [ -z "${S3_SERVER:-}" ]; then
-  BOX=$(docker run -d --rm -p 127.0.0.1::9090 -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=sunward-releases adobe/s3mock:latest)
+  IMAGE=adobe/s3mock:5.2.3
+  # Docker Hub answers 502 now and then; this check is required, so try again.
+  for wait in 5 15 30 0; do
+    docker pull -q "$IMAGE" && break
+    [ "$wait" != 0 ] || { echo "test_downloads: cannot pull $IMAGE" >&2; exit 1; }
+    sleep "$wait"
+  done
+  BOX=$(docker run -d --rm -p 127.0.0.1::9090 -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=sunward-releases "$IMAGE")
   S3_SERVER=http://$(docker port "$BOX" 9090 | head -1)
 fi
 R2_ENDPOINT=$S3_SERVER
