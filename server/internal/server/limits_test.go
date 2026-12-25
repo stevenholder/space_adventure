@@ -112,7 +112,7 @@ func TestReserve(t *testing.T) {
 		whole bool
 		want  bool
 	}{
-		{r.haven, 56, false, true}, {r.haven, 57, false, false}, {r.haven, 64, true, true}, {r.haven, 65, true, false},
+		{r.haven, 84, false, true}, {r.haven, 85, false, false}, {r.haven, 96, true, true}, {r.haven, 97, true, false},
 		{r.space, 96, false, true}, {r.space, 97, false, false}, {r.space, 128, true, true}, {r.space, 129, true, false},
 	} {
 		c.x.mu.Lock()
