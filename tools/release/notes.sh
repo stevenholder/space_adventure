@@ -15,11 +15,14 @@ set -euo pipefail
 TAG=$1 SHA=$2 PREV=$3 BUILD=$4
 R=$GITHUB_REPOSITORY
 
+WARN='The build is not code-signed yet, so SmartScreen shows "Windows protected your PC" the first time: click **More info → Run anyway**.'
+[ -z "${SIGNING_ACCOUNT:-}" ] || WARN='SmartScreen may still show "Windows protected your PC" until enough people have installed it: click **More info → Run anyway**.'
+
 cat <<EOF
 Live now at **wss://api.sunwarddivide.com/ws** — server build \`$BUILD\`, commit \`${SHA:0:7}\`.
 
 ### Install once, then it updates itself
-- **Windows**: run \`SpaceAdventure-win-Setup.exe\`. It installs and starts the game, and later launches update it automatically before connecting. The build is not code-signed yet, so SmartScreen shows "Windows protected your PC" the first time: click **More info → Run anyway**.
+- **Windows**: run \`SpaceAdventure-win-Setup.exe\`. It installs and starts the game, and later launches update it automatically before connecting. $WARN
 - **Linux**: download \`SpaceAdventure.AppImage\`, then run \`chmod +x SpaceAdventure.AppImage && ./SpaceAdventure.AppImage\`. It updates itself in place.
 
 Coming from a zip release? Those builds can't update themselves, so install once from above. The game connects to the live server by itself.

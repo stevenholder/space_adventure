@@ -249,7 +249,14 @@ jobs:
     permissions:
       contents: read
       actions: read    # downloads the candidate run's client exports
+      id-token: write  # who we are to Azure, which signs the Windows build
     env:
+      # Azure Artifact Signing (#539), none of it secret; unset = not signed.
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       SHA: ${{ needs.prepare.outputs.sha }}
