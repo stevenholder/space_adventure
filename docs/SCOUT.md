@@ -29,7 +29,7 @@ Vehicle frame as in [SHUTTLE](SHUTTLE.md): origin on the ground under the middle
 | Overall | z -4.5 to 4.5, wings x -3.8 to 3.8, y 0 to 3.0 at the fins |
 | Body | x -0.85 to 0.85, belly y 0.75 |
 | Engines | two drums over the wing roots, axis x ±1.35, y 1.85, z -4.5 to -2.2 |
-| Eye of the pilot | (0, 2.15, 0.85); seat pan y 1.37, cockpit floor y 0.95 |
+| Eye of the pilot | (0, 2.15, 0.85); seat pan y 1.37, cockpit floor and the feet of who sits there y 0.90 |
 | Canopy | z 0.0 to 2.4, top y 2.5, hinged at its rear edge, opens 65 degrees |
 | Ladder | on the left side (+X), foot at (1.75, 0, 0.9) |
 | Gear | one leg under the nose, two under the wing roots |
@@ -47,9 +47,15 @@ The cockpit is modelled inside. The size leaves a metre between two ships on the
 | `hud.0` | the head-up pane, one quad of 0.40 x 0.24 m, UV 0 to 1 | 0.80 ahead, on the eye's line |
 | `engine.0`, `engine.1` | empties at the exhausts, left and right, +Z of the vehicle ahead | |
 | `lift.0` to `lift.2` | empties at the lift vents in the belly, pointing down: ahead, left, right | |
+| `canopy`, `ladder`, `ladder.low`, `strut`, `strut.rod` | what the clip `canopy` moves | hinge at (0, 2.46, 0); open, the glass reaches y 4.4 |
+| `gear.n`, `gear.l`, `gear.r`, `foot.n`, `foot.l`, `foot.r` | what the clip `gear` moves | shoes on the ground round (0, 2.95), (1.62, -1.45) and (-1.62, -1.45) in x, z |
 
-Clips, which move different nodes: `canopy`, from shut with the ladder folded to open with the ladder on the ground;
-`gear`, from down to up. **At rest the model stands on its gear with the canopy shut.** The client draws on the
+As built: the stick turns about (0, 1.25, 1.27). The lift vents are at (0, 0.73, 1.35) and (±1.2, 0.88, -3.08). An
+`engine` empty is not turned: in the file the exhaust leaves along its +Z, as on the shuttles. A `lift` empty is turned so that its
+own +Z points down, so one flame fits both. The folded ladder hangs outside the body, to x 1.0.
+
+Clips, which move different nodes: `canopy` (2.4 s), from shut with the ladder folded to open with the ladder on the ground;
+`gear` (2 s), from down to up. **At rest the model stands on its gear with the canopy shut.** The client draws on the
 screen and the pane; in the file they are dark and clear glass.
 
 At most 40 000 triangles each, textures as for the shuttles.

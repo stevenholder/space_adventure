@@ -755,6 +755,21 @@ nacelles tilted, the craft 60 m off, and the cockpit with its crew. Without `-sh
 hull are baked apart, so neither carries the other's shade; the script stops if anything but the
 shaft stands where a nacelle turns.
 
+## The scout
+
+`tools/bpy/scout.py` builds the ship for one in the same four makes (contract: `docs/SCOUT.md`) and is run
+the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It writes `ships/scout.glb` or
+`ships/scout_<maker>.glb` and the manifest row. It stops if anything leaves the box of the contract.
+
+What both craft are made of is in `tools/bpy/craft.py`: paints by role, lamps, the drawing tools, emblems,
+the bake and the export. A bake is drawn at twice the size of the atlas and halved, so slanted edges come
+out smooth.
+
+The client draws no back faces, and a Cycles picture does: a panel that is wound the wrong way shows only in
+the client. Look at every make there before it is done.
+
+The icons are made with `tools/bpy/icon.py -- MODEL.glb icons/<vehicle id>.png 42 24`.
+
 ## Sounds
 
 `art/sfx/` holds the recorded sounds and `sfx.json`, their catalog. The

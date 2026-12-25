@@ -40,7 +40,7 @@ finish_blue, finish_red, finish_jade = [finish(n, c, .4, light=1.2) for n, c in
 # Port coordinates of the origin of the ground pieces.
 ORIGIN = 0, 47
 PAD = 17, 44
-BERTHS = 25, 35, 45, 55, 65
+BERTHS = 35, 45, 55, 65      # the server's ship pads, docs/SCOUT.md
 
 
 def save(key, title, *preview):
@@ -154,16 +154,15 @@ for (i, j), c in cells.items():
         face.material_index = list(kit.materials).index(ink)
 save('deck', 'Paving of the landing field on the port grid')
 
-# Row of player ships: five berths, a walkway left free on both sides.
+# Row of player ships: four berths, a walkway left free on both sides.
 for k, z in enumerate(BERTHS):
-    low, high = max(z-4.1, 23.5), z+4.1
+    low, high = z-4.1, z+4.1
     for s in (-1, 1):
         x = 3.8*s
         line((x, high), (x, high-1.9), .16, .036, brass)
         line((x+.08*s, high), (x-1.3*s, high), .16, .036, brass)
         line((x, low), (x, low+1.9), .16, .036, brass)
-        if k:
-            line((x+.08*s, low), (x-1.3*s, low), .16, .036, brass)
+        line((x+.08*s, low), (x-1.3*s, low), .16, .036, brass)
         # Where the gear stands, and the number for whoever walks along the row.
         rect(2.05*s, z, .5, 1.5, .036, ink)
         line((2.05*s-.25, z+.8), (2.05*s+.25, z+.8), .1, .04, amber)
@@ -179,7 +178,7 @@ for s in (-1, 1):
         lamp(8.1*s, 33+3*j, warm, .09, .28)
 for j in range(8):
     rect(-7+2*j, 74.6, .8, 1.9, .036, paint)
-save('row', 'Five marked berths for player ships, with edge lights')
+save('row', 'Four marked berths for player ships, with edge lights')
 
 # Footpaths from the gate, one to the shuttle and one to the yard, and the cart lane.
 for s, way in ((1, [(8, 23.2), (9.6, 25.2), (13.6, 26), (16.4, 28.7)]), (-1, [(8, 23.2), (8, 25.6), (8.4, 28)])):
