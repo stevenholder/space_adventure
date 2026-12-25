@@ -18,6 +18,10 @@ for(let n of nodes)assert(html.includes('>'+n.name+'<')||html.includes('  '+n.na
 const {sites,budget,radius_m,tests}=require('./world.json')
 assert.equal(radius_m,5000)
 assert.equal(sites.length,388)
+for(const e of edges.filter(e=>e.type==='road'||e.type==='track')){
+ const via=e.a+'-'+e.b
+ assert(sites.some(p=>p.via===via),'No local site on '+via)
+}
 assert.equal(new Set([...sites,...nodes].map(n=>n.id)).size,433)
 for(const [type,n] of Object.entries(budget))assert.equal(sites.filter(p=>p.type===type).length,n)
 for(const p of sites){

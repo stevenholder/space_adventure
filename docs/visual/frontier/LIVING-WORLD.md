@@ -78,4 +78,11 @@ Promote once when any player approaches, restore the same cargo and crew at the 
 
 ## First playable test
 
+Start the walk at Sailbank (C2), pass service-14 on the C2–C10 track,
+then ride with the convoy from Buoy (C10) toward Stillwater (X1).
+Look for mine-10, wreck-34 and habitat-12 on that approach. Run a
+second trip through Beacon (C6) and compare the view from checkpoint-08.
+The 69 truck links each have at least one local destination. Check actual
+visibility from the road once slopes and vegetation are in place.
+
 Build the Stillwater loop described in [the handoff](START-HERE.md). Include the mill, a service stop, a habitat, a wreck, a supply yard and a patrol. Run the same delivery once escorted, once intercepted and once offscreen. Return to the market and verify stock, traffic, flags, repairs and NPC behavior tell the same story as the server. A noncombat player should be able to explain what their delivery changed.

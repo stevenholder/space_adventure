@@ -1350,9 +1350,9 @@
       "id": "service-15",
       "type": "service",
       "layer": "civil",
-      "lat": -14.8958,
-      "lon": 16.7815,
-      "via": "C3-C7",
+      "lat": -24.5304,
+      "lon": 46.15,
+      "via": "C3-X2",
       "access": "spur"
     },
     {

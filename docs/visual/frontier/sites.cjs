@@ -39,6 +39,12 @@ function survey(edges,pos,land){
      add(t,x,y,e.a+'-'+e.b,['wild','defence'].includes(group(t))&&t!=='checkpoint'?'path':'spur')
    }
  }
+ // Move a duplicate C3-C7 service stop to the otherwise empty scree approach.
+ const stop=sites.find(p=>p.id==='service-15')
+ const [x,y]=pos.C3,dx=pos.X2[0]-x,dy=pos.X2[1]-y
+ const u=x+.5*dx+.035*dy,v=y+.5*dy-.035*dx
+ if(!land[Math.round(v)*2000+Math.round(u)]||points.some(([a,b])=>Math.hypot(u-a,v-b)<22))throw Error('Check scree stop clearance')
+ Object.assign(stop,{via:'C3-X2',lat:+(90-Math.hypot(u-1000,v-1000)/7).toFixed(4),lon:+(Math.atan2(u-1000,1000-v)/D).toFixed(4)})
  return sites
 }
 module.exports={survey,palette,budget}
