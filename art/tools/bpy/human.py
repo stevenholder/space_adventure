@@ -1580,7 +1580,7 @@ def wrap_thumb(rig, side):
     lay_thumb(rig, side, head_of(rig, f"index_03_{side}") - head_of(rig, f"thumb_02_{side}"))
 
 
-# The rifle's contact points, in its own frame (tools/gen_weapon.py): `fore`
+# The rifle's contact points, in its own frame (tools/gun_holds.py): `fore`
 # sits this far from `grip`, along the barrel and up.
 FORE_ALONG = 0.295
 FORE_UP = 0.055
@@ -1670,7 +1670,7 @@ FP_ADS = dict(G=(0.00, 0.30, 1.54), forward=(0.0, 1.0, 0.0))       # sights on t
 FP_LOWER = dict(G=(0.12, 0.34, 1.44), forward=(-0.35, 1.0, -0.30))   # low ready: down and across, the stock still in the shoulder
 
 
-# The pistol: its `fore` (tools/gen_weapon.py) is where the support palm cups
+# The pistol: its `fore` (tools/gun_holds.py) is where the support palm cups
 # the firing fist, just under and in front of the grip.
 PISTOL_FORE = (-0.02, -0.045)          # (along the barrel, up) from grip
 
@@ -1717,7 +1717,7 @@ P_FP_LOWER = dict(G=(0.04, 0.32, 1.32), forward=(-0.05, 1.0, -0.45))
 # hand bone where its `hold.<kind>.<side>` empty lands on the gun's socket
 # (`grip` for the right, `fore` for the left; client HandIk), the fingers as
 # fp_idle has them. Both come from here, solved ONCE per body and kind against
-# the real weapon (tools/gen_weapon.py boxes) in the gun's own frame -- x
+# the real weapon (tools/gun_holds.py boxes) in the gun's own frame -- x
 # right, y down the bore, z up. The hand is PLACED as people hold the thing
 # (fist_on_haft: the grip across the palm along the knuckle row, the wrist
 # straight, only the seat depth chosen), then each finger closes segment by
@@ -1742,8 +1742,8 @@ class Gun:
 
     def __init__(self, kind, asset=None):
         sys.path.append(os.path.join(ART, "tools"))
-        import gen_weapon   # noqa: E402 -- the boxes the game draws
-        _, _, build_, nodes = next(w for w in gen_weapon.WEAPONS if w[0] == (asset or GUN_ASSET[kind]))
+        import gun_holds   # noqa: E402 -- the guns as boxes
+        _, _, build_, nodes = next(w for w in gun_holds.WEAPONS if w[0] == (asset or GUN_ASSET[kind]))
         tris = build_()
         self.boxes = []
         for i in range(0, len(tris), 12):     # glb.box: 12 tris a box, corners 0 1 3 4 at these slots
@@ -2077,7 +2077,7 @@ RIFLE_ROLL = 12   # degrees the firing palm turns round a rifle's back strap: th
 RIFLE_ROOT = 0.006   # metres the thumb's root (its metacarpal's flesh) may sit in the receiver/stock before the hand goes down the grip
 PISTOL_ROLL = 14   # degrees the firing palm turns round the back strap: see solve_hold
 PISTOL_ROLL_BODY = {"char.player.f": 9}   # less where fp_lower_pistol's wrist passes 90 (WRIST_MAX) at 14
-PISTOL_FRAME = (0.09, 0.062)   # gen_weapon build_pistol: the frame's flat under the slide, glTF y (top, bottom)
+PISTOL_FRAME = (0.09, 0.062)   # gun_holds build_pistol: the frame's flat under the slide, glTF y (top, bottom)
 THUMB_UNDER = 0.005   # metres a firing thumb's capsule keeps under the slide line (its skin rides past the capsule: the Vanguard F's was 2.6 mm over at 0.003, 1.8 mm at the framing pass)
 THUMB_DROOP = Vector((0, math.cos(math.radians(4)), -math.sin(math.radians(4))))   # forward, 4 degrees down
 
@@ -2917,8 +2917,8 @@ def solve_melee(rig, parts, kind):
 
 def gun_nodes_gl(kind):
     sys.path.append(os.path.join(ART, "tools"))
-    import gen_weapon   # noqa: E402
-    return next(w for w in gen_weapon.WEAPONS if w[0] == GUN_ASSET[kind])[3]
+    import gun_holds   # noqa: E402
+    return next(w for w in gun_holds.WEAPONS if w[0] == GUN_ASSET[kind])[3]
 
 
 def hold_empties(rig, holds):

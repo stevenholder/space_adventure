@@ -515,12 +515,12 @@ the best. The shoulders sit 0.25 m under the eye, beyond what an arm can
 reach, so the client frames the result (ViewModel): the rifle by its rear
 sight, empty hands by the right hand.
 
-The pulse rifle is ours (`tools/gen_weapon.py`, pure glb.py boxes, 156 tris):
-−Z forward, `grip` on top of the pistol grip just under the bore, `muzzle` at
-the barrel tip, a notched rear sight so aiming sees through it.
-The same file builds the rest of the armoury: `weapon.smg` (168 tris),
-`weapon.dmr` (348, a HOLLOW scope tube with a reticle so aiming looks
-through it). The long guns share the rifle's
+The long guns are built by `tools/bpy/guns.py` from the parts kit (`parts.py`):
+−Z forward, `grip` in the pistol grip, `muzzle` at the barrel tip, `irons` =
+their own sights, `magazine` = what the support hand pulls out on reload. A
+skin is the same gun in other paint (`SKINS`). Their contact points, mounts and
+the plain boxes the hands are solved on are `tools/gun_holds.py`: a grip or a
+fore-end stays inside its box, or the bodies must be rebuilt. The long guns share the rifle's
 `grip`→`fore` geometry, so one set of hold clips fits all of them. The
 pistol's `fore` is where the support palm cups the fist (under the grip).
 That is too short to steer the barrel, so the client rides the barrel

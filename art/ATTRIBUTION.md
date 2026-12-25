@@ -56,7 +56,7 @@ is public.
 |---|---|
 | `char.player`, `npc.*` | `tools/bpy/human.py` (Blender, headless) |
 | `armor.*`, `pack.scout` | `tools/bpy/armor.py`, textures and decals by `tools/bpy/textures.py` |
-| `weapon.*` except `weapon.sidearm` | `tools/gen_weapon.py` |
+| `weapon.*` except `weapon.sidearm` | `tools/bpy/guns.py` |
 | `weapon.sidearm` | Tripo Studio output, generated for this game; baked by `tools/bpy/pulser.py` |
 | `throw.frag` | `tools/bpy/rpg_items.py` (primitives) |
 | `tool.*`, `prop.node.crystal`, `prop.wreck`, `prop.bench` | `tools/gen_nodes.py` |

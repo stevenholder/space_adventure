@@ -4,7 +4,7 @@ blender --factory-startup -b --python-exit-code 1 -P art/tools/bpy/pulser.py -- 
 
 HD.glb is Tripo Studio model 01a2abc2-1ad2-721d-844f-64c73306a887 (not in git),
 decoded with `gltf-transform dequantize`. Points below are the gun's frame of
-tools/gen_weapon.py: metres, -Z forward, +Y up, the firing fist round `grip`.
+tools/gun_holds.py: metres, -Z forward, +Y up, the firing fist round `grip`.
 """
 import math
 import os

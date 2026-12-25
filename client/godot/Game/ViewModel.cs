@@ -846,7 +846,8 @@ void fragment() {
             {
                 _fpHeld = weapon;
                 _slide = AssetRegistry.FindNode(weapon,"pulserSlide");
-                _cell = AssetRegistry.FindNode(weapon,"pulserCell");
+                var pistolCell = AssetRegistry.FindNode(weapon,"pulserCell");
+                _cell = pistolCell ?? AssetRegistry.FindNode(weapon,"magazine");
                 _spentCell = null;
                 if (_cell != null)
                 {
@@ -856,10 +857,13 @@ void fragment() {
                     _cell.GetParent().AddChild(_spentCell);
                     // Only the incoming magazine has a bright charge strip at the feed end.
                     // It disappears inside the grip when seated.
-                    var charge = WorkEffect.Box(_cell,new(.022f,.006f,.027f),new Color("52ebdd"),true);
-                    charge.Position = new(0,.048f,.016f);
-                    charge.RotationDegrees = new(-16,0,0);
-                    charge.Layers = _layers;
+                    if (pistolCell != null)
+                    {
+                        var charge = WorkEffect.Box(_cell,new(.022f,.006f,.027f),new Color("52ebdd"),true);
+                        charge.Position = new(0,.048f,.016f);
+                        charge.RotationDegrees = new(-16,0,0);
+                        charge.Layers = _layers;
+                    }
                 }
                 _shotAt = -1;
                 AssetRegistry.SetLayers(weapon, _layers);
@@ -1348,26 +1352,29 @@ void fragment() {
                     float rack = ru is > .77f and < .89f ? Mathf.Sin((ru-.77f)*Mathf.Pi/.12f) : 0;
                     _slide.Position = Vector3.Back * (.021f * Mathf.Max(travel,rack));
                 }
-                if (_cell != null && _reloadPath != null)
+            }
+            if (_cell != null && _reloadPath != null)
+            {
+                // Remove the used magazine in the support hand. Both magazines
+                // pass below the frame during the swap, with an empty well between.
+                bool extracting = ru is >= 0 and < .50f;
+                _spentCell.Visible = extracting;
+                _cell.Visible = ru < 0 || ru >= .54f;
+                var moving = extracting ? _spentCell : _cell;
+                var offset = Vector3.Zero;
+                if (ru is > .32f and < .75f)
                 {
-                    // Remove the used magazine in the support hand. Both magazines
-                    // pass below the frame during the swap, with an empty well between.
-                    bool extracting = ru is >= 0 and < .50f;
-                    _spentCell.Visible = extracting;
-                    _cell.Visible = ru < 0 || ru >= .54f;
-                    var moving = extracting ? _spentCell : _cell;
-                    var offset = Vector3.Zero;
-                    if (ru is > .32f and < .75f)
-                    {
-                        var delta = _reloadPath.Hand(ru).Origin - _reloadPath.Hand(.32f).Origin;
-                        float down = Mathf.Max(0,-delta.Y);
-                        float free = Ease(Mathf.Clamp((down-.055f)/.038f,0,1));
-                        // Convert gun-space displacements to the GLB parent's frame.
-                        var local = moving.GetParent<Node3D>().GlobalBasis.Inverse() * (_fpHeld.GlobalBasis * delta);
-                        offset = new Vector3(local.X*free,-down,Mathf.Lerp(down*.287f,local.Z,free));
-                    }
-                    moving.Position = offset;
+                    var delta = _reloadPath.Hand(ru).Origin - _reloadPath.Hand(.32f).Origin;
+                    float down = Mathf.Max(0,-delta.Y);
+                    float free = Ease(Mathf.Clamp((down-.055f)/.038f,0,1));
+                    // Convert gun-space displacements to the GLB parent's frame.
+                    var local = moving.GetParent<Node3D>().GlobalBasis.Inverse() * (_fpHeld.GlobalBasis * delta);
+                    offset = new Vector3(local.X*free,-down,Mathf.Lerp(down*(_cls == "_pistol" ? .287f : .1f),local.Z,free));
                 }
+                moving.Position = offset;
+                // An extension or a pull ring goes with the magazine it is on.
+                if (WeaponMods.Fitted(_fpHeld, "magazine") is Node3D part && WeaponMods.Socket(_fpHeld, "magazine") is Node3D well)
+                    part.Position = WeaponMods.RelTo(_fpHeld, well).Origin + _fpHeld.GlobalBasis.Inverse() * (moving.GetParent<Node3D>().GlobalBasis * offset);
             }
             _fpHeld.GlobalTransform = _eye.GlobalTransform * pose;
         }

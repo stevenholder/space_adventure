@@ -94,7 +94,7 @@ namespace SpaceAdventure.Game
             if (FittedKey(gun) == key) return false;
             foreach (Node3D old in new List<Node3D>(Attachments(gun))) { gun.RemoveChild(old); old.QueueFree(); }
             gun.SetMeta(FittedMeta, key);
-            // The gun's own sights (gen_weapon.py) make way for a fitted optic.
+            // The gun's own sights make way for a fitted optic.
             var irons = AssetRegistry.FindNode(gun, "irons");
             if (irons != null) irons.Visible = true;
             if (ids == null) return true;
