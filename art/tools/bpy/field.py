@@ -154,22 +154,26 @@ for (i, j), c in cells.items():
         face.material_index = list(kit.materials).index(ink)
 save('deck', 'Paving of the landing field on the port grid')
 
-# Row of player ships: four berths, a walkway left free on both sides.
+# Row of player ships: four berths, a walkway left free on both sides. The marks are cut to the scout (docs/SCOUT.md):
+# 9.1 m from nose to tail, 7.6 m from tip to tip, and its three shoes where the ship really sets them down.
+SHOES = (0, 2.95), (1.62, -1.45), (-1.62, -1.45)
 for k, z in enumerate(BERTHS):
-    low, high = z-4.1, z+4.1
     for s in (-1, 1):
-        x = 3.8*s
-        line((x, high), (x, high-1.9), .16, .036, brass)
-        line((x+.08*s, high), (x-1.3*s, high), .16, .036, brass)
-        line((x, low), (x, low+1.9), .16, .036, brass)
-        line((x+.08*s, low), (x-1.3*s, low), .16, .036, brass)
-        # Where the gear stands, and the number for whoever walks along the row.
-        rect(2.05*s, z, .5, 1.5, .036, ink)
-        line((2.05*s-.25, z+.8), (2.05*s+.25, z+.8), .1, .04, amber)
-        word(str(k+1), 5.35*s, z, 2.1)
-        lamp(3.8*s, z, sun, .1, .3)
-    line((0, z-2.6), (0, z+2.2), .14, .036, paint, .8, .5)
-    flat([(-.45, z+2.4), (.45, z+2.4), (0, z+3.3)], .036, paint)
+        x = 4.2*s
+        for e in (-1, 1):
+            end = z+4.72*e
+            line((x, end), (x, end-1.9*e), .16, .042, brass)
+            line((x+.08*s, end), (x-1.3*s, end), .16, .042, brass)
+        # The number for whoever walks along the row.
+        word(str(k+1), 5.6*s, z, 2.1)
+        lamp(x, z, sun, .1, .3)
+    for x, y in SHOES:
+        # A dark field with a white edge, and the line the front of the shoe comes to.
+        rect(x, z+y, 1, 1.24, .034, paint)
+        rect(x, z+y, .88, 1.12, .038, ink)
+        rect(x, z+y+.41, .66, .1, .042, amber)
+    line((0, z-4.3), (0, z+2.1), .14, .036, paint, .8, .5)
+    flat([(-.4, z+3.78), (.4, z+3.78), (0, z+4.5)], .036, paint)
 for s in (-1, 1):
     # The edge of the row, open where the cart lane crosses it.
     line((8.1*s, 31.4), (8.1*s, 77), .13, .036, paint)
@@ -213,7 +217,7 @@ word('CARGO', -10.9, 26.5, .8)
 for y in (28.72, 31.28):
     line((-9, y), (8.4, y), .14, .038, amber, 1.1, .55)
     line((8.9, y), (14.6, y), .14, .038, amber)
-for x in (-6.6, -4.4, 4.4, 6.6, 10.2, 12.2):
+for x in (-7.7, -5.6, 5.6, 7.7, 9.9, 12.1):       # clear of berth 1, whose tail end lies across the lane
     for t in (-1, 1):
         flat([(x-.5, 30+.75*t), (x-.1, 30+.75*t), (x+.5, 30), (x+.1, 30)], .038, amber)
 for x in (-2.6, 0, 2.6):

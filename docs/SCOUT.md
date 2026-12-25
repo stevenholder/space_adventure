@@ -29,7 +29,7 @@ Vehicle frame as in [SHUTTLE](SHUTTLE.md): origin on the ground under the middle
 | Overall | z -4.5 to 4.5, wings x -3.8 to 3.8, y 0 to 3.0 at the fins |
 | Body | x -0.85 to 0.85, belly y 0.75 |
 | Engines | two drums over the wing roots, axis x ±1.35, y 1.85, z -4.5 to -2.2 |
-| Eye of the pilot | (0, 2.15, 0.85); seat pan y 1.37, cockpit floor and the feet of who sits there y 0.90 |
+| Eye of the pilot | (0, 2.15, 0.85); cushion y 1.31 under the thighs, cockpit floor and the feet of who sits there y 0.90 |
 | Canopy | z 0.0 to 2.4, top y 2.5, hinged at its rear edge, opens 65 degrees |
 | Ladder | on the left side (+X), foot at (1.75, 0, 0.9) |
 | Gear | one leg under the nose, two under the wing roots |
@@ -49,13 +49,14 @@ The cockpit is modelled inside. The size leaves a metre between two ships on the
 | `lift.0` to `lift.2` | empties at the lift vents in the belly, pointing down: ahead, left, right | |
 | `canopy`, `ladder`, `ladder.low`, `strut`, `strut.rod` | what the clip `canopy` moves | hinge at (0, 2.46, 0); open, the glass reaches y 4.4 |
 | `gear.n`, `gear.l`, `gear.r`, `foot.n`, `foot.l`, `foot.r` | what the clip `gear` moves | shoes on the ground round (0, 2.95), (1.62, -1.45) and (-1.62, -1.45) in x, z |
+| `door.n.0`, `door.n.1`, `door.l.0`, `door.l.1`, `door.r.0`, `door.r.1` | the two leaves over each gear bay, also moved by the clip `gear`: under the nose `.0` is the left one, under the wings the outer one | flush with the belly when the gear is up; open, the lowest edge is 0.52 above the ground |
 
 As built: the stick turns about (0, 1.25, 1.27). The lift vents are at (0, 0.73, 1.35) and (±1.2, 0.88, -3.08). An
 `engine` empty is not turned: in the file the exhaust leaves along its +Z, as on the shuttles. A `lift` empty is turned so that its
 own +Z points down, so one flame fits both. The folded ladder hangs outside the body, to x 1.0.
 
 Clips, which move different nodes: `canopy` (2.4 s), from shut with the ladder folded to open with the ladder on the ground;
-`gear` (2 s), from down to up. **At rest the model stands on its gear with the canopy shut.** The client draws on the
+`gear` (2 s), from down to up: the legs fold until 1.5 s, the doors shut from 1.35 s to the end. **At rest the model stands on its gear with the canopy shut.** The client draws on the
 screen and the pane; in the file they are dark and clear glass.
 
 At most 40 000 triangles each, textures as for the shuttles.
@@ -70,4 +71,7 @@ At most 40 000 triangles each, textures as for the shuttles.
   climb, attitude, thrust, hull and the marked destination, on a planet and in open space.
 - Each maker's engines have their own sound, as the shuttles' have.
 - **Berths.** The row at a port starts at z 35 (berth 1 at z 25 stood in the middle gate of the port wall), four berths 10 m apart.
+  The paint is cut to the ship: corners at x ±4.2 and 4.7 m ahead and behind, a field under each shoe. The tail of the ship on
+  berth 1 lies across the edge of the cart lane, and so do its rear corners. No other place marks berths: the pads of the
+  bases and the station deck are for any craft.
 - In front of a dock a vehicle stands clear of the pad by its own length.
