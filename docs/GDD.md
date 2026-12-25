@@ -3931,7 +3931,8 @@ Phase 4/5.
   a `stock` list of `{item, price}`. Prices live on the NPC, not the item, so
   the same item can cost different amounts in different places later.
 - `shop_list` returns the stock. `shop_buy` validates, in this order: the NPC
-  exists and is a shop; the player is in range and in cone; the item is in
+  exists and is a shop; the player is in range and in cone; `qty` is 1..1000
+  (`bad_qty`, and a daily cap does not count the try); the item is in
   stock; the player can afford `price × qty`; there is inventory space. Then it
   debits and grants **atomically** — a purchase never half-applies.
 - Stock is unlimited in Phase 2. Finite stock is a field in the same JSON when

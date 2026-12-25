@@ -6,6 +6,8 @@ package server
 
 import (
 	"encoding/json"
+	"math"
+	"strconv"
 	"testing"
 	"time"
 
@@ -22,10 +24,12 @@ func TestVendorDailyCap(t *testing.T) {
 	w := testWorld(p, npc, 1.0)
 	now := day1
 	w.Daily = func(item string, n, limit int) (int, bool) { return s.dailyTakeLocked("kade", item, n, limit, now) }
+	w.DailyBack = func(item string, n int) { s.dailyBackLocked("kade", item, n, now) }
 	w.DailyLeft = func(item string, limit int) int { return s.dailyLeftLocked("kade", item, limit, now) }
 	buy := func(seq uint16, qty int) protocol.CmdResult {
+		t.Helper()
 		return handleCmd(newCmdRate(now), now, protocol.Cmd{Seq: seq, Opcode: protocol.OpShopBuy,
-			Data: []byte(`{"npc":1,"item":"widget","qty":` + string(rune('0'+qty)) + `}`)}, w)
+			Data: []byte(`{"npc":1,"item":"widget","qty":` + strconv.Itoa(qty) + `}`)}, w)
 	}
 	r := buy(1, 3)
 	var b struct {
@@ -47,6 +51,15 @@ func TestVendorDailyCap(t *testing.T) {
 		t.Fatalf("a refused buy spent the cap: %d left", left)
 	}
 	p.Credits = 10_000
+	// Nor does one for a quantity there is no such thing as, either way.
+	for i, qty := range []int{0, -1, -5, -100, math.MinInt, 1001, math.MaxInt} {
+		if r := buy(uint16(10+i), qty); r.Status != protocol.StatusRefused || string(r.Data) != `{"reason":"bad_qty"}` {
+			t.Fatalf("buy of %d: %d %s", qty, r.Status, r.Data)
+		}
+		if left := s.dailyLeftLocked("kade", "widget", 5, now); left != 2 {
+			t.Fatalf("a buy of %d changed the cap: %d left", qty, left)
+		}
+	}
 	if r := buy(4, 2); r.Status != protocol.StatusOK {
 		t.Fatalf("the last two: %d %s", r.Status, r.Data)
 	}

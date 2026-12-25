@@ -34,9 +34,9 @@ const (
 
 func refuse(reason string) error { return RefusalError{Reason: reason} }
 
-// maxQty is the per-call quantity ceiling (docs/GDD.md "Items and
+// MaxQty is the per-call quantity ceiling (docs/GDD.md "Items and
 // currency"): qty must be >= 1 and <= 1000.
-const maxQty = 1000
+const MaxQty = 1000
 
 // applyStack returns a NEW stack slice with qty of item added, honoring
 // reg.InvSlots (max stack count) and the item's StackMax (max qty per
@@ -120,7 +120,7 @@ func BuyAt(p *store.Player, npc defs.NPC, item string, qty int, reg *defs.Regist
 // look). A unique item lands as qty new instances at BaseQuality with no
 // maker (Phase 29).
 func BuySkin(p *store.Player, npc defs.NPC, item, skin string, qty int, reg *defs.Registry, priceMult float64) error {
-	if qty < 1 || qty > maxQty {
+	if qty < 1 || qty > MaxQty {
 		return refuse(ReasonBadQty)
 	}
 
@@ -349,7 +349,7 @@ func TakeStacks(p *store.Player, item string, qty int) ([]store.Stack, error) {
 // (Phase 33): PickLow takes the lowest grades first, PickHigh the highest,
 // a grade 1–5 only that grade. What left comes back one stack per grade.
 func TakeStacksPick(p *store.Player, item string, qty int, pick Pick) ([]store.Stack, error) {
-	if qty < 1 || qty > maxQty {
+	if qty < 1 || qty > MaxQty {
 		return nil, refuse(ReasonBadQty)
 	}
 	if CountPick(p, item, pick) < qty {
@@ -518,7 +518,7 @@ func AddItem(p *store.Player, item string, qty int, reg *defs.Registry) error {
 // (Phase 29: a craft, a skinned shop row or loot entry). maker and quality
 // only mean something for a unique def.
 func Grant(p *store.Player, reg *defs.Registry, iq defs.ItemQty, maker string, quality int) error {
-	if iq.Qty < 1 || iq.Qty > maxQty {
+	if iq.Qty < 1 || iq.Qty > MaxQty {
 		return refuse(ReasonBadQty)
 	}
 	def, ok := reg.Items[iq.Item]

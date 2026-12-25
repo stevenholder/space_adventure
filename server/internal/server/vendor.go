@@ -38,14 +38,21 @@ func (s *Server) dailyLeftLocked(owner, item string, limit int, now time.Time) i
 	return max(0, limit-s.dailyDayLocked(owner, now).Bought[item])
 }
 
-// dailyTakeLocked reserves n units of item against owner's cap (a negative
-// n hands units back after a refused buy). False, nothing reserved, when n
-// would pass the limit. Returns what is left after. Under s.mu.
+// dailyTakeLocked reserves n units of item against owner's cap. False,
+// nothing reserved, when n is under 1 or would pass the limit. Returns what
+// is left after. Under s.mu.
 func (s *Server) dailyTakeLocked(owner, item string, n, limit int, now time.Time) (int, bool) {
 	d := s.dailyDayLocked(owner, now)
-	if n > 0 && d.Bought[item]+n > limit {
-		return max(0, limit-d.Bought[item]), false
+	left := max(0, limit-d.Bought[item])
+	if n < 1 || n > left {
+		return left, false
 	}
-	d.Bought[item] = max(0, d.Bought[item]+n)
-	return max(0, limit-d.Bought[item]), true
+	d.Bought[item] += n
+	return left - n, true
+}
+
+// dailyBackLocked hands back n units a refused buy had reserved. Under s.mu.
+func (s *Server) dailyBackLocked(owner, item string, n int, now time.Time) {
+	d := s.dailyDayLocked(owner, now)
+	d.Bought[item] = max(0, d.Bought[item]-n)
 }
