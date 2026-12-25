@@ -403,7 +403,8 @@ try {
     `median ${over.median.toFixed(3)} m/s over ${over.n} samples`)
 
   // ---- 5 C231 cargo hold
-  const shipIds = () => [...A.spawns].filter(([, v]) => v.type === TYPE_SHIP).map(([id]) => id)
+  // ship.v1: the scheduled shuttle on the landing field is a ship too.
+  const shipIds = () => [...A.spawns].filter(([, v]) => v.type === TYPE_SHIP && v.data.startsWith('ship.v1\0')).map(([id]) => id)
   const shipId = await wait(() => shipIds().length ? Math.max(...shipIds()) : 0, 3000)
   check('the owned ship (SA_START ship.v1=1) is in the world', !!shipId, `id ${shipId}`)
   const shipDist = await walkTo(A, () => A.ents.get(shipId).pos, 5, 60000)
@@ -454,7 +455,7 @@ try {
   const back = (await bag(A)).inventory ?? []
   const rifle2 = back.find((s) => s.uid === rifle.uid)
   check('C229 after a restart: the repaired rifle kept dur = dur_max = 97 %', rifle2?.dur === wantMax && rifle2?.dur_max === wantMax, J(rifle2))
-  const ship2 = await wait(() => { const ids = [...A.spawns].filter(([, v]) => v.type === TYPE_SHIP).map(([id]) => id); return ids.length ? Math.max(...ids) : 0 }, 4000)
+  const ship2 = await wait(() => shipIds().length ? Math.max(...shipIds()) : 0, 4000)
   await walkTo(A, () => A.ents.get(ship2).pos, 5, 60000)
   const take = okResult('after a restart: chest_take the suit back out of the hold', await A.call(OP.CHEST_TAKE, { structure: ship2, uid: spare[1].uid }))
   check('C231 the hold survived the restart: the same instance back', (take.inventory ?? []).some((s) => s.uid === spare[1].uid) && !(take.chest ?? []).some((s) => s.uid === spare[1].uid), J(take.chest))
