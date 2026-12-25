@@ -146,7 +146,8 @@ def frame(width, bottom, top, clip, y, depth, band, color):
     shape(points, faces, color)
 
 
-def export(group, key, description, preview):
+def solidify(key):
+    """What was drawn so far as an object of that name, with the shader's panel distances; the next begins empty."""
     bm.normal_update()
     # Distances in metres to opposite sides of each untriangulated panel.
     # The shader can wear the perimeter without outlining internal diagonals.
@@ -174,6 +175,12 @@ def export(group, key, description, preview):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.material_slot_remove_unused()
+    return obj
+
+
+def export(group, key, description, preview):
+    obj = solidify(key)
+    mesh = obj.data
     path = 'structs/' + group + '_' + key + '.glb'
     bpy.ops.export_scene.gltf(filepath=str(art/path), export_format='GLB',
                               use_selection=True, export_yup=True, export_animations=False)

@@ -68,6 +68,7 @@ const BUDGETS = [
   [/^prop\.component\./, 5000],
   [/^struct\.(tidemark|cinderbank|ilex)\.station$/, 13000],
   [/^struct\.ilex\.(capitol|tower)$/, 3500], // one capitol, and a skyline of round decks
+  [/^struct\.lift\./, 13000], // a shaft one looks into, its hatch and its platform (docs/HANGARS.md)
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   // The frontier's kits (docs/FRONTIER.md "The building kit"); tools/solids.mjs holds small props to
   // 3,000 and a lod1 to a quarter. Landmarks are named, one line for each faction.

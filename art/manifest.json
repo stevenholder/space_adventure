@@ -22946,6 +22946,16 @@
         "tex/frontier_rock_n.jpg",
         "tex/frontier_rock_r.jpg"
       ]
+    },
+    {
+      "id": "struct.lift.v1",
+      "file": "structs/lift.glb",
+      "tris": 10382,
+      "license": "CC0",
+      "source": "tools/bpy/lift.py",
+      "description": "Vehicle lift: hatch, shaft, platform and guard rails",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

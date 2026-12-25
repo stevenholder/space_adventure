@@ -1122,6 +1122,7 @@ namespace SpaceAdventure.Game
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
             if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
+            if (Arg("-rigLift") is string liftShots) _ = RigLift(liftShots).ContinueWith(t => GD.PrintErr($"lift: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
             if (Arg("-rigScout") is string scoutShots) _ = RigScout(scoutShots).ContinueWith(t => GD.PrintErr($"scout: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Scout.cs
             if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
@@ -4085,6 +4086,7 @@ namespace SpaceAdventure.Game
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
             HavenGrove.SelfCheck(Check);
+            HangarLift.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);
             SiteChecks(Check);
