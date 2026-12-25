@@ -79,7 +79,7 @@ internal static partial class Program
         Check("scout: the canopy opens on the ground, for an empty seat, and never in the air",
             ScoutRules.Canopy(0, 0, false, true) && !ScoutRules.Canopy(0, 0, true, true) && !ScoutRules.Canopy(0, 0, false, false)
             && !ScoutRules.Canopy(3, 0, false, true) && !ScoutRules.Canopy(0, 4, false, true) && !ScoutRules.Canopy(double.NaN, 0, false, true));
-        var c = ScoutRules.Controls(1, -1, 9, 9, false);
+        var c = ScoutRules.Controls(1, 1, -9, 9, false);
         Check("scout: the controls stop where the model does", c.Fore <= 12.01 * Math.PI / 180 && Math.Abs(c.Right) <= 12.01 * Math.PI / 180 && c.Throttle > .6 && c.Throttle < .7 && ScoutRules.Controls(1, 0, 0, 0, true).Throttle == 1);
         Check("scout: its phases", ScoutRules.Phase(0, 0, 0, false, false) == "LANDED" && ScoutRules.Phase(40, 6, 20, false, false) == "CLIMB" && ScoutRules.Phase(40, -6, 20, false, false) == "DESCENT"
             && ScoutRules.Phase(40, 0, 1, false, false) == "HOVER" && ScoutRules.Phase(double.NaN, 0, 60, false, false) == "SPACE" && ScoutRules.Phase(double.NaN, 0, 3000, true, false) == "DRIVE");
