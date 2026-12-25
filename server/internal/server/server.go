@@ -1029,8 +1029,13 @@ func (s *Server) tick() {
 	}
 }
 
-// steerShip gives a ship its pilot's input for one step.
+// steerShip gives a ship its pilot's input for one step. What they last sent on
+// foot is no flying: the engines run and hold it, until the first input from the seat.
 func (c *client) steerShip(v *sim.ShipState, w *protocol.Input) {
+	if w.Mode != 1 {
+		v.Power = true
+		return
+	}
 	v.Thrust = float64(w.MoveX)
 	v.Roll = float64(w.MoveY)
 	v.YawRate = float64(w.LookDir[0])

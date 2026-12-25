@@ -166,7 +166,7 @@ const keepB = setInterval(() => b.ws.send(input([0, 0, 0, 0, 1], 0, b.seq++, 0))
 
 for (let i = 0; i < script.length; i++) {
   const s = script[i]
-  a.ws.send(input([s.thrust, s.roll, s.yaw_rate, s.pitch_rate, 0], s.boost ? 0x0004 : 0, a.seq++, 1))
+  a.ws.send(input([s.thrust, s.roll, s.yaw_rate, s.pitch_rate, s.lift ?? 0], (s.boost ? 0x0004 : 0) | (s.off ? 0x0020 : 0), a.seq++, 1))
   await sleep(50)
   const row = ship()
   if (!row) continue

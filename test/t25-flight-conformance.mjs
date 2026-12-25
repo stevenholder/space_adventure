@@ -100,7 +100,7 @@ check('it comes down leaning, and then stands upright', lean(go[touch]) < 0.99 &
 // A station's deck (docs/SERVER-MESH.md "The station"): fly in from open space
 // at its mouth, come down on the floor, stop, and fly out again.
 const deck = path.join(tmpdir(), `sa-t25-deck-${process.pid}.jsonl`)
-const fly = (n, thrust, pitch = 0) => Array(n).fill({ input: { thrust, roll: 0, yaw_rate: 0, pitch_rate: pitch, boost: thrust > 0 } })
+const fly = (n, thrust, pitch = 0) => Array(n).fill({ input: { thrust, roll: 0, yaw_rate: 0, pitch_rate: pitch, boost: thrust > 0, off: !thrust && !pitch } })
 writeFileSync(deck, [{ state: { pos: [2, 4004, 60], vel: [0, 0, -16], quat: [0, Math.cos(0.6), Math.sin(0.6), 0] } },
   ...fly(30, 0), ...fly(120, 0), ...fly(12, 0, -1.5), ...fly(118, 1)].map((l) => JSON.stringify(l)).join('\n') + '\n')
 const gd = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', deck, '-world', WORLD_DIR], { cwd: root, maxBuffer: 64 << 20 }))
