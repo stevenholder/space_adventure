@@ -1353,7 +1353,9 @@ in its "Rules". It holds for every row of
   gets out; holding changes to the controls if they are free and may be had, else
   to the next free seat. Your vehicles are on the compass, the nearest of each kind,
   with the distance, seen or not. The map shows all of them, and lists where the
-  others are: towed, left in open space, or at another place. When one is taken,
+  others are: towed, left in open space, or at another place. The backpack's button
+  **Vehicles** opens the same list beside the bag, with each one's picture, description,
+  place, lock, hold and seats, and a button that pins it on the map. When one is taken,
   a line under the compass says which and by whom, at once or at the next sign-in.
   A stranger's vehicle does not show that it is locked: the first press finds it out, and
   then the prompt says "LOCKED" and, with a kit in the bag, "hold to BREAK IN". The key

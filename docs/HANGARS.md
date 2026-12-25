@@ -1,7 +1,7 @@
 # Hangars: storing vehicles at a port
 
 **Contract for [#518](https://github.com/stevenholder/space_adventure/issues/518).
-Nothing of it is built yet; a prototype of the lift is on its way.** It builds on
+Built so far: the screen of one's vehicles, to look at and pin. A prototype of the lift is on its way.** It builds on
 [VEHICLES](VEHICLES.md), whose rules hold wherever this says nothing.
 
 **Decided by the owner (2026-12-25):**
@@ -21,11 +21,12 @@ Everything marked *default* was chosen to fill in the rest and is open to review
 
 ### The VEHICLES tab
 
-The backpack has the tabs BAG, CRAFT and **VEHICLES**. The third is as wide as the
-missions' screen and takes the character's place while it is open.
+The backpack's buttons Craft by hand, Stats and **Vehicles** work as tabs: each opens its
+section to the right of the bag, and the open one is lit. This is the third, laid out like
+the missions. Two of a kind are told apart by a number, "Buggy 2".
 
 ```
-BAG   CRAFT  [VEHICLES]                                   HAVEN PORT • kiosk
+Your vehicles                                             HAVEN PORT • kiosk
 ┌ AT THIS PORT / 2 ─────┐  ┌──────────────────────────────────────────────┐
 │ ▸ Lumen Scout         │  │  (picture)      Lumen Scout                  │
 │   Utility Rover       │  │                 One seat and a hold …        │

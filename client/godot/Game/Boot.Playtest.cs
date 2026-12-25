@@ -577,6 +577,14 @@ namespace SpaceAdventure.Game
                 }
                 case "panel": OpenUiPanel(a[1]); await Wait(1.0); break;
                 case "mapstop": _map.PressStop(rest); await Wait(.3); break;
+                case "press": // the visible button that says so
+                {
+                    Button b = AssetRegistry.Descendants<Button>(_ui.Root).FirstOrDefault(x => x.Text == rest && x.IsVisibleInTree() && !x.Disabled);
+                    b?.EmitSignal(BaseButton.SignalName.Pressed);
+                    await Wait(.4);
+                    GD.Print($"pt: press '{rest}': {(b == null ? "NO SUCH BUTTON" : "pressed")}");
+                    break;
+                }
                 case "close": CloseAllPanels(); await Wait(0.4); break;
                 case "craft":
                 {

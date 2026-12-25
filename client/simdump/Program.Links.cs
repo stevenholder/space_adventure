@@ -200,6 +200,10 @@ internal static partial class Program
         Check("own vehicles: the next list tells what is new, and keeps what is elsewhere", fresh.Count == 1 && fresh[0].Id == "c" && own.All.Count == 3);
         string Where(string id) => VehicleRules.Where(System.Linq.Enumerable.First(own.All, v => v.Id == id), "space", 84, m => $"{m:0} m", p => p == "haven" ? "Haven" : p);
         Check("own vehicles: where they are, in words", Where("a") == "84 m" && Where("b").StartsWith("towed"), $"{Where("a")} / {Where("b")}");
+        Check("own vehicles: two of a kind have names of their own", string.Join(",", VehicleRules.Numbered(new[] { "Buggy", "Rover", "Buggy", "Buggy" })) == "Buggy,Rover,Buggy 2,Buggy 3");
+        var bolt = new VehicleDef { Lock = 45 };
+        Check("own vehicles: the lock in words", VehicleRules.LockWords(new OwnVehicle { Locked = true, Auto = true }, bolt, false) == "locked, locks itself"
+            && VehicleRules.LockWords(new OwnVehicle(), bolt, true) == "somebody is or was at it, unlocked, does not lock itself" && VehicleRules.LockWords(new OwnVehicle(), new VehicleDef(), false) == "");
         var taken = own.Taken("{\"id\":\"a\",\"def\":\"ship.v1\",\"by\":\"Bo\"}");
         Check("own vehicles: a taken one is ours no more", taken.By == "Bo" && !own.Mine(40) && own.All.Count == 2);
         own.Told("[]", "space");

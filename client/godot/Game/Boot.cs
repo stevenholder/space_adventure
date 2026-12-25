@@ -1034,6 +1034,7 @@ namespace SpaceAdventure.Game
             _combatFeed = new CombatFeed(_ui.Root);
             _map = new MapView(_ui.Root);
             _icons = new Icons(_assets.Root);
+            GarageReady(); // Boot.Vehicles.cs
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
             _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b)) { Table = s => _views.OrderAt(s) };
             _emoteView = new EmoteView(_ui.Root, SendEmote);
@@ -2338,6 +2339,7 @@ namespace SpaceAdventure.Game
 
                 case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
                 case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
+                case "vehicles": if (_locker==null) ToggleLocker(false); _locker.Vehicles(); break;
                 case "settings": _settingsView.Show(true); break;
                 case "controls": _controlsView.Show(true); break;
                 case "emotes": _emoteView.Show(true); break;
@@ -3332,7 +3334,8 @@ namespace SpaceAdventure.Game
                         _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
                     });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
-                }
+                },
+                Vehicles = () => _locker.ShowSection("Your vehicles", _garage.Fill)
             };
             _locker.Show(inspect);
             _net.Send(Character.RefreshCmd(NextCmdSeq()));
