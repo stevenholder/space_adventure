@@ -133,6 +133,7 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 | Ground | the generator, the pack, both samplers, the client's terrain and water |
 | Decks | driving on boxes, the truck |
 | Kit tool | `art/tools/bpy/frontier_kit.py`, `frontier_tex.py`, `frontier_look.py`, `art/tools/solids.mjs` ([art/README.md](../art/README.md)) |
+| Nature | `flora.*`, `veg.*`: `art/tools/bpy/frontier_flora.py`, `art/nature/` ([art/README.md](../art/README.md) "The frontier's nature") |
 | Compact, League, Assembly | one kit and one capital each: `art/tools/bpy/frontier_<faction>.py`, `server/data/frontier/sites/<ID>.json` |
 | War | factions (#120), supply, capture (#121), raids (#122), stores (#125) |
 

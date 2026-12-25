@@ -608,6 +608,31 @@ eye is 40 cm away.
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
   4 m, the ore lift for a pit of 26 m, and the viaduct's deck follows the curve of a 5 km planet.
 
+### The frontier's nature (from 2026-12-25)
+
+`flora.*` (trees, rocks: solid, measures in `NATURE` of `tools/verify.mjs` and in the world's
+`flora.json`) and `veg.*` (ground cover, not solid), all in `art/nature/`, made by
+`tools/bpy/frontier_flora.py` from nothing outside. They are drawn by the hundred thousand.
+
+- **One glb an id, one mesh node a level: `lod0`, `lod1`, `lod2`** (`veg.*` has `lod0` alone). Never
+  show the whole scene: take the meshes by name. `tris` in the manifest is the sum, `lods` each.
+  The most: 2,500 / 500 / 100 (`flora.canopy` 5,000), `veg.*` 160. A tree's `lod2` is two crossed
+  pictures from `tex/flora_far.png`; a rock's is a plain mesh.
+- **Sheets** are shared by uri from `art/tex/flora_*`. `flora_leaves.png` and `flora_ground.png` are
+  leaves modelled one by one and rendered from above; cut out at alpha 0.5.
+- **`COLOR_0`** holds the shade inside a crown, moss and tint, as a display value. Godot 4.7.2 forgets
+  to switch it on for the first surface of a mesh: set `VertexColorUseAsAlbedo` and
+  `VertexColorIsSrgb` yourself, or read `pow(COLOR.rgb, vec3(2.2))` in a shader.
+- **Leaf normals point out of the crown.** Godot turns a normal over on the back of a two-sided
+  face, which makes black leaves. A leaf shader (`cull_disabled`) undoes it with
+  `if (!FRONT_FACING) NORMAL = -NORMAL;`, and `BACKLIGHT = ALBEDO * .35` lets the sun through.
+- Mipmaps of the cut-out sheets have to be made after loading (`Image.GenerateMipmaps`).
+- `flora.boulder`, `flora.redrock` and `flora.mossrock` cover a ball of radius 0.5 whose middle is
+  0.25 up, and stand out of it by 0.18 at most; their lower part is in the ground.
+- To judge by eye: `$BLENDER -b --python tools/bpy/frontier_flora.py -- look out.jpg flora.pine
+  flora.boulder*3 [--lod 0,1,2]`. `-- tex far make` rebuilds everything, `-- make flora.pine` one.
+  After a change to a tree run `far` too, or its `lod2` shows the old one.
+
 ### Holding a weapon
 
 `body.py` also exports `idle_armed`, `walk_armed` and `sprint_armed`: the same
