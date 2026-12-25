@@ -93,6 +93,8 @@ func fitHavenPort(z Zone) Zone {
 					Pos:  [3]float64{p.Pos[0], p.Pos[1] + 3.5, p.Pos[2]},
 					Half: [3]float64{5.95, .4, 2.47}})
 			}
+		case "haven.breakwater.console":
+			box(0, 1.04, 0, 2.66, 2.08, .9) // too high to jump on from the floor
 		case "haven.cargo":
 			box(0, .56, 0, 3.4, 1.15, 1.42)
 			box(-.81, 1.64, 0, 1.56, 1.1, 1.28)

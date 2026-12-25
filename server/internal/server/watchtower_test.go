@@ -18,6 +18,7 @@ func TestHavenLookoutWalk(t *testing.T) {
 	}
 	defer s.CloseAll()
 	const floor = 15.36
+	consoles := []float64{-2.61, 2.61} // east of the middle of a port tower; both 3.91 north
 	port, breakwater := sim.Vec{0, 1, 0}, sim.Vec{0, math.Cos(.8), math.Sin(.8)}
 	for _, tower := range []struct {
 		name      string
@@ -82,8 +83,19 @@ func TestHavenLookoutWalk(t *testing.T) {
 			if tower.name == "Breakwater" { // its consoles stand at the windows
 				walk(.18, 4.42, floor)
 			} else {
-				for i := 4; i <= 36; i++ { // once round, along the windows
-					walk(float64(i)*math.Pi/16, 4.42, floor)
+				// Once round, between the consoles and the stairwell rail, with a
+				// look out of every window that has no console in front of it.
+				for i := 1; i <= 17; i++ {
+					a := (float64(i) + .5) * math.Pi / 8
+					walk(a, 3.68, floor)
+					blocked := false
+					for _, dx := range consoles {
+						blocked = blocked || out(a).Dot(terrain.Normalize(ground(tower.x+dx, tower.z+3.91).Sub(base))) > .8
+					}
+					if !blocked {
+						walk(a, 4.9, floor)
+						walk(a, 3.68, floor)
+					}
 				}
 			}
 			walk(.8, 2.18, floor)
@@ -98,6 +110,31 @@ func TestHavenLookoutWalk(t *testing.T) {
 			if tower.name == "Breakwater" {
 				return // no roof collider: a jump off the stairwell rail still gets out
 			}
+			// The guard works at both consoles and keeps off the stairs.
+			var guard *resident
+			for i := range s.residents {
+				if h := height(s.residents[i].ent.Pos); radius(s.residents[i].ent.Pos) < 6 && h > 10 {
+					guard = &s.residents[i]
+				}
+			}
+			if guard == nil {
+				t.Fatal("nobody on watch")
+			}
+			worked := map[int]bool{}
+			for tick := 0; tick < ticksOf(60); tick++ {
+				s.tick()
+				p := sim.Vec(guard.ent.Pos)
+				if r := radius(p); r < 3.13+sim.BodyRadius || r > 4.7 || math.Abs(height(p)-floor) > .02 {
+					t.Fatalf("guard at radius %.2f height %.2f", r, height(p))
+				}
+				if guard.ent.Flags&protocol.ResidentMask == protocol.ResidentActive {
+					worked[guard.next] = true
+				}
+			}
+			if len(worked) != 2 || guard.direction != 1 {
+				t.Fatalf("guard worked at %d consoles", len(worked))
+			}
+
 			// Sprint and jump at the windows, straight and slantwise, and at the
 			// shaft wall from every step above the door.
 			var near []protocol.Collider
@@ -107,11 +144,11 @@ func TestHavenLookoutWalk(t *testing.T) {
 					near = append(near, col)
 				}
 			}
-			try := func(a, r, h float64) {
+			run := func(from sim.Vec, a float64) {
 				t.Helper()
 				for _, lean := range []float64{-2.5, -1.6, -.8, 0, .8, 1.6, 2.5} {
 					p := st
-					p.Pos, p.Vel = point(a, r).Add(up.Scale(h)), sim.Vec{}
+					p.Pos, p.Vel = from, sim.Vec{}
 					look := out(a)
 					dir := out(a).Add(terrain.Cross(up, out(a)).Scale(lean))
 					for tick := 0; tick < 4*sim.TickHz; tick++ {
@@ -123,6 +160,22 @@ func TestHavenLookoutWalk(t *testing.T) {
 						if radius(p.Pos) > limit || height(p.Pos) > floor+1.9 { // the roof
 							t.Fatalf("out at angle %.2f, radius %.2f height %.2f", a, radius(p.Pos), height(p.Pos))
 						}
+					}
+				}
+			}
+			try := func(a, r, h float64) { t.Helper(); run(point(a, r).Add(up.Scale(h)), a) }
+			for _, dx := range consoles { // from the top of each, all ways
+				desk := ground(tower.x+dx, tower.z+3.91).Add(up.Scale(floor + 2.08))
+				for i := 0; i < 32; i++ {
+					run(desk, float64(i)*math.Pi/16)
+				}
+				p := st // and no way up there from the floor
+				p.Pos = ground(tower.x+dx*.8, tower.z+3.14).Add(up.Scale(floor))
+				look := desk.Sub(p.Pos)
+				for tick := 0; tick < 4*sim.TickHz; tick++ {
+					look = sim.Step(&p, sim.Input{MoveY: 1, ActionMask: sim.ActionJump | sim.ActionSprint, Look: desk.Sub(p.Pos), Colliders: near}, look, s.terrain, sim.DT)
+					if height(p.Pos) > floor+1.3 {
+						t.Fatalf("climbed a console to %.2f", height(p.Pos)-floor)
 					}
 				}
 			}

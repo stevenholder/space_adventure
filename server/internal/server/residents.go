@@ -79,6 +79,8 @@ func (r *resident) arrive(tick uint32) {
 	case "forge", "service", "signal":
 		r.pause = ticksOf(9)
 		r.show(protocol.ResidentActive)
+	case "watch": // stands and looks, without a gesture
+		r.pause = ticksOf(7)
 	case "meet":
 		r.pause = ticksOf(26) // finite wait if the other partner is blocked
 	default:

@@ -74,6 +74,24 @@
       ]
     },
     {
+      "type": "npc", "def": "npc.haven.guard", "pos": [13.5, 15.36, 21.6], "yaw": 0,
+      "route": [[16.00, 15.36, 20.14], [13.5, 15.36, 21.6], [11.80, 15.36, 20.14]],
+      "jobs": [
+        { "stop": 0, "action": "service", "face": [16.51, 15.36, 20.91] },
+        { "stop": 1, "action": "watch", "face": [6, 15.36, 45] },
+        { "stop": 2, "action": "service", "face": [11.29, 15.36, 20.91] }
+      ]
+    },
+    {
+      "type": "npc", "def": "npc.haven.sentry", "pos": [-13.5, 15.36, 21.6], "yaw": 0,
+      "route": [[-11.80, 15.36, 20.14], [-13.5, 15.36, 21.6], [-16.00, 15.36, 20.14]],
+      "jobs": [
+        { "stop": 0, "action": "service", "face": [-11.29, 15.36, 20.91] },
+        { "stop": 1, "action": "watch", "face": [-8, 15.36, 45] },
+        { "stop": 2, "action": "service", "face": [-16.51, 15.36, 20.91] }
+      ]
+    },
+    {
       "type": "npc", "def": "npc.haven.breaker", "pos": [-23.8, 0, -4.5], "yaw": 180,
       "route": [[-22.35, 0, -5], [-24, 0, -4.55], [-25.84, 0, -5]],
       "jobs": [
@@ -426,6 +444,8 @@
     { "asset": "haven.breakwater.glazing", "pos": [-13.9, 15.36, 17], "yaw": 0 },
     { "asset": "haven.breakwater.crown", "pos": [-13.9, 15.36, 17], "yaw": 0 },
     { "asset": "haven.breakwater.guard", "pos": [-13.9, 15.36, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.console", "pos": [-16.51, 15.36, 20.91], "yaw": 146.25 },
+    { "asset": "haven.breakwater.console", "pos": [-11.29, 15.36, 20.91], "yaw": 213.75 },
     {
       "asset": "haven.cargo",
       "pos": [-9, 0, 14],
@@ -439,6 +459,8 @@
     { "asset": "haven.breakwater.glazing", "pos": [13.9, 15.36, 17], "yaw": 180 },
     { "asset": "haven.breakwater.crown", "pos": [13.9, 15.36, 17], "yaw": 180 },
     { "asset": "haven.breakwater.guard", "pos": [13.9, 15.36, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.console", "pos": [11.29, 15.36, 20.91], "yaw": 146.25 },
+    { "asset": "haven.breakwater.console", "pos": [16.51, 15.36, 20.91], "yaw": 213.75 },
     {
       "asset": "haven.cargo",
       "pos": [9, 0, 14],

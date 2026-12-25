@@ -56,6 +56,22 @@ internal sealed class BreakwaterHoist
             anchor.AddChild(label);
             return label;
         }
+        anchor.AddChild(new OmniLight3D { Position=new(0,1.58f,.34f), LightColor=new Color("56e9ff"),
+            LightEnergy=.75f, OmniRange=2.4f, DistanceFadeEnabled=true, DistanceFadeBegin=12 });
+        if(HavenPort.Near(Frame.Site(anchor)))
+        {
+            // The port's watchtowers: the pad and the yard on the outer desks, the row between them.
+            float x=Frame.Site(anchor).X;
+            Text(x>0 ? "HAVEN TOWER   /   EAST" : "HAVEN TOWER   /   WEST",1.8f,.082f,"73efee");
+            if(x>14)
+            {
+                Text("SHUTTLE PAD",1.6f,.1f,"fff1d2");
+                Text("NO SERVICE",1.42f,.074f,"ffcc6c").AddToGroup("ferry_status"); // as on the departures boards
+            }
+            else Text(x<-14 ? "CARGO YARD\nBAYS  01 - 06" : "SHIP ROW\nBERTHS  01 - 05",1.51f,.1f,"ffcc6c");
+            Text("FIELD WATCH",1.24f,.063f,"85bfc9");
+            return;
+        }
         string station = Frame.Site(anchor).X switch {
             < -2 => "DISPATCH   /   01", < 5 => "DISPATCH   /   02",
             > 34 => "BREAKWATER   /   02", _ => "BREAKWATER   /   01"
@@ -63,8 +79,6 @@ internal sealed class BreakwaterHoist
         Text(station,1.8f,.082f,"73efee");
         displays.Add(Text("",1.51f,.116f,"ffcc6c"));
         Text("RESCUE    •    LIFT LINK",1.24f,.063f,"85bfc9");
-        anchor.AddChild(new OmniLight3D { Position=new(0,1.58f,.34f), LightColor=new Color("56e9ff"),
-            LightEnergy=.75f, OmniRange=2.4f, DistanceFadeEnabled=true, DistanceFadeBegin=12 });
     }
     private MeshInstance3D cable;
     private Transform3D home;

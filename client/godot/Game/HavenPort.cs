@@ -14,10 +14,12 @@ internal sealed class HavenPort
     private readonly ImageTexture tile = Station.SurfaceMap();
     private readonly Dictionary<(string,bool),ShaderMaterial> finishes = new();
 
+    /// <summary>The port square and the landing field north of it (docs/SHUTTLE.md "Where").</summary>
+    internal static bool Near(Vector3 origin) => origin.DistanceTo(new Vector3(0,1500,0)) <= 90;
+
     public static string Model(string asset, Vector3 origin)
     {
-        // The port square and the landing field north of it (docs/SHUTTLE.md "Where").
-        if (origin.DistanceTo(new Vector3(0,1500,0)) > 90) return null;
+        if (!Near(origin)) return null;
         return asset switch {
             "haven.port" => "gateway", "haven.market" => "market", "haven.shop" => "foundry",
             "struct.hab.colony" => "hab", "struct.mast.colony" => "beacon",
@@ -382,6 +384,6 @@ internal sealed class HavenPort
                 break;
         }
         string prefix=model.Contains('.') ? "struct." : "struct.haven.";
-        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.pad" or "field.bays",model.StartsWith("breakwater.") && Frame.Site(anchor).DistanceTo(new Vector3(0,1500,0))>90,model.StartsWith("kiln."),model.StartsWith("canopy.")));
+        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.pad" or "field.bays",model.StartsWith("breakwater.") && !Near(Frame.Site(anchor)),model.StartsWith("kiln."),model.StartsWith("canopy.")));
     }
 }
