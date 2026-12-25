@@ -3915,6 +3915,11 @@ is pushed out of the rover's box on their own step. A vehicle at rest with
 nobody at the controls is not pushed out of bodies at all: only the player or
 creature gives way, so nobody walks a parked vehicle off its spot (#404).
 
+A vehicle that has not moved for a second, with nobody at its controls, rests: the
+server steps it once a second, and every tick again while another vehicle moves
+within 60 m of it or somebody takes the controls. If what it stands on goes, it
+falls within that second (#512).
+
 **Authoring frame.** Authoring boxes in world space on a sphere is not humanly
 possible, so a zone file is written in a **local tangent frame** at the zone's
 `origin_dir` and composed to world space by the server at load:

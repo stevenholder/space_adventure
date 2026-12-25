@@ -88,6 +88,8 @@ type Server struct {
 	dynOwners    []uint32
 	collScratch  []protocol.Collider
 	solidBalls   []ball           // around each of solid, for collidersNear
+	dynBalls     []ball           // around each of dynColliders
+	moving       []sim.Vec        // the vehicles that moved in the last tick (rest.go)
 	zones        []sim.CruiseZone // where no ship cruises; nil but in open space
 	bodies       []sim.Body       // players NPC projectiles can strike this tick (tick)
 	fresh        []*sim.Ent       // projectiles fired since the last syncWorldEnts
@@ -788,35 +790,34 @@ func (s *Server) tick() {
 	// reviver stops at it instead of walking into it (playtest 2026-12-20).
 	s.dynColliders = s.dynColliders[:0]
 	s.dynOwners = s.dynOwners[:0]
+	s.dynBalls = s.dynBalls[:0]
+	s.moving = s.moving[:0]
 	for _, c := range s.clients {
 		if c.seat == 0 && (c.entity.Health > 0 || c.vitals.Downed()) {
-			s.dynColliders = append(s.dynColliders, sim.BodyCollider(sim.Vec(c.entity.State.Pos), sim.BodyRadius))
-			s.dynOwners = append(s.dynOwners, c.entity.ID)
+			s.addSolid(c.entity.ID, []protocol.Collider{sim.BodyCollider(sim.Vec(c.entity.State.Pos), sim.BodyRadius)}, nil)
 		}
 	}
 	for _, e := range s.worldEnts {
 		switch {
 		case e.Kind == sim.EntityKind(protocol.EntityTypeShip) && e.Flags&protocol.FlagCruising != 0:
 			// It passes through other ships, and they through it (GDD "Cruise drive").
-		case sim.VehicleDef(e) != nil:
-			s.dynColliders = sim.AppendVehicleColliders(s.dynColliders, sim.VehicleDef(e), sim.Vec(e.Pos), sim.Quat(e.Quat))
-			for len(s.dynOwners) < len(s.dynColliders) {
-				s.dynOwners = append(s.dynOwners, e.ID)
+			if v := s.vehicleOf(e); v != nil {
+				v.rest.still = 0
 			}
+		case sim.VehicleDef(e) != nil:
+			s.solidVehicle(e)
 		case e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && (e.Health > 0 || e.Flags&protocol.FlagDowned != 0):
-			s.dynColliders = append(s.dynColliders, sim.BodyCollider(sim.Vec(e.Pos), s.reg.NPCs[e.Def].Radius()))
-			s.dynOwners = append(s.dynOwners, e.ID)
+			s.addSolid(e.ID, []protocol.Collider{sim.BodyCollider(sim.Vec(e.Pos), s.reg.NPCs[e.Def].Radius())}, nil)
 		case e.Kind == sim.EntityKind(protocol.EntityTypeStructure):
 			// Phase 23: a placed bench, forge or chest is solid.
 			if col, ok := s.structureCollider(e); ok {
-				s.dynColliders = append(s.dynColliders, col)
-				s.dynOwners = append(s.dynOwners, e.ID)
+				s.addSolid(e.ID, []protocol.Collider{col}, nil)
 			}
 		}
 	}
 	for _, g := range s.ghosts() { // the pilot's own game stops at it too
-		s.dynColliders = append(s.dynColliders, sim.VehicleCollider(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat)))
-		s.dynOwners = append(s.dynOwners, g.id)
+		s.addSolid(g.id, []protocol.Collider{sim.VehicleCollider(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat))}, nil)
+		s.moving = append(s.moving, g.pos)
 	}
 	for _, c := range s.clients {
 		if !c.frozen.Load() {
@@ -890,6 +891,7 @@ func (s *Server) tick() {
 		HitBody:      func(id, attacker uint32, st sim.Strike, z sim.Zone) { s.damagePlayer(id, st, z, attacker) },
 		Protect:      s.protectEnt,
 		Burst:        s.burstLocked,
+		Rests:        s.rests,
 	})
 	kills := s.pendingKills
 	s.pendingKills = nil
@@ -993,10 +995,7 @@ func (s *Server) tick() {
 	if tick%machineStepTicks == 0 {
 		machineKeys = s.stepMachinesLocked()
 	}
-	var gearDue []*client
-	if tick%gearSweepTicks == 0 {
-		gearDue = s.gearDueLocked()
-	}
+	gearDue := s.gearDueLocked(tick)
 	s.sendVehicleNews()
 	vehiclesDue := s.vehiclesDue
 	s.vehiclesDue = nil
@@ -1104,11 +1103,17 @@ func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
 		}
 	}
 	parked := s.parked(id)
+	if len(s.dynBalls) != len(s.dynColliders) { // a test's own colliders
+		s.dynBalls = s.dynBalls[:0]
+		for _, c := range s.dynColliders {
+			s.dynBalls = append(s.dynBalls, ballOf(c))
+		}
+	}
 	for i, owner := range s.dynOwners {
 		if parked && s.dynColliders[i].Kind == protocol.ColliderSphere {
 			continue // a body, the only moving thing that is one: it gives way itself
 		}
-		if b := ballOf(s.dynColliders[i]); owner != id && near(&b) {
+		if owner != id && near(&s.dynBalls[i]) {
 			s.collScratch = append(s.collScratch, s.dynColliders[i])
 		}
 	}

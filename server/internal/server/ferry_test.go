@@ -198,6 +198,7 @@ func TestFerryWalkIn(t *testing.T) {
 				s.mu.Lock()
 				s.dynColliders = sim.AppendVehicleColliders(s.dynColliders[:0], v.def(s.reg), sim.Vec(v.ent.Pos), sim.Quat(v.ent.Quat))
 				s.dynOwners = s.dynOwners[:0]
+				s.dynBalls = nil
 				for range s.dynColliders {
 					s.dynOwners = append(s.dynOwners, v.ent.ID)
 				}

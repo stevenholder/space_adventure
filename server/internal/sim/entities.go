@@ -80,6 +80,9 @@ type StepCtx struct {
 	// Burst sets off a thrown charge (ProjectileState.Burst, the item id)
 	// at a point; the server owns the area damage. Nil: it fizzles.
 	Burst func(at Vec, owner uint32, item string)
+	// Rests is whether World.Step can leave an entity as it is this tick, a
+	// parked vehicle. Nil: none.
+	Rests func(e *Ent) bool
 }
 
 // StepFunc steps a single entity forward by dt.
@@ -147,7 +150,7 @@ func (w *World) Remove(id uint32) {
 func (w *World) Step(dt float64, ctx StepCtx) {
 	for _, id := range w.order {
 		e, ok := w.Ents[id]
-		if !ok {
+		if !ok || ctx.Rests != nil && ctx.Rests(e) {
 			continue
 		}
 		fn, ok := stepRegistry[e.Kind]

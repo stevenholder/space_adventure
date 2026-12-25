@@ -38,11 +38,12 @@ func (c *client) sprintMultWithArmor() float64 {
 }
 
 // gearDueLocked lists the clients whose row changed since their gear was
-// computed or who owe wear. Under s.mu.
-func (s *Server) gearDueLocked() []*client {
+// computed or who owe wear. Each is looked at once in gearSweepTicks, a few in
+// every tick: all of them in one made it the slowest. Under s.mu.
+func (s *Server) gearDueLocked(tick uint32) []*client {
 	var due []*client
 	for _, c := range s.clients {
-		if c.ident == nil {
+		if c.ident == nil || (tick+c.entity.ID)%gearSweepTicks != 0 {
 			continue
 		}
 		if !c.gearSent || c.ident.gen.Load() != c.gearGen || len(c.wearPending) > 0 || len(c.usesPending) > 0 || c.deathWear {
