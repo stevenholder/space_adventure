@@ -114,7 +114,7 @@ type Server struct {
 	vehiclesDue []string
 	vehicleNews map[string]bool
 	loanerSeen  time.Time // when a loaner last stood at the station
-	ferry       ferry     // the scheduled shuttle (ferry.go)
+	ferries     ferries   // the scheduled shuttles (ferry.go)
 	// builders is the public id of whoever owns a building, by the token it is
 	// under: a machine opens holds for its owner. Under mu.
 	builders map[string]string
@@ -503,6 +503,7 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		gate:      gate.New(),
 		clients:   make(map[uint32]*client),
 		reg:       reg,
+		ferries:   newFerries(reg),
 		world:     world,
 		worldEnts: worldEnts,
 		history:   sim.NewHistory(sim.HistoryTicks),
@@ -930,7 +931,7 @@ func (s *Server) tick() {
 		c.hasLastPos = true
 	}
 
-	s.stepFerry(tick)
+	s.stepFerries(tick)
 	s.stepTravel()
 	s.stepNeighbours(tick)
 
@@ -1542,8 +1543,10 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 			frames = append(append(frames, spawnFrame(oc.entity)), lookFrames(oc.entity)...)
 		}
 	}
-	if s.ferry.note.State != "" {
-		frames = append(frames, s.ferryFrame())
+	for _, f := range s.ferries.lines {
+		if f.note.State != "" {
+			frames = append(frames, f.frame())
+		}
 	}
 	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
 }

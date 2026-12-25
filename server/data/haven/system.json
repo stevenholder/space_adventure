@@ -1,5 +1,14 @@
 {
-  "ferry": { "vehicle": "ship.shuttle", "port": [17, 44], "pad": 1, "flight": 60, "stand": 60 },
+  "ferries": [
+    { "id": "station", "name": "Haven Station", "vehicle": "ship.shuttle", "flight": 60, "stand": [60, 60], "offset": 0,
+      "port": { "at": [17, 44] }, "far": { "pad": 1 } },
+    { "id": "compact", "name": "Breakwater", "vehicle": "ship.shuttle.rivet", "flight": 60, "stand": [50, 70], "offset": 40,
+      "port": { "at": [20, 68], "yaw": 90 }, "far": { "zone": "compact", "at": [28, -24], "yaw": 90 } },
+    { "id": "league", "name": "Kiln", "vehicle": "ship.shuttle.switchback", "flight": 60, "stand": [50, 70], "offset": 120,
+      "port": { "at": [20, 68], "yaw": 90 }, "far": { "zone": "league", "at": [-38, -14], "yaw": -90 } },
+    { "id": "assembly", "name": "Canopy", "vehicle": "ship.shuttle.lumen", "flight": 60, "stand": [50, 70], "offset": 200,
+      "port": { "at": [20, 68], "yaw": 90 }, "far": { "zone": "assembly", "at": [42, -2], "yaw": 90 } }
+  ],
   "places": [
     { "id": "haven", "name": "Haven", "origin": [0, 0, 0], "radius": 1500, "leave": 2850, "enter": 2750 },
     { "id": "tidemark", "name": "Tidemark", "origin": [-48500, 32000, -138300], "radius": 1500, "enter": 2750, "closed": "closed" },

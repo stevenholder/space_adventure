@@ -23,8 +23,8 @@ func (s *Server) onDeck(at [2]float64) sim.State {
 // out: always on a planet, in space only on a deck. Under s.mu.
 func (s *Server) canStepOut(c *client) bool {
 	ship, _ := s.vehicleByID(c.seatVehicle)
-	if v := s.vehicleOf(ship); v != nil && v.ID == ferryID {
-		return s.ferryOpen()
+	if f := s.ferryOf(s.vehicleOf(ship)); f != nil {
+		return f.open
 	}
 	if !s.inSpace() {
 		return true

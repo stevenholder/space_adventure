@@ -105,6 +105,7 @@ const TESTS = [
   { name: 't58-ship', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,ship.v1=1', args: ['ship.v1'], scale: '0.1', min: 5, world: TEST },
   { name: 't58-rover', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,vehicle.rover=1', args: ['vehicle.rover'], scale: '0.1', min: 5, world: TEST },
   { name: 't58-haven', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,ship.v1=1,vehicle.rover=1', min: 6, space: true },
+  { name: 't62', file: 't62-lines.mjs', mode: 'bare', start: STD, min: 11 },
   // Two hosts, Haven and space: only with --gateway.
   { name: 't53', file: 't53-crossing.mjs', mode: 'bare', start: STD, min: 4, space: true },
   { name: 't55', file: 't55-station.mjs', mode: 'bare', start: STD, min: 8, space: true },

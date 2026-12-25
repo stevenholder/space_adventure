@@ -94,7 +94,7 @@ namespace SpaceAdventure.Game
         {
             _hintShows = 1;
             string key = Binds.Name(Binds.Of("interact"));
-            if (IsFerry(_seatVehicle)) return _ferry.Hint(key, ServerNow);
+            if (IsFerry(_seatVehicle)) return FerryHint(_seatVehicle);
             if (!SeatSight(out VehicleSight s)) return "";
             var hint = (_seatVehicle, _seat, VehicleRules.Inside(key, s, _seat, _seatAtRest) + VehicleRules.LockHint(Binds.Name(Binds.Of("lock")), s));
             if (hint != _hint) { _hint = hint; _hintSince = Clock.Now; }

@@ -32,30 +32,57 @@ type Place struct {
 	Station *Station `json:"station,omitempty"`
 }
 
-// Ferry is the scheduled shuttle between a planet's port and the station
-// (docs/SHUTTLE.md).
+// Ferry is one line of the scheduled shuttles (docs/SHUTTLE.md): from the
+// planet's port to its station, or to a base on the same planet.
 type Ferry struct {
+	ID      string     `json:"id"`
+	Name    string     `json:"name"` // of the far end
 	Vehicle string     `json:"vehicle"`
-	Port    [2]float64 `json:"port"`   // x and z of its pad there, in the port's tangent frame
-	Pad     int        `json:"pad"`    // the station's pad that is its own, from 0
 	Flight  float64    `json:"flight"` // seconds from pad to pad
-	Stand   float64    `json:"stand"`  // and on each of them
+	Stand   [2]float64 `json:"stand"`  // and at the port and the far end
+	Offset  float64    `json:"offset"` // seconds it leaves the port after the full round
+	Port    FerryEnd   `json:"port"`
+	Far     FerryEnd   `json:"far"`
 }
 
-func (f *Ferry) check(places []Place, vehicles map[string]*Vehicle) error {
-	v := vehicles[f.Vehicle]
+// FerryEnd is a pad: x and z in the frame of a zone, the port's without one,
+// or a pad of the station, from 0. Yaw turns the nose from +Z towards +X.
+type FerryEnd struct {
+	Zone string     `json:"zone,omitempty"`
+	At   [2]float64 `json:"at,omitempty"`
+	Yaw  float64    `json:"yaw,omitempty"`
+	Pad  *int       `json:"pad,omitempty"`
+}
+
+// Round is how long there and back takes, with both stops.
+func (f *Ferry) Round() float64 { return 2*f.Flight + f.Stand[0] + f.Stand[1] }
+
+func (f *Ferry) check(reg *Registry) error {
+	v := reg.Vehicles[f.Vehicle]
 	switch {
+	case f.ID == "" || f.Name == "":
+		return fmt.Errorf("needs an id and a name")
 	case v == nil || v.Moves != MovesAir || v.Crew < 1:
 		return fmt.Errorf("%q is no ship with a crew", f.Vehicle)
-	case f.Flight < 30 || f.Stand < 15:
+	case f.Flight < 30 || min(f.Stand[0], f.Stand[1]) < 15:
 		return fmt.Errorf("no time to fly or to board")
+	case f.Port.Pad != nil:
+		return fmt.Errorf("its port is on the ground")
 	}
-	for i := range places {
-		if st := places[i].Station; st != nil && f.Pad >= 0 && f.Pad < len(st.Pads) {
+	for _, e := range []FerryEnd{f.Port, f.Far} {
+		if _, ok := reg.Zones[e.Zone]; e.Zone != "" && !ok {
+			return fmt.Errorf("no zone %q", e.Zone)
+		}
+	}
+	if f.Far.Pad == nil {
+		return nil
+	}
+	for i := range reg.System {
+		if st := reg.System[i].Station; st != nil && *f.Far.Pad >= 0 && *f.Far.Pad < len(st.Pads) {
 			return nil
 		}
 	}
-	return fmt.Errorf("no station has pad %d", f.Pad)
+	return fmt.Errorf("no station has pad %d", *f.Far.Pad)
 }
 
 // Values of Place.Closed.
@@ -130,7 +157,7 @@ func (reg *Registry) PlaceByID(id string) *Place {
 }
 
 // loadSystem reads system.json; a world without one is alone.
-func loadSystem(fsys fs.FS) ([]Place, *Ferry, error) {
+func loadSystem(fsys fs.FS) ([]Place, []Ferry, error) {
 	raw, err := fs.ReadFile(fsys, "system.json")
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
@@ -139,8 +166,8 @@ func loadSystem(fsys fs.FS) ([]Place, *Ferry, error) {
 		return nil, nil, fmt.Errorf("defs: read system.json: %w", err)
 	}
 	var f struct {
-		Places []Place `json:"places"`
-		Ferry  *Ferry  `json:"ferry"`
+		Places  []Place `json:"places"`
+		Ferries []Ferry `json:"ferries"`
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return nil, nil, fmt.Errorf("defs: parse system.json: %w", err)
@@ -179,5 +206,5 @@ func loadSystem(fsys fs.FS) ([]Place, *Ferry, error) {
 	if spaces != 1 {
 		return nil, nil, fmt.Errorf("defs: system.json: %d places are space, want one", spaces)
 	}
-	return f.Places, f.Ferry, nil
+	return f.Places, f.Ferries, nil
 }

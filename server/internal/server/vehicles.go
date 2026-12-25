@@ -463,7 +463,7 @@ func (s *Server) stand(v *vehicle, id uint32, pos sim.Vec, quat sim.Quat) *sim.E
 		if v.temp {
 			b.Public = sim.PublicLoaner
 		}
-		if v.ID == ferryID {
+		if s.ferryOf(v) != nil {
 			b.Public = sim.PublicFerry
 			e.Data.(*sim.ShipState).Rail = true
 		}
@@ -505,7 +505,7 @@ func (s *Server) sweepVehicles(tick uint32) {
 		if v.gone && v.dirty && !v.handed && now.Sub(v.saved) >= vehicleRetry {
 			s.saveSoon(v) // its row could not be dropped
 		}
-		if v.gone || v.handed || v.held() || v.ID == ferryID {
+		if v.gone || v.handed || v.held() || s.ferryOf(v) != nil {
 			continue
 		}
 		v.look()
