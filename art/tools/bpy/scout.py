@@ -779,7 +779,7 @@ def leaf(name):
         cube(at(.5, z, -t - .003), (abs(x1 - x0) * .8, .008, .03), coal, .002)
     for i in (.12, .5, .88):
         z = z0 + (z1 - z0) * i
-        cube(at(.05, z, -t - .005), (.04, .014, .09), steel, .003)
+        cube(at(.05, z, -t - .001), (.04, .006, .09), steel, .002)       # thin: the shoe goes by a centimetre away
 
     def board(k0, k1, a, b, color, h=.006, cut=0., lift=0.):
         """A board on it from share k0 to k1, z a to b; `cut` takes its corners at the seam."""
