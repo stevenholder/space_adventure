@@ -822,7 +822,7 @@ def verges():
             if math.hypot(e, n) > 164 and k < 170 and bare(e, n, 2.5) and lay_(kinds[k % 5], e, n, rng.choice((0, 90, 180, 270))+rng.uniform(-8, 8)):
                 k += 1
     spare = [(math.hypot(i*7, j*7), i*7+rng.uniform(-2, 2), j*7+rng.uniform(-2, 2)) for i in range(-48, 44) for j in range(-36, 36)]
-    k = 0
+    k, since = 0, len(put)
     for r, e, n in sorted(spare):                                # brush and stones where even that has no room, from the ring outward
         if 138 < r and k < 190 and bare(e, n, 1) and not any(math.hypot(e-x, n-y) < 6.5 for x, y in few) and inside(e, n, 0) and b.dry(e, n, 5):
             name, yaw = ('brush', 'boulders', 'brush')[k % 3], rng.uniform(0, 360)
@@ -830,6 +830,7 @@ def verges():
                 b.add(name, e, n, yaw, 0)
                 few.append((e, n))
                 k += 1
+    loosen(since)
 
 
 def green():
