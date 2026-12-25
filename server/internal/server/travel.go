@@ -118,7 +118,7 @@ func (s *Server) stepTravel() {
 	s.expireArrivals()
 	for _, e := range s.worldEnts {
 		v, ok := e.Data.(*sim.ShipState)
-		if !ok || v.Held {
+		if !ok || v.Held || v.Rail { // the shuttle: ferry.go
 			continue
 		}
 		to, gap, speed, ahead := s.border(sim.Vec(e.Pos), sim.Vec(e.Vel))
@@ -172,18 +172,23 @@ func (s *Server) travel(e *sim.Ent, v *sim.ShipState, t *trip, to *defs.Place, g
 	case t.state == tripReserved && !s.unchanged(t, v):
 		s.cancelTrip(t) // somebody came aboard, got out or went down: it is asked again
 	case t.state == tripReserved && gap <= 0:
-		t.state = tripFrozen
-		v.Held = true
-		for _, c := range t.crew {
-			c.frozen.Store(true)
-		}
-		t.tell(protocol.Transfer{ID: t.tr.ID, Phase: protocol.PhaseHold})
-		s.mesh.crossing.Add(1)
-		go s.cross(t, time.Now())
+		s.freeze(t, v)
 	case t.state == tripReserved && time.Since(t.extended) >= travelExtend:
 		t.extended = time.Now()
 		go s.extend(t)
 	}
+}
+
+// freeze stops a reserved ship at the border and hands it over. Under s.mu.
+func (s *Server) freeze(t *trip, v *sim.ShipState) {
+	t.state = tripFrozen
+	v.Held = true
+	for _, c := range t.crew {
+		c.frozen.Store(true)
+	}
+	t.tell(protocol.Transfer{ID: t.tr.ID, Phase: protocol.PhaseHold})
+	s.mesh.crossing.Add(1)
+	go s.cross(t, time.Now())
 }
 
 // canTravel is whether c's game asked to cross, through a gateway.
@@ -659,8 +664,9 @@ func (s *Server) departed(t *trip) {
 	s.mu.Lock()
 	seen := false
 	if e := s.world.Ents[t.ship]; e != nil {
-		s.leaveGhost(t, e)
-		seen = true
+		if seen = !e.Data.(*sim.ShipState).Rail; seen {
+			s.leaveGhost(t, e)
+		}
 		if v := s.vehicleOf(e); v != nil {
 			delete(s.vehicles, v.ID)
 			s.tellOwner(v.Owner) // a passenger's, if the thief took them along: it is elsewhere now

@@ -53,7 +53,7 @@ func TestSystemLayout(t *testing.T) {
 
 func TestSystemChecked(t *testing.T) {
 	load := func(place string) error {
-		_, err := loadSystem(fstest.MapFS{"system.json": {Data: []byte(`{"places":[{"id":"space"},` + place + `]}`)}})
+		_, _, err := loadSystem(fstest.MapFS{"system.json": {Data: []byte(`{"places":[{"id":"space"},` + place + `]}`)}})
 		return err
 	}
 	if err := load(`{"id":"a","radius":10,"enter":20,"closed":"hot"}`); err != nil {

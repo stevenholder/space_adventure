@@ -177,6 +177,7 @@ const (
 	EventDowned          uint16 = 0x0015 // Phase 31: u16 bleed_left | u16 bleed_max | u32 actor | u8 channel | u16 channel_ticks (ticks), broadcast
 	EventVehicles        uint16 = 0x0018 // unicast to their owner on join and on every change: JSON list of {id,def,entity,place,state,pos,locked,auto} (docs/VEHICLES.md)
 	EventVehicleTaken    uint16 = 0x0019 // unicast to who owned it, at once or at the next sign-in: JSON {id,def,by}
+	EventFerry           uint16 = 0x001B // to everybody on join and on every change: JSON {state,tick,cases} (docs/SHUTTLE.md)
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )

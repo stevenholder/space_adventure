@@ -42,6 +42,10 @@ type ShipState struct {
 	// decided (docs/SERVER-MESH.md). Never on a single host.
 	Held bool
 
+	// Rail is a ship that somebody else moves along a path, the scheduled shuttle
+	// (docs/SHUTTLE.md): it has no flight model.
+	Rail bool
+
 	// This tick's sanitised pilot input, written by the gateway before
 	// World.Step and zero whenever seat 1 is empty — the unpiloted ship
 	// coasts and stops on the same step, no special case.

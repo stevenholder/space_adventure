@@ -46,7 +46,7 @@ func TestVehicleRows(t *testing.T) {
 		}
 	}
 	var p struct{ Vehicles []Vehicle }
-	if err := json.Unmarshal(reg.Payload, &p); err != nil || len(p.Vehicles) != 2 || p.Vehicles[0].ID != "vehicle.rover" {
+	if err := json.Unmarshal(reg.Payload, &p); err != nil || len(p.Vehicles) != 3 || p.Vehicles[0].ID != "vehicle.rover" {
 		t.Errorf("payload vehicles %v %v", p.Vehicles, err)
 	}
 }

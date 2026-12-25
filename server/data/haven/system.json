@@ -1,4 +1,5 @@
 {
+  "ferry": { "vehicle": "ship.shuttle", "port": [17, 44], "pad": 1, "flight": 60, "stand": 60 },
   "places": [
     { "id": "haven", "name": "Haven", "origin": [0, 0, 0], "radius": 1500, "leave": 2850, "enter": 2750 },
     { "id": "tidemark", "name": "Tidemark", "origin": [-48500, 32000, -138300], "radius": 1500, "enter": 2750, "closed": "closed" },

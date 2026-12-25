@@ -22,10 +22,13 @@ func (s *Server) onDeck(at [2]float64) sim.State {
 // canStepOut is whether a seated body has something to stand on where it gets
 // out: always on a planet, in space only on a deck. Under s.mu.
 func (s *Server) canStepOut(c *client) bool {
+	ship, _ := s.vehicleByID(c.seatVehicle)
+	if v := s.vehicleOf(ship); v != nil && v.ID == ferryID {
+		return s.ferryOpen()
+	}
 	if !s.inSpace() {
 		return true
 	}
-	ship, _ := s.vehicleByID(c.seatVehicle)
 	if ship == nil || ship.Flags&protocol.FlagGrounded == 0 {
 		return false
 	}

@@ -13,7 +13,7 @@ const (
 )
 
 // MaxSeats is the most seats a vehicle may have; it sizes the seat array.
-const MaxSeats = 3
+const MaxSeats = 8
 
 // MaxVehicles is how many somebody may own and still make another.
 const MaxVehicles = 5
@@ -34,12 +34,15 @@ type Vehicle struct {
 	Cargo  float64       `json:"cargo"` // kg, 0 for no hold
 	Lock   float64       `json:"lock"`  // seconds to break in, 0 for no lock
 	Clear  float64       `json:"clear"` // metres kept free where it is put down
+	// Crew is how many of the first seats an NPC crew has (docs/SHUTTLE.md).
+	Crew int `json:"crew,omitempty"`
 }
 
 // VehicleSeat is where a seated body's origin and eye are.
 type VehicleSeat struct {
 	Pos [3]float64 `json:"pos"`
 	Eye [3]float64 `json:"eye"`
+	Yaw float64    `json:"yaw,omitempty"` // degrees from ahead, how one sits
 }
 
 // VehicleHull is what a vehicle collides with: Box is what bodies and other
@@ -51,6 +54,15 @@ type VehicleHull struct {
 		Half   [3]float64 `json:"half"`
 	} `json:"box"`
 	Spheres []HullSphere `json:"spheres"`
+	// Rooms replace Box where there are any: a vehicle one can walk into.
+	Rooms []RoomBox `json:"rooms,omitempty"`
+}
+
+// RoomBox is one solid part of a vehicle, turned by Pitch degrees about its X.
+type RoomBox struct {
+	Center [3]float64 `json:"center"`
+	Half   [3]float64 `json:"half"`
+	Pitch  float64    `json:"pitch,omitempty"`
 }
 
 // HullSphere is one sphere of a hull.
@@ -110,12 +122,19 @@ func (v *Vehicle) check() error {
 		return fmt.Errorf("no hull spheres")
 	case v.Hitbox.Radius <= 0 || v.Hitbox.Height <= 0 || v.Health <= 0 || v.Clear <= 0:
 		return fmt.Errorf("hitbox, health and clear are positive")
+	case v.Crew < 0 || v.Crew > len(v.Seats):
+		return fmt.Errorf("a crew of %d in %d seats", v.Crew, len(v.Seats))
 	case v.Cargo < 0 || v.Lock < 0:
 		return fmt.Errorf("cargo and lock are not negative")
 	}
 	for _, h := range v.Hull.Box.Half {
 		if h <= 0 {
 			return fmt.Errorf("the hull box has no size")
+		}
+	}
+	for _, b := range v.Hull.Rooms {
+		if b.Half[0] <= 0 || b.Half[1] <= 0 || b.Half[2] <= 0 {
+			return fmt.Errorf("a room box has no size")
 		}
 	}
 	for _, s := range v.Hull.Spheres {
