@@ -47,7 +47,11 @@ public partial class Boot
         }
         foreach (EntityView v in _views.All)
             if (v.PublicKind == "ferry" && v.Model != null && v.Root != null)
-                ShuttleBody.Of(v, _views, _sfx).Tend(dt, FerryOf(v), now, _seatVehicle == v.Id);
+                ShuttleBody.Of(v, _views, _sfx).Tend(dt, _seatVehicle == v.Id, new FlightFeed
+                {
+                    Note = FerryOf(v), Now = now, Ground = _here?.Space == true ? null : _terrain,
+                    Passengers = _views.All.Count(b => b.ParentId == v.Id),
+                });
     }
 
     /// <summary>
@@ -185,7 +189,7 @@ public sealed partial class EntityViews
     /// A step a frame, and nobody else in the next 0.2 s: a person takes 30 to 60 ms
     /// to make, and their file, if it is the first of them, over a second to read.
     /// </summary>
-    internal IEnumerable<bool> Crew(EntityView vehicle, VehicleDef.SeatDef seat, string body, string role)
+    internal IEnumerable<bool> Crew(EntityView vehicle, VehicleDef.SeatDef seat, string body, string role, System.Action<Node3D> seated)
     {
         foreach (string model in new[] { body, "hair." + HavenLook.For(role)?.Hair })
             foreach (bool step in _assets.PrepareModel(model)) yield return step;
@@ -200,6 +204,7 @@ public sealed partial class EntityViews
             view.Anim = CharacterAnim.For(model);
             view.Anim?.Sit("sit_drive");
             Dress(view);
+            seated(model);
         });
         for (double next = Clock.Now + GentlyEvery; Clock.Now < next;) yield return false;
     }
@@ -213,6 +218,8 @@ internal sealed partial class ShuttleBody : Node3D
     private readonly List<OmniLight3D> _lamps = new();
     private readonly List<Node3D> _cases = new();
     private AnimationPlayer _clips;
+    private FlightDeck _deck;
+    private string _maker = "";
     private Sfx _sfx;
     private Node _hum;
     private readonly List<(Node3D Node, Basis Level)> _nacelles = new();
@@ -230,8 +237,13 @@ internal sealed partial class ShuttleBody : Node3D
         return body;
     }
 
+    /// <summary>The sound of this maker's engines, or the default shuttle's: `ship.shuttle.rivet` has `shuttle.engine.rivet`.</summary>
+    private string Own(string sound) => _maker != "" && _sfx.Has(sound + _maker) ? sound + _maker : sound;
+
     private void Dress(EntityView v, EntityViews views)
     {
+        const string plain = "ship.shuttle";
+        _maker = v.Label.StartsWith(plain + ".") ? v.Label[plain.Length..] : "";
         _clips = AssetRegistry.Descendants<AnimationPlayer>(v.Model).FirstOrDefault();
         if (_clips != null) _clips.Active = false; // Pose
         for (int i = 0; AssetRegistry.FindNode(v.Model, $"case.{i}") is Node3D c; i++) _cases.Add(c);
@@ -258,13 +270,16 @@ internal sealed partial class ShuttleBody : Node3D
             AddChild(lamp);
         }
         if (views.Defs.Vehicle(v.Label) is not { Crew: >= 2 } def) return;
-        _boarding = views.Crew(v, def.Seats[0], "char.player", "npc.haven.pilot")
-            .Concat(views.Crew(v, def.Seats[1], "char.player.f", "npc.haven.copilot")).GetEnumerator();
+            _deck = new FlightDeck(v.Root, v.Model, def);
+            _boarding = views.Crew(v, def.Seats[0], "char.player", "npc.haven.pilot", body => _deck.Sit(0, body))
+                .Concat(views.Crew(v, def.Seats[1], "char.player.f", "npc.haven.copilot", body => _deck.Sit(1, body))).GetEnumerator();
     }
 
-    internal void Tend(float dt, FerryNote note, double now, bool aboard)
+    /// <summary>`feed` says where the flight is; how far its parts have moved is added here for the instruments.</summary>
+    internal void Tend(float dt, bool aboard, FlightFeed feed)
     {
         if (_boarding?.MoveNext() == false) _boarding = null;
+        (FerryNote note, double now) = (feed.Note, feed.Now);
         bool open = note.Open(now), flying = note.State == FerryNote.Away;
         // One that comes into view in the air has long lifted off.
         _aloft = note.State == FerryNote.Boarding ? 0 : note.State == FerryNote.Away ? _aloft + dt : 99;
@@ -289,11 +304,13 @@ internal sealed partial class ShuttleBody : Node3D
         foreach (ShaderMaterial f in _flames) f.SetShaderParameter("light", _power);
         foreach (OmniLight3D l in _lamps) l.LightEnergy = _power * 2.2f;
 
-        if (_power > 0 && !IsInstanceValid(_hum)) _hum = _sfx.Loop("shuttle.engine", this, new Vector3(0, 3, -4), 2f);
+        if (_power > 0 && !IsInstanceValid(_hum)) _hum = _sfx.Loop(Own("shuttle.engine"), this, new Vector3(0, 3, -4), 2f);
         if (_power <= 0 && _hum != null) { Sfx.Stop(_hum, 1.5f); _hum = null; }
         if (_seen && open != _wasOpen) _sfx.PlayAt("shuttle.hatch", ToGlobal(new Vector3(0, 1.5f, -7.6f)), aboard ? -4 : 0);
-        if (_seen && flying != _wasFlying) _sfx.PlayAt(flying ? "shuttle.launch" : "shuttle.land", GlobalPosition, aboard ? -6 : 0);
+        if (_seen && flying != _wasFlying) _sfx.PlayAt(flying ? Own("shuttle.launch") : "shuttle.land", GlobalPosition, aboard ? -6 : 0);
         (_wasOpen, _wasFlying, _seen) = (open, flying, true);
+        (feed.Power, feed.Upright, feed.Gear, feed.Ramp) = (_power, 1 - _level, 1 - _gear, 1 - _ramp);
+        _deck?.Step(feed);
     }
 
     /// <summary>

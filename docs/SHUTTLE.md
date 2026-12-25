@@ -50,6 +50,30 @@ The row of player ships stays where the server puts it: x 0, z 25, 35, 45, 55, 6
 East of it the shuttle, west of it the cargo yard. At least 5 m stay clear to walk
 on both sides of the row, and the road north leaves the field at x 0.
 
+## Instruments
+
+What the crew hold and read (#413), after `docs/art-direction/flight/pilot-C.webp`.
+Drawing only: nothing here goes to the server.
+
+| Node | What |
+|---|---|
+| `yoke.0`, `yoke.1` | the pilot's and the copilot's yoke: turns with the turn, comes back in a climb, up to 28 degrees and 4.5 cm. Both hands stay on it, at the empties `grip.n` (right) and `fore.n` (left) |
+| `screen.0` | the pilot's row: compass with the way to the pad, speed, artificial horizon, height with climb, what comes next and when, gear and ramp |
+| `screen.1` | the copilot's row: the route, engine power, artificial horizon, how far the engines are turned, seats and cargo, height over the ground, gear and ramp |
+| `hud.0`, `hud.1` | a head-up display on clear glass: horizon and pitch lines where they are outside, a mark on the pad, heading, speed, height, climb, time left |
+
+- Speed is in m/s, as in a player's ship. `ALT` is the height over the port's field, `GND`
+  over what is below: ground, sea, or a pad's deck.
+- They are on for whoever is within 14 m of the cockpit and dark for all others.
+- The numbers come from where the shuttle is drawn and from the event `ferry`
+  (`client/shared/Core/FlightDeckRules.cs`; the drawing is `client/godot/Game/FlightDeck.cs`).
+- A model without these nodes is drawn as it is.
+
+Each maker's engines have their own loop and launch sound, `shuttle.engine.<maker>` and
+`shuttle.launch.<maker>` (`art/tools/sfx.py`): Rivet Works low and throbbing, Switchback an
+uneven open burner, Lumen a clean whine over soft air. The default shuttle has the plain
+ones. Hatch and landing are the same for all (#414).
+
 ## Lines to the bases
 
 **Requested by Steven, 2026-12-24 ([#406](https://github.com/stevenholder/space_adventure/issues/406)).** Three more shuttles fly between Haven Port

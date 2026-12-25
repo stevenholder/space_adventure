@@ -2592,8 +2592,8 @@ namespace SpaceAdventure.Game
             double alt = p.Length - ground.SampleRadius(p.Normalized());
             string air = ground.Deck != null ? "DECK " : space ? "SPACE" : "ATMO ";
             _hudView.SetFlight(pilot
-                ? $"{v.Length,6:F1} m/s   alt {alt,5:F0} m   {air}   PILOT"
-                : $"alt {alt,5:F0} m   {air}   PASSENGER");
+                ? $"{v.Length,6:F1} m/s   alt {System.Math.Round(alt) + 0.0,5:F0} m   {air}   PILOT"
+                : $"alt {System.Math.Round(alt) + 0.0,5:F0} m   {air}   PASSENGER");
         }
 
         private IEnumerable<(Vector3, string)> HavenSites()

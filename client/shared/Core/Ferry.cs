@@ -25,6 +25,10 @@ namespace SpaceAdventure.Game
         [JsonProperty("end")] public int End { get; set; }
         [JsonProperty("next")] public uint Next { get; set; }
 
+        /// <summary>The name of the far end, and where it stands at the port and there, in the coordinates of this host.</summary>
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("stops")] public double[][] Stops { get; set; }
+
         public const string None = "none", Boarding = "boarding", Away = "away";
 
         public static FerryNote Parse(string json)
