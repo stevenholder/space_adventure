@@ -10,7 +10,7 @@
     "sfx": "${BLENDER:-$HOME/opt/blender/4.5.14/blender} -b --python tools/sfx.py --",
     "verify": "node tools/verify.mjs",
     "render": "python3 tools/render_check.py",
-    "test": "node tools/verify_sfx.mjs && python3 tools/glb.py && node tools/fists.mjs --check && node tools/verify.mjs && node tools/import_pack.mjs --selftest",
+    "test": "node tools/verify_sfx.mjs && python3 tools/glb.py && node tools/fists.mjs --check && node tools/verify.mjs && node tools/solids.mjs && node tools/import_pack.mjs --selftest",
     "import": "for r in recipes/*.json; do node tools/import_pack.mjs \"$r\" || exit 1; done",
     "mobs": "B=\"env LD_LIBRARY_PATH=/usr/lib/wsl/lib:$LD_LIBRARY_PATH ${BLENDER:-$HOME/opt/blender/4.5.14/blender}\"; $B -b --python tools/bpy/mobs.py && node tools/mobs.mjs",
     "props:vendor": "B=\"env LD_LIBRARY_PATH=/usr/lib/wsl/lib:$LD_LIBRARY_PATH ${BLENDER:-$HOME/opt/blender/4.5.14/blender}\"; $B -b --python tools/bpy/props_vendor.py && node tools/props_vendor.mjs"

@@ -100,14 +100,14 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 - **Frame:** 1 unit is 1 m; origin on the ground in the middle of the footprint; the front is +Z in the game.
 - **Solids come from the model.** The Blender script marks them as it builds, and the export writes
   `art/structs/<file>.solids.json` beside the model: `solids` (`kind` box or tread, `center`, `half`,
-  `quat`) and `points` (`name`, `pos`, `yaw`). Nobody types a collider. A doorway is a gap, never a box.
-- **Points:** `door`, `bay` (a truck's middle, facing out), `stock.N` (where a pallet of supplies
+  `quat`) and `points` (`name`, `pos`, `yaw` in degrees, as in a zone file). Nobody types a collider. A doorway is a gap, never a box.
+- **Points** (a second one of a kind is `door.2`)**:** `door`, `bay` (a truck's middle, facing out), `stock.N` (where a pallet of supplies
   stands), `post.N` (a guard), `work.N` (a worker), `capture`, `spawn`, `roof`.
 - **Marks:** what changes with the owner is mesh nodes named `mark.*`. Everything else stays.
 - **Work buildings are enterable:** two ways in on foot at least, an upper level or a way to the roof,
   a truck bay, and no spot that sees every door. About a third of the homes are enterable.
-- **Budgets:** building 14,000 triangles, landmark 30,000, small prop 3,000, with a `lod1` at a
-  quarter or less for whatever is over 2,000. Repeated small things are pieces of their own, drawn many
+- **Budgets:** building 14,000 triangles, landmark 30,000, small prop 3,000, with a `lod1` (a
+  model of its own, id `<id>.lod1`) at a quarter or less for whatever is over 2,000. Repeated small things are pieces of their own, drawn many
   at a time. Baked detail uses at most one 2048 atlas for each model.
 - A generated model (Tripo, TRELLIS) is a source: reduced and baked in Blender, scaled to these
   measures, with solids of its own. The heavy source stays out of git. The concept paintings are looked
@@ -119,6 +119,7 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 |---|---|
 | Ground | the generator, the pack, both samplers, the client's terrain and water |
 | Decks | driving on boxes, the truck |
+| Kit tool | `art/tools/bpy/frontier_kit.py`, `frontier_tex.py`, `frontier_look.py`, `art/tools/solids.mjs` ([art/README.md](../art/README.md)) |
 | Compact, League, Assembly | one kit and one capital each: `art/tools/bpy/frontier_<faction>.py`, `server/data/frontier/sites/<ID>.json` |
 | War | factions (#120), supply, capture (#121), raids (#122), stores (#125) |
 
