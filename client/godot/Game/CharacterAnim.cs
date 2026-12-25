@@ -138,7 +138,7 @@ namespace SpaceAdventure.Game
             if (model != null) _rest = model.Transform;
             Mix(_player);
             _timed = _player.HasAnimation("fp_idle");
-            if (_timed && model != null) _legs = LegTurn.For(model, player);
+            if (_timed && model != null) _turns = BodyTurn.For(model, player);
             // Everything loops except dying, which holds its last frame -- a
             // body that loops its own death animation is a bug you cannot unsee.
             foreach (string name in _player.GetAnimationList())
@@ -225,8 +225,11 @@ namespace SpaceAdventure.Game
         /// <summary>The rate the player is playing at now (for the rig's gait log).</summary>
         public float Rate => _player.SpeedScale;
 
-        /// <summary>The legs' turn toward the way the body moves; null for a body that is not on the human skeleton.</summary>
-        private readonly LegTurn _legs;
+        /// <summary>Turns the legs the way the body moves and tilts it to where it looks; null for a body that is not on the human skeleton.</summary>
+        private readonly BodyTurn _turns;
+
+        /// <summary>Degrees the body looks up (another player's view, off the wire).</summary>
+        public float Pitch;
 
         // ---- off the ground -------------------------------------------------
         /// <summary>
@@ -259,7 +262,7 @@ namespace SpaceAdventure.Game
                     if (AirStart(_airFor, rise) is not string start || !_player.HasAnimation(start)) return null;
                     (_inAir, _airClip) = (true, start);
                 }
-                else if (_airClip == "jump" && _airFor > _player.GetAnimation("jump").Length) _airClip = "fall";
+                else if (_airClip == "jump" && _airFor > _player.GetAnimation("jump").Length + FallAfter) _airClip = "fall";
                 return Clip(_player, _airClip + hold, Class);
             }
             bool landed = _inAir && _airFor > LandAfter;
@@ -325,7 +328,8 @@ namespace SpaceAdventure.Game
         {
             float dt = Mathf.Max((float)Clock.Dt, 0f);
             bool stepping = !dead && !downed && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
-            bool back = _legs != null && _legs.Aim(stepping ? move : null, dt);
+            _turns?.Look(dead || downed ? 0f : Pitch, Armed && !Class.StartsWith("_melee"));
+            bool back = _turns != null && _turns.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
             {
                 _wasDowned = true;

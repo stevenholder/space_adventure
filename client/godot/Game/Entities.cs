@@ -906,13 +906,22 @@ namespace SpaceAdventure.Game
                 if (view.HasLastDrawn && dt > 1e-5f)
                 {
                     float instant = distance / dt;
+                    if (view.Type == EntityType.Player)   // over the ground: a jump straight up is no walk
+                    {
+                        Vector3 way = drawn - view.LastDrawn, up = view.Root.GlobalBasis.Y.Normalized();
+                        instant = (way - up * way.Dot(up)).Length() / dt;
+                    }
                     view.Speed = Mathf.Lerp(view.Speed, instant, 0.25f);
                     view.Move = view.Move.Lerp((drawn - view.LastDrawn) / dt, 0.25f);
                 }
                 view.LastDrawn = drawn;
                 view.HasLastDrawn = true;
                 bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
-                if (view.Type == EntityType.Player) view.Anim?.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
+                if (view.Type == EntityType.Player && view.Anim != null)
+                {
+                    view.Anim.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
+                    view.Anim.Pitch = Mathf.RadToDeg(kv.Value.Pitch);
+                }
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
                     view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
@@ -1641,7 +1650,7 @@ namespace SpaceAdventure.Game
 
         private Node3D _weapon, _proxy, _proxyGrip, _proxyFore;
         private HandIk _ik;
-        private int _handR = -1, _handL = -1, _shoulderL = -1;
+        private int _handR = -1, _handL = -1, _shoulderL = -1, _upperR = -1, _upperL = -1;
         private Transform3D _boneToHoldR, _boneToHoldL;   // the hold empties in their hand bones' frames
         private Transform3D _gripInv, _foreInv;           // the weapon's frame from its grip's / fore-end's
         private bool _left, _twoHand, _released;
@@ -1726,6 +1735,8 @@ namespace SpaceAdventure.Game
                 tp._twoHand = hold == "rifle" || hold == "melee2h";
             }
 
+            tp._upperR = BoneMirror.Find(sk, "upperarm_r");
+            tp._upperL = BoneMirror.Find(sk, "upperarm_l");
             sk.AddChild(tp);
             // Pose anatomy pass: guns take the elbow the arm wants (HandIk.Straight:
             // the least wrist and forearm roll), not only the clip's -- the UAL
@@ -1838,6 +1849,13 @@ namespace SpaceAdventure.Game
                     if (dir.LengthSquared() > 1e-6f) w.Origin += dir.Normalized() * _pull * eL;
                 }
             }
+            // Aimed up or down: the spine has its share (BodyTurn), the gun tips the rest of the way about the shoulders.
+            if (eR > 0f && _upperR >= 0 && _upperL >= 0 && sk.HasMeta(BodyTurn.GunMeta) && (float)sk.GetMeta(BodyTurn.GunMeta) is float up && up != 0f)
+            {
+                Vector3 pivot = sk.GlobalTransform * ((sk.GetBoneGlobalPose(_upperR).Origin + sk.GetBoneGlobalPose(_upperL).Origin) / 2f);
+                var tip = new Basis(sk.GlobalBasis.X.Normalized(), Mathf.DegToRad(up * eR));
+                w = new Transform3D(tip * w.Basis, pivot + tip * (w.Origin - pivot));
+            }
             if (_proxy != null && IsInstanceValid(_proxy)) _proxy.GlobalTransform = w;
 
             _ik.WeightR = eR;
@@ -1909,6 +1927,9 @@ namespace SpaceAdventure.Game
             return $"{root?.Name}/{body}";
         }
 
+        /// <summary>Degrees a weapon's barrel points over level: the holder of a model carries it muzzle to +Z.</summary>
+        internal static float BarrelUp(Node3D weapon, Vector3 up) => Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(weapon.GlobalBasis.Z.Normalized().Dot(up), -1f, 1f)));
+
         public static void Sample(AlignToForearm a)
         {
             if (IkOff && a.Tp != null) a.Tp.ForceOff = true;
@@ -1931,7 +1952,7 @@ namespace SpaceAdventure.Game
                 if (acc.N == 0) continue;
                 string left = acc.NL > 0 ? $"L {acc.MinL * 100:F1}/{acc.SumL / acc.NL * 100:F1}/{acc.MaxL * 100:F1} cm" : "L none";
                 GD.Print(FormattableString.Invariant(
-                    $"hands: {Name(a)} {a.Hold} {phase} n={acc.N} R {acc.MinR * 100:F1}/{acc.SumR / acc.N * 100:F1}/{acc.MaxR * 100:F1} cm {left} ikL={a.Tp?.WeightL ?? 0:F2} short={a.Tp?.Short ?? 0:F3} pull={a.Tp?.Pull ?? 0:F3} wrist={a.Tp?.Wrists.r ?? -1:F0},{a.Tp?.Wrists.l ?? -1:F0} anat={a.Tp?.Anat ?? "-,-"} speed={acc.SumSpeed / acc.N:F2} rate={acc.SumRate / acc.N:F2} clips={acc.Clips}"));
+                    $"hands: {Name(a)} {a.Hold} {phase} n={acc.N} R {acc.MinR * 100:F1}/{acc.SumR / acc.N * 100:F1}/{acc.MaxR * 100:F1} cm {left} ikL={a.Tp?.WeightL ?? 0:F2} short={a.Tp?.Short ?? 0:F3} pull={a.Tp?.Pull ?? 0:F3} wrist={a.Tp?.Wrists.r ?? -1:F0},{a.Tp?.Wrists.l ?? -1:F0} anat={a.Tp?.Anat ?? "-,-"} speed={acc.SumSpeed / acc.N:F2} rate={acc.SumRate / acc.N:F2} up={BarrelUp(a.Weapon, a.Model.GlobalBasis.Y.Normalized()):F0} clips={acc.Clips}"));
             }
             Tracks[a] = new Track { Last = t.Last, Has = true, Speed = t.Speed };
         }

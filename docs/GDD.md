@@ -291,10 +291,18 @@ first person. Armor dresses the same skeleton (art/README.md).
 bodies carry one jog and one sprint, both straight ahead. For a body that
 moves sideways or at an angle the client turns the gait's legs toward its
 motion (half at the pelvis, half at the hips, the spine turned back), and for
-one that moves backwards it plays the gait in reverse (`LegTurn`). Every
+one that moves backwards it plays the gait in reverse (`BodyTurn`). Every
 human body gets it: other players, NPCs on the shared skeleton, and your own
 legs and shadow. Nothing on the wire says so: it is read off the motion as
 drawn.
+
+**You see where another player aims.** The view pitch in every snapshot
+(`pitch_q`) tilts the drawn body: half of it in the back (at most 35 degrees),
+the rest in the neck and in the gun, which tips about the shoulders with both
+hands on it. So the head and the barrel stand at the whole angle, and level
+when the player looks level. With a blade or empty hands only the head and a
+little of the back follow. Visual only: hits never read it. NPCs send no
+pitch and aim level (defaults, open to review).
 
 **A jump is seen.** A player off the ground plays `jump` (as long as a jump
 on level ground hangs, 0.92 s), then `fall` until it lands, and `land` when

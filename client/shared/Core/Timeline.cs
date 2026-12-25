@@ -36,6 +36,8 @@ namespace SpaceAdventure.Game
         public bool EnginesOff;
         /// <summary>Its feet are off the ground.</summary>
         public bool Air;
+        /// <summary>How far up it looks, radians.</summary>
+        public float Pitch;
 
         // Phase 4 occupancy, carried through so the renderer can apply the
         // GDD rule "a seated body is not rendered" without a second lookup.
@@ -109,6 +111,7 @@ namespace SpaceAdventure.Game
                     // A resident's activity, or a ship's cruise drive: the same two bits.
                     Activity = (byte)(e.Flags & EntityFlags.ResidentMask),
                     EnginesOff = (e.Flags & EntityFlags.EnginesOff) != 0,
+                    Pitch = e.Pitch,
                     Air = (e.Flags & EntityFlags.Grounded) == 0,
                     ParentId = e.ParentId,
                     Seat = e.Seat,
@@ -203,6 +206,7 @@ namespace SpaceAdventure.Game
                     p.Pos = Lerp(from.Pos, p.Pos, k);
                     p.Facing = Lerp(from.Facing, p.Facing, k);
                     p.Rot = RenderSmoother.Nlerp(from.Rot, p.Rot, k);
+                    p.Pitch = from.Pitch + (p.Pitch - from.Pitch) * k;
                 }
                 _out[kv.Key] = p;
             }

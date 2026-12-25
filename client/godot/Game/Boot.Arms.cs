@@ -18,6 +18,8 @@
 //            the predictor ignored)
 //   -uiThirdMove <deg>              with -uiThirdSpeed: it moves this way off the way it
 //            faces (90 its right, 180 backwards)
+//   -uiThirdAim <deg>               it looks (and points its gun) that far up; the log's `gun=`
+//            is what the barrel does
 //   -uiThirdJump <secs>             it jumps that long after it appears, and every 2 s from then on
 //   -uiThirdRevive <secs>           ...and gets up (revive) that long after it appears
 //   -uiThirdFps <secs>              rig: freeze the stand-in's clip that far in (a
@@ -42,7 +44,7 @@ namespace SpaceAdventure.Game
         private OmniLight3D _thirdLight;
         private double _thirdLog;
         private bool _thirdDowned;
-        private float _thirdHeading, _thirdJump = -1f;
+        private float _thirdHeading, _thirdAim, _thirdJump = -1f;
         private Vector3 _thirdMove;
         private double _thirdBorn = -1, _thirdRevive = -1, _thirdFreeze = -1;
         private float _thirdSpeedOverride = -1f;
@@ -75,6 +77,7 @@ namespace SpaceAdventure.Game
             _thirdSpeedOverride = G("-uiThirdSpeed", -1f);
             _thirdRevive = G("-uiThirdRevive", -1f);
             _thirdHeading = G("-uiThirdMove", 0f);
+            _thirdAim = G("-uiThirdAim", 0f);
             _thirdJump = G("-uiThirdJump", -1f);
             _thirdFreeze = G("-uiThirdFps", -1f);
             _viewModel.RigThird = true;
@@ -141,6 +144,7 @@ namespace SpaceAdventure.Game
                 stood = _thirdPos + _thirdPos.Normalized() * (Rules.JumpSpeed * hop - Rules.Gravity * hop * hop / 2);
             }
             v.Anim?.Air(rise);
+            if (v.Anim != null) v.Anim.Pitch = _thirdAim;
             EntityViews.Place(v.Root, stood, _thirdFwd);
             Vector3 at = v.Root.GlobalPosition;
             // Speed: the drag's own, else the predictor's ground speed (the drawn
@@ -199,10 +203,13 @@ namespace SpaceAdventure.Game
             if (now - _thirdLog > 1.0)
             {
                 _thirdLog = now;
-                GD.Print(FormattableString.Invariant($"rig: third {v.Anim?.Current} speed={_thirdSpeed:F2} drawn={_thirdJitter:F2} rate={v.Anim?.Rate:F2} slide={Planted():F2} downed={downed}"));
+                GD.Print(FormattableString.Invariant($"rig: third {v.Anim?.Current} speed={_thirdSpeed:F2} drawn={_thirdJitter:F2} rate={v.Anim?.Rate:F2} slide={Planted():F2} gun={BarrelUp(v, upG):F1} downed={downed}"));
                 _footSpeeds.Clear();
             }
         }
+
+        /// <summary>Degrees the held weapon points above level (HandsLog.BarrelUp).</summary>
+        private static float BarrelUp(EntityView v, Vector3 up) => v.Held != null && IsInstanceValid(v.Held) ? HandsLog.BarrelUp(v.Held, up) : 0f;
 
         private readonly Vector3?[] _footAt = new Vector3?[2];
         private readonly System.Collections.Generic.List<float> _footSpeeds = new();
@@ -245,27 +252,48 @@ namespace SpaceAdventure.Game
             model.AddChild(sk);
             model.AddChild(player);
             var turns = new System.Collections.Generic.Dictionary<string, Quaternion>();
-            foreach ((string bone, string parent) in new[] { ("Root", ""), ("pelvis", "Root"), ("spine_01", "pelvis"), ("thigh_l", "pelvis"), ("thigh_r", "pelvis") })
+            foreach ((string bone, string parent) in new[] { ("Root", ""), ("pelvis", "Root"), ("spine_01", "pelvis"), ("thigh_l", "pelvis"), ("thigh_r", "pelvis"),
+                ("spine_02", "spine_01"), ("spine_03", "spine_02"), ("neck_01", "spine_03"), ("clavicle_l", "spine_03"), ("clavicle_r", "spine_03"),
+                ("upperarm_l", "clavicle_l"), ("upperarm_r", "clavicle_r") })
             {
                 int b = sk.AddBone(bone);
                 if (parent != "") sk.SetBoneParent(b, sk.FindBone(parent));
                 sk.SetBonePoseRotation(b, turns[bone] = Quaternion.FromEuler(new Vector3(.3f * b, -.7f, .2f * b)));
             }
-            Quaternion Under(string b) => sk.GetBonePoseRotation(0) * sk.GetBonePoseRotation(1) * sk.GetBonePoseRotation(sk.FindBone(b));
-            Quaternion spine = Under("spine_01"), left = Under("thigh_l"), right = Under("thigh_r");
-            LegTurn legs = LegTurn.For(model, player);
+            Quaternion Under(string b)
+            {
+                Quaternion q = Quaternion.Identity;
+                for (int i = sk.FindBone(b); i >= 0; i = sk.GetBoneParent(i)) q = sk.GetBonePoseRotation(i) * q;
+                return q;
+            }
+            Quaternion spine = Under("spine_01"), left = Under("thigh_l"), right = Under("thigh_r"), neck = Under("neck_01"), arm = Under("upperarm_r");
+            BodyTurn legs = BodyTurn.For(model, player);
             bool back = legs != null && legs.Aim(Vector3.Right, 100f);
             legs?.Apply();
             var quarter = new Quaternion(Vector3.Down, Mathf.Pi / 2);
             Check("legs: moving to its right turns both legs 90 degrees that way, and the chest not at all", legs != null && !back
                 && Under("spine_01").AngleTo(spine) < .002f && Under("thigh_l").AngleTo(quarter * left) < .002f && Under("thigh_r").AngleTo(quarter * right) < .002f);
+            // From the clip's pose again, as the mixer leaves it: 60 degrees up with a gun, then without.
+            void Reset() { foreach (var kv in turns) sk.SetBonePoseRotation(sk.FindBone(kv.Key), kv.Value); }
+            Quaternion Up(float deg) => new Quaternion(Vector3.Right, Mathf.DegToRad(deg));
+            Reset();
+            legs?.Look(60f, true);
+            legs?.Apply();
+            Check("aim: 60 degrees up is 60 at the head, half in the back and half left to the gun, and none at the legs", legs != null
+                && Under("neck_01").AngleTo(Up(60f) * neck) < .002f && Under("upperarm_r").AngleTo(Up(30f) * arm) < .002f
+                && Mathf.IsEqualApprox((float)sk.GetMeta(BodyTurn.GunMeta), 30f + BodyTurn.HoldDroop) && Under("thigh_l").AngleTo(quarter * left) < .002f);
+            Reset();
+            legs?.Look(-60f, false);
+            legs?.Apply();
+            Check("aim: without a gun the head looks down 60 degrees and the arms go only with the back", legs != null
+                && Under("neck_01").AngleTo(Up(-60f) * neck) < .002f && Under("upperarm_r").AngleTo(Up(-15f) * arm) < .002f && (float)sk.GetMeta(BodyTurn.GunMeta) == 0f);
             model.Free();
-            Check("legs: a heading is measured off the way the model faces", Mathf.IsEqualApprox(LegTurn.Heading(Basis.Identity, Vector3.Right), 90f)
-                && LegTurn.Heading(Basis.Identity, Vector3.Forward) == 0f && LegTurn.Heading(Basis.Identity, Vector3.Zero) == 0f
-                && Mathf.IsEqualApprox(LegTurn.Heading(Basis.Identity, Vector3.Left * 3f), -90f));
+            Check("legs: a heading is measured off the way the model faces", Mathf.IsEqualApprox(BodyTurn.Heading(Basis.Identity, Vector3.Right), 90f)
+                && BodyTurn.Heading(Basis.Identity, Vector3.Forward) == 0f && BodyTurn.Heading(Basis.Identity, Vector3.Zero) == 0f
+                && Mathf.IsEqualApprox(BodyTurn.Heading(Basis.Identity, Vector3.Left * 3f), -90f));
             Check("legs: backwards plays the gait in reverse, with hysteresis at the side",
-                LegTurn.Split(180f, false) == (0f, true) && LegTurn.Split(-135f, false) == (45f, true) && LegTurn.Split(45f, false) == (45f, false)
-                && LegTurn.Split(90f, false) == (90f, false) && LegTurn.Split(90f, true) == (-90f, true));
+                BodyTurn.Split(180f, false) == (0f, true) && BodyTurn.Split(-135f, false) == (45f, true) && BodyTurn.Split(45f, false) == (45f, false)
+                && BodyTurn.Split(90f, false) == (90f, false) && BodyTurn.Split(100f, true) == (-80f, true) && BodyTurn.Split(90f, true) == (90f, false));
         }
 
         /// <summary>-selftest: the downed clip choice and the crawl's rate.</summary>
