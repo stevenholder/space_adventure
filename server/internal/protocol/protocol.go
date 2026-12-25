@@ -654,10 +654,11 @@ func DecodeInput(p []byte) (Input, error) {
 	if len(p) != 24 && len(p) != 25 {
 		return in, fmt.Errorf("%w: input needs 24 or 25 bytes, have %d", ErrBadPayload, len(p))
 	}
-	in.MoveX = f32(p[0:4])
-	in.MoveY = f32(p[4:8])
-	for i := 0; i < 3; i++ {
-		in.LookDir[i] = f32(p[8+4*i : 12+4*i])
+	for i, v := range []*float32{&in.MoveX, &in.MoveY, &in.LookDir[0], &in.LookDir[1], &in.LookDir[2]} {
+		*v = f32(p[4*i : 4*i+4])
+		if math.IsNaN(float64(*v)) || math.IsInf(float64(*v), 0) {
+			return Input{}, fmt.Errorf("%w: input float %d is not finite", ErrBadPayload, i)
+		}
 	}
 	in.ActionMask = binary.LittleEndian.Uint16(p[20:22])
 	in.Seq = binary.LittleEndian.Uint16(p[22:24])

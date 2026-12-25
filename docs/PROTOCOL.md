@@ -621,6 +621,8 @@ old client renders a graded stack as grade 1 and ignores the rest).
   in `pitch_q` instead, applied to the head and the held weapon only.
 - Positions are world-space Cartesian with the planet centre at the origin.
   There is no world boundary.
+- An `input` with a float that is not finite closes the connection (protocol
+  error), as every malformed payload does.
 - `input` is **current command state**, applied one per tick in arrival
   order: the server queues what it receives and each tick applies the oldest
   queued input, holding the last one when none is queued. At most 2 stay

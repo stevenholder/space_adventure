@@ -415,8 +415,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 				// back to the bag (best effort — a full bag loses them), never
 				// empty the magazine (GDD "Weapon mods").
 				if surplus := e.Magazine - capacity; surplus > 0 {
-					e.Magazine = capacity
-					_ = sim.AddItem(w.Player, wp.AmmoItem, surplus, w.Reg)
+					e.unload(w, wp.AmmoItem, surplus)
 					reserve = sim.CountItem(w.Player, wp.AmmoItem)
 				}
 				mag = e.Magazine
@@ -431,7 +430,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 				why = "refused"
 				return
 			}
-			e.Magazine += take
+			e.load(wp.AmmoItem, take)
 			mag, reserve = e.Magazine, reserve-take
 			startReload(w, e, wp) // Phase 32: the channel; shots wait for it
 		})

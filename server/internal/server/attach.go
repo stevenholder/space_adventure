@@ -75,10 +75,8 @@ func gunsmithCmd(w cmdWorld, op uint16, data []byte, reply func(uint8, []byte) p
 			// (best effort: a full bag loses them); the next reload loads
 			// the new type. Never fired as the other type.
 			w.withEnt(func(e *entity) {
-				if e.Magazine > 0 {
-					_ = sim.AddItem(w.Player, was, e.Magazine, w.Reg)
-				}
-				e.Magazine, e.ReloadUntil = 0, 0
+				e.unload(w, was, e.Magazine)
+				e.ReloadUntil = 0
 			})
 		}
 	case body.Strip:
@@ -111,6 +109,28 @@ func switchMagazine(reg *defs.Registry, st store.Stack, wp defs.Weapon) int {
 		return 0
 	}
 	return wp.Magazine
+}
+
+// load puts n rounds of item from the bag in the magazine. The caller took
+// them out of the bag. Runs under EntLock.
+func (e *entity) load(item string, n int) {
+	if e.PaidItem != item { // another gun's, which it has no more
+		e.Paid, e.PaidItem = 0, item
+	}
+	e.Magazine += n
+	e.Paid += n
+}
+
+// unload takes n rounds out of the magazine. Those that came from the bag go
+// back to it, not the ones a gun has when it is taken in hand (switchMagazine):
+// else equipping and unloading would make rounds. Runs under EntLock.
+func (e *entity) unload(w cmdWorld, item string, n int) {
+	if back := min(n, e.Paid); back > 0 && e.PaidItem == item {
+		_ = sim.AddItem(w.Player, item, back, w.Reg)
+		e.Paid -= back
+	}
+	e.Magazine -= n
+	e.Paid = min(e.Paid, e.Magazine)
 }
 
 // startReload starts the reload channel on e: no shot lands until

@@ -90,6 +90,19 @@ func TestInputRoundTrip(t *testing.T) {
 // lets the server take the change without every client moving in lockstep.
 // Without it the retiring TypeScript client and all twelve .mjs harnesses
 // would have had to land in the same commit as the server.
+func TestInputFloatsAreFinite(t *testing.T) {
+	for i := range 5 {
+		for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+			var f [5]float32
+			f[i] = float32(v)
+			frame := EncodeInput(Input{MoveX: f[0], MoveY: f[1], LookDir: [3]float32(f[2:])})
+			if in, err := DecodeInput(frame[2:]); err == nil {
+				t.Errorf("float %d = %v: decoded as %+v", i, v, in)
+			}
+		}
+	}
+}
+
 func TestInputWithoutModeByteDecodesAsModeZero(t *testing.T) {
 	// Seq deliberately has a NON-ZERO high byte. With Seq 7 the last byte of a
 	// 24-byte payload is 0, so a decoder that wrongly read the mode from the

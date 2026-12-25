@@ -3844,7 +3844,8 @@ built-in scope. The 4x replaces that scope's view (it sheathes the tube).
 **Ammo types.** A weapon loads its `ammo_item` or any ammo whose
 `ammo.base` it is; the `ammo` op picks one, and that is all it fires: the
 reload takes only that type, none carried is `no_ammo`. Switching unloads
-the held gun's magazine into the bag. Penetration for the Phase 30 class
+the held gun's magazine into the bag: the rounds a reload took from it, not
+those a gun comes with when it is taken in hand, which are fired first. Penetration for the Phase 30 class
 formula is the weapon's `pen` + the ammo's.
 
 | Ammo | Damage | Pen | Pulse rifle (25 dmg, pen 3) vs class 0 / 3 / 4 / 5 / 6 (torso, raider suit resist 0.2 at class 3) |
@@ -4286,7 +4287,9 @@ encampment whose geometry can trap an NPC in a concave corner.
 | `health_regen_rate` | 8 | hp/s |
 
 - Phase 31: 0 health is DOWNED first, not death — see "Soft death" below.
-- Death: velocity zeroed, `dead` flag set, input ignored except look. The body
+- Death: velocity zeroed, `dead` flag set, input ignored except look. A dead
+  player's cmds are refused `dead` until the respawn, but for those a downed one
+  may send ("Soft death"). The body
   stays where it fell for the delay — an instant vanish reads as a disconnect.
 - Respawn at the safe zone nearest the body (by arc: the spawn pad or the
   relay, any zone with `security: safe`), on a clear spot near its origin

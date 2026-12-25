@@ -677,3 +677,27 @@ func TestRespawnNearestSafeZone(t *testing.T) {
 		s.mu.Unlock()
 	}
 }
+
+// A dead body does what a downed one may, and nothing else, until it respawns.
+func TestDeadTouchesNothing(t *testing.T) {
+	s := &Server{}
+	c := &client{}
+	for op := uint16(1); op < 0x40; op++ {
+		c.vitals = sim.Vitals{}
+		if _, refused := s.downedRefusal(c, protocol.Cmd{Opcode: op}); refused {
+			t.Errorf("op %#x refused to the living", op)
+		}
+		for want, v := range map[string]sim.Vitals{"dead": {DeadTicks: 5}, "downed": {BleedTicks: 5}} {
+			c.vitals = v
+			res, refused := s.downedRefusal(c, protocol.Cmd{Opcode: op})
+			if refused == downedAllowed[op] || refused && string(res.Data) != `{"reason":"`+want+`"}` {
+				t.Errorf("op %#x, %s: refused %v %s", op, want, refused, res.Data)
+			}
+		}
+	}
+	for _, op := range []uint16{protocol.OpLoot, protocol.OpCraft, protocol.OpChestPut, protocol.OpMissionTurnin} {
+		if downedAllowed[op] {
+			t.Errorf("op %#x is allowed", op)
+		}
+	}
+}
