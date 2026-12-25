@@ -8,8 +8,8 @@
  * phase stops here: every renderer, HUD and input task downstream is wasted
  * work against a client that silently disagrees with the server.
  *
- * Both sims replay the same input scripts (four walks, then the aim bit and a
- * station's deck) and their trajectories are diffed tick-aligned. Two things make the comparison honest:
+ * Both sims replay the same input scripts (four walks, then the aim bit, a
+ * station's deck, the load, and crouch, slide and roll) and their trajectories are diffed tick-aligned. Two things make the comparison honest:
  *
  *   - Both run on the QUANTISED terrain field. The Go dump round-trips its
  *     f64 field through the u16 wire encoding, and the C# dump loads the
@@ -75,6 +75,7 @@ const compare = (label, script) => {
 
   const n = Math.min(go.length, cs.length)
   let maxPos = 0, maxVel = 0, maxPosTick = -1, maxVelTick = -1, groundedMismatch = 0, firstGm = -1
+  const moved = go.findIndex((r, i) => i < n && r.move !== cs[i].move)
   for (let i = 0; i < n; i++) {
     const dp = dist(go[i].pos, cs[i].pos)
     const dv = dist(go[i].vel, cs[i].vel)
@@ -92,6 +93,7 @@ const compare = (label, script) => {
     `max ${maxVel.toExponential(3)} m/s${maxVelTick >= 0 ? ` at tick ${maxVelTick}` : ''}`)
   check(`${label}: grounded agrees on every tick`, groundedMismatch === 0,
     groundedMismatch ? `${groundedMismatch} mismatches, first at tick ${firstGm}` : `${n} ticks`)
+  check(`${label}: the move agrees on every tick`, moved < 0, moved < 0 ? '' : `go ${go[moved].move}, c# ${cs[moved].move} at tick ${moved}`)
   return go
 }
 
@@ -248,6 +250,78 @@ check('load scenario: free again sprints', lEnd('free sprint') > 7.0, `${lEnd('f
 check('load scenario: downed crawls at 0.8 m/s with sprint + jump held (both sims, diffed above)', Math.abs(lEnd('downed crawl') - 0.8) < 0.01,
   `${lEnd('downed crawl').toFixed(4)} m/s`)
 check('load scenario: revived sprints again', lEnd('revived sprint') > 7.0, `${lEnd('revived sprint').toFixed(4)} m/s`)
+
+// Crouch, slide and roll (docs/MOVES.md). A scene is a start, what stands in the
+// way, and segments of [ticks, move_x, move_y, mask, load]; `at` gives the ticks
+// of a segment.
+const CROUCH = 0x0040, ROLL = 0x0080, [NONE, CROUCHED, SLIDE, ROLLING] = [0, 1, 2, 3]
+const startAt = JSON.parse(startLine)
+const up0 = norm3(startAt.state.pos), right0 = [look[1] * up0[2] - look[2] * up0[1], look[2] * up0[0] - look[0] * up0[2], look[0] * up0[1] - look[1] * up0[0]]
+const off = (ahead, over, side = 0) => startAt.state.pos.map((c, i) => c + look[i] * ahead + up0[i] * over + right0[i] * side)
+const block = (kind, ahead, top, half) => ({ colliders: [{ kind, center: off(ahead, top - half[1]), half, quat: [0, 0, 0, 1] }] }) // the start is at +y, looking along +x
+const scene = (name, segs, { start = startAt, things = [] } = {}) => {
+  const f = script(name.replace(/ /g, '-'), [start, ...things,
+    ...segs.flatMap(([n, x, y, mask, load = 0, face = look]) => Array(n).fill({ input: { move_x: x, move_y: y, look: face, action_mask: mask, load } }))])
+  const go = compare(name, f)
+  rmSync(f, { force: true })
+  const from = segs.map((_, i) => segs.slice(0, i).reduce((s, q) => s + q[0], 0))
+  return { go, at: (i) => go.slice(from[i], from[i] + segs[i][0]) }
+}
+const over = (r) => { const u = norm3(r.pos), k = r.vel[0] * u[0] + r.vel[1] * u[1] + r.vel[2] * u[2]; return Math.hypot(...r.vel.map((c, i) => c - k * u[i])) }
+const count = (rows, move) => rows.filter((r) => r.move === move).length
+{
+  const s = scene('crouching', [[30, 0, 1, CROUCH], [30, 0, 1, CROUCH | AIM], [30, 0, 1, CROUCH | SPRINT], [30, 0.7, 0.7, CROUCH, 1],
+    [2, 0, 1, CROUCH | JUMP], [30, 0, 1, CROUCH], [30, 0, 1, 0], [10, 0, 1, CROUCH, 2], [10, 0, 1, CROUCH, 3]])
+  const end = (i) => over(s.at(i).at(-1))
+  check('crouching: 2.0 m/s, 1.5 aiming, no sprint, 1.5 over weight', [2, 1.5, 2, 1.5].every((v, i) => Math.abs(end(i) - v) < 0.01), [0, 1, 2, 3].map((i) => end(i).toFixed(3)).join(' '))
+  check('crouching: a jump stands up, the landing crouches again', s.at(4)[0].move === NONE && !s.at(5)[0].grounded && s.at(5)[0].move === NONE && s.at(5).at(-1).move === CROUCHED)
+  check('crouching: let go stands up at once', s.at(6)[0].move === NONE && Math.abs(end(6) - 4.5) < 0.01)
+  check('crouching: not while pinned or downed', count(s.at(7), NONE) === 10 && count(s.at(8), NONE) === 10)
+}
+{
+  const s = scene('sliding', [[30, 0, 1, SPRINT], [60, 0, 1, SPRINT | CROUCH], [30, 0, 1, SPRINT], [6, 1, 0, SPRINT | CROUCH], [2, 0, 1, SPRINT | JUMP | CROUCH], [30, 0, 1, SPRINT], [30, 0, 1, 0], [10, 0, 1, CROUCH]])
+  const run = s.at(1).filter((r) => r.move === SLIDE)
+  check('sliding: 18 ticks from 8 to 3 m/s, then crouched', run.length === 18 && Math.abs(over(run[0]) - 8) < 1e-6 && Math.abs(over(run[17]) - 3) < 1e-6 && count(s.at(1), CROUCHED) === 42, `${run.length} ticks, ${over(run[0]).toFixed(2)} to ${over(run.at(-1)).toFixed(2)} m/s`)
+  check('sliding: the keys do not steer it', count(s.at(3), SLIDE) === 6 && Math.abs(over(s.at(3)[5]) - (8 - 5 * 5 / 17)) < 1e-6)
+  check('sliding: a jump ends it and jumps', s.at(4)[0].move === NONE && !s.at(4)[1].grounded && over(s.at(4)[0]) > 5)
+  check('sliding: a walk does not start one', count(s.at(7), CROUCHED) === 10)
+}
+{
+  const s = scene('sliding into a wall', [[30, 0, 1, SPRINT], [30, 0, 1, SPRINT | CROUCH]], { things: [block(0, 13, 2, [0.5, 2, 4])] })
+  const hit = s.at(1).findIndex((r) => r.move !== SLIDE)
+  check('sliding into a wall: it stops there', hit > 0 && hit < 18 && s.at(1).every((r) => dist(r.pos, startAt.state.pos) < 12.3), `after ${hit} ticks`)
+}
+{
+  const high = 1.5, start = { state: { ...startAt.state, pos: off(0, high) } }
+  const s = scene('sliding off a ledge', [[14, 0, 1, SPRINT], [60, 0, 1, SPRINT | CROUCH]], { start, things: [block(2, 2, high, [6, 0.2, 3])] })
+  const air = s.go.findIndex((r) => !r.grounded)
+  check('sliding off a ledge: it ends in the air, and the body lands crouched', s.go[13].grounded && s.go[air].move === SLIDE && s.go[air + 1].move === NONE && s.go.at(-1).grounded && s.go.at(-1).move === CROUCHED, `off it at tick ${air}`)
+}
+{
+  const s = scene('rolling', [[1, 0, 0, ROLL], [15, 0, 0, 0], [1, 0, 1, ROLL], [20, 0, 1, SPRINT], [1, 1, 0, ROLL], [4, -1, 0, JUMP], [40, 0, 1, 0],
+    [1, 0, 1, ROLL, 1], [5, 0, 1, 0, 1], [1, 0, -1, ROLL], [5, 0, -1, 0], [5, 0, -1, 0, 3], [40, 0, 0, 0], [50, 0, 1, ROLL | CROUCH]])
+  const roll = [...s.at(0), ...s.at(1)].filter((r) => r.move === ROLLING)
+  check('rolling: from a stand, 14 ticks at 6.5 m/s along the facing', roll.length === 14 && roll.every((r) => Math.abs(over(r) - 6.5) < 1e-6), `${dist(startAt.state.pos, roll.at(-1).pos).toFixed(2)} m`)
+  check('rolling: not while waiting', s.at(2)[0].move === NONE && count(s.at(3), ROLLING) === 0)
+  const [a, b] = [s.at(4)[0], s.at(5).at(-1)]
+  check('rolling: to the side, and neither keys nor a jump change it', a.move === ROLLING && b.move === ROLLING && b.grounded && Math.abs(over(b) - 6.5) < 1e-6)
+  check('rolling: not over weight', s.at(7)[0].move === NONE)
+  check('rolling: going down ends it', s.at(10).at(-1).move === ROLLING && s.at(11)[0].move === NONE)
+  check('rolling: held with crouch, it rolls, waits crouched and rolls again', count(s.at(13), ROLLING) > 14 && count(s.at(13), CROUCHED) >= 19)
+}
+{
+  let hill = null
+  for (let la = 0; la <= 80 && !hill; la += 0.25) {
+    for (let lo = -180; lo < 180 && !hill; lo += 0.25) {
+      const a = la * Math.PI / 180, b = lo * Math.PI / 180, d = [Math.cos(a) * Math.cos(b), Math.sin(a), Math.cos(a) * Math.sin(b)]
+      const deg = slopeDeg(field, d, 2 * Math.PI / 180)
+      if (deg > 25 && deg < 35) hill = d
+    }
+  }
+  const start = stand(hill, downhillTangent(field, hill).map((c) => -c)), face = start.state.facing
+  const s = scene('rolling uphill and sliding down', [[1, 0, 1, ROLL, 0, face], [40, 0, 0, 0, 0, face], [20, 0, 1, SPRINT, 0, face.map((c) => -c)], [30, 0, 1, SPRINT | CROUCH, 0, face.map((c) => -c)]], { start })
+  check('rolling uphill and sliding down: both ran', count(s.go, ROLLING) >= 10 && count(s.go, SLIDE) >= 5, `${count(s.go, ROLLING)} and ${count(s.go, SLIDE)} ticks`)
+}
 
 // The terrain field both sims ran on. If this drifts, the diff above is
 // comparing two different worlds and its agreement means nothing.

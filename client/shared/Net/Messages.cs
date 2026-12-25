@@ -88,6 +88,8 @@ namespace SpaceAdventure.Net
         public const ushort Aim = 0x0008; // Phase 28: aiming down sights (on foot)
         public const ushort Cruise = 0x0010; // cruise drive (mode 1), a level
         public const ushort EnginesOff = 0x0020; // the pilot has switched them off (mode 1), a level
+        public const ushort Crouch = 0x0040; // on foot, a level (docs/MOVES.md)
+        public const ushort Roll = 0x0080; // on foot, in one input for each press
     }
 
     /// <summary>Entity row flag bits.</summary>
@@ -107,6 +109,21 @@ namespace SpaceAdventure.Net
         // On a ship the two high bits are the cruise drive, not a resident's activity.
         public const byte Cruising = 0x40;
         public const byte Charging = 0x80;
+        // On a player who is not downed, these bits together are its move (docs/MOVES.md).
+        public const byte MoveMask = 0xd0;
+        public const byte Crouched = 0x40;
+        public const byte Rolling = 0x80;
+        public const byte Sliding = 0xc0;
+
+        /// <summary>A player row's flags as Sim.Move; anything else is standing.</summary>
+        public static byte MoveOf(byte flags) =>
+            (flags & (Dead | Downed)) != 0 ? Sim.Move.None : (flags & MoveMask) switch
+            {
+                Crouched => Sim.Move.Crouch,
+                Rolling => Sim.Move.Roll,
+                Sliding => Sim.Move.Slide,
+                _ => Sim.Move.None,
+            };
     }
 
     /// <summary>cmd opcodes.</summary>
@@ -368,6 +385,8 @@ namespace SpaceAdventure.Net
         public bool Firing => (Flags & EntityFlags.Firing) != 0;
         public bool Space => (Flags & EntityFlags.Space) != 0;
         public bool Downed => (Flags & EntityFlags.Downed) != 0;
+        /// <summary>Of a player only: Sim.Move.</summary>
+        public byte Move => EntityFlags.MoveOf(Flags);
         /// <summary>Of a ship only.</summary>
         public bool Cruising => (Flags & EntityFlags.Cruising) != 0;
         public bool Charging => (Flags & EntityFlags.Charging) != 0;

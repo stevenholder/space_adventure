@@ -1337,6 +1337,7 @@ namespace SpaceAdventure.Game
             _fps.RecoilEnabled = _seat == 0;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
+            MovesInput(ref li);
             GunplayInput(ref li, captured);
             if (li.FirePressed && _seat == 0) _fps.Recoil.Hold(Clock.Now);   // a held trigger keeps the burst open
 
@@ -1360,9 +1361,10 @@ namespace SpaceAdventure.Game
             if (_seat == 0)
             {
                 Vector3 eye = Frame.Draw(state.Pos);
-                eye += Frame.Up(eye) * FpsController.EyeHeight;
+                float eyeHeight = (float)Sim.Move.Eye(state.Move);   // the server measures from there
+                eye += Frame.Up(eye) * eyeHeight;
                 _interact._selfId = _net.EntityId;
-                _interact.Update(eye, Frame.ToGodot(li.Look));
+                _interact.Update(eye, Frame.ToGodot(li.Look), eyeHeight);
             }
             // An NPC's panel closes when you walk away from the NPC (GDD
             // `ui_close_dist`): the shop and the bench are somebody's counter.
@@ -1389,6 +1391,7 @@ namespace SpaceAdventure.Game
             SeatPressFrame(li.InteractHeld || _rigHoldF);
 
             Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
+            MovesFrame((float)delta); // crouch, slide, roll: the eye, the gun, the own body
             Phase33Frame(); // the machine panel's poll, bar and walk-away close
             Phase32Frame(); // fitted attachments, the optic's sight line and zoom, the laser dot
             ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
@@ -1444,7 +1447,7 @@ namespace SpaceAdventure.Game
                 _gunplay.NextFireAt = System.Math.Max(_gunplay.NextFireAt, Clock.Now + ViewModel.SwapDown + ViewModel.SwapUp);
             }
             _viewModel.SwapTo(holding ? _views.Defs.ItemAsset(held) : "", holding ? _views.Defs.HoldSuffix(held) : "");
-            _viewModel.BodyVisible = _seat == 0 && !_selfDowned; // downed: the eye is on the ground, inside the standing body
+            _viewModel.BodyVisible = _seat == 0 && !_selfDowned && _viewModel.BodyFollows; // downed: the eye is on the ground, inside the standing body
             State body = _predictor.State;
             _viewModel.Place(_predictor.Smooth.Pos, body.Facing);
             // Right mouse aims, only while the world has the pointer (a free
@@ -1455,7 +1458,7 @@ namespace SpaceAdventure.Game
             // (in past walk + 0.5, out under walk), and no grounded test: a
             // bump in the ground flickered the pose for a frame.
             double hs = HorizontalSpeed(body);
-            _sprintPose = _seat == 0 && (li.ActionMask & Net.Action.Sprint) != 0
+            _sprintPose = _seat == 0 && body.Move == Sim.Move.None && (li.ActionMask & Net.Action.Sprint) != 0
                 && hs > Rules.WalkSpeed + (_sprintPose ? 0.0 : 0.5);
             _viewModel.Sprinting = _sprintPose;
             float clear = _rigLowered ? 0f
@@ -1464,7 +1467,7 @@ namespace SpaceAdventure.Game
             _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.ToGodot(body.Vel),
                 _seat == 0 && !body.Grounded ? (float)Vec3.Dot(body.Vel, body.Pos.Normalized()) : null);
             // Footsteps: one per stride while on foot and on the ground.
-            if (_seat == 0 && body.Grounded && body.Vel.Length > 0.5)
+            if (_seat == 0 && body.Grounded && body.Vel.Length > 0.5 && !Sim.Move.Dashing(body.Move))
             {
                 _stepDist += (float)(body.Vel.Length * delta);
                 if (_stepDist > (body.Vel.Length > CharacterAnim.SprintAt ? 1.0f : 0.75f)) { _stepDist = 0; _sfx.OwnStep(_stepN++); }
@@ -1635,12 +1638,13 @@ namespace SpaceAdventure.Game
         {
             if (_seat != 0) return 1;
             State st = _predictor.State;
-            return ConeOfFire.Stance(wd, aimed, HorizontalSpeed(st) > ConeOfFire.MovingSpeed, !st.Grounded);
+            return ConeOfFire.Stance(wd, aimed, HorizontalSpeed(st) > ConeOfFire.MovingSpeed, !st.Grounded, st.Move == Sim.Move.Crouch);
         }
 
         private void SendTick(LocalInput li)
         {
             _seq++;
+            TakeRoll(ref li);
 
             if (Piloting)
             {
@@ -1710,6 +1714,7 @@ namespace SpaceAdventure.Game
                 (float)li.MoveX, (float)li.MoveY,
                 (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z,
                 (ushort)li.ActionMask, _seq));
+            if (_predictor.State.Move == Sim.Move.Roll) return;   // no shot or swing in a roll
 
             // Nothing happens without a weapon: the server drops a `fire`
             // from an unarmed player outright, and a muzzle flash anyway is a
@@ -1895,7 +1900,7 @@ namespace SpaceAdventure.Game
                                     new Vec3(row.VelX, row.VelY, row.VelZ),
                                     SnapshotTimeline.FacingOf(row),
                                     row.Grounded,
-                                    snap.AckSeq);
+                                    snap.AckSeq, row.Move);
                             }
                             _hud.Health = row.Health;
                             _character.Health = row.Health;
@@ -3829,7 +3834,13 @@ namespace SpaceAdventure.Game
             Check("binds: reset restores every default", Binds.Name(Key.W).Length > 0 &&
                 System.Array.TrueForAll(Binds.Table, row => Binds.Of(row.Id) == row.Default));
             Check("binds: B opens backpack and character without a separate sheet shortcut",
-                Binds.Of("bags") == Key.B && !System.Array.Exists(Binds.Table, row => row.Id == "sheet" || row.Default == Key.C));
+                Binds.Of("bags") == Key.B && !System.Array.Exists(Binds.Table, row => row.Id == "sheet"));
+            Check("binds: crouch is Ctrl, which boosts a ship, and roll is C, which nothing else has", Binds.Of("crouch") == Key.Ctrl && Binds.Of("ship_boost") == Key.Ctrl
+                && System.Array.FindAll(Binds.Table, row => row.Default == Key.C).Length == 1);
+            Binds.Set("roll", Key.Ctrl);
+            Check("binds: roll on Ctrl swaps with crouch and leaves the ship alone", Binds.Of("roll") == Key.Ctrl && Binds.Of("crouch") == Key.C && Binds.Of("ship_boost") == Key.Ctrl);
+            Binds.Reset();
+            MovesChecks(Check);
         }
 
         private static void SiteChecks(Action<string, bool> Check)

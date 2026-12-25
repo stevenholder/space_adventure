@@ -21,6 +21,7 @@ export const MSG = {
   DISEMBARK: 0x000c,
   SEAT_RESULT: 0x000d,
   CMD: 0x000e,
+  FIRE: 0x0011,
   CMD_RESULT: 0x000f,
   DEFS: 0x0010,
   // The crossing (docs/SERVER-MESH.md "Wire"), with ?mesh=1.
@@ -40,7 +41,7 @@ export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3, LOCK
 export const PROTOCOL_VERSION = 3
 // AIM (Phase 28): aiming down sights — on foot half walk speed, sprint
 // ignored, and the shot cone x the weapon's spread_ads.
-export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008, CRUISE: 0x0010, ENGINES_OFF: 0x0020 }
+export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008, CRUISE: 0x0010, ENGINES_OFF: 0x0020, CROUCH: 0x0040, ROLL: 0x0080 }
 
 // ---------------------------------------------------------------- encode
 export function encodeHello(clientVer, name) {
@@ -271,6 +272,9 @@ export function decodeDowned(data) {
 // Snapshot entity flags (PROTOCOL "flags bits"); Phase 31 adds downed.
 export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08, SPACE: 0x10, DOWNED: 0x20,
   CRUISING: 0x40, CHARGING: 0x80, ENGINES_OFF: 0x02 /* of a ship only */ }
+// A player's move (docs/MOVES.md): these bits of its row together, when it is not downed.
+export const MOVE_MASK = 0xd0
+export const MOVE = { CROUCHED: 0x40, ROLLING: 0x80, SLIDING: 0xc0 }
 
 export const HIT_FLAG = { HEADSHOT: 0x01, ARMORED: 0x02, STOPPED: 0x04 }
 export const HIT_ZONES = ['', 'head', 'torso', 'arms', 'legs', 'spread']

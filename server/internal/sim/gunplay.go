@@ -23,6 +23,7 @@ const (
 
 	StanceMoving   = 1.5
 	StanceAirborne = 2.0 // replaces StanceMoving, never stacks with it
+	StanceCrouched = 0.8 // crouch_spread: crouched, on the ground, not moving
 )
 
 // Stance is how the shooter stood for one shot.
@@ -30,11 +31,12 @@ type Stance struct {
 	Aiming   bool // the aim bit was set in the input in effect
 	Moving   bool // horizontal speed > MovingSpeed
 	Airborne bool // not grounded
+	Crouched bool
 }
 
 // Mult is the cone multiplier for this stance with weapon wp:
 // aiming × spread_ads (else × spread_hip, Phase 32), then airborne × 2 or
-// else moving × 1.5.
+// else moving × 1.5, or else crouched × 0.8.
 func (st Stance) Mult(wp defs.Weapon) float64 {
 	m := 1.0
 	if st.Aiming {
@@ -51,6 +53,8 @@ func (st Stance) Mult(wp defs.Weapon) float64 {
 		m *= StanceAirborne
 	case st.Moving:
 		m *= StanceMoving
+	case st.Crouched:
+		m *= StanceCrouched
 	}
 	return m
 }
@@ -63,7 +67,7 @@ func StanceOf(aiming bool, st State) Stance {
 		up = up.Scale(1 / l)
 	}
 	horiz := st.Vel.Sub(up.Scale(st.Vel.Dot(up)))
-	return Stance{Aiming: aiming, Moving: horiz.Len() > MovingSpeed, Airborne: !st.Grounded}
+	return Stance{Aiming: aiming, Moving: horiz.Len() > MovingSpeed, Airborne: !st.Grounded, Crouched: st.Move == MoveCrouch}
 }
 
 // Bloom is one shooter's cone-of-fire growth, in degrees above spread_base.

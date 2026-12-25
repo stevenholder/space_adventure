@@ -32,6 +32,8 @@ namespace SpaceAdventure.Game
         public ushort Health;
         public bool Dead;
         public byte Activity;
+        /// <summary>A player's move (Sim.Move): crouched, sliding, rolling. Means nothing on another entity.</summary>
+        public byte Move;
         /// <summary>Of a ship only: its engines do not run.</summary>
         public bool EnginesOff;
         /// <summary>Its feet are off the ground.</summary>
@@ -113,6 +115,7 @@ namespace SpaceAdventure.Game
                     EnginesOff = (e.Flags & EntityFlags.EnginesOff) != 0,
                     Pitch = e.Pitch,
                     Air = (e.Flags & EntityFlags.Grounded) == 0,
+                    Move = e.Move,
                     ParentId = e.ParentId,
                     Seat = e.Seat,
                 };

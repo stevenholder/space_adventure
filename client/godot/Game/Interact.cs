@@ -233,7 +233,7 @@ namespace SpaceAdventure.Game
         /// <summary>
         /// Picks the look-at target. `eye` and `look` are in world (Sim) space.
         /// </summary>
-        public void Update(Vector3 eye, Vector3 look)
+        public void Update(Vector3 eye, Vector3 look, float eyeHeight = FpsController.EyeHeight)
         {
             Target = 0;
             Prompt = Note = "";
@@ -280,7 +280,7 @@ namespace SpaceAdventure.Game
                 // eye (server cmd.go aimHeight).
                 bool bank = v.Type == EntityType.Npc && v.Label == "npc.bank", bag = v.Type == EntityType.Structure && v.Def == "bag.body";
                 bool low = downed != null || v.Type == EntityType.Loot || bank || bag;
-                if (low && downed == null && targetPos.DistanceTo(eye - Frame.Up(eye) * FpsController.EyeHeight) > (v.Type == EntityType.Loot ? LootReach : LowReach)) continue;
+                if (low && downed == null && targetPos.DistanceTo(eye - Frame.Up(eye) * eyeHeight) > (v.Type == EntityType.Loot ? LootReach : LowReach)) continue;
                 float aim = downed != null || v.Type == EntityType.Loot ? 0.3f
                     : v.Type == EntityType.Node || v.Type == EntityType.Structure ? 0.6f
                     : v.Type == EntityType.Npc && UI.CraftRules.StationOfNpc(_character.Defs, v.Label) != "" ? 0.9f

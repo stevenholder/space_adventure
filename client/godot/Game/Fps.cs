@@ -39,6 +39,8 @@ namespace SpaceAdventure.Game
         public Vec3 Look;
         public int ActionMask;
         public bool FirePressed;
+        /// <summary>The roll key went down this frame; it goes out in one input (Boot.MovesInput).</summary>
+        public bool RollPressed;
         public bool InteractPressed;
         /// <summary>Phase 23: F is down this frame (hold F on your own structure picks it up).</summary>
         public bool InteractHeld;
@@ -191,6 +193,8 @@ namespace SpaceAdventure.Game
             if (_input.Held(UI.Binds.Of("forward"))) result.MoveY += 1;
             if (_input.Held(UI.Binds.Of("sprint"))) result.ActionMask |= Net.Action.Sprint;
             if (_input.Held(UI.Binds.Of("jump"))) result.ActionMask |= Net.Action.Jump;
+            if (_input.Held(UI.Binds.Of("crouch"))) result.ActionMask |= Net.Action.Crouch;
+            result.RollPressed = _input.Pressed(UI.Binds.Of("roll"));
             // F interacts (Phase 13 keybinds); E is a hotbar key.
             result.InteractPressed = _input.Pressed(UI.Binds.Of("interact"));
             result.InteractHeld = _input.Held(UI.Binds.Of("interact"));
@@ -265,7 +269,7 @@ namespace SpaceAdventure.Game
             return t.Normalized();
         }
 
-        /// <summary>Phase 31: metres the eye sits under a standing one (downed: on the ground). Camera only; shots stay the server's.</summary>
+        /// <summary>Metres the eye sits under a standing one: downed on the ground (Phase 31, camera only), crouched, sliding or rolling (Boot.MovesFrame; the server shoots from there too).</summary>
         public float EyeDrop;
 
         /// <summary>Places the camera at the eye of a body standing at `simPos`.</summary>

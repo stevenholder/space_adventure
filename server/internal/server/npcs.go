@@ -213,11 +213,11 @@ func (s *Server) stepNPCs(tick uint32) {
 		if !haveTarget {
 			continue
 		}
-		eye := eyeOf(n.ent.Pos, arch.EyeHeight())
-		n.ent.PitchQ = pitchQOf(terrain.Normalize(sim.Vec(n.ent.Pos)), terrain.Normalize(sim.Vec(eyeOf(target, eyeHeightMeters)).Sub(sim.Vec(eye))))
+		eye, seen := eyeOf(n.ent.Pos, arch.EyeHeight()), eyeOf(target, s.candidateEye(n.brain.TargetID))
+		n.ent.PitchQ = pitchQOf(terrain.Normalize(sim.Vec(n.ent.Pos)), terrain.Normalize(sim.Vec(seen).Sub(sim.Vec(eye))))
 		dist := vecDist(n.ent.Pos, target)
 		inRange := dist <= arch.AttackRange
-		hasLOS := s.losBetween(eye, eyeOf(target, eyeHeightMeters))
+		hasLOS := s.losBetween(eye, seen)
 
 		mw := s.npcMelee(arch)
 		if mw != nil && arch.ProjectileSpeed > 0 {
@@ -259,7 +259,7 @@ func (s *Server) stepNPCs(tick uint32) {
 			before := n.ranged.WindupTicks
 			shot := ai.StepRanged(&n.ranged, inRange, hasLOS,
 				n.ent.Pos, selfUp, target, s.candidateVel(cands, n.brain.TargetID),
-				ai.Archetype{EyeHeight: arch.EyeHeight()}, arch.AttackDamage, arch.ProjectileSpeed,
+				ai.Archetype{EyeHeight: arch.EyeHeight(), TargetEye: s.candidateEye(n.brain.TargetID)}, arch.AttackDamage, arch.ProjectileSpeed,
 				ticksOf(arch.AttackInterval), ticksOf(arch.AttackWindup))
 			if attackStarted(before, n.ranged.WindupTicks, shot.Speed > 0) {
 				s.broadcastAttack(n.ent.ID, n.brain.TargetID)
@@ -456,6 +456,15 @@ func (s *Server) candidateVel(cands []ai.Candidate, id uint32) [3]float64 {
 		return [3]float64(c.entity.State.Vel)
 	}
 	return [3]float64{}
+}
+
+// candidateEye is how high over its feet a target's eye is: lower while it
+// crouches, so cover hides it.
+func (s *Server) candidateEye(id uint32) float64 {
+	if c, ok := s.clients[id]; ok {
+		return c.entity.State.EyeHeight()
+	}
+	return eyeHeightMeters
 }
 
 // losBetween reports line of sight between two world points.

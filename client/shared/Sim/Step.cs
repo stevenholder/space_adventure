@@ -110,7 +110,7 @@ namespace SpaceAdventure.Sim
             bool inContact = s.Pos.Length - t.SampleRadius(up) <= Rules.GroundSnap;
             Mode mode = s.Grounded ? Mode.Ground : (inContact ? Mode.Slide : Mode.Air);
 
-            ApplyLocomotion(ref s, inp, up, mode, dt, t);
+            ApplyLocomotion(ref s, inp, up, mode, dt, t, moves: true);
 
             // 6. Integrate.
             Vec3 pOld = s.Pos;
@@ -127,13 +127,15 @@ namespace SpaceAdventure.Sim
                 inp.Colliders, d => t.SampleRadius(d));
             SeatTreads(ref s, pOld, mode == Mode.Ground, inp.Colliders);
             t.Deck?.Keep(ref s.Pos, ref s.Vel, Collide.BodyRadius);
+            if (Move.Dashing(s.Move) && Tangential(s.Vel, s.Pos.Normalized()).Length < Move.Stopped) Move.End(ref s);
             return look;
         }
 
         // Feet on a flat interior deck and on planetary terrain use the
         // same input limits, acceleration, air control, friction and jump.
         // The caller owns contact resolution. Only a slope needs terrain.
-        public static void ApplyLocomotion(ref State s, Input inp, Vec3 up, Mode mode, double dt, TerrainField t = null)
+        // Interior decks have no crouch, slide or roll: `moves` is Apply's.
+        public static void ApplyLocomotion(ref State s, Input inp, Vec3 up, Mode mode, double dt, TerrainField t = null, bool moves = false)
         {
             double mx = SanitiseAxis(inp.MoveX);
             double my = SanitiseAxis(inp.MoveY);
@@ -154,16 +156,22 @@ namespace SpaceAdventure.Sim
 
             // 4. Acceleration.
             Vec3 wish = s.Facing * my + right * mx;
+            if (moves) Move.Begin(ref s, inp.ActionMask, inp.Load, wish, up, mode, sprint, jump);
             bool hasTarget = wish.Length > Rules.EpsDegen;
             Vec3 target = Vec3.Zero;
             if (hasTarget)
                 target = wish.Normalized() *
                     (inp.Load == Load.Downed ? Rules.CrawlSpeed
+                     : s.Move == Move.Crouch ? aim ? Move.CrouchAimSpeed : Move.CrouchSpeed
                      : aim ? Rules.WalkSpeed * Rules.AimMoveMult
                          : sprint ? Rules.SprintSpeed * EffMult(inp.SprintMult) : Rules.WalkSpeed) * loadMult;
 
             switch (mode)
             {
+                case Mode.Ground when Move.Dashing(s.Move):
+                    Move.Dash(ref s, up);
+                    jump = false;
+                    break;
                 case Mode.Ground:
                     s.Vel = hasTarget
                         ? Approach(s.Vel, target, Rules.AccelGround * dt)

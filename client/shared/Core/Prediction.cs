@@ -27,8 +27,10 @@ namespace SpaceAdventure.Game
     {
         public readonly ushort Seq;
         public readonly Input Input;
+        /// <summary>The body as this input left it. Its move is not on the wire but for which one it is.</summary>
+        public readonly State After;
 
-        public PendingInput(ushort seq, Input input) { Seq = seq; Input = input; }
+        public PendingInput(ushort seq, Input input, State after) { Seq = seq; Input = input; After = after; }
     }
 
     /// <summary>
@@ -111,7 +113,7 @@ namespace SpaceAdventure.Game
             input.Colliders = _colliders;
             _prevLook = Step.Apply(ref _state, input, _prevLook, _terrain, Rules.DT);
 
-            _pending.Add(new PendingInput(seq, input));
+            _pending.Add(new PendingInput(seq, input, _state));
             if (_pending.Count > MaxPending) _pending.RemoveAt(0);
             Smooth.Stepped(_state.Pos, Quat.Identity);
         }
@@ -126,7 +128,7 @@ namespace SpaceAdventure.Game
         /// the rules the server uses.
         /// </summary>
         /// <returns>true when the snapshot was fresh enough to act on.</returns>
-        public bool Reconcile(Vec3 serverPos, Vec3 serverVel, Vec3 serverFacing, bool grounded, ushort ackSeq)
+        public bool Reconcile(Vec3 serverPos, Vec3 serverVel, Vec3 serverFacing, bool grounded, ushort ackSeq, byte move = Move.None)
         {
             if (_terrain == null) return false;
 
@@ -146,15 +148,26 @@ namespace SpaceAdventure.Game
                 Grounded = grounded,
             };
 
+            // The row says which move; its ticks and direction are those we had
+            // after the same input. If we had another move, it ends.
+            foreach (var p in _pending)
+            {
+                if (p.Seq != ackSeq) continue;
+                (_state.MoveWait, _state.MoveTo) = (p.After.MoveWait, p.After.MoveTo);
+                if (p.After.Move == move) _state.MoveTicks = p.After.MoveTicks;
+            }
+            _state.Move = move;
+
             // Everything the server has already folded in is history.
             _pending.RemoveAll(p => !SeqNewer(p.Seq, ackSeq));
 
             Vec3 look = serverFacing;
-            foreach (var p in _pending)
+            for (int i = 0; i < _pending.Count; i++)
             {
-                var input = p.Input;
+                var input = _pending[i].Input;
                 input.Colliders = _colliders;
                 look = Step.Apply(ref _state, input, look, _terrain, Rules.DT);
+                _pending[i] = new PendingInput(_pending[i].Seq, input, _state);
             }
             _prevLook = look;
 

@@ -133,7 +133,7 @@ func (s *Server) pvpBodies(a *client) []sim.Body {
 			continue
 		}
 		out = append(out, sim.Body{ID: b.entity.ID, Feet: sim.Vec(b.entity.State.Pos),
-			Height: pd.Hitbox.Height, Radius: pd.Hitbox.Radius, Headshots: pd.Headshots})
+			Height: b.entity.State.HitHeight(pd.Hitbox.Height), Radius: pd.Hitbox.Radius, Headshots: pd.Headshots})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out

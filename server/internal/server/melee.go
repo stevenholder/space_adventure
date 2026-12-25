@@ -142,7 +142,7 @@ func (s *Server) hitEntLocked(c *client, skill string, id uint32, point sim.Vec,
 // (target 0) makes every client play the swing.
 func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee, uid int64) {
 	s.mu.Lock()
-	if c.seat != 0 || c.vitals.Downed() || c.vitals.Dead() {
+	if c.seat != 0 || c.vitals.Downed() || c.vitals.Dead() || c.entity.State.Move == sim.MoveRoll {
 		s.mu.Unlock()
 		return // no swinging from a seat, or from the ground
 	}
@@ -203,7 +203,7 @@ func (s *Server) liveBodies() []sim.Body {
 	out := make([]sim.Body, 0, len(s.clients))
 	for _, c := range s.clients {
 		if c.entity != nil && c.seat == 0 && c.entity.Health > 0 {
-			out = append(out, sim.Body{ID: c.entity.ID, Feet: sim.Vec(c.entity.State.Pos), Height: hb.Height, Radius: hb.Radius})
+			out = append(out, sim.Body{ID: c.entity.ID, Feet: sim.Vec(c.entity.State.Pos), Height: c.entity.State.HitHeight(hb.Height), Radius: hb.Radius})
 		}
 	}
 	return out

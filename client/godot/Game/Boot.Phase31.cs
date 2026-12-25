@@ -229,7 +229,6 @@ namespace SpaceAdventure.Game
                 if (down && !v.RigDead) { v.RigDead = true; _downPosed.Add(v.Id); }
                 else if (!down && _downPosed.Remove(v.Id)) v.RigDead = false;
             }
-            _fps.EyeDrop = _selfDowned && _seat == 0 ? DownedEyeDrop : 0f;
             double now = Clock.Now;
 
             if (_selfDowned)

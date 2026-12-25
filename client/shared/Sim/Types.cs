@@ -88,6 +88,8 @@ namespace SpaceAdventure.Sim
         public const int Jump = 0x0002;
         /// <summary>Phase 28: aiming down sights (on foot: half walk speed, sprint ignored).</summary>
         public const int Aim = 0x0008;
+        /// <summary>Crouch is a level; Roll is set in one input for each press (Moves.cs).</summary>
+        public const int Crouch = 0x0040, Roll = 0x0080;
     }
 
     /// <summary>One `input` command (PROTOCOL 0x0003). Latest wins.</summary>
@@ -146,6 +148,10 @@ namespace SpaceAdventure.Sim
         /// <summary>Body facing: unit vector, tangent to the surface.</summary>
         public Vec3 Facing;
         public bool Grounded;
+
+        /// <summary>The move beside walking (Moves.cs), the ticks left of a slide or roll and before the next, and its direction.</summary>
+        public byte Move, MoveTicks, MoveWait;
+        public Vec3 MoveTo;
     }
 
     /// <summary>Decoded `terrain` message (PROTOCOL 0x000A). f64 internally.</summary>
