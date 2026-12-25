@@ -537,6 +537,12 @@ namespace SpaceAdventure.Game
             }
         }
 
+        /// <summary>The file behind an id, there or not, or null.</summary>
+        public string FileOf(string assetId) => _paths.TryGetValue(assetId ?? "", out string path) ? path : null;
+
+        /// <summary>A model's nodes with its own materials, for a caller that draws the meshes itself and frees them; null when it does not load.</summary>
+        public Node Scene(string assetId) => Has(assetId) && LoadOnce(assetId) is GltfState state ? Generate(state) : null;
+
         /// <summary>
         /// Finds a contract node (`hand.r`, `grip`, `seat.pilot`) under `root`
         /// whatever the importer did to its punctuation.

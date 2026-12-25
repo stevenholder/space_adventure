@@ -1,0 +1,18 @@
+loaded
+grovewalk 50
+shot n50
+grovewalk 16
+shot n16
+turn 60
+shot n16r
+turn -60
+grovewalk 0
+shot n0
+grovewalk -20
+shot s20
+pitch -25
+turn -35
+shot s20d
+grovewalk 50
+grovewalk -50 film walk
+quit
