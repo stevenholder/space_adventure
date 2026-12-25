@@ -96,6 +96,7 @@ LIVE_CHECK = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"\s+--l
 PROD_WRITE = re.compile(r"docker/login-action|docker\s+push|tailscale|kubectl\s+apply")
 PUBLISH = re.compile(r"gh\s+release\s+create|downloads\.sh\s+publish\b|vpk\s+upload")
 BASELINE = re.compile(r"tools/release/baseline\.sh\b(?![^\n]*--after-apply)")
+BARE_TAG = re.compile(r"newTag:\s*\$")
 PREPARE = re.compile(r"tools/release/hosts\.sh\b[^\n]*\sprepare\b")
 APPLIED_REC = re.compile(r"tools/release/baseline\.sh\b[^\n]*--after-apply")
 ROLLOUT = re.compile(r"tools/release/rollout\.sh\b")
@@ -187,6 +188,8 @@ def check_deploy(f, doc, errors):
                 err(f"job {name}: references {sorted(secrets)}; only {sorted(SECRET_JOBS)} may read secrets (pack, release: RELEASE_TAG_TOKEN and R2_* only)")
         if name != "release" and PUBLISH.search(text):
             err(f"job {name}: contains the publish command; only the release job publishes")
+        if BARE_TAG.search(text):
+            err(f"job {name}: newTag must be quoted: a build id of digits alone is a number in YAML, which kustomize refuses")
         if want_if == PROD_IF and LAX.search(text):
             err(f"job {name}: is a production job but runs the resolver with --rehearsal")
         if want_if == REH_IF:

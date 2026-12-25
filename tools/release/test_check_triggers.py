@@ -245,6 +245,8 @@ results = [
          sub("deploy.yml", "      CTX: kind-sa-rehearsal", "      CTX: kind-sa-rehearsal\n      RELEASE_TEST_PAUSE_BEFORE_UNDO: '30'"), "RELEASE_TEST_PAUSE_BEFORE_UNDO"),
     case("ci.yml sets the test-only hook", True,
          lambda d: (d / "ci.yml").write_text((d / "ci.yml").read_text() + "\n# RELEASE_TEST_PAUSE_BEFORE_UNDO\n"), "test-only hook"),
+    case("the image tag is written without quotes", True,
+         sub("deploy.yml", 'newTag: "$TAG"', "newTag: $TAG"), "job deploy: newTag must be quoted"),
     case("top-level write-all", True, sub("deploy.yml", "permissions: {}", "permissions: write-all"), "top-level permissions"),
 ]
 print(f"check-triggers: {sum(results)}/{len(results)} cases pass")
