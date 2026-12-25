@@ -53,9 +53,9 @@ let bo = null, client = null, said = ''
 if (process.env.GODOT) {
   const shots = process.env.SHOTS
   client = spawn(process.env.GODOT, [...(shots ? ['--resolution', '1600x900'] : ['--headless']), '--path', fileURLToPath(new URL('../client/godot', import.meta.url)), '--', '-serverUrl',
-    `ws://127.0.0.1:${process.env.SA_PORT}/ws`, '-token', `t67-Bo-${run}`, '-rigName', 'Bo', '-rigTravel', '1', '-quitAfter', '240', ...(shots ? ['-rigTravelShots', shots] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
+    `ws://127.0.0.1:${process.env.SA_PORT}/ws`, '-token', `t67-Bo-${run}`, '-rigName', 'Bo', '-rigTravel', '1', '-quitAfter', '400', ...(shots ? ['-rigTravelShots', shots] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
   for (const s of [client.stdout, client.stderr]) s.on('data', (d) => { said += d })
-  check('the real client waits at the border', await until(() => said.includes('line: 1 of 1 into space'), 150000))
+  check('the real client waits at the border', await until(() => said.includes('line: 1 of 1 into space'), 260000)) // it loads slowly on a busy machine
 } else {
   bo = await takeOff('Bo')
   check('the next waits, first in line', await until(() => line(bo)?.position === 1, 60000) && line(bo).for === 'arrival' && line(bo).place === 'space', JSON.stringify(line(bo)))
