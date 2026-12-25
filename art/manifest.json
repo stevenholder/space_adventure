@@ -534,7 +534,7 @@
     {
       "id": "ship.scout",
       "file": "ships/scout.glb",
-      "tris": 16231,
+      "tris": 16223,
       "license": "CC0",
       "source": "tools/bpy/scout.py",
       "description": "The scout as it comes, a ship for one, of no maker. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
@@ -544,7 +544,7 @@
     {
       "id": "ship.scout.rivet",
       "file": "ships/scout_rivet.glb",
-      "tris": 21501,
+      "tris": 21555,
       "license": "CC0",
       "source": "tools/bpy/scout.py",
       "description": "The scout by Rivet Works, a ship for one. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",

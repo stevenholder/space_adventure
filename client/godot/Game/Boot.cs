@@ -899,12 +899,12 @@ namespace SpaceAdventure.Game
                 return;
             }
 
-            if ((Arg("-shuttleCapture") ?? Arg("-scoutCapture")) is string shots)
+            if (Arg("-shuttleCapture") is string shots)
             {
                 SetProcess(false);
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
-                AddChild(new ShuttleReview { Folder = shots, Asset = Arg("-shuttle") ?? (Arg("-scoutCapture") == null ? "ship.shuttle" : "ship.scout") });
+                AddChild(new ShuttleReview { Folder = shots, Asset = Arg("-shuttle") ?? "ship.shuttle" });
                 return;
             }
 
@@ -1760,7 +1760,7 @@ namespace SpaceAdventure.Game
         private void HandleFrame(Net.Frame frame)
         {
             if (frame.Type == Msg.HelloAck) MoveOrigin(Vec3.Zero); // a new world, or our own training deck
-            if (_mesh && TravelFrame(frame)) return; // Travel.cs
+            if (TravelFrame(frame)) return; // Travel.cs
             switch (frame.Type)
             {
                 case Msg.Station:
