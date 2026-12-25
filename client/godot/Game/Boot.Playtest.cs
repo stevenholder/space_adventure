@@ -646,13 +646,13 @@ namespace SpaceAdventure.Game
                     bool ok; string why;
                     RecipeDef rd = _character.Defs.Recipes?.Find(x => x.Id == a[1]);
                     if (!_benchView.Open && rd != null && CraftRules.StationOf(rd) != "hand") { GD.Print($"pt: craft {a[1]}: the {CraftRules.StationOf(rd)} panel is not open"); break; }
-                    if (_benchView.Open) { _benchView.List.Qty = q; _benchView.Rebuild(); ok = _benchView.Press(a[1], out why); }
+                    if (_benchView.Open) { _benchView.List.SetQty(a[1], q); _benchView.Rebuild(); ok = _benchView.Press(a[1], out why); }
                     else
                     {
                         if (!_bagsView.Open) OpenPanel(_bagsView, _sheetView);
                         _bagsView.ShowCraft(true);
                         await Wait(0.5);
-                        _bagsView.Craft.Qty = q;
+                        _bagsView.Craft.SetQty(a[1], q);
                         ok = _bagsView.Press(a[1], out why);
                     }
                     GD.Print($"pt: craft {a[1]} x{q}: {(ok ? "pressed" : "NOT pressed: " + why)}");

@@ -904,7 +904,7 @@ namespace SpaceAdventure.Game
                 SetProcess(false);
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
-                AddChild(new ShuttleReview { Folder = shots });
+                AddChild(new ShuttleReview { Folder = shots, Asset = Arg("-shuttle") ?? "ship.shuttle" });
                 return;
             }
 
@@ -3604,6 +3604,53 @@ namespace SpaceAdventure.Game
                 new CharacterRow().Skin == Palette.DefaultSkin && new CharacterRow().Suit == Palette.DefaultSuit);
         }
 
+        /// <summary>#161: each recipe keeps its own quantity, pressed on the panel's own buttons, by hand and at a station.</summary>
+        private static void CraftQuantityChecks(Action<string, bool> Check)
+        {
+            var defs = Defs.Parse("{}");
+            defs.Recipes = new List<RecipeDef>();
+            foreach (string id in new[] { "hand.a", "hand.b", "forge.a", "forge.b" })
+                defs.Recipes.Add(new RecipeDef { Id = id, Name = id, Station = id.Split('.')[0], Skill = "smithing", Level = 1, Seconds = 6, Output = new ItemQtyDef { Item = "mat.parts", Qty = 1 } });
+            var sent = new List<string>();
+            ushort seq = 0;
+            var list = new UI.CraftList(new Character { Defs = defs }, new SkillSheet(), null, () => ++seq,
+                b => { string t = System.Text.Encoding.UTF8.GetString(b); sent.Add(t[t.IndexOf('{')..]); });
+            VBoxContainer panel = null;
+            string station = "hand";
+            uint npc = 0;
+            void Rebuild() { panel?.Free(); panel = new VBoxContainer(); list.Fill(panel, station, npc, () => { }); }
+            void Press(string text, int times = 1)
+            {
+                for (int i = 0; i < times; i++)
+                {
+                    foreach (Node n in panel.FindChildren("*", "Button", true, false))
+                        if (n is Button b && b.Text == text) { b.EmitSignal(BaseButton.SignalName.Pressed); break; }
+                    Rebuild();
+                }
+            }
+            string Craft() { sent.Clear(); Press("Craft"); return string.Join(" ", sent); }
+            string Want(string recipe, int qty) => UI.CraftRules.CmdBody(npc, recipe, qty);
+            foreach (var (st, id) in new[] { ("hand", 0u), ("forge", 77u) })
+            {
+                (station, npc) = (st, id);
+                string a = st + ".a", b = st + ".b";
+                Rebuild();
+                Press(a); Press("+", 2);
+                Check($"craft {st}: a recipe set to three sends three", Craft() == Want(a, 3));
+                Press(b);
+                Check($"craft {st}: the next recipe starts at one", Craft() == Want(b, 1));
+                Press("+");
+                Check($"craft {st}: and keeps its own two", Craft() == Want(b, 2));
+                Press(a);
+                Check($"craft {st}: back at the first, still three", Craft() == Want(a, 3));
+                Press("+", 12);
+                Check($"craft {st}: ten at most", Craft() == Want(a, 10));
+                Press("−", 14);
+                Check($"craft {st}: one at least", Craft() == Want(a, 1) && list.QtyOf(b) == 2);
+            }
+            panel.Free();
+        }
+
         /// <summary>
         /// Phase 22 (GDD "The refinery", C188): the station filter, the
         /// greying reasons and counts, the bar text, the craft_end decode.
@@ -3659,6 +3706,8 @@ namespace SpaceAdventure.Game
             Check("craft: the bar reads MAKING STEEL PLATE 2/4", UI.CraftRules.BarText("Steel Plate", 2, 4) == "MAKING STEEL PLATE 2/4");
             Check("craft: the cmd body clamps qty to 1–10, npc 0 is the hands",
                 UI.CraftRules.CmdBody(0, "recipe.parts", 14) == "{\"npc\":0,\"recipe\":\"recipe.parts\",\"qty\":10}");
+
+            CraftQuantityChecks(Check);
 
             // craft_end round trip through the event frame decoder.
             byte[] json = WireReader.Utf8.GetBytes("{\"recipe\":\"recipe.plate\",\"reason\":\"done\",\"item\":\"mat.plate.steel\",\"qty\":1}");

@@ -388,8 +388,10 @@ namespace SpaceAdventure.Game.UI
         private readonly Func<ushort> _nextSeq;
         private readonly Action<byte[]> _send;
 
-        /// <summary>Units per CRAFT, 1–10, kept across rebuilds.</summary>
-        public int Qty = 1;
+        /// <summary>Units per CRAFT, 1–10, for each recipe (#161): one until it is set, kept across rebuilds.</summary>
+        private readonly Dictionary<string, int> _qty = new();
+        public int QtyOf(string recipe) => recipe != null && _qty.TryGetValue(recipe, out int q) ? q : 1;
+        public void SetQty(string recipe, int qty) => _qty[recipe] = Math.Clamp(qty, 1, CraftRules.MaxQty);
         /// <summary>Phase 33: which grades a craft spends, "low" (default) or "high".</summary>
         public string Pick = "low";
         /// <summary>Phase 33: the hands' tab lists every recipe (made at… for the rest), not just the hands'.</summary>
@@ -421,7 +423,7 @@ namespace SpaceAdventure.Game.UI
         }
 
         public CraftRules.Verdict Verdict(RecipeDef r) =>
-            CraftRules.Check(r, Qty, Held, _skills.Level, id => CraftRules.SkillName(_character.Defs, id));
+            CraftRules.Check(r, QtyOf(r.Id), Held, _skills.Level, id => CraftRules.SkillName(_character.Defs, id));
 
         /// <summary>Sends `craft` for a recipe by id when its row is live; false (with nothing sent) otherwise. The rig's press.</summary>
         public bool Press(uint npc, string recipeId, out string why)
@@ -431,8 +433,8 @@ namespace SpaceAdventure.Game.UI
             if (r == null) { why = "unknown recipe"; return false; }
             CraftRules.Verdict v = Verdict(r);
             if (!v.Ok) { why = v.Reason; return false; }
-            _send(Encode.Cmd(_nextSeq(), Op.Craft, CraftRules.CmdBody(npc, r.Id, Qty, Pick)));
-            Crafted?.Invoke(r, Qty);
+            _send(Encode.Cmd(_nextSeq(), Op.Craft, CraftRules.CmdBody(npc, r.Id, QtyOf(r.Id), Pick)));
+            Crafted?.Invoke(r, QtyOf(r.Id));
             return true;
         }
 
@@ -528,18 +530,19 @@ namespace SpaceAdventure.Game.UI
             var detail = Styles.Column(10);
             pane.AddChild(detail);
             var result = selected.Output;
+            int count = QtyOf(selected.Id);
             var display = Defs.DisplayId(result.Item,result.Skin);
             ItemSlot Icon(string item, int size, int qty = 1) => new() { Defs = defs, Icons = _icons, Static = true, Locker = true, CellSize = size, Item = item, Qty = qty };
             var heading = Styles.Row(12);
             detail.AddChild(heading);
-            heading.AddChild(Icon(display,72,result.Qty * Qty));
+            heading.AddChild(Icon(display,72,result.Qty * count));
             var title = Styles.Column(4);
             heading.AddChild(Styles.Grow(title));
             var label = FrontierHud.Line(selected.Name,23);
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             title.AddChild(label);
             string skill = CraftRules.SkillName(defs,CraftRules.SkillOf(selected));
-            title.AddChild(FrontierPanel.Label($"{CraftRules.SkillLabel(skill,selected.Level)}   •   {CraftRules.Seconds(selected.Seconds * Qty)}   •   ×{result.Qty * Qty}",16,Styles.Amber));
+            title.AddChild(FrontierPanel.Label($"{CraftRules.SkillLabel(skill,selected.Level)}   •   {CraftRules.Seconds(selected.Seconds * count)}   •   ×{result.Qty * count}",16,Styles.Amber));
             if (defs.Item(result.Item)?.Desc is { Length: > 0 } desc)
             {
                 var about = FrontierPanel.Label(desc,16,Styles.Dust);
@@ -564,16 +567,16 @@ namespace SpaceAdventure.Game.UI
             detail.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
             bool here = training || CraftRules.StationOf(selected) == station;
             string note = !here ? CraftRules.MadeAt(defs,selected) : !verdict.Ok ? verdict.Reason :
-                CraftRules.WeightNote(defs,selected,Qty,_character.Gear?.Kg ?? 0,_character.Gear?.Cap ?? 40);
+                CraftRules.WeightNote(defs,selected,count,_character.Gear?.Kg ?? 0,_character.Gear?.Cap ?? 40);
             if (craft != null && note.Length > 0)
                 detail.AddChild(FrontierPanel.Label(note,15,!here || verdict.Ok ? Styles.Shield : Styles.Danger));
             var buttons = Styles.Row(8);
             detail.AddChild(buttons);
             if (!training)
             {
-                buttons.AddChild(FrontierPanel.Button("−",false,()=> { Qty=Math.Max(1,Qty-1); rebuild(); }));
-                buttons.AddChild(FrontierHud.Line(Qty.ToString(),18,true));
-                buttons.AddChild(FrontierPanel.Button("+",false,()=> { Qty=Math.Min(CraftRules.MaxQty,Qty+1); rebuild(); }));
+                buttons.AddChild(FrontierPanel.Button("−",false,()=> { SetQty(selected.Id,count-1); rebuild(); }));
+                buttons.AddChild(FrontierHud.Line(count.ToString(),18,true));
+                buttons.AddChild(FrontierPanel.Button("+",false,()=> { SetQty(selected.Id,count+1); rebuild(); }));
                 if (OnTree != null && verdict.Inputs.Count > 0)
                     buttons.AddChild(FrontierPanel.Button("Recipe tree",false,()=>OnTree(selected)));
             }
