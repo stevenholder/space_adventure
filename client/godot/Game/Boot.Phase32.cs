@@ -492,6 +492,7 @@ namespace SpaceAdventure.Game
                     Node3D gun = null;
                     assets.Attach(gunAsset, bin, n => gun = n);
                     if (gun == null) { Check($"p32: {gunAsset} loads", false); continue; }
+                    Node3D irons = AssetRegistry.FindNode(gun, "irons");
                     foreach (string slot in kv.Value.Slots)
                     {
                         Node3D socket = WeaponMods.Socket(gun, slot);
@@ -506,10 +507,12 @@ namespace SpaceAdventure.Game
                             // The part's glb origin (inside its flip) sits on the socket, same orientation as the gun.
                             Transform3D glb = on != null ? WeaponMods.RelTo(gun, on) * new Transform3D(Frame.ModelFlip, Vector3.Zero) : default;
                             Transform3D sock = WeaponMods.RelTo(gun, socket);
+                            if (irons != null) Check($"p32: {gunAsset}'s own sights {(slot == "optic" ? "hide under" : "stay with")} {a}", irons.Visible == (slot != "optic"));
                             Check($"p32: {a} on {gunAsset} sits on {WeaponMods.SocketOf(slot)}",
                                 on != null && glb.Origin.DistanceTo(want) < 1e-5f && (glb.Basis.X - sock.Basis.X).Length() < 1e-4f && (glb.Basis.Y - sock.Basis.Y).Length() < 1e-4f);
                         }
                         WeaponMods.Fit(assets, d, gun, Array.Empty<string>());
+                        if (irons != null) Check($"p32: {gunAsset}'s own sights are back without parts", irons.Visible);
                     }
                 }
             }

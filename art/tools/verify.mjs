@@ -58,8 +58,9 @@ const BUDGETS = [
   [/^ship\.shuttle(\.|$)/, 40000], // walked through and ridden in first person
   [/^ship\./, 15000],
   [/^vehicle\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
+  [/^weapon\.sidearm$/, 14000], // baked from an HD source; held 40 cm from the eye
   [/^weapon\./, 3000],
-  [/^att\./, 300],      // weapon attachments (Phase 32, tools/gen_weapon.py)
+  [/^att\./, 7500],     // weapon attachments (tools/bpy/attachments.py): held at arm's length, the scope the heaviest
   [/^tool\./, 1000],
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
@@ -200,12 +201,12 @@ const NODE_CONTRACTS = {
   "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
-  "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
+  "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
+  "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
   "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front", "pulserSlide", "pulserCell", "mag", ...SOCKETS] },
-  "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
+  "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
   // Attachments (Phase 32): optics carry their sight line, muzzle devices
   // their new tip, the laser its emitter.
   "att.optic.reflex": { nodes: ["sight", "front"] },

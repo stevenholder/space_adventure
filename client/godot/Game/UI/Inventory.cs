@@ -36,10 +36,10 @@ namespace SpaceAdventure.Game.UI
             stream.ReadExactly(bytes);
             if (image.LoadPngFromBuffer(bytes) != Error.Ok) return;
             var atlas = ImageTexture.CreateFromImage(image);
-            string[] ids = { "comp.receiver", "comp.barrel", "comp.grip", "comp.magazine", "weapon.sidearm", "ammo.cell" };
+            string[] ids = { "comp.receiver", "comp.barrel", "comp.grip", "comp.magazine", "", "ammo.cell" };   // the pistol has its own file
             int w = image.GetWidth() / 3, h = image.GetHeight() / 2;
             for (int i = 0; i < ids.Length; i++)
-                _cache[ids[i]] = new AtlasTexture { Atlas = atlas, Region = new Rect2(i % 3 * w, i / 3 * h, w, h) };
+                if (ids[i] != "") _cache[ids[i]] = new AtlasTexture { Atlas = atlas, Region = new Rect2(i % 3 * w, i / 3 * h, w, h) };
         }
 
         public Texture2D Get(string itemId)

@@ -2911,6 +2911,14 @@ stranger's vehicle does not show it is locked before one tries it.
   way (`.v2`): about 36k triangles each, lamps that glow, no glass. Seats and
   collision shapes follow each model; price, hold, health and driving stay.
 
+## The neutral item set (decided 2026-12-24; defaults open to review)
+
+- Every item gets a neutral model and icon first; makers' versions are extras
+  (`docs/visual/ITEM_SET.md`). The Pocket Pulser is the test piece.
+- *Default:* a sidearm may have 14,000 triangles and an attachment 7,500
+  (`art/tools/verify.mjs`); other
+  guns keep 3,000 until their turn.
+
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
 
 The owner's decisions: recorded CC0 files are used, and guns are a punchy

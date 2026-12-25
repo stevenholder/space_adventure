@@ -56,7 +56,8 @@ is public.
 |---|---|
 | `char.player`, `npc.*` | `tools/bpy/human.py` (Blender, headless) |
 | `armor.*`, `pack.scout` | `tools/bpy/armor.py`, textures and decals by `tools/bpy/textures.py` |
-| `weapon.*` | `tools/gen_weapon.py` |
+| `weapon.*` except `weapon.sidearm` | `tools/gen_weapon.py` |
+| `weapon.sidearm` | Tripo Studio output, generated for this game; baked by `tools/bpy/pulser.py` |
 | `throw.frag` | `tools/bpy/rpg_items.py` (primitives) |
 | `tool.*`, `prop.node.crystal`, `prop.wreck`, `prop.bench` | `tools/gen_nodes.py` |
 | From the kits: `struct.*` (the 14 kit roles), `prop.dock`, `prop.chest`, `prop.rock.*`, `prop.barrel(s)`, `prop.generator`, `prop.dish`, `prop.loot.crate`, `prop.node.ore.*` | `tools/bpy/props_vendor.py` + `tools/props_vendor.mjs` (`npm run props:vendor`) |
