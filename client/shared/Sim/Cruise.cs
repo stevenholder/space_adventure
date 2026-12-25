@@ -38,5 +38,28 @@ namespace SpaceAdventure.Sim
             if (Vec3.Dot(pos, fwd) > 0) d = Math.Min(d, CruiseRules.Edge - pos.Length);
             return d;
         }
+
+        /// <summary>
+        /// How long the way straight to a point takes in cruise from the speed v
+        /// on, to stop metres from it: the rule run forward. NaN: over a quarter of an hour.
+        /// </summary>
+        public static double Seconds(CruiseZone[] zones, Vec3 from, Vec3 to, double stop, double v)
+        {
+            const double dt = 0.2;
+            Vec3 way = to - from, dir = way.Normalized();
+            double left = way.Length - stop, t = 0, charge = 0;
+            bool on = v > CruiseRules.Fast;
+            for (; left > 0; t += dt)
+            {
+                if (t > 900) return double.NaN;
+                double room = Room(zones, from, dir), allowed = Math.Min(CruiseRules.Vmax, FlightRules.VmaxBoost + room / CruiseRules.Ease);
+                if (room <= 0) { on = false; charge = 0; }
+                else if (!on) on = (charge += dt / Rules.DT) >= CruiseRules.Charge;
+                v = !on ? Math.Min(FlightRules.VmaxBoost, v + FlightRules.Accel * dt) : v > allowed ? Math.Max(allowed, v * Math.Exp(-dt / CruiseRules.Drop)) : v + (allowed - v) * (1 - Math.Exp(-dt / CruiseRules.Up));
+                from += dir * (v * dt);
+                left -= v * dt;
+            }
+            return t;
+        }
     }
 }

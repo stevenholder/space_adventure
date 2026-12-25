@@ -23,7 +23,7 @@ namespace SpaceAdventure.Game.UI
             ("sprint", "sprint", Key.Shift),
             ("jump", "jump", Key.Space),
             ("interact", "interact / hold", Key.F),
-            ("reload", "reload", Key.R),
+            ("reload", "reload / cruise drive (pilot)", Key.R),
             ("swap", "swap gun / melee", Key.Tab),
             ("map", "map", Key.M),
             ("bags", "backpack", Key.B),

@@ -1186,7 +1186,8 @@ namespace SpaceAdventure.Game
                 _character.WieldMelee = !_character.WieldMelee;
                 _net.Send(Character.WieldCmd(NextCmdSeq(), _character.WieldMelee));
             }
-            if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
+            if (Piloting) { if (_input.Pressed(Binds.Of("reload"))) CruiseKey(_input.Held(Binds.Of("back")) ? -1 : 0); } // Cruise.cs: the pilot's R is the cruise drive's
+            else if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
             {
                 _net.Send(Character.ReloadCmd(NextCmdSeq()));
                 // Cosmetic and local, like the muzzle flash: the arms time
@@ -1538,11 +1539,13 @@ namespace SpaceAdventure.Game
                     YawRate = yaw,
                     PitchRate = pitch,
                     Boost = (li.ActionMask & Net.Action.Sprint) != 0,
+                    Cruise = _cruiseOn,
                 };
                 RigPilot(ref finp); // Travel.cs
                 _ship.Colliders = WithMovingBodies(_seatVehicle);
                 _ship.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _ship.Apply(_seq, finp);
+                CruiseStepped(finp.Thrust);
                 _net.Send(Encode.Input(
                     (float)finp.Thrust, (float)finp.Roll,
                     (float)finp.YawRate, (float)finp.PitchRate, 0,
@@ -2300,6 +2303,7 @@ namespace SpaceAdventure.Game
 
             UpdateFlightReadout();
             SkyFrame(); // Travel.cs
+            CruiseFrame((float)Clock.Dt); // Cruise.cs
 
             // Party frames, left edge: name + live health per member.
             _framesScratch.Clear();
@@ -2419,6 +2423,7 @@ namespace SpaceAdventure.Game
             }
             if (SeatKind != EntityType.Ship) { _hudView.SetFlight(null); return; }
             bool pilot = Piloting;
+            _views.TryGet(_seatVehicle, out EntityView vv0);
             Vec3 p;
             Vec3 v;
             bool space;
@@ -2435,6 +2440,7 @@ namespace SpaceAdventure.Game
             }
             else { _hudView.SetFlight(null); return; }
 
+            if (space && (pilot ? _ship.State.Cruising : vv0?.Cruising == true)) { _hudView.SetFlight(null); return; } // CruiseView says it larger
             TerrainField ground = _terrain.At(p);
             double alt = p.Length - ground.SampleRadius(p.Normalized());
             string air = ground.Deck != null ? "DECK " : space ? "SPACE" : "ATMO ";

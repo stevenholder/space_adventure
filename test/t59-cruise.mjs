@@ -10,7 +10,8 @@
  *   make harness-mesh ARGS="--gateway t59"
  *
  * With GODOT set one of Ada's passengers is the game's own client, and another
- * client flies by itself through a proxy with 100 ms of delay and jitter (C276).
+ * client flies by itself through a proxy with 100 ms of delay and jitter (C276),
+ * with the pilot's own key, and reads its screen (C281).
  * PART=<names>: only some of ada,ben,cid,dot,eve. Needs guests, and SA_START
  * with ship.v1.
  */
@@ -194,6 +195,9 @@ const flights = {
     check('the game cruises to tidemark through delay and jitter', ok && num(/top (\d+) m\/s/) > 1500)
     check('its ship does not move against the cockpit', num(/cockpit moves ([\d.]+) mm/) < 5, `${num(/cockpit moves ([\d.]+) mm/)} mm`)
     check('slow in 2 s, and in the zone', num(/ to ([\d.]+) m\/s in 2 s/) < SLOW && /slow in the zone/.test(game.out))
+    check('it says why the drive will not start near Haven', /before that it says: .*Too close to Haven/.test(game.out))
+    const [, said, was] = game.out.match(/said (\d+) s were left, it was (\d+); the key is off/) ?? []
+    check('the time left on its screen is right, and the key goes off by itself', Math.abs(said - was) <= 6, `said ${said} s, was ${was}`)
     check('slow again, it flies as before', num(/slow, jump (-?[\d.]+) m/) < 8, `${num(/slow, jump (-?[\d.]+) m/)} m beyond its speed`)
   },
 }

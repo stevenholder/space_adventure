@@ -841,6 +841,18 @@ internal static partial class Program
         }
         Check("cruise under delay and jitter: it cruises twice, fast", starts == 2 && top > 1000, $"{starts} starts, {top:F0} m/s, {corrected} corrections over 0.5 m");
         Check("the drawn ship stays with the predicted one", worstDrawn <= RenderSmoother.SnapDistance, $"{worstDrawn:F3} m");
+        // The time left, against the ship itself: from standing in the open, and from the middle.
+        var far = new Vec3(0, 0, 40000);
+        foreach (int lead in new[] { 0, 200 })
+        {
+            var s = new ShipSimState { Quat = Quat.Identity, Space = true, Pos = new Vec3(0, 0, 1000) };
+            var go = new FlightInput { Cruise = true, Thrust = 1, Boost = true };
+            for (int k = 0; k < lead; k++) Flight.Apply(ref s, go, terrain, Rules.DT, null, null, zones);
+            double said = CruiseZone.Seconds(zones, s.Pos, far, 3000, s.Vel.Length);
+            int n = 0;
+            while ((far - s.Pos).Length > 3000 && n < 9999) { Flight.Apply(ref s, go, terrain, Rules.DT, null, null, zones); n++; }
+            Check($"the time left is right to a second or two, {lead} ticks on", Math.Abs(said - n * Rules.DT) < 2, $"said {said:F1} s, was {n * Rules.DT:F1}");
+        }
         Check("out of cruise corrections are those of any flight", slow > 200 && worstSlow < RenderSmoother.SnapDistance + 0.01, $"{worstSlow:F3} m over {slow}");
         Check("and it ends where the server has it, outside the zone's edge or slow", (pilot.State.Pos - truth.Pos).Length < 80 * 0.3, $"{(pilot.State.Pos - truth.Pos).Length:F2} m, {truth.Vel.Length:F1} m/s");
     }
