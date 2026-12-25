@@ -62,7 +62,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Panel (`comp.panel`) | 1 | bench | engineering | 1 | 5 | Steel Plate ×2, Casing ×1 |
 | Machine Core (`comp.machinecore`) | 1 | bench | engineering | 3 | 8 | Gear ×2, Circuit ×1 |
 
-## Final (63)
+## Final (71)
 
 | Output | Qty | Station | Skill | Lvl | s | Inputs |
 |---|---|---|---|---|---|---|
@@ -129,6 +129,14 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Dock Site (`site.dock`) | 1 | bench | construction | 10 | 30 | Frame ×4, Panel ×4 |
 | Rover (`vehicle.rover`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1 |
 | Scout Ship (`ship.v1`) | 1 | dock | construction | 10 | 60 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1 |
+| Buggy (`vehicle.buggy.neutral`) | 1 | dock | construction | 3 | 20 | Chassis ×1, Wheel Set ×1, Motor ×1 |
+| Rivet Buggy (`vehicle.buggy.rivet`) | 1 | dock | construction | 3 | 20 | Chassis ×1, Wheel Set ×1, Motor ×1 |
+| Lumen Buggy (`vehicle.buggy.lumen`) | 1 | dock | construction | 3 | 20 | Chassis ×1, Wheel Set ×1, Motor ×1 |
+| Switchback Buggy (`vehicle.buggy.switchback`) | 1 | dock | construction | 3 | 20 | Chassis ×1, Wheel Set ×1, Motor ×1 |
+| Utility Rover (`vehicle.utility.neutral`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1, Panel ×2 |
+| Rivet Utility Rover (`vehicle.utility.rivet`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1, Panel ×2 |
+| Lumen Utility Rover (`vehicle.utility.lumen`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1, Panel ×2 |
+| Switchback Utility Rover (`vehicle.utility.switchback`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1, Panel ×2 |
 
 ## Raw bill per final (one unit, fractional where a recipe makes several)
 
@@ -195,3 +203,11 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Dock Site | Iron Ore 40, Carbon 12, Scrap 12, Resin 4, Sulfur 2 |
 | Rover | Iron Ore 14, Scrap 6, Carbon 5, Resin 2, Sulfur 2, Ice 2, Copper Ore 2 |
 | Scout Ship | Iron Ore 41, Carbon 24.5, Scrap 24, Copper Ore 14, Resin 11, Sulfur 9.5, Ice 5, Silica Sand 2, Crystal 2 |
+| Buggy | Iron Ore 13, Scrap 6, Carbon 3, Resin 2, Sulfur 1 |
+| Rivet Buggy | Iron Ore 13, Scrap 6, Carbon 3, Resin 2, Sulfur 1 |
+| Lumen Buggy | Iron Ore 13, Scrap 6, Carbon 3, Resin 2, Sulfur 1 |
+| Switchback Buggy | Iron Ore 13, Scrap 6, Carbon 3, Resin 2, Sulfur 1 |
+| Utility Rover | Iron Ore 22, Scrap 12, Carbon 9, Resin 4, Sulfur 3, Ice 2, Copper Ore 2 |
+| Rivet Utility Rover | Iron Ore 22, Scrap 12, Carbon 9, Resin 4, Sulfur 3, Ice 2, Copper Ore 2 |
+| Lumen Utility Rover | Iron Ore 22, Scrap 12, Carbon 9, Resin 4, Sulfur 3, Ice 2, Copper Ore 2 |
+| Switchback Utility Rover | Iron Ore 22, Scrap 12, Carbon 9, Resin 4, Sulfur 3, Ice 2, Copper Ore 2 |

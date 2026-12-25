@@ -3,6 +3,8 @@ package defs
 import (
 	"encoding/json"
 	"io/fs"
+	"math"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -46,8 +48,55 @@ func TestVehicleRows(t *testing.T) {
 		}
 	}
 	var p struct{ Vehicles []Vehicle }
-	if err := json.Unmarshal(reg.Payload, &p); err != nil || len(p.Vehicles) != 3 || p.Vehicles[0].ID != "vehicle.rover" {
+	if err := json.Unmarshal(reg.Payload, &p); err != nil || len(p.Vehicles) != len(reg.Vehicles) || p.Vehicles[0].ID != "vehicle.rover" {
 		t.Errorf("payload vehicles %v %v", p.Vehicles, err)
+	}
+}
+
+// Four makes of the buggy and of the utility rover. The makes differ in looks
+// and size only: what one costs, holds and seats is the same for all four.
+func TestGroundVehicleMakes(t *testing.T) {
+	reg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range map[string]struct {
+		seats, level int
+		cargo        float64
+	}{"buggy": {1, 3, 150}, "utility": {2, 5, 400}} {
+		cost := reg.Recipes["recipe.vehicle."+kind+".neutral"].Inputs
+		for _, maker := range []string{"neutral", "rivet", "lumen", "switchback"} {
+			id := "vehicle." + kind + "." + maker
+			v, r := reg.Vehicles[id], reg.Recipes["recipe."+id]
+			if v == nil || r.Output.Vehicle != id {
+				t.Errorf("%s: row %v, recipe %+v", id, v != nil, r)
+				continue
+			}
+			if v.Moves != MovesGround || v.Asset != id+".v1" || len(v.Seats) != want.seats || float64(v.Cargo) != want.cargo {
+				t.Errorf("%s: %+v", id, v)
+			}
+			if r.Station != "dock" || r.Level != want.level || len(cost) == 0 || !reflect.DeepEqual(r.Inputs, cost) {
+				t.Errorf("%s: recipe %+v", id, r)
+			}
+			// One gets out beside it and sits inside it, and what it is pushed
+			// out of things by is no longer or wider than it is.
+			box := v.Hull.Box
+			if v.Exit[0] < box.Half[0]+0.4 {
+				t.Errorf("%s: gets out at %.2f m, the side is at %.2f", id, v.Exit[0], box.Half[0])
+			}
+			for _, s := range v.Seats {
+				for i, at := range s.Eye {
+					if math.Abs(at-box.Center[i]) > box.Half[i] {
+						t.Errorf("%s: an eye at %v is outside", id, s.Eye)
+					}
+				}
+			}
+			for _, s := range v.Hull.Spheres {
+				if math.Abs(s.At[0])+s.R > box.Half[0] || math.Abs(s.At[2])+s.R > box.Half[2] {
+					t.Errorf("%s: sphere %+v is outside %v", id, s, box.Half)
+				}
+			}
+		}
 	}
 }
 

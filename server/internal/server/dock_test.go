@@ -320,12 +320,14 @@ func placeDock(s *Server, pos, f sim.Vec, owner, name string) uint32 {
 }
 
 // roversOf are the rovers of character owner in the world.
-func roversOf(s *Server, owner string) []*sim.Ent {
+func roversOf(s *Server, owner string) []*sim.Ent { return vehiclesOf(s, owner, "vehicle.rover") }
+
+func vehiclesOf(s *Server, owner, def string) []*sim.Ent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []*sim.Ent
 	for _, v := range s.vehicles {
-		if v.ent != nil && v.Def == "vehicle.rover" && v.Owner == owner {
+		if v.ent != nil && v.Def == def && v.Owner == owner {
 			out = append(out, v.ent)
 		}
 	}
@@ -414,6 +416,53 @@ func TestDockCraftsRover(t *testing.T) {
 	}
 	if n := count(c, "comp.engine"); n != 1 {
 		t.Fatalf("the refused one cost an engine: %d left", n)
+	}
+}
+
+// Every make of the buggy and the utility rover comes out of the dock, the
+// maker's own, for exactly what its recipe asks.
+func TestDockCraftsGroundVehicles(t *testing.T) {
+	for _, kind := range []string{"buggy", "utility"} {
+		for _, maker := range []string{"neutral", "rivet", "lumen", "switchback"} {
+			id := "vehicle." + kind + "." + maker
+			t.Run(id, func(t *testing.T) {
+				st := openTestStore(t)
+				kade, ana, _ := structureRows(t, st)
+				s, url := newStrictWorld(t, st, false)
+				a, c := joinToken(t, s, url, kade)
+				pos, f := siteSpot(t, s)
+				target := placeTarget(s, pos, f)
+				dock := placeDock(s, pos, f, ana, "Ana")
+				standAt(s, c, pos, f, aimLook(pos, target))
+				c.ident.Mutate(func(p *store.Player) {
+					if p.Skills.XP == nil {
+						p.Skills.XP = map[string]int64{}
+					}
+					p.Skills.XP["construction"] = skills.PointsForLevel(10)
+				})
+				in := s.reg.Recipes["recipe."+id].Inputs
+				var parts []store.Stack
+				for _, i := range in {
+					parts = append(parts, store.Stack{Item: i.Item, Qty: i.Qty})
+				}
+				give(c, parts...)
+				a.cmdOK(t, 1, protocol.OpCraft, fmt.Sprintf(`{"npc":%d,"recipe":"recipe.%s","qty":1}`, dock, id))
+				s.mu.Lock()
+				c.craft.ticks = 1
+				s.mu.Unlock()
+				if e := nextCraftEnd(t, a); e.Reason != "done" || e.Item != id || e.Qty != 1 {
+					t.Fatalf("craft at the dock: %+v", e)
+				}
+				for _, i := range in {
+					if n := count(c, i.Item); n != 0 {
+						t.Errorf("%d %s left", n, i.Item)
+					}
+				}
+				if got := vehiclesOf(s, c.char, id); len(got) != 1 || sim.Vec(got[0].Pos).Sub(target).Len() > 8 {
+					t.Fatalf("owned at the dock: %+v", got)
+				}
+			})
+		}
 	}
 }
 

@@ -136,6 +136,8 @@ internal static partial class Program
         Sits("a stranger's outside of a safe zone: stealing", At(rover, Whose.Theirs, false, (2, "Nova")), 2, true, 1, "F  ·  exit rover  ·  hold to STEAL it (Ada's)");
         Sits("the driver goes to the back", At(rover, Whose.Mine, true, (1, "Nova")), 1, true, 2, "F  ·  exit rover  ·  hold to leave the controls");
         Sits("a full rover: out only", At(rover, Whose.Mine, true, (1, "Nova"), (2, "Bo")), 1, true, 0, "F  ·  exit rover");
+        var buggy = new VehicleDef { Id = "vehicle.buggy.neutral", Name = "Buggy", Moves = "ground", Cargo = 150, Seats = { new VehicleDef.SeatDef() } };
+        Sits("a one-seater has no other seat to go to", At(buggy, Whose.Mine, true, (1, "Nova")), 1, true, 0, "F  ·  exit buggy");
         Sits("the last seat goes round to the first free one", At(ship, Whose.Mine, true, (1, "Bo"), (3, "Nova")), 3, true, 2, "F  ·  exit ship  ·  hold to change seat");
 
         Check("vehicle: ours by the list, whatever the name says", VehicleRules.WhoseIs(false, "Nova", "", _ => false) == Whose.Theirs

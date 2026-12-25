@@ -491,6 +491,78 @@
       "author": "Space Adventure"
     },
     {
+      "id": "vehicle.buggy.neutral.v1",
+      "file": "vehicles/buggy.neutral.glb",
+      "tris": 14223,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Personal Buggy, 1 seat, unbranded. -Z forward, origin at ground, 1.75 m tall. Mounts: seat.driver. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
+      "id": "vehicle.buggy.rivet.v1",
+      "file": "vehicles/buggy.rivet.glb",
+      "tris": 12752,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Personal Buggy, 1 seat, Rivet Works. -Z forward, origin at ground, 1.75 m tall. Mounts: seat.driver. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
+      "id": "vehicle.buggy.lumen.v1",
+      "file": "vehicles/buggy.lumen.glb",
+      "tris": 14468,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Personal Buggy, 1 seat, Lumen Instruments. -Z forward, origin at ground, 1.75 m tall. Mounts: seat.driver. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
+      "id": "vehicle.buggy.switchback.v1",
+      "file": "vehicles/buggy.switchback.glb",
+      "tris": 13931,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Personal Buggy, 1 seat, Switchback Cooperative. -Z forward, origin at ground, 1.75 m tall. Mounts: seat.driver. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
+      "id": "vehicle.utility.neutral.v1",
+      "file": "vehicles/utility.neutral.glb",
+      "tris": 13253,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Utility Rover, 2 seats, unbranded. -Z forward, origin at ground, 2.35 m tall. Mounts: seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
+      "id": "vehicle.utility.rivet.v1",
+      "file": "vehicles/utility.rivet.glb",
+      "tris": 12595,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Utility Rover, 2 seats, Rivet Works. -Z forward, origin at ground, 2.75 m tall. Mounts: seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
+      "id": "vehicle.utility.lumen.v1",
+      "file": "vehicles/utility.lumen.glb",
+      "tris": 14143,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Utility Rover, 2 seats, Lumen Instruments. -Z forward, origin at ground, 2.75 m tall. Mounts: seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
+      "id": "vehicle.utility.switchback.v1",
+      "file": "vehicles/utility.switchback.glb",
+      "tris": 13748,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender",
+      "description": "Utility Rover, 2 seats, Switchback Cooperative. -Z forward, origin at ground, 2.75 m tall. Mounts: seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
+    },
+    {
       "id": "weapon.pulse",
       "file": "weapons/pulse.glb",
       "tris": 168,

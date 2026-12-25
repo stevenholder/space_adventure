@@ -2888,6 +2888,14 @@ Vehicles stop being items: each has a record of its own, stays where it was left
 and can be stolen. Locks, breaking in and the alarm are part of it. Rules, storage,
 wire, mesh, slices V1 to V6 and criteria C261 to C272 are in `docs/VEHICLES.md`.
 
+## Buggy and utility rover (defaults chosen 2026-12-24, open to review)
+
+- Buggy: one seat, 150 kg, Construction 3, 20 s, Chassis, Wheel Set and Motor,
+  350 XP. Utility rover: two seats, 400 kg, Construction 5, 30 s, the rover's
+  parts and two Panels, 640 XP.
+- Both have the rover's health (200), lock (45 s) and driving.
+- A make costs and does the same as any other make; it is a look.
+
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
 
 The owner's decisions: recorded CC0 files are used, and guns are a punchy
