@@ -795,7 +795,9 @@ type Registry struct {
 	NewUID func() int64
 	// System is the places of the mesh this world belongs to, none for a world
 	// that stands alone.
-	System  []Place
+	System []Place
+	// Ferry is the scheduled shuttle of that system, nil for none.
+	Ferry   *Ferry
 	Payload []byte
 }
 
@@ -1074,8 +1076,13 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 
-	if reg.System, err = loadSystem(world); err != nil {
+	if reg.System, reg.Ferry, err = loadSystem(world); err != nil {
 		return nil, err
+	}
+	if reg.Ferry != nil {
+		if err := reg.Ferry.check(reg.System, reg.Vehicles); err != nil {
+			return nil, fmt.Errorf("defs: system.json: ferry: %w", err)
+		}
 	}
 
 	payload, err := buildPayload(reg)

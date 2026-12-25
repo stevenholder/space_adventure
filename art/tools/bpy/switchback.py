@@ -394,6 +394,10 @@ def hull_shell():
             quad((0, WELL_TOP, z0), (side_x(z0), WELL_TOP, z0), (side_x(z1), WELL_TOP, z1), (0, WELL_TOP, z1), pitch, (0, -1, 0))
             # Edge of the opening under the flank.
             (_, c0), (_, c1) = low(z0), low(z1)
+            quad(c0, c1, (c1.x, WELL_TOP, z1), (c0.x, WELL_TOP, z0), pitch, (1, 0, 0))
+            for z, out in ((z0, 1), (z1, -1)):      # its ends, past the chamfer
+                b, c = low(z)
+                tri(c, (c.x, WELL_TOP, z), b.lerp(c, (WELL_TOP - b.y) / (c.y - b.y)), pitch, (0, 0, out))
             stroke([c0 + V((-.02, -.02, 0)), c1 + V((-.02, -.02, 0))], .16, coal, .07, (1, -.1, 0))
         # The greenhouse behind and beside the glass.
         add(flat([WB, V((*SHOULDER, FORE)), WQ], (1, .4, .4))[0], [(0, 1, 2)], coal)
@@ -564,20 +568,21 @@ def flanks():
     plate(onto([(-4.02, 1.55), (-4.3, 2.16), (-6.2, 2.16), (-6.2, 1.55)], f), coal, .05, X)
     plate(onto([(-4.5, 1.7), (-4.62, 2.05), (-5.95, 2.05), (-5.95, 1.7)], f), graphite, .06, X, .03, 0, .05)
     # Aft block: graphite wall with pressed octagons, hinges and long lamps.
-    plate(onto([(-6.28, 1.56), (-7.84, 1.56), (-7.84, 3.72), (-6.28, 3.72)], f), graphite, .09, X, .03)
+    plate(onto([(-6.28, 1.56), (-7.84, 1.56), (-7.84, 3.72), (-6.28, 3.72)], f), graphite, .05, X, .03)
     for y in (1.98, 2.5, 3.02, 3.46):
         h = .42 if y < 3.3 else .3
-        plate(onto(oct2(-7.06, y, .82, h, .12), f), coal, .035, X, .03, 0, .09)
+        plate(onto(oct2(-7.06, y, .82, h, .12), f), coal, .035, X, .03, 0, .05)
     for z in (-6.48, -7.66):
         for a, b in ((1.95, 2.5), (2.56, 3.4)):
-            lamp(onto([(z - .055, a), (z + .055, a), (z + .055, b), (z - .055, b)], f), amber, X, coal, .02, .03, .09)
+            lamp(onto([(z - .055, a), (z + .055, a), (z + .055, b), (z - .055, b)], f), amber, X, coal, .02, .03, .05)
     for y in (2.15, 3.3):
-        cube((2.86, y, -6.28), (.14, .24, .3), graphite, .03)
-        tube([(2.93, y - .15, -6.26), (2.93, y + .15, -6.26)], .045, steel, 8)
+        cube((2.77, y, -6.28), (.14, .24, .3), graphite, .03)
+        tube([(2.81, y - .15, -6.26), (2.81, y + .15, -6.26)], .045, steel, 6)
     for z in (-6.75, -7.06, -7.37):
-        lamp(onto([(z - .12, 1.63), (z + .12, 1.63), (z + .12, 1.7), (z - .12, 1.7)], f), amber, X, None, 0, .04, .09)
-    # The chamfer: red and bone shells in turn.
-    for z0, z1, c, k0, k1 in ((1.98, .35, red, .06, .94), (.27, -1.85, cream, .1, .94), (-1.93, -2.75, red, .06, .94)):
+        lamp(onto([(z - .12, 1.63), (z + .12, 1.63), (z + .12, 1.7), (z - .12, 1.7)], f), amber, X, None, 0, .04, .05)
+    # The chamfer: red and bone shells in turn, on past the pods.
+    for z0, z1, c, k0, k1 in ((1.98, .35, red, .06, .94), (.27, -1.85, cream, .1, .94), (-1.93, -2.75, red, .06, .94),
+                              (-2.83, -4.6, cream, .1, .94), (-7.12, -7.68, red, .06, .94)):
         plate([slope(z0, k0), slope(z1, k0), slope(z1, k1), slope(z0, k1)], c, .1, SLOPE, .035)
     for z0, z1 in ((1.8, .6), (-.1, -1.5)):
         plate([slope(z0, .3), slope(z1, .3), slope(z1, .72), slope(z0, .72)], red if z0 > 1 else cream, .03, SLOPE, .02, 0, .1)
@@ -585,9 +590,14 @@ def flanks():
     tube([(2.78, 3.75, 2.1), (2.78, 3.75, -6.2)], .055, coal, 6)
 
 
-def nacelles():
-    """Twin intake pods, high at the rear."""
-    cx, cy = 3.3, 4.2
+PIVOT = V((2.94, 4.2, -5.9))        # the shaft's end, in the pod's inner wall
+POD = 3.8                           # middle of the pod, clear of all that stands out from the flank
+
+
+def nacelle():
+    """Twin intake pod, high at the rear. The client tilts it about the shaft until the
+    exhausts point down, so every side of it is finished and none comes near the hull."""
+    cx, cy = POD, PIVOT.y
     def ring(z, w, h, c, dy=0):
         return octagon(cx, cy + dy, w, h, c, z)
     def loft(rows, color):
@@ -608,7 +618,14 @@ def nacelles():
     corner = V((1, 1, 0))
     plate([(cx + .53, top - .03, -4.55), (out - .03, cy + .29, -4.55), (out - .03, cy + .29, -6.27), (cx + .53, top - .03, -6.27)], redder, .06, corner, .02)
     lamp([(out, cy - .06, -5.0), (out, cy + .1, -5.0), (out, cy + .1, -5.62), (out, cy - .06, -5.62)], cyan, (1, 0, 0), coal, .045, .05, .08)
-    plate([(cx - .42, cy - .56, -4.6), (cx + .42, cy - .56, -4.6), (cx + .42, cy - .56, -6.2), (cx - .42, cy - .56, -6.2)], coal, .05, (0, -1, 0))
+    # Its underside looks ahead when it is tilted, its inner side is seen over the hull.
+    low, back = cy - .56, cx - .8
+    plate([(cx - .48, low, -4.52), (cx + .48, low, -4.52), (cx + .48, low, -6.3), (cx - .48, low, -6.3)], red, .08, (0, -1, 0), .03)
+    lamp([(cx - .3, low, -4.72), (cx + .3, low, -4.72), (cx + .3, low, -4.84), (cx - .3, low, -4.84)], amber, (0, -1, 0), coal, .04, .04, .08)
+    for z in (-3.1, -3.55, -4.0, -6.75, -7.2):
+        cube((cx, cy - .655, z), (.72, .05, .18), coal)
+    plate([(back, cy - .2, -4.52), (back, cy + .24, -4.52), (back, cy + .24, -5.36), (back, cy - .2, -5.36)], red, .05, (-1, 0, 0), .02)
+    drum(back + .02, PIVOT.x, .42, graphite)
     for z in (-3.1, -3.55, -4.0, -6.75, -7.2):
         cube((cx, cy + .655, z), (.72, .05, .18), coal, .015)
     plate([(cx + .05, cy + .65, -2.85), (cx + .5, cy + .65, -2.85), (cx + .5, cy + .65, -2.98), (cx + .05, cy + .65, -2.98)], red, .03, (0, 1, 0), .01)
@@ -629,10 +646,27 @@ def nacelles():
             lamp(v, amber, o, None, 0, .02, .09)
             h = [(cx + s * .39 - .16, cy + .385, z), (cx + s * .39 + .16, cy + .385, z), (cx + s * .39 + .16, cy + .34, z), (cx + s * .39 - .16, cy + .34, z)]
             lamp(h, amber, o, None, 0, .02, .09)
-    # What carries it: a heavy shoulder into the chamfer.
-    for z0, z1 in ((-3.0, -4.3), (-4.7, -6.1), (-6.5, -7.6)):
-        cube((2.42, 3.98, (z0 + z1) / 2), (.7, .74, abs(z1 - z0)), coal, .06)
-        cube((2.3, 4.5, (z0 + z1) / 2), (.7, .16, abs(z1 - z0) - .3), graphite, .04)
+
+
+def drum(x0, x1, r, color, n=14):
+    """A round of the pivot, from x0 to its face at x1."""
+    loop = lambda x, r: [V((x, PIVOT.y + r * math.cos(k * math.tau / n), PIVOT.z + r * math.sin(k * math.tau / n))) for k in range(n)]
+    edge = .02 if x1 > x0 else -.02
+    loops = [loop(x0, r), loop(x1 - edge, r), loop(x1, r - .02)]
+    for l0, l1 in zip(loops, loops[1:]):
+        for i in range(n):
+            k = (i + 1) % n
+            quad(l0[i], l0[k], l1[k], l1[i], color, (l0[i] + l0[k]) / 2 - V((l0[i].x, PIVOT.y, PIVOT.z)) + V((edge * .01, 0, 0)))
+    add(flat(loops[-1], (edge, 0, 0))[0], [tuple(range(n))], color)
+
+
+def pylon():
+    """What carries the pod: a stepped shoulder on the chamfer, a bearing and the shaft."""
+    _, y, z = PIVOT
+    cube((2.36, y - .02, z), (.72, .74, 2.3), graphite, .07)
+    cube((2.46, y, z), (.72, .9, 1.3), coal, .08)
+    drum(2.8, 2.87, .5, steel)
+    drum(2.86, 3.1, .3, handle)
 
 
 def roof():
@@ -1373,7 +1407,7 @@ with node('hull'):
     with side():
         truss()
         flanks()
-        nacelles()
+        pylon()
     roof()
     aft_ring()
     underside()
@@ -1388,6 +1422,9 @@ for s, name in ((1, 'rail.l'), (-1, 'rail.r')):
         ramp_rail(s)
 for flip, name in ((False, 'l'), (True, 'r')):
     m = -1 if flip else 1
+    with node('nacelle.' + name, (PIVOT.x * m, PIVOT.y, PIVOT.z)):
+        with placed((0, 0, 0), 0, flip):
+            nacelle()
     with node('gear.' + name, (HIP[0] * m, HIP[1], 0)):
         with placed((0, 0, 0), 0, flip):
             for z, lean in zip(LEGS, (1, -1)):
@@ -1413,7 +1450,23 @@ for k in range(6):
     z, tier = CASES[k]
     with node('case.%d' % k, (-1.475, (FLOOR + .035, 2.548)[tier], z), cabin=True):
         case(k)
-ENGINES = [V((s * (3.3 + t * .39), 4.2, -7.78)) for s in (1, -1) for t in (1, -1)]
+def tilt_room():
+    """Nothing but the shaft may stand between a pod's inner wall and its outer one, within its sweep."""
+    pods = {k for k, (n, _, _) in enumerate(nodes, 1) if n.startswith('nacelle')}
+    swept = {v for f in bm.faces if f[owner] in pods for v in f.verts}
+    inner = min(abs(v.co.x) for v in swept)
+    away = lambda v: math.hypot(v.co.y - PIVOT.y, v.co.z - PIVOT.z)
+    reach, low = max(map(away, swept)), PIVOT.y - max(away(v) for v in swept if v.co.z < PIVOT.z)
+    for f in bm.faces:
+        for v in f.verts if f[owner] not in pods else ():
+            if v.co.y > low and abs(v.co.x) > inner - .02 and .31 < away(v) < reach:
+                raise SystemExit('SHUTTLE error: node %s reaches into the pod at %s' % (nodes[f[owner] - 1][0], v.co))
+    print('SHUTTLE pods: inner wall %.2f, lowest while turning %.2f, upright %.2f' % (
+        inner, low, PIVOT.y - max(PIVOT.z - v.co.z for v in swept)))
+
+
+tilt_room()
+ENGINES = [V((s * (POD + t * .39), PIVOT.y, -7.78)) for s in (1, -1) for t in (1, -1)]
 
 
 # ---- finishing ------------------------------------------------------------------------------
@@ -1691,8 +1744,13 @@ def bake():
         p = next(source[f[book]])
         for l, i in zip(f.loops, p.loop_indices):
             l[uv].uv = data[f[book]][i].uv
-    # Only one of the two is there while it bakes: shades and light are its own.
     outside, inside = objects
+    # The pods tilt: they bake far from the hull, so neither shades or lights the other.
+    pods = [k for k, (n, _, _) in enumerate(nodes, 1) if n.startswith('nacelle')]
+    mesh = outside.data
+    for i in {i for p in mesh.polygons if mesh.attributes['owner'].data[p.index].value in pods for i in p.vertices}:
+        mesh.vertices[i].co.x += math.copysign(40, mesh.vertices[i].co.x)
+    # Only one of the two is there while it bakes: shades and light are its own.
     books = []
     for b, obj in enumerate(objects):
         objects[1 - b].hide_render = True
@@ -1744,7 +1802,8 @@ def unwrap(obj, b):
         ny = sum(p.normal.y * p.area for p in polys) / area
         k = 1.
         if b == 0:
-            k = .3 if ny < -.7 else .55 if y > 4.7 and ny > .7 else 1.
+            pod = y > 3.4 and abs(sum(p.center.x * p.area for p in polys) / area) > 2.85
+            k = 1. if pod else .3 if ny < -.7 else .55 if y > 4.7 and ny > .7 else 1.
         else:
             z = sum(p.center.z * p.area for p in polys) / area
             k = .45 if ny < -.9 and y < 3 else .75 if y > 4.05 else 1.
@@ -2092,7 +2151,9 @@ def deliver(objects):
     for i, at in enumerate(ENGINES):
         e = bpy.data.objects.new('engine.%d' % i, None)
         bpy.context.collection.objects.link(e)
-        e.location = TURN @ at      # unturned, as the ship: -Z ahead, exhaust along +Z
+        pod = 'nacelle.' + 'lr'[i // 2]
+        e.parent = objects[pod]     # unturned, as the ship: -Z ahead, exhaust along +Z
+        e.location = TURN @ (at - dict((n, p) for n, p, _ in nodes)[pod])
     animate(objects)
     path = art / 'ships/shuttle.glb'
     bpy.context.scene.render.fps = FRAMES
@@ -2104,7 +2165,8 @@ def deliver(objects):
     row = dict(id='ship.shuttle', file='ships/shuttle.glb', tris=tris, license='CC0', source='tools/bpy/switchback.py',
                description='Utility shuttle of the Switchback Cooperative, flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the '
                            'ground. Modelled inside and out. Nodes: case.0 to case.5 (freight, lower tier first, from the ramp forward), '
-                           'engine.0 to engine.3 at the exhausts. Clips: ramp (down to shut), gear (down to up); they move different nodes. '
+                           'engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees '
+                           'about their own X to point them down. Clips: ramp (down to shut), gear (down to up); they move different nodes. '
                            'Paint, wear and the light of the cabin lamps are baked.',
                author='Space Adventure', pbr=True)
     manifest = art / 'manifest.json'

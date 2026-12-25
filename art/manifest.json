@@ -473,10 +473,10 @@
     {
       "id": "ship.shuttle",
       "file": "ships/shuttle.glb",
-      "tris": 39475,
+      "tris": 39823,
       "license": "CC0",
       "source": "tools/bpy/switchback.py",
-      "description": "Utility shuttle of the Switchback Cooperative, flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
+      "description": "Utility shuttle of the Switchback Cooperative, flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees about their own X to point them down. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
       "author": "Space Adventure",
       "pbr": true
     },

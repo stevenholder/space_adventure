@@ -15,7 +15,7 @@ import { play, until, sleep, sub, flyAlong, shipsOf, boardShip, land, stepOut } 
 const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.station).station
 const checks = []
 const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`) }
-const run = Date.now(), PAD = 1
+const run = Date.now(), PAD = 2 // 1 is the shuttle's
 
 const all = await Promise.all(['ann', 'ben', 'cid', 'dot'].map(async (name) => {
   const c = play(name, `t57-${name}-${run}`)

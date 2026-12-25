@@ -15,12 +15,22 @@ namespace SpaceAdventure.Net
         {
             [JsonProperty("pos")] public double[] Pos { get; set; }
             [JsonProperty("eye")] public double[] Eye { get; set; }
+            /// <summary>Degrees from ahead that one sits, about up.</summary>
+            [JsonProperty("yaw")] public double Yaw { get; set; }
         }
 
         public sealed class BoxDef
         {
             [JsonProperty("center")] public double[] Center { get; set; }
             [JsonProperty("half")] public double[] Half { get; set; }
+        }
+
+        /// <summary>A solid part of one that can be walked into, turned about its own X by pitch degrees.</summary>
+        public sealed class RoomDef
+        {
+            [JsonProperty("center")] public double[] Center { get; set; }
+            [JsonProperty("half")] public double[] Half { get; set; }
+            [JsonProperty("pitch")] public double Pitch { get; set; }
         }
 
         public sealed class SphereDef
@@ -33,6 +43,7 @@ namespace SpaceAdventure.Net
         {
             [JsonProperty("box")] public BoxDef Box { get; set; }
             [JsonProperty("spheres")] public List<SphereDef> Spheres { get; set; }
+            [JsonProperty("rooms")] public List<RoomDef> Rooms { get; set; }
         }
 
         [JsonProperty("id")] public string Id { get; set; } = "";
@@ -43,6 +54,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("moves")] public string Moves { get; set; } = "";
         /// <summary>Seats[0] is wire seat 1, the controls.</summary>
         [JsonProperty("seats")] public List<SeatDef> Seats { get; set; } = new List<SeatDef>();
+        /// <summary>How many of the first seats belong to an NPC crew.</summary>
+        [JsonProperty("crew")] public int Crew { get; set; }
         [JsonProperty("hull")] public HullDef Hull { get; set; }
         /// <summary>The hold in kg, 0 for none.</summary>
         [JsonProperty("cargo")] public double Cargo { get; set; }
@@ -76,6 +89,26 @@ namespace SpaceAdventure.Net
             if (Hull?.Box == null) return false;
             c = Collide.VehicleCollider(V(Hull.Box.Center), V(Hull.Box.Half), pos, q);
             return true;
+        }
+
+        /// <summary>What a body meets of it at pos, turned by q: its rooms, or its hull box (the server's AppendVehicleColliders).</summary>
+        public void AddColliders(List<Sim.Collider> to, Vec3 pos, Quat q)
+        {
+            if (Hull?.Rooms == null || Hull.Rooms.Count == 0)
+            {
+                if (Collider(pos, q, out Sim.Collider box)) to.Add(box);
+                return;
+            }
+            foreach (RoomDef r in Hull.Rooms)
+            {
+                double a = r.Pitch * System.Math.PI / 360;
+                var tilt = new Quat(System.Math.Sin(a), 0, 0, System.Math.Cos(a));
+                to.Add(new Sim.Collider
+                {
+                    Kind = ColliderKind.Box, Center = pos + Quat.Rotate(q, V(r.Center)), Half = V(r.Half),
+                    Rot = new Quat(q.W * tilt.X + q.X * tilt.W, q.Y * tilt.W + q.Z * tilt.X, q.Z * tilt.W - q.Y * tilt.X, q.W * tilt.W - q.X * tilt.X),
+                });
+            }
         }
 
         private static Vec3 V(double[] a) => a != null && a.Length == 3 ? new Vec3(a[0], a[1], a[2]) : Vec3.Zero;

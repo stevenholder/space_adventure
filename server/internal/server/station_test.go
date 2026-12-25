@@ -195,7 +195,7 @@ func TestStationLoaner(t *testing.T) {
 		}
 		n++
 	}
-	if n != len(s.station.Pads)-1 {
+	if n != len(s.station.Pads)-2 { // the loaner's and the shuttle's
 		t.Errorf("%d ships on %d pads", n, len(s.station.Pads))
 	}
 }

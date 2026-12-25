@@ -46,6 +46,9 @@ func DisembarkState(v *defs.Vehicle, t *terrain.Field, vehiclePos Vec, vehicleQu
 	up := terrain.Normalize(p)
 	t = t.At(p)
 	pos := up.Scale(t.SampleRadius(up))
+	if v != nil && len(v.Hull.Rooms) > 0 {
+		pos = p // one gets up inside
+	}
 
 	facing := tangential(Rotate(vehicleQuat, Vec{0, 0, 1}), up)
 	if facing.Len() < EpsDeg {

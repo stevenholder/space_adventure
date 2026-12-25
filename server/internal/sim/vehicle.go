@@ -23,8 +23,7 @@ type SeatBank struct {
 	// ID is the vehicle's own, for as long as it exists (docs/VEHICLES.md);
 	// the entity's changes. Name is its owner's, for the spawn row, "" for
 	// nobody's.
-	// Public is "" for one that can become somebody's, else which kind it is:
-	// PublicShared or PublicLoaner.
+	// Public is "" for one that can become somebody's, else which kind it is.
 	ID     string
 	Name   string
 	Public string
@@ -34,6 +33,7 @@ type SeatBank struct {
 const (
 	PublicShared = "shared" // with a hold for everybody
 	PublicLoaner = "loaner" // without one
+	PublicFerry  = "ferry"  // the scheduled shuttle: nobody flies it but its crew
 )
 
 // Crew is how many seats there are.
@@ -69,6 +69,9 @@ func (b *SeatBank) SeatOf(id uint32) uint16 {
 func (b *SeatBank) ValidSeat(seat uint16) bool {
 	return seat >= 1 && int(seat) <= b.Crew()
 }
+
+// ForCrew is whether the seat is one of an NPC crew's.
+func (b *SeatBank) ForCrew(seat uint16) bool { return b.Def != nil && int(seat) <= b.Def.Crew }
 
 // Seater is any Ent.Data that carries seats — the gateway's board/
 // disembark/composition code works against this, not a concrete kind.

@@ -59,7 +59,10 @@ func eachKind(t *testing.T, f func(r *ride)) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id := range reg.Vehicles {
+	for id, def := range reg.Vehicles {
+		if def.Crew > 0 {
+			continue // the shuttle: ferry_test.go
+		}
 		t.Run(id, func(t *testing.T) {
 			r := &ride{t: t, st: openTestStore(t)}
 			structureRows(t, r.st)

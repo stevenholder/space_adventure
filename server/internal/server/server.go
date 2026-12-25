@@ -113,6 +113,7 @@ type Server struct {
 	vehiclesDue []string
 	vehicleNews map[string]bool
 	loanerSeen  time.Time // when a loaner last stood at the station
+	ferry       ferry     // the scheduled shuttle (ferry.go)
 	// builders is the public id of whoever owns a building, by the token it is
 	// under: a machine opens holds for its owner. Under mu.
 	builders map[string]string
@@ -795,8 +796,10 @@ func (s *Server) tick() {
 		case e.Kind == sim.EntityKind(protocol.EntityTypeShip) && e.Flags&protocol.FlagCruising != 0:
 			// It passes through other ships, and they through it (GDD "Cruise drive").
 		case sim.VehicleDef(e) != nil:
-			s.dynColliders = append(s.dynColliders, sim.VehicleCollider(sim.VehicleDef(e), sim.Vec(e.Pos), sim.Quat(e.Quat)))
-			s.dynOwners = append(s.dynOwners, e.ID)
+			s.dynColliders = sim.AppendVehicleColliders(s.dynColliders, sim.VehicleDef(e), sim.Vec(e.Pos), sim.Quat(e.Quat))
+			for len(s.dynOwners) < len(s.dynColliders) {
+				s.dynOwners = append(s.dynOwners, e.ID)
+			}
 		case e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && (e.Health > 0 || e.Flags&protocol.FlagDowned != 0):
 			s.dynColliders = append(s.dynColliders, sim.BodyCollider(sim.Vec(e.Pos), s.reg.NPCs[e.Def].Radius()))
 			s.dynOwners = append(s.dynOwners, e.ID)
@@ -936,6 +939,7 @@ func (s *Server) tick() {
 		c.hasLastPos = true
 	}
 
+	s.stepFerry(tick)
 	s.stepTravel()
 	s.stepNeighbours(tick)
 
@@ -1540,6 +1544,9 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 		if oc != c {
 			frames = append(append(frames, spawnFrame(oc.entity)), lookFrames(oc.entity)...)
 		}
+	}
+	if s.ferry.note.State != "" {
+		frames = append(frames, s.ferryFrame())
 	}
 	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
 }

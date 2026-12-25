@@ -32,6 +32,32 @@ type Place struct {
 	Station *Station `json:"station,omitempty"`
 }
 
+// Ferry is the scheduled shuttle between a planet's port and the station
+// (docs/SHUTTLE.md).
+type Ferry struct {
+	Vehicle string     `json:"vehicle"`
+	Port    [2]float64 `json:"port"`   // x and z of its pad there, in the port's tangent frame
+	Pad     int        `json:"pad"`    // the station's pad that is its own, from 0
+	Flight  float64    `json:"flight"` // seconds from pad to pad
+	Stand   float64    `json:"stand"`  // and on each of them
+}
+
+func (f *Ferry) check(places []Place, vehicles map[string]*Vehicle) error {
+	v := vehicles[f.Vehicle]
+	switch {
+	case v == nil || v.Moves != MovesAir || v.Crew < 1:
+		return fmt.Errorf("%q is no ship with a crew", f.Vehicle)
+	case f.Flight < 30 || f.Stand < 15:
+		return fmt.Errorf("no time to fly or to board")
+	}
+	for i := range places {
+		if st := places[i].Station; st != nil && f.Pad >= 0 && f.Pad < len(st.Pads) {
+			return nil
+		}
+	}
+	return fmt.Errorf("no station has pad %d", f.Pad)
+}
+
 // Values of Place.Closed.
 const (
 	ClosedYet = "closed" // a planet nobody has built yet
@@ -104,53 +130,54 @@ func (reg *Registry) PlaceByID(id string) *Place {
 }
 
 // loadSystem reads system.json; a world without one is alone.
-func loadSystem(fsys fs.FS) ([]Place, error) {
+func loadSystem(fsys fs.FS) ([]Place, *Ferry, error) {
 	raw, err := fs.ReadFile(fsys, "system.json")
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("defs: read system.json: %w", err)
+		return nil, nil, fmt.Errorf("defs: read system.json: %w", err)
 	}
 	var f struct {
 		Places []Place `json:"places"`
+		Ferry  *Ferry  `json:"ferry"`
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
-		return nil, fmt.Errorf("defs: parse system.json: %w", err)
+		return nil, nil, fmt.Errorf("defs: parse system.json: %w", err)
 	}
 	seen, spaces := map[string]bool{}, 0
 	for _, p := range f.Places {
 		if p.ID == "" || seen[p.ID] {
-			return nil, fmt.Errorf("defs: system.json: place %q is unnamed or there twice", p.ID)
+			return nil, nil, fmt.Errorf("defs: system.json: place %q is unnamed or there twice", p.ID)
 		}
 		seen[p.ID] = true
 		if p.Space() {
 			spaces++
 			if p.Closed != "" {
-				return nil, fmt.Errorf("defs: system.json: %s is space and closed", p.ID)
+				return nil, nil, fmt.Errorf("defs: system.json: %s is space and closed", p.ID)
 			}
 		} else if p.Closed != "" {
 			if p.Closed != ClosedYet && p.Closed != ClosedHot {
-				return nil, fmt.Errorf("defs: system.json: %s: closed %q is no reason", p.ID, p.Closed)
+				return nil, nil, fmt.Errorf("defs: system.json: %s: closed %q is no reason", p.ID, p.Closed)
 			}
 			if p.Enter <= p.Radius || p.Leave != 0 {
-				return nil, fmt.Errorf("defs: system.json: %s: closed, want radius < enter and no leave", p.ID)
+				return nil, nil, fmt.Errorf("defs: system.json: %s: closed, want radius < enter and no leave", p.ID)
 			}
 		} else if p.Enter <= p.Radius || p.Leave <= p.Enter {
-			return nil, fmt.Errorf("defs: system.json: %s: want radius < enter < leave", p.ID)
+			return nil, nil, fmt.Errorf("defs: system.json: %s: want radius < enter < leave", p.ID)
 		}
 		if p.Station == nil {
 			continue
 		}
 		if !p.Space() {
-			return nil, fmt.Errorf("defs: system.json: %s has a station, only space can", p.ID)
+			return nil, nil, fmt.Errorf("defs: system.json: %s has a station, only space can", p.ID)
 		}
 		if err := p.Station.check(); err != nil {
-			return nil, fmt.Errorf("defs: system.json: %w", err)
+			return nil, nil, fmt.Errorf("defs: system.json: %w", err)
 		}
 	}
 	if spaces != 1 {
-		return nil, fmt.Errorf("defs: system.json: %d places are space, want one", spaces)
+		return nil, nil, fmt.Errorf("defs: system.json: %d places are space, want one", spaces)
 	}
-	return f.Places, nil
+	return f.Places, f.Ferry, nil
 }

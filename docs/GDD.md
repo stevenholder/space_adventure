@@ -1350,6 +1350,9 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   next sign in there. One that belongs to nobody is removed.
 - **Public**: the rover at the spawn, and the station's loaner (SERVER-MESH "The
   station"). They are nobody's and stay so.
+- **The shuttle** between Haven Port and Haven Station flies by the clock with a
+  crew of its own, and takes whoever is aboard: [SHUTTLE](SHUTTLE.md). Everything
+  else here about owners, holds, towing and stealing does not apply to it.
 - **Where it is put down**: 5.5 m in front of the dock, or the pad scan above. A
   place within 6 m of another vehicle is skipped. With the row full (seven
   places) it stands on the nearest clear ground around its end: walkable, 8 m from
