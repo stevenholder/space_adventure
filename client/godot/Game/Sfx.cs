@@ -22,7 +22,7 @@ namespace SpaceAdventure.Game
 {
     public sealed partial class Sfx
     {
-        private const int Rate = 22050;
+        internal const int Rate = 22050;
         private readonly Node _root;
         private readonly Dictionary<string, AudioStreamWav> _shot = new Dictionary<string, AudioStreamWav>();
         private readonly AudioStreamWav[] _steps = new AudioStreamWav[4];
@@ -148,7 +148,7 @@ namespace SpaceAdventure.Game
         /// <summary>Metres at which a placed sound is as loud as its level says.</summary>
         private const float Unit = 4f;
 
-        private AudioStreamPlayer3D PlayAt(Vector3 at, AudioStreamWav s, float db, float range, float pitch = 1f, string bus = Effects, Node3D parent = null)
+        internal AudioStreamPlayer3D PlayAt(Vector3 at, AudioStreamWav s, float db, float range, float pitch = 1f, string bus = Effects, Node3D parent = null)
         {
             var p = new AudioStreamPlayer3D { Stream = s, VolumeDb = db, MaxDistance = range, UnitSize = Unit, PitchScale = pitch, Bus = BusOf(bus) };
             if (parent == null && Ear != null && Occluded(Ear(), at, Colliders, Terrain))
