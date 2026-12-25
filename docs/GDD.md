@@ -1715,7 +1715,9 @@ is given 5 s before it is declared `Offline` (an unreachable feed must
 never keep anyone out of the game — Phase 6's rule, kept); a download
 that fails mid-way is `Offline` too, not a half-applied client, and so is
 a download whose progress has not moved for **120 s** (the stall guard;
-before #196 a stalled download left PLAY dark for good). A found update
+before #196 a stalled download left PLAY dark for good). So is an update that
+we did not sign (docs/RUNBOOK.md "Signing the updates"): nothing of it is
+downloaded. If only a delta is not signed, the full package is taken. A found update
 downloads with the bar, shows `RESTARTING…`, hands the swap to Velopack
 (`WaitExitThenApplyUpdates`, restart, the launcher's own arguments) and
 exits; the restarted launcher shows `UpToDate` and waits for PLAY.

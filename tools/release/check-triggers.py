@@ -34,11 +34,14 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
     / smoke.sh call in those jobs passes --baseline, --applied and
     --applied-image. rehearse keeps its no-op safety step (a smoke on an
     unchanged deployment, `if: inputs.fail_smoke == false`).
+  * The key that signs the updates (UPDATE_SIGNING_KEY) is the deploy job's
+    alone. That job proves it before its first production write, and signs
+    after the last smoke, so what launchers accept was approved and ran.
   * hosts.sh prepare, which stops the single host before the mesh's hosts
     start, or the other way round, runs before baseline.sh in both jobs.
 
 Layer 2 -- every OTHER workflow, by marker scan: it fails on the known
-production markers (TS_OAUTH_* secrets, the tailscale action, deploy/prod
+production markers (TS_OAUTH_* secrets, the updates' key, the tailscale action, deploy/prod
 or `kubectl apply -k`, `gh release create/upload/edit`, releases API
 writes, a registry push).
 
@@ -82,6 +85,7 @@ SECRET_JOBS = {"deploy": None, "pack": RELEASE_SECRETS, "release": RELEASE_SECRE
 
 MARKERS = [
     (re.compile(r"TS_OAUTH_"), "tailnet secret TS_OAUTH_*"),
+    (re.compile(r"UPDATE_SIGNING_KEY"), "the key that signs the updates"),
     (re.compile(r"tailscale/github-action"), "tailscale action"),
     (re.compile(r"deploy/prod\b|kubectl\b[^\n]*\bapply\s+-k\b"), "kubectl apply -k deploy/prod"),
     (re.compile(r"gh\s+release\s+(create|upload|edit)"), "gh release create/upload/edit"),
@@ -94,6 +98,8 @@ STRICT = re.compile(r"tools/release/resolve-candidate\.sh\s+\"\$RUN_ID\"\s+\"\$S
 LAX = re.compile(r"resolve-candidate\.sh\s+--rehearsal")
 NOT_SUPERSEDED = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"(\s|$)")
 LIVE_CHECK = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"\s+--live-build\s+\"\$BUILD\"")
+UPDATE_KEY = re.compile(r"tools/release/update-signature\.py\s+key\b")
+UPDATE_SIGN = re.compile(r"tools/release/update-signature\.py\s+sign\b")
 PROD_WRITE = re.compile(r"docker/login-action|docker\s+push|tailscale|kubectl\s+apply")
 PUBLISH = re.compile(r"gh\s+release\s+create|downloads\.sh\s+publish\b|vpk\s+upload")
 BASELINE = re.compile(r"tools/release/baseline\.sh\b(?![^\n]*--after-apply)")
@@ -207,6 +213,13 @@ def check_deploy(f, doc, errors):
                 err("job deploy: lacks a strict resolve-candidate.sh re-check before its first production write")
             if n is None or n > w:
                 err("job deploy: lacks check-not-superseded.sh before its first production write")
+            k = first(steps, UPDATE_KEY)
+            if k is None or k > w:
+                err("job deploy: lacks update-signature.py key before its first production write")
+            g = first(steps, UPDATE_SIGN)
+            smokes = [i for i, t in enumerate(steps) if "tools/release/smoke.sh" in t]
+            if g is None or not smokes or g < smokes[-1]:
+                err("job deploy: must sign the updates (update-signature.py sign) after smoke.sh")
         if name in ("deploy", "rehearse"):
             a = first(steps, APPLY)
             b = first(steps, BASELINE)

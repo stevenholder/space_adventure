@@ -315,6 +315,14 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      # For the deploy job, which alone may sign it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-list-${{ needs.prepare.outputs.tag }}
+          path: update-list/
+          if-no-files-found: error
+          retention-days: 3
+
   deploy:
     needs: [prepare, pack]
     if: inputs.target == 'production' && github.ref == 'refs/heads/main'
@@ -348,6 +356,20 @@ jobs:
             exit 1
           fi
           tools/release/resolve-candidate.sh "$RUN_ID" "$SHA" > /dev/null
+
+      # Launchers refuse an update without our signature (RUNBOOK "Signing the
+      # updates"). The key is in this environment, so nothing is signed that
+      # was not approved; and without it nothing starts.
+      - name: The key that signs the updates is one that launchers know
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: tools/release/update-signature.py key
+
+      - name: What the pack job packed
+        uses: actions/download-artifact@v4
+        with:
+          name: update-list-${{ needs.prepare.outputs.tag }}
+          path: update-list
 
       - name: Not superseded (a newer release means this run is stale)
         run: tools/release/check-not-superseded.sh "$V"
@@ -451,6 +473,19 @@ jobs:
       - name: Hosts of an older release that this candidate does not have
         run: tools/release/hosts.sh --namespace space-adventure prune $HOSTS
 
+      - name: Sign the updates
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: tools/release/update-signature.py sign
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-signatures-${{ needs.prepare.outputs.tag }}
+          path: update-signatures/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true  # this job was run again
+
       # Whatever failed: nothing stays stopped that the cluster still needs.
       - name: After a failure — start again what this run stopped
         if: failure()
@@ -482,6 +517,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: release-${{ needs.prepare.outputs.tag }}
+
+      - name: The signatures that the deploy job made for them
+        uses: actions/download-artifact@v4
+        with:
+          name: update-signatures-${{ needs.prepare.outputs.tag }}
+          path: publish
 
       - name: Not superseded, and the live server is still this candidate
         run: tools/release/check-not-superseded.sh "$V" --live-build "$BUILD"

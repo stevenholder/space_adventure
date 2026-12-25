@@ -187,13 +187,14 @@ namespace SpaceAdventure.Launch
                     _ = check.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
                     throw new TimeoutException($"no answer in {CheckBudgetMs / 1000} s");
                 }
-                if (await check is not { } update)
+                if (await check is not { } found)
                 {
                     Log.Line($"update: up to date ({mgr.CurrentVersion})");
                     _launch.Current(mgr.CurrentVersion?.ToString());
                     return;
                 }
-                Log.Line($"update: {mgr.CurrentVersion} -> {update.TargetFullRelease.Version}");
+                Log.Line($"update: {mgr.CurrentVersion} -> {found.TargetFullRelease.Version}");
+                UpdateInfo update = await SignedByUs(found);
                 _launch.Found(update.TargetFullRelease.Version.ToString());
                 await Download(mgr, update, p => Dispatcher.UIThread.Post(() => _launch.Progress(p)));
                 _launch.Downloaded();
@@ -207,11 +208,13 @@ namespace SpaceAdventure.Launch
         }
 
         // SA_UPDATE_SOURCE: a local dir or URL feed, for testing an update end to end.
-        private static UpdateManager Manager()
-        {
-            string feed = Environment.GetEnvironmentVariable("SA_UPDATE_SOURCE");
-            return new UpdateManager(string.IsNullOrEmpty(feed) ? Downloads : feed);
-        }
+        private static string TestFeed => Environment.GetEnvironmentVariable("SA_UPDATE_SOURCE") is { Length: > 0 } feed ? feed : null;
+
+        private static UpdateManager Manager() => new UpdateManager(TestFeed ?? Downloads);
+
+        /// <summary>What of an update may be downloaded (Signed.cs). Throws if we did not sign it.</summary>
+        private static Task<UpdateInfo> SignedByUs(UpdateInfo update) =>
+            Signed.Only(update, Signed.Channel, Signed.Beside(TestFeed ?? Downloads), Signed.Keys(TestFeed != null));
 
         /// <summary>RESTARTING… drawn, then Velopack swaps the files once we have exited and starts the new launcher with our arguments.</summary>
         private async Task RestartInto(UpdateInfo update)
@@ -558,7 +561,8 @@ namespace SpaceAdventure.Launch
                 if (_mgr == null || _ready != null) continue;
                 try
                 {
-                    if (await _mgr.CheckForUpdatesAsync() is not { } update) continue;
+                    if (await _mgr.CheckForUpdatesAsync() is not { } found) continue;
+                    UpdateInfo update = await SignedByUs(found);
                     await Download(_mgr, update, null);
                     _ready = update;
                     File.WriteAllText(_marker, update.TargetFullRelease.Version.ToString());
