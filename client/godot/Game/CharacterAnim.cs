@@ -99,6 +99,17 @@ namespace SpaceAdventure.Game
         /// <summary>The loop a body standing still works in (`work_kneel`, `work_swing`) or shows itself in (`emote_*`), or "".</summary>
         public string Work = "";
 
+        /// <summary>The clip moves only when Advance is called, not every frame.</summary>
+        internal bool ByHand
+        {
+            set
+            {
+                var mode = value ? AnimationMixer.AnimationCallbackModeProcess.Manual : AnimationMixer.AnimationCallbackModeProcess.Idle;
+                if (_player.CallbackModeProcess != mode) _player.CallbackModeProcess = mode;
+            }
+        }
+        internal void Advance(double by) => _player.Advance(by);
+
         /// <summary>Long enough not to snap, short enough not to moonwalk.</summary>
         private const double Fade = 0.15;
         /// <summary>A weapon going down or coming up (docs/MOVES.md "Weapon swap").</summary>

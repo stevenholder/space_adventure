@@ -409,6 +409,12 @@ func newGen(p *Plan) *gen {
 				return 1
 			})
 			end := &w.Points[len(w.Points)-1]
+			for k := len(w.Points) - 4; k >= 0; k-- { // a city has streets of its own, up to its edge
+				if h, ok := g.pad(w.Points[k].Dir); ok {
+					w.Points, w.fixed, start.H = w.Points[k:], w.fixed[k:], h
+					break
+				}
+			}
 			w.Points[0].H = start.H
 			end.H = math.Max(3, bare(end.Dir))
 			run := grades[w.Kind] * .8 * wayStep * float64(len(w.Points)-1)
@@ -422,9 +428,6 @@ func newGen(p *Plan) *gen {
 				if x, h := g.beds[b].reach(m); !fixed && x < near {
 					near, w.fixed[k], w.Points[k].H = x, true, h
 				}
-			}
-			if h, ok := g.pad(w.Points[k].Dir); ok && i >= g.roads && !w.fixed[k] {
-				w.fixed[k], w.Points[k].H = true, h // and on a city's pads
 			}
 			for _, l := range g.Locals { // and so it is across somebody's yard
 				if h, ok := g.localH[l.ID]; ok && !w.fixed[k] && metres(Dir(l.Lon, l.Lat)).Sub(m).Len() < 27 {

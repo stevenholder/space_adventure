@@ -41,6 +41,15 @@ const (
 	RightRate    = 2.0 // 1/s: how fast a landed ship with its engine off comes upright
 )
 
+// SpaceLine is how far from the planet's middle space begins: over the highest
+// mountains where the ground is a world file's.
+func SpaceLine(t *terrain.Field) float64 {
+	if t.Fine != nil {
+		return t.Fine.High + 40
+	}
+	return t.Datum() + SpaceHeight
+}
+
 func init() {
 	RegisterStep(EntityKind(protocol.EntityTypeShip), StepShip)
 }
@@ -210,9 +219,9 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	switch {
 	case ground.Deck != nil:
 		s.Space = false // over a deck it flies as over a planet, and lands
-	case pos.Len() >= ground.Datum()+SpaceHeight+SpaceHyst/2:
+	case pos.Len() >= SpaceLine(ground)+SpaceHyst/2:
 		s.Space = true
-	case pos.Len() <= ground.Datum()+SpaceHeight-SpaceHyst/2:
+	case pos.Len() <= SpaceLine(ground)-SpaceHyst/2:
 		s.Space = false
 	}
 

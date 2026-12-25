@@ -602,7 +602,10 @@ eye is 40 cm away.
 - A tread is at most 3.8 m long: the server looks for treads 3 m around a body. `stairs()` cuts them.
 - `node tools/solids.mjs [id ...]` (part of `npm test`) walks every model on a 25 cm grid.
   `--floor=H` draws what it saw at that height. `pit(x0, y0, x1, y1)` says where a piece has no ground
-  under it (a dock, a pier over water), so nobody is taken to walk there.
+  under it (a dock, a pier over water), so nobody is taken to walk there. **After any change to a kit run
+  it with `--write`:** the server reads `server/data/frontier/solids/<kit>.json`, not `art/`.
+- The client draws a kit in one shader (`client/godot/Game/KitTown.cs`): of a material it knows the sheet,
+  colour, metal, roughness, glow and MASK or BLEND, nothing else, and no turned or scaled nodes.
 - To judge by eye: `$BLENDER -b --python tools/bpy/frontier_look.py -- out.jpg [--cut 5] [--solids]
   [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`. `--ground=Z` lowers the ground; under -3 it is water.
 
@@ -620,6 +623,13 @@ eye is 40 cm away.
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
   4 m, the ore lift for a pit of 26 m, and the viaduct's deck follows the curve of a 5 km planet.
+
+### The frontier's ground (from 2026-12-25)
+
+`tex.ground.<name>` and `tex.ground.<name>.d` are pictures with a manifest row, so that the client finds
+them: `tex/ground_<name>.webp` is the colour, `_d` has the normal's x and y in red and green and the
+height in blue. 1024 x 1024, tiling, from CC0 photo textures: `node tools/ground_tex.mjs [name ...]`.
+The client tints them by place (`client/godot/Game/LandPaint.cs`).
 
 ### The frontier's nature (from 2026-12-25)
 

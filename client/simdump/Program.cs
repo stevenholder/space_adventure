@@ -2001,6 +2001,10 @@ internal static partial class Program
         ushort inner = Decode.PlaceData(rp, out var ri);
         Console.WriteLine($"place_data type={inner} asset={Decode.Props(ri)[0].Asset}");
 
+        Expect("pack", Msg.Pack, out var rn);
+        PackName pack = PackName.Read(rn);
+        Console.WriteLine($"pack place={pack?.Place} sha={pack?.Sha[..6]} bytes={pack?.Bytes}");
+
         var table = new SnapshotTable();
         foreach (string name in new[] { "snapshot_full", "snapshot_delta", "snapshot_gap" })
         {

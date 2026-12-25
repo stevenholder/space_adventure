@@ -1147,6 +1147,7 @@ namespace SpaceAdventure.Game
             if (!WorldFiles.Finish(5000) || !Land.Finish(5000)) GD.Print("quit: still at work on the land");
             // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
             if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
+            AssetRegistry.FreeFirsts();
             StopCollecting();
         }
 
@@ -1221,6 +1222,17 @@ namespace SpaceAdventure.Game
 
         // ---- the frame ------------------------------------------------------
 
+        // Where the code's time goes, longest first, for framestats.
+        private readonly Dictionary<string, double> _lap = new();
+        private ulong _lapAt;
+        private void Lap(string what)
+        {
+            ulong now = Time.GetTicksUsec();
+            if (what != null) _lap[what] = _lap.GetValueOrDefault(what) * .95 + (now - _lapAt) * .05 / 1000;
+            _lapAt = now;
+        }
+        private string _laps => string.Join(", ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Take(System.Linq.Enumerable.OrderByDescending(_lap, l => l.Value), 6), l => $"{l.Key} {l.Value:F1}"));
+
         private void RunFrame(double delta)
         {
             _elapsed += delta;
@@ -1231,9 +1243,12 @@ namespace SpaceAdventure.Game
                 return;
             }
 
+            Lap(null);
             DrainNetwork();
+            Lap("network");
             TravelFrame();
             LandFrame();
+            Lap("land");
             if (CharacterRefused()) { CloseStation(); return; }
             if (SentAway() || WaitingInLine(delta)) return;
             if (WaitingForWorld()) return;
@@ -1378,6 +1393,7 @@ namespace SpaceAdventure.Game
             }
             // Draw poses between the last two predicted ticks (Smoothing.cs).
             double alpha = _tickAccumulator / Rules.DT;
+            Lap("own steps");
             _predictor.Smooth.Advance(alpha, delta);
             _rover.Smooth.Advance(alpha, delta);
             _ship.Smooth.Advance(alpha, delta);
@@ -1422,7 +1438,9 @@ namespace SpaceAdventure.Game
             Phase32Frame(); // fitted attachments, the optic's sight line and zoom, the laser dot
             ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
             _timeline.OneWaySeconds = _net.RttMs > 0 ? _net.RttMs / 2000.0 : 0.0;
-            _views.Render(_timeline, _net.EntityId);
+            Lap("moves");
+            _views.Render(_timeline, _net.EntityId, _camera);
+            Lap("bodies");
             _structures.Hoist?.Pose(_timeline.RenderSeconds);
             _structures.Conveyor?.Pose(_timeline.RenderSeconds);
             _structures.Crane?.Pose(_timeline.RenderSeconds);
@@ -1436,6 +1454,7 @@ namespace SpaceAdventure.Game
             _views.TurnWheels();
             ScoutFrame((float)delta); // Scout.cs
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
+            Lap("camera");
             if (_thirdView?.Model != null) _thirdView.Model.Visible = true;   // the rig's stand-in stands where our eye is
             _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(-0.10f, 0.30f, 0.05f); // above and a little left of the eye: lights the top and the left flank the hip pose turns to the eye (framing pass)
 
@@ -1503,11 +1522,13 @@ namespace SpaceAdventure.Game
             }
             _fx.Tick();
 
+            Lap("held");
             UpdateHudView();
             Phase31Hud();
             ChatFrame();
             _combatFeed.Tick(_camera);
             _skillsFeed.Tick(_skills, _character.Defs, (float)Clock.Now);
+            Lap("hud");
 
             _statFrames++;
             if (delta > _statWorstDt) _statWorstDt = delta;
@@ -1517,7 +1538,8 @@ namespace SpaceAdventure.Game
                 // The first window is skipped: it contains scene build and
                 // model loads, which are startup cost, not frame budget.
                 if (_statWindowStart > 0)
-                    GD.Print($"framestats: {_statFrames / (now - _statWindowStart):F1} fps avg, worst frame {_statWorstDt * 1000:F1} ms, {_views.Count} entities");
+                    GD.Print($"framestats: {_statFrames / (now - _statWindowStart):F1} fps avg, worst frame {_statWorstDt * 1000:F1} ms, {_views.Count} entities, " +
+                        $"{Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:F1} ms of code, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):F0} draws, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:F2} M triangles, {_laps}");
                 _statWindowStart = now;
                 _statFrames = 0;
                 _statWorstDt = 0;
@@ -2659,7 +2681,7 @@ namespace SpaceAdventure.Game
             {
                 p = Frame.Where(vv.Root.GlobalPosition);
                 v = Vec3.Zero;
-                space = p.Length >= _terrain.Datum + FlightRules.SpaceHeight;
+                space = p.Length >= FlightRules.SpaceLine(_terrain);
             }
             else { _hudView.SetFlight(null); return; }
 
