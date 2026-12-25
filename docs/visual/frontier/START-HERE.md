@@ -5,6 +5,8 @@
 
 [Stillwater site plans, bridge elevation and seven concept views](stillwater/README.md)
 
+[Sailbank, Beacon, Buoy and the rest of the Stillwater approaches](approaches/README.md) · [Offline site viewer](approaches/index.html)
+
 [Strategic map](Map.webp) · [Field map](Field.webp) · [Living world](LIVING-WORLD.md) · [Concept gallery](FIELD-GUIDE.md) · [Placement data](world.json)
 
 Open [Explore.html](Explore.html) from a local checkout with its WebP files beside it. Choose endpoints, close a front or filter local sites. Hover over a field marker to see its access route.
