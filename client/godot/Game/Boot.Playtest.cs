@@ -203,7 +203,7 @@ namespace SpaceAdventure.Game
             switch (a[0])
             {
                 case "readytool":
-                    _viewModel.StartGather(0, true);
+                    _viewModel.StartGather(0, "tool.drill");
                     _viewModel.PlaytestToolReady = true;
                     _viewModel.PrepareReviewGrip();
                     _viewModel.ShowReviewGrip = _assets.Has("review.rivet");

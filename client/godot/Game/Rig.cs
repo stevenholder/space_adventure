@@ -23,7 +23,7 @@
 //   -uiFireHold             with -uiFireNow: keep holding it through the shot (the bloomed crosshair, Phase 28)
 //   -uiClaim                claim the priority bounty like the journal button, report the log
 //   -uiDeathDemo            show the death screen (local flag only) for a shot
-//   -uiGatherDemo           a local iron node + wreck ahead and the channel bar (Phase 12)
+//   -uiGatherDemo [tool.*]  a local iron node + wreck ahead and the channel bar (Phase 12); a tool: at work in the hands
 //   -uiHotbarDemo           medkit on 1 (cooling), scanner on Q, from a faked bag (Phase 13)
 //   -uiShift                hold the hotbar's Shift row for the shot
 //   -uiDollDrag <px>        with -uiPanel sheet: drag across the doll to turn it
@@ -816,6 +816,8 @@ namespace SpaceAdventure.Game
                 _channelStart = Clock.Now - 1.6;
                 _channelEnd = Clock.Now + 1.4;
                 _channelLabel = "drilling";
+                // -uiGatherDemo <tool.drill...>: that drill at work in the hands.
+                if (Arg("-uiGatherDemo") is string demoTool && demoTool.StartsWith("tool.")) { _viewModel.Hold(""); _gatherHands = true; _viewModel.StartGather(60f, demoTool); await Wait(1.5); }
                 await Wait(0.3);
             }
 

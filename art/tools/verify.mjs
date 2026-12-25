@@ -233,8 +233,12 @@ const NODE_CONTRACTS = {
   "melee.greatsword": { nodes: ["grip", "muzzle", "fore"] },
   "melee.greataxe": { nodes: ["grip", "muzzle", "fore"] },
   "melee.hammer": { nodes: ["grip", "muzzle", "fore"] },
-  "tool.drill": { nodes: ["grip", "muzzle"] },
+  // A drill's `bit` is what the client spins.
+  "tool.drill": { nodes: ["grip", "muzzle", "bit"] },
+  "tool.drill.mk2": { nodes: ["grip", "muzzle", "bit"] },
+  "tool.drill.crude": { nodes: ["grip", "muzzle", "bit"] },
   "tool.cutter": { nodes: ["grip", "muzzle"] },
+  "tool.breach": { nodes: ["grip", "muzzle"] },
   "prop.prybar": { nodes: ["grip", "fore"] },
   "prop.target": { nodes: ["plate"] },
   // The dock's site ghost fills in by thirds, in this order (Entities.cs).
