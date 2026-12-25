@@ -20,6 +20,13 @@ var PropBoxes = map[string][2]Vec{
 	"prop.bench": {{-1.0, 0, -0.5}, {1.0, 0.95, 0.5}},
 	"prop.forge": {{-0.9, 0, -0.6}, {0.9, 1.5, 0.6}},
 	"prop.chest": {{-0.75, 0, -0.4}, {0.75, 0.75, 0.4}},
+	// The machines and the dropped bag have their own models in the boxes of
+	// the ones they were drawn with before: the bench, the forge, the crate.
+	"prop.fabricator": {{-1.0, 0, -0.5}, {1.0, 0.95, 0.5}},
+	"prop.assembler":  {{-1.0, 0, -0.5}, {1.0, 0.95, 0.5}},
+	"prop.smelter":    {{-0.9, 0, -0.6}, {0.9, 1.5, 0.6}},
+	"prop.chemplant":  {{-0.9, 0, -0.6}, {0.9, 1.5, 0.6}},
+	"prop.bag":        {{-0.22, 0, -0.17}, {0.22, 0.50, 0.17}},
 	// Phase 24: the dock's 6 m pad (site.dock and structure.dock share
 	// it); the gantry and beacon are dressing.
 	"prop.dock": {{-3.0, 0, -3.0}, {3.0, 0.25, 3.0}},

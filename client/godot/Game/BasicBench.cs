@@ -21,7 +21,7 @@ internal sealed class BenchOrder
 // Local +Z faces the operator. All dimensions are in metres.
 internal partial class BasicBench : Node3D
 {
-    private static readonly Color FrameColor = new("182938"), Trim = new("687e89"),
+    private static readonly Color FrameColor = new("1b1e21"), Trim = new("82878b"),
         Amber = new("ffa943"), Green = new("59f4ad"), Cyan = new("87e1f5");
     public AssetRegistry Assets;
     public bool Forge, RaisedBed;

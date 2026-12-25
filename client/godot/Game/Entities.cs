@@ -1267,7 +1267,7 @@ namespace SpaceAdventure.Game
                 root.AddChild(view.Bench);
                 view.Bench.Present(OrderAt(station),Defs,_assets);
             }
-            string asset = view.Bench == null ? ModelFor(id,type,label,def) : BasicBench.Kit(view.Bench.Forge)+"_base";
+            string asset = ModelFor(id,type,label,def);   // a bench or forge: the cabinet the working head is bolted to
             _assets.Attach(asset, root, model =>
             {
                 box?.QueueFree();

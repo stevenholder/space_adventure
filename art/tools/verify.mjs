@@ -76,6 +76,9 @@ const BUDGETS = [
   [/^prop\.dish$/, 3500],
   [/^prop\.barrels$/, 1600],
   [/^prop\.generator$/, 1600],
+  // tools/bpy/machines.py: placed stations, 1 to 2 m, that a player stands at
+  // and works on, and the bag one kneels at; five of a character's at most.
+  [/^prop\.(bench|forge|chest|smelter|fabricator|assembler|chemplant|bag)$/, 10000],
   [/^prop\./, 1000],
   [/^armor\./, 5000],
   [/^pack\./, 800],
@@ -256,6 +259,10 @@ const BOUNDS_CONTRACTS = {
   "prop.wreck": { minTop: 0.9, maxTop: 1, halfX: 1.24, halfZ: 0.62 },
   "prop.bench": STATION_BOUNDS,
   "prop.forge": STATION_BOUNDS,
+  "prop.smelter": STATION_BOUNDS,
+  "prop.fabricator": STATION_BOUNDS,
+  "prop.assembler": STATION_BOUNDS,
+  "prop.chemplant": STATION_BOUNDS,
 };
 
 // Optional id argument: verify one asset. Lets an asset be verified while its

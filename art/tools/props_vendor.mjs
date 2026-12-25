@@ -34,16 +34,6 @@ const cap = (m) => m.textures[0].split(" ")[1];
 const box = (m) => `${m.width} x ${m.depth} m, ${m.height} m tall`;
 
 const PROPS = {
-  "prop.chest": {
-    out: "props/chest.glb",
-    pack: MEGAKIT,
-    describe: (m) =>
-      `Placeable storage chest (Phase 23), the Quaternius Modular SciFi MegaKit's Props/Prop_Chest.gltf ` +
-      `(red trim-sheet PBR, textures capped ${m.textures[0].split(" ")[1]}), re-framed by tools/bpy/props_vendor.py. ` +
-      `Base at origin, up +Y, latch faces -Z; ${m.width} x ${m.depth} m, ${m.height} m tall. ` +
-      `Nodes \`chest\` (the body) and \`lid\`, the lid's origin on its hinge at the back (+Z), ` +
-      `[${m.pivots.lid.join(", ")}]: rotate it about X to open.`,
-  },
   "prop.dock": {
     out: "props/dock.glb",
     budget: 3000,
