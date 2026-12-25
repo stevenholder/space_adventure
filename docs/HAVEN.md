@@ -85,6 +85,18 @@ The bays are paint: empty, without collision or gameplay. The yard loader carrie
 
 The models are in `art/tools/bpy/field.py`. The five ground pieces (`deck`, `row`, `ways`, `pad`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
 
+### Landing fields of the bases
+
+Each base has its own landing inside its defences, and the way to it never leaves them. *Defaults chosen, open to review.* Places are in the zone's own frame.
+
+| Base | Pad (x, z), deck | Nose | The way there |
+|---|---|---|---|
+| Breakwater, "Harbour Landing" | (34, -38), 2.4 m | south, 180 | From the arch along the lit cobalt line over the quay, up the causeway at (24, 7) west of the lookout, through the storm gate onto the forecourt |
+
+**Breakwater.** An octagon on caissons stands in the harbour basin, with a storm parapet all round and wave blocks on the sea side. The forecourt has the shelter, a departures board and the rescue gear; the second board stands at the foot of the causeway, and four empty freight bays are painted on the quay at (34.5, 26). The rescue bosun works on the forecourt. The basin is the water sheet `BreakwaterShallows` over level ground: a body in it is ankle deep, and the deck is too high to climb from there.
+
+The models are in the bases' own Blender files. `fitBaseField` (`server/internal/defs/base_fields.go`) makes the colliders from the props; decks and ramps are `tread` pieces of at most 4 m, because the walk looks for a floor within 3 m. A wide deck model is bent onto the planet (`settle` in `station_kit.py`), so that it meets them everywhere. `TestHavenBaseFields` walks from the base to the ramp and back and in from the Haven trail, looks for solid deck under the pad and nothing over it, runs at every edge, and tries to climb in from outside.
+
 The grid in `server/data/haven/zones/relay.json` uses the planet's tangent frame. +Z points north through the shuttle pad toward Breakwater, and +X points east toward the mine. Outside each side gate, the path branches south toward Canopy in the west and Kiln in the east. The branches meet the radial trails 40 m from the mast. The south gate leads to South Common.
 
 `fitHavenPort` adds compound collision boxes for the models in `art/tools/bpy/haven.py`. Keep model origins at the server anchors. Run `go test ./internal/server -run Haven` from `server/` to check the landing lane, gates, settlement paths and solid props.

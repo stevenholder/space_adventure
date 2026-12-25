@@ -9640,316 +9640,6 @@
       "pbr": true
     },
     {
-      "id": "struct.breakwater.arch",
-      "file": "structs/breakwater_arch.glb",
-      "tris": 1120,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Breakwater harbour lintel and chamfered pylons",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.lamp",
-      "file": "structs/breakwater_lamp.glb",
-      "tris": 1216,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Caged amber beacon, ventilation and coiled rescue rope",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.depot",
-      "file": "structs/breakwater_depot.glb",
-      "tris": 1324,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Walk-in harbour service module",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.doors",
-      "file": "structs/breakwater_doors.glb",
-      "tris": 1488,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Folded shutters, service lanes and ceiling light strips",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.cot",
-      "file": "structs/breakwater_cot.glb",
-      "tris": 804,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Rescue cot, patient monitor and infusion rack",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.rack",
-      "file": "structs/breakwater_rack.glb",
-      "tris": 768,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Insulated stores and latching cold-chain bins",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.bench",
-      "file": "structs/breakwater_bench.glb",
-      "tris": 796,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Intake counter with sample vials, drawers and monitor",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.chiller",
-      "file": "structs/breakwater_chiller.glb",
-      "tris": 428,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Compressor cabinets with fan grilles",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.chart",
-      "file": "structs/breakwater_chart.glb",
-      "tris": 640,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Port relief table and channel markers",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.watch",
-      "file": "structs/breakwater_watch.glb",
-      "tris": 1388,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Open harbour tower shaft with west entrance",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.flight",
-      "file": "structs/breakwater_flight.glb",
-      "tris": 1416,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Spiral flight with amber nosings and inside handrail",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.gallery",
-      "file": "structs/breakwater_gallery.glb",
-      "tris": 1148,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Panoramic watch room with structural glazing frame",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.guard",
-      "file": "structs/breakwater_guard.glb",
-      "tris": 660,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Lookout stairwell guard rails",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.glazing",
-      "file": "structs/breakwater_glazing.glb",
-      "tris": 192,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Wraparound observation windows",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.crown",
-      "file": "structs/breakwater_crown.glb",
-      "tris": 844,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Watch room ribbed canopy, strip lights and antennas",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.console",
-      "file": "structs/breakwater_console.glb",
-      "tris": 1492,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Harbour traffic workstation with dual displays",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.davit",
-      "file": "structs/breakwater_davit.glb",
-      "tris": 940,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Hydraulic launch davit and slings",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.strops",
-      "file": "structs/breakwater_strops.glb",
-      "tris": 264,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Rescue launch lifting bridle with travelling block",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.caisson",
-      "file": "structs/breakwater_caisson.glb",
-      "tris": 1196,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Offshore piled pedestal and tide fenders",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.controls",
-      "file": "structs/breakwater_controls.glb",
-      "tris": 512,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Quay crane joysticks and load monitor",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.launch",
-      "file": "structs/breakwater_launch.glb",
-      "tris": 632,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Compact lifeboat with rubber collar, wheelhouse and beacon",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.carrier",
-      "file": "structs/breakwater_carrier.glb",
-      "tris": 804,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Six-wheel coast rescue tender with roof equipment",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.bogies",
-      "file": "structs/breakwater_bogies.glb",
-      "tris": 1320,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Armoured all-terrain tyres and hubs",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.quay",
-      "file": "structs/breakwater_quay.glb",
-      "tris": 960,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Wet dock panels with slotted storm drain",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.rail",
-      "file": "structs/breakwater_rail.glb",
-      "tris": 336,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Galvanised quay wall and safety rails",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.radar",
-      "file": "structs/breakwater_radar.glb",
-      "tris": 276,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Marine radar dome",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.rampart",
-      "file": "structs/breakwater_rampart.glb",
-      "tris": 1080,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Marine blast wall with twin service conduits",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.cradle",
-      "file": "structs/breakwater_cradle.glb",
-      "tris": 1376,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Lift-out dry dock with rubber keel blocks and guide beacons",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.stores",
-      "file": "structs/breakwater_stores.glb",
-      "tris": 528,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Strapped emergency stores and first aid cases",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.drums",
-      "file": "structs/breakwater_drums.glb",
-      "tris": 1492,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Emergency hose coils and sealed drums",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.flood",
-      "file": "structs/breakwater_flood.glb",
-      "tris": 292,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Twin deck floodlight",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
       "id": "struct.port.residence",
       "file": "structs/port_residence.glb",
       "tris": 1444,
@@ -10803,6 +10493,466 @@
       "license": "CC0",
       "source": "tools/bpy/field.py",
       "description": "Windsock on a banded mast",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.arch",
+      "file": "structs/breakwater_arch.glb",
+      "tris": 1120,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Breakwater harbour lintel and chamfered pylons",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.lamp",
+      "file": "structs/breakwater_lamp.glb",
+      "tris": 1216,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Caged amber beacon, ventilation and coiled rescue rope",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.depot",
+      "file": "structs/breakwater_depot.glb",
+      "tris": 1324,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Walk-in harbour service module",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.doors",
+      "file": "structs/breakwater_doors.glb",
+      "tris": 1488,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Folded shutters, service lanes and ceiling light strips",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.cot",
+      "file": "structs/breakwater_cot.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Rescue cot, patient monitor and infusion rack",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rack",
+      "file": "structs/breakwater_rack.glb",
+      "tris": 768,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Insulated stores and latching cold-chain bins",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.bench",
+      "file": "structs/breakwater_bench.glb",
+      "tris": 796,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Intake counter with sample vials, drawers and monitor",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.chiller",
+      "file": "structs/breakwater_chiller.glb",
+      "tris": 428,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Compressor cabinets with fan grilles",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.chart",
+      "file": "structs/breakwater_chart.glb",
+      "tris": 640,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Port relief table and channel markers",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.watch",
+      "file": "structs/breakwater_watch.glb",
+      "tris": 1388,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Open harbour tower shaft with west entrance",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.flight",
+      "file": "structs/breakwater_flight.glb",
+      "tris": 1416,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Spiral flight with amber nosings and inside handrail",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.gallery",
+      "file": "structs/breakwater_gallery.glb",
+      "tris": 1148,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Panoramic watch room with structural glazing frame",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.guard",
+      "file": "structs/breakwater_guard.glb",
+      "tris": 660,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Lookout stairwell guard rails",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.glazing",
+      "file": "structs/breakwater_glazing.glb",
+      "tris": 192,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Wraparound observation windows",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.crown",
+      "file": "structs/breakwater_crown.glb",
+      "tris": 844,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Watch room ribbed canopy, strip lights and antennas",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.console",
+      "file": "structs/breakwater_console.glb",
+      "tris": 1492,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Harbour traffic workstation with dual displays",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.davit",
+      "file": "structs/breakwater_davit.glb",
+      "tris": 940,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Hydraulic launch davit and slings",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.strops",
+      "file": "structs/breakwater_strops.glb",
+      "tris": 264,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Rescue launch lifting bridle with travelling block",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.caisson",
+      "file": "structs/breakwater_caisson.glb",
+      "tris": 1196,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Offshore piled pedestal and tide fenders",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.controls",
+      "file": "structs/breakwater_controls.glb",
+      "tris": 512,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Quay crane joysticks and load monitor",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.launch",
+      "file": "structs/breakwater_launch.glb",
+      "tris": 632,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Compact lifeboat with rubber collar, wheelhouse and beacon",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.carrier",
+      "file": "structs/breakwater_carrier.glb",
+      "tris": 804,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Six-wheel coast rescue tender with roof equipment",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.bogies",
+      "file": "structs/breakwater_bogies.glb",
+      "tris": 1320,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Armoured all-terrain tyres and hubs",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.quay",
+      "file": "structs/breakwater_quay.glb",
+      "tris": 960,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Wet dock panels with slotted storm drain",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rail",
+      "file": "structs/breakwater_rail.glb",
+      "tris": 336,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Galvanised quay wall and safety rails",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.radar",
+      "file": "structs/breakwater_radar.glb",
+      "tris": 276,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Marine radar dome",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rampart",
+      "file": "structs/breakwater_rampart.glb",
+      "tris": 1080,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Marine blast wall with twin service conduits",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.cradle",
+      "file": "structs/breakwater_cradle.glb",
+      "tris": 1376,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Lift-out dry dock with rubber keel blocks and guide beacons",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.stores",
+      "file": "structs/breakwater_stores.glb",
+      "tris": 528,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Strapped emergency stores and first aid cases",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.drums",
+      "file": "structs/breakwater_drums.glb",
+      "tris": 1492,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Emergency hose coils and sealed drums",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.flood",
+      "file": "structs/breakwater_flood.glb",
+      "tris": 292,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Twin deck floodlight",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.landing",
+      "file": "structs/breakwater_landing.glb",
+      "tris": 910,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Octagonal landing deck of plates in a cobalt girder",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.markings",
+      "file": "structs/breakwater_markings.glb",
+      "tris": 977,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Landing ring, ramp foot and lead-out lights",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.caissons",
+      "file": "structs/breakwater_caissons.glb",
+      "tris": 1456,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Twelve caisson legs with bracing and tide fenders",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.forecourt",
+      "file": "structs/breakwater_forecourt.glb",
+      "tris": 1104,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Forecourt deck with a lit way from the gate to the ramp",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.parapet",
+      "file": "structs/breakwater_parapet.glb",
+      "tris": 372,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Storm parapet with a wave deflector and a yellow handrail",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.causeway",
+      "file": "structs/breakwater_causeway.glb",
+      "tris": 504,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Level causeway span on paired piles",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rise",
+      "file": "structs/breakwater_rise.glb",
+      "tris": 1100,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Causeway ramp for stretchers, from the quay to the deck",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.seagate",
+      "file": "structs/breakwater_seagate.glb",
+      "tris": 1124,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Storm gate with a rolled shutter and paired beacons",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.refuge",
+      "file": "structs/breakwater_refuge.glb",
+      "tris": 1196,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Waiting shelter with storm shutters and padded benches",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.departures",
+      "file": "structs/breakwater_departures.glb",
+      "tris": 512,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Two-sided departures board under a cobalt lintel",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.rescue",
+      "file": "structs/breakwater_rescue.glb",
+      "tris": 1088,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Stretchers, rescue rings and raft canisters",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.beacon",
+      "file": "structs/breakwater_beacon.glb",
+      "tris": 352,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Paired harbour beacon",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.breaker",
+      "file": "structs/breakwater_breaker.glb",
+      "tris": 336,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Five wave blocks on a rubber boom",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.guide",
+      "file": "structs/breakwater_guide.glb",
+      "tris": 64,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Lit cobalt way across the quay",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.breakwater.bays",
+      "file": "structs/breakwater_bays.glb",
+      "tris": 925,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Four empty bays for relief freight",
       "author": "Space Adventure",
       "pbr": true
     }

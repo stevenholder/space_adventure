@@ -76,6 +76,61 @@ def box(x, y, z, w, d, h, color, bevel=0, cuts=1, roll=0, tilt=0, soft=False):
           color, bevel, cuts, soft)
 
 
+def plate(points, z, color):
+    """One face that looks up, for paving and paint."""
+    face = bm.faces.new([bm.verts.new((x, y, z)) for x, y in points])
+    face.normal_update()
+    if face.normal.z < 0:
+        face.normal_flip()
+    face.material_index = list(materials).index(color)
+
+
+def strip(a, b, width, z, color, dash=0, gap=0):
+    """A painted line from a to b, whole or dashed, in pieces that follow a round planet."""
+    (ax, ay), (bx, by) = a, b
+    length = math.hypot(bx-ax, by-ay)
+    n = max(1, round((length+gap)/(dash+gap))) if dash else math.ceil(length/4)
+    step = (length+gap)/n if dash else length/n
+    ux, uy = (bx-ax)/length, (by-ay)/length
+    for i in range(n):
+        s, t, w = i*step, i*step+step-gap, width/2
+        plate([(ax+ux*q-uy*e, ay+uy*q+ux*e) for q, e in ((s, -w), (t, -w), (t, w), (s, w))], z, color)
+
+
+def circle(x, y, r, width, z, color, n=48, on=1.):
+    """A painted ring, whole or broken."""
+    for i in range(n):
+        a, b = math.tau*i/n, math.tau*(i+on)/n
+        plate([(x+q*math.cos(t), y+q*math.sin(t)) for q, t in
+               ((r-width/2, a), (r+width/2, a), (r+width/2, b), (r-width/2, b))], z, color)
+
+
+def stencil(text, x, y, size, z, color, turn=0):
+    """Painted lettering, upright for whoever looks along +Y; turn is clockwise in degrees."""
+    if 'stencil' not in bpy.data.fonts:
+        bpy.data.fonts.load(str(art.parent/'client/godot/fonts/Staatliches-Regular.ttf')).name = 'stencil'
+    curve = bpy.data.curves.new(text, 'FONT')
+    curve.body, curve.size, curve.font, curve.resolution_u = text, size, bpy.data.fonts['stencil'], 1
+    curve.align_x, curve.align_y = 'CENTER', 'CENTER'
+    obj = bpy.data.objects.new(text, curve)
+    mesh = obj.to_mesh()
+    s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+    points = [(x+p.co.x*c+p.co.y*s, y+p.co.y*c-p.co.x*s) for p in mesh.vertices]
+    for face in mesh.polygons:
+        try:
+            plate([points[i] for i in face.vertices], z, color)
+        except ValueError:
+            pass  # a stroke that crosses itself in the font
+    obj.to_mesh_clear()
+
+
+def settle(x=0, y=0, radius=1500):
+    """Bend a wide piece onto Haven, so that its floor stays at one height all over.
+    x, y: where its middle is off the piece's origin."""
+    for v in bm.verts:
+        v.co.z -= ((v.co.x-x)**2+(v.co.y-y)**2)/(2*radius)
+
+
 def frame(width, bottom, top, clip, y, depth, band, color):
     # A continuous, clipped pressure ring with a clear opening.
     def ring(inset, v):

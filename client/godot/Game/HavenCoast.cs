@@ -647,6 +647,7 @@ internal static class HavenCoast
             float x=i<40 ? Rand(4.2f,5.1f) : i<70 ? Rand(12,44) : Rand(-27,-20);
             float z=i<40 ? Rand(-36,-13) : i<70 ? Rand(4.8f,6.6f) : Rand(-35,19);
             float size=i<70 ? Rand(.36f,1.1f) : Rand(1.1f,3.4f);
+            if(i is >= 40 and < 70 && x is > 20.5f and < 27.5f) continue; // the causeway to the landing
             var up=(compact*1500+Vector3.Right*x+north*z).Normalized();
             var basis=new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,Rand(0,Mathf.Tau));
             basalt.Add(new(basis.ScaledLocal(new(size,size*Rand(.55f,1.3f),size*.81f)),up*(1500-size*.17f)));

@@ -119,12 +119,14 @@ internal sealed class HavenPort
                 PixelSize=size/112, OutlineSize=0,Modulate=new Color(color),VisibilityRangeEnd=64 });
         }
         // One line for the ferry's countdown (docs/SHUTTLE.md); whoever knows it writes to the whole group.
-        void Status(float height,float depth,float size)
+        // Line is one of the lines to the bases; none means the station's.
+        void Status(float height,float depth,float size,string route=null)
         {
             Sign("NO SERVICE",height,depth,size,"ffc36c");
             var line=pivot.GetChild<Label3D>(-1);
             line.AddToGroup("ferry_status");
             line.VisibilityRangeEnd=90;
+            if (route!=null) line.SetMeta("line",route);
         }
         void Light(Vector3 p,string hex,float power,float range)
         {
@@ -181,6 +183,29 @@ internal sealed class HavenPort
                     foreach (int face in new[]{-1,1})
                         Light(new(side*4.26f,4.1f,face*1.86f),"ff9e38",1.55f,2.7f);
                 Light(new(0,4.3f,0),"ffdfa6",1.2f,5);
+                break;
+            case "breakwater.seagate":
+                Sign("HARBOUR LANDING",4.68f,-1.13f,.5f,"fff1d8");
+                Sign("BREAKWATER",4.68f,1.13f,.5f,"fff1d8");
+                Light(new(0,3.7f,0),"ffdfa6",1.9f,5.5f);
+                foreach (int side in new[]{-1,1}) Light(new(2.98f*side,5.6f,0),"ff9e38",1.3f,3);
+                break;
+            case "breakwater.departures":
+                foreach (int face in new[]{-1,1})
+                {
+                    Sign("HAVEN PORT SHUTTLE",2.86f,.255f*face,.3f,"fff1d8");
+                    Status(2.46f,.255f*face,.25f,"compact");
+                }
+                break;
+            case "breakwater.refuge":
+                Sign("ALL ABOARD, NO ONE LEFT",3.1f,2.13f,.3f,"fff1d8");
+                foreach (int side in new[]{-1,1}) Light(new(1.9f*side,2.5f,.3f),"ffe0ac",1.7f,4.6f);
+                break;
+            case "breakwater.rescue":
+                Light(new(0,2.1f,.5f),"ffe7bc",1.4f,4);
+                break;
+            case "breakwater.beacon":
+                Light(new(0,3,0),"ffb04a",1.5f,5);
                 break;
             case "breakwater.glazing":
                 assets.Attach("struct."+model,pivot,holder=>{
