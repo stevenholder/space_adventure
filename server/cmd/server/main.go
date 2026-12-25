@@ -79,6 +79,7 @@ func run(args []string) error {
 			"codec":   runCodec,
 			"collide": runCollide,
 			"rocks":   runRocks,
+			"pack":    runPack,
 		}
 		if run, ok := sub[args[0]]; ok {
 			return run(args[1:])

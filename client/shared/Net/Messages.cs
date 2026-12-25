@@ -50,6 +50,8 @@ namespace SpaceAdventure.Net
         public const ushort Queue = 0x0018;
         /// <summary>Only on a connection opened with ?delta=1 (<see cref="SnapshotTable"/>).</summary>
         public const ushort SnapshotDelta = 0x0019;
+        /// <summary>Only on a connection opened with ?pack=1, before `terrain`: which world file (docs/FRONTIER.md).</summary>
+        public const ushort Pack = 0x001A;
     }
 
     /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>
@@ -863,6 +865,18 @@ namespace SpaceAdventure.Net
         public static Prop[] Props(WireReader r)
         {
             int count = r.ReadU16("props count");
+            return PropRows(r, count);
+        }
+
+        /// <summary>The rows of `props` in a world file, which counts them in a u32.</summary>
+        public static Prop[] PropRows(WireReader r)
+        {
+            int count = (int)r.ReadU32("props count"); // first: the reader is passed by value
+            return PropRows(r, count);
+        }
+
+        private static Prop[] PropRows(WireReader r, int count)
+        {
             var list = new Prop[count];
             for (int i = 0; i < count; i++)
             {
@@ -886,6 +900,18 @@ namespace SpaceAdventure.Net
         public static Collider[] Colliders(WireReader r)
         {
             int count = r.ReadU16("colliders count");
+            return ColliderRows(r, count);
+        }
+
+        /// <summary>The rows of `colliders` in a world file, which counts them in a u32.</summary>
+        public static Collider[] ColliderRows(WireReader r)
+        {
+            int count = (int)r.ReadU32("colliders count"); // first: the reader is passed by value
+            return ColliderRows(r, count);
+        }
+
+        private static Collider[] ColliderRows(WireReader r, int count)
+        {
             int need = count * Wire.ColliderSize;
             if (r.Remaining != need)
             {

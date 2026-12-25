@@ -8,6 +8,7 @@ import (
 
 	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/terrain"
 )
 
 // PackPath is where a place's world file is (docs/FRONTIER.md "The world file"):
@@ -46,3 +47,17 @@ func (s *Server) ServePack(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", strconv.Itoa(len(s.pack.file)))
 	_, _ = w.Write(s.pack.file)
 }
+
+// PackFile is the world file, nil for a place without one. For the tools of cmd/server.
+func (s *Server) PackFile() []byte {
+	if s.pack == nil {
+		return nil
+	}
+	return s.pack.file
+}
+
+// Solid is everything static that stops a body, in the order it is stepped against.
+func (s *Server) Solid() []protocol.Collider { return s.solid }
+
+// Terrain is the ground of this place.
+func (s *Server) Terrain() *terrain.Field { return s.terrain }
