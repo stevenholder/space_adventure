@@ -503,7 +503,7 @@
     {
       "id": "ship.shuttle.lumen",
       "file": "ships/shuttle_lumen.glb",
-      "tris": 31434,
+      "tris": 37516,
       "license": "CC0",
       "source": "tools/bpy/switchback.py",
       "description": "The utility shuttle by Lumen Instruments, flown for the Canopy Assembly. Flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: yoke.n, grip.n, fore.n, screen.n and hud.n (n 0 the pilot, 1 the copilot), case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees about their own X to point them down, mark.faction with the operator's mark. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",

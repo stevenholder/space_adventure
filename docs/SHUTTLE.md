@@ -97,7 +97,7 @@ of them, and they share the colliders in `vehicles.json`.
 | `ship.shuttle`, `shuttle.glb` | none | off-white panels, orange stripe, graphite frame; pointed nose, closed bracing, two tail fins, number SD-41 | off-white, grey seats with orange seams, amber lamps | none |
 | `ship.shuttle.switchback`, `shuttle_switchback.glb` | Switchback Cooperative | red-orange and bone, open truss with holes, canvas roof load, mountain mark | bone, tan seats | Kiln League, vermilion |
 | `ship.shuttle.rivet`, `shuttle_rivet.glb` | Rivet Works | graphite frame, ochre panels, round bolts, square lamps, slatted grille and shutters, roof cases | graphite, orange seats | Breakwater Compact, cobalt |
-| `ship.shuttle.lumen`, `shuttle_lumen.glb` | Lumen Instruments | one smooth pearl shell with a teal ribbon, slim cyan lamps, sensor dome, three arcs | pearl and teal | Canopy Assembly, jade |
+| `ship.shuttle.lumen`, `shuttle_lumen.glb` | Lumen Instruments | a smooth cool-white shell in fitted panels, grey below a teal ribbon, dark joints and glass frame, lenses and louvres, sensor dome, three arcs | cool white, grey and teal | Canopy Assembly, jade |
 
 The operator's mark is a node of its own, `mark.faction`, a child of the root with
 no pivot: a plate on each side of the roof ahead of the nacelles and a board over the stern, with
