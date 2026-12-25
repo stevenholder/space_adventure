@@ -1,5 +1,9 @@
 # First purchase without a second salvage trip
 
+> **History (2026-12-24).** A study of the old starter planet's FIRST STEPS card
+> and prices. Haven does not show that card and has its own first job, First
+> Scrap. The issues #157 and #171 named below are closed.
+
 Decision study for [#172](https://github.com/stevenholder/space_adventure/issues/172) under
 [the starter slice](PLAYABLE_SLICE.md). Changes to the economy, objectives and rewards
 are outside this study. Leave the [#171 timing experiment](https://github.com/stevenholder/space_adventure/issues/171)

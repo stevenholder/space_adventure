@@ -1,5 +1,10 @@
 # Playable visual slice | From salvage to a working base
 
+> **History (2026-12-24).** This plan was made for the old 150 m starter planet,
+> which Haven replaced (#193, #357). Its tracker #165 and most of the issues
+> named below are closed. The opening on Haven is observed in
+> [#166](https://github.com/stevenholder/space_adventure/issues/166); do not start work from this page.
+
 [Game tracker #165](https://github.com/stevenholder/space_adventure/issues/165) · [First observation #166](https://github.com/stevenholder/space_adventure/issues/166) · [Coordination intake #40](https://github.com/stevenholder/sunward-coordinator/issues/40) · [Game roadmap](../ROADMAP.md) · [Visual roadmap](ART_ROADMAP.md)
 
 **Starting state — unverified.** The current build feels rough. First find out where a new player stops making progress. The goal is one satisfying journey on the existing starter sphere. A player salvages scrap and builds a tool, earns an upgrade, survives a fight and turns a rover load of ore into armor. They can explain what changed and what they want to do next.
