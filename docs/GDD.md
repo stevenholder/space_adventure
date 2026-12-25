@@ -2234,6 +2234,37 @@ surface and a UI we do not want to draw).
   cycle with a swatch; the stage follows every change. A saved edit
   changes the next join (Phase 18's rules).
 
+### Body builds
+
+A player's body is one of two base bodies and a point in a triangle of lean,
+muscular and heavy, in whole percent that add up to 100. The creator starts
+from a preset and every point can be reached from it: Athletic (male,
+10/82/8), Husky (male, 8/32/60), Curvy (female, 30/21/49). Defaults chosen,
+open to review.
+
+- The body id carries it: `char.player~B082008` is base body, `~`, frame (`B`
+  Athletic, `D` Husky on `char.player`; `C` Curvy on `char.player.f`), three
+  digits muscular, three digits heavy; lean is the rest. It rides wherever a
+  body id does: the row, the spawn data, the character list.
+- `POST /api/characters` takes it as `body`; `PATCH` takes `build`. The base
+  body is fixed at creation. A build across base bodies, over 100 % or
+  malformed is 400 `bad build`. `char.ubc` and `char.ubc.f` from an old client
+  become Athletic and Curvy; they and the plain Colonist stay NPC bodies. A
+  character made before builds keeps its plain body until it is given a
+  build, and cannot go back to it.
+- A build changes girth only. The skeleton, every clip, the collider, the
+  hitboxes, the eye height, the hands and the grips are the base body's.
+- Worn gear goes through the same morph as the body, then is fitted to it
+  once, when put on (`BodyBuild.Fit`, `ArmorSkin`): plates are lifted off the
+  skin only where they are nearer than their gap and take the skin's
+  weights; waist gear carries no leg, leg gear not the other leg; pouches
+  stay boxes. A guard with its back authored inside the limb (Bulwark,
+  Raider) is not lifted. Helmet, gloves, boots, bracers and pack ride their
+  bone as on the stock body.
+
+Test: `test/t61-body-build.mjs` (server), the client's `-selftest`, and
+`test/body-review/` (fit, by numbers and by eye).
+
 ### The refinery — make everything, from nothing (Phase 22)
 
 Phase 12 made three raw materials, one bench and eight instant recipes,
