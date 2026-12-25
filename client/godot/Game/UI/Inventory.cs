@@ -70,9 +70,10 @@ namespace SpaceAdventure.Game.UI
         public bool Locker, Training;
         public void Highlight(bool active)
         {
-            var box = FrameStyle(new Color(Item == "" ? "161413" : "312a24"),
-                new Color(active ? "ffb336" : Item == "" ? "584d40" : "89735a"), active ? 3 : 1);
-            box.SetCornerRadiusAll(7);
+            var box = FrameStyle(new Color(Item == "" ? "0b1e2c" : "173747"),
+                new Color(active ? FrontierPanel.Gold : Item == "" ? "2c4657" : "4c788c"), active ? 3 : 1);
+            box.CornerRadiusTopRight = box.CornerRadiusBottomLeft = 7;
+            box.CornerDetail = 1;
             _box.AddThemeStyleboxOverride("panel", box);
         }
 
@@ -91,6 +92,7 @@ namespace SpaceAdventure.Game.UI
         public System.Action<string, string, long> OnDrop;
         /// <summary>Right-click.</summary>
         public System.Action OnAlt;
+        internal LootView LootSource, LootDestination;
         /// <summary>
         /// Phase 23: the chest panel's two grids ("bag"/"chest"; "" anywhere
         /// else). A pooled cell only takes a drop from the OTHER pool, and
@@ -178,7 +180,7 @@ namespace SpaceAdventure.Game.UI
             if (Locker)
             {
                 _empty.AddThemeFontSizeOverride("font_size",16);
-                _empty.AddThemeColorOverride("font_color", new Color("d2bfa8"));
+                _empty.AddThemeColorOverride("font_color", new Color(FrontierPanel.Muted));
             }
             Texture2D tex = filled && Icons != null ? Icons.Get(Item) : null;
             _icon.Texture = tex;
@@ -249,12 +251,19 @@ namespace SpaceAdventure.Game.UI
             if (Static || string.IsNullOrEmpty(Item)) return default;
             var preview = new ItemSlot { Item = Item, Qty = Qty, Defs = Defs, Icons = Icons, Modulate = new Color(1, 1, 1, 0.85f) };
             SetDragPreview(preview);
+            // A loot drag is a live container reference, never a player-owned item.
+            if (LootSource != null) return Variant.From(this);
             return new Godot.Collections.Dictionary { { "item", Item }, { "from", SlotName }, { "pool", Pool }, { "qty", Qty }, { "uid", Uid }, { "grade", Inst?.grade ?? 0 } };
         }
 
         public override bool _CanDropData(Vector2 at, Variant data)
         {
-            if (Static || data.VariantType != Variant.Type.Dictionary) return false;
+            if (Static || LootSource != null) return false;
+            if (data.VariantType == Variant.Type.Object)
+                return LootDestination is { Open: true, Waiting: false } &&
+                    data.AsGodotObject() is ItemSlot source && IsInstanceValid(source) &&
+                    source.IsVisibleInTree() && source.LootSource == LootDestination;
+            if (data.VariantType != Variant.Type.Dictionary) return false;
             var d = data.AsGodotDictionary();
             string item = d["item"].AsString();
             string pool = d.ContainsKey("pool") ? d["pool"].AsString() : "";
@@ -267,6 +276,11 @@ namespace SpaceAdventure.Game.UI
 
         public override void _DropData(Vector2 at, Variant data)
         {
+            if (data.VariantType == Variant.Type.Object)
+            {
+                if (_CanDropData(at,data)) ((ItemSlot)data.AsGodotObject()).OnAlt?.Invoke();
+                return;
+            }
             var d = data.AsGodotDictionary();
             long uid = d.ContainsKey("uid") ? d["uid"].AsInt64() : 0;
             if (Pool != "") { OnDropStack?.Invoke(d["item"].AsString(), d.ContainsKey("qty") ? d["qty"].AsInt32() : 1, uid, d.ContainsKey("grade") ? d["grade"].AsInt32() : 0, d.ContainsKey("pool") ? d["pool"].AsString() : ""); return; }
@@ -280,7 +294,8 @@ namespace SpaceAdventure.Game.UI
             if (Item == "") return null;
             ItemDef def = Defs.Item(Item);
             var panel = Styles.Panel(Styles.SkewNone);
-            Styles.SetPadding(panel, 10, 8, 10, 8);
+            panel.AddThemeStyleboxOverride("panel", FrontierHud.Surface(true));
+            Styles.SetPadding(panel, 16, 12, 16, 12);
             VBoxContainer body = Styles.Body(panel);
             var name = Styles.Display_(Defs.ItemName(Item), 15, Styles.Rarity(Defs.ItemRarity(Item)));
             body.AddChild(name);
@@ -339,6 +354,13 @@ namespace SpaceAdventure.Game.UI
                 : SlotName != "" ? "right-click: unequip  ·  drag to the bag"
                 : def?.Kind == "structure" ? "right-click: place it 2 m ahead  ·  ctrl right-click: drop"
                 : "right-click: equip  ·  drag to a slot  ·  ctrl right-click: drop", 12, Styles.Dust));
+            foreach (var line in AssetRegistry.Descendants<Label>(body))
+            {
+                line.RemoveThemeFontOverride("font");
+                line.AddThemeFontSizeOverride("font_size",line == name ? 20 : 16);
+                if (line != name && line.GetThemeColor("font_color") == Styles.Dust)
+                    line.AddThemeColorOverride("font_color",new Color(FrontierPanel.Muted));
+            }
             return panel;
         }
     }
@@ -396,7 +418,8 @@ namespace SpaceAdventure.Game.UI
         public override Control _MakeCustomTooltip(string forText)
         {
             var panel = Styles.Panel(Styles.SkewNone);
-            Styles.SetPadding(panel, 10, 8, 10, 8);
+            panel.AddThemeStyleboxOverride("panel", FrontierHud.Surface(true));
+            Styles.SetPadding(panel, 16, 12, 16, 12);
             VBoxContainer body = Styles.Body(panel);
             body.AddChild(Styles.Display_(Title, 15, Styles.Amber));
             foreach (var (text, color) in Lines)
@@ -486,7 +509,7 @@ namespace SpaceAdventure.Game.UI
 
     }
 
-    /// <summary>C: the character panel — slots around the doll, stats beneath.</summary>
+    /// <summary>The character panel — slots around the doll, stats beneath.</summary>
     public sealed class CharacterView : ModalView
     {
         private readonly Character _character;
@@ -930,7 +953,7 @@ namespace SpaceAdventure.Game.UI
             body.AddChild(Styles.Gap(4));
             Line(body, _interact != null && _interact.ShopOpen
                 ? "right-click sells one  ·  shift right-click sells the stack  ·  ctrl right-click drops  ·  B closes"
-                : "B closes  ·  right-click equips, uses or places  ·  ctrl right-click drops  ·  drag onto the character (C) or the bar", Styles.Dust, 11);
+                : "B closes  ·  right-click equips, uses or places  ·  ctrl right-click drops  ·  drag onto the character or the bar", Styles.Dust, 11);
         }
     }
 }

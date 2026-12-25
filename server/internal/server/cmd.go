@@ -88,7 +88,7 @@ type cmdWorld struct {
 	// (use.go). Takes s.mu itself. Nil in fixtures that never throw.
 	Throw   func(item string, t defs.Throw)
 	FindNPC func(entityID uint32) (npc defs.NPC, pos sim.Vec, ok bool)
-	Loot    func(uint32, map[string]int) (int, bool, string)
+	Loot    func(lootRequest, map[string]int) (int, []store.Stack, string)
 	// FindNode resolves a resource node (Phase 12): its def, position and
 	// remaining yields. Nil in registries that place none.
 	FindNode func(entityID uint32) (node defs.Node, pos sim.Vec, health int, ok bool)
@@ -890,10 +890,8 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		}))
 
 	case protocol.OpLoot:
-		var body struct {
-			Target uint32 `json:"target"`
-		}
-		if !decodeStrict(req.Data, &body) || body.Target == 0 {
+		var body lootRequest
+		if !decodeStrict(req.Data, &body) || body.Target == 0 || !body.valid() {
 			return reply(protocol.StatusMalformed, nil)
 		}
 		if w.Loot == nil {
@@ -903,11 +901,12 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuse("busy")
 		}
 		items := map[string]int{}
-		count, left, reason := w.Loot(body.Target, items)
+		count, contents, reason := w.Loot(body, items)
 		if reason != "" {
 			return refuse(reason)
 		}
-		return reply(protocol.StatusOK, encodeJSON(map[string]any{"inventory": w.Player.Inventory, "equipped": w.Player.Equipped, "collected": count, "items": items, "remaining": left}))
+		return reply(protocol.StatusOK, encodeJSON(map[string]any{"inventory": w.Player.Inventory, "equipped": w.Player.Equipped,
+			"target": body.Target, "contents": contents, "remaining": len(contents) > 0, "items": items, "collected": count}))
 
 	case protocol.OpDrop:
 		// Phase 29: an instance (uid) or qty of a stackable leaves the bag

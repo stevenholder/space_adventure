@@ -4226,7 +4226,8 @@ to pick it up.
 - A killed NPC with loot leaves one body at its death position. All successful
   rolls, including bonus rolls, are collected together. Loose items retain their crate.
 - Look at the body or loose item within 1.5 m and press Interact (default F).
-  Walking past grants nothing. The server grants each stack at most once.
+  The container opens beside your backpack. Choose a stack or Take All.
+  Walking past or inspecting the contents grants nothing. The server grants each stack at most once.
 - A drop nobody takes despawns after `loot_lifetime` (120 s).
 - Loot that will not fit in the inventory is left on the ground rather than
   destroyed.

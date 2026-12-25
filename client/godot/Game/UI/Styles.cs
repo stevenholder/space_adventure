@@ -391,3 +391,87 @@ namespace SpaceAdventure.Game.UI
         }
     }
 }
+
+namespace SpaceAdventure.Game.UI
+{
+    // Shared by the locker and the field terminals. Keep unrelated overlays on their own theme.
+    internal static class FrontierPanel
+    {
+        internal const string Gold = "ffc061", Cyan = "87e3fa", White = "fffdf2", Muted = "b3c9d6";
+        internal static StyleBoxFlat Surface(string fill, string border, int pad)
+        {
+            var box = new StyleBoxFlat {
+                BgColor = new Color(fill), BorderColor = new Color(border),
+                ContentMarginLeft = pad, ContentMarginRight = pad, ContentMarginBottom = pad, ContentMarginTop = pad,
+                CornerRadiusTopRight = Math.Min(10, pad), CornerRadiusBottomLeft = Math.Min(10, pad), CornerDetail = 1
+            };
+            box.SetBorderWidthAll(1);
+            return box;
+        }
+
+        internal static Button Button(string text, bool primary, Action press)
+        {
+            var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
+            b.AddThemeFontSizeOverride("font_size", 16);
+            b.AddThemeStyleboxOverride("normal", Surface(primary ? Gold : "142f40", primary ? Gold : "426072", 9));
+            b.AddThemeStyleboxOverride("hover", Surface(primary ? "ffda98" : "21495c", primary ? White : Cyan, 9));
+            b.AddThemeStyleboxOverride("pressed", Surface(Cyan, White, 9));
+            b.AddThemeStyleboxOverride("disabled", Surface("0d2535", "2f495a", 9));
+            b.AddThemeColorOverride("font_disabled_color", new Color("8aabbc"));
+            b.AddThemeColorOverride("font_color", new Color(primary ? "081925" : White));
+            b.AddThemeColorOverride("font_hover_color", new Color(primary ? "081925" : White));
+            b.AddThemeColorOverride("font_pressed_color", new Color("081925"));
+            b.Pressed += Styles.Click;
+            b.Pressed += press;
+            return b;
+        }
+
+        internal static Label Label(string value, int size, Color color)
+        {
+            var label = FrontierHud.Line(value, Math.Max(15, size));
+            label.AddThemeColorOverride("font_color", color == Styles.Dust ? new Color(Muted) :
+                color == Styles.Danger ? new Color("ff9583") : color == Styles.Amber ? new Color(Gold) : color);
+            return label;
+        }
+
+        internal static VBoxContainer Heading(string title)
+        {
+            var col = Styles.Column(6);
+            col.AddChild(Label(title.ToUpperInvariant(), 17, new Color(Cyan)));
+            col.AddChild(new ColorRect { Color = new Color("365464"), CustomMinimumSize = new(0,1) });
+            return col;
+        }
+
+        internal static PanelContainer Card(Color accent, Control icon, string title, string sub, params Control[] actions)
+        {
+            var card = new PanelContainer();
+            var skin = Surface("112b3b", "2c4c5e", 12);
+            skin.BorderWidthLeft = 3;
+            skin.BorderColor = new Color(accent, .65f);
+            skin.BorderWidthRight = skin.BorderWidthTop = skin.BorderWidthBottom = 0;
+            card.AddThemeStyleboxOverride("panel", skin);
+            var row = Styles.Row(14);
+            card.AddChild(row);
+            void Centre(Control c)
+            {
+                if (c == null) return;
+                c.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                row.AddChild(c);
+            }
+            Centre(icon);
+            var info = Styles.Column(4);
+            Centre(Styles.Grow(info));
+            var name = Label(title, 20, new Color(White));
+            name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            info.AddChild(name);
+            if (!string.IsNullOrEmpty(sub))
+            {
+                var desc = Label(sub, 16, new Color(Muted));
+                desc.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                info.AddChild(desc);
+            }
+            foreach (var c in actions) Centre(c);
+            return card;
+        }
+    }
+}

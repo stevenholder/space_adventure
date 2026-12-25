@@ -71,8 +71,14 @@ internal partial class HavenAtlas : Control
         if (name == System_) { level=HasSystem?2:1; return; }
         var stop = stops.Find(s=>s.Name==name);
         if (stop.Name == null) throw new ArgumentException(name);
+        TogglePin(stop);
+    }
+
+    internal void TogglePin(HavenStop stop)
+    {
         level = stop.Regional ? 1 : 0;
-        Pin = Pin == stop ? null : stop;
+        Pin = Pin?.Name == stop.Name ? null : stop;
+        QueueRedraw();
     }
 
     public override void _GuiInput(InputEvent e)

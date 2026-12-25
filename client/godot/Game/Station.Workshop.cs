@@ -66,7 +66,7 @@ public partial class Station
     private bool CanReviewRecipe => recipe != null && NearBench && busy == "" &&
         step is "equip" or "range" or "qualified";
 
-    private void ShowWorkshop(bool bench, bool inspect = false)
+    private void ShowWorkshop(bool bench)
     {
         if (workshop != null || recipe == null) return;
         Sound?.Play("ui.open");
@@ -92,7 +92,7 @@ public partial class Station
                 }
             };
             workshop = locker.Root;
-            locker.Show(inspect);
+            locker.Show(false);
             return;
         }
         bool review = CanReviewRecipe;
@@ -122,6 +122,11 @@ public partial class Station
                 craftButton = benchView.FocusButton;
             };
         }
+        var bag = new EquipmentLocker(workshop, trainee, WorkshopIcons, WorkshopAssets) {
+            Recipe = selected, Paired = true, Close = CloseWorkshop,
+            Goal = "Select a recipe at the workbench to check its materials."
+        };
+        bag.Show(false);
         benchView.ShowFocus();
         craftButton = benchView.FocusButton;
     }

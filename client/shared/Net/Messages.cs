@@ -140,7 +140,7 @@ namespace SpaceAdventure.Net
         public const ushort GiveUp = 0x0020;    // {} -> {}
         public const ushort Machine = 0x0021;   // {structure,action,...} -> machine view (Phase 33)
         public const ushort Mod = 0x0022;       // Phase 32: {weapon,slot,attach} | {weapon,slot,strip:true} -> {inventory,equipped,weapon,stats}
-        public const ushort Loot = 0x0026;      // {"target"} -> inventory, equipped, collected, remaining
+        public const ushort Loot = 0x0026;      // target + action (view, take with slot/item, all) -> contents, inventory, equipped, collected, remaining
         public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
 

@@ -1810,10 +1810,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				s.throwLocked(c, item, t, c.lookDir())
 			},
 			FindNode: s.findNode,
-			Loot: func(id uint32, receipt map[string]int) (int, bool, string) {
+			Loot: func(request lootRequest, receipt map[string]int) (int, []store.Stack, string) {
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				return s.collectLootLocked(c, p, id, receipt)
+				return s.lootLocked(c, p, request, receipt)
 			},
 			Ent: c.entity,
 			EntLock: func(f func()) {

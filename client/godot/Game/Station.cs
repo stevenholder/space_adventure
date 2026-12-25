@@ -122,8 +122,7 @@ public partial class Station : Node3D
             if (e is InputEventKey { Pressed: true, Echo: false } key)
             {
                 var code = key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode;
-                if (locker != null && code == UI.Binds.Of("sheet")) locker.Show(!locker.Inspecting);
-                else if (locker?.Inspecting == true && (code == Key.Escape || code == UI.Binds.Of("bags"))) locker.Show(false);
+                if (locker?.Inspecting == true && (code == Key.Escape || code == UI.Binds.Of("bags"))) locker.Show(false);
                 else if (code == Key.Escape || code == UI.Binds.Of("bags") || (locker == null && code == UI.Binds.Of("interact"))) CloseWorkshop();
             }
             return;

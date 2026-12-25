@@ -32,43 +32,40 @@ public partial class FrontierHud
         QueueRedraw();
     }
 
+    private void SurfaceCompass(float cx)
+    {
+        // The surface frame uses the signed bearing to north. Keep the degree scale and
+        // the target on the same tape, with off-screen turns indicated at its ends.
+        const float step = 2.5f;
+        Plate(cx - 224, 25, 448, 42);
+        for (int d = -90; d <= 450; d += 15)
+        {
+            float offset = (frame.Bearing - d) * step;
+            if (Mathf.Abs(offset) > 207) continue;
+            float x = cx + offset;
+            if (d % 45 == 0) Middle(x, 53, Directions[((d + 360) % 360) / 45], 17, Mathf.Abs(offset) < 15 ? Gold : White);
+            else DrawLine(new(x, 43), new(x, 50), Rail, 2);
+        }
+        DrawColoredPolygon([new(cx-6, 22),new(cx+6, 22),new(cx, 31)], Gold);
+        if (sites.Count == 0 || !double.IsFinite(sites[0].bearingRad)) return;
+        var target = sites[0];
+        float turn = Mathf.RadToDeg((float)target.bearingRad);
+        float at = cx + Mathf.Clamp(turn * step, -212, 212);
+        string text = turn < -84 ? "‹  " + target.name : turn > 84 ? target.name + "  ›" : target.name;
+        DrawColoredPolygon([new(at, 59), new(at+6, 65), new(at, 71), new(at-6, 65)], Cyan);
+        float w = Mathf.Min(448, Width(text, 16) + 30);
+        float start = Mathf.Clamp(at - w/2, cx-224, cx+224-w);
+        Plate(start, 77, w, 32);
+        Text(start+15, 99, text, 16, Cyan, w-30);
+    }
+
     private void DrawSurface()
     {
         font=GetThemeDefaultFont();
         var center=Size/2;
         DrawServices();
-        Compass(center.X);
+        SurfaceCompass(center.X);
         Reticle(center);
-        // Keep overlapping pins on their bearing by using a second row.
-        var taken=new List<Rect2>();
-        float span=Mathf.Min(290,center.X-16);
-
-        sites.Sort((a,b)=>{
-            // What the player set, then what is theirs, before all else that would take the room.
-            static int First(string name) => name.StartsWith("PIN  ", StringComparison.Ordinal) ? 0 : name.StartsWith("YOUR ", StringComparison.Ordinal) ? 1 : 2;
-            int pin = First(a.name).CompareTo(First(b.name));
-            return pin != 0 ? pin : Math.Abs(a.bearingRad).CompareTo(Math.Abs(b.bearingRad));
-        });
-        foreach(var m in sites)
-        {
-            if (!double.IsFinite(m.bearingRad)) continue;
-            float angle=Mathf.RadToDeg((float)m.bearingRad);
-            string name=angle < -90 ? "‹ "+m.name : angle>90 ? m.name+" ›" : m.name;
-            float w=Width(name,15)+32;
-            if (w>span*2) continue;
-            float x=center.X+Mathf.Clamp(angle*2.8f,-span+w/2,span-w/2);
-            for(int row=0;row<2;row++)
-            {
-                float top=112+row*36;
-                var box=new Rect2(x-w/2,top,w,30);
-                if(taken.Exists(p=>p.Intersects(box.Grow(4)))) continue;
-                taken.Add(box);
-                Plate(box.Position.X,top,w,30);
-                Middle(x,top+21,name,15,Mathf.Abs(angle)<12 ? Gold : White);
-
-                break;
-            }
-        }
         float bottom=Size.Y-38;
         float y=bottom-108;
         Plate(40,y,351,108,true);

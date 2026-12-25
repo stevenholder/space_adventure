@@ -2,6 +2,8 @@
 
 [Issue #193](https://github.com/stevenholder/space_adventure/issues/193) · Local prototype · Defaults chosen, open to review
 
+Press **B** to open the backpack. Hover over a slot for details. Using **F** at a shop, workbench or body opens it beside the backpack. Drag a loot stack onto a backpack slot or right-click it to take it. **Take all** collects everything that fits. Select a mission on the left to review its objective, payout and actions on the right. In the journal (**J**), **Track** selects one active job for the HUD and **Untrack** clears it. **Pin** controls the compass separately.
+
 A pilot lands with the equipment earned in private training or issued on skip. The first thing to see is another player doing something useful. Use the port as a common meeting place, let players try a profession, and make returning from a short trip feel familiar. Nobody has to join a faction to progress.
 
 ## Settlement region

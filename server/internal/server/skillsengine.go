@@ -351,27 +351,58 @@ func (s *Server) loadSkillCaches(c *client) {
 	s.refreshGear(c)       // and already carrying (Phase 30)
 }
 
-// The caller holds the player identity and world lock, in that order.
-func (s *Server) collectLootLocked(c *client, p *store.Player, id uint32, receipt map[string]int) (int, bool, string) {
-	e := s.world.Ents[id]
+type lootRequest struct {
+	Target uint32 `json:"target"`
+	Action string `json:"action"`
+	Slot   *int   `json:"slot"`
+	Item   string `json:"item"`
+}
+
+func (r lootRequest) valid() bool {
+	switch r.Action {
+	case "take":
+		return r.Slot != nil && *r.Slot >= 0 && r.Item != ""
+	case "view", "all", "": // Old clients send only the target for take-all.
+		return r.Slot == nil && r.Item == ""
+	}
+	return false
+}
+
+// Both preview and transfer run with the identity and world locks held.
+func (s *Server) lootLocked(c *client, p *store.Player, req lootRequest, receipt map[string]int) (int, []store.Stack, string) {
+	e := s.world.Ents[req.Target]
 	if e == nil || e.Kind != sim.EntityKind(protocol.EntityTypeLoot) {
-		return 0, false, "gone"
+		return 0, nil, "gone"
 	}
 	st, ok := e.Data.(*sim.LootState)
 	if !ok || st.Claimed {
-		return 0, false, "gone"
+		return 0, nil, "gone"
 	}
 	if c.seat != 0 || c.entity.State.Pos.Sub(e.Pos).Len() > sim.LootPickupRadius {
-		return 0, false, "out_of_range"
+		return 0, nil, "out_of_range"
 	}
 	if st.HoldTicks > 0 {
-		return 0, false, "busy"
+		return 0, nil, "busy"
 	}
-	count := sim.CollectLoot(s.world, e, c.entity.State.Pos, p, s.reg, receipt)
+	if req.Action == "view" {
+		return 0, st.Contents(), ""
+	}
+	slot := -1
+	if req.Action == "take" {
+		slot = *req.Slot
+		rows := st.Contents()
+		if slot >= len(rows) || rows[slot].Item != req.Item {
+			return 0, nil, "changed"
+		}
+	}
+	count := sim.CollectLootSlot(s.world, e, c.entity.State.Pos, p, s.reg, receipt, slot)
 	if count == 0 {
-		return 0, true, "no_space"
+		return 0, nil, "no_space"
 	}
 	s.syncWorldEnts()
 	c.awardLocked("scavenging", int64(count)*s.reg.Awards.PickupXPPerItem)
-	return count, s.world.Ents[id] != nil, ""
+	if s.world.Ents[req.Target] != nil {
+		return count, st.Contents(), ""
+	}
+	return count, nil, ""
 }

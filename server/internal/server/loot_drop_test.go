@@ -63,14 +63,51 @@ func TestLootInteraction(t *testing.T) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := sim.DropStack(s.world, "ammo.cell", 2, [3]float64{2, 0, 0}, s.nextWorldID, sim.StepCtx{})
-	if _, _, reason := s.collectLootLocked(c, p, id, nil); reason != "out_of_range" {
+	if _, _, reason := s.lootLocked(c, p, lootRequest{Target: id, Action: "all"}, nil); reason != "out_of_range" {
 		t.Fatal(reason)
 	}
 	c.entity.State.Pos[0] = 2
-	if n, left, why := s.collectLootLocked(c, p, id, nil); n != 2 || left || why != "" {
+	if n, left, why := s.lootLocked(c, p, lootRequest{Target: id, Action: "all"}, nil); n != 2 || len(left) != 0 || why != "" {
 		t.Fatal(n, left, why)
 	}
-	if n, _, why := s.collectLootLocked(c, p, id, nil); n != 0 || why != "gone" || len(p.Inventory) != 1 || p.Inventory[0].Qty != 2 {
+	if n, _, why := s.lootLocked(c, p, lootRequest{Target: id, Action: "all"}, nil); n != 0 || why != "gone" || len(p.Inventory) != 1 || p.Inventory[0].Qty != 2 {
 		t.Fatal("duplicate pickup", p.Inventory)
+	}
+}
+
+func TestLootContainerSelection(t *testing.T) {
+	s, _ := newTestServer(t)
+	c := &client{entity: &entity{}}
+	p := &store.Player{}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id := sim.DropStack(s.world, "ammo.cell", 3, [3]float64{}, s.nextWorldID, sim.StepCtx{})
+	st := s.world.Ents[id].Data.(*sim.LootState)
+	st.More = []store.Stack{{Item: "mat.scrap", Qty: 2}, {Item: "mat.hide", Qty: 1}}
+	n, rows, reason := s.lootLocked(c, p, lootRequest{Target: id, Action: "view"}, nil)
+	if n != 0 || reason != "" || len(rows) != 3 || len(p.Inventory) != 0 || len(c.xpPending) > 0 {
+		t.Fatal("preview changed state", n, rows, reason)
+	}
+	slot := 1
+	take := lootRequest{Target: id, Action: "take", Slot: &slot, Item: "mat.scrap"}
+	if !take.valid() || (lootRequest{Target: id, Action: "take"}).valid() {
+		t.Fatal("invalid selection accepted")
+	}
+	n, rows, reason = s.lootLocked(c, p, take, nil)
+	if n != 2 || reason != "" || len(rows) != 2 || rows[0].Item != "ammo.cell" || rows[1].Item != "mat.hide" || len(p.Inventory) != 1 || p.Inventory[0].Item != "mat.scrap" {
+		t.Fatal(n, rows, reason, p.Inventory)
+	}
+	if n, _, why := s.lootLocked(c, &store.Player{}, take, nil); why != "changed" || n != 0 {
+		t.Fatal("stale selection grabbed another item")
+	}
+	slot = 0
+	take.Item = "ammo.cell"
+	n, rows, reason = s.lootLocked(c, p, take, nil)
+	if n != 3 || reason != "" || len(rows) != 1 || rows[0].Item != "mat.hide" {
+		t.Fatal(n, rows, reason)
+	}
+	c.entity.State.Pos[0] = 3
+	if _, _, why := s.lootLocked(c, p, lootRequest{Target: id, Action: "view"}, nil); why != "out_of_range" {
+		t.Fatal("remote preview")
 	}
 }
