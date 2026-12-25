@@ -49,7 +49,7 @@ The cockpit is modelled inside. The size leaves a metre between two ships on the
 | `lift.0` to `lift.2` | empties at the lift vents in the belly, pointing down: ahead, left, right | |
 | `canopy`, `ladder`, `ladder.low`, `strut`, `strut.rod` | what the clip `canopy` moves | hinge at (0, 2.46, 0); open, the glass reaches y 4.4 |
 | `gear.n`, `gear.l`, `gear.r`, `foot.n`, `foot.l`, `foot.r` | what the clip `gear` moves | shoes on the ground round (0, 2.95), (1.62, -1.45) and (-1.62, -1.45) in x, z |
-| `door.n.0`, `door.n.1`, `door.l.0`, `door.l.1`, `door.r.0`, `door.r.1` | the two leaves over each gear bay, also moved by the clip `gear`: under the nose `.0` is the left one, under the wings the outer one | flush with the belly when the gear is up; open, the lowest edge is 0.53 above the ground |
+| `door.n.0`, `door.n.1`, `door.l.0`, `door.l.1`, `door.r.0`, `door.r.1` | the two leaves over each gear bay, also moved by the clip `gear`: under the nose `.0` is the left one, under the wings the outer one | flush with the belly when the gear is up; open, the lowest edge is 0.52 above the ground |
 
 As built: the stick turns about (0, 1.25, 1.27). The lift vents are at (0, 0.73, 1.35) and (±1.2, 0.88, -3.08). An
 `engine` empty is not turned: in the file the exhaust leaves along its +Z, as on the shuttles. A `lift` empty is turned so that its
