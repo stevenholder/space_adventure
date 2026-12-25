@@ -291,7 +291,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>The body's Sim.Move (a player's row, or our own state).</summary>
         public byte Move;
-        private static readonly string[] MoveClips = { "", "crouch_idle", "slide", "roll" };
+        private static readonly string[] MoveClips = { "", "crouch_idle", "slide", "roll", "climb" };
         /// <summary>Whether the body can draw that move; without it keeps its gait.</summary>
         internal bool HasMove(byte move) => move < MoveClips.Length && _player.HasAnimation(MoveClips[move]);
 
@@ -366,8 +366,8 @@ namespace SpaceAdventure.Game
         public void Drive(float speed, bool dead, bool downed = false, Vector3 move = default)
         {
             float dt = Mathf.Max((float)Clock.Dt, 0f);
-            bool dashing = !dead && !downed && Sim.Move.Dashing(Move) && HasMove(Move);
-            Swing(dashing ? move : null, dt);
+            bool dashing = !dead && !downed && Move > Sim.Move.Crouch && HasMove(Move);   // slide, roll or climb: the clip has the whole body
+            Swing(dashing && Move != Sim.Move.Climb ? move : null, dt);
             bool dragging = Dragging && !dead && !downed && _player.HasAnimation("drag") && _player.HasAnimation("drag_idle");
             bool stepping = !dead && !downed && !dashing && !dragging && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
             _turns?.Look(dead || downed || dragging ? 0f : Pitch, Armed && !Class.StartsWith("_melee"), dt);

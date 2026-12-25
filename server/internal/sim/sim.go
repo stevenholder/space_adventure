@@ -211,7 +211,11 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 
 	// 4. Acceleration.
 	wish := s.Facing.Scale(my).Add(right.Scale(mx))
-	stepMove(s, in.ActionMask, in.Load, wish, up, mode, sprint, jump)
+	stepMove(s, in.ActionMask, in.Load, wish, up, mode, sprint, jump, in.Colliders)
+	if s.Move == MoveClimb {
+		s.climb(up)
+		return look
+	}
 	hasTarget := wish.Len() > EpsDeg
 	target := Vec{}
 	if hasTarget {
@@ -272,6 +276,7 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	s.Pos = s.Pos.Add(s.Vel.Scale(dt))
 
 	// 7. Terrain resolution.
+	high := s.Pos.Len()
 	resolve(s, pOld, mode, t)
 
 	// 8-9. Static collider resolution + terrain re-seat (GDD "Static
@@ -283,7 +288,7 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	up = terrain.Normalize(s.Pos)
 	s.Pos, s.Vel, s.Grounded = ResolveColliders(s.Pos, s.Vel, up, s.Grounded, in.Colliders,
 		func(d [3]float64) float64 { return t.SampleRadius(Vec(d)) })
-	seatTreads(s, pOld, mode == modeGround, in.Colliders)
+	seatTops(s, pOld, high, mode == modeGround, in.Colliders, t, dt)
 	if t.Deck != nil {
 		t.Deck.Keep(&s.Pos, &s.Vel, BodyRadius)
 	}
@@ -293,14 +298,41 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	return look
 }
 
-// Treads are solid boxes for bodies. At foot level use the highest top face
-// under the player within a step, or one crossed while falling. Multiple
-// turns may share a footprint. Never pull a jumping body back to the step.
-func seatTreads(s *State, old Vec, walked bool, cs []protocol.Collider) {
+// Treads and boxes carry feet on their tops. At foot level use the highest top
+// face under the player within a step (a tread) or ground_snap and what its
+// slope rises in a tick (a box, but none that lies under the ground), or one
+// crossed while falling. Multiple turns may share a footprint. Never pull a
+// jumping body back to the step. high is how far from the centre of the planet
+// the feet were before the terrain drew them to it.
+func seatTops(s *State, old Vec, high float64, walked bool, cs []protocol.Collider, t *terrain.Field, dt float64) {
+	up := terrain.Normalize(s.Pos)
 	best := math.Inf(-1)
-	var normal Vec
+	var normal, level Vec // level: what the velocity loses, so that a slope is walked as the terrain is
 	for i := range cs {
 		c := &cs[i]
+		if c.Kind == protocol.ColliderBox {
+			n, top, ok := topFace(c, s.Pos, up)
+			if !ok || n.Dot(up) < math.Cos(MaxSlope) || s.Vel.Dot(up) > .1 {
+				continue
+			}
+			dy := top.Sub(s.Pos).Dot(n)
+			if dy <= best {
+				continue
+			}
+			if walked {
+				rise := tangential(s.Vel, up).Len() * dt * tangential(up, n).Len()
+				if math.Abs(dy-up.Scale(high-s.Pos.Len()).Dot(n)) > GroundSnap+rise {
+					continue
+				}
+			} else if dy < 0 || dy > old.Sub(s.Pos).Dot(n)+.005 {
+				continue
+			}
+			on := s.Pos.Add(n.Scale(dy))
+			if overTop(c, on) && on.Len() >= t.SampleRadius(terrain.Normalize(on))-1e-6 {
+				best, normal, level = dy, n, up
+			}
+			continue
+		}
 		if c.Kind != protocol.ColliderTread {
 			continue
 		}
@@ -325,11 +357,11 @@ func seatTreads(s *State, old Vec, walked bool, cs []protocol.Collider) {
 		} else if dy < 0 || dy > old.Sub(s.Pos).Dot(n)+.005 {
 			continue
 		}
-		best, normal = dy, n
+		best, normal, level = dy, n, n
 	}
 	if !math.IsInf(best, -1) {
 		s.Pos = s.Pos.Add(normal.Scale(best))
-		s.Vel = s.Vel.Sub(normal.Scale(s.Vel.Dot(normal)))
+		s.Vel = s.Vel.Sub(level.Scale(s.Vel.Dot(level)))
 		s.Grounded = true
 	}
 }

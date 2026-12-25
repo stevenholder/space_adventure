@@ -73,7 +73,8 @@ try {
     { cwd: root, encoding: 'utf8' },
   ))
   predict('--evidence', path.join(root, 'test', 'out', 't6-prediction.json'))
-  // docs/MOVES.md: crouches, slides and rolls, to a hundredth of a metre.
+  // docs/MOVES.md: crouches, slides and rolls, to a hundredth of a metre but for
+  // what a tick without an input costs (Program.cs says how it tells them apart).
   predict('--moves', '--evidence', '')
 } catch (e) {
   process.stdout.write(e.stdout ?? '')

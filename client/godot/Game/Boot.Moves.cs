@@ -1,4 +1,4 @@
-// Crouch, slide and roll in the own client (docs/MOVES.md part 4): what the
+// Crouch, slide, roll and climb in the own client (docs/MOVES.md parts 4 and 5): what the
 // keys ask for, and the eye, gun and body that follow the predicted move.
 // The rules are Sim.Move's; others' bodies follow their rows (Entities).
 using Godot;
@@ -39,9 +39,9 @@ namespace SpaceAdventure.Game
         private static void MovesChecks(System.Action<string, bool> check)
         {
             byte Of(int flags) => Net.EntityFlags.MoveOf((byte)flags);
-            check("moves: a player's row says crouched, rolling, sliding or standing", Of(0x41) == Sim.Move.Crouch && Of(0x81) == Sim.Move.Roll
-                && Of(0xc1) == Sim.Move.Slide && Of(0x03) == Sim.Move.None);
-            check("moves: a downed or dead one has no move, nor one that climbs or drags yet", Of(0x60) == 0 && Of(0x44) == 0 && Of(0x10) == 0 && Of(0x50) == 0);
+            check("moves: a player's row says crouched, rolling, sliding, climbing or standing", Of(0x41) == Sim.Move.Crouch && Of(0x81) == Sim.Move.Roll
+                && Of(0xc1) == Sim.Move.Slide && Of(0x11) == Sim.Move.Climb && Of(0x03) == Sim.Move.None);
+            check("moves: a downed or dead one has no move, nor one that drags", Of(0x60) == 0 && Of(0x44) == 0 && Of(0x50) == 0);
             check("moves: the eye stands at the view's height", Mathf.Abs((float)Sim.Move.Eye(Sim.Move.None) - FpsController.EyeHeight) < 1e-6f);
         }
     }

@@ -114,6 +114,7 @@ namespace SpaceAdventure.Net
         public const byte Crouched = 0x40;
         public const byte Rolling = 0x80;
         public const byte Sliding = 0xc0;
+        public const byte Climbing = 0x10;
         // On a downed player: past crawling, and dragged by somebody.
         public const byte Incap = 0x10;
         public const byte Held = 0x40;
@@ -125,6 +126,7 @@ namespace SpaceAdventure.Net
                 Crouched => Sim.Move.Crouch,
                 Rolling => Sim.Move.Roll,
                 Sliding => Sim.Move.Slide,
+                Climbing => Sim.Move.Climb,
                 _ => Sim.Move.None,
             };
     }

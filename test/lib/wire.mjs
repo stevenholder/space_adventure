@@ -274,7 +274,7 @@ export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08,
   CRUISING: 0x40, CHARGING: 0x80, ENGINES_OFF: 0x02 /* of a ship only */ }
 // A player's move (docs/MOVES.md): these bits of its row together, when it is not downed.
 export const MOVE_MASK = 0xd0
-export const MOVE = { CROUCHED: 0x40, ROLLING: 0x80, SLIDING: 0xc0 }
+export const MOVE = { CROUCHED: 0x40, ROLLING: 0x80, SLIDING: 0xc0, CLIMBING: 0x10 }
 
 export const HIT_FLAG = { HEADSHOT: 0x01, ARMORED: 0x02, STOPPED: 0x04 }
 export const HIT_ZONES = ['', 'head', 'torso', 'arms', 'legs', 'spread']

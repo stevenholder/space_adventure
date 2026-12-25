@@ -112,12 +112,14 @@ namespace SpaceAdventure.Sim
             Mode mode = s.Grounded ? Mode.Ground : (inContact ? Mode.Slide : Mode.Air);
 
             ApplyLocomotion(ref s, inp, up, mode, dt, t, moves: true);
+            if (s.Move == Move.Climb) { Move.Rise(ref s, up); return look; }
 
             // 6. Integrate.
             Vec3 pOld = s.Pos;
             s.Pos = s.Pos + s.Vel * dt;
 
             // 7. Terrain resolution.
+            double high = s.Pos.Length;
             Resolve(ref s, pOld, mode, t);
 
             // 8-9. Static colliders, then terrain re-seat. up is re-derived from
@@ -126,7 +128,7 @@ namespace SpaceAdventure.Sim
             up = s.Pos.Normalized();
             Collide.ResolveColliders(ref s.Pos, ref s.Vel, up, ref s.Grounded,
                 inp.Colliders, d => t.SampleRadius(d));
-            SeatTreads(ref s, pOld, mode == Mode.Ground, inp.Colliders);
+            SeatTops(ref s, pOld, high, mode == Mode.Ground, inp.Colliders, t, dt);
             t.Deck?.Keep(ref s.Pos, ref s.Vel, Collide.BodyRadius);
             if (Move.Dashing(s.Move) && Tangential(s.Vel, s.Pos.Normalized()).Length < Move.Stopped) Move.End(ref s);
             return look;
@@ -157,7 +159,8 @@ namespace SpaceAdventure.Sim
 
             // 4. Acceleration.
             Vec3 wish = s.Facing * my + right * mx;
-            if (moves) Move.Begin(ref s, inp.ActionMask, inp.Load, wish, up, mode, sprint, jump);
+            if (moves) Move.Begin(ref s, inp.ActionMask, inp.Load, wish, up, mode, sprint, jump, inp.Colliders);
+            if (s.Move == Move.Climb) return;   // Apply lifts the body
             bool hasTarget = wish.Length > Rules.EpsDegen;
             Vec3 target = Vec3.Zero;
             if (hasTarget)
@@ -204,13 +207,29 @@ namespace SpaceAdventure.Sim
         }
 
         // Mirrors seatTreads in sim.go. Stacked turns overlap in plan view.
-        private static void SeatTreads(ref State s, Vec3 old, bool walked, Collider[] cs)
+        private static void SeatTops(ref State s, Vec3 old, double high, bool walked, Collider[] cs, TerrainField t, double dt)
         {
             if (cs == null) return;
+            Vec3 up = s.Pos.Normalized();
             double best = double.NegativeInfinity;
-            Vec3 normal = Vec3.Zero;
+            Vec3 normal = Vec3.Zero, level = Vec3.Zero;   // level: what the velocity loses, so that a slope is walked as the terrain is
             foreach (var c in cs)
             {
+                if (c.Kind == ColliderKind.Box)
+                {
+                    if (!Collide.TopFace(c, s.Pos, up, out Vec3 face, out Vec3 top) || Vec3.Dot(face, up) < Math.Cos(TerrainField.MaxSlope) || Vec3.Dot(s.Vel, up) > .1) continue;
+                    double h = Vec3.Dot(top - s.Pos, face);
+                    if (h <= best) continue;
+                    if (walked)
+                    {
+                        double rise = Tangential(s.Vel, up).Length * dt * Tangential(up, face).Length;
+                        if (Math.Abs(h - Vec3.Dot(up * (high - s.Pos.Length), face)) > Rules.GroundSnap + rise) continue;
+                    }
+                    else if (h < 0 || h > Vec3.Dot(old - s.Pos, face) + .005) continue;
+                    Vec3 on = s.Pos + face * h;
+                    if (Collide.OverTop(c, on) && on.Length >= t.SampleRadius(on.Normalized()) - 1e-6) { best = h; normal = face; level = up; }
+                    continue;
+                }
                 if (c.Kind != ColliderKind.Tread) continue;
                 Vec3 d = s.Pos - c.Center;
                 if (Vec3.Dot(d,d) > 9) continue;
@@ -224,10 +243,11 @@ namespace SpaceAdventure.Sim
                     dy<0 || dy>Vec3.Dot(old-s.Pos,n)+.005) continue;
                 best=dy;
                 normal=n;
+                level=n;
             }
             if (double.IsNegativeInfinity(best)) return;
             s.Pos += normal*best;
-            s.Vel -= normal*Vec3.Dot(s.Vel,normal);
+            s.Vel -= level*Vec3.Dot(s.Vel,level);
             s.Grounded=true;
         }
 

@@ -258,7 +258,7 @@ check('load scenario: revived sprints again', lEnd('revived sprint') > 7.0, `${l
 // Crouch, slide and roll (docs/MOVES.md). A scene is a start, what stands in the
 // way, and segments of [ticks, move_x, move_y, mask, load]; `at` gives the ticks
 // of a segment.
-const CROUCH = 0x0040, ROLL = 0x0080, [NONE, CROUCHED, SLIDE, ROLLING] = [0, 1, 2, 3]
+const CROUCH = 0x0040, ROLL = 0x0080, [NONE, CROUCHED, SLIDE, ROLLING, CLIMB] = [0, 1, 2, 3, 4]
 const startAt = JSON.parse(startLine)
 const up0 = norm3(startAt.state.pos), right0 = [look[1] * up0[2] - look[2] * up0[1], look[2] * up0[0] - look[0] * up0[2], look[0] * up0[1] - look[1] * up0[0]]
 const off = (ahead, over, side = 0) => startAt.state.pos.map((c, i) => c + look[i] * ahead + up0[i] * over + right0[i] * side)
@@ -325,6 +325,45 @@ const count = (rows, move) => rows.filter((r) => r.move === move).length
   const start = stand(hill, downhillTangent(field, hill).map((c) => -c)), face = start.state.facing
   const s = scene('rolling uphill and sliding down', [[1, 0, 1, ROLL, 0, face], [40, 0, 0, 0, 0, face], [20, 0, 1, SPRINT, 0, face.map((c) => -c)], [30, 0, 1, SPRINT | CROUCH, 0, face.map((c) => -c)]], { start })
   check('rolling uphill and sliding down: both ran', count(s.go, ROLLING) >= 10 && count(s.go, SLIDE) >= 5, `${count(s.go, ROLLING)} and ${count(s.go, SLIDE)} ticks`)
+}
+
+// Part 5: climbing, and box tops that carry feet.
+{
+  const high = (r) => Math.hypot(...r.pos) - Math.hypot(...startAt.state.pos)
+  const walkThen = [[30, 0, 1, 0], [1, 0, 1, JUMP], [13, 0, 1, 0], [20, 0, 0, 0]]
+  const s = scene('climbing a crate', [...walkThen, [30, 0, 1, 0], [40, 0, 1, 0]], { things: [block(0, 3, 1, [1.5, 0.5, 1])] })
+  const up = s.go.filter((r) => r.move === CLIMB)
+  const top = s.at(3).at(-1)
+  check('climbing a crate: 13 ticks, up and then over', up.length === 13 && high(up[7]) > 0.999 && s.at(1)[0].move === CLIMB && s.at(2).at(-1).move === NONE, `${up.length} ticks, ${high(up[7]).toFixed(3)} m after 8`)
+  check('climbing a crate: it stands on the top', top.grounded && Math.abs(high(top) - 1) < 0.01, `${high(top).toFixed(3)} m`)
+  check('climbing a crate: it walks over the top and falls off', s.at(4).some((r) => !r.grounded) && s.at(5).at(-1).grounded && Math.abs(high(s.at(5).at(-1))) < 0.05)
+  const no = (name, things) => {
+    const r = scene(`${name}: no climb`, walkThen, { things })
+    check(`${name}: no climb, a jump instead`, count(r.go, CLIMB) === 0 && !r.at(1)[0].grounded)
+  }
+  no('a high wall', [block(0, 3, 1.5, [1.5, 0.75, 1])])
+  no('a low kerb', [block(0, 3, 0.4, [1.5, 0.2, 1])])
+  no('something over the crate', [block(0, 3, 1, [1.5, 0.5, 1]), block(0, 3, 2.6, [1.5, 0.5, 1])])
+  no('a roof over the body', [block(0, 3, 1, [1.5, 0.5, 1]), block(0, 0, 2.6, [1.5, 0.5, 4])])
+  for (const [who, load] of [['downed', 3], ['dragging somebody', 4]]) {
+    const r = scene(`${who}: no climb`, [[60, 0, 1, JUMP, load]], { things: [block(0, 2, 0.9, [1.5, 0.45, 1])] })
+    check(`${who}: no climb`, count(r.go, CLIMB) === 0 && r.go.every((x) => x.grounded) && Math.abs(high(r.go.at(-1))) < 0.02, `${count(r.go, CLIMB)} ticks of a climb, ${r.go.filter((x) => !x.grounded).length} in the air, ${high(r.go.at(-1)).toFixed(3)} m up`)
+  }
+  const j = scene('jumping onto a crate', [[1, 0, 1, JUMP], [17, 0, 1, SPRINT], [15, 0, 0, 0]], { things: [block(0, 5.7, 0.7, [4, 0.35, 2])] })
+  check('jumping onto a crate: the feet land on its top', j.at(2).slice(5).every((r) => r.grounded && Math.abs(high(r) - 0.7) < 0.02), `${high(j.at(2).at(-1)).toFixed(3)} m`)
+  const w = scene('walking over low things', [[60, 0, 1, 0]], { things: [block(0, 2, 0.3, [1.5, 0.15, 0.5]), block(0, 5, 0.1, [1.5, 0.2, 0.8]), block(0, 9, -0.05, [1.5, 0.2, 0.8])] })
+  const top2 = Math.max(...w.go.map(high))
+  check('walking over low things: through one of 0.3 m, over one of 0.1 m, never under the ground', w.go.every((r) => r.grounded) && top2 > 0.09 && top2 < 0.12, `${top2.toFixed(3)} m at most`)
+  // A ramp up to a floor of 1.4 m, as a shuttle has: 1 in 3, its foot 3 m ahead.
+  const tilt = Math.atan(1 / 3), mid = [3 + 2.1 + Math.sin(tilt) * 0.5, 0.7 - Math.cos(tilt) * 0.5]
+  const ramp = { colliders: [{ kind: 0, center: off(...mid), half: [2.3, 0.5, 1.7], quat: [0, 0, Math.sin(tilt / 2), Math.cos(tilt / 2)] }, block(0, 11.2, 1.4, [4, 0.6, 2.8]).colliders[0]] }
+  for (const [how, mask, ticks] of [['walking', 0, 45], ['sprinting', SPRINT, 27], ['crouched', CROUCH, 100]]) {
+    const r = scene(`${how} up a ramp`, [[ticks, 0, 1, mask], [10, 0, 0, 0], [ticks + 10, 0, -1, mask], [20, 0, 0, 0]], { things: [ramp] })
+    const inside = r.at(1).at(-1)
+    check(`${how} up a ramp and down again: on the ground all the way, on the floor at its top`, r.go.every((x) => x.grounded) && Math.abs(high(inside) - 1.4) < 0.05 && Math.abs(high(r.go.at(-1))) < 0.05, `${high(inside).toFixed(3)} m, then ${high(r.go.at(-1)).toFixed(3)} m`)
+  }
+  const l = scene('climbing ends when pinned', [...walkThen.slice(0, 2), [4, 0, 1, 0], [20, 0, 1, 0, 2]], { things: [block(0, 3, 1, [1.5, 0.5, 1])] })
+  check('climbing ends when pinned', count(l.at(2), CLIMB) === 4 && count(l.at(3), CLIMB) === 0 && l.at(3).at(-1).grounded)
 }
 
 // The terrain field both sims ran on. If this drifts, the diff above is

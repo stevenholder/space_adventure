@@ -116,6 +116,51 @@ namespace SpaceAdventure.Sim
             Rot = new Quat(0, 0, 0, 1),
         };
 
+        /// <summary>A body with its feet here touches nothing but by a hair (collide: moves.go roomFor).</summary>
+        internal static bool RoomFor(Vec3 feet, Vec3 up, Collider[] cs)
+        {
+            Vec3 c = feet + up * BodySphereH;
+            foreach (var col in cs)
+                if (Nearest(c, BodyRadius - 0.02, col, up, out _, out _)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The face of a box or tread that carries feet: its normal and centre.
+        /// A tread has its own; a box's is the one that looks up most. False: it
+        /// has none, or it is too far from p to matter (moves.go topFace).
+        /// </summary>
+        internal static bool TopFace(in Collider c, Vec3 p, Vec3 up, out Vec3 n, out Vec3 top)
+        {
+            n = top = Vec3.Zero;
+            if (c.Kind == ColliderKind.Sphere) return false;
+            Vec3 d = p - c.Center;
+            if (Vec3.Dot(d, d) > Vec3.Dot(c.Half, c.Half) + 4) return false;
+            Quat q = c.Rot;
+            Vec3 way = new Vec3(0, 1, 0);
+            double half = c.Half.Y;
+            if (c.Kind == ColliderKind.Box)
+            {
+                Vec3 l = Quat.Rotate(new Quat(-q.X, -q.Y, -q.Z, q.W), up);
+                double best = Math.Abs(l.Y), sign = l.Y;
+                // The same order as Go: Y, then a longer X, then a longer Z.
+                if (Math.Abs(l.X) > best) { (way, half, best, sign) = (new Vec3(1, 0, 0), c.Half.X, Math.Abs(l.X), l.X); }
+                if (Math.Abs(l.Z) > best) { (way, half, sign) = (new Vec3(0, 0, 1), c.Half.Z, l.Z); }
+                if (sign < 0) way = way * -1;
+            }
+            n = Quat.Rotate(q, way);
+            top = c.Center + n * half;
+            return true;
+        }
+
+        /// <summary>p, a point on the plane of c's top face, lies within the face.</summary>
+        internal static bool OverTop(in Collider c, Vec3 p)
+        {
+            Quat q = c.Rot;
+            Vec3 l = Quat.Rotate(new Quat(-q.X, -q.Y, -q.Z, q.W), p - c.Center);
+            return Math.Abs(l.X) <= c.Half.X + 1e-6 && Math.Abs(l.Y) <= c.Half.Y + 1e-6 && Math.Abs(l.Z) <= c.Half.Z + 1e-6;
+        }
+
         private const double DegenEps = 1e-9;
 
         /// <summary>

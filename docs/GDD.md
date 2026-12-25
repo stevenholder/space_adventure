@@ -137,7 +137,7 @@ formula or a named reference to one. There are no prose-only rules in this
 section.
 
 - Controls: WASD — move (local to facing); mouse — look; Shift — sprint;
-  Space — jump; Ctrl (hold) — crouch, or slide out of a sprint; C — roll.
+  Space — jump, or climb a ledge in front; Ctrl (hold) — crouch, or slide out of a sprint; C — roll.
 - Units: 1 unit = 1 m. Positions are world-space Cartesian with the planet
   centre at the origin.
 - **There is no global "up".** Local up is `normalize(pos)` — the radial
@@ -451,6 +451,8 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `slide_from`, `slide_ticks`, `slide_speed` | 6.0, 18, 8.0 → 3.0 | m/s, ticks, m/s | crouch at a sprint slides: 0.9 s, slowing linearly, about 5 m |
 | `roll_ticks`, `roll_speed` | 14, 6.5 | ticks, m/s | 0.7 s, 4.55 m |
 | `move_wait` | 20 | ticks | after a slide or a roll, before the next |
+| `climb_min`, `climb_max`, `climb_reach` | 0.5, 1.3, 0.6 | m | #496: a jump with a box or tread top this high, this far ahead, climbs it: a crate, a bench, a railing, not a wall |
+| `climb_ticks` | 14 | ticks | 0.7 s: up in the first 8, forward in the last 6 |
 | `accel_ground` | 50 | m/s² | `walk_speed/accel_ground` = 0.09 s from 0 to walk — input registers within a tenth of a second |
 | `friction_ground` | 8 | 1/s | `v *= exp(−friction·dt)` with no move input: to 9 % of speed in 0.3 s — ~3× slower than the accel ramp, so stopping has weight |
 | `accel_air` | 8 | m/s² | 1/6 of `accel_ground` — air control steers, momentum dominates; no friction while airborne |
@@ -517,11 +519,13 @@ step(state, input, terrain, dt):
   in_contact ← |pos| − radius(terrain, up) ≤ ground_snap
   mode ← GROUND if grounded, else SLIDE if in_contact, else AIR
 
-  # 3b. The move: crouch, slide, roll (docs/MOVES.md part 4 has the rules). It
+  # 3b. The move: crouch, slide, roll, climb (docs/MOVES.md parts 4 and 5 have
+  #     the rules). A running climb sets pos itself, vel 0, and ends the step. It
   #     may replace the speed below; a running slide or roll replaces the whole
   #     of step 4 in GROUND: vel ← move_to · its speed. Without the crouch and
-  #     roll bits the step is what it was, bit for bit.
-  move ← stepMove(state, crouch, roll, sprint, jump, ŵ, mode)
+  #     roll bits, and with no ledge at a jump, the step is what it was, bit for bit.
+  move ← stepMove(state, crouch, roll, sprint, jump, ŵ, mode, colliders)
+  if move = climb: climb(state); return
 
   # 4. Acceleration — per mode
   w      ← (move_x, move_y)
@@ -3982,9 +3986,9 @@ more walkable, so ROADMAP criterion 9 still holds.
 centred at `pos + up · body_sphere_h`. Not a capsule.
 
 > `ponytail:` a chest sphere blocks walls and cannot be stepped over or crawled
-> under, which is right for Phase 2's walls and posts. It cannot express a
-> waist-high railing you vault or a low gap you crouch through. Upgrade to a
-> swept capsule when a zone wants one — the resolve step is the only caller.
+> under, which is right for Phase 2's walls and posts. A waist-high
+> crate is climbed (`climb_min`, #496); a low gap you crouch through it cannot
+> express. Upgrade to a swept capsule when a zone wants one — the resolve step is the only caller.
 
 **Integrator addition.** The on-foot `step` gains one stage between the existing
 terrain resolution and the end of the tick:
@@ -4010,6 +4014,14 @@ terrain resolution and the end of the tick:
   if |pos| < r:
       pos ← normalize(pos)·r
       vel ← vel − up·min(dot(vel, up), 0)
+
+  # 10. Feet on a top (#496; treads before it). The highest top face, no steeper
+  #     than max_slope and not under the terrain, whose footprint holds the feet,
+  #     within ground_snap (a tread: a step) of them if the body walked, or one the
+  #     feet crossed in a fall: pos onto it, no radial velocity, grounded. For a
+  #     box the height counts from before step 7 drew the feet to the terrain, and
+  #     a slope adds what it rises in a tick, |vel|·dt·sinθ: a ramp is walked both ways.
+  (pos, vel, grounded) ← seatTops(pos_old, pos, vel, mode, colliders)
 ```
 
 Order is binding on both ends. `nearest` is sphere-vs-OBB (transform the sphere

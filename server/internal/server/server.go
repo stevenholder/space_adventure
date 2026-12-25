@@ -2212,8 +2212,8 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	if c.vitals.Downed() || c.vitals.Dead() || c.drags != nil {
 		return // Phase 31: a downed body holds no weapon, nor do hands that drag one
 	}
-	if c.seat == 0 && c.entity.State.Move == sim.MoveRoll {
-		return // both hands are on the ground
+	if c.seat == 0 && c.entity.State.HandsBusy() {
+		return // a roll or a climb has both hands
 	}
 
 	// Seated, only a rover passenger fires: the driver's hands are on the

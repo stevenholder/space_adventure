@@ -1258,6 +1258,8 @@ internal static partial class Program
         public int M = -1;
         public Vec3 Auth, Post, Trk;
         public bool HasAuth, HasTrk;
+        /// <summary>A slide or a roll runs, for the server or for us.</summary>
+        public bool Dash;
 
         /// <summary>
         /// Inputs still unacked AFTER this reconcile, i.e. how many ticks of
@@ -1345,6 +1347,7 @@ internal static partial class Program
                                         st.Facing, row.Grounded, snap.AckSeq, row.Move);
                     if (seq > IdleTicks) worst = Math.Max(worst, predictor.LastCorrection);
                     rec.Post = predictor.State.Pos;
+                    rec.Dash = Move.Dashing(row.Move) || Move.Dashing(predictor.State.Move);
                     rec.Ahead = predictor.PendingCount;
                     if (Environment.GetEnvironmentVariable("T6_DEBUG") != null && snaps.Count < 12)
                         Console.WriteLine($"  dbg M={snap.AckSeq} seqSent={seq} pendBefore={pendBefore} ahead={rec.Ahead}");
@@ -1370,9 +1373,18 @@ internal static partial class Program
         // ---- the gate
         var errs = new System.Collections.Generic.List<double>();
         int snapbacks = 0;
+        // --moves: a tick for which the server had no input (its ack repeats) is one we did not
+        // predict. The correction comes with the next ack; but our count of a running slide's or
+        // roll's ticks, which no row carries, stays one off until it ends. Every other snapshot
+        // must be exact.
+        bool behind = false;
+        int clean = 0, cleanDash = 0, starved = 0, rest = 0;
+        double worstClean = 0, worstStarved = 0, worstRest = 0;
         for (int i = 0; i < snaps.Count; i++)
         {
             Snap a = snaps[i];
+            bool gap = i > 0 && a.M > 0 && a.M - snaps[i - 1].M != a.T - snaps[i - 1].T, was = behind;
+            behind = (behind || gap) && a.Dash;
             if (a.Post.Length == 0 || a.M <= 0) continue;
 
             // WHICH future snapshot describes the same instant.
@@ -1407,7 +1419,11 @@ internal static partial class Program
             }
             if (b == null) continue;
 
-            errs.Add((a.Post - b.Auth).Length);
+            double err = (a.Post - b.Auth).Length;
+            errs.Add(err);
+            if (gap) { starved++; worstStarved = Math.Max(worstStarved, err); }
+            else if (behind || was) { rest++; worstRest = Math.Max(worstRest, err); }
+            else { clean++; if (a.Dash) cleanDash++; worstClean = Math.Max(worstClean, err); }
             if (a.HasTrk && Vec3.Dot(b.Auth - a.Post, a.Trk) < SnapbackM) snapbacks++;
         }
 
@@ -1425,9 +1441,10 @@ internal static partial class Program
         if (moves)
         {
             Check("the run was actually under injected latency", net.RttMs >= 80, $"rtt={net.RttMs:F1} ms");
-            Check("moves: enough snapshots to mean anything", errs.Count >= 50, $"n={errs.Count}");
-            Check("moves: crouches, slides and rolls are predicted to under 1 cm", errs.Count > 0 && P(0.95) < 0.01,
-                  $"p95={p95:E3} m, max={errs[^1]:E3} m, largest correction {worst:F3} m");
+            Check("moves: enough snapshots to mean anything", clean >= 50 && cleanDash >= 5, $"{clean} that no starved tick touched, {cleanDash} of them in a slide or roll");
+            Check("moves: each of those is predicted to under 1 cm", worstClean < 0.01, $"max={worstClean:E3} m");
+            Check("moves: a tick the server had no input for costs one tick of motion", worstStarved < Move.SlideSpeed * TickDt + 0.01, $"{starved} snapshots, max={worstStarved:F3} m, largest correction {worst:F3} m");
+            Check("moves: and at most 15 cm in the rest of that slide or roll", worstRest < 0.15, $"{rest} snapshots, max={worstRest:F3} m");
             Check("moves: the server never pulls the player backward", snapbacks == 0, $"{snapbacks} snap-backs");
             Console.WriteLine(_failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({_failed})");
             return _failed == 0 ? 0 : 1;

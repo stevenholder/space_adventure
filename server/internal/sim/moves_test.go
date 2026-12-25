@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -133,6 +134,55 @@ func TestCrouchedCone(t *testing.T) {
 	} {
 		if got := c.st.Mult(wp); math.Abs(got-c.want) > 1e-12 {
 			t.Errorf("%s: %g, want %g", c.name, got, c.want)
+		}
+	}
+}
+
+// crateAhead is a box this high whose near face is 0.4 m in front of s.
+func crateAhead(s *State, high float64) []protocol.Collider {
+	up := terrain.Normalize(s.Pos)
+	at := s.Pos.Add(s.Facing.Scale(1.4)).Add(up.Scale(high / 2))
+	q := quatFromBasis(cross(up, s.Facing), up, s.Facing)
+	return []protocol.Collider{{Kind: protocol.ColliderBox, Center: [3]float32{float32(at[0]), float32(at[1]), float32(at[2])},
+		Half: [3]float32{1, float32(high / 2), 1}, Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])}}}
+}
+
+// A jump at a crate climbs it and the body stands on top; at a kerb or a wall
+// it jumps; over weight it climbs. Pinned, downed, dragging or dragged it does
+// not, and a climb that has begun ends.
+func TestClimb(t *testing.T) {
+	f := flatField(terrain.HavenRadius)
+	for _, c := range []struct {
+		high float64
+		load uint8
+		want bool
+	}{{0.45, LoadFree, false}, {0.55, LoadFree, true}, {1.25, LoadFree, true}, {1.35, LoadFree, false}, {1, LoadOver, true}, {1, LoadPinned, false},
+		{1, LoadDowned, false}, {1, LoadDrag, false}, {1, LoadHeld, false}} {
+		s := SpawnState(f)
+		ground := s.Pos.Len()
+		cs := crateAhead(&s, c.high)
+		runMoves(&s, f, 1, Input{ActionMask: ActionJump, Load: c.load, Colliders: cs})
+		if (s.Move == MoveClimb) != c.want {
+			t.Errorf("%.2f m high, load %d: move %d, want a climb: %v", c.high, c.load, s.Move, c.want)
+			continue
+		}
+		if !c.want {
+			continue
+		}
+		if !s.HandsBusy() || s.HitHeight(1.8) != 1.8 {
+			t.Errorf("climbing: hands busy %v, %.1f m high", s.HandsBusy(), s.HitHeight(1.8))
+		}
+		for _, load := range []uint8{LoadPinned, LoadDowned, LoadDrag, LoadHeld} {
+			b := s
+			runMoves(&b, f, 3, Input{Load: c.load, Colliders: cs})
+			runMoves(&b, f, 1, Input{Load: load, ActionMask: ActionJump, Colliders: cs})
+			if b.Move != MoveNone {
+				t.Errorf("load %d goes on with move %d", load, b.Move)
+			}
+		}
+		runMoves(&s, f, ClimbTicks+20, Input{Load: c.load, Colliders: cs})
+		if d := s.Pos.Len() - ground - c.high; math.Abs(d) > 0.01 || !s.Grounded || s.Move != MoveNone || s.MoveWait != 0 {
+			t.Errorf("%.2f m high: ends %.3f m off its top, grounded %v, move %d, wait %d", c.high, d, s.Grounded, s.Move, s.MoveWait)
 		}
 	}
 }
