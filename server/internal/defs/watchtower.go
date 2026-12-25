@@ -52,6 +52,11 @@ func fitWatchtower(z Zone) Zone {
 			panel("tread", a, (5.71+inner)/2, top-.09, 5.71-inner, .18, 1.13)
 		}
 		panel("tread", 0, 0, top-.08, 2.1, .16, 2.1)
+		// The roof, haven.breakwater.crown. Without it a jump off the stairwell
+		// rail clears the windows.
+		for i := 0; i < 4; i++ {
+			panel("box", float64(i)*math.Pi/4, 0, top+3.5, 11.9, .8, 4.94)
+		}
 	}
 	return z
 }
