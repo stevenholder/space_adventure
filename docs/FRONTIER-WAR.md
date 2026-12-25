@@ -61,7 +61,7 @@ What a member takes from it: a respawn 1 supply, a drawn vehicle 10, a repair 1 
 
 **By players.** At the counter of a place (its `counter` point, within 5 m) cases are bought and
 sold for credits. The price of the next case is `base × (2 − 1.5 × stock ÷ holds)`; `base` is 20 for
-supply, 12 for raw. Buying costs a tenth more. So a load pays by how short the place is, and buying
+supply and 12 for raw, times what the kind of place pays (`pays` in war.json: an outpost 1.6, a crossing 1.8; for raw a camp 0.7, a capital 1.5). Buying costs a tenth more. So a load pays by how short the place is, and buying
 and selling in one place always loses. A place buys only what it can hold, and never sells its last
 quarter of supply. A counter serves its own members and guests; a crossing without an owner, nobody.
 
