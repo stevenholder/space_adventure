@@ -34,6 +34,8 @@ namespace SpaceAdventure.Game
         public byte Activity;
         /// <summary>Of a ship only: its engines do not run.</summary>
         public bool EnginesOff;
+        /// <summary>Its feet are off the ground.</summary>
+        public bool Air;
 
         // Phase 4 occupancy, carried through so the renderer can apply the
         // GDD rule "a seated body is not rendered" without a second lookup.
@@ -107,6 +109,7 @@ namespace SpaceAdventure.Game
                     // A resident's activity, or a ship's cruise drive: the same two bits.
                     Activity = (byte)(e.Flags & EntityFlags.ResidentMask),
                     EnginesOff = (e.Flags & EntityFlags.EnginesOff) != 0,
+                    Air = (e.Flags & EntityFlags.Grounded) == 0,
                     ParentId = e.ParentId,
                     Seat = e.Seat,
                 };

@@ -39,7 +39,7 @@ namespace SpaceAdventure.Game
         /// <summary>Clips that play once and hold: dying, flinching, a creature's attack, and the first-person fire and reload.</summary>
         internal static bool OneShot(string name) =>
             name == "die" || name == "revive" || name.StartsWith("fp_fire") || name.StartsWith("fp_reload") || name.StartsWith("hit")
-            || name.StartsWith("attack") || name.StartsWith("fp_attack");
+            || name.StartsWith("jump") || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack");
 
         /// <summary>
         /// Hold family suffix ("" or "_pistol"): `name + Class` when the body
@@ -228,6 +228,49 @@ namespace SpaceAdventure.Game
         /// <summary>The legs' turn toward the way the body moves; null for a body that is not on the human skeleton.</summary>
         private readonly LegTurn _legs;
 
+        // ---- off the ground -------------------------------------------------
+        /// <summary>
+        /// A step down or a bump leaves the ground for a frame or two: only a
+        /// body that rises like a jump, or has been off it this long, is in
+        /// the air. A landing shows after a real fall, not after a kerb.
+        /// </summary>
+        internal const float JumpRise = 1f, FallAfter = 0.15f, LandAfter = 0.4f;
+
+        private float? _rise;     // m/s up while off the ground, null on it
+        private float _airFor;
+        private bool _inAir;
+        private string _airClip = "jump";
+
+        /// <summary>Every frame before Drive, for a body on foot: how fast it rises (m/s) while its feet are off the ground, null on the ground.</summary>
+        public void Air(float? rise) => _rise = rise;
+
+        /// <summary>What a body off the ground plays, from how long it has been and how fast it rises: `jump`, `fall`, or null for not yet.</summary>
+        internal static string AirStart(float airFor, float rise) => rise > JumpRise ? "jump" : airFor > FallAfter ? "fall" : null;
+
+        /// <summary>The clip for a body in the air or just landed on its feet, or null for `ground`, the gait it would play.</summary>
+        private string AirClip(string ground, float dt)
+        {
+            string hold = Armed ? "_armed" : "";
+            if (_rise is float rise)
+            {
+                _airFor += dt;
+                if (!_inAir)
+                {
+                    if (AirStart(_airFor, rise) is not string start || !_player.HasAnimation(start)) return null;
+                    (_inAir, _airClip) = (true, start);
+                }
+                else if (_airClip == "jump" && _airFor > _player.GetAnimation("jump").Length) _airClip = "fall";
+                return Clip(_player, _airClip + hold, Class);
+            }
+            bool landed = _inAir && _airFor > LandAfter;
+            (_inAir, _airFor) = (false, 0f);
+            if (!landed || !ground.StartsWith("idle")) return null;
+            string land = Clip(_player, "land" + hold, Class);
+            if (!_player.HasAnimation(land)) return null;
+            _flinchUntil = Clock.Now + _player.GetAnimation(land).Length;
+            return land;
+        }
+
         /// <summary>The gait the last Drive chose (0 idle, 1 walk, 2 sprint).</summary>
         public int Gait => _gait;
 
@@ -281,7 +324,7 @@ namespace SpaceAdventure.Game
         public void Drive(float speed, bool dead, bool downed = false, Vector3 move = default)
         {
             float dt = Mathf.Max((float)Clock.Dt, 0f);
-            bool stepping = !dead && !downed && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
+            bool stepping = !dead && !downed && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
             bool back = _legs != null && _legs.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
             {
@@ -331,6 +374,11 @@ namespace SpaceAdventure.Game
                 _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, to, k);
             }
             if (flinching) return;   // let the flinch finish
+            if (!dead && AirClip(want, dt) is string air)
+            {
+                _player.SpeedScale = 1f;
+                want = air;
+            }
             if (want == _current) return;
             if (!_player.HasAnimation(want)) return;
             _player.Play(want, Fade);

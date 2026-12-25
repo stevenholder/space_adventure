@@ -312,7 +312,7 @@ function findByName(root, name) {
 }
 
 // The client's CharacterAnim.OneShot: these play once and hold; every other clip loops.
-const oneShot = (name) => name === "die" || name === "revive" || /^(fp_fire|fp_reload|hit|attack|fp_attack)/.test(name);
+const oneShot = (name) => name === "die" || name === "revive" || /^(fp_fire|fp_reload|hit|jump|land|attack|fp_attack)/.test(name);
 
 function clipMotionProblems(animations) {
   const out = [];

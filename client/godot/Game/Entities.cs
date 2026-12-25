@@ -912,6 +912,7 @@ namespace SpaceAdventure.Game
                 view.LastDrawn = drawn;
                 view.HasLastDrawn = true;
                 bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
+                if (view.Type == EntityType.Player) view.Anim?.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
                     view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
