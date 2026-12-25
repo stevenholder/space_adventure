@@ -1,6 +1,8 @@
 package server
 
 import (
+	"slices"
+
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 )
@@ -23,12 +25,27 @@ type snapshots struct {
 	tick       uint32 // of the packed rows, 0: there are none
 	was, now   map[uint32]protocol.PackedEntity
 	gone, list []byte // scratch
+
+	// On a planet where players are told of what is near (sight.go), each gets
+	// a frame of their own, put together from the same rows.
+	far     []bool // by row: only for those who see it; empty: everybody gets everything
+	fullAt  []span // by row, in full
+	changed []change
+	goneIDs int
+	plainAt []span // by row, in plain
+}
+
+type span struct{ from, to int }
+
+type change struct {
+	row int
+	at  span // in list
 }
 
 // snapshotRows is everything there is this tick: players, the world, and ships
 // across the border. Under s.mu.
 func (s *Server) snapshotRows() []protocol.Entity {
-	rows := s.snaps.rows[:0]
+	rows, far := s.snaps.rows[:0], s.snaps.far[:0]
 	for _, c := range s.list {
 		q := c.entity.State.OrientationQuat()
 		if c.seat != 0 {
@@ -62,6 +79,18 @@ func (s *Server) snapshotRows() []protocol.Entity {
 		})
 	}
 	s.snaps.rows = s.appendGhosts(rows)
+	if s.pack != nil {
+		for range s.list {
+			far = append(far, false)
+		}
+		for _, e := range s.worldEnts {
+			far = append(far, s.far(e))
+		}
+		for len(far) < len(s.snaps.rows) {
+			far = append(far, false)
+		}
+	}
+	s.snaps.far = far
 	return s.snaps.rows
 }
 
@@ -76,8 +105,11 @@ func (n *snapshots) encode(rows []protocol.Entity, tick uint32, list []*client) 
 	}
 	if plain {
 		n.plain = protocol.AppendSnapshotHeader(n.plain[:0], tick, 0, uint16(len(rows)))
+		n.plainAt = n.plainAt[:0]
 		for _, e := range rows {
+			from := len(n.plain)
 			n.plain = protocol.AppendEntity(n.plain, e)
+			n.plainAt = append(n.plainAt, span{from, len(n.plain)})
 		}
 	}
 	if !packed {
@@ -96,18 +128,22 @@ func (n *snapshots) encode(rows []protocol.Entity, tick uint32, list []*client) 
 	n.tick = tick
 	n.full = append(n.full[:0], 0, 0, 0, 0) // none gone, count
 	n.list = n.list[:0]
-	changed := 0
+	n.fullAt, n.changed = n.fullAt[:0], n.changed[:0]
 	for i, e := range rows {
 		if _, twice := n.at[e.ID]; twice {
+			n.fullAt = append(n.fullAt, span{})
 			continue
 		}
 		n.at[e.ID] = i
 		p := protocol.Pack(e)
 		n.now[e.ID] = p
+		from := len(n.full)
 		n.full = protocol.AppendPacked(n.full, e.ID, p, protocol.PackedEntity{})
+		n.fullAt = append(n.fullAt, span{from, len(n.full)})
 		if was, ok := n.was[e.ID]; !ok || was != p {
+			from := len(n.list)
 			n.list = protocol.AppendPacked(n.list, e.ID, p, was)
-			changed++
+			n.changed = append(n.changed, change{i, span{from, len(n.list)}})
 		}
 	}
 	n.full[2], n.full[3] = byte(len(n.at)), byte(len(n.at)>>8)
@@ -121,14 +157,70 @@ func (n *snapshots) encode(rows []protocol.Entity, tick uint32, list []*client) 
 	}
 	n.delta = append(n.delta[:0], byte(gone), byte(gone>>8))
 	n.delta = append(n.delta, n.gone...)
-	n.delta = append(n.delta, byte(changed), byte(changed>>8))
+	n.goneIDs = gone
+	n.delta = append(n.delta, byte(len(n.changed)), byte(len(n.changed)>>8))
 	n.delta = append(n.delta, n.list...)
+}
+
+// own puts the shared part of a frame together for c, who is not told of
+// everything: b with its rows after it. Under s.mu.
+func (n *snapshots) own(b []byte, c *client, full bool) []byte {
+	seen := func(row int) bool { return !n.far[row] || c.sees[n.rows[row].ID] }
+	if full {
+		b = append(b, 0, 0, 0, 0)
+		count, count16 := 0, len(b)-2
+		for i, at := range n.fullAt {
+			if at.to > at.from && seen(i) {
+				b = append(b, n.full[at.from:at.to]...)
+				count++
+			}
+		}
+		b[count16], b[count16+1] = byte(count), byte(count>>8)
+		return b
+	}
+	gone := n.goneIDs + len(c.vanished)
+	b = append(b, byte(gone), byte(gone>>8))
+	b = append(b, n.gone...)
+	for _, id := range c.vanished {
+		b = protocol.AppendID(b, id)
+	}
+	b = append(b, 0, 0)
+	count, count16 := 0, len(b)-2
+	for _, id := range c.appeared {
+		if i, ok := n.at[id]; ok {
+			b = append(b, n.full[n.fullAt[i].from:n.fullAt[i].to]...)
+			count++
+		}
+	}
+	for _, ch := range n.changed {
+		if seen(ch.row) && !slices.Contains(c.appeared, n.rows[ch.row].ID) {
+			b = append(b, n.list[ch.at.from:ch.at.to]...)
+			count++
+		}
+	}
+	b[count16], b[count16+1] = byte(count), byte(count>>8)
+	return b
+}
+
+// ownPlain is the same for one who gets full rows.
+func (n *snapshots) ownPlain(b []byte, c *client) []byte {
+	b = append(b, n.plain[:10]...) // the header
+	count := 0
+	for i, at := range n.plainAt {
+		if !n.far[i] || c.sees[n.rows[i].ID] {
+			b = append(b, n.plain[at.from:at.to]...)
+			count++
+		}
+	}
+	b[8], b[9] = byte(count), byte(count>>8)
+	return b
 }
 
 // sendSnapshot enqueues this tick for one client. A full queue drops it: the
 // next one makes up for it, being full state or, for a client that is told
 // only the changes, a full one again.
 func (c *client) sendSnapshot(n *snapshots, tick uint32) {
+	defer func() { c.appeared, c.vanished = c.appeared[:0], c.vanished[:0] }()
 	l := c.link.Load()
 	if l == nil {
 		return
@@ -148,9 +240,18 @@ func (c *client) sendSnapshot(n *snapshots, tick uint32) {
 		if l.told != tick-1 || l.told == 0 || (tick+c.entity.ID)%fullEvery == 0 {
 			kind, shared = protocol.SnapshotFull, n.full
 		}
-		b = append(protocol.AppendDeltaHeader(b, tick, ack, kind, own[:k]), shared...)
+		b = protocol.AppendDeltaHeader(b, tick, ack, kind, own[:k])
+		if len(n.far) > 0 {
+			b = n.own(b, c, kind == protocol.SnapshotFull)
+		} else {
+			b = append(b, shared...)
+		}
 	} else {
-		b = append(b, n.plain...)
+		if len(n.far) > 0 {
+			b = n.ownPlain(b, c)
+		} else {
+			b = append(b, n.plain...)
+		}
 		b[6], b[7] = byte(ack), byte(ack>>8)
 	}
 	select {
