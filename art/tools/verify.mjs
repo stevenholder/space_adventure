@@ -150,7 +150,8 @@ const FACTION_SHUTTLE = { ...SHUTTLE, nodes: [...SHUTTLE.nodes, "mark.faction"] 
 // docs/SCOUT.md "The model".
 const SCOUT = {
   nodes: ["seat.pilot", "stick", "grip.0", "throttle", "fore.0", "screen.0", "hud.0", "engine.0", "engine.1", "lift.0", "lift.1", "lift.2",
-    "canopy", "ladder", "ladder.low", "gear.n", "gear.l", "gear.r"],
+    "canopy", "ladder", "ladder.low", "gear.n", "gear.l", "gear.r",
+    "door.n.0", "door.n.1", "door.l.0", "door.l.1", "door.r.0", "door.r.1"],
   clips: ["canopy", "gear"],
   // In the GLB's frame: the eye, and where from it each thing is (right, up, back), within a centimetre.
   eye: [0, 2.15, -0.85],
