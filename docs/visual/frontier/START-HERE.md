@@ -21,6 +21,8 @@ Use the existing faction IDs and authoritative hostility rules. Keep generated s
 
 ## Shape of the campaign
 
+[All eighteen supply depots, camps and outposts](posts/README.md) · [Offline gallery](posts/index.html)
+
 The three capitals lie on the equator at 0°, +120° and −120°. Each pair is 120° apart along the shortest surface arc. At the chosen 5 km radius that gives 10.472 km between cities and a 31.416 km equatorial circuit. A smaller radius shortens every surface trip proportionally. Preserve angles during scale tests.
 
 Three separate borders keep the fighting distributed. Each has a main highway, a northern upland truck route and a southern lowland truck route. The central white area on the polar map is frozen sea. The south ocean continues around the map edge to the opposite pole. Neither pole houses a mandatory victory point. Aircraft can still cross them. Test direct air insertions separately before allowing supply delivery by air.

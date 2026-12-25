@@ -1,4 +1,6 @@
-const w=require('../world.json'), sites=process.argv.includes('--towns')?require('../towns/layouts.json'):require('./layouts.json')
+const w=require('../world.json')
+const folder=process.argv.includes('--posts')?'../posts':process.argv.includes('--towns')?'../towns':'.'
+const sites=require(folder+'/layouts.json')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const records=[...w.nodes,...w.sites]
 const find=id=>records.find(n=>n.id===id)
@@ -56,4 +58,4 @@ function check(){
   console.log('Verified '+Object.keys(sites).length+' layouts against the atlas and local footprints')
 }
 if(require.main===module)check()
-module.exports={check,find,sites,dist,routes}
+module.exports={check,find,sites,dist,routes,folder}

@@ -1,6 +1,6 @@
 // Run from this folder with Sharp on the Node module path.
 const sharp=require('sharp')
-const {check,sites,find,routes,dist}=require('./check.cjs')
+const {check,sites,find,routes,dist,folder}=require('./check.cjs')
 const {floor,sin,cos,abs,min,max,round,hypot}=Math
 const ink='#0b212b',paper='#fff6df',gold='#ffce73',cyan='#81e7f4'
 const palettes={ice:[189,211,220],meadow:[178,150,89],lake:[164,137,82],forest:[100,128,77],quarry:[162,120,85],rust:[174,97,60],scree:[150,131,108]}
@@ -20,6 +20,10 @@ async function draw(id,site){
  const raw=Buffer.alloc(W*H*3),prev=new Float64Array(W)
  const cold=site.terrain==='ice',red=['rust','quarry','scree'].includes(site.terrain)
  function water(x,y){
+   if(id==='C7')return y< -21+1.5*sin(x*.18)
+   if(id==='C9')return y< -52+4*cos(x*.09)
+   if(id==='A10')return x> -33&&y< -41+2*cos(x*.15)
+   if(id==='A7')return y< -18+2*sin(x*.31)
    if(id==='C10')return x>67+6*sin(y*.11)&&abs(y-(7+(x-72)*.18))>10
    if(['C3','A3','C4'].includes(id))return y< -69+3*sin(x*.06)
    if(id==='A2')return y>60+max(0,abs(x)-100)*1.2
@@ -105,6 +109,18 @@ async function draw(id,site){
    line([[72,61],[72,29],[109,29],[160,12]],59,'#509cb5')
    line([[72,61],[72,29],[109,29],[160,12]],32,'#ace4ea','8 9')
  }
+ if(folder==='../posts'){
+   if(id==='C7'||id==='A10')for(let i=0;i<460;i++){
+     const x=rand()*site.span-site.span/2,y=-(id==='C7'?20:41)+3*rand()
+     if(!water(x,y))continue
+     line([[x,y],[x+.4,y+1.3]],4,'#b8b17a')
+   }
+   if(id==='L8'||id==='C8'||id==='A8')for(let i=0;i<3;i++){
+     const path=[[-45,35+i*2],[-15,32+i*2],[11,32+i*2],[44,35+i*2]]
+     line(path,32,red?'#683c2a':'#50616d')
+     line(path,16,red?'#b68b66':'#bbc8c5')
+   }
+ }
  for(let r of roads.filter(r=>r.width>3)){
    line(r.points,k*r.width+9,'#534736')
    line(r.points,k*r.width+4,'#ded0ad')
@@ -117,6 +133,7 @@ async function draw(id,site){
  for(const [kind,...pts] of site.details||[]){
    if(kind==='row')continue
    const [width,color]={
+     lift:[2,'#f0b754'],gate:[3,'#ffcf64'],wall:[2,'#dbd2bd'],
      belt:[5,'#e2944d'],ditch:[4,'#87c5b8'],trench:[4,'#80adc4'],steps:[4,'#d8e8ea'],
      slip:[7,'#dbb27e'],walk:[4,'#9be6da'],pit:[4,'#ec997b'],berm:[8,'#b07651'],
      ramp:[9,'#d9c190'],fence:[1,'#fae88b']
@@ -190,6 +207,24 @@ async function draw(id,site){
      rect(x-u/2,y-v/2,u,v,'#e3bd8b')
      for(let j=0;j<3;j++)rect(x-u/2+7+j*u/3,y-v/2+8,u/3-14,v-16,j===1?'#489695':'#a65837')
    }
+   if(folder==='../posts'){
+     if(/tent|Bunks|Canopy|canopy|Shelter/.test(label)){
+       rect(x-u/2,y-v/2,u,v,ink,6)
+       rect(x-u/2+5,y-v/2+5,u-10,v-10,tint,5)
+       for(let dx of [-1,1])for(let dy of [-1,1])
+         line([[a+dx*w*.49,b+dy*h*.49],[a+dx*w*.29,b]],4,paper)
+       line([[a-w*.29,b],[a+w*.29,b]],5,paper)
+     }
+     if(/tower|Relay|mast|aerial|dish|vault|lab|Periscope|Lookout/.test(label)){
+       const radius=min(u,v)*.46
+       circle(x,y,radius,ink);circle(x,y,radius-4,paper);circle(x,y,radius*.74,tint)
+       for(let j=0;j<8;j++)circle(x+cos(j*Math.PI/4)*radius*.81,y+sin(j*Math.PI/4)*radius*.81,4,gold)
+     }
+     if(/racks|slabs|Filter bank|Drums/.test(label)){
+       rect(x-u/2,y-v/2,u,v,ink)
+       for(let j=0;j<6;j++)rect(x-u/2+u*j/6+3,y-v/2+4,u/6-6,v-8,j%2?tint:paper)
+     }
+   }
    if(id==='L3'&&label.endsWith('bay')){
      line([[a,0],[a,62]],k*9,ink)
      line([[a,0],[a,62]],k*7,'#676861')
@@ -224,6 +259,7 @@ async function draw(id,site){
    circle(1870,y-9,21,paper);text(1870,y,String(i+1),25,ink,'middle')
    text(1910,y,label,28);text(2331,y,w+' × '+h,26,cyan,'end')
  })
+ if(folder==='../posts')side(810,n.type.toUpperCase()+'   /   '+roads.filter(r=>!r.key.startsWith('lane')).length+' ROUTES',cyan,24)
  side(854,'MOVEMENT',gold)
  ;[['Highway',12,'#73736c'],['Track / local',7,'#bb9c7c'],['Footpath',2.5,'#ffdc98']].forEach(([t,w,c],i)=>{
    const y=922+59*i
@@ -236,7 +272,7 @@ async function draw(id,site){
  side(1302,'0',cyan,24);text(1853+grid*k,1302,grid+' m',24,cyan,'middle')
  side(1390,'PROPOSED    /    LOCAL PLAN',gold,24)
  text(35,1461,'Ground texture is illustrative.   •   Dimensions and centerlines in layouts.json   •   Signs indicate routes continuing beyond this sheet.',23)
- const out=require('node:path').join(__dirname,site.details?'../towns':'.',id+'-plan.webp')
+ const out=require('node:path').join(__dirname,folder,id+'-plan.webp')
  await sharp({create:{width:2380,height:1480,channels:3,background:ink}}).composite([{input:raw,raw:{width:W,height:H,channels:3},top:160,left:0},{input:Buffer.from(s+'</svg>')}]).webp({quality:91}).toFile(out)
 }
 async function main(){
