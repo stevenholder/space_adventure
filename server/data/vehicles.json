@@ -97,17 +97,17 @@
       "id": "vehicle.buggy.neutral",
       "name": "Buggy",
       "desc": "One seat and a small hold. It stands where it was left, with what is in it.",
-      "asset": "vehicle.buggy.neutral.v1",
+      "asset": "vehicle.buggy.neutral.v2",
       "moves": "ground",
       "seats": [
-        { "pos": [0.00, 0.80, -0.38], "eye": [0.00, 1.40, -0.38] }
+        { "pos": [0.035, 0.78, -0.26], "eye": [0.035, 1.38, -0.26] }
       ],
       "exit": [2.2, 0.0, 0.0],
       "hull": {
-        "box": { "center": [0.000, 0.875, 0.000], "half": [1.365, 0.775, 1.520] },
+        "box": { "center": [0.000, 0.875, 0.000], "half": [1.365, 0.775, 1.660] },
         "spheres": [
-          { "at": [0.00, 0.95, 0.45], "r": 1.00 },
-          { "at": [0.00, 0.95, -0.45], "r": 1.00 }
+          { "at": [0.00, 0.95, 0.60], "r": 1.00 },
+          { "at": [0.00, 0.95, -0.60], "r": 1.00 }
         ]
       },
       "hitbox": { "radius": 1.4, "height": 1.75 },
