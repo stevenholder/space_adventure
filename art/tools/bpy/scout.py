@@ -2219,7 +2219,7 @@ def deliver(objects):
                    description=who + ' docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot '
                                'at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 '
                                'at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, '
-                               'to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.',
+                               'to open with it on the ground), gear (down to up, and the doors of its bays shut); they move different nodes. Paint and wear are baked.',
                    author='Space Adventure', pbr=True))
     print('SCOUT', MAKER, tris, 'triangles', path.stat().st_size // 1024, 'KB')
 

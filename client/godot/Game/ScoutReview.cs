@@ -34,10 +34,10 @@ internal partial class ScoutReview : Node3D
         ("12-climb", new(10,-1.5f,11), new(0,1.3f,0), 40, Does.Climb),
         ("13-fly", new(9,3.6f,-12), new(0,1.5f,0), 42, Does.Fly),
         ("14-below", new(5,-6,6), new(0,1,0), 60, Does.Land),
-        ("15-belly-down", new(4.6f,-2.4f,6.2f), new(0,.9f,.5f), 58, Does.Climb),
-        ("16-belly-half", new(4.6f,-2.4f,6.2f), new(0,.9f,.5f), 58, Does.Fold),
-        ("17-belly-up", new(4.6f,-2.4f,6.2f), new(0,.9f,.5f), 58, Does.Fly),
-        ("18-seated-side", new(.27f,1.62f,1.42f), new(-.02f,1.3f,.9f), 75, Does.Sit),
+        ("15-belly-down", new(4.6f,-2.4f,6.2f), new(.2f,.75f,.6f), 41, Does.Climb),
+        ("16-belly-half", new(4.6f,-2.4f,6.2f), new(.2f,.75f,.6f), 41, Does.Fold),
+        ("17-belly-up", new(4.6f,-2.4f,6.2f), new(.2f,.75f,.6f), 41, Does.Fly),
+        ("18-seated-side", new(3.2f,1.65f,1), new(0,1.5f,1), 24, Does.Sit),
         ("19-far", new(42,3,34), new(0,1.5f,0), 14, Does.Stand),
     };
 
@@ -85,6 +85,7 @@ internal partial class ScoutReview : Node3D
         });
         Transform3D at = craft.Root.GlobalTransform;
         eye.Fov = view.Fov;
+        eye.Near = view.Name == "18-seated-side" ? 2.95f : .05f; // cut open at the edge of the seat
         eye.LookAtFromPosition(at * view.Eye, at * view.Target, view.Name.Contains("pilot-") ? at.Basis.Y : Vector3.Up);
         if (++frame % Settle != 0) return;
         using var image = GetViewport().GetTexture().GetImage();
