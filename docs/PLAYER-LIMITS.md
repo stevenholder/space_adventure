@@ -1,8 +1,8 @@
 # Player limits and queues
 
 Contract for [#483](https://github.com/stevenholder/space_adventure/issues/483).
-Built so far: slice 2 (a login counts against its place, the settings, the first
-metrics); "Slices" says what comes when. It builds on
+Built so far: slices 2 and 3, so everything but the queue for ships ("Arriving at a
+full place") and the separate account site; "Slices" says what comes when. It builds on
 [SERVER-MESH](SERVER-MESH.md) and exists only there: a single host has no limits
 and no queues.
 
@@ -112,7 +112,7 @@ New message, server to client:
 |---|---|
 | `for` | `game`: the game is full. `place`: `place` is full, at login. `arrival`: `place` is full, for the ship we are in |
 | `place` | ID of the place; absent for `game` |
-| `position` | 1 is next. Counted among those who wait for the same thing. `0`: the waiting is over; for a ship this also means it left the line |
+| `position` | 1 is next. Counted among those who wait for the same thing. `0`, for a ship only: the waiting is over, or it left the line. At login `hello_ack` says so |
 | `of` | how many wait for the same thing |
 | `seconds` | expected wait, from how fast the line moved in the last 10 minutes. Absent when nothing can be said yet |
 
@@ -151,7 +151,7 @@ says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
 10 s, so a limit changes without a restart. In production it is a ConfigMap.
 
 ```json
-{"players": 150, "line": 1000, "places": {"haven": {"cap": 64, "reserve": 8}, "space": {"cap": 128, "reserve": 32}}}
+{"players": 150, "line": 1000, "idle_minutes": 15, "places": {"haven": {"cap": 64, "reserve": 8}, "space": {"cap": 128, "reserve": 32}}}
 ```
 
 - What the file does not name has its default from above. A place without an entry has
@@ -160,6 +160,7 @@ says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
 - A file that cannot be read or makes no sense (a reserve not below its cap, a cap or
   a line below 1, a name it does not know) changes nothing: the last good values stay, and it is logged and counted.
 - `SA_ALWAYS_ADMIT`: account IDs with commas between them, for the gateway, from a secret.
+- `"idle_minutes": 0` sends nobody away for being idle.
 - `"players": 0` lets nobody new in: to empty the game before maintenance. A reserve
   may be 0 as well.
 
@@ -169,9 +170,9 @@ says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
 |---|---|---|
 | `space_adventure_players` | gateway | players in the game, by place |
 | `space_adventure_limit` | gateway, host | the limit in force, by place |
-| `space_adventure_line` | gateway, host | how many wait, by what for |
+| `space_adventure_line{for}` | gateway, host | how many wait, by what for: `game`, or a place |
 | `space_adventure_line_wait_seconds` | gateway, host | how long those let in had waited |
-| `space_adventure_line_ends_total` | gateway, host | let in, gave up, lost, turned away |
+| `space_adventure_line_ends_total` | gateway, host | by `how`: `in`, `gave_up`, `lost`, `turned_away`, `error`. Who got in without waiting is not counted |
 | `space_adventure_idle_kicks_total` | gateway | sent away for being idle |
 | `space_adventure_sent_bytes_total` | gateway | bytes to clients |
 | `space_adventure_limits_file_errors_total` | gateway, host | the file was not usable |

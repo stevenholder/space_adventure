@@ -131,6 +131,11 @@ type client struct {
 	seatVehicle uint32
 	seat        uint16
 
+	// Who does nothing for long makes room for who waits (idle.go).
+	active         atomic.Int64   // Unix ms of the last thing it did
+	lastInput      protocol.Input // reader only
+	warned, picked time.Time      // under srv.mu
+
 	// coming: let into the world, not in it yet (admit). Guarded by srv.mu.
 	coming bool
 
@@ -600,6 +605,7 @@ func (c *client) reader(l *link) {
 		}
 		switch typ {
 		case protocol.MsgFire, protocol.MsgCmd, protocol.MsgBoard, protocol.MsgDisembark:
+			c.stir()
 			acting = c
 			c.act.Lock()
 			if c.frozen.Load() {
@@ -646,6 +652,7 @@ func (c *client) reader(l *link) {
 				c.closeCode(websocket.CloseProtocolError)
 				return
 			}
+			c.noteInput(in)
 			c.pushInput(in)
 		case protocol.MsgFire:
 			if c.entity == nil {

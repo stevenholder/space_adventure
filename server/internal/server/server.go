@@ -186,6 +186,7 @@ type Server struct {
 	// Owned character seats include pending, public and private connections.
 	seats          map[string]*client
 	stationTimeout time.Duration // test override, zero uses trainingIdle
+	idleWarning    time.Duration // test override, zero uses idleWarning
 	stationSkip    atomic.Int64  // tests only: ns the station clock runs ahead
 	streamStay     time.Duration // test override, zero uses the constant
 	closing        bool

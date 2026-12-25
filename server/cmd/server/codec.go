@@ -85,6 +85,8 @@ func codecEmit(path string) error {
 	// with few, and a whole frame inside place_data.
 	put("transfer_arrive", protocol.EncodeTransfer(protocol.Transfer{ID: "t-1", Phase: protocol.PhaseArrive, Place: "space",
 		Offset: &[3]float64{-1500.5, 0, 2.25}, IDs: map[uint32]uint32{7: 9, 1048580: 1048577}}))
+	put("queue", protocol.EncodeQueue(protocol.Queue{For: protocol.QueuePlace, Place: "haven", Position: 3, Of: 12, Seconds: 260}))
+	put("queue_game", protocol.EncodeQueue(protocol.Queue{For: protocol.QueueGame, Position: 1, Of: 2}))
 	put("transfer_refused", protocol.EncodeTransfer(protocol.Transfer{ID: "t-2", Phase: protocol.PhaseRefused, Place: "space", Reason: "full"}))
 	put("place_data", protocol.EncodePlaceData(protocol.EncodeProps(protocol.Props{List: []protocol.Prop{
 		{Asset: "prop.dish", Pos: [3]float32{-8, 0.5, 4}, Quat: [4]float32{0.5, -0.5, 0.5, 0.5}, Scale: 1.5},

@@ -6,14 +6,17 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -45,9 +48,10 @@ const (
 var (
 	online = promauto.NewGauge(prometheus.GaugeOpts{Name: "space_adventure_gateway_streams", Help: "Players relayed to a host now."})
 	ends   = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_gateway_ends_total",
-		Help: "Connections ended, by reason: quit, lost, host (it closed), host_lost, no_host, refused."}, []string{"reason"})
-	players = promauto.NewGaugeVec(prometheus.GaugeOpts{Name: "space_adventure_players", Help: "Characters in the world, by place."}, []string{"place"})
-	sent    = promauto.NewCounter(prometheus.CounterOpts{Name: "space_adventure_sent_bytes_total", Help: "Bytes sent to players."})
+		Help: "Connections ended, by reason: quit, lost, host (it closed), host_lost, no_host, no_room, refused, again (another connection)."}, []string{"reason"})
+	players   = promauto.NewGaugeVec(prometheus.GaugeOpts{Name: "space_adventure_players", Help: "Characters in the world, by place."}, []string{"place"})
+	idleKicks = promauto.NewCounter(prometheus.CounterOpts{Name: "space_adventure_idle_kicks_total", Help: "Players sent away for being idle while others waited."})
+	sent      = promauto.NewCounter(prometheus.CounterOpts{Name: "space_adventure_sent_bytes_total", Help: "Bytes sent to players."})
 
 	loginSeconds = promauto.NewHistogram(prometheus.HistogramOpts{Name: "space_adventure_gateway_login_seconds",
 		Help:    "From a player's hello to the world: finding the character's host and what it takes to join there.",
@@ -60,11 +64,15 @@ var (
 
 // Gateway relays players to the hosts of one mesh.
 type Gateway struct {
+	// IdleEvery is how often idle players are asked to make room for who waits.
+	// Set before Run.
+	IdleEvery time.Duration
+
 	db     *mesh.DB
 	secret []byte
 	home   mesh.Place // where guests start, and whose host serves the site
 	gate   *gate.Gate
-	limits *limits.File
+	line   *line
 	always map[string]bool // accounts that no limit keeps out
 	up     websocket.Upgrader
 	dialer websocket.Dialer
@@ -80,14 +88,14 @@ func New(db *mesh.DB, secret []byte, home string) (*Gateway, error) {
 	if len(secret) < mesh.MinSecret {
 		return nil, fmt.Errorf("SA_MESH_SECRET needs at least %d characters", mesh.MinSecret)
 	}
-	return &Gateway{db: db, secret: secret, home: mesh.Place{ID: home}, gate: gate.New(), streams: map[*stream]struct{}{},
+	return &Gateway{IdleEvery: 10 * time.Second, db: db, secret: secret, home: mesh.Place{ID: home}, gate: gate.New(), streams: map[*stream]struct{}{}, line: newLine(),
 		up: websocket.Upgrader{CheckOrigin: gate.CheckOrigin}, dialer: websocket.Dialer{HandshakeTimeout: 3 * time.Second}}, nil
 }
 
 // Limit makes g keep to f, except for the accounts named (docs/PLAYER-LIMITS.md).
 // Before Handler serves.
 func (g *Gateway) Limit(f *limits.File, always []string) {
-	g.limits, g.always = f, map[string]bool{}
+	g.line.limits, g.always = f, map[string]bool{}
 	for _, id := range always {
 		if id = strings.TrimSpace(id); id != "" {
 			g.always[id] = true
@@ -97,32 +105,123 @@ func (g *Gateway) Limit(f *limits.File, always []string) {
 
 // Run looks after the limits and what is said about them, until ctx ends.
 func (g *Gateway) Run(ctx context.Context) {
-	go g.limits.Watch(ctx, "game")
+	go g.line.limits.Watch(ctx, "game")
+	go func() {
+		for every(ctx, g.IdleEvery) {
+			if err := g.makeRoom(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("gateway: idle players: %v", err)
+			}
+		}
+	}()
 	seen := map[string]int{} // places somebody was in, so that an empty one says 0
-	for t := time.NewTicker(countEvery); ; {
-		one, cancel := context.WithTimeout(ctx, dbTimeout)
-		in, err := g.db.Players(one)
-		cancel()
-		if err == nil {
+	for last := (time.Time{}); ; {
+		if g.line.size() != 0 || time.Since(last) >= countEvery {
+			last = time.Now()
 			for place := range seen {
 				seen[place] = 0
 			}
+			in := g.look(ctx)
 			for _, place := range in {
 				seen[place]++
 			}
 			for place, n := range seen {
-				players.WithLabelValues(place).Set(float64(n))
+				if in != nil {
+					players.WithLabelValues(place).Set(float64(n))
+				}
 			}
-		} else if ctx.Err() == nil {
-			log.Printf("gateway: %v", err)
 		}
-		select {
-		case <-ctx.Done():
-			t.Stop()
+		if !every(ctx, time.Second) {
 			return
-		case <-t.C:
 		}
 	}
+}
+
+// every waits for d. False: ctx is over.
+func every(ctx context.Context, d time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(d):
+		return true
+	}
+}
+
+// look counts who is in the world, and moves the line on. Nil: nobody knows.
+func (g *Gateway) look(ctx context.Context) map[string]string {
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	in, err := g.db.Players(ctx)
+	if err != nil && ctx.Err() != context.Canceled {
+		log.Printf("gateway: %v", err)
+	}
+	g.line.look(in)
+	return in
+}
+
+// makeRoom picks the players who have been idle longest, one for each who waits
+// for the same as the first in the line, and only where that helps it. The hosts
+// warn them, and send them away when they are picked again later.
+func (g *Gateway) makeRoom(ctx context.Context) error {
+	place, n := g.line.first()
+	if n == 0 || g.line.limits.Now().Idle == 0 {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*dbTimeout)
+	defer cancel()
+	hosts, err := g.db.Hosts(ctx)
+	if err != nil {
+		return err
+	}
+	type idler struct {
+		mesh.Idler
+		at string
+	}
+	var idle []idler
+	for at := range hosts {
+		if place != "" && at != place {
+			continue
+		}
+		there, err := g.idlers(ctx, hosts[at], nil)
+		if err != nil {
+			log.Printf("gateway: idle players of %s: %v", at, err)
+			continue
+		}
+		for _, i := range there {
+			idle = append(idle, idler{i, at})
+		}
+	}
+	slices.SortFunc(idle, func(a, b idler) int { return cmp.Compare(b.Seconds, a.Seconds) })
+	pick := map[string][]string{}
+	for _, i := range idle[:min(n, len(idle))] {
+		pick[i.at] = append(pick[i.at], i.ID)
+	}
+	for at, ids := range pick {
+		if _, err = g.idlers(ctx, hosts[at], ids); err != nil {
+			log.Printf("gateway: idle players of %s: %v", at, err)
+		}
+	}
+	return nil
+}
+
+func (g *Gateway) idlers(ctx context.Context, to mesh.Route, pick []string) (idle []mesh.Idler, err error) {
+	res, err := g.post(ctx, to, mesh.IdlePath, mesh.NewIdle(to.HostUID, pick))
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, errors.New(res.Status)
+	}
+	return idle, json.NewDecoder(res.Body).Decode(&idle)
+}
+
+// post sends a host something signed.
+func (g *Gateway) post(ctx context.Context, to mesh.Route, path string, what any) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+to.Addr+path, strings.NewReader(mesh.Sign(g.secret, what)))
+	if err != nil {
+		return nil, err
+	}
+	return http.DefaultClient.Do(req)
 }
 
 // Handler is the public side: /ws, and everything else to the account site on
@@ -213,24 +312,12 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p := &stream{g: g, client: c, hello: hello, ip: ip, query: r.URL.RawQuery, travel: r.URL.Query().Get("mesh") == "1"}
+	q := r.URL.Query()
+	p := &stream{g: g, client: c, hello: hello, ip: ip, query: r.URL.RawQuery, travel: q.Get("mesh") == "1", queue: q.Get("queue") == "1", replay: q.Get("replay") == "1"}
 	if hello.Token == "" {
 		p.hello.Token = "anon-" + rand.Text() // only a guest server lets it in
 	}
-	began := time.Now()
-	h, first, code := g.attach(r.Context(), p.hello, ip, p.query)
-	if h == nil {
-		reason := "refused"
-		if code == websocket.CloseTryAgainLater {
-			reason = "no_host"
-		}
-		ends.WithLabelValues(reason).Inc()
-		sayClose(c, code, "")
-		return
-	}
-	loginSeconds.Observe(time.Since(began).Seconds())
-	p.host = &side{conn: h}
-	defer p.drop()
+	p.ctx, p.cancel = context.WithCancel(context.Background())
 	g.mu.Lock()
 	if g.closing {
 		g.mu.Unlock()
@@ -240,44 +327,187 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 	g.streams[p] = struct{}{}
 	g.wg.Add(1)
 	g.mu.Unlock()
-	online.Inc()
 	defer func() {
-		online.Dec()
+		p.drop()
+		p.uncount()
 		g.mu.Lock()
 		delete(g.streams, p)
 		g.mu.Unlock()
 		g.wg.Done()
 	}()
-	ends.WithLabelValues(p.relay(first)).Inc()
+
+	began := time.Now()
+	h, first, s, code := p.login()
+	switch {
+	case code == mesh.CloseNoRoom && s != nil && p.queue:
+		ends.WithLabelValues(p.relay(nil, s)).Inc()
+	case code != 0:
+		if s != nil {
+			g.line.leave(s, "turned_away")
+		}
+		p.refuse(code)
+	default:
+		loginSeconds.Observe(time.Since(began).Seconds())
+		p.host = &side{conn: h}
+		ends.WithLabelValues(p.relay(first, nil)).Inc()
+	}
+}
+
+// refuse ends a login with code.
+func (p *stream) refuse(code int) {
+	reason := "refused"
+	switch code {
+	case mesh.CloseNoRoom:
+		reason, code = "no_room", websocket.CloseTryAgainLater
+	case websocket.CloseTryAgainLater:
+		reason = "no_host"
+	}
+	p.end(reason)
+	ends.WithLabelValues(reason).Inc()
+	sayClose(p.client, code, "")
+}
+
+// login lets the player in if that is possible without waiting. If not, the code
+// is mesh.CloseNoRoom, with its spot in the line if there was one left.
+func (p *stream) login() (h *websocket.Conn, first []byte, s *spot, code int) {
+	g := p.g
+	r, code := g.route(p.ctx, p.hello)
+	if code != 0 {
+		return nil, nil, nil, code
+	}
+	p.char, p.place = r.CharacterID, r.Place
+	if r.Playing || g.always[r.AccountID] {
+		p.count()
+		if h, first, code = g.attach(p.ctx, p.hello, p.ip, p.query); code != mesh.CloseNoRoom {
+			return h, first, nil, code
+		}
+		p.uncount() // it left just now
+	}
+	if g.line.size() < 0 {
+		g.look(p.ctx) // the first login of all
+	}
+	r.Training = r.Training || p.replay
+	s, old := g.line.join(p, r)
+	if old != nil {
+		old.end("again")
+		sayClose(old.client, protocol.CloseAlreadyPlaying, "already playing")
+		old.drop()
+	}
+	if s == nil {
+		return nil, nil, nil, mesh.CloseNoRoom
+	}
+	select {
+	case <-s.turn:
+		h, first, code = p.ask(s)
+		if code != mesh.CloseNoRoom {
+			return h, first, nil, code
+		}
+	default:
+	}
+	return nil, nil, s, mesh.CloseNoRoom
+}
+
+// ask is what a turn in the line is for.
+func (p *stream) ask(s *spot) (h *websocket.Conn, first []byte, code int) {
+	h, first, code = p.g.attach(p.ctx, p.hello, p.ip, p.query)
+	if code == 0 {
+		p.counted.Store(true) // by the turn
+	}
+	p.g.line.answer(s, code)
+	return h, first, code
+}
+
+// wait stands in the line until the player is in or it is over.
+func (p *stream) wait(s *spot) (h *websocket.Conn, first []byte, code int) {
+	var told protocol.Queue
+	var at time.Time
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		q := p.g.line.tell(s)
+		now := q
+		now.Seconds = 0 // a guess alone is no news
+		if now != told || time.Since(at) >= tellEvery {
+			told, at = now, time.Now()
+			p.tell(nil, protocol.EncodeQueue(q))
+		}
+		select {
+		case <-p.ctx.Done():
+			how := "gave_up"
+			if p.why() == "lost" {
+				how = "lost"
+			}
+			p.g.line.leave(s, how)
+			return nil, nil, websocket.CloseGoingAway
+		case <-s.turn:
+			if h, first, code = p.ask(s); code != mesh.CloseNoRoom {
+				return h, first, code
+			}
+		case <-t.C:
+		}
+	}
+}
+
+// count and uncount say that the player is in, or may be.
+func (p *stream) count() {
+	if !p.counted.Swap(true) {
+		p.g.line.in(p.char)
+	}
+}
+
+func (p *stream) uncount() {
+	if p.counted.Swap(false) {
+		p.g.line.out(p.char, p.place)
+	}
+}
+
+// locate finds the character's host. A guest's row is made if there is none.
+func (g *Gateway) locate(ctx context.Context, hello protocol.Hello) (to mesh.Route, code int, err error) {
+	ctx, cancel := context.WithTimeout(ctx, dbTimeout)
+	defer cancel()
+	to, err = g.db.Locate(ctx, hello.Token)
+	if errors.Is(err, mesh.ErrNoCharacter) {
+		var known bool
+		if known, err = g.guest(ctx, hello.Token, hello.Name); err == nil && !known {
+			return to, websocket.ClosePolicyViolation, nil
+		}
+		if err == nil {
+			to, err = g.db.Locate(ctx, hello.Token)
+		}
+	}
+	return to, 0, err
+}
+
+// route is locate, tried a few times.
+func (g *Gateway) route(ctx context.Context, hello protocol.Hello) (mesh.Route, int) {
+	for try := range tries {
+		if try > 0 && !every(ctx, between) {
+			return mesh.Route{}, websocket.CloseGoingAway
+		}
+		to, code, err := g.locate(ctx, hello)
+		if err == nil {
+			return to, code
+		}
+		log.Printf("gateway: %v", err)
+	}
+	return mesh.Route{}, websocket.CloseTryAgainLater
 }
 
 // attach finds the character's host and opens its stream there. It returns the
-// host's first frame, or the code to close the client with.
+// host's first frame, or the code to close the client with; mesh.CloseNoRoom if
+// the place is full.
 func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query string) (*websocket.Conn, []byte, int) {
-	token := hello.Token
-	hello.Token = ""
-	first := protocol.EncodeHello(hello) // no host is told the token
+	quiet := hello
+	quiet.Token = ""
+	first := protocol.EncodeHello(quiet) // no host is told the token
 	for try := range tries {
-		if try > 0 {
-			select {
-			case <-ctx.Done():
-				return nil, nil, websocket.CloseGoingAway
-			case <-time.After(between):
-			}
+		if try > 0 && !every(ctx, between) {
+			return nil, nil, websocket.CloseGoingAway
 		}
-		one, cancel := context.WithTimeout(ctx, dbTimeout)
-		to, err := g.db.Locate(one, token)
-		if errors.Is(err, mesh.ErrNoCharacter) {
-			var known bool
-			if known, err = g.guest(one, token, hello.Name); err == nil && !known {
-				cancel()
-				return nil, nil, websocket.ClosePolicyViolation
-			}
-			if err == nil {
-				to, err = g.db.Locate(one, token)
-			}
+		to, code, err := g.locate(ctx, hello)
+		if code != 0 {
+			return nil, nil, code
 		}
-		cancel()
 		if err != nil {
 			log.Printf("gateway: %v", err)
 			continue
@@ -286,6 +516,9 @@ func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query st
 			continue // its host is gone and no other has the place yet
 		}
 		as := mesh.NewStream(to, ip)
+		if to.Recent {
+			as.Room = mesh.RoomRecent
+		}
 		if g.always[to.AccountID] {
 			as.Room = mesh.RoomAlways
 		}
@@ -303,12 +536,8 @@ func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query st
 			}
 		}
 		h.Close()
-		code, _ := closeOf(err)
-		if code == mesh.CloseNoRoom {
-			return nil, nil, websocket.CloseTryAgainLater
-		}
-		if code != 0 && code != mesh.CloseNotOwner {
-			return nil, nil, code // 1008, 4001: the host's word is final
+		if code, _ = closeOf(err); code != 0 && code != mesh.CloseNotOwner {
+			return nil, nil, code // 4412, 1008, 4001: the host's word is final
 		}
 	}
 	return nil, nil, websocket.CloseTryAgainLater
@@ -331,12 +560,7 @@ func (g *Gateway) guest(ctx context.Context, token, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	body := mesh.Sign(g.secret, mesh.NewGuest(token, name, to.HostUID))
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+to.Addr+mesh.GuestPath, strings.NewReader(body))
-	if err != nil {
-		return false, err
-	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := g.post(ctx, to, mesh.GuestPath, mesh.NewGuest(token, name, to.HostUID))
 	if err != nil {
 		return false, err
 	}

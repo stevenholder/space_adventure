@@ -1890,6 +1890,13 @@ internal static partial class Program
             Console.WriteLine($"{name} id={t.Id} phase={t.Phase} place={t.Place} offset={offset} ids={ids} reason={t.Reason ?? "-"}");
         }
 
+        foreach (string name in new[] { "queue", "queue_game" })
+        {
+            Expect(name, Msg.Queue, out var rq);
+            var q = Decode.Queue(rq);
+            Console.WriteLine($"{name} for={q.For} place={q.Place ?? "-"} position={q.Position} of={q.Of} seconds={q.Seconds}");
+        }
+
         Expect("place_data", Msg.PlaceData, out var rp);
         ushort inner = Decode.PlaceData(rp, out var ri);
         Console.WriteLine($"place_data type={inner} asset={Decode.Props(ri)[0].Asset}");

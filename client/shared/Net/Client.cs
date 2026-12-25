@@ -61,6 +61,9 @@ namespace SpaceAdventure.Net
         /// </summary>
         private const int PingIntervalMs = 1_000;
 
+        /// <summary>How long a server that has no room (1013) is left alone.</summary>
+        private const int TryLaterMs = 10_000;
+
         private readonly ConcurrentQueue<Frame> _inbound = new ConcurrentQueue<Frame>();
         private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
 
@@ -85,6 +88,9 @@ namespace SpaceAdventure.Net
         /// stop (Boot.CharacterRefused).
         /// </summary>
         public int LastCloseCode { get; private set; }
+
+        /// <summary>The connection there is now got its hello_ack: we are in, not waiting.</summary>
+        public volatile bool Admitted;
 
         /// <summary>Our own entity id, from hello_ack. Zero until joined.</summary>
         public uint EntityId { get; private set; }
@@ -197,6 +203,12 @@ namespace SpaceAdventure.Net
                 }
 
                 if (ct.IsCancellationRequested) return;
+                if (LastCloseCode == CloseCode.Idle)
+                {
+                    State = LinkState.Failed; // coming back is for the player to say
+                    return;
+                }
+                if (LastCloseCode == CloseCode.TryLater) backoffMs = TryLaterMs;
                 State = LinkState.Reconnecting;
                 Reconnects++;
                 try
@@ -216,6 +228,7 @@ namespace SpaceAdventure.Net
             using var socket = new ClientWebSocket();
             _socket = socket;
             EntityId = 0;
+            Admitted = false;
 
             await socket.ConnectAsync(new Uri(_url), ct).ConfigureAwait(false);
             await SendAsync(socket, Encode.Hello(_name, _token), ct).ConfigureAwait(false);
@@ -311,6 +324,8 @@ namespace SpaceAdventure.Net
                     }
                     EntityId = ack.EntityId;
                     Held = false;
+                    Admitted = true;
+                    LastCloseCode = 0; // of the connections before this one
                     TickHz = ack.TickHz;
                     WorldSeed = ack.WorldSeed;
                     State = LinkState.Joined;
@@ -318,6 +333,9 @@ namespace SpaceAdventure.Net
                     // which entity is its own body.
                     return false;
                 }
+                case Msg.Queue:
+                    LastCloseCode = 0; // there is room to wait after all
+                    return false;
                 case Msg.Pong:
                 {
                     uint sentAt = Decode.Pong(new WireReader(frame, 2, frame.Length - 2));

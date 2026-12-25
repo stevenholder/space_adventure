@@ -64,7 +64,7 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0015` | `transfer` | S→C | UTF-8 JSON through end of frame. Only to a client that connected with `?mesh=1` ([SERVER-MESH.md](SERVER-MESH.md) "Wire") |
 | `0x0016` | `transfer_ready` | C→S | UTF-8 JSON `{"id"}`; ends at the gateway |
 | `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders`, `props`) |
-| `0x0018` | `queue` | S→C | UTF-8 JSON through end of frame. *Reserved, not sent yet.* Only to a client that connected with `?queue=1` ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire") |
+| `0x0018` | `queue` | S→C | UTF-8 JSON through end of frame. Where the player stands in the login line, from the gateway, before `hello_ack`; `place`, `seconds` and the rest are explained there. Only to a client that connected with `?queue=1` ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire") |
 | `0x0019` | `snapshot_delta` | S→C | "Snapshots that carry only what changed" below. Only to a client that connected with `?delta=1`, instead of `snapshot` |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
@@ -1185,12 +1185,13 @@ client acts on:
 | `1002` | protocol error: a malformed frame, a wrong `client_ver`, input before `hello` | a bug; the pump reconnects |
 | `1008` | policy violation: this token may not play here — it owns no account character on an accounts-only server, the character was deleted (an account delete kicks), a replay or an idle private room ended | before the first snapshot: back to the character select |
 | `1009` | a message over its direction's cap | a bug |
+| `1013` | try later: there is no room and no way to wait (the line is full, or the client did not ask for it with `queue=1`), or no host has the character's place | says so and tries again after 10 s |
 | `4001` | **already playing** (#216): the token is seated on another connection. The first connection keeps the seat; this one is closed before any frame (no `hello_ack`, no entity). Reason text `already playing` (informational) | see GDD "Characters" |
+| `4002` | sent away for being idle while others wait, a minute after a `SERVER` chat line said so | back to the character select, says why, does not reconnect by itself |
 
-Reserved for the login queue and not sent for it yet ([PLAYER-LIMITS.md](PLAYER-LIMITS.md)
-"Wire"): `4002`, sent away for being idle while others wait. `1013` (try later) is sent
-today when no host has the character's place, and will also mean that there is no room
-and no way to wait.
+Of the login line ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire"). A connection that
+waits in it can end with `4001` too: the same character came on another connection,
+which has its place in the line now.
 
 One seat per token, every token (#210, #217): an account character's, and
 under `SA_GUESTS=1` a guest's alike. An empty token is an anonymous session

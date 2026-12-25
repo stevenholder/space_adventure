@@ -41,7 +41,7 @@
  * `git checkout test/out` puts the committed evidence back.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { createWriteStream, mkdtempSync } from 'node:fs'
+import { createWriteStream, mkdtempSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
@@ -117,6 +117,7 @@ const TESTS = [
   { name: 't57', file: 't57-same-pad.mjs', mode: 'bare', start: STD, space: true, min: 4 },
   { name: 't60', file: 't60-ferry.mjs', mode: 'bare', start: STD, space: true, min: 11 },
   { name: 't59', file: 't59-cruise.mjs', mode: 'bare', start: STD, space: true, min: 8 },
+  { name: 't66', file: 't66-login-line.mjs', mode: 'bare', start: STD, space: true, limits: { players: 3, idle_minutes: 0.1 }, min: 4 },
   { name: 't61', file: 't61-body-build.mjs', mode: 'self', min: 3 },
   // The same with the real client; needs the editor.
   ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true }] : []),
@@ -250,6 +251,10 @@ async function runOne (t, lane) {
       senv.SA_ORBITAL_TRAINING = '0'
       if (t.guests !== false) senv.SA_GUESTS = '1'
       if (t.start) senv.SA_START = t.start
+      if (t.limits) { // the gateway and the test get it too
+        env.SA_LIMITS_FILE = senv.SA_LIMITS_FILE = path.join(tmp, `${t.name}.limits.json`)
+        writeFileSync(senv.SA_LIMITS_FILE, JSON.stringify(t.limits))
+      }
       if (t.scale) senv.SA_TIME_SCALE = t.scale
       // Behind a gateway the server itself is P+3 and its private side P+2.
       const own = gateway ? P + 3 : P
@@ -267,7 +272,7 @@ async function runOne (t, lane) {
         if (!(await healthy(P + 4, 30000))) throw new Error('the space host never answered /healthz')
       }
       if (gateway) {
-        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: 'haven' }, stdio: ['ignore', 'pipe', 'pipe'] }))
+        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: 'haven', SA_LIMITS_FILE: env.SA_LIMITS_FILE ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] }))
         gw.stdout.pipe(slog, { end: false }); gw.stderr.pipe(slog, { end: false })
         if (!(await healthy(P, 30000))) throw new Error(`gateway on :${P} never answered /healthz`)
       }
