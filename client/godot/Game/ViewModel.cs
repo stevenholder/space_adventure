@@ -67,7 +67,7 @@ namespace SpaceAdventure.Game
             float F(int i) => float.Parse(p[i], System.Globalization.CultureInfo.InvariantCulture);
             return new Vector3(F(0), F(1), F(2));
         }
-        private const float SightAboveGrip = 0.095f; // rear-sight notch over the grip node (gen_weapon.py)
+        private const float SightAboveGrip = 0.095f; // rear-sight notch over the grip node (gun_holds.py)
         // Camera-space target for a gun's rear sight at the hip (+Y up, +X right).
         // Framing pass (2026-12-19): long guns big in the lower right, the
         // receiver's left flank to the eye (PlanetSide's hip framing); the
@@ -2042,7 +2042,7 @@ void fragment() {
     ///    magazine, down and away (out), the lowest point (the swap), back up
     ///    under the well (in), a slap, and back to `fore`.
     /// The magazine is the gun's `mag` node when it has one; else a point off
-    /// `grip` taken from art/tools/gen_weapon.py (the rifle's magazine box
+    /// `grip` taken from art/tools/gun_holds.py (the rifle's magazine box
     /// under the receiver, the pistol's cell in its grip base).
     /// </summary>
     internal sealed class ReloadPath
