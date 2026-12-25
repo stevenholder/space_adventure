@@ -640,10 +640,22 @@ namespace SpaceAdventure.Game
             if (!Has(assetId) || _loaded.ContainsKey(assetId)) yield break;
             string path = _paths[assetId];
             var parse = System.Threading.Tasks.Task.Run(() => LoadFile(path));
+            Reading.RemoveAll(t => t.IsCompleted);
+            Reading.Add(parse);
             while (!parse.IsCompleted) yield return false;
             if (parse.IsCompletedSuccessfully) _loaded.TryAdd(assetId,parse.Result);
             else GD.PushWarning($"Cannot preload {assetId}: {parse.Exception?.GetBaseException().Message}");
         }
+
+        // Every file a worker may still be reading, also when nobody waits for it any more.
+        private static readonly List<System.Threading.Tasks.Task> Reading = new List<System.Threading.Tasks.Task>();
+
+        /// <summary>
+        /// Before the game goes: a worker still in the engine when the engine is taken
+        /// down ends the process with a crash (#362). False when it takes too long.
+        /// </summary>
+        public static bool FinishReading(int milliseconds) =>
+            ((System.IAsyncResult)System.Threading.Tasks.Task.WhenAll(Reading)).AsyncWaitHandle.WaitOne(milliseconds);
 
         private GltfState LoadOnce(string assetId)
         {

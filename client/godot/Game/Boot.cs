@@ -1101,6 +1101,24 @@ namespace SpaceAdventure.Game
             _net?.Dispose();
             _record?.GetRecording()?.SaveToWav(Arg("-recordAudio"));
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
+            if (!AssetRegistry.FinishReading(5000)) GD.Print("quit: still reading a model");
+            // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
+            if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
+            StopCollecting();
+        }
+
+        /// <summary>
+        /// The last thing before the engine takes its C# side down (#362). An object that
+        /// was collected but not finalized yet is one the engine does not dispose of; its
+        /// finalizer then calls into a language that is gone, and the process aborts.
+        /// So: no collection from here on, and the finalizers already waiting run now.
+        /// Not for ever, should one of them wait for this thread.
+        /// </summary>
+        private static void StopCollecting()
+        {
+            try { GC.TryStartNoGCRegion(32 << 20); }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException) { GD.Print($"quit: {e.Message}"); }
+            if (!System.Threading.Tasks.Task.Run(GC.WaitForPendingFinalizers).Wait(2000)) GD.Print("quit: finalizers still running");
         }
 
         /// <summary>A bind waiting for its key takes the next press before the GUI or the game sees it.</summary>
@@ -3823,6 +3841,10 @@ namespace SpaceAdventure.Game
 
             FpsController.SelfCheck(Check);
             TravelChecks(Check);
+
+            // Leaving while a worker reads a model: the game waits for it (#362).
+            IEnumerator<bool> reading = new AssetRegistry(null).PrepareModel("char.player").GetEnumerator();
+            Check("quit: waits for a model that is half read", reading.MoveNext() && AssetRegistry.FinishReading(5000) && !reading.MoveNext());
 
             // Frame: identity mapping, and the orientation basis puts +Z on
             // the facing and +Y on up, as Step.OrientationQuat promises.
