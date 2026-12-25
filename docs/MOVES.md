@@ -50,6 +50,37 @@ magazine. The free clip packs have a reload for the pistol only.
 - Everybody draws it, from `equipped`: the old weapon until `swap_down` has passed, then the new one.
 - Empty hands need no time down.
 
+## 3. Clips
+
+On the four player bodies (`art/tools/bpy/moves.py`, from the Universal Animation Library but for
+dragging). No clip travels; the server moves the body. A one-shot holds its last frame.
+
+| Clip | Plays | Length | What it is |
+|---|---|---|---|
+| `crouch_idle` | loop | 2.93 s | |
+| `crouch_walk` | loop | 0.72 to 0.80 s | its feet keep pace with 2.0 m/s; play it at speed / 2.0 |
+| the two with `_armed`, `_armed_pistol`, `_armed_melee`, `_armed_melee2h` | loop | the same | the chest of that body's own `idle_armed…`, so the gun points where it does standing |
+| `slide` | loop | 2.0 s | on one hip, a leg ahead |
+| `roll` | once | 0.7 s | over the head, back on its feet |
+| `climb` | once | 0.7 s | for a 1 m ledge, over a body the server lifts in the first 8 of 14 ticks and moves 0.6 m forward in the last 6 |
+| `act_throw` | once | 0.9 s | right hand, lets go at about 0.2 s |
+| `act_use` | once | 1.2 s | left hand to the right shoulder, presses at 0.6 s |
+| `act_reach` | once | 0.8 s | left hand ahead |
+| `work_kneel` | loop | 2.6 s | on one knee, both hands at work: craft, revive, breach |
+| `work_swing` | loop | 0.97 s | right hand, a tool: gather |
+| `incap` | loop | 3.6 s | on the back, breathing |
+| `dragged` | loop | 1.2 s | on the back, shoulders held, legs trailing |
+| `drag_idle` | loop | 2.5 s | bent over the one it holds |
+| `drag` | loop | 0.83 to 0.86 s | the same, stepping BACKWARD at 1.6 m/s: play it forward, not reversed |
+| `emote_dance`, `emote_fold_arms`, `emote_talk`, `emote_phone` | loop | 1.0, 2.5, 2.93, 2.93 s | |
+| `emote_yes`, `emote_no` | once | 2.5 s | thumb up, a shake of the head |
+
+- The three `act_` clips stand still from the pelvis down: lay `spine_01` and above over the gait.
+- `incap` and `dragged` lie with the head BEHIND the way the body faces. The held shoulders are in the
+  hands of `drag` when the held body stands `drag_hold` (1.0 m) in front of the one who drags and faces
+  the same way as they do.
+- Top of the head: crouched 1.18 to 1.27 m, crouched with a gun 1.26 to 1.37 m.
+
 ## 4. Crouch, slide, roll
 
 `input.action_mask`, on foot: `0x0040` crouch, a level; `0x0080` roll, set in ONE input for each press.
