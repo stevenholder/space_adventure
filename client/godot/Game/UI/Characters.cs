@@ -960,7 +960,7 @@ namespace SpaceAdventure.Game.UI
             if (image.LoadPngFromBuffer(bytes) != Error.Ok) return;
             var material = new ShaderMaterial
             {
-                Shader = new Shader { Code = """
+                Shader = Look.Shader("""
                     shader_type spatial;
                     render_mode unshaded, fog_disabled, cull_disabled;
                     uniform sampler2D deck : source_color, filter_linear;
@@ -972,7 +972,7 @@ namespace SpaceAdventure.Game.UI
                         vec2 coord = (uv - 0.5) * crop + 0.5;
                         ALBEDO = texture(deck, coord).rgb * (0.88 - 0.7 * distance(uv, vec2(0.5)));
                     }
-                    """ }
+                    """)
             };
             material.SetShaderParameter("deck", ImageTexture.CreateFromImage(image));
             material.SetShaderParameter("split", CharactersView.ListShare);
@@ -1047,7 +1047,7 @@ namespace SpaceAdventure.Game.UI
             // A soft contact shadow and inset deck guide follow the stage perspective.
             var guide = new ShaderMaterial
             {
-                Shader = new Shader { Code = """
+                Shader = Look.Shader("""
                     shader_type spatial;
                     render_mode unshaded, cull_disabled, fog_disabled;
                     uniform vec3 accent : source_color;
@@ -1059,9 +1059,9 @@ namespace SpaceAdventure.Game.UI
                         ALBEDO = mix(vec3(0.004, 0.012, 0.02), accent, line);
                         ALPHA = max(shadow, line * 0.78);
                     }
-                    """ }
+                    """)
             };
-            guide.SetShaderParameter("accent", Styles.Amber);
+            guide.SetShaderParameter("accent", Look.Value(Styles.Amber));
             _deckGuide = new MeshInstance3D
             {
                 Name = "DeckGuide", Mesh = new PlaneMesh { Size = new Vector2(1.9f, 1.9f) },

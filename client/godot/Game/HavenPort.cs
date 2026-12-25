@@ -7,10 +7,10 @@ namespace SpaceAdventure.Game;
 // retain their original skins. All local offsets are in metres.
 internal sealed class HavenPort
 {
-    private readonly Shader shader = new() { Code = Station.FinishCode };
+    private readonly Shader shader = Look.Shader(Station.FinishCode);
     // The awning and pennants are single sheets and can be seen from either side.
-    private readonly Shader cloth = new() { Code = Station.FinishCode.Replace("shader_type spatial;",
-        "shader_type spatial; render_mode cull_disabled;") };
+    private readonly Shader cloth = Look.Shader(Station.FinishCode.Replace("shader_type spatial;",
+        "shader_type spatial; render_mode cull_disabled;"));
     private readonly ImageTexture tile = Station.SurfaceMap();
     private readonly Dictionary<(string,bool),ShaderMaterial> finishes = new();
 
@@ -37,7 +37,7 @@ internal sealed class HavenPort
         Metallic=.21f, Roughness=.13f, RimEnabled=true, Rim=.47f
     };
 
-    private readonly ShaderMaterial hearth = new() { Shader = new Shader { Code = """
+    private readonly ShaderMaterial hearth = new() { Shader = Look.Shader("""
         shader_type spatial;
         render_mode unshaded;
         varying vec3 local_pos;
@@ -48,7 +48,7 @@ internal sealed class HavenPort
             float heat=clamp(1.0-abs(q.x)*0.76+0.18*flow-0.35*max(0.0,local_pos.y-1.5),0.0,1.0);
             ALBEDO=mix(vec3(0.46,0.016,0.003),vec3(1.0,0.29,0.014),heat)+vec3(0.62,0.55,0.12)*smoothstep(0.75,1.0,heat);
         }
-        """ } };
+        """) };
 
     internal void Finish(Node3D holder, bool floor, bool marine=false, bool kiln=false, bool canopy=false)
     {
@@ -75,7 +75,7 @@ internal sealed class HavenPort
                     bool canvas = mat.ResourceName is "Saffron canvas" or "Fire orchid" || mat.ResourceName.StartsWith("Leaf ");
                     surface=new ShaderMaterial { Shader=canvas ? cloth : shader };
                     surface.SetShaderParameter("swatch",tile);
-                    surface.SetShaderParameter("paint",mat.AlbedoColor);
+                    surface.SetShaderParameter("paint",Look.Value(mat.AlbedoColor));
                     surface.SetShaderParameter("metal",mat.Metallic);
                     surface.SetShaderParameter("rough",mat.Roughness);
                     surface.SetShaderParameter("exterior",true);

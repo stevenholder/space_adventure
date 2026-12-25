@@ -73,7 +73,7 @@ namespace SpaceAdventure.Game
             m = new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                VertexColorUseAsAlbedo = true,
+                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
                 AlbedoColor = tint,
                 Transparency = tint.A < 1f ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled,
             };

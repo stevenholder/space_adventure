@@ -10,7 +10,7 @@ internal static class HavenWorkwear
 {
     // UV.x is the distance from the hem in metres, measured before
     // skinning. Crisp borders stay fixed to the cloth as joints bend.
-    private static readonly Shader Fabric = new() { Code = """
+    private static readonly Shader Fabric = Look.Shader("""
         shader_type spatial;
         uniform vec4 base : source_color;
         uniform vec4 edge : source_color;
@@ -28,7 +28,7 @@ internal static class HavenWorkwear
             ALBEDO=mix(skin.rgb,dye,coverage);
             ROUGHNESS=mix(.63,.85,coverage);
         }
-        """ };
+        """);
 
     public static void Fit(EntityView view,HavenLook look,AssetRegistry assets)
     {
@@ -89,9 +89,9 @@ internal static class HavenWorkwear
             }
             mi.Mesh=mesh;
             var cloth=new ShaderMaterial {Shader=Fabric};
-            cloth.SetShaderParameter("base",part=="legs" || sleeve<=.4f ? dark : jacket);
-            cloth.SetShaderParameter("edge",trim);
-            cloth.SetShaderParameter("skin",skin.AlbedoColor);
+            cloth.SetShaderParameter("base",Look.Value(part=="legs" || sleeve<=.4f ? dark : jacket));
+            cloth.SetShaderParameter("edge",Look.Value(trim));
+            cloth.SetShaderParameter("skin",Look.Value(skin.AlbedoColor));
             cloth.SetShaderParameter("pants",part=="legs");
             cloth.SetShaderParameter("tape",part=="legs" ? cargo : part=="arms");
             mi.SetSurfaceOverrideMaterial(index,cloth);

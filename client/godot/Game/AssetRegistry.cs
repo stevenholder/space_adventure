@@ -667,6 +667,9 @@ namespace SpaceAdventure.Game
                 GD.PushWarning($"asset failed to parse ({err}): {path}");
                 return null;
             }
+            // Baked vertex colours are display values, like the shaders' (Look.cs).
+            foreach (Material m in state.GetMaterials())
+                if (m is BaseMaterial3D { VertexColorUseAsAlbedo: true } baked) baked.VertexColorIsSrgb = true;
             return state;
         }
 

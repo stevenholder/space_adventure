@@ -1256,7 +1256,8 @@ client to 100%.
 
 **Engine.** Godot 4.7.2 (.NET), pinned in `client/.godot-version`;
 `net8.0` game assembly over `netstandard2.1` shared ones; `gl_compatibility`
-renderer so WSLg runs it. Export is `godot --headless --export-release`,
+renderer so WSLg runs it (since #359 Forward+, with `gl_compatibility` as the
+fallback). Export is `godot --headless --export-release`,
 Linux and Windows presets from the same Linux box.
 
 ### Task list

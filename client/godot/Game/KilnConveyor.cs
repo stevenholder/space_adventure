@@ -27,17 +27,17 @@ internal sealed class KilnConveyor
             return batch;
         }
         line = Batch(new Godot.BoxMesh { Size = new(.14f,.29f,1.78f),
-            Material = new StandardMaterial3D { VertexColorUseAsAlbedo=true, Metallic=.53f } }, Loads);
+            Material = new StandardMaterial3D { VertexColorUseAsAlbedo=true, VertexColorIsSrgb=true, Metallic=.53f } }, Loads);
         flights = line.Multimesh;
         rocks = Batch(new SphereMesh { RadialSegments=6, Rings=3,
-            Material = new StandardMaterial3D { VertexColorUseAsAlbedo=true, Roughness=.86f } }, Loads*3).Multimesh;
+            Material = new StandardMaterial3D { VertexColorUseAsAlbedo=true, VertexColorIsSrgb=true, Roughness=.86f } }, Loads*3).Multimesh;
         for(int i=0;i<Loads;i++) {
             flights.SetInstanceColor(i,new Color("cc8231"));
             for(int j=0;j<3;j++)
                 rocks.SetInstanceColor(i*3+j,new Color((i+j)%4==0 ? "86492e" : "433a37"));
         }
         dust = Batch(new SphereMesh { RadialSegments=5, Rings=3,
-            Material = new StandardMaterial3D { VertexColorUseAsAlbedo=true,
+            Material = new StandardMaterial3D { VertexColorUseAsAlbedo=true, VertexColorIsSrgb=true,
                 Transparency=BaseMaterial3D.TransparencyEnum.Alpha } }, 12).Multimesh;
         Pose(0);
     }

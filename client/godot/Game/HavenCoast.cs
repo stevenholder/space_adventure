@@ -34,7 +34,7 @@ internal static class HavenCoast
         """;
 
     internal static ShaderMaterial Paint(string source) =>
-        new() { Shader = new Shader { Code = source.Replace("// NOISE", Noise) } };
+        new() { Shader = Look.Shader(source.Replace("// NOISE", Noise)) };
 
     private const string Atmosphere = """
         shader_type sky;
@@ -364,8 +364,13 @@ internal static class HavenCoast
         env.FogLightColor = new Color("93bed7");
         env.FogDensity = .00195f;
         env.FogSkyAffect = .025f;
+        // Halos on what shines brighter than white: lamps and beacons. Compatibility has no such values.
+        env.GlowEnabled = Look.Forward;
+        env.GlowIntensity = .7f;
+        env.GlowHdrThreshold = 1.2f;
         sun.LightColor = new Color("ffebc8");
         sun.LightEnergy = .9f;
+        Look.Sun(sun);
         sun.DirectionalShadowMaxDistance = 105f;
         sun.ShadowNormalBias = .7f;
         sun.ShadowBias = .045f;

@@ -430,6 +430,7 @@ with its exit code and the path of its `godot.log`.
 |---|---|---|---|
 | `libXcursor.so.1`, `libXext.so.6`, `libXi.so.6` (and `libXrender.so.1`, a dependency of libXcursor and libXrandr) | `libxcursor1 libxext6 libxi6 libxrender1` | `libXcursor libXext libXi libXrender` | the launcher's window: `THE GAME CANNOT START · MISSING · <library>` (#208). The game alone: X11 driver fails ("Can't load XCursor dynamically" — also when only libXrender is gone —, "Can't load Xext …", "Can't load Xinput2 …"), Wayland fallback, then "Unable to create DisplayServer", exit 1 |
 | `libXrandr.so.2` | `libxrandr2` | `libXrandr` | the launcher's window: `THE GAME CANNOT START · MISSING · libXrandr.so.2` (#208). The game alone: **segfault, exit 139, no message at all** |
+| Vulkan (`libvulkan.so.1`) and a driver: wanted, not needed | `libvulkan1 mesa-vulkan-drivers` | `vulkan-loader mesa-vulkan-drivers` | the game draws with OpenGL instead: slower, and no more than eight lamps reach one surface |
 | OpenGL 3.3 (`libGL.so.1`) or GLES 3 (`libEGL.so.1`) and a driver | `libgl1 libgl1-mesa-dri` | `mesa-libGL mesa-dri-drivers` | "Your video card drivers seem not to support the required OpenGL ES 3.0 version", exit 1 |
 | `libasound.so.2` or `libpulse.so.0` | `libasound2` / `libpulse0` | `alsa-lib` / `pulseaudio-libs` | runs silent ("All audio drivers failed, falling back to the dummy driver") |
 | libssl, CA certificates | as the launcher | as the launcher | cannot reach the server |
