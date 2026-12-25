@@ -130,6 +130,9 @@ Constants:
   4; the snapshot's sprinting flag stays clear); a shot fired while the
   input in effect carries it draws from the weapon's cone × `spread_ads`
   (GDD "Cone of fire"). Ignored in a seat. Other bits ignored.
+  Engines (#467): `0x0020` engines off (mode 1): the pilot has switched them off. A
+  level like cruise; while it is set the server ignores the rest of the input and
+  the ship falls. A client that never sets it has engines that run.
   Cruise drive (#342): `0x0010` cruise (mode 1): the
   pilot wants to cruise. A level, not a press: set in every input from the key
   press until the client drops out or sees the ship drop out, clear otherwise.
@@ -141,7 +144,7 @@ Constants:
   row above; a 24-byte payload is read as mode `0`, so a client that predates
   the byte keeps working. Modes: `0` on foot
   (`v = [move_x, move_y, look_dir.x, look_dir.y, look_dir.z]`), `1` pilot
-  (Phase 5, `v = [thrust, roll, yaw_rate, pitch_rate, 0]`), `2` ground
+  (Phase 5, `v = [thrust, roll, yaw_rate, pitch_rate, lift]`; `lift` since #467, a client that sends 0 has none), `2` ground
   vehicle (Phase 4, `v = [throttle, steer, 0, 0, 0]` — `throttle` ∈ [−1, 1],
   negative reverses; `steer` ∈ [−1, 1], positive turns toward the vehicle's
   local +X (right); the last three floats are sent as zero and ignored).
@@ -541,14 +544,15 @@ old client renders a graded stack as grade 1 and ignores the rest).
   tangent frame, each in [−1, 1] and jointly clamped to unit length;
   `look_dir` is the absolute world-space unit vector the eyes point along —
   not angles, not rates. Mode `1` is the pilot layout: `thrust` ∈ [−1, 1],
-  `roll` ∈ [−1, 1], `yaw_rate`/`pitch_rate` ∈ [−`angvel_max`,
+  `lift` ∈ [−1, 1] (up along the ship's top), `roll` ∈ [−1, 1], `yaw_rate`/`pitch_rate` ∈ [−`angvel_max`,
   `angvel_max`] rad/s — sanitised (clamped, non-finite → 0) per the GDD
   "Flight model" (Phase 5). Mode `2` is the ground-vehicle layout:
   `throttle` ∈ [−1, 1] (negative reverses), `steer` ∈ [−1, 1] (positive turns
   toward the vehicle's local +X), sanitised the same way per the GDD "Ground
   drive model" (Phase 4); `v[2..4]` are sent as zero and ignored.
 - **The mode byte is a declaration, not authority.** The server interprets
-  the payload by its own occupancy: a seated driver's input is read as
+  the payload by its own occupancy (one exception, #467: an input of another mode
+  does not fly a ship, or the last look on foot would be its lift): a seated driver's input is read as
   ground-vehicle fields (a seated pilot's as pilot fields, Phase 5); an
   on-foot or seated-passenger input is read as on-foot fields, and a seated
   passenger's movement is ignored (the body is composed from the vehicle).

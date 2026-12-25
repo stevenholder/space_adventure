@@ -294,7 +294,7 @@ for (const s of script) {
   const t0 = Date.now()
   while (lastFlown >= 0 && ((lastFlown - c.ack) & 0xffff) >= 2 && Date.now() - t0 < 2000) await sleep(4)
   lastFlown = c.seq & 0xffff
-  c.ws.send(input([s.thrust, s.roll, s.yaw_rate, s.pitch_rate, 0], s.boost ? 0x0004 : 0, c.seq++, 1))
+  c.ws.send(input([s.thrust, s.roll, s.yaw_rate, s.pitch_rate, s.lift ?? 0], (s.boost ? 0x0004 : 0) | (s.off ? 0x0020 : 0), c.seq++, 1))
   apex = Math.max(apex, Math.hypot(...ship().pos) - sampleRadius(field, norm(ship().pos)))
 }
 const landed = await wait(() => (ship().flags & 0x01) && Math.hypot(...ship().vel) < 0.05, 8000)

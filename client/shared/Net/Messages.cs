@@ -79,6 +79,7 @@ namespace SpaceAdventure.Net
         public const ushort Boost = 0x0004; // Phase 5
         public const ushort Aim = 0x0008; // Phase 28: aiming down sights (on foot)
         public const ushort Cruise = 0x0010; // cruise drive (mode 1), a level
+        public const ushort EnginesOff = 0x0020; // the pilot has switched them off (mode 1), a level
     }
 
     /// <summary>Entity row flag bits.</summary>

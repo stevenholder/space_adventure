@@ -57,7 +57,7 @@ public partial class Boot
         check("cruise: the time left", CruiseView.Clocked(72.9) == "1:12" && CruiseView.Clocked(5) == "0:05");
     }
 
-    /// <summary>The pilot's R: on, or off again.</summary>
+    /// <summary>The pilot's key: on, or off again.</summary>
     private void CruiseKey(double thrust)
     {
         if (!_ship.Ready) return;
@@ -129,8 +129,8 @@ public partial class Boot
         }
         else _timeLeft = double.NaN;
         bool hidden = ModalOpen || _map.Open || !aboard || _here?.Space != true;
-        bool ready = !hidden && Piloting && _ship.Ready && !cruising && charge == 0 && WhyNoCruise(_here, _character.Defs.Places, _ship.State, 0) == null;
-        _cruiseView.Show(new CruiseView.State(hidden, cruising, (float)charge, speed, ready ? Binds.Name(Binds.Of("reload")) : null,
+        bool ready = !hidden && Piloting && !_enginesOff && _ship.Ready && !cruising && charge == 0 && WhyNoCruise(_here, _character.Defs.Places, _ship.State, 0) == null;
+        _cruiseView.Show(new CruiseView.State(hidden, cruising, (float)charge, speed, ready ? Binds.Name(Binds.Of("ship_cruise")) : null,
             Binds.Name(Binds.Of("map")), target?.Name, target is { } t ? (t.At - at).Length : 0, _timeLeft,
             target is { } m ? (float)m.Radius : 0, target?.Ink ?? Colors.White),
             GetViewport().GetCamera3D(), target is { } g ? g.At : null);

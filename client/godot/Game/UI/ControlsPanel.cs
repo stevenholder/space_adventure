@@ -13,7 +13,7 @@ namespace SpaceAdventure.Game.UI
     {
         private static string ConfigPath => Settings.ConfigPath;
 
-        /// <summary>Every rebindable action, in the order the page lists them. The last ten are the hotbar slots.</summary>
+        /// <summary>Every rebindable action, in the order the page lists them. The pilot's own begin with ship_, the hotbar slots with hotbar.</summary>
         public static readonly (string Id, string Label, Key Default)[] Table =
         {
             ("forward", "move forward", Key.W),
@@ -24,7 +24,7 @@ namespace SpaceAdventure.Game.UI
             ("jump", "jump", Key.Space),
             ("interact", "interact / hold", Key.F),
             ("lock", "lock your vehicle / hold: by itself", Key.L), // #338
-            ("reload", "reload / cruise drive (pilot)", Key.R),
+            ("reload", "reload", Key.R),
             ("swap", "swap gun / melee", Key.Tab),
             ("map", "map", Key.M),
             ("bags", "backpack / character", Key.B),
@@ -33,6 +33,17 @@ namespace SpaceAdventure.Game.UI
             ("skills", "skills", Key.K),
             ("execute", "execute / give up (hold)", Key.G), // Phase 31
             ("gunsmith", "gunsmith", Key.N), // Phase 32
+            ("ship_forward", "thrust forward", Key.W), // #467
+            ("ship_back", "thrust back", Key.S),
+            ("ship_left", "yaw left", Key.A),
+            ("ship_right", "yaw right", Key.D),
+            ("ship_roll_left", "roll left", Key.Q),
+            ("ship_roll_right", "roll right", Key.E),
+            ("ship_up", "up", Key.Space),
+            ("ship_down", "down", Key.Shift),
+            ("ship_boost", "boost", Key.Ctrl),
+            ("ship_cruise", "cruise drive", Key.R),
+            ("ship_power", "engines on / off", Key.I),
             ("hotbar1", "hotbar 1", Key.Key1),
             ("hotbar2", "hotbar 2", Key.Key2),
             ("hotbar3", "hotbar 3", Key.Key3),
@@ -44,6 +55,17 @@ namespace SpaceAdventure.Game.UI
             ("hotbar9", "hotbar 9", Key.Z),
             ("hotbar10", "hotbar 10", Key.X),
         };
+
+        /// <summary>What a way of the mouse turns in a ship.</summary>
+        public enum Turn { Yaw, Pitch, Roll, Nothing }
+        public static (Turn Axis, bool Flip) MouseX = (Turn.Yaw, false), MouseY = (Turn.Pitch, false);
+
+        /// <summary>Whether both may be wanted at once, so that they need a key each: a pilot's keys and those on foot never are.</summary>
+        private static bool Clash(string a, string b)
+        {
+            static int Place(string id) => id.StartsWith("ship_") ? 1 : id is "interact" or "lock" or "map" or "bags" or "journal" or "party" or "skills" ? 2 : 0;
+            return a != b && (Place(a) == Place(b) || Place(a) == 2 || Place(b) == 2);
+        }
 
         private static readonly Dictionary<string, Key> Keys = Defaults();
 
@@ -66,25 +88,34 @@ namespace SpaceAdventure.Game.UI
 
         public static Key Of(string id) => Keys[id];
 
-        /// <summary>Binds <paramref name="id"/> to <paramref name="k"/>; whatever else held <paramref name="k"/> takes the vacated key (a swap, never two actions on one key).</summary>
-        public static void Set(string id, Key k)
+        /// <summary>
+        /// Binds <paramref name="id"/> to <paramref name="k"/>; whatever else held <paramref name="k"/> takes the
+        /// vacated key (a swap, never two actions on one key at the same time). Where that key is
+        /// taken for it (a map key wanted for the ship, against W), nothing changes and the action in the way is returned.
+        /// </summary>
+        public static string Set(string id, Key k)
         {
             Key old = Keys[id];
-            foreach (var (other, _, _) in Table)
-                if (other != id && Keys[other] == k) Keys[other] = old;
+            var movers = Array.FindAll(Table, row => Clash(id, row.Id) && Keys[row.Id] == k);
+            foreach (var m in movers)
+                if (old != Key.None && Array.Exists(Table, row => row.Id != id && Clash(m.Id, row.Id) && Keys[row.Id] == old)) return m.Id;
+            foreach (var m in movers) Keys[m.Id] = old;
             Keys[id] = k;
             Hotbar = HotbarKeys();
+            return null;
         }
 
         public static void Reset()
         {
             foreach (var (id, _, def) in Table) Keys[id] = def;
+            (MouseX, MouseY) = ((Turn.Yaw, false), (Turn.Pitch, false));
             Hotbar = HotbarKeys();
         }
 
         /// <summary>What the key prints on this keyboard ("W", "Shift", "Space"); the physical key as a fallback.</summary>
         public static string Name(Key k)
         {
+            if (k == Key.None) return "—";
             Key shown = Key.None;
             // The headless display server has no keyboard: the call logs an
             // ERROR line (it does not throw), and godot-cli fails a run on one.
@@ -100,12 +131,19 @@ namespace SpaceAdventure.Game.UI
             try
             {
                 var cf = new ConfigFile();
-                if (cf.Load(ConfigPath) != Error.Ok || !cf.HasSection("keys")) return;
+                if (cf.Load(ConfigPath) != Error.Ok) return;
+                (Turn, bool) Way(string name, Turn was) =>
+                    (Enum.TryParse(cf.GetValue("ship", name, was.ToString()).AsString(), out Turn t) ? t : was, cf.GetValue("ship", name + "_flip", false).AsBool());
+                (MouseX, MouseY) = (Way("mouse_x", Turn.Yaw), Way("mouse_y", Turn.Pitch));
+                if (!cf.HasSection("keys")) return;
                 foreach (var (id, _, def) in Table)
                 {
                     var k = (Key)cf.GetValue("keys", id, (long)def).AsInt64();
                     if (Enum.IsDefined(typeof(Key), k) && k != Key.None && k != Key.Escape) Keys[id] = k;
                 }
+                // Keys saved before the ship had its own: whatever is in use stays, the new action waits for a key.
+                foreach (var (id, _, _) in Table)
+                    if (id.StartsWith("ship_") && Array.Exists(Table, row => Clash(id, row.Id) && Keys[row.Id] == Keys[id])) Keys[id] = Key.None;
                 Hotbar = HotbarKeys();
             }
             catch (Exception) { Reset(); }
@@ -116,6 +154,11 @@ namespace SpaceAdventure.Game.UI
             var cf = new ConfigFile();
             cf.Load(ConfigPath); // keep [settings], [panels], [hotbar]
             foreach (var (id, _, _) in Table) cf.SetValue("keys", id, (long)Keys[id]);
+            foreach (var (name, way) in new[] { ("mouse_x", MouseX), ("mouse_y", MouseY) })
+            {
+                cf.SetValue("ship", name, way.Axis.ToString());
+                cf.SetValue("ship", name + "_flip", way.Flip);
+            }
             cf.Save(ConfigPath);
         }
     }
@@ -126,7 +169,7 @@ namespace SpaceAdventure.Game.UI
         /// <summary>The action waiting for a key press, or null.</summary>
         public string Listening { get; private set; }
 
-        private bool quick;
+        private string tab = ""; // on foot, or what the rows of the page begin with
         private string feedback;
         public ControlsView(Control root) : base(root, "Key bindings", 946, "G A M E    /    CONTROLS") { }
 
@@ -144,9 +187,17 @@ namespace SpaceAdventure.Game.UI
             if (physical != Key.Escape)
             {
                 var old = Binds.Of(Listening);
-                var other = Array.Find(Binds.Table, row => row.Id != Listening && Binds.Of(row.Id) == physical);
-                Binds.Set(Listening, physical);
+                var was = Array.ConvertAll(Binds.Table, row => Binds.Of(row.Id));
+                string taken = Binds.Set(Listening, physical);
                 Binds.Save();
+                if (taken != null)
+                {
+                    feedback = $"{Binds.Name(physical)} is {Label(taken)}, on foot and in a ship. Change that one first.";
+                    Rebuild();
+                    return;
+                }
+                int moved = Array.FindIndex(Binds.Table, row => row.Id != Listening && Binds.Of(row.Id) != was[Array.IndexOf(Binds.Table, row)]);
+                var other = moved < 0 ? default : Binds.Table[moved];
                 feedback = other.Id == null ? $"Assigned {Binds.Name(physical)}." :
                     $"Assigned {Binds.Name(physical)}. {Title(other.Label)} moved to {Binds.Name(old)}.";
             }
@@ -157,7 +208,7 @@ namespace SpaceAdventure.Game.UI
         /// <summary>What a click on a key button does (the rig calls it directly).</summary>
         public void Listen(string id)
         {
-            quick = id.StartsWith("hotbar");
+            tab = Tab(id);
             Listening = id;
             feedback = null;
             Rebuild();
@@ -166,27 +217,33 @@ namespace SpaceAdventure.Game.UI
         public override void Show(bool on)
         {
             Listening = feedback = null;
-            quick = false;
+            tab = Showing;
             base.Show(on);
         }
 
+        /// <summary>The page it opens on: the ship's while flying one.</summary>
+        public string Showing = "";
+        private static string Tab(string id) => id.StartsWith("hotbar") ? "hotbar" : id.StartsWith("ship_") ? "ship_" : "";
+        private static string Label(string id) => Array.Find(Binds.Table, row => row.Id == id).Label;
         private static string Title(string text) => char.ToUpperInvariant(text[0]) + text.Substring(1);
 
         protected override void Fill(VBoxContainer body)
         {
             var tabs = Styles.Row(8);
             body.AddChild(tabs);
-            void Tab(string title, bool hotbar)
+            bool quick = tab == "hotbar", ship = tab == "ship_";
+            void Page(string title, string rows)
             {
-                tabs.AddChild(FrontierPanel.Button(title, quick == hotbar, () =>
+                tabs.AddChild(FrontierPanel.Button(title, tab == rows, () =>
                 {
-                    quick = hotbar;
+                    tab = rows;
                     Listening = feedback = null;
                     Rebuild();
                 }));
             }
-            Tab("Gameplay", false);
-            Tab("Quick slots", true);
+            Page("On foot", "");
+            Page("Ship", "ship_");
+            Page("Quick slots", "hotbar");
             tabs.AddChild(Styles.Grow(new Control()));
             tabs.AddChild(FrontierPanel.Button("Reset all bindings", false, () =>
             {
@@ -201,14 +258,15 @@ namespace SpaceAdventure.Game.UI
             body.AddChild(FrontierPanel.Label(hint,16, Listening != null ? Styles.Amber : Styles.Dust));
             var cards = Styles.Row(14);
             body.AddChild(cards);
-            var left = Section(cards,quick ? "Slots 1 – 5" : "Movement & interaction");
-            var right = Section(cards,quick ? "Slots 6 – 10" : "Equipment & menus");
+            var left = Section(cards,quick ? "Slots 1 – 5" : ship ? "Thrust & turning" : "Movement & interaction");
+            var right = Section(cards,quick ? "Slots 6 – 10" : ship ? "Engines & mouse" : "Equipment & menus");
             left.AddThemeConstantOverride("separation",6);
             right.AddThemeConstantOverride("separation",6);
             foreach (var (id, label, def) in Binds.Table)
             {
-                if (quick != id.StartsWith("hotbar")) continue;
+                if (Tab(id) != tab) continue;
                 bool first = quick ? int.Parse(id.Substring(6)) <= 5 :
+ ship ? id is not ("ship_boost" or "ship_cruise" or "ship_power") :
                     id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "interact" or "execute" or "lock";
                 var row = Styles.Row(10);
                 (first ? left : right).AddChild(row);
@@ -223,8 +281,32 @@ namespace SpaceAdventure.Game.UI
                 if (!waiting && key != def) button.AddThemeColorOverride("font_color",new Color(FrontierPanel.Cyan));
                 row.AddChild(button);
             }
+            if (ship)
+            {
+                Mouse(right, "Mouse left / right", () => Binds.MouseX, way => Binds.MouseX = way);
+                Mouse(right, "Mouse up / down", () => Binds.MouseY, way => Binds.MouseY = way);
+            }
             body.AddChild(Styles.Gap(3));
             body.AddChild(FrontierPanel.Label("Fixed controls     Enter   Chat     •     Esc   Menu     •     F3   Debug     •     Mouse   Fire / Aim",15,Styles.Dust));
+        }
+
+        /// <summary>A way of the mouse: a click goes to the next axis, another turns it round.</summary>
+        private void Mouse(VBoxContainer column, string title, Func<(Binds.Turn Axis, bool Flip)> now, Action<(Binds.Turn, bool)> set)
+        {
+            var row = Styles.Row(10);
+            column.AddChild(row);
+            var name = FrontierPanel.Label(title, 17, Styles.Cream);
+            name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            row.AddChild(Styles.Grow(name));
+            void Button(string text, bool on, string tip, Func<(Binds.Turn, bool)> next)
+            {
+                var button = FrontierPanel.Button(text, on, () => { set(next()); Binds.Save(); Listening = feedback = null; Rebuild(); });
+                button.CustomMinimumSize = new(104, 40);
+                button.TooltipText = tip;
+                row.AddChild(button);
+            }
+            Button(now().Axis.ToString(), false, "Click for the next axis: yaw, pitch, roll or nothing", () => ((Binds.Turn)(((int)now().Axis + 1) % 4), now().Flip));
+            Button(now().Flip ? "Inverted" : "Normal", now().Flip, "Turn this axis round", () => (now().Axis, !now().Flip));
         }
     }
 }

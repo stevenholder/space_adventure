@@ -24,6 +24,7 @@ func flyTicks(e *Ent, f *terrain.Field, n int, thrust, roll, yaw, pitch float64,
 	ctx := StepCtx{Terrain: f}
 	for i := 0; i < n; i++ {
 		s.Thrust, s.Roll, s.YawRate, s.PitchRate, s.Boost = thrust, roll, yaw, pitch, boost
+		s.Power = thrust != 0 || roll != 0 || yaw != 0 || pitch != 0 // no input here is nobody at the stick
 		StepShip(e, DT, ctx)
 	}
 }
@@ -61,6 +62,57 @@ func TestShipClimbsToSpace(t *testing.T) {
 	v1 := Vec(e.Vel).Len()
 	if math.Abs(v1-v0) > 1e-9 {
 		t.Fatalf("space drift changed speed: %.6f -> %.6f", v0, v1)
+	}
+}
+
+// Running engines hold the ship up, stop its drift, and lift and lower it along
+// its own top; coming down on them alone always lands. Switched off, it falls.
+func TestShipPower(t *testing.T) {
+	f := terrain.GenerateHaven(19308)
+	e := newShip(f)
+	s := e.Data.(*ShipState)
+	pad := radiusOf(e)
+	fly := func(n int, thrust, lift float64, power bool) {
+		for i := 0; i < n; i++ {
+			s.Thrust, s.Lift, s.Power = thrust, lift, power
+			StepShip(e, DT, StepCtx{Terrain: f})
+		}
+	}
+	fly(60, 0, 1, true)
+	fly(100, 0, 0, true) // it stops
+	at := radiusOf(e)
+	if at < pad+30 || s.Grounded {
+		t.Fatalf("lift took it %.1f m up", at-pad)
+	}
+	fly(200, 0, 0, true)
+	if d := math.Abs(radiusOf(e) - at); d > 0.05 || Vec(e.Vel).Len() > 0.01 {
+		t.Fatalf("hands off, it moved %.2f m and does %.2f m/s", d, Vec(e.Vel).Len())
+	}
+	// What was sideways when the nose turned is gone after a while.
+	fwd := Rotate(Quat(e.Quat), Vec{0, 0, 1})
+	side := Rotate(Quat(e.Quat), Vec{1, 0, 0})
+	e.Vel = [3]float64(side.Scale(30))
+	fly(60, 1, 0, true)
+	if v := Vec(e.Vel); math.Abs(v.Dot(side)) > 1 || v.Dot(fwd) < 30 {
+		t.Fatalf("drift %.1f m/s, ahead %.1f m/s", v.Dot(side), v.Dot(fwd))
+	}
+	fly(100, 0, 0, true)
+	// Down from there at full: it touches down softly, and stays.
+	high, bounced := radiusOf(e), false
+	for i := 0; i < 600 && !s.Grounded; i++ {
+		fly(1, 0, -1, true)
+		bounced = bounced || Vec(e.Vel).Dot(terrain.Normalize(Vec(e.Pos))) > 0.1
+	}
+	if !s.Grounded || bounced {
+		t.Fatalf("from %.0f m up it did not land (grounded %v, bounced %v)", high-pad, s.Grounded, bounced)
+	}
+	// Up again and off: it falls, and the stick is dead.
+	fly(60, 0, 1, true)
+	fly(1, 1, 1, false)
+	v0, h0 := Vec(e.Vel).Dot(terrain.Normalize(Vec(e.Pos))), radiusOf(e)
+	fly(40, 1, 1, false)
+	if v := Vec(e.Vel).Dot(terrain.Normalize(Vec(e.Pos))); v > v0-9 {
+		t.Fatalf("engines off at %.0f m: %.1f then %.1f m/s", h0-pad, v0, v)
 	}
 }
 

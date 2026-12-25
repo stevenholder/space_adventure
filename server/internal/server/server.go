@@ -775,7 +775,8 @@ func (s *Server) tick() {
 		case *sim.VehicleState:
 			v.Throttle, v.Steer = 0, 0
 		case *sim.ShipState:
-			v.Thrust, v.Roll, v.YawRate, v.PitchRate, v.Boost, v.Cruise = 0, 0, 0, 0, false, false
+			v.Thrust, v.Lift, v.Roll, v.YawRate, v.PitchRate = 0, 0, 0, 0, 0
+			v.Boost, v.Cruise, v.Power = false, false, false
 		}
 	}
 	// Everyone else is an obstacle too: on-foot players and live NPCs as
@@ -1028,12 +1029,19 @@ func (s *Server) tick() {
 	}
 }
 
-// steerShip gives a ship its pilot's input for one step.
+// steerShip gives a ship its pilot's input for one step. What they last sent on
+// foot is no flying: the engines run and hold it, until the first input from the seat.
 func (c *client) steerShip(v *sim.ShipState, w *protocol.Input) {
+	if w.Mode != 1 {
+		v.Power = true
+		return
+	}
 	v.Thrust = float64(w.MoveX)
 	v.Roll = float64(w.MoveY)
 	v.YawRate = float64(w.LookDir[0])
 	v.PitchRate = float64(w.LookDir[1])
+	v.Lift = float64(w.LookDir[2])
+	v.Power = w.ActionMask&protocol.ActionEnginesOff == 0
 	v.Boost = w.ActionMask&protocol.ActionBoost != 0
 	v.Cruise = w.ActionMask&protocol.ActionCruise != 0
 	v.EffMult = c.flightMult

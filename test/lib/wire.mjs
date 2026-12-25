@@ -38,7 +38,7 @@ export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3, LOCK
 export const PROTOCOL_VERSION = 3
 // AIM (Phase 28): aiming down sights — on foot half walk speed, sprint
 // ignored, and the shot cone x the weapon's spread_ads.
-export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008, CRUISE: 0x0010 }
+export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008, CRUISE: 0x0010, ENGINES_OFF: 0x0020 }
 
 // ---------------------------------------------------------------- encode
 export function encodeHello(clientVer, name) {

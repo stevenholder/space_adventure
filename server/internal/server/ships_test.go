@@ -131,8 +131,19 @@ func TestPilotInputFliesShip(t *testing.T) {
 	}
 
 	start := sim.Vec(ship.Pos)
-	// Mode 1: v = [thrust, roll, yaw_rate, pitch_rate, 0]; nose-up + thrust.
-	for seq := uint16(1); seq <= 60; seq++ {
+	// The last input from on foot, a look along +Z, is no lift.
+	for seq := uint16(1); seq <= 10; seq++ {
+		a.sendFrame(t, protocol.EncodeInput(protocol.Input{MoveX: 1, LookDir: [3]float32{0, 0, 1}, Seq: seq}))
+		rowOf(t, a, ship.ID)
+	}
+	s.mu.Lock()
+	lay := sim.Vec(ship.Pos).Sub(start).Len()
+	s.mu.Unlock()
+	if lay > 0.05 {
+		t.Fatalf("ship moved %.2f m by its pilot's last step on foot", lay)
+	}
+	// Mode 1: v = [thrust, roll, yaw_rate, pitch_rate, lift]; nose-up + thrust.
+	for seq := uint16(11); seq <= 70; seq++ {
 		a.sendFrame(t, protocol.EncodeInput(protocol.Input{
 			MoveX: 1, LookDir: [3]float32{0, 2, 0}, Seq: seq, Mode: 1,
 		}))

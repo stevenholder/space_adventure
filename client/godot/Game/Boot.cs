@@ -1264,13 +1264,13 @@ namespace SpaceAdventure.Game
             // Tab swaps the hand between the gun and the melee weapon (when
             // both are worn). The server answers with `equipped`; flipping
             // here too means the swap shows on the frame the key went down.
-            if (_input.Pressed(Binds.Of("swap")) && _character.Primary != "" && _character.Melee != "")
+            if (!Piloting && _input.Pressed(Binds.Of("swap")) && _character.Primary != "" && _character.Melee != "")
             {
                 _character.WieldMelee = !_character.WieldMelee;
                 _net.Send(Character.WieldCmd(NextCmdSeq(), _character.WieldMelee));
             }
-            if (Piloting) { if (_input.Pressed(Binds.Of("reload"))) CruiseKey(_input.Held(Binds.Of("back")) ? -1 : 0); } // Cruise.cs: the pilot's R is the cruise drive's
-            else if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
+            ShipKeys(); // ShipControls.cs
+            if (!Piloting && _input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
             {
                 _net.Send(Character.ReloadCmd(NextCmdSeq()));
                 // Cosmetic and local, like the muzzle flash: the arms time
@@ -1283,8 +1283,8 @@ namespace SpaceAdventure.Game
             // row (Shift is also sprint — a hotkey while sprinting fires the
             // shift row, which is what a modifier means).
             _hotbarView.Shift = (Hotbar.ShiftRow && _input.Held(Binds.Of("sprint"))) || _rigShift;
-            foreach (Key k in Hotbar.Keys)
-                if (_input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
+            foreach (Key k in Hotbar.Keys) // a pilot's keys fly
+                if (!Piloting && _input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
             if (_input.Pressed(Binds.Of("bags"))) ToggleLocker(false);
             if (_input.Pressed(Binds.Of("journal")))
             {
@@ -1298,7 +1298,7 @@ namespace SpaceAdventure.Game
                 if (open) _journalView.Show(false);
             }
             if (_input.Pressed(Binds.Of("skills"))) ToggleSkills();
-            if (_input.Pressed(Binds.Of("gunsmith"))) ToggleGunsmith(); // Phase 32
+            if (!Piloting && _input.Pressed(Binds.Of("gunsmith"))) ToggleGunsmith(); // Phase 32
 
             // The map and the panels want the pointer. Movement keeps working
             // under either.
@@ -1631,23 +1631,12 @@ namespace SpaceAdventure.Game
 
             if (Piloting)
             {
-                // Pilot: mode 1, v = [thrust, roll, yaw_rate, pitch_rate, 0]
+                // Pilot: mode 1, v = [thrust, roll, yaw_rate, pitch_rate, lift]
                 // (GDD flight input map). Mouse deltas were accumulated per
-                // frame; convert to rad/s over the tick. Rightward drag →
-                // negative yaw (left turn positive, RH rule about +Y); upward
-                // drag (pointer −Y) → negative pitch, which is nose up.
-                double yaw = -_mouseAccum.X / Rules.DT * KRate;
-                double pitch = _mouseAccum.Y / Rules.DT * KRate;
+                // frame; convert to rad/s over the tick.
+                FlightInput finp = Stick(_input.Held, _mouseAccum * (float)(KRate * _settings.MouseSensitivity / Rules.DT));
                 _mouseAccum = Vector2.Zero;
-                var finp = new FlightInput
-                {
-                    Thrust = li.MoveY,
-                    Roll = -li.MoveX, // A (strafe −1) = roll left = +1
-                    YawRate = yaw,
-                    PitchRate = pitch,
-                    Boost = (li.ActionMask & Net.Action.Sprint) != 0,
-                    Cruise = _cruiseOn,
-                };
+                (finp.Cruise, finp.Off) = (_cruiseOn, _enginesOff);
                 RigPilot(ref finp); // Travel.cs
                 _flown = finp;
                 _ship.Colliders = WithMovingBodies(_seatVehicle);
@@ -1656,8 +1645,8 @@ namespace SpaceAdventure.Game
                 CruiseStepped(finp.Thrust);
                 _net.Send(Encode.Input(
                     (float)finp.Thrust, (float)finp.Roll,
-                    (float)finp.YawRate, (float)finp.PitchRate, 0,
-                    (ushort)((finp.Boost ? Net.Action.Boost : 0) | (finp.Cruise ? Net.Action.Cruise : 0)), _seq, 1));
+                    (float)finp.YawRate, (float)finp.PitchRate, (float)finp.Lift,
+                    (ushort)((finp.Boost ? Net.Action.Boost : 0) | (finp.Cruise ? Net.Action.Cruise : 0) | (finp.Off ? Net.Action.EnginesOff : 0)), _seq, 1));
                 return;
             }
             if (_seat == 1)
@@ -2331,7 +2320,7 @@ namespace SpaceAdventure.Game
             else _hudView.SetCrosshair(0f, 1f, (float)Clock.Dt);
             bool instruments = Piloting && _views.TryGet(_seatVehicle, out EntityView flown) && ScoutBody.Showing(flown);
             _hudView.SetInstruments(instruments);
-            _hotbarView.Hidden = instruments;
+            _hotbarView.Hidden = Piloting;
             _hotbarView.Refresh(Clock.Now);
             if (_channelEnd > 0)
             {
@@ -4035,6 +4024,7 @@ namespace SpaceAdventure.Game
             StructureChecks(Check);
             SiteChecks(Check);
             BindChecks(Check);
+            ShipControlChecks(Check);
             // Phase 20: the chat log's model (GDD "Chat (Phase 20)", C176).
             var chat = new UI.ChatLog();
             Check("chat: an empty log is not visible", !chat.Visible && chat.Lines.Count == 0);

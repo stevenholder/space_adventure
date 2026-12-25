@@ -26,13 +26,18 @@ namespace SpaceAdventure.Sim
         public const double LandSpeedMax = 8.0;
         public const double BounceK = 0.3;
         public const double LandGrip = 3.0;
+        public const double Assist = 1.5;   // 1/s: how fast running engines stop a drift nobody asked for
+        public const double SinkLand = 5.0; // m/s: on touching down under power, below LandSpeedMax
+        public const double SinkEase = 0.8; // 1/s: and how much more per metre over the ground
         public const double RightRate = 2.0; // 1/s: how fast a landed ship with its engine off comes upright
     }
 
     /// <summary>Pilot input for one tick (PROTOCOL mode 1).</summary>
     public struct FlightInput
     {
-        public double Thrust, Roll, YawRate, PitchRate;
+        public double Thrust, Lift, Roll, YawRate, PitchRate;
+        /// <summary>The engines are switched off: nothing answers, and in atmosphere it falls.</summary>
+        public bool Off;
         public bool Boost;
         /// <summary>The pilot wants the cruise drive on: a level, not a press.</summary>
         public bool Cruise;
@@ -60,10 +65,11 @@ namespace SpaceAdventure.Sim
         public static void Apply(ref ShipSimState s, FlightInput inp, TerrainField t, double dt, Collider[] colliders = null,
                                  Collide.HullSphere[] hull = null, CruiseZone[] zones = null)
         {
-            double thrust = SanitiseAxis(inp.Thrust);
+            double thrust = SanitiseAxis(inp.Thrust), lift = SanitiseAxis(inp.Lift);
             double roll = SanitiseAxis(inp.Roll);
             double yawRate = ClampRate(inp.YawRate);
             double pitchRate = ClampRate(inp.PitchRate);
+            if (inp.Off) thrust = lift = roll = yawRate = pitchRate = 0;
             if (s.Cruising) // slow to turn
             {
                 yawRate = Math.Max(-CruiseRules.Turn, Math.Min(CruiseRules.Turn, yawRate));
@@ -87,16 +93,16 @@ namespace SpaceAdventure.Sim
                 q = QuatNormalize(QuatMul(q, QuatAxisAngle(w * (1 / w.Length), ang)));
 
             // Over a deck always, on a planet once it is down and nobody turns it.
-            if (thrust == 0 && (t.Deck != null || (s.Grounded && wt.X == 0 && wt.Y == 0 && wt.Z == 0))) q = Righted(q, up, 1 - Math.Exp(-FlightRules.RightRate * dt));
+            if (thrust == 0 && lift == 0 && (t.Deck != null || (s.Grounded && wt.X == 0 && wt.Y == 0 && wt.Z == 0))) q = Righted(q, up, 1 - Math.Exp(-FlightRules.RightRate * dt));
 
-            Vec3 fwd = Quat.Rotate(q, new Vec3(0, 0, 1));
+            Vec3 fwd = Quat.Rotate(q, new Vec3(0, 0, 1)), top = Quat.Rotate(q, new Vec3(0, 1, 0));
 
             // 1a. The cruise drive: whether it charges, runs or is off.
             double room = CruiseZone.Room(zones, pos, fwd);
-            if (!inp.Cruise || !s.Space || thrust < 0 || room <= 0) { s.Charge = 0; s.Cruising = false; }
+            if (!inp.Cruise || inp.Off || !s.Space || thrust < 0 || room <= 0) { s.Charge = 0; s.Cruising = false; }
             else if (!s.Cruising && ++s.Charge >= CruiseRules.Charge) { s.Charge = 0; s.Cruising = true; }
 
-            // 2. Translation — thrust along ship forward; damp in atmosphere.
+            // 2. Translation — thrust along ship forward, lift along its top; running engines stop any other drift (flight.go).
             double em = inp.EffMult <= 0 ? 1 : inp.EffMult;
             double accel = FlightRules.Accel * em, cap = FlightRules.Vmax;
             if (inp.Boost) { accel = FlightRules.AccelBoost * em; cap = FlightRules.VmaxBoost; }
@@ -115,14 +121,30 @@ namespace SpaceAdventure.Sim
             }
             else
             {
-                vel += fwd * (accel * factor * dt);
-                if (thrust == 0 && !s.Space) vel *= Math.Exp(-FlightRules.Damp * dt);
+                vel = vel + fwd * (accel * factor * dt) + top * (accel * lift * dt);
+                if (!inp.Off)
+                {
+                    double stop = 1 - Math.Exp(-FlightRules.Assist * dt);
+                    Vec3 ahead = fwd * Vec3.Dot(vel, fwd), rise = top * Vec3.Dot(vel, top);
+                    vel -= (vel - ahead - rise) * stop;
+                    if (lift == 0) vel -= rise * stop;
+                    if (thrust == 0 && !s.Space) vel -= ahead * stop;
+                }
+                else if (!s.Space) vel *= Math.Exp(-FlightRules.Damp * dt);
                 double l = vel.Length;
                 if (l > cap) vel *= cap / l;
             }
 
-            // 3. Gravity — airborne and in atmosphere only.
-            if (!s.Grounded && !s.Space) vel -= up * (Rules.Gravity * dt);
+            // 3. Gravity — airborne, in atmosphere, engines off. With them on and no thrust it sinks no faster than it can still land from there.
+            if (!s.Grounded && !s.Space)
+            {
+                if (inp.Off) vel -= up * (Rules.Gravity * dt);
+                else if (thrust == 0)
+                {
+                    double most = FlightRules.SinkLand + FlightRules.SinkEase * Math.Max(0, pos.Length - t.SampleRadius(up)), vr = Vec3.Dot(vel, up);
+                    if (vr < -most) vel -= up * (vr + most);
+                }
+            }
 
             // Grounded grip (GDD "Landing").
             if (s.Grounded)

@@ -62,11 +62,12 @@ const (
 
 // action_mask bits (PROTOCOL.md constants).
 const (
-	ActionSprint uint16 = 0x0001
-	ActionJump   uint16 = 0x0002
-	ActionBoost  uint16 = 0x0004 // Phase 5
-	ActionAim    uint16 = 0x0008 // Phase 28: aiming down sights (on foot)
-	ActionCruise uint16 = 0x0010 // cruise drive (mode 1), a level: held while the pilot wants it
+	ActionSprint     uint16 = 0x0001
+	ActionJump       uint16 = 0x0002
+	ActionBoost      uint16 = 0x0004 // Phase 5
+	ActionAim        uint16 = 0x0008 // Phase 28: aiming down sights (on foot)
+	ActionEnginesOff uint16 = 0x0020 // the pilot has switched the engines off (mode 1), a level
+	ActionCruise     uint16 = 0x0010 // cruise drive (mode 1), a level: held while the pilot wants it
 )
 
 // hit event flags (PROTOCOL.md "event payloads"): the trailing u8 every

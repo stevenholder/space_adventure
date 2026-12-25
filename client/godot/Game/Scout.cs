@@ -101,36 +101,21 @@ namespace SpaceAdventure.Game
             (_rigSpeed, _rigHovers) = (up * 7, true);
             if (!await Until(() => Height() > 9, 25)) { Quit("it does not climb"); return; }
             await Shot("04-climb");
-            await Until(() => Height() > 80, 20);
-            // Along at a height: what gravity takes is asked for again.
-            async System.Threading.Tasks.Task Along(double speed, double seconds)
-            {
-                for (double end = Clock.Now + seconds; Clock.Now < end;)
-                {
-                    _rigSpeed = ahead * speed + up * Math.Clamp((110 - Height()) * .6, -8, 14);
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                }
-            }
-            // The nose along the horizon, or down at the port, for as long as it takes to look.
-            async System.Threading.Tasks.Task Level(Vec3 nose, string name)
-            {
-                (_rigSpeed, _rigCourse) = (null, nose);
-                await Shot(name, 1.7);
-                _rigCourse = ahead;
-            }
-            await Along(38, 4);
-            await Level(ahead, "05-ahead");
-            await Along(20, 2);
-            await Level(ahead * -1 - up * .35, "06-port");
-            await Along(-20, 3);
-            await Shot("07-back");
+            await Until(() => Height() > 60, 20);
+            _rigSpeed = ahead * 38;
+            await Shot("05-ahead", 4);
+            (_rigCourse, _rigSpeed) = (ahead * -1, ahead * -25);
+            await Shot("06-turn", 1.3);
+            await Until(() => false, 2);
+            _rigCourse = ahead * -1 - up * .4;
+            await Shot("07-port", 1.2);
             bool low = false;
-            for (double end = Clock.Now + 90; Clock.Now < end && Height() > .3;) // to a point over the pad, and down on it
+            for (double end = Clock.Now + 60; Clock.Now < end && !_ship.State.Grounded;) // to a point over the pad, and down on it
             {
                 Vec3 off = pad - _ship.State.Pos, flat = off - up * Vec3.Dot(off, up);
-                double high = Height();
-                _rigSpeed = flat.Normalized() * Math.Min(12, 1.2 * Math.Sqrt(flat.Length)) * (flat.Length > .4 ? 1 : 0) - up * (flat.Length < 6 ? Math.Clamp(high / 6, 1.2, 6) : Math.Clamp((high - 60) * .6, -8, 5));
-                if (high < 16 && !low) { low = true; await Shot("08-landing"); }
+                if (flat.Length > 3) _rigCourse = flat;
+                _rigSpeed = flat.Normalized() * Math.Min(25, .8 * flat.Length) - up * (flat.Length < 2 ? 9 : 0);
+                if (Height() < 14 && !low) { low = true; await Shot("08-landing"); }
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             (_rigCourse, _rigSpeed) = (null, null);
@@ -292,9 +277,9 @@ namespace SpaceAdventure.Game
         private void Fly(float dt, in ScoutFeed feed, double speed)
         {
             bool aloft = feed.Ground > ScoutRules.Standing || !double.IsFinite(feed.Ground);
-            float want = (float)(feed.Ours ? .22 + .78 * Math.Abs(feed.Flown.Thrust) * (feed.Flown.Boost ? 1 : .7) : ScoutRules.PowerSeen(feed.Taken, speed));
+            float want = (float)(feed.Ours && feed.Flown.Off ? 0 : feed.Ours ? .22 + .78 * Math.Max(Math.Abs(feed.Flown.Thrust), .5 * Math.Abs(feed.Flown.Lift)) * (feed.Flown.Boost ? 1 : .7) : ScoutRules.PowerSeen(feed.Taken, speed));
             _power = _seen ? Mathf.MoveToward(_power, want, dt * 1.6f) : want;
-            float lift = feed.Taken && aloft && double.IsFinite(feed.Ground) ? 1 - Mathf.Max(0, _gear) : 0;
+            float lift = feed.Taken && !feed.Flown.Off && aloft && double.IsFinite(feed.Ground) ? 1 - Mathf.Max(0, _gear) : 0;
             foreach (var (paint, lamp) in _engines) { paint.SetShaderParameter("light", _power); lamp.LightEnergy = _power * 1.8f; }
             foreach (var (paint, lamp) in _lifts) { paint.SetShaderParameter("light", lift * .8f); lamp.LightEnergy = lift; }
 
@@ -343,7 +328,7 @@ namespace SpaceAdventure.Game
                 d.Face.Read = read;
                 d.Face.Feed = new FlightFeed { Power = Math.Abs((float)feed.Flown.Thrust) * (feed.Flown.Boost ? 1 : .65f), Gear = 1 - _gear };
                 d.Face.To = (feed.MarkName ?? "").ToUpperInvariant();
-                d.Face.Phase = ScoutRules.Phase(feed.Ground, climb, speed, feed.Cruising, feed.Charging);
+                d.Face.Phase = feed.Flown.Off ? "ENGINES OFF" : ScoutRules.Phase(feed.Ground, climb, speed, feed.Cruising, feed.Charging);
                 d.Face.Left = feed.Mark == null ? "" : ScoutRules.Eta(read.Range, speed);
                 if (d.Face is ScoutFace own) own.Hull = feed.Hull;
                 d.Draw();

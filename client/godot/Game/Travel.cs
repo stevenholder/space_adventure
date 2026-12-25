@@ -398,7 +398,7 @@ public partial class Boot
     private Vec3 _rigShifted; // how far the middle we count from has moved since the start
     private Vec3? _rigCourse; // where the nose goes; null = the player flies
 
-    private bool _rigHovers;  // at that velocity over a planet, for a while
+    private bool _rigHovers;  // with thrust and lift, the nose along the course all the time
     private Vec3? _rigSpeed;  // the velocity to have; the nose then only rests along the course
 
     private void RigPilot(ref FlightInput inp)
@@ -410,19 +410,20 @@ public partial class Boot
         {
             Vec3 missing = want - s.Vel;
             hold = missing.Length < 1;
-            if (_rigHovers && !s.Grounded) // under gravity: the nose mostly up, leaning to where it goes
-            {
-                Vec3 up = s.Pos.Normalized();
-                hold = Vec3.Dot(missing, Quat.Rotate(s.Quat, new Vec3(0, 0, 1))) < 0;
-                course = missing * 1.2 + up * Rules.Gravity;
-            }
-            else if (!hold) course = missing;
+            if (!hold && !_rigHovers) course = missing;
         }
         Vec3 d = Quat.Rotate(new Quat(-s.Quat.X, -s.Quat.Y, -s.Quat.Z, s.Quat.W), course.Normalized());
         inp.YawRate = Math.Clamp(3 * Math.Atan2(d.X, d.Z), -2, 2);
         inp.PitchRate = Math.Clamp(-3 * Math.Atan2(d.Y, d.Z), -2, 2);
         inp.Thrust = d.Z > 0.95 && !hold ? 1 : 0;
         inp.Boost = _rigSpeed == null || _rigSpeed.Value.Length > FlightRules.Vmax;
+        if (!_rigHovers || _rigSpeed is not Vec3 goal) return;
+        // As a player flies it: the nose where it looks, thrust and lift for the way.
+        Vec3 off = goal - s.Vel;
+        inp.PitchRate = Math.Clamp(-3 * Math.Atan2(d.Y, Math.Sqrt(d.X * d.X + d.Z * d.Z)), -1, 1);
+        inp.YawRate = Math.Clamp(inp.YawRate, -1, 1);
+        inp.Thrust = Math.Clamp(Vec3.Dot(off, Quat.Rotate(s.Quat, new Vec3(0, 0, 1))), -1, 1);
+        inp.Lift = Math.Clamp(Vec3.Dot(off, Quat.Rotate(s.Quat, new Vec3(0, 1, 0))), -1, 1);
     }
 
     private async System.Threading.Tasks.Task RigTravel(double outside)

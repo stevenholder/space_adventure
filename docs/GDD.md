@@ -926,25 +926,35 @@ The M1 `gravity` row (9.8 m/s²) applies along local −up while the ship is
 airborne — same world, one gravity. No `terminal_speed` row: the `vmax`
 clamp (40 m/s) caps the descent too.
 
-**Input mapping (M2, pilot seat).** The base section's "mouse —
-yaw/pitch/roll rates" assumes a 3-axis mouse; this project's control device
-is a 2D mouse, so M2 pins the mapping (PROTOCOL v2, mode 1):
+| `flight_assist` | 1.5 | 1/s | how fast running engines stop a drift nobody asked for (#467): 0.7 s to a third of it, quick enough that the ship goes where its nose points |
+| `sink_land`, `sink_ease` | 5.0, 0.8 | m/s, 1/s | the most it sinks under power without thrust: `sink_land + sink_ease · height`. Below `land_speed_max` at the ground, so `Shift` held all the way down lands and never bounces |
+| `key_yaw` | 1.2 | rad/s | the yaw of the keys; 5 s for a full turn |
 
-- W/S → `thrust` ∈ [−1, +1] (forward positive; the base model's 0.5×
-  backward factor applies server-side)
-- mouse X per second since the last input frame · `k_rate` → `yaw_rate`
-  target; sign: rightward drag (dx > 0) → negative rate (positive is a left
-  turn — right-hand rule about local +Y)
-- mouse Y per second · `k_rate` → `pitch_rate` target; sign (corrected at
-  Phase 5 implementation): a POSITIVE rate about local +X is nose DOWN by
-  the right-hand rule (+Y rotates toward +Z), so upward drag (dy < 0) →
-  **negative** rate. The draft claimed the opposite and the first flight
-  script "climbed" by pitching 200° through the ground and out the far
-  side of vertical
-- A/D → `roll` ∈ {+1, 0, −1} (A = roll left, D = roll right); the server's
-  target is `roll · angvel_max_roll`
-- Shift → `action_mask` bit `0x0004` boost (scales thrust, not speed — the
-  base rule)
+**Engines hold the ship up (#467, owner 2026-12-25).** Gravity does not pull on a
+ship whose engines run: with hands off it hovers. They run while a pilot sits in it, until
+the pilot switches them off; the switch goes back on for whoever sits down next. With the engines off, or
+nobody at the controls, nothing answers and gravity wins.
+
+**Input mapping (pilot seat; PROTOCOL mode 1).** The ship has keys of its own, apart from
+those on foot, on the page "Ship" of the bindings; every one can be changed. One key may do
+one thing on foot and another in the ship. What works in both (interact, lock, map,
+backpack, journal, party, skills) needs a key that neither uses.
+
+- `W`/`S` → `thrust` ∈ [−1, +1] (forward positive; the 0.5× backward factor
+  applies in the step)
+- `Space`/`Shift` → `lift` ∈ [−1, +1], up and down along the ship's own top
+- `A`/`D` → `yaw_rate` = ±`key_yaw` (left positive: right-hand rule about local +Y)
+- `Q`/`E` → `roll` ∈ {+1, 0, −1} (left positive); the target is `roll · angvel_max_roll`
+- `Ctrl` → `action_mask` bit `0x0004` boost (scales thrust and lift, not speed)
+- `R` → cruise drive ("Cruise drive" below); `I` → engines off or on, bit `0x0020`
+- Mouse: its speed · `k_rate` · the look sensitivity of the settings is a rate. Right and left
+  yaw, up and down pitch, and it adds to the keys. The player picks for each way
+  of the mouse what it turns (yaw, pitch, roll or nothing) and may turn it round. Unless
+  inverted, right is a turn or roll to the right, and down is nose down (a positive
+  `pitch_rate`: +Y rotates toward +Z).
+
+Boost on `Ctrl`, engines on `I`, and up being the ship's and not the planet's: accepted by the
+owner 2026-12-25.
 
 The client sends the **target rates as values** — current command state,
 latest wins, the M1 input semantics — so replay re-integrates the buffered
@@ -954,7 +964,8 @@ steers the ship, not the view.
 **The step, both ends (Go and TypeScript mirror; `ω` carried):**
 
 ```
-stepShip(s, input, terrain, dt):     # input = (thrust, roll, yaw_rate, pitch_rate, boost), sanitized
+stepShip(s, input, terrain, dt):     # input = (thrust, lift, roll, yaw_rate, pitch_rate, boost, power), sanitized
+  if not power:  thrust, lift, roll, yaw_rate, pitch_rate ← 0
   up   ← normalize(s.pos)
   # 1. Rotation — first-order toward the target, ship frame
   ω_t  ← (pitch_rate, yaw_rate, roll · angvel_max_roll)      # about local +X, +Y, +Z
@@ -964,14 +975,20 @@ stepShip(s, input, terrain, dt):     # input = (thrust, roll, yaw_rate, pitch_ra
        #  rotate(s.quat, ·), a world-axis quat post-multiplied — which
        #  contradicts "rotate about local axes"; ω's components ARE the
        #  local axes' rates, so the local form is the one both sims build)
-  # 2. Translation — thrust along ship forward (semi-implicit, base model)
-  fwd  ← rotate(s.quat, (0, 0, 1))
+  # 2. Translation — thrust along ship forward, lift along its top (semi-implicit)
+  fwd, top ← rotate(q, (0, 0, 1)), rotate(q, (0, 1, 0))
   a    ← fwd · (boost ? accel_boost : accel) · (thrust > 0 ? thrust : 0.5 · thrust)
+       + top · (boost ? accel_boost : accel) · lift
   v    ← s.vel + a · dt
-  if thrust = 0:   v ← v · e^(−damp · dt)
+  if power:      # stops what nobody asked for: sideways always, then per axis
+    k    ← 1 − e^(−flight_assist · dt);  (ahead, rise, side) ← v along (fwd, top, the rest)
+    v    ← v − k · side − (lift = 0 ? k · rise : 0) − (thrust = 0 and not space ? k · ahead : 0)
+  else if not space:  v ← v · e^(−damp · dt)
   if ‖v‖ > (boost ? vmax_boost : vmax):  v ← v · ((boost ? vmax_boost : vmax) / ‖v‖)
   # 3. M2 context — gravity (airborne only), integrate
-  if not in_contact(s.pos, terrain):  v ← v − up · gravity · dt
+  if not in_contact(s.pos, terrain) and not space:
+    if not power:         v ← v − up · gravity · dt
+    else if thrust = 0:   sinks no faster than sink_land + sink_ease · height
   pos  ← s.pos + v · dt
   # 4. Origin-point collision (terrain), exactly like a body's foot point
   dir  ← normalize(pos)
@@ -1004,7 +1021,7 @@ through the canopy, the world.
   so the mount inherits the ship frame). The pilot's mouse never moves the
   camera. In a ship with instruments of its own (`docs/SCOUT.md`) the camera is
   tilted 8 degrees down, so that all of them are in view, and the crosshair, the
-  weapon and the hotbar are not drawn over them; the hotbar's keys still work.
+  weapon and the hotbar are not drawn over them. In any ship the pilot has no hotbar, and its keys fly.
 - **Passenger (seats 2–3):** the seat's eye, free look. The camera mounts at
   the `seat.passenger.i` node; orientation = the client's `look_dir`,
   clamped 1° off ±(ship up) — the M1 clamp applied to the camera's up, which
@@ -1170,8 +1187,7 @@ damage a ship yet; when something can, a hit shall set the charge back to 0, so
 that a fight is not left by pressing a key. Pulling a cruising ship out on
 purpose is not part of this.
 
-**The key** is the one that reloads on foot (`R` unless rebound); in the pilot's
-seat of a ship it does only this. It goes off by itself when the ship drops out.
+**The key** is one of the ship's own (`R` unless rebound). It needs running engines. It goes off by itself when the ship drops out.
 
 **On the screen.** While charging: a ring that fills, and a rising sound.
 Cruising: the speed, the name of the marked world, its distance and the time
@@ -1202,13 +1218,13 @@ At origin-point contact (step 4) with inward radial speed `vr`:
   when somebody aboard is down, or there is no room for all.
 - **On a station's deck** (`docs/SERVER-MESH.md` "The station") the same holds,
   with its flat floor for the terrain and `space` false from the floor to the
-  roof. In addition, while thrust is 0 the ship turns upright: each tick by the
+  roof. In addition, while thrust and lift are 0 the ship turns upright: each tick by the
   part `1 − exp(−right_rate · dt)` of the angle between its up and the local up,
   `right_rate` 2.0 /s. A ship on its nose would rest on the hull under the floor
   and never have landed.
 - **A landed ship stands on its gear** (#458; default chosen, open to review).
-  On a planet it turns upright by the same rule once it is grounded, thrust is 0
-  and nobody turns it. Before, it stayed as it came down, on its nose or its side.
+  On a planet it turns upright by the same rule once it is grounded, thrust and
+  lift are 0 and nobody turns it. Before, it stayed as it came down, on its nose or its side.
 
 ### Vehicles are things in the world
 

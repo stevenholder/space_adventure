@@ -22,7 +22,7 @@ namespace SpaceAdventure.Game
         {
             switch (e)
             {
-                case InputEventKey k when k.Pressed && !k.Echo:
+                case InputEventKey k when k.Pressed && !k.Echo && k.PhysicalKeycode != Key.None:
                     _pressedThisFrame.Add(k.PhysicalKeycode);
                     break;
                 case InputEventMouseMotion m:

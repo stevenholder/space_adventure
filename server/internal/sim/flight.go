@@ -35,6 +35,9 @@ const (
 	LandSpeedMax = 8.0
 	BounceK      = 0.3
 	LandGrip     = 3.0
+	FlightAssist = 1.5 // 1/s: how fast running engines stop a drift nobody asked for
+	SinkLand     = 5.0 // m/s: on touching down under power, below LandSpeedMax
+	SinkEase     = 0.8 // 1/s: and how much more per metre over the ground
 	RightRate    = 2.0 // 1/s: how fast a landed ship with its engine off comes upright
 )
 
@@ -51,10 +54,13 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		return // tolerant, same rule as every other kind
 	}
 
-	thrust := sanitiseAxis(s.Thrust)
+	thrust, lift := sanitiseAxis(s.Thrust), sanitiseAxis(s.Lift)
 	roll := sanitiseAxis(s.Roll)
 	yawRate := clampRate(s.YawRate)
 	pitchRate := clampRate(s.PitchRate)
+	if !s.Power {
+		thrust, lift, roll, yawRate, pitchRate = 0, 0, 0, 0, 0
+	}
 	if s.Cruising { // slow to turn
 		yawRate = math.Max(-CruiseTurn, math.Min(CruiseTurn, yawRate))
 		pitchRate = math.Max(-CruiseTurn, math.Min(CruiseTurn, pitchRate))
@@ -78,17 +84,17 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	}
 
 	// Over a deck always, on a planet once it is down and nobody turns it.
-	if thrust == 0 && (ground.Deck != nil || s.Grounded && wt == Vec{}) {
+	if thrust == 0 && lift == 0 && (ground.Deck != nil || s.Grounded && wt == Vec{}) {
 		q = righted(q, up, 1-math.Exp(-RightRate*dt))
 	}
 
-	fwd := Rotate(q, Vec{0, 0, 1})
+	fwd, top := Rotate(q, Vec{0, 0, 1}), Rotate(q, Vec{0, 1, 0})
 
 	// 1a. The cruise drive: whether it charges, runs or is off (GDD "Cruise
 	// drive").
 	room := cruiseRoom(ctx.Zones, pos, fwd)
 	switch {
-	case !s.Cruise || !s.Space || thrust < 0 || room <= 0:
+	case !s.Cruise || !s.Power || !s.Space || thrust < 0 || room <= 0:
 		s.Charge, s.Cruising = 0, false
 	case !s.Cruising:
 		if s.Charge++; s.Charge >= CruiseCharge {
@@ -96,7 +102,9 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		}
 	}
 
-	// 2. Translation — thrust along ship forward; damp only in atmosphere.
+	// 2. Translation — thrust along ship forward, lift along its top. Running
+	// engines also stop what nobody asked for: sideways and up or down at once,
+	// and in atmosphere forward too. Without them only the air slows it.
 	accel := FlightAccel * effMult(s.EffMult)
 	cap := FlightVmax
 	if s.Boost {
@@ -121,8 +129,19 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		}
 		vel = fwd.Scale(v)
 	} else {
-		vel = vel.Add(fwd.Scale(accel * factor * dt))
-		if thrust == 0 && !s.Space {
+		vel = vel.Add(fwd.Scale(accel * factor * dt)).Add(top.Scale(accel * lift * dt))
+		if s.Power {
+			stop := 1 - math.Exp(-FlightAssist*dt)
+			ahead, rise := fwd.Scale(vel.Dot(fwd)), top.Scale(vel.Dot(top))
+			side := vel.Sub(ahead).Sub(rise)
+			vel = vel.Sub(side.Scale(stop))
+			if lift == 0 {
+				vel = vel.Sub(rise.Scale(stop))
+			}
+			if thrust == 0 && !s.Space {
+				vel = vel.Sub(ahead.Scale(stop))
+			}
+		} else if !s.Space {
 			vel = vel.Scale(math.Exp(-FlightDamp * dt))
 		}
 		if l := vel.Len(); l > cap {
@@ -130,9 +149,17 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		}
 	}
 
-	// 3. Gravity — airborne and in atmosphere only.
+	// 3. Gravity — airborne, in atmosphere, and only with the engines off. With
+	// them on and no thrust it sinks no faster than it can still land from there.
 	if !s.Grounded && !s.Space {
-		vel = vel.Sub(up.Scale(Gravity * dt))
+		if !s.Power {
+			vel = vel.Sub(up.Scale(Gravity * dt))
+		} else if thrust == 0 {
+			most := SinkLand + SinkEase*math.Max(0, pos.Len()-ground.SampleRadius(up))
+			if vr := vel.Dot(up); vr < -most {
+				vel = vel.Sub(up.Scale(vr + most))
+			}
+		}
 	}
 
 	// Grounded grip (GDD "Landing"): a landed ship slides to a stop and
