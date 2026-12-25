@@ -460,7 +460,7 @@ func TestEditAndDeleteEndOwnership(t *testing.T) {
 }
 
 // F28: a host of haven neither reads, overwrites nor deletes a building of
-// home, even with its id; nor does a character write another's storage.
+// another place, even with its id; nor does a character write another's storage.
 func TestBuildingsStayInTheirPlace(t *testing.T) {
 	w := newWorld(t)
 	w.ok(w.st.PutStructure(ctx, &store.Structure{ID: "s_1", Owner: "x", Item: "structure.chest", Planet: "space"}))
@@ -474,8 +474,8 @@ func TestBuildingsStayInTheirPlace(t *testing.T) {
 	if len(got) != 1 || got[0].ID != "s_2" || got[0].Planet != "haven" || len(got[0].Stacks) != 1 {
 		t.Fatalf("haven's buildings: %+v", got)
 	}
-	if n := w.count(`SELECT count(*) FROM structure WHERE id = 's_1' AND item = 'structure.chest' AND planet = 'home'`); n != 1 {
-		t.Fatal("home's chest was touched")
+	if n := w.count(`SELECT count(*) FROM structure WHERE id = 's_1' AND item = 'structure.chest' AND planet = 'space'`); n != 1 {
+		t.Fatal("space's chest was touched")
 	}
 	c := w.take(h, "kade", haven)
 	for _, st := range []store.Structure{{ID: "bank:tok-vex", Owner: "tok-vex"}, {ID: "bank:tok-vex", Owner: "tok-kade"}, {ID: "s_2", Owner: "tok-kade"}} {

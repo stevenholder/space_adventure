@@ -563,7 +563,7 @@ M1 (store and two processes), M3 (over the wire) or M4 (under load).
 | F25 | A save holds the host's row while a takeover starts | the new owner, after waiting; it reads that save | reconnects | M1 |
 | F26 | Gateway dies right after commit | destination | attaches to the destination, no `4001` | M3 |
 | F27 | Gateway **and** destination die right after commit | the next host of that place | as F6 | M3 |
-| F28 | A host of `haven` meets a `home` building with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
+| F28 | A host of `haven` meets a building of another place with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
 | F29 | A client is slow to build the destination | destination | flies on; the ground appears when built | M3 |
 | F30 | A renewal, a save or a commit waits for a lock while the lease runs out | nobody; it is refused once it has the lock | reconnects | M1 |
 | F31 | The database's primary is lost and a standby takes over without the last commits | whoever the standby's rows name; saves built on lost ones are refused by epoch or `save_rev` | back to the last state the standby had, perhaps on the other side of a border | M4 |

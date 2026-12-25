@@ -274,6 +274,9 @@ const histHook = (now) => { for (const id of blobIds) { const e = ents.get(id); 
 snapHooks.add(histHook)
 const posAgo = (id, ms) => { const h = hist.get(id), t = Date.now() - ms; let best = h[h.length - 1]; for (const s of h) if (s.at <= t) best = s; return best.pos }
 
+// First past the west side of the landing pad: the ferry may stand on it, right
+// across the straight line, and nobody pushes a parked vehicle away.
+await walkTo(scale(norm([0, R, 62]), dist(me(), [0, 0, 0])), 3, 600)
 // The walk: bearing to the herd centre, sprinting; on a wedge (< 1 m in 3 s)
 // swing the bearing +/-35 degrees for 3 s and try again.
 const centre = scale(norm(proof.origin_dir), R)

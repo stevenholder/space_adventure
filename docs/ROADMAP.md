@@ -8,8 +8,8 @@ contested ground or wildlife. Defaults chosen, open to review: on a database tha
 still has `home` rows, a character lands at Haven with its belongings and what
 stood on `home` stays in the database, unread
 ([Haven](HAVEN.md#a-database-from-the-old-planet)); the old FIRST STEPS card, which
-named places on the old planet, went with it (what a new player needs on Haven is
-[#157](https://github.com/stevenholder/space_adventure/issues/157)). Phases below that
+named places on the old planet, went with it (how new players manage on Haven is
+[#166](https://github.com/stevenholder/space_adventure/issues/166)). Phases below that
 speak of a 150 m planet, craters or the Spire are history.
 
 **#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Build the
