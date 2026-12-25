@@ -227,12 +227,18 @@ func TestTakeSaveRelease(t *testing.T) {
 	_, err = h.TakeCharacter(ctx, "tok-nobody", haven)
 	w.want(err, ErrNoCharacter)
 
+	if n, err := Online(ctx, w.st.DB); err != nil || n != 1 {
+		t.Errorf("online: %d, %v", n, err)
+	}
 	w.ok(save(h, c, 90))
 	row := c.Row.Clone()
 	row.Credits, row.Pos = 80, [3]float64{1, 2, 3}
 	w.ok(h.Save(ctx, Save{Place: haven, Characters: []CharacterSave{{Character: c.Character, Row: &row, Release: true,
 		Safe: &SafePlace{Place: "haven", Pos: row.Pos, Quat: [4]float64{0, 0, 0, 1}}}}}))
 	w.want(save(h, c, 1), ErrNotOwner) // released: over
+	if n, err := Online(ctx, w.st.DB); err != nil || n != 0 {
+		t.Errorf("online after leaving: %d, %v", n, err)
+	}
 	c = w.take(h, "kade", haven)
 	if c.Epoch != 2 || c.Row.Credits != 80 || c.Safe == nil || c.Safe.Pos != row.Pos || c.Rev != 2 {
 		t.Fatalf("taken again: %+v safe %+v", c, c.Safe)

@@ -1,6 +1,6 @@
 // The game's half of a crossing between two hosts of the server mesh
-// (docs/SERVER-MESH.md "Wire"): only with -mesh, a development switch, which
-// asks for it with ?mesh=1. Without it nothing here runs.
+// (docs/SERVER-MESH.md "Wire"). It asks for crossings with ?mesh=1; a server
+// that runs alone has nobody to hand it to and ignores that.
 //
 // The pilot flies on through all of it. The prediction keeps its inputs, the
 // planet is drawn where it is from either side, and the ship and its pilot
@@ -21,7 +21,6 @@ namespace SpaceAdventure.Game;
 
 public partial class Boot
 {
-    private readonly bool _mesh = Flag("-mesh");
     private PlaceDef _here;           // where we are; null until defs, and on a world that is alone
     private PlaceDef _ahead;          // the place of the latest approach
     private bool _groundCame;         // this join sent a terrain: we are on a planet
@@ -101,7 +100,7 @@ public partial class Boot
     {
         List<PlaceDef> places = _character.Defs?.Places;
         if (places == null) return;
-        bool Wanted(PlaceDef p) => p == _drawn || p.Space && _mesh && (_drawn?.Id == "haven" || _here == p);
+        bool Wanted(PlaceDef p) => p == _drawn || p.Space && (_drawn?.Id == "haven" || _here == p);
         foreach (var gone in _stations.Where(s => !Wanted(places.Find(p => p.Id == s.Place.Id))).ToArray())
         {
             gone.Node.QueueFree();
@@ -136,7 +135,7 @@ public partial class Boot
         _stationWork = Work().GetEnumerator();
     }
 
-    private string TravelUrl(string url) => _mesh ? url + (url.Contains('?') ? "&" : "?") + "mesh=1" : url;
+    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1";
 
     /// <summary>Looks at a frame before the game does. True: it was for here.</summary>
     private bool TravelFrame(Net.Frame frame)
@@ -230,7 +229,7 @@ public partial class Boot
         _here = place;
         Frame.Middles = place?.Space != true ? new[] { Vec3.Zero }
             : _character.Defs.Places.Where(p => !p.Space).Select(MiddleOf).ToArray();
-        _ship.Walls = _mesh ? WallsOf(place, _character.Defs.Places) : Array.Empty<TravelWall>();
+        _ship.Walls = WallsOf(place, _character.Defs.Places);
         _ship.Zones = PlaceDef.CruiseZones(_character.Defs.Places, place);
         DrawStations();
         GD.Print($"travel: in {place?.Id ?? "a world of its own"}");

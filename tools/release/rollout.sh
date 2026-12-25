@@ -13,6 +13,8 @@
 #                          image this run applied, explicitly back to the
 #                          baseline revision, verified by image)
 #   status unreadable   -> retried; still unreadable: NO undo, exit 4
+# One that fails takes all of this run's with it: every deployment with an
+# --applied-image is undone, `server` last (lib-deploy.sh, SEVERAL AT ONCE).
 # A deployment without --applied-image is never undone automatically (its
 # ownership cannot be confirmed): exit 4 and the RUNBOOK by-hand path.
 # Exit codes: lib-deploy.sh (0, 1 verified undo, 3 incomplete, 4 no undo).
@@ -53,7 +55,12 @@ for d in "${DEPLOYS[@]}"; do
   esac
   echo "::error::rollout of deploy/$d did not complete within $TIMEOUT"
   diag "$d"
-  guarded_undo "$d" "$BASELINE" "$APPLIED_FILE" "${APPLIED[$d]:-}" "$TIMEOUT"
+  if [ -z "${APPLIED[$d]:-}" ]; then
+    guarded_undo "$d" "$BASELINE" "$APPLIED_FILE" "" "$TIMEOUT"; exit $?
+  fi
+  pairs=()
+  for o in "${DEPLOYS[@]}"; do [ -z "${APPLIED[$o]:-}" ] || pairs+=("$o=${APPLIED[$o]}"); done
+  undo_all "$d" "$BASELINE" "$APPLIED_FILE" "$TIMEOUT" "${pairs[@]}"
   exit $?
 done
 echo "rollout complete: ${DEPLOYS[*]}"

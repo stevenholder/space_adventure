@@ -1,8 +1,12 @@
-# One sector host. ../haven and ../space name it and say which place it holds.
+# One sector host. ../haven, ../space and the others name it and say which place
+# it holds. Nothing of an environment is in here: the development stack's is
+# patched in by ../kustomization.yaml, production's by ../../prod/game.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: sector
+  labels:
+    app.kubernetes.io/name: sector
 spec:
   replicas: 1
   # The old host saves and gives up the place before the new one starts. Two
@@ -11,8 +15,12 @@ spec:
   strategy:
     type: Recreate
   selector:
-    matchLabels: {}
+    matchLabels:
+      app.kubernetes.io/name: sector
   template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sector
     spec:
       # SA_SHUTDOWN_NOTICE, the final saves and the HTTP shutdown.
       terminationGracePeriodSeconds: 60
@@ -20,8 +28,7 @@ spec:
         runAsNonRoot: true
       containers:
         - name: server
-          image: space-adventure/server:mesh
-          imagePullPolicy: Never # `make mesh-up` loads it
+          image: space-adventure/server
           env:
             - name: SA_MESH
               value: "1"
@@ -42,20 +49,6 @@ spec:
                 secretKeyRef:
                   name: mesh-secret
                   key: SA_MESH_SECRET
-            - name: DATABASE_URL
-              valueFrom:
-                secretKeyRef:
-                  name: postgres-auth
-                  key: DATABASE_URL
-            - name: DEPLOY_ENV
-              value: kind-mesh
-            # As on kind: the harness joins with made-up tokens and buys things.
-            - name: SA_GUESTS
-              value: "1"
-            - name: SA_START
-              value: "credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"
-            - name: SA_SHUTDOWN_NOTICE
-              value: 10s
           ports:
             - name: http
               containerPort: 8080
@@ -90,9 +83,16 @@ apiVersion: v1
 kind: Service
 metadata:
   name: sector
+  labels:
+    app.kubernetes.io/name: sector
 spec:
+  selector:
+    app.kubernetes.io/name: sector
   # Inside the cluster only, for looking at one host past the gateway.
   ports:
     - name: http
       port: 8080
       targetPort: http
+    - name: metrics
+      port: 9100
+      targetPort: metrics

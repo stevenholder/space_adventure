@@ -1,6 +1,5 @@
 // Command gateway is the public door of a server mesh (docs/SERVER-MESH.md):
-// it relays each player to the host that has their character. Development
-// only, like SA_MESH.
+// it relays each player to the host that has their character.
 //
 //	DATABASE_URL       the mesh's Postgres
 //	SA_MESH_SECRET     shared with the hosts, 16 characters or more

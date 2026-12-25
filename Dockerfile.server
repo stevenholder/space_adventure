@@ -10,14 +10,14 @@ COPY server/ ./
 # The Makefile passes the git rev; an unset one builds a server that honestly
 # says "dev".
 ARG BUILD_ID=dev
-# CMD=gateway builds the mesh's gateway instead (deploy/mesh, development only).
-ARG CMD=server
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath \
-      -ldflags="-s -w -X main.buildID=${BUILD_ID}" -o /out/server ./cmd/${CMD}
+      -ldflags="-s -w -X main.buildID=${BUILD_ID}" -o /out/ ./cmd/server ./cmd/gateway
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/server /server
+# The mesh's public door (docs/SERVER-MESH.md): the same image, started as /gateway.
+COPY --from=build /out/gateway /gateway
 EXPOSE 8080 9100
 ENTRYPOINT ["/server"]

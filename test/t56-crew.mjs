@@ -35,7 +35,7 @@ check('ada sits in her ship', await boardShip(ada, ship))
 let bo, client
 if (process.env.GODOT) {
   const p = spawn(process.env.GODOT, ['--headless', '--path', fileURLToPath(new URL('../client/godot', import.meta.url)), '--', '-serverUrl', url,
-    '-token', `t56-bo-${run}`, '-rigName', 'bo', '-mesh', '-rigTravel', '1', '-rigPassenger', 'ada', '-quitAfter', '200'], { stdio: ['ignore', 'pipe', 'pipe'] })
+    '-token', `t56-bo-${run}`, '-rigName', 'bo', '-rigTravel', '1', '-rigPassenger', 'ada', '-quitAfter', '200'], { stdio: ['ignore', 'pipe', 'pipe'] })
   client = { out: '', code: undefined }
   p.stdout.on('data', (d) => { client.out += d }); p.stderr.on('data', (d) => { client.out += d })
   p.on('exit', (code) => { client.code = code })

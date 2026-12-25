@@ -9,7 +9,7 @@
 #   ... --yes-delete <n>
 #       deletes, if there are exactly <n> characters (the count it showed)
 #
-# Order: stop the server (its players are warned and saved; a running one
+# Order: stop the game, the gateway and every host of the mesh (its players are warned and saved; a running one
 # would write its characters back) -> back up and check the backup -> delete
 # in one transaction -> start the server again, also when a step failed.
 # Do not run it while a release is running.
@@ -80,19 +80,21 @@ if [ -z "$EXPECT" ]; then
 fi
 [ "$EXPECT" = "${now%%|*}" ] || { echo "wipe: you confirmed $EXPECT characters but there are ${now%%|*}; nothing changed" >&2; exit 1; }
 
-replicas=$(k get deploy/server -o jsonpath='{.spec.replicas}')
-[ "$replicas" = 1 ] || { echo "wipe: deploy/server wants $replicas replicas, not 1: is a release or a repair under way? Nothing changed" >&2; exit 1; }
+# The gateway or a single host, and the mesh's hosts (docs/SERVER-MESH.md).
+GAME='app.kubernetes.io/name in (server, sector)'
+odd=$(k get deploy -l "$GAME" -o jsonpath='{range .items[*]}{.metadata.name}={.spec.replicas}{"\n"}{end}' | grep -v '=1$' || true)
+[ -z "$odd" ] || { echo "wipe: replicas are not 1: $odd: is a release or a repair under way? Nothing changed" >&2; exit 1; }
 start() {
   echo "starting the server"
-  k scale deploy/server --replicas=1 && k rollout status deploy/server --timeout=180s ||
-    echo "wipe: THE SERVER IS NOT UP. Look at it, then: kubectl --context $CTX -n $NS scale deploy/server --replicas=1" >&2
+  k scale deploy -l "$GAME" --replicas=1 && k rollout status deploy -l "$GAME" --timeout=180s ||
+    echo "wipe: THE SERVER IS NOT UP. Look at it, then: kubectl --context $CTX -n $NS scale deploy -l '$GAME' --replicas=1" >&2
 }
 trap start EXIT
 echo "stopping the server (players get their warning first)"
-k scale deploy/server --replicas=0
+k scale deploy -l "$GAME" --replicas=0
 # The pod itself, not the deployment's status: a terminating server still saves.
 for _ in $(seq 120); do
-  left=$(k get pods -l app.kubernetes.io/name=server -o name)
+  left=$(k get pods -l "$GAME" -o name)
   [ -n "$left" ] || break
   sleep 1
 done
