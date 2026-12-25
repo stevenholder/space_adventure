@@ -308,6 +308,15 @@ and aims at its target (defaults, open to review).
 left hand goes for the magazine and comes back, for as long as that weapon's
 reload takes ([MOVES](MOVES.md) "Shown actions").
 
+**You see what another player does.** A throw, a medkit or a stim, and a hand
+reaching for a bag, a chest or a site play from the waist up while the legs
+keep running; with a gun in both hands only the left one leaves it (defaults,
+open to review). Somebody who gathers by hand puts the weapon away and
+strikes with a pry bar, or holds the drill or cutter to the work; at a
+station the hands go to it again and again; crafting by hand, picking up a structure, breaching a vehicle, reviving and executing are done
+on one knee with empty hands. A flinch or a one-handed swing on the move no
+longer stops the legs.
+
 **A jump is seen.** A player off the ground plays `jump` (as long as a jump
 on level ground hangs, 0.92 s), then `fall` until it lands, and `land` when
 it comes down standing; armed, the gun stays where it was held. It reads the

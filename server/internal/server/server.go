@@ -1832,7 +1832,11 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			Gather: func(node uint32, ticks int, hand bool) bool {
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				return s.startGather(c, node, ticks, hand)
+				ok := s.startGather(c, node, ticks, hand)
+				if ok && !hand {
+					c.gather.tool = p.Equipped["tool"].Item
+				}
+				return ok
 			},
 			Craft: func(at uint32, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
 				s.mu.Lock()

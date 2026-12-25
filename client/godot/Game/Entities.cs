@@ -69,6 +69,13 @@ namespace SpaceAdventure.Game
         /// <summary>How its hands hold that: null for a creature, an empty hand, or in the first frames.</summary>
         public ThirdPersonHold Grip => Held != null && GodotObject.IsInstanceValid(Held) ? Held.GetChildren().OfType<AlignToForearm>().FirstOrDefault()?.Tp : null;
         public string HeldItem = "";
+        /// <summary>What it holds while it works, instead of its weapon ("": nothing); null: it does not work.</summary>
+        public string Tool;
+        public double WorkUntil;
+        /// <summary>When it next reaches for the station it works at; -1: it does not.</summary>
+        public double ReachAt = -1;
+        /// <summary>What belongs in its hand now.</summary>
+        public string InHand => Tool ?? EquippedItem ?? "";
         /// <summary>When the weapon in the hand is down and the next one comes up (docs/MOVES.md "Weapon swap"); -1: no swap.</summary>
         public double SwapAt = -1;
         /// <summary>Frames the weapon has been in the hand: it is posed on the third, and hidden until then.</summary>
@@ -330,8 +337,43 @@ namespace SpaceAdventure.Game
         public void OnAct(uint id, ActEvent act)
         {
             if (!_views.TryGetValue(id, out var v)) return;
-            if (act.Kind == ActEvent.Reload) v.Grip?.Reload(act.Ticks / (double)Rules.TickHz);
+            switch (act.Kind)
+            {
+                case ActEvent.Reload: v.Grip?.Reload(act.Ticks / (double)Rules.TickHz); break;
+                case ActEvent.Throw: v.Anim?.Act("act_throw"); break;
+                case ActEvent.Use: v.Anim?.Act("act_use"); break;
+                case ActEvent.Reach: v.Anim?.Act("act_reach"); break;
+                case ActEvent.Work: Work(v, act.Detail, act.Ticks / (double)Rules.TickHz); break;
+                case ActEvent.Stop: Work(v, "", 0); break;
+            }
         }
+
+        /// <summary>A body kneels by somebody who is down, to revive or to kill them, or (0) nobody does any more.</summary>
+        public void OnTend(uint downed, uint actor)
+        {
+            if (_tends.Remove(downed, out uint before) && before != actor && _views.TryGetValue(before, out var v)) Work(v, "", 0);
+            if (actor == 0) return;
+            _tends[downed] = actor;
+            if (before != actor && _views.TryGetValue(actor, out v)) Work(v, "tend", 60);
+        }
+        private readonly Dictionary<uint, uint> _tends = new Dictionary<uint, uint>();
+
+        /// <summary>
+        /// What a body is at (`act` kind 4, or "tend"), for so long; "" ends it.
+        /// It puts its weapon away for it: `gather` takes a pry bar and strikes,
+        /// `gather:&lt;tool&gt;` holds that tool to the work, `craft:station` keeps
+        /// reaching for it, the rest kneel.
+        /// </summary>
+        private void Work(EntityView v, string what, double seconds)
+        {
+            if (v.Anim == null) return;
+            v.WorkUntil = Clock.Now + seconds + 1;   // the stop says when; this is for one that never comes
+            v.Tool = what == "" ? null : what == "gather" ? PryBar : what.StartsWith("gather:") ? what[7..] : "";
+            v.ReachAt = what == "craft:station" ? Clock.Now + ViewModel.SwapDown : -1;
+            v.Anim.Work = what == "" || what.Contains(':') ? "" : what == "gather" ? "work_swing" : "work_kneel";
+            Equip(v);
+        }
+        private const string PryBar = "prop.prybar";
 
         /// <summary>Records what a `spawn` said, for the row that follows it.</summary>
         public void OnSpawn(Spawn spawn)
@@ -763,10 +805,10 @@ namespace SpaceAdventure.Game
         private void Equip(EntityView view)
         {
             if (view.Model == null) return;
-            bool same = view.HeldItem == view.EquippedItem;
+            bool same = view.HeldItem == view.InHand;
             if (view.Held != null && view.Anim != null && (same || view.Held.IsVisibleInTree()))
             {
-                view.Anim.Armed = same;
+                view.Anim.Armed = same && view.HeldItem != PryBar;
                 view.SwapAt = same ? -1 : view.SwapAt >= 0 ? view.SwapAt : Clock.Now + ViewModel.SwapDown;
             }
             else if (!same) Take(view);
@@ -775,29 +817,40 @@ namespace SpaceAdventure.Game
         /// <summary>Every frame: the next weapon once the old one is down, and whether the one in the hand shows.</summary>
         private void Carry(EntityView view, bool show)
         {
+            if (view.Tool != null && Clock.Now > view.WorkUntil) Work(view, "", 0);
+            if (view.ReachAt >= 0 && Clock.Now >= view.ReachAt)
+            {
+                view.ReachAt = Clock.Now + 1.1;
+                view.Anim?.Act("act_reach");
+            }
             if (view.SwapAt >= 0 && Clock.Now >= view.SwapAt) Take(view);
             if (view.Held != null) view.Held.Visible = show && ++view.HeldFrames > 3;
         }
+
+        /// <summary>How an item is held: a tool like a pistol, held to the work.</summary>
+        private string HoldOf(string item) => item == PryBar ? "_melee" : item.StartsWith("tool.") ? "_pistol" : Defs.HoldSuffix(item);
 
         /// <summary>The weapon it should hold, in its hand now.</summary>
         private void Take(EntityView view)
         {
             view.SwapAt = -1;
             if (view.Held != null) { view.Held.QueueFree(); view.Held = null; }
-            string item = view.HeldItem = view.EquippedItem;
-            if (view.Anim != null) { view.Anim.Armed = false; view.Anim.Class = Defs.HoldSuffix(view.EquippedItem ?? ""); }
-            if (string.IsNullOrEmpty(view.EquippedItem)) return;
+            string item = view.HeldItem = view.InHand;
+            if (view.Anim != null) { view.Anim.Armed = false; view.Anim.Class = HoldOf(item); }
+            if (item == "") return;
 
-            string asset = Defs.ItemAsset(view.EquippedItem);
+            string asset = item == PryBar ? item : Defs.ItemAsset(item);
             if (string.IsNullOrEmpty(asset)) return;
 
-            Hold(_assets, view.Model, asset, blade: Defs.Item(view.EquippedItem)?.Melee != null, holdClass: Defs.HoldSuffix(view.EquippedItem), held: weapon =>
+            Hold(_assets, view.Model, asset, blade: item == PryBar || Defs.Item(item)?.Melee != null, holdClass: HoldOf(item), held: weapon =>
             {
                 if (view.HeldItem != item) { weapon.QueueFree(); return; }   // another one since: this model took its time
                 view.Held = weapon;
                 view.HeldFrames = 0;
                 weapon.Visible = false;
-                if (view.Anim != null) view.Anim.Armed = true;
+                // The bar lies along its own X; a fist holds a blade along Z. Its chisel end strikes.
+                if (item == PryBar && AssetRegistry.FindNode(weapon, "grip") is Node3D end) end.Basis = new Basis(Vector3.Forward, Vector3.Up, Vector3.Right);
+                if (view.Anim != null) view.Anim.Armed = item != PryBar;
             });
         }
 
@@ -1755,7 +1808,7 @@ namespace SpaceAdventure.Game
 
         private Node3D _weapon, _proxy, _proxyGrip, _proxyFore;
         private HandIk _ik;
-        private int _handR = -1, _handL = -1, _shoulderL = -1, _upperR = -1, _upperL = -1;
+        private int _handR = -1, _handL = -1, _shoulderL = -1, _chest = -1, _upperR = -1, _upperL = -1;
         private Transform3D _boneToHoldR, _boneToHoldL;   // the hold empties in their hand bones' frames
         private Transform3D _gripInv, _foreInv;           // the weapon's frame from its grip's / fore-end's
         private bool _left, _twoHand, _released;
@@ -1865,6 +1918,7 @@ namespace SpaceAdventure.Game
                 tp._twoHand = hold == "rifle" || hold == "melee2h";
             }
 
+            tp._chest = BoneMirror.Find(sk, "spine_03");
             tp._upperR = BoneMirror.Find(sk, "upperarm_r");
             tp._upperL = BoneMirror.Find(sk, "upperarm_l");
             sk.AddChild(tp);
@@ -1924,6 +1978,14 @@ namespace SpaceAdventure.Game
             if (_proxy != null && IsInstanceValid(_proxy)) _proxy.QueueFree();
             _ik = null;
             QueueFree();
+        }
+
+        /// <summary>The left hand off the weapon for a throw or a reach (ActLayer), in the weapon's frame; null: it stays on.</summary>
+        private Transform3D? Reaching(Skeleton3D sk, Transform3D weapon)
+        {
+            if (_chest < 0 || !sk.HasMeta(ActLayer.WeightMeta) || !sk.HasMeta(ActLayer.HandMeta) || (float)sk.GetMeta(ActLayer.WeightMeta) is not (float k and > 0f)) return null;
+            Transform3D hand = sk.GlobalTransform * sk.GetBoneGlobalPose(_chest) * (Transform3D)sk.GetMeta(ActLayer.HandMeta) * _boneToHoldL;
+            return _proxyFore.Transform.InterpolateWith(weapon.AffineInverse() * Ortho(hand), k);
         }
 
         private static float Smooth(float x) => x * x * (3f - 2f * x);   // no kink at either end
@@ -1996,12 +2058,12 @@ namespace SpaceAdventure.Game
                 Vector3 g = w * _proxyGrip.Position;
                 w = new Transform3D(turn * w.Basis, g + body * move + turn * (w.Origin - g));
             }
-            _ik.Grab[1] = ru >= 0f ? _reload.Hand(ru) : null;
+            _ik.Grab[1] = ru >= 0f ? _reload.Hand(ru) : _left && !off ? Reaching(sk, w) : null;
             if (_proxy != null && IsInstanceValid(_proxy)) _proxy.GlobalTransform = w;
 
             _ik.WeightR = eR;
             _ik.WeightL = eL;
-            if (_left && _offFor == null && eL >= 1f && ru < 0f) _pull = Mathf.Clamp(_pull + 0.5f * (_ik.Short + Slack), 0f, MaxPull);
+            if (_left && _offFor == null && eL >= 1f && _ik.Grab[1] == null) _pull = Mathf.Clamp(_pull + 0.5f * (_ik.Short + Slack), 0f, MaxPull);
 
             if (++_scan % 30 == 0) ScanPieces(sk);
             if (_released && _w <= 0f && _wL <= 0f) Remove();

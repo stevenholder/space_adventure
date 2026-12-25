@@ -63,8 +63,14 @@ func (s *Server) actAfter(c *client, req protocol.Cmd, res protocol.CmdResult) {
 func (c *client) workOf() (what string, ticks int) {
 	switch {
 	case c.gather.node != 0:
+		if c.gather.tool != "" {
+			return "gather:" + c.gather.tool, c.gather.ticks
+		}
 		return "gather", c.gather.ticks
 	case c.craft.active():
+		if c.craft.at != 0 {
+			return "craft:station", c.craft.ticks + (c.craft.left-1)*c.craft.unitTicks
+		}
 		return "craft", c.craft.ticks + (c.craft.left-1)*c.craft.unitTicks
 	case c.pickup.structure != 0:
 		return "pick_up", c.pickup.ticks

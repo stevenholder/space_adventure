@@ -38,7 +38,8 @@ type gatherState struct {
 	node  uint32
 	ticks int
 	from  [3]float64
-	hand  bool // no tool worn: one unit per yield, half XP (Phase 22)
+	hand  bool   // no tool worn: one unit per yield, half XP (Phase 22)
+	tool  string // the worn tool it is done with, "" by hand
 }
 
 // yield is a completed channel waiting for its grant outside s.mu.
