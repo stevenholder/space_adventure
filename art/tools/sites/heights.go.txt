@@ -1,0 +1,38 @@
+package frontier
+
+import (
+	"encoding/binary"
+	"math"
+	"os"
+	"testing"
+
+	"space-adventure/server/data"
+)
+
+// Laid over internal/frontier by heights.mjs; it is no part of the server.
+func TestHeights(t *testing.T) {
+	p, err := Load(data.Frontier())
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := newGen(p)
+	f, id := g.lattice(), os.Getenv("SA_SITE")
+	frame, level := g.where(id)
+	const n = 401
+	h, w := make([]float32, n*n), make([]float32, n*n)
+	for j := range n {
+		for i := range n {
+			d := frame.At(float64(i)*2-400, float64(j)*2-400)
+			h[j*n+i] = float32(f.Sample(d) - Radius - level)
+			w[j*n+i] = float32(math.Max(-99, f.WaterAt(d)-Radius-level))
+		}
+	}
+	for name, v := range map[string][]float32{".h": h, ".w": w} {
+		o, err := os.Create(os.Getenv("SA_HEIGHTS") + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		binary.Write(o, binary.LittleEndian, v)
+		o.Close()
+	}
+}
