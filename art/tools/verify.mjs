@@ -69,6 +69,12 @@ const BUDGETS = [
   [/^struct\.(tidemark|cinderbank|ilex)\.station$/, 13000],
   [/^struct\.ilex\.(capitol|tower)$/, 3500], // one capitol, and a skyline of round decks
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
+  // The frontier's kits (docs/FRONTIER.md "The building kit"); tools/solids.mjs holds small props to
+  // 3,000 and a lod1 to a quarter. Landmarks are named, one line for each faction.
+  [/^struct\.(compact|league|assembly|common)\..*\.lod1$/, 7500],
+  [/^struct\.compact\.(gate|market|lock|citadel|hall|desal)$/, 30000],
+  [/^struct\.(compact|league|assembly|common)\./, 14000],
+  [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces

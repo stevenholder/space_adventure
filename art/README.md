@@ -580,6 +580,25 @@ outright. The first-person material reads the metal, roughness and glow maps,
 and shows a baked item at 60 % (`ViewModel.BakedTone`), because the light at the
 eye is 40 cm away.
 
+### The frontier's building kits (from 2026-12-25)
+
+`struct.compact.*`, `struct.league.*`, `struct.assembly.*` and the shared `struct.common.*`
+(measures and rules: `docs/FRONTIER.md` "The building kit").
+
+- `tools/bpy/frontier_kit.py`: walls with doors, bays and windows, rooms, floors with stairwells,
+  parapets, stairs, ramps, railings. Each helper makes the mesh and its solids together.
+  `frontier_common.py` is the example (`struct.common.shed` is a work building that passes every check).
+- `export()` writes `structs/<kit>_<key>.glb`, `.solids.json` beside it (solids and points, in the game's
+  frame) and, over 2,000 triangles, `struct.<kit>.<key>.lod1`, a model and a manifest row of its own.
+  What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`.
+- `tools/bpy/frontier_tex.py` draws the ten tiling sheets (`art/tex/frontier_*.jpg`) that all of them
+  share by uri; a finish tints one (`paint('Harbour concrete', 'cfc6b4', tex='concrete')`). UVs are in
+  metres, and a wall sheet is one storey high. The client draws these models as imported (`pbr`).
+- A tread is at most 3.8 m long: the server looks for treads 3 m around a body. `stairs()` cuts them.
+- `node tools/solids.mjs [id ...]` (part of `npm test`) walks every model on a 25 cm grid.
+- To judge by eye: `$BLENDER -b --python tools/bpy/frontier_look.py -- out.jpg [--cut 5] [--solids]
+  [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`.
+
 ### Holding a weapon
 
 `body.py` also exports `idle_armed`, `walk_armed` and `sprint_armed`: the same

@@ -15501,6 +15501,123 @@
       "source_url": "tools/bpy/undersuit_body.py",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "struct.common.barrier",
+      "file": "structs/common_barrier.glb",
+      "tris": 132,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Concrete road barrier, 2 m, low cover",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.pallet",
+      "file": "structs/common_pallet.glb",
+      "tris": 728,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "A pallet of supplies: four strapped cases",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.crates",
+      "file": "structs/common_crates.glb",
+      "tris": 560,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Stacked transport crates, full cover",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.shed",
+      "file": "structs/common_shed.glb",
+      "tris": 3978,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Supply shed with a truck bay, a loft and a way to the roof",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.shed.lod1",
+      "file": "structs/common_shed.lod1.glb",
+      "tris": 954,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_common.py",
+      "description": "Supply shed with a truck bay, a loft and a way to the roof, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_ribs.jpg",
+        "tex/frontier_ribs_n.jpg",
+        "tex/frontier_ribs_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
     }
   ],
   "palettes": {
