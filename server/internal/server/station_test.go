@@ -20,14 +20,14 @@ func TestHavenStation(t *testing.T) {
 	f := fly(t, r.url, "?mesh=1")
 	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
-	rest := func(f *flyer) { // hands off the stick: the last input holds
+	rest := func(f *flyer) { // hands off the stick and engines off: the last input holds
 		f.quiet.Store(true)
 		time.Sleep(60 * time.Millisecond)
 		f.mu.Lock()
 		f.seq++
 		seq := f.seq
 		f.mu.Unlock()
-		f.send(protocol.EncodeInput(protocol.Input{Seq: seq, Mode: 1}))
+		f.send(protocol.EncodeInput(protocol.Input{Seq: seq, Mode: 1, ActionMask: protocol.ActionEnginesOff}))
 	}
 	rest(f)
 	deck := sim.Vec(r.space.stations[0].Pos)
