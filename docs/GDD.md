@@ -2396,6 +2396,11 @@ Vehicles are then **crafted at the dock** and leave the shop.
   vehicle itself (#309): it stands 5.5 m in front of the dock it was made at,
   whoever owns that dock, and is the maker's. Somebody who owns five is refused
   `too_many` (default chosen, open to review). The shop does not stock ships. The dock **is** the landing pad.
+  The dock also makes two more ground vehicles, each in four makes (unbranded,
+  Rivet, Lumen, Switchback): `vehicle.buggy.*`, one seat and a 150 kg hold
+  (Construction 3), and `vehicle.utility.*`, two seats and a 400 kg hold
+  (Construction 5). The makes differ in looks and size only, and all drive as
+  the rover does. Costs: `docs/RECIPE-TREE.md`.
 - **Demolish.** Owner only, hold F 3 s — the `pick_up` channel on a
   `demolish: true` item, nothing returned; materials are lost; the
   slot frees. The world's one Phase 4 rover stays, unowned.

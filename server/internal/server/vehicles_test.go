@@ -281,6 +281,9 @@ func (r *ride) list(p *pClient, n int) []vehicleRow {
 	}
 }
 
+// alone is whether it takes nobody but its driver.
+func (r *ride) alone() bool { return len(r.s.reg.Vehicles[r.v.Def].Seats) == 1 }
+
 // C263: not in a safe zone, unless they are together.
 func TestVehicleSafe(t *testing.T) {
 	eachKind(t, func(r *ride) {
@@ -292,13 +295,19 @@ func TestVehicleSafe(t *testing.T) {
 		if why := refusal(r.t, r.hold(r.b, -3)); why != "not_yours" {
 			r.t.Fatalf("a stranger at the hold: %s", why)
 		}
-		if got := r.sit(r.b, 2); got != protocol.SeatGranted {
-			r.t.Fatalf("a stranger as a passenger: %d", got)
+		if r.alone() {
+			if got := r.sit(r.b, 2); got != protocol.SeatInvalid {
+				r.t.Fatalf("a second seat in a %s: %d", r.v.Def, got)
+			}
+		} else {
+			if got := r.sit(r.b, 2); got != protocol.SeatGranted {
+				r.t.Fatalf("a stranger as a passenger: %d", got)
+			}
+			if got := r.sit(r.b, 1); got != protocol.SeatLocked {
+				r.t.Fatalf("over from the other seat: %d", got)
+			}
+			r.out(r.b)
 		}
-		if got := r.sit(r.b, 1); got != protocol.SeatLocked {
-			r.t.Fatalf("over from the other seat: %d", got)
-		}
-		r.out(r.b)
 		if got := r.sit(r.a, 1); got != protocol.SeatGranted {
 			r.t.Fatalf("its owner: %d", got)
 		}
@@ -321,6 +330,9 @@ func TestVehicleSafe(t *testing.T) {
 // C264: nobody is trapped in a vehicle without anybody at the controls.
 func TestVehiclePilotGone(t *testing.T) {
 	eachKind(t, func(r *ride) {
+		if r.alone() {
+			return // there is no passenger to trap
+		}
 		r.put(r.port())
 		if r.sit(r.a, 1) != protocol.SeatGranted || r.sit(r.b, 2) != protocol.SeatGranted {
 			r.t.Fatal("they do not get in")

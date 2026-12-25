@@ -683,6 +683,114 @@
         "mat.core": 1,
         "comp.avionics": 1
       }
+    },
+    {
+      "output": "vehicle.buggy.neutral",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 3,
+      "seconds": 20,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.motor": 1
+      }
+    },
+    {
+      "output": "vehicle.buggy.rivet",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 3,
+      "seconds": 20,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.motor": 1
+      }
+    },
+    {
+      "output": "vehicle.buggy.lumen",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 3,
+      "seconds": 20,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.motor": 1
+      }
+    },
+    {
+      "output": "vehicle.buggy.switchback",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 3,
+      "seconds": 20,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.motor": 1
+      }
+    },
+    {
+      "output": "vehicle.utility.neutral",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 5,
+      "seconds": 30,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.engine": 1,
+        "comp.panel": 2
+      }
+    },
+    {
+      "output": "vehicle.utility.rivet",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 5,
+      "seconds": 30,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.engine": 1,
+        "comp.panel": 2
+      }
+    },
+    {
+      "output": "vehicle.utility.lumen",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 5,
+      "seconds": 30,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.engine": 1,
+        "comp.panel": 2
+      }
+    },
+    {
+      "output": "vehicle.utility.switchback",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 5,
+      "seconds": 30,
+      "inputs": {
+        "comp.chassis": 1,
+        "comp.wheels": 1,
+        "comp.engine": 1,
+        "comp.panel": 2
+      }
     }
   ],
   "shapes": {
@@ -959,6 +1067,30 @@
     "ship.v1": {
       "$comment": "Phase 24: no sell value; XP fixed.",
       "xp": 930
+    },
+    "vehicle.buggy.neutral": {
+      "xp": 350
+    },
+    "vehicle.buggy.rivet": {
+      "xp": 350
+    },
+    "vehicle.buggy.lumen": {
+      "xp": 350
+    },
+    "vehicle.buggy.switchback": {
+      "xp": 350
+    },
+    "vehicle.utility.neutral": {
+      "xp": 640
+    },
+    "vehicle.utility.rivet": {
+      "xp": 640
+    },
+    "vehicle.utility.lumen": {
+      "xp": 640
+    },
+    "vehicle.utility.switchback": {
+      "xp": 640
     },
     "consumable.stim": {
       "$comment": "Phase 31: the fast revive, made like a medkit (scaled by its rarity).",
