@@ -124,7 +124,11 @@ floor. A ship on the lift has its gear down, canopy shut and engines off.
 | Haven Port | the 4 berths; no more for now (owner, 2026-12-25) | first |
 | Stations (Haven Station, the three planets', the three over the contested planet) | the pads but the shuttle's (02): 4 | first |
 | Capitals of Tidemark, Cinderbank and Ilex, outposts of the contested planet | the pads but the shuttle's: 3 | second |
-| Breakwater, Kiln, Canopy on Haven | none today: a place for 1 or 2 each | third |
+| Breakwater, Kiln, Canopy on Haven | **1 new pad each**, with a kiosk (owner, 2026-12-25); not the shuttle's | second |
+
+The pad of a base lies inside its walls or defences, as its shuttle's does, and looks like
+the base: Breakwater's over the water. *Default:* clear of the shuttle's circle, with a way
+to it on foot that never leaves the base, and a clear way up for a ship.
 
 A station's loaner keeps one pad, so it has 3 for players at most times. Until a port has
 its lifts, a vehicle left there follows the 7 days, as everywhere.
@@ -186,7 +190,7 @@ One issue and one pull request each.
 | H2 | ports as data in `defs`, the kiosk's model, the column; no change to play | |
 | H3 | the server's rules, the line, the lift's box in both simulations, harness `t70` | H2 |
 | H4 | the client: the tab, the kiosk's screen, the lift where players see it, sounds, pictures of the ground vehicles | H1, H2 |
-| H5 | the other ports: lifts at the capitals and outposts, a place at each of Haven's bases | H3, H4 |
+| H5 | the other ports: lifts at the capitals and outposts, a pad at each of Haven's three bases, with a picture of each place first | H3, H4 |
 | H6 | the load test of #509 again with stored ships | H3 |
 
 **H3 and H4 go live together.** With H3 alone a player finds no ship at the port and has no
