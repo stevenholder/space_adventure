@@ -1,20 +1,19 @@
 {
- "when": "2026-12-25T15:20:14.818Z",
+ "when": "2026-09-14T21:13:54.689Z",
  "xp": {
-  "athletics": 56,
-  "commerce": 152,
-  "driving": 16,
-  "marksmanship": 584,
-  "piloting": 208,
-  "recon": 750,
-  "scavenging": 150
+  "athletics": 49,
+  "commerce": 170,
+  "driving": 19,
+  "marksmanship": 420,
+  "piloting": 210,
+  "recon": 500,
+  "scavenging": 250
  },
  "discovered": [
   "relay",
-  "range",
   "camp"
  ],
- "events": 125,
+ "events": 117,
  "minGapMs": 998,
  "checks": [
   {
@@ -22,23 +21,11 @@
    "ok": true
   },
   {
-   "n": "the shopkeeper exists",
+   "n": "quartermaster exists",
    "ok": true
   },
   {
-   "n": "the shop prices the sidearm and the cell",
-   "ok": true
-  },
-  {
-   "n": "bought sidearm and cell",
-   "ok": true
-  },
-  {
-   "n": "wearing armor.suit.scout into the camp",
-   "ok": true
-  },
-  {
-   "n": "wearing armor.helmet.scout into the camp",
+   "n": "bought rifle, cell and ship",
    "ok": true
   },
   {
@@ -46,7 +33,7 @@
    "ok": true
   },
   {
-   "n": "Commerce: 1 XP per 5 cr moved (sidearm, cell, armor) = 152 XP",
+   "n": "Commerce: 851 cr moved = 170 XP",
    "ok": true
   },
   {
@@ -54,7 +41,7 @@
    "ok": true
   },
   {
-   "n": "the owned ship (SA_START ship.v1=1) is on the pad",
+   "n": "the ship spawned on the pad",
    "ok": true
   },
   {
