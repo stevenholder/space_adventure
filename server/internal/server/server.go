@@ -1135,7 +1135,8 @@ const solidReach = 25
 
 // collidersNear is collidersFor without what is out of reach of a mover at
 // pos: what every body and vehicle steps against, each tick. The order stays,
-// and so does the result (TestCollidersNear). The same scratch slice.
+// and so does the result (TestCollidersNear). The same scratch slice. A parked
+// vehicle does not step against bodies: nobody pushes it away (#404).
 func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
 	if len(s.solidBalls) != len(s.solid) {
 		s.solidBalls = s.solidBalls[:0]
@@ -1153,7 +1154,11 @@ func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
 			s.collScratch = append(s.collScratch, s.solid[i])
 		}
 	}
+	parked := s.parked(id)
 	for i, owner := range s.dynOwners {
+		if parked && s.dynColliders[i].Kind == protocol.ColliderSphere {
+			continue // a body, the only moving thing that is one: it gives way itself
+		}
 		if b := ballOf(s.dynColliders[i]); owner != id && near(&b) {
 			s.collScratch = append(s.collScratch, s.dynColliders[i])
 		}

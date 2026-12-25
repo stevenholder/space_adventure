@@ -3881,7 +3881,9 @@ start-of-tick pose: on-foot players and live NPCs as body spheres, rovers
 static, rocks, props, then moving bodies. The client predicts against the
 same list built from what it draws. One-sided: nothing transfers momentum,
 so a rover stops against a player rather than shoving them, and the player
-is pushed out of the rover's box on their own step.
+is pushed out of the rover's box on their own step. A vehicle at rest with
+nobody at the controls is not pushed out of bodies at all: only the player or
+creature gives way, so nobody walks a parked vehicle off its spot (#404).
 
 **Authoring frame.** Authoring boxes in world space on a sphere is not humanly
 possible, so a zone file is written in a **local tangent frame** at the zone's

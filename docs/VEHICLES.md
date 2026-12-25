@@ -78,7 +78,8 @@ No rule below asks what kind of vehicle it is. What differs is a row in
   seats and collision shape follow its second model, `vehicle.rover.v2`.
 - *At rest* means: standing on ground, on a deck or on another vehicle, or, for a boat, floating
   without way. An empty vehicle runs its step with no input, as today, until it
-  is at rest.
+  is at rest. At rest with nobody at the controls, players and creatures do not
+  push it (#404); another vehicle still does.
 
 ## Rules
 
