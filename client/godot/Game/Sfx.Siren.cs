@@ -10,7 +10,14 @@ namespace SpaceAdventure.Game
     {
         private readonly AudioStreamWav _siren = SirenLoop();
 
-        public Node Siren(Node on, float range) => On(on, _siren, 6f, range);
+        /// <summary>As loud anywhere within 30 m, a little under a shot, and from there falling to nothing at `range`.</summary>
+        public Node Siren(Node on, float range)
+        {
+            var p = new AudioStreamPlayer3D { Stream = _siren, VolumeDb = -21, MaxDb = -21, UnitSize = 30, MaxDistance = range, Bus = Effects };
+            on.AddChild(p);
+            p.Play();
+            return p;
+        }
 
         /// <summary>0.9 s, a whole number of every partial's periods in each half: no seam and no click at the change.</summary>
         private static AudioStreamWav SirenLoop()

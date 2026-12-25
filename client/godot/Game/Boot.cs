@@ -2403,7 +2403,7 @@ namespace SpaceAdventure.Game
                     targetBench.Bench.Forge ? $"Forging {item}" : $"Fabricating {item}  ·  Check the table";
             }
             if (_wreckProgress.Length > 0) prompt += "   |   " + _wreckProgress;
-            _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : prompt);
+            _promptView.Set(ModalOpen || _map.Open || _selfDowned || _breaching ? "" : prompt);
 
             double now = Clock.Now;
             string payout = null;

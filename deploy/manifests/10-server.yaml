@@ -48,7 +48,7 @@ spec:
             # server seats them rich; production never sets it. Phase 33
             # took the pulse rifle out of the shop, so it is seeded too.
             - name: SA_START
-              value: "credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"
+              value: "credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2,tool.breach=1"
             # How long players are warned before a restart.
             - name: SA_SHUTDOWN_NOTICE
               value: 30s

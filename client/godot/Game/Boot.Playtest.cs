@@ -45,6 +45,7 @@
 //   giveup                      downed: hold G until the server answers
 //   revive / execute            hold F / G on the downed body in the cone
 //   lock [auto]                 turn the lock of our vehicle, or (auto) switch whether it locks itself
+//   awaitalarm                  until somebody breaks into a vehicle of ours or our party's
 //   board / drive <who> <m> / leave   take the drive seat, drive at <who>, get out
 //   hold                        open the nearest vehicle's cargo hold (hold F)
 //   open [who]                  tap F on a chest / bag (default my nearest chest)
@@ -1013,6 +1014,9 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: repair: {(ok ? "pressed" : why)} status '{_benchView.Status}' {PtState()}");
                     break;
                 }
+                case "awaitalarm": // until one of ours, or our party's, is being broken into
+                    for (double t = Clock.Now + 60; !_alarms.Marks(Clock.Now).Any(m => m.State == VehicleAlarm.On) && Clock.Now < t;) await Wait(0.1);
+                    break;
                 case "lock": // lock [auto]: the key L at ours, tapped or held
                     TurnLock(a.Length > 1);
                     await Wait(0.6);

@@ -167,7 +167,8 @@ namespace SpaceAdventure.Game
             {
                 if (_howls.TryGetValue(id, out Howl on) && GodotObject.IsInstanceValid(on)) continue;
                 if (!_views.TryGet(id, out EntityView v) || v.Root == null) continue;
-                _howls[id] = new Howl(_sfx, _character.Defs.Vehicle(v.Label));
+                if (v.Model == null) continue; // the light goes on its roof
+                _howls[id] = new Howl(_sfx, Roof(v));
                 v.Root.AddChild(_howls[id]);
             }
             if (_howls.Count == 0) return;
@@ -177,6 +178,20 @@ namespace SpaceAdventure.Game
                     if (GodotObject.IsInstanceValid(_howls[id])) _howls[id].QueueFree();
                     _howls.Remove(id);
                 }
+        }
+
+        /// <summary>The middle of the drawn vehicle's top, in its own space.</summary>
+        private static Vector3 Roof(EntityView v)
+        {
+            Transform3D home = v.Root.GlobalTransform.AffineInverse();
+            Aabb? all = null;
+            foreach (Node n in v.Model.FindChildren("*", "MeshInstance3D", true, false))
+                if (n is MeshInstance3D { Mesh: not null } m && m.IsVisibleInTree())
+                {
+                    Aabb box = home * m.GlobalTransform * m.GetAabb();
+                    all = all?.Merge(box) ?? box;
+                }
+            return all is { } a ? new Vector3(a.GetCenter().X, a.End.Y, a.GetCenter().Z) : new Vector3(0, 2.5f, 0);
         }
 
         /// <summary>Marked for an alarm and in this world: where it stands now if we see it, else where it stood.</summary>
@@ -217,13 +232,11 @@ namespace SpaceAdventure.Game
 
         public Howl() { }
 
-        public Howl(Sfx sfx, VehicleDef def)
+        public Howl(Sfx sfx, Vector3 roof)
         {
-            double[] c = def?.Hull?.Box?.Center, h = def?.Hull?.Box?.Half;
-            float top = c == null || h == null ? 2.5f : (float)(c[1] + h[1]);
-            Position = new Vector3(0, top + 0.15f, 0);
+            Position = roof + new Vector3(0, 0.06f, 0);
             var amber = new Color("ff9a2e");
-            _paint = new StandardMaterial3D { AlbedoColor = amber, EmissionEnabled = true, Emission = amber };
+            _paint = new StandardMaterial3D { AlbedoColor = new Color("5a3410"), EmissionEnabled = true, Emission = amber };
             _bulb = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.11f, Height = 0.22f }, MaterialOverride = _paint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             _lamp = new OmniLight3D { LightColor = amber, OmniRange = 14, Position = new Vector3(0, 0.5f, 0) };
             AddChild(_bulb);
@@ -236,7 +249,7 @@ namespace SpaceAdventure.Game
             if (_lamp == null) return;
             bool lit = Clock.Now % (Beat / 2) < Beat / 4;
             _lamp.LightEnergy = lit ? 5 : 0;
-            _paint.EmissionEnergyMultiplier = lit ? 6 : 0.2f;
+            _paint.EmissionEnergyMultiplier = lit ? 1.4f : 0.1f;
         }
     }
 }
