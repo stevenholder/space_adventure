@@ -54,6 +54,15 @@
 # guarded write. Unset by default; the workflow never sets it
 # (check-triggers.py refuses it in deploy.yml).
 #
+# A DEPLOYMENT THIS RUN MADE (baseline.sh --may-create: the hosts of the mesh)
+# has the baseline "0 0 new". All of the above holds for it, and its undo is a
+# delete with the same precondition, waited for until its pods are gone.
+#
+# SEVERAL AT ONCE: the hosts and the gateway are one game, so undo_all undoes
+# every deployment this run changed, the hosts first and `server` last and only
+# if every host is undone: in the first release with a mesh `server` goes back to
+# the single host, which must not run beside a host.
+#
 # Exit codes of rollout.sh / smoke.sh:
 #   0  passed
 #   1  failed; this run's change was undone and the baseline is verified
@@ -163,6 +172,14 @@ PY
   return 1
 }
 
+# not_there <deployment>: the API server says there is none. An unreadable
+# cluster is not that.
+not_there() {
+  local out
+  out=$(k get "deploy/$1" -o name 2>&1) && return 1
+  [[ $out == *"(NotFound)"* ]]
+}
+
 # undo_patch <deployment-json> <replicasets-json> <baseline-revision>
 # <baseline-images> <patch-out>: writes the guarded JSON patch (set
 # resourceVersion = the decision read's, replace /spec/template with the
@@ -259,6 +276,16 @@ decide() {
     echo "::error::no undo: cannot confirm deploy/$d is this run's change (it runs '$c_images', this run applied '$applied'; someone else changed it)"
     return 4
   fi
+  if [ "$b_images" = new ]; then
+    rs=none
+    python3 - "$f" "$UNDO_DIR/patch.json" <<'PY'
+import json, sys
+md = json.load(open(sys.argv[1]))["metadata"]
+json.dump({"kind": "DeleteOptions", "apiVersion": "v1", "propagationPolicy": "Foreground",
+           "preconditions": {"uid": md["uid"], "resourceVersion": md["resourceVersion"]}}, open(sys.argv[2], "w"))
+PY
+    return 0
+  fi
   # The baseline revision's template, from the ReplicaSet this Deployment owns.
   if ! k get rs -o json >"$UNDO_DIR/rs.json" 2>/dev/null; then
     echo "::error::no undo: cannot list the ReplicaSets of deploy/$d, so the baseline revision $b_rev's template is unknown"
@@ -281,7 +308,7 @@ UNDO_ATTEMPTS=${UNDO_ATTEMPTS:-3}
 # Applies THE RULE above; returns the exit code the caller should exit with.
 guarded_undo() {
   local d=$1 file=$2 afile=$3 applied=$4 t=$5 base app b_rev b_gen b_images a_rev a_gen c_rev c_gen c_images c_rv after a_images
-  local rs out n_rv d_rev d_gen d_rv attempt UNDO_DIR
+  local rs out rc n_rv d_rev d_gen d_rv attempt UNDO_DIR
   if ! base=$(baseline_of "$file" "$d"); then
     echo "::error::no undo: no baseline recorded for deploy/$d"
     return 4
@@ -311,7 +338,12 @@ guarded_undo() {
       sleep "$RELEASE_TEST_PAUSE_BEFORE_UNDO"
     fi
     echo "undoing deploy/$d to baseline revision $b_rev (ReplicaSet $rs, image $b_images), only if it is still at resourceVersion $c_rv (attempt $attempt/$UNDO_ATTEMPTS)"
-    if out=$(k patch "deploy/$d" --type=json --patch-file "$UNDO_DIR/patch.json" 2>&1); then
+    if [ "$b_images" = new ]; then
+      out=$(k delete --raw "/apis/apps/v1/namespaces/$NS/deployments/$d" -f "$UNDO_DIR/patch.json" 2>&1) && out="deploy/$d deleted"
+    else
+      out=$(k patch "deploy/$d" --type=json --patch-file "$UNDO_DIR/patch.json" 2>&1)
+    fi; rc=$?
+    if [ $rc -eq 0 ]; then
       printf '%s\n' "$out"
       break
     fi
@@ -329,6 +361,14 @@ guarded_undo() {
     echo "the guarded write was refused (resourceVersion $c_rv -> $n_rv): re-deciding on a fresh read"
   done
   rm -rf "$UNDO_DIR"
+  if [ "$b_images" = new ]; then # gone with its pods (foreground deletion)
+    for ((attempt = 1; attempt <= SETTLE_TRIES; attempt++)); do
+      if not_there "$d"; then echo "removed deploy/$d, which this run had made"; return 1; fi
+      sleep "$SETTLE_SLEEP"
+    done
+    echo "::error::recovery INCOMPLETE: deploy/$d, which this run had made, is still being deleted. See docs/RUNBOOK.md \"Undo did not complete\""
+    return 3
+  fi
   wait_rollout "$d" "$t"; local w=$?
   if ! after=$(read_state "$d"); then
     echo "::error::recovery INCOMPLETE: cannot read deploy/$d after the undo. Baseline: revision $b_rev, $b_images. See docs/RUNBOOK.md \"Undo did not complete\""
@@ -342,4 +382,33 @@ guarded_undo() {
   fi
   echo "rolled back deploy/$d: verified on the baseline image $b_images (baseline revision $b_rev, now revision ${after%%$'\t'*}), rollout complete"
   return 1
+}
+
+# undo_all <failed-deployment> <baseline-file> <applied-file> <timeout> <deployment>=<image>...
+# Undoes everything this run changed, by THE RULE for each (above, "SEVERAL AT
+# ONCE"). Returns the exit code the caller should exit with.
+undo_all() {
+  local failed=$1 file=$2 afile=$3 t=$4 pair d img b_gen a_gen rc worst=0 door=""
+  shift 4
+  for pair in "$@" ""; do
+    if [ -z "$pair" ]; then # the last turn: the door, once no host is in its way
+      [ -n "$door" ] || break
+      if [ "$worst" -gt 1 ]; then
+        echo "::error::deploy/server was left as it is, because not every host is undone. See docs/RUNBOOK.md \"No undo was attempted\""
+        break
+      fi
+      pair=$door
+    elif [ "${pair%%=*}" = server ]; then
+      door=$pair; continue
+    fi
+    d=${pair%%=*} img=${pair#*=}
+    b_gen=$(awk -F'\t' -v d="$d" '$1 == d { print $3 }' "$file")
+    a_gen=$(awk -F'\t' -v d="$d" '$1 == d { print $3 }' "$afile" 2>/dev/null)
+    if [ "$d" != "$failed" ] && [ -n "$a_gen" ] && [ "$a_gen" = "$b_gen" ]; then
+      echo "deploy/$d: not changed by this run"; continue
+    fi
+    guarded_undo "$d" "$file" "$afile" "$img" "$t"; rc=$?
+    [ "$rc" -le "$worst" ] || worst=$rc
+  done
+  return "$worst"
 }

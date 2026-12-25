@@ -14,3 +14,34 @@ resources:
 labels:
   - pairs:
       app.kubernetes.io/part-of: space-adventure-mesh
+patches:
+  - target:
+      kind: Deployment
+      name: sector-.*
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: any
+      spec:
+        template:
+          spec:
+            containers:
+              - name: server
+                image: space-adventure/server:mesh
+                imagePullPolicy: Never # `make mesh-up` loads it
+                env:
+                  - name: DATABASE_URL
+                    valueFrom:
+                      secretKeyRef:
+                        name: postgres-auth
+                        key: DATABASE_URL
+                  - name: DEPLOY_ENV
+                    value: kind-mesh
+                  # As on kind: the harness joins with made-up tokens and buys things.
+                  - name: SA_GUESTS
+                    value: "1"
+                  - name: SA_START
+                    value: "credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"
+                  - name: SA_SHUTDOWN_NOTICE
+                    value: 10s

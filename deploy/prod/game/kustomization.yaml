@@ -1,0 +1,78 @@
+# The game: its public door and one host for each place (docs/SERVER-MESH.md).
+# The hosts are deploy/mesh's; what is production's own is patched in here.
+# ../../rehearsal runs the same on kind.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: space-adventure
+resources:
+  - gateway.yaml
+  - ../../mesh/haven
+  - ../../mesh/space
+  - ../../mesh/tidemark
+  - ../../mesh/cinderbank
+  - ../../mesh/ilex
+  - ../../mesh/conflict
+patches:
+  - target:
+      kind: (Deployment|Service)
+      name: sector-.*
+    patch: |
+      - op: add
+        path: /metadata/labels/app.kubernetes.io~1part-of
+        value: space-adventure
+  - target:
+      kind: Deployment
+      name: sector-.*
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: any
+      spec:
+        template:
+          metadata:
+            labels:
+              app.kubernetes.io/part-of: space-adventure
+          spec:
+            imagePullSecrets:
+              - name: ghcr-pull
+            # Not all of them on one node, nor on the database's.
+            affinity:
+              podAntiAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      topologyKey: kubernetes.io/hostname
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/name: sector
+                  - weight: 50
+                    podAffinityTerm:
+                      topologyKey: kubernetes.io/hostname
+                      labelSelector:
+                        matchLabels:
+                          cnpg.io/cluster: space-db
+            containers:
+              - name: server
+                image: ghcr.io/stevenholder/space_adventure/server:latest
+                imagePullPolicy: Always
+                env:
+                  - name: DATABASE_URL
+                    valueFrom:
+                      secretKeyRef:
+                        name: space-db-app
+                        key: uri
+                  # Traces -> Alloy (deploy/observability).
+                  - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                    value: http://alloy:4317
+                  - name: DEPLOY_ENV
+                    value: prod
+                  - name: SA_SHUTDOWN_NOTICE
+                    value: 30s
+                resources:
+                  requests:
+                    cpu: 100m
+                    memory: 128Mi
+                  limits:
+                    cpu: null
+                    memory: 512Mi

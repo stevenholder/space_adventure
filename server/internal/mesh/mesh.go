@@ -66,6 +66,10 @@ var (
 // dbNow is the database's clock now, not at the start of the transaction.
 const dbNow = `(extract(epoch FROM clock_timestamp()) * 1000)::bigint`
 
+// MaxStore is how many connections the store of a mesh host may open beside
+// the pool below: the account site is all that uses it.
+const MaxStore = 4
+
 // DB is the mesh's own connection pool on the game's database.
 type DB struct {
 	sql   *sql.DB
@@ -84,8 +88,8 @@ func Open(dsn string) (*DB, error) {
 	cfg.RuntimeParams["statement_timeout"] = txTimeout
 	cfg.RuntimeParams["idle_in_transaction_session_timeout"] = txTimeout
 	db := stdlib.OpenDB(*cfg)
-	db.SetMaxOpenConns(10)
-	db.SetMaxIdleConns(5)
+	db.SetMaxOpenConns(8) // with MaxStore, for every place and the gateway: under Postgres' 100
+	db.SetMaxIdleConns(4)
 	db.SetConnMaxLifetime(30 * time.Minute)
 	return &DB{sql: db, lease: leaseFor}, nil
 }
@@ -311,6 +315,12 @@ func (h *Host) VehicleIDs(ctx context.Context, p Place) (map[string]bool, error)
 // not start beside one: its saves prove no ownership.
 func LiveHosts(ctx context.Context, db *sql.DB) (n int, err error) {
 	err = db.QueryRowContext(ctx, `SELECT count(*) FROM mesh_host WHERE lease_until_ms > `+dbNow).Scan(&n)
+	return n, err
+}
+
+// Online counts the characters that live hosts have, in every place.
+func Online(ctx context.Context, db *sql.DB) (n int, err error) {
+	err = db.QueryRowContext(ctx, `SELECT count(*) FROM player JOIN mesh_host ON host_uid = owner_host WHERE lease_until_ms > `+dbNow).Scan(&n)
 	return n, err
 }
 

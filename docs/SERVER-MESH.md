@@ -5,9 +5,10 @@ The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
 
-Production, its pipeline and its database are out of scope. Everything runs
-behind a development switch (`SA_MESH=1`, never in a production manifest).
-With the switch off, the game is today's single host.
+Production runs it since the release that carries
+[#455](https://github.com/stevenholder/space_adventure/issues/455) ("In production"
+below). A server without `SA_MESH=1` is a single host for one world, as on `make up`
+and in the harness.
 
 ## What the first crossing proves
 
@@ -579,7 +580,7 @@ no `arrival_id` without its committed transfer.
 
 | Variable | Meaning |
 |---|---|
-| `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres. Development only |
+| `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres |
 | `SA_MESH_PLACE` | the place it holds, one per process so far. Default: `haven`. `space` is open space; any other place loads Haven's world |
 | `SA_MESH_ADDR` | where gateways and other hosts reach it |
 | `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it |
@@ -631,7 +632,8 @@ make mesh-forward   # ws://127.0.0.1:18300/ws and the site, through a gateway
 make mesh-down      # deletes the namespace with its database
 ```
 
-`deploy/mesh/` is for development only. It has its own namespace
+`make mesh-up` is for development only (production takes the hosts of
+`deploy/mesh/` through `deploy/prod/game`). It has its own namespace
 (`space-adventure-mesh`), database and image tag, and no port outside the
 cluster. `make up` neither changes nor prunes it.
 
@@ -704,8 +706,8 @@ The source's side is `server/internal/server/travel.go`, the destination's
 held 19 to 24 ms, 9 to 11 ms on kind. That is one pilot on idle hosts, not the
 p95 of the target.
 
-**The game** (`client/godot/Game/Travel.cs`) crosses when it is started with
-`-mesh`, a development switch. Without it the client connects as before.
+**The game** (`client/godot/Game/Travel.cs`) always asks for
+crossings. A server that runs alone ignores that.
 
 - The planet stays drawn where it is, from both sides. Its fog and its blue sky
   fade out between 40 and 250 m above its datum, so the stars show.
@@ -939,9 +941,29 @@ neither the game server's; the time is 36 minutes, the last 30 with the crowd):
 - **The limit of 64 players in a sector stays.** Haven had about 45 at a time here,
   with room to spare; more has not been measured on these nodes.
 
-## Before production
+## In production
 
-Nothing here is in production yet, and all of it needs the owner's approval. Read from the
+Approved by the owner on 2026-12-25 (#455). `deploy/prod/game` has one host for each
+of the six places, `sector-<place>`, and one gateway. Everybody starts on Haven and
+flies or takes a shuttle from there.
+
+- **The gateway is the deployment `server`**, the name the single host had. The
+  Service and the Ingress stayed as they were, and undoing `server` brings the
+  single host back. One gateway, not two: an undo restores the pod template only,
+  and two single hosts at once lose what players have (#257).
+- **One image** holds the server and the gateway (`/gateway`), so a release has one build.
+- **A single host never runs beside a mesh host.** `tools/release/hosts.sh prepare`
+  stops the one, with its warning and last saves, before the other is applied, in
+  both directions. A failed release undoes the hosts first and `server` last.
+- **`mesh-secret`** is made by the first release that needs it, at random. It is not in git.
+- **Database connections:** a host opens at most 12, the gateway 8, together 80 of
+  Postgres' 100.
+- **A release restarts every place at once**: 30 s of warning, then under a minute.
+- Tried with the production build of 2026-12-24 on Postgres 18: its characters go on
+  in the mesh; that build refuses to start while a host's lease runs; and after
+  going back to it, a pilot who was in open space is on Haven with everything they had.
+
+What was measured before it, read from the
 production cluster on 2026-12-24, without changing it: four equal nodes of 4
 cores and 8 GB, nearly idle, disks local to a node, one game server and two
 database instances.
@@ -958,12 +980,13 @@ database instances.
   manifest in a throwaway namespace: it takes effect without a restart, a commit
   takes 6 ms instead of 3, writes went on when the standby was deleted (the
   slowest took 0.8 s), and the last write before the primary was killed was there
-  after the switch. It reaches production only with an approved release.
+  after the switch.
 - **There are no network policies.** Host-to-host and gateway traffic relies on
   `SA_MESH_SECRET` alone; it needs a real one, and port 8090 no ingress.
 - **Hosts, gateways and the two database instances should not share a node**, or
   one node takes several of them at once. The server and a database instance
   share one now.
+  The hosts ask for that (`podAntiAffinity`, preferred).
 - A trial there gets its own namespace and its own database, never `space-db`.
 
 ## Rollback and kill switch

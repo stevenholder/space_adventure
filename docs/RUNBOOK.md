@@ -22,6 +22,12 @@ cannot prove an arbitrary new script or action elsewhere does not reach
 production. The real boundary is the `production` environment once the
 tailnet secrets live only there (below).
 
+**Production is several deployments** (SERVER-MESH "In production"): the gateway,
+called `server`, and a host for each place, `sector-<place>`. A release changes and
+undoes them together. **Never undo, scale or restart `server` by hand across the
+line between the single host and the mesh**: the two may not run at once. Use
+`tools/release/hosts.sh`, or release an older candidate; both keep the order.
+
 ### 1. Pick the candidate
 
 A candidate is a **successful `ci` run of a push to `main`** and the exact
@@ -453,9 +459,24 @@ system needs" (`server/internal/web/site/index.html`). Keep the two in step.
 **Server only, fastest** (no client release, nothing to approve):
 
 ```sh
-kubectl --context default -n space-adventure rollout undo deploy/server
+for d in sector-haven sector-space sector-tidemark sector-cinderbank sector-ilex sector-conflict server; do
+  kubectl --context default -n space-adventure rollout undo deploy/$d; done
 curl -s https://api.sunwarddivide.com/version    # the previous build id
 ```
+
+This is for one mesh release back to another. Back to the single host of before the
+mesh, by hand:
+
+```sh
+K="kubectl --context default -n space-adventure"
+tools/release/hosts.sh --context default prepare        # gateway and hosts stop, and are waited for
+$K rollout undo deploy/server --to-revision=<the single host's>
+$K delete deploy -l app.kubernetes.io/name=sector
+tools/release/hosts.sh --context default resume
+```
+
+Characters who were away from Haven start on it again, with what they had. Released
+clients work with both.
 
 The next release supersedes it. Every server build ever deployed is in
 GHCR named by its subtree hash, so any older one can also be pinned by
@@ -504,6 +525,7 @@ release over it. After a wipe there is nothing to lose, and no restore is needed
 
 ```sh
 K="kubectl --context default -n space-adventure"
+$K get deploy -L space-adventure/place                                              # the gateway `server` and the hosts
 $K rollout history deploy/server
 $K get rs -l app.kubernetes.io/name=server \
   -o custom-columns='REV:.metadata.annotations.deployment\.kubernetes\.io/revision,IMAGE:.spec.template.spec.containers[0].image,READY:.status.readyReplicas'
@@ -513,6 +535,12 @@ curl -s https://api.sunwarddivide.com/version                                   
 ```
 
 ### The undo rule
+
+It holds for each deployment. If one of them fails, everything this run changed is
+undone: the hosts first, `server` last and only if every host is. A host that this
+run made is deleted instead (`removed deploy/sector-…, which this run had made`).
+Then `hosts.sh resume` starts again whatever was stopped.
+
 
 `rollout.sh` and `smoke.sh` undo automatically **only a revision this
 dispatch created**. Ownership comes from the API server's answer to our
@@ -770,12 +798,12 @@ take a backup of the present state first. `<file>` is a plain `.sql` file, from
 K="kubectl --context default -n space-adventure"
 DB=$($K get pods -l cnpg.io/cluster=space-db,cnpg.io/instanceRole=primary -o name)
 grep -c 'OWNER TO app' <file>       # 0: made with --no-owner, see below
-$K scale deploy/server --replicas=0
-$K wait --for=delete pod -l app.kubernetes.io/name=server --timeout=120s
+$K scale deploy -l 'app.kubernetes.io/name in (server, sector)' --replicas=0
+$K wait --for=delete pod -l 'app.kubernetes.io/name in (server, sector)' --timeout=120s
 { echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner;'; cat <file>; } |
   $K exec -i $DB -c postgres -- psql -U postgres -d app -X -q -v ON_ERROR_STOP=1 --single-transaction
 $K exec $DB -c postgres -- psql -U postgres -d app -c 'SELECT count(*) FROM player' -c "SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'"
-$K scale deploy/server --replicas=1
+$K scale deploy -l 'app.kubernetes.io/name in (server, sector)' --replicas=1
 ```
 
 It is one transaction: if the restore fails, the old data is still there. The
@@ -844,7 +872,7 @@ node) and watch the PRIMARY column move with no server restart needed.
 ## Logs
 
 ```sh
-kubectl --context default -n space-adventure logs deploy/server --tail=100
+kubectl --context default -n space-adventure logs deploy/sector-haven --tail=100   # or another place; `server` is the gateway
 kubectl --context default -n space-adventure logs jobs/db-backup --tail=20   # last backup
 ```
 

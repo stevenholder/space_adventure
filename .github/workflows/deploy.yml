@@ -49,11 +49,15 @@
 #              joins the tailnet as an ephemeral tag:ci node and talks
 #              kubectl through the Tailscale operator's API-server proxy;
 #              the ACL grant maps tag:ci to `ci-deployers`, and deploy/prod/
-#              05-rbac.yaml is that group's ceiling. baseline.sh records
+#              05-rbac.yaml is that group's ceiling. hosts.sh lists the
+#              mesh's hosts in the candidate (sector-*, docs/SERVER-MESH.md)
+#              and, only if the cluster goes from the single host to the mesh
+#              or back, stops the one before the other starts. baseline.sh records
 #              what runs (unreadable = stop), apply candidate/deploy/prod,
 #              then tools/release/rollout.sh and smoke.sh; on failure they
 #              undo ONLY a revision this run created, to the baseline,
-#              verified (lib-deploy.sh). Any failure skips the release.
+#              verified (lib-deploy.sh): hosts and gateway together. Any
+#              failure skips the release.
 # release      production only, after deploy, environment
 #              `production-release`: main only, NO reviewers, so the one
 #              approval of deploy covers the whole release (#232). It
@@ -378,8 +382,18 @@ jobs:
           echo "cluster runs: $img; deploying: $IMG:$TAG"
           echo "Cluster before rollout: \`$img\` → deploying \`$IMG:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
 
+      # Empty for a candidate from before the mesh. Also makes the secret that
+      # gateway and hosts share, once.
+      - name: The candidate's hosts; stop what must not run beside them (first mesh release, or back)
+        run: |
+          HOSTS=$(tools/release/hosts.sh names candidate/deploy/prod)
+          echo "HOSTS=$HOSTS" >> "$GITHUB_ENV"
+          echo "Hosts of the mesh in the candidate: \`${HOSTS:-none}\`" >> "$GITHUB_STEP_SUMMARY"
+          # shellcheck disable=SC2086
+          tools/release/hosts.sh --namespace space-adventure prepare $HOSTS
+
       - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
-        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server alloy
+        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" --may-create "$HOSTS" server alloy
 
       - name: Apply the candidate's deploy/prod, pinned to the exact build
         run: |
@@ -393,13 +407,13 @@ jobs:
           # apply.sh makes the write with -o json and keeps the generation
           # the API server returned for OUR write: ownership is judged by it.
           tools/release/apply.sh --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \
-            --kustomize candidate/deploy/prod server alloy
+            --kustomize candidate/deploy/prod $HOSTS server alloy
 
       - name: Applied record — accepted only at exactly our write's generation
         run: |
           tools/release/baseline.sh --namespace space-adventure --after-apply \
             --baseline "$RUNNER_TEMP/baseline.tsv" --response "$RUNNER_TEMP/response.tsv" \
-            --out "$RUNNER_TEMP/applied.tsv" server alloy
+            --out "$RUNNER_TEMP/applied.tsv" $HOSTS server alloy
 
       # Undo only what this run changed (tools/release/lib-deploy.sh): a
       # no-op rollout, an unreadable cluster or someone else's change is
@@ -407,14 +421,24 @@ jobs:
       # never undone automatically (RUNBOOK "No undo was attempted").
       - name: Rollout — complete, or undo this run's change
         run: |
+          images=()
+          for d in $HOSTS; do images+=(--applied-image "$d=$IMG:$TAG"); done
           tools/release/rollout.sh --namespace space-adventure --timeout 180s \
             --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" \
-            --applied-image "server=$IMG:$TAG" server alloy
+            "${images[@]}" --applied-image "server=$IMG:$TAG" $HOSTS server alloy
 
       - name: Smoke — the cluster serves THIS build, or undo this run's change
         run: |
-          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" \
+          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" --hosts "$HOSTS" \
             --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"
+
+      - name: Hosts of an older release that this candidate does not have
+        run: tools/release/hosts.sh --namespace space-adventure prune $HOSTS
+
+      # Whatever failed: nothing stays stopped that the cluster still needs.
+      - name: After a failure — start again what this run stopped
+        if: failure()
+        run: tools/release/hosts.sh --namespace space-adventure resume
 
   release:
     needs: [prepare, deploy]
@@ -510,6 +534,13 @@ jobs:
           # browser and harnesses; the smoke runs inside the cluster.
           kind create cluster --name sa-rehearsal --wait 120s
 
+      - name: The candidate's hosts (none before the mesh)
+        run: |
+          HOSTS=""
+          [ ! -d candidate/deploy/rehearsal ] || HOSTS=$(tools/release/hosts.sh names candidate/deploy/rehearsal)
+          echo "HOSTS=$HOSTS" >> "$GITHUB_ENV"
+          echo "hosts: ${HOSTS:-none}"
+
       - name: Build the candidate's server and load it (no registry)
         run: |
           docker build -f candidate/Dockerfile.server --provenance=false \
@@ -524,32 +555,60 @@ jobs:
           kubectl --context "$CTX" -n space-adventure rollout status deploy/postgres --timeout=180s
           kubectl --context "$CTX" -n space-adventure rollout status deploy/server --timeout=180s
 
-      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
-        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server
+      # From the single host to the mesh: the first mesh release, every time.
+      - name: Stop what must not run beside the hosts
+        run: tools/release/hosts.sh --context "$CTX" --namespace space-adventure prepare $HOSTS
 
-      - name: Apply the candidate's pinned tag (revision 2), as production pins it
+      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
+        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" --may-create "$HOSTS" server
+
+      - name: Apply the candidate's game, pinned to its tag as production pins it
         run: |
+          if [ -z "$HOSTS" ]; then
+            tools/release/apply.sh --context "$CTX" --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \
+              --set-image server "server=$LOCAL_IMG:$TAG"
+            exit
+          fi
+          cat >> candidate/deploy/rehearsal/kustomization.yaml <<EOF
+          images:
+            - name: $IMG
+              newName: $LOCAL_IMG
+              newTag: $TAG
+          EOF
           tools/release/apply.sh --context "$CTX" --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \
-            --set-image server "server=$LOCAL_IMG:$TAG"
+            --kustomize candidate/deploy/rehearsal $HOSTS server
 
       - name: Applied record — accepted only at exactly our write's generation
         run: |
           tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply \
             --baseline "$RUNNER_TEMP/baseline.tsv" --response "$RUNNER_TEMP/response.tsv" \
-            --out "$RUNNER_TEMP/applied.tsv" server
+            --out "$RUNNER_TEMP/applied.tsv" $HOSTS server
 
       - name: Rollout — complete, or undo this run's change
         run: |
+          images=()
+          for d in $HOSTS; do images+=(--applied-image "$d=$LOCAL_IMG:$TAG"); done
           tools/release/rollout.sh --context "$CTX" --namespace space-adventure --timeout 180s \
             --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" \
-            --applied-image "server=$LOCAL_IMG:$TAG" server
+            "${images[@]}" --applied-image "server=$LOCAL_IMG:$TAG" $HOSTS server
 
       - name: Smoke — the cluster serves THIS build, or undo this run's change
         run: |
           EXPECT="$TAG"
           [ "$FAIL_SMOKE" = true ] && EXPECT="not-$TAG"
-          tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "$EXPECT" \
+          tools/release/smoke.sh --context "$CTX" --namespace space-adventure --expect "$EXPECT" --hosts "$HOSTS" \
             --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$LOCAL_IMG:$TAG"
+
+      # fail_smoke: the undo took the hosts away again, and the single host of
+      # before serves on the database they had.
+      - name: After a failure — the build of before serves
+        if: failure()
+        run: |
+          tools/release/hosts.sh --context "$CTX" --namespace space-adventure resume
+          kubectl --context "$CTX" -n space-adventure rollout status deploy/server --timeout=120s
+          kubectl --context "$CTX" -n space-adventure get deploy,pods
+          left=$(kubectl --context "$CTX" -n space-adventure get deploy -l app.kubernetes.io/name=sector -o name)
+          [ -z "$left" ] || { echo "::error::hosts left behind: $left"; exit 1; }
 
       # Every passing rehearsal also proves the other half of the rule: a
       # failed smoke against a deployment THIS step did not change (the

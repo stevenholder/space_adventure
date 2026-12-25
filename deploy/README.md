@@ -31,7 +31,8 @@ Override with `make up SERVER_PORT=...`.
 Files:
 
 - `kind.yaml` — kind cluster config (single control-plane node)
-- `mesh/` — development only: two sector hosts in their own namespace
+- `mesh/` — the hosts of the server mesh, one folder a place. By itself it is
+  development only: two sector hosts in their own namespace
   (`make mesh-up`, `docs/SERVER-MESH.md` "Two hosts on kind")
 - `manifests/` — namespace, server Deployment+Service, Postgres; all labeled
   `app.kubernetes.io/part-of=space-adventure`, idempotent `kubectl apply`
@@ -43,7 +44,9 @@ Files:
   (and log / span: `deployment.environment`, `k8s.cluster.name`).
   `deploy/prod` includes `prod/`, so a production release ships it;
   RUNBOOK "Metrics".
-- `prod/` — the real cluster (the pandas). Applied only by a production
+- `rehearsal/` — `prod/game` on the kind stack, for `target=rehearsal`.
+- `prod/` — the real cluster (the pandas). `prod/game` is the gateway and a host for
+  each place. Applied only by a production
   release: a manual `workflow_dispatch` of `.github/workflows/deploy.yml`
   from `main`. Merging to `main` deploys nothing (#152); RUNBOOK
   "Deploy and release". The release applies the CANDIDATE's copy of
