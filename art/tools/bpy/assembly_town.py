@@ -24,6 +24,13 @@ def shut(poly, z, h=4., gaps=(), sill=1.1, head=3.1, wide=3.4, lit=.45, every=No
             for j in (-.5, 0, .5):
                 x, y = at(poly, s+j*o.w)
                 box(x, y, (o.z0+o.z1)/2, .12, .16, o.z1-o.z0, frame, math.degrees(math.atan2(*heading(poly, s+j*o.w))))
+    # What one sees in a lit room from outside: the dark of its furniture, and a curtain.
+    for i, o in enumerate(lights):
+        s, side = nearest(poly, o.x, o.y), (-1, 1)[i % 2]
+        a, b = sorted((s-side*o.w*.46, s+side*o.w*(.02, .2)[i % 3 == 0]))
+        skirt(poly, [(.03, o.z0), (.03, o.z0+(.62, .8, .5)[i % 3])], night, (a, b))
+        a, b = sorted((s+side*o.w*.48, s+side*o.w*.27))
+        skirt(poly, [(.035, o.z0), (.035, o.z1)], canvas, (a, b))
     del fk._solids[k:]
     return lights+darks
 
@@ -194,6 +201,55 @@ def home_d():
     hull(up, 4.7, 7.7)
     rooftop(body, 4.05, .9, r=.7)
     rooftop(up, 7.25, 1, r=.5)
+
+
+@piece('Homes stepped up round a jade stair tower, seven floors')
+def home_e():
+    low = along(bezier((-15, -3.5), (-5, 4.5), (5, 4.5), (15, -3.5), 9), 10)
+    mid = along(bezier((-9.5, .8), (-3, 3.6), (4, 3.4), (11, -1), 7), 8.6)
+    top = along(bezier((-4, 2.2), (0, 3), (4, 2.4), (8, .6), 5), 7.4)
+    core = round_rect(-1.5, -1.2, 7.6, 8.4, 1.8, 1.2)
+    base(low)
+    gaps = [Opening(k*9, 6, 1.6, .1, 2.6) for k in sides]+[Opening(0, -4, 1.6, .1, 2.6)]
+    z = 0
+    for poly, floors in ((low, 2), (mid, 2), (top, 1)):
+        for i in range(floors):
+            shut(poly, z, 3.7, gaps if z == 0 else (), .9, 2.9)
+            z += 3.7
+            lip(poly, z, .28 if i < floors-1 else .95, .55)
+        cap(grow(poly, -.02), z, moss if poly is not low else pave)
+        hull(poly, z-3.7*floors-(1 if poly is low else -.9), z+.9)
+        rooftop(poly, z+.05, 1.0, r=.85)
+    for g in gaps:
+        s = nearest(low, g.x, g.y)
+        (x, y), n = at(low, s), heading(low, s)
+        t = math.degrees(math.atan2(*n))
+        box(x, y, 1.35, 1.5, .1, 2.5, wood, t)
+        box(x+n[0]*.6, y+n[1]*.6, 2.85, 2.6, 1.3, .2, jade, t, bevel=.05)
+        with fine():
+            box(x+n[0]*.6, y+n[1]*.6, 2.72, 1.5, .2, .05, warm, t)
+    # The stair tower: jade, a glazed slot up its back and front, a white crown.
+    h = 23.5
+    wall(core, 0, h, .3, jade, jade, hard=False)
+    lay(core, -1, h+1)
+    for t in (180, 0):
+        d = way(t)
+        y = -1.2+d[1]*4.23
+        for i in range(5 if t else 1):
+            q = (2.2 if t else z+1.6)+i*3.7
+            city.pane(-1.5+d[0], y, q+.4, 2.4, 2.8, t, glow if (i+t) % 3 else night)
+            with fine():
+                box(-1.5, y, q+.4, .1, .12, 2.8, frame, t)
+    lip(core, h, .9, .5)
+    cap(grow(core, -.02), h, moss)
+    for x, y in ((-3.4, 0), (.2, -3)):
+        tuft(x, y, h, .9)
+    mast(-1.5, -1.5, h, 5, 3)
+    for k, poly, z0, z1 in ((-13, low, .4, 8.3), (13.5, low, .4, 8.3), (8.5, mid, 7.5, 15.7)):
+        rib(poly, nearest(poly, k, 8 if poly is low else 5), 1.7, z0, z1, .66)
+    for x, z_ in ((-6, 4.0), (6, 4.0), (3.5, 11.4)):
+        poly = low if z_ < 8 else mid
+        balcony(poly, nearest(poly, x, 9), 4.4, z_)
 
 
 # ---- the landmark --------------------------------------------------------------------------------

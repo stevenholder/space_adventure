@@ -1,0 +1,531 @@
+"""Lays out Rainwell (A0), the Assembly's capital: server/data/frontier/sites/A0.json.
+
+    python3 art/tools/sites/A0.py && python3 art/tools/sites/layout.py A0
+
+After docs/visual/frontier/capitals (A0-plan, districts.json "A"): the live landing in the middle,
+nine parcels round a loop road, each on its own height, homes in the woods between them, the intake
+bridge over the river in the west. Metres east and north of the node, heights over the node.
+"""
+import json
+import math
+import random
+
+from layout import ROOT, Site, Grid, piece, place, spans, upright, write, zone_things
+
+rng = random.Random(545)
+A = 'struct.assembly.'
+level, cut, roads, put, people = [], [], [], [], []
+
+
+def pad(e, n, w, d, h, yaw=0):
+    level.append(dict(east=e, north=n, width=w, depth=d, height=h, **({'yaw': yaw} if yaw else {})))
+
+
+def road(kind, width, *pts):
+    roads.append(dict(kind=kind, width=width, points=[[round(v, 2) for v in p] for p in pts]))
+    return pts
+
+
+def add(id, e, n, yaw=0, h=None):
+    p = dict(id=id if id.startswith('struct') else A+id, east=round(e, 2), north=round(n, 2), yaw=round(yaw % 360, 1))
+    if h is not None:
+        p['height'] = round(h, 2)
+    put.append(p)
+    return p
+
+
+def ring(r, bearing):
+    """A place r metres out at a bearing from north."""
+    a = math.radians(bearing)
+    return r*math.sin(a), r*math.cos(a)
+
+
+def hill(e, n):
+    """How the land between the parcels goes down towards the edge of the plateau."""
+    k = max(0, min(1, (math.hypot(e, n)-215)/125))
+    return round(-5*k*k*(3-2*k), 1)
+
+
+def table(rows, x):
+    for (a, p), (b, q) in zip(rows, rows[1:]):
+        if a <= x <= b:
+            return p+(q-p)*(x-a)/(b-a)
+    return rows[0][1] if x < rows[0][0] else rows[-1][1]
+
+
+def edge(n):
+    """How far east the plateau goes: behind it a river of the planet runs 35 m down."""
+    return table([(-334, 272), (-200, 304), (0, 292), (100, 290), (200, 268), (334, 236)], n)
+
+
+# ---- the river, its bridge and the falls ----------------------------------------------------------
+# The bank of the plan, 76 m wide, 15 m deep, with 4 m of water: held up by a weir in the south.
+middle = [(-306, 334), (-267, 221), (-301, 118), (-283, 67), (-298, -71), (-273, -139), (-298, -226), (-252, -334)]
+WIDE, WATER = 38, -11.
+bank = [(e+WIDE, n) for e, n in middle]
+cut.append(dict(polygon=[[e+WIDE, n] for e, n in middle]+[[-240, -372], [-268, -372]]+[[e-WIDE, n] for e, n in reversed(middle)]+[[-338, 366], [-292, 372]],
+                depth=-15, water=WATER))
+add('bridge', -290, 0, 180, 0)
+add('checkpoint', -364, 0, 90, 0)
+EAST = math.degrees(math.atan2(110, 33))         # the road to Spore, over the planet's own river
+add('bridge_tall', 348, 26.7, EAST+90, 0)
+add('checkpoint', 279, 5.6, 72, 0)
+
+
+def east_bank(n):
+    for (e0, n0), (e1, n1) in zip(bank, bank[1:]):
+        if n1 <= n <= n0:
+            return e0+(e1-e0)*(n0-n)/(n0-n1)
+
+
+# ---- roads ---------------------------------------------------------------------------------------
+road('road', 13, (-410, 0, 0), (-344, 0, 0), (-236, 0, 0), (-131, 0, 0))
+road('road', 13, (131, 0, 0), (263, 0, 0), (299, 12, 0), (400, 42.3, -.4), (430, 51.3, -2.6))
+LOOP = road('road', 13, *[(*ring(131, 11.25*i), 0) for i in range(33)])
+for s in (1, -1):
+    road('trail', 3.2, (0, 330*s, -.2), (4*s, 280*s, -.2), (-3, 230*s, 0), (3, 180*s, 0), (0, 131*s, 0), (0, 104*s, 0))
+station_road = road('lane', 8, (*ring(131, 294), 0), (-146, 71, .8), (-172, 92, 2.4), (-182, 103, 3))
+tunnel_road = road('lane', 11, (*ring(131, 327), 0), (-80, 134, 1), (-94, 158, 2.2), (-120, 158, 4), (-146, 158, 6), (-172, 158, 8), (-186, 158, 8))
+archive_road = road('lane', 8, (*ring(131, 25), 0), (64, 142, 1.8), (76, 166, 3.8), (86, 184, 5))
+survey_road = road('lane', 8, (*ring(131, 66), 0), (140, 62, 2), (160, 80, 4.6), (176, 96, 7), (186, 104, 8))
+homes_road = road('lane', 6, (222, 0, 0), (222, -18, 1.4), (222, -33, 3))
+nursery_road = road('lane', 8, (*ring(131, 127), 0), (130, -106, 1), (141, -130, 2.4), (142.5, -148, 3))
+loop_road = road('lane', 8, (*ring(131, 158), 0), (61, -160, .8), (64, -194, 1.8), (64, -206, 2))
+filter_road = road('lane', 6, (*ring(131, 214), 0), (-84, -140, 0), (-92, -161, 0))
+pump_road = road('lane', 8, (*ring(131, 244), 0), (-150, -72, .8), (-172, -82, 1.8), (-186, -84, 2))
+H = lambda *p: [(e, n, hill(e, n)) for e, n in p]
+north_east = road('path', 2.6, *H((-1, 236), (26, 246), (58, 262), (108, 256), (156, 240), (196, 205), (244, 184), (268, 144), (272, 92), (262, 34)), (262, 8, 0))
+north_west = road('path', 2.6, *H((0, 246), (-36, 250), (-96, 252), (-160, 250), (-196, 232), (-201, 196)), (-204, 150, 3))
+south_east = road('path', 2.6, *H((2, -296), (50, -306), (110, -302), (152, -268), (206, -236), (250, -206), (284, -160)), (288.6, -122, 3), (283, -101, 6.4))
+south_west = road('path', 2.6, *H((-2, -232), (-46, -244), (-96, -248), (-150, -246), (-200, -226)), (-226, -178, 0), (-228, -140, 2))
+bank_walk = road('path', 2.6, (-236, -16, 0), (-240, -30, .6), (-236, -44, 1.6), (-236, -50, 2))
+
+# ---- the square: what the live landing has, in the Assembly's own forms ---------------------------
+for i, (e, n) in enumerate(((46, 46), (46, -46), (-46, -46), (-46, 46))):
+    add('square', e, n, 90*i, 0)
+for n in (31, 61, 91):
+    add('pad', 0, n, 0, .06)
+add('pad', -34, 60, 0, .06)
+add('tower', 0, -46, 0, 0)
+add('planter', 0, -27, 0, .06)
+for i, x in enumerate((-13, -6.5, 0, 6.5, 13)):
+    add('stall', x, -16.4, 0, .06)
+for q in (0, 90, 180, 270):
+    for k in (28, 62):
+        add('arcade', *ring(99.5, q+k), q+k+180, 0)
+add('terminal', 55, 36, 270, 0)
+add('glasshouse', -46, -34, 90, .06)
+for e, n, t in ((40, -40, 20), (56, -30, 65), (-46, 10, 100)):
+    add('canopy', e, n, t, .06)
+for e, n, t in ((34, -26, 25), (44, -14, 270), (-42, -10, 80), (-33, 4, 60), (-56, 24, 110)):
+    add('stall', e, n, t, .06)
+add('gate', 0, 116, 0, 0)
+add('gate', 0, -100, 0, 0)
+add('gate', 99, 0, 90, 0)
+add('gate', -99, 0, 90, 0)
+for e, n in ((-20, 45), (20, 45), (-16.5, 74), (16.5, 74), (-24, -24), (24, -24), (-24, -60), (24, -60), (-16, 14), (16, 14)):
+    add('lamp', e, n, math.degrees(math.atan2(-e, -n)), .06)
+for b in range(0, 360, 15):
+    e, n = ring(87, b+7.5)
+    add('lamp', e, n, b+187.5, .06)
+for b in (100, 118, 136, 154, 172, 188, 206, 224, 242, 260, 284):
+    e, n = ring(72, b)
+    add('planter', e, n, 0, .06)
+    add('maple', e, n, b*7, .7)
+for b in (94, 109, 127, 145, 163, 197, 215, 233, 251, 266, 292):
+    e, n = ring(72, b)
+    add('bench', e, n, b, .06)
+for b in (22, 36, 102, 116, 130, 144, 158, 172, 188, 202, 216, 230, 244, 258, 284, 298, 312, 326, 340):
+    add('island', *ring(80, b), b+180, .06)
+    for k in (-5, 0, 5):
+        add('maple', *ring(80, b+k*.72), b*7+k*20, .45) if (b+k) % 3 else None
+for e, n in ((-14, -33), (14, -33), (-15.5, -46), (15.5, -46), (-14, -59), (14, -59)):
+    add('bed', e, n, 90, .06)
+for e, n, t in ((23, 61, 10), (24, 57, -20), (-19, 57, 80), (-18, 66, 100), (35, 16, 30), (-52, 71, 60)):
+    add('cart', e, n, t, .06)
+for e, n, t in ((26, 64, 0), (-36, 56, 90), (33, -18, 20)):
+    add('struct.common.pallet', e, n, t, .06)
+for e, n, t in ((-9.5, 45, 0), (9.5, -86, 180), (76, 9.5, 90), (-76, -9.5, 270)):
+    add('sign', e, n, t, .06)
+
+# ---- 1 field station -----------------------------------------------------------------------------
+pad(-208, 96, 62, 84, 3)
+add('station', -217, 104, 90, 3)
+add('home_d', -212, 65.5, 90, 3)
+add('tank_ball', -189, 60, 0, 3)
+add('tank', -189, 72, 90, 3)
+add('pipe_run', -196.5, 66, 0, 3)
+for e, n, t in ((-184, 86, 0), (-184, 118, 0)):
+    add('low_wall', e, n, 90+t, 3)
+add('cart', -190, 122, 30, 3)
+add('struct.common.pallet', -193, 124, 10, 3)
+
+# ---- 2 glass tunnels, each two metres over the next ------------------------------------------------
+for i in range(4):
+    e, h = -94-26*i, 2+2*i
+    pad(e, 199, 20.6, 69, h)
+    add('tunnel', e, 203, 180, h)
+    for n in (180, 192, 204, 216, 228):
+        if i:
+            add('low_wall', e+11.4, n, 90, h-.9)
+    add('bed', e-8, 168.6, 0, h)
+    add('lamp', e+9, 166.5, 180, h)
+add('tank_ball', -190.5, 171, 0, 8)
+pad(-190.5, 168, 13, 22, 8)
+
+# ---- 3 seed archive ------------------------------------------------------------------------------
+pad(103, 205, 100, 64, 5)
+add('archive', 104, 214, 180, 5)
+add('home_d', 143, 206, 270, 5)
+add('tank', 64, 224, 180, 5)
+add('tank', 64, 212.6, 180, 5)
+add('glasshouse', 122, 183, 90, 5)
+for e, n in ((103.5, 190), (100.5, 184)):
+    add('bed', e, n, 90, 5)
+for e, n in ((68, 190), (96, 176), (134, 192)):
+    add('lamp', e, n, 180, 5)
+
+# ---- 4 observatories -----------------------------------------------------------------------------
+pad(210, 117, 74, 74, 8, 61)
+T = 241
+add('observatory', 210, 117, T, 8)
+for k in (1, -1):
+    e, n = place(210, 117, T, 50.8*k, 0)
+    pad(e, n, 32, 32, 8, 61)
+    add('observatory_s', e, n, T, 8)
+    add('skybridge', *place(210, 117, T, 30.4*k, 0), T, 8)
+for x, z in ((9, 27), (-9, 27), (24, 22), (-24, 22)):
+    add('lamp', *place(210, 117, T, x, z), T, 8)
+for x, z in ((14, 26), (-14, 26)):
+    add('planter', *place(210, 117, T, x, z), 0, 8)
+    add('maple', *place(210, 117, T, x, z), x*9, 8.65)
+
+# ---- 5 canopy homes: two terraces ------------------------------------------------------------------
+pad(239, -45, 98, 27, 3)
+pad(239, -84, 98, 34, 7)
+for i in range(8):
+    add('steps' if i in (2, 5) else 'terrace', 197+12*i, -59.2, 0, 3)
+add('home_c', 199, -47, 10, 3)
+add('home_a', 239, -48.5, 0, 3)
+add('home_d', 268, -46.5, 0, 3)
+add('home_c', 283, -44, 340, 3) if False else None
+add('home_a', 208, -83, 180, 7)
+add('home_b', 247, -84, 0, 7)
+add('home_c', 277, -80, 330, 7)
+for e, n, h in ((212, -36, 3), (232, -35, 3), (254, -36, 3), (196, -69, 7), (233, -69, 7), (262, -69, 7)):
+    add('lamp', e, n, 0 if h == 3 else 0, h)
+for e in (216, 226, 250):
+    add('bench', e, -57.2, 0, 3)
+
+# ---- 6 nursery -----------------------------------------------------------------------------------
+pad(148, -171, 98, 55, 3)
+add('nursery', 126, -172, 0, 3)
+for e in (160, 173, 186):
+    add('glasshouse', e, -186, 0, 3)
+    add('glasshouse', e, -164, 0, 3)
+    for k in (-2.4, 2.4):
+        add('bed', e+k, -175, 0, 3)
+add('tank', 192, -150.5, 270, 3)
+add('home_d', 164, -149.5, 0, 3)
+for e, n in ((151, -156), (151, -172), (151, -188)):
+    add('lamp', e, n, 270, 3)
+
+# ---- 7 loop aqueduct: two lines of rings -----------------------------------------------------------
+pad(75, -250, 116, 74, 2)
+for n, k in ((-232, 1), (-268, -1)):
+    for i in range(3):
+        add('aqueduct', 76+24*(i-1), n, 90*k, 2)
+    add('aqueduct_head', 76+44*k, n, 90*k, 2)
+    add('tank', 76-41.4*k, n, 0, 2)
+add('struct.common.crates', 74, -209.4, 5, 2)
+add('cart', 55, -210, 80, 2)
+for e in (52, 88):
+    add('lamp', e, -215, 0, 2)
+    add('lamp', e, -250, 0, 2)
+
+# ---- 8 filter gardens: basins below, reed beds above ------------------------------------------------
+pad(-138, -178, 115, 34, 0)
+pad(-138, -216, 115, 31, 4)
+for i in range(9):
+    add('cascade' if i in (2, 6) else 'steps' if i == 4 else 'terrace', -186+12*i, -194, 0, 0)
+for i in range(4):
+    add('basin', -177+26*i, -180.4, 0, 0)
+    add('lamp', -164+26*i, -169, 0, 0) if i < 3 else None
+add('pool', -172, -213, 8, 4)
+add('pool', -104, -213, 188, 4)
+add('glasshouse', -138, -211.5, 0, 4)
+add('home_d', -138, -226, 0, 4) if False else None
+for e, n, t in ((-172, -226, 0), (-160, -226, 0), (-116, -226, 0), (-104, -226, 0), (-150, -206, 90), (-126, -206, 90)):
+    add('bed', e, n, t, 4)
+for e in (-188, -154, -122, -88):
+    add('lamp', e, -203.4, 0, 4)
+
+# ---- 9 pump hall ---------------------------------------------------------------------------------
+pad(-214, -91, 62, 92, 2)
+add('pumphall', -212, -84, 90, 2)
+for e in (-231, -219):
+    add('tank', e, -115, 180, 2)
+add('tank_ball', -204, -116, 270, 2)
+for e, n in ((-230, -59), (-221, -59), (-212, -59)):
+    add('pipe_run', e, n, 0, 2)
+add('home_c', -196, -55, 90, 2)
+add('struct.common.crates', -187, -64, 10, 2)
+for e, n in ((-187, -70), (-187, -98), (-196, -126)):
+    add('lamp', e, n, 270, 2)
+
+# ---- the ring aqueduct from the falls over the river -------------------------------------------------
+for i in range(7):
+    e = -325+24*i
+    add('aqueduct_river' if i < 4 else 'aqueduct', e, 34, 90, 0)
+add('aqueduct_head', -161, 34, 90, 0)
+add('aqueduct_head', -345, 34, 270, 0)
+
+# ---- the banks: rock, falls, and a rail where one walks ----------------------------------------------
+for n in range(332, -332, -8):
+    if -20 < n < 50:
+        continue
+    e = east_bank(n)
+    (a, b) = (east_bank(min(333, n+3)), east_bank(max(-333, n-3)))
+    out = 270+math.degrees(math.atan2(b-a, 6))
+    if n in (100, 132, 212, 308) or n in (-108, -188):
+        add('falls', e-.5, n, out, hill(e, n))
+    else:
+        add('crag', e-1+rng.uniform(-1, .6), n+rng.uniform(-1.5, 1.5), out+rng.uniform(-14, 14), hill(e, n)-rng.uniform(0, 1.4))
+    w = e-2*WIDE
+    if n not in (33, 44):
+        low = table([(-334, -10), (-200, -8.6), (-100, -3), (-40, -.4), (60, -1), (100, -4), (200, -8.6), (334, -10)], n)
+        add('crag', w+1+rng.uniform(-.6, 1), n+rng.uniform(-1.5, 1.5), out+180+rng.uniform(-14, 14), low-rng.uniform(0, 1.4))
+add('falls', -254, -374, 180, -10.4)               # the weir: over the end of the basin, into the low land
+for e in (-272, -236):
+    add('crag', e, -374, 180, -9.6)
+for e in (-330, -318, -306, -294):
+    add('crag', e, 370, 180, -9.4)
+
+# ---- homes in the woods -----------------------------------------------------------------------------
+HOMES = [('home_e', 29, 223, 190), ('home_e', -38, 228, 165), ('home_b', 62, 284, 180), ('home_d', 112, 275, 178), ('home_a', 164, 262, 200),
+         ('home_b', 212, 228, 216), ('home_c', 252, 204, 215), ('home_c', 285, 118, 262), ('home_c', 285, 68, 268), ('home_c', 254, 34, 215),
+         ('home_d', -70, 270, 180), ('home_a', -107, 270, 176), ('home_e', -150, 273, 170), ('home_c', -194, 264, 150), ('home_c', -28, 268, 190), ('home_c', 24, 268, 170),
+         ('home_b', 86, -324, 0), ('home_c', 128, -322, 350), ('home_a', 178, -284, 330), ('home_e', 172, -230, 170), ('home_b', 238, -240, 320),
+         ('home_c', 236, -188, 135), ('home_d', 270, -218, 310), ('home_c', 300, -158, 282), ('home_e', 165, -84, 300),
+         ('home_a', -46, -266, 0), ('home_e', -46, -222, 190), ('home_b', -104, -274, 0), ('home_d', -148, -266, 0), ('home_c', -184, -256, 20), ('home_a', -222, -246, 50),
+         ('home_c', 34, 186, 230), ('home_c', -46, 196, 120), ('home_e', 201, 31, 180), ('home_d', 176, -30, 0),
+         ('home_c', -24, 160, 150), ('home_d', -172, -22, 0), ('home_e', -38, -178, 10), ('home_c', 24, -168, 340), ('home_e', -150, 123, 100), ('home_c', 114, 150, 200), ('home_c', 142, 104, 235)]
+for id, e, n, t in HOMES:
+    w, d = dict(home_a=(34, 19), home_b=(39, 23), home_c=(14, 14), home_d=(25, 13), home_e=(42, 22))[id]
+    h = hill(e, n)
+    pad(e, n, w, d, h, t)
+    add(id, e, n, t, h)
+
+# ---- the land between: flat steps that follow the roads and the yards ----------------------------------
+def land(e, n):
+    up, all_ = hill(e, n)/25**3, 1/25**3
+    for l in level[:PARCELS]:
+        s, c = math.sin(math.radians(l.get('yaw', 0))), math.cos(math.radians(l.get('yaw', 0)))
+        dx, dz = e-l['east'], n-l['north']
+        k = 1/(math.hypot(max(0, abs(dx*c-dz*s)-l['width']/2), max(0, abs(dx*s+dz*c)-l['depth']/2))+1.5)**3
+        up, all_ = up+k*l['height'], all_+k
+    for r in roads:
+        for (ax, az, ah), (bx, bz, bh) in zip(r['points'], r['points'][1:]):
+            t = max(0, min(1, ((e-ax)*(bx-ax)+(n-az)*(bz-az))/((bx-ax)**2+(bz-az)**2)))
+            k = 1/(max(0, math.hypot(e-ax-(bx-ax)*t, n-az-(bz-az)*t)-r['width']/2)+1.5)**3
+            up, all_ = up+k*(ah+(bh-ah)*t), all_+k
+    return up/all_
+
+
+PARCELS = len(level)
+
+
+def tile(e, n, w):
+    """Fills a square with level ground, in parts where a pad is in it."""
+    far = math.hypot(e, n)
+    if far-w > 338 or far+w < 146:
+        return
+    b = max(-333, min(333, n))
+    me = upright(e, n, -1, 1, w+1, w+1)
+    ok = far+w*.6 < 338 and e+w/2 < edge(n) and e-w/2 > east_bank(b)+2.5 and far-w*.7 > 150
+    if ok and not any(me.meets(upright(l['east'], l['north'], -1, 1, l['width'], l['depth'], l.get('yaw', 0)), 0) for l in level[:PARCELS]):
+        level.append(dict(east=e, north=n, width=w, depth=w, height=round(land(e, n), 1)))
+    elif w > 8:
+        for x in (-w/4, w/4):
+            for z in (-w/4, w/4):
+                tile(e+x, n+z, w/2)
+
+
+for i in range(-13, 13):
+    for k in range(-13, 13):
+        tile(28*i+14, 28*k+14, 28)
+
+# ---- lamps, signs, rails along the ways ---------------------------------------------------------------
+site = Site(dict(level=level, roads=roads, put=put))
+zone = list(zone_things('vigil'))
+taken = Grid()
+for b in site.boxes:
+    for x in b:
+        if x.hi[1]-x.lo[1] > .25 or x.lo[1] > .3:
+            taken.add(x, 0)
+
+
+def clear(e, n, r, low=-3, high=30, ways=True, homes=0.):
+    """Nothing within r metres."""
+    g = site.ground(e, n)
+    if next(taken.hits(upright(e, n, g+low, g+high, 2*r, 2*r), 0), None):
+        return False
+    if ways and any(way(e, n) < r+k for k in (0,)):
+        return False
+    return all(math.hypot(e-x, n-z) > r+q+1.2 for _, x, z, q in zone)
+
+
+def way(e, n):
+    """How far the nearest way's edge is."""
+    best = 99.
+    for r in roads:
+        for (ax, az, _), (bx, bz, _h) in zip(r['points'], r['points'][1:]):
+            l = (bx-ax)**2+(bz-az)**2
+            t = max(0, min(1, ((e-ax)*(bx-ax)+(n-az)*(bz-az))/l)) if l else 0
+            best = min(best, math.hypot(e-ax-(bx-ax)*t, n-az-(bz-az)*t)-r['width']/2)
+    return best
+
+
+def stand(id, e, n, yaw=0, h=None, r=.5):
+    add(id, e, n, yaw, h)
+    g = site.ground(e, n)
+    taken.add(upright(e, n, g-1, g+6, 2*r, 2*r), 1)
+
+
+for e in range(-232, -206, 8):
+    for k in (1, -1):
+        if clear(e, 7.4*k, .3):
+            stand('road_edge', e, 7.4*k, 0 if k < 0 else 180, 0, 4.2)
+for r in roads:
+    wide = r['kind'] in ('road', 'lane')
+    every, off = (24, r['width']/2+1.1) if wide else (13, r['width']/2+.5)
+    k = 1
+    for e, n, h, yaw, _ in spans(r['points'], every if r['width'] < 13 or len(r['points']) < 20 else 25.6):
+        s = math.radians(yaw)
+        x, z = e+off*k*math.cos(s), n-off*k*math.sin(s)
+        if clear(x, z, .3):
+            stand('lamp' if wide else 'bollard', x, z, yaw-90*k, None)
+        k = -k
+for e, n, t in ((-140, 11, 270), (140, -11, 90), (-104, 56, 300), (-66, 112, 330), (48, 115, 25), (112, 56, 60), (100, -76, 125), (42, -118, 160), (-66, -104, 214), (-112, -48, 245), (270, -13, 90)):
+    x, z = e*1.0, n*1.0
+    if clear(x, z, .9):
+        stand('sign', x, z, t+180, r=1)
+# ---- the woods ---------------------------------------------------------------------------------------
+def pads(e, n):
+    """How far inside a levelled pad, or 0."""
+    for l in level:
+        s, c = math.sin(math.radians(l.get('yaw', 0))), math.cos(math.radians(l.get('yaw', 0)))
+        dx, dz = e-l['east'], n-l['north']
+        q = min(l['width']/2-abs(dx*c-dz*s), l['depth']/2-abs(dx*s+dz*c))
+        if q > 0:
+            return q
+    return 0
+
+
+def in_river(e, n, r):
+    b = east_bank(max(-333, min(333, n)))
+    return b-2*WIDE-r < e < b+r
+
+
+yards = Grid()                       # where trucks turn: no tree
+for i, p, name, (e, h, n), yaw in site.points('bay', 'door'):
+    s, c = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
+    l, w = (28, 22) if name.startswith('bay') else (4, 3)
+    yards.add(upright(e+l/2*s, n+l/2*c, -50, 80, w, l, yaw), 0)
+
+green = Grid()
+
+
+def grow(id, e, n, r, near=.6):
+    """Plants one, if there is room."""
+    if math.hypot(e, n) < 108 or in_river(e, n, 5) or e > edge(max(-333, min(333, n)))+4 or not clear(e, n, near) or next(green.hits(upright(e, n, -1, 1, 2*r, 2*r), 0), None):
+        return False
+    q = upright(e, n, -50, 80, 1, 1)
+    if next(yards.hits(q, 0), None):
+        return False
+    add(id, e, n, rng.uniform(0, 360))
+    green.add(upright(e, n, -1, 1, 2*r, 2*r), 0)
+    return True
+
+
+R = 345
+for _ in range(7000):
+    e, n = rng.uniform(-R-60, R), rng.uniform(-R, R)
+    if math.hypot(max(e, e*.86), n) > R:
+        continue
+    inner = pads(e, n)
+    kind = rng.random()
+    big = kind < .5 and inner < 3
+    grow('fir_a' if big else 'fir_b' if kind < .8 else 'fir_c', e, n, 2.7 if big else 2.1 if kind < .8 else 1.6, 2.8 if big else 2)
+for _ in range(2600):
+    e, n = rng.uniform(-240, R), rng.uniform(-R, R)
+    if math.hypot(e, n) > R:
+        continue
+    d = way(e, n)
+    if d < 7 or pads(e, n):
+        k = rng.random()
+        grow('shrub' if k < .4 else 'fern' if k < .7 else 'lupin' if k < .93 else 'rock_a', e, n, 1.2 if k < .93 else 2.4, .5 if k < .93 else 2)
+for _ in range(500):
+    e, n = rng.uniform(-240, R), rng.uniform(-R, R)
+    if way(e, n) > 4 and math.hypot(e, n) < R:
+        grow('rock_b' if rng.random() < .4 else 'rock_a', e, n, 3.4, 3)
+for b in range(0, 360, 4):           # the inside of the loop: a belt of green behind the arcades
+    for r0 in (112, 117.5):
+        e, n = ring(r0+rng.uniform(-1, 1), b+rng.uniform(-1.2, 1.2))
+        k = rng.random()
+        grow('maple' if k < .3 else 'fir_b' if k < .6 else 'fir_c' if k < .75 else 'shrub', e, n, 2, 1.2)
+
+# ---- the people --------------------------------------------------------------------------------------
+JOB = dict(station='surveyor', tunnel='grower', archive='analyst', nursery='botanist', pumphall='tech', observatory='planner', terminal='steward',
+           arcade='trader', stall='trader', basin='sampler', glasshouse='botanist', bridge='rigger')
+site = Site(dict(level=level, roads=roads, put=put))
+zone_file = json.loads((ROOT/'server/data/frontier/zones/vigil.json').read_text(encoding='utf8'))
+nodes = []
+for x in zone_file['entities']:                     # what the live landing has, where it has it
+    row = dict(east=x['pos'][0], north=x['pos'][2])
+    if x['type'] == 'node':
+        nodes.append(dict({'def': x['def']}, **row, grade=x['grade']))
+    else:
+        people.append(dict({'def': x['def']}, **row, height=.06, yaw=x['yaw'], **({'route': [[q[0], q[2], .06] for q in x['route']]} if 'route' in x else {})))
+count = {}
+for i, p, name, (e, h, n), yaw in site.points('work', 'post'):
+    kind = p['id'][len(A):] if p['id'].startswith(A) else ''
+    post = name.startswith('post')
+    job = 'sentry' if post else JOB.get(kind)
+    c = count[kind, post] = count.get((kind, post), 0)+1
+    if job and c <= dict(glasshouse=3, stall=9, arcade=8, basin=2, tunnel=8, home_a=0, observatory=5).get(kind, 6):
+        s, k = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
+        people.append({'def': 'npc.haven.'+job, 'east': round(e, 2), 'north': round(n, 2), 'height': round(h, 2), 'yaw': round(yaw),
+                       **({} if post else {'jobs': [dict(stop=0, action='service', face=[round(e+1.4*s, 2), round(n+1.4*k, 2), round(h, 2)])]})})
+
+
+def walk(job, *line):
+    h = [round(site.ground(*q), 2) for q in line]
+    people.append({'def': 'npc.haven.'+job, 'east': line[0][0], 'north': line[0][1], 'height': h[0], 'yaw': 0, 'route': [[*p, k] for p, k in zip(line[1:], h[1:])]})
+
+
+walk('porter', (-22, 40), (-22, 20), (-24, 8), (-40, -3))
+walk('porter', (34, 30), (22, 28), (22, 70), (30, 78))
+walk('runner', (-60, 0), (-92, 0), (-116, 0))
+walk('runner', (60, 0), (92, 0), (116, 0))
+walk('runner', (-20, -66), (0, -72), (0, -96), (0, -112))
+walk('surveyor', (0, 118), (0, 131), (3, 180), (-3, 230))
+walk('surveyor', (0, -131), (-3, -180), (3, -230))
+walk('runner', (62, -10), (62, -52), (30, -64))
+walk('runner', (-62, -20), (-60, -56), (-30, -64))
+walk('botanist', (-28, 252), (-96, 252), (-160, 250))
+walk('runner', (58, 262), (108, 256), (156, 240), (196, 205))
+walk('runner', (110, -302), (152, -268), (206, -236))
+walk('tech', (-236, -16), (-240, -30), (-236, -50))
+walk('guard', (-240, -9.5), (-290, -9.5), (-340, -9.5))
+walk('runner', (-240, 9.5), (-290, 9.5), (-330, 9.5))
+walk('guard', (-372, 9), (-372, -9))
+walk('runner', (222, -34), (250, -34), (200, -34))
+walk('sampler', (-190, -166), (-138, -166), (-86, -166))
+
+if __name__ == '__main__':
+    J = [('aqueduct', 'aqueduct'), ('aqueduct', 'aqueduct_river'), ('aqueduct_river', 'aqueduct_river'), ('aqueduct', 'aqueduct_head'), ('aqueduct_head', 'aqueduct_river'),
+         ('observatory', 'skybridge'), ('observatory_s', 'skybridge'), ('terrace', 'terrace'), ('steps', 'terrace'), ('cascade', 'terrace'), ('crag', 'crag'), ('crag', 'falls'), ('falls', 'falls'),
+         ('planter', 'maple'), ('island', 'maple'), ('road_edge', 'road_edge'), ('low_wall', 'low_wall'), ('aqueduct', 'tank')]
+    write('A0', dict(zone='vigil', gates=[[-405, 0, 270], [372, 37, 71]], join=J, level=level, cut=cut, roads=roads, put=put, people=people, nodes=nodes))
+    print(len(put), 'pieces,', len(level), 'pads,', len(people), 'people')

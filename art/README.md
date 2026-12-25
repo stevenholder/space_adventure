@@ -603,6 +603,10 @@ eye is 40 cm away.
 - To judge by eye: `$BLENDER -b --python tools/bpy/frontier_look.py -- out.jpg [--cut 5] [--solids]
   [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`.
 
+- `tools/sites/A0.py` writes the Assembly's capital (`server/data/frontier/sites/A0.json`) and
+  `python3 tools/sites/layout.py A0` checks a layout: nothing overlaps, no door, bay, road or route is
+  shut off, and a truck (8 x 2.8 m, turning in 10 m) gets from every bay to a gate.
+  `tools/bpy/frontier_view.py -- site A0 <heights> ...` draws it from any eye.
 - `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 72 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
