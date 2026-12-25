@@ -267,7 +267,7 @@ namespace SpaceAdventure.Game
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
             (_skillsView?.Open ?? false) || (_gameMenu?.Open ?? false) ||
             (_benchView?.Open ?? false) || (_settingsView?.Open ?? false) ||
-            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false) || Phase33Open || Phase32Open;
+            (_chestView?.Open ?? false) || (_deliverView?.Open ?? false) || (_controlsView?.Open ?? false) || (_emoteView?.Open ?? false) || Phase33Open || Phase32Open;
 
         private TerrainField _terrain;
         private Sim.Collider[] _colliders = Array.Empty<Sim.Collider>();
@@ -1030,6 +1030,7 @@ namespace SpaceAdventure.Game
             _icons = new Icons(_assets.Root);
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
             _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b)) { Table = s => _views.OrderAt(s) };
+            _emoteView = new EmoteView(_ui.Root, SendEmote);
             _lootView = new LootView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _chestView = new ChestView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _deliverView = new DeliverView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
@@ -1288,13 +1289,19 @@ namespace SpaceAdventure.Game
             // row (Shift is also sprint — a hotkey while sprinting fires the
             // shift row, which is what a modifier means).
             _hotbarView.Shift = (Hotbar.ShiftRow && _input.Held(Binds.Of("sprint"))) || _rigShift;
-            foreach (Key k in Hotbar.Keys) // a pilot's keys fly
-                if (!Piloting && _input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
+            foreach (Key k in Hotbar.Keys) // a pilot's keys fly, and the gestures are numbered
+                if (!Piloting && !_emoteView.Open && _input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
             if (_input.Pressed(Binds.Of("bags"))) ToggleLocker(false);
             if (_input.Pressed(Binds.Of("journal")))
             {
                 if (_journalView.Open) _journalView.Show(false);
                 else OpenJournal();
+            }
+            if (_input.Pressed(Binds.Of("emote")) && _seat == 0 && !_selfDowned && !_hud.Dead)
+            {
+                bool list = !_emoteView.Open;
+                CloseAllPanels();
+                _emoteView.Show(list);
             }
             if (_input.Pressed(Binds.Of("party")))
             {
@@ -1339,6 +1346,7 @@ namespace SpaceAdventure.Game
             RigInput(ref li);
             MovesInput(ref li);
             GunplayInput(ref li, captured);
+            EmoteInput(ref li);
             if (li.FirePressed && _seat == 0) _fps.Recoil.Hold(Clock.Now);   // a held trigger keeps the burst open
 
             // Fixed 20 Hz input, matching the server's tick. Sending at frame
@@ -1402,6 +1410,7 @@ namespace SpaceAdventure.Game
             _structures.Crane?.Pose(_timeline.RenderSeconds);
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
+            EmoteFrame();
             FerryFrame((float)delta);
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
@@ -1437,7 +1446,7 @@ namespace SpaceAdventure.Game
                 }
                 _rigWorn.Clear();
             }
-            _viewModel.ArmsVisible = CanShoot && !_selfDowned;
+            _viewModel.ArmsVisible = CanShoot && !_selfDowned && _emote == null;
             string held = _rigHeld ?? _character.Held;
             bool holding = CanShoot && !_selfDowned && _craftRecipe == "" && !_gatherHands && !string.IsNullOrEmpty(held);
             if (held != _lastHeld)
@@ -1447,7 +1456,7 @@ namespace SpaceAdventure.Game
                 _gunplay.NextFireAt = System.Math.Max(_gunplay.NextFireAt, Clock.Now + ViewModel.SwapDown + ViewModel.SwapUp);
             }
             _viewModel.SwapTo(holding ? _views.Defs.ItemAsset(held) : "", holding ? _views.Defs.HoldSuffix(held) : "");
-            _viewModel.BodyVisible = _seat == 0 && !_selfDowned && _viewModel.BodyFollows; // downed: the eye is on the ground, inside the standing body
+            _viewModel.BodyVisible = _seat == 0 && !_selfDowned && _viewModel.BodyFollows && _emote == null; // downed: the eye is on the ground, inside the standing body
             State body = _predictor.State;
             _viewModel.Place(_predictor.Smooth.Pos, body.Facing);
             // Right mouse aims, only while the world has the pointer (a free
@@ -2010,7 +2019,9 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.Act:
                             // Our own view showed it when the key went down.
-                            if (ev.EntityId != _net.EntityId && ActEvent.TryParse(ev.Data, out ActEvent act)) _views.OnAct(ev.EntityId, act);
+                            if (!ActEvent.TryParse(ev.Data, out ActEvent act)) break;
+                            if (ev.EntityId != _net.EntityId) _views.OnAct(ev.EntityId, act);
+                            else if (act.Kind == ActEvent.Emote) StartEmote(act);
                             break;
                         case EventId.Explosion when ev.Data.Length >= 16:
                         {
@@ -2172,7 +2183,7 @@ namespace SpaceAdventure.Game
                         };
                         _noticeUntil = Clock.Now + 2;
                     }
-                    if ((r.Opcode == Op.ShopSell || r.Opcode == Op.Drop) && !r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; }
+                    if (r.Opcode is Op.ShopSell or Op.Drop or Op.Emote && !r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; }
                     if (r.Ok && r.Opcode == Op.Equip) _character.OnEquipResult(r.Body);
                     if (r.Ok && (r.Opcode == Op.Equip || r.Opcode == Op.Inventory || r.Opcode == Op.ShopBuy))
                     {
@@ -2295,7 +2306,7 @@ namespace SpaceAdventure.Game
             _chatView.Set(_chat, Clock.Now);
         }
 
-        /// <summary>-uiPanel bags|sheet|map|journal|party|skills|account|debug: opened for a screenshot.</summary>
+        /// <summary>-uiPanel bags|sheet|map|journal|party|skills|account|debug|emotes|emote=<id>: opened for a screenshot.</summary>
         private void OpenUiPanel(string name)
         {
             switch (name)
@@ -2317,6 +2328,8 @@ namespace SpaceAdventure.Game
                 case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
                 case "settings": _settingsView.Show(true); break;
                 case "controls": _controlsView.Show(true); break;
+                case "emotes": _emoteView.Show(true); break;
+                case string s when s.StartsWith("emote="): SendEmote(s[6..]); break;
                 default: if (!OpenPhase30Panel(name) && !OpenPhase31Panel(name) && !OpenPhase32Panel(name)) OpenPhase33Panel(name); break; // Boot.Phase30.cs, Boot.Phase31.cs, Boot.Phase33.cs
             }
         }
@@ -3328,7 +3341,7 @@ namespace SpaceAdventure.Game
         private void CloseAllPanels()
         {
             CloseLocker();
-            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView })
+            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView, _emoteView })
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
             Phase32Close();

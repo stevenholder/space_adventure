@@ -150,6 +150,7 @@ const (
 	OpVehicleLock   uint16 = 0x0024 // {"vehicle","locked","auto"}: the owner locks or unlocks theirs
 	OpVehicleBreach uint16 = 0x0025 // {"vehicle","uid"}: break into a locked one with that kit; a channel, ends with EventChannelEnd
 	OpLoot          uint16 = 0x0026 // {"target"}: collect a corpse or loose drop
+	OpEmote         uint16 = 0x0029 // {"id"}: a gesture everybody sees (docs/MOVES.md)
 	OpAmmo          uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
 
@@ -786,4 +787,5 @@ const (
 	ActUse                 // detail: the item
 	ActWork                // a channel: gather, craft, pick_up or breach
 	ActReach               // a hand to a chest, a drop, a building
+	ActEmote  uint8 = 6    // detail the emote's id
 )

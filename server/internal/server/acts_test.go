@@ -81,6 +81,10 @@ func TestActsAreShown(t *testing.T) {
 	do(protocol.OpGatherCancel, `{}`, protocol.StatusOK)
 	next(protocol.ActStop, "")
 
+	do(protocol.OpEmote, `{"id":"dance"}`, protocol.StatusOK)
+	next(protocol.ActEmote, "dance")
+	do(protocol.OpEmote, `{"id":"moonwalk"}`, protocol.StatusRefused)
+
 	// With a tool the detail names it: that is what the others see in the hand.
 	do(protocol.OpEquip, `{"slot":"tool","item":"tool.drill"}`, protocol.StatusOK)
 	srv.mu.Lock()
@@ -89,6 +93,7 @@ func TestActsAreShown(t *testing.T) {
 	standAt(srv, c, at, c.entity.State.Facing, at.Scale(-1/at.Len())) // on it, looking down
 	do(protocol.OpGather, `{"node":`+strconv.Itoa(int(node))+`}`, protocol.StatusOK)
 	next(protocol.ActWork, "gather:tool.drill")
+	do(protocol.OpEmote, `{"id":"dance"}`, protocol.StatusRefused) // hands full
 }
 
 func TestPitchQ(t *testing.T) {
