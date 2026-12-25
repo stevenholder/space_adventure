@@ -1,5 +1,5 @@
 {
-  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md).",
+  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md). like: a row above that this one takes whatever it does not name from.",
   "vehicles": [
     {
       "id": "vehicle.rover",
@@ -284,6 +284,9 @@
       "cargo": 400,
       "lock": 45,
       "clear": 8
-    }
+    },
+    { "id": "ship.shuttle.rivet", "like": "ship.shuttle", "name": "Breakwater Shuttle", "asset": "ship.shuttle.rivet", "desc": "The Compact's flight between Haven Port and Breakwater, built by Rivet Works." },
+    { "id": "ship.shuttle.switchback", "like": "ship.shuttle", "name": "Kiln Shuttle", "asset": "ship.shuttle.switchback", "desc": "The League's flight between Haven Port and Kiln, built by the Switchback Cooperative." },
+    { "id": "ship.shuttle.lumen", "like": "ship.shuttle", "name": "Canopy Shuttle", "asset": "ship.shuttle.lumen", "desc": "The Assembly's flight between Haven Port and Canopy, built by Lumen Instruments." }
   ]
 }

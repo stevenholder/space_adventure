@@ -2952,6 +2952,12 @@ trip of 240 s by the clock, six passenger seats, passengers sit during the
 flight, and the freight on board is scenery until player freight is designed.
 It needs the mesh: a single host has no station to fly to.
 
+Three more lines (#406, the owner, 2026-12-24) fly between the port and the bases
+on Haven, each with the shuttle of the maker that fits the faction: Rivet Works
+for Breakwater, Switchback for Kiln, Lumen for Canopy. The pairing, the timetable
+(240 s, one after the other on a second pad at the port) and that anybody may
+ride whatever their faction are defaults chosen, open to review.
+
 ## Launcher — a separate executable (#196)
 
 Owner decisions (owner, 2026-12-22): **one Velopack package** holding both

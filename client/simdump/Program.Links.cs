@@ -155,6 +155,10 @@ internal static partial class Program
         FerryNote F(string state, int left) => FerryNote.Parse($"{{\"state\":\"{state}\",\"tick\":{(1000 + left) * SpaceAdventure.Sim.Rules.TickHz},\"cases\":3,\"leg\":120}}");
         Check("shuttle: the board", F("boarding", 42).Board(1000) == "BOARDING  0:42" && F("boarding", 3).Board(1000) == "DEPARTING"
             && F("away", 130).Board(1000) == "NEXT  2:10" && F("away", 0).Board(1000) == "ARRIVING" && FerryNote.Parse("nonsense").Board(1000) == "NO SERVICE");
+        int T(int sec) => (1000 + sec) * SpaceAdventure.Sim.Rules.TickHz;
+        FerryNote L(string state, int end, int left, int next) => FerryNote.Parse($"{{\"line\":\"compact\",\"vehicle\":\"ship.shuttle.rivet\",\"state\":\"{state}\",\"tick\":{T(left)},\"cases\":3,\"leg\":110,\"end\":{end},\"next\":{T(next)}}}");
+        Check("shuttle: the boards of a line with both ends here", L("boarding", 1, 69, 129).Board(1000, 1) == "BOARDING  1:09" && L("boarding", 1, 69, 129).Board(1000, 0) == "NEXT  2:09"
+            && L("away", 0, 30, 140).Board(1000, 0) == "NEXT  0:30" && L("away", 0, 30, 140).Board(1000, 1) == "NEXT  2:20" && L("away", 0, 30, 140).Hint("F", 1000) == "lands in 0:30");
         Check("shuttle: the hint in a seat", F("boarding", 42).Hint("F", 1000) == "F  ·  get up  ·  leaves in 0:42" && F("boarding", 3).Hint("F", 1000) == "ramp closed  ·  leaving now"
             && F("away", 175).Hint("F", 1000) == "lands in 0:55" && F("away", 35).Hint("F", 1000) == "lands in 0:35");
         Check("shuttle: gear out and engines down only near the ground", F("boarding", 42).Upright(1000, 0) && F("away", 178).Upright(1000, 2) && !F("away", 170).Upright(1000, 10)

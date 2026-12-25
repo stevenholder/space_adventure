@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 
@@ -796,8 +797,8 @@ type Registry struct {
 	// System is the places of the mesh this world belongs to, none for a world
 	// that stands alone.
 	System []Place
-	// Ferry is the scheduled shuttle of that system, nil for none.
-	Ferry   *Ferry
+	// Ferries are the lines of its scheduled shuttles.
+	Ferries []Ferry
 	Payload []byte
 }
 
@@ -1094,13 +1095,20 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 
-	if reg.System, reg.Ferry, err = loadSystem(world); err != nil {
+	if reg.System, reg.Ferries, err = loadSystem(world); err != nil {
 		return nil, err
 	}
-	if reg.Ferry != nil {
-		if err := reg.Ferry.check(reg.System, reg.Vehicles); err != nil {
-			return nil, fmt.Errorf("defs: system.json: ferry: %w", err)
+	lines := map[string]bool{}
+	reg.Ferries = slices.DeleteFunc(reg.Ferries, func(f Ferry) bool { return f.nowhere(reg) })
+	for i := range reg.Ferries {
+		f := &reg.Ferries[i]
+		if err := f.check(reg); err != nil {
+			return nil, fmt.Errorf("defs: system.json: ferry %q: %w", f.ID, err)
 		}
+		if lines[f.ID] || lines[f.Vehicle] { // the client knows a shuttle's line by its vehicle
+			return nil, fmt.Errorf("defs: system.json: ferry %q or its %s is there twice", f.ID, f.Vehicle)
+		}
+		lines[f.ID], lines[f.Vehicle] = true, true
 	}
 
 	payload, err := buildPayload(reg)

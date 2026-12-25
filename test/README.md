@@ -150,6 +150,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t59 cruise | as t53; with `GODOT` a passenger is the real client, and another flies itself through 100 ms of delay and jitter | the cruise drive: Haven to a home world with a crew of three, to the contested world and to the sun, each in 2 to 5 minutes and slow in every zone; no start near Haven; out by key and home over the border; a broken line | 5 min |
 | t60 ferry | as t53 | the scheduled shuttle: its timetable, walk in over the ramp, take a seat, the crew's seats refused, the ramp shut, up to the station on one connection with the same bag, out, back in on foot and seated by the crew, down again; it flies with nobody aboard | up to 8 min: it runs by the clock |
 | t61 body build | self | `T61_PORT`; `T61_DATABASE_URL` = Postgres; restarts its own server once | 5 s |
+| t62 lines | bare | the three shuttles between Haven Port and the bases on one server: timetable, pad 02, a seat, the flight, out at the base; Breakwater's rider comes back | up to 8 min: it runs by the clock |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 Every server is on Haven, the default world, except where the runner's table

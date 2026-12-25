@@ -118,10 +118,13 @@ func (s *Server) parkNear(def *defs.Vehicle, at sim.Vec, quat sim.Quat, taken []
 		for i := range n {
 			a := 2 * math.Pi * float64(i) / float64(n)
 			dir := terrain.Normalize(at.Add(ahead.Scale(r * math.Cos(a))).Add(side.Scale(r * math.Sin(a))))
-			if !s.terrain.Walkable(dir) {
+			if !s.terrain.Walkable(dir) || s.terrain.UnderWater(dir) {
 				continue
 			}
 			p := dir.Scale(s.terrain.SampleRadius(dir))
+			if s.onFerryPad(p) {
+				continue
+			}
 			clear := func(o sim.Vec) bool { return o.Sub(p).Len() >= def.Clear }
 			ok := !slices.ContainsFunc(taken, func(o sim.Vec) bool { return !clear(o) })
 			for _, c := range s.clients {
@@ -157,7 +160,7 @@ func (s *Server) freePad() (sim.Vec, bool) {
 	}
 next:
 	for i, pad := range s.station.Pads {
-		if s.reg.Ferry != nil && i == s.reg.Ferry.Pad {
+		if slices.ContainsFunc(s.ferries.lines, func(f *ferry) bool { return !f.local() && *f.Far.Pad == i }) {
 			continue // the shuttle's
 		}
 		at := s.onDeck(pad).Pos
@@ -192,7 +195,7 @@ func (s *Server) keepLoaner(now time.Time) {
 	}
 	there := false
 	for _, v := range s.byMade() {
-		if !v.public || v.ID == ferryID || v.ent == nil || !v.bank().Empty() || !s.onPad(v) {
+		if !v.public || s.ferryOf(v) != nil || v.ent == nil || !v.bank().Empty() || !s.onPad(v) {
 			continue
 		}
 		if there && !v.empty.IsZero() && now.Sub(v.empty) >= loanerStay {

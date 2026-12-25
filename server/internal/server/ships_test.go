@@ -92,6 +92,9 @@ func TestManyShipsPark(t *testing.T) {
 	if len(was) != n {
 		t.Fatalf("%d ships parked", len(was))
 	}
+	s.mu.Lock()
+	s.ferries.clock = func() float64 { return 240000 + 176 + float64(s.tickNo)*sim.DT } // the station's shuttle comes in
+	s.mu.Unlock()
 	for range 200 {
 		s.tick()
 	}

@@ -1,4 +1,4 @@
-// The scheduled shuttle as it is seen and ridden (docs/SHUTTLE.md): its crew,
+// The scheduled shuttles as they are seen and ridden (docs/SHUTTLE.md): its crew,
 // ramp, gear, freight, engines and sounds, the boards that say when it comes,
 // and the words in its seats. The timetable is the server's; what it says is in
 // client/shared/Core/Ferry.cs.
@@ -6,6 +6,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using SpaceAdventure.Game.UI;
 using SpaceAdventure.Net;
 using SpaceAdventure.Sim;
 
@@ -13,16 +14,22 @@ namespace SpaceAdventure.Game;
 
 public partial class Boot
 {
-    /// <summary>Every Label3D in this group shows when it leaves or comes.</summary>
+    /// <summary>Every Label3D in this group shows when a shuttle leaves or comes: that of the line in its metadata, without any the one to the station.</summary>
     internal const string FerryBoards = "ferry_status";
-    private FerryNote _ferry = new();
+    internal const string FerryLine = "line";
+    private readonly Dictionary<string, FerryNote> _ferries = new();
+
+    private FerryNote FerryOf(string line) => _ferries.TryGetValue(line, out FerryNote n) ? n : new FerryNote();
+    private FerryNote FerryOf(EntityView v) => _ferries.Values.FirstOrDefault(n => n.Vehicle == v.Label) ?? new FerryNote();
+    private string FerryHint(uint id) => _views.TryGet(id, out EntityView v) ? FerryOf(v).Hint(Binds.Name(Binds.Of("interact")), ServerNow) : "";
 
     private double ServerNow => _timeline.RenderSeconds;
 
     private void OnFerry(string json)
     {
-        _ferry = FerryNote.Parse(json);
-        GD.Print($"ferry: {_ferry.State} at {_ferry.Tick}, {_ferry.Cases} case(s)");
+        FerryNote note = FerryNote.Parse(json);
+        _ferries[note.Line] = note;
+        GD.Print($"ferry {note.Line}: {note.State} at {note.Tick}, {note.Cases} case(s)");
     }
 
     private bool IsFerry(uint id) => id != 0 && _views.TryGet(id, out EntityView v) && v.PublicKind == "ferry";
@@ -31,18 +38,22 @@ public partial class Boot
     private void FerryFrame(float dt)
     {
         double now = ServerNow;
-        string line = _ferry.Board(now);
         foreach (Node n in GetTree().GetNodesInGroup(FerryBoards))
-            if (n is Label3D board && board.Text != line) board.Text = line;
+        {
+            if (n is not Label3D board) continue;
+            string line = FerryOf(board.HasMeta(FerryLine) ? (string)board.GetMeta(FerryLine) : FerryNote.Station)
+                .Board(now, HavenPort.Near(Frame.Site(board)) ? 0 : 1);
+            if (board.Text != line) board.Text = line;
+        }
         foreach (EntityView v in _views.All)
             if (v.PublicKind == "ferry" && v.Model != null && v.Root != null)
-                ShuttleBody.Of(v, _views, _sfx).Tend(dt, _ferry, now, _seatVehicle == v.Id);
+                ShuttleBody.Of(v, _views, _sfx).Tend(dt, FerryOf(v), now, _seatVehicle == v.Id);
     }
 
     /// <summary>
     /// -rigFerry &lt;dir&gt;: rides the shuttle up, with a picture at each stage. It
     /// waits for one with time to walk to it, so up to 4 min by the clock. Quits 0
-    /// when it stood on the station's deck.
+    /// when it stood on the station's deck. -rigLine &lt;id&gt; rides that line to its base instead.
     /// </summary>
     private async System.Threading.Tasks.Task RigFerry(string dir)
     {
@@ -58,27 +69,31 @@ public partial class Boot
             GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
             GD.Print($"ferry: shot {name}  '{_interact.Notice}{_interact.Prompt}'");
         }
+        string line = Arg("-rigLine") ?? FerryNote.Station;
+        bool local = line != FerryNote.Station;
+        FerryNote Note() => FerryOf(line);
+        int end = 0;
         EntityView ship = null;
         Vector3 Part(float x, float y, float z) => ship.Root.GlobalTransform * new Vector3(x, y, z);
-        bool Here() => (ship = _views.All.FirstOrDefault(v => v.PublicKind == "ferry" && v.Model != null)) != null;
-        bool Standing() => Here() && _ferry.State == FerryNote.Boarding && ship.Speed < .1f;
+        bool Here() => (ship = _views.All.FirstOrDefault(v => v.PublicKind == "ferry" && v.Label == Note().Vehicle && v.Model != null)) != null;
+        bool Standing() => Here() && Note().State == FerryNote.Boarding && Note().End == end && ship.Speed < .1f;
         async System.Threading.Tasks.Task Look(Vector3 at) { _fps.FaceToward(Eye, at); await Until(() => false, .1); }
         void Quit(string fail) { GD.Print(fail == null ? "ferry: PASS" : $"ferry: FAIL {fail}"); GetTree().Quit(fail == null ? 0 : 1); }
 
         if (!await Until(() => _worldBuilt && _gotSnapshot && _startup == null && Eye.Length() > 1, 180)) { Quit("no world"); return; }
         double r = _terrain.Datum;
         Vector3 Ground(double x, double z) => Frame.Draw(new Vec3(x, System.Math.Sqrt(r * r - x * x - z * z), z).Normalized() * r);
-        foreach (var (x, z) in new[] { (0, 8), (5, 18), (8, 21), (8, 28) })
+        foreach (var (x, z) in local ? new[] { (0, 8), (5, 18), (8, 21), (6, 28), (6, 61) } : new[] { (0, 8), (5, 18), (8, 21), (8, 28) })
         {
             await ApproachTo(Ground(x, z), 2f);
             GD.Print($"ferry: walked to {Viewer.Pos.X:0.0}, {Viewer.Pos.Z:0.0}");
         }
-        await Look(Ground(17, 44) + Vector3.Up * 6);
+        await Look((local ? Ground(20, 68) : Ground(17, 44)) + Vector3.Up * 6);
         await Shot("01-waiting");
-        if (!await Until(() => _ferry.State == FerryNote.Away && _ferry.Left(ServerNow) < 12, 240)) { Quit("it does not come"); return; }
+        if (!await Until(() => Note().State == FerryNote.Away && Note().End == 0 && Note().Left(ServerNow) < 12, 260)) { Quit("it does not come"); return; }
         for (double left = 10; left > 0; left -= 3)
         {
-            await Until(() => _ferry.State != FerryNote.Away || _ferry.Left(ServerNow) < left, 12);
+            await Until(() => Note().State != FerryNote.Away || Note().Left(ServerNow) < left, 12);
             if (Here()) await Look(Part(0, 3, 0));
             await Shot($"02-coming-{left}", 0);
         }
@@ -105,14 +120,38 @@ public partial class Boot
         await Shot("07-seated", 1);
         await Look(Part(0, 2.7f, 6));
         await Shot("08-ahead");
-        await Until(() => _ferry.State == FerryNote.Away, 70);
+        await Until(() => Note().State == FerryNote.Away, 70);
         await Shot("09-off", 6);
         await Shot("10-climb", 10);
+        if (local)
+        {
+            end = 1;
+            await Look(Part(3, 2.4f, 5));
+            await Shot("11-cruise", 12);
+            await Until(() => Note().Left(ServerNow) < 12, 60);
+            await Shot("12-coming-down");
+            if (!await Until(Standing, 30)) { Quit("it does not land at the base"); return; }
+            await Until(() => false, 3);
+            _net.Send(Encode.Disembark());
+            if (!await Until(() => _seat == 0, 3)) { Quit("does not get out"); return; }
+            await ApproachTo(Part(0, 3f, -5.5f), 1f);
+            await Look(Part(0, 2.6f, -30));
+            await Shot("13-down-the-ramp");
+            await ApproachTo(Part(0, 1.6f, -14.5f), 1.5f);
+            await Look(Part(0, 3f, -40));
+            await Shot("14-the-base");
+            await Look(Part(0, 2.6f, 0));
+            await Shot("15-at-the-base");
+            await Until(() => Note().State == FerryNote.Away, 80);
+            await Shot("16-leaving", 7);
+            Quit(null);
+            return;
+        }
         if (!await Until(() => _here?.Space == true, 40)) { Quit("not in space"); return; }
         if (!await Until(Here, 5) || _seat < 3) { Quit("lost the seat"); return; }
         await Look(Part(0, 2.7f, 6));
         await Shot("11-space", 1);
-        await Until(() => _ferry.Left(ServerNow) < 9, 60);
+        await Until(() => Note().Left(ServerNow) < 9, 60);
         await Shot("12-entering");
         if (!await Until(Standing, 30)) { Quit("it does not land there"); return; }
         await Until(() => false, 3);
@@ -128,10 +167,10 @@ public partial class Boot
         await Look(Part(0, 2.6f, -2));
         await Shot("15-at-the-station");
         bool deck = OnDeck;
-        await Until(() => _ferry.State == FerryNote.Away, 70);
+        await Until(() => Note().State == FerryNote.Away, 70);
         foreach (int t in new[] { 1, 5, 7, 10 }) // seconds after it lifted off
         {
-            await Until(() => _ferry.Leg * 2 - _ferry.Left(ServerNow) > 60 + t, 12);
+            await Until(() => Note().Leg * 2 - Note().Left(ServerNow) > 60 + t, 12);
             if (Here()) await Look(Part(0, 3, 0));
             await Shot($"16-leaving-{t}", 0);
         }

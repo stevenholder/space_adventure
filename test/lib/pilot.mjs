@@ -23,7 +23,7 @@ function hello (name, token) {
 export function play (name, token, query = '?mesh=1') {
   const ws = new WebSocket(url + query)
   ws.binaryType = 'arraybuffer'
-  const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
+  const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], ferries: {}, place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
     acks: [], vehicles: null, taken: [], alarms: [], ends: [], defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
   c.me = () => c.ents.get(c.id)
   c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
@@ -53,7 +53,11 @@ export function play (name, token, query = '?mesh=1') {
       if (e.eventId === EVENT.VEHICLE_ALARM) c.alarms.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === EVENT.CHANNEL_END) c.ends.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === EVENT.VEHICLE_TAKEN) c.taken.push(JSON.parse(Buffer.from(e.data).toString()))
-      if (e.eventId === EVENT.FERRY) c.ferry = JSON.parse(Buffer.from(e.data).toString())
+      if (e.eventId === EVENT.FERRY) { // one for each line; c.ferry is the station's
+        const note = JSON.parse(Buffer.from(e.data).toString())
+        c.ferries[note.line] = note
+        if (note.line === 'station') c.ferry = note
+      }
       if (e.eventId === 0x000B && c.accepts) c.cmd(OP.PARTY_RESPOND, { accept: true })
     }
     if (typ === MSG.SNAPSHOT) {

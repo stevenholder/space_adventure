@@ -81,7 +81,8 @@ def generate():
     # A dock's recipe makes a vehicle, a row of vehicles.json and no item
     # (docs/VEHICLES.md "Getting one").
     vehicles = json.load(open(os.path.join(DATA, "vehicles.json"), encoding="utf-8"))["vehicles"]
-    vehicles = [v for v in vehicles if not v.get("crew")]  # nobody builds the shuttle
+    crewed = {v["id"] for v in vehicles if v.get("crew")}
+    vehicles = [v for v in vehicles if not crewed & {v["id"], v.get("like")}]  # nobody builds a shuttle
     vehicle_ids = {v["id"] for v in vehicles}
     items = items + [{"id": v["id"], "name": v["name"], "kind": "vehicle"} for v in vehicles]
     by_id = {i["id"]: i for i in items}

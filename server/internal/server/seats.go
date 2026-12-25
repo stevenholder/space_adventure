@@ -36,12 +36,13 @@ func (s *Server) board(c *client, b protocol.Board) {
 		if b.Seat == 1 {
 			ok, theirs = s.controls(c, v, inside)
 		}
+		f := s.ferryOf(v)
 		switch {
 		case !inside && sim.Vec(ent.Pos).Sub(c.entity.State.Pos).Len() > boardDist:
 			result = protocol.SeatOutOfRange
 		case bank.Seats[b.Seat] != 0 || v.held() || bank.ForCrew(b.Seat):
 			result = protocol.SeatOccupied
-		case !ok || !inside && s.shutTo(c, v) || v.ID == ferryID && !inside && !s.ferryOpen():
+		case !ok || !inside && s.shutTo(c, v) || f != nil && !inside && !f.open:
 			result = protocol.SeatLocked
 		default:
 			bank.Seats[c.seat] = 0 // index 0 is no seat

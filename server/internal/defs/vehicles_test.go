@@ -49,7 +49,12 @@ func TestVehicleRows(t *testing.T) {
 	}
 	var p struct{ Vehicles []Vehicle }
 	if err := json.Unmarshal(reg.Payload, &p); err != nil || len(p.Vehicles) != len(reg.Vehicles) || p.Vehicles[0].ID != "vehicle.rover" {
-		t.Errorf("payload vehicles %v %v", p.Vehicles, err)
+		t.Errorf("payload: %d vehicles, %v", len(p.Vehicles), err)
+	}
+	// "like" is resolved before anybody sees it.
+	if a, b := reg.Vehicles["ship.shuttle"], reg.Vehicles["ship.shuttle.rivet"]; b.Asset != b.ID || b.Name == a.Name ||
+		len(b.Seats) != 8 || &a.Seats[0] == &b.Seats[0] || len(b.Hull.Rooms) != len(a.Hull.Rooms) || b.Crew != 2 {
+		t.Errorf("a shuttle like the first: %+v", b)
 	}
 }
 

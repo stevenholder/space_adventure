@@ -1064,12 +1064,18 @@ one. When the owner changes, `despawn` and
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
 
-- Event `0x001B` `ferry`, to everybody in the place on joining and at every
-  change ([SHUTTLE](SHUTTLE.md)): `{"state","tick","cases","leg"}`. `boarding`:
+- Event `0x001B` `ferry`, once for each line of the shuttles, to everybody in the
+  place on joining and at every change ([SHUTTLE](SHUTTLE.md)):
+  `{"line","vehicle","state","tick","cases","leg","end","next","name","stops"}`. `line` is its id,
+  `vehicle` the row it flies, which no other line does. `boarding`:
   the shuttle stands here and leaves at `tick`, its ramp shuts 4 s earlier;
   `away`: it lands here at `tick`; `none`: no service, `tick` 0. Ticks are the
   snapshot's. `cases` is how much freight it shows (0 to 6), `leg` the seconds
   from one landing to the next one at the other end.
+  A line with both ends on this host also says `end`, where it stands or lands at
+  `tick` (absent: 0, the port; 1: the base), and `next`, the tick it lands at the other one.
+  `name` is the far end's, `stops` where the shuttle stands at the port and there,
+  `[[x,y,z],[x,y,z]]` in this host's coordinates: its instruments point at them.
 - `board` on the shuttle: the crew's seats answer `occupied`, any seat `locked`
   once the ramp is shut. `disembark` with the ramp shut answers `invalid`. The
   server may send a `seat_result` nobody asked for: it sat somebody down who stood

@@ -52,3 +52,9 @@ func GenerateHaven(seed uint64) *Field {
 	}
 	return f
 }
+
+// HavenSea is where its sea stands (the client's Tide, HavenCoast.cs).
+const HavenSea = HavenRadius - 1.24
+
+// UnderWater is whether the ground there is more than ankle deep in the sea.
+func (f *Field) UnderWater(dir Vec) bool { return f.SampleRadius(dir) < HavenSea-.3 }

@@ -80,21 +80,40 @@ func loadVehicles(fsys fs.FS, reg *Registry) error {
 		return fmt.Errorf("defs: read vehicles.json: %w", err)
 	}
 	var f struct {
-		Vehicles []Vehicle `json:"vehicles"`
+		Vehicles []json.RawMessage `json:"vehicles"`
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return fmt.Errorf("defs: parse vehicles.json: %w", err)
 	}
 	reg.Vehicles = make(map[string]*Vehicle, len(f.Vehicles))
-	for i := range f.Vehicles {
-		v := &f.Vehicles[i]
+	list, rows := make([]Vehicle, len(f.Vehicles)), map[string]json.RawMessage{}
+	for i, row := range f.Vehicles {
+		v := &list[i]
+		var base struct {
+			Like string `json:"like"`
+		}
+		if err := json.Unmarshal(row, &base); err != nil {
+			return fmt.Errorf("defs: parse vehicles.json: %w", err)
+		}
+		if base.Like != "" {
+			like, ok := rows[base.Like]
+			if !ok {
+				return fmt.Errorf("defs: vehicle %d is like %q, which is not above it", i, base.Like)
+			}
+			if err := json.Unmarshal(like, v); err != nil { // its own copy of every list
+				return fmt.Errorf("defs: parse vehicles.json: %w", err)
+			}
+		}
+		if err := json.Unmarshal(row, v); err != nil {
+			return fmt.Errorf("defs: parse vehicles.json: %w", err)
+		}
 		if err := v.check(); err != nil {
 			return fmt.Errorf("defs: vehicle %q: %w", v.ID, err)
 		}
 		if reg.Vehicles[v.ID] != nil {
 			return fmt.Errorf("defs: vehicle %q is there twice", v.ID)
 		}
-		reg.Vehicles[v.ID] = v
+		reg.Vehicles[v.ID], rows[v.ID] = v, row
 		if _, ok := reg.Items[v.ID]; ok {
 			return fmt.Errorf("defs: vehicle %q is an item too", v.ID)
 		}
@@ -106,7 +125,7 @@ func loadVehicles(fsys fs.FS, reg *Registry) error {
 			reg.Entities[typ] = v.EntityDef(typ)
 		}
 	}
-	reg.VehicleList = f.Vehicles
+	reg.VehicleList = list
 	return nil
 }
 

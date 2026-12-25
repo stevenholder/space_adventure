@@ -1,8 +1,10 @@
-// The scheduled shuttle between Haven Port and Haven Station (docs/SHUTTLE.md).
+// The scheduled shuttles (docs/SHUTTLE.md): one between Haven Port and Haven
+// Station, the others between the port and the bases on the same planet.
 //
-// Where it is follows from the clock alone, so its two hosts agree without a
-// word: the one it leaves drops it at the border and the other one has it from
-// there. Only with passengers is it a crossing like any other (travel.go).
+// Where one is follows from the clock alone, so the two hosts of the line to the
+// station agree without a word: the one it leaves drops it at the border and the
+// other one has it from there. Only with passengers is it a crossing like any
+// other (travel.go). The other lines never leave their host.
 package server
 
 import (
@@ -18,7 +20,7 @@ import (
 )
 
 const (
-	ferryID    = "ferry" // of its record, on every host
+	ferryID    = "ferry" // of the station line's record, on every host; the others add ".<line>"
 	ferryShut  = 4.0     // seconds before it leaves that the ramp closes
 	ferryClear = 8.0     // seconds before it lands that its pad is cleared
 	ferryCases = 6       // freight cases its rack holds
@@ -27,45 +29,87 @@ const (
 // What the event ferry says.
 const (
 	ferryNone     = "none"     // no service from here
-	ferryBoarding = "boarding" // it stands here, and leaves at the tick
-	ferryAway     = "away"     // it lands here at the tick
+	ferryBoarding = "boarding" // it stands, and leaves at the tick
+	ferryAway     = "away"     // it lands at the tick
 )
 
 type ferryNote struct {
-	State string  `json:"state"`
-	Tick  uint32  `json:"tick"`
-	Cases int     `json:"cases"`
-	Leg   float64 `json:"leg"` // seconds from a landing to the next, at the other end
+	Line    string  `json:"line"`
+	Vehicle string  `json:"vehicle"`
+	State   string  `json:"state"`
+	Tick    uint32  `json:"tick"`
+	Cases   int     `json:"cases"`
+	Leg     float64 `json:"leg"` // seconds from a landing to the next, at the other end
+	// Of a line with both ends here: End is where it stands or lands at Tick,
+	// 0 the port and 1 the base, and Next when it lands at the other one.
+	End  int    `json:"end,omitempty"`
+	Next uint32 `json:"next,omitempty"`
+	// For the instruments: the name of the far end, and where it stands at the
+	// port and there, in this host's coordinates.
+	Name  string     `json:"name"`
+	Stops [2]sim.Vec `json:"stops"`
 }
 
-// ferry is the shuttle as this host sees it. Under s.mu.
-type ferry struct {
+// ferries are the shuttles as this host sees them. Under s.mu.
+type ferries struct {
 	at    float64        // Unix seconds at this tick
 	clock func() float64 // the real ones; a test has its own
-	since float64        // seconds since it last landed here
-	note  ferryNote
-	ent   *sim.Ent // its body in the last tick
-	late  sim.Vec  // how far it still is from where it ought to be
+	lines []*ferry
+}
+
+type ferry struct {
+	*defs.Ferry
+	id   string  // of its vehicle's record
+	at   float64 // seconds since it last left the port
+	open bool    // the ramp is down
+	note ferryNote
+	ent  *sim.Ent // its body in the last tick
+	late sim.Vec  // how far it still is from where it ought to be
+}
+
+func newFerries(reg *defs.Registry) ferries {
+	var w ferries
+	for i := range reg.Ferries {
+		f := &ferry{Ferry: &reg.Ferries[i], id: ferryID, open: true}
+		if f.local() {
+			f.id += "." + f.ID
+		}
+		w.lines = append(w.lines, f)
+	}
+	return w
+}
+
+// local is whether both its ends are on the planet.
+func (f *ferry) local() bool { return f.Far.Pad == nil }
+
+// ferryOf is the line that v flies, nil for any other vehicle.
+func (s *Server) ferryOf(v *vehicle) *ferry {
+	for _, f := range s.ferries.lines {
+		if v != nil && v.ID == f.id {
+			return f
+		}
+	}
+	return nil
 }
 
 // ---- the path --------------------------------------------------------------
 
-// ferryPath is the way up from the port's pad to the station's. The way down
+// ferryPath is the way up from the port's pad to a station's. The way down
 // is the same one backwards.
 type ferryPath struct {
 	port, over, mouth, hover, pad sim.Vec
 	level                         [2]sim.Quat // standing on either pad
 }
 
-func (s *Server) ferryPath() ferryPath {
-	f, st := s.reg.Ferry, s.stationDef()
-	dir := terrain.Normalize(sim.Vec{f.Port[0], s.reg.Planet.Radius, f.Port[1]})
+func (s *Server) ferryPath(f *ferry) ferryPath {
+	st := s.stationDef()
+	dir := terrain.Normalize(sim.Vec{f.Port.At[0], s.reg.Planet.Radius, f.Port.At[1]})
 	var p ferryPath
 	// By the planet's radius and not by the terrain: the space host has none.
 	// The port is level at it.
 	p.port = dir.Scale(s.reg.Planet.Radius)
 	p.over = dir.Scale(s.reg.Planet.Radius + 25)
-	pad := st.Pads[f.Pad]
+	pad := st.Pads[*f.Far.Pad]
 	p.pad = sim.Vec(st.Pos).Add(sim.Vec{pad[0], 0, pad[1]})
 	p.hover = p.pad.Add(sim.Vec{0, 2.2, 0})
 	p.mouth = p.pad.Add(sim.Vec{0, 2.2, st.Half[1] - pad[1] + 38})
@@ -124,28 +168,94 @@ func slerp(a, b sim.Quat, t float64) sim.Quat {
 
 const ferryPitch = 22.0
 
-// ferryAt is its place, speed and attitude since seconds after it landed here.
-func (s *Server) ferryAt(since float64) (pos, vel sim.Vec, q sim.Quat) {
-	f, path := s.reg.Ferry, s.ferryPath()
-	share := func(since float64) (up, pitch float64) {
-		switch out, back := (since-f.Stand)/f.Flight, (since-2*f.Stand-f.Flight)/f.Flight; {
-		case since < f.Stand:
-			up, pitch = 0, ferryPitch
-		case back < 0:
-			up, pitch = min(1, out), ferryPitch
-		default:
-			up, pitch = 1-back, -ferryPitch
+// Of a line between two places on the planet.
+const (
+	ferryHeight = 120.0 // over the ground's datum, clear of the hills (TestFerryLines)
+	ferryClimb  = 6.0   // degrees the nose is up on the climb, and before it comes down
+)
+
+// ferryEnd is a pad on the planet, and which way the nose points on it.
+func (s *Server) ferryEnd(e defs.FerryEnd) (pos, ahead sim.Vec) {
+	up := sim.Vec{0, 1, 0}
+	if e.Zone != "" {
+		up = terrain.Normalize(sim.Vec(s.reg.Zones[e.Zone].OriginDir))
+	}
+	// The zone's frame, and again at the pad (defs.ComposeZone).
+	level := func(v, up sim.Vec) sim.Vec { return terrain.Normalize(v.Sub(up.Scale(v.Dot(up)))) }
+	north := level(sim.Vec{0, 0, 1}, up)
+	r := s.reg.Planet.Radius
+	dir := terrain.Normalize(up.Scale(r).Add(terrain.Cross(up, north).Scale(e.At[0])).Add(north.Scale(e.At[1])))
+	north = level(north, dir)
+	sin, cos := math.Sincos(e.Yaw * math.Pi / 180)
+	return dir.Scale(r + e.Height), north.Scale(cos).Add(terrain.Cross(dir, north).Scale(sin))
+}
+
+// ferryOver is where a line on the planet has it, t (0 to 1) of the way from the
+// port to the base, and how it lies. It rises straight up, turns onto its
+// course, and turns again before it comes down.
+func (s *Server) ferryOver(f *ferry, t float64, back bool) (sim.Vec, sim.Quat) {
+	leg := func(from, to float64) float64 { return eased((t - from) / (to - from)) }
+	from, nose := s.ferryEnd(f.Port)
+	to, noseTo := s.ferryEnd(f.Far)
+	a, b := terrain.Normalize(from), terrain.Normalize(to)
+	arc := math.Acos(max(-1, min(1, a.Dot(b))))
+	// Up and along the great circle, at an angle along it.
+	ahead := terrain.Normalize(b.Sub(a.Scale(a.Dot(b))))
+	at := func(angle float64) (up, course sim.Vec) {
+		sin, cos := math.Sincos(angle)
+		return a.Scale(cos).Add(ahead.Scale(sin)), ahead.Scale(cos).Sub(a.Scale(sin))
+	}
+	turned := func(angle float64, nose sim.Vec) float64 { // from the course, towards the left hand
+		up, course := at(angle)
+		return math.Atan2(terrain.Cross(up, course).Dot(nose), course.Dot(nose))
+	}
+	near := func(d float64) float64 { return math.Remainder(d, 2*math.Pi) } // the short way round
+	way := 0.0
+	if back {
+		way = math.Pi
+	}
+	first := turned(0, nose)
+	yaw := first + near(way-first)*leg(.06, .3) + near(turned(arc, noseTo)-way)*leg(.7, .94)
+	up, course := at(arc * leg(.06, .94))
+	sin, cos := math.Sincos(yaw)
+	z := course.Scale(cos).Add(terrain.Cross(up, course).Scale(sin))
+	pitch := ferryClimb * math.Pi / 180 * (leg(.08, .2) - leg(.3, .42) + leg(.58, .7) - leg(.8, .92))
+	q := sim.QuatMul(sim.QuatFromBasis(terrain.Cross(up, z), up, z), sim.Quat{-math.Sin(pitch / 2), 0, 0, math.Cos(pitch / 2)})
+	r := s.reg.Planet.Radius
+	return up.Scale(r + f.Port.Height*(1-leg(0, .35)) + f.Far.Height*leg(.65, 1) + ferryHeight*(leg(0, .35)-leg(.65, 1))), q
+}
+
+// ferryAt is its place, speed and attitude at seconds after it left the port.
+func (s *Server) ferryAt(f *ferry, at float64) (pos, vel sim.Vec, q sim.Quat) {
+	var path ferryPath
+	if !f.local() {
+		path = s.ferryPath(f)
+	}
+	where := func(at float64) (sim.Vec, sim.Quat) {
+		out, home := at/f.Flight, (at-f.Flight-f.Stand[1])/f.Flight
+		up, back := min(1, out), home >= 0
+		if back {
+			up = max(0, 1-home)
 		}
-		if s.inSpace() { // the other end of the same path
-			return 1 - up, -pitch
+		switch {
+		case f.local():
+			return s.ferryOver(f, up, back)
+		case back:
+			return path.at(up, -ferryPitch)
 		}
-		return up, pitch
+		return path.at(up, ferryPitch)
 	}
 	const dt = .01
-	pos, q = path.at(share(since))
-	before, _ := path.at(share(max(0, since-dt)))
-	after, _ := path.at(share(since + dt))
+	pos, q = where(at)
+	before, _ := where(max(0, at-dt))
+	after, _ := where(min(f.Round(), at+dt))
 	return pos, after.Sub(before).Scale(1 / (2 * dt)), q
+}
+
+// ferryStands is its place and attitude on the pad at an end, 0 the port.
+func (s *Server) ferryStands(f *ferry, end int) (sim.Vec, sim.Quat) {
+	pos, _, q := s.ferryAt(f, float64(end)*f.Flight)
+	return pos, q
 }
 
 // ---- the service -----------------------------------------------------------
@@ -160,30 +270,15 @@ func (s *Server) stationDef() *defs.Station {
 }
 
 // ferryRuns is whether it can take anybody anywhere from here.
-func (s *Server) ferryRuns() bool { return s.travels() && s.mesh.secret != nil && !s.mesh.noTravel }
-
-// ferryOpen is whether the ramp is down: one gets in and out.
-func (s *Server) ferryOpen() bool {
-	return s.ferry.note.State == ferryNone || s.ferry.note.State == ferryBoarding && s.ferry.since < s.reg.Ferry.Stand-ferryShut
+func (s *Server) ferryRuns(f *ferry) bool {
+	return f.local() || s.travels() && s.mesh.secret != nil && !s.mesh.noTravel
 }
 
-// stepFerry moves it on by a tick. Under s.mu, after the world stepped.
-func (s *Server) stepFerry(tick uint32) {
-	f, w := s.reg.Ferry, &s.ferry
-	if f == nil || s.stationDef() == nil {
-		return
-	}
-	if !s.ferryRuns() {
-		if w.note.State == "" {
-			if !s.inSpace() { // it stands at the port, for show
-				s.standFerry(0)
-			}
-			s.ferrySays(ferryNote{State: ferryNone, Cases: 3})
-		}
-		return
-	}
+// stepFerries moves them on by a tick. Under s.mu, after the world stepped.
+func (s *Server) stepFerries(tick uint32) {
 	// The clock runs with the ticks, or it would jump about with their jitter,
 	// and is led back to the real one.
+	w := &s.ferries
 	if w.clock == nil {
 		w.clock = func() float64 { return float64(time.Now().UnixMicro()) / 1e6 }
 	}
@@ -193,67 +288,109 @@ func (s *Server) stepFerry(tick uint32) {
 	} else {
 		w.at += off * .01
 	}
-	// Both hosts count from its leaving the port, at every full round.
-	half := f.Flight + f.Stand
-	round, landed := 2*half, f.Flight
-	if !s.inSpace() {
-		landed += half
+	for _, f := range w.lines {
+		if f.local() && s.inSpace() || s.stationDef() == nil {
+			continue
+		}
+		if s.ferryRuns(f) {
+			s.stepFerry(f, tick)
+		} else if f.note.State == "" {
+			if !s.inSpace() { // it stands at the port, for show
+				s.standFerry(f, 0)
+			}
+			s.ferrySays(f, ferryNote{State: ferryNone, Cases: 3})
+		}
 	}
-	since := math.Mod(w.at-landed+round, round)
-	w.since = since
-	leg := int(math.Floor((w.at - f.Flight) / half))
-	in := func(sec float64) uint32 { return tick + uint32(math.Round(sec*sim.TickHz)) }
-	note := ferryNote{ferryAway, in(round - since), (leg*5 + 3) % (ferryCases + 1), half}
-	if since < f.Stand {
-		note.State, note.Tick = ferryBoarding, in(f.Stand-since)
-	}
-	s.ferrySays(note)
+}
 
-	pos, vel, q := s.ferryAt(since)
+func (s *Server) stepFerry(f *ferry, tick uint32) {
+	// It leaves the port at 0, stands at the far end from there on, and at the
+	// port from home on. Every host counts the same.
+	there, back := f.Flight, f.Flight+f.Stand[1]
+	home, round := back+f.Flight, f.Round()
+	f.at = math.Mod(s.ferries.at-f.Offset, round)
+	in := func(at float64) uint32 { // the tick in which it is so far, the next time
+		return tick + uint32(math.Round(math.Mod(at-f.at+round, round)*sim.TickHz))
+	}
+	away := f.at < there || f.at >= back && f.at < home
+	end := 0 // where it stands, or lands next
+	if f.at < back {
+		end = 1
+	}
+	if n := s.ferryHere(); !f.local() && n != end { // the other host's: here it lands later
+		away, end = true, n
+	}
+	lands, leaves := [2]float64{home, there}, [2]float64{round, back}
+	note := ferryNote{State: ferryBoarding, Tick: in(leaves[end]), Leg: f.Flight + f.Stand[1-end]}
+	if away {
+		note.State, note.Tick = ferryAway, in(lands[end])
+	}
+	if f.local() {
+		note.End, note.Next = end, in(lands[1-end])
+	}
+	landings := 2 * int(math.Floor((s.ferries.at-f.Offset-there)/round))
+	if f.at < there || f.at >= home {
+		landings++
+	}
+	note.Cases = (landings*5 + 3) % (ferryCases + 1)
+	s.ferrySays(f, note)
+	stay := math.Mod(leaves[end]-f.at+round, round) // seconds until it leaves
+	f.open = !away && stay > ferryShut
+
+	pos, vel, q := s.ferryAt(f, f.at)
 	r := pos.Len()
 	if s.inSpace() {
 		r = pos.Sub(shift(s.ferryPlanet(), s.mesh.here)).Len()
 	}
-	leaving, coming := since >= f.Stand && since < half, since >= round-f.Flight
-	here := since < f.Stand
-	if p := s.ferryPlanet(); s.inSpace() { // the borders of travel.go
-		here = here || leaving && r > p.Enter || coming && r >= p.Leave
-	} else {
-		here = here || leaving && r < p.Leave || coming && r <= p.Enter
+	// The borders of travel.go, for the line to the station.
+	here, leaving, coming := !away || f.local(), false, false
+	if up, down := f.at < there, f.at >= back && f.at < home; !f.local() && (up || down) {
+		p := s.ferryPlanet()
+		if leaving = up != s.inSpace(); leaving {
+			here = s.inSpace() && r > p.Enter || !s.inSpace() && r < p.Leave
+		} else {
+			coming = true
+			here = s.inSpace() && r >= p.Leave || !s.inSpace() && r <= p.Enter
+		}
 	}
-	if left := round - since; left < ferryClear {
-		s.clearFerryPad(left < 2)
+	for n, at := range lands {
+		if left := math.Mod(at-f.at+round, round); (f.local() || n == end) && left > 0 && left < ferryClear {
+			s.clearFerryPad(f, n, left < 2)
+		}
 	}
-	v := s.vehicles[ferryID]
+	v := s.vehicles[f.id]
 	if v == nil || v.ent == nil {
 		if !here {
 			return
 		}
-		v = s.standFerry(since)
-		w.ent, w.late = v.ent, sim.Vec{}
+		v = s.standFerry(f, f.at)
+		f.ent, f.late = v.ent, sim.Vec{}
 	}
 	e, sh := v.ent, v.ent.Data.(*sim.ShipState)
 	if sh.Held {
 		return // its crossing is being decided
 	}
-	if e != w.ent { // it came over the border, late by as long as that took
-		w.ent, w.late = e, sim.Vec(e.Pos).Sub(pos)
+	if e != f.ent { // it came over the border, late by as long as that took
+		f.ent, f.late = e, sim.Vec(e.Pos).Sub(pos)
 	}
-	if since >= f.Stand-ferryShut && since < f.Stand {
-		s.seatFerry(v)
+	shut := !away && !f.open
+	if shut {
+		s.seatFerry(f, v, end)
 	}
-	s.ferryTravel(v, since >= f.Stand-ferryShut && since < half, since >= f.Stand && sh.Grounded, here || coming)
-	if sh.Held {
-		return
+	if !f.local() {
+		s.ferryTravel(f, v, shut || leaving, leaving && sh.Grounded, here || coming)
+		if sh.Held {
+			return
+		}
+		if !here && !coming { // the other host has it now
+			s.removeVehicle(v)
+			f.ent = nil
+			return
+		}
 	}
-	if !here && !coming { // the other host has it now
-		s.removeVehicle(v)
-		w.ent = nil
-		return
-	}
-	w.late = w.late.Scale(.97)
-	e.Pos, e.Vel, e.Quat, e.Flags = [3]float64(pos.Add(w.late)), [3]float64(vel), [4]float64(q), 0
-	if since < f.Stand {
+	f.late = f.late.Scale(.97)
+	e.Pos, e.Vel, e.Quat, e.Flags = [3]float64(pos.Add(f.late)), [3]float64(vel), [4]float64(q), 0
+	if !away {
 		e.Pos, e.Vel, e.Flags = [3]float64(pos), [3]float64{}, protocol.FlagGrounded
 	} else if s.isSpace(pos) {
 		e.Flags = protocol.FlagSpace
@@ -261,29 +398,43 @@ func (s *Server) stepFerry(tick uint32) {
 	sh.Grounded, sh.Space = e.Flags&protocol.FlagGrounded != 0, e.Flags&protocol.FlagSpace != 0
 }
 
+// ferryHere is the end of the line to the station that is on this host.
+func (s *Server) ferryHere() int {
+	if s.inSpace() {
+		return 1
+	}
+	return 0
+}
+
 // ferryPlanet is the place its port is in.
 func (s *Server) ferryPlanet() *defs.Place { return s.reg.PlaceByID(s.reg.Planet.ID) }
 
 // ferrySays tells everybody when it leaves or lands, if that is news.
-func (s *Server) ferrySays(n ferryNote) {
-	old := s.ferry.note
-	s.ferry.note = n
-	if old.State != n.State || old.Cases != n.Cases || math.Abs(float64(old.Tick)-float64(n.Tick)) > sim.TickHz/2 {
-		s.broadcast(s.ferryFrame())
+func (s *Server) ferrySays(f *ferry, n ferryNote) {
+	n.Line, n.Vehicle, n.Name, n.Stops = f.ID, f.Vehicle, f.Name, f.note.Stops
+	if n.Stops[0] == (sim.Vec{}) { // they do not move
+		for end := range n.Stops {
+			n.Stops[end], _ = s.ferryStands(f, end)
+		}
+	}
+	old := f.note
+	f.note = n
+	if old.State != n.State || old.End != n.End || old.Cases != n.Cases || math.Abs(float64(old.Tick)-float64(n.Tick)) > sim.TickHz/2 {
+		s.broadcast(f.frame())
 	} else {
-		s.ferry.note.Tick = old.Tick // what they were told
+		f.note.Tick, f.note.Next = old.Tick, old.Next // what they were told
 	}
 }
 
-func (s *Server) ferryFrame() []byte {
-	return protocol.EncodeEvent(protocol.Event{EventID: protocol.EventFerry, Data: encodeJSON(s.ferry.note)})
+func (f *ferry) frame() []byte {
+	return protocol.EncodeEvent(protocol.Event{EventID: protocol.EventFerry, Data: encodeJSON(f.note)})
 }
 
 // standFerry puts it into the world.
-func (s *Server) standFerry(since float64) *vehicle {
-	def := s.reg.Vehicles[s.reg.Ferry.Vehicle]
-	pos, _, q := s.ferryAt(since)
-	v := s.addVehicle(&vehicle{Vehicle: store.Vehicle{ID: ferryID, Def: def.ID, Health: def.Health, Stacks: store.Stacks{}}, public: true, temp: true})
+func (s *Server) standFerry(f *ferry, at float64) *vehicle {
+	def := s.reg.Vehicles[f.Vehicle]
+	pos, _, q := s.ferryAt(f, at)
+	v := s.addVehicle(&vehicle{Vehicle: store.Vehicle{ID: f.id, Def: def.ID, Health: def.Health, Stacks: store.Stacks{}}, public: true, temp: true})
 	s.stand(v, 0, pos, q)
 	return v
 }
@@ -291,13 +442,13 @@ func (s *Server) standFerry(since float64) *vehicle {
 // ferryTravel sees to its passengers' crossing: asked for when the ramp shuts,
 // frozen at the border as in travel(). off is the tick in which it takes off,
 // here whether this host still flies it. Whoever cannot come is put down.
-func (s *Server) ferryTravel(v *vehicle, leaving, off, here bool) {
+func (s *Server) ferryTravel(f *ferry, v *vehicle, leaving, off, here bool) {
 	t := s.mesh.trips[v.ent.ID]
 	sh := v.ent.Data.(*sim.ShipState)
 	if leaving {
 		for _, who := range sh.Seats {
 			if c := s.clients[who]; who != 0 && c != nil && !c.canRide() {
-				s.setDown(c)
+				s.setDown(f, s.ferryHere(), c)
 			}
 		}
 	}
@@ -333,7 +484,7 @@ func (s *Server) ferryTravel(v *vehicle, leaving, off, here bool) {
 	}
 	for _, who := range sh.Seats {
 		if c := s.clients[who]; who != 0 && c != nil {
-			s.setDown(c)
+			s.setDown(f, s.ferryHere(), c)
 		}
 	}
 }
@@ -357,24 +508,33 @@ func (c *client) canRide() bool {
 	return c.ident != nil && c.ident.mesh != nil && (l == nil || l.travel) && !c.vitals.Downed() && !c.vitals.Dead()
 }
 
-// ferryFoot is the ground in front of its ramp, clear of everybody.
-func (s *Server) ferryFoot(c *client) sim.State {
+// ferryFoot is the ground in front of its ramp at an end, clear of everybody.
+func (s *Server) ferryFoot(f *ferry, end int, c *client) sim.State {
 	const back = 13.5 // behind its middle
-	at := s.reg.Ferry.Port
 	if s.inSpace() {
-		pad := s.station.Pads[s.reg.Ferry.Pad]
+		pad := s.station.Pads[*f.Far.Pad]
 		return s.clearSpawnAt(c.id, s.onDeck([2]float64{pad[0], pad[1] - back}))
 	}
-	dir := terrain.Normalize(sim.Vec{at[0], s.reg.Planet.Radius, at[1] - back})
-	return s.clearSpawnAt(c.id, sim.SpawnStateAt(s.terrain, dir))
+	pos, q := s.ferryStands(f, end)
+	if end == 1 && f.Far.Height > 0 { // a deck, which the search for a free spot does not know
+		st := sim.SpawnStateAt(s.terrain, terrain.Normalize(pos))
+		for _, x := range []float64{0, 1.1, -1.1, 2.2, -2.2, 3.3, -3.3} {
+			st.Pos = pos.Add(sim.Rotate(q, sim.Vec{x, .05, -12.8}))
+			if spot, ok := s.findSpawn(c.id, st); ok && spot.Pos == st.Pos {
+				break
+			}
+		}
+		return st
+	}
+	return s.clearSpawnAt(c.id, sim.SpawnStateAt(s.terrain, terrain.Normalize(pos.Add(sim.Rotate(q, sim.Vec{0, 0, -back})))))
 }
 
 // setDown takes a passenger out of it, or puts anybody who is in its way aside.
-func (s *Server) setDown(c *client) {
+func (s *Server) setDown(f *ferry, end int, c *client) {
 	seat := c.seat
 	s.freeSeat(c)
 	c.sat = nil
-	c.entity.State = s.ferryFoot(c)
+	c.entity.State = s.ferryFoot(f, end, c)
 	c.entity.PrevLook = c.entity.State.Facing
 	if seat != 0 {
 		c.send(msg{data: protocol.EncodeSeatResult(protocol.SeatResult{EntityID: c.id, Seat: seat, Result: protocol.SeatGranted})})
@@ -388,7 +548,7 @@ func inFerry(p, pos sim.Vec, q sim.Quat) sim.Vec {
 
 // seatFerry sits whoever stands in the cabin down when the ramp shuts, or puts
 // them out.
-func (s *Server) seatFerry(v *vehicle) {
+func (s *Server) seatFerry(f *ferry, v *vehicle, end int) {
 	bank := v.bank()
 	for _, c := range s.clients {
 		if c.seat != 0 || c.entity == nil {
@@ -402,8 +562,9 @@ func (s *Server) seatFerry(v *vehicle) {
 		for int(seat) <= bank.Crew() && bank.Seats[seat] != 0 {
 			seat++
 		}
-		if !c.canRide() || int(seat) > bank.Crew() {
-			s.setDown(c)
+		fit := c.canRide() || f.local() && !c.vitals.Downed() && !c.vitals.Dead()
+		if !fit || int(seat) > bank.Crew() {
+			s.setDown(f, end, c)
 			continue
 		}
 		s.seat(c, v, seat)
@@ -411,30 +572,47 @@ func (s *Server) seatFerry(v *vehicle) {
 	}
 }
 
-// clearFerryPad moves what is parked on its pad out of its way, and at the last
-// moment whoever stands there.
-func (s *Server) clearFerryPad(last bool) {
-	pos, _, q := s.ferryAt(0)
-	under := func(p sim.Vec, margin float64) bool {
-		l := inFerry(p, pos, q)
-		return math.Abs(l[0]) < 4.2+margin && l[1] > -3 && l[1] < 7 && l[2] > -12-margin && l[2] < 8+margin
+// underFerry is whether p, in its frame, is where it or its ramp stands.
+func underFerry(p sim.Vec, margin float64) bool {
+	return math.Abs(p[0]) < 4.2+margin && p[1] > -3 && p[1] < 7 && p[2] > -12-margin && p[2] < 8+margin
+}
+
+// onFerryPad is whether p is on or beside a pad of the shuttles on this planet.
+func (s *Server) onFerryPad(p sim.Vec) bool {
+	for _, f := range s.ferries.lines {
+		for end := range 2 {
+			if end == 1 && !f.local() {
+				continue
+			}
+			if pos, q := s.ferryStands(f, end); underFerry(inFerry(p, pos, q), 4.5) {
+				return true
+			}
+		}
 	}
+	return false
+}
+
+// clearFerryPad moves what is parked on its pad at an end out of its way, and at
+// the last moment whoever stands there.
+func (s *Server) clearFerryPad(f *ferry, end int, last bool) {
+	pos, q := s.ferryStands(f, end)
+	under := func(p sim.Vec, margin float64) bool { return underFerry(inFerry(p, pos, q), margin) }
 	if last {
 		for _, c := range s.clients {
 			if c.seat == 0 && c.entity != nil && under(c.entity.State.Pos, .5) {
-				s.setDown(c)
+				s.setDown(f, end, c)
 			}
 		}
 	}
 	for _, v := range s.vehicles {
-		if v.ID == ferryID || v.ent == nil || v.held() || !under(sim.Vec(v.ent.Pos), 3.5) || !last && !v.atRest() {
+		if s.ferryOf(v) != nil || v.ent == nil || v.held() || !under(sim.Vec(v.ent.Pos), 3.5) || !last && !v.atRest() {
 			continue
 		}
-		s.moveFromPad(v, pos)
+		s.moveFromPad(f, v, pos, q)
 	}
 }
 
-func (s *Server) moveFromPad(v *vehicle, pad sim.Vec) {
+func (s *Server) moveFromPad(f *ferry, v *vehicle, pad sim.Vec, lies sim.Quat) {
 	e := v.ent
 	at, q, ok := sim.Vec{}, sim.Quat{0, 0, 0, 1}, true
 	if s.inSpace() {
@@ -446,12 +624,12 @@ func (s *Server) moveFromPad(v *vehicle, pad sim.Vec) {
 			}
 			return
 		} else if !ok { // outside the hangar's mouth
-			at = s.ferryPath().mouth.Add(sim.Vec{40, 0, 40})
+			at = s.ferryPath(f).mouth.Add(sim.Vec{40, 0, 40})
 		}
 	} else {
 		var taken []sim.Vec
 		for z := -12.0; z <= 12; z += 6 { // its own footprint
-			taken = append(taken, pad.Add(sim.Vec{0, 0, z}))
+			taken = append(taken, pad.Add(sim.Rotate(lies, sim.Vec{0, 0, z})))
 		}
 		for _, o := range s.vehicles {
 			if o.ent != nil && o != v {

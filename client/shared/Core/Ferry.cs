@@ -6,15 +6,24 @@ using Newtonsoft.Json;
 
 namespace SpaceAdventure.Game
 {
-    /// <summary>The event `ferry`.</summary>
+    /// <summary>The event `ferry`, one for each line.</summary>
     public sealed class FerryNote
     {
+        /// <summary>The line to Haven Station; the others stay on the planet.</summary>
+        public const string Station = "station";
+        [JsonProperty("line")] public string Line { get; set; } = Station;
+        /// <summary>The vehicle that flies it, and no other line.</summary>
+        [JsonProperty("vehicle")] public string Vehicle { get; set; } = "";
         [JsonProperty("state")] public string State { get; set; } = None;
         /// <summary>When it leaves (boarding) or lands here (away), in the server's ticks.</summary>
         [JsonProperty("tick")] public uint Tick { get; set; }
         [JsonProperty("cases")] public int Cases { get; set; }
         /// <summary>Seconds from one landing to the next, at the other end.</summary>
         [JsonProperty("leg")] public double Leg { get; set; }
+
+        /// <summary>Of a line with both ends here: where it stands or lands at Tick, 0 the port and 1 the base, and when it lands at the other one.</summary>
+        [JsonProperty("end")] public int End { get; set; }
+        [JsonProperty("next")] public uint Next { get; set; }
 
         public const string None = "none", Boarding = "boarding", Away = "away";
 
@@ -37,9 +46,10 @@ namespace SpaceAdventure.Game
         public const double Shut = 4;
         public bool Open(double now) => State == None || State == Boarding && Left(now) > Shut;
 
-        /// <summary>The boards at both ends: one line.</summary>
-        public string Board(double now) => State switch
+        /// <summary>The boards at both ends: one line. `end` counts where both are here.</summary>
+        public string Board(double now, int end = 0) => State switch
         {
+            Boarding or Away when Next != 0 && end != End => "NEXT  " + Clocked(Math.Max(0, Next / (double)Sim.Rules.TickHz - now)),
             Boarding => Open(now) ? "BOARDING  " + Clocked(Left(now)) : "DEPARTING",
             Away => Left(now) < 1 ? "ARRIVING" : "NEXT  " + Clocked(Left(now)),
             _ => "NO SERVICE",
