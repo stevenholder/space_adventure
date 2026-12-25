@@ -565,19 +565,16 @@ func (s *Server) endChannelsOn(id uint32, reason string) {
 	}
 }
 
-// revived is a finished revive whose consumable leaves the bag after the
-// lock drops.
+// revived is a finished revive that uses something up: it leaves the bag after
+// the lock drops, and only then is the body up.
 type revived struct {
-	c    *client
-	item string
+	c      *client
+	item   string
+	target uint32
 }
 
 // stepDownChannels runs every revive/execute one tick. Returns the
 // finished revives whose item is owed. Caller holds s.mu.
-//
-// ponytail: the consumable is taken at the END, after the body is up; one
-// moved out of the bag mid-channel (2 s, standing at the body) is a free
-// revive. Take it at the start with a refund when a playtest finds that.
 func (s *Server) stepDownChannels() []revived {
 	var due []revived
 	for _, c := range s.clients {
@@ -607,17 +604,14 @@ func (s *Server) stepDownChannels() []revived {
 		if ch.ticks > 0 {
 			continue
 		}
-		target, kind, item, pct := ch.target, ch.kind, ch.item, ch.pct
+		if ch.kind == protocol.ChannelRevive && ch.item != "" {
+			due = append(due, revived{c: c, item: ch.item, target: ch.target})
+			continue
+		}
+		target, kind, pct := ch.target, ch.kind, ch.pct
 		s.endDownChannel(c, "done")
 		if kind == protocol.ChannelRevive {
-			if pc != nil && sim.Revive(&pc.vitals, pct) {
-				pc.entity.Health = pc.vitals.Health
-				s.broadcastDowned(target)
-				s.endChannelsOn(target, "gone")
-				if item != "" {
-					due = append(due, revived{c: c, item: item})
-				}
-			}
+			s.standUp(target, pc, pct)
 			continue
 		}
 		// Execute.
@@ -636,10 +630,42 @@ func (s *Server) stepDownChannels() []revived {
 	return due
 }
 
-// drainRevives takes each finished revive's consumable. s.mu NOT held.
+// standUp revives pc, the body target. Caller holds s.mu.
+func (s *Server) standUp(target uint32, pc *client, pct int) bool {
+	if pc == nil || !sim.Revive(&pc.vitals, pct) {
+		return false
+	}
+	pc.entity.Health = pc.vitals.Health
+	s.broadcastDowned(target)
+	s.endChannelsOn(target, "gone")
+	return true
+}
+
+// drainRevives ends each revive that uses something up: the item first, then
+// the body. What was moved out of the bag meanwhile revives nobody, and what
+// revived nobody goes back. s.mu NOT held.
 func (s *Server) drainRevives(due []revived) {
 	for _, r := range due {
-		r.c.ident.Mutate(func(p *store.Player) { _ = sim.TakeItem(p, r.item, 1) })
+		took := false
+		r.c.ident.Mutate(func(p *store.Player) { took = sim.TakeItem(p, r.item, 1) == nil })
+		s.mu.Lock()
+		up := false
+		if ch := r.c.down; ch.target == r.target && ch.ticks <= 0 {
+			_, pc, _, _ := s.downedTarget(r.target)
+			why := "no_item"
+			if took {
+				why = "gone"
+				if pc != nil && pc.vitals.Downed() {
+					why = "done"
+				}
+			}
+			s.endDownChannel(r.c, why)
+			up = why == "done" && s.standUp(r.target, pc, ch.pct)
+		}
+		s.mu.Unlock()
+		if took && !up {
+			r.c.ident.Mutate(func(p *store.Player) { _ = sim.AddItem(p, r.item, 1, s.reg) })
+		}
 		s.refreshGear(r.c)
 	}
 }

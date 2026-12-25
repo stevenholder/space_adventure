@@ -21,8 +21,11 @@ func TestSanitizeName(t *testing.T) {
 		{"héllo wörld", 1, "héllo wörld"}, // valid multi-byte UTF-8 kept
 		{"ab\xffcd", 1, "abcd"},           // invalid byte dropped, neighbors kept
 		{"\xff\xfe", 9, "Player 9"},       // all-invalid → fallback
-		{a24, 1, a24},                     // exactly 24 bytes kept
-		{a24 + "a", 1, a24},               // 25 → cut to 24
+		// Shows as nothing: zero-width, blank filler, direction marks, line breaks.
+		{"a\u200bb\u3164c\u202ed\u2028e\ufeff", 1, "abcde"},
+		{"\u200b\u3164", 4, "Player 4"},
+		{a24, 1, a24},       // exactly 24 bytes kept
+		{a24 + "a", 1, a24}, // 25 → cut to 24
 		// 23 ASCII + "é" (2 bytes) = 25 bytes; the cut must land on the
 		// rune boundary, dropping the é rather than splitting it.
 		{strings.Repeat("a", 23) + "é", 1, strings.Repeat("a", 23)},

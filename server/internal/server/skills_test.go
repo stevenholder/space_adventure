@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/store"
 )
 
 func norm3f(v [3]float32) [3]float32 {
@@ -110,5 +111,33 @@ func TestSkillAwards(t *testing.T) {
 	}
 	if len(sheet.Levels) != len(s.reg.Skills) {
 		t.Fatalf("levels for %d skills, want all %d", len(sheet.Levels), len(s.reg.Skills))
+	}
+}
+
+// A sale trains Commerce, taking it back does not.
+func TestBuybackTrainsNothing(t *testing.T) {
+	s, url := newTestServer(t)
+	a := joinPlayer(t, url, "A")
+	shop := a.findSpawnByDef(t, "npc.mira")
+	walkToNPC(t, a, shop)
+	s.mu.Lock()
+	c := s.clients[a.id]
+	s.mu.Unlock()
+	give(c, store.Stack{Item: "mat.ore.iron", Qty: 50})
+	xp := func(seq uint16) int64 {
+		time.Sleep(1200 * time.Millisecond) // the flush of the awards
+		var sheet struct {
+			XP map[string]int64 `json:"xp"`
+		}
+		if err := json.Unmarshal(a.cmdOK(t, seq, protocol.OpSkills, `{}`).Data, &sheet); err != nil {
+			t.Fatal(err)
+		}
+		return sheet.XP["commerce"]
+	}
+	a.cmdOK(t, 1, protocol.OpShopSell, fmt.Sprintf(`{"npc":%d,"item":"mat.ore.iron","qty":50}`, shop))
+	sold := xp(2)
+	a.cmdOK(t, 3, protocol.OpShopBuyback, fmt.Sprintf(`{"npc":%d,"item":"mat.ore.iron"}`, shop))
+	if after := xp(4); sold == 0 || after != sold {
+		t.Fatalf("commerce %d after the sale, %d after the buyback", sold, after)
 	}
 }

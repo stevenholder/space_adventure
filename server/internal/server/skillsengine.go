@@ -396,7 +396,9 @@ func (s *Server) lootLocked(c *client, p *store.Player, req lootRequest, receipt
 		return 0, nil, "no_space"
 	}
 	s.syncWorldEnts()
-	c.awardLocked("scavenging", int64(count)*s.reg.Awards.PickupXPPerItem)
+	if !st.Dropped {
+		c.awardLocked("scavenging", int64(count)*s.reg.Awards.PickupXPPerItem)
+	}
 	if s.world.Ents[req.Target] != nil {
 		return count, st.Contents(), ""
 	}

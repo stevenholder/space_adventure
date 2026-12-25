@@ -260,7 +260,8 @@ Constants:
   what is now held; a change is broadcast as `equipped`.
   Phase 20 (GDD "Chat (Phase 20)"): `0x0016` `chat` `{"text": "<utf-8>"}`
   — one line to the world channel. The server strips control characters
-  (the name rule's filter: invalid UTF-8, ASCII and C1 controls), trims,
+  (the name rule's filter: invalid UTF-8, ASCII and C1 controls, line
+  separators, zero-width and other invisible characters), trims,
   and refuses empty (status 3 `{"reason":"empty"}`) and over 200 bytes
   after the strip (status 2). Its own bucket per connection, burst 3,
   refill 1 per second, apart from the cmd bucket below: excess is status
@@ -451,7 +452,8 @@ dies, or an execute's PvP condition stops holding.
 - `0x0016` `channel_end`, UNICAST to the channeller, `entity_id` the
   channeller, UTF-8 JSON `{"target","kind","reason"}` — `kind` `revive` /
   `execute` / `breach` ("Vehicles"), `reason` `done` / `moved` / `range` / `hit` /
-  `downed` / `died` / `gone` / `safe_zone` / `cancel` / `unlocked`.
+  `downed` / `died` / `gone` / `safe_zone` / `cancel` / `unlocked` / `no_item`
+  (what the revive uses up is no longer in the bag).
 
 **The bag.** A player who dies in contested space drops everything it
 CARRIES — every inventory stack not referenced by `equipped` (a worn

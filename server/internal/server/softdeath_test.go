@@ -263,6 +263,38 @@ func TestDownedReviveAndBleed(t *testing.T) {
 	}
 }
 
+// The medkit put down during the channel: nobody stands up.
+func TestReviveNeedsItsItem(t *testing.T) {
+	st := openTestStore(t)
+	kade, ana, _ := structureRows(t, st)
+	s, url := newStrictWorld(t, st, false)
+	a, ca := joinToken(t, s, url, kade)
+	_, cb := joinToken(t, s, url, ana)
+	pos, f := contestedSpot(t, s)
+	standAt(s, ca, pos, f, sim.Vec{})
+	standAt(s, cb, beside(s, pos, f, 1.2), f, sim.Vec{})
+	s.mu.Lock()
+	s.hurtPlayer(cb.entity.ID, sim.Strike{Damage: 120, Type: "kinetic", Pen: 1}, sim.ZoneTorso, ca.entity.ID, false, false)
+	s.mu.Unlock()
+	give(ca, store.Stack{Item: "consumable.medkit", Qty: 1})
+	a.cmdOK(t, 1, protocol.OpRevive, fmt.Sprintf(`{"target":%d}`, cb.entity.ID))
+	a.cmdOK(t, 2, protocol.OpDrop, `{"item":"consumable.medkit","qty":1}`)
+	if why := channelEnd(t, a); why != "no_item" {
+		t.Fatalf("revive without its medkit ended %q", why)
+	}
+	if v := vitalsOf(s, cb); !v.Downed() {
+		t.Fatal("a medkit that was put down revived")
+	}
+	give(ca, store.Stack{Item: "consumable.medkit", Qty: 1})
+	a.cmdOK(t, 3, protocol.OpRevive, fmt.Sprintf(`{"target":%d}`, cb.entity.ID))
+	if why := channelEnd(t, a); why != "done" {
+		t.Fatalf("revive ended %q", why)
+	}
+	if v := vitalsOf(s, cb); v.Downed() {
+		t.Fatal("the medkit did not revive")
+	}
+}
+
 func ptr(p store.Player) *store.Player { return &p }
 
 // bagNear is the bag.body structure within 3 m of pos (0 none).
