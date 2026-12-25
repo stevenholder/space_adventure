@@ -655,12 +655,13 @@
     {
       "id": "weapon.sidearm",
       "file": "weapons/sidearm.glb",
-      "tris": 400,
-      "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Pocket Pulser (tools/gen_weapon.py): bevelled pocket pistol with a reciprocating slide and removable cell; weapon class `pistol` -- `fore` is where the support palm cups the firing fist.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "tris": 11012,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the game's own icon in neutral colours; an HD source baked onto a light mesh by tools/bpy/pulser.py",
+      "description": "Pocket Pulser, neutral make: off-white panels, one orange band, graphite frame. A slide that moves (pulserSlide) and a magazine that comes out (pulserCell); weapon class `pistol` -- `fore` is where the support palm cups the firing fist.",
+      "source_url": "tools/bpy/pulser.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.optic.reflex",

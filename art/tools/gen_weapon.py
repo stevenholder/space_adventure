@@ -54,10 +54,6 @@ def RIFLE_GRIP():
     return shift(tilt_x(box(0.0, 0.0, 0.0, 0.032, 0.10, 0.044, GRIP_C), -14), 0.0, 0.0675, 0.021)   # 32 x 44 mm: a hand closes round it
 
 
-def PISTOL_GRIP():
-    return shift(tilt_x(box(0.0, 0.0, 0.0, 0.028, 0.10, 0.04, GRIP_C), -16), 0.0, 0.0275, 0.021)
-
-
 # Pose anatomy pass: a receiver is narrow where the firing hand's web sits
 # under it (the pistol grip, z -0.06..+0.11 here), full width ahead of it.
 # A 60 mm block over the grip swallowed the thumb's root and pushed the hand
@@ -171,61 +167,6 @@ def build_dmr():
     return t
 
 
-PISTOL_BODY = (0.40, 0.42, 0.46)
-
-
-def build_pistol():
-    """Fixed lower, trigger guard, barrel and grip. Moving pieces are separate nodes."""
-    t = PISTOL_GRIP()
-    t += box(0, .076, -.06, .028, .028, .15, (.19,.235,.27))
-    t += box(0, .06, -.035, .009, .02, .01, PULSE_BRASS)
-    t += box(0, .040, -.047, .006, .006, .082, METAL)
-    t += box(0, .0545, -.085, .006, .035, .006, METAL)
-    t += box(0, .105, -.166, .021, .021, .028, METAL)
-    t += box(0, .105, -.18, .014, .014, .001, PULSE_DARK)
-    return t
-
-
-PULSE_DARK = (.08,.115,.15)
-PULSE_BRASS = (.92,.51,.18)
-PULSE_LIGHT = (.25,.98,.91)
-
-
-def pulser_parts(node):
-    # Eight-sided slide, cut-back upper shoulders catching the key light.
-    profile = [(-.013,.087),(.013,.087),(.017,.091),(.017,.114),
-               (.010,.1225),(-.010,.1225),(-.017,.114),(-.017,.091)]
-    front, rear = [[(x,y,z) for x,y in profile] for z in (-.17,.02)]
-    t = []
-    for i in range(8):
-        a,b,c,d = front[i-1],front[i],rear[i],rear[i-1]
-        col = (PULSE_DARK, PULSE_DARK, METAL, (.26,.34,.40), BODY, PISTOL_BODY, BODY, (.26,.34,.40))[i]
-        t.extend([(a,b,c,col),(a,c,d,col)])
-    for i in range(1,7):
-        t.extend([(rear[0],rear[i],rear[i+1],PULSE_DARK),
-                  (front[0],front[i+1],front[i],PULSE_DARK)])
-    # Recessed thermal strips, copper heat sinks, luminous rear sight inserts.
-    for side in (-1,1):
-        t += box(side*.0171,.103,-.106,.001,.016,.095,PULSE_DARK)
-        t += box(side*.0177,.103,-.103,.001,.003,.068,PULSE_LIGHT)
-        for i in range(4):
-            fin = tilt_x(box(0,0,0,.002,.02,.004,PULSE_BRASS if i==0 else PULSE_DARK),-18)
-            t += shift(fin,side*.0174,.103,.010-i*.01)
-        t += box(side*.008,.1295,-.005,.006,.015,.012,PULSE_DARK)
-        t += box(side*.008,.133,.0013,.003,.003,.001,PULSE_LIGHT)
-    t += box(0,.1295,-.16,.005,.015,.01,PULSE_BRASS)
-    t += box(0,.134,-.1545,.003,.005,.0015,PULSE_LIGHT)
-    t += box(0,.105,.0205,.019,.018,.002,METAL)
-    t += box(0,.105,.022,.012,.004,.0015,PULSE_LIGHT)
-    t += box(0,.1232,-.079,.004,.001,.053,PULSE_BRASS)
-    node.child("pulserSlide").add("opaque",t)
-    cell = box(0,-.024,.035,.03,.012,.045,PULSE_BRASS)
-    cell += shift(tilt_x(box(0,0,0,.021,.078,.029,METAL),-16),0,.018,.024)
-    cell += box(0,-.024,.058,.018,.004,.002,PULSE_LIGHT)
-    node.child("pulserCell").add("opaque",cell)
-    node.child("mag",(0,-.028,.035))
-
-
 # ---- rarity accents and skins -------------------------------------------------
 # The glowing accent parts take the item's rarity colour (the UI's ramp,
 # client Styles.Rarity), so a gun's tier reads in the world as well as in
@@ -261,11 +202,6 @@ WEAPONS = [
      dict(grip=GRIP, muzzle=(0.0, 0.155, -0.40), fore=FORE, sight=(0.0, 0.212, -0.04), front=(0.0, 0.212, -0.33))),
     ("weapon.dmr", "dmr.glb", styled(build_dmr, "epic"),
      dict(grip=GRIP, muzzle=(0.0, 0.155, -0.79), fore=FORE, sight=(0.0, 0.245, 0.05), front=(0.0, 0.245, -0.21))),
-    # Pistol: `fore` is where the support palm cups the firing fist -- just
-    # under and in front of the grip. human.py PISTOL_FORE matches it.
-    ("weapon.sidearm", "sidearm.glb", styled(build_pistol, "common"),
-     dict(grip=(0.0, 0.03, 0.0), muzzle=(0.0, 0.105, -0.18), fore=(0.0, -0.015, -0.02),
-          sight=(0.0, 0.137, -0.005), front=(0.0, 0.137, -0.16))),
 ]
 # Skins: the base model and contact points, recoloured.
 _BY_ID = {w[0]: w for w in WEAPONS}
@@ -282,8 +218,6 @@ def main():
             node.child(name, nodes[name])
         for name, at in SOCKETS[asset_id].items():  # Phase 32: attachment sockets
             node.child(name, at)
-        if asset_id == "weapon.sidearm":
-            pulser_parts(node)
         n = write_glb(out_path("weapons", fname), node, MATERIALS)
         print(f"weapons/{fname}: {n} tris (budget 400)")
         if n > 400:
@@ -352,20 +286,12 @@ def _sockets(build):
             "socket.under": (0.0, under_y, FORE[2] - 0.075),
             "socket.mag": (0.0, 0.08 - 0.07 / 2, -0.12),    # box magazine
         }
-    if build is build_pistol:
-        return {
-            # Slide top (y 0.105 + 0.035/2), between the notch (z -0.005)
-            # and the front post (z -0.16).
-            "socket.optic": (0.0, 0.105 + 0.035 / 2, -0.08),
-            "socket.muzzle": _BY_ID["weapon.sidearm"][3]["muzzle"],
-            "socket.mag": (0.0, -0.024 - 0.012 / 2, 0.035),  # the grip-base cell's bottom
-        }
     raise KeyError(build)
 
 
 _BUILDS = {"weapon.pulse": build_rifle, "weapon.pulse.dune": build_rifle,
            "weapon.smg": build_smg, "weapon.smg.frost": build_smg,
-           "weapon.dmr": build_dmr, "weapon.sidearm": build_pistol}
+           "weapon.dmr": build_dmr}
 SOCKETS = {aid: _sockets(b) for aid, b in _BUILDS.items()}
 
 # One mesh per attachment fits every gun, so bases are small enough for the

@@ -396,6 +396,9 @@ namespace SpaceAdventure.Game
             double wait = 8.0;
             string w = Arg("-uiShotAfter");
             if (w != null) wait = double.Parse(w, CultureInfo.InvariantCulture);
+            // The settle counts from the world, not from the loading screen (#361).
+            for (double until = Clock.Now + 180; Arg("-playtest") == null && _startup != null; await Wait(0.2))
+                if (Clock.Now > until) throw new TimeoutException("still loading after 180 s");
             await Wait(wait);
             // -playtest <script>: the scripted loop (Boot.Playtest.cs) instead of one staged shot.
             if (Arg("-playtest") is string playtest) { await RunPlaytest(playtest); return; }
@@ -1337,6 +1340,7 @@ namespace SpaceAdventure.Game
             if (Flag("-uiFpSheet"))
             {
                 string only = Arg("-uiFpSheetOnly");
+                if (Arg("-rigHold") is string item && _character.Held != item) throw new InvalidOperationException($"{item} is not in hand");
                 foreach (var (clip, at) in _viewModel.FpSheet())
                 {
                     // A comma list picks several sets (framing pass: "fp_idle,fp_ads").
