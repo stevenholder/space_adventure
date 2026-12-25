@@ -121,7 +121,7 @@ namespace SpaceAdventure.Game
         public ushort Enter => !Crewed && Free(1) && (!Theirs || !Safe) ? (ushort)1 : Passenger();
 
         /// <summary>The controls are free but not ours to take here, and there is no other seat.</summary>
-        public bool Barred => Enter == 0 && Free(1);
+        public bool Barred => !Crewed && Enter == 0 && Free(1);
 
         /// <summary>
         /// The seat to change to from `seat`, 0 for none. The controls come
