@@ -155,7 +155,7 @@ namespace SpaceAdventure.Game
         private readonly List<HandIk> _pieces = new();
         private int _scan;
 
-        public WheelHands(Node3D body, Node3D steer)
+        public WheelHands(Node3D body, Node3D steer, string right = "grip", string left = "fore")
         {
             Body = body;
             foreach (Skeleton3D s in AssetRegistry.Descendants<Skeleton3D>(body)) { _skeleton = s; break; }
@@ -167,8 +167,8 @@ namespace SpaceAdventure.Game
             var half = new Basis(Vector3.Up, Mathf.Pi);
             _frame = new Node3D { Name = "hands", Basis = half };
             steer.AddChild(_frame);
-            foreach (string hand in new[] { "grip", "fore" })
-                if (AssetRegistry.FindNode(steer, hand) is Node3D rim)
+            foreach (var (hand, node) in new[] { ("grip", right), ("fore", left) })
+                if (AssetRegistry.FindNode(steer, node) is Node3D rim)
                     _frame.AddChild(new Node3D { Name = hand, Position = half.Inverse() * rim.Position });
             _ik = new HandIk { Name = "WheelIk", Straight = 1f };
             _skeleton.AddChild(_ik);
@@ -204,8 +204,23 @@ namespace SpaceAdventure.Game
             : FormattableString.Invariant($"beyond reach {_ik.Short * 100:0.0} cm, wrists {_ik.WristBend(0):0}/{_ik.WristBend(1):0} deg, {_ik.AnatomyText()}");
     }
 
+    /// <summary>What every display draws with: its colours and its lettering.</summary>
+    internal abstract partial class InstrumentFace : Control
+    {
+        protected static readonly Color Back = new(0.018f, 0.026f, 0.036f), Line = new(0.17f, 0.21f, 0.25f), Dim = new(0.50f, 0.56f, 0.60f), Ink = new(0.95f, 0.96f, 0.93f);
+        protected static Font Face => Styles.Display ?? ThemeDB.FallbackFont;
+
+        /// <summary>Text with its capitals centred on `mid`; `align` -1 starts at x, 0 is centred on it, 1 ends there.</summary>
+        protected void Say(string text, float x, float mid, int size, Color c, int align = 0, float room = 0)
+        {
+            float w = Face.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+            if (room > 0 && w > room) { size = (int)(size * room / w); w = room; }
+            DrawString(Face, new Vector2(x - (align < 0 ? 0 : align > 0 ? w : w / 2), mid + size * 0.35f), text, HorizontalAlignment.Left, -1, size, c);
+        }
+    }
+
     /// <summary>The dashboard's one page. Big things only: it is read at arm's length through a steering wheel.</summary>
-    internal sealed partial class DashFace : Control
+    internal sealed partial class DashFace : InstrumentFace
     {
         public static readonly Vector2 Page = new(655, 280);
 
@@ -216,16 +231,6 @@ namespace SpaceAdventure.Game
         public double North, East, South, West, TargetAt;
         public string Target = "", Metres = "";
 
-        private static readonly Color Back = new(0.018f, 0.026f, 0.036f), Line = new(0.17f, 0.21f, 0.25f), Dim = new(0.50f, 0.56f, 0.60f), Ink = new(0.95f, 0.96f, 0.93f);
-        private static Font Face => Styles.Display ?? ThemeDB.FallbackFont;
-
-        /// <summary>Text with its capitals centred on `mid`; `align` -1 starts at x, 0 is centred on it, 1 ends there.</summary>
-        private void Say(string text, float x, float mid, int size, Color c, int align = 0, float room = 0)
-        {
-            float w = Face.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
-            if (room > 0 && w > room) { size = (int)(size * room / w); w = room; }
-            DrawString(Face, new Vector2(x - (align < 0 ? 0 : align > 0 ? w : w / 2), mid + size * 0.35f), text, HorizontalAlignment.Left, -1, size, c);
-        }
 
         public override void _Draw()
         {
