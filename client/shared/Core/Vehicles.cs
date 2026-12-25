@@ -84,7 +84,7 @@ namespace SpaceAdventure.Game
         public void Clear() { _all.Clear(); _told = false; }
     }
 
-    public enum Whose { Mine, Party, Theirs, Nobody, Shared, Loaner }
+    public enum Whose { Mine, Party, Theirs, Nobody, Shared, Loaner, Ferry }
 
     /// <summary>One vehicle as it stands before us, or round us.</summary>
     public struct VehicleSight
@@ -99,6 +99,8 @@ namespace SpaceAdventure.Game
         public Dictionary<int, string> Seated;
 
         private bool Theirs => Whose == Whose.Theirs;
+        /// <summary>It has a crew of its own: one only rides along.</summary>
+        private bool Crewed => (Def?.Crew ?? 0) > 0;
         private bool Free(int seat) => Seated == null || !Seated.ContainsKey(seat);
         /// <summary>Taking the controls makes it ours, and it was somebody's.</summary>
         public bool Steals => Theirs && !Safe;
@@ -110,13 +112,13 @@ namespace SpaceAdventure.Game
             for (int i = 0; i < crew; i++)
             {
                 int seat = (after + i) % crew + 1;
-                if (seat > 1 && Free(seat)) return (ushort)seat;
+                if (seat > 1 && seat > Def.Crew && Free(seat)) return (ushort)seat;
             }
             return 0;
         }
 
         /// <summary>The seat to ask for from outside: the controls if they are free and may be had, else the first other one; 0 for none.</summary>
-        public ushort Enter => Free(1) && (!Theirs || !Safe) ? (ushort)1 : Passenger();
+        public ushort Enter => !Crewed && Free(1) && (!Theirs || !Safe) ? (ushort)1 : Passenger();
 
         /// <summary>The controls are free but not ours to take here, and there is no other seat.</summary>
         public bool Barred => Enter == 0 && Free(1);
@@ -126,7 +128,7 @@ namespace SpaceAdventure.Game
         /// first. Somebody else's in a safe zone may be had only while it moves.
         /// </summary>
         public ushort Change(ushort seat, bool atRest) =>
-            seat != 1 && Free(1) && (!Theirs || !Safe || !atRest) ? (ushort)1 : Passenger(seat);
+            Crewed ? (ushort)0 : seat != 1 && Free(1) && (!Theirs || !Safe || !atRest) ? (ushort)1 : Passenger(seat);
     }
 
     public static class VehicleRules
@@ -141,6 +143,7 @@ namespace SpaceAdventure.Game
             mine ? Whose.Mine
             : kind == "shared" ? Whose.Shared
             : kind == "loaner" ? Whose.Loaner
+            : kind == "ferry" ? Whose.Ferry
             : string.IsNullOrEmpty(owner) ? Whose.Nobody
             : inParty != null && inParty(owner) ? Whose.Party : Whose.Theirs;
 
@@ -156,7 +159,12 @@ namespace SpaceAdventure.Game
             string of = s.Whose switch { Whose.Theirs => $" ({s.Owner}'s)", Whose.Party => $" ({s.Owner}'s, your party)", _ => "" };
             ushort seat = s.Enter;
             string line;
+<<<<<<< HEAD
             if (seat == 0) line = s.Barred ? NoSeat(s) : NoSeat(s) + of;
+=======
+            if (seat == 0) line = "no free seat" + of;
+            else if (s.Whose == Whose.Ferry) line = $"{key}  ·  take a seat";
+>>>>>>> 3fbe034 (feat(#375): ride the shuttle in the client, harness ride t60 and docs)
             else if (seat > 1)
                 line = $"{key}  ·  ride along{(s.Seated != null && s.Seated.TryGetValue(1, out string pilot) && pilot != "" && pilot != s.Owner ? " with " + pilot : "")}{of}";
             else if (s.Steals) line = $"{key}  ·  STEAL{of}";

@@ -121,7 +121,8 @@ Constants:
   its own vehicle (and offer its cargo hold) from someone else's. Nobody's stays
   the bare def; a public one, which stays nobody's whoever drives it,
   says which kind after a second NUL: `vehicle.rover\0\0shared` (the world rover)
-  or `ship.v1\0\0loaner` (the station's, without a hold). The public rover has a
+  or `ship.v1\0\0loaner` (the station's, without a hold) or
+  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew). The public rover has a
   shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
 - `action_mask` bits: `0x0001` sprint, `0x0002` jump (mode 0); `0x0004`
   boost (mode 1, Phase 5); `0x0008` aim (mode 0, Phase 28): aiming down
@@ -1062,6 +1063,17 @@ one. When the owner changes, `despawn` and
   until locks are in the game.
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
+
+- Event `0x001B` `ferry`, to everybody in the place on joining and at every
+  change ([SHUTTLE](SHUTTLE.md)): `{"state","tick","cases","leg"}`. `boarding`:
+  the shuttle stands here and leaves at `tick`, its ramp shuts 4 s earlier;
+  `away`: it lands here at `tick`; `none`: no service, `tick` 0. Ticks are the
+  snapshot's. `cases` is how much freight it shows (0 to 6), `leg` the seconds
+  from one landing to the next one at the other end.
+- `board` on the shuttle: the crew's seats answer `occupied`, any seat `locked`
+  once the ramp is shut. `disembark` with the ramp shut answers `invalid`. The
+  server may send a `seat_result` nobody asked for: it sat somebody down who stood
+  in the cabin, or put a passenger down who cannot cross.
 
 Not built yet, from [VEHICLES](VEHICLES.md) "Wire": the commands `0x0024` and
 `0x0025` and the event `0x001A` (#338). These numbers are taken.

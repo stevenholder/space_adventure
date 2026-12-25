@@ -133,7 +133,7 @@ namespace SpaceAdventure.Game
     /// Builds and updates the nodes for everything the server tells us about.
     /// Owns no networking and no input — it is handed decoded rows.
     /// </summary>
-    public sealed class EntityViews
+    public sealed partial class EntityViews
     {
         private readonly Dictionary<uint, EntityView> _views = new Dictionary<uint, EntityView>();
         private readonly Dictionary<uint, string> _pendingLabels = new Dictionary<uint, string>();
@@ -1074,7 +1074,9 @@ namespace SpaceAdventure.Game
                 string mountName = rover ? (view.Seat == 1 ? "seat.driver" : "seat.passenger.0")
                                          : (view.Seat == 1 ? "seat.pilot" : view.Seat == 2 ? "seat.passenger.0" : "seat.passenger.1");
                 Node3D mount = AssetRegistry.FindNode(veh.Model, mountName);
-                if (mount == null) { view.Root.Visible = false; continue; }
+                VehicleDef.SeatDef seat = null;
+                if (mount == null && Defs.Vehicle(veh.Label) is VehicleDef row && view.Seat <= row.Seats.Count) seat = row.Seats[view.Seat - 1];
+                if (mount == null && seat == null) { view.Root.Visible = false; continue; }
 
                 string clip = rover && view.Seat == 1 ? "sit_drive" : view.Held != null && rover ? "sit_armed" : "sit";
                 // Our own gunner sees the first-person arms instead.
@@ -1083,8 +1085,8 @@ namespace SpaceAdventure.Game
                 if (!view.Root.Visible) continue;
 
                 Basis b = veh.Root.GlobalBasis.Orthonormalized();
-                view.Root.GlobalTransform = new Transform3D(b,
-                    mount.GlobalPosition - b.Y * (FpsController.EyeHeight - SitDrop));
+                view.Root.GlobalTransform = seat != null ? veh.Root.GlobalTransform * InSeat(seat)
+                    : new Transform3D(b, mount.GlobalPosition - b.Y * (FpsController.EyeHeight - SitDrop));
                 view.Anim?.Sit(clip);
                 if (view.Held != null) view.Held.Visible = clip == "sit_armed";
                 if (view.IsSelf) HideOwnHead(view);
@@ -1101,6 +1103,11 @@ namespace SpaceAdventure.Game
                 view.Wheels.Step(view.Root.GlobalTransform, Clock.Dt);
             }
         }
+
+        /// <summary>Where a body sits that has its eye at the seat's, in the vehicle's frame.</summary>
+        internal static Transform3D InSeat(VehicleDef.SeatDef seat) => new(
+            new Basis(Vector3.Up, Mathf.DegToRad((float)seat.Yaw)),
+            new Vector3((float)seat.Eye[0], (float)seat.Eye[1] - (FpsController.EyeHeight - SitDrop), (float)seat.Eye[2]));
 
         /// <summary>
         /// The camera sits inside our own seated head, so the head mesh and

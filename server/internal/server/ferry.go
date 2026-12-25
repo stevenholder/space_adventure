@@ -32,9 +32,10 @@ const (
 )
 
 type ferryNote struct {
-	State string `json:"state"`
-	Tick  uint32 `json:"tick"`
-	Cases int    `json:"cases"`
+	State string  `json:"state"`
+	Tick  uint32  `json:"tick"`
+	Cases int     `json:"cases"`
+	Leg   float64 `json:"leg"` // seconds from a landing to the next, at the other end
 }
 
 // ferry is the shuttle as this host sees it. Under s.mu.
@@ -202,7 +203,7 @@ func (s *Server) stepFerry(tick uint32) {
 	w.since = since
 	leg := int(math.Floor((w.at - f.Flight) / half))
 	in := func(sec float64) uint32 { return tick + uint32(math.Round(sec*sim.TickHz)) }
-	note := ferryNote{ferryAway, in(round - since), (leg*5 + 3) % (ferryCases + 1)}
+	note := ferryNote{ferryAway, in(round - since), (leg*5 + 3) % (ferryCases + 1), half}
 	if since < f.Stand {
 		note.State, note.Tick = ferryBoarding, in(f.Stand-since)
 	}

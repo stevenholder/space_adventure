@@ -355,7 +355,7 @@ internal partial class EngineGlow : Node3D
         if (glow._light < .01f && want == 0) glow.QueueFree();
     }
 
-    private const string Glow = """
+    internal const string Glow = """
         shader_type spatial;
         render_mode unshaded, blend_add, cull_disabled, fog_disabled, shadows_disabled, depth_draw_never;
         uniform float light = 0.;

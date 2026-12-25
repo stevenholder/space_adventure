@@ -1107,6 +1107,7 @@ namespace SpaceAdventure.Game
             // -uiShot <path>: save a screenshot once the world settles, the
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
+            if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots); // Shuttle.cs
             if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
             if (shot != null && fakeChars != null) _ = SaveSelectShot(shot);
@@ -1384,6 +1385,7 @@ namespace SpaceAdventure.Game
             _structures.Crane?.Pose(_timeline.RenderSeconds);
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
+            FerryFrame((float)delta);
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
@@ -2053,6 +2055,9 @@ namespace SpaceAdventure.Game
                         case EventId.Vehicles:
                             OnVehicles(WireReader.Utf8.GetString(ev.Data));
                             break;
+                        case EventId.Ferry:
+                            OnFerry(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.VehicleTaken:
                             OnVehicleTaken(WireReader.Utf8.GetString(ev.Data));
                             break;
@@ -2086,7 +2091,7 @@ namespace SpaceAdventure.Game
                         {
                             SeatResult.Occupied => "seat taken",
                             SeatResult.OutOfRange => "too far away",
-                            SeatResult.Locked => VehicleRules.NotYours,
+                            SeatResult.Locked => IsFerry(sr.EntityId) ? "the ramp is closed" : VehicleRules.NotYours,
                             _ => "can't do that",
                         };
                         _noticeUntil = Clock.Now + 2;
@@ -2497,7 +2502,7 @@ namespace SpaceAdventure.Game
                 {
                     Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
                     var quat = new Quat(q.X, q.Y, q.Z, q.W);
-                    if (_views.Defs.Vehicle(v.Label) is VehicleDef vd && vd.Collider(pos, quat, out var hull)) _moving.Add(hull);
+                    _views.Defs.Vehicle(v.Label)?.AddColliders(_moving, pos, quat);
                 }
                 else if (v.Type == EntityType.Structure)
                 {

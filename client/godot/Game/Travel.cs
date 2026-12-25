@@ -503,7 +503,7 @@ public partial class Boot
     private async System.Threading.Tasks.Task<bool> RigDock(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
     {
         var deck = new Vec3(_station.Pos[0], _station.Pos[1], _station.Pos[2]);
-        double[] pad = _station.Pads[1];
+        double[] pad = _station.Pads[2]; // 1 is the shuttle's
         // To a point, no faster than it can stop there.
         async System.Threading.Tasks.Task<bool> To(Vec3 at, double near, double most, double seconds)
         {

@@ -141,7 +141,18 @@ internal static partial class Program
         Check("vehicle: ours by the list, whatever the name says", VehicleRules.WhoseIs(false, "Nova", "", _ => false) == Whose.Theirs
             && VehicleRules.WhoseIs(true, "Old name", "", _ => false) == Whose.Mine && VehicleRules.WhoseIs(false, "Ada", "", n => n == "Ada") == Whose.Party
             && VehicleRules.WhoseIs(false, "", "", null) == Whose.Nobody && VehicleRules.WhoseIs(false, "", "shared", null) == Whose.Shared
-            && VehicleRules.WhoseIs(false, "", "loaner", null) == Whose.Loaner);
+            && VehicleRules.WhoseIs(false, "", "loaner", null) == Whose.Loaner && VehicleRules.WhoseIs(false, "", "ferry", null) == Whose.Ferry);
+
+        // The scheduled shuttle (docs/SHUTTLE.md): the front seats are its crew's.
+        var shuttle = new VehicleDef { Id = "ship.shuttle", Moves = "air", Crew = 2, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef(), new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
+        Says("the shuttle: a seat behind the crew", At(shuttle, Whose.Ferry, true), 3, "F  ·  take a seat");
+        Says("the shuttle: full", At(shuttle, Whose.Ferry, true, (3, "Ada"), (4, "Bo")), 0, "no free seat");
+        Sits("the shuttle: nobody changes to the controls", At(shuttle, Whose.Ferry, true, (3, "Nova")), 3, false, 0, "F  ·  exit ship");
+        FerryNote F(string state, int left) => FerryNote.Parse($"{{\"state\":\"{state}\",\"tick\":{(1000 + left) * SpaceAdventure.Sim.Rules.TickHz},\"cases\":3,\"leg\":120}}");
+        Check("shuttle: the board", F("boarding", 42).Board(1000) == "BOARDING  0:42" && F("boarding", 3).Board(1000) == "DEPARTING"
+            && F("away", 130).Board(1000) == "NEXT  2:10" && F("away", 0).Board(1000) == "ARRIVING" && FerryNote.Parse("nonsense").Board(1000) == "NO SERVICE");
+        Check("shuttle: the hint in a seat", F("boarding", 42).Hint("F", 1000) == "F  ·  get up  ·  leaves in 0:42" && F("boarding", 3).Hint("F", 1000) == "ramp closed  ·  leaving now"
+            && F("away", 175).Hint("F", 1000) == "lands in 0:55" && F("away", 35).Hint("F", 1000) == "lands in 0:35");
 
         var own = new OwnVehicles();
         var first = own.Told("[{\"id\":\"a\",\"def\":\"ship.v1\",\"entity\":7,\"place\":\"haven\",\"state\":\"world\",\"pos\":[1,2,3]},{\"id\":\"b\",\"def\":\"vehicle.rover\",\"place\":\"haven\",\"state\":\"towed\"}]", "haven");

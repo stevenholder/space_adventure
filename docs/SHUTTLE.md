@@ -81,9 +81,9 @@ ride in it.
 - `system.json` gets `ferry`: the vehicle, both pads, `flight` and `stand` seconds.
 - `ship` spawn row: public kind `ferry` (`ship.shuttle\0\0ferry`).
 - Event `0x001B` `ferry`, JSON, to everybody in the place on joining and at every
-  change: `{"state","tick","cases"}`. `boarding`: it stands here and leaves at
+  change: `{"state","tick","cases","leg"}`. `boarding`: it stands here and leaves at
   `tick`; `away`: it lands here at `tick`; `none`: no service, `tick` 0. Ticks are
-  the snapshot's.
+  the snapshot's; `leg` is the seconds from a landing to the next at the other end.
 
 ## On the mesh
 

@@ -44,6 +44,7 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 | `seats` | position and eye of each; the first has the controls | 2 | 3 |
 | `exit` | where one gets out | as today | as today |
 | `hull`, `hitbox`, `health` | what it collides with and can take. `hull.box` (`center`, `half`) is what people and other vehicles meet, `hull.spheres` (`at`, `r`) what it is itself pushed out of things by | as today | as today |
+| `crew`, a seat's `yaw`, `hull.rooms` | how many of the first seats an NPC crew has; degrees from ahead that one sits; boxes that replace `hull.box`, for one that can be walked into ([SHUTTLE](SHUTTLE.md)) | none | none |
 | `cargo` | kg the hold takes, 0 for none | 400 | 1500 |
 | `lock` | seconds it takes to break into, 0 for no lock | 45 | 90 |
 | `clear` | free metres around it where it is put down | 8 | 8 |
