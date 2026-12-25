@@ -436,7 +436,7 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 			return deny()
 		}
 		p.BenchOrder = n.Order
-		if err := takeTray(reg, &p, &p.BenchOrder); err != nil {
+		if _, err := takeTray(reg, &p, &p.BenchOrder, now); err != nil {
 			return deny()
 		}
 		n.Step = "bench"

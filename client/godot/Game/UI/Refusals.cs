@@ -45,6 +45,8 @@ namespace SpaceAdventure.Game.UI
             // Loop defaults (2026-12-20): a gather stops short of PINNED.
             "pinned" => "you can carry no more — unload into a chest or a rover hold",
             "queue_full" => "the queue is full",
+            "not_ready" => "nothing is ready yet",
+            "table_full" => "the table is full — take what is ready",
             "output_full" => "the output is full — take some out",
             "no_job" => "that job is gone",
             "no_target" => "nothing to link there",

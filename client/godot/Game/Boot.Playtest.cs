@@ -14,7 +14,7 @@
 //   shot <name>                 save <dir>/<name>.png and a `pt: state` line
 //   state                       log credits, carry, bag, worn, health, notice
 //   wait <s>                    let time pass
-//   waitchannel [max]           wait for a channel or collect a bench order and reopen its panel
+//   waitchannel [max]           wait for a channel, or for a table's whole queue and take it all
 //   face <who> / goto <who> <m> aim at / walk to the nearest <who>:
 //                               npc.<id> | node:<substr> | struct:<substr> | mine:<substr>
 //                               | vehicle | player | bag | hostile | linkin | linkout
@@ -362,13 +362,13 @@ namespace SpaceAdventure.Game
                     string station = _views.TryGet(_interact.Target, out var machine) ? machine.Bench?.Station : null;
                     if (_views.OrderAt(station) != null)
                     {
-                        for (double end = Clock.Now + max; Clock.Now < end && _views.OrderAt(station)?.Ready == false;) await Wait(0.2);
-                        if (_views.OrderAt(station)?.Ready == true)
+                        for (double end = Clock.Now + max; Clock.Now < end && _views.OrderAt(station)?.Working > 0;) await Wait(0.2);
+                        if (_views.OrderAt(station)?.Stored > 0)
                         {
                             await Wait(0.15);
-                            OnInteract();
+                            if (!_benchView.Open) { OnInteract(); await Wait(0.8); }
+                            _benchView.TakeAll();
                             await Wait(0.8);
-                            if (_views.OrderAt(station) == null) { OnInteract(); await Wait(0.8); }
                         }
                     }
                     break;

@@ -171,8 +171,16 @@ namespace SpaceAdventure.Game
         {
             if (OrderAt(station) == order) return;
             orders[station] = order;
-            foreach (var view in All)
-                if (view.Bench?.Station == station) view.Bench.Present(order,Defs,_assets);
+            foreach (var view in All) ShowBench(view);
+        }
+
+        /// <summary>A table shows the order it works on, and moves to the next when that one is done.</summary>
+        internal void ShowBench(EntityView view)
+        {
+            if (view.Bench == null) return;
+            var order = OrderAt(view.Bench.Station);
+            view.Bench.Present(order?.Current,Defs,_assets);
+            view.Bench.Tally(order == null ? 0 : Mathf.Max(0,order.Working-1), order?.Stored ?? 0);
         }
 
         /// <summary>How many entities are currently drawn, for framestats.</summary>
@@ -1265,7 +1273,8 @@ namespace SpaceAdventure.Game
                 view.Bench = new BasicBench { Position = new(0,.9f,0), Assets = _assets,
                     Forge = forge, RaisedBed = type == EntityType.Npc };
                 root.AddChild(view.Bench);
-                view.Bench.Present(OrderAt(station),Defs,_assets);
+                view.Bench.Done = () => ShowBench(view);
+                ShowBench(view);
             }
             string asset = ModelFor(id,type,label,def);   // a bench or forge: the cabinet the working head is bolted to
             _assets.Attach(asset, root, model =>

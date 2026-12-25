@@ -287,16 +287,7 @@ func (p Player) Clone() Player {
 		safe := *p.Safe
 		p.Safe = &safe
 	}
-	if p.BenchOrder != nil {
-		order := *p.BenchOrder
-		order.Output = slices.Clone(order.Output)
-		p.BenchOrder = &order
-	}
-	if p.ForgeOrder != nil {
-		order := *p.ForgeOrder
-		order.Output = slices.Clone(order.Output)
-		p.ForgeOrder = &order
-	}
+	p.BenchOrder, p.ForgeOrder = p.BenchOrder.clone(), p.ForgeOrder.clone()
 	p.Equipped = maps.Clone(p.Equipped)
 	if p.Missions != nil {
 		ms := make(map[string]*MissionState, len(p.Missions))

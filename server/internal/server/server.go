@@ -1821,10 +1821,12 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		wornBefore = wornOf(p.Equipped)
 		prior, priorForge := p.BenchOrder, p.ForgeOrder
 		var beforeCraft store.Player
+		var collected []store.BenchOrder
 		if req.Opcode == protocol.OpCraft {
 			beforeCraft = p.Clone()
 		}
 		result = handleCmd(c.rate, time.Now(), req, cmdWorld{
+			Collected: func(orders []store.BenchOrder) { collected = orders },
 			BenchBonus: func(skill string) int {
 				s.mu.Lock()
 				defer s.mu.Unlock()
@@ -1967,9 +1969,6 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			Drop: func(st store.Stack) uint32 { return s.dropAhead(c, st) },
 		})
 		if req.Opcode == protocol.OpCraft && (prior != p.BenchOrder || priorForge != p.ForgeOrder) {
-			if priorForge != p.ForgeOrder {
-				prior = priorForge
-			}
 			s.structWriteMu.Lock()
 			err := s.writeMoveLocked(c.ident.copyLocked())
 			s.structWriteMu.Unlock()
@@ -1977,10 +1976,12 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				*p = beforeCraft
 				result.Status = protocol.StatusRefused
 				result.Data = encodeJSON(map[string]string{"reason": "save_failed"})
-			} else if prior != nil {
-				recipe := s.reg.Recipes[prior.Recipe]
+			} else if len(collected) > 0 {
 				s.mu.Lock()
-				c.awardLocked(recipe.Skill, recipe.XP*int64(prior.Units))
+				for _, o := range collected {
+					recipe := s.reg.Recipes[o.Recipe]
+					c.awardLocked(recipe.Skill, recipe.XP*int64(o.Units))
+				}
 				s.mu.Unlock()
 			}
 		}

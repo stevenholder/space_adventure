@@ -79,6 +79,7 @@ func (r *cmdRate) allow(now time.Time) bool {
 // shop NPC's entity_id to its archetype and world position.
 type cmdWorld struct {
 	BenchBonus func(string) int
+	Collected  func([]store.BenchOrder) // orders that left a table for the bag
 	Player     *store.Player
 	Reg        *defs.Registry
 	Pos        sim.Vec
@@ -553,17 +554,17 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			slot = &w.Player.ForgeOrder
 		}
 		if body.Collect {
-			order := *slot
 			if station != "bench" && station != "forge" {
 				return refuse("wrong_station")
 			}
-			if order == nil || now.UnixMilli() < order.ReadyMS {
-				return refuse("not_ready")
-			}
-			if err := takeTray(w.Reg, w.Player, slot); err != nil {
+			taken, err := takeTray(w.Reg, w.Player, slot, now)
+			if err != nil {
 				return refuseErr(err)
 			}
-			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: nil, "collected": order.Recipe}))
+			if w.Collected != nil {
+				w.Collected(taken)
+			}
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now), "collected": taken[0].Recipe, "orders": len(taken)}))
 		}
 		if !known {
 			return refuse(sim.ReasonUnknownRecipe)
@@ -579,9 +580,6 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuseErr(err)
 		}
 		if r.Station == "bench" || r.Station == "forge" {
-			if *slot != nil {
-				return refuse("tray_occupied")
-			}
 			if err := startBench(w.Reg, w.Player, r, body.Qty, pick, now, w.BenchBonus); err != nil {
 				return refuseErr(err)
 			}
