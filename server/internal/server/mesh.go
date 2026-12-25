@@ -359,7 +359,7 @@ func (s *Server) meshNews(ctx context.Context) {
 	rows := map[string][]vehicleRow{}
 	for i := range elsewhere {
 		v := &elsewhere[i]
-		rows[v.Owner] = append(rows[v.Owner], newsRow(v, v.Planet))
+		rows[v.Owner] = append(rows[v.Owner], s.newsRow(v, v.Planet))
 	}
 	s.mu.Lock()
 	for char, id := range byChar {
@@ -478,7 +478,7 @@ func (ms *meshSession) takeGrants(grants []mesh.Grant) map[string]int64 {
 		}
 		var note ownerNote
 		var v meshXP
-		if json.Unmarshal([]byte(g.JSON), &note) == nil && len(note.Taken) > 0 {
+		if json.Unmarshal([]byte(g.JSON), &note) == nil && len(note.Taken)+len(note.Alarm) > 0 {
 			ms.notes = append(ms.notes, g.JSON)
 		} else if err := json.Unmarshal([]byte(g.JSON), &v); err != nil || len(v.XP) == 0 {
 			log.Printf("mesh: grant %s is unreadable and stays: %v", g.ID, err)

@@ -167,6 +167,7 @@ type structureInfo struct {
 	Hold   bool
 	Reach  float64
 	HoldKg float64 // what the hold carries now
+	Shut   string  // why the hold does not open, "" when it does
 	// Phase 31: Bag is a dropped bag (anyone takes, put is wrong_station);
 	// Bank is a bank terminal opening the requester's own bank, Slots its
 	// size (0 = the bag's InvSlots).

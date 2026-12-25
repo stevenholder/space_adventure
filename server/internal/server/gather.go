@@ -101,7 +101,7 @@ func (s *Server) startGather(c *client, node uint32, ticks int, hand bool) bool 
 // channelling reports whether c holds any channel, gather or craft. Under
 // s.mu.
 func (s *Server) channelling(c *client) bool {
-	return c.gather.node != 0 || c.craft.active() || c.pickup.structure != 0 || c.down.target != 0
+	return c.gather.node != 0 || c.craft.active() || c.pickup.structure != 0 || c.down.target != 0 || c.breach.v != nil
 }
 
 // endGather clears c's channel and tells them why. items is the yield on
@@ -145,6 +145,10 @@ func (s *Server) cancelChannel(c *client, reason string) (ok bool, refund []stor
 	}
 	if c.down.target != 0 { // Phase 31: a revive or execute
 		s.endDownChannel(c, reason)
+		return true, nil
+	}
+	if c.breach.v != nil {
+		s.endBreach(c, reason)
 		return true, nil
 	}
 	return false, nil

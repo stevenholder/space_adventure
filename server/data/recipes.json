@@ -753,6 +753,34 @@
       "xp": 75
     },
     {
+      "id": "recipe.tool.breach",
+      "name": "Breach Kit",
+      "level": 10,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 16,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.drillhead",
+          "qty": 1
+        },
+        {
+          "item": "comp.motor",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "tool.breach",
+        "qty": 1
+      },
+      "xp": 80
+    },
+    {
       "id": "recipe.tool.drill.crude",
       "name": "Crude Drill",
       "level": 1,

@@ -756,6 +756,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		} else if body.Side != "" {
 			return reply(protocol.StatusMalformed, nil)
 		}
+		if st.Shut != "" {
+			return refuse(st.Shut)
+		}
 		if !st.Mine && !st.Party && !st.Bag {
 			return refuse("not_yours") // a dropped bag is anyone's (Phase 31)
 		}

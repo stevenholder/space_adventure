@@ -227,6 +227,7 @@ type flyer struct {
 	vehicles []vehicleRow // the last list
 	lists    int
 	taken    []takenNote
+	alarms   []alarm
 	quiet    atomic.Bool // sends nothing
 	mask     atomic.Uint32
 }
@@ -313,6 +314,12 @@ func (f *flyer) read() {
 					f.t.Errorf("vehicle_taken: %v", err)
 				}
 				f.taken = append(f.taken, n)
+			case protocol.EventVehicleAlarm:
+				var a alarm
+				if err := json.Unmarshal(ev.Data, &a); err != nil {
+					f.t.Errorf("vehicle_alarm: %v", err)
+				}
+				f.alarms = append(f.alarms, a)
 			}
 		case protocol.MsgSnapshot:
 			sn, err := protocol.DecodeSnapshot(b[2:])

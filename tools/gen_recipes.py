@@ -33,7 +33,7 @@ Rules, in order, for an item that is not in `skip`:
                 and epic tier needs the assembler); an epic adds
                 `epic_core` mat.core; `items[id].extra` inputs are added
                 unscaled.
-  level      -> gates[rarity] (materials carry their own)
+  level      -> gates[rarity], or `items[id].level` (materials carry their own)
   xp         -> ceil(value x output qty / xp_divisor), or `items[id].xp`
   id         -> `items[id].id` or "recipe.<item id>"
   tier       -> the output's tier, or "final"
@@ -124,7 +124,7 @@ def generate():
             qty, station, skill = shape.get("qty", 1), shape["station"], shape["skill"]
             if station == "bench" and rarity in rules.get("machine_station", {}):
                 station = rules["machine_station"][rarity]
-            level, seconds = rules["gates"][rarity], shape["seconds"] * rules["scale"][rarity]
+            level, seconds = exc.get("level", rules["gates"][rarity]), shape["seconds"] * rules["scale"][rarity]
         for i, n in exc.get("extra", {}).items():
             inputs[i] = inputs.get(i, 0) + n
         tier = by_id[base or iid].get("tier", "final")
