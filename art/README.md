@@ -130,16 +130,8 @@ real materials, about 18k triangles dressed.
   without it a decimation sliver left on a rim shades flat, and where it
   is folded (the grunt's shoulders) black. hair.py reads `head`, `chest` and `torso` of the shipped
   body for the scalp and shoulders it fits to.
-- **Armor** (`tools/bpy/armor.py`): hard plates are clean grids laid on a
-  cylinder around their bone, masked to a rounded rectangle, projected
-  inward along their normals onto a SMOOTHED copy of the body with a gap,
-  given thickness with a darker rim and bevelled, rigid on one bone. Gloves,
-  boots and the belt are cut from the body and keep its weights. The helmet
-  is a smooth shell with a separate visor strip. Things that did not work,
-  so they are not retried: cutting plates straight out of the body (they
-  carried its anatomy, and un-subdividing an irregular region tore it),
-  nearest-point shrinkwrap (dragged the chest plate onto the neck),
-  decimating after Solidify and Solidify's even offset (both made spikes).
+- **Armor** (`tools/bpy/armor.py`): layered plates, straps and fittings laid on
+  measured fields of the undecimated body; see "Armor (wearables)" below.
 - **Holding a weapon**: the rifle has contact points, `grip` (mid pistol
   grip), `fore` (under the fore-end), `sight`/`front` (line of sight) and
   `muzzle`. human.py's `grip()` puts each hand MOUNT on its contact point by
@@ -150,8 +142,8 @@ real materials, about 18k triangles dressed.
   places the gun grip→hand.r and fore→hand.l every frame; while aiming it
   aligns sight→front with the view instead (grip→muzzle climbs ~12° against
   the sights).
-- **Boots** are built (rounded foot shell with a lowered toe box, sole, ankle
-  shaft with a cuff), not cut from the bare foot.
+- **Boots** are built (a lofted upper, a lugged sole, a gaiter), not cut from the
+  bare foot; the toes bend at the ball and the gaiter at the ankle.
 - **Materials** (`pbr` in the recipe): the import keeps the glTF materials
   (base colour, roughness, metallic) and the client draws them as they are;
   first person gets a depth-squeezed copy of each. Palettes are written as
@@ -176,14 +168,12 @@ The four player bodies (GDD "Bodies"): `char.player` and `char.player.f`
 (the Colonist v2 MakeHuman build, `gender` 1.0 / 0.0, below), `char.ubc`
 and `char.ubc.f` (Quaternius UBC Superhero male / female; since Phase 17
 their hair is a separate worn piece, `tools/bpy/hair.py`, and they ship
-bald with their own eyebrows). armor.py builds every piece for all of them (`BODIES`); per-body
-fit lives in its `FITS`: UBC wraps onto a body smoothed 4 passes, not 12,
-and the UBC female's torso plates `drape` (each vertex clears the torso
-within 8 cm along the spine) so the chest plate rides over the bust
+bald with their own eyebrows). armor.py builds every piece for all of them (`BODIES`); `CHEST` widens
+the torso's field for the UBC female, so a chest plate rides over the bust
 instead of being cut by it. `blender -b --python tools/bpy/armor.py --
-char.ubc.f` rebuilds one body's set (`base` = the unsuffixed pieces, the
-original MakeHuman build the gunner and shopkeeper wear; the Colonist v2
-has its own `@char.player` set). body.py now only builds the
+char.ubc.f armor.suit.scout` rebuilds one piece for one body; name only bodies
+or only pieces for all of the other (`base` = the unsuffixed pieces, the
+original MakeHuman build the gunner wears). body.py now only builds the
 retired 11-bone skeleton and is kept for its older docs.
 
 ## Colonist v2, faces and hair (Phase 17, 2026-10-06)
@@ -390,30 +380,21 @@ angles. Blender renders show no twist unless the script calls `twist.pose(rig)`
 after setting the frame. armor.py and hair.py add the same bones so a worn
 piece has its wearer's joint list, in order; verify.mjs checks that.
 
-## Surface textures and decals (2026-10-01)
+## Surface textures (2026-10-01)
 
-`tools/bpy/textures.py` paints every armor and suit material with numpy
+`tools/bpy/textures.py` paints the bodies' suit, glove and boot materials with numpy
 inside Blender. Each material gets a TILING 256 px albedo and a normal map
 built from one height field:
 
-- **plate**: panel lines, rivets and light scratches.
-- **trim**: fine noise.
-- **metal**: brushed.
-- **iron**: brushed, with pits and scratches.
-- **fabric** (straps, gloves, boots): a weave.
+- **fabric** (gloves, boots): a weave.
 - **suit**: a weave with quilted seams and stitching.
 
 `uv_box` projects UVs in world METRES (one repeat = 0.4 m), so texel size
 matches across parts. Normal strength is set per kind (`STRENGTH`). A
 strong cloth weave read as zebra stripes on the first-person gloves.
 
-Decals come from a 2x2 stencil atlas: the squad number "07", a chevron,
-hazard stripes and an insignia. `decal()` raycasts onto a plate and lays a
-quad 1.5 mm above it. The quad is joined into the part, so it rides the
-same bone. The material is alpha-clipped (glTF `MASK`). Placements are at
-the end of armor.py `pieces()`. Both generators export texcoords and
-embedded PNGs. verify.mjs stubs texture decoding, since three.js wants a
-browser for images. The first-person shader samples the albedo and normal
+Armor has its own sheets ("Armor (wearables)" below). verify.mjs stubs texture
+decoding, since three.js wants a browser for images. The first-person shader samples the albedo and normal
 maps too.
 
 Self-check: `blender -b --python tools/bpy/textures.py`.
@@ -471,34 +452,47 @@ fits every race.
 
 ### Armor (wearables)
 
-Armor works the way World of Warcraft's does: nothing is an inflated shell
-of the body.
+Fifteen pieces, each built for eight bodies: the Scout set (light: off-white
+enamel over graphite, one orange mark, a small cyan lamp), the Bulwark set
+(heavy: blued steel lames, rivets), the Raider set (rust, hide, bone; lopsided on
+purpose), the forged iron breastplate and the Scout pack. `docs/visual/ITEM_SET.md`
+has the look.
 
-- **paint** pieces (Scout suit, trousers, gloves, boots) are the body's own
-  faces at a 6 mm offset with the body's own weights (`SHELL_BASE` maps each
-  garment vertex to its base vertex), so they move exactly like the body and
-  cannot stretch or tear against it. This is WoW's texture layer until we
-  have textures. The wearer's surfaces under a piece are not drawn: the
-  recipe's `covers` (`body/suit`, `head/hair`, …) names them, `import_pack`
-  records every mesh's surface names in the manifest before the bake erases
-  the materials (Godot keeps primitive order as surface order), and the
-  client (`EntityViews.Cover`) puts a collapse shader on those surfaces. That
-  is what removes the last slivers, where a raised arm's skin pushes into the
-  torso's and no offset can win.
-- **rigid** pieces (helmet, breastplate, pack) are pushed out (radial per
-  bone blended by inverse distance^4, plus `pad` along the normal) and
-  weighted 100 % to one bone. They never deform and overlap the joint.
+    blender -b --python tools/bpy/armor.py -- [body...] [piece...]     # build/<id>[@<body>].raw.glb
+    node tools/import_pack.mjs recipes/<id>.json                       # armor/*.glb and the manifest
+    blender --factory-startup -b -P tools/bpy/armor_icon.py -- [id...] # icons/<id>.png
 
-`body.py` ARMOR holds the rules: `keep(centre, part, material)`, `mat(centre,
-part)`, `mode`, `bone`, `grow`, `pad`, and box `extras`. Faces classify by
-`body_part` (nearest bone with height fences: the mesh is coarse and a
-chest-top quad's centre is nearer the neck bone than the spine). Test with a
-close side view, armed: the `tools/bpy` probes render the body with its
-colours swapped to magenta/cyan so poke-through is unmissable, and in game
-the recruit at (0, 0, 3.3) yaw 80 / 260 on a review server with
-`-uiFace hostile`. Far shots hid every one of these. Ids match the item ids
-in `server/data/items.json` (`asset`); budget 1500 tris (`pack.*` 800);
-authored at bulk 1.0, so an orc would clip through them.
+How it is made:
+
+- **A field** (`armor_kit.py`: `Tube`, `Dome`; `armor_fit.py`: `Shoe`) measures
+  the undecimated body round an axis or a point, takes the greatest radius near
+  each spot and smooths it. A plate is laid out in (angle, share of the length)
+  and stands a given height over the field, so the same numbers fit eight bodies
+  and a plate is a moulded sheet, not a copy of the muscles.
+- **A plate** has a worked edge (`PLAIN`, `LIP`, `STEP`, `RIDGE`, `ROLL`), cut
+  corners and an open back that nobody sees. Buckles, bolts and straps come from
+  the same `Part`.
+- **Bones.** A hard plate rides one bone and never deforms. Lames that hang
+  between two joints share them: the belly's (`BELLY`), the shoulder caps' with
+  the clavicle. Gloves are the body's own hand as the game draws it, 2.5 mm larger, with its weights; a
+  boot bends at the ball and the ankle.
+- **Names are a contract.** A part is exported as `<bone>__<part>`. First person
+  keeps the parts that start with `lowerarm` or `hand`; a body build
+  (`BodyBuild.Rule`) finds what it must refit by `__belt`, `__pouch`, `__abs`,
+  `__chest`, `__back`, `__tasset`, `thigh_`, `__knee`. The client recolours the
+  materials `armor_plate`, `armor_heavy` and `armor_trim`.
+- **Textures are shared.** `armor_kit.py` paints one tiling sheet a material
+  (1600 px/m; its lowest 20 mm are the worn edge, where every plate's V starts)
+  and the recipes set `shared_textures`, so 120 files point at the same 26
+  pictures in `tex/armor_*.png`. The import never overwrites a sheet: delete
+  it first when its painter changed.
+- **Budget** 9000 triangles a piece, the pack 5000: it is seen at arm's length.
+  Dressing a body build costs time per vertex (`ArmorSkin.cs`).
+
+Check the fit in motion, not in the bind pose: `test/body-review` (`poses scout`,
+`poses bulwark`, `poses raider`) measures the skin that shows outside its plate
+over the clips. The recipe's `covers` names the wearer's surfaces a piece
+replaces (`legs/boot`, `head/hair`); the client collapses them.
 
 ### First person
 
@@ -589,9 +583,7 @@ shadow at all, since a picture for the eye that cast one put a floating gun
 a metre ahead of the body. Ids match the item ids
 in `server/data/items.json` (`asset` field): `armor.helmet.scout`,
 `armor.suit.scout`, `armor.legs.scout`, `armor.gloves.scout`,
-`armor.boots.scout`, `pack.scout`, `armor.plate.iron`. Budget 1500 tris
-(`pack.*` 800). Authored at bulk 1.0; an orc would clip through them, and
-NPCs wear nothing on the wire today. A new race is a `build_head` branch and a RACES row; a new
+`armor.boots.scout`, `pack.scout`, `armor.plate.iron`, the Bulwark and Raider sets. A new race is a `build_head` branch and a RACES row; a new
 humanoid is a VARIANTS row plus a recipe pointing at `build/<id>.raw.glb`.
 
 M1 needs no ship. Vehicles are M2 — see `docs/ROADMAP.md`.

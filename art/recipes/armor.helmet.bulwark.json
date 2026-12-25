@@ -1,11 +1,12 @@
 {
-  "$comment": "Bulwark helmet: thick gunmetal shell with a slit visor, a crest and cheek guards. Built by tools/bpy/armor.py for every body in BODIES.",
+  "$comment": "Laid on every body in BODIES by tools/bpy/armor.py (armor_bulwark.py). 9000 triangles: thick overlapping lames, rivets and straps, seen at arm's length in first person and in the mirror. Textures are shared sheets in art/tex.",
   "id": "armor.helmet.bulwark",
   "src": "build/armor.helmet.bulwark.raw.glb",
   "out": "armor/helmet_bulwark.glb",
   "fit": false,
-  "budget": 5000,
+  "budget": 9000,
   "pbr": true,
+  "shared_textures": true,
   "covers": [
     "head/hair",
     "hair/hair"

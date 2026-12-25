@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_check as rc  # noqa: E402
 
 ICON = 96
-TEXTURED = ("weapon.", "att.", "mat.", "ammo.", "mod.", "gadget.", "consumable.", "charm.", "throw.", "potion.", "tool.", "melee.", "prop.component.")
+TEXTURED = ("weapon.", "att.", "mat.", "ammo.", "mod.", "gadget.", "consumable.", "charm.", "throw.", "potion.", "tool.", "melee.", "prop.component.", "armor.", "pack.")
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ITEMS = os.path.join(os.path.dirname(ART), "server", "data", "items.json")
 

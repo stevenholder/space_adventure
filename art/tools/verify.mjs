@@ -82,8 +82,8 @@ const BUDGETS = [
   // and works on, and the bag one kneels at; five of a character's at most.
   [/^prop\.(bench|forge|chest|smelter|fabricator|assembler|chemplant|bag)$/, 10000],
   [/^prop\./, 1000],
-  [/^armor\./, 5000],
-  [/^pack\./, 800],
+  [/^armor\./, 9000],  // layered plates, straps, fasteners; textures are shared, so a piece is geometry alone (~300 KB)
+  [/^pack\./, 5000],
   [/^mob\./, 20000],
   [/^melee\./, 12000], // held at the eye
   [/^throw\./, 5000],  // thrown charges

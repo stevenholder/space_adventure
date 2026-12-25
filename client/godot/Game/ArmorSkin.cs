@@ -187,14 +187,15 @@ namespace SpaceAdventure.Game
         private static Vector3[] Reach(Vector3[] pos, Vector3[] push)
         {
             var o = new Vector3[pos.Length];
-            for (int i = 0; i < pos.Length; i++)
+            var needy = new List<int>();
+            for (int j = 0; j < push.Length; j++) if (push[j] != Vector3.Zero) needy.Add(j);
+            Parallel.For(0, pos.Length, i =>
             {
                 float best = 0;
                 var dir = Vector3.Zero;
-                for (int j = 0; j < pos.Length; j++)
+                foreach (int j in needy)
                 {
                     float need = push[j].Length();
-                    if (need <= 0) continue;
                     float q = pos[i].DistanceSquaredTo(pos[j]) / (4 * Spread * Spread);
                     if (q >= 1) continue;
                     float f = (1 - q) * (1 - q);
@@ -202,14 +203,14 @@ namespace SpaceAdventure.Game
                     dir += push[j] * f;
                 }
                 if (best > 0 && dir.LengthSquared() > 1e-14f) o[i] = dir.Normalized() * best;
-            }
+            });
             return o;
         }
 
         private static Vector3[] Smooth(Vector3[] pos, Vector3[] field)
         {
             var o = new Vector3[pos.Length];
-            for (int i = 0; i < pos.Length; i++)
+            Parallel.For(0, pos.Length, i =>
             {
                 float sum = 0;
                 for (int j = 0; j < pos.Length; j++)
@@ -220,7 +221,7 @@ namespace SpaceAdventure.Game
                     sum += f; o[i] += f * field[j];
                 }
                 o[i] /= sum;
-            }
+            });
             return o;
         }
 

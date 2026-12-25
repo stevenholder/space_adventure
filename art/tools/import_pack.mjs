@@ -167,6 +167,30 @@ export async function writeGlbWithUris(doc, out) {
   writeFileSync(out, Buffer.concat([header, jsonPad, binHeader, binPad]));
 }
 
+/**
+ * Skin weights as normalized bytes: a hard plate's are 1 and 0 and a blend is
+ * good to 0.4 %, and 12 bytes a vertex come off every file.
+ */
+function packWeights(doc) {
+  const seen = new Set();
+  for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
+    const acc = prim.getAttribute("WEIGHTS_0");
+    if (!acc || seen.has(acc) || acc.getComponentType() !== 5126) continue;
+    seen.add(acc);
+    const src = acc.getArray(), out = new Uint8Array(src.length);
+    for (let i = 0; i < src.length; i += 4) {
+      let left = 255, top = i;
+      for (let j = i; j < i + 4; j++) {
+        out[j] = Math.round(src[j] * 255);
+        left -= out[j];
+        if (out[j] > out[top]) top = j;
+      }
+      out[top] += left;                 // four roundings still add up to one
+    }
+    acc.setArray(out).setNormalized(true);
+  }
+}
+
 function triangleCount(doc) {
   let tris = 0;
   const visit = (node) => {
@@ -262,6 +286,7 @@ export async function importPack(recipe) {
   mkdirSync(path.dirname(out), { recursive: true });
   let textures;
   if (recipe.shared_textures) {
+    packWeights(doc);
     textures = shareTextures(doc, out);
     await writeGlbWithUris(doc, out);
   } else await io.write(out, doc);
