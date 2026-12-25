@@ -620,6 +620,10 @@ eye is 40 cm away.
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
   4 m, the ore lift for a pit of 26 m, and the viaduct's deck follows the curve of a 5 km planet.
+- `python3 tools/sites/L0.py` writes the League's capital (`server/data/frontier/sites/L0.json`; not to be
+  edited by hand) and checks it, `python3 tools/sites/layout.py L0` checks it once more. The streets, the
+  landing and the works are placed by hand; `plots`, `cliffs`, `yards`, `kerbs` and `green` then fill what is
+  left over, always the same way. A piece without a height stands on the ground as it is there.
 
 ### The frontier's nature (from 2026-12-25)
 
