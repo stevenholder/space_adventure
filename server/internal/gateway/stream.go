@@ -17,6 +17,8 @@ const (
 	// holdFor is how long a held player waits to hear from either host before
 	// the gateway asks the database who has the character.
 	holdFor = 3 * time.Second
+	// quitFor is how long a host has to save a player who quit.
+	quitFor = 5 * time.Second
 	// keptInputs is how many inputs wait behind the gate: two seconds.
 	keptInputs = 40
 )
@@ -32,6 +34,15 @@ func (h *side) send(data []byte) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return send(h.conn, data)
+}
+
+// quit tells the host that the player left. The host saves, removes the
+// character and closes; until then fromHost reads on. Closing here as well
+// would break the connection under what the host still sends, and it could take
+// that for a lost player, whose body stays in the world for a while (#534).
+func (h *side) quit() {
+	sayClose(h.conn, websocket.CloseNormalClosure, "")
+	time.AfterFunc(quitFor, func() { h.conn.Close() })
 }
 
 // stream is one player: the public connection, and the host that has the
@@ -125,10 +136,14 @@ func (p *stream) relay(first []byte, s *spot) string {
 	return p.why()
 }
 
-// say sends a frame to the player.
+// say sends a frame to the player. To one who has just said goodbye it sends
+// nothing, and that is no error: fromClient has the goodbye next.
 func (p *stream) say(data []byte) error {
 	sent.Add(float64(len(data)))
-	return send(p.client, data)
+	if err := send(p.client, data); err != websocket.ErrCloseSent {
+		return err
+	}
+	return nil
 }
 
 func send(c *websocket.Conn, data []byte) error {
@@ -142,6 +157,14 @@ func (p *stream) now() *side {
 	return p.host
 }
 
+// over is whether the stream has ended; the hosts of a player who quit are read
+// to their end even so.
+func (p *stream) over() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.ended
+}
+
 // fromClient carries the player's frames, through the gate.
 func (p *stream) fromClient() {
 	for {
@@ -151,12 +174,12 @@ func (p *stream) fromClient() {
 				p.end("quit")
 				p.mu.Lock()
 				host, next := p.host, p.next
+				p.host, p.next, p.ended = nil, nil, true // drop leaves them open
 				p.mu.Unlock()
-				// The host saves, removes the character and closes. In a
-				// crossing it may be either of them.
+				// In a crossing it may be either of them.
 				for _, h := range []*side{host, next} {
 					if h != nil {
-						sayClose(h.conn, websocket.CloseNormalClosure, "")
+						h.quit()
 					}
 				}
 				return
@@ -226,7 +249,7 @@ func (p *stream) tell(h *side, data []byte) bool {
 	if p.say(data) != nil {
 		p.end("lost")
 		p.client.Close()
-		return false
+		return p.now() != h // it quit just now: h is read to its end
 	}
 	return true
 }
@@ -373,6 +396,9 @@ func (p *stream) openAhead(from *side, t protocol.Transfer) {
 func (p *stream) arrive(h *side, t protocol.Transfer, data []byte) bool {
 	p.cw.Lock()
 	defer p.cw.Unlock()
+	if p.over() {
+		return true
+	}
 	if p.say(data) != nil {
 		p.end("lost")
 		p.client.Close()
@@ -380,6 +406,9 @@ func (p *stream) arrive(h *side, t protocol.Transfer, data []byte) bool {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.ended {
+		return true
+	}
 	old := p.host
 	p.host, p.next, p.unread = h, nil, t.ID
 	p.open()
@@ -473,6 +502,17 @@ func (p *stream) searchIf(id string) {
 	}()
 }
 
+// tooLate gives back h, which let the player in while the stream ended.
+func (p *stream) tooLate(h *side) {
+	if p.why() != "quit" {
+		h.conn.Close()
+		return
+	}
+	h.quit()
+	p.wg.Add(1)
+	go p.fromHost(h)
+}
+
 // take makes conn the player's host, with a full join. False: there is none, or
 // nobody to have it.
 func (p *stream) take(conn *websocket.Conn, first []byte, code int) bool {
@@ -488,13 +528,10 @@ func (p *stream) take(conn *websocket.Conn, first []byte, code int) bool {
 	h := &side{conn: conn}
 	p.cw.Lock()
 	defer p.cw.Unlock()
-	p.mu.Lock()
-	if p.ended {
-		p.mu.Unlock()
-		conn.Close()
+	if p.over() {
+		p.tooLate(h)
 		return false
 	}
-	p.mu.Unlock()
 	if p.say(first) != nil {
 		conn.Close()
 		p.end("lost")
@@ -503,6 +540,10 @@ func (p *stream) take(conn *websocket.Conn, first []byte, code int) bool {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.ended {
+		p.tooLate(h)
+		return false
+	}
 	p.host, p.kept, p.unread = h, nil, "" // the inputs were for a world that is over
 	p.open()
 	p.wg.Add(1)
