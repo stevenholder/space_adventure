@@ -85,6 +85,23 @@ namespace SpaceAdventure.Game
 
         private const string ConfigPath = "user://sa.cfg";
 
+        // Local playtests can enter a character directly while keeping the roster
+        // available. Never read or replace the launcher identity in this mode.
+        private static Dictionary<string,string> localIdentity;
+        private static void BeginLocalIdentity()
+        {
+            if (!Flag("-localSession")) return;
+            if (!Uri.TryCreate(ResolveServerUrl(), UriKind.Absolute, out var url) || !url.IsLoopback)
+                throw new InvalidOperationException("Local playtest sessions require a loopback server.");
+            localIdentity = new Dictionary<string,string>();
+            foreach (string key in new[] { "session", "token" })
+            {
+                string variable = "SA_LOCAL_" + key.ToUpperInvariant();
+                localIdentity[key] = System.Environment.GetEnvironmentVariable(variable) ?? "";
+                System.Environment.SetEnvironmentVariable(variable,null);
+            }
+        }
+
         /// <summary>
         /// The character token on disk (written at PLAY so Reconnect keeps
         /// working); -token overrides (the rigs use it). Phase 16: never
@@ -103,6 +120,7 @@ namespace SpaceAdventure.Game
         /// <summary>`[identity] session` / `email` / `token`; a missing file or key is "".</summary>
         private static string Identity(string key)
         {
+            if (localIdentity != null) return localIdentity.GetValueOrDefault(key,"");
             var cf = new ConfigFile();
             cf.Load(ConfigPath); // a missing file is an empty config
             return (string)cf.GetValue("identity", key, "");
@@ -110,6 +128,7 @@ namespace SpaceAdventure.Game
 
         private static void SaveIdentity(string key, string value)
         {
+            if (localIdentity != null) { localIdentity[key] = value; return; }
             var cf = new ConfigFile();
             cf.Load(ConfigPath);
             cf.SetValue("identity", key, value);
@@ -119,6 +138,11 @@ namespace SpaceAdventure.Game
         /// <summary>Signed out (session, email and token) or the session died (session and token).</summary>
         private static void ClearIdentity(params string[] keys)
         {
+            if (localIdentity != null)
+            {
+                foreach (string key in keys) localIdentity.Remove(key);
+                return;
+            }
             var cf = new ConfigFile();
             if (cf.Load(ConfigPath) != Error.Ok) return;
             foreach (string key in keys)
@@ -219,6 +243,8 @@ namespace SpaceAdventure.Game
         private double _channelStart = -1, _channelEnd = -1;
         private string _channelLabel = "";
         private EquipmentLocker _locker;
+        private LootView _lootView;
+        private bool CounterOpen => _interact.ShopOpen || _benchView.Open || _lootView.Open;
         private BackpackView _bagsView;
         private CharacterView _sheetView;
         private Icons _icons;
@@ -234,7 +260,7 @@ namespace SpaceAdventure.Game
         private MapView _map;
         private readonly List<(string, int, int, bool, bool, string)> _framesScratch = new List<(string, int, int, bool, bool, string)>();
 
-        private bool ModalOpen => _locker != null ||
+        private bool ModalOpen => _locker != null || _lootView?.Open == true ||
             (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
             (_sheetView?.Open ?? false) ||
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
@@ -885,6 +911,7 @@ namespace SpaceAdventure.Game
                 return;
             }
 
+            BeginLocalIdentity();
             // A player's run comes from the launcher (GDD "Launcher") with the
             // session already in sa.cfg, and opens on the character select.
             // No session: nothing to select with, so back to the launcher
@@ -978,6 +1005,7 @@ namespace SpaceAdventure.Game
             _icons = new Icons(_assets.Root);
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
             _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b));
+            _lootView = new LootView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _chestView = new ChestView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _deliverView = new DeliverView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _hotbar = new Hotbar();
@@ -991,6 +1019,12 @@ namespace SpaceAdventure.Game
             _promptView = new PromptView(_ui.Root);
             _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
             _journalView.Carried = _character.Count;
+            _journalView.PinName = () => _map.Pin?.Name;
+            _journalView.TogglePin = name =>
+            {
+                foreach (var stop in HavenStops())
+                    if (stop.Name == name) { _map.TogglePin(stop); break; }
+            };
             _journalView.OnHaven = () => _character.Defs?.Planet?.Id == "haven";
             _journalView.HuntAction = () => Haven.PestAction(_character, !Flag("-uiNoMarkers"));
             _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
@@ -1000,6 +1034,9 @@ namespace SpaceAdventure.Game
             Phase31Init(); // Boot.Phase31.cs: the downed screen, security tag, plates, the cone's downed prompt
             Phase33Init(); // Boot.Phase33.cs: the machine panel, the recipe tree
             Phase32Init(); // Boot.Phase32.cs: the gunsmith, fitted attachments on every gun
+            // Input tests change and reload preferences. Keep the player profile untouched.
+            if (Rigged && (Flag("-uiMenuCheck") || Arg("-uiRebind") != null))
+                Settings.ConfigPath = $"user://menu-test-{Guid.NewGuid():N}.cfg";
             _settings = new Settings();
             _settings.Load();
             // Keep the same menus available above either world viewport.
@@ -1009,6 +1046,7 @@ namespace SpaceAdventure.Game
             _settingsView = new SettingsView(menus, _settings, ApplySettings);
             Binds.Load();
             _controlsView = new ControlsView(menus);
+            _settingsView.Back = _controlsView.Back = ToggleGameMenu;
             _gameMenu = new GameMenuView(menus, () => GetTree().Quit(0), () => _settingsView.Show(true), LeaveToSelect, CanLeaveToSelect, () => _controlsView.Show(true));
             // The rig fixes its own window (--resolution, headless shots), so
             // the saved display mode is for a player's session only.
@@ -1070,7 +1108,7 @@ namespace SpaceAdventure.Game
         {
             if (_controlsView?.Listening != null && e is InputEventKey k && k.Pressed && !k.Echo)
             {
-                _controlsView.Capture(k.PhysicalKeycode);
+                _controlsView.Capture(k.PhysicalKeycode == Key.None ? k.Keycode : k.PhysicalKeycode);
                 GetViewport().SetInputAsHandled();
             }
             else if (privateStation != null && !privateStation.Descending &&
@@ -1177,6 +1215,7 @@ namespace SpaceAdventure.Game
                 if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
                 else ToggleGameMenu();
             }
+            _input.Muted |= _gameMenu.Open || _settingsView.Open || _controlsView.Open;
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
             // R reloads when a gun is worn; the server would refuse otherwise,
@@ -1206,7 +1245,6 @@ namespace SpaceAdventure.Game
             foreach (Key k in Hotbar.Keys)
                 if (_input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
             if (_input.Pressed(Binds.Of("bags"))) ToggleLocker(false);
-            if (_input.Pressed(Binds.Of("sheet"))) ToggleLocker(true);
             if (_input.Pressed(Binds.Of("journal")))
             {
                 if (_journalView.Open) _journalView.Show(false);
@@ -1285,8 +1323,13 @@ namespace SpaceAdventure.Game
             else if (Clock.Now > _noticeUntil) _interact.Notice = "";
             // After the clear above, or the hint is wiped the frame it is set.
             if (_seat != 0 && Clock.Now > _noticeUntil) _interact.Notice = SeatHint();
-            if (_locker?.Chest != null && !_chestView.Open || _locker?.Sell != null && !_interact.ShopOpen) CloseLocker();
-            if (li.InteractPressed && _locker == null && !_map.Open && !(_bagsView.Open || _sheetView.Open)) OnInteract();
+            if (_lootView.Open && !_lootView.Waiting && OutOfCounterRange(_lootView.Target, 1.65f)) _lootView.Show(false);
+            if ((_locker?.Chest != null && !_chestView.Open) || (_locker?.Paired == true && !CounterOpen)) CloseLocker();
+            if (li.InteractPressed && !_map.Open && !(_bagsView.Open || _sheetView.Open))
+            {
+                if (CounterOpen) CloseAllPanels();
+                else if (_locker == null) OnInteract();
+            }
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
             SeatPressFrame(li.InteractHeld || _rigHoldF);
 
@@ -1401,7 +1444,8 @@ namespace SpaceAdventure.Game
             switch (_interact.TargetType)
             {
                 case EntityType.Loot:
-                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.Loot, $"{{\"target\":{_interact.Target}}}"));
+                    _lootView.Inspect(_interact.Target, _views.TryGet(_interact.Target, out var loot) && loot.CorpseSource != 0);
+                    if (_locker == null) ToggleLocker(false);
                     break;
                 case EntityType.Node:
                     // Phase 12: the channel is the server's; the reply's
@@ -2062,7 +2106,7 @@ namespace SpaceAdventure.Game
                         if (_journalView.Open) _journalView.Rebuild();
                     }
                     if (r.Opcode == Op.Skills && r.Ok) _skills.OnSheet(r.Body);
-                    if (r.Opcode is Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
+                    if (r.Opcode is Op.ShopBuy or Op.ShopBuyback or Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
                         _locker?.Refresh();
                     if (_skillsView.Open) _skillsView.Rebuild();
                     if (_shopView.Open) _shopView.Rebuild();
@@ -2181,8 +2225,11 @@ namespace SpaceAdventure.Game
                 case "skills": ToggleSkills(); break;
                 case "debug": _hud.DebugOpen = true; break;
                 case "menu": _gameMenu.Show(true); break;
-                case "bench": _benchView.Bench = 0; _benchView.Station = "bench"; _benchView.Show(true); break;
-                case "forge": _benchView.Bench = 0; _benchView.Station = "forge"; _benchView.Show(true); break;
+                case "bench": case "forge":
+                    _benchView.Bench = 0; _benchView.Station = name; _benchView.Show(true);
+                    if (_locker == null) ToggleLocker(false);
+                    break;
+
                 case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
                 case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
                 case "settings": _settingsView.Show(true); break;
@@ -2227,54 +2274,48 @@ namespace SpaceAdventure.Game
             else _hudView.SetChannel(-1f, "");
 
             var me = Viewer;
-            var markers = new List<(string, double)>();
-            foreach (var v in _views.All)
-            {
-                if (v.Root == null || !v.Root.Visible || (_seat != 0 && v.Id == _seatVehicle) || _owned.Mine(v.Id)) continue;
-                string name = v.Type switch
-                {
-                    EntityType.Npc when v.Label == "npc.mira" => "SHOP",
-                    EntityType.Npc when v.Label == "npc.quartermaster" => _character.Defs.Planet?.Id == "haven" ? "VEX" : "SHOP",
-                    EntityType.Npc when v.Label == "npc.warlord" => "WARLORD",
-                    EntityType.Vehicle => "ROVER",
-                    EntityType.Ship => "SHIP",
-                    // Playtest 2026-12-20: a dropped bag had no pointer back to it.
-                    EntityType.Structure when v.Def == "bag.body" => v.Label == _views.LabelOf(_net.EntityId) ? "YOUR BAG" : "BAG",
-                    _ => null,
-                };
-                if (name == null) continue;
-                if (name == "YOUR BAG") name = BagMarker(Frame.ToGodot(me.Pos), Frame.Site(v.Root)); // live distance back to it
-                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.Where(v.Root.GlobalPosition))));
-            }
-
-            foreach (var (name, at) in OwnMarkers(Frame.ToGodot(me.Pos)))
-                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(at))));
-
-            // POI markers, gated by mast visibility (C68): a site joins the
-            // compass when its mast tip would clear the horizon —
-            // visible ≈ 22.6 + √(300·h) m for eye height 1.7 on r=150
-            // (GDD "Silhouette and the 23 m horizon"); 12.6 m masts → 84 m.
-            const float mastDiscovery = 84f;
+            var markers = new List<(string, double)>(1);
             Vector3 myPos = Frame.ToGodot(me.Pos);
-            foreach (var (pos, scrap) in _structures.Masts)
-            {
-                float surface = pos.AngleTo(myPos) * (float)_terrain.Datum;
-                if (surface > mastDiscovery) continue;
-                string poi = PoiName(pos, scrap);
-                // Inside the port the overhead beacon flips sides as we cross
-                // the arch. Keep local services visible instead.
-                if (poi == "Haven Port" && surface < 24) continue;
-                markers.Add((poi.ToUpperInvariant(), Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
-            }
-            // Phase 13: scanner pings for scan_show seconds.
-            _scanPings.RemoveAll(p => Clock.Now > p.until);
-            foreach (var (name, pos, _) in _scanPings)
-                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
+            // A chosen destination takes precedence. Local services and landmarks stay on the map.
             if (_here?.Space != true && _map.Pin is { } pin && _character.Defs?.Planet?.Id == "haven")
             {
                 float distance = pin.Distance(myPos,(float)_character.Defs.Planet.Radius);
                 if (distance > 2)
-                    markers.Add(($"PIN  {pin.Name.ToUpperInvariant()}  {distance:0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(pin.Pos))));
+                    markers.Add(($"{pin.Name}   {distance:0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(pin.Pos))));
+            }
+            _scanPings.RemoveAll(p => Clock.Now > p.until);
+            if (markers.Count == 0 && _scanPings.Count > 0)
+            {
+                var ping = _scanPings[0];
+                foreach (var p in _scanPings)
+                    if (myPos.DistanceSquaredTo(p.pos) < myPos.DistanceSquaredTo(ping.pos)) ping = p;
+                markers.Add(($"{ping.name}   {myPos.DistanceTo(ping.pos):0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(ping.pos))));
+            }
+            if (markers.Count == 0)
+            {
+                string owner = _views.LabelOf(_net.EntityId);
+                EntityView bag = null;
+                foreach (var v in _views.All)
+                {
+                    if (v.Type != EntityType.Structure || v.Def != "bag.body" || v.Label != owner ||
+                        string.IsNullOrEmpty(owner) || v.Root == null || !v.Root.Visible) continue;
+                    if (bag == null || myPos.DistanceSquaredTo(v.Root.GlobalPosition) < myPos.DistanceSquaredTo(bag.Root.GlobalPosition)) bag = v;
+                }
+                if (bag != null)
+                    markers.Add((BagMarker(myPos, Frame.Site(bag.Root)), Bearing.To(me.Pos, me.Facing, Frame.Where(bag.Root.GlobalPosition))));
+            }
+            // Keep the compass to one target. All owned vehicles remain on the map.
+            if (markers.Count == 0 && !Flag("-uiNoMarkers"))
+            {
+                double closest = double.PositiveInfinity;
+                foreach (var (name, at) in OwnMarkers(myPos))
+                {
+                    double distance = MetresTo(myPos, at);
+                    if (distance >= closest) continue;
+                    closest = distance;
+                    markers.Clear();
+                    markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(at))));
+                }
             }
             if (Flag("-uiNoMarkers")) markers.Clear();
             if (_logHavenWalk) LogHavenWalk();
@@ -2282,7 +2323,11 @@ namespace SpaceAdventure.Game
 
             // The shop view mirrors Interaction's state: stock arriving opens
             // it, CloseShop (or a despawned NPC) closes it.
-            if (_interact.ShopOpen && !_shopView.Open) _shopView.Show(true);
+            if (_interact.ShopOpen && !_shopView.Open)
+            {
+                _shopView.Show(true);
+                if (_locker == null) ToggleLocker(false);
+            }
             if (!_interact.ShopOpen && _shopView.Open) _shopView.Show(false);
 
             // The world prompt (E · talk) belongs to the world: with a panel
@@ -2352,7 +2397,7 @@ namespace SpaceAdventure.Game
             _hudView.SetDebug(_hud.DebugText(_net, _predictor, _character));
             _hudView.UpdateHealthBars(_camera, _views, !_map.Open);
             bool hunting = _character.Defs?.Planet?.Id == "haven" && !ModalOpen && !_selfDowned && !_hud.Dead
-                && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active && !Flag("-uiNoMarkers");
+                && _missionLog.Tracked == "mission.cull.wild" && !Flag("-uiNoMarkers");
             bool services = _character.Defs?.Planet?.Id == "haven" && _here?.Space != true &&
                 !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
             _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services, _interact.Target);
@@ -2651,7 +2696,7 @@ namespace SpaceAdventure.Game
         /// <summary>Window mode, canvas scale, volumes and look speed from the settings.</summary>
         private void ApplySettings()
         {
-            _settings.Apply(GetTree().Root);
+            if (!Rigged) _settings.Apply(GetTree().Root);
             _settings.ApplyVolume();
             _fps.Sensitivity = FpsController.BaseSensitivity * _settings.MouseSensitivity;
             if (privateStation != null) privateStation.MouseSensitivity = _settings.MouseSensitivity;
@@ -2721,20 +2766,24 @@ namespace SpaceAdventure.Game
 
         private void OnLootResult(CmdResult result)
         {
-            _noticeUntil = Clock.Now + 2.5;
-            if (!result.Ok)
+            string message = "";
+            if (result.Ok)
             {
-                _interact.Notice = Reason(result.Body);
-                return;
+                _character.OnWallet(result.Body);
+                var data = Newtonsoft.Json.Linq.JObject.Parse(result.Body);
+                var items = new List<string>();
+                if (data["items"] is Newtonsoft.Json.Linq.JObject receipt)
+                    foreach (var entry in receipt.Properties())
+                        items.Add($"{entry.Value} × {_character.Defs.ItemName(entry.Name)}");
+                message = string.Join("   •   ", items);
             }
-            _character.OnWallet(result.Body);
-            var loot = Newtonsoft.Json.Linq.JObject.Parse(result.Body);
-            var items = new List<string>();
-            if (loot["items"] is Newtonsoft.Json.Linq.JObject receipt)
-                foreach (var entry in receipt.Properties())
-                    items.Add($"{entry.Value} × {_character.Defs.ItemName(entry.Name)}");
-            _interact.Notice = items.Count > 0 ? string.Join("   •   ", items) : $"Collected {loot["collected"]}";
-            if ((bool?)loot["remaining"] == true) _interact.Notice += "   •   Make room for remaining loot";
+            else message = Reason(result.Body);
+            _lootView.Receive(result,message);
+            if (message.Length > 0)
+            {
+                _interact.Notice = message;
+                _noticeUntil = Clock.Now + 2.5;
+            }
         }
 
         /// <summary>Phase 12: the gather reply — a duration starts the bar, a refusal explains itself.</summary>
@@ -2965,6 +3014,7 @@ namespace SpaceAdventure.Game
             _benchView.Station = station;
             _benchView.Status = "";
             _benchView.Show(true);
+            if (_locker == null) ToggleLocker(false);
             _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
             _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}"));
         }
@@ -3169,7 +3219,7 @@ namespace SpaceAdventure.Game
                 return;
             }
             _locker = new EquipmentLocker(_ui.Root,_character,_icons,_assets) {
-                Hotbar = _hotbarView,
+                Hotbar = _hotbarView, Paired = CounterOpen, Loot = _lootView.Open ? _lootView : null,
                 PilotName = () => CharacterView.SheetName(_views.LabelOf(_net.EntityId),_character.Name),
                 Chest = _chestView.Open ? _chestView : null,
                 Close = CloseLocker,
@@ -3192,7 +3242,7 @@ namespace SpaceAdventure.Game
                 Craft = () => {
                     _locker.ShowSection("Craft by hand", body => {
                         if (_character.Defs?.Planet?.Id == "haven" && HavenWorkshopHint(false) is { Length: > 0 } hint)
-                            body.AddChild(Styles.Display_(hint, 14, Styles.Amber));
+                            body.AddChild(FrontierHud.Line(hint, 17, true));
                         _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
                     });
                     _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
@@ -3204,14 +3254,20 @@ namespace SpaceAdventure.Game
 
         private void ToggleGameMenu()
         {
-            if (ModalOpen || _map.Open) CloseAllPanels();
+            if (_settingsView.Open || _controlsView.Open)
+            {
+                _settingsView.Show(false);
+                _controlsView.Show(false);
+                _gameMenu.Show(true);
+            }
+            else if (ModalOpen || _map.Open) CloseAllPanels();
             else _gameMenu.Show(true);
         }
 
         private void CloseAllPanels()
         {
             CloseLocker();
-            foreach (ModalView m in new ModalView[] { _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView })
+            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView })
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
             Phase32Close();
@@ -3509,12 +3565,12 @@ namespace SpaceAdventure.Game
             Check("craft: level met and inputs held is live", ok1.Ok && ok1.Reason == "");
             Check("craft: counts are have/need for qty 1", ok1.Inputs.Count == 2 && ok1.Inputs[0].Have == 5 && ok1.Inputs[0].Want == 2 && ok1.Inputs[1].Have == 1 && ok1.Inputs[1].Want == 1);
             var ok2 = UI.CraftRules.Check(plate, 2, Held, _ => 3, Name);
-            Check("craft: qty 2 needs 4 ingots, 2 parts — parts short greys MISSING MATERIALS",
-                !ok2.Ok && ok2.Reason == "MISSING MATERIALS" && ok2.Inputs[0].Want == 4 && ok2.Inputs[1].Want == 2 && ok2.Inputs[1].Short && !ok2.Inputs[0].Short);
+            Check("craft: qty 2 needs 4 ingots, 2 parts — parts short marks missing materials",
+                !ok2.Ok && ok2.MissingMaterials && ok2.Reason == "MISSING MATERIALS" && ok2.Inputs[0].Want == 4 && ok2.Inputs[1].Want == 2 && ok2.Inputs[1].Short && !ok2.Inputs[0].Short);
             Check("craft: the input line reads have/need", UI.CraftRules.InputLine(null, ok2) == "5/4 mat.ingot.iron  ·  1/2 mat.parts");
             var hand = UI.CraftRules.Check(recipes[0], 1, Held, _ => 1, Name);
-            Check("craft: scrap 2 of 3 greys the hand row", !hand.Ok && hand.Reason == "MISSING MATERIALS" && hand.Inputs[0].Have == 2 && hand.Inputs[0].Want == 3);
-            Check("craft: the level outranks the inputs", UI.CraftRules.Check(plate, 9, Held, _ => 1, Name).Reason == "NEEDS SMITHING 3");
+            Check("craft: scrap 2 of 3 flags the hand row red", !hand.Ok && hand.MissingMaterials && hand.Reason == "MISSING MATERIALS" && hand.Inputs[0].Have == 2 && hand.Inputs[0].Want == 3);
+            Check("craft: the level outranks the inputs", UI.CraftRules.Check(plate, 9, Held, _ => 1, Name) is { Reason: "NEEDS SMITHING 3", MissingMaterials: false });
             Check("craft: an old row's skill is Engineering", UI.CraftRules.SkillOf(recipes[4]) == "engineering");
             Check("craft: the skill label", UI.CraftRules.SkillLabel(Name("smithing"), 3) == "SMITHING 3");
             Check("craft: the seconds", UI.CraftRules.Seconds(6) == "6 s" && UI.CraftRules.Seconds(1.5) == "1.5 s" && UI.CraftRules.Seconds(0) == "");
@@ -3640,8 +3696,10 @@ namespace SpaceAdventure.Game
             Binds.Set("forward", Key.Up);
             Check("binds: a free key moves, nothing else changes", Binds.Of("forward") == Key.Up && Binds.Of("back") == Key.S);
             Binds.Reset();
-            Check("binds: reset restores every default", Binds.Of("forward") == Key.W && Binds.Of("interact") == Key.F && Binds.Of("hotbar7") == Key.E
-                && Binds.Name(Key.W).Length > 0 && Binds.Table.Length == 27); // Phase 32: + gunsmith
+            Check("binds: reset restores every default", Binds.Name(Key.W).Length > 0 &&
+                System.Array.TrueForAll(Binds.Table, row => Binds.Of(row.Id) == row.Default));
+            Check("binds: B opens backpack and character without a separate sheet shortcut",
+                Binds.Of("bags") == Key.B && !System.Array.Exists(Binds.Table, row => row.Id == "sheet" || row.Default == Key.C));
         }
 
         private static void SiteChecks(Action<string, bool> Check)
@@ -4039,6 +4097,17 @@ namespace SpaceAdventure.Game
                 Check("Haven: dead targets stay unmarked", !Haven.PestTarget(blob));
                 var hunter = new Character { Defs = Defs.Parse(
                     """{"items":{"weapon.sidearm":{"slot":"primary","weapon":{"magazine":12,"ammo_item":"ammo.cell"}}}}""") };
+                var trackedJobs = new MissionLog();
+                trackedJobs.State["a"] = new MissionStateRow { active = true };
+                Check("Journal: first job tracked", trackedJobs.Tracked == "a");
+                trackedJobs.State["b"] = new MissionStateRow { active = true };
+                trackedJobs.ToggleTracking("b");
+                Check("Journal: choose a different job", trackedJobs.Tracked == "b" && trackedJobs.State["a"].active);
+                trackedJobs.ToggleTracking("b");
+                Check("Journal: clear tracker without abandoning jobs", trackedJobs.Tracked == null && trackedJobs.State["b"].active);
+                trackedJobs.ToggleTracking("a");
+                trackedJobs.State["a"].active = false;
+                Check("Journal: completed job leaves tracker", trackedJobs.Tracked == "b");
                 Check("Haven: missing gun points to backpack", Haven.PestAction(hunter).Contains("Backpack"));
                 hunter.Primary = "weapon.sidearm";
                 hunter.Equipped["melee"] = "weapon.sword";

@@ -37,6 +37,26 @@ namespace SpaceAdventure.Game
 
         /// <summary>The live priority offer, null when none/claimed away.</summary>
         public string PriorityMission;
+
+        // A pin controls navigation only. Empty means the player explicitly cleared the tracker.
+        private string tracked;
+        public string Tracked
+        {
+            get
+            {
+                if (tracked == "") return null;
+                if (tracked != null && State.TryGetValue(tracked, out var current) && current.active) return tracked;
+                foreach (var pair in State)
+                    if (pair.Value.active) return tracked = pair.Key;
+                return tracked = null;
+            }
+        }
+
+        public void ToggleTracking(string id)
+        {
+            if (State.TryGetValue(id, out var mission) && mission.active)
+                tracked = Tracked == id ? "" : id;
+        }
         public string PriorityPoi;
         public float PriorityUntil; // (float)Clock.Now when the toast stops shouting
 

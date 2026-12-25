@@ -49,7 +49,11 @@
 //   open [who]                  tap F on a chest / bag (default my nearest chest)
 //   fight <s> <who> [m]         a player's fight: aim, fire, reload, walk round cover
 //   drop <item> <qty>           Ctrl-click a bag stack out (lands 2 m ahead)
-//   loot [m]                    interact with every drop within m
+//   loot [m]                    interact and take all from every drop within m
+//   lootdrag <index>            drag a container stack into an empty backpack slot
+//   lootstack <index>           take one zero-based row from the open container
+//   lootall                     take the remaining contents
+//   track <mission>             toggle tracking for an active mission
 //   note <text>                 a log line (the storyboard caption source)
 //   quit                        end the session
 
@@ -692,6 +696,36 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: drop {a[1]} x{a[2]}: {PtState()}");
                     break;
                 }
+                case "lootdrag":
+                {
+                    int index = int.Parse(a[1]);
+                    ItemSlot from = null, to = null;
+                    foreach (var cell in AssetRegistry.Descendants<ItemSlot>(_ui.Root))
+                    {
+                        if (!cell.IsVisibleInTree()) continue;
+                        if (cell.LootSource == _lootView && !cell.Static && index-- == 0) from = cell;
+                        if (cell.LootDestination == _lootView && cell.Item == "") to = cell;
+                    }
+                    if (from == null || to == null) { GD.Print("pt: missing loot drag endpoints"); break; }
+                    var start = from.GetGlobalRect().GetCenter();
+                    var end = to.GetGlobalRect().GetCenter();
+                    void Mouse(InputEvent evt) => GetViewport().PushInput(evt,true);
+                    Mouse(new InputEventMouseMotion { Position = start, GlobalPosition = start });
+                    Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = start, GlobalPosition = start, ButtonMask = MouseButtonMask.Left });
+                    for (int i = 1; i <= 10; i++)
+                    {
+                        var pos = start.Lerp(end,i / 10f);
+                        Mouse(new InputEventMouseMotion { Position = pos, GlobalPosition = pos, Relative = (end-start)/10, ButtonMask = MouseButtonMask.Left });
+                        await Wait(.025);
+                    }
+                    Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = end, GlobalPosition = end });
+                    await Wait(.6);
+                    GD.Print($"pt: lootdrag {PtState()}");
+                    break;
+                }
+                case "lootstack": _lootView.TakeStack(int.Parse(a[1])); await Wait(.6); break;
+                case "track": _missionLog.ToggleTracking(a[1]); if (_journalView.Open) _journalView.Rebuild(); await Wait(.25); break;
+                case "lootall": _lootView.TakeAll(); await Wait(.6); break;
                 case "loot":
                 {
                     // loot [m]: every drop within m (default 40): walk to it and interact.
@@ -703,7 +737,7 @@ namespace SpaceAdventure.Game
                         if (d == null) break;
                         await ApproachTo(d.Root.GlobalPosition, 2.2f);
                         await Wait(0.6);
-                        if (_views.TryGet(d.Id, out _)) { PtFace(d); await Wait(0.3); OnInteract(); await Wait(0.8); }
+                        if (_views.TryGet(d.Id, out _)) { PtFace(d); await Wait(0.3); OnInteract(); await Wait(0.8); _lootView.TakeAll(); await Wait(.5); }
                         n++;
                     }
                     GD.Print($"pt: loot: interacted with {n} drops; {PtState()}");

@@ -48,6 +48,11 @@ func (st *LootState) Stack() store.Stack {
 	return store.Stack{Item: st.Item, Qty: st.Qty, Skin: st.Skin, Grade: st.Grade}
 }
 
+// Contents returns a stable snapshot in display order.
+func (st *LootState) Contents() []store.Stack {
+	return append([]store.Stack{st.Stack()}, st.More...)
+}
+
 // DropHoldTicks delays collection of player drops for one second.
 const DropHoldTicks = int(1 * TickHz)
 
@@ -194,6 +199,11 @@ func TryPickup(w *World, e *Ent, playerPos [3]float64,
 
 // CollectLoot runs under the world lock. Keep failed stacks available for a later interaction.
 func CollectLoot(w *World, e *Ent, playerPos [3]float64, p *store.Player, reg *defs.Registry, receipt map[string]int) int {
+	return CollectLootSlot(w, e, playerPos, p, reg, receipt, -1)
+}
+
+// CollectLootSlot takes one checked row, or every row for an explicit take-all.
+func CollectLootSlot(w *World, e *Ent, playerPos [3]float64, p *store.Player, reg *defs.Registry, receipt map[string]int, slot int) int {
 	if e == nil || p == nil || e.Kind != EntityKind(protocol.EntityTypeLoot) {
 		return 0
 	}
@@ -204,8 +214,8 @@ func CollectLoot(w *World, e *Ent, playerPos [3]float64, p *store.Player, reg *d
 	state.Claimed = true
 	var left []store.Stack
 	count := 0
-	for _, st := range append([]store.Stack{state.Stack()}, state.More...) {
-		if GrantLoot(p, st, reg) != nil {
+	for i, st := range state.Contents() {
+		if (slot >= 0 && i != slot) || GrantLoot(p, st, reg) != nil {
 			left = append(left, st)
 		} else {
 			count += st.Qty

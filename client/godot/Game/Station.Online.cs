@@ -146,7 +146,8 @@ public partial class Station
         {
             if (locker == null)
             {
-                OnlineKey(Binds.Of(step == "bench" ? "bags" : "sheet"));
+                OnlineKey(Binds.Of("bags"));
+                if (step == "range") locker?.Show(true);
                 reviewTime = 0;
             }
             else if ((reviewTime += delta) >= 1)
@@ -382,9 +383,9 @@ public partial class Station
             volumeShown = 2;
             return;
         }
-        if ((key == Binds.Of("bags") || key == Binds.Of("sheet")) && recipe != null)
+        if (key == Binds.Of("bags") && recipe != null)
         {
-            ShowWorkshop(false, key == Binds.Of("sheet"));
+            ShowWorkshop(false);
             return;
         }
         if (AtDock && !replay && starterCells > 0)

@@ -51,6 +51,12 @@ them.
   Game rigs that must go through the character select use `-uiSelectPlay`
   with a session in `sa.cfg`; every other rig (`-quitAfter`, `-uiShot`,
   `-token`) connects straight in, as before.
+  For a loopback playtest that starts in the world and supports returning to
+  character select, use `-localSession -play` with `SA_LOCAL_SESSION` (the
+  temporary account session) and `SA_LOCAL_TOKEN` (its character) in the
+  child process environment. Omit `-token`. The identity stays in memory.
+  Add `-uiPanel menu -uiLeave -uiShot <path>` to exercise the menu button
+  and capture the resulting roster.
 - `test/out/` — committed evidence (result JSONs, reports) plus regenerable
   artifacts held back by `.gitignore`.
 - The latency-injecting WS proxy used for prediction-error measurement lives in

@@ -241,17 +241,32 @@ public partial class Boot
         if (_here?.Space == true || _character.Defs?.Planet?.Id != "haven" || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
             return default;
         var mapKey = Binds.Name(Binds.Of("map"));
+        string tracked = _missionLog.Tracked;
+        if (tracked == "mission.cull.wild" && _missionLog.State.TryGetValue("mission.cull.wild", out var pest) && pest.active)
+        {
+            return HavenHuntHint(pest.count);
+        }
+        if (tracked == "mission.first_scrap" && _missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active)
+        {
+            int n = _character.Count("mat.scrap");
+            return new("First Scrap", n >= 10 ? $"[{Binds.Name(Binds.Of("interact"))}] Turn in at Vex or Oru" :
+                "Recover scrap at the Salvage Yard", "West gate • 180 CR on delivery", System.Math.Min(n, 10), 10);
+        }
+        if (tracked == "mission.scout.outpost" && _missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
+            return new("Lost Freight", "West gate, then northwest to the old scrapyard", $"[{mapKey}] Pin site");
+        if (tracked == "mission.scout.camp" && _missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
+            return new("Silent Relay", "Scout the abandoned camp northeast of port", $"[{mapKey}] Pin site");
         bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24;
         if (Viewer.Pos.Y > 0 && Viewer.Pos.X is < -20 and > -34 && System.Math.Abs(Viewer.Pos.Z)<10.5)
         {
-            string hint = HavenWorkshopHint(true);
+            string hint = _missionLog.State.TryGetValue("mission.first_scrap", out var scrap) && scrap.active ? "" : HavenWorkshopHint(true);
             return new("Salvage Yard", hint.Length > 0 ? hint : "Recover red-striped engines", $"{_character.Count("mat.scrap")} scrap in bag");
         }
         if (_map.Pin is { } pin && !Flag("-uiNoMarkers"))
         {
             float metres = pin.Distance(Frame.ToGodot(Viewer.Pos), (float)_character.Defs.Planet.Radius);
             if (pin.Name == "Eastern herd" && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active)
-                return HavenHuntHint(hunt.count);
+                return default;
             if (metres < 3 || (metres < 15 && pin.Name is "Old scrapyard" or "Abandoned camp"))
                 return new(pin.Name, pin.Activity, $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Canopy Assembly")
@@ -267,20 +282,6 @@ public partial class Boot
             if (pin.Name is "Old scrapyard" or "Abandoned camp")
                 return new(pin.Name, "Look for the tower, wrecks and mineral deposits", $"[{mapKey}] Manage pin");
         }
-        if (_missionLog.State.TryGetValue("mission.cull.wild", out var pest) && pest.active)
-        {
-            return HavenHuntHint(pest.count);
-        }
-        if (_missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active)
-        {
-            int n = _character.Count("mat.scrap");
-            return new("First Scrap", n >= 10 ? $"[{Binds.Name(Binds.Of("interact"))}] Turn in at Vex or Oru" :
-                "Recover scrap at the Salvage Yard", "West gate • 180 CR on delivery", System.Math.Min(n, 10), 10);
-        }
-        if (_missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
-            return new("Lost Freight", "West gate, then northwest to the old scrapyard", $"[{mapKey}] Pin site");
-        if (_missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
-            return new("Silent Relay", "Scout the abandoned camp northeast of port", $"[{mapKey}] Pin site");
         return default;
     }
 }

@@ -9,7 +9,7 @@ namespace SpaceAdventure.Game.UI
 {
     public sealed class Settings
     {
-        private const string ConfigPath = "user://sa.cfg";
+        internal static string ConfigPath { get; set; } = "user://sa.cfg";
 
         /// <summary>0 windowed, 1 windowed fullscreen (borderless), 2 exclusive fullscreen.</summary>
         public int DisplayMode = 1;
@@ -19,7 +19,7 @@ namespace SpaceAdventure.Game.UI
         /// <summary>The volume sliders, 0-1: everything, then each bus under it (Sfx.BuildBuses).</summary>
         public float Master = 1f, Effects = 1f, Ambience = 1f, Interface = 1f;
 
-        public static readonly string[] ModeNames = { "WINDOWED", "WINDOWED FULLSCREEN", "FULLSCREEN" };
+        public static readonly string[] ModeNames = { "Windowed", "Borderless fullscreen", "Exclusive fullscreen" };
 
         public void Load()
         {
@@ -75,13 +75,13 @@ namespace SpaceAdventure.Game.UI
     }
 
     /// <summary>The Esc menu's SETTINGS page.</summary>
-    public sealed class SettingsView : ModalView
+    public sealed class SettingsView : MenuPage
     {
         private readonly Settings _settings;
         private readonly Action _apply;
 
         public SettingsView(Control root, Settings settings, Action apply)
-            : base(root, "Settings", 420, 0.22f)
+            : base(root, "Settings", 946, "G A M E    /    OPTIONS")
         {
             _settings = settings;
             _apply = apply;
@@ -89,44 +89,81 @@ namespace SpaceAdventure.Game.UI
 
         protected override void Fill(VBoxContainer body)
         {
-            Line(body, "display", Styles.Dust, 12);
-            var modes = Styles.Row(6);
-            for (int i = 0; i < Settings.ModeNames.Length; i++)
+            var cards = Styles.Row(14);
+            body.AddChild(cards);
+            var display = Section(cards,"Display");
+            var audio = Section(cards,"Audio");
+            var modes = Settings.ModeNames;
+            for (int i = 0; i < modes.Length; i++)
             {
                 int mode = i;
-                modes.AddChild(Styles.Button(Settings.ModeNames[i], _settings.DisplayMode == i, () => { _settings.DisplayMode = mode; Changed(); }));
+                var button = FrontierPanel.Button(modes[i], _settings.DisplayMode == i, () =>
+                {
+                    _settings.DisplayMode = mode;
+                    Changed();
+                });
+                button.CustomMinimumSize = new(0,44);
+                display.AddChild(button);
             }
-            body.AddChild(modes);
-            body.AddChild(Styles.Gap(8));
-
-            Slider(body, "ui scale", _settings.UiScale, 0.75f, 1.5f, 0.05f, v => _settings.UiScale = v, v => $"{v * 100:0}%");
-            Slider(body, "mouse sensitivity", _settings.MouseSensitivity, 0.25f, 3f, 0.05f, v => _settings.MouseSensitivity = v, v => $"{v:0.00}×");
-
-            body.AddChild(Styles.Gap(8));
-            Line(body, "sound", Styles.Dust, 12);
             string Percent(float v) => $"{v * 100:0}%";
-            Slider(body, "volume", _settings.Master, 0f, 1f, 0.05f, v => _settings.Master = v, Percent);
-            Slider(body, "effects", _settings.Effects, 0f, 1f, 0.05f, v => _settings.Effects = v, Percent);
-            Slider(body, "ambience", _settings.Ambience, 0f, 1f, 0.05f, v => _settings.Ambience = v, Percent);
-            Slider(body, "interface", _settings.Interface, 0f, 1f, 0.05f, v => _settings.Interface = v, Percent);
+            display.AddChild(Styles.Gap(6));
+            Slider(display,"Interface scale",_settings.UiScale,.75f,1.5f,v => _settings.UiScale = v,Percent);
+            display.AddChild(Styles.Gap(6));
+            display.AddChild(FrontierPanel.Heading("Mouse"));
+            Slider(display,"Look sensitivity",_settings.MouseSensitivity,.25f,3f,v => _settings.MouseSensitivity = v,v => $"{v:0.00}×");
 
-            body.AddChild(Styles.Gap(6));
-            Line(body, "laid out for 1920×1080; the window scales it  ·  Esc returns", Styles.Dust, 11);
+            Slider(audio,"Master volume",_settings.Master,0,1,v => _settings.Master = v,Percent);
+            audio.AddChild(Styles.Gap(10));
+            audio.AddChild(FrontierPanel.Heading("Channels"));
+            Slider(audio,"Sound effects",_settings.Effects,0,1,v => _settings.Effects = v,Percent);
+            Slider(audio,"Ambience",_settings.Ambience,0,1,v => _settings.Ambience = v,Percent);
+            Slider(audio,"Interface sounds",_settings.Interface,0,1,v => _settings.Interface = v,Percent);
+            body.AddChild(Styles.Gap(4));
+            body.AddChild(FrontierPanel.Label("Changes apply immediately and save automatically.",16,Styles.Dust));
         }
 
-        private void Slider(VBoxContainer body, string name, float value, float min, float max, float step, Action<float> set, Func<float, string> show)
+        private void Slider(VBoxContainer body, string name, float value, float min, float max, Action<float> set, Func<float,string> show)
         {
-            var row = Styles.Row(8);
-            row.AddChild(Styles.Grow(Styles.Display_(name, 12, Styles.Dust)));
-            var val = Styles.Display_(show(value), 12, Styles.Amber);
-            val.CustomMinimumSize = new Vector2(56, 0);
-            val.HorizontalAlignment = HorizontalAlignment.Right;
-            var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = value, CustomMinimumSize = new Vector2(200, 20) };
-            slider.ValueChanged += v => { set((float)v); val.Text = show((float)v); _apply(); };
-            slider.DragEnded += _ => _settings.Save();
-            row.AddChild(slider);
+            var row = Styles.Row(10);
+            row.AddChild(Styles.Grow(FrontierPanel.Label(name,18,Styles.Cream)));
+            var val = FrontierPanel.Label(show(value),18,new Color(FrontierPanel.Cyan));
             row.AddChild(val);
             body.AddChild(row);
+            var slider = new HSlider { MinValue = min, MaxValue = max, Step = .05, Value = value,
+                CustomMinimumSize = new(0,30), Scrollable = false };
+            StyleBoxFlat Rail(string color)
+            {
+                var rail = FrontierPanel.Surface(color,color,0);
+                rail.ContentMarginTop = rail.ContentMarginBottom = 4;
+                return rail;
+            }
+            slider.AddThemeStyleboxOverride("slider", Rail("304e61"));
+            slider.AddThemeStyleboxOverride("grabber_area", Rail(FrontierPanel.Cyan));
+            slider.AddThemeStyleboxOverride("grabber_area_highlight", Rail(FrontierPanel.Gold));
+            slider.ValueChanged += v =>
+            {
+                set((float)v);
+                val.Text = show((float)v);
+                dirty = true;
+                _apply();
+            };
+            slider.DragEnded += _ => SaveChanges();
+            slider.FocusExited += SaveChanges;
+            body.AddChild(slider);
+        }
+
+        private bool dirty;
+        private void SaveChanges()
+        {
+            if (!dirty) return;
+            _settings.Save();
+            dirty = false;
+        }
+
+        public override void Show(bool on)
+        {
+            if (!on) SaveChanges();
+            base.Show(on);
         }
 
         private void Changed() { _settings.Save(); _apply(); Rebuild(); }

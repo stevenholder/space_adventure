@@ -68,6 +68,7 @@ namespace SpaceAdventure.Game
         internal string ChosenBody => _atlas.ChosenBody;
         internal void PressBody(string id) => _atlas.PressBody(id);
         internal void ResetGuide() { _atlas.Reset(); Close(); }
+        internal void TogglePin(HavenStop stop) => _atlas.TogglePin(stop);
         internal void PressStop(string name) => _atlas.SelectStop(name);
         internal void Garage(List<(string name, string where)> ours) => _atlas.Garage = ours;
         internal void Guide(IEnumerable<HavenStop> stops, Vector3 player, float radius, List<PlaceDef> system)
