@@ -278,15 +278,18 @@ const posAgo = (id, ms) => { const h = hist.get(id), t = Date.now() - ms; let be
 // across the straight line, and nobody pushes a parked vehicle away.
 await walkTo(scale(norm([0, R, 62]), dist(me(), [0, 0, 0])), 3, 600)
 // The walk: bearing to the herd centre, sprinting; on a wedge (< 1 m in 3 s)
-// swing the bearing +/-35 degrees for 3 s and try again.
+// swing the bearing +/-35 degrees for 3 s and try again. First past pad 01 of the
+// port: the straight way leads up the ramp of the shuttle that stands there.
+let past = scale(norm([30, 1499, 40]), R)
 const centre = scale(norm(proof.origin_dir), R)
 const walkT0 = Date.now(), walkLog = []
 let lastProgressAt = Date.now(), lastProgressPos = [...me()], detour = 0, detourUntil = 0, wedges = 0
 while (Date.now() - walkT0 < 90000) {
   const nb = nearestBlob()
   if (nb && nb[1] <= 15) break
+  if (past && surf(norm(me()), norm(past)) < 2) past = null
   const up = myUp()
-  let dir = tangent(sub(nb ? ents.get(nb[0]).pos : centre, me()), up)
+  let dir = tangent(sub(past ?? (nb ? ents.get(nb[0]).pos : centre), me()), up)
   if (Date.now() < detourUntil) dir = norm(rotAbout(dir, up, detour))
   ws.send(input(0, 1, dir, 0x0001, seq++)); await sleep(50)
   if (Date.now() - lastProgressAt > 3000) {
