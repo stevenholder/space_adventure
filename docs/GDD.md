@@ -2393,7 +2393,7 @@ World stations stay as the free starter set; a placed one works the same.
 - **Persistence.** Table `structure` (id, owner token, item, pos,
   facing, placed_ms; a chest's stacks as JSON) loaded at boot, written
   on place, pick-up and every chest change. A deleted character's
-  structures go with it.
+  structures go with it; those on another host of a mesh within seconds.
 - **Chest.** 20 stacks. `0x0018` `chest_put` / `0x0019` `chest_take`
   `{"structure", "item", "qty"}`, result = both inventories; the owner
   and their **party** may open it (`not_yours`); the chest panel is the

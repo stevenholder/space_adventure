@@ -250,6 +250,15 @@ func (s *Store) Notes(ctx context.Context, characterID string) ([]string, error)
 
 // Characters returns which of these public ids are characters.
 func (s *Store) Characters(ctx context.Context, ids []string) (map[string]bool, error) {
+	return s.players(ctx, "character_id", ids)
+}
+
+// Tokens returns which of these tokens are characters'.
+func (s *Store) Tokens(ctx context.Context, tokens []string) (map[string]bool, error) {
+	return s.players(ctx, "token", tokens)
+}
+
+func (s *Store) players(ctx context.Context, column string, ids []string) (map[string]bool, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -257,7 +266,7 @@ func (s *Store) Characters(ctx context.Context, ids []string) (map[string]bool, 
 	for i, id := range ids {
 		args[i], marks[i] = id, fmt.Sprintf("$%d", i+1)
 	}
-	found, err := s.texts(ctx, `SELECT character_id FROM player WHERE character_id IN (`+strings.Join(marks, ", ")+`)`, args...)
+	found, err := s.texts(ctx, `SELECT `+column+` FROM player WHERE `+column+` IN (`+strings.Join(marks, ", ")+`)`, args...)
 	out := map[string]bool{}
 	for _, id := range found {
 		out[id] = true
