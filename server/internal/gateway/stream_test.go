@@ -82,3 +82,23 @@ func TestQuitReachesTheHost(t *testing.T) {
 		}
 	}
 }
+
+// A player who sends without end is let go, also one who has no host yet.
+func TestFrameBudget(t *testing.T) {
+	player, game := socket(t)
+	p := &stream{client: player, cancel: func() {}}
+	done := make(chan struct{})
+	go func() { p.fromClient(); close(done) }()
+	go func() {
+		for frame := protocol.EncodeInput(protocol.Input{}); game.WriteMessage(websocket.BinaryMessage, frame) == nil; {
+		}
+	}()
+	select {
+	case <-done:
+		if p.why() != "refused" {
+			t.Errorf("ended with %q", p.why())
+		}
+	case <-time.After(3 * time.Second):
+		t.Error("still open")
+	}
+}

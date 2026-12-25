@@ -287,7 +287,7 @@ func (r *trainingRoom) handle(c *client, payload []byte, now time.Time) bool {
 	if len(payload) > 512 || json.Unmarshal(payload, &q) != nil {
 		return false
 	}
-	if !c.rate.allow(now) {
+	if !c.rate.Allow(now) {
 		return true
 	}
 	reg := c.srv.reg

@@ -17,7 +17,6 @@ package server
 import (
 	"encoding/json"
 	"slices"
-	"time"
 
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
@@ -45,9 +44,6 @@ func (s *Server) partyCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	}
 	refuse := func(reason string) protocol.CmdResult {
 		return reply(protocol.StatusRefused, encodeJSON(map[string]string{"reason": reason}))
-	}
-	if !c.rate.allow(time.Now()) {
-		return reply(protocol.StatusRateLimited, nil)
 	}
 
 	if s.mesh != nil && req.Opcode != protocol.OpPartyInvite {

@@ -22,6 +22,7 @@ import (
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/rate"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 )
@@ -45,33 +46,7 @@ const eyeHeightMeters = terrain.EyeHeightMeters
 // interactCosMin is cos(interact_cone), interact_cone = 20 deg half-angle.
 var interactCosMin = math.Cos(20.0 * math.Pi / 180)
 
-// cmdRate is a token bucket refilled from wall-clock time (not a list of
-// timestamps), one per connection. Not safe for concurrent use: cmd
-// handling happens on the connection's single reader goroutine.
-type cmdRate struct {
-	tokens float64
-	last   time.Time
-	hz     float64 // refill per second
-	burst  float64 // bucket size, and the starting fill
-}
-
-func newCmdRate(now time.Time) *cmdRate {
-	return &cmdRate{tokens: cmdRateBurst, last: now, hz: cmdRateHz, burst: cmdRateBurst}
-}
-
-// allow refills for elapsed time then takes one token if available. A
-// caller that gets false must not execute the cmd.
-func (r *cmdRate) allow(now time.Time) bool {
-	if d := now.Sub(r.last); d > 0 {
-		r.tokens = math.Min(r.burst, r.tokens+d.Seconds()*r.hz)
-		r.last = now
-	}
-	if r.tokens < 1 {
-		return false
-	}
-	r.tokens--
-	return true
-}
+func newCmdRate(now time.Time) *rate.Bucket { return rate.New(cmdRateHz, cmdRateBurst, now) }
 
 // cmdWorld is the requester's server-truth state a cmd is validated
 // against: their player row, the content registry, their own eye position
@@ -238,7 +213,7 @@ func inRangeAt(w cmdWorld, target sim.Vec, height float64) bool {
 // cmd_result it produces (PROTOCOL.md). Order: rate limit first (an
 // over-budget cmd is never even parsed, let alone executed), then body
 // validity, then the opcode's own rules.
-func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
+func handleCmd(now time.Time, req protocol.Cmd, w cmdWorld) protocol.CmdResult {
 	reply := func(status uint8, data []byte) protocol.CmdResult {
 		return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: status, Data: data}
 	}
@@ -255,9 +230,6 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		return refuse("refused")
 	}
 
-	if !rate.allow(now) {
-		return reply(protocol.StatusRateLimited, nil)
-	}
 	if len(req.Data) > protocol.MaxCmdBody || !utf8.Valid(req.Data) {
 		return reply(protocol.StatusMalformed, nil)
 	}

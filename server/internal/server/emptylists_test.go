@@ -15,7 +15,7 @@ import (
 func TestEmptyBagIsArray(t *testing.T) {
 	p := &store.Player{Credits: 5, Equipped: map[string]store.Stack{}} // Inventory nil
 	w := testWorld(p, shopNPC(), 5)
-	res := handleCmd(newCmdRate(time.Now()), time.Now(), protocol.Cmd{Seq: 1, Opcode: protocol.OpInventory, Data: []byte(`{}`)}, w)
+	res := handleCmd(time.Now(), protocol.Cmd{Seq: 1, Opcode: protocol.OpInventory, Data: []byte(`{}`)}, w)
 	if res.Status != protocol.StatusOK {
 		t.Fatalf("inventory: status %d", res.Status)
 	}

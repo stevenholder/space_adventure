@@ -56,36 +56,13 @@ func buyReq(seq uint16) protocol.Cmd {
 		Data: []byte(`{"npc":1,"item":"widget","qty":1}`)}
 }
 
-// TestHandleCmdRateLimit: bursting past 10/s, burst 20 gets StatusRateLimited
-// and the refused cmd does not execute (credits unchanged).
-func TestHandleCmdRateLimit(t *testing.T) {
-	p := &store.Player{Credits: 100000}
-	w := testWorld(p, shopNPC(), 1.0)
-	now := time.Unix(0, 0)
-	rate := newCmdRate(now)
-
-	const burst = int(cmdRateBurst)
-	var last protocol.CmdResult
-	for i := 0; i < burst+1; i++ {
-		last = handleCmd(rate, now, buyReq(uint16(i)), w)
-	}
-	if last.Status != protocol.StatusRateLimited {
-		t.Fatalf("cmd %d: status = %d, want StatusRateLimited", burst, last.Status)
-	}
-	wantCredits := int64(100000) - 100*int64(burst)
-	if p.Credits != wantCredits {
-		t.Fatalf("credits = %d, want %d (the rate-limited buy must not execute)", p.Credits, wantCredits)
-	}
-}
-
 // TestHandleCmdOutOfRange: shop_buy against an NPC beyond interact_dist is
 // refused with reason out_of_range and leaves credits untouched.
 func TestHandleCmdOutOfRange(t *testing.T) {
 	p := &store.Player{Credits: 500}
 	w := testWorld(p, shopNPC(), interactDist+0.5) // just past 3.0 m
-	rate := newCmdRate(time.Now())
 
-	res := handleCmd(rate, time.Now(), buyReq(1), w)
+	res := handleCmd(time.Now(), buyReq(1), w)
 	if res.Status != protocol.StatusRefused {
 		t.Fatalf("status = %d, want StatusRefused", res.Status)
 	}
@@ -110,10 +87,9 @@ func TestHandleCmdOutOfRange(t *testing.T) {
 func TestHandleCmdMalformed(t *testing.T) {
 	p := &store.Player{Credits: 500}
 	w := testWorld(p, shopNPC(), 1.0)
-	rate := newCmdRate(time.Now())
 
 	req := protocol.Cmd{Seq: 9, Opcode: protocol.OpShopBuy, Data: []byte(`{not json`)}
-	res := handleCmd(rate, time.Now(), req, w)
+	res := handleCmd(time.Now(), req, w)
 	if res.Status != protocol.StatusMalformed {
 		t.Fatalf("status = %d, want StatusMalformed", res.Status)
 	}
@@ -127,10 +103,9 @@ func TestHandleCmdMalformed(t *testing.T) {
 func TestHandleCmdUnknownOpcode(t *testing.T) {
 	p := &store.Player{Credits: 500}
 	w := testWorld(p, shopNPC(), 1.0)
-	rate := newCmdRate(time.Now())
 
 	req := protocol.Cmd{Seq: 3, Opcode: 0x00FF, Data: []byte(`{}`)}
-	res := handleCmd(rate, time.Now(), req, w)
+	res := handleCmd(time.Now(), req, w)
 	if res.Status != protocol.StatusUnknownOpcode {
 		t.Fatalf("status = %d, want StatusUnknownOpcode", res.Status)
 	}
@@ -141,9 +116,8 @@ func TestHandleCmdUnknownOpcode(t *testing.T) {
 func TestHandleCmdBuyOK(t *testing.T) {
 	p := &store.Player{Credits: 500}
 	w := testWorld(p, shopNPC(), 1.0)
-	rate := newCmdRate(time.Now())
 
-	res := handleCmd(rate, time.Now(), buyReq(7), w)
+	res := handleCmd(time.Now(), buyReq(7), w)
 	if res.Status != protocol.StatusOK {
 		t.Fatalf("status = %d, want StatusOK (data=%s)", res.Status, res.Data)
 	}
@@ -159,7 +133,7 @@ func TestHandleCmdBuyOK(t *testing.T) {
 
 	// A second identical buy, still within budget, debits again: proves the
 	// first result was not a fluke of double-application.
-	res2 := handleCmd(rate, time.Now(), buyReq(8), w)
+	res2 := handleCmd(time.Now(), buyReq(8), w)
 	if res2.Status != protocol.StatusOK || p.Credits != 300 {
 		t.Fatalf("second buy: status=%d credits=%d, want StatusOK/300", res2.Status, p.Credits)
 	}
@@ -187,7 +161,7 @@ func TestReloadMovesAmmoIntoTheMagazine(t *testing.T) {
 	w := cmdWorld{Player: p, Reg: reg, Ent: ent}
 
 	call := func(seq uint16) protocol.CmdResult {
-		return handleCmd(newCmdRate(time.Now()), time.Now(),
+		return handleCmd(time.Now(),
 			protocol.Cmd{Seq: seq, Opcode: protocol.OpReload, Data: []byte("{}")}, w)
 	}
 

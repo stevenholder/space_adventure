@@ -82,7 +82,7 @@ func TestUnlockGateOnPurchase(t *testing.T) {
 	w.Reg.Unlocks = []defs.UnlockRequirement{{Item: "widget", Skill: "marksmanship", Level: 5}}
 	req := protocol.Cmd{Seq: 1, Opcode: protocol.OpShopBuy, Data: []byte(`{"npc":1,"item":"widget","qty":1}`)}
 
-	res := handleCmd(newCmdRate(time.Now()), time.Now(), req, w)
+	res := handleCmd(time.Now(), req, w)
 	var body struct {
 		Reason string `json:"reason"`
 	}
@@ -96,7 +96,7 @@ func TestUnlockGateOnPurchase(t *testing.T) {
 
 	p.Skills.XP = map[string]int64{"marksmanship": skills.PointsForLevel(5)}
 	req.Seq = 2
-	if res := handleCmd(newCmdRate(time.Now()), time.Now(), req, w); res.Status != protocol.StatusOK {
+	if res := handleCmd(time.Now(), req, w); res.Status != protocol.StatusOK {
 		t.Fatalf("at level: status=%v, want ok", res.Status)
 	}
 	if p.Credits != 90 {

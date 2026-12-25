@@ -1767,6 +1767,11 @@ func (s *Server) poseOf(c *client) (pos, look sim.Vec, eye float64) {
 // writes any mutation back — the same read/mutate/write-back shape
 // identity.go's Mutate doc comment calls for.
 func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
+	// Before anything else, so that no opcode is without it. Chat has a bucket
+	// of its own (chat.go).
+	if req.Opcode != protocol.OpChat && !c.rate.Allow(time.Now()) {
+		return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRateLimited}
+	}
 	// Party ops read and write OTHER clients, which cmdWorld's one-player
 	// view cannot; they take s.mu themselves and never touch the identity.
 	if res, refused := s.draggingRefusal(c, req); refused {
@@ -1822,7 +1827,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		if req.Opcode == protocol.OpCraft {
 			beforeCraft = p.Clone()
 		}
-		result = handleCmd(c.rate, time.Now(), req, cmdWorld{
+		result = handleCmd(time.Now(), req, cmdWorld{
 			Collected: func(orders []store.BenchOrder) { collected = orders },
 			BenchBonus: func(skill string) int {
 				s.mu.Lock()

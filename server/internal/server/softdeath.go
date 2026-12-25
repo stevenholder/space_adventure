@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"math"
 	"sort"
-	"time"
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
@@ -441,9 +440,6 @@ func (s *Server) softDeathCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	}
 	refuse := func(reason string) protocol.CmdResult {
 		return reply(protocol.StatusRefused, encodeJSON(map[string]string{"reason": reason}))
-	}
-	if !c.rate.allow(time.Now()) {
-		return reply(protocol.StatusRateLimited, nil)
 	}
 	var body struct {
 		Target uint32 `json:"target"`
