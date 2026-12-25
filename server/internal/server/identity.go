@@ -10,6 +10,7 @@ package server
 import (
 	"context"
 	"log"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -197,7 +198,13 @@ func (id *identity) Snapshot() store.Player {
 func (id *identity) Mutate(fn func(p *store.Player)) {
 	id.mu.Lock()
 	defer id.mu.Unlock()
+	had := id.player.Credits
 	fn(&id.player)
+	if d := id.player.Credits - had; d > 0 {
+		credits.WithLabelValues("earned").Add(float64(d))
+	} else if d < 0 {
+		credits.WithLabelValues("spent").Add(float64(-d))
+	}
 	id.gen.Add(1) // Phase 30: the gear sweep re-weighs a changed row
 }
 
@@ -291,8 +298,11 @@ func (id *identity) Close(ctx context.Context) {
 // has not finished keeps a stuck driver from hanging the caller forever.
 func callStore[T any](parent context.Context, name string, fn func(context.Context) (T, error)) (v T, err error) {
 	ctx, span := tracer.Start(parent, name)
+	began, op := time.Now(), strings.TrimPrefix(name, "store.")
 	defer func() {
+		storeSeconds.WithLabelValues(op).Observe(time.Since(began).Seconds())
 		if err != nil {
+			storeErrors.WithLabelValues(op).Inc()
 			span.SetStatus(codes.Error, err.Error())
 		}
 		span.End()

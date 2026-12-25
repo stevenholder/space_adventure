@@ -684,6 +684,7 @@ func (s *Server) Run(ctx context.Context) {
 				lastLog = now
 				s.mu.Lock()
 				n, tick := len(s.clients), s.tickNo
+				s.countEntities()
 				s.mu.Unlock()
 				log.Printf("tick %d: %d client(s), %d Hz", tick, n, s.tickHz)
 			}
@@ -1423,6 +1424,7 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	}
 	c.landing = nil
 	s.publish(c)
+	logins.WithLabelValues("in").Inc()
 	s.mu.Unlock()
 	s.settleIn(c)
 }

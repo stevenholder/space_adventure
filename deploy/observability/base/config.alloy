@@ -25,6 +25,153 @@ prometheus.relabel "where" {
   }
 }
 
+// ---- the cluster ------------------------------------------------------------
+// What the game stands on. Every rule below keeps a short list: this goes to a
+// Raspberry Pi, and a kubelet alone has two thousand series for each node.
+
+// Containers, from each node's kubelet: processor, memory, network, and what
+// they were denied. Needs `nodes/metrics` (bootstrap/). The kubelet of kind signs
+// its own certificate; k3s's comes from the cluster's CA, and is checked.
+discovery.kubernetes "nodes" {
+  role = "node"
+}
+
+discovery.relabel "cadvisor" {
+  targets = discovery.kubernetes.nodes.targets
+  rule {
+    source_labels = ["__meta_kubernetes_node_name"]
+    target_label  = "node"
+  }
+}
+
+prometheus.scrape "cadvisor" {
+  targets           = discovery.relabel.cadvisor.output
+  job_name          = "cadvisor"
+  metrics_path      = "/metrics/cadvisor"
+  scheme            = "https"
+  scrape_interval   = "30s"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  tls_config {
+    ca_file              = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    insecure_skip_verify = sys.env("DEPLOY_ENV") == "kind"
+  }
+  forward_to = [prometheus.relabel.cadvisor.receiver]
+}
+
+prometheus.relabel "cadvisor" {
+  forward_to = [prometheus.relabel.where.receiver]
+  rule {
+    source_labels = ["__name__"]
+    regex         = "container_(cpu_usage_seconds_total|cpu_cfs_(throttled_)?periods_total|memory_working_set_bytes|oom_events_total|network_(receive|transmit)_bytes_total)"
+    action        = "keep"
+  }
+  // A pod's processor and memory by container; its sum and the slices are in
+  // there too, and would count twice.
+  rule {
+    source_labels = ["__name__", "container"]
+    regex         = "container_(cpu|memory|oom).+;"
+    action        = "drop"
+  }
+  // The network belongs to the pod, and to the node itself (id="/").
+  rule {
+    source_labels = ["__name__", "id", "pod"]
+    regex         = "container_network.+;/;"
+    target_label  = "of"
+    replacement   = "node"
+  }
+  rule {
+    source_labels = ["__name__", "of", "pod", "interface"]
+    regex         = "container_network.+;node;;(lo|veth.*|cni.*|flannel.*|kube-.*|docker.*|tailscale.*)|container_network.+;;;.*"
+    action        = "drop"
+  }
+  rule {
+    regex  = "id|name|image"
+    action = "labeldrop"
+  }
+}
+
+// Pods with numbers of their own and no ServiceMonitor.
+discovery.kubernetes "others" {
+  role = "pod"
+  namespaces {
+    names = ["space-adventure", "kube-system"]
+  }
+}
+
+discovery.relabel "others" {
+  targets = discovery.kubernetes.others.targets
+  rule { // the port they are on has this name in all of them
+    source_labels = ["__meta_kubernetes_pod_container_port_name"]
+    regex         = "metrics"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_phase"]
+    regex         = "Running"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    regex         = "(node-exporter|kube-state-metrics|traefik)"
+    target_label  = "job"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_cnpg_io_cluster"]
+    regex         = ".+"
+    target_label  = "job"
+    replacement   = "postgres"
+  }
+  rule {
+    source_labels = ["job"]
+    regex         = "node-exporter|kube-state-metrics|traefik|postgres"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_node_name"]
+    target_label  = "node"
+  }
+  // Not for kube-state-metrics: its series are about other pods.
+  rule {
+    source_labels = ["job", "__meta_kubernetes_pod_name"]
+    regex         = "(?:node-exporter|traefik|postgres);(.+)"
+    target_label  = "pod"
+  }
+}
+
+prometheus.scrape "others" {
+  targets         = discovery.relabel.others.output
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.others.receiver]
+}
+
+prometheus.relabel "others" {
+  forward_to = [prometheus.relabel.where.receiver]
+  rule {
+    source_labels = ["__name__"]
+    regex         = "up|node_(boot_time_seconds|cpu_seconds_total|disk_(io_time_seconds|read_bytes|written_bytes)_total|filesystem_(avail|size)_bytes|filesystem_readonly|hwmon_temp_celsius|thermal_zone_temp|load1|memory_(MemAvailable|MemTotal)_bytes|pressure_.+|uname_info|vmstat_oom_kill)|kube_.+|cnpg_(collector_(up|pg_wal)|backends_(total|waiting_total|max_tx_duration_seconds)|pg_(database_size_bytes|replication_.+|postmaster_start_time|stat_archiver_(failed_count|seconds_since_last_archival)|stat_database_(xact_commit|xact_rollback|blks_hit|blks_read|deadlocks)))|traefik_(service_(requests_total|request_duration_seconds_(bucket|sum|count)|responses_bytes_total)|open_connections)"
+    action        = "keep"
+  }
+}
+
+// This Alloy: does what it gathers arrive?
+prometheus.exporter.self "alloy" { }
+
+prometheus.scrape "self" {
+  targets         = prometheus.exporter.self.alloy.targets
+  job_name        = "alloy"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.self.receiver]
+}
+
+prometheus.relabel "self" {
+  forward_to = [prometheus.relabel.where.receiver]
+  rule {
+    source_labels = ["__name__"]
+    regex         = "up|otelcol_exporter_(sent|send_failed)_(metric_points|log_records|spans)(_total)?"
+    action        = "keep"
+  }
+}
+
 otelcol.receiver.prometheus "otlp" {
   output {
     metrics = [otelcol.processor.batch.default.input]

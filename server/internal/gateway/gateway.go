@@ -49,6 +49,11 @@ var (
 	players = promauto.NewGaugeVec(prometheus.GaugeOpts{Name: "space_adventure_players", Help: "Characters in the world, by place."}, []string{"place"})
 	sent    = promauto.NewCounter(prometheus.CounterOpts{Name: "space_adventure_sent_bytes_total", Help: "Bytes sent to players."})
 
+	loginSeconds = promauto.NewHistogram(prometheus.HistogramOpts{Name: "space_adventure_gateway_login_seconds",
+		Help:    "From a player's hello to the world: finding the character's host and what it takes to join there.",
+		Buckets: []float64{.025, .05, .1, .25, .5, 1, 2.5, 5, 10}})
+	dialErrors = promauto.NewCounter(prometheus.CounterOpts{Name: "space_adventure_gateway_dial_errors_total", Help: "Streams to a host that could not be opened."})
+
 	switches = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_gateway_switches_total",
 		Help: "Players taken to another stream on the same connection: arrive (a crossing), again (the host was lost or silent)."}, []string{"how"})
 )
@@ -212,6 +217,7 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 	if hello.Token == "" {
 		p.hello.Token = "anon-" + rand.Text() // only a guest server lets it in
 	}
+	began := time.Now()
 	h, first, code := g.attach(r.Context(), p.hello, ip, p.query)
 	if h == nil {
 		reason := "refused"
@@ -222,6 +228,7 @@ func (g *Gateway) serveWS(w http.ResponseWriter, r *http.Request) {
 		sayClose(c, code, "")
 		return
 	}
+	loginSeconds.Observe(time.Since(began).Seconds())
 	p.host = &side{conn: h}
 	defer p.drop()
 	g.mu.Lock()
@@ -284,6 +291,7 @@ func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query st
 		}
 		h, err := g.dial(ctx, to, as, query)
 		if err != nil {
+			dialErrors.Inc()
 			log.Printf("gateway: host %s: %v", to.HostUID, err)
 			continue
 		}

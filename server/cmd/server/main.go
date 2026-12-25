@@ -353,6 +353,7 @@ func runServer(args []string) error {
 		Name: "space_adventure_players_online",
 		Help: "Live WebSocket sessions.",
 	}, func() float64 { return float64(world.OnlineCount()) }))
+	prometheus.MustRegister(world.MeshCollectors()...)
 
 	// SA_SHUTDOWN_NOTICE: how long players are warned before a SIGTERM ends
 	// the world (RUNBOOK "What players see"). Unset: no warning, a harness

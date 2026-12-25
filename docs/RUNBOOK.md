@@ -910,14 +910,15 @@ label apart in any query: `{env="prod"}` vs `{env="kind"}`.
 
 A production release deploys Alloy and the ServiceMonitor with everything else
 (`deploy/prod` includes `deploy/observability/prod`). What CD cannot do
-is the cluster-scoped half — the CRD, Alloy's ClusterRole, and widening
+is the cluster-scoped half — the CRD, Alloy's ClusterRole, node-exporter (a
+DaemonSet), kube-state-metrics (reads the state of every pod), and widening
 its own Role — so that is a one-time bootstrap by hand, BEFORE the first
 deploy that carries it (the same category as the namespace, the CNPG
 operator and the ghcr-pull secret):
 
 ```sh
 kubectl --context default apply -f deploy/prod/05-rbac.yaml        # CI's widened Role: admin-applied, or CD may not grant it to itself
-kubectl --context default apply -k deploy/observability/bootstrap  # CRD + Alloy's ClusterRole
+kubectl --context default apply -k deploy/observability/bootstrap  # CRD, Alloy's ClusterRole, node-exporter, kube-state-metrics
 kubectl --context default wait --for condition=established crd/servicemonitors.monitoring.coreos.com
 ```
 
@@ -935,21 +936,35 @@ curl -s localhost:12345/metrics | grep -E 'otelcol_exporter_(sent|send_failed)_m
 exist for the other two signals: `otelcol_exporter_sent_log_records_total`
 and `otelcol_exporter_sent_spans_total`.
 
-The dashboard: `http://192.168.1.112:3000/d/space-adventure` — players,
-build, scrape health, tick rate, tick p50/p99 against the 5 ms / 50 ms
-lines, slow ticks, network, memory, CPU, goroutines; the `env` variable
-picks kind, prod, or both overlaid (kind blue, prod orange). It is code,
-`deploy/observability/dashboards.py`; edit, then `make dashboards` with
-`GRAFANA_TOKEN` set (a service-account token with Editor) to upsert it.
+The dashboards are in Grafana's folder "Apps", tag `sunward-divide`:
+`http://192.168.1.112:3000/d/space-adventure` is the first to open (is it up, is
+it full, is it slow, what broke) and links to the mesh, the cluster and the
+gameplay. They and the alerts are code in the owner's `metrics` repo, which puts
+them on the box; nothing here pushes to Grafana. The `env` variable picks prod or
+kind.
 
-The server's own series
-are `space_adventure_build_info{build=...}` (equals `/version`),
-`space_adventure_players_online`, and `space_adventure_tick_seconds`
-(histogram; the 50 ms budget of 20 Hz is the line that matters).
-`space_adventure_tick_phase_seconds{phase=...}` splits a tick into `lock`,
-`sim`, `encode`, `fanout` and `after`, and `space_adventure_tick_late_seconds`
-is how late ticks start. Measure a server under load with
-`test/mesh-baseline.sh`, never against kind or production.
+What is collected, all with `env` and `cluster`:
+
+| `job` | From | What |
+|---|---|---|
+| `server` | the gateway | `space_adventure_players{place}`, `_limit{place}` (`game` is all of it), `_sent_bytes_total`, `_gateway_streams`, `_gateway_ends_total{reason}`, `_gateway_login_seconds`, `_gateway_dial_errors_total`, `_gateway_switches_total{how}`, `_limits_file_errors_total` |
+| `sector-<place>` | each host | the ticks (below), `_players_online`, `_logins_total{result}`, `_rtt_seconds`, `_snapshots_dropped_total`, `_commands_total{op,status}`, `_entities{kind}`, `_player_deaths_total`, `_kills_total{what}`, `_credits_total{flow}`, `_chat_total`, `_mesh_crossings_total{outcome}`, `_mesh_freeze_seconds`, `_mesh_lease_age_seconds`, `_store_seconds{op}`, `_store_errors_total{op}` |
+| both | | `_build_info{build}` (equals `/version`), `_mesh_db_seconds{op}`, `go_sql_*{db_name="mesh"}`, `go_*`, `process_*` |
+| `node-exporter` | each node | processor, memory, disks, pressure, temperature |
+| `cadvisor` | each kubelet | every container's processor, memory and network, and how often it was held back |
+| `kube-state-metrics` | Kubernetes | pods ready, restarts and why, the last good backup |
+| `postgres` | CloudNativePG | connections, replication, WAL, size, transactions |
+| `traefik` | the ingress | requests, how long they took, open connections |
+
+A new series of ours needs nothing else: it is on `/metrics`, so it is collected.
+One of the last five is only collected if `deploy/observability/base/config.alloy`
+names it: the box that stores them is small.
+
+`space_adventure_tick_seconds` is the one that matters: a tick has 50 ms.
+`space_adventure_tick_phase_seconds{phase=...}` splits it into `lock`, `sim`,
+`encode`, `fanout` and `after`, and `space_adventure_tick_late_seconds` is how
+late ticks start. A label never holds a player, a name or a token. Measure a
+server under load with `test/mesh-baseline.sh`, never against kind or production.
 
 **Logs.** The server writes JSON lines to stdout (`log/slog`; every
 `log.Printf` arrives as `level=INFO`). Alloy tails every pod's stdout in
@@ -983,11 +998,9 @@ real tick. In Grafana Explore → Tempo (TraceQL):
 {name="tick.slow"}
 ```
 
-The pandas needs by hand, once, before the first deploy that carries
-this: re-apply `deploy/observability/bootstrap` (above) -- its ClusterRole
-gained `pods/log get`, and CD cannot widen a ClusterRole. Without it Alloy
-still runs and ships metrics and traces; only the log tailers fail
-(`forbidden` in `kubectl logs deploy/alloy`).
+Without the bootstrap's latest version Alloy still runs and ships what it may
+read; what is missing shows as `forbidden` in `kubectl logs deploy/alloy`, and as
+empty panels on the cluster's dashboard.
 
 ## CD plumbing (when a production release cannot reach the cluster)
 

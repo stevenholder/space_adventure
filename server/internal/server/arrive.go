@@ -110,6 +110,9 @@ func (s *Server) admit(c *client) bool {
 	l := c.link.Load()
 	s.mu.Lock()
 	ok := l != nil && (l.room == mesh.RoomAlways || s.hasRoom(1, l.room == mesh.RoomRecent))
+	if !ok {
+		logins.WithLabelValues("no_room").Inc()
+	}
 	c.coming = ok // counted until it is one of s.clients
 	s.mu.Unlock()
 	switch {

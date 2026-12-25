@@ -158,6 +158,7 @@ func (c *client) sendSnapshot(n *snapshots, tick uint32) {
 		l.told = tick
 	default:
 		l.told = 0
+		snapshotsDropped.Inc()
 		c.srv.snapPool.Put(b)
 	}
 }

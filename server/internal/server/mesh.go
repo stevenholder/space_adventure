@@ -33,6 +33,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
@@ -250,6 +252,18 @@ func (m *meshState) tellState() {
 		m.stateOwed.Store(true)
 		log.Printf("mesh: %v", err)
 	}
+}
+
+// MeshCollectors is what a mesh host says about its connection to the database:
+// the pool, and how old its lease is. Nil without the mesh.
+func (s *Server) MeshCollectors() []prometheus.Collector {
+	if s.mesh == nil {
+		return nil
+	}
+	return []prometheus.Collector{s.mesh.db.Collector(), prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name: "space_adventure_mesh_lease_age_seconds",
+		Help: "Since the host's lease was last renewed. It stops the world at 10 s, and loses its place at 15 s.",
+	}, func() float64 { return time.Since(s.mesh.host.Renewed()).Seconds() })}
 }
 
 // MeshLive is whether the world runs; false while a mesh host stands still

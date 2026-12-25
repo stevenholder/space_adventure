@@ -179,6 +179,7 @@ func (s *Server) attach(ctx context.Context, c *client, l *link, h *protocol.Hel
 			s.mu.Unlock()
 			s.syncEquipped(old)
 			s.offerBounty(old)
+			logins.WithLabelValues("back").Inc()
 			return old, true
 		}
 		s.mu.Unlock()
