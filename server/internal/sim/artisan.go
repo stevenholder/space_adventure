@@ -73,7 +73,7 @@ func SellPick(p *store.Player, npc defs.NPC, item string, uid int64, qty int, pi
 		}
 		item, qty = st.Item, 1
 	}
-	if qty < 1 || qty > maxQty {
+	if qty < 1 || qty > MaxQty {
 		return 0, nil, refuse(ReasonBadQty)
 	}
 	def, ok := reg.Items[item]

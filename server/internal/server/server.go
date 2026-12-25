@@ -1959,6 +1959,11 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				return s.dailyTakeLocked(c.ownerKey(), item, n, limit, time.Now())
 			},
+			DailyBack: func(item string, n int) {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				s.dailyBackLocked(c.ownerKey(), item, n, time.Now())
+			},
 			DailyLeft: func(item string, limit int) int {
 				s.mu.Lock()
 				defer s.mu.Unlock()

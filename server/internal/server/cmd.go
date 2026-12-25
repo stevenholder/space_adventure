@@ -136,11 +136,13 @@ type cmdWorld struct {
 	Drop func(st store.Stack) uint32
 	// Phase 33 (machines.go): Machine runs one machine request for this
 	// requester under the world lock and returns the machine's view;
-	// Daily reserves n (negative: hands back) of item against today's cap,
-	// returning what is left and false when n does not fit; DailyLeft
-	// peeks. Nil in fixtures without machines or a vendor cap.
+	// Daily reserves n (1 or more) of item against today's cap, returning
+	// what is left and false when n does not fit; DailyBack hands a
+	// reservation back; DailyLeft peeks. Nil in fixtures without machines
+	// or a vendor cap.
 	Machine   func(id uint32, req machineReq) (machineView, error)
 	Daily     func(item string, n, limit int) (left int, ok bool)
+	DailyBack func(item string, n int)
 	DailyLeft func(item string, limit int) int
 
 	// Ent is the requester's own server-side entity, for the rounds
@@ -323,6 +325,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 				return refuse("locked")
 			}
 		}
+		if body.Qty < 1 || body.Qty > sim.MaxQty { // before the cap counts it
+			return refuse(sim.ReasonBadQty)
+		}
 		// Commerce: −per_level on buy prices per level (cap −19.6% at 99).
 		buyMult := 1 - efficacyBonus(w.Reg, w.Player, "commerce")
 		// Phase 33: a stock row with a daily cap sells at most that many
@@ -338,7 +343,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		}
 		if err := sim.BuySkin(w.Player, npc, body.Item, body.Skin, body.Qty, w.Reg, buyMult); err != nil {
 			if daily > 0 && w.Daily != nil {
-				w.Daily(body.Item, -body.Qty, daily)
+				w.DailyBack(body.Item, body.Qty)
 			}
 			var re sim.RefusalError
 			if errors.As(err, &re) {
