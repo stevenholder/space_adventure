@@ -143,7 +143,7 @@ namespace SpaceAdventure.Game
                 if (s.Hands != null && (!GodotObject.IsInstanceValid(s.Body) || s.Hands.Body != s.Body)) { s.Hands.Release(); s.Hands = null; }
                 if (s.Body == null || !GodotObject.IsInstanceValid(s.Body)) continue;
                 int n = s == _crew[0] ? 0 : 1;
-                (s.Hands ??= new WheelHands(s.Body, s.Yoke, $"grip.{n}", $"fore.{n}")).Keep();
+                (s.Hands ??= new WheelHands(s.Body, s.Yoke, $"grip.{n}", $"fore.{n}", stick: true)).Keep();
             }
 
             float far = _hull.GetViewport().GetCamera3D() is Camera3D eye ? eye.GlobalPosition.DistanceTo(lies * new Vector3(0, 2.6f, 4)) : float.MaxValue;
@@ -214,8 +214,8 @@ namespace SpaceAdventure.Game
     /// <summary>What both rows share. Five faces behind five bezels; the middles are the model's.</summary>
     internal abstract partial class RowFace : FlightFace
     {
-        public override Vector2 Page => new(2320, 540);
-        protected const float A = 240, B = 730, C = 1160, D = 1590, E = 2080, Mid = 270, R = 196;
+        public override Vector2 Page => new(2272, 492);
+        protected const float A = 216, B = 705, C = 1136, D = 1567, E = 2056, Mid = 246, R = 188;
 
         /// <summary>A dial from 7 to 5 o'clock, `at` 0..1 along it.</summary>
         protected void Dial(float x, double at, int marks, double red = 2)
@@ -272,14 +272,14 @@ namespace SpaceAdventure.Game
         /// <summary>A lamp with its word, lit when `on`.</summary>
         protected void Lamp(float x, float y, string word, bool on, Color c)
         {
-            DrawRect(new Rect2(x - 104, y - 30, 208, 60), on ? c : Line);
-            Say(word, x, y, 38, on ? Back : Dim, 0, 190);
+            DrawRect(new Rect2(x - 94, y - 28, 188, 56), on ? c : Line);
+            Say(word, x, y, 38, on ? Back : Dim, 0, 172);
         }
 
         protected void Lamps(float y)
         {
-            Lamp(E - 112, y, Feed.Gear is > 0 and < 1 ? "GEAR · ·" : "GEAR", Feed.Gear > 0, Feed.Gear < 1 ? Styles.Amber : Styles.Good);
-            Lamp(E + 112, y, "RAMP", Feed.Ramp > 0, Styles.Amber);
+            Lamp(E - 102, y, Feed.Gear is > 0 and < 1 ? "GEAR · ·" : "GEAR", Feed.Gear > 0, Feed.Gear < 1 ? Styles.Amber : Styles.Good);
+            Lamp(E + 102, y, "RAMP", Feed.Ramp > 0, Styles.Amber);
         }
     }
 
@@ -291,8 +291,8 @@ namespace SpaceAdventure.Game
             DrawRect(new Rect2(Vector2.Zero, Page), Back);
 
             // Where to: a compass that turns, and the needle to the pad.
-            var hub = new Vector2(A, 232);
-            const float r = 158;
+            var hub = new Vector2(A, 208);
+            const float r = 146;
             int heading = DashRules.Heading(Read.North);
             DrawArc(hub, r, 0, Mathf.Tau, 72, Line, 6, true);
             if (double.IsFinite(Read.North))
@@ -309,9 +309,9 @@ namespace SpaceAdventure.Game
                 DrawColoredPolygon(new[] { At(0, -104), At(0, 18), At(-34, 40) }, Accent.Lightened(0.35f));
             }
             DrawColoredPolygon(new[] { hub + new Vector2(-14, -r - 22), hub + new Vector2(14, -r - 22), hub + new Vector2(0, -r + 4) }, Ink);
-            Say(heading < 0 ? "---" : heading.ToString("000") + "°", 34, 454, 60, Ink, -1);
-            Say(FlightDeckRules.Metres(Read.Range) + " M", 446, 454, 48, Ink, 1, 250);
-            Say(To, A, 508, 34, Dim, 0, 420);
+            Say(heading < 0 ? "---" : heading.ToString("000") + "°", 26, 412, 56, Ink, -1);
+            Say(FlightDeckRules.Metres(Read.Range) + " M", 406, 412, 46, Ink, 1, 230);
+            Say(To, A, 462, 34, Dim, 0, 380);
 
             // Speed. The line to the station flies far faster than the others.
             double most = Leg > 2000 ? 200 : 80;
@@ -330,12 +330,12 @@ namespace SpaceAdventure.Game
             Say("CLIMB " + Math.Round(Read.Climb).ToString("+0;-0;0"), D, Mid + R - 24, 34, Dim, 0, 220);
 
             // What comes next.
-            DrawRect(new Rect2(E - 220, 34, 440, 78), Accent);
-            Say(Phase, E, 73, 58, Back, 0, 410);
-            Say(Left, E, 206, 150, Ink);
-            Say((Feed.Note.State == FerryNote.Away ? "TO LANDING" : "TO DEPARTURE"), E, 306, 36, Dim);
-            Lamps(386);
-            Say(To, E, 474, 40, Ink, 0, 430);
+            DrawRect(new Rect2(E - 196, 26, 392, 72), Accent);
+            Say(Phase, E, 62, 54, Back, 0, 370);
+            Say(Left, E, 184, 140, Ink);
+            Say((Feed.Note.State == FerryNote.Away ? "TO LANDING" : "TO DEPARTURE"), E, 276, 34, Dim);
+            Lamps(346);
+            Say(To, E, 430, 40, Ink, 0, 390);
         }
     }
 
@@ -348,17 +348,17 @@ namespace SpaceAdventure.Game
 
             // The route, from the bottom up.
             float done = Leg > 1 && double.IsFinite(Read.Range) ? Mathf.Clamp(1 - (float)(Read.Range / Leg), 0, 1) : 0;
-            const float x = 80, y0 = 440, y1 = 100;
+            const float x = 66, y0 = 404, y1 = 88;
             DrawLine(new Vector2(x, y0), new Vector2(x, y1), Line, 10);
             DrawLine(new Vector2(x, y0), new Vector2(x, Mathf.Lerp(y0, y1, done)), Accent, 10);
             DrawCircle(new Vector2(x, y0), 18, Dim, true, -1, true);
             DrawCircle(new Vector2(x, y1), 18, Ink, true, -1, true);
             Vector2 at = new(x, Mathf.Lerp(y0, y1, done));
             DrawColoredPolygon(new[] { at + new Vector2(0, -34), at + new Vector2(28, 22), at + new Vector2(-28, 22) }, Accent.Lightened(0.35f));
-            Say(To, 130, y1, 42, Ink, -1, 330);
-            Say(From, 130, y0, 38, Dim, -1, 330);
-            Say(FlightDeckRules.Metres(Read.Range) + " M", 130, 236, 64, Ink, -1, 330);
-            Say(Left, 130, 310, 54, Accent, -1);
+            Say(To, 112, y1, 40, Ink, -1, 300);
+            Say(From, 112, y0, 36, Dim, -1, 300);
+            Say(FlightDeckRules.Metres(Read.Range) + " M", 112, 216, 62, Ink, -1, 300);
+            Say(Left, 112, 286, 52, Accent, -1);
 
             Dial(B, Feed.Power, 10);
             Say(Math.Round(Feed.Power * 100).ToString("0"), B, Mid - 6, 120, Ink);
@@ -378,17 +378,17 @@ namespace SpaceAdventure.Game
             Say(Feed.Upright > 0.95f ? "HOVER" : Feed.Upright < 0.05f ? "CRUISE" : "TURNING", D, Mid + R - 24, 34, Dim);
 
             // The load.
-            Say("SEATS", 1870, 66, 40, Dim, -1);
-            Say("CARGO", 1870, 166, 40, Dim, -1);
+            Say("SEATS", E - 196, 56, 40, Dim, -1);
+            Say("CARGO", E - 196, 142, 40, Dim, -1);
             for (int i = 0; i < 6; i++)
             {
-                DrawRect(new Rect2(2034 + i * 44, 44, 34, 44), i < Feed.Passengers ? Styles.Good : Line);
-                DrawRect(new Rect2(2034 + i * 44, 144, 34, 44), i < Feed.Note.Cases ? Accent : Line);
+                DrawRect(new Rect2(E - 46 + i * 41, 35, 32, 42), i < Feed.Passengers ? Styles.Good : Line);
+                DrawRect(new Rect2(E - 46 + i * 41, 121, 32, 42), i < Feed.Note.Cases ? Accent : Line);
             }
-            Say("GND", 1870, 266, 40, Dim, -1);
-            Say(FlightDeckRules.Metres(Read.Ground) + " M", 2290, 266, 56, Ink, 1);
-            Lamps(386);
-            Say(Phase, E, 474, 46, Accent, 0, 430);
+            Say("GND", E - 196, 232, 40, Dim, -1);
+            Say(FlightDeckRules.Metres(Read.Ground) + " M", E + 194, 232, 54, Ink, 1);
+            Lamps(346);
+            Say(Phase, E, 434, 44, Accent, 0, 390);
         }
     }
 
@@ -412,16 +412,17 @@ namespace SpaceAdventure.Game
             {
                 double up = d * Math.PI / 180;
                 Vector2 l = At(-250, up), r = At(250, up);
-                if (Mathf.Abs((l.Y + r.Y) / 2 - hub.Y) > 250) continue;
+                float off = (l.Y + r.Y) / 2 - hub.Y;
+                if (off < -190 || off > 250) continue;
                 float gap = d == 0 ? 70 : 130;
-                DrawLine(l, At(-gap, up), d == 0 ? Light : Faint, d == 0 ? 5 : 4, true);
-                DrawLine(At(gap, up), r, d == 0 ? Light : Faint, d == 0 ? 5 : 4, true);
-                if (d != 0) Say(Math.Abs(d).ToString(), r.X + 26, r.Y, 26, Faint);
+                DrawLine(l, At(-gap, up), d == 0 ? Light : Faint, d == 0 ? 7 : 5, true);
+                DrawLine(At(gap, up), r, d == 0 ? Light : Faint, d == 0 ? 7 : 5, true);
+                if (d != 0) Say(Math.Abs(d).ToString(), r.X + 34, r.Y, 40, Faint);
             }
-            DrawArc(hub, 15, 0, Mathf.Tau, 24, Light, 4, true);
-            DrawLine(hub + new Vector2(-48, 0), hub + new Vector2(-15, 0), Light, 4, true);
-            DrawLine(hub + new Vector2(48, 0), hub + new Vector2(15, 0), Light, 4, true);
-            DrawLine(hub + new Vector2(0, -34), hub + new Vector2(0, -15), Light, 4, true);
+            DrawArc(hub, 17, 0, Mathf.Tau, 24, Light, 6, true);
+            DrawLine(hub + new Vector2(-48, 0), hub + new Vector2(-17, 0), Light, 6, true);
+            DrawLine(hub + new Vector2(48, 0), hub + new Vector2(17, 0), Light, 6, true);
+            DrawLine(hub + new Vector2(0, -34), hub + new Vector2(0, -17), Light, 6, true);
 
             // The pad: a box on it, or an arrow at the edge towards it.
             if (double.IsFinite(Read.Aim) && Read.Range > 12)
@@ -433,8 +434,8 @@ namespace SpaceAdventure.Game
                 if (seen)
                 {
                     Vector2 c = hub + to;
-                    DrawPolyline(new[] { c + new Vector2(0, -34), c + new Vector2(34, 0), c + new Vector2(0, 34), c + new Vector2(-34, 0), c + new Vector2(0, -34) }, Mark, 5, true);
-                    Say(FlightDeckRules.Metres(Read.Range), c.X, c.Y + 58, 30, Mark);
+                    DrawPolyline(new[] { c + new Vector2(0, -34), c + new Vector2(34, 0), c + new Vector2(0, 34), c + new Vector2(-34, 0), c + new Vector2(0, -34) }, Mark, 7, true);
+                    Say(FlightDeckRules.Metres(Read.Range), c.X, c.Y + 62, 44, Mark);
                 }
                 else
                 {
@@ -445,7 +446,7 @@ namespace SpaceAdventure.Game
 
             // Heading along the top.
             const float half = 330, reach = Mathf.Pi / 4;
-            DrawLine(new Vector2(hub.X - half, 92), new Vector2(hub.X + half, 92), Faint, 3);
+            DrawLine(new Vector2(hub.X - half, 114), new Vector2(hub.X + half, 114), Faint, 4);
             if (double.IsFinite(Read.North))
             {
                 for (int d = 0; d < 360; d += 10)
@@ -453,26 +454,26 @@ namespace SpaceAdventure.Game
                     float off = (float)DashRules.Wrap(Read.North - d * Math.PI / 180);
                     if (Mathf.Abs(off) > reach) continue;
                     float px = hub.X + off / reach * half;
-                    DrawLine(new Vector2(px, d % 30 == 0 ? 74 : 81), new Vector2(px, 91), Light, 4);
-                    if (d % 30 == 0 && Mathf.Abs(off) > 0.17f) Say(d % 90 == 0 ? "NESW".Substring(d / 90, 1) : (d / 10).ToString("00"), px, 50, 36, Light);
+                    DrawLine(new Vector2(px, d % 30 == 0 ? 92 : 101), new Vector2(px, 113), Light, 5);
+                    if (d % 30 == 0 && Mathf.Abs(off) > 0.26f) Say(d % 90 == 0 ? "NESW".Substring(d / 90, 1) : (d / 10).ToString("00"), px, 58, 52, Light);
                 }
-                DrawRect(new Rect2(hub.X - 54, 18, 108, 52), Light, false, 4);
-                Say(DashRules.Heading(Read.North).ToString("000"), hub.X, 44, 44, Light);
+                DrawRect(new Rect2(hub.X - 78, 8, 156, 78), Light, false, 5);
+                Say(DashRules.Heading(Read.North).ToString("000"), hub.X, 47, 70, Light);
             }
 
             // Speed to the left, height to the right.
-            Say(Math.Round(Read.Speed).ToString("0"), 168, hub.Y, 76, Light, 1, 150);
-            DrawRect(new Rect2(18, hub.Y - 44, 164, 88), Light, false, 4);
-            Say("M/S", 100, hub.Y + 72, 32, Light);
-            Say(FlightDeckRules.Metres(Read.Altitude), 1168, hub.Y, 76, Light, 1, 150);
-            DrawRect(new Rect2(1018, hub.Y - 44, 164, 88), Light, false, 4);
-            Say("ALT M", 1100, hub.Y + 72, 32, Light);
-            Say(Math.Round(Read.Climb).ToString("+0;-0;0"), 1100, hub.Y - 74, 44, Light);
-            if (Read.Ground < 60) Say("GND " + FlightDeckRules.Metres(Read.Ground), 1100, hub.Y + 116, 36, Mark, 0, 170);
+            Say(Math.Round(Read.Speed).ToString("0"), 208, hub.Y, 112, Light, 1, 190);
+            DrawRect(new Rect2(8, hub.Y - 62, 214, 124), Light, false, 5);
+            Say("M/S", 115, hub.Y + 96, 46, Light);
+            Say(FlightDeckRules.Metres(Read.Altitude), 1178, hub.Y, 112, Light, 1, 190);
+            DrawRect(new Rect2(978, hub.Y - 62, 214, 124), Light, false, 5);
+            Say("ALT", 1085, hub.Y + 96, 46, Light);
+            Say(Math.Round(Read.Climb).ToString("+0;-0;0"), 1085, hub.Y - 104, 62, Light);
+            if (Read.Ground < 60) Say("GND " + FlightDeckRules.Metres(Read.Ground), 1085, hub.Y + 154, 52, Mark, 0, 210);
 
-            Say(Phase, 40, 676, 44, Light, -1);
-            Say(To, hub.X, 676, 36, Light, 0, 420);
-            Say(Left, 1160, 676, 54, Light, 1);
+            Say(Phase, 20, 670, 62, Light, -1, 380);
+            Say(To, hub.X, 670, 50, Light, 0, 370);
+            Say(Left, 1180, 670, 80, Light, 1);
         }
     }
 }

@@ -155,7 +155,8 @@ namespace SpaceAdventure.Game
         private readonly List<HandIk> _pieces = new();
         private int _scan;
 
-        public WheelHands(Node3D body, Node3D steer, string right = "grip", string left = "fore")
+        /// <summary>`stick`: the hands hold upright grips and not a rim.</summary>
+        public WheelHands(Node3D body, Node3D steer, string right = "grip", string left = "fore", bool stick = false)
         {
             Body = body;
             foreach (Skeleton3D s in AssetRegistry.Descendants<Skeleton3D>(body)) { _skeleton = s; break; }
@@ -172,9 +173,33 @@ namespace SpaceAdventure.Game
                     _frame.AddChild(new Node3D { Name = hand, Position = half.Inverse() * rim.Position });
             _ik = new HandIk { Name = "WheelIk", Straight = 1f };
             _skeleton.AddChild(_ik);
-            if (_ik.Reference(body, player.GetAnimation("sit_drive"), _frame)) return;
+            if (_ik.Reference(body, player.GetAnimation("sit_drive"), _frame))
+            {
+                for (int s = 0; stick && s < 2; s++)
+                {
+                    int side = s == 0 ? 1 : -1;
+                    _ik.Grab[s] = OnStick(side, _frame.GetNode<Node3D>(s == 0 ? "grip" : "fore").Position);
+                    // The thumb closes over the inner side and does not stand off behind.
+                    _ik.LayThumb(s, new Vector3(side * 5.2f, 4.4f, -0.1f), new Vector3(side * 3.4f, 3.0f, 5.5f));
+                }
+                return;
+            }
             _ik.QueueFree();
             _ik = null;
+        }
+
+        /// <summary>
+        /// The clip's fist lies slantwise over a rim, thumb and knuckles 40
+        /// degrees inwards, and what it holds passes 2.6 cm before the hand's
+        /// mount. On an upright grip the forearm is rolled back by that much
+        /// and the hollow of the fist brought onto the grip. `side` 1 is the
+        /// right hand; the frame's own +X is to the left.
+        /// </summary>
+        private static Transform3D OnStick(int side, Vector3 grip)
+        {
+            var turn = new Basis(Vector3.Back, side * Mathf.DegToRad(40));
+            var hollow = new Vector3(side * -0.005f, 0.018f, 0.026f);
+            return new Transform3D(turn, grip - turn * hollow);
         }
 
         /// <summary>Once a frame: a glove put on at the wheel holds it too.</summary>

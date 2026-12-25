@@ -494,6 +494,21 @@ namespace SpaceAdventure.Game
             return _arms[0].Ok || _arms[1].Ok;
         }
 
+        /// <summary>
+        /// After Reference, and after Grab is set: lays a hand's thumb along
+        /// another way than the clip does. Both are directions in the weapon's own space.
+        /// </summary>
+        public void LayThumb(int side, Vector3 from, Vector3 to)
+        {
+            Arm a = _arms[side];
+            if (!a.Ok || GetParent() is not Skeleton3D sk) return;
+            Basis hand = ((Grab[side]?.Basis ?? a.S) * a.S.Inverse() * a.Rel).Orthonormalized();
+            var turn = new Basis(new Quaternion(from.Normalized(), to.Normalized()));
+            for (int i = 0; i < a.Fingers.Length; i++)
+                if (sk.GetBoneName(a.Fingers[i]).ToString().StartsWith("thumb_01"))
+                    a.Grip[i] = (hand.Inverse() * turn * hand * new Basis(a.Grip[i])).Orthonormalized().GetRotationQuaternion();
+        }
+
         /// <summary>A bone's skeleton-space pose in `clip` at t = 0 (rest where a bone has no track).</summary>
         private static Transform3D RefGlobal(Skeleton3D sk, Animation clip, int bone, Dictionary<int, Transform3D> memo)
         {
