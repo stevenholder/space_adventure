@@ -66,6 +66,7 @@ is public.
 | `prop.bones` | `tools/gen_props.py` |
 | `prop.bench`, `prop.forge`, `prop.smelter`, `prop.fabricator`, `prop.assembler`, `prop.chemplant`, `prop.chest`, `prop.bag` | `tools/bpy/machines.py` |
 | `struct.tidemark.*`, `struct.cinderbank.*`, `struct.ilex.*` (the capitals, outposts and stations) | `tools/bpy/tidemark.py`, `cinderbank.py`, `ilex.py`, on `city_kit.py` and `station_kit.py` |
+| `struct.league.*` (the frontier's Kiln League) | `tools/bpy/frontier_league.py`, on `frontier_kit.py` |
 | The crafted parts: `mat.wiring`, `mat.blade`, `mat.core`, `mat.focus`, `mat.rod`, `mat.gear`, `mat.spring`, `mat.tube`, `mat.lens`, `mat.circuit`, `mat.powercell`, `mat.casing`, `mat.strap`, `mat.weave` | `tools/bpy/crafted.py` |
 | `ammo.*`, `consumable.*`, `gadget.scanner`, `mod.*`, `charm.rabbit`, `throw.*`, `potion.heal` | `tools/bpy/supplies.py` |
 | `struct.post`, `struct.wall` (pre-Phase-9 legacy rows) | `tools/gen_struct.py` |

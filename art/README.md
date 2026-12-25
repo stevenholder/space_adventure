@@ -603,6 +603,11 @@ eye is 40 cm away.
 - To judge by eye: `$BLENDER -b --python tools/bpy/frontier_look.py -- out.jpg [--cut 5] [--solids]
   [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`.
 
+- `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 72 pieces from a foundry hall to a
+  bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
+  small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
+  4 m, the ore lift for a pit of 26 m, and the viaduct's deck follows the curve of a 5 km planet.
+
 ### Holding a weapon
 
 `body.py` also exports `idle_armed`, `walk_armed` and `sprint_armed`: the same

@@ -74,6 +74,7 @@ const BUDGETS = [
   [/^struct\.(compact|league|assembly|common)\..*\.lod1$/, 7500],
   [/^struct\.compact\.(gate|market|lock|citadel|hall|desal)$/, 30000],
   [/^struct\.assembly\.(observatory|bridge)$/, 30000],
+  [/^struct\.league\.(foundry|lift|viaduct|mill)$/, 30000],
   [/^struct\.(compact|league|assembly|common)\./, 14000],
   [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
