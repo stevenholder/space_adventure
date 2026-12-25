@@ -11,7 +11,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { OP, ACTION, len3, quatRotate } from './lib/wire.mjs'
-import { play, until, sleep, sub, add, flyAlong, walkTo, shipsOf, boardShip, land, stepOut } from './lib/pilot.mjs'
+import { play, until, sleep, sub, add, flyAlong, walkAround, shipsOf, boardShip, land, stepOut } from './lib/pilot.mjs'
 
 const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'space').stations[0]
 const at = (x, y, z) => add(station.pos, [x, y, z])
@@ -53,8 +53,9 @@ if (checks.some((c) => !c.ok)) { console.log('OVERALL: FAIL'); process.exit(1) }
 
 // ---- on the deck -----------------------------------------------------------
 const feet = (c) => sub(c.me().pos, station.pos)
-a.steer = walkTo(a, () => at(-2, 0, -14)); b.steer = walkTo(b, () => at(2, 0, -14))
-await until(() => len3(sub(a.me().pos, b.me().pos)) < 7, 15000)
+// Round the ships: the station's loaner stands on ada's pad, nose to nose with hers.
+a.steer = walkAround(a, () => at(-2, 0, -14)); b.steer = walkAround(b, () => at(2, 0, -14))
+check('they walk to one another', await until(() => len3(sub(a.me().pos, b.me().pos)) < 7, 30000), feet(a).map((v) => v.toFixed(2)).join())
 check('they see each other where each says it is', len3(sub(a.ents.get(b.id)?.pos ?? [0, 0, 0], b.me().pos)) < 1 && len3(sub(b.ents.get(a.id)?.pos ?? [0, 0, 0], a.me().pos)) < 1)
 const heights = []
 a.steer = () => { heights.push(feet(a)[1]); return [[0, 1, 0, 0, 1], ACTION.SPRINT] } // at the open mouth, and on
