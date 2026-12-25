@@ -206,9 +206,14 @@ func spawnData(e *sim.Ent) []byte {
 		return []byte(e.Def + "\x00" + st.OwnerName)
 	}
 	// A vehicle's names its owner like a structure's (`vehicle.rover\0Kade`);
-	// nobody's stays bare.
-	if v, ok := e.Data.(sim.Seater); ok && v.Bank().Name != "" {
-		return []byte(e.Def + "\x00" + v.Bank().Name)
+	// nobody's stays bare, and a public one says so (`ship.v1\0\0loaner`).
+	if v, ok := e.Data.(sim.Seater); ok {
+		switch b := v.Bank(); {
+		case b.Public != "":
+			return []byte(e.Def + "\x00\x00" + b.Public)
+		case b.Name != "":
+			return []byte(e.Def + "\x00" + b.Name)
+		}
 	}
 	return []byte(e.Def)
 }

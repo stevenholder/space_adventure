@@ -71,6 +71,7 @@ public partial class Boot
                 // A full join, perhaps on another host in the middle of a
                 // connection: nothing drawn from the last one has a true id.
                 _views.Arrive(new Dictionary<uint, uint>());
+                _owned.Clear();
                 _views.Gently = false;
                 _timeline.Clear();
                 _predictor.Reset();
@@ -208,6 +209,7 @@ public partial class Boot
         if (!t.Ids.TryGetValue(_net.EntityId, out uint self)) throw new WireException("transfer: an arrival without us");
         _net.Rename(self);
         _views.Arrive(t.Ids);
+        _owned.Arrive(t.Ids, t.Place);
         _views.Gently = true;
         // Our seat goes along, so the next row does not look like a new seat
         // and the prediction keeps its inputs.
@@ -373,9 +375,8 @@ public partial class Boot
         if (!await Until(() => _worldBuilt && _gotSnapshot && _here != null, 60)) { Fail("no world"); return; }
         if (!_here.Space)
         {
-            string me = _views.LabelOf(_net.EntityId);
             EntityView ship = null;
-            await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && v.Owner == me && v.Root != null)
+            await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null)
                 .OrderByDescending(v => v.Id).FirstOrDefault()) != null, 45); // with a window its model comes late
             if (ship == null) { Fail("no ship of ours"); return; }
             await ApproachTo(ship.Root.GlobalPosition, 5f);
@@ -408,6 +409,7 @@ public partial class Boot
         double jumpOut = jump, worstOut = worst;
         await Until(() => false, outside);
         GD.Print($"travel: out: jump {jumpOut:F2} m, worst frame {worstOut * 1000:F0} ms, at {_ship.State.Pos.Length:F0} m, {_views.Count} views");
+        GD.Print($"travel: in sight: {string.Join(", ", _views.All.Select(v => v.IsVehicle ? $"{v.Label} {(_owned.Mine(v.Id) ? "ours" : v.PublicKind != "" ? v.PublicKind : v.Owner)}" : v.Id == _net.EntityId ? "self" : v.Label).OrderBy(s => s, StringComparer.Ordinal))}");
         jump = worst = 0;
         if (_rigStay) { Shot("3-space"); GD.Print("travel: PASS out"); GetTree().Quit(0); return; }
         _rigCourse = _ship.State.Pos * -1;
@@ -544,8 +546,7 @@ public partial class Boot
     /// <summary>To our parked ship, in, and out of the mouth: from there it is open space.</summary>
     private async System.Threading.Tasks.Task<bool> RigUndock(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until)
     {
-        string me = _views.LabelOf(_net.EntityId);
-        EntityView ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.Owner == me && v.Root != null);
+        EntityView ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null);
         if (ship == null) return false;
         await ApproachTo(ship.Root.GlobalPosition, 5f);
         _net.Send(Encode.Board(ship.Id, 1));

@@ -118,6 +118,7 @@ internal partial class HavenAtlas
             DrawCircle(me, 5, Cyan);
             Type(me.X + 13, me.Y + 6, "YOU", 17, Cyan, true);
         }
+        DrawGarage();
         Type(55, 142, "SIZES ARE NOT TO SCALE", 14, Dust, true);
         Type(39, 769, "Scroll to switch scale     /     Click a world to mark it for flight", 16, Dust);
 

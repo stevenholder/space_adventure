@@ -61,10 +61,14 @@ type death struct {
 // ---- zone security --------------------------------------------------------
 
 // safeAt reports whether pos lies inside a safe zone: within its
-// safe_radius of arc from the zone's origin. Everything else is contested.
+// safe_radius of arc from the zone's origin. Everything else is contested, and
+// so is all of open space but a station's deck: the zones are the ground's.
 func (s *Server) safeAt(pos [3]float64) bool {
 	if s.terrain.At(terrain.Vec(pos)).Deck != nil {
 		return true // a station's deck
+	}
+	if s.space {
+		return false
 	}
 	unit := terrain.Normalize(terrain.Vec(pos))
 	for _, z := range s.reg.Zones {

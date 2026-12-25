@@ -118,8 +118,10 @@ Constants:
   (`structure.dock\0Kade`). A `structure.dock`'s `health` is 0 again.
   Loop polish 2: an OWNED ground vehicle (`0x0005`) or ship (`0x0002`)
   spawns with `def NUL owner name` (`vehicle.rover\0Kade`; the first part is an id of `defs`' `vehicles`), so a client can tell
-  its own vehicle (and offer its cargo hold) from someone else's; the
-  public world rover's row stays the bare def. The public rover has a
+  its own vehicle (and offer its cargo hold) from someone else's. Nobody's stays
+  the bare def; a public one, which stays nobody's whoever drives it,
+  says which kind after a second NUL: `vehicle.rover\0\0shared` (the world rover)
+  or `ship.v1\0\0loaner` (the station's, without a hold). The public rover has a
   shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
 - `action_mask` bits: `0x0001` sprint, `0x0002` jump (mode 0); `0x0004`
   boost (mode 1, Phase 5); `0x0008` aim (mode 0, Phase 28): aiming down
@@ -1045,7 +1047,8 @@ left to the GDD's prose.
 
 A vehicle is no item. `defs` has the kinds in `vehicles` (the rows of
 `server/data/vehicles.json`); the first part of a vehicle's `spawn` is the id of
-its row, the second its owner's name. When the owner changes, `despawn` and
+its row, the second its owner's name, the third `shared` or `loaner` for a public
+one. When the owner changes, `despawn` and
 `spawn` are sent again with the same `entity_id`.
 
 - Event `0x0018` `vehicles`, to the owner only, on joining and on every change:

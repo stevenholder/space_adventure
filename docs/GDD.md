@@ -1344,6 +1344,16 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   places) it stands on the nearest clear ground around its end: walkable, 8 m from
   any vehicle, player or building and 4 m from anything solid. Two are never put
   into one another.
+- **What the player sees** (*defaults, open to review*). The prompt at a vehicle
+  says what a press does: "drive" or "fly" your own, a friend's or a public one,
+  "ride along" where the controls are taken or not yours to have, "STEAL", in red,
+  where taking them makes somebody's vehicle yours, "take it" for one without an
+  owner. Holding the key opens the hold where it may be opened. In a seat a tap
+  gets out; holding changes to the controls if they are free and may be had, else
+  to the next free seat. Your vehicles are on the compass, the nearest of each kind,
+  with the distance, seen or not. The map shows all of them, and lists where the
+  others are: towed, left in open space, or at another place. When one is taken,
+  a line under the compass says which and by whom, at once or at the next sign-in.
 - It coasts with nobody at the controls (zero-input step) and is never destroyed.
 
 A guest without a token has nothing saved, and so their vehicles last as long as
@@ -4189,6 +4199,8 @@ to pick it up.
   (the spawn pad, the relay) are a disc of `safe_radius` 40 m arc around the
   zone's origin; everywhere else on the planet — the camp, the outpost, the
   range, the wilderness — is contested.
+- **Open space is contested**, whatever planet lies below; a station's deck is
+  safe. Zones are the ground's and do not reach up into it.
 - **The border rule**: a player's shot, swing or thrown charge hurts another
   player only when BOTH stand in contested space when it lands. Shooting out
   of, or into, a safe zone does nothing.

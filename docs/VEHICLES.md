@@ -3,7 +3,7 @@
 **Contract for [#309](https://github.com/stevenholder/space_adventure/issues/309).
 Built so far: V1, the rows in `vehicles.json`; V2, the table, its writes and the
 conversion; V3, the server's rules but for locks, with most of what a crossing
-needs.** [GDD](GDD.md) "Vehicles are things in the world" says what is in the game. After this is
+needs; V4, the client's side of them.** [GDD](GDD.md) "Vehicles are things in the world" says what is in the game. After this is
 merged it changes only by a pull request that names the affected slices.
 
 **Decided by Steven (2026-12-24):**
@@ -79,7 +79,7 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 
 "Yours" is a vehicle whose owner you are, or whose owner is in your
 party. Safe and contested are the zones of GDD "PvP and zones", at the vehicle's
-position; a station's deck is safe.
+position; open space is contested, a station's deck is safe.
 
 | | Yours | Somebody else's, safe zone | Somebody else's, contested | Nobody's |
 |---|---|---|---|---|
@@ -275,6 +275,8 @@ Additions only; the protocol version stays.
   trying.
 - The client marks its vehicles from the event, not by comparing names. Names are
   not unique.
+- A public vehicle's spawn row says so in a third part, `shared` or `loaner`: else
+  one could not tell it from a vehicle without an owner, which becomes yours.
 - `refused` with the reason `owner` is no longer sent. Clients keep its text.
 
 ## On the mesh
