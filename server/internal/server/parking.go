@@ -118,10 +118,13 @@ func (s *Server) parkNear(def *defs.Vehicle, at sim.Vec, quat sim.Quat, taken []
 		for i := range n {
 			a := 2 * math.Pi * float64(i) / float64(n)
 			dir := terrain.Normalize(at.Add(ahead.Scale(r * math.Cos(a))).Add(side.Scale(r * math.Sin(a))))
-			if !s.terrain.Walkable(dir) {
+			if !s.terrain.Walkable(dir) || s.terrain.UnderWater(dir) {
 				continue
 			}
 			p := dir.Scale(s.terrain.SampleRadius(dir))
+			if s.onFerryPad(p) {
+				continue
+			}
 			clear := func(o sim.Vec) bool { return o.Sub(p).Len() >= def.Clear }
 			ok := !slices.ContainsFunc(taken, func(o sim.Vec) bool { return !clear(o) })
 			for _, c := range s.clients {

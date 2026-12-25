@@ -41,6 +41,29 @@ func ferryStep(s *Server, sec float64) *vehicle {
 	return s.vehicles[ferryID]
 }
 
+// Raised pads: whoever is put down stands on the deck, each in a place of their own.
+func TestFerryDeck(t *testing.T) {
+	s, err := NewHaven()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := s.ferries.lines[1]
+	f.Far.Height = 3
+	pos, q := s.ferryStands(f, 1)
+	for i := range 4 {
+		c := ferryRider(s, sim.Vec{})
+		s.setDown(f, 1, c)
+		if p := inFerry(c.entity.State.Pos, pos, q); math.Abs(p[1]) > .2 || p[2] > -12 || math.Abs(p[0]) > 3.4 {
+			t.Errorf("put down at %v", p)
+		}
+		for _, o := range s.clients {
+			if o != c && o.entity.State.Pos.Sub(c.entity.State.Pos).Len() < 1 {
+				t.Errorf("number %d into somebody", i+1)
+			}
+		}
+	}
+}
+
 func (s *Server) stationFerry() *ferry { return s.ferries.lines[0] }
 
 // ferryPad is the station line's own pad on this host.
@@ -368,12 +391,20 @@ func TestFerryLines(t *testing.T) {
 	}
 	for _, f := range lines {
 		for end := range 2 {
-			// Level with the ground, nose the way the data says.
+			// It stands on something level: the ground, or a deck over it.
 			pos, q := s.ferryStands(f, end)
-			for _, at := range []sim.Vec{{4, 0, 8}, {-4, 0, 8}, {4, 0, -12}, {-4, 0, -12}, {}} {
-				p := pos.Add(sim.Rotate(q, at))
-				if h := p.Len() - s.terrain.SampleRadius(terrain.Normalize(p)); math.Abs(h) > .15 {
-					t.Errorf("%s, end %d: %.2f m over the ground at %v", f.ID, end, h, at)
+			for r := 0.0; r <= 13.5; r += 1.5 {
+				for a := range 12 {
+					sin, cos := math.Sincos(float64(a) * math.Pi / 6)
+					p := pos.Add(sim.Rotate(q, sim.Vec{r * sin, 0, r * cos}))
+					up := terrain.Normalize(p)
+					h := p.Len() - s.terrain.SampleRadius(up)
+					deck := slices.ContainsFunc(s.solid, func(c protocol.Collider) bool {
+						return sim.ColliderWithin(p.Sub(up.Scale(.2)), .1, c) && !sim.ColliderWithin(p.Add(up.Scale(.2)), .1, c)
+					})
+					if math.Abs(h) > .15 && !deck {
+						t.Errorf("%s, end %d: nothing to stand on %.1f m from the middle, %.2f m over the ground", f.ID, end, r, h)
+					}
 				}
 			}
 		}

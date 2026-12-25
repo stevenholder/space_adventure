@@ -183,7 +183,7 @@ func (s *Server) ferryEnd(e defs.FerryEnd) (pos, ahead sim.Vec) {
 	dir := terrain.Normalize(up.Scale(r).Add(terrain.Cross(up, north).Scale(e.At[0])).Add(north.Scale(e.At[1])))
 	north = level(north, dir)
 	sin, cos := math.Sincos(e.Yaw * math.Pi / 180)
-	return dir.Scale(r), north.Scale(cos).Add(terrain.Cross(dir, north).Scale(sin))
+	return dir.Scale(r + e.Height), north.Scale(cos).Add(terrain.Cross(dir, north).Scale(sin))
 }
 
 // ferryOver is where a line on the planet has it, t (0 to 1) of the way from the
@@ -217,7 +217,8 @@ func (s *Server) ferryOver(f *ferry, t float64, back bool) (sim.Vec, sim.Quat) {
 	z := course.Scale(cos).Add(terrain.Cross(up, course).Scale(sin))
 	pitch := ferryClimb * math.Pi / 180 * (leg(.08, .2) - leg(.3, .42) + leg(.58, .7) - leg(.8, .92))
 	q := sim.QuatMul(sim.QuatFromBasis(terrain.Cross(up, z), up, z), sim.Quat{-math.Sin(pitch / 2), 0, 0, math.Cos(pitch / 2)})
-	return up.Scale(s.reg.Planet.Radius + ferryHeight*(leg(0, .35)-leg(.65, 1))), q
+	r := s.reg.Planet.Radius
+	return up.Scale(r + f.Port.Height*(1-leg(0, .35)) + f.Far.Height*leg(.65, 1) + ferryHeight*(leg(0, .35)-leg(.65, 1))), q
 }
 
 // ferryAt is its place, speed and attitude at seconds after it left the port.
@@ -506,6 +507,16 @@ func (s *Server) ferryFoot(f *ferry, end int, c *client) sim.State {
 		return s.clearSpawnAt(c.id, s.onDeck([2]float64{pad[0], pad[1] - back}))
 	}
 	pos, q := s.ferryStands(f, end)
+	if end == 1 && f.Far.Height > 0 { // a deck, which the search for a free spot does not know
+		st := sim.SpawnStateAt(s.terrain, terrain.Normalize(pos))
+		for _, x := range []float64{0, 1.1, -1.1, 2.2, -2.2, 3.3, -3.3} {
+			st.Pos = pos.Add(sim.Rotate(q, sim.Vec{x, .05, -12.8}))
+			if spot, ok := s.findSpawn(c.id, st); ok && spot.Pos == st.Pos {
+				break
+			}
+		}
+		return st
+	}
 	return s.clearSpawnAt(c.id, sim.SpawnStateAt(s.terrain, terrain.Normalize(pos.Add(sim.Rotate(q, sim.Vec{0, 0, -back})))))
 }
 
@@ -552,14 +563,31 @@ func (s *Server) seatFerry(f *ferry, v *vehicle, end int) {
 	}
 }
 
+// underFerry is whether p, in its frame, is where it or its ramp stands.
+func underFerry(p sim.Vec, margin float64) bool {
+	return math.Abs(p[0]) < 4.2+margin && p[1] > -3 && p[1] < 7 && p[2] > -12-margin && p[2] < 8+margin
+}
+
+// onFerryPad is whether p is on or beside a pad of the shuttles on this planet.
+func (s *Server) onFerryPad(p sim.Vec) bool {
+	for _, f := range s.ferries.lines {
+		for end := range 2 {
+			if end == 1 && !f.local() {
+				continue
+			}
+			if pos, q := s.ferryStands(f, end); underFerry(inFerry(p, pos, q), 4.5) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // clearFerryPad moves what is parked on its pad at an end out of its way, and at
 // the last moment whoever stands there.
 func (s *Server) clearFerryPad(f *ferry, end int, last bool) {
 	pos, q := s.ferryStands(f, end)
-	under := func(p sim.Vec, margin float64) bool {
-		l := inFerry(p, pos, q)
-		return math.Abs(l[0]) < 4.2+margin && l[1] > -3 && l[1] < 7 && l[2] > -12-margin && l[2] < 8+margin
-	}
+	under := func(p sim.Vec, margin float64) bool { return underFerry(inFerry(p, pos, q), margin) }
 	if last {
 		for _, c := range s.clients {
 			if c.seat == 0 && c.entity != nil && under(c.entity.State.Pos, .5) {

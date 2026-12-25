@@ -47,11 +47,13 @@ type Ferry struct {
 
 // FerryEnd is a pad: x and z in the frame of a zone, the port's without one,
 // or a pad of the station, from 0. Yaw turns the nose from +Z towards +X.
+// Height is that of a deck over the planet's datum.
 type FerryEnd struct {
-	Zone string     `json:"zone,omitempty"`
-	At   [2]float64 `json:"at,omitempty"`
-	Yaw  float64    `json:"yaw,omitempty"`
-	Pad  *int       `json:"pad,omitempty"`
+	Zone   string     `json:"zone,omitempty"`
+	At     [2]float64 `json:"at,omitempty"`
+	Height float64    `json:"height,omitempty"`
+	Yaw    float64    `json:"yaw,omitempty"`
+	Pad    *int       `json:"pad,omitempty"`
 }
 
 // Round is how long there and back takes, with both stops.
@@ -72,6 +74,9 @@ func (f *Ferry) check(reg *Registry) error {
 	for _, e := range []FerryEnd{f.Port, f.Far} {
 		if _, ok := reg.Zones[e.Zone]; e.Zone != "" && !ok {
 			return fmt.Errorf("no zone %q", e.Zone)
+		}
+		if e.Height < 0 || e.Height > 10 {
+			return fmt.Errorf("a pad %v m up", e.Height)
 		}
 	}
 	if f.Far.Pad == nil {
