@@ -1085,12 +1085,14 @@ namespace SpaceAdventure.Game
                 {
                     string[] kv = rebind.Split('=');
                     Key want = Enum.Parse<Key>(kv[1], true);
+                    Key was = UI.Binds.Of(kv[0]);
                     _controlsView.Listen(kv[0]);
                     await Wait(0.2);
                     Godot.Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = want, Keycode = want, Pressed = true });
                     await Wait(0.5);
                     GD.Print($"ui: rebind {kv[0]} -> {UI.Binds.Of(kv[0])} listening={_controlsView.Listening ?? "none"} (wanted {want})");
-                    UI.Binds.Reset();
+                    UI.Binds.Set(kv[0], was);
+                    UI.Binds.Save();
                     if (UI.Settings.ConfigPath.StartsWith("user://menu-test-")) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(UI.Settings.ConfigPath));
                 }
 

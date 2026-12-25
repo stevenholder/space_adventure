@@ -306,7 +306,7 @@ namespace SpaceAdventure.Game.UI
                 row.AddChild(button);
             }
             Button(now().Axis.ToString(), false, "Click for the next axis: yaw, pitch, roll or nothing", () => ((Binds.Turn)(((int)now().Axis + 1) % 4), now().Flip));
-            Button("Inverted", now().Flip, "Turn this axis round", () => (now().Axis, !now().Flip));
+            Button(now().Flip ? "Inverted" : "Normal", now().Flip, "Turn this axis round", () => (now().Axis, !now().Flip));
         }
     }
 }

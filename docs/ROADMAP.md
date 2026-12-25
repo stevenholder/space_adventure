@@ -2679,6 +2679,10 @@ borders". Decided by the owner: a trip takes 2 to 5 minutes. Defaults chosen, op
 | C280 | Leaving Haven, cruising and coming back crosses the border both ways as before, with the mesh demonstration still passing |
 | C281 | In a zone, on a deck, outside `space` and on a single host the drive does not start, and the pilot is told why |
 
+**Flight controls (#467, owner's request 2026-12-25).** The ship has its own keys and mouse axes, and running engines
+hold it up (`docs/GDD.md` "Input mapping"). Defaults chosen, open to review: up is the ship's own top and not the
+planet's; boost on `Ctrl`, engines on `I`; how fast a drift stops; and that coming down on `Shift` alone always lands softly.
+
 ## Starting worlds (user, 2026-12-19)
 
 Five planets at launch of Phase 35:

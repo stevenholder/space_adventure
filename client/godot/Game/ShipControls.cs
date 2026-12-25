@@ -40,6 +40,7 @@ public partial class Boot
     /// <summary>The keys that are a press and no level: cruise drive and engines.</summary>
     private void ShipKeys()
     {
+        _controlsView.Showing = Piloting ? "ship_" : "";
         if (!Piloting) { _enginesOff = false; return; }
         if (_input.Pressed(Binds.Of("ship_power")))
         {
