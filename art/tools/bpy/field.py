@@ -33,6 +33,10 @@ rubber = finish('Wheel rubber', '27282b', .88)
 yellow = finish('Crane enamel', 'f6b526', .41, .32)
 screen = finish('Board glass', '0c1a22', .22, .3)
 
+# The three operators, as their bases paint themselves.
+finish_blue, finish_red, finish_jade = [finish(n, c, .4, light=1.2) for n, c in
+                                       (('Compact lamp', '2458b8'), ('League lamp', 'bc442b'), ('Assembly lamp', '17664f'))]
+
 # Port coordinates of the origin of the ground pieces.
 ORIGIN = 0, 47
 PAD = 17, 44
@@ -282,6 +286,55 @@ word('STAGING', -13.4, 32.3, 1.05)
 word('EMPTY BAYS   READY FOR FREIGHT', -23.4, 32.3, .52, amber)
 save('bays', 'Six numbered freight staging bays with tie-down points')
 
+# Pad 02, for the three lines to the bases, and the paving round it.
+PAD2 = 20, 68
+more = {(i, j) for i in range(4, 14) for j in range(12, 24) if (i, j) not in cells and (i < 13 or 16 < j < 23)}
+for i, j in more:
+    x, z = T*i, 20.8+T*j
+    rect(x, z, T-.012, T-.012, .029, slab if abs(z-PAD2[1]) < 7.5 and x > 8 else tarmac)
+    for a, b in ((1, 0), (0, 1), (0, -1)):
+        if (i+a, j+b) in cells or (i+a, j+b) in more:
+            continue
+        px, pz = x+a*T/2, z+b*T/2
+        flat([(px-b*T/2, pz-a*T/2), (px+b*T/2, pz+a*T/2), (px+b*T/2+a*.3, pz+a*T/2+b*.3), (px-b*T/2+a*.3, pz-a*T/2+b*.3)], .02, ink)
+x, z = PAD2
+# The box it needs, open on the side of the ramp.
+low, high, back, front = z-6.4, z+6.4, x-11.2, x+9.8
+for a, b in (((back, low), (front-1.6, low)), ((back, high), (front-1.6, high)), ((front, low+1.6), (front, high-1.6)),
+             ((front-1.6, low), (front, low+1.6)), ((front-1.6, high), (front, high-1.6))):
+    line(a, b, .2, .037, brass, 1.5, .5)
+for s in (-1, 1):
+    for j in range(8):
+        lamp(back+1.2+2.6*j, z+6.75*s, sun, .28, .1)
+ring(x, z, 4.6, .12, .037, paint, 40)
+ring(x, z, 4.95, .3, .037, amber, 40, .5)
+word('02', x+.2, z, 4.4, paint, -90, .038)
+for s in (-1, 1):
+    line((x-7.4, z+4.6*s), (x-5.2, z+4.6*s), .16, .037, amber)
+    line((x+5.2, z+4.6*s), (x+7.4, z+4.6*s), .16, .037, amber)
+    line((x-10.4, z+2.05*s), (x-11.8, z+2.05*s), .16, .038, amber)
+    for j in range(4):
+        lamp(x-11.9+.55*j, z+2.35*s, warm, .3, .1)
+for j in range(3):
+    lamp(x+5.9+1.1*j, z, mint, .1, .5)
+flat([(x+8.6, z-.5), (x+8.6, z+.5), (x+9.4, z)], .037, amber)
+for j in range(6):
+    u = z-1.75+.6*j
+    flat([(x-11.75, u), (x-11.75, u+.28), (x-11.1, u+.62), (x-11.1, u+.34)], .038, amber)
+word('BREAKWATER   KILN   CANOPY', x-8.3, z+.1, .5, paint, -90)
+save('pad2', 'Pad 02 for the shuttles to the bases, with its paving')
+
+# From the shuttle gate along the ship row to pad 02.
+for j in range(9):
+    y = 27.2+4.4*j+(4.4 if j else 0)
+    for s in (-1, 1):
+        flat([(7.05+.42*s, y-.3), (7.05, y+.1), (7.05, y+.36), (7.05+.42*s, y-.04)], .041, paint)
+word('02', 7.05, 28.1, .9)
+word('PAD 02', 7.0, 65.2, .62)
+line((7.05, 66.2), (7.05, 67.6), .14, .041, paint)
+flat([(7.05, 67.4), (7.05, 68.6), (7.9, 68)], .041, paint)
+save('way2', 'Painted way along the ship row to pad 02')
+
 # ---- standing pieces ----------------------------------------------------
 def pole(x, y, a, b, r, c, n=10):
     tube([(x, y, a), (x, y, b)], r, c, n)
@@ -333,6 +386,39 @@ for x in (-1.4, 1.4):
     box(x, 0, 4.36, .1, .1, .28, steel)
     box(x, 0, 4.53, .13, .13, .1, sun)
 save('departures', 'Two-sided departures board on two posts', -38, 8, 0)
+
+# The lines to the bases, one row each, on both sides.
+for s in (-1, 1):
+    x = s*2.3
+    box(x, 0, .22, .5, .74, .62, ink, .05)
+    box(x, 0, .56, .36, .56, .1, brass)
+    box(x, 0, 2.3, .2, .26, 4.3, steel, .03)
+    for z in (1.1, 1.24, 1.38):
+        box(x, 0, z, .235, .295, .06, brass)
+box(0, 0, 3.24, 5.7, .34, 2.3, steel, .06)
+for s in (-1, 1):
+    box(0, s*.16, 4.06, 5.46, .1, .5, navy, .02)
+    for j in range(3):
+        box(0, s*.16, 3.47-.52*j, 5.46, .1, .46, screen, .02)
+        for t in (-1, 1):
+            box(t*2.62, s*.215, 3.47-.52*j, .09, .04, .3, (finish_blue, finish_red, finish_jade)[j])
+    box(0, s*.33, 4.44, 5.7, .52, .09, ivory, .02)
+    box(0, s*.36, 4.38, 5.0, .16, .05, warm)
+for x in (-1.8, 1.8):
+    box(x, 0, 4.6, .1, .1, .28, steel)
+    box(x, 0, 4.77, .13, .13, .1, sun)
+save('lines', 'Two-sided board with a row for each line to the bases', -38, 14, 0)
+
+# Finger post at the fork of the ways.
+box(0, 0, .16, .5, .5, .44, ink, .05)
+box(0, 0, 1.7, .16, .16, 3.1, steel, .02)
+for z in (1.0, 1.14):
+    box(0, 0, z, .2, .2, .07, brass)
+for z, c in ((2.86, navy), (2.3, navy)):
+    box(0, 0, z, 2.5, .12, .46, c, .02)
+    box(0, 0, z+.25, 2.56, .16, .05, ivory)
+box(0, 0, 3.3, .13, .13, .12, sun)
+save('post', 'Finger post for the two shuttle pads', -38, 20, 0)
 
 # Waiting shelter. Open to the ramp, glazed at the back and one end.
 for s in (-1, 1):

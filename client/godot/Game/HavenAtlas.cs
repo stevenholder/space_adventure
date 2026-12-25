@@ -189,7 +189,7 @@ internal partial class HavenAtlas : Control
                 "Old scrapyard"=>new(-157,-30), "Abandoned camp"=>new(18,-20),
                 "Kiln League"=>new(-115,19), "Canopy Assembly"=>new(-52,20),
                 "Vex  /  Missions"=>new(-172,-54), "Mira  /  Market"=>new(-112,24), "Foundry"=>new(8,-68),
-                "South Common"=>new(-58,18), "Shuttle Pad"=>new(26,16), "Cargo Yard"=>new(-150,-15), "Salvage Yard"=>new(-151,12),
+                "South Common"=>new(-58,18), "Shuttle Pad"=>new(26,16), "Pad 02"=>new(26,-16), "Cargo Yard"=>new(-150,-15), "Salvage Yard"=>new(-151,12),
                 "East mine"=>new(-16,25), "Eastern herd"=>new(-123,-52), _=>new(18,-17)
             };
             string label=s.Name.ToUpperInvariant();
@@ -305,6 +305,7 @@ internal partial class HavenAtlas : Control
         Area(-19.2f,40,21.6f,36,paving.Darkened(.12f));
         Area(19.2f,28,21.6f,12,paving);
         DrawCircle(Screen(new(17,44)),13/Metres,paving);
+        Area(20.4f,66.4f,24,20.4f,paving);
         Route(road,new(-82,31),new(-34,0),new(22,0),new(69,31));
         Route(road,new(-34,0),new(89,0));
         Route(road,new(0,88),new(0,77));
@@ -324,6 +325,7 @@ internal partial class HavenAtlas : Control
         for(int z=25;z<=65;z+=10) Area(0,z,7.6f,8.2f,Paper,1.5f);
         foreach(float x in new[]{-13.5f,-23.7f})
             for(int z=36;z<=48;z+=6) Area(x,z,5.4f,4.8f,Gold,1.5f);
+        Area(20,68,21,12.8f,Gold,2);
         DrawArc(Screen(new(17,44)),10.5f/Metres,0,Mathf.Tau,48,Gold,2,true);
         DrawCircle(Screen(new(0,13.4f)),21,Rule);
         DrawArc(Screen(new(0,13.4f)),21,0,Mathf.Tau,40,Gold,2,true);

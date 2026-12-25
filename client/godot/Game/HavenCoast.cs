@@ -145,6 +145,9 @@ internal static class HavenCoast
             vec2 pad=abs(q-vec2(17.,44.));
             float field_edge=min(min(max(row.x,row.y),max(yardland.x,yardland.y)),
                 min(max(court.x,court.y),max(max(pad.x,pad.y),(pad.x+pad.y)*.72)-13.6));
+            // Pad 02 and the paving between the two pads.
+            vec2 pad2=abs(q-vec2(20.4,63.))-vec2(12.,15.);
+            field_edge=min(field_edge,max(pad2.x,pad2.y));
             // Trodden along the foot of the outer wall.
             vec2 wall=abs(q-vec2(0.,50.))-vec2(34.,28.);
             field_edge=min(field_edge,abs(max(wall.x,wall.y))-.4);
@@ -355,7 +358,7 @@ internal static class HavenCoast
     {
         if (Wall(x,z)<margin || new Vector2(Mathf.Abs(x)-13.9f,z-17).Length()<3.5f+margin) return true;
         if (z<19 || Mathf.Abs(x)>32.4f+margin || z>77.2f+margin) return false;
-        return Mathf.Abs(x)<8.4f+margin || (x<0 ? z<58+margin : z<34+margin ||
+        return Mathf.Abs(x)<8.4f+margin || (x<0 ? z<58+margin : z<34+margin || z>48-margin ||
             Mathf.Max(Mathf.Abs(x-17),Mathf.Max(Mathf.Abs(z-44),(Mathf.Abs(x-17)+Mathf.Abs(z-44))*.72f))<13.8f+margin);
     }
 

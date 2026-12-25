@@ -342,6 +342,12 @@ func TestHavenLandingField(t *testing.T) {
 		walk(t, s.solid, [2]float64{0, 8}, [2]float64{0, 23.5}, ramp)
 		walk(t, s.solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, ramp)
 	})
+	// Pad 02, for the lines to the bases: middle (20, 68), nose east.
+	ramp2 := [2]float64{8.2, 68}
+	t.Run("gate to pad 02", func(t *testing.T) {
+		walk(t, s.solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, [2]float64{7, 29}, [2]float64{7, 66}, ramp2, [2]float64{0, 74}, [2]float64{0, 90})
+		walk(t, s.solid, ramp, [2]float64{8, 29}, [2]float64{7, 34}, ramp2)
+	})
 	bays := [][2]float64{{-13.5, 36}, {-13.5, 42}, {-13.5, 48}, {-23.7, 36}, {-23.7, 42}, {-23.7, 48}}
 	t.Run("gate to bays", func(t *testing.T) {
 		for _, bay := range bays {
@@ -364,6 +370,7 @@ func TestHavenLandingField(t *testing.T) {
 		}
 		walk(t, solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, ramp)
 		walk(t, solid, [2]float64{0, 13.4}, [2]float64{-5, 18}, [2]float64{-8, 20}, [2]float64{-8, 28}, [2]float64{-10, 30}, [2]float64{-18.6, 30}, bays[1])
+		walk(t, solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, [2]float64{7, 29}, [2]float64{7, 66}, ramp2)
 		// The cart lane, between two berths.
 		walk(t, solid, [2]float64{-18.6, 30}, [2]float64{0, 30}, [2]float64{15, 30}, ramp)
 		// On to Breakwater, on either side.
@@ -473,6 +480,11 @@ func TestHavenLandingField(t *testing.T) {
 			}
 		}
 		free("ramp foot", 17, 30.5, 1)
+		for x := 5.5; x <= 30; x += .5 {
+			for z := 61.5; z <= 74.5; z += .5 {
+				free("pad 02", x, z, .25)
+			}
+		}
 		for i, bay := range bays {
 			for x := -2.6; x <= 2.6; x += .4 {
 				for z := -2.2; z <= 2.2; z += .4 {

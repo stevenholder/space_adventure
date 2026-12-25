@@ -206,6 +206,7 @@ public partial class Boot
         yield return Local("East mine", "Ore for the foundry.", 26, 0);
         // docs/SHUTTLE.md "Where": the foot of the shuttle's ramp and the middle of the bays.
         yield return Local("Shuttle Pad", "Free shuttle to Haven Station.", 17, 32);
+        yield return Local("Pad 02", "Free shuttles to the three bases.", 8, 68);
         yield return Local("Cargo Yard", "Staging bays for freight.", -18.6, 42);
         yield return Local("South Common", "Build beyond the south gate.", 0, -22);
         foreach (var site in _character.Defs.Security)
@@ -279,7 +280,7 @@ public partial class Boot
                 return new(pin.Name, "East gate, then follow the southeast road to the basalt ridge", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Breakwater Compact")
                 return new(pin.Name, "Past the landing pad and the ship berths to the north gate, then follow the causeway", $"[{mapKey}] Manage pin");
-            if (nearPort && pin.Name == "Shuttle Pad" && Viewer.Pos.Z < 22)
+            if (nearPort && pin.Name is ("Shuttle Pad" or "Pad 02") && Viewer.Pos.Z < 22)
                 return new(pin.Name, "Shuttle gate behind the landing pad, then along the lit path to the ramp", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Cargo Yard" && Viewer.Pos.Z < 22)
                 return new(pin.Name, "Cargo gate behind the landing pad, then through the yellow portal", $"[{mapKey}] Manage pin");

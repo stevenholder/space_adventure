@@ -142,6 +142,28 @@ internal sealed class HavenPort
                     Status(3.06f,.225f*face,.31f); // 24 characters fit
                 }
                 break;
+            case "field.lines":
+                foreach (int face in new[]{-1,1})
+                {
+                    Sign("PAD   02     /     SHUTTLES TO THE BASES",4.06f,.225f*face,.27f,"fff1d2");
+                    float row=3.47f;
+                    foreach (var (name,far) in new[]{("BREAKWATER","compact"),("KILN","league"),("CANOPY","assembly")})
+                    {
+                        Sign(name,row,.225f*face,.25f,"fff1d2");
+                        pivot.GetChild<Label3D>(-1).Position=new(-1.55f*face,row,.225f*face);
+                        Status(row,.225f*face,.22f,far);
+                        pivot.GetChild<Label3D>(-1).Position=new(.95f*face,row,.225f*face);
+                        row-=.52f;
+                    }
+                }
+                break;
+            case "field.post":
+                // Its -Z side meets whoever comes from the gate. There the ship row is to the right.
+                Sign("<   PAD 01     STATION",2.86f,-.095f,.24f,"fff1d2");
+                Sign("PAD 02     BASES   ^",2.3f,-.095f,.24f,"ffc36c");
+                Sign("SHUTTLE GATE",2.86f,.095f,.24f,"fff1d2");
+                Sign("HAVEN PORT",2.3f,.095f,.24f,"fff1d2");
+                break;
             case "field.portal":
                 foreach (int face in new[]{-1,1})
                 {
@@ -356,7 +378,7 @@ internal sealed class HavenPort
                     "haven.salvage" => ("SALVAGE YARD", "W   RECLAIM     /     SW   CANOPY"),
                     "haven.causeway" => ("NORTH CAUSEWAY", "N   BREAKWATER COMPACT"),
                     "haven.gate.field" => ("LANDING FIELD", "SHIP BERTHS     /     N   CAUSEWAY"),
-                    "haven.gate.shuttle" => ("SHUTTLE", "HAVEN STATION"),
+                    "haven.gate.shuttle" => ("SHUTTLES", "PAD 01   STATION     /     PAD 02   BASES"),
                     "haven.gate.cargo" => ("CARGO YARD", "STAGING BAYS   01 - 06"),
                     _ => ("SOUTH COMMON", "S   OPEN BUILDING PLOTS")
                 };
@@ -409,6 +431,6 @@ internal sealed class HavenPort
                 break;
         }
         string prefix=model.Contains('.') ? "struct." : "struct.haven.";
-        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.pad" or "field.bays",model.StartsWith("breakwater.") && !Near(Frame.Site(anchor)),model.StartsWith("kiln."),model.StartsWith("canopy.")));
+        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.way2" or "field.pad" or "field.pad2" or "field.bays",model.StartsWith("breakwater.") && !Near(Frame.Site(anchor)),model.StartsWith("kiln."),model.StartsWith("canopy.")));
     }
 }

@@ -74,6 +74,8 @@ The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78
 |---|---|
 | Berths 1 to 5 for player ships | x 0, z 25, 35, 45, 55, 65; nothing solid within 6.4 m of the line |
 | Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
+| Pad 02 for the lines to the bases, foot of the ramp | (20, 68), (8.2, 68); clear box x 5.5 to 30, z 61.5 to 74.5 |
+| Board of the three lines, finger post | (11.2, 59.2), (9.4, 27.2); a painted way along x 7 leads from the shuttle gate to pad 02 |
 | Departures board, shelter | (20.4, 26), (25.4, 28.2); a second board in the square at (4, 20.2), between the field gate and the shuttle gate |
 | Cart lane, across the ship row between berths 1 and 2 | z 30, x -26 to 17 |
 | Cargo yard: portal, bays 01 to 03 and 04 to 06 | (-9.7, 30), x -13.5 and x -23.7 at z 36, 42, 48 |
@@ -81,9 +83,9 @@ The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78
 
 Keep the circle of 13.5 m round the pad clear above the paint: the shuttle turns in it. The ground power unit is outside it at (32.2, 43.6). Looking north, east is on the left.
 
-The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the circle. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 24 characters.
+The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the circle. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 24 characters. The board of the lines (`haven.field.lines`) has one such label for each line, with the line's id in its metadata `line`.
 
-The models are in `art/tools/bpy/field.py`. The five ground pieces (`deck`, `row`, `ways`, `pad`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
+The models are in `art/tools/bpy/field.py`. The seven ground pieces (`deck`, `row`, `ways`, `way2`, `pad`, `pad2`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
 
 ### Landing fields of the bases
 
