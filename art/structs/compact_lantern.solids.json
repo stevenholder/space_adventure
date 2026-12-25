@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.lantern",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.15, 0.0], "half": [0.525, 1.75, 0.425], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

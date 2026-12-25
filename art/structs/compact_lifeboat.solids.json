@@ -1,0 +1,8 @@
+{
+ "id": "struct.compact.lifeboat",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.1, -0.3], "half": [1.8, 0.9, 4.8], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [0.0, 1.7, -0.4], "half": [1.2, 0.95, 1.9], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.paving",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.22, 0.0], "half": [8.0, 0.3, 8.0], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

@@ -39,6 +39,7 @@ def daylight(elevation=38, azimuth=215, strength=.2):
     sc.cycles.samples = 48
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 5
+    sc.cycles.transparent_max_bounces = 64      # leaves stand behind leaves
     sc.view_settings.view_transform = 'AgX'
     sc.view_settings.look = 'AgX - Medium High Contrast'
     sc.render.image_settings.file_format = 'JPEG'
@@ -88,6 +89,7 @@ def main():
     a.add_argument('--el', type=float, default=22)
     a.add_argument('--size', type=int, default=1000)
     a.add_argument('--fov', type=float, default=40)
+    a.add_argument('--ground', type=float, default=0, help='height of the ground; under -3 it is water')
     a.add_argument('--solids', action='store_true')
     a.add_argument('--cut', type=float)
     a.add_argument('--eye')
@@ -125,12 +127,12 @@ def main():
                 c.data.materials.append(blue if s['kind'] == 'tread' else red)
         lo = Vector(map(min, lo, l+dx))
         hi = Vector(map(max, hi, h+dx))
-    bpy.ops.mesh.primitive_plane_add(size=4000)
-    bpy.context.object.data.materials.append(plain('ground', (.12, .105, .07)))
+    bpy.ops.mesh.primitive_plane_add(size=4000, location=(0, 0, o.ground))
+    bpy.context.object.data.materials.append(plain('ground', (.12, .105, .07) if o.ground > -3 else (.02, .16, .17)))
     if not o.eye:
         bpy.ops.mesh.primitive_cylinder_add(radius=.22, depth=1.8, location=(lo.x-.8, hi.y+.3, .9))
         bpy.context.object.data.materials.append(plain('figure', (.8, .25, .05)))
-    lo.z = max(lo.z, 0)
+    lo.z = max(lo.z, o.ground)
     mid, r = (lo+hi)/2, (hi-lo).length/2
     if o.eye:
         camera([float(v) for v in o.eye.split(',')], [float(v) for v in o.at.split(',')], o.fov)

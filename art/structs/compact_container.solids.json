@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.container",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.33, 0.0], "half": [3.0, 1.33, 1.25], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

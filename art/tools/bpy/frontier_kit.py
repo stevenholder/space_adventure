@@ -31,7 +31,7 @@ STOREY, FLOOR = 4.0, .08                # a ground floor's top: a body steps 0.1
 SLOPE = 34.                             # stairs; the most is 35
 sides = (-1, 1)
 G = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))   # Blender -> the game's frame
-_kit, _solids, _points, _marks, _paints, _rows = '', [], [], {}, {}, []
+_kit, _solids, _points, _pits, _marks, _paints, _rows = '', [], [], [], {}, {}, []
 _fine = 0
 
 
@@ -42,7 +42,7 @@ def kit(name):
 
 # ---- finishes ----------------------------------------------------------------------------------
 
-SPAN = dict(concrete=4, plate=4, steel=4, ribs=2, tarmac=8, slabs=4, tread=1, cloth=2, timber=2, leaves=2, shell=4)
+SPAN = dict(concrete=4, plate=4, steel=4, ribs=2, tarmac=8, slabs=4, tread=1, cloth=2, timber=2, leaves=2, shell=4, rooms=4, plaster=4)
 
 
 def paint(name, rgb, rough=.8, metal=0., light=0., tex=None, span=None, alpha=1., bump=1., card=False):
@@ -72,6 +72,8 @@ def paint(name, rgb, rough=.8, metal=0., light=0., tex=None, span=None, alpha=1.
         nt.links.new(sheet('', False), mix.inputs[6])
         mix.inputs[7].default_value = m.diffuse_color
         nt.links.new(mix.outputs[2], p.inputs['Base Color'])
+        if light:
+            nt.links.new(mix.outputs[2], p.inputs['Emission Color'])
         sep = nt.nodes.new('ShaderNodeSeparateColor')
         nt.links.new(sheet('_r', True), sep.inputs[0])
         for out, k, to in (('Green', rough, 'Roughness'), ('Blue', metal, 'Metallic')):
@@ -112,6 +114,11 @@ def point(name, x, y, z=0., turn=0.):
     """door, bay, stock.N, post.N, work.N, capture, spawn, roof: where the feet are and where one looks."""
     c = G @ Vector((x, y, z))
     _points.append(dict(name=name, pos=[round(v, 3) for v in c], yaw=round(-turn % 360, 2)))
+
+
+def pit(x0, y0, x1, y1):
+    """No ground under this part: water or a gorge. For the checker only."""
+    _pits.append([round(v, 3) for v in (-x1, y0, -x0, y1)])
 
 
 @contextlib.contextmanager
@@ -476,6 +483,8 @@ def stairs(x, y, z0, z1, turn, color, w=DOOR[0], hand=None, rails='lr', shut=Fal
             q = p+go*run+Vector((0, 0, rise))
             rail([tuple(p), tuple(q)], 0, hand or color)
     head = foot+go*run
+    p = head+go*.14                                   # a lip, so that a floor may begin a hand further on
+    box(p.x, p.y, z1-.06, w, .3, .1, step or color, turn, hard=True)
     return head.x, head.y
 
 
@@ -497,7 +506,7 @@ def ramp(x, y, z0, z1, turn, w, long, color, side=None, deep=1.5):
     m = f+go*long/2+Vector((0, 0, (z0+z1)/2))-n*.3
     solid(*m, w, math.hypot(long, z1-z0), .6, turn, math.degrees(tilt))
     if deep > .8:
-        solid(*(f+go*long*.5), min(z0, z1)-deep/2-.05, w, long, deep-.1, turn)
+        solid(*(f+go*long*.5)[:2], min(z0, z1)-deep/2-.05, w, long, deep-.1, turn)
 
 
 def letters(text, x, y, z, size, turn, color, out=.02):
@@ -519,15 +528,99 @@ def letters(text, x, y, z, size, turn, color, out=.02):
                 pass                                  # a stroke that crosses itself in the font
 
 
+# ---- greenery: tufts on crossed cards, one sheet for all ---------------------------------------------------
+
+TUFT = dict(leaf=(0, .5), small=(.5, .5), grass=(0, 0), heather=(.5, 0))
+FOLIAGE = 'Foliage'
+
+
+def _foliage():
+    if FOLIAGE not in sk.materials:
+        sk.finish(FOLIAGE, 'ffffff', .85)
+        m = sk.materials[FOLIAGE]
+        m.surface_render_method = 'DITHERED'
+        _paints[FOLIAGE] = dict(rgb=[1, 1, 1], rough=.85, metal=0, light=0, tex=None, span=0, alpha=1, bump=1)
+    return FOLIAGE
+
+
+def card(at, size, normal, kind, spin=0., out=None, w=1.):
+    """One tuft: a square with alpha, its middle at `at`. out: the way its light falls (else its normal)."""
+    bm = sk.bm
+    uv = bm.loops.layers.uv.get('UVMap') or bm.loops.layers.uv.new('UVMap')
+    lay = bm.loops.layers.float_vector.get('soft') or bm.loops.layers.float_vector.new('soft')
+    n = Vector(normal).normalized()
+    u = Vector((0, 0, 1)).cross(n)
+    u = u.normalized() if u.length > .05 else Vector((1, 0, 0))
+    v = n.cross(u)                                     # its front looks along n: the game turns the light of a back
+    c, s = math.cos(spin), math.sin(spin)
+    u, v = u*c+v*s, v*c-u*s
+    f = face([Vector(at)+u*(a*size*w/2)+v*(b*size/2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], _foliage())
+    x, y = TUFT[kind]
+    for l, (a, b) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        l[uv].uv = (x+.004+a*.492, y+.004+b*.492)
+        l[lay] = Vector(out or normal).normalized()
+
+
+def _dots(n, seed):
+    """n directions, evenly over a ball."""
+    for i in range(n):
+        z = 1-2*(i+.5)/n
+        a = i*2.399963+seed
+        r = math.sqrt(1-z*z)
+        yield Vector((r*math.cos(a), r*math.sin(a), z))
+
+
+def crown(x, y, z, r, h, n, size, kind='leaf', seed=0):
+    """A ball of tufts, its middle at x y z."""
+    for i, d in enumerate(_dots(n, seed)):
+        if d.z < -.75:
+            continue
+        k = .72+.28*math.sin(i*7.3+seed)
+        p = Vector((x+d.x*r*k, y+d.y*r*k, z+d.z*h*k))
+        lean = (d+Vector((math.sin(i*3.1), math.cos(i*4.7), math.sin(i*1.7)))*.55)
+        card(p-d*size*.3, size*(.8+.25*math.sin(i*5.7)**2), lean, kind, i*1.3, d+Vector((0, 0, .5)))
+
+
+def shrub(x, y, z, r, kind='small', seed=0):
+    """A bush, or a stand of grass or heather, on the ground at z: 5 to 14 tufts."""
+    if kind in ('grass', 'heather'):
+        for i in range(3):
+            a = math.pi*(i+.3*seed)/3
+            card((x, y, z+r*.95), 2*r, (math.cos(a), math.sin(a), .12), kind, 0, (math.cos(a)*.3, math.sin(a)*.3, 1))
+    else:
+        crown(x, y, z+r*.5, r*.75, r*.6, 14, r*1.25, kind, seed)
+
+
+def tree(x, y, z, h, bark, kind='leaf', seed=0, wide=.36, n=120, tall=.62, hard=True):
+    """A broad tree h metres high: a bent trunk, three limbs, a crown of tufts."""
+    r = h*wide
+    lean = Vector((math.sin(seed*2.1), math.cos(seed*1.3), 0))*h*.05
+    fork = Vector((x, y, z+h*.38))+lean
+    sk.tube([Vector((x, y, z-.3)), Vector((x, y, z+h*.18))+lean*.3, fork], h*.028+.03, bark, 7, smooth=True)
+    top = Vector((x, y, z+h*(1-tall/2)))+lean
+    parts = 5
+    for i in range(parts):
+        a = math.tau*i/parts+seed
+        q = top+Vector((math.cos(a)*r*.55, math.sin(a)*r*.55, h*tall*(.1 if i % 2 else -.14)))
+        if i < 4:
+            sk.tube([fork-Vector((0, 0, h*.05)), (fork+q)/2+Vector((0, 0, -.1*r)), q], h*.012+.015, bark, 5, smooth=True)
+        crown(q.x, q.y, q.z, r*.58, h*tall*.36, round(n/(parts+1)), h*.17, kind, seed+i)
+    crown(top.x, top.y, top.z+h*tall*.22, r*.55, h*tall*.3, round(n/(parts+1)), h*.17, kind, seed+9)
+    if hard:
+        solid(x+lean.x*.3, y+lean.y*.3, z+h*.2, h*.06+.08, h*.06+.08, h*.4+.6)
+
+
 # ---- export --------------------------------------------------------------------------------------------
 
 def _uv(bm):
     """Sheets are laid in metres: across a wall and up it; from above for floors. What is curved
     (frontier_curve) brings its own metres along, in the layer 'metres'."""
-    uv = bm.loops.layers.uv.new('UVMap')
+    uv = bm.loops.layers.uv.get('UVMap') or bm.loops.layers.uv.new('UVMap')
     own, laid = bm.loops.layers.uv.get('metres'), bm.faces.layers.int.get('laid')
     names = list(sk.materials)
     for f in bm.faces:
+        if names[f.material_index] == FOLIAGE:
+            continue
         n, k = f.normal, _paints.get(names[f.material_index], {}).get('span', 4)
         if laid and f[laid]:
             for l in f.loops:
@@ -557,6 +650,10 @@ def _object(name, bm):
     bm.to_mesh(mesh)
     if look:
         mesh.normals_split_custom_set_from_vertices(lit)   # 0 0 0 keeps the normal it has
+    soft = mesh.attributes.get('soft')
+    if soft:                                           # tufts take their light as the crown they are in
+        mesh.normals_split_custom_set([Vector(v.vector) for v in soft.data])
+        mesh.attributes.remove(mesh.attributes['soft'])
     for m in sk.materials.values():
         mesh.materials.append(m)
     o = bpy.data.objects.new(name, mesh)
@@ -593,7 +690,12 @@ def _write(path, objs):
         if p['alpha'] < 1:
             m['alphaMode'] = 'BLEND'
             m['doubleSided'] = True
-        if p['tex'] and p['card']:
+        if m['name'] == FOLIAGE:
+            used['foliage'] = len(images)
+            images.append('../tex/frontier_foliage.png')
+            pbr['baseColorTexture'] = {'index': used['foliage']}
+            m.update(alphaMode='MASK', alphaCutoff=.4, doubleSided=True)
+        elif p['tex'] and p['card']:
             m.update(alphaMode='MASK', alphaCutoff=.4)
             m.pop('doubleSided', None)
             if p['tex'] not in used:
@@ -605,6 +707,8 @@ def _write(path, objs):
                 used[p['tex']] = len(images)
                 images += [f"../tex/frontier_{p['tex']}{e}.jpg" for e in ('', '_n', '_r')]
             i = used[p['tex']]
+            if p['light']:
+                m['emissiveTexture'] = {'index': i}
             pbr['baseColorTexture'] = {'index': i}
             pbr['metallicRoughnessTexture'] = {'index': i+2}
             m['normalTexture'] = {'index': i+1, 'scale': p['bump']}
@@ -651,8 +755,11 @@ def export(key, text, lod=None):
     file = f'structs/{_kit}_{key}'
     _row(key, file+'.glb', tris, _write(sk.art/(file+'.glb'), objs), text)
     doc = dict(id=f'struct.{_kit}.{key}', solids=list(_solids), points=list(_points))
+    keys = ('solids', 'points')
+    if _pits:
+        doc['pits'], keys = list(_pits), keys+('pits',)
     lines = [' "id": '+json.dumps(doc['id'])]
-    for k in ('solids', 'points'):
+    for k in keys:
         lines.append(f' "{k}": ['+(',\n  '.join(['']+[json.dumps(r) for r in doc[k]])[1:] if doc[k] else '')+(']' if not doc[k] else '\n ]'))
     (sk.art/(file+'.solids.json')).write_text('{\n'+',\n'.join(lines)+'\n}\n')
     if tris > 2000:
@@ -695,6 +802,7 @@ def export(key, text, lod=None):
     _marks.clear()
     _solids.clear()
     _points.clear()
+    _pits.clear()
 
 
 def done():
