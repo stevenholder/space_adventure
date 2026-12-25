@@ -527,10 +527,17 @@ own write, never from a later read:
   `metadata.generation` for each Deployment is the generation OUR write
   produced (measured on kind: the response carries the new generation but
   the OLD revision annotation, which the controller writes a moment later;
-  an unchanged `set image` returns nothing);
+  an unchanged `set image` returns nothing). The write is made under a
+  field manager with a new name each time, so the response's
+  `metadata.managedFields` lists under that name exactly the fields this
+  write changed: whether the pod template is one of them is written down
+  too (measured on kind: an unchanged `apply` lists nothing, also right
+  after somebody's `rollout restart`; a new image lists the template);
 - the **applied record** (`baseline.sh --after-apply`): accepted only if
   the response generation is the baseline's (a no-op write) or the
-  baseline's + 1 (our write, nobody else's in between), and, once the
+  baseline's + 1 **and the response shows that our write changed the pod
+  template** (without that the + 1 can be a restart that somebody made
+  between the baseline and our unchanged write, #159), and, once the
   controller has settled (`observedGeneration >= generation`), the
   Deployment's generation EQUALS the response generation. Higher means
   someone wrote after us (a `rollout restart`, scale, edit) before the
