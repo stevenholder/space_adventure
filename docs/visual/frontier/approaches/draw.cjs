@@ -19,7 +19,14 @@ async function draw(id,site){
  }
  const raw=Buffer.alloc(W*H*3),prev=new Float64Array(W)
  const cold=site.terrain==='ice',red=['rust','quarry','scree'].includes(site.terrain)
- const water=(x,y)=>id==='C10'&&x>67+6*sin(y*.11)&&abs(y-(7+(x-72)*.18))>10
+ function water(x,y){
+   if(id==='C10')return x>67+6*sin(y*.11)&&abs(y-(7+(x-72)*.18))>10
+   if(['C3','A3','C4'].includes(id))return y< -69+3*sin(x*.06)
+   if(id==='A2')return y>60+max(0,abs(x)-100)*1.2
+   if(id==='C1')return x>104+sin(y*.06)*6&&y< -62
+   if(id==='A4')return y< -108+5*sin(x*.07)
+   return false
+ }
  for(let j=0;j<H;j++){
    let last=0
    for(let i=0;i<W;i++){
@@ -84,6 +91,20 @@ async function draw(id,site){
      for(let p of [path[0],path.at(-1)])circle(X(p[0]),Y(p[1]),10,gold)
    }
  }
+ if(['A3','C3','C4'].includes(id)){
+   line([[-118,-66],[112,-66]],17,'#36464d')
+   for(const x of [-90,-63,5,86]){
+     line([[x,-66],[x,-94]],40,'#29383e')
+     line([[x,-66],[x,-94]],34,'#cfac79','6 3')
+   }
+   if(id==='C4')line([[59,-63],[59,-93]],104,'#959896')
+ }
+ if(id==='A2'){
+   line([[-98,60],[102,60]],30,ink)
+   line([[-98,60],[102,60]],23,'#c5b69e','34 3')
+   line([[72,61],[72,29],[109,29],[160,12]],59,'#509cb5')
+   line([[72,61],[72,29],[109,29],[160,12]],32,'#ace4ea','8 9')
+ }
  for(let r of roads.filter(r=>r.width>3)){
    line(r.points,k*r.width+9,'#534736')
    line(r.points,k*r.width+4,'#ded0ad')
@@ -93,11 +114,24 @@ async function draw(id,site){
    if(width<3){line(points,width*k+3,ink);line(points,width*k,'#ffe3ab');line(points,4,ink,'7 11')}
    else line(points,3,width>=10?gold:paper,'24 18')
  }
+ for(const [kind,...pts] of site.details||[]){
+   if(kind==='row')continue
+   const [width,color]={
+     belt:[5,'#e2944d'],ditch:[4,'#87c5b8'],trench:[4,'#80adc4'],steps:[4,'#d8e8ea'],
+     slip:[7,'#dbb27e'],walk:[4,'#9be6da'],pit:[4,'#ec997b'],berm:[8,'#b07651'],
+     ramp:[9,'#d9c190'],fence:[1,'#fae88b']
+   }[kind]
+   line(pts,k*width+5,ink)
+   line(pts,k*width,color)
+   line(pts,k*width*.68,kind==='berm'?'#e0ab7f':ink)
+   line(pts,3,color,kind==='steps'?'3 6':'11 6')
+ }
  if(id==='L5'||id==='mine-10')line(site.pads.slice(0,2).map(p=>p.slice(1,3)),k*2.5,ink)
  for(let i=0;i<site.pads.length;i++){
    const [label,a,b,w,h]=site.pads[i],x=X(a),y=Y(b),u=w*k,v=h*k
    let field=/plots|Market|Drums|Terraces|houses|slabs|Grazing|Reeds|Grove|Staging|Freight|Bales/.test(label)
    let tint=/Fibre plots|Bales/.test(label)?'#9f76bb':/Grazing|Grove|Reeds/.test(label)?'#788f55':red?'#c36b48':'#6d91a7'
+   if(site.details)tint=id[0]==='A'?'#37896b':red?'#bd5030':'#3865b0'
    if(!/fin|Boulder|cut|Ridge|Tailings|Grove|Grazing|Reeds|Pool/.test(label))rect(x-u/2+6,y-v/2+8,u,v,'#1d221ca8',4)
    if(/fin|Boulder|cut|Ridge|Tailings|Grove|Grazing|Reeds|Pool/.test(label)){
      const col=/Pool/.test(label)?'#468c9f':/Grove|Grazing|Reeds/.test(label)?'#808753':'#676765'
@@ -144,7 +178,28 @@ async function draw(id,site){
      rect(x-u*.47,y-9,u*.94,18,'#be4e30')
      for(let z=0;z<7;z++)rect(x-u*.44+z*u*.14,y-7,4,14,gold)
    }
-   circle(x,y,22,ink);text(x,y+8,String(i+1),25,paper,'middle')
+   if(/orchard|plots/.test(label)&&site.details){
+     rect(x-u/2,y-v/2,u,v,'#66774d')
+     for(let a=0;a<6;a++)for(let b=0;b<5;b++){
+       const px=x+u*((a+.5)/6-.5),py=y+v*((b+.5)/5-.5),r=min(u/14,v/12)
+       circle(px+2,py+4,r,'#1e483d');circle(px,py,r,'#80aa54')
+       circle(px-r*.3,py-r*.2,r*.29,'#e5c465')
+     }
+   }
+   if(/pond/.test(label)){
+     rect(x-u/2,y-v/2,u,v,'#e3bd8b')
+     for(let j=0;j<3;j++)rect(x-u/2+7+j*u/3,y-v/2+8,u/3-14,v-16,j===1?'#489695':'#a65837')
+   }
+   if(id==='L3'&&label.endsWith('bay')){
+     line([[a,0],[a,62]],k*9,ink)
+     line([[a,0],[a,62]],k*7,'#676861')
+     line([[a,0],[a,62]],3,gold,'20 12')
+   }
+   const cx=x+(/orchard/.test(label)?55:id==='L3'&&label.endsWith('bay')?49:0)
+   circle(cx,y,22,ink);text(cx,y+8,String(i+1),25,paper,'middle')
+ }
+ for(const [kind,...pts] of site.details||[])if(kind==='row'){
+   line(pts,21,ink);line(pts,15,'#ffe3ab');line(pts,4,ink,'7 11')
  }
  for(let r of roads.filter(r=>!r.key.startsWith('lane'))){
    const p=r.points.reduce((a,b)=>min(X(a[0]),W-X(a[0]),Y(a[1]),H-Y(a[1]))<min(X(b[0]),W-X(b[0]),Y(b[1]),H-Y(b[1]))?a:b)
@@ -155,14 +210,14 @@ async function draw(id,site){
    circle(X(a),Y(b),24,ink);circle(X(a),Y(b),20,gold);text(X(a),Y(b)+9,'AB'[i],25,ink,'middle')
  })
  s+='</g></g>'
- const accent=id.startsWith('C')?'#86caff':id.startsWith('L')?'#ff947b':gold
- text(38,61,'SUNWARD  /  DIVIDE     +     STILLWATER    •    '+id.toUpperCase(),26,accent)
+ const accent=id.startsWith('C')?'#86caff':id.startsWith('L')?'#ff947b':cyan
+ text(38,61,'SUNWARD  /  DIVIDE     +     '+(site.details?n.owner.toUpperCase():'STILLWATER')+'    •    '+id.toUpperCase(),26,accent)
  text(36,134,name,66)
  text(1740,118,site.cue,30,paper,'end')
  rect(1798,160,3,H,gold)
  const side=(y,t,c=paper,z=28)=>text(1850,y,t,z,c)
  side(77,'↑    NORTH    /    '+site.span+' × '+round(site.span*.7)+' m',cyan,32)
- side(133,abs(n.lat)+'° '+(n.lat<0?'S':'N')+'    /    '+n.lon+'° E',paper,25)
+ side(133,abs(n.lat)+'° '+(n.lat<0?'S':'N')+'    /    '+abs(n.lon)+'° '+(n.lon<0?'W':'E'),paper,25)
  side(223,'FOOTPRINTS    /    m',gold,28)
  site.pads.forEach(([label,a,b,w,h],i)=>{
    const y=291+i*64
@@ -181,7 +236,8 @@ async function draw(id,site){
  side(1302,'0',cyan,24);text(1853+grid*k,1302,grid+' m',24,cyan,'middle')
  side(1390,'PROPOSED    /    LOCAL PLAN',gold,24)
  text(35,1461,'Ground texture is illustrative.   •   Dimensions and centerlines in layouts.json   •   Signs indicate routes continuing beyond this sheet.',23)
- await sharp({create:{width:2380,height:1480,channels:3,background:ink}}).composite([{input:raw,raw:{width:W,height:H,channels:3},top:160,left:0},{input:Buffer.from(s+'</svg>')}]).webp({quality:91}).toFile(id+'-plan.webp')
+ const out=require('node:path').join(__dirname,site.details?'../towns':'.',id+'-plan.webp')
+ await sharp({create:{width:2380,height:1480,channels:3,background:ink}}).composite([{input:raw,raw:{width:W,height:H,channels:3},top:160,left:0},{input:Buffer.from(s+'</svg>')}]).webp({quality:91}).toFile(out)
 }
 async function main(){
  check()

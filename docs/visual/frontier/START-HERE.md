@@ -37,6 +37,8 @@ Each faction starts with a capital, four towns, two depots, two camps and two ou
 
 ## Twelve towns to build
 
+[All twelve town plans, aerial paintings and street perspectives](towns/README.md) · [Offline town gallery](towns/index.html)
+
 Town numbers run north-west, north-east, south-east, south-west in local geographic coordinates. Each town has an economic reason to exist and a second way through its combat space.
 
 | ID | Town | Production and playable layout |

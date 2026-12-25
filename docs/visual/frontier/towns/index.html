@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontier towns • Sunward Divide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091d26;color:#fff6df;font:16px/1.5 system-ui}
+main{margin:auto;max-width:1700px;padding:2vw 3vw}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #48606a;padding-bottom:16px;color:#81e7f4;letter-spacing:.14em;font-size:14px}
+h1{font-size:clamp(26px,3vw,50px);margin:0}nav{margin:18px 0}
+select,button{font:inherit;padding:.5em .8em;background:#133541;color:inherit;border:1px solid #48606a;border-radius:5px;cursor:pointer}
+button[aria-pressed=true],button:hover{color:#09212c;background:#ffce73}
+img{width:100%;height:64vh;object-fit:contain;display:block;background:#05141a;cursor:zoom-in}
+footer{display:flex;justify-content:space-between;align-items:center;gap:16px}p{max-width:80ch}
+@media(max-width:720px){main{padding:16px}img{height:auto}button{font-size:14px}footer{flex-wrap:wrap}}
+</style>
+<main>
+<header>SUNWARD DIVIDE &nbsp; / &nbsp; TOWN ATLAS
+<select aria-label="Town" id="town">
+<optgroup label="Compact">
+<option value="C1" data-note="Keep the upper stair behind the cold hall. From the Davit road, the loading doors should be visible before the stair landing.">C1 · Rime Bay</option>
+<option value="../approaches/C2" data-note="Use the fibre bales to locate the drying loft. Preserve the existing Stillwater approach.">C2 · Sailbank</option>
+<option value="C3" data-note="Run the lower quay east–west under the freight ramp at (52, −59). Leave the quay open even with a barge moored.">C3 · Low Wharf</option>
+<option value="C4" data-note="Drop the cable run below the street. Give it exits below the siren and at the boathouse so a stranded crew can return inland.">C4 · Bell Sound</option>
+</optgroup>
+<optgroup label="League">
+<option value="../approaches/L1" data-note="Follow the quarry bench above the saw sheds. Keep the approach from Stillwater readable below the crane.">L1 · Flint Row</option>
+<option value="L2" data-note="Carry the belt above both northbound paths at x = −54 and 49. Place supports outside those paths. Keep the foot route usable while the belt is stopped.">L2 · Cinder Cut</option>
+<option value="L3" data-note="Open the two bays at both ends. Bridge the pit at x = −31, 0 and 31 so the service lanes stay usable. Exit behind the benches.">L3 · Tongs</option>
+<option value="L4" data-note="Stagger the berms west and east of the pump hall. Check the west gap on foot and keep salt heaps out of it.">L4 · Rust Basin</option>
+</optgroup>
+<optgroup label="Assembly">
+<option value="A1" data-note="Climb north through the two drained channels and cross above the glasshouse. Keep the upper walk clear behind the houses.">A1 · Fern Step</option>
+<option value="A2" data-note="Reach the spillway from the northwest corner of the turbine court. Keep the walk above water and bridge the discharge below the Fir Saddle track.">A2 · High Weir</option>
+<option value="A3" data-note="Walk up the timber slip from the river and turn west behind the cab. Leave space for a barge without blocking the quay.">A3 · Silt Yard</option>
+<option value="A4" data-note="Keep a clear aisle through each orchard at northing 24. The side ramps should let a crew reach the raised market from either grove.">A4 · Root Bend</option>
+</optgroup>
+</select></header>
+<nav><h1></h1><div>
+<button data-mode="plan">Plan</button>
+<button data-mode="air">Aerial</button>
+<button data-mode="views">Street views</button>
+</div></nav>
+<a title="Open full resolution" target="_blank" rel="noopener"><img alt=""></a>
+<footer><button id="prev">← Previous</button><p></p><button id="next">Next →</button></footer>
+</main>
+<script>
+const town=document.querySelector('select'),buttons=document.querySelectorAll('[data-mode]')
+let mode='plan'
+function show(){
+ const option=town.selectedOptions[0],file=option.value+'-'+mode+'.webp'
+ document.querySelector('h1').textContent=option.text
+ document.querySelector('p').textContent=option.dataset.note
+ document.querySelector('a').href=file
+ const img=document.querySelector('img')
+ img.src=file
+ for(const b of buttons){
+   const active=b.dataset.mode===mode
+   b.setAttribute('aria-pressed',String(active))
+   if(active)img.alt=option.text+' • '+b.textContent
+ }
+}
+town.onchange=show
+for(const b of buttons)b.onclick=()=>{mode=b.dataset.mode;show()}
+function step(delta){
+ town.selectedIndex=(town.selectedIndex+delta+town.length)%town.length
+ show()
+}
+document.querySelector('#prev').onclick=()=>step(-1)
+document.querySelector('#next').onclick=()=>step(1)
+show()
+</script>
+</html>

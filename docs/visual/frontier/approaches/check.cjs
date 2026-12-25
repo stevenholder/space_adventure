@@ -1,4 +1,4 @@
-const w=require('../world.json'), sites=require('./layouts.json')
+const w=require('../world.json'), sites=process.argv.includes('--towns')?require('../towns/layouts.json'):require('./layouts.json')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const records=[...w.nodes,...w.sites]
 const find=id=>records.find(n=>n.id===id)
