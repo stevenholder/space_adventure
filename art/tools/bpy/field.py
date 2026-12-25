@@ -217,7 +217,7 @@ word('CARGO', -10.9, 26.5, .8)
 for y in (28.72, 31.28):
     line((-9, y), (8.4, y), .14, .038, amber, 1.1, .55)
     line((8.9, y), (14.6, y), .14, .038, amber)
-for x in (-6.6, -4.4, 4.4, 6.6, 10.2, 12.2):
+for x in (-7.7, -5.6, 5.6, 7.7, 9.9, 12.1):       # clear of berth 1, whose tail end lies across the lane
     for t in (-1, 1):
         flat([(x-.5, 30+.75*t), (x-.1, 30+.75*t), (x+.5, 30), (x+.1, 30)], .038, amber)
 for x in (-2.6, 0, 2.6):

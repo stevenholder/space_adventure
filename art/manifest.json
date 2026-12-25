@@ -13749,7 +13749,7 @@
     {
       "id": "struct.field.row",
       "file": "structs/field_row.glb",
-      "tris": 626,
+      "tris": 674,
       "license": "CC0",
       "source": "tools/bpy/field.py",
       "description": "Four marked berths for player ships, with edge lights",
