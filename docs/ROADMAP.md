@@ -2,7 +2,7 @@
 
 **#357 One starter world.** The old 150 m planet (`home`) goes away. Haven is
 the default of every server except production, which stays on `home`
-(`SA_WORLD=home`) until Haven's launch. The tests run on Haven, or on a small
+until the next release, which launches Haven. The tests run on Haven, or on a small
 [test world](../test/world/README.md) on the same ground where they need raiders,
 contested ground or wildlife. Next: the launch with its character wipe (the
 owner's call), then `home` is deleted. Default chosen, open to review: on a
