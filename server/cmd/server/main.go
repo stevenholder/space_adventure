@@ -89,7 +89,7 @@ func newWorld(place string) (*server.Server, error) {
 	if place == "space" {
 		return server.NewSpace()
 	}
-	if strings.Contains(place, "/") { // tests and development (test/world)
+	if strings.ContainsAny(place, `/\`) { // tests and development (test/world)
 		return server.NewWorld(os.DirFS(place))
 	}
 	if slices.Contains(defs.Worlds, place) {
@@ -154,7 +154,7 @@ func runServer(args []string) error {
 	place := os.Getenv("SA_WORLD")
 	if v := os.Getenv("SA_MESH_PLACE"); meshOn && v != "" {
 		place = v
-	} else if place != "" && place != "haven" && !slices.Contains(defs.Worlds, place) && !strings.Contains(place, "/") {
+	} else if place != "" && place != "haven" && !slices.Contains(defs.Worlds, place) && !strings.ContainsAny(place, `/\`) {
 		return fmt.Errorf("SA_WORLD: %q is no planet and not the path of a folder", place)
 	}
 	world, err := newWorld(place)

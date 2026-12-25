@@ -114,7 +114,7 @@ const tmp = mkdtempSync(join(tmpdir(), 't47-'))
 const procs = new Set()
 function build () {
   if (process.env.SA_SERVER_BIN) return process.env.SA_SERVER_BIN
-  const bin = join(tmp, 'sa-server')
+  const bin = join(tmp, process.platform === 'win32' ? 'sa-server.exe' : 'sa-server')
   execFileSync('go', ['build', '-o', bin, './cmd/server'], { cwd: join(ROOT, 'server'), stdio: 'inherit' })
   return bin
 }

@@ -169,7 +169,7 @@ for (let p = base; p < lastPort + BLOCK; p++) {
 // ---- builds --------------------------------------------------------------
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'sa-run-all-'))
 console.log(`run-all: logs and stores in ${tmp}; ports ${base}..${lastPort + BLOCK - 1}; ${lanes} lane(s)${dotLane === null ? '' : ' + 1 dotnet lane'}`)
-const bin = path.join(tmp, 'sa-server')
+const bin = path.join(tmp, process.platform === 'win32' ? 'sa-server.exe' : 'sa-server')
 let b = spawnSync('go', ['build', '-o', bin, './cmd/server'], { cwd: path.join(root, 'server'), stdio: 'inherit' })
 if (b.status !== 0) { console.error('run-all: go build failed'); process.exit(1) }
 const gwbin = path.join(tmp, 'sa-gateway')
