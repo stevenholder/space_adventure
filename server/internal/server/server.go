@@ -154,6 +154,8 @@ type Server struct {
 	// structWriteMu serialises structure store writes (structures.go
 	// persistStructure); never held with s.mu across a store call.
 	structWriteMu sync.Mutex
+	// space: this is the open space round the planets (NewSpace), not a planet.
+	space bool
 	// mesh is this process as one host of several (mesh.go); nil without
 	// SA_MESH=1.
 	mesh *meshState
@@ -310,7 +312,12 @@ func NewSpace() (*Server, error) {
 			t.AddDeck(st.Deck())
 		}
 	}
-	return newWorld(t, reg.Planet.Seed, reg, true)
+	s, err := newWorld(t, reg.Planet.Seed, reg, true)
+	if err != nil {
+		return nil, err
+	}
+	s.space = true
+	return s, nil
 }
 
 // newWorld builds the world of reg on t; empty leaves out everything that

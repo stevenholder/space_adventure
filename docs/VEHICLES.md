@@ -79,7 +79,7 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 
 "Yours" is a vehicle whose owner you are, or whose owner is in your
 party. Safe and contested are the zones of GDD "PvP and zones", at the vehicle's
-position; a station's deck is safe.
+position; open space is contested, a station's deck is safe.
 
 | | Yours | Somebody else's, safe zone | Somebody else's, contested | Nobody's |
 |---|---|---|---|---|

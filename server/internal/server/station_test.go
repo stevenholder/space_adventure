@@ -10,6 +10,7 @@ import (
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
+	"space-adventure/server/internal/store"
 )
 
 // The station in space (docs/SERVER-MESH.md "The station"): land, step out,
@@ -196,5 +197,36 @@ func TestStationLoaner(t *testing.T) {
 	}
 	if n != len(s.station.Pads)-1 {
 		t.Errorf("%d ships on %d pads", n, len(s.station.Pads))
+	}
+}
+
+// Open space is nobody's safe ground, whatever planet lies below; a deck is.
+func TestOpenSpaceIsContested(t *testing.T) {
+	s, err := NewSpace()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stranger := &client{char: "stranger"}
+	deck := sim.Vec(s.station.Pos)
+	for _, tc := range []struct {
+		name string
+		at   sim.Vec
+		safe bool
+	}{
+		{"on the deck", deck, true},
+		{"off the deck", deck.Add(sim.Vec{0, 200, 0}), false},
+		{"over Haven", sim.Vec{0, 3000, 0}, false},
+		{"far out", sim.Vec{90000, 0, 0}, false},
+	} {
+		if got := s.safeAt([3]float64(tc.at)); got != tc.safe {
+			t.Errorf("%s: safe %v, want %v", tc.name, got, tc.safe)
+		}
+		v := &vehicle{Vehicle: store.Vehicle{ID: "v", Owner: "owner"}, ent: &sim.Ent{Pos: tc.at, Vel: sim.Vec{0, 0, 30}}}
+		if ok, theirs := s.controls(stranger, v, true); !ok || theirs == tc.safe {
+			t.Errorf("%s: a passenger takes the controls: %v, theirs %v", tc.name, ok, theirs)
+		}
+		if got := s.mayOpen("stranger", v); got == tc.safe {
+			t.Errorf("%s: a stranger opens the hold: %v", tc.name, got)
+		}
 	}
 }

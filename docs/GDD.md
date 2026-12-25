@@ -4199,6 +4199,8 @@ to pick it up.
   (the spawn pad, the relay) are a disc of `safe_radius` 40 m arc around the
   zone's origin; everywhere else on the planet — the camp, the outpost, the
   range, the wilderness — is contested.
+- **Open space is contested**, whatever planet lies below; a station's deck is
+  safe. Zones are the ground's and do not reach up into it.
 - **The border rule**: a player's shot, swing or thrown charge hurts another
   player only when BOTH stand in contested space when it lands. Shooting out
   of, or into, a safe zone does nothing.
