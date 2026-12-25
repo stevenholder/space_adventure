@@ -316,6 +316,12 @@ shadow holds the gun, the eye never sees two pairs of arms.
   Fingers close about one hinge each (`close_finger`); a thumb lies across
   the fingers (`wrap_thumb`) or along the gun (`lay_thumb`), never bent on
   the fingers' hinge.
+- **Seen from outside, the firing elbow is out, not tucked** (`HandIk.FlareOut`):
+  with a rifle or a pistol it is held about 40 degrees out from straight
+  down, round the line from shoulder to wrist, so the forearm passes in
+  front of the chest and not through the breastplate. The hands, the grip
+  and the gun stay where they are, and the wrist keeps to its limits (a
+  default, open to review). First person is not touched.
 - **Two checks keep it that way.** The build fails (`FP-POSE`) on any
   `fp_*` key, on any body, whose wrist is past 90 degrees (105 mid-swing)
   or whose support hand sits more than 2 cm off the weapon. `make fp-sheet`
@@ -325,6 +331,13 @@ shadow holds the gun, the eye never sees two pairs of arms.
   pose, a body, a weapon's mounts or the framing.
 - Hold: the client TRIMS the rifle onto its rear-sight target (lower right
   of the view); empty hands trim by the right hand; a blade is not trimmed.
+- **A gun points where it shoots.** At the hip its barrel runs through the
+  crosshair 15 m out, wherever the arms' reach has moved it; aimed, the front
+  post (or the optic's line) is on the middle of the view. Only a wall ahead,
+  a sprint, a reload or the kick of a shot turns it off that line. Framing
+  is done by where the gun sits, never by tipping it (it was tipped 7 degrees
+  down until 2026-12-25). The self-test checks every gun; the rig's `fp:` line
+  prints `bore=` and `sights=`, degrees off the crosshair.
 - Aim (right mouse, pointer captured): `fp_ads`, the rear sight on the eye
   line, FOV 60→45, sway and bob ×0.3.
 - Recoil kicks the ARMS (back and muzzle-up) and plays `fp_fire`; the camera
@@ -2130,19 +2143,22 @@ surface and a UI we do not want to draw).
 ### Body builds
 
 A player's body is one of two base bodies and a point in a triangle of lean,
-muscular and heavy, in whole percent that add up to 100. The creator starts
-from a preset and every point can be reached from it: Athletic (male,
-10/82/8), Husky (male, 8/32/60), Curvy (female, 30/21/49). Defaults chosen,
-open to review.
+muscular and heavy, in whole percent that add up to 100. A new character
+starts balanced (34/33/33), the point in the triangle is the only control,
+and a change of gender keeps it. There are no preset body types in the
+creator. Beside it stands a second triangle for the face (soft, sharp,
+broad), drawn but greyed and marked COMING SOON: it changes nothing yet and
+nothing of it is stored. Defaults chosen, open to review.
 
 - The body id carries it: `char.player~B082008` is base body, `~`, frame (`B`
-  Athletic, `D` Husky on `char.player`; `C` Curvy on `char.player.f`), three
+  on `char.player`, `C` on `char.player.f`; `D`, a wider `B`, only on
+  characters made when the creator offered Husky), three
   digits muscular, three digits heavy; lean is the rest. It rides wherever a
   body id does: the row, the spawn data, the character list.
 - `POST /api/characters` takes it as `body`; `PATCH` takes `build`. The base
   body is fixed at creation. A build across base bodies, over 100 % or
   malformed is 400 `bad build`. `char.ubc` and `char.ubc.f` from an old client
-  become Athletic and Curvy; they and the plain Colonist stay NPC bodies. A
+  become the points 10/82/8 and 30/21/49; they and the plain Colonist stay NPC bodies. A
   character made before builds keeps its plain body until it is given a
   build, and cannot go back to it.
 - A build changes girth only. The skeleton, every clip, the collider, the
@@ -2150,8 +2166,9 @@ open to review.
 - Worn gear goes through the same morph as the body, then is fitted to it
   once, when put on (`BodyBuild.Fit`, `ArmorSkin`): plates are lifted off the
   skin only where they are nearer than their gap and take the skin's
-  weights; waist gear carries no leg, leg gear not the other leg; pouches
-  stay boxes. A guard with its back authored inside the limb (Bulwark,
+  weights; belly plates carry no leg, leg gear not the other leg; the belt
+  lies on the hips and turns with them, and a pouch hangs on it, all of one
+  piece. A guard with its back authored inside the limb (Bulwark,
   Raider) is not lifted. Helmet, gloves, boots, bracers and pack ride their
   bone as on the stock body.
 
@@ -2201,6 +2218,10 @@ luck, the shop is convenience at a markup, crafting is the sure road.
   The first tool is made, not bought: `tool.drill.crude` (hand, Smithing
   1: scrap 4, parts 2; channel ×1.5 against the real drill, superseded
   by it). The board's first mission, `mission.first_scrap` (deliver
+  By hand is with a crowbar. On a wreck its claw levers the plate: the right
+  hand over the bar, the left under it. On a rock its straight end strikes:
+  both hands over it, stone chips at each blow. The tool in the bag changes
+  nothing here; the bar is only shown. (*Default chosen, open to review.*)
   10 scrap → 180 cr), pays a cutter. Ammo starts at zero; cells are a
   hand recipe.
 - ~~No per-instance items.~~ Superseded by Phase 29 ("Items and
@@ -2344,8 +2365,7 @@ Vehicles are then **crafted at the dock** and leave the shop.
   result is the bill's remaining counts and the percent. The client has
   no nametags (Phase 23), so the percent travels as the site's snapshot
   row `health` (0..100): a projected `DOCK 43 %` label over the ghost
-  (the health-bar layer, 45 m) and the prompt `F · deliver to dock site
-  · 43 %`; the model fills in by thirds (`pad`, `gantry`, `beacon`).
+  (the health-bar layer, 45 m) and the note under its icon (`43 %`); the model fills in by thirds (`pad`, `gantry`, `beacon`).
   When the bill is zero the site becomes `structure.dock` in place
   (same entity id; despawn then spawn); Construction XP = the bill's
   value / 2 on completion, to whoever delivered the last unit.
@@ -3199,8 +3219,7 @@ with the defaults.
 A cell on cooldown draws a dark sweep draining over the `cooldown`
 seconds the result carried, and a key press during it does nothing
 locally (the server would refuse anyway). Keys fire with panels open
-except while a text field has focus. The world prompt reads
-`F · drill iron node`.
+except while a text field has focus.
 
 #### Client
 
@@ -3725,7 +3744,21 @@ Phase 4/5.
 - Among candidates, the one with the **largest** dot product wins — the thing
   you are most directly looking at, not the nearest. Nearest picks the wrong
   target when two NPCs stand together.
-- The client shows a prompt with the verb; `E` sends the opcode that verb maps
+- **Low things are easier to aim at.** Loot, a body to loot, a dropped bag, a
+  downed player and the bank are aimed at over their whole size, not at one
+  point: the look need only come within the cone of any part of them. The
+  server asks for reach alone there (feet to feet): `loot_pickup_radius` for
+  loot, `interact_dist` for the bank and a dropped bag. (*Default chosen, open
+  to review.*)
+- **An icon stands over everything that can be used**, from a little way off,
+  and says what kind it is: talk, shop, bank, station, ore, wreck, loot, chest,
+  vehicle, ship. The one a press would use is larger, white and carries its
+  name, with a second line only for what the icon cannot say: what it needs,
+  how long it is empty, whose it is, what holding the key does, STEAL. There
+  is no "F · drill iron node" line on the screen any more. The icons go while
+  a channel runs, a panel is open or the sights are up. (*Default chosen, open
+  to review.*)
+- The interact key sends the opcode that verb maps
   to. **The server re-validates distance and cone on the `cmd`** — the client
   check is a UI affordance and nothing more.
 
@@ -4178,7 +4211,7 @@ to pick it up.
 
 | Param | Value | Unit |
 |---|---|---|
-| `loot_pickup_radius` | 1.5 | m |
+| `loot_pickup_radius` | 2.5 | m, feet to feet (*default, open to review*; 1.5 until 2026-12-25) |
 | `loot_lifetime` | 120 | s |
 
 Loot tables live in `server/data/loot.json`: each entry is a list of

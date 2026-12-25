@@ -82,6 +82,25 @@ internal partial class WorkEffect : Node3D
         return fx;
     }
 
+    /// <summary>The crowbar's end on rock: stone chips off the face at each blow, nothing between them.</summary>
+    private ViewModel blows;
+    public static WorkEffect Blows(Node3D parent, Node3D ore, Vector3 eye, float seconds, ViewModel hands)
+    {
+        var fx = Start(parent, Vector3.Zero, seconds);
+        fx.mining = true;
+        fx.AimAt(ore, eye);
+        fx.mining = false;
+        fx.blows = hands;
+        fx.tip.Visible = fx.flash.Visible = false;
+        for (int i = 0; i < fx.chips.Length; i++)
+        {
+            fx.chips[i].Visible = false;
+            fx.chips[i].Mesh = new SphereMesh { Radius=.012f+.006f*(i%3), Height=.03f, RadialSegments=5, Rings=1 };
+            fx.chips[i].MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(i%3==0 ? "8d8378" : i%3==1 ? "675750" : "a89a88"), Roughness=.9f };
+        }
+        return fx;
+    }
+
     // Sample once per mesh swap rather than raycasting every render frame.
     internal void AimAt(Node3D ore, Vector3 eye)
     {
@@ -140,6 +159,22 @@ internal partial class WorkEffect : Node3D
     {
         elapsed += (float)delta;
         float u = Progress;
+        if (blows != null)
+        {
+            float age = blows.SinceBlow;
+            var side = Vector3.Up.Cross(outward).Normalized();
+            for (int i = 0; i < chips.Length; i++)
+            {
+                float a = i * 2.4f, k = .55f + .45f * (i % 5) / 4f;
+                var v = outward * (.7f + .5f * k) + side * (Mathf.Cos(a) * 1.1f * k) + Vector3.Up * (.9f * k + .7f * Mathf.Sin(a));
+                chips[i].Visible = age is >= 0 and < .42f;
+                chips[i].Position = v * age + Vector3.Down * (4.9f * age * age);
+                chips[i].Rotation = new(age * 11, a, age * 7);
+                chips[i].Scale = Vector3.One * (1f - Mathf.Max(0f, age) / .42f * .6f);
+            }
+            if (u >= 1) QueueFree();
+            return;
+        }
         if (mining)
         {
             float pulse = .5f + .5f*Mathf.Sin(elapsed*43);

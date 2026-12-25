@@ -14,7 +14,7 @@ Haven has a 1,500 m radius. These distances are surface arcs from the port mast.
 
 | Destination | Original | Current | Route and purpose |
 |---|---:|---:|---|
-| Old scrapyard | 155 m | 420 m | Northwest from the west yard into a sheltered valley for Lost Freight and salvage |
+| Old scrapyard | 155 m | 420 m | Northwest from the west yard into a sheltered valley for Lost Freight (collect 10 scrap) and salvage |
 | Abandoned camp | 162 m | 520 m | Northeast beyond the mine on a spur of the northern route for Silent Relay |
 | Breakwater Compact | 96 m | 1,200 m | North over the inlet to a rescue harbour |
 | Canopy Assembly | 96 m | 1,400 m | Southwest across a river into the survey forest |
@@ -37,7 +37,7 @@ Distances are approximate surface distances from the mast. Directions use port-l
 | North 1,200 m | Breakwater Compact rescue depot | Follow the blue N posts to the broad lintel. Find ice and banking. |
 | Southeast 1,500 m | Kiln League metalworks | Follow red SE posts to paired braces. Find iron and a forge. |
 | Southwest 1,400 m | Canopy Assembly survey lab | Follow green SW posts to the arch. Find resin and a workbench. |
-| Northwest 420 m and northeast 520 m | Old scrapyard and abandoned camp | Scout for Lost Freight or Silent Relay. |
+| Northwest 420 m and northeast 520 m | Old scrapyard and abandoned camp | Collect 10 scrap for Lost Freight at the scrapyard; scout the camp for Silent Relay. |
 
 First Scrap and the Crude Drill are independent uses for scrap. Turning in the job consumes ten scrap. To make a drill from scratch, gather a separate ten scrap, open Backpack → Craft, make two Sorted Parts and spend the remaining four scrap with those parts on the drill. Equip it in TOOL before heading east. The yard and Craft screen prioritize an active delivery, then adjust the drill suggestion for parts and tools already owned.
 

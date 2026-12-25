@@ -107,8 +107,8 @@ func TestTryPickup_TooFar(t *testing.T) {
 	w.Add(e)
 	p := &store.Player{}
 
-	if got := TryPickup(w, e, [3]float64{2, 0, 0}, p, reg); got {
-		t.Fatalf("TryPickup at 2m = true, want false")
+	if got := TryPickup(w, e, [3]float64{2.6, 0, 0}, p, reg); got {
+		t.Fatalf("TryPickup at 2.6m = true, want false")
 	}
 	if len(p.Inventory) != 0 {
 		t.Fatalf("p.Inventory = %+v, want empty", p.Inventory)

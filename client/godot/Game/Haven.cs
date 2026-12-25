@@ -233,7 +233,7 @@ public partial class Boot
             switch (site.Zone)
             {
                 case "relay": yield return new("Haven Port","Market, landing pad and workshops",pos,true); break;
-                case "outpost": yield return new("Old scrapyard","Lost Freight  /  Salvage the old works",pos,true); break;
+                case "outpost": yield return new("Old scrapyard","Lost Freight  /  Collect 10 scrap",pos,true); break;
                 case "camp": yield return new("Abandoned camp","Silent Relay  /  Scout the ruins",pos,true); break;
                 case "compact": yield return new("Breakwater Compact","North inlet  /  Rescue depot and ice",pos,true); break;
                 case "assembly": yield return new("Canopy Assembly","River valley  /  Resin and workbench",pos,true); break;
@@ -269,11 +269,15 @@ public partial class Boot
         if (tracked == "mission.first_scrap" && _missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active)
         {
             int n = _character.Count("mat.scrap");
-            return new("First Scrap", n >= 10 ? $"[{Binds.Name(Binds.Of("interact"))}] Turn in at Vex or Oru" :
+            return new("First Scrap", n >= 10 ? "Turn in 10 scrap at Vex or Oru" :
                 "Recover scrap at the Salvage Yard", "West gate • 180 CR on delivery", System.Math.Min(n, 10), 10);
         }
         if (tracked == "mission.scout.outpost" && _missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
-            return new("Lost Freight", "West gate, then northwest to the old scrapyard", $"[{mapKey}] Pin site");
+        {
+            int n = _character.Count("mat.scrap");
+            return new("Lost Freight", n >= 10 ? "Turn in 10 scrap at Vex or Oru" : "Collect 10 scrap at the old scrapyard",
+                n >= 10 ? "200 CR on delivery" : $"West gate, then northwest • [{mapKey}] Pin site", System.Math.Min(n, 10), 10);
+        }
         if (tracked == "mission.scout.camp" && _missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
             return new("Silent Relay", "Scout the abandoned camp northeast of port", $"[{mapKey}] Pin site");
         bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24 ||

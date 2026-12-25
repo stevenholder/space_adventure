@@ -769,6 +769,8 @@ namespace SpaceAdventure.Game
             _character.Skin = row.Skin;
             _character.Suit = row.Suit;
             _character.Hair = row.Hair ?? "";
+            _viewModel.Wear("skin", _character.Skin);
+            _viewModel.Wear("suit", _character.Suit);
             SaveToken(row.Token); // Reconnect keeps working
             CloseSelect();
             _ui.Root.Visible = true;
@@ -830,7 +832,7 @@ namespace SpaceAdventure.Game
                     _chars.Loaded(rows);
                     _chars.NewCharacter();
                     _chars.SetName("Ka");
-                    string body = Arg("-uiBody") ?? BodyBuild.Preset('C').Id;
+                    string body = Arg("-uiBody") ?? BodyBuild.Balanced(true).Id;
                     _chars.SetFemale(BodyBuild.Asset(body).EndsWith(".f", StringComparison.Ordinal));
                     var build = BodyBuild.Parse(BodyBuild.PlayerId(body));
                     if (build != default) _chars.SetBuild(build);
@@ -1370,7 +1372,7 @@ namespace SpaceAdventure.Game
             if (seatHint) _interact.Notice = SeatHint();
             else _hintShows = 1;
             if (_seat == 0) _hint = default; // the next seat says it again
-            if (_lootView.Open && !_lootView.Waiting && OutOfCounterRange(_lootView.Target, 1.65f)) _lootView.Show(false);
+            if (_lootView.Open && !_lootView.Waiting && OutOfCounterRange(_lootView.Target, 2.6f)) _lootView.Show(false);
             if ((_locker?.Chest != null && !_chestView.Open) || (_locker?.Paired == true && !CounterOpen)) CloseLocker();
             if (li.InteractPressed && !_map.Open && !(_bagsView.Open || _sheetView.Open))
             {
@@ -2403,16 +2405,18 @@ namespace SpaceAdventure.Game
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
             // In a seat there is none: what was in front of us before we got in is not on offer.
-            string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _seat != 0 ? "" : _interact.Prompt;
-            if (string.IsNullOrEmpty(_interact.Notice) && _seat == 0 && _views.TryGet(_interact.Target,out var targetBench) &&
+            // What can be used wears an icon, and what the icon cannot say is a
+            // note under its name; the line below the reticle is for notices.
+            string note = _seat != 0 ? "" : _interact.Note;
+            if (_seat == 0 && _views.TryGet(_interact.Target,out var targetBench) &&
                 _views.OrderAt(targetBench.Bench?.Station) is { } order)
             {
                 string item = _character.Defs.Recipes?.Find(r => r.Id == order.Recipe)?.Name ?? "order";
-                prompt = order.Ready ? $"{Binds.Name(Binds.Of("interact"))}  ·  Collect {item}" :
+                note = order.Ready ? $"Collect {item}" :
                     targetBench.Bench.Forge ? $"Forging {item}" : $"Fabricating {item}  ·  Check the table";
             }
-            if (_wreckProgress.Length > 0) prompt += "   |   " + _wreckProgress;
-            _promptView.Set(ModalOpen || _map.Open || _selfDowned || _breaching ? "" : prompt, _hintShows);
+            if (_wreckProgress.Length > 0) note = note.Length > 0 ? note + "  ·  " + _wreckProgress : _wreckProgress;
+            _promptView.Set(ModalOpen || _map.Open || _selfDowned || _breaching ? "" : _interact.Notice, _hintShows);
 
             double now = Clock.Now;
             string payout = null;
@@ -2470,9 +2474,8 @@ namespace SpaceAdventure.Game
             _hudView.UpdateHealthBars(_camera, _views, !_map.Open);
             bool hunting = !ModalOpen && !_selfDowned && !_hud.Dead
                 && _missionLog.Tracked == "mission.cull.wild" && !Flag("-uiNoMarkers");
-            bool services = _here?.Space != true &&
-                !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
-            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services, _interact.Target);
+            bool services = !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
+            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services && !_breaching && !(_channelEnd > now && _channelLabel != ""), _interact.Target, note, _net.EntityId);
 
             if (_map.Open && _character.Defs?.Planet != null)
             {
@@ -2846,10 +2849,12 @@ namespace SpaceAdventure.Game
             _gatherHands = hand || drill || nd?.Skill == "salvaging";
             if (_gatherHands)
             {
+            if (hand && nd?.Skill != "salvaging" && tv?.Model != null)
+                _workFx = WorkEffect.Blows(tv.Root, tv.Model, Eye, (float)dur, _viewModel);
                 _viewModel.Hold("");
-                _viewModel.StartGather((float)dur, drill ? tool : null, pry: hand && nd?.Skill == "salvaging");
+                _viewModel.StartGather((float)dur, drill ? tool : null, !hand ? ViewModel.BarWork.None : nd?.Skill == "salvaging" ? ViewModel.BarWork.Pry : ViewModel.BarWork.Strike);
             }
-            _channelLabel = nd?.Skill == "salvaging" ? (hand ? "prying" : "cutting") : "drilling";
+            _channelLabel = nd?.Skill == "salvaging" ? (hand ? "prying" : "cutting") : hand ? "mining" : "drilling";
         }
 
         // Phase 23: hold F on my own structure to pick it up. _holdTarget is
@@ -3643,6 +3648,22 @@ namespace SpaceAdventure.Game
             int Held(string i) => bag.TryGetValue(i, out int n) ? n : 0;
             string Name(string id) => UI.CraftRules.SkillName(defs, id);
             var plate = recipes[1];
+            var talker = Defs.Parse("{\"npcs\":{\"npc.tam\":{\"name\":\"Tam\",\"kind\":\"shop\",\"verb\":\"talk\"},\"npc.grunt\":{\"name\":\"Grunt\",\"kind\":\"melee\"}}}");
+            FrontierHud.Icon? Icon(ushort type, string label, uint corpse = 0, string def = "") =>
+                FrontierHud.IconFor(talker, new EntityView { Type = type, Label = label, Def = def, CorpseSource = corpse, Health = 10 }, false);
+            Check("icons: over what can be used, none over a grunt or a passing player",
+                Icon(EntityType.Npc, "npc.tam") is { Glyph: FrontierHud.Glyph.Talk, Name: "Tam" } && Icon(EntityType.Npc, "npc.grunt") == null
+                && Icon(EntityType.Player, "Kade") == null && Icon(EntityType.Loot, "mat.scrap") is { Glyph: FrontierHud.Glyph.Bag }
+                && Icon(EntityType.Loot, "mat.scrap", 7, "npc.grunt") is { Name: "Grunt" } && Icon(EntityType.Vehicle, "vehicle.rover") is { Glyph: FrontierHud.Glyph.Vehicle });
+            // A body 2 m ahead, from a standing eye: on it, a metre to its side, and up at the horizon.
+            Vector3 stand = new(0, 1.7f, 0), lies = new(0, 0, -2);
+            float Off(Vector3 at) => Interaction.OffAim(stand, (at - stand).Normalized(), lies, Vector3.Up, .4f, .8f);
+            Check("aim: a body counts over its whole length, not at one point",
+                Off(lies) == 0 && Off(lies + Vector3.Right * .7f) < 1 && Off(lies + Vector3.Right * 1.2f) < 20 && Off(new Vector3(0, 1.7f, -9)) > 1
+                && Off(new Vector3(0, 1.7f, 9)) > 90);
+            Check("icons: a structure's note says whose it is and what holding does, not the key",
+                Interaction.StructureNote(defs, "structure.chest", "Kade", false) == "Kade's" && Interaction.StructureNote(defs, "structure.chest", "Kade", true) == "Hold to pick up"
+                && Interaction.StructureNote(defs, "site.dock", "Kade", false, 43) == "43 %  ·  Kade's");
             var lvl2 = UI.CraftRules.Check(plate, 1, Held, _ => 2, Name);
             Check("craft: level short greys with NEEDS SMITHING 3", !lvl2.Ok && lvl2.Reason == "NEEDS SMITHING 3");
             var ok1 = UI.CraftRules.Check(plate, 1, Held, _ => 3, Name);
@@ -4059,9 +4080,13 @@ namespace SpaceAdventure.Game
                 test.SetBuild(new BodyBuild(frame, 0, 100));
                 Check($"chars: {frame} can be edited", test.Dirty && BodyBuild.Parse(test.StageBody).Heavy == 100);
             }
-            Check("chars: NewCharacter is Create, stage Athletic", ch.Now == Characters.State.Create && ch.StageBody == BodyBuild.Preset('B').Id);
+            Check("chars: a new character starts balanced", ch.Now == Characters.State.Create && ch.StageBody == "char.player~B033033");
             ch.SetFemale(true);
-            Check("chars: female stages Curvy", ch.StageBody == BodyBuild.Preset('C').Id);
+            Check("chars: female stages the same build on her own body", ch.StageBody == "char.player.f~C033033");
+            ch.SetBuild(new BodyBuild('C', 70, 10));
+            ch.SetFemale(false);
+            Check("chars: the build stays when the gender changes", ch.StageBody == "char.player~B070010");
+            ch.SetFemale(true);
             foreach (var (name, ok) in new[] { ("Ka", false), ("Kade", true), ("Kade!", false), (" Kade", false), ("Ka  de", false), ("Abcdefghijklmnop", true), ("Abcdefghijklmnopq", false) })
                 Check($"chars: NameOk(\"{name}\") is {ok}", Characters.NameOk(name) == ok);
             ch.SetName("Kade");

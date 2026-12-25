@@ -254,7 +254,8 @@ namespace SpaceAdventure.Game
                 }
                 Check($"hair: a helmet hides the hair on {body} (hair meshes: {string.Join(",", names)})", hidden);
             }
-            // Gear on a built body: waist gear carries no leg, leg gear not the other leg, and a pouch stays the box it was.
+            // Gear on a built body: belly plates carry no leg, leg gear not the other leg. The belt lies on the hips and
+            // turns with them (without the thighs it stood 5 cm off a seated back); a pouch hangs on it, all of one piece.
             foreach (char frame in "BCD")
             {
                 string id = BodyBuild.Preset(frame).Id;
@@ -276,13 +277,13 @@ namespace SpaceAdventure.Game
                             var a = mi.Mesh.SurfaceGetArrays(k);
                             int[] joints = a[(int)Mesh.ArrayType.Bones].AsInt32Array();
                             float[] shares = a[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+                            if (pouch) for (int i = 4; i < joints.Length; i++) if (joints[i] != joints[i % 4] || shares[i] != shares[i % 4]) { bent = $"{part} bends"; break; }
                             for (int i = 0; i < joints.Length; i++)
                             {
                                 if (shares[i] < .001f) continue;
                                 string bone = BoneMirror.Canon(sk.GetBoneName(mi.Skin.GetBindBone(joints[i])));
                                 bool leg = bone.StartsWith("thigh_") || bone.StartsWith("calf_");
-                                if (leg && !(thigh && bone[bone.IndexOf('_') + 1] == part[6])) dragged = $"{part} by {bone}";
-                                if (pouch && bone != "pelvis") bent = $"{part} by {bone}";
+                                if (leg && !pouch && !part.Contains("__belt") && !(thigh && bone[bone.IndexOf('_') + 1] == part[6])) dragged = $"{part} by {bone}";
                             }
                         }
                     }

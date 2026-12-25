@@ -12,8 +12,9 @@ import (
 
 const (
 	// LootPickupRadius is loot_pickup_radius (docs/GDD.md, "Loot"), in
-	// metres.
-	LootPickupRadius = 1.5
+	// metres, feet to feet: a body falls up to a body's length from where it
+	// is counted as lying.
+	LootPickupRadius = 2.5
 
 	// LootLifetimeTicks is loot_lifetime (120 s) in whole ticks at the sim's
 	// fixed 20 Hz rate, not accumulated seconds — same reasoning as

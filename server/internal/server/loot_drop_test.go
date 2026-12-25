@@ -62,11 +62,11 @@ func TestLootInteraction(t *testing.T) {
 	p := &store.Player{}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	id := sim.DropStack(s.world, "ammo.cell", 2, [3]float64{2, 0, 0}, s.nextWorldID, sim.StepCtx{})
+	id := sim.DropStack(s.world, "ammo.cell", 2, [3]float64{3, 0, 0}, s.nextWorldID, sim.StepCtx{})
 	if _, _, reason := s.lootLocked(c, p, lootRequest{Target: id, Action: "all"}, nil); reason != "out_of_range" {
 		t.Fatal(reason)
 	}
-	c.entity.State.Pos[0] = 2
+	c.entity.State.Pos[0] = 3
 	if n, left, why := s.lootLocked(c, p, lootRequest{Target: id, Action: "all"}, nil); n != 2 || len(left) != 0 || why != "" {
 		t.Fatal(n, left, why)
 	}

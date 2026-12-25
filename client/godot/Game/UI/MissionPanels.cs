@@ -217,7 +217,7 @@ namespace SpaceAdventure.Game.UI
                     {
                         "mission.cull.wild" => "Eastern herd",
                         "mission.first_scrap" => Carried?.Invoke("mat.scrap") >= 10 ? "Vex  /  Missions" : "Salvage Yard",
-                        "mission.scout.outpost" => "Old scrapyard",
+                        "mission.scout.outpost" => Carried?.Invoke("mat.scrap") >= 10 ? "Vex  /  Missions" : "Old scrapyard",
                         "mission.scout.camp" => "Abandoned camp",
                         _ => null
                     };

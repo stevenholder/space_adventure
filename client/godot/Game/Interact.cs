@@ -192,8 +192,34 @@ namespace SpaceAdventure.Game
         /// <summary>board_dist (GDD "Seats and occupancy").</summary>
         private const float BoardDist = 8f;
 
-        /// <summary>What the prompt should say, or empty when there is nothing to say.</summary>
+        /// <summary>What a press would do, in words: for the rig's reports. The player sees the icon over the thing (FrontierHud.Services).</summary>
         public string Prompt { get; private set; } = "";
+
+        /// <summary>The line under the focused icon's name: only what the icon cannot say (a refusal, a hold, whose it is). Often empty.</summary>
+        public string Note { get; private set; } = "";
+
+        /// <summary>Feet to feet, to loot (loot_pickup_radius) and to a bank or a dropped bag (interact_dist): the server's, less the slack of a predicted step.</summary>
+        internal const float LootReach = 2.4f, LowReach = 2.9f;
+
+        /// <summary>
+        /// Degrees from the look to a thing low on the ground, 0 anywhere on it:
+        /// a body lies a metre to the side of its position, and the bank is a
+        /// box whose lid is at the knee. The server asks only for reach there.
+        /// </summary>
+        internal static float OffAim(Vector3 eye, Vector3 look, Vector3 feet, Vector3 up, float top, float radius)
+        {
+            float best = 180f;
+            for (int i = 0; i <= 4; i++)
+            {
+                Vector3 to = feet + up * (top * i / 4f) - eye;
+                float d = Mathf.Max(to.Length(), 1e-3f);
+                float off = Mathf.RadToDeg(look.AngleTo(to / d) - Mathf.Asin(Mathf.Min(1f, radius / d)));
+                best = Mathf.Min(best, Mathf.Max(0f, off));
+            }
+            return best;
+        }
+
+        private const float ConeDeg = 20f;
 
         public bool ShopOpen => _stock != null;
 
@@ -210,14 +236,15 @@ namespace SpaceAdventure.Game
         public void Update(Vector3 eye, Vector3 look)
         {
             Target = 0;
-            Prompt = "";
+            Prompt = Note = "";
             float best = ConeCosMin;
 
             TargetType = 0;
             Seat = 0;
             foreach (EntityView v in _views.All)
             {
-                if (v.Root == null || !v.Root.Visible) continue;
+                // A body's loot is there as soon as it falls; its own model waits for the fall to end.
+                if (v.Root == null || !v.Root.Visible && v.CorpseSource == 0) continue;
                 if (v.Type != EntityType.Npc && v.Type != EntityType.Loot &&
                     v.Type != EntityType.Vehicle && v.Type != EntityType.Ship &&
                     v.Type != EntityType.Player && v.Type != EntityType.Node &&
@@ -241,6 +268,8 @@ namespace SpaceAdventure.Game
                 }
                 // Phase 31: a downed body lies on the ground; its prompt is Boot's (revive / execute).
                 string downed = DownedPrompt?.Invoke(v);
+                // GDD "Interaction": no verb, nothing to do there (a grunt, a guard, a herd).
+                if (v.Type == EntityType.Npc && downed == null && !HasVerb(v.Label)) continue;
 
                 // Aim at the target's EYE, not its feet. The server does the
                 // same, and against a 1.8 m body at 2 m the difference is most
@@ -249,7 +278,9 @@ namespace SpaceAdventure.Game
                 // A node is a metre of rock and the bench a slab at 0.9 m:
                 // aim at those, not 1.7 m over them, and an NPC at its own
                 // eye (server cmd.go aimHeight).
-                if (v.Type == EntityType.Loot && targetPos.DistanceTo(eye - eye.Normalized() * FpsController.EyeHeight) > 1.5f) continue;
+                bool bank = v.Type == EntityType.Npc && v.Label == "npc.bank", bag = v.Type == EntityType.Structure && v.Def == "bag.body";
+                bool low = downed != null || v.Type == EntityType.Loot || bank || bag;
+                if (low && downed == null && targetPos.DistanceTo(eye - Frame.Up(eye) * FpsController.EyeHeight) > (v.Type == EntityType.Loot ? LootReach : LowReach)) continue;
                 float aim = downed != null || v.Type == EntityType.Loot ? 0.3f
                     : v.Type == EntityType.Node || v.Type == EntityType.Structure ? 0.6f
                     : v.Type == EntityType.Npc && UI.CraftRules.StationOfNpc(_character.Defs, v.Label) != "" ? 0.9f
@@ -264,9 +295,16 @@ namespace SpaceAdventure.Game
                 float maxDist = downed != null ? DownedDist
                     : v.Type == EntityType.Vehicle || v.Type == EntityType.Ship
                     ? BoardDist : InteractDist;
-                if (d > maxDist || d < 1e-4f) continue;
+                if ((d > maxDist && (!low || downed != null)) || d < 1e-4f) continue;
 
                 float dot = look.Dot(to / d);
+                if (low)
+                {
+                    float off = OffAim(eye, look, targetPos, Frame.Up(targetPos), bank ? 1.1f : .4f, downed != null || v.CorpseSource != 0 ? .8f : bank ? .5f : .35f);
+                    if (off > ConeDeg) continue;
+                    // On it counts half as far off as its middle is, so what you look straight at still wins.
+                    dot = Mathf.Cos(Mathf.DegToRad(Mathf.Min(ConeDeg, off + .5f * Mathf.RadToDeg(look.AngleTo(to / d)))));
+                }
                 if (dot < best) continue;
 
                 best = dot;
@@ -284,6 +322,14 @@ namespace SpaceAdventure.Game
                     EntityType.Npc when v.Label == "npc.mira" => $"{InteractKey}  ·  Trade with Mira",
                     EntityType.Structure => StructurePrompt(InteractKey, _character.Defs, v.Def, v.Label, IsMine(v), v.SitePct, yours: v.Label != "" && v.Label == _views.LabelOf(_selfId)),
                     _ => $"{InteractKey}  ·  {Verb(v.Label)} {Nice(v.Label)}",
+                };
+                Note = downed ?? v.Type switch
+                {
+                    EntityType.Vehicle or EntityType.Ship when Sight != null => Bare(Prompt),
+                    EntityType.Player => "Invite to party",
+                    EntityType.Node => NodeNote(v),
+                    EntityType.Structure => StructureNote(_character.Defs, v.Def, v.Label, IsMine(v), v.SitePct, v.Label != "" && v.Label == _views.LabelOf(_selfId)),
+                    _ => "",
                 };
             }
         }
@@ -306,7 +352,36 @@ namespace SpaceAdventure.Game
                 TargetType = v.Type;
                 Seat = (ushort)seat;
                 Prompt = VehicleRules.Prompt(InteractKey, Sight(v));
+                Note = Bare(Prompt);
             }
+        }
+
+        /// <summary>The line without its leading key: the icon says a press does it.</summary>
+        private string Bare(string line)
+        {
+            string key = InteractKey + "  ·  ";
+            if (line.StartsWith(key)) line = line[key.Length..];
+            return line.Length > 0 ? char.ToUpperInvariant(line[0]) + line[1..] : line;
+        }
+
+        private bool HasVerb(string label) =>
+            !string.IsNullOrWhiteSpace(_character.Defs.Npc(label).Verb) || UI.FrontierHud.ServiceFor(_character.Defs, new EntityView { Type = EntityType.Npc, Label = label }) != null;
+
+        private string NodeNote(EntityView v)
+        {
+            var nd = _character.Defs.Node(v.Label);
+            if (v.Depleted) return "Depleted  ·  " + RespawnText(nd?.Respawn ?? 0, v.DepletedAt, Clock.Now, _character.Defs.TimeScale);
+            return nd != null && nd.Id == "node.ore.copper" && !_character.Defs.ToolSatisfies(_character.Worn("tool"), nd.Tool)
+                ? $"Needs {_character.Defs.ItemName(nd.Tool)}" : "";
+        }
+
+        /// <summary>Whose it is, how far a site has come, and what holding the key does to your own.</summary>
+        public static string StructureNote(Defs defs, string item, string owner, bool mine, int pct = 0, bool yours = false)
+        {
+            string line = UI.DeliverRules.IsSite(item) ? $"{UI.DeliverRules.PctOf(pct)} %" : "";
+            string more = mine ? defs?.Item(item ?? "")?.Demolish == true ? "Hold to demolish" : "Hold to pick up"
+                : yours ? "Yours" : string.IsNullOrEmpty(owner) ? "" : owner + "'s";
+            return line != "" && more != "" ? line + "  ·  " + more : line + more;
         }
 
         /// <summary>Whose a vehicle is and who sits in it (Boot.Vehicles sets this).</summary>

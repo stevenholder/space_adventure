@@ -23,6 +23,7 @@ namespace SpaceAdventure.Game
             public Sample(Vector3 p, Vector3 n, int[] bones, float[] weights, int at) { P = p; N = n; Bones = bones; Weights = weights; At = at; }
         }
 
+        public const char BothLegs = '*';
         private const float Cell = .03f;
         private const float WeightReach = .09f, SurfaceReach = .05f;
         /// <summary>How far a plate's push spreads, so a lifted spot is a swell and not a dent.</summary>
@@ -230,10 +231,23 @@ namespace SpaceAdventure.Game
         /// flexes as a sheet. `own` is the share its authored bone keeps: 1 is
         /// a hard plate, 0 is cloth. `side` is the leg it is worn on ('l', 'r');
         /// any other leg's motion is left out, so a raised knee does not drag
-        /// what hangs at the waist, nor one thigh the other's guard.
+        /// what hangs at the waist, nor one thigh the other's guard. The belt
+        /// takes BothLegs: it lies on the hips, and they turn with the thighs.
         /// </summary>
         public void Bind(Vector3[] pos, int[] joints, float[] weights, float own, char side) =>
             Parallel.For(0, pos.Length, i => Influence(pos[i], joints, weights, i * 4, own, side));
+
+        /// <summary>What hangs on the belt moves as one, with the belt's weights where its top is fixed.</summary>
+        public void Hang(Vector3[] pos, int[] joints, float[] weights, float own)
+        {
+            float top = float.MinValue;
+            foreach (var p in pos) top = Math.Max(top, p.Y);
+            var at = Vector3.Zero;
+            int n = 0;
+            foreach (var p in pos) if (p.Y > top - .02f) { at += p; n++; }
+            Influence(at / n, joints, weights, 0, own, BothLegs);
+            for (int i = 4; i < joints.Length; i++) { joints[i] = joints[i % 4]; weights[i] = weights[i % 4]; }
+        }
 
         private void Influence(Vector3 p, int[] joints, float[] weights, int at, float own, char side)
         {
@@ -254,7 +268,7 @@ namespace SpaceAdventure.Game
                 }
             }
             float all = 0;
-            for (int k = 0; k < sum.Length; k++) { if (leg[k] != 0 && leg[k] != side) sum[k] = 0; all += sum[k]; }
+            for (int k = 0; k < sum.Length; k++) { if (leg[k] != 0 && leg[k] != side && side != BothLegs) sum[k] = 0; all += sum[k]; }
             if (all <= 0) return;   // no skin near: the part keeps its own bone
             for (int k = 0; k < sum.Length; k++) sum[k] *= (1 - own) / all;
             for (int j = at; j < at + 4; j++) sum[joints[j]] += own * weights[j];
