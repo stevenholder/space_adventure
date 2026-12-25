@@ -1,5 +1,5 @@
-# C44: the whole client compiles and its headless checks run in CI, on every
-# commit, with no engine installed — Godot.NET.Sdk pulls GodotSharp from NuGet.
+# C44: the whole client compiles and its headless checks run in CI on code
+# changes, with no engine installed — Godot.NET.Sdk pulls GodotSharp from NuGet.
 # C91's grep gate runs here too — a convention nobody checks is a convention
 # that lasts two weeks. The export itself (godot-build) needs the editor binary
 # and templates; it gets its own job at the cutover.
@@ -12,9 +12,9 @@ name: ci
 # every job twice on the same commit. A docs-only push to main skips every
 # job, so a docs-only commit on main has no ci run of its own and cannot be
 # a release candidate (release the last code commit's run; its notes still
-# list the docs PRs merged before it). Every pull request runs every job,
-# docs-only ones too: the jobs are required checks on main, and a required
-# check that is skipped never reports, which would block auto-merge forever.
+# list the docs PRs merged before it). Keep the PR workflow unfiltered.
+# Skipping a workflow leaves required checks pending. Skipping individual
+# jobs reports them to the main ruleset and avoids provisioning their runners.
 on:
   push:
     branches: [main]
@@ -30,10 +30,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.paths.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: .github/workflows
+          persist-credentials: false
+      - id: paths
+        # Compare the tested merge tree with its base parent. Inspect both
+        # sides of moves and all paths, including those outside the sparse
+        # checkout. Keep the exclusions aligned with push.paths-ignore.
+        run: |
+          if git diff --quiet --no-renames HEAD^1 HEAD -- . ':(exclude)docs/**' ':(exclude)*.md'; then
+            echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'docs_only=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  # Run on main pushes and on missing or failed classification. The status
+  # function overrides the implicit success() dependency on changes.
   # #152: only a manual dispatch of deploy.yml may reach production or
   # publish a client. Fails if any workflow grows another path, and tests
   # the release scripts offline (no secrets, no cluster).
   release-guard:
+    needs: changes
+    if: &full-ci ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +75,8 @@ jobs:
       - run: shellcheck tools/release/*.sh
 
   server:
+    needs: changes
+    if: *full-ci
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -66,6 +96,8 @@ jobs:
   # migration broke every Postgres store test on main and nothing went red
   # (#213). Same image and credentials as the Makefile's throwaway container.
   server-pg:
+    needs: changes
+    if: *full-ci
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -102,6 +134,8 @@ jobs:
           TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
 
   client:
+    needs: changes
+    if: *full-ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -125,6 +159,8 @@ jobs:
   # export templates, which the action fetches by the version pinned in
   # client/.godot-version. The Linux artifact is the packaged player.
   client-export:
+    needs: changes
+    if: *full-ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
