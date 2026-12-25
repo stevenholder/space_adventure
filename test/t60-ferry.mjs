@@ -12,7 +12,7 @@ import { MSG, OP, SEAT, encodeBoard, frame, len3, norm3, quatRotate } from './li
 import { play, until, sleep, sub, add, walkTo, still, stepOut } from './lib/pilot.mjs'
 
 const system = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url)))
-const station = system.places.find((p) => p.station).station, F = system.ferries.find((f) => f.id === 'station')
+const station = system.places.find((p) => p.id === 'space').stations[0], F = system.ferries.find((f) => f.id === 'station')
 const checks = []
 const check = (name, ok, detail = '') => {
   checks.push({ name, ok: !!ok, detail })

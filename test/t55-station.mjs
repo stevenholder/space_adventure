@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { OP, ACTION, len3, quatRotate } from './lib/wire.mjs'
 import { play, until, sleep, sub, add, flyAlong, walkTo, shipsOf, boardShip, land, stepOut } from './lib/pilot.mjs'
 
-const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.station).station
+const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'space').stations[0]
 const at = (x, y, z) => add(station.pos, [x, y, z])
 const checks = []
 const check = (name, ok, detail = '') => {

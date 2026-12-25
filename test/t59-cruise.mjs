@@ -22,10 +22,10 @@ import { FLAG, OP, len3 } from './lib/wire.mjs'
 import { play, until, sleep, sub, flyAlong, cruiseAlong, shipsOf, boardShip, unlock, still } from './lib/pilot.mjs'
 
 const places = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places
-const space = places.find((p) => p.station)
+const space = places.find((p) => p.id === 'space')
 const CLEAR = 1250, SLOW = 81 // GDD
-const zones = [...places.filter((p) => !p.station).map((p) => ({ id: p.id, at: sub(p.origin, space.origin), enter: p.enter, r: p.enter + CLEAR })),
-  { id: 'the station', at: space.station.pos, r: 1000 }]
+const zones = [...places.filter((p) => p !== space).map((p) => ({ id: p.id, at: sub(p.origin, space.origin), enter: p.enter, r: p.enter + CLEAR })),
+  { id: 'the station', at: space.stations[0].pos, r: 1000 }]
 const zone = (id) => zones.find((z) => z.id === id)
 const checks = []
 const children = []
