@@ -365,6 +365,7 @@ export const OP = {
   // Phase 23 placeable stations; Phase 24 `deliver` (a site's bill).
   PLACE: 0x0017, CHEST_PUT: 0x0018, CHEST_TAKE: 0x0019, DELIVER: 0x001a, PICK_UP: 0x001b,
   // Phase 29: shop verbs by name, and `drop` (bag -> loot 2 m ahead).
+  VEHICLE_FETCH: 0x002a, VEHICLE_STORE: 0x002b, // docs/HANGARS.md
   VEHICLE_LOCK: 0x0024, VEHICLE_BREACH: 0x0025,
   SHOP_BUY: 0x0002, SHOP_SELL: 0x000f, SHOP_BUYBACK: 0x0014, DROP: 0x001c, LOOT: 0x0026, GRAB: 0x0027, LET_GO: 0x0028, EMOTE: 0x0029,
   // Phase 30: `repair` at a bench {uid, station}.

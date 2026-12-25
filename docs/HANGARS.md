@@ -1,7 +1,8 @@
 # Hangars: storing vehicles at a port
 
 **Contract for [#518](https://github.com/stevenholder/space_adventure/issues/518).
-Built so far: the screen of one's vehicles, to look at and pin. A prototype of the lift is on its way.** It builds on
+Built so far: the screen of one's vehicles, to look at and pin; the lift as a model that
+moves; ports in the data and the record. Taking out and storing are being built.** It builds on
 [VEHICLES](VEHICLES.md), whose rules hold wherever this says nothing.
 
 **Decided by the owner (2026-12-25):**
@@ -59,9 +60,9 @@ The same for ships and ground vehicles, 8 s each way:
 
 | Second | Out | In, the other way round |
 |---|---|---|
-| 0 to 1.5 | horn, amber lamps, the rails come up, the two leaves sink and slide aside | |
+| 0 to 1.5 | horn, amber lamps, the rails come up, the two leaves sink and slide aside (until 2.4, always clear of the ship) | |
 | 1.5 to 6.5 | the plate rises with the vehicle on it | |
-| 6.5 to 8 | it locks, the lamps turn green, the rails go down | |
+| 6.5 to 8 | it locks, the lamps turn green-blue, the rails go down | |
 
 The leaves are shut over an empty pad. Under a parked vehicle the plate is up and is the
 floor. A ship on the lift has its gear down, canopy shut and engines off.
@@ -75,16 +76,17 @@ floor. A ship on the lift has its gear down, canopy shut and engines off.
 - A port has an id, a name, pads with a lift, and one or more kiosks. *Default:* its
   ground is what lies within 60 m of a kiosk.
 - **Nothing stands at the port by itself any more** when its owner signs in. It is
-  brought out at a kiosk. This replaces "Towed" in VEHICLES "Left lying about". A new
-  character's vehicles are stored at the port they start at.
+  brought out at a kiosk. This replaces "Towed" in VEHICLES "Left lying about". What
+  `SA_START` gives, on a test server, still stands there at the first sign-in. In a place
+  without a main port, what has no port stands there as before.
 - A dock still puts a new vehicle in front of itself. *Default:* it is not a hangar for
   now. A private one, a kiosk to build, can come later.
 
 ### Taking out
 
 - The owner only, on foot within 3 m of a kiosk of the port it is stored at.
-- It comes up on the nearest free pad. Free is: nothing on it, nobody on it, not a
-  shuttle's.
+- It comes up on the nearest free pad. Free is: nothing on it, not a shuttle's. One with
+  nobody on it goes first; from another whoever stands there is put beside it.
 - **If none is free one waits in the port's line**, first come first served. One order
   for each player at a time. Walking more than 60 m from the kiosk, crossing or signing
   out loses the place.
@@ -108,8 +110,10 @@ floor. A ship on the lift has its gear down, canopy shut and engines off.
 
 ### While a lift moves
 
-- The start waits until the opening is clear of people. *Default:* after 10 s whoever
-  still stands there is moved to its edge.
+- Whoever stands in the opening when it starts is put beside it, at once. (Waiting for
+  them, as planned first, would let one player hold up a port by standing still.)
+- A vehicle that is put away is turned to the pad's middle and direction while the rails
+  come up, so that it fits, however it was parked.
 - For its 8 s the pad is a solid box as large as the opening and 2.5 m high, in both
   simulations. Nobody falls in, and nobody walks on air. **The ground itself stays solid
   and whole for the server**; the shaft is drawn only.
@@ -151,9 +155,15 @@ Migration 017: `ALTER TABLE vehicle ADD COLUMN port TEXT`.
 - `port` is set with `towed` and cleared when it is brought out, in the same write.
   It means nothing in another state: a build from before it leaves it set.
 - A port that is no longer in the data counts as the main port.
+- `-` is what no port has: it is put down when its owner comes. Only `SA_START` writes it.
 
-Ports are data: `ports` in a zone's file, `[{"id","name","main","pads":[{"at":[x,z],"yaw"}],"kiosks":[{"at","yaw"}]}]`,
-in the zone's frame; a station's are its `pads`, with `kiosks` beside them. Clients get them in `defs`.
+Ports are data, in `system.json`, because every host and client needs the names of all:
+`ports` has those on the ground, `{"id","name","place","main","zone","pads","kiosks"}`, in the frame of
+`zone` (the middle one without it), as the shuttles' lines are. A station is a port when it has
+`kiosks`; its id and name are the port's, and its pads are all but the shuttle's. A spot is
+`{"no","at":[x,z],"height","yaw"}`; `no` is the number painted on a pad, and names it on the wire.
+`main` is where the vehicles of the place go that have no port of their own: Haven Port, and
+Haven Station for open space. Clients get all of it in `defs`.
 
 ## Wire
 
@@ -163,10 +173,10 @@ Additions only; the protocol version stays.
 |---|---|
 | `defs` | a list `ports` with the rows above |
 | event `0x0018` `vehicles` | a row gains `port` when stored and `kg`, the weight in its hold |
-| cmd `0x002A` `vehicle_fetch` | `{"vehicle"}`, or `{"vehicle":""}` to leave the line. Answer `{"pad"}`, or `{"position","of"}` in the line. Refused: `out_of_range`, `not_yours`, `not_here` (stored elsewhere), `in_world`, `busy` (another order of ours) |
+| cmd `0x002A` `vehicle_fetch` | `{"vehicle"}`, the `id` of its row, or `{"vehicle":""}` to leave the line. Answer `{"pad"}`, or `{"position","of"}` in the line. Refused: `out_of_range`, `not_yours`, `not_here` (stored elsewhere), `in_world`, `busy` (another order of ours) |
 | cmd `0x002B` `vehicle_store` | `{"vehicle"}`. Answer `{"pad"}`, or `{}` for the tug. Refused: `out_of_range`, `not_yours`, `not_here`, `occupied`, `moving`, `alarm`, `busy` (its pad's lift moves) |
-| event `0x001E` `lift` | broadcast in the place, JSON `{"port","pad","dir":"out"\|"in","tick","entity"}`; `tick` is the server's when it began. Whoever arrives meanwhile gets it too |
-| event `0x001F` `port` | JSON `{"port","line","position","reason"}`: `line` to everybody within 60 m of a kiosk when it changes, `position` to who waits in it, 0 when it is their turn; `reason` `idle` or `unused` to the owner of a vehicle that was stored by itself |
+| event `0x001E` `lift` | broadcast in the place, `entity_id` the vehicle, JSON `{"port","pad","dir":"out"\|"in","tick"}`; `pad` is its number, `tick` the server's when it began. It takes 160 ticks. Whoever arrives meanwhile gets it too |
+| event `0x001F` `port` | JSON `{"port","line","position","vehicle","reason"}`. `line`, how many wait, to everybody in the place when it changes and to who joins; to who waits also `position`, from 1. To the owner of `vehicle`, `reason`: `idle` or `unused`, it was stored by itself; `left`, its order is over because they went away |
 
 - The client draws the lift from `tick` on the clock it draws other bodies on. So everybody
   sees the same, and a lost event costs the picture and nothing else.

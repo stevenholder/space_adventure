@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"log"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -359,6 +360,8 @@ type vehicleRow struct {
 	Entity uint32      `json:"entity,omitempty"`
 	Place  string      `json:"place"`
 	State  string      `json:"state"`
+	Port   string      `json:"port,omitempty"` // where it is stored
+	Kg     float64     `json:"kg,omitempty"`   // in its hold
 	Pos    *[3]float64 `json:"pos,omitempty"`
 	Locked bool        `json:"locked"`
 	Auto   bool        `json:"auto"`
@@ -375,13 +378,15 @@ func (r vehicleRow) same(o vehicleRow) bool {
 
 // newsRow is v, which is in place.
 func (s *Server) newsRow(v *store.Vehicle, place string) vehicleRow {
-	r := vehicleRow{ID: v.ID, Def: v.Def, Place: place, State: v.State}
+	r := vehicleRow{ID: v.ID, Def: v.Def, Place: place, State: v.State, Kg: math.Round(sim.StacksKg(s.reg, v.Stacks)*10) / 10}
 	if def := s.reg.Vehicles[v.Def]; def != nil && def.Lock > 0 {
 		r.Locked, r.Auto = v.Locked, v.AutoLock
 	}
 	if v.State != store.VehicleTowed {
 		pos := v.Pos
 		r.Pos = &pos
+	} else if p := s.reg.PortIn(place, v.Port); p != nil {
+		r.Port = p.ID
 	}
 	return r
 }
@@ -577,6 +582,7 @@ func (s *Server) holdMove(c *client, e *sim.Ent, f func(chest *store.Player) err
 		return nil, "", err
 	}
 	v.Stacks, v.UsedMs = chest.Inventory, nowMs()
+	s.tellOwner(v.Owner) // how full it is
 	return slices.Clone(v.Stacks), v.ID, nil
 }
 
