@@ -1,0 +1,28 @@
+{
+  "$comment": "The supply war on the Contested Frontier (docs/FRONTIER-WAR.md). Amounts are cases of 50 kg, times seconds, rates an hour.",
+  "factions": ["compact", "league", "assembly"],
+  "kinds": {
+    "capital": { "pays": 1, "pays_raw": 1.5, "supply": 30, "holds_supply": 600, "holds_raw": 600 },
+    "town": { "pays": 1.1, "pays_raw": 1.2, "raw": 12, "turns": 40, "uses": 8, "holds_supply": 200, "holds_raw": 200 },
+    "depot": { "pays": 1.2, "uses": 4, "holds_supply": 400 },
+    "camp": { "pays": 1.2, "pays_raw": 0.7, "raw": 30, "uses": 4, "holds_supply": 40, "holds_raw": 90 },
+    "outpost": { "pays": 1.6, "uses": 10, "holds_supply": 80, "falls": true },
+    "front": { "pays": 1.8, "uses": 12, "holds_supply": 80, "falls": true }
+  },
+  "start": 0.6,
+  "supplied": 0.25,
+  "price": { "supply": 20, "raw": 12, "fee": 0.1 },
+  "truck": { "every": 60, "most": 6, "cases": 20, "speed": 10, "loading": 45, "risk": 0.0833 },
+  "home": { "every": 900, "keep": 100, "most": 40 },
+  "capture": { "radius": 12, "seconds": 60, "back": 0.5, "stock": 0.5, "standing": 5, "credits": 100, "near": 60 },
+  "attack": { "every": 1800, "quiet": 3600, "people": 6, "speed": 4 },
+  "store": [
+    { "item": "ammo.cell", "each": 100, "cases": 1, "target": 1000, "rank": 0 },
+    { "item": "consumable.medkit", "each": 2, "cases": 1, "target": 30, "rank": 0 },
+    { "item": "throw.frag", "each": 2, "cases": 1, "target": 20, "rank": 25 },
+    { "item": "weapon.pulse", "each": 1, "cases": 4, "target": 6, "rank": 0 },
+    { "item": "weapon.smg", "each": 1, "cases": 5, "target": 4, "rank": 25 },
+    { "item": "weapon.dmr", "each": 1, "cases": 6, "target": 4, "rank": 50 },
+    { "item": "armor.suit.bulwark", "each": 1, "cases": 6, "target": 3, "rank": 50 }
+  ]
+}
