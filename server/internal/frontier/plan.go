@@ -68,6 +68,10 @@ type Site struct {
 		Width  float64      `json:"width"`
 		Points [][3]float64 `json:"points"`
 	} `json:"roads"`
+	Put []struct {
+		ID          string
+		East, North float64
+	} `json:"put"`
 }
 
 // Level is a flat pad: height is metres over the node, yaw turns north to east.

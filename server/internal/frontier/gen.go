@@ -282,6 +282,25 @@ func (g *gen) addChannel(c channel, r float64) {
 	g.channels = append(g.channels, c)
 }
 
+// pad is how high a city has levelled the ground at d, the last pad laid.
+func (g *gen) pad(d Vec) (h float64, ok bool) {
+	for id, s := range g.Sites {
+		n := g.node[id]
+		if n == nil || arc(d, Dir(n.Lon, n.Lat)) > 600 {
+			continue
+		}
+		e, r := g.frame(id).Local(d)
+		for _, l := range s.Level {
+			sin, cos := math.Sincos(l.Yaw * deg)
+			x, y := e-l.East, r-l.North
+			if math.Abs(x*cos-y*sin) < l.Width/2 && math.Abs(x*sin+y*cos) < l.Depth/2 {
+				h, ok = n.Height+l.Height, true
+			}
+		}
+	}
+	return h, ok
+}
+
 // levelled makes a flat pad in the frame of a site.
 func (g *gen) levelled(f Frame, l Level, sea float64) {
 	s, c := math.Sincos(l.Yaw * deg)
@@ -403,6 +422,9 @@ func newGen(p *Plan) *gen {
 				if x, h := g.beds[b].reach(m); !fixed && x < near {
 					near, w.fixed[k], w.Points[k].H = x, true, h
 				}
+			}
+			if h, ok := g.pad(w.Points[k].Dir); ok && i >= g.roads && !w.fixed[k] {
+				w.fixed[k], w.Points[k].H = true, h // and on a city's pads
 			}
 			for _, l := range g.Locals { // and so it is across somebody's yard
 				if h, ok := g.localH[l.ID]; ok && !w.fixed[k] && metres(Dir(l.Lon, l.Lat)).Sub(m).Len() < 27 {

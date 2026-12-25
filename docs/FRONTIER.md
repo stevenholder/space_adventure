@@ -141,4 +141,4 @@ A site file is the layout of one place, in metres east and north of its node in
 [world.json](visual/frontier/world.json): `level` (the pads that are levelled: east, north, width,
 depth, height, yaw), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
 surface, metres over the node, no `water` leaves it dry), `roads`, `put` (`id`,
-east, north, yaw, height), `people` and `nodes`.
+east, north, yaw, height), `people` and `nodes`. Heights are metres over the node; what has none stands on the ground there.

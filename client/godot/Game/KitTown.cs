@@ -1,0 +1,266 @@
+// The buildings of the frontier's kits (docs/FRONTIER.md "The building kit"), drawn
+// a town at a time. A house has some twenty finishes: here they are numbers on its
+// corners and all their sheets one stack, so that a model is one thing to draw,
+// or two or three with its leaves and its glass.
+
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading.Tasks;
+using Godot;
+using Newtonsoft.Json.Linq;
+using SpaceAdventure.Net;
+using SpaceAdventure.Sim;
+
+namespace SpaceAdventure.Game;
+
+internal sealed class KitTown
+{
+    private const string Paint = """
+        shader_type spatial;
+        render_mode MODE;
+        uniform sampler2DArray skin : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2DArray relief : filter_linear_mipmap_anisotropic, repeat_enable;
+        uniform sampler2DArray grain : filter_linear_mipmap, repeat_enable;
+        varying flat vec4 kind; // sheet, metal, roughness, glow
+        varying flat vec4 tint;
+        void vertex(){ kind=CUSTOM0; tint=vec4(COLOR.rgb*COLOR.rgb,COLOR.a); }
+        void fragment(){
+            float layer=floor(kind.x*255.+.5);
+            vec4 c=texture(skin,vec3(UV,layer));
+            CUT
+            vec3 orm=texture(grain,vec3(UV,layer)).rgb;
+            vec3 r=texture(relief,vec3(UV,layer)).xyz*2.-1.;
+            // The way of the sheet over the surface, from how both run across the screen.
+            vec3 n=normalize(NORMAL), px=dFdx(VERTEX), py=dFdy(VERTEX);
+            vec2 ux=dFdx(UV), uy=dFdy(UV);
+            vec3 a=cross(py,n), b=cross(n,px);
+            vec3 t=a*ux.x+b*uy.x, s=a*ux.y+b*uy.y;
+            float big=max(dot(t,t),dot(s,s));
+            if(big>1e-16) NORMAL=normalize(mat3(t*inversesqrt(big),-s*inversesqrt(big),n)*vec3(r.xy*SIDE,max(r.z,.2)));
+            ALBEDO=c.rgb*tint.rgb;
+            AO=orm.r;
+            AO_LIGHT_AFFECT=.3;
+            ROUGHNESS=clamp(orm.g*kind.z,.04,1.);
+            METALLIC=orm.b*kind.y;
+            SPECULAR=.35;
+            EMISSION=ALBEDO*kind.w*kind.w*8.;
+            END
+        }
+        """;
+
+    private const float Cell = 64;
+    private static readonly string[] Kits = { "struct.compact.", "struct.league.", "struct.assembly.", "struct.common." };
+    internal static bool Has(string asset) => Kits.Any(asset.StartsWith);
+
+    private sealed class Model
+    {
+        internal readonly Skin[] Skins = { new(), new(), new() }; // solid, leaves, glass
+        internal Aabb Box;
+        internal ArrayMesh Mesh;
+    }
+
+    private sealed class Skin
+    {
+        internal readonly List<Vector3> At = new(), Up = new();
+        internal readonly List<Vector2> Uv = new();
+        internal readonly List<Color> Tint = new();
+        internal readonly List<byte> Kind = new();
+        internal readonly List<int> Index = new();
+    }
+
+    private readonly AssetRegistry _assets;
+    private readonly Dictionary<string, int> _sheets = new(); // by file name
+    private ShaderMaterial[] _paints;
+
+    internal KitTown(AssetRegistry assets) => _assets = assets;
+
+    // ---- models --------------------------------------------------------------------
+
+    private static JObject Header(byte[] file, out int body)
+    {
+        int n = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(12));
+        body = 20 + n + 8;
+        return JObject.Parse(Encoding.UTF8.GetString(file, 20, n));
+    }
+
+    private static string SheetOf(JObject doc, JToken texture) =>
+        texture == null ? null : Path.GetFileName((string)doc["images"][(int)doc["textures"][(int)texture["index"]]["source"]]["uri"]);
+
+    // The kit's models are one buffer of plain corners and no turned nodes (art/tools/bpy/frontier_kit.py).
+    private Model Read(byte[] file, JObject doc, int body)
+    {
+        var model = new Model();
+        ReadOnlySpan<T> Rows<T>(JToken accessor) where T : struct
+        {
+            JToken a = doc["accessors"][(int)accessor], v = doc["bufferViews"][(int)a["bufferView"]];
+            int at = body + ((int?)v["byteOffset"] ?? 0) + ((int?)a["byteOffset"] ?? 0);
+            return MemoryMarshal.Cast<byte, T>(file.AsSpan(at, (int)a["count"] * Marshal.SizeOf<T>()));
+        }
+        var low = new Vector3(1e9f, 1e9f, 1e9f);
+        Vector3 high = -low;
+        foreach (JToken node in doc["nodes"])
+        {
+            if (node["mesh"] == null) continue;
+            foreach (JToken part in doc["meshes"][(int)node["mesh"]]["primitives"])
+            {
+                JToken m = doc["materials"][(int)part["material"]], pbr = m["pbrMetallicRoughness"];
+                string mode = (string)m["alphaMode"];
+                Skin skin = model.Skins[mode == "BLEND" ? 2 : mode == "MASK" ? 1 : 0];
+                float[] f = pbr["baseColorFactor"]?.Select(x => (float)x).ToArray() ?? new[] { 1f, 1, 1, 1 };
+                float glow = m["emissiveFactor"] == null ? 0 : (float?)m["extensions"]?["KHR_materials_emissive_strength"]?["emissiveStrength"] ?? 1;
+                string sheet = SheetOf(doc, pbr["baseColorTexture"]);
+                // Roots, so that eight bits are enough for what is dark and for what glows a little.
+                var tint = new Color(MathF.Sqrt(f[0]), MathF.Sqrt(f[1]), MathF.Sqrt(f[2]), f[3]);
+                byte B(float x) => (byte)Math.Clamp(x * 255 + .5f, 0, 255);
+                byte layer = (byte)(sheet != null && _sheets.TryGetValue(sheet, out int k) ? k : 0);
+                byte metal = B((float?)pbr["metallicFactor"] ?? 1), rough = B((float?)pbr["roughnessFactor"] ?? 1), light = B(MathF.Sqrt(glow / 8));
+                int start = skin.At.Count;
+                foreach (Vector3 p in Rows<Vector3>(part["attributes"]["POSITION"]))
+                {
+                    skin.At.Add(p);
+                    low = low.Min(p);
+                    high = high.Max(p);
+                    skin.Tint.Add(tint);
+                    skin.Kind.Add(layer); skin.Kind.Add(metal); skin.Kind.Add(rough); skin.Kind.Add(light);
+                }
+                foreach (Vector3 n in Rows<Vector3>(part["attributes"]["NORMAL"])) skin.Up.Add(n);
+                foreach (Vector2 u in Rows<Vector2>(part["attributes"]["TEXCOORD_0"])) skin.Uv.Add(u);
+                ReadOnlySpan<ushort> index = Rows<ushort>(part["indices"]);
+                for (int i = 0; i < index.Length; i += 3) // Godot counts them the other way round
+                {
+                    skin.Index.Add(start + index[i]); skin.Index.Add(start + index[i + 2]); skin.Index.Add(start + index[i + 1]);
+                }
+            }
+        }
+        model.Box = new Aabb(low, high - low);
+        return model;
+    }
+
+    private void Build(Model model)
+    {
+        model.Mesh = new ArrayMesh();
+        for (int i = 0; i < 3; i++)
+        {
+            Skin s = model.Skins[i];
+            if (s.At.Count == 0) continue;
+            var all = new Godot.Collections.Array();
+            all.Resize((int)Mesh.ArrayType.Max);
+            all[(int)Mesh.ArrayType.Vertex] = s.At.ToArray();
+            all[(int)Mesh.ArrayType.Normal] = s.Up.ToArray();
+            all[(int)Mesh.ArrayType.TexUV] = s.Uv.ToArray();
+            all[(int)Mesh.ArrayType.Color] = s.Tint.ToArray();
+            all[(int)Mesh.ArrayType.Custom0] = s.Kind.ToArray();
+            all[(int)Mesh.ArrayType.Index] = s.Index.ToArray();
+            model.Mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, all);
+            model.Mesh.SurfaceSetMaterial(model.Mesh.GetSurfaceCount() - 1, _paints[i]);
+            model.Skins[i] = null;
+        }
+    }
+
+    // ---- sheets ----------------------------------------------------------------------
+
+    private void LoadSheets(IEnumerable<string> names)
+    {
+        string[] files = new[] { "" }.Concat(names.Where(n => n != null).Distinct().OrderBy(n => n)).ToArray();
+        for (int i = 1; i < files.Length; i++) _sheets[files[i]] = i;
+        Texture2DArray Stack(string tail, int size, Color plain, bool normal)
+        {
+            var read = new Image[files.Length];
+            Parallel.For(0, read.Length, i =>
+            {
+                string file = i == 0 ? "" : Path.Combine(_assets.Root, "tex", tail == "" ? files[i] : Path.GetFileNameWithoutExtension(files[i]) + tail + ".jpg");
+                Image image = File.Exists(file) ? Image.LoadFromFile(file) : null;
+                if (image == null || image.IsEmpty())
+                {
+                    if (i > 0 && tail == "") GD.PushWarning($"town: no sheet {file}");
+                    image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+                    image.Fill(plain);
+                }
+                if (image.GetWidth() != size || image.GetHeight() != size) image.Resize(size, size, Image.Interpolation.Lanczos);
+                image.Convert(Image.Format.Rgba8);
+                image.GenerateMipmaps(normal);
+                if (!Look.Forward) image.Compress(Image.CompressMode.S3Tc); // as in LandPaint.cs
+                read[i] = image;
+            });
+            var stack = new Texture2DArray();
+            stack.CreateFromImages(new Godot.Collections.Array<Image>(read));
+            foreach (Image image in read) image.Dispose();
+            return stack;
+        }
+        Texture2DArray skin = Stack("", 1024, Colors.White, false), relief = Stack("_n", 1024, new Color(.5f, .5f, 1), true), grain = Stack("_r", 512, Colors.White, false);
+        string[] modes = { "cull_back", "cull_disabled", "cull_disabled, blend_mix, depth_draw_never" };
+        string[] cuts = { "", "if(c.a<.4) discard;", "" };
+        string[] ends = { "", "BACKLIGHT=ALBEDO*.35;", "ALPHA=tint.a*c.a;" };
+        _paints = Enumerable.Range(0, 3).Select(i =>
+        {
+            var m = new ShaderMaterial { Shader = new Shader { Code = Paint.Replace("MODE", modes[i]).Replace("CUT", cuts[i]).Replace("SIDE", i == 0 ? "1." : "(FRONT_FACING?1.:-1.)").Replace("END", ends[i]) } };
+            m.SetShaderParameter("skin", skin);
+            m.SetShaderParameter("relief", relief);
+            m.SetShaderParameter("grain", grain);
+            return m;
+        }).ToArray();
+    }
+
+    // ---- the town ----------------------------------------------------------------------
+
+    /// <summary>Every model once in each square of the map, near ones in full and far ones as their lod1.</summary>
+    internal IEnumerable<int> Build(Node3D root, Prop[] props)
+    {
+        string[] ids = props.Select(p => p.Asset).Distinct().SelectMany(id => new[] { id, id + ".lod1" }).Where(_assets.Has).ToArray();
+        var models = new Dictionary<string, Model>();
+        Task work = Task.Run(() =>
+        {
+            var docs = ids.AsParallel().Select(id =>
+            {
+                byte[] file = File.ReadAllBytes(_assets.FileOf(id));
+                JObject doc = Header(file, out int body);
+                return (id, file, doc, body);
+            }).ToArray();
+            LoadSheets(docs.SelectMany(d => d.doc["materials"].Select(m => SheetOf(d.doc, m["pbrMetallicRoughness"]["baseColorTexture"]))));
+            foreach (var (id, model) in docs.AsParallel().Select(d => (d.id, Read(d.file, d.doc, d.body))).ToArray()) models[id] = model;
+        });
+        Land.Track(work);
+        while (!work.IsCompleted) yield return -1;
+        work.GetAwaiter().GetResult();
+        foreach (Model m in models.Values) { Build(m); yield return 50; }
+
+        foreach (var stand in props.GroupBy(p => (p.Asset, Mathf.FloorToInt(p.PosX / Cell), Mathf.FloorToInt(p.PosY / Cell), Mathf.FloorToInt(p.PosZ / Cell))))
+        {
+            if (!models.TryGetValue(stand.Key.Asset, out Model near)) continue;
+            Transform3D[] spots = stand.Select(p => new Transform3D(Frame.BasisOf(new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW)), Frame.ToGodot(new Vec3(p.PosX, p.PosY, p.PosZ)))).ToArray();
+            Vector3 middle = spots.Aggregate(Vector3.Zero, (a, t) => a + t.Origin) / spots.Length;
+            var rows = new float[spots.Length * 12];
+            for (int i = 0; i < spots.Length; i++)
+            {
+                Basis b = spots[i].Basis;
+                Vector3 o = spots[i].Origin - middle;
+                for (int k = 0; k < 3; k++)
+                {
+                    rows[i * 12 + k * 4] = b.X[k]; rows[i * 12 + k * 4 + 1] = b.Y[k]; rows[i * 12 + k * 4 + 2] = b.Z[k]; rows[i * 12 + k * 4 + 3] = o[k];
+                }
+            }
+            float size = near.Box.Size.Length();
+            float sight = Mathf.Clamp(size * 130, 180, 2600), full = Mathf.Min(sight, 95 + 3 * size);
+            Model far = models.GetValueOrDefault(stand.Key.Asset + ".lod1");
+            void Stand(Mesh mesh, float from, float to)
+            {
+                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = spots.Length };
+                many.Buffer = rows;
+                root.AddChild(new MultiMeshInstance3D
+                {
+                    Multimesh = many, Position = middle, VisibilityRangeBegin = from, VisibilityRangeEnd = to,
+                    VisibilityRangeBeginMargin = from > 0 ? 4 : 0, VisibilityRangeEndMargin = 4,
+                    CastShadow = near.Box.Size.Y < .5f ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
+                });
+            }
+            Stand(near.Mesh, 0, far == null ? sight : full);
+            if (far != null) Stand(far.Mesh, full, sight);
+            yield return 60;
+        }
+    }
+}

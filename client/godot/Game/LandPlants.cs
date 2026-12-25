@@ -33,6 +33,7 @@ internal sealed partial class LandPlants : Node3D
     private readonly Land _land;
     private readonly Mesh[][] _kinds;                 // by kind, by level
     private readonly Mesh[] _grass;
+    private readonly Solids _built;                   // no grass through a floor
     private readonly int[][] _cells;                  // the plants of a cell
     private readonly Dictionary<(int, int, int), Lot> _lots = new(); // by level (3: grass), cell and block
     private readonly List<Lot> _fresh = new();
@@ -45,6 +46,7 @@ internal sealed partial class LandPlants : Node3D
         Name = "Plants";
         _pack = pack;
         _land = land;
+        _built = new Solids(pack.Built.ToArray());
         var sheets = new Dictionary<string, Texture2D>();
         var paints = new Dictionary<string, ShaderMaterial>();
         Mesh[] Levels(string id, bool grass)
@@ -296,6 +298,19 @@ internal sealed partial class LandPlants : Node3D
         int n = Patches, r = cell / n, c = cell % n;
         Func<double> rand = Rng.Mulberry32((uint)(face * 7919 + cell) * 2654435761u);
         Func<Vec3, double> trodden = _land.Trodden(middle, Patch);
+        Collider[] floors = _built.Near(middle, Patch).Where(b => b.Kind != ColliderKind.Sphere).ToArray();
+        bool Under(Vec3 at, Vec3 up)
+        {
+            foreach (Collider b in floors)
+            {
+                Vec3 d = at - b.Center;
+                double rise = Vec3.Dot(d, up); // under its top, and not under a roof
+                if (rise > b.Half.Y + .15 || rise < -b.Half.Y - 1.6) continue;
+                Vec3 q = Quat.Rotate(new Quat(-b.Rot.X, -b.Rot.Y, -b.Rot.Z, b.Rot.W), d);
+                if (Math.Abs(q.X) < b.Half.X + .2 && Math.Abs(q.Z) < b.Half.Z + .2) return true;
+            }
+            return false;
+        }
         const int count = 620;
         for (int i = 0; i < count; i++)
         {
@@ -310,6 +325,7 @@ internal sealed partial class LandPlants : Node3D
             double wave = .5 + .5 * Math.Sin(at.X * .071 + 2 * Math.Sin(at.Y * .043)) * Math.Sin(at.Z * .063 + 2 * Math.Sin(at.X * .037));
             double bloom = .5 + .5 * Math.Sin(at.X * .031 + 1.7 * Math.Sin(at.Z * .057 + 4)) * Math.Sin(at.Y * .039 + 1.3 * Math.Sin(at.X * .061));
             if (trodden(at) < .5 + .8 * rand()) continue;
+            if (floors.Length > 0 && Under(at, up)) continue;
             if (cold > .72 || h - _pack.Ground.Datum > 260) continue;
             Deck.Tangent(up, out Vec3 east, out _, out Vec3 north);
             double rise = _pack.Ground.Sample((up + east * .0004).Normalized()) - h, along = _pack.Ground.Sample((up + north * .0004).Normalized()) - h;

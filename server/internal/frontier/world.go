@@ -95,7 +95,7 @@ func cacheName() string {
 	h := sha256.New()
 	for _, f := range []fs.FS{source, terrain.FineSource, data.Frontier()} {
 		err := fs.WalkDir(f, ".", func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") {
+			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") || strings.HasPrefix(path, "solids/") {
 				return err
 			}
 			b, err := fs.ReadFile(f, path)

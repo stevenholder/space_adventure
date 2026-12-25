@@ -661,6 +661,11 @@ type Zone struct {
 	// fight.
 	Danger       string  `json:"danger,omitempty"`
 	DangerRadius float64 `json:"danger_radius,omitempty"`
+
+	// Of a site file (site.go): heights count from here, a distance from the
+	// planet's middle, and not from the ground; and its kit pieces.
+	Level  *float64 `json:"-"`
+	Pieces []Piece  `json:"-"`
 }
 
 // SecurityZone is one zone's row in the defs `security` list (Phase 31).
@@ -1104,6 +1109,9 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	}
 
 	if err := loadPlanets(world, reg); err != nil {
+		return nil, err
+	}
+	if err := loadSites(world, reg); err != nil {
 		return nil, err
 	}
 	// npcs.json gives the stock to the quartermaster; Mira sells it, and the
