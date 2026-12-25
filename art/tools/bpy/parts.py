@@ -2,7 +2,10 @@
 
 Points are the gun's frame: metres, -Z forward, +Y up; `b` turns one into Blender's.
 """
+import json
 import math
+import os
+import sys
 
 import bmesh
 import bpy
@@ -306,3 +309,33 @@ def bake(objs, atlas=ATLAS):
         for i, m in enumerate(o.data.materials):
             if m.name != "lens":
                 o.data.materials[i] = done
+
+
+# ---- a script of items --------------------------------------------------------
+
+def build(items, script, atlas=ATLAS):
+    """`-- OUT_DIR [id ...]`: make each item (id -> function giving its parts and {node: point}) and print its manifest row.
+    The function's docstring is the row's description; `atlas` is one size, or {id: size}. tools/items.sh runs this."""
+    args = sys.argv[sys.argv.index("--") + 1:]
+    for item in args[1:] or items:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        made, nodes = items[item]()
+        bi.activate(*made)
+        bpy.ops.object.join()
+        o = bpy.context.object
+        o.name = o.data.name = item
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+        o.modifiers.new("tri", "TRIANGULATE")
+        bpy.ops.object.modifier_apply(modifier="tri")
+        bi.unwrap([o], 0.003)
+        bake([o], atlas.get(item, ATLAS) if isinstance(atlas, dict) else atlas)
+        for name, at in nodes.items():
+            e = bpy.data.objects.new(name, None)
+            bpy.context.collection.objects.link(e)
+            e.location, e.parent = b(at), o
+        bpy.ops.object.select_all(action="SELECT")
+        out = os.path.abspath(os.path.join(args[0], item.replace(".", "_") + ".glb"))
+        bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_image_format="JPEG", export_jpeg_quality=90,
+                                  export_apply=True, export_animations=False)
+        print("ITEM", json.dumps(dict(id=item, file=out, tris=bi.tris(o), source="tools/bpy/" + os.path.basename(script),
+                                      description=" ".join((items[item].__doc__ or "").split()))))
