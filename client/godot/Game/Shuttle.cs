@@ -74,8 +74,11 @@ public partial class Boot
         if (!await Until(() => _worldBuilt && _gotSnapshot, 60)) { Quit("no world"); return; }
         double r = _terrain.Datum;
         Vector3 Ground(double x, double z) => Frame.Draw(new Vec3(x, System.Math.Sqrt(r * r - x * x - z * z), z).Normalized() * r);
-        await ApproachTo(Ground(8, 24), 2.5f);
-        await ApproachTo(Ground(8, 30), 2.5f);
+        foreach (var (x, z) in new[] { (0, 8), (0, 24), (8, 30) })
+        {
+            await ApproachTo(Ground(x, z), 2.5f);
+            GD.Print($"ferry: walked to {Viewer.Pos.X:0.0}, {Viewer.Pos.Z:0.0}");
+        }
         await Look(Ground(17, 44) + Vector3.Up * 6);
         await Shot("01-waiting");
         if (!await Until(() => _ferry.State == FerryNote.Away && _ferry.Left(ServerNow) < 7, 240)) { Quit("it does not come"); return; }
@@ -175,16 +178,17 @@ internal sealed partial class ShuttleBody : Node3D
             _flames.Add(paint);
             at.AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new(2.6f, 2.6f) }, MaterialOverride = paint,
+                Mesh = new QuadMesh { Size = new(1.9f, 1.9f) }, MaterialOverride = paint,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-Vector3.One * 40, Vector3.One * 80),
             });
             var lamp = new OmniLight3D { LightColor = new Color("8fdcff"), OmniRange = 9, LightEnergy = 0, ShadowEnabled = false };
             at.AddChild(lamp);
             _lamps.Add(lamp);
         }
-        foreach (float z in new[] { -5.8f, -1.8f, 1.8f, 5f })
+        // The cabin's own light is baked; these only light who is in it.
+        foreach (var at in new Vector3[] { new(0, 3.5f, -5.4f), new(0, 3.5f, -1.4f), new(0, 3.6f, 4.3f) })
         {
-            var lamp = new OmniLight3D { Position = new(0, z > 4 ? 3.7f : 3.9f, z), OmniRange = z > 4 ? 3f : 5.5f, LightColor = new Color("ffe2b8"), LightEnergy = 1.1f, ShadowEnabled = false,
+            var lamp = new OmniLight3D { Position = at, OmniRange = 4.6f, LightColor = new Color("ffcf94"), LightEnergy = .35f, ShadowEnabled = false,
                 DistanceFadeEnabled = true, DistanceFadeBegin = 60, DistanceFadeLength = 30 };
             AddChild(lamp);
         }
