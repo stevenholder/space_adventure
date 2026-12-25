@@ -13,8 +13,7 @@ import sys
 import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bake_item as bi  # noqa: E402
-from parts import b, bake, box, cut, lathe, lens, rod, screw, tube  # noqa: E402
+from parts import box, build, cut, lathe, lens, rod, screw, tube  # noqa: E402
 
 
 # ---- the eight ---------------------------------------------------------------
@@ -194,31 +193,5 @@ def mag_quick():
 ITEMS = {"att.optic.reflex": reflex, "att.optic.scope4": scope, "att.muzzle.suppressor": suppressor, "att.muzzle.comp": comp,
          "att.under.grip": grip, "att.under.laser": laser, "att.mag.ext": mag_ext, "att.mag.quick": mag_quick}
 
-
-
-def main():
-    args = sys.argv[sys.argv.index("--") + 1:]
-    for item in args[1:] or ITEMS:
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        parts, nodes = ITEMS[item]()
-        bi.activate(*parts)
-        bpy.ops.object.join()
-        o = bpy.context.object
-        o.name = o.data.name = item
-        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
-        m = o.modifiers.new("tri", "TRIANGULATE")
-        bpy.ops.object.modifier_apply(modifier="tri")
-        bi.unwrap([o], 0.003)
-        bake([o])
-        for name, at in nodes.items():
-            e = bpy.data.objects.new(name, None)
-            bpy.context.collection.objects.link(e)
-            e.location, e.parent = b(at), o
-        bpy.ops.object.select_all(action="SELECT")
-        out = os.path.join(args[0], item.replace(".", "_") + ".glb")
-        bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_image_format="JPEG", export_jpeg_quality=90,
-                                  export_apply=True, export_animations=False)
-        print("ATT", item, bi.tris(o), "tris", os.path.getsize(out) // 1024, "KB")
-
-
-main()
+if __name__ == "__main__":
+    build(ITEMS, __file__)

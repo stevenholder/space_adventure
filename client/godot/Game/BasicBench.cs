@@ -147,6 +147,9 @@ internal partial class BasicBench : Node3D
         }
     }
 
+    // Models made to lie on the tray: base at the origin, at most 0.4 m wide.
+    private static readonly string[] OnTray = { "prop.component.", "mat.", "ammo.", "mod.", "gadget.", "consumable.", "charm." };
+
     public void Present(BenchOrder next, Defs defs, AssetRegistry assets)
     {
         if (order == next) return;
@@ -162,7 +165,7 @@ internal partial class BasicBench : Node3D
         string model = recipe?.Output == null ? "" : defs.ItemAsset(recipe.Output.Item);
         surface = .14f;
         if (Forge) LoadPress(recipe);
-        else if (model.StartsWith("prop.component.") && assets.Has(model))
+        else if (System.Array.Exists(OnTray, model.StartsWith) && assets.Has(model))
             assets.Attach(model,output,n => {
                 n.Position = new(0,.06f,.04f);
                 n.RotationDegrees = new(0,-9,0);

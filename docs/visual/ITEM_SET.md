@@ -32,3 +32,21 @@ be science fiction, with the same cyan light. No fantasy shapes.
   has to read at 24 and 48 px.
 - Grip, mounts, scale and moving parts stay where the hands and the server
   expect them.
+
+## How an item is made
+
+`art/tools/items.sh SCRIPT OUT_DIR ID…` builds, bakes, draws the icon and writes
+the manifest row. SCRIPT is a `tools/bpy` file that ends in
+`build(ITEMS, __file__)`; `attachments.py` is the example.
+
+| Kind | Asset id | Folder | Origin and size | Triangles, atlas |
+|---|---|---|---|---|
+| Material | the item's id (`mat.*`) | `items/` | base at the origin, up +Y, at most 0.4 m wide | 300–3,000, 512 px |
+| Component | `prop.component.*` | `props/` | the same | 1,000–5,000, 512 px |
+| Ammunition, mod, medical, scanner, charm | the item's id | `items/` | the same | 800–5,000, 512 px |
+| Throwable, flask | `throw.*`, `potion.heal` | `items/` | upright, centred on its middle, `grip` | 1,500–5,000, 512 px |
+| Tool | `tool.*` | `weapons/` | as today: −Z forward, `grip`, `muzzle` | 4,000–12,000, 1024 px |
+| Melee | `melee.*` | `items/` | as today: blade along −Z, edge +Y, `grip`, `muzzle`, `fore` | 2,000–12,000, 1024 px |
+
+A material that is not made by people (ore, ice, hide) has its natural colours
+and no orange part.

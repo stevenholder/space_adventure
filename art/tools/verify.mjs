@@ -61,7 +61,11 @@ const BUDGETS = [
   [/^weapon\.sidearm$/, 14000], // baked from an HD source; held 40 cm from the eye
   [/^weapon\./, 22000], // tools/bpy/guns.py: held at the eye; the DMR with its own scope is the heaviest
   [/^att\./, 7500],     // weapon attachments (tools/bpy/attachments.py): held at arm's length, the scope the heaviest
-  [/^tool\./, 1000],
+  // The neutral item set, built from tools/bpy/parts.py (docs/visual/ITEM_SET.md).
+  [/^tool\./, 12000],   // held at the eye
+  [/^gadget\./, 8000],
+  [/^(mat|comp|ammo|mod|consumable|charm)\./, 5000], // seen as an icon and on the bench tray
+  [/^prop\.component\./, 5000],
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\./, 1500],
@@ -76,9 +80,9 @@ const BUDGETS = [
   [/^armor\./, 5000],
   [/^pack\./, 800],
   [/^mob\./, 20000],
-  [/^melee\./, 2000],  // hand weapons (tools/bpy/rpg_items.py)
-  [/^throw\./, 2000],  // thrown charges
-  [/^potion\./, 2000],
+  [/^melee\./, 12000], // held at the eye
+  [/^throw\./, 5000],  // thrown charges
+  [/^potion\./, 5000],
   [/^hair\./, 9000],   // one equipped style per body
 ];
 

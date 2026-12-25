@@ -726,7 +726,7 @@
     {
       "id": "att.under.laser",
       "file": "weapons/att_under_laser.glb",
-      "tris": 2604,
+      "tris": 1996,
       "license": "CC0",
       "source": "tools/bpy/attachments.py",
       "description": "Laser module, neutral make: a clamped 50 mm block with white side plates, a red lens, an orange switch. Origin = its top face on socket.under; `beam` = the emitter.",
@@ -748,7 +748,7 @@
     {
       "id": "att.mag.quick",
       "file": "weapons/att_mag_quick.glb",
-      "tris": 1760,
+      "tris": 1456,
       "license": "CC0",
       "source": "tools/bpy/attachments.py",
       "description": "Quick-pull coupler, neutral make: a thin plate with an orange pull ring under it. Origin = its top face on socket.mag.",
