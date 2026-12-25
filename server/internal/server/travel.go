@@ -385,12 +385,16 @@ func (s *Server) abort(tr *mesh.Transfer) (committed bool, err error) {
 
 // callHost asks the transfer's destination. A reason is a definite no; an
 // error means that nobody knows.
-func (s *Server) callHost(ctx context.Context, tr *mesh.Transfer, path string, fill func(*mesh.Call)) (a meshAnswer, err error) {
+func (s *Server) callHost(ctx context.Context, tr *mesh.Transfer, path string, fill func(*mesh.Call)) (meshAnswer, error) {
+	return callHost(ctx, s.mesh.secret, tr, path, fill)
+}
+
+func callHost(ctx context.Context, secret []byte, tr *mesh.Transfer, path string, fill func(*mesh.Call)) (a meshAnswer, err error) {
 	call := mesh.NewCall(tr.ToHost, tr.ID)
 	if fill != nil {
 		fill(&call)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+tr.ToAddr+path, strings.NewReader(mesh.Sign(s.mesh.secret, &call)))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+tr.ToAddr+path, strings.NewReader(mesh.Sign(secret, &call)))
 	if err != nil {
 		return a, err
 	}

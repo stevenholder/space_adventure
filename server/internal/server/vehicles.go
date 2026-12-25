@@ -170,15 +170,7 @@ func (s *Server) nowBuilds(c *client) {
 // that it stands at the port when they come.
 func (s *Server) StartVehicles(p store.Player) {
 	if p.Planet != s.Place() { // another host's place, which finds them when they sign in
-		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-		defer cancel()
-		for _, id := range s.reg.StartVehicles {
-			v := newRow(s.reg.Vehicles[id])
-			v.Owner, v.OwnerName, v.Planet, v.Rev = p.CharacterID, p.Name, p.Planet, 1
-			if err := store.MakeVehicle(ctx, s.store.DB, &v); err != nil {
-				log.Printf("vehicles: a new character's %s: %v", id, err)
-			}
-		}
+		startVehicleRows(s.reg, s.store, p)
 		return
 	}
 	s.mu.Lock()

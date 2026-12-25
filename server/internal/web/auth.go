@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -54,6 +56,9 @@ var (
 	kdfHeld  = func() {} // test hook: runs while a slot is held
 )
 
+var passwords = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_passwords_total",
+	Help: "Passwords the account site was given: done (hashed or checked), busy (asked to try again, too many at once)."}, []string{"how"})
+
 // kdfGate takes a slot, or writes 503 and returns nil. Every handler that
 // hashes or verifies (the dummy-hash path included) goes through it, so the
 // unknown-email timing stays the same as a known one.
@@ -63,11 +68,13 @@ func kdfGate(w http.ResponseWriter) (release func()) {
 	select {
 	case kdfSlots <- struct{}{}:
 	case <-t.C:
+		passwords.WithLabelValues("busy").Inc()
 		w.Header().Set("Retry-After", "1")
 		http.Error(w, "busy, try again", http.StatusServiceUnavailable)
 		return nil
 	}
 	kdfHeld()
+	passwords.WithLabelValues("done").Inc()
 	return func() { <-kdfSlots }
 }
 

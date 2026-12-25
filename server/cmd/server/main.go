@@ -4,6 +4,7 @@
 // Subcommands:
 //
 //	server            run the server (default)
+//	server site       run the account site of a mesh, and nothing else
 //	server dump       run a JSONL input script through the sim and emit a
 //	                  JSONL trajectory dump (see ARCHITECTURE "Client")
 //	server codec      emit/parse wire frames as hex, for the cross-language
@@ -71,6 +72,7 @@ func main() {
 func run(args []string) error {
 	if len(args) > 0 {
 		sub := map[string]func([]string) error{
+			"site":    runSite,
 			"dump":    runDump,
 			"drive":   runDrive,
 			"flight":  runFlight,
@@ -344,11 +346,7 @@ func runServer(args []string) error {
 	// asks first. Registered here rather than in package server because
 	// the default registry is process-global and server.New runs many
 	// times in tests; runServer runs once.
-	prometheus.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-		Name:        "space_adventure_build_info",
-		Help:        "Always 1; the build label is the git rev of server/ (same as /version).",
-		ConstLabels: prometheus.Labels{"build": buildID},
-	}, func() float64 { return 1 }))
+	registerBuild()
 	prometheus.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 		Name: "space_adventure_players_online",
 		Help: "Live WebSocket sessions.",
@@ -404,4 +402,12 @@ func runServer(args []string) error {
 		defer cancel()
 		return srv.Shutdown(shutdown)
 	}
+}
+
+func registerBuild() {
+	prometheus.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name:        "space_adventure_build_info",
+		Help:        "Always 1; the build label is the git rev of server/ (same as /version).",
+		ConstLabels: prometheus.Labels{"build": buildID},
+	}, func() float64 { return 1 }))
 }

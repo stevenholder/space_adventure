@@ -1,4 +1,5 @@
-# The game: its public door and one host for each place (docs/SERVER-MESH.md).
+# The game: its public door, one host for each place, and the account site
+# (docs/SERVER-MESH.md).
 # The hosts are deploy/mesh's; what is production's own is patched in here.
 # ../../rehearsal runs the same on kind.
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -12,6 +13,7 @@ resources:
   - ../../mesh/cinderbank
   - ../../mesh/ilex
   - ../../mesh/conflict
+  - ../../mesh/site
 # How many players the game takes (docs/PLAYER-LIMITS.md "Settings"). The name
 # stays the same when the file changes, so a new number restarts nothing: the
 # pods see it within about a minute.

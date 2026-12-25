@@ -1,4 +1,4 @@
-# Two sector hosts and their gateways on the kind cluster (docs/SERVER-MESH.md, M2). DEVELOPMENT
+# Two sector hosts, their gateways and the account site on the kind cluster (docs/SERVER-MESH.md, M2). DEVELOPMENT
 # ONLY: applied by `make mesh-up`, removed by `make mesh-down`, never part of
 # a release. Its own namespace, database, image tag and part-of label, so
 # neither it nor `make up` (which prunes by that label) can touch the other.
@@ -11,6 +11,7 @@ resources:
   - 20-gateway.yaml
   - haven
   - space
+  - site
 labels:
   - pairs:
       app.kubernetes.io/part-of: space-adventure-mesh

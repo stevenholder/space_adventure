@@ -66,7 +66,7 @@ them.
 `make harness-mesh` runs the same tests with every server as a mesh host
 (`SA_MESH=1`, `docs/SERVER-MESH.md`) on a Postgres database of its own; it needs
 Docker, and takes `ARGS` like `make harness`. Left out: the offline tests, and
-t47, which rewrites a row in the SQLite file. `ARGS=--gateway` puts a gateway in
+t47, which rewrites a row in the SQLite file. `ARGS=--gateway` puts a gateway and the account site in
 front of each host and runs the bare tests through it, and t53, which flies from
 Haven to open space and back between two hosts, t55 (the station) and t54, which
 are left out without it.
@@ -82,8 +82,8 @@ the kind cluster's :18080:
     node test/run-all.mjs -j 2 --base 18240 --skip t50,t7
 
 `test/run-all.mjs` builds `server/` into a temp dir, gives each lane a block
-of 5 ports from `--base` (default 18240; 4 lanes + 1 dotnet lane =
-18240–18264), and REFUSES to start if the range touches 18080 or anything
+of 6 ports from `--base` (default 18240; 4 lanes + 1 dotnet lane =
+18240–18269), and REFUSES to start if the range touches 18080 or anything
 already listens in it. A **bare** test gets a server it starts
 (`SA_GUESTS=1`, the test's `SA_START`, a throwaway SQLite store) and kills by
 PID afterwards; a **self** test starts its own servers from the same binary

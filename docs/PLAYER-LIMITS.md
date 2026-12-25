@@ -1,7 +1,7 @@
 # Player limits and queues
 
 Contract for [#483](https://github.com/stevenholder/space_adventure/issues/483).
-Built so far: slices 2 to 4, so both queues; not yet the separate account site and the
+Built so far: slices 2 to 5, so both queues and the separate account site; not yet the
 load test. "Slices" says what comes when. It builds on
 [SERVER-MESH](SERVER-MESH.md) and exists only there: a single host has no limits
 and no queues.
@@ -232,7 +232,7 @@ several crowds.
 | 2 | Logins count against a place's cap; the settings; metrics, dashboard and alerts | `server/internal/server/`, `server/internal/gateway/`, `deploy/observability/` |
 | 3 | The game's cap, the login line, the waiting screen, idle players | gateway, `server/internal/store/`, client, harness |
 | 4 | The arrival line | `server/internal/server/arrive.go`, `travel.go`, client, harness |
-| 5 | The account site leaves Haven's process. Now signing in costs Haven's processor and memory | `server/internal/web/`, `deploy/` |
+| 5 | The account site is a process of its own ([SERVER-MESH](SERVER-MESH.md) "The account site"). Signing in cost Haven's processor and memory | `server/internal/web/`, `deploy/` |
 | 6 | Load test in a namespace of its own on production nodes; then the real numbers | `server/cmd/meshload/`, `deploy/` |
 
 Slice 2 alone would close the door to a full Haven without a way to wait, so 2 and 3

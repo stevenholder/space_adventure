@@ -163,7 +163,7 @@ down:
 	@rm -rf $(LOGDIR)
 	@echo "down: cluster removed, host ports released, nothing left running"
 
-# Every test/t*.mjs harness on fresh servers it starts (ports 18240-18264,
+# Every test/t*.mjs harness on fresh servers it starts (ports 18240-18269,
 # never the kind cluster's 18080; it refuses otherwise). test/README.md
 # "Running the sweep". ARGS passes options, e.g. make harness ARGS="t34 t43".
 .PHONY: harness
@@ -222,9 +222,10 @@ mesh-up: check cluster
 	$(KUBECTL) apply -k deploy/mesh
 	$(MESH_K) rollout status deploy/postgres --timeout=120s
 	# The tag stays the same, so apply alone keeps pods of the build before.
-	$(MESH_K) rollout restart deploy/sector-haven deploy/sector-space deploy/gateway
+	$(MESH_K) rollout restart deploy/sector-haven deploy/sector-space deploy/sector-site deploy/gateway
 	$(MESH_K) rollout status deploy/sector-haven --timeout=120s
 	$(MESH_K) rollout status deploy/sector-space --timeout=120s
+	$(MESH_K) rollout status deploy/sector-site --timeout=120s
 	$(MESH_K) rollout status deploy/gateway --timeout=120s
 
 # Deletes the namespace WITH its database. The ordinary stack is not touched.

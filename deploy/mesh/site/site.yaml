@@ -1,0 +1,81 @@
+# The account site, a process of its own (docs/SERVER-MESH.md "The account
+# site"): signing in costs a lot of processor time and memory, which no world
+# and no gateway should pay for. The gateway sends it everything but /ws.
+#
+# It holds no place. It has a host's name and labels because it is released and
+# undone together with the hosts (tools/release/hosts.sh), and is configured
+# like them: what an environment patches into sector-.*, it gets too.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sector-site
+  labels:
+    app.kubernetes.io/name: sector
+    space-adventure/place: site
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sector
+      space-adventure/place: site
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sector
+        space-adventure/place: site
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: server
+          image: space-adventure/server
+          command: ["/server", "site"]
+          env:
+            - name: SA_MESH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mesh-secret
+                  key: SA_MESH_SECRET
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9100
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 5
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sector-site
+  labels:
+    app.kubernetes.io/name: sector
+    space-adventure/place: site
+spec:
+  selector:
+    app.kubernetes.io/name: sector
+    space-adventure/place: site
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: metrics
+      port: 9100
+      targetPort: metrics
