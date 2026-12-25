@@ -30,7 +30,7 @@ By hand, the versions used here:
 
 | Tool | Version | Path used on the old box |
 |---|---|---|
-| Go | 1.26.6 | PATH |
+| Go | 1.26.12 | PATH |
 | .NET SDK | 10.0 | PATH |
 | Node | 22 | PATH |
 | Godot (mono) | 4.7.2 | `~/opt/godot/4.7.2/Godot_v4.7.2-stable_mono_linux.x86_64` |
