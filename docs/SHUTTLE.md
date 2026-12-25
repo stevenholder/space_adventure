@@ -56,7 +56,8 @@ ahead. In the GLB the nose is -Z, as in `ship.v1`; the client turns it.
 
 | Part | Metres, vehicle frame |
 |---|---|
-| Overall | z -8 to 8, x -4.2 to 4.2 with nacelles (body -2.8 to 2.8), y 0 to 6.6 |
+| Overall | z -8 to 8, x -4.7 to 4.7 with nacelles (body -2.8 to 2.8), y 0 to 6.6 |
+| Nacelles | x ±2.9 to ±4.7. Level: y 3.5 to 4.9, z -7.8 to -2.5. Upright: y 2.3 to 7.6, z -6.6 to -5.2 |
 | Cabin floor | y 1.4 |
 | Cabin inside | x -2.0 to 2.0, y 1.4 to 4.2, z -7.6 to 3.0 |
 | Aft opening | x -1.7 to 1.7, y 1.4 to 4.1 at z -7.6 |
@@ -67,7 +68,11 @@ ahead. In the GLB the nose is -Z, as in `ship.v1`; the client turns it.
 | Eyes | crew (±0.85, 2.65, 4.3) with the pilot at +X; bench (1.45, 2.6, z) for z -5.2, -4.3, -3.4, -2.5, -1.6, -0.7 |
 
 Nodes: `case.0` to `case.5`, one mesh each, which the client shows or hides;
-`engine.0` … at the exhausts. Clips: `ramp`, from down to shut, and `gear`, from
+`engine.0` to `engine.3` at the exhausts (left outer, left inner, right outer,
+right inner); `nacelle.l` and `nacelle.r`, which hold them. A nacelle's origin is
+on its shaft at (±2.94, 4.2, -5.9). It is level at rest, and the client turns it
+about its own X axis: **+90 degrees points the exhausts straight down** for a
+landing. No clip moves it, and it touches nothing on the way. Clips: `ramp`, from down to shut, and `gear`, from
 down to up. The model at rest has both down. The inside is modelled: passengers
 ride in it.
 
