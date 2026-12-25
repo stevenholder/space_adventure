@@ -1318,6 +1318,11 @@ namespace SpaceAdventure.Game
                 if (SeatKind == EntityType.Ship && _ship.Ready) upPos = _ship.State.Pos;
                 else if (_rover.Ready) upPos = _rover.State.Pos;
             }
+            // A passenger of a ship looks about in its cabin. At a border the
+            // ship is unknown for a moment: the cabin stays as it was.
+            if (_seat <= 1 || SeatKind == EntityType.Vehicle) _fps.Ride(null, Frame.ToGodot(upPos.Normalized()));
+            else if (SeatKind == EntityType.Ship && _views.TryGet(_seatVehicle, out EntityView cabin) && cabin.Root != null)
+                _fps.Ride(cabin.Root.GlobalBasis, Frame.ToGodot(upPos.Normalized()));
             _fps.RecoilEnabled = _seat == 0;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
@@ -1563,6 +1568,7 @@ namespace SpaceAdventure.Game
             // and rig"). The ship's forward is +Z and a Camera3D looks down
             // −Z, so the hull basis is turned about its own up first.
             if (ship && _seat == 1) _camera.GlobalBasis = hull.Basis * Frame.ModelFlip;
+            else if (ship) _fps.CarryCamera(hull.Basis);
         }
 
 

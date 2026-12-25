@@ -811,7 +811,12 @@ namespace SpaceAdventure.Game
                 view.Dead = kv.Value.Dead;
                 view.Cruising = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Cruising) != 0;
                 view.Charging = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Charging) != 0;
-                Place(view.Root, kv.Value.Pos, kv.Value.Facing);
+                // A ship pitches and rolls, a rover leans with the ground: as the
+                // server says. Stood upright, a ship with its nose straight up
+                // has no heading, and spins round its passengers (#352).
+                if (view.Type is EntityType.Ship or EntityType.Vehicle)
+                    view.Root.GlobalTransform = new Transform3D(Frame.BasisOf(kv.Value.Rot), Frame.Draw(kv.Value.Pos));
+                else Place(view.Root, kv.Value.Pos, kv.Value.Facing);
                 if (view.CorpseSource != 0)
                 {
                     // Let the victim finish falling before revealing the stationary loot model.

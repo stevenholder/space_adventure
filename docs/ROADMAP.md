@@ -2655,6 +2655,7 @@ borders". Decided by the owner: a trip takes 2 to 5 minutes. Defaults chosen, op
 | Other ships | a cruising ship passes through them | ramming at 2 km/s |
 | Cost | none | fuel, or a part to craft |
 | Fights | a hit resets the charge, once ships can be damaged | leaving at any time |
+| A passenger's look (#352; default chosen, open to review) | goes along with the cabin when the ship turns | stays level, and the cabin turns round them |
 
 | Slice | What | Needs |
 |---|---|---|
