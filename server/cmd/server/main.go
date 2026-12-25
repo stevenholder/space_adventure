@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/store"
@@ -203,7 +204,7 @@ func runServer(args []string) error {
 			}
 			if err := world.StartMesh(ctx, server.MeshOptions{DSN: dsn, Place: os.Getenv("SA_MESH_PLACE"),
 				Addr: os.Getenv("SA_MESH_ADDR"), Build: buildID,
-				Capacity: capacity, NoTravel: os.Getenv("SA_MESH_TRAVEL") == "0"}); err != nil {
+				Limits: limits.Open(os.Getenv("SA_LIMITS_FILE"), capacity), NoTravel: os.Getenv("SA_MESH_TRAVEL") == "0"}); err != nil {
 				st.Close()
 				return err
 			}

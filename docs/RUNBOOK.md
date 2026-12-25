@@ -869,6 +869,28 @@ cross-node — a cluster-level repair, not a manifest) and re-probe.
 A node-death drill: `kubectl delete pod space-db-1` (or cordon+drain its
 node) and watch the PRIMARY column move with no server restart needed.
 
+## Player limits
+
+How many players the game and each place take is `deploy/prod/game/limits.json`
+([PLAYER-LIMITS](PLAYER-LIMITS.md)); it is released like everything else. Without a
+release, for now and until the next one:
+
+```sh
+kubectl --context default -n space-adventure edit configmap limits   # the hosts and the gateway have it within about 1.5 minutes
+kubectl --context default -n space-adventure logs deploy/server --tail=50 | grep limits:   # says if it could not be used
+```
+
+A lower number sends nobody away. `"players": 0` will keep new players out before
+maintenance once step 3 is built.
+
+Accounts that no limit keeps out (IDs from the `account` table, commas between them);
+the gateway reads them when it starts:
+
+```sh
+kubectl --context default -n space-adventure create secret generic always-admit --from-literal=SA_ALWAYS_ADMIT=<id>,<id>
+kubectl --context default -n space-adventure rollout restart deploy/server   # everybody reconnects
+```
+
 ## Logs
 
 ```sh

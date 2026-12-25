@@ -1,0 +1,12 @@
+{
+  "players": 150,
+  "line": 1000,
+  "places": {
+    "space": {"cap": 128, "reserve": 32},
+    "haven": {"cap": 64, "reserve": 8},
+    "tidemark": {"cap": 64, "reserve": 8},
+    "cinderbank": {"cap": 64, "reserve": 8},
+    "ilex": {"cap": 64, "reserve": 8},
+    "conflict": {"cap": 64, "reserve": 8}
+  }
+}

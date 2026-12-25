@@ -36,6 +36,15 @@ const (
 	// character. The gateway looks again; a client never sees this code.
 	CloseNotOwner = 4409
 
+	// CloseNoRoom ends a login the place has no room for, before the host has
+	// taken the character (PLAYER-LIMITS "Logging in"). A client never sees it.
+	CloseNoRoom = 4412
+
+	// Room, in a Stream: how much of a place's room a login may use. Empty is
+	// an ordinary login, which leaves the reserve alone.
+	RoomRecent = "recent" // the reserve too
+	RoomAlways = "always" // also past the cap
+
 	// MinSecret is the shortest shared secret taken.
 	MinSecret = 16
 
@@ -54,6 +63,7 @@ type Stream struct {
 	// Transfer is set on a stream opened ahead of an arrival: the host does
 	// not have the character yet, and speaks first.
 	Transfer string `json:"transfer,omitempty"`
+	Room     string `json:"room,omitempty"`
 }
 
 // NewStream is a header for route r, good for the next half minute.
@@ -82,6 +92,7 @@ type Call struct {
 	Expires    int64           `json:"expires"`
 	Transfer   string          `json:"transfer"`
 	Characters []string        `json:"characters,omitempty"` // reserve, end
+	Ferry      bool            `json:"ferry,omitempty"`      // reserve: the shuttle, whose passengers cannot wait
 	Version    int             `json:"version,omitempty"`    // prepare, and all below
 	Tick       int64           `json:"tick,omitempty"`
 	Snapshot   json.RawMessage `json:"snapshot,omitempty"`
@@ -132,6 +143,7 @@ func Verify(secret []byte, signed, uid string, v interface{ forHost() (string, i
 // host has the character or its place.
 type Route struct {
 	CharacterID string
+	AccountID   string // "" for a guest; Locate only
 	Epoch       int64
 	HostUID     string
 	Addr        string
@@ -141,13 +153,13 @@ type Route struct {
 // else whoever holds its place. ErrNoCharacter: no such token. Only a gateway
 // asks; the answer may be old when it is used, and the host decides.
 func (d *DB) Locate(ctx context.Context, token string) (r Route, err error) {
-	err = d.sql.QueryRowContext(ctx, `SELECT c.character_id, c.owner_epoch,
+	err = d.sql.QueryRowContext(ctx, `SELECT c.character_id, COALESCE(c.account_id, ''), c.owner_epoch,
 			COALESCE(o.host_uid, h.host_uid, ''), COALESCE(o.addr, h.addr, '')
 		FROM player c
 		LEFT JOIN mesh_host o ON o.host_uid = c.owner_host AND o.lease_until_ms > `+dbNow+`
 		LEFT JOIN mesh_place p ON p.place = c.planet AND p.instance = c.instance
 		LEFT JOIN mesh_host h ON h.host_uid = p.host_uid AND h.lease_until_ms > `+dbNow+`
-		WHERE c.token = $1`, token).Scan(&r.CharacterID, &r.Epoch, &r.HostUID, &r.Addr)
+		WHERE c.token = $1`, token).Scan(&r.CharacterID, &r.AccountID, &r.Epoch, &r.HostUID, &r.Addr)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNoCharacter
 	}
@@ -155,6 +167,26 @@ func (d *DB) Locate(ctx context.Context, token string) (r Route, err error) {
 		return r, fmt.Errorf("mesh: locating a character: %w", err)
 	}
 	return r, nil
+}
+
+// Players is the place of every character that a live host has. Whoever is in
+// private training is not among them.
+func (d *DB) Players(ctx context.Context) (map[string]string, error) {
+	rows, err := d.sql.QueryContext(ctx, `SELECT c.character_id, c.planet FROM player c JOIN mesh_host o ON o.host_uid = c.owner_host
+		WHERE o.lease_until_ms > `+dbNow)
+	if err != nil {
+		return nil, fmt.Errorf("mesh: listing players: %w", err)
+	}
+	defer rows.Close()
+	in := map[string]string{}
+	for rows.Next() {
+		var id, place string
+		if err := rows.Scan(&id, &place); err != nil {
+			return nil, fmt.Errorf("mesh: listing players: %w", err)
+		}
+		in[id] = place
+	}
+	return in, rows.Err()
 }
 
 // Owner is the live host that has the character of token; HostUID is empty when

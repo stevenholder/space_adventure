@@ -23,6 +23,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promauto"
 
 	"space-adventure/server/internal/gate"
+	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 )
@@ -37,12 +38,17 @@ const (
 	// come back later, and between how long it waits in between.
 	tries   = 5
 	between = 500 * time.Millisecond
+	// countEvery is how often the players of each place are counted.
+	countEvery = 5 * time.Second
 )
 
 var (
 	online = promauto.NewGauge(prometheus.GaugeOpts{Name: "space_adventure_gateway_streams", Help: "Players relayed to a host now."})
 	ends   = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_gateway_ends_total",
 		Help: "Connections ended, by reason: quit, lost, host (it closed), host_lost, no_host, refused."}, []string{"reason"})
+	players = promauto.NewGaugeVec(prometheus.GaugeOpts{Name: "space_adventure_players", Help: "Characters in the world, by place."}, []string{"place"})
+	sent    = promauto.NewCounter(prometheus.CounterOpts{Name: "space_adventure_sent_bytes_total", Help: "Bytes sent to players."})
+
 	switches = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_gateway_switches_total",
 		Help: "Players taken to another stream on the same connection: arrive (a crossing), again (the host was lost or silent)."}, []string{"how"})
 )
@@ -53,6 +59,8 @@ type Gateway struct {
 	secret []byte
 	home   mesh.Place // where guests start, and whose host serves the site
 	gate   *gate.Gate
+	limits *limits.File
+	always map[string]bool // accounts that no limit keeps out
 	up     websocket.Upgrader
 	dialer websocket.Dialer
 
@@ -69,6 +77,47 @@ func New(db *mesh.DB, secret []byte, home string) (*Gateway, error) {
 	}
 	return &Gateway{db: db, secret: secret, home: mesh.Place{ID: home}, gate: gate.New(), streams: map[*stream]struct{}{},
 		up: websocket.Upgrader{CheckOrigin: gate.CheckOrigin}, dialer: websocket.Dialer{HandshakeTimeout: 3 * time.Second}}, nil
+}
+
+// Limit makes g keep to f, except for the accounts named (docs/PLAYER-LIMITS.md).
+// Before Handler serves.
+func (g *Gateway) Limit(f *limits.File, always []string) {
+	g.limits, g.always = f, map[string]bool{}
+	for _, id := range always {
+		if id = strings.TrimSpace(id); id != "" {
+			g.always[id] = true
+		}
+	}
+}
+
+// Run looks after the limits and what is said about them, until ctx ends.
+func (g *Gateway) Run(ctx context.Context) {
+	go g.limits.Watch(ctx, "game")
+	seen := map[string]int{} // places somebody was in, so that an empty one says 0
+	for t := time.NewTicker(countEvery); ; {
+		one, cancel := context.WithTimeout(ctx, dbTimeout)
+		in, err := g.db.Players(one)
+		cancel()
+		if err == nil {
+			for place := range seen {
+				seen[place] = 0
+			}
+			for _, place := range in {
+				seen[place]++
+			}
+			for place, n := range seen {
+				players.WithLabelValues(place).Set(float64(n))
+			}
+		} else if ctx.Err() == nil {
+			log.Printf("gateway: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // Handler is the public side: /ws, and everything else to the account site on
@@ -229,7 +278,11 @@ func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query st
 		if to.HostUID == "" {
 			continue // its host is gone and no other has the place yet
 		}
-		h, err := g.dial(ctx, to, mesh.NewStream(to, ip), query)
+		as := mesh.NewStream(to, ip)
+		if g.always[to.AccountID] {
+			as.Room = mesh.RoomAlways
+		}
+		h, err := g.dial(ctx, to, as, query)
 		if err != nil {
 			log.Printf("gateway: host %s: %v", to.HostUID, err)
 			continue
@@ -242,7 +295,11 @@ func (g *Gateway) attach(ctx context.Context, hello protocol.Hello, ip, query st
 			}
 		}
 		h.Close()
-		if code, _ := closeOf(err); code != 0 && code != mesh.CloseNotOwner {
+		code, _ := closeOf(err)
+		if code == mesh.CloseNoRoom {
+			return nil, nil, websocket.CloseTryAgainLater
+		}
+		if code != 0 && code != mesh.CloseNotOwner {
 			return nil, nil, code // 1008, 4001: the host's word is final
 		}
 	}

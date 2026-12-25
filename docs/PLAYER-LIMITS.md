@@ -1,7 +1,8 @@
 # Player limits and queues
 
 Contract for [#483](https://github.com/stevenholder/space_adventure/issues/483).
-Nothing here is built yet; "Slices" says what comes when. It builds on
+Built so far: slice 2 (a login counts against its place, the settings, the first
+metrics); "Slices" says what comes when. It builds on
 [SERVER-MESH](SERVER-MESH.md) and exists only there: a single host has no limits
 and no queues.
 
@@ -154,12 +155,13 @@ says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
 ```
 
 - What the file does not name has its default from above. A place without an entry has
-  `SA_MESH_CAPACITY` as its cap if that is set.
-- A file that cannot be read or makes no sense (a reserve not below its cap, a number
-  below 1) changes nothing: the last good values stay, and it is logged and counted.
+  `SA_MESH_CAPACITY` as its cap if that is set. A cap without a reserve beside it has
+  the usual one: an eighth, and in `space` a quarter.
+- A file that cannot be read or makes no sense (a reserve not below its cap, a cap or
+  a line below 1, a name it does not know) changes nothing: the last good values stay, and it is logged and counted.
 - `SA_ALWAYS_ADMIT`: account IDs with commas between them, for the gateway, from a secret.
-- `"players": 0` lets nobody new in: to empty the game before maintenance. It is the
-  one number that may be 0.
+- `"players": 0` lets nobody new in: to empty the game before maintenance. A reserve
+  may be 0 as well.
 
 ## What to watch
 

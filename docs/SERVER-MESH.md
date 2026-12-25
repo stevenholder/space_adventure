@@ -583,7 +583,7 @@ no `arrival_id` without its committed transfer.
 | `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres |
 | `SA_MESH_PLACE` | the place it holds, one per process so far. Default: `haven`. `space` is open space; any other place loads Haven's world |
 | `SA_MESH_ADDR` | where gateways and other hosts reach it |
-| `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it; that changes with [PLAYER-LIMITS](PLAYER-LIMITS.md) |
+| `SA_MESH_CAPACITY` | the cap of a place that `SA_LIMITS_FILE` does not name, logins and crossings alike ([PLAYER-LIMITS](PLAYER-LIMITS.md) "Settings"). Default 64, `space` 128 |
 | `SA_MESH_TRAVEL=0` | no ship leaves this host; its border is a wall. Ships from others still arrive |
 
 What differs from a single host, all in `server/internal/server/mesh.go`:
