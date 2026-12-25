@@ -261,6 +261,11 @@ namespace SpaceAdventure.Game
             return exit + (s.Steals ? $"  ·  hold to STEAL it ({s.Owner}'s)" : "  ·  hold to take the controls");
         }
 
+        /// <summary>Seconds the hint in a seat stays, the last of them fading.</summary>
+        public const double HintSeconds = 5, HintFade = 1;
+        /// <summary>How much of that hint is left to see, 1..0, `since` seconds after it was first true.</summary>
+        public static double HintShows(double since) => Math.Clamp((HintSeconds - since) / HintFade, 0, 1);
+
         /// <summary>The lock's part of the line at or in one of ours, "" for any other.</summary>
         public static string LockHint(string key, VehicleSight s) => !s.Locks ? "" : $"  ·  {key} to {(s.Shut ? "unlock" : "lock")}";
 

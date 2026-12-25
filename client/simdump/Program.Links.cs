@@ -125,6 +125,8 @@ internal static partial class Program
         Says("the world rover", At(rover, Whose.Shared, true), 1, "F  ·  drive  ·  hold for the SHARED hold (anyone can take from it)");
         Says("the station's loaner", At(ship, Whose.Loaner, true), 1, "F  ·  fly the loaner  ·  no cargo hold");
 
+        Check("vehicle seat: the hint stays, fades and is gone", VehicleRules.HintShows(0) == 1 && VehicleRules.HintShows(4) == 1 && VehicleRules.HintShows(4.5) == 0.5 && VehicleRules.HintShows(60) == 0);
+
         void Sits(string what, VehicleSight s, ushort seat, bool rest, ushort to, string line)
         {
             string got = VehicleRules.Inside("F", s, seat, rest);
