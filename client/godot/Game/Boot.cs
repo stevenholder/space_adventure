@@ -2808,6 +2808,8 @@ namespace SpaceAdventure.Game
             if (nd?.Skill == "salvaging" && tv.Root != null)
                 _workFx = WorkEffect.Start(tv.Root, new Vector3(0,.85f,0), (float)dur, hand ? _viewModel : null);
             bool drill = !hand && _character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill";
+            if (drill && _assets.Has("review.rivet") && nd?.Id == "node.ore.copper" && tv.Model != null)
+                _workFx = WorkEffect.Mine(tv.Root, tv.Model, Eye, (float)dur, _viewModel);
             _gatherHands = hand || drill || nd?.Skill == "salvaging";
             if (_gatherHands)
             {

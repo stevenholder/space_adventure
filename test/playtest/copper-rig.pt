@@ -1,0 +1,20 @@
+wait 16
+equip tool.drill.mk2
+equip armor.gloves.scout
+readytool
+wait 0.6
+shot start
+goto node:ore.copper 5.0
+face node:ore.copper
+wait 0.5
+copperviews approach
+goto node:ore.copper 2.3
+standoff node:ore.copper 2.0
+face node:ore.copper
+wait 0.6
+shot ready
+gather 3 ore.copper
+wait 0.6
+copperfilm
+shot exhausted
+quit

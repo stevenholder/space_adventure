@@ -262,6 +262,127 @@ namespace SpaceAdventure.Game
             string rest = line.Length > a[0].Length ? line[(a[0].Length + 1)..] : "";
             switch (a[0])
             {
+                case "readytool":
+                    _viewModel.StartGather(0, true);
+                    _viewModel.PlaytestToolReady = true;
+                    _viewModel.PrepareReviewGrip();
+                    _viewModel.ShowReviewGrip = _assets.Has("review.rivet");
+                    _hudView.ReviewMiningBar = _viewModel.ShowReviewGrip;
+                    break;
+                case "copperfilm":
+                {
+                    var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
+                    if (ore?.Model == null || ore.Health != 1 || !_assets.Has("review.rivet"))
+                        throw new InvalidOperationException("Expected one remaining copper yield");
+                    var frames = new List<(string Name, Image Picture, double Time)>();
+                    var start = Clock.Now;
+                    bool sent = false;
+                    try
+                    {
+                        while (Clock.Now - start < 7 && frames.Count < 300)
+                        {
+                            if (!sent && Clock.Now - start > .75) { OnInteract(); sent = true; }
+                            foreach (bool updated in new[] { false, true })
+                            {
+                                _viewModel.ShowReviewGrip = updated;
+                                bool revised = updated || _viewModel.ComparingRig;
+                                _hudView.ReviewMiningBar = revised;
+                                if (GodotObject.IsInstanceValid(_workFx)) _workFx.Visible = revised;
+                                if (ore.SpentOre != null)
+                                {
+                                    ore.Model.Visible = !revised || !ore.Depleted;
+                                    ore.SpentOre.Visible = revised && ore.Depleted;
+                                }
+                                for (int k = 0; k < 2; k++)
+                                    await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                                var img = GetViewport().GetTexture().GetImage();
+                                img.Resize(960,540,Image.Interpolation.Bilinear);
+                                frames.Add(((updated ? "after" : "before") + (frames.Count/2),img,Clock.Now-start));
+                            }
+                        }
+                        foreach (var (name,img,t) in frames)
+                        {
+                            img.SavePng(System.IO.Path.Combine(_ptDir,name+".png"));
+                            GD.Print(FormattableString.Invariant($"copper-frame {name} {t:F4}"));
+                        }
+                    }
+                    finally
+                    {
+                        foreach (var f in frames) f.Picture.Dispose();
+                        _viewModel.ShowReviewGrip = true;
+                        _hudView.ReviewMiningBar = true;
+                        if (GodotObject.IsInstanceValid(_workFx)) _workFx.Visible = true;
+                        ore.Model.Visible = ore.SpentOre == null || !ore.Depleted;
+                        if (ore.SpentOre != null) ore.SpentOre.Visible = ore.Depleted;
+                    }
+                    break;
+                }
+                case "copperviews":
+                {
+                    var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
+                    if (ore?.Model == null || Eye.DistanceTo(ore.Root.GlobalPosition) > 8)
+                        throw new InvalidOperationException("No nearby copper node");
+                    var variants = new List<Node3D> { ore.Model };
+                    bool paired = _assets.Has("review.rivet");
+                    var spent = new List<Node3D>();
+                    if (ore.SpentOre != null) ore.SpentOre.Visible = false;
+                    try
+                    {
+                        for (int i = 0; i < 3; i++)
+                            _assets.Attach("review.copper." + i, ore.Root, model =>
+                            {
+                                model.Visible = false;
+                                foreach (var g in AssetRegistry.Descendants<GeometryInstance3D>(model))
+                                    g.Transparency = ore.Depleted ? .45f : 0f;
+                                variants.Add(model);
+                            });
+                        if (variants.Count != 4) throw new InvalidOperationException("Missing copper variants");
+                        if (paired && ore.Depleted)
+                            for (int i = 0; i < 3; i++)
+                                _assets.Attach("review.spent." + i, ore.Root, m =>
+                                {
+                                    m.Visible = false;
+                                    m.Scale = Vector3.One / .6f;
+                                    spent.Add(m);
+                                });
+                        if (paired && ore.Depleted && spent.Count != 3) throw new InvalidOperationException("Missing depleted variants");
+                        for (int i = paired ? 1 : 0; i < variants.Count; i++)
+                        {
+                            for (int j = 0; j < variants.Count; j++) variants[j].Visible = j == i;
+                            if (!paired) { await PtStep("shot " + "ABCD"[i] + "_" + a[1]); continue; }
+                            bool sparks = GodotObject.IsInstanceValid(_workFx);
+                            _viewModel.ShowReviewGrip = false;
+                            _hudView.ReviewMiningBar = false;
+                            if (sparks) _workFx.Visible = false;
+                            await PtStep("shot old" + i + "_" + a[1]);
+                            _viewModel.ShowReviewGrip = true;
+                            _hudView.ReviewMiningBar = true;
+                            if (ore.Depleted)
+                            {
+                                variants[i].Visible = false;
+                                spent[i-1].Visible = true;
+                            }
+                            if (GodotObject.IsInstanceValid(_workFx))
+                            {
+                                _workFx.AimAt(variants[i], Eye);
+                                _workFx.Visible = true;
+                            }
+                            await PtStep("shot new" + i + "_" + a[1]);
+                            if (ore.Depleted) spent[i-1].Visible = false;
+                        }
+                    }
+                    finally
+                    {
+                        ore.Model.Visible = ore.SpentOre == null || !ore.Depleted;
+                        if (ore.SpentOre != null) ore.SpentOre.Visible = ore.Depleted;
+                        _viewModel.ShowReviewGrip = paired;
+                        _hudView.ReviewMiningBar = paired;
+                        if (GodotObject.IsInstanceValid(_workFx)) _workFx.Visible = true;
+                        foreach (var m in spent) m.QueueFree();
+                        for (int i = 1; i < variants.Count; i++) variants[i].QueueFree();
+                    }
+                    break;
+                }
                 case "shot":
                 {
                     await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
