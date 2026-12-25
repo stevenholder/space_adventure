@@ -187,6 +187,8 @@ The strategic map is a geographic design reference. Terrain, roads and settlemen
 
 ## 5. Stillwater's visual identity
 
+Review the [Stillwater site package](stillwater/README.md) for the measured crossing and relay plans, proposed local coordinates and seven additional viewpoints.
+
 Use the upper panel of Crossings.webp as the primary visual target.
 
 Stillwater should be one of the most memorable locations in the game.
