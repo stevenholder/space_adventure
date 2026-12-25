@@ -34,7 +34,7 @@ namespace SpaceAdventure.Game
         public static (double Fore, double Right, double Throttle) Controls(double thrust, double roll, double yaw, double pitch, bool boost)
         {
             const double full = 12 * Math.PI / 180;
-            return (Clamp(pitch / RateFull) * full, Clamp(-roll - 0.6 * yaw / RateFull) * full, Clamp(thrust * (boost ? 1 : 0.65)));
+            return (Clamp(pitch / RateFull) * full, Clamp(roll - 0.6 * yaw / RateFull) * full, Clamp(thrust * (boost ? 1 : 0.65)));
         }
         public const double RateFull = 2.0;
         private static double Clamp(double x) => Math.Clamp(x, -1, 1);

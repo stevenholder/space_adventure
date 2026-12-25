@@ -1004,7 +1004,8 @@ backpack, journal, party, skills) needs a key that neither uses.
   applies in the step)
 - `Space`/`Shift` → `lift` ∈ [−1, +1], up and down along the ship's own top
 - `A`/`D` → `yaw_rate` = ±`key_yaw` (left positive: right-hand rule about local +Y)
-- `Q`/`E` → `roll` ∈ {+1, 0, −1} (left positive); the target is `roll · angvel_max_roll`
+- `Q`/`E` → `roll` ∈ {−1, 0, +1}, left and right (right positive: right-hand rule about local
+  +Z, the nose, lifts the left side, +X); the target is `roll · angvel_max_roll`
 - `Ctrl` → `action_mask` bit `0x0004` boost (scales thrust and lift, not speed)
 - `R` → cruise drive ("Cruise drive" below); `I` → engines off or on, bit `0x0020`
 - Mouse: its speed · `k_rate` · the look sensitivity of the settings is a rate. Right and left

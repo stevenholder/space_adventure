@@ -2,6 +2,7 @@
 // ship's own rows of the bindings table, and the axis each way of the mouse turns.
 
 using System;
+using System.Linq;
 using Godot;
 using SpaceAdventure.Game.UI;
 using SpaceAdventure.Net;
@@ -21,16 +22,16 @@ public partial class Boot
         var f = new FlightInput
         {
             Thrust = Of("ship_forward", "ship_back"), Lift = Of("ship_up", "ship_down"),
-            Roll = Of("ship_roll_left", "ship_roll_right"), YawRate = KeyYaw * Of("ship_left", "ship_right"),
+            Roll = Of("ship_roll_right", "ship_roll_left"), YawRate = KeyYaw * Of("ship_left", "ship_right"),
             Boost = held(Binds.Of("ship_boost")),
         };
-        // A left turn and a roll to the left are positive, and so is the nose going down (GDD).
+        // A turn to the left is positive, a roll to the right, and the nose going down (GDD).
         void Turn((Binds.Turn Axis, bool Flip) way, double by)
         {
             if (way.Flip) by = -by;
             if (way.Axis == Binds.Turn.Yaw) f.YawRate -= by;
             else if (way.Axis == Binds.Turn.Pitch) f.PitchRate += by;
-            else if (way.Axis == Binds.Turn.Roll) f.Roll -= by / FlightRules.AngvelMaxRoll;
+            else if (way.Axis == Binds.Turn.Roll) f.Roll += by / FlightRules.AngvelMaxRoll;
         }
         Turn(Binds.MouseX, mouse.X);
         Turn(Binds.MouseY, mouse.Y);
@@ -67,15 +68,27 @@ public partial class Boot
         Binds.Reset();
         FlightInput Fly(Vector2 mouse, params Key[] down) => Stick(k => Array.IndexOf(down, k) >= 0, mouse);
         FlightInput f = Fly(default, Key.W, Key.A, Key.Q, Key.Space);
-        check("ship: W thrusts, A yaws left, Q rolls left, Space lifts", f.Thrust == 1 && f.YawRate > 0 && f.Roll == 1 && f.Lift == 1 && f.PitchRate == 0 && !f.Boost);
+        check("ship: W thrusts, A yaws left, Q rolls left, Space lifts", f.Thrust == 1 && f.YawRate > 0 && f.Roll == -1 && f.Lift == 1 && f.PitchRate == 0 && !f.Boost);
         f = Fly(default, Key.S, Key.D, Key.E, Key.Shift, Key.Ctrl);
-        check("ship: S, D, E and Shift are their opposites, Ctrl boosts", f.Thrust == -1 && f.YawRate < 0 && f.Roll == -1 && f.Lift == -1 && f.Boost);
+        check("ship: S, D, E and Shift are their opposites, Ctrl boosts", f.Thrust == -1 && f.YawRate < 0 && f.Roll == 1 && f.Lift == -1 && f.Boost);
+        // What the ship does with it: how far its top leans to the right after a third of a second.
+        var field = new TerrainField(Enumerable.Repeat(150.0, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), 150);
+        double Leans(FlightInput input)
+        {
+            var s = new ShipSimState { Pos = new Vec3(0, 400, 0), Quat = Quat.Identity, Space = true };
+            for (int i = 0; i < Rules.TickHz / 3; i++) Flight.Apply(ref s, input, field, Rules.DT);
+            return FlightDeckRules.Read(s.Pos, default, Quat.Rotate(s.Quat, new Vec3(0, 0, 1)), Quat.Rotate(s.Quat, new Vec3(0, 1, 0)), double.NaN, null, 0).Bank;
+        }
+        check("ship: it leans left with Q and right with E", Leans(Fly(default, Key.Q)) < -.1 && Leans(Fly(default, Key.E)) > .1);
+        check("ship: the stick goes the same way", ScoutRules.Controls(0, Fly(default, Key.Q).Roll, 0, 0, false).Right < 0 && ScoutRules.Controls(0, Fly(default, Key.E).Roll, 0, 0, false).Right > 0
+            && ScoutRules.Controls(0, 0, Fly(default, Key.A).YawRate, 0, false).Right < 0);
         f = Fly(new(1, .5f));
         check("ship: mouse right turns right, mouse down puts the nose down", f.YawRate == -1 && f.PitchRate == .5 && f.Roll == 0);
         Binds.MouseX = (Binds.Turn.Roll, false);
         Binds.MouseY = (Binds.Turn.Pitch, true);
         f = Fly(new(1, .5f), Key.D);
-        check("ship: the mouse rolls instead, and pitch is turned round; the keys stay", f.Roll == -.5 && f.YawRate == -KeyYaw && f.PitchRate == -.5);
+        check("ship: it leans to the side the mouse goes", Leans(Fly(new(1, 0))) > .1 && Leans(Fly(new(-1, 0))) < -.1);
+        check("ship: the mouse rolls instead, and pitch is turned round; the keys stay", f.Roll == .5 && f.YawRate == -KeyYaw && f.PitchRate == -.5);
         check("ship: a key for the ship may be one from on foot", Binds.Set("ship_power", Key.N) == null && Binds.Of("gunsmith") == Key.N && Binds.Of("ship_power") == Key.N);
         check("ship: two of its own swap", Binds.Set("ship_boost", Key.W) == null && Binds.Of("ship_forward") == Key.Ctrl);
         Binds.Reset();
