@@ -96,7 +96,7 @@ writeFileSync(path.join(root, FLIGHT_SCRIPT), flightLines.join('\n') + '\n')
 const goFlight = parse(execFileSync(path.join(root, 'test/out/server-dump'),
   ['flight', '-inputs', FLIGHT_SCRIPT, '-seed', String(SEED)], { cwd: root, maxBuffer: 256 << 20 }))
 const csFlight = parse(execFileSync('dotnet',
-  ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', FLIGHT_SCRIPT, '--world', WORLD],
+  ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', FLIGHT_SCRIPT, '--world', WORLD, '--system', 'server/data/haven/system.json'],
   { cwd: root, maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
 let flightWorst = 0
 for (let i = 0; i < Math.min(goFlight.length, csFlight.length); i++) flightWorst = Math.max(flightWorst, dist(goFlight[i].pos, csFlight[i].pos))
