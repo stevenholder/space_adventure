@@ -8,7 +8,7 @@ node art/tools/copper-preview.mjs OUTPUT
 dotnet build client/godot -m:1
 godot --headless --path client/godot --import
 godot --headless --path client/godot -- -artDir OUTPUT/lod0 -selftest
-godot --path client/godot --resolution 1280x720 res://CopperReview.tscn -- -artDir OUTPUT/lod0
+godot --path client/godot --resolution 1280x720 -- -copperReview -artDir OUTPUT/lod0
 ```
 
 Repeat the last command with original, lod1 and lod2. Inspect near, rear, approach and depleted PNGs in each folder. Use the same renderer for all runs. For normal gameplay use the usual client arguments with `-artDir OUTPUT/lod0` after the Godot argument separator. Omit the override to return to the shipped assets. Regenerate after a checkout move or art update because the manifests reference local files.

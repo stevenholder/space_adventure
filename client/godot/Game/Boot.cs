@@ -865,6 +865,14 @@ namespace SpaceAdventure.Game
 
         public override void _Ready()
         {
+            if (Flag("-copperReview") && Arg("-artDir") != null)
+            {
+                SetProcess(false);
+                SetProcessInput(false);
+                SetProcessUnhandledInput(false);
+                AddChild(new CopperReview());
+                return;
+            }
             _boardCheck = Flag("-stationBoardCheck");
             string q = Arg("-quitAfter");
             if (q != null) _quitAfter = double.Parse(q, CultureInfo.InvariantCulture);
