@@ -266,6 +266,7 @@ type link struct {
 	epoch  int64
 	travel bool // the game can cross between hosts (?mesh=1)
 	queue  bool // and wait in a line (?queue=1)
+	pack   bool // and read a world file (?pack=1)
 	ahead  bool // opened before the character arrived
 
 	rttMu      sync.Mutex
@@ -274,7 +275,7 @@ type link struct {
 }
 
 func newLink(conn *websocket.Conn, r *http.Request) *link {
-	l := &link{conn: conn, delta: r.URL.Query().Get("delta") == "1", out: make(chan msg, outQueue), down: make(chan struct{})}
+	l := &link{conn: conn, delta: r.URL.Query().Get("delta") == "1", pack: r.URL.Query().Get("pack") == "1", out: make(chan msg, outQueue), down: make(chan struct{})}
 	l.last.Store(time.Now().UnixNano())
 	// Oversized frames are rejected with close code 1009 by the library
 	// (PROTOCOL: max message size 64 KiB).
@@ -654,6 +655,10 @@ func (c *client) reader(l *link) {
 			h, err := protocol.DecodeHello(payload)
 			if err != nil {
 				c.closeCode(websocket.CloseProtocolError)
+				return
+			}
+			if c.srv.pack != nil && !l.pack { // a game from before the world files: it would fall through the ground
+				c.refuse()
 				return
 			}
 			ctx, span := tracer.Start(context.Background(), "join")

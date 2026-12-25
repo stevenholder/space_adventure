@@ -850,7 +850,7 @@ func load(fsys fs.FS) (*Registry, error) {
 // Worlds are the planets beside Haven, each with a folder of its own in
 // server/data: its zones, and what else of Haven's it replaces. All of them
 // share the system, the residents' outfits and everything outside the folders.
-var Worlds = []string{"tidemark", "cinderbank", "ilex", "conflict"}
+var Worlds = []string{"tidemark", "cinderbank", "ilex", "conflict", "frontier"}
 
 // LoadPlanet is the world of the planet with that id.
 func LoadPlanet(id string) (*Registry, error) {

@@ -47,6 +47,7 @@ const (
 	MsgPlaceData     uint16 = 0x0017 // S→C u16 type | that message's payload
 	MsgQueue         uint16 = 0x0018 // S→C JSON Queue, only with ?queue=1 (docs/PLAYER-LIMITS.md)
 	MsgSnapshotDelta uint16 = 0x0019 // S→C, only with ?delta=1 (delta.go)
+	MsgPack          uint16 = 0x001A // S→C JSON {"place","sha256","bytes"}, before terrain (docs/FRONTIER.md)
 )
 
 // entity_type values (PROTOCOL.md constants).

@@ -233,6 +233,7 @@ func (g *Gateway) Handler() http.Handler {
 	mux.HandleFunc("/ws", g.serveWS)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
 	mux.HandleFunc("/mesh/", http.NotFound) // between gateways and hosts
+	mux.HandleFunc("GET /pack/{place}/{sha}", g.servePack)
 	mux.HandleFunc("/", g.serveSite)
 	return mux
 }
@@ -256,6 +257,22 @@ func (g *Gateway) Close() {
 	}
 	g.mu.Unlock()
 	g.wg.Wait()
+}
+
+// servePack passes a place's world file on from its host (docs/FRONTIER.md).
+func (g *Gateway) servePack(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	to, err := g.db.HostOf(ctx, mesh.Place{ID: r.PathValue("place")})
+	cancel()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	(&httputil.ReverseProxy{ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+		http.Error(w, "The place is restarting. Try again in a moment.", http.StatusServiceUnavailable)
+	}, Rewrite: func(p *httputil.ProxyRequest) {
+		p.SetURL(&url.URL{Scheme: "http", Host: to.Addr})
+	}}).ServeHTTP(w, r)
 }
 
 func (g *Gateway) serveSite(w http.ResponseWriter, r *http.Request) {

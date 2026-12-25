@@ -11,9 +11,22 @@
 // patterns below are directory-wide.
 package data
 
-import "embed"
+import (
+	"embed"
+	"io/fs"
+)
 
 //go:embed *.json haven/*.json haven/zones/*.json
 //go:embed tidemark/*.json tidemark/zones/*.json cinderbank/*.json cinderbank/zones/*.json
 //go:embed ilex/*.json ilex/zones/*.json conflict/*.json conflict/zones/*.json
+//go:embed frontier
 var FS embed.FS
+
+// Frontier is the plan of the Contested Frontier (internal/frontier).
+func Frontier() fs.FS {
+	sub, err := fs.Sub(FS, "frontier")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}

@@ -278,6 +278,7 @@ godot-conformance:
 	node test/t13-collide-parity.mjs
 	node test/t38-rock-parity.mjs
 	node test/tools/fold-parity.mjs
+	node test/t69-frontier-ground.mjs
 
 # C41: the C# codec must agree with the Go one BYTE FOR BYTE, both
 # directions. A codec's own round-trip test agrees with its own bug, so this

@@ -15,6 +15,8 @@ func RadiusOf(planet string) float64 {
 		return 1500
 	case "conflict":
 		return 2500
+	case "frontier":
+		return 5000 // its ground is internal/frontier's
 	}
 	return 0
 }

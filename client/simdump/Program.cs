@@ -76,6 +76,18 @@ internal static partial class Program
         return 2;
     }
 
+    /// <summary>The ground of a world file, and what is solid on it in the order both ends step against it.</summary>
+    private static (TerrainField, Solids) FromPack(string path)
+    {
+        var pack = SpaceAdventure.Game.WorldPack.Read(File.ReadAllBytes(path));
+        var outline = new TerrainField(new double[Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid], pack.Ground.Datum);
+        var all = new List<SpaceAdventure.Sim.Collider>(pack.Built);
+        all.AddRange(pack.Woods());
+        foreach (var p in pack.Props)
+            if (SpaceAdventure.Sim.Collide.PropCollider(p.Asset, new Vec3(p.PosX, p.PosY, p.PosZ), new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW), p.Scale, out var c)) all.Add(c);
+        return (new TerrainField(outline, pack.Ground), new Solids(all.ToArray()));
+    }
+
     /// <summary>The deck both dump tools put over their planet (server/cmd/server/flightdump.go testDeck).</summary>
     private static Deck SideDeck => new Deck(new Vec3(3464.1016151, -2000, 0), 30, 24, 14);
     private static Deck TestDeck => new Deck(new Vec3(0, 4000, 0), 30, 24, 14);
@@ -104,14 +116,20 @@ internal static partial class Program
         // one the generator produces. The Go dump round-trips through the wire
         // encoding for exactly this reason; skipping it here would make the
         // diff measure the representation gap on top of any real divergence.
-        using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
-        var w = wdoc.RootElement;
-        var codesEl = w.GetProperty("radii");
-        var codes = new ushort[codesEl.GetArrayLength()];
-        for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
-        var field = TerrainField.FromWire(codes,
-            w.GetProperty("radius_min").GetDouble(),
-            w.GetProperty("radius_max").GetDouble()).WithDecks(new[] { TestDeck, SideDeck });
+        TerrainField field;
+        Solids solids = null;
+        if (worldPath.EndsWith(".pack")) (field, solids) = FromPack(worldPath);
+        else
+        {
+            using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
+            var w = wdoc.RootElement;
+            var codesEl = w.GetProperty("radii");
+            var codes = new ushort[codesEl.GetArrayLength()];
+            for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
+            field = TerrainField.FromWire(codes,
+                w.GetProperty("radius_min").GetDouble(),
+                w.GetProperty("radius_max").GetDouble()).WithDecks(new[] { TestDeck, SideDeck });
+        }
 
         var state = Step.SpawnState(field);
         Vec3 prevLook = Vec3.Zero;
@@ -163,7 +181,7 @@ internal static partial class Program
                 ActionMask = ie.GetProperty("action_mask").GetInt32(),
                 SprintMult = ie.TryGetProperty("sprint_mult", out var sm) ? sm.GetDouble() : 0,
                 Load = ie.TryGetProperty("load", out var ld) ? ld.GetInt32() : 0,
-                Colliders = colliders.ToArray(),
+                Colliders = solids?.Near(state.Pos, 25) ?? colliders.ToArray(),
             };
             if (!havePrevLook) { prevLook = state.Facing; havePrevLook = true; }
             prevLook = Step.Apply(ref state, inp, prevLook, field, Rules.DT);

@@ -88,6 +88,9 @@ func StepProjectile(e *Ent, dt float64, ctx StepCtx) {
 		segLen = vel.Len() * dt
 	}
 	next := prev.Add(dir.Scale(segLen))
+	if ctx.Along != nil {
+		ctx.Colliders = ctx.Along(prev, next)
+	}
 	if state.Burst != "" {
 		stepBurst(e, state, prev, dir, segLen, next, vel, ctx)
 		return

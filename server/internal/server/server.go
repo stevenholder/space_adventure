@@ -87,12 +87,15 @@ type Server struct {
 	dynColliders []protocol.Collider
 	dynOwners    []uint32
 	collScratch  []protocol.Collider
-	solidBalls   []ball           // around each of solid, for collidersNear
-	dynBalls     []ball           // around each of dynColliders
-	moving       []ball           // the vehicles that moved in the last tick (rest.go)
-	zones        []sim.CruiseZone // where no ship cruises; nil but in open space
-	bodies       []sim.Body       // players NPC projectiles can strike this tick (tick)
-	fresh        []*sim.Ent       // projectiles fired since the last syncWorldEnts
+	shotScratch  []protocol.Collider // inTheWay
+	pack         *pack               // the world file, nil for a place without one (pack.go)
+	solidIndex   *sim.Solids         // solid by place
+	shotIndex    *sim.Solids         // what stops a shot, by place
+	dynBalls     []ball              // around each of dynColliders
+	moving       []ball              // the vehicles that moved in the last tick (rest.go)
+	zones        []sim.CruiseZone    // where no ship cruises; nil but in open space
+	bodies       []sim.Body          // players NPC projectiles can strike this tick (tick)
+	fresh        []*sim.Ent          // projectiles fired since the last syncWorldEnts
 
 	reg   *defs.Registry
 	world *sim.World // static NPC/target entities, composed from zones
@@ -294,7 +297,7 @@ func NewPlanet(id string) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newWorld(terrain.Generate(id, reg.Planet.Seed), reg.Planet.Seed, reg, false)
+	return newWorld(defs.BuildTerrain(reg), reg.Planet.Seed, reg, false)
 }
 
 // NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
@@ -543,13 +546,22 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	// that disagrees with the colliders/placements just composed against it.
 	s.terrainF = frame(protocol.MsgTerrain, t.Encode())
 	s.defsF = protocol.EncodeDefs(protocol.Defs{Data: reg.Payload})
-	s.collidersF = protocol.EncodeColliders(protocol.Colliders{List: allColliders})
+	if t.Fine == nil { // else they are in the world file
+		s.collidersF = protocol.EncodeColliders(protocol.Colliders{List: allColliders})
+	}
 	// Rocks are solid: the same scatter the client draws (sim/rocks.go),
 	// on the same wire-quantized field it receives, as spheres.
 	s.solid = append([]protocol.Collider(nil), s.colliders...)
-	if q, err := terrain.Decode(t.Encode()); empty {
+	if empty {
 		// no rocks
-	} else if err == nil {
+	} else if t.Fine != nil {
+		p, err := newPack(reg.Planet.ID, allColliders, allProps)
+		if err != nil {
+			return nil, err
+		}
+		s.pack = p
+		s.solid = append(s.solid, p.solids...)
+	} else if q, err := terrain.Decode(t.Encode()); err == nil {
 		for _, r := range sim.RockScatter(q, uint32(s.seed)) {
 			s.solid = append(s.solid, sim.RockCollider(r))
 		}
@@ -568,10 +580,12 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	// Zone dressing. Visual only and pre-encoded once, exactly like the
 	// colliders it sits among -- a client that never decodes this still agrees
 	// with the server about everything that can be walked into or shot.
-	if len(allProps) > protocol.PropMax {
-		return nil, fmt.Errorf("%d props exceeds PropMax %d", len(allProps), protocol.PropMax)
+	if t.Fine == nil {
+		if len(allProps) > protocol.PropMax {
+			return nil, fmt.Errorf("%d props exceeds PropMax %d", len(allProps), protocol.PropMax)
+		}
+		s.propsF = protocol.EncodeProps(protocol.Props{List: allProps})
 	}
-	s.propsF = protocol.EncodeProps(protocol.Props{List: allProps})
 	s.snapPool.New = func() any { return []byte(nil) }
 	return s, nil
 }
@@ -885,7 +899,7 @@ func (s *Server) tick() {
 		Events:       &events,
 		World:        s.world,
 		Terrain:      s.terrain,
-		Colliders:    s.colliders,
+		Along:        s.inTheWay,
 		DefOf:        s.entityDef,
 		CollidersFor: s.collidersNear,
 		Zones:        s.zones,
@@ -1071,39 +1085,37 @@ type ball struct {
 }
 
 func ballOf(c protocol.Collider) ball {
-	b := ball{at: sim.Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}, r: float64(c.Half[0])}
-	if c.Kind != protocol.ColliderSphere {
-		b.r = sim.Vec{float64(c.Half[0]), float64(c.Half[1]), float64(c.Half[2])}.Len()
-	}
-	return b
+	at, r := sim.ColliderBall(c)
+	return ball{at, r}
 }
 
-// solidReach is how far from its position a mover can touch something in one
-// tick: 4 m of hull, 6 m of flight, and room for pushes from one thing into
-// the next.
-const solidReach = 25
+// inTheWay is what could stop a shot from a to b: what the place is built of, and
+// on a planet with a world file its trees and rocks too.
+func (s *Server) inTheWay(a, b sim.Vec) []protocol.Collider {
+	list := s.colliders
+	if s.pack != nil {
+		list = s.solid
+	}
+	if s.shotIndex == nil || s.shotIndex.Len() != len(list) {
+		s.shotIndex = sim.NewSolids(list)
+	}
+	s.shotScratch = s.shotIndex.Along(s.shotScratch[:0], a, b)
+	return s.shotScratch
+}
 
 // collidersNear is collidersFor without what is out of reach of a mover at
 // pos: what every body and vehicle steps against, each tick. The order stays,
 // and so does the result (TestCollidersNear). The same scratch slice. A parked
 // vehicle does not step against bodies: nobody pushes it away (#404).
 func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
-	if len(s.solidBalls) != len(s.solid) {
-		s.solidBalls = s.solidBalls[:0]
-		for _, c := range s.solid {
-			s.solidBalls = append(s.solidBalls, ballOf(c))
-		}
+	if s.solidIndex == nil || s.solidIndex.Len() != len(s.solid) {
+		s.solidIndex = sim.NewSolids(s.solid)
 	}
 	near := func(b *ball) bool {
-		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+solidReach
+		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+sim.SolidReach
 		return x*x+y*y+z*z < r*r
 	}
-	s.collScratch = s.collScratch[:0]
-	for i := range s.solidBalls {
-		if near(&s.solidBalls[i]) {
-			s.collScratch = append(s.collScratch, s.solid[i])
-		}
-	}
+	s.collScratch = s.solidIndex.Near(s.collScratch[:0], pos)
 	parked := s.parked(id)
 	if len(s.dynBalls) != len(s.dynColliders) { // a test's own colliders
 		s.dynBalls = s.dynBalls[:0]
@@ -1495,7 +1507,9 @@ func (s *Server) joinFrames(c *client) [][]byte {
 		WorldSeed: uint32(s.seed),
 		EntityID:  c.id,
 	}), s.terrainF, s.defsF, s.collidersF, s.propsF}
-	if s.inSpace() {
+	if s.pack != nil {
+		frames = [][]byte{frames[0], s.pack.frame, s.terrainF, s.defsF}
+	} else if s.inSpace() {
 		frames = append(frames[:1], frames[2:]...) // no ground (SERVER-MESH "Wire")
 	}
 	return append(frames, s.worldFrames(c)...)

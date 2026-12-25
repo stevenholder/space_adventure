@@ -1,0 +1,6 @@
+{
+  "herds": [
+    {"id": "herd.frontier.0", "count": 5, "origin_dir": [0.065851999, 0.997757565, 0.011973091], "spread": 7, "wander": 8, "def": "mob.blob.orc"},
+    {"id": "herd.frontier.1", "count": 5, "origin_dir": [-0.063861189, 0.997831077, -0.015965297], "spread": 7, "wander": 8, "def": "mob.blob.orc"}
+  ]
+}

@@ -42,19 +42,30 @@ place may have a pack: one file with its ground, water, colliders and props. Hav
 - `terrain` still follows, with the coarse grid, for the map and the view from space. `colliders` and
   `props` are not sent for a place with a pack. A client does not simulate before it has the pack.
 
-The file is gzip over: `SAP1`, then sections `u8 name length | name | u32 bytes | bytes`, little-endian.
-An unknown section is skipped.
+The file is gzip, in two members, over: `SAP1`, then sections `u8 name length | name | u32 bytes | bytes`,
+little-endian. An unknown section is skipped.
 
 | Section | Content |
 |---|---|
-| `ground` | `f64 datum`, `f32 low`, `f32 high`, `u16 n`, `u16 block`, `u16 fine`, `u32 count`; then 6 x (n+1)^2 `u16`; then `count` x (`u32 index`, (block x fine + 1)^2 `u16`) |
-| `water` | 6 x (n+1)^2 `u16`, coded as the ground: how high the water stands, 0 for none |
-| `cover` | 6 x (n+1)^2 x 2 `u8`: how wet, and how red (League) the land is |
-| `colliders` | the rows of `colliders`, in the order both sims resolve them |
-| `props` | the rows of `props` |
-| `plan` | JSON: sites, roads (points, width, kind) and names, for drawing and the map |
+| `ground` | `f64 datum`, `f64 low`, `f64 high`, `u16 n`, `u16 block`, `u16 sub`, `u32 count`; then 6 squares of (n+1)^2; then `count` x (`u32 block's number`, a square of (block x sub + 1)^2) |
+| `water` | 6 squares of (n+1)^2, coded as the ground: how high the water stands, 0 for none |
+| `cover` | 6 x (n+1)^2 `u8`: how wet the land is, then as many: how red (League) |
+| `flora` | `u32 count`, then for all of them `u16 u`, `u16 v`, `u8 face`, `u8 kind`, `u8 yaw`, `u8 size`, one list after the other: trees and rocks |
+| `colliders` | `u32 count`, then the rows of `colliders` |
+| `props` | `u32 count`, then the rows of `props` |
+| `plan` | JSON: `nodes`, `sites`, `ways` (`line`: longitude, latitude, metres over the sea, one point after the other), `bridges`, `flora` (the kinds) |
 
-*Defaults:* n 512 (15 m), block 16, fine 4 (3.8 m), low -60 m, high +760 m from the datum.
+A square holds `u16` codes, `radius = low + code / 65535 x (high - low)`. Each is written as what it differs
+from `left + up - upper left` (what is outside counts 0, all modulo 65536): first the low bytes of all, then the high.
+A block's number is `(face x 32 + row) x 32 + column`.
+
+What is solid, in the order both sims step against it: `colliders`, then `flora`, then the props that
+are solid. A tree is an upright box, `r` x size wide each way and `h` x size high, sunk 0.4 m; a rock
+(`ball`) is a sphere of `r` x size, its middle half of that over the ground. Size is `min + (max - min) x size / 255`.
+Trees and rocks stop shots here, and NPCs do not see through hills.
+
+*Defaults:* n 512 (15 m), block 16, sub 4 (3.8 m), low -60 m, high +760 m from the datum. Every block that is
+not deep sea has fine heights. About 330,000 plants, 20 MB.
 
 **Sampling**, the same in Go and C#: face, u and v as PROTOCOL "Terrain sampling". `x = (u+1)/2 x n`.
 The cell's block is `floor(x/block)`, clamped. A block that has fine heights is sampled bilinearly in
@@ -125,5 +136,6 @@ One faction one kit, over one set of measures, so that people, trucks and NPCs f
 
 A site file is the layout of one place, in metres east and north of its node in
 [world.json](visual/frontier/world.json): `level` (the pads that are levelled: east, north, width,
-depth, height, yaw), `cut` (channels and gorges: points, width, depth, water), `roads`, `put` (`id`,
+depth, height, yaw), `cut` (channels and gorges: `points` and `width`, or a `polygon`; `depth` is its floor and `water` its
+surface, metres over the node, no `water` leaves it dry), `roads`, `put` (`id`,
 east, north, yaw, height), `people` and `nodes`.

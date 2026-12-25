@@ -79,6 +79,7 @@ const TESTS = [
   { name: 't23', file: 't23-drive-conformance.mjs', mode: 'offline', dotnet: true, min: 5 },
   { name: 't24', file: 't24-rover.mjs', mode: 'bare', start: STD, min: 6, world: TEST },
   { name: 't25', file: 't25-flight-conformance.mjs', mode: 'offline', dotnet: true, min: 5 },
+  { name: 't69', file: 't69-frontier-ground.mjs', mode: 'offline', dotnet: true, min: 7 },
   { name: 't26', file: 't26-flight.mjs', mode: 'bare', start: STD, min: 6, world: TEST },
   { name: 't27', file: 't27-pilot-latency.mjs', mode: 'bare', start: STD, dotnet: true, min: 6 },
   { name: 't28', file: 't28-accounts.mjs', mode: 'bare', start: STD, min: 4 },

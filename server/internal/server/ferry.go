@@ -194,6 +194,9 @@ func (s *Server) ferryEnd(e defs.FerryEnd) (pos, ahead sim.Vec) {
 	north := level(sim.Vec{0, 0, 1}, up)
 	r := s.reg.Planet.Radius
 	dir := terrain.Normalize(up.Scale(r).Add(terrain.Cross(up, north).Scale(e.At[0])).Add(north.Scale(e.At[1])))
+	if s.terrain.Fine != nil { // not on one level all over
+		r = s.terrain.SampleRadius(dir)
+	}
 	north = level(north, dir)
 	sin, cos := math.Sincos(e.Yaw * math.Pi / 180)
 	return dir.Scale(r + e.Height), north.Scale(cos).Add(terrain.Cross(dir, north).Scale(sin))
