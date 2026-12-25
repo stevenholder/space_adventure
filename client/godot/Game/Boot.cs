@@ -898,6 +898,15 @@ namespace SpaceAdventure.Game
                 return;
             }
 
+            if (Arg("-shuttleCapture") is string shots)
+            {
+                SetProcess(false);
+                SetProcessInput(false);
+                SetProcessUnhandledInput(false);
+                AddChild(new ShuttleReview { Folder = shots });
+                return;
+            }
+
             if (Flag("-station"))
             {
                 SetProcess(false);

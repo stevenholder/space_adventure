@@ -708,6 +708,19 @@ relative to the bed and draws live values on the fixed console. The training cab
 takes the same fabrication hardware. Keep the original generic bench and forge props
 for scenery and other production structures that use them.
 
+## The utility shuttle
+
+`tools/bpy/switchback.py` builds `ship.shuttle` (contract: `docs/SHUTTLE.md`), bakes its paint
+and cabin light on the GPU and writes the manifest row. Run it from the repository root;
+`--draft` skips the bake and `--fast` bakes with few samples:
+
+```sh
+LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --factory-startup --python-exit-code 1 --python art/tools/bpy/switchback.py
+```
+
+Judge it in the client: `-shuttleCapture /absolute/folder` writes 18 pictures of the outside, the
+cabin, the cockpit and the shut craft, with seated colonists in the last three.
+
 ## Sounds
 
 `art/sfx/` holds the recorded sounds and `sfx.json`, their catalog. The

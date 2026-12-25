@@ -55,6 +55,7 @@ const BUDGETS = [
   [/^char\.player(\.f)?$/, 15000],
   [/^char\./, 9000],
   [/^npc\./, 9000],
+  [/^ship\.shuttle$/, 40000], // walked through and ridden in first person, and only one exists
   [/^ship\./, 15000],
   [/^vehicle\./, 15000],
   [/^weapon\./, 3000],
@@ -182,6 +183,11 @@ const NODE_CONTRACTS = {
     chestCut: true,
   },
   "ship.v1": { nodes: ["seat.pilot", "seat.passenger.0", "seat.passenger.1"] },
+  // docs/SHUTTLE.md "The model": what the client hides, lights and moves.
+  "ship.shuttle": {
+    nodes: ["case.0", "case.1", "case.2", "case.3", "case.4", "case.5", "engine.0", "ramp", "lip", "gear.l", "gear.r"],
+    clips: ["ramp", "gear"],
+  },
   "vehicle.rover.v1": { nodes: ["seat.driver", "seat.passenger.0"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
@@ -473,12 +479,21 @@ for (const asset of selected) {
     }
   }
 
-  // Every clip of a model keys the same tracks. The client's mixer leaves a
+  // Every clip of a body keys the same tracks. The client's mixer leaves a
   // bone the incoming clip does not key where the outgoing clip put it
   // (CharacterAnim.Mix), so a clip that skips a bone inherits another's pose.
+  // The parts of a craft move apart from one another: there no two clips may
+  // key the same track.
   const trackSets = (gltf.animations ?? []).map((c) => [c.name, new Set(c.tracks.map((t) => t.name))]);
   const everyTrack = new Set(trackSets.flatMap(([, set]) => [...set]));
-  for (const [name, set] of trackSets)
+  const parts = NODE_CONTRACTS[asset.id]?.clips;
+  if (parts) {
+    for (const want of parts)
+      if (!trackSets.some(([name]) => name === want)) problems.push(`missing clip "${want}"`);
+    if (trackSets.reduce((n, [, set]) => n + set.size, 0) !== everyTrack.size)
+      problems.push("two clips key the same track");
+  }
+  for (const [name, set] of parts ? [] : trackSets)
     if (set.size !== everyTrack.size)
       problems.push(`clip "${name}" keys ${set.size} of the model's ${everyTrack.size} tracks`);
 
