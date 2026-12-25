@@ -50,8 +50,8 @@ namespace SpaceAdventure.Game
                 Describe = DescribeEntity,
                 OnTree = r => _treeView.ShowFor(r, _machineView.Qty),
             };
-            if (_bagsView.Craft != null) _bagsView.Craft.OnTree = r => _treeView.ShowFor(r, _bagsView.Craft.Qty);
-            _benchView.List.OnTree = r => _treeView.ShowFor(r, _benchView.List.Qty);
+            if (_bagsView.Craft != null) _bagsView.Craft.OnTree = r => _treeView.ShowFor(r, _bagsView.Craft.QtyOf(r.Id));
+            _benchView.List.OnTree = r => _treeView.ShowFor(r, _benchView.List.QtyOf(r.Id));
         }
 
         /// <summary>CloseAllPanels' Phase 33 half.</summary>

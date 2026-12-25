@@ -216,7 +216,7 @@ namespace SpaceAdventure.Game
             GD.Print($"ui: dock prompt \"{_interact.Prompt}\"");
             OpenStructure(dock);
             await Wait(1.0);
-            _benchView.List.Qty = 1;
+            _benchView.List.SetQty("recipe.vehicle.rover", 1);
             _benchView.Rebuild();
             bool ok = _benchView.Press("recipe.vehicle.rover", out string why);
             GD.Print($"ui: dock craft recipe.vehicle.rover: {(ok ? "pressed" : "not pressed: " + why)}, title {UI.BenchView.TitleOf(_benchView.Station)}");
@@ -907,7 +907,7 @@ namespace SpaceAdventure.Game
                     _bagsView.ShowCraft(true);
                     OpenPanel(_bagsView, _sheetView);
                     await Wait(1.0); // the bag and the sheet arrive
-                    _bagsView.Craft.Qty = cq;
+                    _bagsView.Craft.SetQty(craftId, cq);
                     ok = _bagsView.Press(craftId, out why);
                 }
                 else if (station != "")
@@ -941,7 +941,7 @@ namespace SpaceAdventure.Game
                         _fps.FaceToward(Eye, goal + goal.Normalized() * 0.9f);
                         OpenStation(at.Id, station);
                         await Wait(1.0);
-                        _benchView.List.Qty = cq;
+                        _benchView.List.SetQty(craftId, cq);
                         _benchView.Rebuild();
                         Vector3 aimPt = goal + goal.Normalized() * 0.9f;
                         _fps.FaceToward(Eye, aimPt);
