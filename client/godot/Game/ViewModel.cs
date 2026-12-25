@@ -285,6 +285,10 @@ void fragment() {
     EMISSION = glow * texture(glow_tex, UV).rgb * glow_energy;
 }" };
 
+        // m: enough that the eye is always inside a first-person mesh's bounds, so
+        // it is never culled. No more: gl_compatibility lights an object with its
+        // first 8 lamps, and at 16 km every lamp in town came before the arms' own.
+        private const float FpCullMargin = 3f;
         private const float BakedTone = .6f;
 
         /// <summary>The weights that read one channel of a packed map (grey reads red).</summary>
@@ -312,7 +316,7 @@ void fragment() {
                 // that do not follow the pose, and arms posed up into the view
                 // from shoulders under it vanished whole on some bodies (the
                 // Colonist F unarmed, 2026-11-14) -- "the arms disappear".
-                mi.ExtraCullMargin = 16384f;
+                mi.ExtraCullMargin = FpCullMargin;
                 for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
                 {
                     Material src = mi.GetActiveMaterial(i);
@@ -728,7 +732,7 @@ void fragment() {
                 {
                     string n = mi.Name.ToString();
                     mi.Visible = n.StartsWith("lowerarm") || n.StartsWith("hand");
-                    mi.ExtraCullMargin = 16384f;   // as FpOverride: never culled
+                    mi.ExtraCullMargin = FpCullMargin;   // as FpOverride: never culled
                 }
             // A worn piece has its own skeleton (BoneMirror copies the clip's
             // pose into it): it repeats the arms' IK, or a vambrace would stay
@@ -1756,7 +1760,7 @@ void fragment() {
         // The working drill in its fist: how far the handle's middle sits over the palm, and the turn
         // (degrees, camera axes) that lays the fist of fp_unarmed round an upright handle.
         private static readonly float DrillUp = T("DrillUp", 0.024f);
-        private static readonly Vector3 DrillTurn = TV("DrillTurn", new Vector3(0f, 0f, 45f));
+        private static readonly Vector3 DrillTurn = TV("DrillTurn", new Vector3(0f, 0f, -45f));
         internal bool Prying => _barHeld && _barWork == BarWork.Pry;
         private bool _barGripped;   // the drill's fist is on Grab[0]
         private bool _barHeld;

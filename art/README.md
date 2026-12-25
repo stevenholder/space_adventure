@@ -695,8 +695,15 @@ the rigs and animation tracks. Regenerate those first if starting from raw asset
 ```sh
 blender -b build/colonists.blend --python-exit-code 1 -P tools/bpy/colonist_runtime.py
 node tools/colonists.mjs
+node tools/fists.mjs
 npm test
 ```
+
+`tools/fists.mjs` closes the empty hands (`fp_unarmed`) of all four player
+bodies: thumb across the outside of the curled fingers, backs of the hands to
+the eye. The builders lay the thumb through the index finger, so run it after
+any rebuild of a player body; `npm test` runs its `--check` and fails when a
+thumb is more than 1.5 mm inside a finger.
 
 Blender reduces the bodies, cuts and caps the first-person parts and adds
 forearm twist weights. The playable Colonists retain up to 15,000 triangles
