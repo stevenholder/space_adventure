@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { len3 } from './lib/wire.mjs'
 import { play, until, sleep, sub, flyAlong, shipsOf, boardShip, land, stepOut } from './lib/pilot.mjs'
 
-const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.station).station
+const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'space').stations[0]
 const checks = []
 const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`) }
 const run = Date.now(), PAD = 2 // 1 is the shuttle's
