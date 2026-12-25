@@ -331,6 +331,13 @@ shadow holds the gun, the eye never sees two pairs of arms.
   pose, a body, a weapon's mounts or the framing.
 - Hold: the client TRIMS the rifle onto its rear-sight target (lower right
   of the view); empty hands trim by the right hand; a blade is not trimmed.
+- **A gun points where it shoots.** At the hip its barrel runs through the
+  crosshair 15 m out, wherever the arms' reach has moved it; aimed, the front
+  post (or the optic's line) is on the middle of the view. Only a wall ahead,
+  a sprint, a reload or the kick of a shot turns it off that line. Framing
+  is done by where the gun sits, never by tipping it (it was tipped 7 degrees
+  down until 2026-12-25). The self-test checks every gun; the rig's `fp:` line
+  prints `bore=` and `sights=`, degrees off the crosshair.
 - Aim (right mouse, pointer captured): `fp_ads`, the rear sight on the eye
   line, FOV 60→45, sway and bob ×0.3.
 - Recoil kicks the ARMS (back and muzzle-up) and plays `fp_fire`; the camera

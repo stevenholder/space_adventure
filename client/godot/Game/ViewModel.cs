@@ -90,10 +90,10 @@ namespace SpaceAdventure.Game
         private static readonly float HoldDepthRifle = T("HoldDepthRifle", 0.52f), HoldDepthPistol = T("HoldDepthPistol", 0.55f);
         // Hip cant (deg, + = top to the right): turns the gun's left flank up to the eye.
         private static readonly float HipCantRifle = T("HipCantRifle", 4f), HipCantPistol = T("HipCantPistol", 4f);
-        // Hip pitch (deg, + = muzzle down off the converged line): the barrel
-        // runs to a point just under the crosshair, so the gun lies flatter
-        // across the lower right instead of standing up from the bottom edge.
-        private static readonly float HipPitchRifle = T("HipPitchRifle", 7f), HipPitchPistol = T("HipPitchPistol", 0f);
+        // Hip pitch (deg, + = muzzle down off the line to the crosshair). 0: a
+        // hip gun points where it shoots. It was 7 on the long guns, to lie
+        // flatter in the frame, and read as aimed at the ground.
+        private static readonly float HipPitchRifle = T("HipPitchRifle", 0f), HipPitchPistol = T("HipPitchPistol", 0f);
         // HandIk.Straight for guns: elbows toward the line that leaves the wrists straight.
         // Pose anatomy pass: the elbow search weighs the forearm's roll and each
         // way the wrist turns against the human limits (HandIk.AnatCost), so
@@ -544,7 +544,7 @@ void fragment() {
         private Node3D _fpModel, _fpHeld, _fpMuzzle, _fpGrip;
         private FirstPersonAnim _fpAnim;
         private HandIk _fpIk;                  // the arms onto the gun, the blade or the fists' targets (Phase 27)
-        private Vector3 _sightL, _frontL, _gripL; // the held gun's sight, front post, grip in its own frame
+        private Vector3 _sightL, _frontL, _gripL, _boreL; // the held gun's sight, front post, grip and muzzle in its own frame
         private enum HoldKind { None, Gun, Blade, Fists }
         private HoldKind _kind = HoldKind.None;  // what Tick poses (None: still loading)
         private Basis _bladeL;                 // a blade's frame in its own: +Z grip -> tip, +Y its edge
@@ -890,6 +890,7 @@ void fragment() {
                     Node3D sight = AssetRegistry.FindNode(weapon, "sight"), front = AssetRegistry.FindNode(weapon, "front");
                     _sightL = sight != null ? L(sight) : _gripL + Vector3.Up * SightAboveGrip;
                     _frontL = front != null ? L(front) : _fpMuzzle != null ? L(_fpMuzzle) + (_sightL.Y - L(_fpMuzzle).Y) * Vector3.Up : _sightL + Vector3.Back;
+                    _boreL = _fpMuzzle != null ? L(_fpMuzzle) : _sightL;
                     Node3D fore = AssetRegistry.FindNode(weapon, "fore");
                     _foreFrameL = fore != null ? new Transform3D((inv.Basis * fore.GlobalBasis).Orthonormalized(), L(fore)) : new Transform3D(Basis.Identity, _gripL);
                     // Long guns share the rifle's grip and fore-end (human.py FP_GUN).
@@ -1099,6 +1100,19 @@ void fragment() {
             // `lift` is the old framing trim, gone in task 4 (always 0; tools/fp_sheet.sh still reads it).
             var sb = new System.Text.StringBuilder($"{BodyId} held={_heldAsset} lift=(0.000,0.000,0.000)");
             sb.Append(FormattableString.Invariant($" reach=({_reachHip:F3},{_reachAim:F3})"));
+            if (_kind == HoldKind.Gun && _fpHeld != null)
+            {
+                // Where the bore and the sight line cross the plane Converge metres out, off the crosshair (degrees right, up).
+                string Off(Vector3 a, Vector3 dir)
+                {
+                    Transform3D g = _eye.GlobalTransform.AffineInverse() * _fpHeld.GlobalTransform;
+                    Vector3 p = g * a, d = (g.Basis * dir).Normalized();
+                    if (d.Z > -1e-3f) return "away";
+                    Vector3 hit = p + d * ((-Converge - p.Z) / d.Z);
+                    return FormattableString.Invariant($"{Mathf.RadToDeg(Mathf.Atan2(hit.X, Converge)):F1},{Mathf.RadToDeg(Mathf.Atan2(hit.Y, Converge)):F1}");
+                }
+                sb.Append($" bore=({Off(_boreL, _frontL - _sightL)}) sights=({Off(_adsSightL ?? _sightL, _frontL - _sightL)})");
+            }
             if (_fpIk != null && _fpIk.Active) sb.Append($" wrist=({_fpIk.WristBend(0):F0},{_fpIk.WristBend(1):F0}) anat=({_fpIk.AnatomyText()})");
             if (_fpIk != null && _fpIk.Active)
             {
@@ -1279,11 +1293,40 @@ void fragment() {
         }
 
         /// <summary>The gun in camera space (x right, y up, −z ahead) with its `local` point at `at` and its line of sight along `los`, top up.</summary>
-        private Transform3D GunAt(Vector3 at, Vector3 local, Vector3 los, float cantDeg = 0f)
+        private Transform3D GunAt(Vector3 at, Vector3 local, Vector3 los, float cantDeg = 0f) => GunAt(_sightL, _frontL, at, local, los, cantDeg);
+        private static Transform3D GunAt(Vector3 sightL, Vector3 frontL, Vector3 at, Vector3 local, Vector3 los, float cantDeg)
         {
             Vector3 up = new Vector3(Mathf.Sin(Mathf.DegToRad(cantDeg)), Mathf.Cos(Mathf.DegToRad(cantDeg)), 0f);
-            Basis b = Aligned(los, up) * Aligned(_frontL - _sightL, Vector3.Up).Inverse();
+            Basis b = Aligned(los, up) * Aligned(frontL - sightL, Vector3.Up).Inverse();
             return new Transform3D(b, at - b * local);
+        }
+
+        /// <summary>
+        /// The hip pose: the rear sight at `at`, the BORE through the crosshair
+        /// Converge metres out. `pull` is what the reach pull still adds to the
+        /// whole gun afterwards, so the line is drawn from where the gun ends
+        /// up. `pitch` tips the muzzle down off that line (rig tuning; 0).
+        /// </summary>
+        internal static Transform3D HipAt(Vector3 sightL, Vector3 frontL, Vector3 boreL, Vector3 at, Vector3 pull, float cantDeg, float pitch)
+        {
+            Vector3 target = new Vector3(0f, 0f, -Converge) - pull, from = at;
+            Transform3D gun = default;
+            for (int i = 0; i < 3; i++)   // the bore is a few cm off the sight: where it is depends on the turn
+            {
+                gun = GunAt(sightL, frontL, at, sightL, new Basis(Vector3.Right, -pitch) * (target - from), cantDeg);
+                from = gun * boreL;
+            }
+            return gun;
+        }
+
+        /// <summary>Degrees between the hip gun's bore and the crosshair, as posed for a gun with these sockets (Boot's self-test).</summary>
+        internal static float HipMiss(Vector3 sightL, Vector3 frontL, Vector3 boreL, bool pistol, float reach)
+        {
+            Vector3 hs = pistol ? HoldSightPistol : HoldSight, pull = HipReachDir * reach;
+            Transform3D g = HipAt(sightL, frontL, boreL, new Vector3(hs.X, hs.Y, -(pistol ? HoldDepthPistol : HoldDepthRifle)), pull,
+                pistol ? HipCantPistol : HipCantRifle, Mathf.DegToRad(pistol ? HipPitchPistol : HipPitchRifle));
+            Vector3 muzzle = g * boreL + pull;
+            return Mathf.RadToDeg((g.Basis * (frontL - sightL)).AngleTo(new Vector3(0f, 0f, -Converge) - muzzle));
         }
 
         private static float Ease(float w) => w * w * (3f - 2f * w);
@@ -1306,8 +1349,7 @@ void fragment() {
             float kick = _kick;
             Vector3 hs = pistol ? HoldSightPistol : HoldSight;
             var sightHip = new Vector3(hs.X, hs.Y, -(pistol ? HoldDepthPistol : HoldDepthRifle));
-            Vector3 los = new Basis(Vector3.Right, -Mathf.DegToRad(pistol ? HipPitchPistol : HipPitchRifle)) * (new Vector3(0f, 0f, -Converge) - sightHip);
-            Transform3D hip = GunAt(sightHip, _sightL, los, pistol ? HipCantPistol : HipCantRifle);
+            Transform3D hip = HipAt(_sightL, _frontL, _boreL, sightHip, HipReachDir * _reachHip, pistol ? HipCantPistol : HipCantRifle, Mathf.DegToRad(pistol ? HipPitchPistol : HipPitchRifle));
             // Hip recoil: back and climbing about the eye.
             hip = new Transform3D(SwayBasis(Vector2.Zero, kick / KickMetres * KickPitchDeg), new Vector3(0f, 0f, kick)) * hip;
             // Aimed (was AlignToForearm.Aim): nudged up and back by the kick.
