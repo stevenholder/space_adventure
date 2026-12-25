@@ -501,11 +501,11 @@
       "pbr": true
     },
     {
-      "id": "vehicle.buggy.neutral.v1",
-      "file": "vehicles/buggy.neutral.glb",
-      "tris": 13533,
+      "id": "vehicle.buggy.neutral.v2",
+      "file": "vehicles/buggy.neutral.v2.glb",
+      "tris": 36399,
       "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
-      "source": "Tripo Studio, from the concept art in docs/art-direction; fitted, reduced and wheels split in Blender; the steering wheel cut out by tools/cockpit_fit.py",
+      "source": "Tripo Studio, from the concept art in docs/art-direction; an HD source baked in Blender onto a light mesh with its own texture sheets; the steering wheel cut out",
       "description": "Personal Buggy, 1 seat, unbranded. -Z forward, origin at ground, 1.75 m tall. Mounts: cockpit, seat.driver. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
       "pbr": true
     },

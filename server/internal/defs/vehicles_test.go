@@ -72,7 +72,7 @@ func TestGroundVehicleMakes(t *testing.T) {
 				t.Errorf("%s: row %v, recipe %+v", id, v != nil, r)
 				continue
 			}
-			if v.Moves != MovesGround || v.Asset != id+".v1" || len(v.Seats) != want.seats || float64(v.Cargo) != want.cargo {
+			if v.Moves != MovesGround || !strings.HasPrefix(v.Asset, id+".v") || len(v.Seats) != want.seats || float64(v.Cargo) != want.cargo {
 				t.Errorf("%s: %+v", id, v)
 			}
 			if r.Station != "dock" || r.Level != want.level || len(cost) == 0 || !reflect.DeepEqual(r.Inputs, cost) {
