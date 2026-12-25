@@ -65,6 +65,7 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0016` | `transfer_ready` | C→S | UTF-8 JSON `{"id"}`; ends at the gateway |
 | `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders`, `props`) |
 | `0x0018` | `queue` | S→C | UTF-8 JSON through end of frame. *Reserved, not sent yet.* Only to a client that connected with `?queue=1` ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire") |
+| `0x0019` | `snapshot_delta` | S→C | "Snapshots that carry only what changed" below. Only to a client that connected with `?delta=1`, instead of `snapshot` |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
@@ -528,7 +529,8 @@ old client renders a graded stack as grade 1 and ignores the rest).
 
 ## Semantics
 
-- Server ticks at 20 Hz and sends one `snapshot` (full state) per tick.
+- Server ticks at 20 Hz and sends one `snapshot` (full state) or one
+  `snapshot_delta` per tick.
 - A client sends `hello` on connect; the server replies `hello_ack` with the
   client's `entity_id`, then `terrain`, then includes the entity in snapshots.
   A client must not simulate before `terrain` arrives — it has no ground to
@@ -613,7 +615,8 @@ old client renders a graded stack as grade 1 and ignores the rest).
   `seq` wraps every ~18 min at 60 Hz.
 - `ack_seq` is the only per-client field in `snapshot`. The server encodes the
   snapshot body once per tick and patches those 2 bytes (offset 4) per
-  connection.
+  connection. In `snapshot_delta` only the part before `gone_count` is the
+  client's own; the rest is encoded once per tick for everybody.
 - The client uses `ack_seq` to reconcile its prediction — see ARCHITECTURE
   "Network model".
 - **Player identity.** `hello.name` is the display name the client asks for;
@@ -668,6 +671,52 @@ old client renders a graded stack as grade 1 and ignores the rest).
   over the wire.
 - Reconnect (M1): connection loss = entity despawns (after heartbeat
   timeout); reconnecting yields a new `entity_id`.
+
+### Snapshots that carry only what changed
+
+`snapshot_delta` (#486) says the same as `snapshot` in a tenth of the bytes. A
+client that connects with `?delta=1` gets it instead of `snapshot`, on every host
+it comes to; any other client gets `snapshot` as before. One client never gets both.
+
+```
+u32 tick | u16 ack_seq | u8 kind | u8 own_count | entity × own_count
+| u16 gone_count | id × gone_count | u16 row_count | row × row_count
+```
+
+- **`entity`** is the exact 54-byte row: the client's own body, then the vehicle it
+  sits in, if any. Prediction compares against these, so they are never rounded. If
+  the same id also comes as a `row`, the exact one counts.
+- **`kind` 0** builds on the snapshot of `tick - 1`: `gone` are the entities that are
+  not in the world any more, the rows are the new and the changed ones, and
+  everything else is as it was. A client without the snapshot of `tick - 1` drops the
+  message and waits for the next full one.
+- **`kind` 1** is a full one: the client forgets what it had. It comes first on every
+  stream (so also on arrival at another host), after one that was dropped because the
+  client read too slowly, and every 5 s, at another tick for each client.
+- **`id`** is a varint: 7 bits a byte, the lowest first, the top bit set while there
+  is more. At most 32 bits.
+
+`row` = `id | u8 mask`, then the fields the mask names, in this order. A field that
+is not there is as it was, or zero for an entity the client did not have.
+
+| Bit | Field | On the wire |
+|---|---|---|
+| `0x01` | `pos` | 3 × i24, in 1/512 m (so up to 16 km from the middle of the place) |
+| `0x02` | `quat` | 48 bits, below |
+| `0x04` | `vel` | 3 × i16, in 1/64 m/s (up to 512 m/s) |
+| `0x08` | `parent_id`, `seat` | u32, u16 |
+| `0x10` | `health` | u16 |
+| `0x20` | `flags` | u8 |
+| `0x40` | `pitch_q` | i8 |
+| `0x80` | *wide* | not a field: `pos` and `vel`, where present, are 3 × f32 each. For what is too far away or too fast. When it changes, both are sent |
+
+**`quat`**: the component with the largest size is left out, after turning all signs
+so that it is positive. The other three, in the order x, y, z, w, are 15 bits each from
+bit 0: `round(c × √2 × 16383) + 16383`. Bits 45–46 say which one is missing (0 = x),
+bit 47 is set. All 48 bits zero means the quaternion `0, 0, 0, 0`.
+
+So others are shown within 1.7 mm of where the server has them, 1.4 cm/s of their speed
+and a hundredth of a degree of their direction. Hits are decided on the server's own numbers and do not change.
 
 ### Identity token (Phase 2)
 

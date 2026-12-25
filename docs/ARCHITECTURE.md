@@ -420,9 +420,9 @@ not a rewrite.
   small. The round world adds a second copy of this: the cube-sphere face
   selection and seam handling must match between Go and TypeScript too, and a
   mismatch is invisible until someone walks over a specific edge.
-- Snapshot bandwidth grows linearly with entity count (50 B/entity/tick at
-  the M2 entity layout → ~50 KB/s per client at 50 players); delta
-  snapshots come after M1.
+- Snapshot bandwidth grows with the entities that change (#486): 8 KiB/s per
+  client on a quiet Haven, 28 with 40 others fighting (PLAYER-LIMITS.md "What a
+  player costs").
 - On-foot movement is **less** forgiving of latency than flight: a walking
   player changes direction instantly and often, where a ship's momentum smooths
   corrections. Replay reconciliation (above) is what makes this viable, and

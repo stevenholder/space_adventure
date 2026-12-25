@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"math"
+	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -126,7 +127,7 @@ type client struct {
 
 	// seatVehicle/seat are this body's occupancy (0 = on foot). Guarded by
 	// srv.mu: written by board/disembark/freeSeat, read by the tick loop
-	// and encodeSnapshot, all under the same lock.
+	// and snapshotRows, all under the same lock.
 	seatVehicle uint32
 	seat        uint16
 
@@ -240,6 +241,10 @@ type link struct {
 	down chan struct{} // the writer stops
 	once sync.Once
 	last atomic.Int64 // Unix ns of the last frame that came in
+	// delta: this client asked for snapshot_delta. told is the tick of the last
+	// one it was sent, 0 after one that was dropped; tick loop only.
+	delta bool
+	told  uint32
 
 	// Set for a gateway's stream: the character and epoch it was opened for.
 	stream bool
@@ -253,8 +258,8 @@ type link struct {
 	pingSentAt time.Time
 }
 
-func newLink(conn *websocket.Conn) *link {
-	l := &link{conn: conn, out: make(chan msg, outQueue), down: make(chan struct{})}
+func newLink(conn *websocket.Conn, r *http.Request) *link {
+	l := &link{conn: conn, delta: r.URL.Query().Get("delta") == "1", out: make(chan msg, outQueue), down: make(chan struct{})}
 	l.last.Store(time.Now().UnixNano())
 	// Oversized frames are rejected with close code 1009 by the library
 	// (PROTOCOL: max message size 64 KiB).
@@ -768,30 +773,6 @@ func (c *client) writer(l *link) {
 				}
 			}
 		}
-	}
-}
-
-// sendSnapshot copies the shared snapshot body into a pooled buffer,
-// patches this client's ack_seq (payload offset 4 = frame offset 6), and
-// enqueues it. A full queue drops this tick's snapshot: snapshots are full
-// state, so the next tick replaces it.
-func (c *client) sendSnapshot(body []byte, ack uint16) {
-	l := c.link.Load()
-	if l == nil {
-		return
-	}
-	b := c.srv.snapPool.Get().([]byte)
-	if cap(b) < len(body) {
-		b = make([]byte, 0, len(body))
-	}
-	b = b[:len(body)]
-	copy(b, body)
-	b[6] = byte(ack)
-	b[7] = byte(ack >> 8)
-	select {
-	case l.out <- msg{data: b, pooled: true}:
-	default:
-		c.srv.snapPool.Put(b)
 	}
 }
 

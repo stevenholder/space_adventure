@@ -106,6 +106,7 @@ const TESTS = [
   { name: 't58-rover', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,vehicle.rover=1', args: ['vehicle.rover'], scale: '0.1', min: 5, world: TEST },
   { name: 't58-haven', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,ship.v1=1,vehicle.rover=1', min: 6, space: true },
   { name: 't62', file: 't62-lines.mjs', mode: 'bare', start: STD, min: 11 },
+  { name: 't64', file: 't64-snapshot-delta.mjs', mode: 'bare', start: STD, min: 3 },
   // The other planets, each alone (docs/WORLDS.md).
   ...['tidemark', 'cinderbank', 'ilex', 'conflict'].map((w) => ({ name: `t63-${w}`, file: 't63-worlds.mjs', mode: 'bare', start: STD, min: 9, world: w })),
   // Two hosts, Haven and space: only with --gateway.
@@ -172,7 +173,7 @@ console.log(`run-all: logs and stores in ${tmp}; ports ${base}..${lastPort + BLO
 const bin = path.join(tmp, process.platform === 'win32' ? 'sa-server.exe' : 'sa-server')
 let b = spawnSync('go', ['build', '-o', bin, './cmd/server'], { cwd: path.join(root, 'server'), stdio: 'inherit' })
 if (b.status !== 0) { console.error('run-all: go build failed'); process.exit(1) }
-const gwbin = path.join(tmp, 'sa-gateway')
+const gwbin = path.join(tmp, process.platform === 'win32' ? 'sa-gateway.exe' : 'sa-gateway')
 if (gateway && spawnSync('go', ['build', '-o', gwbin, './cmd/gateway'], { cwd: path.join(root, 'server'), stdio: 'inherit' }).status !== 0) { console.error('run-all: go build failed'); process.exit(1) }
 if (picked.some((t) => t.dotnet)) {
   b = spawnSync('dotnet', ['build', 'client/simdump', '-v', 'q', '--nologo'], { cwd: root, stdio: 'inherit' })

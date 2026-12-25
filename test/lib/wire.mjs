@@ -27,6 +27,7 @@ export const MSG = {
   TRANSFER: 0x0015,
   TRANSFER_READY: 0x0016,
   PLACE_DATA: 0x0017,
+  SNAPSHOT_DELTA: 0x0019, // instead of SNAPSHOT, with ?delta=1
 }
 
 // seat_result codes (docs/PROTOCOL.md "Constants").
@@ -130,6 +131,20 @@ export function decodeTerrain(p) {
  */
 const ENTITY_BYTES = 54
 
+function readEntity(p, o) {
+  return {
+    id: p.readUInt32LE(o),
+    pos: [p.readFloatLE(o + 4), p.readFloatLE(o + 8), p.readFloatLE(o + 12)],
+    quat: [p.readFloatLE(o + 16), p.readFloatLE(o + 20), p.readFloatLE(o + 24), p.readFloatLE(o + 28)],
+    vel: [p.readFloatLE(o + 32), p.readFloatLE(o + 36), p.readFloatLE(o + 40)],
+    parentId: p.readUInt32LE(o + 44),
+    seat: p.readUInt16LE(o + 48),
+    health: p.readUInt16LE(o + 50),
+    flags: p.readUInt8(o + 52),
+    pitchQ: p.readInt8(o + 53),
+  }
+}
+
 export function decodeSnapshot(p) {
   if (p.length < 8) throw new Error(`snapshot: bad size ${p.length}`)
   const tick = p.readUInt32LE(0)
@@ -139,20 +154,69 @@ export function decodeSnapshot(p) {
   const entities = []
   for (let i = 0; i < count; i++) {
     const o = 8 + i * ENTITY_BYTES
-    const e = {
-      id: p.readUInt32LE(o),
-      pos: [p.readFloatLE(o + 4), p.readFloatLE(o + 8), p.readFloatLE(o + 12)],
-      quat: [p.readFloatLE(o + 16), p.readFloatLE(o + 20), p.readFloatLE(o + 24), p.readFloatLE(o + 28)],
-      vel: [p.readFloatLE(o + 32), p.readFloatLE(o + 36), p.readFloatLE(o + 40)],
-      parentId: p.readUInt32LE(o + 44),
-      seat: p.readUInt16LE(o + 48),
-      health: p.readUInt16LE(o + 50),
-      flags: p.readUInt8(o + 52),
-      pitchQ: p.readInt8(o + 53),
-    }
-    entities.push(e)
+    entities.push(readEntity(p, o))
   }
   return { tick, ackSeq, entities }
+}
+
+/**
+ * snapshot_delta (#486, only with ?delta=1): our own exact rows, then the packed
+ * rows that changed since the tick before. apply() returns the whole snapshot as
+ * decodeSnapshot does, our rows first; without `entities` when the frame builds
+ * on one we do not have.
+ */
+export class SnapshotTable {
+  constructor() { this.rows = new Map(); this.tick = null }
+
+  apply(p) {
+    const s = { tick: p.readUInt32LE(0), ackSeq: p.readUInt16LE(4), full: p[6] === 1 }
+    if (p[6] > 1) throw new Error(`snapshot_delta: kind ${p[6]}`)
+    let o = 8
+    const own = []
+    for (let i = 0; i < p[7]; i++, o += ENTITY_BYTES) own.push(readEntity(p, o))
+    if (s.full) this.rows.clear()
+    else if (this.tick === null || s.tick !== this.tick + 1) { this.tick = null; return s }
+    const u8 = () => p.readUInt8(o++)
+    const u16 = () => (o += 2, p.readUInt16LE(o - 2))
+    const u32 = () => (o += 4, p.readUInt32LE(o - 4))
+    const i16 = () => (o += 2, p.readInt16LE(o - 2))
+    const i24 = () => (o += 3, p.readIntLE(o - 3, 3))
+    const f32 = () => (o += 4, p.readFloatLE(o - 4))
+    const id = () => { let v = 0, m = 1, b; do { b = u8(); v += (b & 0x7f) * m; m *= 128 } while (b & 0x80); return v }
+    const three = (f) => [f(), f(), f()]
+    for (let n = u16(); n > 0; n--) this.rows.delete(id())
+    for (let n = u16(); n > 0; n--) {
+      const who = id(), mask = u8(), wide = mask & 128
+      const e = { ...(this.rows.get(who) ?? { id: who, pos: [0, 0, 0], quat: [0, 0, 0, 0], vel: [0, 0, 0], parentId: 0, seat: 0, health: 0, flags: 0, pitchQ: 0 }) }
+      if (mask & 1) e.pos = three(wide ? f32 : () => i24() / 512)
+      if (mask & 2) {
+        let bits = BigInt(u32()) | BigInt(u16()) << 32n
+        e.quat = [0, 0, 0, 0]
+        if (bits >> 47n) {
+          const big = Number(bits >> 45n & 3n)
+          let rest = 1
+          for (let i = 0; i < 4; i++) {
+            if (i === big) continue
+            const c = (Number(bits & 0x7fffn) - 16383) / (Math.SQRT2 * 16383)
+            bits >>= 15n
+            e.quat[i] = c
+            rest -= c * c
+          }
+          e.quat[big] = Math.sqrt(Math.max(rest, 0))
+        }
+      }
+      if (mask & 4) e.vel = three(wide ? f32 : () => i16() / 64)
+      if (mask & 8) { e.parentId = u32(); e.seat = u16() }
+      if (mask & 16) e.health = u16()
+      if (mask & 32) e.flags = u8()
+      if (mask & 64) e.pitchQ = (u8() << 24) >> 24
+      this.rows.set(who, e)
+    }
+    if (o !== p.length) throw new Error(`snapshot_delta: ${p.length - o} bytes left over`)
+    this.tick = s.tick
+    s.entities = [...own, ...[...this.rows.values()].filter((e) => !own.some((m) => m.id === e.id))]
+    return s
+  }
 }
 
 export function decodeSpawn(p) {

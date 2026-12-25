@@ -24,6 +24,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SnapshotTable } from './lib/wire.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const tmp = mkdtempSync(path.join(tmpdir(), 'sa-cs-codec-'))
@@ -53,7 +54,7 @@ const cs = (...args) =>
 
 // ---- S->C : Go encodes, C# must decode -------------------------------------
 go('emit', goHex)
-const decoded = cs('--codec-decode', goHex).trim().split('\n')
+const decoded = cs('--codec-decode', goHex).trim().split(/\r?\n/)
 
 check('S->C cmd_result', decoded[0],
   'cmd_result seq=4097 opcode=2 status=3 data={"reason":"insufficient_credits"}')
@@ -89,6 +90,24 @@ check('S->C transfer (arrive)', decoded[10],
 check('S->C transfer (refused)', decoded[11],
   'transfer_refused id=t-2 phase=refused place=space offset=- ids=- reason=full')
 check('S->C place_data (props)', decoded[12], 'place_data type=19 asset=prop.dish')
+// #486: the same three frames through both readers, C#'s and the harness's.
+const OWN = '7:0.1,0.2,0.3/0,0,0,1/0,0,0/300,1,88,0,0'
+const SNAPS = [
+  `snapshot_full tick=100 ack=258 ${OWN} 9:-8,0.5,4/0,0,0,0/0,0,0/0,0,0,0,0 300:150000.5,2,-3/0.5,-0.5,0.5,0.5/0,2000,0/0,0,5,0,0 1048577:1.5,-1499.25,0.125/0,0,0,1/-4.5,0,0.25/0,0,100,65,-7`,
+  `snapshot_delta tick=101 ack=259 ${OWN} 10:0,0,0/0,0,0,0/0,0,0/1048577,2,0,0,5 300:10,2,-3/0.5,-0.5,0.5,0.5/0,-1,0/0,0,5,0,0 1048577:1.5,-1500,0.125/0,0,0,1/-4.5,0,0.25/0,0,60,65,-7`,
+  'snapshot_gap tick=103 waits',
+]
+const table = new SnapshotTable()
+const F = (v) => String(+(v + 0).toFixed(3)).replace(/^-0$/, '0')
+const frames = Object.fromEntries(readFileSync(goHex, 'utf8').trim().split('\n').map((l) => l.trim().split(' ')))
+SNAPS.forEach((want, i) => {
+  const name = want.split(' ')[0]
+  check(`S->C ${name} (C#)`, decoded[13 + i], want)
+  const s = table.apply(Buffer.from(frames[name], 'hex').subarray(2))
+  const rows = s.entities && [s.entities[0], ...s.entities.slice(1).sort((a, b) => a.id - b.id)]
+  check(`S->C ${name} (harness)`, rows ? `${name} tick=${s.tick} ack=${s.ackSeq} ` + rows.map((e) =>
+    `${e.id}:${e.pos.map(F)}/${e.quat.map(F)}/${e.vel.map(F)}/${e.parentId},${e.seat},${e.health},${e.flags},${e.pitchQ}`).join(' ') : `${name} tick=${s.tick} waits`, want)
+})
 
 // ---- C->S : C# encodes, Go must parse --------------------------------------
 cs('--codec-encode', csHex)
