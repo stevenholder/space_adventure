@@ -42,7 +42,7 @@ def kit(name):
 
 # ---- finishes ----------------------------------------------------------------------------------
 
-SPAN = dict(concrete=4, plate=4, steel=4, ribs=2, tarmac=8, slabs=4, tread=1, cloth=2, timber=2, leaves=2, shell=4, rooms=4, plaster=4)
+SPAN = dict(concrete=4, plate=4, steel=4, ribs=2, tarmac=8, slabs=4, tread=1, cloth=2, timber=2, leaves=2, shell=4, rooms=4, plaster=4, rock=6)
 
 
 def paint(name, rgb, rough=.8, metal=0., light=0., tex=None, span=None, alpha=1., bump=1., card=False):

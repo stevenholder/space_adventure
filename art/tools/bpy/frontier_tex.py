@@ -326,7 +326,24 @@ def shell():
     return rgb, height, .5+.12*(mid-.5)+.12*wet+.15*foot, 0*c, 1-.55*seam, 4
 
 
-SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage]
+def rock():
+    """Sandstone in level beds, 6 m: hard bands and soft ones, upright cracks, grain."""
+    big, mid, fine = noise(121, 3), noise(122, 16, 1.6, (1, 3)), noise(123, 240, .8)
+    v = V+.018*(big-.5)+.012*(mid-.5)
+    bed = np.zeros_like(U)
+    for k, f in ((.5, 3), (.3, 7), (.2, 17)):
+        bed += k*(.5+.5*np.sin(2*np.pi*f*v+f*1.7+.8*np.sin(2*np.pi*v*2)))
+    ledge = step(.42, .6, bed)
+    lines = noise(124, 40, 1.3, (1, .1))
+    n = noise(125, 9, 1.5, (1, .25))
+    crack = step(.012, .003, np.abs(n-.5))*step(.45, .65, noise(126, 6))
+    pit = step(.8, .95, noise(127, 90, 1.2))*(1-ledge)
+    c = .71+.17*ledge+.12*(big-.5)+.12*(mid-.5)+.16*(lines-.5)+.12*(fine-.5)
+    rgb = tone(c*(1-.55*crack)*(1-.2*pit), .35*step(.55, .9, noise(128, 5)), (.62, .42, .3))
+    return rgb, .4+.3*ledge+.12*(lines-.5)+.14*(mid-.5)-.5*crack-.15*pit+.05*fine, .9+0*c, 0*c, (1-.5*crack)*(.75+.25*ledge), 5
+
+
+SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage, rock]
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for sheet in SHEETS:
