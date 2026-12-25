@@ -128,7 +128,7 @@ func (s *Server) tellNeighbours(tick uint32) {
 	near := map[*defs.Place][]neighbourShip{}
 	for _, e := range s.worldEnts {
 		v, ok := e.Data.(*sim.ShipState)
-		if !ok || v.Rail {
+		if !ok || v.Rail || e.Flags&protocol.FlagGrounded != 0 { // one that stands is in a station, out of sight
 			continue
 		}
 		to, gap, _, _ := s.border(sim.Vec(e.Pos), sim.Vec(e.Vel))

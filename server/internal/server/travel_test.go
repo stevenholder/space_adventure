@@ -52,6 +52,7 @@ func startSector(t *testing.T, st *store.Store, place string, o MeshOptions) *se
 		t.Fatal(err)
 	}
 	*s.reg.PlaceByID("space") = defs.Place{ID: "space", Name: "Space", Origin: spaceAt}
+	s.ferries.lines = nil // no station, and no shuttle among the ships that are counted
 	if err := s.reg.RebuildPayload(); err != nil {
 		t.Fatal(err)
 	}
@@ -766,14 +767,14 @@ func TestTravelNotAllowed(t *testing.T) {
 	f.await("refused:unavailable", 1)
 }
 
-// A closed place, a planet to come or the sun, stops a ship at its border and
+// A closed place, the sun, stops a ship at its border and
 // says why. It never asks for a host, and the ship flies away as it came.
 func TestTravelClosed(t *testing.T) {
 	r := newTravelRig(t, MeshOptions{})
 	f := fly(t, r.url, "?mesh=1")
 	r.launch(r.haven, up.Scale(2830), up, 40)
 	f.await(protocol.PhaseArrive, 1)
-	for _, id := range []string{"tidemark", "sun"} {
+	for _, id := range []string{"sun"} {
 		p := r.space.reg.PlaceByID(id)
 		if _, asked := r.space.mesh.feeds[p]; asked {
 			t.Errorf("%s is told about our ships", id)
@@ -804,7 +805,7 @@ func TestTravelClosed(t *testing.T) {
 	})
 }
 
-// C274, C279: a pilot cruises at a closed world, whose place is not asked for
+// C274, C279: a pilot cruises at a world whose host is not up, which is not asked for
 // a crossing until the ship is slow; and one whose line breaks in cruise
 // leaves a ship that slows down.
 func TestTravelCruise(t *testing.T) {

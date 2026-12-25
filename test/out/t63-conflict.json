@@ -1,0 +1,110 @@
+{
+ "checks": [
+  {
+   "name": "its stations",
+   "ok": true,
+   "detail": "assembly,compact,league"
+  },
+  {
+   "name": "a line for each",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Breakwater Watch hangs over watch",
+   "ok": true,
+   "detail": "0.0000 degrees off"
+  },
+  {
+   "name": "Kiln Crossing hangs over crossing",
+   "ok": true,
+   "detail": "0.0000 degrees off"
+  },
+  {
+   "name": "Canopy Vigil hangs over vigil",
+   "ok": true,
+   "detail": "0.0000 degrees off"
+  },
+  {
+   "name": "its three stations are equally far from each other",
+   "ok": true,
+   "detail": "6062.18,6062.18,6062.18 m"
+  },
+  {
+   "name": "one gets in, and is told of every line",
+   "ok": true,
+   "detail": "conflict.compact,conflict.league,conflict.assembly"
+  },
+  {
+   "name": "one starts on its ground",
+   "ok": true,
+   "detail": "0.0,2500.0,0.0"
+  },
+  {
+   "name": "somebody is there",
+   "ok": true,
+   "detail": "84 entities"
+  },
+  {
+   "name": "at the pad",
+   "ok": true,
+   "detail": "-24.9,2499.5,41.6"
+  },
+  {
+   "name": "the shuttle stands on it",
+   "ok": true,
+   "detail": "-34.0,2499.0,60.0"
+  },
+  {
+   "name": "one walks in",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a seat",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it leaves",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it lands at the station",
+   "ok": true,
+   "detail": "{\"line\":\"conflict.compact\",\"vehicle\":\"ship.shuttle.rivet\",\"state\":\"boarding\",\"tick\":8700,\"cases\":6,\"leg\":120,\"end\":1,\"next\":9900,\"name\":\"Breakwater Watch\",\"stops\":[[-33.98707105833785,2499.0493425248414,59.9771842205962],[0,3500,6]]}"
+  },
+  {
+   "name": "on the deck of Breakwater Watch",
+   "ok": true,
+   "detail": "0.0,0.0,6.0 from its middle"
+  },
+  {
+   "name": "out, and on the deck",
+   "ok": true,
+   "detail": "0.0,0.0,-7.5"
+  },
+  {
+   "name": "no jump on the way",
+   "ok": true,
+   "detail": "2.0 m in a tick"
+  },
+  {
+   "name": "whoever stands in it when the ramp shuts gets a seat",
+   "ok": true,
+   "detail": "seat 3"
+  },
+  {
+   "name": "and back on the ground",
+   "ok": true,
+   "detail": "-34.0,2499.3,46.5"
+  },
+  {
+   "name": "on one connection",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "overall": "PASS"
+}

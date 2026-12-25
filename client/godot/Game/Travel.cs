@@ -38,7 +38,7 @@ public partial class Boot
     private IEnumerator<int> _stationWork;
     private Sim.Collider[] _planetColliders = Array.Empty<Sim.Collider>();
 
-    private StationDef _station => _here?.Stations.FirstOrDefault(); // the one the rig flies to
+    private StationDef _station => _here?.Stations.MinBy(s => (s.Deck.Pos - _ship.State.Pos).Length); // the one the rig flies to
     private bool InSpace => _here?.Space == true && !_groundCame;
 
     /// <summary>Where a place's middle is, as the place we are in counts.</summary>
@@ -300,6 +300,7 @@ public partial class Boot
         Frame.Origin += by;
         _ship.Shift(by);
         _rodeAt += by;
+        _rigShifted += by;
         _groundCame = to?.Space == false;
         SetPlace(to);
         UseGround();
@@ -392,10 +393,12 @@ public partial class Boot
     // -rigTravel <seconds>: walk to our own ship, fly out into space, on for
     // that long, and back to the planet; quit 0 when both borders were crossed.
     // -rigStation: from space to the station instead, land, walk, and quit there.
+    // With -rigCruise <planet>: to that planet, over its border and to its station.
     // -rigPassenger <name>: into seat 2 of that player's ship, in their party, out
     // and back as they fly; quit 0 at Haven.
     // -rigTravelShots <dir>: a picture on the way at each stage.
 
+    private Vec3 _rigShifted; // how far the middle we count from has moved since the start
     private Vec3? _rigCourse; // where the nose goes; null = the player flies
 
     private Vec3? _rigSpeed;  // the velocity to have; the nose then only rests along the course
@@ -439,10 +442,10 @@ public partial class Boot
                 before = clock;
                 if (_rigCourse == null || !_ship.Ready) { seen = false; continue; }
                 // What the pilot sees: how far the drawn ship is from where its speed takes it.
-                Vec3 at = _ship.Smooth.Pos;
+                Vec3 at = _ship.Smooth.Pos - _rigShifted; // one count all the way
                 double off = (at - last).Length - FlightRules.VmaxBoost * took;
                 if (_ship.State.Vel.Length > CruiseRules.Fast) off = 0; // RigCruise measures that
-                if (seen && off > jump && at.Length > _terrain.Datum + 50) // sitting down is one, on the pad
+                if (seen && off > jump && _ship.State.Pos.Length > _terrain.Datum + 50) // sitting down is one, on the pad
                 {
                     jump = off;
                     if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length:F0} to {at.Length:F0} m from the centre, frame {took * 1000:F0} ms, {_ship.PendingCount} inputs waiting, held {_net.Held}");
@@ -488,7 +491,23 @@ public partial class Boot
         }
         else if (!await Until(() => Piloting && _ship.Ready, 10)) { Fail("not in our ship"); return; }
         Shot("2-arrived");
-        if (Arg("-rigCruise") is string target) { if (await RigCruise(target, Until, Shot)) { GD.Print("travel: PASS cruised"); GetTree().Quit(0); } else Fail("no cruise"); return; }
+        if (Arg("-rigCruise") is string target)
+        {
+            if (!await RigCruise(target, Until, Shot)) { Fail("no cruise"); return; }
+            if (Flag("-rigStation")) // on over the border of that planet, and to its first station
+            {
+                PlaceDef there = _character.Defs.Places.Find(p => p.Id == target);
+                if (!await Until(() => { _rigCourse = MiddleOf(there) - _ship.State.Pos; return _here == there; }, 90)) { Fail("not let in"); return; }
+                Shot("4-in");
+                await Until(() => !_standIn && _drawn == there && _aheadFrames.Count == 0 && _aheadWork == null, 20);
+                Shot("5-planet");
+                GD.Print($"travel: at {there.Id}, {_ship.State.Pos.Length:F0} m from its middle, terrain {(_standIn ? "missing" : "there")}, {_views.Count} views");
+                if (!await RigDock(Until, Shot)) { Fail("not at its station"); return; }
+            }
+            GD.Print("travel: PASS cruised");
+            GetTree().Quit(0);
+            return;
+        }
         if (Flag("-rigWatch")) { await RigWatch(Until, Shot); GetTree().Quit(0); return; }
         if (Flag("-rigSteady")) { await RigSteady(Until, Shot); GetTree().Quit(0); return; }
         if (_here?.Stations.Length > 0 && Flag("-rigStation"))
@@ -535,7 +554,7 @@ public partial class Boot
                 double took = (clock - before) / 1e6;
                 before = clock;
                 if (_seat == 0 || !_views.TryGet(_seatVehicle, out EntityView ship) || ship.Root == null) { seen = false; continue; }
-                Vec3 at = Frame.Where(ship.Root.GlobalPosition);
+                Vec3 at = Frame.Where(ship.Root.GlobalPosition) - _rigShifted;
                 double off = (at - last).Length - FlightRules.VmaxBoost * took;
                 if (Flag("-rigCruise")) off = 0; // CockpitWatch instead
                 if (seen && off > jump && at.Length > 200)

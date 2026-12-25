@@ -65,6 +65,9 @@ internal partial class SolarSystem : Node3D
                 (string sea, string land) = WorldLook.Globe(p.Id);
                 paint.SetShaderParameter("tint", Game.Look.Value(new Color(sea)));
                 paint.SetShaderParameter("land", Game.Look.Value(new Color(land)));
+                var c = new Color(land); // and where it is dry
+                paint.SetShaderParameter("dry", Game.Look.Value(p.Id == "haven" ? new Color(c.G * 1.05f, c.R * .72f, c.B * .8f)
+                    : new Color(Mathf.Min(1, c.R * 1.3f), c.G * 1.03f, c.B * .85f)));
                 paint.SetShaderParameter("has_land", 1f);
             }
             var ball = Mesh(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 96, Rings = 48 }, paint);
@@ -231,6 +234,7 @@ internal partial class SolarSystem : Node3D
         render_mode unshaded, fog_disabled, shadows_disabled, depth_draw_never;
         uniform vec3 tint : source_color;
         uniform vec3 land : source_color;
+        uniform vec3 dry : source_color;
         uniform float has_land = 0.;
         uniform vec3 sun = vec3(0.,1.,0.);
         uniform float air = 0.;
@@ -244,7 +248,7 @@ internal partial class SolarSystem : Node3D
             vec3 u=normalize(n);
             float v=field3(u*3.+tint*9.);
             vec3 c=tint*(.55+.8*v);
-            vec3 ground=mix(land,land.grb*vec3(1.05,.72,.8),smoothstep(.42,.62,field3(u*2.+5.)))*(.6+.8*field3(u*11.));
+            vec3 ground=mix(land,dry,smoothstep(.42,.62,field3(u*2.+5.)))*(.6+.8*field3(u*11.));
             c=mix(c,ground,has_land*smoothstep(.34,.4,v));
             float lit=smoothstep(-.1,.45,dot(u,sun));
             float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.6);

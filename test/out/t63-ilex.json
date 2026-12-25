@@ -1,0 +1,95 @@
+{
+ "checks": [
+  {
+   "name": "its stations",
+   "ok": true,
+   "detail": "assembly"
+  },
+  {
+   "name": "a line for each",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "Ilex Station hangs over capital",
+   "ok": true,
+   "detail": "0.0000 degrees off"
+  },
+  {
+   "name": "one gets in, and is told of every line",
+   "ok": true,
+   "detail": "ilex"
+  },
+  {
+   "name": "one starts on its ground",
+   "ok": true,
+   "detail": "0.0,1500.0,0.0"
+  },
+  {
+   "name": "somebody is there",
+   "ok": true,
+   "detail": "45 entities"
+  },
+  {
+   "name": "at the pad",
+   "ok": true,
+   "detail": "-24.8,1499.2,41.4"
+  },
+  {
+   "name": "the shuttle stands on it",
+   "ok": true,
+   "detail": "-34.0,1498.4,59.9"
+  },
+  {
+   "name": "one walks in",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a seat",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it leaves",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it lands at the station",
+   "ok": true,
+   "detail": "{\"line\":\"ilex\",\"vehicle\":\"ship.shuttle.lumen\",\"state\":\"boarding\",\"tick\":8700,\"cases\":6,\"leg\":120,\"end\":1,\"next\":9900,\"name\":\"Ilex Station\",\"stops\":[[-33.96412264533574,1498.4171755295179,59.93668702118071],[0,2500,6]]}"
+  },
+  {
+   "name": "on the deck of Ilex Station",
+   "ok": true,
+   "detail": "0.0,0.0,6.0 from its middle"
+  },
+  {
+   "name": "out, and on the deck",
+   "ok": true,
+   "detail": "0.0,0.0,-7.5"
+  },
+  {
+   "name": "no jump on the way",
+   "ok": true,
+   "detail": "2.0 m in a tick"
+  },
+  {
+   "name": "whoever stands in it when the ramp shuts gets a seat",
+   "ok": true,
+   "detail": "seat 3"
+  },
+  {
+   "name": "and back on the ground",
+   "ok": true,
+   "detail": "-34.0,1498.9,46.4"
+  },
+  {
+   "name": "on one connection",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "overall": "PASS"
+}

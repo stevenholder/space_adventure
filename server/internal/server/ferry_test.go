@@ -311,6 +311,7 @@ func TestFerryRide(t *testing.T) {
 	for _, s := range []*sector{r.haven, r.space} {
 		s.mu.Lock()
 		s.reg.PlaceByID("space").Stations = r.space.stations
+		s.ferries.lines = newFerries(s.reg).lines
 		s.ferries.clock = func() float64 { return 240000 + start + time.Since(t0).Seconds() }
 		s.mu.Unlock()
 	}

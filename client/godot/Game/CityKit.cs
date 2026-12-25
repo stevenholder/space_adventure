@@ -64,10 +64,11 @@ internal sealed class CityKit
             c *= 1.-mark*upright*(.2*(1.-joint)+.24*smoothstep(.52,.8,runs*.7+dust*.3));
             c = mix(c,c*vec3(.6,.55,.5),mark*foot*upright*(.35+.5*dust));
             c = mix(c,vec3(.45,.42,.38),mark*.4*smoothstep(.55,.95,fine.g));
+            c *= 1.-.26*smoothstep(.5,.8,side.y); // the sun is low: paving and roofs face the bright sky
             ALBEDO = c;
             METALLIC = metal;
             ROUGHNESS = clamp(rough+.22*(mottle-.5)+.12*(dust-.5),.62,.95);
-            SPECULAR = .18;
+            SPECULAR = .1;
         }
         """;
 
