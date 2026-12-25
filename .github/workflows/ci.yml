@@ -70,6 +70,7 @@ jobs:
       - run: python3 tools/release/test_check_triggers.py
       - run: tools/release/test_resolve_candidate.sh
       - run: tools/release/test_check_not_superseded.sh
+      - run: tools/release/test_downloads.sh
       - run: tools/release/test_rollout_smoke.sh
       - run: tools/release/test_hosts.sh
       - run: shellcheck tools/release/*.sh

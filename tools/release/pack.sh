@@ -29,11 +29,14 @@ fetch "$WIN_ID" client-windows
 # single game exe with no game/, and packs the same way.
 chmod +x client-linux/SpaceAdventure.x86_64
 if [ -f client-linux/game/SpaceAdventure.x86_64 ]; then chmod +x client-linux/game/SpaceAdventure.x86_64; fi
-command -v vpk >/dev/null || { dotnet tool install -g vpk && export PATH="$PATH:$HOME/.dotnet/tools"; }
-# The previous full package lets pack emit a delta. None yet (the
-# first Velopack release) is fine: that release is full-only.
-vpk download github --repoUrl "$REPO_URL" --pre --token "$GH_TOKEN" -o Releases --channel linux || true
-vpk download github --repoUrl "$REPO_URL" --pre --token "$GH_TOKEN" -o Releases --channel win || true
+command -v vpk >/dev/null || { dotnet tool install -g vpk --version 1.2.161 && export PATH="$PATH:$HOME/.dotnet/tools"; }
+# The previous full package lets pack emit a delta. It comes from where the
+# launchers read (downloads.sh), or from the GitHub releases while nothing is
+# there yet (#527). Neither is fine: that release is full-only.
+for c in linux win; do
+  vpk download http --url "${DOWNLOADS_URL:-https://downloads.sunwarddivide.com}" -o Releases --channel "$c" ||
+    vpk download github --repoUrl "$REPO_URL" --pre --token "$GH_TOKEN" -o Releases --channel "$c" || true
+done
 # The title names the shortcuts; on an update Velopack renames the existing
 # ones and repoints their icon at the main exe. packId and the exe names are the
 # install's identity and never change.

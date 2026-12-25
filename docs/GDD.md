@@ -1671,9 +1671,10 @@ machine, checked by the launcher's `--selftest`):
 | `DevBuild` | `DEV BUILD · not installed, no update check` | enabled |
 | `Offline(reason)` | `UPDATE CHECK FAILED · playing the installed build` (reason in the log) | enabled |
 
-Rules: the feed is the GitHub releases (`SA_UPDATE_SOURCE`, a local dir
+Rules: the feed is `https://downloads.sunwarddivide.com` (docs/RUNBOOK.md
+"Where the downloads live"; `SA_UPDATE_SOURCE`, a local dir
 or URL, overrides it for a test); not installed is `DevBuild`; the check
-is given 5 s before it is declared `Offline` (an unreachable GitHub must
+is given 5 s before it is declared `Offline` (an unreachable feed must
 never keep anyone out of the game — Phase 6's rule, kept); a download
 that fails mid-way is `Offline` too, not a half-applied client, and so is
 a download whose progress has not moved for **120 s** (the stall guard;

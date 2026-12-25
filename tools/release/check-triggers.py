@@ -14,8 +14,8 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
     production-release, main only and no reviewers, #232), and
     `permissions` is exactly the expected map (rehearsal jobs read-only).
   * Only the deploy job references a secret other than GITHUB_TOKEN,
-    except pack and release, which may read RELEASE_TAG_TOKEN and no
-    other.
+    except pack and release, which may read RELEASE_TAG_TOKEN and the
+    downloads bucket's R2_* and no other.
   * pack runs before deploy (deploy needs it, #244) and publishes
     nothing: only the release job may contain the publish command.
   * Ordered steps: in deploy, the strict resolver re-check and the
@@ -75,8 +75,9 @@ EXPECTED = {
                           {"contents": "read", "actions": "read"}),
 }
 # job: the secrets it may name (None = any)
-SECRET_JOBS = {"deploy": None, "pack": {"secrets.RELEASE_TAG_TOKEN"},
-               "release": {"secrets.RELEASE_TAG_TOKEN"}}
+RELEASE_SECRETS = {"secrets.RELEASE_TAG_TOKEN", "secrets.R2_ENDPOINT",
+                   "secrets.R2_ACCESS_KEY_ID", "secrets.R2_SECRET_ACCESS_KEY"}
+SECRET_JOBS = {"deploy": None, "pack": RELEASE_SECRETS, "release": RELEASE_SECRETS}
 
 MARKERS = [
     (re.compile(r"TS_OAUTH_"), "tailnet secret TS_OAUTH_*"),
@@ -85,14 +86,15 @@ MARKERS = [
     (re.compile(r"gh\s+release\s+(create|upload|edit)"), "gh release create/upload/edit"),
     (re.compile(r"repos/[^\s]*/releases(?!/generate-notes)[^\s]*\s[^\n]*(-X\s*(POST|PATCH|PUT)|--method\s+(POST|PATCH|PUT))"), "releases API write"),
     (re.compile(r"docker\s+push|push:\s*true"), "registry push"),
+    (re.compile(r"downloads\.sh\s+publish\b|vpk\s+upload"), "upload to the downloads bucket"),
 ]
-SECRET = re.compile(r"secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]+")
+SECRET = re.compile(r"secrets\.(?!GITHUB_TOKEN\b)[A-Za-z0-9_]+")
 STRICT = re.compile(r"tools/release/resolve-candidate\.sh\s+\"\$RUN_ID\"\s+\"\$SHA\"")
 LAX = re.compile(r"resolve-candidate\.sh\s+--rehearsal")
 NOT_SUPERSEDED = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"(\s|$)")
 LIVE_CHECK = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"\s+--live-build\s+\"\$BUILD\"")
 PROD_WRITE = re.compile(r"docker/login-action|docker\s+push|tailscale|kubectl\s+apply")
-PUBLISH = re.compile(r"gh\s+release\s+create")
+PUBLISH = re.compile(r"gh\s+release\s+create|downloads\.sh\s+publish\b|vpk\s+upload")
 BASELINE = re.compile(r"tools/release/baseline\.sh\b(?![^\n]*--after-apply)")
 PREPARE = re.compile(r"tools/release/hosts\.sh\b[^\n]*\sprepare\b")
 APPLIED_REC = re.compile(r"tools/release/baseline\.sh\b[^\n]*--after-apply")
@@ -182,7 +184,7 @@ def check_deploy(f, doc, errors):
         if SECRET_JOBS.get(name, set()) is not None:
             secrets -= SECRET_JOBS.get(name, set())
             if secrets:
-                err(f"job {name}: references {sorted(secrets)}; only {sorted(SECRET_JOBS)} may read secrets (pack, release: RELEASE_TAG_TOKEN only)")
+                err(f"job {name}: references {sorted(secrets)}; only {sorted(SECRET_JOBS)} may read secrets (pack, release: RELEASE_TAG_TOKEN and R2_* only)")
         if name != "release" and PUBLISH.search(text):
             err(f"job {name}: contains the publish command; only the release job publishes")
         if want_if == PROD_IF and LAX.search(text):

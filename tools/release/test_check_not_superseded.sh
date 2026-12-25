@@ -17,9 +17,22 @@ cat >"$T/bin/gh" <<'EOF'
 # `gh api --paginate repos/o/r/releases?... --jq ...` -> "tag<TAB>asset" lines
 cat "$FAKE_RELEASES"
 EOF
-chmod +x "$T/bin/gh"
+# The downloads address: $FAKE_FEED is its feed, no file = 404, "down" = no
+# answer. Every other address is the real curl's.
+REAL_CURL=$(command -v curl); export REAL_CURL
+cat >"$T/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *releases.win.json*)
+    [ -e "$FAKE_FEED" ] || { printf 'not found\n404'; exit 0; }
+    [ "$(cat "$FAKE_FEED")" != down ] || { printf '\n000'; exit 6; }
+    cat "$FAKE_FEED"; printf '\n200' ;;
+  *) exec "$REAL_CURL" "$@" ;;
+esac
+EOF
+chmod +x "$T/bin/gh" "$T/bin/curl"
 export PATH="$T/bin:$PATH" REPO=o/r GITHUB_ACTIONS="" LIVE_RETRY_SLEEP=0
-export FAKE_RELEASES=$T/releases LIVE_URL=file://$T/version
+export FAKE_FEED=$T/feed FAKE_RELEASES=$T/releases LIVE_URL=file://$T/version
 
 publish() { # tag version
   printf '%s\tSpaceAdventure-%s-full.nupkg\n%s\tSpaceAdventure-%s-linux-full.nupkg\n%s\tSpaceAdventure.AppImage\n' \
@@ -74,6 +87,22 @@ expect "N+2=102, live is its build: passes" pass "live server is ccc0102" 1.0.10
 # A draft left by a failed publish counts (where the token sees drafts).
 publish v2026.12.22-ddddddd 1.0.103
 expect "draft/prerelease 1.0.103 supersedes 102" reject "superseded by v2026.12.22-ddddddd" 1.0.102
+
+# The downloads address (#527), uploaded to before the GitHub release.
+feed() { printf '{"Assets":[{"Version":"%s","FileName":"SpaceAdventure-%s-full.nupkg"}]}' "$1" "$1" >"$FAKE_FEED"; }
+expect "nothing at the downloads address yet: passes" pass "nothing published at" 1.0.104
+feed 1.0.104
+expect "retry after the upload, GitHub step failed: passes" pass "not superseded" 1.0.104
+feed 1.0.105
+expect "the downloads address is ahead: rejected" reject "superseded by https://downloads.sunwarddivide.com (Velopack 1.0.105 >= this run's 1.0.104)" 1.0.104
+feed 1.0.104
+publish v2026.12.23-eeeeeee 1.0.104
+expect "re-run once both are published: rejected" reject "superseded by v2026.12.23-eeeeeee" 1.0.104
+expect "the downloads address is behind: passes" pass "not superseded" 1.0.105
+echo '{}' >"$FAKE_FEED"
+expect "a feed that names nothing: refused" reject "names no package" 1.0.105
+echo down >"$FAKE_FEED"
+expect "the downloads address does not answer: refused" reject "does not answer" 1.0.105
 
 expect "bad version argument" reject "not a x.y.z version" 100
 

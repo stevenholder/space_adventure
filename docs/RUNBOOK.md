@@ -131,6 +131,8 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
 - `pack` (before `deploy`, which needs it; #244): everything about the
   client that can fail, before the server changes. Checks that
   `RELEASE_TAG_TOKEN` is accepted (an expired token stops the run here),
+  that the downloads bucket takes a test file and the public address serves
+  it (`tools/release/downloads.sh check`, #527; the file is deleted again),
   the not-superseded check, packs the candidate run's exports (by
   artifact id) with Velopack, writes the notes bounded by the previous
   `v*` tag reachable from the sha, and keeps the files as the run's
@@ -152,8 +154,9 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   runs only after `deploy` succeeded. Downloads what `pack` kept, then --
   immediately before publishing -- the not-superseded check plus
   `--live-build`: the public
-  `/version` must still serve this candidate. Then the pre-release, tagged
-  on the candidate.
+  `/version` must still serve this candidate. Then the downloads
+  (`downloads.sh publish`: what launchers and the site read), and last the
+  GitHub pre-release, tagged on the candidate.
 
 **One approval (#232).** A production run waits once, before `deploy`;
 `release` follows by itself when `deploy` succeeds. The cost, accepted: a
@@ -201,13 +204,13 @@ Only `deploy` runs in this environment, so required reviewers means one
 approval per release (above).
 
 `release` runs in a second environment, `production-release`: deployment
-branches limited to `main`, **no** required reviewers, and one secret,
-`RELEASE_TAG_TOKEN`. GitHub refuses (403 "Resource not accessible by
+branches limited to `main`, **no** required reviewers, and four secrets:
+the three `R2_*` ("Where the downloads live") and `RELEASE_TAG_TOKEN`. GitHub refuses (403 "Resource not accessible by
 integration") to let `GITHUB_TOKEN` create a tag on a commit whose
 workflow files differ from the head of `main`: a candidate `main` has
-moved past, and every rollback. The secret is a fine-grained personal
+moved past, and every rollback. `RELEASE_TAG_TOKEN` is a fine-grained personal
 access token for this repository only, with Contents: read and write and
-Workflows: read and write; it expires, so renew it. Without the secret
+Workflows: read and write; it expires, so renew it. Without it
 the publish step falls back to `GITHUB_TOKEN` and works only while the
 candidate's workflow files equal `main`'s.
 
@@ -235,7 +238,10 @@ counter (1.0.99 was the last automatic one).
 across every release, prereleases included, and drafts where the token
 can see them (the `release` job's write token can; the `deploy` job's read
 token sees published releases and prereleases). Assets are what Velopack
-publishes and clients update from; tags and titles carry no version.
+publishes and clients update from; tags and titles carry no version. It
+reads the feed at the downloads address too, and refuses a run that is
+behind it. The run's own version there is no refusal: it is what a publish
+leaves whose GitHub step failed. If the address does not answer, it refuses.
 
 ### Retry after a partial failure
 
@@ -252,6 +258,7 @@ own rollout and smoke, and its own approval.
 | Failed in | State | Do |
 |---|---|---|
 | `prepare` | nothing written | fix the cause (wrong sha, expired artifacts, tag exists) and dispatch again |
+| `pack`, "The downloads bucket takes a file…" | nothing written; the server is unchanged | the message says which part: a missing secret, the token, or the custom domain ("Where the downloads live"). Fix it and "Re-run failed jobs" |
 | `pack` (token check, not-superseded, pack, notes) | nothing written; the server is unchanged | fix the cause (renew `RELEASE_TAG_TOKEN`, a failed export download) and "Re-run failed jobs", or dispatch again |
 | `deploy` before apply (re-check, build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs" (push is idempotent: an existing tag skips the build) — or dispatch again |
 | `deploy` rollout / smoke, exit 1 | this run's change undone and verified; no release | investigate; **dispatch again** |
@@ -259,8 +266,9 @@ own rollout and smoke, and its own approval.
 | `deploy` rollout / smoke, exit 3 | undo attempted, recovery **INCOMPLETE**; no release | Roll back, "Undo did not complete" first |
 | `release` artifact download | production serves the new build; nothing published | "Re-run failed jobs" within 3 days (the artifact's life) if nothing newer was released and the build is still live (the check verifies both); else dispatch again |
 | `release` not-superseded / live-build check | nothing published | **dispatch again** (the message names what superseded it) |
+| `release`, "Publish the downloads" | production serves the new build; the feed is written after the packages, so players see the old release or the new one, never half of one | "Re-run failed jobs" within 3 days: files already there are skipped |
 | `release` publish, HTTP 403 "Resource not accessible by integration" | nothing published; production serves the new build | the candidate's workflow files differ from `main`'s head and `RELEASE_TAG_TOKEN` is missing or expired ("Protect the production environment"): set it and "Re-run failed jobs", or dispatch the head of `main` |
-| `release` publish | maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |
+| `release` GitHub publish | the downloads are public and players update; maybe a **draft** release with assets half-uploaded | `gh release view <tag>`; if incomplete, `gh release delete <tag> --yes` (and `git push --delete origin <tag>` if a tag exists), then "Re-run failed jobs" |
 
 `gh run rerun <deploy run id> --failed` is the CLI form. Re-running uses the
 workflow file of the original dispatch, keeps the run number, and re-asks
@@ -344,7 +352,45 @@ gatekeeper.go before changing the edge.
 
 ## Releases
 
-Every successful production release (above) publishes a GitHub
+### Where the downloads live
+
+Launchers and the site's download button read
+`https://downloads.sunwarddivide.com` (#527): the Cloudflare R2 bucket
+`sunward-releases` behind a custom domain. It holds, flat, what Velopack
+publishes: the feeds `releases.{win,linux}.json`, the full and delta
+packages, and the newest installers. `tools/release/downloads.sh` is the only thing that
+writes there. It keeps the newest **5** releases (about 4 GB of the free
+tier's 10; a default chosen, open to review); a client from before those
+takes the full package instead of deltas.
+
+For the transition every release goes to GitHub as well, because launchers
+installed before #527 read only that. Once they have updated, the GitHub
+step can go, and with it the fallbacks to GitHub in
+`server/internal/web/download.go` and `tools/release/pack.sh`. A launcher
+that never ran in between has to be installed again from the site.
+
+Setting it up, once (owner):
+
+1. Cloudflare dashboard, R2: create the bucket `sunward-releases`. In its
+   settings connect the custom domain `downloads.sunwarddivide.com`, and
+   leave the `r2.dev` address off.
+2. R2, Manage API tokens: create a token with **Object Read & Write** on
+   **that bucket only**.
+3. Store its three values as secrets; each command asks for the value:
+
+```sh
+gh secret set R2_ENDPOINT --env production-release           # https://<account id>.r2.cloudflarestorage.com, no bucket name
+gh secret set R2_ACCESS_KEY_ID --env production-release
+gh secret set R2_SECRET_ACCESS_KEY --env production-release
+```
+
+A production release stops in `pack`, before the server changes, until all
+of this works. A new token (the old one expired or leaked) is steps 2 and 3
+again.
+
+### What a release is
+
+Every successful production release (above) also publishes a GitHub
 pre-release for the commit it rolled out: tag `vYYYY.MM.DD-<sha7>`, the
 client exports from the candidate CI run packed by Velopack as version
 `1.0.<deploy run number>` (`SpaceAdventure.AppImage`,
@@ -357,11 +403,11 @@ means no release, so a release is always a build that was live.
 
 Installed clients update themselves through the **launcher**, the
 package's main exe (`client/launcher`; the Godot game is `game/` beside
-it, docs/GDD.md "Launcher"): at start it asks the newest pre-release's
-feed, downloads the delta, shows RESTARTING…, exits, and Velopack swaps
+it, docs/GDD.md "Launcher"): at start it asks the feed at the downloads
+address, downloads the delta, shows RESTARTING…, exits, and Velopack swaps
 the files and relaunches it. Loose builds (`client/build/<preset>`,
 godot-cli flows) aren't installed and skip the check (DEV BUILD). Any
-failure (GitHub down, rate limit, a download stalled for 120 s) plays the
+failure (the address down, a download stalled for 120 s) plays the
 installed build. While the game runs the hidden launcher re-checks every
 5 minutes (`SA_UPDATE_EVERY` overrides), downloads a newer release in the
 background and writes its version to the marker file the game polls
@@ -511,7 +557,7 @@ higher version, so they take it as an ordinary update (delta against the
 newest release, quit, swap, relaunch) and end up on the old code. Do not
 try to roll clients back by deleting the newer release: clients already
 on it stay there (Velopack never downgrades), and the download links
-(`/download/*`) follow the newest release carrying the assets.
+(`/download/*`) follow the highest version in the feed.
 
 **Across the vehicles' migration (014), a build needs its own database.** The
 first start of a build with #335 or later takes every ship and rover out of the
