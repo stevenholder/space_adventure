@@ -1,0 +1,128 @@
+# The Contested Frontier: contract for the build
+
+The design is in [visual/frontier](visual/frontier/START-HERE.md). This page is what the parallel
+tasks build to: decisions, the world file, the building kit, vehicles on decks, and water. Numbers
+marked *default* are open to review. A task that finds one wrong changes it here and in every end.
+
+## Decided by the owner (2026-12-25)
+
+- Order: the planet's ground, then the three capitals in parallel, then outward along the roads,
+  the crossings (Stillwater first), the towns, the rest. The first supply run and capture come as
+  soon as Stillwater stands.
+- NPC convoys are a slow baseline. Players drive, escort or raid them; player loads move more and pay more.
+- What reaches a home capital stocks its faction's store: weapons, vehicles, parts. On the frontier
+  supply controls spawns, garrisons, repairs and vehicles. Nobody gets a damage or health bonus.
+- The leg from a capital to the home planet is automatic and cannot be attacked before ship combat (#129).
+- Everything but the capitals can be lost. NPCs alone take only crossings and outposts next to
+  supplied ground.
+- Deep water is swum slowly, without shooting, and stops ground vehicles.
+- Tripo Studio credits and the TRELLIS server may be used for art.
+
+## Beside the live world
+
+The new planet is built as place `frontier` (`SA_WORLD=frontier`, `server/data/frontier/`), radius
+5,000 m. The live `conflict` (2,500 m) stays as it is, in production too. One pull request, with the
+owner's approval, makes `frontier`'s data `conflict`'s: it moves the stations and the borders and
+turns saved positions and vehicles over by direction and height. Zone ids (`watch`, `crossing`,
+`vigil`), pads, shuttle lines and station ids are the live ones from the start.
+
+## The world file ("pack")
+
+65 x 65 heights a face are 123 m apart at this radius, and one message holds 1,560 colliders. So a
+place may have a pack: one file with its ground, water, colliders and props. Haven and the homes have none.
+
+- **Made** by the server from `server/data/frontier/` at start, by one deterministic generator, and
+  kept in a cache folder under a hash of its inputs. It is not in git.
+- **Fetched** by the client over HTTP: `GET /pack/<place>/<sha256>`, same host as `/ws`, answered by
+  a host and, on the mesh, passed on by the gateway. It never changes, so it is cached for good, on
+  the client's disk too. The client checks the hash.
+- **Named** in message `0x001A` `pack`, S to C, UTF-8 JSON `{"place","sha256","bytes"}`, sent before
+  `terrain`; inside `place_data` for a place across a border. Only a client that connected with
+  `?pack=1` gets it. One without is refused by a place that has a pack.
+- `terrain` still follows, with the coarse grid, for the map and the view from space. `colliders` and
+  `props` are not sent for a place with a pack. A client does not simulate before it has the pack.
+
+The file is gzip over: `SAP1`, then sections `u8 name length | name | u32 bytes | bytes`, little-endian.
+An unknown section is skipped.
+
+| Section | Content |
+|---|---|
+| `ground` | `f64 datum`, `f32 low`, `f32 high`, `u16 n`, `u16 block`, `u16 fine`, `u32 count`; then 6 x (n+1)^2 `u16`; then `count` x (`u32 index`, (block x fine + 1)^2 `u16`) |
+| `water` | 6 x (n+1)^2 `u16`, coded as the ground: how high the water stands, 0 for none |
+| `cover` | 6 x (n+1)^2 x 2 `u8`: how wet, and how red (League) the land is |
+| `colliders` | the rows of `colliders`, in the order both sims resolve them |
+| `props` | the rows of `props` |
+| `plan` | JSON: sites, roads (points, width, kind) and names, for drawing and the map |
+
+*Defaults:* n 512 (15 m), block 16, fine 4 (3.8 m), low -60 m, high +760 m from the datum.
+
+**Sampling**, the same in Go and C#: face, u and v as PROTOCOL "Terrain sampling". `x = (u+1)/2 x n`.
+The cell's block is `floor(x/block)`, clamped. A block that has fine heights is sampled bilinearly in
+those, any other in the coarse ones. On an edge where the neighbour is not fine, the fine heights lie on
+the coarse line, so there is no step. The finite difference of the normal is 3 m, not 2 degrees.
+Water is bilinear where all four corners have some, otherwise none.
+
+Colliders are looked up by place, in list order, so a body steps against the few around it.
+
+## Floors, decks and ramps
+
+- The rule for feet (`MOVES.md` 5) holds for wheels: a ground vehicle stands on the highest box or
+  tread top under its middle that is within `ground_snap` of it, or on the terrain if that is higher,
+  and tilts to it. It accelerates, steers and brakes there as on the ground.
+- A step of up to 0.35 m is driven onto. A deck's sides and railings push the hull out as walls do.
+- NPCs keep to the floor they stand on, and walk between floors along the links of their site.
+
+## Water
+
+*Defaults.* Depth is water minus ground. To 1.0 m: wading, at `1 - 0.5 x depth` of the speed. Deeper: a
+body swims at 2.0 m/s with its eyes 0.2 m over the surface and cannot fire, throw, sprint, roll or climb
+anything over 0.5 m. A ground vehicle does not drive into more than 1.0 m: the drive is refused as on a
+slope that is too steep. Water does not hurt.
+
+## The building kit
+
+One faction one kit, over one set of measures, so that people, trucks and NPCs fit all of them.
+
+| What | Metres |
+|---|---|
+| Grid | 4, half steps allowed |
+| Storey, floor to floor | 4.0 |
+| Door for people, clear | at least 1.4 x 2.4 |
+| Door for trucks, clear | at least 5.0 x 4.6 |
+| Corridor, clear | at least 2.0 |
+| Stairs | 1.6 wide, one sloped tread at 35 degrees at most, landing at least 1.6 deep |
+| Wall | at least 0.3 thick |
+| Railing, low cover | 1.1 |
+| Full cover | 1.9 or more |
+| Window that can be shot through | sill 1.1, at least 0.9 high |
+
+- **Ids:** `struct.<compact|league|assembly>.<piece>`; what all share is `struct.common.<piece>`.
+- **Frame:** 1 unit is 1 m; origin on the ground in the middle of the footprint; the front is +Z in the game.
+- **Solids come from the model.** The Blender script marks them as it builds, and the export writes
+  `art/structs/<file>.solids.json` beside the model: `solids` (`kind` box or tread, `center`, `half`,
+  `quat`) and `points` (`name`, `pos`, `yaw`). Nobody types a collider. A doorway is a gap, never a box.
+- **Points:** `door`, `bay` (a truck's middle, facing out), `stock.N` (where a pallet of supplies
+  stands), `post.N` (a guard), `work.N` (a worker), `capture`, `spawn`, `roof`.
+- **Marks:** what changes with the owner is mesh nodes named `mark.*`. Everything else stays.
+- **Work buildings are enterable:** two ways in on foot at least, an upper level or a way to the roof,
+  a truck bay, and no spot that sees every door. About a third of the homes are enterable.
+- **Budgets:** building 14,000 triangles, landmark 30,000, small prop 3,000, with a `lod1` at a
+  quarter or less for whatever is over 2,000. Repeated small things are pieces of their own, drawn many
+  at a time. Baked detail uses at most one 2048 atlas for each model.
+- A generated model (Tripo, TRELLIS) is a source: reduced and baked in Blender, scaled to these
+  measures, with solids of its own. The heavy source stays out of git. The concept paintings are looked
+  at, never used as a texture or a picture to generate from.
+
+## Who does what
+
+| Task | Owns |
+|---|---|
+| Ground | the generator, the pack, both samplers, the client's terrain and water |
+| Decks | driving on boxes, the truck |
+| Compact, League, Assembly | one kit and one capital each: `art/tools/bpy/frontier_<faction>.py`, `server/data/frontier/sites/<ID>.json` |
+| War | factions (#120), supply, capture (#121), raids (#122), stores (#125) |
+
+A site file is the layout of one place, in metres east and north of its node in
+[world.json](visual/frontier/world.json): `level` (the pads that are levelled: east, north, width,
+depth, height, yaw), `cut` (channels and gorges: points, width, depth, water), `roads`, `put` (`id`,
+east, north, yaw, height), `people` and `nodes`.

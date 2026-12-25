@@ -14,6 +14,7 @@ this repo.
 | Rules as built | `docs/GDD.md`, `docs/PROTOCOL.md`, `docs/RECIPE-TREE.md` |
 | Contract for vehicles, being built (#309) | `docs/VEHICLES.md` |
 | Contract for moves, shown actions and dragging, being built (#496) | `docs/MOVES.md` |
+| Contract for the 5 km Contested Frontier, being built (#128) | `docs/FRONTIER.md` |
 | Contract for player limits and queues, not built yet (#483) | `docs/PLAYER-LIMITS.md` |
 | Evidence per phase up to 2026-12, commands, traps (history; new evidence goes in the pull request) | `docs/QA-STATUS.md` |
 | Current state and open items | `docs/HANDOFF.md` |
