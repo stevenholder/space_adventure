@@ -237,6 +237,7 @@ const NODE_CONTRACTS = {
   "ship.scout.rivet": SCOUT,
   "ship.scout.lumen": SCOUT,
   "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
+  "vehicle.truck.neutral.v1": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.ml", "wheel.mr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
   "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", "magazine", ...LONG_SOCKETS] },

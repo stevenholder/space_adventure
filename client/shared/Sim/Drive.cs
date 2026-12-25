@@ -22,6 +22,19 @@ namespace SpaceAdventure.Sim
         public const double DriveSlopeMax = 40.0 * Math.PI / 180.0;
     }
 
+    /// <summary>How one vehicle drives (drive.go numbers): what its row in vehicles.json leaves out is the rule table's.</summary>
+    public sealed class DriveNumbers
+    {
+        public double Vmax = DriveRules.VmaxDrive;
+        /// <summary>Half of it backwards.</summary>
+        public double Accel = DriveRules.AccelDrive;
+        /// <summary>Against the way it goes; 0 for as Accel.</summary>
+        public double Brake;
+        public double Steer = DriveRules.SteerRate;
+
+        internal static readonly DriveNumbers Common = new DriveNumbers();
+    }
+
     /// <summary>The rover's mirrored state: the wire triplet plus carried grounded.</summary>
     public struct RoverState
     {
@@ -39,8 +52,9 @@ namespace SpaceAdventure.Sim
 
         public static void Apply(ref RoverState s, double throttle, double steer,
                                  TerrainField t, double dt, double effMult = 0, Collider[] colliders = null,
-                                 Collide.HullSphere[] hull = null)
+                                 Collide.HullSphere[] hull = null, DriveNumbers row = null)
         {
+            DriveNumbers d = row ?? DriveNumbers.Common;
             throttle = Sanitise(throttle);
             steer = Sanitise(steer);
 
@@ -58,7 +72,7 @@ namespace SpaceAdventure.Sim
             // 3: steer, grounded only. Positive steer = toward local +X =
             // negative rotation about up (right-hand rule).
             if (s.Grounded && steer != 0)
-                h = RotateAboutAxis(h, up, -steer * DriveRules.SteerRate * dt);
+                h = RotateAboutAxis(h, up, -steer * d.Steer * dt);
 
             // 4: throttle, grounded only, and under the slope cutoff OR
             // pointed downhill (drive.go step 4): past drive_slope_max uphill
@@ -66,7 +80,8 @@ namespace SpaceAdventure.Sim
             // a scarp can always drive off it. Reverse at half accel.
             if (s.Grounded && throttle != 0 && w.DriveAllowed(t, up, h, throttle))
             {
-                double a = (throttle < 0 ? DriveRules.AccelDrive * 0.5 : DriveRules.AccelDrive) * EffMult(effMult);
+                double a = (throttle < 0 ? d.Accel * 0.5 : d.Accel) * EffMult(effMult);
+                if (d.Brake > 0 && throttle * Vec3.Dot(vel, h) < 0) a = d.Brake * EffMult(effMult);
                 vel += h * (throttle * a * dt);
             }
 
@@ -98,8 +113,8 @@ namespace SpaceAdventure.Sim
             double vr = Vec3.Dot(vel, up);
             Vec3 vt = vel - up * vr;
             double l = vt.Length;
-            if (l > DriveRules.VmaxDrive)
-                vel = vt * (DriveRules.VmaxDrive / l) + up * vr;
+            if (l > d.Vmax)
+                vel = vt * (d.Vmax / l) + up * vr;
 
             // 8: integrate.
             pos += vel * dt;
@@ -134,7 +149,7 @@ namespace SpaceAdventure.Sim
             if (s.Grounded && rad < 0) vel -= u * rad;
             // 9b: it lies on something with its middle over nothing (drive.go 9b).
             if (lain && !s.Grounded && throttle != 0)
-                vel += h * (throttle * DriveRules.AccelDrive * 0.5 * EffMult(effMult) * dt);
+                vel += h * (throttle * d.Accel * 0.5 * EffMult(effMult) * dt);
 
             // 10: orientation from the ground normal (radial up when airborne).
             Vec3 h2 = Tangential(h, n);

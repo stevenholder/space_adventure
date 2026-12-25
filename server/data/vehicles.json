@@ -1,5 +1,5 @@
 {
-  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into or that one box does not fit; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md). like: a row above that this one takes whatever it does not name from.",
+  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into or that one box does not fit; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md). drive: how a ground vehicle drives where it is not as the rover does, vmax m/s, accel m/s2 (half of it backwards), brake m/s2 against the way it goes (as accel if left out), steer rad/s. like: a row above that this one takes whatever it does not name from.",
   "vehicles": [
     {
       "id": "vehicle.rover",
@@ -291,6 +291,33 @@
       "cargo": 400,
       "lock": 45,
       "clear": 8
+    },
+    {
+      "id": "vehicle.truck.neutral",
+      "name": "Freight Truck",
+      "desc": "Two seats and a large hold on six wheels. It stands where it was left, with what is in it.",
+      "asset": "vehicle.truck.neutral.v1",
+      "moves": "ground",
+      "drive": { "vmax": 18, "accel": 3.5, "brake": 6, "steer": 0.7 },
+      "seats": [
+        { "pos": [0.55, 1.80, 2.75], "eye": [0.55, 2.40, 2.75] },
+        { "pos": [-0.55, 1.80, 2.75], "eye": [-0.55, 2.40, 2.75] }
+      ],
+      "exit": [2.4, 0.0, 2.6],
+      "hull": {
+        "box": { "center": [0, 1.32, 0], "half": [1.40, 1.88, 4.00] },
+        "spheres": [
+          { "at": [0, 1.45, 2.60], "r": 1.40 },
+          { "at": [0, 1.45, 0.90], "r": 1.40 },
+          { "at": [0, 1.45, -0.90], "r": 1.40 },
+          { "at": [0, 1.45, -2.60], "r": 1.40 }
+        ]
+      },
+      "hitbox": { "radius": 2.4, "height": 3.2 },
+      "health": 500,
+      "cargo": 2500,
+      "lock": 60,
+      "clear": 12
     },
     { "id": "ship.shuttle.rivet", "like": "ship.shuttle", "name": "Breakwater Shuttle", "asset": "ship.shuttle.rivet", "desc": "The Compact's flight between Haven Port and Breakwater, built by Rivet Works." },
     { "id": "ship.shuttle.switchback", "like": "ship.shuttle", "name": "Kiln Shuttle", "asset": "ship.shuttle.switchback", "desc": "The League's flight between Haven Port and Kiln, built by the Switchback Cooperative." },

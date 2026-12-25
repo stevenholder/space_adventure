@@ -1433,7 +1433,7 @@ namespace SpaceAdventure.Game
                 (view.Motor ??= new VehicleSound(view.Label)).Step(Sound, view.Root, view.Wheels.Motion.Speed, driven, ours, Clock.Dt);
                 if (!view.Cockpit.Ready) continue;
                 view.Cockpit.Step(view.Wheels.Motion.Steer, driver);
-                view.Cockpit.Show(view, view.Wheels.Motion, Dash, ours);
+                view.Cockpit.Show(view, view.Wheels.Motion, Dash, ours, Defs?.Vehicle(view.Label)?.Drive.Vmax ?? Sim.DriveRules.VmaxDrive);
             }
         }
 

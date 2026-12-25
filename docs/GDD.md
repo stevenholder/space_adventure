@@ -1404,6 +1404,13 @@ Reused M1/M2 rows, by reference: `tick_hz`/`dt`, `gravity` (9.8, along local
 the reverse rule from the flight model: negative throttle accelerates at
 `accel_drive · 0.5` under the same clamp.
 
+A row of `vehicles.json` may have its own numbers in `drive` (#542): `vmax`, `accel` and
+`steer` stand for `vmax_drive`, `accel_drive` and `steer_rate` everywhere below. `brake`
+is the `a` of step 4 while the throttle is against the way it goes
+(`throttle · dot(vel, h) < 0`); without it that is as below. Only the freight truck has a
+`drive`: 18 m/s, 3.5 m/s², 0.7 rad/s, brake 6 m/s². So it takes 5 s to its top speed,
+turns in 26 m there, and stops in 22 m when the throttle is let go or in 27 m on the brake.
+
 ### `stepRover` (both sims, bit-for-bit intent — C30 diffs at ≤ 1e-6)
 
 Input is sanitised first: `throttle`/`steer` clamped to [−1, 1], non-finite
@@ -1621,7 +1628,7 @@ the plain one clean, the Rivet's low and geared, the Lumen's high and smooth,
 the Switchback's two motors beating against each other. The two-seaters are
 mild, not muscle (owner, 2026-12-24): a V4 in the first rover, a V6 in the
 utility, a slow V8 in the Rivet, a flat four in the Switchback, and a heavy
-electric drive in the Lumen. An engine idles, pulls and changes gear; an
+electric drive in the Lumen. The freight truck has the V8 turned lower, with six gears. An engine idles, pulls and changes gear; an
 electric drive that stands is silent. All of it follows how the vehicle is
 drawn moving (`MotorRules.cs`), with the tyres on dirt under it.
 
@@ -2515,7 +2522,9 @@ Vehicles are then **crafted at the dock** and leave the shop.
   Rivet, Lumen, Switchback): `vehicle.buggy.*`, one seat and a 150 kg hold
   (Construction 3), and `vehicle.utility.*`, two seats and a 400 kg hold
   (Construction 5). The makes differ in looks and size only, and all drive as
-  the rover does. Costs: `docs/RECIPE-TREE.md`.
+  the rover does. Costs: `docs/RECIPE-TREE.md`. The freight truck
+  (`vehicle.truck.neutral`, #542: six wheels, two seats, a 2,500 kg hold) has no
+  recipe yet.
 - **Demolish.** Owner only, hold F 3 s — the `pick_up` channel on a
   `demolish: true` item, nothing returned; materials are lost; the
   slot frees. The world's one Phase 4 rover stays, unowned.

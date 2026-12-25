@@ -15,11 +15,13 @@ package sim
 import (
 	"math"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
 
-// GDD "Ground drive model" rule table.
+// GDD "Ground drive model" rule table. A row of vehicles.json may have its own
+// AccelDrive, VmaxDrive and SteerRate, and a brake (VehicleState.numbers).
 const (
 	AccelDrive     = 8.0                  // accel_drive, m/s²
 	VmaxDrive      = 16.0                 // vmax_drive, m/s
@@ -54,13 +56,14 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 		h = tangential(Rotate(Quat(e.Quat), Vec{0, 1, 0}), up)
 	}
 	h = terrain.Normalize(h)
+	d := v.numbers()
 	w := wheelsOf(pos, up, Quat(e.Quat), v.Grounded, ctx.Terrain)
 
 	// 3: steer, grounded only. Positive steer turns toward local +X
 	// (right), which is a negative rotation about up by the right-hand
 	// rule. Rodrigues, spelled out so the C# mirror is char-for-char.
 	if v.Grounded && steer != 0 {
-		h = rotateAboutAxis(h, up, -steer*SteerRate*dt)
+		h = rotateAboutAxis(h, up, -steer*d.Steer*dt)
 	}
 
 	// 4: throttle, grounded only, and under the slope cutoff OR pointed
@@ -68,10 +71,14 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	// that would carry the rover downhill still works, so a rover that comes
 	// to rest on a scarp can always drive off it ("a rover never wedges").
 	// Reverse at half accel, same rule as the flight model's backward thrust.
+	// A vehicle with a brake of its own uses that against the way it goes.
 	if v.Grounded && throttle != 0 && w.driveAllowed(ctx.Terrain, up, h, throttle) {
-		a := AccelDrive * effMult(v.EffMult)
+		a := d.Accel * effMult(v.EffMult)
 		if throttle < 0 {
-			a = AccelDrive * 0.5 * effMult(v.EffMult)
+			a = d.Accel * 0.5 * effMult(v.EffMult)
+		}
+		if d.Brake > 0 && throttle*vel.Dot(h) < 0 {
+			a = d.Brake * effMult(v.EffMult)
 		}
 		vel = vel.Add(h.Scale(throttle * a * dt))
 	}
@@ -101,8 +108,8 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	// 7: clamp tangential speed.
 	vr := vel.Dot(up)
 	vt := vel.Sub(up.Scale(vr))
-	if l := vt.Len(); l > VmaxDrive {
-		vel = vt.Scale(VmaxDrive / l).Add(up.Scale(vr))
+	if l := vt.Len(); l > d.Vmax {
+		vel = vt.Scale(d.Vmax / l).Add(up.Scale(vr))
 	}
 
 	// 8: integrate.
@@ -145,7 +152,7 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	// 9b: it lies on something with its middle over nothing. The wheels at one
 	// end still reach it, so it can always drive off ("a rover never wedges").
 	if lain && !v.Grounded && throttle != 0 {
-		vel = vel.Add(h.Scale(throttle * AccelDrive * 0.5 * effMult(v.EffMult) * dt))
+		vel = vel.Add(h.Scale(throttle * d.Accel * 0.5 * effMult(v.EffMult) * dt))
 	}
 
 	// 10: orientation from the ground normal (radial up when airborne).
@@ -166,6 +173,24 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	} else {
 		e.Flags &^= protocol.FlagGrounded
 	}
+}
+
+// numbers is how it drives: its row's own, and the rule table's for the rest.
+func (v *VehicleState) numbers() defs.VehicleDrive {
+	d := defs.VehicleDrive{}
+	if v.Def != nil {
+		d = v.Def.Drive
+	}
+	if d.Vmax == 0 {
+		d.Vmax = VmaxDrive
+	}
+	if d.Accel == 0 {
+		d.Accel = AccelDrive
+	}
+	if d.Steer == 0 {
+		d.Steer = SteerRate
+	}
+	return d
 }
 
 // driveAllowed is step 4's slope rule: slope ≤ drive_slope_max, or the

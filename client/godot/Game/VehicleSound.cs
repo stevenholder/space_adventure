@@ -13,7 +13,7 @@ namespace SpaceAdventure.Game
         private sealed record Motor(MotorKind Kind, string Run, string Idle = null);
 
         // An engine's gears are the shares of the top speed where each one ends.
-        private static readonly double[] Four = { 0.26, 0.48, 0.74, 1.05 }, Three = { 0.32, 0.64, 1.05 };
+        private static readonly double[] Four = { 0.26, 0.48, 0.74, 1.05 }, Three = { 0.32, 0.64, 1.05 }, Six = { 0.16, 0.30, 0.46, 0.66, 0.88, 1.18 };
         private static readonly Motor Plain = new(new MotorKind(0.35, 1.75), "motor.buggy");
         private static readonly Dictionary<string, Motor> Motors = new()
         {
@@ -25,6 +25,7 @@ namespace SpaceAdventure.Game
             ["vehicle.utility.neutral"] = new(new MotorKind(0.46, 1.25, Four), "motor.v6_run", "motor.v6_idle"),
             ["vehicle.utility.rivet"] = new(new MotorKind(0.48, 1.20, Three), "motor.v8_run", "motor.v8_idle"),
             ["vehicle.utility.lumen"] = new(new MotorKind(0.40, 1.80), "motor.lumen_heavy"),
+            ["vehicle.truck.neutral"] = new(new MotorKind(0.36, 0.92, Six), "motor.v8_run", "motor.v8_idle"),
             ["vehicle.utility.switchback"] = new(new MotorKind(0.48, 1.28, Four), "motor.f4_run", "motor.f4_idle"),
         };
         /// <summary>Every def with a motor of its own (self-test).</summary>

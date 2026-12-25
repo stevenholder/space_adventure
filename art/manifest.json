@@ -646,6 +646,17 @@
       "pbr": true
     },
     {
+      "id": "vehicle.truck.neutral.v1",
+      "file": "vehicles/truck.neutral.v1.glb",
+      "tris": 19042,
+      "license": "CC0",
+      "source": "tools/bpy/truck.py",
+      "description": "Freight Truck, 2 seats, six wheels, two cases of freight, unbranded. -Z forward, origin at ground, 8.0 m long, 3.2 m tall. Modelled inside and out; paint and wear are baked. Mounts: cockpit, seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.ml, wheel.mr, wheel.rl, wheel.rr.",
+      "source_url": "tools/bpy/truck.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
       "id": "weapon.pulse",
       "file": "weapons/pulse.glb",
       "tris": 14852,

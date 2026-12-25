@@ -36,6 +36,16 @@ type Vehicle struct {
 	Clear  float64       `json:"clear"` // metres kept free where it is put down
 	// Crew is how many of the first seats an NPC crew has (docs/SHUTTLE.md).
 	Crew int `json:"crew,omitempty"`
+	// Drive is how a ground vehicle drives, where it is not as the rover does.
+	Drive VehicleDrive `json:"drive,omitzero"`
+}
+
+// VehicleDrive is a row's own numbers for sim.StepRover; 0 for the common one.
+type VehicleDrive struct {
+	Vmax  float64 `json:"vmax,omitempty"`  // m/s
+	Accel float64 `json:"accel,omitempty"` // m/s², half of it backwards
+	Brake float64 `json:"brake,omitempty"` // m/s² against the way it goes; as accel if left out
+	Steer float64 `json:"steer,omitempty"` // rad/s
 }
 
 // VehicleSeat is where a seated body's origin and eye are.
@@ -145,6 +155,10 @@ func (v *Vehicle) check() error {
 		return fmt.Errorf("a crew of %d in %d seats", v.Crew, len(v.Seats))
 	case v.Cargo < 0 || v.Lock < 0:
 		return fmt.Errorf("cargo and lock are not negative")
+	case v.Drive.Vmax < 0 || v.Drive.Accel < 0 || v.Drive.Brake < 0 || v.Drive.Steer < 0:
+		return fmt.Errorf("the numbers of drive are not negative")
+	case v.Drive != VehicleDrive{} && v.Moves != MovesGround:
+		return fmt.Errorf("drive is for what moves on the ground")
 	}
 	for _, h := range v.Hull.Box.Half {
 		if h <= 0 {
