@@ -269,6 +269,9 @@ Constants:
   "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
+  *Reserved, each built by its own pull request* ([MOVES.md](MOVES.md)): `0x0027` `grab`, `0x0028` `let_go`,
+  `0x0029` `emote`; events `0x001C` `act`, `0x001D` `drag`; `action_mask` `0x0040` crouch, `0x0080` roll (mode 0);
+  the row flags `0x10`, `0x40`, `0x80` of a player.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.

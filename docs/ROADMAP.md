@@ -2980,6 +2980,22 @@ Built behind the mesh, which production runs since #455.
 | Shuttles | the pairing of Haven's lines, every 4 minutes, free | one maker for all |
 | Sunlight | the sun never stands lower than 25 degrees under a sky | dark sides, or planets that turn |
 
+## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
+
+The owner decided: build every animation other players cannot see yet, reload first; a weapon swap has an
+animation and blocks fire; crouch, slide, roll, climb and emotes; a downed player crawls, an incapacitated
+one is dragged by others. Contract, with the numbers: [MOVES](MOVES.md).
+
+| Topic | Default | Alternative not taken |
+|---|---|---|
+| Swap | 0.5 s for every weapon | a time for each weapon |
+| Crouch | hold Ctrl; smaller target, steadier gun; the collision shape stays | crawl spaces only a crouched body fits |
+| Slide | crouch while sprinting | its own key |
+| Roll | no immunity, 1 s between two | invulnerable frames |
+| Climb | ledges of 0.5 to 1.3 m, from the ground | from a jump too, which reaches over 2 m walls |
+| Incapacitated | the last 20 s of the bleed, so a heavy wound starts there | a second health bar |
+| Who may drag | anybody, but only the own party out of a safe zone | the party only |
+
 ## Launcher — a separate executable (#196)
 
 Owner decisions (owner, 2026-12-22): **one Velopack package** holding both
