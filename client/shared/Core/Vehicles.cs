@@ -159,12 +159,8 @@ namespace SpaceAdventure.Game
             string of = s.Whose switch { Whose.Theirs => $" ({s.Owner}'s)", Whose.Party => $" ({s.Owner}'s, your party)", _ => "" };
             ushort seat = s.Enter;
             string line;
-<<<<<<< HEAD
             if (seat == 0) line = s.Barred ? NoSeat(s) : NoSeat(s) + of;
-=======
-            if (seat == 0) line = "no free seat" + of;
             else if (s.Whose == Whose.Ferry) line = $"{key}  ·  take a seat";
->>>>>>> 3fbe034 (feat(#375): ride the shuttle in the client, harness ride t60 and docs)
             else if (seat > 1)
                 line = $"{key}  ·  ride along{(s.Seated != null && s.Seated.TryGetValue(1, out string pilot) && pilot != "" && pilot != s.Owner ? " with " + pilot : "")}{of}";
             else if (s.Steals) line = $"{key}  ·  STEAL{of}";
