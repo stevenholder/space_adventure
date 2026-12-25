@@ -50,6 +50,43 @@ The row of player ships stays where the server puts it: x 0, z 25, 35, 45, 55, 6
 East of it the shuttle, west of it the cargo yard. At least 5 m stay clear to walk
 on both sides of the row, and the road north leaves the field at x 0.
 
+## Lines to the bases
+
+**Requested by Steven, 2026-12-24 ([#406](https://github.com/stevenholder/space_adventure/issues/406)).** Three more shuttles fly between Haven Port
+and the bases of the factions on Haven. The default one, without a maker, keeps the line to the
+station. Everything under "Rules" holds for all four. *Defaults chosen, open to review*, all of this section.
+
+| Line | Shuttle | Operator | Base pad, in its zone's frame | Nose at the base | Leaves the port |
+|---|---|---|---|---|---|
+| `station` | `ship.shuttle` | none | Haven Station, pad 02 | the mouth | at every full 4 min |
+| `compact` | `ship.shuttle.rivet` | Breakwater Compact | (28, -24) of `compact` | east, +X | 0:40 after that |
+| `league` | `ship.shuttle.switchback` | Kiln League | (-38, -14) of `league` | west, -X | 2:00 after that |
+| `assembly` | `ship.shuttle.lumen` | Canopy Assembly | (42, -2) of `assembly` | east, +X | 3:20 after that |
+
+- A maker builds the shuttle, a faction flies it: maker's shape and colours, the operator's mark on
+  the node `mark.faction`. Anybody may ride, whatever their faction.
+- The three share **pad 02 of Haven Port, (20, 68), nose east**: the foot of the ramp is at x 8.2, on the walk along the ship row.
+- A round trip is 240 s: 50 s at the port, 60 s out, 70 s at the base, 60 s back. The next one lands 30 s after one has left.
+- These lines stay on one host. They cross no border and also fly on a single host without the mesh.
+- They climb over the port first, cross at a height that clears everything solid and the hills, and come down over the pad.
+
+**Ground.** Round each base pad a circle of 13.5 m is level, clear above the paint, and
+13.5 m behind the middle is free to stand (where passengers are put down). At pad 02 of the
+port the clear box is x 5.5 to 30, z 61.5 to 74.5. Each base's landing field has: the pad, a
+lit path from the pad to the base's gate, a departures board, a shelter, lamps and an empty
+staging area for freight, all in the base's own style ([FACTIONS](visual/FACTIONS.md)), and somebody who works there.
+
+**Data.** `system.json`: `ferries`, a list, instead of `ferry`. A row: `id`, `name` (of the far
+end), `vehicle`, `flight`, `stand` (seconds at the port, at the far end), `offset` (seconds its
+leaving the port is after the full round), `port` and `far`. An end is `at` [x, z], `yaw`
+(degrees the nose is turned from +Z towards +X) and `zone` (none: the port's own frame); the station's is `pad`.
+`vehicles.json`: a row with `like` takes what it does not name from that row.
+
+**Wire.** Event `0x001B` `ferry` is sent once for each line and gets `line` (its id) and
+`vehicle`, which is how the client knows the shuttle it belongs to.
+
+**Client.** A board is a Label3D in the group `ferry_status`; its metadata `line` says which line it shows, none for `station`.
+
 ## The model
 
 Asset `ship.shuttle`, `art/ships/shuttle.glb`. Vehicle frame: origin on the
