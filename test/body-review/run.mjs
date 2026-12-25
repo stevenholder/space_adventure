@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,6 +48,8 @@ try {
 } finally {
   if(started) run('docker',['stop',name]);
 }
-for(const script of ['measure.py','video.py'])
-  run(blender,['-b','--factory-startup','--python-exit-code','1','-P',path.join(here,script),'--',out]);
+// The two Blender stages read the same capture and share nothing else.
+await Promise.all(['measure.py','video.py'].map(script=>new Promise((ok,fail)=>
+  spawn(blender,['-b','--factory-startup','--python-exit-code','1','-P',path.join(here,script),'--',out],{stdio:'inherit'})
+    .on('error',fail).on('exit',code=>code?fail(Error(script+' exited '+code)):ok()))));
 console.log('Results',path.join(out,'Review'));

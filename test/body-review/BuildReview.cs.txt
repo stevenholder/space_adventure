@@ -172,10 +172,13 @@ public partial class BuildReview:Node3D {
  foreach(var model in models)model.QueueFree();
  sample++;
  }
- GD.Print("COMPLETE");GetTree().Quit();
+ await System.Threading.Tasks.Task.WhenAll(saving);GD.Print("COMPLETE");GetTree().Quit();
  }catch(Exception e){GD.Print("FAIL ",e);GetTree().Quit(1);}
  }
- void Save(string tag,int i){using var im=GetViewport().GetTexture().GetImage();im.SavePng(root+"capture/"+tag+i.ToString("D3")+".png");}
+ // PNG encoding is the slow part of a capture: hand it to workers, a few at a time.
+ readonly System.Threading.SemaphoreSlim slots=new(6);readonly List<System.Threading.Tasks.Task> saving=new();
+ void Save(string tag,int i){var im=GetViewport().GetTexture().GetImage();slots.Wait();
+ saving.Add(System.Threading.Tasks.Task.Run(()=>{try{if(im.SavePng(root+"capture/"+tag+i.ToString("D3")+".png")!=Error.Ok)throw new Exception("save "+tag+i);}finally{im.Dispose();slots.Release();}}));}
  void Dump(Node3D[] models,int frame){
  using var file=new BinaryWriter(File.Create(root+frame+".bin"));
  foreach(var m in models)foreach(var mi in AssetRegistry.Descendants<MeshInstance3D>(m)){
