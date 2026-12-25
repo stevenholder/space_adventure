@@ -106,6 +106,7 @@ type Server struct {
 	// they must still exist here so MsgFire has something for
 	// sim.ResolveShot to hit.
 	worldEnts []*sim.Ent
+	worldTurn uint64 // of world when worldEnts was made (syncWorldEnts)
 	// npcAI is the per-tick AI runner state for the combat NPCs, parallel to
 	// the subset of worldEnts that are combat NPCs. Shop NPCs have no entry.
 	npcAI     []*npcAI
@@ -820,6 +821,7 @@ func (s *Server) tick() {
 			}
 		case sim.VehicleDef(e) != nil:
 			s.solidVehicle(e)
+		case e.Asleep: // nobody is there to walk into it
 		case e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && (e.Health > 0 || e.Flags&protocol.FlagDowned != 0):
 			s.addSolid(e.ID, []protocol.Collider{sim.BodyCollider(sim.Vec(e.Pos), s.reg.NPCs[e.Def].Radius())}, nil)
 		case e.Kind == sim.EntityKind(protocol.EntityTypeStructure):
@@ -914,7 +916,9 @@ func (s *Server) tick() {
 	deaths := s.pendingDeaths
 	s.pendingDeaths = nil
 	for _, e := range s.worldEnts {
-		s.history.Record(tick, e.ID, e.Pos, [3]float64(terrain.Normalize(terrain.Vec(e.Pos))))
+		if !e.Asleep {
+			s.history.Record(tick, e.ID, e.Pos, [3]float64(terrain.Normalize(terrain.Vec(e.Pos))))
+		}
 	}
 	// Phase 11: metre accumulators for the skill sweep. Deltas come off the
 	// same post-step state the snapshot ships, classified by how the metres
@@ -987,6 +991,7 @@ func (s *Server) tick() {
 	// client never receives a snapshot row for an entity it has not been told
 	// the type of.
 	s.syncWorldEnts()
+	s.lookAround(tick)
 
 	simmed := time.Now()
 	s.snaps.encode(s.snapshotRows(), tick, s.list)
@@ -1515,25 +1520,13 @@ func (s *Server) joinFrames(c *client) [][]byte {
 	return append(frames, s.worldFrames(c)...)
 }
 
-// worldFrames is everyone and everything in the world, c last. Under s.mu.
+// worldFrames is everyone and everything in the world that c is told of, c last. Under s.mu.
 func (s *Server) worldFrames(c *client) (frames [][]byte) {
+	c.sees, c.lookedFrom = nil, c.entity.State.Pos
 	for _, e := range s.worldEnts {
-		frames = append(frames, protocol.EncodeSpawn(protocol.Spawn{
-			EntityID:   e.ID,
-			EntityType: uint16(e.Kind),
-			Data:       spawnData(e),
-		}))
-		// An NPC archetype can wear armor (npcs.json `worn`): same event as
-		// a player's, right after the spawn it belongs to.
-		if a, ok := s.reg.NPCs[e.Def]; ok {
-			if h := s.npcHeld(e.ID, a); h != "" {
-				frames = append(frames, equippedFrame(e.ID, h))
-			}
-			for _, slot := range wornSlots {
-				if item := a.Worn[slot]; item != "" {
-					frames = append(frames, wornFrame(e.ID, slot, item))
-				}
-			}
+		if s.inSight(c, e) {
+			frames = s.entFrames(frames, e)
+			s.see(c, e)
 		}
 	}
 	for _, oc := range s.clients {

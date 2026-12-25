@@ -739,6 +739,27 @@ bit 47 is set. All 48 bits zero means the quaternion `0, 0, 0, 0`.
 So others are shown within 1.7 mm of where the server has them, 1.4 cm/s of their speed
 and a hundredth of a degree of their direction. Hits are decided on the server's own numbers and do not change.
 
+### What a player is told of
+
+On a planet with a world file (`pack`) thousands of people live. A player there is told
+only of those near enough to be seen. No message is new or different:
+
+- **People, animals, resource nodes, loot and shots** come with a `spawn` (and their
+  `equipped` and `worn` events) when they are within 550 m of the player's body, and go
+  with a `despawn` when they are more than 620 m away. The snapshots have rows for
+  exactly those the player was told of. In a `snapshot_delta` whoever comes into sight
+  is a new row and whoever leaves it is `gone`.
+- **Players, vehicles, what players have built and a bounty's target** are told to
+  everybody, wherever they are, as on every other place.
+- At most 24 appear in one tick, the nearest first. After a join or an arrival everybody
+  in sight is there before the first snapshot.
+- So a `despawn` does not say that something is destroyed, and the same `entity_id` can
+  come back with another `spawn`.
+
+Who has no player within 700 m stands still: it does not walk its round, wander or look
+for anybody, and carries on when somebody comes. Bleeding out, death and the way back
+from it go on. On all other places everybody is told of everything.
+
 ### Identity token (Phase 2)
 
 `hello` carries a `token` alongside the display name: an opaque client-generated

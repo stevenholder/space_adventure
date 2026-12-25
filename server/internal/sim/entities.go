@@ -36,6 +36,9 @@ type Ent struct {
 	PitchQ int8
 	Def    string // defs id: npc / item / entity-def key
 	Data   any    // kind-specific state
+
+	Asleep bool // nobody is near enough to see it: it neither thinks nor moves (server, sight.go)
+	Shown  bool // every player is told of it, wherever they are
 }
 
 // StepCtx is passed to every per-Kind step function. It is intentionally
@@ -110,7 +113,11 @@ func stepDefault(e *Ent, dt float64, ctx StepCtx) {}
 type World struct {
 	Ents  map[uint32]*Ent
 	order []uint32
+	turn  uint64
 }
+
+// Turn is another number whenever something was added or removed.
+func (w *World) Turn() uint64 { return w.turn }
 
 // NewWorld returns an empty World ready for Add/Remove/Step.
 func NewWorld() *World {
@@ -123,6 +130,7 @@ func NewWorld() *World {
 // insertion at the end — the deterministic, reproducible order this store
 // exists to guarantee.
 func (w *World) Add(e *Ent) {
+	w.turn++
 	if _, exists := w.Ents[e.ID]; !exists {
 		w.order = append(w.order, e.ID)
 	}
@@ -136,6 +144,7 @@ func (w *World) Remove(id uint32) {
 	if _, exists := w.Ents[id]; !exists {
 		return
 	}
+	w.turn++
 	delete(w.Ents, id)
 	for i, oid := range w.order {
 		if oid == id {
