@@ -146,7 +146,7 @@ if (eqRifle?.status !== 0) throw new Error(`equip weapon.pulse refused (does SA_
 const N = 8
 observer.events.length = 0
 const level = norm(sub(fwd, norm(shooter.me()).map(x => x * dot(fwd, norm(shooter.me())))))
-shooter.send(input(0, 0, level, 0, shooter.seq++)); await sleep(150)
+shooter.send(input(0, 0, level, 0, shooter.seq++)); await sleep(650)   // the rifle comes up first: a shot in the swap is dropped (docs/MOVES.md "Weapon swap")
 for (let i = 0; i < N; i++) { shooter.send(fire(shooter.seq++, level)); await sleep(520) }
 await sleep(600)
 
