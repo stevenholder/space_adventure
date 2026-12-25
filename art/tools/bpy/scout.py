@@ -721,6 +721,119 @@ def leg(hip, ankle):
     cube(at(0, L * .8, -.0), (.11, .05, .11), coal, .01, r)
 
 
+# ---- the doors of the gear ------------------------------------------------------------------
+# Two leaves to a bay, hinged on its long sides. They are drawn shut and stand open at rest, as the gear is down.
+
+NOSE_BAY, SIDE_BAY = (3.79, 2.25), (-.98, -2.65)
+LEAVES = {      # hinge x, seam x, how far it opens; .0 is the left or the outer one
+    'door.n.0': (.231, .003, 98, NOSE_BAY), 'door.n.1': (-.231, -.003, 98, NOSE_BAY),
+    'door.l.0': (1.465, 1.213, 150, SIDE_BAY), 'door.l.1': (.955, 1.207, 96, SIDE_BAY)}
+
+
+def belly_y(x, z):
+    """How high the skin of the belly is there."""
+    if z < 0:
+        return .9
+    lo, hi = 3.5, 5.
+    for _ in range(24):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if hull(z, m).x > abs(x) else (lo, m)
+    return hull(z, hi).y
+
+
+def leaf_hinge(name):
+    x, _, _, (z0, z1) = LEAVES[name]
+    return V((x, belly_y(x, z0) + .004, z0)), V((x, belly_y(x, z1) + .004, z1))
+
+
+def swing(name, k):
+    """The turn of a leaf about its hinge, k from 0, shut, to 1, open."""
+    a, b = leaf_hinge(name)
+    x, seam, angle, _ = LEAVES[name]
+    axis = (b - a).normalized()
+    probe = Matrix.Rotation(.1, 3, axis) @ V((seam - x, 0, 0))
+    return axis, angle * k * (1 if probe.y < 0 else -1)
+
+
+def leaf(name):
+    """One leaf: a skin in the line of the belly, a dark back with ribs, hinges, and its maker's face."""
+    x0, x1, _, (z0, z1) = LEAVES[name]
+    t = .016
+    at = lambda k, z, h=0.: V((x0 + (x1 - x0) * k, belly_y(x0 + (x1 - x0) * k, z) - .008 - h, z))
+    zs = [z0] + [z for z in sorted({r_[0] for r_ in LINES}, reverse=True) if z1 + .02 < z < z0 - .02] + [z1]
+    ks = [0, .33, .66, 1]
+    side_ = V((x1 - x0, 0, 0))
+    face, rear = graphite if MAKER == 'rivet' else cream, graphite       # Lumen's change with its other shared parts
+    for a, b in zip(zs, zs[1:]):
+        for j, k in zip(ks, ks[1:]):
+            quad(at(j, a), at(k, a), at(k, b), at(j, b), face, -UP)
+            quad(at(j, a, -t), at(k, a, -t), at(k, b, -t), at(j, b, -t), rear, UP)
+        for k, o in ((0, -side_), (1, side_)):
+            quad(at(k, a), at(k, b), at(k, b, -t), at(k, a, -t), coal, o)
+    for z, o in ((z0, Z), (z1, -Z)):
+        for j, k in zip(ks, ks[1:]):
+            quad(at(j, z), at(k, z), at(k, z, -t), at(j, z, -t), coal, o)
+    n = 7
+    for i in range(n):
+        z = z0 + (z1 - z0) * (i + .5) / n
+        cube(at(.5, z, -t - .003), (abs(x1 - x0) * .8, .008, .03), coal, .002)
+    for i in (.12, .5, .88):
+        z = z0 + (z1 - z0) * i
+        cube(at(.05, z, -t - .005), (.04, .014, .09), steel, .003)
+
+    def board(k0, k1, a, b, color, h=.006, cut=0., lift=0.):
+        """A board on it from share k0 to k1, z a to b; `cut` takes its corners at the seam."""
+        w = cut / abs(x1 - x0)
+        pts = [(k0, a), (k1 - w, a), (k1, a - cut), (k1, b + cut), (k1 - w, b), (k0, b)] if cut else [(k0, a), (k1, a), (k1, b), (k0, b)]
+        plate([at(k, z) for k, z in pts], color, h, -UP, .004, .003, lift)
+    part('leaf_face')(at, board, z0, z1)
+
+
+def halves(z0, z1):
+    """The two flat stretches of a leaf: the nose's belly has a bend at z 3.3."""
+    m = 3.3 if z0 > 0 else (z0 + z1) / 2
+    return (z0 - .05, m + .03), (m - .03, z1 + .05)
+
+
+def leaf_face(at, board, z0, z1):
+    """Bone with a red board to a stretch, an amber catch at the seam."""
+    for a, b in halves(z0, z1):
+        board(.16, .84, a, b, red, cut=.05)
+        bolts([at(k, z, .006) for k, z in ((.25, a - .05), (.25, b + .05), (.72, (a + b) / 2))], -UP, .011, redder, .004)
+    board(.8, .97, (z0 + z1) / 2 + .06, (z0 + z1) / 2 - .06, handle, .009)
+
+
+def leaf_face_default(at, board, z0, z1):
+    """Bone, an orange line across, three slats behind it."""
+    for a, b in halves(z0, z1):
+        board(.1, .93, a, b, cream, cut=.03)
+    a, b = halves(z0, z1)[0]
+    board(.1, .93, b + .19, b + .09, red, .004, lift=.006)
+    a, b = halves(z0, z1)[1]
+    for k in range(3):
+        board(.25, .75, a - .12 - .07 * k, a - .15 - .07 * k, pitch, .003, lift=.006)
+    bolts([at(k, z, .006) for k in (.2, .83) for z in (z0 - .1, z1 + .1)], -UP, .011, graphite, .004)
+
+
+def leaf_face_rivet(at, board, z0, z1):
+    """Ochre plates with a step, held by bolts, on the dark frame."""
+    for (a, b), low in zip(halves(z0, z1), (.62, .9)):
+        board(.12, low, a, b, red, .008)
+        if low < .9:
+            board(low - .02, .9, a, (a + b) / 2, red, .008)
+        for k, z in ((.22, a - .06), (.22, b + .06), (low - .1, b + .06), (.8, a - .06)):
+            stud(at(k, z, .008), -UP, .02)
+
+
+def leaf_face_lumen(at, board, z0, z1):
+    """Smooth and grey: a dark joint round a light panel, a teal line along the seam."""
+    for a, b in halves(z0, z1):
+        board(.12, .8, a, b, night, .002)
+        board(.14, .78, a - .008, b + .008, shell, .004)
+    for a, b in halves(z0, z1):
+        board(.88, .97, a, b, red, .004)
+
+
 PAD = (.42, .6)
 
 
@@ -1139,6 +1252,32 @@ def pedestal():
         beam(c + V((0, -.03, .02)), (s * .16, FLOOR, 1.76), .03, .03, coal, UP)
 
 
+LAP = [(.66, 1.345), (.78, 1.335), (.82, 1.322), (.86, 1.315), (.9, 1.315), (.94, 1.32), (.98, 1.326), (1.02, 1.331), (1.06, 1.338), (1.1, 1.343), (1.16, 1.35)]
+
+
+def lap(x, z):
+    """The top of the cushion: two hollows for the thighs of who sits with their feet at (0, FLOOR, .85). It lies
+    between the two bodies of a player: a centimetre under the larger one, a centimetre and a half into the smaller."""
+    d = abs(x) - (.09 + .1 * max(0, z - .86))
+    y = next(a + (b - a) * (z - p) / (q - p) for (p, a), (q, b) in zip(LAP, LAP[1:]) if z <= q)
+    return y + min(.045, 6 * d * d) if d > 0 else y + min(.02, 5 * d * d) * min(1, max(.3, (z - .84) / .1))
+
+
+def cushion():
+    xs = [-.194, -.192, -.182, -.165, -.14, -.11, -.08, -.05, -.02]
+    xs += [-x for x in reversed(xs)]
+    under = 1.24
+    seams = (.8, .9, 1.0)
+    rows = [(.668, .05), (.67, .022), (.68, .005), *[(z, 0) for z in (.72, .76, .84, .87, .93, .96, 1.03, 1.06, 1.09)],
+            *[(z + d, h) for z in seams for d, h in ((-.007, 0), (0, .006), (.007, 0))], (1.118, .005), (1.13, .022), (1.134, .05)]
+    rows = [(rows[0][0], None)] + sorted(rows) + [(1.134, None)]
+    edge = [min(i, len(xs) - 1 - i) for i in range(len(xs))]
+    dip = [.05, .022, .005]
+    pts = [[V((x, under if h is None else max(under, lap(x, z) - h - (dip[e] if e < 3 else 0)), z)) for x, e in zip(xs, edge)] for z, h in rows]
+    pts = [[V((r_[0].x, under, r_[0].z)), *r_, V((r_[-1].x, under, r_[-1].z))] for r_ in pts]
+    grid(pts, tan, (0, 1.26), True)
+
+
 def seat():
     """Rails, a pan, an upright back with wings, a head rest and the straps; the back of who sits in it is at z .77."""
     lean = turn('X', -4)
@@ -1146,9 +1285,9 @@ def seat():
         cube((s * .13, FLOOR + .03, .86), (.05, .06, .56), coal, .01)
     cube((0, 1.07, .84), (.3, .28, .38), coal, .03)
     cube((0, 1.22, .87), (.46, .05, .52), graphite, .02)
-    pad((0, 1.3, .9), (.36, .12, .46), bevel=.04)
+    cushion()
     for s in (-1, 1):
-        pad((s * .205, 1.325, .88), (.07, .13, .42), bevel=.028)
+        pad((s * .225, 1.32, .88), (.05, .13, .42), bevel=.02)
     B = V((0, 1.36, .69))
     q = lambda x, y, z: B + lean @ V((x, y, z))
     pad(q(0, .29, 0), (.36, .54, .11), rot=lean, bevel=.035)
@@ -1167,8 +1306,9 @@ def seat():
     cube(q(0, .3, -.115), (.26, .36, .03), coal, .01, lean)
     cube(q(0, .73, -.06), (.24, .2, .04), graphite, .015, lean)
     emblem(q(0, .73, -.082), lean @ UP, .06, lean @ V((0, 0, -1)), .001)
-    pad((0, 1.366, .99), (.05, .014, .2), strap, bevel=.004)
-    cube((0, 1.372, .87), (.075, .03, .075), steel, .01)
+    for a, b in ((.95, 1.03), (1.03, 1.115)):
+        plate([(x, lap(0, z), z) for x, z in ((-.025, a), (.025, a), (.025, b), (-.025, b))], strap, .006, UP, .002)
+    cube((0, lap(0, 1.0) + .014, 1.0), (.07, .024, .06), steel, .008)
 
 
 # ---- nobody's: the scout as it comes --------------------------------------------------------
@@ -1959,6 +2099,18 @@ if __name__ == '__main__':
         with node('foot.' + name, ANKLE * m, 'gear.' + name):
             with placed((0, 0, 0), 0, flip):
                 foot(ANKLE)
+    for name in LEAVES:
+        for flip in ((False,) if '.n.' in name else (False, True)):
+            a, b = leaf_hinge(name)
+            m = V((-1 if flip else 1, 1, 1))
+            with node(name.replace('.l.', '.r.') if flip else name, (a + b) / 2 * m):
+                with placed((0, 0, 0), 0, flip):
+                    before = set(bm.verts)
+                    leaf(name)
+                    axis, angle = swing(name, 1)
+                    turn_ = Matrix.Rotation(math.radians(angle), 3, axis)
+                    for v in set(bm.verts) - before:
+                        v.co = a + turn_ @ (v.co - a)
     with node('strut', STRUT[0]):
         with side():
             tube([STRUT[0], STRUT[0].lerp(STRUT[1], .93)], .02, handle, 8, True)
@@ -2017,17 +2169,24 @@ def animate(o):
         (o['strut'], X, lambda t: aim(head(lift(t)) - STRUT[0]) - rest),
         (o['strut.rod'], X, lambda t: aim(head(lift(t)) - STRUT[0]) - rest + OPEN * lift(t)),
         (o['ladder'], Z, down, .5, 1.7), (o['ladder.low'], Z, -180, .9, 2.4)])
-    moves = [(o['gear.n'], X, -NOSE_UP, 0, 2), (o['foot.n'], X, NOSE_UP, 0, 2)]
+    # The leaves stand open, let the shoes by, and shut behind them.
+    moves = [(o['gear.n'], X, -NOSE_UP, 0, FOLD), (o['foot.n'], X, NOSE_UP, 0, FOLD)]
     d0 = (ANKLE - HIP).normalized()
     d1 = V((.035, -.02, -1)).normalized()
     for name, s in (('l', 1), ('r', -1)):
         a, b = V((d0.x * s, d0.y, d0.z)), V((d1.x * s, d1.y, d1.z))
         axis, angle = a.cross(b).normalized(), math.degrees(a.angle(b))
-        moves += [(o['gear.' + name], axis, angle, 0, 2), (o['foot.' + name], axis, -angle, 0, 2)]
+        moves += [(o['gear.' + name], axis, angle, 0, FOLD), (o['foot.' + name], axis, -angle, 0, FOLD)]
+    for name in LEAVES:
+        axis, angle = swing(name, 1)
+        moves.append((o[name], axis, -angle, SHUT, 2))
+        if '.l.' in name:
+            moves.append((o[name.replace('.l.', '.r.')], V((-axis.x, axis.y, axis.z)), angle, SHUT, 2))
     clip('gear', 2, moves)
 
 
-NOSE_UP = math.degrees((NOSE_ANKLE - NOSE_HIP).angle(V((0, -.03, 1))))
+NOSE_UP = math.degrees((NOSE_ANKLE - NOSE_HIP).angle(V((0, .01, 1))))
+FOLD, SHUT = 1.5, 1.35      # seconds: the legs are up, the doors begin to shut
 
 
 def deliver(objects):
@@ -2065,5 +2224,5 @@ def deliver(objects):
 
 
 if __name__ == '__main__':
-    finish_craft(KEY, 'Scout', deliver, page_uv, density, ('cockpit', 'stick', 'throttle'), aside=('ladder',), turns=('stick', 'throttle'),
+    finish_craft(KEY, 'Scout', deliver, page_uv, density, ('cockpit', 'stick', 'throttle'), aside=('ladder', 'door'), turns=('stick', 'throttle'),
                  shade=((.8, .45), (.7, .4)))
