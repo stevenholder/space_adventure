@@ -1256,7 +1256,8 @@ client to 100%.
 
 **Engine.** Godot 4.7.2 (.NET), pinned in `client/.godot-version`;
 `net8.0` game assembly over `netstandard2.1` shared ones; `gl_compatibility`
-renderer so WSLg runs it. Export is `godot --headless --export-release`,
+renderer so WSLg runs it (since #359 Forward+, with `gl_compatibility` as the
+fallback). Export is `godot --headless --export-release`,
 Linux and Windows presets from the same Linux box.
 
 ### Task list
@@ -2651,7 +2652,7 @@ borders". Decided by the owner: a trip takes 2 to 5 minutes. Defaults chosen, op
 |---|---|---|
 | D1 | the client's moving origin; no change to play (built) | |
 | D2 | the rule in both simulations with conformance cases, the bits, the server, prediction and harness (built: t25, t59) | after or with Vehicles V3 (#335): both change the ship's state |
-| D3 | key (`R` also reloads on foot: it must not do both in the seat), screen, light and sound | D1, D2 |
+| D3 | key (`R` also reloads on foot: it must not do both in the seat), screen, light and sound (built) | D1, D2 |
 
 | # | Criterion |
 |---|---|

@@ -149,8 +149,8 @@ namespace SpaceAdventure.Game
                 var cands = new List<VehicleLink.Candidate>();
                 foreach (EntityView v in _views.All)
                     if (v.Root != null && v.Id != m.Id && (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship))
-                        cands.Add(new VehicleLink.Candidate(v.Id, v.Type, v.Label, v.Owner, v.Root.GlobalPosition.DistanceTo(at)));
-                uint pick = VehicleLink.Pick(_character.Defs, _views.LabelOf(_interact._selfId), cands, MachineRules.LinkReach, out string why);
+                        cands.Add(new VehicleLink.Candidate(v.Id, v.Type, v.Label, _owned.Mine(v.Id), v.Root.GlobalPosition.DistanceTo(at)));
+                uint pick = VehicleLink.Pick(_character.Defs, cands, MachineRules.LinkReach, out string why);
                 _lastVehicleLinkWhy = pick == 0 ? why : null;
                 return pick;
             }
@@ -429,7 +429,7 @@ namespace SpaceAdventure.Game
             var view = new MachineView(root, new Character { Defs = defs }, new SkillSheet(), null, () => ++seq, b => sent.Add(System.Text.Encoding.UTF8.GetString(b)), () => 0);
             VehicleLink.Candidate[] near = null;
             string why = null;
-            view.FindLinkTarget = vehicle => vehicle ? VehicleLink.Pick(defs, "Kade", near, MachineRules.LinkReach, out why) : 0;
+            view.FindLinkTarget = vehicle => vehicle ? VehicleLink.Pick(defs, near, MachineRules.LinkReach, out why) : 0;
             view.WhyNoLinkTarget = vehicle => vehicle ? why : null;
             view.OpenOn(9, "structure.smelter");
             view.Show(false);
@@ -445,13 +445,13 @@ namespace SpaceAdventure.Game
             string Want(string side, uint target) => MachineRules.LinkBody(9, side, target);
             foreach (string side in new[] { "in", "out" })
             {
-                var r = Press(side, new VehicleLink.Candidate(31, V, "vehicle.rover", "", 2), new VehicleLink.Candidate(32, V, "vehicle.rover", "Kade", 4));
+                var r = Press(side, new VehicleLink.Candidate(31, V, "vehicle.rover", false, 2), new VehicleLink.Candidate(32, V, "vehicle.rover", true, 4));
                 Check($"link {side}: shared rover at 2 m, my hauler at 4 m -> links my hauler", r.body.EndsWith(Want(side, 32)));
-                r = Press(side, new VehicleLink.Candidate(33, V, "vehicle.rover", "Mira", 2), new VehicleLink.Candidate(34, S, "ship.v1", "Kade", 4));
+                r = Press(side, new VehicleLink.Candidate(33, V, "vehicle.rover", false, 2), new VehicleLink.Candidate(34, S, "ship.v1", true, 4));
                 Check($"link {side}: Mira's rover at 2 m, my ship at 4 m -> links my ship", r.body.EndsWith(Want(side, 34)));
-                r = Press(side, new VehicleLink.Candidate(31, V, "vehicle.rover", "", 2), new VehicleLink.Candidate(33, V, "vehicle.rover", "Mira", 3));
+                r = Press(side, new VehicleLink.Candidate(31, V, "vehicle.rover", false, 2), new VehicleLink.Candidate(33, V, "vehicle.rover", false, 3));
                 Check($"link {side}: only shared / foreign vehicles -> nothing sent, says why ('{r.status}')", r.body == "" && r.status.Contains("shared or someone else's"));
-                r = Press(side, new VehicleLink.Candidate(32, V, "vehicle.rover", "Kade", 6.5f));
+                r = Press(side, new VehicleLink.Candidate(32, V, "vehicle.rover", true, 6.5f));
                 Check($"link {side}: my hauler at 6.5 m (reach 6) -> nothing sent, says park it nearer ('{r.status}')", r.body == "" && r.status.Contains("park it within 6 m"));
             }
             root.Free();

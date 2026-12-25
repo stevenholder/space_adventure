@@ -231,9 +231,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         public static readonly ShaderMaterial FpMaterial = new ShaderMaterial
         {
-            Shader = new Shader
-            {
-                Code = @"shader_type spatial;
+            Shader = Look.Shader(@"shader_type spatial;
 render_mode specular_disabled;
 void vertex() {
     POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -243,8 +241,7 @@ void fragment() {
     ALBEDO = COLOR.rgb;
     ROUGHNESS = 1.0;
     METALLIC = 0.0;
-}",
-            },
+}"),
         };
 
         /// <summary>
@@ -252,9 +249,7 @@ void fragment() {
         /// texture), normal map, roughness and metallic copied off the
         /// imported material.
         /// </summary>
-        private static readonly Shader FpPbrShader = new Shader
-        {
-            Code = @"shader_type spatial;
+        private static readonly Shader FpPbrShader = new Shader { Code = @"shader_type spatial;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float roughness = 0.6;
 uniform float metallic = 0.0;
@@ -271,8 +266,7 @@ void fragment() {
     NORMAL_MAP_DEPTH = normal_scale;
     ROUGHNESS = roughness;
     METALLIC = metallic;
-}",
-        };
+}" };
 
         private static readonly Dictionary<Material, Material> FpCopies = new Dictionary<Material, Material>();
 
@@ -394,12 +388,13 @@ void fragment() {
 }";
 
         /// <summary>Variant index: bit 0 pbr, bit 1 cull disabled, bit 2 the cap light.</summary>
-        private static Shader NearCutShader(int v) => new Shader
+        private static Shader NearCutShader(int v)
         {
-            Code = "shader_type spatial;\nrender_mode " + ((v & 2) == 0 ? "cull_back" : "cull_disabled") +
+            string code = "shader_type spatial;\nrender_mode " + ((v & 2) == 0 ? "cull_back" : "cull_disabled") +
                    ((v & 1) == 0 ? ", specular_disabled" : "") + ";\n" + NearCutCode +
-                   ((v & 4) != 0 ? CapLightCode : "") + ((v & 1) != 0 ? PbrFragment : VcFragment),
-        };
+                   ((v & 4) != 0 ? CapLightCode : "") + ((v & 1) != 0 ? PbrFragment : VcFragment);
+            return (v & 1) != 0 ? new Shader { Code = code } : Look.Shader(code);   // textures need no Look
+        }
 
         private static readonly Shader[] NearCutShaders =
         {
@@ -419,7 +414,7 @@ void fragment() {
         });
 
         private static readonly Dictionary<(Material, bool), Material> NearCopies = new Dictionary<(Material, bool), Material>();
-        private static readonly Material NoSource = new StandardMaterial3D { VertexColorUseAsAlbedo = true };
+        private static readonly Material NoSource = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true };
 
         /// <summary>
         /// The near-cut twin of `source`, cached per (source, cap): the

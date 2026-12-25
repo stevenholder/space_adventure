@@ -72,28 +72,84 @@ internal static partial class Program
         Check("vehicles: the ship's hull is three spheres of 1.4 m and a box round its middle", ship.Spheres.Length == 3
             && ship.Spheres[0].R == 1.40 && ship.Spheres[0].Off.Equals(new Vec3(0, 1.30, 2.40))
             && ship.Collider(new Vec3(0, 150, 0), Quat.Identity, out var box) && box.Half.Equals(new Vec3(1.40, 1.30, 3.60)) && box.Center.Y == 151.30);
-        const string me = "Kade";
+        const bool me = true, no = false;
         const float reach = 6f;
-        VehicleLink.Candidate C(uint id, ushort t, string owner, float m) => new VehicleLink.Candidate(id, t, t == EntityType.Ship ? "ship.v1" : "vehicle.rover", owner, m);
+        VehicleLink.Candidate C(uint id, ushort t, bool mine, float m) => new VehicleLink.Candidate(id, t, t == EntityType.Ship ? "ship.v1" : "vehicle.rover", mine, m);
         string why;
-        uint got = VehicleLink.Pick(d, me, new[] { C(1, EntityType.Vehicle, "", 2), C(2, EntityType.Vehicle, me, 4) }, reach, out why);
+        uint got = VehicleLink.Pick(d, new[] { C(1, EntityType.Vehicle, no, 2), C(2, EntityType.Vehicle, me, 4) }, reach, out why);
         Check("link: a shared rover at 2 m and my hauler at 4 m -> my hauler", got == 2 && why == "", $"{got} '{why}'");
-        got = VehicleLink.Pick(d, me, new[] { C(1, EntityType.Vehicle, "Mira", 2), C(2, EntityType.Ship, me, 4) }, reach, out why);
+        got = VehicleLink.Pick(d, new[] { C(1, EntityType.Vehicle, no, 2), C(2, EntityType.Ship, me, 4) }, reach, out why);
         Check("link: someone else's rover at 2 m and my ship at 4 m -> my ship", got == 2 && why == "", $"{got} '{why}'");
-        got = VehicleLink.Pick(d, me, new[] { C(1, EntityType.Vehicle, "", 2), C(3, EntityType.Vehicle, "Mira", 3) }, reach, out why);
+        got = VehicleLink.Pick(d, new[] { C(1, EntityType.Vehicle, no, 2), C(3, EntityType.Vehicle, no, 3) }, reach, out why);
         Check("link: only shared / foreign vehicles near -> none, and says why", got == 0 && why.Contains("shared or someone else's"), $"{got} '{why}'");
-        got = VehicleLink.Pick(d, me, new[] { C(1, EntityType.Vehicle, "", 2), C(2, EntityType.Vehicle, me, 6.5f) }, reach, out why);
+        got = VehicleLink.Pick(d, new[] { C(1, EntityType.Vehicle, no, 2), C(2, EntityType.Vehicle, me, 6.5f) }, reach, out why);
         Check("link: my vehicle beyond reach (6.5 m) -> none, says how far", got == 0 && why.Contains("6.5 m away") && why.Contains("within 6 m"), $"{got} '{why}'");
-        got = VehicleLink.Pick(d, me, new[] { C(2, EntityType.Vehicle, me, 6f) }, reach, out why);
+        got = VehicleLink.Pick(d, new[] { C(2, EntityType.Vehicle, me, 6f) }, reach, out why);
         Check("link: my vehicle at exactly 6 m is in reach (server: > reach is out_of_range)", got == 2, $"{got} '{why}'");
-        got = VehicleLink.Pick(d, me, new[] { C(2, EntityType.Vehicle, me, 5), C(4, EntityType.Ship, me, 3) }, reach, out why);
+        got = VehicleLink.Pick(d, new[] { C(2, EntityType.Vehicle, me, 5), C(4, EntityType.Ship, me, 3) }, reach, out why);
         Check("link: two of mine in reach -> the nearer", got == 4, $"{got}");
-        got = VehicleLink.Pick(d, "", new[] { C(1, EntityType.Vehicle, "", 2) }, reach, out why);
-        Check("link: no name of mine yet never matches the public rover's empty owner", got == 0, $"{got}");
-        got = VehicleLink.Pick(d, me, new[] { C(5, EntityType.Structure, me, 1), C(6, EntityType.Player, me, 1) }, reach, out why);
+        got = VehicleLink.Pick(d, new[] { C(5, EntityType.Structure, me, 1), C(6, EntityType.Player, me, 1) }, reach, out why);
         Check("link: chests and players are not vehicles", got == 0 && why == "no vehicle of yours within 6 m", $"{got} '{why}'");
         var noCargo = new Defs { Vehicles = new List<VehicleDef> { new VehicleDef { Id = "vehicle.rover" } } };
-        got = VehicleLink.Pick(noCargo, me, new[] { C(2, EntityType.Vehicle, me, 3) }, reach, out why);
+        got = VehicleLink.Pick(noCargo, new[] { C(2, EntityType.Vehicle, me, 3) }, reach, out why);
         Check("link: my vehicle without a cargo hold -> none (server: wrong_station)", got == 0 && why.Contains("no cargo hold"), $"{got} '{why}'");
+    }
+
+    // #336: whose a vehicle is, what its prompt says and which seat a press asks
+    // for (docs/VEHICLES.md "Who may do what"); our own list and its events.
+    private static void VehicleRuleChecks()
+    {
+        var ship = new VehicleDef { Id = "ship.v1", Name = "Scout Ship", Moves = "air", Cargo = 1500, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
+        var rover = new VehicleDef { Id = "vehicle.rover", Name = "Rover", Moves = "ground", Cargo = 400, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
+        VehicleSight At(VehicleDef d, Whose w, bool safe, params (int seat, string who)[] seated) => new VehicleSight
+            { Def = d, Whose = w, Owner = w == Whose.Mine ? "Nova" : w is Whose.Party or Whose.Theirs ? "Ada" : "", Safe = safe, Seated = System.Linq.Enumerable.ToDictionary(seated, p => p.seat, p => p.who) };
+        void Says(string what, VehicleSight s, ushort seat, string line)
+        {
+            string got = VehicleRules.Prompt("F", s);
+            Check("vehicle prompt: " + what, got == line && s.Enter == seat, $"seat {s.Enter} '{got}'");
+        }
+        Says("ours", At(ship, Whose.Mine, true), 1, "F  ·  fly  ·  hold for your cargo hold");
+        Says("a party member's", At(rover, Whose.Party, true), 1, "F  ·  drive (Ada's, your party)  ·  hold for its cargo hold");
+        Says("somebody's in a safe zone: a seat, no hold", At(ship, Whose.Theirs, true), 2, "F  ·  ride along (Ada's)");
+        Says("somebody's outside of one: stealing, and it says so", At(ship, Whose.Theirs, false), 1, "F  ·  STEAL (Ada's)  ·  hold for its cargo hold");
+        Says("the owner at the controls: only a seat", At(ship, Whose.Theirs, false, (1, "Ada")), 2, "F  ·  ride along (Ada's)  ·  hold for its cargo hold");
+        Says("somebody else at the controls", At(ship, Whose.Theirs, true, (1, "Bo"), (2, "Cy")), 3, "F  ·  ride along with Bo (Ada's)");
+        Says("full", At(rover, Whose.Theirs, true, (1, "Ada"), (2, "Cy")), 0, "no free seat (Ada's)");
+        Says("ours and full: still the hold", At(rover, Whose.Mine, true, (1, "Bo"), (2, "Cy")), 0, "no free seat  ·  hold F for your cargo hold");
+        Says("nobody's", At(ship, Whose.Nobody, true), 1, "F  ·  take it, it has no owner  ·  hold for its cargo hold");
+        Says("the world rover", At(rover, Whose.Shared, true), 1, "F  ·  drive  ·  hold for the SHARED hold (anyone can take from it)");
+        Says("the station's loaner", At(ship, Whose.Loaner, true), 1, "F  ·  fly the loaner  ·  no cargo hold");
+
+        void Sits(string what, VehicleSight s, ushort seat, bool rest, ushort to, string line)
+        {
+            string got = VehicleRules.Inside("F", s, seat, rest);
+            Check("vehicle seat: " + what, got == line && s.Change(seat, rest) == to, $"to {s.Change(seat, rest)} '{got}'");
+        }
+        Sits("a passenger of a friend takes the free controls", At(ship, Whose.Party, true, (2, "Nova")), 2, true, 1, "F  ·  exit ship  ·  hold to take the controls");
+        Sits("a stranger's at rest in a safe zone: only another seat", At(ship, Whose.Theirs, true, (2, "Nova")), 2, true, 3, "F  ·  exit ship  ·  hold to change seat");
+        Sits("the same with nobody steering, on the move: the controls", At(ship, Whose.Theirs, true, (2, "Nova")), 2, false, 1, "F  ·  exit ship  ·  hold to take the controls");
+        Sits("a stranger's outside of a safe zone: stealing", At(rover, Whose.Theirs, false, (2, "Nova")), 2, true, 1, "F  ·  exit rover  ·  hold to STEAL it (Ada's)");
+        Sits("the driver goes to the back", At(rover, Whose.Mine, true, (1, "Nova")), 1, true, 2, "F  ·  exit rover  ·  hold to leave the controls");
+        Sits("a full rover: out only", At(rover, Whose.Mine, true, (1, "Nova"), (2, "Bo")), 1, true, 0, "F  ·  exit rover");
+        Sits("the last seat goes round to the first free one", At(ship, Whose.Mine, true, (1, "Bo"), (3, "Nova")), 3, true, 2, "F  ·  exit ship  ·  hold to change seat");
+
+        Check("vehicle: ours by the list, whatever the name says", VehicleRules.WhoseIs(false, "Nova", "", _ => false) == Whose.Theirs
+            && VehicleRules.WhoseIs(true, "Old name", "", _ => false) == Whose.Mine && VehicleRules.WhoseIs(false, "Ada", "", n => n == "Ada") == Whose.Party
+            && VehicleRules.WhoseIs(false, "", "", null) == Whose.Nobody && VehicleRules.WhoseIs(false, "", "shared", null) == Whose.Shared
+            && VehicleRules.WhoseIs(false, "", "loaner", null) == Whose.Loaner);
+
+        var own = new OwnVehicles();
+        var first = own.Told("[{\"id\":\"a\",\"def\":\"ship.v1\",\"entity\":7,\"place\":\"haven\",\"state\":\"world\",\"pos\":[1,2,3]},{\"id\":\"b\",\"def\":\"vehicle.rover\",\"place\":\"haven\",\"state\":\"towed\"}]", "haven");
+        Check("own vehicles: the first list names nothing new, and marks by entity", first.Count == 0 && own.Mine(7) && !own.Mine(0) && !own.Mine(8) && own.All.Count == 2 && own.Of(7).Stands && !own.All[1].Stands);
+        own.Arrive(new Dictionary<uint, uint> { [7] = 40 }, "space");
+        Check("own vehicles: a crossing gives it the entity it has there", own.Of(40)?.Id == "a" && own.Of(40).Place == "space" && !own.Mine(7));
+        var fresh = own.Told("[{\"id\":\"a\",\"def\":\"ship.v1\",\"entity\":40,\"place\":\"space\",\"state\":\"world\",\"pos\":[1,2,3]},{\"id\":\"c\",\"def\":\"ship.v1\",\"entity\":41,\"place\":\"space\",\"state\":\"world\",\"pos\":[1,2,3]}]", "space");
+        Check("own vehicles: the next list tells what is new, and keeps what is elsewhere", fresh.Count == 1 && fresh[0].Id == "c" && own.All.Count == 3);
+        string Where(string id) => VehicleRules.Where(System.Linq.Enumerable.First(own.All, v => v.Id == id), "space", 84, m => $"{m:0} m", p => p == "haven" ? "Haven" : p);
+        Check("own vehicles: where they are, in words", Where("a") == "84 m" && Where("b").StartsWith("towed"), $"{Where("a")} / {Where("b")}");
+        var taken = own.Taken("{\"id\":\"a\",\"def\":\"ship.v1\",\"by\":\"Bo\"}");
+        Check("own vehicles: a taken one is ours no more", taken.By == "Bo" && !own.Mine(40) && own.All.Count == 2);
+        own.Told("[]", "space");
+        Check("own vehicles: an empty list empties this place only", own.All.Count == 1 && own.All[0].Id == "b" && own.Told("nonsense", "space").Count == 0 && own.Taken("nonsense") == null);
     }
 }

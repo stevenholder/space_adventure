@@ -53,7 +53,7 @@ public partial class Station
 
     private void FinishLounge()
     {
-        var shader = new Shader { Code = FinishCode };
+        var shader = Look.Shader(FinishCode);
         var tile = SurfaceMap();
         var finishes = new Dictionary<(string, bool), ShaderMaterial>();
         foreach (var (part, root) in modules)
@@ -68,7 +68,7 @@ public partial class Station
             {
                 finish = new ShaderMaterial { Shader = shader };
                 finish.SetShaderParameter("swatch", tile);
-                finish.SetShaderParameter("paint", original.AlbedoColor);
+                finish.SetShaderParameter("paint", Look.Value(original.AlbedoColor));
                 finish.SetShaderParameter("metal", original.Metallic);
                 finish.SetShaderParameter("rough", original.Roughness);
                 finish.SetShaderParameter("deck", deck);

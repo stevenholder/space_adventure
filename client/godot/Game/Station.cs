@@ -41,7 +41,7 @@ public partial class Station : Node3D
         foreach (var parts in new[] { panels, lamps })
         {
             var material = new StandardMaterial3D {
-                VertexColorUseAsAlbedo = true, Roughness = .72f,
+                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .72f,
                 ShadingMode = parts == lamps ? BaseMaterial3D.ShadingModeEnum.Unshaded :
                     BaseMaterial3D.ShadingModeEnum.PerPixel };
             // BoxMesh uses outward cross products. Godot renders clockwise triangles.

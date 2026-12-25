@@ -900,7 +900,7 @@ namespace SpaceAdventure.Game
 
             _material = new StandardMaterial3D
             {
-                VertexColorUseAsAlbedo = true,
+                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
                 Roughness = 1f,
                 Metallic = 0f,
                 SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
@@ -922,6 +922,7 @@ namespace SpaceAdventure.Game
             // The sun. Direction is what the Unity build had (Euler 35, −140
             // there), carried into the Sim frame as a vector.
             _sun = new DirectionalLight3D { Name = "Sun", LightEnergy = 1.0f, ShadowEnabled = true };
+            Look.Sun(_sun);
             _sun.LightCullMask &= ~VmLayer; // the rig has its own light
             AddChild(_sun);
             _sun.LookAtFromPosition(Vector3.Zero, new Vector3(-0.527f, -0.574f, 0.627f), Vector3.Up);
@@ -930,7 +931,7 @@ namespace SpaceAdventure.Game
             // mask). Ambient is low now that the sky is space, so a weapon
             // lit by the sun alone is a black cutout whenever you face away
             // from it. An omni, not a directional: a second DirectionalLight3D
-            // never lit anything under gl_compatibility.
+            // never lit anything under gl_compatibility, still the fallback.
             _rigLight = new OmniLight3D { Name = "RigLight", LightEnergy = 2.5f, OmniRange = 3f, LightCullMask = VmLayer, ShadowEnabled = false };
             AddChild(_rigLight);
 
@@ -968,6 +969,7 @@ namespace SpaceAdventure.Game
             _hud = new Hud();
             _character = new Character();
             _interact = new Interaction(_views, _character);
+            VehiclesReady(); // Boot.Vehicles.cs
 
             _ui = new UiRoot(this);
             _hudView = new HudView(_ui.Root);
@@ -1187,7 +1189,8 @@ namespace SpaceAdventure.Game
                 _character.WieldMelee = !_character.WieldMelee;
                 _net.Send(Character.WieldCmd(NextCmdSeq(), _character.WieldMelee));
             }
-            if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
+            if (Piloting) { if (_input.Pressed(Binds.Of("reload"))) CruiseKey(_input.Held(Binds.Of("back")) ? -1 : 0); } // Cruise.cs: the pilot's R is the cruise drive's
+            else if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
             {
                 _net.Send(Character.ReloadCmd(NextCmdSeq()));
                 // Cosmetic and local, like the muzzle flash: the arms time
@@ -1281,10 +1284,11 @@ namespace SpaceAdventure.Game
             else if (_deliverView.Open && _deliverView.Site != 0 && OutOfCounterRange(_deliverView.Site)) _deliverView.Show(false);
             else if (Clock.Now > _noticeUntil) _interact.Notice = "";
             // After the clear above, or the hint is wiped the frame it is set.
-            if (_seat != 0 && Clock.Now > _noticeUntil) _interact.Notice = SeatKind == EntityType.Ship ? "F  ·  exit ship" : "F  ·  exit rover";
+            if (_seat != 0 && Clock.Now > _noticeUntil) _interact.Notice = SeatHint();
             if (_locker?.Chest != null && !_chestView.Open || _locker?.Sell != null && !_interact.ShopOpen) CloseLocker();
             if (li.InteractPressed && _locker == null && !_map.Open && !(_bagsView.Open || _sheetView.Open)) OnInteract();
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
+            SeatPressFrame(li.InteractHeld || _rigHoldF);
 
             Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
             Phase33Frame(); // the machine panel's poll, bar and walk-away close
@@ -1384,8 +1388,7 @@ namespace SpaceAdventure.Game
         {
             if (_seat != 0)
             {
-                // Always available, at any speed (GDD; C32).
-                _net.Send(Encode.Disembark());
+                PressInSeat();
                 return;
             }
             if (Phase31Swallows()) return; // downed, or F on a downed body (Phase31Frame holds it)
@@ -1542,11 +1545,13 @@ namespace SpaceAdventure.Game
                     YawRate = yaw,
                     PitchRate = pitch,
                     Boost = (li.ActionMask & Net.Action.Sprint) != 0,
+                    Cruise = _cruiseOn,
                 };
                 RigPilot(ref finp); // Travel.cs
                 _ship.Colliders = WithMovingBodies(_seatVehicle);
                 _ship.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _ship.Apply(_seq, finp);
+                CruiseStepped(finp.Thrust);
                 _net.Send(Encode.Input(
                     (float)finp.Thrust, (float)finp.Roll,
                     (float)finp.YawRate, (float)finp.PitchRate, 0,
@@ -1799,6 +1804,7 @@ namespace SpaceAdventure.Game
                             // (players first), so _seat is already current.
                             var pos = new Vec3(row.PosX, row.PosY, row.PosZ);
                             var vel = new Vec3(row.VelX, row.VelY, row.VelZ);
+                            _seatAtRest = row.Grounded && vel.Length < 0.5;
                             var q = new Quat(row.QuatX, row.QuatY, row.QuatZ, row.QuatW);
                             if (SeatKind == EntityType.Ship)
                                 _ship.Reconcile(pos, vel, q, row.Grounded, row.Space, snap.AckSeq, row.Cruising, row.Charging);
@@ -1958,6 +1964,12 @@ namespace SpaceAdventure.Game
                             }
                             break;
                         }
+                        case EventId.Vehicles:
+                            OnVehicles(WireReader.Utf8.GetString(ev.Data));
+                            break;
+                        case EventId.VehicleTaken:
+                            OnVehicleTaken(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.Equipped:
                         {
                             Phase32Equipped(ev.EntityId, WireReader.Utf8.GetString(ev.Data)); // Phase 32: the fitted tail, before the view re-holds
@@ -1977,7 +1989,7 @@ namespace SpaceAdventure.Game
                 {
                     SeatResult sr = Decode.SeatResult(frame.Reader);
                     int crew = VehicleOf(sr.EntityId)?.Seats.Count ?? 0;
-                    if (sr.Result == SeatResult.Occupied && sr.Seat < crew)
+                    if (sr.Result == SeatResult.Occupied && sr.Seat < crew && _seat == 0)
                     {
                         // That seat is taken — walk down the bench.
                         _net.Send(Encode.Board(sr.EntityId, (ushort)(sr.Seat + 1)));
@@ -1988,7 +2000,7 @@ namespace SpaceAdventure.Game
                         {
                             SeatResult.Occupied => "seat taken",
                             SeatResult.OutOfRange => "too far away",
-                            SeatResult.Locked => "locked",
+                            SeatResult.Locked => VehicleRules.NotYours,
                             _ => "can't do that",
                         };
                         _noticeUntil = Clock.Now + 2;
@@ -2218,7 +2230,7 @@ namespace SpaceAdventure.Game
             var markers = new List<(string, double)>();
             foreach (var v in _views.All)
             {
-                if (v.Root == null || !v.Root.Visible || (_seat != 0 && v.Id == _seatVehicle)) continue;
+                if (v.Root == null || !v.Root.Visible || (_seat != 0 && v.Id == _seatVehicle) || _owned.Mine(v.Id)) continue;
                 string name = v.Type switch
                 {
                     EntityType.Npc when v.Label == "npc.mira" => "SHOP",
@@ -2234,6 +2246,9 @@ namespace SpaceAdventure.Game
                 if (name == "YOUR BAG") name = BagMarker(Frame.ToGodot(me.Pos), Frame.Site(v.Root)); // live distance back to it
                 markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.Where(v.Root.GlobalPosition))));
             }
+
+            foreach (var (name, at) in OwnMarkers(Frame.ToGodot(me.Pos)))
+                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(at))));
 
             // POI markers, gated by mast visibility (C68): a site joins the
             // compass when its mast tip would clear the horizon —
@@ -2288,6 +2303,8 @@ namespace SpaceAdventure.Game
             _hudView.SetGoal(HavenHint());
             if (ServerNoticeUp)
                 _hudView.SetBanner(_serverNotice, true);
+            else if (TakenBanner() is { } taken)
+                _hudView.SetBanner(taken, true);
             else if (_missionLog.PriorityMission != null && now < _missionLog.PriorityUntil)
                 _hudView.SetBanner($"PRIORITY: warlord sighted at {_missionLog.PriorityPoi?.ToUpperInvariant()} — open the journal (J)", true);
             else if ((payout = _missionLog.PayoutBanner((float)now)) != null)
@@ -2306,6 +2323,7 @@ namespace SpaceAdventure.Game
 
             UpdateFlightReadout();
             SkyFrame(); // Travel.cs
+            CruiseFrame((float)Clock.Dt); // Cruise.cs
 
             // Party frames, left edge: name + live health per member.
             _framesScratch.Clear();
@@ -2340,7 +2358,10 @@ namespace SpaceAdventure.Game
             _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services, _interact.Target);
 
             if (_map.Open && _character.Defs?.Planet?.Id == "haven")
+            {
                 _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius, _character.Defs.Places);
+                _map.Garage(OwnRows(myPos));
+            }
             _map.Draw(_terrain, myPos, Frame.ToGodot(me.Facing), MapMarkers());
         }
 
@@ -2425,6 +2446,7 @@ namespace SpaceAdventure.Game
             }
             if (SeatKind != EntityType.Ship) { _hudView.SetFlight(null); return; }
             bool pilot = Piloting;
+            _views.TryGet(_seatVehicle, out EntityView vv0);
             Vec3 p;
             Vec3 v;
             bool space;
@@ -2441,6 +2463,7 @@ namespace SpaceAdventure.Game
             }
             else { _hudView.SetFlight(null); return; }
 
+            if (space && (pilot ? _ship.State.Cruising : vv0?.Cruising == true)) { _hudView.SetFlight(null); return; } // CruiseView says it larger
             TerrainField ground = _terrain.At(p);
             double alt = p.Length - ground.SampleRadius(p.Normalized());
             string air = ground.Deck != null ? "DECK " : space ? "SPACE" : "ATMO ";
@@ -2502,6 +2525,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private IEnumerable<MapMarker> MapMarkers()
         {
+            foreach (MapMarker m in OwnMapMarkers()) yield return m;
             if (_character.Defs?.Planet?.Id == "haven")
             {
                 foreach (var m in _views.Markers())
@@ -2765,18 +2789,16 @@ namespace SpaceAdventure.Game
                 bool vehicle = hv.Type == EntityType.Vehicle || hv.Type == EntityType.Ship;
                 if (vehicle && held && Clock.Now - _holdStart >= StructureRules.HoldSeconds)
                 {
-                    // Phase 30: hold F on a vehicle opens its cargo hold (the
-                    // chest panel; the server says not_yours for anyone else's).
+                    // Phase 30: hold F on a vehicle opens its cargo hold (the chest panel).
                     _holdTarget = 0;
-                    _chestView.OpenOn(hv.Id, CargoOf(hv));
-                    _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
+                    OpenHold(hv);
                 }
                 else if (vehicle && !held)
                 {
-                    // A tap: ask for the control seat; on "occupied" the
+                    // A tap: the seat the prompt spoke of; on "occupied" the
                     // seat_result handler walks down the passenger seats.
                     _holdTarget = 0;
-                    _net.Send(Encode.Board(hv.Id, 1));
+                    EnterVehicle(hv);
                 }
                 else if (vehicle) { }
                 else if (held && Clock.Now - _holdStart >= StructureRules.HoldSeconds)
@@ -2968,7 +2990,7 @@ namespace SpaceAdventure.Game
             }
             if (!r.Ok)
             {
-                string why = Reason(r.Body);
+                string why = ReasonCode(r.Body) == "too_many" ? "you own five vehicles already, that is the most" : Reason(r.Body);
                 _benchView.Status = why;
                 _interact.Notice = why;
                 _noticeUntil = Clock.Now + 2;
@@ -3044,7 +3066,8 @@ namespace SpaceAdventure.Game
             if (e.Reason == "done")
             {
                 _craftDone++;
-                _interact.Notice = e.Qty > 0 ? $"+{e.Qty} {_character.Defs.ItemName(e.Item)}" : "nothing came out";
+                _interact.Notice = _character.Defs.Vehicle(e.Item) is { } made ? $"{made.Name} built, and marked on your compass"
+                    : e.Qty > 0 ? $"+{e.Qty} {_character.Defs.ItemName(e.Item)}" : "nothing came out";
                 if (_craftRecipe != "" && _craftDone < _craftQty) StartCraftUnit();
                 else EndCraft();
                 _benchView.Status = _craftRecipe == "" ? "crafted" : _benchView.Status;
@@ -3237,6 +3260,8 @@ namespace SpaceAdventure.Game
             _ship.Reset();
             _timeline.Clear();
             _seat = 0;
+            _takenLines.Clear();
+            _takenSince = -1;
             _seatVehicle = 0;
             _net = new NetClient();
         }
@@ -3774,6 +3799,11 @@ namespace SpaceAdventure.Game
                     ReloadPath.For(pistol, Vector3.Zero, fore, Vector3.Back, null).EndsOnFore(fore.Origin));
             }
             Check("near cut: all eight variants compile with NearCut/NearCutBand", ViewModel.NearCutShadersParse());
+            string linear = Look.Linear("uniform sampler2D t : source_color, repeat_enable; uniform vec4 p : source_color; void fragment() { if (true) { ALBEDO = p.rgb; } } void light() { }");
+            Check("look: a shader's colour hints go, and ALBEDO is converted once, last in fragment()",
+                !linear.Contains("source_color") && linear.Contains("t : repeat_enable;")
+                && linear.IndexOf("ALBEDO=mix(") > linear.IndexOf("p.rgb; }") && linear.IndexOf("ALBEDO=mix(") < linear.IndexOf("void light")
+                && linear.Split("ALBEDO=mix(").Length == 2 && !linear.Contains("EMISSION"));
             var wall = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = new Vec3(0, 151, -0.8), Half = new Vec3(1, 1, 0.1), Rot = new Quat(0, 0, 0, 1) } };
             var ball = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Sphere, Center = new Vec3(2, 151, -0.8), Half = new Vec3(0.5, 0, 0), Rot = new Quat(0, 0, 0, 1) } };
             var eyeAt = new Vector3(0, 151, 0);

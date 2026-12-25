@@ -1201,7 +1201,7 @@ The transition changes NO state but the flag: position, velocity, attitude
 and ω all carry through untouched, which is C35's "no discontinuity" by
 construction rather than by tuning.
 
-### Cruise drive (#342; the rule is built, the key, screen, light and sound are not)
+### Cruise drive (#342)
 
 For the long way between worlds. The trip shall take 2 to 5 minutes (owner,
 2026-12-24); everything else here is **defaults chosen, open to review**.
@@ -1280,13 +1280,21 @@ damage a ship yet; when something can, a hit shall set the charge back to 0, so
 that a fight is not left by pressing a key. Pulling a cruising ship out on
 purpose is not part of this.
 
+**The key** is the one that reloads on foot (`R` unless rebound); in the pilot's
+seat of a ship it does only this. It goes off by itself when the ship drops out.
+
 **On the screen.** While charging: a ring that fills, and a rising sound.
 Cruising: the speed, the name of the marked world, its distance and the time
-left (the rule above run forward), and streaks of light past the canopy. When it
-cannot start it says why: `Too close to Haven`, `Fly out to open space first`.
+left (the rule above run forward, shown while the nose is within 6° of it), and
+streaks of light past the canopy. When it cannot start, or stops by itself, it says
+why: `Too close to Haven` (any world, the sun, the station), `Fly out to open space
+first`, `Nothing lies out there: turn around` past the edge, `Not in reverse`,
+and on a world that is alone `There is nowhere to cruise to here`. In open space a line
+says that the drive is ready, and its key.
 The world marked on the system map gets a mark on the screen that also shows
 which way to turn when it is out of view; at 250 km a planet is less than a
-degree wide. Others see a charging ship glow and hear it when near.
+degree wide. Passengers see and hear the same, without the key. Others see a charging
+ship's engines glow, and hear it charge within 160 m and leap within 320 m.
 
 ### Landing
 
@@ -1344,6 +1352,16 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   places) it stands on the nearest clear ground around its end: walkable, 8 m from
   any vehicle, player or building and 4 m from anything solid. Two are never put
   into one another.
+- **What the player sees** (*defaults, open to review*). The prompt at a vehicle
+  says what a press does: "drive" or "fly" your own, a friend's or a public one,
+  "ride along" where the controls are taken or not yours to have, "STEAL", in red,
+  where taking them makes somebody's vehicle yours, "take it" for one without an
+  owner. Holding the key opens the hold where it may be opened. In a seat a tap
+  gets out; holding changes to the controls if they are free and may be had, else
+  to the next free seat. Your vehicles are on the compass, the nearest of each kind,
+  with the distance, seen or not. The map shows all of them, and lists where the
+  others are: towed, left in open space, or at another place. When one is taken,
+  a line under the compass says which and by whom, at once or at the next sign-in.
 - It coasts with nobody at the controls (zero-input step) and is never destroyed.
 
 A guest without a token has nothing saved, and so their vehicles last as long as
@@ -4189,6 +4207,8 @@ to pick it up.
   (the spawn pad, the relay) are a disc of `safe_radius` 40 m arc around the
   zone's origin; everywhere else on the planet — the camp, the outpost, the
   range, the wilderness — is contested.
+- **Open space is contested**, whatever planet lies below; a station's deck is
+  safe. Zones are the ground's and do not reach up into it.
 - **The border rule**: a player's shot, swing or thrown charge hurts another
   player only when BOTH stand in contested space when it lands. Shooting out
   of, or into, a safe zone does nothing.

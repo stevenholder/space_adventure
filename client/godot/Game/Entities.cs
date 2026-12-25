@@ -31,8 +31,11 @@ namespace SpaceAdventure.Game
         public string Label;
         /// <summary>Phase 23: a structure's item id (Label is then its owner's name); "" otherwise.</summary>
         public string Def = "";
-        /// <summary>Loop polish 2: an owned rover's or ship's owner name (spawn `def\0name`); "" = public.</summary>
+        /// <summary>Loop polish 2: an owned rover's or ship's owner name (spawn `def\0name`); "" = nobody's.</summary>
         public string Owner = "";
+        /// <summary>A public one's kind, `shared` or `loaner` (spawn `def\0\0kind`); "" = not public.</summary>
+        public string PublicKind = "";
+        public bool IsVehicle => Type is EntityType.Vehicle or EntityType.Ship;
         public Node3D Root;
         internal BasicBench Bench;
         public ushort Health;
@@ -180,9 +183,21 @@ namespace SpaceAdventure.Game
         {
             foreach (EntityView v in _views.Values)
             {
-                if (v.Root == null || !v.Root.Visible || v.IsSelf) continue;
+                if (v.Root == null || !v.Root.Visible || v.IsSelf || Mine?.Invoke(v.Id) == true) continue;
                 yield return new MapMarker(Frame.Site(v.Root), v.Type, MapLabel(v), MapIcon(v), v.Depleted || v.Dead);
             }
+        }
+
+        /// <summary>Our own vehicles: Boot marks those, seen or not.</summary>
+        public Func<uint, bool> Mine;
+
+        /// <summary>Who sits in a vehicle, name by seat.</summary>
+        public Dictionary<int, string> SeatedIn(uint vehicle)
+        {
+            var seated = new Dictionary<int, string>();
+            foreach (EntityView v in _views.Values)
+                if (v.ParentId == vehicle && v.Seat != 0) seated[v.Seat] = v.Label;
+            return seated;
         }
 
         /// <summary>The glyph a thing gets on the map (Map.cs draws these).</summary>
@@ -317,12 +332,32 @@ namespace SpaceAdventure.Game
             }
             else if (spawn.EntityType == EntityType.Vehicle || spawn.EntityType == EntityType.Ship)
             {
-                var (def, owner) = SplitStructureData(data); // loop polish 2: `vehicle.rover\0Kade`, the public one bare
+                var (def, owner) = SplitStructureData(data); // `vehicle.rover\0Kade`, nobody's bare, a public one `def\0\0kind`
                 _pendingLabels[spawn.EntityId] = def;
                 _pendingOwners[spawn.EntityId] = owner;
+                // It only changed hands: it stays as it is drawn, with whoever sits in it.
+                if (_leaving.Remove(spawn.EntityId) && _views.TryGetValue(spawn.EntityId, out var v))
+                {
+                    if (v.Label == def && v.Type == spawn.EntityType) NameOwner(v, owner);
+                    else Forget(spawn.EntityId, viewOnly: true);
+                }
             }
             else _pendingLabels[spawn.EntityId] = data;
         }
+
+        private static void NameOwner(EntityView v, string owner)
+        {
+            var (name, kind) = SplitStructureData(owner);
+            v.Owner = name;
+            v.PublicKind = kind;
+        }
+
+        /// <summary>
+        /// Vehicles that were despawned since the last frame. A new owner is
+        /// told as `despawn` and `spawn` of the same id, one after the other,
+        /// and a hull must not blink out round its crew for that.
+        /// </summary>
+        private readonly HashSet<uint> _leaving = new HashSet<uint>();
 
         /// <summary>Vehicles' owner names, for the view that follows the spawn.</summary>
         private readonly Dictionary<uint, string> _pendingOwners = new Dictionary<uint, string>();
@@ -357,7 +392,8 @@ namespace SpaceAdventure.Game
         public void Arrive(IReadOnlyDictionary<uint, uint> ids)
         {
             foreach (uint id in new HashSet<uint>(_pendingTypes.Keys.Concat(_views.Keys)))
-                if (!ids.ContainsKey(id)) OnDespawn(id);
+                if (!ids.ContainsKey(id) || _leaving.Contains(id)) Forget(id);
+            _leaving.Clear();
             void Rekey<T>(Dictionary<uint, T> of)
             {
                 var moved = of.ToList();
@@ -409,11 +445,19 @@ namespace SpaceAdventure.Game
 
         public void OnDespawn(uint id)
         {
+            if (_views.TryGetValue(id, out var v) && v.IsVehicle) _leaving.Add(id);
+            else Forget(id);
+        }
+
+        private void Forget(uint id, bool viewOnly = false)
+        {
             if (_views.TryGetValue(id, out var v))
             {
                 v.Root.QueueFree();
                 _views.Remove(id);
             }
+            if (viewOnly) return;
+            _pendingOwners.Remove(id);
             _pendingTypes.Remove(id);
             _pendingLabels.Remove(id);
             _corpseSources.Remove(id);
@@ -709,6 +753,8 @@ namespace SpaceAdventure.Game
         /// </summary>
         public void Render(SnapshotTimeline timeline, uint selfId)
         {
+            foreach (uint gone in _leaving) Forget(gone);
+            _leaving.Clear();
             _seated.Clear();
             double now = Clock.Now;
             float dt = (float)Clock.Dt;
@@ -720,7 +766,12 @@ namespace SpaceAdventure.Game
                 // (headless, under our camera: PlaceSeated).
                 if (id == selfId && kv.Value.ParentId == 0)
                 {
-                    if (_views.TryGetValue(id, out var me) && me.Root != null) me.Root.Visible = false;
+                    if (_views.TryGetValue(id, out var me))
+                    {
+                        if (me.Root != null) me.Root.Visible = false;
+                        me.ParentId = 0; // else we would still sit where we got out (SeatedIn)
+                        me.Seat = 0;
+                    }
                     continue;
                 }
 
@@ -1138,7 +1189,8 @@ namespace SpaceAdventure.Game
             MeshInstance3D box = source != 0 ? null : BoxMesh.Attach(root, "model", MeshFor(type, label), _material, 0);
 
             _pendingOwners.TryGetValue(id, out string vowner);
-            var view = new EntityView { Id = id, Type = type, CorpseSource = source, Label = label ?? "", Def = def ?? "", Owner = vowner ?? "", Root = root };
+            var view = new EntityView { Id = id, Type = type, CorpseSource = source, Label = label ?? "", Def = def ?? "", Root = root };
+            NameOwner(view, vowner);
             if (_pendingEquipped.TryGetValue(id, out string held)) { view.EquippedItem = held; _pendingEquipped.Remove(id); }
             if (_pendingWorn.TryGetValue(id, out var wornEarly))
             {

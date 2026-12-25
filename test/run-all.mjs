@@ -243,18 +243,18 @@ async function runOne (t, lane) {
       if (t.space) senv.SA_MESH_PLACE = 'haven'
       server = track(spawn(bin, ['-listen', `127.0.0.1:${own}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
       const slog = createWriteStream(path.join(tmp, `${t.name}.server.log`))
-      server.stdout.pipe(slog); server.stderr.pipe(slog)
+      server.stdout.pipe(slog, { end: false }); server.stderr.pipe(slog, { end: false })
       if (!(await healthy(own, 30000))) throw new Error(`server on :${own} never answered /healthz`)
       if (t.space) { // the second host, private side on P+4
         const addr = `127.0.0.1:${P + 4}`
         space = track(spawn(bin, ['-listen', '127.0.0.1:0', '-metrics', ''], { cwd: path.join(root, 'server'), stdio: ['ignore', 'pipe', 'pipe'],
           env: { ...senv, SA_MESH_PLACE: 'space', SA_MESH_ADDR: addr, SA_MESH_LISTEN: addr } }))
-        space.stdout.pipe(slog); space.stderr.pipe(slog)
+        space.stdout.pipe(slog, { end: false }); space.stderr.pipe(slog, { end: false })
         if (!(await healthy(P + 4, 30000))) throw new Error('the space host never answered /healthz')
       }
       if (gateway) {
         gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: t.space ? 'haven' : 'home' }, stdio: ['ignore', 'pipe', 'pipe'] }))
-        gw.stdout.pipe(slog); gw.stderr.pipe(slog)
+        gw.stdout.pipe(slog, { end: false }); gw.stderr.pipe(slog, { end: false })
         if (!(await healthy(P, 30000))) throw new Error(`gateway on :${P} never answered /healthz`)
       }
       out.write(`[run-all] server pid ${server.pid} on :${P} SA_START=${t.start ?? '(none)'}\n`)
@@ -266,7 +266,7 @@ async function runOne (t, lane) {
     child.group = true
     let tail = '', pass = 0, fail = 0, partial = ''
     const keep = (d) => {
-      out.write(d)
+      if (!out.writableEnded) out.write(d) // a child of the test may still be talking
       tail = (tail + d).slice(-20000)
       const lines = (partial + d).split('\n'); partial = lines.pop()
       for (const l of lines) { if (/^\s*PASS\b/.test(l)) pass++; else if (/^\s*FAIL\b/.test(l)) fail++ }

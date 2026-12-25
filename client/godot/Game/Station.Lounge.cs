@@ -58,7 +58,7 @@ public partial class Station
         Block(10, 2.5f, 24, 12, 5, .88f);
         var glass = new QuadMesh {
             Size = new(3.61f, 4.02f),
-            Material = new ShaderMaterial { Shader = new Shader { Code = Glazing } }
+            Material = new ShaderMaterial { Shader = Look.Shader(Glazing) }
         };
         void Pane(Vector3 position, float yaw) => AddChild(new MeshInstance3D {
             Mesh = glass, Position = position, RotationDegrees = new(0, yaw, 0),

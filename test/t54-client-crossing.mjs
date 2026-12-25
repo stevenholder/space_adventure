@@ -30,7 +30,8 @@ const play = (token, ...flags) => new Promise((done) => {
     '-rigName', token, '-mesh', '-quitAfter', '280', ...flags, ...(shots ? ['-rigTravelShots', shots] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d })
-  p.on('exit', (code) => {
+  p.on('exit', (code, signal) => {
+    if (signal) console.log(`  ended by ${signal}\n${out.slice(-2500)}`)
     const travel = out.split('\n').filter((l) => /travel:|unhandled|malformed|SCRIPT ERROR/.test(l))
     console.log(travel.map((l) => '  ' + l).join('\n'))
     done({ code, out, num: (re) => Number(out.match(re)?.[1] ?? NaN) })
@@ -54,7 +55,8 @@ if (part.includes('a')) {
   check('one connection', (r.out.match(/world ready/g) ?? []).length === 1)
   smooth(r, 'out')
   smooth(r, 'back')
-  check('space is empty, but for the station\'s loaner', r.num(/m, (\d+) views\r?\n/) === 3, `${r.num(/m, (\d+) views\r?\n/)} views`)
+  const sight = r.out.match(/travel: in sight: (.*?)\r?\n/)?.[1]
+  check('space is empty but for the station\'s loaner', sight === 'self, ship.v1 loaner, ship.v1 ours', sight)
   check('Haven has its people again', r.num(/(\d+) views, terrain/) > 10, `${r.num(/(\d+) views, terrain/)} views`)
 }
 

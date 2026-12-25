@@ -144,7 +144,7 @@ public partial class Station
         Piece("tower",9,-6);
         Piece("cover4",3,7,10);
         Piece("cover4",-4,-7,-30);
-        var grid = new Shader { Code = """
+        var grid = Look.Shader("""
             shader_type spatial;
             render_mode unshaded, fog_disabled;
             void fragment() {
@@ -155,7 +155,7 @@ public partial class Station
                 float ring = 1.0 - smoothstep(0.0,0.12,abs(mod(r+8.0,16.0)-8.0));
                 ALBEDO = vec3(0.005,0.02,0.035) + vec3(0.06,0.29,0.34) * (line*0.48+ring);
             }
-            """ };
+            """);
         chart.AddChild(new MeshInstance3D {
             Mesh = new PlaneMesh { Size = new(240,240) },
             MaterialOverride = new ShaderMaterial { Shader = grid } });

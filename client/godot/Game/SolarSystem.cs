@@ -58,11 +58,11 @@ internal partial class SolarSystem : Node3D
             bool star = p.Closed == PlaceDef.Hot;
             SkyBody look = SkyBody.Of(p.Id);
             ShaderMaterial paint = HavenCoast.Paint((star ? Star : Planet).Replace("// GRAIN", Grain));
-            if (!star) paint.SetShaderParameter("tint", look.Tint);
+            if (!star) paint.SetShaderParameter("tint", Game.Look.Value(look.Tint));
             if (p.Closed == null)
             {
-                paint.SetShaderParameter("tint", new Color("1c5f7d"));
-                paint.SetShaderParameter("land", new Color("5d7038"));
+                paint.SetShaderParameter("tint", Game.Look.Value(new Color("1c5f7d")));
+                paint.SetShaderParameter("land", Game.Look.Value(new Color("5d7038")));
                 paint.SetShaderParameter("has_land", 1f);
             }
             var ball = Mesh(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 96, Rings = 48 }, paint);
@@ -85,6 +85,17 @@ internal partial class SolarSystem : Node3D
         var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = paint, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(node);
         return node;
+    }
+
+    /// <summary>What is chosen: its name, where it is, how large, and how near a cruising ship comes to it before it is there.</summary>
+    internal (string Name, Vec3 At, double Radius, double Stop, Color Ink)? Target
+    {
+        get
+        {
+            if (Chosen == null) return null;
+            if (_bodies.Find(b => b.Place.Id == Chosen) is { } b) return (b.Place.Name, b.At, b.Place.Radius, b.Place.Enter, SkyBody.Of(Chosen).Ink);
+            return _station?.Id == Chosen ? (_station.Name, At(_station.Pos), 60, CruiseRules.Station, new Color("fff0cf")) : null;
+        }
     }
 
     internal static Vec3 At(double[] v) => new(v[0], v[1], v[2]);

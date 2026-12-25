@@ -6,7 +6,7 @@ public partial class Station
 {
     private void Lighting()
     {
-        var shader = new Shader { Code = Orbit };
+        var shader = Look.Shader(Orbit);
         var sky = new Godot.Sky { SkyMaterial = new ShaderMaterial { Shader = shader } };
         AddChild(new WorldEnvironment { Environment = new Godot.Environment {
             BackgroundMode = Godot.Environment.BGMode.Sky, Sky = sky,
@@ -26,10 +26,12 @@ public partial class Station
             AmbientMode = ReflectionProbe.AmbientModeEnum.Environment,
             CullMask = 1, // Keep the glass out of its own reflection.
             EnableShadows = true, UpdateMode = ReflectionProbe.UpdateModeEnum.Once });
-        AddChild(new DirectionalLight3D {
+        var sun = new DirectionalLight3D {
             RotationDegrees = new(-18,-67,0), LightColor = new Color("ffd49e"),
             LightEnergy = .59f, LightSpecular = .39f, ShadowEnabled = true,
-            ShadowBlur = 2.8f, DirectionalShadowMaxDistance = 44 });
+            ShadowBlur = 2.8f, DirectionalShadowMaxDistance = 44 };
+        Look.Sun(sun);
+        AddChild(sun);
         void WorkLight(float x,float z,float radius,Color tint,float energy)
         {
             AddChild(new OmniLight3D { Position = new(x,3.72f,z),

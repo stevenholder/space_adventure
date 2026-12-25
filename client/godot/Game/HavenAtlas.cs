@@ -13,6 +13,8 @@ namespace SpaceAdventure.Game;
 internal partial class HavenAtlas : Control
 {
     internal Action Exit;
+    /// <summary>Our vehicles and where each is, in words (Boot.Vehicles.cs).</summary>
+    internal List<(string name, string where)> Garage = new();
     internal HavenStop? Pin { get; private set; }
     private readonly List<HavenStop> stops = new();
     private readonly List<(Rect2 area,Action press)> hits = new();
@@ -203,6 +205,8 @@ internal partial class HavenAtlas : Control
             DrawCircle(p,3,Ink);
             index++;
         }
+        OwnVehicles();
+        DrawGarage();
         Vector2 player=At(here);
         if (here.Length()>radius+300) Type(55,142,"ORBIT    /    SURFACE PROJECTION",18,Cyan,true);
         else if (Chart.Grow(-10).HasPoint(player))
@@ -236,6 +240,48 @@ internal partial class HavenAtlas : Control
         MouseDefaultCursorShape=hits.Exists(h=>h.area.HasPoint(cursor))?CursorShape.PointingHand:CursorShape.Arrow;
     }
 
+    /// <summary>Ours on the chart: a rover is a box and a ship a chevron, as on the other map.</summary>
+    private void OwnVehicles()
+    {
+        var tags=new List<Rect2>();
+        foreach(var m in entities)
+        {
+            if(m.Label=="" || m.Icon is not ("rover" or "ship")) continue;
+            var p=At(m.Pos);
+            if(!Chart.Grow(-10).HasPoint(p)) continue;
+            if(region && Arc(m.Pos).Length()<150) continue; // in the port: its own sheet shows them apart
+            DrawCircle(p,12,Ink);
+            DrawArc(p,12,0,Mathf.Tau,32,Cyan,2,true);
+            if(m.Icon=="ship") DrawColoredPolygon([p+new Vector2(0,-8),p+new Vector2(6,6),p+new Vector2(0,3),p+new Vector2(-6,6)],Paper);
+            else { DrawRect(new Rect2(p-new Vector2(6,2),new(12,7)),Paper); DrawRect(new Rect2(p-new Vector2(4,6),new(8,4)),Paper); }
+            string name=m.Label.ToUpperInvariant();
+            var tag=new Rect2(p+new Vector2(17,-12),new(GetThemeDefaultFont().GetStringSize(name,fontSize:14).X+14,24));
+            if(tag.End.X>Chart.End.X-6) tag.Position=new(p.X-17-tag.Size.X,tag.Position.Y);
+            for(int i=0;i<5 && tags.Exists(t=>t.Intersects(tag));i++) tag.Position+=new Vector2(0,26);
+            tags.Add(tag);
+            DrawRect(tag,Ink);
+            Type(tag.Position.X+7,tag.Position.Y+17,name,14,Cyan);
+        }
+    }
+
+    /// <summary>The list says where each is that no mark can show: towed, adrift, in another place.</summary>
+    private void DrawGarage()
+    {
+        if(Garage.Count==0) return;
+        const float width=290, row=21;
+        float high=30+Garage.Count*row;
+        // Where each sheet has nothing to cover.
+        Vector2 at=level switch { 0=>new(50,Chart.End.Y-62-high), 1=>new(600,200), _=>new(570,300) };
+        DrawRect(new Rect2(at,width,high),new Color("08151fdd"));
+        DrawRect(new Rect2(at,3,high),Cyan);
+        Type(at.X+13,at.Y+19,"YOUR VEHICLES",13,Cyan);
+        for(int i=0;i<Garage.Count;i++)
+        {
+            Type(at.X+13,at.Y+39+i*row,Garage[i].name,14,Paper);
+            Right(at.X+width-10,at.Y+39+i*row,Garage[i].where,14,Dust);
+        }
+    }
+
     private void Port()
     {
         var road=new Color("d4b27c");
@@ -260,7 +306,7 @@ internal partial class HavenAtlas : Control
             if(!Chart.Grow(-10).HasPoint(p)) continue;
             if(m.Icon=="hostile") DrawColoredPolygon([p+new Vector2(0,-6),p+new Vector2(5,4),p+new Vector2(-5,4)],new Color("ff684e"));
             if(m.Type==EntityType.Node) DrawCircle(p,4,Paper);
-            if(m.Icon is "rover" or "ship" || m.Type==EntityType.Player) DrawCircle(p,5,Cyan);
+            if((m.Icon is "rover" or "ship") && m.Label=="" || m.Type==EntityType.Player) DrawCircle(p,5,Cyan);
         }
         Type(391,281,"LANDING PAD    01",19,Paper,true);
         Type(95,212,"TO OLD SCRAPYARD",18,Gold,true);

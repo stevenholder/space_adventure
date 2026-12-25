@@ -46,7 +46,7 @@ internal sealed class BreakwaterHoist
     {
         var glass=new QuadMesh { Size=new(1.18f,.76f) };
         anchor.AddChild(new MeshInstance3D { Mesh=glass, Position=new(-.647f,1.53f,-.175f),
-            MaterialOverride=new ShaderMaterial { Shader=new Shader { Code=RadarCode } } });
+            MaterialOverride=new ShaderMaterial { Shader=Look.Shader(RadarCode) } });
         anchor.AddChild(new MeshInstance3D { Mesh=glass, Position=new(.647f,1.53f,-.175f),
             MaterialOverride=new StandardMaterial3D { AlbedoColor=new Color("062130"),
                 ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded } });

@@ -71,6 +71,7 @@ public partial class Boot
                 // A full join, perhaps on another host in the middle of a
                 // connection: nothing drawn from the last one has a true id.
                 _views.Arrive(new Dictionary<uint, uint>());
+                _owned.Clear();
                 _views.Gently = false;
                 _timeline.Clear();
                 _predictor.Reset();
@@ -208,6 +209,7 @@ public partial class Boot
         if (!t.Ids.TryGetValue(_net.EntityId, out uint self)) throw new WireException("transfer: an arrival without us");
         _net.Rename(self);
         _views.Arrive(t.Ids);
+        _owned.Arrive(t.Ids, t.Place);
         _views.Gently = true;
         // Our seat goes along, so the next row does not look like a new seat
         // and the prediction keeps its inputs.
@@ -304,8 +306,6 @@ public partial class Boot
 
     private Vec3? _rigSpeed;  // the velocity to have; the nose then only rests along the course
 
-    private bool _rigCruise;  // the cruise drive's key is on
-
     private void RigPilot(ref FlightInput inp)
     {
         if (_rigCourse is not Vec3 course || !_ship.Ready) return;
@@ -322,7 +322,6 @@ public partial class Boot
         inp.PitchRate = Math.Clamp(-3 * Math.Atan2(d.Y, d.Z), -2, 2);
         inp.Thrust = d.Z > 0.95 && !hold ? 1 : 0;
         inp.Boost = _rigSpeed == null || _rigSpeed.Value.Length > FlightRules.Vmax;
-        inp.Cruise = _rigCruise;
     }
 
     private async System.Threading.Tasks.Task RigTravel(double outside)
@@ -333,6 +332,7 @@ public partial class Boot
         Vec3 last = default;
         bool seen = false;
         string shots = Arg("-rigTravelShots");
+        if (shots != null && Flag("-rigLarge")) { GetWindow().Borderless = true; GetWindow().Size = new Vector2I(1920, 1080); } // on a display smaller than that
         async System.Threading.Tasks.Task<bool> Until(Func<bool> done, double seconds)
         {
             for (double end = Clock.Now + seconds; Clock.Now < end;)
@@ -373,9 +373,8 @@ public partial class Boot
         if (!await Until(() => _worldBuilt && _gotSnapshot && _here != null, 60)) { Fail("no world"); return; }
         if (!_here.Space)
         {
-            string me = _views.LabelOf(_net.EntityId);
             EntityView ship = null;
-            await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && v.Owner == me && v.Root != null)
+            await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null)
                 .OrderByDescending(v => v.Id).FirstOrDefault()) != null, 45); // with a window its model comes late
             if (ship == null) { Fail("no ship of ours"); return; }
             await ApproachTo(ship.Root.GlobalPosition, 5f);
@@ -396,6 +395,7 @@ public partial class Boot
         else if (!await Until(() => Piloting && _ship.Ready, 10)) { Fail("not in our ship"); return; }
         Shot("2-arrived");
         if (Arg("-rigCruise") is string target) { if (await RigCruise(target, Until, Shot)) { GD.Print("travel: PASS cruised"); GetTree().Quit(0); } else Fail("no cruise"); return; }
+        if (Flag("-rigWatch")) { await RigWatch(Until, Shot); GetTree().Quit(0); return; }
         if (Flag("-rigSteady")) { await RigSteady(Until, Shot); GetTree().Quit(0); return; }
         if (_station != null && Flag("-rigStation"))
         {
@@ -408,6 +408,7 @@ public partial class Boot
         double jumpOut = jump, worstOut = worst;
         await Until(() => false, outside);
         GD.Print($"travel: out: jump {jumpOut:F2} m, worst frame {worstOut * 1000:F0} ms, at {_ship.State.Pos.Length:F0} m, {_views.Count} views");
+        GD.Print($"travel: in sight: {string.Join(", ", _views.All.Select(v => v.IsVehicle ? $"{v.Label} {(_owned.Mine(v.Id) ? "ours" : v.PublicKind != "" ? v.PublicKind : v.Owner)}" : v.Id == _net.EntityId ? "self" : v.Label).OrderBy(s => s, StringComparer.Ordinal))}");
         jump = worst = 0;
         if (_rigStay) { Shot("3-space"); GD.Print("travel: PASS out"); GetTree().Quit(0); return; }
         _rigCourse = _ship.State.Pos * -1;
@@ -544,8 +545,7 @@ public partial class Boot
     /// <summary>To our parked ship, in, and out of the mouth: from there it is open space.</summary>
     private async System.Threading.Tasks.Task<bool> RigUndock(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until)
     {
-        string me = _views.LabelOf(_net.EntityId);
-        EntityView ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.Owner == me && v.Root != null);
+        EntityView ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null);
         if (ship == null) return false;
         await ApproachTo(ship.Root.GlobalPosition, 5f);
         _net.Send(Encode.Board(ship.Id, 1));
@@ -621,24 +621,80 @@ public partial class Boot
             seen = true;
             return false;
         }
-        _rigCruise = true;
-        if (!await until(() => Fly() || _ship.State.Cruising, 60)) return false;
+        // The pilot's key, again and again until it takes: each time it says why not.
+        var said = new List<string>();
+        async System.Threading.Tasks.Task<bool> Press(double seconds)
+        {
+            for (double end = Clock.Now + seconds; !_cruiseOn && Clock.Now < end; await until(() => Fly() || _cruiseOn, 1))
+            {
+                _interact.Notice = "";
+                CruiseKey(0);
+                if (_interact.Notice != "" && !said.Contains(_interact.Notice)) { said.Add(_interact.Notice); shot($"cruise-0-{said.Count}"); }
+            }
+            return _cruiseOn;
+        }
+        _map.PressBody(id);
+        _rigCourse = at - _ship.State.Pos;
+        if (!await Press(60)) return false;
+        GD.Print($"travel: before that it says: {string.Join(" | ", said)}");
+        await until(Fly, 2.5);
+        shot("cruise-1-charging");
+        if (!await until(() => Fly() || _ship.State.Cruising, 10)) return false;
         GD.Print($"travel: cruise after {Clock.Now - start:F1} s");
         await until(Fly, 12);
-        shot("cruise-1");
+        shot("cruise-2-fast");
         double fast = _ship.State.Vel.Length;
-        _rigCruise = false;
+        CruiseKey(0);
         await until(Fly, 2);
         double slow = _ship.State.Vel.Length;
-        await until(Fly, 3);
-        _rigCruise = true;
-        if (!await until(() => Fly() || _ship.State.Cruising, 20)) return false;
-        if (!await until(() => Fly() || _rigCourse.Value.Length < there.Enter + CruiseRules.Clear - 300, 400)) return false;
+        await until(Fly, 1);
+        shot("cruise-3-out");
+        if (!await Press(5) || !await until(() => Fly() || _ship.State.Cruising, 20)) return false;
+        // What the screen says is left, half a minute on, and what was.
+        await until(Fly, 30);
+        shot("cruise-4-far");
+        double guess = _timeLeft, asked = Clock.Now;
+        double Zone() => _rigCourse.Value.Length - there.Enter - CruiseRules.Clear;
+        if (!await until(() => Fly() || Zone() < 9000, 400)) return false;
+        shot("cruise-5-near");
+        if (!await until(() => Fly() || Zone() < -300, 60)) return false;
+        shot("cruise-6-there");
+        await until(() => Fly() || _rigCourse.Value.Length < there.Enter + 20, 30);
         GD.Print($"travel: cruised to {id} in {Clock.Now - start:F0} s, top {top:F0} m/s; by key from {fast:F0} to {slow:F1} m/s in 2 s; {(fastInside ? "fast" : "slow")} in the zone; " +
             $"cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture); slow, jump {jump:F2} m");
-        shot("cruise-2");
-        _rigCruise = false;
-        return !_ship.State.Cruising;
+        GD.Print($"travel: said {guess:F0} s were left, it was {Clock.Now - asked:F0}; the key is {(_cruiseOn ? "still on" : "off")}");
+        _rigCourse = _ship.State.Pos - at; // away from it, to see the mark at the edge of the screen
+        await until(() => { watch.Frame(); return false; }, 5);
+        shot("cruise-7-turned");
+        return !_ship.State.Cruising && !_cruiseOn;
+    }
+
+    /// <summary>Stands still, nose to the nearest other ship that somebody flies: how its cruise drive looks from outside.</summary>
+    private async System.Threading.Tasks.Task RigWatch(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
+    {
+        EntityView other = null;
+        bool Look()
+        {
+            Vec3 me = _ship.State.Pos;
+            other = _views.All.Where(v => v.Type == EntityType.Ship && v.Root != null && v.Id != _seatVehicle && !string.IsNullOrEmpty(v.Owner))
+                .OrderBy(v => (Frame.Where(v.Root.GlobalPosition) - me).Length).FirstOrDefault();
+            _rigSpeed = Vec3.Zero;
+            if (other != null) _rigCourse = Frame.Where(other.Root.GlobalPosition) - me;
+            return false;
+        }
+        double Off() => (Frame.Where(other.Root.GlobalPosition) - _ship.State.Pos).Length;
+        _rigCourse = new Vec3(1, -.2, .3); // first away from the station, where no ship cruises
+        await until(() => false, 25);
+        if (!await until(() => Look() || other?.Charging == true, 110)) { GD.Print("travel: FAIL nobody charges"); return; }
+        GD.Print($"travel: at {Clock.Now:F0} s a ship charges {Off():F0} m from here");
+        foreach (double wait in new[] { .7, 2.8 }) { await until(Look, wait); shot($"watch-{wait}"); }
+        await until(() => Look() || other?.Cruising == true, 5);
+        await until(Look, .1);
+        GD.Print($"travel: it cruises, {Off():F0} m from here");
+        shot("watch-leap");
+        await until(Look, 1);
+        shot("watch-after");
+        GD.Print("travel: PASS watched");
     }
 
     private async System.Threading.Tasks.Task RigSteady(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
@@ -729,6 +785,7 @@ public partial class Boot
         Check("sky: what is farther is drawn farther, and inside the camera's reach",
             Enumerable.Range(1, 600).All(i => SolarSystem.Drawn(i * 500) > SolarSystem.Drawn(i * 500 - 500)) && SolarSystem.Drawn(1e9f) <= 9500);
         OriginChecks(Check);
+        CruiseChecks(Check);
         Check("travel: the air ends below the border", AirAt(150) == 1 && AirAt(1400) == 0);
     }
 }

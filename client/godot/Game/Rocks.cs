@@ -143,7 +143,7 @@ namespace SpaceAdventure.Game
                     // multiplies the rock, texture and all.
                     for (int s = 0; s < mesh.GetSurfaceCount(); s++)
                         if (mesh.SurfaceGetMaterial(s) is StandardMaterial3D sm)
-                            sm.VertexColorUseAsAlbedo = true;
+                            sm.VertexColorUseAsAlbedo = sm.VertexColorIsSrgb = true;
                     List<Color> tint = tints[v];
                     var mm = new MultiMesh
                     {
