@@ -55,17 +55,28 @@ func TestEditThroughAnotherHost(t *testing.T) {
 		t.Fatal("still in the game at the time of the edit")
 	}
 
-	// Back in the game, it picks up the one rifle there is.
-	fly(t, r.url, "?mesh=1")
+	// Rejoining and walking over the rifle cannot grant it, even after the drop lock ends.
+	f = fly(t, r.url, "?mesh=1")
 	c = r.haven.pilot()
-	eventually(t, "the rifle is picked up", func() bool {
+	var target uint32
+	eventually(t, "the rifle is in reach and ready to loot", func() bool {
 		r.haven.mu.Lock()
+		defer r.haven.mu.Unlock()
 		for _, e := range r.haven.worldEnts {
 			if st, ok := e.Data.(*sim.LootState); ok && st.Stack().UID == uid {
-				c.entity.State.Pos = e.Pos // it walks on, and a drop waits a second
+				c.entity.State.Pos = e.Pos
+				target = e.ID
+				return st.HoldTicks == 0
 			}
 		}
-		r.haven.mu.Unlock()
+		return false
+	})
+	r.haven.skillsTick()
+	if has(c.ident.Snapshot().Inventory, uid) || lying() != before+1 {
+		t.Fatal("walking over the rifle picked it up")
+	}
+	f.send(protocol.EncodeCmd(protocol.Cmd{Seq: 1, Opcode: protocol.OpLoot, Data: []byte(fmt.Sprintf(`{"target":%d}`, target))}))
+	eventually(t, "the rifle is picked up", func() bool {
 		return has(c.ident.Snapshot().Inventory, uid) && lying() == before
 	})
 

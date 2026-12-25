@@ -5,7 +5,7 @@
 // Channel state lives on the client under s.mu and is stepped in tick().
 // Anything that touches the identity — the yield grant — is queued under
 // the lock and drained after tick() releases it, the
-// same shape as skillsTick's pickups: identities never nest under s.mu.
+// same shape as skillsTick's discoveries: identities never nest under s.mu.
 package server
 
 import (
@@ -268,7 +268,7 @@ func (s *Server) drainYields(due []yield) {
 }
 
 // dropDist is how far ahead of the body a `drop` lands (Phase 29): past
-// the 1.5 m walk-over radius, so it stays down until walked to.
+// the 1.5 m interaction radius.
 const dropDist = 2.0
 
 // dropAhead puts st on the ground dropDist ahead of c along its facing, as

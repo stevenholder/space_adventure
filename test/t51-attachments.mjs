@@ -535,6 +535,7 @@ try {
   const lootPos = (await wait(() => A.ents.get(dr.drops?.[0])))?.pos
   await sleep(1100)
   await walkTo(A, lootPos, 0.4, 8000)
+  okResult("pick up the kitted pistol", await A.call(OP.LOOT, { target: dr.drops[0] }))
   const picked = await wait(async () => (await bag(A)).inventory.find((s) => s.uid === pistol), 6000)
   check('C244 drop -> pick up: the same pistol, comp + quick mag fitted', kitKey(picked) === pistolKit, J(picked?.mods?.map((m) => m.item)))
   const bank = A.byDef('npc.bank')[0]

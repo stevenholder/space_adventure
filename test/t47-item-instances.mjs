@@ -18,7 +18,7 @@
  *    uids, quality 50, no maker; equips the rifle BY UID; the equipped
  *    event names the look.
  *  3 C221 reconnect: the same three instances, the same one worn.
- *  4 C222 drop one by uid → loot ahead; walk onto it → the same instance back.
+ *  4 C222 drop one by uid → loot ahead; interact with it → the same instance back.
  *  5 C222 chest_put / chest_take by uid → the same instance in and out.
  *  6 C222 shop_sell by uid → the buyback row carries it → shop_buyback by uid
  *    → the same instance back.
@@ -334,8 +334,11 @@ try {
   check('the loot lies ~2 m ahead', lootPos && dist(lootPos, A.me().pos) < 3.5, lootPos ? `${dist(lootPos, A.me().pos).toFixed(2)} m` : 'absent')
   await sleep(1100) // the dropper's 1 s hold
   await walkTo(A, lootPos, 0.4, 8000)
+  await sleep(1200)
+  check("walking over a drop leaves it on the ground", !has((await bag(A)).inventory, r1))
+  okResult("pick up the dropped instance", await A.call(OP.LOOT, { target: lootId }))
   inv = await wait(async () => { const b = await bag(A); return has(b.inventory, r1) ? b : null }, 6000)
-  check('C222 walk onto it: the same instance back (uid/quality/maker/dur)', !!inv, J(instancesOf((await bag(A)).inventory, r1.item)))
+  check('C222 interact with it: the same instance back (uid/quality/maker/dur)', !!inv, J(instancesOf((await bag(A)).inventory, r1.item)))
 
   // ---- 5 C222 chest
   const cp = await placeSomewhere(A, 'structure.chest', 'chest')

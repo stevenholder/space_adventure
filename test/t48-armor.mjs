@@ -11,7 +11,7 @@
  * cannot place the bench). SA_START seeds credits, cells, steel plate, a
  * bench and the ship. Phase 33 took the rifle and the Bulwark set off the
  * shelf: a first server run seeds them (KIT) into a carrier K, who drops
- * them at the pad for A to walk over (a seed lands at creation, and 54 kg
+ * them at the pad for A to collect (a seed lands at creation, and 54 kg
  * in A's new bag would pin it before step 2).
  *
  * Steps (one PASS/FAIL line each, exit 1 at the FIRST fail):
@@ -52,7 +52,7 @@ const START = 'credits=9000,ammo.cell=120,mat.plate.steel=6,structure.bench=1,sh
 // Phase 33 took the rifle and the Bulwark set out of the shop. A seed lands
 // at character CREATION, and 54 kg of kit in a new bag would pin A before
 // step 2's "load free" join; so a kit carrier K is created on a first
-// server run with this seed, and drops it at the pad for A to walk over.
+// server run with this seed, and drops it at the pad for A to collect.
 const KIT = 'weapon.pulse=1,armor.helmet.bulwark=1,armor.suit.bulwark=4'
 const PORT = Number(process.env.T48_PORT ?? 18148)
 const TYPE_SHIP = 2
@@ -353,7 +353,7 @@ try {
   const qm = A.byDef('npc.quartermaster')[0]
   await approach(A, qm, 2.2, 1.7)
   // K joins at the pad and drops its whole kit (Phase 33: none of it is
-  // sold); A walks over the pile and the walk-over pickup bags it.
+  // sold); A interacts with the drops individually.
   const K = await joinGame(WS, charK)
   const kitBag = (await bag(K)).inventory ?? []
   const lootIds = []
@@ -363,6 +363,7 @@ try {
   K.close()
   await sleep(1100) // the drop's 1 s hold
   await walkTo(A, pile, 0.3, 15000)
+  for (const target of lootIds) okResult("pick up kit", await A.call(OP.LOOT, { target }))
   const bought = await wait(async () => { const b = await bag(A); return instancesOf(b.inventory, 'armor.suit.bulwark').length === 4 && instancesOf(b.inventory, 'weapon.pulse').length === 1 && instancesOf(b.inventory, 'armor.helmet.bulwark').length === 1 ? b : null }, 6000) ?? await bag(A)
   const suits = instancesOf(bought.inventory, 'armor.suit.bulwark')
   const helmet = instancesOf(bought.inventory, 'armor.helmet.bulwark')[0]

@@ -259,6 +259,7 @@ namespace SpaceAdventure.Game.UI
         public void SetVitals(int health, int maxHealth) => _field.Health=(health,maxHealth);
         public void SetAmmo(int mag,int reserve,bool armed,string item,int capacity) =>
             _field.Ammo=(mag,reserve,armed,item,capacity);
+        internal void SetGoal(FrontierHud.SurfaceGoal goal) => _field.SurfaceTask = goal;
         public void SetBanner(string text,bool priority) => _field.Notice=(text,priority);
         public void SetFlight(string line) => _field.Flight=line;
         public void SetVersion(string text)

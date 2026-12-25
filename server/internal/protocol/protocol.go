@@ -137,6 +137,7 @@ const (
 	OpGiveUp    uint16 = 0x0020 // Phase 31 {}: a downed player dies now
 	OpMachine   uint16 = 0x0021 // Phase 33 {structure,action,...}: a machine's queue, links, view
 	OpMod       uint16 = 0x0022 // Phase 32 {weapon,slot,attach} | {weapon,slot,strip}: fit or strip an attachment
+	OpLoot      uint16 = 0x0026 // {"target"}: collect a corpse or loose drop
 	OpAmmo      uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
 

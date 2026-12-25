@@ -992,6 +992,7 @@ namespace SpaceAdventure.Game
             _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
             _journalView.Carried = _character.Count;
             _journalView.OnHaven = () => _character.Defs?.Planet?.Id == "haven";
+            _journalView.HuntAction = () => Haven.PestAction(_character, !Flag("-uiNoMarkers"));
             _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
@@ -1399,6 +1400,9 @@ namespace SpaceAdventure.Game
             if (_interact.Target == 0) return;
             switch (_interact.TargetType)
             {
+                case EntityType.Loot:
+                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.Loot, $"{{\"target\":{_interact.Target}}}"));
+                    break;
                 case EntityType.Node:
                     // Phase 12: the channel is the server's; the reply's
                     // duration starts the bar, gather_end ends it.
@@ -2023,6 +2027,7 @@ namespace SpaceAdventure.Game
                     else if (r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.PickUp) OnStructureResult(r);
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
+                    if (r.Opcode == Op.Loot) OnLootResult(r);
                     if (r.Opcode == Op.Use) OnUseResult(r);
                     if (r.Ok && r.Opcode == Op.Inventory) ReadBenchOrder(r.Body, out _);
                     if (r.Opcode == Op.Craft) OnCraftResult(r);
@@ -2057,7 +2062,7 @@ namespace SpaceAdventure.Game
                         if (_journalView.Open) _journalView.Rebuild();
                     }
                     if (r.Opcode == Op.Skills && r.Ok) _skills.OnSheet(r.Body);
-                    if (r.Opcode is Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
+                    if (r.Opcode is Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
                         _locker?.Refresh();
                     if (_skillsView.Open) _skillsView.Rebuild();
                     if (_shopView.Open) _shopView.Rebuild();
@@ -2295,6 +2300,7 @@ namespace SpaceAdventure.Game
 
             double now = Clock.Now;
             string payout = null;
+            _hudView.SetGoal(HavenHint());
             if (ServerNoticeUp)
                 _hudView.SetBanner(_serverNotice, true);
             else if (TakenBanner() is { } taken)
@@ -2312,7 +2318,7 @@ namespace SpaceAdventure.Game
             else if (_updateReady != "")
                 _hudView.SetBanner($"UPDATE {_updateReady} READY — restart the game to play it", false);
             else
-                _hudView.SetBanner(HavenHint() is { Length: > 0 } hint ? hint : null, false);
+                _hudView.SetBanner(null, false);
             _hudView.SetVersion(_updateReady != "" ? $"{BuildLabel} » v{_updateReady}" : BuildLabel);
 
             UpdateFlightReadout();
@@ -2711,6 +2717,24 @@ namespace SpaceAdventure.Game
                 if (_character.Defs.Item(item)?.Consumable != null) _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
             }
             catch (Newtonsoft.Json.JsonException) { }
+        }
+
+        private void OnLootResult(CmdResult result)
+        {
+            _noticeUntil = Clock.Now + 2.5;
+            if (!result.Ok)
+            {
+                _interact.Notice = Reason(result.Body);
+                return;
+            }
+            _character.OnWallet(result.Body);
+            var loot = Newtonsoft.Json.Linq.JObject.Parse(result.Body);
+            var items = new List<string>();
+            if (loot["items"] is Newtonsoft.Json.Linq.JObject receipt)
+                foreach (var entry in receipt.Properties())
+                    items.Add($"{entry.Value} × {_character.Defs.ItemName(entry.Name)}");
+            _interact.Notice = items.Count > 0 ? string.Join("   •   ", items) : $"Collected {loot["collected"]}";
+            if ((bool?)loot["remaining"] == true) _interact.Notice += "   •   Make room for remaining loot";
         }
 
         /// <summary>Phase 12: the gather reply — a duration starts the bar, a refusal explains itself.</summary>
@@ -4027,6 +4051,11 @@ namespace SpaceAdventure.Game
                 Check("Haven: empty gun with cells prompts reload", Haven.PestAction(hunter).Contains("Reload"));
                 hunter.OnReload("""{"magazine":12,"reserve":0}""");
                 Check("Haven: loaded gun needs no spare cells", Haven.PestAction(hunter).Contains("80 m east"));
+                Check("Haven: hunt guidance respects target markers", Haven.PestAction(hunter).Contains("BLOB ▼")
+                    && !Haven.PestAction(hunter, false).Contains("▼") && Haven.PestAction(hunter, false).Contains("80 m east"));
+                var huntOffer = new MissionRow { count = 4, reward = 200 };
+                Check("Haven: accepted hunt shows credit and automatic payout", JournalView.HuntSub(huntOffer, 2, "Reload")
+                    == "Reload\n2 / 4 credited • 200 CR paid automatically at 4 kills");
             }
             GD.Print(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;

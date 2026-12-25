@@ -30,7 +30,7 @@ internal static class Haven
     internal static bool PestTarget(EntityView v) =>
         v.Type == EntityType.Npc && v.Label == "mob.blob.green_blob" && !v.Dead && v.Health > 0;
 
-    internal static string PestAction(Character player)
+    internal static string PestAction(Character player, bool markers = true)
     {
         static string Key(string id) => $"[{Binds.Name(Binds.Of(id))}]";
         if (player.Primary == "") return $"{Key("bags")} Backpack • Equip a gun";
@@ -42,7 +42,7 @@ internal static class Haven
             return ammo == "ammo.cell" ? "Buy cells from Mira" :
                 string.IsNullOrEmpty(ammo) ? "Find ammunition" : $"Find {player.Defs.ItemName(ammo)}";
         }
-        return "Hunt marked blobs • 80 m east of the mast";
+        return markers ? "Hunt BLOB ▼ targets • 80 m east of the mast" : "Hunt blobs • 80 m east of the mast";
     }
 
     private const string Ink = "162631", Steel = "475463", Cream = "f5eed6", Amber = "ffa637";
@@ -72,7 +72,7 @@ internal static class Haven
             "port" => ("HAVEN   /   01", "PUBLIC LANDING   •   PEACE ZONE"),
             "build" => ("SOUTH COMMON", "OPEN BUILDING PLOTS"),
             "causeway" => ("NORTH CAUSEWAY", "N    /    BREAKWATER COMPACT"),
-            "market" => ("MARKET", "VEX    /    JOBS + TRADE"),
+            "market" => ("MARKET", "VEX • JOBS   /   MIRA • TRADE"),
             "shop" => ("FOUNDRY", "WORKBENCH    /    FORGE"),
             "salvage" => ("WEST YARD", "W  SALVAGE   /   SW  CANOPY"),
             "quarry" => ("EAST MINE", "E  ORE + HERD   /   SE  KILN"),
@@ -221,7 +221,7 @@ public partial class Boot
             }
         }
         double radius = _character.Defs.Planet.Radius;
-        yield return Local("Eastern herd", "Pest Control  /  Accept before hunting.", radius * System.Math.Tan(80/radius), 0);
+        yield return Local("Eastern herd", "Pest Control  /  Accept at Vex or Oru before hunting.", radius * System.Math.Tan(80/radius), 0);
     }
 
     private string HavenWorkshopHint(bool yard)
@@ -233,50 +233,54 @@ public partial class Boot
             Binds.Name(Binds.Of("bags")), Binds.Name(Binds.Of("interact")), yard);
     }
 
-    private string HavenHint()
+    private FrontierHud.SurfaceGoal HavenHuntHint(int kills) =>
+        new("Pest Control", Haven.PestAction(_character, !Flag("-uiNoMarkers")), "200 CR paid on the fourth kill", kills, 4);
+
+    private FrontierHud.SurfaceGoal HavenHint()
     {
         if (_here?.Space == true || _character.Defs?.Planet?.Id != "haven" || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
-            return "";
+            return default;
         var mapKey = Binds.Name(Binds.Of("map"));
         bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24;
         if (Viewer.Pos.Y > 0 && Viewer.Pos.X is < -20 and > -34 && System.Math.Abs(Viewer.Pos.Z)<10.5)
         {
             string hint = HavenWorkshopHint(true);
-            if (hint.Length > 0) return hint;
-            return $"SALVAGE YARD   /   Recover red-striped engines    •    {_character.Count("mat.scrap")} scrap in bag";
+            return new("Salvage Yard", hint.Length > 0 ? hint : "Recover red-striped engines", $"{_character.Count("mat.scrap")} scrap in bag");
         }
         if (_map.Pin is { } pin && !Flag("-uiNoMarkers"))
         {
             float metres = pin.Distance(Frame.ToGodot(Viewer.Pos), (float)_character.Defs.Planet.Radius);
+            if (pin.Name == "Eastern herd" && _missionLog.State.TryGetValue("mission.cull.wild", out var hunt) && hunt.active)
+                return HavenHuntHint(hunt.count);
             if (metres < 3 || (metres < 15 && pin.Name is "Old scrapyard" or "Abandoned camp"))
-                return $"{pin.Name}   /   {pin.Activity}   •   [{mapKey}] Manage pin";
+                return new(pin.Name, pin.Activity, $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Canopy Assembly")
-                return "CANOPY ASSEMBLY   /   West gate, then follow the southwest road through the river valley";
+                return new(pin.Name, "West gate, then follow the southwest road through the river valley", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Kiln League")
-                return "KILN LEAGUE   /   East gate, then follow the southeast road to the basalt ridge";
+                return new(pin.Name, "East gate, then follow the southeast road to the basalt ridge", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Breakwater Compact")
-                return "BREAKWATER COMPACT   /   North gate behind the landing pad, then follow the causeway";
+                return new(pin.Name, "North gate behind the landing pad, then follow the causeway", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Old scrapyard")
-                return "OLD SCRAPYARD   /   Take the west gate past the market, then head northwest beyond the wrecks";
+                return new(pin.Name, "Take the west gate past the market, then head northwest beyond the wrecks", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Abandoned camp")
-                return "ABANDONED CAMP   /   Take the east gate past the foundry, then head northeast";
+                return new(pin.Name, "Take the east gate past the foundry, then head northeast", $"[{mapKey}] Manage pin");
             if (pin.Name is "Old scrapyard" or "Abandoned camp")
-                return $"{pin.Name}   /   Look for the tower, wrecks and mineral deposits   •   [{mapKey}] Manage pin";
+                return new(pin.Name, "Look for the tower, wrecks and mineral deposits", $"[{mapKey}] Manage pin");
         }
         if (_missionLog.State.TryGetValue("mission.cull.wild", out var pest) && pest.active)
         {
-            return $"PEST CONTROL   {pest.count} / 4   •   {Haven.PestAction(_character)}   •   200 CR on fourth kill";
+            return HavenHuntHint(pest.count);
         }
         if (_missionLog.State.TryGetValue("mission.first_scrap", out var job) && job.active)
         {
             int n = _character.Count("mat.scrap");
-            return n >= 10 ? $"FIRST SCRAP    [{Binds.Name(Binds.Of("interact"))}] Turn in at Vex or Oru" :
-                $"FIRST SCRAP    {n} / 10    •    Salvage Yard through the west gate";
+            return new("First Scrap", n >= 10 ? $"[{Binds.Name(Binds.Of("interact"))}] Turn in at Vex or Oru" :
+                "Recover scrap at the Salvage Yard", "West gate • 180 CR on delivery", System.Math.Min(n, 10), 10);
         }
         if (_missionLog.State.TryGetValue("mission.scout.outpost", out var freight) && freight.active)
-            return $"LOST FREIGHT   /   West gate, then northwest to the old scrapyard   •   [{mapKey}] Pin site";
+            return new("Lost Freight", "West gate, then northwest to the old scrapyard", $"[{mapKey}] Pin site");
         if (_missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
-            return $"SILENT RELAY   /   Scout the abandoned camp northeast of port   •   [{mapKey}] Pin site";
-        return "";
+            return new("Silent Relay", "Scout the abandoned camp northeast of port", $"[{mapKey}] Pin site");
+        return default;
     }
 }

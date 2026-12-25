@@ -14,6 +14,8 @@ public partial class FrontierHud
     internal long Credits;
     internal (string text,bool priority) Notice;
     internal string Flight;
+    internal readonly record struct SurfaceGoal(string Title, string Action, string Detail, int Count = 0, int Total = 0);
+    internal SurfaceGoal SurfaceTask;
     private bool surfacePlay;
     private List<(string name,double bearingRad)> sites;
     internal void Aim(float radius,float opacity,float delta)
@@ -40,7 +42,7 @@ public partial class FrontierHud
         // Keep overlapping pins on their bearing by using a second row.
         var taken=new List<Rect2>();
         float span=Mathf.Min(290,center.X-16);
-        float noticeTop=150;
+
         sites.Sort((a,b)=>{
             // What the player set, then what is theirs, before all else that would take the room.
             static int First(string name) => name.StartsWith("PIN  ", StringComparison.Ordinal) ? 0 : name.StartsWith("YOUR ", StringComparison.Ordinal) ? 1 : 2;
@@ -63,7 +65,7 @@ public partial class FrontierHud
                 taken.Add(box);
                 Plate(box.Position.X,top,w,30);
                 Middle(x,top+21,name,15,Mathf.Abs(angle)<12 ? Gold : White);
-                noticeTop=Mathf.Max(noticeTop,top+38);
+
                 break;
             }
         }
@@ -102,14 +104,51 @@ public partial class FrontierHud
         x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("journal")),false)+9;
         Text(x1,y+87,"Journal",17,White);
 
-        void Message(string text,float top,Color tint)
+        float topRight = Size.X < 1570 ? 190 : 116;
+        float left = Size.X - 478;
+        var goal = SurfaceTask;
+        if (!string.IsNullOrEmpty(goal.Title))
+        {
+            var lines = Wrap(goal.Action, 19);
+            float height = 141 + lines.Count * 25;
+            Plate(left, topRight, 438, height, true);
+            float x = left + 24;
+            Text(x, topRight + 32, "H A V E N", 16, Gold);
+            string badge = goal.Total > 0 ? $"{goal.Count}  /  {goal.Total}" : $"[{Binds.Name(Binds.Of("journal"))}] Journal";
+            Text(x + 390 - Width(badge, 17), topRight + 32, badge, 17, Gold);
+            Text(x, topRight + 71, goal.Title, 27, White, 390);
+            if (goal.Total > 0) Bar(x, topRight + 88, 394, goal.Total, goal.Count, Gold);
+            else DrawLine(new(x, topRight + 88), new(x + 390, topRight + 88), Rail, 2);
+            float lineY = topRight + 121;
+            foreach (string line in lines) { Text(x, lineY, line, 19, White, 390); lineY += 25; }
+            Text(x, lineY, goal.Detail, 17, Cyan, 390);
+            topRight += height + 8;
+        }
+
+        void Message(string text, Color tint)
         {
             if (string.IsNullOrEmpty(text)) return;
-            float w=Mathf.Min(Size.X-100,Width(text,18)+60);
-            Plate(center.X-w/2,top,w,42,true);
-            Text(center.X-w/2+26,top+28,text,18,tint,w-48);
+            var lines = Wrap(text, 18);
+            float h = 22 + lines.Count * 24;
+            Plate(left, topRight, 438, h, true);
+            for (int i = 0; i < lines.Count; i++) Text(left + 24, topRight + 29 + 24*i, lines[i], 18, tint, 390);
+            topRight += h + 8;
         }
-        Message(Flight,noticeTop,Cyan);
-        Message(Notice.text,string.IsNullOrEmpty(Flight)?noticeTop:noticeTop+48,Notice.priority?Gold:White);
+        Message(Flight, Cyan);
+        Message(Notice.text, Notice.priority ? Gold : White);
+    }
+
+    private List<string> Wrap(string text, int size)
+    {
+        var lines = new List<string>();
+        string line = "";
+        foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string next = line.Length == 0 ? word : line + " " + word;
+            if (line.Length > 0 && Width(next, size) > 390) { lines.Add(line); line = word; }
+            else line = next;
+        }
+        if (line.Length > 0) lines.Add(line);
+        return lines;
     }
 }

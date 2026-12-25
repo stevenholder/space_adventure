@@ -4223,12 +4223,10 @@ to pick it up.
 
 ### Loot
 
-- A killed NPC drops one entity per its loot table, at its own position.
-- Drops are picked up by walking within `loot_pickup_radius` (1.5 m) — no
-  prompt, no keypress. A pickup prompt for ammunition after every kill is
-  friction with no decision behind it.
-- **Pickup is server-authoritative and single-grant.** Two players walking over
-  one drop at the same tick: exactly one gets it, the other sees it vanish.
+- A killed NPC with loot leaves one body at its death position. All successful
+  rolls, including bonus rolls, are collected together. Loose items retain their crate.
+- Look at the body or loose item within 1.5 m and press Interact (default F).
+  Walking past grants nothing. The server grants each stack at most once.
 - A drop nobody takes despawns after `loot_lifetime` (120 s).
 - Loot that will not fit in the inventory is left on the ground rather than
   destroyed.
