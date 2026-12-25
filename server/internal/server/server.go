@@ -1767,11 +1767,13 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	pos, look := s.poseOf(c)
 	var result protocol.CmdResult
 	var before, after string
+	var inHand, nowInHand store.Stack
 	var wornBefore, wornAfter map[string]string
 	var creditsBefore, creditsAfter int64
 	c.ident.Mutate(func(p *store.Player) {
 		creditsBefore = p.Credits
-		before = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
+		inHand = heldItem(p.Equipped, c.wieldMelee.Load())
+		before = lookOf(inHand)
 		wornBefore = wornOf(p.Equipped)
 		prior, priorForge := p.BenchOrder, p.ForgeOrder
 		var beforeCraft store.Player
@@ -1945,7 +1947,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			s.writeMoveLocked(c.ident.copyLocked())
 			s.structWriteMu.Unlock()
 		}
-		after = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
+		nowInHand = heldItem(p.Equipped, c.wieldMelee.Load())
+		after = lookOf(nowInHand)
 		wornAfter = wornOf(p.Equipped)
 		creditsAfter = p.Credits
 	})
@@ -1968,10 +1971,12 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	// Broadcast outside Mutate: the cmd path takes the identity lock and then
 	// s.mu (handleCmd -> findNPC), so taking them the other way round here
 	// would invert the order.
-	if after != before {
-		f := equippedFrame(c.entity.ID, after)
+	if after != before || inHand.UID != nowInHand.UID {
 		s.mu.Lock()
-		s.broadcast(f)
+		s.swapped(c, inHand, nowInHand)
+		if after != before {
+			s.broadcast(equippedFrame(c.entity.ID, after))
+		}
 		s.mu.Unlock()
 	}
 	// Armor is visible on the body too (PROTOCOL.md event_id 0x000F): one
@@ -2208,8 +2213,8 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		c.entity.Bloom.Reset() // a weapon switch starts a fresh cone (GDD "Cone of fire")
 		c.entity.ReloadUntil = 0
 	}
-	if c.entity.Magazine <= 0 || tick < c.entity.ReloadUntil {
-		return // empty magazine, or mid-reload (Phase 32): dropped
+	if c.entity.Magazine <= 0 || tick < c.entity.ReloadUntil || tick < c.entity.SwapUntil {
+		return // empty magazine, mid-reload (Phase 32) or mid-swap: dropped
 	}
 
 	rewindTicks := c.rewindTicks(tick, f.Seq)

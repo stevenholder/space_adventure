@@ -1180,6 +1180,7 @@ namespace SpaceAdventure.Game
             try
             {
                 Clock.Dt = delta;
+                Clock.NextFrame();
                 if (_selectUp)
                 {
                     _elapsed += delta;
@@ -1434,9 +1435,15 @@ namespace SpaceAdventure.Game
                 _rigWorn.Clear();
             }
             _viewModel.ArmsVisible = CanShoot && !_selfDowned;
-            string held = _character.Held;
+            string held = _rigHeld ?? _character.Held;
             bool holding = CanShoot && !_selfDowned && _craftRecipe == "" && !_gatherHands && !string.IsNullOrEmpty(held);
-            _viewModel.Hold(holding ? _views.Defs.ItemAsset(held) : "", holding ? _views.Defs.HoldSuffix(held) : "");
+            if (held != _lastHeld)
+            {
+                // Another weapon is up after this long; the server drops an earlier shot or swing.
+                _lastHeld = held;
+                _gunplay.NextFireAt = System.Math.Max(_gunplay.NextFireAt, Clock.Now + ViewModel.SwapDown + ViewModel.SwapUp);
+            }
+            _viewModel.SwapTo(holding ? _views.Defs.ItemAsset(held) : "", holding ? _views.Defs.HoldSuffix(held) : "");
             _viewModel.BodyVisible = _seat == 0 && !_selfDowned; // downed: the eye is on the ground, inside the standing body
             State body = _predictor.State;
             _viewModel.Place(_predictor.Smooth.Pos, body.Facing);
@@ -1594,6 +1601,7 @@ namespace SpaceAdventure.Game
 
 
         /// <summary>Right mouse aims, only while the world has the pointer (a free cursor's right-click belongs to the bags and the hotbar).</summary>
+        private string _lastHeld = "", _rigHeld;
         private bool AimHeld(bool captured) => _rigAim || (CanShoot && Swung == null && _input.RightButtonHeld && captured);
 
         private static double HorizontalSpeed(State st)
@@ -1611,7 +1619,7 @@ namespace SpaceAdventure.Game
         private void GunplayInput(ref LocalInput li, bool captured)
         {
             bool gun = _seat == 0 && _viewModel.Armed && Swung == null && !_hud.Dead && !_selfDowned;
-            bool aim = gun && AimHeld(captured) && !_viewModel.Lowered;
+            bool aim = gun && AimHeld(captured) && !_viewModel.Lowered && !_viewModel.Swapping;
             ApplyGunActions(ref li,gun,aim,ref _sprintHoldUntil);
         }
 

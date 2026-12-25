@@ -3483,7 +3483,12 @@ NPC fire never headshot. The `hit` event carries a headshot flag (PROTOCOL
 A body carries a gun in `primary` and a **hand weapon in `melee`** (the
 equip slot `secondary` became `melee`; nothing had used it). **Tab** swaps
 which is in the hand (`wield`, PROTOCOL `0x0015`); with no gun worn the
-blade is in hand anyway. The left mouse button does whatever the hand holds:
+blade is in hand anyway. **A swap takes 0.5 s**: the old weapon goes down
+in 0.2 s, the new one comes up in 0.3 s, and until then nothing fires, swings
+or aims (`swap_down`, `swap_up`, [MOVES](MOVES.md) "Weapon swap"; the same for
+an equip from the bag or the bar that changes what is in the hand). Other
+players see it: the arms drop with the old weapon and come up with the new
+one. The left mouse button does whatever the hand holds:
 shoot, or swing. No physics: a swing is an **area check** — every
 damageable world entity whose capsule comes within `range` of the swinger's
 chest (1.1 m up) and lies inside `arc` degrees of the facing, flattened onto

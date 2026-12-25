@@ -43,7 +43,7 @@ namespace SpaceAdventure.Game
         private readonly int _neck;
         private readonly System.Collections.Generic.List<(int bone, float degrees)> _tilt = new();
         private float _pitch;    // degrees, + up
-        private bool _gun;
+        private float _gun;      // 0 none .. 1 a gun in the hands
 
         private BodyTurn(Skeleton3D sk)
         {
@@ -97,17 +97,18 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Once a frame: how far up the body looks (degrees), and whether it holds a gun to point there.</summary>
-        public void Look(float pitch, bool gun)
+        public void Look(float pitch, bool gun, float dt = 1f)
         {
-            if (pitch == _pitch && gun == _gun && _sk.HasMeta(GunMeta)) return;
-            (_pitch, _gun) = (pitch, gun);
-            _sk.SetMeta(GunMeta, gun ? Share(pitch, true).rest + HoldDroop : 0f);
+            float w = Mathf.MoveToward(_gun, gun ? 1f : 0f, Mathf.Max(dt, 0f) / ViewModel.SwapDown);   // with the weapon, up or down
+            if (pitch == _pitch && w == _gun && _sk.HasMeta(GunMeta)) return;
+            (_pitch, _gun) = (pitch, w);
+            _sk.SetMeta(GunMeta, w * (Share(pitch, w).rest + HoldDroop));
         }
 
         /// <summary>A pitch as what each of the three spine bones, and then the neck and the gun, add to it.</summary>
-        internal static (float spine, float rest) Share(float pitch, bool gun)
+        internal static (float spine, float rest) Share(float pitch, float gun)
         {
-            float back = Mathf.Clamp(pitch * (gun ? 0.5f : 0.25f), -SpineMost, SpineMost);
+            float back = Mathf.Clamp(pitch * (0.25f + 0.25f * gun), -SpineMost, SpineMost);
             return (back / 3f, pitch - back);
         }
 

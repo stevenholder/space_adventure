@@ -65,6 +65,7 @@ type entity struct {
 	LastSwingTick  uint32    // tick+1 of the last accepted melee swing (0 = never)
 	Bloom          sim.Bloom // cone-of-fire growth (Phase 28); reset on a weapon switch
 	ReloadUntil    uint32    // Phase 32: the tick a reload ends; shots before it are dropped
+	SwapUntil      uint32    // the tick another weapon is up: shots and swings before it are dropped (docs/MOVES.md "Weapon swap")
 }
 
 // msg is one outbound frame on the client's outbound queue.

@@ -18,6 +18,19 @@ import (
 
 const slotMelee = "melee"
 
+// swapTicks is how long another weapon takes to be ready: swap_down 0.2 s and
+// swap_up 0.3 s (docs/MOVES.md "Weapon swap"), less 2 ticks for a `fire` that
+// arrives a little sooner after its `wield` than it was sent.
+const swapTicks = 10 - 2
+
+// swapped starts the swap when what c holds is another weapon than before (a
+// mod or a skin on the same one is none). Caller holds s.mu.
+func (s *Server) swapped(c *client, before, after store.Stack) {
+	if before.Item != after.Item || before.UID != after.UID {
+		c.entity.SwapUntil = s.tickNo + swapTicks
+	}
+}
+
 // heldItem is what a body with these slots holds: the melee weapon when it
 // asked for it (or carries no gun), else the gun. Zero when neither.
 func heldItem(eq map[string]store.Stack, wantMelee bool) store.Stack {
@@ -62,12 +75,12 @@ func (s *Server) wieldCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	before := heldItem(eq, c.wieldMelee.Load())
 	c.wieldMelee.Store(body.Slot == slotMelee)
 	after := heldItem(eq, c.wieldMelee.Load())
+	s.mu.Lock()
+	s.swapped(c, before, after)
 	if lookOf(after) != lookOf(before) {
-		f := equippedFrame(c.entity.ID, lookOf(after))
-		s.mu.Lock()
-		s.broadcast(f)
-		s.mu.Unlock()
+		s.broadcast(equippedFrame(c.entity.ID, lookOf(after)))
 	}
+	s.mu.Unlock()
 	res.Status = protocol.StatusOK
 	res.Data, _ = json.Marshal(map[string]any{"slot": body.Slot, "item": after.Item})
 	return res
@@ -135,6 +148,10 @@ func (s *Server) swing(c *client, f protocol.Fire, m defs.Melee, uid int64) {
 	}
 	tick := s.tickNo
 	interval := uint32(ticksOf(m.Interval))
+	if tick < c.entity.SwapUntil {
+		s.mu.Unlock()
+		return
+	}
 	// LastSwingTick holds tick+1 so 0 can mean "never" even on tick 0.
 	if c.entity.LastSwingTick != 0 && tick+2 < c.entity.LastSwingTick+interval {
 		s.mu.Unlock()

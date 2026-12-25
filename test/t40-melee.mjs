@@ -119,8 +119,10 @@ console.log(`wield: melee -> ${w1?.body?.item}/${h1}, primary -> ${w2?.body?.ite
 
 // --- swing where we stand ---------------------------------------------------
 const face = tangent([0, 0, 1], norm(me()))
-ws.send(input(0, 0, face, 0, seq++)); await sleep(150)
+ws.send(input(0, 0, face, 0, seq++)); await sleep(50)
 events.length = 0
+ws.send(fire(seq, face)); await sleep(500)   // the cutlass is still coming up (docs/MOVES.md "Weapon swap")
+const early = events.filter(e => e.ev === EV.ATTACK && e.id === myId).length
 ws.send(fire(seq, face)); ws.send(fire(seq, face))      // the second is inside the interval
 await sleep(500)
 const attacks = events.filter(e => e.ev === EV.ATTACK && e.id === myId)
@@ -141,6 +143,7 @@ console.log(`throw: use ${use?.status} ${JSON.stringify(use?.body)}, projectile 
 const checks = [
   ['wield melee holds the cutlass', w1?.status === 0 && w1.body.item === 'melee.sword' && h1 === 'melee.sword'],
   ['wield primary holds the rifle', w2?.status === 0 && w2.body.item === 'weapon.pulse' && h2 === 'weapon.pulse'],
+  ['a swing in the middle of the swap is dropped', early === 0],
   ['a swing is an attack event with no target', attacks.length === 1 && new DataView(attacks[0].raw.buffer, attacks[0].raw.byteOffset).getUint32(0, true) === 0],
   ['a swing fires no shot', shots === 0],
   ['use throws the grenade', use?.status === 0 && use.body.effect?.thrown === true],
