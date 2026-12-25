@@ -43,9 +43,14 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
 Layer 2 -- every OTHER workflow, by marker scan: it fails on the known
 production markers (TS_OAUTH_* secrets, the updates' key, the tailscale action, deploy/prod
 or `kubectl apply -k`, `gh release create/upload/edit`, releases API
-writes, a registry push).
+writes, a registry push). It also holds each of them to read-only: top-level
+`permissions: {contents: read}`, no job with a write permission, no
+`environment:`, no secret but GITHUB_TOKEN, no pull_request_target.
 
-LIMITS, plainly: layer 2 recognises known markers only. It cannot prove
+Every workflow names an action by its full commit, not by a tag: whoever
+controls an action can move its tag, and deploy.yml's run beside the secrets.
+
+LIMITS, plainly: layer 2 recognises known markers and declared access only. It cannot prove
 that an arbitrary new script, action or API call in another workflow does
 not reach production. The real boundary is the `production` environment:
 once TS_OAUTH_* exist only as environment secrets (not repository
@@ -93,6 +98,8 @@ MARKERS = [
     (re.compile(r"docker\s+push|push:\s*true"), "registry push"),
     (re.compile(r"downloads\.sh\s+publish\b|vpk\s+upload"), "upload to the downloads bucket"),
 ]
+PINNED = re.compile(r"\./\S+|[\w./-]+@[0-9a-f]{40}")
+ANY_SECRET = re.compile(r"\bsecrets\b(?!\.GITHUB_TOKEN\b)")
 SECRET = re.compile(r"secrets\.(?!GITHUB_TOKEN\b)[A-Za-z0-9_]+")
 STRICT = re.compile(r"tools/release/resolve-candidate\.sh\s+\"\$RUN_ID\"\s+\"\$SHA\"")
 LAX = re.compile(r"resolve-candidate\.sh\s+--rehearsal")
@@ -265,6 +272,30 @@ def check_deploy(f, doc, errors):
                 err("job release: lacks check-not-superseded.sh --live-build before the publish step")
 
 
+def uses(doc):
+    """Every action and reusable workflow the file names."""
+    for job in (doc.get("jobs") or {}).values():
+        for part in [job, *(job.get("steps") or [])]:
+            if "uses" in part:
+                yield str(part["uses"])
+
+
+def check_other(f, doc, errors):
+    err = lambda m: errors.append(f"{f}: {m}")
+    if doc.get("permissions") != {"contents": "read"}:
+        err(f"top-level permissions must be {{contents: read}}, found {doc.get('permissions')!r}")
+    if "pull_request_target" in flatten(on_block(doc)):
+        err("on: pull_request_target runs a stranger's pull request with this repository's rights")
+    for name, job in (doc.get("jobs") or {}).items():
+        perms = job.get("permissions") or {}
+        if not isinstance(perms, dict) or "write" in perms.values():
+            err(f"job {name}: has a write permission ({perms}); only deploy.yml may")
+        if "environment" in job:
+            err(f"job {name}: names an environment; only deploy.yml may")
+    if ANY_SECRET.search(flatten(doc)):
+        err("reads a secret; only deploy.yml may")
+
+
 def main(root):
     root = pathlib.Path(root)
     errors = []
@@ -279,9 +310,13 @@ def main(root):
         # decision read and its guarded write) never run in a workflow.
         if TEST_HOOK.search(text):
             errors.append(f"{f}: sets {TEST_HOOK.search(text).group(0)} — a test-only hook of tools/release/lib-deploy.sh (QA-STATUS kind proof), never set in a workflow")
+        for u in uses(doc):
+            if not PINNED.fullmatch(u):
+                errors.append(f"{f}: {u} is not pinned to a full commit")
         if f == deploy:
             check_deploy(f, doc, errors)
         else:
+            check_other(f, doc, errors)
             for m in markers(text):
                 errors.append(f"{f}: contains {m} — only deploy.yml (workflow_dispatch) may reach production or publish")
     for e in errors:
