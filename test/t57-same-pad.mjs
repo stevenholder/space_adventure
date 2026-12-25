@@ -23,16 +23,11 @@ const all = await Promise.all(['ann', 'ben', 'cid', 'dot'].map(async (name) => {
   await until(() => c.me())
   return c
 }))
-// One after the other off their berths: a parked ship stands in the way to the next.
-const up = []
-for (const c of all) {
-  if (!await boardShip(c, await until(() => shipsOf(c, c.name).pop()))) { up.push(false); continue }
-  const berth = c.ship().pos
+const out = await Promise.all(all.map(async (c) => {
+  if (!await boardShip(c, await until(() => shipsOf(c, c.name).pop()))) return false
   c.steer = flyAlong(c, () => c.ship().pos)
-  await until(() => c.ship() && len3(sub(c.ship().pos, berth)) > 100, 30000)
-  up.push(until(() => c.phases.some((p) => p.phase === 'arrive'), 90000))
-}
-const out = await Promise.all(up)
+  return until(() => c.phases.some((p) => p.phase === 'arrive'), 90000)
+}))
 check('four ships are in open space', out.every(Boolean), all.map((c) => c.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join()).join(' / '))
 // The closest any two came, all the way in: centre to centre. Coming down they
 // may touch; the hulls have to push them apart again at once.

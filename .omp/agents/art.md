@@ -13,7 +13,7 @@ You are the artist/asset-pipeline engineer on Space Adventure.
 ## Style and budget
 - Low-poly, flat-shaded, bold silhouettes; vertex colors where possible,
   minimal textures. Legible at a glance — silhouette over detail.
-- Budgets: player character ≤ 1,500 tris; hero ship ≤ 2,000 tris; props
+- Budgets: player character ≤ 1,500 tris; props
   (rocks, debris) ≤ 500 tris; keep draw calls low (merge geometry where
   sensible).
 

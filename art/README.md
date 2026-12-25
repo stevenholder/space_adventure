@@ -7,7 +7,7 @@ glTF 2.0 binary (`.glb`) assets, shaders, and the asset manifest.
   script
 - Generation scripts: `art/tools/` (committed; assets rebuild from a clean
   clone)
-- Budgets: player character ≤ 1,500 tris; hero ship ≤ 2,000 tris; props
+- Budgets: player character ≤ 1,500 tris; props
   (rocks, debris) ≤ 500 tris; flat-shaded, vertex colors, bold silhouettes
 - Terrain is **not** an art asset — the server generates the cube-sphere radius
   field and the client builds the mesh from it. `art` owns its material and
