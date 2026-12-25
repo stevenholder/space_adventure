@@ -22,7 +22,7 @@ namespace SpaceAdventure.Game
     {
         public const double Grace = 1.25;        // fire_intervals the bloom holds after a shot
         public const double MovingSpeed = 1.0;   // m/s horizontal: moving
-        public const double StanceMoving = 1.5, StanceAirborne = 2.0;
+        public const double StanceMoving = 1.5, StanceAirborne = 2.0, StanceCrouched = 0.8;
         private const double TickHz = 20;
 
         private double _bloom;
@@ -33,14 +33,15 @@ namespace SpaceAdventure.Game
         /// <summary>A weapon switch: the server resets its bloom too.</summary>
         public void Reset() { _bloom = 0; _last = double.NegativeInfinity; }
 
-        /// <summary>aiming × spread_ads (else × spread_hip, Phase 32), then airborne × 2 or else moving × 1.5 (never both).</summary>
-        public static double Stance(WeaponDef w, bool aiming, bool moving, bool airborne)
+        /// <summary>aiming × spread_ads (else × spread_hip, Phase 32), then airborne × 2, or else moving × 1.5, or else crouched × 0.8.</summary>
+        public static double Stance(WeaponDef w, bool aiming, bool moving, bool airborne, bool crouched = false)
         {
             double m = 1;
             if (aiming) m *= w.SpreadAds > 0 ? w.SpreadAds : 0.25;
             else if (w.SpreadHip > 0) m *= w.SpreadHip; // Phase 32: a laser tightens, a scope widens the hip cone
             if (airborne) m *= StanceAirborne;
             else if (moving) m *= StanceMoving;
+            else if (crouched) m *= StanceCrouched;
             return m;
         }
 

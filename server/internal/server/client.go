@@ -386,6 +386,10 @@ func (c *client) step(t *terrain.Field, colliders []protocol.Collider) {
 			in.Load = sim.LoadDowned // Phase 31: crawl (the client predicts it from its own flag)
 		}
 	}
+	if c.vitals.Dead() {
+		in.ActionMask &^= sim.ActionCrouch | sim.ActionRoll
+		c.entity.State.EndMove()
+	}
 	// Colliders whether or not input has arrived: a body that has not sent
 	// an input yet still gets shoved out of a rover parked on it.
 	in.Colliders = colliders
@@ -415,8 +419,11 @@ func (c *client) flags(tick uint32) uint8 {
 	if c.entity.State.Grounded {
 		f |= protocol.FlagGrounded
 	}
-	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && !c.vitals.Downed() {
+	if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && !c.vitals.Downed() && c.entity.State.Move == sim.MoveNone {
 		f |= protocol.FlagSprinting // aim wins over sprint (Phase 28); a downed body crawls
+	}
+	if c.seat == 0 && !c.vitals.Downed() && !c.vitals.Dead() {
+		f |= c.entity.State.MoveFlags()
 	}
 	switch {
 	case c.vitals.Downed():

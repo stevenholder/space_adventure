@@ -27,8 +27,8 @@ type Shot struct {
 	// Marksmanship efficacy). 0 means 1: a fresh player is bit-identical.
 	DamageMult float64
 	// EyeHeight is how far above the shooter's recorded position the shot
-	// starts, along its rewound up. 0 means eyeHeightMeters (a standing
-	// body); a seated shooter's recorded position is the seat, whose eye is
+	// starts, along its rewound up. 0 means the eye recorded with it, or
+	// eyeHeightMeters (a standing body); a seated shooter's recorded position is the seat, whose eye is
 	// SeatEyeAbove over it (GDD "Rover seats": seat_eye − seat_pos).
 	EyeHeight float64
 	// Shooter is the firing entity's id. Only ever used to look up the
@@ -140,8 +140,10 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 		return Ray{}, Hit{}, false
 	}
 	eh := eyeHeightMeters
-	if s.EyeHeight > 0 {
+	if _, eye := h.ShapeAt(rewindTick, s.Shooter); s.EyeHeight > 0 {
 		eh = s.EyeHeight
+	} else if eye > 0 {
+		eh = eye
 	}
 	origin := Vec(eyePos).Add(Vec(eyeUp).Scale(eh))
 
@@ -190,6 +192,9 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 		rpos, rup, ok := h.At(rewindTick, b.ID)
 		if !ok {
 			continue
+		}
+		if tall, _ := h.ShapeAt(rewindTick, b.ID); tall > 0 {
+			b.Height = tall // as the shooter saw it, crouched or not
 		}
 		feet := Vec(rpos)
 		head := feet.Add(Vec(rup).Scale(b.Height))

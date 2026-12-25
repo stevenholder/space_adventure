@@ -73,6 +73,8 @@ type Archetype struct {
 	// EyeHeight is where a gunner's shot starts above its feet; 0 means a
 	// standing person's eye.
 	EyeHeight float64
+	// TargetEye is the same of the target, lower while it crouches.
+	TargetEye float64
 }
 
 // Brain is one NPC's decision state.

@@ -85,6 +85,7 @@ type cmdWorld struct {
 	Pos        sim.Vec
 	Up         sim.Vec
 	Look       sim.Vec
+	Eye        float64 // over Pos; 0 is a standing body's
 	// Throw launches a thrown charge from the player's hand along Look
 	// (use.go). Takes s.mu itself. Nil in fixtures that never throw.
 	Throw   func(item string, t defs.Throw)
@@ -213,7 +214,11 @@ func aimHeight(npc defs.NPC) float64 {
 // inRangeAt is inRange with the target raised by `height` instead of a
 // person's eye.
 func inRangeAt(w cmdWorld, target sim.Vec, height float64) bool {
-	eye := w.Pos.Add(w.Up.Scale(eyeHeightMeters))
+	high := w.Eye
+	if high == 0 {
+		high = eyeHeightMeters
+	}
+	eye := w.Pos.Add(w.Up.Scale(high))
 	targetUp := terrain.Normalize(terrain.Vec(target))
 	targetEye := target.Add(sim.Vec(targetUp).Scale(height))
 	to := targetEye.Sub(eye)

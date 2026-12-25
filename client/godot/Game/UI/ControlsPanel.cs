@@ -22,6 +22,8 @@ namespace SpaceAdventure.Game.UI
             ("right", "strafe right", Key.D),
             ("sprint", "sprint", Key.Shift),
             ("jump", "jump", Key.Space),
+            ("crouch", "crouch (hold) / slide while sprinting", Key.Ctrl), // docs/MOVES.md
+            ("roll", "roll", Key.C),
             ("interact", "interact / hold", Key.F),
             ("lock", "lock your vehicle / hold: by itself", Key.L), // #338
             ("reload", "reload", Key.R),
@@ -267,7 +269,7 @@ namespace SpaceAdventure.Game.UI
                 if (Tab(id) != tab) continue;
                 bool first = quick ? int.Parse(id.Substring(6)) <= 5 :
  ship ? id is not ("ship_boost" or "ship_cruise" or "ship_power") :
-                    id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "interact" or "execute" or "lock";
+                    id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "crouch" or "roll" or "interact" or "execute" or "lock";
                 var row = Styles.Row(10);
                 (first ? left : right).AddChild(row);
                 bool waiting = Listening == id;

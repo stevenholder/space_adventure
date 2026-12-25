@@ -826,7 +826,8 @@ func (s *Server) tick() {
 		case c.seat == 0:
 			c.step(s.terrain, s.collidersNear(c.entity.ID, sim.Vec(c.entity.State.Pos)))
 			s.stationKeep(c)
-			s.history.Record(tick, c.entity.ID, [3]float64(c.entity.State.Pos), [3]float64(terrain.Normalize(c.entity.State.Pos)))
+			s.history.RecordBody(tick, c.entity.ID, [3]float64(c.entity.State.Pos), [3]float64(terrain.Normalize(c.entity.State.Pos)),
+				c.entity.State.HitHeight(s.reg.Entities["player"].Hitbox.Height), c.entity.State.EyeHeight())
 		case c.seat == 1:
 			// The control seat's input drives the vehicle; the body itself
 			// is attached, not co-simulated (GDD "Seats and occupancy").
@@ -913,7 +914,7 @@ func (s *Server) tick() {
 			if d < 5 { // a respawn teleport is not training
 				switch {
 				case c.seat == 0:
-					if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && c.entity.State.Grounded {
+					if w := c.input.Load(); w != nil && w.ActionMask&protocol.ActionSprint != 0 && w.ActionMask&protocol.ActionAim == 0 && c.entity.State.Grounded && c.entity.State.Move == sim.MoveNone {
 						c.sprintMeters += d
 					}
 				case c.seat == 1:
@@ -959,6 +960,7 @@ func (s *Server) tick() {
 			c.shipPos, c.shipQuat = ent.Pos, ent.Quat
 			c.entity.State.Vel = sim.Vec(ent.Vel)
 			c.entity.State.Grounded = ent.Flags&protocol.FlagGrounded != 0
+			c.entity.State.Move, c.entity.State.MoveTicks, c.entity.State.MoveWait = sim.MoveNone, 0, 0
 		}
 		s.history.Record(tick, c.entity.ID, [3]float64(c.entity.State.Pos), [3]float64(terrain.Normalize(c.entity.State.Pos)))
 	}
@@ -1717,13 +1719,13 @@ func (c *client) credit(p pending) {
 	c.creditXP(func() map[string]int64 { return p.xp })
 }
 
-// poseOf copies the requester's position and look under s.mu: the tick
+// poseOf copies the requester's position, look and eye height under s.mu: the tick
 // writes both in sim.Step while holding it, and a cmd runs on the socket's
 // read goroutine (a -race find, 2026-10-06).
-func (s *Server) poseOf(c *client) (pos, look sim.Vec) {
+func (s *Server) poseOf(c *client) (pos, look sim.Vec, eye float64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return c.entity.State.Pos, c.lookDir()
+	return c.entity.State.Pos, c.lookDir(), c.entity.State.EyeHeight()
 }
 
 // doCmd builds the requester's server-truth cmdWorld and runs their cmd
@@ -1764,7 +1766,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	case protocol.OpVehicleBreach:
 		return s.breachCmd(c, req)
 	}
-	pos, look := s.poseOf(c)
+	pos, look, eye := s.poseOf(c)
 	var result protocol.CmdResult
 	var before, after string
 	var inHand, nowInHand store.Stack
@@ -1796,6 +1798,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			Pos:     pos,
 			Up:      terrain.Normalize(pos),
 			Look:    look,
+			Eye:     eye,
 			FindNPC: s.findNPC,
 			Throw: func(item string, t defs.Throw) {
 				s.mu.Lock()
@@ -2179,6 +2182,9 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	defer s.mu.Unlock()
 	if c.vitals.Downed() || c.vitals.Dead() {
 		return // Phase 31: a downed body holds no weapon
+	}
+	if c.seat == 0 && c.entity.State.Move == sim.MoveRoll {
+		return // both hands are on the ground
 	}
 
 	// Seated, only a rover passenger fires: the driver's hands are on the

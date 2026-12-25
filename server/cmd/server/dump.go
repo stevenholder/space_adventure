@@ -9,6 +9,7 @@ import (
 	"os"
 	"space-adventure/server/internal/defs"
 
+	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 )
@@ -25,6 +26,10 @@ import (
 //	           "facing": [x,y,z]}}
 //	                optional; initial state before the first input line.
 //	                Default: the spawn state (GDD "Spawn").
+//	{"colliders": [{"kind": 0, "center": [x,y,z], "half": [x,y,z],
+//	                "quat": [x,y,z,w]}]}
+//	                optional, before the first input line: what the body
+//	                meets on every tick.
 //	{"input": {"move_x": 1, "move_y": 0, "look": [1,0,0],
 //	           "action_mask": 1}}
 //	                one per simulated tick (20 Hz); all fields optional,
@@ -38,8 +43,16 @@ import (
 // round-trip decimal form, so identical double values print identically on
 // both ends.
 type scriptLine struct {
-	State *scriptState `json:"state"`
-	Input *scriptInput `json:"input"`
+	State     *scriptState     `json:"state"`
+	Colliders []scriptCollider `json:"colliders"`
+	Input     *scriptInput     `json:"input"`
+}
+
+type scriptCollider struct {
+	Kind   uint8      `json:"kind"`
+	Center [3]float32 `json:"center"`
+	Half   [3]float32 `json:"half"`
+	Quat   [4]float32 `json:"quat"`
 }
 
 type scriptState struct {
@@ -63,6 +76,7 @@ type dumpLine struct {
 	Pos      [3]float64 `json:"pos"`
 	Vel      [3]float64 `json:"vel"`
 	Grounded bool       `json:"grounded"`
+	Move     uint8      `json:"move"` // sim.MoveNone, MoveCrouch, ...
 }
 
 func runDump(args []string) error {
@@ -90,6 +104,7 @@ func runDump(args []string) error {
 	state := sim.SpawnState(field)
 	var prevLook sim.Vec
 	havePrevLook, inputSeen := false, false
+	var colliders []protocol.Collider
 
 	enc := json.NewEncoder(os.Stdout)
 	sc := bufio.NewScanner(f)
@@ -113,10 +128,17 @@ func runDump(args []string) error {
 		if l.Input != nil {
 			which++
 		}
+		if l.Colliders != nil {
+			which++
+		}
 		if which != 1 {
-			return fmt.Errorf("dump: line %d: exactly one of state/input per line", lineNo)
+			return fmt.Errorf("dump: line %d: exactly one of state/colliders/input per line", lineNo)
 		}
 		switch {
+		case l.Colliders != nil:
+			for _, k := range l.Colliders {
+				colliders = append(colliders, protocol.Collider{Kind: k.Kind, Center: k.Center, Half: k.Half, Quat: k.Quat})
+			}
 		case l.State != nil:
 			if inputSeen {
 				return fmt.Errorf("dump: line %d: state must precede input lines", lineNo)
@@ -137,6 +159,7 @@ func runDump(args []string) error {
 				ActionMask: l.Input.ActionMask,
 				SprintMult: l.Input.SprintMult,
 				Load:       l.Input.Load,
+				Colliders:  colliders,
 			}
 			// Mirror the server's join: the first step's prevLook is the
 			// spawn (or script) facing.
@@ -150,6 +173,7 @@ func runDump(args []string) error {
 				Pos:      state.Pos,
 				Vel:      state.Vel,
 				Grounded: state.Grounded,
+				Move:     state.Move,
 			}); err != nil {
 				return fmt.Errorf("dump: %w", err)
 			}

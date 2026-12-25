@@ -63,17 +63,18 @@ const ready = new Promise((resolve, reject) => {
 let status = 0
 try {
   await ready
-  const out = execFileSync(
+  const predict = (...more) => process.stdout.write(execFileSync(
     'dotnet',
     ['run', '--project', 'client/simdump', '--nologo', '--',
       '--predict', `ws://127.0.0.1:${PROXY_PORT}/ws`,
       // The connect URL is the proxy, which speaks WebSocket and nothing
       // else; the build worth recording belongs to what is behind it.
-      '--server-origin', `http://${TARGET_HOST}:${TARGET_PORT}`,
-      '--evidence', path.join(root, 'test', 'out', 't6-prediction.json')],
+      '--server-origin', `http://${TARGET_HOST}:${TARGET_PORT}`, ...more],
     { cwd: root, encoding: 'utf8' },
-  )
-  process.stdout.write(out)
+  ))
+  predict('--evidence', path.join(root, 'test', 'out', 't6-prediction.json'))
+  // docs/MOVES.md: crouches, slides and rolls, to a hundredth of a metre.
+  predict('--moves', '--evidence', '')
 } catch (e) {
   process.stdout.write(e.stdout ?? '')
   process.stderr.write(e.stderr ?? `${e.message}\n`)

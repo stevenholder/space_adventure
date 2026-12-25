@@ -1028,14 +1028,18 @@ namespace SpaceAdventure.Game
                 bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
                 if (view.Anim != null)
                 {
-                    if (view.Type == EntityType.Player) view.Anim.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
+                    if (view.Type == EntityType.Player)
+                    {
+                        view.Anim.Move = kv.Value.Move;
+                        view.Anim.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
+                    }
                     view.Anim.Pitch = Mathf.RadToDeg(kv.Value.Pitch);
                 }
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
                     view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
                 Carry(view, !downed);
-                if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null)
+                if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null && !(view.Type == EntityType.Player && Sim.Move.Dashing(kv.Value.Move)))
                 {
                     view.StepDist += view.Speed * dt;
                     if (view.StepDist > (view.Speed > CharacterAnim.SprintAt ? 1.0f : 0.75f))

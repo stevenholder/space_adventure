@@ -39,7 +39,7 @@ namespace SpaceAdventure.Game
         /// <summary>Clips that play once and hold: dying, flinching, a creature's attack, and the first-person fire and reload.</summary>
         internal static bool OneShot(string name) =>
             name == "die" || name == "revive" || name.StartsWith("fp_fire") || name.StartsWith("fp_reload") || name.StartsWith("hit")
-            || name.StartsWith("jump") || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack");
+            || name.StartsWith("jump") || name == "roll" || name == "climb" || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack");
 
         /// <summary>
         /// Hold family suffix ("" or "_pistol"): `name + Class` when the body
@@ -59,7 +59,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         public void Hit(double now)
         {
-            if (_current == "die") return;
+            if (_current == "die" || (Move != Sim.Move.None && HasMove(Move))) return;   // the flinch is a standing one
             string clip = Armed && _player.HasAnimation("hit_armed") ? Clip(_player, "hit_armed", Class) : "hit";
             if (!_player.HasAnimation(clip)) return;
             _player.SpeedScale = 1f;
@@ -277,6 +277,24 @@ namespace SpaceAdventure.Game
             return land;
         }
 
+        /// <summary>The body's Sim.Move (a player's row, or our own state).</summary>
+        public byte Move;
+        private static readonly string[] MoveClips = { "", "crouch_idle", "slide", "roll" };
+        /// <summary>Whether the body can draw that move; without it keeps its gait.</summary>
+        internal bool HasMove(byte move) => move < MoveClips.Length && _player.HasAnimation(MoveClips[move]);
+
+        private float _swung;   // degrees the whole body is turned from its facing toward where it slides or rolls
+
+        /// <summary>A slide or roll goes where the body travels, not where it looks; after it (null) the body turns back.</summary>
+        private void Swing(Vector3? travel, float dt)
+        {
+            if (_model == null || (travel == null && _swung == 0f)) return;
+            float to = travel is Vector3 v ? Mathf.Wrap(BodyTurn.Heading(_model.GlobalBasis, v) + _swung, -180f, 180f) : 0f;
+            _swung = Mathf.Lerp(_swung, to, 1f - Mathf.Exp(-25f * dt));
+            if (travel == null && Mathf.Abs(_swung) < 0.5f) _swung = 0f;
+            _model.Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad(_swung)) * _rest.Basis, _rest.Origin);
+        }
+
         /// <summary>The gait the last Drive chose (0 idle, 1 walk, 2 sprint).</summary>
         public int Gait => _gait;
 
@@ -330,7 +348,9 @@ namespace SpaceAdventure.Game
         public void Drive(float speed, bool dead, bool downed = false, Vector3 move = default)
         {
             float dt = Mathf.Max((float)Clock.Dt, 0f);
-            bool stepping = !dead && !downed && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
+            bool dashing = !dead && !downed && Sim.Move.Dashing(Move) && HasMove(Move);
+            Swing(dashing ? move : null, dt);
+            bool stepping = !dead && !downed && !dashing && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
             _turns?.Look(dead || downed ? 0f : Pitch, Armed && !Class.StartsWith("_melee"), dt);
             bool back = _turns != null && _turns.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
@@ -358,6 +378,15 @@ namespace SpaceAdventure.Game
                     return;
                 }
             }
+            if (dashing)
+            {
+                string dash = MoveClips[Move];
+                _player.SpeedScale = 1f;
+                _flinchUntil = 0;
+                if (dash != _current) _player.Play(dash, 0.08);
+                _current = dash;
+                return;
+            }
             bool fall = !_player.HasAnimation("die") && _model != null;
             if (fall) Fall(dead);
             _gait = dead ? 0 : GaitFor(speed, _gait);
@@ -368,6 +397,8 @@ namespace SpaceAdventure.Game
             int gait = _gait;
             if (want == "sprint" && !_player.HasAnimation(want)) { want = "walk"; gait = 1; }
             if (want == "walk" && !_player.HasAnimation(want)) { want = "idle"; gait = 0; }
+            bool crouched = !dead && Move == Sim.Move.Crouch && HasMove(Move);
+            if (crouched) want = _gait > 0 ? "crouch_walk" : "crouch_idle";
             if (Armed && !dead && _player.HasAnimation(want + "_armed")) want = Clip(_player, want + "_armed", Class);
             bool flinching = !dead && Clock.Now < _flinchUntil;
             if (dead || flinching) _player.SpeedScale = 1f;   // one-shots run at their own length (a slowed die outlived its linger)
@@ -376,7 +407,7 @@ namespace SpaceAdventure.Game
                 // Only the bodies human.py builds carry gaits timed to a ground
                 // speed (they also carry the fp_* set); a creature's clips come
                 // from its pack at their own pace and keep it.
-                float to = _timed ? RateFor(gait, speed) * (back ? -1f : 1f) : 1f;
+                float to = _timed ? (crouched && gait > 0 ? Mathf.Clamp(speed / (float)Sim.Move.CrouchSpeed, MinRate, MaxRate) : RateFor(gait, speed)) * (back ? -1f : 1f) : 1f;
                 float k = 1f - Mathf.Exp(-RateEase * Mathf.Max((float)Clock.Dt, 0f));
                 _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, to, k);
             }

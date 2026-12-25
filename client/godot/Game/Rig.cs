@@ -42,6 +42,8 @@
 //   -rigBody <asset>        the local body for a shot (char.ubc, char.player.f, ...)
 //   -uiAim                  hold aim-down-sights for the shot
 //   -uiWalk                 walk forward through the shot
+//   -uiCrouch <s>           0: crouch all the time; else in the last second of every s
+//                           (with -uiWalk it slides). -uiRoll <s>: roll that often while it moves
 //   -uiStrafe               step right through the shot
 //   -uiTurn <px>            turn right <px> mouse pixels a frame through the shot (arm sway)
 //   -uiFlinch <secs>        nearest body flinches; shot that far in
@@ -144,6 +146,8 @@ namespace SpaceAdventure.Game
         private bool _rigLamp;
         private bool _rigAutoParty; // accept any party invite
         private bool _rigBack;      // step backwards
+        private static double Seconds(string arg) => double.TryParse(Arg(arg), NumberStyles.Float, CultureInfo.InvariantCulture, out double s) ? s : -1;
+        private double _rigCrouch = Seconds("-uiCrouch"), _rigRoll = Seconds("-uiRoll"), _rigRollAt;
         private bool _rigStrafe;    // -uiStrafe: hold D through the shot
         private bool _rigArmed;
         private string _rigHold;    // -rigHold <item>: hold this item for the shot
@@ -281,6 +285,9 @@ namespace SpaceAdventure.Game
                 li.ActionMask |= Net.Action.Sprint;
                 if (_rigJump) li.ActionMask |= Net.Action.Jump;
             }
+            if (_rigCrouch >= 0 && (_rigCrouch == 0 || Clock.Now % _rigCrouch > _rigCrouch - 1)) li.ActionMask |= Net.Action.Crouch;
+            if (!_rigWalk && !_rigStrafe) _rigRollAt = Clock.Now + _rigRoll;
+            else if (_rigRoll > 0 && Clock.Now >= _rigRollAt) { li.RollPressed = true; _rigRollAt = Clock.Now + _rigRoll; }
             if (_rigFire) li.FirePressed = true;
             if (_rigInteract) { li.InteractPressed = true; _rigInteract = false; }
             if (_rigBack) li.MoveY = -1;

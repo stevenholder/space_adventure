@@ -100,30 +100,37 @@ Keys: crouch Ctrl (hold), roll C, both rebindable.
 | Body | Hit height | Eye |
 |---|---|---|
 | standing | 1.8 | 1.7 |
-| crouched | 1.2 | 1.1 |
+| crouched | 1.3 | 1.1 |
 | sliding, rolling | 1.0 | 0.8 |
 
-(Standing is whatever `entities.json` and `eye_height` say; the table shows it for comparison.)
+(Standing is whatever the player's def and `eye_height` say; the table shows it for comparison. The hit
+height is the end of the capsule's axis, as for every body: its round top reaches `hitbox_radius`, 0.35 m, higher.)
 
 `State` carries `move` (0 none, 1 crouch, 2 slide, 3 roll, 4 climb), `move_ticks` left, `move_wait`
 left and `move_to` (slide and roll: the unit direction; climb: where the feet go). In `Step`, after the
 mode is known:
 
 1. `move_wait` counts down when no move runs.
-2. Pinned, downed or dragging: no move, `move_ticks` 0.
+2. Pinned, downed or dragging: no move, `move_ticks` 0; a slide or roll that this ends starts `move_wait` too.
 3. A running slide or roll keeps its direction, turned into the tangent plane, and sets the velocity
    over the ground; wish and aim are ignored. It ends at 0 ticks, when it leaves the ground, or when
-   something stopped it (less than 1.5 m/s left after the colliders). A jump ends a slide and jumps.
+   something stopped it (less than 1.5 m/s left after the colliders). A jump ends a slide and jumps; a
+   roll ignores it.
    Then `move_wait` starts.
 4. On the ground, `move_wait` 0 and not over weight: roll bit → roll, along the wish or else the facing.
-   Crouch and sprint bits at `slide_from` or more → slide, along the velocity.
-5. Else crouch bit → crouched (no sprint; a jump stands up), or standing.
+   Crouch and sprint bits at `slide_from` or more → slide, along the velocity, unless the same input aims
+   (aim wins over sprint) or jumps. With the roll bit too, it rolls.
+5. Else crouch bit → crouched (no sprint; a jump stands up), or standing. In the air nobody begins to
+   crouch; a crouched body that a bump lifts off the ground stays crouched. Over weight, `crouch_speed` is
+   × 0.75 like the walk.
 
 - The collision shape does not change: it is the chest sphere, which already fits where a crouched body
   does. So nobody can be stuck under something, unable to stand.
 - The server records hit height and eye with each position in the history, so a shot is judged against
-  the body as the shooter saw it. A shooter's own shot, and what an NPC can see of a player, use the eye.
-- Firing: crouched and sliding yes, rolling and climbing no. No dodge immunity.
+  the body as the shooter saw it. A shooter's own shot, what an NPC can see of a player and
+  where it aims, and the server's look check of an interaction use the eye.
+- Firing and swinging: crouched and sliding yes, rolling and climbing no. No dodge immunity. Sprinting XP
+  counts only while no move runs.
 - Flags of a player row (type `0x0001`, not downed), bits `0x10`, `0x40` and `0x80` together:
   `0x40` crouched, `0x80` rolling, `0xC0` sliding, `0x10` climbing, `0x50` dragging someone.
   On other entities these bits mean what they did.
@@ -131,6 +138,10 @@ mode is known:
   it takes those of the acknowledged input if the row's flags say the same move, else the row's move
   with 0 ticks left.
 - Seats, orbital training and the station deck's own simulation have none of these moves.
+- An open panel starts no crouch and no roll (Ctrl picks rows in the bags); one that was held stays.
+- Drawn: a body with the clips crouches, slides and rolls; a slide or roll is turned to where it travels.
+  Without them it keeps its gait.
+- The own view: the eye goes to its height in about 0.12 s, a roll lowers the gun and does not turn the camera.
 
 ## 5. Climb
 

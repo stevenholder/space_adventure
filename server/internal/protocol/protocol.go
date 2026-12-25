@@ -68,6 +68,8 @@ const (
 	ActionJump       uint16 = 0x0002
 	ActionBoost      uint16 = 0x0004 // Phase 5
 	ActionAim        uint16 = 0x0008 // Phase 28: aiming down sights (on foot)
+	ActionCrouch     uint16 = 0x0040 // on foot, a level (docs/MOVES.md)
+	ActionRoll       uint16 = 0x0080 // on foot, in one input for each press
 	ActionEnginesOff uint16 = 0x0020 // the pilot has switched the engines off (mode 1), a level
 	ActionCruise     uint16 = 0x0010 // cruise drive (mode 1), a level: held while the pilot wants it
 )
@@ -98,8 +100,12 @@ const (
 	FlagFiring       uint8 = 0x08
 	FlagSpace        uint8 = 0x10 // Phase 5: the ship is in the space regime
 	FlagDowned       uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
-	FlagCruising     uint8 = 0x40 // a ship in cruise
-	FlagCharging     uint8 = 0x80 // a ship whose cruise drive charges
+	// On a player who is not downed, these bits together are its move.
+	FlagCrouched uint8 = 0x40
+	FlagRolling  uint8 = 0x80
+	FlagSliding  uint8 = 0xc0
+	FlagCruising uint8 = 0x40 // a ship in cruise
+	FlagCharging uint8 = 0x80 // a ship whose cruise drive charges
 )
 
 // cmd opcodes (PROTOCOL.md constants).

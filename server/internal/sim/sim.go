@@ -51,6 +51,10 @@ const (
 	// ActionAim (Phase 28) is aiming down sights: on foot it caps the
 	// target speed at WalkSpeed·AimMoveMult and the sprint bit is ignored.
 	ActionAim uint16 = 0x0008
+	// ActionCrouch is a level; ActionRoll is set in one input for each press
+	// (moves.go).
+	ActionCrouch uint16 = 0x0040
+	ActionRoll   uint16 = 0x0080
 )
 
 // mode is the per-tick movement mode partition (GDD integrator step 3).
@@ -69,6 +73,13 @@ type State struct {
 	Vel      Vec  // velocity (m/s, world frame)
 	Grounded bool // carried from the previous tick (GDD mode partition)
 	Facing   Vec  // held facing (unit, ~tangent to the surface)
+
+	// The move beside walking (moves.go): which, the ticks left of a slide or
+	// roll and its direction, and the ticks before the next one may start.
+	Move      uint8
+	MoveTicks uint8
+	MoveWait  uint8
+	MoveTo    Vec
 }
 
 // Input is one tick of command state (GDD "Input"), exactly the fields of
@@ -196,12 +207,18 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 
 	// 4. Acceleration.
 	wish := s.Facing.Scale(my).Add(right.Scale(mx))
+	stepMove(s, in.ActionMask, in.Load, wish, up, mode, sprint, jump)
 	hasTarget := wish.Len() > EpsDeg
 	target := Vec{}
 	if hasTarget {
 		speed := WalkSpeed
 		if in.Load == LoadDowned {
 			speed = CrawlSpeed // loadMult stays 1: crawl ignores weight
+		} else if s.Move == MoveCrouch {
+			speed = CrouchSpeed
+			if aim {
+				speed = CrouchAimSpeed
+			}
 		} else if aim {
 			speed = WalkSpeed * AimMoveMult
 		} else if sprint {
@@ -211,7 +228,10 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	}
 	switch mode {
 	case modeGround:
-		if hasTarget {
+		if s.Dashing() {
+			s.dash(up)
+			jump = false
+		} else if hasTarget {
 			s.Vel = approach(s.Vel, target, AccelGround*dt)
 		} else {
 			s.Vel = s.Vel.Scale(math.Exp(-FrictionGround * dt))
@@ -258,6 +278,9 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	seatTreads(s, pOld, mode == modeGround, in.Colliders)
 	if t.Deck != nil {
 		t.Deck.Keep(&s.Pos, &s.Vel, BodyRadius)
+	}
+	if s.Dashing() && tangential(s.Vel, terrain.Normalize(s.Pos)).Len() < MoveStopped {
+		s.EndMove() // something stopped it
 	}
 	return look
 }

@@ -137,7 +137,7 @@ formula or a named reference to one. There are no prose-only rules in this
 section.
 
 - Controls: WASD — move (local to facing); mouse — look; Shift — sprint;
-  Space — jump.
+  Space — jump; Ctrl (hold) — crouch, or slide out of a sprint; C — roll.
 - Units: 1 unit = 1 m. Positions are world-space Cartesian with the planet
   centre at the origin.
 - **There is no global "up".** Local up is `normalize(pos)` — the radial
@@ -207,7 +207,7 @@ Sanitize before use:
 |---|---|---|
 | `move_x`, `move_y` | each clamped to [−1, 1]; the pair clamped to unit length (a diagonal must not be 1.41× faster); non-finite → 0 | 0 |
 | `look_dir` | normalized, then `clampLook` (below); non-finite or shorter than `eps_degen` → the last applied input's look | the spawn look |
-| `action_mask` | `0x0001` sprint, `0x0002` jump; other bits ignored | 0 |
+| `action_mask` | `0x0001` sprint, `0x0002` jump, `0x0008` aim, `0x0040` crouch (a level), `0x0080` roll (one input per press); other bits ignored | 0 |
 
 - **Axis mapping:** `move_y` is forward (along the facing), `move_x` is right
   (along `facing × up`) — W = +y, D = +x, S is exactly −forward.
@@ -432,6 +432,10 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `walk_speed` | 4.5 | m/s | brisk human walk; the faction settlements are 4:27–5:33 from the port |
 | `sprint_speed` | 7.5 | m/s | ~30 km/h; the faction settlements in 2:40–3:20 |
 | `aim_move_mult` | 0.5 | × | Phase 28: while the aim bit (`0x0008`) is set, on-foot target speed is `walk_speed · aim_move_mult` = 2.25 m/s and the sprint bit is ignored — aim wins. Aiming down sights is a commitment: it tightens the cone and slows you |
+| `crouch_speed` | 2.0 | m/s | #496: crouched, the sprint bit ignored; 1.5 while aiming |
+| `slide_from`, `slide_ticks`, `slide_speed` | 6.0, 18, 8.0 → 3.0 | m/s, ticks, m/s | crouch at a sprint slides: 0.9 s, slowing linearly, about 5 m |
+| `roll_ticks`, `roll_speed` | 14, 6.5 | ticks, m/s | 0.7 s, 4.55 m |
+| `move_wait` | 20 | ticks | after a slide or a roll, before the next |
 | `accel_ground` | 50 | m/s² | `walk_speed/accel_ground` = 0.09 s from 0 to walk — input registers within a tenth of a second |
 | `friction_ground` | 8 | 1/s | `v *= exp(−friction·dt)` with no move input: to 9 % of speed in 0.3 s — ~3× slower than the accel ramp, so stopping has weight |
 | `accel_air` | 8 | m/s² | 1/6 of `accel_ground` — air control steers, momentum dominates; no friction while airborne |
@@ -446,7 +450,7 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `normal_eps` | 2 | deg | finite-difference offset for the surface normal — ~5 m at the surface, ~1.5 grid cells, so the slope test is not kink-noisy |
 | `wall_tol` | 1e-3 | m | bisection tolerance for wall contact — 1 mm, far below the 5 % conformance tolerance |
 | `eps_degen` | 1e-6 | — | numeric-degeneracy threshold for direction normalization (unit-vector dot products) |
-| `eye_height` | 1.7 | m | camera offset above the foot position (client only — the server sim does not use it) |
+| `eye_height` | 1.7 | m | camera offset above the foot position; the server's shots, NPC sight and look checks start there too. Crouched 1.1, sliding or rolling 0.8 |
 | `near_clip` | 0.05 | m | first-person near plane (client only); a default 0.1 m slices through the player's own chest when looking straight down — see "First-person body" |
 | `far_clip` | 10,000 | m | first-person far plane (client only): the horizon is 71 m away, the rest is for the station and the worlds in the sky |
 | `capsule_radius` | 0.4 | m | body collision radius, declared now so M1 prop collision and M2 vehicle collision have a number; M1 terrain collision uses the foot point and must not use this |
@@ -498,10 +502,17 @@ step(state, input, terrain, dt):
   in_contact ← |pos| − radius(terrain, up) ≤ ground_snap
   mode ← GROUND if grounded, else SLIDE if in_contact, else AIR
 
+  # 3b. The move: crouch, slide, roll (docs/MOVES.md part 4 has the rules). It
+  #     may replace the speed below; a running slide or roll replaces the whole
+  #     of step 4 in GROUND: vel ← move_to · its speed. Without the crouch and
+  #     roll bits the step is what it was, bit for bit.
+  move ← stepMove(state, crouch, roll, sprint, jump, ŵ, mode)
+
   # 4. Acceleration — per mode
   w      ← (move_x, move_y)
   ŵ      ← facing·w.y + right·w.x
   speed  ← walk_speed·aim_move_mult if aim else (sprint_speed if sprint else walk_speed)
+  if move = crouch: speed ← 1.5 if aim else crouch_speed
   target ← (ŵ/|ŵ|)·speed  if |ŵ| > eps_degen  else  0    # binary: stick magnitude does not scale speed
   if mode = GROUND:
       if target ≠ 0: vel ← approach(vel, target, accel_ground·dt)
@@ -527,6 +538,8 @@ step(state, input, terrain, dt):
 
   # 7. Terrain resolution — the single writer of grounded
   (pos, vel, grounded) ← resolve(pos_old, pos, vel, mode, terrain)
+
+  # 8. A slide or roll that something stopped (< 1.5 m/s over the ground) ends
 ```
 
 Helpers (both ends implement these exactly):
@@ -1558,7 +1571,7 @@ electric drive that stands is silent. All of it follows how the vehicle is
 drawn moving (`MotorRules.cs`), with the tyres on dirt under it.
 
 **Controls.** A CONTROLS page off the same menu lists every game key
-(move, sprint, jump, interact, reload, swap, the five panels, the ten
+(move, sprint, jump, crouch, roll, interact, reload, swap, the five panels, the ten
 hotbar slots) and rebinds one on a click and a key press; Esc cancels,
 a key already in use swaps with the one vacated, RESET DEFAULTS puts
 WASD back. Binds are physical keys (WASD is WASD on any layout) and
@@ -3451,7 +3464,7 @@ back. Decay is computed lazily from tick numbers at the next shot — no
 per-tick work, nothing persisted. `stance` multiplies: aiming (the aim bit set
 in the input in effect for the shot) × `spread_ads`; moving (horizontal speed
 > 1.0 m/s) × 1.5; airborne (not grounded) × 2.0 — airborne replaces moving,
-never both. A seated gunner's stance is 1 (the aim bit is ignored in a seat).
+never both; crouched, on the ground and not moving × 0.8 (`crouch_spread`, #496). A seated gunner's stance is 1 (the aim bit is ignored in a seat).
 Changing the primary weapon resets the bloom. Recoil (`recoil_*`) is the
 client's to apply and the player's to control; the server only passes the
 numbers through `defs` and never moves the aim for it.
@@ -3547,7 +3560,9 @@ grenades (12 %).
 - **Hitbox: one vertical capsule per entity**, `hitbox_radius` around the
   segment from `pos` (feet) to `pos + up · hitbox_height`. Target dummies use
   the same capsule shape with their own numbers. `up` is the entity's own
-  radial up, not the shooter's.
+  radial up, not the shooter's. A crouched player's height is 1.3 m, a sliding
+  or rolling one's 1.0 m; it is recorded with the position, so a shot meets the
+  body as the shooter saw it.
 - Damage applies server-side only, on the tick the shot resolves, and emits a
   `hit` event; reaching 0 emits `death` and sets the `dead` flag.
 - **Players cannot be damaged in Phase 2.** Only target dummies take damage.

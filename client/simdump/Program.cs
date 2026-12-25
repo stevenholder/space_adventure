@@ -51,7 +51,8 @@ internal static partial class Program
         if (Array.IndexOf(args, "--predict") >= 0)
             return Predict(Arg(args, "--predict"), Arg(args, "--evidence"),
                            Array.IndexOf(args, "--server-origin") >= 0
-                               ? Arg(args, "--server-origin") : null);
+                               ? Arg(args, "--server-origin") : null,
+                           Array.IndexOf(args, "--moves") >= 0);
         if (Array.IndexOf(args, "--authority") >= 0)
             return Authority(Arg(args, "--authority"), Arg(args, "--evidence"));
         int rockAt = Array.IndexOf(args, "--rocks");
@@ -86,8 +87,9 @@ internal static partial class Program
         return args[i + 1];
     }
 
-    private static Vec3 ReadVec(JsonElement e) =>
-        new Vec3(e[0].GetDouble(), e[1].GetDouble(), e[2].GetDouble());
+    private static Vec3 ReadVec(JsonElement e, bool single = false) => single
+        ? new Vec3(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle())
+        : new Vec3(e[0].GetDouble(), e[1].GetDouble(), e[2].GetDouble());
 
     private static string F(double d) => d.ToString("R", CultureInfo.InvariantCulture);
 
@@ -114,6 +116,7 @@ internal static partial class Program
         var state = Step.SpawnState(field);
         Vec3 prevLook = Vec3.Zero;
         bool havePrevLook = false;
+        var colliders = new List<SpaceAdventure.Sim.Collider>();
         int tick = 0;
         var outBuf = new StringBuilder();
 
@@ -135,6 +138,21 @@ internal static partial class Program
                 };
                 continue;
             }
+            if (root.TryGetProperty("colliders", out var rows))
+            {
+                foreach (var k in rows.EnumerateArray())
+                {
+                    var q = k.GetProperty("quat");
+                    colliders.Add(new SpaceAdventure.Sim.Collider
+                    {
+                        Kind = (SpaceAdventure.Sim.ColliderKind)k.GetProperty("kind").GetByte(),
+                        Center = ReadVec(k.GetProperty("center"), single: true),
+                        Half = ReadVec(k.GetProperty("half"), single: true),
+                        Rot = new Quat(q[0].GetSingle(), q[1].GetSingle(), q[2].GetSingle(), q[3].GetSingle()),
+                    });
+                }
+                continue;
+            }
             if (!root.TryGetProperty("input", out var ie)) continue;
 
             var inp = new Input
@@ -145,6 +163,7 @@ internal static partial class Program
                 ActionMask = ie.GetProperty("action_mask").GetInt32(),
                 SprintMult = ie.TryGetProperty("sprint_mult", out var sm) ? sm.GetDouble() : 0,
                 Load = ie.TryGetProperty("load", out var ld) ? ld.GetInt32() : 0,
+                Colliders = colliders.ToArray(),
             };
             if (!havePrevLook) { prevLook = state.Facing; havePrevLook = true; }
             prevLook = Step.Apply(ref state, inp, prevLook, field, Rules.DT);
@@ -153,6 +172,7 @@ internal static partial class Program
                   .Append(",\"pos\":[").Append(F(state.Pos.X)).Append(',').Append(F(state.Pos.Y)).Append(',').Append(F(state.Pos.Z))
                   .Append("],\"vel\":[").Append(F(state.Vel.X)).Append(',').Append(F(state.Vel.Y)).Append(',').Append(F(state.Vel.Z))
                   .Append("],\"grounded\":").Append(state.Grounded ? "true" : "false")
+                  .Append(",\"move\":").Append(state.Move)
                   .Append("}\n");
             tick++;
         }
@@ -1209,6 +1229,29 @@ internal static partial class Program
         };
     }
 
+    /// <summary>docs/MOVES.md: two slides, two rolls and a crouched walk, there and back along the route.</summary>
+    private static Script MovesScript(TerrainField t, Route route)
+    {
+        const int Sprint = SpaceAdventure.Sim.Action.Sprint, Crouch = SpaceAdventure.Sim.Action.Crouch, Roll = SpaceAdventure.Sim.Action.Roll;
+        var steps = new System.Collections.Generic.List<(double y, int mask, int ticks)> { (0, 0, IdleTicks) };
+        foreach (int way in new[] { 1, -1 })
+            steps.AddRange(new (double, int, int)[] {
+                (way, Sprint, 15), (way, Sprint | Crouch, Move.SlideTicks + 6), (way, Sprint, Move.WaitTicks),
+                (way, Sprint | Roll, 1), (way, Sprint, Move.RollTicks + 4), (0, Crouch, 8) });
+        var inputs = new System.Collections.Generic.List<Input>();
+        State st = Step.SpawnState(t);
+        Vec3 last = st.Facing;
+        double az = route.Az * Deg;
+        foreach (var (y, mask, ticks) in steps)
+            for (int i = 0; i < ticks; i++)
+            {
+                var inp = new Input { MoveY = y, LookDir = TrackTangent(az, ArcOf(st.Pos, az, route.R0), route.R0), ActionMask = mask };
+                last = Step.Apply(ref st, inp, last, t, TickDt);
+                inputs.Add(inp);
+            }
+        return new Script { Inputs = inputs.ToArray(), Route = route };
+    }
+
     private sealed class Snap
     {
         public uint T;
@@ -1224,7 +1267,7 @@ internal static partial class Program
         public int Ahead;
     }
 
-    private static int Predict(string url, string evidencePath, string serverOrigin)
+    private static int Predict(string url, string evidencePath, string serverOrigin, bool moves)
     {
         using var net = new NetClient();
         net.Connect(url, "qa-t6", $"t6-{Guid.NewGuid():N}");
@@ -1260,9 +1303,12 @@ internal static partial class Program
             $"route az={script.Route.Az:F1} flat={script.Route.FlatLen:F1} m " +
             $"slope={script.Route.SlopeFrom:F1}..{script.Route.SlopeTo:F1} m jumpTick={script.JumpTick}");
 
+        if (moves) script = MovesScript(terrain, script.Route);
+
         var predictor = new Predictor();
         predictor.Seed(terrain, colliders);
 
+        double worst = 0;
         var snaps = new System.Collections.Generic.List<Snap>();
         ushort seq = 0;
         int k = 0;
@@ -1296,7 +1342,8 @@ internal static partial class Program
 
                     int pendBefore = predictor.PendingCount;
                     predictor.Reconcile(rec.Auth, new Vec3(row.VelX, row.VelY, row.VelZ),
-                                        st.Facing, row.Grounded, snap.AckSeq);
+                                        st.Facing, row.Grounded, snap.AckSeq, row.Move);
+                    if (seq > IdleTicks) worst = Math.Max(worst, predictor.LastCorrection);
                     rec.Post = predictor.State.Pos;
                     rec.Ahead = predictor.PendingCount;
                     if (Environment.GetEnvironmentVariable("T6_DEBUG") != null && snaps.Count < 12)
@@ -1375,6 +1422,16 @@ internal static partial class Program
 
         double p95 = P(0.95);
         _failed = 0;
+        if (moves)
+        {
+            Check("the run was actually under injected latency", net.RttMs >= 80, $"rtt={net.RttMs:F1} ms");
+            Check("moves: enough snapshots to mean anything", errs.Count >= 50, $"n={errs.Count}");
+            Check("moves: crouches, slides and rolls are predicted to under 1 cm", errs.Count > 0 && P(0.95) < 0.01,
+                  $"p95={p95:E3} m, max={errs[^1]:E3} m, largest correction {worst:F3} m");
+            Check("moves: the server never pulls the player backward", snapbacks == 0, $"{snapbacks} snap-backs");
+            Console.WriteLine(_failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({_failed})");
+            return _failed == 0 ? 0 : 1;
+        }
         Check("c6 pairs enough snapshots to mean anything", errs.Count >= 50, $"n={errs.Count}");
         Check("c6 p95 prediction error under the budget", errs.Count > 0 && p95 < GateP95M,
               $"p95={p95:E3} m (budget {GateP95M} m), p50={P(0.5):E3}, max={(errs.Count > 0 ? errs[^1] : double.NaN):E3}");
@@ -1492,7 +1549,7 @@ internal static partial class Program
                                 // The reconcile that answers the corruption.
                                 predictor.Reconcile(
                                     authPos, new Vec3(row.VelX, row.VelY, row.VelZ),
-                                    look, row.Grounded, snap.AckSeq);
+                                    look, row.Grounded, snap.AckSeq, row.Move);
                                 snapDist = (predictor.State.Pos - authPos).Length;
                                 corrected = true;
                                 correctedAtMs = Elapsed();
@@ -1502,7 +1559,7 @@ internal static partial class Program
 
                             predictor.Reconcile(
                                 authPos, new Vec3(row.VelX, row.VelY, row.VelZ),
-                                look, row.Grounded, snap.AckSeq);
+                                look, row.Grounded, snap.AckSeq, row.Move);
 
                             // Corrupt once, after the walk, on a snapshot so
                             // the offset is measured against a fresh truth.

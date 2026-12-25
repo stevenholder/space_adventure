@@ -131,7 +131,10 @@ Constants:
   (2.25 m/s) and the sprint bit is ignored (both sims, GDD integrator step
   4; the snapshot's sprinting flag stays clear); a shot fired while the
   input in effect carries it draws from the weapon's cone × `spread_ads`
-  (GDD "Cone of fire"). Ignored in a seat. Other bits ignored.
+  (GDD "Cone of fire"). Ignored in a seat. `0x0040` crouch (mode 0, #496): a level, held as long as the
+  key; at a sprint it slides. `0x0080` roll (mode 0): set in ONE input for each press.
+  Both by [MOVES.md](MOVES.md) part 4; a client that sets neither moves as before.
+  Other bits ignored.
   Engines (#467): `0x0020` engines off (mode 1): the pilot has switched them off. A
   level like cruise; while it is set the server ignores the rest of the input and
   the ship falls. A client that never sets it has engines that run.
@@ -173,6 +176,9 @@ Constants:
   `0x80` is carrying goods and `0xc0` is an exchange (a delivery for
   the porter, a conversation for the courier and runner). Other entities
   send zero in these bits. The activities have no inventory effects.
+  Of a player (type `0x0001`, neither `dead` nor `downed`) the bits `0x10`, `0x40` and `0x80` together are its
+  move (#496): `0x40` crouched, `0x80` rolling, `0xc0` sliding; none of them standing. While one is set
+  `sprinting` is clear. Reserved: `0x10` climbing, `0x50` dragging.
   Cruise drive (#342): on a **ship** (`0x0002`) the
   same two bits mean `0x40` cruising and `0x80` charging, never both. A reader
   looks at the entity type first. How far the charge is, is not sent: the pilot's
@@ -271,8 +277,8 @@ Constants:
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
   *Reserved, each built by its own pull request* ([MOVES.md](MOVES.md)): `0x0027` `grab`, `0x0028` `let_go`,
-  `0x0029` `emote`; event `0x001D` `drag`; `action_mask` `0x0040` crouch, `0x0080` roll (mode 0);
-  the row flags `0x10`, `0x40`, `0x80` of a player.
+  `0x0029` `emote`; event `0x001D` `drag`;
+  the row flags `0x10` and `0x50` of a player, and `0x10` and `0x40` of a downed one.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.

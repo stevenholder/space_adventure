@@ -1285,6 +1285,14 @@ void fragment() {
         }
 
         /// <summary>
+        /// The own body's Sim.Move: a roll lowers the gun, and the legs under
+        /// the eye crouch and slide where the body has the clips.
+        /// </summary>
+        public byte Move;
+        /// <summary>False while the drawn body would stand or tumble around a lowered eye: no clips for the move, or a roll.</summary>
+        public bool BodyFollows => Move == Sim.Move.None || (Move != Sim.Move.Roll && _bodyAnim?.HasMove(Move) == true);
+
+        /// <summary>
         /// The arms holder's rest: the body's eye (0, 1.7, 0) on the camera
         /// and its forward down −Z. `Attach` already turned the glTF model to
         /// +Z (one ModelFlip); the camera looks down −Z, so the holder flips
@@ -2000,7 +2008,8 @@ void fragment() {
         {
             AdvanceGather(dt);
             AdvanceSwap(dt);
-            if (_lowered) _lowered = aheadClear < RaiseAt;
+            if (Move == Sim.Move.Roll) _lowered = true;
+            else if (_lowered) _lowered = aheadClear < RaiseAt;
             else _lowered = aheadClear < LowerAt;
             // Only a gun aims (a blade or empty hands never set the aim bit: Boot GunplayInput).
             bool gun = _kind == HoldKind.Gun && Armed;
@@ -2062,6 +2071,7 @@ void fragment() {
             // Same speed the arms bob on, so your legs and your gun cannot
             // disagree about whether you are moving.
             _bodyAnim?.Air(rise);
+            if (_bodyAnim != null) _bodyAnim.Move = Move;
             _bodyAnim?.Drive(speed, false, false, move);
 
             Node3D tipNode = MuzzleOverride != null && IsInstanceValidNode(MuzzleOverride) ? MuzzleOverride : _fpMuzzle;   // Phase 32: a muzzle device's own tip

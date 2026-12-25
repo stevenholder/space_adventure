@@ -54,7 +54,7 @@ func StepRanged(r *RangedState, inRange, hasLOS bool,
 	if r.WindupTicks > 0 {
 		r.WindupTicks--
 		if r.WindupTicks == 0 && inRange && hasLOS {
-			return resolveShot(self, selfUp, targetPos, targetVel, a.EyeHeight, damage, projectileSpeed)
+			return resolveShot(self, selfUp, targetPos, targetVel, a.EyeHeight, a.TargetEye, damage, projectileSpeed)
 		}
 		return Shot{}
 	}
@@ -63,7 +63,7 @@ func StepRanged(r *RangedState, inRange, hasLOS bool,
 		r.CooldownTicks = attackIntervalTicks
 		if windupTicks <= 0 {
 			// No telegraph: resolve immediately.
-			return resolveShot(self, selfUp, targetPos, targetVel, a.EyeHeight, damage, projectileSpeed)
+			return resolveShot(self, selfUp, targetPos, targetVel, a.EyeHeight, a.TargetEye, damage, projectileSpeed)
 		}
 		r.WindupTicks = windupTicks
 	}
@@ -76,9 +76,9 @@ func StepRanged(r *RangedState, inRange, hasLOS bool,
 // projectileSpeed, aimPoint = targetPos + targetVel*t) — good enough at
 // gunner ranges without solving the quadratic.
 //
-// The shot starts at the gunner's own eye (selfEye, 0 = a person's) and aims
-// at the target's: targets are players, always a person's eye high.
-func resolveShot(self, selfUp, targetPos, targetVel [3]float64, selfEye float64, damage int, projectileSpeed float64) Shot {
+// The shot starts at the gunner's own eye (selfEye) and aims at the target's
+// (targetEye); 0 is a standing person's.
+func resolveShot(self, selfUp, targetPos, targetVel [3]float64, selfEye, targetEye float64, damage int, projectileSpeed float64) Shot {
 	if selfEye <= 0 {
 		selfEye = eyeHeight
 	}
@@ -90,7 +90,10 @@ func resolveShot(self, selfUp, targetPos, targetVel [3]float64, selfEye float64,
 		t := distBrain(self, targetPos) / projectileSpeed
 		aimPoint = aimPoint.Add(Vec(targetVel).Scale(t))
 	}
-	aimEye := aimPoint.Add(up.Scale(eyeHeight))
+	if targetEye <= 0 {
+		targetEye = eyeHeight
+	}
+	aimEye := aimPoint.Add(up.Scale(targetEye))
 
 	dir := aimEye.Sub(origin)
 	if l := dir.Len(); l > degenEps {

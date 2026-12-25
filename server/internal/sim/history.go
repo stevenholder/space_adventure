@@ -32,7 +32,9 @@ type sample struct {
 	tick uint32
 	pos  [3]float64
 	up   [3]float64
-	set  bool // true once this slot holds a real record for its entity
+	// height and eye of a player's body then (0: as its def and a standing eye say)
+	height, eye float64
+	set         bool // true once this slot holds a real record for its entity
 }
 
 // entityRing is a fixed-size ring buffer of samples for a single entity.
@@ -66,13 +68,18 @@ func NewHistory(ticks int) *History {
 // previously occupied that slot in the ring. Records age out of the window
 // naturally as the ring wraps back around to their slot.
 func (h *History) Record(tick uint32, id uint32, pos, up [3]float64) {
+	h.RecordBody(tick, id, pos, up, 0, 0)
+}
+
+// RecordBody is Record for a body that crouches: how tall it was, and its eye.
+func (h *History) RecordBody(tick uint32, id uint32, pos, up [3]float64, height, eye float64) {
 	r := h.entities[id]
 	if r == nil {
 		r = &entityRing{}
 		h.entities[id] = r
 	}
 	slot := int(tick) % HistoryTicks
-	r.buf[slot] = sample{tick: tick, pos: pos, up: up, set: true}
+	r.buf[slot] = sample{tick: tick, pos: pos, up: up, height: height, eye: eye, set: true}
 }
 
 // At returns the recorded pos/up for id at the tick nearest to `tick`, and
@@ -83,20 +90,31 @@ func (h *History) Record(tick uint32, id uint32, pos, up [3]float64) {
 // arithmetic (int32(tick-recordedTick)), never raw < or > comparisons,
 // which would misbehave across the wraparound at 2^32-1.
 func (h *History) At(tick uint32, id uint32) (pos, up [3]float64, ok bool) {
+	s, ok := h.sampleAt(tick, id)
+	return s.pos, s.up, ok
+}
+
+// ShapeAt is the height and eye recorded with that position, 0 for none.
+func (h *History) ShapeAt(tick uint32, id uint32) (height, eye float64) {
+	s, _ := h.sampleAt(tick, id)
+	return s.height, s.eye
+}
+
+func (h *History) sampleAt(tick uint32, id uint32) (sample, bool) {
 	r := h.entities[id]
 	if r == nil {
-		return pos, up, false
+		return sample{}, false
 	}
 	slot := int(tick) % HistoryTicks
 	s := r.buf[slot]
 	if !s.set {
-		return pos, up, false
+		return sample{}, false
 	}
 	age := int32(tick - s.tick)
 	if age < 0 || age >= int32(HistoryTicks) {
-		return pos, up, false
+		return sample{}, false
 	}
-	return s.pos, s.up, true
+	return s, true
 }
 
 // Forget drops all history for an entity. Call it on despawn.
