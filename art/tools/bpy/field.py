@@ -112,28 +112,31 @@ T = 2.4
 def ground(i, j):
     """The finish of the slab at column i (x 2.4 i), row j (z 20.8 + 2.4 j), or None."""
     x, z = T*i, 20.8+T*j
-    if j == 0:
-        return tarmac if abs(i) <= 3 else None
+    if j <= 0:
+        # Fills the port's apron up to the three gates.
+        return tarmac if j == 0 and abs(i) <= 4 or abs(i) in (3, 4) else None
     pad = max(abs(x-PAD[0]), abs(z-PAD[1]), (abs(x-PAD[0])+abs(z-PAD[1]))*.72)
-    if i >= 3 and (pad < 12.6 or j < 13 and i > 7):
+    if 3 <= i <= 12 and (pad < 12.6 or j < 13 and i > 7):
         return slab
     if abs(i) <= 3:
         return tarmac
+    if i == 13:
+        return slab if 7 <= j <= 11 else None  # where the ground power stands
     if i > 0 and (j <= 5 and i <= 12):
         return tarmac
-    if i < 0 and j <= 15:
+    if i < 0 and -12 <= i and j <= 15:
         return gravel
     return None
 
 
-cells = {(i, j): ground(i, j) for i in range(-12, 13) for j in range(22) if ground(i, j)}
+cells = {(i, j): ground(i, j) for i in range(-12, 14) for j in range(-1, 24) if ground(i, j)}
 for (i, j), c in cells.items():
     x, z = T*i, 20.8+T*j
     odd = rng.random()
     rect(x, z, T-.012, T-.012, .029, rim if odd < .07 and c == tarmac else tarmac if .93 < odd and c == gravel else c)
     # A lip only where the paving ends.
     for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        if (i+a, j+b) in cells or j == 0:
+        if (i+a, j+b) in cells or j <= 0:
             continue
         px, pz = x+a*T/2, z+b*T/2
         ends = [(px-b*T/2, pz-a*T/2), (px+b*T/2, pz+a*T/2)]
@@ -160,22 +163,22 @@ for k, z in enumerate(BERTHS):
         # Where the gear stands, and the number for whoever walks along the row.
         rect(2.05*s, z, .5, 1.5, .036, ink)
         line((2.05*s-.25, z+.8), (2.05*s+.25, z+.8), .1, .04, amber)
-        word(str(k+1), 5.35*s, z+(0 if k else 2.1), 2.1)
+        word(str(k+1), 5.35*s, z, 2.1)
         lamp(3.8*s, z, sun, .1, .3)
     line((0, z-2.6), (0, z+2.2), .14, .036, paint, .8, .5)
     flat([(-.45, z+2.4), (.45, z+2.4), (0, z+3.3)], .036, paint)
 for s in (-1, 1):
     # The edge of the row, open where the cart lane crosses it.
-    line((8.1*s, 31.4), (8.1*s, 72), .13, .036, paint)
-    line((7.85*s, 31.4), (7.85*s, 72), .06, .036, paint)
-    for j in range(14):
+    line((8.1*s, 31.4), (8.1*s, 77), .13, .036, paint)
+    line((7.85*s, 31.4), (7.85*s, 77), .06, .036, paint)
+    for j in range(15):
         lamp(8.1*s, 33+3*j, warm, .09, .28)
 for j in range(8):
-    rect(-7+2*j, 70.7, .8, 1.9, .036, paint)
+    rect(-7+2*j, 74.6, .8, 1.9, .036, paint)
 save('row', 'Five marked berths for player ships, with edge lights')
 
 # Footpaths from the gate, one to the shuttle and one to the yard, and the cart lane.
-for s, way in ((1, [(4.5, 22.6), (6.6, 25), (13.4, 26), (16.4, 28.7)]), (-1, [(4.5, 22.6), (6.6, 25), (9, 27.4)])):
+for s, way in ((1, [(8, 23.2), (9.6, 25.2), (13.6, 26), (16.4, 28.7)]), (-1, [(8, 23.2), (8, 25.6), (8.4, 28)])):
     legs = [(b[0]-a[0], b[1]-a[1]) for a, b in zip(way, way[1:])]
     legs = [(x/math.hypot(x, y), y/math.hypot(x, y)) for x, y in legs]
     for t in (-.95, .95):
@@ -202,8 +205,8 @@ for s, way in ((1, [(4.5, 22.6), (6.6, 25), (13.4, 26), (16.4, 28.7)]), (-1, [(4
             tip = lambda p, q: (x+p*math.cos(r)+q*math.sin(r), y-p*math.sin(r)+q*math.cos(r))
             flat([tip(-.4, -.3), tip(0, .1), tip(0, .36), tip(-.4, -.04)], .04, amber)
             flat([tip(.4, -.3), tip(0, .1), tip(0, .36), tip(.4, -.04)], .04, amber)
-word('SHUTTLE', 10.2, 27.75, .95)
-word('CARGO', -7.2, 23.9, .8)
+word('SHUTTLE', 11.2, 27.75, .95)
+word('CARGO', -10.9, 26.5, .8)
 for y in (28.72, 31.28):
     line((-9, y), (8.4, y), .14, .038, amber, 1.1, .55)
     line((8.9, y), (14.6, y), .14, .038, amber)

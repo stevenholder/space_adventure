@@ -10528,7 +10528,7 @@
     {
       "id": "struct.field.deck",
       "file": "structs/field_deck.glb",
-      "tris": 996,
+      "tris": 1054,
       "license": "CC0",
       "source": "tools/bpy/field.py",
       "description": "Paving of the landing field on the port grid",
@@ -10538,7 +10538,7 @@
     {
       "id": "struct.field.row",
       "file": "structs/field_row.glb",
-      "tris": 709,
+      "tris": 733,
       "license": "CC0",
       "source": "tools/bpy/field.py",
       "description": "Five marked berths for player ships, with edge lights",
@@ -10548,7 +10548,7 @@
     {
       "id": "struct.field.ways",
       "file": "structs/field_ways.glb",
-      "tris": 517,
+      "tris": 475,
       "license": "CC0",
       "source": "tools/bpy/field.py",
       "description": "Lit footpaths from the gate and the cart lane across the ship row",

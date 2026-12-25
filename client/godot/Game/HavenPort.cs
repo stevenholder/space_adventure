@@ -17,13 +17,14 @@ internal sealed class HavenPort
     public static string Model(string asset, Vector3 origin)
     {
         // The port square and the landing field north of it (docs/SHUTTLE.md "Where").
-        if (origin.DistanceTo(new Vector3(0,1500,0)) > 80) return null;
+        if (origin.DistanceTo(new Vector3(0,1500,0)) > 90) return null;
         return asset switch {
             "haven.port" => "gateway", "haven.market" => "market", "haven.shop" => "foundry",
             "struct.hab.colony" => "hab", "struct.mast.colony" => "beacon",
             "haven.cart" => "cart", "haven.watch" => "watch", "haven.cargo" => "cargo",
             "struct.wall4.colony" => "wall", "struct.corner.colony" => "post",
-            "haven.build" or "haven.quarry" or "haven.salvage" or "haven.causeway" => "bulkhead",
+            "haven.build" or "haven.quarry" or "haven.salvage" or "haven.causeway" or
+                "haven.gate.field" or "haven.gate.shuttle" or "haven.gate.cargo" => "bulkhead",
             "station.landing" => "pad", _ => null
         };
     }
@@ -325,14 +326,16 @@ internal sealed class HavenPort
                 var (title,route) = asset switch {
                     "haven.quarry" => ("EAST MINE", "E   ORE + HERD     /     SE   KILN"),
                     "haven.salvage" => ("SALVAGE YARD", "W   RECLAIM     /     SW   CANOPY"),
-                    // Read from the square, looking north: east is on the left.
-                    "haven.causeway" => ("LANDING FIELD", "<  SHUTTLE    /    N  BREAKWATER    /    CARGO  >"),
+                    "haven.causeway" => ("NORTH CAUSEWAY", "N   BREAKWATER COMPACT"),
+                    "haven.gate.field" => ("LANDING FIELD", "SHIP BERTHS     /     N   CAUSEWAY"),
+                    "haven.gate.shuttle" => ("SHUTTLE", "HAVEN STATION"),
+                    "haven.gate.cargo" => ("CARGO YARD", "STAGING BAYS   01 - 06"),
                     _ => ("SOUTH COMMON", "S   OPEN BUILDING PLOTS")
                 };
                 Sign(title,3.58f,1.17f,.30f,"fff1d2");
-                Sign(route,3.27f,1.17f,.155f,"ffc36c");
+                Sign(route,3.27f,1.17f,.15f,"ffc36c");
                 Sign("HAVEN PORT",3.58f,-1.17f,.30f,"fff1d2");
-                Sign(asset=="haven.causeway" ? "LANDING PAD   01" : "MARKET    /    FOUNDRY",3.27f,-1.17f,.15f,"ffc36c");
+                Sign(asset=="haven.causeway" ? "LANDING FIELD" : asset=="haven.gate.field" ? "LANDING PAD   01" : "MARKET    /    FOUNDRY",3.27f,-1.17f,.15f,"ffc36c");
                 Light(new(0,2.52f,0),"ffe3ad",1.15f,3.5f);
                 break;
             case "hab":

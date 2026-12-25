@@ -31,7 +31,7 @@ Distances are approximate surface distances from the mast. Directions use port-l
 | Within 10 m | Vex, Oru, Mira, bank, workbench, forge | Face Vex or Oru and press F for missions. Face Mira and press F to trade. |
 | West 24–30 m | Three wrecks | First Scrap pays 180 for ten scrap. Turn in before crafting with it. |
 | East 23–31 m | Iron, copper, carbon, crystal | Gather with a friend and bring material back to the foundry. |
-| North 22–72 m | Landing field: berths for player ships, the shuttle pad, the cargo yard | Leave by the north gate and follow the lit path to the shuttle's ramp. |
+| North 22–78 m | Landing field: berths for player ships, the shuttle pad, the cargo yard | Leave the square by the shuttle gate and follow the lit path to the shuttle's ramp. |
 | South 22 m | South Common | Try placing a starter structure on open ground. |
 | East 80 m | Green Blob herd | Accept Pest Control first. Equip a pistol and bring cells. The fourth qualifying kill pays 200 automatically. |
 | North 1,200 m | Breakwater Compact rescue depot | Follow the blue N posts to the broad lintel. Find ice and banking. |
@@ -51,22 +51,37 @@ From pad 01 the market is on the left, the workbench and forge on the right. The
 
 Six civilians circulate between the pad, market, fabrication shed and housing. Two more staff the bunkhouse and mess hall, and two work on the landing field. The residences and Kiln League share the Blender source `art/tools/bpy/kiln.py`. Their outfits live in `server/data/haven/residents.json`. A resident starts at its relay placement, visits the stops in `route` and returns to its start. The server handles collisions, waiting and retracing a blocked leg. The `jobs` entries in `relay.json` attach activities to zero-based route stops. The shopper inspects produce, the porter delivers crates, the technician and rigger use tools, and the courier and runner wait for each other before talking. The server broadcasts activity and carrying state. Tools, purchases and freight are visual props with no effect on inventory or stock. Residents have no shop or mission prompts. The arch faces arrivals with the port name and points returning pilots toward the pad, foundry and market.
 
+### Port wall
+
+One closed wall goes round the port and the landing field. Its corners are (±18, -14), (±18, 22), (±34, 22) and (±34, 78). It opens only where a road crosses it, and each gate stands on the middle of its road:
+
+| Gate | Where (x, z) | Road |
+|---|---|---|
+| North, `haven.causeway` | (0, 78) | Causeway to Breakwater, at the end of the ship row |
+| East, `haven.quarry` | (18, 0) | Mine and the eastern fork |
+| South, `haven.build` | (0, -14) | South Common |
+| West, `haven.salvage` | (-18, 0) | Salvage Yard and the western fork |
+
+The wall between the square and the field (z 22) is an inner wall with three gates: `haven.gate.shuttle` (8, 22), `haven.gate.field` (0, 22) and `haven.gate.cargo` (-8, 22). A ship is spawned on berth 1 with its tail in the middle gate and closes it, so the shuttle and the yard need gates of their own.
+
+A wall run in `relay.json` is a multiple of 4 m long and at most 20 m, because its collider is one straight box on a round planet. A run ends 2 m from the middle of a gate. `HavenCoast.cs` (`Wall`, `LaneDistance` and the same lines in the ground shader) keeps trees off the wall and draws the roads; `HavenAtlas.cs` draws the wall on the map. A change of outline changes all three. `TestHavenLandingField` walks every road through its gate in both directions, and runs and jumps at the wall from inside all the way round. A player can still climb out over high freight that stands near the wall.
+
 ### Landing field
 
-The field lies outside the north gate, x -30 to 30, z 22 to 72 ([SHUTTLE.md](SHUTTLE.md) "Where" holds the binding places). *Defaults chosen, open to review.*
+The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78 ([SHUTTLE.md](SHUTTLE.md) "Where" holds the binding places). *Defaults chosen, open to review.*
 
 | What | Where (x, z) |
 |---|---|
 | Berths 1 to 5 for player ships | x 0, z 25, 35, 45, 55, 65; nothing solid within 6.4 m of the line |
 | Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
-| Departures board, shelter | (20.4, 26), (25.4, 28.2); a second board in the square at (8, 20.7) |
+| Departures board, shelter | (20.4, 26), (25.4, 28.2); a second board in the square at (9, 16.3) |
 | Cart lane, across the ship row between berths 1 and 2 | z 30, x -26 to 17 |
 | Cargo yard: portal, bays 01 to 03 and 04 to 06 | (-9.7, 30), x -13.5 and x -23.7 at z 36, 42, 48 |
 | Freight racks, straddle carrier | x -28.7, z 36 to 48; (-18.6, 55.4) |
 
-A ship is spawned on berth 1 with its tail in the middle opening of the north gate and closes it. The port wall therefore stops 6 m from the road on both sides, which leaves a passage 1.8 m wide beside each gatepost. Keep both open. Looking north, east is on the left, and the signs say so.
+Keep the circle of 13.5 m round the pad clear above the paint: the shuttle turns in it. The ground power unit is outside it at (32.2, 43.6). Looking north, east is on the left.
 
-The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the ring. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 24 characters.
+The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the circle. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 24 characters.
 
 The models are in `art/tools/bpy/field.py`. The five ground pieces (`deck`, `row`, `ways`, `pad`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
 

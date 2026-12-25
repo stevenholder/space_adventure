@@ -301,23 +301,25 @@ internal partial class HavenAtlas : Control
             Vector2 a=Screen(new(x-w/2,z+d/2)), b=Screen(new(x+w/2,z-d/2));
             DrawRect(new Rect2(a,b-a),c,line<0,line);
         }
-        Area(0,47.2f,16.8f,50.4f,paving);
+        Area(0,49.6f,16.8f,55.2f,paving);
         Area(-19.2f,40,21.6f,36,paving.Darkened(.12f));
         Area(19.2f,28,21.6f,12,paving);
         DrawCircle(Screen(new(17,44)),13/Metres,paving);
         Route(road,new(-82,31),new(-34,0),new(22,0),new(69,31));
         Route(road,new(-34,0),new(89,0));
-        Route(road,new(0,88),new(0,72));
+        Route(road,new(0,88),new(0,77));
         Route(road,new(0,22),new(0,-36));
         foreach(int side in new[]{-1,1})
         {
             if (side<0) Route(road,new(-34,0),new(-51.96f,-30),new(-90,-52));
             else Route(road,new(22,0),new(34.64f,-20),new(90,-52));
             DrawLine(Screen(new(-34,10.5f*side)),Screen(new(-20,10.5f*side)),Gold,2);
-            foreach(int z in new[]{-14,22})
-                DrawLine(Screen(new((z>0?6:2)*side,z)),Screen(new(18*side,z)),Paper,3);
-            foreach(int z in new[]{-14,22})
-                DrawLine(Screen(new(18*side,z)),Screen(new(18*side,2*Math.Sign(z))),Paper,3);
+            void Wall(params Vector2[] line) => DrawPolyline(Array.ConvertAll(line,p=>Screen(p*new Vector2(side,1))),Paper,3);
+            // relay.json: one wall round the port and the field, open at its gates, and one between the two.
+            Wall(new(2,-14),new(18,-14),new(18,-2));
+            Wall(new(18,2),new(18,22),new(34,22),new(34,78),new(2,78));
+            Wall(new(2,22),new(6,22));
+            Wall(new(10,22),new(18,22));
         }
         for(int z=25;z<=65;z+=10) Area(0,z,7.6f,8.2f,Paper,1.5f);
         foreach(float x in new[]{-13.5f,-23.7f})

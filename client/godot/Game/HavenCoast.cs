@@ -139,12 +139,15 @@ internal static class HavenCoast
             float rut=1.-smoothstep(.08,.25,abs(abs(q.y)-1.06+.065*sin(q.x*1.25)));
             c=mix(c,mix(vec3(.20,.21,.20),vec3(.51,.44,.35),mottling)*(1.-.25*rut),hardstand);
             // The landing field: gravel under the paving and for a metre or two around it.
-            vec2 row=abs(q-vec2(0.,47.))-vec2(8.4,25.4);
+            vec2 row=abs(q-vec2(0.,49.6))-vec2(8.4,27.6);
             vec2 yardland=abs(q-vec2(-19.2,40.))-vec2(10.8,18.);
             vec2 court=abs(q-vec2(19.2,28.))-vec2(10.8,6.);
             vec2 pad=abs(q-vec2(17.,44.));
             float field_edge=min(min(max(row.x,row.y),max(yardland.x,yardland.y)),
                 min(max(court.x,court.y),max(max(pad.x,pad.y),(pad.x+pad.y)*.72)-13.6));
+            // Trodden along the foot of the outer wall.
+            vec2 wall=abs(q-vec2(0.,50.))-vec2(34.,28.);
+            field_edge=min(field_edge,abs(max(wall.x,wall.y))-.4);
             float shoulder=(1.-smoothstep(.2,1.9,field_edge+1.7*(mottling-.5)))*step(0.,p.y);
             c=mix(c,mix(vec3(.27,.255,.225),vec3(.56,.49,.38),mottling),shoulder);
             float wet=1.-smoothstep(-1.18,-.87,y+.13*fleck);
@@ -341,10 +344,15 @@ internal static class HavenCoast
         }
         """;
 
+    /// <summary>How far it is to the outer wall of the field (relay.json).</summary>
+    private static float Wall(float x, float z) =>
+        Mathf.Abs(Mathf.Max(Mathf.Abs(x)-34,Mathf.Abs(z-50)-28));
+
     /// <summary>The paved landing field north of the port (art/tools/bpy/field.py), and so many metres around it.</summary>
     private static bool Field(float x, float z, float margin)
     {
-        if (z<19 || Mathf.Abs(x)>30+margin || z>72.4f+margin) return false;
+        if (Wall(x,z)<margin) return true;
+        if (z<19 || Mathf.Abs(x)>32.4f+margin || z>77.2f+margin) return false;
         return Mathf.Abs(x)<8.4f+margin || (x<0 ? z<58+margin : z<34+margin ||
             Mathf.Max(Mathf.Abs(x-17),Mathf.Max(Mathf.Abs(z-44),(Mathf.Abs(x-17)+Mathf.Abs(z-44))*.72f))<13.8f+margin);
     }
@@ -518,7 +526,7 @@ internal static class HavenCoast
                 int trunk=trunks.Count, wood=bark.Count, crown=leaves.Count;
                 Tree(new Transform3D(basis.ScaledLocal(Vector3.One*Rand(.58f,1.2f)),point));
                 // Drawn and taken back, so that every other plant stays where it was.
-                if (Field(x,z,6) || (x is > 6 and < 28 && z>50))
+                if (Field(x,z,6) || (Mathf.Abs(x)<34 && z is > 22 and < 78) || (x is > 6 and < 28 && z>50))
                 {
                     trunks.RemoveRange(trunk,trunks.Count-trunk);
                     bark.RemoveRange(wood,bark.Count-wood);
@@ -530,7 +538,7 @@ internal static class HavenCoast
             grass.Add(new Transform3D(basis.ScaledLocal(Vector3.One*scale),point));
             if (i%7==0 && Mathf.Sin(x*.4f)+Mathf.Cos(z*.65f)>.15f) flowers.Add(new Transform3D(basis.ScaledLocal(Vector3.One*scale),point));
         }
-        foreach (var low in new[]{grass,flowers,rocks}) low.RemoveAll(t => Field(t.Origin.X,t.Origin.Z,.5f));
+        foreach (var low in new[]{grass,flowers,rocks}) low.RemoveAll(t => Field(t.Origin.X,t.Origin.Z,.7f));
         ((ShaderMaterial)root.MaterialOverride).SetShaderParameter("contacts",ContactMap(trunks,rocks,grass));
         // Broader, cheaper silhouettes outside the landing basin. Place groves
         // along the five roads, keeping sightlines and settlement aprons open.

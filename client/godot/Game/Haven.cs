@@ -71,7 +71,7 @@ internal static class Haven
         var (title, sub) = id switch {
             "port" => ("HAVEN   /   01", "PUBLIC LANDING   •   PEACE ZONE"),
             "build" => ("SOUTH COMMON", "OPEN BUILDING PLOTS"),
-            "causeway" => ("LANDING FIELD", "SHUTTLE   /   CARGO   /   BREAKWATER"),
+            "causeway" => ("NORTH CAUSEWAY", "N    /    BREAKWATER COMPACT"),
             "market" => ("MARKET", "VEX • JOBS   /   MIRA • TRADE"),
             "shop" => ("FOUNDRY", "WORKBENCH    /    FORGE"),
             "salvage" => ("WEST YARD", "W  SALVAGE   /   SW  CANOPY"),
@@ -131,7 +131,7 @@ internal static class Haven
         var (backTitle,backSub) = id switch {
             "shop" or "market" => (title,sub),
             "port" => ("LANDING PAD   01", "FOUNDRY   /   MARKET"),
-            "causeway" => ("HAVEN PORT", "LANDING PAD   01"),
+            "causeway" => ("HAVEN PORT", "LANDING FIELD"),
             "compact" => ("HAVEN PORT","S    /    RETURN TRAIL"),
             "league" => ("HAVEN PORT","NW    /    RETURN TRAIL"),
             "assembly" => ("HAVEN PORT","NE    /    RETURN TRAIL"),
@@ -259,7 +259,8 @@ public partial class Boot
             return new("Lost Freight", "West gate, then northwest to the old scrapyard", $"[{mapKey}] Pin site");
         if (tracked == "mission.scout.camp" && _missionLog.State.TryGetValue("mission.scout.camp", out var relay) && relay.active)
             return new("Silent Relay", "Scout the abandoned camp northeast of port", $"[{mapKey}] Pin site");
-        bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24;
+        bool nearPort = Viewer.Pos.Y > 0 && Viewer.Pos.X*Viewer.Pos.X + Viewer.Pos.Z*Viewer.Pos.Z < 24*24 ||
+            Viewer.Pos.Y > 0 && System.Math.Abs(Viewer.Pos.X) < 34 && Viewer.Pos.Z is > 22 and < 78; // the landing field
         if (Viewer.Pos.Y > 0 && Viewer.Pos.X is < -20 and > -34 && System.Math.Abs(Viewer.Pos.Z)<10.5)
         {
             string hint = _missionLog.State.TryGetValue("mission.first_scrap", out var scrap) && scrap.active ? "" : HavenWorkshopHint(true);
@@ -277,11 +278,11 @@ public partial class Boot
             if (nearPort && pin.Name == "Kiln League")
                 return new(pin.Name, "East gate, then follow the southeast road to the basalt ridge", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Breakwater Compact")
-                return new(pin.Name, "North gate behind the landing pad, then straight across the landing field to the causeway", $"[{mapKey}] Manage pin");
+                return new(pin.Name, "Past the landing pad and the ship berths to the north gate, then follow the causeway", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Shuttle Pad" && Viewer.Pos.Z < 22)
-                return new(pin.Name, "North gate behind the landing pad, then along the lit path to the ramp", $"[{mapKey}] Manage pin");
+                return new(pin.Name, "Shuttle gate behind the landing pad, then along the lit path to the ramp", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Cargo Yard" && Viewer.Pos.Z < 22)
-                return new(pin.Name, "North gate behind the landing pad, then through the yellow portal", $"[{mapKey}] Manage pin");
+                return new(pin.Name, "Cargo gate behind the landing pad, then through the yellow portal", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Old scrapyard")
                 return new(pin.Name, "Take the west gate past the market, then head northwest beyond the wrecks", $"[{mapKey}] Manage pin");
             if (nearPort && pin.Name == "Abandoned camp")

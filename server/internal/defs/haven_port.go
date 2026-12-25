@@ -134,7 +134,8 @@ func fitHavenPort(z Zone) Zone {
 			box(0, 2.8, 0, .16, 5.6, .16)
 		case "haven.cart":
 			box(.06, .51, 0, 1.89, 1.03, .86)
-		case "haven.build", "haven.quarry", "haven.salvage", "haven.causeway":
+		case "haven.build", "haven.quarry", "haven.salvage", "haven.causeway",
+			"haven.gate.field", "haven.gate.shuttle", "haven.gate.cargo":
 			// Slide pockets overlap the ends of the 4 m wall opening.
 			for _, k := range []float64{-1, 1} {
 				box(k*2.22, 1.78, 0, 1.68, 3.76, 2.12)
