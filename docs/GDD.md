@@ -2120,19 +2120,22 @@ surface and a UI we do not want to draw).
 ### Body builds
 
 A player's body is one of two base bodies and a point in a triangle of lean,
-muscular and heavy, in whole percent that add up to 100. The creator starts
-from a preset and every point can be reached from it: Athletic (male,
-10/82/8), Husky (male, 8/32/60), Curvy (female, 30/21/49). Defaults chosen,
-open to review.
+muscular and heavy, in whole percent that add up to 100. A new character
+starts balanced (34/33/33), the point in the triangle is the only control,
+and a change of gender keeps it. There are no preset body types in the
+creator. Beside it stands a second triangle for the face (soft, sharp,
+broad), drawn but greyed and marked COMING SOON: it changes nothing yet and
+nothing of it is stored. Defaults chosen, open to review.
 
 - The body id carries it: `char.player~B082008` is base body, `~`, frame (`B`
-  Athletic, `D` Husky on `char.player`; `C` Curvy on `char.player.f`), three
+  on `char.player`, `C` on `char.player.f`; `D`, a wider `B`, only on
+  characters made when the creator offered Husky), three
   digits muscular, three digits heavy; lean is the rest. It rides wherever a
   body id does: the row, the spawn data, the character list.
 - `POST /api/characters` takes it as `body`; `PATCH` takes `build`. The base
   body is fixed at creation. A build across base bodies, over 100 % or
   malformed is 400 `bad build`. `char.ubc` and `char.ubc.f` from an old client
-  become Athletic and Curvy; they and the plain Colonist stay NPC bodies. A
+  become the points 10/82/8 and 30/21/49; they and the plain Colonist stay NPC bodies. A
   character made before builds keeps its plain body until it is given a
   build, and cannot go back to it.
 - A build changes girth only. The skeleton, every clip, the collider, the

@@ -20,6 +20,8 @@ namespace SpaceAdventure.Game
             'D' => new('D', 32, 60),
             _ => new('B', 82, 8)
         };
+        /// <summary>Where a new character starts: the middle of the triangle.</summary>
+        public static BodyBuild Balanced(bool female) => new(female ? 'C' : 'B', 33, 33);
         public string Id => (Frame == 'C' ? "char.player.f" : "char.player") +
             FormattableString.Invariant($"~{Frame}{Muscle:000}{Heavy:000}");
 

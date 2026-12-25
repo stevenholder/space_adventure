@@ -98,7 +98,7 @@ namespace SpaceAdventure.Game.UI
             Editing = null;
             Deleting = false;
             Name = "";
-            Build = BodyBuild.Preset('B');
+            Build = BodyBuild.Balanced(false);
             Female = false;
             Hair = DefaultHair;
             Skin = Palette.DefaultSkin;
@@ -117,7 +117,7 @@ namespace SpaceAdventure.Game.UI
         }
         public void SetFemale(bool f)
         {
-            if (Female != f && Build != default) Build = BodyBuild.Preset(f ? 'C' : 'B');
+            if (Female != f && Build != default) Build = new BodyBuild(f ? 'C' : 'B', Build.Muscle, Build.Heavy);
             Female = f;
         }
         /// <summary>Any id; an unknown one shows as itself and the server answers `bad hair`.</summary>
@@ -352,7 +352,7 @@ namespace SpaceAdventure.Game.UI
         {
             State.Create when Build != default => Build.Id,
             State.Create when Editing != null => Editing.Body,
-            State.Create => BodyBuild.Preset(Female ? 'C' : 'B').Id,
+            State.Create => BodyBuild.Balanced(Female).Id,
             State.List when Selected >= 0 && Selected < _rows.Count => BodyBuild.PlayerId(_rows[Selected].Body),
             _ => null,
         };
@@ -415,7 +415,6 @@ namespace SpaceAdventure.Game.UI
         private readonly Label _createReason, _failReason, _listNotice, _hair, _confirmLine, _skin, _suit;
         private readonly ColorRect _skinSwatch, _suitSwatch;
         private readonly BodyTriangle _triangle;
-        private readonly Button[] _frames = new Button[3];
         private readonly Control _bodyRows, _formButtons, _confirm;
         private readonly Action _onCreate, _onSave;
         private Characters _model;
@@ -570,61 +569,35 @@ namespace SpaceAdventure.Game.UI
                 else if (_model.CanSave) _onSave?.Invoke();
             };
             create.AddChild(_name);
-            create.AddChild(Styles.Gap(8));
 
             // Gender stays fixed in edit mode. The build remains editable.
-            var bodyRows = Styles.Column(12);
-            _bodyRows = bodyRows;
-            create.AddChild(bodyRows);
-            bodyRows.AddChild(FieldLabel("GENDER"));
             var genders = Styles.Row(10);
+            _bodyRows = genders;
             _male = Toggle("MALE", () => onFemale?.Invoke(false));
             _female = Toggle("FEMALE", () => onFemale?.Invoke(true));
-            _male.CustomMinimumSize = _female.CustomMinimumSize = new Vector2(120, 56);
+            _male.CustomMinimumSize = _female.CustomMinimumSize = new Vector2(120, 52);
             genders.AddChild(Styles.Grow(_male));
             genders.AddChild(Styles.Grow(_female));
-            bodyRows.AddChild(genders);
-            bodyRows.AddChild(Styles.Gap(8));
+            create.AddChild(genders);
+            create.AddChild(Styles.Gap(6));
 
-            var shapes = Styles.Column(6);
+            // Two triangles side by side: the body's, and the face's, which is drawn but not in the game yet.
+            var shapes = Styles.Row(24);
             create.AddChild(shapes);
-            shapes.AddChild(FieldLabel("BUILD"));
-            var frames = Styles.Row(8);
-            shapes.AddChild(frames);
-            foreach (char frame in "BCD")
-            {
-                var button = Toggle(BodyBuild.Preset(frame).Label.ToUpperInvariant(), () => _model.SetBuild(BodyBuild.Preset(frame)));
-                _frames[frame - 'B'] = button;
-                frames.AddChild(Styles.Grow(button));
-            }
             _triangle = new BodyTriangle { Changed = b => _model.SetBuild(b) };
-            shapes.AddChild(_triangle);
-            bodyRows.AddChild(Styles.Gap(8));
+            foreach (var (title, triangle) in new[] { ("BODY", _triangle), ("FACE  ·  COMING SOON", new BodyTriangle("SOFT", "SHARP", "BROAD", soon: true)) })
+            {
+                var col = Styles.Column(4);
+                col.AddChild(FieldLabel(title));
+                col.AddChild(triangle);
+                shapes.AddChild(Styles.Grow(col));
+            }
+            create.AddChild(Styles.Gap(6));
 
-            // HAIR: ◀  LONG  ▶ -- the toggles' buttons, the style between them.
-            create.AddChild(FieldLabel("HAIR"));
-            var hairs = Styles.Row(10);
-            Button prev = Toggle("‹", () => onHairPrev?.Invoke());
-            Button next = Toggle("›", () => onHairNext?.Invoke());
-            prev.CustomMinimumSize = next.CustomMinimumSize = new Vector2(72, 56);
-            Face(prev, false);
-            Face(next, false);
-            _hair = Styles.Display_("", 26, Styles.Cream);
-            _hair.HorizontalAlignment = HorizontalAlignment.Center;
-            _hair.VerticalAlignment = VerticalAlignment.Center;
-            _hair.CustomMinimumSize = new Vector2(0, 56);
-            hairs.AddChild(prev);
-            hairs.AddChild(Styles.Grow(_hair));
-            hairs.AddChild(next);
-            create.AddChild(hairs);
-
-            // SKIN and SUIT (Phase 21): HAIR's cycle with the colour itself
-            // between the arrows, side by side so the form still fits 1080.
-            create.AddChild(Styles.Gap(4));
-            var colours = Styles.Row(24);
-            create.AddChild(colours);
-            (_skin, _skinSwatch) = Cycle(colours, "SKIN", onSkinPrev, onSkinNext);
-            (_suit, _suitSwatch) = Cycle(colours, "SUIT", onSuitPrev, onSuitNext);
+            // HAIR, SKIN, SUIT: a line each, the name (and the colour itself) between the arrows.
+            (_hair, _) = Cycle(create, "HAIR", onHairPrev, onHairNext, false);
+            (_skin, _skinSwatch) = Cycle(create, "SKIN", onSkinPrev, onSkinNext, true);
+            (_suit, _suitSwatch) = Cycle(create, "SUIT", onSuitPrev, onSuitNext, true);
 
             create.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
             // The button row: CREATE (SAVE in edit mode), then CANCEL and,
@@ -725,11 +698,6 @@ namespace SpaceAdventure.Game.UI
                     if (entered) _name.CallDeferred(Control.MethodName.GrabFocus);
                     bool editing = model.Editing != null;
                     Vis(_bodyRows, !editing);
-                    for (int i = 0; i < 3; i++)
-                    {
-                        Vis(_frames[i], model.Female == (i == 1));
-                        Face(_frames[i], model.Build.Frame == 'B' + i);
-                    }
                     _triangle.ShowBuild(model.Build, model.Female);
                     Vis(_formButtons, !model.Deleting);
                     Vis(_confirm, model.Deleting);
@@ -841,34 +809,39 @@ namespace SpaceAdventure.Game.UI
         /// A half-width colour cycle under `parent`: `SKIN  BROWN` over
         /// ◀ [swatch] ▶. Returns the name label and the swatch.
         /// </summary>
-        private static (Label, ColorRect) Cycle(Control parent, string label, Action onPrev, Action onNext)
+        private static (Label, ColorRect) Cycle(Control parent, string label, Action onPrev, Action onNext, bool colour)
         {
-            var col = Styles.Column(12);
-            parent.AddChild(Styles.Grow(col));
-            var head = Styles.Row(14);
-            head.AddChild(FieldLabel(label));
-            var name = Styles.Display_("", 20, Styles.Cream);
-            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            head.AddChild(Styles.Grow(name));
-            col.AddChild(head);
-            var row = Styles.Row(10);
+            var row = Styles.Row(12);
+            parent.AddChild(row);
+            Label head = FieldLabel(label);
+            head.CustomMinimumSize = new Vector2(84, 46);
+            head.VerticalAlignment = VerticalAlignment.Center;
+            row.AddChild(head);
             Button prev = Toggle("‹", () => onPrev?.Invoke());
             Button next = Toggle("›", () => onNext?.Invoke());
-            prev.CustomMinimumSize = next.CustomMinimumSize = new Vector2(72, 56);
+            prev.CustomMinimumSize = next.CustomMinimumSize = new Vector2(56, 46);
             Face(prev, false);
             Face(next, false);
-            // The swatch: the colour itself, framed so a dark suit still reads on slate.
-            var frame = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            var border = new StyleBoxFlat { BgColor = Styles.Ink, BorderColor = Styles.Steel };
-            border.SetBorderWidthAll(2);
-            border.ContentMarginLeft = border.ContentMarginRight = border.ContentMarginTop = border.ContentMarginBottom = 3;
-            frame.AddThemeStyleboxOverride("panel", border);
-            var swatch = new ColorRect { CustomMinimumSize = new Vector2(0, 48), MouseFilter = Control.MouseFilterEnum.Ignore };
-            frame.AddChild(swatch);
             row.AddChild(prev);
-            row.AddChild(Styles.Grow(frame));
+            ColorRect swatch = null;
+            if (colour)
+            {
+                // The swatch: the colour itself, framed so a dark suit still reads on slate.
+                var frame = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+                var border = new StyleBoxFlat { BgColor = Styles.Ink, BorderColor = Styles.Steel };
+                border.SetBorderWidthAll(2);
+                border.ContentMarginLeft = border.ContentMarginRight = border.ContentMarginTop = border.ContentMarginBottom = 3;
+                frame.AddThemeStyleboxOverride("panel", border);
+                swatch = new ColorRect { CustomMinimumSize = new Vector2(64, 28), MouseFilter = Control.MouseFilterEnum.Ignore };
+                frame.AddChild(swatch);
+                row.AddChild(frame);
+            }
+            var name = Styles.Display_("", 22, Styles.Cream);
+            name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            name.HorizontalAlignment = colour ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+            name.VerticalAlignment = VerticalAlignment.Center;
+            row.AddChild(Styles.Grow(name));
             row.AddChild(next);
-            col.AddChild(row);
             return (name, swatch);
         }
 
