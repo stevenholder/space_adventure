@@ -161,7 +161,7 @@ check('C38 a second seat does not exist', r?.result === SEAT.INVALID, `result ${
 let prevPos = null
 let maxStep = 0, minClearance = Infinity, spaceTransitions = 0, sawSpace = false
 let lastSpace = false
-let seatWorst = 0, seatSeen = 0
+let seatWorst = 0, seatSeen = 0, toldOn = 0, toldOff = 0, toldWrong = 0
 const keepB = setInterval(() => b.ws.send(input([0, 0, 0, 0, 1], 0, b.seq++, 0)), 500)
 
 for (let i = 0; i < script.length; i++) {
@@ -182,11 +182,18 @@ for (let i = 0; i < script.length; i++) {
   // vmax_boost), not composition.
   const pRow = b.ents.get(a.id)
   const bShip = b.ents.get(shipId)
+  // What the other one is told of the engines, away from the moment of the switch.
+  if (bShip && i > 10 && script[i - 10].off === s.off) {
+    if (((bShip.flags & 0x02) !== 0) !== !!s.off) toldWrong++
+    else if (s.off) toldOff++
+    else toldOn++
+  }
   if (pRow && bShip && pRow.parent === shipId) { seatSeen++; seatWorst = Math.max(seatWorst, dist(pRow.pos, bShip.pos)) }
 }
 clearInterval(keepB)
 
 check('C35/C36 the live flight reached space', sawSpace)
+check('the other client sees the engines run, and go off', toldOn > 500 && toldOff > 100 && toldWrong === 0, `${toldOn} on, ${toldOff} off, ${toldWrong} wrong`)
 check('C35 the space flag never flapped', spaceTransitions <= 2, `${spaceTransitions} transitions`)
 // One snapshot step at vmax_boost is 80 * 0.05 = 4 m; jitter allows a
 // missed tick, so the discontinuity bar is two steps.

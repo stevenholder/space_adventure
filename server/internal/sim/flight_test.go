@@ -108,7 +108,13 @@ func TestShipPower(t *testing.T) {
 	}
 	// Up again and off: it falls, and the stick is dead.
 	fly(60, 0, 1, true)
+	if e.Flags&protocol.FlagEnginesOff != 0 {
+		t.Fatal("flying, and said to have its engines off")
+	}
 	fly(1, 1, 1, false)
+	if e.Flags&protocol.FlagEnginesOff == 0 {
+		t.Fatal("engines off, and nobody is told")
+	}
 	v0, h0 := Vec(e.Vel).Dot(terrain.Normalize(Vec(e.Pos))), radiusOf(e)
 	fly(40, 1, 1, false)
 	if v := Vec(e.Vel).Dot(terrain.Normalize(Vec(e.Pos))); v > v0-9 {

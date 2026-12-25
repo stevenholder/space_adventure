@@ -175,7 +175,8 @@ Constants:
   same two bits mean `0x40` cruising and `0x80` charging, never both. A reader
   looks at the entity type first. How far the charge is, is not sent: the pilot's
   client keeps it with each pending input, as it does ω, and takes *cruising*
-  from the flag. `defs` needs nothing new, the zones follow from its places.
+  from the flag. Engines (#481): on a ship `0x02` means that they do not run: nobody
+  flies it, or its pilot has switched them off. `defs` needs nothing new, the zones follow from its places.
 - `pitch_q`: the entity's view pitch quantised as
   `round(pitch / (π/2) · 127)`, clamped to `[−127, 127]` — about 0.7° of
   resolution. **Visual only.** Hit resolution never reads it; the server uses

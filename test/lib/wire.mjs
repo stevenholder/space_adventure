@@ -199,7 +199,7 @@ export function decodeDowned(data) {
 }
 // Snapshot entity flags (PROTOCOL "flags bits"); Phase 31 adds downed.
 export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08, SPACE: 0x10, DOWNED: 0x20,
-  CRUISING: 0x40, CHARGING: 0x80 /* of a ship only */ }
+  CRUISING: 0x40, CHARGING: 0x80, ENGINES_OFF: 0x02 /* of a ship only */ }
 
 export const HIT_FLAG = { HEADSHOT: 0x01, ARMORED: 0x02, STOPPED: 0x04 }
 export const HIT_ZONES = ['', 'head', 'torso', 'arms', 'legs', 'spread']

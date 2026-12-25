@@ -227,6 +227,9 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	if s.Space {
 		e.Flags |= protocol.FlagSpace
 	}
+	if !s.Power {
+		e.Flags |= protocol.FlagEnginesOff
+	}
 	if s.Cruising {
 		e.Flags |= protocol.FlagCruising
 	} else if s.Charge > 0 {

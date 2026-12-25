@@ -91,6 +91,7 @@ namespace SpaceAdventure.Net
         public const byte ResidentExchange = 0xc0;
         public const byte Grounded = 0x01;
         public const byte Sprinting = 0x02;
+        public const byte EnginesOff = 0x02; // the same bit on a ship: its engines do not run
         public const byte Dead = 0x04;
         public const byte Firing = 0x08;
         public const byte Space = 0x10; // Phase 5: ship in the space regime
