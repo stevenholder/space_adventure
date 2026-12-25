@@ -14,7 +14,6 @@ import (
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/store"
-	"space-adventure/server/internal/terrain"
 )
 
 // newStrictServer is newTestServer with st and guests wired BEFORE Run and
@@ -27,7 +26,7 @@ func newStrictServer(t *testing.T, st *store.Store, guests bool) string {
 
 func newStrictWorld(t *testing.T, st *store.Store, guests bool) (*Server, string) {
 	t.Helper()
-	world, err := New(terrain.Generate(1337), 1337)
+	world, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}

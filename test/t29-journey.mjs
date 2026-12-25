@@ -34,9 +34,10 @@
  *   SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_SERVER_URL
  *   points it elsewhere than kind)
  */
-import { readFileSync, writeFileSync } from 'node:fs'
-import { downhillTangent, loadField, sampleRadius, slopeDeg } from './lib/field.mjs'
+import { writeFileSync } from 'node:fs'
+import { downhillTangent, sampleRadius, slopeDeg } from './lib/field.mjs'
 import { quatRotate, SEAT } from './lib/wire.mjs'
+import { campRoute, field } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
@@ -163,8 +164,7 @@ const check = (name, ok, detail = '') => {
 // ---- act 0: join ------------------------------------------------------------
 
 await wait(() => myId && ents.get(myId) && spawns.size > 3)
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
-const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8'))
+const route = { waypoints: campRoute }
 console.log(`joined id=${myId}, ${spawns.size} spawns, health ${me().health}`)
 
 const WALK_ONLY = !!process.env.SA_T29_WALK_ONLY
@@ -173,12 +173,12 @@ let out = { odometer: 0 }, parkedOff = 0, minClearance = Infinity, startSlope = 
 
 // ---- act 1: the quartermaster ----------------------------------------------
 
-const shopId = WALK_ONLY ? null : [...spawns].find(([, v]) => v.type === 3 && v.def === 'npc.quartermaster')?.[0]
+const shopId = WALK_ONLY ? null : [...spawns].find(([, v]) => v.type === 3 && v.def === 'npc.mira')?.[0]
 if (WALK_ONLY) console.log('SA_T29_WALK_ONLY: skipping shop and rover acts')
 if (!WALK_ONLY) {
-check('quartermaster exists', !!shopId)
+check('the shopkeeper exists', !!shopId)
 await walkTo(ents.get(shopId).pos, 2.4, 15000)
-console.log(`at the quartermaster: ${dist(ents.get(shopId).pos, me().pos).toFixed(1)} m`)
+console.log(`at the shop: ${dist(ents.get(shopId).pos, me().pos).toFixed(1)} m`)
 
 const list = await sendCmd(0x0001, { npc: shopId })
 check('shop_list returned stock', list?.status === 0 && list.body.stock?.length > 0)

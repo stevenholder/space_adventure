@@ -14,8 +14,7 @@ import (
 // and only their AI carries a wander radius (GDD "Wildlife — herds and
 // wandering", ROADMAP Phase 14 task 3).
 func TestWildlifePlaced(t *testing.T) {
-	field := terrain.Generate(1337)
-	s, err := New(field, 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +58,7 @@ func TestWildlifePlaced(t *testing.T) {
 	next := roverID
 	for _, h := range s.reg.Herds {
 		c := terrain.Normalize(terrain.Vec(h.OriginDir))
-		surf := field.SampleRadius(c)
+		surf := s.terrain.SampleRadius(c)
 		for i := 0; i < h.Count; i++ {
 			next++
 			idx, ok := byID[next]

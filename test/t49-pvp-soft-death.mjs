@@ -41,12 +41,12 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ACTION, EVENT, OP, FLAG, decodeDowned, instancesOf } from './lib/wire.mjs'
 import { nearestSafe, arcBetween } from './lib/safe-zones.mjs'
+import { R, campRoute } from './lib/world.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const START = 'credits=3000,ammo.cell=120,weapon.pulse=1,mat.ore.iron=10,consumable.medkit=2'
 const PORT = Number(process.env.T49_PORT ?? 18149)
 const OP_RELOAD = 0x0005
-const R = 150 // planet radius (m)
 const SAFE_R = 40 // spawn's safe_radius (m arc)
 // ------------------------------------------------------------------ codec
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
@@ -297,9 +297,9 @@ async function leg (c, dir, mask, ms) {
 // ------------------------------------------------------------------ t49's own
 const UP0 = [0, 1, 0] // the spawn pad's up (spawn sits at the north pole)
 const arcOf = (p) => Math.acos(Math.max(-1, Math.min(1, dot(norm(p), UP0)))) * R
-// A direction on the camp route (route-camp.json's first leg) at arc metres
+// A direction on the camp route (test/lib/world.mjs) at arc metres
 // from spawn: open, walkable ground every other harness already walks.
-const LEG = [[0, 150, 0], [50.5, 134.6, -46.3]]
+const LEG = [[0, R, 0], campRoute[10]]
 function dirAt (arc) {
   let lo = 0, hi = 2
   for (let i = 0; i < 40; i++) {
@@ -452,7 +452,7 @@ try {
     J({ home: home.id, arc: arcBetween(B.me().pos, home.dir).toFixed(1), equipped: invB.equipped?.primary?.uid, inventory: invB.inventory.map((s) => `${s.item}x${s.qty}`) }))
 
   // ---- 7 C235 no bag in the safe zone
-  const qm = B.byDef('npc.quartermaster')[0]
+  const qm = B.byDef('npc.mira')[0]
   await approach(B, qm, 2.2, 1.7)
   okResult('B buys 30 cells to carry', await B.call(OP.SHOP_BUY, { npc: qm, item: 'ammo.cell', qty: 30 }))
   await sleep(3200) // the respawn invulnerability (3 s)

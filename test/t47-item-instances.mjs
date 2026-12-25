@@ -293,12 +293,12 @@ try {
   check('defs: rifle is unique with a dune skin; the skin item is gone',
     items['weapon.pulse']?.unique === true && items['weapon.pulse'].skins?.some((s) => s.id === 'dune' && s.asset === 'weapon.pulse.dune') && !items['weapon.pulse.dune'] && items['ammo.cell']?.unique !== true,
     J(items['weapon.pulse']?.skins))
-  check('defs: the home planet', A.defs.planet?.id === 'home' && A.defs.planet.radius === 150, J(A.defs.planet))
+  check('defs: the planet', A.defs.planet?.id === 'haven' && A.defs.planet.radius === 1500, J(A.defs.planet))
 
   // ---- 2 C221 buy (Phase 33: two sidearms from the shop + the seeded
   // rifle; no shop row sells a skin any more, so the skinned instance is
   // L's migrated Dune rifle in step 10)
-  const qm = A.byDef('npc.quartermaster')[0]
+  const qm = A.byDef('npc.mira')[0]
   await approach(A, qm, 2.2, 1.7)
   const list = okResult('shop_list', await A.call(OP.SHOP_LIST, { npc: qm }))
   const sideRow = list.stock?.find((s) => s.item === 'weapon.sidearm' && !s.skin)

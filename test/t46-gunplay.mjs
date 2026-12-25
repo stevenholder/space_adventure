@@ -23,16 +23,16 @@
  *       mid-body does 60 and does not.
  *
  * (a)-(c) run at the spawn plain and fire 45 deg up into the empty sky, so
- * nothing is hit. (d) walks the solved camp route (test/out/route-camp.json,
+ * nothing is hit. (d) walks the solved camp route (campRoute, test/lib/world.mjs,
  * as t21 does) to a stand >22 m (grunt aggro) from the two gate grunts.
  *
  * Run: SA_PORT=18095 node test/t46-gunplay.mjs   (needs a live server started
  * with SA_START="credits=3000,ammo.cell=120,weapon.pulse=1,weapon.dmr=1" —
  * Phase 33 took both guns out of the shop; SA_PORT defaults to 18080)
  */
-import { readFileSync } from 'node:fs'
 import { ACTION, EVENT, decodeHit, decodeShotFired } from './lib/wire.mjs'
-import { loadField, sampleRadius } from './lib/field.mjs'
+import { sampleRadius } from './lib/field.mjs'
+import { campRoute, field, zones } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -277,8 +277,7 @@ check('(c) after a 1 s pause the cone is back inside spread_base',
       recovered.length === 6 && Math.max(...recovered) <= PULSE.base + EPS_DEG, fmt(recovered))
 
 // --- (d) headshots at the camp ------------------------------------------------------
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
-const campZone = JSON.parse(readFileSync(new URL('../server/data/zones/camp.json', import.meta.url), 'utf8'))
+const campZone = zones.camp
 const campUp = norm(campZone.origin_dir)
 const campNorth = norm(sub([0, 0, 1], mul(campUp, campUp[2])))
 const campEast = cross(campUp, campNorth)
@@ -289,7 +288,7 @@ const campPoint = (x, z) => { const d = norm(add(campOrigin, add(mul(campEast, x
 const STAND = campPoint(-26, -14)
 
 const eqDmr = await call(OP.EQUIP, { slot: 'primary', item: 'weapon.dmr' })
-const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8'))
+const route = { waypoints: campRoute }
 const camp = route.waypoints[route.waypoints.length - 1]
 walking = true
 try {

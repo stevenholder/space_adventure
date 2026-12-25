@@ -22,12 +22,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { quatRotate } from './lib/wire.mjs'
 import { fileURLToPath } from 'node:url'
+import { TERRAIN as WORLD, WORLD_DIR } from './lib/world.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const WORLD = 'test/out/world-seed1337.json'
 const SCRIPT = 'test/t25-flight-script.jsonl'
 const SYSTEM = 'server/data/haven/system.json'
-const SEED = 1337
 const LIMIT = 1e-6
 const VMAX = 40, VMAX_BOOST = 80
 
@@ -40,7 +39,7 @@ execFileSync('go', ['build', '-o', '../test/out/server-dump', './cmd/server'],
 
 console.log('replaying the script through the Go ship sim...')
 const goOut = execFileSync(path.join(root, 'test/out/server-dump'),
-  ['flight', '-inputs', SCRIPT, '-seed', String(SEED)],
+  ['flight', '-inputs', SCRIPT, '-world', WORLD_DIR],
   { cwd: root, maxBuffer: 256 << 20 })
 
 console.log('replaying the same script through the C# ship sim...')
@@ -101,7 +100,7 @@ const deck = path.join(tmpdir(), `sa-t25-deck-${process.pid}.jsonl`)
 const fly = (n, thrust, pitch = 0) => Array(n).fill({ input: { thrust, roll: 0, yaw_rate: 0, pitch_rate: pitch, boost: thrust > 0 } })
 writeFileSync(deck, [{ state: { pos: [2, 4004, 60], vel: [0, 0, -16], quat: [0, Math.cos(0.6), Math.sin(0.6), 0] } },
   ...fly(30, 0), ...fly(120, 0), ...fly(12, 0, -1.5), ...fly(118, 1)].map((l) => JSON.stringify(l)).join('\n') + '\n')
-const gd = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', deck, '-seed', String(SEED)], { cwd: root, maxBuffer: 64 << 20 }))
+const gd = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', deck, '-world', WORLD_DIR], { cwd: root, maxBuffer: 64 << 20 }))
 const cd = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', deck, '--world', WORLD, '--system', SYSTEM],
   { cwd: root, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
 rmSync(deck, { force: true })
@@ -129,7 +128,7 @@ const parts = {
   back: [from([0, 0, 401000], [0, 0, 80], [0, 1, 0, 0]), ...go1(200, true)],
 }
 writeFileSync(script, Object.values(parts).flat().map((l) => JSON.stringify(l)).join('\n') + '\n')
-const gc = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', script, '-seed', String(SEED)], { cwd: root, maxBuffer: 64 << 20 }))
+const gc = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', script, '-world', WORLD_DIR], { cwd: root, maxBuffer: 64 << 20 }))
 const cc = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', script, '--world', WORLD, '--system', SYSTEM],
   { cwd: root, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
 rmSync(script, { force: true })

@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
-
-	"space-adventure/server/internal/terrain"
 )
 
 // Playtest 2026-12-20: the depleted countdown read the def's respawn while
@@ -13,7 +11,7 @@ import (
 // scale (absent at 1, prod), and the encoded `defs` frame a joiner gets
 // carries it too.
 func TestDefsCarryTimeScale(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}

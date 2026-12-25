@@ -6,7 +6,6 @@ import (
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
-	"space-adventure/server/internal/terrain"
 )
 
 // The outpost's longest solid wall run (north, no gate: 16 m + overhang),
@@ -14,8 +13,7 @@ import (
 // eye height across it is blocked, and a projectile fired across it dies at
 // the wall. This is the path the gunner's shot takes.
 func TestOutpostWallBlocksSightAndShots(t *testing.T) {
-	field := terrain.Generate(1337)
-	s, err := New(field, 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}

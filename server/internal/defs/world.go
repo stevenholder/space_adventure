@@ -6,12 +6,12 @@ import (
 	"space-adventure/server/internal/terrain"
 )
 
-// BuildTerrain generates the world's terrain field for a seed and applies
-// every zone's flattening to it.
+// BuildTerrain generates the terrain field of reg's planet and applies every
+// zone's flattening to it.
 //
 // This exists so the server and the `dump` subcommand cannot end up on
 // different planets. The server flattens zone sites before encoding the
-// terrain payload; `dump` used a raw terrain.Generate(seed), so the Go sim ran
+// terrain payload; `dump` used a raw generated field, so the Go sim ran
 // on unflattened ground while the client sim ran on the flattened field it had
 // received over the wire. The C5 conformance diff would then have been
 // comparing two different worlds — and, worse, passing whenever the scripted
@@ -20,8 +20,8 @@ import (
 // Zone order is sorted rather than map order: Go randomises map iteration, and
 // the blend between two overlapping zones is order-dependent, so an unsorted
 // loop would produce a subtly different field on every boot.
-func BuildTerrain(seed uint64, reg *Registry) *terrain.Field {
-	t := terrain.Generate(seed)
+func BuildTerrain(reg *Registry) *terrain.Field {
+	t := terrain.GenerateHaven(reg.Planet.Seed)
 	ApplyZoneFlattening(t, reg)
 	return t
 }

@@ -19,12 +19,12 @@
  *       (spawn message AND first snapshot row with the other's id);
  *   (c) both spawn positions stand ON the terrain: |len(pos) −
  *       sampleRadius(world, pos)| ≤ 0.05 m against the captured live field
- *       test/out/world-seed1337.json (test/lib/field.mjs).
+ *       test/world/terrain.json (test/lib/field.mjs).
  *   Field sanity: live terrain payloads (both paths) sha256_16-match the
- *   captured file and hello_ack.world_seed == 1337.
+ *   captured file and hello_ack.world_seed is its seed.
  *
  * Deterministic and isolated: fresh entity ids per run, no shared mutable
- * state, pinned world (server-side seed 1337, captured field).
+ * state, pinned world (the test world, captured field).
  *
  *   node test/t2-two-client.mjs
  */
@@ -41,6 +41,7 @@ import {
   decodeSnapshot,
 } from './lib/wire.mjs'
 import { loadField, sampleRadius } from './lib/field.mjs'
+import { SEED } from './lib/world.mjs'
 
 const OUT = new URL('./out/', import.meta.url)
 mkdirSync(OUT, { recursive: true })
@@ -64,7 +65,7 @@ const event = (client, type, detail, atNs) => {
 }
 
 // ------------------------------------------------------------- world field
-const worldJson = JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8'))
+const worldJson = JSON.parse(readFileSync(new URL('./world/terrain.json', import.meta.url), 'utf8'))
 const field = loadField(worldJson)
 
 // ------------------------------------------------------------- recorder
@@ -265,12 +266,12 @@ try {
   const fieldOk =
     A.rec.terrainSha === worldSha &&
     B.rec.terrainSha === worldSha &&
-    A.rec.helloAck.worldSeed === 1337 &&
-    B.rec.helloAck.worldSeed === 1337 &&
+    A.rec.helloAck.worldSeed === SEED &&
+    B.rec.helloAck.worldSeed === SEED &&
     A.rec.helloAck.tickHz === 20 &&
     B.rec.helloAck.tickHz === 20
   check(
-    'field: live terrain == captured world-seed1337.json (both paths), seed 1337, 20 Hz',
+    'field: live terrain == captured test/world/terrain.json (both paths), its seed, 20 Hz',
     fieldOk,
     `A sha256_16=${A.rec.terrainSha} B sha256_16=${B.rec.terrainSha} world=${worldSha}; ` +
       `seeds ${A.rec.helloAck.worldSeed}/${B.rec.helloAck.worldSeed}; tick_hz ${A.rec.helloAck.tickHz}/${B.rec.helloAck.tickHz}`,

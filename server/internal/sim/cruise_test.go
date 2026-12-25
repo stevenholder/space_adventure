@@ -55,7 +55,7 @@ func (c *cruiser) speed() float64 { return Vec(c.Vel).Len() }
 // C281, C279: no start without zones (a single host, a planet's own place), in
 // one, or in the air; and out again, however it ends, below 81 m/s in 2 s and 1 km.
 func TestCruiseStartAndDrop(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	reg, zones := havenSystem(t)
 	out := Vec{0, 0, 1}
 	far := Vec{0, 0, 60000}
@@ -146,7 +146,7 @@ func TestCruiseZones(t *testing.T) {
 // C273, C274: between any two worlds, border to border, with the drive's key
 // down all the way: 2 to 5 minutes, and never fast in a zone.
 func TestCruiseTrips(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	reg, zones := havenSystem(t)
 	space := Vec(reg.PlaceByID("space").Origin)
 	for _, a := range reg.System {
@@ -180,7 +180,7 @@ func TestCruiseTrips(t *testing.T) {
 
 // C274: straight at the sun, a world or the station from any side.
 func TestCruiseIntoAZone(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	_, zones := havenSystem(t)
 	for i, z := range zones {
 		for _, dir := range []Vec{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}} {

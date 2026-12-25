@@ -24,12 +24,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TERRAIN as WORLD, WORLD_DIR } from './lib/world.mjs'
 import { loadField, norm3, slopeDeg, surfaceNormal } from './lib/field.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const WORLD = 'test/out/world-seed1337.json'
 const SCRIPT = 'test/out/t23-drive-script.jsonl'
-const SEED = 1337
 const TICKS = 1200
 const LIMIT = 1e-6
 const VMAX = 16 // GDD vmax_drive
@@ -56,7 +55,7 @@ execFileSync('go', ['build', '-o', '../test/out/server-dump', './cmd/server'],
 
 console.log('replaying the script through the Go rover sim...')
 const goOut = execFileSync(path.join(root, 'test/out/server-dump'),
-  ['drive', '-inputs', SCRIPT, '-seed', String(SEED)],
+  ['drive', '-inputs', SCRIPT, '-world', WORLD_DIR],
   { cwd: root, maxBuffer: 256 << 20 })
 
 console.log('replaying the same script through the C# rover sim...')
@@ -144,7 +143,7 @@ if (site) {
   const up = site.d, n = surfaceNormal(field, up, NEPS)
   const gn = -(up[0] * n[0] + up[1] * n[1] + up[2] * n[2])
   const uphill = norm3([up[0] + n[0] * gn, up[1] + n[1] * gn, up[2] + n[2] * gn])
-  const PH = { up: 40, down: 100, coast: 40, flat: 200 }
+  const PH = { up: 40, down: 400, coast: 40, flat: 200 }
   const sl = [JSON.stringify({ start: { dir: up, facing: uphill } })]
   for (let i = 0; i < PH.up; i++) sl.push(JSON.stringify({ input: { throttle: 1, steer: 0 } }))
   for (let i = 0; i < PH.down; i++) sl.push(JSON.stringify({ input: { throttle: -1, steer: 0 } }))
@@ -153,7 +152,7 @@ if (site) {
   writeFileSync(path.join(root, STEEP_SCRIPT), sl.join('\n') + '\n')
   const total = PH.up + PH.down + PH.coast + PH.flat
   const sgo = parse(execFileSync(path.join(root, 'test/out/server-dump'),
-    ['drive', '-inputs', STEEP_SCRIPT, '-seed', String(SEED)], { cwd: root, maxBuffer: 256 << 20 }))
+    ['drive', '-inputs', STEEP_SCRIPT, '-world', WORLD_DIR], { cwd: root, maxBuffer: 256 << 20 }))
   const scs = parse(execFileSync('dotnet',
     ['run', '--project', 'client/simdump', '--nologo', '--', '--drive', STEEP_SCRIPT, '--world', WORLD],
     { cwd: root, maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))

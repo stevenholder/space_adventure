@@ -119,7 +119,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t21 lag comp moving | bare | std seed, `SA_PROXY_PORT` | 61 s |
 | t22 C# codec | offline, dotnet | — | 3 s |
 | t23 drive conformance | offline, dotnet | — | 3 s |
-| t24 rover | bare | std seed | 28 s |
+| t24 rover | bare | std seed; drives half a kilometre to a scarp | 77 s |
 | t25 flight conformance | offline, dotnet | — | 1 s |
 | t26 flight | bare | std seed (`ship.v1=1`) | 63 s |
 | t27 pilot latency | bare, dotnet | std seed, `SA_PROXY_PORT` | 28 s |
@@ -154,10 +154,13 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 Every server is on Haven, the default world, except where the runner's table
-says `world: 'home'` (`SA_WORLD=home`): those tests walk routes, fight raiders or
-hold positions that only the old 150 m planet has, and move in the next step of
-#357. To run one of them by hand, start its server with `SA_WORLD=home`; kind
-serves Haven. `--world haven` or `--world home` puts every test on one world.
+says `world: TEST`: those tests need what Haven does not have (raiders, contested
+ground, wildlife, every kind of node by the pad) and run on the test world,
+[`world/`](world/README.md). To run one of them by hand, start its server from
+`server/` with `SA_WORLD=../test/world`; kind serves Haven. `--world haven` or
+`--world test` puts every test on one world. `lib/world.mjs` has the test world's
+ground, zones and herds, `campRoute` (the walk from spawn into the raider camp)
+and `way`, which gives the steps between any two of its sites.
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
 the same as kind's `deploy/manifests/10-server.yaml`.

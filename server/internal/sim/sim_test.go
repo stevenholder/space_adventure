@@ -65,7 +65,7 @@ func finite(v Vec) bool {
 }
 
 func TestSpawn(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	s := SpawnState(f)
 	up := terrain.Normalize(terrain.SpawnDir)
 	if h := s.Pos.Len() - f.SampleRadius(up); h < -1e-9 {
@@ -312,8 +312,8 @@ func TestWallSlideCliff(t *testing.T) {
 // TestSeamCrossing: crossing a cube-face seam must be invisible (GDD edge
 // cases). The player walks over the +Y/+Z seam on the generated field.
 func TestSeamCrossing(t *testing.T) {
-	f := terrain.Generate(1337)
-	a := math.Atan(0.975) // just short of the v = 1 seam
+	f := terrain.GenerateHaven(19308)
+	a := math.Atan(0.998) // 1.5 m short of the v = 1 seam
 	d := Vec{0, math.Cos(a), math.Sin(a)}
 	r := f.SampleRadius(d)
 	facing := terrain.Normalize(tangential(Vec{0, 0, 1}, d))
@@ -330,7 +330,7 @@ func TestSeamCrossing(t *testing.T) {
 		if !finite(s.Pos) || !finite(s.Vel) {
 			t.Fatalf("tick %d: non-finite state after seam crossing", i)
 		}
-		if rad := s.Pos.Len(); rad < terrain.RadiusMin-1 || rad > terrain.RadiusMax+1 {
+		if rad := s.Pos.Len(); rad < terrain.HavenRadius-31 || rad > terrain.HavenRadius+226 {
 			t.Fatalf("tick %d: radius out of range: %f", i, rad)
 		}
 		if i > 0 {
@@ -345,8 +345,8 @@ func TestSeamCrossing(t *testing.T) {
 // TestDeterminism: same seed + same input stream → bit-identical
 // trajectories, even across independently generated fields.
 func TestDeterminism(t *testing.T) {
-	a := terrain.Generate(42)
-	b := terrain.Generate(42)
+	a := terrain.GenerateHaven(42)
+	b := terrain.GenerateHaven(42)
 	inputs := make([]Input, 300)
 	for i := range inputs {
 		mask := uint16(0)
@@ -563,7 +563,7 @@ func TestTerminalClamp(t *testing.T) {
 // "Invariants, checked after every step") over a deterministic pseudo-random
 // input stream on the generated field.
 func TestInvariantsRandomWalk(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	s := SpawnState(f)
 	prev := s.Facing
 	var rng uint64 = 0x12345678

@@ -565,7 +565,7 @@ func TestVehiclesFromItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		w, err := New(terrain.Generate(1337), 1337)
+		w, err := newTestWorld()
 		if err != nil {
 			t.Fatal(err)
 		}

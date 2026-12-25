@@ -35,20 +35,19 @@
  *   SA_SERVER_BIN=<path> skips the build; T51_PORT (default 18151) the port.
  * Budget: about five minutes.
  */
-import { readFileSync } from 'node:fs'
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ACTION, EVENT, OP, FLAG, decodeDowned, decodeHit, decodeLook, decodeShotFired, decodeCraftEnd, instancesOf, instanceKey, kitKey } from './lib/wire.mjs'
+import { R, campRoute, zones } from './lib/world.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ATTS = ['att.optic.reflex', 'att.optic.scope4', 'att.muzzle.suppressor', 'att.muzzle.comp', 'att.under.grip', 'att.under.laser', 'att.mag.ext', 'att.mag.quick']
 const START = 'credits=3000,ammo.cell=300,ammo.cell.ap=40,ammo.cell.hp=40,weapon.pulse=1,weapon.sidearm=1,armor.suit.raider=1,consumable.medkit=2,' + ATTS.map((a) => a + '=1').join(',')
 const PORT = Number(process.env.T51_PORT ?? 18151)
 const OP_RELOAD = 0x0005
-const R = 150 // planet radius (m)
 const SAFE_R = 40 // spawn's safe_radius (m arc)
 // ------------------------------------------------------------------ codec
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
@@ -299,9 +298,9 @@ async function leg (c, dir, mask, ms) {
 // ------------------------------------------------------------------ t49's helpers
 const UP0 = [0, 1, 0] // the spawn pad's up (spawn sits at the north pole)
 const arcOf = (p) => Math.acos(Math.max(-1, Math.min(1, dot(norm(p), UP0)))) * R
-// A direction on the camp route (route-camp.json's first leg) at arc metres
+// A direction on the camp route (test/lib/world.mjs) at arc metres
 // from spawn: open, walkable ground every other harness already walks.
-const LEG = [[0, 150, 0], [50.5, 134.6, -46.3]]
+const LEG = [[0, R, 0], campRoute[10]]
 function dirAt (arc) {
   let lo = 0, hi = 2
   for (let i = 0; i < 40; i++) {
@@ -428,7 +427,7 @@ try {
     items['weapon.pulse']?.slots?.length === 4 && items['weapon.sidearm']?.slots?.length === 3 &&
     items['ammo.cell.ap']?.ammo?.pen === 2 && items['ammo.cell.hp']?.ammo?.damage === 1.25,
     J({ pistol: items['weapon.sidearm']?.slots, ap: items['ammo.cell.ap']?.ammo }))
-  const qm = A.byDef('npc.quartermaster')[0]
+  const qm = A.byDef('npc.mira')[0]
   await approach(A, qm, 2.2, 1.7)
   const stock = okResult('shop_list at the quartermaster', await A.call(OP.SHOP_LIST, { npc: qm })).stock ?? []
   check('C248 the vendor stocks no attachment and no special ammo', stock.length > 0 && !stock.some((s) => ATTS.includes(s.item) || s.item.startsWith('ammo.cell.')),
@@ -624,11 +623,10 @@ try {
 
   // ---- 11 C243 sound radius: a suppressed shot is not heard where a bare one is
   okResult('A back to standard cells', await A.call(OP.AMMO, { weapon: rifle, type: 'ammo.cell' }))
-  const route = JSON.parse(readFileSync(join(ROOT, 'test/out/route-camp.json'), 'utf8')).waypoints
   // The camp's own NPCs (other zones field grunts too): within 40 m of its origin.
-  const campAt = scale(norm(JSON.parse(readFileSync(join(ROOT, 'server/data/zones/camp.json'), 'utf8')).origin_dir), R)
+  const campAt = scale(zones.camp.dir, R)
   const inCamp = (id) => A.ents.get(id) && dist(A.ents.get(id).pos, campAt) < 40
-  for (const wp of route) { if (dist(wp, campAt) < 70) break; await walkTo(A, wp, 2.0, 30000) }
+  for (const wp of campRoute) { if (dist(wp, campAt) < 70) break; await walkTo(A, wp, 2.0, 30000) }
   await sleep(500)
   const grunts = () => A.byDef('npc.grunt').filter(inCamp), gunners = () => A.byDef('npc.gunner').filter(inCamp)
   check('the camp: three grunts, two gunners', grunts().length === 3 && gunners().length === 2, `${A.byDef('npc.grunt').length} grunts, ${A.byDef('npc.gunner').length} gunners in the world`)

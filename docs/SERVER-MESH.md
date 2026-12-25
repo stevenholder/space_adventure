@@ -981,7 +981,8 @@ Measured 2026-12-23 with `test/mesh-baseline.sh`
 ([#254](https://github.com/stevenholder/space_adventure/issues/254)): one server
 on two CPUs of an i9-13900HX (WSL2), its own Postgres 17, guests on loopback,
 20 s a row, seed 1. These are 20-second runs on a fast desktop, not a promise
-about the production nodes; the 30-minute run is M4.
+about the production nodes; the 30-minute run is M4. They were taken on the old
+150 m planet; the script now runs on the test world (`test/world`, #357).
 
 | Clients | Tick p99, by mix (ms): crowd / spread / fight / reconnect storm | Missed ticks | CPU, fight | Sent per client, crowd |
 |---|---|---|---|---|

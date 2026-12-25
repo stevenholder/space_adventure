@@ -127,8 +127,8 @@ async function session(name, port) {
  * cmd_result of the purchase.
  */
 async function armed(s) {
-  const npcId = [...s.spawns].find(([, v]) => v.type === 3 && v.data === 'npc.quartermaster')?.[0]
-  if (!npcId) throw new Error('no quartermaster in spawns')
+  const npcId = [...s.spawns].find(([, v]) => v.type === 3 && v.data === 'npc.mira')?.[0]
+  if (!npcId) throw new Error('no shopkeeper in spawns')
   await s.walkTo(s.ents.get(npcId).pos, 2.4, 120)
   const buy = await s.call(0x0002, { npc: npcId, item: 'weapon.sidearm', qty: 1 })
   const eq = await s.call(0x0003, { slot: 'primary', item: 'weapon.pulse' })

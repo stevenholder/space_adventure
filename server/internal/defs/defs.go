@@ -852,6 +852,31 @@ func LoadHaven() (*Registry, error) {
 	return reg, nil
 }
 
+// LoadWorld is Haven's planet with other things on it: dir's zones and, where it
+// has them, its missions and wildlife. For tests and development (test/world).
+func LoadWorld(dir fs.FS) (*Registry, error) {
+	base, err := fs.Sub(data.FS, "haven")
+	if err != nil {
+		return nil, err
+	}
+	reg, err := loadWorld(data.FS, overlay{dir, base})
+	if err == nil && len(reg.Zones) == 0 {
+		err = errors.New("defs: a world without zones")
+	}
+	return reg, err
+}
+
+// overlay is top, and base for what top does not have.
+type overlay struct{ top, base fs.FS }
+
+func (o overlay) Open(name string) (fs.File, error) {
+	f, err := o.top.Open(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return o.base.Open(name)
+	}
+	return f, err
+}
+
 func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	raw, err := fs.ReadFile(fsys, "items.json")
 	if err != nil {

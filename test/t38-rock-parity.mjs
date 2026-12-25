@@ -17,16 +17,16 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SEED, TERRAIN, WORLD_DIR } from './lib/world.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const WORLD = path.join(root, 'test/out/world-seed1337.json')
-const SEED = '1337'
+const WORLD = path.join(root, TERRAIN)
 const tmp = mkdtempSync(path.join(tmpdir(), 'sa-rocks-'))
 const goOut = path.join(tmp, 'go.json')
 const csOut = path.join(tmp, 'cs.json')
 
-execFileSync('go', ['run', './cmd/server', 'rocks', '-seed', SEED, goOut], { cwd: path.join(root, 'server') })
-execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--rocks', WORLD, SEED, csOut], { cwd: root })
+execFileSync('go', ['run', './cmd/server', 'rocks', '-world', path.join(root, WORLD_DIR), goOut], { cwd: path.join(root, 'server') })
+execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--rocks', WORLD, String(SEED), csOut], { cwd: root })
 
 const go = JSON.parse(readFileSync(goOut, 'utf8'))
 const cs = JSON.parse(readFileSync(csOut, 'utf8'))

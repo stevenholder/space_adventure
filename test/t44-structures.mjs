@@ -317,7 +317,7 @@ function headings (c) {
 async function placeSomewhere (c, item, tag, firstStep = 6) {
   const heads = headings(c)
   let last = null
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 24; i++) { // wider squares each round: up to 20 structures stand here
     const h = heads[i % 4]
     const step = i === 0 ? firstStep : 4 + 2 * Math.floor(i / 4)
     if (step > 0) await walkTo(c, add(c.me().pos, scale(h, step)), 0.8, 8000)

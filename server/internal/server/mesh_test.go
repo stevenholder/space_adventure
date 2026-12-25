@@ -18,7 +18,6 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
-	"space-adventure/server/internal/terrain"
 )
 
 // The mesh needs Postgres (`make test-pg`). With SA_TEST_MESH=1 as well, every
@@ -118,7 +117,7 @@ func startMeshAt(t *testing.T, world *Server, dsn, place, addr string) {
 // meshWorld is a mesh host for place on st, seating account characters.
 func meshWorld(t *testing.T, st *store.Store, place string) (*Server, string) {
 	t.Helper()
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
