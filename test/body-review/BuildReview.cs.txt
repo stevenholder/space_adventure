@@ -1,0 +1,193 @@
+using Godot;
+using System;
+using System.Linq;
+using System.IO;
+using System.Collections.Generic;
+using N=SpaceAdventure.Net;
+namespace SpaceAdventure.Game;
+public partial class BuildReview:Node3D {
+ readonly N.NetClient[] clients = {new(),new(),new()};
+ string root;
+ readonly Dictionary<uint,string> bodies=new();
+ readonly Dictionary<uint,Dictionary<string,string>> wear=new();
+ readonly Dictionary<uint,N.EntityRow> states=new();
+ readonly List<float[]> speeds=new();
+ int packets;
+ public override async void _Ready(){
+ try{
+ root=ProjectSettings.GlobalizePath("res://../../output/");
+ Directory.CreateDirectory(root+"capture"); System.Globalization.CultureInfo.CurrentCulture=System.Globalization.CultureInfo.InvariantCulture;
+ GetWindow().ContentScaleSize=new Vector2I(1800,900);
+ var registry=new AssetRegistry(new StandardMaterial3D());
+ foreach(var k in "BCD"){
+ var b=BodyBuild.Preset(k);
+ if(BodyBuild.Parse(b.Id)!=b||!registry.Has(b.Id))throw new Exception(b.Id);
+ var ch=new UI.Characters();ch.Loaded(new[]{new UI.CharacterRow{Token="t",Name="Tester",Body=b.Id}});ch.Edit(0);if(ch.Dirty||ch.StageBody!=b.Id)throw new Exception("read");ch.SetBuild(new BodyBuild(k,0,100));if(!ch.Dirty||ch.StageBody!=new BodyBuild(k,0,100).Id)throw new Exception("edit");ch.Cancel();ch.NewCharacter();ch.SetBuild(b);
+ if(ch.StageBody!=b.Id)throw new Exception("form");
+ }
+ uint[] ids;
+ if(File.Exists(root+"baseline.csv")){
+    GD.Print("OFFLINE baseline replay");
+    ids=new uint[]{1,2,3};
+    foreach(var line in File.ReadLines(root+"baseline.csv"))
+        speeds.Add(line.Split(',').Select(x=>float.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray());
+    if(speeds.Count!=240||speeds.Any(row=>row.Length!=3))throw new Exception("invalid speed trace");
+    for(int j=0;j<3;j++){
+        bodies[ids[j]]=BodyBuild.Preset("BCD"[j]).Id;
+        wear[ids[j]]=new(){["head"]="armor.helmet.scout",["chest"]="armor.suit.scout",["legs"]="armor.legs.scout",["feet"]="armor.boots.scout"};
+    }
+ }else{
+ for(int j=0;j<3;j++)clients[j].Connect("ws://127.0.0.1:29125/ws","Build"+"BCD"[j],Guid.NewGuid().ToString("N"));
+ var start=Clock.Now;
+ double next=0;
+ while(speeds.Count<240){
+ await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+ if(Clock.Now-start>23)throw new Exception($"timeout {packets} {speeds.Count} "+string.Join(",",bodies.Values)+" "+string.Join(",",wear.Values.SelectMany(w=>w.Values)));
+ for(int j=0;j<3;j++){
+ while(clients[j].Poll(out var f)){
+ if(f.Type==N.Msg.Spawn){
+ var s=N.Decode.Spawn(f.Reader);
+ if(s.EntityType==N.EntityType.Player)bodies[s.EntityId]=EntityViews.SplitPlayerData(s.DataUtf8).body;
+ }
+ if(f.Type==N.Msg.Event){
+ var ev=N.Decode.Event(f.Reader);
+ if(ev.EventId==N.EventId.Worn){
+ var kv=System.Text.Encoding.UTF8.GetString(ev.Data).Split('=');
+ if(!wear.ContainsKey(ev.EntityId))wear[ev.EntityId]=new();
+ if(kv.Length==2&&kv[1].StartsWith("armor."))wear[ev.EntityId][kv[0]]=kv[1];
+ }}
+ if(f.Type==N.Msg.Snapshot){
+ packets++;foreach(var e in N.Decode.Snapshot(f.Reader).Entities)
+ if(e.Id==clients[(j+1)%3].EntityId)states[e.Id]=e;
+ }}}
+ if(clients.Any(c=>!states.ContainsKey(c.EntityId))||Clock.Now<next)continue;
+ if(next==0)next=Clock.Now;
+ next+=1.0/24;
+ var speedsNow=new float[3];
+ for(int j=0;j<3;j++){
+ var c=clients[j];var e=states[c.EntityId];var pos=new Vector3(e.PosX,e.PosY,e.PosZ);
+ var dir=new Vector3(1,0,(j-1)*.16f).Slide(pos.Normalized()).Normalized();
+ int i=speeds.Count;
+ c.Send(N.Encode.Input(0,i>=56&&i<208?1:0,dir.X,dir.Y,dir.Z,(ushort)(i>=122&&i<208?1:0),(ushort)(i+1)));
+ speedsNow[j]=new Vector3(e.VelX,e.VelY,e.VelZ).Slide(pos.Normalized()).Length();
+ }
+ speeds.Add(speedsNow);
+ }
+ File.WriteAllLines(root+"speed.csv",speeds.Select(s=>string.Join(",",s)));
+ GD.Print("PACKETS ",packets);
+ ids=clients.Select(c=>c.EntityId).ToArray();
+ foreach(var c in clients)c.Dispose();
+ }
+ var cam=new Camera3D{Projection=Camera3D.ProjectionType.Orthogonal,Size=2.5f,Position=new Vector3(0,.9f,5),Current=true};AddChild(cam);
+ var env=new Godot.Environment{BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color("1b2c3c"),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new Color("d9e6ff"),AmbientLightEnergy=.31f};
+ AddChild(new WorldEnvironment{Environment=env});
+ AddChild(new DirectionalLight3D{RotationDegrees=new Vector3(-42,-33,0),LightEnergy=.52f,ShadowEnabled=true});
+ AddChild(new DirectionalLight3D{RotationDegrees=new Vector3(-25,145,0),LightEnergy=.33f});
+ var models=new Node3D[3];var anim=new CharacterAnim[3];var ap=new AnimationPlayer[3];var bones=new Skeleton3D[3];
+ var ink=new StandardMaterial3D{ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,NoDepthTest=true,RenderPriority=100,Transparency=BaseMaterial3D.TransparencyEnum.Alpha,AlbedoColor=new Color("bb8bff")};
+ var mesh=new ImmediateMesh();var overlay=new MeshInstance3D{Mesh=mesh,MaterialOverride=ink};AddChild(overlay);
+ var clay=new StandardMaterial3D{AlbedoColor=new Color("c5ac95"),Roughness=.84f};
+ var armor=new StandardMaterial3D{AlbedoColor=new Color("63899b"),Roughness=.8f};
+ Label Text(string s,int x,int y,int size){
+ var label=new Label{Text=s,Position=new Vector2(x,y),Size=new Vector2(600,48),HorizontalAlignment=HorizontalAlignment.Center};label.AddThemeFontSizeOverride("font_size",size);AddChild(label);return label;}
+ for(int j=0;j<3;j++){
+ var id=ids[j];var build=BodyBuild.Preset("BCD"[j]);
+ GD.Print("RECEIVED ",id," ",bodies[id]," ",string.Join(",",wear[id].Values));
+ if(bodies[id]!=build.Id||wear[id].Count!=4)throw new Exception("appearance");
+ registry.Attach(bodies[id],this,m=>models[j]=m);
+ var model=models[j];model.Position=new Vector3((j-1)*1.666667f,0,0);
+ var pieces=new Dictionary<string,Node3D>();EntityViews.Dress(registry,x=>x,model,wear[id],new(),pieces);
+ if(pieces.Count!=4)throw new Exception("dress");
+ foreach(var mi in AssetRegistry.Descendants<MeshInstance3D>(model)){
+ bool gear=pieces.Values.Any(p=>p.IsAncestorOf(mi));
+ mi.SetMeta("gear",gear);
+ for(int k=0;k<mi.Mesh.GetSurfaceCount();k++)if(mi.GetSurfaceOverrideMaterial(k) is not ShaderMaterial)mi.SetSurfaceOverrideMaterial(k,gear?armor:clay);
+ }
+ anim[j]=CharacterAnim.For(model);
+ ap[j]=AssetRegistry.Descendants<AnimationPlayer>(model).First();
+ ap[j].CallbackModeProcess=AnimationMixer.AnimationCallbackModeProcess.Manual;
+ bones[j]=AssetRegistry.Descendants<Skeleton3D>(model).First();
+ Text($"{build.Label}    /    {build.Lean} Lean    {build.Muscle} Muscular    {build.Heavy} Heavy",j*600,38,22);
+ }
+ var title=Text("",600,814,24);
+ Clock.Dt=1.0/24;
+ for(int i=0;i<240;i++){
+ title.Text="SCOUT    /    "+(i<56?"TURN":i<122?"WALK":i<208?"RUN":"STOP");
+ for(int j=0;j<3;j++){
+ models[j].Rotation=new Vector3(0,i<56?Mathf.Tau*i/56:1.34f*Mathf.Sin((i-56)*Mathf.Pi/184),0);
+ anim[j].Drive(speeds[i][j],false);ap[j].Advance(Clock.Dt);
+ }
+ overlay.Visible=false;
+ await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+ await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+ Save("Clay",i);
+ Dump(models,i);
+ mesh.ClearSurfaces();mesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+ foreach(var sk in bones)for(int k=0;k<sk.GetBoneCount();k++){
+ int parent=sk.GetBoneParent(k);if(parent<1)continue;
+ var a=sk.GlobalTransform*sk.GetBoneGlobalPose(parent).Origin;var b=sk.GlobalTransform*sk.GetBoneGlobalPose(k).Origin;
+ var d=b-a;d.Z=0;if(d.Length()<.012f)continue;
+ var side=new Vector3(-d.Y,d.X,0).Normalized()*Math.Min(.017f,d.Length()*.12f);
+ var p=a+d*.28f;
+ foreach(var v in new[]{a,p+side,b,b,p-side,a})mesh.SurfaceAddVertex(v);
+ }
+ mesh.SurfaceEnd();overlay.Visible=true;
+ await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+ Save("Purple",i);
+ }
+ GD.Print("MP DONE");foreach(var model in models)model.QueueFree();await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame); int sample=0;
+ foreach(var (m,h) in new[]{(0,0),(100,0),(0,100),(50,0),(0,50),(50,50),(33,33)}){
+ for(int j=0;j<3;j++){
+ var id=ids[j];var build=new BodyBuild("BCD"[j],m,h);bodies[id]=build.Id;
+ GD.Print("SWEEP ",id," ",bodies[id]," ",string.Join(",",wear[id].Values));
+ if(bodies[id]!=build.Id||wear[id].Count!=4)throw new Exception("appearance");
+ registry.Attach(bodies[id],this,m=>models[j]=m);
+ var model=models[j];model.Position=new Vector3((j-1)*1.666667f,0,0);
+ var pieces=new Dictionary<string,Node3D>();EntityViews.Dress(registry,x=>x,model,wear[id],new(),pieces);
+ if(pieces.Count!=4)throw new Exception("dress");
+ foreach(var mi in AssetRegistry.Descendants<MeshInstance3D>(model)){
+ bool gear=pieces.Values.Any(p=>p.IsAncestorOf(mi));
+ mi.SetMeta("gear",gear);
+ for(int k=0;k<mi.Mesh.GetSurfaceCount();k++)if(mi.GetSurfaceOverrideMaterial(k) is not ShaderMaterial)mi.SetSurfaceOverrideMaterial(k,gear?armor:clay);
+ }
+ anim[j]=CharacterAnim.For(model);
+ ap[j]=AssetRegistry.Descendants<AnimationPlayer>(model).First();
+ ap[j].CallbackModeProcess=AnimationMixer.AnimationCallbackModeProcess.Manual;
+ bones[j]=AssetRegistry.Descendants<Skeleton3D>(model).First();
+ Text($"{build.Label}    /    {build.Lean} Lean    {build.Muscle} Muscular    {build.Heavy} Heavy",j*600,38,22);
+ }
+
+ Clock.Dt=1.0/24;
+ for(int i=0;i<240;i+=24){
+ title.Text="SCOUT    /    "+(i<56?"TURN":i<122?"WALK":i<208?"RUN":"STOP");
+ for(int j=0;j<3;j++){
+ models[j].Rotation=new Vector3(0,i<56?Mathf.Tau*i/56:1.34f*Mathf.Sin((i-56)*Mathf.Pi/184),0);
+ anim[j].Drive(speeds[i][j],false);ap[j].Advance(.5);
+ }
+ overlay.Visible=false;
+ await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+ await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
+ if(i%12==0){Dump(models,1000+sample*240+i);}
+ }
+ foreach(var model in models)model.QueueFree();
+ sample++;
+ }
+ GD.Print("COMPLETE");GetTree().Quit();
+ }catch(Exception e){GD.Print("FAIL ",e);GetTree().Quit(1);}
+ }
+ void Save(string tag,int i){using var im=GetViewport().GetTexture().GetImage();im.SavePng(root+"capture/"+tag+i.ToString("D3")+".png");}
+ void Dump(Node3D[] models,int frame){
+ using var file=new BinaryWriter(File.Create(root+frame+".bin"));
+ foreach(var m in models)foreach(var mi in AssetRegistry.Descendants<MeshInstance3D>(m)){
+ var baked=mi.BakeMeshFromCurrentSkeletonPose();
+ if(baked==null)continue;
+ for(int k=0;k<baked.GetSurfaceCount();k++){
+ if(mi.GetSurfaceOverrideMaterial(k) is ShaderMaterial)continue;
+ var arr=baked.SurfaceGetArrays(k);var pos=arr[0].AsVector3Array();var tri=arr[(int)Mesh.ArrayType.Index].AsInt32Array();
+ file.Write(Array.IndexOf(models,m));string name=mi.Name;
+ int group=!(bool)mi.GetMeta("gear")?0:name.Contains("__belt")?1:name.Contains("__pouch")?2:name.Contains("__abs")?3:name.Contains("__thigh")?4:name.Contains("__back")?5:name.Contains("__chest")?6:7;
+ file.Write(group);file.Write(pos.Length);file.Write(tri.Length);
+ foreach(var v in pos){var p=mi.GlobalTransform*v;file.Write(p.X);file.Write(p.Y);file.Write(p.Z);}foreach(var t in tri)file.Write(t);
+ }baked.Dispose();
+ }}
+}

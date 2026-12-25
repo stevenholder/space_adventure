@@ -1,0 +1,7 @@
+# Prompt for Claude Code
+
+Continue Space Adventure on GitHub at https://github.com/stevenholder/space_adventure on branch `codex/body-triangle-armor`. Clone that branch or fetch it and switch to it safely. Preserve unrelated work. Read AGENTS.md and docs/CLAUDE-BODY-HANDOFF.md first. Inspect commit af23c15 and the test kit under test/body-review. Use paths relative to your checkout.
+
+Run `node test/body-review/run.mjs baseline` before editing. Compare the 930 measurements with test/body-review/baseline/Intersections.csv and inspect Husky at zero-based frames 69 and 100. Fix visible abdominal armor clipping and investigate chest and other equipment intersections. Preserve natural animation ranges, both base bodies, the editable Athletic, Curvy and Husky presets, muscle and fat controls, multiplayer appearance and NPC options. Keep Colonist and Vanguard out of player selection. Leave hands, grips and finger animations untouched.
+
+Repeat baseline and run `node test/body-review/run.mjs live` after changes. Follow the handoff for dependencies and output locations. Extend coverage to intermediate blends, squats, sitting, bending, turning and gait transitions. Check creator save, edit and reconnect separately on the unmodified server. Report actual live tests separately from animated replays. Show synchronized side-by-side clay videos with and without purple bones, close-ups of unresolved issues and before/after contact counts. Do not deploy.

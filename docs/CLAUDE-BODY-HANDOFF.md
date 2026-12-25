@@ -1,6 +1,6 @@
 # Claude Code handoff — Space Adventure
 
-Continue in C:\Users\steve\OneDrive\Documents\ChatGPT\SpaceGame\colonist-review on local branch codex/body-triangle-armor. Read AGENTS.md and check git status first. Inspect git show af23c15 for the client and server changes. Preserve existing untracked art experiments, references and ignored captures. Do not clean the working tree. Leave hands, finger weights, grips and hand animations alone.
+Use a full checkout of [stevenholder/space_adventure](https://github.com/stevenholder/space_adventure) on branch `codex/body-triangle-armor`. Read `AGENTS.md` and check Git status first. Inspect `git show af23c15` for the game changes. Leave hands, finger weights, grips and hand animations alone. Preserve existing work. Do not deploy.
 
 ## Goal
 
@@ -12,12 +12,27 @@ Reproduce Husky's abdomen contacts at zero-based frames 69 and 100 of the last r
 
 Under client/godot/Game inspect BodyBuild.cs (build IDs, morph and Clearance), ArmorSkin.cs (weight transfer), ArmorFlex.cs (private bind transforms driven by thigh closure on male armor), AssetRegistry.cs, Entities.cs, Boot.cs, UI/Characters.cs and UI/BodyTriangle.cs. IDs encode base asset plus ~, frame letter, three muscle digits and three heavy digits. Lean is the remainder. Check server/internal/web/web.go and tests, server identity and store code for persistence and validation.
 
-## Evidence and retest
+## Reproduce from the repository root
 
-The previous .NET build and Godot headless self-test passed. Run dotnet build client/godot/SpaceAdventure.csproj --no-restore and repeat the game self-test and Go tests after changes. Local tools are under ../station-tools. See ../self135.log and ../tests135.log.
+The [test kit](../test/body-review/) includes the Godot review scene, test-only server patch, Blender measurement and encoding scripts, and [reference outputs](../test/body-review/baseline/). The game assets are tracked under art/. No files from the previous workstation are required.
 
-Local evidence is in art/build/game-135/Review including Intersections.csv, Network.log, Clay.mp4, Purple.mp4 and creator screenshots. Back up the baseline before rerunning because scripts overwrite outputs. The 240 frames per preset use movement speeds recorded from three real local WebSocket clients and rendered afterward with game animation. The 210 extra poses were offline samples at seven triangle points per preset and ten poses each. No hip or thigh intersections were detected in these tests. The only targeted contacts were those two Husky abdomen frames. Chest and other armor contacts remain. This covered Scout gear only.
+Use Git, Node.js 22+, .NET 8 SDK, **Godot 4.7.2 .NET** and **Blender 4.5 LTS** (tested with 4.5.9). Live mode also needs Docker with Linux containers and free loopback port 29125. Allow network access for initial NuGet and Docker downloads. Use a graphical desktop with OpenGL support and space for an 1800 by 900 viewport. Leave the window at its initial size. Allow about 1 GB of scratch space per run plus tool caches. Executables default to godot and blender on PATH. Set GODOT and BLENDER to absolute executable paths if needed. On Windows use the Godot console executable. On macOS use the binaries inside the app bundles.
 
-The review harness is local and outside the compiled project. See art/build/game-135/FinalReview.cs and FinalReview.tscn, speed.csv, numbered binary dumps, capture/ and the isolated server/ fixture. Compare fixture changes with the real server before reuse. It seeds BuildB, BuildC and BuildD with Scout gear. The test server is stopped. The scene expects client/godot/BuildReview.cs and BuildReview.tscn and a local fixture on port 29125. Keep fixture changes out of production. Local Blender scripts art/tools/bpy/measure135.py and video135.py measure and encode. These local review files are not in Git. Make the harness reproducible if continuing this work.
+Run these individually from the repository root.
 
-Retest the three clients and triangle samples, add intermediate blends and high knee poses, and verify editing, saving, reconnecting and remote appearance. Return synchronized side-by-side clay videos with and without purple bones, counts by region and preset, and any remaining limitations. Report replay and live gameplay separately. Do not deploy.
+```sh
+node test/body-review/run.mjs baseline
+node test/body-review/run.mjs live
+```
+
+- **Baseline** replays the committed 240-row speed trace with the three original loadouts, without Docker. Start here for frames 69 and 100. Compare the new report with [Intersections.csv](../test/body-review/baseline/Intersections.csv). The reference videos are [clay](../test/body-review/baseline/Clay.mp4) and [purple bones](../test/body-review/baseline/Purple.mp4). The creator screenshots are visual references only.
+- **Live** copies tracked server sources into a new ignored directory, applies fixture.patch there, builds Dockerfile.server and starts a disposable guest server bound to 127.0.0.1. Never apply the patch to production. Three WebSocket clients receive BuildB/C/D appearances and four Scout pieces, send movement inputs and sample remote velocities. The clients disconnect before Godot renders the recorded animation. Live timing can change the contact frames. The fixture bypasses real account persistence. Test saving and reconnecting separately on the unmodified server.
+- Both commands build a private copy of tracked client files using current working-tree contents. Add new source files to Git before testing them. Results go in a fresh art/build/armor-*/output directory printed at startup. Review/Godot.log should contain COMPLETE. Check both VERIFY lines for 240 frames at 1800 by 900, 24 fps. Review/ contains Clay.mp4, Purple.mp4, contacts.csv, grid.csv and Intersections.csv. The capture directory contains PNGs. The numbered binary files contain baked geometry. Rerun either Blender stage with `blender -b --factory-startup --python-exit-code 1 -P test/body-review/measure.py -- OUTPUT_DIRECTORY` or substitute video.py. Supply the printed output directory.
+- The combined CSV contains 720 replay rows and 210 additional offline poses. Both modes label the original movement section Multiplayer replay. Each grid block samples ten poses at one of seven blends (corners, edge midpoints and near-center). Frame 0 through 9 in each block are sample indices. This is a sampling test. It does not cover every blend, outfit or action.
+- Counts are intersecting triangle pairs between the baked body and each equipment group. Shader-overridden surfaces are skipped. Hidden overlaps can remain. Inspect the silhouette and coverage in motion. CONTACT lines flag belt, pouches, abdomen or thigh hits for review. Successful completion means the measurements and videos were generated. It does not require zero contacts.
+
+## Reference findings and next checks
+
+The original trace has 18 and 32 abdominal triangle pairs on Husky at frames 69 and 100 respectively. No other targeted contacts occurred across the 930 rows. Chest, back and other armor have separate overlaps. Check them visually. Extend coverage to high knees, squatting, sitting, bending and intermediate blends. Report live networking and recorded playback separately.
+
+For production code checks run `dotnet build client/godot/SpaceAdventure.csproj`, then `godot --path client/godot --headless --quit-after 240 -- -selftest -artDir ABSOLUTE_PATH_TO_ART` with the actual art directory. With Go 1.26 installed run `go test ./internal/web ./internal/store ./internal/server` from server/. These checks are separate from the review runner.
