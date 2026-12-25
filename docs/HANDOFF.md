@@ -161,7 +161,7 @@ daily vendor caps reset on server restart (in memory).
 | Harness: per-test needs, sweep runner | `test/README.md`, `test/run-all.mjs` |
 | The launcher (sign-in, updates, PLAY; a separate exe since #196) | `client/launcher/`, GDD "Launcher"; rigs `--selftest`, `--shot`, `--autoplay` |
 | Client rig flags (scripted sessions, screenshots) | `client/godot/Game/Rig.cs`, `Boot.*.cs` (`-playtest`, `-uiShot`, `-rigHold`, `-rigBody`, `-rigWorn`, `-uiGunsmith`, …) |
-| Art pipeline | `art/README.md`, `art/tools/bpy/*.py`, `art/tools/gen_weapon.py` |
+| Art pipeline | `art/README.md`, `art/tools/bpy/*.py`, `art/tools/gun_holds.py` |
 | Deploy | `docs/RUNBOOK.md` |
 
 Dev knobs (never set in kind/prod manifests): `SA_GUESTS=1`, `SA_START=item=qty,…`

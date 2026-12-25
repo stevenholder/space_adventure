@@ -1394,6 +1394,7 @@ namespace SpaceAdventure.Game
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
+            if (_thirdView?.Model != null) _thirdView.Model.Visible = true;   // the rig's stand-in stands where our eye is
             _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(-0.10f, 0.30f, 0.05f); // above and a little left of the eye: lights the top and the left flank the hip pose turns to the eye (framing pass)
 
             // The rig follows the character sheet, which is the one place

@@ -19,6 +19,7 @@ PAINTS = {   # colour, worn colour, metal, roughness, worn roughness, bump size 
     "rubber": ((0.020, 0.021, 0.022), (0.055, 0.056, 0.058), 0.0, 0.80, 0.70, 1500, 0.55),
     "dark": ((0.007, 0.007, 0.008), (0.010, 0.010, 0.011), 0.2, 0.75, 0.75, 900, 0.0),
 }
+PATCHY = False     # a large item: chips gather in patches, not one even speckle
 LAMPS = {"cyan": (0.05, 0.85, 0.80), "red": (1.0, 0.07, 0.03)}
 
 
@@ -80,6 +81,8 @@ def paint(name):
     ragged = math_("MULTIPLY", math_("SUBTRACT", noise(260), 0.40), 7.0)
     wear = math_("MULTIPLY", edge, ragged)
     chips = math_("MULTIPLY", math_("SUBTRACT", noise(170, 6.0), 0.665), 26.0)
+    if PATCHY:
+        chips = math_("MULTIPLY", chips, math_("MULTIPLY", math_("SUBTRACT", noise(22, 2.0), 0.56), 12.0))
     wear = math_("MAXIMUM", wear, chips if name in ("enamel", "orange") else 0.0)
 
     tint = node("ShaderNodeMix")
@@ -139,6 +142,28 @@ def box(mat, size, at, bevel=0.0010, turn=(0, 0, 0), taper=1.0):
     return finish("box", mat, min(bevel, min(size) * 0.45))
 
 
+def slab(mat, outline, width, x=0.0, bevel=0.0015, segments=0, taper=1.0):
+    """A plate cut to a side view: (z, y) points, `width` thick across x, its edges bevelled. `taper` narrows its bottom."""
+    lo, hi = min(p[1] for p in outline), max(p[1] for p in outline)
+    bm = bmesh.new()
+    sides = []
+    for s in (-0.5, 0.5):
+        sides.append([bm.verts.new(b((x + s * width * (taper + (1 - taper) * (y - lo) / (hi - lo)), y, z))) for z, y in outline])
+    n = len(outline)
+    bm.faces.new(sides[0])
+    bm.faces.new(sides[1][::-1])
+    for i in range(n):
+        bm.faces.new((sides[0][i], sides[0][(i + 1) % n], sides[1][(i + 1) % n], sides[1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("slab")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("slab", me)
+    bpy.context.collection.objects.link(o)
+    bi.activate(o)
+    return finish("slab", mat, min(bevel, width * 0.45), segments)
+
+
 def lathe(mat, profile, at=(0, 0, 0), axis="z", sides=32, squash=(1.0, 1.0), closed=True):
     """A turned part: (along, radius) points round `axis` through `at`. Closed: the profile is a ring of wall
     (a tube); open: a rod whose first and last points may sit on the axis."""
@@ -184,8 +209,9 @@ def rod(mat, a0, a1, r, at, axis, c=0.0005, sides=12):
 
 def screw(at, side, r=0.0022):
     """A socket-head screw proud of a side face (x) by half a millimetre."""
-    return [rod("steel", side * -0.0008, side * 0.0007, r, at, "x"),
-            rod("dark", 0, side * 0.0009, r * 0.5, at, "x", c=0.0001, sides=6)]
+    head = [(side * -0.0008, r), (side * 0.0004, r), (side * 0.0007, r - 0.0004), (side * 0.0007, 0)]
+    return [lathe("steel", head, at=at, axis="x", sides=10, closed=False),
+            lathe("dark", [(side * 0.0007, r * 0.5), (side * 0.0009, r * 0.5), (side * 0.0009, 0)], at=at, axis="x", sides=6, closed=False)]
 
 
 def cut(objs, cutters):

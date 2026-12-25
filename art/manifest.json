@@ -605,52 +605,57 @@
     {
       "id": "weapon.pulse",
       "file": "weapons/pulse.glb",
-      "tris": 168,
+      "tris": 14852,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Pulse rifle, our own (tools/gen_weapon.py): ~0.64 m, -Z forward, +Y up, grip at the top of the pistol grip just under the bore, muzzle at the barrel tip. The one model first and third person both hold; the client turns grip->muzzle onto the forearm.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/guns.py",
+      "description": "Pulse Rifle, neutral make: white shells on a graphite receiver, one orange band, the charge glowing through the handguard. ~0.65 m, -Z forward, +Y up. `irons` = its own sights, hidden under a fitted optic; `magazine` comes out on reload.",
+      "source_url": "tools/bpy/guns.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "weapon.pulse.dune",
       "file": "weapons/pulse_dune.glb",
-      "tris": 168,
+      "tris": 14852,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Dune skin of the pulse rifle: sand body, brown furniture, epic (purple) accents. Same model and contact points (tools/gen_weapon.py).",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/guns.py",
+      "description": "Dune skin of the Pulse Rifle: sand and brown paint, a dark red band. Same model and contact points. `irons` = its own sights, hidden under a fitted optic; `magazine` comes out on reload.",
+      "source_url": "tools/bpy/guns.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "weapon.smg",
       "file": "weapons/smg.glb",
-      "tris": 180,
+      "tris": 17056,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Scrap SMG (tools/gen_weapon.py): compact, folded wire stock, stick magazine. Rifle contact geometry (grip/fore), so it uses the long-gun holds.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/guns.py",
+      "description": "Scrap SMG, neutral make: odd panels welded together, wire stock, stick magazine, one orange clamp. Rifle contact geometry (grip/fore), so it uses the long-gun holds. `irons` = its own sights, hidden under a fitted optic; `magazine` comes out on reload.",
+      "source_url": "tools/bpy/guns.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "weapon.smg.frost",
       "file": "weapons/smg_frost.glb",
-      "tris": 180,
+      "tris": 17056,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Frost skin of the Scrap SMG: white body, steel furniture, rare (blue) accents. Same model and contact points (tools/gen_weapon.py).",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/guns.py",
+      "description": "Frost skin of the Scrap SMG: ice and steel-blue paint, a blue clamp. Same model and contact points. `irons` = its own sights, hidden under a fitted optic; `magazine` comes out on reload.",
+      "source_url": "tools/bpy/guns.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "weapon.dmr",
       "file": "weapons/dmr.glb",
-      "tris": 372,
+      "tris": 21614,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Longshot DMR (tools/gen_weapon.py): full stock, scope on a rail, long barrel with a brake. Rifle contact geometry; `sight`/`front` run through the scope.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/guns.py",
+      "description": "Longshot DMR, neutral make: full stock, long fluted barrel with a brake, folded bipod, one orange band. Rifle contact geometry; `sight`/`front` run through its own scope. `irons` = its own sights, hidden under a fitted optic; `magazine` comes out on reload.",
+      "source_url": "tools/bpy/guns.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "weapon.sidearm",

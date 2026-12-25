@@ -2917,9 +2917,10 @@ stranger's vehicle does not show it is locked before one tries it.
 
 - Every item gets a neutral model and icon first; makers' versions are extras
   (`docs/visual/ITEM_SET.md`). The Pocket Pulser is the test piece.
-- *Default:* a sidearm may have 14,000 triangles and an attachment 7,500
-  (`art/tools/verify.mjs`); other
-  guns keep 3,000 until their turn.
+- *Default:* triangle budgets are 22,000 for a long gun, 14,000 for the sidearm and
+  7,500 for an attachment (`art/tools/verify.mjs`).
+- *Default:* a gun's lamps are cyan at every rarity; the bags' frame shows the tier.
+  (The box guns' accents took the rarity colour.)
 
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
 
