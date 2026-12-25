@@ -310,7 +310,7 @@ internal sealed partial class ShuttleBody : Node3D
             foreach (var (n, flat) in _nacelles)
                 n.Basis = flat * new Basis(Vector3.Right, Mathf.Pi / 2 * (1 - Mathf.SmoothStep(0, 1, level)));
         }
-        if (ramp != _ramp || gear != _gear) Pose(_clips, _ramp = ramp, _gear = gear);
+        if (ramp != _ramp || gear != _gear) Pose(_clips, ("ramp", _ramp = ramp), ("gear", _gear = gear));
 
         bool spool = note.State == FerryNote.Boarding && left < 14;
         float want = flying ? 1f : spool ? .45f : 0f;
@@ -331,11 +331,11 @@ internal sealed partial class ShuttleBody : Node3D
     /// Two clips, each held where it is. Read by hand: one player puts back
     /// what the clip it plays does not key, so the ramp fell open as the gear moved.
     /// </summary>
-    private static void Pose(AnimationPlayer clips, float ramp, float gear)
+    internal static void Pose(AnimationPlayer clips, params (string Clip, float At)[] poses)
     {
         if (clips == null) return;
         Node root = clips.GetNode(clips.RootNode);
-        foreach (var (clip, at) in new[] { ("ramp", ramp), ("gear", gear) })
+        foreach (var (clip, at) in poses)
         {
             if (!clips.HasAnimation(clip)) continue;
             Animation a = clips.GetAnimation(clip);
@@ -363,7 +363,7 @@ internal sealed partial class ShuttleBody : Node3D
         clips.Active = false;
         (Quaternion Ramp, Quaternion Gear) At(float ramp, float gear)
         {
-            Pose(clips, ramp, gear);
+            Pose(clips, ("ramp", ramp), ("gear", gear));
             return (AssetRegistry.FindNode(model, "ramp").Quaternion, AssetRegistry.FindNode(model, "gear.l").Quaternion);
         }
         var (down, gearOut) = At(0, 0);

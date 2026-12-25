@@ -313,7 +313,7 @@ internal partial class EngineGlow : Node3D
     private const string Id = "cruise-glow";
     private const float Hear = 160;
     private readonly ShaderMaterial _paint = HavenCoast.Paint(Glow);
-    private readonly OmniLight3D _lamp = new() { LightColor = new Color("8fdcff"), OmniRange = 14, LightEnergy = 0, ShadowEnabled = false, Position = new Vector3(0, 1, -3.4f) };
+    private readonly OmniLight3D _lamp = new() { LightColor = new Color("8fdcff"), OmniRange = 14, LightEnergy = 0, ShadowEnabled = false, Position = new Vector3(0, 1.8f, -4.8f) };
     private float _light;
     private bool _charging, _cruising;
     private Node _rise;
@@ -321,10 +321,10 @@ internal partial class EngineGlow : Node3D
     private EngineGlow()
     {
         Name = Id;
-        foreach (float x in new[] { -2.5f, 2.5f })
+        foreach (float x in new[] { -1.35f, 1.35f }) // the scout's engines (docs/SCOUT.md)
             AddChild(new MeshInstance3D
             {
-                Mesh = new QuadMesh { Size = new(3.6f, 3.6f) }, MaterialOverride = _paint, Position = new Vector3(x, .5f, -2.25f),
+                Mesh = new QuadMesh { Size = new(3.6f, 3.6f) }, MaterialOverride = _paint, Position = new Vector3(x, 1.85f, -4.5f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-Vector3.One * 60, Vector3.One * 120),
             });
         AddChild(_lamp);

@@ -1393,6 +1393,7 @@ namespace SpaceAdventure.Game
             FerryFrame((float)delta);
             _views.PlaceSeated();   // after the vehicle you drive has moved
             _views.TurnWheels();
+            ScoutFrame((float)delta); // Scout.cs
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
             if (_thirdView?.Model != null) _thirdView.Model.Visible = true;   // the rig's stand-in stands where our eye is
             _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(-0.10f, 0.30f, 0.05f); // above and a little left of the eye: lights the top and the left flank the hip pose turns to the eye (framing pass)
@@ -1643,6 +1644,7 @@ namespace SpaceAdventure.Game
                     Cruise = _cruiseOn,
                 };
                 RigPilot(ref finp); // Travel.cs
+                _flown = finp;
                 _ship.Colliders = WithMovingBodies(_seatVehicle);
                 _ship.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _ship.Apply(_seq, finp);
@@ -2332,14 +2334,14 @@ namespace SpaceAdventure.Game
             else _hudView.SetChannel(-1f, "");
 
             var me = Viewer;
-            var markers = new List<(string, double)>(1);
+            var markers = new List<(string Name, Vec3 At)>(1);
             Vector3 myPos = Frame.ToGodot(me.Pos);
             // A chosen destination takes precedence. Local services and landmarks stay on the map.
             if (_here?.Space != true && _map.Pin is { } pin && _character.Defs?.Planet != null)
             {
                 float distance = pin.Distance(myPos,(float)_character.Defs.Planet.Radius);
                 if (distance > 2)
-                    markers.Add(($"{pin.Name}   {distance:0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(pin.Pos))));
+                    markers.Add(($"{pin.Name}   {distance:0} m", Frame.ToSim(pin.Pos)));
             }
             _scanPings.RemoveAll(p => Clock.Now > p.until);
             if (markers.Count == 0 && _scanPings.Count > 0)
@@ -2347,7 +2349,7 @@ namespace SpaceAdventure.Game
                 var ping = _scanPings[0];
                 foreach (var p in _scanPings)
                     if (myPos.DistanceSquaredTo(p.pos) < myPos.DistanceSquaredTo(ping.pos)) ping = p;
-                markers.Add(($"{ping.name}   {myPos.DistanceTo(ping.pos):0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(ping.pos))));
+                markers.Add(($"{ping.name}   {myPos.DistanceTo(ping.pos):0} m", Frame.ToSim(ping.pos)));
             }
             if (markers.Count == 0)
             {
@@ -2360,14 +2362,14 @@ namespace SpaceAdventure.Game
                     if (bag == null || myPos.DistanceSquaredTo(v.Root.GlobalPosition) < myPos.DistanceSquaredTo(bag.Root.GlobalPosition)) bag = v;
                 }
                 if (bag != null)
-                    markers.Add((BagMarker(myPos, Frame.Site(bag.Root)), Bearing.To(me.Pos, me.Facing, Frame.Where(bag.Root.GlobalPosition))));
+                    markers.Add((BagMarker(myPos, Frame.Site(bag.Root)), Frame.Where(bag.Root.GlobalPosition)));
             }
             // Keep the compass to one target. All owned vehicles remain on the map.
             // One that is being broken into comes before everything.
             if (!Flag("-uiNoMarkers") && AlarmMarker(myPos) is { } alarm)
             {
                 markers.Clear();
-                markers.Add((alarm.name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(alarm.at))));
+                markers.Add((alarm.name, Frame.ToSim(alarm.at)));
             }
             if (markers.Count == 0 && !Flag("-uiNoMarkers"))
             {
@@ -2378,17 +2380,19 @@ namespace SpaceAdventure.Game
                     if (distance >= closest) continue;
                     closest = distance;
                     markers.Clear();
-                    markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(at))));
+                    markers.Add((name, Frame.ToSim(at)));
                 }
             }
             if (Flag("-uiNoMarkers")) markers.Clear();
             if (_logHavenWalk) LogHavenWalk();
-            _hudView.SetMarkers(markers, Bearing.Cardinals(me.Pos, me.Facing));
+            List<(string, double)> bearings = markers.ConvertAll(m => (m.Name, Bearing.To(me.Pos, me.Facing, m.At)));
+            _markAt = markers.Count > 0 ? markers[0].At : null;
+            _hudView.SetMarkers(bearings, Bearing.Cardinals(me.Pos, me.Facing));
             // The dashboard of the vehicle we sit in points at the same one target.
             _views.Dash = new DashFeed
             {
                 Speed = SeatKind == EntityType.Vehicle && _seat == 1 && _rover.Ready ? _rover.State.Vel.Length : double.NaN,
-                Marker = markers.Count > 0 ? markers[0].Item1 : "", Bearing = markers.Count > 0 ? markers[0].Item2 : 0,
+                Marker = markers.Count > 0 ? markers[0].Name : "", Bearing = markers.Count > 0 ? bearings[0].Item2 : 0,
                 Facing = Frame.ToGodot(me.Facing),
             };
 
@@ -2571,6 +2575,7 @@ namespace SpaceAdventure.Game
             if (SeatKind != EntityType.Ship) { _hudView.SetFlight(null); return; }
             bool pilot = Piloting;
             _views.TryGet(_seatVehicle, out EntityView vv0);
+            if (ScoutBody.Showing(vv0)) { _hudView.SetFlight(null); return; }
             Vec3 p;
             Vec3 v;
             bool space;

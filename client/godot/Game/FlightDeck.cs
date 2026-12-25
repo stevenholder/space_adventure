@@ -24,6 +24,66 @@ namespace SpaceAdventure.Game
         public float Power, Upright, Gear, Ramp;
     }
 
+    /// <summary>A quad of the model with a page drawn on it, while somebody is near.</summary>
+    internal sealed class FlightDisplay
+    {
+        private readonly MeshInstance3D _quad;
+        private readonly StandardMaterial3D _paint;
+        private readonly bool _clear;
+        public readonly FlightFace Face;
+        private SubViewport _view;
+
+        public FlightDisplay(MeshInstance3D quad, FlightFace face, bool clear)
+        {
+            (_quad, Face, _clear) = (quad, face, clear);
+            _paint = clear
+                ? new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = Colors.Transparent, DisableFog = true,
+                }
+                : new StandardMaterial3D { AlbedoColor = Dark, Roughness = 0.22f };
+            _quad.SetSurfaceOverrideMaterial(0, _paint);
+            _quad.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            _quad.Visible = !clear;
+        }
+
+        private static readonly Color Dark = new(0.012f, 0.016f, 0.022f);
+
+        public void Light(bool on)
+        {
+            if (on == (_view != null)) return;
+            if (on)
+            {
+                Face.Size = Face.Page;
+                _view = new SubViewport
+                {
+                    Name = "page", Size = (Vector2I)Face.Page, Disable3D = true, TransparentBg = _clear,
+                    Msaa2D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Once,
+                };
+                _view.AddChild(Face);
+                _quad.AddChild(_view);
+                _paint.AlbedoTexture = _view.GetTexture();
+            }
+            else
+            {
+                _view.RemoveChild(Face);
+                _view.QueueFree();
+                _view = null;
+                _paint.AlbedoTexture = null;
+            }
+            _paint.AlbedoColor = on ? Colors.White : _clear ? Colors.Transparent : Dark;
+            if (_clear) _quad.Visible = on;
+            else _paint.ShadingMode = on ? BaseMaterial3D.ShadingModeEnum.Unshaded : BaseMaterial3D.ShadingModeEnum.PerPixel;
+        }
+
+        public void Draw()
+        {
+            Face.QueueRedraw();
+            _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        }
+    }
+
     internal sealed class FlightDeck
     {
         private const double Refresh = 1 / 20.0;
@@ -36,67 +96,7 @@ namespace SpaceAdventure.Game
             public Node3D Yoke, Body;
             public Transform3D Rest;
             public WheelHands Hands;
-            public Display Row, Glass;
-        }
-
-        /// <summary>A quad of the model with a page drawn on it, while somebody is near.</summary>
-        private sealed class Display
-        {
-            private readonly MeshInstance3D _quad;
-            private readonly StandardMaterial3D _paint;
-            private readonly bool _clear;
-            public readonly FlightFace Face;
-            private SubViewport _view;
-
-            public Display(MeshInstance3D quad, FlightFace face, bool clear)
-            {
-                (_quad, Face, _clear) = (quad, face, clear);
-                _paint = clear
-                    ? new StandardMaterial3D
-                    {
-                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                        BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = Colors.Transparent, DisableFog = true,
-                    }
-                    : new StandardMaterial3D { AlbedoColor = Dark, Roughness = 0.22f };
-                _quad.SetSurfaceOverrideMaterial(0, _paint);
-                _quad.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                _quad.Visible = !clear;
-            }
-
-            private static readonly Color Dark = new(0.012f, 0.016f, 0.022f);
-
-            public void Light(bool on)
-            {
-                if (on == (_view != null)) return;
-                if (on)
-                {
-                    Face.Size = Face.Page;
-                    _view = new SubViewport
-                    {
-                        Name = "page", Size = (Vector2I)Face.Page, Disable3D = true, TransparentBg = _clear,
-                        Msaa2D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Once,
-                    };
-                    _view.AddChild(Face);
-                    _quad.AddChild(_view);
-                    _paint.AlbedoTexture = _view.GetTexture();
-                }
-                else
-                {
-                    _view.RemoveChild(Face);
-                    _view.QueueFree();
-                    _view = null;
-                    _paint.AlbedoTexture = null;
-                }
-                _paint.AlbedoColor = on ? Colors.White : _clear ? Colors.Transparent : Dark;
-                if (_clear) _quad.Visible = on;
-                else _paint.ShadingMode = on ? BaseMaterial3D.ShadingModeEnum.Unshaded : BaseMaterial3D.ShadingModeEnum.PerPixel;
-            }
-
-            public void Draw()
-            {
-                Face.QueueRedraw();
-                _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
-            }
+            public FlightDisplay Row, Glass;
         }
 
         private readonly Node3D _hull;
@@ -113,11 +113,11 @@ namespace SpaceAdventure.Game
             {
                 Station s = _crew[n];
                 if (AssetRegistry.FindNode(model, $"yoke.{n}") is Node3D yoke) (s.Yoke, s.Rest) = (yoke, yoke.Transform);
-                if (AssetRegistry.FindNode(model, $"screen.{n}") is MeshInstance3D row) s.Row = new Display(row, n == 0 ? new PilotFace { Accent = tint } : new CopilotFace { Accent = tint }, false);
+                if (AssetRegistry.FindNode(model, $"screen.{n}") is MeshInstance3D row) s.Row = new FlightDisplay(row, n == 0 ? new PilotFace { Accent = tint } : new CopilotFace { Accent = tint }, false);
                 if (AssetRegistry.FindNode(model, $"hud.{n}") is not MeshInstance3D pane) continue;
                 double[] eye = def.Seats[n].Eye;
                 Vector3 at = hull.ToLocal(pane.ToGlobal(pane.GetAabb().GetCenter()));
-                s.Glass = new Display(pane, new HudFace { Away = at.DistanceTo(new Vector3((float)eye[0], (float)eye[1], (float)eye[2])) }, true);
+                s.Glass = new FlightDisplay(pane, new HudFace { Away = at.DistanceTo(new Vector3((float)eye[0], (float)eye[1], (float)eye[2])) }, true);
             }
         }
 
@@ -165,13 +165,15 @@ namespace SpaceAdventure.Game
             FlightReading read = FlightDeckRules.Read(pos, _vel, nose, top, ground, stops, to);
             read.Turn = _turn;
             foreach (Station s in _crew)
-                foreach (Display d in new[] { s.Row, s.Glass })
+                foreach (FlightDisplay d in new[] { s.Row, s.Glass })
                 {
                     if (d == null) continue;
                     d.Face.Read = read;
                     d.Face.Feed = feed;
                     d.Face.From = to == 1 ? "HAVEN PORT" : note.Name.ToUpperInvariant();
                     d.Face.To = to == 0 ? "HAVEN PORT" : note.Name.ToUpperInvariant();
+                    d.Face.Phase = FlightDeckRules.Phase(note, feed.Now, read.Climb);
+                    d.Face.Left = FerryNote.Clocked(FlightDeckRules.Clock(note, feed.Now));
                     d.Face.Leg = stops == null ? 0 : (stops[1] - stops[0]).Length;
                     d.Draw();
                 }
@@ -201,43 +203,44 @@ namespace SpaceAdventure.Game
         public FlightReading Read;
         public FlightFeed Feed;
         public string From = "", To = "";
+        /// <summary>What the flight is at in a word, and how long it still is.</summary>
+        public string Phase = "", Left = "";
         public double Leg;
         public Color Accent;
         public abstract Vector2 Page { get; }
 
         protected static readonly Color Sky = new("2f86d0"), Soil = new("8d5426");
-        protected string Left => FerryNote.Clocked(FlightDeckRules.Clock(Feed.Note, Feed.Now));
-        protected string Phase => FlightDeckRules.Phase(Feed.Note, Feed.Now, Read.Climb);
         protected static Vector2 Round(double angle, float r) => new((float)Math.Sin(angle) * r, -(float)Math.Cos(angle) * r);
-    }
 
-    /// <summary>What both rows share. Five faces behind five bezels; the middles are the model's.</summary>
-    internal abstract partial class RowFace : FlightFace
-    {
-        public override Vector2 Page => new(2272, 492);
-        protected const float A = 216, B = 705, C = 1136, D = 1567, E = 2056, Mid = 246, R = 188;
-
-        /// <summary>A dial from 7 to 5 o'clock, `at` 0..1 along it.</summary>
-        protected void Dial(float x, double at, int marks, double red = 2)
+        /// <summary>Where to, 432 wide from the left edge: a compass that turns, and the needle to the mark.</summary>
+        protected void Way()
         {
-            const double from = -Math.PI * 0.75, span = Math.PI * 1.5;
-            var hub = new Vector2(x, Mid);
-            DrawArc(hub, R, (float)(from - Math.PI / 2), (float)(from + span - Math.PI / 2), 64, Line, 10, true);
-            at = Math.Clamp(at, 0, 1);
-            if (at > 0.002) DrawArc(hub, R, (float)(from - Math.PI / 2), (float)(from + span * at - Math.PI / 2), 64, at > red ? Styles.Danger : Accent, 10, true);
-            for (int i = 0; i <= marks; i++)
+            var hub = new Vector2(216, 208);
+            const float r = 146;
+            int heading = DashRules.Heading(Read.North);
+            DrawArc(hub, r, 0, Mathf.Tau, 72, Line, 6, true);
+            if (double.IsFinite(Read.North))
+                for (int d = 0; d < 360; d += 15)
+                {
+                    double seen = Read.North - d * Math.PI / 180;
+                    if (d % 90 != 0) DrawLine(hub + Round(seen, r - 4), hub + Round(seen, r - (d % 45 == 0 ? 26 : 16)), Dim, 4, true);
+                    else { Vector2 at = hub + Round(seen, r - 26); Say("NESW".Substring(d / 90, 1), at.X, at.Y, 44, d == 0 ? Accent : Ink); }
+                }
+            if (double.IsFinite(Read.Aim) && Read.Range > 3)
             {
-                double a = from + span * i / marks;
-                DrawLine(hub + Round(a, R - 14), hub + Round(a, R - (i % 2 == 0 ? 42 : 28)), Dim, 5, true);
+                Vector2 At(float x, float y) => hub + new Vector2(x, y).Rotated((float)Read.Aim);
+                DrawColoredPolygon(new[] { At(0, -104), At(34, 40), At(0, 18) }, Accent);
+                DrawColoredPolygon(new[] { At(0, -104), At(0, 18), At(-34, 40) }, Accent.Lightened(0.35f));
             }
-            double needle = from + span * at;
-            DrawLine(hub + Round(needle, R - 62), hub + Round(needle, R - 8), Ink, 9, true);
+            DrawColoredPolygon(new[] { hub + new Vector2(-14, -r - 22), hub + new Vector2(14, -r - 22), hub + new Vector2(0, -r + 4) }, Ink);
+            Say(heading < 0 ? "---" : heading.ToString("000") + "°", 26, 412, 56, Ink, -1);
+            Say(FlightDeckRules.Metres(Read.Range) + " M", 406, 412, 46, Ink, 1, 230);
+            Say(To, 216, 462, 34, Dim, 0, 380);
         }
 
         /// <summary>The artificial horizon.</summary>
-        protected void Horizon()
+        protected void Horizon(Vector2 hub, float R)
         {
-            var hub = new Vector2(C, Mid);
             const float perRad = 420;
             float bank = -(float)Read.Bank;
             float y = Mathf.Clamp((float)Read.Pitch * perRad, -R * 0.9f, R * 0.9f);
@@ -268,6 +271,30 @@ namespace SpaceAdventure.Game
             DrawCircle(hub, 9, Styles.Amber, true, -1, true);
             DrawArc(hub, R, 0, Mathf.Tau, 72, Line, 10, true);
         }
+    }
+
+    /// <summary>What both rows share. Five faces behind five bezels; the middles are the model's.</summary>
+    internal abstract partial class RowFace : FlightFace
+    {
+        public override Vector2 Page => new(2272, 492);
+        protected const float A = 216, B = 705, C = 1136, D = 1567, E = 2056, Mid = 246, R = 188;
+
+        /// <summary>A dial from 7 to 5 o'clock, `at` 0..1 along it.</summary>
+        protected void Dial(float x, double at, int marks, double red = 2)
+        {
+            const double from = -Math.PI * 0.75, span = Math.PI * 1.5;
+            var hub = new Vector2(x, Mid);
+            DrawArc(hub, R, (float)(from - Math.PI / 2), (float)(from + span - Math.PI / 2), 64, Line, 10, true);
+            at = Math.Clamp(at, 0, 1);
+            if (at > 0.002) DrawArc(hub, R, (float)(from - Math.PI / 2), (float)(from + span * at - Math.PI / 2), 64, at > red ? Styles.Danger : Accent, 10, true);
+            for (int i = 0; i <= marks; i++)
+            {
+                double a = from + span * i / marks;
+                DrawLine(hub + Round(a, R - 14), hub + Round(a, R - (i % 2 == 0 ? 42 : 28)), Dim, 5, true);
+            }
+            double needle = from + span * at;
+            DrawLine(hub + Round(needle, R - 62), hub + Round(needle, R - 8), Ink, 9, true);
+        }
 
         /// <summary>A lamp with its word, lit when `on`.</summary>
         protected void Lamp(float x, float y, string word, bool on, Color c)
@@ -290,28 +317,7 @@ namespace SpaceAdventure.Game
         {
             DrawRect(new Rect2(Vector2.Zero, Page), Back);
 
-            // Where to: a compass that turns, and the needle to the pad.
-            var hub = new Vector2(A, 208);
-            const float r = 146;
-            int heading = DashRules.Heading(Read.North);
-            DrawArc(hub, r, 0, Mathf.Tau, 72, Line, 6, true);
-            if (double.IsFinite(Read.North))
-                for (int d = 0; d < 360; d += 15)
-                {
-                    double seen = Read.North - d * Math.PI / 180;
-                    if (d % 90 != 0) DrawLine(hub + Round(seen, r - 4), hub + Round(seen, r - (d % 45 == 0 ? 26 : 16)), Dim, 4, true);
-                    else { Vector2 at = hub + Round(seen, r - 26); Say("NESW".Substring(d / 90, 1), at.X, at.Y, 44, d == 0 ? Accent : Ink); }
-                }
-            if (double.IsFinite(Read.Aim) && Read.Range > 3)
-            {
-                Vector2 At(float x, float y) => hub + new Vector2(x, y).Rotated((float)Read.Aim);
-                DrawColoredPolygon(new[] { At(0, -104), At(34, 40), At(0, 18) }, Accent);
-                DrawColoredPolygon(new[] { At(0, -104), At(0, 18), At(-34, 40) }, Accent.Lightened(0.35f));
-            }
-            DrawColoredPolygon(new[] { hub + new Vector2(-14, -r - 22), hub + new Vector2(14, -r - 22), hub + new Vector2(0, -r + 4) }, Ink);
-            Say(heading < 0 ? "---" : heading.ToString("000") + "°", 26, 412, 56, Ink, -1);
-            Say(FlightDeckRules.Metres(Read.Range) + " M", 406, 412, 46, Ink, 1, 230);
-            Say(To, A, 462, 34, Dim, 0, 380);
+            Way();
 
             // Speed. The line to the station flies far faster than the others.
             double most = Leg > 2000 ? 200 : 80;
@@ -320,7 +326,7 @@ namespace SpaceAdventure.Game
             Say("M/S", B, Mid + 78, 40, Dim);
             Say("SPEED", B, Mid + R - 24, 34, Dim);
 
-            Horizon();
+            Horizon(new Vector2(C, Mid), R);
 
             // Height in figures, climb by the needle: level is straight up.
             Dial(D, 0.5 + Read.Climb / 40, 8);
@@ -365,7 +371,7 @@ namespace SpaceAdventure.Game
             Say("%", B, Mid + 74, 44, Dim);
             Say("POWER", B, Mid + R - 24, 34, Dim);
 
-            Horizon();
+            Horizon(new Vector2(C, Mid), R);
 
             // The engines from the side: flat in flight, upright to hover.
             var hub = new Vector2(D, Mid - 46);
