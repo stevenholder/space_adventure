@@ -112,8 +112,8 @@ internal static class HavenStation
         foreach (int step in Place("coast", new(0,0,-z))) yield return step;
         foreach (int step in Place("arrival", new(0,0,-z))) yield return step;
         // The shuttle's own pad, and when it leaves (Shuttle.cs writes it).
-        Sign("HAVEN PORT SHUTTLE", new(0,5.05f,-z+.86f), .62f);
-        Sign("NO SERVICE", new(0,4.35f,-z+.86f), .52f, "ffc35c");
+        Sign("HAVEN PORT SHUTTLE", new(0,8.22f,-z+.86f), .5f);
+        Sign("NO SERVICE", new(0,7.66f,-z+.86f), .5f, "ffc35c");
         root.GetChild(root.GetChildCount() - 1).AddToGroup(Boot.FerryBoards);
         Sign("ARRIVALS", new(0,6,-z+.86f), 1.6f);
         Sign(def.Name.ToUpperInvariant(), new(0,10,-z+.6f), 1.22f);

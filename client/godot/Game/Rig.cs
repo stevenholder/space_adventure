@@ -368,7 +368,7 @@ namespace SpaceAdventure.Game
                 _rigJump = Clock.Now - lastMoveAt > 0.6 || Clock.Now < detourUntil;
                 Vector3 aimPoint = goal;
                 if (Clock.Now < detourUntil)
-                    aimPoint = eyeNow + to.Rotated(eyeNow.Normalized(), -Mathf.DegToRad(_detourSign * 40f));
+                    aimPoint = eyeNow + to.Rotated(Frame.Up(eyeNow), -Mathf.DegToRad(_detourSign * 40f));
                 _fps.FaceToward(eyeNow, aimPoint);
                 await Wait(0.2);
             }
@@ -606,7 +606,7 @@ namespace SpaceAdventure.Game
                                         if (tgt == null || v.Health > tgt.Health) tgt = v;
                                     }
                                     if (tgt != null)
-                                        _fps.FaceToward(Eye, tgt.Root.GlobalPosition + Eye.Normalized() * 0.9f);
+                                        _fps.FaceToward(Eye, tgt.Root.GlobalPosition + Frame.Up(Eye) * 0.9f);
                                     await Wait(0.1);
                                 }
                             }
@@ -1251,7 +1251,7 @@ namespace SpaceAdventure.Game
 
             if (_rigLamp && _sun != null)
             {
-                _sun.LookAtFromPosition(Vector3.Zero, CameraForward, Eye.Normalized());
+                _sun.LookAtFromPosition(Vector3.Zero, CameraForward, Frame.Up(Eye));
             }
             // -uiMotion <csv>: instead of a shot, a fixed first-person routine
             // (idle, walk, sprint, aim, fire, reload) sampled EVERY frame:

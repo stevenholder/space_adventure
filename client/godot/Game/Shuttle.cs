@@ -36,13 +36,7 @@ public partial class Boot
             if (n is Label3D board && board.Text != line) board.Text = line;
         foreach (EntityView v in _views.All)
             if (v.PublicKind == "ferry" && v.Model != null && v.Root != null)
-                ShuttleBody.Of(v, _views, _sfx).Tend(dt, _ferry, now, HeightOf(v.Root), _seatVehicle == v.Id);
-    }
-
-    private float HeightOf(Node3D root)
-    {
-        Vec3 at = Frame.Where(root.GlobalPosition);
-        return (float)(at.Length - _terrain.At(at).SampleRadius(at.Normalized()));
+                ShuttleBody.Of(v, _views, _sfx).Tend(dt, _ferry, now, _seatVehicle == v.Id);
     }
 
     /// <summary>
@@ -71,19 +65,23 @@ public partial class Boot
         async System.Threading.Tasks.Task Look(Vector3 at) { _fps.FaceToward(Eye, at); await Until(() => false, .1); }
         void Quit(string fail) { GD.Print(fail == null ? "ferry: PASS" : $"ferry: FAIL {fail}"); GetTree().Quit(fail == null ? 0 : 1); }
 
-        if (!await Until(() => _worldBuilt && _gotSnapshot, 60)) { Quit("no world"); return; }
+        if (!await Until(() => _worldBuilt && _gotSnapshot && _startup == null && Eye.Length() > 1, 180)) { Quit("no world"); return; }
         double r = _terrain.Datum;
         Vector3 Ground(double x, double z) => Frame.Draw(new Vec3(x, System.Math.Sqrt(r * r - x * x - z * z), z).Normalized() * r);
-        foreach (var (x, z) in new[] { (0, 8), (0, 24), (8, 30) })
+        foreach (var (x, z) in new[] { (0, 8), (5, 18), (8, 21), (8, 28) })
         {
-            await ApproachTo(Ground(x, z), 2.5f);
+            await ApproachTo(Ground(x, z), 2f);
             GD.Print($"ferry: walked to {Viewer.Pos.X:0.0}, {Viewer.Pos.Z:0.0}");
         }
         await Look(Ground(17, 44) + Vector3.Up * 6);
         await Shot("01-waiting");
-        if (!await Until(() => _ferry.State == FerryNote.Away && _ferry.Left(ServerNow) < 7, 240)) { Quit("it does not come"); return; }
-        await Look(Ground(17, 44) + Vector3.Up * 14);
-        await Shot("02-coming");
+        if (!await Until(() => _ferry.State == FerryNote.Away && _ferry.Left(ServerNow) < 12, 240)) { Quit("it does not come"); return; }
+        for (double left = 10; left > 0; left -= 3)
+        {
+            await Until(() => _ferry.State != FerryNote.Away || _ferry.Left(ServerNow) < left, 12);
+            if (Here()) await Look(Part(0, 3, 0));
+            await Shot($"02-coming-{left}", 0);
+        }
         if (!await Until(Standing, 30)) { Quit("it does not land"); return; }
         await Look(Part(0, 2.5f, 0));
         await Shot("03-landed", 3);
@@ -93,6 +91,12 @@ public partial class Boot
         await ApproachTo(Part(0, 3f, -4.5f), 1f);
         await Look(Part(0, 2.4f, 5));
         await Shot("05-cabin");
+        await ApproachTo(Part(0, 3f, 2.2f), .8f);
+        await Look(Part(.85f, 2.4f, 4.6f));
+        await Shot("05-pilot");
+        await Look(Part(-.85f, 2.4f, 4.6f));
+        await Shot("05-copilot");
+        await ApproachTo(Part(0, 3f, -4.5f), 1f);
         await Look(Part(1.45f, 2.1f, -3.4f));
         await Shot("06-seat");
         if (_interact.Target == ship.Id) EnterVehicle(ship);
@@ -156,7 +160,9 @@ internal sealed partial class ShuttleBody : Node3D
     private AnimationPlayer _clips;
     private Sfx _sfx;
     private Node _hum;
-    private float _ramp = -1, _gear = -1, _power;
+    private readonly List<(Node3D Node, Basis Level)> _nacelles = new();
+    private float _ramp = -1, _gear = -1, _level = -1, _power;
+    private double _aloft = 99;
     private bool _wasOpen, _wasFlying, _seen;
 
     internal static ShuttleBody Of(EntityView v, EntityViews views, Sfx sfx)
@@ -171,6 +177,7 @@ internal sealed partial class ShuttleBody : Node3D
     private void Dress(EntityView v, EntityViews views)
     {
         _clips = AssetRegistry.Descendants<AnimationPlayer>(v.Model).FirstOrDefault();
+        if (_clips != null) _clips.Active = false; // Pose
         for (int i = 0; AssetRegistry.FindNode(v.Model, $"case.{i}") is Node3D c; i++) _cases.Add(c);
         for (int i = 0; AssetRegistry.FindNode(v.Model, $"engine.{i}") is Node3D at; i++)
         {
@@ -185,6 +192,8 @@ internal sealed partial class ShuttleBody : Node3D
             at.AddChild(lamp);
             _lamps.Add(lamp);
         }
+        foreach (string side in new[] { "nacelle.l", "nacelle.r" })
+            if (AssetRegistry.FindNode(v.Model, side) is Node3D n) _nacelles.Add((n, n.Basis));
         // The cabin's own light is baked; these only light who is in it.
         foreach (var at in new Vector3[] { new(0, 3.5f, -5.4f), new(0, 3.5f, -1.4f), new(0, 3.6f, 4.3f) })
         {
@@ -197,16 +206,25 @@ internal sealed partial class ShuttleBody : Node3D
         views.Crew(v, def.Seats[1], "char.player.f", "npc.haven.copilot");
     }
 
-    internal void Tend(float dt, FerryNote note, double now, float height, bool aboard)
+    internal void Tend(float dt, FerryNote note, double now, bool aboard)
     {
-        bool open = note.Open(now), flying = height > .5f;
+        bool open = note.Open(now), flying = note.State == FerryNote.Away;
+        // One that comes into view in the air has long lifted off.
+        _aloft = note.State == FerryNote.Boarding ? 0 : note.State == FerryNote.Away ? _aloft + dt : 99;
         double left = note.Left(now);
         for (int i = 0; i < _cases.Count; i++) _cases[i].Visible = i < note.Cases;
         // 0 down, 1 shut or up. Both take their time, but not on the first look.
-        float ramp = open && !flying ? 0 : 1, gear = height > 14 ? 1 : 0;
+        float ramp = open ? 0 : 1, gear = note.Upright(now, _aloft) ? 0 : 1, level = gear;
         ramp = _seen ? Mathf.MoveToward(_ramp, ramp, dt / 2.6f) : ramp;
         gear = _seen ? Mathf.MoveToward(_gear, gear, dt / 2.2f) : gear;
-        if (ramp != _ramp || gear != _gear) Pose(_ramp = ramp, _gear = gear);
+        level = _seen ? Mathf.MoveToward(_level, level, dt / 3.5f) : level;
+        if (level != _level)
+        {
+            _level = level;
+            foreach (var (n, flat) in _nacelles)
+                n.Basis = flat * new Basis(Vector3.Right, Mathf.Pi / 2 * (1 - Mathf.SmoothStep(0, 1, level)));
+        }
+        if (ramp != _ramp || gear != _gear) Pose(_clips, _ramp = ramp, _gear = gear);
 
         bool spool = note.State == FerryNote.Boarding && left < 14;
         float want = flying ? 1f : spool ? .45f : 0f;
@@ -221,16 +239,52 @@ internal sealed partial class ShuttleBody : Node3D
         (_wasOpen, _wasFlying, _seen) = (open, flying, true);
     }
 
-    /// <summary>Two clips of one player, each held where it is.</summary>
-    private void Pose(float ramp, float gear)
+    /// <summary>
+    /// Two clips, each held where it is. Read by hand: one player puts back
+    /// what the clip it plays does not key, so the ramp fell open as the gear moved.
+    /// </summary>
+    private static void Pose(AnimationPlayer clips, float ramp, float gear)
     {
-        if (_clips == null) return;
+        if (clips == null) return;
+        Node root = clips.GetNode(clips.RootNode);
         foreach (var (clip, at) in new[] { ("ramp", ramp), ("gear", gear) })
         {
-            if (!_clips.HasAnimation(clip)) continue;
-            _clips.Play(clip);
-            _clips.Seek(at * _clips.GetAnimation(clip).Length, true);
-            _clips.Stop(true);
+            if (!clips.HasAnimation(clip)) continue;
+            Animation a = clips.GetAnimation(clip);
+            for (int i = 0; i < a.GetTrackCount(); i++)
+            {
+                if (root.GetNodeOrNull<Node3D>(a.TrackGetPath(i)) is not Node3D part) continue;
+                double t = at * a.Length;
+                switch (a.TrackGetType(i))
+                {
+                    case Animation.TrackType.Position3D: part.Position = a.PositionTrackInterpolate(i, t); break;
+                    case Animation.TrackType.Rotation3D: part.Quaternion = a.RotationTrackInterpolate(i, t); break;
+                }
+            }
         }
+    }
+
+    /// <summary>-selftest: the ramp stays shut while the gear moves, and the gear out while the ramp does.</summary>
+    internal static void Checks(System.Action<string, bool> check)
+    {
+        var stage = new Node3D();
+        Node3D model = null;
+        new AssetRegistry(new StandardMaterial3D()).Attach("ship.shuttle", stage, m => model = m);
+        AnimationPlayer clips = model == null ? null : AssetRegistry.Descendants<AnimationPlayer>(model).FirstOrDefault();
+        if (clips == null) { check("shuttle: its model loads with its clips", false); stage.Free(); return; }
+        clips.Active = false;
+        (Quaternion Ramp, Quaternion Gear) At(float ramp, float gear)
+        {
+            Pose(clips, ramp, gear);
+            return (AssetRegistry.FindNode(model, "ramp").Quaternion, AssetRegistry.FindNode(model, "gear.l").Quaternion);
+        }
+        var (down, gearOut) = At(0, 0);
+        var (shut, gearIn) = At(1, 1);
+        check("shuttle: the ramp and the gear both move", down.AngleTo(shut) > .5f && gearOut.AngleTo(gearIn) > .5f);
+        bool still = true;
+        for (float t = 0; t <= 1; t += .1f)
+            still &= At(1, t).Ramp.AngleTo(shut) < .01f && At(t, 0).Gear.AngleTo(gearOut) < .01f;
+        check("shuttle: the ramp stays shut while the gear moves, and the gear out while the ramp does", still);
+        stage.Free();
     }
 }

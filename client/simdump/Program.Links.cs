@@ -153,6 +153,8 @@ internal static partial class Program
             && F("away", 130).Board(1000) == "NEXT  2:10" && F("away", 0).Board(1000) == "ARRIVING" && FerryNote.Parse("nonsense").Board(1000) == "NO SERVICE");
         Check("shuttle: the hint in a seat", F("boarding", 42).Hint("F", 1000) == "F  ·  get up  ·  leaves in 0:42" && F("boarding", 3).Hint("F", 1000) == "ramp closed  ·  leaving now"
             && F("away", 175).Hint("F", 1000) == "lands in 0:55" && F("away", 35).Hint("F", 1000) == "lands in 0:35");
+        Check("shuttle: gear out and engines down only near the ground", F("boarding", 42).Upright(1000, 0) && F("away", 178).Upright(1000, 2) && !F("away", 170).Upright(1000, 10)
+            && !F("away", 175).Upright(1000, 99) && F("away", 129).Upright(1000, 51) && !F("away", 40).Upright(1000, 99) && F("away", 9).Upright(1000, 99) && F("none", 0).Upright(1000, 99));
 
         var own = new OwnVehicles();
         var first = own.Told("[{\"id\":\"a\",\"def\":\"ship.v1\",\"entity\":7,\"place\":\"haven\",\"state\":\"world\",\"pos\":[1,2,3]},{\"id\":\"b\",\"def\":\"vehicle.rover\",\"place\":\"haven\",\"state\":\"towed\"}]", "haven");

@@ -1107,7 +1107,7 @@ namespace SpaceAdventure.Game
             // -uiShot <path>: save a screenshot once the world settles, the
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
-            if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots); // Shuttle.cs
+            if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
             if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
             if (shot != null && fakeChars != null) _ = SaveSelectShot(shot);

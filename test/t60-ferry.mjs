@@ -50,9 +50,9 @@ check('and that by the clock', Math.abs(left(a) - due) < 2, `${left(a).toFixed(1
 // ---- on at the port ----------------------------------------------------------
 // With time to walk: from the spawn round the ship row to the foot of the ramp.
 if (a.ferry.state === 'boarding' && left(a) < 40) await until(() => a.ferry.state === 'away', 60 * T)
-// The walk leads out by the north gate.
+// The walk leads out by the shuttle gate; a ship on berth 1 stands in the middle one.
 const flat = (x, z) => norm3([x, Math.sqrt(1500 ** 2 - x * x - z * z), z]).map((v) => v * 1500)
-for (const at of [[0, 8], [0, 24]]) await walk(a, flat(...at), 30 * T)
+for (const at of [[0, 8], [5, 18], [8, 21], [8, 25]]) await walk(a, flat(...at), 30 * T)
 check('at the pad', await walk(a, flat(F.port[0], F.port[1] - 14), 20 * T), say(a.me().pos))
 await until(() => a.ferry.state === 'boarding' && shuttle(a) && shuttle(a).flags & 1, 200 * T)
 check('it stands on its pad', shuttle(a) && len3(sub(shuttle(a).pos, flat(...F.port))) < 0.5, shuttle(a) && say(shuttle(a).pos))

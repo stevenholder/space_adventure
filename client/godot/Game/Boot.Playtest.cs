@@ -554,7 +554,7 @@ namespace SpaceAdventure.Game
                 case "pitch":
                 {
                     float deg = Mathf.DegToRad(F(a[1]));
-                    Vector3 up = Eye.Normalized(), fwd = CameraForward.Slide(up).Normalized();
+                    Vector3 up = Frame.Up(Eye), fwd = CameraForward.Slide(up).Normalized();
                     Vector3 look = a[0] == "turn" ? fwd.Rotated(up, -deg) * 10f : fwd * (10f * Mathf.Cos(deg)) + up * (10f * Mathf.Sin(deg));
                     _fps.FaceToward(Eye, Eye + look);
                     await Wait(0.2);
