@@ -201,12 +201,12 @@ const NODE_CONTRACTS = {
   "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
-  "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
+  "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
+  "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
   "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front", "pulserSlide", "pulserCell", "mag", ...SOCKETS] },
-  "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
+  "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
+  "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", ...LONG_SOCKETS] },
   // Attachments (Phase 32): optics carry their sight line, muzzle devices
   // their new tip, the laser its emitter.
   "att.optic.reflex": { nodes: ["sight", "front"] },

@@ -553,6 +553,9 @@ edges and dirt are computed and baked to a 1024 atlas. Exact, hollow and on the
 bore line, which a generated mesh is not. Their lenses are one-sided: they shine
 from the front, and the eye looks through their back.
 
+A gun's own sights go in a node named `irons`: the client hides it while an optic
+is fitted, and the scope or reflex takes its place.
+
 A moving part keeps its origin at the gun's origin: the client sets its position
 outright. The first-person material reads the metal, roughness and glow maps,
 and shows a baked item at 60 % (`ViewModel.BakedTone`), because the light at the

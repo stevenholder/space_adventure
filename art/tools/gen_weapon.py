@@ -93,10 +93,10 @@ def build_rifle():
     t += box(0.0, FORE_Y, -0.29, FORE_W, FORE_H, 0.20, GRIP_C)    # fore-end (arms pass 3: 55 x 60 -> FORE_W x FORE_H, the support hand's fingers reach round it)
     t += box(0.0, 0.155, -0.40, 0.03, 0.03, 0.06, METAL)       # barrel
     t += box(0.0, 0.155, -0.425, 0.04, 0.04, 0.03, METAL)      # muzzle brake
-    t += box(-0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)   # rear sight: a notch,
-    t += box(0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)    # so ADS sees through it
-    t += box(0.0, 0.205, -0.37, 0.015, 0.03, 0.02, ACCENT)     # front post
-    return t
+    irons = box(-0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)   # rear sight: a notch,
+    irons += box(0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)    # so ADS sees through it
+    irons += box(0.0, 0.205, -0.37, 0.015, 0.03, 0.02, ACCENT)     # front post
+    return t, irons
 
 
 # ---- the rest of the armoury ---------------------------------------------------
@@ -122,11 +122,11 @@ def build_smg():
     t += box(0.0, FORE_Y, -0.27, FORE_W, FORE_H, 0.13, GRIP_C)    # fore-end shroud (arms pass 3: was 60 x 60)
     t += box(0.0, 0.155, -0.36, 0.035, 0.035, 0.05, METAL)     # barrel shroud
     t += box(0.0, 0.155, -0.39, 0.024, 0.024, 0.02, SMG_ACCENT)  # muzzle ring
-    t += box(-0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)  # rear notch
-    t += box(0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)
-    t += box(0.0, 0.20, -0.33, 0.012, 0.025, 0.015, SMG_ACCENT)  # front post
+    irons = box(-0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)  # rear notch
+    irons += box(0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)
+    irons += box(0.0, 0.20, -0.33, 0.012, 0.025, 0.015, SMG_ACCENT)  # front post
     t += box(0.032, 0.16, -0.10, 0.01, 0.02, 0.05, SMG_ACCENT)  # charging handle
-    return t
+    return t, irons
 
 
 DMR_BODY = (0.24, 0.27, 0.22)       # dark olive
@@ -150,20 +150,21 @@ def build_dmr():
     t += box(0.0, 0.205, -0.08, 0.014, 0.02, 0.24, METAL)      # rail
     # Scope: a HOLLOW tube (four walls) with a reticle at the objective, so
     # aiming down it looks THROUGH the tube instead of at a solid block.
+    irons = []
     for z0, ln, half in ((-0.08, 0.20, 0.020), (0.03, 0.03, 0.025), (-0.19, 0.03, 0.0275)):
         w = 0.005
-        t += box(0.0, 0.245 + half - w / 2, z0, half * 2, w, ln, METAL)   # top
-        t += box(0.0, 0.245 - half + w / 2, z0, half * 2, w, ln, METAL)   # bottom
-        t += box(half - w / 2, 0.245, z0, w, half * 2, ln, METAL)         # right
-        t += box(-half + w / 2, 0.245, z0, w, half * 2, ln, METAL)        # left
-    t += box(0.0, 0.245, -0.18, 0.001, 0.036, 0.002, (0.02, 0.02, 0.02))  # reticle: vertical
-    t += box(0.0, 0.245, -0.18, 0.036, 0.001, 0.002, (0.02, 0.02, 0.02))  # reticle: horizontal
-    t += box(0.0, 0.245, -0.18, 0.003, 0.003, 0.002, DMR_GLASS)          # glowing centre dot
-    t += box(0.0, 0.205, -0.03, 0.02, 0.04, 0.02, METAL)       # scope mount rear
-    t += box(0.0, 0.205, -0.15, 0.02, 0.04, 0.02, METAL)       # scope mount front
+        irons += box(0.0, 0.245 + half - w / 2, z0, half * 2, w, ln, METAL)   # top
+        irons += box(0.0, 0.245 - half + w / 2, z0, half * 2, w, ln, METAL)   # bottom
+        irons += box(half - w / 2, 0.245, z0, w, half * 2, ln, METAL)         # right
+        irons += box(-half + w / 2, 0.245, z0, w, half * 2, ln, METAL)        # left
+    irons += box(0.0, 0.245, -0.18, 0.001, 0.036, 0.002, (0.02, 0.02, 0.02))  # reticle: vertical
+    irons += box(0.0, 0.245, -0.18, 0.036, 0.001, 0.002, (0.02, 0.02, 0.02))  # reticle: horizontal
+    irons += box(0.0, 0.245, -0.18, 0.003, 0.003, 0.002, DMR_GLASS)          # glowing centre dot
+    irons += box(0.0, 0.205, -0.03, 0.02, 0.04, 0.02, METAL)       # scope mount rear
+    irons += box(0.0, 0.205, -0.15, 0.02, 0.04, 0.02, METAL)       # scope mount front
     t += box(0.0, 0.128, -0.47, 0.03, 0.02, 0.12, METAL)       # folded bipod: under the barrel, ahead of the fore-end (it hung where the support palm sits)
     t += box(0.031, 0.15, -0.135, 0.004, 0.02, 0.15, ACCENT)   # charge strip (rarity colour), on the wide receiver ahead of the grip
-    return t
+    return t, irons
 
 
 # ---- rarity accents and skins -------------------------------------------------
@@ -187,7 +188,7 @@ def recolour(tris, remap):
 def styled(build, rarity, skin=None):
     remap = {acc: RARITY[rarity] for acc in ACCENTS}
     remap.update(skin or {})
-    return lambda: recolour(build(), remap)
+    return lambda: [recolour(part, remap) for part in build()]
 
 
 DUNE = {BODY: (0.72, 0.62, 0.45), GRIP_C: (0.36, 0.27, 0.18), METAL: (0.42, 0.36, 0.28)}
@@ -212,7 +213,9 @@ WEAPONS += [
 
 def main():
     for asset_id, fname, build, nodes in WEAPONS:
-        node = _tool(asset_id, build(), nodes["grip"], nodes["muzzle"])
+        body, irons = build()
+        node = _tool(asset_id, body, nodes["grip"], nodes["muzzle"])
+        node.child("irons").add("opaque", irons)  # its own sights: the client hides them under a fitted optic
         for name in ("fore", "sight", "front"):
             node.child(name, nodes[name])
         for name, at in SOCKETS[asset_id].items():  # Phase 32: attachment sockets
@@ -274,9 +277,9 @@ def _sockets(build):
             # The built-in scope's axis is y 0.245, its mounts centred on the
             # rail (y 0.205, z -0.03 / -0.15). A fitted optic's base goes on
             # that mount line, so its sight line IS the built-in scope's
-            # (0.245 = 0.205 + SCOPE_AXIS) and its tube (slightly fatter)
-            # sheathes the built-in one, between the bells (z -0.08 = the
-            # built-in tube's centre): it reads as a replacement scope.
+            # (0.245 = 0.205 + SCOPE_AXIS) and its tube
+            # takes the built-in one's place (the client hides `irons`),
+            # between the bells (z -0.08 = the built-in tube's centre).
             "socket.optic": (0.0, 0.245 - SCOPE_AXIS, -0.08),
             "socket.muzzle": _BY_ID["weapon.dmr"][3]["muzzle"],
             # Fore-end z -0.21..-0.41, palm at FORE z -0.29; the bipod starts
