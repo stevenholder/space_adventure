@@ -512,6 +512,8 @@ func TestFerryLineRide(t *testing.T) {
 	far, lies := s.ferryStands(f, 1)
 	s.mu.Lock()
 	s.stand(parked, 0, far.Add(sim.Rotate(lies, sim.Vec{1, 0, -6})), lies)
+	parked.look() // on a deck it is at rest once it has been seen twice in one place
+	parked.look()
 	s.mu.Unlock()
 	ferryStep(s, 95)
 	if d := sim.Vec(parked.ent.Pos).Sub(far).Len(); d < 9.9 || d > 60 {
