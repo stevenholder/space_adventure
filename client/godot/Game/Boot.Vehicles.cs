@@ -15,6 +15,7 @@ namespace SpaceAdventure.Game
     public partial class Boot
     {
         private readonly OwnVehicles _owned = new OwnVehicles();
+        private VehiclesTab _garage;
         private readonly Queue<string> _takenLines = new Queue<string>();
         private double _takenSince = -1;
         private const double TakenSeconds = 10;
@@ -36,6 +37,17 @@ namespace SpaceAdventure.Game
         {
             _interact.Sight = SightOf;
             _views.Mine = _owned.Mine;
+        }
+
+        private void GarageReady()
+        {
+            _garage = new VehiclesTab(_icons)
+            {
+                Rows = GarageRows,
+                PinName = () => _map.Pin?.Name,
+                TogglePin = r => _map.TogglePin(new HavenStop(VehiclesTab.PinOf(r), "Where you left it", r.Pin.Value, true)),
+                Refresh = () => _locker?.Refresh(),
+            };
         }
 
         private VehicleSight SightOf(EntityView v) => new VehicleSight
@@ -140,6 +152,7 @@ namespace SpaceAdventure.Game
         {
             foreach (OwnVehicle v in _owned.Told(json, _here?.Id))
                 if (v.Entity != 0 && v.Entity == _boarding) VehicleNotice($"this {VehicleName(v.Def).ToLowerInvariant()} is yours now");
+            GarageChanged();
         }
 
         private void OnVehicleTaken(string json)
@@ -147,6 +160,7 @@ namespace SpaceAdventure.Game
             VehicleTaken t = _owned.Taken(json);
             if (t == null) return;
             _alarms.Gone(t.Id);
+            GarageChanged();
             _takenLines.Enqueue(TakenLine(VehicleName(t.Def), t.By));
             GD.Print($"vehicle: {t.Def} taken by {t.By}");
         }
@@ -208,10 +222,36 @@ namespace SpaceAdventure.Game
         private List<(string name, string where)> OwnRows(Vector3 me)
         {
             var standing = OwnStanding().ToDictionary(o => o.v, o => MetresTo(me, o.at));
-            return _owned.All.Select(v => (VehicleName(v.Def),
-                _seat != 0 && v.Entity == _seatVehicle ? "you are in it"
-                : VehicleRules.Where(v, _here?.Id, standing.TryGetValue(v, out double m) ? m : -1, SkyBody.Distance,
-                    PlaceName) + (_alarms.Of(v.Id, Clock.Now) != null ? ", ALARM" : v.Locked || !(_character.Defs.Vehicle(v.Def)?.Lock > 0) ? "" : ", unlocked"))).ToList();
+            List<string> names = OwnNames();
+            return _owned.All.Select((v, i) => (names[i], WhereOurs(v, standing.TryGetValue(v, out double m) ? m : -1)
+                + (_seat != 0 && v.Entity == _seatVehicle ? "" : _alarms.Of(v.Id, Clock.Now) != null ? ", ALARM" : v.Locked || !(_character.Defs.Vehicle(v.Def)?.Lock > 0) ? "" : ", unlocked"))).ToList();
+        }
+
+        private List<string> OwnNames() => VehicleRules.Numbered(_owned.All.Select(v => VehicleName(v.Def)));
+
+        private string WhereOurs(OwnVehicle v, double metres) =>
+            _seat != 0 && v.Entity == _seatVehicle ? "you are in it" : VehicleRules.Where(v, _here?.Id, metres, SkyBody.Distance, PlaceName);
+
+        /// <summary>The same for the screen beside the backpack.</summary>
+        private List<GarageRow> GarageRows()
+        {
+            Vector3 me = Frame.ToGodot(Viewer.Pos);
+            var standing = OwnStanding().ToDictionary(o => o.v, o => o.at);
+            List<string> names = OwnNames();
+            return _owned.All.Select((v, i) =>
+            {
+                bool stands = standing.TryGetValue(v, out Vector3 at), alarm = _alarms.Of(v.Id, Clock.Now) != null;
+                VehicleDef def = _character.Defs.Vehicle(v.Def);
+                return new GarageRow(v.Id, names[i], WhereOurs(v, stands ? MetresTo(me, at) : -1) + (stands ? " away" : ""), VehicleRules.LockWords(v, def, alarm),
+                    _here == null || v.Place == _here.Id, alarm, def, stands && _here?.Space != true ? at : null);
+            }).ToList();
+        }
+
+        /// <summary>Our list has changed: the screen follows, and a pin does not stay where nothing of ours stands.</summary>
+        private void GarageChanged()
+        {
+            if (_map.Pin is { } pin && pin.Name.StartsWith("Your ") && !OwnStanding().Any(o => o.at.DistanceTo(pin.Pos) < 5)) _map.TogglePin(pin);
+            if (_locker?.InSection == true) _locker.Refresh();
         }
     }
 }

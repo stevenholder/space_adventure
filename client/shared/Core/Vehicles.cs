@@ -317,6 +317,24 @@ namespace SpaceAdventure.Game
         /// <summary>Why it is no use to press, for the server's `locked`.</summary>
         public const string NotYours = "only its owner and their party can take the controls here";
 
+        /// <summary>A name for each of ours in their order: the second Buggy is "Buggy 2".</summary>
+        public static List<string> Numbered(IEnumerable<string> names)
+        {
+            var seen = new Dictionary<string, int>();
+            var all = new List<string>();
+            foreach (string name in names)
+            {
+                seen.TryGetValue(name, out int n);
+                seen[name] = ++n;
+                all.Add(n == 1 ? name : $"{name} {n}");
+            }
+            return all;
+        }
+
+        /// <summary>The lock of one of ours, in words; "" for one that has none.</summary>
+        public static string LockWords(OwnVehicle v, VehicleDef def, bool alarm) =>
+            !(def?.Lock > 0) ? "" : (alarm ? "somebody is or was at it, " : "") + (v.Locked ? "locked" : "unlocked") + (v.Auto ? ", locks itself" : ", does not lock itself");
+
         /// <summary>Where one of ours is, in words; `metres` below 0 when it is not in this world.</summary>
         public static string Where(OwnVehicle v, string here, double metres, Func<double, string> distance, Func<string, string> placeName) =>
             v.State == OwnVehicle.Towed ? "towed, back at next sign-in"
