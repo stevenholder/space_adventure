@@ -39,6 +39,7 @@ def daylight(elevation=38, azimuth=215, strength=.2):
     sc.cycles.samples = 48
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 5
+    sc.cycles.transparent_max_bounces = 64      # leaves stand behind leaves
     sc.view_settings.view_transform = 'AgX'
     sc.view_settings.look = 'AgX - Medium High Contrast'
     sc.render.image_settings.file_format = 'JPEG'

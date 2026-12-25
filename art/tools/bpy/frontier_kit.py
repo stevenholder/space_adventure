@@ -549,9 +549,9 @@ def card(at, size, normal, kind, spin=0., out=None, w=1.):
     uv = bm.loops.layers.uv.get('UVMap') or bm.loops.layers.uv.new('UVMap')
     lay = bm.loops.layers.float_vector.get('soft') or bm.loops.layers.float_vector.new('soft')
     n = Vector(normal).normalized()
-    u = n.cross(Vector((0, 0, 1)))
+    u = Vector((0, 0, 1)).cross(n)
     u = u.normalized() if u.length > .05 else Vector((1, 0, 0))
-    v = u.cross(n)
+    v = n.cross(u)                                     # its front looks along n: the game turns the light of a back
     c, s = math.cos(spin), math.sin(spin)
     u, v = u*c+v*s, v*c-u*s
     f = face([Vector(at)+u*(a*size*w/2)+v*(b*size/2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], _foliage())

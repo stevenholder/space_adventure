@@ -276,7 +276,6 @@ def foliage():
             t = .42+.56*k/34
             leaf(x+h*t*np.cos(a), h*t*np.sin(a), a+(-1)**k*rng.uniform(.6, 1.3), 26*(1.25-t*.7), 7,
                  np.array([(.55, .34, .74), (.66, .46, .84), (.46, .27, .63)][rng.integers(3)])*rng.uniform(.8, 1.15), 512, 0)
-    out[..., :3] = np.clip(out[..., :3]*1.75, 0, 1)
     return out
 
 
