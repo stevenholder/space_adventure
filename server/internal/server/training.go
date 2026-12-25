@@ -87,7 +87,10 @@ func (s *Server) routeTraining(parent context.Context, c *client, p *store.Playe
 				return true
 			}
 			*p = *fresh
-			c.deployed = true
+			// Every login of a trained character comes here, wherever it is by now:
+			// only a place with the landing pad can land it, any other is an
+			// ordinary login. (In space it failed, for good.)
+			c.deployed = s.pad.Grounded
 			return false
 		}
 		state = nil

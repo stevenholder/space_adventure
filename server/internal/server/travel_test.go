@@ -1139,6 +1139,50 @@ func TestTravelLoginInSpace(t *testing.T) {
 	}
 }
 
+// Whoever has been through the training logs in where there is no landing pad
+// too: that receipt stays with a character for good.
+func TestTravelLoginAfterTraining(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	if _, err := r.st.DB.Exec(`INSERT INTO training (token, revision, checkpoint) VALUES ($1, -1, '{"Step":"qualified","Deployed":true}')`, pilotToken); err != nil {
+		t.Fatal(err)
+	}
+	r.space.streamStay = 200 * time.Millisecond
+	f := fly(t, r.url, "?mesh=1")
+	r.launch(r.haven, up.Scale(2830), up, 40)
+	f.await(protocol.PhaseArrive, 1)
+	f.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
+	eventually(t, "the pilot is gone", func() bool { r.space.mu.Lock(); defer r.space.mu.Unlock(); return len(r.space.clients) == 0 })
+	fly(t, r.url, "?mesh=1")
+	eventually(t, "back in space", func() bool { r.space.mu.Lock(); defer r.space.mu.Unlock(); return len(r.space.clients) == 1 })
+}
+
+// Of all places, only Haven has the pad that the training lands on.
+func TestLoginAfterTrainingEverywhere(t *testing.T) {
+	st := openMeshStore(t)
+	kade, _, _ := structureRows(t, st)
+	if _, err := st.DB.Exec(`INSERT INTO training (token, revision, checkpoint) VALUES ($1, -1, '{"Step":"qualified","Deployed":true}')`, kade); err != nil {
+		t.Fatal(err)
+	}
+	row, err := st.GetPlayer(context.Background(), kade)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"haven", "tidemark", "cinderbank", "ilex", "conflict"} {
+		s, err := NewPlanet(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.store = st
+		c := &client{srv: s, done: make(chan struct{})}
+		if s.routeTraining(context.Background(), c, row) {
+			t.Errorf("%s: back to the training", id)
+		}
+		if c.deployed != (id == "haven") || c.deployed && !s.reserveLanding(c) {
+			t.Errorf("%s: deployed %v, and lands there: %v", id, c.deployed, s.reserveLanding(c))
+		}
+	}
+}
+
 // A snapshot that is not what it should be moves nobody.
 func TestTravelBadSnapshot(t *testing.T) {
 	s, err := NewSpace()
