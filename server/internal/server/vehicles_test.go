@@ -241,8 +241,14 @@ func TestVehicleStays(t *testing.T) {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			v := s.vehicles[r.v.ID]
-			if len(s.vehicles) != 2 || v == nil || v.ent == nil { // and the public one
-				r.t.Fatalf("%s: %d vehicles, it is %+v", when, len(s.vehicles), v)
+			own := 0
+			for _, o := range s.vehicles {
+				if !o.public { // the rover, and the ship a station puts out within a second
+					own++
+				}
+			}
+			if own != 1 || v == nil || v.ent == nil {
+				r.t.Fatalf("%s: %d vehicles, it is %+v", when, own, v)
 			}
 			if d := sim.Vec(v.ent.Pos).Sub(at).Len(); d > 0.1 || len(v.Stacks) != 1 || v.Stacks[0].Qty != 9 || v.Owner != r.kade.char {
 				r.t.Fatalf("%s: %.2f m away, %s's, with %+v", when, d, v.OwnerName, v.Stacks)
@@ -433,7 +439,7 @@ func TestVehicleAway(t *testing.T) {
 			r.t.Fatal(got)
 		}
 		// Up there without the simulation: a rover does not fly.
-		high := terrain.Normalize(r.port()).Scale(700)
+		high := r.port().Add(terrain.Normalize(r.port()).Scale(700)) // the ground is no obstacle
 		r.kade.ident.Mutate(func(p *store.Player) { p.Credits = 5 }) // and saved
 		r.leave(r.a, r.kade)
 		sweep := func(ago time.Duration) {

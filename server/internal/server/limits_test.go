@@ -53,12 +53,11 @@ func TestLoginFull(t *testing.T) {
 	if code, _ := knock(t, r.url, "tok-wren", "Wren"); code != websocket.CloseTryAgainLater {
 		t.Fatalf("a full place: closed with %d", code)
 	}
-	r.haven.mu.Lock()
-	n, seats := len(r.haven.clients), len(r.haven.seats)
-	r.haven.mu.Unlock()
-	if n != 1 || seats != 1 {
-		t.Errorf("%d players and %d seats after a refusal", n, seats)
-	}
+	eventually(t, "one player and one seat after a refusal", func() bool { // the seat goes after the close
+		r.haven.mu.Lock()
+		defer r.haven.mu.Unlock()
+		return len(r.haven.clients) == 1 && len(r.haven.seats) == 1
+	})
 	var owner string
 	r.scan(&owner, `SELECT COALESCE(owner_host, '') FROM player WHERE token = 'tok-wren'`)
 	if owner != "" {
