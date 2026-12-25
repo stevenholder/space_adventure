@@ -161,6 +161,26 @@ namespace SpaceAdventure.Game
             return p;
         }
 
+        /// <summary>A loop that starts silent and is worked with Turn, every frame: a vehicle's motor. At a place it is no louder nearer than Unit.</summary>
+        public Node Motor(string name, Node3D on, Vector3? at)
+        {
+            Node p = Loop(name, on, at, 0);
+            if (p == null) return null;
+            p.SetMeta("db", p.Get("volume_db"));
+            if (p is AudioStreamPlayer3D placed) placed.MaxDb = placed.VolumeDb;
+            p.Set("volume_db", -60f);
+            return p;
+        }
+
+        /// <summary>A motor loop's gain (0..1) and pitch for this frame; the gain is eased, so nothing clicks.</summary>
+        public static void Turn(Node p, double gain, double pitch, double dt)
+        {
+            if (p == null || !GodotObject.IsInstanceValid(p)) return;
+            float to = (float)Math.Max(-60, (float)p.GetMeta("db") + MotorVoice.Db(gain)), now = (float)p.Get("volume_db");
+            p.Set("volume_db", now + (to - now) * (float)(1 - Math.Exp(-12 * dt)));
+            p.Set("pitch_scale", (float)Math.Clamp(pitch, 0.1, 4));
+        }
+
         /// <summary>Fades a player out and frees it. Null and already finished are fine.</summary>
         public static void Stop(Node player, float seconds = 0.15f)
         {

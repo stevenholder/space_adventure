@@ -754,5 +754,9 @@ padding is a gap. To add a sound, add its recipe and a `Play`, `PlayAt` or
 `Loop` with its name; the verifier fails if either is missing. Only CC0
 sources: the repository is public, so a file here is a file republished.
 
+The `motor.*` loops are synthesized and need no sources: `-- motor` builds
+them alone. Each is made on a circle at one speed; the client pitches it
+(`client/godot/Game/VehicleSound.cs` says which vehicle has which).
+
 To hear a run without speakers, `-recordAudio <file.wav>` after `--` saves
 what the mixer put out, headless included.

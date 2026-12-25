@@ -1609,6 +1609,16 @@ when the server's frame says it happened, so a refused action is silent. A
 reconnect replays none of them. Guns are mechanical first, with a short
 electric tail well below the crack (owner, 2026-12-24).
 
+A ground vehicle is heard while somebody drives it, by the driver and by
+everyone near. Every buggy has an electric drive that whines, each its own:
+the plain one clean, the Rivet's low and geared, the Lumen's high and smooth,
+the Switchback's two motors beating against each other. The two-seaters are
+mild, not muscle (owner, 2026-12-24): a V4 in the first rover, a V6 in the
+utility, a slow V8 in the Rivet, a flat four in the Switchback, and a heavy
+electric drive in the Lumen. An engine idles, pulls and changes gear; an
+electric drive that stands is silent. All of it follows how the vehicle is
+drawn moving (`MotorRules.cs`), with the tyres on dirt under it.
+
 **Controls.** A CONTROLS page off the same menu lists every game key
 (move, sprint, jump, interact, reload, swap, the five panels, the ten
 hotbar slots) and rebinds one on a click and a key press; Esc cancels,

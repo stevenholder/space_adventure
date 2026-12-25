@@ -436,7 +436,8 @@ internal static partial class Program
         GunsmithSwapChecks(); // #155, Program.Links.cs
         VehicleLinkChecks(); // #156, Program.Links.cs
         VehicleRuleChecks(); // #336, the same file
-        WheelChecks(); // Program.Wheels.cs
+        WheelChecks();
+        MotorChecks(); // Program.Wheels.cs
         DashChecks(); // Program.Dash.cs
 
         // FaceOf/DirOf must invert each other, or seam crossings drift.
