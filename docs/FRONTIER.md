@@ -49,7 +49,7 @@ little-endian. An unknown section is skipped.
 |---|---|
 | `ground` | `f64 datum`, `f64 low`, `f64 high`, `u16 n`, `u16 block`, `u16 sub`, `u32 count`; then 6 squares of (n+1)^2; then `count` x (`u32 block's number`, a square of (block x sub + 1)^2) |
 | `water` | 6 squares of (n+1)^2, coded as the ground: how high the water stands, 0 for none |
-| `cover` | 6 x (n+1)^2 `u8`: how wet the land is, then as many: how red (League) |
+| `cover` | 6 x (n+1)^2 `u8`: how wet the land is, then as many: how red (League), then as many: how cold |
 | `flora` | `u32 count`, then for all of them `u16 u`, `u16 v`, `u8 face`, `u8 kind`, `u8 yaw`, `u8 size`, one list after the other: trees and rocks |
 | `colliders` | `u32 count`, then the rows of `colliders` |
 | `props` | `u32 count`, then the rows of `props` |

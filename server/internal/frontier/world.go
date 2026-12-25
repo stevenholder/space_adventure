@@ -313,17 +313,18 @@ func (g *gen) outline() (o Outline) {
 	return o
 }
 
-// cover is how wet and how red the land is, for its colours.
+// cover is how wet, how red and how cold the land is, for its colours.
 func (g *gen) cover() []byte {
 	const n = latticeN + 1
-	b := make([]byte, terrain.NumFaces*n*n*2)
+	const all = terrain.NumFaces * n * n
+	b := make([]byte, all*3)
 	parallel(terrain.NumFaces*n, func(i int) {
 		face, row := i/n, i%n
 		for col := range n {
 			x, y := mapPoint(terrain.Normalize(terrain.DirOf(face, 2*float64(col)/latticeN-1, 2*float64(row)/latticeN-1)))
 			l := atlas(x, y, 0)
 			k := face*n*n + row*n + col
-			b[k], b[terrain.NumFaces*n*n+k] = uint8(l.wet*255), uint8(l.red*255)
+			b[k], b[all+k], b[2*all+k] = uint8(l.wet*255), uint8(l.red*255), uint8(255*smooth(900, 0, l.polar))
 		}
 	})
 	return b

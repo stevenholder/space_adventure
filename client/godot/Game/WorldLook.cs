@@ -28,6 +28,8 @@ internal static class WorldLook
             "3f86b8", "f2efdc", .75f, 9000),
         ["conflict"] = new("6d6a48", "9a7f56", "514c57", "2d2a35", "6f675f", "6d6a48", "3b4f8f", "d8c3c9", "b7a6b8", .0014f, 96, 0, "", "",
             "8a8650", "9d5fc0", .5f, 6000),
+        ["frontier"] = new("9a8455", "7d7445", "5c5a58", "3a3836", "6f5f4a", "7d7258", "3a78bd", "cfe2ee", "b4cbdd", .00036f, 0, 0, "", "",
+            "8a8650", "9d5fc0", 0, 0), // its land is Land.cs
     };
 
     /// <summary>Its sea and land from far away.</summary>
@@ -37,6 +39,7 @@ internal static class WorldLook
         "cinderbank" => ("8f4a2c", "c08250"),
         "ilex" => ("1d6f6a", "3f6f31"),
         "conflict" => ("5b5148", "8f7a63"),
+        "frontier" => ("1f5a70", "8a7a4c"),
         _ => ("1c5f7d", "5d7038"),
     };
 
@@ -94,18 +97,7 @@ internal static class WorldLook
         DirectionalLight3D sun, uint seed, Defs defs, PlaceDef place, AssetRegistry assets)
     {
         Kind k = Kinds.GetValueOrDefault(id) ?? Kinds["conflict"];
-        // Haven's coast sets up the light, the exposure and the shadows. Only then is it another planet.
-        HavenCoast.Weather(env, sun);
-        _sky = HavenCoast.Paint(HavenCoast.Atmosphere.Replace(HavenSun, "sun_way").Replace("uniform float air = 1.;",
-                "uniform float air = 1.;\nuniform vec3 sun_way = vec3(0.,1.,0.);\nuniform vec3 zenith : source_color;\nuniform vec3 haze : source_color;")
-            .Replace("mix(vec3(.71,.85,.94),vec3(.045,.255,.59),pow(h,.39))", "mix(haze,zenith,pow(h,.39))")
-            .Replace("mix(vec3(.46,.64,.76),c,", "mix(haze*.82,c,"));
-        _sky.SetShaderParameter("zenith", new Color(k.Zenith));
-        _sky.SetShaderParameter("haze", new Color(k.Haze));
-        if (env.Sky?.SkyMaterial is ShaderMaterial old && old.GetShaderParameter("stars").AsGodotObject() is Texture2D stars) _sky.SetShaderParameter("stars", stars);
-        env.Sky = new Godot.Sky { SkyMaterial = _sky, RadianceSize = Godot.Sky.RadianceSizeEnum.Size64 };
-        env.FogLightColor = new Color(k.Fog);
-        env.FogDensity = k.FogDensity;
+        Air(k, env, sun);
 
         Vector3[] sites = Sites(defs);
         var land = new ShaderMaterial { Shader = Look.Shader(Land.Replace("// GRAIN", SolarSystem.Grain)) };
@@ -133,6 +125,95 @@ internal static class WorldLook
         CityKit.Signs(planet, ground, defs, place);
         yield return 60;
         foreach (int step in Grow(k, planet, ground, seed, sites)) yield return step;
+    }
+
+    private const string BroadSky = """
+        shader_type sky;
+        // NOISE
+        uniform float air = 1.;
+        uniform sampler2D stars : source_color, filter_linear, repeat_enable, hint_default_black;
+        uniform vec3 sun_way = vec3(0.,1.,0.);
+        uniform vec3 zenith : source_color;
+        uniform vec3 haze : source_color;
+        mat2 turn(float a){ return mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a))); }
+        float heap(vec2 p){
+            float s=0., a=.5;
+            for(int i=0;i<6;i++){ s+=a*grain(p); p=turn(.63)*p*2.07+3.7; a*=.5; }
+            return s;
+        }
+        // How much cloud stands at p of the cloud plane.
+        float thick(vec2 p){
+            vec2 q=p*.62;
+            q+=.55*vec2(heap(p*.9+9.),heap(p*.9-5.));
+            float big=grain(p*.23+2.)*.5+grain(p*.41)*.5;
+            return heap(q)+.34*(big-.5);
+        }
+        void sky() {
+            vec3 up=normalize(POSITION+vec3(0,.001,0));
+            vec3 ray=EYEDIR;
+            float rise=dot(ray,up), h=max(rise,0.);
+            float sun=max(dot(ray,sun_way),0.);
+            vec3 c=mix(haze,zenith,1.-exp(-3.4*h));
+            c=mix(c,zenith*.76,smoothstep(.45,1.,h));
+            c+=vec3(1.,.86,.62)*(.20*pow(sun,6.)*(1.-.5*h)+.35*pow(sun,60.));
+            vec2 p=cloud_plane(ray/(h+.11),up);
+            float n=thick(p);
+            float cover=smoothstep(.50,.66,n)*smoothstep(.015,.16,rise);
+            // Darker where there is more of it between here and the sun.
+            vec2 to=cloud_plane(sun_way,up);
+            float shade=clamp((thick(p+normalize(to+1e-4)*.16)-n)*3.6+.45+.9*(n-.58),0.,1.);
+            vec3 cloud=mix(vec3(1.,.985,.95),vec3(.60,.68,.78),shade);
+            cloud+=vec3(.35,.28,.16)*pow(sun,8.)*(1.-shade);
+            cloud=mix(haze*1.02,cloud,smoothstep(.0,.3,rise));
+            c=mix(c,cloud,cover*.94);
+            c+=vec3(1.,.93,.78)*smoothstep(.99955,.9997,sun)*(1.-cover);
+            c=mix(haze*.93,c,smoothstep(-.05,.05,rise));
+            COLOR=air<1. ? mix(1.44*texture(stars,SKY_COORDS).rgb,c,air) : c;
+        }
+        """;
+
+    /// <summary>The sky and the light over a planet whose land is a Land.</summary>
+    internal static void Over(string id, Godot.Environment env, DirectionalLight3D sun)
+    {
+        _sea = null;
+        Kind k = Kinds.GetValueOrDefault(id) ?? Kinds["frontier"];
+        Air(k, env, sun);
+        Variant stars = _sky.GetShaderParameter("stars");
+        _sky = HavenCoast.Paint(BroadSky);
+        _sky.SetShaderParameter("stars", stars);
+        _sky.SetShaderParameter("zenith", new Color(k.Zenith));
+        _sky.SetShaderParameter("haze", new Color(k.Haze));
+        env.Sky.SkyMaterial = _sky;
+        env.BackgroundEnergyMultiplier = 1;
+        env.AmbientLightColor = new Color("a9c4e4");
+        env.AmbientLightEnergy = Look.Forward ? .72f : .4f;
+        env.FogAerialPerspective = .35f;
+        env.FogSunScatter = .12f;
+        sun.LightColor = new Color("fff0d8");
+        sun.DirectionalShadowMaxDistance = 220;
+        if (!Look.Forward) return;
+        env.TonemapMode = Godot.Environment.ToneMapper.Aces;
+        env.TonemapExposure = .92f;
+        env.TonemapWhite = 5;
+        env.SsaoEnabled = true;
+        env.SsaoRadius = 1.6f;
+        env.SsaoIntensity = 1.6f;
+    }
+
+    private static void Air(Kind k, Godot.Environment env, DirectionalLight3D sun)
+    {
+        // Haven's coast sets up the light, the exposure and the shadows. Only then is it another planet.
+        HavenCoast.Weather(env, sun);
+        _sky = HavenCoast.Paint(HavenCoast.Atmosphere.Replace(HavenSun, "sun_way").Replace("uniform float air = 1.;",
+                "uniform float air = 1.;\nuniform vec3 sun_way = vec3(0.,1.,0.);\nuniform vec3 zenith : source_color;\nuniform vec3 haze : source_color;")
+            .Replace("mix(vec3(.71,.85,.94),vec3(.045,.255,.59),pow(h,.39))", "mix(haze,zenith,pow(h,.39))")
+            .Replace("mix(vec3(.46,.64,.76),c,", "mix(haze*.82,c,"));
+        _sky.SetShaderParameter("zenith", new Color(k.Zenith));
+        _sky.SetShaderParameter("haze", new Color(k.Haze));
+        if (env.Sky?.SkyMaterial is ShaderMaterial old && old.GetShaderParameter("stars").AsGodotObject() is Texture2D stars) _sky.SetShaderParameter("stars", stars);
+        env.Sky = new Godot.Sky { SkyMaterial = _sky, RadianceSize = Godot.Sky.RadianceSizeEnum.Size64 };
+        env.FogLightColor = new Color(k.Fog);
+        env.FogDensity = k.FogDensity;
     }
 
     /// <summary>Where its cities and outposts are.</summary>
@@ -164,6 +245,7 @@ internal static class WorldLook
         }
         _sky?.SetShaderParameter("sun_way", way);
         _sea?.SetShaderParameter("sun_way", way);
+        ground?.GetNodeOrNull<Land>("Land")?.Sunlight(way);
         return way;
     }
 
