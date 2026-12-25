@@ -268,6 +268,20 @@ def dome_out(z, a):
 DOME_Z = [0, .3, .65, 1.0, 1.35, 1.65, 1.9, 2.1, 2.24, 2.33, 2.38, 2.4]
 
 
+def stud(p, out, r):
+    """A bolt with its head in scale: the shuttle's stand too tall on a small ship."""
+    bigbolt(p, out, r, h=r / .085)
+
+
+def belly(front, back):
+    """Boards under the hull, behind the nose leg and round the vent."""
+    with side():
+        for z0, z1, k0, c in ((2.1, 1.72, 4.12, front), (1.0, .02, 4.12, front), (-.06, -1.1, 4.12, back), (-1.18, -2.3, 4.12, back)):
+            n = panel_([(z0, k0), (z0, 4.9), (z1, 4.9), (z1, k0)], c, .014)
+            bolts([hull(z, k, .014) for z in (z0 - .07, z1 + .07) for k in (4.2, 4.82)], n, .013, steel, .006)
+        panel_([(1.64, 4.12), (1.64, 4.3), (1.08, 4.3), (1.08, 4.12)], back, .014)
+
+
 def body():
     """The dark body under the plates, open where the cockpit, the nose leg and a vent are."""
     zs = sorted({r[0] for r in LINES} | set(DOME_Z) | {WELL_N[0], WELL_N[1]}, reverse=True)
@@ -483,6 +497,7 @@ def sponson():
 
 def flanks():
     """The red board with the mark, bone frames round it, and the bay the ladder hangs in."""
+    belly(graphite, graphite)
     # Behind the ladder.
     n = panel_([(.56, 2.05), (.56, 2.86), (-.3, 2.86), (-.62, 2.3), (-.62, 2.05)], red, .045)
     m = V((.85, 1.33, .06)) + X * .046
@@ -666,7 +681,7 @@ def fin():
         o = V((FIN_UP.y, -FIN_UP.x, 0)) * s
         h = lambda k: s * (.055 - .025 * k)
         plate([on_fin(k, z, h(k)) for k, z in ((.14, -3.08), (.62, -3.6), (.62, -3.95), (.14, -3.72))], red, .014, o, .006, 0)
-        lamp([on_fin(k, z, h(k)) for k, z in ((.4, -4.0), (.4, -4.14), (.46, -4.15), (.46, -4.01))], cyan, o, coal, .012, .014, .0)
+        lamp([on_fin(k, z, h(k)) for k, z in ((.4, -3.9), (.4, -4.04), (.46, -4.06), (.46, -3.92))], cyan, o, coal, .012, .014, .0)
         plate([on_fin(k, z, h(k)) for k, z in ((.66, -3.62), (.75, -3.72), (.75, -4.2), (.66, -4.18))], redder, .012, o, .006, 0)
 
 
@@ -1022,9 +1037,9 @@ def dash():
             rail([p(s * .09, base - HUD.y + .02, .04), p(s * .15, -h - .02), p(s * (w + .006), -h + .02), p(s * (w + .006), h * .5)], .006, cream, 8)
         else:
             t = .009 if MAKER == 'rivet' else .006
-            cube(p(s * (w + t), 0), (t * 2, HUD_H * (1 if MAKER != 'default' else .6), .014), graphite, .002)
+            cube(p(s * (w + t), 0), (t * 2, HUD_H, .014), graphite, .002)
             beam(p(s * (w + t), -h + .01), p(s * .11, base - HUD.y + .01, .04), .018, .018, graphite, -Z, .004)
-            cube(p(s * (w + t), h - .012, .001), (t * 2 + .005, .024, .018), {'default': red}.get(MAKER, red), .002)
+            cube(p(s * (w + t), h - .012, .001), (t * 2 + .005, .024, .018), red, .002)
     cube(p(0, -h - .006), (HUD_W + .01, .01, .012), cream if MAKER == 'lumen' else graphite, .002)
 
 
@@ -1200,6 +1215,7 @@ def nose_default():
 
 def flanks_default():
     bay()
+    belly(red, graphite)
     for a, b in ((2.4, 1.3), (.54, -.28)):
         panel_([(a, 2.06), (a, 2.5), (b, 2.5), (b, 2.06)], red, .035)
         panel_([(a, 2.58), (a, 2.94), (b, 2.94), (b, 2.58)], cream, .035)
@@ -1216,8 +1232,10 @@ def marks_default():
     for s in (1, -1):
         m = lambda v: V((v.x * s, v.y, v.z))
         n = normal_of([hull(3.4, 2.1), hull(3.4, 2.9), hull(2.8, 2.9)], X)
-        letters('SD-41', m(hull(2.98, 2.77) + n * .036), UP, .1, m(n))
-        letters('41', m(on_wing(3.2, -3.1, .022)), Z, .28, UP) if s > 0 else None
+        letters('SD-41', m(hull(2.86, 2.77) + n * .037), UP, .07, m(n))
+        if s > 0:
+            o = normal_of([on_wing(2.0, -2.15), on_wing(2.4, -2.4), on_wing(2.0, -2.5)], UP)
+            letters('41', on_wing(2.16, -2.35, .024), (Z - o * o.z).normalized(), .34, o)
 
 
 def wing_default():
@@ -1254,7 +1272,7 @@ def spine_default():
         i = min(2, int(k))
         p = pts[i].lerp(pts[i + 1], k - i)
         d = (pts[i + 1] - pts[i]).normalized()
-        return p + V((-d.y, d.x, 0)) * -h if False else p + V((-d.y, d.x, 0)) * (h if i == 0 else h)
+        return p + V((-d.y, d.x, 0)) * h
     zs = [r_[0] for r_ in rows]
     with side():
         for z0, z1 in zip(zs, zs[1:]):
@@ -1275,8 +1293,8 @@ def spine_default():
         for k in range(4):
             z = -1.42 - .2 * k
             board(z, z - .11, 1.2, 1.8, pitch, .008, .03)
-        beam(ridge(-1.7, 1.5), V((1.24, 1.92, -2.2)), .17, .12, graphite, (.2, 1, .3))
-        beam(hull(-1.9, 1.55, .02), V((1.24, 1.8, -2.24)), .12, .12, graphite, (.3, 1, .3))
+        beam(ridge(-1.7, 1.5), V((1.02, 1.95, -2.56)), .17, .12, graphite, (.2, 1, .3))
+        beam(hull(-1.95, 1.55, .02), V((1.02, 1.78, -2.6)), .12, .12, graphite, (.3, 1, .3))
     for z0, z1 in ((-.22, -1.16), (-1.24, -2.36)):
         t0, t1 = ridge(z0, 0).y, ridge(z1, 0).y
         plate([(-.14, t0, z0), (.14, t0, z0), (.14, t1, z1), (-.14, t1, z1)], coal, .02, UP, .01)
@@ -1400,15 +1418,15 @@ def nose_rivet():
         n = panel_([(4.34, 2.08), (4.34, 2.92), (3.0, 2.92), (3.0, 2.08)], graphite, .03)
         panel_([(4.2, 2.18), (4.2, 2.82), (3.5, 2.82), (3.3, 2.5), (3.3, 2.18)], red, .025, .03)
         for q in ((4.12, 2.3), (4.12, 2.7), (3.56, 2.7), (3.4, 2.3)):
-            bigbolt(hull(*q, .055), n, .028)
+            stud(hull(*q, .055), n, .028)
         lamp([hull(*q) for q in ((3.2, 2.25), (3.2, 2.7), (3.06, 2.7), (3.06, 2.25))], amber, n, coal, .015, .025, .03)
         n = panel_([(3.24, 1.06), (3.24, 1.94), (2.5, 1.94), (2.5, 1.06)], red, .035)
         for q in ((3.15, 1.2), (3.15, 1.8), (2.6, 1.8), (2.6, 1.2)):
-            bigbolt(hull(*q, .035), n, .028)
+            stud(hull(*q, .035), n, .028)
         panel_([(4.3, 3.1), (4.3, 3.9), (2.3, 3.9), (2.3, 3.1)], graphite, .03)
         canard([(.5, 2.86), (.5, 2.0), (1.5, 2.0), (1.5, 2.5), (1.2, 2.72)], graphite, red, amber)
         for x, zz in ((.86, 2.6), (.86, 2.14), (1.36, 2.12)):
-            bigbolt((x, 1.17 - .05 * (x - .5) + .05 - .02 * (x - .5) + .01, zz), UP, .024)
+            stud((x, 1.17 - .05 * (x - .5) + .05 - .02 * (x - .5) + .01, zz), UP, .024)
     # The hump.
     a, b = hull(4.2, 0), hull(2.6, 0)
     d = (b - a).normalized()
@@ -1422,18 +1440,18 @@ def nose_rivet():
 
 def flanks_rivet():
     bay(cream)
-    n = X
+    belly(red, cream)
     # A long ochre board with a step out of its corner, bolted down.
     for (a, b), c in (((2.42, 1.32), red), ((.54, -.62), red)):
         panel_([(a, 2.04), (a, 2.96), (b, 2.96), (b, 2.04)], graphite, .025)
     panel_([(2.34, 2.12), (2.34, 2.88), (1.7, 2.88), (1.58, 2.7), (1.4, 2.7), (1.4, 2.12)], red, .025, .025)
     panel_([(.48, 2.12), (.48, 2.88), (-.3, 2.88), (-.4, 2.55), (-.56, 2.55), (-.56, 2.12)], red, .025, .025)
     for q in ((2.26, 2.22), (2.26, 2.78), (1.76, 2.78), (1.48, 2.22), (.4, 2.22), (.4, 2.78), (-.24, 2.78), (-.48, 2.22)):
-        bigbolt(hull(*q, .05), X, .028)
+        stud(hull(*q, .05), X, .028)
     for a, b in ((2.36, 1.28), (1.2, .06), (-.3, -1.2), (-1.28, -2.3)):
         panel_([(a, 1.05), (a, 1.95), (b, 1.95), (b, 1.05)], cream, .035)
         for z in (a - .1, b + .1):
-            bigbolt(hull(z, 1.82, .035), hull(z, 1.8, 1) - hull(z, 1.8), .024)
+            stud(hull(z, 1.82, .035), hull(z, 1.8, 1) - hull(z, 1.8), .024)
     for a, b in ((2.42, 1.26), (1.2, .1), (.04, -.72)):
         panel_([(a, 3.06), (a, 3.94), (b, 3.94), (b, 3.06)], coal, .03)
     panel_([(-1.45, 2.05), (-1.45, 2.5), (-3.5, 2.5), (-3.5, 2.05)], coal, .03)
@@ -1452,15 +1470,13 @@ def wing_rivet():
     for (x0, x1), zs in (((1.72, 2.56), (-2.3, -3.12)), ((2.74, 3.5), (-2.72, -3.4))):
         wing_plate([(x0, zs[0]), (x1, zs[0]), (x1, zs[1]), (x0 + .22, zs[1]), (x0 + .22, zs[1] + .2), (x0, zs[1] + .2)], red, .045)
         for x, z in ((x0 + .09, zs[0] - .09), (x1 - .09, zs[0] - .09), (x1 - .09, zs[1] + .09), (x0 + .09, zs[1] + .3)):
-            bigbolt(on_wing(x, z, .045), UP, .032)
+            stud(on_wing(x, z, .045), UP, .032)
     wing_plate([(1.0, -1.2), (1.62, -1.35), (1.62, -2.1), (1.0, -2.1)], cream, .03)
     wing_plate([(1.72, -1.5), (2.56, -2.0), (2.56, -2.22), (1.72, -2.22)], cream, .03)
     wing_plate([(1.0, -2.18), (1.62, -2.18), (1.62, -3.3), (1.0, -3.3)], coal, .02)
     wing_plate([(1.98, -3.18), (2.56, -3.18), (2.56, -3.58), (1.98, -3.48)], coal, .02)
     for k in range(3):
         wing_plate([(2.04, -3.24 - .08 * k), (2.5, -3.24 - .08 * k), (2.5, -3.28 - .08 * k), (2.04, -3.28 - .08 * k)], cream, .02, .02, bevel=.004)
-    for z in (-1.0, -1.35):
-        pass
     wing_plate([(1.62, -1.45), (2.52, -2.0), (2.52, -3.45), (1.62, -3.3)], coal, .02, low=True)
     wing_plate([(2.8, -2.25), (3.5, -2.8), (3.5, -3.7), (2.8, -3.55)], red, .02, low=True)
     # The end plate.
@@ -1469,7 +1485,7 @@ def wing_rivet():
     slab([V(p) for p in pts], X, -.03, .05, cream, .012)
     plate([V((3.75, a + (.03 if a < y else -.03), b + (.06 if b < -3 else -.06))) for _, a, b in pts], red, .012, X, .006)
     for a, b in ((y + .03, -2.66), (y + .03, -3.96), (y - .17, -3.6), (y - .17, -2.74)):
-        bigbolt((3.76, a, b), X, .024) if False else bolts([(3.762, a, b)], X, .022, steel, .014)
+        bolts([(3.762, a, b)], X, .022, steel, .014)
     lamp([V((3.762, y - .06 + v, z)) for z, v in ((-3.1, -.05), (-3.3, -.05), (-3.3, .05), (-3.1, .05))], lamps['spare'], X, coal, .012, .012)
     edge_lamp(2.0, 2.3, .036, color=amber)
     edge_lamp(3.1, 3.4, .036, color=amber)
@@ -1490,8 +1506,8 @@ def spine_rivet():
         l = [p + V((p.x * .05, .025 if p.y > 2 else 0, 0)) for p in trunk(z)]
         roll([[V((p.x, p.y, q)) for p in l] for q in (z + .06, z - .06)], cream, (cream, cream), False)
         with side():
-            bigbolt(l[4] + V((0, -.09, 0)), X, .028)
-            bigbolt(l[4] + V((0, -.38, 0)), X, .028)
+            stud(l[4] + V((0, -.09, 0)), X, .028)
+            stud(l[4] + V((0, -.38, 0)), X, .028)
     with side():
         for z0, z1 in ((-.2, -.88), (-1.08, -1.76)):
             y, w = top((z0 + z1) / 2)
@@ -1500,9 +1516,9 @@ def spine_rivet():
             for k in range(5):
                 cube((w + .02, 1.95 + .062 * k, (z0 + z1) / 2), (.045, .028, z0 - z1 - .06), cream, 0, turn('Z', 25))
         plate([V((top(z)[1], y_, z)) for z, y_ in ((-2.0, 1.85), (-2.0, 2.2), (-2.5, 1.98), (-3.3, 1.8), (-3.3, 1.78), (-2.6, 1.82))][:3] + [V((top(-2.5)[1], 1.85, -2.5))], red, .02, X, .01)
-        beam(V((.44, 2.12, -1.72)), V((1.2, 1.95, -2.2)), .2, .2, graphite, (.2, 1, .3), .03)
-        beam(V((.44, 2.12, -1.72)).lerp(V((1.2, 1.95, -2.2)), .35), V((.44, 2.12, -1.72)).lerp(V((1.2, 1.95, -2.2)), .6), .24, .24, red, (.2, 1, .3), .03)
-        beam(hull(-1.9, 1.55, .02), V((1.24, 1.8, -2.24)), .14, .14, graphite, (.3, 1, .3))
+        beam(V((.44, 2.12, -1.72)), V((1.02, 1.95, -2.56)), .2, .2, graphite, (.2, 1, .3), .03)
+        beam(V((.44, 2.12, -1.72)).lerp(V((1.02, 1.95, -2.56)), .35), V((.44, 2.12, -1.72)).lerp(V((1.02, 1.95, -2.56)), .6), .24, .24, red, (.2, 1, .3), .03)
+        beam(hull(-1.95, 1.55, .02), V((1.02, 1.78, -2.6)), .14, .14, graphite, (.3, 1, .3))
         # Lamps on the first frame, beside the hinge.
         cube((.3, 2.44, -.12), (.2, .1, .1), coal, .012)
         for x in (.255, .345):
@@ -1511,7 +1527,7 @@ def spine_rivet():
         y0, y1 = top(z0)[0], top(z1)[0]
         plate([(-.34, y0, z0), (.34, y0, z0), (.34, y1, z1), (-.16, y1, z1), (-.16, y1 + .004, z1 + .2), (-.34, y1 + .004, z1 + .2)], red, .03, UP, .012)
         for x, z, y in ((-.27, z0 - .08, y0), (.27, z0 - .08, y0), (.27, z1 + .08, y1)):
-            bigbolt((x, y + .028, z), UP, .028)
+            stud((x, y + .028, z), UP, .028)
     y0, y1 = top(-2.5)[0], top(-3.4)[0]
     plate([(-.3, y0, -2.56), (.3, y0, -2.56), (.26, y1, -3.4), (-.26, y1, -3.4)], coal, .03, UP, .012)
     for k in range(5):
@@ -1525,7 +1541,6 @@ def engine_rivet():
     c = DRUM
     ring = lambda z, r_, k=.13: octagon(c.x, c.y, 2 * r_, 2 * r_, k, z)
     sec = lambda rows, col, ends=(None, None): roll([ring(z, r_) for z, r_ in rows], col, ends, False)
-    tube([(c.x, c.y, -2.12), (c.x, c.y, -2.3)], .12, steel, 10, True)
     sec([(-2.3, .36), (FRONT, .4), (-2.23, .45), (-2.6, .45), (-2.62, .43)], cream)
     add(flat(ring(-2.24, .39), Z)[0], [tuple(range(8))], pitch)
     for k in range(6):
@@ -1539,9 +1554,9 @@ def engine_rivet():
         o = m @ X
         plate([at(-.27, -2.9), at(.27, -2.9), at(.27, -3.54), at(-.1, -3.54), at(-.1, -3.42), at(-.27, -3.42)], col, .035, o, .012)
         for u, z in ((-.2, -2.98), (.2, -2.98), (.2, -3.46), (-.2, -3.34)):
-            bigbolt(at(u, z, .034), o, .028)
+            stud(at(u, z, .034), o, .028)
         for u in (-.2, .2):
-            bigbolt(at(u, -2.42, .04), o, .024)
+            stud(at(u, -2.42, .04), o, .024)
     sec([(-3.78, .4), (-3.8, .455), (-4.3, .455), (-4.5, .41), (-4.5, .36)], cream)
     for k in range(4):
         z = -3.9 - .1 * k
@@ -1591,7 +1606,7 @@ def canopy_rivet():
         p, o = along([(z, 42) for z in (2.3, 2.0, 1.6, 1.2, .7, .1)])
         bar(p, o, .06, graphite, .024, .03, coal, .008)
         for q in ((.08, 20), (.08, 34), (.4, 42), (1.0, 42), (1.6, 20), (.4, 3), (1.0, 3)):
-            bigbolt(dome(*q, .026), dome_out(*q), .024)
+            stud(dome(*q, .026), dome_out(*q), .024)
         cube(dome(.62, 4, -.055), (.03, .05, .12), handle, .008)
     p, o = along([(z, 90) for z in (.1, .7, 1.58)])       # the beam overhead
     bar(p, o, .09, graphite, .02, .02, coal, .008)
@@ -1606,7 +1621,7 @@ def leg_rivet(hip, ankle):
     slab([at(a, v) for a, v in ((-.05, L * .6), (.05, L * .6), (.05, L + .0), (-.05, L + .0))], n, -.04, .04, steel, .008)
     plate([at(a, v, .06) for a, v in ((-.062, .02), (.062, .02), (.062, L * .44), (.02, L * .56), (-.062, L * .56))], red, .018, n, .008)
     for v in (.07, L * .4):
-        bigbolt(at(0, v, .077), n, .028)
+        stud(at(0, v, .077), n, .028)
     for s in (-1, 1):
         tube([at(s * .115, .0), at(s * .115, L * .46)], .034, coal, 8, True)
         tube([at(s * .115, L * .44), at(s * .1, L * .93)], .02, steel, 8, True)
@@ -1691,7 +1706,6 @@ def nose_lumen():
         fin_plate(out, y, t, shell)
         plate([(x, y(x) + t(x) / 2 - .001, z) for x, z in ((.78, 2.62), (.78, 2.12), (1.3, 2.04), (1.3, 2.22), (1.08, 2.42))], mid, .008, UP, .004)
         lamp([(1.503, y(1.5) + v, z) for z, v in ((1.985, -.008), (2.055, -.008), (2.055, .008), (1.985, .008))], cyan, X, None, 0, .003)
-    lamp([(-.1, .985, 4.5), (.1, .985, 4.5), (.1, .985, 4.5), (-.1, .985, 4.5)], cyan, Z, None, 0, .003) if False else None
     lids = lambda z, x, h=0.: V((x, table(LINES, z)[0] + h, z))
     louvre(lids, 3.7, 3.2, -.1, .1, 5)
 
@@ -1718,8 +1732,8 @@ def flanks_lumen():
 def marks_lumen():
     for s in (1, -1):
         m = lambda v: V((v.x * s, v.y, v.z))
-        n = (hull(.02, 1.62, 1) - hull(.02, 1.62)).normalized()
-        emblem(m(hull(.03, 1.62, .012)), (V((0, 1, 0)) - m(n) * n.y).normalized(), .1, m(n), .002, white)
+        n = (hull(-.12, 1.6, 1) - hull(-.12, 1.6)).normalized()
+        emblem(m(hull(-.12, 1.6, .012)), (V((0, 1, 0)) - m(n) * n.y).normalized(), .1, m(n), .002, white)
 
 
 def wing_at(x, k, h=0., low=False):
@@ -1759,7 +1773,7 @@ def wing_lumen():
 def spine_lumen():
     """The line of the bubble runs on over the back and out between the engines."""
     zs = [-.03, -.1, -.5, -1.0, -1.5, -2.0, -2.5, -3.0, -3.3, -3.52]
-    e = CUT_POWER = 2.3
+    e = 2.3
 
     def back_(z, a, h=0.):
         t = min(1, max(0, -z / 3.6))

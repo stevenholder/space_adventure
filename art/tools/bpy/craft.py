@@ -418,12 +418,12 @@ def rect(z0, z1, y0, y1, c=0):
     return [(z0 - c, y0), (z1 + c, y0), (z1, y0 + c), (z1, y1 - c), (z1 + c, y1), (z0 - c, y1), (z0, y1 - c), (z0, y0 + c)]
 
 
-def bigbolt(p, out, r=.085, ring=coal, head=steel):
+def bigbolt(p, out, r=.085, ring=coal, head=steel, h=1.):
     """A bolt one sees from across the field: a round washer and a hexagon head."""
     p, n = V(p), V(out).normalized()
     u = n.orthogonal().normalized()
     w = n.cross(u)
-    loop = lambda r, h, m: [p + n * h + r * (math.cos(k * math.tau / m) * u + math.sin(k * math.tau / m) * w) for k in range(m)]
+    loop = lambda r, up, m: [p + n * up * h + r * (math.cos(k * math.tau / m) * u + math.sin(k * math.tau / m) * w) for k in range(m)]
     rings([loop(r, 0, 8), loop(r, .025, 8)], ring, cap=ring)
     rings([loop(r * .64, .025, 6), loop(r * .54, .064, 6)], head, cap=head)
 
@@ -985,7 +985,7 @@ def workbench(obj, b, wide):
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    target = bpy.data.images.new('target', SIDE, SIDE, alpha=False, float_buffer=True)
+    target = bpy.data.images.new('target', SIDE * 2, SIDE * 2, alpha=False, float_buffer=True)
     target.colorspace_settings.name = 'Non-Color'
     trash = bpy.data.images.new('trash', 8, 8)
     mats = [bpy.data.materials.new('bake%d' % i) for i in range(3)]
@@ -1001,16 +1001,17 @@ def workbench(obj, b, wide):
         bpy.ops.object.select_all(action='DESELECT')
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
-        scene.cycles.samples = samples if '--fast' not in sys.argv else max(1, samples // 16)
+        # Twice the size, a quarter of the samples: slanted edges come out smooth when it is halved.
+        scene.cycles.samples = max(1, samples // (4 if '--fast' not in sys.argv else 64))
         scene.cycles.max_bounces = 6
         scene.cycles.diffuse_bounces = 5
         scene.cycles.use_adaptive_sampling = False
-        scene.render.bake.margin = 6
+        scene.render.bake.margin = 12
         scene.render.bake.margin_type = 'EXTEND'
         bpy.ops.object.bake(type=kind, **kw)
-        px = np.empty(SIDE * SIDE * 4, np.float32)
+        px = np.empty(SIDE * SIDE * 16, np.float32)
         target.pixels.foreach_get(px)
-        return px.reshape(SIDE, SIDE, 4)[::-1, :, :3].copy()
+        return px.reshape(SIDE, 2, SIDE, 2, 4)[::-1, :, :, :, :3].mean((1, 3))
 
     # Lamps: seen by the light bake, dark in the others.
     for m, on in zip(mats[1:], (1, 0)):
