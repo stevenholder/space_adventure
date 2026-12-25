@@ -125,11 +125,25 @@ async function thief () {
   need(mine, 'ada has no ship')
   t.id = mine.id
   const seat = async (c, n) => { const k = c.seats.length; c.ws.send(W.frame(W.MSG.BOARD, W.encodeBoard(c.me().parentId, n))); await until(() => c.seats.length > k); return c.seats[k]?.result === 0 }
-  need(await boardShip(t.ada, mine.entity), 'ada does not get in')
+  // The straight way to it may be blocked by other ships: some steps aside, then again.
+  const enter = async (c, seat) => {
+    for (let i = 0; i < 4; i++) {
+      if (await boardShip(c, mine.entity, seat)) return true
+      const ship = c.ents.get(mine.entity)?.pos, at = c.me().pos
+      say(`  not in seat ${seat}: answers ${J(c.seats)}, at ${J(at.map(Math.round))}, the ship at ${J(ship?.map(Math.round))}`)
+      if (!ship) return false
+      const side = [at[0] + (ship[2] - at[2]) * (i % 2 ? -1 : 1), at[1], at[2] - (ship[0] - at[0]) * (i % 2 ? -1 : 1)]
+      c.mode = 0
+      c.steer = P.walkTo(c, () => side, 1)
+      await sleep(3000)
+    }
+    return false
+  }
+  need(await enter(t.ada, 1), 'ada does not get in')
   t.rifle = (await t.ada.cmd(W.OP.INVENTORY)).body.inventory.find((x) => x.item === 'weapon.dmr').uid
   const put = await t.ada.cmd(W.OP.CHEST_PUT, { structure: mine.entity, uid: t.rifle })
   need(put?.status === 0, `the rifle: ${J(put)}`)
-  need(await boardShip(t.bo, mine.entity, 2), 'bo does not get in')
+  need(await enter(t.bo, 2), 'bo does not get in')
   T = t
   // bo, connected and at the controls, whatever became of the last connection.
   t.pilot = async (ms = 60000) => {
@@ -243,7 +257,9 @@ const FAULTS = {
   'theft-deleted': async () => {
     await theft('space', 'haven', async () => {
       T.bo.ws.close()
-      await sql(`UPDATE vehicle SET owner = NULL, owner_name = '', rev = rev + 1 WHERE owner = '${T.owner}';
+      // Past the trigger, which is there for the hosts.
+      await sql(`SET session_replication_role = replica;
+        UPDATE vehicle SET owner = NULL, owner_name = '', rev = rev + 1 WHERE owner = '${T.owner}';
         DELETE FROM structure WHERE owner = '${T.tokens[1]}'; DELETE FROM player WHERE token = '${T.tokens[1]}';
         UPDATE mesh_transfer SET expires_ms = expires_ms - 7200000, committed_ms = committed_ms - 7200000 WHERE id = (SELECT arrival_id FROM vehicle WHERE id = '${T.id}')`)
     })
