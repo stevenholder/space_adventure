@@ -769,6 +769,8 @@ namespace SpaceAdventure.Game
             _character.Skin = row.Skin;
             _character.Suit = row.Suit;
             _character.Hair = row.Hair ?? "";
+            _viewModel.Wear("skin", _character.Skin);
+            _viewModel.Wear("suit", _character.Suit);
             SaveToken(row.Token); // Reconnect keeps working
             CloseSelect();
             _ui.Root.Visible = true;
