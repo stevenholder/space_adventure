@@ -1453,6 +1453,38 @@ visual-only, and there is no body-vs-vehicle collision). Superseded
 2026-10-02: step 8b pushes the hull out of everything solid ("Full
 collision").
 
+### Wheels on decks, ramps and kerbs (#542)
+
+The tops of boxes and treads carry wheels as the terrain does, in both sims
+(`server/internal/sim/floors.go`, `client/shared/Sim/Floors.cs`). A vehicle with no
+box near it steps exactly as above.
+
+| Param | Value | Unit | |
+|---|---|---|---|
+| `drive_step` | 0.35 | m | a kerb this high is driven onto, and off, without leaving the ground |
+| `max_slope` | 50 | deg | a steeper top is a wall; past `drive_slope_max` (40) a floor refuses throttle uphill, as the terrain does |
+
+- **Which floor (step 9).** The highest top under the vehicle's **middle**, or the terrain if
+  that is higher. The top's plane is compared with the wheels twice: where the tick began,
+  and where it ends, against the plane the vehicle stood on. It is a floor if it was not more
+  than `drive_step` over them both times, nor more than `drive_step` (in the air
+  `ground_snap`) under them both times. So a deck overhead is never one, and a ramp, its top
+  and its foot are followed at any speed. Two floors with a gap of up to 0.1 m are one.
+- **Which box is a wall (step 8b).** A box the hull touches is left to step 9, and pushes
+  nothing, if its top is no more than `drive_step` over the wheels at the touch or under the
+  middle, for a ramp only within its width, or if a ramp ahead leads up to it. Everything else
+  pushes the hull out: walls, railings, the side of a ramp, the side of a deck.
+- **Heading (step 10)** on a box is lifted straight up onto it, not turned onto it, or a
+  slope would pull the nose round.
+- **Over an edge** it goes by its middle. While the tail still lies on the edge it stays up,
+  and throttle at half `accel_drive` still pushes it on; then it falls.
+- **No floor for wheels:** other vehicles, a ship's ramp among them.
+- **Getting out** on a deck, one stands on the deck. If there is no floor or no room on the
+  usual side, it is the other side, behind or ahead of the vehicle.
+- **Drawn**, the axles stand on what is under each of them (`VehicleStance.cs`), so the nose
+  of a long one goes up a ramp before its middle does. Nothing is sent, and on the terrain
+  alone nothing changes.
+
 ### Rover seats
 
 Rover local frame, +X right / +Y up / +Z forward, same conventions as the
@@ -1468,7 +1500,8 @@ these points in the art frame — the 180°-Y flip, (x, y, z) → (−x, y, −z
 the origin: outside the hull, well inside `board_dist`, so a disembarked
 driver can re-board. Placement follows the "Seats and occupancy" disembark
 rule verbatim (radial projection onto the surface, `vel = 0`, facing = rover
-forward projected to the tangent plane).
+forward projected to the tangent plane), on a deck onto the deck ("Wheels on
+decks, ramps and kerbs").
 
 ### Deterministic spawn
 

@@ -125,6 +125,7 @@ namespace SpaceAdventure.Sim
         public double SampleRadius(Vec3 d)
         {
             if (Deck != null) return Deck.R / Vec3.Dot(d, Deck.Up);
+            if (Fine != null) return Fine.Sample(d);
             FaceOf(d, out int face, out double u, out double v);
             // Map [-1, 1] to [0, grid-1] so face edges sit exactly on grid
             // lines; generation fills the same way.
@@ -164,8 +165,9 @@ namespace SpaceAdventure.Sim
             Vec3 e1 = (k - d * Vec3.Dot(k, d)).Normalized();
             Vec3 e2 = Vec3.Cross(d, e1);
             Vec3 p0 = d * SampleRadius(d);
-            Vec3 d1 = (d + e1 * NormalEps).Normalized();
-            Vec3 d2 = (d + e2 * NormalEps).Normalized();
+            double eps = Fine != null ? FineGround.NormalStep / Datum : NormalEps;
+            Vec3 d1 = (d + e1 * eps).Normalized();
+            Vec3 d2 = (d + e2 * eps).Normalized();
             Vec3 p1 = d1 * SampleRadius(d1);
             Vec3 p2 = d2 * SampleRadius(d2);
             Vec3 n = Vec3.Cross(p1 - p0, p2 - p0);

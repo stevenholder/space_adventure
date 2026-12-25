@@ -1,0 +1,7 @@
+{
+ "id": "struct.league.lathebed",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.85, 0.0], "half": [2.0, 0.85, 0.45], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

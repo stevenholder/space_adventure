@@ -259,6 +259,7 @@ own rollout and smoke, and its own approval.
 |---|---|---|
 | `prepare` | nothing written | fix the cause (wrong sha, expired artifacts, tag exists) and dispatch again |
 | `pack`, "The downloads bucket takes a file…" | nothing written; the server is unchanged | the message says which part: a missing secret, the token, or the custom domain ("Where the downloads live"). Fix it and "Re-run failed jobs" |
+| `pack`, `sign: …` | nothing written; the server is unchanged | Azure's own words follow: an identity it does not know (the federated credential must name the environment `production-release`), a missing role, or an expired identity validation ("Signing the Windows build"). To release unsigned meanwhile, delete the five variables |
 | `pack` (token check, not-superseded, pack, notes) | nothing written; the server is unchanged | fix the cause (renew `RELEASE_TAG_TOKEN`, a failed export download) and "Re-run failed jobs", or dispatch again |
 | `deploy` before apply (re-check, build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs" (push is idempotent: an existing tag skips the build) — or dispatch again |
 | `deploy` rollout / smoke, exit 1 | this run's change undone and verified; no release | investigate; **dispatch again** |
@@ -387,6 +388,53 @@ gh secret set R2_SECRET_ACCESS_KEY --env production-release
 A production release stops in `pack`, before the server changes, until all
 of this works. A new token (the old one expired or leaked) is steps 2 and 3
 again.
+
+### Signing the Windows build
+
+Azure Artifact Signing signs the launcher, the game, the updater and the
+installer in `pack` (`tools/release/sign.py`, #539). The key stays at
+Microsoft, and we store no secret: Azure trusts the identity GitHub gives the
+`pack` job in the `production-release` environment, which only `main` may use.
+While the five variables below are unset, a release goes out unsigned with a
+warning. Once they are set, one that cannot be signed stops in `pack`, before
+the server changes. A file that already carries a signature (Microsoft's .NET
+files) keeps it. About 77 files are signed per release.
+
+Setting it up, once (owner). An individual must live in the United States or
+Canada; an organization, in one of the countries Microsoft lists. A free or
+trial subscription is not accepted.
+
+1. Azure portal: a pay-as-you-go subscription. Under it, Resource providers:
+   register `Microsoft.CodeSigning`.
+2. Create an **Artifact Signing Account** (Basic). Its region decides the
+   endpoint (East US is `https://eus.codesigning.azure.net`; the quickstart
+   lists the others).
+3. On the account, Access control (IAM): give yourself **Artifact Signing
+   Identity Verifier**. Then Identity validations: a new **Public** one, as an
+   individual or an organization. The validated name is what Windows shows as
+   the publisher. Microsoft says 1 to 30 business days.
+4. Certificate profiles: create one of type **Public Trust** with that
+   identity. Leave the street address off.
+5. Microsoft Entra ID, App registrations: register an app (`sunward-release`).
+   In it, Certificates & secrets, Federated credentials: add one for **GitHub
+   Actions**, organization `stevenholder`, repository `space_adventure`,
+   entity **Environment**, name `production-release`. Create no secret.
+6. On the certificate profile, Access control (IAM): give that app **Artifact
+   Signing Certificate Profile Signer**.
+7. Tell the workflow; the ids are on the app's Overview page:
+
+```sh
+gh variable set AZURE_TENANT_ID --env production-release --body <Directory (tenant) ID>
+gh variable set AZURE_CLIENT_ID --env production-release --body <Application (client) ID>
+gh variable set SIGNING_ENDPOINT --env production-release --body https://eus.codesigning.azure.net
+gh variable set SIGNING_ACCOUNT --env production-release --body <signing account name>
+gh variable set SIGNING_PROFILE --env production-release --body <certificate profile name>
+```
+
+After the first signed release, look at an installed copy in PowerShell:
+`Get-AuthenticodeSignature "$env:LOCALAPPDATA\SpaceAdventure\current\SpaceAdventure.exe"`
+says `Valid` and names the publisher. SmartScreen goes on warning until enough
+people have installed the game.
 
 ### What a release is
 

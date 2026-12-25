@@ -175,7 +175,11 @@ func (s *Server) ahead(c *client, transfer, char string) bool {
 	}
 	x.waiting[char] = c
 	var place [][]byte
-	for _, f := range [][]byte{s.terrainF, s.collidersF, s.propsF} {
+	frames := [][]byte{s.terrainF, s.collidersF, s.propsF}
+	if s.pack != nil {
+		frames = [][]byte{s.pack.frame, s.terrainF}
+	}
+	for _, f := range frames {
 		if protocol.TypeOf(f) != protocol.MsgTerrain || !s.inSpace() {
 			place = append(place, protocol.EncodePlaceData(f))
 		}

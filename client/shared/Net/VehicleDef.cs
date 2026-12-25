@@ -105,7 +105,7 @@ namespace SpaceAdventure.Net
                 var tilt = new Quat(System.Math.Sin(a), 0, 0, System.Math.Cos(a));
                 to.Add(new Sim.Collider
                 {
-                    Kind = ColliderKind.Box, Center = pos + Quat.Rotate(q, V(r.Center)), Half = V(r.Half),
+                    Kind = ColliderKind.Box, Hull = true, Center = pos + Quat.Rotate(q, V(r.Center)), Half = V(r.Half),
                     Rot = new Quat(q.W * tilt.X + q.X * tilt.W, q.Y * tilt.W + q.Z * tilt.X, q.Z * tilt.W - q.Y * tilt.X, q.W * tilt.W - q.X * tilt.X),
                 });
             }

@@ -7,9 +7,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"space-adventure/server/internal/defs"
+	"strings"
 
+	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 )
@@ -99,8 +102,17 @@ func runDump(args []string) error {
 	if err != nil {
 		return fmt.Errorf("dump: %w", err)
 	}
-	field.AddDeck(testDeck)
-	field.AddDeck(sideDeck)
+	var solids *sim.Solids // of a planet with a world file: what is near, as the server has it
+	if field.Fine == nil {
+		field.AddDeck(testDeck)
+		field.AddDeck(sideDeck)
+	} else {
+		w, err := server.NewPlanet(*world)
+		if err != nil {
+			return fmt.Errorf("dump: %w", err)
+		}
+		solids = sim.NewSolids(w.Solid())
+	}
 	state := sim.SpawnState(field)
 	var prevLook sim.Vec
 	havePrevLook, inputSeen := false, false
@@ -161,6 +173,9 @@ func runDump(args []string) error {
 				Load:       l.Input.Load,
 				Colliders:  colliders,
 			}
+			if solids != nil {
+				in.Colliders = solids.Near(nil, state.Pos)
+			}
 			// Mirror the server's join: the first step's prevLook is the
 			// spawn (or script) facing.
 			if !havePrevLook {
@@ -190,7 +205,7 @@ func runDump(args []string) error {
 // worldFlag is every dump tool's choice of world: Haven, or a folder with other
 // zones on it (test/world).
 func worldFlag(fs *flag.FlagSet) *string {
-	return fs.String("world", "", "a folder with the zones, as SA_WORLD (default: Haven)")
+	return fs.String("world", "", "a folder with the zones, as SA_WORLD (default: Haven), or \"frontier\"")
 }
 
 // dumpWorld is the field the server runs on, zone flattening included, after a
@@ -199,6 +214,13 @@ func worldFlag(fs *flag.FlagSet) *string {
 // client's uses the u16 wire values, and a diff measures that representation
 // gap on top of any real divergence — which is precisely what it must not do.
 func dumpWorld(dir string) (*defs.Registry, *terrain.Field, error) {
+	if dir == "frontier" { // its fine ground is the same on both ends, and has no other form
+		reg, err := defs.LoadPlanet(dir)
+		if err != nil {
+			return nil, nil, err
+		}
+		return reg, defs.BuildTerrain(reg), nil
+	}
 	load := defs.Load
 	if dir != "" {
 		load = func() (*defs.Registry, error) { return defs.LoadWorld(os.DirFS(dir)) }
@@ -213,4 +235,27 @@ func dumpWorld(dir string) (*defs.Registry, *terrain.Field, error) {
 	}
 	q.Seed = reg.Planet.Seed
 	return reg, q, nil
+}
+
+// runPack writes a planet's world file, as clients download it, and says how high
+// the ground is (metres from the centre) at each point of -at.
+func runPack(args []string) error {
+	fs := flag.NewFlagSet("pack", flag.ContinueOnError)
+	world, out := fs.String("world", "frontier", "the planet"), fs.String("out", "", "where to write it")
+	at := fs.String("at", "", "longitude,latitude ...")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	w, err := server.NewPlanet(*world)
+	if err != nil {
+		return err
+	}
+	for _, p := range strings.Fields(*at) {
+		var lon, lat float64
+		if _, err := fmt.Sscanf(p, "%g,%g", &lon, &lat); err != nil {
+			return fmt.Errorf("pack: -at %q: %w", p, err)
+		}
+		fmt.Println(w.Terrain().SampleRadius(frontier.Dir(lon, lat)))
+	}
+	return os.WriteFile(*out, w.PackFile(), 0o644)
 }

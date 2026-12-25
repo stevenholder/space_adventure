@@ -79,6 +79,7 @@ func run(args []string) error {
 			"codec":   runCodec,
 			"collide": runCollide,
 			"rocks":   runRocks,
+			"pack":    runPack,
 		}
 		if run, ok := sub[args[0]]; ok {
 			return run(args[1:])
@@ -321,6 +322,7 @@ func runServer(args []string) error {
 		fmt.Fprint(w, buildID)
 	})
 	mux.HandleFunc("/ws", world.HandleWS)
+	mux.HandleFunc("GET "+server.PackPath, world.ServePack)
 
 	// SA_MESH_LISTEN: where gateways reach this host (SERVER-MESH
 	// "Connections"), with the site behind the same address. Private.

@@ -60,6 +60,8 @@ type StepCtx struct {
 	Terrain   *terrain.Field
 	Colliders []protocol.Collider
 	DefOf     func(*Ent) defs.EntityDef
+	// Along, when set, is what a shot from a to b could hit, instead of Colliders.
+	Along func(a, b Vec) []protocol.Collider
 	// CollidersFor, when set, is everything solid an entity can hit -- the
 	// static colliders plus the moving bodies and vehicles other than id
 	// itself, as far as one at pos can touch them this tick. Vehicles push

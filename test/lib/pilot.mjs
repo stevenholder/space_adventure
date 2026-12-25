@@ -112,6 +112,15 @@ export const flyAt = (c, want, rest) => () => {
   return [v, mask]
 }
 
+/** The same steering, rolled until the ship's top is up. */
+export const levelled = (c, steer) => () => {
+  const [v, mask] = steer(), s = c.ship()
+  if (!s) return [v, mask]
+  const up = quatRotate(conj(s.quat), norm3(s.pos))
+  v[1] = Math.max(-1, Math.min(1, 1.5 * Math.atan2(-up[0], up[1])))
+  return [v, mask]
+}
+
 /** Walks to at() and stops within near metres. */
 export const walkTo = (c, at, near = 1) => () => {
   const p = c.me().pos, up = norm3(p), d = sub(at(), p), k = dot3(d, up), flat = d.map((x, i) => x - k * up[i])
@@ -157,13 +166,15 @@ export const unlock = async (c, ship) => (await c.cmd(OP.VEHICLE_LOCK, { vehicle
 /** From open space onto the station's pad i. False: not down there. */
 export async function land (c, station, i) {
   const at = (x, y, z) => add(station.pos, [x, y, z]), x = station.pads[i][0]
-  const to = async (goal, near, most, ms) => {
-    c.steer = flyAt(c, () => { const d = sub(goal, c.ship().pos), l = len3(d), v = Math.min(most, 1 + Math.sqrt(4 * l)); return d.map((k) => k / l * v) }, [0, 0, -1])
-    return until(() => c.ship() && len3(sub(goal, c.ship().pos)) < near, ms)
+  const to = (goal, most, there, ms) => {
+    c.steer = levelled(c, flyAt(c, () => { const d = sub(goal, c.ship().pos), l = len3(d), v = Math.min(most, 1 + Math.sqrt(4 * l)); return d.map((k) => k / l * v) }, [0, 0, -1]))
+    return until(() => c.ship() && there(sub(c.ship().pos, goal)), ms)
   }
-  await to(at(x * 4, 40, 700), 40, 78, 90000)
-  await to(at(x, 6, 110), 6, 30, 60000)
-  await to(at(x, 5, 34), 3, 7, 60000)
+  await to(at(x * 4, 40, 700), 78, (d) => len3(d) < 40, 90000)
+  await to(at(x, 6, 110), 30, (d) => len3(d) < 6, 60000)
+  // Level, and straight at a point behind the mouth: a ship on its side, or one
+  // that still sinks when the engine stops, hits the edge of the floor.
+  await to(at(x, 6, 10), 7, (d) => d[2] < 26, 60000)
   c.steer = still // engine off: it sails through the field and sets itself down
   return !!await until(() => c.ship().flags & GROUNDED && len3(c.ship().vel) < 0.05, 15000)
 }

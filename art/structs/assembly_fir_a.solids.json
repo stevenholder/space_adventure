@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.fir_a",
+ "solids": [
+  {"kind": "box", "center": [0.0, 6.08, 0.0], "half": [0.2636, 6.38, 0.2636], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

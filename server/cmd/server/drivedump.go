@@ -3,7 +3,9 @@
 // `server dump` is for C5/C40.
 //
 // Script lines (JSONL): {"input": {"throttle": x, "steer": y}} — one per
-// tick; an optional {"start": {"dir", "facing"}} line re-parks the rover. The start state is the deterministic mirrored one both sims build
+// tick; an optional {"start": {"dir", "facing", "height"}} line re-parks the
+// rover, and {"course": {"vehicle", "colliders"}} says which vehicle it is from
+// there on and what is solid. The start state is the deterministic mirrored one both sims build
 // from primitives they already share: the spawn point, facing the spawn
 // bearing, grounded (NOT sim.SpawnRover — the walkable-retry scan is
 // server-only and the client has no reason to mirror it).
@@ -35,7 +37,12 @@ type driveScriptLine struct {
 	Start *struct {
 		Dir    [3]float64 `json:"dir"`
 		Facing [3]float64 `json:"facing"`
+		Height float64    `json:"height"` // over the terrain, on whatever is there
 	} `json:"start"`
+	Course *struct {
+		Vehicle   string       `json:"vehicle"`
+		Colliders []jsonCollid `json:"colliders"`
+	} `json:"course"`
 	Input *struct {
 		Throttle float64 `json:"throttle"`
 		Steer    float64 `json:"steer"`
@@ -87,6 +94,7 @@ func runDrive(args []string) error {
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	tick := 0
+	var cs []protocol.Collider
 	for sc.Scan() {
 		raw := bytes.TrimSpace(sc.Bytes())
 		if len(raw) == 0 {
@@ -96,11 +104,19 @@ func runDrive(args []string) error {
 		if err := json.Unmarshal(raw, &l); err != nil {
 			return fmt.Errorf("drive: tick %d: %w", tick, err)
 		}
+		if l.Course != nil {
+			def := reg.Vehicles[l.Course.Vehicle]
+			if def == nil {
+				return fmt.Errorf("drive: no vehicle %q", l.Course.Vehicle)
+			}
+			v = sim.NewVehicleState(def)
+			e.Data, cs = v, colliderRows(l.Course.Colliders)
+		}
 		if l.Start != nil {
 			su := terrain.Normalize(terrain.Vec(l.Start.Dir))
 			sf := terrain.Vec(l.Start.Facing)
 			sf = terrain.Normalize(sf.Sub(su.Scale(sf.Dot(su))))
-			e.Pos = [3]float64(su.Scale(field.SampleRadius(su)))
+			e.Pos = [3]float64(su.Scale(field.SampleRadius(su) + l.Start.Height))
 			e.Vel = [3]float64{}
 			e.Quat = [4]float64(sim.QuatFromBasis(terrain.Cross(su, sf), su, sf))
 			v.Grounded = true
@@ -110,7 +126,7 @@ func runDrive(args []string) error {
 		}
 		v.Throttle, v.Steer = l.Input.Throttle, l.Input.Steer
 		v.EffMult = l.Input.EffMult
-		sim.StepRover(e, sim.DT, sim.StepCtx{Terrain: field})
+		sim.StepRover(e, sim.DT, sim.StepCtx{Terrain: field, CollidersFor: func(uint32, sim.Vec) []protocol.Collider { return cs }})
 		if err := enc.Encode(driveDumpLine{
 			Tick: tick, Pos: e.Pos, Vel: e.Vel, Quat: e.Quat, Grounded: v.Grounded,
 		}); err != nil {

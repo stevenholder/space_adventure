@@ -70,7 +70,7 @@ namespace SpaceAdventure.Sim
         /// <summary>The same planet with these decks over it, and no others.</summary>
         public TerrainField WithDecks(IEnumerable<Deck> decks)
         {
-            var field = new TerrainField(Radii, Datum);
+            var field = new TerrainField(Radii, Datum) { Fine = Fine };
             foreach (Deck d in decks) field._decks.Add(new TerrainField(Radii, Datum) { Deck = d });
             return field;
         }

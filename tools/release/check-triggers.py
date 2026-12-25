@@ -64,8 +64,9 @@ REH_IF = "inputs.target == 'rehearsal'"
 # job: (if, needs, environment, permissions)
 EXPECTED = {
     "prepare": (None, set(), None, {"contents": "read", "actions": "read"}),
+    # id-token: Azure signs the Windows build for this job alone (sign.py).
     "pack": (PROD_IF, {"prepare"}, "production-release",
-             {"contents": "read", "actions": "read"}),
+             {"contents": "read", "actions": "read", "id-token": "write"}),
     "deploy": (PROD_IF, {"prepare", "pack"}, "production",
                {"contents": "read", "packages": "write", "actions": "read"}),
     "release": (PROD_IF, {"prepare", "deploy"}, "production-release",

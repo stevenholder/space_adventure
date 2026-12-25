@@ -29,6 +29,7 @@ test/out/server-dump
 
 # Raw QA captures / scans (regenerable — result and report JSONs are committed)
 test/out/t23-drive-script.jsonl
+test/out/t23-drive-floors.jsonl
 test/out/t5-fieldmap.json
 test/out/t7-raw-*.jsonl
 test/out/t7-final-08-fps-raw.json

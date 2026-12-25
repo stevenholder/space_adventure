@@ -244,11 +244,14 @@ func topFace(c *protocol.Collider, p, up Vec) (n, top Vec, ok bool) {
 }
 
 // overTop: p, a point on the plane of c's top face, lies within the face.
-func overTop(c *protocol.Collider, p Vec) bool {
+func overTop(c *protocol.Collider, p Vec) bool { return nearTop(c, p, 0) }
+
+// nearTop is overTop for a face that is wider by beyond all round.
+func nearTop(c *protocol.Collider, p Vec, beyond float64) bool {
 	d := p.Sub(Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])})
 	l := Rotate(Quat{-float64(c.Quat[0]), -float64(c.Quat[1]), -float64(c.Quat[2]), float64(c.Quat[3])}, d)
 	for i := range l {
-		if math.Abs(l[i]) > float64(c.Half[i])+1e-6 {
+		if math.Abs(l[i]) > float64(c.Half[i])+beyond+1e-6 {
 			return false
 		}
 	}

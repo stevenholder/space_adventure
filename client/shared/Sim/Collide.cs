@@ -17,6 +17,8 @@ namespace SpaceAdventure.Sim
         public Vec3 Half;
         /// <summary>Orientation in (x, y, z, w) order. Ignored by spheres.</summary>
         public Quat Rot;
+        /// <summary>A vehicle's hull: feet stand on it, wheels do not.</summary>
+        public bool Hull;
     }
 
     public static class Collide
@@ -105,6 +107,7 @@ namespace SpaceAdventure.Sim
             Center = pos + Quat.Rotate(q, boxCenter),
             Half = boxHalf,
             Rot = q,
+            Hull = true,
         };
 
         /// <summary>A standing body's collision sphere as a collider (collide.go BodyCollider); an NPC passes its archetype's radius.</summary>
@@ -153,12 +156,12 @@ namespace SpaceAdventure.Sim
             return true;
         }
 
-        /// <summary>p, a point on the plane of c's top face, lies within the face.</summary>
-        internal static bool OverTop(in Collider c, Vec3 p)
+        /// <summary>p, a point on the plane of c's top face, lies within the face, or this far beyond it.</summary>
+        internal static bool OverTop(in Collider c, Vec3 p, double beyond = 0)
         {
             Quat q = c.Rot;
             Vec3 l = Quat.Rotate(new Quat(-q.X, -q.Y, -q.Z, q.W), p - c.Center);
-            return Math.Abs(l.X) <= c.Half.X + 1e-6 && Math.Abs(l.Y) <= c.Half.Y + 1e-6 && Math.Abs(l.Z) <= c.Half.Z + 1e-6;
+            return Math.Abs(l.X) <= c.Half.X + beyond + 1e-6 && Math.Abs(l.Y) <= c.Half.Y + beyond + 1e-6 && Math.Abs(l.Z) <= c.Half.Z + beyond + 1e-6;
         }
 
         private const double DegenEps = 1e-9;
@@ -209,7 +212,7 @@ namespace SpaceAdventure.Sim
             pos = p; vel = v; grounded = g;
         }
 
-        private static bool Nearest(Vec3 c, double radius, Collider col, Vec3 up,
+        internal static bool Nearest(Vec3 c, double radius, Collider col, Vec3 up,
                                     out Vec3 n, out double depth)
         {
             // Box and anything unrecognised resolve as a box, matching Go.
@@ -237,6 +240,16 @@ namespace SpaceAdventure.Sim
             Quat qConj = new Quat(-q.X, -q.Y, -q.Z, q.W);
 
             Vec3 local = Quat.Rotate(qConj, c - col.Center);
+            // A centre inside leaves by the nearest face (collide.go nearestBox).
+            double ax = Math.Abs(local.X), ay = Math.Abs(local.Y), az = Math.Abs(local.Z);
+            if (ax <= col.Half.X && ay <= col.Half.Y && az <= col.Half.Z)
+            {
+                double pen = col.Half.X - ax;
+                Vec3 way = new Vec3(local.X < 0 ? -1 : 1, 0, 0);
+                if (col.Half.Y - ay < pen) { pen = col.Half.Y - ay; way = new Vec3(0, local.Y < 0 ? -1 : 1, 0); }
+                if (col.Half.Z - az < pen) { pen = col.Half.Z - az; way = new Vec3(0, 0, local.Z < 0 ? -1 : 1); }
+                n = Quat.Rotate(q, way); depth = radius + pen; return true;
+            }
             Vec3 clamped = new Vec3(
                 Clamp(local.X, -col.Half.X, col.Half.X),
                 Clamp(local.Y, -col.Half.Y, col.Half.Y),

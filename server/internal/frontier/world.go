@@ -1,0 +1,330 @@
+package frontier
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"embed"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"space-adventure/server/data"
+	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/terrain"
+)
+
+// World is the finished planet: what the server stands on, and most of the file
+// that the client downloads.
+type World struct {
+	*Plan
+	Fine  *terrain.Fine
+	Flora []Plant
+	base  []byte // the sections made here, gzipped
+}
+
+// Open makes the planet, or reads it from the cache of an earlier start of the
+// same generator (SA_PACK_DIR, else the user's cache folder). Once in a process.
+var Open = sync.OnceValues(func() (*World, error) {
+	p, err := Load(data.Frontier())
+	if err != nil {
+		return nil, err
+	}
+	name := cacheName()
+	if name != "" {
+		defer wait(name)()
+		if base, err := os.ReadFile(name); err == nil {
+			w := &World{Plan: p, base: base}
+			if err := w.read(); err == nil {
+				return w, nil
+			}
+			log.Printf("frontier: %s is damaged, making it again", name)
+		}
+	}
+	start := time.Now()
+	g := newGen(p)
+	w := &World{Plan: p, Fine: g.lattice()}
+	w.Flora = g.grow(w.Fine)
+	plan, err := json.Marshal(g.outline())
+	if err != nil {
+		return nil, err
+	}
+	w.base = pressed(append([]byte("SAP1"), sections(
+		section{"ground", w.Fine.EncodeGround(Radius)},
+		section{"water", w.Fine.EncodeWater()},
+		section{"cover", g.cover()},
+		section{"flora", encodeFlora(w.Flora)},
+		section{"plan", plan},
+	)...))
+	log.Printf("frontier: made in %.1f s, %d plants, %.1f MB", time.Since(start).Seconds(), len(w.Flora), float64(len(w.base))/1e6)
+	if name != "" {
+		if err := keep(name, w.base); err != nil {
+			log.Printf("frontier: not cached: %v", err) // the next start makes it again
+		}
+	}
+	return w, nil
+})
+
+// source is this generator: another one makes another planet.
+//
+//go:embed *.go
+var source embed.FS
+
+// cacheName is the file for what this generator makes of this plan; "" without a place for it.
+func cacheName() string {
+	dir := os.Getenv("SA_PACK_DIR")
+	if dir == "" {
+		d, err := os.UserCacheDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(d, "space-adventure")
+	}
+	h := sha256.New()
+	for _, f := range []fs.FS{source, terrain.FineSource, data.Frontier()} {
+		err := fs.WalkDir(f, ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			b, err := fs.ReadFile(f, path)
+			fmt.Fprintf(h, "%s %d ", path, len(b))
+			h.Write(b)
+			return err
+		})
+		if err != nil {
+			return ""
+		}
+	}
+	fmt.Fprint(h, runtime.GOARCH) // it may round differently
+	return filepath.Join(dir, "frontier-"+hex.EncodeToString(h.Sum(nil))[:24]+".gz")
+}
+
+// wait lets one program make the planet and the others, such as the tests that go
+// with it, find it made. It gives up on one that died.
+func wait(name string) (done func()) {
+	lock := name + ".lock"
+	_ = os.MkdirAll(filepath.Dir(name), 0o755)
+	for {
+		err := os.Mkdir(lock, 0o755)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return func() {} // nowhere to keep it
+		}
+		if i, err := os.Stat(lock); err == nil && time.Since(i.ModTime()) > 5*time.Minute {
+			os.Remove(lock)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return func() { os.Remove(lock) }
+}
+
+// keep writes the file whole or not at all, and forgets those of older generators.
+func keep(name string, b []byte) error {
+	dir := filepath.Dir(name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, "frontier-*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(b)
+	if err = errors.Join(err, tmp.Close()); err == nil {
+		err = os.Rename(tmp.Name(), name)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	old, _ := filepath.Glob(filepath.Join(dir, "frontier-*.gz"))
+	for _, o := range old {
+		if i, err := os.Stat(o); err == nil && time.Since(i.ModTime()) > 24*time.Hour {
+			os.Remove(o)
+		}
+	}
+	return nil
+}
+
+type section struct {
+	name string
+	body []byte
+}
+
+func sections(all ...section) (b []byte) {
+	for _, s := range all {
+		b = append(append(b, byte(len(s.name))), s.name...)
+		b = append(binary.LittleEndian.AppendUint32(b, uint32(len(s.body))), s.body...)
+	}
+	return b
+}
+
+func pressed(b []byte) []byte {
+	var out bytes.Buffer
+	z, _ := gzip.NewWriterLevel(&out, 7)
+	_, _ = z.Write(b)
+	_ = z.Close()
+	return out.Bytes()
+}
+
+// Pack is the whole file, with what the server stood on the ground.
+func (w *World) Pack(cs []protocol.Collider, ps []protocol.Prop) (file []byte, sha string) {
+	count := func(n int) []byte { return binary.LittleEndian.AppendUint32(nil, uint32(n)) }
+	var rows, props []byte
+	for i := 0; i < len(cs); i += 1000 { // as in the messages, but for the count
+		rows = append(rows, protocol.EncodeColliders(protocol.Colliders{List: cs[i:min(len(cs), i+1000)]})[4:]...)
+	}
+	for i := 0; i < len(ps); i += 1000 {
+		props = append(props, protocol.EncodeProps(protocol.Props{List: ps[i:min(len(ps), i+1000)]})[4:]...)
+	}
+	file = append(append([]byte(nil), w.base...), pressed(sections( // a second gzip member
+		section{"colliders", append(count(len(cs)), rows...)},
+		section{"props", append(count(len(ps)), props...)}))...)
+	sum := sha256.Sum256(file)
+	return file, hex.EncodeToString(sum[:])
+}
+
+// ReadPack takes a file apart.
+func ReadPack(file []byte) (map[string][]byte, error) {
+	z, err := gzip.NewReader(bytes.NewReader(file))
+	if err != nil {
+		return nil, err
+	}
+	b, err := io.ReadAll(z)
+	if err != nil {
+		return nil, err
+	}
+	if len(b) < 4 || string(b[:4]) != "SAP1" {
+		return nil, errors.New("not a world file")
+	}
+	out := map[string][]byte{}
+	for b = b[4:]; len(b) > 0; {
+		n := int(b[0])
+		if len(b) < 5+n {
+			return nil, io.ErrUnexpectedEOF
+		}
+		size := int(binary.LittleEndian.Uint32(b[1+n:]))
+		if len(b) < 5+n+size {
+			return nil, io.ErrUnexpectedEOF
+		}
+		out[string(b[1:1+n])], b = b[5+n:5+n+size], b[5+n+size:]
+	}
+	return out, nil
+}
+
+func (w *World) read() error {
+	s, err := ReadPack(w.base)
+	if err != nil {
+		return err
+	}
+	if w.Fine, _, err = terrain.DecodeFine(s["ground"], s["water"]); err != nil {
+		return fmt.Errorf("ground: %w", err)
+	}
+	if len(s["flora"]) < 4 {
+		return errors.New("no flora")
+	}
+	w.Flora = decodeFlora(s["flora"])
+	return nil
+}
+
+// Field is the ground as the server uses it.
+func (w *World) Field(seed uint64) *terrain.Field {
+	return terrain.WithFine(w.Fine, seed, Radius, Radius)
+}
+
+// Solids are the trees and rocks, as things to bump into.
+func (w *World) Solids() []protocol.Collider {
+	out := make([]protocol.Collider, len(w.Flora))
+	parallel(len(w.Flora)/4096+1, func(k int) {
+		for i := k * 4096; i < min(len(w.Flora), (k+1)*4096); i++ {
+			out[i] = w.kinds[w.Flora[i].Kind].Solid(w.Flora[i], w.Fine)
+		}
+	})
+	return out
+}
+
+// Outline is the section `plan`: what the client draws and names.
+type Outline struct {
+	Nodes   []Node    `json:"nodes"`
+	Sites   []outSite `json:"sites"`
+	Ways    []outWay  `json:"ways"`
+	Bridges []outSpan `json:"bridges"`
+	Flora   []Kind    `json:"flora"`
+}
+
+type outSite struct {
+	Local
+	Height float64 `json:"height"`
+}
+
+// outWay is a road as it lies: longitude, latitude and metres over the sea of each point, one after the other.
+type outWay struct {
+	ID    string    `json:"id"`
+	Kind  string    `json:"kind"`
+	Width float64   `json:"width"`
+	Line  []float64 `json:"line"`
+}
+
+type outSpan struct {
+	Way   string    `json:"way"`
+	Width float64   `json:"width"`
+	Line  []float64 `json:"line"` // both ends
+	Water float64   `json:"water"`
+}
+
+func line(pts ...Point) (out []float64) {
+	r := func(v, k float64) float64 { return math.Round(v*k) / k }
+	for _, p := range pts {
+		out = append(out, r(math.Atan2(p.Dir[0], p.Dir[1])/deg, 1e5), r(math.Asin(math.Max(-1, math.Min(1, p.Dir[2])))/deg, 1e5), r(p.H, 100))
+	}
+	return out
+}
+
+func (g *gen) outline() (o Outline) {
+	o.Nodes, o.Flora = g.Nodes, g.kinds
+	for _, l := range g.Locals {
+		o.Sites = append(o.Sites, outSite{l, math.Round(g.localH[l.ID]*100) / 100})
+	}
+	for _, w := range append(g.ways[:len(g.ways):len(g.ways)], g.lanes...) {
+		var pts []Point
+		for i, p := range w.Points {
+			if w.Kind == "lane" || i%2 == 0 || i == len(w.Points)-1 {
+				pts = append(pts, p)
+			}
+		}
+		o.Ways = append(o.Ways, outWay{w.ID, w.Kind, w.Width, line(pts...)})
+	}
+	for _, b := range g.Bridges {
+		o.Bridges = append(o.Bridges, outSpan{b.Way, b.Width, line(b.A, b.B), math.Max(-99, math.Round(b.Water*100)/100)})
+	}
+	return o
+}
+
+// cover is how wet and how red the land is, for its colours.
+func (g *gen) cover() []byte {
+	const n = latticeN + 1
+	b := make([]byte, terrain.NumFaces*n*n*2)
+	parallel(terrain.NumFaces*n, func(i int) {
+		face, row := i/n, i%n
+		for col := range n {
+			x, y := mapPoint(terrain.Normalize(terrain.DirOf(face, 2*float64(col)/latticeN-1, 2*float64(row)/latticeN-1)))
+			l := atlas(x, y, 0)
+			k := face*n*n + row*n + col
+			b[k], b[terrain.NumFaces*n*n+k] = uint8(l.wet*255), uint8(l.red*255)
+		}
+	})
+	return b
+}

@@ -67,6 +67,7 @@ func VehicleCollider(v *defs.Vehicle, pos Vec, q Quat) protocol.Collider {
 		Center: [3]float32{float32(c[0]), float32(c[1]), float32(c[2])},
 		Half:   [3]float32{float32(box.Half[0]), float32(box.Half[1]), float32(box.Half[2])},
 		Quat:   [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
+		Hull:   true,
 	}
 }
 
@@ -85,6 +86,7 @@ func AppendVehicleColliders(out []protocol.Collider, v *defs.Vehicle, pos Vec, q
 			Center: [3]float32{float32(c[0]), float32(c[1]), float32(c[2])},
 			Half:   [3]float32{float32(b.Half[0]), float32(b.Half[1]), float32(b.Half[2])},
 			Quat:   [4]float32{float32(r[0]), float32(r[1]), float32(r[2]), float32(r[3])},
+			Hull:   true,
 		})
 	}
 	return out

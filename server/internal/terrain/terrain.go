@@ -71,6 +71,8 @@ type Field struct {
 	// Deck: this ground is a deck's flat floor, and nothing above counts.
 	Deck  *Deck
 	decks []*Field // over this planet (deck.go)
+	// Fine: the ground of a place with a world file; Radii is only its outline.
+	Fine *Fine
 }
 
 // Face indices in wire order.
@@ -150,6 +152,9 @@ func (f *Field) SampleRadius(d Vec) float64 {
 	if f.Deck != nil {
 		return f.Deck.r / d.Dot(f.Deck.up)
 	}
+	if f.Fine != nil {
+		return f.Fine.Sample(d)
+	}
 	face, u, v := FaceOf(d)
 	// Map [−1, 1] to [0, grid−1] so face edges sit exactly on grid lines
 	// (PROTOCOL "Terrain sampling (pinned)"; generation fills the same way).
@@ -214,8 +219,12 @@ func (f *Field) SurfaceNormal(d Vec) Vec {
 	e1 := Normalize(k.Sub(d.Scale(k.Dot(d))))
 	e2 := Cross(d, e1)
 	p0 := d.Scale(f.SampleRadius(d))
-	d1 := Normalize(d.Add(e1.Scale(NormalEps)))
-	d2 := Normalize(d.Add(e2.Scale(NormalEps)))
+	eps := NormalEps
+	if f.Fine != nil {
+		eps = FineNormalStep / f.datum
+	}
+	d1 := Normalize(d.Add(e1.Scale(eps)))
+	d2 := Normalize(d.Add(e2.Scale(eps)))
 	p1 := d1.Scale(f.SampleRadius(d1))
 	p2 := d2.Scale(f.SampleRadius(d2))
 	n := Cross(p1.Sub(p0), p2.Sub(p0))

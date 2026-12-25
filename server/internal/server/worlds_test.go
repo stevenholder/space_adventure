@@ -19,6 +19,7 @@ func TestWorldLines(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			s.solidIndex = sim.NewSolids(s.solid)
 			over := func(p sim.Vec) float64 { return p.Len() - s.terrain.At(p).SampleRadius(terrain.Normalize(p)) }
 			for _, f := range s.ferries.lines {
 				port, _ := s.ferryStands(f, 0)
@@ -46,7 +47,7 @@ func TestWorldLines(t *testing.T) {
 					for x := -4.0; x <= 4; x += 4 {
 						for z := -7.0; z <= 7; z += 3.5 {
 							at := pos.Add(sim.Rotate(q, sim.Vec{x, 3.6, z}))
-							for _, c := range s.solid {
+							for _, c := range s.solidIndex.Near(nil, at) {
 								if sim.ColliderWithin(at, 2.5, c) {
 									t.Fatalf("%s: at %d s it is in %+v", f.ID, i/sim.TickHz, c)
 								}
@@ -55,7 +56,7 @@ func TestWorldLines(t *testing.T) {
 					}
 				}
 			}
-			if len(s.solid) > protocol.ColliderMax {
+			if s.pack == nil && len(s.solid) > protocol.ColliderMax {
 				t.Errorf("%d colliders", len(s.solid))
 			}
 			// Whoever comes stands in the open, and so does what is parked there.

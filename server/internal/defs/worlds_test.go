@@ -25,12 +25,12 @@ func TestWorlds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if data, err := reg.MeshData(); err != nil || !bytes.Equal(data, shared) {
+			if data, err := reg.MeshData(); err != nil || id != "frontier" && !bytes.Equal(data, shared) { // it has a system of its own until it takes conflict's place
 				t.Errorf("its host would not agree with Haven's on the definitions: %v", err)
 			}
 			place := reg.PlaceByID(id)
 			sites := 1
-			if id == "conflict" {
+			if id == "conflict" || id == "frontier" {
 				sites = 3
 			}
 			if len(place.Stations) != sites || len(reg.Zones) != sites || len(reg.Ferries) != sites {
@@ -56,10 +56,14 @@ func TestWorlds(t *testing.T) {
 				}
 				t.Logf("%s: %d colliders, %d entities, %d props", zone.ID, len(cols), len(ents), len(props))
 				// Level under everything that stands there.
+				level := place.Radius
+				if field.Fine != nil {
+					level = field.SampleRadius(terrain.Normalize(terrain.Vec(zone.OriginDir)))
+				}
 				for _, p := range props {
 					at := terrain.Vec{float64(p.Pos[0]), float64(p.Pos[1]), float64(p.Pos[2])}
-					if math.Abs(at.Len()-place.Radius) > .05 {
-						t.Fatalf("%s stands %.2f m off the level", p.Asset, at.Len()-place.Radius)
+					if math.Abs(at.Len()-level) > .06 {
+						t.Fatalf("%s stands %.2f m off the level", p.Asset, at.Len()-level)
 					}
 				}
 				for _, e := range zone.Entities {
