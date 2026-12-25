@@ -830,7 +830,7 @@ namespace SpaceAdventure.Game
                     _chars.Loaded(rows);
                     _chars.NewCharacter();
                     _chars.SetName("Ka");
-                    string body = Arg("-uiBody") ?? BodyBuild.Preset('C').Id;
+                    string body = Arg("-uiBody") ?? BodyBuild.Balanced(true).Id;
                     _chars.SetFemale(BodyBuild.Asset(body).EndsWith(".f", StringComparison.Ordinal));
                     var build = BodyBuild.Parse(BodyBuild.PlayerId(body));
                     if (build != default) _chars.SetBuild(build);
@@ -4069,9 +4069,13 @@ namespace SpaceAdventure.Game
                 test.SetBuild(new BodyBuild(frame, 0, 100));
                 Check($"chars: {frame} can be edited", test.Dirty && BodyBuild.Parse(test.StageBody).Heavy == 100);
             }
-            Check("chars: NewCharacter is Create, stage Athletic", ch.Now == Characters.State.Create && ch.StageBody == BodyBuild.Preset('B').Id);
+            Check("chars: a new character starts balanced", ch.Now == Characters.State.Create && ch.StageBody == "char.player~B033033");
             ch.SetFemale(true);
-            Check("chars: female stages Curvy", ch.StageBody == BodyBuild.Preset('C').Id);
+            Check("chars: female stages the same build on her own body", ch.StageBody == "char.player.f~C033033");
+            ch.SetBuild(new BodyBuild('C', 70, 10));
+            ch.SetFemale(false);
+            Check("chars: the build stays when the gender changes", ch.StageBody == "char.player~B070010");
+            ch.SetFemale(true);
             foreach (var (name, ok) in new[] { ("Ka", false), ("Kade", true), ("Kade!", false), (" Kade", false), ("Ka  de", false), ("Abcdefghijklmnop", true), ("Abcdefghijklmnopq", false) })
                 Check($"chars: NameOk(\"{name}\") is {ok}", Characters.NameOk(name) == ok);
             ch.SetName("Kade");

@@ -8,15 +8,21 @@ namespace SpaceAdventure.Game.UI
         public Action<BodyBuild> Changed;
         BodyBuild current;
         bool legacy, dragging;
-        public BodyTriangle()
+        readonly string[] ends;
+        readonly bool soon;   // drawn, but not in the game yet
+        /// <summary>The corners' names: left, top, right. <paramref name="soon"/>: greyed, takes no mouse.</summary>
+        public BodyTriangle(string left = "LEAN", string top = "MUSCULAR", string right = "HEAVY", bool soon = false)
         {
-            CustomMinimumSize = new Vector2(300, 188);
-            MouseDefaultCursorShape = CursorShape.Cross;
+            ends = new[] { left, top, right };
+            this.soon = soon;
+            CustomMinimumSize = new Vector2(260, 188);
+            if (soon) { MouseFilter = MouseFilterEnum.Ignore; Modulate = new Color(1, 1, 1, .4f); current = BodyBuild.Balanced(false); }
+            else MouseDefaultCursorShape = CursorShape.Cross;
         }
         public void ShowBuild(BodyBuild b, bool female)
         {
             bool original = b == default;
-            if (original) b = BodyBuild.Preset(female ? 'C' : 'B');
+            if (original) b = BodyBuild.Balanced(female);
             if (current == b && legacy == original) return;
             current = b;
             legacy = original;
@@ -37,7 +43,7 @@ namespace SpaceAdventure.Game.UI
             if (current == default) return;
             float x = Size.X / 2;
             Vector2 l = new(x - Width/2, 146), m = new(x, 30), h = new(x + Width/2, 146);
-            DrawPolygon(new[] { l, m, h }, new[] { new Color("386177"), new Color("986e45"), new Color("495069") });
+            DrawPolygon(new[] { l, m, h }, soon ? new[] { Styles.Steel, Styles.Steel, Styles.Steel } : new[] { new Color("386177"), new Color("986e45"), new Color("495069") });
             DrawPolyline(new[] { l, m, h, l }, Styles.Cream, 1.5f, true);
             for (int i = 1; i < 4; i++)
             {
@@ -51,13 +57,14 @@ namespace SpaceAdventure.Game.UI
             {
                 Vector2 p = (current.Lean*l + current.Muscle*m + current.Heavy*h)/100;
                 DrawCircle(p, 10, Styles.Ink);
-                DrawCircle(p, 7, Styles.Amber);
+                DrawCircle(p, 7, soon ? Styles.Dust : Styles.Amber);
             }
             void Label(string text, float cx, float y) => DrawString(ThemeDB.FallbackFont,
-                new Vector2(cx-78,y), text, HorizontalAlignment.Center, 156, 16, Styles.Cream);
-            Label(legacy ? "MUSCULAR" : $"MUSCULAR {current.Muscle}%", x, 18);
-            Label(legacy ? "LEAN" : $"LEAN {current.Lean}%", l.X+30, 175);
-            Label(legacy ? "HEAVY" : $"HEAVY {current.Heavy}%", h.X-30, 175);
+                new Vector2(cx-66,y), text, HorizontalAlignment.Center, 132, 15, Styles.Cream);
+            string End(int i, int part) => legacy || soon ? ends[i] : $"{ends[i]} {part}%";
+            Label(End(1, current.Muscle), x, 18);
+            Label(End(0, current.Lean), l.X+34, 175);
+            Label(End(2, current.Heavy), h.X-34, 175);
         }
     }
 }
