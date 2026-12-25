@@ -14,7 +14,7 @@ import frontier_kit as fk
 from frontier_curve import card
 from frontier_kit import (box, block, tier, prism, bar, pipe, lathe, slab, parapet,
                           rail, stairs, solid, fine, mark, face, shape, letters, door, bay, window, sides)
-from mathutils import Quaternion, Vector
+from mathutils import Quaternion, Vector, noise
 
 fk.kit('league')
 P = fk.paint
@@ -38,6 +38,7 @@ sail2 = P('Raw canvas', 'e3d3b0', tex='cloth')
 sail3 = P('Saffron canvas', 'e2a040', tex='cloth')
 ore = P('Iron ore', '5a4b4c', tex='tarmac', span=3, bump=3.)
 earth = P('Red spoil', 'a55c38', tex='tarmac', span=4, bump=3.)
+cliff = P('Red cliff', 'c96a42', tex='rock', bump=1.5)
 leafy = P('Machine green', '7c8a70', tex='steel', metal=.3)
 sage = P('Dry sage', 'dcd29c', .85, tex='sprigs', span=1, card=True)
 straw = P('Dry grass', 'f2cf8e', .85, tex='sprigs', span=1, card=True)
@@ -47,7 +48,7 @@ fire = P('Firelit brick', '9c4a1c', tex='concrete', light=.7)
 ink = P('Graphite gasket', '20242a', .8)
 bone = P('Stencil bone', 'e8dcc0', .7)
 glass = P('Smoked glass', '27343b', .12, .3)
-lit = P('Lamp-lit glass', 'f79c2a', .25, light=.75)
+lit = P('Lamp-lit glass', 'ffbe6a', light=1., tex='rooms')
 lamp = P('Yard lamp', 'ffc672', .3, light=6)
 hot = P('Molten iron', 'ff7a14', .4, light=1.1)
 ember = P('Hearth glow', 'f04a08', .6, light=1.)
@@ -3092,6 +3093,32 @@ def shed():
     point('stock.0', 2, .4)
 
 
+@piece('Passengers\' shelter beside a pad: open in front, benches along a glazed back')
+def shelter():
+    block(0, 0, -.6, .1, 8, 3.4, conc)
+    face([(-4, -1.7, .105), (4, -1.7, .105), (4, 1.7, .105), (-4, 1.7, .105)], slabs, (0, 0, 1))
+    block(0, -1.5, .1, 1., 7.7, .24, pale)
+    for x in (-2.55, 0, 2.55):
+        box(x, -1.5, 1.85, 2.4, .1, 1.7, glass)
+    for x in (-3.85, -1.28, 1.28, 3.85):
+        beam((x, -1.5, .1), (x, -1.5, 3.1), .2, .2, iron, hard=True)
+    solid(0, -1.5, 1.9, 7.7, .24, 1.8)
+    for s in sides:
+        twin((s*3.85, -1.3, .3), (s*3.85, 1.3, 2.9), .7, .16, .16)
+        solid(s*3.85, 0, 1.5, .2, 2.4, 2.8)
+        box(s*2, -.95, .55, 3, .5, .08, wood)
+        for x in (.8, 3.2):
+            block(s*x, -.95, .1, .52, .2, .4, conc)
+        solid(s*2, -.95, .33, 3, .5, .5)
+    box(0, .1, 3.25, 8.8, 4.2, .18, roof, tilt=6, hard=True)
+    box(0, 2.2, 3.42, 8.8, .14, .36, iron)
+    box(0, -1.9, 3.03, 8.8, .12, .24, ochre)
+    slashes(3.1, 2.28, 3.42, .13)
+    for x in (-2, 2):
+        box(x, .5, 3.16, 1.1, .24, .1, lamp)
+    point('spawn', 0, .6)
+
+
 @piece('Clerks\' cabin: a room over a store, an outside stair')
 def cabin():
     footing(-4, -3, 4, 3, conc, slabs)
@@ -3192,6 +3219,103 @@ def paving():
         face([(-6, i-.06, .058), (-6, i+.06, .058), (6, i+.06, .058), (6, i-.06, .058)], rust, (0, 0, 1))
     solid(0, 0, -.1, 12, 12, .3)
 
+
+@piece('Working yard, twelve by twelve metres: rolled slag with a drain and a painted edge')
+def yard():
+    face([(-6, -6, .04), (6, -6, .04), (6, 6, .04), (-6, 6, .04)], tar, (0, 0, 1))
+    for i in (-2, 2):
+        face([(-6, i-.05, .046), (6, i-.05, .046), (6, i+.05, .046), (-6, i+.05, .046)], dark, (0, 0, 1))
+    face([(-5.9, -.2, .046), (5.9, -.2, .046), (5.9, .2, .046), (-5.9, .2, .046)], conc, (0, 0, 1))
+    with fine():
+        for k in range(12):
+            box(-5.5+k, 0, .045, .7, .22, .02, dark)
+        for a in (-1, 1):
+            face([(a*5.8-.07, -6, .046), (a*5.8+.07, -6, .046), (a*5.8+.07, -1.2, .046), (a*5.8-.07, -1.2, .046)], ochre, (0, 0, 1))
+    solid(0, 0, -.11, 12, 12, .3)
+
+
+@piece('Working yard, six by six metres')
+def yardhalf():
+    face([(-3, -3, .04), (3, -3, .04), (3, 3, .04), (-3, 3, .04)], tar, (0, 0, 1))
+    face([(-3, -.05, .046), (3, -.05, .046), (3, .05, .046), (-3, .05, .046)], dark, (0, 0, 1))
+    solid(0, 0, -.11, 6, 6, .3)
+
+
+@piece('Kerb, eight metres')
+def kerb():
+    box(0, 0, -.05, 8.02, .34, .3, pale)
+    for x in (-3, 1):
+        box(x, 0, .102, .9, .3, .01, ochre)
+    solid(0, 0, -.05, 8, .34, .3)
+
+
+def mass(x, y, z0, long, deep, tall, seed, n=16, step=.8, solids=True):
+    """A stump of red rock in level beds: hard ones stand out, soft ones are eaten back, gullies run down it."""
+    rng = random.Random(seed)
+    m = max(3, round(tall/step))
+    beds, last = [], 0.
+    for i in range(m+1):
+        last = rng.uniform(.0, .07) if last <= 0 else rng.uniform(-.08, -.01)
+        beds.append(last)
+    at = lambda j, z: noise.noise(Vector((2.1*math.cos(math.tau*j/n)+seed, 2.1*math.sin(math.tau*j/n), z*.22)))
+    lean = (rng.uniform(-.1, .1), rng.uniform(-.1, .1))
+    pts, mean = [], []
+    for i in range(m+1):
+        t = i/m
+        z = z0+tall*t
+        k = (1.12-.42*t**.8-.12*t**6)*(1+beds[i])
+        ring = [k*(1+.42*at(j, z)+.1*noise.noise(Vector((j*1.7, z*.9, seed)))) for j in range(n)]
+        mean.append(min(ring))
+        for j, w in enumerate(ring):
+            a = math.tau*(j+.3*(i % 2))/n
+            pts.append((x+long/2*(math.cos(a)*w+lean[0]*t), y+deep/2*(math.sin(a)*w+lean[1]*t), z+(.22*step*at(j*3, z+9) if 0 < i else 0)+(.9*step*at(j, 77) if i == m else 0)))
+    faces = [tuple(range(n))[::-1]]
+    for i in range(m):
+        for j in range(n):
+            a, b, c, d = i*n+j, i*n+(j+1) % n, (i+1)*n+(j+1) % n, (i+1)*n+j
+            faces += [(a, b, c), (a, c, d)] if (i+j) % 2 else [(a, b, d), (b, c, d)]
+    top = [Vector(p) for p in pts[-n:]]
+    pts.append(tuple(sum(top, Vector())/n+Vector((0, 0, .25*step))))
+    faces += [(m*n+j, m*n+(j+1) % n, len(pts)-1) for j in range(n)]
+    shape(pts, faces, cliff)
+    if solids:
+        q = max(1, round(tall/2.2))
+        for i in range(q):
+            t, h = (i+.5)/q, tall/q
+            k = 1.55*sorted(mean[int(i*m/q):int((i+1)*m/q)+1])[0]
+            solid(x+long/2*lean[0]*t, y+deep/2*lean[1]*t, z0+h*(i+.5), long/2*k, deep/2*k, h)
+
+
+@piece('Red outcrop, thirteen metres long')
+def crag():
+    mass(0, 0, -2.5, 12.5, 6.5, 7, 3)
+    with fine():
+        mass(5, 1.8, -2.5, 6, 4.4, 4.4, 8, 11)
+        mass(-5.2, 1.6, -2.5, 5, 4, 3.6, 5, 10)
+
+
+@piece('High red outcrop, ten metres over its foot')
+def cragtall():
+    mass(0, 0, -4, 12, 8.4, 14, 21, 18, 1.)
+    mass(4.6, -1, -4, 8, 6.4, 8, 33, 12, 1.)
+    with fine():
+        mass(-5, 1.6, -4, 7, 6, 6.4, 12, 12, 1.)
+
+
+@piece('Cliff of red beds, thirty metres long and fourteen high: canyon walls are built of it')
+def bluff():
+    mass(0, 0, -7, 24, 10, 14, 51, 22, 1.1)
+    mass(9.5, 1.4, -7, 15, 9, 11.6, 64, 14, 1.1)
+    mass(-9.5, .8, -7, 15, 10, 12.6, 72, 14, 1.1)
+    with fine():
+        mass(3, 4.6, -7, 12, 5, 7, 83, 12, 1.1)
+        mass(-6, 5, -7, 9, 5, 5, 85, 10, 1.1)
+
+
+@piece('Fallen red boulders')
+def boulders():
+    for i, (x, y, l, d, h) in enumerate(((0, 0, 3, 2.3, 1.9), (2.3, .8, 1.7, 1.4, 1.1), (-2.1, .9, 1.9, 1.3, 1.), (.7, -2., 1.3, 1.1, .8))):
+        mass(x, y, -.5, l, d, h+.5, 40+i, 9, .5)
 
 
 def main():

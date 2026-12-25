@@ -591,7 +591,7 @@ eye is 40 cm away.
 - `export()` writes `structs/<kit>_<key>.glb`, `.solids.json` beside it (solids and points, in the game's
   frame) and, over 2,000 triangles, `struct.<kit>.<key>.lod1`, a model and a manifest row of its own.
   What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`.
-- `tools/bpy/frontier_tex.py` draws the thirteen tiling sheets (`art/tex/frontier_*.jpg`) that all of them
+- `tools/bpy/frontier_tex.py` draws the fourteen tiling sheets (`art/tex/frontier_*.jpg`) that all of them
   share by uri; a finish tints one (`paint('Harbour concrete', 'cfc6b4', tex='concrete')`). UVs are in
   metres, and a wall sheet is one storey high. The client draws these models as imported (`pbr`).
 - `tools/bpy/frontier_curve.py` is for round buildings: an outline of short straight sides (`arc`,
@@ -616,7 +616,7 @@ eye is 40 cm away.
   A site changes the ground it stands on: write the file, take the ground with
   `node tools/sites/heights.mjs C0 <out>` (any site), then `node tools/sites/C0.mjs --ground=<out>.h`.
   `tools/bpy/frontier_site.py` draws it on that ground (usage in the file).
-- `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 72 pieces from a foundry hall to a
+- `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 80 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
   4 m, the ore lift for a pit of 26 m, and the viaduct's deck follows the curve of a 5 km planet.
