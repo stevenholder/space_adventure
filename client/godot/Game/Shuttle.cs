@@ -219,6 +219,7 @@ internal sealed partial class ShuttleBody : Node3D
     private readonly List<Node3D> _cases = new();
     private AnimationPlayer _clips;
     private FlightDeck _deck;
+    private string _maker = "";
     private Sfx _sfx;
     private Node _hum;
     private readonly List<(Node3D Node, Basis Level)> _nacelles = new();
@@ -236,8 +237,13 @@ internal sealed partial class ShuttleBody : Node3D
         return body;
     }
 
+    /// <summary>The sound of this maker's engines, or the default shuttle's: `ship.shuttle.rivet` has `shuttle.engine.rivet`.</summary>
+    private string Own(string sound) => _maker != "" && _sfx.Has(sound + _maker) ? sound + _maker : sound;
+
     private void Dress(EntityView v, EntityViews views)
     {
+        const string plain = "ship.shuttle";
+        _maker = v.Label.StartsWith(plain + ".") ? v.Label[plain.Length..] : "";
         _clips = AssetRegistry.Descendants<AnimationPlayer>(v.Model).FirstOrDefault();
         if (_clips != null) _clips.Active = false; // Pose
         for (int i = 0; AssetRegistry.FindNode(v.Model, $"case.{i}") is Node3D c; i++) _cases.Add(c);
@@ -298,10 +304,10 @@ internal sealed partial class ShuttleBody : Node3D
         foreach (ShaderMaterial f in _flames) f.SetShaderParameter("light", _power);
         foreach (OmniLight3D l in _lamps) l.LightEnergy = _power * 2.2f;
 
-        if (_power > 0 && !IsInstanceValid(_hum)) _hum = _sfx.Loop("shuttle.engine", this, new Vector3(0, 3, -4), 2f);
+        if (_power > 0 && !IsInstanceValid(_hum)) _hum = _sfx.Loop(Own("shuttle.engine"), this, new Vector3(0, 3, -4), 2f);
         if (_power <= 0 && _hum != null) { Sfx.Stop(_hum, 1.5f); _hum = null; }
         if (_seen && open != _wasOpen) _sfx.PlayAt("shuttle.hatch", ToGlobal(new Vector3(0, 1.5f, -7.6f)), aboard ? -4 : 0);
-        if (_seen && flying != _wasFlying) _sfx.PlayAt(flying ? "shuttle.launch" : "shuttle.land", GlobalPosition, aboard ? -6 : 0);
+        if (_seen && flying != _wasFlying) _sfx.PlayAt(flying ? Own("shuttle.launch") : "shuttle.land", GlobalPosition, aboard ? -6 : 0);
         (_wasOpen, _wasFlying, _seen) = (open, flying, true);
         (feed.Power, feed.Upright, feed.Gear, feed.Ramp) = (_power, 1 - _level, 1 - _gear, 1 - _ramp);
         _deck?.Step(feed);

@@ -201,10 +201,67 @@ def shuttle_engine():
     return loop(0.8 * band(low[:n], 40, 3000) + 0.35 * fire[:n] + 0.9 * band(noise(n / R + 0.1)[:n], 180, 1500, 1), 0.6)
 
 
-def launch():
+CROSS = 0.6
+
+
+def whole(x, *parts):
+    """Adds (Hz, gain) tones that come round exactly once the loop is folded."""
+    turn = len(x) / R - CROSS
+    t = np.arange(len(x)) / R
+    return x + sum(a * np.sin(2 * np.pi * round(f * turn) / turn * t) for f, a in parts)
+
+
+def beat(x, hz, deep):
+    """A throb of `hz`, as many whole ones as the loop is long."""
+    turn = len(x) / R - CROSS
+    t = np.arange(len(x)) / R
+    return x * (1 - deep * (0.5 + 0.5 * np.cos(2 * np.pi * round(hz * turn) / turn * t)) ** 2)
+
+
+def long(path, sec, speed=1.0):
+    """A looping source, laid end to end."""
+    return np.resize(loop(src(path, speed=speed), 0.3), int(sec * R))
+
+
+def rivet_engine():
+    # Rivet Works: big slow machinery. A low turbine and the throb of pumps.
+    x = 0.6 * band(long(KSF % "spaceEngineLow_002", 5, 0.8), 35, 1400) + 0.6 * band(long(KSF % "engineCircular_001", 5, 0.7), 150, 2200)
+    x = beat(x + 1.5 * band(noise(5), 200, 900, 1), 7.5, 0.5)
+    return loop(whole(x, (55, 0.12), (110, 0.12), (220, 0.07), (330, 0.04)), CROSS)
+
+
+def switchback_engine():
+    # Switchback: an open burner. Fire and rattle, and never quite even.
+    fire = 0.9 * band(long(KSF % "thrusterFire_001", 5, 1.1), 160, 7000)
+    low = 0.45 * band(long(KSF % "spaceEngineLarge_003", 5), 50, 1500)
+    flutter = 1 + 1.6 * band(noise(5), 3, 14)
+    return loop(low + (fire + 0.8 * band(noise(5), 350, 3200, 1)) * np.clip(flutter, 0.35, 1.8), CROSS)
+
+
+def lumen_engine():
+    # Lumen: a clean electric whine over soft air. Two of its tones nearly agree.
+    x = 0.55 * band(noise(5), 700, 5200, 1) + 0.35 * band(long(KSF % "spaceEngineSmall_001", 5), 120, 2600)
+    return loop(whole(x, (196, 0.20), (392, 0.16), (393.2, 0.12), (588, 0.07), (1176, 0.035)), CROSS)
+
+
+def launch_of(engine, low, high, whine=0.0):
+    """That maker's engine running up from `low` to full: slower and duller at first."""
+    def drive():
+        x = np.resize(engine(), int(3.4 * R))
+        n = int(2.2 * R)
+        speed = np.interp(np.arange(n) / R, (0, 1.1, 2.2), (low, 1.0, 1.12))
+        x = np.interp(np.cumsum(speed), np.arange(len(x)), x)
+        return band(x, 40, high) + whine * tone(620, n / R, 1.6, -0.7)
+    return lambda: launch(drive())
+
+
+def launch(drive=None):
     # The seal lets go, clamps drop, the drive comes up.
-    drive = src("sci-fi-sfx/rocket_01.ogg")
-    drive = drive + 0.4 * band(noise(3)[: len(drive)], 150, 1200, 1)
+    if drive is None:
+        drive = src("sci-fi-sfx/rocket_01.ogg")
+        drive = drive + 0.4 * band(noise(3)[: len(drive)], 150, 1200, 1)
+    else:
+        drive = drive / np.abs(drive).max()
     return fade(mix(
         (0.00, 0.8 * onset(src(C1 % "metal_08"))),
         (0.05, 0.40 * band(src(V2 % "air_02"), 700, 9000)),
@@ -378,6 +435,13 @@ SOUNDS = {
     "motor.f4_idle": dict(make=[engine(820, F4, PIPE["f4"], tick=0.10)], level=-41, loop=True, range=45, rate=22050),
     "motor.f4_run": dict(make=[engine(2300, F4, PIPE["f4"], rasp=0.40)], level=-36, loop=True, range=70, rate=22050),
     "motor.tyres": dict(make=[tyres], level=-42, loop=True, range=40, rate=22050),
+    # Each maker's own engines; the plain names are the default shuttle's.
+    "shuttle.engine.rivet": dict(make=[rivet_engine], level=-32, loop=True, rate=22050),
+    "shuttle.engine.switchback": dict(make=[switchback_engine], level=-32, loop=True, rate=22050),
+    "shuttle.engine.lumen": dict(make=[lumen_engine], level=-33, loop=True, rate=22050),
+    "shuttle.launch.rivet": dict(make=[launch_of(rivet_engine, 0.45, 2500)], level=-25),
+    "shuttle.launch.switchback": dict(make=[launch_of(switchback_engine, 0.7, 9000)], level=-25),
+    "shuttle.launch.lumen": dict(make=[launch_of(lumen_engine, 0.35, 9000, 0.25)], level=-26),
     # Interface.
     "ui.click": dict(make=[cut(KUI % "select_002", o=0.005)], bus="Interface", level=-38, pitch=0.02),
     "ui.open": dict(make=[cut(KUI % "toggle_001", o=0.01)], bus="Interface", level=-39),

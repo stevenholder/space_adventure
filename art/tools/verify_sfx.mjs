@@ -47,8 +47,9 @@ const game = path.resolve(art, '..', 'client', 'godot', 'Game')
 const code = readdirSync(game, { recursive: true }).filter(f => f.endsWith('.cs')).map(f => readFileSync(path.join(game, f), 'utf8')).join('\n')
 for (const [, name] of code.matchAll(/\b(?:Play|PlayAt|Loop|Motor|Own|Sound\?\.Invoke)\((?:on \? )?"([a-z]+\.[a-z_]+)"/g))
   if (!names.has(name)) bad.push(`the client plays "${name}", which the catalog does not have`)
+// A maker's own version of a sound is asked for by the plain name: Own("shuttle.engine") plays shuttle.engine.rivet.
 for (const name of names)
-  if (!code.includes(`"${name}"`) && !name.startsWith('shot.')) bad.push(`${name}: nothing in the client plays it`)
+  if (!code.includes(`"${name}"`) && !name.startsWith('shot.') && !code.includes(`Own("${name.replace(/\.[a-z]+$/, '')}")`)) bad.push(`${name}: nothing in the client plays it`)
 
 if (bad.length) { console.error('FAIL sfx\n  ' + bad.join('\n  ')); process.exit(1) }
 console.log(`PASS: ${sounds.length} sounds, ${listed.size - 1} files`)

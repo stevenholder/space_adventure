@@ -69,6 +69,11 @@ Drawing only: nothing here goes to the server.
   (`client/shared/Core/FlightDeckRules.cs`; the drawing is `client/godot/Game/FlightDeck.cs`).
 - A model without these nodes is drawn as it is.
 
+Each maker's engines have their own loop and launch sound, `shuttle.engine.<maker>` and
+`shuttle.launch.<maker>` (`art/tools/sfx.py`): Rivet Works low and throbbing, Switchback an
+uneven open burner, Lumen a clean whine over soft air. The default shuttle has the plain
+ones. Hatch and landing are the same for all (#414).
+
 ## Lines to the bases
 
 **Requested by Steven, 2026-12-24 ([#406](https://github.com/stevenholder/space_adventure/issues/406)).** Three more shuttles fly between Haven Port
