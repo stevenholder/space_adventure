@@ -1,0 +1,66 @@
+# The scout: a ship for one
+
+**Contract.** The small ship a player owns and flies, after the approved concept of the *space interceptor*
+([pictures](art-direction/flight/README.md): [hull](art-direction/flight/hull-B.webp),
+[boarding](art-direction/flight/hull-B-board.webp), [pilot](art-direction/flight/pilot-B.webp),
+[size](art-direction/flight/hull-Lineup-V1.webp)). It replaces the open grey ship of M2 (`ships/v1.glb`)
+everywhere. The vehicle keeps its id, `ship.v1`, so a ship somebody owns becomes the new one where it stands.
+What is marked *default* was chosen to fill in the rest and is open to review.
+
+## Four of them
+
+| Vehicle | Asset, file in `art/ships/` | Maker | Look |
+|---|---|---|---|
+| `ship.v1` | `ship.scout`, `scout.glb` | none | off-white panels, one orange accent, graphite frame, as the plain shuttle and buggy |
+| `ship.scout.switchback` | `ship.scout.switchback`, `scout_switchback.glb` | Switchback Cooperative | the concept: brick red and bone, open truss with holes, mountain mark |
+| `ship.scout.rivet` | `ship.scout.rivet`, `scout_rivet.glb` | Rivet Works | graphite frame, ochre plates, large bolts, square lamps, slatted grilles |
+| `ship.scout.lumen` | `ship.scout.lumen`, `scout_lumen.glb` | Lumen Instruments | smooth cool-white shell in fitted panels with grey below a teal ribbon, dark joints, lenses, three arcs |
+
+They fly alike and cost the same, as the makes of the buggy do (*default*). They share the frame below
+and the colliders, and differ in shape as well as in paint.
+
+## The model
+
+Vehicle frame as in [SHUTTLE](SHUTTLE.md): origin on the ground under the middle, +Y up, **+Z ahead**,
++X to the left of someone looking ahead. In the GLB the nose is -Z.
+
+| Part | Metres, vehicle frame |
+|---|---|
+| Overall | z -4.5 to 4.5, wings x -3.8 to 3.8, y 0 to 3.0 at the fins |
+| Body | x -0.85 to 0.85, belly y 0.75 |
+| Engines | two drums over the wing roots, axis x ±1.35, y 1.85, z -4.5 to -2.2 |
+| Eye of the pilot | (0, 2.15, 0.85); seat pan y 1.37, cockpit floor y 0.95 |
+| Canopy | z 0.0 to 2.4, top y 2.5, hinged at its rear edge, opens 65 degrees |
+| Ladder | on the left side (+X), foot at (1.75, 0, 0.9) |
+| Gear | one leg under the nose, two under the wing roots |
+
+The cockpit is modelled inside. The size leaves a metre between two ships on the port's berths, 10 m apart.
+
+| Node | What | Place, from the eye |
+|---|---|---|
+| `seat.pilot` | empty, at the eye | |
+| `stick` | the centre stick, origin at its foot's joint: turned about X and Z, 12 degrees each way | |
+| `grip.0` | child of `stick`: the middle of the right hand's grip, upright, 4 cm thick | 0.42 ahead, 0.52 below, on the middle |
+| `throttle` | the lever on the left console, slides along Z, 7 cm each way | |
+| `fore.0` | child of `throttle`: the middle of the left hand's grip, upright, 4 cm thick | 0.36 ahead, 0.52 below, 0.34 to the left |
+| `screen.0` | the glass of the instruments, one surface, one page of 0.72 x 0.24 m. u from left to right: 0 to 0.30, 0.34 to 0.66 (round), 0.70 to 1 | 0.75 ahead, 0.42 below, leaning back 20 degrees |
+| `hud.0` | the head-up pane, one quad of 0.40 x 0.24 m, UV 0 to 1 | 0.80 ahead, on the eye's line |
+| `engine.0`, `engine.1` | empties at the exhausts, left and right, +Z of the vehicle ahead | |
+| `lift.0` to `lift.2` | empties at the lift vents in the belly, pointing down: ahead, left, right | |
+
+Clips, which move different nodes: `canopy`, from shut with the ladder folded to open with the ladder on the ground;
+`gear`, from down to up. **At rest the model stands on its gear with the canopy shut.** The client draws on the
+screen and the pane; in the file they are dark and clear glass.
+
+At most 40 000 triangles each, textures as for the shuttles.
+
+## In the game
+
+- **One seat.** The canopy opens, and the ladder comes down, for whoever may take the seat and stands beside it; it shuts
+  when the pilot sits or walks away. It never opens off the ground.
+- The gear goes up after lift-off and comes down over a place to land. The lift vents burn while it is out; the engines burn with the thrust.
+- The pilot holds stick and throttle, and both move with what is flown. Screen and pane show speed, direction, altitude,
+  climb, attitude, thrust, hull and the marked destination, on a planet and in open space.
+- Each maker's engines have their own sound, as the shuttles' have.
+- **Berths.** The row at a port starts at z 35 (berth 1 at z 25 stood in the middle gate of the port wall), four berths 10 m apart.
+- In front of a dock a vehicle stands clear of the pad by its own length.
