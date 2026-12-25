@@ -42,6 +42,7 @@ const (
 	AimMoveMult    = 0.5                  // aim_move_mult (Phase 28): ADS target speed = WalkSpeed·this
 	OverMult       = 0.75                 // over_mult (Phase 30): over capacity, target speed × this
 	CrawlSpeed     = 0.8                  // crawl_speed (Phase 31): a downed body's target speed, m/s
+	DragSpeed      = 1.6                  // drag_speed: somebody who drags a downed body, m/s
 )
 
 // Action mask bits (GDD "Input": action_mask u16).
@@ -103,6 +104,9 @@ type Input struct {
 	// Over: no sprint and target speed × OverMult; pinned: no movement and
 	// no jump.
 	Load uint8
+
+	// Tow is the velocity over the ground of a body that is dragged (LoadHeld).
+	Tow Vec
 
 	// Colliders is not part of the 24-byte wire payload: it is the zone's
 	// static collider list (GDD "Static colliders"), threaded through Input
@@ -172,9 +176,9 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	switch in.Load { // Phase 30 encumbrance
 	case LoadOver:
 		sprint, loadMult = false, OverMult
-	case LoadPinned:
+	case LoadPinned, LoadHeld:
 		mx, my, sprint, jump = 0, 0, false, false
-	case LoadDowned: // Phase 31: crawling, no sprint, jump or aim
+	case LoadDowned, LoadDrag: // crawling, or dragging somebody: no sprint, jump or aim
 		sprint, jump, aim = false, false, false
 	}
 	look := in.Look
@@ -214,6 +218,8 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 		speed := WalkSpeed
 		if in.Load == LoadDowned {
 			speed = CrawlSpeed // loadMult stays 1: crawl ignores weight
+		} else if in.Load == LoadDrag {
+			speed = DragSpeed
 		} else if s.Move == MoveCrouch {
 			speed = CrouchSpeed
 			if aim {
@@ -231,6 +237,8 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 		if s.Dashing() {
 			s.dash(up)
 			jump = false
+		} else if in.Load == LoadHeld {
+			s.Vel = in.Tow
 		} else if hasTarget {
 			s.Vel = approach(s.Vel, target, AccelGround*dt)
 		} else {

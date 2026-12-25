@@ -136,6 +136,8 @@ namespace SpaceAdventure.Sim
         public const int Pinned = 2;
         /// <summary>Phase 31: downed. Crawl at Rules.CrawlSpeed; no sprint, jump or aim.</summary>
         public const int Downed = 3;
+        /// <summary>Drags somebody (docs/MOVES.md): Rules.DragSpeed, no sprint, jump, aim or move.</summary>
+        public const int Drag = 4;
     }
 
     /// <summary>Simulated body state.</summary>

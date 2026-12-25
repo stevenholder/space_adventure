@@ -29,6 +29,8 @@ namespace SpaceAdventure.Game.UI
             "no_buyback" => "nothing to buy back",
             "no_stock" => "not sold here",
             "dead" => "you are dead",
+            "dragging" => "your hands are full — let go first",
+            "taken" => "somebody has hold of them",
             "downed" => "you are down — wait for a revive or give up",
             "safe_zone" => "not allowed in a safe zone",
             "daily_limit" => "daily limit reached — more after 00:00 UTC",

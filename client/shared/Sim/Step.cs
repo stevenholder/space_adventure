@@ -35,6 +35,7 @@ namespace SpaceAdventure.Sim
         public const double OverMult = 0.75;
         /// <summary>crawl_speed (Phase 31): a downed body's target speed, m/s.</summary>
         public const double CrawlSpeed = 0.8;
+        public const double DragSpeed = 1.6;
     }
 
     /// <summary>Per-tick movement mode partition (GDD integrator step 3).</summary>
@@ -147,7 +148,7 @@ namespace SpaceAdventure.Sim
             double loadMult = 1;
             if (inp.Load == Load.Over) { sprint = false; loadMult = Rules.OverMult; } // Phase 30
             else if (inp.Load == Load.Pinned) { mx = 0; my = 0; sprint = false; jump = false; }
-            else if (inp.Load == Load.Downed) { sprint = false; jump = false; aim = false; } // Phase 31: crawl
+            else if (inp.Load == Load.Downed || inp.Load == Load.Drag) { sprint = false; jump = false; aim = false; } // a crawl, or somebody in both hands
 
             // right = facing x up, NOT up x facing. In a right-handed frame the
             // latter points LEFT, which is what inverted A and D for all of M1
@@ -162,6 +163,7 @@ namespace SpaceAdventure.Sim
             if (hasTarget)
                 target = wish.Normalized() *
                     (inp.Load == Load.Downed ? Rules.CrawlSpeed
+                     : inp.Load == Load.Drag ? Rules.DragSpeed
                      : s.Move == Move.Crouch ? aim ? Move.CrouchAimSpeed : Move.CrouchSpeed
                      : aim ? Rules.WalkSpeed * Rules.AimMoveMult
                          : sprint ? Rules.SprintSpeed * EffMult(inp.SprintMult) : Rules.WalkSpeed) * loadMult;

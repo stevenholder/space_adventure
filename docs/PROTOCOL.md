@@ -178,7 +178,8 @@ Constants:
   send zero in these bits. The activities have no inventory effects.
   Of a player (type `0x0001`, neither `dead` nor `downed`) the bits `0x10`, `0x40` and `0x80` together are its
   move (#496): `0x40` crouched, `0x80` rolling, `0xc0` sliding; none of them standing. While one is set
-  `sprinting` is clear. Reserved: `0x10` climbing, `0x50` dragging.
+  `sprinting` is clear. `0x50` drags somebody. Reserved: `0x10` climbing. Of a downed player `0x10` is
+  incapacitated and `0x40` held by somebody who drags it.
   Cruise drive (#342): on a **ship** (`0x0002`) the
   same two bits mean `0x40` cruising and `0x80` charging, never both. A reader
   looks at the entity type first. How far the charge is, is not sent: the pilot's
@@ -276,8 +277,8 @@ Constants:
   "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
-  *Reserved, each built by its own pull request* ([MOVES.md](MOVES.md)): `0x0027` `grab`, `0x0028` `let_go`; event `0x001D` `drag`;
-  the row flags `0x10` and `0x50` of a player, and `0x10` and `0x40` of a downed one.
+  `0x0027` `grab` and `0x0028` `let_go`: "Soft death".
+  *Reserved, built by its own pull request* ([MOVES.md](MOVES.md)): the row flag `0x10` of a player.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.
@@ -420,6 +421,14 @@ downed it); ANY hit on it finishes it (credit to the finisher).
   Result `{"target","seconds"}`. Completing it kills the target.
 - `0x0020` `give_up` `{}` — the downed player dies now. `not_downed`
   otherwise.
+- `0x0027` `grab` `{"target": <entity_id>}` → `{"target"}` — takes hold of a
+  downed player, whom the server then pulls along; `0x0028` `let_go` `{}` →
+  `{}`, always ok ([MOVES.md](MOVES.md) section 6). Refusals of a grab, in
+  check order: `downed`, `dead`, `busy` (seated, in a channel, or dragging),
+  `self`, status 5, `not_downed`, `wrong_target` (an NPC), `out_of_range`
+  (> 2 m), `taken` (somebody else has it). While it drags, a player's `wield`
+  and every other cmd but the ones a downed player may send are refused
+  `dragging`; `fire` is dropped and `board` answers `invalid`.
 
 Refusal reasons, in check order: `downed` (the actor is), `dead`, `busy`
 (seated), `self`, status 5 (no such entity), `not_downed`, `wrong_target`
@@ -1132,6 +1141,8 @@ one. When the owner changes, `despawn` and
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
 
+- Event `0x001D` `drag`, to everybody in the place and to who joins: `entity_id`
+  drags the player in `data`, `u32 target`; 0: it has let go.
 - Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row
   does not say. `u8 kind | u16 ticks | bytes detail` (UTF-8 to the end). `kind`: 0 stop,
   1 reload, 2 throw, 3 use, 4 work, 5 reach, 6 emote; when each is sent and its `detail`:

@@ -151,6 +151,8 @@ public partial class Boot
                 _views.Gently = false;
                 LeaveBerth();
                 _timeline.Clear();
+                _dragging = 0;
+                _views.NoDrags();
                 _predictor.Reset();
                 _rover.Reset();
                 _ship.Reset();

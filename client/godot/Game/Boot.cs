@@ -1347,6 +1347,7 @@ namespace SpaceAdventure.Game
             MovesInput(ref li);
             GunplayInput(ref li, captured);
             EmoteInput(ref li);
+            DragInput(ref li);
             if (li.FirePressed && _seat == 0) _fps.Recoil.Hold(Clock.Now);   // a held trigger keeps the burst open
 
             // Fixed 20 Hz input, matching the server's tick. Sending at frame
@@ -1446,9 +1447,9 @@ namespace SpaceAdventure.Game
                 }
                 _rigWorn.Clear();
             }
-            _viewModel.ArmsVisible = CanShoot && !_selfDowned && _emote == null;
+            _viewModel.ArmsVisible = CanShoot && !_selfDowned && _emote == null && _dragging == 0;
             string held = _rigHeld ?? _character.Held;
-            bool holding = CanShoot && !_selfDowned && _craftRecipe == "" && !_gatherHands && !string.IsNullOrEmpty(held);
+            bool holding = CanShoot && !_selfDowned && _dragging == 0 && _craftRecipe == "" && !_gatherHands && !string.IsNullOrEmpty(held);
             if (held != _lastHeld)
             {
                 // Another weapon is up after this long; the server drops an earlier shot or swing.
@@ -1630,7 +1631,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void GunplayInput(ref LocalInput li, bool captured)
         {
-            bool gun = _seat == 0 && _viewModel.Armed && Swung == null && !_hud.Dead && !_selfDowned;
+            bool gun = _seat == 0 && _viewModel.Armed && Swung == null && !_hud.Dead && !_selfDowned && _dragging == 0;
             bool aim = gun && AimHeld(captured) && !_viewModel.Lowered && !_viewModel.Swapping;
             ApplyGunActions(ref li,gun,aim,ref _sprintHoldUntil);
         }
@@ -1715,7 +1716,7 @@ namespace SpaceAdventure.Game
                 // heaviest worn weight class, and the encumbrance state.
                 SprintMult = (1 + _skills.EfficacyBonus(_character.Defs, "athletics")) * _character.Gear.Sprint,
                 // Phase 31: crawling while our row says downed.
-                Load = PredictedLoad(_selfDowned, _character.Gear.Load),
+                Load = PredictedLoad(_selfDowned, _character.Gear.Load, _selfStill, _dragging != 0),
             };
             _predictor.SetColliders(WithMovingBodies(0));
             _predictor.Apply(_seq, input);
@@ -2051,6 +2052,9 @@ namespace SpaceAdventure.Game
                         case EventId.CraftEnd:
                             OnCraftEnd(ChannelEnd.Parse(ev.Data));
                             break;
+                        case EventId.Drag:
+                            OnDragEvent(ev);
+                            break;
                         case EventId.Downed:
                             OnDownedEvent(ev); // Phase 31
                             break;
@@ -2183,7 +2187,7 @@ namespace SpaceAdventure.Game
                         };
                         _noticeUntil = Clock.Now + 2;
                     }
-                    if (r.Opcode is Op.ShopSell or Op.Drop or Op.Emote && !r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; }
+                    if (r.Opcode is Op.ShopSell or Op.Drop or Op.Emote or Op.Grab && !r.Ok) { _interact.Notice = Reason(r.Body); _noticeUntil = Clock.Now + 2; }
                     if (r.Ok && r.Opcode == Op.Equip) _character.OnEquipResult(r.Body);
                     if (r.Ok && (r.Opcode == Op.Equip || r.Opcode == Op.Inventory || r.Opcode == Op.ShopBuy))
                     {
@@ -2459,7 +2463,7 @@ namespace SpaceAdventure.Game
                     $"{item}  ·  {CraftRules.Seconds(System.Math.Ceiling(now_.Left))}" + (order.Stored > 0 ? $"  ·  {order.Stored} ready" : "");
             }
             if (_wreckProgress.Length > 0) note = note.Length > 0 ? note + "  ·  " + _wreckProgress : _wreckProgress;
-            _promptView.Set(ModalOpen || _map.Open || _selfDowned || _breaching ? "" : _interact.Notice, _hintShows);
+            _promptView.Set(ModalOpen || _map.Open || _selfDowned || _breaching ? "" : DragLine() ?? _interact.Notice, _hintShows);
 
             double now = Clock.Now;
             string payout = null;
@@ -2572,7 +2576,7 @@ namespace SpaceAdventure.Game
             }
             foreach (EntityView v in _views.All)
             {
-                if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except) continue;
+                if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except || _views.DraggerOf(v.Id) != 0) continue; // a body that is dragged stops nobody
                 Vec3 pos = Frame.Where(v.Root.GlobalPosition);
                 if (v.Type == EntityType.Ship && v.Cruising) continue; // it passes through
                 if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship)
@@ -3385,6 +3389,8 @@ namespace SpaceAdventure.Game
             _landingWork = null;
             CloseLocker();
             _net.Dispose();
+            _dragging = 0;
+            _views?.NoDrags();
             _predictor.Reset();
             _rover.Reset();
             _ship.Reset();

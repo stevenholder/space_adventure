@@ -228,6 +228,8 @@ const loadSegs = [ // [ticks, move_x, move_y, mask, load, tag]
   // Phase 31: downed (3) crawls at CrawlSpeed 0.8 m/s, no sprint, no jump.
   [40, 0, 1, SPRINT | JUMP, 3, 'downed crawl'],
   [40, 0, 1, SPRINT, 0, 'revived sprint'],
+  // docs/MOVES.md: dragging somebody (4) walks at 1.6 m/s.
+  [40, 0, -1, SPRINT | JUMP, 4, 'drag'],
 ]
 const loadLines = [startLine]
 const loadTags = []
@@ -249,6 +251,8 @@ check('load scenario: pinned comes to rest', lEnd('pinned') < 0.05, `${lEnd('pin
 check('load scenario: free again sprints', lEnd('free sprint') > 7.0, `${lEnd('free sprint').toFixed(4)} m/s`)
 check('load scenario: downed crawls at 0.8 m/s with sprint + jump held (both sims, diffed above)', Math.abs(lEnd('downed crawl') - 0.8) < 0.01,
   `${lEnd('downed crawl').toFixed(4)} m/s`)
+check('load scenario: dragging somebody walks at 1.6 m/s with sprint + jump held', Math.abs(lEnd('drag') - 1.6) < 0.01,
+  `${lEnd('drag').toFixed(4)} m/s`)
 check('load scenario: revived sprints again', lEnd('revived sprint') > 7.0, `${lEnd('revived sprint').toFixed(4)} m/s`)
 
 // Crouch, slide and roll (docs/MOVES.md). A scene is a start, what stands in the
