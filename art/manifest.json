@@ -9640,216 +9640,6 @@
       "pbr": true
     },
     {
-      "id": "struct.port.residence",
-      "file": "structs/port_residence.glb",
-      "tris": 1444,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Haven double-ended crew block",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.port.bunks",
-      "file": "structs/port_bunks.glb",
-      "tris": 1448,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Four berths with individual lamps and lockers",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.port.mess",
-      "file": "structs/port_mess.glb",
-      "tris": 1488,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Crew mess with breakfast booths and brewing stations",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.gate",
-      "file": "structs/kiln_gate.glb",
-      "tris": 1356,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Riveted red oxide transfer gantry",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.crest",
-      "file": "structs/kiln_crest.glb",
-      "tris": 1168,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "League double ingot crest and fastener kit",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.works",
-      "file": "structs/kiln_works.glb",
-      "tris": 1448,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Three-bay northlight production shed",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.furnace",
-      "file": "structs/kiln_furnace.glb",
-      "tris": 1176,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Open hearth and banded exhaust stack",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.stock",
-      "file": "structs/kiln_stock.glb",
-      "tris": 352,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Copper pigs on banded pallets",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.skip",
-      "file": "structs/kiln_skip.glb",
-      "tris": 1260,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Quarry transfer skip with unprocessed ironstone",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.incline",
-      "file": "structs/kiln_incline.glb",
-      "tris": 1440,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Ore transfer line with return hoses and roller mounts",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.rampart",
-      "file": "structs/kiln_rampart.glb",
-      "tris": 916,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "League perimeter with riveted cladding and marker lamps",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.pier",
-      "file": "structs/kiln_pier.glb",
-      "tris": 300,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Armoured perimeter expansion joint",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.join",
-      "file": "structs/kiln_join.glb",
-      "tris": 300,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Armoured perimeter expansion joint",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.elevator",
-      "file": "structs/kiln_elevator.glb",
-      "tris": 876,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Bucket elevator with feed grate and access ladder",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.bunker",
-      "file": "structs/kiln_bunker.glb",
-      "tris": 1376,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Receiving hopper and crushed ore stock",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.scanner",
-      "file": "structs/kiln_scanner.glb",
-      "tris": 848,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Gate reader housings, conduits and guard rails",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.trestle",
-      "file": "structs/kiln_trestle.glb",
-      "tris": 488,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Cross-braced belt trestle",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.benchcut",
-      "file": "structs/kiln_benchcut.glb",
-      "tris": 864,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Stepped ironstone quarry face",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.shade",
-      "file": "structs/kiln_shade.glb",
-      "tris": 552,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Freight inspection awning",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.truck",
-      "file": "structs/kiln_truck.glb",
-      "tris": 1372,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Heavy ingot carrier with roll cage",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.kiln.pipes",
-      "file": "structs/kiln_pipes.glb",
-      "tris": 1008,
-      "license": "CC0",
-      "source": "tools/bpy/kiln.py",
-      "description": "Shop floor utility risers and overhead feeds",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
       "id": "struct.canopy.deck",
       "file": "structs/canopy_deck.glb",
       "tris": 996,
@@ -10327,6 +10117,326 @@
       "pbr": true
     },
     {
+      "id": "struct.port.residence",
+      "file": "structs/port_residence.glb",
+      "tris": 1444,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Haven double-ended crew block",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.port.bunks",
+      "file": "structs/port_bunks.glb",
+      "tris": 1448,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Four berths with individual lamps and lockers",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.port.mess",
+      "file": "structs/port_mess.glb",
+      "tris": 1488,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Crew mess with breakfast booths and brewing stations",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.gate",
+      "file": "structs/kiln_gate.glb",
+      "tris": 1356,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Riveted red oxide transfer gantry",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.crest",
+      "file": "structs/kiln_crest.glb",
+      "tris": 1168,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "League double ingot crest and fastener kit",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.works",
+      "file": "structs/kiln_works.glb",
+      "tris": 1448,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Three-bay northlight production shed",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.furnace",
+      "file": "structs/kiln_furnace.glb",
+      "tris": 1176,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Open hearth and banded exhaust stack",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.stock",
+      "file": "structs/kiln_stock.glb",
+      "tris": 352,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Copper pigs on banded pallets",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.skip",
+      "file": "structs/kiln_skip.glb",
+      "tris": 1260,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Quarry transfer skip with unprocessed ironstone",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.incline",
+      "file": "structs/kiln_incline.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Ore transfer line with return hoses and roller mounts",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.rampart",
+      "file": "structs/kiln_rampart.glb",
+      "tris": 916,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "League perimeter with riveted cladding and marker lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.pier",
+      "file": "structs/kiln_pier.glb",
+      "tris": 300,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Armoured perimeter expansion joint",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.join",
+      "file": "structs/kiln_join.glb",
+      "tris": 300,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Armoured perimeter expansion joint",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.elevator",
+      "file": "structs/kiln_elevator.glb",
+      "tris": 876,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Bucket elevator with feed grate and access ladder",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.bunker",
+      "file": "structs/kiln_bunker.glb",
+      "tris": 1376,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Receiving hopper and crushed ore stock",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.scanner",
+      "file": "structs/kiln_scanner.glb",
+      "tris": 848,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Gate reader housings, conduits and guard rails",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.trestle",
+      "file": "structs/kiln_trestle.glb",
+      "tris": 488,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Cross-braced belt trestle",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.benchcut",
+      "file": "structs/kiln_benchcut.glb",
+      "tris": 864,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Stepped ironstone quarry face",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.shade",
+      "file": "structs/kiln_shade.glb",
+      "tris": 552,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Freight inspection awning",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.truck",
+      "file": "structs/kiln_truck.glb",
+      "tris": 1372,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Heavy ingot carrier with roll cage",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.pipes",
+      "file": "structs/kiln_pipes.glb",
+      "tris": 1008,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Shop floor utility risers and overhead feeds",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.landing",
+      "file": "structs/kiln_landing.glb",
+      "tris": 832,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Hexagonal landing of scorched triangular plates",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.markings",
+      "file": "structs/kiln_markings.glb",
+      "tris": 812,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Twin slashes, ramp foot and lead-out lights",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.way",
+      "file": "structs/kiln_way.glb",
+      "tris": 224,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Lit way of steel plates with the twin slashes",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.bays",
+      "file": "structs/kiln_bays.glb",
+      "tris": 235,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Four empty plate bays for outbound stock",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.crane",
+      "file": "structs/kiln_crane.glb",
+      "tris": 1400,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Portal crane on two rails with a plate grab",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.sawshed",
+      "file": "structs/kiln_sawshed.glb",
+      "tris": 1216,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Sawtooth waiting shelter with billet benches and a stove",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.gateboard",
+      "file": "structs/kiln_gateboard.glb",
+      "tris": 364,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Departures board built into the yard gantry",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.plates",
+      "file": "structs/kiln_plates.glb",
+      "tris": 256,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Strapped stack of rolled plate",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.orebins",
+      "file": "structs/kiln_orebins.glb",
+      "tris": 784,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Three ore bins with raked cheeks",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.slagpot",
+      "file": "structs/kiln_slagpot.glb",
+      "tris": 543,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Slag pot on a transfer bogie",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.kiln.buttress",
+      "file": "structs/kiln_buttress.glb",
+      "tris": 292,
+      "license": "CC0",
+      "source": "tools/bpy/kiln.py",
+      "description": "Triangular wall buttress with a yard lamp",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
       "id": "struct.breakwater.arch",
       "file": "structs/breakwater_arch.glb",
       "tris": 1120,
@@ -10737,6 +10847,16 @@
       "pbr": true
     },
     {
+      "id": "struct.breakwater.towerboard",
+      "file": "structs/breakwater_towerboard.glb",
+      "tris": 404,
+      "license": "CC0",
+      "source": "tools/bpy/breakwater.py",
+      "description": "Departures board built into the lookout tower",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
       "id": "struct.breakwater.rescue",
       "file": "structs/breakwater_rescue.glb",
       "tris": 1088,
@@ -10889,20 +11009,10 @@
     {
       "id": "struct.field.lines",
       "file": "structs/field_lines.glb",
-      "tris": 972,
+      "tris": 1140,
       "license": "CC0",
       "source": "tools/bpy/field.py",
-      "description": "Two-sided board with a row for each line to the bases",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.field.post",
-      "file": "structs/field_post.glb",
-      "tris": 236,
-      "license": "CC0",
-      "source": "tools/bpy/field.py",
-      "description": "Finger post for the two shuttle pads",
+      "description": "Two raised wall bays with a row for each line to the bases",
       "author": "Space Adventure",
       "pbr": true
     },

@@ -90,6 +90,8 @@ func fitBaseField(z Zone) Zone {
 				box(1.6*k, 1.75, 0, .5, 3.7, .7)
 			}
 			box(0, 2.9, 0, 4.2, 1.6, .74)
+		case "haven.breakwater.towerboard":
+			box(0, 4.65, 3.36, 4, 2.1, 1.1)
 		case "haven.breakwater.rescue":
 			box(0, 1.2, -.35, 4.8, 2.5, .6)
 			box(0, .4, .42, 3.6, .8, .9)
@@ -97,6 +99,31 @@ func fitBaseField(z Zone) Zone {
 			box(0, 1.6, 0, .62, 3.3, .62)
 		case "haven.breakwater.breaker":
 			box(0, .9, 0, 12, 2, 2)
+		case "haven.kiln.sawshed":
+			box(0, 1.4, -1.6, 7.4, 2.8, .3)
+			box(-2.5, .7, -.85, 1.2, 1.4, 1.1) // the stove
+			box(1.2, .55, -1.05, 4.6, 1.1, .7)
+			for _, x := range []float64{-3.6, -1.2, 1.2, 3.6} {
+				box(x, 1.4, 1.5, .24, 2.8, .24)
+			}
+			box(0, 3.3, 0, 7.5, 1.1, 3.9)
+		case "haven.kiln.crane":
+			for _, k := range []float64{-1, 1} {
+				box(4.1*k, .45, 0, .56, .9, 4)
+				box(4.1*k, 1.25, 1.5, .56, 1.5, .5)
+				box(4.1*k, 2.9, 0, .4, 4.9, 2)
+			}
+			box(0, 5.7, 0, 9.4, 1.4, 1.4)
+		case "haven.kiln.gateboard":
+			box(-1.4, 5.7, 0, 5.8, 2.6, 3)
+		case "haven.kiln.plates":
+			box(0, .5, 0, 1.9, 1.1, 2.75)
+		case "haven.kiln.orebins":
+			box(0, .9, 0, 6.3, 1.9, 2.6)
+		case "haven.kiln.slagpot":
+			box(0, .8, 0, 3.3, 1.65, 2.6)
+		case "haven.kiln.buttress":
+			box(0, 1.6, .2, 1.2, 3.4, 1.3)
 		}
 	}
 	return z

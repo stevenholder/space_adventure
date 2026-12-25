@@ -119,7 +119,9 @@ internal static class HavenCoast
             vec2 kiln=vec2(dot(p,vec3(-.5,0.,-.8660254)),dot(p,vec3(.4679155,-.841471,-.2701512)));
             float nearKiln=step(1400.,dot(p,vec3(.728735,.540302,-.420735)));
             vec2 lot=abs(kiln+vec2(8.,0.))-vec2(25.,17.);
-            float slag=nearKiln*(1.-smoothstep(-2.,4.,max(lot.x,lot.y)+3.*(mottling-.5)));
+            // Its landing yard lies to the south of the works.
+            vec2 landing=abs(kiln-vec2(38.,4.))-vec2(22.,19.);
+            float slag=nearKiln*(1.-smoothstep(-2.,4.,min(max(lot.x,lot.y),max(landing.x,landing.y))+3.*(mottling-.5)));
             float wheels=1.-smoothstep(.09,.3,abs(abs(kiln.x+.16*sin(kiln.y*.34))-1.24));
             vec3 clay=mix(vec3(.24,.114,.067),vec3(.65,.39,.21),mottling);
             c=mix(c,clay*(1.-wheels*.26),slag);
@@ -674,6 +676,13 @@ internal static class HavenCoast
             for(int j=-1;j<=1;j++)
                 canopy.Add(new(basis.ScaledLocal(new(3.35f,1.55f,3.24f)),point+basis*new Vector3(j*1.9f,h-.82f*j*j,0)));
         }
+        // Nothing grows or lies in the landing yard. Trees stay clear of its wall, each with its three crowns.
+        bool Yard(Vector3 at,float margin) => at.Dot(ridge)>1400 &&
+            at.Dot(across)>19-margin && at.Dot(across)<58+margin && at.Dot(forward)>-12-margin && at.Dot(forward)<20+margin;
+        for(int i=remote.Count-1;i>=0;i--)
+            if(Yard(remote[i].Origin,4)) { remote.RemoveAt(i); canopy.RemoveRange(3*i,3); }
+        basalt.RemoveAll(t => Yard(t.Origin,.5f+t.Basis.X.Length()));
+        brush.RemoveAll(t => Yard(t.Origin,.6f));
         var marsh=new Vector3(-.69594517f,.5951586f,-.40180413f);
         var bank=new Vector3(-.5f,0,.8660254f);
         var pads=new List<Transform3D>();

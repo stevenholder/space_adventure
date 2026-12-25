@@ -369,7 +369,7 @@
     { "asset": "haven.breakwater.departures", "pos": [29.7, 2.4, -18.5], "yaw": 225 },
     { "asset": "haven.breakwater.rescue", "pos": [24, 2.4, -22.7], "yaw": 0 },
     { "asset": "haven.breakwater.cot", "pos": [27.4, 2.4, -22.4], "yaw": 90 },
-    { "asset": "haven.breakwater.departures", "pos": [27.8, 0, 8.7], "yaw": 315 },
+    { "asset": "haven.breakwater.towerboard", "pos": [32, 0, 11.6], "yaw": 270 },
     { "asset": "haven.breakwater.bays", "pos": [34.5, 0, 26], "yaw": 0 },
     { "asset": "haven.breakwater.guide", "pos": [0, 0, -6], "yaw": 0 },
     { "asset": "haven.breakwater.guide", "pos": [0, 0, 0], "yaw": 0 },

@@ -75,7 +75,7 @@ The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78
 | Berths 1 to 5 for player ships | x 0, z 25, 35, 45, 55, 65; nothing solid within 6.4 m of the line |
 | Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
 | Pad 02 for the lines to the bases, foot of the ramp | (20, 68), (8.2, 68); clear box x 5.5 to 30, z 61.5 to 74.5 |
-| Board of the three lines, finger post | (11.2, 59.2), (9.4, 27.2); a painted way along x 7 leads from the shuttle gate to pad 02 |
+| Board of the three lines | Built into the north wall beside the causeway gate, x 3.9 to 12.6; the shuttle gate itself names the two pads; a painted way along x 7 leads from the shuttle gate to pad 02 |
 | Departures board, shelter | (20.4, 26), (25.4, 28.2); a second board in the square at (4, 20.2), between the field gate and the shuttle gate |
 | Cart lane, across the ship row between berths 1 and 2 | z 30, x -26 to 17 |
 | Cargo yard: portal, bays 01 to 03 and 04 to 06 | (-9.7, 30), x -13.5 and x -23.7 at z 36, 42, 48 |
@@ -94,8 +94,13 @@ Each base has its own landing inside its defences, and the way to it never leave
 | Base | Pad (x, z), deck | Nose | The way there |
 |---|---|---|---|
 | Breakwater, "Harbour Landing" | (34, -38), 2.4 m | south, 180 | From the arch along the lit cobalt line over the quay, up the causeway at (24, 7) west of the lookout, through the storm gate onto the forecourt |
+| Kiln, "Landing Yard" | (-8.69, -41.29), ground | south, 197.325 | From the middle of the works down the plate way between the two sheds and under the gantry in the south wall |
 
-**Breakwater.** An octagon on caissons stands in the harbour basin, with a storm parapet all round and wave blocks on the sea side. The forecourt has the shelter, a departures board and the rescue gear; the second board stands at the foot of the causeway, and four empty freight bays are painted on the quay at (34.5, 26). The rescue bosun works on the forecourt. The basin is the water sheet `BreakwaterShallows` over level ground: a body in it is ankle deep, and the deck is too high to climb from there.
+**Breakwater.** An octagon on caissons stands in the harbour basin, with a storm parapet all round and wave blocks on the sea side. The forecourt has the shelter, a departures board and the rescue gear; the second board is an oriel on the lookout tower, over its door, and four empty freight bays are painted on the quay at (34.5, 26). The rescue bosun works on the forecourt. The basin is the water sheet `BreakwaterShallows` over level ground: a body in it is ankle deep, and the deck is too high to climb from there.
+
+**Kiln.** The rampart is pushed out by 39 m to the south, so the yard lies inside it: a hexagon of scorched triangular plates on the ground, with a sawtooth shelter and its stove, a portal crane over four empty freight bays, ore bins, plate stacks, a slag pot and a remelt furnace in the corner behind the nose. The departures board is part of the gantry gate, on both sides. The yard master works between the crane and the ramp. The iron that stood in the lane between the sheds is now behind the east shed. Nothing grows and no rocks lie in the yard (`Yard` in `HavenCoast.cs`).
+
+A new departures board is part of a wall, a gate, a shelter or a tower of its place, not a sign on posts of its own. At Haven Port the board of pad 02 is two raised bays of the north wall beside the causeway gate, large enough to read from the shuttle gate.
 
 The models are in the bases' own Blender files. `fitBaseField` (`server/internal/defs/base_fields.go`) makes the colliders from the props; decks and ramps are `tread` pieces of at most 4 m, because the walk looks for a floor within 3 m. A wide deck model is bent onto the planet (`settle` in `station_kit.py`), so that it meets them everywhere. `TestHavenBaseFields` walks from the base to the ramp and back and in from the Haven trail, looks for solid deck under the pad and nothing over it, runs at every edge, and tries to climb in from outside.
 

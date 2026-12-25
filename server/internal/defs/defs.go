@@ -849,6 +849,7 @@ func LoadHaven() (*Registry, error) {
 	}
 	reg.Zones["relay"] = fitWatchtower(fitHavenPort(reg.Zones["relay"]))
 	reg.Zones["compact"] = fitBaseField(fitWatchtower(reg.Zones["compact"]))
+	reg.Zones["league"] = fitBaseField(reg.Zones["league"])
 	return reg, nil
 }
 

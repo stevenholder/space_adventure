@@ -96,13 +96,8 @@ func fitHavenPort(z Zone) Zone {
 			}
 			box(0, 3.4, 0, 4.5, 2, .5)
 		case "haven.field.lines":
-			for _, k := range []float64{-1, 1} {
-				box(2.3*k, 2.2, 0, .5, 4.5, .74)
-			}
-			box(0, 3.3, 0, 5.7, 2.5, .5)
-		case "haven.field.post":
-			box(0, 1.6, 0, .5, 3.4, .5)
-			box(0, 2.6, 0, 2.6, 1.1, .2)
+			// The bays of the wall that hold the board, over and before the wall itself.
+			box(0, 2.7, .1, 8.7, 5.4, 1.7)
 		case "haven.field.shelter":
 			box(0, 1.25, -1.3, 6.56, 2.7, .3)
 			for _, k := range []float64{-1, 1} {

@@ -34,6 +34,11 @@ func TestHavenBaseFields(t *testing.T) {
 			trail:   [][2]float64{{-3, -40}, {0, -28}, {0, -16}, {0, -4}},
 			walkway: [2]float64{24, -17}, waywd: [2]float64{2.2, 3},
 		},
+		{
+			zone: "league", x: -8.69, z: -41.29, yaw: 197.325, crew: "npc.haven.yardmaster",
+			way:   [][2]float64{{0, 0}, {3.5, -2.1}, {-.65, -15.5}, {-1.84, -19.33}, {-5.17, -30.03}},
+			trail: [][2]float64{{-38.2, 11.9}, {-11.46, 3.57}, {0, 0}},
+		},
 	} {
 		t.Run(base.zone, func(t *testing.T) {
 			up := terrain.Normalize(sim.Vec(s.reg.Zones[base.zone].OriginDir))
@@ -149,7 +154,7 @@ func TestHavenBaseFields(t *testing.T) {
 			})
 			t.Run("sealed", func(t *testing.T) {
 				if !base.sealed {
-					t.Skip("the deck is open to its own garden")
+					t.Skip("on the ground, or open to its own garden")
 				}
 				for i := 0.; i < 120; i++ {
 					a, b := math.Sincos(2 * math.Pi * i / 120)

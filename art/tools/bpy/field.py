@@ -387,38 +387,53 @@ for x in (-1.4, 1.4):
     box(x, 0, 4.53, .13, .13, .1, sun)
 save('departures', 'Two-sided departures board on two posts', -38, 8, 0)
 
-# The lines to the bases, one row each, on both sides.
-for s in (-1, 1):
-    x = s*2.3
-    box(x, 0, .22, .5, .74, .62, ink, .05)
-    box(x, 0, .56, .36, .56, .1, brass)
-    box(x, 0, 2.3, .2, .26, 4.3, steel, .03)
-    for z in (1.1, 1.24, 1.38):
-        box(x, 0, z, .235, .295, .06, brass)
-box(0, 0, 3.24, 5.7, .34, 2.3, steel, .06)
-for s in (-1, 1):
-    box(0, s*.16, 4.06, 5.46, .1, .5, navy, .02)
-    for j in range(3):
-        box(0, s*.16, 3.47-.52*j, 5.46, .1, .46, screen, .02)
-        for t in (-1, 1):
-            box(t*2.62, s*.215, 3.47-.52*j, .09, .04, .3, (finish_blue, finish_red, finish_jade)[j])
-    box(0, s*.33, 4.44, 5.7, .52, .09, ivory, .02)
-    box(0, s*.36, 4.38, 5.0, .16, .05, warm)
-for x in (-1.8, 1.8):
-    box(x, 0, 4.6, .1, .1, .28, steel)
-    box(x, 0, 4.77, .13, .13, .1, sun)
-save('lines', 'Two-sided board with a row for each line to the bases', -38, 14, 0)
-
-# Finger post at the fork of the ways.
-box(0, 0, .16, .5, .5, .44, ink, .05)
-box(0, 0, 1.7, .16, .16, 3.1, steel, .02)
-for z in (1.0, 1.14):
-    box(0, 0, z, .2, .2, .07, brass)
-for z, c in ((2.86, navy), (2.3, navy)):
-    box(0, 0, z, 2.5, .12, .46, c, .02)
-    box(0, 0, z+.25, 2.56, .16, .05, ivory)
-box(0, 0, 3.3, .13, .13, .12, sun)
-save('post', 'Finger post for the two shuttle pads', -38, 20, 0)
+# The lines to the bases, built into the north wall beside the causeway gate: two
+# wall bays raised to twice the height, in the wall's own panels, trim and lamps
+# (haven.py "wall"), with the rows sunk between two buttresses. The wall runs
+# through it; +Y looks at the port. x is mirrored on import.
+W = 8.7
+box(0, 0, 4.14, W-.3, .9, 2.12, steel)       # above the wall
+box(0, 0, 5.24, W, 1.3, .2, rim)
+box(0, 0, 5.38, W-.3, 1.1, .1, ink)
+for x in (-W/2+.25, W/2-.25):                       # the buttresses, as on the gate
+    for y, d in ((.66, .52), (-.62, .4)):
+        box(x, y, 2.6, .5, d, 5.2, sand)
+        box(x, y, .34, .62, d+.12, .86, steel)
+        box(x, y, 2.32, .54, d+.05, .15, brass)
+        box(x, y, 4.98, .56, d+.07, .2, steel)
+    box(x, .93, 3.4, .07, .04, 1.5, mint)
+    box(x, .93, 1.45, .3, .05, .6, ink)
+    for j in range(4):
+        box(x, .97, 1.26+.13*j, .24, .03, .045, rim)
+# Front: a plinth in the wall's rhythm, three rows and the title under a hood.
+for i in range(8):
+    x = (i-3.5)*1.02
+    box(x, .57, .74, .98, .24, .6, sand)
+    box(x, .57, .28, .98, .28, .32, rim)
+box(0, .62, 1.1, W-1, .2, .1, brass)
+box(0, .58, 1.21, W-1, .2, .14, ink)
+box(0, .47, 3.05, W-1, .1, 3.9, ink)
+box(0, .6, 4.62, W-1.06, .2, .66, navy)
+box(0, .66, 4.245, W-1.06, .1, .06, brass)
+for j in range(3):
+    z = 3.72-1.*j
+    box(0, .6, z, W-1.06, .2, .9, screen)  # over the hatches of the wall
+    box(W/2-.63, .7, z, .14, .08, .78, (finish_blue, finish_red, finish_jade)[j])
+box(0, .86, 5.1, W, .62, .1, steel)
+box(0, .92, 5.03, W-1.2, .24, .05, warm)
+# Back: the wall's outer panels, one storey more, and its amber strip.
+for i in range(8):
+    x = (i-3.5)*1.02
+    box(x, -.48, 4.1, .98, .1, 1.86, sand)
+    box(x, -.53, 3.42, .98, .035, .14, brass)
+for x in (-2.55, 0, 2.55):
+    box(x, -.55, 4.35, .7, .1, .62, steel)
+    for i in range(4):
+        box(x, -.62, 4.16+i*.12, .5, .04, .05, ink)
+for x in (-3.2, 3.2):
+    box(x, 0, 5.5, .26, .26, .16, ink)
+    box(x, 0, 5.64, .15, .15, .13, sun)
+save('lines', 'Two raised wall bays with a row for each line to the bases', -38, 14, 0)
 
 # Waiting shelter. Open to the ramp, glazed at the back and one end.
 for s in (-1, 1):

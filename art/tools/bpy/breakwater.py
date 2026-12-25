@@ -785,6 +785,24 @@ for s in (-1,1):
     pole(s*1.6,0,3.94,.05,.14,steel)
 emit('departures','Two-sided departures board under a cobalt lintel',80,64)
 
+# The board on the quay, an oriel on the lookout tower over its door. The origin is the
+# tower's middle; +Y looks out of the door.
+box(0,3.3,4.52,3.7,.9,1.66,steel,.05)
+profile([(-2.05,5.3),(-2.05,5.55),(-1.85,5.72),(1.85,5.72),(2.05,5.55),(2.05,5.3)],3.3,1.16,blue)
+for s in (-1,1):
+    box(s*1.86,3.32,4.5,.26,1.0,1.7,ivory,.03)
+    box(s*1.86,3.84,4.5,.1,.04,1.3,glow)
+    box(s*1.4,3.36,3.62,.3,.72,.24,steel)
+box(0,3.76,4.44,3.34,.1,1.02,ink,.02)
+box(0,3.79,5.06,3.34,.08,.06,brass)
+box(0,3.79,3.86,3.34,.08,.07,mint)
+box(0,3.78,5.27,3.2,.16,.06,warm)
+box(0,3.34,3.7,3.4,.84,.12,blue)
+for s in (-1,1):
+    pole(s*1.6,3.4,5.72,.2,.1,glow)
+    pole(s*1.6,3.4,5.92,.05,.14,steel)
+emit('towerboard','Departures board built into the lookout tower',80,100)
+
 # What a rescue landing keeps at hand: stretchers, rafts, rings and lines.
 box(0,-.42,1.15,4.6,.16,2.3,ivory,.03)
 box(0,-.42,2.36,4.8,.5,.14,blue)
