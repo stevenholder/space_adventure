@@ -891,6 +891,16 @@
         "comp.motor": 1
       }
     },
+    "tool.breach": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 8,
+      "inputs": {
+        "comp.drillhead": 1,
+        "comp.motor": 1,
+        "comp.avionics": 1
+      }
+    },
     "tool.crude": {
       "station": "hand",
       "skill": "smithing",
@@ -1134,6 +1144,11 @@
     },
     "tool.cutter": {
       "shape": "tool.cutter"
+    },
+    "tool.breach": {
+      "$comment": "A thief's tool asks for a craftsman (docs/VEHICLES.md 'Locks and breaking in').",
+      "shape": "tool.breach",
+      "level": 10
     },
     "att.optic.reflex": {
       "$comment": "Phase 32: attachments and special ammo, made from components (ammo from a part + a refined, as cells are); never sold.",

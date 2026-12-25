@@ -72,6 +72,7 @@ public partial class Boot
                 // connection: nothing drawn from the last one has a true id.
                 _views.Arrive(new Dictionary<uint, uint>());
                 _owned.Clear();
+                ForgetLocks();
                 _views.Gently = false;
                 _timeline.Clear();
                 _predictor.Reset();
@@ -210,6 +211,8 @@ public partial class Boot
         _net.Rename(self);
         _views.Arrive(t.Ids);
         _owned.Arrive(t.Ids, t.Place);
+        _alarms.Arrive();
+        _barred.Clear();
         _views.Gently = true;
         // Our seat goes along, so the next row does not look like a new seat
         // and the prediction keeps its inputs.

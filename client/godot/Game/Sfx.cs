@@ -61,6 +61,7 @@ namespace SpaceAdventure.Game
             all.Add(("rack", _rack)); all.Add(("dry", _dry));
             all.Add(("swing", _swing)); all.Add(("swing_heavy", _swingHeavy)); all.Add(("boom", _boom)); all.Add(("headshot", _headshot));
             foreach (var kv in _cruise) all.Add((kv.Key, kv.Value));
+            all.Add(("siren", _siren));
             return all.ToArray();
         }
 

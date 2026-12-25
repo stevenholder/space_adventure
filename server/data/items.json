@@ -595,6 +595,19 @@
       "weight": 3.5
     },
     {
+      "$comment": "What opens a locked vehicle (docs/VEHICLES.md 'Locks and breaking in'). An attempt costs a quarter of its durability; it has no repair, so it is good for four. Used from the bag, never worn.",
+      "id": "tool.breach",
+      "name": "Breach Kit",
+      "kind": "tool",
+      "unique": true,
+      "rarity": "uncommon",
+      "asset": "tool.cutter",
+      "stack_max": 1,
+      "value": 160,
+      "desc": "Opens a locked vehicle outside a safe zone. Loud, slow, and its owner hears of it. Good for four tries.",
+      "weight": 2.5
+    },
+    {
       "$comment": "Phase 22: the first tool is made, not bought (GDD 'From nothing'). Hand recipe from scrap; the real drill supersedes it.",
       "id": "tool.drill.crude",
       "name": "Crude Drill",

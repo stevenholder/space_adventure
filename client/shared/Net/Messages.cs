@@ -140,6 +140,8 @@ namespace SpaceAdventure.Net
         public const ushort GiveUp = 0x0020;    // {} -> {}
         public const ushort Machine = 0x0021;   // {structure,action,...} -> machine view (Phase 33)
         public const ushort Mod = 0x0022;       // Phase 32: {weapon,slot,attach} | {weapon,slot,strip:true} -> {inventory,equipped,weapon,stats}
+        public const ushort VehicleLock = 0x0024;   // {vehicle, locked?, auto?} -> {locked,auto}: the owner's
+        public const ushort VehicleBreach = 0x0025; // {vehicle,uid} -> {seconds,inventory}; ends with channel_end, kind breach
         public const ushort Loot = 0x0026;      // target + action (view, take with slot/item, all) -> contents, inventory, equipped, collected, remaining
         public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
@@ -184,6 +186,7 @@ namespace SpaceAdventure.Net
         public const ushort Vehicles = 0x0018; // our own vehicles: [{id,def,entity,place,state,pos,locked,auto}], on joining and on change
         public const ushort Ferry = 0x001B; // the scheduled shuttle: {state,tick,cases,leg} (docs/SHUTTLE.md)
         public const ushort VehicleTaken = 0x0019; // somebody stole one of ours: {id,def,by}
+        public const ushort VehicleAlarm = 0x001A; // {state,def,entity} to all in the place; more to its owner and their party
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
     }
 

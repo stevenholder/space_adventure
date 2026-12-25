@@ -41,7 +41,7 @@ func (s *Server) board(c *client, b protocol.Board) {
 			result = protocol.SeatOutOfRange
 		case bank.Seats[b.Seat] != 0 || v.held() || bank.ForCrew(b.Seat):
 			result = protocol.SeatOccupied
-		case !ok || v.ID == ferryID && !inside && !s.ferryOpen():
+		case !ok || !inside && s.shutTo(c, v) || v.ID == ferryID && !inside && !s.ferryOpen():
 			result = protocol.SeatLocked
 		default:
 			bank.Seats[c.seat] = 0 // index 0 is no seat
@@ -121,6 +121,7 @@ func (s *Server) freeSeat(c *client) {
 		bank.Seats[c.seat] = 0
 		if v := s.vehicleOf(ent); v != nil {
 			v.UsedMs = nowMs()
+			s.lockItself(v)
 			s.vehicleChanged(v)
 		}
 	}

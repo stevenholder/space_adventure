@@ -67,7 +67,7 @@ namespace SpaceAdventure.Game.UI
             if (_label.Text == (text ?? "")) return;
             _label.Text = text ?? "";
             // Taking what is somebody's must not look like any other key press.
-            _label.AddThemeColorOverride("font_color", _label.Text.Contains("STEAL") ? Styles.Danger : Styles.Cream);
+            _label.AddThemeColorOverride("font_color", _label.Text.Contains("STEAL") || _label.Text.Contains("BREAK IN") ? Styles.Danger : Styles.Cream);
         }
     }
 

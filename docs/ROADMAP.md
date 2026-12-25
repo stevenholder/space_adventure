@@ -2890,6 +2890,11 @@ Vehicles stop being items: each has a record of its own, stays where it was left
 and can be stolen. Locks, breaking in and the alarm are part of it. Rules, storage,
 wire, mesh, slices V1 to V6 and criteria C261 to C272 are in `docs/VEHICLES.md`.
 
+Defaults chosen with the locks (#338): the breach kit's recipe (a drill head, a motor and
+avionics, 8 s, value 160, 2.5 kg) and its picture, the cutter's; the key L; an alarm that
+shares the banner with "taken"; a synthesized siren and an amber flash; and that a
+stranger's vehicle does not show it is locked before one tries it.
+
 ## Buggy and utility rover (defaults chosen 2026-12-24, open to review)
 
 - Buggy: one seat, 150 kg, Construction 3, 20 s, Chassis, Wheel Set and Motor,

@@ -225,7 +225,7 @@ func TestOpenSpaceIsContested(t *testing.T) {
 		if ok, theirs := s.controls(stranger, v, true); !ok || theirs == tc.safe {
 			t.Errorf("%s: a passenger takes the controls: %v, theirs %v", tc.name, ok, theirs)
 		}
-		if got := s.mayOpen("stranger", v); got == tc.safe {
+		if got := s.shut("stranger", v) == ""; got == tc.safe {
 			t.Errorf("%s: a stranger opens the hold: %v", tc.name, got)
 		}
 	}

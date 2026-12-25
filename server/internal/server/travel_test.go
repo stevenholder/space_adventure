@@ -227,6 +227,7 @@ type flyer struct {
 	vehicles []vehicleRow // the last list
 	lists    int
 	taken    []takenNote
+	alarms   []alarm
 	quiet    atomic.Bool // sends nothing
 	mask     atomic.Uint32
 }
@@ -282,7 +283,6 @@ func (f *flyer) read() {
 			f.mu.Unlock()
 			return
 		}
-		var ready string
 		switch protocol.TypeOf(b) {
 		case protocol.MsgHelloAck:
 			ha, _ := protocol.DecodeHelloAck(b[2:])
@@ -291,11 +291,14 @@ func (f *flyer) read() {
 			f.data = append(f.data, protocol.TypeOf(b[2:]))
 		case protocol.MsgTransfer:
 			tr, _ := protocol.DecodeTransfer(b[2:])
+			if tr.Phase == protocol.PhaseArrive {
+				// Before await sees it: the gateway drops what is done before.
+				f.send(protocol.EncodeTransferReady(tr.ID))
+			}
 			f.seen, f.at = append(f.seen, tr), append(f.at, time.Now())
 			if tr.Phase == protocol.PhaseArrive {
 				f.id, f.ship = tr.IDs[f.id], tr.IDs[f.ship]
 				f.arrived = append(f.arrived, len(f.path))
-				ready = tr.ID
 			}
 		case protocol.MsgEvent:
 			switch ev, _ := protocol.DecodeEvent(b[2:]); ev.EventID {
@@ -313,6 +316,12 @@ func (f *flyer) read() {
 					f.t.Errorf("vehicle_taken: %v", err)
 				}
 				f.taken = append(f.taken, n)
+			case protocol.EventVehicleAlarm:
+				var a alarm
+				if err := json.Unmarshal(ev.Data, &a); err != nil {
+					f.t.Errorf("vehicle_alarm: %v", err)
+				}
+				f.alarms = append(f.alarms, a)
 			}
 		case protocol.MsgSnapshot:
 			sn, err := protocol.DecodeSnapshot(b[2:])
@@ -336,9 +345,6 @@ func (f *flyer) read() {
 			}
 		}
 		f.mu.Unlock()
-		if ready != "" {
-			f.send(protocol.EncodeTransferReady(ready))
-		}
 	}
 }
 

@@ -870,6 +870,7 @@ func (s *Server) tick() {
 	s.sweepVehicles(tick)
 	yields := s.stepGathers()
 	crafts := s.stepCrafts()
+	s.stepBreaches()
 	pickUps := s.stepPickUps()
 
 	events := s.pendingEvents
@@ -1502,6 +1503,7 @@ func (s *Server) settleIn(c *client) {
 	s.mu.Lock()
 	if s.clients[c.id] == c {
 		s.deliverTowed(c)
+		s.hearAlarms(c)
 	}
 	s.mu.Unlock()
 	s.readNotes(c)
@@ -1797,6 +1799,12 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	}
 	if res, refused := s.downedRefusal(c, req); refused {
 		return res // Phase 31: a downed body uses no items and touches nothing
+	}
+	switch req.Opcode {
+	case protocol.OpVehicleLock:
+		return s.lockCmd(c, req)
+	case protocol.OpVehicleBreach:
+		return s.breachCmd(c, req)
 	}
 	pos, look := s.poseOf(c)
 	var result protocol.CmdResult
