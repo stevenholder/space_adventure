@@ -1,0 +1,245 @@
+# Player limits and queues
+
+Contract for [#483](https://github.com/stevenholder/space_adventure/issues/483).
+Nothing here is built yet; "Slices" says what comes when. It builds on
+[SERVER-MESH](SERVER-MESH.md) and exists only there: a single host has no limits
+and no queues.
+
+Decided by the owner on 2026-12-25: a cap on all players with a login queue in the
+gateway; a cap per place with an arrival queue for ships; no second copies of a
+planet. **Every number and every rule marked *default* is a default chosen, open to
+review.**
+
+## The limits
+
+| Limit | Default | Counts |
+|---|---|---|
+| Game | 150 | every character in the world or in private training, those who lost their connection and still stand there included |
+| Place: a planet | 64, of which 8 in reserve | characters in the place, and those on their way with a reservation. Private training does not count here |
+| Place: `space`, its station included | 128, of which 32 in reserve | the same |
+
+- 150 is a careful start, not a measurement. The load test (slice 6) sets the real
+  numbers. The line of the production site (1 Gbit/s up) is not what limits it: see
+  "What a player costs".
+- **A lower limit sends nobody away.** It only keeps others out until enough have
+  left.
+
+**The reserve** is room that ordinary logins and ships do not get:
+
+| Who | May use |
+|---|---|
+| A login, or a ship to a planet | the place's cap without its reserve |
+| Somebody who played in the last 5 minutes (*default*) and logs in again | the whole cap |
+| The shuttle's passengers, who cannot wait at a border | the whole cap. If even that is taken they are put down where they boarded, as today ([SHUTTLE](SHUTTLE.md)) |
+| Any ship that leaves a planet for `space` | the whole cap, so that a full planet can always empty and two full places do not block each other |
+| Whoever stands in the world already and only lost the connection | always let in; they were never gone |
+| Whoever goes from private training down to the surface | always let in, also over the cap; they are in the game already |
+| An account in `SA_ALWAYS_ADMIT` | always let in, over both limits |
+
+## Logging in
+
+The gateway keeps **one line** for the whole game, in its memory.
+
+1. A character that still stands in the world goes straight in, as today.
+2. Everybody else joins the line. If there is room, they leave it at once and see
+   nothing of it.
+3. The line is served from the front. Somebody who waits only for a full *place*
+   does not hold up those behind them who are going elsewhere.
+4. The host has the last word on its place. It ends the stream with the private
+   code `4412` when it has no room, before it takes the character. The gateway then
+   leaves the player where they were in the line and asks that place again after
+   1 s, for the first in the line who wants it and nobody else.
+5. Waiting players hold no seat, belong to no host, and are not in the world.
+
+**Order:** first those who played in the last 5 minutes, then everybody else, each in
+the order they came. So a crash or a release does not cost anybody their turn. This
+needs a time that only a host writes when it saves a character it is simulating
+(`player.played_ms`, a new column). `updated_ms` will not do: changing one's looks on
+the site sets it, and would be a way past the line.
+
+**One place in the line per character.** A second connection of the same character
+takes over the place, and the first is closed with `4001`. Whoever loses the
+connection keeps their place for 60 s (*default*).
+
+**The line holds 1,000** (*default*). Beyond it the gateway closes with `1013`.
+
+**When the gateway restarts** the line is lost. Clients connect again by themselves
+and form a new one, with recent players in front as above. A second gateway would
+need the line in the database; until then there is one gateway, as in
+[SERVER-MESH](SERVER-MESH.md) "In production".
+
+**Idle players make room** (*default*). Only while somebody waits, and only if it
+helps the first who waits (when they wait for a full place, that means somebody in
+that place): who has sent no change of input, no `fire` and no `cmd` for 15 minutes is
+warned in the chat, and one minute later closed with `4002`. The one who has been idle longest goes
+first, one for each who waits. Pilots and passengers in a moving vehicle are not idle.
+
+## Arriving at a full place
+
+The host of the place keeps a line of **ships**. It is separate from the login line,
+and it goes first: whoever is flying there is playing already.
+
+1. A ship asks for room as today, 10 s before the border. If there is none, the
+   answer is `full` with its place in the line. It flies on in full control, and the
+   border is a wall to it.
+2. While it stays within 5 km of the border (*default*) the source asks again every
+   5 s, wherever the ship is heading. That keeps its place. A ship that is not heard of for 15 s
+   is out of the line, and so is one that flies farther away or lands elsewhere.
+3. When there is room for everybody aboard the first ship, the answer is a
+   reservation. It is kept for 60 s instead of 10, because the ship may be some way
+   off. One that does not come in that time starts at the end again.
+4. **Nobody overtakes.** A crew of four waits until there are four places, and the
+   ships behind wait with it.
+
+The line is keyed by the ship, not by the transfer, since each attempt is another
+transfer. It is lost when the host restarts, and the ships are back in it within 5 s.
+
+## Wire
+
+A client asks for the queues with `queue=1` in the address, beside `mesh=1`:
+`/ws?mesh=1&queue=1`. The gateway passes it on to the hosts. **A client that does not
+ask** is closed with `1013` when it cannot log in, and is told `refused` / `full` at a
+border, as today.
+
+New message, server to client:
+
+| Type | Name | Body |
+|---|---|---|
+| `0x0018` | `queue` | JSON `{"for","place","position","of","seconds"}` |
+
+| Field | Meaning |
+|---|---|
+| `for` | `game`: the game is full. `place`: `place` is full, at login. `arrival`: `place` is full, for the ship we are in |
+| `place` | ID of the place; absent for `game` |
+| `position` | 1 is next. Counted among those who wait for the same thing. `0`: the waiting is over; for a ship this also means it left the line |
+| `of` | how many wait for the same thing |
+| `seconds` | expected wait, from how fast the line moved in the last 10 minutes. Absent when nothing can be said yet |
+
+- **At login** it comes instead of `hello_ack`, at once and then at every change, but
+  at most once a second and at least every 5 s. Then `hello_ack` follows on the same
+  socket and everything goes on as ever. Until then the client sends only `ping`,
+  which is answered; anything else is dropped.
+- **For a ship** it comes beside the ordinary frames, from the host the ship is in,
+  to everybody aboard. `transfer` `refused` with the reason `full` is sent once
+  before it, as today. When the turn comes, `queue` with position 0 is followed by
+  `approach`.
+
+New close codes:
+
+| Code | Meaning | Client |
+|---|---|---|
+| `1013` | no room and no way to wait: the line is full, the client did not ask for it, or no host has the place | says so, and tries again after 10 s |
+| `4002` | sent away for being idle while others wait | back to the character select, says why, does not reconnect by itself |
+
+Between gateway and host: close code `4412`, no room in this place. Between hosts, the
+answer to `reserve` gains `position` and `of` beside the reason `full`, and the call
+says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
+
+## What the player sees
+
+- **Waiting to log in:** a screen of its own with the character, "Haven is full" or
+  "The game is full", the place in the line, the expected wait if there is one, and
+  a button back to the character select. Leaving gives up the place.
+- **Waiting at a border:** one line in the flight display, "Haven is full. You are
+  3rd in line, stay near." When the turn comes: "Haven is ready for you", with the
+  seconds left.
+
+## Settings
+
+`SA_LIMITS_FILE` names a JSON file that the gateway and every host read again every
+10 s, so a limit changes without a restart. In production it is a ConfigMap.
+
+```json
+{"players": 150, "line": 1000, "places": {"haven": {"cap": 64, "reserve": 8}, "space": {"cap": 128, "reserve": 32}}}
+```
+
+- What the file does not name has its default from above. A place without an entry has
+  `SA_MESH_CAPACITY` as its cap if that is set.
+- A file that cannot be read or makes no sense (a reserve not below its cap, a number
+  below 1) changes nothing: the last good values stay, and it is logged and counted.
+- `SA_ALWAYS_ADMIT`: account IDs with commas between them, for the gateway, from a secret.
+- `"players": 0` lets nobody new in: to empty the game before maintenance. It is the
+  one number that may be 0.
+
+## What to watch
+
+| Metric | Of | Says |
+|---|---|---|
+| `space_adventure_players` | gateway | players in the game, by place |
+| `space_adventure_limit` | gateway, host | the limit in force, by place |
+| `space_adventure_line` | gateway, host | how many wait, by what for |
+| `space_adventure_line_wait_seconds` | gateway, host | how long those let in had waited |
+| `space_adventure_line_ends_total` | gateway, host | let in, gave up, lost, turned away |
+| `space_adventure_idle_kicks_total` | gateway | sent away for being idle |
+| `space_adventure_sent_bytes_total` | gateway | bytes to clients |
+| `space_adventure_limits_file_errors_total` | gateway, host | the file was not usable |
+
+Alerts: a place or the game over 90 % of its cap for 10 minutes; a wait over 10 minutes; a
+tick over 40 ms at p99; any error with the file.
+
+## Failures
+
+These add to the matrix in [SERVER-MESH](SERVER-MESH.md) and each becomes a test.
+
+| # | What happens | Then |
+|---|---|---|
+| L1 | Two are let in for the last seat of a place | the host counts under its lock; the second stays first in the line |
+| L2 | The gateway restarts with people waiting and playing | whoever stands in the world goes straight in; the others form a new line, recent players first |
+| L3 | A host dies while its place is full | its players come back into the place through the reserve and in front of the line; no more than the cap get in |
+| L4 | A character is deleted while it waits | closed with `1008` when its turn comes; the next one is let in |
+| L5 | A ship's turn comes and it does not enter | after 60 s it is out, and the next has its turn |
+| L6 | The destination restarts while ships wait | `unavailable`, then a new line within 5 s of its return |
+| L7 | Haven and `space` are both full | ships still leave Haven, by the reserve of `space` |
+| L8 | A thousand clients connect at once | the line forms, the players already in notice nothing; the limits per address of the gate still hold |
+| L9 | The limits file is broken | the last good limits stay |
+
+## What a player costs
+
+Measured on 2026-12-25 on Haven, one server on a desktop (i9-13900HX, Windows), 12 s
+each, one client that stands still and records what it gets. Bots as in
+`server/cmd/meshload`.
+
+| | Alone | 40 others, walking about | 40 others, fighting |
+|---|---|---|---|
+| Sent to one client | 92 KiB/s | 134 KiB/s | 140 KiB/s |
+| Entities in every snapshot | 87 | 127 | 127 |
+| Of them exactly as in the snapshot before | 76 % | 71 % | 53 % |
+| Within 150 m of the client | 48 % | 64 % | 65 % |
+
+So a player costs about 1.1 Mbit/s with 40 others around, and 150 players about
+170 Mbit/s. What leaves the server grows with the square of the players in a place:
+everybody is told about everybody, 20 times a second, 54 bytes each, moving or not.
+
+What the same recordings would have taken, worked out and not built:
+
+| Snapshot | Alone | Walking | Fighting |
+|---|---|---|---|
+| as it is | 92 | 134 | 134 |
+| only what changed | 22 | 39 | 64 |
+| as it is, compressed (deflate, level 1) | 19 | 30 | 49 |
+| only what changed, in 24 bytes instead of 54 | 10 | 18 | 28 |
+| the same, and beyond 150 m only every fourth tick | 7 | 14 | 25 |
+
+(KiB/s for one client. The 24 bytes are an assumption about a packed row.)
+
+**Recommended, as a task of its own beside these limits:** send only what changed,
+packed, with a full snapshot at the start, after one that was dropped, and now and
+then. That is five to nine times less. Compression gets part of the way without a
+change to the messages, but costs processor time for each client, where a snapshot
+is now made once for all. Leaving out what is far away gains little here, since most
+of what moves is near; it matters once a place holds several crowds.
+
+## Slices
+
+| # | Slice | Where |
+|---|---|---|
+| 1 | This contract | `docs/` |
+| 2 | Logins count against a place's cap; the settings; metrics, dashboard and alerts | `server/internal/server/`, `server/internal/gateway/`, `deploy/observability/` |
+| 3 | The game's cap, the login line, the waiting screen, idle players | gateway, `server/internal/store/`, client, harness |
+| 4 | The arrival line | `server/internal/server/arrive.go`, `travel.go`, client, harness |
+| 5 | The account site leaves Haven's process. Now signing in costs Haven's processor and memory | `server/internal/web/`, `deploy/` |
+| 6 | Load test in a namespace of its own on production nodes; then the real numbers | `server/cmd/meshload/`, `deploy/` |
+
+Slice 2 alone would close the door to a full Haven without a way to wait, so 2 and 3
+are released together. Slices 2, 5 and 6 change what production runs: the owner
+approves the release.
