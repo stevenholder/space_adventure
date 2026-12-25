@@ -4205,6 +4205,8 @@ to pick it up.
   kill goes to the finisher; left alone it dies after 8 s and the kill goes
   to whoever downed it. NPCs never revive.
 - Downed you can still open the inventory and skills, chat, manage the party.
+- Being built (#496): an incapacitated stage in the last 20 s of the bleed, and
+  grabbing and dragging the downed. Contract: `docs/MOVES.md`.
 
 #### Death and the bag (Phase 31)
 
