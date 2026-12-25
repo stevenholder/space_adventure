@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillwater approaches • Sunward Divide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081921;color:#fff6df;font:16px/1.55 system-ui}
+header,main{width:min(1440px,94%);margin:auto}header{padding:28px 0 18px;border-bottom:1px solid #40535a}
+b{color:#ffc666;font-size:12px;letter-spacing:.18em}h1{margin:.2em 0 0;font-size:clamp(28px,4vw,54px)}
+nav{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:22px 0}
+select,button{padding:12px 15px;border:1px solid #48616b;border-radius:6px;background:#19343f;color:white;font:inherit;cursor:pointer}
+select{margin-right:auto;max-width:100%}button[aria-pressed=true]{background:#ffcc74;color:#122e3a}
+img{width:100%;max-height:76vh;object-fit:contain;display:block;background:#0c212b}
+a{color:#82dbe6}article{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:15px 0 40px}p{margin:0;color:#c2d1d5;max-width:74ch}
+@media(max-width:720px){select{width:100%}article{display:block}p{margin:12px 0}}
+</style>
+<header><b>SUNWARD DIVIDE &nbsp; / &nbsp; FIELD ATLAS &nbsp; + &nbsp; 03</b><h1>Stillwater approaches</h1></header>
+<main>
+<nav><select id="place" aria-label="Site"></select>
+<button data-mode="plan">Site plan</button><button data-mode="air">Overhead</button><button data-mode="views">Perspectives</button></nav>
+<a id="full"><img id="photo" alt=""></a>
+<article><p id="first"></p><p id="second"></p></article>
+<p>Select the image for full resolution. A and B mark proposed camera positions. Dimensions are for the first blockout.</p>
+<a href="../stillwater/plan.webp">Stillwater bridge plan</a> · <a href="../Field.webp">Planet map</a> · <a href="layouts.json">Local coordinates</a>
+</main>
+<script src="gallery.js"></script>
+<script>
+const site=document.querySelector('#place'), buttons=document.querySelectorAll('button')
+for(const [id,[title]] of Object.entries(gallery))site.add(new Option(id+'  /  '+title,id))
+let mode='plan'
+function show(){
+ const [title,a,b]=gallery[site.value]
+ const src=site.value+'-'+mode+'.webp'
+ document.querySelector('#photo').src=src
+ document.querySelector('#photo').alt=title+' · '+mode
+ document.querySelector('#full').href=src
+ document.querySelector('#first').textContent=a
+ document.querySelector('#second').textContent=b
+ for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode))
+}
+site.onchange=show
+for(const btn of buttons)btn.onclick=()=>{mode=btn.dataset.mode;show()}
+show()
+</script>
+</html>

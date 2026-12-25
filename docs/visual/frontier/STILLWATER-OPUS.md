@@ -122,6 +122,8 @@ The initial region should include these locations.
 
 Include the secondary locations referenced in the first playable test section of LIVING-WORLD.md and appropriate surrounding locations from world.json.
 
+Review the [approach plans and concept art](approaches/README.md) beginning with Sailbank, Beacon and Buoy. Use [local dimensions](approaches/layouts.json) as blockout proposals tied to world.json. Long Scree remains a future reservation.
+
 The initial route network should support the following.
 
 - Main highway through Stillwater.
