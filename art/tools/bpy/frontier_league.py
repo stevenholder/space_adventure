@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import frontier_kit as fk
+from frontier_curve import card
 from frontier_kit import (box, block, tier, prism, bar, pipe, lathe, slab, parapet,
                           rail, stairs, solid, fine, mark, face, shape, letters, door, bay, window, sides)
 from mathutils import Quaternion, Vector
@@ -38,15 +39,17 @@ sail3 = P('Saffron canvas', 'e2a040', tex='cloth')
 ore = P('Iron ore', '5a4b4c', tex='tarmac', span=3, bump=3.)
 earth = P('Red spoil', 'a55c38', tex='tarmac', span=4, bump=3.)
 leafy = P('Machine green', '7c8a70', tex='steel', metal=.3)
-leaf = P('Dry sage', '8a9550', tex='leaves')
-bloom = P('Fire bush', 'c24a2a', tex='leaves')
+sage = P('Dry sage', 'dcd29c', .85, tex='sprigs', span=1, card=True)
+straw = P('Dry grass', 'f2cf8e', .85, tex='sprigs', span=1, card=True)
+flame = P('Fire bush', 'ff7a3c', .85, tex='sprigs', span=1, card=True)
+moss = P('Machine garden', '7f8a4e', tex='concrete')
 fire = P('Firelit brick', '9c4a1c', tex='concrete', light=.7)
 ink = P('Graphite gasket', '20242a', .8)
 bone = P('Stencil bone', 'e8dcc0', .7)
 glass = P('Smoked glass', '27343b', .12, .3)
 lit = P('Lamp-lit glass', 'f79c2a', .25, light=.75)
 lamp = P('Yard lamp', 'ffc672', .3, light=6)
-hot = P('Molten iron', 'ff6a10', .4, light=1.8)
+hot = P('Molten iron', 'ff7a14', .4, light=1.1)
 ember = P('Hearth glow', 'f04a08', .6, light=1.)
 water = P('Quench water', '2f6a70', .06, .1)
 foam = P('Falling water', 'd4e6e4', .35, alpha=.8)
@@ -888,8 +891,8 @@ def viaduct():
     point('post.1', 47, 9.6, .18, 90)
     point('post.2', 0, -5, w, 180)
     point('work.0', 2.6, 5.4, w, 0)
-    point('door', -44.5, 13.6, .18, 0)
-    point('door', 44.5, 13.6, .18, 0)
+    point('door', -44.5, 13.6, .18, 180)
+    point('door', 44.5, 13.6, .18, 180)
 
 
 # ---- work buildings --------------------------------------------------------------------------------
@@ -1032,37 +1035,37 @@ def shop():
 @piece('Pattern loft: a workshop below, a drawing floor above, a roof yard and an outside stair')
 def loft():
     footing(-10, -8, 10, 8, conc, slabs)
-    wall((10, 7.8), (-10, 7.8), 0, 4, conc, pale, [bay(-4.5, 5.2, 3.75), door(4), window(7.6, 2.4, 1.2, pane=lit, bars=1)])
-    wall((9.8, -8), (9.8, 8), 0, 4, conc, pale, [window(-3, 3, 1.3)])
-    wall((-9.8, 8), (-9.8, -8), 0, 4, conc, pale, [door(3), window(-3, 3, 1.3)])
-    wall((-10, -7.8), (10, -7.8), 0, 4, conc, pale, [door(-6), window(1, 3, 1.3, pane=lit, bars=2), window(6, 3, 1.3)])
-    slab(-10.3, -8.3, 10.3, 8.3, 4.2, wood, .4, pale, iron, holes=[(-1.9, -7.4, 4.8, -5.5)])
-    z = 4.2
+    wall((10, 7.8), (-10, 7.8), 0, 5, conc, pale, [bay(-4.5, 5.2, 4.65), door(4), window(7.6, 2.4, 1.2, pane=lit, bars=1)])
+    wall((9.8, -8), (9.8, 8), 0, 5, conc, pale, [window(-3, 3, 1.3)])
+    wall((-9.8, 8), (-9.8, -8), 0, 5, conc, pale, [door(3), window(-3, 3, 1.3)])
+    wall((-10, -7.8), (10, -7.8), 0, 5, conc, pale, [door(-6), window(1, 3, 1.3, pane=lit, bars=2), window(6, 3, 1.3)])
+    slab(-10.3, -8.3, 10.3, 8.3, 5.2, wood, .4, pale, iron, holes=[(-1.9, -7.4, 5.9, -5.5)])
+    z = 5.2
     wall((10, 7.8), (-10, 7.8), z, 3.8, red, pale, [window(-6, 4, 1.7, .9), window(0, 4, 1.7, .9, pane=lit, bars=3), window(6, 4, 1.7, .9)])
     wall((9.8, -8), (9.8, 8), z, 3.8, red, pale, [door(-5), window(2, 4, 1.7, .9)])
     wall((-9.8, 8), (-9.8, -8), z, 3.8, red, pale, [window(-3, 4, 1.7, .9), window(3, 4, 1.7, .9, pane=lit, bars=3)])
     wall((-10, -7.8), (10, -7.8), z, 3.8, red, pale, [window(-6, 4, 1.7, .9, pane=lit, bars=3), window(6, 4, 1.7, .9)])
-    ribs((10, 8), (-10, 8), z, 8, 4)
-    ribs((-10, -8), (10, -8), z, 8, 4)
-    slab(-10.4, -8.4, 10.4, 8.4, 8.4, slabs, .4, pale, iron)
-    parapet(-10.4, -8.4, 10.4, 8.4, 8.4, cream, cap=iron, gaps=[('e', 3.4, 5.6)])
+    ribs((10, 8), (-10, 8), z, 9, 4)
+    ribs((-10, -8), (10, -8), z, 9, 4)
+    slab(-10.4, -8.4, 10.4, 8.4, 9.4, slabs, .4, pale, iron)
+    parapet(-10.4, -8.4, 10.4, 8.4, 9.4, cream, cap=iron, gaps=[('e', 3.4, 5.6)])
     stairs(-1.7, -6.45, fk.FLOOR, z, 90, dark, hand=ochre, step=wood)
-    rail([(4.75, -5.45), (-1.95, -5.45), (-1.95, -7.5)], z, ochre)
+    rail([(5.85, -5.45), (-1.95, -5.45), (-1.95, -7.5)], z, ochre)
     # Outside: from the yard to the drawing floor, and from there to the roof.
     slab(10, -6, 13.6, -3.6, z, tread, .2, dark)
-    slab(10.4, 3.4, 13.6, 5.6, 8.4, tread, .2, dark)
-    q = stairs(12.6, -3.6, z, 8.4, 0, dark, hand=ochre, step=tread, slope=31.)
-    rail([(11.7, 3.5), (10.5, 3.5)], 8.4, ochre)
-    rail([(10.5, 5.55), (13.5, 5.55), (13.5, 3.5)], 8.4, ochre)
+    slab(10.4, 3.4, 13.6, 5.6, 9.4, tread, .2, dark)
+    q = stairs(12.6, -3.6, z, 9.4, 0, dark, hand=ochre, step=tread, slope=31.)
+    rail([(11.7, 3.5), (10.5, 3.5)], 9.4, ochre)
+    rail([(10.5, 5.55), (13.5, 5.55), (13.5, 3.5)], 9.4, ochre)
     run = z/math.tan(math.radians(fk.SLOPE))
     stairs(12.6, -6-run, 0, z, 0, dark, hand=ochre, step=tread)
     rail([(13.55, -6), (13.55, -3.6)], z, ochre)
     rail([(10.1, -6), (11.7, -6)], z, ochre)
     rail([(11.7, -3.65), (10.1, -3.65)], z, ochre)
     for x, y in ((13.4, -5.8), (13.4, 5.4), (13.4, 3.6)):
-        beam((x, y, -.6), (x, y, z-.2 if y < 0 else 8.2), .2, .2, iron, hard=True)
-    twin((13.4, 3.6, .4), (13.4, -3.6, 4), .7, .2, .2)
-    braces((-10, 8), (-10, -8), .3, 4, 2)
+        beam((x, y, -.6), (x, y, z-.2 if y < 0 else 9.2), .2, .2, iron, hard=True)
+    twin((13.4, 3.6, .4), (13.4, -3.6, 5), .7, .2, .2)
+    braces((-10, 8), (-10, -8), .3, 5, 2)
     bench_(-4, 2, .08, 3.6)
     bench_(-7.6, -5.8, .08, 3, seed=2)
     shelf(6.6, -3.4, .08, 4, 90, seed=3)
@@ -1071,26 +1074,26 @@ def loft():
     bench_(-5, -2, z, 4, seed=6)
     bench_(4, 4.6, z, 4, seed=7)
     shelf(6.4, -1.4, z, 3.6, 90, 2.2, seed=8)
-    roof_kit(-9, -7, 5, 6, 8.4, 3, 4)
-    box(-4, 3, 10.2, 4.6, 3, .14, sail, tilt=9)            # a canvas over the roof yard
+    roof_kit(-9, -7, 5, 6, 9.4, 3, 4)
+    box(-4, 3, 11.2, 4.6, 3, .14, sail, tilt=9)            # a canvas over the roof yard
     for x in (-6.2, -1.8):
         for y in (1.6, 4.4):
             with fine():
-                beam((x, y, 8.4), (x, y, 10+(y-3)*.16), .08, .08, dark)
+                beam((x, y, 9.4), (x, y, 11+(y-3)*.16), .08, .08, dark)
     lantern(-4, 8, 3.6)
     lantern(-1.2, 8, 3.6)
     lantern(-6, -8, 3.4, 180)
-    slashes(9, 8.1, 7, .5)
-    letters('LOFT', -8.6, 8.05, 3.1, .8, 0, rust)
+    slashes(9, 8.1, 8, .5)
+    letters('LOFT', -8.6, 8.05, 3.9, .8, 0, rust)
     place(lathebed, -8.6, 3.4, .08, 90)
     place(hammer, 2.4, -3.2, .08)
-    glow(3.8, (-5, 0), (5, 1), (4, -6.5), drop=.4)
-    glow(8, (-5, -3), (-5, 4), (5, 2), drop=.6)
+    glow(4.8, (-5, 0), (5, 1), (4, -6.5), drop=.4)
+    glow(9, (-5, -3), (-5, 4), (5, 2), drop=.6)
     point('bay', 4.5, 4.6)
     point('door', -4, 8.8)
     point('door', -10.8, -3, turn=270)
     point('door', -6, -8.8, turn=180)
-    point('door', 12.6, -12.6, turn=180)
+    point('door', 12.6, -14.2, turn=180)
     point('stock.0', 8, 5)
     point('stock.1', 8, 3.2)
     point('work.0', -4, .9, 0, 0)
@@ -1098,7 +1101,7 @@ def loft():
     point('work.2', 4, 3.5, z, 0)
     point('post.0', -2.6, 9)
     point('capture', 1, 0)
-    point('roof', 6, 2, 8.4)
+    point('roof', 6, 2, 9.4)
 
 
 @piece('Warehouse: a dock for trucks, stacked goods, an office over the stock')
@@ -2016,7 +2019,8 @@ def terminal():
         solid(s*8, 0, 2.5, .5, .5, 5)
         block(s*13.6, 8.6, 0, .8, 2, 2, conc)
         with fine():
-            heap(s*13.6, 8.6, .8, .9, .9, bloom, 3, 7)
+            for i in range(5):
+                tuft(s*13.6+.6*math.cos(i*1.26), 8.6+.6*math.sin(i*1.26), .7, 1.1, *((flame, 'lupin'), (sage, 'bough'))[i % 2], 3, i)
     for x in (-7, 7):
         bench_(x, -9, g, 3, seed=int(x+20))
     slashes(0, 19.08, h+4.4, .55)
@@ -2330,6 +2334,23 @@ def _belt(x0, x1, z0, z1):
     box(*at(-.5, .9), long, .14, .14, ochre, roll=-a)
 
 
+@piece('Covered conveyor on a truss, a span of 24 metres over a road')
+def beltspan():
+    _belt(-12, 12, 6.2, 6.2)
+    for s in sides:
+        girder((-12, s*1.75, 8.9), (12, s*1.75, 8.9), 3.2, 8, .3, iron, start=0 if s > 0 else 1)
+        for x in (-12, 11.4):
+            beam((x, s*2.6, -.8), (x, s*1.6, 5.6), .45, .45, iron, hard=True)
+            block(x, s*2.7, -.8, .5, 1.2, 1.2, conc)
+        box(0, s*1.95, 7.3, 7, .1, 1.5, rust)
+        slashes(-2, s*2.02, 7.3, .5, 0 if s > 0 else 180)
+        slashes(2, s*2.02, 7.3, .5, 0 if s > 0 else 180)
+    for i in range(9):
+        with fine():
+            beam((-12+3*i, -1.75, 8.9), (-12+3*i, 1.75, 8.9), .2, .2, iron)
+    solid(0, 0, 7.3, 24, 3.8, 3.4)
+
+
 @piece('Covered conveyor that climbs from the ground to 6 m')
 def beltrise():
     _belt(-6, 6, .7, 6.2)
@@ -2448,7 +2469,7 @@ def guard():
 
 @piece('Yard lamp with twin arms')
 def lamppost():
-    block(0, 0, -.5, .9, .8, .8, conc)
+    block(0, 0, -1.4, .9, .8, .8, conc)
     beam((0, 0, .9), (0, 0, 7), .2, .2, iron)
     solid(0, 0, 3, .3, .3, 6)
     for s in sides:
@@ -2527,11 +2548,11 @@ def stall():
     solid(0, .9, .5, 4.4, 1, 1)
     box(0, .9, .8, 4.4, 1, .08, wood)
     box(0, 1.38, .4, 4.4, .06, .8, red)
-    for i, c in enumerate((sail, sail3, leaf, bloom)):
+    for i, c in enumerate((sail, sail3, moss, red)):
         produce(-1.6+i*1.06, 1, .86, c, i)
     for i in range(3):
         crate(-1.7+i*1.2, -1.2, 0, .8 if i != 1 else .6, (wood, ochre, wood)[i], 10*i)
-        produce(-1.7+i*1.2, -1.2, (.8, .6, .8)[i], (leaf, sail3, sail)[i], i+5, .7, .6)
+        produce(-1.7+i*1.2, -1.2, (.8, .6, .8)[i], (moss, sail3, sail)[i], i+5, .7, .6)
     box(0, 1.5, 2.5, .24, .24, .36, lamp)
     with fine():
         bar((0, 1.5, 2.7), (0, 1.5, 3), .02, ink, 4)
@@ -2570,11 +2591,12 @@ def checkpoint():
     unit(0, 0, 3.1, 1.2, 1, .7)
     slashes(0, 1.62, .62, .32)
     block(3.1, 1.2, -.3, 1.2, .6, .6, ochre)
-    beam((3.1, 1.2, 1), (9.6, 1.2, 1.5), .16, .16, bone)
+    up = Vector((2.6, 0, 6))                                   # the boom, up
+    beam(Vector((3.1, 1.2, 1)), Vector((3.1, 1.2, 1))+up, .16, .16, bone)
     with fine():
         for i in range(4):
-            beam((3.9+i*1.5, 1.2, 1.06+i*.115), (4.6+i*1.5, 1.2, 1.114+i*.115), .18, .18, red)
-    box(6.4, 1.2, 1.2, .3, .3, .3, lamp)
+            beam(Vector((3.1, 1.2, 1))+up*(.12+i*.23), Vector((3.1, 1.2, 1))+up*(.23+i*.23), .18, .18, red)
+    box(5.7, 1.2, 7.1, .3, .3, .3, lamp)
     for x, y in ((-3.6, 1), (-3.6, -2)):
         tier(x, y, -.3, 1.1, 1.1, 2.4, .6, 2.2, conc)
     point('post.0', 2.4, 2.6)
@@ -2911,22 +2933,16 @@ def planter():
     rng = random.Random(5)
     for i in range(9):
         a, r = rng.uniform(0, 6.28), rng.uniform(.1, .7)
-        tuft(r*math.cos(a), r*math.sin(a), .8, rng.uniform(.4, .75), (bloom, leaf, bloom, sail3)[i % 4], i)
+        tuft(r*math.cos(a), r*math.sin(a), .72, rng.uniform(.6, 1.), *((flame, 'lupin'), (sage, 'bough'), (flame, 'lupin'), (straw, 'reed'))[i % 4], 3, i)
 
 
-def tuft(x, y, z, h, c, seed=1, n=7):
-    """Blades that lean out of one root."""
+def tuft(x, y, z, h, c=sage, cell='bough', n=3, seed=1, w=1.):
+    """Sprigs that stand crossed on one root."""
     rng = random.Random(seed)
     for i in range(n):
-        a = math.tau*i/n+rng.uniform(-.3, .3)
-        d, s = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
-        k = h*rng.uniform(.7, 1.15)
-        p = Vector((x, y, z))
-        w = .09*h/.5
-        for q in sides:
-            o = Vector((0, 0, 0))+d*.004*q
-            face([p-s*w+o, p+s*w+o, p+d*k*.35+s*w*.8+Vector((0, 0, k*.7))+o, p+d*k*.35-s*w*.8+Vector((0, 0, k*.7))+o], c, d*q)
-            face([p+d*k*.35-s*w*.8+Vector((0, 0, k*.7))+o, p+d*k*.35+s*w*.8+Vector((0, 0, k*.7))+o, p+d*k*.75+Vector((0, 0, k))+o], c, d*q+Vector((0, 0, q)))
+        a = math.pi*(i+rng.uniform(-.2, .2))/n
+        k = h*rng.uniform(.85, 1.15)
+        card((x, y, z), (.25*k*math.cos(a+1.57), .25*k*math.sin(a+1.57), k), (w*k*math.cos(a), w*k*math.sin(a), 0), cell, c, .1)
 
 
 @piece('Dry brush of the high basin')
@@ -2934,23 +2950,24 @@ def brush():
     rng = random.Random(8)
     for i in range(10):
         a, r = rng.uniform(0, 6.28), rng.uniform(0, 1.3)
-        tuft(r*math.cos(a), r*math.sin(a), -.08, rng.uniform(.5, 1.2), (leaf, leaf, bloom, sail3)[i % 4], i, 8)
+        tuft(r*math.cos(a), r*math.sin(a), -.1, rng.uniform(.8, 1.5), *((sage, 'bough'), (straw, 'reed'), (sage, 'bough'), (flame, 'lupin'))[i % 4], 3, i)
     solid(0, 0, .2, .5, .5, .5)
 
 
 @piece('A thorn tree that lives on cooling water')
 def tree():
     rng = random.Random(3)
-    fk.sk.tube([(0, 0, -.3), (.15, .1, 1.3), (-.1, .25, 2.6)], .17, wood, 7, smooth=True)
+    fk.sk.tube([(0, 0, -.4), (.18, .1, 1.3), (-.1, .25, 2.6)], .17, wood, 7, smooth=True)
     solid(0, .1, 1.3, .4, .4, 2.6)
-    for i in range(7):
-        a = math.tau*i/7
-        d = rng.uniform(1.1, 1.9)
-        e = Vector((d*math.cos(a), .2+d*math.sin(a), 3.2+rng.uniform(-.2, .9)))
-        if i % 2 == 0:
-            beam((-.1, .25, 2.4), e, .09, .09, wood)
-        heap(e.x, e.y, e.z-.4, rng.uniform(1, 1.4), rng.uniform(.8, 1.2), leaf, i, 7)
-    heap(0, .2, 3.6, 1.6, 1.3, leaf, 20, 8)
+    for i in range(5):                                         # flat crowns, one over the other, as a thorn grows
+        a = math.tau*i/5
+        e = Vector((1.5*math.cos(a), .2+1.5*math.sin(a), 3.3+.9*(i % 2)))
+        fk.sk.tube([(-.1, .25, 2.4), tuple((e+Vector((0, 0, 2.2)))/2), tuple(e)], .06, wood, 5, smooth=True)
+        for k in range(8):
+            b = math.tau*k/8+rng.uniform(-.3, .3)
+            d = Vector((math.cos(b), math.sin(b), rng.uniform(.15, .6) if k % 2 else rng.uniform(.8, 1.5)))
+            t = Vector((-math.sin(b), math.cos(b), 0))
+            card(e-d*.25, d*rng.uniform(1.2, 1.7), t*rng.uniform(1.3, 1.8), 'bough', sage, .15, (d.x, d.y, 1.4))
 
 
 @piece('Concrete road block')
@@ -3144,17 +3161,17 @@ def monument():
 @piece('Landing pad, thirteen metres in radius, painted slabs with lamps')
 def pad():
     n = 40
-    prism([(13*math.cos(math.tau*i/n), 13*math.sin(math.tau*i/n)) for i in range(n)], -.9, .06, conc, top=slabs)
-    solid(0, 0, -.45, 18, 18, 1)
-    ring = lambda r, w, c, on=1., z=.075: [face([(q*math.cos(t), q*math.sin(t), z) for q, t in ((r-w/2, math.tau*i/n), (r+w/2, math.tau*i/n), (r+w/2, math.tau*(i+on)/n), (r-w/2, math.tau*(i+on)/n))], c, (0, 0, 1)) for i in range(n)]
+    prism([(13*math.cos(math.tau*i/n), 13*math.sin(math.tau*i/n)) for i in range(n)], -.9, .12, conc, top=slabs)
+    fk.disc_solid(0, 0, 13, -.9, .12, 12)
+    ring = lambda r, w, c, on=1., z=.135: [face([(q*math.cos(t), q*math.sin(t), z) for q, t in ((r-w/2, math.tau*i/n), (r+w/2, math.tau*i/n), (r+w/2, math.tau*(i+on)/n), (r-w/2, math.tau*(i+on)/n))], c, (0, 0, 1)) for i in range(n)]
     ring(12.4, .8, ochre)
     ring(9.6, .3, bone, .6)
     for i in sides:
         a = i*2.2
-        face([(a-2.7, -4.2, .075), (a-.6, -4.2, .075), (a+2.7, 4.2, .075), (a+.6, 4.2, .075)], bone, (0, 0, 1))
+        face([(a-2.7, -4.2, .135), (a-.6, -4.2, .135), (a+2.7, 4.2, .135), (a+.6, 4.2, .135)], bone, (0, 0, 1))
     for i in range(12):
         a = math.tau*(i+.5)/12
-        box(12.4*math.cos(a), 12.4*math.sin(a), .12, .36, .36, .14, lamp)
+        box(12.4*math.cos(a), 12.4*math.sin(a), .18, .36, .36, .14, lamp)
 
 
 @piece('Slab path, four by four metres')
