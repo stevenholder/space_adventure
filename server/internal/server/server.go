@@ -2317,6 +2317,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		Headshots:     true,
 		Protect:       s.protectEnt,
 		Bodies:        s.pvpBodies(c), // Phase 31: players, where PvP is on
+		Wall:          s.wallAhead,
 	}
 	// Phase 30: a gun loses 1 durability per ShotsPerWear shots fired,
 	// counted on the instance (loop defaults: it survives a reconnect).
@@ -2328,7 +2329,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	// the client's direction is not where the shot went; drawing it would put
 	// every player's tracer along a line that disagrees with the hit markers.
 	rayOrigin := sim.Vec(ray.Origin)
-	dist := wp.MaxRange
+	dist := ray.Reach
 	if found {
 		dist = rayOrigin.Sub(hit.Point).Len()
 	}
