@@ -14,10 +14,14 @@ import (
 	"space-adventure/server/internal/terrain"
 )
 
-// PadDist is pad_dist (GDD "Phase 5"): the landing pad sits this far from
+// PadDist is pad_dist (GDD "Phase 5"): the first berth sits this far from
 // spawn along the spawn bearing rotated −90° about up — perpendicular to
-// the rover's parking bearing, so the two never share ground.
-const PadDist = 25.0
+// the rover's parking bearing, so the two never share ground, and north of the
+// port wall and the cart lane (docs/HAVEN.md "Landing field").
+const PadDist = 35.0
+
+// Berths is how many the row has, 10 m apart: a fifth would stand in the gate.
+const Berths = 4
 
 // padMinSep is the pad scan's occupancy radius: a slot within this of an
 // existing ship is skipped, so a second buyer's ship takes the next
@@ -71,15 +75,15 @@ func (s *ShipState) Bank() *SeatBank { return &s.SeatBank }
 
 // SpawnShip places a ship on the pad (GDD "Phase 5" rule table):
 // pad_dist from spawn along the spawn bearing rotated −90° about up,
-// walkable-retry k at +10 m steps — the rover's scan on a different
+// walkable-retry k at +10 m steps (Berths of them) — the rover's scan on a different
 // bearing — skipping any slot within padMinSep of a position in occupied.
 func SpawnShip(t *terrain.Field, occupied []Vec) (pos Vec, quat Quat) {
 	up0 := terrain.Normalize(terrain.SpawnDir)
 	bearing := rotateAboutAxis(SpawnState(t).Facing, up0, -math.Pi/2)
-	return padScan(t, up0, bearing, PadDist, 10, 7, occupied)
+	return padScan(t, up0, bearing, PadDist, 10, Berths, occupied)
 }
 
-// ShipID is the scout ship, the one ship there is: what a station lends.
+// ShipID is the scout ship nobody made in particular: what a station lends.
 const ShipID = "ship.v1"
 
 var _ = protocol.EntityTypeShip // the kind flight.go registers against

@@ -2975,6 +2975,102 @@
         "qty": 1
       },
       "xp": 640
+    },
+    {
+      "id": "recipe.ship.scout.rivet",
+      "name": "Rivet Scout",
+      "level": 10,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 60,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.hull",
+          "qty": 4
+        },
+        {
+          "item": "comp.engine",
+          "qty": 2
+        },
+        {
+          "item": "mat.core",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "ship.scout.rivet",
+        "qty": 1
+      },
+      "xp": 930
+    },
+    {
+      "id": "recipe.ship.scout.lumen",
+      "name": "Lumen Scout",
+      "level": 10,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 60,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.hull",
+          "qty": 4
+        },
+        {
+          "item": "comp.engine",
+          "qty": 2
+        },
+        {
+          "item": "mat.core",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "ship.scout.lumen",
+        "qty": 1
+      },
+      "xp": 930
+    },
+    {
+      "id": "recipe.ship.scout.switchback",
+      "name": "Switchback Scout",
+      "level": 10,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 60,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.hull",
+          "qty": 4
+        },
+        {
+          "item": "comp.engine",
+          "qty": 2
+        },
+        {
+          "item": "mat.core",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "ship.scout.switchback",
+        "qty": 1
+      },
+      "xp": 930
     }
   ]
 }

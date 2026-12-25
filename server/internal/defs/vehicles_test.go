@@ -12,7 +12,7 @@ import (
 	"space-adventure/server/data"
 )
 
-// The ship keeps the numbers it had in code (#333); the rover has those of its second model.
+// The rover has the numbers of its second model, the ship those of the scout (docs/SCOUT.md).
 func TestVehicleRows(t *testing.T) {
 	reg, err := Load()
 	if err != nil {
@@ -27,19 +27,18 @@ func TestVehicleRows(t *testing.T) {
 		len(r.Hull.Spheres) != 3 || r.Hull.Spheres[0] != (HullSphere{At: [3]float64{0, 1.05, 0.80}, R: 1.00}) {
 		t.Errorf("rover %+v", r)
 	}
-	if s.Moves != MovesAir || len(s.Seats) != 3 || s.Seats[0].Pos != [3]float64{0, 1.44, 1.90} || s.Exit != [3]float64{4, 0, 1.5} ||
-		s.Hull.Box.Center != [3]float64{0, 1.30, 0} || s.Hull.Box.Half != [3]float64{1.40, 1.30, 3.60} ||
-		len(s.Hull.Spheres) != 3 || s.Hull.Spheres[0] != (HullSphere{At: [3]float64{0, 1.30, 2.40}, R: 1.40}) {
+	if s.Moves != MovesAir || len(s.Seats) != 1 || s.Seats[0].Eye != [3]float64{0, 2.15, 0.85} || s.Exit != [3]float64{2.4, 0, 0.9} ||
+		s.Hull.Box.Half != [3]float64{0.90, 1.25, 4.40} || len(s.Hull.Rooms) != 5 || len(s.Hull.Spheres) != 5 {
 		t.Errorf("ship %+v", s)
 	}
 	// What a client from before the list still reads.
 	if e := reg.Entities["vehicle"]; e.Asset != "vehicle.rover.v2" || e.MaxHealth != 200 || e.Hitbox != (Hitbox{1.6, 2.2}) || e.Damageable {
 		t.Errorf("vehicle entity %+v", e)
 	}
-	if e := reg.Entities["ship"]; e.Asset != "ship.v1" || e.MaxHealth != 400 || e.Hitbox != (Hitbox{2.0, 2.6}) || e.Damageable {
+	if e := reg.Entities["ship"]; e.Asset != "ship.scout" || e.MaxHealth != 400 || e.Hitbox != (Hitbox{2.4, 3.0}) || e.Damageable {
 		t.Errorf("ship entity %+v", e)
 	}
-	if r.Cargo != 400 || s.Cargo != 1500 {
+	if r.Cargo != 400 || s.Cargo != 400 {
 		t.Error("the holds are not what they were")
 	}
 	for id := range reg.Vehicles {
@@ -105,6 +104,28 @@ func TestGroundVehicleMakes(t *testing.T) {
 	}
 }
 
+// The makes of the scout look different and are the same ship.
+func TestScoutMakes(t *testing.T) {
+	reg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, cost := reg.Vehicles["ship.v1"], reg.Recipes["recipe.ship.v1"]
+	for _, maker := range []string{"rivet", "lumen", "switchback"} {
+		id := "ship.scout." + maker
+		v, r := reg.Vehicles[id], reg.Recipes["recipe."+id]
+		if v == nil || r.Output.Vehicle != id || v.Asset != id || v.Name == plain.Name {
+			t.Errorf("%s: row %+v, recipe %+v", id, v, r)
+			continue
+		}
+		same := *v
+		same.ID, same.Name, same.Asset = plain.ID, plain.Name, plain.Asset
+		if !reflect.DeepEqual(&same, plain) || !reflect.DeepEqual(r.Inputs, cost.Inputs) || r.Station != cost.Station || r.Level != cost.Level {
+			t.Errorf("%s is not the same ship: %+v, %+v", id, v, r)
+		}
+	}
+}
+
 func TestVehicleRowsRefused(t *testing.T) {
 	good, err := fs.ReadFile(data.FS, "vehicles.json")
 	if err != nil {
@@ -114,7 +135,7 @@ func TestVehicleRowsRefused(t *testing.T) {
 		"moves":   {`"moves": "air"`, `"moves": "water"`},
 		"id":      {`"id": "ship.v1"`, `"id": "mat.parts"`}, // an item
 		"twice":   {`"id": "ship.v1"`, `"id": "vehicle.rover"`},
-		"spheres": {`"r": 1.40`, `"r": 0`},
+		"spheres": {`"r": 1.25`, `"r": 0`},
 		"health":  {`"health": 400`, `"health": 0`},
 	} {
 		bad := strings.Replace(string(good), c[0], c[1], 1)

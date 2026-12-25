@@ -685,6 +685,48 @@
       }
     },
     {
+      "output": "ship.scout.rivet",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 10,
+      "seconds": 60,
+      "inputs": {
+        "comp.hull": 4,
+        "comp.engine": 2,
+        "mat.core": 1,
+        "comp.avionics": 1
+      }
+    },
+    {
+      "output": "ship.scout.lumen",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 10,
+      "seconds": 60,
+      "inputs": {
+        "comp.hull": 4,
+        "comp.engine": 2,
+        "mat.core": 1,
+        "comp.avionics": 1
+      }
+    },
+    {
+      "output": "ship.scout.switchback",
+      "qty": 1,
+      "station": "dock",
+      "skill": "construction",
+      "level": 10,
+      "seconds": 60,
+      "inputs": {
+        "comp.hull": 4,
+        "comp.engine": 2,
+        "mat.core": 1,
+        "comp.avionics": 1
+      }
+    },
+    {
       "output": "vehicle.buggy.neutral",
       "qty": 1,
       "station": "dock",
@@ -1076,6 +1118,15 @@
     },
     "ship.v1": {
       "$comment": "Phase 24: no sell value; XP fixed.",
+      "xp": 930
+    },
+    "ship.scout.rivet": {
+      "xp": 930
+    },
+    "ship.scout.lumen": {
+      "xp": 930
+    },
+    "ship.scout.switchback": {
       "xp": 930
     },
     "vehicle.buggy.neutral": {

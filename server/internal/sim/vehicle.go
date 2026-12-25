@@ -125,16 +125,16 @@ func SpawnOwnedRover(t *terrain.Field, occupied []Vec) (pos Vec, quat Quat) {
 	return padScan(t, up0, SpawnState(t).Facing, RoverSpawnDist, 10, 7, occupied)
 }
 
-// DockSpawnDist is how far in front of a dock's centre its vehicles park:
-// clear of the 6 m pad (3 m half-width) by the rover's own half-length.
-const DockSpawnDist = 5.5
+// DockClear is how far from a dock's centre the near end of its vehicles is:
+// off the 6 m pad (3 m half-width) and a step more.
+const DockClear = 3.7
 
-// SpawnAtDock parks a vehicle at a dock (Phase 24): DockSpawnDist in front
+// SpawnAtDock parks v at a dock (Phase 24): its tail DockClear in front
 // of dockPos along dockForward, walkable-retry at +2 m steps, skipping any
 // slot within padMinSep of an occupied position; it faces away from the
 // dock (along dockForward).
-func SpawnAtDock(t *terrain.Field, dockPos, dockForward Vec, occupied []Vec) (pos Vec, quat Quat) {
-	return padScan(t, dockPos, dockForward, DockSpawnDist, 2, 7, occupied)
+func SpawnAtDock(t *terrain.Field, v *defs.Vehicle, dockPos, dockForward Vec, occupied []Vec) (pos Vec, quat Quat) {
+	return padScan(t, dockPos, dockForward, DockClear+v.Hull.Box.Half[2], 2, 7, occupied)
 }
 
 // padScan is the shared parking scan: from the ground point under from,

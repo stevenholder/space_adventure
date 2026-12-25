@@ -62,7 +62,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Panel (`comp.panel`) | 1 | bench | engineering | 1 | 5 | Steel Plate ×2, Casing ×1 |
 | Machine Core (`comp.machinecore`) | 1 | bench | engineering | 3 | 8 | Gear ×2, Circuit ×1 |
 
-## Final (72)
+## Final (75)
 
 | Output | Qty | Station | Skill | Lvl | s | Inputs |
 |---|---|---|---|---|---|---|
@@ -138,6 +138,9 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Rivet Utility Rover (`vehicle.utility.rivet`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1, Panel ×2 |
 | Lumen Utility Rover (`vehicle.utility.lumen`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1, Panel ×2 |
 | Switchback Utility Rover (`vehicle.utility.switchback`) | 1 | dock | construction | 5 | 30 | Chassis ×1, Wheel Set ×1, Engine ×1, Panel ×2 |
+| Rivet Scout (`ship.scout.rivet`) | 1 | dock | construction | 10 | 60 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1 |
+| Lumen Scout (`ship.scout.lumen`) | 1 | dock | construction | 10 | 60 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1 |
+| Switchback Scout (`ship.scout.switchback`) | 1 | dock | construction | 10 | 60 | Hull Section ×4, Engine ×2, Power Core ×1, Avionics ×1 |
 
 ## Raw bill per final (one unit, fractional where a recipe makes several)
 
@@ -213,3 +216,6 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Rivet Utility Rover | Iron Ore 22, Scrap 12, Carbon 9, Resin 4, Sulfur 3, Ice 2, Copper Ore 2 |
 | Lumen Utility Rover | Iron Ore 22, Scrap 12, Carbon 9, Resin 4, Sulfur 3, Ice 2, Copper Ore 2 |
 | Switchback Utility Rover | Iron Ore 22, Scrap 12, Carbon 9, Resin 4, Sulfur 3, Ice 2, Copper Ore 2 |
+| Rivet Scout | Iron Ore 41, Carbon 24.5, Scrap 24, Copper Ore 14, Resin 11, Sulfur 9.5, Ice 5, Silica Sand 2, Crystal 2 |
+| Lumen Scout | Iron Ore 41, Carbon 24.5, Scrap 24, Copper Ore 14, Resin 11, Sulfur 9.5, Ice 5, Silica Sand 2, Crystal 2 |
+| Switchback Scout | Iron Ore 41, Carbon 24.5, Scrap 24, Copper Ore 14, Resin 11, Sulfur 9.5, Ice 5, Silica Sand 2, Crystal 2 |
