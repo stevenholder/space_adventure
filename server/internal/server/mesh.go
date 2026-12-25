@@ -415,6 +415,9 @@ func (s *Server) meshUpkeep(ctx context.Context) {
 		}
 		s.meshCheck(ctx)
 		s.vehicleCheck(ctx)
+		if err := s.removeLostStructures(ctx); err != nil && ctx.Err() == nil {
+			log.Printf("structures: whose are left: %v", err)
+		}
 		s.structWriteMu.Lock()
 		if !m.unsaved.empty() {
 			s.meshWrite(nil, nil, nil)

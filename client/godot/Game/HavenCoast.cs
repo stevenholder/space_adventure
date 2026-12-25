@@ -376,7 +376,7 @@ internal static class HavenCoast
     }
 
     public static IEnumerable<int> Install(MeshInstance3D planet, TerrainField ground,
-        Godot.Environment env, DirectionalLight3D sun, uint seed)
+        Godot.Environment env, DirectionalLight3D sun, uint seed, HavenGrove grove = null)
     {
         env.BackgroundMode = Godot.Environment.BGMode.Sky;
         env.BackgroundEnergyMultiplier = .94f;
@@ -427,7 +427,8 @@ internal static class HavenCoast
         var reach=new Vector3(-.5f,0,.8660254f);
         fill.LookAtFromPosition(basin*1569+reach*39-reach.Cross(basin)*26,basin*1500-reach*7,basin);
         yield return 42;
-        foreach (int step in Scatter(planet, ground, seed)) yield return step;
+        foreach (int step in Scatter(planet, ground, seed, grove)) yield return step;
+        if (grove != null) planet.AddChild(grove);
     }
 
     // Bake local contact darkening once. The populated cap lies on +Y.
@@ -462,7 +463,7 @@ internal static class HavenCoast
     }
 
     // A handful of instanced meshes, rooted on the same sphere as movement.
-    private static IEnumerable<int> Scatter(MeshInstance3D root, TerrainField field, uint seed)
+    private static IEnumerable<int> Scatter(MeshInstance3D root, TerrainField field, uint seed, HavenGrove grove)
     {
         var rng = new RandomNumberGenerator { Seed=seed };
         float Rand(float a,float b) => rng.RandfRange(a,b);
@@ -713,6 +714,12 @@ internal static class HavenCoast
                 var leaf=new Basis(new Quaternion(Vector3.Up,up)).ScaledLocal(new(radius,1,radius*.8f));
                 pads.Add(new(leaf,up*(1500.108f+j*.002f)));
             }
+        }
+        // After every draw, so that the rest of the planet stays as it was.
+        if (grove != null)
+        {
+            foreach (var wild in new[]{remote,canopy,basalt}) wild.RemoveAll(t => HavenGrove.Covers(t.Origin));
+            brush.RemoveAll(t => grove.InTheWay(t.Origin)); // the grass stays, between the trees
         }
         Batch(root,"Floating rosettes",new CylinderMesh { TopRadius=1,BottomRadius=.91f,Height=.012f, RadialSegments=10 },
             pads,"276447","b2cd47","shader_type spatial; void fragment(){ALBEDO=COLOR.rgb; ROUGHNESS=.43;}",true,true);

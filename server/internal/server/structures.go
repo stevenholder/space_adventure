@@ -16,6 +16,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -406,6 +407,40 @@ func (s *Server) removeOwnedStructures(want map[string]bool) {
 			log.Printf("structures: deleting for a kicked owner: %v", err)
 		}
 	}
+}
+
+// removeLostStructures takes away what characters that are no more have built
+// here (#308). The site runs on every mesh host, and its delete reaches the
+// world of its own host and the rows only; a row written after the delete, by a
+// party member at the chest for instance, goes with the rest. No lock held.
+func (s *Server) removeLostStructures(ctx context.Context) error {
+	s.mu.Lock()
+	lost := map[string]bool{}
+	for _, e := range s.world.Ents {
+		if st := structureOf(e); st != nil && st.Owner != "" {
+			lost[st.Owner] = true
+		}
+	}
+	for _, c := range s.clients {
+		if c.ident != nil {
+			delete(lost, c.ident.token) // meshCheck ends the session first
+		}
+	}
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	have, err := s.store.Tokens(ctx, slices.Collect(maps.Keys(lost)))
+	if err != nil {
+		return err
+	}
+	for token := range have {
+		delete(lost, token)
+	}
+	if len(lost) > 0 {
+		log.Printf("structures: removing those of %d deleted character(s)", len(lost))
+		s.removeOwnedStructures(lost)
+	}
+	return nil
 }
 
 // structureFor resolves id for requester c — cmdWorld.FindStructure.

@@ -256,6 +256,13 @@ uniform float metallic = 0.0;
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform float normal_scale = 0.0;
+uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D metal_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform vec4 rough_ch = vec4(0.0, 1.0, 0.0, 0.0);
+uniform vec4 metal_ch = vec4(0.0, 0.0, 1.0, 0.0);
+uniform vec3 glow : source_color = vec3(0.0);
+uniform sampler2D glow_tex : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float glow_energy = 1.0;
 void vertex() {
     POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
     POSITION.z = (1.0 - (1.0 - POSITION.z / POSITION.w) * 0.02) * POSITION.w;
@@ -264,9 +271,21 @@ void fragment() {
     ALBEDO = albedo.rgb * texture(albedo_tex, UV).rgb;
     NORMAL_MAP = texture(normal_tex, UV).rgb;
     NORMAL_MAP_DEPTH = normal_scale;
-    ROUGHNESS = roughness;
-    METALLIC = metallic;
+    ROUGHNESS = roughness * dot(texture(rough_tex, UV), rough_ch);
+    METALLIC = metallic * dot(texture(metal_tex, UV), metal_ch);
+    EMISSION = glow * texture(glow_tex, UV).rgb * glow_energy;
 }" };
+
+        private const float BakedTone = .6f;
+
+        /// <summary>The weights that read one channel of a packed map (grey reads red).</summary>
+        private static Vector4 Channel(BaseMaterial3D.TextureChannel c) => c switch
+        {
+            BaseMaterial3D.TextureChannel.Green => new Vector4(0, 1, 0, 0),
+            BaseMaterial3D.TextureChannel.Blue => new Vector4(0, 0, 1, 0),
+            BaseMaterial3D.TextureChannel.Alpha => new Vector4(0, 0, 0, 1),
+            _ => new Vector4(1, 0, 0, 0),
+        };
 
         private static readonly Dictionary<Material, Material> FpCopies = new Dictionary<Material, Material>();
 
@@ -300,6 +319,9 @@ void fragment() {
                             if (mi.Name == "arms" && bm.ResourceName == "skin" && root.HasMeta("asset")
                                 && ((string)root.GetMeta("asset") is "char.player" or "char.player.f"))
                                 albedo = new Color(albedo.R * .61f, albedo.G * .61f, albedo.B * .61f, albedo.A);
+                            // A baked item is painted for daylight; that light at 40 cm bleached it.
+                            else if (bm.RoughnessTexture != null && bm.MetallicTexture != null)
+                                albedo = new Color(albedo.R * BakedTone, albedo.G * BakedTone, albedo.B * BakedTone, albedo.A);
                             sm.SetShaderParameter("albedo", albedo);
                             sm.SetShaderParameter("roughness", bm.Roughness);
                             sm.SetShaderParameter("metallic", bm.Metallic);
@@ -308,6 +330,25 @@ void fragment() {
                             {
                                 sm.SetShaderParameter("normal_tex", bm.NormalTexture);
                                 sm.SetShaderParameter("normal_scale", bm.NormalScale);
+                            }
+                            // A baked item (art/tools/bpy/bake_item.py) carries its metal, wear and lamps in maps.
+                            if (bm.RoughnessTexture != null)
+                            {
+                                sm.SetShaderParameter("rough_tex", bm.RoughnessTexture);
+                                sm.SetShaderParameter("rough_ch", Channel(bm.RoughnessTextureChannel));
+                            }
+                            if (bm.MetallicTexture != null)
+                            {
+                                sm.SetShaderParameter("metal_tex", bm.MetallicTexture);
+                                sm.SetShaderParameter("metal_ch", Channel(bm.MetallicTextureChannel));
+                            }
+                            if (bm.EmissionEnabled)
+                            {
+                                // Godot adds the texture to the colour or multiplies them (the glTF rule).
+                                bool add = bm.EmissionTexture != null && bm.EmissionOperator == BaseMaterial3D.EmissionOperatorEnum.Add;
+                                sm.SetShaderParameter("glow", add ? Colors.White : bm.Emission);
+                                sm.SetShaderParameter("glow_energy", bm.EmissionEnergyMultiplier);
+                                if (bm.EmissionTexture != null) sm.SetShaderParameter("glow_tex", bm.EmissionTexture);
                             }
                             FpCopies[src] = fp = sm;
                         }

@@ -21,8 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import box, out_path, write_glb
 from gen_nodes import MATERIALS, _tool, shift, tilt_x
 import math  # Phase 32 sockets
-from glb import Node  # Phase 32 attachments
-from gen_nodes import _rot_x, tilt_z  # Phase 32
+from gen_nodes import _rot_x  # Phase 32
 
 # Palette: the Scrapyard Comic rifle the box model had (client Models.Rifle).
 # Display colours, written straight into COLOR_0 like every glb.py asset
@@ -52,10 +51,6 @@ MUZZLE = (0.0, 0.155, -0.425)  # barrel tip
 # inside, near the front.
 def RIFLE_GRIP():
     return shift(tilt_x(box(0.0, 0.0, 0.0, 0.032, 0.10, 0.044, GRIP_C), -14), 0.0, 0.0675, 0.021)   # 32 x 44 mm: a hand closes round it
-
-
-def PISTOL_GRIP():
-    return shift(tilt_x(box(0.0, 0.0, 0.0, 0.028, 0.10, 0.04, GRIP_C), -16), 0.0, 0.0275, 0.021)
 
 
 # Pose anatomy pass: a receiver is narrow where the firing hand's web sits
@@ -98,10 +93,10 @@ def build_rifle():
     t += box(0.0, FORE_Y, -0.29, FORE_W, FORE_H, 0.20, GRIP_C)    # fore-end (arms pass 3: 55 x 60 -> FORE_W x FORE_H, the support hand's fingers reach round it)
     t += box(0.0, 0.155, -0.40, 0.03, 0.03, 0.06, METAL)       # barrel
     t += box(0.0, 0.155, -0.425, 0.04, 0.04, 0.03, METAL)      # muzzle brake
-    t += box(-0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)   # rear sight: a notch,
-    t += box(0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)    # so ADS sees through it
-    t += box(0.0, 0.205, -0.37, 0.015, 0.03, 0.02, ACCENT)     # front post
-    return t
+    irons = box(-0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)   # rear sight: a notch,
+    irons += box(0.012, 0.205, -0.02, 0.008, 0.03, 0.03, METAL)    # so ADS sees through it
+    irons += box(0.0, 0.205, -0.37, 0.015, 0.03, 0.02, ACCENT)     # front post
+    return t, irons
 
 
 # ---- the rest of the armoury ---------------------------------------------------
@@ -127,11 +122,11 @@ def build_smg():
     t += box(0.0, FORE_Y, -0.27, FORE_W, FORE_H, 0.13, GRIP_C)    # fore-end shroud (arms pass 3: was 60 x 60)
     t += box(0.0, 0.155, -0.36, 0.035, 0.035, 0.05, METAL)     # barrel shroud
     t += box(0.0, 0.155, -0.39, 0.024, 0.024, 0.02, SMG_ACCENT)  # muzzle ring
-    t += box(-0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)  # rear notch
-    t += box(0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)
-    t += box(0.0, 0.20, -0.33, 0.012, 0.025, 0.015, SMG_ACCENT)  # front post
+    irons = box(-0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)  # rear notch
+    irons += box(0.011, 0.20, -0.04, 0.007, 0.025, 0.025, METAL)
+    irons += box(0.0, 0.20, -0.33, 0.012, 0.025, 0.015, SMG_ACCENT)  # front post
     t += box(0.032, 0.16, -0.10, 0.01, 0.02, 0.05, SMG_ACCENT)  # charging handle
-    return t
+    return t, irons
 
 
 DMR_BODY = (0.24, 0.27, 0.22)       # dark olive
@@ -155,75 +150,21 @@ def build_dmr():
     t += box(0.0, 0.205, -0.08, 0.014, 0.02, 0.24, METAL)      # rail
     # Scope: a HOLLOW tube (four walls) with a reticle at the objective, so
     # aiming down it looks THROUGH the tube instead of at a solid block.
+    irons = []
     for z0, ln, half in ((-0.08, 0.20, 0.020), (0.03, 0.03, 0.025), (-0.19, 0.03, 0.0275)):
         w = 0.005
-        t += box(0.0, 0.245 + half - w / 2, z0, half * 2, w, ln, METAL)   # top
-        t += box(0.0, 0.245 - half + w / 2, z0, half * 2, w, ln, METAL)   # bottom
-        t += box(half - w / 2, 0.245, z0, w, half * 2, ln, METAL)         # right
-        t += box(-half + w / 2, 0.245, z0, w, half * 2, ln, METAL)        # left
-    t += box(0.0, 0.245, -0.18, 0.001, 0.036, 0.002, (0.02, 0.02, 0.02))  # reticle: vertical
-    t += box(0.0, 0.245, -0.18, 0.036, 0.001, 0.002, (0.02, 0.02, 0.02))  # reticle: horizontal
-    t += box(0.0, 0.245, -0.18, 0.003, 0.003, 0.002, DMR_GLASS)          # glowing centre dot
-    t += box(0.0, 0.205, -0.03, 0.02, 0.04, 0.02, METAL)       # scope mount rear
-    t += box(0.0, 0.205, -0.15, 0.02, 0.04, 0.02, METAL)       # scope mount front
+        irons += box(0.0, 0.245 + half - w / 2, z0, half * 2, w, ln, METAL)   # top
+        irons += box(0.0, 0.245 - half + w / 2, z0, half * 2, w, ln, METAL)   # bottom
+        irons += box(half - w / 2, 0.245, z0, w, half * 2, ln, METAL)         # right
+        irons += box(-half + w / 2, 0.245, z0, w, half * 2, ln, METAL)        # left
+    irons += box(0.0, 0.245, -0.18, 0.001, 0.036, 0.002, (0.02, 0.02, 0.02))  # reticle: vertical
+    irons += box(0.0, 0.245, -0.18, 0.036, 0.001, 0.002, (0.02, 0.02, 0.02))  # reticle: horizontal
+    irons += box(0.0, 0.245, -0.18, 0.003, 0.003, 0.002, DMR_GLASS)          # glowing centre dot
+    irons += box(0.0, 0.205, -0.03, 0.02, 0.04, 0.02, METAL)       # scope mount rear
+    irons += box(0.0, 0.205, -0.15, 0.02, 0.04, 0.02, METAL)       # scope mount front
     t += box(0.0, 0.128, -0.47, 0.03, 0.02, 0.12, METAL)       # folded bipod: under the barrel, ahead of the fore-end (it hung where the support palm sits)
     t += box(0.031, 0.15, -0.135, 0.004, 0.02, 0.15, ACCENT)   # charge strip (rarity colour), on the wide receiver ahead of the grip
-    return t
-
-
-PISTOL_BODY = (0.40, 0.42, 0.46)
-
-
-def build_pistol():
-    """Fixed lower, trigger guard, barrel and grip. Moving pieces are separate nodes."""
-    t = PISTOL_GRIP()
-    t += box(0, .076, -.06, .028, .028, .15, (.19,.235,.27))
-    t += box(0, .06, -.035, .009, .02, .01, PULSE_BRASS)
-    t += box(0, .040, -.047, .006, .006, .082, METAL)
-    t += box(0, .0545, -.085, .006, .035, .006, METAL)
-    t += box(0, .105, -.166, .021, .021, .028, METAL)
-    t += box(0, .105, -.18, .014, .014, .001, PULSE_DARK)
-    return t
-
-
-PULSE_DARK = (.08,.115,.15)
-PULSE_BRASS = (.92,.51,.18)
-PULSE_LIGHT = (.25,.98,.91)
-
-
-def pulser_parts(node):
-    # Eight-sided slide, cut-back upper shoulders catching the key light.
-    profile = [(-.013,.087),(.013,.087),(.017,.091),(.017,.114),
-               (.010,.1225),(-.010,.1225),(-.017,.114),(-.017,.091)]
-    front, rear = [[(x,y,z) for x,y in profile] for z in (-.17,.02)]
-    t = []
-    for i in range(8):
-        a,b,c,d = front[i-1],front[i],rear[i],rear[i-1]
-        col = (PULSE_DARK, PULSE_DARK, METAL, (.26,.34,.40), BODY, PISTOL_BODY, BODY, (.26,.34,.40))[i]
-        t.extend([(a,b,c,col),(a,c,d,col)])
-    for i in range(1,7):
-        t.extend([(rear[0],rear[i],rear[i+1],PULSE_DARK),
-                  (front[0],front[i+1],front[i],PULSE_DARK)])
-    # Recessed thermal strips, copper heat sinks, luminous rear sight inserts.
-    for side in (-1,1):
-        t += box(side*.0171,.103,-.106,.001,.016,.095,PULSE_DARK)
-        t += box(side*.0177,.103,-.103,.001,.003,.068,PULSE_LIGHT)
-        for i in range(4):
-            fin = tilt_x(box(0,0,0,.002,.02,.004,PULSE_BRASS if i==0 else PULSE_DARK),-18)
-            t += shift(fin,side*.0174,.103,.010-i*.01)
-        t += box(side*.008,.1295,-.005,.006,.015,.012,PULSE_DARK)
-        t += box(side*.008,.133,.0013,.003,.003,.001,PULSE_LIGHT)
-    t += box(0,.1295,-.16,.005,.015,.01,PULSE_BRASS)
-    t += box(0,.134,-.1545,.003,.005,.0015,PULSE_LIGHT)
-    t += box(0,.105,.0205,.019,.018,.002,METAL)
-    t += box(0,.105,.022,.012,.004,.0015,PULSE_LIGHT)
-    t += box(0,.1232,-.079,.004,.001,.053,PULSE_BRASS)
-    node.child("pulserSlide").add("opaque",t)
-    cell = box(0,-.024,.035,.03,.012,.045,PULSE_BRASS)
-    cell += shift(tilt_x(box(0,0,0,.021,.078,.029,METAL),-16),0,.018,.024)
-    cell += box(0,-.024,.058,.018,.004,.002,PULSE_LIGHT)
-    node.child("pulserCell").add("opaque",cell)
-    node.child("mag",(0,-.028,.035))
+    return t, irons
 
 
 # ---- rarity accents and skins -------------------------------------------------
@@ -247,7 +188,7 @@ def recolour(tris, remap):
 def styled(build, rarity, skin=None):
     remap = {acc: RARITY[rarity] for acc in ACCENTS}
     remap.update(skin or {})
-    return lambda: recolour(build(), remap)
+    return lambda: [recolour(part, remap) for part in build()]
 
 
 DUNE = {BODY: (0.72, 0.62, 0.45), GRIP_C: (0.36, 0.27, 0.18), METAL: (0.42, 0.36, 0.28)}
@@ -261,11 +202,6 @@ WEAPONS = [
      dict(grip=GRIP, muzzle=(0.0, 0.155, -0.40), fore=FORE, sight=(0.0, 0.212, -0.04), front=(0.0, 0.212, -0.33))),
     ("weapon.dmr", "dmr.glb", styled(build_dmr, "epic"),
      dict(grip=GRIP, muzzle=(0.0, 0.155, -0.79), fore=FORE, sight=(0.0, 0.245, 0.05), front=(0.0, 0.245, -0.21))),
-    # Pistol: `fore` is where the support palm cups the firing fist -- just
-    # under and in front of the grip. human.py PISTOL_FORE matches it.
-    ("weapon.sidearm", "sidearm.glb", styled(build_pistol, "common"),
-     dict(grip=(0.0, 0.03, 0.0), muzzle=(0.0, 0.105, -0.18), fore=(0.0, -0.015, -0.02),
-          sight=(0.0, 0.137, -0.005), front=(0.0, 0.137, -0.16))),
 ]
 # Skins: the base model and contact points, recoloured.
 _BY_ID = {w[0]: w for w in WEAPONS}
@@ -277,22 +213,21 @@ WEAPONS += [
 
 def main():
     for asset_id, fname, build, nodes in WEAPONS:
-        node = _tool(asset_id, build(), nodes["grip"], nodes["muzzle"])
+        body, irons = build()
+        node = _tool(asset_id, body, nodes["grip"], nodes["muzzle"])
+        node.child("irons").add("opaque", irons)  # its own sights: the client hides them under a fitted optic
         for name in ("fore", "sight", "front"):
             node.child(name, nodes[name])
         for name, at in SOCKETS[asset_id].items():  # Phase 32: attachment sockets
             node.child(name, at)
-        if asset_id == "weapon.sidearm":
-            pulser_parts(node)
         n = write_glb(out_path("weapons", fname), node, MATERIALS)
         print(f"weapons/{fname}: {n} tris (budget 400)")
         if n > 400:
             raise SystemExit(f"weapons/{fname}: {n} tris breaks the 400-tri budget")
-    write_attachments()
 
 
 
-# ---- Phase 32: attachment sockets and attachments ------------------------------
+# ---- Phase 32: attachment sockets (the attachments: tools/bpy/attachments.py) ---
 # Every gun carries child empties where an attachment's ORIGIN goes (art/README
 # "weapon frame"; the attachment's own frame is the gun's: -Z forward, +Y up).
 #   socket.optic   on top of the receiver/rail, on the bore line (x 0)
@@ -304,7 +239,7 @@ def main():
 # carries socket.under with it; the other numbers mirror the build_* boxes they
 # sit on (named below) -- move one, move its line here.
 
-SCOPE_AXIS = 0.04      # m: an optic's sight line above its base (att.optic.scope4)
+SCOPE_AXIS = 0.04      # m: an optic's sight line above its base (att.optic.scope4, tools/bpy/attachments.py)
 
 
 def _mag_bottom(cx, cy, cz, h, tilt):
@@ -342,9 +277,9 @@ def _sockets(build):
             # The built-in scope's axis is y 0.245, its mounts centred on the
             # rail (y 0.205, z -0.03 / -0.15). A fitted optic's base goes on
             # that mount line, so its sight line IS the built-in scope's
-            # (0.245 = 0.205 + SCOPE_AXIS) and its tube (slightly fatter)
-            # sheathes the built-in one, between the bells (z -0.08 = the
-            # built-in tube's centre): it reads as a replacement scope.
+            # (0.245 = 0.205 + SCOPE_AXIS) and its tube
+            # takes the built-in one's place (the client hides `irons`),
+            # between the bells (z -0.08 = the built-in tube's centre).
             "socket.optic": (0.0, 0.245 - SCOPE_AXIS, -0.08),
             "socket.muzzle": _BY_ID["weapon.dmr"][3]["muzzle"],
             # Fore-end z -0.21..-0.41, palm at FORE z -0.29; the bipod starts
@@ -352,156 +287,13 @@ def _sockets(build):
             "socket.under": (0.0, under_y, FORE[2] - 0.075),
             "socket.mag": (0.0, 0.08 - 0.07 / 2, -0.12),    # box magazine
         }
-    if build is build_pistol:
-        return {
-            # Slide top (y 0.105 + 0.035/2), between the notch (z -0.005)
-            # and the front post (z -0.16).
-            "socket.optic": (0.0, 0.105 + 0.035 / 2, -0.08),
-            "socket.muzzle": _BY_ID["weapon.sidearm"][3]["muzzle"],
-            "socket.mag": (0.0, -0.024 - 0.012 / 2, 0.035),  # the grip-base cell's bottom
-        }
     raise KeyError(build)
 
 
 _BUILDS = {"weapon.pulse": build_rifle, "weapon.pulse.dune": build_rifle,
            "weapon.smg": build_smg, "weapon.smg.frost": build_smg,
-           "weapon.dmr": build_dmr, "weapon.sidearm": build_pistol}
+           "weapon.dmr": build_dmr}
 SOCKETS = {aid: _sockets(b) for aid, b in _BUILDS.items()}
-
-# One mesh per attachment fits every gun, so bases are small enough for the
-# pistol's 30 mm slide. Origin = the mount point that sits on the socket.
-ATT_GLOW = (1.00, 0.30, 0.10)      # reflex dot (red-orange)
-ATT_LASER = (1.00, 0.10, 0.08)     # laser lens (red)
-ATT_TAB = (0.95, 0.45, 0.12)       # quick-pull tab (orange polymer)
-ATT_DARK = (0.08, 0.08, 0.09)      # bores, reticle
-
-
-def att_optic_reflex():
-    """Open reflex sight: a low base and a thin window frame with a glowing
-    dot on the glass line; 32 mm long, 24 wide, 34 tall."""
-    line = 0.02    # sight line above the base
-    t = []
-    t += box(0.0, 0.003, 0.0, 0.022, 0.006, 0.032, METAL)              # base plate
-    t += box(-0.0105, 0.020, -0.010, 0.003, 0.028, 0.008, METAL)       # window: left post
-    t += box(0.0105, 0.020, -0.010, 0.003, 0.028, 0.008, METAL)        # window: right post
-    t += box(0.0, 0.0325, -0.010, 0.024, 0.003, 0.008, METAL)          # window: top bar
-    t += box(0.0, 0.0085, 0.010, 0.018, 0.005, 0.010, GRIP_C)          # emitter housing at the back
-    t += box(0.0, line, -0.012, 0.003, 0.003, 0.001, ATT_GLOW)         # the dot, on the glass
-    return t, dict(sight=(0.0, line, 0.016), front=(0.0, line, -0.012))
-
-
-def att_optic_scope4():
-    """4x scope: a HOLLOW tube (four walls, 42 mm, 160 mm long) on two rings,
-    axis SCOPE_AXIS above the base, reticle at the objective."""
-    half, w, ln = 0.021, 0.005, 0.16
-    y = SCOPE_AXIS
-    t = []
-    t += box(0.0, y + half - w / 2, 0.0, half * 2, w, ln, METAL)       # top
-    t += box(0.0, y - half + w / 2, 0.0, half * 2, w, ln, METAL)       # bottom
-    t += box(half - w / 2, y, 0.0, w, half * 2, ln, METAL)             # right
-    t += box(-half + w / 2, y, 0.0, w, half * 2, ln, METAL)            # left
-    base = y - half                                                    # the tube's underside
-    for z in (0.045, -0.045):                                          # ring mounts
-        t += box(0.0, base / 2, z, 0.016, base, 0.012, GRIP_C)
-    obj = -ln / 2 + 0.004
-    t += box(0.0, y, obj, 0.001, 0.032, 0.002, ATT_DARK)               # reticle: vertical
-    t += box(0.0, y, obj, 0.032, 0.001, 0.002, ATT_DARK)               # reticle: horizontal
-    t += box(0.0, y, obj, 0.003, 0.003, 0.002, ATT_GLOW)               # lit centre dot
-    return t, dict(sight=(0.0, y, ln / 2), front=(0.0, y, obj))
-
-
-def att_muzzle_suppressor():
-    """Suppressor: a fat 150 mm can, octagonal (two square boxes, one turned
-    45 degrees), a collar where it threads on, a dark bore at the tip."""
-    ln = 0.15
-    t = []
-    t += box(0.0, 0.0, -ln / 2, 0.040, 0.040, ln - 0.01, METAL)
-    t += shift(tilt_z(box(0.0, 0.0, 0.0, 0.040, 0.040, ln - 0.01, METAL), 45), 0.0, 0.0, -ln / 2)
-    t += box(0.0, 0.0, -0.005, 0.034, 0.034, 0.010, GRIP_C)           # collar
-    t += box(0.0, 0.0, -ln + 0.005, 0.044, 0.044, 0.010, GRIP_C)      # end cap
-    t += box(0.0, 0.0, -ln - 0.0005, 0.010, 0.010, 0.001, ATT_DARK)   # bore
-    return t, dict(muzzle=(0.0, 0.0, -ln))
-
-
-def att_muzzle_comp():
-    """Compensator: 50 mm, top and bottom plates with slotted sides -- the
-    ports show the dark bore through the gaps."""
-    ln, s = 0.05, 0.030
-    t = []
-    t += box(0.0, 0.0, -ln / 2, 0.012, 0.012, ln, ATT_DARK)           # bore core
-    t += box(0.0, s / 2 - 0.003, -ln / 2, s, 0.006, ln, METAL)         # top plate
-    t += box(0.0, -s / 2 + 0.003, -ln / 2, s, 0.006, ln, METAL)        # bottom plate
-    for z0, zl in ((-0.005, 0.010), (-0.022, 0.008), (-0.042, 0.016)):   # side slats, ports between
-        for x in (-s / 2 + 0.003, s / 2 - 0.003):
-            t += box(x, 0.0, z0, 0.006, s - 0.012, zl, METAL)
-    return t, dict(muzzle=(0.0, 0.0, -ln))
-
-
-def att_under_grip():
-    """Vertical foregrip, 80 mm down from a rail clamp."""
-    t = []
-    t += box(0.0, -0.005, 0.0, 0.024, 0.010, 0.040, METAL)             # clamp
-    t += box(0.0, -0.043, 0.0, 0.026, 0.066, 0.028, GRIP_C)            # grip
-    t += box(0.0, -0.077, 0.0, 0.030, 0.006, 0.032, METAL)             # end cap
-    return t, {}
-
-
-def att_under_laser():
-    """Laser module: a clamped block, 50 mm, with a red lens at its front."""
-    t = []
-    t += box(0.0, -0.004, 0.0, 0.020, 0.008, 0.030, METAL)             # clamp
-    t += box(0.0, -0.019, -0.002, 0.024, 0.022, 0.050, GRIP_C)         # body
-    t += box(0.0, -0.019, -0.0275, 0.012, 0.012, 0.005, ATT_LASER)     # lens
-    t += box(0.009, -0.012, 0.012, 0.006, 0.006, 0.008, METAL)         # switch
-    return t, dict(beam=(0.0, -0.019, -0.030))
-
-
-def att_mag_ext():
-    """Magazine extension: a 60 mm block that continues the magazine down,
-    a wider base plate under it."""
-    t = []
-    t += box(0.0, -0.026, 0.0, 0.034, 0.052, 0.048, METAL)
-    t += box(0.0, -0.056, 0.0, 0.038, 0.008, 0.054, GRIP_C)            # base plate
-    t += box(0.0, -0.026, -0.0245, 0.004, 0.030, 0.001, ATT_TAB)       # witness strip
-    return t, {}
-
-
-def att_mag_quick():
-    """Quick-pull coupler: a thin plate under the magazine and a 20 mm pull
-    loop hanging from it."""
-    t = []
-    t += box(0.0, -0.002, 0.0, 0.030, 0.004, 0.034, METAL)             # plate
-    t += box(0.0, -0.012, -0.009, 0.010, 0.016, 0.004, ATT_TAB)        # loop: front leg
-    t += box(0.0, -0.012, 0.009, 0.010, 0.016, 0.004, ATT_TAB)         # loop: back leg
-    t += box(0.0, -0.0195, 0.0, 0.010, 0.004, 0.022, ATT_TAB)          # loop: bottom bar
-    return t, {}
-
-
-# (asset id, file, builder) -> art/weapons/att_*.glb
-ATTACHMENTS = [
-    ("att.optic.reflex", "att_optic_reflex.glb", att_optic_reflex),
-    ("att.optic.scope4", "att_optic_scope4.glb", att_optic_scope4),
-    ("att.muzzle.suppressor", "att_muzzle_suppressor.glb", att_muzzle_suppressor),
-    ("att.muzzle.comp", "att_muzzle_comp.glb", att_muzzle_comp),
-    ("att.under.grip", "att_under_grip.glb", att_under_grip),
-    ("att.under.laser", "att_under_laser.glb", att_under_laser),
-    ("att.mag.ext", "att_mag_ext.glb", att_mag_ext),
-    ("att.mag.quick", "att_mag_quick.glb", att_mag_quick),
-]
-ATT_BUDGET = 150
-
-
-def write_attachments():
-    for asset_id, fname, build in ATTACHMENTS:
-        tris, kids = build()
-        node = Node(asset_id)
-        node.add("opaque", tris)
-        for name, at in kids.items():
-            node.child(name, at)
-        n = write_glb(out_path("weapons", fname), node, MATERIALS)
-        print(f"weapons/{fname}: {n} tris (budget {ATT_BUDGET})")
-        if n > ATT_BUDGET:
-            raise SystemExit(f"weapons/{fname}: {n} tris breaks the {ATT_BUDGET}-tri budget")
 
 
 if __name__ == "__main__":

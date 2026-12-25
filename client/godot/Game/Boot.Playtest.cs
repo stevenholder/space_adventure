@@ -560,6 +560,7 @@ namespace SpaceAdventure.Game
                     await Wait(0.6);
                     break;
                 }
+                case "grovewalk": await PtGroveWalk(a); break;
                 case "walk": _rigWalk = true; await Wait(F(a[1])); _rigWalk = false; await Wait(0.5); break;
                 case "back": _rigBack = true; await Wait(F(a[1])); _rigBack = false; await Wait(0.3); break;
                 case "turn":

@@ -1,0 +1,5 @@
+loaded
+grovewalk 50
+wait 2
+grovewalk -50 csv walk
+quit

@@ -1827,7 +1827,8 @@ namespace SpaceAdventure.Game
                     SkyDefs(defs);
                     // The surface handshake sends terrain before planet definitions.
                     if (defs.Planet?.Id == "haven" && _planet != null && !_planet.HasNode("TidalFlats"))
-                        LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed));
+                        LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed,
+                            HavenGrove.Create(_assets, _terrain, _net.WorldSeed, _rocks.Colliders)));
                     // The wallet and the worn set are only ever pushed in a
                     // reply, so ask once now: the credits and ammo boxes read
                     // "—" until the first shop or reload otherwise.
@@ -4044,6 +4045,7 @@ namespace SpaceAdventure.Game
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
             FirstStepsView.SelfCheck(Check);
+            HavenGrove.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);
             SiteChecks(Check);

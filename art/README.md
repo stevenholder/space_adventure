@@ -520,13 +520,46 @@ The pulse rifle is ours (`tools/gen_weapon.py`, pure glb.py boxes, 156 tris):
 the barrel tip, a notched rear sight so aiming sees through it.
 The same file builds the rest of the armoury: `weapon.smg` (168 tris),
 `weapon.dmr` (348, a HOLLOW scope tube with a reticle so aiming looks
-through it) and `weapon.sidearm` (400, moving slide and magazine). The long guns share the rifle's
+through it). The long guns share the rifle's
 `grip`→`fore` geometry, so one set of hold clips fits all of them. The
 pistol's `fore` is where the support palm cups the fist (under the grip).
 That is too short to steer the barrel, so the client rides the barrel
 along the forearm for it. human.py builds a `*_pistol` copy of every armed
 clip (`CLASSES`), and `weapon.class` picks it. Aimed, a pistol's rear
 sight sits 0.42 m out (arm's length), a long gun's 0.20 m.
+
+### Detailed items (from 2026-12-24)
+
+`weapon.sidearm` is the first item made from a detailed source, and the way the
+others follow (`docs/visual/ITEM_SET.md` has the look):
+
+1. A reference picture in the neutral colours, one object on plain grey.
+2. Tripo Studio, image to model, about 400k triangles with PBR. The source stays
+   out of git (`art/vendor/tripo/`); the manifest names it.
+3. `gltf-transform dequantize` (Blender cannot read the compressed export).
+4. A script per item like `tools/bpy/pulser.py`: fit it to the hands' `grip`,
+   cut the parts that move, name the mounts. `tools/bpy/bake_item.py` reduces it
+   and bakes colour, normal, ORM and glow onto one atlas.
+   What the source gets wrong (a leaning ring, no sights, nothing inside) is
+   built from `tools/bpy/parts.py` and baked onto a second small atlas.
+5. `tools/bpy/icon.py` for the picture in the bags. `gen_icons.py` skips textured
+   weapons and attachments: it knows vertex colours only.
+6. `tools/fp_sheet.sh` and look at it in the hands.
+
+Small hard-surface things need no source. The eight attachments are built outright
+by `tools/bpy/attachments.py` (all, or the ids named) from the same `parts.py`:
+bevelled boxes, turned parts, cut slots and screws, in five paints whose worn
+edges and dirt are computed and baked to a 1024 atlas. Exact, hollow and on the
+bore line, which a generated mesh is not. Their lenses are one-sided: they shine
+from the front, and the eye looks through their back.
+
+A gun's own sights go in a node named `irons`: the client hides it while an optic
+is fitted, and the scope or reflex takes its place.
+
+A moving part keeps its origin at the gun's origin: the client sets its position
+outright. The first-person material reads the metal, roughness and glow maps,
+and shows a baked item at 60 % (`ViewModel.BakedTone`), because the light at the
+eye is 40 cm away.
 
 ### Holding a weapon
 

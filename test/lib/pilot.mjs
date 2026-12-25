@@ -75,7 +75,7 @@ export function play (name, token, query = '?mesh=1') {
   }
   return c
 }
-export const until = async (f, ms = 10000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) { const v = f(); if (v) return v } return null }
+export const until = async (f, ms = 10000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) { const v = await f(); if (v) return v } return null }
 
 /** Turns the ship's nose along dir() and thrusts once it points there. */
 export const flyAlong = (c, dir, boost = true) => () => {

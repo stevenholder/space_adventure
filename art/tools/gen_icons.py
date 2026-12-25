@@ -22,7 +22,8 @@ ITEMS = os.path.join(os.path.dirname(ART), "server", "data", "items.json")
 
 def main():
     manifest = json.load(open(os.path.join(ART, "manifest.json")))
-    files = {a["id"]: a["file"] for a in manifest["assets"]}
+    # A textured item (pbr) is drawn by tools/bpy/icon.py: this rasteriser knows vertex colours only.
+    files = {a["id"]: a["file"] for a in manifest["assets"] if not (a.get("pbr") and a["id"].startswith(("weapon.", "att.")))}
     items = json.load(open(ITEMS))["items"]
     out_dir = os.path.join(ART, "icons")
     os.makedirs(out_dir, exist_ok=True)

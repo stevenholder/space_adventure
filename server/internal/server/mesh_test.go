@@ -357,6 +357,42 @@ func TestMeshEditedWhilePlaying(t *testing.T) {
 	}
 }
 
+// #308: the site of another host deletes a character. What it built here goes
+// too, even when it was written once more after the delete; the rest stays.
+func TestMeshBuildingsOfDeleted(t *testing.T) {
+	r := newMeshRig(t)
+	kade := r.c.seatToken
+	r.s.mu.Lock()
+	at := r.s.world.Ents[r.chest].Pos
+	r.s.mu.Unlock()
+	var other string
+	r.ok(r.st.DB.QueryRow(`SELECT token FROM player WHERE token <> $1 LIMIT 1`, kade).Scan(&other))
+	addChest(r.s, "chest-other", sim.Vec(at), other)
+	r.s.persistKeys([]string{"chest-other"})
+	r.a.ws.conn.Close()
+	waitRelease(t, r.s, kade)
+	r.ok(r.st.DeletePlayer(context.Background(), kade))
+	r.s.persistKeys([]string{chestKey})
+	rows := func(key string) (n int) {
+		r.ok(r.st.DB.QueryRow(`SELECT count(*) FROM structure WHERE id = $1`, key).Scan(&n))
+		return n
+	}
+	here := func(key string) bool {
+		r.s.mu.Lock()
+		defer r.s.mu.Unlock()
+		_, ok := r.s.structureRowLocked(key)
+		return ok
+	}
+	for end := time.Now().Add(8 * time.Second); here(chestKey) || rows(chestKey) != 0; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("the deleted character's chest: in the world %v, rows %d", here(chestKey), rows(chestKey))
+		}
+	}
+	if !here("chest-other") || rows("chest-other") != 1 {
+		t.Fatal("somebody else's chest went too")
+	}
+}
+
 // F23: the lease is gone and nobody has taken over. The host says so, and
 // writes nothing more.
 func TestMeshLeaseLost(t *testing.T) {
