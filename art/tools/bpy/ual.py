@@ -159,10 +159,12 @@ class Retarget:
     def __init__(self, lib, rig, ref="Idle_Loop"):
         self.lib, self.rig = lib, rig
         db = rig.data.bones
+        # A shipped body's forearm twist bones carry skin, not motion.
+        moving = [b for b in db if "_twist_" not in b.name]
         depth = lambda b: 0 if b.parent is None else 1 + depth(b.parent)
-        self.order = [b.name for b in sorted(db, key=depth)]
-        self.parent = {b.name: b.parent.name if b.parent else None for b in db}
-        self.R = {b.name: b.matrix_local.copy() for b in db}
+        self.order = [b.name for b in sorted(moving, key=depth)]
+        self.parent = {b.name: b.parent.name if b.parent else None for b in moving}
+        self.R = {b.name: b.matrix_local.copy() for b in moving}
         self.Rq = {n: m.to_quaternion() for n, m in self.R.items()}
         self.rel = {n: (self.R[p].inverted() @ self.R[n]) if p else self.R[n].copy() for n, p in self.parent.items()}
         Rs = lib.rest(ref)

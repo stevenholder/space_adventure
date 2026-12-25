@@ -296,6 +296,12 @@ human body gets it: other players, NPCs on the shared skeleton, and your own
 legs and shadow. Nothing on the wire says so: it is read off the motion as
 drawn.
 
+**A jump is seen.** A player off the ground plays `jump` (as long as a jump
+on level ground hangs, 0.92 s), then `fall` until it lands, and `land` when
+it comes down standing; armed, the gun stays where it was held. It reads the
+snapshot's grounded bit. A step or a kerb does not count: only a body rising
+faster than 1 m/s, or off the ground for 0.15 s (defaults, open to review).
+
 **First-person arms.** What the eye sees of its own arms and weapon is a
 SECOND instance of the same `char.player`, hung under the camera with its eye
 on the camera, drawing only its `arms` mesh (its `torso`, `legs` and `head` are hidden) and the armor that covers it,

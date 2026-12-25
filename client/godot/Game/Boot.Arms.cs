@@ -18,6 +18,7 @@
 //            the predictor ignored)
 //   -uiThirdMove <deg>              with -uiThirdSpeed: it moves this way off the way it
 //            faces (90 its right, 180 backwards)
+//   -uiThirdJump <secs>             it jumps that long after it appears, and every 2 s from then on
 //   -uiThirdRevive <secs>           ...and gets up (revive) that long after it appears
 //   -uiThirdFps <secs>              rig: freeze the stand-in's clip that far in (a
 //            still of a moving clip: downed_idle, crawl, revive frames)
@@ -41,7 +42,7 @@ namespace SpaceAdventure.Game
         private OmniLight3D _thirdLight;
         private double _thirdLog;
         private bool _thirdDowned;
-        private float _thirdHeading;
+        private float _thirdHeading, _thirdJump = -1f;
         private Vector3 _thirdMove;
         private double _thirdBorn = -1, _thirdRevive = -1, _thirdFreeze = -1;
         private float _thirdSpeedOverride = -1f;
@@ -74,6 +75,7 @@ namespace SpaceAdventure.Game
             _thirdSpeedOverride = G("-uiThirdSpeed", -1f);
             _thirdRevive = G("-uiThirdRevive", -1f);
             _thirdHeading = G("-uiThirdMove", 0f);
+            _thirdJump = G("-uiThirdJump", -1f);
             _thirdFreeze = G("-uiThirdFps", -1f);
             _viewModel.RigThird = true;
             GD.Print($"rig: third person {_third.Value} at {_thirdAt} m, downed={_thirdDowned} speed={_thirdSpeedOverride} revive={_thirdRevive}");
@@ -129,7 +131,17 @@ namespace SpaceAdventure.Game
                 Vec3 f = st.Facing;
                 if (f.Length > 1e-6) _thirdFwd = f;
             }
-            EntityViews.Place(v.Root, _thirdPos, _thirdFwd);
+            Vec3 stood = _thirdPos;
+            float? rise = null;
+            double hop = now - _thirdBorn - _thirdJump;
+            if (_thirdJump >= 0f && hop >= 0 && hop % 2 < 2 * Rules.JumpSpeed / Rules.Gravity)
+            {
+                hop %= 2;
+                rise = (float)(Rules.JumpSpeed - Rules.Gravity * hop);
+                stood = _thirdPos + _thirdPos.Normalized() * (Rules.JumpSpeed * hop - Rules.Gravity * hop * hop / 2);
+            }
+            v.Anim?.Air(rise);
+            EntityViews.Place(v.Root, stood, _thirdFwd);
             Vector3 at = v.Root.GlobalPosition;
             // Speed: the drag's own, else the predictor's ground speed (the drawn
             // position's per-frame delta jitters with the smoothing's corrections).
@@ -268,6 +280,9 @@ namespace SpaceAdventure.Game
                 && CharacterAnim.CrawlRate(0f) == CharacterAnim.CrawlMinRate && CharacterAnim.CrawlRate(9f) == CharacterAnim.CrawlMaxRate);
             Check("downed: the crawl clip is timed to the server's crawl", Mathf.IsEqualApprox(CharacterAnim.CrawlClipSpeed, (float)Rules.CrawlSpeed));
             LegChecks(Check);
+            Check("jump: a jump shows at once, a fall after 0.15 s, a kerb never",
+                CharacterAnim.AirStart(0.02f, 4.4f) == "jump" && CharacterAnim.AirStart(0.1f, -1f) == null && CharacterAnim.AirStart(0.2f, -1f) == "fall"
+                && CharacterAnim.OneShot("jump_armed_pistol") && CharacterAnim.OneShot("land") && !CharacterAnim.OneShot("fall"));
             Check("downed: revive plays once, the downed loops loop", CharacterAnim.OneShot("revive") && !CharacterAnim.OneShot("crawl") && !CharacterAnim.OneShot("downed_idle"));
         }
     }
