@@ -138,6 +138,15 @@ internal static class HavenCoast
             float hardstand=1.-smoothstep(-.36,.59,max(works.x,works.y)+.37*(mottling-.5));
             float rut=1.-smoothstep(.08,.25,abs(abs(q.y)-1.06+.065*sin(q.x*1.25)));
             c=mix(c,mix(vec3(.20,.21,.20),vec3(.51,.44,.35),mottling)*(1.-.25*rut),hardstand);
+            // The landing field: gravel under the paving and for a metre or two around it.
+            vec2 row=abs(q-vec2(0.,47.))-vec2(8.4,25.4);
+            vec2 yardland=abs(q-vec2(-19.2,40.))-vec2(10.8,18.);
+            vec2 court=abs(q-vec2(19.2,28.))-vec2(10.8,6.);
+            vec2 pad=abs(q-vec2(17.,44.));
+            float field_edge=min(min(max(row.x,row.y),max(yardland.x,yardland.y)),
+                min(max(court.x,court.y),max(max(pad.x,pad.y),(pad.x+pad.y)*.72)-13.6));
+            float shoulder=(1.-smoothstep(.2,1.9,field_edge+1.7*(mottling-.5)))*step(0.,p.y);
+            c=mix(c,mix(vec3(.27,.255,.225),vec3(.56,.49,.38),mottling),shoulder);
             float wet=1.-smoothstep(-1.18,-.87,y+.13*fleck);
             ALBEDO=c*(.61+.4*mottling+.31*fleck)*(1.-wet*.38);
             float shade=texture(contacts,p.xz/256.+.5).r*smoothstep(.12,.4,u.y);
@@ -332,6 +341,14 @@ internal static class HavenCoast
         }
         """;
 
+    /// <summary>The paved landing field north of the port (art/tools/bpy/field.py), and so many metres around it.</summary>
+    private static bool Field(float x, float z, float margin)
+    {
+        if (z<19 || Mathf.Abs(x)>30+margin || z>72.4f+margin) return false;
+        return Mathf.Abs(x)<8.4f+margin || (x<0 ? z<58+margin : z<34+margin ||
+            Mathf.Max(Mathf.Abs(x-17),Mathf.Max(Mathf.Abs(z-44),(Mathf.Abs(x-17)+Mathf.Abs(z-44))*.72f))<13.8f+margin);
+    }
+
     private static float LaneDistance(float x, float z)
     {
         var p = new Vector2(Mathf.Abs(x),z);
@@ -497,12 +514,23 @@ internal static class HavenCoast
             }
             if (h<1499 || h>1515 || flatness<.85) continue;
             if (i<285 && lane>6 && r>27 && r<112 && h<1509)
+            {
+                int trunk=trunks.Count, wood=bark.Count, crown=leaves.Count;
                 Tree(new Transform3D(basis.ScaledLocal(Vector3.One*Rand(.58f,1.2f)),point));
+                // Drawn and taken back, so that every other plant stays where it was.
+                if (Field(x,z,6) || (x is > 6 and < 28 && z>50))
+                {
+                    trunks.RemoveRange(trunk,trunks.Count-trunk);
+                    bark.RemoveRange(wood,bark.Count-wood);
+                    leaves.RemoveRange(crown,leaves.Count-crown);
+                }
+            }
             if (Mathf.Sin(.7f*x)+Mathf.Cos(.53f*z)+Rand(-1,1)<-.68f) continue;
             float scale = Rand(.69f,1.54f)*(r<26?.62f:1);
             grass.Add(new Transform3D(basis.ScaledLocal(Vector3.One*scale),point));
             if (i%7==0 && Mathf.Sin(x*.4f)+Mathf.Cos(z*.65f)>.15f) flowers.Add(new Transform3D(basis.ScaledLocal(Vector3.One*scale),point));
         }
+        foreach (var low in new[]{grass,flowers,rocks}) low.RemoveAll(t => Field(t.Origin.X,t.Origin.Z,.5f));
         ((ShaderMaterial)root.MaterialOverride).SetShaderParameter("contacts",ContactMap(trunks,rocks,grass));
         // Broader, cheaper silhouettes outside the landing basin. Place groves
         // along the five roads, keeping sightlines and settlement aprons open.

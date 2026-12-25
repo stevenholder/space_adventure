@@ -76,7 +76,7 @@ func (r *resident) arrive(tick uint32) {
 		if r.pause > 0 {
 			r.show(protocol.ResidentActive)
 		}
-	case "forge", "service":
+	case "forge", "service", "signal":
 		r.pause = ticksOf(9)
 		r.show(protocol.ResidentActive)
 	case "meet":

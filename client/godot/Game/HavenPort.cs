@@ -16,7 +16,8 @@ internal sealed class HavenPort
 
     public static string Model(string asset, Vector3 origin)
     {
-        if (origin.DistanceTo(new Vector3(0,1500,0)) > 31) return null;
+        // The port square and the landing field north of it (docs/SHUTTLE.md "Where").
+        if (origin.DistanceTo(new Vector3(0,1500,0)) > 80) return null;
         return asset switch {
             "haven.port" => "gateway", "haven.market" => "market", "haven.shop" => "foundry",
             "struct.hab.colony" => "hab", "struct.mast.colony" => "beacon",
@@ -80,7 +81,7 @@ internal sealed class HavenPort
                     surface.SetShaderParameter("rough",mat.Roughness);
                     surface.SetShaderParameter("exterior",true);
                     surface.SetShaderParameter("enamel",mat.ResourceName is "Porcelain enamel" or "Sandstone enamel" or "Coastguard cobalt" or "Kiln oxide");
-                    surface.SetShaderParameter("tarmac",floor && mat.ResourceName is ("Tarmac" or "Aged aluminium"));
+                    surface.SetShaderParameter("tarmac",floor && mat.ResourceName is ("Tarmac" or "Aged aluminium" or "Pad concrete" or "Yard aggregate"));
                     surface.SetShaderParameter("marine",marine);
                     surface.SetShaderParameter("kiln",kiln);
                     surface.SetShaderParameter("assembly",canopy);
@@ -113,6 +114,14 @@ internal sealed class HavenPort
                 RotationDegrees=new(0,depth<0 && !interior ? 180 : 0,0),
                 PixelSize=size/112, OutlineSize=0,Modulate=new Color(color),VisibilityRangeEnd=64 });
         }
+        // One line for the ferry's countdown (docs/SHUTTLE.md); whoever knows it writes to the whole group.
+        void Status(float height,float depth,float size)
+        {
+            Sign("NO SERVICE",height,depth,size,"ffc36c");
+            var line=pivot.GetChild<Label3D>(-1);
+            line.AddToGroup("ferry_status");
+            line.VisibilityRangeEnd=90;
+        }
         void Light(Vector3 p,string hex,float power,float range)
         {
             pivot.AddChild(new OmniLight3D { Position=p,LightColor=new Color(hex),LightEnergy=power,
@@ -120,6 +129,32 @@ internal sealed class HavenPort
         }
         switch(model)
         {
+            case "field.departures":
+                foreach (int face in new[]{-1,1})
+                {
+                    Sign("HAVEN STATION SHUTTLE",3.86f,.225f*face,.32f,"fff1d2");
+                    Status(3.06f,.225f*face,.31f); // 24 characters fit
+                }
+                break;
+            case "field.portal":
+                foreach (int face in new[]{-1,1})
+                {
+                    Sign("CARGO YARD",5.44f,.21f*face,.52f,"fff1d2");
+                    Sign("S T A G I N G     0 1   -   0 6",5.03f,.21f*face,.2f,"ffc36c");
+                }
+                Light(new(0,4.5f,0),"ffdfa4",1.5f,5.5f);
+                break;
+            case "field.lamp":
+                foreach (int side in new[]{-1,1})
+                    Light(new(side*1.1f,4.7f,0),"ffe2ae",1.7f,7);
+                break;
+            case "field.shelter":
+                Light(new(0,2.6f,.2f),"ffe0ac",1.6f,5);
+                break;
+            case "field.carrier":
+                foreach (int side in new[]{-1,1})
+                    Light(new(0,4.95f,1.5f*side),"ffdfa4",1.2f,4.5f);
+                break;
             case "reclaim.bridge":
                 foreach (float s in new[]{-1f,1f})
                 {
@@ -290,11 +325,12 @@ internal sealed class HavenPort
                 var (title,route) = asset switch {
                     "haven.quarry" => ("EAST MINE", "E   ORE + HERD     /     SE   KILN"),
                     "haven.salvage" => ("SALVAGE YARD", "W   RECLAIM     /     SW   CANOPY"),
-                    "haven.causeway" => ("NORTH CAUSEWAY", "N   BREAKWATER COMPACT"),
+                    // Read from the square, looking north: east is on the left.
+                    "haven.causeway" => ("LANDING FIELD", "<  SHUTTLE    /    N  BREAKWATER    /    CARGO  >"),
                     _ => ("SOUTH COMMON", "S   OPEN BUILDING PLOTS")
                 };
                 Sign(title,3.58f,1.17f,.30f,"fff1d2");
-                Sign(route,3.27f,1.17f,.15f,"ffc36c");
+                Sign(route,3.27f,1.17f,.155f,"ffc36c");
                 Sign("HAVEN PORT",3.58f,-1.17f,.30f,"fff1d2");
                 Sign(asset=="haven.causeway" ? "LANDING PAD   01" : "MARKET    /    FOUNDRY",3.27f,-1.17f,.15f,"ffc36c");
                 Light(new(0,2.52f,0),"ffe3ad",1.15f,3.5f);
@@ -311,7 +347,7 @@ internal sealed class HavenPort
                 pivot.Scale=new(1,.246f,1);
                 break;
             case "gateway":
-                Sign("LANDING PAD   01",4.39f,-.852f,.52f);
+                Sign("LANDING PAD   01     /     SHUTTLE",4.39f,-.852f,.42f);
                 Sign("<   FOUNDRY              MARKET   >",4.02f,-.852f,.246f);
                 foreach(float side in new[]{-1f,1f})
                     Light(new(side*1.8f,4.51f,-2.8f),"ffe8bc",1.65f,5.5f);
@@ -342,6 +378,6 @@ internal sealed class HavenPort
                 break;
         }
         string prefix=model.Contains('.') ? "struct." : "struct.haven.";
-        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay",model.StartsWith("breakwater."),model.StartsWith("kiln."),model.StartsWith("canopy.")));
+        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.pad" or "field.bays",model.StartsWith("breakwater."),model.StartsWith("kiln."),model.StartsWith("canopy.")));
     }
 }

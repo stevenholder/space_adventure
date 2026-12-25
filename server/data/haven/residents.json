@@ -1,5 +1,7 @@
 {
   "npcs": [
+    { "id": "npc.haven.stevedore", "name": "Yard loader", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.marshal", "name": "Pad marshal", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.breaker", "name": "Hull breaker", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.sorter", "name": "Reclamation hand", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.quarryman", "name": "Quarry breaker", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },

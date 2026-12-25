@@ -30,7 +30,8 @@ internal partial class HavenAtlas : Control
         Gold = new("ffc16b"), Cyan = new("60e7ee"), Rule = new("294351");
     private static readonly Rect2 Chart = new(38,113,864,624);
     private float Metres => region ? 4.25f : .24f;
-    private Vector2 Center => region ? new(0,95) : Vector2.Zero;
+    // The port sheet reaches from South Common to the end of the landing field (z 72).
+    private Vector2 Center => region ? new(0,95) : new(0,14);
 
     internal void Reset()
     {
@@ -175,18 +176,20 @@ internal partial class HavenAtlas : Control
         }
         else Port();
         int index=0;
+        // Rows close up when a sheet has more places than fit above the pin box.
+        float pitch=Mathf.Min(90,545f/Math.Max(1,stops.FindAll(s=>s.Regional==region).Count)), high=pitch-Mathf.Min(8,pitch*.1f);
         foreach(var s in stops)
         {
             if(s.Regional!=region) continue;
             var p=At(s.Pos);
-            var row=new Rect2(927,113+index*90,347,82);
+            var row=new Rect2(927,113+index*pitch,347,high);
             bool chosen=Pin==s;
             var accent=chosen?Cyan:Accent(s.Name);
             Vector2 shift=s.Name switch {
                 "Old scrapyard"=>new(-157,-30), "Abandoned camp"=>new(18,-20),
                 "Kiln League"=>new(-115,19), "Canopy Assembly"=>new(-52,20),
-                "Vex  /  Market"=>new(-152,-69), "Foundry"=>new(8,-68),
-                "South Common"=>new(-58,18), "Salvage Yard"=>new(-151,12),
+                "Vex  /  Missions"=>new(-172,-54), "Mira  /  Market"=>new(-112,24), "Foundry"=>new(8,-68),
+                "South Common"=>new(-58,18), "Shuttle Pad"=>new(26,16), "Cargo Yard"=>new(-150,-15), "Salvage Yard"=>new(-151,12),
                 "East mine"=>new(-16,25), "Eastern herd"=>new(-123,-52), _=>new(18,-17)
             };
             string label=s.Name.ToUpperInvariant();
@@ -196,12 +199,12 @@ internal partial class HavenAtlas : Control
             bool hot=row.HasPoint(cursor)||tag.HasPoint(cursor)||pinHit.HasPoint(cursor);
             foreach(var hit in new[]{row,tag,pinHit}) hits.Add((hit,()=>SelectStop(s.Name)));
             DrawRect(row,chosen?new("164351"):hot?new("213d4c"):new Color("112532"));
-            DrawRect(new Rect2(row.Position,new(4,82)),accent);
+            DrawRect(new Rect2(row.Position,new(4,high)),accent);
             float y=row.Position.Y;
-            Type(945,y+32,s.Name,24,Paper,true);
+            Type(945,y+high*.4f,s.Name,24,Paper,true);
             float d=s.Distance(here,radius);
-            Type(1198,y+31,d>=1000?$"{d/1000:0.00} km":$"{d:0} m",15,accent);
-            Type(945,y+61,s.Activity,15,Dust);
+            Type(1198,y+high*.38f,d>=1000?$"{d/1000:0.00} km":$"{d:0} m",15,accent);
+            Type(945,y+high*.77f,s.Activity,15,Dust);
             DrawLine(p,tag.GetCenter(),accent,1,true);
             DrawRect(tag,Ink);
             Type(tag.Position.X+11,tag.Position.Y+22,label,20,accent,true);
@@ -291,19 +294,35 @@ internal partial class HavenAtlas : Control
     private void Port()
     {
         var road=new Color("d4b27c");
+        // The landing field: paving, berths for player ships, the shuttle's pad and the staging bays.
+        var paving=new Color("5b6a70");
+        void Area(float x,float z,float w,float d,Color c,float line=-1)
+        {
+            Vector2 a=Screen(new(x-w/2,z+d/2)), b=Screen(new(x+w/2,z-d/2));
+            DrawRect(new Rect2(a,b-a),c,line<0,line);
+        }
+        Area(0,47.2f,16.8f,50.4f,paving);
+        Area(-19.2f,40,21.6f,36,paving.Darkened(.12f));
+        Area(19.2f,28,21.6f,12,paving);
+        DrawCircle(Screen(new(17,44)),13/Metres,paving);
         Route(road,new(-82,31),new(-34,0),new(22,0),new(69,31));
         Route(road,new(-34,0),new(89,0));
-        Route(road,new(0,55),new(0,-36));
+        Route(road,new(0,88),new(0,72));
+        Route(road,new(0,22),new(0,-36));
         foreach(int side in new[]{-1,1})
         {
             if (side<0) Route(road,new(-34,0),new(-51.96f,-30),new(-90,-52));
             else Route(road,new(22,0),new(34.64f,-20),new(90,-52));
             DrawLine(Screen(new(-34,10.5f*side)),Screen(new(-20,10.5f*side)),Gold,2);
             foreach(int z in new[]{-14,22})
-                DrawLine(Screen(new(2*side,z)),Screen(new(18*side,z)),Paper,3);
+                DrawLine(Screen(new((z>0?6:2)*side,z)),Screen(new(18*side,z)),Paper,3);
             foreach(int z in new[]{-14,22})
                 DrawLine(Screen(new(18*side,z)),Screen(new(18*side,2*Math.Sign(z))),Paper,3);
         }
+        for(int z=25;z<=65;z+=10) Area(0,z,7.6f,8.2f,Paper,1.5f);
+        foreach(float x in new[]{-13.5f,-23.7f})
+            for(int z=36;z<=48;z+=6) Area(x,z,5.4f,4.8f,Gold,1.5f);
+        DrawArc(Screen(new(17,44)),10.5f/Metres,0,Mathf.Tau,48,Gold,2,true);
         DrawCircle(Screen(new(0,13.4f)),21,Rule);
         DrawArc(Screen(new(0,13.4f)),21,0,Mathf.Tau,40,Gold,2,true);
         foreach(var m in entities)
@@ -314,9 +333,9 @@ internal partial class HavenAtlas : Control
             if(m.Type==EntityType.Node) DrawCircle(p,4,Paper);
             if((m.Icon is "rover" or "ship") && m.Label=="" || m.Type==EntityType.Player) DrawCircle(p,5,Cyan);
         }
-        Type(391,281,"LANDING PAD    01",19,Paper,true);
-        Type(95,212,"TO OLD SCRAPYARD",18,Gold,true);
-        Type(695,212,"TO CAMP",18,Gold,true);
+        Type(461,434,"01",19,Paper,true);
+        Type(95,270,"TO OLD SCRAPYARD",18,Gold,true);
+        Type(695,270,"TO CAMP",18,Gold,true);
         Type(662,698,"●   RESOURCE     ▲   WILDLIFE",14,Paper);
     }
 

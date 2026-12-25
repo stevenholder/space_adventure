@@ -91,6 +91,47 @@ func fitHavenPort(z Zone) Zone {
 		case "haven.cargo":
 			box(0, .56, 0, 3.4, 1.15, 1.42)
 			box(-.81, 1.64, 0, 1.56, 1.1, 1.28)
+		case "haven.departures":
+			for _, k := range []float64{-1, 1} {
+				box(1.72*k, 2.1, 0, .5, 4.4, .74)
+			}
+			box(0, 3.4, 0, 4.5, 2, .5)
+		case "haven.field.shelter":
+			box(0, 1.25, -1.3, 6.56, 2.7, .3)
+			for _, k := range []float64{-1, 1} {
+				box(3.2*k, 1.4, 1.1, .4, 3, .4)
+				box(1.55*k, .45, -.85, 2.7, 1, .6)
+			}
+			box(3.2, .4, -.1, .2, .9, 2.4)
+			box(-2.86, .4, .55, .46, 1, .46)
+			box(0, 3.05, 0, 7.1, .4, 3.7)
+		case "haven.field.portal":
+			for _, k := range []float64{-1, 1} {
+				box(3.05*k, 2.5, 0, .72, 5.2, .9)
+			}
+			box(0, 5.25, 0, 6.9, 1.3, .65)
+		case "haven.field.lamp":
+			box(0, .2, 0, .74, .6, .74)
+			box(0, 2.7, 0, .24, 5.2, .24)
+		case "haven.field.light":
+			box(0, .45, 0, .34, 1, .34)
+		case "haven.field.freight.red", "haven.field.freight.sand", "haven.field.freight.navy":
+			box(0, .85, 0, 3.45, 1.7, 1.75)
+		case "haven.field.rack":
+			box(0, 1.45, 0, 5.2, 3, 1.24)
+		case "haven.field.carrier":
+			for _, k := range []float64{-1, 1} {
+				box(2.75*k, .55, 0, .64, 1.3, 4.7)
+				for _, d := range []float64{-1.5, 1.5} {
+					box(2.75*k, 3.1, d, .4, 4.2, .44)
+				}
+			}
+			box(0, 5.45, 0, 5.9, .9, 4.2)
+		case "haven.field.service":
+			box(0, .9, 0, 2.5, 1.9, 1.1)
+		case "haven.field.windsock":
+			box(0, .1, 0, .7, .5, .7)
+			box(0, 2.8, 0, .16, 5.6, .16)
 		case "haven.cart":
 			box(.06, .51, 0, 1.89, 1.03, .86)
 		case "haven.build", "haven.quarry", "haven.salvage", "haven.causeway":

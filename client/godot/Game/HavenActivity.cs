@@ -42,6 +42,7 @@ internal sealed class HavenActivity
         role=id switch {
             "npc.haven.breaker" => "npc.haven.quarryman",
             "npc.haven.sorter" => "npc.haven.orehand",
+            "npc.haven.stevedore" => "npc.haven.porter",
             _ => id
         };
         rig.AddChild(prop);
@@ -105,6 +106,14 @@ internal sealed class HavenActivity
                 Box(prop,new(0,0,-.293f),new(.123f,.04f,.063f),"cb962b");
                 foreach(int s in new[]{-1,1})
                     Box(prop,new(s*.048f,0,-.35f),new(.028f,.04f,.071f),"c9c9bc");
+                break;
+            case "npc.haven.marshal":
+                // A lit wand in each hand.
+                foreach(var wand in new[]{prop,extra})
+                {
+                    Box(wand,Vector3.Zero,new(.038f,.13f,.038f),"25252b");
+                    Box(wand,new(0,.2f,0),new(.046f,.28f,.046f),"ff8a1e",true);
+                }
                 break;
             default:
                 speech=new Label3D { FontSize=36,PixelSize=.0035f,Position=new(0,2.06f,0),
@@ -203,6 +212,17 @@ internal sealed class HavenActivity
                     spark.Position=new(.098f+t*Cos(i*2.4f),.04f+t*(1.24f+.14f*i)-5*t*t,t*Sin(i*2.4f));
                     spark.Rotation=new(t*14,0,i);
                 }
+                l=r=1;
+                break;
+            case "npc.haven.marshal":
+                // Both forearms swing up together: come ahead.
+                float beckon=.5f+.5f*Sin(cycle*.62f);
+                Nod=.05f;
+                left=new Vector3(-.43f,1.24f,-.42f).Lerp(new(-.38f,1.68f,-.2f),beckon);
+                right=new Vector3(.43f,1.24f,-.42f).Lerp(new(.38f,1.68f,-.2f),beckon);
+                prop.Position=right; extra.Position=left;
+                prop.Rotation=extra.Rotation=new(-1.15f*(1-beckon),0,0);
+                prop.Visible=extra.Visible=true;
                 l=r=1;
                 break;
             case "npc.haven.steward":

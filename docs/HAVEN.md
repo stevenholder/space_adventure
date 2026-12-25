@@ -31,6 +31,7 @@ Distances are approximate surface distances from the mast. Directions use port-l
 | Within 10 m | Vex, Oru, Mira, bank, workbench, forge | Face Vex or Oru and press F for missions. Face Mira and press F to trade. |
 | West 24–30 m | Three wrecks | First Scrap pays 180 for ten scrap. Turn in before crafting with it. |
 | East 23–31 m | Iron, copper, carbon, crystal | Gather with a friend and bring material back to the foundry. |
+| North 22–72 m | Landing field: berths for player ships, the shuttle pad, the cargo yard | Leave by the north gate and follow the lit path to the shuttle's ramp. |
 | South 22 m | South Common | Try placing a starter structure on open ground. |
 | East 80 m | Green Blob herd | Accept Pest Control first. Equip a pistol and bring cells. The fourth qualifying kill pays 200 automatically. |
 | North 1,200 m | Breakwater Compact rescue depot | Follow the blue N posts to the broad lintel. Find ice and banking. |
@@ -48,7 +49,26 @@ Open the map (M by default) and use the tabs or mouse wheel to switch between th
 
 From pad 01 the market is on the left, the workbench and forge on the right. The beacon sits on the arch so the middle lane stays clear. The two watchtowers overlook the shuttle and freight yard. The side gates lead to the wrecks and quarry. Walk through the arch between the two service blocks to reach South Common.
 
-Six civilians circulate between the pad, market, fabrication shed and housing. Two more staff the bunkhouse and mess hall. The residences and Kiln League share the Blender source `art/tools/bpy/kiln.py`. Their outfits live in `server/data/haven/residents.json`. A resident starts at its relay placement, visits the stops in `route` and returns to its start. The server handles collisions, waiting and retracing a blocked leg. The `jobs` entries in `relay.json` attach activities to zero-based route stops. The shopper inspects produce, the porter delivers crates, the technician and rigger use tools, and the courier and runner wait for each other before talking. The server broadcasts activity and carrying state. Tools, purchases and freight are visual props with no effect on inventory or stock. Residents have no shop or mission prompts. The arch faces arrivals with the port name and points returning pilots toward the pad, foundry and market.
+Six civilians circulate between the pad, market, fabrication shed and housing. Two more staff the bunkhouse and mess hall, and two work on the landing field. The residences and Kiln League share the Blender source `art/tools/bpy/kiln.py`. Their outfits live in `server/data/haven/residents.json`. A resident starts at its relay placement, visits the stops in `route` and returns to its start. The server handles collisions, waiting and retracing a blocked leg. The `jobs` entries in `relay.json` attach activities to zero-based route stops. The shopper inspects produce, the porter delivers crates, the technician and rigger use tools, and the courier and runner wait for each other before talking. The server broadcasts activity and carrying state. Tools, purchases and freight are visual props with no effect on inventory or stock. Residents have no shop or mission prompts. The arch faces arrivals with the port name and points returning pilots toward the pad, foundry and market.
+
+### Landing field
+
+The field lies outside the north gate, x -30 to 30, z 22 to 72 ([SHUTTLE.md](SHUTTLE.md) "Where" holds the binding places). *Defaults chosen, open to review.*
+
+| What | Where (x, z) |
+|---|---|
+| Berths 1 to 5 for player ships | x 0, z 25, 35, 45, 55, 65; nothing solid within 6.4 m of the line |
+| Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
+| Departures board, shelter | (20.4, 26), (25.4, 28.2); a second board in the square at (8, 20.7) |
+| Cart lane, across the ship row between berths 1 and 2 | z 30, x -26 to 17 |
+| Cargo yard: portal, bays 01 to 03 and 04 to 06 | (-9.7, 30), x -13.5 and x -23.7 at z 36, 42, 48 |
+| Freight racks, straddle carrier | x -28.7, z 36 to 48; (-18.6, 55.4) |
+
+A ship is spawned on berth 1 with its tail in the middle opening of the north gate and closes it. The port wall therefore stops 6 m from the road on both sides, which leaves a passage 1.8 m wide beside each gatepost. Keep both open. Looking north, east is on the left, and the signs say so.
+
+The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the ring. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 24 characters.
+
+The models are in `art/tools/bpy/field.py`. The five ground pieces (`deck`, `row`, `ways`, `pad`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
 
 The grid in `server/data/haven/zones/relay.json` uses the planet's tangent frame. +Z points north through the shuttle pad toward Breakwater, and +X points east toward the mine. Outside each side gate, the path branches south toward Canopy in the west and Kiln in the east. The branches meet the radial trails 40 m from the mast. The south gate leads to South Common.
 
