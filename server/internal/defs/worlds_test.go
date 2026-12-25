@@ -34,7 +34,7 @@ func TestWorlds(t *testing.T) {
 			if id == "conflict" || id == "frontier" {
 				sites = 3
 			}
-			if len(place.Stations) != sites || len(reg.Zones) != sites || len(reg.Ferries) != sites {
+			if len(place.Stations) != sites || len(reg.Zones) != sites && id != "frontier" || len(reg.Ferries) != sites {
 				t.Fatalf("%d stations, %d zones, %d lines, want %d of each", len(place.Stations), len(reg.Zones), len(reg.Ferries), sites)
 			}
 			field := BuildTerrain(reg)

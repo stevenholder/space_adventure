@@ -107,12 +107,15 @@ func loadSites(world fs.FS, reg *Registry) error {
 			return err
 		}
 		i := slices.IndexFunc(plan.Nodes, func(n frontier.Node) bool { return n.ID == id })
-		if i < 0 {
-			continue // one of the small places: its height is the generator's
+		var n frontier.Node
+		if i >= 0 {
+			n = plan.Nodes[i]
+		} else if i = slices.IndexFunc(plan.Locals, func(l frontier.Local) bool { return l.ID == id }); i >= 0 {
+			n.Lon, n.Lat = plan.Locals[i].Lon, plan.Locals[i].Lat
+		} else {
+			return fmt.Errorf("defs: %s: no such place in world.json", name)
 		}
-		n := plan.Nodes[i]
 		up := frontier.Dir(n.Lon, n.Lat)
-		level := reg.Planet.Radius + n.Height
 		z := Zone{ID: strings.ToLower(id), OriginDir: up, Planet: reg.Planet.ID}
 		for _, have := range reg.Zones {
 			if o := terrain.Normalize(terrain.Vec(have.OriginDir)); o.Dot(up) > math.Cos(60/reg.Planet.Radius) {
@@ -120,7 +123,11 @@ func loadSites(world fs.FS, reg *Registry) error {
 				z.Colliders, z.Props, z.Entities, z.Layout = nil, nil, nil, nil
 			}
 		}
-		z.Level = &level
+		z.Even = true
+		if n.ID != "" { // a small place is as high as the generator levels its middle
+			level := reg.Planet.Radius + n.Height
+			z.Level = &level
+		}
 		at := func(e, n float64, h *float64) [3]float64 {
 			if h == nil {
 				return [3]float64{e, onGround, n}
