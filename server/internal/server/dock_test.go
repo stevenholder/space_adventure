@@ -525,7 +525,7 @@ func TestSiteSurvivesRestart(t *testing.T) {
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
-	w0, err := New(terrain.Generate(1337), 1337)
+	w0, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +552,7 @@ func TestSiteSurvivesRestart(t *testing.T) {
 	}
 }
 
-// Vex no longer sells the ship: the dock makes it.
+// The shop no longer sells the ship: the dock makes it.
 func TestShopSellsNoShip(t *testing.T) {
 	s, url := newTestServer(t)
 	a := dialWS(t, url)
@@ -565,7 +565,7 @@ func TestShopSellsNoShip(t *testing.T) {
 	var npcID uint32
 	var npcPos sim.Vec
 	for _, e := range s.worldEnts {
-		if e.Def == "npc.quartermaster" {
+		if e.Def == "npc.mira" {
 			npcID, npcPos = e.ID, sim.Vec(e.Pos)
 		}
 	}
@@ -577,6 +577,6 @@ func TestShopSellsNoShip(t *testing.T) {
 		t.Fatalf("shop_list status %d %s", r.Status, r.Data)
 	}
 	if strings.Contains(string(r.Data), `"ship.v1"`) || strings.Contains(string(r.Data), `"vehicle.rover"`) {
-		t.Fatalf("Vex still sells a vehicle: %s", r.Data)
+		t.Fatalf("the shop still sells a vehicle: %s", r.Data)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"io/fs"
 	"log"
 	"maps"
 	"math"
@@ -290,6 +291,16 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 // definition owns the seed so the same database always gets the same terrain.
 func NewHaven() (*Server, error) {
 	reg, err := defs.LoadHaven()
+	if err != nil {
+		return nil, err
+	}
+	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
+}
+
+// NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
+// and development.
+func NewWorld(dir fs.FS) (*Server, error) {
+	reg, err := defs.LoadWorld(dir)
 	if err != nil {
 		return nil, err
 	}

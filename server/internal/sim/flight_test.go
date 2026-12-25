@@ -33,7 +33,7 @@ func radiusOf(e *Ent) float64 { return Vec(e.Pos).Len() }
 // Pitch up and thrust: the ship must leave the ground, climb through the
 // boundary, flip to the space regime, and see gravity/drag stop.
 func TestShipClimbsToSpace(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newShip(f)
 	s := e.Data.(*ShipState)
 
@@ -67,7 +67,7 @@ func TestShipClimbsToSpace(t *testing.T) {
 // Hysteresis: hovering exactly at the boundary radius must not flap the
 // regime (C35).
 func TestSpaceHysteresis(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newShip(f)
 	s := e.Data.(*ShipState)
 	up := terrain.Normalize(Vec(e.Pos))
@@ -94,7 +94,7 @@ func TestSpaceHysteresis(t *testing.T) {
 
 // Soft landing settles; hard landing bounces (C37).
 func TestLandingSettleAndBounce(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 
 	drop := func(speed float64) (*ShipState, *Ent) {
 		e := newShip(f)
@@ -132,7 +132,7 @@ func TestLandingSettleAndBounce(t *testing.T) {
 // A grounded ship holds still (land_grip + hold_speed) and an unpiloted
 // airborne ship in atmosphere damps to a stop and lands.
 func TestUnpilotedShipComesToRest(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newShip(f)
 	s := e.Data.(*ShipState)
 	flyTicks(e, f, 40, 1, 0, 0, 1.0, false) // messy climb-out
@@ -146,7 +146,7 @@ func TestUnpilotedShipComesToRest(t *testing.T) {
 }
 
 func TestSpawnShipPadAndSeparation(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	p1, q1 := SpawnShip(f, nil)
 	p2, q2 := SpawnShip(f, nil)
 	if p1 != p2 || q1 != q2 {

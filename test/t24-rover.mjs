@@ -10,14 +10,14 @@
  * there is no dev-override backdoor in the production binary to force it
  * under, on purpose) -> passenger input is inert (C31) -> disembark at
  * speed lands on the ground near the rover (C32). Between C31 and C32, "a
- * rover never wedges": drive on onto the 46° scarp ahead (past
- * drive_slope_max 40°), uphill throttle is refused, downhill drives it off.
+ * rover never wedges": drive to the nearest scarp (past drive_slope_max 40°,
+ * half a kilometre), uphill throttle is refused, downhill drives it off.
  *
  * Run: node test/t24-rover.mjs   (needs `make up` / `make check-server`)
  */
-import { readFileSync } from 'node:fs'
 import { quatRotate, SEAT } from './lib/wire.mjs'
-import { downhillTangent, loadField, sampleRadius, slopeDeg } from './lib/field.mjs'
+import { downhillTangent, sampleRadius, slopeDeg } from './lib/field.mjs'
+import { R, arc, field } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -103,7 +103,19 @@ async function walkTo(c, target, stopAt) {
 // GDD "Rover seats" seat_pos, for the C26 composition check.
 const SEAT_POS = { 1: [-0.35, 0.95, 0.10], 2: [0.35, 0.95, -0.40] }
 
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
+
+/** The nearest ground steeper than 43°, as a direction. */
+function nearestScarp (from) {
+  const n = norm(tangent([0, 0, 1], from)), e = cross(from, n)
+  for (let m = 10; m < 1500; m += 4) {
+    for (let deg = 0; deg < 360; deg++) {
+      const b = deg * Math.PI / 180, t = m / R
+      const d = from.map((x, i) => x * Math.cos(t) + (n[i] * Math.cos(b) + e[i] * Math.sin(b)) * Math.sin(t))
+      if (slopeDeg(field, d) > 43) return d
+    }
+  }
+  throw new Error('no scarp within 1500 m')
+}
 
 const a = connect('driver')
 await wait(() => a.id && a.ents.size > 1)
@@ -160,10 +172,7 @@ if (seatRow) {
 }
 
 // Drive: 1 s of mode-2 full throttle, then 2 s of coast. C27 property along
-// the way. Not 3 s flat out: that is 16 m/s and a 20 m coast, which ran the
-// rover onto a 46° scarp ~29 m ahead of its spawn, past drive_slope_max
-// (40°) — parked there, no throttle moves it again until a restart, and every
-// later t29 on the same server found it wedged.
+// the way.
 const start = rover().pos.slice()
 let minClearance = Infinity
 for (let i = 0; i < 60; i++) {
@@ -194,7 +203,7 @@ check('C31 passenger input leaves the rover invariant', dist(rover().pos, parked
 const bRow = b.ents.get(b.id)
 check('C31 passenger stays composed at the seat', bRow.parent === roverId && bRow.seat === 2)
 
-// A rover never wedges: drive on toward the 46° scarp ahead and stop on it
+// A rover never wedges: drive to the nearest scarp and stop on it
 // (throttle off the moment the ground under it passes drive_slope_max, then
 // park), then prove uphill throttle is refused and downhill throttle drives
 // it off — the rule that keeps a later t29 on this server from finding it
@@ -202,16 +211,20 @@ check('C31 passenger stays composed at the seat', bRow.parent === roverId && bRo
 const slopeAt = () => slopeDeg(field, norm(rover().pos))
 const fwdOf = () => { const up = norm(rover().pos); return norm(tangent(quatRotate(rover().quat, [0, 0, 1]), up)) }
 let offSign = -1 // C32's direction: away from the scarp
-// Budgeted by distance, not by a step count: how far the first drive
-// carried the rover varies with tick timing (12.1–12.9 m seen), so a fixed
-// 80 steps could end short of the scarp (a SKIP). Up to 12 s, 45 m.
-const scarpFrom = rover().pos.slice()
-for (let i = 0; i < 240 && slopeAt() <= 40 && dist(rover().pos, scarpFrom) < 45; i++) { a.ws.send(input(1, 0, [0, 0, 1], 0, a.seq++, 2)); await sleep(50) }
+const scarp = nearestScarp(norm(rover().pos))
+const scarpFrom = rover().pos.slice(), toScarp = arc(scarpFrom, scarp)
+for (const t0 = Date.now(); slopeAt() <= 40 && Date.now() - t0 < 90000;) {
+  const up = norm(rover().pos), f = fwdOf(), to = norm(tangent(scarp, up))
+  // On past the point once it is close: the momentum carries the rover up.
+  const steer = arc(rover().pos, scarp) < 8 ? 0 : Math.max(-1, Math.min(1, 3 * dot(to, cross(f, up))))
+  a.ws.send(input(dot(to, f) > 0.3 || steer === 0 ? 1 : 0.2, steer, [0, 0, 1], 0, a.seq++, 2))
+  await sleep(50)
+}
+console.log(`drove ${dist(rover().pos, scarpFrom).toFixed(0)} m to the scarp, ${toScarp.toFixed(0)} m off`)
 for (let i = 0; i < 60 && Math.hypot(...rover().vel) > 0.01; i++) { a.ws.send(input(0, 0, [0, 0, 1], 0, a.seq++, 2)); await sleep(50) }
 const steepSlope = slopeAt()
-if (steepSlope <= 40) {
-  console.log(`SKIP a rover never wedges: the rover parked on ${steepSlope.toFixed(1)}°, not past drive_slope_max 40° — no scarp reached`)
-} else {
+check('the rover stands on the scarp, past drive_slope_max 40°', steepSlope > 40, `${steepSlope.toFixed(1)}°`)
+if (steepSlope > 40) {
   // Square the uphill end onto the fall line first (skid steer turns in
   // place at any slope): parked near-across the slope, "uphill" by the wire's
   // float32 pose can be a hair downhill to the server, which then (rightly)
@@ -232,7 +245,8 @@ if (steepSlope <= 40) {
   check('a rover never wedges: uphill throttle past drive_slope_max is refused', dist(rover().pos, at) < 0.05,
     `on ${steepSlope.toFixed(1)}°, moved ${dist(rover().pos, at).toFixed(3)} m under 1 s of uphill throttle`)
   let slopeNow = slopeAt()
-  for (let i = 0; i < 100 && slopeNow > 40; i++) {
+  // Up to 15 s: a hillside of Haven's is steep for as much as 70 m.
+  for (let i = 0; i < 300 && slopeNow > 40; i++) {
     const u = norm(rover().pos), f = fwdOf(), d = downhillTangent(field, u)
     offSign = dot(f, d) >= 0 ? 1 : -1
     const steer = Math.max(-1, Math.min(1, 3 * offSign * dot(d, cross(f, u))))

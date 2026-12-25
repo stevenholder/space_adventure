@@ -23,7 +23,8 @@
  */
 import { readFileSync } from 'node:fs'
 import { SEAT } from './lib/wire.mjs'
-import { loadField, sampleRadius } from './lib/field.mjs'
+import { sampleRadius } from './lib/field.mjs'
+import { field } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -117,7 +118,6 @@ async function aimAt(c, target) {
   await sleep(150)
 }
 
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
 const script = readFileSync(new URL('./t25-flight-script.jsonl', import.meta.url), 'utf8')
   .split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l).input)
 

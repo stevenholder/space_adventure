@@ -359,7 +359,7 @@ try {
   check('C241 A starts with 0 cr and an empty bag', inv?.credits === 0 && (inv.inventory ?? []).length === 0, `${inv?.credits} cr ${J(inv?.inventory)}`)
 
   const forge = A.byDef('npc.forge')[0], relayBench = A.byDef('npc.workbench')[0]
-  const qm = A.byDef('npc.quartermaster')[0], board = A.byDef('npc.dispatcher')[0]
+  const qm = A.byDef('npc.mira')[0], board = A.byDef('npc.dispatcher')[0]
   check('the pad forge, relay bench, quartermaster and dispatcher are in the world', !!(forge && relayBench && qm && board), J({ forge, relayBench, qm, board }))
   const forgePos = A.ents.get(forge).pos
   let placedBench = 0
@@ -613,7 +613,7 @@ try {
   srv = await startServer(bin, port4, { DATABASE_URL: `sqlite://${join(tmp, 't50-guest.db')}`, SA_MESH: '', SA_GUESTS: '1', SA_START: START4, SA_TIME_SCALE: String(TS) }, 'server 4')
   servers.push(srv)
   const G = await joinGame(`ws://127.0.0.1:${port4}/ws`, 'guest50', '')
-  const qm4 = G.byDef('npc.quartermaster')[0]
+  const qm4 = G.byDef('npc.mira')[0]
   await approach(G, qm4, 2.2, 1.6)
   const l4 = okResult('shop_list', await G.call(OP.SHOP_LIST, { npc: qm4 }))
   const stock = (l4.stock ?? l4.items ?? [])

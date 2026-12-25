@@ -1,0 +1,213 @@
+{
+ "$comment": "spawn: 0 m from spawn, bearing 0 degrees from north (+z) towards east. See ../README.md.",
+ "id": "spawn",
+ "security": "safe",
+ "safe_radius": 40.0,
+ "origin_dir": [
+  0.0,
+  1.0,
+  0.0
+ ],
+ "flatten_radius": 0.0,
+ "flatten_falloff": 0.0,
+ "colliders": [],
+ "entities": [
+  {
+   "type": "npc",
+   "def": "npc.mira",
+   "pos": [
+    3.0,
+    0.0,
+    2.0
+   ],
+   "yaw": -124.0
+  },
+  {
+   "type": "npc",
+   "def": "npc.quartermaster",
+   "pos": [
+    1.0,
+    0.0,
+    -4.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "type": "npc",
+   "def": "npc.recruit",
+   "pos": [
+    -3.0,
+    0.0,
+    2.0
+   ],
+   "yaw": 124.0
+  },
+  {
+   "type": "npc",
+   "def": "npc.veteran",
+   "pos": [
+    -4.5,
+    0.0,
+    0.5
+   ],
+   "yaw": 124.0
+  },
+  {
+   "$note": "Phase 12 ore field, east of the pad inside the flat disc (GDD 'Nodes': iron x3, copper x1)",
+   "type": "node",
+   "def": "node.ore.iron",
+   "pos": [
+    16.0,
+    0.0,
+    4.0
+   ],
+   "yaw": 20.0
+  },
+  {
+   "type": "node",
+   "def": "node.ore.iron",
+   "pos": [
+    19.0,
+    0.0,
+    -2.0
+   ],
+   "yaw": 95.0
+  },
+  {
+   "type": "node",
+   "def": "node.ore.iron",
+   "pos": [
+    14.5,
+    0.0,
+    -6.0
+   ],
+   "yaw": -40.0
+  },
+  {
+   "type": "node",
+   "def": "node.ore.copper",
+   "pos": [
+    22.0,
+    0.0,
+    1.5
+   ],
+   "yaw": 160.0
+  },
+  {
+   "$note": "Phase 22 crystal pair, north of the ore field (GDD 'The refinery'): the route to the camp leaves south-east, these stand 17+ m off it",
+   "type": "node",
+   "def": "node.crystal",
+   "pos": [
+    17.0,
+    0.0,
+    9.0
+   ],
+   "yaw": 35.0
+  },
+  {
+   "type": "node",
+   "def": "node.crystal",
+   "pos": [
+    20.5,
+    0.0,
+    6.5
+   ],
+   "yaw": -70.0
+  },
+  {
+   "$note": "Phase 22: the pad's forge, north of the ore field toward the crystal pair -- smelt at home, assemble at the relay (GDD 'The refinery'); a fresh character cannot survive the scrapyard",
+   "type": "npc",
+   "def": "npc.forge",
+   "pos": [
+    11.0,
+    0.0,
+    9.5
+   ],
+   "yaw": 200.0
+  },
+  {
+   "$note": "Phase 22: one wreck at the pad, west side, so the first scrap needs no fight; the scrapyard's two stay the richer, guarded source",
+   "type": "node",
+   "def": "node.wreck",
+   "pos": [
+    -12.0,
+    0.0,
+    -5.0
+   ],
+   "yaw": 60.0
+  },
+  {
+   "$note": "Phase 31 bank terminal (GDD 'Safe storage'): 60 slots per character, never lost",
+   "type": "npc",
+   "def": "npc.bank",
+   "pos": [
+    5.0,
+    0.0,
+    -2.5
+   ],
+   "yaw": -60.0
+  },
+  {
+   "$note": "Phase 31 guard (GDD 'Guards'): hostile only to aggressors",
+   "type": "npc",
+   "def": "npc.guard",
+   "pos": [
+    -8.0,
+    0.0,
+    -6.0
+   ],
+   "yaw": 180.0
+  },
+  {
+   "$note": "Phase 33 raws, north-west of the pad (off the camp route and the ore field): grade 1, a safe zone's default",
+   "type": "node",
+   "def": "node.carbon",
+   "pos": [
+    -15.0,
+    0.0,
+    8.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "type": "node",
+   "def": "node.silica",
+   "pos": [
+    -19.0,
+    0.0,
+    4.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "type": "node",
+   "def": "node.sulfur",
+   "pos": [
+    -18.0,
+    0.0,
+    11.5
+   ],
+   "yaw": 0.0
+  },
+  {
+   "type": "node",
+   "def": "node.resin",
+   "pos": [
+    -13.0,
+    0.0,
+    13.5
+   ],
+   "yaw": 0.0
+  },
+  {
+   "type": "node",
+   "def": "node.ice",
+   "pos": [
+    -22.0,
+    0.0,
+    8.5
+   ],
+   "yaw": 0.0
+  }
+ ]
+}

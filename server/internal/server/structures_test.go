@@ -517,7 +517,7 @@ func TestStructuresSurviveRestart(t *testing.T) {
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
-	w0, err := New(terrain.Generate(1337), 1337)
+	w0, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}

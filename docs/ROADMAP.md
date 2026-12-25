@@ -2,11 +2,13 @@
 
 **#357 One starter world.** The old 150 m planet (`home`) goes away. Haven is
 the default of every server except production, which stays on `home`
-(`SA_WORLD=home`) until Haven's launch. Next: the tests move, then the launch
-with its character wipe (the owner's call), then `home` is deleted. Default
-chosen, open to review: on a database that still has `home` rows, a character
-lands at Haven with its belongings and what stood on `home` stays in the
-database ([Haven](HAVEN.md#a-database-from-the-old-planet)).
+(`SA_WORLD=home`) until Haven's launch. The tests run on Haven, or on a small
+[test world](../test/world/README.md) on the same ground where they need raiders,
+contested ground or wildlife. Next: the launch with its character wipe (the
+owner's call), then `home` is deleted. Default chosen, open to review: on a
+database that still has `home` rows, a character lands at Haven with its
+belongings and what stood on `home` stays in the database
+([Haven](HAVEN.md#a-database-from-the-old-planet)).
 
 **#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Build the
 first shared world with a neutral port, optional jobs,

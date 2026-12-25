@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -87,10 +89,19 @@ func (c *wsClient) nextOf(t *testing.T, want uint16) []byte {
 	return nil
 }
 
+// testDir is the test world's folder (its README says what is where).
+var testDir = os.DirFS("../../../test/world")
+
+// A row that a test writes without a planet is on Haven.
+func init() { store.DefaultPlanet = "haven" }
+
+// newTestWorld is Haven with the camp, the range, the herds and the contested
+// ground that the tests need.
+func newTestWorld() (*Server, error) { return NewWorld(testDir) }
+
 func newTestServer(t *testing.T) (*Server, string) {
 	t.Helper()
-	field := terrain.Generate(1337)
-	world, err := New(field, 1337)
+	world, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,8 +137,8 @@ func TestJoinSnapshotAndAck(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hello_ack: %v", err)
 	}
-	if ha.EntityID == 0 || ha.WorldSeed != 1337 || ha.TickHz != 20 || ha.ServerVer != protocol.VersionPhase29 {
-		t.Fatalf("hello_ack = %+v, want nonzero id, seed=1337, tickHz=20", ha)
+	if ha.EntityID == 0 || ha.WorldSeed != 19308 || ha.TickHz != 20 || ha.ServerVer != protocol.VersionPhase29 {
+		t.Fatalf("hello_ack = %+v, want nonzero id, seed=19308, tickHz=20", ha)
 	}
 
 	// Terrain must arrive before the first snapshot (client must not
@@ -190,8 +201,8 @@ func TestJoinSnapshotAndAck(t *testing.T) {
 		t.Fatalf("own entity %d absent from first snapshot (%d entities)", ha.EntityID, len(snap.Entities))
 	}
 	r := rad(e.Pos)
-	if r < 124 || r > 190 {
-		t.Fatalf("spawn radius %f outside [124, 190]", r)
+	if r < 1470 || r > 1725 {
+		t.Fatalf("spawn radius %f outside [1470, 1725]", r)
 	}
 	for _, v := range e.Vel {
 		if math.Abs(float64(v)) > 1e-3 {
@@ -211,7 +222,7 @@ func TestJoinSnapshotAndAck(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hello_ack B: %v", err)
 	}
-	if haB.EntityID != 2 || haB.WorldSeed != 1337 {
+	if haB.EntityID != 2 || haB.WorldSeed != ha.WorldSeed {
 		t.Fatalf("hello_ack B = %+v, want id=2", haB)
 	}
 	if typ, _ := b.next(t); typ != protocol.MsgTerrain {
@@ -312,7 +323,7 @@ func TestJoinSnapshotAndAck(t *testing.T) {
 		t.Fatalf("A not moving forward: vel=%v", ea.Vel)
 	}
 	r = rad(ea.Pos)
-	if r < 124 || r > 190 {
+	if r < 1470 || r > 1725 {
 		t.Fatalf("A left the planet: radius %f", r)
 	}
 	if snapA.Tick <= spawnTick {

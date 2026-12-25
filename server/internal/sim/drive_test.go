@@ -36,7 +36,7 @@ func tangentSpeed(e *Ent) float64 {
 
 // GDD tuning target: ~2 s to vmax, top speed pins at vmax_drive.
 func TestRoverAcceleratesToVmax(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	driveTicks(e, f, 200, 1, 0) // 10 s, plenty
 	got := tangentSpeed(e)
@@ -49,7 +49,7 @@ func TestRoverAcceleratesToVmax(t *testing.T) {
 
 // GDD tuning target: lifting throttle coasts to under 2 m/s in ~3 s.
 func TestRoverCoastsToStop(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	driveTicks(e, f, 200, 1, 0)
 	driveTicks(e, f, 80, 0, 0) // 4 s coast
@@ -60,7 +60,7 @@ func TestRoverCoastsToStop(t *testing.T) {
 
 // Skid-steer: a stationary grounded rover turns in place at steer_rate.
 func TestRoverTurnsInPlace(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	h0 := Rotate(Quat(e.Quat), Vec{0, 0, 1})
 	driveTicks(e, f, 40, 0, 1) // 2 s full-lock right, no throttle
@@ -74,7 +74,7 @@ func TestRoverTurnsInPlace(t *testing.T) {
 // At modest speed (mostly grounded) grip keeps lateral velocity a small
 // fraction of the tangential speed through a full-lock turn.
 func TestRoverGripBites(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	driveTicks(e, f, 40, 0.4, 0)
 	driveTicks(e, f, 40, 0.4, 1) // 2 s turning at ~5 m/s
@@ -101,7 +101,7 @@ func TestRoverTolerantStep(t *testing.T) {
 
 // The rover never sinks: after any driving, ‖pos‖ ≥ sampled radius − eps.
 func TestRoverStaysOnSurface(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	for i := 0; i < 400; i++ {
 		v := e.Data.(*VehicleState)
@@ -115,7 +115,7 @@ func TestRoverStaysOnSurface(t *testing.T) {
 }
 
 func TestSpawnRoverDeterministic(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	p1, q1 := SpawnRover(f)
 	p2, q2 := SpawnRover(f)
 	if p1 != p2 || q1 != q2 {
@@ -132,7 +132,7 @@ func TestSpawnRoverDeterministic(t *testing.T) {
 }
 
 func TestComposeSeatOffsets(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	pos, quat := SpawnRover(f)
 	driver := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 1)
 	pass := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 2)
@@ -149,7 +149,7 @@ func TestComposeSeatOffsets(t *testing.T) {
 }
 
 func TestDisembarkStateOnGround(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	pos, quat := SpawnRover(f)
 	s := DisembarkState(testVehicles["vehicle.rover"], f, pos, quat)
 	up := terrain.Normalize(s.Pos)

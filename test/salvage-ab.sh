@@ -20,7 +20,7 @@ JS
 (cd server && go build -overlay "$d/overlay.json" -o "$d/sa" ./cmd/server)
 run_arm() (
   local port=$1 arm=$2
-  SA_WORLD=home SA_GUESTS=1 PAD_TRIAL="$arm" "$d/sa" -listen "127.0.0.1:$port" -metrics '' -seed 1337 >"$d/$arm.log" 2>&1 &
+  SA_WORLD="$PWD/test/world" SA_GUESTS=1 PAD_TRIAL="$arm" "$d/sa" -listen "127.0.0.1:$port" -metrics '' >"$d/$arm.log" 2>&1 &
   pid=$!
   trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
   sleep 2

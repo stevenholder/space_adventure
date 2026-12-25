@@ -1,0 +1,14 @@
+{
+ "$comment": "Every herd of the test world, in file order. See README.md.",
+ "herds": [
+  {"id": "herd.blobs.east", "def": "mob.blob.green_blob", "count": 4, "origin_dir": [0.026825133, 0.99782279, 0.060250236], "spread": 5.0, "wander": 10.0},
+  {"id": "herd.birbs.north", "def": "mob.blob.birb", "count": 3, "origin_dir": [-0.001406301, 0.996748208, 0.080566938], "spread": 4.0, "wander": 12.0},
+  {"id": "herd.dinos", "def": "mob.big.dino", "count": 2, "origin_dir": [-0.09047858, 0.994527443, 0.052237833], "spread": 5.0, "wander": 8.0},
+  {"id": "herd.mushnubs", "def": "mob.blob.mushnub", "count": 4, "origin_dir": [0.028412715, 0.993956098, 0.106037696], "spread": 5.0, "wander": 6.0},
+  {"id": "herd.drones", "def": "mob.mech.eye_drone", "count": 3, "origin_dir": [0.095758252, 0.994101585, 0.050915566], "spread": 6.0, "wander": 10.0},
+  {"id": "herd.scolitex", "def": "mob.alien.scolitex", "count": 3, "origin_dir": [0.153494078, 0.983483666, 0.095913745], "spread": 6.0, "wander": 8.0},
+  {"id": "herd.imps", "def": "mob.dungeon.imp", "count": 3, "origin_dir": [0.01856607, 0.977047456, 0.212211146], "spread": 5.0, "wander": 10.0},
+  {"id": "herd.yeti", "def": "mob.big.yeti", "count": 1, "origin_dir": [-0.19799643, 0.973514194, 0.114313292], "spread": 0.0, "wander": 15.0},
+  {"id": "herd.frogs", "def": "mob.big.frog", "count": 2, "origin_dir": [-0.228212755, 0.964654645, -0.131758696], "spread": 4.0, "wander": 8.0}
+ ]
+}

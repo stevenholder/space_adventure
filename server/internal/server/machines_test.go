@@ -40,7 +40,7 @@ func ingotJob(qty int, unitMs int64) machineJob {
 }
 
 func TestMachineTimingAndOfflineCatchUp(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestMachineTimingAndOfflineCatchUp(t *testing.T) {
 }
 
 func TestMachineLinkedChests(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestMachineSurvivesRestart(t *testing.T) {
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
-	w0, err := New(terrain.Generate(1337), 1337)
+	w0, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestMachineCmd(t *testing.T) {
 // only machine steps are the ones the test takes.
 func bootMachineWorld(t *testing.T, st *store.Store) *Server {
 	t.Helper()
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +427,7 @@ func partialPullRestart(t *testing.T, st *store.Store, owner, containerKey strin
 // putSmelterRow stores an empty smelter of owner's and returns its position.
 func putSmelterRow(t *testing.T, st *store.Store, owner string) sim.Vec {
 	t.Helper()
-	w, err := New(terrain.Generate(1337), 1337)
+	w, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,7 +489,7 @@ func TestMachinePartialPullFromHoldSurvivesRestart(t *testing.T) {
 // output_full must name the machine's row too. Synthetic: the output holds more
 // than it has slots for, and the chest has room for the ingot only.
 func TestMachinePartialPushNamesBothRows(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +523,7 @@ func TestMachinePartialPushNamesBothRows(t *testing.T) {
 // Issue #162: a stalled machine writes nothing while nothing moves, before
 // and after a partial pull.
 func TestMachineIdleTickWritesNothing(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}

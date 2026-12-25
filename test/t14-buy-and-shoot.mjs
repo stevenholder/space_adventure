@@ -86,8 +86,8 @@ console.log(`joined id=${myId}, ${spawns.size} spawns, defs ${JSON.stringify(def
 // id order, so once the camp existed its grunts and gunners took the lowest
 // entity ids and this picked a hostile 272 m away — every shop cmd then failed
 // with an empty refusal and the loop looked broken rather than mis-targeted.
-const npcId = [...spawns].find(([, v]) => v.type === 3 && v.data === 'npc.quartermaster')?.[0]
-if (!npcId) { console.log('FAIL: no quartermaster in spawns'); process.exit(1) }
+const npcId = [...spawns].find(([, v]) => v.type === 3 && v.data === 'npc.mira')?.[0]
+if (!npcId) { console.log('FAIL: no shopkeeper in spawns'); process.exit(1) }
 const targetIds = [...spawns].filter(([, v]) => v.type === 4).map(([k]) => k)
 console.log(`npc=${npcId} (${spawns.get(npcId)?.data}), targets=${targetIds.length}`)
 

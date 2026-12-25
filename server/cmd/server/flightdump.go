@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"os"
 
-	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
@@ -59,7 +58,7 @@ type flightDumpLine struct {
 func runFlight(args []string) error {
 	fs := flag.NewFlagSet("flight", flag.ContinueOnError)
 	inputs := fs.String("inputs", "", "JSONL flight script (required)")
-	seed := fs.Uint("seed", defaultSeed, "world seed")
+	world := worldFlag(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -72,22 +71,11 @@ func runFlight(args []string) error {
 	}
 	defer f.Close()
 
-	reg, err := defs.Load()
+	reg, field, err := dumpWorld(*world)
 	if err != nil {
-		return fmt.Errorf("flight: loading defs: %w", err)
+		return fmt.Errorf("flight: %w", err)
 	}
-	haven, err := defs.LoadHaven()
-	if err != nil {
-		return fmt.Errorf("flight: loading Haven's system: %w", err)
-	}
-	zones := sim.CruiseZones(haven.System, haven.PlaceByID("space"))
-	field := defs.BuildTerrain(uint64(*seed), reg)
-	q, err := terrain.Decode(field.Encode())
-	if err != nil {
-		return fmt.Errorf("flight: re-decoding terrain: %w", err)
-	}
-	q.Seed = field.Seed
-	field = q
+	zones := sim.CruiseZones(reg.System, reg.PlaceByID("space"))
 	field.AddDeck(testDeck)
 
 	start := sim.SpawnState(field)
@@ -136,6 +124,6 @@ func runFlight(args []string) error {
 	if err := sc.Err(); err != nil {
 		return fmt.Errorf("flight: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "flight: %d ticks (seed %d)\n", tick, *seed)
+	fmt.Fprintf(os.Stderr, "flight: %d ticks (seed %d)\n", tick, field.Seed)
 	return nil
 }

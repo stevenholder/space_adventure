@@ -287,13 +287,13 @@ func gunWearAcrossSessions(t *testing.T, st *store.Store) {
 // Loop defaults (2026-12-20), item 5: a starter kill mission pays at least
 // four times the cells a new player burns on it. The run: a Crude Pocket
 // Pulser (quality 16, as TestFightTable), body shots, one cell a shot at
-// the quartermaster's price, and the playtest's hit rate of one in three
+// the shop's price, and the playtest's hit rate of one in three
 // (it spent about 24 cells, 48 CR, on the four blobs).
 func TestStarterCullPaysForItsAmmo(t *testing.T) {
 	s, _ := newTestServer(t)
 	reg := s.reg
 	var price int64
-	for _, row := range reg.NPCs["npc.quartermaster"].Stock {
+	for _, row := range reg.NPCs["npc.mira"].Stock {
 		if row.Item == "ammo.cell" {
 			price = row.Price
 		}

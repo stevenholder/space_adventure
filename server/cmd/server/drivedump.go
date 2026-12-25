@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"os"
 
-	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
@@ -55,7 +54,7 @@ type driveDumpLine struct {
 func runDrive(args []string) error {
 	fs := flag.NewFlagSet("drive", flag.ContinueOnError)
 	inputs := fs.String("inputs", "", "JSONL drive script (required)")
-	seed := fs.Uint("seed", defaultSeed, "world seed")
+	world := worldFlag(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -68,19 +67,10 @@ func runDrive(args []string) error {
 	}
 	defer f.Close()
 
-	reg, err := defs.Load()
+	reg, field, err := dumpWorld(*world)
 	if err != nil {
-		return fmt.Errorf("drive: loading defs: %w", err)
+		return fmt.Errorf("drive: %w", err)
 	}
-	field := defs.BuildTerrain(uint64(*seed), reg)
-	// Same rule as `dump`: run on the EXACT quantised field a client
-	// receives, or the diff measures the representation gap.
-	q, err := terrain.Decode(field.Encode())
-	if err != nil {
-		return fmt.Errorf("drive: re-decoding terrain: %w", err)
-	}
-	q.Seed = field.Seed
-	field = q
 
 	// The mirrored start: spawn point, facing the spawn bearing, grounded.
 	start := sim.SpawnState(field)
@@ -131,6 +121,6 @@ func runDrive(args []string) error {
 	if err := sc.Err(); err != nil {
 		return fmt.Errorf("drive: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "drive: %d ticks (seed %d)\n", tick, *seed)
+	fmt.Fprintf(os.Stderr, "drive: %d ticks (seed %d)\n", tick, field.Seed)
 	return nil
 }
