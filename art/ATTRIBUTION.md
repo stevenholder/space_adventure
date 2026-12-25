@@ -65,6 +65,7 @@ is public.
 | From the kits: `struct.*` (the 14 kit roles), `prop.dock`, `prop.rock.*`, `prop.barrel(s)`, `prop.generator`, `prop.dish`, `prop.loot.crate`, `prop.node.ore.*` | `tools/bpy/props_vendor.py` + `tools/props_vendor.mjs` (`npm run props:vendor`) |
 | `prop.bones` | `tools/gen_props.py` |
 | `prop.bench`, `prop.forge`, `prop.smelter`, `prop.fabricator`, `prop.assembler`, `prop.chemplant`, `prop.chest`, `prop.bag` | `tools/bpy/machines.py` |
+| `struct.tidemark.*`, `struct.cinderbank.*`, `struct.ilex.*` (the capitals, outposts and stations) | `tools/bpy/tidemark.py`, `cinderbank.py`, `ilex.py`, on `city_kit.py` and `station_kit.py` |
 | `struct.post`, `struct.wall` (pre-Phase-9 legacy rows) | `tools/gen_struct.py` |
 | `ship.v1`, `prop.target` | `tools/gen_ship.py`, `tools/gen_target.py` |
 

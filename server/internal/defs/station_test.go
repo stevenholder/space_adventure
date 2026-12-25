@@ -14,8 +14,8 @@ func TestHavenStation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := reg.PlaceByID("space").Station
-	if st == nil || reg.PlaceByID("haven").Station != nil {
+	st := reg.PlaceByID("space").Stations[0]
+	if st == nil || reg.PlaceByID("haven").Stations != nil {
 		t.Fatal("the station is space's")
 	}
 	if d := terrain.Normalize(st.Pos).Dot(terrain.SpawnDir); d < 0.99 {
@@ -39,7 +39,7 @@ func TestHavenStation(t *testing.T) {
 	}
 	d := st.Deck()
 	for _, b := range st.Solids {
-		if b[1] < 0 && b[1]+b[4] > -1.49 {
+		if math.Abs(b[0]) < st.Half[0] && b[1] < 0 && b[1]+b[4] > -1.49 {
 			t.Errorf("the hull %v reaches into the ground rules", b)
 		}
 	}
@@ -50,11 +50,10 @@ func TestHavenStation(t *testing.T) {
 
 func TestStationChecked(t *testing.T) {
 	ok := Station{ID: "a", Name: "A", Pos: [3]float64{0, 4000, 0}, Half: [2]float64{20, 20}, Height: 10, Pads: [][2]float64{{0, 0}}}
-	if err := ok.check(); err != nil {
+	if err := ok.check(1500); err != nil {
 		t.Fatal(err)
 	}
 	for name, spoil := range map[string]func(*Station){
-		"off the axis":    func(s *Station) { s.Pos[0] = 10 },
 		"in the air":      func(s *Station) { s.Pos[1] = 300 },
 		"no pads":         func(s *Station) { s.Pads = nil },
 		"a pad outside":   func(s *Station) { s.Pads = [][2]float64{{30, 0}} },
@@ -64,7 +63,7 @@ func TestStationChecked(t *testing.T) {
 	} {
 		s := ok
 		spoil(&s)
-		if s.check() == nil {
+		if s.check(1500) == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}

@@ -94,7 +94,7 @@ async function leave (c, n = 1) {
   return arrived(c, n)
 }
 
-/** From Haven's border to the border of a world, which is closed. */
+/** From Haven's border to the border of a world: closed, or open and without a host here. */
 async function trip (c, id, reason) {
   const from = performance.now(), n = c.phases.length
   c.steer = cruiseAlong(c, () => sub(zone(id).at, c.pos()))
@@ -132,7 +132,7 @@ const flights = {
     // Both wires in the same tick: the same ship, drive and all.
     const mine = new Map(), theirs = new Map()
     const note = setInterval(() => { for (const [c, m] of [[ada, mine], [cy, theirs]]) if (c.ship()) m.set(c.tick, JSON.stringify([c.ship().pos, c.ship().flags])) }, 10)
-    await trip(ada, 'tidemark', 'closed')
+    await trip(ada, 'tidemark', 'unavailable')
     clearInterval(note)
     const both = [...mine.keys()].filter((t) => theirs.has(t)), other = both.filter((t) => mine.get(t) !== theirs.get(t))
     check('a passenger is told the same ship in every tick', both.length > 1500 && !other.length, `${both.length} ticks, ${other.length} differ`)
@@ -140,7 +140,7 @@ const flights = {
     check('the crew arrives together', aboard.every((c) => c.ship()?.id === ada.ship().id && c.closed === null && len3(sub(c.ship().pos, ada.ship().pos)) < 10))
     if (game) check('the game rode along: it saw the drive run and stop, in its seat', await game.done(30000) && +game.out.match(/cockpit moves ([\d.]+) mm/)?.[1] < 5)
   },
-  async ben () { const c = await pilot('ben'); if (c && await leave(c)) await trip(c, 'conflict', 'closed') },
+  async ben () { const c = await pilot('ben'); if (c && await leave(c)) await trip(c, 'conflict', 'unavailable') },
   async cid () { const c = await pilot('cid'); if (c && await leave(c)) await trip(c, 'sun', 'hot') },
   async dot () {
     let dot = await pilot('dot')

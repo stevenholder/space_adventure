@@ -21,7 +21,7 @@ import (
 // the blend between two overlapping zones is order-dependent, so an unsorted
 // loop would produce a subtly different field on every boot.
 func BuildTerrain(reg *Registry) *terrain.Field {
-	t := terrain.GenerateHaven(reg.Planet.Seed)
+	t := terrain.Generate(reg.Planet.ID, reg.Planet.Seed)
 	ApplyZoneFlattening(t, reg)
 	return t
 }

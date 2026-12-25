@@ -257,8 +257,8 @@ func (s *Server) stepPlayerVitals() {
 		}
 		if respawned {
 			at := sim.SpawnStateAt(s.terrain, s.nearestSafeOrigin([3]float64(c.entity.State.Pos)))
-			if s.station != nil {
-				at = s.onDeck(s.station.Arrive)
+			if st := s.spaceport(); st != nil {
+				at = s.onDeck(st, st.Arrive)
 			}
 			c.entity.State = s.clearSpawnAt(c.entity.ID, at)
 		}

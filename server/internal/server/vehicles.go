@@ -523,7 +523,7 @@ func (s *Server) sweepVehicles(tick uint32) {
 		case v.empty.IsZero():
 			v.empty = now
 		case v.temp:
-			if now.Sub(v.empty) >= loanerStay && !s.onPad(v) {
+			if now.Sub(v.empty) >= loanerStay && !s.onAnyPad(v) {
 				s.removeVehicle(v)
 				continue
 			}

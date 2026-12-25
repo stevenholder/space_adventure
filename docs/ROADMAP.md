@@ -2639,8 +2639,8 @@ Its first station stands since 2026-12-23: a plain dock over Haven ("The station
 defaults chosen, open to review). Vehicles are things in the world with an owner of their own and can be stolen
 ([VEHICLES.md](VEHICLES.md), #309; the parts marked *default* there are open to review). A party lasts two minutes without
 one of its players (user, 2026-12-23).
-The sun and the four other planets are placeholders since 2026-12-24 (#341): on the map,
-in the sky, and closed to ships. Homes 150 km from Haven, the contested planet 250 km, the
+The sun and the four other planets came as placeholders on 2026-12-24 (#341): on the map,
+in the sky, and closed to ships until 2026-12-25 ("The other worlds"). Homes 150 km from Haven, the contested planet 250 km, the
 sun 300 km (user, 2026-12-24). Next: a cruise drive, so that a trip takes 2 to 5 minutes
 (#342). Radii (1,500 m, contested 2,500 m, sun 7,500 m), violet, the marks on the map and
 where a ship is stopped are defaults chosen, open to review.
@@ -2957,6 +2957,23 @@ on Haven, each with the shuttle of the maker that fits the faction: Rivet Works
 for Breakwater, Switchback for Kiln, Lumen for Canopy. The pairing, the timetable
 (240 s, one after the other on a second pad at the port) and that anybody may
 ride whatever their faction are defaults chosen, open to review.
+
+## The other worlds: capitals, stations, outposts (defaults chosen 2026-12-25, open to review)
+
+The owner asked for a capital and a space station on each faction's planet, and on the contested
+planet a station for each faction, equally far from each other, with an outpost straight under it;
+and for shuttles between every station and its city or outpost. Contract: [WORLDS](WORLDS.md).
+Built behind the mesh, so for development only until production runs one.
+
+| Topic | Default | Alternative not taken |
+|---|---|---|
+| Names | Lantern Reach, Hearthfall, Ringwood; Breakwater, Kiln and Canopy Landing; Breakwater Watch, Kiln Crossing, Canopy Vigil | the planet's name for all |
+| Where a station hangs | 1,000 m over its city | higher, as Haven's (3,850 m), which takes the shuttle longer |
+| Who may enter | everybody, whatever their faction | capitals closed to the other two |
+| Safety | homes safe everywhere; an outpost 110 m around, the rest of the contested planet open PvP | no safe ground there |
+| Inside a station | Haven Station's hangar in each faction's own hull | an inside for each |
+| Shuttles | the pairing of Haven's lines, every 4 minutes, free | one maker for all |
+| Sunlight | the sun never stands lower than 25 degrees under a sky | dark sides, or planets that turn |
 
 ## Launcher — a separate executable (#196)
 

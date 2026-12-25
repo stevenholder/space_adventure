@@ -24,9 +24,11 @@ true distances. It opens first when you are in space. A world marked there has
 a brighter name tag in flight. Sizes on it are not to scale.
 
 **The other worlds (#341).** Tidemark, Cinderbank and Ilex stand 150 km from
-Haven, the contested world 250 km, the sun 300 km. They are plain balls in their
-faction's colour, violet for the contested one, until each is built. By day they
-show faintly in Haven's sky. A ship is stopped 1,150 m over a planet and 2,400 m
+Haven, the contested world 250 km, the sun 300 km. Each home has a
+capital and a station over it; the contested world has three stations, one for each faction,
+with that faction's outpost straight under it; and a shuttle flies between every station and
+the ground ([WORLDS](WORLDS.md)). By day they
+show faintly in Haven's sky. A ship is stopped 2,400 m
 over the sun, and told why. The sun does no harm. Defaults chosen, open to review.
 
 ## Vision

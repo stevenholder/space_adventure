@@ -97,7 +97,7 @@ internal partial class SystemReview : Node3D
                 else atlas.SelectStop(chart);
                 atlas.QueueRedraw();
             }
-            sky.Look(eye, air, planet, sun, chart == null);
+            sky.Look(eye, air, planet, sun, chart == null, null, places.Single(p => p.Id == "haven"));
         }
         if (++frame % 4 != 0) return;
         using var image = GetViewport().GetTexture().GetImage();

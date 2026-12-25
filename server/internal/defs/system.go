@@ -28,15 +28,16 @@ type Place struct {
 	// ClosedYet or ClosedHot. No host has such a place. It is there to be
 	// seen and flown up to, and a ship stops at its border.
 	Closed string `json:"closed,omitempty"`
-	// Station is one that the place's own host simulates.
-	Station *Station `json:"station,omitempty"`
+	// Stations are those that the place's own host simulates.
+	Stations []*Station `json:"stations,omitempty"`
 }
 
 // Ferry is one line of the scheduled shuttles (docs/SHUTTLE.md): from the
-// planet's port to its station, or to a base on the same planet.
+// planet's port to a station over it, or to a base on the same planet.
 type Ferry struct {
 	ID      string     `json:"id"`
-	Name    string     `json:"name"` // of the far end
+	Place   string     `json:"place,omitempty"` // the planet its port is on, Haven without one
+	Name    string     `json:"name"`            // of the far end
 	Vehicle string     `json:"vehicle"`
 	Flight  float64    `json:"flight"` // seconds from pad to pad
 	Stand   [2]float64 `json:"stand"`  // and at the port and the far end
@@ -46,14 +47,16 @@ type Ferry struct {
 }
 
 // FerryEnd is a pad: x and z in the frame of a zone, the port's without one,
-// or a pad of the station, from 0. Yaw turns the nose from +Z towards +X.
+// or a pad of a station, from 0: of the one with the id Station, open space's
+// without one. Yaw turns the nose from +Z towards +X.
 // Height is that of a deck over the planet's datum.
 type FerryEnd struct {
-	Zone   string     `json:"zone,omitempty"`
-	At     [2]float64 `json:"at,omitempty"`
-	Height float64    `json:"height,omitempty"`
-	Yaw    float64    `json:"yaw,omitempty"`
-	Pad    *int       `json:"pad,omitempty"`
+	Zone    string     `json:"zone,omitempty"`
+	At      [2]float64 `json:"at,omitempty"`
+	Height  float64    `json:"height,omitempty"`
+	Yaw     float64    `json:"yaw,omitempty"`
+	Pad     *int       `json:"pad,omitempty"`
+	Station string     `json:"station,omitempty"`
 }
 
 // Round is how long there and back takes, with both stops.
@@ -90,12 +93,39 @@ func (f *Ferry) check(reg *Registry) error {
 	if f.Far.Pad == nil {
 		return nil
 	}
+	p, st := reg.StationOf(f)
+	switch {
+	case st == nil || *f.Far.Pad < 0 || *f.Far.Pad >= len(st.Pads):
+		return fmt.Errorf("no station has pad %d", *f.Far.Pad)
+	case !p.Space() && p.ID != f.Planet():
+		return fmt.Errorf("%s is over %s", st.ID, p.ID)
+	}
+	return nil
+}
+
+// Planet is the id of the place its port is in.
+func (f *Ferry) Planet() string {
+	if f.Place == "" {
+		return "haven"
+	}
+	return f.Place
+}
+
+// StationOf is the station f flies to and the place that is in, nil for a line
+// between two places on the ground.
+func (reg *Registry) StationOf(f *Ferry) (*Place, *Station) {
+	if f.Far.Pad == nil {
+		return nil, nil
+	}
 	for i := range reg.System {
-		if st := reg.System[i].Station; st != nil && *f.Far.Pad >= 0 && *f.Far.Pad < len(st.Pads) {
-			return nil
+		p := &reg.System[i]
+		for _, st := range p.Stations {
+			if st.ID == f.Far.Station || f.Far.Station == "" && p.Space() {
+				return p, st
+			}
 		}
 	}
-	return fmt.Errorf("no station has pad %d", *f.Far.Pad)
+	return nil, nil
 }
 
 // Values of Place.Closed.
@@ -106,40 +136,56 @@ const (
 
 // Station is an orbital station (docs/SERVER-MESH.md "The station"): one flat
 // deck in a hangar. Pos is the middle of its floor in the place's coordinates;
-// everything else is relative to it, in metres.
+// everything else is relative to it, in metres: x to the east, y up from the
+// planet's centre and z to the north (terrain.Tangent).
 type Station struct {
-	ID     string       `json:"id"`
-	Name   string       `json:"name"`
-	Pos    [3]float64   `json:"pos"`
-	Half   [2]float64   `json:"half"`   // the floor's half size, x and z
-	Height float64      `json:"height"` // of the hangar: air and weight end there
-	Arrive [2]float64   `json:"arrive"` // where a body without a ship stands, x and z
-	Pads   [][2]float64 `json:"pads"`   // where ships are parked, x and z, nose to +Z
-	Solids [][6]float64 `json:"solids"` // boxes: middle, half size
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Faction is whose it is and how it looks: compact, league or assembly,
+	// nobody's without one.
+	Faction string     `json:"faction,omitempty"`
+	Pos     [3]float64 `json:"pos"`
+	// Hull names the row of system.json `hulls` that has the rest of these.
+	Hull   string       `json:"hull,omitempty"`
+	Half   [2]float64   `json:"half"`             // the floor's half size, x and z
+	Height float64      `json:"height"`           // of the hangar: air and weight end there
+	Arrive [2]float64   `json:"arrive"`           // where a body without a ship stands, x and z
+	Pads   [][2]float64 `json:"pads"`             // where ships are parked, x and z, nose to +Z
+	Solids [][6]float64 `json:"solids,omitempty"` // boxes: middle, half size
 }
 
 // Deck is its floor.
 func (s *Station) Deck() terrain.Deck {
-	return terrain.Deck{Pos: s.Pos, HalfX: s.Half[0], HalfZ: s.Half[1], Height: s.Height}
+	return terrain.NewDeck(s.Pos, s.Half[0], s.Half[1], s.Height)
 }
 
 // Colliders is what stops ships, bodies and shots in it.
 func (s *Station) Colliders() []protocol.Collider {
 	out := make([]protocol.Collider, len(s.Solids))
+	east, up, north := terrain.Tangent(s.Pos)
+	q := quatFromBasis(east, up, north)
 	for i, b := range s.Solids {
-		out[i] = protocol.Collider{Kind: protocol.ColliderBox, Quat: [4]float32{0, 0, 0, 1},
-			Center: [3]float32{float32(s.Pos[0] + b[0]), float32(s.Pos[1] + b[1]), float32(s.Pos[2] + b[2])},
+		at := s.At(b[0], b[1], b[2])
+		out[i] = protocol.Collider{Kind: protocol.ColliderBox, Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
+			Center: [3]float32{float32(at[0]), float32(at[1]), float32(at[2])},
 			Half:   [3]float32{float32(b[3]), float32(b[4]), float32(b[5])}}
 	}
 	return out
 }
 
-func (s *Station) check() error {
+// At is a point of it in the place's coordinates.
+func (s *Station) At(x, y, z float64) terrain.Vec {
+	east, up, north := terrain.Tangent(s.Pos)
+	return terrain.Vec(s.Pos).Add(east.Scale(x)).Add(up.Scale(y)).Add(north.Scale(z))
+}
+
+// check is of a station in a place with that radius.
+func (s *Station) check(radius float64) error {
 	switch {
 	case s.ID == "" || s.Name == "":
 		return errors.New("a station without id or name")
-	case s.Pos[0] != 0 || s.Pos[2] != 0 || s.Pos[1] < 1000:
-		return fmt.Errorf("%s: a deck lies across the +Y axis, far out (terrain.Deck)", s.ID)
+	case terrain.Vec(s.Pos).Len() < radius+500:
+		return fmt.Errorf("%s: too low, at %v", s.ID, s.Pos)
 	case s.Half[0] <= 0 || s.Half[1] <= 0 || s.Height < 5 || len(s.Pads) == 0:
 		return fmt.Errorf("%s: no room", s.ID)
 	}
@@ -179,8 +225,9 @@ func loadSystem(fsys fs.FS) ([]Place, []Ferry, error) {
 		return nil, nil, fmt.Errorf("defs: read system.json: %w", err)
 	}
 	var f struct {
-		Places  []Place `json:"places"`
-		Ferries []Ferry `json:"ferries"`
+		Hulls   map[string]Station `json:"hulls"`
+		Places  []Place            `json:"places"`
+		Ferries []Ferry            `json:"ferries"`
 	}
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return nil, nil, fmt.Errorf("defs: parse system.json: %w", err)
@@ -206,14 +253,19 @@ func loadSystem(fsys fs.FS) ([]Place, []Ferry, error) {
 		} else if p.Enter <= p.Radius || p.Leave <= p.Enter {
 			return nil, nil, fmt.Errorf("defs: system.json: %s: want radius < enter < leave", p.ID)
 		}
-		if p.Station == nil {
-			continue
-		}
-		if !p.Space() {
-			return nil, nil, fmt.Errorf("defs: system.json: %s has a station, only space can", p.ID)
-		}
-		if err := p.Station.check(); err != nil {
-			return nil, nil, fmt.Errorf("defs: system.json: %w", err)
+		for _, st := range p.Stations {
+			if h, ok := f.Hulls[st.Hull]; ok {
+				st.Half, st.Height, st.Arrive, st.Pads, st.Solids = h.Half, h.Height, h.Arrive, h.Pads, h.Solids
+			} else if st.Hull != "" {
+				return nil, nil, fmt.Errorf("defs: system.json: %s: no hull %q", st.ID, st.Hull)
+			}
+			if err := st.check(p.Radius); err != nil {
+				return nil, nil, fmt.Errorf("defs: system.json: %w", err)
+			}
+			if r := terrain.Vec(st.Pos).Len(); seen[st.ID] || !p.Space() && r+100 > p.Enter {
+				return nil, nil, fmt.Errorf("defs: system.json: %s is there twice, or reaches over %s's border", st.ID, p.ID)
+			}
+			seen[st.ID] = true
 		}
 	}
 	if spaces != 1 {

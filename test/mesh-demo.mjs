@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs'
 import { OP, len3 } from './lib/wire.mjs'
 import { play, until, sleep, sub, add, flyAlong, shipsOf, boardShip, land, stepOut, still } from './lib/pilot.mjs'
 
-const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.station).station
+const station = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places.find((p) => p.id === 'space').stations[0]
 // Never the synchronous kind: the players go on sending meanwhile, or the
 // gateway takes them for gone after ten seconds (#330).
 const sh = async (cmd, ...args) => (await promisify(execFile)(cmd, args, { maxBuffer: 1 << 26 })).stdout.trim()

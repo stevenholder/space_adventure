@@ -17,6 +17,7 @@ public partial class Boot
     /// <summary>Every Label3D in this group shows when a shuttle leaves or comes: that of the line in its metadata, without any the one to the station.</summary>
     internal const string FerryBoards = "ferry_status";
     internal const string FerryLine = "line";
+    internal const string FerryEnd = "end"; // which end of its line a board is at; without it, by where it hangs
     private readonly Dictionary<string, FerryNote> _ferries = new();
 
     private FerryNote FerryOf(string line) => _ferries.TryGetValue(line, out FerryNote n) ? n : new FerryNote();
@@ -42,7 +43,7 @@ public partial class Boot
         {
             if (n is not Label3D board) continue;
             string line = FerryOf(board.HasMeta(FerryLine) ? (string)board.GetMeta(FerryLine) : FerryNote.Station)
-                .Board(now, HavenPort.Near(Frame.Site(board)) ? 0 : 1);
+                .Board(now, board.HasMeta(FerryEnd) ? (int)board.GetMeta(FerryEnd) : HavenPort.Near(Frame.Site(board)) ? 0 : 1);
             if (board.Text != line) board.Text = line;
         }
         foreach (EntityView v in _views.All)
@@ -85,14 +86,17 @@ public partial class Boot
         void Quit(string fail) { GD.Print(fail == null ? "ferry: PASS" : $"ferry: FAIL {fail}"); GetTree().Quit(fail == null ? 0 : 1); }
 
         if (!await Until(() => _worldBuilt && _gotSnapshot && _startup == null && Eye.Length() > 1, 180)) { Quit("no world"); return; }
+        // The lines of the other planets: from a port laid out like any other, to a station of the same host.
+        SecurityDef port = _character.Defs.Security.Find(s => PlaceNames.Line(_drawn?.Id, s.Zone) == line && line.Length > 0 && _drawn?.Id != "haven");
         double r = _terrain.Datum;
-        Vector3 Ground(double x, double z) => Frame.Draw(new Vec3(x, System.Math.Sqrt(r * r - x * x - z * z), z).Normalized() * r);
-        foreach (var (x, z) in local ? new[] { (0, 8), (5, 18), (8, 21), (6, 28), (6, 61) } : new[] { (0, 8), (5, 18), (8, 21), (8, 28) })
+        Deck.Tangent(port == null ? new Vec3(0, 1, 0) : new Vec3(port.Dir[0], port.Dir[1], port.Dir[2]), out Vec3 east, out Vec3 up, out Vec3 north);
+        Vector3 Ground(double x, double z) => Frame.Draw((east * x + up * System.Math.Sqrt(r * r - x * x - z * z) + north * z).Normalized() * r);
+        foreach (var (x, z) in port != null ? new[] { (0, 8), (-20, 24), (-29, 36) } : local ? new[] { (0, 8), (5, 18), (8, 21), (6, 28), (6, 61) } : new[] { (0, 8), (5, 18), (8, 21), (8, 28) })
         {
             await ApproachTo(Ground(x, z), 2f);
             GD.Print($"ferry: walked to {Viewer.Pos.X:0.0}, {Viewer.Pos.Z:0.0}");
         }
-        await Look((local ? Ground(20, 68) : Ground(17, 44)) + Vector3.Up * 6);
+        await Look((port != null ? Ground(-34, 60) : local ? Ground(20, 68) : Ground(17, 44)) + Vector3.Up * 6);
         await Shot("01-waiting");
         if (!await Until(() => Note().State == FerryNote.Away && Note().End == 0 && Note().Left(ServerNow) < 12, 260)) { Quit("it does not come"); return; }
         for (double left = 10; left > 0; left -= 3)
@@ -144,6 +148,16 @@ public partial class Boot
             await ApproachTo(Part(0, 1.6f, -14.5f), 1.5f);
             await Look(Part(0, 3f, -40));
             await Shot("14-the-base");
+            if (port != null)
+            {
+                await ApproachTo(Part(-9, 1.6f, -14), 1.5f);
+                await Look(Part(0, 2.6f, -2));
+                await Shot("15-at-the-station");
+                await Until(() => Note().State == FerryNote.Away, 80);
+                await Shot("16-leaving", 5);
+                Quit(OnDeck ? null : "not on the deck");
+                return;
+            }
             await Look(Part(0, 2.6f, 0));
             await Shot("15-at-the-base");
             await Until(() => Note().State == FerryNote.Away, 80);

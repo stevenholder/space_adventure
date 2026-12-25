@@ -188,6 +188,21 @@ check('deck scenario: grounded all the way across', deckGo.slice(30, 150).every(
 check('deck scenario: the edge holds', deckGo.every((r) => r.pos[2] <= 23.65 + 1e-9) && Math.abs(deckGo[149].pos[2] - 23.65) < 1e-9, `z ${deckGo[149].pos[2]}`)
 check('deck scenario: and lets a body along it', Math.abs(deckGo.at(-1).pos[0] - 3) > 3 && deckGo.at(-1).grounded, `x ${deckGo.at(-1).pos[0].toFixed(2)}`)
 
+// The same on a deck a third of the way round the planet, whose floor is no
+// axis's (docs/WORLDS.md): the walk there is this one, turned with it.
+const side = { at: [3464.1016151, -2000, 0], up: [Math.sqrt(3) / 2, -0.5, 0], east: [-0.5, -Math.sqrt(3) / 2, 0] }
+const onSide = (x, y, z) => side.at.map((v, i) => v + x * side.east[i] + y * side.up[i] + (i === 2 ? z : 0))
+const inSide = (p) => { const d = p.map((v, i) => v - side.at[i]); return [d[0] * side.east[0] + d[1] * side.east[1], d[0] * side.up[0] + d[1] * side.up[1], d[2]] }
+const sideScript = path.join(tmpdir(), `sa-t20-side-${process.pid}.jsonl`)
+writeFileSync(sideScript, [{ state: { pos: onSide(3, 4, 0), vel: [0, 0, 0], grounded: false, facing: deckLook } },
+  ...[[30, 0, 0, 0], [120, 0, 1, SPRINT], [2, 0, 1, JUMP], [40, 1, 0.5, 0], [30, 0, 0, 0]].flatMap(([n, x, y, mask]) =>
+    Array(n).fill({ input: { move_x: x, move_y: y, look: deckLook, action_mask: mask } }))].map((l) => JSON.stringify(l)).join('\n') + '\n')
+const sideGo = compare('the side deck scenario', sideScript)
+rmSync(sideScript, { force: true })
+const sideAt = sideGo.map((r) => inSide(r.pos))
+check('side deck scenario: stands on the floor', sideGo[29].grounded && Math.abs(sideAt[29][1]) < 1e-6, `${sideAt[29][1]} m over it`)
+check('side deck scenario: goes the way of the other deck', sideAt.every((p, i) => dist(p, [deckGo[i].pos[0], deckGo[i].pos[1] - 4000, deckGo[i].pos[2]]) < 0.01))
+
 // The scenario must actually exercise the rule, or agreement proves nothing.
 const speed = (r) => Math.hypot(...r.vel)
 const segMax = (tag) => Math.max(...aimGo.filter((_, i) => tags[i] === tag).map(speed))

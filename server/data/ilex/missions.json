@@ -1,0 +1,24 @@
+{
+  "missions": [
+    {
+      "id": "mission.ilex.fetch",
+      "type": "fetch",
+      "name": "Yard scrap",
+      "text": "Bring ten scrap to any board. Turn in before spending it.",
+      "item": "mat.scrap",
+      "count": 10,
+      "reward": 180,
+      "board": true
+    },
+    {
+      "id": "mission.ilex.cull",
+      "type": "kill",
+      "name": "Seed thieves",
+      "text": "Accept before hunting. Cull 4 marked strays 270 m from the square.",
+      "archetype": "mob.blob.mushnub",
+      "count": 4,
+      "reward": 200,
+      "board": true
+    }
+  ]
+}

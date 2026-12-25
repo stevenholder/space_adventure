@@ -9,7 +9,11 @@ internal static class HavenStation
     // The silhouette stays up while the detail loads. No seam between LODs.
     public static IEnumerable<int> Build(StationDef def, Node parent, AssetRegistry assets)
     {
-        var root = new Node3D { Name = "HavenStation", Position = new((float)def.Pos[0], (float)def.Pos[1], (float)def.Pos[2]) };
+        var root = new Node3D { Name = "HavenStation", Transform = new Transform3D(
+            new Basis(Frame.ToGodot(def.Deck.East), Frame.ToGodot(def.Deck.Up), Frame.ToGodot(def.Deck.North)),
+            new((float)def.Pos[0], (float)def.Pos[1], (float)def.Pos[2])) };
+        // A faction's station has the inside of Haven's in a hull of its own (docs/WORLDS.md).
+        string kit = PlaceNames.Kit(def.Faction), line = PlaceNames.LineOf(def);
         parent.AddChild(root);
         float x = (float)def.Half[0], z = (float)def.Half[1], h = (float)def.Height;
         var paint = new HavenPort();
@@ -17,7 +21,7 @@ internal static class HavenStation
 
         IEnumerable<int> Place(string key, Vector3 at = default, float yaw = 0)
         {
-            string id = "struct.orbital." + key;
+            string id = key == "hull" && kit != "" ? $"struct.{kit}.station" : "struct.orbital." + key;
             if (!assets.Has(id)) yield break;
             foreach (bool _ in assets.PrepareModel(id)) yield return -1;
             assets.Attach(id, root, node =>
@@ -65,11 +69,14 @@ internal static class HavenStation
             });
             yield break;
         }
-        foreach (int step in Place("skin")) yield return step;
-        foreach (int step in Place("plant")) yield return step;
-        foreach (int side in new[] { -1, 1 })
-            foreach (int end in new[] { -1, 1 })
-                foreach (int step in Place("leaf", new(side*82, 7, -5+end*5), end > 0 ? 0 : 180)) yield return step;
+        if (kit == "")
+        {
+            foreach (int step in Place("skin")) yield return step;
+            foreach (int step in Place("plant")) yield return step;
+            foreach (int side in new[] { -1, 1 })
+                foreach (int end in new[] { -1, 1 })
+                    foreach (int step in Place("leaf", new(side*82, 7, -5+end*5), end > 0 ? 0 : 180)) yield return step;
+        }
         Sign(def.Name.ToUpperInvariant(), new(0,17,24.88f), 2.55f);
         root.AddChild(new MeshInstance3D {
             Mesh = new QuadMesh { Size = new(2*x,h) }, Position = new(0,h/2,z),
@@ -103,7 +110,7 @@ internal static class HavenStation
             foreach (int i in new[] { -12, -4, 12 })
                 foreach (int step in Place("shutter", new(side*x,0,i), -90*side)) yield return step;
             Sign(side < 0 ? "01" : "03", new(side*(x-.05f),3.95f,4), 4.65f, "1b4055", yaw: -90*side);
-            Sign("HAVEN", new(side*(x-.05f),3.95f,20), 1.46f, "1b4055", yaw: -90*side);
+            Sign(kit == "" ? "HAVEN" : def.Faction.ToUpperInvariant(), new(side*(x-.05f),3.95f,20), 1.46f, "1b4055", yaw: -90*side);
             foreach (int i in new[] { -10, -2, 14 })
                 foreach (int step in Place("reel", new(side*x,0,i), -90*side)) yield return step;
             for (int i = 10; i <= 26; i += 8)
@@ -112,11 +119,14 @@ internal static class HavenStation
         foreach (int step in Place("coast", new(0,0,-z))) yield return step;
         foreach (int step in Place("arrival", new(0,0,-z))) yield return step;
         // The shuttle's own pad, and when it leaves (Shuttle.cs writes it).
-        Sign("HAVEN PORT SHUTTLE", new(0,8.22f,-z+.86f), .5f);
+        Sign(kit == "" ? "HAVEN PORT SHUTTLE" : "SHUTTLE TO THE GROUND", new(0,8.22f,-z+.86f), .5f);
         Sign("NO SERVICE", new(0,7.66f,-z+.86f), .5f, "ffc35c");
-        root.GetChild(root.GetChildCount() - 1).AddToGroup(Boot.FerryBoards);
+        Node board = root.GetChild(root.GetChildCount() - 1);
+        board.AddToGroup(Boot.FerryBoards);
+        if (line != null) board.SetMeta(Boot.FerryLine, line);
+        board.SetMeta(Boot.FerryEnd, 1);
         Sign("ARRIVALS", new(0,6,-z+.86f), 1.6f);
-        Sign(def.Name.ToUpperInvariant(), new(0,10,-z+.6f), 1.22f);
+        Sign(def.Name.ToUpperInvariant(), new(0,10,-z+.6f), Mathf.Min(1.22f, 15.2f / def.Name.Length));
         yield return 1;
     }
 

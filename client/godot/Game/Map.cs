@@ -17,11 +17,12 @@ namespace SpaceAdventure.Game
         internal void TogglePin(HavenStop stop) => _atlas.TogglePin(stop);
         internal void PressStop(string name) => _atlas.SelectStop(name);
         internal void Garage(List<(string name, string where)> ours) => _atlas.Garage = ours;
-        internal void Guide(IEnumerable<HavenStop> stops, Vector3 player, float radius, List<PlaceDef> system)
+        internal void Guide(IEnumerable<HavenStop> stops, Vector3 player, float radius, List<PlaceDef> system, Vector3 far, PlaceDef on, Structures city)
         {
             if (!_atlas.Visible) _atlas.Opened(system, player.Length() > radius + 1350);
             _atlas.Visible = true;
-            _atlas.UpdateStops(stops, player, radius);
+            (_atlas.Streets, _atlas.Buildings) = (city.Streets, city.Buildings);
+            _atlas.UpdateStops(stops, player, radius, far, on);
         }
 
         public MapView(Control root)

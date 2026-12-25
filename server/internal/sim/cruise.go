@@ -44,8 +44,8 @@ func CruiseZones(places []defs.Place, here *defs.Place) []CruiseZone {
 			out = append(out, CruiseZone{Vec(p.Origin).Sub(Vec(here.Origin)), p.Enter + CruiseClear})
 		}
 	}
-	if here.Station != nil {
-		out = append(out, CruiseZone{Vec(here.Station.Pos), CruiseStation})
+	for _, st := range here.Stations {
+		out = append(out, CruiseZone{Vec(st.Pos), CruiseStation})
 	}
 	return out
 }

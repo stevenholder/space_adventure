@@ -86,6 +86,7 @@ func runDump(args []string) error {
 		return fmt.Errorf("dump: %w", err)
 	}
 	field.AddDeck(testDeck)
+	field.AddDeck(sideDeck)
 	state := sim.SpawnState(field)
 	var prevLook sim.Vec
 	havePrevLook, inputSeen := false, false

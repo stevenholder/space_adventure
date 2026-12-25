@@ -11502,6 +11502,426 @@
       "source_url": "tools/bpy/machines.py",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.council",
+      "file": "structs/cinderbank_council.glb",
+      "tris": 1184,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Works council: a truss frame over the first furnace",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.tower",
+      "file": "structs/cinderbank_tower.glb",
+      "tris": 682,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Gantry tower with cabins hung in a red frame",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.row",
+      "file": "structs/cinderbank_row.glb",
+      "tris": 536,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Foundry row housing under a sawtooth roof",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.shop",
+      "file": "structs/cinderbank_shop.glb",
+      "tris": 260,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Sawtooth workshop",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.foundry",
+      "file": "structs/cinderbank_foundry.glb",
+      "tris": 568,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Casting hall with open hearths",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.stack",
+      "file": "structs/cinderbank_stack.glb",
+      "tris": 772,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Blast furnace and stack",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.rampart",
+      "file": "structs/cinderbank_rampart.glb",
+      "tris": 204,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Leaning rampart with red ribs",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.belt",
+      "file": "structs/cinderbank_belt.glb",
+      "tris": 542,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Ore belt on a braced bridge",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.street",
+      "file": "structs/cinderbank_street.glb",
+      "tris": 42,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Haul road",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.paving",
+      "file": "structs/cinderbank_paving.glb",
+      "tris": 50,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Yard paving",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.lamp",
+      "file": "structs/cinderbank_lamp.glb",
+      "tris": 108,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Yard lamp with League banner",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.pad",
+      "file": "structs/cinderbank_pad.glb",
+      "tris": 242,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Haulage landing pad",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.ladle",
+      "file": "structs/cinderbank_ladle.glb",
+      "tris": 272,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "The first ladle, a monument",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.cinderbank.station",
+      "file": "structs/cinderbank_station.glb",
+      "tris": 3552,
+      "license": "CC0",
+      "source": "tools/bpy/cinderbank.py",
+      "description": "Orbital foundry: a braced frame round the hangar over a furnace keel",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.capitol",
+      "file": "structs/ilex_capitol.glb",
+      "tris": 3340,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Ring capitol of the Assembly under its survey ring",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.tower",
+      "file": "structs/ilex_tower.glb",
+      "tris": 2238,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Canopy tower with four garden decks",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.pod",
+      "file": "structs/ilex_pod.glb",
+      "tris": 734,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Pod house",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.cluster",
+      "file": "structs/ilex_cluster.glb",
+      "tris": 1390,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Pods climbing round a stem",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.tree",
+      "file": "structs/ilex_tree.glb",
+      "tris": 996,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Giant umbrella tree",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.glasshouse",
+      "file": "structs/ilex_glasshouse.glb",
+      "tris": 1404,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Seed vault under glass",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.loop",
+      "file": "structs/ilex_loop.glb",
+      "tris": 354,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Transit loop with a gondola",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.portal",
+      "file": "structs/ilex_portal.glb",
+      "tris": 1004,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Ring portal",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.street",
+      "file": "structs/ilex_street.glb",
+      "tris": 34,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Garden walk",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.paving",
+      "file": "structs/ilex_paving.glb",
+      "tris": 82,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Limestone paving",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.lamp",
+      "file": "structs/ilex_lamp.glb",
+      "tris": 632,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Ring lamp with Assembly banner",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.pad",
+      "file": "structs/ilex_pad.glb",
+      "tris": 296,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Survey landing pad",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.planter",
+      "file": "structs/ilex_planter.glb",
+      "tris": 510,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Round planter",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.ilex.station",
+      "file": "structs/ilex_station.glb",
+      "tris": 8148,
+      "license": "CC0",
+      "source": "tools/bpy/ilex.py",
+      "description": "Orbital ring and garden dome round the hangar",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.citadel",
+      "file": "structs/tidemark_citadel.glb",
+      "tris": 1488,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Floodgate citadel, the Compact assembly over the harbour gate",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.tower",
+      "file": "structs/tidemark_tower.glb",
+      "tris": 1058,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Stepped harbour tower with twin beacons",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.flats",
+      "file": "structs/tidemark_flats.glb",
+      "tris": 360,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Terraced harbour flats with storm balconies",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.house",
+      "file": "structs/tidemark_house.glb",
+      "tris": 268,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Keeper's house with chamfered storm roof",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.light",
+      "file": "structs/tidemark_light.glb",
+      "tris": 842,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Harbour light",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.hall",
+      "file": "structs/tidemark_hall.glb",
+      "tris": 848,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Lifeboat hall behind storm shutters",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.wall",
+      "file": "structs/tidemark_wall.glb",
+      "tris": 228,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Sea wall with buttresses and step lights",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.crane",
+      "file": "structs/tidemark_crane.glb",
+      "tris": 518,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Dockside crane with a container on the hook",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.street",
+      "file": "structs/tidemark_street.glb",
+      "tris": 34,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Harbour road",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.paving",
+      "file": "structs/tidemark_paving.glb",
+      "tris": 50,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Granite paving",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.lamp",
+      "file": "structs/tidemark_lamp.glb",
+      "tris": 180,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Twin street lamp with Compact banners",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.pad",
+      "file": "structs/tidemark_pad.glb",
+      "tris": 252,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Harbour landing pad",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.bell",
+      "file": "structs/tidemark_bell.glb",
+      "tris": 224,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Rescue bell memorial",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.tidemark.station",
+      "file": "structs/tidemark_station.glb",
+      "tris": 2332,
+      "license": "CC0",
+      "source": "tools/bpy/tidemark.py",
+      "description": "Orbital floodgate: twin pylons, lintel and beacons round the hangar",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

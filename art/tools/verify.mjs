@@ -66,6 +66,8 @@ const BUDGETS = [
   [/^gadget\./, 8000],
   [/^(mat|comp|ammo|mod|consumable|charm)\./, 5000], // seen as an icon and on the bench tray
   [/^prop\.component\./, 5000],
+  [/^struct\.(tidemark|cinderbank|ilex)\.station$/, 13000],
+  [/^struct\.ilex\.(capitol|tower)$/, 3500], // one capitol, and a skyline of round decks
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\./, 1500],

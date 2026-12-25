@@ -24,7 +24,10 @@ import (
 
 // testDeck is the deck both dump tools put over their planet, so that a script
 // can walk and land on one (client/simdump TestDeck).
-var testDeck = terrain.Deck{Pos: terrain.Vec{0, 4000, 0}, HalfX: 30, HalfZ: 24, Height: 14}
+var testDeck = terrain.NewDeck(terrain.Vec{0, 4000, 0}, 30, 24, 14)
+
+// sideDeck is another, a third of the way round: its floor is no axis's.
+var sideDeck = terrain.NewDeck(terrain.Vec{3464.1016151, -2000, 0}, 30, 24, 14)
 
 type flightScriptLine struct {
 	State *struct { // before the inputs: where the flight begins, in space
@@ -77,6 +80,7 @@ func runFlight(args []string) error {
 	}
 	zones := sim.CruiseZones(reg.System, reg.PlaceByID("space"))
 	field.AddDeck(testDeck)
+	field.AddDeck(sideDeck)
 
 	start := sim.SpawnState(field)
 	up := terrain.Normalize(start.Pos)

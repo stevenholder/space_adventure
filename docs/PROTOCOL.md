@@ -822,18 +822,20 @@ per-level efficacy rates and the declared synergies, so the K panel's
 tooltips run the server's own arithmetic. It is the server's own `server/data/`
 content, filtered to what a client needs to render and predict.
 
-The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?, station?, closed?}, …]`:
+The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?, stations?, closed?}, …]`:
 where the places lie (metres, one frame for all of them) and how far from its
 centre a ship leaves or enters one. `closed` (`closed`, `hot`) is why no ship
 enters it, as in `transfer` `refused`: a planet to come, or the sun. It has no
 `leave`. A client draws it and stops its own ship at the border.
-`station: {id, name, pos, half, height, arrive, pads, solids}` is an orbital
-station in open space (`docs/SERVER-MESH.md` "The station"): the middle of its
+`stations: [{id, name, faction?, pos, half, height, arrive, pads, solids}, …]` are orbital
+stations (`docs/SERVER-MESH.md` "The station", `docs/WORLDS.md`): the middle of the
 floor in the place's coordinates, the floor's half size (x, z), the height of
 the hangar, where a body stands (x, z), where ships park (x, z), and its boxes
-as `[x, y, z, half x, half y, half z]` from the middle of the floor. The client
-takes its colliders from here. The `colliders` frame of open space lists the
-same boxes, and may be ignored.
+as `[x, y, z, half x, half y, half z]` from the middle of the floor. The floor lies across the
+line from the place's middle through `pos`; x is to its east and z to its north. In open space the client
+takes its colliders from here, and the `colliders` frame that lists the
+same boxes may be ignored. A station over a planet has its boxes in that planet's
+`colliders` alone, and no `solids` here.
 
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
 

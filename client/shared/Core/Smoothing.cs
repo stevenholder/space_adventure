@@ -75,6 +75,9 @@ namespace SpaceAdventure.Game
 
         public void Reset() => _has = false;
 
+        /// <summary>Everything is counted from another point now: nothing moved.</summary>
+        public void Shift(Vec3 by) { _prev += by; _cur += by; Pos += by; }
+
         private void Teleport(Vec3 pos, Quat q)
         {
             _prev = _cur = Pos = pos;

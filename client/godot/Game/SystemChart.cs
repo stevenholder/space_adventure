@@ -47,12 +47,12 @@ internal partial class HavenAtlas
         Vector2 Put(Vector2 v) => Chart.GetCenter() + new Vector2(0, -8) + (v - middle) * k;
 
         PlaceDef sun = planets.Find(p => p.Closed == PlaceDef.Hot);
-        PlaceDef home = planets.Find(p => p.Closed == null);
+        PlaceDef home = planets.Find(p => p.Id == "haven");
         if (sun != null)
             foreach (PlaceDef p in planets)
                 if (p != sun) Ring(Put(at[sun]), at[p].DistanceTo(at[sun]) * k, new Color(SkyBody.Of(p.Id).Ink, .2f));
 
-        StationDef dock = places.Find(p => p.Station != null)?.Station;
+        StationDef dock = places.Find(p => p.Space)?.Stations.FirstOrDefault();
         var rows = new List<(string id, string name, string owner, string state, Color ink, Vector3 pos, double radius)>();
         foreach (PlaceDef p in planets.OrderBy(p => sun == null ? 0 : (SolarSystem.At(p.Origin) - SolarSystem.At(sun.Origin)).Length))
         {
@@ -82,8 +82,8 @@ internal partial class HavenAtlas
             DrawRect(new Rect2(row.Position, new(4, row.Size.Y)), chosen ? Cyan : r.ink);
             Type(945, row.Position.Y + 30, r.name, 23, Paper, true);
             Type(945, row.Position.Y + 55, r.owner, 15, Dust);
-            bool there = planet != null && here.DistanceTo(r.pos) < r.radius + 300;
-            Right(1262, row.Position.Y + 29, there ? "YOU ARE HERE" : SkyBody.Distance(here.DistanceTo(r.pos)), 15, there ? Cyan : r.ink);
+            bool there = planet != null && system.DistanceTo(r.pos) < r.radius + 300;
+            Right(1262, row.Position.Y + 29, there ? "YOU ARE HERE" : SkyBody.Distance(system.DistanceTo(r.pos)), 15, there ? Cyan : r.ink);
             Right(1262, row.Position.Y + 55, r.state, 13, r.state == "OPEN" ? new("a8dc84") : Dust);
 
             if (planet == null)
@@ -103,11 +103,11 @@ internal partial class HavenAtlas
             if (chosen || hot) DrawArc(spot, size + 7, 0, Mathf.Tau, 48, chosen ? Cyan : r.ink, 2, true);
         }
 
-        // You: on Haven or at its station you are at Haven, at this scale.
-        Vector2 me = Put(Flat(here));
-        if (home != null && me.DistanceTo(Put(at[home])) < 24)
+        // You: on a planet or at its station you are at it, at this scale.
+        Vector2 me = Put(Flat(system));
+        if (planets.Find(p => p.Closed == null && me.DistanceTo(Put(at[p])) < 24) is { } near)
         {
-            Vector2 p = Put(at[home]);
+            Vector2 p = Put(at[near]);
             DrawArc(p, 22, 0, Mathf.Tau, 48, Cyan, 2, true);
             DrawColoredPolygon([p + new Vector2(0, -25), p + new Vector2(-7, -38), p + new Vector2(7, -38)], Cyan);
             Type(p.X - 14, p.Y - 45, "YOU", 17, Cyan, true);
@@ -133,7 +133,7 @@ internal partial class HavenAtlas
         else
         {
             Type(946, 695, "THE SYSTEM", 21, Gold, true);
-            Type(946, 720, "One sun, five worlds. Haven is open.", 15, Paper);
+            Type(946, 720, "One sun, five worlds, all of them open.", 15, Paper);
         }
     }
 

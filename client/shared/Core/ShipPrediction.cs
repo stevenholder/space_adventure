@@ -141,6 +141,13 @@ namespace SpaceAdventure.Game
             return true;
         }
 
+        /// <summary>The same flight in the coordinates of another place (docs/SERVER-MESH.md "A crossing").</summary>
+        public void Shift(Vec3 by)
+        {
+            _state.Pos += by;
+            Smooth.Shift(by);
+        }
+
         public void Reset()
         {
             _pending.Clear();

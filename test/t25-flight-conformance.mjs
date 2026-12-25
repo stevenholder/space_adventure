@@ -111,6 +111,21 @@ check('the deck: it comes in on its nose, and stands upright', quatRotate(gd[0].
 check('the deck: a ship lands and stays', down.grounded && !down.space && speed(down) < 0.001 && Math.abs(down.pos[1] - 4000) < 0.02, JSON.stringify(down.pos))
 check('the deck: and is in space again outside', gd[0].space && gd[279].space && !gd[279].grounded && gd[279].pos[1] > 4020, JSON.stringify(gd[279].pos))
 
+// The same flight at a deck a third of the way round the planet (docs/WORLDS.md), turned with it.
+const turn = [0, 0, -Math.sqrt(3) / 2, 0.5], sideAt = [3464.1016151, -2000, 0]
+const mul = ([a, b, c, d], [x, y, z, w]) => [d * x + a * w + b * z - c * y, d * y - a * z + b * w + c * x, d * z + a * y - b * x + c * w, d * w - a * x - b * y - c * z]
+const side = path.join(tmpdir(), `sa-t25-side-${process.pid}.jsonl`)
+writeFileSync(side, [{ state: { pos: quatRotate(turn, [2, 4, 60]).map((v, i) => v + sideAt[i]), vel: [0, 0, -16], quat: mul(turn, [0, Math.cos(0.6), Math.sin(0.6), 0]) } },
+  ...fly(30, 0), ...fly(120, 0), ...fly(12, 0, -1.5), ...fly(118, 1)].map((l) => JSON.stringify(l)).join('\n') + '\n')
+const gs = parse(execFileSync(path.join(root, 'test/out/server-dump'), ['flight', '-inputs', side, '-world', WORLD_DIR], { cwd: root, maxBuffer: 64 << 20 }))
+const cs2 = parse(execFileSync('dotnet', ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', side, '--world', WORLD, '--system', SYSTEM],
+  { cwd: root, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
+rmSync(side, { force: true })
+check(`the side deck: both sims agree within ${LIMIT}`, gs.length === 280 && cs2.length === 280 && gs.every((g, i) =>
+  dist3(g.pos, cs2[i].pos) <= LIMIT && dist3(g.vel, cs2[i].vel) <= LIMIT && dist4(g.quat, cs2[i].quat) <= LIMIT && g.grounded === cs2[i].grounded && g.space === cs2[i].space))
+check('the side deck: a ship lands on it, upright, and stays', gs[149].grounded && speed(gs[149]) < 0.001 &&
+  dist3(quatRotate(gs[149].quat, [0, 1, 0]), quatRotate(turn, [0, 1, 0])) < 0.03 && dist3(gs[149].pos, quatRotate(turn, [down.pos[0], down.pos[1] - 4000, down.pos[2]]).map((v, i) => v + sideAt[i])) < 0.05, JSON.stringify(gs[149].pos))
+
 // The cruise drive (GDD "Cruise drive"), in Haven's open space: charge, cruise
 // and turn, out by key; a charge broken by reverse; out by reverse; into the
 // zone of a world and on through it; and at the edge of the chart.

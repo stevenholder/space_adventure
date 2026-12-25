@@ -7,7 +7,7 @@ using System.Linq;
 
 namespace SpaceAdventure.Game;
 
-// Source checkout only. Run with --resolution 1280x720 -- -orbitalCapture /absolute/folder
+// Source checkout only. Run with --resolution 1280x720 -- -orbitalCapture /absolute/folder [-station tidemark.station]
 internal partial class OrbitalReview : Node3D
 {
     public string Folder;
@@ -16,6 +16,8 @@ internal partial class OrbitalReview : Node3D
     private Godot.Environment env;
     private float density;
     private Vector3 origin;
+    private Basis level;
+    private float planetRadius;
     private int frame;
 
     private static readonly (string Name, Vector3 Eye, Vector3 Target)[] Views = {
@@ -38,9 +40,17 @@ internal partial class OrbitalReview : Node3D
     {
         Directory.CreateDirectory(Folder);
         var path = ProjectSettings.GlobalizePath("res://../../server/data/haven/system.json");
-        var places = JObject.Parse(File.ReadAllText(path))["places"].ToObject<PlaceDef[]>();
-        var def = places.Single(p => p.Station != null).Station;
-        float radius = (float)places.Single(p => p.Id == "haven").Radius;
+        var data = JObject.Parse(File.ReadAllText(path));
+        // As the server sends it: with the shape of the hull it names.
+        foreach (JObject s in data["places"].SelectMany(p => p["stations"] ?? new JArray()))
+            if ((string)s["hull"] is string hull) s.Merge(data["hulls"][hull]);
+        var places = data["places"].ToObject<PlaceDef[]>();
+        string want = Boot.Arg("-station") ?? "space.haven-station";
+        PlaceDef place = places.Single(p => p.Stations.Any(s => s.Id == want));
+        var def = place.Stations.Single(s => s.Id == want);
+        level = new(Frame.ToGodot(def.Deck.East), Frame.ToGodot(def.Deck.Up), Frame.ToGodot(def.Deck.North));
+        planetRadius = (float)(place.Space ? places.Single(p => p.Id == "haven") : place).Radius;
+        float radius = planetRadius;
         origin = new((float)def.Pos[0], (float)def.Pos[1], (float)def.Pos[2]);
         var sun = new DirectionalLight3D { ShadowEnabled = true };
         AddChild(sun);
@@ -51,6 +61,7 @@ internal partial class OrbitalReview : Node3D
         AddChild(planet);
         // Same sphere as a space login before terrain arrives. Skip surface scatter.
         HavenCoast.Install(planet, null, env, sun, seed).First();
+        if (!place.Space) planet.MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(WorldLook.Globe(place.Id).land), Roughness = 1 };
         density = env.FogDensity;
         build = HavenStation.Build(def, this, new AssetRegistry(null)).GetEnumerator();
     }
@@ -75,9 +86,9 @@ internal partial class OrbitalReview : Node3D
         var view = Views[frame / 4];
         if (frame % 4 == 0)
         {
-            var pos = frame == 0 ? view.Eye : origin + view.Eye;
-            eye.LookAtFromPosition(pos, origin + view.Target, frame == 0 ? Vector3.Forward : Vector3.Up);
-            float air = Boot.AirAt(pos.Length());
+            var pos = frame == 0 ? level.Y * (planetRadius + 1.7f) : origin + level * view.Eye;
+            eye.LookAtFromPosition(pos, origin + level * view.Target, frame == 0 ? -level.Z : level.Y);
+            float air = Boot.AirAt(pos.Length() - planetRadius);
             env.FogDensity = density * air;
             ((ShaderMaterial)env.Sky.SkyMaterial).SetShaderParameter("air", air);
         }

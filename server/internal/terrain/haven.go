@@ -5,7 +5,7 @@ import "math"
 // Port-centred azimuthal chart. The fixed wire lattice spans up to 47 m per
 // cell here. Keep corridors and level pads wider than a bilinear footprint.
 func GenerateHaven(seed uint64) *Field {
-	f := &Field{Seed: seed}
+	f := &Field{Seed: seed, datum: HavenRadius, Sea: HavenSea}
 	for face := range NumFaces {
 		for row := range FaceGrid {
 			for col := range FaceGrid {
@@ -57,4 +57,4 @@ func GenerateHaven(seed uint64) *Field {
 const HavenSea = HavenRadius - 1.24
 
 // UnderWater is whether the ground there is more than ankle deep in the sea.
-func (f *Field) UnderWater(dir Vec) bool { return f.SampleRadius(dir) < HavenSea-.3 }
+func (f *Field) UnderWater(dir Vec) bool { return f.Sea > 0 && f.SampleRadius(dir) < f.Sea-.3 }

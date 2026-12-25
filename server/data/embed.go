@@ -14,4 +14,6 @@ package data
 import "embed"
 
 //go:embed *.json haven/*.json haven/zones/*.json
+//go:embed tidemark/*.json tidemark/zones/*.json cinderbank/*.json cinderbank/zones/*.json
+//go:embed ilex/*.json ilex/zones/*.json conflict/*.json conflict/zones/*.json
 var FS embed.FS
