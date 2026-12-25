@@ -86,6 +86,18 @@ namespace SpaceAdventure.Game
         public readonly Dictionary<string, Node3D> WornNodes = new Dictionary<string, Node3D>();
         public readonly Dictionary<string, string> WornDrawn = new Dictionary<string, string>();
 
+        /// <summary>Reads its model, once it first comes into range (EntityViews.Range); null when that is done.</summary>
+        internal System.Action Read;
+        /// <summary>Out of range: hidden and still.</summary>
+        internal bool Far;
+        /// <summary>Nobody sees it move.</summary>
+        internal bool Still;
+        internal int Thin = -1; // what was last left out of it for the distance
+        internal float Owed, OwedWay;   // seconds and metres its clip is behind
+        internal bool Due = true;       // it makes a step this frame
+        internal BoneMirror[] Mirrors = System.Array.Empty<BoneMirror>();
+        internal readonly List<SkeletonModifier3D> Idle = new(); // the finer points of its pose, off for the distance
+
         /// <summary>When this body was first seen dead, for the death fade.</summary>
         public double DiedAt = -1;
 
@@ -781,11 +793,19 @@ namespace SpaceAdventure.Game
             if (skin < 0 || on == mi.HasMeta(key)) return;
             if (!on) { mi.Mesh = mi.GetMeta(key).As<Mesh>(); mi.RemoveMeta(key); return; }
             if (mi.Mesh is not ArrayMesh src) return;
+            ArrayMesh sleeved = AssetRegistry.Cut(src, "sleeve", () => Sleeved(src, skin, sk));
+            if (sleeved == null) return;
+            mi.SetMeta(key, src);
+            mi.Mesh = sleeved;
+        }
+
+        private static ArrayMesh Sleeved(ArrayMesh src, int skin, Skeleton3D sk)
+        {
             var wrist = new Vector3[2]; var along = new Vector3[2];
             foreach (string finger in new[] { "middle_01_l", "middle_01_r" })
             {
                 int m = Bone(sk, finger), h = m < 0 ? -1 : sk.GetBoneParent(m), e = h < 0 ? -1 : sk.GetBoneParent(h);
-                if (e < 0) return;
+                if (e < 0) return null;
                 Vector3 w = sk.GetBoneGlobalRest(h).Origin;
                 int side = w.X > 0 ? 1 : 0;
                 wrist[side] = w;
@@ -804,7 +824,7 @@ namespace SpaceAdventure.Game
                     var left = new List<int>();
                     for (int t = 0; t + 2 < ix.Length; t += 3)
                         if (Hand(at[ix[t]]) || Hand(at[ix[t + 1]]) || Hand(at[ix[t + 2]])) left.AddRange(ix[t..(t + 3)]);
-                    if (left.Count == 0) return;
+                    if (left.Count == 0) return null;
                     a[(int)Mesh.ArrayType.Index] = left.ToArray();
                     // A long triangle's far corner is up the forearm, outside the sleeve: down to the cuff with it, and in.
                     for (int v = 0; v < at.Length; v++)
@@ -820,8 +840,7 @@ namespace SpaceAdventure.Game
                 cut.SurfaceSetMaterial(i, src.SurfaceGetMaterial(i));
                 cut.SurfaceSetName(i, src.SurfaceGetName(i));
             }
-            mi.SetMeta(key, src);
-            mi.Mesh = cut;
+            return cut;
         }
 
         /// <summary>Collapses a surface off-screen: cheaper than transparency, and casts no shadow.</summary>
@@ -1022,8 +1041,10 @@ namespace SpaceAdventure.Game
         /// <paramref name="selfId"/> — the local body is predicted, never
         /// interpolated, or it would lag its own input by interp_delay.
         /// </summary>
-        public void Render(SnapshotTimeline timeline, uint selfId)
+        public void Render(SnapshotTimeline timeline, uint selfId, Camera3D eye = null)
         {
+            Vector3 from = eye?.GlobalPosition ?? Vector3.Zero, ahead = eye != null ? -eye.GlobalBasis.Z : Vector3.Zero;
+            float zoom = eye == null ? 1 : Mathf.Clamp(Mathf.Tan(Mathf.DegToRad(37.5f)) / Mathf.Tan(Mathf.DegToRad(eye.Fov / 2)), 1, 3);
             foreach (uint gone in _leaving) Forget(gone);
             _leaving.Clear();
             _seated.Clear();
@@ -1072,6 +1093,11 @@ namespace SpaceAdventure.Game
                 {
                     view.Health = kv.Value.Health;
                     view.Dead = kv.Value.Dead;
+                    view.Read?.Invoke();
+                    view.Read = null;
+                    view.Far = view.Still = false;
+                    view.Root.ProcessMode = Node.ProcessModeEnum.Inherit;
+                    if (view.Anim != null) view.Anim.ByHand = false;
                     _seated.Add(view);
                     continue;
                 }
@@ -1088,6 +1114,8 @@ namespace SpaceAdventure.Game
                 if (view.Type is EntityType.Ship or EntityType.Vehicle)
                     view.Root.GlobalTransform = new Transform3D(Frame.BasisOf(kv.Value.Rot), Frame.Draw(kv.Value.Pos));
                 else Place(view.Root, kv.Value.Pos, DragFacing(id, kv.Value, timeline));
+                if (eye == null) { view.Read?.Invoke(); view.Read = null; }
+                else if (!InRange(view, from, ahead, zoom, dt)) continue;
                 if (view.CorpseSource != 0)
                 {
                     // Let the victim finish falling before revealing the stationary loot model.
@@ -1160,7 +1188,15 @@ namespace SpaceAdventure.Game
                     view.Anim.Pitch = Mathf.RadToDeg(kv.Value.Pitch);
                 }
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
-                    view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
+                {
+                    view.OwedWay += distance;
+                    if (eye == null || view.Due && !view.Still)
+                    {
+                        view.Motion.Advance(view.OwedWay, view.Speed, eye == null ? dt : view.Owed, kv.Value.Activity);
+                        view.Owed = view.OwedWay = 0;
+                    }
+                    else if (view.Still) view.Owed = view.OwedWay = 0;
+                }
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
                 Carry(view, !downed && !_drags.ContainsKey(id));
                 if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null && !(view.Type == EntityType.Player && kv.Value.Move > Sim.Move.Crouch))
@@ -1184,6 +1220,112 @@ namespace SpaceAdventure.Game
                 bool stillDying = view.DiedAt >= 0 && now - view.DiedAt < linger;
                 view.Root.Visible = !kv.Value.Dead || stillDying;
             }
+        }
+
+        /// <summary>
+        /// How far off each kind is drawn, m: a planet's towns hold hundreds of
+        /// people, and all of them are sent. At 500 m a person is three pixels
+        /// tall. 0: at any distance.
+        /// </summary>
+        internal static float Range(ushort type) => type switch
+        {
+            EntityType.Npc or EntityType.Player => 500,
+            EntityType.Node => 400,
+            EntityType.Loot => 250,
+            _ => 0,
+        };
+
+        /// <summary>Reads one model of those in range at the arrival; false when there are none left.</summary>
+        internal bool ReadNear(Snapshot snapshot, Camera3D eye)
+        {
+            foreach (var row in snapshot.Entities)
+            {
+                if (row.ParentId != 0 || !_views.TryGetValue(row.Id, out var view) || view.Read == null) continue;
+                Vector3 at = Frame.Draw(new Vec3(row.PosX, row.PosY, row.PosZ));
+                if (at.DistanceTo(eye.GlobalPosition) > Range(view.Type)) continue;
+                System.Action read = view.Read;
+                view.Read = null;
+                read();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A dressed person is some forty things to draw. Each is left out from
+        /// where it is under two pixels, and casts no shadow from where that is small.
+        /// </summary>
+        private static void Thin(EntityView view, float d, float zoom)
+        {
+            int step = d < 25 ? 0 : d < 50 ? 1 : d < 90 ? 2 : 3;
+            int look = Mathf.RoundToInt(zoom * 2);
+            int now = step + look * 10 + view.WornNodes.Count * 200 + (view.Held != null ? 100 : 0); // again when it puts something on
+            if (now == view.Thin) return;
+            view.Thin = now;
+            view.Mirrors = AssetRegistry.Descendants<BoneMirror>(view.Root).ToArray();
+            // From 50 m nobody sees how a wrist turns or how a hand lies on a rifle.
+            foreach (SkeletonModifier3D m in view.Idle) if (GodotObject.IsInstanceValid(m)) m.Active = true;
+            view.Idle.Clear();
+            if (step >= 2)
+                foreach (SkeletonModifier3D m in AssetRegistry.Descendants<SkeletonModifier3D>(view.Root))
+                    if (m.Active && m is ArmTwist or HandIk or ThirdPersonHold) { m.Active = false; view.Idle.Add(m); }
+            foreach (MeshInstance3D part in AssetRegistry.Descendants<MeshInstance3D>(view.Root))
+            {
+                if (part.Mesh == null) continue;
+                Vector3 box = part.Mesh.GetAabb().Size;
+                float size = box[(int)box.MaxAxisIndex()] * part.Scale.X;
+                if (!part.HasMeta("sa_shadow")) part.SetMeta("sa_shadow", (int)part.CastShadow);
+                part.VisibilityRangeEnd = Mathf.Max(25, size * 450) * look / 2;
+                part.CastShadow = step == 0 || step < 3 && size >= .15f * step
+                    ? (GeometryInstance3D.ShadowCastingSetting)(int)part.GetMeta("sa_shadow") : GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
+
+        /// <summary>
+        /// Reads a view's model the first time it is in range, and hides and
+        /// stops it out of range. Someone behind the eye keeps still, and
+        /// someone far off moves in fewer steps. False: nothing more to draw.
+        /// </summary>
+        private static ulong _readAt;
+        private static bool InRange(EntityView view, Vector3 from, Vector3 ahead, float zoom, float dt)
+        {
+            float range = Range(view.Type) * zoom;
+            Vector3 to = view.Root.GlobalPosition - from;
+            float d = to.Length();
+            bool far = range > 0 && d > (view.Far ? range : range * 1.1f);
+            if (far != view.Far || (far && view.Root.Visible))
+            {
+                view.Far = far;
+                view.Root.Visible = !far;
+                view.HasLastDrawn = false;
+            }
+            if (!far && view.Read != null)
+            {
+                // One a frame: a town comes into sight all at once.
+                if (Engine.GetProcessFrames() == _readAt) return false;
+                _readAt = Engine.GetProcessFrames();
+                System.Action read = view.Read;
+                view.Read = null;
+                read();
+            }
+            if (view.Type is not (EntityType.Npc or EntityType.Player)) return !far;
+            bool still = view.Still = far || (d > 12 && to.Dot(ahead) < d * -0.1f);
+            var mode = still ? Node.ProcessModeEnum.Disabled : Node.ProcessModeEnum.Inherit;
+            if (view.Root.ProcessMode != mode) view.Root.ProcessMode = mode;
+            if (!far && view.Model != null) Thin(view, d / zoom, zoom);
+            if (still) return !far;
+            view.Owed += dt;
+            float near = d / zoom, every = near < 25 ? 0 : near < 70 ? 1 / 31f : near < 160 ? 1 / 16f : 1 / 9f;
+            bool was = view.Due;
+            view.Due = view.Owed >= every;
+            foreach (BoneMirror m in view.Mirrors) m.Due = view.Due || was; // its clothes may be a frame later
+            if (view.Anim != null)
+            {
+                view.Anim.ByHand = every > 0 && view.Motion == null;
+                if (every > 0 && view.Due && view.Motion == null) view.Anim.Advance(view.Owed);
+            }
+            if (view.Due && view.Motion == null) view.Owed = 0;
+            return !far;
         }
 
         /// <summary>The way a body is drawn to face: to the one it drags, whose shoulders are in its hands, wherever its eyes are.</summary>
@@ -1556,7 +1698,7 @@ namespace SpaceAdventure.Game
                 ShowBench(view);
             }
             string asset = ModelFor(id,type,label,def);   // a bench or forge: the cabinet the working head is bolted to
-            _assets.Attach(asset, root, model =>
+            view.Read = () => _assets.Attach(asset, root, model =>
             {
                 box?.QueueFree();
                 view.Anim = CharacterAnim.For(model);
@@ -1580,6 +1722,7 @@ namespace SpaceAdventure.Game
                 Equip(view);
                 Dress(view);
             });
+            if (Range(type) == 0) { view.Read(); view.Read = null; }
 
             return view;
         }

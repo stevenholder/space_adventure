@@ -101,7 +101,10 @@ public partial class Boot
             if (row.Id != _net.EntityId || row.ParentId != 0)
             {
                 foreach (string model in _views.ArrivalModels(row.Id))
+                {
                     foreach (bool _ in _assets.PrepareModel(model)) yield return -1;
+                    _assets.MakeFirst(model);
+                }
                 ulong start = Time.GetTicksMsec();
                 _views.PrepareArrival(row.Id);
                 if (_boardCheck && Time.GetTicksMsec() - start > 80)
@@ -117,9 +120,14 @@ public partial class Boot
             foreach (bool _ in _assets.PrepareModel(asset)) yield return -1;
             _viewModel.Hold(asset, _views.Defs.HoldSuffix(held));
         }
-        _views.Render(_timeline,_net.EntityId);
-        _views.PlaceSeated();
         _fps.PlaceCamera(_predictor.Smooth.Pos);
+        for (bool more = true; more;)
+        {
+            more = _views.ReadNear(snapshot, _camera);
+            yield return 98;
+        }
+        _views.Render(_timeline,_net.EntityId,_camera);
+        _views.PlaceSeated();
         yield return 100;
     }
 

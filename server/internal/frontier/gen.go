@@ -61,6 +61,7 @@ type gen struct {
 	pullIndex *index
 	openIndex *index // way points, to keep the mountains off them
 	openAt    []Vec
+	openRoads int // the first of openAt that is no road
 	beds      []bed
 	bedIndex  *index
 	channels  []channel
@@ -80,18 +81,26 @@ type town struct {
 
 func metres(d Vec) Vec { return d.Scale(Radius) }
 
-// openness is 0 on the ways and 1 far from them.
-func (g *gen) openness(d Vec) float64 {
-	p, best := metres(d), 640.0
+const openFar = 900.0
+
+// openness is 0 on the ways and 1 far from them; room is how far that is, in metres.
+func (g *gen) openness(d Vec) (open, room float64) {
+	p, best := metres(d), openFar
 	for _, i := range g.openIndex.at(p) {
-		best = math.Min(best, p.Sub(g.openAt[i]).Len())
+		k := 1.0
+		if int(i) >= g.openRoads {
+			k = 2.3 // a path and what it leads to want less room
+		}
+		best = math.Min(best, k*p.Sub(g.openAt[i]).Len())
 	}
-	return smooth(110, 640, best)
+	best += 95*noise(d, 210, 14) + 45*noise(d, 80, 15) // no valley is as even as the road in it
+	return math.Pow(smooth(35, 360, best), 1.25), best
 }
 
 // macro is the land with the wide valleys that the roads run in.
 func (g *gen) macro(d Vec) nature {
-	n := g.natural(d, g.openness(d))
+	open, room := g.openness(d)
+	n := g.natural(d, open, room)
 	p := metres(d)
 	var sum, weight, all float64
 	for _, i := range g.pullIndex.at(p) {
@@ -274,6 +283,25 @@ func (g *gen) addChannel(c channel, r float64) {
 	g.channels = append(g.channels, c)
 }
 
+// pad is how high a city has levelled the ground at d, the last pad laid.
+func (g *gen) pad(d Vec) (h float64, ok bool) {
+	for id, s := range g.Sites {
+		n := g.node[id]
+		if n == nil || arc(d, Dir(n.Lon, n.Lat)) > 600 {
+			continue
+		}
+		e, r := g.frame(id).Local(d)
+		for _, l := range s.Level {
+			sin, cos := math.Sincos(l.Yaw * deg)
+			x, y := e-l.East, r-l.North
+			if math.Abs(x*cos-y*sin) < l.Width/2 && math.Abs(x*sin+y*cos) < l.Depth/2 {
+				h, ok = n.Height+l.Height, true
+			}
+		}
+	}
+	return h, ok
+}
+
 // levelled makes a flat pad in the frame of a site.
 func (g *gen) levelled(f Frame, l Level, sea float64) {
 	s, c := math.Sincos(l.Yaw * deg)
@@ -297,16 +325,19 @@ func newGen(p *Plan) *gen {
 	g := &gen{Plan: p, pullIndex: newIndex(240), openIndex: newIndex(320), bedIndex: newIndex(60), chanIndex: newIndex(90)}
 	g.makeShelf()
 	g.makeWays()
-	for _, w := range g.ways[:g.roads] {
+	for k, w := range g.ways {
+		if k == g.roads {
+			g.openRoads = len(g.openAt)
+		}
 		for i := 0; i < len(w.Points); i += 6 {
 			m := metres(w.Points[i].Dir)
-			g.openIndex.add(len(g.openAt), m, m, 640)
+			g.openIndex.add(len(g.openAt), m, m, openFar)
 			g.openAt = append(g.openAt, m)
 		}
 	}
 	for _, l := range g.Locals {
 		m := metres(Dir(l.Lon, l.Lat))
-		g.openIndex.add(len(g.openAt), m, m, 640)
+		g.openIndex.add(len(g.openAt), m, m, openFar)
 		g.openAt = append(g.openAt, m)
 	}
 	bare := func(d Vec) float64 { return g.macro(d).h }
@@ -340,9 +371,16 @@ func newGen(p *Plan) *gen {
 		level := far
 		half := make([]float64, len(line))
 		for i := range line {
-			n := g.natural(line[i].Dir, g.openness(line[i].Dir))
+			open, room := g.openness(line[i].Dir)
+			n := g.natural(line[i].Dir, open, room)
 			if n.q < 25 {
 				least[i] = math.Max(least[i], n.level)
+			}
+			// Never higher than the place that it runs through.
+			for _, k := range g.Nodes {
+				if q := arc(line[i].Dir, g.frame(k.ID).Up); q < 330 {
+					level = math.Min(level, k.Height-4.5+math.Max(0, q-200)*.05)
+				}
 			}
 			level = math.Max(least[i], math.Min(level, n.h-1.6))
 			line[i].H = level
@@ -356,7 +394,7 @@ func newGen(p *Plan) *gen {
 		for i := 0; i+1 < len(line); i++ {
 			g.addChannel(channel{a: metres(line[i].Dir), b: metres(line[i+1].Dir), la: line[i].H, lb: line[i+1].H,
 				half: half[i], bed: lerp(1.1, 2.6, float64(i)/float64(len(line))), river: true, dry: i >= dry}, half[i])
-			if n := g.natural(line[i].Dir, 1); i%6 == 0 && n.h > line[i].H-1 {
+			if n := g.natural(line[i].Dir, 1, openFar); i%6 == 0 && n.h > line[i].H-1 {
 				g.addPull(line[i].Dir, line[i].H+2.6, half[i]+12, 400)
 			}
 		}
@@ -373,6 +411,12 @@ func newGen(p *Plan) *gen {
 				return 1
 			})
 			end := &w.Points[len(w.Points)-1]
+			for k := len(w.Points) - 4; k >= 0; k-- { // a city has streets of its own, up to its edge
+				if h, ok := g.pad(w.Points[k].Dir); ok {
+					w.Points, w.fixed, start.H = w.Points[k:], w.fixed[k:], h
+					break
+				}
+			}
 			w.Points[0].H = start.H
 			end.H = math.Max(3, bare(end.Dir))
 			run := grades[w.Kind] * .8 * wayStep * float64(len(w.Points)-1)
@@ -381,8 +425,14 @@ func newGen(p *Plan) *gen {
 		}
 		for k := range w.Points { // where it runs beside another way, it is as high
 			m := metres(w.Points[k].Dir)
+			near, fixed := 3+w.Width/2, w.fixed[k]
 			for _, b := range g.bedIndex.at(m) {
-				if x, h := g.beds[b].reach(m); !w.fixed[k] && x < 3+w.Width/2 {
+				if x, h := g.beds[b].reach(m); !fixed && x < near {
+					near, w.fixed[k], w.Points[k].H = x, true, h
+				}
+			}
+			for _, l := range g.Locals { // and so it is across somebody's yard
+				if h, ok := g.localH[l.ID]; ok && !w.fixed[k] && metres(Dir(l.Lon, l.Lat)).Sub(m).Len() < 27 {
 					w.fixed[k], w.Points[k].H = true, h
 				}
 			}
@@ -396,7 +446,7 @@ func newGen(p *Plan) *gen {
 		}
 		g.profile(w, bare, func(k int) float64 {
 			least := 3.0
-			if n := g.natural(w.Points[k].Dir, 0); n.q < 60 {
+			if n := g.natural(w.Points[k].Dir, 0, 0); n.q < 60 {
 				least = math.Max(least, n.level+2.5)
 			}
 			if over[k] > -far {
@@ -715,6 +765,13 @@ func (g *gen) lattice() *terrain.Fine {
 					f.Water[face][i] = f.Code(Radius + c.water)
 				} else if sea {
 					f.Water[face][i] = f.Code(Radius)
+				} else { // under the bank, so that the water ends where the ground rises out of it
+					for _, o := range [8]int{-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1} {
+						if q := coarse[k+o]; q.wet && (q.riv || q.h < q.water+.1) && c.h > q.water {
+							f.Water[face][i] = f.Code(Radius + q.water)
+							break
+						}
+					}
 				}
 			}
 		}

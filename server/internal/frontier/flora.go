@@ -145,7 +145,7 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 func (g *gen) habitat(d Vec, h float64, l land) (kind int, chance float64) {
 	wood := smooth(-.05, .35, noise(d, 340, 41)+.45*noise(d, 120, 42)) // 1 inside a wood, 0 on the meadows
 	pick := (hash(int64(d[0]*1e6), int64(d[1]*1e6), int64(d[2]*1e6), 43) + 1) / 2
-	stones := .006 + .05*smooth(.25, .6, noise(d, 150, 44))
+	stones := .010 + .07*smooth(.2, .55, noise(d, 150, 44))
 	rocky := smooth(.3, .8, l.mountain)
 	stones += .05 * rocky
 	if l.polar < 60 {
@@ -197,7 +197,7 @@ func (g *gen) habitat(d Vec, h float64, l land) (kind int, chance float64) {
 	default: // the Compact's gold coast and hills
 		switch {
 		case pick < .55:
-			return pine, .30*wood + .008
+			return pine, .42*wood + .014
 		case pick < .8:
 			return acacia, .10*wood + .008
 		}

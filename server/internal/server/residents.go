@@ -110,6 +110,9 @@ func (s *Server) stepResidents() {
 	for i := range s.residents {
 		r := &s.residents[i]
 		e := r.ent
+		if e.Asleep {
+			continue
+		}
 		if r.pause > 0 {
 			if r.job.Action != "" {
 				r.faceStop()
@@ -169,7 +172,7 @@ func (s *Server) stepResidents() {
 	// arrive. A passer-by cannot accidentally trigger a conversation.
 	for i := range s.residents {
 		a := &s.residents[i]
-		if a.job.Action != "meet" || a.ent.Flags&protocol.ResidentMask != 0 {
+		if a.job.Action != "meet" || a.ent.Asleep || a.ent.Flags&protocol.ResidentMask != 0 {
 			continue
 		}
 		for j := i + 1; j < len(s.residents); j++ {

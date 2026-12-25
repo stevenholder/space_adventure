@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,11 +28,7 @@ func newPack(place string, cs []protocol.Collider, ps []protocol.Prop) (*pack, e
 		return nil, err
 	}
 	file, sha := w.Pack(cs, ps)
-	name, err := json.Marshal(map[string]any{"place": place, "sha256": sha, "bytes": len(file)})
-	if err != nil {
-		return nil, err
-	}
-	return &pack{path: PackPath + place + "/" + sha, file: file, frame: frame(protocol.MsgPack, name), solids: w.Solids()}, nil
+	return &pack{path: PackPath + place + "/" + sha, file: file, frame: protocol.EncodePack(protocol.PackName{Place: place, SHA256: sha, Bytes: len(file)}), solids: w.Solids()}, nil
 }
 
 // ServePack answers GET /pack/<place>/<sha256>. What has a name never changes.

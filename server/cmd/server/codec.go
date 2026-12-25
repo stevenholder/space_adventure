@@ -91,6 +91,7 @@ func codecEmit(path string) error {
 	put("place_data", protocol.EncodePlaceData(protocol.EncodeProps(protocol.Props{List: []protocol.Prop{
 		{Asset: "prop.dish", Pos: [3]float32{-8, 0.5, 4}, Quat: [4]float32{0.5, -0.5, 0.5, 0.5}, Scale: 1.5},
 	}})))
+	put("pack", protocol.EncodePack(protocol.PackName{Place: "frontier", SHA256: strings.Repeat("0a", 32), Bytes: 21743394}))
 	// #486: a full snapshot_delta, one that changes, adds and takes away, and one
 	// after a gap. Near and slow, far, fast, and a thing without a rotation.
 	rows := []protocol.Entity{

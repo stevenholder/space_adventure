@@ -1,6 +1,10 @@
 package frontier
 
-import "math"
+import (
+	"math"
+
+	"space-adventure/server/internal/terrain"
+)
 
 // nature is the land as it would be without anybody on it.
 type nature struct {
@@ -13,9 +17,14 @@ type nature struct {
 
 const far = 1e9
 
+// peaks stand where a place needs mountains to be seen from it.
+var peaks = []struct{ lon, lat, reach, h float64 }{
+	{73, 9, 620, 330}, {61, 29, 760, 420}, {48, 13, 560, 300}, {76, 21, 700, 380}, // around Stillwater
+}
+
 // natural is the ground in direction d. open is how far mountains may rise: 0
-// beside a road, 1 away from it.
-func (g *gen) natural(d Vec, open float64) (n nature) {
+// beside a road, 1 away from it, room metres off.
+func (g *gen) natural(d Vec, open, room float64) (n nature) {
 	x, y := mapPoint(d)
 	n.land = atlas(x, y, g.shelfAt(x, y))
 	n.q = far
@@ -25,11 +34,38 @@ func (g *gen) natural(d Vec, open float64) (n nature) {
 	} else {
 		in := smooth(20, 500, s)
 		n.h = 26*(1-math.Exp(-s/420)) + math.Min(2, s*.05)
-		n.h += in * (15*noise(d, 520, 1) + 9*noise(d, 230, 2) + 3.6*noise(d, 105, 3))
+		// Eye level sees 140 m on a planet this small: without hills there is only sky.
+		k := lerp(1, 2.8, open)
+		n.h += in * (15*noise(d, 520, 1) + 11*k*noise(d, 260, 2) + 4.2*k*noise(d, 110, 3))
+		// Here and there the rock stands out of them in long ribs.
+		if rib := in * open * smooth(.05, .5, noise(d, 900, 9)); rib > 0 {
+			r := ridge(d, 340, 10)
+			n.h += rib * (58*r*r + 16*ridge(d, 120, 12))
+			n.rough = .5 * rib
+		}
 		n.h = math.Max(n.h, math.Min(2, s*.05))
-		m := smooth(.40, 1.05, n.mountain) * smooth(60, 900, s) * open
-		n.rough = m
-		n.h += m * (330 + 210*ridge(d, 760, 4) + 90*ridge(d, 310, 5) + 34*ridge(d, 130, 6) - 60)
+		// The map's mountains, and ranges of their own between the roads. Crests run
+		// bent through one another, with spurs and gullies down to the valley.
+		bent := terrain.Normalize(d.Add(Vec{noise(d, 380, 21), noise(d, 380, 22), noise(d, 380, 23)}.Scale(95 / Radius)))
+		a, b, c := ridge(bent, 760, 4), ridge(bent, 310, 5), ridge(d, 120, 6)
+		m := math.Max(smooth(.34, .92, n.mountain), .8*smooth(.02, .42, noise(d, 1300, 13)))
+		up := m * (60 + 360*a*(.45+.55*b) + 130*b*(.3+a) + 62*c*(.25+b))
+		for _, k := range peaks {
+			if q := arc(d, Dir(k.lon, k.lat)) / k.reach * (1 + .28*noise(d, 420, 14) + .12*noise(d, 170, 15)); q < 1 {
+				p := (1 - q) * smooth(1, .7, q)
+				up += k.h * p * (.5 + .7*a + .5*b*(.4+p) + .2*c)
+				m = math.Max(m, 1-q)
+			}
+		}
+		// Between two ways, or by the sea, there is room for so much and no more:
+		// a slope of some 40 degrees up from the valley, not a pillar in the middle.
+		if most := (.62 + .30*b + .14*c) * math.Min(room-40, s*.8); up > 0 {
+			most = math.Max(1, most)
+			up *= math.Pow(1+math.Pow(up/most, 3), -1./3)
+		}
+		m *= smooth(30, 400, s) * smooth(40, 200, room)
+		n.h += up * smooth(20, 160, s)
+		n.rough = math.Max(n.rough, m)
 		if n.red > .35 { // the League's land is a stair of mesas
 			const step = 17.0
 			f, t := math.Modf(n.h / step)

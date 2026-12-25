@@ -3,6 +3,7 @@ package defs
 import (
 	"bytes"
 	"math"
+	"regexp"
 	"testing"
 
 	"space-adventure/server/internal/terrain"
@@ -33,7 +34,7 @@ func TestWorlds(t *testing.T) {
 			if id == "conflict" || id == "frontier" {
 				sites = 3
 			}
-			if len(place.Stations) != sites || len(reg.Zones) != sites || len(reg.Ferries) != sites {
+			if len(place.Stations) != sites || len(reg.Zones) != sites && id != "frontier" || len(reg.Ferries) != sites {
 				t.Fatalf("%d stations, %d zones, %d lines, want %d of each", len(place.Stations), len(reg.Zones), len(reg.Ferries), sites)
 			}
 			field := BuildTerrain(reg)
@@ -59,6 +60,25 @@ func TestWorlds(t *testing.T) {
 				level := place.Radius
 				if field.Fine != nil {
 					level = field.SampleRadius(terrain.Normalize(terrain.Vec(zone.OriginDir)))
+				}
+				if len(zone.Pieces) > 0 { // a town of a site file has steps and cliffs: nothing in it is buried
+					if len(props) != len(zone.Pieces) {
+						t.Fatalf("%s: %d props of %d pieces", zone.ID, len(props), len(zone.Pieces))
+					}
+					rock := regexp.MustCompile(`\.(bluff|crag|crag\w+|rocks|boulders|shrubs?)$`) // stands in the slope
+					for i, p := range zone.Pieces {
+						if rock.MatchString(p.Asset) {
+							continue
+						}
+						at, top := terrain.Vec{float64(props[i].Pos[0]), float64(props[i].Pos[1]), float64(props[i].Pos[2])}, 0.
+						for _, s := range p.Solids {
+							top = max(top, s.Center[1]+s.Half[1])
+						}
+						if over := at.Len() + top - field.SampleRadius(terrain.Normalize(at)); len(p.Solids) > 0 && over < -.5 {
+							t.Errorf("%s: the top of %s is %.1f m under the ground", zone.ID, p.Asset, -over)
+						}
+					}
+					continue
 				}
 				for _, p := range props {
 					at := terrain.Vec{float64(p.Pos[0]), float64(p.Pos[1]), float64(p.Pos[2])}

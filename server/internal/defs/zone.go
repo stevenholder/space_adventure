@@ -117,6 +117,13 @@ func quatMul(a, b quat) quat {
 	}
 }
 
+// turn is v turned by q.
+func (q quat) turn(v [3]float64) [3]float64 {
+	u := [3]float64{q[0], q[1], q[2]}
+	t := vScale(vCross(u, v), 2)
+	return vAdd(v, vAdd(vScale(t, q[3]), vCross(u, t)))
+}
+
 // ComposeZone transforms a zone's locally-authored colliders and entities
 // (local tangent frame) into world-space colliders and placements, per
 // docs/GDD.md "Static colliders" -> "Authoring frame".
@@ -139,7 +146,7 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 	}
 	for i, e := range z.Entities {
 		for j := 0; j < 3; j++ {
-			if !isFinite(e.Pos[j]) {
+			if !isFinite(e.Pos[j]) && e.Pos[j] != onGround {
 				return nil, nil, nil, fmt.Errorf("zone %s: entity %d (%s) has a non-finite pos", z.ID, i, e.Def)
 			}
 		}
@@ -174,13 +181,27 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 	}
 	north := vNormalize(vAdd(ref, vScale(up, -vDot(ref, up))))
 	east := vCross(up, north)
-	origin := vScale(up, radius(up))
+	base := radius(up)
+	if z.Level != nil {
+		base = *z.Level
+	}
+	origin := vScale(up, base)
 
 	// worldTransform composes one local point/yaw into a world position and
 	// quaternion, per object, re-deriving its own frame at its own position.
+	height := radius
+	if z.Even {
+		height = func([3]float64) float64 { return base }
+	}
 	worldTransform := func(p [3]float64, yawDeg float64) ([3]float64, quat) {
 		dir := vNormalize(vAdd(origin, vAdd(vScale(east, p[0]), vScale(north, p[2]))))
-		worldPos := vScale(dir, radius(dir)+p[1])
+		over := 0.
+		if p[1] == onGround {
+			over = radius(dir)
+		} else {
+			over = height(dir) + p[1]
+		}
+		worldPos := vScale(dir, over)
 
 		northP := vNormalize(vAdd(north, vScale(dir, -vDot(north, dir))))
 		eastP := vCross(dir, northP)
@@ -221,7 +242,7 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 		var route [][3]float64
 		for _, stop := range e.Route {
 			for _, v := range stop {
-				if !isFinite(v) {
+				if !isFinite(v) && v != onGround {
 					return nil, nil, nil, fmt.Errorf("zone %s: non-finite stop for %s", z.ID, e.Def)
 				}
 			}
@@ -243,7 +264,7 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 				return nil, nil, nil, fmt.Errorf("unknown resident action %q", job.Action)
 			}
 			for _, v := range job.Face {
-				if !isFinite(v) {
+				if !isFinite(v) && v != onGround {
 					return nil, nil, nil, fmt.Errorf("invalid activity target for %s", e.Def)
 				}
 			}
@@ -278,6 +299,25 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 			Quat:  [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
 			Scale: float32(scale),
 		})
+	}
+
+	for _, p := range z.Pieces {
+		pos, q := worldTransform(p.Pos, p.Yaw)
+		props = append(props, protocol.Prop{Asset: p.Asset, Scale: 1,
+			Pos:  [3]float32{float32(pos[0]), float32(pos[1]), float32(pos[2])},
+			Quat: [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])}})
+		for _, c := range p.Solids {
+			kind := protocol.ColliderBox
+			if c.Kind == "tread" {
+				kind = protocol.ColliderTread
+			}
+			t := q.turn(c.Center)
+			o := quatMul(q, quat(c.Quat))
+			colliders = append(colliders, protocol.Collider{Kind: uint8(kind),
+				Center: [3]float32{float32(pos[0] + t[0]), float32(pos[1] + t[1]), float32(pos[2] + t[2])},
+				Half:   [3]float32{float32(c.Half[0]), float32(c.Half[1]), float32(c.Half[2])},
+				Quat:   [4]float32{float32(o[0]), float32(o[1]), float32(o[2]), float32(o[3])}})
+		}
 	}
 
 	return colliders, placements, props, nil
