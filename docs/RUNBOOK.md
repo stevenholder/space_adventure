@@ -314,7 +314,8 @@ an account character; any other `hello` is closed `1008` and counted as
 Production sets neither. It sets `SA_WORLD=home`: every other server loads
 Haven, and production stays on the old planet until Haven's launch (#357).
 Taking that line out of `deploy/prod/20-server.yaml` IS the launch: it needs
-the owner's approval and the character wipe that goes with it.
+the owner's approval and the character wipe that goes with it
+([Launch Haven](#launch-haven-357)).
 
 If prod ever needs a guest for a test, port-
 forward and run the test against kind instead; do not set `SA_GUESTS`
@@ -492,6 +493,15 @@ newest release, quit, swap, relaunch) and end up on the old code. Do not
 try to roll clients back by deleting the newer release: clients already
 on it stay there (Velopack never downgrades), and the download links
 (`/download/*`) follow the newest release carrying the assets.
+
+**Across the vehicles' migration (014), a build needs its own database.** The
+first start of a build with #335 or later takes every ship and rover out of the
+bags and holds and makes a row in the `vehicle` table of each, once. A build
+from before it starts on that database, but it does not read the table: nobody
+has a ship or a rover, or what was in it. So going back over that line, by hand
+or by an automatic undo, also needs the backup from before the release
+([restore](#restore-a-backup-over-the-live-database)). Take one before you
+release over it. After a wipe there is nothing to lose, and no restore is needed.
 
 ### What the cluster is running (inspect before recovering)
 
@@ -746,6 +756,30 @@ kubectl --context default -n space-adventure delete pod drill-restore
 Drilled 2026-09-02: failover in ~60 s with zero row loss; restore counted
 the live row count out of the backup.
 
+### Restore a backup over the live database
+
+This throws away what the database holds now. Only on the owner's word, and
+take a backup of the present state first. `<file>` is a plain `.sql` file, from
+`wipe-characters.sh` or an unpacked nightly backup.
+
+```sh
+K="kubectl --context default -n space-adventure"
+DB=$($K get pods -l cnpg.io/cluster=space-db,cnpg.io/instanceRole=primary -o name)
+grep -c 'OWNER TO app' <file>       # 0: made with --no-owner, see below
+$K scale deploy/server --replicas=0
+$K wait --for=delete pod -l app.kubernetes.io/name=server --timeout=120s
+{ echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner;'; cat <file>; } |
+  $K exec -i $DB -c postgres -- psql -U postgres -d app -X -q -v ON_ERROR_STOP=1 --single-transaction
+$K exec $DB -c postgres -- psql -U postgres -d app -c 'SELECT count(*) FROM player' -c "SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'"
+$K scale deploy/server --replicas=1
+```
+
+It is one transaction: if the restore fails, the old data is still there. The
+tables must belong to `app`. If they belong to `postgres`, the server stops with
+`permission denied for table schema_version`. That is what a file made with
+`--no-owner` does (`wipe-characters.sh` did so until #357): put
+`SET SESSION AUTHORIZATION app;` between the `CREATE SCHEMA` and the file.
+
 To rotate the superuser password: patch the `password` key of
 `space-db-superuser` — CNPG applies it to the database and regenerates the
 `uri` keys within seconds. (Done 2026-09-02 after debug output echoed the
@@ -753,10 +787,11 @@ old one into container logs.)
 
 ## Wipe every character (#271)
 
-Only on the owner's word, by a person, and never during a release. It deletes
-every character with its bags, equipment, credits, skills and missions, all
-buildings, chests, banks and vehicle holds, and the training progress. Accounts
-stay: people sign in as before and make a new character.
+Only on the owner's word, by a person, and never while a release is changing
+the server. It deletes every character with its bags, equipment, credits, skills
+and missions, all buildings, chests and banks, every ship and rover with its
+hold, and the training progress. Accounts stay: people sign in as before and
+make a new character.
 
 ```sh
 tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups                    # shows the counts, changes nothing
@@ -766,11 +801,39 @@ tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups --y
 It stops the server, takes a backup and checks it, deletes in one transaction,
 and starts the server again, also when a step failed. The game is down
 meanwhile. The backup holds e-mail addresses and password hashes: keep it
-private, and delete it when it is no longer needed. To undo a wipe, stop the
-server, restore that file into an empty database, and start the server.
+private, and delete it when it is no longer needed. To undo a wipe,
+[restore](#restore-a-backup-over-the-live-database) that file.
 
-Proven on kind, with a restore. Not yet run against the production database
-(CloudNativePG), so run the first form there well ahead of the day.
+It stops before it changes anything if the database has a table it does not
+know. `TestWipeKnowsEveryTable` fails first, in the pull request that adds one.
+
+Proven on kind with production's manifests (CloudNativePG, Postgres 18), with
+the restore. On production only the counts have been read.
+
+## Launch Haven (#357)
+
+Needs the owner's approval of the launch itself. Production stays on the old
+planet until `SA_WORLD=home` leaves `deploy/prod/20-server.yaml`; the release
+that carries that change is the launch. **Wipe first, then release:** the new
+build then starts on an empty world, and the backup is from before its
+migrations.
+
+1. Merge the pull request that takes the line out. Rehearse the `main` commit it
+   made ("Rehearse"). From here on every release is the launch.
+2. Read the counts (the first form of the wipe above).
+3. Dispatch the production release of that commit ("Release") and wait until it
+   asks for the approval of `deploy`. **Do not approve yet.** It has packed the
+   client and has not touched the cluster.
+4. Wipe, with the count from step 2. The server comes back on the old planet
+   with nobody in it.
+5. Approve. Whoever makes a character between 4 and 5 lands at Haven Port with it.
+6. Check: `/version` is the new build, the server's log says `world haven`, and
+   you can sign in with an old account, make a character and join.
+
+**If the release fails,** the undo brings back the old build on the old planet,
+with no characters. Fix it and release again, no second wipe. To call the launch
+off instead, [restore](#restore-a-backup-over-the-live-database) the wipe's
+backup once the old build runs, and put the line back on `main`.
 
 ## Why there is no NetworkPolicy
 
