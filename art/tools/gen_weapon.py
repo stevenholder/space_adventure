@@ -21,8 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import box, out_path, write_glb
 from gen_nodes import MATERIALS, _tool, shift, tilt_x
 import math  # Phase 32 sockets
-from glb import Node  # Phase 32 attachments
-from gen_nodes import _rot_x, tilt_z  # Phase 32
+from gen_nodes import _rot_x  # Phase 32
 
 # Palette: the Scrapyard Comic rifle the box model had (client Models.Rifle).
 # Display colours, written straight into COLOR_0 like every glb.py asset
@@ -222,11 +221,10 @@ def main():
         print(f"weapons/{fname}: {n} tris (budget 400)")
         if n > 400:
             raise SystemExit(f"weapons/{fname}: {n} tris breaks the 400-tri budget")
-    write_attachments()
 
 
 
-# ---- Phase 32: attachment sockets and attachments ------------------------------
+# ---- Phase 32: attachment sockets (the attachments: tools/bpy/attachments.py) ---
 # Every gun carries child empties where an attachment's ORIGIN goes (art/README
 # "weapon frame"; the attachment's own frame is the gun's: -Z forward, +Y up).
 #   socket.optic   on top of the receiver/rail, on the bore line (x 0)
@@ -238,7 +236,7 @@ def main():
 # carries socket.under with it; the other numbers mirror the build_* boxes they
 # sit on (named below) -- move one, move its line here.
 
-SCOPE_AXIS = 0.04      # m: an optic's sight line above its base (att.optic.scope4)
+SCOPE_AXIS = 0.04      # m: an optic's sight line above its base (att.optic.scope4, tools/bpy/attachments.py)
 
 
 def _mag_bottom(cx, cy, cz, h, tilt):
@@ -293,141 +291,6 @@ _BUILDS = {"weapon.pulse": build_rifle, "weapon.pulse.dune": build_rifle,
            "weapon.smg": build_smg, "weapon.smg.frost": build_smg,
            "weapon.dmr": build_dmr}
 SOCKETS = {aid: _sockets(b) for aid, b in _BUILDS.items()}
-
-# One mesh per attachment fits every gun, so bases are small enough for the
-# pistol's 30 mm slide. Origin = the mount point that sits on the socket.
-ATT_GLOW = (1.00, 0.30, 0.10)      # reflex dot (red-orange)
-ATT_LASER = (1.00, 0.10, 0.08)     # laser lens (red)
-ATT_TAB = (0.95, 0.45, 0.12)       # quick-pull tab (orange polymer)
-ATT_DARK = (0.08, 0.08, 0.09)      # bores, reticle
-
-
-def att_optic_reflex():
-    """Open reflex sight: a low base and a thin window frame with a glowing
-    dot on the glass line; 32 mm long, 24 wide, 34 tall."""
-    line = 0.02    # sight line above the base
-    t = []
-    t += box(0.0, 0.003, 0.0, 0.022, 0.006, 0.032, METAL)              # base plate
-    t += box(-0.0105, 0.020, -0.010, 0.003, 0.028, 0.008, METAL)       # window: left post
-    t += box(0.0105, 0.020, -0.010, 0.003, 0.028, 0.008, METAL)        # window: right post
-    t += box(0.0, 0.0325, -0.010, 0.024, 0.003, 0.008, METAL)          # window: top bar
-    t += box(0.0, 0.0085, 0.010, 0.018, 0.005, 0.010, GRIP_C)          # emitter housing at the back
-    t += box(0.0, line, -0.012, 0.003, 0.003, 0.001, ATT_GLOW)         # the dot, on the glass
-    return t, dict(sight=(0.0, line, 0.016), front=(0.0, line, -0.012))
-
-
-def att_optic_scope4():
-    """4x scope: a HOLLOW tube (four walls, 42 mm, 160 mm long) on two rings,
-    axis SCOPE_AXIS above the base, reticle at the objective."""
-    half, w, ln = 0.021, 0.005, 0.16
-    y = SCOPE_AXIS
-    t = []
-    t += box(0.0, y + half - w / 2, 0.0, half * 2, w, ln, METAL)       # top
-    t += box(0.0, y - half + w / 2, 0.0, half * 2, w, ln, METAL)       # bottom
-    t += box(half - w / 2, y, 0.0, w, half * 2, ln, METAL)             # right
-    t += box(-half + w / 2, y, 0.0, w, half * 2, ln, METAL)            # left
-    base = y - half                                                    # the tube's underside
-    for z in (0.045, -0.045):                                          # ring mounts
-        t += box(0.0, base / 2, z, 0.016, base, 0.012, GRIP_C)
-    obj = -ln / 2 + 0.004
-    t += box(0.0, y, obj, 0.001, 0.032, 0.002, ATT_DARK)               # reticle: vertical
-    t += box(0.0, y, obj, 0.032, 0.001, 0.002, ATT_DARK)               # reticle: horizontal
-    t += box(0.0, y, obj, 0.003, 0.003, 0.002, ATT_GLOW)               # lit centre dot
-    return t, dict(sight=(0.0, y, ln / 2), front=(0.0, y, obj))
-
-
-def att_muzzle_suppressor():
-    """Suppressor: a fat 150 mm can, octagonal (two square boxes, one turned
-    45 degrees), a collar where it threads on, a dark bore at the tip."""
-    ln = 0.15
-    t = []
-    t += box(0.0, 0.0, -ln / 2, 0.040, 0.040, ln - 0.01, METAL)
-    t += shift(tilt_z(box(0.0, 0.0, 0.0, 0.040, 0.040, ln - 0.01, METAL), 45), 0.0, 0.0, -ln / 2)
-    t += box(0.0, 0.0, -0.005, 0.034, 0.034, 0.010, GRIP_C)           # collar
-    t += box(0.0, 0.0, -ln + 0.005, 0.044, 0.044, 0.010, GRIP_C)      # end cap
-    t += box(0.0, 0.0, -ln - 0.0005, 0.010, 0.010, 0.001, ATT_DARK)   # bore
-    return t, dict(muzzle=(0.0, 0.0, -ln))
-
-
-def att_muzzle_comp():
-    """Compensator: 50 mm, top and bottom plates with slotted sides -- the
-    ports show the dark bore through the gaps."""
-    ln, s = 0.05, 0.030
-    t = []
-    t += box(0.0, 0.0, -ln / 2, 0.012, 0.012, ln, ATT_DARK)           # bore core
-    t += box(0.0, s / 2 - 0.003, -ln / 2, s, 0.006, ln, METAL)         # top plate
-    t += box(0.0, -s / 2 + 0.003, -ln / 2, s, 0.006, ln, METAL)        # bottom plate
-    for z0, zl in ((-0.005, 0.010), (-0.022, 0.008), (-0.042, 0.016)):   # side slats, ports between
-        for x in (-s / 2 + 0.003, s / 2 - 0.003):
-            t += box(x, 0.0, z0, 0.006, s - 0.012, zl, METAL)
-    return t, dict(muzzle=(0.0, 0.0, -ln))
-
-
-def att_under_grip():
-    """Vertical foregrip, 80 mm down from a rail clamp."""
-    t = []
-    t += box(0.0, -0.005, 0.0, 0.024, 0.010, 0.040, METAL)             # clamp
-    t += box(0.0, -0.043, 0.0, 0.026, 0.066, 0.028, GRIP_C)            # grip
-    t += box(0.0, -0.077, 0.0, 0.030, 0.006, 0.032, METAL)             # end cap
-    return t, {}
-
-
-def att_under_laser():
-    """Laser module: a clamped block, 50 mm, with a red lens at its front."""
-    t = []
-    t += box(0.0, -0.004, 0.0, 0.020, 0.008, 0.030, METAL)             # clamp
-    t += box(0.0, -0.019, -0.002, 0.024, 0.022, 0.050, GRIP_C)         # body
-    t += box(0.0, -0.019, -0.0275, 0.012, 0.012, 0.005, ATT_LASER)     # lens
-    t += box(0.009, -0.012, 0.012, 0.006, 0.006, 0.008, METAL)         # switch
-    return t, dict(beam=(0.0, -0.019, -0.030))
-
-
-def att_mag_ext():
-    """Magazine extension: a 60 mm block that continues the magazine down,
-    a wider base plate under it."""
-    t = []
-    t += box(0.0, -0.026, 0.0, 0.034, 0.052, 0.048, METAL)
-    t += box(0.0, -0.056, 0.0, 0.038, 0.008, 0.054, GRIP_C)            # base plate
-    t += box(0.0, -0.026, -0.0245, 0.004, 0.030, 0.001, ATT_TAB)       # witness strip
-    return t, {}
-
-
-def att_mag_quick():
-    """Quick-pull coupler: a thin plate under the magazine and a 20 mm pull
-    loop hanging from it."""
-    t = []
-    t += box(0.0, -0.002, 0.0, 0.030, 0.004, 0.034, METAL)             # plate
-    t += box(0.0, -0.012, -0.009, 0.010, 0.016, 0.004, ATT_TAB)        # loop: front leg
-    t += box(0.0, -0.012, 0.009, 0.010, 0.016, 0.004, ATT_TAB)         # loop: back leg
-    t += box(0.0, -0.0195, 0.0, 0.010, 0.004, 0.022, ATT_TAB)          # loop: bottom bar
-    return t, {}
-
-
-# (asset id, file, builder) -> art/weapons/att_*.glb
-ATTACHMENTS = [
-    ("att.optic.reflex", "att_optic_reflex.glb", att_optic_reflex),
-    ("att.optic.scope4", "att_optic_scope4.glb", att_optic_scope4),
-    ("att.muzzle.suppressor", "att_muzzle_suppressor.glb", att_muzzle_suppressor),
-    ("att.muzzle.comp", "att_muzzle_comp.glb", att_muzzle_comp),
-    ("att.under.grip", "att_under_grip.glb", att_under_grip),
-    ("att.under.laser", "att_under_laser.glb", att_under_laser),
-    ("att.mag.ext", "att_mag_ext.glb", att_mag_ext),
-    ("att.mag.quick", "att_mag_quick.glb", att_mag_quick),
-]
-ATT_BUDGET = 150
-
-
-def write_attachments():
-    for asset_id, fname, build in ATTACHMENTS:
-        tris, kids = build()
-        node = Node(asset_id)
-        node.add("opaque", tris)
-        for name, at in kids.items():
-            node.child(name, at)
-        n = write_glb(out_path("weapons", fname), node, MATERIALS)
-        print(f"weapons/{fname}: {n} tris (budget {ATT_BUDGET})")
-        if n > ATT_BUDGET:
-            raise SystemExit(f"weapons/{fname}: {n} tris breaks the {ATT_BUDGET}-tri budget")
 
 
 if __name__ == "__main__":

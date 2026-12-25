@@ -23,8 +23,10 @@ be science fiction, with the same cyan light. No fantasy shapes.
 
 ## Quality
 
-- Made from a detailed source and baked: `art/README.md` "Detailed items".
-- `weapon.sidearm` is the measure: about 11,000 triangles, one 2048 px atlas.
+- Made from a detailed source and baked, or built from parts in the same paint:
+  `art/README.md` "Detailed items".
+- `weapon.sidearm` is the measure: about 14,000 triangles, a 2048 px atlas
+  and a 1024 px one. An attachment: 1,500 to 7,100 triangles, one 1024 px atlas.
 - The icon is a picture of the real model, 256 px on a clear background, and
   has to read at 24 and 48 px.
 - Grip, mounts, scale and moving parts stay where the hands and the server

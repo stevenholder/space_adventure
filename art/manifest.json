@@ -655,9 +655,9 @@
     {
       "id": "weapon.sidearm",
       "file": "weapons/sidearm.glb",
-      "tris": 11012,
+      "tris": 13807,
       "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
-      "source": "Tripo Studio, from the game's own icon in neutral colours; an HD source baked onto a light mesh by tools/bpy/pulser.py",
+      "source": "Tripo Studio, from the game's own icon in neutral colours; an HD source baked onto a light mesh, with built muzzle, sights, barrel and magazine, by tools/bpy/pulser.py",
       "description": "Pocket Pulser, neutral make: off-white panels, one orange band, graphite frame. A slide that moves (pulserSlide) and a magazine that comes out (pulserCell); weapon class `pistol` -- `fore` is where the support palm cups the firing fist.",
       "source_url": "tools/bpy/pulser.py",
       "author": "Space Adventure",
@@ -666,82 +666,90 @@
     {
       "id": "att.optic.reflex",
       "file": "weapons/att_optic_reflex.glb",
-      "tris": 72,
+      "tris": 1578,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Reflex sight attachment (Phase 32), our own (tools/gen_weapon.py): 32 mm open window frame on a low base, a glowing red-orange dot on the glass. Origin = its base on a gun's socket.optic; `sight` (eye side) -> `front` (the dot) is the sight line, 20 mm above the base.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "Reflex sight, neutral make: a graphite window hood with a coated front lens (one-sided: clear from the eye) on a low base, a lit red dot on the glass, one orange button. Origin = its base on a gun's socket.optic; `sight` (eye side) -> `front` (the dot) is the sight line, 20 mm above the base.",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.optic.scope4",
       "file": "weapons/att_optic_scope4.glb",
-      "tris": 108,
+      "tris": 7076,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "4x scope attachment (Phase 32), our own (tools/gen_weapon.py): a hollow 42 mm, 160 mm tube (four walls, seen through) on two ring mounts, reticle at the objective. Origin = its base on socket.optic; `sight` (eyepiece) -> `front` (reticle) is the sight line, 40 mm above the base.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "4x scope, neutral make: a hollow 42 mm, 160 mm tube, seen through, with white objective shroud, orange ring, turrets, two ring mounts on one base, cross and lit dot at the objective; the coated front lens is one-sided. Origin = its base on socket.optic; `sight` (eyepiece) -> `front` (reticle) is the sight line, 40 mm above the base.",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.muzzle.suppressor",
       "file": "weapons/att_muzzle_suppressor.glb",
-      "tris": 60,
+      "tris": 5400,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Suppressor attachment (Phase 32), our own (tools/gen_weapon.py): a fat octagonal 150 mm can. Origin = its rear face on a gun's socket.muzzle; `muzzle` = its tip, where shots now start.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "Suppressor, neutral make: a 150 mm fluted can with a vented white sleeve and an orange ring. Origin = its rear face on a gun's socket.muzzle; `muzzle` = its tip, where shots now start.",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.muzzle.comp",
       "file": "weapons/att_muzzle_comp.glb",
-      "tris": 108,
+      "tris": 2464,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Compensator attachment (Phase 32), our own (tools/gen_weapon.py): 50 mm, slotted side ports over a dark bore. Origin = its rear face on socket.muzzle; `muzzle` = its tip.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "Compensator, neutral make: 50 mm, open side and top ports through to the bore, white rails, an orange ring. Origin = its rear face on socket.muzzle; `muzzle` = its tip.",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.under.grip",
       "file": "weapons/att_under_grip.glb",
-      "tris": 36,
+      "tris": 3584,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Vertical foregrip attachment (Phase 32), our own (tools/gen_weapon.py): rail clamp and an 80 mm grip. Origin = its top face on a long gun's socket.under (ahead of the support palm).",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "Vertical foregrip, neutral make: rail clamp, white collar, an 80 mm ribbed rubber grip, an orange ring. Origin = its top face on a long gun's socket.under (ahead of the support palm).",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.under.laser",
       "file": "weapons/att_under_laser.glb",
-      "tris": 48,
+      "tris": 2604,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Laser module attachment (Phase 32), our own (tools/gen_weapon.py): a clamped 50 mm block with a red lens. Origin = its top face on socket.under; `beam` = the emitter.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "Laser module, neutral make: a clamped 50 mm block with white side plates, a red lens, an orange switch. Origin = its top face on socket.under; `beam` = the emitter.",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.mag.ext",
       "file": "weapons/att_mag_ext.glb",
-      "tris": 36,
+      "tris": 2524,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Extended magazine attachment (Phase 32), our own (tools/gen_weapon.py): a 60 mm block that continues the magazine down. Origin = its top face on a gun's socket.mag.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "Magazine extension, neutral make: a 60 mm block with vented white side plates, four charge lamps at the front, an orange band over a rubber foot. Origin = its top face on socket.mag.",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "att.mag.quick",
       "file": "weapons/att_mag_quick.glb",
-      "tris": 48,
+      "tris": 1760,
       "license": "CC0",
-      "source": "tools/gen_weapon.py",
-      "description": "Quick-pull mag coupler attachment (Phase 32), our own (tools/gen_weapon.py): a thin plate and a 20 mm orange pull loop. Origin = its top face on socket.mag.",
-      "source_url": "tools/gen_weapon.py",
-      "author": "Space Adventure"
+      "source": "tools/bpy/attachments.py",
+      "description": "Quick-pull coupler, neutral make: a thin plate with an orange pull ring under it. Origin = its top face on socket.mag.",
+      "source_url": "tools/bpy/attachments.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "npc.shopkeeper",

@@ -2915,7 +2915,8 @@ stranger's vehicle does not show it is locked before one tries it.
 
 - Every item gets a neutral model and icon first; makers' versions are extras
   (`docs/visual/ITEM_SET.md`). The Pocket Pulser is the test piece.
-- *Default:* a sidearm may have 12,000 triangles (`art/tools/verify.mjs`); other
+- *Default:* a sidearm may have 14,000 triangles and an attachment 7,500
+  (`art/tools/verify.mjs`); other
   guns keep 3,000 until their turn.
 
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)

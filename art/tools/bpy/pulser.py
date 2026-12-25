@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bake_item as bi  # noqa: E402
+from parts import b, bake, box, cut, lathe, rod, tube  # noqa: E402
 
 SCALE = 0.25             # the source is 1 unit long
 AT = (0.049, -0.0515)    # up and back: its grip lands on the old grip, its bore on y 0.107
@@ -24,6 +25,7 @@ WIDE, SLIM = 0.90, 0.80
 SLIM_FROM, SLIM_TO = 0.085, 0.060
 
 COLLAR = -0.0930         # the slide's front, behind the orange band
+CROWN = -0.1525          # ahead of here the muzzle is a turned ring, ours: the source's leans
 SPLIT = 0.1020           # the slide's belly
 REAR, REAR_BELLY = 0.0510, 0.0825   # the back plate goes with it
 BASE = (-0.0320, 0.0220, 14.0)      # the magazine's floor plate: y and z on its cut, and the cut's slope
@@ -36,54 +38,38 @@ NODES = {
 }
 
 
-def b(p):
-    """The gun's frame to Blender's."""
-    return Vector((p[0], -p[2], p[1]))
+def soft(v, size, n=7):
+    """A box blur over the square atlas."""
+    v = v.reshape(size, size)
+    for axis in (0, 1):
+        v = sum(np.roll(v, d, axis) for d in range(-n, n + 1)) / (2 * n + 1)
+    return v.ravel()
 
 
-def neutral(rgb, orm):
-    """The neutral make's paint: bronze metal to graphite, the light panels to an off-white enamel that is no metal."""
+def neutral(rgb, orm, at):
+    """The neutral make's paint: bronze metal to graphite, every light panel of the receiver and the grip to one off-white enamel."""
     c = rgb[:, :3]
     top, low = c.max(1), c.min(1)
     sat = (top - low) / (top + 1e-6)
-    warm = (c[:, 0] >= c[:, 2]) * (1 - np.clip((sat - 0.50) / 0.15, 0, 1))     # the orange band and the cyan lamps stay
-    grey = top[:, None] * np.array([0.955, 0.975, 1.0], "f")
-    paint = np.clip((top - 0.62) / 0.12, 0, 1) * (1 - np.clip((sat - 0.16) / 0.08, 0, 1))
-    metal = warm * (1 - paint)
-    c[:] = c * (1 - 0.85 * metal[:, None]) + grey * (0.85 * metal[:, None])
-    c *= (1 - 0.22 * metal)[:, None]
-    orm[:, 2] *= 1 - paint
-    orm[:, 1] = np.maximum(orm[:, 1], 0.55 * paint)
-    orm[:, 1] = np.maximum(orm[:, 1], 0.38)
+    keep = np.clip((sat - 0.50) / 0.15, 0, 1)                    # the orange band and the cyan lamps
+    size = int(len(top) ** 0.5)
+    body = soft(top * (1 - keep), size)
+    ahead, up = at[:, 1], at[:, 2]
+    receiver = (ahead < 0.104) & ((ahead > -REAR) | (up < REAR_BELLY)) & (up > 0.066)
+    white = np.clip((soft(np.where(sat < 0.2, top, 0), size) - 0.50) / 0.1, 0, 1)
+    enamel = np.where(receiver, np.clip((body - 0.46) / 0.06, 0, 1), white) * (1 - keep) * np.clip((top - 0.26) / 0.12, 0, 1)
+    flat = 0.80 * (0.72 + 0.28 * np.clip(top / np.maximum(body, 0.2), 0, 1.15))      # the wear stays, faint
+    metal = (1 - keep) * (1 - enamel)
+    grey = 0.72 * top[:, None] * np.array([0.975, 0.988, 1.0], "f")
+    paint = flat[:, None] * np.array([1.0, 0.995, 0.965], "f")
+    c[:] = c * keep[:, None] + grey * metal[:, None] + paint * enamel[:, None]
+    orm[:, 2] *= 1 - enamel
+    orm[:, 1] = np.maximum(orm[:, 1], 0.40) * (1 - enamel) + 0.52 * enamel
 
 
 def smooth(a, c, v):
     k = min(1.0, max(0.0, (v - a) / (c - a)))
     return k * k * (3 - 2 * k)
-
-
-def solid(name, mat, size, at, tilt=0.0, bevel=0.0012):
-    bpy.ops.mesh.primitive_cube_add(size=1)
-    o = bpy.context.object
-    o.name = name
-    o.data.transform(Matrix.Translation(b(at)) @ Matrix.Rotation(math.radians(tilt), 4, "X") @ Matrix.Diagonal((size[0], size[2], size[1], 1)))
-    m = o.modifiers.new("b", "BEVEL")
-    m.width, m.segments = bevel, 2
-    bpy.ops.object.modifier_apply(modifier="b")
-    o.data.materials.append(mat)
-    return o
-
-
-def plain(name, colour, metal, rough, glow=None):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    p = m.node_tree.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value = (*colour, 1)
-    p.inputs["Metallic"].default_value, p.inputs["Roughness"].default_value = metal, rough
-    if glow:
-        p.inputs["Emission Color"].default_value = (*glow, 1)
-        p.inputs["Emission Strength"].default_value = 1.0
-    return m
 
 
 def main():
@@ -102,7 +88,8 @@ def main():
     slope = math.radians(BASE[2])
     base_at, base_no = b((0, BASE[0], BASE[1])), Vector((0, math.sin(slope), math.cos(slope)))
     planes = [(b((0, SPLIT, 0)), Vector((0, 0, 1))), (b((0, REAR_BELLY, 0)), Vector((0, 0, 1))),
-              (b((0, 0, COLLAR)), Vector((0, 1, 0))), (b((0, 0, REAR)), Vector((0, 1, 0))), (base_at, base_no)]
+              (b((0, 0, COLLAR)), Vector((0, 1, 0))), (b((0, 0, REAR)), Vector((0, 1, 0))), (base_at, base_no),
+              (b((0, 0, CROWN)), Vector((0, 1, 0)))]
 
     def in_slide(c):
         return (c.z > SPLIT and -c.y > COLLAR) or (c.z > REAR_BELLY and -c.y > REAR)
@@ -112,7 +99,7 @@ def main():
 
     slide = bi.light(src, "slide", in_slide, planes, 3400)
     cell = bi.light(src, "cell", in_cell, planes, 500)
-    frame = bi.light(src, "frame", lambda c: not in_slide(c) and not in_cell(c), planes, 5600)
+    frame = bi.light(src, "frame", lambda c: not in_slide(c) and not in_cell(c) and -c.y > CROWN, planes, 5600)
     parts = [frame, slide, cell]
     bi.unwrap(parts)
     bi.bake(src, parts, 2048, 0.0012, grade=neutral,
@@ -122,26 +109,46 @@ def main():
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(50))
     bpy.data.objects.remove(src)
 
-    # What shows when the slide is back and the magazine is out.
-    steel = plain("steel", (0.30, 0.29, 0.28), 0.9, 0.35)
-    dark = plain("dark", (0.022, 0.021, 0.020), 0.5, 0.55)
-    lamp = plain("lamp", (0.02, 0.30, 0.30), 0.0, 0.4, glow=(0.05, 0.85, 0.80))
-    bi_frame = [solid("rail", dark, (0.024, 0.012, 0.135), (0, SPLIT - 0.0075, -0.026)),
-                solid("barrel", steel, (0.017, 0.017, 0.080), (0, 0.112, -0.062), bevel=0.005)]
-    bi_slide = [solid("bolt", dark, (0.026, 0.013, 0.100), (0, SPLIT + 0.0095, -0.0005))]
+    # Built, not generated: the crown, the sights, and what shows when the slide is back and the magazine is out.
+    y = NODES["muzzle"][1]
+    crown = lathe("steel", [(CROWN + 0.004, 0.0205), (CROWN, 0.0215), (CROWN - 0.004, 0.0215), (CROWN - 0.006, 0.0232), (-0.1745, 0.0232),
+                            (-0.1765, 0.0214), (-0.1765, 0.0168), (-0.1740, 0.0150), (-0.1500, 0.0150), (-0.1500, 0.0200)], at=(0, y, 0), sides=40)
+    cut([crown], [box("dark", (0.0062, 0.0070, 0.0110), (0.0250 * math.sin(a), y + 0.0250 * math.cos(a), -0.1690), 0.0012, turn=(0, 0, -math.degrees(a)))
+                  for a in (math.pi / 8 + n * math.pi / 4 for n in range(8))])
+    built = {frame: [crown, rod("dark", -0.1290, -0.1310, 0.0160, (0, y, 0), "z", sides=24),
+                     tube("cyan", -0.1300, -0.1316, 0.0098, 0.0078, y, 0.0002, sides=24), rod("steel", -0.1300, -0.1350, 0.0050, (0, y, 0), "z", 0.0012, 16),
+                     tube("graphite", -0.0960, -0.1530, 0.0176, 0.0150, y, sides=24),
+                     box("graphite", (0.024, 0.012, 0.135), (0, SPLIT - 0.0075, -0.026)),
+                     tube("steel", -0.022, -0.102, 0.0092, 0.0050, 0.112, 0.0010, sides=24), tube("graphite", -0.022, -0.036, 0.0104, 0.0060, 0.112, sides=24)],
+             slide: [box("graphite", (0.026, 0.013, 0.100), (0, SPLIT + 0.0095, -0.0005))],
+             cell: [box("graphite", (0.0185, 0.074, 0.027), (0, 0.004, 0.023), 0.0024, turn=(-16, 0, 0)),
+                    box("steel", (0.0150, 0.010, 0.0235), (0, 0.038, 0.0133), 0.0020, turn=(-16, 0, 0))]}
+    line = NODES["sight"][1]
+    built[slide] += [box("graphite", (0.0178, 0.0050, 0.0130), (0, line - 0.0078, 0.0140), 0.0014),
+                     box("graphite", (0.0110, 0.0050, 0.0150), (0, line - 0.0078, -0.0780), 0.0014),
+                     box("graphite", (0.0032, 0.0074, 0.0085), (0, line - 0.0037, -0.0785), 0.0007),
+                     rod("cyan", -0.0746, -0.0739, 0.0010, (0, line - 0.0021, 0), "z", 0.0001)]
     for s in (-1, 1):
-        bi_slide.append(solid("rear", dark, (0.0036, 0.0070, 0.006), (s * 0.0052, 0.1430, 0.016), bevel=0.0006))
-        bi_slide.append(solid("dot", lamp, (0.0017, 0.0017, 0.0008), (s * 0.0052, 0.1445, 0.0193), bevel=0.0002))
-    bi_slide += [solid("post", dark, (0.0030, 0.0070, 0.006), (0, 0.1430, -0.079), bevel=0.0006),
-                 solid("dot", lamp, (0.0016, 0.0016, 0.0008), (0, 0.1447, -0.0757), bevel=0.0002)]
-    bi_cell = [solid("stack", steel, (0.0185, 0.074, 0.027), (0, 0.004, 0.023), tilt=-16, bevel=0.002)]
-    bi_cell += [solid("window", lamp, (0.0192, 0.005, 0.012), (0, 0.004 + k * 0.013, 0.023 - k * 0.0037), tilt=-16, bevel=0.0005)
-                for k in (-1, 0, 1, 2)]
+        built[slide] += [box("graphite", (0.0048, 0.0074, 0.0100), (s * 0.0060, line - 0.0037, 0.0140), 0.0009),
+                         rod("cyan", 0.0186, 0.0193, 0.0010, (s * 0.0060, line - 0.0021, 0), "z", 0.0001)]
+        built[cell] += [box("enamel", (0.0012, 0.056, 0.0170), (s * 0.0093, 0.006, 0.0224), 0.0005, turn=(-16, 0, 0))]
+        built[cell] += [box("cyan", (0.0010, 0.0052, 0.0110), (s * 0.0098, 0.006 + n * 0.012, 0.0224 - n * 0.0034), 0.0003, turn=(-16, 0, 0)) for n in (-1.5, -0.5, 0.5, 1.5)]
+    extras = []
+    for part, more in built.items():
+        bi.activate(*more)
+        bpy.ops.object.join()
+        o = bpy.context.object
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+        o.modifiers.new("tri", "TRIANGULATE")
+        bpy.ops.object.modifier_apply(modifier="tri")
+        extras.append(o)
+    bi.unwrap(extras, 0.003)
+    bake(extras, 1024)
 
     root = bpy.data.objects.new("weapon", None)
     bpy.context.collection.objects.link(root)
-    for name, main_part, extra in (("body", frame, bi_frame), ("pulserSlide", slide, bi_slide), ("pulserCell", cell, bi_cell)):
-        bi.activate(*extra, main_part)
+    for name, main_part, extra in zip(("body", "pulserSlide", "pulserCell"), parts, extras):
+        bi.activate(extra, main_part)
         bpy.ops.object.join()
         main_part.name = main_part.data.name = name
         main_part.parent = root   # origin at the gun's: the client sets the moving parts' positions outright

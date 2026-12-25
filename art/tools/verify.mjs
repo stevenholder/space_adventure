@@ -58,9 +58,9 @@ const BUDGETS = [
   [/^ship\.shuttle(\.|$)/, 40000], // walked through and ridden in first person
   [/^ship\./, 15000],
   [/^vehicle\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
-  [/^weapon\.sidearm$/, 12000], // baked from an HD source; held 40 cm from the eye
+  [/^weapon\.sidearm$/, 14000], // baked from an HD source; held 40 cm from the eye
   [/^weapon\./, 3000],
-  [/^att\./, 300],      // weapon attachments (Phase 32, tools/gen_weapon.py)
+  [/^att\./, 7500],     // weapon attachments (tools/bpy/attachments.py): held at arm's length, the scope the heaviest
   [/^tool\./, 1000],
   [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k

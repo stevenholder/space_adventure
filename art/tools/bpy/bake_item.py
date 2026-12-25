@@ -67,7 +67,7 @@ def _source_image(mat, socket):
 
 def bake(source, objs, size, reach, glow=None, grade=None):
     """Colour, ORM and normal of `source` onto the objects' atlas; `glow(rgb)` picks the lamps' mask off the colour,
-    `grade(rgb, orm)` changes both in place. Returns the material, set on every object."""
+    `grade(rgb, orm, at)` changes both in place, `at` = the source point behind each texel. Returns the material, set on every object."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.samples = 4
@@ -92,8 +92,8 @@ def bake(source, objs, size, reach, glow=None, grade=None):
         o.data.materials.append(mat)
         o.data.polygons.foreach_set("material_index", [0] * len(o.data.polygons))
 
-    def run(name, kind, data):
-        img = bpy.data.images.new(name, size, size, alpha=False)
+    def run(name, kind, data, deep=False):
+        img = bpy.data.images.new(name, size, size, alpha=False, float_buffer=deep)
         img.colorspace_settings.name = "Non-Color" if data else "sRGB"
         node = t.nodes.new("ShaderNodeTexImage")
         node.image = img
@@ -117,6 +117,12 @@ def bake(source, objs, size, reach, glow=None, grade=None):
         nt.links.new(sep.outputs[ch or "Red"], mix.inputs[slot])
     nt.links.new(mix.outputs[0], emit.inputs["Color"])
     run("orm", "EMIT", True)
+    if grade:     # light cannot be negative: the point is baked 1 m off
+        geo, off = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeVectorMath")
+        off.inputs[1].default_value = (1, 1, 1)
+        nt.links.new(geo.outputs["Position"], off.inputs[0])
+        nt.links.new(off.outputs[0], emit.inputs["Color"])
+        at = np.array(run("at", "EMIT", True, True).pixels[:], "f").reshape(-1, 4)[:, :3] - 1
     nt.links.new(surface, out.inputs["Surface"])
     run("normal", "NORMAL", True)
 
@@ -132,7 +138,7 @@ def bake(source, objs, size, reach, glow=None, grade=None):
     if grade:
         orm = images["orm"].image
         rgb, m = (np.array(i.pixels[:], "f").reshape(-1, 4) for i in (base, orm))
-        grade(rgb, m)
+        grade(rgb, m, at)
         for i, a in ((base, rgb), (orm, m)):
             i.pixels = np.clip(a, 0, 1).ravel().tolist()
     if glow:

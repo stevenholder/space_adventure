@@ -540,9 +540,18 @@ others follow (`docs/visual/ITEM_SET.md` has the look):
 4. A script per item like `tools/bpy/pulser.py`: fit it to the hands' `grip`,
    cut the parts that move, name the mounts. `tools/bpy/bake_item.py` reduces it
    and bakes colour, normal, ORM and glow onto one atlas.
+   What the source gets wrong (a leaning ring, no sights, nothing inside) is
+   built from `tools/bpy/parts.py` and baked onto a second small atlas.
 5. `tools/bpy/icon.py` for the picture in the bags. `gen_icons.py` skips textured
-   weapons: it knows vertex colours only.
+   weapons and attachments: it knows vertex colours only.
 6. `tools/fp_sheet.sh` and look at it in the hands.
+
+Small hard-surface things need no source. The eight attachments are built outright
+by `tools/bpy/attachments.py` (all, or the ids named) from the same `parts.py`:
+bevelled boxes, turned parts, cut slots and screws, in five paints whose worn
+edges and dirt are computed and baked to a 1024 atlas. Exact, hollow and on the
+bore line, which a generated mesh is not. Their lenses are one-sided: they shine
+from the front, and the eye looks through their back.
 
 A moving part keeps its origin at the gun's origin: the client sets its position
 outright. The first-person material reads the metal, roughness and glow maps,
