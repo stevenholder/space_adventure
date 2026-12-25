@@ -58,6 +58,7 @@ is public.
 | `armor.*`, `pack.scout` | `tools/bpy/armor.py`, textures and decals by `tools/bpy/textures.py` |
 | `weapon.*` except `weapon.sidearm` | `tools/bpy/guns.py` |
 | `mat.*`, the twenty made there | `tools/bpy/materials.py` |
+| `prop.component.*` (`comp.*` items) except `prop.component.core` | `tools/bpy/components.py`, from the same parts kit as the guns |
 | `weapon.sidearm` | Tripo Studio output, generated for this game; baked by `tools/bpy/pulser.py` |
 | `throw.frag` | `tools/bpy/rpg_items.py` (primitives) |
 | `tool.*`, `prop.node.crystal`, `prop.wreck` | `tools/gen_nodes.py` |
