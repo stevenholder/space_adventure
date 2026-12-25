@@ -54,7 +54,7 @@ is public.
 | assets | generator |
 |---|---|
 | `char.player`, `npc.*` | `tools/bpy/human.py` (Blender, headless) |
-| `armor.*`, `pack.scout` | `tools/bpy/armor.py`, textures and decals by `tools/bpy/textures.py` |
+| `armor.*`, `pack.scout` | `tools/bpy/armor.py` with `armor_kit.py`, `armor_fit.py`, `armor_scout.py`, `armor_bulwark.py`, `armor_raider.py` (geometry and painted sheets); icons `armor_icon.py` |
 | `weapon.*` except `weapon.sidearm` | `tools/bpy/guns.py` |
 | `mat.*`, the twenty made there | `tools/bpy/materials.py` |
 | `prop.component.*` (`comp.*` items) | `tools/bpy/components.py`, from the same parts kit as the guns |

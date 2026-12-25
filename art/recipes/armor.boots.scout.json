@@ -1,11 +1,12 @@
 {
-  "$comment": "Scout set for the MakeHuman body: hard plates wrapped onto a smoothed copy of the body and rigid on one bone, gloves/boots skinned (tools/bpy/armor.py). Real materials (pbr). Covers `legs/boot` (every body is split chest/torso/legs since 2026-10-06).",
+  "$comment": "Laid on every body in BODIES by tools/bpy/armor.py (armor_scout.py). 9000 triangles: layered plates, straps and fasteners, seen at arm's length in first person and in the mirror. Textures are shared sheets in art/tex.",
   "id": "armor.boots.scout",
   "src": "build/armor.boots.scout.raw.glb",
   "out": "armor/boots_scout.glb",
   "fit": false,
-  "budget": 5000,
+  "budget": 9000,
   "pbr": true,
+  "shared_textures": true,
   "covers": [
     "legs/boot"
   ],
