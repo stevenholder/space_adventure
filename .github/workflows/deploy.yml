@@ -281,6 +281,15 @@ jobs:
             exit 1
           }
 
+      # The launchers and the site read this address (#527): a release that
+      # could not reach it would leave every player on the old version.
+      - name: The downloads bucket takes a file and serves it (nothing is published)
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: tools/release/downloads.sh check
+
       - name: Not superseded (before spending time packing)
         run: tools/release/check-not-superseded.sh "$V"
 
@@ -402,7 +411,7 @@ jobs:
           cat >> candidate/deploy/prod/kustomization.yaml <<EOF
           images:
             - name: $IMG
-              newTag: $TAG
+              newTag: "$TAG" # quoted: a build id of digits alone is a number in YAML
           EOF
           # apply.sh makes the write with -o json and keeps the generation
           # the API server returned for OUR write: ownership is judged by it.
@@ -474,7 +483,18 @@ jobs:
       - name: The public doors answer (site, www, game API, WebSocket)
         run: tools/release/check-doors.sh
 
-      - name: Publish
+      # Before the GitHub release, whose tag cannot be made twice: this can
+      # run again, so "Re-run failed jobs" finishes a half-done publish.
+      - name: Publish the downloads (what launchers and the site read)
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          PATH="$PATH:$HOME/.dotnet/tools" tools/release/downloads.sh publish "$V"
+
+      - name: Publish the GitHub release (launchers from before #527 read it)
         env:
           # Falls back to GITHUB_TOKEN until the secret exists: that works
           # only while the candidate's workflow files equal main's head.
@@ -573,7 +593,7 @@ jobs:
           images:
             - name: $IMG
               newName: $LOCAL_IMG
-              newTag: $TAG
+              newTag: "$TAG" # quoted: a build id of digits alone is a number in YAML
           EOF
           tools/release/apply.sh --context "$CTX" --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \
             --kustomize candidate/deploy/rehearsal $HOSTS server

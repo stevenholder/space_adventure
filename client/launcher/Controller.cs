@@ -29,7 +29,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Velopack;
-using Velopack.Sources;
 
 namespace SpaceAdventure.Launch
 {
@@ -38,7 +37,8 @@ namespace SpaceAdventure.Launch
         /// <summary>The game's exit code for "back to the launcher" (SIGN OUT, a 401). 0 and 1 are the game's own.</summary>
         public const int HandBack = 64;
 
-        private const string ReleasesRepo = "https://github.com/stevenholder/space_adventure";
+        /// <summary>Where releases are published (tools/release/downloads.sh; the site reads it too).</summary>
+        private const string Downloads = "https://downloads.sunwarddivide.com";
         private const int CheckBudgetMs = 5000;
         private const int AccountBudgetMs = 5000;
         /// <summary>
@@ -51,8 +51,8 @@ namespace SpaceAdventure.Launch
 
         /// <summary>
         /// A deploy publishes its release a few minutes after the server
-        /// restarts; 12 checks an hour sits well under GitHub's 60/h anonymous
-        /// limit. SA_UPDATE_EVERY (seconds) shortens it for a test.
+        /// restarts, so a running game hears of it soon after.
+        /// SA_UPDATE_EVERY (seconds) shortens it for a test.
         /// </summary>
         private static readonly double UpdateEvery =
             double.TryParse(Environment.GetEnvironmentVariable("SA_UPDATE_EVERY"), NumberStyles.Float, CultureInfo.InvariantCulture, out double e) ? e : 300;
@@ -164,10 +164,10 @@ namespace SpaceAdventure.Launch
 
         /// <summary>
         /// An installed client (Setup.exe / AppImage) updates itself from the
-        /// GitHub releases; deploy.yml publishes the feed. A loose build is
+        /// downloads address; deploy.yml publishes the feed. A loose build is
         /// not installed (DevBuild). The check gets 5 s; a timeout, a throw,
         /// a failed or stalled download is Offline and plays the installed
-        /// build: an unreachable GitHub must never keep anyone out of the game.
+        /// build: an unreachable feed must never keep anyone out of the game.
         /// </summary>
         private async Task UpdateStep()
         {
@@ -210,9 +210,7 @@ namespace SpaceAdventure.Launch
         private static UpdateManager Manager()
         {
             string feed = Environment.GetEnvironmentVariable("SA_UPDATE_SOURCE");
-            return string.IsNullOrEmpty(feed)
-                ? new UpdateManager(new GithubSource(ReleasesRepo, null, true))
-                : new UpdateManager(feed);
+            return new UpdateManager(string.IsNullOrEmpty(feed) ? Downloads : feed);
         }
 
         /// <summary>RESTARTING… drawn, then Velopack swaps the files once we have exited and starts the new launcher with our arguments.</summary>

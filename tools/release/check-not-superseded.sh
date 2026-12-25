@@ -12,7 +12,10 @@
 #
 #   1. no release (published, prerelease, or draft where the token can see
 #      drafts) carries a Velopack version >= this run's version
-#   2. with --live-build (release job only): the public /version serves this
+#   2. the downloads address (downloads.sh) serves no version > this run's.
+#      Not >=: the release job uploads there first, so a retry after the
+#      GitHub step failed finds its own version
+#   3. with --live-build (release job only): the public /version serves this
 #      candidate's build, i.e. nothing replaced or rolled back the rollout
 #      this run verified
 #
@@ -28,7 +31,7 @@
 # release lives once it has finished.
 #
 # Env: GITHUB_REPOSITORY (or REPO), GH_TOKEN; LIVE_URL overrides the public
-# /version URL (tests use file://).
+# /version URL (tests use file://), DOWNLOADS_URL the downloads address.
 set -euo pipefail
 
 usage() { echo "usage: $0 <version> [--live-build <build-id>]" >&2; exit 2; }
@@ -44,6 +47,7 @@ done
 [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "check-not-superseded: '$V' is not a x.y.z version" >&2; exit 2; }
 REPO=${REPO:-$GITHUB_REPOSITORY}
 LIVE_URL=${LIVE_URL:-https://api.sunwarddivide.com/version}
+DOWNLOADS_URL=${DOWNLOADS_URL:-https://downloads.sunwarddivide.com}
 
 die() {
   echo "SUPERSEDED: $*" >&2
@@ -57,14 +61,28 @@ die() {
 assets=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
   --jq '.[] | .tag_name as $t | .assets[] | select(.name | endswith(".nupkg")) | $t + "\t" + .name')
 
-# Highest version per release, numerically; then the release holding the
-# highest version >= ours, if any.
-hit=$(awk -F'\t' -v mine="$V" '
+# The same lines for what the downloads address serves; its feed names the
+# files. A 404 is a bucket with no release yet; no answer at all stops the
+# run, which could not publish there either.
+reply=$(curl -sS --max-time 20 -w '\n%{http_code}' "$DOWNLOADS_URL/releases.win.json") || true
+code=${reply##*$'\n'}
+case "$code" in
+  200)
+    names=$(grep -oE 'SpaceAdventure-[0-9]+\.[0-9]+\.[0-9]+-(full|delta)\.nupkg' <<<"$reply") ||
+      { echo "check-not-superseded: $DOWNLOADS_URL/releases.win.json names no package" >&2; exit 1; }
+    while read -r name; do assets+=$'\n'"$DOWNLOADS_URL"$'\t'"$name"; done <<<"$names" ;;
+  404) echo "nothing published at $DOWNLOADS_URL yet" ;;
+  *) echo "check-not-superseded: $DOWNLOADS_URL/releases.win.json does not answer (HTTP $code)" >&2; exit 1 ;;
+esac
+
+# The release holding the highest version, numerically, that is >= ours
+# (> ours at the downloads address), if any.
+hit=$(awk -F'\t' -v mine="$V" -v downloads="$DOWNLOADS_URL" '
   function key(v,   p) { split(v, p, "."); return sprintf("%09d%09d%09d", p[1], p[2], p[3]) }
   {
     if (match($2, /^SpaceAdventure-[0-9]+\.[0-9]+\.[0-9]+-/)) {
       v = substr($2, 16, RLENGTH - 16)
-      if (key(v) >= key(mine) && (best == "" || key(v) > key(best))) { best = v; tag = $1 }
+      if ((key(v) > key(mine) || (key(v) == key(mine) && $1 != downloads)) && (best == "" || key(v) > key(best))) { best = v; tag = $1 }
     }
   }
   END { if (best != "") print tag "\t" best }' <<<"$assets")

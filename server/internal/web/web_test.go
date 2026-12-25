@@ -271,7 +271,7 @@ func TestSiteAssetsServed(t *testing.T) {
 		for _, m := range ref.FindAllStringSubmatch(text, -1) {
 			path := m[1] + m[2]
 			if strings.HasPrefix(path, "/download/") {
-				continue // redirects to GitHub
+				continue // redirects to the downloads address
 			}
 			r := c.get(path)
 			r.Body.Close()

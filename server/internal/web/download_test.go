@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestDownloadRedirectsToNewestInstaller(t *testing.T) {
+func TestDownloadRedirects(t *testing.T) {
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/repos/" + releasesRepo + "/releases":
@@ -25,8 +25,20 @@ func TestDownloadRedirectsToNewestInstaller(t *testing.T) {
 	}))
 	defer gh.Close()
 
+	// The downloads address: empty at first, then two releases on Windows'
+	// feed and none on Linux's.
+	feed := ""
+	dl := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/releases.win.json" || feed == "" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(feed))
+	}))
+	defer dl.Close()
+
 	d := newDownloads()
-	d.api = gh.URL
+	d.base, d.api = dl.URL, gh.URL
 	check := func(path string, code int, loc string) {
 		t.Helper()
 		rec := httptest.NewRecorder()
@@ -38,4 +50,17 @@ func TestDownloadRedirectsToNewestInstaller(t *testing.T) {
 	check("/download/windows", 302, "https://gh/win")
 	check("/download/linux", 302, "https://gh/linux")
 	check("/download/mac", 404, "")
+
+	feed = `{"Assets":[
+	  {"PackageId":"SpaceAdventure","Version":"1.0.99","Type":"Full","FileName":"SpaceAdventure-1.0.99-full.nupkg"},
+	  {"PackageId":"SpaceAdventure","Version":"1.0.101","Type":"Delta","FileName":"SpaceAdventure-1.0.101-delta.nupkg"},
+	  {"PackageId":"SpaceAdventure","Version":"1.0.101","Type":"Full","FileName":"SpaceAdventure-1.0.101-full.nupkg"}]}`
+	check("/download/windows", 302, "https://gh/win") // the empty answer is kept a minute
+	clear(d.links)
+	check("/download/windows", 302, dl.URL+"/SpaceAdventure-win-Setup.exe?v=1.0.101")
+	check("/download/linux", 302, "https://gh/linux")
+
+	dl.Close()
+	clear(d.links)
+	check("/download/windows", 302, "https://gh/win")
 }
