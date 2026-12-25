@@ -64,6 +64,7 @@ type vehicle struct {
 	// there though it is not grounded (atRest).
 	seen    sim.Vec
 	propped bool
+	rest    resting // whether it needs a step at all (rest.go)
 	notes   []store.Note
 
 	// breaker is who breaks into it now, and howling until when its alarm goes on
