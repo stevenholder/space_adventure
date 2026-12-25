@@ -311,7 +311,12 @@ an account character; any other `hello` is closed `1008` and counted as
   with nothing; the kind overlay seats everyone rich so the fleet and the
   rig can still buy. A bare server for a harness run wants the same.
 
-Production sets neither. If prod ever needs a guest for a test, port-
+Production sets neither. It sets `SA_WORLD=home`: every other server loads
+Haven, and production stays on the old planet until Haven's launch (#357).
+Taking that line out of `deploy/prod/20-server.yaml` IS the launch: it needs
+the owner's approval and the character wipe that goes with it.
+
+If prod ever needs a guest for a test, port-
 forward and run the test against kind instead; do not set `SA_GUESTS`
 in `deploy/prod`.
 

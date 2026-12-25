@@ -10,8 +10,9 @@ Authoritative fixed-tick simulation (20 Hz) + WebSocket gateway.
 ## Run
 
 ```
-go run ./cmd/server            # listen :8080, world seed 1337
-go run ./cmd/server -listen 127.0.0.1:8090 -seed 42
+go run ./cmd/server            # listen :8080, Haven, nothing saved
+DATABASE_URL=sqlite:///tmp/my.db go run ./cmd/server -listen 127.0.0.1:8090
+SA_WORLD=home go run ./cmd/server -seed 42      # the 150 m planet from before Haven, until #357 removes it
 ```
 
 - `GET /healthz` → `ok` (the k8s probe contract; kept as the cheapest
@@ -21,8 +22,8 @@ go run ./cmd/server -listen 127.0.0.1:8090 -seed 42
 - `GET /ws` → WebSocket gateway (browser clients connect same-origin; nginx
   proxies `/ws` to this port)
 
-The seed is fixed by default on purpose: terrain must be reproducible across
-restarts or movement is impossible to iterate on. `world_seed` in `hello_ack`
+The seed is the planet's (`server/data/haven/planets.json`): terrain must be
+reproducible across restarts or movement is impossible to iterate on. `world_seed` in `hello_ack`
 is the u32 generation seed.
 
 ## Trajectory dump (server/client parity check)

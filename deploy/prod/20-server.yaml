@@ -49,6 +49,12 @@ spec:
               value: http://alloy:4317
             - name: DEPLOY_ENV
               value: prod
+            # The world. Production stays on the old planet until Haven's
+            # launch, which wipes characters and needs the owner's approval
+            # (#357, docs/SERVER-MESH.md Q5). Without this line the next
+            # release would be that launch.
+            - name: SA_WORLD
+              value: home
             # How long players are warned before a restart.
             - name: SA_SHUTDOWN_NOTICE
               value: 30s

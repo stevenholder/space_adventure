@@ -1,7 +1,15 @@
 # Roadmap
 
-**#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Prototype the
-first shared world on a separate save with a neutral port, optional jobs,
+**#357 One starter world.** The old 150 m planet (`home`) goes away. Haven is
+the default of every server except production, which stays on `home`
+(`SA_WORLD=home`) until Haven's launch. Next: the tests move, then the launch
+with its character wipe (the owner's call), then `home` is deleted. Default
+chosen, open to review: on a database that still has `home` rows, a character
+lands at Haven with its belongings and what stood on `home` stays in the
+database ([Haven](HAVEN.md#a-database-from-the-old-planet)).
+
+**#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Build the
+first shared world with a neutral port, optional jobs,
 planet-wide PvP protection and three settlement sites. Follow with multiplayer
 contract tests and voluntary recruitment. The proposed system adds three
 faction worlds, one conflict planet and playable space around one star.

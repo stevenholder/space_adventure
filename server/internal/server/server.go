@@ -1413,6 +1413,11 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	c.chatRate = newChatRate(time.Now())
 	c.ident = newIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
 	c.char = c.ident.player.CharacterID
+	if s.mesh == nil && c.ident.player.Planet != s.Place() {
+		// A character of another planet lands here with what it carries; its
+		// row follows at the next save. A mesh host seats only its own.
+		c.ident.player.Planet = s.Place()
+	}
 	s.nowBuilds(c)
 	if c.fresh && (s.mesh == nil || c.sessionOnly()) { // else createGuest did
 		s.startVehicles(c.char, name, c.sessionOnly())

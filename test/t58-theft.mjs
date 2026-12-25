@@ -6,7 +6,7 @@
  * steps for every row of vehicles.json. Haven is safe all over: there it is that
  * nobody can take one, and that it is there again.
  *
- *   node test/run-all.mjs t58-ship t58-rover         (the old 150 m planet)
+ *   node test/run-all.mjs t58-ship t58-rover         (on a host alone)
  *   make harness-mesh ARGS="--gateway t58-haven"   (Haven)
  *
  * Needs guests, and SA_START with cells and one of each vehicle; the arguments

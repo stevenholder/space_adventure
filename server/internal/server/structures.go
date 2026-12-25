@@ -302,13 +302,15 @@ func (s *Server) loadStructures(ctx context.Context) error {
 	return nil
 }
 
-// storedStructures is what this server loads: every row, or on a mesh host its
-// place's buildings (a bank or hold comes with its character).
+// storedStructures is what this server loads: the buildings of its planet and
+// every bank, which belongs to a character and not to a planet. Rows of another
+// planet stay in the database untouched. On a mesh host it is its place's
+// buildings (a bank comes with its character).
 func (s *Server) storedStructures(ctx context.Context) ([]store.Structure, error) {
 	if s.mesh != nil {
 		return s.mesh.host.Buildings(ctx, s.mesh.place)
 	}
-	return s.store.ListStructures(ctx)
+	return store.ReadStructures(ctx, s.store.DB, `planet = $1 OR id LIKE 'bank:%'`, s.Place())
 }
 
 // loadRowLocked puts one stored row into the world; true when an older

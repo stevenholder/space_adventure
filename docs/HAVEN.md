@@ -1,6 +1,6 @@
 # Haven • the first shared world
 
-[Issue #193](https://github.com/stevenholder/space_adventure/issues/193) · Local prototype · Defaults chosen, open to review
+[Issue #193](https://github.com/stevenholder/space_adventure/issues/193) · The starter world of every server but production · Defaults chosen, open to review
 
 Press **B** to open the backpack. Hover over a slot for details. Using **F** at a shop, workbench or body opens it beside the backpack. Drag a loot stack onto a backpack slot or right-click it to take it. **Take all** collects everything that fits. Select a mission on the left to review its objective, payout and actions on the right. In the journal (**J**), **Track** selects one active job for the HUD and **Untrack** clears it. **Pin** controls the compass separately.
 
@@ -20,7 +20,7 @@ Haven has a 1,500 m radius. These distances are surface arcs from the port mast.
 | Canopy Assembly | 96 m | 1,400 m | Southwest across a river into the survey forest |
 | Kiln League | 96 m | 1,500 m | Southeast around the basalt ridge to the metalworks |
 
-At 4.5 m/s the shortest faction walks would take 4:27–5:33 before detours. The northern causeway and western ford keep the three settlement roads traversable. Use a separate save when switching from the old 150 m prototype. Existing Cartesian positions require reprojection before reuse.
+At 4.5 m/s the shortest faction walks would take 4:27–5:33 before detours. The northern causeway and western ford keep the three settlement roads traversable. What a database from the old 150 m planet does is in [A database from the old planet](#a-database-from-the-old-planet).
 
 ## Port and surroundings
 
@@ -54,6 +54,16 @@ The grid in `server/data/haven/zones/relay.json` uses the planet's tangent frame
 
 `fitHavenPort` adds compound collision boxes for the models in `art/tools/bpy/haven.py`. Keep model origins at the server anchors. Run `go test ./internal/server -run Haven` from `server/` to check the landing lane, gates, settlement paths and solid props.
 
+## A database from the old planet
+
+A server on Haven starts on a database that still has rows of `home`, the 150 m planet from before:
+
+- **A character** lands at Haven Port with its credits, bag, skills and bank. Its row becomes a Haven row at the first save. A job that Haven does not have stays in the row and is not shown.
+- **Buildings, and ships and rovers with what is in their holds,** stay in the database under `planet = 'home'`. They are not in the world and nothing changes them, except that deleting their owner deletes the buildings and leaves the vehicles to nobody, as anywhere. A server with `SA_WORLD=home` still has them.
+- **A mesh host** seats only characters of the places it has, so a `home` character cannot sign in there.
+
+Production does not go this way: characters and buildings are wiped at Haven's launch and accounts stay ([SERVER-MESH](SERVER-MESH.md) Q5).
+
 ## One star and five planets
 
 The first two stops are playable locally. Everything after Haven Port is a design proposal. The star is a navigation landmark. Space is a place to fly, work and meet players. A service station can be a destination in its own right.
@@ -83,10 +93,10 @@ The server generates the southern peaks, a northern causeway through the inlet, 
 
 ## Reproduce locally
 
-From the server directory with Go installed and DATABASE_URL unset, use a fresh SQLite path.
+From the server directory with Go installed, use a fresh SQLite path. `make up` serves Haven on kind, on Postgres.
 
 ```sh
-go run ./cmd/server -listen 127.0.0.1:29244 -metrics 127.0.0.1:29245 -haven-db /tmp/first.haven.db
+DATABASE_URL=sqlite:///tmp/haven.db go run ./cmd/server -listen 127.0.0.1:29244 -metrics 127.0.0.1:29245
 ```
 
 Point a development client at ws://127.0.0.1:29244/ws. Create two characters on separate accounts. Complete or skip training, check separate arrival slots, then disconnect and rejoin. Confirm neither pilot repeats descent. Try finding Vex and a wreck without objective markers using the client flag `-uiNoMarkers`. Check the map for all three faction sites. Try walking the full routes in both directions, checking sight lines through the trees.
@@ -95,7 +105,7 @@ For a recorded walk, add `-havenLog -uiNoMarkers` after the Godot `--` separator
 
 The west gate leads to the Salvage Yard. Follow the yellow gantry to the three marked recovery points. The separate Old scrapyard is a regional site beyond the northwest fork. The crane cycles a decorative plate bundle through two hoppers every 40 seconds on the shared timeline. Gathering and depletion belong to the wreck nodes. Rebuild the yard models with Blender 4.5 using `blender -b --python art/tools/bpy/reclaim.py -- WestYard.blend` from the repository root.
 
-The prototype uses seed 19308 and a 1,500 m radius. The default server still loads Home. Keep Haven saves separate. Geography, missions and wildlife live under `server/data/haven`. The automated `TestHavenWorld` checks arrival clearance, safety, the building location, data links and approach slopes. It does not test every collision or completed job.
+Haven uses seed 19308 and a 1,500 m radius. A server loads it unless `SA_WORLD=home` asks for the old planet, which only production does until Haven's launch (#357). Geography, missions and wildlife live under `server/data/haven`. The automated `TestHavenWorld` checks arrival clearance, safety, the building location, data links and approach slopes. It does not test every collision or completed job.
 
 Run `go test ./internal/server -run 'TestHaven(StationBoard|ArrivalWalk|MissionReturn)$'` from `server/` to repeat the arrival checks. Two WebSocket clients board after qualifying or skipping training. The test checks separate landing positions, restarts the world against the same store and checks that returning pilots keep their equipment without another grant. In the mission test, one pilot stays on the pad while the other follows live snapshots to Vex. The board must offer First Scrap and Pest Control without enrolling either character. The walking pilot accepts First Scrap. After a restart that pilot walks back from the pad and checks the board for the active job. The idle character's save must remain free of that job.
 

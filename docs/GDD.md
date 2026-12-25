@@ -3,7 +3,7 @@
 Status: **v0 seed.** Owner: `game` agent. This file is the design contract:
 implementers build from it; when it and code disagree, **this file wins**.
 
-## Haven prototype (#193)
+## Haven, the starter world (#193, #357)
 
 In [Haven mode](HAVEN.md), completing or skipping private training leads to a
 shared, PvP-safe world. Players can visit all three settlements and use the
