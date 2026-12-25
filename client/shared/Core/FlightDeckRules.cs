@@ -80,6 +80,7 @@ namespace SpaceAdventure.Game
         public static (double Turn, double Pull) Yoke(double turn, double climb) =>
             (Math.Clamp(turn / FullTurn, -1, 1) * YokeTurn, Math.Clamp(climb / FullClimb, -1, 1) * YokePush);
 
-        public static string Metres(double m) => !double.IsFinite(m) ? "---" : Math.Abs(m) < 9999.5 ? Math.Round(m).ToString("0") : (m / 1000).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "k";
+        // + 0.0: a craft 4 cm low stands at 0 and not at -0.
+        public static string Metres(double m) => !double.IsFinite(m) ? "---" : Math.Abs(m) < 9999.5 ? (Math.Round(m) + 0.0).ToString("0") : (m / 1000).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "k";
     }
 }

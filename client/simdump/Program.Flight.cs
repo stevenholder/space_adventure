@@ -41,5 +41,6 @@ internal static partial class Program
             && FlightDeckRules.Phase(Note("compact", "away", 1, 5), 1000, -5) == "LANDING");
         Check("flight: the yoke stops where the model does", Near(FlightDeckRules.Yoke(9, -99).Turn, FlightDeckRules.YokeTurn) && Near(FlightDeckRules.Yoke(9, -99).Pull, -FlightDeckRules.YokePush));
         Check("flight: far is in thousands", FlightDeckRules.Metres(123.4) == "123" && FlightDeckRules.Metres(12345) == "12.3k" && FlightDeckRules.Metres(double.NaN) == "---");
+        Check("flight: a hand under the field is 0 and not -0", FlightDeckRules.Metres(-0.04) == "0" && FlightDeckRules.Metres(-3.6) == "-4");
     }
 }
