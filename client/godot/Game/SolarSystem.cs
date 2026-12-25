@@ -58,11 +58,11 @@ internal partial class SolarSystem : Node3D
             bool star = p.Closed == PlaceDef.Hot;
             SkyBody look = SkyBody.Of(p.Id);
             ShaderMaterial paint = HavenCoast.Paint((star ? Star : Planet).Replace("// GRAIN", Grain));
-            if (!star) paint.SetShaderParameter("tint", look.Tint);
+            if (!star) paint.SetShaderParameter("tint", Game.Look.Value(look.Tint));
             if (p.Closed == null)
             {
-                paint.SetShaderParameter("tint", new Color("1c5f7d"));
-                paint.SetShaderParameter("land", new Color("5d7038"));
+                paint.SetShaderParameter("tint", Game.Look.Value(new Color("1c5f7d")));
+                paint.SetShaderParameter("land", Game.Look.Value(new Color("5d7038")));
                 paint.SetShaderParameter("has_land", 1f);
             }
             var ball = Mesh(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 96, Rings = 48 }, paint);

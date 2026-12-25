@@ -35,7 +35,7 @@ public partial class Station
         PartCopy("fuselage",0,0);
         PartCopy("livery",0,0);
         PartCopy("pylon",0,-6.32f);
-        var plume = new ShaderMaterial { Shader = new Shader { Code = """
+        var plume = new ShaderMaterial { Shader = Look.Shader("""
             shader_type spatial;
             render_mode blend_add, unshaded, depth_draw_never, cull_disabled;
             void fragment() {
@@ -44,7 +44,7 @@ public partial class Station
                 ALBEDO = mix(vec3(0.06,0.46,1.0),vec3(0.65,1.0,1.0),pow(t,5.0));
                 ALPHA = t*t*flicker*1.35;
             }
-            """ } };
+            """) };
         foreach (float x in new[] { -5f, 5f })
         {
             PartCopy("nacelle",x,-6.32f);

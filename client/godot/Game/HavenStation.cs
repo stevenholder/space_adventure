@@ -73,7 +73,7 @@ internal static class HavenStation
         Sign(def.Name.ToUpperInvariant(), new(0,17,24.88f), 2.55f);
         root.AddChild(new MeshInstance3D {
             Mesh = new QuadMesh { Size = new(2*x,h) }, Position = new(0,h/2,z),
-            MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = FieldCode } },
+            MaterialOverride = new ShaderMaterial { Shader = Look.Shader(FieldCode) },
             VisibilityRangeEnd = 420, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
         foreach (int i in new[] { -1, 0, 1 })

@@ -900,7 +900,7 @@ namespace SpaceAdventure.Game
 
             _material = new StandardMaterial3D
             {
-                VertexColorUseAsAlbedo = true,
+                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
                 Roughness = 1f,
                 Metallic = 0f,
                 SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
@@ -922,6 +922,7 @@ namespace SpaceAdventure.Game
             // The sun. Direction is what the Unity build had (Euler 35, −140
             // there), carried into the Sim frame as a vector.
             _sun = new DirectionalLight3D { Name = "Sun", LightEnergy = 1.0f, ShadowEnabled = true };
+            Look.Sun(_sun);
             _sun.LightCullMask &= ~VmLayer; // the rig has its own light
             AddChild(_sun);
             _sun.LookAtFromPosition(Vector3.Zero, new Vector3(-0.527f, -0.574f, 0.627f), Vector3.Up);
@@ -930,7 +931,7 @@ namespace SpaceAdventure.Game
             // mask). Ambient is low now that the sky is space, so a weapon
             // lit by the sun alone is a black cutout whenever you face away
             // from it. An omni, not a directional: a second DirectionalLight3D
-            // never lit anything under gl_compatibility.
+            // never lit anything under gl_compatibility, still the fallback.
             _rigLight = new OmniLight3D { Name = "RigLight", LightEnergy = 2.5f, OmniRange = 3f, LightCullMask = VmLayer, ShadowEnabled = false };
             AddChild(_rigLight);
 
@@ -3774,6 +3775,11 @@ namespace SpaceAdventure.Game
                     ReloadPath.For(pistol, Vector3.Zero, fore, Vector3.Back, null).EndsOnFore(fore.Origin));
             }
             Check("near cut: all eight variants compile with NearCut/NearCutBand", ViewModel.NearCutShadersParse());
+            string linear = Look.Linear("uniform sampler2D t : source_color, repeat_enable; uniform vec4 p : source_color; void fragment() { if (true) { ALBEDO = p.rgb; } } void light() { }");
+            Check("look: a shader's colour hints go, and ALBEDO is converted once, last in fragment()",
+                !linear.Contains("source_color") && linear.Contains("t : repeat_enable;")
+                && linear.IndexOf("ALBEDO=mix(") > linear.IndexOf("p.rgb; }") && linear.IndexOf("ALBEDO=mix(") < linear.IndexOf("void light")
+                && linear.Split("ALBEDO=mix(").Length == 2 && !linear.Contains("EMISSION"));
             var wall = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = new Vec3(0, 151, -0.8), Half = new Vec3(1, 1, 0.1), Rot = new Quat(0, 0, 0, 1) } };
             var ball = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Sphere, Center = new Vec3(2, 151, -0.8), Half = new Vec3(0.5, 0, 0), Rot = new Quat(0, 0, 0, 1) } };
             var eyeAt = new Vector3(0, 151, 0);

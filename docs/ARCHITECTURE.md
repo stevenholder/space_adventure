@@ -65,11 +65,19 @@ flowchart LR
   and pebble clusters; characters loaded from `art/` via `art/manifest.json`
   by asset id, at runtime through `GltfDocument`, animated by the clips they
   carry.
+- **Two renderers, one look** (#359). The client draws with Forward+. Without
+  Vulkan or Direct3D 12 Godot falls back to Compatibility, which adds light in
+  display values where Forward+ is linear. `Game/Look.cs` holds the whole
+  difference: write a shader in display values and make it with
+  `Look.Shader`, hand it colours through `Look.Value`, pass a new sun to
+  `Look.Sun`. A shader that only multiplies `source_color` textures and
+  colours needs none of it. A material that draws vertex colours sets
+  `VertexColorIsSrgb`.
 - The first-person rig (arms, weapon) sits on its own render layer, lit by
   a short-range omni light masked to that layer, and is drawn by the main
   camera. The transparent-SubViewport overlay (a depth-clearing second
-  camera) came out on 2026-09-28: under `gl_compatibility` nothing inside it
-  received light. A wall closer than the rig will clip it.
+  camera) came out on 2026-09-28: under `gl_compatibility`, still the fallback,
+  nothing inside it received light. A wall closer than the rig will clip it.
 - **The camera's up vector is the local radial direction**, not `+Y`. It
   changes continuously as the player walks, and getting it wrong shows up as
   the world slowly rolling. Same for character orientation: remote players
