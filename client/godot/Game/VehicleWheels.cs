@@ -15,6 +15,9 @@ namespace SpaceAdventure.Game
         private Transform3D _last;
         private bool _hasLast;
 
+        /// <summary>How they stand, for whatever else follows the vehicle's motion (Cockpit).</summary>
+        public WheelMotion Motion => _motion;
+
         /// <summary>The model these are the wheels of.</summary>
         public readonly Node3D Model;
 

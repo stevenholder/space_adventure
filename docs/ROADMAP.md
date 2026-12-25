@@ -2895,6 +2895,8 @@ wire, mesh, slices V1 to V6 and criteria C261 to C272 are in `docs/VEHICLES.md`.
   parts and two Panels, 640 XP.
 - Both have the rover's health (200), lock (45 s) and driving.
 - A make costs and does the same as any other make; it is a look.
+- One cockpit for all eight, in the make's colour. The steering wheel turns 45
+  degrees at full lock, so the hands never let go. The seat hint shows for 5 s.
 
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
 

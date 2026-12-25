@@ -1363,7 +1363,10 @@ namespace SpaceAdventure.Game
             else if (_deliverView.Open && _deliverView.Site != 0 && OutOfCounterRange(_deliverView.Site)) _deliverView.Show(false);
             else if (Clock.Now > _noticeUntil) _interact.Notice = "";
             // After the clear above, or the hint is wiped the frame it is set.
-            if (_seat != 0 && Clock.Now > _noticeUntil) _interact.Notice = SeatHint();
+            bool seatHint = _seat != 0 && Clock.Now > _noticeUntil;
+            if (seatHint) _interact.Notice = SeatHint();
+            else _hintShows = 1;
+            if (_seat == 0) _hint = default; // the next seat says it again
             if (_lootView.Open && !_lootView.Waiting && OutOfCounterRange(_lootView.Target, 1.65f)) _lootView.Show(false);
             if ((_locker?.Chest != null && !_chestView.Open) || (_locker?.Paired == true && !CounterOpen)) CloseLocker();
             if (li.InteractPressed && !_map.Open && !(_bagsView.Open || _sheetView.Open))
@@ -2367,6 +2370,13 @@ namespace SpaceAdventure.Game
             if (Flag("-uiNoMarkers")) markers.Clear();
             if (_logHavenWalk) LogHavenWalk();
             _hudView.SetMarkers(markers, Bearing.Cardinals(me.Pos, me.Facing));
+            // The dashboard of the vehicle we sit in points at the same one target.
+            _views.Dash = new DashFeed
+            {
+                Speed = SeatKind == EntityType.Vehicle && _seat == 1 && _rover.Ready ? _rover.State.Vel.Length : double.NaN,
+                Marker = markers.Count > 0 ? markers[0].Item1 : "", Bearing = markers.Count > 0 ? markers[0].Item2 : 0,
+                Facing = Frame.ToGodot(me.Facing),
+            };
 
             // The shop view mirrors Interaction's state: stock arriving opens
             // it, CloseShop (or a despawned NPC) closes it.
@@ -2379,8 +2389,9 @@ namespace SpaceAdventure.Game
 
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
-            string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt;
-            if (string.IsNullOrEmpty(_interact.Notice) && _views.TryGet(_interact.Target,out var targetBench) &&
+            // In a seat there is none: what was in front of us before we got in is not on offer.
+            string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _seat != 0 ? "" : _interact.Prompt;
+            if (string.IsNullOrEmpty(_interact.Notice) && _seat == 0 && _views.TryGet(_interact.Target,out var targetBench) &&
                 _views.OrderAt(targetBench.Bench?.Station) is { } order)
             {
                 string item = _character.Defs.Recipes?.Find(r => r.Id == order.Recipe)?.Name ?? "order";
@@ -2388,7 +2399,7 @@ namespace SpaceAdventure.Game
                     targetBench.Bench.Forge ? $"Forging {item}" : $"Fabricating {item}  ·  Check the table";
             }
             if (_wreckProgress.Length > 0) prompt += "   |   " + _wreckProgress;
-            _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : prompt);
+            _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : prompt, _hintShows);
 
             double now = Clock.Now;
             string payout = null;
@@ -2531,6 +2542,8 @@ namespace SpaceAdventure.Game
         {
             if (SeatKind == EntityType.Vehicle)
             {
+                // A dashboard that says it needs no second one in the corner.
+                if (_views.TryGet(_seatVehicle, out EntityView car) && car.Cockpit?.Showing == true) { _hudView.SetFlight(null); return; }
                 // The rover's line: speed from the predicted rover we steer.
                 bool driver = _seat == 1 && _rover.Ready;
                 _hudView.SetFlight(driver ? $"{_rover.State.Vel.Length * 3.6,5:F0} km/h   DRIVER" : "PASSENGER");

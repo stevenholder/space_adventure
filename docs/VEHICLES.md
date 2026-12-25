@@ -58,6 +58,18 @@ No rule below asks what kind of vehicle it is. What differs is a row in
   client rolls all four and steers the front pair from how the vehicle moved
   (`WheelMotion.cs`). It is drawing only: nothing is sent, and a model without
   the nodes is drawn as it is.
+- A ground vehicle's model may have a driver's cockpit: an empty node `cockpit`
+  at the driver's eye. The client hangs `vehicle.cockpit.v1` on it, one model for
+  every seat (`art/tools/bpy/cockpit.py`): a steering wheel that turns 1.8 times
+  the front wheels (45 degrees at full lock) with the driver's hands on its rim,
+  and a display with speed, gear, heading, the compass's one target, hull and
+  grade. The accent colour is the make's. The display is on for whoever sits in
+  the vehicle, driver or passenger, and the HUD's own speed line goes; anybody
+  else's is dark. It is drawing only (`Cockpit.cs`, `DashRules.cs`), and a model
+  without the node is drawn as it is. `art/tools/cockpit_fit.py` cuts the
+  modelled wheel out of a body and adds the node.
+- The line that says what F does in a seat fades after five seconds. It comes
+  back when that changes, as when the driver leaves and the controls are free.
 - `water` is reserved. There is no water to float on, and boats are not part of
   #309.
 - The numbers of the rover and the ship do not change. Their conformance tests

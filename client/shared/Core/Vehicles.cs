@@ -189,6 +189,11 @@ namespace SpaceAdventure.Game
             return exit + (s.Steals ? $"  ·  hold to STEAL it ({s.Owner}'s)" : "  ·  hold to take the controls");
         }
 
+        /// <summary>Seconds the hint in a seat stays, the last of them fading.</summary>
+        public const double HintSeconds = 5, HintFade = 1;
+        /// <summary>How much of that hint is left to see, 1..0, `since` seconds after it was first true.</summary>
+        public static double HintShows(double since) => Math.Clamp((HintSeconds - since) / HintFade, 0, 1);
+
         /// <summary>Why it is no use to press, for the server's `locked`.</summary>
         public const string NotYours = "only its owner and their party can take the controls here";
 

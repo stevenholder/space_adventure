@@ -80,8 +80,23 @@ namespace SpaceAdventure.Game
             return true;
         }
 
-        private string SeatHint() => IsFerry(_seatVehicle) ? _ferry.Hint(Binds.Name(Binds.Of("interact")), ServerNow) : SeatSight(out VehicleSight s)
-            ? VehicleRules.Inside(Binds.Name(Binds.Of("interact")), s, _seat, _seatAtRest) : "";
+        private (uint Vehicle, ushort Seat, string Text) _hint;
+        private double _hintSince;
+        /// <summary>How much of the hint in a seat is drawn, 1..0.</summary>
+        private float _hintShows = 1;
+
+        /// <summary>What F does in this seat: for a few seconds, and again when that changes (the driver left: the wheel is free). The ferry's line is news and stays.</summary>
+        private string SeatHint()
+        {
+            _hintShows = 1;
+            string key = Binds.Name(Binds.Of("interact"));
+            if (IsFerry(_seatVehicle)) return _ferry.Hint(key, ServerNow);
+            if (!SeatSight(out VehicleSight s)) return "";
+            var hint = (_seatVehicle, _seat, VehicleRules.Inside(key, s, _seat, _seatAtRest));
+            if (hint != _hint) { _hint = hint; _hintSince = Clock.Now; }
+            _hintShows = (float)VehicleRules.HintShows(Clock.Now - _hintSince);
+            return _hintShows > 0 ? hint.Item3 : "";
+        }
 
         /// <summary>F in a seat. With no other seat to go to it gets us out at once, at any speed (GDD; C32).</summary>
         private void PressInSeat()

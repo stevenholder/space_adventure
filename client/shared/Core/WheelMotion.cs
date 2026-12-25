@@ -22,12 +22,15 @@ namespace SpaceAdventure.Game
         public double Travel { get; private set; }
         /// <summary>The front wheels' angle to the body, radians, same sense as the body's own yaw.</summary>
         public double Steer { get; private set; }
+        /// <summary>Metres a second along the nose, eased, backwards negative.</summary>
+        public double Speed { get; private set; }
 
         /// <summary>One frame: metres along the nose, radians of yaw, metres between the axles, seconds.</summary>
         public void Step(double forward, double yaw, double wheelbase, double dt)
         {
             if (!(dt > 0) || !double.IsFinite(forward) || !double.IsFinite(yaw) || Math.Abs(forward) > Jump * dt) return;
             Travel += forward;
+            Speed += (forward / dt - Speed) * (1 - Math.Exp(-Follow * dt));
             double target = 0;
             if (Math.Abs(yaw) > Still * dt)
             {

@@ -61,9 +61,11 @@ namespace SpaceAdventure.Game.UI
             root.AddChild(_box);
         }
 
-        public void Set(string text)
+        /// <summary>`shows` 1..0: how much of it is left, for a hint that fades.</summary>
+        public void Set(string text, float shows = 1)
         {
             _box.Visible = !string.IsNullOrEmpty(text);
+            _box.Modulate = new Color(1, 1, 1, shows);
             if (_label.Text == (text ?? "")) return;
             _label.Text = text ?? "";
             // Taking what is somebody's must not look like any other key press.
