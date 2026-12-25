@@ -1,0 +1,192 @@
+# The supply war on the Contested Frontier — contract (#547)
+
+Being built. Everything here is a default chosen by the agent, open to review, except what
+[FRONTIER.md](FRONTIER.md) "Decided by the owner" says. Joining a faction and standing follow
+`docs/ROADMAP.md` "Phase 34" (#120); capture follows its "Outpost capture" (#121) with the changes
+below. All numbers are in `server/data/war.json`.
+
+In one paragraph: mines and camps dig raw freight; towns turn it into supplies; supplies go out
+along the roads to depots, outposts and the crossings, and raw freight goes back to the capital, up
+to the station and home, where it stocks the faction's store. A place with supplies has its whole
+garrison, lets its people respawn and draw a truck, and repairs them. A place without cannot hold.
+
+## Factions and players
+
+- `compact`, `league`, `assembly`. A character has one or none, and `standing` −100…+100 with each.
+- A faction is joined and left with a recruiter; each capital has one, in its main hall.
+- **Members of another faction** are enemies of a faction's guards, on sight, everywhere but in the
+  safe zones. **Who has no faction is a guest**: guards leave them alone until they shoot, they may
+  trade and haul for anybody, and they can bring a bar down but not take a place.
+- Standing: as Phase 34, and +1 for each 10 cases hauled to a place of the faction, at most 10 a day.
+
+## Places
+
+The 42 places of `server/data/frontier/world.json` and their 78 ways. A place has
+
+| Field | |
+|---|---|
+| `owner` | a faction, or none. At the start the letter of its id says it; the crossings have none |
+| `bar`, `by` | how far it is taken (0 to 100), and by which faction |
+| `supply`, `raw` | what is in its stores, in **cases** |
+
+A case is an item, `freight.supply` or `freight.raw`, of 50 kg: a person carries one or two, the
+freight truck 50. It is never made from nothing: it comes out of a place's store and goes into one.
+
+| Kind | Makes, per hour | Uses supply, per hour | Holds supply | Holds raw |
+|---|---|---|---|---|
+| Capital | 30 supply | 0 | 600 | 600 |
+| Town | 12 raw, and turns up to 40 raw into supply | 8 | 200 | 200 |
+| Depot | – | 4 | 400 | – |
+| Camp | 30 raw | 4 | 40 | 90 |
+| Outpost | – | 10 | 80 | – |
+| Crossing | – | 12 while held | 80 | – |
+
+What a town makes itself is enough for itself and one neighbour: nobody can be starved out for good.
+
+**How a place is** follows from that, and from whether it is **connected**: a chain of roads and
+tracks (not trails or paths) through the faction's own places to its capital.
+
+| `state` | When | What it does |
+|---|---|---|
+| `supplied` | supply at least a quarter of what it holds | whole garrison; members respawn here and draw vehicles; repairs |
+| `short` | less | half the garrison; respawning, but no vehicles and no repairs |
+| `out` | none | a quarter of the garrison, no respawning, and its bar moves twice as fast |
+
+`cut` beside it: not connected. Nothing comes; what is in store runs down.
+
+What a member takes from it: a respawn 1 supply, a drawn vehicle 10, a repair 1 for each 100 health.
+**Nobody is ever stronger or healthier because of supply.**
+
+## Freight
+
+**By players.** At the counter of a place (its `counter` point, within 5 m) cases are bought and
+sold for credits. The price of the next case is `base × (2 − 1.5 × stock ÷ holds)`; `base` is 20 for
+supply, 12 for raw. Buying costs a tenth more. So a load pays by how short the place is, and buying
+and selling in one place always loses. A place buys only what it can hold, and never sells its last
+quarter of supply. A counter serves its own members and guests; a crossing without an owner, nobody.
+
+**By the faction's own trucks**, slowly. Once a minute each faction looks at its connected places and
+sends at most one truck, and has at most 6 on the road:
+
+1. supply from the nearest place with more than half of what it holds to the one that is shortest for
+   its size and under half, outposts and crossings first;
+2. raw from a camp with 20 or more to the nearest town with room;
+3. raw above 100 from a town to the capital.
+
+A truck carries up to 20 cases and drives at 10 m/s, the quickest way over places of its own. If that
+way is lost while it drives, it looks for another from the next place it reaches, or goes back.
+
+**Home.** Every 15 minutes a capital sends up to 40 raw above its first 100 by shuttle. Nobody can
+attack that yet (#129). At home each lot becomes the goods the **faction store** is furthest short of.
+The store sells to members, by rank, at 1.2 × an item's value, and only what was sent.
+
+## A truck on its way
+
+The server keeps a **job**: `id`, faction, cargo, from, to, the way, when it left and how far it is.
+The cases leave the store when it is made and are in exactly one place all the time: the store, the
+job, the truck's hold, a wreck, somebody's bag.
+
+- **Nobody near** (700 m): it is a point that moves along its road.
+- **Somebody near**: it is a truck (`vehicle.truck.neutral`) with a driver and three guards, on the right side of
+  the same road, at the same point. It waits for what stands in its way. Shot at, or with an
+  enemy of its faction within 80 m, it stops; the guards get off and fight; 20 s after the
+  last enemy they get on again.
+- **Lost** when its health is gone, or when its crew is dead: then the truck stands there, unlocked,
+  with the cases in its hold, for whoever takes it. After 30 minutes with nobody near it is gone, and
+  the cases with it.
+- Far from everybody, a leg next to an enemy's place or a crossing that is not held is lost with a
+  chance of 1 in 12. A wreck with half its cases stands there for 30 minutes. A
+  truck somebody could see is never lost by chance.
+
+## Taking a place
+
+- Each site has a `capture` point, 12 m around. Rules as in Phase 34: 60 s to bring the bar down, 60 s to
+  take the place, 2 people ×1.5, 3 or more ×2, held while two factions are there, back at half speed
+  when nobody is. The garrison counts as people of its owner.
+- A faction can only take a place next to one it holds and that is not `out`, over any way, a path too. **The
+  capitals cannot be taken.**
+- When it changes hands: the old garrison is gone, the new one comes over 60 s, half of what is in store
+  stays, trucks on the way there turn round, flags and marks change. Buildings stay as they are.
+- Everybody of the winners within 60 m: +5 standing, 100 CR.
+- **NPCs alone** take only outposts and crossings. Every 30 minutes, on one border after another, the
+  faction with more supply next to it sends six people along the road to a crossing nobody holds, or
+  to one of the other's outposts or crossings. Far from everybody they win if the garrison
+  is under half and lose otherwise; if somebody is near they fight it out.
+  A place taken in the last hour is left alone.
+- An empty server changes no towns, depots or camps, and never the last way into a capital.
+
+## What is stored
+
+One row for each place (`war_place`), one for each job (`war_job`), one for each kind of goods in a
+faction's store (`war_store`), and on a character `faction`, `faction_left` and `standing`. SQLite and
+Postgres. The server writes places, jobs and stores **in one transaction**, every 5 s and at every end; what
+a player buys, sells or draws is in the same transaction as their bag. After a restart at most one hour of
+making and using is caught up, and trucks go on from where they were.
+
+## On the wire
+
+- `?war=1`: the client understands it. `0x001B` `war`, S→C, JSON, on joining a place that has
+  a war and then at most once a second with what changed:
+
+```
+{"full":true,
+ "places":{"C10":{"owner":"compact","bar":0,"by":"","supply":61,"raw":0,"state":"supplied","cut":false}},
+ "trucks":[{"id":7,"from":"C10","to":"X1","way":["C10","X1"],"at":412.5,"good":"supply","cases":20,"entity":0,"state":"driving"}],
+ "gone":[6],
+ "news":[{"kind":"taken","place":"X1","by":"compact","from":""}]}
+```
+
+  `at` is metres along the way from its first place. A client is told of the trucks of its own
+  faction, and of any whose entity it sees. `state`: `driving`, `stopped`, `fighting`.
+  Guests are told of places, and of trucks they see.
+- `news.kind`: `taken`, `attacked` (a bar moves, once in 60 s for each place), `delivered`, `lost`, `short`, `cut`.
+- Event `0x0020` `standing`, to one player, on joining and at every change:
+  `{"faction","rank","standing":{"compact":12,…},"left":<unix seconds, 0>}`.
+- Commands, each refused with `reason`:
+
+| Cmd | Body | Answer |
+|---|---|---|
+| `0x0030` `pledge` | `{"npc","join":true}` or `{"npc","join":false}` | `{"faction","standing"}`. `out_of_range`, `wrong_npc`, `standing`, `too_soon`, `already` |
+| `0x0031` `freight` | `{"place","good","qty"}`: above 0 buys, below 0 sells, 0 asks. `"vehicle"` in place of the bag: its hold | `{"stock","holds","buy","sell","inventory","credits"}`, the prices of the next case. `out_of_range`, `not_yours`, `enemy`, `no_stock`, `no_room`, `no_money`, `not_owned` |
+| `0x0032` `draw` | `{"place","vehicle":<def>}` | `{"entity"}`: a loaner on a free `bay`. `out_of_range`, `enemy`, `short`, `no_bay`, `one_only` |
+| `0x0033` `respawn_at` | `{"place"}`, while dead | `{}`. `enemy`, `out`, `cut`, `not_dead` |
+| `0x0034` `faction_store` | `{"npc"}` or `{"npc","item","qty"}` | `{"rows":[{"item","qty","price","rank"}],"inventory","credits"}` |
+
+## In a site's file
+
+- `marks`: `[{"id":"capture","east":0,"north":4,"height":3.2}, …]`, height over the node, or left
+  out for the ground. `capture` says which of the kit's `capture` points it is; `counter` where freight is bought and
+  sold (at the stores, in reach of a `bay`); a capital has `recruit` and `store` in its main hall. A place without
+  marks takes the first `capture` point in it for both.
+- `bay`, `stock.N` and `spawn` are the points the pieces bring.
+- **The garrison** is who `people` puts there as `npc.<faction>.guard` or `npc.<faction>.gunner`. After a capture the
+  same number of the new owner's stand in the same places. At a crossing they are `npc.raider.guard` and
+  `npc.raider.gunner`.
+- Banners and marks that change with the owner are pieces whose id has `.banner` or `.flag` in it. All else stays.
+
+## Slices
+
+| | | Needs |
+|---|---|---|
+| W1 | factions on characters, recruiter, `standing`, guards by faction | – |
+| W2 | places, stock, making and using, home and store, the `war` message, saving | W1 |
+| W3 | freight at the counter; the player's own truck | W2, #542 |
+| W4 | trucks of the factions: jobs, far and near | W2, #542 |
+| W5 | capture, garrisons, flags, NPC attacks | W2, sites with `capture` |
+| W6 | respawning, drawing and repairing | W5 |
+| C | the client: map with places, ways and trucks; the bar; counter, recruiter, store and respawn screens | the wire above |
+
+## Criteria
+
+| # | |
+|---|---|
+| C300 | A faction is joined at its capital, left at a price of 30 standing, and kept over reconnect, restart and a trip to another planet |
+| C301 | In an hour without players every place makes and uses what the table says; the sum of all cases is what it was, plus made, minus used, turned into goods and lost |
+| C302 | A case bought and carried to another place is in exactly one store or bag at every moment, also when the server is killed in between |
+| C303 | A place whose roads are lost is `cut`, runs down and becomes `out`; its garrison shrinks; with the road back it recovers |
+| C304 | A truck drives the same way at the same speed whether somebody watches or not, and turns into a real one and back without a jump of more than 2 m or a change in its load |
+| C305 | A truck that is stopped fights; when its crew is dead its cases can be taken, once |
+| C306 | A place changes hands as described, only next to supplied ground, never a capital; owner, bar and stock survive a restart |
+| C307 | After 24 simulated hours without players every faction has its capital, towns, depots and camps, and none has run out of supply |
+| C308 | Two factions with two clients each play the loop at Stillwater: haul, escort, raid, take the bridge, respawn there |
+| C309 | A tick stays under 5 ms with the war running, 18 trucks and 40 players |
