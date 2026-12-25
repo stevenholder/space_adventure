@@ -317,6 +317,15 @@ namespace SpaceAdventure.Game
                     }
                     break;
                 }
+                case "coppercheck":
+                {
+                    var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
+                    int expected = int.Parse(a[1]);
+                    if (ore?.Model == null || ore.Health != expected || ore.Depleted != (expected == 0))
+                        throw new InvalidOperationException($"Expected {expected} copper yields, got {ore?.Health}");
+                    GD.Print($"pt: copper {ore.Id} yields={ore.Health} depleted={ore.Depleted} {PtState()}");
+                    break;
+                }
                 case "copperviews":
                 {
                     var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");

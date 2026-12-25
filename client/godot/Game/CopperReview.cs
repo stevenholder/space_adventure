@@ -12,10 +12,6 @@ namespace SpaceAdventure.Game
             try
             {
                 var registry = new AssetRegistry(new StandardMaterial3D { VertexColorUseAsAlbedo = true });
-                var deposit = new Node3D();
-                AddChild(deposit);
-                registry.Attach("prop.node.ore.copper", deposit, null);
-                if (deposit.GetChildCount() == 0) throw new InvalidOperationException("Missing copper model");
                 var camera = new Camera3D { Fov = 60, Near = .05f, Current = true };
                 AddChild(camera);
                 var sun = new DirectionalLight3D { ShadowEnabled = true };
@@ -30,6 +26,16 @@ namespace SpaceAdventure.Game
                 }});
                 AddChild(new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(90,90) },
                     MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("94795e") } });
+                if (Array.IndexOf(OS.GetCmdlineUserArgs(), "-copperBudget") >= 0)
+                {
+                    await ProfileCopper(registry, camera);
+                    GetTree().Quit();
+                    return;
+                }
+                var deposit = new Node3D();
+                AddChild(deposit);
+                registry.Attach("prop.node.ore.copper", deposit, null);
+                if (deposit.GetChildCount() == 0) throw new InvalidOperationException("Missing copper model");
                 foreach (string shot in new [] { "near", "approach", "rear", "depleted" })
                 {
                     bool empty = shot == "depleted";
