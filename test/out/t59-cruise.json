@@ -1,0 +1,130 @@
+{
+ "checks": [
+  {
+   "name": "ada has a crew of three",
+   "ok": true,
+   "detail": "true,true"
+  },
+  {
+   "name": "the drive starts neither over Haven nor in the zone around it",
+   "ok": true,
+   "detail": "3901 m, bits 0"
+  },
+  {
+   "name": "beyond it does",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "out by key, slow in 2 s",
+   "ok": true,
+   "detail": "1004 to 40.0 m/s"
+  },
+  {
+   "name": "home over the border as before",
+   "ok": true,
+   "detail": "from 13435 m, approach,hold,arrive,approach,hold,arrive "
+  },
+  {
+   "name": "and out again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a broken line in cruise leaves a slow ship",
+   "ok": true,
+   "detail": "1003 to 40.0 m/s, 491 m on"
+  },
+  {
+   "name": "ada cruises to tidemark in 2 to 5 minutes",
+   "ok": true,
+   "detail": "2:29, at most 2000 m/s, approach,hold,arrive,refused:closed"
+  },
+  {
+   "name": "ada is never fast in a zone",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ben cruises to conflict in 2 to 5 minutes",
+   "ok": true,
+   "detail": "3:10, at most 2000 m/s, approach,hold,arrive,refused:closed"
+  },
+  {
+   "name": "ben is never fast in a zone",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ada is stopped at its border",
+   "ok": true,
+   "detail": "2650 m of 2750"
+  },
+  {
+   "name": "a passenger is told the same ship in every tick",
+   "ok": true,
+   "detail": "3248 ticks, 0 differ"
+  },
+  {
+   "name": "the crew arrives together",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the game rode along: it saw the drive run and stop, in its seat",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ben is stopped at its border",
+   "ok": true,
+   "detail": "3650 m of 3750"
+  },
+  {
+   "name": "the game cruises to tidemark through delay and jitter",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "its ship does not move against the cockpit",
+   "ok": true,
+   "detail": "1.57 mm"
+  },
+  {
+   "name": "slow in 2 s, and in the zone",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it says why the drive will not start near Haven",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the time left on its screen is right, and the key goes off by itself",
+   "ok": true,
+   "detail": "said 87 s, was 87"
+  },
+  {
+   "name": "slow again, it flies as before",
+   "ok": true,
+   "detail": "0.3 m beyond its speed"
+  },
+  {
+   "name": "cid cruises to sun in 2 to 5 minutes",
+   "ok": true,
+   "detail": "3:31, at most 2000 m/s, approach,hold,arrive,refused:hot"
+  },
+  {
+   "name": "cid is never fast in a zone",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "cid is stopped at its border",
+   "ok": true,
+   "detail": "9900 m of 10000"
+  }
+ ],
+ "overall": "PASS"
+}

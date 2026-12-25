@@ -66,6 +66,7 @@ namespace SpaceAdventure.Game
         private readonly HavenAtlas _atlas = new() { Visible = false, ZIndex = 80 };
         internal HavenStop? Pin => _atlas.Pin;
         internal string ChosenBody => _atlas.ChosenBody;
+        internal void PressBody(string id) => _atlas.PressBody(id);
         internal void ResetGuide() { _atlas.Reset(); Close(); }
         internal void PressStop(string name) => _atlas.SelectStop(name);
         internal void Garage(List<(string name, string where)> ours) => _atlas.Garage = ours;

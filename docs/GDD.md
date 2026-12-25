@@ -1201,7 +1201,7 @@ The transition changes NO state but the flag: position, velocity, attitude
 and ω all carry through untouched, which is C35's "no discontinuity" by
 construction rather than by tuning.
 
-### Cruise drive (#342; the rule is built, the key, screen, light and sound are not)
+### Cruise drive (#342)
 
 For the long way between worlds. The trip shall take 2 to 5 minutes (owner,
 2026-12-24); everything else here is **defaults chosen, open to review**.
@@ -1280,13 +1280,21 @@ damage a ship yet; when something can, a hit shall set the charge back to 0, so
 that a fight is not left by pressing a key. Pulling a cruising ship out on
 purpose is not part of this.
 
+**The key** is the one that reloads on foot (`R` unless rebound); in the pilot's
+seat of a ship it does only this. It goes off by itself when the ship drops out.
+
 **On the screen.** While charging: a ring that fills, and a rising sound.
 Cruising: the speed, the name of the marked world, its distance and the time
-left (the rule above run forward), and streaks of light past the canopy. When it
-cannot start it says why: `Too close to Haven`, `Fly out to open space first`.
+left (the rule above run forward, shown while the nose is within 6° of it), and
+streaks of light past the canopy. When it cannot start, or stops by itself, it says
+why: `Too close to Haven` (any world, the sun, the station), `Fly out to open space
+first`, `Nothing lies out there: turn around` past the edge, `Not in reverse`,
+and on a world that is alone `There is nowhere to cruise to here`. In open space a line
+says that the drive is ready, and its key.
 The world marked on the system map gets a mark on the screen that also shows
 which way to turn when it is out of view; at 250 km a planet is less than a
-degree wide. Others see a charging ship glow and hear it when near.
+degree wide. Passengers see and hear the same, without the key. Others see a charging
+ship's engines glow, and hear it charge within 160 m and leap within 320 m.
 
 ### Landing
 

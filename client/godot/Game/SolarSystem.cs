@@ -87,6 +87,17 @@ internal partial class SolarSystem : Node3D
         return node;
     }
 
+    /// <summary>What is chosen: its name, where it is, how large, and how near a cruising ship comes to it before it is there.</summary>
+    internal (string Name, Vec3 At, double Radius, double Stop, Color Ink)? Target
+    {
+        get
+        {
+            if (Chosen == null) return null;
+            if (_bodies.Find(b => b.Place.Id == Chosen) is { } b) return (b.Place.Name, b.At, b.Place.Radius, b.Place.Enter, SkyBody.Of(Chosen).Ink);
+            return _station?.Id == Chosen ? (_station.Name, At(_station.Pos), 60, CruiseRules.Station, new Color("fff0cf")) : null;
+        }
+    }
+
     internal static Vec3 At(double[] v) => new(v[0], v[1], v[2]);
 
     /// <summary>How far away a body at distance d is drawn: always nearer than one behind it.</summary>

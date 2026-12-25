@@ -30,7 +30,8 @@ const play = (token, ...flags) => new Promise((done) => {
     '-rigName', token, '-mesh', '-quitAfter', '280', ...flags, ...(shots ? ['-rigTravelShots', shots] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d })
-  p.on('exit', (code) => {
+  p.on('exit', (code, signal) => {
+    if (signal) console.log(`  ended by ${signal}\n${out.slice(-2500)}`)
     const travel = out.split('\n').filter((l) => /travel:|unhandled|malformed|SCRIPT ERROR/.test(l))
     console.log(travel.map((l) => '  ' + l).join('\n'))
     done({ code, out, num: (re) => Number(out.match(re)?.[1] ?? NaN) })

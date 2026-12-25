@@ -88,7 +88,7 @@ ship nears. The distances are **defaults, open to review**:
 - These are ten times the first defaults (owner, 2026-12-24): at 15 km a planet
   looked like a moon. A trip shall take 2 to 5 minutes, by the cruise drive
   ([#342](https://github.com/stevenholder/space_adventure/issues/342), contract
-  below). Until that is built the planets are to be seen, not to be reached.
+  below).
 - The three home worlds stand on a ring around the line from Haven to
   `conflict`, so each is 150 km from Haven and 158 km from the fight. The sun is
   where Haven's daylight comes from. `TestSystemLayout` holds all of it.
