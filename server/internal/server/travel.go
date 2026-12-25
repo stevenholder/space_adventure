@@ -69,6 +69,8 @@ type trip struct {
 	extended time.Time
 	asked    time.Time // when it was refused
 	told     string    // the last reason the pilot was given
+	waits    bool      // it stands in the line of the place beyond (berths.go)
+	called   time.Time // when its turn came
 }
 
 // travels is whether ships cross borders here: a mesh host, in a place the
@@ -151,7 +153,7 @@ func (s *Server) stepTravel() {
 func (s *Server) travel(e *sim.Ent, v *sim.ShipState, t *trip, to *defs.Place, gap, speed float64) {
 	pilot := s.clients[v.Seats[1]]
 	coming := gap <= 0 || speed > 0 && gap < speed*travelAhead
-	if t != nil && (pilot != t.crew[0] || pilot.link.Load() == nil || t.to != to || gap > 0 && gap > speed*travelGiveUp) {
+	if t != nil && (pilot != t.crew[0] || pilot.link.Load() == nil || t.to != to || !t.stays(v, gap) && gap > 0 && gap > speed*travelGiveUp) {
 		if t.state == tripAsking {
 			return // its answer comes first
 		}
@@ -285,40 +287,42 @@ func (s *Server) reserve(t *trip) {
 		chars[i] = c.ident.mesh.char
 	}
 	tr, err := s.mesh.host.Reserve(ctx, s.mesh.place, mesh.Place{ID: t.to.ID}, t.row, chars)
-	reason := ""
+	var a meshAnswer
 	if err == nil {
-		reason, err = s.callHost(ctx, tr, mesh.ReservePath, whoComes(tr, t.ferry))
-		if err != nil || reason != "" {
+		a, err = s.callHost(ctx, tr, mesh.ReservePath, s.whoComes(t, tr))
+		if err != nil || a.Reason != "" {
 			s.abort(tr)
 		}
 	}
 	if err != nil {
 		log.Printf("travel: no place in %s: %v", t.to.ID, err)
-		reason = refusedUnavailable
+		a.Reason = refusedUnavailable
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.mesh.trips[t.ship] != t { // gone meanwhile
-		if reason == "" {
+		if a.Reason == "" {
 			go s.giveBack(tr)
 		}
 		return
 	}
-	if reason != "" {
-		s.refuse(t, reason)
+	if a.Reason != "" {
+		s.refuse(t, a.Reason)
+		t.answered(a)
 		return
 	}
+	t.answered(a)
 	t.state, t.tr, t.extended, t.told = tripReserved, tr, time.Now(), ""
 	t.tell(protocol.Transfer{ID: tr.ID, Phase: protocol.PhaseApproach, Place: t.to.ID})
 }
 
-// whoComes names everyone of a transfer in a call.
-func whoComes(tr *mesh.Transfer, ferry bool) func(*mesh.Call) {
+// whoComes names everyone of a transfer in a call, and their ship.
+func (s *Server) whoComes(t *trip, tr *mesh.Transfer) func(*mesh.Call) {
 	return func(c *mesh.Call) {
 		for _, m := range tr.Members {
 			c.Characters = append(c.Characters, m.CharacterID)
 		}
-		c.Ferry = ferry
+		c.Ferry, c.Ship = t.ferry, fmt.Sprintf("%s/%d", s.mesh.host.UID, t.ship)
 	}
 }
 
@@ -334,20 +338,21 @@ func (s *Server) extend(t *trip) {
 		return
 	}
 	err := s.mesh.host.Extend(ctx, tr.ID)
-	reason := ""
+	var a meshAnswer
 	if err == nil {
-		reason, err = s.callHost(ctx, tr, mesh.ReservePath, whoComes(tr, t.ferry))
+		a, err = s.callHost(ctx, tr, mesh.ReservePath, s.whoComes(t, tr))
 	}
-	if err == nil && reason == "" {
+	if err == nil && a.Reason == "" {
 		return
 	}
-	if reason == "" {
-		reason = refusedUnavailable
+	if a.Reason == "" {
+		a.Reason = refusedUnavailable
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.mesh.trips[t.ship] == t && t.state == tripReserved && t.tr == tr {
-		s.refuse(t, reason)
+		s.refuse(t, a.Reason)
+		t.answered(a)
 		go s.giveBack(tr)
 	}
 }
@@ -355,6 +360,9 @@ func (s *Server) extend(t *trip) {
 // cancelTrip ends a trip that has not frozen. Under s.mu.
 func (s *Server) cancelTrip(t *trip) {
 	delete(s.mesh.trips, t.ship)
+	if t.waits {
+		t.tellLine(meshAnswer{})
+	}
 	if t.state == tripReserved {
 		t.tell(protocol.Transfer{ID: t.tr.ID, Phase: protocol.PhaseCancel})
 		go s.giveBack(t.tr)
@@ -375,39 +383,33 @@ func (s *Server) abort(tr *mesh.Transfer) (committed bool, err error) {
 	return s.mesh.host.Abort(ctx, tr.ID)
 }
 
-// meshAnswer is what a host says to a call: yes, or why not.
-type meshAnswer struct {
-	Reason string `json:"reason"`
-}
-
 // callHost asks the transfer's destination. A reason is a definite no; an
 // error means that nobody knows.
-func (s *Server) callHost(ctx context.Context, tr *mesh.Transfer, path string, fill func(*mesh.Call)) (reason string, err error) {
+func (s *Server) callHost(ctx context.Context, tr *mesh.Transfer, path string, fill func(*mesh.Call)) (a meshAnswer, err error) {
 	call := mesh.NewCall(tr.ToHost, tr.ID)
 	if fill != nil {
 		fill(&call)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+tr.ToAddr+path, strings.NewReader(mesh.Sign(s.mesh.secret, &call)))
 	if err != nil {
-		return "", err
+		return a, err
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", err
+		return a, err
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, 4096))
 	if err != nil {
-		return "", err
+		return a, err
 	}
 	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("host %s: %s: %s", tr.ToHost, res.Status, bytes.TrimSpace(body))
+		return a, fmt.Errorf("host %s: %s: %s", tr.ToHost, res.Status, bytes.TrimSpace(body))
 	}
-	var a meshAnswer
 	if err := json.Unmarshal(body, &a); err != nil {
-		return "", fmt.Errorf("host %s: an unreadable answer: %w", tr.ToHost, err)
+		return a, fmt.Errorf("host %s: an unreadable answer: %w", tr.ToHost, err)
 	}
-	return a.Reason, nil
+	return a, nil
 }
 
 // ---- the snapshot ---------------------------------------------------------
@@ -625,15 +627,15 @@ func (s *Server) handOver(t *trip, since time.Time) (reason string, moved bool) 
 		if snap == nil {
 			err = errors.New("the ship is gone")
 		} else {
-			var why string
-			why, err = s.callHost(ctx, t.tr, mesh.PreparePath, func(c *mesh.Call) {
+			var a meshAnswer
+			a, err = s.callHost(ctx, t.tr, mesh.PreparePath, func(c *mesh.Call) {
 				c.Version, c.Tick, c.Snapshot = mesh.SnapshotVersion, int64(tick), encodeJSON(snap)
 			})
-			if err == nil && why == "" {
+			if err == nil && a.Reason == "" {
 				return "", true
 			}
-			if why != "" {
-				reason = why
+			if a.Reason != "" {
+				reason = a.Reason
 			}
 		}
 	}

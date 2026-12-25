@@ -79,6 +79,46 @@ public partial class Boot
         return true;
     }
 
+    // ---- a full place ahead of our ship ------------------------------------------
+
+    private Queue _berth;        // where our ship stands in the line of the place ahead, null outside it
+    private string _turnPlace;   // it was our turn there,
+    private double _turnUntil;   // and until when the room is kept; 0 = none
+
+    private void AtTheBorder(Queue q)
+    {
+        bool waited = _berth != null;
+        LeaveBerth();
+        string name = _character.Defs?.Places?.Find(p => p.Id == q.Place)?.Name ?? WaitingView.PlaceName(q.Place);
+        if (q.Position > 0) _berth = q;
+        else if (q.Seconds > 0)
+        {
+            (_turnPlace, _turnUntil) = (name, Clock.Now + q.Seconds);
+            _sfx.Play("ui.complete");
+        }
+        else if (waited) TravelNotice($"You left the line for {name}");
+        GD.Print($"line: {q.Position} of {q.Of} into {q.Place}, {q.Seconds} s");
+    }
+
+    /// <summary>Across, sent away, or on another connection: no line and no turn any more.</summary>
+    private void LeaveBerth()
+    {
+        _berth = null;
+        _turnUntil = 0;
+    }
+
+    private string BerthBanner()
+    {
+        if (_berth != null)
+        {
+            string name = _character.Defs?.Places?.Find(p => p.Id == _berth.Place)?.Name ?? WaitingView.PlaceName(_berth.Place);
+            string wait = WaitingView.Wait(_berth.Seconds);
+            return $"{name} is full. You are {WaitingView.Nth(_berth.Position)} in line, stay near." + (wait == "" ? "" : $" {wait}.");
+        }
+        double left = _turnUntil - Clock.Now;
+        return left > 0 ? $"{_turnPlace} is ready. Fly on within {left:F0} s." : null;
+    }
+
     /// <summary>-uiChars waiting: the screen with a made-up place in the line.</summary>
     private void FakeWaiting(CharacterRow row)
     {

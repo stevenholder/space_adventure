@@ -261,6 +261,7 @@ type link struct {
 	char   string
 	epoch  int64
 	travel bool // the game can cross between hosts (?mesh=1)
+	queue  bool // and wait in a line (?queue=1)
 	ahead  bool // opened before the character arrived
 
 	rttMu      sync.Mutex

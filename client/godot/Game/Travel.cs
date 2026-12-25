@@ -149,6 +149,7 @@ public partial class Boot
                 _owned.Clear();
                 ForgetLocks();
                 _views.Gently = false;
+                LeaveBerth();
                 _timeline.Clear();
                 _predictor.Reset();
                 _rover.Reset();
@@ -177,7 +178,8 @@ public partial class Boot
                 return true;
             case Msg.Queue:
                 Queue queue = Decode.Queue(frame.Reader);
-                if (queue.For != Queue.Arrival) _queue = queue.Position > 0 ? queue : null;
+                if (queue.For == Queue.Arrival) AtTheBorder(queue);
+                else _queue = queue.Position > 0 ? queue : null;
                 return true;
             case Msg.PlaceData:
             {
@@ -258,9 +260,11 @@ public partial class Boot
                 _ahead = to;
                 break;
             case Transfer.Cancel:
+                LeaveBerth();
                 _ahead = null; // what is being built is drawn where it is: it may stay
                 break;
             case Transfer.Hold:
+                LeaveBerth();
                 _net.Held = true;
                 break;
             case Transfer.Refused:
@@ -488,7 +492,18 @@ public partial class Boot
             _rigCourse = _ship.State.Pos;
             if (!await Until(() => _ship.State.Pos.Length > _terrain.Datum + 550, 40)) { Fail("no flight"); return; }
             Shot("1-leaving");
-            if (!await Until(() => _here?.Space == true, 40)) { Fail("not in space"); return; }
+            if (!await Until(() => _here?.Space == true || _berth != null, 40)) { Fail("not in space"); return; }
+            if (_berth != null) // space is full: wait here, and go when it is our turn
+            {
+                _rigSpeed = Vec3.Zero;
+                await Until(() => false, 1.5);
+                Shot("1-line");
+                if (!await Until(() => _turnUntil > 0, 120)) { Fail("no turn"); return; }
+                await Until(() => false, .5);
+                Shot("1-turn");
+                _rigSpeed = null;
+                if (!await Until(() => { _rigCourse = _ship.State.Pos; return _here?.Space == true; }, 50)) { Fail("not in space after our turn"); return; }
+            }
         }
         else if (_here?.Stations.Length > 0 && await Until(() => _seat == 0 && OnDeck, 3)) // signed in on foot at the station
         {

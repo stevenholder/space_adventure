@@ -1,8 +1,8 @@
 # Player limits and queues
 
 Contract for [#483](https://github.com/stevenholder/space_adventure/issues/483).
-Built so far: slices 2 and 3, so everything but the queue for ships ("Arriving at a
-full place") and the separate account site; "Slices" says what comes when. It builds on
+Built so far: slices 2 to 4, so both queues; not yet the separate account site and the
+load test. "Slices" says what comes when. It builds on
 [SERVER-MESH](SERVER-MESH.md) and exists only there: a single host has no limits
 and no queues.
 
@@ -85,12 +85,16 @@ and it goes first: whoever is flying there is playing already.
    border is a wall to it.
 2. While it stays within 5 km of the border (*default*) the source asks again every
    5 s, wherever the ship is heading. That keeps its place. A ship that is not heard of for 15 s
-   is out of the line, and so is one that flies farther away or lands elsewhere.
+   is out of the line, and so is one that flies farther away, lands, or changes its
+   pilot.
 3. When there is room for everybody aboard the first ship, the answer is a
-   reservation. It is kept for 60 s instead of 10, because the ship may be some way
-   off. One that does not come in that time starts at the end again.
+   reservation. The source keeps it up for 60 s wherever the ship is heading, because
+   it may be some way off. One that does not come in that time starts at the end again.
 4. **Nobody overtakes.** A crew of four waits until there are four places, and the
-   ships behind wait with it.
+   ships behind wait with it. Logins wait too while a ship does, but for those who may
+   use the reserve of a planet; ships do not get that. The shuttle does not wait and
+   uses the reserve, as "The limits" says. A crew that would not fit into the empty
+   place is told `full` and gets no place in the line.
 
 The line is keyed by the ship, not by the transfer, since each attempt is another
 transfer. It is lost when the host restarts, and the ships are back in it within 5 s.
@@ -114,15 +118,15 @@ New message, server to client:
 | `place` | ID of the place; absent for `game` |
 | `position` | 1 is next. Counted among those who wait for the same thing. `0`, for a ship only: the waiting is over, or it left the line. At login `hello_ack` says so |
 | `of` | how many wait for the same thing |
-| `seconds` | expected wait, from how fast the line moved in the last 10 minutes. Absent when nothing can be said yet |
+| `seconds` | expected wait, from how fast the line moved in the last 10 minutes. Absent when nothing can be said yet. With position 0, for a ship: its turn has come, and the room is kept for so long; absent, it left the line |
 
 - **At login** it comes instead of `hello_ack`, at once and then at every change, but
   at most once a second and at least every 5 s. Then `hello_ack` follows on the same
   socket and everything goes on as ever. Until then the client sends only `ping`,
   which is answered; anything else is dropped.
 - **For a ship** it comes beside the ordinary frames, from the host the ship is in,
-  to everybody aboard. `transfer` `refused` with the reason `full` is sent once
-  before it, as today. When the turn comes, `queue` with position 0 is followed by
+  to everybody aboard who asked with `queue=1`, at every answer: about every 5 s.
+  `transfer` `refused` with the reason `full` is sent once before it, as today. When the turn comes, `queue` with position 0 is followed by
   `approach`.
 
 New close codes:
@@ -133,8 +137,8 @@ New close codes:
 | `4002` | sent away for being idle while others wait | back to the character select, says why, does not reconnect by itself |
 
 Between gateway and host: close code `4412`, no room in this place. Between hosts, the
-answer to `reserve` gains `position` and `of` beside the reason `full`, and the call
-says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
+answer to `reserve` gains `position`, `of` and `seconds` beside the reason `full`, and
+the call says which ship it is and whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
 
 ## What the player sees
 
@@ -142,8 +146,8 @@ says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
   "The game is full", the place in the line, the expected wait if there is one, and
   a button back to the character select. Leaving gives up the place.
 - **Waiting at a border:** one line in the flight display, "Haven is full. You are
-  3rd in line, stay near." When the turn comes: "Haven is ready for you", with the
-  seconds left.
+  3rd in line, stay near.", with the expected wait if there is one. When the turn
+  comes: "Haven is ready. Fly on within 48 s."
 
 ## Settings
 
@@ -170,7 +174,7 @@ says whether it is the shuttle. Both only add, so `mesh_host.contract` stays 3.
 |---|---|---|
 | `space_adventure_players` | gateway | players in the game, by place |
 | `space_adventure_limit` | gateway, host | the limit in force, by place |
-| `space_adventure_line{for}` | gateway, host | how many wait, by what for: `game`, or a place |
+| `space_adventure_line{for}` | gateway, host | how many wait, by what for: `game`, or a place at login; `arrival`: ships, at the host of the place |
 | `space_adventure_line_wait_seconds` | gateway, host | how long those let in had waited |
 | `space_adventure_line_ends_total` | gateway, host | by `how`: `in`, `gave_up`, `lost`, `turned_away`, `error`. Who got in without waiting is not counted |
 | `space_adventure_idle_kicks_total` | gateway | sent away for being idle |

@@ -40,7 +40,7 @@ type expected struct {
 
 // callHandler takes a signed Call of another host. do answers with why not,
 // or with an error when it does not know.
-func (s *Server) callHandler(secret []byte, do func(context.Context, *mesh.Call) (string, error)) http.HandlerFunc {
+func (s *Server) callHandler(secret []byte, do func(context.Context, *mesh.Call) (meshAnswer, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var call mesh.Call
 		body, err := io.ReadAll(io.LimitReader(r.Body, travelMaxBody))
@@ -51,35 +51,39 @@ func (s *Server) callHandler(secret []byte, do func(context.Context, *mesh.Call)
 			http.Error(w, err.Error(), http.StatusForbidden)
 			return
 		}
-		reason, err := do(r.Context(), &call)
+		answer, err := do(r.Context(), &call)
 		if err != nil {
 			log.Printf("travel: %s: %v", call.Transfer, err)
 			http.Error(w, "nobody knows", http.StatusInternalServerError)
 			return
 		}
-		_, _ = w.Write(encodeJSON(meshAnswer{reason}))
+		_, _ = w.Write(encodeJSON(answer))
 	}
 }
 
 // expect keeps room for a ship, or keeps it longer.
-func (s *Server) expect(_ context.Context, call *mesh.Call) (string, error) {
+func (s *Server) expect(_ context.Context, call *mesh.Call) (meshAnswer, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.travels() || s.closing || s.mesh.noTravel || !s.mesh.live() || s.mesh.state.Load() != "ready" || len(call.Characters) == 0 {
-		return refusedUnavailable, nil
+		return meshAnswer{Reason: refusedUnavailable}, nil
 	}
 	x := s.mesh.expect[call.Transfer]
 	if x == nil {
 		// Any ship may leave a planet, or two full places would block each
 		// other, and the shuttle's passengers cannot wait.
-		if !s.hasRoom(len(call.Characters), call.Ferry || s.inSpace()) {
-			return refusedFull, nil
+		if call.Ferry {
+			if !s.hasRoom(len(call.Characters), true) {
+				return meshAnswer{Reason: refusedFull}, nil
+			}
+		} else if a := s.inLine(call.Ship, len(call.Characters), s.inSpace()); a.Reason != "" {
+			return a, nil
 		}
 		x = &expected{chars: call.Characters, waiting: map[string]*client{}}
 		s.mesh.expect[call.Transfer] = x
 	}
 	x.until = time.Now().Add(expectFor)
-	return "", nil
+	return meshAnswer{}, nil
 }
 
 // hasRoom is whether n more may come into this host's place, whole: into its
@@ -109,7 +113,11 @@ func (s *Server) admit(c *client) bool {
 	}
 	l := c.link.Load()
 	s.mu.Lock()
-	ok := l != nil && (l.room == mesh.RoomAlways || s.hasRoom(1, l.room == mesh.RoomRecent))
+	recent := l != nil && l.room == mesh.RoomRecent
+	// Ships that wait go first: whoever is aboard is playing already. What only
+	// the reserve has room for is not what they wait for, but in space.
+	first := len(s.mesh.line) == 0 || recent && !s.inSpace()
+	ok := l != nil && (l.room == mesh.RoomAlways || first && s.hasRoom(1, recent))
 	if !ok {
 		logins.WithLabelValues("no_room").Inc()
 	}
@@ -148,6 +156,7 @@ func (s *Server) dropExpected(id string) {
 
 // expireArrivals forgets ships that never came. Under s.mu.
 func (s *Server) expireArrivals() {
+	s.forgetBerths(time.Now())
 	for id, x := range s.mesh.expect {
 		if time.Now().After(x.until) {
 			s.dropExpected(id)

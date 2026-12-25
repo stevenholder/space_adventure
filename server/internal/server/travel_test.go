@@ -223,6 +223,7 @@ type flyer struct {
 	hellos   int
 	id, ship uint32
 	seen     []protocol.Transfer
+	line     []protocol.Queue // what it was told about its place there
 	at       []time.Time
 	data     []uint16
 	acks     []uint16
@@ -294,6 +295,9 @@ func (f *flyer) read() {
 		case protocol.MsgHelloAck:
 			ha, _ := protocol.DecodeHelloAck(b[2:])
 			f.id, f.hellos, f.ship, f.seq = ha.EntityID, f.hellos+1, 0, 0
+		case protocol.MsgQueue:
+			q, _ := protocol.DecodeQueue(b[2:])
+			f.line = append(f.line, q)
 		case protocol.MsgPlaceData:
 			f.data = append(f.data, protocol.TypeOf(b[2:]))
 		case protocol.MsgTransfer:

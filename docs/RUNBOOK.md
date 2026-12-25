@@ -950,7 +950,7 @@ What is collected, all with `env` and `cluster`:
 | `job` | From | What |
 |---|---|---|
 | `server` | the gateway | `space_adventure_players{place}`, `_limit{place}` (`game` is all of it), `_sent_bytes_total`, `_gateway_streams`, `_gateway_ends_total{reason}`, `_gateway_login_seconds`, `_gateway_dial_errors_total`, `_gateway_switches_total{how}`, `_limits_file_errors_total`, `_line{for}`, `_line_wait_seconds`, `_line_ends_total{how}`, `_idle_kicks_total` |
-| `sector-<place>` | each host | the ticks (below), `_players_online`, `_logins_total{result}`, `_rtt_seconds`, `_snapshots_dropped_total`, `_commands_total{op,status}`, `_entities{kind}`, `_player_deaths_total`, `_kills_total{what}`, `_credits_total{flow}`, `_chat_total`, `_mesh_crossings_total{outcome}`, `_mesh_freeze_seconds`, `_mesh_lease_age_seconds`, `_store_seconds{op}`, `_store_errors_total{op}` |
+| `sector-<place>` | each host | the ticks (below), `_players_online`, `_line{for="arrival"}` (ships that wait to get in), `_line_wait_seconds`, `_line_ends_total{how}`, `_logins_total{result}`, `_rtt_seconds`, `_snapshots_dropped_total`, `_commands_total{op,status}`, `_entities{kind}`, `_player_deaths_total`, `_kills_total{what}`, `_credits_total{flow}`, `_chat_total`, `_mesh_crossings_total{outcome}`, `_mesh_freeze_seconds`, `_mesh_lease_age_seconds`, `_store_seconds{op}`, `_store_errors_total{op}` |
 | both | | `_build_info{build}` (equals `/version`), `_mesh_db_seconds{op}`, `go_sql_*{db_name="mesh"}`, `go_*`, `process_*` |
 | `node-exporter` | each node | processor, memory, disks, pressure, temperature |
 | `cadvisor` | each kubelet | every container's processor, memory and network, and how often it was held back |
