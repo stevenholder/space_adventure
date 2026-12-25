@@ -476,6 +476,14 @@ How it is made:
   between two joints share them: the belly's (`BELLY`), the shoulder caps' with
   the clavicle. Gloves are the body's own hand as the game draws it, 2.5 mm larger, with its weights; a
   boot bends at the ball and the ankle.
+- **Close to the body.** The arms pass a hand's width from the chest and a
+  raised thigh meets the belly, so what stands far out is cut by them. A chest
+  is 4 mm of carrier and 5 to 10 mm of plate over the field, the front of the
+  belt is clear, and pouches hang from the hip back. A strap runs in under the
+  plate that holds it (`over_shoulder`, `tuck`).
+- **Cloth in the gaps** (`Fit.lining`): the neck between helmet and collar
+  (`gaiter`, worn with the suit) and the shoulder under its lames (`armscye`)
+  are cut from the skin the game draws, 2.5 mm larger, with its weights.
 - **Names are a contract.** A part is exported as `<bone>__<part>`. First person
   keeps the parts that start with `lowerarm` or `hand`; a body build
   (`BodyBuild.Rule`) finds what it must refit by `__belt`, `__pouch`, `__abs`,
@@ -491,7 +499,9 @@ How it is made:
 
 Check the fit in motion, not in the bind pose: `test/body-review` (`poses scout`,
 `poses bulwark`, `poses raider`) measures the skin that shows outside its plate
-over the clips. The recipe's `covers` names the wearer's surfaces a piece
+over the clips, what a player can see of it, and where one piece cuts into
+another; the armed clips are posed with a real gun or sword in hand, as the
+game does. The recipe's `covers` names the wearer's surfaces a piece
 replaces (`legs/boot`, `head/hair`); the client collapses them.
 
 ### First person

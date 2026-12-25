@@ -68,11 +68,21 @@ async function poses(set){
   await Promise.all(split(['char.player','char.player.f',...builds]).map((ids,i)=>one(godot,['--headless','--path',project,'res://PoseReview.tscn','--','-artDir',path.resolve('art'),'-out',out,'-builds',ids.join(','),'-set',set],path.join(out,`godot${i}.log`))));
   await Promise.all(split(builds).map((ids,i)=>one(blender,['-b','--factory-startup','--python-exit-code','1','-P',path.join(here,'poses.py'),'--',out,...ids.map(id=>id.replace('~','_'))],path.join(out,`blender${i}.log`))));
   const table={}; let rows=0;
-  for(const f of fs.readdirSync(out).filter(f=>f.endsWith('.csv'))) for(const line of fs.readFileSync(path.join(out,f),'utf8').trim().split(/\r?\n/).slice(1)){
+  for(const f of fs.readdirSync(out).filter(f=>f.endsWith('.csv')&&!f.endsWith('.seen.csv'))) for(const line of fs.readFileSync(path.join(out,f),'utf8').trim().split(/\r?\n/).slice(1)){
     const [pose,group,,poke]=line.split(','), posed=pose.startsWith('POSED'), v=Number(poke); rows++;
     const t=(table[group]??={'clips worst cm2':0,'clips >1 cm2':0,'posed worst cm2':0,where:''});
     if(posed) t['posed worst cm2']=Math.max(t['posed worst cm2'],v);
     else { if(v>1) t['clips >1 cm2']++; if(v>t['clips worst cm2']){ t['clips worst cm2']=v; t.where=f.slice(0,-4)+' '+pose; } }
   }
-  console.log(`${set}: skin showing outside its plate, ${builds.length} builds, ${rows} rows`); console.table(table); console.log('Results',out);
+  console.log(`${set}: skin showing outside its plate, ${builds.length} builds, ${rows} rows`); console.table(table);
+  // What a player can see of it (cm2 of bare skin outside its own plate), and where one piece cuts into another (triangle pairs over standing).
+  const see={}, cut={};
+  for(const f of fs.readdirSync(out).filter(f=>f.endsWith('.seen.csv'))) for(const line of fs.readFileSync(path.join(out,f),'utf8').trim().split(/\r?\n/).slice(1)){
+    const [pose,kind,part,value]=line.split(','), posed=pose.startsWith('POSED'), v=Number(value), key=kind==='seen'?part.replace(/_[lr](?=__|$)/g,''):part;
+    const t=((kind==='seen'?see:cut)[key]??={'clips worst':0,'clips >1 cm2 / >50 pairs':0,'posed worst':0,where:''});
+    if(posed) t['posed worst']=Math.max(t['posed worst'],v);
+    else { if(v>(kind==='seen'?1:50)) t['clips >1 cm2 / >50 pairs']++; if(v>t['clips worst']){ t['clips worst']=v; t.where=f.slice(0,-9)+' '+pose; } }
+  }
+  const sorted=t=>Object.fromEntries(Object.entries(t).sort((a,b)=>b[1]['clips worst']-a[1]['clips worst']));
+  console.log('skin a player can see'); console.table(sorted(see)); console.log('plate against plate'); console.table(cut); console.log('Results',out);
 }

@@ -118,14 +118,14 @@ class Fit:
             R[i] = R[-i] = R[[i, -i]].max(0)
         return F
 
-    def over_shoulder(self, x, lift, n=9, h=0.0135, edge=None, tail=0.80, back=None):
+    def over_shoulder(self, x, lift, n=9, h=0.0135, edge=None, tail=0.80, back=None, tuck=0.0, front=(0.80,)):
         """A strap's way over the shoulder from chest to back at `x`: points and outward normals.
-        `edge` is the height where it leaves a plate it is fixed on top of, `h` above the skin; `tail` how low it ends on the back, `back` at which x."""
+        `edge` is the height where it leaves a plate it is fixed on top of, `h` above the skin; `tail` how low it ends on the back, `back` at which x; `tuck` how much lower its two ends lie, to run in under what they hold; `front` the heights it passes on the chest, lowest first."""
         back = x if back is None else back
         F = self.torso
         tree = self.skin(*TRUNK, "upperarm")
-        r = lambda front, b=0.80: F.at(math.degrees(math.atan2(-(x if front else back), 1e-6 + abs(F.base(0 if front else 180, b).y - F.A.y))) * (1 if front else -1) + (0 if front else 180), b, h)
-        f, b = r(True), r(False, tail)
+        r = lambda front, b=0.80, h=h: F.at(math.degrees(math.atan2(-(x if front else back), 1e-6 + abs(F.base(0 if front else 180, b).y - F.A.y))) * (1 if front else -1) + (0 if front else 180), b, h)
+        f, b = r(True, front[-1], h - tuck * (len(front) == 1)), r(False, tail, h - tuck)
         path, top = [], []
         for i in range(n):
             t = i / (n - 1)
@@ -147,15 +147,21 @@ class Fit:
         for i in range(len(path)):
             d = path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]
             nrm.append(Vector((0, d.z, -d.y)).normalized() * (1 if d.y < 0 else -1))
-        return path, nrm
+        low = [r(True, q, h - tuck * (i == 0)) for i, q in enumerate(front[:-1])]
+        side = math.degrees(math.atan2(-x, abs(F.base(0, 0.80).y - F.A.y)))
+        return low + path, [F.normal(side, q) for q in front[:-1]] + nrm
+
+    @cached_property
+    def neck(self):
+        """The oval a collar stands on: (middle y, half width, half depth)."""
+        c = self.head_of("neck_01")
+        pts = [q for q in self.points("neck") if 0.015 < q.z - c.z < 0.05]
+        ys = [q.y for q in pts]
+        return (max(ys) + min(ys)) / 2, max(abs(q.x) for q in pts) + 0.016, (max(ys) - min(ys)) / 2 + 0.016
 
     def collar(self, p, mat, lining, rise=0.0, thick=0.0):
         """A standing collar round the neck, lower at the throat."""
-        c = self.head_of("neck_01")
-        pts = self.points("neck")
-        rx = max(abs(q.x) for q in pts if 0.015 < q.z - c.z < 0.05) + 0.016
-        ys = [q.y for q in pts if 0.015 < q.z - c.z < 0.05]
-        ry, cy = (max(ys) - min(ys)) / 2 + 0.016, (max(ys) + min(ys)) / 2
+        cy, rx, ry = self.neck
         top = self.eye - 0.150 + rise
 
         def ring(g, z, dip):
@@ -291,45 +297,65 @@ class Fit:
 
     @cached_property
     def worn_skin(self):
-        """The mesh the game draws for this body, seams closed: points, their weights, faces. The thinned body for the base build, which ships none."""
+        """The meshes the game draws for this body's head, chest and arms, seams closed: points, their weights, faces. The thinned body for the base build, which ships none."""
         old = set(bpy.data.objects)
         if self.shipped:
             bpy.ops.import_scene.gltf(filepath=self.shipped)
-            ob = next(o for o in bpy.data.objects if o not in old and o.type == "MESH" and o.name.split(".")[0] == "arms")
+            obs = sorted((o for o in bpy.data.objects if o not in old and o.type == "MESH" and o.name.split(".")[0] in ("head", "chest", "arms")), key=lambda o: o.name)
         else:
             ob = self.body.obj.copy()
             ob.modifiers.clear()
             bpy.context.scene.collection.objects.link(ob)
             ob.modifiers.new("thin", "DECIMATE").ratio = 0.45
-        me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data if not self.shipped else ob.data
-        names = [g.name for g in ob.vertex_groups]
-        at, index, V, W = {}, [], [], []
-        for v in me.vertices:
-            q = ob.matrix_world @ v.co
-            key = tuple(round(c, 5) for c in q)
-            if key not in at:
-                at[key] = len(V)
-                V.append(q)
-                w = {}
-                for g in v.groups:                      # a twist bone's share goes back to its arm: armor.py deals it out again
-                    b = names[g.group]
-                    b = b[:8] + b[-2:] if b.startswith("lowerarm") else b
-                    if g.weight > 0 and b in self.body.rig.data.bones:
-                        w[b] = w.get(b, 0) + g.weight
-                W.append(w)
-            index.append(at[key])
-        F = [tuple(index[i] for i in f.vertices) for f in me.polygons]
+            obs = [ob]
+        at, V, W, F = {}, [], [], []
+        for ob in obs:
+            me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data if not self.shipped else ob.data
+            names = [g.name for g in ob.vertex_groups]
+            index = []
+            for v in me.vertices:
+                q = ob.matrix_world @ v.co
+                key = tuple(round(c, 5) for c in q)
+                if key not in at:
+                    at[key] = len(V)
+                    V.append(q)
+                    w = {}
+                    for g in v.groups:                      # a twist bone's share goes back to its arm: armor.py deals it out again
+                        b = names[g.group]
+                        b = b[:8] + b[-2:] if b.startswith(("lowerarm", "upperarm")) else b
+                        if g.weight > 0 and b in self.body.rig.data.bones:
+                            w[b] = w.get(b, 0) + g.weight
+                    W.append(w)
+                index.append(at[key])
+            F += [tuple(index[i] for i in f.vertices) for f in me.polygons]
         for o in set(bpy.data.objects) - old:
             bpy.data.objects.remove(o, do_unlink=True)
         return V, W, [f for f in F if len(set(f)) == len(f)]
 
-    def glove(self, p, d, mat="glove", lift=0.0025):
-        """A glove over the whole hand: the hand the game draws, a little larger, bending with the same weights, so no skin comes through."""
+    def lining(self, p, inside, mat, lift, axes, hem=True):
+        """Cloth cut from the skin the game draws where `inside(point, weights)` > 0, `lift` larger,
+        bending with the same weights, so no skin comes through it. hem: cut through the faces on
+        the border, for an even edge; without it only whole faces are taken."""
         V, W, F = self.worn_skin
-        A, H = self.fore[d], self.hand[d]
-        tip = ("hand", "index", "middle", "ring", "pinky", "thumb")
-        on = [bool(w) and (b := max(w, key=w.get)).endswith("_" + d) and (b.startswith(tip) or b.startswith("lowerarm") and A.along(q) > 0.86) for q, w in zip(V, W)]
-        F = [f for f in F if all(on[i] for i in f)]
+        V, W = list(V), list(W)
+        at = [inside(q, w) if w else -1.0 for q, w in zip(V, W)]
+        cut = {}
+
+        def border(i, j):
+            i, j = min(i, j), max(i, j)
+            if (i, j) not in cut:
+                t = at[i] / (at[i] - at[j])
+                cut[i, j] = len(V)
+                V.append(V[i].lerp(V[j], t))
+                mix = {b: W[i].get(b, 0) * (1 - t) + W[j].get(b, 0) * t for b in {**W[i], **W[j]}}
+                W.append(dict(sorted(mix.items(), key=lambda x: -x[1])[:4]))
+            return cut[i, j]
+        if hem:
+            F = [[k for i, j in zip(f, f[1:] + f[:1]) for k in (([i] if at[i] > 0 else []) + ([border(i, j)] if (at[i] > 0) != (at[j] > 0) else []))]
+                 for f in F if any(at[i] > 0 for i in f)]
+        else:
+            F = [f for f in F if all(at[i] > 0 for i in f)]
+        F = [t for f in F for t in ([f] if len(f) == 3 else [(f[0], f[k], f[k + 1]) for k in range(1, len(f) - 1)])] if hem else F
         N = {}
         for f in F:
             for a, i, b in zip(f[-1:] + f[:-1], f, f[1:] + f[:1]):
@@ -341,13 +367,46 @@ class Fit:
             p.bone = tuple(W[i].items())
             new[i] = p.verts([V[i] + n.normalized() * lift])
         p.bone = p.home
-        size, axes = p.tile(mat), H.frame(0, 0.5)[1:]
+        size = p.tile(mat)
         for f in F:
             if any(i not in new for i in f):
                 continue
             n = (V[f[1]] - V[f[0]]).cross(V[f[2]] - V[f[0]])
             u, v = [a for k, a in enumerate(axes) if k != max(range(3), key=lambda k: abs(n.dot(axes[k])))]
             p.face([new[i] for i in f], mat, [(V[i].dot(u) / size, V[i].dot(v) / size) for i in f])
+
+    def gaiter(self, p, mat="boot"):
+        """A sleeve round the neck, from inside the helmet to the neck's foot: when the head tips
+        away from the collar, this is what shows."""
+        self.head                                               # sets the cut
+        top, (cy, rx, ry) = self.cut + 0.012, self.neck
+
+        def on(q, w):
+            # Down to where a collar hides it, lower at the throat, and no wider than the collar.
+            low = q.z - (self.eye - 0.204 - 0.040 * max(0.0, min(1.0, (q.y - cy) / ry)))
+            wide = 1 - math.hypot(q.x / (rx + 0.024), (q.y - cy) / (ry + 0.024))
+            return min(low, top - q.z, max(q.z - (self.eye - 0.165), wide * rx))
+        self.lining(p, on, mat, 0.0025, (Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))))
+
+    def armscye(self, p, d, mat="boot", a=(50, 134), b=54):
+        """The padding under a shoulder's lames, a dome's degrees `a` by -b..b: a raised arm fans
+        the lames out, and this shows between them."""
+        D = self.shoulder[d]
+
+        def on(q, w):
+            r = q - D.C
+            if r.length < 0.02 or q.x * SIDES[d] < 0:
+                return -1.0
+            up = math.degrees(math.atan2(r.dot(D.z), r.dot(D.y)))
+            return min(up - a[0], a[1] - up, b - abs(math.degrees(math.asin(r.dot(D.x) / r.length)))) / 100
+        self.lining(p, on, mat, 0.0025, (D.x, D.y, D.z))
+
+    def glove(self, p, d, mat="glove", lift=0.0025):
+        """A glove over the whole hand: the hand the game draws, a little larger, bending with the same weights, so no skin comes through."""
+        A, H = self.fore[d], self.hand[d]
+        tip = ("hand", "index", "middle", "ring", "pinky", "thumb")
+        on = lambda q, w: (b := max(w, key=w.get)).endswith("_" + d) and (b.startswith(tip) or b.startswith("lowerarm") and A.along(q) > 0.86)
+        self.lining(p, on, mat, lift, H.frame(0, 0.5)[1:], hem=False)
 
     def ride(self, p, k, share):
         """The points of `p` from the k-th on move `share(point)` with the skin under them, the rest with their own bone."""
@@ -360,13 +419,14 @@ class Fit:
             top = sorted(mix.items(), key=lambda x: -x[1])[:4]
             p.on[i] = tuple((b, w / sum(y for _, y in top)) for b, w in top)
 
-    def shoulder_strap(self, p, path, nrm, w, t, mat, fast=0):
+    def shoulder_strap(self, p, path, nrm, w, t, mat, fast=0, soft=0.0):
         """A strap laid along `over_shoulder`: its ends hold to the plates, its top moves with the shoulder.
-        fast: so many points at either end lie riveted on a plate and move only with it."""
+        fast: so many points at either end lie riveted on a plate and move only with it.
+        soft: below this height it lies on the bare chest and moves as the skin does."""
         k = len(p.v)
         p.strip(path, nrm, w, t, mat)
         y0, y1 = path[max(fast - 1, 0)].y, path[-max(fast, 1)].y
-        self.ride(p, k, lambda q: math.sin(math.pi * min(max((q.y - y0) / (y1 - y0), 0), 1)) * 3)
+        self.ride(p, k, lambda q: 1 if q.z < soft else math.sin(math.pi * min(max((q.y - y0) / (y1 - y0), 0), 1)) * 3)
 
     def flank(self, q, front=66, back=132, soft=16):
         """`ride` for a strap round the ribs: firm where the breast and back plates hold it."""

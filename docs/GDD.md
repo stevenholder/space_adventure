@@ -316,6 +316,12 @@ shadow holds the gun, the eye never sees two pairs of arms.
   Fingers close about one hinge each (`close_finger`); a thumb lies across
   the fingers (`wrap_thumb`) or along the gun (`lay_thumb`), never bent on
   the fingers' hinge.
+- **Seen from outside, the firing elbow is out, not tucked** (`HandIk.FlareOut`):
+  with a rifle or a pistol it is held about 40 degrees out from straight
+  down, round the line from shoulder to wrist, so the forearm passes in
+  front of the chest and not through the breastplate. The hands, the grip
+  and the gun stay where they are, and the wrist keeps to its limits (a
+  default, open to review). First person is not touched.
 - **Two checks keep it that way.** The build fails (`FP-POSE`) on any
   `fp_*` key, on any body, whose wrist is past 90 degrees (105 mid-swing)
   or whose support hand sits more than 2 cm off the weapon. `make fp-sheet`
@@ -2134,8 +2140,9 @@ open to review.
 - Worn gear goes through the same morph as the body, then is fitted to it
   once, when put on (`BodyBuild.Fit`, `ArmorSkin`): plates are lifted off the
   skin only where they are nearer than their gap and take the skin's
-  weights; waist gear carries no leg, leg gear not the other leg; pouches
-  stay boxes. A guard with its back authored inside the limb (Bulwark,
+  weights; belly plates carry no leg, leg gear not the other leg; the belt
+  lies on the hips and turns with them, and a pouch hangs on it, all of one
+  piece. A guard with its back authored inside the limb (Bulwark,
   Raider) is not lifted. Helmet, gloves, boots, bracers and pack ride their
   bone as on the stock body.
 
