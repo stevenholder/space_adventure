@@ -65,15 +65,19 @@ namespace SpaceAdventure.Game
         /// Plates over soft skin take the skin's motion; a pouch is a box and
         /// stays one. The rest (arms, shins, helmet, boots) ride their own bone.
         /// `gap` is the least height over the skin, `own` the share a plate's
-        /// own bone keeps (ArmorSkin.Bind), `legs` whether it rides a leg.
+        /// own bone keeps (ArmorSkin.Bind), `legs` whether it rides a leg. The
+        /// heights are the pieces' own (armor_scout.py): a plate asked to stand
+        /// higher than it was made is pushed out into the arm or thigh beside it.
         /// </summary>
         static (bool follow, bool rigid, float gap, float own, bool legs) Rule(string part) =>
-            part.Contains("__pouch") ? (true, true, .02f, 1, false)
-            : part.Contains("__belt") ? (true, false, .012f, .5f, false)
-            : part.Contains("__abs") ? (true, false, .012f, .5f, false)
-            : part.Contains("__chest") || part.Contains("__back") ? (true, false, .010f, .5f, false)
-            : part.Contains("__tasset") ? (true, false, .010f, 1, true)
-            : part.StartsWith("thigh_", StringComparison.Ordinal) ? (true, false, .006f, 0, true)
+            part.Contains("__pouch") ? (true, true, .012f, 1, false)
+            : part.Contains("__belt") ? (true, false, .006f, .25f, false)
+            : part.Contains("__abs") ? (true, false, .009f, .5f, false)
+            : part.Contains("__chest_strap") ? (true, false, .008f, .3f, false)
+            : part.Contains("__chest") ? (true, false, .008f, .5f, false)
+            : part.Contains("__back") ? (true, false, .009f, .5f, false)
+            : part.Contains("__tasset") ? (true, false, .008f, 1, true)
+            : part.StartsWith("thigh_", StringComparison.Ordinal) ? (true, false, .0045f, 0, true)
             : part.Contains("__knee") ? (true, false, .004f, .5f, true)
             : default;
 
@@ -126,7 +130,8 @@ namespace SpaceAdventure.Game
                 {
                     if (mi.Name.ToString().Contains("__belt")) ArmorSkin.Trim(to);
                     if (!legs || !body.Sunk(to)) body.Lift(to, gap, rigid);
-                    if (!rigid) body.Bind(to, bones, shares, own, legs ? mi.Name.ToString()[mi.Name.ToString().IndexOf("__", StringComparison.Ordinal) - 1] : '\0');
+                    if (rigid) body.Hang(to, bones, shares, Rule("__belt").own);
+                    else body.Bind(to, bones, shares, own, legs ? mi.Name.ToString()[mi.Name.ToString().IndexOf("__", StringComparison.Ordinal) - 1] : mi.Name.ToString().Contains("__belt") ? ArmorSkin.BothLegs : '\0');
                 }
 
                 var copy = new ArrayMesh();

@@ -90,6 +90,15 @@ namespace SpaceAdventure.Game
         /// <summary>Whether Straight's elbows are kept StraightDrop under the wrist (guns: yes; a blade's swing carries the hand below the elbow).</summary>
         public bool KeepUnder = true;
         public const float StraightDrop = 0.06f;   // m: the elbow is kept at least this far under the wrist (GDD: never above the hand)
+        /// <summary>
+        /// Third person, a gun: how far out the firing elbow is wanted, degrees
+        /// round the shoulder-wrist line from straight down (0) to straight out
+        /// (90). Straight down asks least of the wrist, but it lays the forearm
+        /// on the chest, and on armor through it. "Elbow pointing out, but not
+        /// exaggerated"; the hand, the grip and the gun do not move.
+        /// </summary>
+        public const float FlareOut = 40f;
+        private const float FlareCost = 1.2f;       // cost per degree off FlareOut, against one degree of wrist bend
         private const int ElbowTries = 36;          // every 10 deg round the shoulder-wrist line
         private const float ElbowFromClip = 0.03f;  // cost per degree away from the clip's elbow, against one degree of wrist bend
 
@@ -364,6 +373,11 @@ namespace SpaceAdventure.Game
             Vector3 u = (Mathf.Abs(dir.Y) < 0.9f ? Vector3.Up : Vector3.Right).Cross(dir).Normalized(), v = dir.Cross(u);
             Vector3 toClip = clipElbow - c; toClip -= dir * toClip.Dot(dir);
             float sc = Mathf.Max(sk.GlobalBasis.Scale.X, 1e-4f);
+            // The firing elbow's flare: from straight down toward the arm's own side.
+            Vector3 down = (Vector3.Down - dir * Vector3.Down.Dot(dir)).Normalized();
+            Vector3 side = dir.Cross(down);
+            if (side.X * sk.GetBoneGlobalRest(a.Up).Origin.X < 0f) side = -side;
+            bool flare = right && _gun && inView == null && Mathf.Abs(dir.Y) < 0.9f;
             Vector3 best = clipElbow; float bestCost = float.PositiveInfinity;
             for (int i = 0; i < ElbowTries; i++)
             {
@@ -376,6 +390,7 @@ namespace SpaceAdventure.Game
                     cost = AnatCost(fl, dv, rl);
                 }
                 else cost = Mathf.RadToDeg((t - el).AngleTo(k));
+                if (flare) cost += FlareCost * Mathf.Abs(FlareOut - Mathf.RadToDeg(Mathf.Atan2(off.Dot(side), off.Dot(down))));
                 if (toClip.LengthSquared() > 1e-10f) cost += ElbowFromClip * Mathf.RadToDeg(off.AngleTo(toClip));
                 if (KeepUnder && el.Y > t.Y - StraightDrop / sc) cost += 1000f + (el.Y - t.Y) * sc * 1000f;
                 // An elbow in the view is an upper arm ending in the frame (GDD "First-person arms").
@@ -452,6 +467,7 @@ namespace SpaceAdventure.Game
             Weapon = weapon;
             _arms[0].Ok = _arms[1].Ok = false;
             _hasTarget[0] = _hasTarget[1] = false;
+            _gun = hold == "rifle" || hold == "pistol";
             if (sk == null || clip == null || weapon == null) return false;
             // The weapon's reference frame (the body's) in skeleton space.
             Basis wRef = sk.GlobalBasis.Orthonormalized().Inverse() * body.GlobalBasis.Orthonormalized();
@@ -546,6 +562,7 @@ namespace SpaceAdventure.Game
             HandIk src = Source != null && IsInstanceValid(Source) ? Source : this;
             if (sk == null || src.Weapon == null || !IsInstanceValid(src.Weapon) || !src.Weapon.IsInsideTree()) return;
             Solved.Clear();
+            _gun = src._gun;
             float worst = float.NegativeInfinity;
             Transform3D skInv = sk.GlobalTransform.AffineInverse();
             Basis w = sk.GlobalBasis.Orthonormalized().Inverse() * src.Weapon.GlobalBasis.Orthonormalized();
@@ -662,6 +679,7 @@ namespace SpaceAdventure.Game
                 new Vector3(-.052f + .014f * press,.15f,.115f));
         }
 
+        private bool _gun;   // a rifle or pistol hold (Reference)
         private readonly Dictionary<int, int> _mid = new Dictionary<int, int>();
         /// <summary>The hand's middle_01 bone (by parent and prefix: imported names may carry `_2`); null when it has none.</summary>
         private int? MidOf(Skeleton3D sk, int hand)

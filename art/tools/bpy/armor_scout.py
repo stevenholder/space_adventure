@@ -64,15 +64,23 @@ def helmet(fit):
     return [p, v]
 
 
-def shoulder_straps(fit, p, w=0.036, x=0.105, lift=0.018, mat="strap"):
+def shoulder_straps(fit, p, w=0.036, x=0.105, lift=0.007, mat="strap", h=0.0115):
     for s in (1, -1):
-        path, nrm = fit.over_shoulder(x * s, lift, h=0.017)
+        path, nrm = fit.over_shoulder(x * s, lift, h=h, tuck=0.006, tail=0.86, front=(0.87,))
         fit.shoulder_strap(p, path, nrm, w, 0.004, mat)
         i = next(i for i, q in enumerate(path) if fit.torso.along(q) > 0.90)       # clear of the breast plate
         o, z = path[i], nrm[i]
         y = (path[i + 1] - path[i - 1]).normalized()
         z = (z - y * z.dot(y)).normalized()
         p.buckle((o + z * 0.003, y, z.cross(y), z), w + 0.008, 0.030)
+
+
+def neck_sleeve(fit):
+    """The cloth between a helmet and a collar. It belongs to the suit, not the helmet, so it is
+    shaped with the body it is worn on."""
+    p = Part("gaiter", "neck_01")
+    fit.gaiter(p)
+    return p
 
 
 def suit(fit):
@@ -83,69 +91,70 @@ def suit(fit):
     p = Part("chest", "spine_03")
     st = Part("chest_strap", "spine_03")      # named so a body build lifts it off the skin with the plates
     neck = lambda s, q: (0, -0.022 * q * (1 - (2 * s - 1) ** 2))
-    p.plate(F, (-68, 68), (0.42, 0.915), 0.008, 0.005, "trim", prof=THIN, flange=0, nu=9, nv=3, corner=(0.02, 0.02, 0.045, 0.045), shape=neck)
+    p.plate(F, (-68, 68), (0.42, 0.915), 0.004, 0.004, "trim", prof=THIN, flange=0, nu=8, nv=2, corner=(0.02, 0.02, 0.045, 0.045), shape=neck)
     for s in (1, -1):
-        p.plate(F, (7 * s, 57 * s), (0.655, 0.895), 0.0125, 0.009, prof=STEP, nu=4, nv=3, corner=(0.012, 0.030, 0.050, 0.012))
-        p.plate(F, (9 * s, 58 * s), (0.455, 0.640), 0.0125, 0.007, prof=PLAIN, nu=3, nv=2, corner=(0.030, 0.012, 0.012, 0.012))
-        p.plate(F, (22 * s, 47 * s), (0.500, 0.590), 0.017, 0.004, "trim", prof=PLAIN, nu=2, nv=1, corner=0.010)
+        p.plate(F, (7 * s, 57 * s), (0.655, 0.895), 0.0075, 0.0075, prof=STEP, flange=0, nu=4, nv=3, corner=(0.012, 0.030, 0.050, 0.012))
+        p.plate(F, (9 * s, 58 * s), (0.455, 0.640), 0.0075, 0.006, prof=PLAIN, flange=0, nu=3, nv=2, corner=(0.030, 0.012, 0.012, 0.012))
+        p.plate(F, (22 * s, 47 * s), (0.500, 0.590), 0.0120, 0.0038, "trim", prof=PLAIN, nu=2, nv=1, corner=0.010)
         for k in range(3):
-            p.box(F.frame((27 + 7.5 * k) * s, 0.545, 0.0205), 0.006, 0.030, 0.0022, "metal", 0, 0.0008)
+            p.box(F.frame((27 + 7.5 * k) * s, 0.545, 0.0152), 0.006, 0.030, 0.0022, "metal", 0, 0.0008)
         for a, b in ((12, 0.685), (52, 0.735), (54, 0.48)):
-            p.bolt(F.frame(a * s, b, 0.0215 if b > 0.65 else 0.0190), 0.0044, 0.0028)
+            p.bolt(F.frame(a * s, b, 0.0150 if b > 0.65 else 0.0130), 0.0044, 0.0028)
         for b in (0.50, 0.59):                                   # side straps, chest to back
-            st.plate(F, (60 * s, 132 * s), (b, b + 0.055), 0.008, 0.003, "strap", "strap", THIN, nu=5, nv=1, flange=0)
-        st.buckle(F.frame(80 * s, 0.5175, 0.0105), 0.038, 0.030)
-    p.plate(F, (17, 49), (0.838, 0.860), 0.0235, 0.003, "accent", prof=THIN, nu=2, nv=1, corner=0.004)
-    p.plate(F, (-5.2, 5.2), (0.46, 0.84), 0.0115, 0.007, "trim", prof=STEP, nu=1, nv=5, corner=0.007)
-    p.buckle(F.frame(0, 0.71, 0.0205, 90), 0.030, 0.040)
+            st.plate(F, (60 * s, 132 * s), (b, b + 0.055), 0.004, 0.003, "strap", "strap", THIN, nu=5, nv=1, flange=0)
+        st.buckle(F.frame(80 * s, 0.5175, 0.0065), 0.038, 0.030)
+    p.plate(F, (17, 49), (0.838, 0.860), 0.0170, 0.003, "accent", prof=THIN, nu=2, nv=1, corner=0.004)
+    p.plate(F, (-5.2, 5.2), (0.46, 0.84), 0.0070, 0.0055, "trim", prof=STEP, flange=0, nu=1, nv=4, corner=0.007)
+    p.buckle(F.frame(0, 0.71, 0.0145, 90), 0.030, 0.040)
     for b in (0.52, 0.58, 0.64):
-        p.box(F.frame(0, b, 0.0205), 0.018, 0.008, 0.003, "metal", 0, 0.001)
+        p.box(F.frame(0, b, 0.0145), 0.018, 0.008, 0.003, "metal", 0, 0.001)
     fit.collar(p, "trim", "boot")
     fit.ride(st, 0, fit.flank)
     shoulder_straps(fit, st)
-    out += [p, st]
+    out += [p, st, neck_sleeve(fit)]
 
     p = Part("back", "spine_03")
-    p.plate(F, (133, 227), (0.36, 0.93), 0.014, 0.005, "trim", prof=THIN, flange=0, nu=7, nv=3, corner=(0.03, 0.03, 0.070, 0.070))
+    p.plate(F, (133, 227), (0.36, 0.93), 0.008, 0.004, "trim", prof=THIN, flange=0, nu=6, nv=2, corner=(0.03, 0.03, 0.070, 0.070))
     for s in (1, -1):
         c = lambda a: 180 + a * s
-        p.plate(F, (c(8), c(44)), (0.635, 0.89), 0.0185, 0.008, prof=STEP, nu=3, nv=3, corner=(0.012, 0.030, 0.045, 0.012))
-        p.plate(F, (c(8), c(42)), (0.40, 0.615), 0.0185, 0.007, prof=PLAIN, nu=3, nv=2, corner=(0.030, 0.012, 0.012, 0.012))
+        p.plate(F, (c(8), c(44)), (0.635, 0.89), 0.0115, 0.0075, prof=STEP, flange=0, nu=3, nv=2, corner=(0.012, 0.030, 0.045, 0.012))
+        p.plate(F, (c(8), c(42)), (0.40, 0.615), 0.0115, 0.006, prof=PLAIN, flange=0, nu=3, nv=1, corner=(0.030, 0.012, 0.012, 0.012))
         for a, b in ((40, 0.71), (37, 0.45)):
-            p.bolt(F.frame(c(a), b, 0.0265 if b > 0.63 else 0.0250), 0.0044, 0.0028)
-    p.plate(F, (174, 186), (0.40, 0.88), 0.0175, 0.006, "trim", prof=THIN, flange=0, nu=1, nv=5, corner=0.006)
+            p.bolt(F.frame(c(a), b, 0.0190 if b > 0.63 else 0.0170), 0.0044, 0.0028)
+    p.plate(F, (174, 186), (0.40, 0.88), 0.0105, 0.0055, "trim", prof=THIN, flange=0, nu=1, nv=5, corner=0.006)
     for k in range(5):
-        p.box(F.frame(180, 0.450 + 0.092 * k, 0.023), 0.020, 0.022, 0.0045, "metal", 0.004, 0.0015, taper=0.001)
+        p.box(F.frame(180, 0.450 + 0.092 * k, 0.0155), 0.020, 0.022, 0.0045, "metal", 0, 0.0015, taper=0.001)
     out.append(p)
 
     # Belly lames: each tucks under the one above it. A whole lame hangs
     # between two bones, or a turn at the waist would shift one off the other.
-    for name, b0, b1, w, lift in (("abs_hi", 0.300, 0.435, 44, 0.0065),
-                                 ("abs_lo", 0.175, 0.315, 40, 0.0030)):
+    for name, b0, b1, w, lift in (("abs_hi", 0.300, 0.435, 44, 0.0045),
+                                 ("abs_lo", 0.175, 0.315, 40, 0.0015)):
         p = Part(name, "spine_02" if name == "abs_hi" else "spine_01")
         p.bone = BELLY[name]
-        p.plate(F, (-w, w), (b0, b1), 0.007 + lift, 0.004, "trim", prof=THIN, flange=0, nu=8, nv=1, corner=0.018)
-        p.plate(F, (-17, 17), (b0 + 0.014, b1 - 0.012), 0.0095 + lift, 0.0055, prof=PLAIN, nu=3, nv=1, corner=(0.014, 0.014, 0.0, 0.0))
+        p.plate(F, (-w, w), (b0, b1), 0.0035 + lift, 0.004, "trim", prof=THIN, flange=0, nu=6, nv=1, corner=0.018)
+        p.plate(F, (-17, 17), (b0 + 0.014, b1 - 0.012), 0.0060 + lift, 0.0050, prof=PLAIN, flange=0, nu=3, nv=1, corner=(0.014, 0.014, 0.0, 0.0))
         for s in (1, -1):
-            p.plate(F, (19.5 * s, (w - 2.5) * s), (b0 + 0.020, b1 - 0.012), 0.0095 + lift, 0.005, prof=PLAIN, nu=1, nv=1, corner=(0.0, 0.014, 0.014, 0.0))
+            p.plate(F, (19.5 * s, (w - 2.5) * s), (b0 + 0.020, b1 - 0.012), 0.0060 + lift, 0.0045, prof=PLAIN, flange=0, nu=1, nv=1, corner=(0.0, 0.014, 0.014, 0.0))
         out.append(p)
 
     for side, s in (("r", 1), ("l", -1)):
         D, A = fit.shoulder[side], fit.arm[side]
         p = Part("pauldron_" + side, "upperarm_" + side)
-        p.plate(A, (-72, 72), (0.40, 0.60), 0.007, 0.005, "trim", prof=PLAIN, nu=5, nv=1, corner=0.016)
+        p.plate(A, (-72, 72), (0.40, 0.60), 0.007, 0.005, "trim", prof=PLAIN, nu=4, nv=1, corner=0.016)
         low, top = ((p.home, 0.85), ("clavicle_" + side, 0.15)), ((p.home, 0.6), ("clavicle_" + side, 0.4))
         p.bone = low
-        p.plate(D, (48, 98), (-60, 60), 0.003, 0.006, prof=LIP, nu=2, nv=5, corner=(0.030, 0.012, 0.012, 0.030))
+        p.plate(D, (48, 98), (-60, 60), 0.003, 0.006, prof=LIP, nu=1, nv=5, corner=(0.030, 0.012, 0.012, 0.030))
         p.bone = top
-        p.plate(D, (88, 138), (-56, 56), 0.010, 0.007, prof=LIP, nu=3, nv=5, corner=(0.014, 0.034, 0.034, 0.014))
-        p.plate(D, (98, 127), (-26, 26), 0.0155, 0.004, "trim", prof=PLAIN, nu=3, nv=4, corner=0.012)
+        p.plate(D, (88, 138), (-56, 56), 0.010, 0.007, prof=LIP, nu=2, nv=5, corner=(0.014, 0.034, 0.034, 0.014))
+        p.plate(D, (98, 127), (-26, 26), 0.0155, 0.004, "trim", prof=PLAIN, nu=2, nv=3, corner=0.012)
         for a, b in ((92, 46), (92, -46), (56, 38), (56, -38)):
             p.bone = top if a > 80 else low
             p.bolt(D.frame(a + (4 if a > 80 else 0), b, 0.0160 if a > 80 else 0.0075), 0.0046, 0.003)
         p.bone = p.home
         p.plate(A, (64, 296), (0.47, 0.545), 0.004, 0.003, "strap", "strap", THIN, nu=5, nv=1, flange=0)
-        p.buckle(A.frame(92, 0.508, 0.0065), 0.030, 0.028)
+        p.box(A.frame(92, 0.508, 0.0065), 0.026, 0.026, 0.0045, "metal", 0, 0.0014)
+        fit.armscye(p, side)
         out.append(p)
         out.append(bracer(fit, side))
     return out
@@ -155,19 +164,19 @@ def bracer(fit, side):
     A = fit.fore[side]
     p = Part("bracer_" + side, "lowerarm_" + side)
     flare = lambda s, q: (0, 0.012 * (1 - (2 * s - 1) ** 2) * (1 if q > 0.5 else -1) * abs(2 * q - 1))
-    p.plate(A, (-102, 102), (0.28, 0.80), 0.006, 0.0045, prof=PLAIN, nu=7, nv=2, corner=0.016, shape=flare)
-    p.plate(A, (-36, 36), (0.355, 0.72), 0.0085, 0.006, prof=STEP, nu=3, nv=2, corner=0.010)
-    p.plate(A, (-17, 17), (0.40, 0.56), 0.0165, 0.0025, "trim", prof=THIN, flange=0, nu=2, nv=2, corner=0.004)
+    p.plate(A, (-102, 102), (0.28, 0.80), 0.004, 0.004, prof=PLAIN, nu=6, nv=2, corner=0.016, shape=flare)
+    p.plate(A, (-36, 36), (0.355, 0.72), 0.0060, 0.0055, prof=STEP, flange=0, nu=2, nv=2, corner=0.010)
+    p.plate(A, (-17, 17), (0.40, 0.56), 0.0135, 0.0022, "trim", prof=THIN, flange=0, nu=2, nv=2, corner=0.004)
     for k in range(3):
-        p.box(A.frame(0, 0.43 + 0.05 * k, 0.0185), 0.020, 0.005, 0.0018, "metal", 0, 0.0006)
+        p.box(A.frame(0, 0.43 + 0.05 * k, 0.0150), 0.020, 0.005, 0.0018, "metal", 0, 0.0006)
     for a, b in ((-29, 0.385), (29, 0.69)):
-        p.bolt(A.frame(a, b, 0.0165), 0.0034, 0.0022)
-    p.plate(A, (-108, 108), (0.79, 0.87), 0.0062, 0.0065, "trim", prof=PLAIN, nu=5, nv=1, corner=0.008)
-    p.plate(A, (122, 238), (0.32, 0.86), 0.0025, 0.0040, "trim", prof=PLAIN, nu=3, nv=1, corner=0.014, flange=0)      # the inside of the arm is what its wearer sees
+        p.bolt(A.frame(a, b, 0.0125), 0.0034, 0.0022)
+    p.plate(A, (-108, 108), (0.79, 0.87), 0.0045, 0.0055, "trim", prof=PLAIN, nu=5, nv=1, corner=0.008)
+    p.plate(A, (122, 238), (0.32, 0.86), 0.0025, 0.0030, "trim", prof=THIN, nu=2, nv=1, corner=0.014, flange=0)      # the inside of the arm is what its wearer sees
     for b in (0.355, 0.61):
-        p.plate(A, (96, 264), (b, b + 0.085), 0.0085, 0.003, "strap", "strap", THIN, nu=5, nv=1, flange=0)
-        p.box(A.frame(76, b + 0.0425, 0.0095), 0.026, 0.026, 0.0045, "metal", 0.004, 0.0014)
-        p.box(A.frame(76, b + 0.0425, 0.0138), 0.012, 0.016, 0.0018, "trim", 0, 0)
+        p.plate(A, (96, 264), (b, b + 0.085), 0.0060, 0.0025, "strap", "strap", THIN, nu=5, nv=1, flange=0)
+        p.box(A.frame(76, b + 0.0425, 0.0070), 0.026, 0.026, 0.0045, "metal", 0, 0.0014)
+        p.box(A.frame(76, b + 0.0425, 0.0113), 0.012, 0.016, 0.0018, "trim", 0, 0)
     return p
 
 
@@ -257,14 +266,14 @@ def legs(fit):
     c = F.along((0, 0, fit.pelvis.z + 0.060))
     w = 0.024 / F.L
     p = Part("belt", "pelvis")
-    p.plate(F, (-180, 180), (c - w, c + w), 0.0055, 0.0045, "strap", "strap", THIN, nu=32, nv=1, flange=0)
-    p.box(F.frame(0, c, 0.0095), 0.058, 0.042, 0.006, "metal", 0.007, 0.0018)
-    p.box(F.frame(0, c, 0.0152), 0.036, 0.026, 0.0025, "trim", 0.004, 0.0008)
-    for a in (-52, 52, -100, 100, 150, -150):
-        p.box(F.frame(a, c, 0.0095), 0.014, 0.046, 0.0045, "trim", 0.003, 0.0012)
+    p.plate(F, (-180, 180), (c - w, c + w), 0.0040, 0.0040, "strap", "strap", THIN, nu=32, nv=1, flange=0)
+    p.box(F.frame(0, c, 0.0075), 0.058, 0.042, 0.006, "metal", 0.007, 0.0018)
+    p.box(F.frame(0, c, 0.0132), 0.036, 0.026, 0.0025, "trim", 0.004, 0.0008)
+    for a in (-34, 34, -96, 96, 158, -158):
+        p.box(F.frame(a, c, 0.0075), 0.014, 0.046, 0.0045, "trim", 0.003, 0.0012)
     out.append(p)
     for s in (1, -1):
-        for name, a, size in (("pouch", 31, (0.064, 0.072, 0.032)), ("pouch_side", 77, (0.058, 0.074, 0.032))):
+        for name, a, size in (("pouch", 122, (0.064, 0.072, 0.032)), ("pouch_side", 72, (0.058, 0.074, 0.032))):
             p = Part(name, "pelvis")
             o, x, y, z = fit.hang(a * s, c)
             pouch(p, (o - y * 0.013, x, y, z), *size)
@@ -273,16 +282,16 @@ def legs(fit):
         T, C = fit.thigh[side], fit.calf[side]
         p = Part("thigh_" + side, "thigh_" + side)
         arch = lambda u, q: (0, -0.030 * q * (1 - (2 * u - 1) ** 2) + 0.020 * (1 - q) * (1 - u))
-        p.plate(T, (-58, 80), (0.23, 0.70), 0.0065, 0.006, prof=LIP, nu=7, nv=3, corner=(0.045, 0.020, 0.026, 0.026), shape=arch)
-        p.plate(T, (6, 66), (0.31, 0.60), 0.0100, 0.006, prof=STEP, nu=3, nv=3, corner=(0.024, 0.024, 0.024, 0.024))
-        p.plate(T, (-45, -10), (0.36, 0.60), 0.0100, 0.0045, "trim", prof=PLAIN, nu=2, nv=2, corner=0.012)
-        for b in (0.43, 0.48, 0.53):
-            p.box(T.frame(-27, b, 0.0140), 0.036, 0.007, 0.0030, "metal", 0, 0.001)
+        p.plate(T, (-58, 80), (0.285, 0.70), 0.0045, 0.0055, prof=LIP, nu=7, nv=3, corner=(0.045, 0.020, 0.026, 0.026), shape=arch)
+        p.plate(T, (6, 66), (0.345, 0.61), 0.0075, 0.0055, prof=STEP, flange=0, nu=3, nv=3, corner=(0.024, 0.024, 0.024, 0.024))
+        p.plate(T, (-45, -10), (0.385, 0.605), 0.0075, 0.0040, "trim", prof=PLAIN, flange=0, nu=2, nv=2, corner=0.012)
+        for b in (0.445, 0.495, 0.545):
+            p.box(T.frame(-27, b, 0.0110), 0.036, 0.007, 0.0030, "metal", 0, 0.001)
         if side == "r":
-            p.plate(T, (20, 52), (0.355, 0.385), 0.0185, 0.003, "accent", prof=THIN, nu=2, nv=1, corner=0.004)
-        for a, b in ((14, 0.56), (58, 0.35), (58, 0.56), (-50, 0.64), (72, 0.66), (72, 0.28)):
-            p.bolt(T.frame(a, b, 0.0185 if 10 < a < 60 else 0.0100), 0.0046, 0.003)
-        for b in (0.33, 0.56):
+            p.plate(T, (20, 52), (0.390, 0.420), 0.0155, 0.003, "accent", prof=THIN, nu=2, nv=1, corner=0.004)
+        for a, b in ((14, 0.56), (58, 0.385), (58, 0.56), (-50, 0.64), (72, 0.66), (72, 0.335)):
+            p.bolt(T.frame(a, b, 0.0150 if 10 < a < 60 else 0.0075), 0.0046, 0.003)
+        for b in (0.36, 0.56):
             p.plate(T, (74, 306), (b, b + 0.062), 0.004, 0.003, "strap", "strap", THIN, nu=9, nv=1, flange=0)
             p.buckle(T.frame(90, b + 0.031, 0.0065), 0.032, 0.030)
         out.append(p)

@@ -4,10 +4,10 @@ namespace SpaceAdventure.Game;
 // geometry for poses.py. Headless, no network. Names that start with POSED are
 // skeleton poses made here for a stress test; the game has no such clip.
 public partial class PoseReview : Node3D {
-  static Dictionary<string,string> Set(string s)=>s=="bulwark"?new(){["head"]="armor.helmet.bulwark",["chest"]="armor.suit.bulwark",["legs"]="armor.legs.bulwark",["feet"]="armor.boots.bulwark",["back"]="pack.scout"}:s=="raider"?new(){["head"]="armor.helmet.raider",["chest"]="armor.suit.raider",["legs"]="armor.legs.raider",["feet"]="armor.boots.scout",["back"]="pack.scout"}:s=="iron"?new(){["head"]="armor.helmet.scout",["chest"]="armor.plate.iron",["legs"]="armor.legs.scout",["feet"]="armor.boots.scout",["back"]="pack.scout"}:Scout;
-  static readonly Dictionary<string,string> Scout=new(){["head"]="armor.helmet.scout",["chest"]="armor.suit.scout",["legs"]="armor.legs.scout",["feet"]="armor.boots.scout",["back"]="pack.scout"};
+  static Dictionary<string,string> Set(string s)=>s=="bulwark"?new(){["head"]="armor.helmet.bulwark",["chest"]="armor.suit.bulwark",["legs"]="armor.legs.bulwark",["feet"]="armor.boots.bulwark",["hands"]="armor.gloves.bulwark",["back"]="pack.scout"}:s=="raider"?new(){["head"]="armor.helmet.raider",["chest"]="armor.suit.raider",["legs"]="armor.legs.raider",["feet"]="armor.boots.scout",["back"]="pack.scout"}:s=="iron"?new(){["head"]="armor.helmet.scout",["chest"]="armor.plate.iron",["hands"]="armor.gloves.scout",["legs"]="armor.legs.scout",["feet"]="armor.boots.scout",["back"]="pack.scout"}:Scout;
+  static readonly Dictionary<string,string> Scout=new(){["hands"]="armor.gloves.scout",["head"]="armor.helmet.scout",["chest"]="armor.suit.scout",["legs"]="armor.legs.scout",["feet"]="armor.boots.scout",["back"]="pack.scout"};
   sealed class Part { public MeshInstance3D Mi; public Skeleton3D Sk; public int Surf; public Vector3[] Src; public int[] B; public float[] W; public int[] Bone; public int[] Tri; public int Group; public string Name; }
-  public override void _Ready(){ try{ Run(); }catch(Exception e){ GD.Print("FAIL ",e); GetTree().Quit(1);} }
+  public override async void _Ready(){ try{ await Run(); }catch(Exception e){ GD.Print("FAIL ",e); GetTree().Quit(1);} }
   static string Arg(string k,string d){ var a=OS.GetCmdlineUserArgs(); int i=Array.IndexOf(a,k); return i<0?d:a[i+1]; }
   static void Turn(Skeleton3D sk,string bone,float x,float y=0,float z=0){
     int b=BoneMirror.Find(sk,bone), p=sk.GetBoneParent(b);
@@ -15,12 +15,19 @@ public partial class PoseReview : Node3D {
     var g=sk.GetBoneGlobalPose(b).Basis.Orthonormalized(); var pg=p<0?Basis.Identity:sk.GetBoneGlobalPose(p).Basis.Orthonormalized();
     sk.SetBonePoseRotation(b,(pg.Inverse()*r*g).GetRotationQuaternion());
   }
+  // The hands and elbows the game gives a body with this weapon (ThirdPersonHold, then HandIk): run by hand on a posed skeleton.
+  async System.Threading.Tasks.Task<Action> Grip(AssetRegistry reg,Node3D model,Skeleton3D body,string item,string cls){
+    var had=body.GetChildren().ToHashSet(); EntityViews.Hold(reg,model,item,w=>{},cls.StartsWith("_melee"),cls);
+    for(int i=0;i<8;i++) await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+    var add=body.GetChildren().Where(n=>!had.Contains(n)).ToList(); var tp=add.OfType<ThirdPersonHold>().Single(); var ik=add.OfType<HandIk>().Single();
+    return ()=>{ tp._ProcessModificationWithDelta(1); ik._ProcessModificationWithDelta(1); if(Arg("-pull","")!="") GD.Print($"PULL {cls} {tp.Pull:F3} short {tp.Short:F3}"); };
+  }
   // name, clip, time, then bone turns in skeleton space (+x = lean back / leg forward is decided by sign below)
   static List<(string name,string clip,double t,Action<Skeleton3D> pose)> Poses(){
     var l=new List<(string,string,double,Action<Skeleton3D>)>();
     void C(string c,int n,double len){ for(int i=0;i<n;i++) l.Add(($"{c}@{i}",c,len*i/n,null)); }
     C("idle",1,2.5);C("walk",12,1.23);C("sprint",12,.8);C("sit",1,2);C("sit_drive",1,2);C("crawl",4,1.3);C("downed_idle",1,3);C("die",3,2.3);C("revive",4,1);
-    C("idle_armed",1,2.5);C("sprint_armed",4,.8);C("walk_armed",4,1.23);C("attack_melee2h",3,.87);C("attack_spin_melee2h",3,1);C("hit",2,.33);
+    C("idle_armed",1,2.5);C("idle_armed_pistol",1,2.5);C("idle_armed_melee2h",1,2.5);C("sprint_armed",4,.8);C("walk_armed",4,1.23);C("attack_melee2h",3,.87);C("attack_spin_melee2h",3,1);C("sit_armed",1,2);C("hit",2,.33);C("hit_armed",2,.33);
     void Leg(Skeleton3D s,string d,float hip,float knee){ Turn(s,"thigh_"+d,hip); Turn(s,"calf_"+d,-knee); }
     void Spine(Skeleton3D s,float x,float y,float z){ foreach(var b in new[]{"spine_01","spine_02","spine_03"}) Turn(s,b,x/3,y/3,z/3); }
     l.Add(("POSED half squat","idle",0,s=>{Leg(s,"l",55,95);Leg(s,"r",55,95);Spine(s,-20,0,0);}));
@@ -32,7 +39,7 @@ public partial class PoseReview : Node3D {
     l.Add(("POSED twist 45","idle",0,s=>Spine(s,0,45,0)));
     l.Add(("POSED high knee","idle",0,s=>Leg(s,"l",100,110)));
     return l; }
-  void Run(){
+  async System.Threading.Tasks.Task Run(){
     CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
     string outDir=Arg("-out","."); var ids=Arg("-builds","").Split(','); var poses=Poses();
     File.WriteAllLines(outDir+"/poses.txt",poses.Select(p=>p.name));
@@ -41,7 +48,7 @@ public partial class PoseReview : Node3D {
       Node3D model=null; ulong t0=Time.GetTicksUsec(); reg.Attach(id,this,m=>model=m); ulong t1=Time.GetTicksUsec();
       var nodes=new Dictionary<string,Node3D>(); EntityViews.Dress(reg,x=>x,model,Set(Arg("-set","scout")),new(),nodes); ulong t2=Time.GetTicksUsec();
       GD.Print($"TIME {id} body {(t1-t0)/1000.0:F1} ms dress {(t2-t1)/1000.0:F1} ms");
-      if(nodes.Count!=5) throw new Exception("dress "+nodes.Count);
+      if(nodes.Count!=Set(Arg("-set","scout")).Count) throw new Exception("dress "+nodes.Count);
       var ap=AssetRegistry.Descendants<AnimationPlayer>(model).First(); CharacterAnim.For(model); ap.CallbackModeProcess=AnimationMixer.AnimationCallbackModeProcess.Manual;
       var body=AssetRegistry.Descendants<Skeleton3D>(model).First(); var parts=new List<Part>();
       foreach(var mi in AssetRegistry.Descendants<MeshInstance3D>(model)){
@@ -51,10 +58,14 @@ public partial class PoseReview : Node3D {
           int g=!gear?(n.StartsWith("head")||n.StartsWith("hair")?8:n.StartsWith("arms")?9:0):n.Contains("__belt")?1:n.Contains("__pouch")?2:n.Contains("__abs")?3:n.Contains("__thigh")?4:n.Contains("__back")?5:n.Contains("__chest")?6:7;
           parts.Add(new Part{Mi=mi,Sk=sk,Surf=k,Src=a[0].AsVector3Array(),B=a[(int)Mesh.ArrayType.Bones].AsInt32Array(),W=a[(int)Mesh.ArrayType.Weights].AsFloat32Array(),Bone=bn,Tri=a[(int)Mesh.ArrayType.Index].AsInt32Array(),Group=g,Name=n}); } }
       var extra=AssetRegistry.Descendants<Node>(model).Where(n=>n is BoneMirror).OrderBy(n=>n.ProcessPriority).ToList();
+      Action rifle=await Grip(reg,model,body,"weapon.pulse",""), pistol=await Grip(reg,model,body,"weapon.sidearm","_pistol"), blade=await Grip(reg,model,body,"melee.greatsword","_melee2h");
       using var f=new BinaryWriter(File.Create(outDir+"/"+id.Replace('~','_')+".fit")); f.Write(parts.Count); f.Write(poses.Count);
       foreach(var p in parts){ f.Write(p.Name); f.Write(p.Group); f.Write(p.Src.Length); f.Write(p.Tri.Length); foreach(int t in p.Tri) f.Write(t); foreach(var v in p.Src){f.Write(v.X);f.Write(v.Y);f.Write(v.Z);} }
       foreach(var ps in poses){
         ap.Play(ps.clip); ap.Seek(ps.t,true); ps.pose?.Invoke(body);
+        // The weapon is drawn in for a short arm over a few frames (ThirdPersonHold.Pull): let it settle, from the clip each time.
+        var hold=ps.clip.EndsWith("_armed")?rifle:ps.clip.EndsWith("_pistol")?pistol:ps.clip.EndsWith("_melee2h")?blade:null;
+        if(hold!=null) for(int i=0;i<20;i++){ ap.Seek(ps.t,true); hold(); }
         foreach(var e in extra) e._Process(0);
         foreach(var p in parts){ var pal=new Transform3D[p.Bone.Length]; for(int i=0;i<pal.Length;i++) pal[i]=p.Sk.GetBoneGlobalPose(p.Bone[i])*p.Mi.Skin.GetBindPose(i);
           int inf=p.B.Length/p.Src.Length;

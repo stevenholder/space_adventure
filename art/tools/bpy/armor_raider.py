@@ -8,7 +8,7 @@ from mathutils import Vector
 from armor_bulwark import RIDGE, ROLL, keel, rivets
 from armor_fit import BELLY
 from armor_kit import LIP, PAD, PLAIN, STEP, THIN, Part
-from armor_scout import pouch
+from armor_scout import neck_sleeve, pouch
 
 
 def fang(p, base, out, down, length, r, mat="bone", n=6):
@@ -73,53 +73,53 @@ def suit(fit):
     p = Part("chest", "spine_03")
     st = Part("chest_strap", "spine_03")      # named so a body build lifts it off the skin with the plates
     under = lambda s: max(0, math.sin(math.pi * min(max((abs(360 * s - 180) - 58) / 90, 0), 1)))       # it narrows below the arm
-    st.plate(F, (-180, 180), (0.545, 0.665), 0.0100, 0.004, "leather", "leather", THIN, nu=26, nv=1, flange=0,
-             shape=lambda s, q: (0, -0.034 * q * under(s)), bulge=lambda s, q: 0.005 * under(s))
+    st.plate(F, (-180, 180), (0.545, 0.665), 0.0055, 0.004, "leather", "leather", THIN, nu=26, nv=1, flange=0,
+             shape=lambda s, q: (0, -0.034 * q * under(s)), bulge=lambda s, q: 0.003 * under(s))
     fit.ride(st, 0, lambda q: fit.flank(q, 62, 145))
-    p.plate(F, (-24, 66), (0.500, 0.900), 0.0115, 0.0085, "rust", "trim", ROLL, nu=6, nv=4, corner=(0.050, 0.016, 0.060, 0.020),
+    p.plate(F, (-24, 66), (0.500, 0.900), 0.0070, 0.0075, "rust", "trim", ROLL, flange=0, nu=6, nv=4, corner=(0.050, 0.016, 0.060, 0.020),
             shape=lambda s, q: (0.010 * math.sin(9 * q), 0.007 * math.sin(11 * s)))
-    p.plate(F, (-2, 50), (0.525, 0.665), 0.0190, 0.005, "iron", "trim", PLAIN, nu=3, nv=2, corner=(0.006, 0.026, 0.010, 0.018))
-    p.plate(F, (16, 60), (0.770, 0.815), 0.0185, 0.003, "accent", "trim", THIN, nu=3, nv=1, corner=(0.002, 0.014, 0.004, 0.010))
-    rivets(p, F, [(3, 0.545), (44, 0.550), (3, 0.645), (46, 0.645)], 0.0235, 0.0062)
-    rivets(p, F, [(-14, 0.72), (-6, 0.86), (56, 0.72), (38, 0.875), (-15, 0.55)], 0.0180, 0.0062)
-    p.plate(F, (-64, -28), (0.565, 0.645), 0.0095, 0.004, "iron", "trim", PLAIN, nu=2, nv=1, corner=0.012, flange=0)
-    p.buckle(F.frame(-36, 0.605, 0.0135), 0.048, 0.036)
+    p.plate(F, (-2, 50), (0.525, 0.665), 0.0125, 0.0045, "iron", "trim", PLAIN, nu=3, nv=2, corner=(0.006, 0.026, 0.010, 0.018))
+    p.plate(F, (16, 60), (0.770, 0.815), 0.0125, 0.003, "accent", "trim", THIN, nu=3, nv=1, corner=(0.002, 0.014, 0.004, 0.010))
+    rivets(p, F, [(3, 0.545), (44, 0.550), (3, 0.645), (46, 0.645)], 0.0170, 0.0062)
+    rivets(p, F, [(-14, 0.72), (-6, 0.86), (56, 0.72), (38, 0.875), (-15, 0.55)], 0.0125, 0.0062)
+    p.plate(F, (-64, -28), (0.565, 0.645), 0.0080, 0.004, "iron", "trim", PLAIN, nu=2, nv=1, corner=0.012, flange=0)
+    p.buckle(F.frame(-36, 0.605, 0.0120), 0.048, 0.036)
     # Crossed straps, shoulder to ribs, over front and back.
     for a0, a1 in ((-34, 34), (180 + 40, 180 - 40)):
-        path = [F.at(a0 + (a1 - a0) * t, 0.86 - 0.33 * t, 0.0205 if a0 < 0 else 0.010) for t in (k / 8 for k in range(9))]
+        path = [F.at(a0 + (a1 - a0) * t, 0.86 - 0.33 * t, 0.0205 if a0 < 0 else 0.0060) for t in (k / 8 for k in range(9))]
         nrm = [F.normal(a0 + (a1 - a0) * t, 0.86 - 0.33 * t) for t in (k / 8 for k in range(9))]
         if a0 > 0:
             p.strip(path, nrm, 0.050, 0.005, "leather")
     for a in (-28, 152, 208):
-        p.disc(F.frame(a, 0.62, 0.010), 0.016, 0.006, "metal", 10, 0.002, "trim")
+        p.disc(F.frame(a, 0.62, 0.0070), 0.016, 0.006, "metal", 10, 0.002, "trim")
     # Teeth on a cord across the open side.
     cord = [(-62 + 9.5 * k, 0.800 - 0.065 * math.sin(math.pi * k / 6)) for k in range(7)]
-    p.rod([F.at(a, b, 0.010) for a, b in cord], 0.0026, "leather", 5)
+    p.rod([F.at(a, b, 0.0065) for a, b in cord], 0.0026, "leather", 5)
     for k, (a, b) in enumerate(cord[1:-1]):
-        o, _, _, z = F.frame(a, b, 0.010)
+        o, _, _, z = F.frame(a, b, 0.0065)
         fang(p, o, Vector((0, 0, -1)) + z * 0.25, Vector((0, 0, -1)) - z * 0.1, 0.044 + 0.014 * (k % 2), 0.0092)
-    path, nrm = fit.over_shoulder(-0.106, 0.016)
+    path, nrm = fit.over_shoulder(-0.106, 0.0075, h=0.0095, tuck=0.004, front=(0.87,))
     fit.shoulder_strap(st, path, nrm, 0.052, 0.005, "leather")
-    path, nrm = fit.over_shoulder(0.106, 0.016)
-    fit.shoulder_strap(st, path, nrm, 0.042, 0.005, "leather")
+    path, nrm = fit.over_shoulder(0.106, 0.0075, h=0.0095, tuck=0.004, front=(0.640, 0.695, 0.750, 0.80))      # the open side: down to the band
+    fit.shoulder_strap(st, path, nrm, 0.042, 0.005, "leather", soft=path[4].z)
     out += [p, st]
 
     # A plate for the back, cut from a door.
     p = Part("back", "spine_03")
-    p.plate(F, (136, 226), (0.44, 0.84), 0.0145, 0.006, "rust", "trim", ROLL, nu=6, nv=3, corner=(0.016, 0.044, 0.030, 0.012), shape=lambda s, q: (0, 0.008 * math.sin(8 * s)))
-    p.plate(F, (150, 212), (0.52, 0.59), 0.0205, 0.004, "iron", "trim", PLAIN, nu=4, nv=1, corner=0.006)
-    rivets(p, F, [(156, 0.555), (206, 0.555), (146, 0.78), (214, 0.78), (146, 0.47), (214, 0.50)], 0.0215, 0.006)
+    p.plate(F, (136, 226), (0.44, 0.84), 0.0085, 0.006, "rust", "trim", ROLL, nu=6, nv=3, corner=(0.016, 0.044, 0.030, 0.012), shape=lambda s, q: (0, 0.008 * math.sin(8 * s)))
+    p.plate(F, (150, 212), (0.52, 0.59), 0.0130, 0.004, "iron", "trim", PLAIN, nu=4, nv=1, corner=0.006)
+    rivets(p, F, [(156, 0.555), (206, 0.555), (146, 0.78), (214, 0.78), (146, 0.47), (214, 0.50)], 0.0135, 0.006)
     out.append(p)
 
     W = fit.waist                                       # the torso field swells over a chest
     p = Part("abs_band", "spine_02", fit.of_skin)     # leather gives with the waist; what is riveted on does not
-    p.plate(W, (-180, 180), (0.255, 0.335), 0.0065, 0.004, "leather", "leather", THIN, nu=26, nv=1, flange=0)
+    p.plate(W, (-180, 180), (0.255, 0.335), 0.0045, 0.0035, "leather", "leather", THIN, nu=26, nv=1, flange=0)
     out.append(p)
     p = Part("abs_strap", "spine_02")
     p.bone = BELLY["abs_hi"]
-    p.plate(W, (-50, -8), (0.215, 0.375), 0.0105, 0.006, "rust", "trim", PLAIN, nu=4, nv=2, corner=(0.020, 0.010, 0.014, 0.006), flange=0.004)
-    p.plate(W, (0, 34), (0.235, 0.385), 0.0105, 0.005, "iron", "trim", PLAIN, nu=3, nv=2, corner=(0.008, 0.020, 0.006, 0.014), flange=0.004)
-    rivets(p, W, [(-44, 0.30), (-14, 0.34), (5, 0.27), (28, 0.35)], 0.0160, 0.0052)
+    p.plate(W, (-50, -8), (0.215, 0.375), 0.0075, 0.005, "rust", "trim", PLAIN, nu=4, nv=2, corner=(0.020, 0.010, 0.014, 0.006), flange=0.004)
+    p.plate(W, (0, 34), (0.235, 0.385), 0.0075, 0.0045, "iron", "trim", PLAIN, nu=3, nv=2, corner=(0.008, 0.020, 0.006, 0.014), flange=0.004)
+    rivets(p, W, [(-44, 0.30), (-14, 0.34), (5, 0.27), (28, 0.35)], 0.0120, 0.0052)
     out.append(p)
 
     D, A = fit.shoulder["l"], fit.arm["l"]
@@ -138,6 +138,7 @@ def suit(fit):
         fang(p, o + z * 0.004, z, z + Vector((-0.5, 0, 0.5)), n, 0.0125)
     p.bone = p.home
     p.plate(A, (76, 284), (0.44, 0.53), 0.004, 0.004, "leather", "leather", THIN, nu=7, nv=1, flange=0)
+    fit.armscye(p, "l", "leather", a=(44, 142), b=62)
     out.append(p)
 
     # Hide wraps, right arm and both wrists.
@@ -161,9 +162,9 @@ def legs(fit):
     c = F.along((0, 0, fit.pelvis.z + 0.060))
     w = 0.027 / F.L
     p = Part("belt", "pelvis")
-    p.plate(F, (-180, 180), (c - w, c + w), 0.0055, 0.0055, "leather", "leather", THIN, nu=32, nv=1, flange=0)
-    p.disc(F.frame(0, c, 0.0105), 0.025, 0.009, "iron", 12, 0.004, "bone")
-    rivets(p, F, [(a, c) for a in (-24, 24, 60, 100, 140, 180, -140, -100, -60)], 0.0105, 0.0070)
+    p.plate(F, (-180, 180), (c - w, c + w), 0.0040, 0.0045, "leather", "leather", THIN, nu=32, nv=1, flange=0)
+    p.disc(F.frame(0, c, 0.0080), 0.025, 0.009, "iron", 12, 0.004, "bone")
+    rivets(p, F, [(a, c) for a in (-24, 24, 60, 100, 140, 180, -140, -100, -60)], 0.0080, 0.0070)
     out.append(p)
 
     def hang(name, a, make):
@@ -180,26 +181,26 @@ def legs(fit):
         q.box((o - y * 0.010, x, y, z), 0.050, 0.030, 0.008, "leather", 0.005, 0.002, foot=True)
         for k, n in ((-1, 0.060), (0, 0.078), (1, 0.052)):
             fang(q, o + x * 0.016 * k - y * 0.020 + z * 0.004, -y + z * 0.15, -y - z * 0.15, n, 0.0072)
-    hang("pouch", -32, bag)
+    hang("pouch", -120, bag)
     hang("pouch_side", 74, bones)
-    hang("pouch_side", -78, bag)
+    hang("pouch_side", -74, bag)
     for side, s in (("r", 1), ("l", -1)):
         T, C = fit.thigh[side], fit.calf[side]
         p = Part("thigh_" + side, "thigh_" + side)
         if side == "r":
-            p.plate(T, (-54, 88), (0.21, 0.69), 0.0095, 0.007, "rust", "trim", ROLL, nu=7, nv=4, corner=(0.050, 0.020, 0.020, 0.036), flange=0.005,
+            p.plate(T, (-54, 88), (0.275, 0.69), 0.0060, 0.006, "rust", "trim", ROLL, nu=7, nv=4, corner=(0.050, 0.020, 0.020, 0.036), flange=0.005,
                     shape=lambda u, q: (0.006 * math.sin(9 * q), 0.012 * math.sin(7 * u) * q))
-            p.plate(T, (0, 64), (0.40, 0.58), 0.0145, 0.005, "iron", "trim", PLAIN, nu=3, nv=2, corner=(0.010, 0.024, 0.008, 0.018))
-            rivets(p, T, [(8, 0.43), (56, 0.45), (8, 0.555), (54, 0.55)], 0.0195, 0.006)
-            rivets(p, T, [(-38, 0.36), (-40, 0.62), (74, 0.27), (74, 0.64)], 0.0155, 0.006)
-            for b in (0.30, 0.56):
+            p.plate(T, (0, 64), (0.40, 0.58), 0.0100, 0.0045, "iron", "trim", PLAIN, nu=3, nv=2, corner=(0.010, 0.024, 0.008, 0.018))
+            rivets(p, T, [(8, 0.43), (56, 0.45), (8, 0.555), (54, 0.55)], 0.0145, 0.006)
+            rivets(p, T, [(-38, 0.40), (-40, 0.62), (74, 0.34), (74, 0.64)], 0.0110, 0.006)
+            for b in (0.35, 0.56):
                 p.plate(T, (80, 312), (b, b + 0.070), 0.0045, 0.004, "leather", "leather", THIN, nu=9, nv=1, flange=0)
         else:
             for k in range(3):                                      # bound with hide
                 b = 0.32 + 0.115 * k
                 p.plate(T, (-178, 178), (b, b + 0.105), 0.0045, 0.004, "leather", "leather", PAD, nu=14, nv=1, flange=0, shape=lambda u, q, k=k: (0, 0.016 * math.sin(2 * math.pi * u + 2 * k)))
-            p.plate(T, (20, 60), (0.36, 0.60), 0.0110, 0.005, "iron", "trim", PLAIN, nu=2, nv=3, corner=(0.012, 0.004, 0.016, 0.008), flange=0.004)
-            rivets(p, T, [(40, 0.39), (40, 0.57)], 0.0160, 0.006)
+            p.plate(T, (20, 60), (0.36, 0.60), 0.0085, 0.0045, "iron", "trim", PLAIN, nu=2, nv=3, corner=(0.012, 0.004, 0.016, 0.008), flange=0.004)
+            rivets(p, T, [(40, 0.39), (40, 0.57)], 0.0130, 0.006)
         out.append(p)
         p = Part("knee_" + side, "calf_" + side)
         p.plate(C, (-62, 62), (-0.10, 0.13), 0.0115, 0.006, "leather", "leather", PAD, nu=6, nv=2, corner=0.024, flange=0.005)
@@ -233,15 +234,15 @@ def plate_iron(fit):
     p = Part("chest", "spine_03")
     st = Part("chest_strap", "spine_03")
     scoop = lambda s, q: (0, -0.034 * q * (1 - (2 * s - 1) ** 2) ** 2 + 0.014 * (1 - q) * (abs(2 * s - 1) - 1))
-    p.plate(F, (-72, 72), (0.44, 0.92), 0.0165, 0.012, "iron", "trim", ROLL, nu=12, nv=7, corner=(0.020, 0.020, 0.034, 0.034), shape=scoop, bulge=keel(0.016, 0.7), flange=0.006)
+    p.plate(F, (-72, 72), (0.44, 0.92), 0.0100, 0.0095, "iron", "trim", ROLL, nu=12, nv=7, corner=(0.020, 0.020, 0.034, 0.034), shape=scoop, bulge=keel(0.013, 0.7), flange=0.006)
     for s in (1, -1):
-        rivets(p, F, [(a * s, b) for a, b in ((62, 0.50), (64, 0.60), (64, 0.70), (24, 0.475), (44, 0.480))], 0.0295, 0.0065)
+        rivets(p, F, [(a * s, b) for a, b in ((62, 0.50), (64, 0.60), (64, 0.70), (24, 0.475), (44, 0.480))], 0.0180, 0.0065)
         k = len(st.v)
         for b in (0.455, 0.545):                                # clear of the armpit
-            st.plate(F, (66 * s, 132 * s), (b, b + 0.055), 0.0120, 0.0045, "leather", "leather", THIN, nu=5, nv=1, flange=0)
-        st.buckle(F.frame(84 * s, 0.455 + 0.0275, 0.0150), 0.040, 0.034)
+            st.plate(F, (66 * s, 132 * s), (b, b + 0.055), 0.0070, 0.004, "leather", "leather", THIN, nu=5, nv=1, flange=0)
+        st.buckle(F.frame(84 * s, 0.455 + 0.0275, 0.0100), 0.040, 0.034)
         fit.ride(st, k, lambda q: fit.flank(q, 70, 128, 12))
-        path, nrm = fit.over_shoulder(-0.098 * s, 0.013, h=0.0345, edge=0.88, tail=0.70, back=-0.076 * s)
+        path, nrm = fit.over_shoulder(-0.098 * s, 0.0075, h=0.0245, edge=0.88, tail=0.70, back=-0.076 * s)
         fit.shoulder_strap(st, path, nrm, 0.046, 0.005, "leather", fast=2)
         for i, j, t in ((-1, -2, 0.012), (-1, -2, 0.032)):              # riveted to the back plate
             y = (path[j] - path[i]).normalized()
@@ -250,17 +251,17 @@ def plate_iron(fit):
                 st.bolt((path[i] + y * t + z * 0.004 + z.cross(y) * x, y, z.cross(y), z), 0.0050, 0.003)
         o, z, y = path[0], nrm[0], (path[1] - path[0]).normalized()
         st.buckle((o + y * 0.018 + z * 0.0045, y, z.cross(y), z), 0.054, 0.034)
-    out = [p, st]
+    out = [p, st, neck_sleeve(fit)]
     p = Part("back", "spine_03")
-    p.plate(F, (124, 236), (0.40, 0.90), 0.0220, 0.008, "iron", "trim", ROLL, nu=9, nv=5, corner=(0.030, 0.030, 0.060, 0.060), bulge=lambda s, q: 0.0, flange=0.006)
-    rivets(p, F, [(180 + a * s, b) for s in (1, -1) for a, b in ((48, 0.55), (48, 0.67), (38, 0.45))], 0.0300, 0.0065)
+    p.plate(F, (124, 236), (0.40, 0.90), 0.0105, 0.0075, "iron", "trim", ROLL, nu=9, nv=5, corner=(0.030, 0.030, 0.060, 0.060), bulge=lambda s, q: 0.0, flange=0.006)
+    rivets(p, F, [(180 + a * s, b) for s in (1, -1) for a, b in ((48, 0.55), (48, 0.67), (38, 0.45))], 0.0165, 0.0065)
     out.append(p)
-    for name, b0, b1, w, lift in (("abs_hi", 0.315, 0.475, 52, 0.0100), ("abs_lo", 0.190, 0.345, 48, 0.0030)):
+    for name, b0, b1, w, lift in (("abs_hi", 0.315, 0.475, 52, 0.0060), ("abs_lo", 0.190, 0.345, 48, 0.0010)):
         p = Part(name, "spine_02" if name == "abs_hi" else "spine_01")
         p.bone = BELLY[name]
-        p.plate(F, (-w, w), (b0, b1), 0.0060 + lift, 0.0080, "iron", "trim", ROLL, nu=10, nv=1, corner=(0.030, 0.030, 0.008, 0.008), bulge=keel(0.010, 0.7), flange=0.005,
+        p.plate(F, (-w, w), (b0, b1), 0.0045 + lift, 0.0070, "iron", "trim", ROLL, nu=10, nv=1, corner=(0.030, 0.030, 0.008, 0.008), bulge=keel(0.010, 0.7), flange=0.005,
                 shape=lambda s, q: (0, 0.012 * (1 - q) * (abs(2 * s - 1) - 1)))
-        rivets(p, F, [(a, b0 + 0.085) for a in (-42, -23, 23, 42)], 0.0145 + lift, 0.0060)
+        rivets(p, F, [(a, b0 + 0.085) for a in (-42, -23, 23, 42)], 0.0110 + lift, 0.0060)
         out.append(p)
     return out
 

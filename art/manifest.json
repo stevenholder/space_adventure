@@ -2114,7 +2114,7 @@
     {
       "id": "armor.suit.scout",
       "file": "armor/suit_scout.glb",
-      "tris": 8962,
+      "tris": 8792,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2132,6 +2132,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2162,13 +2165,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2191,7 +2196,7 @@
     {
       "id": "armor.suit.scout@npc.grunt",
       "file": "armor/suit_scout.grunt.glb",
-      "tris": 8987,
+      "tris": 8732,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2209,6 +2214,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2239,13 +2247,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2268,7 +2278,7 @@
     {
       "id": "armor.suit.scout@npc.shopkeeper",
       "file": "armor/suit_scout.shopkeeper.glb",
-      "tris": 8987,
+      "tris": 8694,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2286,6 +2296,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2316,13 +2329,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2345,7 +2360,7 @@
     {
       "id": "armor.suit.scout@npc.dispatcher",
       "file": "armor/suit_scout.dispatcher.glb",
-      "tris": 8890,
+      "tris": 8538,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2363,6 +2378,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2393,13 +2411,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2422,7 +2442,7 @@
     {
       "id": "armor.suit.scout@char.ubc",
       "file": "armor/suit_scout.char.ubc.glb",
-      "tris": 8992,
+      "tris": 8955,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2440,6 +2460,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2470,13 +2493,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2499,7 +2524,7 @@
     {
       "id": "armor.suit.scout@char.player.f",
       "file": "armor/suit_scout.char.player.f.glb",
-      "tris": 8786,
+      "tris": 8649,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2517,6 +2542,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2547,13 +2575,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2576,7 +2606,7 @@
     {
       "id": "armor.suit.scout@char.ubc.f",
       "file": "armor/suit_scout.char.ubc.f.glb",
-      "tris": 8990,
+      "tris": 8739,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2594,6 +2624,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2624,13 +2657,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2653,7 +2688,7 @@
     {
       "id": "armor.suit.scout@char.player",
       "file": "armor/suit_scout.char.player.glb",
-      "tris": 8896,
+      "tris": 8945,
       "license": "CC0",
       "source": "recipes/armor.suit.scout.json",
       "description": "Wearable armor.suit.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -2671,6 +2706,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter": [
+          "armor_boot"
         ],
         "spine_01__abs_lo": [
           "armor_trim",
@@ -2701,13 +2739,15 @@
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r": [
           "armor_trim",
           "armor_plate",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -2730,13 +2770,16 @@
     {
       "id": "armor.plate.iron",
       "file": "armor/plate_iron.glb",
-      "tris": 3168,
+      "tris": 3639,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -2765,6 +2808,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -2778,13 +2823,16 @@
     {
       "id": "armor.plate.iron@npc.grunt",
       "file": "armor/plate_iron.grunt.glb",
-      "tris": 3212,
+      "tris": 3548,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -2813,6 +2861,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -2826,13 +2876,16 @@
     {
       "id": "armor.plate.iron@npc.shopkeeper",
       "file": "armor/plate_iron.shopkeeper.glb",
-      "tris": 3224,
+      "tris": 3542,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -2861,6 +2914,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -2874,13 +2929,16 @@
     {
       "id": "armor.plate.iron@npc.dispatcher",
       "file": "armor/plate_iron.dispatcher.glb",
-      "tris": 3168,
+      "tris": 3459,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -2909,6 +2967,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -2922,13 +2982,16 @@
     {
       "id": "armor.plate.iron@char.ubc",
       "file": "armor/plate_iron.char.ubc.glb",
-      "tris": 3180,
+      "tris": 3631,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -2957,6 +3020,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -2970,13 +3035,16 @@
     {
       "id": "armor.plate.iron@char.player.f",
       "file": "armor/plate_iron.char.player.f.glb",
-      "tris": 3276,
+      "tris": 3788,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -3005,6 +3073,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -3018,13 +3088,16 @@
     {
       "id": "armor.plate.iron@char.ubc.f",
       "file": "armor/plate_iron.char.ubc.f.glb",
-      "tris": 3180,
+      "tris": 3691,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -3053,6 +3126,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -3066,13 +3141,16 @@
     {
       "id": "armor.plate.iron@char.player",
       "file": "armor/plate_iron.char.player.glb",
-      "tris": 3168,
+      "tris": 3862,
       "license": "CC0",
       "source": "recipes/armor.plate.iron.json",
       "description": "Wearable armor.plate.iron: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
       "source_url": "tools/bpy/armor.py",
       "author": "Space Adventure",
       "surfaces": {
+        "neck_01__gaiter.002": [
+          "armor_boot"
+        ],
         "spine_01__abs_lo.002": [
           "armor_iron",
           "armor_trim",
@@ -3101,6 +3179,8 @@
       },
       "pbr": true,
       "textures": [
+        "tex/armor_boot.png",
+        "tex/armor_boot_n.png",
         "tex/armor_iron.png",
         "tex/armor_iron_n.png",
         "tex/armor_leather.png",
@@ -3114,7 +3194,7 @@
     {
       "id": "armor.legs.scout",
       "file": "armor/legs_scout.glb",
-      "tris": 7252,
+      "tris": 7180,
       "license": "CC0",
       "source": "recipes/armor.legs.scout.json",
       "description": "Wearable armor.legs.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -3300,7 +3380,7 @@
     {
       "id": "armor.legs.scout@npc.shopkeeper",
       "file": "armor/legs_scout.shopkeeper.glb",
-      "tris": 7364,
+      "tris": 7292,
       "license": "CC0",
       "source": "recipes/armor.legs.scout.json",
       "description": "Wearable armor.legs.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -3393,7 +3473,7 @@
     {
       "id": "armor.legs.scout@npc.dispatcher",
       "file": "armor/legs_scout.dispatcher.glb",
-      "tris": 7252,
+      "tris": 7180,
       "license": "CC0",
       "source": "recipes/armor.legs.scout.json",
       "description": "Wearable armor.legs.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -3486,7 +3566,7 @@
     {
       "id": "armor.legs.scout@char.ubc",
       "file": "armor/legs_scout.char.ubc.glb",
-      "tris": 7364,
+      "tris": 7292,
       "license": "CC0",
       "source": "recipes/armor.legs.scout.json",
       "description": "Wearable armor.legs.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -3579,7 +3659,7 @@
     {
       "id": "armor.legs.scout@char.player.f",
       "file": "armor/legs_scout.char.player.f.glb",
-      "tris": 7252,
+      "tris": 7180,
       "license": "CC0",
       "source": "recipes/armor.legs.scout.json",
       "description": "Wearable armor.legs.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -3672,7 +3752,7 @@
     {
       "id": "armor.legs.scout@char.ubc.f",
       "file": "armor/legs_scout.char.ubc.f.glb",
-      "tris": 7308,
+      "tris": 7236,
       "license": "CC0",
       "source": "recipes/armor.legs.scout.json",
       "description": "Wearable armor.legs.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -3765,7 +3845,7 @@
     {
       "id": "armor.legs.scout@char.player",
       "file": "armor/legs_scout.char.player.glb",
-      "tris": 7252,
+      "tris": 7180,
       "license": "CC0",
       "source": "recipes/armor.legs.scout.json",
       "description": "Wearable armor.legs.scout: skinned over the shared humanoid skeleton, authored at bulk 1.0 (tools/bpy/body.py ARMOR). Bind pose, no clips; follows whatever the wearer plays.",
@@ -5402,7 +5482,7 @@
     {
       "id": "armor.suit.bulwark",
       "file": "armor/suit_bulwark.glb",
-      "tris": 8672,
+      "tris": 8784,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5420,6 +5500,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5451,13 +5534,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -5480,7 +5565,7 @@
     {
       "id": "armor.suit.bulwark@npc.grunt",
       "file": "armor/suit_bulwark.grunt.glb",
-      "tris": 8854,
+      "tris": 8666,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5498,6 +5583,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5529,13 +5617,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -5558,7 +5648,7 @@
     {
       "id": "armor.suit.bulwark@npc.shopkeeper",
       "file": "armor/suit_bulwark.shopkeeper.glb",
-      "tris": 8768,
+      "tris": 8660,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5576,6 +5666,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5607,13 +5700,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -5636,7 +5731,7 @@
     {
       "id": "armor.suit.bulwark@npc.dispatcher",
       "file": "armor/suit_bulwark.dispatcher.glb",
-      "tris": 8622,
+      "tris": 8488,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5654,6 +5749,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5685,13 +5783,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -5714,7 +5814,7 @@
     {
       "id": "armor.suit.bulwark@char.ubc",
       "file": "armor/suit_bulwark.char.ubc.glb",
-      "tris": 8814,
+      "tris": 8869,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5732,6 +5832,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5763,13 +5866,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -5792,7 +5897,7 @@
     {
       "id": "armor.suit.bulwark@char.player.f",
       "file": "armor/suit_bulwark.char.player.f.glb",
-      "tris": 8576,
+      "tris": 8711,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5810,6 +5915,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5841,13 +5949,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -5870,7 +5980,7 @@
     {
       "id": "armor.suit.bulwark@char.ubc.f",
       "file": "armor/suit_bulwark.char.ubc.f.glb",
-      "tris": 8672,
+      "tris": 8751,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5888,6 +5998,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5919,13 +6032,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -5948,7 +6063,7 @@
     {
       "id": "armor.suit.bulwark@char.player",
       "file": "armor/suit_bulwark.char.player.glb",
-      "tris": 8632,
+      "tris": 8879,
       "license": "CC0",
       "source": "recipes/armor.suit.bulwark.json",
       "description": "Bulwark suit: wide chest and back plates, a gorget, layered pauldrons, long vambraces. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -5966,6 +6081,9 @@
           "armor_trim",
           "armor_metal",
           "armor_strap"
+        ],
+        "neck_01__gaiter.001": [
+          "armor_boot"
         ],
         "spine_01__abs_lo.001": [
           "armor_heavy",
@@ -5997,13 +6115,15 @@
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ],
         "upperarm_r__pauldron_r.001": [
           "armor_heavy",
           "armor_trim",
           "armor_metal",
-          "armor_strap"
+          "armor_strap",
+          "armor_boot"
         ]
       },
       "pbr": true,
@@ -7770,7 +7890,7 @@
     {
       "id": "armor.suit.raider",
       "file": "armor/suit_raider.glb",
-      "tris": 7456,
+      "tris": 7643,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -7844,7 +7964,7 @@
     {
       "id": "armor.suit.raider@npc.grunt",
       "file": "armor/suit_raider.grunt.glb",
-      "tris": 7492,
+      "tris": 7658,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -7918,7 +8038,7 @@
     {
       "id": "armor.suit.raider@npc.shopkeeper",
       "file": "armor/suit_raider.shopkeeper.glb",
-      "tris": 7492,
+      "tris": 7658,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -7992,7 +8112,7 @@
     {
       "id": "armor.suit.raider@npc.dispatcher",
       "file": "armor/suit_raider.dispatcher.glb",
-      "tris": 7516,
+      "tris": 7660,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8066,7 +8186,7 @@
     {
       "id": "armor.suit.raider@char.ubc",
       "file": "armor/suit_raider.char.ubc.glb",
-      "tris": 7504,
+      "tris": 7672,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8140,7 +8260,7 @@
     {
       "id": "armor.suit.raider@char.player.f",
       "file": "armor/suit_raider.char.player.f.glb",
-      "tris": 7468,
+      "tris": 7632,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8214,7 +8334,7 @@
     {
       "id": "armor.suit.raider@char.ubc.f",
       "file": "armor/suit_raider.char.ubc.f.glb",
-      "tris": 7410,
+      "tris": 7581,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8288,7 +8408,7 @@
     {
       "id": "armor.suit.raider@char.player",
       "file": "armor/suit_raider.char.player.glb",
-      "tris": 7380,
+      "tris": 7532,
       "license": "CC0",
       "source": "recipes/armor.suit.raider.json",
       "description": "Raider harness: a lopsided chest plate, one spiked pauldron, crossed straps. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8544,7 +8664,7 @@
     {
       "id": "armor.legs.raider@npc.shopkeeper",
       "file": "armor/legs_raider.shopkeeper.glb",
-      "tris": 6468,
+      "tris": 6434,
       "license": "CC0",
       "source": "recipes/armor.legs.raider.json",
       "description": "Raider legs: a strap belt with a pouch, one thigh plate, knee pads. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8635,7 +8755,7 @@
     {
       "id": "armor.legs.raider@npc.dispatcher",
       "file": "armor/legs_raider.dispatcher.glb",
-      "tris": 6360,
+      "tris": 6326,
       "license": "CC0",
       "source": "recipes/armor.legs.raider.json",
       "description": "Raider legs: a strap belt with a pouch, one thigh plate, knee pads. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8726,7 +8846,7 @@
     {
       "id": "armor.legs.raider@char.ubc",
       "file": "armor/legs_raider.char.ubc.glb",
-      "tris": 6436,
+      "tris": 6402,
       "license": "CC0",
       "source": "recipes/armor.legs.raider.json",
       "description": "Raider legs: a strap belt with a pouch, one thigh plate, knee pads. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8817,7 +8937,7 @@
     {
       "id": "armor.legs.raider@char.player.f",
       "file": "armor/legs_raider.char.player.f.glb",
-      "tris": 6392,
+      "tris": 6358,
       "license": "CC0",
       "source": "recipes/armor.legs.raider.json",
       "description": "Raider legs: a strap belt with a pouch, one thigh plate, knee pads. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8908,7 +9028,7 @@
     {
       "id": "armor.legs.raider@char.ubc.f",
       "file": "armor/legs_raider.char.ubc.f.glb",
-      "tris": 6268,
+      "tris": 6234,
       "license": "CC0",
       "source": "recipes/armor.legs.raider.json",
       "description": "Raider legs: a strap belt with a pouch, one thigh plate, knee pads. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
@@ -8999,7 +9119,7 @@
     {
       "id": "armor.legs.raider@char.player",
       "file": "armor/legs_raider.char.player.glb",
-      "tris": 6372,
+      "tris": 6338,
       "license": "CC0",
       "source": "recipes/armor.legs.raider.json",
       "description": "Raider legs: a strap belt with a pouch, one thigh plate, knee pads. Rigid plates on the shared humanoid skeleton (tools/bpy/armor.py), real materials with generated textures.",
