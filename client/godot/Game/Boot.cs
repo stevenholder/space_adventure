@@ -899,12 +899,12 @@ namespace SpaceAdventure.Game
                 return;
             }
 
-            if (Arg("-shuttleCapture") is string shots)
+            if ((Arg("-shuttleCapture") ?? Arg("-scoutCapture")) is string shots)
             {
                 SetProcess(false);
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
-                AddChild(new ShuttleReview { Folder = shots, Asset = Arg("-shuttle") ?? "ship.shuttle" });
+                AddChild(new ShuttleReview { Folder = shots, Asset = Arg("-shuttle") ?? (Arg("-scoutCapture") == null ? "ship.shuttle" : "ship.scout") });
                 return;
             }
 

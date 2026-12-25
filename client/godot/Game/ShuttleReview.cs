@@ -5,6 +5,7 @@ namespace SpaceAdventure.Game;
 
 // Source checkout only. Run with --resolution 1672x941 -- -shuttleCapture /absolute/folder [-shuttle ship.shuttle.rivet]
 // Views 1 to 7 stand where the approved pictures in docs/art-direction/flight do.
+// The scout: -scoutCapture /absolute/folder [-shuttle ship.scout.rivet]; its Shut is the gear, its Tilt opens the canopy.
 internal partial class ShuttleReview : Node3D
 {
     public string Folder, Asset = "ship.shuttle";
@@ -48,6 +49,28 @@ internal partial class ShuttleReview : Node3D
         ("29-seated-aisle", new(0,3.0f,3.0f), new(0,2.3f,5.0f), 82, false, 0),
     };
 
+    private static readonly (string Name, Vector3 Eye, Vector3 Target, float Fov, bool Shut, float Tilt)[] Scout = {
+        ("01-hull", new(8.3f,2.75f,8.9f), new(0,1.35f,.15f), 26, false, 0),
+        ("02-board", new(8.3f,2.75f,8.9f), new(0,1.7f,.15f), 28, false, 1),
+        ("03-side", new(17,1.6f,0), new(0,1.6f,0), 19, false, 0),
+        ("04-front", new(1.2f,2,15), new(0,1.4f,0), 19, false, 0),
+        ("05-rear", new(6.5f,3.6f,-10.5f), new(0,1.4f,-.6f), 27, false, 0),
+        ("06-below", new(4.5f,-4.2f,5.5f), new(0,1.2f,0), 38, true, 0),
+        ("07-flying", new(7.6f,.4f,8.4f), new(0,1.6f,0), 30, true, 0),
+        ("08-far", new(38,3,46), new(0,1.5f,0), 24, false, 0),
+        ("09-above", new(4.5f,11,3), new(0,1,0), 28, false, 0),
+        ("10-pilot-eye", new(0,2.15f,.85f), new(0,2.0f,2.4f), 75, false, 0),
+        ("11-pilot-down", new(0,2.15f,.85f), new(0,1.45f,1.6f), 75, false, 0),
+        ("12-pilot-left", new(0,2.15f,.85f), new(.8f,1.75f,1.3f), 75, false, 0),
+        ("13-cockpit", new(1.7f,3.3f,1.9f), new(0,1.5f,.95f), 36, false, 1),
+        ("14-seated", new(2.3f,2.9f,2.2f), new(0,1.7f,.9f), 36, false, 1),
+        ("15-seated-side", new(3.2f,2.15f,.95f), new(0,1.85f,.95f), 34, false, 1),
+        ("16-seated-shut", new(2.6f,2.7f,3.2f), new(0,2f,.7f), 34, false, 0),
+        ("17-seated-pilot-eye", new(0,2.15f,.85f), new(0,1.7f,1.7f), 75, false, 0),
+    };
+    private (string Name, Vector3 Eye, Vector3 Target, float Fov, bool Shut, float Tilt)[] views = Views;
+    private bool IsScout => Asset.StartsWith("ship.scout");
+
     public override void _Ready()
     {
         Directory.CreateDirectory(Folder);
@@ -87,6 +110,13 @@ internal partial class ShuttleReview : Node3D
             GetTree().Quit(1);
             return;
         }
+        if (IsScout)
+        {
+            views = Scout;
+            Seat("char.player", new(0, .9f, .85f), 0, "sit_drive");
+            Report();
+            return;
+        }
         // The lamps are painted into the cabin. These only light who sits in it.
         foreach (var at in new Vector3[] { new(0, 3.5f, -5.4f), new(0, 3.5f, -1.4f), new(0, 3.6f, 4.3f) })
             craft.AddChild(new OmniLight3D { Position = at, LightColor = new Color("ffcf94"), LightEnergy = .35f, OmniRange = 4.6f });
@@ -94,6 +124,11 @@ internal partial class ShuttleReview : Node3D
         Seat("char.player.f", new(-.85f, 1.4f, 4.3f), 0, "sit_drive");
         Seat("char.player.f", new(1.45f, 1.4f, -5.2f), -90, "sit");
         Seat("char.player", new(1.45f, 1.4f, -4.3f), -90, "sit");
+        Report();
+    }
+
+    private void Report()
+    {
         int triangles = 0, surfaces = 0;
         foreach (var part in AssetRegistry.Descendants<MeshInstance3D>(craft))
         {
@@ -122,23 +157,23 @@ internal partial class ShuttleReview : Node3D
         });
     }
 
-    private void Pose(bool shut)
+    private void Pose(bool shut, bool open)
     {
         foreach (var player in AssetRegistry.Descendants<AnimationPlayer>(craft))
             foreach (string clip in player.GetAnimationList())
             {
                 player.Play(clip);
-                player.Seek(shut ? player.GetAnimation(clip).Length : 0, true);
+                player.Seek((clip == "canopy" ? open : shut) ? player.GetAnimation(clip).Length : 0, true);
                 player.Pause();
             }
     }
 
     public override void _Process(double delta)
     {
-        var view = Views[frame / 4];
+        var view = views[frame / 4];
         if (frame % 4 == 0)
         {
-            Pose(view.Shut);
+            Pose(view.Shut, IsScout && view.Tilt > 0);
             // +90 about their own X: exhausts straight down.
             foreach (string pod in new[] { "nacelle.l", "nacelle.r" })
                 if (AssetRegistry.FindNode(craft, pod) is Node3D n) n.RotationDegrees = new(view.Tilt, 0, 0);
@@ -146,16 +181,16 @@ internal partial class ShuttleReview : Node3D
             // The first is the pilot: their own eye does not see their head.
             foreach (var part in AssetRegistry.Descendants<MeshInstance3D>(people.GetChild(0)))
                 if (part.Name.ToString().StartsWith("head")) part.Visible = !view.Name.EndsWith("pilot-eye");
-            craft.Position = new(0, view.Shut && view.Name != "12-shut-cabin" ? 1.5f : 0, 0);
+            craft.Position = new(0, view.Shut && !IsScout && view.Name != "12-shut-cabin" ? 1.5f : 0, 0);
             eye.Fov = view.Fov;
             eye.LookAtFromPosition(craft.Position + view.Eye, craft.Position + view.Target, Vector3.Up);
-            GetNode<Node3D>("floor").Visible = view.Eye.Y > 0;
+            GetNode<Node3D>("floor").Visible = view.Eye.Y > 0 && !(IsScout && view.Shut);
         }
         if (++frame % 4 != 0) return;
         using var image = GetViewport().GetTexture().GetImage();
         bool saved = image != null && image.SavePng(Path.Combine(Folder, view.Name + ".png")) == Error.Ok;
         if (!saved) GD.PushError("Could not capture " + view.Name);
-        if (saved && frame < Views.Length * 4) return;
+        if (saved && frame < views.Length * 4) return;
         SetProcess(false);
         GetTree().Quit(saved ? 0 : 1);
     }
