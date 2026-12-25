@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 
@@ -1098,6 +1099,7 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 	lines := map[string]bool{}
+	reg.Ferries = slices.DeleteFunc(reg.Ferries, func(f Ferry) bool { return f.nowhere(reg) })
 	for i := range reg.Ferries {
 		f := &reg.Ferries[i]
 		if err := f.check(reg); err != nil {

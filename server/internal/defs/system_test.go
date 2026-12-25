@@ -15,6 +15,9 @@ func TestSystemLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(reg.Ferries) != 4 { // one to a zone Haven does not have would be left out
+		t.Errorf("%d shuttle lines", len(reg.Ferries))
+	}
 	apart := func(a, b string) float64 {
 		p, q := reg.PlaceByID(a), reg.PlaceByID(b)
 		if p == nil || q == nil {
