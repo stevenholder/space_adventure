@@ -45,7 +45,7 @@ for (const f of readdirSync(dir)) if (!listed.has(f)) bad.push(`${f} is in no ca
 
 const game = path.resolve(art, '..', 'client', 'godot', 'Game')
 const code = readdirSync(game, { recursive: true }).filter(f => f.endsWith('.cs')).map(f => readFileSync(path.join(game, f), 'utf8')).join('\n')
-for (const [, name] of code.matchAll(/\b(?:Play|PlayAt|Loop|Own|Invoke)\((?:on \? )?"([a-z]+\.[a-z_]+)"/g))
+for (const [, name] of code.matchAll(/\b(?:Play|PlayAt|Loop|Own|Sound\?\.Invoke)\((?:on \? )?"([a-z]+\.[a-z_]+)"/g))
   if (!names.has(name)) bad.push(`the client plays "${name}", which the catalog does not have`)
 for (const name of names)
   if (!code.includes(`"${name}"`) && !name.startsWith('shot.')) bad.push(`${name}: nothing in the client plays it`)
