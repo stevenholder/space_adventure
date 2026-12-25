@@ -1770,6 +1770,8 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return s.lockCmd(c, req)
 	case protocol.OpVehicleBreach:
 		return s.breachCmd(c, req)
+	case protocol.OpEmote:
+		return s.emoteCmd(c, req)
 	}
 	pos, look, eye := s.poseOf(c)
 	var result protocol.CmdResult

@@ -39,7 +39,7 @@ namespace SpaceAdventure.Game
         /// <summary>Clips that play once and hold: dying, flinching, a creature's attack, and the first-person fire and reload.</summary>
         internal static bool OneShot(string name) =>
             name == "die" || name == "revive" || name.StartsWith("fp_fire") || name.StartsWith("fp_reload") || name.StartsWith("hit")
-            || name.StartsWith("jump") || name == "roll" || name == "climb" || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack") || name.StartsWith("act_");
+            || name.StartsWith("jump") || name == "roll" || name == "climb" || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack") || name.StartsWith("act_") || name is "emote_yes" or "emote_no";
 
         /// <summary>
         /// Hold family suffix ("" or "_pistol"): `name + Class` when the body
@@ -87,13 +87,16 @@ namespace SpaceAdventure.Game
             _flinchUntil = now + _player.GetAnimation(clip).Length;
         }
 
+        /// <summary>How long one of the body's clips runs, s; 0 when it has none by that name.</summary>
+        public double LengthOf(string clip) => _player.HasAnimation(clip) ? _player.GetAnimation(clip).Length : 0;
+
         /// <summary>A walking or running body keeps its legs going: a flinch or a swing shows from the waist up. (Not a two-hander's: its left hand has to let go in time, which ThirdPersonHold reads off the clip.)</summary>
         private bool OnTheMove(string clip) => _gait > 0 && !_wasDowned && _turns?.Acts?.Play(clip, whole: true) == true;
 
         /// <summary>The arms do something once, whatever the legs do: `act_throw`, `act_use`, `act_reach`.</summary>
         public void Act(string clip) => _turns?.Acts?.Play(clip);
 
-        /// <summary>The loop a body standing still works in (`work_kneel`, `work_swing`), or "".</summary>
+        /// <summary>The loop a body standing still works in (`work_kneel`, `work_swing`) or shows itself in (`emote_*`), or "".</summary>
         public string Work = "";
 
         /// <summary>Long enough not to snap, short enough not to moonwalk.</summary>

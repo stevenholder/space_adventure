@@ -317,6 +317,12 @@ station the hands go to it again and again; crafting by hand, picking up a struc
 on one knee with empty hands. A flinch or a one-handed swing on the move no
 longer stops the legs.
 
+**Gestures.** H lists six (dance, yes, no, fold arms, talk, on the phone); a
+click or its number plays one for everybody, with the weapon put away. While
+yours plays you see your own body from 3 m behind and the mouse turns the
+camera, not the body. A step, a jump, the trigger, a hit or a seat ends it;
+yes and no end by themselves (defaults, open to review).
+
 **A jump is seen.** A player off the ground plays `jump` (as long as a jump
 on level ground hangs, 0.92 s), then `fall` until it lands, and `land` when
 it comes down standing; armed, the gun stays where it was held. It reads the

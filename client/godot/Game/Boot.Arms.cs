@@ -335,6 +335,9 @@ namespace SpaceAdventure.Game
             Check("act: the left hand throws as the right one does, and with a gun it is sent to the same place", right.DistanceTo(sk.GetBoneGlobalRest(sk.FindBone("hand_r")).Origin) > .1f
                 && Thrown(ActLayer.Hands.Left, "hand_l").DistanceTo(mirror) < .001f && Thrown(ActLayer.Hands.Hold, "").DistanceTo(mirror) < .001f);
             Check("act: it comes and goes", ActLayer.Weight(0, .9) == 0f && ActLayer.Weight(.3, .9) == 1f && ActLayer.Weight(.9, .9) == 0f);
+            Check("emote: a step, a jump or the trigger ends it, and looking about does not", !EndsEmote(new LocalInput { Look = new Sim.Vec3(1, 0, 0) })
+                && EndsEmote(new LocalInput { MoveX = 1 }) && EndsEmote(new LocalInput { MoveY = -1 }) && EndsEmote(new LocalInput { ActionMask = Net.Action.Jump }) && EndsEmote(new LocalInput { FirePressed = true }));
+            Check("emote: numbered from 1, each once", UI.EmoteView.On(1) == "dance" && UI.EmoteView.On(0) == null && UI.EmoteView.On(7) == null && UI.EmoteView.All.Select(e => e.Id).Distinct().Count() == 6);
             model.Free();
         }
 

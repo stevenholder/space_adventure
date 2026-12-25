@@ -285,7 +285,9 @@ namespace SpaceAdventure.Game
         /// <summary>A `hit` event named this body as the victim: flinch.</summary>
         public void OnHit(uint victim)
         {
-            if (_views.TryGetValue(victim, out var v)) v.Anim?.Hit(Clock.Now);
+            if (!_views.TryGetValue(victim, out var v)) return;
+            EndEmote(v);
+            v.Anim?.Hit(Clock.Now);
         }
 
         private string ModelFor(uint id, ushort type, string label, string def)
@@ -337,8 +339,10 @@ namespace SpaceAdventure.Game
         public void OnAct(uint id, ActEvent act)
         {
             if (!_views.TryGetValue(id, out var v)) return;
+            EndEmote(v);
             switch (act.Kind)
             {
+                case ActEvent.Emote: Work(v, "emote:" + act.Detail, 0); break;
                 case ActEvent.Reload: v.Grip?.Reload(act.Ticks / (double)Rules.TickHz); break;
                 case ActEvent.Throw: v.Anim?.Act("act_throw"); break;
                 case ActEvent.Use: v.Anim?.Act("act_use"); break;
@@ -346,6 +350,12 @@ namespace SpaceAdventure.Game
                 case ActEvent.Work: Work(v, act.Detail, act.Ticks / (double)Rules.TickHz); break;
                 case ActEvent.Stop: Work(v, "", 0); break;
             }
+        }
+
+        /// <summary>A gesture ends when the body goes, is hit, or does anything else.</summary>
+        private void EndEmote(EntityView v)
+        {
+            if (v.Anim != null && v.Anim.Work.StartsWith("emote_")) Work(v, "", 0);
         }
 
         /// <summary>A body kneels by somebody who is down, to revive or to kill them, or (0) nobody does any more.</summary>
@@ -362,15 +372,26 @@ namespace SpaceAdventure.Game
         /// What a body is at (`act` kind 4, or "tend"), for so long; "" ends it.
         /// It puts its weapon away for it: `gather` takes a pry bar and strikes,
         /// `gather:&lt;tool&gt;` holds that tool to the work, `craft:station` keeps
-        /// reaching for it, the rest kneel.
+        /// reaching for it, `emote:&lt;id&gt;` shows that gesture, the rest kneel.
         /// </summary>
         private void Work(EntityView v, string what, double seconds)
         {
             if (v.Anim == null) return;
-            v.WorkUntil = Clock.Now + seconds + 1;   // the stop says when; this is for one that never comes
+            string clip = what switch
+            {
+                "" or "craft:station" => "",
+                "gather" => "work_swing",
+                _ when what.StartsWith("gather:") => "",
+                _ when what.StartsWith("emote:") => "emote_" + what[6..],
+                _ => "work_kneel",
+            };
+            bool emote = clip.StartsWith("emote_");
+            if (emote && v.Anim.LengthOf(clip) <= 0) return;   // a gesture from a later version
+            // The stop says when; this is for one that never comes. A gesture that plays once ends by itself, the others when the body moves.
+            v.WorkUntil = !emote ? Clock.Now + seconds + 1 : CharacterAnim.OneShot(clip) ? Clock.Now + v.Anim.LengthOf(clip) : double.MaxValue;
             v.Tool = what == "" ? null : what == "gather" ? PryBar : what.StartsWith("gather:") ? what[7..] : "";
             v.ReachAt = what == "craft:station" ? Clock.Now + ViewModel.SwapDown : -1;
-            v.Anim.Work = what == "" || what.Contains(':') ? "" : what == "gather" ? "work_swing" : "work_kneel";
+            v.Anim.Work = clip;
             Equip(v);
         }
         private const string PryBar = "prop.prybar";
@@ -791,6 +812,7 @@ namespace SpaceAdventure.Game
         public void OnEquipped(uint id, string item)
         {
             if (!_views.TryGetValue(id, out var v)) { _pendingEquipped[id] = item; return; }
+            EndEmote(v);
             v.EquippedItem = item;
             Equip(v);
         }
@@ -818,6 +840,7 @@ namespace SpaceAdventure.Game
         private void Carry(EntityView view, bool show)
         {
             if (view.Tool != null && Clock.Now > view.WorkUntil) Work(view, "", 0);
+            if (!show || view.Dead || view.Speed > CharacterAnim.WalkAt || view.Anim?.Move is { } m && m != Sim.Move.None) EndEmote(view);
             if (view.ReachAt >= 0 && Clock.Now >= view.ReachAt)
             {
                 view.ReachAt = Clock.Now + 1.1;
@@ -946,6 +969,31 @@ namespace SpaceAdventure.Game
                         return sk.GlobalTransform * sk.GetBoneGlobalPose(i).Origin;
             return null;
         }
+
+        /// <summary>
+        /// Our own body stands where we do, whole, for a camera outside it (an
+        /// emote). Every frame after Render, which hides it again; false: it is
+        /// not there yet, or its gesture is over.
+        /// </summary>
+        public bool ShowSelf(uint id, Vec3 pos, Vec3 facing)
+        {
+            if (!_views.TryGetValue(id, out var me))
+            {
+                if (!_pendingTypes.ContainsKey(id)) return false;
+                _views[id] = me = Create(id);
+            }
+            if (me.Root == null || me.Model == null || me.Anim == null) return true;
+            Place(me.Root, pos, facing);
+            me.Root.Visible = me.Model.Visible = true;
+            if (AssetRegistry.FindNode(me.Model, "head") is GeometryInstance3D head) head.Visible = true;
+            me.HeadHiddenOn = null;
+            foreach (string slot in HeadSlots) if (me.WornNodes.TryGetValue(slot, out Node3D piece)) piece.Visible = true;
+            DriveLocal(me, 0f, false, false);
+            return true;
+        }
+
+        /// <summary>Whether a body shows a gesture now.</summary>
+        public bool Emotes(uint id) => _views.TryGetValue(id, out var v) && v.Anim != null && v.Anim.Work.StartsWith("emote_");
 
         /// <summary>
         /// Places every entity at the interpolated pose, skipping

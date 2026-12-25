@@ -245,7 +245,7 @@ export function decodeEvent(p) {
   return { entityId, eventId, data: p.slice(10, 10 + dataLen) }
 }
 // `act` (docs/MOVES.md "Shown actions"): u8 kind | u16 ticks | detail, UTF-8.
-export const ACT = { STOP: 0, RELOAD: 1, THROW: 2, USE: 3, WORK: 4, REACH: 5 }
+export const ACT = { STOP: 0, RELOAD: 1, THROW: 2, USE: 3, WORK: 4, REACH: 5, EMOTE: 6 }
 export function decodeAct(data) {
   const b = Buffer.from(data)
   return { kind: b.readUInt8(0), ticks: b.readUInt16LE(1), detail: b.subarray(3).toString('utf8') }
@@ -366,7 +366,7 @@ export const OP = {
   PLACE: 0x0017, CHEST_PUT: 0x0018, CHEST_TAKE: 0x0019, DELIVER: 0x001a, PICK_UP: 0x001b,
   // Phase 29: shop verbs by name, and `drop` (bag -> loot 2 m ahead).
   VEHICLE_LOCK: 0x0024, VEHICLE_BREACH: 0x0025,
-  SHOP_BUY: 0x0002, SHOP_SELL: 0x000f, SHOP_BUYBACK: 0x0014, DROP: 0x001c, LOOT: 0x0026,
+  SHOP_BUY: 0x0002, SHOP_SELL: 0x000f, SHOP_BUYBACK: 0x0014, DROP: 0x001c, LOOT: 0x0026, EMOTE: 0x0029,
   // Phase 30: `repair` at a bench {uid, station}.
   REPAIR: 0x001d,
   // Phase 31: soft death.
