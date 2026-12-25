@@ -22,7 +22,7 @@ the motion has its own length.
 | 1 reload | a `reload` is accepted | the weapon's reload | empty |
 | 2 throw | a charge leaves the hand | 0 | item id |
 | 3 use | a `use` that is not a throw is accepted | 0 | item id |
-| 4 work | a channel starts: gather, craft, pick up a structure, breach | the channel | `gather`, `craft`, `pick_up`, `breach` |
+| 4 work | a channel starts: gather, craft, pick up a structure, breach | the channel | `gather` (by hand), `gather:<item id>` (with that tool), `craft` (by hand), `craft:station`, `pick_up`, `breach` |
 | 5 reach | loot, a chest, a delivery or a placement is accepted | 0 | empty |
 | 6 emote | an `emote` is accepted | 0 | emote id |
 

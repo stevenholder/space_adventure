@@ -118,6 +118,7 @@ namespace SpaceAdventure.Game
         {
             if (!DownedEvent.TryParse(ev, out DownedEvent d)) return;
             bool self = d.Body == _net.EntityId;
+            _views.OnTend(d.Body, d.Down && d.Channel != DownedEvent.ChannelNone && d.Actor != _net.EntityId ? d.Actor : 0);
             bool had = _downInfo.TryGetValue(d.Body, out DownInfo old);
             if (d.Down)
             {

@@ -39,7 +39,7 @@ namespace SpaceAdventure.Game
         /// <summary>Clips that play once and hold: dying, flinching, a creature's attack, and the first-person fire and reload.</summary>
         internal static bool OneShot(string name) =>
             name == "die" || name == "revive" || name.StartsWith("fp_fire") || name.StartsWith("fp_reload") || name.StartsWith("hit")
-            || name.StartsWith("jump") || name == "roll" || name == "climb" || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack");
+            || name.StartsWith("jump") || name == "roll" || name == "climb" || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack") || name.StartsWith("act_");
 
         /// <summary>
         /// Hold family suffix ("" or "_pistol"): `name + Class` when the body
@@ -61,7 +61,7 @@ namespace SpaceAdventure.Game
         {
             if (_current == "die" || (Move != Sim.Move.None && HasMove(Move))) return;   // the flinch is a standing one
             string clip = Armed && _player.HasAnimation("hit_armed") ? Clip(_player, "hit_armed", Class) : "hit";
-            if (!_player.HasAnimation(clip)) return;
+            if (!_player.HasAnimation(clip) || OnTheMove(clip)) return;
             _player.SpeedScale = 1f;
             _player.Play(clip, 0.04);
             _player.Seek(0, true);
@@ -79,13 +79,22 @@ namespace SpaceAdventure.Game
             // A body with a hand weapon swings its family's clip
             // (attack_melee, attack_spin_melee2h); a creature has a plain one.
             string clip = Armed ? Clip(_player, name, Class) : name;
-            if (_current == "die" || !_player.HasAnimation(clip)) return;
+            if (_current == "die" || !_player.HasAnimation(clip) || (Class != "_melee2h" && OnTheMove(clip))) return;
             _player.SpeedScale = 1f;
             _player.Play(clip, 0.06);
             _player.Seek(0, true);
             _current = clip;
             _flinchUntil = now + _player.GetAnimation(clip).Length;
         }
+
+        /// <summary>A walking or running body keeps its legs going: a flinch or a swing shows from the waist up. (Not a two-hander's: its left hand has to let go in time, which ThirdPersonHold reads off the clip.)</summary>
+        private bool OnTheMove(string clip) => _gait > 0 && !_wasDowned && _turns?.Acts?.Play(clip, whole: true) == true;
+
+        /// <summary>The arms do something once, whatever the legs do: `act_throw`, `act_use`, `act_reach`.</summary>
+        public void Act(string clip) => _turns?.Acts?.Play(clip);
+
+        /// <summary>The loop a body standing still works in (`work_kneel`, `work_swing`), or "".</summary>
+        public string Work = "";
 
         /// <summary>Long enough not to snap, short enough not to moonwalk.</summary>
         private const double Fade = 0.15;
@@ -352,6 +361,11 @@ namespace SpaceAdventure.Game
             Swing(dashing ? move : null, dt);
             bool stepping = !dead && !downed && !dashing && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
             _turns?.Look(dead || downed ? 0f : Pitch, Armed && !Class.StartsWith("_melee"), dt);
+            if (_turns?.Acts is ActLayer acts)
+            {
+                acts.Holding = !Armed ? ActLayer.Hands.Free : Class == "_melee" ? ActLayer.Hands.Left : ActLayer.Hands.Hold;
+                if (dead || downed || dashing) acts.Stop();
+            }
             bool back = _turns != null && _turns.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
             {
@@ -400,6 +414,7 @@ namespace SpaceAdventure.Game
             bool crouched = !dead && Move == Sim.Move.Crouch && HasMove(Move);
             if (crouched) want = _gait > 0 ? "crouch_walk" : "crouch_idle";
             if (Armed && !dead && _player.HasAnimation(want + "_armed")) want = Clip(_player, want + "_armed", Class);
+            if (Work != "" && !dead && gait == 0 && _player.HasAnimation(Work)) want = Work;
             bool flinching = !dead && Clock.Now < _flinchUntil;
             if (dead || flinching) _player.SpeedScale = 1f;   // one-shots run at their own length (a slowed die outlived its linger)
             else

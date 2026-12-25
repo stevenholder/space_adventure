@@ -66,6 +66,7 @@ namespace SpaceAdventure.Game
                 if (legs._root < 0 || legs._pelvis < 0 || legs._spine < 0 || legs._thighL < 0 || legs._thighR < 0
                     || sk.GetBoneParent(legs._pelvis) != legs._root || sk.GetBoneParent(legs._spine) != legs._pelvis
                     || sk.GetBoneParent(legs._thighL) != legs._pelvis || sk.GetBoneParent(legs._thighR) != legs._pelvis) return null;
+                legs.Acts = ActLayer.For(sk, player);
                 player.MixerApplied += legs.Apply;
                 return legs;
             }
@@ -112,9 +113,13 @@ namespace SpaceAdventure.Game
             return (back / 3f, pitch - back);
         }
 
+        /// <summary>What the arms do besides, on the same skeleton (null: a body without the bones for it).</summary>
+        internal ActLayer Acts { get; private set; }
+
         internal void Apply()
         {
             if (!GodotObject.IsInstanceValid(_sk)) return;
+            Acts?.Apply();
             TurnLegs();
             Tilt();
         }

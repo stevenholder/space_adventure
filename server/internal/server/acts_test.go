@@ -2,6 +2,7 @@ package server
 
 import (
 	"math"
+	"strconv"
 	"testing"
 
 	"space-adventure/server/internal/protocol"
@@ -19,7 +20,7 @@ func TestActsAreShown(t *testing.T) {
 	b := &pClient{ws: ob}
 	c := published(srv, id)
 	c.ident.Mutate(func(p *store.Player) {
-		for item, n := range map[string]int{"weapon.pulse": 1, "ammo.cell": 100, "consumable.medkit": 1, "throw.frag": 1} {
+		for item, n := range map[string]int{"weapon.pulse": 1, "ammo.cell": 100, "consumable.medkit": 1, "throw.frag": 1, "tool.drill": 1} {
 			if err := sim.AddItem(p, item, n, srv.reg); err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +66,7 @@ func TestActsAreShown(t *testing.T) {
 	srv.mu.Lock()
 	node := uint32(0)
 	for nid, e := range srv.world.Ents {
-		if e.Kind == sim.EntityKind(protocol.EntityTypeNode) && e.Health > 0 {
+		if e.Kind == sim.EntityKind(protocol.EntityTypeNode) && e.Health > 0 && srv.reg.Nodes[e.Def].Tool == "tool.drill.crude" {
 			node = nid
 			break
 		}
@@ -79,6 +80,15 @@ func TestActsAreShown(t *testing.T) {
 	}
 	do(protocol.OpGatherCancel, `{}`, protocol.StatusOK)
 	next(protocol.ActStop, "")
+
+	// With a tool the detail names it: that is what the others see in the hand.
+	do(protocol.OpEquip, `{"slot":"tool","item":"tool.drill"}`, protocol.StatusOK)
+	srv.mu.Lock()
+	at := sim.Vec(srv.world.Ents[node].Pos)
+	srv.mu.Unlock()
+	standAt(srv, c, at, c.entity.State.Facing, at.Scale(-1/at.Len())) // on it, looking down
+	do(protocol.OpGather, `{"node":`+strconv.Itoa(int(node))+`}`, protocol.StatusOK)
+	next(protocol.ActWork, "gather:tool.drill")
 }
 
 func TestPitchQ(t *testing.T) {

@@ -24,6 +24,8 @@
 //   -uiThirdReload <secs>           it reloads that long after it appears, and every 3 s from then on
 //   -uiThirdSwap <secs>:<item>      it takes that item in its hand (nothing: empty hands) that
 //            long after it appears, and what it held before 3 s later, and so on
+//   -uiThirdAct <secs>:<kind>[:<detail>]  that `act` comes in that long after it appears, for 3 s if it is
+//            work, and again every 5 s
 //   -uiThirdStrip <from>:<step>:<n>  with -uiShot x.png: also x_00.png, x_01.png ...,
 //            n pictures step s apart, the first that long after it appears; from then on time runs
 //            by the frame, so a slow machine draws every moment; the last one ends the run
@@ -32,6 +34,7 @@
 //            still of a moving clip: downed_idle, crawl, revive frames)
 
 using System;
+using System.Linq;
 using System.Globalization;
 using Godot;
 using SpaceAdventure.Net;
@@ -51,7 +54,8 @@ namespace SpaceAdventure.Game
         private double _thirdLog;
         private bool _thirdDowned;
         private float _stripFrom, _stripStep; private int _stripLeft, _stripN; private bool _stripSlow;
-        private float _thirdHeading, _thirdAim, _thirdJump = -1f, _thirdReload = -1f, _thirdSwap = -1f;
+        private float _thirdHeading, _thirdAim, _thirdJump = -1f, _thirdReload = -1f, _thirdSwap = -1f, _thirdAct = -1f;
+        private byte[] _thirdActData;
         private string _thirdOther = "";
         private Vector3 _thirdMove;
         private double _thirdBorn = -1, _thirdRevive = -1, _thirdFreeze = -1;
@@ -89,6 +93,12 @@ namespace SpaceAdventure.Game
             _thirdJump = G("-uiThirdJump", -1f);
             _thirdReload = G("-uiThirdReload", -1f);
             _thirdFreeze = G("-uiThirdFps", -1f);
+            if (Arg("-uiThirdAct")?.Split(':', 3) is { Length: >= 2 } act)
+            {
+                _thirdAct = float.Parse(act[0], CultureInfo.InvariantCulture);
+                byte kind = byte.Parse(act[1]);
+                _thirdActData = new byte[] { kind, (byte)(kind == ActEvent.Work ? 60 : 0), 0 }.Concat(System.Text.Encoding.UTF8.GetBytes(act.Length > 2 ? act[2] : "")).ToArray();
+            }
             if (Arg("-uiThirdSwap")?.Split(':') is { Length: 2 } swap) (_thirdSwap, _thirdOther) = (float.Parse(swap[0], CultureInfo.InvariantCulture), swap[1]);
             if (Arg("-uiThirdStrip")?.Split(':') is { Length: 3 } strip)
             {
@@ -171,6 +181,11 @@ namespace SpaceAdventure.Game
             }
             v.Anim?.Air(rise);
             if (_thirdReload >= 0f && now - _thirdBorn >= _thirdReload && v.Grip is { ReloadU: < 0f } grip) { grip.Reload(2); _thirdReload += 3; }
+            if (_thirdAct >= 0f && now - _thirdBorn >= _thirdAct && ActEvent.TryParse(_thirdActData, out ActEvent act))
+            {
+                _thirdAct += 5;
+                _views.OnAct(ThirdId, act);
+            }
             if (_thirdSwap >= 0f && now - _thirdBorn >= _thirdSwap)
             {
                 string was = v.EquippedItem;
@@ -275,6 +290,54 @@ namespace SpaceAdventure.Game
             }
         }
     
+        /// <summary>-selftest: a motion made for the right hand, from the left one: its mirror image, however the two arms' bones lie at rest.</summary>
+        private static void ActChecks(System.Action<string, bool> Check)
+        {
+            var model = new Node3D();
+            var sk = new Skeleton3D { Name = "sk" };
+            var player = new AnimationPlayer();
+            model.AddChild(sk);
+            model.AddChild(player);
+            var clip = new Animation { Length = 0.9f };
+            foreach ((string bone, string parent, Vector3 at) in new[] { ("spine_01", "", new Vector3(0, 1, 0)), ("spine_02", "spine_01", new Vector3(0, .1f, 0)), ("spine_03", "spine_02", new Vector3(0, .1f, 0)),
+                ("clavicle_r", "spine_03", new Vector3(.05f, .2f, 0)), ("upperarm_r", "clavicle_r", new Vector3(.15f, 0, 0)), ("lowerarm_r", "upperarm_r", new Vector3(.02f, -.3f, 0)), ("hand_r", "lowerarm_r", new Vector3(.01f, -.25f, .04f)),
+                ("clavicle_l", "spine_03", new Vector3(-.05f, .2f, 0)), ("upperarm_l", "clavicle_l", new Vector3(-.15f, 0, 0)), ("lowerarm_l", "upperarm_l", new Vector3(-.02f, -.3f, 0)), ("hand_l", "lowerarm_l", new Vector3(-.01f, -.25f, .04f)) })
+            {
+                int b = sk.AddBone(bone);
+                if (parent != "") sk.SetBoneParent(b, sk.FindBone(parent));
+                // Where it is, is the same on both sides; how its own axes lie is not.
+                Transform3D above = parent == "" ? Transform3D.Identity : sk.GetBoneGlobalRest(sk.FindBone(parent));
+                var stands = new Transform3D(new Basis(Quaternion.FromEuler(new Vector3(.4f * b, 1.1f * b, -.3f * b))), (parent == "" ? Vector3.Zero : above.Origin) + at);
+                sk.SetBoneRest(b, above.AffineInverse() * stands);
+                sk.ResetBonePose(b);
+                int track = clip.AddTrack(Animation.TrackType.Rotation3D);
+                clip.TrackSetPath(track, $"sk:{bone}");
+                clip.RotationTrackInsertKey(track, 0, (sk.GetBonePoseRotation(b) * Quaternion.FromEuler(new Vector3(.5f, -.2f * b, .3f))).Normalized());
+            }
+            var library = new AnimationLibrary();
+            library.AddAnimation("act_throw", clip);
+            player.AddAnimationLibrary("", library);
+            var acts = ActLayer.For(sk, player);
+            Vector3 Thrown(ActLayer.Hands holding, string hand)
+            {
+                sk.ResetBonePoses();
+                acts.Holding = holding;
+                acts.Play("act_throw");
+                acts.Skip(0.4);
+                acts.Apply();
+                int chest = sk.FindBone("spine_03");
+                Transform3D at = Transform3D.Identity;
+                if (holding == ActLayer.Hands.Hold) at = (Transform3D)sk.GetMeta(ActLayer.HandMeta);
+                else for (int b = sk.FindBone(hand); b != chest; b = sk.GetBoneParent(b)) at = sk.GetBonePose(b) * at;   // off the tree: no global poses
+                return sk.GetBoneGlobalRest(chest) * at.Origin;
+            }
+            Vector3 right = Thrown(ActLayer.Hands.Free, "hand_r"), mirror = right * new Vector3(-1, 1, 1);
+            Check("act: the left hand throws as the right one does, and with a gun it is sent to the same place", right.DistanceTo(sk.GetBoneGlobalRest(sk.FindBone("hand_r")).Origin) > .1f
+                && Thrown(ActLayer.Hands.Left, "hand_l").DistanceTo(mirror) < .001f && Thrown(ActLayer.Hands.Hold, "").DistanceTo(mirror) < .001f);
+            Check("act: it comes and goes", ActLayer.Weight(0, .9) == 0f && ActLayer.Weight(.3, .9) == 1f && ActLayer.Weight(.9, .9) == 0f);
+            model.Free();
+        }
+
         /// <summary>-selftest: the legs turn the way the body moves and the chest does not.</summary>
         private static void LegChecks(System.Action<string, bool> Check)
         {
@@ -340,6 +403,7 @@ namespace SpaceAdventure.Game
                 && CharacterAnim.CrawlRate(0f) == CharacterAnim.CrawlMinRate && CharacterAnim.CrawlRate(9f) == CharacterAnim.CrawlMaxRate);
             Check("downed: the crawl clip is timed to the server's crawl", Mathf.IsEqualApprox(CharacterAnim.CrawlClipSpeed, (float)Rules.CrawlSpeed));
             LegChecks(Check);
+            ActChecks(Check);
             Check("jump: a jump shows at once, a fall after 0.15 s, a kerb never",
                 CharacterAnim.AirStart(0.02f, 4.4f) == "jump" && CharacterAnim.AirStart(0.1f, -1f) == null && CharacterAnim.AirStart(0.2f, -1f) == "fall"
                 && CharacterAnim.OneShot("jump_armed_pistol") && CharacterAnim.OneShot("land") && !CharacterAnim.OneShot("fall"));
