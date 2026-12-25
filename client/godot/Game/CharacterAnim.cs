@@ -89,6 +89,9 @@ namespace SpaceAdventure.Game
 
         /// <summary>Long enough not to snap, short enough not to moonwalk.</summary>
         private const double Fade = 0.15;
+        /// <summary>A weapon going down or coming up (docs/MOVES.md "Weapon swap").</summary>
+        private const double DrawFade = ViewModel.SwapDown;
+        private bool _armedLast;
 
         private readonly AnimationPlayer _player;
         private string _current;
@@ -328,7 +331,7 @@ namespace SpaceAdventure.Game
         {
             float dt = Mathf.Max((float)Clock.Dt, 0f);
             bool stepping = !dead && !downed && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
-            _turns?.Look(dead || downed ? 0f : Pitch, Armed && !Class.StartsWith("_melee"));
+            _turns?.Look(dead || downed ? 0f : Pitch, Armed && !Class.StartsWith("_melee"), dt);
             bool back = _turns != null && _turns.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
             {
@@ -385,7 +388,8 @@ namespace SpaceAdventure.Game
             }
             if (want == _current) return;
             if (!_player.HasAnimation(want)) return;
-            _player.Play(want, Fade);
+            _player.Play(want, Armed != _armedLast ? DrawFade : Fade);
+            _armedLast = Armed;
             _current = want;
         }
 

@@ -55,8 +55,6 @@ namespace SpaceAdventure.Game
         public bool Cruising, Charging;
         /// <summary>A ship whose engines do not run.</summary>
         public bool EnginesOff;
-        /// <summary>The Downed value the weapon's visibility was last set for.</summary>
-        public bool DownDrawn;
 
         /// <summary>Set once the model loads, null for anything without clips.</summary>
         public CharacterAnim Anim;
@@ -71,6 +69,10 @@ namespace SpaceAdventure.Game
         /// <summary>How its hands hold that: null for a creature, an empty hand, or in the first frames.</summary>
         public ThirdPersonHold Grip => Held != null && GodotObject.IsInstanceValid(Held) ? Held.GetChildren().OfType<AlignToForearm>().FirstOrDefault()?.Tp : null;
         public string HeldItem = "";
+        /// <summary>When the weapon in the hand is down and the next one comes up (docs/MOVES.md "Weapon swap"); -1: no swap.</summary>
+        public double SwapAt = -1;
+        /// <summary>Frames the weapon has been in the hand: it is posed on the third, and hidden until then.</summary>
+        public int HeldFrames;
 
         /// <summary>Armor by slot: what the wire says is worn, and what is drawn.</summary>
         public readonly Dictionary<string, string> Worn = new Dictionary<string, string>();
@@ -319,7 +321,9 @@ namespace SpaceAdventure.Game
 
         public void OnAttack(uint attacker)
         {
-            if (_views.TryGetValue(attacker, out var v)) v.Anim?.Attack(Clock.Now, Defs.SwingClip(v.EquippedItem ?? ""));
+            if (!_views.TryGetValue(attacker, out var v)) return;
+            if (v.SwapAt >= 0) Take(v);   // an NPC does not wait for its swap
+            v.Anim?.Attack(Clock.Now, Defs.SwingClip(v.EquippedItem ?? ""));
         }
 
         /// <summary>A body does something its rows do not say (`act`).</summary>
@@ -680,14 +684,33 @@ namespace SpaceAdventure.Game
         /// hold is the SERVER's answer: items.json gives weapon.pulse an
         /// `asset`, exactly as entity defs do. Called from both the equip
         /// event and the model load because either can arrive first.
+        /// A body that holds something lowers it first; Carry puts the next one there.
         /// </summary>
         private void Equip(EntityView view)
         {
             if (view.Model == null) return;
-            if (view.HeldItem == view.EquippedItem) return;
+            bool same = view.HeldItem == view.EquippedItem;
+            if (view.Held != null && view.Anim != null && (same || view.Held.IsVisibleInTree()))
+            {
+                view.Anim.Armed = same;
+                view.SwapAt = same ? -1 : view.SwapAt >= 0 ? view.SwapAt : Clock.Now + ViewModel.SwapDown;
+            }
+            else if (!same) Take(view);
+        }
 
+        /// <summary>Every frame: the next weapon once the old one is down, and whether the one in the hand shows.</summary>
+        private void Carry(EntityView view, bool show)
+        {
+            if (view.SwapAt >= 0 && Clock.Now >= view.SwapAt) Take(view);
+            if (view.Held != null) view.Held.Visible = show && ++view.HeldFrames > 3;
+        }
+
+        /// <summary>The weapon it should hold, in its hand now.</summary>
+        private void Take(EntityView view)
+        {
+            view.SwapAt = -1;
             if (view.Held != null) { view.Held.QueueFree(); view.Held = null; }
-            view.HeldItem = view.EquippedItem;
+            string item = view.HeldItem = view.EquippedItem;
             if (view.Anim != null) { view.Anim.Armed = false; view.Anim.Class = Defs.HoldSuffix(view.EquippedItem ?? ""); }
             if (string.IsNullOrEmpty(view.EquippedItem)) return;
 
@@ -696,7 +719,10 @@ namespace SpaceAdventure.Game
 
             Hold(_assets, view.Model, asset, blade: Defs.Item(view.EquippedItem)?.Melee != null, holdClass: Defs.HoldSuffix(view.EquippedItem), held: weapon =>
             {
+                if (view.HeldItem != item) { weapon.QueueFree(); return; }   // another one since: this model took its time
                 view.Held = weapon;
+                view.HeldFrames = 0;
+                weapon.Visible = false;
                 if (view.Anim != null) view.Anim.Armed = true;
             });
         }
@@ -934,11 +960,7 @@ namespace SpaceAdventure.Game
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
                     view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
-                if (downed != view.DownDrawn)
-                {
-                    view.DownDrawn = downed;
-                    if (view.Held != null) view.Held.Visible = !downed;
-                }
+                Carry(view, !downed);
                 if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null)
                 {
                     view.StepDist += view.Speed * dt;
@@ -1143,7 +1165,7 @@ namespace SpaceAdventure.Game
                 view.Root.GlobalTransform = seat != null ? veh.Root.GlobalTransform * InSeat(seat)
                     : new Transform3D(b, mount.GlobalPosition - b.Y * (FpsController.EyeHeight - SitDrop));
                 view.Anim?.Sit(clip);
-                if (view.Held != null) view.Held.Visible = clip == "sit_armed";
+                Carry(view, clip == "sit_armed");
                 if (view.IsSelf) HideOwnHead(view);
             }
         }
@@ -1251,16 +1273,12 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Screenshot rig only (-uiThird): one frame of a local demo body's motion, as Render drives a remote's.</summary>
-        public static void DriveLocal(EntityView view, float speed, bool dead, bool downed, Vector3 move = default)
+        public void DriveLocal(EntityView view, float speed, bool dead, bool downed, Vector3 move = default)
         {
             view.Speed = speed;
             bool d = downed && !dead && view.Anim != null && view.Anim.HasDownedClips;
             view.Anim?.Drive(speed, dead, d, move);
-            if (d != view.DownDrawn)
-            {
-                view.DownDrawn = d;
-                if (view.Held != null) view.Held.Visible = !d;
-            }
+            Carry(view, !d);
         }
 
         private EntityView Create(uint id)
@@ -1734,7 +1752,8 @@ namespace SpaceAdventure.Game
             foreach (Node c in sk.GetChildren())
                 if (c is ThirdPersonHold old && old._released) old.Remove();
 
-            var tp = new ThirdPersonHold { Name = "TpHold", HoldName = hold, _weapon = weapon, _gripInv = gripInv, _handR = attR.BoneIdx, _player = player };
+            // On the weapon from the first frame: it comes up in both hands, whatever the clip before did with them.
+            var tp = new ThirdPersonHold { _w = 1f, _wL = 1f, Name = "TpHold", HoldName = hold, _weapon = weapon, _gripInv = gripInv, _handR = attR.BoneIdx, _player = player };
             tp._boneToHoldR = attR.GlobalTransform.AffineInverse() * holdR.GlobalTransform;   // rigid: both under the hand bone
 
             // The stand-in weapon: its grip and fore-end where the real ones are, nothing drawn.

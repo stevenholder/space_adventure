@@ -56,6 +56,7 @@
 //   -uiSwing <secs>         swing what is in hand; shoot that far into it
 //   -uiFpSheet              with -uiShot: every first-person pose of the hold (code poses, reload / swing curves frozen), one PNG each
 //   -uiFpSheetOnly <prefix>[,<prefix>] with -uiFpSheet: only the poses named so (fp_reload, fp_attack, fp_attack_spin; a comma list: fp_idle,fp_ads)
+//   -uiSwap <item>          with -uiMotion: no routine, only a swap to that weapon
 //   -uiMotion <csv>         with -uiShot: no shot; a per-frame record of the first-person hands and weapon (tools/fp_motion.py)
 //   -uiFpOrbit <yaw>[,<pitch>[,<dist>]]  the shot (or -uiFpSheet) from a camera circling the weapon's grip, first-person
 //                           layer only: yaw 0 behind / 90 right / 180 front / 270 left, pitch -90 below; dist default 0.6 m;
@@ -1285,6 +1286,15 @@ namespace SpaceAdventure.Game
                     }
                 }
                 await Run("idle", 1.5);
+                // -uiSwap <item>: only a swap to that weapon.
+                if (Arg("-uiSwap") is string other)
+                {
+                    Clock.StepFrames(1 / 60.0);   // by the frame, however slow the machine
+                    _rigHeld = other; await Run("swap", 1.0);
+                    System.IO.File.WriteAllText(motionCsv, csv.ToString());
+                    GetTree().Quit();
+                    return;
+                }
                 _rigStrafe = true; await Run("walk", 2.0); _rigStrafe = false;
                 await Run("stop", 0.6);
                 _rigWalk = true; await Run("sprint", 2.0); _rigWalk = false;

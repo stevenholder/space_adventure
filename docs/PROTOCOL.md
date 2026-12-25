@@ -331,7 +331,8 @@ Constants:
   a skinned instance is `item` | `0x00` | `skin` (`weapon.pulse\0dune`) —
   the LOOK only; uid, quality and maker never go to other players. Since melee
   (2026-10-03) that is the gun or the melee weapon, whichever `wield` picked
-  (an NPC that carries both swaps by range and says so the same way). Broadcast when
+  (an NPC that carries both swaps by range and says so the same way). A `fire` in the
+  half second after a player's own change is dropped ([MOVES](MOVES.md) "Weapon swap"). Broadcast when
   the slot changes, and sent once per already-armed player when a client
   joins, so a late joiner starts with correct state. This is how another
   client learns what someone is holding: the entity row has no weapon field,

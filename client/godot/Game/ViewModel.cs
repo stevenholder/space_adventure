@@ -788,8 +788,32 @@ void fragment() {
         /// <summary>Phase 28: the body is sprinting (Boot sets it each frame); a gun goes to its sprint pose.</summary>
         public bool Sprinting { get; set; }
         /// <summary>The gun is up enough to shoot: not (still) in its sprint or lowered pose.</summary>
-        public bool GunUp => _sprW <= 0.35f && _lowW <= 0.5f;
+        public bool GunUp => _sprW <= 0.35f && _lowW <= 0.5f && !Swapping;
         private string _cls = "";
+
+        // Another weapon (docs/MOVES.md "Weapon swap"): the old one sinks out of
+        // the view, the new one comes up from there.
+        internal const float SwapDown = 0.2f, SwapUp = 0.3f, SwapDrop = 0.42f;
+        private string _nextAsset, _nextCls = "";   // what comes up once the old one is down; null: nothing waits
+        private float _swapW;                       // 0 in place .. 1 out of the view
+        /// <summary>Neither the old weapon nor the new one is ready.</summary>
+        public bool Swapping => _nextAsset != null || _swapW > 0f;
+
+        /// <summary>The same, in the time it takes: call it every frame with what the hands should hold.</summary>
+        public void SwapTo(string asset, string cls)
+        {
+            asset ??= "";
+            if (asset == _heldAsset) { _nextAsset = null; return; }
+            if (Armed) { (_nextAsset, _nextCls) = (asset, cls); return; }
+            Hold(asset, cls);
+            _swapW = 1f;
+        }
+
+        private void AdvanceSwap(float dt)
+        {
+            _swapW = Mathf.MoveToward(_swapW, _nextAsset != null ? 1f : 0f, dt / (_nextAsset != null ? SwapDown : SwapUp));
+            if (_nextAsset != null && _swapW >= 1f) Hold(_nextAsset, _nextCls);
+        }
 
         /// <summary>
         /// The equipped weapon, by ASSET id ("" for empty hands): in the
@@ -799,6 +823,7 @@ void fragment() {
         public void Hold(string asset, string cls = "")
         {
             asset ??= "";
+            _nextAsset = null;
             if (asset == _heldAsset) return;
             _heldAsset = asset;
             _cls = cls;
@@ -1974,11 +1999,12 @@ void fragment() {
         public void Tick(Vector2 lookDelta, float speed, float dt, bool aiming, float aheadClear, Vector3 move = default, float? rise = null)
         {
             AdvanceGather(dt);
+            AdvanceSwap(dt);
             if (_lowered) _lowered = aheadClear < RaiseAt;
             else _lowered = aheadClear < LowerAt;
             // Only a gun aims (a blade or empty hands never set the aim bit: Boot GunplayInput).
             bool gun = _kind == HoldKind.Gun && Armed;
-            bool ads = aiming && gun && !_lowered && (_cls != "_pistol" || ReloadU() < 0);
+            bool ads = aiming && gun && !_lowered && !Swapping && (_cls != "_pistol" || ReloadU() < 0);
             _aiming = ads;
 
             float scale = ads ? AdsSway : 1f;
@@ -1994,7 +2020,7 @@ void fragment() {
                 _downMove = Mathf.Lerp(_downMove, Mathf.Min(k, 1f), 1f - Mathf.Exp(-6f * dt));
             }
             _bobPhase += dt * BobSpeed * moving;
-            var bob = new Vector3(Mathf.Cos(_bobPhase), -Mathf.Abs(Mathf.Sin(_bobPhase)), 0f) * BobAmount * moving * scale;
+            var bob = new Vector3(Mathf.Cos(_bobPhase), -Mathf.Abs(Mathf.Sin(_bobPhase)), 0f) * BobAmount * moving * scale + Vector3.Down * (SwapDrop * Ease(_swapW));
             _kick = Mathf.Lerp(_kick, 0f, 1f - Mathf.Exp(-18f * dt));
 
             _adsW = Mathf.MoveToward(_adsW, ads ? 1f : 0f, dt / (0.18f * AdsTimeScale));   // 0.18 s in or out (Phase 32: × ads_time / 0.25)

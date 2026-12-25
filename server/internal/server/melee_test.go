@@ -69,6 +69,12 @@ func TestWieldAndSwing(t *testing.T) {
 	}
 	dummy, fwd := placeDummy(srv, cl, 1.5)
 	fire := protocol.EncodeFire(protocol.Fire{Seq: 1, Dir: [3]float32{float32(fwd[0]), float32(fwd[1]), float32(fwd[2])}})
+	a.sendFrame(t, fire) // the sword is still coming up: dropped
+	time.Sleep(swapTicks * time.Second / sim.TickHz * 3 / 4)
+	if got := healthOf(srv, dummy); got != 500 {
+		t.Fatalf("dummy health %d: a swing in the middle of the swap landed", got)
+	}
+	time.Sleep(swapTicks * time.Second / sim.TickHz / 2)
 	a.sendFrame(t, fire)
 	a.sendFrame(t, fire) // inside the interval: dropped
 	want := 500 - srv.reg.Items["melee.sword"].Melee.Damage
@@ -84,6 +90,23 @@ func TestWieldAndSwing(t *testing.T) {
 	a.sendFrame(t, protocol.EncodeCmd(protocol.Cmd{Seq: 2, Opcode: protocol.OpWield, Data: []byte(`{"slot":"primary"}`)}))
 	if got := a.nextEquipped(t, id); got != "weapon.pulse" {
 		t.Fatalf("after wield primary: equipped %q", got)
+	}
+
+	// The same for a gun, and a wield that changes nothing is no swap.
+	srv.mu.Lock()
+	left := int(cl.entity.SwapUntil) - int(srv.tickNo)
+	srv.mu.Unlock()
+	if left < swapTicks-2 || left > swapTicks {
+		t.Fatalf("the rifle is up in %d ticks, want %d", left, swapTicks)
+	}
+	time.Sleep(swapTicks * time.Second / sim.TickHz * 5 / 4)
+	a.sendFrame(t, protocol.EncodeCmd(protocol.Cmd{Seq: 3, Opcode: protocol.OpWield, Data: []byte(`{"slot":"primary"}`)}))
+	time.Sleep(150 * time.Millisecond)
+	srv.mu.Lock()
+	again := cl.entity.SwapUntil > srv.tickNo
+	srv.mu.Unlock()
+	if again {
+		t.Fatal("wielding what is already in the hand began a swap")
 	}
 }
 
