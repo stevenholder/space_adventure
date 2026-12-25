@@ -1325,7 +1325,7 @@ def engine_default():
     """An eight-sided cowl: bone, an orange collar, bone, and a round graphite nozzle."""
     c = DRUM
     turned([(-2.14, .13), (-2.24, .15), (-2.3, .2)], steel, 12)
-    cowl(c, [(-2.3, .36), (FRONT, .4), (-2.24, .43), (-2.46, .46), (-3.0, .46), (-3.02, .44)], cream)
+    cowl(c, [(-3.02, .44), (-3.0, .46), (-2.46, .46), (-2.24, .43), (FRONT, .4), (-2.3, .36)], cream)
     cowl(c, [(-2.21, .4), (-2.5, .3)], pitch)
     for f in list(bm.faces)[-8:]:
         f.normal_flip()
@@ -1551,7 +1551,7 @@ def engine_rivet():
     c = DRUM
     ring = lambda z, r_, k=.13: octagon(c.x, c.y, 2 * r_, 2 * r_, k, z)
     sec = lambda rows, col, ends=(None, None): roll([ring(z, r_) for z, r_ in rows], col, ends, False)
-    sec([(-2.3, .36), (FRONT, .4), (-2.23, .45), (-2.6, .45), (-2.62, .43)], cream)
+    sec([(-2.62, .43), (-2.6, .45), (-2.23, .45), (FRONT, .4), (-2.3, .36)], cream)
     add(flat(ring(-2.24, .39), Z)[0], [tuple(range(8))], pitch)
     for k in range(6):
         cube((c.x, c.y - .27 + .108 * k, -2.215), (.72 if 0 < k < 5 else .6, .04, .05), cream, 0, turn('X', 28))
@@ -1688,7 +1688,7 @@ def body_lumen():
                 return slate
             return mid if i > 9 or -.7 < z < .56 and i < 5 or z > 3.96 and i > 5 else shell
         with side():
-            skin(rows, paint, (0, 1.25))
+            skin(rows, paint, heart((z0 + z1) / 2))
     piece(4.5, WELL_N[0])
     piece(WELL_N[0], 2.4, well=True)
     piece(2.4, WELL_N[1], True, True)

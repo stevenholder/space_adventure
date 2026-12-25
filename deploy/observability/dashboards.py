@@ -117,8 +117,8 @@ panels = [
              "0": {"text": "DOWN", "color": "red", "index": 0},
              "1": {"text": "UP", "color": "green", "index": 1}}}],
          desc="Alloy reaching the server's :9100. DOWN here and everything else is stale."),
-    stat("Tick rate", f"sum by (env) (rate(space_adventure_tick_seconds_count{{{ENV}}}[1m]))", "{{env}}", 18, 0,
-         unit="hertz", text_mode="value_and_name", desc="Should sit at 20 Hz. Below it the sim is falling behind."),
+    stat("Tick rate", f"min by (env) (rate(space_adventure_tick_seconds_count{{{ENV}}}[1m]))", "{{env}}", 18, 0,
+         unit="hertz", text_mode="value_and_name", desc="Of the slowest place. Should sit at 20 Hz. Below it the sim is falling behind."),
     # Row 2: the game.
     timeseries("Players online", [(f"sum by (env) (space_adventure_players_online{{{ENV}}})", "{{env}}")], 0, 4),
     timeseries(

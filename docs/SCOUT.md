@@ -47,7 +47,6 @@ The cockpit is modelled inside. The size leaves a metre between two ships on the
 | `hud.0` | the head-up pane, one quad of 0.40 x 0.24 m, UV 0 to 1 | 0.80 ahead, on the eye's line |
 | `engine.0`, `engine.1` | empties at the exhausts, left and right, +Z of the vehicle ahead | |
 | `lift.0` to `lift.2` | empties at the lift vents in the belly, pointing down: ahead, left, right | |
-
 | `canopy`, `ladder`, `ladder.low`, `strut`, `strut.rod` | what the clip `canopy` moves | hinge at (0, 2.46, 0); open, the glass reaches y 4.4 |
 | `gear.n`, `gear.l`, `gear.r`, `foot.n`, `foot.l`, `foot.r` | what the clip `gear` moves | shoes on the ground round (0, 2.95), (1.62, -1.45) and (-1.62, -1.45) in x, z |
 

@@ -191,8 +191,9 @@ func runServer(args []string) error {
 			return err
 		}
 		// SA_MESH=1: one host of several on this database, each with its own
-		// place (docs/SERVER-MESH.md). Development only, never in production.
+		// place (docs/SERVER-MESH.md).
 		if meshOn {
+			st.DB.SetMaxOpenConns(mesh.MaxStore)
 			capacity := 0
 			if v := os.Getenv("SA_MESH_CAPACITY"); v != "" {
 				if capacity, err = strconv.Atoi(v); err != nil || capacity < 1 {
@@ -292,6 +293,15 @@ func runServer(args []string) error {
 		}
 		if meshOn {
 			site.Retag, site.Edit = nil, world.EditCharacter
+			site.Online = func() int { // of every place, not only this host's
+				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+				defer cancel()
+				n, err := mesh.Online(ctx, st.DB)
+				if err != nil {
+					log.Printf("account site: players online: %v", err)
+				}
+				return max(n, world.OnlineCount()) // a trainee is here and not in the world yet
+			}
 		}
 		site.Mount(mux)
 		log.Printf("account site: enabled, orbital training for new characters: %t", !site.SkipNewTraining)

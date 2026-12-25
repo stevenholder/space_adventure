@@ -218,16 +218,13 @@ harness-mesh:
 # Development only: namespace space-adventure-mesh beside the ordinary stack
 # (`make up` first), with a database and an image tag of its own.
 MESH_IMG := space-adventure/server:mesh
-GATE_IMG := space-adventure/gateway:mesh
 MESH_K    = $(KUBECTL) -n space-adventure-mesh
 .PHONY: mesh-up mesh-down mesh-status mesh-check mesh-forward
 
 mesh-up: check cluster
 	docker build -f Dockerfile.server --provenance=false \
 		--build-arg BUILD_ID=$(BUILD_ID) -t $(MESH_IMG) $(ROOT)
-	docker build -f Dockerfile.server --provenance=false --build-arg CMD=gateway \
-		--build-arg BUILD_ID=$(BUILD_ID) -t $(GATE_IMG) $(ROOT)
-	kind load docker-image $(MESH_IMG) $(GATE_IMG) --name $(CLUSTER)
+	kind load docker-image $(MESH_IMG) --name $(CLUSTER)
 	$(KUBECTL) apply -k deploy/mesh
 	$(MESH_K) rollout status deploy/postgres --timeout=120s
 	# The tag stays the same, so apply alone keeps pods of the build before.

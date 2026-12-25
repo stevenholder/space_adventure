@@ -273,7 +273,7 @@ check "ownership not confirmed (someone else's image) + smoke mismatch -> NO und
 fresh 1 "$OLD"; baseline_now; apply_new; echo wrong0 >"$S/smoke"; echo always >"$S/getfail"
 check "state unreadable when deciding -> NO undo" 4 "no undo: cannot read deploy/server now" no-undo -- "${SMOKE[@]}"
 fresh 1 "$OLD"; baseline_now; apply_new; : >"$S/smoke"
-check "smoke cannot get an answer -> NO undo (exit 4)" 4 "no undo: /version could not be read" no-undo -- "${SMOKE[@]}"
+check "smoke cannot get an answer -> NO undo (exit 4)" 4 "no undo: /version of server could not be read" no-undo -- "${SMOKE[@]}"
 fresh 1 "$OLD"; baseline_now; apply_new; echo timeout >"$S/status"
 check "deployment without --applied-image -> NO undo" 4 "no applied image given for deploy/server" no-undo -- "$HERE/rollout.sh" --timeout 5s --baseline "$BL" --applied "$AP" server
 check "rollout without --applied -> usage" 2 "applied" any -- "$HERE/rollout.sh" --baseline "$BL" server
