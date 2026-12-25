@@ -311,10 +311,9 @@ an account character; any other `hello` is closed `1008` and counted as
   with nothing; the kind overlay seats everyone rich so the fleet and the
   rig can still buy. A bare server for a harness run wants the same.
 
-Production sets neither. It sets `SA_WORLD=home`: every other server loads
-Haven, and production stays on the old planet until Haven's launch (#357).
-Taking that line out of `deploy/prod/20-server.yaml` IS the launch: it needs
-the owner's approval and the character wipe that goes with it
+Production sets neither. It sets no `SA_WORLD` either, so it loads Haven like
+every other server. The first release without `SA_WORLD=home` IS Haven's launch:
+it needs the owner's approval and the character wipe that goes with it
 ([Launch Haven](#launch-haven-357)).
 
 If prod ever needs a guest for a test, port-
@@ -812,14 +811,13 @@ the restore. On production only the counts have been read.
 
 ## Launch Haven (#357)
 
-Needs the owner's approval of the launch itself. Production stays on the old
-planet until `SA_WORLD=home` leaves `deploy/prod/20-server.yaml`; the release
-that carries that change is the launch. **Wipe first, then release:** the new
+Needs the owner's approval of the launch itself. `SA_WORLD=home` has left
+`deploy/prod/20-server.yaml`, so **the next production release is the launch.**
+Production runs the old planet until then. **Wipe first, then release:** the new
 build then starts on an empty world, and the backup is from before its
 migrations.
 
-1. Merge the pull request that takes the line out. Rehearse the `main` commit it
-   made ("Rehearse"). From here on every release is the launch.
+1. Rehearse the `main` commit you will release ("Rehearse").
 2. Read the counts (the first form of the wipe above).
 3. Dispatch the production release of that commit ("Release") and wait until it
    asks for the approval of `deploy`. **Do not approve yet.** It has packed the
@@ -833,7 +831,8 @@ migrations.
 **If the release fails,** the undo brings back the old build on the old planet,
 with no characters. Fix it and release again, no second wipe. To call the launch
 off instead, [restore](#restore-a-backup-over-the-live-database) the wipe's
-backup once the old build runs, and put the line back on `main`.
+backup once the old build runs, and put `SA_WORLD=home` back into
+`deploy/prod/20-server.yaml` on `main` before any other release.
 
 ## Why there is no NetworkPolicy
 
