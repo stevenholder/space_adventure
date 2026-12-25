@@ -76,7 +76,8 @@ internal static partial class Program
     }
 
     /// <summary>The deck both dump tools put over their planet (server/cmd/server/flightdump.go testDeck).</summary>
-    private static Deck TestDeck => new Deck { Pos = new Vec3(0, 4000, 0), HalfX = 30, HalfZ = 24, Height = 14 };
+    private static Deck SideDeck => new Deck(new Vec3(3464.1016151, -2000, 0), 30, 24, 14);
+    private static Deck TestDeck => new Deck(new Vec3(0, 4000, 0), 30, 24, 14);
 
     private static string Arg(string[] args, string name)
     {
@@ -108,7 +109,7 @@ internal static partial class Program
         for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
         var field = TerrainField.FromWire(codes,
             w.GetProperty("radius_min").GetDouble(),
-            w.GetProperty("radius_max").GetDouble()).AddDeck(TestDeck);
+            w.GetProperty("radius_max").GetDouble()).WithDecks(new[] { TestDeck, SideDeck });
 
         var state = Step.SpawnState(field);
         Vec3 prevLook = Vec3.Zero;
@@ -2156,7 +2157,7 @@ internal static partial class Program
         for (int i = 0; i < codes.Length; i++) codes[i] = (ushort)codesEl[i].GetUInt32();
         var field = TerrainField.FromWire(codes,
             w.GetProperty("radius_min").GetDouble(),
-            w.GetProperty("radius_max").GetDouble()).AddDeck(TestDeck);
+            w.GetProperty("radius_max").GetDouble()).WithDecks(new[] { TestDeck, SideDeck });
 
         var start = Step.SpawnState(field);
         Vec3 up = start.Pos.Normalized();

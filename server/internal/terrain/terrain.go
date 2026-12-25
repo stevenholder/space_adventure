@@ -49,11 +49,22 @@ var SpawnDir = Vec{0, 1, 0}
 // eye position.
 const EyeHeightMeters = 1.7
 
-// Datum returns the surface reference used by flight and zone distances.
-func (f *Field) Datum() float64 { return HavenRadius }
+// Datum returns the surface reference used by flight and zone distances: the
+// planet's radius.
+func (f *Field) Datum() float64 {
+	if f.datum == 0 {
+		return HavenRadius
+	}
+	return f.datum
+}
 
 type Field struct {
 	Seed uint64
+	// datum is the planet's radius, 0 for Haven's. The wire carries it as the
+	// least radius there can be (wire.go).
+	datum float64
+	// Sea is the radius its sea stands at, 0 without one. Not on the wire.
+	Sea float64
 	// Radii[face][row*FaceGrid+col] with col = (u+1)/2·(grid−1),
 	// row = (v+1)/2·(grid−1) (PROTOCOL "Terrain sampling (pinned)").
 	Radii [NumFaces][FaceGrid * FaceGrid]float64
@@ -137,7 +148,7 @@ func DirOf(face int, u, v float64) Vec {
 // planet centre) for a direction d (GDD "Terrain sampling" steps 1–3).
 func (f *Field) SampleRadius(d Vec) float64 {
 	if f.Deck != nil {
-		return f.Deck.Pos[1] / d[1]
+		return f.Deck.r / d.Dot(f.Deck.up)
 	}
 	face, u, v := FaceOf(d)
 	// Map [−1, 1] to [0, grid−1] so face edges sit exactly on grid lines

@@ -44,13 +44,14 @@ D4 depends on the relay's cost; see "Baseline".
 
 - IDs are lower case, stable and stored. Display names are separate and may
   change.
-- **Closed places** (#341). `tidemark`, `cinderbank`, `ilex` and `conflict` are
-  in `system.json` with `"closed": "closed"` until each is built: they have a
+- **Closed places** (#341). A place with `"closed": "closed"` in `system.json` has a
   position and a border and nothing else. The sun is in it too, as `sun` with
   `"closed": "hot"`: a body to fly up to, never a place anyone is in. No host
   has a closed place (one told to refuses to start), nobody is told about ships
   near it, and a ship that reaches its border stops at the wall with `refused`.
-  To open a planet, remove `closed`, give it `leave`, and start its host.
+  To open a planet, remove `closed`, give it `leave`, and start its host. The four
+  planets beside Haven are open since 2026-12-25: [WORLDS](WORLDS.md). While one has no
+  host, a ship at its border is refused with `unavailable`.
 - Private orbital training is not a place in the mesh. It stays a room of the
   host that accepted the connection ([ORBITAL-SESSIONS](ORBITAL-SESSIONS.md)).
 - `home`, the 150 m planet from before Haven, is gone (#357). No server can load
@@ -723,15 +724,16 @@ headless.
 `space.haven-station` hangs 3,850 m over Haven's port (5,350 m from the centre): a hangar with one flat deck,
 open on one side. The `space` host simulates it, so flying in and out of it is
 no crossing, it has no lease of its own, and who stands there is in the place
-`space`. It is `station` of that place in `server/data/haven/system.json`: the
+`space`. It is in `stations` of that place in `server/data/haven/system.json`: the
 floor, the pads, and the boxes that stop ships, people and shots. Client and
 server build the same from it.
 
 - **The deck is ground.** Over it, up to the roof, the rules of a planet hold:
   weight, air, landing, walking. `terrain.Deck` replaces the terrain for
   whatever is over it, in both simulations (`At`), so no rule was added for
-  walking or landing. It must lie across the +Y axis of the place, where up is
-  +Y to within half a degree.
+  walking or landing. It lies across the line from the place's middle, wherever over
+  the planet that is: the stations of the other planets ([WORLDS](WORLDS.md)) are simulated by
+  their planet's host in the same way.
 - **Landing.** Slower than the bounce speed, engine off. The station turns a
   ship upright while its engine is off; with thrust the pilot has it back.
 - **Out of the seat** only from a landed ship, onto the deck. Elsewhere in space

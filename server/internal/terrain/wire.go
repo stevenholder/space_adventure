@@ -13,11 +13,15 @@ var ErrBadTerrain = errors.New("terrain: bad payload")
 // HeaderSize is the terrain payload prefix before the radius grid.
 const HeaderSize = 10
 
+// How far under and over its datum a planet's ground may be. Both ends read the
+// datum off the least radius, so these two are part of the wire format.
+const wireBelow, wireAbove = 30, 225
+
 // Encode serialises f to the PROTOCOL "terrain" payload: u16 grid, f32
 // radius_min, f32 radius_max, then grid²×6 u16 radii in little-endian, face
 // order +X, −X, +Y, −Y, +Z, −Z, row-major (row = v, col = u).
 func (f *Field) Encode() []byte {
-	const lo, hi = HavenRadius - 30, HavenRadius + 225
+	lo, hi := f.Datum()-wireBelow, f.Datum()+wireAbove
 	buf := make([]byte, HeaderSize+NumFaces*FaceGrid*FaceGrid*2)
 	binary.LittleEndian.PutUint16(buf[0:], FaceGrid)
 	binary.LittleEndian.PutUint32(buf[2:], floatbits32(lo))
@@ -53,7 +57,7 @@ func Decode(payload []byte) (*Field, error) {
 	if minR <= 0 || maxR <= minR {
 		return nil, ErrBadTerrain
 	}
-	f := &Field{}
+	f := &Field{datum: float64(minR) + wireBelow}
 	p := HeaderSize
 	per := int(grid) * int(grid)
 	for face := range NumFaces {

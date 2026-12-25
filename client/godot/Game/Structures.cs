@@ -49,6 +49,9 @@ namespace SpaceAdventure.Game
         private readonly AssetRegistry _assets;
         private Node3D _root;
         private Node3D _propRoot;
+        private CityKit _city;
+        /// <summary>What the map of a city shows.</summary>
+        internal Vector3[] Streets = System.Array.Empty<Vector3>(), Buildings = System.Array.Empty<Vector3>();
         internal ReclaimCrane Crane { get; private set; }
         internal KilnConveyor Conveyor { get; private set; }
         internal BreakwaterHoist Hoist { get; private set; }
@@ -104,10 +107,18 @@ namespace SpaceAdventure.Game
 
             bool haven = System.Array.Exists(props, part => part.Asset=="haven.port");
             var port = haven && _assets.Has("struct.haven.gateway") ? new HavenPort() : null;
+            // The capitals and outposts of the other planets come by the hundred.
+            Prop[] city = System.Array.FindAll(props, p => CityKit.Has(p.Asset) && _assets.Has(p.Asset));
+            System.Predicate<string> building = a => !CityKit.Flat(a) && !CityKit.Small(a);
+            Streets = System.Array.ConvertAll(System.Array.FindAll(city, p => CityKit.Flat(p.Asset)), p => new Vector3(p.PosX, p.PosY, p.PosZ));
+            Buildings = System.Array.ConvertAll(System.Array.FindAll(city, p => building(p.Asset)), p => new Vector3(p.PosX, p.PosY, p.PosZ));
+            if (city.Length > 0)
+                foreach (int step in (_city ??= new CityKit()).Build(_propRoot, city, _assets, preload)) yield return step;
             for (int i = 0; i < props.Length; i++)
             {
                 yield return 42 + 23 * i / props.Length;
                 Prop p = props[i];
+                if (CityKit.Has(p.Asset) && _assets.Has(p.Asset)) continue;
                 float s = p.Scale <= 0f ? 1f : p.Scale;
                 var q = new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW);
                 var node = new Node3D

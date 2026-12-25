@@ -30,7 +30,7 @@ public partial class Boot
         int i = 0;
         foreach (PlaceDef p in places)
             if (!p.Space && (s.Pos - zones[i++].At).Length <= zones[i - 1].R) return $"Too close to {p.Name}";
-        if (i < zones.Length && (s.Pos - zones[i].At).Length <= zones[i].R) return $"Too close to {here.Station.Name}";
+        if (i < zones.Length && (s.Pos - zones[i].At).Length <= zones[i].R) return $"Too close to {here.Stations[0].Name}";
         if (CruiseZone.Room(zones, s.Pos, Quat.Rotate(s.Quat, new Vec3(0, 0, 1))) <= 0) return "Nothing lies out there: turn around";
         return thrust < 0 ? "Not in reverse" : null;
     }
@@ -39,7 +39,7 @@ public partial class Boot
     {
         var haven = new PlaceDef { Id = "haven", Name = "Haven", Origin = [0, 0, 0], Radius = 1500, Leave = 2850, Enter = 2750 };
         var tide = new PlaceDef { Id = "tidemark", Name = "Tidemark", Origin = [0, 0, 150000], Radius = 1500, Enter = 2750, Closed = PlaceDef.Yet };
-        var space = new PlaceDef { Id = "space", Origin = [0, 0, 0], Station = new StationDef { Id = "st", Name = "Haven Station", Pos = [0, 5350, 0] } };
+        var space = new PlaceDef { Id = "space", Origin = [0, 0, 0], Stations = [new StationDef { Id = "st", Name = "Haven Station", Pos = [0, 5350, 0] }] };
         var places = new List<PlaceDef> { haven, tide, space };
         string Why(PlaceDef here, double z, double y = 0, bool sky = true, double thrust = 0) =>
             WhyNoCruise(here, places, new ShipSimState { Pos = new Vec3(0, y, z), Quat = Quat.Identity, Space = sky }, thrust);

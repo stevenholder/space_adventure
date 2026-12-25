@@ -285,8 +285,10 @@ func TestFerryPadIsKept(t *testing.T) {
 		pos, q := s.ferryPad()
 		parked := owned(s, sim.ShipID, "kade", "Kade")
 		s.stand(parked, 0, pos.Add(sim.Vec{1, 0, -6}), q)
-		if at, ok := s.freePad(); s.inSpace() && (!ok || at.Sub(pos).Len() < 5) {
-			t.Fatalf("a ship may park on its pad: %v", at)
+		if s.inSpace() {
+			if at, _, ok := s.freePad(s.stations[0]); !ok || at.Sub(pos).Len() < 5 {
+				t.Fatalf("a ship may park on its pad: %v", at)
+			}
 		}
 		s.mu.Unlock()
 		c := ferryRider(s, sim.Vec{0, 0, 2})
@@ -308,7 +310,7 @@ func TestFerryRide(t *testing.T) {
 	start := 235.0
 	for _, s := range []*sector{r.haven, r.space} {
 		s.mu.Lock()
-		s.reg.PlaceByID("space").Station = r.space.station
+		s.reg.PlaceByID("space").Stations = r.space.stations
 		s.ferries.clock = func() float64 { return 240000 + start + time.Since(t0).Seconds() }
 		s.mu.Unlock()
 	}

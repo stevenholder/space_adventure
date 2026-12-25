@@ -66,8 +66,8 @@ func (s *Server) isDock(e *sim.Ent) bool {
 func (s *Server) park(v *vehicle, dock *sim.Ent) {
 	def := v.def(s.reg)
 	if s.inSpace() {
-		if at, ok := s.freePad(); ok && def.Moves == defs.MovesAir {
-			s.stand(v, 0, at, sim.Quat{0, 0, 0, 1})
+		if at, q, ok := s.freePad(s.spaceport()); ok && def.Moves == defs.MovesAir {
+			s.stand(v, 0, at, q)
 		}
 		return
 	}
@@ -153,49 +153,59 @@ func (s *Server) isSpace(pos sim.Vec) bool {
 	return s.terrain.At(pos).Deck == nil && pos.Len() >= s.terrain.Datum()+sim.SpaceHeight
 }
 
-// freePad is a pad of the station with no ship and nobody on it. Under s.mu.
-func (s *Server) freePad() (sim.Vec, bool) {
-	if s.station == nil {
-		return sim.Vec{}, false
+// padAxes is how a ship stands on a pad of st: level, nose to its north.
+func padAxes(st *defs.Station) sim.Quat {
+	return sim.QuatFromBasis(terrain.Tangent(st.Pos))
+}
+
+// freePad is a pad of st with no ship and nobody on it, and how a ship stands
+// there. Under s.mu.
+func (s *Server) freePad(st *defs.Station) (sim.Vec, sim.Quat, bool) {
+	if st == nil {
+		return sim.Vec{}, sim.Quat{}, false
 	}
+	q := padAxes(st)
 next:
-	for i, pad := range s.station.Pads {
-		if slices.ContainsFunc(s.ferries.lines, func(f *ferry) bool { return !f.local() && *f.Far.Pad == i }) {
+	for i, pad := range st.Pads {
+		if slices.ContainsFunc(s.ferries.lines, func(f *ferry) bool { return f.dock == st && *f.Far.Pad == i }) {
 			continue // the shuttle's
 		}
-		at := s.onDeck(pad).Pos
+		at := s.onDeck(st, pad).Pos
 		for _, v := range s.vehicles {
 			if v.ent != nil && sim.Vec(v.ent.Pos).Sub(at).Len() < padClear {
 				continue next
 			}
 		}
 		for _, o := range s.clients {
-			if o.seat == 0 && math.Hypot(o.entity.State.Pos[0]-at[0], o.entity.State.Pos[2]-at[2]) < padClear/2 {
+			if o.seat == 0 && o.entity != nil && o.entity.State.Pos.Sub(at).Len() < padClear/2 {
 				continue next // not on somebody's head
 			}
 		}
-		return at, true
+		return at, q, true
 	}
-	return sim.Vec{}, false
+	return sim.Vec{}, q, false
 }
 
-// onPad is whether v stands on a pad of the station.
-func (s *Server) onPad(v *vehicle) bool {
-	return s.station != nil && s.inSpace() && v.ent.Flags&protocol.FlagGrounded != 0 &&
-		slices.ContainsFunc(s.station.Pads, func(pad [2]float64) bool {
-			return s.onDeck(pad).Pos.Sub(sim.Vec(v.ent.Pos)).Len() < padClear/2
+// onPad is whether v stands on a pad of st.
+func (s *Server) onPad(st *defs.Station, v *vehicle) bool {
+	return v.ent.Flags&protocol.FlagGrounded != 0 &&
+		slices.ContainsFunc(st.Pads, func(pad [2]float64) bool {
+			return s.onDeck(st, pad).Pos.Sub(sim.Vec(v.ent.Pos)).Len() < padClear/2
 		})
 }
 
-// keepLoaner sees to it that a ship for everybody stands at the station
+// keepLoaner sees to it that a ship for everybody stands at every station
 // (docs/VEHICLES.md "Without a vehicle"). Under s.mu.
 func (s *Server) keepLoaner(now time.Time) {
-	if s.station == nil || !s.inSpace() {
-		return
+	for _, st := range s.stations {
+		s.keepLoanerAt(st, now)
 	}
+}
+
+func (s *Server) keepLoanerAt(st *defs.Station, now time.Time) {
 	there := false
 	for _, v := range s.byMade() {
-		if !v.public || s.ferryOf(v) != nil || v.ent == nil || !v.bank().Empty() || !s.onPad(v) {
+		if !v.public || s.ferryOf(v) != nil || v.ent == nil || !v.bank().Empty() || !s.onPad(st, v) {
 			continue
 		}
 		if there && !v.empty.IsZero() && now.Sub(v.empty) >= loanerStay {
@@ -204,15 +214,15 @@ func (s *Server) keepLoaner(now time.Time) {
 		there = true
 	}
 	if there {
-		s.loanerSeen = now
+		s.loanerSeen[st] = now
 		return
 	}
-	if now.Sub(s.loanerSeen) < loanerStay {
+	if now.Sub(s.loanerSeen[st]) < loanerStay {
 		return
 	}
-	if at, ok := s.freePad(); ok {
-		s.stand(s.newLoaner(), 0, at, sim.Quat{0, 0, 0, 1})
-		s.loanerSeen = now
+	if at, q, ok := s.freePad(st); ok {
+		s.stand(s.newLoaner(), 0, at, q)
+		s.loanerSeen[st] = now
 	}
 }
 
@@ -221,4 +231,8 @@ func (s *Server) newLoaner() *vehicle {
 	v := s.newVehicle(s.reg.Vehicles[sim.ShipID])
 	v.public, v.temp = true, true
 	return v
+}
+
+func (s *Server) onAnyPad(v *vehicle) bool {
+	return slices.ContainsFunc(s.stations, func(st *defs.Station) bool { return s.onPad(st, v) })
 }

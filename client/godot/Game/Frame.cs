@@ -18,7 +18,7 @@
 //   - drawn: what GlobalPosition says. Draw and Where convert.
 //   - a place's own: inside the scenery node (terrain, buildings, station), on
 //     the map, and every direction. ToGodot and ToSim convert.
-// Near the middle of a place the origin is zero and the two are the same.
+// Near the middle of a planet that is the origin, and in its own place the two are the same.
 
 using Godot;
 using SpaceAdventure.Sim;
@@ -46,7 +46,10 @@ namespace SpaceAdventure.Game
         /// <summary>A drawn node in the place's own coordinates, for the map and what is told apart by its site.</summary>
         public static Vector3 Site(Node3D node) => ToGodot(Where(node.GlobalPosition));
 
-        /// <summary>So far from the middle the origin stays there: a planet, its station and their shaders never see it move.</summary>
+        /// <summary>The middles of the planets, as the place counts: its own at zero, and from open space all of them.</summary>
+        public static Vec3[] Middles = { Vec3.Zero };
+
+        /// <summary>So far from a planet's middle the origin stays there: it, its stations and their shaders never see it move.</summary>
         public const double Still = 8000;
 
         /// <summary>How far we get from the origin before it follows: steps of a quarter millimetre.</summary>
@@ -55,7 +58,8 @@ namespace SpaceAdventure.Game
         /// <summary>The origin for someone at eye. Whole metres, so that moving it rounds nothing.</summary>
         public static Vec3 OriginFor(Vec3 eye)
         {
-            if (eye.Length < (Origin.Length > 0 ? Still - 500 : Still)) return Vec3.Zero;
+            foreach (Vec3 m in Middles)
+                if ((eye - m).Length < ((Origin - m).Length > 0 ? Still - 500 : Still)) return m;
             return (eye - Origin).Length < Follow ? Origin
                 : new Vec3(System.Math.Round(eye.X), System.Math.Round(eye.Y), System.Math.Round(eye.Z));
         }

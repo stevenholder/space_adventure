@@ -42,9 +42,10 @@ internal partial class SolarSystem : Node3D
 
     private sealed record Body(PlaceDef Place, Vec3 At, MeshInstance3D Ball, ShaderMaterial Paint, MeshInstance3D Glow);
     private readonly List<Body> _bodies = new();
-    private readonly Body _sun, _home;
+    private readonly Body _sun;
+    private Body _home; // whose ground is drawn
     private readonly Tags _tags = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly StationDef _station;
+    private readonly List<(StationDef Def, Vec3 At, PlaceDef Over)> _stations = new(); // Over is null for one in open space
     private bool _away;
 
     /// <summary>The body chosen on the map: its tag is drawn brighter.</summary>
@@ -61,8 +62,9 @@ internal partial class SolarSystem : Node3D
             if (!star) paint.SetShaderParameter("tint", Game.Look.Value(look.Tint));
             if (p.Closed == null)
             {
-                paint.SetShaderParameter("tint", Game.Look.Value(new Color("1c5f7d")));
-                paint.SetShaderParameter("land", Game.Look.Value(new Color("5d7038")));
+                (string sea, string land) = WorldLook.Globe(p.Id);
+                paint.SetShaderParameter("tint", Game.Look.Value(new Color(sea)));
+                paint.SetShaderParameter("land", Game.Look.Value(new Color(land)));
                 paint.SetShaderParameter("has_land", 1f);
             }
             var ball = Mesh(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 96, Rings = 48 }, paint);
@@ -71,9 +73,10 @@ internal partial class SolarSystem : Node3D
             var body = new Body(p, At(p.Origin), ball, paint, glow);
             _bodies.Add(body);
             if (star) _sun = body;
-            if (p.Closed == null) _home ??= body;
+            if (p.Id == "haven") _home = body;
         }
-        _station = places.Find(p => p.Station != null)?.Station;
+        foreach (PlaceDef p in places)
+            foreach (StationDef s in p.Stations) _stations.Add((s, At(p.Origin) + At(s.Pos), p.Space ? null : p));
         hud.AddChild(_tags);
         hud.MoveChild(_tags, 0);
         _tags.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -94,7 +97,9 @@ internal partial class SolarSystem : Node3D
         {
             if (Chosen == null) return null;
             if (_bodies.Find(b => b.Place.Id == Chosen) is { } b) return (b.Place.Name, b.At, b.Place.Radius, b.Place.Enter, SkyBody.Of(Chosen).Ink);
-            return _station?.Id == Chosen ? (_station.Name, At(_station.Pos), 60, CruiseRules.Station, new Color("fff0cf")) : null;
+            // A cruise ends at the border of the planet a station is over.
+            return _stations.Find(s => s.Def.Id == Chosen) is { Def: not null } st
+                ? (st.Def.Name, st.At, 60, st.Over == null ? CruiseRules.Station : st.Over.Enter + CruiseRules.Clear, new Color("fff0cf")) : null;
         }
     }
 
@@ -105,13 +110,15 @@ internal partial class SolarSystem : Node3D
 
     /// <summary>
     /// Per frame. air is 1 under a planet's sky and 0 in space (Boot.AirAt).
-    /// ground is Haven's terrain, light the one sunlight there is.
+    /// ground is the terrain of the planet that is drawn, light the one sunlight there is.
+    /// Everything in here counts from open space's middle, whatever place we are in.
     /// </summary>
-    internal void Look(Camera3D eye, float air, Node3D ground, DirectionalLight3D light, bool tags)
+    internal void Look(Camera3D eye, float air, Node3D ground, DirectionalLight3D light, bool tags, PlaceDef here, PlaceDef drawnOf)
     {
+        if (drawnOf != null && _home?.Place.Id != drawnOf.Id) { _home = _bodies.Find(b => b.Place.Id == drawnOf.Id); _away = true; }
         if (eye == null) return;
         Vector3 drawn = eye.GlobalPosition;
-        Vec3 from = Frame.Where(drawn); // in 64 bits: these are far away
+        Vec3 from = Frame.Where(drawn) + (here == null ? Vec3.Zero : At(here.Origin)); // in 64 bits: these are far away
         foreach (Body b in _bodies)
         {
             Vector3 way = Frame.ToGodot(b.At - from);
@@ -140,8 +147,13 @@ internal partial class SolarSystem : Node3D
         // and the light is on us, no longer on the ground.
         bool away = _home != null && (from - _home.At).Length > GroundTo;
         if (ground != null) ground.Visible = !away;
-        if (_sun != null && light != null && (away || _away))
-            light.LookAtFromPosition(Vector3.Zero, Frame.ToGodot(((away ? from : _home.At) - _sun.At).Normalized()), Vector3.Up);
+        if (_sun != null && light != null && _home != null && (away || _away || _home.Place.Id != "haven"))
+        {
+            Vector3 way = Frame.ToGodot((_sun.At - (away ? from : _home.At)).Normalized());
+            if (!away && _home.Place.Id != "haven")
+                way = WorldLook.Sunlight(way, Frame.ToGodot((from - _home.At).Normalized()), air, ground);
+            light.LookAtFromPosition(Vector3.Zero, -way, Mathf.Abs(way.Y) > .99f ? Vector3.Right : Vector3.Up);
+        }
         _away = away;
 
         _tags.Names.Clear();
@@ -149,7 +161,8 @@ internal partial class SolarSystem : Node3D
         {
             foreach (Body b in _bodies)
                 Tag(b.Place.Name, b.At, (float)b.Place.Radius, SkyBody.Of(b.Place.Id).Ink, b.Place.Id == Chosen);
-            if (_station != null) Tag(_station.Name, At(_station.Pos), 60, new("fff0cf"), _station.Id == Chosen);
+            foreach (var (def, at, over) in _stations)
+                if (over == null || (at - from).Length < 30000) Tag(def.Name, at, 60, new("fff0cf"), def.Id == Chosen);
         }
         _tags.QueueRedraw();
 
@@ -197,7 +210,7 @@ internal partial class SolarSystem : Node3D
         }
     }
 
-    private const string Grain = """
+    internal const string Grain = """
         float hash31(vec3 p) {
             p=fract(p*vec3(.1031,.1030,.0973));
             p+=dot(p,p.yxz+33.33);

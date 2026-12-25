@@ -1,5 +1,6 @@
 // The scheduled shuttles (docs/SHUTTLE.md): one between Haven Port and Haven
-// Station, the others between the port and the bases on the same planet.
+// Station, the others between a port and a base on the same planet, or a station
+// over it.
 //
 // Where one is follows from the clock alone, so the two hosts of the line to the
 // station agree without a word: the one it leaves drops it at the border and the
@@ -59,9 +60,11 @@ type ferries struct {
 
 type ferry struct {
 	*defs.Ferry
-	id   string  // of its vehicle's record
-	at   float64 // seconds since it last left the port
-	open bool    // the ramp is down
+	dock *defs.Station // at the far end, nil for a base on the ground
+	away bool          // dock is open space's, on another host than the port
+	id   string        // of its vehicle's record
+	at   float64       // seconds since it last left the port
+	open bool          // the ramp is down
 	note ferryNote
 	ent  *sim.Ent // its body in the last tick
 	late sim.Vec  // how far it still is from where it ought to be
@@ -71,6 +74,9 @@ func newFerries(reg *defs.Registry) ferries {
 	var w ferries
 	for i := range reg.Ferries {
 		f := &ferry{Ferry: &reg.Ferries[i], id: ferryID, open: true}
+		if p, st := reg.StationOf(f.Ferry); st != nil {
+			f.dock, f.away = st, p.Space()
+		}
 		if f.local() {
 			f.id += "." + f.ID
 		}
@@ -79,8 +85,8 @@ func newFerries(reg *defs.Registry) ferries {
 	return w
 }
 
-// local is whether both its ends are on the planet.
-func (f *ferry) local() bool { return f.Far.Pad == nil }
+// local is whether both its ends are on the planet's host.
+func (f *ferry) local() bool { return !f.away }
 
 // ferryOf is the line that v flies, nil for any other vehicle.
 func (s *Server) ferryOf(v *vehicle) *ferry {
@@ -102,21 +108,24 @@ type ferryPath struct {
 }
 
 func (s *Server) ferryPath(f *ferry) ferryPath {
-	st := s.stationDef()
-	dir := terrain.Normalize(sim.Vec{f.Port.At[0], s.reg.Planet.Radius, f.Port.At[1]})
+	st := f.dock
 	var p ferryPath
 	// By the planet's radius and not by the terrain: the space host has none.
 	// The port is level at it.
-	p.port = dir.Scale(s.reg.Planet.Radius)
-	p.over = dir.Scale(s.reg.Planet.Radius + 25)
+	port, nose := s.ferryEnd(f.Port)
+	p.port = port
+	p.over = port.Add(terrain.Normalize(port).Scale(25))
 	pad := st.Pads[*f.Far.Pad]
-	p.pad = sim.Vec(st.Pos).Add(sim.Vec{pad[0], 0, pad[1]})
-	p.hover = p.pad.Add(sim.Vec{0, 2.2, 0})
-	p.mouth = p.pad.Add(sim.Vec{0, 2.2, st.Half[1] - pad[1] + 38})
-	for i, at := range []sim.Vec{p.port, p.pad} { // nose to +Z
-		up := terrain.Normalize(at)
-		ahead := terrain.Normalize(sim.Vec{0, 0, 1}.Sub(up.Scale(up[2])))
+	at := func(y, z float64) sim.Vec { return sim.Vec(st.At(pad[0], y, z)) }
+	p.pad, p.hover, p.mouth = at(0, pad[1]), at(2.2, pad[1]), at(2.2, st.Half[1]+38)
+	_, _, north := terrain.Tangent(st.Pos)
+	for i, end := range [][2]sim.Vec{{p.port, nose}, {p.pad, north}} {
+		up := terrain.Normalize(end[0])
+		ahead := terrain.Normalize(end[1].Sub(up.Scale(end[1].Dot(up))))
 		p.level[i] = sim.QuatFromBasis(terrain.Cross(up, ahead), up, ahead)
+	}
+	if f.local() {
+		return p
 	}
 	// All of it in this host's coordinates.
 	planet, space := s.ferryPlanet(), s.ferrySpace()
@@ -228,7 +237,7 @@ func (s *Server) ferryOver(f *ferry, t float64, back bool) (sim.Vec, sim.Quat) {
 // ferryAt is its place, speed and attitude at seconds after it left the port.
 func (s *Server) ferryAt(f *ferry, at float64) (pos, vel sim.Vec, q sim.Quat) {
 	var path ferryPath
-	if !f.local() {
+	if f.dock != nil {
 		path = s.ferryPath(f)
 	}
 	where := func(at float64) (sim.Vec, sim.Quat) {
@@ -238,7 +247,7 @@ func (s *Server) ferryAt(f *ferry, at float64) (pos, vel sim.Vec, q sim.Quat) {
 			up = max(0, 1-home)
 		}
 		switch {
-		case f.local():
+		case f.dock == nil:
 			return s.ferryOver(f, up, back)
 		case back:
 			return path.at(up, -ferryPitch)
@@ -260,15 +269,6 @@ func (s *Server) ferryStands(f *ferry, end int) (sim.Vec, sim.Quat) {
 
 // ---- the service -----------------------------------------------------------
 
-func (s *Server) stationDef() *defs.Station {
-	for i := range s.reg.System {
-		if s.reg.System[i].Station != nil {
-			return s.reg.System[i].Station
-		}
-	}
-	return nil
-}
-
 // ferryRuns is whether it can take anybody anywhere from here.
 func (s *Server) ferryRuns(f *ferry) bool {
 	return f.local() || s.travels() && s.mesh.secret != nil && !s.mesh.noTravel
@@ -289,7 +289,7 @@ func (s *Server) stepFerries(tick uint32) {
 		w.at += off * .01
 	}
 	for _, f := range w.lines {
-		if f.local() && s.inSpace() || s.stationDef() == nil {
+		if f.local() && s.inSpace() {
 			continue
 		}
 		if s.ferryRuns(f) {
@@ -498,7 +498,7 @@ func (s *Server) ferryTo() *defs.Place {
 }
 
 func (s *Server) ferrySpace() *defs.Place {
-	i := slices.IndexFunc(s.reg.System, func(p defs.Place) bool { return p.Station != nil })
+	i := slices.IndexFunc(s.reg.System, func(p defs.Place) bool { return p.Space() })
 	return &s.reg.System[i]
 }
 
@@ -511,9 +511,9 @@ func (c *client) canRide() bool {
 // ferryFoot is the ground in front of its ramp at an end, clear of everybody.
 func (s *Server) ferryFoot(f *ferry, end int, c *client) sim.State {
 	const back = 13.5 // behind its middle
-	if s.inSpace() {
-		pad := s.station.Pads[*f.Far.Pad]
-		return s.clearSpawnAt(c.id, s.onDeck([2]float64{pad[0], pad[1] - back}))
+	if end == 1 && f.dock != nil {
+		pad := f.dock.Pads[*f.Far.Pad]
+		return s.clearSpawnAt(c.id, s.onDeck(f.dock, [2]float64{pad[0], pad[1] - back}))
 	}
 	pos, q := s.ferryStands(f, end)
 	if end == 1 && f.Far.Height > 0 { // a deck, which the search for a free spot does not know
@@ -608,15 +608,15 @@ func (s *Server) clearFerryPad(f *ferry, end int, last bool) {
 		if s.ferryOf(v) != nil || v.ent == nil || v.held() || !under(sim.Vec(v.ent.Pos), 3.5) || !last && !v.atRest() {
 			continue
 		}
-		s.moveFromPad(f, v, pos, q)
+		s.moveFromPad(f, end, v, pos, q)
 	}
 }
 
-func (s *Server) moveFromPad(f *ferry, v *vehicle, pad sim.Vec, lies sim.Quat) {
+func (s *Server) moveFromPad(f *ferry, end int, v *vehicle, pad sim.Vec, lies sim.Quat) {
 	e := v.ent
 	at, q, ok := sim.Vec{}, sim.Quat{0, 0, 0, 1}, true
-	if s.inSpace() {
-		if at, ok = s.freePad(); !ok && v.bank().Empty() { // no room: as if it had been towed
+	if end == 1 && f.dock != nil {
+		if at, q, ok = s.freePad(f.dock); !ok && v.bank().Empty() { // no room: as if it had been towed
 			if v.public {
 				s.removeVehicle(v)
 			} else {
@@ -624,7 +624,7 @@ func (s *Server) moveFromPad(f *ferry, v *vehicle, pad sim.Vec, lies sim.Quat) {
 			}
 			return
 		} else if !ok { // outside the hangar's mouth
-			at = s.ferryPath(f).mouth.Add(sim.Vec{40, 0, 40})
+			at = sim.Vec(f.dock.At(f.dock.Pads[*f.Far.Pad][0]+40, 2.2, f.dock.Half[1]+78))
 		}
 	} else {
 		var taken []sim.Vec

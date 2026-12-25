@@ -30,7 +30,7 @@ func TestHavenStation(t *testing.T) {
 		f.send(protocol.EncodeInput(protocol.Input{Seq: seq, Mode: 1}))
 	}
 	rest(f)
-	deck := sim.Vec(r.space.station.Pos)
+	deck := sim.Vec(r.space.stations[0].Pos)
 
 	look := func(read func(c *client) bool) func() bool {
 		return func() bool {
@@ -146,7 +146,7 @@ func TestStationLoaner(t *testing.T) {
 		return out
 	}
 	first := loaners()
-	if len(first) != 1 || !s.onPad(first[0]) || s.holdOf(first[0].ent) != nil {
+	if len(first) != 1 || !s.onAnyPad(first[0]) || s.holdOf(first[0].ent) != nil {
 		t.Fatalf("%d loaners", len(first))
 	}
 
@@ -172,7 +172,7 @@ func TestStationLoaner(t *testing.T) {
 	}
 	now = now.Add(time.Second)
 	two := slices.DeleteFunc(loaners(), func(v *vehicle) bool { return v == first[0] })
-	if len(two) != 1 || !s.onPad(two[0]) {
+	if len(two) != 1 || !s.onAnyPad(two[0]) {
 		t.Fatalf("%d more loaners after a minute", len(two))
 	}
 	// Left empty out there, the first is gone a minute later.
@@ -195,8 +195,8 @@ func TestStationLoaner(t *testing.T) {
 		}
 		n++
 	}
-	if n != len(s.station.Pads)-2 { // the loaner's and the shuttle's
-		t.Errorf("%d ships on %d pads", n, len(s.station.Pads))
+	if n != len(s.stations[0].Pads)-2 { // the loaner's and the shuttle's
+		t.Errorf("%d ships on %d pads", n, len(s.stations[0].Pads))
 	}
 }
 
@@ -207,7 +207,7 @@ func TestOpenSpaceIsContested(t *testing.T) {
 		t.Fatal(err)
 	}
 	stranger := &client{char: "stranger"}
-	deck := sim.Vec(s.station.Pos)
+	deck := sim.Vec(s.stations[0].Pos)
 	for _, tc := range []struct {
 		name string
 		at   sim.Vec

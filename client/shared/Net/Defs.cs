@@ -201,7 +201,7 @@ namespace SpaceAdventure.Net
         [JsonProperty("closed")] public string Closed { get; set; }
         public const string Yet = "closed", Hot = "hot";
         public bool Space => Radius == 0;
-        [JsonProperty("station")] public StationDef Station { get; set; }
+        [JsonProperty("stations")] public StationDef[] Stations { get; set; } = Array.Empty<StationDef>();
 
         /// <summary>Where no ship cruises, as here sees it; null outside open space (server sim/cruise.go).</summary>
         public static Sim.CruiseZone[] CruiseZones(List<PlaceDef> places, PlaceDef here)
@@ -212,7 +212,7 @@ namespace SpaceAdventure.Net
                 if (!p.Space)
                     zones.Add(new Sim.CruiseZone(new Sim.Vec3(p.Origin[0] - here.Origin[0], p.Origin[1] - here.Origin[1], p.Origin[2] - here.Origin[2]),
                         p.Enter + Sim.CruiseRules.Clear));
-            if (here.Station is StationDef s) zones.Add(new Sim.CruiseZone(new Sim.Vec3(s.Pos[0], s.Pos[1], s.Pos[2]), Sim.CruiseRules.Station));
+            foreach (StationDef s in here.Stations) zones.Add(new Sim.CruiseZone(new Sim.Vec3(s.Pos[0], s.Pos[1], s.Pos[2]), Sim.CruiseRules.Station));
             return zones.ToArray();
         }
     }
@@ -222,6 +222,8 @@ namespace SpaceAdventure.Net
     {
         [JsonProperty("id")] public string Id { get; set; } = "";
         [JsonProperty("name")] public string Name { get; set; } = "";
+        /// <summary>compact, league or assembly; empty for one that is nobody's.</summary>
+        [JsonProperty("faction")] public string Faction { get; set; } = "";
         [JsonProperty("pos")] public double[] Pos { get; set; } = new double[3];
         [JsonProperty("half")] public double[] Half { get; set; } = new double[2];
         [JsonProperty("height")] public double Height { get; set; }
@@ -229,6 +231,7 @@ namespace SpaceAdventure.Net
         [JsonProperty("pads")] public double[][] Pads { get; set; } = Array.Empty<double[]>();
         /// <summary>Boxes: middle, half size.</summary>
         [JsonProperty("solids")] public double[][] Solids { get; set; } = Array.Empty<double[]>();
+        [JsonIgnore] public Sim.Deck Deck => new(new Sim.Vec3(Pos[0], Pos[1], Pos[2]), Half[0], Half[1], Height);
     }
 
     public sealed class ConsumableDef

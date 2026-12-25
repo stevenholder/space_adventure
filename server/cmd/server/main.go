@@ -20,15 +20,17 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"space-adventure/server/internal/store"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/server"
+	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/web"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -82,15 +84,16 @@ func run(args []string) error {
 	return runServer(args)
 }
 
-// newWorld builds the world of a place: Haven unless it says otherwise. Every
-// place of the mesh has Haven's data, because hosts with different data
-// exchange nobody.
+// newWorld builds the world of a place: Haven unless it says otherwise.
 func newWorld(place string) (*server.Server, error) {
 	if place == "space" {
 		return server.NewSpace()
 	}
 	if strings.Contains(place, "/") { // tests and development (test/world)
 		return server.NewWorld(os.DirFS(place))
+	}
+	if slices.Contains(defs.Worlds, place) {
+		return server.NewPlanet(place)
 	}
 	return server.NewHaven()
 }
@@ -151,8 +154,8 @@ func runServer(args []string) error {
 	place := os.Getenv("SA_WORLD")
 	if v := os.Getenv("SA_MESH_PLACE"); meshOn && v != "" {
 		place = v
-	} else if place != "" && place != "haven" && !strings.Contains(place, "/") {
-		return fmt.Errorf("SA_WORLD: %q is not haven or the path of a folder", place)
+	} else if place != "" && place != "haven" && !slices.Contains(defs.Worlds, place) && !strings.Contains(place, "/") {
+		return fmt.Errorf("SA_WORLD: %q is no planet and not the path of a folder", place)
 	}
 	world, err := newWorld(place)
 	if err != nil {

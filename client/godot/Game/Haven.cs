@@ -197,7 +197,23 @@ public partial class Boot
         HavenStop Local(string name, string activity, double x, double z)
         {
             var axis = new SpaceAdventure.Sim.Vec3(x, _character.Defs.Planet.Radius, z).Normalized();
-            return new(name, activity, Frame.ToGodot(axis * _terrain.SampleRadius(axis)));
+            return new(name, activity, Frame.ToGodot(axis * _drawnField.SampleRadius(axis)));
+        }
+        if (_drawn != null && _drawn.Id != "haven")
+        {
+            // Every city and outpost is laid out alike (tools/gen_worlds.py), its landing field to the north.
+            yield return Local("Market and bank", "Quartermaster, bank, bench and forge.", 0, -12.5);
+            yield return Local("Shuttle Pad", "Free shuttle to the station overhead.", -34, 46);
+            yield return Local("Landing field", "Where ships are parked.", 0, 25);
+            if (_character.Defs.Security.Exists(s => s.Zone == "capital")) yield return Local("Seat of the council", "The great hall on the square.", 0, -90);
+            foreach (var site in _character.Defs.Security)
+            {
+                if (site.Dir is not { Length: 3 }) continue;
+                var up = new SpaceAdventure.Sim.Vec3(site.Dir[0], site.Dir[1], site.Dir[2]).Normalized();
+                (string name, string about) = PlaceNames.Of(_drawn.Id, site.Zone);
+                yield return new(name, about, Frame.ToGodot(up * _drawnField.SampleRadius(up)), true);
+            }
+            yield break;
         }
         yield return Local("Vex  /  Missions", $"[{Binds.Name(Binds.Of("interact"))}] View starter missions.", -3.76, 4.55);
         yield return Local("Mira  /  Market", "Trade scrap for credits, buy gear and cells.", -6.65, 6.05);
@@ -242,7 +258,7 @@ public partial class Boot
 
     private FrontierHud.SurfaceGoal HavenHint()
     {
-        if (_here?.Space == true || _character.Defs?.Planet == null || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
+        if (_here is { Id: not "haven" } || _character.Defs?.Planet == null || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
             return default;
         var mapKey = Binds.Name(Binds.Of("map"));
         string tracked = _missionLog.Tracked;

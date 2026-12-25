@@ -37,7 +37,7 @@ func TestSystemLayout(t *testing.T) {
 	near("Haven to the contested planet", apart("haven", "conflict"), 250000)
 	near("Haven to the sun", apart("haven", "sun"), 300000)
 	for _, p := range reg.System {
-		open := p.ID == "haven" || p.Space()
+		open := p.ID != "sun"
 		if open != (p.Closed == "") {
 			t.Errorf("%s: closed %q", p.ID, p.Closed)
 		}

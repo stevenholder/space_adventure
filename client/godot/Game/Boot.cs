@@ -27,7 +27,7 @@ namespace SpaceAdventure.Game
         /// flag names the Unity player took (-serverUrl, -token, -quitAfter …)
         /// work unchanged: `SpaceAdventure -- -serverUrl ws://…`.
         /// </summary>
-        private static string Arg(string name)
+        internal static string Arg(string name)
         {
             string[] argv = OS.GetCmdlineUserArgs();
             for (int i = 0; i < argv.Length - 1; i++)
@@ -1777,9 +1777,9 @@ namespace SpaceAdventure.Game
                     _orbitalDeployed = false;
                     _serverNotice = null; // a new world: that restart is over
                     TerrainMsg t = Decode.Terrain(frame.Reader);
-                    _terrain = WithDecks(TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax));
-                    _sfx.Terrain = _terrain;
-                    _hudView.Terrain = _terrain;
+                    _drawnField = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
+                    _groundCame = true;
+                    UseGround();
                     LoadStage(BuildWorld());
                     break;
                 }
@@ -1823,12 +1823,10 @@ namespace SpaceAdventure.Game
                     Defs defs = Decode.Defs(frame.Reader);
                     _character.Defs = defs;
                     _views.Defs = defs;
-                    if (_mesh) TravelDefs(defs); // Travel.cs
+                    TravelDefs(defs); // Travel.cs
                     SkyDefs(defs);
                     // The surface handshake sends terrain before planet definitions.
-                    if (_planet != null && !_planet.HasNode("TidalFlats"))
-                        LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed,
-                            HavenGrove.Create(_assets, _terrain, _net.WorldSeed, _rocks.Colliders)));
+                    if (_planet != null && !_planet.HasNode("TidalFlats")) LoadStage(Dress());
                     // The wallet and the worn set are only ever pushed in a
                     // reply, so ask once now: the credits and ammo boxes read
                     // "—" until the first shop or reload otherwise.
@@ -2207,18 +2205,16 @@ namespace SpaceAdventure.Game
             }
             yield return 20;
             var surface = new ArrayMesh();
-            foreach (int stage in TerrainMesh.Build(surface, _terrain, _material))
+            foreach (int stage in TerrainMesh.Build(surface, _drawnField, _material))
                 yield return stage;
             _planet?.QueueFree();
             _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
             _scenery.AddChild(_planet);
             yield return 35;
-            _predictor.Seed(_terrain, _colliders);
-            _rover.Seed(_terrain);
-            _ship.Seed(_terrain);
+            UseGround();
             // Scatter is pure in (terrain, world_seed), so it can only run
             // once the terrain has landed -- which is here, and not earlier.
-            _rocks.Build(_terrain, _net.WorldSeed);
+            _rocks.Build(_drawnField, _net.WorldSeed);
             yield return 42;
             _worldBuilt = true;
             _rigArmed = Flag("-rigArmed");
@@ -2481,10 +2477,11 @@ namespace SpaceAdventure.Game
 
             if (_map.Open && _character.Defs?.Planet != null)
             {
-                _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius, _character.Defs.Places);
+                _map.Guide(HavenStops(), Frame.ToGodot(Viewer.Pos - MiddleOf(_drawn)), (float)(_drawn?.Radius ?? _character.Defs.Planet.Radius), _character.Defs.Places,
+                    Frame.ToGodot(Viewer.Pos + (_here == null ? Vec3.Zero : SolarSystem.At(_here.Origin))), _drawn, _structures);
                 _map.Garage(OwnRows(myPos));
             }
-            _map.Draw(_terrain, Frame.ToGodot(me.Facing), MapMarkers());
+            _map.Draw(_drawnField ?? _terrain, Frame.ToGodot(me.Facing), MapMarkers());
         }
 
         /// <summary>What stands still in the place: terrain, buildings, rocks, the station. Inside it, the place's own coordinates.</summary>
@@ -2500,8 +2497,8 @@ namespace SpaceAdventure.Game
             Vector3 by = Frame.ToGodot(Frame.Origin - to);
             Frame.Origin = to;
             foreach (Node child in GetChildren())
-                if (child is Node3D node && node != _scenery && node is not DirectionalLight3D) node.Position += by;
-            _scenery.Position = Frame.ToGodot(to * -1);
+                if (child is Node3D node && node != _scenery && node is not DirectionalLight3D && !_stations.Exists(s => s.Node == node)) node.Position += by;
+            PlaceScenery();
             _views?.Moved(by);
         }
 
@@ -2521,8 +2518,11 @@ namespace SpaceAdventure.Game
         {
             _moving.Clear();
             _moving.AddRange(_colliders);
-            if (_rocks != null) _moving.AddRange(_rocks.Colliders);
-            _moving.AddRange(_propColliders);
+            if (!InSpace)
+            {
+                if (_rocks != null) _moving.AddRange(_rocks.Colliders);
+                _moving.AddRange(_propColliders);
+            }
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except) continue;

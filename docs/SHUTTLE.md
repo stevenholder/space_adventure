@@ -102,6 +102,11 @@ port the clear box is x 5.5 to 30, z 61.5 to 74.5. Each base's landing field has
 lit path from the pad to the middle of the base, a departures board, a shelter, lamps and an empty
 staging area for freight, all in the base's own style ([FACTIONS](visual/FACTIONS.md)), and somebody who works there.
 
+**The other planets.** Six more lines fly between a faction's station and its capital or outpost
+under it ([WORLDS](WORLDS.md)): `tidemark`, `cinderbank`, `ilex` and `conflict.compact`, `conflict.league`,
+`conflict.assembly`. 60 s each way, 60 s at each end, from pad (-34, 60) of the zone to pad 02 of the station.
+They stay on their planet's host: `place` names it (none: Haven's), and the far end's `station` is the station's id.
+
 **Data.** `system.json`: `ferries`, a list, instead of `ferry`. A row: `id`, `name` (of the far
 end), `vehicle`, `flight`, `stand` (seconds at the port, at the far end), `offset` (seconds its
 leaving the port is after the full round), `port` and `far`. An end is `at` [x, z], `yaw`

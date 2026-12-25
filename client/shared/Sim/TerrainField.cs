@@ -58,6 +58,9 @@ namespace SpaceAdventure.Sim
             Datum = datum;
         }
 
+        /// <summary>The wire range starts this far under the datum (Go terrain wireBelow).</summary>
+        public const double Below = 30;
+
         /// <summary>
         /// Decode the u16 wire field, exactly as terrain.Decode does in Go and
         /// decodeTerrain does in TypeScript: min + code/65535 * (max - min).
@@ -77,7 +80,7 @@ namespace SpaceAdventure.Sim
             double span = radiusMax - radiusMin;
             var radii = new double[n];
             for (int i = 0; i < n; i++) radii[i] = radiusMin + (codes[i] / 65535.0) * span;
-            return new TerrainField(radii);
+            return new TerrainField(radii, radiusMax > radiusMin ? radiusMin + Below : radiusMin);
         }
 
         /// <summary>
@@ -121,7 +124,7 @@ namespace SpaceAdventure.Sim
         /// <summary>Bilinearly sampled surface radius for direction d.</summary>
         public double SampleRadius(Vec3 d)
         {
-            if (Deck != null) return Deck.Pos.Y / d.Y;
+            if (Deck != null) return Deck.R / Vec3.Dot(d, Deck.Up);
             FaceOf(d, out int face, out double u, out double v);
             // Map [-1, 1] to [0, grid-1] so face edges sit exactly on grid
             // lines; generation fills the same way.

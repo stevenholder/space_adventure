@@ -3,15 +3,27 @@ package terrain
 import "math"
 
 // Deck is a flat floor out in space, a station's: the ground for whatever is
-// over it (docs/SERVER-MESH.md "The station"). Mirrored in TerrainField.cs.
-//
-// ponytail: it lies across the +Y axis, where up is +Y to within half a
-// degree, so nothing else needs to know that up is not straight. A station
-// anywhere else needs a direction here.
+// over it (docs/SERVER-MESH.md "The station"). It lies across the line from the
+// planet's centre through its middle. Mirrored in client/shared/Sim/Deck.cs.
 type Deck struct {
-	Pos          Vec     // the middle of the floor: 0, y, 0
-	HalfX, HalfZ float64 // the floor's half size
+	Pos          Vec     // the middle of the floor
+	HalfX, HalfZ float64 // the floor's half size, to its east and its north
 	Height       float64 // how far up its air and its weight reach
+
+	up, east, north Vec
+	r               float64 // from the planet's centre to the middle
+}
+
+// Tangent is the frame of a point over the planet, the same one zones are laid
+// out in (defs.ComposeZone): north is towards +Z.
+func Tangent(p Vec) (east, up, north Vec) {
+	up = Normalize(p)
+	ref := Vec{0, 0, 1}
+	if math.Abs(up[2]) > 0.999 {
+		ref = Vec{1, 0, 0}
+	}
+	north = Normalize(ref.Sub(up.Scale(ref.Dot(up))))
+	return Cross(up, north), up, north
 }
 
 // deckUnder is how far under the floor still counts as over the deck: a tick's
@@ -20,25 +32,45 @@ const deckUnder = 1.5
 
 // Over is whether p is over the floor and below the top.
 func (d *Deck) Over(p Vec) bool {
-	return math.Abs(p[0]) <= d.HalfX && math.Abs(p[2]) <= d.HalfZ &&
-		p[1] >= d.Pos[1]-deckUnder && p[1] <= d.Pos[1]+d.Height
+	rel := p.Sub(d.Pos)
+	h := rel.Dot(d.up)
+	return h >= -deckUnder && h <= d.Height &&
+		math.Abs(rel.Dot(d.east)) <= d.HalfX && math.Abs(rel.Dot(d.north)) <= d.HalfZ
+}
+
+// At is the point x to the east, y up and z to the north of the middle.
+func (d *Deck) At(x, y, z float64) Vec {
+	return d.Pos.Add(d.east.Scale(x)).Add(d.up.Scale(y)).Add(d.north.Scale(z))
 }
 
 // Keep holds a body on the deck: people do not pass its edge, ships do.
 func (d *Deck) Keep(p, v *Vec, r float64) {
-	for i, half := range [3]float64{d.HalfX - r, 0, d.HalfZ - r} {
-		if i == 1 || math.Abs(p[i]) <= half {
-			continue
-		}
-		p[i] = math.Copysign(half, p[i])
-		if v[i]*p[i] > 0 {
-			v[i] = 0
-		}
+	d.hold(p, v, d.east, d.HalfX-r)
+	d.hold(p, v, d.north, d.HalfZ-r)
+}
+
+func (d *Deck) hold(p, v *Vec, axis Vec, half float64) {
+	at := p.Sub(d.Pos).Dot(axis)
+	if math.Abs(at) <= half {
+		return
+	}
+	*p = p.Add(axis.Scale(math.Copysign(half, at) - at))
+	if out := v.Dot(axis); out*at > 0 {
+		*v = v.Sub(axis.Scale(out))
 	}
 }
 
+// NewDeck is a floor of that half size around pos.
+func NewDeck(pos Vec, halfX, halfZ, height float64) Deck {
+	d := Deck{Pos: pos, HalfX: halfX, HalfZ: halfZ, Height: height, r: pos.Len()}
+	d.east, d.up, d.north = Tangent(pos)
+	return d
+}
+
 // AddDeck puts a deck over the planet.
-func (f *Field) AddDeck(d Deck) { f.decks = append(f.decks, &Field{Deck: &d}) }
+func (f *Field) AddDeck(d Deck) {
+	f.decks = append(f.decks, &Field{Deck: &d, datum: f.datum})
+}
 
 // At is the ground at p: a deck's if p is over one, or else the planet's.
 func (f *Field) At(p Vec) *Field {

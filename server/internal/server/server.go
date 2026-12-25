@@ -60,7 +60,7 @@ const (
 
 // Server owns the world. All methods are safe for concurrent use.
 type Server struct {
-	station    *defs.Station // simulated here; nil on a planet
+	stations   []*defs.Station // simulated here, over this planet or out in space
 	terrain    *terrain.Field
 	seed       uint64
 	tickHz     uint16
@@ -113,8 +113,8 @@ type Server struct {
 	vehicles    map[string]*vehicle
 	vehiclesDue []string
 	vehicleNews map[string]bool
-	loanerSeen  time.Time // when a loaner last stood at the station
-	ferries     ferries   // the scheduled shuttles (ferry.go)
+	loanerSeen  map[*defs.Station]time.Time // when a loaner last stood there
+	ferries     ferries                     // the scheduled shuttles (ferry.go)
 	// builders is the public id of whoever owns a building, by the token it is
 	// under: a machine opens holds for its owner. Under mu.
 	builders map[string]string
@@ -284,6 +284,16 @@ func NewHaven() (*Server, error) {
 	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
 }
 
+// NewPlanet is the world of a planet: Haven's, or one with a folder of its own
+// (defs.Worlds).
+func NewPlanet(id string) (*Server, error) {
+	reg, err := defs.LoadPlanet(id)
+	if err != nil {
+		return nil, err
+	}
+	return newWorld(terrain.Generate(id, reg.Planet.Seed), reg.Planet.Seed, reg, false)
+}
+
 // NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
 // and development.
 func NewWorld(dir fs.FS) (*Server, error) {
@@ -305,13 +315,7 @@ func NewSpace() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := terrain.GenerateHaven(reg.Planet.Seed)
-	for i := range reg.System {
-		if st := reg.System[i].Station; st != nil {
-			t.AddDeck(st.Deck())
-		}
-	}
-	s, err := newWorld(t, reg.Planet.Seed, reg, true)
+	s, err := newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, true)
 	if err != nil {
 		return nil, err
 	}
@@ -480,16 +484,21 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 	}
 
-	var station *defs.Station
+	var stations []*defs.Station
 	for i := range reg.System {
-		if st := reg.System[i].Station; empty && st != nil {
-			station = st
+		p := &reg.System[i]
+		if empty != p.Space() || !empty && p.ID != reg.Planet.ID {
+			continue // of another host
+		}
+		for _, st := range p.Stations {
+			stations = append(stations, st)
+			t.AddDeck(st.Deck())
 			allColliders = append(allColliders, st.Colliders()...)
 		}
 	}
 
 	s := &Server{
-		station: station,
+		stations: stations, loanerSeen: map[*defs.Station]time.Time{},
 		terrain: t,
 		seed:    seed,
 		tickHz:  sim.TickHz,

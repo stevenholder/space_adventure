@@ -1,0 +1,6 @@
+{
+  "herds": [
+    {"id": "herd.tidemark.0", "count": 5, "origin_dir": [0.175820924, 0.984072337, 0.026241929], "spread": 7, "wander": 8, "def": "mob.blob.fish"},
+    {"id": "herd.tidemark.1", "count": 5, "origin_dir": [-0.171928299, 0.984322323, -0.039372893], "spread": 7, "wander": 8, "def": "mob.blob.fish"}
+  ]
+}

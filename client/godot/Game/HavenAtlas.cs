@@ -20,7 +20,9 @@ internal partial class HavenAtlas : Control
     private readonly List<(Rect2 area,Action press)> hits = new();
     private readonly ImageTexture[] sheets = new ImageTexture[2];
     private TerrainField field;
-    private Vector3 here, heading;
+    private Vector3 here, heading, system; // here on the planet; system: from the middle of open space
+    private string world = "haven", worldName = "Haven";
+    private bool home => world == "haven";
     private float radius, scale;
     private Vector2 origin, cursor;
     private int level = 1; // 0 the port, 1 the region, 2 the system (SystemChart.cs)
@@ -29,9 +31,9 @@ internal partial class HavenAtlas : Control
     private static readonly Color Ink = new("08151f"), Paper = new("f8f4e7"), Dust = new("b0c7cd"),
         Gold = new("ffc16b"), Cyan = new("60e7ee"), Rule = new("294351");
     private static readonly Rect2 Chart = new(38,113,864,624);
-    private float Metres => region ? 4.25f : .24f;
+    private float Metres => region ? 4.25f : home ? .24f : .56f;
     // The port sheet reaches from South Common to the end of the landing field (z 72).
-    private Vector2 Center => region ? new(0,95) : new(0,14);
+    private Vector2 Center => region ? new(0,95) : new(0,home?14:-18);
 
     internal void Reset()
     {
@@ -43,10 +45,17 @@ internal partial class HavenAtlas : Control
         field = null;
     }
 
-    internal void UpdateStops(IEnumerable<HavenStop> items, Vector3 player, float datum)
+    internal void UpdateStops(IEnumerable<HavenStop> items, Vector3 player, float datum, Vector3? far = null, PlaceDef on = null)
     {
         here = player;
+        system = far ?? player;
         radius = datum;
+        if (on != null && on.Id != world)
+        {
+            (world, worldName) = (on.Id, on.Name);
+            Pin = null;
+            stops.Clear();
+        }
         if (stops.Count != 0) return;
         stops.AddRange(items);
         string[] order = ["Haven Port","Old scrapyard","Abandoned camp","Breakwater Compact","Canopy Assembly","Kiln League"];
@@ -132,7 +141,7 @@ internal partial class HavenAtlas : Control
         DrawRect(new Rect2(0,0,1300,790),Rule,false,2);
         DrawRect(new Rect2(38,29,5,58),Gold);
         Type(59,44,$"S U N W A R D    /    {(level==2?"S Y S T E M   C H A R T":"S U R F A C E   A T L A S")}",14,Gold);
-        Type(57,87,level==2?"SUNWARD    /    THE SYSTEM":region?"HAVEN    /    SETTLEMENT REGION":"HAVEN PORT    /    LOCAL SERVICES",40,Paper,true);
+        Type(57,87,level==2?"SUNWARD    /    THE SYSTEM":!home?worldName.ToUpperInvariant()+(region?"    /    REGION":"    /    THE CITY"):region?"HAVEN    /    SETTLEMENT REGION":"HAVEN PORT    /    LOCAL SERVICES",40,Paper,true);
         string[] sheet=HasSystem?["SYSTEM","REGION","PORT"]:["REGION","PORT"];
         for(int i=0;i<sheet.Length;i++)
         {
@@ -155,7 +164,7 @@ internal partial class HavenAtlas : Control
             return;
         }
         DrawTextureRect(sheets[region?0:1] ??= Relief(),Chart,false);
-        int interval=region?500:20;
+        int interval=region?500:home?20:50;
         for(int i=-5;i<=5;i++)
         {
             var p=Screen(new Vector2(i,i)*interval);
@@ -167,14 +176,18 @@ internal partial class HavenAtlas : Control
         {
             foreach(var s in stops)
             {
-                if(!s.Regional || s.Name=="Haven Port") continue;
+                if(!home || !s.Regional || s.Name=="Haven Port") continue;
                 Route(Accent(s.Name),Vector2.Zero,Arc(s.Pos));
             }
-            Type(76,233,"R I V E R    V A L L E Y",13,Dust);
-            Type(442,699,"B A S A L T    R I D G E",13,Dust);
-            Type(320,200,"I N L E T",14,new Color("a4d9eb"));
+            if (home)
+            {
+                Type(76,233,"R I V E R    V A L L E Y",13,Dust);
+                Type(442,699,"B A S A L T    R I D G E",13,Dust);
+                Type(320,200,"I N L E T",14,new Color("a4d9eb"));
+            }
         }
-        else Port();
+        else if (home) Port();
+        else City();
         int index=0;
         // Rows close up when a sheet has more places than fit above the pin box.
         float pitch=Mathf.Min(90,545f/Math.Max(1,stops.FindAll(s=>s.Regional==region).Count)), high=pitch-Mathf.Min(8,pitch*.1f);
@@ -291,6 +304,21 @@ internal partial class HavenAtlas : Control
         }
     }
 
+    /// <summary>What stands in a city of another world, from the props the server sent.</summary>
+    internal Vector3[] Buildings = System.Array.Empty<Vector3>(), Streets = System.Array.Empty<Vector3>();
+    private void City()
+    {
+        void Box(Vector3 at,float half,Color c)
+        {
+            var p=At(at);
+            if(at.Length()>0 && Chart.Grow(-half).HasPoint(p)) DrawRect(new Rect2(p-Vector2.One*half,Vector2.One*half*2),c);
+        }
+        foreach(var s in Streets) Box(s,10.8f,new Color("5b6a70"));
+        foreach(var b in Buildings) Box(b,9,new Color("d8d2bd"));
+        foreach(var m in entities)
+            if(((m.Icon is "rover" or "ship") && m.Label=="" || m.Type==EntityType.Player) && Chart.Grow(-10).HasPoint(At(m.Pos))) DrawCircle(At(m.Pos),5,Cyan);
+    }
+
     private void Port()
     {
         var road=new Color("d4b27c");
@@ -367,7 +395,7 @@ internal partial class HavenAtlas : Control
             float light=Mathf.Clamp((west+north-2*level)/Metres,-.65f,.65f);
             float warmth=Mathf.SmoothStep(510,830,x+.32f*(y-350));
             var c=plain.Lerp(dry,warmth*.84f).Lerp(hills,Mathf.SmoothStep(6,65,level)).Lerp(stone,Mathf.SmoothStep(60,135,level));
-            if (level < -1.2f) c=sea.Lerp(shore,Mathf.SmoothStep(-3,-1.2f,level));
+            if (level < -1.2f && WorldLook.Wet(world)) c=sea.Lerp(shore,Mathf.SmoothStep(-3,-1.2f,level));
             else if (level>3 && (Mathf.Floor(level/10)!=Mathf.Floor(north/10)||Mathf.Floor(level/10)!=Mathf.Floor(west/10))) c=c.Darkened(.18f);
             float grain=((x*113+y*73+x*y*37)%127)/127f;
             c*=.91f+light*.72f+grain*.065f;

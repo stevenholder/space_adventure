@@ -847,6 +847,58 @@ func load(fsys fs.FS) (*Registry, error) {
 	return reg, nil
 }
 
+// Worlds are the planets beside Haven, each with a folder of its own in
+// server/data: its zones, and what else of Haven's it replaces. All of them
+// share the system, the residents' outfits and everything outside the folders.
+var Worlds = []string{"tidemark", "cinderbank", "ilex", "conflict"}
+
+// LoadPlanet is the world of the planet with that id.
+func LoadPlanet(id string) (*Registry, error) {
+	if id == "haven" {
+		return Load()
+	}
+	if !slices.Contains(Worlds, id) {
+		return nil, fmt.Errorf("defs: no world %q", id)
+	}
+	top, err := fs.Sub(data.FS, id)
+	if err != nil {
+		return nil, err
+	}
+	base, err := fs.Sub(data.FS, "haven")
+	if err != nil {
+		return nil, err
+	}
+	reg, err := loadWorld(data.FS, overlay{top, only{base, []string{"system.json", "residents.json"}}})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", id, err)
+	}
+	if reg.Planet.ID != id || len(reg.Zones) == 0 {
+		return nil, fmt.Errorf("defs: the world %q is %q, with %d zones", id, reg.Planet.ID, len(reg.Zones))
+	}
+	return reg, nil
+}
+
+// only is a file system with nothing but these files.
+type only struct {
+	fs.FS
+	names []string
+}
+
+func (o only) Open(name string) (fs.File, error) {
+	if !slices.Contains(o.names, name) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return o.FS.Open(name)
+}
+
+// MeshData is what every host of a system has to agree on: the definitions
+// without what is the planet's own.
+func (reg *Registry) MeshData() ([]byte, error) {
+	r := *reg
+	r.Planet, r.Zones = Planet{}, nil
+	return buildPayload(&r)
+}
+
 // LoadWorld is Haven's planet with other things on it: dir's zones and, where it
 // has them, its missions and wildlife. For tests and development (test/world).
 func LoadWorld(dir fs.FS) (*Registry, error) {
@@ -1099,7 +1151,7 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 		return nil, err
 	}
 	lines := map[string]bool{}
-	reg.Ferries = slices.DeleteFunc(reg.Ferries, func(f Ferry) bool { return f.nowhere(reg) })
+	reg.Ferries = slices.DeleteFunc(reg.Ferries, func(f Ferry) bool { return f.Planet() != reg.Planet.ID || f.nowhere(reg) })
 	for i := range reg.Ferries {
 		f := &reg.Ferries[i]
 		if err := f.check(reg); err != nil {
@@ -1176,6 +1228,24 @@ type payload struct {
 	System []Place `json:"system,omitempty"`
 }
 
+// wireSystem is the places without what a station over a planet is made of: that
+// comes with the planet's own colliders. Space has none to send.
+func wireSystem(places []Place) []Place {
+	out := slices.Clone(places)
+	for i := range out {
+		if out[i].Space() {
+			continue
+		}
+		out[i].Stations = nil
+		for _, st := range places[i].Stations {
+			c := *st
+			c.Solids = nil
+			out[i].Stations = append(out[i].Stations, &c)
+		}
+	}
+	return out
+}
+
 // RebuildPayload re-encodes the `defs` body after a load-time override that
 // reaches the client (SetTimeScale). Call before serving.
 func (reg *Registry) RebuildPayload() error {
@@ -1200,7 +1270,7 @@ func buildPayload(reg *Registry) ([]byte, error) {
 		Recipes:    reg.recipeList,
 		Planet:     &reg.Planet,
 		Security:   SecurityList(reg),
-		System:     reg.System,
+		System:     wireSystem(reg.System),
 		NPCs:       make(map[string]payloadNPC, len(reg.NPCs)),
 		Constants: payloadConstants{
 			InteractDist: 3.0,
@@ -1414,8 +1484,8 @@ func loadPlanets(fsys fs.FS, reg *Registry) error {
 	}
 	reg.Planets = make(map[string]Planet, len(pf.Planets))
 	for _, p := range pf.Planets {
-		if p.ID == "" || p.Radius != terrain.HavenRadius {
-			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, terrain.HavenRadius)
+		if want := terrain.RadiusOf(p.ID); p.Radius != want {
+			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, want)
 		}
 		reg.Planets[p.ID] = p
 	}

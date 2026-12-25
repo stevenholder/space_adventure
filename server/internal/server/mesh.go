@@ -171,7 +171,13 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	if o.Capacity == 0 {
 		o.Capacity = meshCapacity
 	}
-	hash := sha256.Sum256(append([]byte(fmt.Sprintf("%d\n", s.seed)), s.reg.Payload...))
+	// Not the planet: every one has its own, and ships fly between them.
+	data, err := s.reg.MeshData()
+	if err != nil {
+		db.Close()
+		return err
+	}
+	hash := sha256.Sum256(data)
 	host, err := db.Register(ctx, mesh.HostInfo{Addr: o.Addr, Build: o.Build, DataHash: hex.EncodeToString(hash[:]), Capacity: o.Capacity})
 	if err != nil {
 		db.Close()

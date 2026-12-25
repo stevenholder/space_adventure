@@ -36,7 +36,7 @@ internal static class HavenCoast
     internal static ShaderMaterial Paint(string source) =>
         new() { Shader = Look.Shader(source.Replace("// NOISE", Noise)) };
 
-    private const string Atmosphere = """
+    internal const string Atmosphere = """
         shader_type sky;
         // NOISE
         // 1 on the ground, 0 out in space, where only the stars are left (Travel.cs).
@@ -166,7 +166,7 @@ internal static class HavenCoast
         }
         """;
 
-    private const string Tide = """
+    internal const string Tide = """
         shader_type spatial;
         render_mode cull_back, depth_draw_never;
         // NOISE
@@ -382,13 +382,14 @@ internal static class HavenCoast
                          Mathf.Min(p.DistanceTo(bend),p.DistanceTo(trail)));
     }
 
-    public static IEnumerable<int> Install(MeshInstance3D planet, TerrainField ground,
-        Godot.Environment env, DirectionalLight3D sun, uint seed, HavenGrove grove = null)
+    /// <summary>The sky, the light and the haze.</summary>
+    internal static void Weather(Godot.Environment env, DirectionalLight3D sun)
     {
         env.BackgroundMode = Godot.Environment.BGMode.Sky;
         env.BackgroundEnergyMultiplier = .94f;
         ShaderMaterial sky = Paint(Atmosphere);
         if (env.Sky?.SkyMaterial is PanoramaSkyMaterial night) sky.SetShaderParameter("stars", night.Panorama);
+        else if (env.Sky?.SkyMaterial is ShaderMaterial old) sky.SetShaderParameter("stars", old.GetShaderParameter("stars"));
         env.Sky = new Godot.Sky { SkyMaterial = sky, RadianceSize = Godot.Sky.RadianceSizeEnum.Size64 };
         env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
         env.AmbientLightColor = new Color("b8d5ef");
@@ -409,6 +410,12 @@ internal static class HavenCoast
         sun.ShadowNormalBias = .7f;
         sun.ShadowBias = .045f;
         sun.LookAtFromPosition(Vector3.Zero,new Vector3(-.64f,-.61f,-.51f),Vector3.Up);
+    }
+
+    public static IEnumerable<int> Install(MeshInstance3D planet, TerrainField ground,
+        Godot.Environment env, DirectionalLight3D sun, uint seed, HavenGrove grove = null)
+    {
+        Weather(env, sun);
         planet.MaterialOverride = Paint(Land);
         planet.AddChild(new MeshInstance3D { Name="TidalFlats",
             Mesh=new SphereMesh { Radius=1498.8f, Height=2997.6f, RadialSegments=512, Rings=256 },
