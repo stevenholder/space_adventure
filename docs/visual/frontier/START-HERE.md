@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+[Current build contract](../../FRONTIER.md) · [388 local discoveries](minor/README.md) · [Search the local gallery](minor/index.html)
+
 [Claude Opus implementation prompt — start with Stillwater](STILLWATER-OPUS.md)
 
 [Three faction capitals and orbital stations • maps and concept art](capitals/README.md) · [Offline gallery](capitals/index.html)

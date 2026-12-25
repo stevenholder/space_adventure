@@ -4,7 +4,7 @@ We are continuing development of Sunward Divide.
 
 The initial Contested Frontier design landed in PR #520. The site packages below extend that design. Check the current code, open issues and any work already underway before editing. Continue from the first unfinished milestone and preserve existing implementation work.
 
-Your task is to begin implementing the contested planet, starting with the Stillwater region.
+Follow the [current implementation contract](../../FRONTIER.md) for build order, ownership and runtime formats. Ground and capital work precede the first crossing, Stillwater. Resume the assigned workstream without duplicating parallel work.
 
 This is intended to become the main persistent three-faction conflict world, inspired by the large-scale territorial warfare, interconnected facilities, logistics, and frontline movement of PlanetSide 2, while retaining Sunward Divide's original identity, exploration, crafting, economy, survival and spaceflight mechanics.
 
@@ -42,6 +42,7 @@ Review the strategic and field maps, the Stillwater crossing and the approach sh
 |---|---|---|
 | X1 bridge, lake and relay | [Stillwater](stillwater/README.md) | [X1 local coordinates](stillwater/site.json) |
 | First playable routes and secondary sites | [Stillwater approaches](approaches/README.md) | [Approach layouts](approaches/layouts.json) |
+| Other 383 local candidates | [Local discoveries](minor/README.md) · [Search by road or ID](minor/index.html) | [Local proposals](minor/layouts.json) |
 | Three capitals and their stations | [Landing and deck surveys](capitals/README.md) | [Proposed districts](capitals/districts.json) |
 | Twelve towns | [Town atlas](towns/README.md) | [Ten additional layouts](towns/layouts.json) |
 | Six depots, six camps and six outposts | [Field site atlas](posts/README.md) | [Fourteen additional layouts](posts/layouts.json) |
@@ -454,4 +455,4 @@ At the end of the session, provide the following.
 
 Our goal is to establish the first genuinely playable region of a persistent, living, three-faction planet that feels large, believable and worth exploring.
 
-**Start with Stillwater.**
+**Keep Stillwater first among the crossings.** For local detail, retain the five original approach sites and draw additional IDs from the local discovery index as each road is built. Preserve the parent route, fit the access to the generated terrain and use the server site schema in the current contract. The design records are proposals. Never load the paintings or the survey sheets as runtime assets.
