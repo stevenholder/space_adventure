@@ -469,7 +469,7 @@ func (s *Server) candidateEye(id uint32) float64 {
 
 // losBetween reports line of sight between two world points.
 //
-// Static colliders only, never the terrain: at these ranges the horizon does
+// Static colliders only, and the terrain on a planet with a world file: at the others' these ranges the horizon does
 // not occlude, and marching the radius field along a ray costs far more than
 // the handful of box tests it would replace (GDD, "AI state machine").
 func (s *Server) losBetween(from, to [3]float64) bool {
@@ -481,7 +481,15 @@ func (s *Server) losBetween(from, to [3]float64) bool {
 	for i := range dir {
 		dir[i] /= length
 	}
-	return !sim.SegmentHitsColliders(from, dir, length, s.colliders)
+	if s.terrain.Fine != nil { // hills are large enough here to hide behind
+		for t := 5.0; t < length-3; t += 5 {
+			p := sim.Vec(from).Add(sim.Vec(dir).Scale(t))
+			if p.Len() < s.terrain.SampleRadius(terrain.Normalize(p)) {
+				return false
+			}
+		}
+	}
+	return !sim.SegmentHitsColliders(from, dir, length, s.inTheWay(from, to))
 }
 
 // spawnProjectile puts a gunner's shot into the world.

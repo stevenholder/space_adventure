@@ -3,6 +3,7 @@ package defs
 import (
 	"sort"
 
+	"space-adventure/server/internal/frontier"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -21,6 +22,13 @@ import (
 // the blend between two overlapping zones is order-dependent, so an unsorted
 // loop would produce a subtly different field on every boot.
 func BuildTerrain(reg *Registry) *terrain.Field {
+	if reg.Planet.ID == "frontier" {
+		w, err := frontier.Open()
+		if err != nil {
+			panic(err) // it is in this program: a test finds it
+		}
+		return w.Field(reg.Planet.Seed)
+	}
 	t := terrain.Generate(reg.Planet.ID, reg.Planet.Seed)
 	ApplyZoneFlattening(t, reg)
 	return t

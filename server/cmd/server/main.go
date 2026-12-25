@@ -321,6 +321,7 @@ func runServer(args []string) error {
 		fmt.Fprint(w, buildID)
 	})
 	mux.HandleFunc("/ws", world.HandleWS)
+	mux.HandleFunc("GET "+server.PackPath, world.ServePack)
 
 	// SA_MESH_LISTEN: where gateways reach this host (SERVER-MESH
 	// "Connections"), with the site behind the same address. Private.

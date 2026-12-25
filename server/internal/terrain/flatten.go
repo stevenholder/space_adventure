@@ -10,7 +10,7 @@ import "math"
 // originRadius is sampled once, before any writes, so the result does not
 // depend on grid iteration order.
 func Flatten(f *Field, originDir [3]float64, radius, falloff float64) {
-	if radius <= 0 && falloff <= 0 {
+	if radius <= 0 && falloff <= 0 || f.Fine != nil { // the generator of a world file levels its own
 		return
 	}
 
