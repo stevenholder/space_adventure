@@ -195,8 +195,8 @@ type Server struct {
 	leaving  sync.WaitGroup
 	tickNo   uint32
 	list     []*client // tick-scoped, reused
-	snapBuf  []byte    // tick-scoped snapshot body, reused
-	snapPool sync.Pool // []byte fan-out buffers (per-client ack_seq patch)
+	snaps    snapshots // what this tick tells everybody (snapshot.go)
+	snapPool sync.Pool // []byte fan-out buffers
 }
 
 // New builds a Server over the generated terrain field. It loads the content
@@ -620,7 +620,7 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return // the upgrader already answered
 	}
-	s.serve(newLink(conn), r)
+	s.serve(newLink(conn, r), r)
 }
 
 // serve runs one connection until it dies.
@@ -966,13 +966,12 @@ func (s *Server) tick() {
 	s.syncWorldEnts()
 
 	simmed := time.Now()
-	body := s.encodeSnapshot(tick)
+	s.snaps.encode(s.snapshotRows(), tick, s.list)
 	encoded := time.Now()
 	// Fan out under the lock: sendSnapshot is a non-blocking channel
-	// send, and the shared body must not be recycled by the next tick
-	// while copies are in flight.
+	// send, and copies the shared part.
 	for _, c := range s.list {
-		c.sendSnapshot(body, uint16(c.ackSeq.Load()))
+		c.sendSnapshot(&s.snaps, tick)
 	}
 	for _, ev := range events {
 		f := protocol.EncodeEvent(ev)
@@ -1045,58 +1044,6 @@ func (c *client) steerShip(v *sim.ShipState, w *protocol.Input) {
 	v.Boost = w.ActionMask&protocol.ActionBoost != 0
 	v.Cruise = w.ActionMask&protocol.ActionCruise != 0
 	v.EffMult = c.flightMult
-}
-
-// encodeSnapshot renders the full snapshot frame once (body shared by all
-// clients; ack_seq is patched per client in sendSnapshot). Must be called
-// with s.mu held.
-func (s *Server) encodeSnapshot(tick uint32) []byte {
-	// Players first, then the world's NPCs and targets. Both go out every
-	// tick: without them a client can see neither the shopkeeper it is meant
-	// to buy from nor the targets it is meant to shoot, which is the whole of
-	// Phase 2's playable loop.
-	n := len(s.list) + len(s.worldEnts) + s.ghostRows()
-	size := 2 + 8 + n*protocol.EntitySize // type | tick,ack,count | rows
-	if cap(s.snapBuf) < size {
-		s.snapBuf = make([]byte, 0, size)
-	}
-	b := s.snapBuf[:0]
-	// AppendSnapshotHeader emits the type prefix + tick/ack/count.
-	b = protocol.AppendSnapshotHeader(b, tick, 0, uint16(n))
-	for _, c := range s.list {
-		q := c.entity.State.OrientationQuat()
-		if c.seat != 0 {
-			// A seated body's quat is the vehicle's (GDD composition rule);
-			// pos/vel were composed after the world stepped.
-			if ent, _ := s.vehicleByID(c.seatVehicle); ent != nil {
-				q = sim.Quat(ent.Quat)
-			}
-		}
-		p, v := c.entity.State.Pos, c.entity.State.Vel
-		b = protocol.AppendEntity(b, protocol.Entity{
-			ID:       c.entity.ID,
-			Pos:      v3f32(p),
-			Quat:     v4f32([4]float64(q)),
-			Vel:      v3f32(v),
-			ParentID: c.seatVehicle,
-			Seat:     c.seat,
-			Health:   healthU16(c.entity.Health),
-			Flags:    c.flags(tick),
-			PitchQ:   c.pitchQ(),
-		})
-	}
-	for _, e := range s.worldEnts {
-		b = protocol.AppendEntity(b, protocol.Entity{
-			ID:     e.ID,
-			Pos:    v3f32(e.Pos),
-			Quat:   v4f32(e.Quat),
-			Vel:    v3f32(e.Vel),
-			Health: healthU16(e.Health),
-			Flags:  e.Flags,
-			PitchQ: e.PitchQ,
-		})
-	}
-	return s.appendGhosts(b)
 }
 
 // collidersFor is the static colliders plus every moving body but id's own,

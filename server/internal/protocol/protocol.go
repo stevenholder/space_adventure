@@ -45,6 +45,8 @@ const (
 	MsgTransfer      uint16 = 0x0015 // S→C JSON Transfer
 	MsgTransferReady uint16 = 0x0016 // C→S JSON {"id"}
 	MsgPlaceData     uint16 = 0x0017 // S→C u16 type | that message's payload
+	// 0x0018 is reserved for the login queue (docs/PLAYER-LIMITS.md).
+	MsgSnapshotDelta uint16 = 0x0019 // S→C, only with ?delta=1 (delta.go)
 )
 
 // entity_type values (PROTOCOL.md constants).

@@ -35,10 +35,10 @@ h_count{phase="sim"} ` + c + "\n"))
 func TestFind(t *testing.T) {
 	b := protocol.EncodeSnapshot(protocol.Snapshot{Tick: 9, Entities: []protocol.Entity{
 		{ID: 4, Pos: [3]float32{1, 2, 3}}, {ID: 7, Pos: [3]float32{4, 5, 6}}}})
-	if v, ok := find(b[2:], 7); !ok || v != (terrain.Vec{4, 5, 6}) {
+	if v, ok := find(b[10:], 7); !ok || v != (terrain.Vec{4, 5, 6}) {
 		t.Fatal(v, ok)
 	}
-	if _, ok := find(b[2:], 8); ok {
+	if _, ok := find(b[10:], 8); ok {
 		t.Fatal("found a body that is not there")
 	}
 }

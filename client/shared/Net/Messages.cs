@@ -46,6 +46,8 @@ namespace SpaceAdventure.Net
         public const ushort Transfer = 0x0015;
         public const ushort TransferReady = 0x0016;
         public const ushort PlaceData = 0x0017;
+        /// <summary>Only on a connection opened with ?delta=1 (<see cref="SnapshotTable"/>).</summary>
+        public const ushort SnapshotDelta = 0x0019;
     }
 
     /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>
@@ -616,23 +618,26 @@ namespace SpaceAdventure.Net
             var rows = new EntityRow[count];
             for (int i = 0; i < count; i++)
             {
-                rows[i] = new EntityRow
-                {
-                    Id = r.ReadU32("entity id"),
-                    PosX = r.ReadF32("pos.x"), PosY = r.ReadF32("pos.y"), PosZ = r.ReadF32("pos.z"),
-                    QuatX = r.ReadF32("quat.x"), QuatY = r.ReadF32("quat.y"),
-                    QuatZ = r.ReadF32("quat.z"), QuatW = r.ReadF32("quat.w"),
-                    VelX = r.ReadF32("vel.x"), VelY = r.ReadF32("vel.y"), VelZ = r.ReadF32("vel.z"),
-                    ParentId = r.ReadU32("parent_id"),
-                    Seat = r.ReadU16("seat"),
-                    Health = r.ReadU16("health"),
-                    Flags = r.ReadU8("flags"),
-                    PitchQ = r.ReadI8("pitch_q"),
-                };
+                rows[i] = EntityRow(ref r);
             }
             s.Entities = rows;
             return s;
         }
+
+        /// <summary>One exact row (54 bytes).</summary>
+        internal static EntityRow EntityRow(ref WireReader r) => new EntityRow
+        {
+            Id = r.ReadU32("entity id"),
+            PosX = r.ReadF32("pos.x"), PosY = r.ReadF32("pos.y"), PosZ = r.ReadF32("pos.z"),
+            QuatX = r.ReadF32("quat.x"), QuatY = r.ReadF32("quat.y"),
+            QuatZ = r.ReadF32("quat.z"), QuatW = r.ReadF32("quat.w"),
+            VelX = r.ReadF32("vel.x"), VelY = r.ReadF32("vel.y"), VelZ = r.ReadF32("vel.z"),
+            ParentId = r.ReadU32("parent_id"),
+            Seat = r.ReadU16("seat"),
+            Health = r.ReadU16("health"),
+            Flags = r.ReadU8("flags"),
+            PitchQ = r.ReadI8("pitch_q"),
+        };
 
         public static Spawn Spawn(WireReader r)
         {

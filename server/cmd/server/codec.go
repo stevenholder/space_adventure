@@ -89,6 +89,28 @@ func codecEmit(path string) error {
 	put("place_data", protocol.EncodePlaceData(protocol.EncodeProps(protocol.Props{List: []protocol.Prop{
 		{Asset: "prop.dish", Pos: [3]float32{-8, 0.5, 4}, Quat: [4]float32{0.5, -0.5, 0.5, 0.5}, Scale: 1.5},
 	}})))
+	// #486: a full snapshot_delta, one that changes, adds and takes away, and one
+	// after a gap. Near and slow, far, fast, and a thing without a rotation.
+	rows := []protocol.Entity{
+		{ID: 1048577, Pos: [3]float32{1.5, -1499.25, 0.125}, Quat: [4]float32{0, 0, 0, 1}, Vel: [3]float32{-4.5, 0, 0.25}, Health: 100, Flags: 0x41, PitchQ: -7},
+		{ID: 300, Pos: [3]float32{150000.5, 2, -3}, Quat: [4]float32{0.5, -0.5, 0.5, 0.5}, Vel: [3]float32{0, 2000, 0}, Health: 5},
+		{ID: 9, Pos: [3]float32{-8, 0.5, 4}},
+	}
+	own := protocol.Entity{ID: 7, Pos: [3]float32{0.1, 0.2, 0.3}, Quat: [4]float32{0, 0, 0, 1}, ParentID: 300, Seat: 1, Health: 88}
+	full := append(protocol.AppendDeltaHeader(nil, 100, 258, protocol.SnapshotFull, []protocol.Entity{own}), 0, 0, 3, 0)
+	for _, e := range rows {
+		full = protocol.AppendPacked(full, e.ID, protocol.Pack(e), protocol.PackedEntity{})
+	}
+	put("snapshot_full", full)
+	moved, back, came := rows[0], rows[1], protocol.Entity{ID: 10, ParentID: 1048577, Seat: 2, PitchQ: 5}
+	moved.Pos[1], moved.Health, moved.Quat = -1500, 60, [4]float32{0, 0, 0, -1} // the same rotation: not sent
+	back.Pos[0], back.Vel[1] = 10, -1
+	delta := append(protocol.AppendDeltaHeader(nil, 101, 259, protocol.SnapshotDelta, []protocol.Entity{own}), 1, 0)
+	delta = append(protocol.AppendID(delta, 9), 3, 0)
+	delta = protocol.AppendPacked(delta, moved.ID, protocol.Pack(moved), protocol.Pack(rows[0]))
+	delta = protocol.AppendPacked(delta, back.ID, protocol.Pack(back), protocol.Pack(rows[1]))
+	put("snapshot_delta", protocol.AppendPacked(delta, came.ID, protocol.Pack(came), protocol.PackedEntity{}))
+	put("snapshot_gap", append(protocol.AppendDeltaHeader(nil, 103, 260, protocol.SnapshotDelta, nil), 0, 0, 0, 0))
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 

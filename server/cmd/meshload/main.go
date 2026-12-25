@@ -108,6 +108,7 @@ func runLoad(args []string) error {
 	warm := fs.Duration("warmup", 5*time.Second, "time between the last join and the measurement")
 	seed := fs.Int64("seed", 1, "seed of the bots' choices")
 	label := fs.String("label", "", "copied into the report")
+	delta := fs.Bool("delta", true, "ask for snapshots that carry only what changed, as the game does")
 	remote := fs.Bool("remote", false, "allow a target that is not loopback: only a throwaway namespace of your own")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -119,6 +120,9 @@ func runLoad(args []string) error {
 		return err
 	}
 
+	if *delta {
+		*target += "?delta=1"
+	}
 	l := &load{url: *target, run: fmt.Sprintf("meshload-%d", time.Now().UnixNano()), mix: *mix, seed: *seed}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -297,8 +301,12 @@ func (l *load) session(ctx context.Context, i int, rng *rand.Rand, first bool, b
 				binary.LittleEndian.Uint16(p[4:]) == protocol.EventShotFired {
 				l.shots.Add(1)
 			}
-		case protocol.MsgSnapshot:
-			at, ok := find(p, self)
+		case protocol.MsgSnapshot, protocol.MsgSnapshotDelta:
+			rows := p[8:]
+			if typ == protocol.MsgSnapshotDelta {
+				rows = p[8 : 8+int(p[7])*protocol.EntitySize] // our own come first
+			}
+			at, ok := find(rows, self)
 			if !ok {
 				continue
 			}
@@ -321,10 +329,10 @@ func (l *load) session(ctx context.Context, i int, rng *rand.Rand, first bool, b
 	}
 }
 
-// find is id's position in a snapshot payload, without decoding the rest:
+// find is id's position in the exact rows of a snapshot, without decoding the rest:
 // 128 bots reading every row would measure the bots.
 func find(p []byte, id uint32) (terrain.Vec, bool) {
-	for off := 8; off+protocol.EntitySize <= len(p); off += protocol.EntitySize {
+	for off := 0; off+protocol.EntitySize <= len(p); off += protocol.EntitySize {
 		if binary.LittleEndian.Uint32(p[off:]) != id {
 			continue
 		}

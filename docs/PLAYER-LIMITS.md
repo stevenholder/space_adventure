@@ -195,39 +195,27 @@ These add to the matrix in [SERVER-MESH](SERVER-MESH.md) and each becomes a test
 
 ## What a player costs
 
-Measured on 2026-12-25 on Haven, one server on a desktop (i9-13900HX, Windows), 12 s
-each, one client that stands still and records what it gets. Bots as in
-`server/cmd/meshload`.
+Measured on 2026-12-25 on Haven, one server on a desktop (i9-13900HX, Windows), 14 s
+each, by two clients that stand side by side: one with the whole snapshot every tick,
+one with only what changed (#486, [PROTOCOL](PROTOCOL.md) "Snapshots that carry only
+what changed"), as the game asks for. Bots as in `server/cmd/meshload`.
 
 | | Alone | 40 others, walking about | 40 others, fighting |
 |---|---|---|---|
-| Sent to one client | 92 KiB/s | 134 KiB/s | 140 KiB/s |
-| Entities in every snapshot | 87 | 127 | 127 |
-| Of them exactly as in the snapshot before | 76 % | 71 % | 53 % |
-| Within 150 m of the client | 48 % | 64 % | 65 % |
+| Whole snapshots | 93 KiB/s | 135 KiB/s | 141 KiB/s |
+| **Only what changed** | **8 KiB/s** | **12 KiB/s** | **28 KiB/s** |
+| Entities in the world | 88 | 128 | 129 |
 
-So a player costs about 1.1 Mbit/s with 40 others around, and 150 players about
-170 Mbit/s. What leaves the server grows with the square of the players in a place:
-everybody is told about everybody, 20 times a second, 54 bytes each, moving or not.
+So a player costs 0.1 Mbit/s with 40 others walking about and 0.23 Mbit/s in a fight,
+where it was 1.1; 150 players cost 15 to 35 Mbit/s, where it was 170. This still
+grows with the square of the players in a place, because everybody is told about
+everybody.
 
-What the same recordings would have taken, worked out and not built:
-
-| Snapshot | Alone | Walking | Fighting |
-|---|---|---|---|
-| as it is | 92 | 134 | 134 |
-| only what changed | 22 | 39 | 64 |
-| as it is, compressed (deflate, level 1) | 19 | 30 | 49 |
-| only what changed, in 24 bytes instead of 54 | 10 | 18 | 28 |
-| the same, and beyond 150 m only every fourth tick | 7 | 14 | 25 |
-
-(KiB/s for one client. The 24 bytes are an assumption about a packed row.)
-
-**Recommended, as a task of its own beside these limits:** send only what changed,
-packed, with a full snapshot at the start, after one that was dropped, and now and
-then. That is five to nine times less. Compression gets part of the way without a
-change to the messages, but costs processor time for each client, where a snapshot
-is now made once for all. Leaving out what is far away gains little here, since most
-of what moves is near; it matters once a place holds several crowds.
+Two more ways were worked out on recordings and left alone: compressing the stream
+(30 KiB/s walking, and processor time for every client, where a snapshot is made once
+for all), and telling a client less often about what is over 150 m away (a tenth to a
+third less; most of what moves is near). The second one matters once a place holds
+several crowds.
 
 ## Slices
 

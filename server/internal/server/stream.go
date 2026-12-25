@@ -46,7 +46,7 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 		if err != nil {
 			return
 		}
-		l := newLink(conn)
+		l := newLink(conn, r)
 		l.stream, l.char, l.epoch = true, h.CharacterID, h.Epoch
 		l.travel = r.URL.Query().Get("mesh") == "1"
 		if h.Transfer == "" {

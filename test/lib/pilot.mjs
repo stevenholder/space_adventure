@@ -3,7 +3,7 @@
  * (docs/SERVER-MESH.md "A crossing"): t53, t55, t56, t58 and t59.
  */
 import { MSG, OP, EVENT, ACTION, SEAT, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
-  decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
+  decodeSnapshot, SnapshotTable, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
 
 const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
 const NAMES = { 0x000a: 'terrain', 0x0012: 'colliders', 0x0013: 'props' }
@@ -20,9 +20,10 @@ function hello (name, token) {
 }
 
 /** A player that sends an input every tick; steer() says which. */
-export function play (name, token, query = '?mesh=1') {
+export function play (name, token, query = '?mesh=1&delta=1') {
   const ws = new WebSocket(url + query)
   ws.binaryType = 'arraybuffer'
+  const table = new SnapshotTable()
   const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], ferries: {}, place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
     acks: [], vehicles: null, taken: [], alarms: [], ends: [], defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
   c.me = () => c.ents.get(c.id)
@@ -60,8 +61,9 @@ export function play (name, token, query = '?mesh=1') {
       }
       if (e.eventId === 0x000B && c.accepts) c.cmd(OP.PARTY_RESPOND, { accept: true })
     }
-    if (typ === MSG.SNAPSHOT) {
-      const s = decodeSnapshot(p)
+    if (typ === MSG.SNAPSHOT || typ === MSG.SNAPSHOT_DELTA) {
+      const s = typ === MSG.SNAPSHOT ? decodeSnapshot(p) : table.apply(p)
+      if (!s.entities) return // it builds on one we do not have
       c.ents = new Map(s.entities.map((e) => [e.id, e])); c.acks.push(s.ackSeq); c.tick = s.tick
       if (c.ship()) c.path.push(add(c.ship().pos, c.origin)) // in the coordinates it began in
     }

@@ -1894,6 +1894,16 @@ internal static partial class Program
         ushort inner = Decode.PlaceData(rp, out var ri);
         Console.WriteLine($"place_data type={inner} asset={Decode.Props(ri)[0].Asset}");
 
+        var table = new SnapshotTable();
+        foreach (string name in new[] { "snapshot_full", "snapshot_delta", "snapshot_gap" })
+        {
+            Expect(name, Msg.SnapshotDelta, out var rs);
+            if (!table.Apply(rs, out var snap)) { Console.WriteLine($"{name} tick={snap.Tick} waits"); continue; }
+            string F(float v) => (v + 0f).ToString("0.###", CultureInfo.InvariantCulture);
+            Console.WriteLine($"{name} tick={snap.Tick} ack={snap.AckSeq} " + string.Join(" ", snap.Entities.Select((e, i) => (i, e)).OrderBy(x => x.i == 0 ? 0 : x.e.Id).Select(x => x.e).Select(e =>
+                $"{e.Id}:{F(e.PosX)},{F(e.PosY)},{F(e.PosZ)}/{F(e.QuatX)},{F(e.QuatY)},{F(e.QuatZ)},{F(e.QuatW)}/{F(e.VelX)},{F(e.VelY)},{F(e.VelZ)}/{e.ParentId},{e.Seat},{e.Health},{e.Flags},{e.PitchQ}")));
+        }
+
         return 0;
     }
 

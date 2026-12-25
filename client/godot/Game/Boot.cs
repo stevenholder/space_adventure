@@ -156,6 +156,7 @@ namespace SpaceAdventure.Game
         private Predictor _predictor;
         private FpsController _fps;
         private SnapshotTimeline _timeline;
+        private readonly SnapshotTable _told = new();
         private readonly InputState _input = new InputState();
 
         private Camera3D _camera;
@@ -1837,8 +1838,11 @@ namespace SpaceAdventure.Game
                     _views.OnDespawn(Decode.Despawn(frame.Reader));
                     break;
                 case Msg.Snapshot:
+                case Msg.SnapshotDelta:
                 {
-                    Snapshot snap = Decode.Snapshot(frame.Reader);
+                    Snapshot snap;
+                    if (frame.Type == Msg.Snapshot) snap = Decode.Snapshot(frame.Reader);
+                    else if (!_told.Apply(frame.Reader, out snap)) break;
                     if (LoadingSurface && _worldBuilt && !_landed &&
                         Array.Exists(snap.Entities, row => row.Id == _net.EntityId))
                     {

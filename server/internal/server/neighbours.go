@@ -467,27 +467,19 @@ func (s *Server) ghostFrames() (out [][]byte) {
 	return out
 }
 
-// appendGhosts adds their snapshot rows to b.
-func (s *Server) appendGhosts(b []byte) []byte {
+// appendGhosts adds their snapshot rows to rows.
+func (s *Server) appendGhosts(rows []protocol.Entity) []protocol.Entity {
 	for _, g := range s.ghosts() {
 		row := protocol.Entity{ID: g.id, Pos: v3f32(g.pos), Quat: v4f32(g.ship.Quat), Vel: v3f32(g.ship.Vel), Health: healthU16(g.ship.Health), Flags: g.ship.Flags}
-		b = protocol.AppendEntity(b, row)
+		rows = append(rows, row)
 		for i := range g.riders {
 			r := &g.riders[i]
 			row.ID, row.ParentID, row.Seat, row.Health, row.Flags = r.id, g.id, r.Seat, healthU16(r.Health), r.Flags
 			row.Pos = v3f32(sim.ComposeSeat(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat), r.Seat))
-			b = protocol.AppendEntity(b, row)
+			rows = append(rows, row)
 		}
 	}
-	return b
-}
-
-// ghostRows is how many rows that is.
-func (s *Server) ghostRows() (n int) {
-	for _, g := range s.ghosts() {
-		n += 1 + len(g.riders)
-	}
-	return n
+	return rows
 }
 
 // ---- crossings ------------------------------------------------------------
