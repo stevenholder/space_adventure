@@ -39,6 +39,15 @@ func rowsOf(t *testing.T, st *store.Store) []store.Vehicle {
 	return rows
 }
 
+// firstRow is the only vehicle's row, empty as long as the server has not written it.
+func firstRow(t *testing.T, st *store.Store) (v store.Vehicle) {
+	t.Helper()
+	if rows := rowsOf(t, st); len(rows) > 0 {
+		v = rows[0]
+	}
+	return v
+}
+
 // ride is one vehicle of Kade's, and Ana, in a world with a store.
 type ride struct {
 	t    *testing.T
@@ -292,7 +301,7 @@ func TestVehicleStolen(t *testing.T) {
 			r.t.Fatalf("taking it back: %d", got)
 		}
 		r.ownerIs(r.kade)
-		eventually(r.t, "the row is his", func() bool { return rowsOf(r.t, r.st)[0].Owner == r.kade.char })
+		eventually(r.t, "the row is his", func() bool { return firstRow(r.t, r.st).Owner == r.kade.char })
 		b, _ := joinToken(r.t, r.s, r.url, "tok-ana")
 		if err := json.Unmarshal(b.event(r.t, protocol.EventVehicleTaken).Data, &n); err != nil || n.ID != r.v.ID || n.By != "Kade" {
 			r.t.Fatalf("Ana reads %+v %v", n, err)

@@ -150,7 +150,7 @@ func TestBreakIn(t *testing.T) {
 		if !r.isLocked() || r.sit(r.a, 1) != protocol.SeatLocked {
 			t.Error("the thief left it open")
 		}
-		eventually(t, "the row says so", func() bool { return rowsOf(t, r.st)[0].Locked })
+		eventually(t, "the row says so", func() bool { return firstRow(t, r.st).Locked })
 	})
 }
 
@@ -311,7 +311,7 @@ func TestVehicleLock(t *testing.T) {
 		if r.isLocked() {
 			t.Error("it locked itself")
 		}
-		eventually(t, "the row says so", func() bool { v := rowsOf(t, r.st)[0]; return !v.Locked && !v.AutoLock })
+		eventually(t, "the row says so", func() bool { v := firstRow(t, r.st); return v.ID != "" && !v.Locked && !v.AutoLock })
 		if r.alone() {
 			return // the rest is for two aboard
 		}
