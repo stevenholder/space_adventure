@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local discoveries · Sunward Divide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081b25;color:#fff7df;font:16px/1.45 system-ui}
+main{max-width:1800px;margin:auto;padding:2vw}header,section,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header{justify-content:space-between}
+small{color:#89e2df;letter-spacing:.16em}h1{margin:0;font-size:clamp(24px,3vw,38px)}
+select,input,button{background:#143542;color:inherit;font:inherit;padding:9px 14px;border:1px solid #486471;border-radius:4px;max-width:100%}
+button,select{cursor:pointer}button:hover,button[aria-pressed=true]{background:#ffce70;color:#102834}
+nav{border-top:1px solid #486471;margin:16px 0;padding-top:16px}#item{flex:1;min-width:200px}
+article{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}img{width:100%;display:block;cursor:zoom-in}
+a{color:#89e2df}h2{font-size:18px;color:#ffce70}
+p{color:#b9ced5;max-width:68ch}#meta{color:#89e2df}
+[hidden]{display:none}
+@media(max-width:850px){article{display:block}main{padding:16px}}
+</style>
+<main>
+<header><div><small>SUNWARD DIVIDE &nbsp; / &nbsp; FIELD INDEX</small><h1>Local discoveries</h1></div>
+<section><input type="search" id="q" aria-label="Search by ID or route" placeholder="ID, site or route"><select id="kind" aria-label="Activity"><option value="">All activities</option></select>
+<select id="area" aria-label="Access"><option value="">All access</option></select></section></header>
+<nav><button id="prev">← Previous</button><select id="item" aria-label="Site"></select><button id="next">Next →</button><span id="total"></span></nav>
+<div id="meta"></div>
+<article>
+<div><h2 id="title"></h2><a target="_blank" rel="noopener"><img alt="Site layout"></a></div>
+<div><h2 id="study"></h2><a target="_blank" rel="noopener"><img alt="Aerial and on-foot study"></a>
+<p id="intro"></p><a id="legacy" target="_blank" rel="noopener">Open original aerial</a></div>
+</article></main>
+<script>
+const data=/*DATA*/
+const el=id=>document.getElementById(id)
+const item=el('item'),q=el('q'),kind=el('kind'),area=el('area')
+for(const [select,key] of [[kind,'type'],[area,'access']])
+ for(const label of [...new Set(data.map(s=>s[key]))].sort())select.add(new Option(label,label))
+let matches=[]
+function show(){
+ const s=matches[item.selectedIndex]
+ document.querySelector('article').hidden=!s
+ el('total').textContent=matches.length+' / '+data.length
+ el('meta').textContent=s?[s.id,s.style,s.lat+'°, '+s.lon+'°',s.access,s.via,s.viaName].join('   ·   '):'No matches. Clear the filters to see all sites.'
+ if(!s)return
+ history.replaceState(null,'','#'+s.id)
+ el('title').textContent=s.name+'  /  '+(s.legacy?'Original plan':'Plan and two oblique views')
+ el('study').textContent=s.legacy?'Original perspectives':s.label?'Expedition study':'Shared '+s.type+' study'
+ el('intro').textContent='Select an image for full resolution. Use the plan for dimensions and the painting for atmosphere. Confirm terrain and access in game.'
+ el('legacy').hidden=!s.legacy
+ if(s.legacy)el('legacy').href='../approaches/'+s.id+'-air.webp'
+ document.querySelectorAll('img').forEach((img,i)=>{img.src=(i?s.art:s.src)+'.webp';img.parentElement.href=img.src})
+}
+function filter(){
+ const id=location.hash.slice(1)
+ matches=data.filter(s=>(!kind.value||kind.value===s.type)&&(!area.value||area.value===s.access)&&[s.name,s.id,s.via,s.viaName,s.style,s.layer].join(' ').toLowerCase().includes(q.value.trim().toLowerCase()))
+ item.replaceChildren()
+ for(const s of matches)item.add(new Option(s.id+' · '+(s.label||s.viaName),s.id))
+ if(matches.some(s=>s.id===id))item.value=id
+ show()
+}
+function step(delta){if(matches.length){item.selectedIndex=(item.selectedIndex+delta+matches.length)%matches.length;show()}}
+el('prev').onclick=()=>step(-1)
+el('next').onclick=()=>step(1)
+q.oninput=kind.onchange=area.onchange=filter
+item.onchange=show
+filter()
+</script></html>

@@ -14,6 +14,8 @@ Time a drive between major stops at 1–3 minutes, deployment to cover at 20–6
 
 ## What the dots mean
 
+[Browse all 388 candidates](minor/index.html) by activity, access, ID or route. The [placement notes](minor/README.md) distinguish local proposals from the five existing Stillwater layouts.
+
 The 45 strategic nodes include three orbital ports and 42 surface sites. The following 388 local candidates bring the total to **433**. The six polar and six southern destinations are included in these counts. The southern list is a locator, with longitudes in the data. The map crops the south ocean. Open Explore.html to isolate each layer. The three capitals, 12 towns, six depots, six camps, six outposts and nine crossings retain the strategic route graph.
 
 | Layer | Sites | How they contribute |
