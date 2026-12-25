@@ -92,6 +92,9 @@ func TestBreakIn(t *testing.T) {
 		r.put(r.contested())
 		r.ore(9)
 		for _, seat := range []uint16{1, 2} {
+			if seat == 2 && r.alone() {
+				continue
+			}
 			if got := r.sit(r.b, seat); got != protocol.SeatLocked {
 				t.Fatalf("a stranger in seat %d: %d", seat, got)
 			}
@@ -287,13 +290,17 @@ func TestVehicleLock(t *testing.T) {
 			}
 		}
 		// It locks itself behind the last one out.
-		r.sit(r.b, 2)
+		if !r.alone() {
+			r.sit(r.b, 2)
+		}
 		r.sit(r.a, 1)
 		r.out(r.a)
-		if r.isLocked() {
-			t.Error("it is locked with somebody in it")
+		if !r.alone() {
+			if r.isLocked() {
+				t.Error("it is locked with somebody in it")
+			}
+			r.out(r.b)
 		}
-		r.out(r.b)
 		if !r.isLocked() {
 			t.Error("it did not lock itself")
 		}
@@ -305,6 +312,9 @@ func TestVehicleLock(t *testing.T) {
 			t.Error("it locked itself")
 		}
 		eventually(t, "the row says so", func() bool { v := rowsOf(t, r.st)[0]; return !v.Locked && !v.AutoLock })
+		if r.alone() {
+			return // the rest is for two aboard
+		}
 		// Nobody is locked in, and who sits inside may change seats and steal it.
 		r.sit(r.b, 2)
 		r.lock(r.a, `"locked":true`)
