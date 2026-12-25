@@ -91,6 +91,7 @@ const (
 	ResidentMask     uint8 = 0xc0
 	FlagGrounded     uint8 = 0x01
 	FlagSprinting    uint8 = 0x02
+	FlagEnginesOff   uint8 = 0x02 // the same bit on a ship: its engines do not run
 	FlagDead         uint8 = 0x04
 	FlagFiring       uint8 = 0x08
 	FlagSpace        uint8 = 0x10 // Phase 5: the ship is in the space regime

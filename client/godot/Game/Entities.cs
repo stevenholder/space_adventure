@@ -53,6 +53,8 @@ namespace SpaceAdventure.Game
         public bool Downed;
         /// <summary>A ship whose cruise drive runs, or charges.</summary>
         public bool Cruising, Charging;
+        /// <summary>A ship whose engines do not run.</summary>
+        public bool EnginesOff;
         /// <summary>The Downed value the weapon's visibility was last set for.</summary>
         public bool DownDrawn;
 
@@ -836,6 +838,7 @@ namespace SpaceAdventure.Game
                 if (kv.Value.Health > view.MaxHealth) view.MaxHealth = kv.Value.Health;
                 view.Dead = kv.Value.Dead;
                 view.Cruising = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Cruising) != 0;
+                view.EnginesOff = view.Type == EntityType.Ship && kv.Value.EnginesOff;
                 view.Charging = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Charging) != 0;
                 // A ship pitches and rolls, a rover leans with the ground: as the
                 // server says. Stood upright, a ship with its nose straight up

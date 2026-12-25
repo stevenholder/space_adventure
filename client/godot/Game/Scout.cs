@@ -36,7 +36,7 @@ namespace SpaceAdventure.Game
                     Asked = CanopyAsked(v), Cruising = ours ? _ship.State.Cruising : v.Cruising, Charging = ours ? _ship.State.Charge > 0 : v.Charging,
                     Up = under.Deck != null ? under.Deck.Up : at.Normalized(), Datum = _here?.Space == true ? double.NaN : _terrain.Datum,
                     Ground = _here?.Space == true && under.Deck == null ? double.NaN : at.Length - under.SampleRadius(at.Normalized()),
-                    Hull = v.HealthFraction,
+                    Hull = v.HealthFraction, Off = ours ? _flown.Off : v.EnginesOff,
                 };
                 if (ours)
                 {
@@ -147,6 +147,8 @@ namespace SpaceAdventure.Game
     internal struct ScoutFeed
     {
         public bool Ours, Taken, Asked, Cruising, Charging;
+        /// <summary>The engines do not run.</summary>
+        public bool Off;
         /// <summary>Who sits at the controls, if they are drawn.</summary>
         public Node3D Pilot;
         /// <summary>Away from the ground; metres to what is under it, NaN with nothing there; the radius height is counted from, NaN in space.</summary>
@@ -277,9 +279,9 @@ namespace SpaceAdventure.Game
         private void Fly(float dt, in ScoutFeed feed, double speed)
         {
             bool aloft = feed.Ground > ScoutRules.Standing || !double.IsFinite(feed.Ground);
-            float want = (float)(feed.Ours && feed.Flown.Off ? 0 : feed.Ours ? .22 + .78 * Math.Max(Math.Abs(feed.Flown.Thrust), .5 * Math.Abs(feed.Flown.Lift)) * (feed.Flown.Boost ? 1 : .7) : ScoutRules.PowerSeen(feed.Taken, speed));
+            float want = (float)(feed.Off ? 0 : feed.Ours ? .22 + .78 * Math.Max(Math.Abs(feed.Flown.Thrust), .5 * Math.Abs(feed.Flown.Lift)) * (feed.Flown.Boost ? 1 : .7) : ScoutRules.PowerSeen(feed.Taken, speed));
             _power = _seen ? Mathf.MoveToward(_power, want, dt * 1.6f) : want;
-            float lift = feed.Taken && !feed.Flown.Off && aloft && double.IsFinite(feed.Ground) ? 1 - Mathf.Max(0, _gear) : 0;
+            float lift = feed.Taken && !feed.Off && aloft && double.IsFinite(feed.Ground) ? 1 - Mathf.Max(0, _gear) : 0;
             foreach (var (paint, lamp) in _engines) { paint.SetShaderParameter("light", _power); lamp.LightEnergy = _power * 1.8f; }
             foreach (var (paint, lamp) in _lifts) { paint.SetShaderParameter("light", lift * .8f); lamp.LightEnergy = lift; }
 
@@ -328,7 +330,7 @@ namespace SpaceAdventure.Game
                 d.Face.Read = read;
                 d.Face.Feed = new FlightFeed { Power = Math.Abs((float)feed.Flown.Thrust) * (feed.Flown.Boost ? 1 : .65f), Gear = 1 - _gear };
                 d.Face.To = (feed.MarkName ?? "").ToUpperInvariant();
-                d.Face.Phase = feed.Flown.Off ? "ENGINES OFF" : ScoutRules.Phase(feed.Ground, climb, speed, feed.Cruising, feed.Charging);
+                d.Face.Phase = feed.Off ? "ENGINES OFF" : ScoutRules.Phase(feed.Ground, climb, speed, feed.Cruising, feed.Charging);
                 d.Face.Left = feed.Mark == null ? "" : ScoutRules.Eta(read.Range, speed);
                 if (d.Face is ScoutFace own) own.Hull = feed.Hull;
                 d.Draw();
