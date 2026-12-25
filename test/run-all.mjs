@@ -277,7 +277,7 @@ async function runOne (t, lane) {
         site = track(spawn(bin, ['site', '-listen', `127.0.0.1:${P + 5}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
         site.stdout.pipe(slog, { end: false }); site.stderr.pipe(slog, { end: false })
         if (!(await healthy(P + 5, 30000))) throw new Error('the account site never answered /healthz')
-        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: 'haven', SA_GATEWAY_SITE: `127.0.0.1:${P + 5}`, SA_LIMITS_FILE: env.SA_LIMITS_FILE ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] }))
+        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: path.isAbsolute(worldOf(t)) ? 'haven' : worldOf(t), SA_GATEWAY_SITE: `127.0.0.1:${P + 5}`, SA_LIMITS_FILE: env.SA_LIMITS_FILE ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] }))
         gw.stdout.pipe(slog, { end: false }); gw.stderr.pipe(slog, { end: false })
         if (!(await healthy(P, 30000))) throw new Error(`gateway on :${P} never answered /healthz`)
       }
