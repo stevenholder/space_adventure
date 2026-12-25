@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Generate the Phase 12 artisan-loop props and hand tools (ROADMAP task 11).
 
-Five files from one script, like the old gen_kit.py (retired by Phase 25):
+Four files from one script, like the old gen_kit.py (retired by Phase 25):
 
     props/node_crystal.glb      prop.node.crystal    hex prisms out of a rock
     props/wreck.glb             prop.wreck           sheared stabilizer, exposed ribs
-    props/bench.glb             prop.bench           workbench with vise + rack
     weapons/drill.glb           tool.drill           hand drill, grip/muzzle
     weapons/cutter.glb          tool.cutter          plasma cutter, grip/muzzle
 
@@ -45,8 +44,6 @@ CRYSTAL_CORE = (0.88, 0.98, 1.00)    # the lit core: the tips and the inner shar
 SCRAP_DARK = (0.34, 0.36, 0.39)
 
 STEEL = (0.64, 0.66, 0.70)
-NAVY = (0.12, 0.17, 0.36)        # bench legs
-VISE = (0.28, 0.29, 0.32)
 
 YELLOW = (0.93, 0.72, 0.10)
 ORANGE = (0.91, 0.42, 0.09)
@@ -220,24 +217,6 @@ def build_wreck():
     return panel
 
 
-# ---- bench -----------------------------------------------------------------
-
-def build_bench():
-    t = []
-    t += box(-0.62, 0.41, 0.0, 0.22, 0.82, 0.58, NAVY)      # legs
-    t += box(0.62, 0.41, 0.0, 0.22, 0.82, 0.58, NAVY)
-    t += box(0.0, 0.32, 0.06, 1.02, 0.04, 0.46, NAVY)       # shelf
-    t += box(0.0, 0.86, 0.0, 1.60, 0.08, 0.70, STEEL)       # slab top
-    t += box(0.56, 0.96, -0.14, 0.16, 0.12, 0.18, VISE)     # vise body
-    t += box(0.56, 0.95, -0.29, 0.16, 0.10, 0.06, VISE)     # vise jaw
-    t += box(0.56, 0.99, -0.37, 0.024, 0.024, 0.12, STEEL)  # vise screw
-    t += box(-0.72, 1.06, 0.26, 0.06, 0.32, 0.06, NAVY)     # rack post
-    t += box(-0.56, 1.21, 0.26, 0.40, 0.05, 0.06, NAVY)     # rack bar
-    t += box(-0.66, 1.15, 0.22, 0.02, 0.08, 0.02, STEEL)    # pegs
-    t += box(-0.46, 1.15, 0.22, 0.02, 0.08, 0.02, STEEL)
-    return t
-
-
 # ---- hand tools ------------------------------------------------------------
 
 def taper(z0, r0, z1, cy, color, sides=4):
@@ -304,7 +283,6 @@ def _prop(asset_id, tris):
 FILES = {
     "props/node_crystal.glb": lambda: _prop("prop.node.crystal", build_crystal()),
     "props/wreck.glb": lambda: _prop("prop.wreck", build_wreck()),
-    "props/bench.glb": lambda: _prop("prop.bench", build_bench()),
     "weapons/drill.glb":
         lambda: _tool("tool.drill", build_drill(), DRILL_GRIP, DRILL_MUZZLE),
     "weapons/cutter.glb":

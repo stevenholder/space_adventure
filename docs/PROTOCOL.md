@@ -431,7 +431,7 @@ dies, or an execute's PvP condition stops holding.
 **The bag.** A player who dies in contested space drops everything it
 CARRIES — every inventory stack not referenced by `equipped` (a worn
 stackable keeps its whole stack) — as a structure entity (type 9, spawn
-data `bag.body` | `0x00` | `<owner name>`, `prop.loot.crate` art, not
+data `bag.body` | `0x00` | `<owner name>`, `prop.bag` art, not
 solid). ANYONE opens it with `chest_take` (peek) and takes from it with
 `chest_take`; `chest_put` into it is `wrong_station`. Emptied, it
 despawns; unlooted, it expires after 300 s. Not persisted across a restart.

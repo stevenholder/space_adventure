@@ -69,6 +69,12 @@ namespace SpaceAdventure.Sim
                 ["prop.bench"] = (new Vec3(-1.0, 0, -0.5), new Vec3(1.0, 0.95, 0.5)),
                 ["prop.forge"] = (new Vec3(-0.9, 0, -0.6), new Vec3(0.9, 1.5, 0.6)),
                 ["prop.chest"] = (new Vec3(-0.75, 0, -0.4), new Vec3(0.75, 0.75, 0.4)),
+                // The machines and the dropped bag: own models in the bench's, the forge's and the crate's box.
+                ["prop.fabricator"] = (new Vec3(-1.0, 0, -0.5), new Vec3(1.0, 0.95, 0.5)),
+                ["prop.assembler"] = (new Vec3(-1.0, 0, -0.5), new Vec3(1.0, 0.95, 0.5)),
+                ["prop.smelter"] = (new Vec3(-0.9, 0, -0.6), new Vec3(0.9, 1.5, 0.6)),
+                ["prop.chemplant"] = (new Vec3(-0.9, 0, -0.6), new Vec3(0.9, 1.5, 0.6)),
+                ["prop.bag"] = (new Vec3(-0.22, 0, -0.17), new Vec3(0.22, 0.50, 0.17)),
                 // Phase 24: the dock's pad (the gantry is dressing); a site is the same box.
                 ["prop.dock"] = (new Vec3(-3.0, 0, -3.0), new Vec3(3.0, 0.25, 3.0)),
             };

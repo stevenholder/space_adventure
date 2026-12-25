@@ -9,8 +9,8 @@ ART = Path(__file__).resolve().parents[2]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # One packed sheet of smooth powder coat, grilles and milled access panels.
-palette = ["16232d","344556","82939b","e0ddce","149097","de5121","ffb43b","10171d",
-           "afb6b2","364855","156e79","ad3718","222b31","343839","faab39","788587"]
+palette = ["1b1e21","3a3f44","82878b","dcdad2","2b2f33","dcdad2","e0701f","111315",
+           "b4b5b1","3d4349","d3d2ca","c9c8c0","24282b","343839","e58a2b","7a7f82"]
 INK, STEEL, EDGE, IVORY, TEAL, RED, GOLD, BLACK, HATCH, VENT, SEA, RUST, GRILL, BED, STRIPE, RIB = range(16)
 def coating():
     n = 256
@@ -113,29 +113,6 @@ for hot in (False,True):
     cover = RUST if hot else SEA
     enamel = STEEL if hot else IVORY
     name = "press" if hot else "fabricator"
-    # Recessed kick, replaceable shoes and flush front service doors.
-    box(0,.097,0,1.65,.14,.76,INK,.07)
-    box(0,.18,0,1.76,.08,.84,STEEL,.055)
-    box(0,.504,0,1.69,.575,.774,INK,.045)
-    for s in (-1,1):
-        for t in (-1,1):
-            box(s*.705,.052,t*.333,.236,.104,.21,BLACK,.035)
-            box(s*.765,.486,t*.365,.122,.61,.125,enamel,.02)
-            box(s*.765,.307,t*.365,.129,.095,.132,paint)
-        box(s*.853,.488,0,.057,.52,.6,paint,side=cover)
-        box(s*.887,.51,0,.02,.29,.41,GRILL)
-        box(s*.889,.705,0,.021,.045,.39,EDGE)
-        box(0,.51,s*.395,1.39,.53,.036,STEEL)
-        for i in (-1,1):
-            box(i*.34,.51,s*.422,.646,.49,.024,cover if hot else HATCH)
-            box(i*.34,.65,s*.449,.29,.058,.041,BLACK)
-            box(i*.34,.663,s*.474,.233,.026,.018,EDGE)
-            box(i*.34,.412,s*.445,.52,.18,.027,VENT if hot or i<0 else SEA)
-    box(0,.8,0,1.825,.09,.903,BLACK,.06)
-    box(0,.846,0,1.85,.042,.924,paint,.055)
-    box(0,.883,0,1.84,.034,.92,EDGE,.053)
-    save(name+"_base","Foundry cabinet with replaceable louvres." if hot else "Marine enamel fabrication cabinet with sealed drawers.")
-
     # Upper cassette. Bed centre and moving tool are the local origin.
     box(0,.024,0,1,.048,.745,INK,.055)
     box(0,.05,0,.85,.018,.595,BED,.028)

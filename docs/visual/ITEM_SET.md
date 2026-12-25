@@ -47,6 +47,7 @@ the manifest row. SCRIPT is a `tools/bpy` file that ends in
 | Throwable, flask | `throw.*`, `potion.heal` | `items/` | upright, centred on its middle, `grip` | 1,500–5,000, 512 px |
 | Tool | `tool.*` | `weapons/` | as today: −Z forward, `grip`, `muzzle` | 4,000–12,000, 1024 px |
 | Melee | `melee.*` | `items/` | as today: blade along −Z, edge +Y, `grip`, `muzzle`, `fore` | 2,000–12,000, 1024 px |
+| Placed station, chest, dropped bag | `prop.<name>` | `props/` | base at the origin, front −Z, inside its box in `sim/props.go` PropBoxes (`tools/bpy/machines.py`) | 5,000–10,000, 1024 px |
 
 A material that is not made by people (ore, ice, hide) has its natural colours
 and no orange part.

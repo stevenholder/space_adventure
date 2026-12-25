@@ -1690,19 +1690,25 @@
     },
     {
       "id": "prop.bench",
-      "file": "props/bench.glb",
-      "tris": 132,
+      "file": "props/prop_bench.glb",
+      "tris": 6538,
       "license": "CC0",
-      "source": "tools/gen_nodes.py",
-      "description": "Phase 12 workbench (npc.workbench). Base at origin, up +Y, faces -Z: a 1.6 x 0.7 m steel slab at 0.9 m on two dark-blue block legs with a shelf, a vise block at the +X end on the -Z edge, and a tool rack post with a pegged bar at the -X end rising to 1.24 m."
+      "source": "tools/bpy/machines.py",
+      "description": "The workbench (structure.bench, npc.workbench): a thick plank top at 0.9 m on a steel frame, drawers, a shelf with a tool box and stock, an orange vise at the front and a rack of hand tools along the back. The client sets the working head and its screen on the top (BasicBench.cs), so that stays clear. Base at the origin, up +Y, faces -Z; 2 x 1 m, the rack 1.5 m tall.",
+      "source_url": "tools/bpy/machines.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "prop.forge",
-      "file": "props/forge.glb",
-      "tris": 520,
+      "file": "props/prop_forge.glb",
+      "tris": 8418,
       "license": "CC0",
-      "source": "tools/gen_props.py",
-      "description": "Phase 22 scrapyard forge (npc.forge, kind forge). Base at origin, up +Y, faces -Z; 2.2 x 1.4 m on a scorched ground plate, 1.58 m to the chimney top. Scrapyard: a rust brick crucible at -X, its courses laid a touch off true, with a flame-amber mouth, ember coals and a hazard sill on the -Z face and molten metal in a steel lip on top; a leather bellows on its +X flank; an anvil (horn to +X, a hammer on the face) on a wooden stump at the front; a plank work ledge at ~0.9 m along the back with an ingot, a steel plate and tongs on the low shelf; a quench bucket at the front corner. The crooked thing: the scrap chimney leans back and out off the crucible. Anvil face and ledge sit at the bench's 0.9 m aim height."
+      "source": "tools/bpy/machines.py",
+      "description": "The forge (structure.forge, npc.forge): a brick hearth full of embers under a steel work top at 0.9 m, an anvil on its stump and tongs at the front, a blower and a flue. The client sets the press and its screen on the top (BasicBench.cs), so that stays clear. Base at the origin, up +Y, faces -Z; 1.8 x 1.2 m, 1.5 m to the cap of the flue.",
+      "source_url": "tools/bpy/machines.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "tool.drill",
@@ -8315,32 +8321,14 @@
     },
     {
       "id": "prop.chest",
-      "description": "Placeable storage chest (Phase 23), the Quaternius Modular SciFi MegaKit's Props/Prop_Chest.gltf (red trim-sheet PBR, textures capped 1024x1024), re-framed by tools/bpy/props_vendor.py. Base at origin, up +Y, latch faces -Z; 1.503 x 0.753 m, 0.729 m tall. Nodes `chest` (the body) and `lid`, the lid's origin on its hinge at the back (+Z), [0, 0.4123, 0.3645]: rotate it about X to open.",
-      "file": "props/chest.glb",
-      "tris": 324,
-      "surfaces": {
-        "chest": [
-          "MI_Trim_02",
-          "MI_Trim_01"
-        ],
-        "lid": [
-          "MI_Trim_02",
-          "MI_Trim_01"
-        ]
-      },
+      "description": "The chest (structure.chest) and the bank terminal (npc.bank): a white field chest in a graphite frame, orange latch, rope handles, a lit lock. Base at the origin, up +Y, latch faces -Z; 1.5 x 0.8 m, 0.75 m tall. Nodes `chest` (the body) and `lid`, whose origin is on its hinge at the back, [0, 0.47, 0.36]: turn it about X to open.",
+      "file": "props/prop_chest.glb",
+      "tris": 5024,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/modularscifimegakit.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/props_vendor.py",
-      "textures": [
-        "tex/T_Trim_01_BaseColor_Red.png",
-        "tex/T_Trim_01_Normal.png",
-        "tex/T_Trim_01_ORM.png",
-        "tex/T_Trim_02_BaseColor_Red.png",
-        "tex/T_Trim_02_Normal.png",
-        "tex/T_Trim_02_ORM.png"
-      ]
+      "source_url": "tools/bpy/machines.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/machines.py"
     },
     {
       "id": "prop.dock",
@@ -9785,17 +9773,6 @@
       "pbr": true
     },
     {
-      "id": "prop.fabricator_base",
-      "file": "props/fabricator_base.glb",
-      "tris": 728,
-      "license": "CC0",
-      "source": "tools/bpy/workshop.py",
-      "description": "Marine enamel fabrication cabinet with sealed drawers.",
-      "author": "Space Adventure",
-      "source_url": "tools/bpy/workshop.py",
-      "pbr": true
-    },
-    {
       "id": "prop.fabricator_bridge",
       "file": "props/fabricator_bridge.glb",
       "tris": 720,
@@ -9813,17 +9790,6 @@
       "license": "CC0",
       "source": "tools/bpy/workshop.py",
       "description": "Finned laser carriage with brass collet.",
-      "author": "Space Adventure",
-      "source_url": "tools/bpy/workshop.py",
-      "pbr": true
-    },
-    {
-      "id": "prop.press_base",
-      "file": "props/press_base.glb",
-      "tris": 728,
-      "license": "CC0",
-      "source": "tools/bpy/workshop.py",
-      "description": "Foundry cabinet with replaceable louvres.",
       "author": "Space Adventure",
       "source_url": "tools/bpy/workshop.py",
       "pbr": true
@@ -11458,6 +11424,61 @@
       "description": "A raw hide spread out: brown short fur, dark down the back, head, four legs and a tail, its edges curled up to show the pale flesh side. Base at the origin, up +Y, 0.38 m long, 0.31 m wide.",
       "license": "CC0",
       "source_url": "tools/bpy/materials.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "prop.assembler",
+      "file": "props/prop_assembler.glb",
+      "tris": 9456,
+      "source": "tools/bpy/machines.py",
+      "description": "Placeable assembler (structure.assembler): two jointed arms hang from a gantry over a roller bed with a part-built unit on it; part bins, a cable chain, a pendant with a screen. Base at the origin, up +Y, faces -Z; 2 x 1 m, 0.95 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/machines.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "prop.fabricator",
+      "file": "props/prop_fabricator.glb",
+      "tris": 7244,
+      "source": "tools/bpy/machines.py",
+      "description": "Placeable fabricator (structure.fabricator): a closed cutting cell. A white cabinet with a sloped front whose wide opening shows the lit chamber, a cutting head on its rail and a part on the bed; bar stock feeds in at one end, a chute drops parts at the other. Base at the origin, up +Y, faces -Z; 2 x 1 m, 0.95 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/machines.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "prop.smelter",
+      "file": "props/prop_smelter.glb",
+      "tris": 9382,
+      "source": "tools/bpy/machines.py",
+      "description": "Placeable smelter (structure.smelter): a banded shaft furnace on a skid, an ore hopper over it, a glowing tap that runs into two ingot moulds, a blower with its wind pipe and a flue. Base at the origin, up +Y, faces -Z; 1.8 x 1.2 m, 1.5 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/machines.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "prop.chemplant",
+      "file": "props/prop_chemplant.glb",
+      "tris": 9958,
+      "source": "tools/bpy/machines.py",
+      "description": "Placeable chem plant (structure.chemplant): a domed white tank, a stirred cone-bottomed reactor and a ringed column on one skid, joined by flanged pipes, with sight glasses, a valve row and an orange handwheel. Base at the origin, up +Y, faces -Z; 1.8 x 1.2 m, 1.5 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/machines.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "prop.bag",
+      "file": "props/prop_bag.glb",
+      "tris": 8804,
+      "source": "tools/bpy/machines.py",
+      "description": "The bag a body drops (bag.body): a stuffed canvas pack slumped on the ground, a rolled mat strapped on top, a flap with two buckled leather straps, side pouches, a front pocket. Base at the origin, up +Y, faces -Z; 0.44 x 0.34 m, 0.5 m tall.",
+      "license": "CC0",
+      "source_url": "tools/bpy/machines.py",
       "author": "Space Adventure",
       "pbr": true
     }
