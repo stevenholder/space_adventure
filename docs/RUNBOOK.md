@@ -205,6 +205,10 @@ another workflow and the tailnet, and it only knows the markers it knows.
 Only `deploy` runs in this environment, so required reviewers means one
 approval per release (above).
 
+Every workflow names its actions by full commit, with the version in a comment,
+and `check-triggers.py` refuses a tag. To update one, look its new commit up
+(`gh api repos/<owner>/<action>/commits/<tag> --jq .sha`) and change both.
+
 `release` runs in a second environment, `production-release`: deployment
 branches limited to `main`, **no** required reviewers, and four secrets:
 the three `R2_*` ("Where the downloads live") and `RELEASE_TAG_TOKEN`. GitHub refuses (403 "Resource not accessible by

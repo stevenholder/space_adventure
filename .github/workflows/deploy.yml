@@ -155,7 +155,7 @@ jobs:
           fi
 
       - name: Tooling (this workflow's revision, full history and tags)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0  # main's history (rules 7, 9) and the v* tags (notes bounds)
@@ -268,7 +268,7 @@ jobs:
       WIN_ART: ${{ needs.prepare.outputs.windows_artifact_id }}
     steps:
       - name: Tooling (this workflow's revision, full history for the notes)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -306,7 +306,7 @@ jobs:
       - name: Notes
         run: tools/release/notes.sh "$TAG" "$SHA" "$PREV" "$BUILD" > notes.md
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-${{ needs.prepare.outputs.tag }}
           path: |
@@ -316,7 +316,7 @@ jobs:
           retention-days: 3
 
       # For the deploy job, which alone may sign it.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: update-list-${{ needs.prepare.outputs.tag }}
           path: update-list/
@@ -344,7 +344,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Tooling (this workflow's revision)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0  # the strict re-check's rules 7 and 9
@@ -366,7 +366,7 @@ jobs:
         run: tools/release/update-signature.py key
 
       - name: What the pack job packed
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: update-list-${{ needs.prepare.outputs.tag }}
           path: update-list
@@ -375,7 +375,7 @@ jobs:
         run: tools/release/check-not-superseded.sh "$V"
 
       - name: Candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           path: candidate
@@ -388,7 +388,7 @@ jobs:
           # Prefix match: --short's length depends on the clone, the hash does not.
           case "$(git rev-parse HEAD:server)" in "$TAG"*) ;; *) echo "::error::server tree is not build $TAG"; exit 1 ;; esac
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -405,7 +405,7 @@ jobs:
             docker push "$IMG:latest"
           fi
 
-      - uses: tailscale/github-action@v3
+      - uses: tailscale/github-action@6cae46e2d796f265265cfcf628b72a32b4d7cade # v3.3.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
@@ -478,7 +478,7 @@ jobs:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: tools/release/update-signature.py sign
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: update-signatures-${{ needs.prepare.outputs.tag }}
           path: update-signatures/
@@ -509,17 +509,17 @@ jobs:
       BUILD: ${{ needs.prepare.outputs.build_id }}
     steps:
       - name: Tooling (this workflow's revision)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
 
       - name: What the pack job kept (publish/ and notes.md)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-${{ needs.prepare.outputs.tag }}
 
       - name: The signatures that the deploy job made for them
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: update-signatures-${{ needs.prepare.outputs.tag }}
           path: publish
@@ -573,12 +573,12 @@ jobs:
       LOCAL_IMG: space-adventure/server
     steps:
       - name: Tooling (this workflow's revision)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
 
       - name: Candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           path: candidate
@@ -724,7 +724,7 @@ jobs:
       WIN_ART: ${{ needs.prepare.outputs.windows_artifact_id }}
     steps:
       - name: Tooling (this workflow's revision, full history for the notes)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -741,7 +741,7 @@ jobs:
       - name: Keep what would have been published
         run: cp notes.md publish/RELEASE-NOTES.md
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rehearsal-release-${{ needs.prepare.outputs.tag }}
           path: publish/
