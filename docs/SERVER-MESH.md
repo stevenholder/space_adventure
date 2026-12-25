@@ -1,7 +1,7 @@
 # Server mesh: contracts for the first crossing
 
-Status: **agreed, not built** (M0, [#253](https://github.com/stevenholder/space_adventure/issues/253)).
-Nothing here is built. The parts marked **frozen on merge** are shared
+Status: **agreed; M1, M2 and, of M3, the gateway and the crossing of one pilot built** ([#253](https://github.com/stevenholder/space_adventure/issues/253)).
+The parts marked **frozen on merge** are shared
 interfaces: once this document is on `main`, changing one takes a pull request
 that names every slice it affects. The rest may change as slices land.
 
@@ -43,13 +43,19 @@ D4 depends on the relay's cost; see "Baseline".
 | `space.haven-station` | station | Orbital station. Simulated by the `space` sector at first |
 
 - IDs are lower case, stable and stored. Display names are separate and may
-  change. The star is a mark on the chart, not a place.
+  change.
+- **Closed places** (#341). `tidemark`, `cinderbank`, `ilex` and `conflict` are
+  in `system.json` with `"closed": "closed"` until each is built: they have a
+  position and a border and nothing else. The sun is in it too, as `sun` with
+  `"closed": "hot"`: a body to fly up to, never a place anyone is in. No host
+  has a closed place (one told to refuses to start), nobody is told about ships
+  near it, and a ship that reaches its border stops at the wall with `refused`.
+  To open a planet, remove `closed`, give it `leave`, and start its host.
 - Private orbital training is not a place in the mesh. It stays a room of the
   host that accepted the connection ([ORBITAL-SESSIONS](ORBITAL-SESSIONS.md)).
-- `home`, the planet all saves are on today, is a legacy place outside this
-  map. It ends with the character wipe when Haven replaces it. Until Haven's
-  map exists (#193), a development host may load `home`'s terrain under the
-  place `haven`.
+- `home`, the planet production's saves are on, is a legacy place outside this
+  map. Only a server with `SA_WORLD=home` has it. It ends with the character wipe
+  when Haven replaces it in production (#357).
 - The place ID is the value of today's `planet` column on `player` and
   `structure`. No second name for the same thing is added.
 - A **sector** is the set of places one process simulates: first `haven`, and
@@ -73,12 +79,20 @@ ship nears. The distances are **defaults, open to review**:
 
 | | Default | At 40 m/s, 80 m/s with boost |
 |---|---|---|
-| Haven to its station | 4 km | 100 s, 50 s |
-| Haven to a home world | 15 km | 6¼ min, 3 min |
-| Haven to `conflict` | 25 km | 10½ min, 5 min |
-| Border, leaving a planet | 1,500 m from its centre | |
-| Border, approaching a planet | 1,400 m from its centre | |
+| Haven surface to its station | 3.85 km | 96 s, 48 s |
+| Haven to a home world | 150 km | 63 min, 31 min |
+| Haven to `conflict` | 250 km | 104 min, 52 min |
+| Haven to the sun | 300 km | 2 h, 1 h |
+| Border, leaving Haven | 2,850 m from its centre | |
+| Border, approaching Haven | 2,750 m from its centre | |
 
+- These are ten times the first defaults (owner, 2026-12-24): at 15 km a planet
+  looked like a moon. A trip shall take 2 to 5 minutes, by the cruise drive
+  ([#342](https://github.com/stevenholder/space_adventure/issues/342), contract
+  below).
+- The three home worlds stand on a ring around the line from Haven to
+  `conflict`, so each is 150 km from Haven and 158 km from the fight. The sun is
+  where Haven's daylight comes from. `TestSystemLayout` holds all of it.
 - The two borders differ, so a ship on the line does not cross back and forth.
   It also cannot cross again within 5 s.
 - Only ships cross. Nobody can reach a border on foot.
@@ -88,7 +102,44 @@ ship nears. The distances are **defaults, open to review**:
   ship crosses, the new host keeps the entity ID it already had there, so
   people watching see one ship fly on. Shots do not cross a border.
 
+### Cruise and the borders (#342)
+
+The rule is in [GDD](GDD.md) "Cruise drive", its bits in
+[PROTOCOL](PROTOCOL.md). What it means here:
+
+- **Cruise exists only in `space`, and never at a border.** A zone ends 1,250 m
+  outside `enter`, so a ship has at least 14 s of normal flight before any
+  border it can cross. The 10 s reservation, the 600 m of the neighbour feed and
+  the 100 m to a wall all lie inside zones. A crossing, its snapshot and
+  `transfer` do not change, and none of them carries a charge.
+- **A new place gets its zone from `system.json`.** Moving a border moves it too.
+  `TestCruiseZones` and `TestCruiseTrips` check that a zone covers all of the
+  above, that zones do not overlap, and that every trip takes 2 to 5 minutes.
+- **A reservation counts normal flight only.** The 10 s ahead are reckoned with at
+  most 80 m/s, so a ship that cruises at a world does not ask for it, or hear that
+  it is closed, 20 km out.
+- **One tick is 100 m.** When a tick finds no new input, the server repeats the
+  last one, and the pilot's client is then 100 m behind. That correction is
+  applied whole, in one frame, to the ship, everyone aboard and the camera
+  together. Nothing in view is near enough to show it. The ship must not be
+  seen to jump against its own cockpit.
+- **Positions stay `f32` on the wire.** 150 km out they step by 1.6 cm, 300 km
+  out by 3.1 cm. That is fine for where a ship is and too coarse to draw a cockpit
+  with. So the client draws around a **moving origin** (built, `Frame.Origin`): it keeps
+  positions in 64 bit, as its simulation does, and subtracts the origin before
+  anything reaches Godot. Those aboard are placed from the seat in the ship,
+  not from the difference of two far positions. Within 8 km of the middle of a
+  place the origin is zero, so nothing changes on a planet or at Haven's station;
+  farther out it follows whenever we are 2 km from it, all that is drawn at once.
+- A home world that gets its own host gets its own origin at its centre, and
+  `transfer` then carries a real `offset`. That belongs to opening a planet, not
+  to cruise; the moving origin is the part of it that is needed first.
+
 ## Who owns what (frozen on merge)
+
+> Changed by [VEHICLES](VEHICLES.md) "On the mesh" (#309), which also amends "The
+> fence", "A crossing" and "Retiring": a vehicle and its hold belong to the host
+> of their place. What is still missing of it is #337.
 
 ```mermaid
 flowchart TB
@@ -97,16 +148,16 @@ flowchart TB
   G -- private stream --> S[Host: sector space/0<br/>and its station]
   H & S -- "lease, fenced saves,<br/>transfer commit" --> P[(Postgres)]
   G -- "who owns this character?" --> P
-  P --- R1["player row: owner_host, owner_epoch<br/>bag, equipment, skills, bank, ship hold"]
-  P --- R2["mesh_place: host, epoch (lease: mesh_host)<br/>placed buildings, chests, machines"]
+  P --- R1["player row: owner_host, owner_epoch<br/>bag, equipment, skills, bank"]
+  P --- R2["mesh_place: host, epoch (lease: mesh_host)<br/>placed buildings, chests, machines,<br/>vehicles and their holds"]
 ```
 
 | State | Owner | Moves in a crossing |
 |---|---|---|
 | Bag, equipment, credits, skills, missions, looks | the character's host | yes |
-| Bank (`bank:` rows) and vehicle holds (`cargo:` rows) | the character's host | yes, all of them, wherever the vehicle is |
-| Ship flown | the character's host (having the item is owning the ship) | yes: position, velocity, health |
-| Other owned vehicles | the character's host | no: they leave the source world and reappear on return, as after a disconnect today |
+| Bank (`bank:` rows) | the character's host | yes |
+| Ship flown, whoever owns it | the place's host | yes, its row in the same commit: position, velocity, health, hold |
+| Every other vehicle and its hold | the place's host, whether its owner is there or not | no: it stays where it is |
 | Placed buildings, chests, machines, dock sites | the place's host | no |
 | Loot on the ground, NPCs, nodes, public vehicles and their holds | the place's host, in memory | no |
 | Party | its own durable record; any member's host may change it | membership stays |
@@ -182,12 +233,14 @@ CREATE TABLE mesh_transfer (
   src_host TEXT NOT NULL, src_place TEXT NOT NULL, src_instance INTEGER NOT NULL, src_epoch BIGINT NOT NULL,
   dst_host TEXT NOT NULL, dst_place TEXT NOT NULL, dst_instance INTEGER NOT NULL, dst_epoch BIGINT NOT NULL,
   members TEXT NOT NULL,                              -- [{character_id, epoch}]
+  vehicle_id TEXT,                                    -- what they sit in; NULL: a loaner (migration 015)
   snapshot TEXT, snapshot_version INTEGER, src_tick BIGINT,  -- written by the commit
   expires_ms BIGINT NOT NULL, committed_ms BIGINT);
 
 CREATE TABLE mesh_party (party_id TEXT, character_id TEXT UNIQUE, joined_ms BIGINT NOT NULL,
   PRIMARY KEY (party_id, character_id));
-CREATE TABLE mesh_inbox (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, grant_json TEXT NOT NULL);
+CREATE TABLE mesh_inbox (id TEXT PRIMARY KEY, character_id TEXT NOT NULL, grant_json TEXT NOT NULL,
+  collected_ms BIGINT);                               -- kept an hour, so a grant sent twice is paid once
 ```
 
 SQLite cannot add a NOT NULL column with a random default, so its version of
@@ -246,6 +299,7 @@ A write that touches only buildings leaves out statement 3.
 - A write holds the host's row from statement 1 to its end. A takeover needs that
   row `FOR UPDATE`, so it waits, and then reads what was saved.
 - The host numbers its saves, so a late duplicate of an old save is refused too.
+  Every try takes a new number: one whose answer was lost may have been written.
 - A save **never inserts** the player row, so it cannot bring back a deleted
   character.
 - Locks are always taken in this order: host rows by `host_uid`, place rows by
@@ -267,7 +321,12 @@ A write that touches only buildings leaves out statement 3.
 - The final save on leaving clears `owner_host`.
 
 A character's epoch only rises: on taking it, committing a transfer, deleting or
-editing it from the site, and recovering it from a dead host.
+editing it from the site, and recovering it from a dead host. An edit also clears
+`owner_host` and `arrival_id`, so the player can log in again at once.
+
+The answer to any of these can be lost after the database did the work. A host
+that finds itself as the owner of a place or character it does not know it has
+takes it again, with the next epoch.
 
 ### Where a building belongs
 
@@ -277,8 +336,9 @@ the whole backfill.
 
 - A host reads buildings only with
   `WHERE planet = $place AND instance = $inst`, for the places it holds, leaving
-  out `bank:` and `cargo:` rows. Those two belong to a character, whatever their
-  `planet` says, and are read by owner when the host takes the character.
+  out `bank:` rows. Those belong to a character, whatever their `planet` says, and
+  are read by owner when the host takes the character. It reads the vehicles of
+  its places the same way.
 - `id` stays the primary key of the whole table, so the build before the
   migration still works. An upsert that meets an existing ID changes it only
   `WHERE structure.planet = $place AND structure.instance = $inst`; zero rows is
@@ -357,8 +417,8 @@ source changes nothing: whoever asks reads `committed` and goes to the
 destination. A repeated `reserve` or `prepare` returns the first answer, a
 repeated `commit` finds `committed` and succeeds.
 
-**Snapshot, version 1:** the character's full row without the token, with bank
-and holds; body position, velocity and facing; health; magazine, reserve and
+**Snapshot, version 2:** the character's full row without the token, with its
+bank; beside the crew the vehicle's id, kind, owner, hold and `rev`; body position, velocity and facing; health; magazine, reserve and
 cooldowns left; the ship's position, velocity, rotation, health and seats; the
 party ID; the last applied input number; the source's tick. Positions are
 already in the destination's coordinates. An unknown version is refused, never
@@ -401,7 +461,7 @@ There is no departure command. Flying is the command.
 | `cancel` | the ship turned away | drops what it built |
 | `hold` | the source has frozen the ship | shows nothing. It keeps predicting and sending `input`, keeps the inputs not yet acknowledged, and sends no `fire` or `cmd` |
 | `arrive` | the destination owns it | shifts its world by `offset`, renames the entities in `ids` (everyone and everything that travelled, and mirrored neighbours), drops every other old entity, puts up the built place, shows the place's name, sends `transfer_ready` |
-| `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed` |
+| `refused` | nothing moved | goes on; shows `reason`: `full`, `unavailable`, `downed`, `owner` (the ship's owner is not aboard), `closed` (a planet nobody has built yet), `hot` (the sun) |
 
 - `arrive` is followed on the **same socket** by the normal join frames without
   `hello_ack`, `terrain`, `colliders`, `props` and `defs`. In `space` no `terrain`
@@ -465,8 +525,9 @@ quits is removed at once: the gateway tells a WebSocket close from a loss. A
 host that receives a character by a commit and has no stream for it starts the
 same 10 s. The party keeps a disconnected member for two minutes.
 
-**Contract number.** `mesh_host.contract` starts at 1. Hosts with a different
-contract number or data hash never exchange a character.
+**Contract number.** `mesh_host.contract` started at 1, went to 2 when vehicles got
+rows of their own (#309), and is 3 since a reservation names its vehicle (#337).
+Hosts with a different contract number or data hash never exchange a character.
 
 ## Failure matrix
 
@@ -505,12 +566,403 @@ M1 (store and two processes), M3 (over the wire) or M4 (under load).
 | F28 | A host of `haven` meets a `home` building with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
 | F29 | A client is slow to build the destination | destination | flies on; the ground appears when built | M3 |
 | F30 | A renewal, a save or a commit waits for a lock while the lease runs out | nobody; it is refused once it has the lock | reconnects | M1 |
+| F31 | The database's primary is lost and a standby takes over without the last commits | whoever the standby's rows name; saves built on lost ones are refused by epoch or `save_rev` | back to the last state the standby had, perhaps on the other side of a border | M4 |
 
 **Must hold after every test**, checked by a query over the database: one owner
 per character; every item uid exists once across bags, equipment, fitted
 attachments, banks, holds, chests, machines and unfinished snapshots; credits
 and stack totals unchanged by a crossing; one starter grant per character;
 no `arrival_id` without its committed transfer.
+
+## Running a mesh host (M1)
+
+| Variable | Meaning |
+|---|---|
+| `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres. Development only |
+| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet of `SA_WORLD`, which is `haven` unless it says `home`. `space` is open space; any other place loads Haven's world |
+| `SA_MESH_ADDR` | where gateways and other hosts reach it |
+| `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it |
+| `SA_MESH_TRAVEL=0` | no ship leaves this host; its border is a wall. Ships from others still arrive |
+
+What differs from a single host, all in `server/internal/server/mesh.go`:
+
+- It starts serving when it holds its place. Behind a live host it waits; after
+  a crash that is until the old lease runs out, after a clean stop no time.
+- It seats only characters whose place it holds (`1008` otherwise) and that no
+  other live host has (`4001`).
+- Every write is one fenced transaction. One the database did not take is kept
+  whole and written with the next, within 5 s
+  ([#274](https://github.com/stevenholder/space_adventure/issues/274), which
+  stays open for the single host).
+- **A refused write means memory is wrong.** Every character in it is
+  disconnected without a save, its buildings are read again, and the players
+  reconnect to what the database has.
+- Editing a character on the site saves and disconnects it first. An edit made
+  through another host is noticed at the next write, or within 5 s.
+- Once a second it reads the inbox of its players and which vehicles they have in
+  other places. Every 5 s it asks which owners of its vehicles still exist.
+- Vehicles stay where they are when their owner leaves, as on a single host.
+- Without a renewal for 10 s the world stands still and commands wait. Once the
+  lease is lost the process ends, and its restart takes the place again.
+- A server **without** `SA_MESH=1` refuses to start on a Postgres database while
+  a mesh host's lease is live.
+
+**An edit on the site waits for the game.** The site runs on every host, and an
+edit ends the ownership of whoever plays the character. So the site first asks
+the host that has it (`POST /mesh/end`, signed, by `character_id`) to save it
+and end its session, and the database takes the edit only once no live host has
+the character. If that host does not answer, the edit is refused ("character is
+in the game") until its lease has ended. Without this, what the player had just
+dropped would lie on the ground and be in the bag again
+([#284](https://github.com/stevenholder/space_adventure/issues/284)). A
+deletion does not wait: there is no bag left to come back to.
+
+`make harness-mesh` runs the harness on mesh hosts, and `make test-pg` the
+server's tests as well.
+
+## Two hosts on kind (M2)
+
+```sh
+make mesh-up        # beside the ordinary stack (`make up`), same cluster
+make mesh-status    # pods, and who holds which place until when
+make mesh-check     # restarts and kills hosts, about 45 s
+make mesh-forward   # ws://127.0.0.1:18300/ws and the site, through a gateway
+make mesh-down      # deletes the namespace with its database
+```
+
+`deploy/mesh/` is for development only. It has its own namespace
+(`space-adventure-mesh`), database and image tag, and no port outside the
+cluster. `make up` neither changes nor prunes it.
+
+- **One host for `haven`, one for `space`,** with the same data files: hosts with
+  different data exchange nobody.
+- **Private listener** (`:9100`, beside `/metrics`): `/healthz` says the process
+  is alive, also while it waits for its place. `/readyz` says it holds the
+  place, serves, and neither drains nor stands still without its lease.
+- **Draining** (SIGTERM): it is no longer ready and no longer a destination
+  (`ErrNotReady`), warns its players for `SA_SHUTDOWN_NOTICE`, saves everyone,
+  aborts the crossings still open on either side and gives up the place. The
+  next host has it at once.
+- **Two hosts for one place:** the second registers and waits, alive but not
+  ready. It takes over when the first leaves or its lease runs out.
+- Hosts that start together migrate one after the other.
+
+## The gateway (M3, first part)
+
+`server/cmd/gateway`, code in `server/internal/gateway/`. The host's side is
+`server/internal/server/stream.go`, what they say to each other
+`server/internal/mesh/stream.go`.
+
+| Variable | Where | Meaning |
+|---|---|---|
+| `SA_MESH_SECRET` | both | signs streams, 16 characters or more |
+| `SA_MESH_LISTEN` | host | its private listener for gateways, e.g. `:8090`. Unset: none. `SA_MESH_ADDR` must lead there |
+| `SA_GATEWAY_HOME` | gateway | the place whose host serves the account site and makes guests (default `haven`) |
+
+- The gateway reads the `hello` and sends it on **without the token**. The host
+  looks the token up by `character_id`.
+- It looks for the character's host at most 5 times, half a second apart, then
+  closes `1013`. A host that does not have the character closes the private
+  stream with `4409`, which only the gateway sees.
+- It passes WebSocket pings and pongs through, because the host judges shots by
+  its own measure of the way to the player.
+- Everything that is not `/ws` goes to the site on the home place's host.
+- **The attach rules and the 10 seconds hold for players behind a gateway.** One
+  that connects to a mesh host directly (`/ws` on the host, for development) is
+  treated as on a single host. Orbital training ends with its connection.
+- A lost connection cancels a running channel and refunds it. The party, the
+  body, its health and its magazine stay as they are.
+- When the host's stream breaks, the gateway closes the client with `1001` and
+  the game reconnects. For a client that asked with `?mesh=1` it looks for the
+  character again on the same socket instead (`gateway/stream.go`), and the
+  client gets a full join, with a second `hello_ack`.
+- Guests (`SA_GUESTS=1`) get their row from the home host first. A guest without
+  a token gets a random one.
+
+`make harness-mesh ARGS=--gateway` runs the harness through a gateway.
+
+## One pilot crosses (M3, second part)
+
+The source's side is `server/internal/server/travel.go`, the destination's
+`arrive.go`, the gate `server/internal/gateway/stream.go`. Where places lie is
+`server/data/haven/system.json`; clients get it as `defs.system`.
+
+- **Everyone aboard, or nobody** (below).
+- A client that did not ask with `?mesh=1` slides along the wall 100 m past the
+  border.
+- **Open space** has no ground, people or wildlife, and nobody can stand in it
+  except in its station (below). Getting up, dropping an item and placing a building are refused (the last two
+  with `no_ground`). A full join there sends no `terrain`. A login there sits
+  in the ship the character was saved in, or on the station's deck.
+- A host takes the arrivals of a dead one before it is ready.
+- Metrics: `space_adventure_mesh_crossings_total{outcome}`,
+  `space_adventure_mesh_freeze_seconds` (hosts) and
+  `space_adventure_gateway_switches_total{how}`.
+
+`make harness-mesh ARGS="--gateway t53"` flies it with two hosts and a gateway:
+held 19 to 24 ms, 9 to 11 ms on kind. That is one pilot on idle hosts, not the
+p95 of the target.
+
+**The game** (`client/godot/Game/Travel.cs`) crosses when it is started with
+`-mesh`, a development switch. Without it the client connects as before.
+
+- The planet stays drawn where it is, from both sides. Its fog and its blue sky
+  fade out between 190 and 400 m from its centre, so the stars show.
+- Signed in out there, it draws a smooth ball until the terrain comes ahead.
+- Buildings, people and models of the place are put up one after the other
+  while the ship flies on. All at once they stopped the picture for 1.6 s.
+- An `offset` other than zero is reported and not applied: every place has the
+  same origin today, and the simulation wants its planet at zero. A second
+  planet needs that first.
+
+`make harness-mesh ARGS="--gateway t54"` with `GODOT` set flies the real client,
+headless.
+
+## The station (M3, third part)
+
+`space.haven-station` hangs 3,850 m over Haven's port (5,350 m from the centre): a hangar with one flat deck,
+open on one side. The `space` host simulates it, so flying in and out of it is
+no crossing, it has no lease of its own, and who stands there is in the place
+`space`. It is `station` of that place in `server/data/haven/system.json`: the
+floor, the pads, and the boxes that stop ships, people and shots. Client and
+server build the same from it.
+
+- **The deck is ground.** Over it, up to the roof, the rules of a planet hold:
+  weight, air, landing, walking. `terrain.Deck` replaces the terrain for
+  whatever is over it, in both simulations (`At`), so no rule was added for
+  walking or landing. It must lie across the +Y axis of the place, where up is
+  +Y to within half a degree.
+- **Landing.** Slower than the bounce speed, engine off. The station turns a
+  ship upright while its engine is off; with thrust the pilot has it back.
+- **Out of the seat** only from a landed ship, onto the deck. Elsewhere in space
+  it is refused as before.
+- **The open side** holds people in and lets ships through. Anyone on foot in
+  space who is not on the deck is put back on it.
+- **Safe**, without PvP or death drops. Whoever dies in space comes back there.
+- **Signing in.** Who left on foot comes back on foot, at the same spot, on
+  another host too: `safe_place` then holds the body's position and
+  `"foot": true` (an addition to the JSON in "Durable records"). 
+- **The loaner.** An empty public ship without a hold stands on one of the pads,
+  so nobody is stranded. When it leaves, another stands there a minute later. One
+  that is empty and off its pad for a minute is removed, and so is a second empty
+  one on a pad. It is never anybody's and never saved.
+- Dropping and placing are refused as in the rest of space.
+
+`t55` flies two pilots there over the wire, cuts one line and sends the other
+home; `t54` docks the real client, walks, quits, comes back and flies home.
+
+**Defaults chosen, open to review:** the size (60 × 48 m, 14 m high), five pads,
+the position over the port, the righting, and that it is a plain dock. Shops, a
+bank, missions and people there are not decided. Its look is
+[HAVEN_STATION](visual/HAVEN_STATION.md) (#298); what stops a ship is `solids`,
+fitted to what is drawn.
+
+## Ships across the border (M3, fourth part)
+
+Code: `server/internal/server/neighbours.go`. Every tick a host sends the ships
+it has within 600 m of a border, with who is aboard and what they wear, to the
+host beyond (`POST /mesh/neighbours` on the private listener, signed; nothing
+while there are none). That host shows them as **ghosts**.
+
+- A ghost is an ordinary ship to every client, and clients needed no change. On
+  the host it is in no list that can be shot at, boarded, stored in or saved.
+  It is solid to other ships, because the pilots' own games already stop there.
+- **One ship, one id, on each side.** The host a ship enters takes over the
+  ghost's id. The host it leaves puts a ghost with the old id in its place, and
+  each feed says what the other host used to call a ship. The snapshot of a
+  crossing carries two more fields for this, `host` and `names`; a host that
+  does not know them ignores them. `ids` of `arrive` names the ghosts too.
+- **It flies evenly.** The two hosts' ticks are not in step. A ghost is drawn
+  where it was at the sender's tick, moved on by its speed.
+- No news for one second, and a ghost goes. That is a dead or draining host.
+- Not across a border: shots, hits, chat, the crew's seats and the hold.
+
+`TestNeighbours` has a watcher on each side while a third player crosses twice:
+each saw one ship without a missing tick, at most 2 m off its course, which is
+one tick of the freeze.
+
+## A crew (M3, fifth part)
+
+Everyone in a seat crosses in one transfer: one reservation for all of them,
+one freeze, one snapshot, one commit, and one first save at the destination, so
+a crash at any moment leaves them all on one side. If one of them is saved before
+that, everybody is, in the same write. Each has their own gateway
+stream and gets every phase.
+
+- **Together or not at all.** Refused, with the reason shown to everyone:
+  `full` when there is not room for all, `downed`, `unavailable` when
+  somebody's game did not ask to travel.
+- **Whose ship it is does not matter** (#309). Its row goes along in the same
+  commit, and the owner may be on another host or offline. The reason `owner` is
+  no longer sent.
+- Who gets in, gets out or goes down before the border cancels the reservation,
+  and it is asked again for the new crew.
+- A passenger whose line just broke goes along, and their next connection is
+  taken to where the ship is.
+
+## A party (M3, sixth part)
+
+A party is rows in `mesh_party`, with nothing about it in one host's hands: it
+lasts across a border, a lost connection and a restarted host.
+
+- **Any host with a member may change it**, one change at a time across the mesh
+  (an advisory lock; parties are few). A host reads the parties of its players
+  again every second and after each change, and what it reads is what holds.
+- **Two minutes** (Q6): a member nobody plays is marked `away` and dropped after
+  that. The time runs from the character's last save, or from its release.
+  Whoever is alone is in no party.
+- **`party_update`** (`docs/PROTOCOL.md`) names everybody. `id` is 0 for one this
+  host does not show, `place` says where one in another place is, and `away`
+  that nobody plays them. A member seen across the border keeps an id.
+- An invitation is still for somebody the host shows, and in the same place.
+  Mission credit and shared missions reach only members in the same place (M5).
+- A single host is unchanged: its parties end with the connection.
+
+
+## Load and faults (M4)
+
+```sh
+node test/mesh-faults.mjs                        # every fault, about 11 min; name some to run only those
+node test/mesh-faults.mjs --base 19800 failover   # another base runs beside the first
+node test/mesh-faults.mjs --pilots 40 --crossings 1000 none
+make harness-mesh ARGS="--gateway t57"           # four ships on one pad
+KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a real cluster
+```
+
+- **`meshload cross`** (`server/cmd/meshload/cross.go`): pilots fly from Haven to
+  open space and back, over and over. On the way they move ammunition and a rifle
+  between bag and hold, also during a freeze, change parties, and lose
+  their connection: 5 % of the crossings, half of them in the middle. With
+  `-crew`, one in four starts as another's passenger.
+- **The audit** (`books.go`) reads the whole database in one statement every 5 s
+  and once at the end. Every pilot must have the same credits and the same items
+  as at first, bag and hold together, every item uid must exist once, and
+  every `arrival_id` needs its committed transfer. Its own test feeds it copies
+  and losses (`TestBooks`).
+- **`test/mesh-faults.mjs`** starts two hosts, two gateways and a Postgres with an
+  asynchronous standby, and breaks them under the pilots. After each fault
+  **every** pilot that had crossed before it must cross twice more within 150 s;
+  the ones that do not are named.
+  The theft faults add a thief who flies a stolen ship while its owner stands on
+  the station. A trigger in the test database holds the ship's first save, so the
+  kill comes surely after the commit and before that save.
+- **`test/mesh-cluster.sh`** does the long run in a namespace that it makes and
+  deletes, with a database of its own.
+
+**1,000 crossings without a fault** (40 pilots, i9-13900HX, 2026-12-24, before
+the faster simulation below): 1,005
+arrivals in 325 s, 7,411 cargo moves, 1,206 party changes, 59 connections cut on
+purpose, none lost otherwise. The player is held for 12 ms (95 %), 14 ms (99 %).
+From the last snapshot before to the first after are 54 ms (95 %), which is one
+tick: the crossing cannot be seen. The audit found nothing.
+
+**Faults** (12 to 16 pilots; "back" is from the end of the fault until another
+host has the place):
+
+| Fault | Back | What the players saw |
+|---|---|---|
+| A host killed (`-9`) | 13 to 15 s: its lease has to end | everyone there reconnects |
+| Both hosts killed | 13 s | the same |
+| Both gateways and a host killed | 15 s | the same |
+| A host frozen for 22 s | 1.5 s | the same; the frozen host's late writes are refused |
+| A host drained (SIGTERM) | 3.4 s, 2 s of it the notice in this test | reconnect |
+| A gateway killed | nothing to wait for | its players reconnect through the other |
+| Database away for 5 s (F13) | nothing to wait for | nothing |
+| Database away for 25 s (F14) | 2 s | the world stands still, then the hosts restart and the players go on |
+| Primary lost, the standby 3 crossings behind (F31) | at once | some are back where they were a few seconds before |
+| The host a stolen ship leaves killed after the commit (#337) | its lease has to end | the thief flies on in the other place |
+| The host it enters killed before its first save (#337) | the same | the thief is in the ship again, with the hold |
+| The same, and the thief's character deleted meanwhile (#337) | the same | the ship stands there and is nobody's |
+
+The audit found nothing after any of them, with three committed crossings lost
+in F31. So a lagging standby undoes, and does not copy. A stolen ship whose last
+crossing was lost is back in the place before, once, with the thief in it (#337).
+
+**What the check on every pilot found**, each fixed with a test of its own:
+
+- A host kept a note of characters it had let go. When a failover undid the
+  letting go, the host was the owner again and refused the player for good
+  (`Host.Forget`, `TestTravelCrossingUndone`).
+- When a failover undid the first save after an arrival, and the host lived on,
+  nothing finished the crossing until that host's next start. Now the login that
+  meets it does (`Host.RecoverLate`, `TestTravelFirstSaveUndone`).
+- A player on foot whose own empty ship was adrift in space had no ship. It is
+  taken away and a new one parked (`TestShipAdriftComesBack`).
+- After a restart everybody logs in at once. From the eighth ship on they were
+  parked inside one another, and some were later found adrift in space. Each now
+  gets ground of its own (`TestManyShipsPark`). The ordinary server had this
+  fault too.
+
+**One gap is left in F31.** The sequence that numbers items can go back as well.
+If a host reserved a block of numbers in the very moments that were lost, two
+hosts could hold the same block, and two new items could get one number. The
+window is one reservation (one per 1,000 new items and one per start) inside the
+standby's lag, during a failover. A standby that commits wait for closes it, see
+"Before production".
+
+**Four ships on one pad** (`t57`): hulls push each other away or come to rest on
+one another; coming down they may touch for a moment. Whoever stands on the deck gets out; a pilot on top of another ship
+cannot, and flies off.
+
+**The gateway** adds 0.3 ms to the round trip with 64 players and 1.6 ms with 128
+(95 %, loopback), against a budget of 5 ms.
+
+**The simulation was too slow for the production nodes.** Every body and ship was
+tested against all 500 solid things in the world, each tick. On a production node
+(i5-4590T) that took 18 ms of the 50 with 30 players. Movers now see only what is
+within 25 m of them (`collidersNear`), with the same results to the last bit
+(`TestCollidersNear`). The same load on one desktop core: 6.9 ms before, 1.6 ms
+after.
+
+**The 30-minute run** (2026-12-24, when Haven was still 300 m across, on the production cluster in a namespace of
+its own, deleted afterwards; both hosts on one node, everything else on another,
+neither the game server's; the time is 36 minutes, the last 30 with the crowd):
+
+| | Haven | Open space | Target |
+|---|---|---|---|
+| Tick, 99 % | 13.6 ms | 7.5 ms | 40 ms |
+| Missed ticks, of 43,200 | 0 | 0 | 0.1 % |
+| CPU | 0.26 cores | 0.16 cores | |
+| Memory | 37 MiB | 34 MiB | |
+
+- 41 pilots, one in four a passenger to begin with, and 24 players walking about
+  and firing at Haven. It was started for 48 pilots; seven never got to log in,
+  because four bots walked against obstacles on their way to their ships and kept
+  the landing area taken. The bots now walk round.
+- **7,741 arrivals**, 1,862 of them as passengers, with 40,556 cargo moves, 8,144
+  party changes and 374 connections cut on purpose. **No connection was lost
+  otherwise, and 433 audits found nothing missing or doubled.**
+- The player is held for 29 ms (95 %), 36 ms (99 %), 68 ms at most; the targets
+  are 150 and 500 ms. Round trip through the gateway: 1.0 ms (95 %).
+- **The limit of 64 players in a sector stays.** Haven had about 45 at a time here,
+  with room to spare; more has not been measured on these nodes.
+
+## Before production
+
+Nothing here is in production yet, and all of it needs the owner's approval. Read from the
+production cluster on 2026-12-24, without changing it: four equal nodes of 4
+cores and 8 GB, nearly idle, disks local to a node, one game server and two
+database instances.
+
+- **Room is no problem.** The server uses under 0.1 core and the mesh stack asks
+  for little more. Measured with a throwaway Postgres on each node: a commit
+  takes 1.4 to 3 ms (99 % under 4 ms on three nodes, 92 ms on the control-plane
+  node), a round trip between nodes 1 ms. A crossing commits a handful of times,
+  against a target of 500 ms.
+- **The standby follows without being waited for**, so losing the primary can
+  lose the last commits: F31. It undoes a crossing and copies nothing, but for
+  one small gap ("Load and faults"). `postgresql.synchronous` with
+  `dataDurability: preferred` closes it (in the manifest since #316). Tried 2026-12-24 with the production
+  manifest in a throwaway namespace: it takes effect without a restart, a commit
+  takes 6 ms instead of 3, writes went on when the standby was deleted (the
+  slowest took 0.8 s), and the last write before the primary was killed was there
+  after the switch. It reaches production only with an approved release.
+- **There are no network policies.** Host-to-host and gateway traffic relies on
+  `SA_MESH_SECRET` alone; it needs a real one, and port 8090 no ingress.
+- **Hosts, gateways and the two database instances should not share a node**, or
+  one node takes several of them at once. The server and a database instance
+  share one now.
+- A trial there gets its own namespace and its own database, never `space-db`.
 
 ## Rollback and kill switch
 
@@ -529,7 +981,8 @@ Measured 2026-12-23 with `test/mesh-baseline.sh`
 ([#254](https://github.com/stevenholder/space_adventure/issues/254)): one server
 on two CPUs of an i9-13900HX (WSL2), its own Postgres 17, guests on loopback,
 20 s a row, seed 1. These are 20-second runs on a fast desktop, not a promise
-about the production nodes; the 30-minute run is M4.
+about the production nodes; the 30-minute run is M4. They were taken on the old
+150 m planet; the script now runs on the test world (`test/world`, #357).
 
 | Clients | Tick p99, by mix (ms): crowd / spread / fight / reconnect storm | Missed ticks | CPU, fight | Sent per client, crowd |
 |---|---|---|---|---|
@@ -584,6 +1037,9 @@ environment. Shared points, agreed here before either side builds on them:
    without a cut.
 
 ## Two-client demonstration (end of M3)
+
+`test/mesh-demo.mjs` does all of it on kind and checks each step, on the bare
+wire; there is no video. t54 and t56 fly steps 3 to 5 with the real client.
 
 1. Start the development stack with two hosts, one gateway and an empty
    database. Record builds, host IDs and the item list of each character.

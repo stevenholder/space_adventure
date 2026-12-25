@@ -1,0 +1,95 @@
+{
+ "checks": [
+  {
+   "name": "ada sits in a ship",
+   "ok": true,
+   "detail": "seat result 0"
+  },
+  {
+   "name": "bo sits in a ship",
+   "ok": true,
+   "detail": "seat result 0"
+  },
+  {
+   "name": "ada lands on the deck, upright",
+   "ok": true,
+   "detail": "-24.52,0.00,16.19"
+  },
+  {
+   "name": "ada steps out",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "bo lands on the deck, upright",
+   "ok": true,
+   "detail": "24.44,0.00,16.17"
+  },
+  {
+   "name": "bo steps out",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "they see each other where each says it is",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "the field at the mouth holds a body in",
+   "ok": true,
+   "detail": "-2.29,0.00,23.65"
+  },
+  {
+   "name": "the floor is flat all the way",
+   "ok": true,
+   "detail": "160 ticks"
+  },
+  {
+   "name": "nothing can be dropped there",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "back at the station, on foot, where it stood",
+   "ok": true,
+   "detail": "2.14,0.00,-13.84"
+  },
+  {
+   "name": "with the same bag",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "and seen there",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "ada boards again",
+   "ok": true,
+   "detail": "seat result 0"
+  },
+  {
+   "name": "and flies out of the mouth",
+   "ok": true,
+   "detail": "-25,16,82"
+  },
+  {
+   "name": "home to Haven",
+   "ok": true,
+   "detail": "approach,hold,arrive,approach,hold,arrive"
+  },
+  {
+   "name": "with the same bag as before",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "on one connection",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "overall": "PASS"
+}

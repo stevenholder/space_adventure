@@ -22,10 +22,15 @@ export const MSG = {
   SEAT_RESULT: 0x000d,
   CMD: 0x000e,
   CMD_RESULT: 0x000f,
+  DEFS: 0x0010,
+  // The crossing (docs/SERVER-MESH.md "Wire"), with ?mesh=1.
+  TRANSFER: 0x0015,
+  TRANSFER_READY: 0x0016,
+  PLACE_DATA: 0x0017,
 }
 
 // seat_result codes (docs/PROTOCOL.md "Constants").
-export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3 }
+export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3, LOCKED: 4 }
 
 // Must track the server: it closes 1002 on any other client_ver
 // (docs/PROTOCOL.md "Versioning"). The harness still sends a token-less hello
@@ -33,7 +38,7 @@ export const SEAT = { GRANTED: 0, OCCUPIED: 1, OUT_OF_RANGE: 2, INVALID: 3 }
 export const PROTOCOL_VERSION = 3
 // AIM (Phase 28): aiming down sights — on foot half walk speed, sprint
 // ignored, and the shot cone x the weapon's spread_ads.
-export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008 }
+export const ACTION = { SPRINT: 0x0001, JUMP: 0x0002, BOOST: 0x0004, AIM: 0x0008, CRUISE: 0x0010 }
 
 // ---------------------------------------------------------------- encode
 export function encodeHello(clientVer, name) {
@@ -165,7 +170,7 @@ export function decodeSpawn(p) {
 }
 
 // event (0x0007): u32 entity_id | u16 event_id | u32 data_len | bytes data.
-export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016 }
+export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019, VEHICLE_ALARM: 0x001a, FERRY: 0x001b }
 export function decodeEvent(p) {
   if (p.length < 10) throw new Error(`event: bad size ${p.length}`)
   const entityId = p.readUInt32LE(0)
@@ -193,7 +198,8 @@ export function decodeDowned(data) {
   return { left: b.readUInt16LE(0), max: b.readUInt16LE(2), actor: b.readUInt32LE(4), channel: b.readUInt8(8), channelTicks: b.readUInt16LE(9) }
 }
 // Snapshot entity flags (PROTOCOL "flags bits"); Phase 31 adds downed.
-export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08, SPACE: 0x10, DOWNED: 0x20 }
+export const FLAG = { GROUNDED: 0x01, SPRINTING: 0x02, DEAD: 0x04, FIRING: 0x08, SPACE: 0x10, DOWNED: 0x20,
+  CRUISING: 0x40, CHARGING: 0x80 /* of a ship only */ }
 
 export const HIT_FLAG = { HEADSHOT: 0x01, ARMORED: 0x02, STOPPED: 0x04 }
 export const HIT_ZONES = ['', 'head', 'torso', 'arms', 'legs', 'spread']
@@ -284,7 +290,8 @@ export const OP = {
   // Phase 23 placeable stations; Phase 24 `deliver` (a site's bill).
   PLACE: 0x0017, CHEST_PUT: 0x0018, CHEST_TAKE: 0x0019, DELIVER: 0x001a, PICK_UP: 0x001b,
   // Phase 29: shop verbs by name, and `drop` (bag -> loot 2 m ahead).
-  SHOP_BUY: 0x0002, SHOP_SELL: 0x000f, SHOP_BUYBACK: 0x0014, DROP: 0x001c,
+  VEHICLE_LOCK: 0x0024, VEHICLE_BREACH: 0x0025,
+  SHOP_BUY: 0x0002, SHOP_SELL: 0x000f, SHOP_BUYBACK: 0x0014, DROP: 0x001c, LOOT: 0x0026,
   // Phase 30: `repair` at a bench {uid, station}.
   REPAIR: 0x001d,
   // Phase 31: soft death.

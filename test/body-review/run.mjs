@@ -34,7 +34,7 @@ try {
     const patch=fs.readFileSync(path.join(here,'fixture.patch'),'utf8').replaceAll('\r\n','\n');
     run('git',['apply','--ignore-space-change','--directory='+work.replaceAll('\\','/'),'-'],{input:patch,stdio:['pipe','inherit','inherit']});
     run('docker',['build','-f','Dockerfile.server','-t',name,work]);
-    run('docker',['run','--rm','-d','--name',name,'-e','SA_GUESTS=1','-p','127.0.0.1:29125:8080',name]);
+    run('docker',['run','--rm','-d','--name',name,'-e','SA_GUESTS=1','-e','SA_ORBITAL_TRAINING=0','-e','SA_WORLD=home','-p','127.0.0.1:29125:8080',name]);
     started=true;
     for(let i=0;i<60;i++){
       try { if((await fetch('http://127.0.0.1:29125/version',{signal:AbortSignal.timeout(1000)})).ok) break; } catch {}

@@ -87,6 +87,7 @@ namespace SpaceAdventure.Game.UI
         public sealed class Verdict
         {
             public bool Ok;
+            public bool MissingMaterials;
             /// <summary>"" when Ok; else "NEEDS SMITHING 3" or "MISSING MATERIALS".</summary>
             public string Reason = "";
             public readonly List<Need> Inputs = new List<Need>();
@@ -112,7 +113,11 @@ namespace SpaceAdventure.Game.UI
                 }
             string skill = SkillOf(r);
             if (level(skill) < (r?.Level ?? 0)) v.Reason = "NEEDS " + SkillLabel(skillName(skill), r.Level);
-            else if (missing) v.Reason = "MISSING MATERIALS";
+            else if (missing)
+            {
+                v.MissingMaterials = true;
+                v.Reason = "MISSING MATERIALS";
+            }
             v.Ok = v.Reason == "";
             return v;
         }
@@ -431,97 +436,155 @@ namespace SpaceAdventure.Game.UI
             return true;
         }
 
-        /// <summary>Draws the stepper and the `station`'s rows into body; `rebuild` redraws the host panel.</summary>
+        private bool _readyOnly;
+        private string _selection;
+        private string _station;
+        private int _scroll;
+
         public void Fill(VBoxContainer body, string station, uint npc, Action rebuild)
         {
-            Defs defs = _character.Defs;
-            var head = Styles.Row(6);
-            head.AddChild(Styles.Grow(Styles.Display_(station == "hand" ? "by hand  ·  nothing in range needed" : $"{station} recipes", 12, Styles.Dust)));
-            head.AddChild(Styles.Display_("QTY", 12, Styles.Dust));
-            head.AddChild(Styles.Button("−", false, () => { Qty = Math.Max(1, Qty - 1); rebuild(); }));
-            var qtyLabel = Styles.Display_(Qty.ToString(), 14, Styles.Amber);
-            qtyLabel.CustomMinimumSize = new Vector2(22, 0);
-            qtyLabel.HorizontalAlignment = HorizontalAlignment.Center;
-            head.AddChild(qtyLabel);
-            head.AddChild(Styles.Button("+", false, () => { Qty = Math.Min(CraftRules.MaxQty, Qty + 1); rebuild(); }));
-            body.AddChild(head);
-            // Phase 33: the grade pick, and (the hands' tab) every recipe in the tree.
+            if (_station != station)
+            {
+                _station = station;
+                _selection = null;
+                _scroll = 0;
+                _readyOnly = false;
+            }
+            var defs = _character.Defs;
             var opts = Styles.Row(6);
             if (station == "hand")
             {
-                opts.AddChild(Styles.Button("HAND", !ShowAll, () => { ShowAll = false; rebuild(); }));
-                opts.AddChild(Styles.Button("ALL", ShowAll, () => { ShowAll = true; rebuild(); }));
+                opts.AddChild(FrontierPanel.Button("By hand", !ShowAll, () => { ShowAll = false; _scroll = 0; rebuild(); }));
+                opts.AddChild(FrontierPanel.Button("All stations", ShowAll, () => { ShowAll = true; _scroll = 0; rebuild(); }));
             }
+            opts.AddChild(FrontierPanel.Button("Ready only", _readyOnly, () => { _readyOnly = !_readyOnly; _scroll = 0; rebuild(); }));
             opts.AddChild(Styles.Grow(new Control()));
-            opts.AddChild(Styles.Display_("GRADES", 12, Styles.Dust));
-            opts.AddChild(Styles.Button("LOW", Pick != "high", () => { Pick = "low"; rebuild(); }));
-            opts.AddChild(Styles.Button("HIGH", Pick == "high", () => { Pick = "high"; rebuild(); }));
+            opts.AddChild(FrontierPanel.Label("Use grade", 15, Styles.Dust));
+            opts.AddChild(FrontierPanel.Button("Lowest", Pick != "high", () => { Pick = "low"; rebuild(); }));
+            opts.AddChild(FrontierPanel.Button("Highest", Pick == "high", () => { Pick = "high"; rebuild(); }));
             body.AddChild(opts);
-            body.AddChild(Styles.Gap(4));
 
-            List<RecipeDef> rows = ShowAll && station == "hand" ? new List<RecipeDef>(defs.Recipes ?? new List<RecipeDef>()) : CraftRules.For(defs.Recipes, station);
-            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 400), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-            var list = Styles.Column(4);
-            list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            scroll.AddChild(list);
-            // Playtest 2026-12-20: a new player's one craftable recipe (the
-            // crude drill) sat below grenades they could not make. What you
-            // can make now comes first, then what your skill allows, then the
-            // rest; data order within each.
-            rows = CraftRules.Ranked(rows, r => Verdict(r).Ok && CraftRules.StationOf(r) == station, r => _skills.Level(CraftRules.SkillOf(r)) >= r.Level);
+            var rows = ShowAll && station == "hand" ? new List<RecipeDef>(defs.Recipes ?? new()) : CraftRules.For(defs.Recipes, station);
+            bool Ready(RecipeDef r) => CraftRules.StationOf(r) == station && Verdict(r).Ok;
+            rows = CraftRules.Ranked(rows, Ready, r => _skills.Level(CraftRules.SkillOf(r)) >= r.Level);
+            if (_readyOnly) rows.RemoveAll(r => !Ready(r));
             if (rows.Count == 0)
-                list.AddChild(Styles.Display_(station == "hand" ? "nothing to make by hand" : "nothing to make here", 12, Styles.Dust));
-            foreach (RecipeDef r in rows)
-                list.AddChild(RecipeCard(r, station, () => Press(npc, r.Id, out _), out _));
-            body.AddChild(scroll);
+            {
+                body.AddChild(FrontierPanel.Label(_readyOnly ? "Nothing ready. Clear the filter to see missing materials." : "No recipes available here.", 16, Styles.Dust));
+                return;
+            }
+            var selected = rows.Find(r => r.Id == _selection) ?? rows[0];
+            _selection = selected.Id;
+            Browser(body, rows, selected, r => { _selection = r.Id; rebuild(); },
+                station, () => Press(npc, selected.Id, out _), rebuild);
         }
 
-        // Private training uses the same card and verdict with a station action
-        // instead of submitting public inventory commands.
-        public PanelContainer RecipeCard(RecipeDef r, string station, Action craft, out Button button)
+        // Training provides a restricted list and its own command. Both modes use the same material checks.
+        internal Button Browser(VBoxContainer body, List<RecipeDef> rows, RecipeDef selected, Action<RecipeDef> select,
+            string station, Action craft, Action rebuild, bool training = false)
         {
-            Defs defs = _character.Defs;
-            string output = Defs.DisplayId(r.Output?.Item ?? "", r.Output?.Skin); // Phase 29: a skinned output shows its skin
-            int outQty = r.Output?.Qty ?? 0;
-            CraftRules.Verdict v = Verdict(r);
-            string skill = CraftRules.SkillOf(r);
-            bool locked = _skills.Level(skill) < r.Level;
-
-            var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = output, Qty = outQty };
-            var meta = Styles.Column(0);
-            var level = Styles.Display_(CraftRules.SkillLabel(CraftRules.SkillName(defs, skill), r.Level), 12, locked ? Styles.Danger : Styles.Amber);
-            level.HorizontalAlignment = HorizontalAlignment.Right;
-            meta.AddChild(level);
-            var secs = Styles.Display_(CraftRules.Seconds(r.Seconds), 12, Styles.Dust);
-            secs.HorizontalAlignment = HorizontalAlignment.Right;
-            meta.AddChild(secs);
-            meta.CustomMinimumSize = new Vector2(110, 0);
-
-            // Phase 33: a recipe this host does not make says where it is made.
-            bool here = CraftRules.StationOf(r) == station;
-            Control act = !here
-                ? Styles.Display_(CraftRules.MadeAt(defs, r).ToUpperInvariant(), 11, Styles.Shield)
-                : v.Ok
-                ? Styles.Button("CRAFT", false, craft)
-                : Styles.Display_(v.Reason, 11, Styles.Danger);
-            button = act as Button;
-            if (act is Label why)
+            var defs = _character.Defs;
+            var split = Styles.Row(16);
+            body.AddChild(split);
+            var picker = Styles.Column(8);
+            split.AddChild(picker);
+            picker.AddChild(FrontierPanel.Heading($"Recipes   /   {rows.Count}"));
+            var scroll = new ScrollContainer { CustomMinimumSize = new(236,456), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            picker.AddChild(scroll);
+            var names = Styles.Column(5);
+            scroll.AddChild(Styles.Grow(names));
+            foreach (var r in rows)
             {
-                why.CustomMinimumSize = new Vector2(84, 0);
-                why.AutowrapMode = TextServer.AutowrapMode.Word;
-                why.HorizontalAlignment = HorizontalAlignment.Center;
+                bool built = training && r.Id.StartsWith("training.") && Held(r.Output.Item) > 0;
+                var check = Verdict(r);
+                bool wrongStation = !training && CraftRules.StationOf(r) != station;
+                bool blocked = wrongStation || built || craft == null || (!check.Ok && !check.MissingMaterials);
+                bool active = r.Id == selected.Id;
+                var entry = FrontierPanel.Button(r.Name + (built ? "  ✓" : ""), false, () => select(r));
+                entry.Alignment = HorizontalAlignment.Left;
+                entry.ClipText = true;
+                string reason = wrongStation ? CraftRules.MadeAt(defs,r) : built ? "Made" : check.Reason;
+                entry.TooltipText = reason == "" ? r.Name : $"{r.Name}   /   {reason}";
+                var ink = new Color(blocked ? "94a5af" : check.MissingMaterials ? "ff8982" : FrontierPanel.White);
+                entry.AddThemeColorOverride("font_color",ink);
+                entry.AddThemeColorOverride("font_hover_color",ink);
+                if (active)
+                {
+                    var selectedSkin = FrontierPanel.Surface("203947", FrontierPanel.Gold, 9);
+                    selectedSkin.BorderWidthLeft = 4;
+                    entry.AddThemeStyleboxOverride("normal",selectedSkin);
+                    entry.AddThemeStyleboxOverride("hover",selectedSkin);
+                }
+                entry.CustomMinimumSize = new(0,44);
+                names.AddChild(entry);
             }
-            Control tree = OnTree == null || r.Inputs == null || r.Inputs.Count == 0 ? null
-                : Styles.Button("TREE", false, () => OnTree(r));
+            int restore = _scroll;
+            scroll.GetVScrollBar().ValueChanged += v => _scroll = (int)v;
+            if (restore > 0) scroll.SetDeferred(ScrollContainer.PropertyName.ScrollVertical, restore);
 
-            Color rarity = Styles.Rarity(defs.ItemRarity(output));
-            string title = outQty > 1 ? $"{r.Name}  ×{outQty}" : r.Name;
-            bool live = v.Ok && here;
-            string heavy = live ? CraftRules.WeightNote(defs, r, Qty, _character.Gear?.Kg ?? 0, _character.Gear?.Cap ?? 40) : "";
-            PanelContainer card = Styles.Card(live ? rarity : Styles.Dust, slot, title, live ? rarity : Styles.Dust,
-                CraftRules.InputLine(defs, v) + $"  ·  {CraftRules.TierOf(r)}" + (heavy != "" ? "  ·  " + heavy.ToUpperInvariant() : ""), meta, tree, act);
-            if (!live) card.Modulate = new Color(1, 1, 1, 0.72f);
-            return card;
+            var pane = new PanelContainer();
+            pane.AddThemeStyleboxOverride("panel", FrontierPanel.Surface("102938","35566a",16));
+            split.AddChild(Styles.Grow(pane));
+            var detail = Styles.Column(10);
+            pane.AddChild(detail);
+            var result = selected.Output;
+            var display = Defs.DisplayId(result.Item,result.Skin);
+            ItemSlot Icon(string item, int size, int qty = 1) => new() { Defs = defs, Icons = _icons, Static = true, Locker = true, CellSize = size, Item = item, Qty = qty };
+            var heading = Styles.Row(12);
+            detail.AddChild(heading);
+            heading.AddChild(Icon(display,72,result.Qty * Qty));
+            var title = Styles.Column(4);
+            heading.AddChild(Styles.Grow(title));
+            var label = FrontierHud.Line(selected.Name,23);
+            label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            title.AddChild(label);
+            string skill = CraftRules.SkillName(defs,CraftRules.SkillOf(selected));
+            title.AddChild(FrontierPanel.Label($"{CraftRules.SkillLabel(skill,selected.Level)}   •   {CraftRules.Seconds(selected.Seconds * Qty)}   •   ×{result.Qty * Qty}",16,Styles.Amber));
+            if (defs.Item(result.Item)?.Desc is { Length: > 0 } desc)
+            {
+                var about = FrontierPanel.Label(desc,16,Styles.Dust);
+                about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                about.MaxLinesVisible = 3;
+                detail.AddChild(about);
+            }
+            detail.AddChild(FrontierPanel.Heading("Materials    /    Have • Need"));
+            var materials = new ScrollContainer { CustomMinimumSize = new(0,165), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            detail.AddChild(materials);
+            var inputs = Styles.Column(5);
+            materials.AddChild(Styles.Grow(inputs));
+            var verdict = Verdict(selected);
+            foreach (var n in verdict.Inputs)
+            {
+                var row = Styles.Row(10);
+                inputs.AddChild(row);
+                row.AddChild(Icon(n.Item,36));
+                row.AddChild(Styles.Grow(FrontierPanel.Label(defs.ItemName(n.Item),16,Styles.Cream)));
+                row.AddChild(FrontierPanel.Label($"{n.Have} / {n.Want}",17,n.Short ? Styles.Danger : Styles.Shield));
+            }
+            detail.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+            bool here = training || CraftRules.StationOf(selected) == station;
+            string note = !here ? CraftRules.MadeAt(defs,selected) : !verdict.Ok ? verdict.Reason :
+                CraftRules.WeightNote(defs,selected,Qty,_character.Gear?.Kg ?? 0,_character.Gear?.Cap ?? 40);
+            if (craft != null && note.Length > 0)
+                detail.AddChild(FrontierPanel.Label(note,15,!here || verdict.Ok ? Styles.Shield : Styles.Danger));
+            var buttons = Styles.Row(8);
+            detail.AddChild(buttons);
+            if (!training)
+            {
+                buttons.AddChild(FrontierPanel.Button("−",false,()=> { Qty=Math.Max(1,Qty-1); rebuild(); }));
+                buttons.AddChild(FrontierHud.Line(Qty.ToString(),18,true));
+                buttons.AddChild(FrontierPanel.Button("+",false,()=> { Qty=Math.Min(CraftRules.MaxQty,Qty+1); rebuild(); }));
+                if (OnTree != null && verdict.Inputs.Count > 0)
+                    buttons.AddChild(FrontierPanel.Button("Recipe tree",false,()=>OnTree(selected)));
+            }
+            buttons.AddChild(Styles.Grow(new Control()));
+            if (craft == null) return null;
+            bool done = training && selected.Id.StartsWith("training.") && Held(result.Item) > 0;
+            var button = FrontierPanel.Button(done ? "Made" : "Craft", true, craft);
+            button.CustomMinimumSize = new(106,44);
+            button.Disabled = !verdict.Ok || !here || done;
+            buttons.AddChild(button);
+            return button.Disabled ? null : button;
         }
     }
 }

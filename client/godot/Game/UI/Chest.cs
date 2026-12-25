@@ -167,6 +167,7 @@ namespace SpaceAdventure.Game.UI
             Stacks = null;
             Status = "";
             Show(true);
+            OpenLocker?.Invoke();
             if (chest != 0) _send(StructureRules.PeekCmd(_nextSeq(), chest)); // 0: a rig's local panel, nothing to ask
         }
 
@@ -195,6 +196,24 @@ namespace SpaceAdventure.Game.UI
             _send(StructureRules.MoveCmd(_nextSeq(), put, Chest, st));
             return true;
         }
+
+        public System.Action OpenLocker;
+        private bool _inLocker;
+        public override bool Open => _inLocker || base.Open;
+
+        public override void Show(bool on)
+        {
+            if (OpenLocker == null) { base.Show(on); return; }
+            _inLocker = on;
+        }
+
+        public override void Rebuild()
+        {
+            if (!_inLocker) base.Rebuild();
+        }
+
+        public string Capacity => Stacks == null ? "…" : HoldCap > 0 ? $"{KgOf(Stacks):0.#} / {HoldCap:0} kg"
+            : TakeOnly ? $"{Stacks.Count} left" : $"{Stacks.Count} / {Slots}";
 
         protected override void Fill(VBoxContainer body)
         {

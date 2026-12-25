@@ -225,14 +225,18 @@ func TestResolveShotReturnsDeviatedRay(t *testing.T) {
 // A seated passenger's shot starts at the seat eye (EyeHeight), not a
 // standing eye over the seat -- that put rover shots 1.1 m too high.
 func TestResolveShotSeatedEye(t *testing.T) {
+	eye := SeatEyeAbove(testVehicles["vehicle.rover"], 2)
+	if math.Abs(eye-0.60) > 1e-9 {
+		t.Fatalf("eye %g over the seat", eye)
+	}
 	w := NewWorld()
 	h := NewHistory(0)
 	newShooter(w, h, 1, 100)
 	ray, _, _ := ResolveShot(w, h,
-		Shot{Shooter: 1, Dir: [3]float64{0, 0, 1}, Tick: 100, EyeHeight: SeatEyeAbove},
+		Shot{Shooter: 1, Dir: [3]float64{0, 0, 1}, Tick: 100, EyeHeight: eye},
 		testWeapon(), defOf(map[string]defs.EntityDef{"player": targetDef()}), rand.New(rand.NewSource(1)))
-	if math.Abs(ray.Origin[1]-SeatEyeAbove) > 1e-9 {
-		t.Errorf("seated ray origin y = %g, want the seat eye %g", ray.Origin[1], SeatEyeAbove)
+	if math.Abs(ray.Origin[1]-eye) > 1e-9 {
+		t.Errorf("seated ray origin y = %g, want the seat eye %g", ray.Origin[1], eye)
 	}
 }
 

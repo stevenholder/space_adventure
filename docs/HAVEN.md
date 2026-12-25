@@ -1,0 +1,147 @@
+# Haven • the first shared world
+
+[Issue #193](https://github.com/stevenholder/space_adventure/issues/193) · The starter world of every server but production · Defaults chosen, open to review
+
+Press **B** to open the backpack. Hover over a slot for details. Using **F** at a shop, workbench or body opens it beside the backpack. Drag a loot stack onto a backpack slot or right-click it to take it. **Take all** collects everything that fits. Select a mission on the left to review its objective, payout and actions on the right. In the journal (**J**), **Track** selects one active job for the HUD and **Untrack** clears it. **Pin** controls the compass separately.
+
+A pilot lands with the equipment earned in private training or issued on skip. The first thing to see is another player doing something useful. Use the port as a common meeting place, let players try a profession, and make returning from a short trip feel familiar. Nobody has to join a faction to progress.
+
+## Settlement region
+
+![Proposed Haven regional map](visual/haven-region-plan.svg)
+
+Haven has a 1,500 m radius. These distances are surface arcs from the port mast. The design sheet shows the intended geography. The in-game atlas samples the current height field. The first jobs still sit within 100 m of the landing. The far side is undeveloped.
+
+| Destination | Original | Current | Route and purpose |
+|---|---:|---:|---|
+| Old scrapyard | 155 m | 420 m | Northwest from the west yard into a sheltered valley for Lost Freight and salvage |
+| Abandoned camp | 162 m | 520 m | Northeast beyond the mine on a spur of the northern route for Silent Relay |
+| Breakwater Compact | 96 m | 1,200 m | North over the inlet to a rescue harbour |
+| Canopy Assembly | 96 m | 1,400 m | Southwest across a river into the survey forest |
+| Kiln League | 96 m | 1,500 m | Southeast around the basalt ridge to the metalworks |
+
+At 4.5 m/s the shortest faction walks would take 4:27–5:33 before detours. The northern causeway and western ford keep the three settlement roads traversable. What a database from the old 150 m planet does is in [A database from the old planet](#a-database-from-the-old-planet).
+
+## Port and surroundings
+
+Distances are approximate surface distances from the mast. Directions use port-local north (+Z) and east (+X). The map is north-up.
+
+| Walk from the mast | What is there | First thing to try |
+|---|---|---|
+| Within 10 m | Vex, Oru, Mira, bank, workbench, forge | Face Vex or Oru and press F for missions. Face Mira and press F to trade. |
+| West 24–30 m | Three wrecks | First Scrap pays 180 for ten scrap. Turn in before crafting with it. |
+| East 23–31 m | Iron, copper, carbon, crystal | Gather with a friend and bring material back to the foundry. |
+| North 22–78 m | Landing field: berths for player ships, the shuttle pad, the cargo yard | Leave the square by the shuttle gate and follow the lit path to the shuttle's ramp. |
+| South 22 m | South Common | Try placing a starter structure on open ground. |
+| East 80 m | Green Blob herd | Accept Pest Control first. Equip a pistol and bring cells. The fourth qualifying kill pays 200 automatically. |
+| North 1,200 m | Breakwater Compact rescue depot | Follow the blue N posts to the broad lintel. Find ice and banking. |
+| Southeast 1,500 m | Kiln League metalworks | Follow red SE posts to paired braces. Find iron and a forge. |
+| Southwest 1,400 m | Canopy Assembly survey lab | Follow green SW posts to the arch. Find resin and a workbench. |
+| Northwest 420 m and northeast 520 m | Old scrapyard and abandoned camp | Scout for Lost Freight or Silent Relay. |
+
+First Scrap and the Crude Drill are independent uses for scrap. Turning in the job consumes ten scrap. To make a drill from scratch, gather a separate ten scrap, open Backpack → Craft, make two Sorted Parts and spend the remaining four scrap with those parts on the drill. Equip it in TOOL before heading east. The yard and Craft screen prioritize an active delivery, then adjust the drill suggestion for parts and tools already owned.
+
+The whole surface protects players from PvP and contested drops. Wildlife encounters are optional. Breakwater Compact has a walled rescue quay, carrier, watchtower and service depots. The gate road leads straight to Harbour Ops. The three service buildings have open shutters and walkable interiors. The medic moves between the cots and triage counter, the duty officer checks the chart and dispatch screens, and the cold-chain handler transfers cases between racks. The walk-through test in `server/internal/server/breakwater_test.go` checks the aisles and entrances. The porter ferries cases to Marine Rescue while the rigger and mechanic share the side berth. The offshore crane has a 6.49 m reach and swings through the seaward half-circle. Keep this area free of equipment. The server schedules the two work posts in `residents.go`. Godot samples the same 600-second shift on the remote entity clock in `BreakwaterHoist.cs`. Transfers begin 300 seconds apart. The hull rises to 5.12 m, seats at 25 s and stays on its blocks while the disconnected bridle parks offshore. The mechanic makes four visits before reattachment at 302 s. The launch settles in the water at 325 s. The hull and lines are animated scenery. Only the fixed foundation, pedestal, console and cradle have collision. The expanded lookout opens toward the quay. Its watch officer monitors a pair of instrument desks with simulated radar contacts and a live lift countdown. Its three flights have 32 treads each and rise 5.12 m per turn. Keep the Blender flight, gallery cutout and `fitWatchtower` collision dimensions in sync. The port's two watchtowers are the same props and the same colliders; `fitWatchtower` turns them with the yaw of `haven.breakwater.watch`, whose door is on its own +X side. All three have a solid roof, so nobody jumps out over the windows. The port's consoles are one solid block, too high to jump on from the floor. `TestHavenLookoutWalk` climbs all three towers and jumps at the windows from the floor, the stairs and the consoles. At the port it also goes round the room and follows the guard. Its modular Blender source is `art/tools/bpy/breakwater.py`. Kiln League has three walk-in furnace halls, a freight yard and a terraced ironstone quarry. The ramparts have a main gate and a quarry gate. The quarry crew breaks rock, carries ore to the elevator and services the trestles. `KilnConveyor.cs` drives the 22 m conveyor from snapshot time at 1.6 horizontal metres per second. The ore clears the perimeter and falls into the yard hopper. The continuous loads are visual and independent of the mineable iron nodes. Vehicles are static. Canopy Assembly is a shallow lagoon field station. A teak walk passes a specimen counter and two jade arches. Ten steps rise to the three glass growing rooms and the survey bridge. The workbench and dispatcher are on the low walk. Five workers circulate on constant-height routes. The Blender source is `art/tools/bpy/canopy.py`. Keep the deck and stair meshes aligned with the tread colliders in `assembly.json`. The far bank uses ten cliff segments with three spillways. Their static collision covers the main rock masses. `CanopyFalls.cs` animates the curtains, mist and plunge pools from a 16.23 m lip. The lagoon shader in `HavenCoast.cs` places ripples at the three landing points. Update those locations if moving the spillways. Future local contracts should let players sample rescue, production and survey work before an explicit recruiter conversation. Visiting a settlement must never enroll a character.
+
+Open the map (M by default) and use the tabs or mouse wheel to switch between the region and the port. Select a label or destination row to pin it. The cyan arrow shows the player. The lines indicate roads, with exits branching beyond the walls. Select the same activity or the pinned destination card to clear the pin. Pinning never accepts a job. Press F at Vex for starter missions or at Oru for the full list. J opens your personal journal anywhere. Return to either contact with F to deliver scrap.
+
+### Port layout
+
+From pad 01 the market is on the left, the workbench and forge on the right. The beacon sits on the arch so the middle lane stays clear. The two watchtowers at (±13.9, 17) overlook the square, the shuttle and the freight yard. Each has an open door toward the square under a LOOKOUT sign, and 96 steps up to a glazed watch room at 15.36 m. Two traffic consoles stand at its northern windows, one for the ship row and one for the shuttle pad (east) or the cargo yard (west); the pad console shows the same shuttle status as the departures boards (`ferry_status`). A guard works at both and looks out over the field between them (action `watch`: stand and look for 7 s). The side gates lead to the wrecks and quarry. Walk through the arch between the two service blocks to reach South Common.
+
+Six civilians circulate between the pad, market, fabrication shed and housing. Two more staff the bunkhouse and mess hall, two work on the landing field, and the pad guard and the yard guard keep watch in the towers. The residences and Kiln League share the Blender source `art/tools/bpy/kiln.py`. Their outfits live in `server/data/haven/residents.json`. A resident starts at its relay placement, visits the stops in `route` and returns to its start. The server handles collisions, waiting and retracing a blocked leg. The `jobs` entries in `relay.json` attach activities to zero-based route stops. The shopper inspects produce, the porter delivers crates, the technician and rigger use tools, and the courier and runner wait for each other before talking. The server broadcasts activity and carrying state. Tools, purchases and freight are visual props with no effect on inventory or stock. Residents have no shop or mission prompts. The arch faces arrivals with the port name and points returning pilots toward the pad, foundry and market.
+
+### Port wall
+
+One closed wall goes round the port and the landing field. Its corners are (±18, -14), (±18, 22), (±34, 22) and (±34, 78). It opens only where a road crosses it, and each gate stands on the middle of its road:
+
+| Gate | Where (x, z) | Road |
+|---|---|---|
+| North, `haven.causeway` | (0, 78) | Causeway to Breakwater, at the end of the ship row |
+| East, `haven.quarry` | (18, 0) | Mine and the eastern fork |
+| South, `haven.build` | (0, -14) | South Common |
+| West, `haven.salvage` | (-18, 0) | Salvage Yard and the western fork |
+
+The wall between the square and the field (z 22) is an inner wall with three gates: `haven.gate.shuttle` (8, 22), `haven.gate.field` (0, 22) and `haven.gate.cargo` (-8, 22). A ship is spawned on berth 1 with its tail in the middle gate and closes it, so the shuttle and the yard need gates of their own.
+
+A wall run in `relay.json` is a multiple of 4 m long and at most 20 m, because its collider is one straight box on a round planet. A run ends 2 m from the middle of a gate. `HavenCoast.cs` (`Wall`, `LaneDistance` and the same lines in the ground shader) keeps trees off the wall and draws the roads; `HavenAtlas.cs` draws the wall on the map. A change of outline changes all three. `TestHavenLandingField` walks every road through its gate in both directions, and runs and jumps at the wall from inside all the way round. A player can still climb out over high freight that stands near the wall.
+
+### Landing field
+
+The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78 ([SHUTTLE.md](SHUTTLE.md) "Where" holds the binding places). *Defaults chosen, open to review.*
+
+| What | Where (x, z) |
+|---|---|
+| Berths 1 to 5 for player ships | x 0, z 25, 35, 45, 55, 65; nothing solid within 6.4 m of the line |
+| Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
+| Departures board, shelter | (20.4, 26), (25.4, 28.2); a second board in the square at (4, 20.2), between the field gate and the shuttle gate |
+| Cart lane, across the ship row between berths 1 and 2 | z 30, x -26 to 17 |
+| Cargo yard: portal, bays 01 to 03 and 04 to 06 | (-9.7, 30), x -13.5 and x -23.7 at z 36, 42, 48 |
+| Freight racks, straddle carrier | x -28.7, z 36 to 48; (-18.6, 55.4) |
+
+Keep the circle of 13.5 m round the pad clear above the paint: the shuttle turns in it. The ground power unit is outside it at (32.2, 43.6). Looking north, east is on the left.
+
+The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the circle. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 24 characters.
+
+The models are in `art/tools/bpy/field.py`. The five ground pieces (`deck`, `row`, `ways`, `pad`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
+
+The grid in `server/data/haven/zones/relay.json` uses the planet's tangent frame. +Z points north through the shuttle pad toward Breakwater, and +X points east toward the mine. Outside each side gate, the path branches south toward Canopy in the west and Kiln in the east. The branches meet the radial trails 40 m from the mast. The south gate leads to South Common.
+
+`fitHavenPort` adds compound collision boxes for the models in `art/tools/bpy/haven.py`. Keep model origins at the server anchors. Run `go test ./internal/server -run Haven` from `server/` to check the landing lane, gates, settlement paths and solid props.
+
+## A database from the old planet
+
+A server on Haven starts on a database that still has rows of `home`, the 150 m planet from before:
+
+- **A character** lands at Haven Port with its credits, bag, skills and bank. Its row becomes a Haven row at the first save. A job that Haven does not have stays in the row and is not shown.
+- **Buildings, and ships and rovers with what is in their holds,** stay in the database under `planet = 'home'`. They are not in the world and nothing changes them, except that deleting their owner deletes the buildings and leaves the vehicles to nobody, as anywhere. A server with `SA_WORLD=home` still has them.
+- **A mesh host** seats only characters of the places it has, so a `home` character cannot sign in there.
+
+Production does not go this way: characters and buildings are wiped at Haven's launch and accounts stay ([SERVER-MESH](SERVER-MESH.md) Q5).
+
+## One star and five planets
+
+The first two stops are playable locally. Everything after Haven Port is a design proposal. The star is a navigation landmark. Space is a place to fly, work and meet players. A service station can be a destination in its own right.
+
+```mermaid
+flowchart TD
+    T[Private orbital training] -->|Qualify or skip| H[Haven · shared safe port]
+    H <-->|Launch and land| O[Haven orbit]
+    O <--> S[Playable space around one star]
+    S <--> D[Dockable service stations]
+    S <--> B[Tidemark · Breakwater Compact]
+    S <--> K[Cinderbank · Kiln League]
+    S <--> A[Ilex · Canopy Assembly]
+    S --> W{Confirm open PvP}
+    W -->|Proceed| C[Conflict planet]
+    W -->|Cancel| S
+    C --> S
+```
+
+First travel test for the mesh team — take two pilots from Haven to orbit, dock one, and reconnect both on opposite sides of the boundary. Check ship, equipment, cargo and character identity. Keep the public landing at Haven independent of the availability of other worlds.
+
+## Coastal terrain pass
+
+[Surface atlas and five visual references](visual/reference/haven/) · [Issue gallery](https://github.com/stevenholder/space_adventure/issues/193#issuecomment-8009726272)
+
+The server generates the southern peaks, a northern causeway through the inlet, the western river and the basalt ridge at Kiln. The Godot client dresses the shared ground with meadow grass, wildflowers, umbrella trees, exposed rock and footpaths. Vegetation is decorative and has no collision. The tide is a visual layer at radius 148.8 m, with a maximum simulated depth of 45 cm. Players walk through it. Swimming, ocean travel and a day/night cycle are outside this pass.
+
+## Reproduce locally
+
+From the server directory with Go installed, use a fresh SQLite path. `make up` serves Haven on kind, on Postgres.
+
+```sh
+DATABASE_URL=sqlite:///tmp/haven.db go run ./cmd/server -listen 127.0.0.1:29244 -metrics 127.0.0.1:29245
+```
+
+Point a development client at ws://127.0.0.1:29244/ws. Create two characters on separate accounts. Complete or skip training, check separate arrival slots, then disconnect and rejoin. Confirm neither pilot repeats descent. Try finding Vex and a wreck without objective markers using the client flag `-uiNoMarkers`. Check the map for all three faction sites. Try walking the full routes in both directions, checking sight lines through the trees.
+
+For a recorded walk, add `-havenLog -uiNoMarkers` after the Godot `--` separator. Use a pilot who has deployed by shuttle. Check the log for the pad at (0, 13.4). The client samples movement every two metres, changes in scrap count and proximity within three metres of Vex and the yard wrecks. Proximity alone does not establish that the player interacted.
+
+The west gate leads to the Salvage Yard. Follow the yellow gantry to the three marked recovery points. The separate Old scrapyard is a regional site beyond the northwest fork. The crane cycles a decorative plate bundle through two hoppers every 40 seconds on the shared timeline. Gathering and depletion belong to the wreck nodes. Rebuild the yard models with Blender 4.5 using `blender -b --python art/tools/bpy/reclaim.py -- WestYard.blend` from the repository root.
+
+Haven uses seed 19308 and a 1,500 m radius. A server loads it unless `SA_WORLD=home` asks for the old planet, which only production does until the release that launches Haven (#357). Geography, missions and wildlife live under `server/data/haven`. The automated `TestHavenWorld` checks arrival clearance, safety, the building location, data links and approach slopes. It does not test every collision or completed job.
+
+Run `go test ./internal/server -run 'TestHaven(StationBoard|ArrivalWalk|MissionReturn)$'` from `server/` to repeat the arrival checks. Two WebSocket clients board after qualifying or skipping training. The test checks separate landing positions, restarts the world against the same store and checks that returning pilots keep their equipment without another grant. In the mission test, one pilot stays on the pad while the other follows live snapshots to Vex. The board must offer First Scrap and Pest Control without enrolling either character. The walking pilot accepts First Scrap. After a restart that pilot walks back from the pad and checks the board for the active job. The idle character's save must remain free of that job.
+
+A separate movement simulation walks both landing slots to Vex, between the market and the central arch, then through the west gate to a wreck. It uses fixed waypoints and static collision. A player still needs to verify that the route is easy to find without markers.

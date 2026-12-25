@@ -185,11 +185,53 @@ func TestStepLoot_Expires(t *testing.T) {
 	}
 }
 
+// An unlooted mob must disappear even when no player ever interacts with it.
+// Exercise the registered world step, including the bonus loot on the same body.
+func TestLootCorpseExpiresAfterTwoMinutes(t *testing.T) {
+	w := NewWorld()
+	reg := lootTestRegistry()
+	body := DropLoot(w, reg, "loot.grunt", [3]float64{}, idCounter(), rand.New(rand.NewSource(1)), StepCtx{}, 1)
+	st := body.Data.(*LootState)
+	st.Corpse, st.Source = "npc.grunt", 42
+	ctx := StepCtx{World: w}
+	for i := 0; i < 120*TickHz-1; i++ {
+		w.Step(DT, ctx)
+	}
+	if w.Ents[body.ID] != body || len(st.More) != 1 {
+		t.Fatal("corpse or bonus loot disappeared early")
+	}
+	w.Step(DT, ctx)
+	if len(w.Ents) != 0 || len(w.Order()) != 0 {
+		t.Fatal("corpse still visible to the server after two minutes")
+	}
+}
+
 // Phase 11 Scavenging: extra = 1 always rolls the table twice.
 func TestDropLoot_ExtraRoll(t *testing.T) {
 	w := NewWorld()
 	DropLoot(w, lootTestRegistry(), "loot.grunt", [3]float64{1, 2, 3}, idCounter(), rand.New(rand.NewSource(1)), StepCtx{}, 1)
-	if len(w.Ents) != 2 {
-		t.Fatalf("len(w.Ents) = %d, want 2 (one extra pass)", len(w.Ents))
+	if len(w.Ents) != 1 || len(w.Ents[w.Order()[0]].Data.(*LootState).More) != 1 {
+		t.Fatal("both rolls must share one lootable body")
+	}
+}
+
+func TestLootBodyPartialPickup(t *testing.T) {
+	w := NewWorld()
+	reg := lootTestRegistry()
+	reg.InvSlots = 1
+	reg.Items["mat.hide"] = defs.Item{ID: "mat.hide", StackMax: 100}
+	reg.Loot["loot.grunt"] = append(reg.Loot["loot.grunt"], defs.LootEntry{Item: "mat.hide", Qty: 2, Chance: 1})
+	e := DropLoot(w, reg, "loot.grunt", [3]float64{}, idCounter(), rand.New(rand.NewSource(1)), StepCtx{}, 0)
+	p := &store.Player{}
+	receipt := map[string]int{}
+	if count := CollectLoot(w, e, e.Pos, p, reg, receipt); count != 15 || receipt["ammo.cell"] != 15 || len(receipt) != 1 || len(w.Ents) != 1 || p.Inventory[0].Item != "ammo.cell" {
+		t.Fatal(count, p.Inventory)
+	}
+	if TryPickup(w, e, e.Pos, p, reg) {
+		t.Fatal("full bag collected another stack")
+	}
+	other := &store.Player{}
+	if count := CollectLoot(w, e, e.Pos, other, reg, nil); count != 2 || len(w.Ents) != 0 || other.Inventory[0].Item != "mat.hide" {
+		t.Fatal(count, other.Inventory)
 	}
 }

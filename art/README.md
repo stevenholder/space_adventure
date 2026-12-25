@@ -520,7 +520,7 @@ The pulse rifle is ours (`tools/gen_weapon.py`, pure glb.py boxes, 156 tris):
 the barrel tip, a notched rear sight so aiming sees through it.
 The same file builds the rest of the armoury: `weapon.smg` (168 tris),
 `weapon.dmr` (348, a HOLLOW scope tube with a reticle so aiming looks
-through it) and `weapon.sidearm` (120). The long guns share the rifle's
+through it) and `weapon.sidearm` (400, moving slide and magazine). The long guns share the rifle's
 `grip`→`fore` geometry, so one set of hold clips fits all of them. The
 pistol's `fore` is where the support palm cups the fist (under the grip).
 That is too short to steer the barrel, so the client rides the barrel
@@ -698,3 +698,65 @@ Keep the combined mesh within 9,000 triangles per hair piece.
 Buzz Fade uses continuous transparency on the fitted shell. In Godot, inspect
 the forehead, temples and crown with the portrait flags above and check that
 the helmet still hides the entire piece.
+
+## Working fabrication stations
+
+Run `blender -b --python art/tools/bpy/workshop.py` from the repository root with Blender 4.5.
+It regenerates the six machine modules, shared control pod, packed enamel texture and manifest entries.
+Each cabinet ends at 0.90 m. Godot mounts the bridge at deck height, moves the tool
+relative to the bed and draws live values on the fixed console. The training cabinet
+takes the same fabrication hardware. Keep the original generic bench and forge props
+for scenery and other production structures that use them.
+
+## The utility shuttle
+
+`tools/bpy/switchback.py` builds `ship.shuttle` (contract: `docs/SHUTTLE.md`), bakes its paint
+and cabin light on the GPU and writes the manifest row. Run it from the repository root;
+`--draft` skips the bake and `--fast` bakes with few samples:
+
+```sh
+LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --factory-startup --python-exit-code 1 --python art/tools/bpy/switchback.py
+```
+
+Judge it in the client: `-shuttleCapture /absolute/folder` writes 25 pictures of the outside, the
+cabin, the cockpit, seated colonists, the craft shut, and the engine nacelles tilted. Nacelles and
+hull are baked apart, so neither carries the other's shade; the script stops if anything but the
+shaft stands where a nacelle turns.
+
+## Sounds
+
+`art/sfx/` holds the recorded sounds and `sfx.json`, their catalog. The
+client plays them by name (`client/godot/Game/SfxBank.cs`). Both are written
+by `tools/sfx.py`: change the recipe there, never the files.
+
+```sh
+art/tools/fetch_vendor.sh sfx        # the CC0 sources, once (45 MB, needs 7z)
+npm --prefix art run sfx             # rebuild all; "-- shot" for some
+node art/tools/verify_sfx.mjs        # part of npm --prefix art test
+```
+
+A catalog row:
+
+| key | what |
+|---|---|
+| `name` | `group.sound`; renaming one is a client change too |
+| `files` | the variants; the client never plays one twice in a row |
+| `bus` | `Effects`, `Ambience` or `Interface`: which slider it obeys |
+| `db` | gain the client applies |
+| `level` | the loudness that gives, in LUFS over the loudest 200 ms; for a placed sound, at 4 m |
+| `pitch` | random pitch change per play, ± this fraction |
+| `range` | metres after which a placed sound is silent (40 when absent) |
+| `loop` | the one file repeats, end into start |
+| `sources` | the CC0 packs it was cut from, each listed in `ATTRIBUTION.md` |
+
+Files are 16-bit mono PCM: a loop in a compressed format gains padding, and
+padding is a gap. To add a sound, add its recipe and a `Play`, `PlayAt` or
+`Loop` with its name; the verifier fails if either is missing. Only CC0
+sources: the repository is public, so a file here is a file republished.
+
+The `motor.*` loops are synthesized and need no sources: `-- motor` builds
+them alone. Each is made on a circle at one speed; the client pitches it
+(`client/godot/Game/VehicleSound.cs` says which vehicle has which).
+
+To hear a run without speakers, `-recordAudio <file.wav>` after `--` saves
+what the mixer put out, headless included.

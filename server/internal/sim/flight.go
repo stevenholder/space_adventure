@@ -35,6 +35,7 @@ const (
 	LandSpeedMax = 8.0
 	BounceK      = 0.3
 	LandGrip     = 3.0
+	RightRate    = 2.0 // 1/s: how fast a deck rights a ship with its engine off
 )
 
 func init() {
@@ -46,7 +47,7 @@ func init() {
 // coasts (in atmosphere) or drifts (in space).
 func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	s, ok := e.Data.(*ShipState)
-	if !ok || ctx.Terrain == nil {
+	if !ok || ctx.Terrain == nil || s.Held || s.Rail {
 		return // tolerant, same rule as every other kind
 	}
 
@@ -54,10 +55,15 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	roll := sanitiseAxis(s.Roll)
 	yawRate := clampRate(s.YawRate)
 	pitchRate := clampRate(s.PitchRate)
+	if s.Cruising { // slow to turn
+		yawRate = math.Max(-CruiseTurn, math.Min(CruiseTurn, yawRate))
+		pitchRate = math.Max(-CruiseTurn, math.Min(CruiseTurn, pitchRate))
+	}
 
 	pos, vel := Vec(e.Pos), Vec(e.Vel)
 	q := Quat(e.Quat)
 	up := terrain.Normalize(pos)
+	ground := ctx.Terrain.At(pos) // a deck's floor, or the planet
 
 	// 1. Rotation — first-order toward the target, ship frame; ω carried.
 	wt := Vec{pitchRate, yawRate, roll * AngvelMaxRoll}
@@ -71,8 +77,25 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		q = quatNormalize(quatMulSim(q, quatAxisAngle(w.Scale(1/w.Len()), ang)))
 	}
 
-	// 2. Translation — thrust along ship forward; damp only in atmosphere.
+	if ground.Deck != nil && thrust == 0 {
+		q = righted(q, up, 1-math.Exp(-RightRate*dt))
+	}
+
 	fwd := Rotate(q, Vec{0, 0, 1})
+
+	// 1a. The cruise drive: whether it charges, runs or is off (GDD "Cruise
+	// drive").
+	room := cruiseRoom(ctx.Zones, pos, fwd)
+	switch {
+	case !s.Cruise || !s.Space || thrust < 0 || room <= 0:
+		s.Charge, s.Cruising = 0, false
+	case !s.Cruising:
+		if s.Charge++; s.Charge >= CruiseCharge {
+			s.Charge, s.Cruising = 0, true
+		}
+	}
+
+	// 2. Translation — thrust along ship forward; damp only in atmosphere.
 	accel := FlightAccel * effMult(s.EffMult)
 	cap := FlightVmax
 	if s.Boost {
@@ -82,12 +105,28 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	if thrust < 0 {
 		factor = 0.5 * thrust
 	}
-	vel = vel.Add(fwd.Scale(accel * factor * dt))
-	if thrust == 0 && !s.Space {
-		vel = vel.Scale(math.Exp(-FlightDamp * dt))
+	// Out of cruise it slows down over some ticks, not in one.
+	before := vel.Len()
+	fast := s.Cruising || before > CruiseFast
+	if before > CruiseFast {
+		cap = math.Max(cap, before*math.Exp(-dt/CruiseDrop))
 	}
-	if l := vel.Len(); l > cap {
-		vel = vel.Scale(cap / l)
+	if s.Cruising {
+		v, allowed := math.Max(0, vel.Dot(fwd)), math.Min(CruiseVmax, FlightVmaxBoost+room/CruiseEase)
+		if v > allowed { // no faster than out of cruise: the edge appears as the nose turns
+			v = math.Max(allowed, v*math.Exp(-dt/CruiseDrop))
+		} else {
+			v += (allowed - v) * (1 - math.Exp(-dt/CruiseUp))
+		}
+		vel = fwd.Scale(v)
+	} else {
+		vel = vel.Add(fwd.Scale(accel * factor * dt))
+		if thrust == 0 && !s.Space {
+			vel = vel.Scale(math.Exp(-FlightDamp * dt))
+		}
+		if l := vel.Len(); l > cap {
+			vel = vel.Scale(cap / l)
+		}
 	}
 
 	// 3. Gravity — airborne and in atmosphere only.
@@ -110,13 +149,14 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	// 4. Integrate, then origin-point contact with the landing rules.
 	pos = pos.Add(vel.Scale(dt))
 	// 4a: the hull out of anything solid, by this tick's attitude (the
-	// rover's step 8b, three spheres for the fuselage).
-	if ctx.CollidersFor != nil {
-		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), q, ShipHull, ctx.CollidersFor(e.ID))
+	// rover's step 8b, three spheres for the fuselage). Not at cruise speed:
+	// only other ships are out there, and a tick is longer than they are.
+	if ctx.CollidersFor != nil && !fast {
+		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), q, s.hull(), ctx.CollidersFor(e.ID, pos))
 		pos, vel = Vec(p2), Vec(v2)
 	}
 	dir := terrain.Normalize(pos)
-	r := ctx.Terrain.SampleRadius(dir)
+	r := ground.SampleRadius(dir)
 	if pos.Len() < r {
 		pos = dir.Scale(r)
 		if vr := vel.Dot(dir); vr < 0 {
@@ -140,9 +180,11 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	// Space regime, hysteresis on the radius (GDD "Space regime"): the
 	// transition changes no state but the flag.
 	switch {
-	case pos.Len() >= SpaceRadius+SpaceHyst/2:
+	case ground.Deck != nil:
+		s.Space = false // over a deck it flies as over a planet, and lands
+	case pos.Len() >= ground.Datum()-terrain.PlanetRadius+SpaceRadius+SpaceHyst/2:
 		s.Space = true
-	case pos.Len() <= SpaceRadius-SpaceHyst/2:
+	case pos.Len() <= ground.Datum()-terrain.PlanetRadius+SpaceRadius-SpaceHyst/2:
 		s.Space = false
 	}
 
@@ -157,6 +199,27 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	if s.Space {
 		e.Flags |= protocol.FlagSpace
 	}
+	if s.Cruising {
+		e.Flags |= protocol.FlagCruising
+	} else if s.Charge > 0 {
+		e.Flags |= protocol.FlagCharging
+	}
+}
+
+// righted turns q the part k of the way to standing upright. A ship on its
+// nose would rest on the hull under the floor and never have landed.
+func righted(q Quat, up Vec, k float64) Quat {
+	top := Rotate(q, Vec{0, 1, 0})
+	axis := terrain.Cross(top, up)
+	sin := axis.Len()
+	if sin < 1e-9 {
+		if top.Dot(up) > 0 {
+			return q
+		}
+		axis, sin = Rotate(q, Vec{0, 0, 1}), 1 // on its back: roll over
+		return quatNormalize(quatMulSim(quatAxisAngle(axis, math.Pi*k), q))
+	}
+	return quatNormalize(quatMulSim(quatAxisAngle(axis.Scale(1/sin), math.Atan2(sin, top.Dot(up))*k), q))
 }
 
 // clampRate sanitises a rate input to ±angvel_max, non-finite → 0.
@@ -181,6 +244,9 @@ func quatAxisAngle(axis Vec, ang float64) Quat {
 	s := math.Sin(half)
 	return Quat{axis[0] * s, axis[1] * s, axis[2] * s, math.Cos(half)}
 }
+
+// QuatMul is quatMulSim for the other packages.
+func QuatMul(a, b Quat) Quat { return quatMulSim(a, b) }
 
 // quatMulSim returns a⊗b (apply b first, then a — Hamilton product).
 func quatMulSim(a, b Quat) Quat {

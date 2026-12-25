@@ -11,9 +11,7 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
-	"log"
 	"math"
 	"sort"
 	"time"
@@ -63,8 +61,15 @@ type death struct {
 // ---- zone security --------------------------------------------------------
 
 // safeAt reports whether pos lies inside a safe zone: within its
-// safe_radius of arc from the zone's origin. Everything else is contested.
+// safe_radius of arc from the zone's origin. Everything else is contested, and
+// so is all of open space but a station's deck: the zones are the ground's.
 func (s *Server) safeAt(pos [3]float64) bool {
+	if s.terrain.At(terrain.Vec(pos)).Deck != nil {
+		return true // a station's deck
+	}
+	if s.space {
+		return false
+	}
 	unit := terrain.Normalize(terrain.Vec(pos))
 	for _, z := range s.reg.Zones {
 		if z.Security != "safe" {
@@ -251,8 +256,11 @@ func (s *Server) stepPlayerVitals() {
 			s.onPlayerDeath(c, 0)
 		}
 		if respawned {
-			dir := s.nearestSafeOrigin([3]float64(c.entity.State.Pos))
-			c.entity.State = s.clearSpawnAt(c.entity.ID, sim.SpawnStateAt(s.terrain, dir))
+			at := sim.SpawnStateAt(s.terrain, s.nearestSafeOrigin([3]float64(c.entity.State.Pos)))
+			if s.station != nil {
+				at = s.onDeck(s.station.Arrive)
+			}
+			c.entity.State = s.clearSpawnAt(c.entity.ID, at)
 		}
 		c.entity.Health = c.vitals.Health
 	}
@@ -273,7 +281,8 @@ func (s *Server) drainDeaths(deaths []death) {
 		s.mu.Lock()
 		s.spawnBagLocked(d.c.entity.Name, d.pos, bag)
 		s.mu.Unlock()
-		s.refreshGear(d.c) // the bag weighed something
+		go s.persistMove(d.c) // before a looter's bag is saved with the same items
+		s.refreshGear(d.c)    // the bag weighed something
 	}
 }
 
@@ -692,7 +701,7 @@ func (s *Server) bankMoveLocked(c *client, f func(chest *store.Player) error) ([
 	key := bankKey(owner)
 	b := s.banks[key]
 	if b == nil {
-		b = &cargoHold{Key: key, Owner: owner, Item: bankItem}
+		b = &bankBox{Key: key, Owner: owner, Item: bankItem}
 	}
 	chest := store.Player{Inventory: append([]store.Stack{}, b.Stacks...)}
 	if err := f(&chest); err != nil {
@@ -700,7 +709,7 @@ func (s *Server) bankMoveLocked(c *client, f func(chest *store.Player) error) ([
 	}
 	b.Stacks = chest.Inventory
 	if s.banks == nil {
-		s.banks = map[string]*cargoHold{}
+		s.banks = map[string]*bankBox{}
 	}
 	s.banks[key] = b
 	if c.ident == nil || c.ident.token == "" {
@@ -710,45 +719,22 @@ func (s *Server) bankMoveLocked(c *client, f func(chest *store.Player) error) ([
 }
 
 // chestMoveFor is cmdWorld.ChestMove for c: a bank terminal opens c's
-// bank, anything else the structure / hold chest. s.mu NOT held.
+// bank, anything else the structure / hold chest. Under c's identity, s.mu
+// NOT held.
 func (s *Server) chestMoveFor(c *client, id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error) {
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	if s.isBank(s.world.Ents[id]) {
 		out, key, err := s.bankMoveLocked(c, f)
 		s.mu.Unlock()
 		if err == nil {
-			s.persistBank(key)
+			s.writeMoveLocked(c.ident.copyLocked(), key)
 		}
 		return out, err
 	}
 	s.mu.Unlock()
-	return s.chestMove(id, side, f)
-}
-
-// persistBank writes bank key as a structure row (ponytail: the cargo
-// hold's trick — no table of its own, no migration; boot loads it back).
-// s.mu NOT held.
-func (s *Server) persistBank(key string) {
-	if s.store == nil || key == "" {
-		return
-	}
-	s.structWriteMu.Lock()
-	defer s.structWriteMu.Unlock()
-	s.mu.Lock()
-	b := s.banks[key]
-	var row store.Structure
-	if b != nil {
-		row = store.Structure{ID: b.Key, Owner: b.Owner, Item: b.Item, Stacks: append([]store.Stack{}, b.Stacks...), Planet: s.reg.Planet.ID}
-	}
-	s.mu.Unlock()
-	if b == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-	defer cancel()
-	if err := s.store.PutStructure(ctx, &row); err != nil {
-		log.Printf("bank: persisting %s: %v", key, err)
-	}
+	return s.chestMove(c, id, side, f)
 }
 
 // loadBankLocked takes a stored bank row at boot. Caller holds s.mu.
@@ -758,9 +744,9 @@ func (s *Server) loadBankLocked(r store.Structure) error {
 		return err
 	}
 	if s.banks == nil {
-		s.banks = map[string]*cargoHold{}
+		s.banks = map[string]*bankBox{}
 	}
-	s.banks[r.ID] = &cargoHold{Key: r.ID, Owner: r.Owner, Item: r.Item, Stacks: bank.Inventory}
+	s.banks[r.ID] = &bankBox{Key: r.ID, Owner: r.Owner, Item: r.Item, Stacks: bank.Inventory}
 	return nil
 }
 

@@ -21,12 +21,12 @@ func stationJoin(t *testing.T, url, token string) (*wsClient, stationView) {
 		t.Fatalf("first frame %d", typ)
 	}
 	v := stationRead(t, c)
-	if v.Workshop == nil || len(v.Workshop.Recipes) != 1 || v.Workshop.Recipes[0].ID != pulserRecipe {
+	if v.Workshop == nil || len(v.Workshop.Recipes) != 4 || v.Workshop.Recipes[0].ID != pulserRecipe {
 		t.Fatal("station missing its workbench recipe")
 	}
 	recipe := v.Workshop.Recipes[0]
-	if len(v.Workshop.Items) != len(recipe.Inputs)+1 || v.Workshop.Items[recipe.Output.Item].Name == "" {
-		t.Fatal("station should expose only the parts and the pistol")
+	if len(v.Workshop.Items) != len(recipe.Inputs)+2 || v.Workshop.Items[recipe.Output.Item].Name == "" {
+		t.Fatal("station should expose scrap, parts and the pistol")
 	}
 	for _, part := range recipe.Inputs {
 		if v.Workshop.Items[part.Item].Name == "" {
@@ -54,6 +54,21 @@ func stationDo(t *testing.T, c *wsClient, action string) stationView {
 	stationSend(t, c, stationRequest{Action: action})
 	return stationRead(t, c)
 }
+
+// stationPass lets d pass on the station's clock without sleeping. The
+// clients' earlier messages are handled first, at the time they were sent:
+// a move gets no answer, so each client pings and waits for the pong. Any
+// station frame before it is an answer the test did not expect.
+func stationPass(t *testing.T, w *Server, d time.Duration, clients ...*wsClient) {
+	t.Helper()
+	for _, c := range clients {
+		c.sendFrame(t, protocol.EncodePing(protocol.Ping{}))
+		if typ, b := c.next(t); typ != protocol.MsgPong {
+			t.Fatalf("unexpected frame %x before the clock moved: %s", typ, b)
+		}
+	}
+	w.stationSkip.Add(int64(d))
+}
 func waitRelease(t *testing.T, w *Server, token string) {
 	t.Helper()
 	until := time.Now().Add(3 * time.Second)
@@ -67,6 +82,89 @@ func waitRelease(t *testing.T, w *Server, token string) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("session not released")
+}
+
+func salvageKit(t *testing.T, w *Server, order [4]int, afterFirst func(), clients ...*wsClient) {
+	t.Helper()
+	mask := 0
+	move := func(x, z float64) {
+		stationPass(t, w, time.Second, clients...)
+		for _, c := range clients {
+			stationSend(t, c, stationRequest{Action: "move", X: x, Z: z})
+		}
+	}
+	for i, index := range order {
+		x := salvagePoints[index].x
+		mask |= 1 << index
+		parts := 1
+		if mask&(1<<shelfModule) != 0 && i > 0 {
+			parts++
+		}
+		if index != 0 {
+			if index == 1 {
+				move(6, 6)
+				move(4, 6)
+			} else {
+				move(10.2, 6)
+			}
+			move(x, 6)
+			move(x, 4)
+			move(x, 3)
+		} else {
+			move(x, 6)
+		}
+		for _, c := range clients {
+			if i == 0 {
+				stationSend(t, c, stationRequest{Action: "gather", Module: 1})
+				if v := stationRead(t, c); v.Busy != "" || len(v.Bag) != 0 {
+					t.Fatal("out-of-reach motor accepted")
+				}
+			}
+			stationSend(t, c, stationRequest{Action: "gather", Module: index + 1})
+			v := stationRead(t, c)
+			if index == shelfModule {
+				if v.Busy != "" || len(v.Bag) != parts || v.Bag[parts-1].Item != "comp.magazine" {
+					t.Fatalf("loose magazine: %+v", v)
+				}
+				stationSend(t, c, stationRequest{Action: "gather", Module: index + 1})
+				if len(stationRead(t, c).Bag) != parts {
+					t.Fatal("duplicate magazine")
+				}
+				continue
+			}
+			if v.Module != index+1 || v.Busy != "gather" || v.Duration <= 0 {
+				t.Fatalf("gather %d: %+v", i, v)
+			}
+		}
+		stationPass(t, w, 4*time.Second, clients...)
+		for _, c := range clients {
+			v := stationDo(t, c, "poll")
+			if v.Salvaged != mask || len(v.Bag) != parts || (i < 3 && v.Step != "salvage") {
+				t.Fatalf("partial salvage %+v", v)
+			}
+		}
+		if i == 0 {
+			if afterFirst != nil {
+				afterFirst()
+			}
+			for _, c := range clients {
+				if v := stationDo(t, c, "gather"); v.Busy != "" || len(v.Bag) != parts {
+					t.Fatal("depleted module yielded twice")
+				}
+			}
+		}
+		if index != 0 {
+			move(x, 4)
+			move(x, 6)
+			if index == 1 {
+				move(4, 6)
+				move(6, 6)
+			} else {
+				move(10.2, 6)
+			}
+		}
+		move(8, 6)
+	}
 }
 
 func TestStationTwoPlayers(t *testing.T) {
@@ -114,20 +212,23 @@ func TestStationTwoPlayers(t *testing.T) {
 			t.Fatal(op)
 		}
 	}
-	// Two independent network clients walk the same path at real speed.
-	walk := func(x, z, dx, dz float64, clients ...*wsClient) {
+	// Two independent network clients walk the same path at walking speed.
+	walk := func(w *Server, x, z, dx, dz float64, clients ...*wsClient) {
 		for i := 1; i <= 12; i++ {
-			time.Sleep(300 * time.Millisecond)
+			stationPass(t, w, 300*time.Millisecond, clients...)
 			for _, c := range clients {
 				stationSend(t, c, stationRequest{Action: "move", X: x + dx*float64(i), Z: z + dz*float64(i)})
 			}
 		}
 	}
-	stationSend(t, a, stationRequest{Action: "move", X: 20, Z: 6})
-	if v := stationRead(t, a); !v.Reset || v.X != 8 || v.Z != 18 {
-		t.Fatal("allowed teleport")
+	// Through the walls, then 3 m of clear deck at once.
+	for _, to := range [][2]float64{{20, 6}, {8, 15}} {
+		stationSend(t, a, stationRequest{Action: "move", X: to[0], Z: to[1]})
+		if v := stationRead(t, a); !v.Reset || v.X != 8 || v.Z != 18 {
+			t.Fatalf("allowed teleport to %v", to)
+		}
 	}
-	walk(8, 18, 0, -1, a, b)
+	walk(world, 8, 18, 0, -1, a, b)
 	// Quit at the motor without interacting. Neither an objective change
 	// nor a later message should be needed to save the last accepted move.
 	stationSend(t, a, stationRequest{Action: "move", X: 8.125, Z: 6, Aim: [3]float64{1, 0, 0}})
@@ -137,40 +238,97 @@ func TestStationTwoPlayers(t *testing.T) {
 	if arrived.Step != "salvage" || len(arrived.Bag) != 0 || arrived.X != 8.125 || arrived.Z != 6 || arrived.Pose == nil || arrived.Pose.Aim[0] != 1 {
 		t.Fatalf("lost walk to salvage before interaction: %q (%g, %g)", arrived.Step, arrived.X, arrived.Z)
 	}
-	for _, c := range []*wsClient{a, b} {
-		if v := stationDo(t, c, "gather"); v.Busy != "gather" {
-			t.Fatalf("gather %+v", v)
-		}
+	stationPass(t, world, time.Second, a)
+	stationDo(t, a, "gather")
+	stationSend(t, a, stationRequest{Action: "move", X: 8, Z: 7})
+	if v := stationRead(t, a); v.Busy != "" || len(v.Bag) != 0 || v.Reset {
+		t.Fatal("moving must cancel salvage")
 	}
-	time.Sleep(2100 * time.Millisecond)
+	// Jumping in place must interrupt work just like walking away.
+	stationDo(t, b, "gather")
+	stationPass(t, world, 200*time.Millisecond, b)
+	stationSend(t, b, stationRequest{Action: "move", X: 8, Y: .7, Z: 6})
+	if v := stationRead(t, b); v.Reset || v.Busy != "" || len(v.Bag) != 0 {
+		t.Fatal("jump did not cancel salvage")
+	}
+	stationSend(t, b, stationRequest{Action: "move", X: 8, Y: 6, Z: 6})
+	if v := stationRead(t, b); !v.Reset {
+		t.Fatal("accepted above-ceiling move")
+	}
+	// B keeps working while A reconnects with one completed pickup.
+	pilots := []*wsClient{a, b}
+	salvageKit(t, world, [4]int{1, 0, 2, 3}, func() {
+		a.conn.Close()
+		waitRelease(t, world, "Alba")
+		a, arrived = stationJoin(t, url, "Alba")
+		pilots[0] = a
+		if arrived.Step != "salvage" || arrived.Salvaged != 2 || len(arrived.Bag) != 1 {
+			t.Fatal("partial salvage lost")
+		}
+	}, pilots...)
 	av, bv := stationDo(t, a, "poll"), stationDo(t, b, "poll")
-	if av.Step != "bench" || len(av.Bag) != 4 || !reflect.DeepEqual(av.Bag, bv.Bag) {
+	if av.Step != "bench" || len(av.Bag) != 2 || av.Bag[0].Item != "mat.scrap" || av.Bag[0].Qty != 3 || !reflect.DeepEqual(av.Bag, bv.Bag) {
 		t.Fatalf("independent kits %+v %+v", av, bv)
 	}
-	t.Log("both players reclaimed four components at the same motor")
-	walk(8, 6, 1, 0, a, b)
+	t.Log("both players reclaimed four components across four shared locations")
+	walk(world, 8, 6, 1, 0, a, b)
+	for _, c := range []*wsClient{a, b} {
+		if v := stationDo(t, c, "recover"); v.Bag[0].Qty != 3 || len(v.Bag) != 2 {
+			t.Fatal("recovery bypassed refinement")
+		}
+		if stationDo(t, c, "craft").Step != "bench" {
+			t.Fatal("premature pistol")
+		}
+	}
+	for _, part := range []string{"barrel", "grip", "receiver"} {
+		q := stationRequest{Action: "craft", Recipe: "training.recipe.comp." + part}
+		for _, c := range []*wsClient{a, b} {
+			stationSend(t, c, q)
+			if v := stationRead(t, c); v.Step != "crafting" || v.Order == nil || v.Order.Recipe != q.Recipe {
+				t.Fatalf("component start %+v", v)
+			}
+		}
+		stationPass(t, world, 6*time.Second, a, b)
+		for _, c := range []*wsClient{a, b} {
+			if v := stationDo(t, c, "collect"); v.Step != "bench" || v.Bag[len(v.Bag)-1].Item != "comp."+part {
+				t.Fatalf("component collect %+v", v)
+			}
+			stationSend(t, c, q)
+			if stationRead(t, c).Step != "bench" {
+				t.Fatal("duplicate component")
+			}
+		}
+	}
 	for _, c := range []*wsClient{a, b} {
 		v := stationDo(t, c, "craft")
-		if v.Step != "crafting" || len(v.Held) != 4 || len(v.Bag) != 0 {
+		if v.Step != "crafting" || v.Order == nil || v.Busy != "" || len(v.Bag) != 0 {
 			t.Fatalf("escrow %+v", v)
 		}
 	}
-	time.Sleep(450 * time.Millisecond)
+	stationPass(t, world, 450*time.Millisecond, a)
 	a.conn.Close()
 	waitRelease(t, world, "Alba")
 	a, av = stationJoin(t, url, "Alba")
-	if av.Step != "bench" || len(av.Held) != 0 || !reflect.DeepEqual(av.Bag, bv.Bag) {
-		t.Fatalf("refund %+v", av)
+	if av.Step != "crafting" || av.Order == nil || av.Order.Remaining <= 0 || av.Order.Remaining >= av.Order.Duration {
+		t.Fatalf("lost order %+v", av)
 	}
-	if v := stationDo(t, a, "craft"); v.Busy != "craft" {
-		t.Fatal(v)
+	if v := stationDo(t, a, "collect"); v.Notice == "" || len(v.Bag) != 0 {
+		t.Fatal("early collect")
 	}
-	time.Sleep(4 * time.Second)
-	for _, c := range []*wsClient{a, b} {
-		stationSend(t, c, stationRequest{Action: "poll"})
+	stationPass(t, world, time.Second, a, b)
+	stationSend(t, b, stationRequest{Action: "move", X: 20, Z: 8})
+	a.conn.Close()
+	waitRelease(t, world, "Alba")
+	stationPass(t, world, 9*time.Second, b)
+	a, av = stationJoin(t, url, "Alba")
+	if av.Order == nil || av.Order.Remaining != 0 || len(av.Bag) != 0 {
+		t.Fatal("offline output not waiting")
 	}
-	time.Sleep(4100 * time.Millisecond)
-	av, bv = stationDo(t, a, "poll"), stationDo(t, b, "poll")
+	if v := stationDo(t, b, "collect"); v.Notice == "" || v.Order == nil {
+		t.Fatal("remote pickup")
+	}
+	stationSend(t, b, stationRequest{Action: "move", X: 20, Z: 6})
+	av, bv = stationDo(t, a, "collect"), stationDo(t, b, "collect")
 	for _, v := range []stationView{av, bv} {
 		if v.Step != "equip" || len(v.Bag) != 1 || v.Bag[0].Item != "weapon.sidearm" || v.Bag[0].UID == 0 || len(v.Held) != 0 {
 			t.Fatalf("output %+v", v)
@@ -179,7 +337,7 @@ func TestStationTwoPlayers(t *testing.T) {
 	if av.Bag[0].UID == bv.Bag[0].UID {
 		t.Fatal("shared weapon")
 	}
-	t.Logf("%s: interrupted craft refunded once, distinct pistol UIDs %d and %d", st.Dialect, av.Bag[0].UID, bv.Bag[0].UID)
+	t.Logf("%s: offline and walk-away orders collected once, distinct pistol UIDs %d and %d", st.Dialect, av.Bag[0].UID, bv.Bag[0].UID)
 	if v := stationDo(t, a, "recover"); !reflect.DeepEqual(v.Bag, av.Bag) {
 		t.Fatal("recovery duplicated weapon")
 	}
@@ -202,20 +360,20 @@ func TestStationTwoPlayers(t *testing.T) {
 	if restored.X != 20 || restored.Z != 6 {
 		t.Fatalf("equip moved pilot on restart: (%g,%g)", restored.X, restored.Z)
 	}
-	walk(20, 6, 1, 0, a)
-	walk(32, 6, 0, -5.5/12, a)
+	walk(next, 20, 6, 1, 0, a)
+	walk(next, 32, 6, 0, -5.5/12, a)
 	if v := stationDo(t, a, "refill"); v.Reserve != 24 {
 		t.Fatal(v)
 	}
 	if v := stationDo(t, a, "reload"); v.Busy != "reload" {
 		t.Fatal(v)
 	}
-	time.Sleep(1500 * time.Millisecond)
+	stationPass(t, next, 1500*time.Millisecond, a)
 	if v := stationDo(t, a, "poll"); v.Loaded != 12 {
 		t.Fatal(v)
 	}
 	for i := -1; i <= 1; i++ {
-		time.Sleep(220 * time.Millisecond)
+		stationPass(t, next, 220*time.Millisecond, a)
 		x := float64(i) * 3.75
 		length := math.Hypot(x, 15.18)
 		stationSend(t, a, stationRequest{Action: "fire", Aim: [3]float64{x / length, 0, -15.18 / length}})
@@ -230,7 +388,7 @@ func TestStationTwoPlayers(t *testing.T) {
 			}
 			stationDo(t, a, "refill")
 			stationDo(t, a, "reload")
-			time.Sleep(1500 * time.Millisecond)
+			stationPass(t, next, 1500*time.Millisecond, a)
 			if v := stationDo(t, a, "poll"); v.Loaded != 12 {
 				t.Fatal(v)
 			}
@@ -250,10 +408,9 @@ func TestStationTwoPlayers(t *testing.T) {
 		t.Fatal("replay")
 	}
 	wantClosedCode(t, hello(t, addr, "Cy", "live"), protocol.CloseAlreadyPlaying)
-	walk(8, 18, 0, -1, replay)
-	stationDo(t, replay, "gather")
-	time.Sleep(2100 * time.Millisecond)
-	if v := stationDo(t, replay, "poll"); len(v.Bag) != 4 || v.Step != "bench" {
+	walk(next, 8, 18, 0, -1, replay)
+	salvageKit(t, next, [4]int{2, 3, 0, 1}, nil, replay)
+	if v := stationDo(t, replay, "poll"); len(v.Bag) != 2 || v.Step != "bench" {
 		t.Fatal(v)
 	}
 	if v := stationDo(t, a, "poll"); v.Step != "qualified" {
@@ -320,6 +477,11 @@ func TestStationIdleAndBoundary(t *testing.T) {
 		t.Fatal("public command reached station")
 	}
 	waitRelease(t, w, p.Token)
+	now := time.Now()
+	runner := trainingRoom{x: 8, z: 18, lastMove: now}
+	if !runner.move(8, 17.25, now.Add(100*time.Millisecond)) || runner.move(8, 16.25, now.Add(200*time.Millisecond)) {
+		t.Fatal("sprint travel budget")
+	}
 	r := trainingRoom{x: 19, z: 18, credit: 2.5, lastMove: time.Now()}
 	if r.move(21, 18, time.Now()) {
 		t.Fatal("walked through closed skip gate")

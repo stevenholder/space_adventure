@@ -66,7 +66,7 @@ public partial class BuildReview:Node3D {
  var speedsNow=new float[3];
  for(int j=0;j<3;j++){
  var c=clients[j];var e=states[c.EntityId];var pos=new Vector3(e.PosX,e.PosY,e.PosZ);
- var dir=new Vector3(1,0,(j-1)*.16f).Slide(pos.Normalized()).Normalized();
+ var dir=new Vector3(-1,0,(j-1)*.16f).Slide(pos.Normalized()).Normalized();
  int i=speeds.Count;
  c.Send(N.Encode.Input(0,i>=56&&i<208?1:0,dir.X,dir.Y,dir.Z,(ushort)(i>=122&&i<208?1:0),(ushort)(i+1)));
  speedsNow[j]=new Vector3(e.VelX,e.VelY,e.VelZ).Slide(pos.Normalized()).Length();

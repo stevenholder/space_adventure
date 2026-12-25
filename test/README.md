@@ -30,7 +30,7 @@ them.
 
 ## What's here
 
-- `tNN-*.mjs` harnesses, `t2`–`t52` (t30–t33 and t39 were never written). Each runs
+- `tNN-*.mjs` harnesses, `t2`–`t58` (t30–t33 and t39 were never written). Each runs
   alone as `node test/tNN-*.mjs` against a server (see the table below for
   what each needs) and exits non-zero on failure; `test/run-all.mjs` runs
   them all on fresh servers. The per-criterion map lives in
@@ -51,10 +51,26 @@ them.
   Game rigs that must go through the character select use `-uiSelectPlay`
   with a session in `sa.cfg`; every other rig (`-quitAfter`, `-uiShot`,
   `-token`) connects straight in, as before.
+  For a loopback playtest that starts in the world and supports returning to
+  character select, use `-localSession -play` with `SA_LOCAL_SESSION` (the
+  temporary account session) and `SA_LOCAL_TOKEN` (its character) in the
+  child process environment. Omit `-token`. The identity stays in memory.
+  Add `-uiPanel menu -uiLeave -uiShot <path>` to exercise the menu button
+  and capture the resulting roster.
 - `test/out/` — committed evidence (result JSONs, reports) plus regenerable
   artifacts held back by `.gitignore`.
 - The latency-injecting WS proxy used for prediction-error measurement lives in
   the harnesses (`lib/proxy.mjs`, driven by `t6`), not in the product.
+
+## On mesh hosts
+
+`make harness-mesh` runs the same tests with every server as a mesh host
+(`SA_MESH=1`, `docs/SERVER-MESH.md`) on a Postgres database of its own; it needs
+Docker, and takes `ARGS` like `make harness`. Left out: the offline tests, and
+t47, which rewrites a row in the SQLite file. `ARGS=--gateway` puts a gateway in
+front of each host and runs the bare tests through it, and t53, which flies from
+Haven to open space and back between two hosts, t55 (the station) and t54, which
+are left out without it.
 
 ## Running the sweep
 
@@ -103,7 +119,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t21 lag comp moving | bare | std seed, `SA_PROXY_PORT` | 61 s |
 | t22 C# codec | offline, dotnet | — | 3 s |
 | t23 drive conformance | offline, dotnet | — | 3 s |
-| t24 rover | bare | std seed | 28 s |
+| t24 rover | bare | std seed; drives half a kilometre to a scarp | 77 s |
 | t25 flight conformance | offline, dotnet | — | 1 s |
 | t26 flight | bare | std seed (`ship.v1=1`) | 63 s |
 | t27 pilot latency | bare, dotnet | std seed, `SA_PROXY_PORT` | 28 s |
@@ -128,6 +144,23 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t50 production | self | `T50_PORT` (n..n+3); `T50_DATABASE_URL` = Postgres; sets its own `SA_TIME_SCALE=0.02`, `SA_CARRY_KG` | 14.5 min |
 | t51 attachments | self | `T51_PORT` (n); `T51_DATABASE_URL` = Postgres; restarts its own server | 5 min |
 | t52 one entity per token | self | `T52_PORT` (n); `T52_DATABASE_URL` = Postgres; restarts its own server twice (the last with `SA_GUESTS=1`, a guest token); asserts close 4001; waits out the 10 s silence rule once | 23 s |
+| t53 crossing | two mesh hosts and a gateway (`--gateway`, or `make mesh-forward`) | std seed; `SA_PORT` = the gateway; leaves its ship at Haven | 35 s |
+| t54 client crossing | as t53, and `GODOT` = the editor (left out without it), the client built | flies the real client headless, and docks it at the station; `SHOTS=<dir>` needs a display; `PART=a`, `b`, `c`: the flight, the sign-in in space, the station | 6 min |
+| t56 crew | as t53; with `GODOT` the passenger is the real client | a crew of two flies out and back, together and in one party, while a third member watches from Haven | 1.5 min |
+| t57 same pad | as t53 | four pilots land on one pad of the station at once; no ship inside another, everyone gets out or flies off | 2 min |
+| t58 theft | bare, once with `ship.v1` and once with `vehicle.rover`; `t58-haven` as t53 | a vehicle left behind stays; it is locked, and a breach kit opens it in its full time with the alarm told to its owner; taking the controls in contested space makes it the thief's; safe ground refuses both. `SA_TIME_SCALE=0.1`, else each break-in is 45 or 90 s | 50 s |
+| t59 cruise | as t53; with `GODOT` a passenger is the real client, and another flies itself through 100 ms of delay and jitter | the cruise drive: Haven to a home world with a crew of three, to the contested world and to the sun, each in 2 to 5 minutes and slow in every zone; no start near Haven; out by key and home over the border; a broken line | 5 min |
+| t60 ferry | as t53 | the scheduled shuttle: its timetable, walk in over the ramp, take a seat, the crew's seats refused, the ramp shut, up to the station on one connection with the same bag, out, back in on foot and seated by the crew, down again; it flies with nobody aboard | up to 8 min: it runs by the clock |
+| t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
+
+Every server is on Haven, the default world, except where the runner's table
+says `world: TEST`: those tests need what Haven does not have (raiders, contested
+ground, wildlife, every kind of node by the pad) and run on the test world,
+[`world/`](world/README.md). To run one of them by hand, start its server from
+`server/` with `SA_WORLD=../test/world`; kind serves Haven. `--world haven` or
+`--world test` puts every test on one world. `lib/world.mjs` has the test world's
+ground, zones and herds, `campRoute` (the walk from spawn into the raider camp)
+and `way`, which gives the steps between any two of its sites.
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
 the same as kind's `deploy/manifests/10-server.yaml`.
@@ -145,6 +178,9 @@ character is created:
   — t15 wants `credits=1000` instead (its fresh-token check); the DMR is
   t46's, the cutlass and frags t40's;
 - t43 wants NO `SA_START` at all (the road from nothing);
+- On kind, what guests of a run leave standing stays there now: vehicles outlive
+  the server. When the pads fill up, scale the server to 0 and delete the rows of
+  your runs from `vehicle`.
 - t44, t45, t47, t48, t49, t50 start their own servers with their own seeds
   (t50: `T50_PORT` pins n..n+3, `T50_DATABASE_URL` runs it on Postgres).
 

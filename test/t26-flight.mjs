@@ -22,8 +22,9 @@
  *   SA_SERVER_URL=ws://127.0.0.1:1809x/ws for a bare one)
  */
 import { readFileSync } from 'node:fs'
-import { SEAT } from './lib/wire.mjs'
-import { loadField, sampleRadius } from './lib/field.mjs'
+import { SEAT, OP } from './lib/wire.mjs'
+import { sampleRadius } from './lib/field.mjs'
+import { field } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -117,7 +118,6 @@ async function aimAt(c, target) {
   await sleep(150)
 }
 
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
 const script = readFileSync(new URL('./t25-flight-script.jsonl', import.meta.url), 'utf8')
   .split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l).input)
 
@@ -150,6 +150,8 @@ await walkTo(b, () => b.ents.get(shipId).pos, 5)
 b.ws.send(board(shipId, 1))
 r = await nextSeat(b)
 check('C38 pilot seat refused occupied', r?.result === SEAT.OCCUPIED)
+a.ws.send(cmd(1, OP.VEHICLE_LOCK, { vehicle: shipId, locked: false })) // a stranger may ride along only then
+await sleep(200)
 b.ws.send(board(shipId, 2))
 r = await nextSeat(b)
 check('C38 passenger seat granted', r?.result === SEAT.GRANTED)

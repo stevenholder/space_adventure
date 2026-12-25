@@ -3,7 +3,9 @@ package store
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -227,10 +229,16 @@ func decodeEquipped(raw []byte) (map[string]Stack, error) {
 // restores your own progress, and so the seam real accounts slot into exists
 // before there is anything worth stealing.
 type Player struct {
-	Token     string
-	Name      string
-	Credits   int64
-	Inventory Stacks
+	BenchOrder *BenchOrder
+	ForgeOrder *BenchOrder
+	Token      string
+	// CharacterID names the character where the token must not appear: mesh
+	// records, streams, metrics (docs/SERVER-MESH.md). Written when the row is
+	// created and never changed.
+	CharacterID string
+	Name        string
+	Credits     int64
+	Inventory   Stacks
 	// Equipped is slot → the worn instance (or {item} for a stackable worn
 	// item, the mod). The instance stays in Inventory too: a worn slot is
 	// a view of something carried, matched by uid.
@@ -246,6 +254,9 @@ type Player struct {
 	// AccountID owns the row, "" for a guest (NULL). Read-only to
 	// PutPlayer on an existing row: SetPlayerAccount owns it.
 	AccountID string
+	// Safe is where the character comes back, nil for the place's port. A mesh
+	// host saves its own (mesh.CharacterSave) and leaves this alone.
+	Safe *SafePlace
 	// Body is the character's model + gender id; "" saves as char.player.
 	Body string
 	// Hair is the character's hair piece id (Phase 17); "" saves as hair.none.
@@ -257,10 +268,35 @@ type Player struct {
 	UpdatedMs int64
 }
 
+// SafePlace is where a character comes back.
+type SafePlace struct {
+	Place string     `json:"place"`
+	Pos   [3]float64 `json:"pos"`
+	Quat  [4]float64 `json:"quat"`
+	Foot  bool       `json:"foot,omitempty"` // Pos is the body's own, not its ship's
+	// Vehicle and Seat are what it sat in (docs/VEHICLES.md "Signing out").
+	Vehicle string `json:"vehicle,omitempty"`
+	Seat    uint16 `json:"seat,omitempty"`
+}
+
 // Clone is p with every map, slice and mission copied, so the copy can be
 // read with no lock held while the original keeps changing.
 func (p Player) Clone() Player {
 	p.Inventory = slices.Clone(p.Inventory)
+	if p.Safe != nil {
+		safe := *p.Safe
+		p.Safe = &safe
+	}
+	if p.BenchOrder != nil {
+		order := *p.BenchOrder
+		order.Output = slices.Clone(order.Output)
+		p.BenchOrder = &order
+	}
+	if p.ForgeOrder != nil {
+		order := *p.ForgeOrder
+		order.Output = slices.Clone(order.Output)
+		p.ForgeOrder = &order
+	}
 	p.Equipped = maps.Clone(p.Equipped)
 	if p.Missions != nil {
 		ms := make(map[string]*MissionState, len(p.Missions))
@@ -291,8 +327,10 @@ type MissionState struct {
 	Done   int  `json:"done"`
 }
 
-// DefaultPlanet is migration 009's column default: the one planet.
-const DefaultPlanet = "home"
+// DefaultPlanet is what a row without a planet is saved as, and migration 009's
+// column default. A variable for package server's tests, which are on Haven;
+// it becomes "haven" for good when home goes (#357).
+var DefaultPlanet = "home"
 
 // DefaultBody is every player's body until they pick another (Phase 16).
 const DefaultBody = "char.player"
@@ -307,21 +345,39 @@ const (
 	DefaultSuit = "suit.slate"
 )
 
+// NewCharacterID makes a character's public id.
+func NewCharacterID() string {
+	var b [16]byte
+	rand.Read(b[:]) // never fails (crypto/rand)
+	return hex.EncodeToString(b[:])
+}
+
 // ErrNameTaken is the player_character_name index refusing a character name
 // another account-owned row already has (case-insensitive).
 var ErrNameTaken = errors.New("store: character name taken")
 
-const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet`
+const playerColumns = `token, name, credits, inventory, equipped, missions, skills, pos_x, pos_y, pos_z, created_ms, updated_ms, body, hair, skin, suit, planet, character_id, bench_order`
 
 // playerSelect reads account_id last; NULL (a guest) scans as "".
-const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, '') FROM player`
+const playerSelect = `SELECT ` + playerColumns + `, COALESCE(account_id, ''), safe_place FROM player`
 
 // GetPlayer returns the row for token, or (nil, nil) when there is none.
 // Absence is not an error: a first-time token is the normal case, and making
 // the caller distinguish sql.ErrNoRows from a real failure is how a database
 // outage gets silently treated as "new player" and wipes someone's progress.
 func (s *Store) GetPlayer(ctx context.Context, token string) (*Player, error) {
-	p, err := scanPlayer(s.DB.QueryRowContext(ctx, playerSelect+` WHERE token = $1`, token))
+	return ReadPlayer(ctx, s.DB, token)
+}
+
+// Queryer is *sql.DB or *sql.Tx.
+type Queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// ReadPlayer is GetPlayer inside a caller's transaction.
+func ReadPlayer(ctx context.Context, q Queryer, token string) (*Player, error) {
+	p, err := scanPlayer(q.QueryRowContext(ctx, playerSelect+` WHERE token = $1`, token))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -335,9 +391,10 @@ type scanner interface{ Scan(dest ...any) error }
 // so GetPlayer can tell absence from failure.
 func scanPlayer(row scanner) (*Player, error) {
 	var p Player
-	var inventory, equipped, missions, skillsCol string
+	var inventory, equipped, missions, skillsCol, order string
+	var safe sql.NullString
 	err := row.Scan(&p.Token, &p.Name, &p.Credits, &inventory, &equipped, &missions, &skillsCol,
-		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.AccountID)
+		&p.Pos[0], &p.Pos[1], &p.Pos[2], &p.CreatedMs, &p.UpdatedMs, &p.Body, &p.Hair, &p.Skin, &p.Suit, &p.Planet, &p.CharacterID, &order, &p.AccountID, &safe)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -348,17 +405,27 @@ func scanPlayer(row scanner) (*Player, error) {
 	// A row whose JSON will not parse is corrupt, not empty. Returning an
 	// error keeps the session ephemeral instead of handing the player a blank
 	// inventory and then overwriting the real one on the next save.
+	if safe.Valid {
+		if err := json.Unmarshal([]byte(safe.String), &p.Safe); err != nil {
+			return nil, fmt.Errorf("store: player %s has an unreadable safe place: %w", LogID(p.Token), err)
+		}
+	}
+	var trays stationOrders
+	if err := json.Unmarshal([]byte(order), &trays); err != nil {
+		return nil, fmt.Errorf("store: invalid bench order: %w", err)
+	}
+	p.BenchOrder, p.ForgeOrder = trays.BenchOrder, trays.Forge
 	if p.Inventory, err = DecodeStacks([]byte(inventory)); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable inventory: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable inventory: %w", LogID(p.Token), err)
 	}
 	if p.Equipped, err = decodeEquipped([]byte(equipped)); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable equipped: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable equipped: %w", LogID(p.Token), err)
 	}
 	if err := json.Unmarshal([]byte(missions), &p.Missions); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable missions: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable missions: %w", LogID(p.Token), err)
 	}
 	if err := json.Unmarshal([]byte(skillsCol), &p.Skills); err != nil {
-		return nil, fmt.Errorf("store: player %q has unreadable skills: %w", p.Token, err)
+		return nil, fmt.Errorf("store: player %s has unreadable skills: %w", LogID(p.Token), err)
 	}
 	if p.Inventory == nil {
 		p.Inventory = []Stack{}
@@ -375,6 +442,46 @@ func scanPlayer(row scanner) (*Player, error) {
 	return &p, nil
 }
 
+// PlayerJSON is a player row's JSON columns.
+type PlayerJSON struct{ Inventory, Equipped, Missions, Skills, BenchOrder string }
+
+// EncodePlayer renders p's JSON columns.
+func EncodePlayer(p *Player) (out PlayerJSON, err error) {
+	inventory, err := EncodeStacks(p.Inventory)
+	if err != nil {
+		return out, fmt.Errorf("store: encoding inventory: %w", err)
+	}
+	equipped, err := encodeEquipped(p.Equipped)
+	if err != nil {
+		return out, fmt.Errorf("store: encoding equipped: %w", err)
+	}
+	missions := []byte("{}")
+	if p.Missions != nil {
+		if missions, err = json.Marshal(p.Missions); err != nil {
+			return out, fmt.Errorf("store: encoding missions: %w", err)
+		}
+	}
+	skills, err := json.Marshal(p.Skills)
+	if err != nil {
+		return out, fmt.Errorf("store: encoding skills: %w", err)
+	}
+	var trays *stationOrders
+	if p.BenchOrder != nil || p.ForgeOrder != nil {
+		trays = &stationOrders{BenchOrder: p.BenchOrder, Forge: p.ForgeOrder}
+	}
+	order, err := json.Marshal(trays)
+	if err != nil {
+		return out, err
+	}
+	return PlayerJSON{string(inventory), string(equipped), string(missions), string(skills), string(order)}, nil
+}
+
+// CreatePlayer inserts p's row; one that already exists is an error and stays
+// as it is.
+func (s *Store) CreatePlayer(ctx context.Context, p *Player) error {
+	return putPlayer(ctx, s.DB, p, true)
+}
+
 // PutPlayer inserts or updates the row for p.Token, stamping UpdatedMs.
 //
 // One statement, ON CONFLICT DO UPDATE — supported by both engines
@@ -384,27 +491,10 @@ func (s *Store) PutPlayer(ctx context.Context, p *Player) error {
 	return putPlayer(ctx, s.DB, p, false)
 }
 
-func putPlayer(ctx context.Context, db interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, p *Player, createOnly bool) error {
-	inventory, err := EncodeStacks(p.Inventory)
+func putPlayer(ctx context.Context, db execer, p *Player, createOnly bool) error {
+	doc, err := EncodePlayer(p)
 	if err != nil {
-		return fmt.Errorf("store: encoding inventory: %w", err)
-	}
-	equipped, err := encodeEquipped(p.Equipped)
-	if err != nil {
-		return fmt.Errorf("store: encoding equipped: %w", err)
-	}
-	missions, err := json.Marshal(p.Missions)
-	if err != nil {
-		return fmt.Errorf("store: encoding missions: %w", err)
-	}
-	if p.Missions == nil {
-		missions = []byte("{}")
-	}
-	skillsCol, err := json.Marshal(p.Skills)
-	if err != nil {
-		return fmt.Errorf("store: encoding skills: %w", err)
+		return err
 	}
 
 	now := time.Now().UnixMilli()
@@ -427,21 +517,32 @@ func putPlayer(ctx context.Context, db interface {
 	if p.Planet == "" {
 		p.Planet = DefaultPlanet
 	}
+	if p.CharacterID == "" {
+		p.CharacterID = NewCharacterID()
+	}
 
-	// account_id is written on INSERT only, so a new character is created
+	// character_id and account_id are written on INSERT only, so a new character is created
 	// owned in one statement (the name index checks it there); the update
 	// arm leaves it alone, so a game save never orphans or re-homes a row.
-	query := `INSERT INTO player (` + playerColumns + `, account_id)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NULLIF($18, ''))`
+	var safe any
+	if p.Safe != nil {
+		b, err := json.Marshal(p.Safe)
+		if err != nil {
+			return fmt.Errorf("store: encoding a safe place: %w", err)
+		}
+		safe = string(b)
+	}
+	query := `INSERT INTO player (` + playerColumns + `, account_id, safe_place)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20, ''), $21)`
 	if !createOnly {
 		query += ` ON CONFLICT (token) DO UPDATE SET
 		   name = $2, credits = $3, inventory = $4, equipped = $5,
 		   missions = $6, skills = $7, pos_x = $8, pos_y = $9, pos_z = $10, updated_ms = $12,
-		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17`
+		   body = $13, hair = $14, skin = $15, suit = $16, planet = $17, bench_order = $19, safe_place = $21`
 	}
 	_, err = db.ExecContext(ctx, query,
-		p.Token, p.Name, p.Credits, string(inventory), string(equipped), string(missions), string(skillsCol),
-		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.AccountID)
+		p.Token, p.Name, p.Credits, doc.Inventory, doc.Equipped, doc.Missions, doc.Skills,
+		p.Pos[0], p.Pos[1], p.Pos[2], p.CreatedMs, p.UpdatedMs, p.Body, p.Hair, p.Skin, p.Suit, p.Planet, p.CharacterID, doc.BenchOrder, p.AccountID, safe)
 	if err != nil {
 		if isUnique(err) {
 			return ErrNameTaken

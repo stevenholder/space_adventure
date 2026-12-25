@@ -12,6 +12,7 @@ this repo.
 | Phase plan, decisions, criteria, what is next | `docs/ROADMAP.md` |
 | Visual direction, brand, world, factions, UI standards, VIS roadmap | `docs/visual/` (start at `ART_BIBLE.md`; work order in `ART_ROADMAP.md`) |
 | Rules as built | `docs/GDD.md`, `docs/PROTOCOL.md`, `docs/RECIPE-TREE.md` |
+| Contract for vehicles, being built (#309) | `docs/VEHICLES.md` |
 | Evidence per phase up to 2026-12, commands, traps (history; new evidence goes in the pull request) | `docs/QA-STATUS.md` |
 | Current state and open items | `docs/HANDOFF.md` |
 | Harness: per-test needs, sweep runner | `test/README.md`, `test/run-all.mjs` |
@@ -111,6 +112,17 @@ this repo.
 - Prove persistence on Postgres through Docker (`make test-pg`), not only SQLite.
 - Harness runs rewrite tracked files in `test/out/`: `git checkout test/out`
   afterwards unless the change is intended.
+- **Clean up after yourself in `/tmp`.** It is a small RAM disk shared by every
+  agent, and when it is full everyone's builds and tests fail. Before you
+  finish a task:
+  - Stop the test servers you started (by real PID, as above), then delete
+    their databases and logs.
+  - Delete the binaries, builds, screenshots and `/tmp/sa-run-all-*` folders you
+    made. `test/run-all.mjs` leaves its folder behind on every run.
+  - Put clones and worktrees in `~/code`, not `/tmp`, and remove a worktree with
+    `git worktree remove`.
+  - Delete only what you made. If something is not yours, or a running process
+    uses it, leave it and ask.
 - Judge UI and grips by eye on in-game screenshots; judge animation by the
   motion numbers (`tools/fp_motion.py --anat`). Report honestly, including what
   still looks wrong and what was not verified.

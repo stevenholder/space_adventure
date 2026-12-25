@@ -789,10 +789,20 @@ func TestBodyTriangleSave(t *testing.T) {
 		if change("char.ubc").StatusCode != 400 {
 			t.Fatal("allowed base swap")
 		}
+		if change(strings.Split(b, "~")[0]).StatusCode != 400 {
+			t.Fatal("allowed going back to the plain Colonist")
+		}
 		next := b[:len(b)-6] + "045045"
 		decode(t, change(next), &row)
 		if row.Body != next {
 			t.Fatal(row.Body)
 		}
+	}
+	// A character from before builds keeps its body through an edit.
+	var old charRow
+	decode(t, c.bearerReq("POST", "/api/characters", sid, map[string]string{"name": "Oldtimer", "body": "char.player"}), &old)
+	decode(t, c.bearerReq("PATCH", "/api/characters/"+old.Token, sid, map[string]string{"build": "char.player", "hair": "hair.buzzed"}), &old)
+	if old.Body != "char.player" || old.Hair != "hair.buzzed" {
+		t.Fatal(old)
 	}
 }

@@ -1,5 +1,5 @@
-// Sound, code-first: every sound is synthesized into an AudioStreamWav at
-// startup (C91: no resource files), then played flat (our own) or placed in
+// Sound: the synthesized half, made into AudioStreamWavs at startup and
+// played flat (our own) or placed in
 // the world (everyone else's). Shots differ by weapon family, so a DMR crack
 // and an SMG rattle read apart before you see who fired.
 //
@@ -8,19 +8,19 @@
 // the planet's curve). Distance already dulls them -- AudioStreamPlayer3D's
 // attenuation filter is on by default.
 //
-// ponytail: synthesized one-shots, one straight-line occlusion test, no
-// reverb. Swap a stream for a recorded .wav under art/ when real sound
-// design arrives; add reverb when there are interiors to ring.
+// Recorded sounds live in art/sfx and play by name (SfxBank.cs). Where the
+// bank has a sound the synthesized one below only stands in for a missing file.
 
 using System;
 using System.Collections.Generic;
 using Godot;
 using Collider = SpaceAdventure.Sim.Collider;
 using TerrainField = SpaceAdventure.Sim.TerrainField;
+using Vec3 = SpaceAdventure.Sim.Vec3;
 
 namespace SpaceAdventure.Game
 {
-    public sealed class Sfx
+    public sealed partial class Sfx
     {
         private const int Rate = 22050;
         private readonly Node _root;
@@ -28,9 +28,11 @@ namespace SpaceAdventure.Game
         private readonly AudioStreamWav[] _steps = new AudioStreamWav[4];
         private readonly AudioStreamWav _impact, _magOut, _magIn, _rack, _dry, _swing, _swingHeavy, _boom, _headshot;
 
-        public Sfx(Node root)
+        public Sfx(Node root, string artRoot = null)
         {
             _root = root;
+            BuildBuses();
+            if (artRoot != null) LoadBank(artRoot);
             var rng = new Random(7);
             // weapon family -> (crack pitch Hz, length s, body thump Hz, noise share)
             _shot["rifle"] = Shot(rng, 900, 0.22, 110, 0.65);
@@ -58,6 +60,8 @@ namespace SpaceAdventure.Game
             all.Add(("impact", _impact)); all.Add(("mag_out", _magOut)); all.Add(("mag_in", _magIn));
             all.Add(("rack", _rack)); all.Add(("dry", _dry));
             all.Add(("swing", _swing)); all.Add(("swing_heavy", _swingHeavy)); all.Add(("boom", _boom)); all.Add(("headshot", _headshot));
+            foreach (var kv in _cruise) all.Add((kv.Key, kv.Value));
+            all.Add(("siren", _siren));
             return all.ToArray();
         }
 
@@ -67,16 +71,28 @@ namespace SpaceAdventure.Game
             item.StartsWith("weapon.smg") ? "smg" : item.StartsWith("weapon.dmr") ? "dmr"
             : item.StartsWith("weapon.sidearm") ? "pistol" : "rifle";
 
-        public void OwnShot(string item) => Play2D(_shot[Family(item)], -4f);
-        public void ShotAt(Vector3 at, string item) => PlayAt(at, _shot[Family(item)], 2f, 120f);
         /// <summary>
         /// Phase 32: a shot as loud as its folded sound_radius over the bare
         /// gun's (`loudness` 1 = unchanged; a suppressor's 0.25 is 12 dB
         /// quieter and carries a quarter as far, a compensator's 1.3 louder).
         /// </summary>
-        public void OwnShot(string item, double loudness) => Play2D(_shot[Family(item)], -4f + LoudnessDb(loudness));
-        public void ShotAt(Vector3 at, string item, double loudness) =>
-            PlayAt(at, _shot[Family(item)], 2f + LoudnessDb(loudness), 120f * (float)Math.Clamp(loudness <= 0 ? 1 : loudness, 0.1, 2.0));
+        public void OwnShot(string item, double loudness = 1)
+        {
+            string family = Family(item);
+            if (Has("shot." + family)) Play("shot." + family, LoudnessDb(loudness));
+            else Play2D(_shot[family], -4f + LoudnessDb(loudness));
+        }
+        public void ShotAt(Vector3 at, string item, double loudness = 1)
+        {
+            string family = Family(item);
+            float range = 120f * (float)Math.Clamp(loudness <= 0 ? 1 : loudness, 0.1, 2.0);
+            if (_bank.TryGetValue("shot." + family, out Sound s))
+            {
+                AudioStreamWav wav = Pick(s, out float pitch);
+                PlayAt(at, wav, s.Db + 6f + LoudnessDb(loudness), range, pitch);
+            }
+            else PlayAt(at, _shot[family], 2f + LoudnessDb(loudness), range);
+        }
         public static float LoudnessDb(double loudness) => loudness <= 0 ? 0f : (float)(20 * Math.Log10(Math.Clamp(loudness, 0.05, 4.0)));
         public void ImpactAt(Vector3 at) => PlayAt(at, _impact, -2f, 40f);
         // Steps are background: -18/-10 dB was the loudest thing in the
@@ -84,7 +100,7 @@ namespace SpaceAdventure.Game
         // patrolling NPCs is not a drum line.
         public void StepAt(Vector3 at, int n) => PlayAt(at, _steps[n & 3], -27f, 12f);
         public void OwnStep(int n) => Play2D(_steps[n & 3], -33f);
-        public void DryFire() => Play2D(_dry, -8f);
+        public void DryFire() => Own("gun.dry", _dry, -8f);
         /// <summary>Phase 28: your shot was a headshot. Bright and short, never confused with the impact's smack.</summary>
         public void Headshot() => Play2D(_headshot, -9f);
         public void Swing(bool heavy) => Play2D(heavy ? _swingHeavy : _swing, -6f);
@@ -93,11 +109,11 @@ namespace SpaceAdventure.Game
         public void ExplosionAt(Vector3 at, float radius) => PlayAt(at, _boom, 6f, 60f + radius * 20f);
 
         /// <summary>Mag out, mag in, rack -- timed to the reload.</summary>
-        public void Reload(double seconds)
+        public void Reload(double seconds, bool pistol = false)
         {
-            Later(seconds * 0.22, () => Play2D(_magOut, -8f));
-            Later(seconds * 0.60, () => Play2D(_magIn, -6f));
-            Later(seconds * 0.85, () => Play2D(_rack, -6f));
+            Later(seconds * (pistol ? .32 : .22), () => Own("gun.mag_out", _magOut, -8f));
+            Later(seconds * (pistol ? .75 : .60), () => Own("gun.mag_in", _magIn, -6f));
+            Later(seconds * 0.85, () => Own("gun.rack", _rack, -6f));
         }
 
         private void Later(double s, Action a)
@@ -106,9 +122,16 @@ namespace SpaceAdventure.Game
             _root.GetTree().CreateTimer(s).Timeout += a;
         }
 
-        private void Play2D(AudioStreamWav s, float db)
+        private void Own(string name, AudioStreamWav standIn, float db)
         {
-            var p = new AudioStreamPlayer { Stream = s, VolumeDb = db };
+            if (Has(name)) Play(name);
+            else Play2D(standIn, db);
+        }
+
+        private void Play2D(AudioStreamWav s, float db, float pitch = 1f, string bus = Effects)
+        {
+            var p = new AudioStreamPlayer { Stream = s, VolumeDb = db, PitchScale = pitch, Bus = BusOf(bus) };
+            Voice(p);
             _root.AddChild(p);
             p.Finished += p.QueueFree;
             p.Play();
@@ -122,18 +145,23 @@ namespace SpaceAdventure.Game
         /// <summary>How much quieter, and how dull, a sound behind cover is.</summary>
         internal const float MuffleDb = -9f, MuffleHz = 700f;
 
-        private void PlayAt(Vector3 at, AudioStreamWav s, float db, float range)
+        /// <summary>Metres at which a placed sound is as loud as its level says.</summary>
+        private const float Unit = 4f;
+
+        private AudioStreamPlayer3D PlayAt(Vector3 at, AudioStreamWav s, float db, float range, float pitch = 1f, string bus = Effects, Node3D parent = null)
         {
-            var p = new AudioStreamPlayer3D { Stream = s, VolumeDb = db, MaxDistance = range, UnitSize = 4f };
-            if (Ear != null && Occluded(Ear(), at, Colliders, Terrain))
+            var p = new AudioStreamPlayer3D { Stream = s, VolumeDb = db, MaxDistance = range, UnitSize = Unit, PitchScale = pitch, Bus = BusOf(bus) };
+            if (parent == null && Ear != null && Occluded(Ear(), at, Colliders, Terrain))
             {
                 p.VolumeDb += MuffleDb;
                 p.AttenuationFilterCutoffHz = MuffleHz;
             }
-            _root.AddChild(p);
+            Voice(p);
+            (parent ?? _root).AddChild(p);
             p.GlobalPosition = at;
             p.Finished += p.QueueFree;
             p.Play();
+            return p;
         }
 
         /// <summary>
@@ -144,7 +172,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         public static bool Occluded(Vector3 ear, Vector3 at, Collider[] colliders, TerrainField terrain)
         {
-            Vector3 from = ear, to = at + at.Normalized();
+            Vector3 from = ear, to = at + Frame.Up(at);
             Vector3 d = to - from;
             float len = d.Length();
             if (len < 1.5f) return false;
@@ -156,8 +184,8 @@ namespace SpaceAdventure.Game
             int n = Math.Max(2, (int)(len / 2f));
             for (int i = 1; i < n; i++)
             {
-                Vector3 q = from + d * ((float)i / n);
-                if (terrain.SampleRadius(Frame.ToSim(q.Normalized())) > q.Length()) return true;
+                Vec3 q = Frame.Where(from + d * ((float)i / n));
+                if (terrain.SampleRadius(q.Normalized()) > q.Length) return true;
             }
             return false;
         }

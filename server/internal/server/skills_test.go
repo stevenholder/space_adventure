@@ -40,7 +40,7 @@ func TestSkillAwards(t *testing.T) {
 	// Sprint a real distance first: the shop is 3.6 m from spawn, and
 	// Athletics pays per WHOLE 10 m. Three seconds of sprinting one way
 	// banks ~20 m before walking back to the counter.
-	qm := a.findSpawnByDef(t, "npc.quartermaster")
+	qm := a.findSpawnByDef(t, "npc.mira")
 
 	// Commerce first, on the proven pattern: walk in and buy (1 XP per 5 cr).
 	walkToNPC(t, a, qm)
@@ -79,7 +79,7 @@ func TestSkillAwards(t *testing.T) {
 	}
 	// The price is data (Phase 22 moved it); 1 XP per 5 cr moved.
 	var price int64
-	for _, st := range s.reg.NPCs["npc.quartermaster"].Stock {
+	for _, st := range s.reg.NPCs["npc.mira"].Stock {
 		if st.Item == "weapon.sidearm" && st.Skin == "" {
 			price = st.Price
 		}

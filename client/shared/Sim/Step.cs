@@ -94,6 +94,47 @@ namespace SpaceAdventure.Sim
         public static Vec3 Apply(ref State s, Input inp, Vec3 prevLook, TerrainField t, double dt)
         {
             // 1. Sanitise input.
+            Vec3 look = inp.LookDir;
+            if (!Finite(look) || look.Length < Rules.EpsDegen) look = prevLook;
+            look = look.Normalized();
+
+            t = t.At(s.Pos); // a deck's floor, or the planet
+
+            // 2. Frame and facing.
+            Vec3 up = s.Pos.Normalized();
+            look = ClampLook(look, up, s.Facing);
+            Vec3 tang = look - up * Vec3.Dot(look, up);
+            if (tang.Length >= Rules.FacingHold) s.Facing = tang.Normalized();
+
+            // 3. Mode, from the state carried in.
+            bool inContact = s.Pos.Length - t.SampleRadius(up) <= Rules.GroundSnap;
+            Mode mode = s.Grounded ? Mode.Ground : (inContact ? Mode.Slide : Mode.Air);
+
+            ApplyLocomotion(ref s, inp, up, mode, dt, t);
+
+            // 6. Integrate.
+            Vec3 pOld = s.Pos;
+            s.Pos = s.Pos + s.Vel * dt;
+
+            // 7. Terrain resolution.
+            Resolve(ref s, pOld, mode, t);
+
+            // 8-9. Static colliders, then terrain re-seat. up is re-derived from
+            // step 7's possibly-adjusted position, matching Resolve's own
+            // recomputation. An empty list is a documented no-op.
+            up = s.Pos.Normalized();
+            Collide.ResolveColliders(ref s.Pos, ref s.Vel, up, ref s.Grounded,
+                inp.Colliders, d => t.SampleRadius(d));
+            SeatTreads(ref s, pOld, mode == Mode.Ground, inp.Colliders);
+            t.Deck?.Keep(ref s.Pos, ref s.Vel, Collide.BodyRadius);
+            return look;
+        }
+
+        // Feet on a flat interior deck and on planetary terrain use the
+        // same input limits, acceleration, air control, friction and jump.
+        // The caller owns contact resolution. Only a slope needs terrain.
+        public static void ApplyLocomotion(ref State s, Input inp, Vec3 up, Mode mode, double dt, TerrainField t = null)
+        {
             double mx = SanitiseAxis(inp.MoveX);
             double my = SanitiseAxis(inp.MoveY);
             double m = Hypot(mx, my);
@@ -106,24 +147,10 @@ namespace SpaceAdventure.Sim
             else if (inp.Load == Load.Pinned) { mx = 0; my = 0; sprint = false; jump = false; }
             else if (inp.Load == Load.Downed) { sprint = false; jump = false; aim = false; } // Phase 31: crawl
 
-            Vec3 look = inp.LookDir;
-            if (!Finite(look) || look.Length < Rules.EpsDegen) look = prevLook;
-            look = look.Normalized();
-
-            // 2. Frame and facing.
-            Vec3 up = s.Pos.Normalized();
-            look = ClampLook(look, up, s.Facing);
-            Vec3 tang = look - up * Vec3.Dot(look, up);
-            if (tang.Length >= Rules.FacingHold) s.Facing = tang.Normalized();
-
             // right = facing x up, NOT up x facing. In a right-handed frame the
             // latter points LEFT, which is what inverted A and D for all of M1
             // in BOTH sims at once — they agreed, so conformance stayed green.
             Vec3 right = Vec3.Cross(s.Facing, up);
-
-            // 3. Mode, from the state carried in.
-            bool inContact = s.Pos.Length - t.SampleRadius(up) <= Rules.GroundSnap;
-            Mode mode = s.Grounded ? Mode.Ground : (inContact ? Mode.Slide : Mode.Air);
 
             // 4. Acceleration.
             Vec3 wish = s.Facing * my + right * mx;
@@ -164,21 +191,34 @@ namespace SpaceAdventure.Sim
 
             // 5. Jump.
             if (mode == Mode.Ground && jump) s.Vel = s.Vel + up * Rules.JumpSpeed;
+        }
 
-            // 6. Integrate.
-            Vec3 pOld = s.Pos;
-            s.Pos = s.Pos + s.Vel * dt;
-
-            // 7. Terrain resolution.
-            Resolve(ref s, pOld, mode, t);
-
-            // 8-9. Static colliders, then terrain re-seat. up is re-derived from
-            // step 7's possibly-adjusted position, matching Resolve's own
-            // recomputation. An empty list is a documented no-op.
-            up = s.Pos.Normalized();
-            Collide.ResolveColliders(ref s.Pos, ref s.Vel, up, ref s.Grounded,
-                inp.Colliders, d => t.SampleRadius(d));
-            return look;
+        // Mirrors seatTreads in sim.go. Stacked turns overlap in plan view.
+        private static void SeatTreads(ref State s, Vec3 old, bool walked, Collider[] cs)
+        {
+            if (cs == null) return;
+            double best = double.NegativeInfinity;
+            Vec3 normal = Vec3.Zero;
+            foreach (var c in cs)
+            {
+                if (c.Kind != ColliderKind.Tread) continue;
+                Vec3 d = s.Pos - c.Center;
+                if (Vec3.Dot(d,d) > 9) continue;
+                var q = c.Rot;
+                Vec3 p = Quat.Rotate(new Quat(-q.X,-q.Y,-q.Z,q.W),d);
+                if (Math.Abs(p.X)>c.Half.X || Math.Abs(p.Z)>c.Half.Z) continue;
+                Vec3 n = Quat.Rotate(q,new Vec3(0,1,0));
+                double dy = c.Half.Y-p.Y;
+                if (dy<=best || Vec3.Dot(s.Vel,n)>.1) continue;
+                if (walked ? Math.Abs(dy)>Rules.MaxStep+.04 :
+                    dy<0 || dy>Vec3.Dot(old-s.Pos,n)+.005) continue;
+                best=dy;
+                normal=n;
+            }
+            if (double.IsNegativeInfinity(best)) return;
+            s.Pos += normal*best;
+            s.Vel -= normal*Vec3.Dot(s.Vel,normal);
+            s.Grounded=true;
         }
 
         private static void Resolve(ref State s, Vec3 pOld, Mode mode, TerrainField t)

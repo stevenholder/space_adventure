@@ -187,6 +187,50 @@ namespace SpaceAdventure.Net
         [JsonProperty("seed")] public long Seed { get; set; }
     }
 
+    /// <summary>A place of the server mesh (docs/SERVER-MESH.md "Places"): a planet, or open space, which has no radius.</summary>
+    public sealed class PlaceDef
+    {
+        [JsonProperty("id")] public string Id { get; set; } = "";
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("origin")] public double[] Origin { get; set; } = new double[3];
+        [JsonProperty("radius")] public double Radius { get; set; }
+        /// <summary>Metres from the centre at which a ship leaves for space, and enters from it.</summary>
+        [JsonProperty("leave")] public double Leave { get; set; }
+        [JsonProperty("enter")] public double Enter { get; set; }
+        /// <summary>Why no ship enters it: Yet or Hot; null for a place that is open.</summary>
+        [JsonProperty("closed")] public string Closed { get; set; }
+        public const string Yet = "closed", Hot = "hot";
+        public bool Space => Radius == 0;
+        [JsonProperty("station")] public StationDef Station { get; set; }
+
+        /// <summary>Where no ship cruises, as here sees it; null outside open space (server sim/cruise.go).</summary>
+        public static Sim.CruiseZone[] CruiseZones(List<PlaceDef> places, PlaceDef here)
+        {
+            if (places == null || here == null || !here.Space) return null;
+            var zones = new List<Sim.CruiseZone>();
+            foreach (PlaceDef p in places)
+                if (!p.Space)
+                    zones.Add(new Sim.CruiseZone(new Sim.Vec3(p.Origin[0] - here.Origin[0], p.Origin[1] - here.Origin[1], p.Origin[2] - here.Origin[2]),
+                        p.Enter + Sim.CruiseRules.Clear));
+            if (here.Station is StationDef s) zones.Add(new Sim.CruiseZone(new Sim.Vec3(s.Pos[0], s.Pos[1], s.Pos[2]), Sim.CruiseRules.Station));
+            return zones.ToArray();
+        }
+    }
+
+    /// <summary>An orbital station (server/internal/defs/system.go Station): metres, relative to the middle of its floor.</summary>
+    public sealed class StationDef
+    {
+        [JsonProperty("id")] public string Id { get; set; } = "";
+        [JsonProperty("name")] public string Name { get; set; } = "";
+        [JsonProperty("pos")] public double[] Pos { get; set; } = new double[3];
+        [JsonProperty("half")] public double[] Half { get; set; } = new double[2];
+        [JsonProperty("height")] public double Height { get; set; }
+        [JsonProperty("arrive")] public double[] Arrive { get; set; } = new double[2];
+        [JsonProperty("pads")] public double[][] Pads { get; set; } = Array.Empty<double[]>();
+        /// <summary>Boxes: middle, half size.</summary>
+        [JsonProperty("solids")] public double[][] Solids { get; set; } = Array.Empty<double[]>();
+    }
+
     public sealed class ConsumableDef
     {
         [JsonProperty("heal")] public int Heal { get; set; }
@@ -289,6 +333,8 @@ namespace SpaceAdventure.Net
     public sealed class ItemQtyDef
     {
         [JsonProperty("item")] public string Item { get; set; } = "";
+        /// <summary>A recipe that makes a vehicle, which is no item: its id in <see cref="Defs.Vehicles"/>. Item is the same id then, for what is drawn.</summary>
+        [JsonProperty("vehicle")] public string Vehicle { get; set; } = "";
         [JsonProperty("qty")] public int Qty { get; set; }
         /// <summary>Phase 29: a recipe output's skin ("" = the base look).</summary>
         [JsonProperty("skin")] public string Skin { get; set; } = "";
@@ -465,6 +511,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("skills")] public List<SkillDef> Skills { get; set; }
         [JsonProperty("synergies")] public List<SynergyDef> Synergies { get; set; }
         [JsonProperty("entities")] public Dictionary<string, EntityDef> Entities { get; set; }
+        /// <summary>vehicles.json; null from an older server.</summary>
+        [JsonProperty("vehicles")] public List<VehicleDef> Vehicles { get; set; }
         [JsonProperty("npcs")] public Dictionary<string, NpcDef> Npcs { get; set; }
         // Phase 12: nodes and recipes in file order, and the constants.
         [JsonProperty("nodes")] public List<NodeDef> Nodes { get; set; } = new List<NodeDef>();
@@ -472,6 +520,8 @@ namespace SpaceAdventure.Net
         [JsonProperty("constants")] public ConstantsDef Constants { get; set; } = new ConstantsDef();
         /// <summary>Phase 29: the planet; null from an older server.</summary>
         [JsonProperty("planet")] public PlanetDef Planet { get; set; }
+        /// <summary>The server mesh's places; null from a world that is alone.</summary>
+        [JsonProperty("system")] public List<PlaceDef> Places { get; set; }
         /// <summary>Phase 31: safe and contested zones; empty from an older server (all contested).</summary>
         [JsonProperty("security")] public List<SecurityDef> Security { get; set; } = new List<SecurityDef>();
 
@@ -566,12 +616,14 @@ namespace SpaceAdventure.Net
 
             defs ??= new Defs();
             defs.Raw = json;
+            foreach (RecipeDef r in defs.Recipes ?? new List<RecipeDef>())
+                if (!string.IsNullOrEmpty(r?.Output?.Vehicle)) r.Output.Item = r.Output.Vehicle;
             return defs;
         }
 
-        /// <summary>Display name for an item, falling back to its id.</summary>
+        /// <summary>Display name for an item or a vehicle, falling back to its id.</summary>
         public string ItemName(string id) =>
-            TryItem(id, out ItemDef it) && !string.IsNullOrEmpty(it.Name) ? it.Name : id;
+            TryItem(id, out ItemDef it) && !string.IsNullOrEmpty(it.Name) ? it.Name : Vehicle(id)?.Name ?? id;
 
         /// <summary>The equipment slot an item declares, or "" if it declares none.</summary>
         public string SlotOf(string id) => TryItem(id, out ItemDef it) ? it.Slot ?? "" : "";
@@ -630,7 +682,7 @@ namespace SpaceAdventure.Net
             itemSlot == slot || (itemSlot == "accessory" && slot.StartsWith("accessory"));
 
         /// <summary>The art/manifest.json model id for an item, or "".</summary>
-        public string ItemAsset(string id) => TryItem(id, out ItemDef it) ? it.Asset ?? "" : "";
+        public string ItemAsset(string id) => TryItem(id, out ItemDef it) ? it.Asset ?? "" : Vehicle(id)?.Asset ?? "";
 
         /// <summary>Clip-name suffix for the item's hold family: "", "_pistol", "_melee" or "_melee2h".</summary>
         public string HoldSuffix(string id)
@@ -650,6 +702,9 @@ namespace SpaceAdventure.Net
         public string EntityAsset(string type) =>
             Entities != null && type != null && Entities.TryGetValue(type, out EntityDef d)
                 ? d.Asset ?? "" : "";
+
+        /// <summary>A vehicle's row by the id its spawn names, null when there is none.</summary>
+        public VehicleDef Vehicle(string id) => Vehicles?.Find(v => v.Id == id);
 
         /// <summary>
         /// The model id for an NPC archetype ("npc.grunt"). Distinct from

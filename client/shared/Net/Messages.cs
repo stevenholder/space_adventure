@@ -13,6 +13,8 @@
 // exists because of it), so this file never returns a payload alone.
 
 using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
 
 namespace SpaceAdventure.Net
 {
@@ -39,6 +41,11 @@ namespace SpaceAdventure.Net
         public const ushort Station = 0x0014;
         public const ushort Fire = 0x0011;
         public const ushort Colliders = 0x0012;
+        // The crossing to another host, only on a connection opened with
+        // ?mesh=1 (docs/SERVER-MESH.md "Wire").
+        public const ushort Transfer = 0x0015;
+        public const ushort TransferReady = 0x0016;
+        public const ushort PlaceData = 0x0017;
     }
 
     /// <summary>WebSocket close codes the server sends (PROTOCOL.md "Close codes").</summary>
@@ -71,17 +78,25 @@ namespace SpaceAdventure.Net
         public const ushort Jump = 0x0002;
         public const ushort Boost = 0x0004; // Phase 5
         public const ushort Aim = 0x0008; // Phase 28: aiming down sights (on foot)
+        public const ushort Cruise = 0x0010; // cruise drive (mode 1), a level
     }
 
     /// <summary>Entity row flag bits.</summary>
     public static class EntityFlags
     {
+        public const byte ResidentMask = 0xc0;
+        public const byte ResidentActive = 0x40;
+        public const byte ResidentCarrying = 0x80;
+        public const byte ResidentExchange = 0xc0;
         public const byte Grounded = 0x01;
         public const byte Sprinting = 0x02;
         public const byte Dead = 0x04;
         public const byte Firing = 0x08;
         public const byte Space = 0x10; // Phase 5: ship in the space regime
         public const byte Downed = 0x20; // Phase 31: down, bleeding out (health 0, Dead clear)
+        // On a ship the two high bits are the cruise drive, not a resident's activity.
+        public const byte Cruising = 0x40;
+        public const byte Charging = 0x80;
     }
 
     /// <summary>cmd opcodes.</summary>
@@ -125,6 +140,9 @@ namespace SpaceAdventure.Net
         public const ushort GiveUp = 0x0020;    // {} -> {}
         public const ushort Machine = 0x0021;   // {structure,action,...} -> machine view (Phase 33)
         public const ushort Mod = 0x0022;       // Phase 32: {weapon,slot,attach} | {weapon,slot,strip:true} -> {inventory,equipped,weapon,stats}
+        public const ushort VehicleLock = 0x0024;   // {vehicle, locked?, auto?} -> {locked,auto}: the owner's
+        public const ushort VehicleBreach = 0x0025; // {vehicle,uid} -> {seconds,inventory}; ends with channel_end, kind breach
+        public const ushort Loot = 0x0026;      // target + action (view, take with slot/item, all) -> contents, inventory, equipped, collected, remaining
         public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
 
@@ -165,6 +183,10 @@ namespace SpaceAdventure.Net
         public const ushort Gear = 0x0014; // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, on change
         public const ushort Downed = 0x0015; // Phase 31: broadcast, DownedEvent's 11 bytes
         public const ushort Deployed = 0x0017; // character has completed the station handoff
+        public const ushort Vehicles = 0x0018; // our own vehicles: [{id,def,entity,place,state,pos,locked,auto}], on joining and on change
+        public const ushort Ferry = 0x001B; // the scheduled shuttle: {state,tick,cases,leg} (docs/SHUTTLE.md)
+        public const ushort VehicleTaken = 0x0019; // somebody stole one of ours: {id,def,by}
+        public const ushort VehicleAlarm = 0x001A; // {state,def,entity} to all in the place; more to its owner and their party
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
     }
 
@@ -173,6 +195,7 @@ namespace SpaceAdventure.Net
     {
         public const byte Box = 0;
         public const byte Sphere = 1;
+        public const byte Tread = 2;
     }
 
     public static class Wire
@@ -258,6 +281,13 @@ namespace SpaceAdventure.Net
         public static byte[] Disembark()
             => new WireWriter(2).U16(Msg.Disembark).ToArray();
 
+        /// <summary>`transfer_ready`: UTF-8 JSON. The place of that transfer is put up.</summary>
+        public static byte[] TransferReady(string id)
+            => new WireWriter(64)
+                .U16(Msg.TransferReady)
+                .Bytes(WireReader.Utf8.GetBytes(JsonConvert.SerializeObject(new { id })))
+                .ToArray();
+
         /// <summary>`cmd`: u16 seq | u16 opcode | u32 data_len | UTF-8 JSON body.</summary>
         public static byte[] Cmd(ushort seq, ushort opcode, string json)
             => new WireWriter(32)
@@ -307,6 +337,9 @@ namespace SpaceAdventure.Net
         public bool Firing => (Flags & EntityFlags.Firing) != 0;
         public bool Space => (Flags & EntityFlags.Space) != 0;
         public bool Downed => (Flags & EntityFlags.Downed) != 0;
+        /// <summary>Of a ship only.</summary>
+        public bool Cruising => (Flags & EntityFlags.Cruising) != 0;
+        public bool Charging => (Flags & EntityFlags.Charging) != 0;
 
         /// <summary>
         /// View pitch in radians, un-quantising PROTOCOL's i8. Visual only —
@@ -489,11 +522,35 @@ namespace SpaceAdventure.Net
         public const byte Occupied = 1;
         public const byte OutOfRange = 2;
         public const byte Invalid = 3;
+        /// <summary>Somebody else's controls in a safe zone, or a locked vehicle (docs/VEHICLES.md).</summary>
+        public const byte Locked = 4;
 
         public uint EntityId;
         public ushort Seat;
         public byte Result;
         public bool Ok => Result == Granted;
+    }
+
+    /// <summary>
+    /// `transfer`: where a crossing to another host stands (docs/SERVER-MESH.md
+    /// "Wire"). Each field is there only in the phases that have it.
+    /// </summary>
+    public sealed class Transfer
+    {
+        public const string Approach = "approach";
+        public const string Cancel = "cancel";
+        public const string Hold = "hold";
+        public const string Arrive = "arrive";
+        public const string Refused = "refused";
+
+        [JsonProperty("id")] public string Id;
+        [JsonProperty("phase")] public string Phase;
+        [JsonProperty("place")] public string Place;
+        /// <summary>New position = old + offset, x y z. Doubles: places lie far apart.</summary>
+        [JsonProperty("offset")] public double[] Offset;
+        /// <summary>Entity ids of all that travelled, old to new.</summary>
+        [JsonProperty("ids")] public Dictionary<uint, uint> Ids;
+        [JsonProperty("reason")] public string Reason;
     }
 
     /// <summary>
@@ -667,6 +724,38 @@ namespace SpaceAdventure.Net
             };
             r.ExpectEnd("seat_result");
             return s;
+        }
+
+        /// <summary>`transfer`: UTF-8 JSON to the end of the frame.</summary>
+        public static Transfer Transfer(WireReader r)
+        {
+            Transfer t;
+            try
+            {
+                t = JsonConvert.DeserializeObject<Transfer>(r.ReadUtf8(r.Remaining, "transfer"));
+            }
+            catch (JsonException e)
+            {
+                throw new WireException($"transfer: {e.Message}");
+            }
+            if (t == null || string.IsNullOrEmpty(t.Phase)) throw new WireException("transfer: no phase");
+            if (t.Phase == Net.Transfer.Arrive && (t.Offset == null || t.Offset.Length != 3 || t.Ids == null))
+            {
+                throw new WireException("transfer: an arrival without its offset or ids");
+            }
+            return t;
+        }
+
+        /// <summary>
+        /// `place_data`: u16 type | that message's payload, for the place
+        /// ahead. Returns the type, and in <paramref name="inner"/> a reader
+        /// for the decoder of that type.
+        /// </summary>
+        public static ushort PlaceData(WireReader r, out WireReader inner)
+        {
+            ushort type = r.ReadU16("place_data type");
+            inner = r;
+            return type;
         }
 
         /// <summary>

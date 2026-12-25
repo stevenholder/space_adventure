@@ -8,13 +8,16 @@ public partial class Station
     {
         // The twin route stripes run east along z=6. Keep the clamp handles
         // inside the bench collision, clear of the player's working position.
-        foreach (string part in new[] { "cabinet", "bridge", "carriage" })
+        foreach (string part in new[] { "cabinet", "bridge" })
             Place(part, 20, 0, 3.8f);
+        Place("carriage", 20, 0, 3.8f);
+        fabricator = new BasicBench { Assets = WorkshopAssets ?? new AssetRegistry(null), Position = new(19.87f,1.245f,4.28f) };
+        AddChild(fabricator);
         foreach (float x in new[] { 17.833f, 22.167f })
             Place("clamp", x, 1.227f, 4.449f);
         Place("pegboard", 18.837f, 2.164f, 3.337f);
         Place("bins", 18.843f, 1.248f, 3.576f);
-        Place("rotor", 19.798f, 1.25f, 4.18f);
+        Place("rotor", 19.798f, 1.25f, 4.18f).Visible = Link == null;
         Place("recipe", 21.337f, 1.23f, 3.8f);
         Sign("POCKET PULSER", 21.337f, 1.756f, 4.114f, 0, .113f, Light);
         Sign("03   FABRICATION", 20, 4.135f, 4.273f, 0, .422f, Navy);

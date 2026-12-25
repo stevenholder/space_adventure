@@ -202,6 +202,7 @@ func TestHerdRespawnWaitsForClearPost(t *testing.T) {
 // a server restart still add up: 30 + 10 + 10 shots cost the rifle 1
 // durability (it used to be a per-connection counter, reset each join).
 func TestGunWearSurvivesReconnect(t *testing.T) {
+	singleHostOnly(t, "it brings its own stores")
 	t.Run("sqlite", func(t *testing.T) { gunWearAcrossSessions(t, openTestStore(t)) })
 	t.Run("postgres", func(t *testing.T) {
 		dsn := os.Getenv("TEST_DATABASE_URL")
@@ -286,13 +287,13 @@ func gunWearAcrossSessions(t *testing.T, st *store.Store) {
 // Loop defaults (2026-12-20), item 5: a starter kill mission pays at least
 // four times the cells a new player burns on it. The run: a Crude Pocket
 // Pulser (quality 16, as TestFightTable), body shots, one cell a shot at
-// the quartermaster's price, and the playtest's hit rate of one in three
+// the shop's price, and the playtest's hit rate of one in three
 // (it spent about 24 cells, 48 CR, on the four blobs).
 func TestStarterCullPaysForItsAmmo(t *testing.T) {
 	s, _ := newTestServer(t)
 	reg := s.reg
 	var price int64
-	for _, row := range reg.NPCs["npc.quartermaster"].Stock {
+	for _, row := range reg.NPCs["npc.mira"].Stock {
 		if row.Item == "ammo.cell" {
 			price = row.Price
 		}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log"
 	"math"
 	"sync"
@@ -12,8 +13,10 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
+	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -75,11 +78,16 @@ type msg struct {
 
 // client is one WebSocket connection and the entity it drives.
 type client struct {
-	seatToken string
-	replay    bool
-	training  *trainingRoom
-	landing   *sim.State // reserved until public spawn, under server.mu
-	deployed  bool       // reader only
+	taken *mesh.Taken // the character as the database gave it to this host (mesh.go); reader only
+	// elsewhere is its vehicles in other places, as the database last said;
+	// not known until the first look (mesh.go, meshNews). Under s.mu.
+	elsewhere                 []vehicleRow
+	elsewhereKnown, newsAsked bool
+	seatToken                 string
+	replay                    bool
+	training                  *trainingRoom
+	landing                   *sim.State // reserved until public spawn, under server.mu
+	deployed                  bool       // reader only
 	// session is the join span's context: cmd spans hang off it, so one
 	// trace in Tempo is one player session (join, then its commands).
 	session context.Context
@@ -89,7 +97,11 @@ type client struct {
 	// decides it died (docs/GDD.md, "Player death and respawn").
 	vitals sim.Vitals
 	srv    *Server
-	conn   *websocket.Conn
+	// link is the connection, nil while a mesh host keeps the body without
+	// one (stream.go). Written under srv.mu.
+	link   atomic.Pointer[link]
+	hand   chan struct{} // closed when another connection takes the body over; under srv.mu
+	ending bool          // it waited long enough and is being saved; under srv.mu
 	id     uint32
 	entity *entity   // nil until hello succeeds
 	ident  *identity // nil until hello succeeds
@@ -122,6 +134,7 @@ type client struct {
 	// pendingInvite is the entity id of the latest inviter (newest wins),
 	// 0 when none.
 	party         *party
+	partyTold     []byte // the last roster sent, on a mesh host
 	pendingInvite uint32
 	// scoutTargets mirrors this player's active scout missions (mission id
 	// → zone origin dir) for the once-a-second sweep. Guarded by srv.mu;
@@ -161,6 +174,7 @@ type client struct {
 	// Phase 31 (softdeath.go), guarded by srv.mu: the revive/execute this
 	// player is channelling, and the tick their aggressor flag runs out.
 	down           downChannel
+	breach         breachState // breaking into a vehicle (locks.go)
 	aggressorUntil uint32
 	// usesPending: shots and swings owed to weapon instances' Uses (loop
 	// defaults: the count lives on the instance, sim.UseUID), paid by the
@@ -199,13 +213,62 @@ type client struct {
 	// has to reconstruct. Written and read under the tick loop's own lock.
 	cmdTicks [sim.HistoryTicks]cmdTick
 
+	// Crossing to another host (travel.go, arrive.go). act is held over every
+	// command; frozen drops them and keeps the body as it is while a crossing is
+	// decided; moved (under srv.mu) says that another host has it.
+	act        sync.Mutex
+	frozen     atomic.Bool
+	moved      bool
+	fresh      bool             // it had no row before it joined
+	arrivedAt  time.Time        // under srv.mu
+	char       string           // its character's public id; set once, before it is published
+	sat        *store.SafePlace // the vehicle and seat it signs in to again, nil on foot; under srv.mu
+	shipPos    [3]float64       // the ship it sits in, or sat in last; under srv.mu
+	shipQuat   [4]float64
+	catchUp    int // waiting inputs that may be applied at once; under inMu
+	catchUntil time.Time
+
+	done chan struct{} // the body is leaving the world
+	once sync.Once
+}
+
+// link is one WebSocket connection. A client has one for life, except behind
+// a gateway, where the body can outlive it (stream.go).
+type link struct {
+	conn *websocket.Conn
+	out  chan msg
+	down chan struct{} // the writer stops
+	once sync.Once
+	last atomic.Int64 // Unix ns of the last frame that came in
+
+	// Set for a gateway's stream: the character and epoch it was opened for.
+	stream bool
+	char   string
+	epoch  int64
+	travel bool // the game can cross between hosts (?mesh=1)
+	ahead  bool // opened before the character arrived
+
 	rttMu      sync.Mutex
 	rttEWMA    time.Duration
 	pingSentAt time.Time
+}
 
-	out  chan msg
-	done chan struct{}
-	once sync.Once
+func newLink(conn *websocket.Conn) *link {
+	l := &link{conn: conn, out: make(chan msg, outQueue), down: make(chan struct{})}
+	l.last.Store(time.Now().UnixNano())
+	// Oversized frames are rejected with close code 1009 by the library
+	// (PROTOCOL: max message size 64 KiB).
+	conn.SetReadLimit(protocol.MaxMessageSize)
+	conn.SetPongHandler(l.onPong)
+	conn.SetReadDeadline(time.Now().Add(silentTimeout))
+	return l
+}
+
+func (l *link) stop() { l.once.Do(func() { close(l.down) }) }
+
+func (l *link) close() {
+	l.stop()
+	l.conn.Close()
 }
 
 // cmdTick is one slot of the seq-to-tick ring: the input seq that executed
@@ -231,8 +294,12 @@ const (
 func (c *client) pushInput(in protocol.Input) {
 	c.inMu.Lock()
 	c.inQ = append(c.inQ, in)
-	if n := len(c.inQ); n > inputQueueMax {
-		c.inQ = append(c.inQ[:0], c.inQ[n-inputQueueMax:]...)
+	limit := inputQueueMax
+	if c.catchUp > 0 {
+		limit += maxCatchUp
+	}
+	if n := len(c.inQ); n > limit {
+		c.inQ = append(c.inQ[:0], c.inQ[n-limit:]...)
 	}
 	c.inMu.Unlock()
 }
@@ -247,7 +314,7 @@ func (c *client) popInput() {
 	}
 	in := c.inQ[0]
 	c.inQ = append(c.inQ[:0], c.inQ[1:]...)
-	if n := len(c.inQ); n > inputBacklog {
+	if n := len(c.inQ); n > inputBacklog && c.catchUp == 0 {
 		c.inQ = append(c.inQ[:0], c.inQ[n-inputBacklog:]...)
 	}
 	c.input.Store(&in)
@@ -370,18 +437,18 @@ func (c *client) pitchQ() int8 {
 // onPong is the WebSocket-level pong handler: it closes out this
 // connection's own RTT measurement (see rttPingInterval) and folds it into
 // an EWMA. Called on the connection's read goroutine per gorilla/websocket.
-func (c *client) onPong(string) error {
-	c.rttMu.Lock()
-	defer c.rttMu.Unlock()
-	if c.pingSentAt.IsZero() {
+func (l *link) onPong(string) error {
+	l.rttMu.Lock()
+	defer l.rttMu.Unlock()
+	if l.pingSentAt.IsZero() {
 		return nil
 	}
-	sample := time.Since(c.pingSentAt)
-	c.pingSentAt = time.Time{}
-	if c.rttEWMA == 0 {
-		c.rttEWMA = sample
+	sample := time.Since(l.pingSentAt)
+	l.pingSentAt = time.Time{}
+	if l.rttEWMA == 0 {
+		l.rttEWMA = sample
 	} else {
-		c.rttEWMA += (sample - c.rttEWMA) / rttSmoothing
+		l.rttEWMA += (sample - l.rttEWMA) / rttSmoothing
 	}
 	return nil
 }
@@ -430,9 +497,13 @@ func (c *client) rewindTicks(now uint32, seq uint16) int {
 // because what is being undone is the single trip the shot made from the
 // client to here.
 func (c *client) oneWayTicks() int {
-	c.rttMu.Lock()
-	rtt := c.rttEWMA
-	c.rttMu.Unlock()
+	l := c.link.Load()
+	if l == nil {
+		return 0
+	}
+	l.rttMu.Lock()
+	rtt := l.rttEWMA
+	l.rttMu.Unlock()
 	sec := rtt.Seconds() / 2
 	if sec < 0 {
 		sec = 0
@@ -455,8 +526,20 @@ func clampRewind(ticks int) int {
 
 // reader is the connection's inbound loop: it dispatches protocol messages
 // and enforces the 10 s silence rule via the read deadline.
-func (c *client) reader() {
+func (c *client) reader(l *link) {
+	quit := false // the player left; false: the connection was lost
+	var acting *client
+	acted := func() {
+		if acting != nil {
+			acting.act.Unlock()
+			acting = nil
+		}
+	}
 	defer func() {
+		acted()
+		if l.stream && !c.outlive(l, quit) {
+			return // another connection has the body
+		}
 		c.teardown()
 		// Only the reader owns the room. Flush before another login can
 		// acquire this seat, including after an abrupt socket close.
@@ -465,20 +548,27 @@ func (c *client) reader() {
 				log.Printf("station: could not persist final position")
 			}
 		}
-		if c.seatToken != "" {
-			c.srv.mu.Lock()
-			if c.srv.seats[c.seatToken] == c { // only our own seat, never the holder's
-				delete(c.srv.seats, c.seatToken)
-			}
-			c.srv.mu.Unlock()
+		if c.taken != nil && c.ident == nil { // the join ended between the two
+			c.srv.releaseUnsaved(c.seatToken, c.taken.Character)
+			c.srv.meshForget(c.seatToken, nil)
 		}
+		c.freeLogin()
 	}()
 	for {
-		_, data, err := c.conn.ReadMessage()
+		acted()
+		_, data, err := l.conn.ReadMessage()
 		if err != nil {
+			var ce *websocket.CloseError
+			quit = errors.As(err, &ce) && ce.Code != websocket.CloseAbnormalClosure
 			return
 		}
-		c.conn.SetReadDeadline(time.Now().Add(silentTimeout))
+		l.last.Store(time.Now().UnixNano())
+		l.conn.SetReadDeadline(time.Now().Add(silentTimeout))
+		if l.ahead { // the arrival gave c its character under this lock
+			c.srv.mu.Lock()
+			l.ahead = false
+			c.srv.mu.Unlock()
+		}
 		typ, payload, err := protocol.DecodeFrame(data)
 		if err != nil {
 			c.closeCode(websocket.CloseProtocolError)
@@ -489,16 +579,28 @@ func (c *client) reader() {
 			if idle == 0 {
 				idle = trainingIdle
 			}
-			if time.Since(c.training.active) >= idle {
+			now := c.srv.stationNow()
+			if now.Sub(c.training.active) >= idle {
 				c.refuse()
 				return
 			}
 			if typ != protocol.MsgPing {
-				if typ != protocol.MsgStation || !c.training.handle(c, payload, time.Now()) {
+				if typ != protocol.MsgStation || !c.training.handle(c, payload, now) {
 					c.fail()
 					return
 				}
 				continue
+			}
+		}
+		if typ != protocol.MsgPing && typ != protocol.MsgInput && !c.srv.awaitLive(c) {
+			return
+		}
+		switch typ {
+		case protocol.MsgFire, protocol.MsgCmd, protocol.MsgBoard, protocol.MsgDisembark:
+			acting = c
+			c.act.Lock()
+			if c.frozen.Load() {
+				continue // the gateway drops them too, once it knows
 			}
 		}
 		switch typ {
@@ -516,6 +618,18 @@ func (c *client) reader() {
 			}
 			ctx, span := tracer.Start(context.Background(), "join")
 			c.session = trace.ContextWithSpanContext(context.Background(), span.SpanContext())
+			if l.stream {
+				body, ok := c.srv.attach(ctx, c, l, &h)
+				if !ok {
+					span.End()
+					return
+				}
+				if body != nil {
+					c = body
+					span.End()
+					continue
+				}
+			}
 			c.srv.join(ctx, c, h)
 			span.SetAttributes(attribute.Int("player.id", int(c.id)), attribute.Bool("player.has_token", h.Token != ""))
 			span.End()
@@ -591,23 +705,40 @@ func (c *client) reader() {
 	}
 }
 
+// finish ends a body and frees its login.
+func (c *client) finish() {
+	c.teardown()
+	c.freeLogin()
+}
+
+// freeLogin gives up c's own seat, never the holder's.
+func (c *client) freeLogin() {
+	if c.seatToken != "" {
+		c.srv.mu.Lock()
+		if c.srv.seats[c.seatToken] == c {
+			delete(c.srv.seats, c.seatToken)
+		}
+		c.srv.mu.Unlock()
+	}
+}
+
 // writer drains the outbound queue in order, and periodically sends a
 // WebSocket-level ping control frame to measure this connection's RTT (see
 // onPong).
-func (c *client) writer() {
+func (c *client) writer(l *link) {
 	pinger := time.NewTicker(rttPingInterval)
 	defer pinger.Stop()
 	for {
 		select {
-		case m := <-c.out:
+		case m := <-l.out:
 			frames := m.replay
 			if frames == nil {
 				frames = [][]byte{m.data}
 			}
 			var err error
 			for _, f := range frames {
-				c.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
-				if err = c.conn.WriteMessage(websocket.BinaryMessage, f); err != nil {
+				l.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+				if err = l.conn.WriteMessage(websocket.BinaryMessage, f); err != nil {
 					break
 				}
 			}
@@ -615,20 +746,20 @@ func (c *client) writer() {
 				c.srv.snapPool.Put(m.data)
 			}
 			if err != nil {
-				c.teardown()
+				c.unlink(l)
 				return
 			}
 		case <-pinger.C:
-			c.rttMu.Lock()
-			c.pingSentAt = time.Now()
-			c.rttMu.Unlock()
-			c.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
-			_ = c.conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(writeTimeout))
-		case <-c.done:
+			l.rttMu.Lock()
+			l.pingSentAt = time.Now()
+			l.rttMu.Unlock()
+			l.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+			_ = l.conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(writeTimeout))
+		case <-l.down:
 			// Drain and recycle any queued pooled buffers, then exit.
 			for {
 				select {
-				case m := <-c.out:
+				case m := <-l.out:
 					if m.pooled {
 						c.srv.snapPool.Put(m.data)
 					}
@@ -645,6 +776,10 @@ func (c *client) writer() {
 // enqueues it. A full queue drops this tick's snapshot: snapshots are full
 // state, so the next tick replaces it.
 func (c *client) sendSnapshot(body []byte, ack uint16) {
+	l := c.link.Load()
+	if l == nil {
+		return
+	}
 	b := c.srv.snapPool.Get().([]byte)
 	if cap(b) < len(body) {
 		b = make([]byte, 0, len(body))
@@ -654,7 +789,7 @@ func (c *client) sendSnapshot(body []byte, ack uint16) {
 	b[6] = byte(ack)
 	b[7] = byte(ack >> 8)
 	select {
-	case c.out <- msg{data: b, pooled: true}:
+	case l.out <- msg{data: b, pooled: true}:
 	default:
 		c.srv.snapPool.Put(b)
 	}
@@ -676,18 +811,35 @@ func (c *client) sendSnapshot(body []byte, ack uint16) {
 // Asynchronously, because teardown takes s.mu via leave() and the caller
 // may already hold it.
 func (c *client) send(m msg) {
+	l := c.link.Load()
+	if l == nil {
+		return // whoever takes the body over is told everything
+	}
 	select {
-	case c.out <- m:
-	case <-c.done:
+	case l.out <- m:
+	case <-l.down:
 	default:
-		go c.teardown()
+		go c.unlink(l)
 	}
 }
 
+// unlink ends connection l, which cannot be written to any more. Without a
+// gateway the body goes with it; else its reader sees to the rest.
+func (c *client) unlink(l *link) {
+	if l.stream {
+		l.close()
+		return
+	}
+	c.teardown()
+}
+
 // closeCode closes the WebSocket with an application close code.
-func (c *client) closeCode(code int) {
-	_ = c.conn.WriteControl(websocket.CloseMessage,
-		websocket.FormatCloseMessage(code, ""), time.Now().Add(time.Second))
+func (c *client) closeCode(code int) { c.closeReason(code, "") }
+
+func (c *client) closeReason(code int, text string) {
+	if l := c.link.Load(); l != nil {
+		_ = l.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, text), time.Now().Add(time.Second))
+	}
 }
 
 // teardown is the idempotent connection death: stop the writer, remove the
@@ -695,9 +847,17 @@ func (c *client) closeCode(code int) {
 // close the socket.
 func (c *client) teardown() {
 	c.once.Do(func() {
+		c.srv.mu.Lock() // against an attach
 		close(c.done)
+		l := c.link.Load()
+		c.srv.mu.Unlock()
+		if l != nil {
+			l.stop()
+		}
 		c.srv.leave(c)
-		c.conn.Close()
+		if l != nil {
+			l.conn.Close()
+		}
 	})
 }
 
@@ -711,8 +871,7 @@ func (c *client) refuse() {
 // refuseSeated closes 4001 and tears down: a hello for a token another
 // connection already holds (#216). The reason text is for logs and HUDs.
 func (c *client) refuseSeated() {
-	_ = c.conn.WriteControl(websocket.CloseMessage,
-		websocket.FormatCloseMessage(protocol.CloseAlreadyPlaying, "already playing"), time.Now().Add(time.Second))
+	c.closeReason(protocol.CloseAlreadyPlaying, "already playing")
 	c.teardown()
 }
 

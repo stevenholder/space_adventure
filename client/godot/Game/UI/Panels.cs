@@ -61,10 +61,15 @@ namespace SpaceAdventure.Game.UI
             root.AddChild(_box);
         }
 
-        public void Set(string text)
+        /// <summary>`shows` 1..0: how much of it is left, for a hint that fades.</summary>
+        public void Set(string text, float shows = 1)
         {
             _box.Visible = !string.IsNullOrEmpty(text);
+            _box.Modulate = new Color(1, 1, 1, shows);
+            if (_label.Text == (text ?? "")) return;
             _label.Text = text ?? "";
+            // Taking what is somebody's must not look like any other key press.
+            _label.AddThemeColorOverride("font_color", _label.Text.Contains("STEAL") || _label.Text.Contains("BREAK IN") ? Styles.Danger : Styles.Cream);
         }
     }
 
@@ -118,12 +123,12 @@ namespace SpaceAdventure.Game.UI
             OnDropped?.Invoke();
         }
 
-        /// <summary>Keeps at least the header on screen.</summary>
+        /// <summary>Keep the panel in bounds, including after a layout or resolution change.</summary>
         public static void Clamp(Control target, Control bounds)
         {
             if (target == null || bounds == null) return;
             Vector2 size = target.Size;
-            Vector2 max = bounds.Size - new Vector2(Mathf.Min(size.X, 120f), 40f);
+            Vector2 max = bounds.Size - size;
             Vector2 p = target.GlobalPosition;
             target.GlobalPosition = new Vector2(Mathf.Clamp(p.X, 0f, Mathf.Max(0f, max.X)), Mathf.Clamp(p.Y, 0f, Mathf.Max(0f, max.Y)));
         }
@@ -167,6 +172,24 @@ namespace SpaceAdventure.Game.UI
         }
     }
 
+    // Both halves use the same viewport midpoint, including on ultrawide displays.
+    internal static class BackpackLayout
+    {
+        public const int Bag = 1024, Gap = 20, Companion = 826;
+        public const int Width = Bag + Gap + Companion;
+
+        public static void Place(Control panel, int left, int width)
+        {
+            panel.SetAnchorsPreset(Control.LayoutPreset.Center);
+            panel.GrowHorizontal = left < 0 ? Control.GrowDirection.Begin : Control.GrowDirection.End;
+            panel.GrowVertical = Control.GrowDirection.Both;
+            panel.OffsetLeft = left;
+            panel.OffsetRight = left + width;
+            panel.OffsetTop = -388;
+            panel.OffsetBottom = 388;
+        }
+    }
+
     public abstract class ModalView
     {
         protected readonly PanelContainer Box;
@@ -174,30 +197,52 @@ namespace SpaceAdventure.Game.UI
 
         private readonly Control _root;
         private readonly string _key;
+        private readonly bool _paired;
 
-        protected ModalView(Control root, string title, float width, float top = 0.18f, float left = 0.5f)
+        protected ModalView(Control root, string title, float width, float top = 0.18f, float left = 0.5f, string category = null)
         {
             _root = root;
-            _key = title.ToLowerInvariant().Replace(' ', '_');
+            _paired = this is BenchView or ShopView or LootView;
+            _key = (category == null ? "" : "frontier_") + title.ToLowerInvariant().Replace(' ', '_');
             Box = Styles.Panel(Styles.SkewNone);
+            var surface=FrontierHud.Surface(category != null);
+            surface.ContentMarginLeft=surface.ContentMarginRight=14;
+            surface.ContentMarginTop=surface.ContentMarginBottom=11;
+            Box.AddThemeStyleboxOverride("panel",surface);
             Styles.PinAt(Box, left, top, width);
             Box.Visible = false;
             VBoxContainer stack = Styles.Body(Box);
-            VBoxContainer header = Styles.Header(title);
+            if (category != null)
+            {
+                surface.ContentMarginLeft = surface.ContentMarginRight = 24;
+                surface.ContentMarginTop = surface.ContentMarginBottom = 20;
+                var strip = Styles.Row();
+                strip.AddChild(Styles.Grow(FrontierHud.Line(category, 15, true)));
+                if (this is MenuPage page && this is not GameMenuView)
+                    strip.AddChild(FrontierPanel.Button("[ Esc ]   Back", false, () => page.Back?.Invoke()));
+                else strip.AddChild(FrontierPanel.Label("[ Esc ]   Close", 15, Styles.Dust));
+                stack.AddChild(strip);
+            }
+            VBoxContainer header = category != null ? FrontierPanel.Heading(title) : Styles.Header(title);
             _title = header.GetChild<Label>(0);
+            if (category != null)
+            {
+                _title.AddThemeFontSizeOverride("font_size", 27);
+                _title.AddThemeColorOverride("font_color", new Color(FrontierPanel.White));
+            }
             stack.AddChild(header);
             // The header is the grip: drag the panel anywhere, and it stays
             // there across sessions (user://sa.cfg [panels]).
             // Parented to the title LABEL, not the header container: a
             // container lays its children out, and the grip would become a
             // zero-height row that nothing can press.
-            PanelMemory.Grip(Box, root, _key, header);
-            _body = Styles.Column(2);
+            if (!_paired && this is not MenuPage) PanelMemory.Grip(Box, root, _key, header);
+            _body = Styles.Column(category != null ? 8 : 2);
             stack.AddChild(_body);
             root.AddChild(Box);
         }
 
-        public bool Open => Box.Visible;
+        public virtual bool Open => Box.Visible;
 
         private readonly Label _title;
         /// <summary>Renames the header (one panel serving two stations).</summary>
@@ -205,12 +250,20 @@ namespace SpaceAdventure.Game.UI
 
         public virtual void Show(bool on)
         {
+            if (Box.Visible != on) Styles.Sound?.Invoke(on ? "ui.open" : "ui.close");
             Box.Visible = on;
             if (on)
             {
                 Rebuild();
-                RestorePosition();
+                Box.MoveToFront();
+                if (_paired) DockRight();
+                else if (this is not MenuPage) RestorePosition();
             }
+        }
+
+        protected void DockRight()
+        {
+            BackpackLayout.Place(Box, BackpackLayout.Width / 2 - BackpackLayout.Companion, BackpackLayout.Companion);
         }
 
         private void RestorePosition() => PanelMemory.Restore(Box, _root, _key, ref _restored);
@@ -222,7 +275,7 @@ namespace SpaceAdventure.Game.UI
         public Vector2 HeaderCentre => Box.GlobalPosition + new Vector2(Box.Size.X * 0.5f, 18f);
 
         /// <summary>Clears and repopulates the body from current state.</summary>
-        public void Rebuild()
+        public virtual void Rebuild()
         {
             foreach (Node child in _body.GetChildren())
             {
@@ -236,7 +289,8 @@ namespace SpaceAdventure.Game.UI
 
         protected Label Line(VBoxContainer body, string text, Color color, int size = 13)
         {
-            var l = Styles.Display_(text, size, color);
+            var l = this is ShopView or JournalView or BenchView
+                ? FrontierPanel.Label(text, size, color) : Styles.Display_(text, size, color);
             body.AddChild(l);
             return l;
         }
@@ -262,7 +316,7 @@ namespace SpaceAdventure.Game.UI
 
         public ShopView(Control root, Character character, Interaction interact, Icons icons,
             Func<ushort> nextSeq, Action<byte[]> send)
-            : base(root, "Quartermaster Vex", 440)
+            : base(root, "Quartermaster Vex", 800, 0.13f, category: "M A R K E T    /    TRADE")
         {
             _character = character;
             _interact = interact;
@@ -293,18 +347,21 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>Phase 13: STOCK or BUYBACK, WoW's two tabs.</summary>
-        private bool _buybackTab;
+        private bool _buybackTab, _affordable;
         /// <summary>The rig's tab switch.</summary>
         public void ShowBuyback(bool on) { _buybackTab = on; if (Open) Rebuild(); }
 
         protected override void Fill(VBoxContainer body)
         {
+            SetTitle(_character.Defs?.Planet?.Id == "haven" ? "Shopkeeper Mira" : "Quartermaster Vex");
             long credits = _character.Credits;
             var head = Styles.Row(8);
-            head.AddChild(Styles.Button("STOCK", !_buybackTab, () => { _buybackTab = false; Rebuild(); }));
-            head.AddChild(Styles.Button("BUYBACK", _buybackTab, () => { _buybackTab = true; Rebuild(); }));
+            head.AddChild(FrontierPanel.Button("STOCK", !_buybackTab, () => { _buybackTab = false; Rebuild(); }));
+            head.AddChild(FrontierPanel.Button("BUYBACK", _buybackTab, () => { _buybackTab = true; Rebuild(); }));
+            if (!_buybackTab)
+                head.AddChild(FrontierPanel.Button("Affordable only", _affordable, () => { _affordable = !_affordable; _scrollAt = 0; Rebuild(); }));
             head.AddChild(Styles.Grow(new Control()));
-            head.AddChild(Styles.Display_(credits < 0 ? "— cr" : $"{credits} cr", 14, Styles.Amber));
+            head.AddChild(FrontierPanel.Label(credits < 0 ? "— cr" : $"{credits} CR", 20, Styles.Amber));
             body.AddChild(head);
             body.AddChild(Styles.Gap(4));
 
@@ -314,7 +371,7 @@ namespace SpaceAdventure.Game.UI
             {
                 // Ten items of stock at 76 px each outrun a 720p frame: the
                 // list scrolls inside a fixed height, the wallet stays put.
-                var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 400), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+                var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 504), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
                 _scrollBox = scroll;
                 VScrollBar bar = scroll.GetVScrollBar();
                 int want = _scrollAt;
@@ -327,7 +384,7 @@ namespace SpaceAdventure.Game.UI
                 }
                 bar.Changed += Restore;
                 bar.ValueChanged += v => { if (restored) _scrollAt = (int)v; };
-                var list = Styles.Column(4);
+                var list = Styles.Column(8);
                 list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 scroll.AddChild(list);
                 foreach (var e in stock)
@@ -336,24 +393,25 @@ namespace SpaceAdventure.Game.UI
                     string item = e.Display;
                     int price = e.price;
                     SpaceAdventure.Net.Defs defs = _character.Defs;
-                    var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = item, Qty = 1 };
+                    var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Locker = true, CellSize = 62, Item = item, Qty = 1 };
                     bool owned = _character.Equipped.ContainsValue(item);
                     bool canAfford = credits < 0 || credits >= price;
                     // Phase 33: a capped row (the vendor's basic materials) says what today leaves.
                     string daily = _interact.DailyNote(e);
                     bool soldOut = daily == "sold out today";
+                    if (_affordable && (!canAfford || soldOut)) continue;
                     Control buy = canAfford && !soldOut
-                        ? Styles.Button("BUY", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin)); Rebuild(); })
-                        : Styles.Display_("—", 12, Styles.Dust);
+                        ? FrontierPanel.Button("Buy", true, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin)); Rebuild(); })
+                        : FrontierPanel.Label(soldOut ? "Sold out" : $"Need {price - credits} CR", 15, Styles.Dust);
                     int bulk = Interaction.BulkQty(defs.Item(e.item)?.StackMax ?? 1, price, credits, e.daily, _interact.DailyLeftFor(e));
                     if (bulk > 0 && !soldOut)
                     {
                         var both = Styles.Column(2);
                         both.AddChild(buy);
-                        both.AddChild(Styles.Button($"×{bulk}", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin, bulk)); Rebuild(); }));
+                        both.AddChild(FrontierPanel.Button($"{bulk} for {bulk * price} CR", false, () => { _send(_interact.BuyCmd(_nextSeq(), e.item, price, e.skin, bulk)); Rebuild(); }));
                         buy = both;
                     }
-                    var priceLab = Styles.Display_($"{price} cr", 13, canAfford ? Styles.Amber : Styles.Dust);
+                    var priceLab = FrontierPanel.Label($"{price} CR", 17, canAfford ? Styles.Amber : Styles.Dust);
                     priceLab.CustomMinimumSize = new Vector2(96, 0);
                     priceLab.HorizontalAlignment = HorizontalAlignment.Right;
                     Control priceCol = priceLab;
@@ -361,33 +419,35 @@ namespace SpaceAdventure.Game.UI
                     {
                         var col = Styles.Column(0);
                         col.AddChild(priceLab);
-                        var left = Styles.Display_(daily, 11, soldOut ? Styles.Danger : Styles.Dust);
+                        var left = FrontierPanel.Label(daily, 11, soldOut ? Styles.Danger : Styles.Dust);
                         left.HorizontalAlignment = HorizontalAlignment.Right;
                         col.AddChild(left);
                         priceCol = col;
                     }
-                    list.AddChild(Styles.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
-                        defs.ItemName(item) + (owned ? "  ·  worn" : ""), Styles.Rarity(defs.ItemRarity(item)),
+                    list.AddChild(FrontierPanel.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
+                        defs.ItemName(item) + (owned ? "  ·  worn" : ""),
                         defs.Item(item)?.Desc ?? "", priceCol, buy));
                 }
+                if (_affordable && list.GetChildCount() == 0)
+                    list.AddChild(FrontierPanel.Label("Nothing available at this balance. Show all stock to compare prices.", 16, Styles.Dust));
                 body.AddChild(scroll);
             }
             if (!string.IsNullOrEmpty(_interact.Status))
                 Line(body, _interact.Status, Styles.Dust);
             body.AddChild(Styles.Gap(4));
-            Line(body, "hover for details  ·  right-click a bag item to sell it  ·  F closes", Styles.Dust, 11);
+            Line(body, "Right-click a backpack item to sell one   •   Shift + right-click to sell the stack", Styles.Dust);
         }
 
         /// <summary>What was sold this session, newest first, each at what the shop paid.</summary>
         private void FillBuyback(VBoxContainer body)
         {
             var entries = _interact.Buyback;
-            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 400), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-            var list = Styles.Column(4);
+            var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 504), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var list = Styles.Column(8);
             list.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             scroll.AddChild(list);
             if (entries == null || entries.Length == 0)
-                list.AddChild(Styles.Display_("nothing sold yet", 12, Styles.Dust));
+                list.AddChild(FrontierPanel.Label("nothing sold yet", 12, Styles.Dust));
             else
                 for (int i = entries.Length - 1; i >= 0; i--)
                 {
@@ -395,16 +455,16 @@ namespace SpaceAdventure.Game.UI
                     string item = e.Display;
                     SpaceAdventure.Net.Defs defs = _character.Defs;
                     // Phase 29: an instance row is that very item (its quality and maker on hover), bought back by uid.
-                    var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Item = item, Qty = e.qty, Inst = e };
+                    var slot = new ItemSlot { Defs = defs, Icons = _icons, Static = true, Locker = true, CellSize = 62, Item = item, Qty = e.qty, Inst = e };
                     bool canAfford = _character.Credits < 0 || _character.Credits >= e.price;
                     Control back = canAfford
-                        ? Styles.Button("BUY BACK", false, () => { _send(_interact.BuybackCmd(_nextSeq(), e)); Rebuild(); })
-                        : Styles.Display_("—", 12, Styles.Dust);
-                    var priceLab = Styles.Display_($"{e.price} cr", 13, canAfford ? Styles.Amber : Styles.Dust);
+                        ? FrontierPanel.Button("Buy back", true, () => { _send(_interact.BuybackCmd(_nextSeq(), e)); Rebuild(); })
+                        : FrontierPanel.Label("—", 12, Styles.Dust);
+                    var priceLab = FrontierPanel.Label($"{e.price} CR", 17, canAfford ? Styles.Amber : Styles.Dust);
                     priceLab.CustomMinimumSize = new Vector2(60, 0);
                     priceLab.HorizontalAlignment = HorizontalAlignment.Right;
-                    list.AddChild(Styles.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
-                        defs.ItemName(item) + (e.qty > 1 ? $"  ×{e.qty}" : ""), Styles.Rarity(defs.ItemRarity(item)),
+                    list.AddChild(FrontierPanel.Card(Styles.Rarity(defs.ItemRarity(item)), slot,
+                        defs.ItemName(item) + (e.qty > 1 ? $"  ×{e.qty}" : ""),
                         "sold this session  ·  the shop's price, no markup", priceLab, back));
                 }
             body.AddChild(scroll);
@@ -423,10 +483,43 @@ namespace SpaceAdventure.Game.UI
     }
 
     /// <summary>
-    /// Escape with nothing open: the game menu (WoW's). Return, settings,
-    /// quit. Escape again returns.
+    /// Centered pages in the Escape menu share the same backdrop and navigation.
     /// </summary>
-    public sealed class GameMenuView : ModalView
+    public abstract class MenuPage : ModalView
+    {
+        private readonly ColorRect shade = new() { Color = new Color("020e1c99"), Visible = false };
+        private readonly int width;
+        public System.Action Back;
+
+        protected MenuPage(Control root, string title, int width, string category)
+            : base(root, title, width, .5f, category: category)
+        {
+            this.width = width;
+            root.AddChild(shade);
+            shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        }
+
+        public override void Show(bool on)
+        {
+            shade.Visible = on;
+            if (on) shade.MoveToFront();
+            base.Show(on);
+            if (on) Styles.PinAt(Box, .5f, .5f, width, growV: Control.GrowDirection.Both);
+        }
+
+        protected static VBoxContainer Section(HBoxContainer parent, string title)
+        {
+            var frame = new PanelContainer();
+            frame.AddThemeStyleboxOverride("panel", FrontierPanel.Surface("102938", "35566a", 18));
+            parent.AddChild(Styles.Grow(frame));
+            var column = Styles.Column(8);
+            frame.AddChild(column);
+            column.AddChild(FrontierPanel.Heading(title));
+            return column;
+        }
+    }
+
+    public sealed class GameMenuView : MenuPage
     {
         private readonly System.Action _onQuit;
         private readonly System.Action _onSettings;
@@ -438,7 +531,7 @@ namespace SpaceAdventure.Game.UI
         public GameMenuView(Control root, System.Action onQuit, System.Action onSettings = null,
                             System.Action onCharacters = null, System.Func<bool> hasCharacters = null,
                             System.Action onControls = null)
-            : base(root, "Menu", 260, 0.30f)
+            : base(root, "Game menu", 464, "S U N W A R D    /    D I V I D E")
         {
             _onQuit = onQuit;
             _onSettings = onSettings;
@@ -449,27 +542,29 @@ namespace SpaceAdventure.Game.UI
 
         protected override void Fill(VBoxContainer body)
         {
-            body.AddChild(Styles.Gap(2));
-            body.AddChild(Styles.Button("RETURN TO GAME", false, () => Show(false)));
+            Button ActionRow(string text, System.Action action, bool primary = false)
+            {
+                var button = FrontierPanel.Button(text, primary, action);
+                button.CustomMinimumSize = new(0, 54);
+                button.AddThemeFontSizeOverride("font_size", 19);
+                body.AddChild(button);
+                return button;
+            }
+
             body.AddChild(Styles.Gap(4));
-            if (_onSettings != null)
-            {
-                body.AddChild(Styles.Button("SETTINGS", false, () => { Show(false); _onSettings(); }));
-                body.AddChild(Styles.Gap(4));
-            }
-            if (_onControls != null)
-            {
-                body.AddChild(Styles.Button("CONTROLS", false, () => { Show(false); _onControls(); }));
-                body.AddChild(Styles.Gap(4));
-            }
+            ActionRow("Return to game", () => Show(false), true);
+            if (_onSettings != null) ActionRow("Settings", () => { Show(false); _onSettings(); });
+            if (_onControls != null) ActionRow("Controls", () => { Show(false); _onControls(); });
+            body.AddChild(Styles.Gap(8));
+            body.AddChild(FrontierPanel.Heading("Session"));
             if (_onCharacters != null && (_hasCharacters?.Invoke() ?? true))
-            {
-                body.AddChild(Styles.Button("CHARACTERS", false, () => { Show(false); _onCharacters(); }));
-                body.AddChild(Styles.Gap(4));
-            }
-            body.AddChild(Styles.Button("QUIT GAME", true, _onQuit));
+                ActionRow("Return to character select", () => { Show(false); _onCharacters(); }).Name = "ReturnToCharacters";
+            var quit = ActionRow("Quit game", _onQuit);
+            quit.AddThemeColorOverride("font_color", new Color("ffac99"));
             body.AddChild(Styles.Gap(6));
-            Line(body, "Esc returns", Styles.Dust, 11);
+            var note = FrontierPanel.Label("The world stays live while this menu is open.", 16, Styles.Dust);
+            note.HorizontalAlignment = HorizontalAlignment.Center;
+            body.AddChild(note);
         }
     }
 }

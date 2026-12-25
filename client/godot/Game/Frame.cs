@@ -10,6 +10,15 @@
 // (art/README.md, and glTF's own convention), the Sim faces +Z. So a loaded
 // model is parented under one node carrying ModelFlip, in AssetRegistry and
 // nowhere else. Box models in Models.cs are authored +Z-forward and need none.
+//
+// Where things are drawn is another matter. Godot counts in 32 bits: 300 km
+// from its zero that is steps of 3 cm, and a cockpit shakes. So the picture has
+// an Origin of its own that follows us in open space (docs/SERVER-MESH.md
+// "Cruise and the borders"). Two kinds of Vector3 come of it:
+//   - drawn: what GlobalPosition says. Draw and Where convert.
+//   - a place's own: inside the scenery node (terrain, buildings, station), on
+//     the map, and every direction. ToGodot and ToSim convert.
+// Near the middle of a place the origin is zero and the two are the same.
 
 using Godot;
 using SpaceAdventure.Sim;
@@ -21,6 +30,35 @@ namespace SpaceAdventure.Game
         public static Vector3 ToGodot(Vec3 v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);
 
         public static Vec3 ToSim(Vector3 v) => new Vec3(v.X, v.Y, v.Z);
+
+        /// <summary>The point of the place that is drawn at zero. Boot.MoveOrigin alone sets it, with all that is drawn.</summary>
+        public static Vec3 Origin;
+
+        /// <summary>Where a point of the place is drawn.</summary>
+        public static Vector3 Draw(Vec3 pos) => ToGodot(pos - Origin);
+
+        /// <summary>The point of the place that is drawn here.</summary>
+        public static Vec3 Where(Vector3 drawn) => ToSim(drawn) + Origin;
+
+        /// <summary>Which way is up at a drawn point: away from the middle of the place.</summary>
+        public static Vector3 Up(Vector3 drawn) => ToGodot(Where(drawn).Normalized());
+
+        /// <summary>A drawn node in the place's own coordinates, for the map and what is told apart by its site.</summary>
+        public static Vector3 Site(Node3D node) => ToGodot(Where(node.GlobalPosition));
+
+        /// <summary>So far from the middle the origin stays there: a planet, its station and their shaders never see it move.</summary>
+        public const double Still = 8000;
+
+        /// <summary>How far we get from the origin before it follows: steps of a quarter millimetre.</summary>
+        public const double Follow = 2000;
+
+        /// <summary>The origin for someone at eye. Whole metres, so that moving it rounds nothing.</summary>
+        public static Vec3 OriginFor(Vec3 eye)
+        {
+            if (eye.Length < (Origin.Length > 0 ? Still - 500 : Still)) return Vec3.Zero;
+            return (eye - Origin).Length < Follow ? Origin
+                : new Vec3(System.Math.Round(eye.X), System.Math.Round(eye.Y), System.Math.Round(eye.Z));
+        }
 
         /// <summary>A Sim quaternion (x, y, z, w) as a Godot basis, verbatim.</summary>
         public static Basis BasisOf(Quat q) =>

@@ -9,13 +9,10 @@ package sim
 import (
 	"math"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
-
-// CrewSizeShip is crew_size_ship (GDD "Seats and occupancy"): seat 1 the
-// pilot, seats 2–3 passengers.
-const CrewSizeShip = 3
 
 // PadDist is pad_dist (GDD "Phase 5"): the landing pad sits this far from
 // spawn along the spawn bearing rotated −90° about up — perpendicular to
@@ -41,27 +38,33 @@ type ShipState struct {
 	Grounded bool
 	Space    bool
 
+	// Held stops the ship where it is while its crossing to another host is
+	// decided (docs/SERVER-MESH.md). Never on a single host.
+	Held bool
+
+	// Rail is a ship that somebody else moves along a path, the scheduled shuttle
+	// (docs/SHUTTLE.md): it has no flight model.
+	Rail bool
+
 	// This tick's sanitised pilot input, written by the gateway before
 	// World.Step and zero whenever seat 1 is empty — the unpiloted ship
 	// coasts and stops on the same step, no special case.
 	Thrust, Roll, YawRate, PitchRate float64
-	Boost                            bool
+	Boost, Cruise                    bool
+
+	// Charge is the ticks the cruise drive has charged, Cruising whether it
+	// runs (GDD "Cruise drive"). Never both. The charge is not on the wire.
+	Charge   int
+	Cruising bool
 
 	// EffMult is the pilot's Piloting efficacy (Phase 11), 0 = 1.0 identity.
 	// Scales thrust response (handling); both sims apply it the same.
 	EffMult float64
-
-	// Owner is the stable identity key of the player who bought this ship
-	// (GDD "Ownership": one ship per owner, spawned on purchase or join).
-	Owner string
-	// OwnerName is the owner's display name, for the spawn row (loop
-	// polish 2: the client offers a hold only on its own vehicle).
-	OwnerName string
 }
 
-// NewShipState builds a parked ship's state for the given owner.
-func NewShipState(owner string) *ShipState {
-	return &ShipState{SeatBank: SeatBank{Crew: CrewSizeShip}, Grounded: true, Owner: owner}
+// NewShipState builds a parked ship's state.
+func NewShipState(def *defs.Vehicle) *ShipState {
+	return &ShipState{SeatBank: SeatBank{Def: def}, Grounded: true}
 }
 
 func (s *ShipState) Bank() *SeatBank { return &s.SeatBank }
@@ -76,9 +79,7 @@ func SpawnShip(t *terrain.Field, occupied []Vec) (pos Vec, quat Quat) {
 	return padScan(t, up0, bearing, PadDist, 10, 7, occupied)
 }
 
-// ShipItemID is the item whose possession IS ship ownership (GDD
-// "Ownership") — purchase, refusals and persistence are the Phase 2 shop
-// machinery unchanged.
-const ShipItemID = "ship.v1"
+// ShipID is the scout ship, the one ship there is: what a station lends.
+const ShipID = "ship.v1"
 
 var _ = protocol.EntityTypeShip // the kind flight.go registers against

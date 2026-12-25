@@ -78,15 +78,17 @@ func (r *cmdRate) allow(now time.Time) bool {
 // and look direction (for the interaction re-check), and a lookup from a
 // shop NPC's entity_id to its archetype and world position.
 type cmdWorld struct {
-	Player *store.Player
-	Reg    *defs.Registry
-	Pos    sim.Vec
-	Up     sim.Vec
-	Look   sim.Vec
+	BenchBonus func(string) int
+	Player     *store.Player
+	Reg        *defs.Registry
+	Pos        sim.Vec
+	Up         sim.Vec
+	Look       sim.Vec
 	// Throw launches a thrown charge from the player's hand along Look
 	// (use.go). Takes s.mu itself. Nil in fixtures that never throw.
 	Throw   func(item string, t defs.Throw)
 	FindNPC func(entityID uint32) (npc defs.NPC, pos sim.Vec, ok bool)
+	Loot    func(lootRequest, map[string]int) (int, []store.Stack, string)
 	// FindNode resolves a resource node (Phase 12): its def, position and
 	// remaining yields. Nil in registries that place none.
 	FindNode func(entityID uint32) (node defs.Node, pos sim.Vec, health int, ok bool)
@@ -96,8 +98,9 @@ type cmdWorld struct {
 	// server RNG. All take s.mu themselves. Nil in fixtures that never
 	// gather or craft.
 	Busy         func() bool
+	OwnsMany     func() bool // vehicles, too many to make another
 	Gather       func(node uint32, ticks int, hand bool) bool
-	Craft        func(r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool
+	Craft        func(at uint32, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool
 	CancelGather func() bool
 	Rand         func() float64
 	// Phase 13 (use.go): the connection's vitals and cooldowns live under
@@ -266,6 +269,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if !inRange(w, npc, pos) {
 			return refuse("out_of_range")
 		}
+		if npc.Kind == "board" {
+			return refuse(sim.ReasonNoStock)
+		}
 		out := map[string]any{"stock": npc.Stock}
 		if w.DailyLeft != nil { // Phase 33: what today's caps leave this character
 			left := map[string]int{}
@@ -366,6 +372,8 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 
 	case protocol.OpInventory:
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
+			"bench":     progressOf(w.Player.BenchOrder, now),
+			"forge":     progressOf(w.Player.ForgeOrder, now),
 			"credits":   w.Player.Credits,
 			"inventory": w.Player.Inventory,
 			"equipped":  w.Player.Equipped,
@@ -504,9 +512,10 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		// wrong_station, locked in its skill, the first unit's materials,
 		// room for its output.
 		var body struct {
-			NPC    uint32 `json:"npc"`
-			Recipe string `json:"recipe"`
-			Qty    int    `json:"qty"`
+			NPC     uint32 `json:"npc"`
+			Recipe  string `json:"recipe"`
+			Collect bool   `json:"collect"`
+			Qty     int    `json:"qty"`
 			// Phase 33: which grades the units spend — "low" (default:
 			// lowest first, keep the good stuff) or "high".
 			Pick string `json:"pick"`
@@ -539,6 +548,23 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if w.Busy != nil && w.Busy() {
 			return refuse("busy")
 		}
+		slot := &w.Player.BenchOrder
+		if station == "forge" {
+			slot = &w.Player.ForgeOrder
+		}
+		if body.Collect {
+			order := *slot
+			if station != "bench" && station != "forge" {
+				return refuse("wrong_station")
+			}
+			if order == nil || now.UnixMilli() < order.ReadyMS {
+				return refuse("not_ready")
+			}
+			if err := takeTray(w.Reg, w.Player, slot); err != nil {
+				return refuseErr(err)
+			}
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: nil, "collected": order.Recipe}))
+		}
 		if !known {
 			return refuse(sim.ReasonUnknownRecipe)
 		}
@@ -552,8 +578,20 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		if err := sim.CraftCheckPick(w.Player, r, skillLevel(w.Player, r.Skill), pick, w.Reg); err != nil {
 			return refuseErr(err)
 		}
+		if r.Station == "bench" || r.Station == "forge" {
+			if *slot != nil {
+				return refuse("tray_occupied")
+			}
+			if err := startBench(w.Reg, w.Player, r, body.Qty, pick, now, w.BenchBonus); err != nil {
+				return refuseErr(err)
+			}
+			return reply(protocol.StatusOK, encodeJSON(map[string]any{station: progressOf(*slot, now)}))
+		}
 		if w.Craft == nil {
 			return refuse("busy")
+		}
+		if r.Output.Vehicle != "" && w.OwnsMany != nil && w.OwnsMany() {
+			return refuse(reasonTooMany)
 		}
 		// The first unit starts now: its inputs leave the bag with the reply.
 		equipped := make(map[string]store.Stack, len(w.Player.Equipped))
@@ -565,7 +603,7 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 			return refuseErr(err)
 		}
 		duration := craftDuration(w.Reg, w.Player, r)
-		if !w.Craft(r, body.Qty, craftTicks(duration), pick, taken) {
+		if !w.Craft(body.NPC, r, body.Qty, craftTicks(duration), pick, taken) {
 			sim.ReturnStacks(w.Player, taken, w.Reg)
 			w.Player.Equipped = equipped
 			sim.PruneEquipped(w.Player)
@@ -718,6 +756,9 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		} else if body.Side != "" {
 			return reply(protocol.StatusMalformed, nil)
 		}
+		if st.Shut != "" {
+			return refuse(st.Shut)
+		}
 		if !st.Mine && !st.Party && !st.Bag {
 			return refuse("not_yours") // a dropped bag is anyone's (Phase 31)
 		}
@@ -850,6 +891,25 @@ func handleCmd(rate *cmdRate, now time.Time, req protocol.Cmd, w cmdWorld) proto
 		return reply(protocol.StatusOK, encodeJSON(map[string]any{
 			"bill": res.Bill, "pct": res.Pct, "inventory": w.Player.Inventory,
 		}))
+
+	case protocol.OpLoot:
+		var body lootRequest
+		if !decodeStrict(req.Data, &body) || body.Target == 0 || !body.valid() {
+			return reply(protocol.StatusMalformed, nil)
+		}
+		if w.Loot == nil {
+			return reply(protocol.StatusNotFound, nil)
+		}
+		if w.Busy != nil && w.Busy() {
+			return refuse("busy")
+		}
+		items := map[string]int{}
+		count, contents, reason := w.Loot(body, items)
+		if reason != "" {
+			return refuse(reason)
+		}
+		return reply(protocol.StatusOK, encodeJSON(map[string]any{"inventory": w.Player.Inventory, "equipped": w.Player.Equipped,
+			"target": body.Target, "contents": contents, "remaining": len(contents) > 0, "items": items, "collected": count}))
 
 	case protocol.OpDrop:
 		// Phase 29: an instance (uid) or qty of a stackable leaves the bag

@@ -37,6 +37,26 @@ namespace SpaceAdventure.Game
 
         /// <summary>The live priority offer, null when none/claimed away.</summary>
         public string PriorityMission;
+
+        // A pin controls navigation only. Empty means the player explicitly cleared the tracker.
+        private string tracked;
+        public string Tracked
+        {
+            get
+            {
+                if (tracked == "") return null;
+                if (tracked != null && State.TryGetValue(tracked, out var current) && current.active) return tracked;
+                foreach (var pair in State)
+                    if (pair.Value.active) return tracked = pair.Key;
+                return tracked = null;
+            }
+        }
+
+        public void ToggleTracking(string id)
+        {
+            if (State.TryGetValue(id, out var mission) && mission.active)
+                tracked = Tracked == id ? "" : id;
+        }
         public string PriorityPoi;
         public float PriorityUntil; // (float)Clock.Now when the toast stops shouting
 
@@ -225,7 +245,8 @@ namespace SpaceAdventure.Game
     /// <summary>The party roster and the pending invite, from events.</summary>
     public sealed class PartyState
     {
-        public readonly List<(uint id, string name)> Members = new List<(uint, string)>();
+        /// <summary>id is 0 for one who is not drawn here: in another place, or away.</summary>
+        public readonly List<(uint id, string name, string place, bool away)> Members = new List<(uint, string, string, bool)>();
         public uint PendingFrom;
         public string PendingName = "";
         public float PendingAt = -999f;
@@ -239,7 +260,28 @@ namespace SpaceAdventure.Game
             var members = parsed["members"];
             if (members == null) return;
             foreach (var m in members)
-                Members.Add(((uint)m["id"], (string)m["name"]));
+                Members.Add(((uint)m["id"], (string)m["name"], (string)m["place"] ?? "", (bool?)m["away"] ?? false));
+        }
+
+        /// <summary>We crossed to another host: everyone has the id they have there, until it says more.</summary>
+        public void Arrive(IReadOnlyDictionary<uint, uint> ids)
+        {
+            for (int i = 0; i < Members.Count; i++)
+            {
+                var m = Members[i];
+                Members[i] = (ids.TryGetValue(m.id, out uint now) ? now : 0, m.name, m.place, m.away);
+            }
+        }
+
+        /// <summary>Where a member is that is not here, "" when they are.</summary>
+        public static string Where((uint id, string name, string place, bool away) m, IEnumerable<PlaceDef> places)
+        {
+            if (m.away) return "offline";
+            if (m.place == "") return "";
+            if (places != null)
+                foreach (PlaceDef p in places)
+                    if (p.Id == m.place) return p.Name;
+            return m.place;
         }
 
         public void OnInvited(string data)

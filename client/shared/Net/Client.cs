@@ -89,6 +89,16 @@ namespace SpaceAdventure.Net
         /// <summary>Our own entity id, from hello_ack. Zero until joined.</summary>
         public uint EntityId { get; private set; }
 
+        /// <summary>A crossing gave our body a new id (`transfer` arrive). Main thread.</summary>
+        public void Rename(uint id) => EntityId = id;
+
+        /// <summary>
+        /// While a crossing is decided, only `input` and `transfer_ready` go
+        /// out: no other frame is sure which host would get it
+        /// (docs/SERVER-MESH.md "The gate"). A new hello_ack ends it.
+        /// </summary>
+        public volatile bool Held;
+
         /// <summary>Server tick rate and world seed, from hello_ack.</summary>
         public ushort TickHz { get; private set; }
         public uint WorldSeed { get; private set; }
@@ -135,6 +145,7 @@ namespace SpaceAdventure.Net
         {
             var socket = _socket;
             if (socket == null || socket.State != WebSocketState.Open) return;
+            if (Held && frame[0] != Msg.Input && frame[0] != Msg.TransferReady) return;
             try
             {
                 await SendAsync(socket, frame, _cts?.Token ?? CancellationToken.None).ConfigureAwait(false);
@@ -299,6 +310,7 @@ namespace SpaceAdventure.Net
                         return true;
                     }
                     EntityId = ack.EntityId;
+                    Held = false;
                     TickHz = ack.TickHz;
                     WorldSeed = ack.WorldSeed;
                     State = LinkState.Joined;
@@ -361,17 +373,22 @@ namespace SpaceAdventure.Net
 
         public void Dispose()
         {
-            try { _cts?.Cancel(); } catch { /* already gone */ }
+            // Say goodbye before cancelling: a cancelled receive aborts the
+            // socket, no close frame goes out, and the server cannot tell
+            // quitting from a lost connection (which keeps the character in
+            // the world for a while, docs/SERVER-MESH.md "Connections").
             var socket = _socket;
             if (socket != null && socket.State == WebSocketState.Open)
             {
                 try
                 {
-                    socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None)
-                          .GetAwaiter().GetResult();
+                    using var limit = new CancellationTokenSource(1000);
+                    Task.Run(() => socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", limit.Token))
+                        .GetAwaiter().GetResult();
                 }
                 catch { /* closing a dead socket is not an error worth raising */ }
             }
+            try { _cts?.Cancel(); } catch { /* already gone */ }
             _cts?.Dispose();
             _sendLock.Dispose();
             State = LinkState.Idle;

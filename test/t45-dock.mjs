@@ -77,7 +77,8 @@ const EV_PARTY_UPDATE = 0x0009, EV_PARTY_INVITED = 0x000b
 // worth so the second craft is refused for no_space with the materials in
 // the bag, not for missing_materials.
 const RB = Object.fromEntries(JSON.parse(readFileSync(join(ROOT, 'server/data/recipes.json'), 'utf8')).recipes.map((r) => [r.id, r]))
-const ROVER_SEED = RB['recipe.vehicle.rover'].inputs.map(({ item, qty }) => `${item}=${qty * 2}`)
+const ROVER = RB['recipe.vehicle.rover'].inputs
+const ROVER_SEED = ROVER.map(({ item, qty }) => `${item}=${qty * 2}`)
 const START = ['credits=0,site.dock=1,structure.chest=1,ammo.cell=10,mat.plate.steel=50,mat.wiring=50,mat.ingot.iron=50,mat.core=4', ...ROVER_SEED].join(',')
 const BILL = { 'mat.plate.steel': 60, 'mat.wiring': 24, 'mat.ingot.iron': 20, 'mat.core': 4 }
 const UNITS = Object.values(BILL).reduce((a, b) => a + b, 0) // 108
@@ -365,7 +366,7 @@ try {
   // ---- 1. build, start, accounts, join, defs
   const bin = build()
   check('server builds', true, bin)
-  const port = await freePort(), dbUrl = `sqlite://${join(tmp, 't45.db')}`
+  const port = await freePort(), dbUrl = process.env.T45_DATABASE_URL || `sqlite://${join(tmp, 't45.db')}`
   const env1 = { DATABASE_URL: dbUrl, SA_START: START }
   servers.main = await startServer(bin, port, env1, 'server 1')
   check('server 1 up (store, accounts only)', true, `:${port}`)
@@ -375,13 +376,13 @@ try {
   A = await joinGame(WS, charA, charA.token)
   B = await joinGame(WS, charB, charB.token)
   const items = A.defs.items ?? {}
-  const site = items['site.dock'], dockI = items['structure.dock'], roverI = items['vehicle.rover']
+  const site = items['site.dock'], dockI = items['structure.dock'], roverI = A.defs.vehicles?.find((v) => v.id === 'vehicle.rover')
   check('defs: site.dock is a structure with the 6 m footprint and the four-line bill',
     site?.kind === 'structure' && site.site?.becomes === 'structure.dock' && site.site?.footprint === 6 &&
     billIs(site.site?.bill, BILL), J(site && { kind: site.kind, site: site.site }))
-  check('defs: structure.dock is station dock, both demolish; vehicle.rover is kind vehicle',
-    dockI?.kind === 'structure' && dockI.station === 'dock' && dockI.demolish === true && site?.demolish === true && roverI?.kind === 'vehicle' && roverI.stack_max === 1,
-    J([dockI && { station: dockI.station, demolish: dockI.demolish }, site?.demolish, roverI && { kind: roverI.kind, stack_max: roverI.stack_max }]))
+  check('defs: structure.dock is station dock, both demolish; vehicle.rover is a vehicle and no item',
+    dockI?.kind === 'structure' && dockI.station === 'dock' && dockI.demolish === true && site?.demolish === true && roverI?.moves === 'ground' && !items['vehicle.rover'],
+    J([dockI && { station: dockI.station, demolish: dockI.demolish }, site?.demolish, roverI && { moves: roverI.moves }]))
   const R = Object.fromEntries((A.defs.recipes ?? []).map((r) => [r.id, r]))
   const roverR = R['recipe.vehicle.rover'], shipR = R['recipe.ship.v1'], siteR = R['recipe.site.dock']
   // Phase 33 skill gates (common 1, uncommon 3, rare 5, epic 10).
@@ -400,7 +401,7 @@ try {
   check('the world rovers before anyone owns one', true, `${roversAtJoin.length} type-5 spawns`)
 
   // ---- 2. no ship at Vex
-  const vex = [...A.spawns].find(([, v]) => v.type === TYPE_NPC && v.data === 'npc.quartermaster')?.[0]
+  const vex = [...A.spawns].find(([, v]) => v.type === TYPE_NPC && v.data === 'npc.mira')?.[0]
   check('Quartermaster Vex is in the spawns', !!vex, '')
   const dVex = await walkTo(A, () => A.ents.get(vex).pos, 1.8, 20000)
   await faceAt(A, A.ents.get(vex).pos, 1.7)
@@ -518,13 +519,12 @@ try {
   check('craft_end done vehicle.rover within 35 s', rc.ends[0]?.reason === 'done' && rc.ends[0].item === 'vehicle.rover' && Date.now() - tc < 35000,
     `${J(rc.ends)} in ${((Date.now() - tc) / 1000).toFixed(1)} s (recipe ${roverR.seconds} s)`)
   const bagR = await bag(A)
-  check('the rover is in A\'s bag', count(bagR, 'vehicle.rover') === 1, bagKey(bagR))
+  check('nothing enters A\'s bag, and one rover is paid for', count(bagR, 'vehicle.rover') === 0 && ROVER.every(({ item, qty }) => count(bagR, item) === qty), bagKey(bagR))
   const newRover = await wait(() => A.ofType(TYPE_VEHICLE).find((v) => !roversBefore.has(v.id) && A.ents.get(v.id)), 4000)
   const roverPos = newRover && A.ents.get(newRover.id).pos
   check('a new type-5 vehicle spawns within 8 m of the dock', !!newRover && dist(roverPos, dockPos) <= 8,
     newRover ? `id ${newRover.id} data ${J(newRover.data)} ${dist(roverPos, dockPos).toFixed(2)} m from the dock` : `none new (${J([...roversBefore])})`)
   check('B sees the rover too', !!(await wait(() => B.spawns.get(newRover.id)?.type === TYPE_VEHICLE, 3000)), '')
-  refused('a second rover craft: no_space (one per owner)', await A.call(OP.CRAFT, { npc: dockId, recipe: roverR.id, qty: 1 }), 'no_space')
 
   // ---- 11. demolish
   await approach(B, dockId, 2.6)
@@ -538,7 +538,7 @@ try {
   check('pick_up_end ok after ~3 s', end?.ok === true && end.structure === dockId && Date.now() - tD >= 2800, `${J(end && { ...end, inventory: undefined })} ${((Date.now() - tD) / 1000).toFixed(1)} s`)
   check('nothing comes back: the bag is exactly what it was', bagKey(end?.inventory) === bagKey(bagD) && bagKey(await bag(A)) === bagKey(bagD), `${bagKey(bagD)} → ${bagKey(end?.inventory)}`)
   check('B sees the dock despawn', !!(await wait(() => B.despawned.includes(dockId), 3000)), '')
-  check('the rover stays (owning the item is owning it)', !!A.spawns.get(newRover.id), '')
+  check('the rover stays', !!A.spawns.get(newRover.id), '')
 
   // ---- 12. a new site, half built
   const sp2 = await placeSomewhere(A, 'site.dock', 'A site 2', 6)

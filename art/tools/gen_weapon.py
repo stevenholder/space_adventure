@@ -175,25 +175,55 @@ PISTOL_BODY = (0.40, 0.42, 0.46)
 
 
 def build_pistol():
-    """Pocket Pulser: a blocky slide over a frame, raked grip, a glowing
-    cell in the grip base."""
-    t = []
-    t += box(0.0, 0.105, -0.075, 0.03, 0.035, 0.19, PISTOL_BODY)  # slide
-    t += box(0.0, 0.076, -0.06, 0.028, 0.028, 0.15, METAL)     # frame: a 28 mm flat under the slide, room for two thumbs
-    t += PISTOL_GRIP()  # grip
-    t += box(0.0, -0.024, 0.035, 0.03, 0.012, 0.045, ACCENT)   # cell in the grip base (under the raked grip)
-    t += box(0.0, 0.06, -0.035, 0.012, 0.02, 0.012, METAL)     # trigger
-    # Trigger guard: a bar from the grip's front to a strut down from the
-    # frame, 27 mm under the frame -- a finger's width and some. (The old bar
-    # floated 12 mm under the frame: no finger fits there, so every hold
-    # put one through it. human.py solve_hold closes the hand on this.)
-    t += box(0.0, 0.040, -0.047, 0.006, 0.006, 0.082, METAL)   # guard bar, into the grip's front
-    t += box(0.0, 0.0545, -0.085, 0.006, 0.035, 0.006, METAL)  # guard front, up into the frame
-    t += box(0.0, 0.105, -0.175, 0.02, 0.02, 0.012, METAL)     # muzzle face
-    t += box(-0.008, 0.13, -0.005, 0.006, 0.014, 0.012, METAL)  # rear notch
-    t += box(0.008, 0.13, -0.005, 0.006, 0.014, 0.012, METAL)
-    t += box(0.0, 0.13, -0.16, 0.006, 0.014, 0.01, ACCENT)     # front post
+    """Fixed lower, trigger guard, barrel and grip. Moving pieces are separate nodes."""
+    t = PISTOL_GRIP()
+    t += box(0, .076, -.06, .028, .028, .15, (.19,.235,.27))
+    t += box(0, .06, -.035, .009, .02, .01, PULSE_BRASS)
+    t += box(0, .040, -.047, .006, .006, .082, METAL)
+    t += box(0, .0545, -.085, .006, .035, .006, METAL)
+    t += box(0, .105, -.166, .021, .021, .028, METAL)
+    t += box(0, .105, -.18, .014, .014, .001, PULSE_DARK)
     return t
+
+
+PULSE_DARK = (.08,.115,.15)
+PULSE_BRASS = (.92,.51,.18)
+PULSE_LIGHT = (.25,.98,.91)
+
+
+def pulser_parts(node):
+    # Eight-sided slide, cut-back upper shoulders catching the key light.
+    profile = [(-.013,.087),(.013,.087),(.017,.091),(.017,.114),
+               (.010,.1225),(-.010,.1225),(-.017,.114),(-.017,.091)]
+    front, rear = [[(x,y,z) for x,y in profile] for z in (-.17,.02)]
+    t = []
+    for i in range(8):
+        a,b,c,d = front[i-1],front[i],rear[i],rear[i-1]
+        col = (PULSE_DARK, PULSE_DARK, METAL, (.26,.34,.40), BODY, PISTOL_BODY, BODY, (.26,.34,.40))[i]
+        t.extend([(a,b,c,col),(a,c,d,col)])
+    for i in range(1,7):
+        t.extend([(rear[0],rear[i],rear[i+1],PULSE_DARK),
+                  (front[0],front[i+1],front[i],PULSE_DARK)])
+    # Recessed thermal strips, copper heat sinks, luminous rear sight inserts.
+    for side in (-1,1):
+        t += box(side*.0171,.103,-.106,.001,.016,.095,PULSE_DARK)
+        t += box(side*.0177,.103,-.103,.001,.003,.068,PULSE_LIGHT)
+        for i in range(4):
+            fin = tilt_x(box(0,0,0,.002,.02,.004,PULSE_BRASS if i==0 else PULSE_DARK),-18)
+            t += shift(fin,side*.0174,.103,.010-i*.01)
+        t += box(side*.008,.1295,-.005,.006,.015,.012,PULSE_DARK)
+        t += box(side*.008,.133,.0013,.003,.003,.001,PULSE_LIGHT)
+    t += box(0,.1295,-.16,.005,.015,.01,PULSE_BRASS)
+    t += box(0,.134,-.1545,.003,.005,.0015,PULSE_LIGHT)
+    t += box(0,.105,.0205,.019,.018,.002,METAL)
+    t += box(0,.105,.022,.012,.004,.0015,PULSE_LIGHT)
+    t += box(0,.1232,-.079,.004,.001,.053,PULSE_BRASS)
+    node.child("pulserSlide").add("opaque",t)
+    cell = box(0,-.024,.035,.03,.012,.045,PULSE_BRASS)
+    cell += shift(tilt_x(box(0,0,0,.021,.078,.029,METAL),-16),0,.018,.024)
+    cell += box(0,-.024,.058,.018,.004,.002,PULSE_LIGHT)
+    node.child("pulserCell").add("opaque",cell)
+    node.child("mag",(0,-.028,.035))
 
 
 # ---- rarity accents and skins -------------------------------------------------
@@ -252,6 +282,8 @@ def main():
             node.child(name, nodes[name])
         for name, at in SOCKETS[asset_id].items():  # Phase 32: attachment sockets
             node.child(name, at)
+        if asset_id == "weapon.sidearm":
+            pulser_parts(node)
         n = write_glb(out_path("weapons", fname), node, MATERIALS)
         print(f"weapons/{fname}: {n} tris (budget 400)")
         if n > 400:

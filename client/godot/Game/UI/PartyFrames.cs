@@ -30,7 +30,7 @@ namespace SpaceAdventure.Game.UI
         /// One row per member: name over a slim health bar. A member whose
         /// entity has not reached us yet renders dimmed rather than dead.
         /// </summary>
-        public void Update(IReadOnlyList<(string name, int health, int max, bool known, bool self)> members)
+        public void Update(IReadOnlyList<(string name, int health, int max, bool known, bool self, string where)> members)
         {
             _panel.Visible = members.Count > 0;
             if (members.Count == 0) return;
@@ -63,7 +63,7 @@ namespace SpaceAdventure.Game.UI
                 {
                     Styles.SetFill(fill, 1f);
                     fill.Color = Styles.Steel;
-                    num.Text = "—";
+                    num.Text = m.where == "" ? "—" : m.where;
                     continue;
                 }
                 float frac = m.max > 0 ? Mathf.Clamp((float)m.health / m.max, 0f, 1f) : 0f;

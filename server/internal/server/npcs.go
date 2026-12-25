@@ -202,9 +202,9 @@ func (s *Server) stepNPCs(tick uint32) {
 		// Against everything solid -- structures, rocks, props, players,
 		// rovers, ships, other NPCs -- not just the shipped walls.
 		case (state == ai.StateAggro || state == ai.StateAttack) && haveTarget:
-			n.stepSteer(target, s.terrain, s.collidersFor(n.ent.ID))
+			n.stepSteer(target, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
 		case state == ai.StateLeash:
-			n.stepSteer(n.brain.Post, s.terrain, s.collidersFor(n.ent.ID))
+			n.stepSteer(n.brain.Post, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
 		case state == ai.StatePatrol && n.wander > 0:
 			n.stepWander(s)
 		}
@@ -337,7 +337,7 @@ func (n *npcAI) stepWander(s *Server) {
 		n.legPoint, n.hasPoint, n.legTicks = p, true, 0
 	}
 	n.steer.Speed = n.arch.MoveSpeed * wanderSpeed
-	n.stepSteer(n.legPoint, s.terrain, s.collidersFor(n.ent.ID))
+	n.stepSteer(n.legPoint, s.terrain, s.collidersNear(n.ent.ID, sim.Vec(n.ent.Pos)))
 	n.legTicks++
 	if vecDist(n.ent.Pos, n.legPoint) <= wanderArrive || n.legTicks >= ticksOf(wanderLeg) {
 		n.hasPoint = false
@@ -554,8 +554,13 @@ func (s *Server) dropNPCLoot(n *npcAI) {
 		return
 	}
 	n.dropped = true
-	sim.DropLoot(s.world, s.reg, n.arch.Loot, n.ent.Pos, s.nextWorldID, s.rng,
+	body := sim.DropLoot(s.world, s.reg, n.arch.Loot, n.ent.Pos, s.nextWorldID, s.rng,
 		sim.StepCtx{World: s.world, Events: &s.pendingEvents}, n.lootExtra)
+	if body != nil {
+		st := body.Data.(*sim.LootState)
+		st.Corpse, st.Source = n.ent.Def, n.ent.ID
+		body.Quat = n.ent.Quat
+	}
 	// Newly created drops have to reach worldEnts too, or they are simulated
 	// but never appear in a snapshot — the same shape as the Phase 2 bug where
 	// NPCs existed server-side and no client could see them.
@@ -606,7 +611,9 @@ func (s *Server) syncWorldEnts() {
 	}
 	for _, e := range s.worldEnts {
 		if !live[e.ID] {
-			s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID}))
+			if s.ghosts()[e.ID] == nil { // it crossed a border, and flies on over there
+				s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: e.ID}))
+			}
 			s.history.Forget(e.ID)
 		}
 	}

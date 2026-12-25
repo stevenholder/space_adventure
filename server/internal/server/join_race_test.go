@@ -35,12 +35,10 @@ func TestJoin_SimultaneousPairsSeeEachOther(t *testing.T) {
 		if i%2 == 0 {
 			tokens[0] = owned
 		}
-		w.gate.mu.Lock()
-		clear(w.gate.rate) // 400 dials from one address: not the gate's test
-		w.gate.mu.Unlock()
 		var pair [2]*wsClient
 		for j := range pair {
-			pair[j] = dialWS(t, url)
+			// 400 dials from one address: not the gate's test
+			pair[j] = dialFrom(t, url, fmt.Sprintf("10.0.%d.%d", i, j))
 		}
 		var wg sync.WaitGroup
 		start := make(chan struct{})

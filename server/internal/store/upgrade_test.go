@@ -22,7 +22,6 @@ import (
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
-	"space-adventure/server/internal/terrain"
 )
 
 // mainStructureRows are the structure rows of a main-branch database: a
@@ -126,10 +125,14 @@ func upgradeMainRows(t *testing.T, st *store.Store) {
 	if err := st.Migrate(ctx); err != nil {
 		t.Fatalf("Migrate over a main database: %v", err)
 	}
+	// Migration 009 puts them on the old planet, whose structures no host reads.
+	if _, err := st.DB.ExecContext(ctx, `UPDATE structure SET planet = 'haven'`); err != nil {
+		t.Fatal(err)
+	}
 
 	boot := func() []store.Structure {
 		t.Helper()
-		w, err := server.New(terrain.Generate(1337), 1337)
+		w, err := server.NewHaven()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +163,7 @@ func upgradeMainRows(t *testing.T, st *store.Store) {
 		near := func(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 		if r.Owner != m.owner || r.OwnerName != m.ownerName || r.Item != m.item || r.PlacedMs != m.placedMs ||
 			!near(r.Pos[0], m.x, 0.01) || !near(r.Pos[1], m.y, 0.01) || !near(r.Pos[2], m.z, 0.01) || !near(r.Yaw, m.yaw, 1e-3) ||
-			r.Planet != store.DefaultPlanet || r.Machine != "" {
+			r.Planet != "haven" || r.Machine != "" {
 			t.Fatalf("structure %s changed: %+v, want %+v", m.id, r, m)
 		}
 	}

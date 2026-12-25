@@ -27,6 +27,8 @@ Use the brighter brand ivory for menu lettering. Keep item rarity bands and qual
 
 ## HUD placement
 
+Use [HUD V3 and the pilot views](../art-direction/flight/README.md) for visual hierarchy. Compact is the default. Offer Minimal and Expanded independently of inventory density. Let players collapse the objective tracker separately. During exploration, fade secondary information while keeping vitals, the reticle, active interactions and selected equipment readable. Retain adaptive brightness, manual override, independent reticle brightness and reduced motion. Use the production slots, bindings and vitals below even where the paintings simplify them.
+
 | Region | Normal use | Conflict rule |
 |---|---|---|
 | Top center | Compass and bearing | Collapse crowded labels around the active bearing |

@@ -35,15 +35,56 @@ runs both headless clients concurrently and reconnects them. Use a test
 database only. The accounts stay in that database until it is discarded.
 `-stationSessionCheck` drives the capsule on loopback only.
 
+### First-session timing (#189)
+
+Use two independent players on the same build, each with a new character.
+Launch the live client with `-stationLog` after `--` and a separate
+`--log-file` path before `--` for each player. Leave guidance enabled
+for both runs. Let each player work without coaching. After qualification,
+ask them to find the pistol recipe again and record what they tried.
+The fabrication bench accepts Interact after crafting, including after
+qualification. The read-only view shows the ingredients and time. Look
+for `Recipe reviewed, step=qualified` in the log. Record any help given.
+
+| Record | Player A | Player B |
+| --- | --- | --- |
+| Client revision, server revision and seed from server startup | | |
+| Display, input settings and marker setting | | |
+| First pistol crafted / equipped (goal within 300 s) | | |
+| Bench to firing line (goal under 60 s) | | |
+| Qualified / airlock reached / time moving | | |
+| First obstacle and recipe rediscovery | | |
+
+Use the first `Pistol crafted`, `Pistol equipped` and `Qualified` entries.
+They time the client receiving the corresponding server transitions.
+Elapsed time includes inventory and crafting. Moving time counts physics
+ticks with a position change. Both clocks restart with a restored snapshot.
+Keep resumed, replay and scripted runs separate from fresh player results.
+The pair test exercises logging and reconnects automatically.
+
+### Manual controls
+
 For a manual test use normal character creation on that server. Walk with
-WASD. The following keys are defaults. Movement, Interact, Backpack and
-Reload follow the saved bindings. F gathers at the motor. B shows parts
-owned and required. F at the workbench opens the Pocket Pulser recipe.
-Click CRAFT, wait for the pistol, then press B and right-click its icon.
-Escape closes either panel. F collects practice cells at the line.
-R reloads. Hold right click to aim and left-click to fire. F5 cancels work
+WASD, hold Shift to sprint and press Space to jump. These defaults, Interact, Backpack and
+Reload follow the saved bindings. Use F to strip one scrap each from the hanging motor,
+the satellite on rack R 01 and the pressure regulator on R 02. Take the
+loose magazine body from R 02. Any order works. A thin teal outline marks
+each available object. B shows your materials.
+
+At the bench, choose a receiver, barrel or grip frame. Each takes one scrap.
+Click CRAFT, then press F when the tray turns green to collect that part.
+You can walk away or disconnect during any order. After making all three
+parts, assemble them with the magazine body using the Pocket Pulser recipe.
+Collect the pistol, press B and right-click its icon.
+Escape closes the current panel or cancels a confirmation first. Otherwise
+it opens the same game menu as on Haven. Settings and Controls apply to
+both scenes. Escape or Return to Game resumes mouse look.
+F collects practice cells at the line.
+R reloads. Hold right click to aim and left-click to fire. F5 interrupts gathering or reloading
 and recovers the kit. F10 leaves the station.
-Use F and Enter at the skip gate to bypass training. Use `-stationReplay`
+Use Interact (default F) and Enter at the skip gate to bypass training.
+Escape cancels the prompt. Run the pair command with `--skip` to check cancellation,
+confirmation, collision, boarding and a public reconnect. Use `-stationReplay`
 when connecting with an established character for a disposable replay.
 
 At dock 05 press F to review the kit and Enter to board. Escape cancels.
@@ -51,7 +92,7 @@ P only previews the flight. Append `--board` to the pair command above
 to walk from the saved firing line through deployment and public reconnect.
 Append `--walk` to quit at the salvage motor before interacting and verify
 the next Godot process starts there with salvage still pending.
-The station limits the backpack to training gear and the workbench to the starter recipe.
+The station limits the backpack to training gear and the workbench to three component recipes and the starter pistol.
 Movement checks cover travel speed and deck partitions. Godot handles
 furniture collisions. Server aim checks use the stationary target faces.
 No hostile entities, player damage or death events are enabled in the room.
@@ -59,16 +100,21 @@ No hostile entities, player damage or death events are enabled in the room.
 ## Player experience
 
 Two colonists can reach the same suspended motor at the same moment. Each
-gets a complete kit. If one disconnects four seconds into fabrication, that
-player comes back at the bench with the four parts returned and can try again.
-If the craft already committed, the player returns with the same pistol.
+collects a separate kit from three modules and the returns shelf. If one disconnects four seconds into fabrication, that
+player returns to the same order. Once the deadline passes, the pistol
+waits in the tray until collected.
 The other colonist's session never changes.
 
-Use a two-second station salvage action and the shared crafting simulation. Read the ingredients from `recipe.weapon.sidearm` in
+On foot the station uses the surface walk speed (4.5 m/s), standing eye
+height (1.7 m), 60° vertical field of view and saved mouse sensitivity.
+The three pre-cut modules use the wreck gathering duration with one third
+of the work per module and the normal bare-hand multiplier. The server
+checks reach and uses the same movement cancellation rule as Haven.
+Each pickup persists independently. Each salvage action yields one scrap. The loose magazine can be picked up instantly. The workbench uses the shared crafting simulation. Read the ingredients from `recipe.weapon.sidearm` in
 [recipes.json](../server/data/recipes.json). Today that is one receiver,
 one barrel, one grip frame and one magazine body. The level-one engineering
-recipe takes eight seconds before speed modifiers. Supply finished components
-from this private wreck only. Keep the public wreck drops, skill curves and
+recipe takes eight seconds before speed modifiers. The training press substitutes one scrap for each component’s normal
+inputs. The public recipes retain their refined material requirements. Keep the public wreck drops, skill curves and
 recipe unchanged. The five-minute target in #189 still needs human timing.
 
 ## Who joins which world
@@ -133,7 +179,7 @@ another room, checkpoint or target result. Resolve entity IDs locally and
 reject unsupported operations before invoking any public handler.
 
 Allow movement, station interaction, bag inspection, the designated bench
-recipe, equip/draw, firing at the three local targets, reload, recovery and
+recipes, equip/draw, firing at the three local targets, reload, recovery and
 the explicit skip and departure flows. Reuse the normal range checks,
 channels, item definitions, input bindings and combat simulation on private
 state. No world pickup, public storage, market, salvage of the issued weapon,
@@ -168,23 +214,22 @@ separate. The locations below are fallbacks for saves without a pose.
 
 | Saved step | Committed facts | Fallback location and next action |
 | --- | --- | --- |
-| Salvage | Motor available, empty station bag | Arrivals facing the planet. Reclaim the motor. |
-| Bench | Complete recipe inputs, motor spent | Fabrication. Select Pocket Pulser. |
-| Crafting | Exact inputs moved to escrow, no output | Atomically restore escrow once and return to Bench. |
+| Salvage | Depletion mask, scrap and magazine | Resume at saved position with remaining targets outlined. |
+| Bench | Scrap, any completed parts and the magazine | Refine missing parts or assemble the pistol. |
+| Crafting | Reserved batch and server deadline | Resume production or collect the part or pistol. |
 | Equip | Escrow consumed and one unique pistol in the bag | Fabrication. Equip and draw the saved pistol. |
 | Range | Equipped pistol, target mask and reload progress | Behind the barrier. Refill and complete outstanding actions. |
 | Qualified | Three distinct targets and a completed reload, pistol retained | Dock. Board for the colony. |
 | Skipped | Explicit confirmation recorded, private items discarded | Dock. Preview the equivalent kit from #194. |
 | Deployed | Live handoff committed by #194 | Colony. Never grant again. |
 
-Use the same reservation and refund behavior as
-[craft.go](../server/internal/server/craft.go). A completed unit consumes
-escrow and creates the pistol in one write. A cancelled unit returns the
-exact reserved stacks. Discard incomplete gathering or reload timers.
-A duplicate finish, stale refund or late disconnect cannot pay twice.
+The shared [bench](../server/internal/server/bench.go) reserves all inputs and saves
+the output and deadline together. Collection moves the tray into the bag in one
+write. A full bag leaves the tray intact. Disconnect discards incomplete gathering
+or reload timers and preserves the bench order.
 
-F5 cancels work, clears practice rounds and rebuilds a missing component
-kit at the bench. After crafting, the room has no action that can remove
+F5 interrupts gathering or reloading, clears practice rounds and restores missing scrap or a missing
+magazine at the bench. Finished parts are preserved. After crafting, the room has no action that can remove
 the weapon. Equipping references the sole bag instance. Recovery preserves
 its UID and hit progress. If damage is added later, death must use this
 same recovery path before respawn.
@@ -223,7 +268,7 @@ Extended acceptance checklist for human review and later integrations
   Gather from the same motor concurrently. Attempt chat, trade, party join,
   storage, a public target ID and a second login. Check both sides for leaks.
 - Disconnect A halfway through crafting. Let B finish. After cleanup, A has
-  one set of inputs, B one pistol. Restart immediately after A's output
+  one pending or ready order, B one pistol. Restart immediately after A's output
   commits but before its acknowledgement. Compare UIDs and bag contents.
 - Interrupt a reload, repeat one target, die, idle out and resume. Verify
   the remaining prompt, zero exported rounds and the same weapon. Confirm

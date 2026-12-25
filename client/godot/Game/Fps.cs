@@ -114,8 +114,15 @@ namespace SpaceAdventure.Game
         /// </summary>
         public void FaceToward(Vector3 eye, Vector3 worldPoint)
         {
-            Vector3 up = eye.Normalized();
+            Vector3 up = Frame.Up(eye);
             Vector3 to = worldPoint - eye;
+            if (_cabin is Basis cabin) { to = cabin.Inverse() * to; up = Vector3.Up; }
+            Aim(to, up);
+        }
+
+        /// <summary>The heading and pitch that look along `to`.</summary>
+        private void Aim(Vector3 to, Vector3 up)
+        {
             float rise = to.Dot(up);
             // The RAW horizontal component, not Tangent() — that helper
             // normalises, and atan2(rise, 1) pinned the pitch at the clamp.
@@ -127,16 +134,47 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>
+        /// The ship we are a passenger of, or null. While there is one the
+        /// heading and pitch are the cabin's own: its up is our up, and it
+        /// takes our look along when it turns (GDD "Camera and rig").
+        /// </summary>
+        private Basis? _cabin;
+        private Basis _inCabin = Basis.Identity;
+
+        /// <summary>In a cabin, or out of it (null) under `up`. We go on looking the same way.</summary>
+        public void Ride(Basis? cabin, Vector3 up)
+        {
+            if (_cabin.HasValue != cabin.HasValue && _headingSet)
+            {
+                Basis was = _cabin ?? Basis.Identity;
+                Vector3 oldUp = _cabin.HasValue ? Vector3.Up : up;
+                _heading = Tangent(_heading, oldUp);
+                Vector3 look = was * _heading.Rotated(_heading.Cross(oldUp).Normalized(), _pitch);
+                if (cabin is Basis into) Aim(into.Inverse() * look, Vector3.Up);
+                else Aim(look, up);
+            }
+            _cabin = cabin;
+        }
+
+        /// <summary>The cabin as drawn this frame, once it has moved: our look goes with it.</summary>
+        public void CarryCamera(Basis cabin)
+        {
+            if (_cabin == null) return;
+            _cabin = cabin;
+            _camera.GlobalBasis = cabin * _inCabin;
+        }
+
+        /// <summary>
         /// Samples input and rebuilds the look direction against `up`.
         /// </summary>
         public LocalInput Sample(Vec3 simUp, Vec3 simFacing)
         {
-            Vector3 up = Frame.ToGodot(simUp).Normalized();
+            Vector3 up = _cabin.HasValue ? Vector3.Up : Frame.ToGodot(simUp).Normalized();
             if (!_headingSet)
             {
                 // First frame only: adopt the body's facing so the view starts
                 // where the server says the body is pointing.
-                _heading = Tangent(Frame.ToGodot(simFacing), up);
+                _heading = Tangent((_cabin ?? Basis.Identity).Inverse() * Frame.ToGodot(simFacing), up);
                 _headingSet = true;
             }
 
@@ -206,9 +244,10 @@ namespace SpaceAdventure.Game
             Vector3 look = _heading.Rotated(right, _pitch).Normalized();
 
             // Camera3D looks down its own −Z; LookingAt is for the camera only.
+            _inCabin = Basis.LookingAt(look, up);
             if (_camera != null)
-                _camera.GlobalBasis = Basis.LookingAt(look, up);
-            return look;
+                _camera.GlobalBasis = (_cabin ?? Basis.Identity) * _inCabin;
+            return (_cabin ?? Basis.Identity) * look;
         }
 
         /// <summary>
@@ -233,8 +272,8 @@ namespace SpaceAdventure.Game
         public void PlaceCamera(Vec3 simPos)
         {
             if (_camera == null) return;
-            Vector3 pos = Frame.ToGodot(simPos);
-            Vector3 up = pos.Normalized();
+            Vector3 pos = Frame.Draw(simPos);
+            Vector3 up = Frame.ToGodot(simPos.Normalized());
             Vector3 eye = pos + up * (EyeHeight - EyeDrop);
             // Looking down, the camera leans out over the body (Phase 19,
             // GDD "First-person body, in the world"): from DipStartDeg it
@@ -294,6 +333,20 @@ namespace SpaceAdventure.Game
             Vector3 tilted = new Vector3(0.3f, 1f, 0f).Normalized();
             f.Look(tilted, Vector2.Zero);
             check("heading survives a change of up", f._heading.Dot(before) > 0.95f && Mathf.Abs(f._heading.Dot(tilted)) < 1e-5f);
+
+            // A passenger (#352): the look goes with the cabin, also over the
+            // top, where upright has no heading; getting in or out turns nothing.
+            f._heading = before; f._pitch = 0.3f;
+            look = f.Look(up, Vector2.Zero);
+            Basis level = new Basis(up, 0.4f), climbing = level * new Basis(Vector3.Right, -Mathf.Pi / 2);
+            f.Ride(level, up);
+            Vector3 inside = level.Inverse() * look;
+            check("a passenger gets in without the view turning", f.Look(up, Vector2.Zero).DistanceTo(look) < 1e-3f);
+            f.Ride(climbing, up);
+            Vector3 climbed = f.Look(up, Vector2.Zero);
+            check("a passenger's look goes with the ship", climbed.DistanceTo(climbing * inside) < 1e-3f && climbed.DistanceTo(look) > 0.5f);
+            f.Ride(null, up);
+            check("a passenger gets out without the view turning", f.Look(up, Vector2.Zero).DistanceTo(climbed) < 2e-2f);
             return 0;
         }
     }

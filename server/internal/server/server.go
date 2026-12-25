@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"io/fs"
 	"log"
 	"maps"
 	"math"
@@ -17,6 +18,7 @@ import (
 	"slices"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -24,6 +26,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/gate"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
@@ -57,6 +60,7 @@ const (
 
 // Server owns the world. All methods are safe for concurrent use.
 type Server struct {
+	station    *defs.Station // simulated here; nil on a planet
 	terrain    *terrain.Field
 	seed       uint64
 	tickHz     uint16
@@ -83,8 +87,10 @@ type Server struct {
 	dynColliders []protocol.Collider
 	dynOwners    []uint32
 	collScratch  []protocol.Collider
-	bodies       []sim.Body // players NPC projectiles can strike this tick (tick)
-	fresh        []*sim.Ent // projectiles fired since the last syncWorldEnts
+	solidBalls   []ball           // around each of solid, for collidersNear
+	zones        []sim.CruiseZone // where no ship cruises; nil but in open space
+	bodies       []sim.Body       // players NPC projectiles can strike this tick (tick)
+	fresh        []*sim.Ent       // projectiles fired since the last syncWorldEnts
 
 	reg   *defs.Registry
 	world *sim.World // static NPC/target entities, composed from zones
@@ -97,13 +103,21 @@ type Server struct {
 	worldEnts []*sim.Ent
 	// npcAI is the per-tick AI runner state for the combat NPCs, parallel to
 	// the subset of worldEnts that are combat NPCs. Shop NPCs have no entry.
-	npcAI []*npcAI
+	npcAI     []*npcAI
+	residents []resident
 	// npcProt caches each archetype's armor (gear.go protectEnt). Under mu.
 	npcProt map[string]*sim.Protection
-	// cargo is every vehicle hold by owner|item (gear.go, Phase 30). Under mu.
-	cargo map[string]*cargoHold
-	// ownerNames maps an owner key to its display name for owned vehicles' spawn rows (loop polish 2). Under s.mu.
-	ownerNames map[string]string
+	// vehicles is every vehicle of this place by its id, in the world or not
+	// (vehicles.go); vehiclesDue the ones to write after this tick, vehicleNews
+	// the characters whose list of them changed. Under mu.
+	vehicles    map[string]*vehicle
+	vehiclesDue []string
+	vehicleNews map[string]bool
+	loanerSeen  time.Time // when a loaner last stood at the station
+	ferry       ferry     // the scheduled shuttle (ferry.go)
+	// builders is the public id of whoever owns a building, by the token it is
+	// under: a machine opens holds for its owner. Under mu.
+	builders map[string]string
 	// worldID is the next id for a runtime-spawned world entity (projectiles,
 	// loot). It continues the zone-placed range so the two never collide.
 	worldID uint32
@@ -114,7 +128,7 @@ type Server struct {
 	pendingDeaths []death
 	// banks is every character's bank by "bank:"+owner (softdeath.go,
 	// Phase 31). Under mu.
-	banks map[string]*cargoHold
+	banks map[string]*bankBox
 	// pendingRefunds are craft units cancelled inside the tick (a hit, a
 	// death, a step) whose inputs go back to the bag after it unlocks;
 	// craftGen numbers craft channels (craft.go). Both guarded by mu.
@@ -142,6 +156,11 @@ type Server struct {
 	// structWriteMu serialises structure store writes (structures.go
 	// persistStructure); never held with s.mu across a store call.
 	structWriteMu sync.Mutex
+	// space: this is the open space round the planets (NewSpace), not a planet.
+	space bool
+	// mesh is this process as one host of several (mesh.go); nil without
+	// SA_MESH=1.
+	mesh *meshState
 	// seated is every session that may still write its character's row: from
 	// the join's row read to the end of the final save, so longer than
 	// clients, and two for one token when connections overlap. Guarded by mu.
@@ -159,7 +178,7 @@ type Server struct {
 	xpTaken func(*client)
 
 	upgrader websocket.Upgrader
-	gate     *gatekeeper
+	gate     *gate.Gate
 
 	mu      sync.Mutex
 	nextID  uint32
@@ -167,6 +186,8 @@ type Server struct {
 	// Owned character seats include pending, public and private connections.
 	seats          map[string]*client
 	stationTimeout time.Duration // test override, zero uses trainingIdle
+	stationSkip    atomic.Int64  // tests only: ns the station clock runs ahead
+	streamStay     time.Duration // test override, zero uses the constant
 	closing        bool
 	// leaving counts leaves whose final save is in flight; CloseAll waits
 	// for them, so a disconnect racing a SIGTERM is not saved into a
@@ -212,6 +233,9 @@ func (s *Server) SetStore(st *store.Store) error {
 	defer cancel()
 	if err := s.loadStructures(ctx); err != nil {
 		return fmt.Errorf("loading structures: %w", err)
+	}
+	if err := s.loadVehicles(ctx); err != nil {
+		return fmt.Errorf("loading vehicles: %w", err)
 	}
 	return nil
 }
@@ -260,11 +284,64 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 		return nil, fmt.Errorf("load defs: %w", err)
 	}
 
+	return newWorld(t, seed, reg, false)
+}
+
+// NewHaven provides an isolated multiplayer starter world. The planet
+// definition owns the seed so the same database always gets the same terrain.
+func NewHaven() (*Server, error) {
+	reg, err := defs.LoadHaven()
+	if err != nil {
+		return nil, err
+	}
+	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
+}
+
+// NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
+// and development.
+func NewWorld(dir fs.FS) (*Server, error) {
+	reg, err := defs.LoadWorld(dir)
+	if err != nil {
+		return nil, err
+	}
+	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
+}
+
+// NewSpace is open space around Haven (docs/SERVER-MESH.md "Places"): the same
+// data, and nothing in it but the ships that fly in.
+//
+// ponytail: the flight model wants a ground, so Haven's is there, at space's
+// own origin and out of reach: its border is far above it. A second planet
+// needs a sim without ground, or its origin somewhere nobody can fly to.
+func NewSpace() (*Server, error) {
+	reg, err := defs.LoadHaven()
+	if err != nil {
+		return nil, err
+	}
+	t := terrain.GenerateHaven(reg.Planet.Seed)
+	for i := range reg.System {
+		if st := reg.System[i].Station; st != nil {
+			t.AddDeck(st.Deck())
+		}
+	}
+	s, err := newWorld(t, reg.Planet.Seed, reg, true)
+	if err != nil {
+		return nil, err
+	}
+	s.space = true
+	return s, nil
+}
+
+// newWorld builds the world of reg on t; empty leaves out everything that
+// stands or lives there.
+func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*Server, error) {
 	// Zone iteration order must be deterministic (world entity ids are
 	// assigned in this order), and map range order is not — sort zone ids.
 	zoneIDs := make([]string, 0, len(reg.Zones))
 	for id := range reg.Zones {
-		zoneIDs = append(zoneIDs, id)
+		if !empty {
+			zoneIDs = append(zoneIDs, id)
+		}
 	}
 	sort.Strings(zoneIDs)
 
@@ -276,6 +353,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 
 	world := sim.NewWorld()
 	var worldEnts []*sim.Ent
+	var residents []resident
 	var allColliders []protocol.Collider
 	var allProps []protocol.Prop
 	// World entity ids are drawn from a separate range above where player
@@ -285,7 +363,7 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	worldID := uint32(worldEntityIDBase)
 	for _, id := range zoneIDs {
 		z := reg.Zones[id]
-		if id == "relay" {
+		if id == "relay" && reg.Planet.ID != "haven" {
 			z.Props = append(z.Props, defs.ZoneProp{Asset: "station.landing", Pos: [3]float64{-6, 0, 12}, Scale: 1})
 		}
 		cols, placements, props, err := defs.ComposeZone(z, radiusFn)
@@ -340,6 +418,20 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 			if kind == sim.EntityKind(protocol.EntityTypeNode) {
 				ent.Health = reg.Nodes[p.Def].Yields
 			}
+			// The watch officer stays at the instrument desk above the quay.
+			if p.Def == "npc.haven.controller" {
+				ent.Flags |= protocol.ResidentActive
+			}
+			if len(p.Route) > 0 {
+				arch := reg.NPCs[p.Def]
+				if p.Type != "npc" || arch.Kind != "resident" || arch.MoveSpeed != 0 || arch.MaxHealth != 0 {
+					return nil, fmt.Errorf("invalid civilian route for %s", p.Def)
+				}
+				r := newResident(ent, p.Route, p.Jobs)
+				// Civilian routes stay on the same deck as their authored spawn.
+				r.steer.DeckOffset = terrain.Vec(p.Pos).Len() - radiusFn(terrain.Normalize(p.Pos))
+				residents = append(residents, r)
+			}
 			world.Add(ent)
 			worldEnts = append(worldEnts, ent)
 		}
@@ -350,17 +442,30 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	// its step is registered by Kind, its def carries the asset.
 	worldID++
 	roverPos, roverQuat := sim.SpawnRover(t)
+	if reg.Planet.ID == "haven" {
+		// The default 20 m east spawn sits under the mine arch. Park
+		// beside the outside wall, north of the ore and the junction.
+		up := terrain.Normalize(sim.Vec{22, reg.Planet.Radius, 10})
+		right := terrain.Normalize(terrain.Cross(up, sim.Vec{0, 0, 1}))
+		roverPos = up.Scale(t.SampleRadius(up))
+		roverQuat = sim.QuatFromBasis(right, up, terrain.Cross(right, up))
+	}
 	rover := &sim.Ent{
 		ID:     worldID,
 		Kind:   sim.EntityKind(protocol.EntityTypeVehicle),
 		Pos:    [3]float64(roverPos),
 		Quat:   [4]float64(roverQuat),
-		Health: reg.Entities["vehicle"].MaxHealth,
-		Def:    "vehicle",
-		Data:   sim.NewVehicleState(),
+		Health: reg.Vehicles[publicRover].Health,
+		Def:    publicRover,
+		Data:   sim.NewVehicleState(reg.Vehicles[publicRover]),
 	}
-	world.Add(rover)
-	worldEnts = append(worldEnts, rover)
+	public := &vehicle{Vehicle: store.Vehicle{ID: store.NewVehicleID(), Def: publicRover, State: store.VehicleWorld, Health: rover.Health}, ent: rover, public: true}
+	if !empty {
+		public.bank().ID = public.ID
+		public.bank().Public = sim.PublicShared
+		world.Add(rover)
+		worldEnts = append(worldEnts, rover)
+	}
 
 	// Phase 14: wildlife herds, after the rover and in file order so no
 	// earlier entity id moves (GDD "Wildlife — herds and wandering"). Each
@@ -370,6 +475,9 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	wanderOf := map[uint32]float64{}
 	herdOf := map[uint32]bool{} // loop defaults: a herd member holds its respawn while its post is occupied
 	for _, h := range reg.Herds {
+		if empty {
+			break
+		}
 		arch := reg.NPCs[h.Def]
 		for _, p := range defs.ComposeHerd(h, radiusFn) {
 			worldID++
@@ -393,18 +501,27 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 		}
 	}
 
+	var station *defs.Station
+	for i := range reg.System {
+		if st := reg.System[i].Station; empty && st != nil {
+			station = st
+			allColliders = append(allColliders, st.Colliders()...)
+		}
+	}
+
 	s := &Server{
+		station: station,
 		terrain: t,
 		seed:    seed,
 		tickHz:  sim.TickHz,
 		upgrader: websocket.Upgrader{
 			// Phase 6: no Origin (native clients) passes; a browser origin
-			// must be on SA_ALLOWED_ORIGINS (gatekeeper.go). The identity
+			// must be on SA_ALLOWED_ORIGINS (package gate). The identity
 			// token stays an unverified bearer per the Deferred table —
 			// its trigger is "players other than us", not "a LAN exists".
-			CheckOrigin: checkOrigin,
+			CheckOrigin: gate.CheckOrigin,
 		},
-		gate:      newGatekeeper(),
+		gate:      gate.New(),
 		clients:   make(map[uint32]*client),
 		reg:       reg,
 		world:     world,
@@ -412,7 +529,11 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 		history:   sim.NewHistory(sim.HistoryTicks),
 		rng:       rand.New(rand.NewSource(int64(seed))),
 		colliders: allColliders,
+		residents: residents,
 		worldID:   worldID,
+	}
+	if !empty {
+		s.addVehicle(public)
 	}
 	for _, e := range worldEnts {
 		if e.Kind != sim.EntityKind(protocol.EntityTypeNPC) {
@@ -434,7 +555,9 @@ func New(t *terrain.Field, seed uint64) (*Server, error) {
 	// Rocks are solid: the same scatter the client draws (sim/rocks.go),
 	// on the same wire-quantized field it receives, as spheres.
 	s.solid = append([]protocol.Collider(nil), s.colliders...)
-	if q, err := terrain.Decode(t.Encode()); err == nil {
+	if q, err := terrain.Decode(t.Encode()); empty {
+		// no rocks
+	} else if err == nil {
 		for _, r := range sim.RockScatter(q, uint32(s.seed)) {
 			s.solid = append(s.solid, sim.RockCollider(r))
 		}
@@ -497,30 +620,34 @@ func (s *Server) HandleWS(w http.ResponseWriter, r *http.Request) {
 	// before the upgrade so a flood costs one HTTP response per attempt.
 	// HandleWS blocks for the connection's whole life, so the deferred
 	// release fires exactly when the socket dies.
-	ip := clientIP(r)
-	if !s.gate.admit(ip, time.Now()) {
+	ip := gate.ClientIP(r)
+	if !s.gate.Admit(ip, time.Now()) {
 		http.Error(w, "too many connections from this address", http.StatusTooManyRequests)
 		return
 	}
-	defer s.gate.release(ip)
+	defer s.gate.Release(ip)
 
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return // the upgrader already answered
 	}
-	// Oversized frames are rejected with close code 1009 by the library
-	// (PROTOCOL: max message size 64 KiB).
-	conn.SetReadLimit(protocol.MaxMessageSize)
-	c := &client{srv: s, conn: conn, replay: r.URL.Query().Get("replay") == "1", out: make(chan msg, outQueue), done: make(chan struct{})}
-	conn.SetPongHandler(c.onPong)
-	conn.SetReadDeadline(time.Now().Add(silentTimeout))
-	go c.writer()
-	c.reader() // blocks until the connection dies
+	s.serve(newLink(conn), r)
+}
+
+// serve runs one connection until it dies.
+func (s *Server) serve(l *link, r *http.Request) {
+	c := &client{srv: s, replay: r.URL.Query().Get("replay") == "1", done: make(chan struct{})}
+	c.link.Store(l)
+	go c.writer(l)
+	c.reader(l)
 }
 
 // Registry exposes the content registry for the account site's player
 // minting (Phase 7) — read-only after New.
 func (s *Server) Registry() *defs.Registry { return s.reg }
+
+// StartPosition is the public fallback for newly minted characters.
+func (s *Server) StartPosition() [3]float64 { return [3]float64(sim.SpawnState(s.terrain).Pos) }
 
 // OnlineCount is the landing page's live-connection statistic (Phase 7).
 func (s *Server) OnlineCount() int {
@@ -544,6 +671,9 @@ func (s *Server) Run(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-scout.C:
+				if !s.mesh.live() {
+					continue
+				}
 				s.scoutSweep()
 				s.bountyTick()
 				s.skillsTick()
@@ -556,6 +686,9 @@ func (s *Server) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
+			if !s.mesh.live() {
+				continue // nothing that happens now could be saved
+			}
 			tickLate.Observe(time.Since(now).Seconds())
 			s.tick()
 			if now.Sub(lastLog) >= 5*time.Second {
@@ -624,8 +757,14 @@ func (s *Server) CloseAll() {
 	keys := slices.Collect(maps.Keys(s.settling))
 	s.mu.Unlock()
 	for _, key := range keys {
-		s.settlePickUp(key)
+		s.settlePickUp(key, nil) // sessions are saved: the item is in its bag
 	}
+	if s.mesh != nil {
+		s.mesh.crossing.Wait() // each ship is here or there
+	}
+	s.lastVehicles()
+	s.meshDrain()
+	s.stopMesh()
 }
 
 // tick advances the whole world by one step and fans out the snapshot.
@@ -647,7 +786,7 @@ func (s *Server) tick() {
 		case *sim.VehicleState:
 			v.Throttle, v.Steer = 0, 0
 		case *sim.ShipState:
-			v.Thrust, v.Roll, v.YawRate, v.PitchRate, v.Boost = 0, 0, 0, 0, false
+			v.Thrust, v.Roll, v.YawRate, v.PitchRate, v.Boost, v.Cruise = 0, 0, 0, 0, false, false
 		}
 	}
 	// Everyone else is an obstacle too: on-foot players and live NPCs as
@@ -665,12 +804,13 @@ func (s *Server) tick() {
 	}
 	for _, e := range s.worldEnts {
 		switch {
-		case e.Kind == sim.EntityKind(protocol.EntityTypeVehicle):
-			s.dynColliders = append(s.dynColliders, sim.RoverCollider(sim.Vec(e.Pos), sim.Quat(e.Quat)))
-			s.dynOwners = append(s.dynOwners, e.ID)
-		case e.Kind == sim.EntityKind(protocol.EntityTypeShip):
-			s.dynColliders = append(s.dynColliders, sim.ShipCollider(sim.Vec(e.Pos), sim.Quat(e.Quat)))
-			s.dynOwners = append(s.dynOwners, e.ID)
+		case e.Kind == sim.EntityKind(protocol.EntityTypeShip) && e.Flags&protocol.FlagCruising != 0:
+			// It passes through other ships, and they through it (GDD "Cruise drive").
+		case sim.VehicleDef(e) != nil:
+			s.dynColliders = sim.AppendVehicleColliders(s.dynColliders, sim.VehicleDef(e), sim.Vec(e.Pos), sim.Quat(e.Quat))
+			for len(s.dynOwners) < len(s.dynColliders) {
+				s.dynOwners = append(s.dynOwners, e.ID)
+			}
 		case e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && (e.Health > 0 || e.Flags&protocol.FlagDowned != 0):
 			s.dynColliders = append(s.dynColliders, sim.BodyCollider(sim.Vec(e.Pos), s.reg.NPCs[e.Def].Radius()))
 			s.dynOwners = append(s.dynOwners, e.ID)
@@ -682,11 +822,18 @@ func (s *Server) tick() {
 			}
 		}
 	}
+	for _, g := range s.ghosts() { // the pilot's own game stops at it too
+		s.dynColliders = append(s.dynColliders, sim.VehicleCollider(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat)))
+		s.dynOwners = append(s.dynOwners, g.id)
+	}
 	for _, c := range s.clients {
-		c.popInput()
+		if !c.frozen.Load() {
+			c.popInput()
+		}
 		switch {
 		case c.seat == 0:
-			c.step(s.terrain, s.collidersFor(c.entity.ID))
+			c.step(s.terrain, s.collidersNear(c.entity.ID, sim.Vec(c.entity.State.Pos)))
+			s.stationKeep(c)
 			s.history.Record(tick, c.entity.ID, [3]float64(c.entity.State.Pos), [3]float64(terrain.Normalize(c.entity.State.Pos)))
 		case c.seat == 1:
 			// The control seat's input drives the vehicle; the body itself
@@ -703,12 +850,11 @@ func (s *Server) tick() {
 						v.Throttle, v.Steer = float64(w.MoveX), float64(w.MoveY)
 						v.EffMult = c.driveMult
 					case *sim.ShipState:
-						v.Thrust = float64(w.MoveX)
-						v.Roll = float64(w.MoveY)
-						v.YawRate = float64(w.LookDir[0])
-						v.PitchRate = float64(w.LookDir[1])
-						v.Boost = w.ActionMask&protocol.ActionBoost != 0
-						v.EffMult = c.flightMult
+						c.steerShip(v, w)
+						for !v.Held && c.nextWaiting() { // a crossing froze it (travel.go)
+							sim.StepShip(ent, sim.DT, sim.StepCtx{Terrain: s.terrain, CollidersFor: s.collidersNear, Zones: s.zones})
+							c.steerShip(v, c.input.Load())
+						}
 					}
 				}
 			}
@@ -717,11 +863,14 @@ func (s *Server) tick() {
 		s.list = append(s.list, c)
 	}
 	s.stepNPCs(tick)
+	s.stepResidents()
 	s.stepPlayerVitals()
 	revives := s.stepDownChannels()
 	s.sweepBags(tick)
+	s.sweepVehicles(tick)
 	yields := s.stepGathers()
 	crafts := s.stepCrafts()
+	s.stepBreaches()
 	pickUps := s.stepPickUps()
 
 	events := s.pendingEvents
@@ -742,7 +891,8 @@ func (s *Server) tick() {
 		Terrain:      s.terrain,
 		Colliders:    s.colliders,
 		DefOf:        s.entityDef,
-		CollidersFor: s.collidersFor,
+		CollidersFor: s.collidersNear,
+		Zones:        s.zones,
 		Bodies:       s.bodies,
 		HitBody:      func(id, attacker uint32, st sim.Strike, z sim.Zone) { s.damagePlayer(id, st, z, attacker) },
 		Protect:      s.protectEnt,
@@ -801,6 +951,10 @@ func (s *Server) tick() {
 		c.hasLastPos = true
 	}
 
+	s.stepFerry(tick)
+	s.stepTravel()
+	s.stepNeighbours(tick)
+
 	// Seated bodies compose from the POST-step vehicle transform, so the
 	// snapshot's seat position and the vehicle it rides never disagree by a
 	// tick. Their lag-comp history records the composed position.
@@ -809,7 +963,8 @@ func (s *Server) tick() {
 			continue
 		}
 		if ent, bank := s.vehicleByID(c.seatVehicle); bank != nil {
-			c.entity.State.Pos = sim.ComposeSeat(ent.Kind, sim.Vec(ent.Pos), sim.Quat(ent.Quat), c.seat)
+			c.entity.State.Pos = sim.ComposeSeat(bank.Def, sim.Vec(ent.Pos), sim.Quat(ent.Quat), c.seat)
+			c.shipPos, c.shipQuat = ent.Pos, ent.Quat
 			c.entity.State.Vel = sim.Vec(ent.Vel)
 			c.entity.State.Grounded = ent.Flags&protocol.FlagGrounded != 0
 		}
@@ -848,6 +1003,9 @@ func (s *Server) tick() {
 	if tick%gearSweepTicks == 0 {
 		gearDue = s.gearDueLocked()
 	}
+	s.sendVehicleNews()
+	vehiclesDue := s.vehiclesDue
+	s.vehiclesDue = nil
 	s.mu.Unlock()
 	s.drainYields(yields)
 	s.drainCrafts(crafts)
@@ -861,6 +1019,9 @@ func (s *Server) tick() {
 	s.payKills(kills)
 	if len(machineKeys) > 0 {
 		go s.persistKeys(machineKeys)
+	}
+	if len(vehiclesDue) > 0 {
+		go s.writeVehicles(vehiclesDue)
 	}
 	step := time.Since(t0)
 	tickSeconds.Observe(step.Seconds())
@@ -878,6 +1039,17 @@ func (s *Server) tick() {
 	}
 }
 
+// steerShip gives a ship its pilot's input for one step.
+func (c *client) steerShip(v *sim.ShipState, w *protocol.Input) {
+	v.Thrust = float64(w.MoveX)
+	v.Roll = float64(w.MoveY)
+	v.YawRate = float64(w.LookDir[0])
+	v.PitchRate = float64(w.LookDir[1])
+	v.Boost = w.ActionMask&protocol.ActionBoost != 0
+	v.Cruise = w.ActionMask&protocol.ActionCruise != 0
+	v.EffMult = c.flightMult
+}
+
 // encodeSnapshot renders the full snapshot frame once (body shared by all
 // clients; ack_seq is patched per client in sendSnapshot). Must be called
 // with s.mu held.
@@ -886,7 +1058,7 @@ func (s *Server) encodeSnapshot(tick uint32) []byte {
 	// tick: without them a client can see neither the shopkeeper it is meant
 	// to buy from nor the targets it is meant to shoot, which is the whole of
 	// Phase 2's playable loop.
-	n := len(s.list) + len(s.worldEnts)
+	n := len(s.list) + len(s.worldEnts) + s.ghostRows()
 	size := 2 + 8 + n*protocol.EntitySize // type | tick,ack,count | rows
 	if cap(s.snapBuf) < size {
 		s.snapBuf = make([]byte, 0, size)
@@ -927,7 +1099,7 @@ func (s *Server) encodeSnapshot(tick uint32) []byte {
 			PitchQ: e.PitchQ,
 		})
 	}
-	return b
+	return s.appendGhosts(b)
 }
 
 // collidersFor is the static colliders plus every moving body but id's own,
@@ -938,6 +1110,63 @@ func (s *Server) collidersFor(id uint32) []protocol.Collider {
 		if owner != id {
 			s.collScratch = append(s.collScratch, s.dynColliders[i])
 		}
+	}
+	return s.collScratch
+}
+
+// ball is a sphere around a collider.
+type ball struct {
+	at sim.Vec
+	r  float64
+}
+
+func ballOf(c protocol.Collider) ball {
+	b := ball{at: sim.Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}, r: float64(c.Half[0])}
+	if c.Kind != protocol.ColliderSphere {
+		b.r = sim.Vec{float64(c.Half[0]), float64(c.Half[1]), float64(c.Half[2])}.Len()
+	}
+	return b
+}
+
+// solidReach is how far from its position a mover can touch something in one
+// tick: 4 m of hull, 6 m of flight, and room for pushes from one thing into
+// the next.
+const solidReach = 25
+
+// collidersNear is collidersFor without what is out of reach of a mover at
+// pos: what every body and vehicle steps against, each tick. The order stays,
+// and so does the result (TestCollidersNear). The same scratch slice. A parked
+// vehicle does not step against bodies: nobody pushes it away (#404).
+func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
+	if len(s.solidBalls) != len(s.solid) {
+		s.solidBalls = s.solidBalls[:0]
+		for _, c := range s.solid {
+			s.solidBalls = append(s.solidBalls, ballOf(c))
+		}
+	}
+	near := func(b *ball) bool {
+		x, y, z, r := b.at[0]-pos[0], b.at[1]-pos[1], b.at[2]-pos[2], b.r+solidReach
+		return x*x+y*y+z*z < r*r
+	}
+	s.collScratch = s.collScratch[:0]
+	for i := range s.solidBalls {
+		if near(&s.solidBalls[i]) {
+			s.collScratch = append(s.collScratch, s.solid[i])
+		}
+	}
+	parked := s.parked(id)
+	for i, owner := range s.dynOwners {
+		if parked && s.dynColliders[i].Kind == protocol.ColliderSphere {
+			continue // a body, the only moving thing that is one: it gives way itself
+		}
+		if b := ballOf(s.dynColliders[i]); owner != id && near(&b) {
+			s.collScratch = append(s.collScratch, s.dynColliders[i])
+		}
+	}
+	// ResolveColliders seats a body on the ground only where there is anything
+	// solid at all, and clients always send it the whole list.
+	if len(s.collScratch) == 0 && len(s.solid) > 0 {
+		s.collScratch = append(s.collScratch, s.solid[0])
 	}
 	return s.collScratch
 }
@@ -1032,6 +1261,7 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
 	solid := s.collidersFor(self)
+	ground := s.terrain.At(st.Pos)
 	free := func(p sim.Vec) bool {
 		for _, seat := range s.seats {
 			if seat.landing != nil && seat.landing.Pos.Sub(p).Len() < 2*sim.BodyRadius+0.1 {
@@ -1066,10 +1296,10 @@ func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 		for k := 0; k < 8; k++ {
 			a := math.Pi/2 + float64(k)*math.Pi/4 // side first: not in the line everyone spawns facing
 			dir := terrain.Normalize(st.Pos.Add(st.Facing.Scale(float64(ring) * math.Cos(a))).Add(side.Scale(float64(ring) * math.Sin(a))))
-			p := dir.Scale(s.terrain.SampleRadius(dir))
+			p := dir.Scale(ground.SampleRadius(dir))
 			if free(p) {
 				st.Pos = p
-				st.Grounded = s.terrain.Walkable(dir)
+				st.Grounded = ground.Walkable(dir)
 				return st, true
 			}
 		}
@@ -1139,11 +1369,18 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 			return
 		}
 		s.mu.Lock()
-		if s.closing {
-			s.mu.Unlock()
-			c.fail()
-			return
-		}
+	}
+	s.mu.Unlock()
+	c.fresh = row == nil
+	row, ok := s.takeCharacter(ctx, c, token, h.Name, row)
+	if !ok {
+		return
+	}
+	s.mu.Lock()
+	if s.closing {
+		s.mu.Unlock()
+		c.fail()
+		return
 	}
 	if c.deployed && !s.reserveLanding(c) {
 		s.mu.Unlock()
@@ -1195,62 +1432,37 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 	c.vitals = sim.Vitals{Health: c.entity.Health}
 	c.rate = newCmdRate(time.Now())
 	c.chatRate = newChatRate(time.Now())
-	c.ident = joinIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
+	c.ident = newIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
+	c.char = c.ident.player.CharacterID
+	if s.mesh == nil && c.ident.player.Planet != s.Place() {
+		// A character of another planet lands here with what it carries; its
+		// row follows at the next save. A mesh host seats only its own.
+		c.ident.player.Planet = s.Place()
+	}
+	s.nowBuilds(c)
+	if c.fresh && (s.mesh == nil || c.sessionOnly()) { // else createGuest did
+		s.startVehicles(c.char, name, c.sessionOnly())
+	}
+	s.meshAttach(c, c.ident)
 	if s.seated == nil {
 		s.seated = map[*client]struct{}{}
 	}
 	s.seated[c] = struct{}{}
 
-	// Collect the world's entities and the existing players' spawn rows before
-	// publishing self. World entities exist from server start and never
-	// despawn, so a joining client learns them exactly once, here — the same
-	// contract PROTOCOL states for any entity already in the world.
-	others := make([][]byte, 0, len(s.clients)+len(s.worldEnts))
-	for _, e := range s.worldEnts {
-		others = append(others, protocol.EncodeSpawn(protocol.Spawn{
-			EntityID:   e.ID,
-			EntityType: uint16(e.Kind),
-			Data:       spawnData(e),
-		}))
-		// An NPC archetype can wear armor (npcs.json `worn`): same event as
-		// a player's, right after the spawn it belongs to.
-		if a, ok := s.reg.NPCs[e.Def]; ok {
-			if h := s.npcHeld(e.ID, a); h != "" {
-				others = append(others, equippedFrame(e.ID, h))
-			}
-			for _, slot := range wornSlots {
-				if item := a.Worn[slot]; item != "" {
-					others = append(others, wornFrame(e.ID, slot, item))
-				}
-			}
-		}
+	safe := s.savedHere(c, c.ident.player.Safe)
+	if c.landing == nil && !s.sitBack(c, safe) && s.inSpace() {
+		s.standInSpace(c, safe)
 	}
-	for _, oc := range s.clients {
-		others = append(others, protocol.EncodeSpawn(protocol.Spawn{
-			EntityID:   oc.entity.ID,
-			EntityType: protocol.EntityTypePlayer,
-			Data:       playerSpawnData(oc.entity),
-		}))
-		others = append(others, lookFrames(oc.entity)...)
-	}
-	// Keep the reservation and publication atomic against a simultaneous arrival or teardown.
-	self := protocol.EncodeSpawn(protocol.Spawn{
-		EntityID:   id,
-		EntityType: protocol.EntityTypePlayer,
-		Data:       playerSpawnData(c.entity),
-	})
-	selfLooks := lookFrames(c.entity) // none: a guest, nothing follows the spawn
-	replay := append([][]byte{protocol.EncodeHelloAck(protocol.HelloAck{
-		ServerVer: protocol.VersionPhase29,
-		TickHz:    s.tickHz,
-		WorldSeed: uint32(s.seed),
-		EntityID:  id,
-	}), s.terrainF, s.defsF, s.collidersF, s.propsF}, others...)
-	replay = append(replay, self)
+	c.ident.player.Safe = c.sat // nobody else has it yet
+	c.ident.start()
+
+	// Built before publishing self, in one step with it: atomic against a
+	// simultaneous arrival or teardown.
+	frames := s.joinFrames(c)
 	if c.deployed {
-		replay = append(replay, protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed}))
+		frames = append(frames, protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventDeployed}))
 	}
-	c.send(msg{replay: append(replay, selfLooks...)})
+	c.send(msg{replay: append(frames, lookFrames(c.entity)...)})
 
 	// Publish, then tell the existing clients a body appeared.
 	// Only a row that was still OWNED when read is stale here: a guest-mode
@@ -1263,25 +1475,105 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 		return
 	}
 	c.landing = nil
-	s.clients[id] = c
+	s.publish(c)
+	s.mu.Unlock()
+	s.settleIn(c)
+}
+
+// publish makes c one of the players, and tells the others that a body
+// appeared. Under s.mu.
+func (s *Server) publish(c *client) {
+	s.clients[c.id] = c
+	frames := append([][]byte{spawnFrame(c.entity)}, lookFrames(c.entity)...) // no looks: a guest
 	for _, oc := range s.clients {
 		if oc != c {
-			oc.send(msg{data: self})
-			for _, f := range selfLooks {
+			for _, f := range frames {
 				oc.send(msg{data: f})
 			}
 		}
 	}
-	s.mu.Unlock()
+}
+
+// settleIn is the rest of a join, once c is published. No lock held.
+func (s *Server) settleIn(c *client) {
 
 	// After publishing, so every client that must hear the joiner's weapon
 	// is already in s.clients.
 	s.syncEquipped(c)
 	s.refreshScoutCache(c) // a reconnect arrives with its missions already live
 	s.loadSkillCaches(c)   // and with its discoveries already made
-	// A live unclaimed bounty replays its offer to the joiner — the
-	// broadcast happened once, possibly before this client existed.
+	s.offerBounty(c)
+
+	// What was towed is waiting for its owner (GDD "Vehicles").
 	s.mu.Lock()
+	if s.clients[c.id] == c {
+		s.deliverTowed(c)
+		s.hearAlarms(c)
+	}
+	s.mu.Unlock()
+	s.readNotes(c)
+	s.refreshParties() // back in the one it was in
+}
+
+// spawnFrame is a player's body as everyone learns of it.
+func spawnFrame(e *entity) []byte {
+	return protocol.EncodeSpawn(protocol.Spawn{EntityID: e.ID, EntityType: protocol.EntityTypePlayer, Data: playerSpawnData(e)})
+}
+
+// joinFrames is what a connection is told first: the hello_ack, the world and
+// everyone in it, and last its own body. World entities exist from server
+// start and never despawn, so it learns them exactly once, here -- the same
+// contract PROTOCOL states for any entity already in the world. Under s.mu.
+func (s *Server) joinFrames(c *client) [][]byte {
+	frames := [][]byte{protocol.EncodeHelloAck(protocol.HelloAck{
+		ServerVer: protocol.VersionPhase29,
+		TickHz:    s.tickHz,
+		WorldSeed: uint32(s.seed),
+		EntityID:  c.id,
+	}), s.terrainF, s.defsF, s.collidersF, s.propsF}
+	if s.inSpace() {
+		frames = append(frames[:1], frames[2:]...) // no ground (SERVER-MESH "Wire")
+	}
+	return append(frames, s.worldFrames(c)...)
+}
+
+// worldFrames is everyone and everything in the world, c last. Under s.mu.
+func (s *Server) worldFrames(c *client) (frames [][]byte) {
+	for _, e := range s.worldEnts {
+		frames = append(frames, protocol.EncodeSpawn(protocol.Spawn{
+			EntityID:   e.ID,
+			EntityType: uint16(e.Kind),
+			Data:       spawnData(e),
+		}))
+		// An NPC archetype can wear armor (npcs.json `worn`): same event as
+		// a player's, right after the spawn it belongs to.
+		if a, ok := s.reg.NPCs[e.Def]; ok {
+			if h := s.npcHeld(e.ID, a); h != "" {
+				frames = append(frames, equippedFrame(e.ID, h))
+			}
+			for _, slot := range wornSlots {
+				if item := a.Worn[slot]; item != "" {
+					frames = append(frames, wornFrame(e.ID, slot, item))
+				}
+			}
+		}
+	}
+	for _, oc := range s.clients {
+		if oc != c {
+			frames = append(append(frames, spawnFrame(oc.entity)), lookFrames(oc.entity)...)
+		}
+	}
+	if s.ferry.note.State != "" {
+		frames = append(frames, s.ferryFrame())
+	}
+	return append(append(frames, s.ghostFrames()...), spawnFrame(c.entity))
+}
+
+// offerBounty replays a live unclaimed bounty's offer to c: the broadcast
+// happened once, possibly before this connection existed.
+func (s *Server) offerBounty(c *client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if b := s.bounty; b != nil && !b.claimed {
 		c.send(msg{data: protocol.EncodeEvent(protocol.Event{
 			EntityID: b.entityID,
@@ -1292,15 +1584,8 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 			}),
 		})})
 	}
-	s.mu.Unlock()
-
-	// An owner's ship and rover follow them across reconnects (GDD
-	// "Ownership": spawn on join; Phase 24 every vehicle item). After
-	// publishing, so the spawn broadcast lands on a registered client.
-	s.syncOwnedVehicles(c)
 }
 
-// leave removes c's entity from the world and tells the remaining clients.
 // Kick disconnects (1008) every session whose token is in tokens and
 // discards its identity, so neither autosave nor the disconnect save
 // writes the row again. The web site calls it after DeleteAccount: a
@@ -1352,6 +1637,11 @@ func (s *Server) Kick(tokens []string) {
 	// web handler's delete already took the rows; this sweeps any write
 	// that raced it).
 	s.removeOwnedStructures(want)
+	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+	defer cancel()
+	if err := s.abandonLost(ctx); err != nil {
+		log.Printf("vehicles: whose are left: %v", err) // the next start sees to them
+	}
 }
 
 // Retag points every live session of token at its edited row (Phase 18):
@@ -1376,9 +1666,17 @@ func (s *Server) Retag(token, name, hair, skin, suit, bodyID string) {
 	}
 }
 
+// leave removes c's entity from the world and tells the remaining clients.
 func (s *Server) leave(c *client) {
-	s.mu.Lock()
-	if c.entity == nil {
+	for {
+		c.awaitCrossing()
+		s.mu.Lock()
+		if !c.frozen.Load() || s.mesh.dead.Load() {
+			break
+		}
+		s.mu.Unlock() // the ship it sits in reached a border just now
+	}
+	if c.entity == nil || c.moved {
 		s.mu.Unlock()
 		return
 	}
@@ -1386,19 +1684,14 @@ func (s *Server) leave(c *client) {
 	s.leaving.Add(1)
 	defer s.leaving.Done()
 	s.freeSeat(c)
-	_, owed := s.cancelChannel(c, "disconnect")
+	if c.sessionOnly() {
+		s.ownerLeft(c)
+	}
+	owed := s.takePending(c, "disconnect")
 	// Phase 31: logging out while downed in contested space is dying —
 	// the bag drops (no escaping an execute by quitting).
 	pos := [3]float64(c.entity.State.Pos)
 	quitDowned := c.vitals.Downed() && !s.safeAt(pos)
-	// Loop defaults: wear and weapon uses not yet swept go in the final
-	// save, so a quick disconnect keeps the shots it fired.
-	wear, uses := c.wearPending, c.usesPending
-	c.wearPending, c.usesPending = nil, nil
-	// ...and XP not yet swept: a machine it was collected from will not pay
-	// it again (issue #163).
-	xp := c.xpPending
-	c.xpPending = nil
 	s.removeFromParty(c) // roster updates reach the survivors (GDD, Phase 10)
 	delete(s.clients, id)
 	s.history.Forget(id)
@@ -1410,22 +1703,8 @@ func (s *Server) leave(c *client) {
 	s.bountyClientGone(c)
 
 	if c.ident != nil {
-		if len(wear) > 0 || len(uses) > 0 {
-			c.ident.Mutate(func(p *store.Player) {
-				for _, w := range wear {
-					sim.WearUID(p, w.UID, w.Amount)
-				}
-				for _, u := range uses {
-					sim.UseUID(p, u.UID, u.N, u.Per)
-				}
-			})
-		}
-		c.creditXP(func() map[string]int64 { return xp })
-		if owed != nil {
-			// A craft cut short by the disconnect is in the final save.
-			c.ident.Mutate(func(p *store.Player) { sim.ReturnStacks(p, owed, s.reg) })
-		}
-		if quitDowned {
+		c.credit(owed)
+		if quitDowned && (c.ident.mesh == nil || !c.ident.mesh.lost.Load()) {
 			var bag []store.Stack
 			// ...and pays the death's durability hit on worn gear, like any
 			// other death (loop polish 2: quitting dodged it).
@@ -1446,6 +1725,43 @@ func (s *Server) leave(c *client) {
 		oc.send(msg{data: f})
 	}
 	s.mu.Unlock()
+}
+
+// pending is what a player has coming that is not on their row yet.
+type pending struct {
+	wear []sim.Wear
+	uses []sim.Use
+	xp   map[string]int64
+	owed []store.Stack
+}
+
+// takePending ends c's channel and takes what the sweeps have not paid yet, so
+// that the last save here has it: a quick disconnect keeps the shots it fired,
+// and a machine XP was collected from will not pay it again (issue #163).
+// Under s.mu.
+func (s *Server) takePending(c *client, reason string) pending {
+	_, owed := s.cancelChannel(c, reason)
+	p := pending{c.wearPending, c.usesPending, c.xpPending, owed}
+	c.wearPending, c.usesPending, c.xpPending = nil, nil, nil
+	return p
+}
+
+// credit puts p on c's row. No lock held.
+func (c *client) credit(p pending) {
+	if len(p.wear) > 0 || len(p.uses) > 0 || p.owed != nil {
+		c.ident.Mutate(func(row *store.Player) {
+			for _, w := range p.wear {
+				sim.WearUID(row, w.UID, w.Amount)
+			}
+			for _, u := range p.uses {
+				sim.UseUID(row, u.UID, u.N, u.Per)
+			}
+			if p.owed != nil {
+				sim.ReturnStacks(row, p.owed, c.srv.reg) // a craft cut short
+			}
+		})
+	}
+	c.creditXP(func() map[string]int64 { return p.xp })
 }
 
 // poseOf copies the requester's position and look under s.mu: the tick
@@ -1482,8 +1798,18 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	case protocol.OpRevive, protocol.OpExecute, protocol.OpGiveUp:
 		return s.softDeathCmd(c, req)
 	}
+	if s.inSpace() && (req.Opcode == protocol.OpDrop || req.Opcode == protocol.OpPlace) { // onto what?
+		return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRefused,
+			Data: encodeJSON(map[string]string{"reason": "no_ground"})}
+	}
 	if res, refused := s.downedRefusal(c, req); refused {
 		return res // Phase 31: a downed body uses no items and touches nothing
+	}
+	switch req.Opcode {
+	case protocol.OpVehicleLock:
+		return s.lockCmd(c, req)
+	case protocol.OpVehicleBreach:
+		return s.breachCmd(c, req)
 	}
 	pos, look := s.poseOf(c)
 	var result protocol.CmdResult
@@ -1494,7 +1820,20 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		creditsBefore = p.Credits
 		before = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
 		wornBefore = wornOf(p.Equipped)
+		prior, priorForge := p.BenchOrder, p.ForgeOrder
+		var beforeCraft store.Player
+		if req.Opcode == protocol.OpCraft {
+			beforeCraft = p.Clone()
+		}
 		result = handleCmd(c.rate, time.Now(), req, cmdWorld{
+			BenchBonus: func(skill string) int {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if s.rng.Float64() < kindBonus(s.reg, p, skill, "craft_extra") {
+					return 1
+				}
+				return 0
+			},
 			Player:  p,
 			Reg:     s.reg,
 			Pos:     pos,
@@ -1507,7 +1846,12 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				s.throwLocked(c, item, t, c.lookDir())
 			},
 			FindNode: s.findNode,
-			Ent:      c.entity,
+			Loot: func(request lootRequest, receipt map[string]int) (int, []store.Stack, string) {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return s.lootLocked(c, p, request, receipt)
+			},
+			Ent: c.entity,
 			EntLock: func(f func()) {
 				s.mu.Lock()
 				defer s.mu.Unlock()
@@ -1525,10 +1869,15 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 				defer s.mu.Unlock()
 				return s.startGather(c, node, ticks, hand)
 			},
-			Craft: func(r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
+			Craft: func(at uint32, r defs.Recipe, qty, ticks int, pick sim.Pick, taken []store.Stack) bool {
 				s.mu.Lock()
 				defer s.mu.Unlock()
-				return s.startCraft(c, r, qty, ticks, pick, taken)
+				return s.startCraft(c, at, r, qty, ticks, pick, taken)
+			},
+			OwnsMany: func() bool {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				return s.ownsMany(c)
 			},
 			// Inside Mutate: a cancelled unit's inputs go straight back to
 			// p, so the cmd's reply already shows them.
@@ -1618,6 +1967,30 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			},
 			Drop: func(st store.Stack) uint32 { return s.dropAhead(c, st) },
 		})
+		if req.Opcode == protocol.OpCraft && (prior != p.BenchOrder || priorForge != p.ForgeOrder) {
+			if priorForge != p.ForgeOrder {
+				prior = priorForge
+			}
+			s.structWriteMu.Lock()
+			err := s.writeMoveLocked(c.ident.copyLocked())
+			s.structWriteMu.Unlock()
+			if err != nil {
+				*p = beforeCraft
+				result.Status = protocol.StatusRefused
+				result.Data = encodeJSON(map[string]string{"reason": "save_failed"})
+			} else if prior != nil {
+				recipe := s.reg.Recipes[prior.Recipe]
+				s.mu.Lock()
+				c.awardLocked(recipe.Skill, recipe.XP*int64(prior.Units))
+				s.mu.Unlock()
+			}
+		}
+		if req.Opcode == protocol.OpDrop && result.Status == protocol.StatusOK {
+			// Whoever picks it up saves it too: it must be off this row first (#258).
+			s.structWriteMu.Lock()
+			s.writeMoveLocked(c.ident.copyLocked())
+			s.structWriteMu.Unlock()
+		}
 		after = lookOf(heldItem(p.Equipped, c.wieldMelee.Load()))
 		wornAfter = wornOf(p.Equipped)
 		creditsAfter = p.Credits
@@ -1656,12 +2029,6 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			s.broadcast(f)
 			s.mu.Unlock()
 		}
-	}
-	// A successful buy may have put a vehicle in the inventory; make the
-	// world agree (GDD "Ownership": spawn on purchase). Idempotent. (Phase
-	// 24: no shop sells one today; a dock craft lands through drainCrafts.)
-	if req.Opcode == protocol.OpShopBuy && result.Status == protocol.StatusOK {
-		s.syncOwnedVehicles(c)
 	}
 	// Phase 30: an equip, a buy or a repair changes armor and weight now,
 	// not at the next sweep.
@@ -1862,7 +2229,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 		if c.seat == 1 || ent == nil || ent.Kind != sim.EntityKind(protocol.EntityTypeVehicle) {
 			return
 		}
-		eyeHeight = sim.SeatEyeAbove
+		eyeHeight = sim.SeatEyeAbove(sim.VehicleDef(ent), c.seat)
 	}
 
 	tick := s.tickNo
@@ -2019,6 +2386,9 @@ func (s *Server) npcOf(id uint32) *npcAI {
 // entityDef is ResolveShot's defOf callback. An NPC's hitbox is its
 // archetype's size, not the one "npc" row.
 func (s *Server) entityDef(e *sim.Ent) defs.EntityDef {
+	if v := sim.VehicleDef(e); v != nil {
+		return v.EntityDef(entityDefKind(e.Kind))
+	}
 	d := s.reg.Entities[entityDefKind(e.Kind)]
 	if e.Kind == sim.EntityKind(protocol.EntityTypeNPC) {
 		arch := s.reg.NPCs[e.Def]

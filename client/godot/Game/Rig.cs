@@ -11,6 +11,7 @@
 //   -uiPanel <name>         open bags|sheet|map|account|journal|party|skills|debug|menu|settings|controls first
 //   -uiMenuChars            with -uiPanel menu: show the CHARACTERS button without a session
 //   -uiLeave                with -uiPanel menu: press CHARACTERS (leave the world for the select)
+//   -uiMenuCheck            with -uiPanel menu: exercise both submenus using isolated preferences
 //   -uiRebind <id>=<Key>    with -uiPanel controls: rebind that action by a real key event, report, undo
 //   -uiRoute <json>         walk a solved route (test/out/route-*.json) before anything else
 //   -uiDemo                 stage two wounded grunts and the combat feed near spawn
@@ -91,6 +92,51 @@ namespace SpaceAdventure.Game
 {
     public partial class Boot
     {
+        private async Task CheckMenuPages()
+        {
+            void Click(string title)
+            {
+                foreach (var button in AssetRegistry.Descendants<Button>(this))
+                    if (button.IsVisibleInTree() && button.Text == title)
+                    {
+                        button.EmitSignal(BaseButton.SignalName.Pressed);
+                        return;
+                    }
+                throw new InvalidOperationException($"Missing button {title}");
+            }
+            async Task Tap(Key key)
+            {
+                foreach (bool down in new[] { true, false })
+                    Godot.Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = down });
+                await Wait(.2);
+            }
+            Click("Settings");
+            await Wait(.3);
+            foreach (var slider in AssetRegistry.Descendants<HSlider>(this))
+                if (slider.IsVisibleInTree()) { slider.Value = .85; break; }
+            await Tap(Key.Escape);
+            var saved = new UI.Settings();
+            saved.Load();
+            if (!_gameMenu.Open || !Mathf.IsEqualApprox(saved.UiScale,.85f)) throw new InvalidOperationException("Settings persistence or back navigation failed");
+            Click("Controls");
+            await Wait(.3);
+            Click("Quick slots");
+            Click("Q");
+            await Tap(Key.Escape);
+            if (_controlsView.Listening != null || !_controlsView.Open) throw new InvalidOperationException("Cancel failed");
+            Click("Q");
+            await Tap(Key.F);
+            UI.Binds.Reset();
+            UI.Binds.Load();
+            if (UI.Binds.Of("hotbar6") != Key.F || UI.Binds.Of("interact") != Key.Q) throw new InvalidOperationException("Binding swap failed");
+            Click("Reset all bindings");
+            Click("[ Esc ]   Back");
+            await Tap(Key.Escape);
+            if (ModalOpen || UI.Binds.Of("interact") != Key.F) throw new InvalidOperationException("Reset or resume failed");
+            if (UI.Settings.ConfigPath.StartsWith("user://menu-test-")) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(UI.Settings.ConfigPath));
+            GD.Print("MENU CHECK PASS: scale saved, cancel, key swap, reload, reset, back, resume");
+        }
+
         private bool _rigWalk;
         private bool _rigJump;
         private bool _rigFire;
@@ -182,7 +228,7 @@ namespace SpaceAdventure.Game
                     if (v.Type == EntityType.Vehicle && !before.Contains(v.Id) && v.Root != null && v.Root.GlobalPosition.DistanceTo(at) <= 8f) rover = v;
                 if (rover == null) await Wait(0.5);
             }
-            GD.Print($"ui: dock rover: bag holds {_character.Count("vehicle.rover")} vehicle.rover, " +
+            GD.Print($"ui: dock rover: " +
                 (rover == null ? "no new vehicle within 8 m" : $"vehicle {rover.Id} at {rover.Root.GlobalPosition.DistanceTo(at):F1} m from the dock") +
                 $", status \"{_benchView.Status}\"");
             if (_benchView.Open) _benchView.Show(false);
@@ -322,7 +368,7 @@ namespace SpaceAdventure.Game
                 _rigJump = Clock.Now - lastMoveAt > 0.6 || Clock.Now < detourUntil;
                 Vector3 aimPoint = goal;
                 if (Clock.Now < detourUntil)
-                    aimPoint = eyeNow + to.Rotated(eyeNow.Normalized(), -Mathf.DegToRad(_detourSign * 40f));
+                    aimPoint = eyeNow + to.Rotated(Frame.Up(eyeNow), -Mathf.DegToRad(_detourSign * 40f));
                 _fps.FaceToward(eyeNow, aimPoint);
                 await Wait(0.2);
             }
@@ -560,7 +606,7 @@ namespace SpaceAdventure.Game
                                         if (tgt == null || v.Health > tgt.Health) tgt = v;
                                     }
                                     if (tgt != null)
-                                        _fps.FaceToward(Eye, tgt.Root.GlobalPosition + Eye.Normalized() * 0.9f);
+                                        _fps.FaceToward(Eye, tgt.Root.GlobalPosition + Frame.Up(Eye) * 0.9f);
                                     await Wait(0.1);
                                 }
                             }
@@ -1016,9 +1062,17 @@ namespace SpaceAdventure.Game
             {
                 foreach (string one in panel.Split(',')) OpenUiPanel(one); // a comma list opens several
                 await Wait(1.0); // refresh round trip
+                if (Flag("-uiMenuCheck")) await CheckMenuPages();
                 // -uiLeave: press the menu's CHARACTERS (the world torn down, the
                 // select up on the saved session -- or its empty-session error).
-                if (Flag("-uiLeave")) { LeaveToSelect(); await Wait(1.5); GD.Print($"ui: left for the select: selectUp={_selectUp} net={_net.State}"); }
+                if (Flag("-uiLeave"))
+                {
+                    var back = FindChild("ReturnToCharacters",true,false) as Button;
+                    if (back == null || !back.IsVisibleInTree()) GD.PushError("Character select action missing from menu");
+                    else back.EmitSignal(BaseButton.SignalName.Pressed);
+                    await Wait(1.5);
+                    GD.Print($"ui: left for the select: selectUp={_selectUp} net={_net.State}");
+                }
                 // -uiRebind <id>=<Key>: with -uiPanel controls, click that bind and press
                 // the key through Godot's input path (the _Input capture), report, undo.
                 string rebind = Arg("-uiRebind");
@@ -1031,7 +1085,8 @@ namespace SpaceAdventure.Game
                     Godot.Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = want, Keycode = want, Pressed = true });
                     await Wait(0.5);
                     GD.Print($"ui: rebind {kv[0]} -> {UI.Binds.Of(kv[0])} listening={_controlsView.Listening ?? "none"} (wanted {want})");
-                    UI.Binds.Reset(); UI.Binds.Save();
+                    UI.Binds.Reset();
+                    if (UI.Settings.ConfigPath.StartsWith("user://menu-test-")) DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(UI.Settings.ConfigPath));
                 }
 
                 // -uiDragDemo: grab the open panel by its header and drag it
@@ -1196,7 +1251,7 @@ namespace SpaceAdventure.Game
 
             if (_rigLamp && _sun != null)
             {
-                _sun.LookAtFromPosition(Vector3.Zero, CameraForward, Eye.Normalized());
+                _sun.LookAtFromPosition(Vector3.Zero, CameraForward, Frame.Up(Eye));
             }
             // -uiMotion <csv>: instead of a shot, a fixed first-person routine
             // (idle, walk, sprint, aim, fire, reload) sampled EVERY frame:

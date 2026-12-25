@@ -1,0 +1,45 @@
+{
+  "missions": [
+    {
+      "id": "mission.first_scrap",
+      "type": "fetch",
+      "name": "First Scrap",
+      "text": "Bring ten scrap from the west wreck yard to any board. Turn in before spending the scrap.",
+      "item": "mat.scrap",
+      "count": 10,
+      "reward": 180,
+      "board": true,
+      "starter": true
+    },
+    {
+      "id": "mission.cull.wild",
+      "type": "kill",
+      "name": "Pest Control",
+      "text": "Accept before hunting. Bring a pistol and cells. Kill 4 marked blobs 80 m east of the mast.",
+      "archetype": "mob.blob.green_blob",
+      "count": 4,
+      "reward": 200,
+      "board": true,
+      "starter": true
+    },
+    {
+      "id": "mission.scout.outpost",
+      "type": "scout",
+      "name": "Lost freight",
+      "text": "Leave by the west gate and head northwest. Scout the old scrapyard 420 m from port. Look for the tower and salvage the wrecks.",
+      "poi": "outpost",
+      "reward": 75,
+      "board": true,
+      "starter": true
+    },
+    {
+      "id": "mission.scout.camp",
+      "type": "scout",
+      "name": "Silent relay",
+      "text": "Scout the abandoned camp 520 m northeast of port. Search the wrecks for scrap, copper and crystal.",
+      "poi": "camp",
+      "reward": 75,
+      "board": true
+    }
+  ]
+}

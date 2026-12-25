@@ -14,7 +14,7 @@
 //   shot <name>                 save <dir>/<name>.png and a `pt: state` line
 //   state                       log credits, carry, bag, worn, health, notice
 //   wait <s>                    let time pass
-//   waitchannel [max]           until the gather/craft/pick-up bar ends
+//   waitchannel [max]           wait for a channel or collect a bench order and reopen its panel
 //   face <who> / goto <who> <m> aim at / walk to the nearest <who>:
 //                               npc.<id> | node:<substr> | struct:<substr> | mine:<substr>
 //                               | vehicle | player | bag | hostile | linkin | linkout
@@ -44,18 +44,25 @@
 //   fire <s> [who]              hold the trigger on the healthiest <who> (default hostile)
 //   giveup                      downed: hold G until the server answers
 //   revive / execute            hold F / G on the downed body in the cone
+//   lock [auto]                 turn the lock of our vehicle, or (auto) switch whether it locks itself
+//   awaitalarm                  until somebody breaks into a vehicle of ours or our party's
 //   board / drive <who> <m> / leave   take the drive seat, drive at <who>, get out
 //   hold                        open the nearest vehicle's cargo hold (hold F)
 //   open [who]                  tap F on a chest / bag (default my nearest chest)
 //   fight <s> <who> [m]         a player's fight: aim, fire, reload, walk round cover
 //   drop <item> <qty>           Ctrl-click a bag stack out (lands 2 m ahead)
-//   loot [m]                    walk over every drop within m
+//   loot [m]                    interact and take all from every drop within m
+//   lootdrag <index>            drag a container stack into an empty backpack slot
+//   lootstack <index>           take one zero-based row from the open container
+//   lootall                     take the remaining contents
+//   track <mission>             toggle tracking for an active mission
 //   note <text>                 a log line (the storyboard caption source)
 //   quit                        end the session
 
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using SpaceAdventure.Net;
@@ -150,7 +157,7 @@ namespace SpaceAdventure.Game
                     state.MissionDone("mission.first_scrap") || state.Credits >= 150 || state.WearsArmor);
             }
             var stages = FirstStepsRules.Compute(state, k => Binds.Name(Binds.Of(k)));
-            bool hide = _orbitalDeployed || ModalOpen || _map.Open || _selfDowned || _hud.Dead || _seat != 0 || Flag("-uiNoFirstSteps");
+            bool hide = _orbitalDeployed || _character.Defs.Planet?.Id == "haven" || ModalOpen || _map.Open || _selfDowned || _hud.Dead || _seat != 0 || Flag("-uiNoFirstSteps");
             _firstSteps.Set(stages, hide, Binds.Name(Binds.Of("journal")));
             var p = _seat == 0 ? _predictor.State.Pos : Viewer.Pos;
             _danger.Set(DangerRules.At(_character.Defs, p.X, p.Y, p.Z), ModalOpen || _map.Open, Clock.Now);
@@ -192,7 +199,7 @@ namespace SpaceAdventure.Game
             foreach (var kv in _character.Equipped) if (!string.IsNullOrEmpty(kv.Value)) worn.Add($"{kv.Key}={kv.Value}");
             return $"cr={_character.Credits} kg={_character.Gear.Kg:0.0}/{_character.Gear.Cap:0.0} load={_character.Gear.Load} hp={_hud.Health} downed={_selfDowned} dead={_hud.Dead} " +
                    $"notice='{_interact.Notice}' prompt='{_interact.Prompt}' bag=[{string.Join(", ", bag)}] worn=[{string.Join(", ", worn)}] " +
-                   $"steps='{_firstSteps?.Shown}' danger='{_danger?.Text}'";
+                   $"taken='{(_takenLines.Count > 0 && _takenSince >= 0 ? _takenLines.Peek() : "")}' steps='{_firstSteps?.Shown}' danger='{_danger?.Text}'";
         }
 
         private EntityView PtFind(string who)
@@ -210,6 +217,8 @@ namespace SpaceAdventure.Game
                 if (who == "vehicle") return v.Type == EntityType.Vehicle;
                 if (who.StartsWith("vehicle:")) return v.Type == EntityType.Vehicle && v.Id.ToString() == who[8..];
                 if (who == "farvehicle") return v.Type == EntityType.Vehicle && v.Id != (Nearest(x => x.Type == EntityType.Vehicle)?.Id ?? 0);
+                if (who.StartsWith("own:")) return _owned.Of(v.Id)?.Def.Contains(who[4..]) == true; // our own ship or rover
+                if (who.StartsWith("of:")) return v.IsVehicle && v.Owner == who[3..];               // somebody's, by name
                 if (who == "player") return v.Type == EntityType.Player;
                 return Match(v, who, KindOf(who)) && !v.Dead;
             }
@@ -230,6 +239,7 @@ namespace SpaceAdventure.Game
         {
             EntityType.Npc when v.Label is "npc.forge" or "npc.workbench" => 0.9f,   // a station's aim point (cmd.go)
             EntityType.Npc => 1.6f,
+            EntityType.Loot => 0.3f,
             EntityType.Player => 0.4f,
             EntityType.Node => 0.4f,
             EntityType.Vehicle => 0.8f,
@@ -255,6 +265,136 @@ namespace SpaceAdventure.Game
             string rest = line.Length > a[0].Length ? line[(a[0].Length + 1)..] : "";
             switch (a[0])
             {
+                case "readytool":
+                    _viewModel.StartGather(0, true);
+                    _viewModel.PlaytestToolReady = true;
+                    _viewModel.PrepareReviewGrip();
+                    _viewModel.ShowReviewGrip = _assets.Has("review.rivet");
+                    _hudView.ReviewMiningBar = _viewModel.ShowReviewGrip;
+                    break;
+                case "copperfilm":
+                {
+                    var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
+                    if (ore?.Model == null || ore.Health != 1 || !_assets.Has("review.rivet"))
+                        throw new InvalidOperationException("Expected one remaining copper yield");
+                    var frames = new List<(string Name, Image Picture, double Time)>();
+                    var start = Clock.Now;
+                    bool sent = false;
+                    try
+                    {
+                        while (Clock.Now - start < 7 && frames.Count < 300)
+                        {
+                            if (!sent && Clock.Now - start > .75) { OnInteract(); sent = true; }
+                            foreach (bool updated in new[] { false, true })
+                            {
+                                _viewModel.ShowReviewGrip = updated;
+                                bool revised = updated || _viewModel.ComparingRig;
+                                _hudView.ReviewMiningBar = revised;
+                                if (GodotObject.IsInstanceValid(_workFx)) _workFx.Visible = revised;
+                                if (ore.SpentOre != null)
+                                {
+                                    ore.Model.Visible = !revised || !ore.Depleted;
+                                    ore.SpentOre.Visible = revised && ore.Depleted;
+                                }
+                                for (int k = 0; k < 2; k++)
+                                    await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
+                                var img = GetViewport().GetTexture().GetImage();
+                                img.Resize(960,540,Image.Interpolation.Bilinear);
+                                frames.Add(((updated ? "after" : "before") + (frames.Count/2),img,Clock.Now-start));
+                            }
+                        }
+                        foreach (var (name,img,t) in frames)
+                        {
+                            img.SavePng(System.IO.Path.Combine(_ptDir,name+".png"));
+                            GD.Print(FormattableString.Invariant($"copper-frame {name} {t:F4}"));
+                        }
+                    }
+                    finally
+                    {
+                        foreach (var f in frames) f.Picture.Dispose();
+                        _viewModel.ShowReviewGrip = true;
+                        _hudView.ReviewMiningBar = true;
+                        if (GodotObject.IsInstanceValid(_workFx)) _workFx.Visible = true;
+                        ore.Model.Visible = ore.SpentOre == null || !ore.Depleted;
+                        if (ore.SpentOre != null) ore.SpentOre.Visible = ore.Depleted;
+                    }
+                    break;
+                }
+                case "coppercheck":
+                {
+                    var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
+                    int expected = int.Parse(a[1]);
+                    if (ore?.Model == null || ore.Health != expected || ore.Depleted != (expected == 0))
+                        throw new InvalidOperationException($"Expected {expected} copper yields, got {ore?.Health}");
+                    GD.Print($"pt: copper {ore.Id} yields={ore.Health} depleted={ore.Depleted} {PtState()}");
+                    break;
+                }
+                case "copperviews":
+                {
+                    var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
+                    if (ore?.Model == null || Eye.DistanceTo(ore.Root.GlobalPosition) > 8)
+                        throw new InvalidOperationException("No nearby copper node");
+                    var variants = new List<Node3D> { ore.Model };
+                    bool paired = _assets.Has("review.rivet");
+                    var spent = new List<Node3D>();
+                    if (ore.SpentOre != null) ore.SpentOre.Visible = false;
+                    try
+                    {
+                        for (int i = 0; i < 3; i++)
+                            _assets.Attach("review.copper." + i, ore.Root, model =>
+                            {
+                                model.Visible = false;
+                                foreach (var g in AssetRegistry.Descendants<GeometryInstance3D>(model))
+                                    g.Transparency = ore.Depleted ? .45f : 0f;
+                                variants.Add(model);
+                            });
+                        if (variants.Count != 4) throw new InvalidOperationException("Missing copper variants");
+                        if (paired && ore.Depleted)
+                            for (int i = 0; i < 3; i++)
+                                _assets.Attach("review.spent." + i, ore.Root, m =>
+                                {
+                                    m.Visible = false;
+                                    m.Scale = Vector3.One / .6f;
+                                    spent.Add(m);
+                                });
+                        if (paired && ore.Depleted && spent.Count != 3) throw new InvalidOperationException("Missing depleted variants");
+                        for (int i = paired ? 1 : 0; i < variants.Count; i++)
+                        {
+                            for (int j = 0; j < variants.Count; j++) variants[j].Visible = j == i;
+                            if (!paired) { await PtStep("shot " + "ABCD"[i] + "_" + a[1]); continue; }
+                            bool sparks = GodotObject.IsInstanceValid(_workFx);
+                            _viewModel.ShowReviewGrip = false;
+                            _hudView.ReviewMiningBar = false;
+                            if (sparks) _workFx.Visible = false;
+                            await PtStep("shot old" + i + "_" + a[1]);
+                            _viewModel.ShowReviewGrip = true;
+                            _hudView.ReviewMiningBar = true;
+                            if (ore.Depleted)
+                            {
+                                variants[i].Visible = false;
+                                spent[i-1].Visible = true;
+                            }
+                            if (GodotObject.IsInstanceValid(_workFx))
+                            {
+                                _workFx.AimAt(variants[i], Eye);
+                                _workFx.Visible = true;
+                            }
+                            await PtStep("shot new" + i + "_" + a[1]);
+                            if (ore.Depleted) spent[i-1].Visible = false;
+                        }
+                    }
+                    finally
+                    {
+                        ore.Model.Visible = ore.SpentOre == null || !ore.Depleted;
+                        if (ore.SpentOre != null) ore.SpentOre.Visible = ore.Depleted;
+                        _viewModel.ShowReviewGrip = paired;
+                        _hudView.ReviewMiningBar = paired;
+                        if (GodotObject.IsInstanceValid(_workFx)) _workFx.Visible = true;
+                        foreach (var m in spent) m.QueueFree();
+                        for (int i = 1; i < variants.Count; i++) variants[i].QueueFree();
+                    }
+                    break;
+                }
                 case "shot":
                 {
                     await ToSignal(RenderingServer.Singleton, RenderingServerInstance.SignalName.FramePostDraw);
@@ -264,10 +404,38 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: shot {System.IO.Path.GetFileName(path)} {img.SavePng(path)} t={Clock.Now - _ptStart:0.0}s {PtState()}");
                     break;
                 }
+                case "loaded": // until the loading screen is gone, then an optional window size
+                    for (double t = Clock.Now + 60; _startup != null && Clock.Now < t;) await Wait(0.2);
+                    if (a.Length > 2) { GetWindow().Size = new Vector2I(int.Parse(a[1]), int.Parse(a[2])); await Wait(1); }
+                    GD.Print($"pt: loaded: {_startup == null}, window {GetWindow().Size}");
+                    break;
+                case "scale": // the 3D picture's share of the window: little of it to walk fast on a slow machine, 1 for a shot
+                    GetViewport().Scaling3DScale = F(a[1]);
+                    await Wait(0.5);
+                    GD.Print($"pt: scale {a[1]}, {Engine.GetFramesPerSecond()} fps");
+                    break;
                 case "state": GD.Print($"pt: state {PtState()}"); break;
                 case "note": GD.Print($"pt: note {rest}"); break;
                 case "wait": await Wait(F(a[1])); break;
-                case "waitchannel": await PtWaitChannel(a.Length > 1 ? F(a[1]) : 60); break;
+                case "waitchannel":
+                {
+                    double max = a.Length > 1 ? F(a[1]) : 60;
+                    await PtWaitChannel(max);
+                    // Production scripts chain batches at the same table. Use real interactions.
+                    string station = _views.TryGet(_interact.Target, out var machine) ? machine.Bench?.Station : null;
+                    if (_views.OrderAt(station) != null)
+                    {
+                        for (double end = Clock.Now + max; Clock.Now < end && _views.OrderAt(station)?.Ready == false;) await Wait(0.2);
+                        if (_views.OrderAt(station)?.Ready == true)
+                        {
+                            await Wait(0.15);
+                            OnInteract();
+                            await Wait(0.8);
+                            if (_views.OrderAt(station) == null) { OnInteract(); await Wait(0.8); }
+                        }
+                    }
+                    break;
+                }
                 case "face":
                 case "goto":
                 {
@@ -398,7 +566,7 @@ namespace SpaceAdventure.Game
                 case "pitch":
                 {
                     float deg = Mathf.DegToRad(F(a[1]));
-                    Vector3 up = Eye.Normalized(), fwd = CameraForward.Slide(up).Normalized();
+                    Vector3 up = Frame.Up(Eye), fwd = CameraForward.Slide(up).Normalized();
                     Vector3 look = a[0] == "turn" ? fwd.Rotated(up, -deg) * 10f : fwd * (10f * Mathf.Cos(deg)) + up * (10f * Mathf.Sin(deg));
                     _fps.FaceToward(Eye, Eye + look);
                     await Wait(0.2);
@@ -440,7 +608,8 @@ namespace SpaceAdventure.Game
                 case "holdf":
                 {
                     _rigHoldF = true;
-                    if (_interact.Target != 0) { _holdTarget = _interact.Target; _holdStart = Clock.Now; }
+                    if (_seat != 0) PressInSeat();
+                    else if (_interact.Target != 0) { _holdTarget = _interact.Target; _holdStart = Clock.Now; }
                     await Wait(F(a[1]));
                     _rigHoldF = false;
                     await Wait(0.5);
@@ -469,6 +638,7 @@ namespace SpaceAdventure.Game
                     break;
                 }
                 case "panel": OpenUiPanel(a[1]); await Wait(1.0); break;
+                case "mapstop": _map.PressStop(rest); await Wait(.3); break;
                 case "close": CloseAllPanels(); await Wait(0.4); break;
                 case "craft":
                 {
@@ -659,9 +829,39 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: drop {a[1]} x{a[2]}: {PtState()}");
                     break;
                 }
+                case "lootdrag":
+                {
+                    int index = int.Parse(a[1]);
+                    ItemSlot from = null, to = null;
+                    foreach (var cell in AssetRegistry.Descendants<ItemSlot>(_ui.Root))
+                    {
+                        if (!cell.IsVisibleInTree()) continue;
+                        if (cell.LootSource == _lootView && !cell.Static && index-- == 0) from = cell;
+                        if (cell.LootDestination == _lootView && cell.Item == "") to = cell;
+                    }
+                    if (from == null || to == null) { GD.Print("pt: missing loot drag endpoints"); break; }
+                    var start = from.GetGlobalRect().GetCenter();
+                    var end = to.GetGlobalRect().GetCenter();
+                    void Mouse(InputEvent evt) => GetViewport().PushInput(evt,true);
+                    Mouse(new InputEventMouseMotion { Position = start, GlobalPosition = start });
+                    Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = start, GlobalPosition = start, ButtonMask = MouseButtonMask.Left });
+                    for (int i = 1; i <= 10; i++)
+                    {
+                        var pos = start.Lerp(end,i / 10f);
+                        Mouse(new InputEventMouseMotion { Position = pos, GlobalPosition = pos, Relative = (end-start)/10, ButtonMask = MouseButtonMask.Left });
+                        await Wait(.025);
+                    }
+                    Mouse(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = end, GlobalPosition = end });
+                    await Wait(.6);
+                    GD.Print($"pt: lootdrag {PtState()}");
+                    break;
+                }
+                case "lootstack": _lootView.TakeStack(int.Parse(a[1])); await Wait(.6); break;
+                case "track": _missionLog.ToggleTracking(a[1]); if (_journalView.Open) _journalView.Rebuild(); await Wait(.25); break;
+                case "lootall": _lootView.TakeAll(); await Wait(.6); break;
                 case "loot":
                 {
-                    // loot [m]: every drop within m (default 40): walk to it (walk-over pickup), F if it is still there.
+                    // loot [m]: every drop within m (default 40): walk to it and interact.
                     float r = a.Length > 1 ? F(a[1]) : 40f;
                     int n = 0;
                     for (int k = 0; k < 12; k++)
@@ -670,10 +870,10 @@ namespace SpaceAdventure.Game
                         if (d == null) break;
                         await ApproachTo(d.Root.GlobalPosition, 2.2f);
                         await Wait(0.6);
-                        if (_views.TryGet(d.Id, out _)) { PtFace(d); await Wait(0.3); OnInteract(); await Wait(0.8); }   // F · pick up (a walk-over drop is gone already)
+                        if (_views.TryGet(d.Id, out _)) { PtFace(d); await Wait(0.3); OnInteract(); await Wait(0.8); _lootView.TakeAll(); await Wait(.5); }
                         n++;
                     }
-                    GD.Print($"pt: loot: walked over {n} drops; {PtState()}");
+                    GD.Print($"pt: loot: interacted with {n} drops; {PtState()}");
                     break;
                 }
                 case "board":
@@ -801,13 +1001,9 @@ namespace SpaceAdventure.Game
                 }
                 case "journalkey":
                 {
-                    // What J does (Boot.cs): the journal, and the nearest board's offers.
-                    _partyView.Show(false);
-                    _journalView.Show(true);
-                    uint b = NearestBoard();
-                    if (b != 0) _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{b}}}"));
+                    OpenJournal();
                     await Wait(1.2);
-                    GD.Print($"pt: journal: board {b}, {_missionLog.Offers.Count} offers");
+                    GD.Print($"pt: journal: {_missionLog.Offers.Count} entries");
                     break;
                 }
                 case "repairtab": _benchView.RepairTab = true; _benchView.Rebuild(); await Wait(0.8); break;
@@ -818,9 +1014,18 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: repair: {(ok ? "pressed" : why)} status '{_benchView.Status}' {PtState()}");
                     break;
                 }
+                case "awaitalarm": // until one of ours, or our party's, is being broken into
+                    for (double t = Clock.Now + 60; !_alarms.Marks(Clock.Now).Any(m => m.State == VehicleAlarm.On) && Clock.Now < t;) await Wait(0.1);
+                    break;
+                case "lock": // lock [auto]: the key L at ours, tapped or held
+                    TurnLock(a.Length > 1);
+                    await Wait(0.6);
+                    GD.Print($"pt: lock: '{_interact.Notice}' {string.Join(", ", _owned.All.Select(v => $"{v.Def} locked {v.Locked} auto {v.Auto}"))}");
+                    break;
                 case "vehicles":
+                    foreach (var (name, where) in OwnRows(Frame.ToGodot(Viewer.Pos))) GD.Print($"pt: ours: {name}: {where}");
                     foreach (EntityView v in _views.All)
-                        if (v.Type == EntityType.Vehicle && v.Root != null) GD.Print($"pt: vehicle {v.Id} '{v.Label}' at {Eye.DistanceTo(v.Root.GlobalPosition):0.0} m");
+                        if (v.IsVehicle && v.Root != null) GD.Print($"pt: vehicle {v.Id} '{v.Label}' of '{v.Owner}' {v.PublicKind} at {Eye.DistanceTo(v.Root.GlobalPosition):0.0} m");
                     break;
                 case "maccept":
                 case "mturnin":
@@ -938,6 +1143,16 @@ namespace SpaceAdventure.Game
             Check("drill plan: missing scrap, parts progress and live costs",
                 Plan(9)?.Scrap == 1 && Plan(10) is { Ready: true, Parts: 2 } &&
                 Plan(7, 1) is { Ready: true, Parts: 1 } && Plan(4, 2) is { Ready: true, Parts: 0 });
+            string Workshop(int scrap, int parts = 0, int tools = 0, bool job = false) =>
+                Haven.WorkshopHint(Plan(scrap, parts, tools), scrap, job, "K", "L", true);
+            Check("Haven: First Scrap takes priority until turn-in",
+                Workshop(9, job: true).Contains("9 / 10") && Workshop(10, job: true).Contains("[L] Turn in 10") &&
+                Workshop(0).Contains("10 more") && Workshop(9).Contains("1 more"));
+            Check("Haven: drill route follows parts, inventory and remapped controls",
+                Workshop(10).Contains("[K] Backpack") && Workshop(10).Contains("Sorted Parts ×2") &&
+                Workshop(7, 1).Contains("Sorted Parts ×1") && Workshop(4, 2).Contains("Craft Crude Drill") &&
+                Workshop(0, 0, 1).Contains("Equip") &&
+                Haven.WorkshopHint(new DrillGuide(0,0,4,true,true), 0, false, "K", "L", true) == "");
             int AfterHandMining(int scrap) => FirstStepsRules.Current(FirstStepsRules.Compute(
                 new LoopState { Guide = Plan(scrap), Xp = id => id == "mining" ? 5 : 0 }, _ => "K")[0].Steps);
             Check("drill plan: hand mining cannot skip scrap or crafting",
@@ -992,10 +1207,6 @@ namespace SpaceAdventure.Game
                 && UI.BenchView.RepairCost(made, new ItemStack { uid = 1, quality = 17, dur = 45, dur_max = 90 }).Item == "mat.scrap"
                 && UI.BenchView.RepairCost(made, new ItemStack { uid = 1, quality = 60, dur = 50, dur_max = 100 }) == ("mat.plate.steel", 1)
                 && UI.BenchView.RepairLine("Scrap", 2, 0, true).Contains("you have 0") && UI.BenchView.RepairLine("Scrap", 2, 0, true).Contains("wreck"));
-            Check("vehicle prompt: public = shared hold, mine = my hold, someone else's = no hold",
-                Interaction.VehiclePrompt("F", "drive", "", "Nova").Contains("SHARED")
-                && Interaction.VehiclePrompt("F", "drive", "Nova", "Nova").Contains("your cargo hold")
-                && Interaction.VehiclePrompt("F", "drive", "Kade", "Nova") == "F  ·  drive (Kade's)");
             Check("danger banner: inside the camp's radius its warning, far away nothing",
                 DangerRules.Pick(new[] { ("CAMP!", 75.0, 30.0), ("OUT", 60.0, 200.0) }) == "CAMP!" && DangerRules.Pick(new[] { ("CAMP!", 75.0, 80.0) }) == "");
 

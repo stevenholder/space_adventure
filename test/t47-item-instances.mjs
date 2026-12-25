@@ -18,7 +18,7 @@
  *    uids, quality 50, no maker; equips the rifle BY UID; the equipped
  *    event names the look.
  *  3 C221 reconnect: the same three instances, the same one worn.
- *  4 C222 drop one by uid → loot ahead; walk onto it → the same instance back.
+ *  4 C222 drop one by uid → loot ahead; interact with it → the same instance back.
  *  5 C222 chest_put / chest_take by uid → the same instance in and out.
  *  6 C222 shop_sell by uid → the buyback row carries it → shop_buyback by uid
  *    → the same instance back.
@@ -293,12 +293,12 @@ try {
   check('defs: rifle is unique with a dune skin; the skin item is gone',
     items['weapon.pulse']?.unique === true && items['weapon.pulse'].skins?.some((s) => s.id === 'dune' && s.asset === 'weapon.pulse.dune') && !items['weapon.pulse.dune'] && items['ammo.cell']?.unique !== true,
     J(items['weapon.pulse']?.skins))
-  check('defs: the home planet', A.defs.planet?.id === 'home' && A.defs.planet.radius === 150, J(A.defs.planet))
+  check('defs: the planet', A.defs.planet?.id === 'haven' && A.defs.planet.radius === 1500, J(A.defs.planet))
 
   // ---- 2 C221 buy (Phase 33: two sidearms from the shop + the seeded
   // rifle; no shop row sells a skin any more, so the skinned instance is
   // L's migrated Dune rifle in step 10)
-  const qm = A.byDef('npc.quartermaster')[0]
+  const qm = A.byDef('npc.mira')[0]
   await approach(A, qm, 2.2, 1.7)
   const list = okResult('shop_list', await A.call(OP.SHOP_LIST, { npc: qm }))
   const sideRow = list.stock?.find((s) => s.item === 'weapon.sidearm' && !s.skin)
@@ -334,8 +334,11 @@ try {
   check('the loot lies ~2 m ahead', lootPos && dist(lootPos, A.me().pos) < 3.5, lootPos ? `${dist(lootPos, A.me().pos).toFixed(2)} m` : 'absent')
   await sleep(1100) // the dropper's 1 s hold
   await walkTo(A, lootPos, 0.4, 8000)
+  await sleep(1200)
+  check("walking over a drop leaves it on the ground", !has((await bag(A)).inventory, r1))
+  okResult("pick up the dropped instance", await A.call(OP.LOOT, { target: lootId }))
   inv = await wait(async () => { const b = await bag(A); return has(b.inventory, r1) ? b : null }, 6000)
-  check('C222 walk onto it: the same instance back (uid/quality/maker/dur)', !!inv, J(instancesOf((await bag(A)).inventory, r1.item)))
+  check('C222 interact with it: the same instance back (uid/quality/maker/dur)', !!inv, J(instancesOf((await bag(A)).inventory, r1.item)))
 
   // ---- 5 C222 chest
   const cp = await placeSomewhere(A, 'structure.chest', 'chest')
@@ -368,10 +371,11 @@ try {
   const made = []
   for (let n = 0; n < 2; n++) {
     await approach(A, benchId)
-    const lvl = engLevel(), from = A.crafts.length
+    const lvl = engLevel()
     const r = okResult(`craft drill ${n + 1} at the bench (Engineering ${lvl})`, await A.call(OP.CRAFT, { npc: benchId, recipe: drillR.id, qty: 1 }))
-    const end = await wait(() => A.crafts.slice(from)[0], ((r.duration ?? drillR.seconds) + 5) * 1000)
-    check(`drill ${n + 1} lands`, end?.reason === 'done' && end.item === 'tool.drill', J(end))
+    await sleep(r.bench.Remaining * 1000 + 100)
+    const tray = await A.call(OP.CRAFT, { npc: benchId, collect: true })
+    check('drill lands', tray.body?.collected === drillR.id, J(tray))
     await sleep(1200) // skill_xp batches once a second
     const drills = instancesOf((await bag(A)).inventory, 'tool.drill').filter((d) => !made.some((m) => m.uid === d.uid))
     const d = drills[0]

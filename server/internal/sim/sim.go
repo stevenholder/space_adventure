@@ -172,6 +172,8 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	}
 	look = terrain.Normalize(look)
 
+	t = t.At(s.Pos) // a deck's floor, or the planet
+
 	// 2. Frame and facing.
 	up := terrain.Normalize(s.Pos)
 	look = clampLook(look, up, s.Facing)
@@ -253,7 +255,52 @@ func Step(s *State, in Input, prevLook Vec, t *terrain.Field, dt float64) Vec {
 	up = terrain.Normalize(s.Pos)
 	s.Pos, s.Vel, s.Grounded = ResolveColliders(s.Pos, s.Vel, up, s.Grounded, in.Colliders,
 		func(d [3]float64) float64 { return t.SampleRadius(Vec(d)) })
+	seatTreads(s, pOld, mode == modeGround, in.Colliders)
+	if t.Deck != nil {
+		t.Deck.Keep(&s.Pos, &s.Vel, BodyRadius)
+	}
 	return look
+}
+
+// Treads are solid boxes for bodies. At foot level use the highest top face
+// under the player within a step, or one crossed while falling. Multiple
+// turns may share a footprint. Never pull a jumping body back to the step.
+func seatTreads(s *State, old Vec, walked bool, cs []protocol.Collider) {
+	best := math.Inf(-1)
+	var normal Vec
+	for i := range cs {
+		c := &cs[i]
+		if c.Kind != protocol.ColliderTread {
+			continue
+		}
+		d := s.Pos.Sub(Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])})
+		if d.Dot(d) > 9 {
+			continue
+		}
+		q := Quat{float64(c.Quat[0]), float64(c.Quat[1]), float64(c.Quat[2]), float64(c.Quat[3])}
+		p := Rotate(Quat{-q[0], -q[1], -q[2], q[3]}, d)
+		if math.Abs(p[0]) > float64(c.Half[0]) || math.Abs(p[2]) > float64(c.Half[2]) {
+			continue
+		}
+		n := Rotate(q, Vec{0, 1, 0})
+		dy := float64(c.Half[1]) - p[1]
+		if dy <= best || s.Vel.Dot(n) > .1 {
+			continue
+		}
+		if walked {
+			if math.Abs(dy) > MaxStep+.04 {
+				continue
+			}
+		} else if dy < 0 || dy > old.Sub(s.Pos).Dot(n)+.005 {
+			continue
+		}
+		best, normal = dy, n
+	}
+	if !math.IsInf(best, -1) {
+		s.Pos = s.Pos.Add(normal.Scale(best))
+		s.Vel = s.Vel.Sub(normal.Scale(s.Vel.Dot(normal)))
+		s.Grounded = true
+	}
 }
 
 // resolve applies GDD step 7 (terrain resolution) to s in place. pOld is

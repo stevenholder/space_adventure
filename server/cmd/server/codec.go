@@ -70,7 +70,7 @@ func codecEmit(path string) error {
 	// Phase 4: asymmetric values again — id and seat that cannot swap
 	// silently, a result code that is not zero.
 	put("seat_result", protocol.EncodeSeatResult(protocol.SeatResult{
-		EntityID: 0x0A0B0C0D, Seat: 2, Result: protocol.SeatOutOfRange,
+		EntityID: 0x0A0B0C0D, Seat: 2, Result: protocol.SeatLocked,
 	}))
 	// Phase 28: a hitscan hit with the trailing flags byte (headshot), and
 	// the 20-byte form every other hit source still sends (flags read as 0).
@@ -81,6 +81,14 @@ func codecEmit(path string) error {
 	armored := protocol.HitData(0x01020304, [3]float32{1.5, -2.25, 150.125}, 7, 0x0102,
 		protocol.HitFlagArmored|protocol.HitFlagStopped|3<<protocol.HitZoneShift)
 	put("hit_armor", protocol.EncodeEvent(protocol.Event{EntityID: 0x0A0B0C0F, EventID: protocol.EventHit, Data: armored}))
+	// The crossing (docs/SERVER-MESH.md "Wire"): a frame with every field, one
+	// with few, and a whole frame inside place_data.
+	put("transfer_arrive", protocol.EncodeTransfer(protocol.Transfer{ID: "t-1", Phase: protocol.PhaseArrive, Place: "space",
+		Offset: &[3]float64{-1500.5, 0, 2.25}, IDs: map[uint32]uint32{7: 9, 1048580: 1048577}}))
+	put("transfer_refused", protocol.EncodeTransfer(protocol.Transfer{ID: "t-2", Phase: protocol.PhaseRefused, Place: "space", Reason: "full"}))
+	put("place_data", protocol.EncodePlaceData(protocol.EncodeProps(protocol.Props{List: []protocol.Prop{
+		{Asset: "prop.dish", Pos: [3]float32{-8, 0.5, 4}, Quat: [4]float32{0.5, -0.5, 0.5, 0.5}, Scale: 1.5},
+	}})))
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 
@@ -142,6 +150,15 @@ func codecParse(path string) error {
 				return fmt.Errorf("DecodeDisembark: %w", err)
 			}
 			fmt.Printf("disembark\n")
+		case "transfer_ready":
+			if typ != protocol.MsgTransferReady {
+				return fmt.Errorf("transfer_ready: frame type %#04x, want %#04x (encoder did not frame?)", typ, protocol.MsgTransferReady)
+			}
+			id, err := protocol.DecodeTransferReady(payload)
+			if err != nil {
+				return fmt.Errorf("DecodeTransferReady: %w", err)
+			}
+			fmt.Printf("transfer_ready id=%s\n", id)
 		default:
 			return fmt.Errorf("unknown message name %q", f[0])
 		}

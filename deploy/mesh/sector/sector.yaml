@@ -1,0 +1,98 @@
+# One sector host. ../haven and ../space name it and say which place it holds.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sector
+spec:
+  replicas: 1
+  # The old host saves and gives up the place before the new one starts. Two
+  # at once do no harm (the second waits, not ready), but the new one would
+  # run its migrations under the old one.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {}
+  template:
+    spec:
+      # SA_SHUTDOWN_NOTICE, the final saves and the HTTP shutdown.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: server
+          image: space-adventure/server:mesh
+          imagePullPolicy: Never # `make mesh-up` loads it
+          env:
+            - name: SA_MESH
+              value: "1"
+            - name: SA_MESH_PLACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['space-adventure/place']
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: SA_MESH_ADDR
+              value: $(POD_IP):8090
+            - name: SA_MESH_LISTEN
+              value: ":8090"
+            - name: SA_MESH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mesh-secret
+                  key: SA_MESH_SECRET
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-auth
+                  key: DATABASE_URL
+            - name: DEPLOY_ENV
+              value: kind-mesh
+            # As on kind: the harness joins with made-up tokens and buys things.
+            - name: SA_GUESTS
+              value: "1"
+            - name: SA_START
+              value: "credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"
+            - name: SA_SHUTDOWN_NOTICE
+              value: 10s
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: metrics
+              containerPort: 9100
+            - name: mesh # gateways
+              containerPort: 8090
+          # Ready: holds its place, serves, and is neither draining nor
+          # standing still without its lease. Alive: the process answers, also
+          # while it waits for the place. A lost lease ends the process.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 2
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sector
+spec:
+  # Inside the cluster only, for looking at one host past the gateway.
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

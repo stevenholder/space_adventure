@@ -23,6 +23,7 @@ type Steerer struct {
 	Pos, Vel, Facing [3]float64
 	Speed            float64 // m/s
 	TurnRate         float64 // rad/s
+	DeckOffset       float64 // constant clearance for routes on raised platforms
 }
 
 // degenEps is the length/dot-product margin below which a direction is
@@ -72,7 +73,7 @@ func Step(s *Steerer, target [3]float64, dt float64, t *terrain.Field, cs []prot
 	// pos = pos + vel*dt, then glued back to the sampled surface radius.
 	pos = pos.Add(vel.Scale(dt))
 	up = terrain.Normalize(pos)
-	pos = up.Scale(t.SampleRadius(up))
+	pos = up.Scale(t.SampleRadius(up) + s.DeckOffset)
 
 	// Static collider resolution — the player's own wall rule, not a
 	// second one. NPCs have no airborne state, so "grounded" going in is

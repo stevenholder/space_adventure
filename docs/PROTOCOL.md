@@ -4,6 +4,13 @@ Status: **v2 — frozen for Phase 2. Both ends implement exactly this set.**
 A change requires both ends updated in the same phase; the main thread
 coordinates the edit.
 
+Haven (#193) uses the existing planet ID `haven` in the definitions payload,
+security zone directions for named map sites, and the `haven.*` prop namespace
+for decorative signs, trail posts and gates. No new frame types or fields.
+The existing terrain header carries 1,470 and 1,725 m as its radius bounds
+for Haven (1,500 m datum, 257 codes per metre). Home keeps 124 and 190 m.
+Both use the same 65 × 65 samples per face.
+
 > **Phase 4/5 sections are marked as such.** `board`, `disembark`,
 > `seat_result`, input mode `1` (pilot) and the entity row's
 > `parent_id`/`seat` fields are specified here in full but are **not built in
@@ -55,7 +62,9 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0012` | `colliders` | S→C | `u16 count` \| `collider × count` |
 | `0x0013` | `props` | S→C | `u16 count` \| `prop × count` |
 | `0x0014` | `station` | both | UTF-8 JSON through end of frame, private connections only (#190) |
-| `0x0015`–`0x0017` | reserved | | `transfer`, `transfer_ready`, `place_data`: [SERVER-MESH.md](SERVER-MESH.md) "Wire", not built |
+| `0x0015` | `transfer` | S→C | UTF-8 JSON through end of frame. Only to a client that connected with `?mesh=1` ([SERVER-MESH.md](SERVER-MESH.md) "Wire") |
+| `0x0016` | `transfer_ready` | C→S | UTF-8 JSON `{"id"}`; ends at the gateway |
+| `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders`, `props`) |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
@@ -108,9 +117,12 @@ Constants:
   same `entity_id` is sent `despawn` then `spawn` with the new data
   (`structure.dock\0Kade`). A `structure.dock`'s `health` is 0 again.
   Loop polish 2: an OWNED ground vehicle (`0x0005`) or ship (`0x0002`)
-  spawns with `def NUL owner name` (`rover\0Kade`), so a client can tell
-  its own vehicle (and offer its cargo hold) from someone else's; the
-  public world rover's row stays the bare def. The public rover has a
+  spawns with `def NUL owner name` (`vehicle.rover\0Kade`; the first part is an id of `defs`' `vehicles`), so a client can tell
+  its own vehicle (and offer its cargo hold) from someone else's. Nobody's stays
+  the bare def; a public one, which stays nobody's whoever drives it,
+  says which kind after a second NUL: `vehicle.rover\0\0shared` (the world rover)
+  or `ship.v1\0\0loaner` (the station's, without a hold) or
+  `ship.shuttle\0\0ferry` (the scheduled shuttle, which nobody flies but its crew). The public rover has a
   shared cargo hold anyone may `chest_put` / `chest_take` (not persisted).
 - `action_mask` bits: `0x0001` sprint, `0x0002` jump (mode 0); `0x0004`
   boost (mode 1, Phase 5); `0x0008` aim (mode 0, Phase 28): aiming down
@@ -119,6 +131,11 @@ Constants:
   4; the snapshot's sprinting flag stays clear); a shot fired while the
   input in effect carries it draws from the weapon's cone × `spread_ads`
   (GDD "Cone of fire"). Ignored in a seat. Other bits ignored.
+  Cruise drive (#342): `0x0010` cruise (mode 1): the
+  pilot wants to cruise. A level, not a press: set in every input from the key
+  press until the client drops out or sees the ship drop out, clear otherwise.
+  The server decides by GDD "Cruise drive"; a client that never sets it is
+  unaffected.
 - **`input`'s mode byte is trailing and optional** (landed in Phase 3.5;
   earlier drafts described a *leading* byte that was never built — following
   that draft misaligns every field by one). The 25-byte layout is the table
@@ -132,7 +149,8 @@ Constants:
 - `seat` (Phase 4): `0` not aboard; `1` driver/pilot; `2`–`3` passenger. The
   field is u16 — more seats later is a rule-table change, not a wire change.
 - `seat_result` `result` (Phase 4): `0` granted; `1` seat occupied; `2` out of
-  range; `3` not seated / invalid.
+  range; `3` not seated / invalid; `4` locked: a locked door, from outside, or
+  somebody else's controls in a safe zone (#309).
 - `health`: current hit points, `0` = dead (Phase 31: or downed — read the
   flags). Maximum comes from the entity's
   def in `defs`, not the wire. An entity with no health concept (loot, a
@@ -146,15 +164,24 @@ Constants:
   vehicle's grounded is, so the client renders the regime it will predict)
   (set on the tick a shot is resolved). Phase 31: `0x20` downed — a player
   (or a humanoid NPC) at 0 health that is NOT dead: it crawls and bleeds
-  (see "Soft death"); `dead` and `downed` are never set together. `0x40`–`0x80`
-  reserved, sent as 0.
+  (see "Soft death"); `dead` and `downed` are never set together. The two high bits encode one activity for Haven residents.
+  `0x00` is ordinary walking or waiting, `0x40` is a task at a station,
+  `0x80` is carrying goods and `0xc0` is an exchange (a delivery for
+  the porter, a conversation for the courier and runner). Other entities
+  send zero in these bits. The activities have no inventory effects.
+  Cruise drive (#342): on a **ship** (`0x0002`) the
+  same two bits mean `0x40` cruising and `0x80` charging, never both. A reader
+  looks at the entity type first. How far the charge is, is not sent: the pilot's
+  client keeps it with each pending input, as it does ω, and takes *cruising*
+  from the flag. `defs` needs nothing new, the zones follow from its places.
 - `pitch_q`: the entity's view pitch quantised as
   `round(pitch / (π/2) · 127)`, clamped to `[−127, 127]` — about 0.7° of
   resolution. **Visual only.** Hit resolution never reads it; the server uses
   its own record of the shooter's aim (see `fire`).
 - `collider` `kind`: `0` box (`half` = half-extents along the collider's local
   axes), `1` sphere (`half[0]` = radius, `half[1]`/`half[2]` sent as 0 and
-  ignored). `_pad` is sent as 0 so the row stays 4-byte aligned for readers
+  ignored), `2` tread (same oriented box as `0`, with foot support on its top face).
+  `_pad` is sent as 0 so the row stays 4-byte aligned for readers
   that care.
 - `cmd` `opcode`: `0x0001` `shop_list`; `0x0002` `shop_buy`; `0x0003` `equip`;
   `0x0004` `inventory`; `0x0005` `reload`. Phase 10 (bodies are UTF-8 JSON,
@@ -164,7 +191,9 @@ Constants:
   invite — a player holds at most one at a time, newest wins);
   `0x0008` `party_leave` `{}`;
   `0x0009` `mission_list` `{"npc": <entity_id>}` (the board; result carries
-  the offered templates plus this player's active/completed state);
+  the offered templates plus this player's active/completed state). On Haven,
+  an NPC ID of zero reads the personal journal anywhere. The offers array
+  then contains only active mission templates. Acceptance and turn-in still require a board.
   `0x000A` `mission_accept` `{"id": "<mission id>"}` (for a bounty this is
   the CLAIM — first party wins, everyone else gets status 3 with reason
   `"claimed"`; a priority offer is accepted from anywhere, board missions
@@ -197,7 +226,7 @@ Constants:
   from Phase 22 it cancels ANY channel, a craft included (the running
   unit's inputs are back in the bag by the reply);
   `0x0012` `craft` `{"npc": <entity_id>, "recipe": "<id>", "qty": <n>}` —
-  Phase 22: a CHANNEL of `qty` (1–100) units, see the cmd table.
+  Basic benches run persistent batches (see below). Other stations run a channel of `qty` (1–100) units, see the cmd table.
   Phase 13 (GDD "Phase 13 — use, modify, and the hotbar"):
   `0x0013` `use` `{"item": "<id>"}` — a carried consumable (one unit
   leaves the bag) or a worn item with an `ability`; result
@@ -233,7 +262,8 @@ Constants:
   `0x001F` `execute`, `0x0020` `give_up` — bodies in "Soft death".
   Phase 33 (GDD "The production chain"): `0x0021` `machine` — body in
   "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
-  `0x0023` `ammo` — bodies in the cmd table. `0x0024`+ still reserved.
+  `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
+  `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.
@@ -245,7 +275,10 @@ Constants:
   noted: `0x0007` `mission_progress` `{"id","count","goal"}`;
   `0x0008` `mission_complete` `{"id","credits"}`;
   `0x0009` `party_update` `{"members":[{"id","name"}...]}` (sent to every
-  member on any roster change; an empty list means the party dissolved);
+  member on any roster change; an empty list means the party dissolved). On a
+  mesh host a member may also have `place` (they are in another one, by its
+  id) and `away` (nobody plays them just now), and `id` is 0 for one who is
+  not drawn here;
   `0x000A` `priority_offer` `{"id","poi","expires_s"}` — BROADCAST when a
   bounty posts, so every HUD can raise the toast;
   `0x000B` `party_invited` `{"from","name"}` (to the invitee);
@@ -268,7 +301,9 @@ Constants:
   — `moved` / `hit` / `died` / `cancel` / `missing_materials` (the next
   unit's inputs were gone) / `no_space` (the unit's output did not fit;
   its inputs are back) — and `item`/`qty` the unit output that did NOT
-  land. The last unit's `done` is the end; no separate event follows;
+  land. The last unit's `done` is the end; no separate event follows. When
+  a vehicle was made, `item` is its id in `vehicles`, `qty` 1, and nothing
+  enters the bag;
   Phase 23: `0x0013` `pick_up_end` (to the owner, `entity_id` the player)
   — `{"structure": <id>, "ok": true, "inventory": [...]}` when the
   structure is back in the bag (and gone from the world), or
@@ -391,8 +426,8 @@ dies, or an execute's PvP condition stops holding.
   or dies (clear the bar). The client counts `left` down at 20 Hz itself.
 - `0x0016` `channel_end`, UNICAST to the channeller, `entity_id` the
   channeller, UTF-8 JSON `{"target","kind","reason"}` — `kind` `revive` /
-  `execute`, `reason` `done` / `moved` / `range` / `hit` / `downed` /
-  `died` / `gone` / `safe_zone` / `cancel`.
+  `execute` / `breach` ("Vehicles"), `reason` `done` / `moved` / `range` / `hit` /
+  `downed` / `died` / `gone` / `safe_zone` / `cancel` / `unlocked`.
 
 **The bag.** A player who dies in contested space drops everything it
 CARRIES — every inventory stack not referenced by `equipped` (a worn
@@ -462,8 +497,8 @@ malformed. Their result adds `"machine"`, the view below.
   - `cancel` `{"index"}`: removes that job; the running unit's held inputs
     go back to the input buffer. `no_job` for a bad index.
   - `link` `{"side": "in" | "out", "target": <entity_id> | 0}`: one linked
-    container per side — a chest placed by the machine's owner, or your own
-    vehicle's hold, within 6 m. 0 unlinks. Refused `no_target`,
+    container per side — a chest placed by the machine's owner, or the hold of
+    a vehicle they may open, within 6 m. 0 unlinks. Refused `no_target`,
     `out_of_range`, `wrong_station` (not a container), `not_yours`.
   - Result (every action): `{"structure", "item", "jobs": [{"recipe",
     "qty", "done", "maker", "level", "pick"?}], "in": [stacks], "out":
@@ -537,8 +572,10 @@ old client renders a graded stack as grade 1 and ignores the rest).
 - **`board` / `disembark` are events, not command state** (Phase 4): processed once,
   in receive order, on the tick they arrive — not idempotent, not replayed.
   `board` is validated server-side (GDD "Seats and occupancy"): the
-  requester's body within `board_dist` of the vehicle origin, `seat` in
-  1..3, seat empty. `disembark` requires the requester to be seated. Every
+  requester's body within `board_dist` of the vehicle origin, `seat` one of
+  the vehicle's, seat empty. From a seat of the same vehicle it changes to
+  that seat (#309); of another one it is `3`. Who may take the controls is
+  GDD "Vehicles are things in the world". `disembark` requires the requester to be seated. Every
   request gets a `seat_result`, **unicast to the requester**, granted or
   refused (codes above); the authoritative occupancy change is visible to
   all clients in the next snapshot.
@@ -687,14 +724,18 @@ Bodies per opcode:
 | `gather` (Phase 12) | `{"node": <entity_id>}` | `{"node":1048577,"duration":2.85,"hand":false}` — `hand` (Phase 22) is the bare-hands channel |
 | `gather_cancel` (Phase 12) | `{}` | `{}` (refused `not_gathering` if no channel is running) — Phase 22: ends a craft too |
 | `use` (Phase 13) | `{"item":"consumable.medkit"}` | `{"item":"consumable.medkit","effect":{"health":100},"cooldown":8}` |
-| `craft` (Phase 22) | `{"npc": <entity_id> \| 0, "recipe":"recipe.mat.parts", "qty":3}` | `{"recipe":"recipe.mat.parts","qty":3,"duration":1}` — `duration` is ONE unit's seconds × (1 − the recipe skill's `craft_speed` and its synergies), floored at 0.5. Units run back to back: a unit's inputs leave the bag when it starts (the first with this reply), its output and the recipe's `xp` (in the recipe's `skill`) land when it ends, each as a `craft_end` event; a stackable output may land one extra (`craft_extra`, Engineering). Moving 0.5 m, a hit, death, disconnecting or `gather_cancel` ends it, the running unit's inputs returned. Refusals in order: `out_of_range` (a `bench`/`forge` recipe: the NPC must be in reach; status 5 if `npc` names nothing; a `hand` recipe ignores `npc`), `busy` (any channel running), `unknown_recipe`, `wrong_station` (the recipe's `station` is not the NPC's kind, or `npc` 0 for a station recipe), `bad_qty`, `locked` (below `level` in the recipe's `skill`), `missing_materials` (for the first unit), `no_space` (its output, once its inputs are out) |
+| `craft` (basic bench) | `{"npc":42,"recipe":"recipe.weapon.sidearm","qty":1}` | `{"bench":{"Recipe":"recipe.weapon.sidearm","Units":1,"Duration":8,"Remaining":8}}` in seconds. Inventory includes the same private field or null. Inputs for the whole batch are reserved on acceptance. Movement and disconnect do not interrupt the order. No craft_end events. |
+| `craft` (forge) | `{"npc":43,"recipe":"recipe.mat.ingot.iron","qty":2}` | Same batch rules as a bench, with a separate `forge` field in craft and inventory replies. Collect at any forge with `{"npc":43,"collect":true}`. The reply clears only `forge` and returns the collected recipe ID. |
+| `craft` (collect) | `{"npc":42,"collect":true}` | `{"bench":null,"collected":"recipe.weapon.sidearm"}` at any reachable basic table after the deadline. A full bag leaves the batch available. |
+| `craft` (other stations and hand) | `{"npc": <entity_id> \| 0, "recipe":"recipe.mat.parts", "qty":3}` | `{"recipe":"recipe.mat.parts","qty":3,"duration":1}` — `duration` is ONE unit's seconds × (1 − the recipe skill's `craft_speed` and its synergies), floored at 0.5. Units run back to back: a unit's inputs leave the bag when it starts (the first with this reply), its output and the recipe's `xp` (in the recipe's `skill`) land when it ends, each as a `craft_end` event; a stackable output may land one extra (`craft_extra`, Engineering). Moving 0.5 m, a hit, death, disconnecting or `gather_cancel` ends it, the running unit's inputs returned. Refusals in order: `out_of_range` (a `bench`/`forge` recipe: the NPC must be in reach; status 5 if `npc` names nothing; a `hand` recipe ignores `npc`), `busy` (any channel running), `unknown_recipe`, `wrong_station` (the recipe's `station` is not the NPC's kind, or `npc` 0 for a station recipe), `bad_qty`, `locked` (below `level` in the recipe's `skill`), `missing_materials` (for the first unit), `no_space` (its output, once its inputs are out) |
 | `place` (Phase 23) | `{"item":"structure.bench"}` | `{"structure":<entity_id>,"inventory":[…]}` — the structure lands 2 m ahead along the body's facing, on the ground, facing the placer; one leaves the bag. Refusals in order: `unknown_item` (not a `structure` item, or one a site becomes — `structure.dock` is never placed by hand), `not_owned` (none in the bag), `no_account` (a guest — no owning account or no token), `too_many` (5 benches/forges/chests already placed by this character; Phase 24: for a `site.*`, the character already has a site or a dock — one each, and neither counts toward the 5), `no_room` (slope over 15° at the point or 1.5 m out along ±facing/±right; or a structure, NPC, node, target, vehicle, ship or other body within 1.5 m horizontally, or a wall, rock or solid prop within 1.5 m of its surface; or seated/dead. Phase 24: a site's rule is its `site` def — clearance `footprint/2` (3 m for `site.dock`) and slope ≤ `slope_max` (8°) at the centre and `footprint/2` out along ±facing/±right; the placer's own body is not an obstacle — it stands 2 m from the centre, on the pad's edge). Nothing is taken on a refusal |
-| `chest_put` (Phase 23) | `{"structure":<entity_id>,"item":"mat.parts","qty":7}` — Phase 29: `{"structure","uid"}` moves one instance whole (`qty` defaults to 1) | `{"inventory":[…],"chest":[…]}` — Phase 30: `structure` may also name YOUR rover or ship, whose cargo hold opens like a chest (reach 8 m, `board_dist`; `not_yours` for anyone else's unless the owner is online in your party; refused `too_heavy` when the put would take the hold past the vehicle item's `cargo` kg; `pick_up` on a vehicle is `wrong_station`). The hold persists with its owner — bag → chest. Status 5 if `structure` names none. Refusals in order: `out_of_range` (aim height 0.6), `wrong_station` (a bench or forge, not a chest), `not_yours` (neither the owner nor the owner online in your party), `bad_qty` (1–1000), `not_owned` (the bag lacks it), `no_space` (the chest's 20 stacks / the item's `stack_max`). An item that leaves the bag entirely is unworn |
+| `chest_put` (Phase 23) | `{"structure":<entity_id>,"item":"mat.parts","qty":7}` — Phase 29: `{"structure","uid"}` moves one instance whole (`qty` defaults to 1) | `{"inventory":[…],"chest":[…]}` — Phase 30: `structure` may also name a vehicle, whose cargo hold opens like a chest (reach 8 m, `board_dist`; in a safe zone `not_yours` for one that is neither yours nor your party's; refused `too_heavy` when the put would take the hold past the vehicle's `cargo` kg; `pick_up` on a vehicle is `wrong_station`). The hold is part of the vehicle — bag → chest. Status 5 if `structure` names none. Refusals in order: `out_of_range` (aim height 0.6), `wrong_station` (a bench or forge, not a chest), `not_yours` (neither the owner nor the owner online in your party), `bad_qty` (1–1000), `not_owned` (the bag lacks it), `no_space` (the chest's 20 stacks / the item's `stack_max`). An item that leaves the bag entirely is unworn |
 | `chest_take` (Phase 23; Phase 30: a vehicle's hold as `chest_put`) | `{"structure":<entity_id>,"item":"mat.parts","qty":2}` — `"item":"", "qty":0` (and no `uid`) is a PEEK (the panel opening): no transfer. Phase 29: `{"structure","uid"}` takes that instance | `{"inventory":[…],"chest":[…]}` — chest → bag. Refusals as `chest_put`, `not_owned` meaning the chest lacks it and `no_space` the bag is full; a peek is subject to `out_of_range`, `wrong_station` and `not_yours` only |
 | `pick_up` (Phase 23) | `{"structure":<entity_id>}` | `{"seconds":1.5}` — starts a 1.5 s channel; it ends with event `pick_up_end`. Moving 0.5 m, death, disconnecting or `gather_cancel` breaks it. Status 5 if `structure` names none. Refusals in order: `out_of_range`, `not_yours` (owner only), `busy` (any channel running), `not_empty` (a chest with anything in it), `no_space` (the bag cannot take the item — checked again at the end). Phase 24 DEMOLISH: on an item with `demolish: true` (`site.dock`, `structure.dock`) the reply is `{"seconds":3}` — a 3.0 s channel, same breaks, owner only — and it ends `pick_up_end ok` with nothing added; `not_empty` and `no_space` do not apply (a half-delivered site is demolished with what it holds) |
 | `deliver` (Phase 24) | `{"structure":<entity_id>,"item":"mat.plate.steel","qty":60}` — `"qty":0` is a PEEK (any `item`, `""` is usual): nothing moves | `{"bill":[{"item":"mat.plate.steel","qty":0},{"item":"mat.wiring","qty":24},…],"pct":55,"inventory":[…]}` — bag → a building site's bill. `bill` is every line's REMAINING count in the def's order, zeros included; `pct` the completion percent (the row `health` rule). qty is clamped to min(qty, the line's remaining, carried). Status 5 if `structure` names none or is not a `site.*`. Refusals in order: `out_of_range` (aim height 0.6), `not_yours` (neither the owner nor the owner online in your party), `bad_qty` (outside 0–1000), `not_wanted` (the item is not in the bill, or its line is already full), `not_owned` (none carried). An item that leaves the bag entirely is unworn. On the LAST unit the site becomes its `site.becomes` in place: same `entity_id`, `despawn` then `spawn` (type `0x0009`, data `structure.dock\0<owner>`) broadcast, its stacks cleared, and the deliverer of that unit earns Construction XP `floor(Σ item value × qty over the whole bill / 2)` (1580 for `site.dock`; a `skill_xp` event as usual). The reply to that cmd reads `pct` 100, every line 0 |
 | `repair` (Phase 30) | `{"uid":17,"station":<entity_id>}` — one instance, at a workbench (the NPC bench or a placed `structure.bench`) | `{"item":{<the instance>},"cost":{"item":"mat.plate.steel","qty":2},"inventory":[…]}` — `dur` back to full, `dur_max` lowered by `max(1, round(dur_max × 0.03))`, `cost` (the item's `repair` material × `ceil(qty × (dur_max − dur)/dur_max)`, at least 1) gone from the bag. Refusals in order: status 2 no `uid`; status 5 `station` names no NPC or structure (a vehicle is none); `out_of_range` (the craft reach); `wrong_station` (not a bench); `not_owned` (no such uid in the bag, worn included); `not_repairable` (no `repair` in defs); `full` (nothing to repair); `missing_inputs` (short of the material — the body carries `cost` too). A worn instance is repaired in place; the next `gear` event carries the new numbers |
-| `drop` (Phase 29) | `{"uid":17}` — one instance — or `{"item":"mat.parts","qty":5}` — a stackable | `{"inventory":[…],"equipped":{…},"drops":[<entity_id>…]}` — what left the bag lies on the ground 2 m ahead along the look (projected level), as loot (`spawn` type `0x0006`, data the item id), carried WHOLE: picking it up gives back the same instance. The dropper's own walk-over is ignored for 1 s. A dropped worn instance is unworn. Refusals: `not_owned` (no such uid / not enough), `bad_qty` |
+| `loot` (`0x0026`) | `{"target":<loot entity id>,"action":"view"}`, `"take"` with zero-based `slot` and expected `item`, or `"all"` (legacy default) | Within 1.5 m on foot, view previews without transferring. Take requests one stack. Replies include target, remaining contents, inventory, equipped, collected unit count, items (item id to quantity granted) and remaining (bool). Refusals include gone, busy, out_of_range, changed and no_space. Refresh on changed. NPC drops use one type 6 spawn with data `item id NUL NPC archetype NUL victim id (decimal)` and the death orientation. Loose drops keep the plain item id. |
+| `drop` (Phase 29) | `{"uid":17}` — one instance — or `{"item":"mat.parts","qty":5}` — a stackable | `{"inventory":[…],"equipped":{…},"drops":[<entity_id>…]}` — what left the bag lies on the ground 2 m ahead along the look (projected level), as loot (`spawn` type `0x0006`, data the item id), carried WHOLE: picking it up gives back the same instance. Pickup is locked for 1 s after dropping. A dropped worn instance is unworn. Refusals: `not_owned` (no such uid / not enough), `bad_qty` |
 | `mod` (Phase 32, `0x0022`) | `{"weapon":<uid>,"slot":"optic","attach":<uid>}` fits the bag attachment into that slot of the bag weapon (worn or not); `{"weapon":<uid>,"slot":"optic","strip":true}` takes it back out. Exactly one of `attach` / `strip` (else status 2) | `{"inventory":[…],"equipped":{…},"weapon":{<the weapon instance>},"stats":{<the effective weapon table>}}` — a fitted attachment LEAVES the bag and lives in the weapon's `mods` (whole: uid, quality, dur, maker, plus `"slot"`); stripping puts the same instance back. `stats` is the server's fold (`sim.FoldWeapon`): the weapon table's keys plus `spread_hip`, `sound_radius`, `ads_time`, `zoom` (absent = none), `no_flash`, `laser`. Allowed anywhere; a held gun's change is broadcast as `equipped`. Refusals in order: `downed`, `busy` (any channel), `dead`, `not_yours` (either uid not in the bag, or not a weapon / an attachment), `no_slot` (the weapon has no such slot, or the attachment is for another one), `wrong_class` (the attachment's `fits` lacks the weapon's `family`), `occupied`; strip: `not_yours`, `no_slot`, `empty` (nothing fitted there), `bag_full` (no free bag slot for it) |
 | `ammo` (Phase 32, `0x0023`) | `{"weapon":<uid>,"type":"ammo.cell.ap"}` | as `mod`. The weapon loads that type from now on (its `ammo`; the standard round is stored as absent). On the HELD gun the magazine is unloaded into the bag (its rounds of the old type) and left empty: the next `reload` loads the new type. Refusals: `downed`, `busy`, `dead`, `not_yours`, `wrong_ammo` (not the weapon's `ammo_item` nor an ammo whose `ammo.base` it is) |
 | `chat` (Phase 20) | `{"text":"over here"}` | `{}` — refusals: status 3 `{"reason":"empty"}` (nothing left after strip + trim), status 2 (over 200 bytes after the strip), status 4 (the chat bucket: burst 3, 1 per s) |
@@ -716,19 +757,13 @@ Phase 24 adds `not_wanted` (`deliver`; with `not_yours`, `not_owned`,
 `bad_qty`, `out_of_range`), and `too_many` on a second site. A
 `structure.dock` serves station `dock` to anyone (`recipe.vehicle.rover`,
 `recipe.ship.v1`); a site serves none (`wrong_station`), and is no chest
-(`chest_put`/`chest_take` → `wrong_station`). When a `craft` unit's
-output is a `vehicle` item, the server makes the world agree: owning the
-item IS owning the vehicle (Phase 5's rule, now every vehicle item). The
-vehicle spawns (a `spawn` broadcast, type `0x0005` rover or `0x0002`
-ship) once per owner per item — after a craft, on join, and after a
-`shop_buy` — at the owner's `structure.dock` when they have one:
-5.5 m in front of its centre along its forward (its local +Z, which
-points back toward where the placer stood), walkable-retry at +2 m
-steps, skipping any spot within 6 m of another vehicle or ship, facing
-away from the dock (its forward is the dock's). With no dock: a ship on
-the Phase 5 pad, a rover by the world rover's scan (25 m+ from spawn,
-+10 m steps, the next free slot past the world rover). `stack_max: 1`
-on a vehicle item makes a second craft `no_space` — one each.
+(`chest_put`/`chest_take` → `wrong_station`). A recipe whose
+`output` is `{"vehicle": "<id in vehicles>", "qty": 1}` makes a vehicle
+(#309): it is the maker's and stands in front of the dock it was made at,
+5.5 m from its centre along its forward (its local +Z, which points back
+toward where the placer stood), walkable-retry at +2 m steps, skipping any
+spot within 6 m of another vehicle, facing away from the dock. `craft` is
+refused `too_many` for somebody who owns five.
 Phase 29 adds `try_again` (a unique item could not be given a uid —
 the store's uid block was unavailable; nothing moved).
 Phase 13 adds `unusable`, `dead`, `no_effect` and `cooldown` (`use`; a
@@ -788,6 +823,19 @@ per-level efficacy rates and the declared synergies, so the K panel's
 tooltips run the server's own arithmetic. It is the server's own `server/data/`
 content, filtered to what a client needs to render and predict.
 
+The server mesh adds, additively, `system: [{id, name, origin, radius?, leave?, enter?, station?, closed?}, …]`:
+where the places lie (metres, one frame for all of them) and how far from its
+centre a ship leaves or enters one. `closed` (`closed`, `hot`) is why no ship
+enters it, as in `transfer` `refused`: a planet to come, or the sun. It has no
+`leave`. A client draws it and stops its own ship at the border.
+`station: {id, name, pos, half, height, arrive, pads, solids}` is an orbital
+station in open space (`docs/SERVER-MESH.md` "The station"): the middle of its
+floor in the place's coordinates, the floor's half size (x, z), the height of
+the hangar, where a body stands (x, z), where ships park (x, z), and its boxes
+as `[x, y, z, half x, half y, half z]` from the middle of the floor. The client
+takes its colliders from here. The `colliders` frame of open space lists the
+same boxes, and may be ignored.
+
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
 
 Phase 30 REPLACES `armor:{value}` with `armor:{zones?, class, resist:{kinetic,energy,explosive,thermal,corrosive}, weight_class}` (`zones` absent = the slot's own: head→head, chest→torso+arms, hands→arms, legs and feet→legs; `weight_class` light/medium/heavy), and adds per item `weight` (kg, every item), `carry` (kg of capacity a worn pack adds), `cargo` (kg a vehicle item's hold takes), `repair:{item,qty}` (a full repair's material), and `damage_type` + `pen` on every `weapon`, `melee` and `throw` table. A client that read `armor.value` must move to `class`.
@@ -827,8 +875,7 @@ each structure's asset is its item's).
 Phase 24 adds, additively: per item `demolish` (true: `pick_up` is a 3 s
 demolish that returns nothing) and `site: {becomes, footprint, slope_max,
 bill: [{item, qty}…]}` (a building site — `site.dock`, verb `Deliver`);
-`structure.dock` (station `dock`, verb `Use`) and `vehicle.rover` (kind
-`vehicle`, asset `vehicle.rover.v1`); recipes at station `dock`. Both
+`structure.dock` (station `dock`, verb `Use`); recipes at station `dock`. Both
 `site.dock` and `structure.dock` draw `prop.dock` (solid as its pad box,
 x,z ∈ [−3, 3], y ∈ [0, 0.25]).
 
@@ -844,7 +891,8 @@ asset, rarity, value, desc}]` (a look worn by an instance of that item;
 `weapon.pulse` → `dune`, `weapon.smg` → `frost` — the old items
 `weapon.pulse.dune` / `weapon.smg.frost` are gone); per recipe `output.skin`
 (the output instance's skin); top level `planet: {id, name, radius, seed}`
-(the world's planet; one, `home`, radius 150).
+(the world's planet: `haven`, radius 1500, or `home`, radius 150, on a server
+with `SA_WORLD=home`).
 
 Playtest 2026-12-20 adds, additively: `constants.time_scale` (the server's
 `SA_TIME_SCALE`; absent = 1, as in prod): channels, machine jobs and node
@@ -999,6 +1047,54 @@ left to the GDD's prose.
 - **Normal / slope.** Use the GDD "Terrain sampling" finite-difference formula
   verbatim (same `normal_eps` on both ends).
 
+## Vehicles (#309)
+
+A vehicle is no item. `defs` has the kinds in `vehicles` (the rows of
+`server/data/vehicles.json`); the first part of a vehicle's `spawn` is the id of
+its row, the second its owner's name, the third `shared` or `loaner` for a public
+one. When the owner changes, `despawn` and
+`spawn` are sent again with the same `entity_id`.
+
+- Event `0x0018` `vehicles`, to the owner only, on joining and on every change:
+  all of theirs, in every place (on the mesh those of another host's place follow
+  within a second),
+  `[{"id","def","entity","place","state","pos","locked","auto"}]`. `state` is
+  `world`, `away` or `towed`; `entity` is there only for one in the world; `pos`
+  is the last saved position, and absent for a towed one. `locked` is the
+  lock now, `auto` whether it locks itself behind the last one out. A stranger is not told
+  that a vehicle is locked: they find out by trying.
+- Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
+  in: `{"id","def","by"}`, `by` the name of who took it.
+
+- Event `0x001B` `ferry`, to everybody in the place on joining and at every
+  change ([SHUTTLE](SHUTTLE.md)): `{"state","tick","cases","leg"}`. `boarding`:
+  the shuttle stands here and leaves at `tick`, its ramp shuts 4 s earlier;
+  `away`: it lands here at `tick`; `none`: no service, `tick` 0. Ticks are the
+  snapshot's. `cases` is how much freight it shows (0 to 6), `leg` the seconds
+  from one landing to the next one at the other end.
+- `board` on the shuttle: the crew's seats answer `occupied`, any seat `locked`
+  once the ramp is shut. `disembark` with the ramp shut answers `invalid`. The
+  server may send a `seat_result` nobody asked for: it sat somebody down who stood
+  in the cabin, or put a passenger down who cannot cross.
+- Cmd `0x0024` `vehicle_lock` `{"vehicle":<entity>,"locked":bool,"auto":bool}`, each of
+  the two only if it changes, at least one: the owner's, from a seat or within 8 m.
+  Reply `{"locked","auto"}`. Refused `out_of_range`, `not_yours`, `no_lock`.
+- Cmd `0x0025` `vehicle_breach` `{"vehicle":<entity>,"uid":<the breach kit's>}`: starts to
+  break in. Reply `{"seconds","inventory"}`, the bag with the kit worn. Refused, in this
+  order: `out_of_range` (3 m from the hull), `safe_zone`, `not_locked`, `yours` (your
+  party's too), `busy` (seated, dead, another channel runs), `in_progress` (somebody else
+  is at it), `not_owned`, `no_tool` (not a kit), `broken` (worn out). `gather_cancel`
+  ends it. The end is `channel_end` with kind `breach`.
+- From outside, `board` of a locked vehicle answers `4` for every free seat, and its hold is
+  refused `locked`, to all but its owner and their party.
+- Event `0x001A` `vehicle_alarm`, `entity_id` the vehicle, JSON. To everybody in the
+  place `{"state":"on"|"off","def","entity"}`, from the start of a break-in to 20 s after
+  it, `on` also to whoever arrives meanwhile. To the owner and their party, wherever they
+  are, one of its own at the start and the end of an attempt:
+  `{"state":"on"|"opened"|"failed","def","id","place","pos","owner"}`, with `entity` if it
+  is in the world they are in, and `ago` (s) if it waited for them. An owner who was
+  offline gets the last one of each attempt, their party none older than 2 minutes.
+
 ## Versioning
 
 `client_ver` / `server_ver` are u16 protocol versions: Phase 1 = `1`,
@@ -1048,18 +1144,34 @@ are limited to 512 bytes. The server applies its normal command rate limit.
 - Send `{"Action":"move","X":8,"Z":6}` for a movement sample, in metres
   in the #192 deck coordinate system. The server bounds distance by elapsed
   time, caps saved movement at 2.5 m and checks bulkhead crossings.
+  Horizontal travel allows the surface sprint speed. Optional `Y` is the
+  transient foot height above the deck for jumps and low props. It affects
+  work cancellation and the origin of range shots. Rejoins start grounded.
   Optional `Aim` on a move carries the unit view vector, including turns in place.
-- Other Action values are gather, craft, equip, refill, reload, fire,
+- Other Action values are gather, craft, collect, equip, refill, reload, fire,
   recover, skip, board and poll. Fire takes Aim, a unit vector [x,y,z] in Godot
-  coordinates. Only the server resolves hits. Skip represents the explicit
+  coordinates, and the Aiming flag for sighted fire. The room uses public
+  stance, bloom and directional spread rules against the practice targets. Only the server resolves hits. Skip represents the explicit
   confirmation at the gate. No request carries a token, grant or milestone.
 - A server frame contains Step, Bag and Held (arrays of store stacks or
   null), Equipped, Hits (three-bit mask), Reloaded, Loaded, Reserve,
-  Replay, Reset, X, Z, Busy, StarterCells and Notice. On Reset apply the server position.
+  Replay, Reset, X, Z, Busy, Duration, StarterCells and Notice.
+  Duration is the server-approved channel length in seconds, zero while idle.
+  Gather accepts Module 1 (motor), 2 (satellite), 3 (regulator) or
+  4 (loose magazine) in any order. Modules 1–3 each award one scrap. Module 4 is instant.
+  Omission selects the nearest available module. Salvaged is the saved depletion
+  mask with bit Module − 1 per pickup. Module identifies the active gather. Each
+  completed module updates Bag even when Step remains salvage. Moving beyond
+  the public channel tolerance interrupts gathering. During fabrication, Order
+  carries the same progress fields as bench above. Use collect in range once ready. On Reset apply the server position.
   If present, `Pose` contains saved deck X, Z and Aim. Use the top-level X and Z
   for corrections and restore the view from a valid Aim on reset.
   Reset frames also include optional `Workshop` with `recipes` and `items`
-  in the defs format. Only the Pocket Pulser and its ingredients are sent.
+  in the defs format. The station sends the Pocket Pulser and three training
+  component recipes. Send craft with Recipe set to training.recipe.comp.receiver,
+  training.recipe.comp.barrel or training.recipe.comp.grip to consume one scrap.
+  Collection returns to bench. Duplicate components are rejected. An omitted
+  Recipe or recipe.weapon.sidearm assembles the pistol once all four parts are present.
   Older servers omit this field and retain direct craft and equip actions.
   Training uses station actions exclusively, with no public inventory query.
   Movement can succeed silently. During a channel send poll or movement

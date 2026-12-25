@@ -6,7 +6,7 @@
  *   C142 the joiner's `spawn` frames carry every herd of wildlife.json, by def
  *        and count, with ids above the rover's;
  *   C143 every member's first-snapshot position is within spread + 1 m of its
- *        herd centre (surface distance, R 150), no two members of a herd are
+ *        herd centre (surface distance), no two members of a herd are
  *        closer than the archetype's diameter, every herd centre is >= 30 m
  *        from spawn and from every zone origin;
  *   C144 a far member (the yeti, wander 15), watched 30 s from spawn with
@@ -38,8 +38,9 @@
  *   includes weapon.pulse=1 — Phase 33 took the rifle out of the shop —
  *   e.g. SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_PORT picks the port)
  */
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { sampleRadius } from './lib/field.mjs'
+import { R, campRoute, herds, zones } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -76,7 +77,6 @@ const scale = (a, k) => a.map(x => x * k)
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const dist = (a, b) => Math.hypot(...sub(a, b))
 const tangent = (d, up) => { const k = dot(d, up); return norm([d[0] - up[0] * k, d[1] - up[1] * k, d[2] - up[2] * k]) }
-const R = 150
 const surf = (a, b) => R * Math.acos(Math.max(-1, Math.min(1, dot(norm(a), norm(b)))))   // surface distance
 const rotAbout = (v, axis, ang) => {   // Rodrigues, axis unit
   const c = Math.cos(ang), s = Math.sin(ang), k = dot(axis, v)
@@ -91,15 +91,12 @@ const EV = { SHOT: 0x0002, HIT: 0x0003, DEATH: 0x0004, ATTACK: 0x0010 }
 const T = { NPC: 3, VEHICLE: 5, LOOT: 6 }
 
 const data = (p) => JSON.parse(readFileSync(new URL('../server/data/' + p, import.meta.url), 'utf8'))
-const herds = data('wildlife.json').herds
 const mobs = new Map(data('mobs.json').npcs.map(m => [m.id, m]))
 const loot = data('loot.json').tables
-const zones = readdirSync(new URL('../server/data/zones/', import.meta.url)).filter(f => f.endsWith('.json'))
-  .map(f => data('zones/' + f)).map(z => ({ id: z.id, dir: norm(z.origin_dir) }))
 const PROOF = 'herd.blobs.east', FAR = 'herd.yeti'
 // The committed harness route t16/t17 walk unarmed: a herd must not be able
 // to notice a walker on it (aggro_radius + wander + 5 m, ROADMAP Phase 14).
-const ROUTE = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8')).waypoints.map(norm)
+const ROUTE = campRoute.map(norm)
 
 // --- connection -------------------------------------------------------------
 const ws = new WebSocket(`ws://127.0.0.1:${process.env.SA_PORT ?? 18080}/ws`); ws.binaryType = 'arraybuffer'
@@ -185,7 +182,7 @@ for (const h of herds) {
   let minPair = Infinity
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) minPair = Math.min(minPair, dist(at.get(ids[i]), at.get(ids[j])))
   const fromSpawn = surf(centre, [0, 1, 0])
-  const fromZones = Math.min(...zones.map(z => surf(centre, z.dir)))
+  const fromZones = Math.min(...Object.values(zones).map(z => surf(centre, z.dir)))
   const fromRoute = Math.min(...ROUTE.map(w => surf(centre, w))), routeNeed = mobs.get(h.def).aggro_radius + h.wander + 5
   Object.assign(out.herds[h.id], { maxOffset: r2(Math.max(...off)), minPair: Number.isFinite(minPair) ? r2(minPair) : null, fromSpawn: r2(fromSpawn), fromZones: r2(fromZones), fromRoute: r2(fromRoute), joinVsComposed: r2(vsComposed) })
   record('C143', `${h.id}: within spread+1, apart, clear${fresh ? ', at the composed posts' : ' (warm server: composed posts)'}`,
@@ -195,7 +192,7 @@ for (const h of herds) {
 console.log(`joined id=${myId} in ${joinMs} ms at tick ${joinTick} (${fresh ? 'fresh server' : 'WARM server: C143 reads composed posts'})`)
 
 // --- C144 + C146: 30 s of standing at spawn --------------------------------
-const campDir = zones.find(z => z.id === 'camp').dir
+const campDir = zones.camp.dir
 const grunts = [...spawns].filter(([id, v]) => v.type === T.NPC && v.def === 'npc.grunt' && ents.has(id) && surf(ents.get(id).pos, campDir) < 40).map(([id]) => id)
 const watched = [...allHerdIds(), ...grunts]
 const tracks = new Map(watched.map(id => [id, []]))
@@ -358,7 +355,7 @@ if (!reached) {
     const table = new Set(loot['loot.wild.small'].map(e => e.item))
     await wait(() => [...spawns].some(([id, v]) => v.type === T.LOOT && v.at >= deathAt - 50 && ents.has(id)), 2000)
     const drops = [...spawns].filter(([id, v]) => v.type === T.LOOT && v.at >= deathAt - 50 && ents.has(id))
-      .map(([id, v]) => ({ id, def: v.def, d: dist(ents.get(id).pos, deathPos) }))
+      .map(([id, v]) => ({ id, def: v.def.split('\0')[0], d: dist(ents.get(id).pos, deathPos) }))
     const near = drops.filter(d => d.d <= 3)
     dropIds = near.map(d => d.id)
     out.c144.drops = drops.map(d => ({ ...d, d: r2(d.d) }))
@@ -373,8 +370,17 @@ if (!reached) {
     // within the herd's aggro radius of its post (loop defaults), and the
     // respawned herd then has nobody to chase
     const respT0 = Date.now()
+    // around what is in the way, as on the walk here: from where some of
+    // them fall there is a rock behind us, 14 m from the post
+    let from = [...me()], fromAt = respT0, turn = 0, turnUntil = 0, stuck = 0
     while (!seenAt && Date.now() - deathAt < 25000) {
-      ws.send(input(0, 1, tangent(sub([0, R, 0], me()), myUp()), 0x0001, seq++)); await sleep(50)
+      let dir = tangent(sub([0, R, 0], me()), myUp())
+      if (Date.now() < turnUntil) dir = norm(rotAbout(dir, myUp(), turn))
+      ws.send(input(0, 1, dir, 0x0001, seq++)); await sleep(50)
+      if (Date.now() - fromAt > 1500) {
+        if (dist(me(), from) < 1) { stuck++; turn = (stuck % 2 ? 1 : -1) * 60 * Math.PI / 180; turnUntil = Date.now() + 2000 }
+        from = [...me()]; fromAt = Date.now()
+      }
     }
     snapHooks.delete(respHook)
     const tookS = seenAt ? (seenAt - deathAt) / 1000 : NaN
@@ -382,7 +388,7 @@ if (!reached) {
     Object.assign(out.c144, { victim, deathPos: r3(deathPos), respawnS: r2(tookS), respawnPos: seenPos && r3(seenPos), respawnHealth: respawn?.health, respawnOffPost: r2(off) })
     record('C145', `${victim} back within 25 s at full health at its post`,
       !!seenAt && tookS <= 25 && respawn.health === arch.max_health && off <= 1.5,
-      seenAt ? `alive after ${tookS.toFixed(1)} s, health ${respawn.health}/${arch.max_health}, ${off.toFixed(2)} m from post` : `not alive after ${((Date.now() - respT0) / 1000).toFixed(0)} s`)
+      seenAt ? `alive after ${tookS.toFixed(1)} s, health ${respawn.health}/${arch.max_health}, ${off.toFixed(2)} m from post` : `not alive after ${((Date.now() - respT0) / 1000).toFixed(0)} s, ${dist(me(), post.get(victim)).toFixed(1)} m from us (held within ${arch.aggro_radius}), our health ${ents.get(myId)?.health}`)
   }
 }
 

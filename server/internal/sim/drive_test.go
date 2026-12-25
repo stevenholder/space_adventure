@@ -15,7 +15,7 @@ func newRover(t *terrain.Field) *Ent {
 		Kind: EntityKind(protocol.EntityTypeVehicle),
 		Pos:  [3]float64(pos),
 		Quat: [4]float64(quat),
-		Data: NewVehicleState(),
+		Data: NewVehicleState(testVehicles["vehicle.rover"]),
 	}
 }
 
@@ -36,7 +36,7 @@ func tangentSpeed(e *Ent) float64 {
 
 // GDD tuning target: ~2 s to vmax, top speed pins at vmax_drive.
 func TestRoverAcceleratesToVmax(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	driveTicks(e, f, 200, 1, 0) // 10 s, plenty
 	got := tangentSpeed(e)
@@ -49,7 +49,7 @@ func TestRoverAcceleratesToVmax(t *testing.T) {
 
 // GDD tuning target: lifting throttle coasts to under 2 m/s in ~3 s.
 func TestRoverCoastsToStop(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	driveTicks(e, f, 200, 1, 0)
 	driveTicks(e, f, 80, 0, 0) // 4 s coast
@@ -60,7 +60,7 @@ func TestRoverCoastsToStop(t *testing.T) {
 
 // Skid-steer: a stationary grounded rover turns in place at steer_rate.
 func TestRoverTurnsInPlace(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	h0 := Rotate(Quat(e.Quat), Vec{0, 0, 1})
 	driveTicks(e, f, 40, 0, 1) // 2 s full-lock right, no throttle
@@ -74,7 +74,7 @@ func TestRoverTurnsInPlace(t *testing.T) {
 // At modest speed (mostly grounded) grip keeps lateral velocity a small
 // fraction of the tangential speed through a full-lock turn.
 func TestRoverGripBites(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	driveTicks(e, f, 40, 0.4, 0)
 	driveTicks(e, f, 40, 0.4, 1) // 2 s turning at ~5 m/s
@@ -101,7 +101,7 @@ func TestRoverTolerantStep(t *testing.T) {
 
 // The rover never sinks: after any driving, ‖pos‖ ≥ sampled radius − eps.
 func TestRoverStaysOnSurface(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	e := newRover(f)
 	for i := 0; i < 400; i++ {
 		v := e.Data.(*VehicleState)
@@ -115,7 +115,7 @@ func TestRoverStaysOnSurface(t *testing.T) {
 }
 
 func TestSpawnRoverDeterministic(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	p1, q1 := SpawnRover(f)
 	p2, q2 := SpawnRover(f)
 	if p1 != p2 || q1 != q2 {
@@ -132,26 +132,26 @@ func TestSpawnRoverDeterministic(t *testing.T) {
 }
 
 func TestComposeSeatOffsets(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	pos, quat := SpawnRover(f)
-	driver := ComposeSeat(EntityKind(protocol.EntityTypeVehicle), pos, quat, 1)
-	pass := ComposeSeat(EntityKind(protocol.EntityTypeVehicle), pos, quat, 2)
-	if d := driver.Sub(pos).Len(); math.Abs(d-RoverSeatPos[1].Len()) > 1e-9 {
-		t.Fatalf("driver offset %.4f, want %.4f", d, RoverSeatPos[1].Len())
+	driver := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 1)
+	pass := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 2)
+	if d := driver.Sub(pos).Len(); math.Abs(d-Vec{0.32, 1.08, 0.20}.Len()) > 1e-9 {
+		t.Fatalf("driver offset %.4f, want %.4f", d, Vec{0.32, 1.08, 0.20}.Len())
 	}
 	if driver == pass {
 		t.Fatal("driver and passenger composed to the same point")
 	}
 	// Seat 0 / out-of-range degrade to the vehicle origin, never panic.
-	if ComposeSeat(EntityKind(protocol.EntityTypeVehicle), pos, quat, 0) != pos || ComposeSeat(EntityKind(protocol.EntityTypeVehicle), pos, quat, 9) != pos {
+	if ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 0) != pos || ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 9) != pos {
 		t.Fatal("invalid seat did not degrade to vehicle origin")
 	}
 }
 
 func TestDisembarkStateOnGround(t *testing.T) {
-	f := terrain.Generate(1337)
+	f := terrain.GenerateHaven(19308)
 	pos, quat := SpawnRover(f)
-	s := DisembarkState(EntityKind(protocol.EntityTypeVehicle), f, pos, quat)
+	s := DisembarkState(testVehicles["vehicle.rover"], f, pos, quat)
 	up := terrain.Normalize(s.Pos)
 	if math.Abs(s.Pos.Len()-f.SampleRadius(up)) > 1e-9 {
 		t.Fatal("disembarked body not on the surface")
@@ -168,7 +168,7 @@ func TestDisembarkStateOnGround(t *testing.T) {
 }
 
 func TestVehicleSeatOf(t *testing.T) {
-	v := NewVehicleState()
+	v := NewVehicleState(testVehicles["vehicle.rover"])
 	v.Seats[1] = 42
 	if v.SeatOf(42) != 1 || v.SeatOf(7) != 0 {
 		t.Fatal("SeatOf lookup wrong")
@@ -196,7 +196,7 @@ func TestRoverStopsAtWall(t *testing.T) {
 		Quat:   [4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(q[3])},
 	}
 	v := e.Data.(*VehicleState)
-	ctx := StepCtx{Terrain: f, CollidersFor: func(uint32) []protocol.Collider { return []protocol.Collider{wall} }}
+	ctx := StepCtx{Terrain: f, CollidersFor: func(uint32, Vec) []protocol.Collider { return []protocol.Collider{wall} }}
 	for i := 0; i < 120; i++ {
 		v.Throttle, v.Steer = 1, 0
 		StepRover(e, DT, ctx)
@@ -224,7 +224,7 @@ func TestRoverDrivesOffSteepSlope(t *testing.T) {
 			Kind: EntityKind(protocol.EntityTypeVehicle),
 			Pos:  [3]float64(up.Scale(f.SampleRadius(up))),
 			Quat: [4]float64(QuatFromBasis(terrain.Cross(up, facing), up, facing)),
-			Data: &VehicleState{Grounded: true},
+			Data: NewVehicleState(testVehicles["vehicle.rover"]),
 		}
 		return e
 	}

@@ -136,7 +136,7 @@ public partial class FrontierHud : Control
         int bearing = Mathf.RoundToInt(frame.Bearing);
         for (int deg = (bearing/5-20)*5; deg <= bearing+100; deg+=5)
         {
-            float offset = (deg-frame.Bearing)*2.8f;
+            float offset = (deg-frame.Bearing)*(surfacePlay ? -2.8f : 2.8f);
             if (Mathf.Abs(offset)>268) continue;
             int d = (deg+360)%360;
             float x = cx+offset;
@@ -168,19 +168,26 @@ public partial class FrontierHud : Control
         DrawPolyline([new(x+22*s,y-9),new(x+31*s,y),new(x+22*s,y+9)], Gold,3,true);
     }
 
+    private float gap = -1, alpha = 1;
+    internal float ReticleOpacity => alpha;
     private void Reticle(Vector2 center)
     {
+        float gap = Mathf.Max(7,this.gap);
+        if (alpha<=.01f) return;
+        var ink = new Color(Ink,alpha);
+        var light = new Color(White,alpha);
         foreach (Vector2 v in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
         {
-            DrawLine(center+v*9,center+v*20,Ink,5,true);
-            DrawLine(center+v*9,center+v*20,White,2,true);
+            DrawLine(center+v*gap,center+v*(gap+11),ink,5,true);
+            DrawLine(center+v*gap,center+v*(gap+11),light,2,true);
         }
-        DrawCircle(center,5,Ink);
-        DrawCircle(center,3,White);
+        DrawCircle(center,5,ink);
+        DrawCircle(center,3,light);
     }
 
     public override void _Draw()
     {
+        if (surfacePlay) { DrawSurface(); return; }
         if (frame.Goal.Title == null) return;
         font = GetThemeDefaultFont();
         var center = Size/2;
@@ -193,9 +200,14 @@ public partial class FrontierHud : Control
         float left = 40, bottom = Size.Y-40;
         float second = left+Mathf.Max(225, Mathf.Max(Width(frame.MoveKeys,18)+112, Width(frame.BagKey,18)+160));
         float right = second+Mathf.Max(170,Width(frame.JournalKey,18)+146);
-        Plate(left,bottom-112,right-left,112);
+        Plate(left,bottom-157,right-left,157);
         float next = left+20;
-        float keyWidth = Keycap(next,bottom-94,frame.MoveKeys,false);
+        float keyWidth = Keycap(next,bottom-142,Binds.Name(Binds.Of("sprint")),false);
+        Text(next+keyWidth+12,bottom-119,"Sprint",19,White);
+        keyWidth = Keycap(second,bottom-142,Binds.Name(Binds.Of("jump")),false);
+        Text(second+keyWidth+10,bottom-119,"Jump",19,White);
+        DrawLine(new(next,bottom-103),new(right-20,bottom-103),Rail,1);
+        keyWidth = Keycap(next,bottom-94,frame.MoveKeys,false);
         Text(next+keyWidth+12,bottom-71,"Move",19,White);
         Text(second,bottom-71,"Mouse   Look",19,Muted);
         DrawLine(new(next,bottom-53),new(right-20,bottom-53),Rail,1);
@@ -206,8 +218,8 @@ public partial class FrontierHud : Control
         }
         else
         {
-            keyWidth = Keycap(next,bottom-43,"F10",false);
-            Text(next+keyWidth+10,bottom-21,"Leave",18,White);
+            keyWidth = Keycap(next,bottom-43,"Esc",false);
+            Text(next+keyWidth+10,bottom-21,"Menu",18,White);
         }
         keyWidth = Keycap(second,bottom-43,frame.JournalKey,false);
         Text(second+10+keyWidth,bottom-21,frame.Expanded ? "Collapse" : "Steps",18,White);

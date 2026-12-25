@@ -62,8 +62,11 @@ type StepCtx struct {
 	DefOf     func(*Ent) defs.EntityDef
 	// CollidersFor, when set, is everything solid an entity can hit -- the
 	// static colliders plus the moving bodies and vehicles other than id
-	// itself. Vehicles push their hulls out of it (ResolveHull). Nil: none.
-	CollidersFor func(id uint32) []protocol.Collider
+	// itself, as far as one at pos can touch them this tick. Vehicles push
+	// their hulls out of it (ResolveHull). Nil: none.
+	CollidersFor func(id uint32, pos Vec) []protocol.Collider
+	// Zones is where no ship cruises. Nil: nowhere can one.
+	Zones []CruiseZone
 	// Bodies are the live, on-foot players a projectile can strike (they
 	// are not World ents); HitBody applies such a hit (the server's
 	// damagePlayer). Nil: projectiles pass through where players would be.

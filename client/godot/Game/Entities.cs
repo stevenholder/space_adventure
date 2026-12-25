@@ -31,14 +31,19 @@ namespace SpaceAdventure.Game
         public string Label;
         /// <summary>Phase 23: a structure's item id (Label is then its owner's name); "" otherwise.</summary>
         public string Def = "";
-        /// <summary>Loop polish 2: an owned rover's or ship's owner name (spawn `def\0name`); "" = public.</summary>
+        /// <summary>Loop polish 2: an owned rover's or ship's owner name (spawn `def\0name`); "" = nobody's.</summary>
         public string Owner = "";
+        /// <summary>A public one's kind, `shared` or `loaner` (spawn `def\0\0kind`); "" = not public.</summary>
+        public string PublicKind = "";
+        public bool IsVehicle => Type is EntityType.Vehicle or EntityType.Ship;
         public Node3D Root;
+        internal BasicBench Bench;
         public ushort Health;
         public bool Dead;
         public string EquippedItem = "";
         /// <summary>Screenshot rig only (-uiDie): play the death without the server's say-so.</summary>
         public bool RigDead;
+        public uint CorpseSource;
         /// <summary>
         /// Phase 31 downed (arms pass 4): set each frame by Boot.Arms from the
         /// downed set. The body plays downed_idle / crawl instead of the held
@@ -46,11 +51,15 @@ namespace SpaceAdventure.Game
         /// it plays `revive` when the flag clears.
         /// </summary>
         public bool Downed;
+        /// <summary>A ship whose cruise drive runs, or charges.</summary>
+        public bool Cruising, Charging;
         /// <summary>The Downed value the weapon's visibility was last set for.</summary>
         public bool DownDrawn;
 
         /// <summary>Set once the model loads, null for anything without clips.</summary>
         public CharacterAnim Anim;
+        internal HavenLook Look;
+        internal HavenMotion Motion;
 
         /// <summary>The loaded body, once it arrives; null while it is boxes.</summary>
         public Node3D Model;
@@ -77,6 +86,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>Phase 12: the tint last applied, so it is set once per change.</summary>
         public bool DepletedDrawn;
+        internal Node3D SpentOre;
         /// <summary>When this client saw the node go depleted (Clock.Now); -1 = it was depleted when first seen.</summary>
         public double DepletedAt = -1;
 
@@ -97,9 +107,12 @@ namespace SpaceAdventure.Game
         public float StepDist;
         public float Speed;
 
-        /// <summary>A rover's dash speed bar, grown from the model's `dash.speed` mount; null until found.</summary>
-        public Node3D DashBar;
-        public bool DashLooked;
+        /// <summary>A vehicle's wheels, of the model that is up; null until one is.</summary>
+        internal VehicleWheels Wheels;
+        /// <summary>Its driver's controls, of the model that is up; null until one is.</summary>
+        internal Cockpit Cockpit;
+        /// <summary>Its motor and tyres.</summary>
+        internal VehicleSound Motor;
 
         /// <summary>
         /// The most health this entity has ever been seen with. Entities spawn
@@ -120,10 +133,11 @@ namespace SpaceAdventure.Game
     /// Builds and updates the nodes for everything the server tells us about.
     /// Owns no networking and no input — it is handed decoded rows.
     /// </summary>
-    public sealed class EntityViews
+    public sealed partial class EntityViews
     {
         private readonly Dictionary<uint, EntityView> _views = new Dictionary<uint, EntityView>();
         private readonly Dictionary<uint, string> _pendingLabels = new Dictionary<uint, string>();
+        private readonly Dictionary<uint, uint> _corpseSources = new();
         private readonly Dictionary<uint, ushort> _pendingTypes = new Dictionary<uint, ushort>();
         // Equipment that arrived before the view existed. A view is created on
         // the first SNAPSHOT row, but the join replay sends `equipped` and
@@ -151,6 +165,16 @@ namespace SpaceAdventure.Game
 
         public IEnumerable<EntityView> All => _views.Values;
 
+        private readonly Dictionary<string, BenchOrder> orders = new();
+        internal BenchOrder OrderAt(string station) => station != null && orders.TryGetValue(station, out var order) ? order : null;
+        internal void ShowOrder(string station, BenchOrder order)
+        {
+            if (OrderAt(station) == order) return;
+            orders[station] = order;
+            foreach (var view in All)
+                if (view.Bench?.Station == station) view.Bench.Present(order,Defs,_assets);
+        }
+
         /// <summary>How many entities are currently drawn, for framestats.</summary>
         public int Count => _views.Count;
 
@@ -163,18 +187,31 @@ namespace SpaceAdventure.Game
         {
             foreach (EntityView v in _views.Values)
             {
-                if (v.Root == null || !v.Root.Visible || v.IsSelf) continue;
-                yield return new MapMarker(v.Root.GlobalPosition, v.Type, MapLabel(v), MapIcon(v), v.Depleted || v.Dead);
+                if (v.Root == null || !v.Root.Visible || v.IsSelf || Mine?.Invoke(v.Id) == true) continue;
+                yield return new MapMarker(Frame.Site(v.Root), v.Type, MapLabel(v), MapIcon(v), v.Depleted || v.Dead);
             }
         }
 
+        /// <summary>Our own vehicles: Boot marks those, seen or not.</summary>
+        public Func<uint, bool> Mine;
+
+        /// <summary>Who sits in a vehicle, name by seat.</summary>
+        public Dictionary<int, string> SeatedIn(uint vehicle)
+        {
+            var seated = new Dictionary<int, string>();
+            foreach (EntityView v in _views.Values)
+                if (v.ParentId == vehicle && v.Seat != 0) seated[v.Seat] = v.Label;
+            return seated;
+        }
+
         /// <summary>The glyph a thing gets on the map (Map.cs draws these).</summary>
-        private static string MapIcon(EntityView v) => v.Type switch
+        private string MapIcon(EntityView v) => v.Type switch
         {
             EntityType.Player => "player",
             EntityType.Npc => v.Label switch
             {
-                "npc.quartermaster" => "shop",
+                "npc.quartermaster" => Defs?.Planet?.Id == "haven" ? "board" : "shop",
+                "npc.mira" => "shop",
                 "npc.dispatcher" => "board",
                 "npc.workbench" => "bench",
                 "npc.forge" => "bench",
@@ -182,6 +219,7 @@ namespace SpaceAdventure.Game
                 // traders drew as red hostile triangles.
                 "npc.bank" or "npc.recruit" or "npc.veteran" => "shop",
                 "npc.guard" => "friendly",
+                string label when label.StartsWith("npc.haven.") => "friendly",
                 _ => "hostile",
             },
             EntityType.Node => v.Label.Contains("copper") ? "copper" : v.Label.Contains("wreck") ? "wreck" : "iron",
@@ -201,7 +239,7 @@ namespace SpaceAdventure.Game
         private static string MapLabel(EntityView v) => v.Type switch
         {
             EntityType.Player => v.Label,
-            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", "npc.bank" => "Bank", _ => "" },
+            EntityType.Npc => v.Label switch { "npc.quartermaster" => "Quartermaster", "npc.mira" => "Shopkeeper Mira", "npc.dispatcher" => "Dispatcher", "npc.workbench" => "Workbench", "npc.forge" => "Forge", "npc.bank" => "Bank", _ => "" },
             EntityType.Structure when v.Def == "bag.body" => string.IsNullOrEmpty(v.Label) ? "Bag" : $"{v.Label}'s bag",
             EntityType.Node => v.Label.Contains("copper") ? "Copper" : "",
             _ => "",
@@ -229,6 +267,14 @@ namespace SpaceAdventure.Game
 
         private string ModelFor(uint id, ushort type, string label, string def)
         {
+            if (type == EntityType.Loot && !string.IsNullOrEmpty(def)) return AssetFor(EntityType.Npc, def);
+            if (type==EntityType.Node && label=="node.wreck" && Defs.Planet?.Id=="haven" && _assets.Has("struct.reclaim.engine"))
+                return "struct.reclaim.engine";
+            if (type==EntityType.Npc && Defs.Planet?.Id=="haven")
+            {
+                if(label=="npc.quartermaster") return "char.player";
+                if(label=="npc.dispatcher") return "char.player.f";
+            }
             if (type == EntityType.Player && _pendingBodies.TryGetValue(id, out string body))
             {
                 if (_assets.Has(BodyBuild.PlayerId(body))) return BodyBuild.PlayerId(body);
@@ -275,6 +321,12 @@ namespace SpaceAdventure.Game
                 if (body != null) _pendingBodies[spawn.EntityId] = body;
                 else _pendingBodies.Remove(spawn.EntityId);
             }
+            else if (spawn.EntityType == EntityType.Loot && data.Split('\0') is [var itemId, var mob, var source] && uint.TryParse(source, out uint npc))
+            {
+                _pendingLabels[spawn.EntityId] = itemId;
+                _pendingDefs[spawn.EntityId] = mob;
+                _corpseSources[spawn.EntityId] = npc;
+            }
             else if (spawn.EntityType == EntityType.Structure)
             {
                 // Phase 23: `item id\0owner name` -- the item draws it, the owner labels it.
@@ -284,12 +336,32 @@ namespace SpaceAdventure.Game
             }
             else if (spawn.EntityType == EntityType.Vehicle || spawn.EntityType == EntityType.Ship)
             {
-                var (def, owner) = SplitStructureData(data); // loop polish 2: `rover\0Kade`, the public one bare
+                var (def, owner) = SplitStructureData(data); // `vehicle.rover\0Kade`, nobody's bare, a public one `def\0\0kind`
                 _pendingLabels[spawn.EntityId] = def;
                 _pendingOwners[spawn.EntityId] = owner;
+                // It only changed hands: it stays as it is drawn, with whoever sits in it.
+                if (_leaving.Remove(spawn.EntityId) && _views.TryGetValue(spawn.EntityId, out var v))
+                {
+                    if (v.Label == def && v.Type == spawn.EntityType) NameOwner(v, owner);
+                    else Forget(spawn.EntityId, viewOnly: true);
+                }
             }
             else _pendingLabels[spawn.EntityId] = data;
         }
+
+        private static void NameOwner(EntityView v, string owner)
+        {
+            var (name, kind) = SplitStructureData(owner);
+            v.Owner = name;
+            v.PublicKind = kind;
+        }
+
+        /// <summary>
+        /// Vehicles that were despawned since the last frame. A new owner is
+        /// told as `despawn` and `spawn` of the same id, one after the other,
+        /// and a hull must not blink out round its crew for that.
+        /// </summary>
+        private readonly HashSet<uint> _leaving = new HashSet<uint>();
 
         /// <summary>Vehicles' owner names, for the view that follows the spawn.</summary>
         private readonly Dictionary<uint, string> _pendingOwners = new Dictionary<uint, string>();
@@ -317,19 +389,107 @@ namespace SpaceAdventure.Game
         /// <summary>Spawned players' bodies (only the non-default ones), for the row that follows.</summary>
         private readonly Dictionary<uint, string> _pendingBodies = new Dictionary<uint, string>();
 
+        /// <summary>
+        /// A crossing (Travel.cs): what came along gets its new id and stays as
+        /// it is drawn, everything else is another world's and goes.
+        /// </summary>
+        public void Arrive(IReadOnlyDictionary<uint, uint> ids)
+        {
+            foreach (uint id in new HashSet<uint>(_pendingTypes.Keys.Concat(_views.Keys)))
+                if (!ids.ContainsKey(id) || _leaving.Contains(id)) Forget(id);
+            _leaving.Clear();
+            void Rekey<T>(Dictionary<uint, T> of)
+            {
+                var moved = of.ToList();
+                of.Clear();
+                foreach (var kv in moved)
+                    if (ids.TryGetValue(kv.Key, out uint now)) of[now] = kv.Value;
+            }
+            Rekey(_views);
+            Rekey(_pendingTypes);
+            Rekey(_pendingLabels);
+            Rekey(_corpseSources);
+            Rekey(_pendingDefs);
+            Rekey(_pendingOwners);
+            Rekey(_pendingBodies);
+            Rekey(_pendingEquipped);
+            Rekey(_pendingWorn);
+            _parking.Clear(); // they are under the old ids; what is read by now stays read
+            foreach (var kv in _views)
+            {
+                kv.Value.Id = kv.Key;
+                if (ids.TryGetValue(kv.Value.ParentId, out uint parent)) kv.Value.ParentId = parent;
+            }
+        }
+
+        /// <summary>
+        /// After a crossing a planet's people and things all come at once, far
+        /// below, while the ship is flying: one every so often then, its
+        /// models read in the background first. Players are at once, and ships
+        /// as soon as their file is read (MayPark).
+        /// </summary>
+        public bool Gently;
+        private const double GentlyEvery = 0.2;
+        private uint _making;
+        private double _nextMake;
+        private IEnumerator<bool> _reading;
+
+        /// <summary>Vehicles whose file is being read, by entity.</summary>
+        private readonly Dictionary<uint, IEnumerator<bool>> _parking = new();
+
+        /// <summary>
+        /// A vehicle comes into view while one flies or drives, and the shuttle's
+        /// file alone takes 100 ms to read (#410): never within a frame.
+        /// </summary>
+        private bool MayPark(uint id)
+        {
+            if (!_parking.TryGetValue(id, out var reading))
+                _parking[id] = reading = ArrivalModels(id).SelectMany(m => _assets.PrepareModel(m)).GetEnumerator();
+            if (reading.MoveNext()) return false;
+            _parking.Remove(id);
+            return true;
+        }
+
+        private bool MayMake(uint id)
+        {
+            ushort type = _pendingTypes[id];
+            if (type == EntityType.Ship || type == EntityType.Vehicle && !Gently) return MayPark(id);
+            if (!Gently || type == EntityType.Player) return true;
+            if (_making != 0 && !_pendingTypes.ContainsKey(_making)) _making = 0; // gone meanwhile
+            if (_making == 0 && Clock.Now >= _nextMake)
+            {
+                _making = id;
+                _reading = ArrivalModels(id).SelectMany(m => _assets.PrepareModel(m)).GetEnumerator();
+            }
+            if (_making != id || _reading.MoveNext()) return false;
+            _making = 0;
+            _nextMake = Clock.Now + GentlyEvery;
+            return true;
+        }
+
         public void OnDespawn(uint id)
+        {
+            if (_views.TryGetValue(id, out var v) && v.IsVehicle) _leaving.Add(id);
+            else Forget(id);
+        }
+
+        private void Forget(uint id, bool viewOnly = false)
         {
             if (_views.TryGetValue(id, out var v))
             {
                 v.Root.QueueFree();
                 _views.Remove(id);
             }
+            if (viewOnly) return;
+            _pendingOwners.Remove(id);
             _pendingTypes.Remove(id);
             _pendingLabels.Remove(id);
+            _corpseSources.Remove(id);
             _pendingDefs.Remove(id);
             _pendingBodies.Remove(id);
             _pendingEquipped.Remove(id);
             _pendingWorn.Remove(id);
+            _parking.Remove(id);
         }
 
         /// <summary>Records a `worn` event ("slot=item") so a body can show its armor.</summary>
@@ -350,7 +510,11 @@ namespace SpaceAdventure.Game
         /// whatever that slot showed before. Called from the worn event and
         /// from the model load, because either can arrive first.
         /// </summary>
-        private void Dress(EntityView view) => Dress(_assets, item => WornAsset(Defs, item), view.Model, view.Worn, view.WornDrawn, view.WornNodes);
+        private void Dress(EntityView view)
+        {
+            Dress(_assets, item => WornAsset(Defs, item), view.Model, view.Worn, view.WornDrawn, view.WornNodes);
+            view.Look?.Finish(view);
+        }
 
         /// <summary>
         /// A worn item's model id. Armor is an item (items.json names its
@@ -616,6 +780,8 @@ namespace SpaceAdventure.Game
         /// </summary>
         public void Render(SnapshotTimeline timeline, uint selfId)
         {
+            foreach (uint gone in _leaving) Forget(gone);
+            _leaving.Clear();
             _seated.Clear();
             double now = Clock.Now;
             float dt = (float)Clock.Dt;
@@ -627,7 +793,12 @@ namespace SpaceAdventure.Game
                 // (headless, under our camera: PlaceSeated).
                 if (id == selfId && kv.Value.ParentId == 0)
                 {
-                    if (_views.TryGetValue(id, out var me) && me.Root != null) me.Root.Visible = false;
+                    if (_views.TryGetValue(id, out var me))
+                    {
+                        if (me.Root != null) me.Root.Visible = false;
+                        me.ParentId = 0; // else we would still sit where we got out (SeatedIn)
+                        me.Seat = 0;
+                    }
                     continue;
                 }
 
@@ -641,6 +812,7 @@ namespace SpaceAdventure.Game
                     // left. A spawn always precedes an entity's rows, so no
                     // known type means it is already gone.
                     if (!_pendingTypes.ContainsKey(id)) continue;
+                    if (!MayMake(id)) continue;
                     view = Create(id);
                     _views[id] = view;
                 }
@@ -663,7 +835,21 @@ namespace SpaceAdventure.Game
                 view.Health = kv.Value.Health;
                 if (kv.Value.Health > view.MaxHealth) view.MaxHealth = kv.Value.Health;
                 view.Dead = kv.Value.Dead;
-                Place(view.Root, kv.Value.Pos, kv.Value.Facing);
+                view.Cruising = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Cruising) != 0;
+                view.Charging = view.Type == EntityType.Ship && (kv.Value.Activity & EntityFlags.Charging) != 0;
+                // A ship pitches and rolls, a rover leans with the ground: as the
+                // server says. Stood upright, a ship with its nose straight up
+                // has no heading, and spins round its passengers (#352).
+                if (view.Type is EntityType.Ship or EntityType.Vehicle)
+                    view.Root.GlobalTransform = new Transform3D(Frame.BasisOf(kv.Value.Rot), Frame.Draw(kv.Value.Pos));
+                else Place(view.Root, kv.Value.Pos, kv.Value.Facing);
+                if (view.CorpseSource != 0)
+                {
+                    // Let the victim finish falling before revealing the stationary loot model.
+                    view.Root.Visible = !_views.TryGetValue(view.CorpseSource, out var victim)
+                        || !victim.Dead || !victim.Root.Visible || victim.Root.Position.DistanceTo(view.Root.Position) > 1;
+                    continue;
+                }
                 if (view.Type == EntityType.Structure && UI.DeliverRules.IsSite(view.Def)) DrawGhost(view);
                 if (view.Type == EntityType.Node)
                 {
@@ -678,6 +864,22 @@ namespace SpaceAdventure.Game
                         view.DepletedDrawn = dep;
                         foreach (GeometryInstance3D g in AssetRegistry.Descendants<GeometryInstance3D>(view.Root))
                             g.Transparency = dep ? 0.45f : 0f;
+                        if (view.Label == "node.ore.copper" && view.Model != null && _assets.Has("review.spent.0"))
+                        {
+                            if (dep && view.SpentOre == null)
+                                _assets.Attach("review.spent.0", view.Root, m =>
+                                {
+                                    view.SpentOre = m;
+                                    m.Scale = Vector3.One / .6f;
+                                });
+                            if (view.SpentOre != null)
+                            {
+                                view.Model.Visible = !dep;
+                                view.SpentOre.Visible = dep;
+                                foreach (var g in AssetRegistry.Descendants<GeometryInstance3D>(view.SpentOre))
+                                    g.Transparency = 0;
+                            }
+                        }
                     }
                     continue;
                 }
@@ -687,21 +889,23 @@ namespace SpaceAdventure.Game
                 // raw per-frame delta is spiky enough to flicker a body
                 // between idle and walk while it moves steadily.
                 Vector3 drawn = view.Root.GlobalPosition;
+                float distance = view.HasLastDrawn ? drawn.DistanceTo(view.LastDrawn) : 0;
                 if (view.HasLastDrawn && dt > 1e-5f)
                 {
-                    float instant = drawn.DistanceTo(view.LastDrawn) / dt;
+                    float instant = distance / dt;
                     view.Speed = Mathf.Lerp(view.Speed, instant, 0.25f);
                 }
                 view.LastDrawn = drawn;
                 view.HasLastDrawn = true;
                 bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
-                view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed);
+                if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
+                    view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
+                else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed);
                 if (downed != view.DownDrawn)
                 {
                     view.DownDrawn = downed;
                     if (view.Held != null) view.Held.Visible = !downed;
                 }
-                if (view.Type == EntityType.Vehicle) UpdateDash(view);
                 if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null)
                 {
                     view.StepDist += view.Speed * dt;
@@ -855,6 +1059,12 @@ namespace SpaceAdventure.Game
             return cam.DistanceTo(feet + up * t) < NearHide;
         }
 
+        /// <summary>Everything drawn moved by this much (Boot.MoveOrigin), and nobody walked.</summary>
+        public void Moved(Vector3 by)
+        {
+            foreach (EntityView v in _views.Values) v.LastDrawn += by;
+        }
+
         /// <summary>Hides (shows again) the model of every on-foot remote player or NPC by TooNearCamera. Call once the camera is placed.</summary>
         public void HideNearCamera(Vector3 cam, uint selfId)
         {
@@ -886,7 +1096,9 @@ namespace SpaceAdventure.Game
                 string mountName = rover ? (view.Seat == 1 ? "seat.driver" : "seat.passenger.0")
                                          : (view.Seat == 1 ? "seat.pilot" : view.Seat == 2 ? "seat.passenger.0" : "seat.passenger.1");
                 Node3D mount = AssetRegistry.FindNode(veh.Model, mountName);
-                if (mount == null) { view.Root.Visible = false; continue; }
+                VehicleDef.SeatDef seat = null;
+                if (mount == null && Defs.Vehicle(veh.Label) is VehicleDef row && view.Seat <= row.Seats.Count) seat = row.Seats[view.Seat - 1];
+                if (mount == null && seat == null) { view.Root.Visible = false; continue; }
 
                 string clip = rover && view.Seat == 1 ? "sit_drive" : view.Held != null && rover ? "sit_armed" : "sit";
                 // Our own gunner sees the first-person arms instead.
@@ -895,13 +1107,49 @@ namespace SpaceAdventure.Game
                 if (!view.Root.Visible) continue;
 
                 Basis b = veh.Root.GlobalBasis.Orthonormalized();
-                view.Root.GlobalTransform = new Transform3D(b,
-                    mount.GlobalPosition - b.Y * (FpsController.EyeHeight - SitDrop));
+                view.Root.GlobalTransform = seat != null ? veh.Root.GlobalTransform * InSeat(seat)
+                    : new Transform3D(b, mount.GlobalPosition - b.Y * (FpsController.EyeHeight - SitDrop));
                 view.Anim?.Sit(clip);
                 if (view.Held != null) view.Held.Visible = clip == "sit_armed";
                 if (view.IsSelf) HideOwnHead(view);
             }
         }
+
+        /// <summary>What the dashboard of the vehicle we sit in shows beyond the vehicle itself; Boot fills it.</summary>
+        public DashFeed Dash = new DashFeed { Speed = double.NaN, Marker = "" };
+
+        /// <summary>What plays the vehicles' motors; null is silence.</summary>
+        public Sfx Sound;
+
+        /// <summary>Rolls and steers every vehicle's wheels, works its cockpit and runs its motor. Like PlaceSeated, and after it: when the vehicles and their drivers are placed for the frame.</summary>
+        public void TurnWheels()
+        {
+            foreach (EntityView view in _views.Values)
+            {
+                if (view.Type != EntityType.Vehicle || view.Model == null || view.Root == null) continue;
+                if (view.Wheels?.Model != view.Model) view.Wheels = new VehicleWheels(view.Model);
+                view.Wheels.Step(view.Root.GlobalTransform, Clock.Dt);
+                if (view.Cockpit?.Model != view.Model) view.Cockpit = new Cockpit(view.Model, view.Label, _assets);
+                Node3D driver = null;
+                bool ours = false, driven = false;
+                foreach (EntityView body in _seated)
+                {
+                    if (body.ParentId != view.Id) continue;
+                    ours |= body.IsSelf;
+                    driven |= body.Seat == 1;
+                    if (body.Seat == 1 && body.Root != null && body.Root.Visible) driver = body.Model;
+                }
+                (view.Motor ??= new VehicleSound(view.Label)).Step(Sound, view.Root, view.Wheels.Motion.Speed, driven, ours, Clock.Dt);
+                if (!view.Cockpit.Ready) continue;
+                view.Cockpit.Step(view.Wheels.Motion.Steer, driver);
+                view.Cockpit.Show(view, view.Wheels.Motion, Dash, ours);
+            }
+        }
+
+        /// <summary>Where a body sits that has its eye at the seat's, in the vehicle's frame.</summary>
+        internal static Transform3D InSeat(VehicleDef.SeatDef seat) => new(
+            new Basis(Vector3.Up, Mathf.DegToRad((float)seat.Yaw)),
+            new Vector3((float)seat.Eye[0], (float)seat.Eye[1] - (FpsController.EyeHeight - SitDrop), (float)seat.Eye[2]));
 
         /// <summary>
         /// The camera sits inside our own seated head, so the head mesh and
@@ -929,32 +1177,6 @@ namespace SpaceAdventure.Game
         private static readonly string[] HeadSlots = { "head", "hair" };
 
         /// <summary>
-        /// The rover's dash speed bar: amber, growing from the mount's left
-        /// end over a dark track as the drawn speed climbs to vmax_drive.
-        /// Everyone sees it, so a passenger reads the same dash as the driver.
-        /// </summary>
-        private void UpdateDash(EntityView view)
-        {
-            if (!view.DashLooked && view.Model != null)
-            {
-                view.DashLooked = true;
-                Node3D mount = AssetRegistry.FindNode(view.Model, "dash.speed");
-                if (mount != null)
-                {
-                    const float len = 0.46f;
-                    BoxMesh.Attach(mount, "speedtrack", BoxMesh.Build(new[]
-                        { new Box(new Vector3(len / 2, 0, 0.004f), new Vector3(len + 0.02f, 0.07f, 0.01f), new Color(0.08f, 0.08f, 0.09f)) }, "speedtrack"), _material, 0);
-                    view.DashBar = new Node3D { Name = "speedbar" };
-                    mount.AddChild(view.DashBar);
-                    BoxMesh.Attach(view.DashBar, "bar", BoxMesh.Build(new[]
-                        { new Box(new Vector3(len / 2, 0, 0.012f), new Vector3(len, 0.045f, 0.01f), new Color(1.0f, 0.62f, 0.12f)) }, "speedbar"), _material, 0);
-                }
-            }
-            if (view.DashBar != null)
-                view.DashBar.Scale = new Vector3(Mathf.Clamp(view.Speed / (float)DriveRules.VmaxDrive, 0.02f, 1f), 1, 1);
-        }
-
-        /// <summary>
         /// Stands a body at `pos` facing `facing`, upright along its own
         /// local up. On a sphere "upright" is a different direction at every
         /// point, so a body oriented by yaw alone lies down as soon as it
@@ -965,9 +1187,9 @@ namespace SpaceAdventure.Game
             Vec3 up = pos.Normalized();
             Vec3 fwd = facing.RejectFrom(up);
             if (fwd.Length > 1e-8 && up.Length > 1e-8)
-                root.GlobalTransform = new Transform3D(Frame.OrientationBasis(pos, fwd.Normalized()), Frame.ToGodot(pos));
+                root.GlobalTransform = new Transform3D(Frame.OrientationBasis(pos, fwd.Normalized()), Frame.Draw(pos));
             else
-                root.GlobalPosition = Frame.ToGodot(pos);
+                root.GlobalPosition = Frame.Draw(pos);
         }
 
         /// <summary>
@@ -1022,10 +1244,12 @@ namespace SpaceAdventure.Game
             // server resolves against. This is the FALLBACK, not the art: it
             // goes up first and comes down when the real model attaches, so a
             // missing .glb is never an error — worst case, an entity is boxes.
-            MeshInstance3D box = BoxMesh.Attach(root, "model", MeshFor(type, label), _material, 0);
+            _corpseSources.TryGetValue(id, out uint source);
+            MeshInstance3D box = source != 0 ? null : BoxMesh.Attach(root, "model", MeshFor(type, label), _material, 0);
 
             _pendingOwners.TryGetValue(id, out string vowner);
-            var view = new EntityView { Id = id, Type = type, Label = label ?? "", Def = def ?? "", Owner = vowner ?? "", Root = root };
+            var view = new EntityView { Id = id, Type = type, CorpseSource = source, Label = label ?? "", Def = def ?? "", Root = root };
+            NameOwner(view, vowner);
             if (_pendingEquipped.TryGetValue(id, out string held)) { view.EquippedItem = held; _pendingEquipped.Remove(id); }
             if (_pendingWorn.TryGetValue(id, out var wornEarly))
             {
@@ -1033,13 +1257,36 @@ namespace SpaceAdventure.Game
                 _pendingWorn.Remove(id);
             }
 
-            string asset = ModelFor(id,type,label,def);
+            string station = type == EntityType.Npc ? UI.CraftRules.StationOfNpc(Defs,label)
+                : type == EntityType.Structure ? UI.CraftRules.StationOfStructure(Defs,def) : "";
+            if (station is "bench" or "forge")
+            {
+                bool forge = station == "forge";
+                view.Bench = new BasicBench { Position = new(0,.9f,0), Assets = _assets,
+                    Forge = forge, RaisedBed = type == EntityType.Npc };
+                root.AddChild(view.Bench);
+                view.Bench.Present(OrderAt(station),Defs,_assets);
+            }
+            string asset = view.Bench == null ? ModelFor(id,type,label,def) : BasicBench.Kit(view.Bench.Forge)+"_base";
             _assets.Attach(asset, root, model =>
             {
                 box?.QueueFree();
                 view.Anim = CharacterAnim.For(model);
                 if (view.Anim != null) view.Anim.Armed = view.Held != null;
                 view.Model = model;
+                if (view.CorpseSource != 0)
+                {
+                    if (view.Anim != null) view.Anim.RestInDeathPose();
+                    else model.RotateX(-Mathf.Pi / 2);
+                    return;
+                }
+                if (asset=="struct.reclaim.engine")
+                    model.RotationDegrees = new(0, 148 + 32*(id%3), 0);
+                if(type==EntityType.Npc && Defs.Planet?.Id=="haven")
+                {
+                    view.Look=HavenLook.For(label);
+                    view.Look?.Prepare(view,_assets);
+                }
                 // The equip event usually beats the model here, so the weapon
                 // is mounted once the thing to mount it ON exists.
                 Equip(view);
@@ -1081,8 +1328,8 @@ namespace SpaceAdventure.Game
             EntityType.Player => Defs.EntityAsset("player"),
             EntityType.Target => Defs.EntityAsset("target"),
             EntityType.Npc => Fallback(Defs.NpcAsset(def), Defs.EntityAsset("npc")),
-            EntityType.Vehicle => Defs.EntityAsset("vehicle"),
-            EntityType.Ship => Defs.EntityAsset("ship"),
+            EntityType.Vehicle => Fallback(Defs.Vehicle(def)?.Asset, Defs.EntityAsset("vehicle")),
+            EntityType.Ship => Fallback(Defs.Vehicle(def)?.Asset, Defs.EntityAsset("ship")),
             EntityType.Loot => "prop.loot.crate",
             EntityType.Node => Defs.NodeAsset(def),
             EntityType.Projectile => Defs.ItemAsset(def ?? ""),   // a thrown charge flies as its item; a round stays a box

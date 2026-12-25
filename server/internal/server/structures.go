@@ -13,6 +13,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"log"
 	"math"
@@ -166,6 +167,7 @@ type structureInfo struct {
 	Hold   bool
 	Reach  float64
 	HoldKg float64 // what the hold carries now
+	Shut   string  // why the hold does not open, "" when it does
 	// Phase 31: Bag is a dropped bag (anyone takes, put is wrong_station);
 	// Bank is a bank terminal opening the requester's own bank, Slots its
 	// size (0 = the bag's InvSlots).
@@ -201,19 +203,20 @@ func structureOf(e *sim.Ent) *structureState {
 // spawnData is a world ent's spawn row data: the def, and for a structure
 // NUL and the owner's name (PROTOCOL "spawn").
 func spawnData(e *sim.Ent) []byte {
+	if st, ok := e.Data.(*sim.LootState); ok && st.Corpse != "" {
+		return []byte(fmt.Sprintf("%s\x00%s\x00%d", e.Def, st.Corpse, st.Source))
+	}
 	if st := structureOf(e); st != nil {
 		return []byte(e.Def + "\x00" + st.OwnerName)
 	}
-	// Loop polish 2: an owned vehicle's row names its owner like a
-	// structure's (`rover\0Kade`); the public rover's stays bare.
-	switch v := e.Data.(type) {
-	case *sim.VehicleState:
-		if v.Owner != "" {
-			return []byte(e.Def + "\x00" + v.OwnerName)
-		}
-	case *sim.ShipState:
-		if v.Owner != "" {
-			return []byte(e.Def + "\x00" + v.OwnerName)
+	// A vehicle's names its owner like a structure's (`vehicle.rover\0Kade`);
+	// nobody's stays bare, and a public one says so (`ship.v1\0\0loaner`).
+	if v, ok := e.Data.(sim.Seater); ok {
+		switch b := v.Bank(); {
+		case b.Public != "":
+			return []byte(e.Def + "\x00\x00" + b.Public)
+		case b.Name != "":
+			return []byte(e.Def + "\x00" + b.Name)
 		}
 	}
 	return []byte(e.Def)
@@ -271,59 +274,21 @@ func (s *Server) newStructureEnt(item string, pos sim.Vec, st *structureState) *
 // before serving). A row naming an item that is no longer a structure is
 // skipped with a log line, not loaded as something else.
 func (s *Server) loadStructures(ctx context.Context) error {
-	rows, err := s.store.ListStructures(ctx)
+	rows, err := s.storedStructures(ctx)
 	if err != nil {
 		return err
 	}
 	var migrated []string
 	s.mu.Lock()
 	for _, r := range rows {
-		if strings.HasPrefix(r.ID, "bank:") { // Phase 31: a character's bank
-			if err := s.loadBankLocked(r); err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: bank %s: %w", r.ID, err)
-			}
-			continue
+		changed, err := s.loadRowLocked(r)
+		if err != nil {
+			s.mu.Unlock()
+			return err
 		}
-		if it, ok := s.reg.Items[r.Item]; ok && it.Kind == "vehicle" && strings.HasPrefix(r.ID, "cargo:") {
-			if err := s.loadHoldLocked(r); err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: cargo %s: %w", r.ID, err)
-			}
-			continue
+		if changed {
+			migrated = append(migrated, r.ID)
 		}
-		if it, ok := s.reg.Items[r.Item]; !ok || it.Kind != "structure" {
-			log.Printf("structures: skipping %s: %q is not a structure item", r.ID, r.Item)
-			continue
-		}
-		st := &structureState{Key: r.ID, Owner: r.Owner, OwnerName: r.OwnerName,
-			Yaw: r.Yaw, PlacedMs: r.PlacedMs}
-		if s.reg.Items[r.Item].Station == "" {
-			// Phase 29: an older chest's stacks become instances on load.
-			chest := store.Player{Inventory: r.Stacks}
-			if err := sim.Normalize(&chest, s.reg); err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: migrating %s: %w", r.ID, err)
-			}
-			if !slices.Equal(chest.Inventory, r.Stacks) {
-				migrated = append(migrated, r.ID)
-			}
-			st.Stacks = chest.Inventory
-		}
-		if s.reg.Items[r.Item].Machine != nil {
-			m, err := s.decodeMachine(r.Machine)
-			if err != nil {
-				s.mu.Unlock()
-				return fmt.Errorf("structures: machine %s: %w", r.ID, err)
-			}
-			st.Machine = m
-		}
-		e := s.newStructureEnt(r.Item, sim.Vec(r.Pos), st)
-		// Phase 24: a half-built site's row health is its percent.
-		if site := s.reg.Items[r.Item].Site; site != nil {
-			e.Health = sitePct(site, st.Stacks)
-		}
-		s.world.Add(e)
 	}
 	s.syncWorldEnts()
 	s.mu.Unlock()
@@ -336,6 +301,58 @@ func (s *Server) loadStructures(ctx context.Context) error {
 		s.persistStructure(key)
 	}
 	return nil
+}
+
+// storedStructures is what this server loads: the buildings of its planet and
+// every bank, which belongs to a character and not to a planet. Rows of another
+// planet stay in the database untouched. On a mesh host it is its place's
+// buildings (a bank comes with its character).
+func (s *Server) storedStructures(ctx context.Context) ([]store.Structure, error) {
+	if s.mesh != nil {
+		return s.mesh.host.Buildings(ctx, s.mesh.place)
+	}
+	return store.ReadStructures(ctx, s.store.DB, `planet = $1 OR id LIKE 'bank:%'`, s.Place())
+}
+
+// loadRowLocked puts one stored row into the world; true when an older
+// chest's stacks became instances. Under s.mu.
+func (s *Server) loadRowLocked(r store.Structure) (migrated bool, err error) {
+	if strings.HasPrefix(r.ID, "bank:") { // Phase 31: a character's bank
+		if err := s.loadBankLocked(r); err != nil {
+			return false, fmt.Errorf("structures: bank %s: %w", store.LogKey(r.ID), err)
+		}
+		return false, nil
+	}
+	it, ok := s.reg.Items[r.Item]
+	if !ok || it.Kind != "structure" {
+		log.Printf("structures: skipping %s: %q is not a structure item", store.LogKey(r.ID), r.Item)
+		return false, nil
+	}
+	st := &structureState{Key: r.ID, Owner: r.Owner, OwnerName: r.OwnerName,
+		Yaw: r.Yaw, PlacedMs: r.PlacedMs}
+	if it.Station == "" {
+		// Phase 29: an older chest's stacks become instances on load.
+		chest := store.Player{Inventory: r.Stacks}
+		if err := sim.Normalize(&chest, s.reg); err != nil {
+			return false, fmt.Errorf("structures: migrating %s: %w", store.LogKey(r.ID), err)
+		}
+		migrated = !slices.Equal(chest.Inventory, r.Stacks)
+		st.Stacks = chest.Inventory
+	}
+	if it.Machine != nil {
+		m, err := s.decodeMachine(r.Machine)
+		if err != nil {
+			return false, fmt.Errorf("structures: machine %s: %w", store.LogKey(r.ID), err)
+		}
+		st.Machine = m
+	}
+	e := s.newStructureEnt(r.Item, sim.Vec(r.Pos), st)
+	// Phase 24: a half-built site's row health is its percent.
+	if it.Site != nil {
+		e.Health = sitePct(it.Site, st.Stacks)
+	}
+	s.world.Add(e)
+	return migrated, nil
 }
 
 // structureRowLocked is key's current store row; false once it left the
@@ -352,8 +369,8 @@ func (s *Server) structureRowLocked(key string) (store.Structure, bool) {
 }
 
 // persistStructure writes key's current state, or deletes its row when it
-// is no longer in the world. Returns the row as read and the store's error,
-// already logged. Called with s.mu NOT held.
+// is no longer in the world. Returns the row as read before and the store's
+// error, already logged. Called with s.mu NOT held.
 func (s *Server) persistStructure(key string) (store.Structure, error) {
 	if s.store == nil || key == "" {
 		return store.Structure{}, nil
@@ -361,24 +378,9 @@ func (s *Server) persistStructure(key string) (store.Structure, error) {
 	s.structWriteMu.Lock()
 	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
-	row, live := s.structureRowLocked(key)
-	owing := s.settling[key] != nil
+	row, _ := s.structureRowLocked(key)
 	s.mu.Unlock()
-	if owing {
-		return row, nil // issue #163: the row holds the debt until settlePickUp pays it
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
-	defer cancel()
-	var err error
-	if live {
-		err = s.store.PutStructure(ctx, &row)
-	} else {
-		err = s.store.DeleteStructure(ctx, key)
-	}
-	if err != nil {
-		log.Printf("structures: persisting %s: %v", key, err)
-	}
-	return row, err
+	return row, s.writeMoveLocked(nil, key)
 }
 
 // removeOwnedStructures takes every structure the tokens own out of the
@@ -417,7 +419,7 @@ func (s *Server) structureFor(c *client, id uint32) (structureInfo, bool) {
 			return s.bankInfoLocked(c, e), true // Phase 31: your own bank
 		}
 		if e != nil {
-			return s.holdInfoLocked(c, e) // Phase 30: a vehicle's cargo hold
+			return s.holdInfo(c, e) // Phase 30: a vehicle's cargo hold
 		}
 		return structureInfo{}, false
 	}
@@ -441,13 +443,16 @@ func (s *Server) structureFor(c *client, id uint32) (structureInfo, bool) {
 
 // placeStructure puts item down in front of c: the cap, the ground and the
 // clearance, then take (the bag's unit), then the world. Returns the new
-// entity id or the refusal. Called with s.mu NOT held; persists after.
+// entity id or the refusal. Called with c's identity held and s.mu NOT;
+// persists the bag and the structure.
 func (s *Server) placeStructure(c *client, item string, take func() error) (uint32, string) {
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	id, key, reason := s.placeLocked(c, item, take)
 	s.mu.Unlock()
 	if reason == "" {
-		s.persistStructure(key)
+		s.writeMoveLocked(c.ident.copyLocked(), key)
 	}
 	return id, reason
 }
@@ -493,7 +498,7 @@ func (s *Server) placeLocked(c *client, item string, take func() error) (id uint
 		return 0, "", refusalReason(err)
 	}
 	st := &structureState{
-		Key:       fmt.Sprintf("s_%d_%08x", time.Now().UnixMilli(), s.rng.Uint32()),
+		Key:       "s_" + rand.Text(), // the world's seeded rng is shared by hosts (SERVER-MESH)
 		Owner:     tok,
 		OwnerName: c.entity.Name,
 		// Faces the placer: its forward points back at the body.
@@ -568,9 +573,10 @@ func refusalReason(err error) string {
 }
 
 // chestMove runs f on structure id's chest under s.mu — f also moves the
-// requester's own bag, which the cmd path already holds — and persists the
-// change. Returns the chest after. Called with s.mu NOT held.
-func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error) {
+// requester's own bag, which the cmd path already holds — and persists both
+// sides together. Returns the chest after. Under structWriteMu and c's
+// identity, s.mu NOT held.
+func (s *Server) chestMove(c *client, id uint32, side string, f func(chest *store.Player) error) ([]store.Stack, error) {
 	s.mu.Lock()
 	if m := s.machineOf(s.world.Ents[id]); m != nil && side != "" {
 		// Phase 33: a machine's buffer, run to now first so a take sees
@@ -584,7 +590,7 @@ func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) e
 		box := store.Player{Inventory: *buf}
 		if err := f(&box); err != nil {
 			s.mu.Unlock()
-			s.persistKeys(keys)
+			s.writeMoveLocked(nil, keys...)
 			return nil, err
 		}
 		*buf = box.Inventory
@@ -592,17 +598,17 @@ func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) e
 		keys = append(keys, structureOf(e).Key)
 		out := append([]store.Stack{}, (*buf)...)
 		s.mu.Unlock()
-		s.persistKeys(keys)
+		s.writeMoveLocked(c.ident.copyLocked(), keys...)
 		return out, nil
 	}
 	st := structureOf(s.world.Ents[id])
 	if st == nil {
 		if e := s.world.Ents[id]; e != nil {
 			// Phase 30: a vehicle's cargo hold.
-			out, key, err := s.holdMoveLocked(e, f)
+			out, key, err := s.holdMove(c, e, f)
 			s.mu.Unlock()
 			if err == nil {
-				s.persistHold(key)
+				s.writeMoveLocked(c.ident.copyLocked(), key)
 			}
 			return out, err
 		}
@@ -622,7 +628,7 @@ func (s *Server) chestMove(id uint32, side string, f func(chest *store.Player) e
 		s.syncWorldEnts()
 	}
 	s.mu.Unlock()
-	s.persistStructure(key)
+	s.writeMoveLocked(c.ident.copyLocked(), key)
 	return out, nil
 }
 
@@ -759,9 +765,9 @@ func (s *Server) drainPickUps(due []*client) {
 		case unstored:
 			go s.storePickUp(c, id, key)
 		case owing:
-			go s.settlePickUp(key)
+			go s.settlePickUp(key, c)
 		default:
-			go s.persistStructure(key)
+			go s.persistMove(c, key)
 		}
 	}
 }
@@ -777,13 +783,15 @@ type deliverResult struct {
 // (Phase 24) and persists it; qty 0 is a peek. take(item, n) moves at most
 // n out of the requester's bag — the cmd path's own player row, already
 // held — and returns how many it moved (sim refusal not_owned for none).
-// Called with s.mu NOT held.
+// Called with c's identity held and s.mu NOT.
 func (s *Server) deliver(c *client, id uint32, item string, qty int, take func(item string, n int) ([]store.Stack, error)) (deliverResult, error) {
+	s.structWriteMu.Lock()
+	defer s.structWriteMu.Unlock()
 	s.mu.Lock()
 	res, key, err := s.deliverLocked(c, id, item, qty, take)
 	s.mu.Unlock()
 	if err == nil && key != "" {
-		s.persistStructure(key)
+		s.writeMoveLocked(c.ident.copyLocked(), key)
 	}
 	return res, err
 }

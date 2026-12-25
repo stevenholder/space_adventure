@@ -3,6 +3,32 @@
 Status: **v0 seed.** Owner: `game` agent. This file is the design contract:
 implementers build from it; when it and code disagree, **this file wins**.
 
+## Haven, the starter world (#193, #357)
+
+In [Haven mode](HAVEN.md), completing or skipping private training leads to a
+shared, PvP-safe world. Players can visit all three settlements and use the
+port without choosing a faction. The existing Home world remains the default
+during development.
+
+At Haven Port, F opens one interaction per character. Vex offers starter
+missions, Oru offers the full board, and Mira trades at the market. J shows
+the personal journal anywhere. Accept jobs and deliver scrap through F.
+
+Haven has a 1,500 m radius. The ship switches flight regimes at 110 m above
+the reference sphere with the same 10 m hysteresis as Home. The sector
+handoff is separate, at 1,350 m altitude outbound and 1,250 m inbound.
+Haven Station's deck sits 3,850 m above the port. The north-up atlas offers
+a port plan and a regional relief map with voluntary navigation pins. Its
+third sheet is the system: the sun, the five worlds, the station, you, and the
+true distances. It opens first when you are in space. A world marked there has
+a brighter name tag in flight. Sizes on it are not to scale.
+
+**The other worlds (#341).** Tidemark, Cinderbank and Ilex stand 150 km from
+Haven, the contested world 250 km, the sun 300 km. They are plain balls in their
+faction's colour, violet for the contested one, until each is built. By day they
+show faintly in Haven's sky. A ship is stopped 1,150 m over a planet and 2,400 m
+over the sun, and told why. The sun does no harm. Defaults chosen, open to review.
+
 ## Vision
 
 A low-poly MMO played entirely in first person, where you crew vehicles with
@@ -994,6 +1020,8 @@ The seat table is in the ship's local frame. Both ends use these numbers
   player walking around the parked ship can visually clip the hull until
   they board. Accepted for M2; a post-M2 candidate. (Done 2026-10-02: "Full
   collision".)
+- **Who may take which seat**, and changing seats: "Vehicles are things in the
+  world" (#309).
 
 ### The flight model — M2 context
 
@@ -1093,11 +1121,14 @@ through the canopy, the world.
   the `seat.passenger.i` node; orientation = the client's `look_dir`,
   clamped 1° off ±(ship up) — the M1 clamp applied to the camera's up, which
   for a seated player is the ship's up, not radial.
+  The look belongs to the cabin: when the ship turns, climbs or rolls it goes
+  along, and the mouse looks about from there. Getting in or out turns nothing.
 - **Prediction:** the pilot predicts the ship with `stepShip` (the client
   has the same rules; conformance criterion 6 keeps Go and TS in step) and
   reconciles by replay exactly like the M1 body (snap to the snapshot's
   pos/quat/vel, re-run the buffered inputs). Every other client interpolates
-  the ship from snapshots (~100 ms buffer) like a remote entity; a local
+  the ship from snapshots (~100 ms buffer) like a remote entity, with its
+  whole rotation (a rover's too: it leans with the ground); a local
   passenger rides the interpolated ship — no prediction for a seated body.
 - **HUD (DOM; the diegetic cockpit HUD stays a later option):** ship speed
   while seated (|ship vel|), "press E to board <name>" on foot within
@@ -1153,7 +1184,7 @@ every rule is a formula or a named reference to one.
 | `land_grip` | 3 | 1/s | tangential decay while grounded — a landed ship slides to a stop |
 | `pad_dist` | 25 | m | the landing pad: `pad_dist` from spawn along the spawn bearing rotated −90° about up (the rover parks along +bearing; perpendicular keeps them apart), walkable-retry k = 1..7 at +10 m, exactly the rover's spawn scan |
 | `ship_price` | 600 | cr | above the rifle (250) + typical camp loot: buying the ship is Phase 5's goal, not its opening move |
-| `crew_size_ship` | 3 | — | pilot + 2 passengers, the "Seats and occupancy" table as written |
+| `crew_size_ship` | 3 | — | the ship's row in `server/data/vehicles.json`: pilot + 2 passengers, the "Seats and occupancy" table as written |
 
 ### Space regime
 
@@ -1173,6 +1204,101 @@ The transition changes NO state but the flag: position, velocity, attitude
 and ω all carry through untouched, which is C35's "no discontinuity" by
 construction rather than by tuning.
 
+### Cruise drive (#342)
+
+For the long way between worlds. The trip shall take 2 to 5 minutes (owner,
+2026-12-24); everything else here is **defaults chosen, open to review**.
+
+**How it feels.** The pilot presses `R` in open space. The drive charges for 4 s
+while the ship still flies as usual, then the ship leaps ahead and gathers speed.
+It goes where the nose points and turns slowly, like something heavy. Near a
+world it slows down by itself and hands the ship back at 80 m/s, 2.5 km above
+the surface (3.8 km at the sun), for the pilot to fly in by hand. `R` again, or `S`, drops out
+anywhere; the ship is back to normal speed in under 2 s and 1 km. There is no
+autopilot and no fuel.
+
+| name | value | unit | justification |
+|------|-------|------|---------------|
+| `cruise_vmax` | 2,000 | m/s | the longest trip stays under 5 min; at 1,000 the contested world and the sun took over 5 from Haven |
+| `cruise_charge` | 80 | ticks | 4 s: a decision, and a warning to whoever is chasing |
+| `cruise_ease` | 8 | s | the speed allowed is `80 + d / cruise_ease`, `d` the metres to the nearest zone |
+| `cruise_up` | 2 | s | how quickly the speed rises to what is allowed |
+| `cruise_turn` | 0.25 | rad/s | most yaw and pitch rate: a half turn in 13 s. Roll as usual |
+| `cruise_drop` | 0.5 | s | decay of any speed above 80 m/s once out of cruise |
+| `cruise_clear` | 1,250 | m | a zone reaches this far past `enter`: over 10 s at 80 m/s, so a crossing is reserved in normal flight |
+| `cruise_station` | 1,000 | m | radius of the zone around a station |
+| `cruise_edge` | 400,000 | m | from the centre of open space; beyond it cruise only works inward |
+
+**Zones.** No ship cruises inside a zone: a ball around every world and the sun
+(radius `enter + cruise_clear`) and around each station (`cruise_station`). Both
+simulations derive them from `system.json`. With today's file: 4,000 m from the
+centre of Haven and of the homes, 5,000 m at the contested world, 11,250 m at the
+sun.
+
+**The rule, per tick**, in the ship step after the rotation. `d` is the distance
+from the ship to the surface of the nearest zone, negative inside one. While the
+nose points away from the centre of open space, `cruise_edge − ‖pos‖` counts as
+a distance too.
+
+1. *May cruise:* the ship is in the place `space`, in the space regime, has a
+   pilot whose input holds the cruise bit, thrust is not negative, and `d > 0`.
+   If not, the charge is 0 and cruise is off.
+2. *Charge:* if it may and is not cruising, the charge rises by one. At
+   `cruise_charge` cruise is on. Until then thrust, boost and turning are
+   unchanged.
+3. *Cruising:* yaw and pitch targets are clamped to `±cruise_turn`, from the
+   tick after cruise starts. Thrust and
+   boost do nothing. With `v = max(0, vel · forward)` and
+   `allowed = min(cruise_vmax, 80 + d / cruise_ease)`: above `allowed`, `v`
+   becomes `allowed`, but loses no more in a tick than in 4 (near a zone that never
+   bites; it does when the nose turns outward at the edge); below it,
+   `v += (allowed − v) · (1 − e^(−dt / cruise_up))`. Then `vel = forward · v`.
+4. *Out of cruise:* the usual step, except that a ship faster than 81 m/s (a
+   little over boost, so that no rounding of it counts) is not clamped at once: its limit this tick is
+   `max(usual limit, ‖vel‖ · e^(−dt / cruise_drop))`.
+5. A cruising ship, or one still slowing down from it, does not collide with
+   other ships. Nothing else solid stands outside a zone.
+6. Metres flown in cruise earn no piloting XP.
+
+The allowed speed depends only on where the ship is, so it slows for a world it
+only passes, and it never enters a zone faster than 81 m/s. Ships that start one
+after the other bunch up again on arrival.
+
+Trips by this rule, nose straight at the target, from the surface (or from where a
+closed world stops a ship) to the same at the other end, charging on the way:
+
+| | |
+|---|---|
+| Haven to Tidemark, Cinderbank / Ilex | 2:41 / 2:49 |
+| Haven to the contested world | 3:30 |
+| Haven to the sun | 3:52 |
+| Between homes, or a home and the contested world | 2:29 to 2:30 |
+| The longest: the contested world to the sun | 4:56 |
+
+Haven to Ilex takes longer because the way leads past the station.
+
+**Who and when.** Only the pilot's seat has it. The crew rides along and cannot
+stop it. A pilot who leaves the seat or signs out drops the ship out. Nothing can
+damage a ship yet; when something can, a hit shall set the charge back to 0, so
+that a fight is not left by pressing a key. Pulling a cruising ship out on
+purpose is not part of this.
+
+**The key** is the one that reloads on foot (`R` unless rebound); in the pilot's
+seat of a ship it does only this. It goes off by itself when the ship drops out.
+
+**On the screen.** While charging: a ring that fills, and a rising sound.
+Cruising: the speed, the name of the marked world, its distance and the time
+left (the rule above run forward, shown while the nose is within 6° of it), and
+streaks of light past the canopy. When it cannot start, or stops by itself, it says
+why: `Too close to Haven` (any world, the sun, the station), `Fly out to open space
+first`, `Nothing lies out there: turn around` past the edge, `Not in reverse`,
+and on a world that is alone `There is nowhere to cruise to here`. In open space a line
+says that the drive is ready, and its key.
+The world marked on the system map gets a mark on the screen that also shows
+which way to turn when it is out of view; at 250 km a planet is less than a
+degree wide. Passengers see and hear the same, without the key. Others see a charging
+ship's engines glow, and hear it charge within 160 m and leap within 320 m.
+
 ### Landing
 
 At origin-point contact (step 4) with inward radial speed `vr`:
@@ -1184,22 +1310,93 @@ At origin-point contact (step 4) with inward radial speed `vr`:
 - While grounded: tangential velocity decays `exp(−land_grip · dt)` and
   zeroes under `hold_speed` (the Phase 4 row, reused) — parked is parked,
   ships included. Thrust while grounded works (that is the takeoff).
+- **Between places** (server mesh, `docs/SERVER-MESH.md` "A crew") everyone in a
+  seat crosses together or nobody does, whoever owns the ship. It is turned away at the border
+  when somebody aboard is down, or there is no room for all.
+- **On a station's deck** (`docs/SERVER-MESH.md` "The station") the same holds,
+  with its flat floor for the terrain and `space` false from the floor to the
+  roof. In addition, while thrust is 0 the ship turns upright: each tick by the
+  part `1 − exp(−right_rate · dt)` of the angle between its up and the local up,
+  `right_rate` 2.0 /s. A ship on its nose would rest on the hull under the floor
+  and never have landed.
 
-### Ownership
+### Vehicles are things in the world
 
-A ship is an ITEM (`ship.v1`, kind `vehicle`, stack 1) sold by the
-quartermaster at `ship_price`, so purchase, refusal codes, inventory and
-persistence are all the Phase 2 machinery unchanged — ownership IS having
-the item, and it survives reconnects because inventory already does.
+The contract is [VEHICLES](VEHICLES.md) (#309). What is in the game: everything
+in its "Rules". It holds for every row of
+`server/data/vehicles.json` alike.
 
-- **On purchase**: the server spawns the buyer's ship on the pad
-  (pad scan above; a slot within 6 m of an existing ship is skipped, so a
-  second buyer's ship lands on the next walkable slot).
-- **On join**: a player whose inventory holds `ship.v1` and whose ship is
-  not in the world gets it spawned the same way. One ship per owner.
-- The ship is a world entity like the rover: it persists for the server
-  run, coasts unpiloted (zero-input step), and is never destroyed —
-  `damageable: false`, same reasoning as the rover's def.
+- **No item.** A vehicle has a record of its own that names its owner. It is not
+  carried, sold, dropped or stored. A dock makes one ("Buildings and the dock"),
+  and `SA_START` gives one to a new character.
+- **It stays where it was left**, with what is in its hold, whoever is online,
+  and after a restart.
+- **It is locked** (#338), from the day it is made. Its owner and their party do not
+  notice. To everybody else no seat and no hold opens from outside, in a safe zone
+  neither. The owner locks and unlocks it from a seat or within 8 m. It locks itself
+  behind the last one out, unless they switch that off for this vehicle. Nobody is
+  locked in. What is nobody's, or public, has no lock.
+- **Breaking in** takes a **breach kit** (`tool.breach`: a drill head, a motor and
+  avionics at a bench, Engineering 10, 8 s), in contested space, within 3 m of the hull,
+  standing still: 45 s for the rover, 90 s for the ship (`lock` in the row), up to a third
+  less with Engineering. Moving 0.5 m, a hit, going down, or the vehicle moving loses all
+  of that time. Each attempt wears the kit by a quarter, and it cannot be repaired.
+  Then the vehicle is open, and still its owner's until somebody takes the controls.
+- **The alarm** goes off as it begins. The vehicle howls and flashes, to be heard for
+  120 m, until 20 s after the attempt. Its owner and their party read which vehicle it is
+  and where, in any place, and what came of it. An owner who was offline reads it at the
+  next sign-in.
+- **Taking the controls is owning it.** In contested space anybody may take the
+  controls of an open vehicle nobody is steering. From then on it is theirs, and the
+  old owner is told, now or at their next sign-in. In a safe zone that is refused
+  (`seat_result` 4). A member of the owner's party may always, and does not
+  become the owner. Passenger seats of an open one are free to all.
+- **The hold** opens for the owner and their party, and in contested space for
+  anybody, if the vehicle is open.
+- **From seat to seat.** `board` from inside changes to another free seat of the
+  same vehicle. While it is not at rest and nobody steers, that includes the
+  controls, for anybody aboard: nobody is trapped.
+- **Signing out** in a seat: back in the same vehicle at the next sign-in, in the
+  same seat, or the next free one that is not the controls. The controls only if
+  that takes them from nobody. If the vehicle is gone or full, at the port.
+- **Left empty in open space** it is put `away` after 10 s, and is back where it
+  was when somebody who was saved in it signs in. After 24 h away, or 7 days
+  unused, it is **towed**: it stands at the owner's dock, or at the port, when they
+  next sign in there. One that belongs to nobody is removed.
+- **Public**: the rover at the spawn, and the station's loaner (SERVER-MESH "The
+  station"). They are nobody's and stay so.
+- **The shuttle** between Haven Port and Haven Station flies by the clock with a
+  crew of its own, and takes whoever is aboard: [SHUTTLE](SHUTTLE.md). Everything
+  else here about owners, holds, towing and stealing does not apply to it.
+- **Where it is put down**: 5.5 m in front of the dock, or the pad scan above. A
+  place within 6 m of another vehicle is skipped. With the row full (seven
+  places) it stands on the nearest clear ground around its end: walkable, 8 m from
+  any vehicle, player or building and 4 m from anything solid. Two are never put
+  into one another.
+- **What the player sees** (*defaults, open to review*). The prompt at a vehicle
+  says what a press does: "drive" or "fly" your own, a friend's or a public one,
+  "ride along" where the controls are taken or not yours to have, "STEAL", in red,
+  where taking them makes somebody's vehicle yours, "take it" for one without an
+  owner. Where the controls are free but not yours to have, and no other seat is
+  free, it says who may take them, not "no free seat". Holding the key opens the hold where it may be opened. In a seat a tap
+  gets out; holding changes to the controls if they are free and may be had, else
+  to the next free seat. Your vehicles are on the compass, the nearest of each kind,
+  with the distance, seen or not. The map shows all of them, and lists where the
+  others are: towed, left in open space, or at another place. When one is taken,
+  a line under the compass says which and by whom, at once or at the next sign-in.
+  A stranger's vehicle does not show that it is locked: the first press finds it out, and
+  then the prompt says "LOCKED" and, with a kit in the bag, "hold to BREAK IN". The key
+  L turns the lock of your own; held, it switches whether it locks itself. An alarm at
+  yours or your party's is a line too, and marks the vehicle on the compass, before any
+  other, and on the map while it lasts and for 2 minutes after.
+- It coasts with nobody at the controls (zero-input step) and is never destroyed.
+
+A guest without a token has nothing saved, and so their vehicles last as long as
+the session: afterwards those are nobody's.
+
+All of Haven's ground is a safe zone today, so on Haven's world vehicles can
+change hands only in open space, and there is nowhere yet to break into one: nobody
+walks in open space. It needs contested ground.
 
 Spec for `netcode` + `frontend`, same contract status as the on-foot rules:
 every number is in the rule table; every rule is a formula or a named
@@ -1227,7 +1424,7 @@ carried `grounded`; nothing beyond the wire triplet plus one bool.
 | `hold_speed` | 0.1 | m/s | static friction: with no throttle, a tangential speed under this zeroes outright — parked is parked, an exponential decay alone never reaches zero and a parked rover would creep downhill forever |
 | `drive_slope_max` | 40 | deg | throttle authority cutoff; less capable than feet (`max_slope` 50), so the last stretch of a climb is on foot. Uphill only (2026-10-07): past it, throttle that drives the rover downhill still works — a rover never wedges |
 | `rover_spawn_dist` | 20 | m | deterministic parked spawn along the spawn bearing (pseudocode below) |
-| `crew_size_rover` | 2 | — | 1 driver + 1 passenger; the wire `seat` field is u16, more later is a table change |
+| `crew_size_rover` | 2 | — | the rover's row in `server/data/vehicles.json`, with the seats, hull and hold (`docs/VEHICLES.md`): 1 driver + 1 passenger; the wire `seat` field is u16, more later is a table change |
 
 Reused M1/M2 rows, by reference: `tick_hz`/`dt`, `gravity` (9.8, along local
 −up, always), `ground_snap` (0.15 m), `eps_degen`, `board_dist` (8 m), and
@@ -1293,10 +1490,10 @@ these points in the art frame — the 180°-Y flip, (x, y, z) → (−x, y, −z
 
 | seat | role | `seat_pos` (body origin / feet, m) | `seat_eye` (camera, m) |
 |------|------|------------------------------------|------------------------|
-| 1 | driver — the only control seat | (−0.35, 0.95, +0.10) | (−0.35, 1.55, +0.10) |
-| 2 | passenger | (+0.35, 0.95, −0.40) | (+0.35, 1.55, −0.40) |
+| 1 | driver — the only control seat | (+0.32, 1.08, +0.20) | (+0.32, 1.68, +0.20) |
+| 2 | passenger | (−0.32, 1.08, +0.20) | (−0.32, 1.68, +0.20) |
 
-`disembark_local` **(+2.0, 0.0, 0.0)** m, rover frame — right side, 2 m from
+`disembark_local` **(+2.2, 0.0, 0.0)** m, rover frame — +X side, 2.2 m from
 the origin: outside the hull, well inside `board_dist`, so a disembarked
 driver can re-board. Placement follows the "Seats and occupancy" disembark
 rule verbatim (radial projection onto the surface, `vel = 0`, facing = rover
@@ -1309,7 +1506,7 @@ applies with `rover_spawn_dist` in place of the ship's 15 m: a candidate
 point `rover_spawn_dist` from spawn along the spawn bearing, walkable-retry
 `k = 1..7` at +10 m steps, quat basis `+X = up × forward, +Y = up,
 +Z = forward`. One rover, spawned at world build, entity type `0x0005`,
-def `vehicle`, asset `vehicle.rover.v1`.
+def `vehicle`, asset `vehicle.rover.v2`.
 
 ### Tuning targets (advisory — the rule table is the contract)
 
@@ -1393,9 +1590,34 @@ the window shrank. Three display modes — **windowed**, **windowed
 fullscreen** (borderless at the desktop size, the default) and
 **fullscreen** (exclusive) — on a SETTINGS page off the Esc menu, with
 a **UI scale** slider (0.75–1.5×, on top of the window scaling) and
-**mouse sensitivity** (0.25–3×). All three persist in `user://sa.cfg`
-`[settings]` and apply at boot; the rig and the self-test own their own
-window and ignore the display mode.
+**mouse sensitivity** (0.25–3×), and four volume sliders (below). All
+persist in `user://sa.cfg` `[settings]` and apply at boot; the rig and the
+self-test own their own window and ignore them.
+
+**Sound (#326).** Every sound plays through one of three buses, Effects,
+Ambience and Interface, under a master with a limiter. Each has a slider on
+the SETTINGS page. The training station has no menu, so `-` and `=` step
+the master volume there. Recorded sounds come from `art/sfx/` by name
+(`art/README.md` "Sounds"); a synthesized one plays where a gun has no
+recording yet. At most 32 one-shots play at once: past that the oldest
+placed one stops, never the player's own. A sound behind cover is muffled.
+
+The station is heard as well as seen: air and hum, boots on the deck, the
+bay and the bench at work, the gate, the pistol and its steel targets, the
+shuttle from hatch to touchdown. A sound for a step of the training plays
+when the server's frame says it happened, so a refused action is silent. A
+reconnect replays none of them. Guns are mechanical first, with a short
+electric tail well below the crack (owner, 2026-12-24).
+
+A ground vehicle is heard while somebody drives it, by the driver and by
+everyone near. Every buggy has an electric drive that whines, each its own:
+the plain one clean, the Rivet's low and geared, the Lumen's high and smooth,
+the Switchback's two motors beating against each other. The two-seaters are
+mild, not muscle (owner, 2026-12-24): a V4 in the first rover, a V6 in the
+utility, a slow V8 in the Rivet, a flat four in the Switchback, and a heavy
+electric drive in the Lumen. An engine idles, pulls and changes gear; an
+electric drive that stands is silent. All of it follows how the vehicle is
+drawn moving (`MotorRules.cs`), with the tyres on dirt under it.
 
 **Controls.** A CONTROLS page off the same menu lists every game key
 (move, sprint, jump, interact, reload, swap, the five panels, the ten
@@ -1461,6 +1683,14 @@ nothing. The check fails open: if it throws, the launcher starts.
 | Left | Sign in or create an account. Once signed in, show the email, PLAY and SIGN OUT. |
 | Below account | When the last PLAY did not lead to a running game, why (#208, below); then update status and download progress |
 | Footer | Server status, build label and QUIT |
+
+**Name and icon.** Players see **Sunward Divide** and the emblem tile
+(`client/icon.ico`, `client/godot/icon.png`, both made by
+`art/tools/gen_app_icon.mjs`) on the shortcuts, both exes, both windows, the
+taskbar and Setup. On an update Velopack renames the shortcuts it made and
+refreshes their icon. The technical names stay `SpaceAdventure` (package id,
+exe names) and `Space Adventure` (Godot's `config/name`, so the settings
+folder): changing them would orphan installs and settings.
 
 **Update line, binding states** (the `Launcher` model is a pure state
 machine, checked by the launcher's `--selftest`):
@@ -2198,12 +2428,14 @@ Vehicles are then **crafted at the dock** and leave the shop.
 - **Vehicles at the dock.** `recipe.station` `dock`: `vehicle.rover`
   (Construction 10: plate 20, wiring 8, ingot 10; 30 s) and `ship.v1`
   (Construction 20: plate 40, wiring 16, core 2; 60 s). The output is the
-  vehicle ITEM, stack 1 — Phase 5's rule unchanged: owning the item is
-  owning the vehicle, so a second rover is `no_space`. When the unit
-  lands the same spawn-and-own path the ship purchase used puts the
-  vehicle 5.5 m in front of the owner's dock (the legacy pad when they
-  have none), on purchase, craft and join alike. The shop stops stocking
-  the ship. The dock **is** the landing pad.
+  vehicle itself (#309): it stands 5.5 m in front of the dock it was made at,
+  whoever owns that dock, and is the maker's. Somebody who owns five is refused
+  `too_many` (default chosen, open to review). The shop does not stock ships. The dock **is** the landing pad.
+  The dock also makes two more ground vehicles, each in four makes (unbranded,
+  Rivet, Lumen, Switchback): `vehicle.buggy.*`, one seat and a 150 kg hold
+  (Construction 3), and `vehicle.utility.*`, two seats and a 400 kg hold
+  (Construction 5). The makes differ in looks and size only, and all drive as
+  the rover does. Costs: `docs/RECIPE-TREE.md`.
 - **Demolish.** Owner only, hold F 3 s — the `pick_up` channel on a
   `demolish: true` item, nothing returned; materials are lost; the
   slot frees. The world's one Phase 4 rover stays, unowned.
@@ -2268,7 +2500,7 @@ timestamps**, so a queue keeps running unattended, while the owner is
 offline and across a restart (the state rides the structure row,
 migration 010). A unit takes its inputs from the input buffer when it
 starts (what is missing is pulled from the **linked input container**:
-one chest the owner placed, or the owner's vehicle hold, within 6 m) and
+one chest the owner placed, or the hold of one vehicle they may open, within 6 m) and
 lands its output in the output buffer, pushed on to the **linked output
 container** as far as it fits. A queue with nothing to take stalls
 `missing_materials`; a full output buffer stalls `output_full`. XP is
@@ -2578,7 +2810,9 @@ progress and rewards; it asserts none of them.
 - **Max 4, session-scoped, leaderless.** Any member may invite; anyone
   may leave; the party dissolves when one member remains. Nothing about
   a party persists — reconnecting means re-inviting, which at this scale
-  is a feature, not a gap.
+  is a feature, not a gap. **On the server mesh** (`docs/SERVER-MESH.md`) a
+  party lasts: across a border, and two minutes for a member who lost the
+  connection.
 - **Forming**: two paths to the same cmd. Look at a player within
   interact range and press E ("invite to party"), or open the party
   panel (P) and invite from the nearby-player roster. The invitee gets
@@ -2875,6 +3109,7 @@ the design does not want liquid simply have none.
 | `tool.drill` | tool | tool | 1 | 40 | 120 | common; drills `node.ore.iron` |
 | `tool.cutter` | tool | tool | 1 | 60 | 180 | common; cuts `node.wreck` |
 | `tool.drill.mk2` | tool | tool | 1 | 150 | — (crafted) | uncommon; `supersedes: "tool.drill"` |
+| `tool.breach` | tool | — | 1 | 160 | — (crafted) | uncommon; breaks vehicle locks ("Vehicles are things in the world"), good for four attempts, never repaired |
 | `mat.ore.iron` | material | — | 50 | 6 | — | common |
 | `mat.ore.copper` | material | — | 50 | 14 | — | uncommon |
 | `mat.scrap` | material | — | 50 | 8 | — | common |
@@ -2915,11 +3150,16 @@ refusals), and the entry leaves the list only on success.
 
 #### The workbench and recipes
 
-The **workbench** is an NPC archetype (`npc.workbench`, `kind: "bench"`,
-verb `Use`, asset `prop.bench`) placed at the relay beside the
-dispatcher — shop-shaped, no health, no stock. It is the only place
-`craft` works. Recipes live in `server/data/recipes.json` and ship in
-`defs.recipes`:
+The basic workbench is shared by orbital training, Haven NPC workbenches
+and player-built benches. Training teaches scrap conversion into a receiver,
+barrel and grip frame, then Pocket Pulser assembly with a salvaged magazine. Haven
+uses recipes marked `bench` and their skill requirements. A pilot can leave
+one batch running and return to any basic table in that world to collect it.
+The table displays progress and keeps the output private while offline.
+Forges have a separate tray with the same rules. A pilot may run one forge
+batch and one bench batch together. Collect a forge batch at any forge.
+Both stations show the remaining time on a fixed instrument panel.
+Recipes live in `server/data/recipes.json` and ship in `defs.recipes`:
 
 | field | meaning |
 |---|---|
@@ -3458,20 +3698,19 @@ and t47 seed structure bills heavier than a body; they set 1000). Never in prod.
 **Armor weight class** costs sprint on top of Athletics: the heaviest worn
 piece's class — light 0 %, medium 5 %, heavy 12 %.
 
-**Cargo holds.** An owned rover (400 kg) or ship (1500 kg) has a hold:
+**Cargo holds.** A rover (400 kg) or ship (1500 kg) has a hold:
 hold F at it (a tap still boards) and the chest panel opens on it, titled
 CARGO and counted in kg; `chest_put` / `chest_take` with the vehicle's id,
-reach 8 m. A put past the hold's kg is refused `too_heavy`. The owner and
-online party members use it; it persists with the owner (ponytail: a row of
-the structures table, `cargo:<owner>:<item>`). Haul ore to the ship, fly it
-home. The ship and rover ITEMS weigh 0.1 kg (they are deeds, not the hull).
+reach 8 m. A put past the hold's kg is refused `too_heavy`. The hold is part
+of the vehicle and goes where it goes, with a thief too; who may open it is
+under "Vehicles are things in the world". Haul ore to the ship, fly it home.
 
 **The public rover's shared hold (loop polish 2).** The spawn rover (no
 owner) has a 400 kg hold too, so a new player's first haul needs no dock:
 anyone may put and anyone may take — it is **not** safe storage, and the
 prompt says so ("hold for the SHARED hold (anyone can take from it)"). It
 lives as long as the server process (never persisted). An owned vehicle's
-`spawn` row names its owner (`rover\0Kade`, PROTOCOL), so the client offers
+`spawn` row names its owner (`vehicle.rover\0Kade`, PROTOCOL), so the client offers
 "hold for your cargo hold" only on your own vehicle and "drive (Kade's)" on
 someone else's. Over capacity, the HUD line points at it: "OVERLOADED … ·
 load a rover's hold or a chest".
@@ -3627,7 +3866,7 @@ sides, through the existing sphere-vs-collider rule (`ResolveColliders` /
 | Mover | Shape | Pushed out of |
 |---|---|---|
 | body (player, NPC) | its chest sphere (`body_radius`, `body_sphere_h`) | everything below |
-| rover | 2 hull spheres r 0.80 at (0, 0.75, ±0.55) local, step 8b | everything below |
+| rover | 3 hull spheres r 1.00 at (0, 1.05, 0 and ±0.80) local, step 8b | everything below |
 | ship | 3 hull spheres r 1.40 at (0, 1.30, 0/±2.40) local, step 4a | everything below |
 
 Solid: the shipped colliders; **rocks** (each a sphere: centre 0.4 of its
@@ -3642,7 +3881,9 @@ start-of-tick pose: on-foot players and live NPCs as body spheres, rovers
 static, rocks, props, then moving bodies. The client predicts against the
 same list built from what it draws. One-sided: nothing transfers momentum,
 so a rover stops against a player rather than shoving them, and the player
-is pushed out of the rover's box on their own step.
+is pushed out of the rover's box on their own step. A vehicle at rest with
+nobody at the controls is not pushed out of bodies at all: only the player or
+creature gives way, so nobody walks a parked vehicle off its spot (#404).
 
 **Authoring frame.** Authoring boxes in world space on a sphere is not humanly
 possible, so a zone file is written in a **local tangent frame** at the zone's
@@ -4012,6 +4253,8 @@ to pick it up.
   (the spawn pad, the relay) are a disc of `safe_radius` 40 m arc around the
   zone's origin; everywhere else on the planet — the camp, the outpost, the
   range, the wilderness — is contested.
+- **Open space is contested**, whatever planet lies below; a station's deck is
+  safe. Zones are the ground's and do not reach up into it.
 - **The border rule**: a player's shot, swing or thrown charge hurts another
   player only when BOTH stand in contested space when it lands. Shooting out
   of, or into, a safe zone does nothing.
@@ -4026,12 +4269,11 @@ to pick it up.
 
 ### Loot
 
-- A killed NPC drops one entity per its loot table, at its own position.
-- Drops are picked up by walking within `loot_pickup_radius` (1.5 m) — no
-  prompt, no keypress. A pickup prompt for ammunition after every kill is
-  friction with no decision behind it.
-- **Pickup is server-authoritative and single-grant.** Two players walking over
-  one drop at the same tick: exactly one gets it, the other sees it vanish.
+- A killed NPC with loot leaves one body at its death position. All successful
+  rolls, including bonus rolls, are collected together. Loose items retain their crate.
+- Look at the body or loose item within 1.5 m and press Interact (default F).
+  The container opens beside your backpack. Choose a stack or Take All.
+  Walking past or inspecting the contents grants nothing. The server grants each stack at most once.
 - A drop nobody takes despawns after `loot_lifetime` (120 s).
 - Loot that will not fit in the inventory is left on the ground rather than
   destroyed.

@@ -31,6 +31,7 @@ import (
 	"unicode/utf8"
 
 	"space-adventure/server/data"
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/store"
 )
@@ -82,6 +83,7 @@ type Handler struct {
 	SkipNewTraining bool
 	Store           *store.Store
 	NewPlayer       func(token, name string) store.Player
+	Created         func(store.Player) // told of every new character; may be nil
 	Online          func() int
 	// Kick drops live sessions of deleted characters so their saves cannot
 	// re-create the rows (server.Kick). Nil: no game server in-process.
@@ -90,6 +92,10 @@ type Handler struct {
 	// and looks so its saves do not write the old ones back (server.Retag).
 	// Nil: no game server in-process.
 	Retag func(token, name, hair, skin, suit, bodyID string)
+	// Edit, on a mesh host, writes an edit instead of the store and Retag: a
+	// live session is saved and ended first, on whichever host it is
+	// (server.EditCharacter). mesh.ErrHeld: it could not be.
+	Edit func(ctx context.Context, token, name, hair, skin, suit, bodyID string) error
 
 	mu   sync.Mutex
 	rate map[string]*loginBucket
@@ -407,6 +413,9 @@ func (h *Handler) mintCharacter(ctx context.Context, acc *store.Account, name, b
 	if err := create(ctx, &p); err != nil {
 		return store.Player{}, err
 	}
+	if h.Created != nil {
+		h.Created(p)
+	}
 	return p, nil
 }
 
@@ -696,10 +705,12 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 		return
 	}
 	ctx := r.Context()
-	if req.Build != "" {
+	// The client sends a character's own body back with every edit; an old
+	// plain Colonist keeps it, but nobody can go back to one.
+	if req.Build != "" && req.Build != row.Body {
 		base, _, _ := strings.Cut(playerBody(row.Body), "~")
 		next, _, _ := strings.Cut(req.Build, "~")
-		if base != next || playerBody(req.Build) != req.Build || !validBody(req.Build) {
+		if base != next || bodies[req.Build] || !validBody(req.Build) {
 			http.Error(w, "bad build", http.StatusBadRequest)
 			return
 		}
@@ -745,7 +756,15 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 			return
 		}
 	}
-	if err := h.Store.EditCharacter(ctx, row.Token, name, hair, skin, suit, row.Body); err != nil {
+	edit := h.Store.EditCharacter
+	if h.Edit != nil {
+		edit = h.Edit
+	}
+	if err := edit(ctx, row.Token, name, hair, skin, suit, row.Body); err != nil {
+		if errors.Is(err, mesh.ErrHeld) {
+			http.Error(w, "character is in the game", http.StatusConflict)
+			return
+		}
 		if errors.Is(err, store.ErrNameTaken) { // the index caught a racing edit
 			http.Error(w, "name taken", http.StatusConflict)
 			return

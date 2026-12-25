@@ -22,7 +22,6 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
-	"space-adventure/server/internal/terrain"
 )
 
 const smelterKey = "m_structure.smelter"
@@ -57,7 +56,7 @@ func newPickUpWorld(t *testing.T, st *store.Store, owner string) *pickUpWorld {
 // the wire (machineRequest, the cmd's own world call), with the ore put in.
 func (w *pickUpWorld) queue(t *testing.T, token, name string, units int) {
 	t.Helper()
-	if _, err := w.s.chestMove(w.smelter.ID, "in", func(in *store.Player) error {
+	if _, err := w.s.chestMoveFor(&client{ident: &identity{}}, w.smelter.ID, "in", func(in *store.Player) error {
 		return sim.AddStack(in, store.Stack{Item: "mat.ore.iron", Qty: 2 * units}, w.s.reg)
 	}); err != nil {
 		t.Fatal(err)
@@ -222,7 +221,7 @@ func TestPickUpPaysEveryQueuerTheirOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := row.Skills.XP["smithing"]; got != 5+2*xp {
+	if got := row.Skills.XP["smithing"]; !meshTests() && got != 5+2*xp { // a mesh pays the inbox; the restarts below collect it
 		t.Errorf("offline Ana's row holds %d smithing XP, want %d", got, 5+2*xp)
 	}
 	if row.Credits != 41 || row.Skills.XP["mining"] != 9 || !reflect.DeepEqual(row.Skills.Discovered, before.Skills.Discovered) ||
@@ -281,9 +280,10 @@ func TestPickUpWhileQueuerComesAndGoes(t *testing.T) {
 		waitRows(t, st, func(rows []store.Structure) bool { return len(rows) == 2 })
 		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
 			w.s.mu.Lock()
-			n := len(w.s.clients)
+			// Her seat stays taken until her last save is done.
+			left := len(w.s.clients) == 1 && w.s.seats[ana] == nil
 			w.s.mu.Unlock()
-			if n == 1 {
+			if left {
 				break
 			}
 			if time.Now().After(deadline) {
@@ -297,6 +297,7 @@ func TestPickUpWhileQueuerComesAndGoes(t *testing.T) {
 // The store refuses the delete: nobody is paid and the row keeps the debt,
 // so the machine a restart brings back still pays each queuer once.
 func TestPickUpStoreFailureKeepsTheDebt(t *testing.T) {
+	singleHostOnly(t, "a SQLite trigger is the fault")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -362,7 +363,7 @@ type stillWorld struct {
 
 func newStillWorld(t *testing.T, st *store.Store) *stillWorld {
 	t.Helper()
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -491,13 +492,15 @@ func TestPickUpAutosaveBeforeSweepKeepsAward(t *testing.T) {
 // Review R1: an autosave that took its copy before the pick-up and is still
 // on its way to the store must land before the payment, not over it.
 func TestPickUpWaitsForSaveInFlight(t *testing.T) {
+	singleHostOnly(t, "it takes SQLite's only connection")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
 	w := newStillWorld(t, st)
 	c := w.join(t, kade)
 	w.owe(t, kade, map[string]int64{kade: 7})
-	conn, err := st.DB.Conn(ctx) // SQLite's only one: every store call now queues
+	time.Sleep(100 * time.Millisecond) // the join has read what he missed
+	conn, err := st.DB.Conn(ctx)       // SQLite's only one: every store call now queues
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -506,7 +509,7 @@ func TestPickUpWaitsForSaveInFlight(t *testing.T) {
 	saved := make(chan struct{})
 	go func() { defer close(saved); c.ident.save(ctx) }()
 	eventually(t, "the old sheet waits at the store", func() bool { return st.DB.Stats().WaitCount == queued+1 })
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "the settlement started", func() bool {
 		if w.s.sessionMu.TryLock() {
 			w.s.sessionMu.Unlock()
@@ -631,6 +634,7 @@ func TestPickUpPaysSessionOutsideTheWorld(t *testing.T) {
 // Review R3: a (re)connect that is reading its row as the pick-up lands. The
 // payment waits for it to be seated, so it cannot start from the unpaid row.
 func TestPickUpWaitsForJoinReadingItsRow(t *testing.T) {
+	singleHostOnly(t, "it takes SQLite's only connection")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -644,7 +648,7 @@ func TestPickUpWaitsForJoinReadingItsRow(t *testing.T) {
 	queued := st.DB.Stats().WaitCount
 	hello(t, w.url, ana, "")
 	eventually(t, "the join waits for its row", func() bool { return st.DB.Stats().WaitCount == queued+1 })
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "the settlement started", func() bool {
 		if st.DB.Stats().WaitCount > queued+1 {
 			return true // it went past the join: the check below says so
@@ -716,6 +720,7 @@ func TestPickUpOfMachineTheStoreMissed(t *testing.T) {
 // The pick-up is refused in words and the machine stays, since nothing durable
 // holds the debt; with the store well again, the same pick-up pays it.
 func TestPickUpRefusedWhileStoreCannotHoldTheDebt(t *testing.T) {
+	singleHostOnly(t, "a SQLite trigger is the fault")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -757,6 +762,7 @@ func TestPickUpRefusedWhileStoreCannotHoldTheDebt(t *testing.T) {
 // Review B2: by the time the machine leaves the world its row holds the whole
 // debt, so a crash before the payment brings it back with everything owed.
 func TestPickUpDebtIsDurableBeforeTheMachineGoes(t *testing.T) {
+	singleHostOnly(t, "a SQLite trigger is the fault")
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, ana, _ := structureRows(t, st)
@@ -788,6 +794,7 @@ func TestPickUpDebtIsDurableBeforeTheMachineGoes(t *testing.T) {
 // Review B1: a queuer's command holds their sheet and waits to write a
 // structure while the settlement is at the store. Both must finish.
 func TestPickUpSettlesBesideAQueuersCommand(t *testing.T) {
+	singleHostOnly(t, "it takes SQLite's only connection")
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
 	w := newStillWorld(t, st)
@@ -802,7 +809,7 @@ func TestPickUpSettlesBesideAQueuersCommand(t *testing.T) {
 	defer conn.Close()
 	queued := st.DB.Stats().WaitCount
 	done := make(chan struct{}, 2)
-	go func() { w.s.settlePickUp(smelterKey); done <- struct{}{} }()
+	go func() { w.s.settlePickUp(smelterKey, nil); done <- struct{}{} }()
 	eventually(t, "the settlement is at the store", func() bool { return st.DB.Stats().WaitCount == queued+1 })
 	go func() {
 		c.ident.Mutate(func(p *store.Player) { // as doCmd does
@@ -909,7 +916,7 @@ func TestPickUpCommitUnknownHoldsStaleSaves(t *testing.T) {
 	k, a := w.join(t, kade), w.join(t, ana)
 	w.owe(t, kade, map[string]int64{kade: 7, ana: 14, bo: 21})
 	db.lose.Store(true)
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "a retry failed", func() bool { return db.refused.Load() > 0 })
 	wantRow(t, st, "landed unanswered", kade, 7)
 	saved, left := make(chan struct{}), make(chan struct{})
@@ -950,7 +957,7 @@ func TestPickUpCommitUnknownAtShutdown(t *testing.T) {
 	w.join(t, kade)
 	w.owe(t, kade, map[string]int64{kade: 7})
 	db.lose.Store(true)
-	go w.s.settlePickUp(smelterKey)
+	go w.s.settlePickUp(smelterKey, nil)
 	eventually(t, "a retry failed", func() bool { return db.refused.Load() > 0 })
 	w.s.CloseAll()
 	wantRow(t, st, "closed", kade, 7)

@@ -497,38 +497,6 @@
       "xp": 20
     },
     {
-      "id": "recipe.ship.v1",
-      "name": "Scout Ship",
-      "level": 10,
-      "skill": "construction",
-      "station": "dock",
-      "seconds": 60,
-      "tier": "final",
-      "inputs": [
-        {
-          "item": "comp.hull",
-          "qty": 4
-        },
-        {
-          "item": "comp.engine",
-          "qty": 2
-        },
-        {
-          "item": "mat.core",
-          "qty": 1
-        },
-        {
-          "item": "comp.avionics",
-          "qty": 1
-        }
-      ],
-      "output": {
-        "item": "ship.v1",
-        "qty": 1
-      },
-      "xp": 930
-    },
-    {
       "id": "recipe.armor.helmet.scout",
       "name": "Scout Helmet",
       "level": 1,
@@ -783,6 +751,34 @@
         "qty": 1
       },
       "xp": 75
+    },
+    {
+      "id": "recipe.tool.breach",
+      "name": "Breach Kit",
+      "level": 10,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 16,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.drillhead",
+          "qty": 1
+        },
+        {
+          "item": "comp.motor",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "tool.breach",
+        "qty": 1
+      },
+      "xp": 80
     },
     {
       "id": "recipe.tool.drill.crude",
@@ -2703,10 +2699,282 @@
         }
       ],
       "output": {
-        "item": "vehicle.rover",
+        "vehicle": "vehicle.rover",
         "qty": 1
       },
       "xp": 490
+    },
+    {
+      "id": "recipe.ship.v1",
+      "name": "Scout Ship",
+      "level": 10,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 60,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.hull",
+          "qty": 4
+        },
+        {
+          "item": "comp.engine",
+          "qty": 2
+        },
+        {
+          "item": "mat.core",
+          "qty": 1
+        },
+        {
+          "item": "comp.avionics",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "ship.v1",
+        "qty": 1
+      },
+      "xp": 930
+    },
+    {
+      "id": "recipe.vehicle.buggy.neutral",
+      "name": "Buggy",
+      "level": 3,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 20,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.motor",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.buggy.neutral",
+        "qty": 1
+      },
+      "xp": 350
+    },
+    {
+      "id": "recipe.vehicle.buggy.rivet",
+      "name": "Rivet Buggy",
+      "level": 3,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 20,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.motor",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.buggy.rivet",
+        "qty": 1
+      },
+      "xp": 350
+    },
+    {
+      "id": "recipe.vehicle.buggy.lumen",
+      "name": "Lumen Buggy",
+      "level": 3,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 20,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.motor",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.buggy.lumen",
+        "qty": 1
+      },
+      "xp": 350
+    },
+    {
+      "id": "recipe.vehicle.buggy.switchback",
+      "name": "Switchback Buggy",
+      "level": 3,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 20,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.motor",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.buggy.switchback",
+        "qty": 1
+      },
+      "xp": 350
+    },
+    {
+      "id": "recipe.vehicle.utility.neutral",
+      "name": "Utility Rover",
+      "level": 5,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 30,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.engine",
+          "qty": 1
+        },
+        {
+          "item": "comp.panel",
+          "qty": 2
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.utility.neutral",
+        "qty": 1
+      },
+      "xp": 640
+    },
+    {
+      "id": "recipe.vehicle.utility.rivet",
+      "name": "Rivet Utility Rover",
+      "level": 5,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 30,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.engine",
+          "qty": 1
+        },
+        {
+          "item": "comp.panel",
+          "qty": 2
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.utility.rivet",
+        "qty": 1
+      },
+      "xp": 640
+    },
+    {
+      "id": "recipe.vehicle.utility.lumen",
+      "name": "Lumen Utility Rover",
+      "level": 5,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 30,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.engine",
+          "qty": 1
+        },
+        {
+          "item": "comp.panel",
+          "qty": 2
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.utility.lumen",
+        "qty": 1
+      },
+      "xp": 640
+    },
+    {
+      "id": "recipe.vehicle.utility.switchback",
+      "name": "Switchback Utility Rover",
+      "level": 5,
+      "skill": "construction",
+      "station": "dock",
+      "seconds": 30,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.chassis",
+          "qty": 1
+        },
+        {
+          "item": "comp.wheels",
+          "qty": 1
+        },
+        {
+          "item": "comp.engine",
+          "qty": 1
+        },
+        {
+          "item": "comp.panel",
+          "qty": 2
+        }
+      ],
+      "output": {
+        "vehicle": "vehicle.utility.switchback",
+        "qty": 1
+      },
+      "xp": 640
     }
   ]
 }

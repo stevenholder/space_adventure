@@ -4,13 +4,91 @@ namespace SpaceAdventure.Game;
 
 public partial class Station
 {
+    // Keep the route invisible to the player during a blind walk.
+    public bool LogWalk;
+    private static readonly string[] BayNames = { "Arrivals", "Salvage", "Fabrication", "Range", "Shuttle" };
+    [System.Flags]
+    private enum WalkStop { Tray = 1, Bench = 2, Line = 4, Skip = 8 }
+    private WalkStop stops;
+    private int lastBay;
+    private readonly System.Collections.Generic.HashSet<int> visited = new();
+    private double elapsed, benchTime, movingTime;
+    private Vector3 lastWalkPosition;
+    private bool finished;
+
+    private void ResetWalkLog()
+    {
+        lastBay = -1;
+        visited.Clear();
+        stops = 0;
+        elapsed = benchTime = movingTime = 0;
+        lastWalkPosition = walker.Position;
+        finished = false;
+        RecordWalk(0);
+    }
+
+    private void Note(string message) =>
+        GD.Print(System.FormattableString.Invariant($"Station walk {elapsed:F2}s  {message}"));
+
+    // A snapshot on reconnect describes saved state, not a new accomplishment.
+    private void RecordTrainingStep(string previous, bool reset, bool resumed)
+    {
+        if (reset)
+        {
+            ResetWalkLog();
+            string mode = replay ? "replay" : resumed || previous != null || step != "salvage" ? "resume" : "start";
+            Note($"Training {mode}, step={step}, markers={!HideMarkers}, scripted={SessionCheck}");
+            return;
+        }
+        if (previous == step) return;
+        switch (step)
+        {
+            case "bench" when previous == "salvage": Note("Parts recovered"); break;
+            case "equip": Note("Pistol crafted"); break;
+            case "range": Note("Pistol equipped"); break;
+            case "qualified": Note("Qualified"); break;
+        }
+    }
+
+    private void RecordWalk(double delta)
+    {
+        if (finished) return;
+        elapsed += delta;
+        if (!lastWalkPosition.IsEqualApprox(walker.Position)) movingTime += delta;
+        lastWalkPosition = walker.Position;
+        int bay = Bay(walker.Position);
+        if (bay != lastBay)
+        {
+            Note(BayNames[bay] + (visited.Add(bay) ? "" : " (revisit)"));
+            lastBay = bay;
+        }
+        if (NearMotor && !stops.HasFlag(WalkStop.Tray)) { stops |= WalkStop.Tray; Note("Salvage tray"); }
+        if (NearBench && !stops.HasFlag(WalkStop.Bench))
+        {
+            stops |= WalkStop.Bench;
+            benchTime = elapsed;
+            Note("Fabrication bench");
+        }
+        if (AtLine && !stops.HasFlag(WalkStop.Line))
+        {
+            stops |= WalkStop.Line;
+            Note(!stops.HasFlag(WalkStop.Bench) ? "Firing line" : System.FormattableString.Invariant($"Firing line, {elapsed - benchTime:F2}s from bench"));
+        }
+        if (bypass && !stops.HasFlag(WalkStop.Skip)) { stops |= WalkStop.Skip; Note("Skip confirmed"); }
+        if (Link == null ? AtAirlock : AtDock)
+        {
+            Note(System.FormattableString.Invariant($"Airlock reached, {movingTime:F2}s moving"));
+            finished = true;
+        }
+    }
+
     // Run the actual collision capsule to each interaction point at walking speed.
     private static readonly Vector3[] Route = {
         new(8,0,6), new(20,0,6), new(32,0,6), new(32,0,.5f),
         new(36,0,.5f), new(36,0,18), new(42,0,18)
     };
     private int leg;
-    private float rangeSeconds;
+    private float rangeSeconds, walkSeconds, gateSeconds;
     private bool direct;
 
     private void Review(float dt)
@@ -20,46 +98,57 @@ public partial class Station
             Fail("skip door open without confirmation");
             return;
         }
-        Vector3 diff = Route[leg]-walker.Position;
-        if (diff.Length() > .001f)
+        if (direct && leg == 6 && gateTravel < 1)
         {
-            if (!direct && (leg == 2 || leg == 3)) rangeSeconds += dt;
-            Walk(diff.LimitLength(Speed*dt));
-            if (walker.Position.DistanceTo(Route[leg]) >= diff.Length()) Fail($"blocked on leg {leg}");
+            gateSeconds += dt;
+            if (skip.CollisionLayer == 0 || gateSeconds > 1) Fail("skip door opened early or stalled");
             return;
         }
-        if (leg == 0 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*.68f) ||
+        // For the bypass, approach the closed door on foot before confirming.
+        Vector3 target = direct && leg == 5 ? new Vector3(18,0,18) : Route[leg];
+        Vector3 diff = target-walker.Position;
+        if (diff.Length() > .001f)
+        {
+            walkSeconds += dt;
+            if (!direct && (leg == 2 || leg == 3)) rangeSeconds += dt;
+            Walk(diff.LimitLength(Speed*dt));
+            if (walker.Position.DistanceTo(target) >= diff.Length()) Fail($"blocked on leg {leg}");
+            return;
+        }
+        if (leg == 0 && (!NearMotor || walker.TestMove(walker.GlobalTransform, Vector3.Forward*.68f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2)))
         {
             Fail("salvage tray clearance or barrier");
             return;
         }
-        if (leg == 1 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*.79f) ||
+        if (leg == 1 && (!NearBench || walker.TestMove(walker.GlobalTransform, Vector3.Forward*.79f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2)))
         {
             Fail("fabrication bench clearance or barrier");
             return;
         }
-        if (leg == 3 && (walker.TestMove(walker.GlobalTransform, Vector3.Forward*1.3f) ||
+        if (leg == 3 && (!AtLine || walker.TestMove(walker.GlobalTransform, Vector3.Forward*1.3f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Forward*2) || rangeSeconds >= 60))
         {
             Fail("range barrier or timing");
             return;
         }
-        if (leg == 6 && (walker.TestMove(walker.GlobalTransform, Vector3.Right*.65f) ||
+        if (!direct && leg == 3) step = "qualified";
+        if (leg == 6 && (!AtDock || walker.TestMove(walker.GlobalTransform, Vector3.Right*.65f) ||
                          !walker.TestMove(walker.GlobalTransform, Vector3.Right*1.1f)))
         {
             Fail("shuttle transfer clearance or pressure hatch");
             return;
         }
-        if (++leg < Route.Length) return;
-        if (!direct)
+        if (direct && leg == 5)
         {
-            GD.Print($"Station bench to range: {rangeSeconds:F2} s at {Speed} m/s");
-            ResetWalk();
-            walker.Position = new(18, 0, 18);
+            if (!CanSkip || !walker.TestMove(walker.GlobalTransform,Vector3.Right * 4))
+            {
+                Fail("skip prompt unreachable or door already open");
+                return;
+            }
             GateKey(Key.Enter);
-            GateKey(Key.E);
+            GateKey(UI.Binds.Of("interact"));
             GateKey(Key.Escape);
             GateKey(Key.Enter);
             if (bypass || confirm || skip.CollisionLayer == 0)
@@ -67,25 +156,42 @@ public partial class Station
                 Fail("skip without confirmation or after cancel");
                 return;
             }
-            GateKey(Key.E);
+            GateKey(UI.Binds.Of("interact"));
             GateKey(Key.Enter);
             if (!bypass || skip.CollisionLayer == 0)
             {
                 Fail("skip confirmation or premature unlock");
                 return;
             }
-            walker.Position = new(8, 0, 18);
+            step = "skipped";
+        }
+        if (++leg < Route.Length) return;
+        var expected = direct ? WalkStop.Skip : WalkStop.Tray | WalkStop.Bench | WalkStop.Line;
+        if (LogWalk && (!finished || stops != expected || visited.Count != (direct ? 2 : BayNames.Length)))
+        {
+            Fail($"incomplete walk log: stops={stops}, bays={visited.Count}");
+            return;
+        }
+        if (!direct)
+        {
+            GD.Print($"Station bench to range: {rangeSeconds:F2} s at {Speed} m/s");
+            GD.Print($"Station training walk to dock: {walkSeconds:F2} s excluding tasks");
+            ResetWalk();
+            step = "salvage";
+            walkSeconds = 0;
             direct = true;
             leg = 5;
             return;
         }
+        GD.Print($"Station bypass walk to dock: {walkSeconds:F2} s plus {gateSeconds:F2} s waiting for door");
+        step = null; // Scene review starts before the first server snapshot.
         if (gateTravel != 1 || gatePads[0].Text != "✓")
         {
             Fail("gate did not finish opening");
             return;
         }
         ResetWalk();
-        if (gateTravel != 0 || gatePads[0].Text != "E" || skip.CollisionLayer == 0)
+        if (gateTravel != 0 || gatePads[0].Text != UseKey || skip.CollisionLayer == 0)
         {
             Fail("gate reset");
             return;
@@ -142,6 +248,18 @@ public partial class Station
         Snapshot("qualified",false);
         if (!Dismiss("qualified",SceneCue.Certified)) return false;
         Snapshot("qualified",true);
+        // A qualified player can look up parts again, without another craft.
+        var dock = walker.Position;
+        recipe = new() { Name = "Pocket Pulser", Seconds = 8, Inputs = { new() { Item = "comp.grip", Qty = 1 } } };
+        OnlineKey(UI.Binds.Of("interact"));
+        if (workshop != null) return false;
+        walker.Position = Route[1];
+        OnlineKey(UI.Binds.Of("interact"));
+        if (workshop == null || locker != null || craftButton != null) return false;
+        CloseWorkshop();
+        if (step != "qualified" || !CurrentGoal().Complete) return false;
+        recipe = null;
+        walker.Position = dock;
         if (cue != SceneCue.None || !DockHint.Contains("Preview") || !SceneKey(Key.P)) return false;
         AdvanceCue(4);
         UpdateGuidance(false);

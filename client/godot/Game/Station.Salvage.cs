@@ -15,7 +15,8 @@ public partial class Station
         }
         foreach (string part in new[] { "rail", "winch", "tray" })
             Place(part, 8, 0, 3.8f);
-        Place("motor", 8, 1.49f, 3.8f, 12);
+        MotorSalvage(Place("motor", 8, 1.49f, 3.8f, 12));
+        BuildModules();
         Block(8, 1.4f, 3.8f, 3.65f, 2.8f, 2);
         // Caution stripe ends before the main twin route lines.
         foreach (float x in new[] { 5.14f, 10.86f })
@@ -53,8 +54,6 @@ public partial class Station
         Block(11.62f, .78f, 9.91f, 1.41f, 1.56f, 1.21f);
         Place("spool", 12.87f, 0, 9.74f, -65);
         Block(12.87f, .46f, 9.74f, 1.1f, .92f, 1.12f);
-        Place("spool", 2.24f, 0, 3.31f, 24);
-        Block(2.24f, .46f, 3.31f, 1.13f, .92f, 1.12f);
 
         Place("portal", 14, 0, 6, -90);
         Sign("03   FABRICATION", 13.53f, 3.89f, 6, -90, .363f, Light);
@@ -86,6 +85,7 @@ public partial class Station
         for (int level = 0; level < 3; level++)
         foreach (int side in new[] { -1, 1 })
         {
+            if (level == 1 && (right || side == 1)) continue; // interactive shelf items
             if (level == 2 && side == (right ? -1 : 1)) continue;
             bool cable = (level == 1 && side == (right ? 1 : -1));
             Place(cable ? "spool" : "case", x + side*.69f, .23f + level*1.015f, 1.06f);

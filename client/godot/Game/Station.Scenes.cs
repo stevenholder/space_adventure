@@ -14,8 +14,8 @@ public partial class Station
     private Node3D chart;
     private Godot.Environment chartLighting;
 
-    private bool AtDock => step is "qualified" or "skipped" &&
-        walker.Position.DistanceTo(new Vector3(39,0,18)) <= 3.5f;
+    private bool AtAirlock => walker.Position.DistanceTo(new Vector3(39,0,18)) <= 3.5f;
+    private bool AtDock => step is "qualified" or "skipped" && AtAirlock;
     private string DockHint => AtDock
         ? starterCells == 0 ? "P  Preview descent    /    F10  Leave station"
             : boarding ? "Boarding for Colony 01…"
@@ -33,6 +33,7 @@ public partial class Station
         }
         cue = next;
         cueTime = 0;
+        if (next is SceneCue.Arrival or SceneCue.Approach) Sound?.Play("ui.notify");
         if (next == SceneCue.None)
         {
             if (caption != null) caption.Hide();
@@ -85,7 +86,7 @@ public partial class Station
             _ when cueTime < 3 => ("COLONY 01   /   FLIGHT PREVIEW", "Our approach takes us over the colony relay."),
             _ => ("COLONY 01   /   APPROACH MODEL", "Look for the dish on the tall mast beside the landing pad.")
         };
-        heading.Text = title + "      ·      SPACE  Skip scene";
+        heading.Text = cue == SceneCue.Approach ? title + "      ·      ESC  Close" : title;
         narration.Text = line;
         if (cue != SceneCue.Approach) return;
         chart.Visible = cueTime >= 3;
@@ -143,7 +144,7 @@ public partial class Station
         Piece("tower",9,-6);
         Piece("cover4",3,7,10);
         Piece("cover4",-4,-7,-30);
-        var grid = new Shader { Code = """
+        var grid = Look.Shader("""
             shader_type spatial;
             render_mode unshaded, fog_disabled;
             void fragment() {
@@ -154,7 +155,7 @@ public partial class Station
                 float ring = 1.0 - smoothstep(0.0,0.12,abs(mod(r+8.0,16.0)-8.0));
                 ALBEDO = vec3(0.005,0.02,0.035) + vec3(0.06,0.29,0.34) * (line*0.48+ring);
             }
-            """ };
+            """);
         chart.AddChild(new MeshInstance3D {
             Mesh = new PlaneMesh { Size = new(240,240) },
             MaterialOverride = new ShaderMaterial { Shader = grid } });

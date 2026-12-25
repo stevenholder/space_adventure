@@ -27,9 +27,11 @@ namespace SpaceAdventure.Game
     {
         public Vec3 Pos;
         public Vec3 Facing;
+        public Quat Rot; // all of it: a ship or a rover also pitches and rolls
         public Vec3 Vel; // the newest row's; extrapolation only
         public ushort Health;
         public bool Dead;
+        public byte Activity;
 
         // Phase 4 occupancy, carried through so the renderer can apply the
         // GDD rule "a seated body is not rendered" without a second lookup.
@@ -82,6 +84,8 @@ namespace SpaceAdventure.Game
 
         private readonly Dictionary<uint, Pose> _out = new Dictionary<uint, Pose>();
 
+        /// <summary>Server time sampled by the most recent interpolation, including the extrapolation cap.</summary>
+        public double RenderSeconds { get; private set; }
         /// <summary>One-way trip in seconds, from the transport's RTT.</summary>
         public double OneWaySeconds { get; set; }
 
@@ -94,9 +98,12 @@ namespace SpaceAdventure.Game
                 {
                     Pos = new Vec3(e.PosX, e.PosY, e.PosZ),
                     Facing = FacingOf(e),
+                    Rot = RotOf(e),
                     Vel = new Vec3(e.VelX, e.VelY, e.VelZ),
                     Health = e.Health,
                     Dead = e.Dead,
+                    // A resident's activity, or a ship's cruise drive: the same two bits.
+                    Activity = (byte)(e.Flags & EntityFlags.ResidentMask),
                     ParentId = e.ParentId,
                     Seat = e.Seat,
                 };
@@ -135,6 +142,7 @@ namespace SpaceAdventure.Game
             double serverNow = (now + _offset + OneWaySeconds) / tickSeconds;
             double renderTick = serverNow - InterpDelaySeconds / tickSeconds;
 
+            RenderSeconds = System.Math.Min(renderTick*tickSeconds, newest.Tick*tickSeconds+MaxExtrapolateSeconds);
             if (renderTick >= newest.Tick)
             {
                 // Along the wire velocity, not the last two positions: a
@@ -160,7 +168,16 @@ namespace SpaceAdventure.Game
                 return Blend(a.Poses, b.Poses, k);
             }
 
-            foreach (var kv in _buf[0].Poses) _out[kv.Key] = kv.Value;
+            // Before the first snapshot there is, for interp_delay after a join
+            // or a crossing: back along the velocity, or a ship drawn until
+            // then would jump that far ahead and wait there.
+            double back = System.Math.Min((_buf[0].Tick - renderTick) * tickSeconds, InterpDelaySeconds);
+            foreach (var kv in _buf[0].Poses)
+            {
+                Pose p = kv.Value;
+                if (p.ParentId == 0 && !p.Dead) p.Pos -= p.Vel * back;
+                _out[kv.Key] = p;
+            }
             return _out;
         }
 
@@ -179,6 +196,7 @@ namespace SpaceAdventure.Game
                     // drew every seated remote standing on its vehicle.
                     p.Pos = Lerp(from.Pos, p.Pos, k);
                     p.Facing = Lerp(from.Facing, p.Facing, k);
+                    p.Rot = RenderSmoother.Nlerp(from.Rot, p.Rot, k);
                 }
                 _out[kv.Key] = p;
             }
@@ -199,9 +217,10 @@ namespace SpaceAdventure.Game
         /// </summary>
         public static Vec3 FacingOf(EntityRow e)
         {
-            if (e.QuatX == 0 && e.QuatY == 0 && e.QuatZ == 0 && e.QuatW == 0) return new Vec3(0, 0, 1);
-            var q = new Quat(e.QuatX, e.QuatY, e.QuatZ, e.QuatW);
-            return Quat.Rotate(q, new Vec3(0, 0, 1));
+            return Quat.Rotate(RotOf(e), new Vec3(0, 0, 1));
         }
+
+        private static Quat RotOf(EntityRow e) =>
+            e.QuatX == 0 && e.QuatY == 0 && e.QuatZ == 0 && e.QuatW == 0 ? Quat.Identity : new Quat(e.QuatX, e.QuatY, e.QuatZ, e.QuatW);
     }
 }

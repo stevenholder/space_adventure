@@ -182,7 +182,7 @@ namespace SpaceAdventure.Game
         /// <summary>The art/ directory in use (icons live beside the models).</summary>
         public string Root { get; private set; }
 
-        private static string ResolveArtRoot()
+        internal static string ResolveArtRoot()
         {
             string[] argv = OS.GetCmdlineUserArgs();
             for (int i = 0; i < argv.Length - 1; i++)
@@ -275,6 +275,15 @@ namespace SpaceAdventure.Game
                 {
                     holder.SetMeta("build", build.Id);
                     build.Fit(holder);
+                }
+                if (SharesCopperMaterial(assetId))
+                {
+                    var source = LoadOnce("review.copper.0");
+                    if (source == null || source.GetMaterials().Count != 1 ||
+                        source.GetMaterials()[0] is not BaseMaterial3D material || material.AlbedoTexture == null)
+                        throw new InvalidOperationException("Missing shared copper review material");
+                    foreach (var part in Descendants<MeshInstance3D>(holder))
+                        part.SetSurfaceOverrideMaterial(0, material);
                 }
                 onAttached?.Invoke(holder);
             }
@@ -647,22 +656,37 @@ namespace SpaceAdventure.Game
             assetId = BodyBuild.Asset(assetId);
             if (!Has(assetId) || _loaded.ContainsKey(assetId)) yield break;
             string path = _paths[assetId];
-            var parse = System.Threading.Tasks.Task.Run(() => LoadFile(path));
+            var parse = System.Threading.Tasks.Task.Run(() => LoadFile(path, assetId));
+            Reading.RemoveAll(t => t.IsCompleted);
+            Reading.Add(parse);
             while (!parse.IsCompleted) yield return false;
             if (parse.IsCompletedSuccessfully) _loaded.TryAdd(assetId,parse.Result);
             else GD.PushWarning($"Cannot preload {assetId}: {parse.Exception?.GetBaseException().Message}");
         }
 
+        // Every file a worker may still be reading, also when nobody waits for it any more.
+        private static readonly List<System.Threading.Tasks.Task> Reading = new List<System.Threading.Tasks.Task>();
+
+        /// <summary>
+        /// Before the game goes: a worker still in the engine when the engine is taken
+        /// down ends the process with a crash (#362). False when it takes too long.
+        /// </summary>
+        public static bool FinishReading(int milliseconds) =>
+            ((System.IAsyncResult)System.Threading.Tasks.Task.WhenAll(Reading)).AsyncWaitHandle.WaitOne(milliseconds);
+
         private GltfState LoadOnce(string assetId)
         {
             assetId = BodyBuild.Asset(assetId);
             if (_loaded.TryGetValue(assetId, out GltfState existing)) return existing;
-            GltfState state = LoadFile(_paths[assetId]);
+            GltfState state = LoadFile(_paths[assetId], assetId);
             _loaded[assetId] = state; // null is cached too: one warning, not one per spawn
             return state;
         }
 
-        private static GltfState LoadFile(string path)
+        // The review exporter checks that these meshes use identical Rocks maps.
+        private static bool SharesCopperMaterial(string id) => id is "review.copper.1" or "review.copper.2";
+
+        private static GltfState LoadFile(string path, string assetId)
         {
             if (!File.Exists(path))
             {
@@ -670,12 +694,17 @@ namespace SpaceAdventure.Game
                 return null;
             }
             var state = new GltfState();
+            if (SharesCopperMaterial(assetId))
+                state.HandleBinaryImageMode = GltfState.HandleBinaryImageModeEnum.DiscardTextures;
             Error err = new GltfDocument().AppendFromFile(path, state);
             if (err != Error.Ok)
             {
                 GD.PushWarning($"asset failed to parse ({err}): {path}");
                 return null;
             }
+            // Baked vertex colours are display values, like the shaders' (Look.cs).
+            foreach (Material m in state.GetMaterials())
+                if (m is BaseMaterial3D { VertexColorUseAsAlbedo: true } baked) baked.VertexColorIsSrgb = true;
             return state;
         }
 

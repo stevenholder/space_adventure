@@ -65,11 +65,19 @@ flowchart LR
   and pebble clusters; characters loaded from `art/` via `art/manifest.json`
   by asset id, at runtime through `GltfDocument`, animated by the clips they
   carry.
+- **Two renderers, one look** (#359). The client draws with Forward+. Without
+  Vulkan or Direct3D 12 Godot falls back to Compatibility, which adds light in
+  display values where Forward+ is linear. `Game/Look.cs` holds the whole
+  difference: write a shader in display values and make it with
+  `Look.Shader`, hand it colours through `Look.Value`, pass a new sun to
+  `Look.Sun`. A shader that only multiplies `source_color` textures and
+  colours needs none of it. A material that draws vertex colours sets
+  `VertexColorIsSrgb`.
 - The first-person rig (arms, weapon) sits on its own render layer, lit by
   a short-range omni light masked to that layer, and is drawn by the main
   camera. The transparent-SubViewport overlay (a depth-clearing second
-  camera) came out on 2026-09-28: under `gl_compatibility` nothing inside it
-  received light. A wall closer than the rig will clip it.
+  camera) came out on 2026-09-28: under `gl_compatibility`, still the fallback,
+  nothing inside it received light. A wall closer than the rig will clip it.
 - **The camera's up vector is the local radial direction**, not `+Y`. It
   changes continuously as the player walks, and getting it wrong shows up as
   the world slowly rolling. Same for character orientation: remote players
@@ -174,6 +182,14 @@ therefore never enters the 50 ms tick budget, which is what makes "SQLite file
 on a laptop" and "Postgres across a network in a cluster" interchangeable at
 all. Get this wrong — a `SELECT` on the hot path — and no amount of interface
 polish saves it.
+
+**Items that move are the exception to "periodically".** A move between a bag
+and a chest, bank, hold, machine, building site or the ground writes both sides
+at once, in one transaction, before the command is answered
+(`server/internal/server/storage.go`, #258). A crash then finds the item on one
+side. The command's goroutine waits for that write, never the tick. The two
+moves that finish on the tick, a pick-up and a death's bag, are written from the
+background a moment later.
 
 ### One driver seam: `database/sql` + a DSN
 

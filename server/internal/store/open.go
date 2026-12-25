@@ -41,7 +41,11 @@ func Open(dsn string) (*Store, error) {
 	case strings.HasPrefix(dsn, "postgres://"), strings.HasPrefix(dsn, "postgresql://"):
 		return openPostgres(dsn)
 	default:
-		return nil, fmt.Errorf("%w: %q", ErrUnsupportedScheme, dsn)
+		scheme, _, ok := strings.Cut(dsn, "://") // the rest may hold a password
+		if !ok {
+			scheme = "none"
+		}
+		return nil, fmt.Errorf("%w: %q", ErrUnsupportedScheme, scheme)
 	}
 }
 

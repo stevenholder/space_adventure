@@ -24,8 +24,9 @@
  * SA_SERVER_URL points it elsewhere than the kind stack on :18080)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { loadField, sampleRadius } from './lib/field.mjs'
+import { sampleRadius } from './lib/field.mjs'
 import { MSG_COLLIDERS, decodeColliders, sees } from './lib/los.mjs'
+import { campRoute, field, zones } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
@@ -149,7 +150,7 @@ async function approach (id, close = 2.0, aim = 1.7) {
 await wait(() => c.id && me() && c.spawns.size > 3, 10000)
 await sleep(500)
 const byDef = (def) => [...c.spawns].filter(([, v]) => v.def === def).map(([id]) => id)
-const qm = byDef('npc.quartermaster')[0]
+const qm = byDef('npc.mira')[0]
 await approach(qm, 2.2)
 // The purse and the price are data (Phase 22; SA_START funds a dev guest).
 const stock = (await sendCmd(0x0001, { npc: qm }))?.body?.stock ?? []
@@ -196,13 +197,12 @@ check('C129 use mid-channel: the channel started and the use answered', g?.statu
 check('a refused use leaves the channel running', ended === null || ended.reason === 'done', JSON.stringify(ended))
 
 // ---- act 1: the camp, a hit, a medkit -------------------------------------------------
-const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8'))
+const route = { waypoints: campRoute }
 act = 'camp'
 // The camp in its own frame (server/internal/defs/zone.go worldTransform;
 // t21/t46 stand the same way): +x east, +z north, the west gate is the
 // 2.4 m opening at x = -16, z = 0, and the route comes in from the west.
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
-const campZone = JSON.parse(readFileSync(new URL('../server/data/zones/camp.json', import.meta.url), 'utf8'))
+const campZone = zones.camp
 const campUp = norm(campZone.origin_dir)
 const campNorth = norm(tangent([0, 0, 1], campUp))
 const campEast = [campUp[1] * campNorth[2] - campUp[2] * campNorth[1], campUp[2] * campNorth[0] - campUp[0] * campNorth[2], campUp[0] * campNorth[1] - campUp[1] * campNorth[0]]
@@ -263,7 +263,7 @@ if (hitAt[0] > -16.5 && Math.abs(hitAt[1]) < 14.5) {
 // Then off the gate axis at once, behind the west wall (none of the five
 // posts sees (-20, -7) through the opening), and away along the route:
 // wp 11, wp 10 — 70 m from the centre, past every leash.
-retreat.push(campPoint(-20, -7), ...route.waypoints.slice(-5, -3).reverse())
+retreat.push(campPoint(-20, -7), route.waypoints[11], route.waypoints[10])
 for (const p of retreat) await walkTo(p, retreat.indexOf(p) < retreat.length - 2 ? 1.5 : 3, 15000)
 await halt()
 const calm = await wait(() => threats().length === 0 && hostiles().every((id) => dist(c.ents.get(id).pos, me().pos) > 8), 15000)

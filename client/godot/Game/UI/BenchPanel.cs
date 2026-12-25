@@ -29,7 +29,7 @@ namespace SpaceAdventure.Game.UI
 
         public BenchView(Control root, Character character, SkillSheet skills, Icons icons,
             Func<ushort> nextSeq, Action<byte[]> send)
-            : base(root, "Workbench", 520)
+            : base(root, "Workbench", 890, 0.10f, category: "W O R K S H O P    /    PRODUCTION")
         {
             _character = character;
             _icons = icons;
@@ -94,43 +94,67 @@ namespace SpaceAdventure.Game.UI
         {
             Line(body, "Repair restores an item to full. Each repair costs 3 % of its max durability for good.", Styles.Dust, 12);
             body.AddChild(Styles.Gap(4));
+            var scroll = new ScrollContainer { CustomMinimumSize = new(0, 424), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var repairs = Styles.Column(10);
+            scroll.AddChild(Styles.Grow(repairs));
+            body.AddChild(scroll);
             int shown = 0;
             foreach (ItemStack st in _character.Inventory ?? Array.Empty<ItemStack>())
             {
                 Net.ItemDef def = _character.Defs.Item(st.item);
                 if (!st.IsInstance || def?.Repair == null) continue;
                 var (mat, qty) = RepairCost(def, st);
-                var row = Styles.Row(10);
-                var cell = new ItemSlot { Defs = _character.Defs, Icons = _icons, Static = true };
+                var cell = new ItemSlot { Defs = _character.Defs, Icons = _icons, Static = true, Locker = true, CellSize = 58 };
                 cell.Set(st);
-                row.AddChild(cell);
-                var col = Styles.Column(2);
                 string worn = _character.SlotHolding(st) is string slot && slot != "" ? "  ·  worn" : "";
-                col.AddChild(Styles.Display_(_character.Defs.ItemName(st.Display) + worn, 14, Styles.Cream));
-                double frac = st.dur_max > 0 ? (double)st.dur / st.dur_max : 1;
-                col.AddChild(Styles.Display_($"durability {st.dur} / {st.dur_max}", 12, frac < 0.25 ? Styles.Danger : frac < 0.5 ? Styles.Amber : Styles.Dust));
                 int have = _character.Count(mat);
-                col.AddChild(Styles.Display_(qty > 0 ? RepairLine(_character.Defs.ItemName(mat), qty, have, mat == Net.Defs.BasicRepairItem) : "in full repair", 12, qty > 0 && have < qty ? Styles.Danger : Styles.Dust));
-                row.AddChild(Styles.Grow(col));
+                string cost = qty > 0 ? RepairLine(_character.Defs.ItemName(mat), qty, have, mat == Net.Defs.BasicRepairItem) : "In full repair";
                 long uid = st.uid;
-                var btn = Styles.Button("REPAIR", false, () => _send(RepairCmd(_nextSeq(), uid, Bench)));
+                var btn = FrontierPanel.Button("Repair", qty > 0 && have >= qty, () => _send(RepairCmd(_nextSeq(), uid, Bench)));
                 btn.Disabled = qty == 0 || have < qty;
-                row.AddChild(btn);
-                body.AddChild(row);
+                repairs.AddChild(FrontierPanel.Card(have < qty ? Styles.Danger : Styles.Shield, cell,
+                    _character.Defs.ItemName(st.Display) + worn, $"Durability {st.dur} / {st.dur_max}   •   {cost}", btn));
                 shown++;
             }
-            if (shown == 0) Line(body, "Nothing you carry can be repaired.", Styles.Dust);
+            if (shown == 0) Line(repairs, "Nothing you carry can be repaired.", Styles.Dust);
+        }
+
+        // Private sessions expose a single recipe through the same workbench.
+        // The public repair and batch controls require a world entity.
+        internal Net.RecipeDef Focus;
+        internal System.Collections.Generic.List<Net.RecipeDef> FocusChoices;
+        internal Action<Net.RecipeDef> SelectFocus;
+        internal bool Review;
+        internal Action CloseFocus, CraftFocus;
+        internal Button FocusButton;
+
+        // A saved desktop panel position can put Craft outside the private
+        // viewport. Center this one-recipe panel on every visit.
+        internal void ShowFocus()
+        {
+            Box.Visible = true;
+            DockRight();
+            Rebuild();
+        }
+
+        private void FillFocus(VBoxContainer body)
+        {
+            FocusButton = List.Browser(body, FocusChoices ?? new() { Focus }, Focus,
+                part => SelectFocus?.Invoke(part), Station, Review ? null : CraftFocus, Rebuild, true);
+            Line(body,Status,Styles.Dust,15);
+            body.AddChild(FrontierPanel.Button("Close   [Esc]",false,CloseFocus));
         }
 
         protected override void Fill(VBoxContainer body)
         {
             SetTitle(TitleOf(Station));
+            if (Focus != null) { FillFocus(body); return; }
             if (Station == "bench")
             {
                 var tabs = Styles.Row(8);
-                var make = Styles.Button("MAKE", false, () => { RepairTab = false; Rebuild(); });
-                var repair = Styles.Button("REPAIR", false, () => { RepairTab = true; Rebuild(); });
-                (RepairTab ? make : repair).Modulate = new Color(1, 1, 1, 0.55f); // the other tab, dimmed
+                var make = FrontierPanel.Button("Fabricate", !RepairTab, () => { RepairTab = false; Rebuild(); });
+                var repair = FrontierPanel.Button("Repair", RepairTab, () => { RepairTab = true; Rebuild(); });
+
                 tabs.AddChild(make);
                 tabs.AddChild(repair);
                 body.AddChild(tabs);
@@ -141,7 +165,11 @@ namespace SpaceAdventure.Game.UI
             if (!string.IsNullOrEmpty(Status))
                 Line(body, Status, Styles.Dust);
             body.AddChild(Styles.Gap(4));
-            Line(body, "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
+            Line(body, Station == "forge"
+                ? "Reserves the full batch   ·   Works offline   ·   Collect at any forge"
+                : Station == "bench" && !RepairTab
+                ? "Reserves the full batch   ·   Works offline   ·   Collect at any basic bench"
+                : "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
         }
     }
 }

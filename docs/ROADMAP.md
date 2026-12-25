@@ -1,5 +1,21 @@
 # Roadmap
 
+**#357 One starter world.** The old 150 m planet (`home`) goes away. Haven is
+the default of every server except production, which stays on `home`
+until the next release, which launches Haven. The tests run on Haven, or on a small
+[test world](../test/world/README.md) on the same ground where they need raiders,
+contested ground or wildlife. Next: the launch with its character wipe (the
+owner's call), then `home` is deleted. Default chosen, open to review: on a
+database that still has `home` rows, a character lands at Haven with its
+belongings and what stood on `home` stays in the database
+([Haven](HAVEN.md#a-database-from-the-old-planet)).
+
+**#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Build the
+first shared world with a neutral port, optional jobs,
+planet-wide PvP protection and three settlement sites. Follow with multiplayer
+contract tests and voluntary recruitment. The proposed system adds three
+faction worlds, one conflict planet and playable space around one star.
+
 **#276 Colonist detail — defaults chosen, open to review.** The two playable
 Body A meshes can use up to 15,000 triangles each to preserve the sculpt
 around the eyes, mouth and jaw. Hair remains capped at 9,000 per style.
@@ -1250,7 +1266,8 @@ client to 100%.
 
 **Engine.** Godot 4.7.2 (.NET), pinned in `client/.godot-version`;
 `net8.0` game assembly over `netstandard2.1` shared ones; `gl_compatibility`
-renderer so WSLg runs it. Export is `godot --headless --export-release`,
+renderer so WSLg runs it (since #359 Forward+, with `gl_compatibility` as the
+fallback). Export is `godot --headless --export-release`,
 Linux and Windows presets from the same Linux box.
 
 ### Task list
@@ -2615,7 +2632,50 @@ Decisions (user, 2026-12-19):
 | 36 | Space lanes | Lane shards, ship interiors as moving bases, ship combat, wrecks, stations, space mining |
 
 How the shards of Phases 35 and 36 own characters and hand them over:
-[SERVER-MESH.md](SERVER-MESH.md) (agreed, not built).
+[SERVER-MESH.md](SERVER-MESH.md) (built in parts behind `SA_MESH=1`, development only).
+Its first station stands since 2026-12-23: a plain dock over Haven ("The station" there;
+defaults chosen, open to review). Vehicles are things in the world with an owner of their own and can be stolen
+([VEHICLES.md](VEHICLES.md), #309; the parts marked *default* there are open to review). A party lasts two minutes without
+one of its players (user, 2026-12-23).
+The sun and the four other planets are placeholders since 2026-12-24 (#341): on the map,
+in the sky, and closed to ships. Homes 150 km from Haven, the contested planet 250 km, the
+sun 300 km (user, 2026-12-24). Next: a cruise drive, so that a trip takes 2 to 5 minutes
+(#342). Radii (1,500 m, contested 2,500 m, sun 7,500 m), violet, the marks on the map and
+where a ship is stopped are defaults chosen, open to review.
+
+### Cruise drive (#342)
+
+Contract: GDD "Cruise drive", PROTOCOL (`input` and `flags`), SERVER-MESH "Cruise and the
+borders". Decided by the owner: a trip takes 2 to 5 minutes. Defaults chosen, open to review:
+
+| Topic | Default | Alternative not taken |
+|---|---|---|
+| Start | `R`, 4 s charge, flying on meanwhile | hold the key; stand still to charge |
+| Steering | by hand, a half turn in 13 s | no steering; an autopilot to the marked world |
+| Speed | set by the distance to the nearest world, at most 2 km/s | the pilot's throttle |
+| Arrival | drops out by itself 2.5 km above the surface, 3.8 km at the sun | the pilot has to brake, and can overshoot |
+| Other ships | a cruising ship passes through them | ramming at 2 km/s |
+| Cost | none | fuel, or a part to craft |
+| Fights | a hit resets the charge, once ships can be damaged | leaving at any time |
+| A passenger's look (#352; owner decision 2026-12-24) | goes along with the cabin when the ship turns | stays level, and the cabin turns round them |
+
+| Slice | What | Needs |
+|---|---|---|
+| D1 | the client's moving origin; no change to play (built) | |
+| D2 | the rule in both simulations with conformance cases, the bits, the server, prediction and harness (built: t25, t59) | after or with Vehicles V3 (#335): both change the ship's state |
+| D3 | key (`R` also reloads on foot: it must not do both in the seat), screen, light and sound (built) | D1, D2 |
+
+| # | Criterion |
+|---|---|
+| C273 | Every trip between two worlds, or a world and the sun, takes 2 to 5 minutes, flown by the harness for one home, the contested world and the sun |
+| C274 | A ship under cruise input aimed at any world, the sun or the station never enters a zone above 81 m/s and never passes through anything solid |
+| C275 | Go and C# give the same path through charge, cruise, turn, drop-out by key, by `S` and at a zone |
+| C276 | With 100 ms delay and jitter the pilot's ship never moves against its cockpit, and once out of cruise the usual limits for corrections hold |
+| C277 | Seated 300 km out, at rest and at 40 m/s, the cockpit, hands and crew are as steady as at the station |
+| C278 | A crew of three arrives together; a passenger's client shows the same ship and the same drop-out |
+| C279 | A pilot who loses the connection in cruise leaves a ship that is down to 80 m/s within 2 s of the server noticing |
+| C280 | Leaving Haven, cruising and coming back crosses the border both ways as before, with the mesh demonstration still passing |
+| C281 | In a zone, on a deck, outside `space` and on a single host the drive does not start, and the pilot is told why |
 
 ## Starting worlds (user, 2026-12-19)
 
@@ -2823,6 +2883,62 @@ Task list:
 | C258 | A supply contract takes goods at or above its floor only, pays credits and standing once, and the goods appear in the store |
 | C259 | A guild's roster, ranks and tag survive restart; guild chat reaches members only |
 | C260 | Every earlier harness test passes; listings, boxes, capture state and standing pass on SQLite and Postgres |
+
+## Vehicles as things in the world (#309, decided 2026-12-24; defaults open to review)
+
+Vehicles stop being items: each has a record of its own, stays where it was left
+and can be stolen. Locks, breaking in and the alarm are part of it. Rules, storage,
+wire, mesh, slices V1 to V6 and criteria C261 to C272 are in `docs/VEHICLES.md`.
+
+Defaults chosen with the locks (#338): the breach kit's recipe (a drill head, a motor and
+avionics, 8 s, value 160, 2.5 kg) and its picture, the cutter's; the key L; an alarm that
+shares the banner with "taken"; a synthesized siren and an amber flash; and that a
+stranger's vehicle does not show it is locked before one tries it.
+
+## Buggy and utility rover (defaults chosen 2026-12-24, open to review)
+
+- Buggy: one seat, 150 kg, Construction 3, 20 s, Chassis, Wheel Set and Motor,
+  350 XP. Utility rover: two seats, 400 kg, Construction 5, 30 s, the rover's
+  parts and two Panels, 640 XP.
+- Both have the rover's health (200), lock (45 s) and driving.
+- A make costs and does the same as any other make; it is a look.
+- One cockpit for all eight, in the make's colour. The steering wheel turns 45
+  degrees at full lock, so the hands never let go. The seat hint shows for 5 s.
+- The first rover has a model like theirs, `vehicle.rover.v2`: open sides, a
+  cargo bed, the same cockpit. It is 2.0 m wide and 3.6 m long, from 1.7 and
+  2.2; its seats and collision shape follow. Price, hold, health and driving stay.
+- The plain Buggy is baked from a detailed source the same way,
+  `vehicle.buggy.neutral.v2`; the other seven makes follow.
+
+## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
+
+The owner's decisions: recorded CC0 files are used, and guns are a punchy
+mechanical shot with a light energy layer. Defaults chosen by the agent:
+
+- Loudness targets, LUFS over the loudest 200 ms: own pistol -21, range
+  target -22 at 4 m, shuttle drive -32, interface -31 to -39, deck steps
+  -47, station hum -49. Steps are quiet because two playtests called the
+  first ones too loud.
+- Three sliders under the master (effects, ambience, interface); a music
+  slider comes with the music.
+- `-` and `=` step the volume in the station, which has no menu.
+- Ground vehicles (owner: electric whines for the buggies, mild engines for the
+  two-seaters, each its own): run loops at -35 to -41, idles at -40 to -42,
+  tyres at -42; heard to 45-75 m. Which vehicle has which motor is the agent's.
+
+Next, each its own issue: combat (the other guns, impacts by surface, being
+hit, near misses), ships and machines, places and creatures, music.
+
+## The Haven shuttle (#375, defaults chosen 2026-12-24, open to review)
+
+The owner asked for a shuttle that ferries people from Haven Port to Haven
+Station on an interval, with an NPC pilot and copilot, that takes players and
+cargo if there are any and leaves regardless; and for a landing field with room
+for it and for freight to be staged later. Rules and contract:
+[SHUTTLE](SHUTTLE.md). Defaults chosen by the agent: one shuttle, free, a round
+trip of 240 s by the clock, six passenger seats, passengers sit during the
+flight, and the freight on board is scenery until player freight is designed.
+It needs the mesh: a single host has no station to fly to.
 
 ## Launcher — a separate executable (#196)
 

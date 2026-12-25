@@ -173,24 +173,15 @@ func TestCargoHold(t *testing.T) {
 	s, url := newStrictWorld(t, st, false)
 	a, ca := joinToken(t, s, url, kade)
 	b, cb := joinToken(t, s, url, ana)
-	rover, _ := sim.NewInstance(s.reg, "vehicle.rover", "", "", sim.BaseQuality)
-	give(ca, rover, store.Stack{Item: "mat.ore.iron", Qty: 50})
-	s.syncOwnedVehicles(ca)
+	give(ca, store.Stack{Item: "mat.ore.iron", Qty: 50})
+	v := bring(s, ca, "vehicle.rover")
 	s.refreshGear(ca)
 	s.mu.Lock()
 	load := ca.carry.Load
-	var veh *sim.Ent
-	for _, e := range s.world.Ents {
-		if o, ok := ownedVehicle(e); ok && o == kade {
-			veh = e
-		}
-	}
+	veh := v.ent
 	s.mu.Unlock()
 	if load != sim.LoadOver {
 		t.Fatalf("50 kg of ore: load %d, want over", load)
-	}
-	if veh == nil {
-		t.Fatal("no owned rover")
 	}
 	vp := sim.Vec(veh.Pos)
 	up := terrain.Normalize(vp)
@@ -204,11 +195,11 @@ func TestCargoHold(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		ca.step(s.terrain, nil)
 	}
-	v := ca.entity.State.Vel.Len()
+	speed := ca.entity.State.Vel.Len()
 	s.mu.Unlock()
 	standAt(s, ca, stand, side.Scale(-1), sim.Vec{})
-	if v > sim.WalkSpeed*sim.OverMult+0.1 {
-		t.Fatalf("over capacity sprint ran at %.2f m/s", v)
+	if speed > sim.WalkSpeed*sim.OverMult+0.1 {
+		t.Fatalf("over capacity sprint ran at %.2f m/s", speed)
 	}
 
 	body := func(qty int) string {
@@ -228,7 +219,7 @@ func TestCargoHold(t *testing.T) {
 	// Fill it toward its 400 kg: 50 ore + 5 benches (125) + 5 forges (200)
 	// = 375; two chests (30) would pass it, one fits.
 	put := func(seq uint16, item string, qty int) protocol.CmdResult {
-		give(ca, rover, store.Stack{Item: item, Qty: qty})
+		give(ca, store.Stack{Item: item, Qty: qty})
 		return a.cmd(t, seq, protocol.OpChestPut, fmt.Sprintf(`{"structure":%d,"item":%q,"qty":%d}`, veh.ID, item, qty))
 	}
 	for i, it := range []string{"structure.bench", "structure.forge"} {
@@ -244,7 +235,7 @@ func TestCargoHold(t *testing.T) {
 	}
 	// Not hers.
 	standAt(s, cb, stand, side.Scale(-1), sim.Vec{})
-	if why := refusal(t, b.cmd(t, 1, protocol.OpChestTake, fmt.Sprintf(`{"structure":%d,"item":"","qty":0}`, veh.ID))); why != "not_yours" {
+	if why := refusal(t, b.cmd(t, 1, protocol.OpChestTake, fmt.Sprintf(`{"structure":%d,"item":"","qty":0}`, veh.ID))); why != "locked" {
 		t.Fatalf("stranger: %s", why)
 	}
 	// Not picked up like a chest.
@@ -252,13 +243,12 @@ func TestCargoHold(t *testing.T) {
 		t.Fatalf("pick up a rover: %s", why)
 	}
 
-	// The hold survives a restart.
-	rows := waitRows(t, st, func(r []store.Structure) bool { return len(r) == 1 && sim.StacksKg(s.reg, r[0].Stacks) == 390 })
+	// The hold survives a restart, its owner away.
+	s.CloseAll()
 	s2, _ := newStrictWorld(t, st, false)
 	s2.mu.Lock()
-	h := s2.cargo[cargoKey(kade, "vehicle.rover")]
-	s2.mu.Unlock()
-	if h == nil || sim.StacksKg(s2.reg, h.Stacks) != 390 {
-		t.Fatalf("after restart: %+v (rows %d)", h, len(rows))
+	defer s2.mu.Unlock()
+	if h := s2.vehicles[v.ID]; h == nil || sim.StacksKg(s2.reg, h.Stacks) != 390 {
+		t.Fatalf("after restart: %+v", h)
 	}
 }

@@ -7,7 +7,6 @@ import (
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
-	"space-adventure/server/internal/store"
 )
 
 func shipsInWorld(s *Server) []*sim.Ent {
@@ -15,15 +14,14 @@ func shipsInWorld(s *Server) []*sim.Ent {
 	defer s.mu.Unlock()
 	var out []*sim.Ent
 	for _, e := range s.worldEnts {
-		if _, ok := e.Data.(*sim.ShipState); ok {
+		if sh, ok := e.Data.(*sim.ShipState); ok && !sh.Rail {
 			out = append(out, e)
 		}
 	}
 	return out
 }
 
-// waitShips polls until n ships are in the worldEnts cache — ensureShip
-// adds to the world, and syncWorldEnts folds it in on the next tick.
+// waitShips polls until n ships are in the worldEnts cache.
 func waitShips(t *testing.T, s *Server, n int) []*sim.Ent {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
@@ -69,62 +67,47 @@ func sendCmd(t *testing.T, ws *wsClient, seq uint16, opcode uint16, body string)
 	return r
 }
 
-// C33's server half, Phase 24 edition: ship.v1 landing in the bag (a dock
-// craft now, not a buy) puts a ship on the pad -> board the pilot seat, and
-// the ship does not duplicate across a reconnect on the same token.
-func TestShipPurchaseSpawnsAndPersists(t *testing.T) {
-	s, url := newTestServer(t)
-
-	token := fmt.Sprintf("ship-owner-%d", time.Now().UnixNano())
-	a := dialWS(t, url)
-	a.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: "buyer", Token: token}))
-	ha, err := protocol.DecodeHelloAck(a.nextOf(t, protocol.MsgHelloAck))
+// After a restart everybody comes back at once: more ships than the row has
+// slots, all in one tick. Each gets ground of its own and stays there.
+func TestManyShipsPark(t *testing.T) {
+	s, err := NewHaven()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(shipsInWorld(s)); n != 0 {
-		t.Fatalf("%d ships before anyone owned one", n)
+	defer s.CloseAll()
+	const n = 40
+	for i := range n {
+		s.mu.Lock()
+		s.park(owned(s, sim.ShipID, fmt.Sprintf("owner %d", i), ""), nil)
+		s.mu.Unlock()
 	}
-	c := published(s, ha.EntityID)
-	c.ident.Mutate(func(p *store.Player) { p.Inventory = []store.Stack{{Item: sim.ShipItemID, Qty: 1}} })
-	s.syncOwnedVehicles(c) // drainCrafts' hook after a done unit
-
-	ships := waitShips(t, s, 1)
-	// The test server is storeless, so the session is ephemeral by design
-	// (join blanks the token) and the owner key falls back to the session
-	// name. What matters: it is set, and stable enough that the reconnect
-	// below does not duplicate the ship. Token-keyed ownership is exercised
-	// wherever a store is attached (make test-pg / the deployed stack).
-	if owner := ships[0].Data.(*sim.ShipState).Owner; owner == "" {
-		t.Fatal("ship spawned with no owner key")
+	was := map[uint32]sim.Vec{}
+	s.mu.Lock()
+	for id, e := range s.world.Ents {
+		if _, ok := e.Data.(*sim.ShipState); ok {
+			was[id] = sim.Vec(e.Pos)
+		}
 	}
-	_ = token
-
-	// Board the pilot seat (walk over first).
-	teleportNear(s, ha.EntityID, sim.Vec(ships[0].Pos), 3)
-	a.sendFrame(t, protocol.EncodeBoard(protocol.Board{VehicleID: ships[0].ID, Seat: 1}))
-	if r := seatResult(t, a); r.Result != protocol.SeatGranted {
-		t.Fatalf("pilot seat: result %d", r.Result)
+	s.mu.Unlock()
+	if len(was) != n {
+		t.Fatalf("%d ships parked", len(was))
 	}
-	// Seat 3 exists on a ship (crew 3), unlike the rover.
-	b := dialWS(t, url)
-	bID := joinSeat(t, b, "crew")
-	teleportNear(s, bID, sim.Vec(ships[0].Pos), 3)
-	b.sendFrame(t, protocol.EncodeBoard(protocol.Board{VehicleID: ships[0].ID, Seat: 3}))
-	if r := seatResult(t, b); r.Result != protocol.SeatGranted {
-		t.Fatalf("seat 3: result %d", r.Result)
+	for range 200 {
+		s.tick()
 	}
-
-	// Reconnect on the same token: the ship must NOT duplicate.
-	a.conn.Close()
-	time.Sleep(100 * time.Millisecond)
-	a2 := dialWS(t, url)
-	a2.sendFrame(t, protocol.EncodeHello(protocol.Hello{ClientVer: protocol.VersionPhase29, Name: "buyer", Token: token}))
-	if _, err := protocol.DecodeHelloAck(a2.nextOf(t, protocol.MsgHelloAck)); err != nil {
-		t.Fatal(err)
+	ships := shipsInWorld(s)
+	if len(ships) != n {
+		t.Fatalf("%d ships", len(ships))
 	}
-	if n := len(shipsInWorld(s)); n != 1 {
-		t.Fatalf("%d ships after reconnect, want 1 (no duplicates)", n)
+	for i, a := range ships {
+		if d := sim.Vec(a.Pos).Sub(was[a.ID]).Len(); d > 1 {
+			t.Errorf("ship %d moved %.1f m", a.ID, d)
+		}
+		for _, b := range ships[:i] {
+			if d := sim.Vec(a.Pos).Sub(sim.Vec(b.Pos)).Len(); d < 6 {
+				t.Errorf("ships %d and %d are %.1f m apart", a.ID, b.ID, d)
+			}
+		}
 	}
 }
 
@@ -135,8 +118,7 @@ func TestPilotInputFliesShip(t *testing.T) {
 	a := dialWS(t, url)
 	aID := joinSeat(t, a, "pilot")
 
-	// Conjure an owned ship directly; purchase is covered above.
-	s.ensureShip("test-pilot")
+	bring(s, published(s, aID), sim.ShipID)
 	ship := waitShips(t, s, 1)[0]
 	teleportNear(s, aID, sim.Vec(ship.Pos), 3)
 

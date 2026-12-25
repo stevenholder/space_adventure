@@ -26,6 +26,7 @@ namespace SpaceAdventure.Sim
         public const double LandSpeedMax = 8.0;
         public const double BounceK = 0.3;
         public const double LandGrip = 3.0;
+        public const double RightRate = 2.0; // 1/s: how fast a deck rights a ship with its engine off
     }
 
     /// <summary>Pilot input for one tick (PROTOCOL mode 1).</summary>
@@ -33,6 +34,8 @@ namespace SpaceAdventure.Sim
     {
         public double Thrust, Roll, YawRate, PitchRate;
         public bool Boost;
+        /// <summary>The pilot wants the cruise drive on: a level, not a press.</summary>
+        public bool Cruise;
         /// <summary>Piloting efficacy (Phase 11), 0 = 1.0 identity.</summary>
         public double EffMult;
     }
@@ -46,21 +49,31 @@ namespace SpaceAdventure.Sim
         public Vec3 Omega; // ship frame, about local +X/+Y/+Z
         public bool Grounded;
         public bool Space;
+        /// <summary>Ticks the cruise drive has charged, not on the wire; and whether it runs. Never both.</summary>
+        public int Charge;
+        public bool Cruising;
     }
 
     public static class Flight
     {
         /// <summary>One fixed-dt ship tick — the exact step order of flight.go.</summary>
-        public static void Apply(ref ShipSimState s, FlightInput inp, TerrainField t, double dt, Collider[] colliders = null)
+        public static void Apply(ref ShipSimState s, FlightInput inp, TerrainField t, double dt, Collider[] colliders = null,
+                                 Collide.HullSphere[] hull = null, CruiseZone[] zones = null)
         {
             double thrust = SanitiseAxis(inp.Thrust);
             double roll = SanitiseAxis(inp.Roll);
             double yawRate = ClampRate(inp.YawRate);
             double pitchRate = ClampRate(inp.PitchRate);
+            if (s.Cruising) // slow to turn
+            {
+                yawRate = Math.Max(-CruiseRules.Turn, Math.Min(CruiseRules.Turn, yawRate));
+                pitchRate = Math.Max(-CruiseRules.Turn, Math.Min(CruiseRules.Turn, pitchRate));
+            }
 
             Vec3 pos = s.Pos, vel = s.Vel;
             Quat q = s.Quat;
             Vec3 up = pos.Normalized();
+            t = t.At(pos); // a deck's floor, or the planet
 
             // 1. Rotation — first-order toward the target, ship frame.
             var wt = new Vec3(pitchRate, yawRate, roll * FlightRules.AngvelMaxRoll);
@@ -73,16 +86,39 @@ namespace SpaceAdventure.Sim
             if (ang > 1e-12)
                 q = QuatNormalize(QuatMul(q, QuatAxisAngle(w * (1 / w.Length), ang)));
 
-            // 2. Translation — thrust along ship forward; damp in atmosphere.
+            if (t.Deck != null && thrust == 0) q = Righted(q, up, 1 - Math.Exp(-FlightRules.RightRate * dt));
+
             Vec3 fwd = Quat.Rotate(q, new Vec3(0, 0, 1));
+
+            // 1a. The cruise drive: whether it charges, runs or is off.
+            double room = CruiseZone.Room(zones, pos, fwd);
+            if (!inp.Cruise || !s.Space || thrust < 0 || room <= 0) { s.Charge = 0; s.Cruising = false; }
+            else if (!s.Cruising && ++s.Charge >= CruiseRules.Charge) { s.Charge = 0; s.Cruising = true; }
+
+            // 2. Translation — thrust along ship forward; damp in atmosphere.
             double em = inp.EffMult <= 0 ? 1 : inp.EffMult;
             double accel = FlightRules.Accel * em, cap = FlightRules.Vmax;
             if (inp.Boost) { accel = FlightRules.AccelBoost * em; cap = FlightRules.VmaxBoost; }
             double factor = thrust < 0 ? 0.5 * thrust : thrust;
-            vel += fwd * (accel * factor * dt);
-            if (thrust == 0 && !s.Space) vel *= Math.Exp(-FlightRules.Damp * dt);
-            double l = vel.Length;
-            if (l > cap) vel *= cap / l;
+            // Out of cruise it slows down over some ticks, not in one.
+            double before = vel.Length;
+            bool fast = s.Cruising || before > CruiseRules.Fast;
+            if (before > CruiseRules.Fast) cap = Math.Max(cap, before * Math.Exp(-dt / CruiseRules.Drop));
+            if (s.Cruising)
+            {
+                double v = Math.Max(0, Vec3.Dot(vel, fwd));
+                double allowed = Math.Min(CruiseRules.Vmax, FlightRules.VmaxBoost + room / CruiseRules.Ease);
+                if (v > allowed) v = Math.Max(allowed, v * Math.Exp(-dt / CruiseRules.Drop)); // no faster than out of cruise: the edge appears as the nose turns
+                else v += (allowed - v) * (1 - Math.Exp(-dt / CruiseRules.Up));
+                vel = fwd * v;
+            }
+            else
+            {
+                vel += fwd * (accel * factor * dt);
+                if (thrust == 0 && !s.Space) vel *= Math.Exp(-FlightRules.Damp * dt);
+                double l = vel.Length;
+                if (l > cap) vel *= cap / l;
+            }
 
             // 3. Gravity — airborne and in atmosphere only.
             if (!s.Grounded && !s.Space) vel -= up * (Rules.Gravity * dt);
@@ -99,8 +135,8 @@ namespace SpaceAdventure.Sim
 
             // 4. Integrate + origin-point contact with the landing rules.
             pos += vel * dt;
-            // 4a: the hull out of anything solid (flight.go 4a).
-            if (colliders != null) Collide.ResolveHull(ref pos, ref vel, q, Collide.ShipHull, colliders);
+            // 4a: the hull out of anything solid, but not at cruise speed (flight.go 4a).
+            if (colliders != null && !fast) Collide.ResolveHull(ref pos, ref vel, q, hull, colliders);
             Vec3 dir = pos.Normalized();
             double r = t.SampleRadius(dir);
             if (pos.Length < r)
@@ -124,13 +160,28 @@ namespace SpaceAdventure.Sim
             if (pos.Length > r + Rules.GroundSnap) s.Grounded = false;
 
             // Space regime, hysteresis on the radius.
-            if (pos.Length >= FlightRules.SpaceRadius + FlightRules.SpaceHyst / 2) s.Space = true;
-            else if (pos.Length <= FlightRules.SpaceRadius - FlightRules.SpaceHyst / 2) s.Space = false;
+            if (t.Deck != null) s.Space = false; // over a deck it flies as over a planet, and lands
+            else if (pos.Length >= t.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius + FlightRules.SpaceHyst / 2) s.Space = true;
+            else if (pos.Length <= t.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius - FlightRules.SpaceHyst / 2) s.Space = false;
 
             s.Pos = pos;
             s.Vel = vel;
             s.Quat = q;
             s.Omega = w;
+        }
+
+        /// <summary>Turns q the part k of the way to standing upright (flight.go righted).</summary>
+        private static Quat Righted(Quat q, Vec3 up, double k)
+        {
+            Vec3 top = Quat.Rotate(q, new Vec3(0, 1, 0));
+            Vec3 axis = Vec3.Cross(top, up);
+            double sin = axis.Length;
+            if (sin < 1e-9)
+            {
+                if (Vec3.Dot(top, up) > 0) return q;
+                return QuatNormalize(QuatMul(QuatAxisAngle(Quat.Rotate(q, new Vec3(0, 0, 1)), Math.PI * k), q)); // on its back: roll over
+            }
+            return QuatNormalize(QuatMul(QuatAxisAngle(axis * (1 / sin), Math.Atan2(sin, Vec3.Dot(top, up)) * k), q));
         }
 
         private static double ClampRate(double x)

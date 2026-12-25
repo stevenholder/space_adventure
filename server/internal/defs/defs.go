@@ -5,6 +5,7 @@ package defs
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"sort"
@@ -355,8 +356,11 @@ type Recipe struct {
 
 // ItemQty is an item id and a count.
 type ItemQty struct {
-	Item string `json:"item"`
+	Item string `json:"item,omitempty"`
 	Qty  int    `json:"qty"`
+	// Vehicle, instead of Item, is what a dock's recipe makes: a row of
+	// vehicles.json (docs/VEHICLES.md "Getting one").
+	Vehicle string `json:"vehicle,omitempty"`
 	// Skin (Phase 29) is the look a unique output or stock row comes in;
 	// "" is the item's own.
 	Skin string `json:"skin,omitempty"`
@@ -407,19 +411,22 @@ type Natural struct {
 // EntityDef is one entity type's render/health/hitbox def
 // (server/data/items.json, "entity_defs").
 type EntityDef struct {
-	Type      string `json:"type"`
-	Asset     string `json:"asset"`
-	MaxHealth int    `json:"max_health"`
-	Hitbox    struct {
-		Radius float64 `json:"radius"`
-		Height float64 `json:"height"`
-	} `json:"hitbox"`
+	Type       string  `json:"type"`
+	Asset      string  `json:"asset"`
+	MaxHealth  int     `json:"max_health"`
+	Hitbox     Hitbox  `json:"hitbox"`
 	Damageable bool    `json:"damageable"`
 	Respawn    float64 `json:"respawn,omitempty"`
 	// Headshots (Phase 28): a hitscan hit in the top HeadZone of this
 	// body's hitbox pays the weapon's headshot_mult. For NPCs the archetype's
 	// own `headshots` decides (one "npc" row serves every archetype).
 	Headshots bool `json:"headshots,omitempty"`
+}
+
+// Hitbox is an entity's upright capsule.
+type Hitbox struct {
+	Radius float64 `json:"radius"`
+	Height float64 `json:"height"`
 }
 
 // Mission is one template from server/data/missions.json (Phase 10,
@@ -597,7 +604,17 @@ type ZoneEntity struct {
 	Yaw  float64    `json:"yaw"`
 	// Grade (Phase 33) is a node's yield grade 1–5; 0 = the zone's default
 	// (1 in a safe zone, 3 in a contested one).
-	Grade int `json:"grade,omitempty"`
+	Grade int           `json:"grade,omitempty"`
+	Route [][3]float64  `json:"route,omitempty"` // resident stops after Pos, in zone coordinates
+	Jobs  []ResidentJob `json:"jobs,omitempty"`
+}
+
+// ResidentJob references a zero-based route stop. Face is a point in the
+// same frame as the route until ComposeZone projects both onto the planet.
+type ResidentJob struct {
+	Stop   int        `json:"stop"`
+	Action string     `json:"action"`
+	Face   [3]float64 `json:"face"`
 }
 
 // ZoneProp is one piece of visual dressing authored in a zone's local tangent
@@ -726,7 +743,9 @@ type lootFile struct {
 type Registry struct {
 	StartCredits int64
 	StartItems   []StartItem
-	InvSlots     int
+	// StartVehicles is what SA_START gives a new character, one id a vehicle.
+	StartVehicles []string
+	InvSlots      int
 	// EquipSlots is the ordered slot set the character panel draws and
 	// Equip validates against (items.json equip_slots, Phase 11.7).
 	EquipSlots []string
@@ -740,9 +759,12 @@ type Registry struct {
 	Unlocks      []UnlockRequirement
 	Items        map[string]Item
 	Entities     map[string]EntityDef
-	NPCs         map[string]NPC
-	Zones        map[string]Zone
-	Loot         map[string][]LootEntry
+	// Vehicles is vehicles.json by id, VehicleList in file order.
+	Vehicles    map[string]*Vehicle
+	VehicleList []Vehicle
+	NPCs        map[string]NPC
+	Zones       map[string]Zone
+	Loot        map[string][]LootEntry
 	// Phase 14: wildlife herds (wildlife.json), file order kept.
 	Herds []Herd
 	// Phase 12: nodes and recipes, indexed by id; the slices keep file order
@@ -770,7 +792,12 @@ type Registry struct {
 	TimeScale float64
 	// NewUID issues item instance uids (Phase 29): the server points it at
 	// its store's sequence; nil means sim's process-local counter.
-	NewUID  func() int64
+	NewUID func() int64
+	// System is the places of the mesh this world belongs to, none for a world
+	// that stands alone.
+	System []Place
+	// Ferry is the scheduled shuttle of that system, nil for none.
+	Ferry   *Ferry
 	Payload []byte
 }
 
@@ -795,6 +822,62 @@ func Load() (*Registry, error) { return load(data.FS) }
 
 // load is Load over any file system, so a test can add or break a file.
 func load(fsys fs.FS) (*Registry, error) {
+	return loadWorld(fsys, fsys)
+}
+
+// LoadHaven shares the item, recipe and combat rules but reads an independent
+// planet, settlement layout and wildlife distribution.
+func LoadHaven() (*Registry, error) {
+	world, err := fs.Sub(data.FS, "haven")
+	if err != nil {
+		return nil, err
+	}
+	reg, err := loadWorld(data.FS, world)
+	if err != nil {
+		return nil, err
+	}
+	if reg.Planet.ID != "haven" {
+		return nil, fmt.Errorf("missing Haven planet definition")
+	}
+	for _, id := range []string{"relay", "compact", "league", "assembly", "camp", "outpost"} {
+		if _, ok := reg.Zones[id]; !ok {
+			return nil, fmt.Errorf("missing Haven zone %s", id)
+		}
+	}
+	if len(reg.Missions) == 0 || len(reg.Herds) == 0 {
+		return nil, fmt.Errorf("missing Haven missions or wildlife")
+	}
+	reg.Zones["relay"] = fitWatchtower(fitHavenPort(reg.Zones["relay"]))
+	reg.Zones["compact"] = fitWatchtower(reg.Zones["compact"])
+	return reg, nil
+}
+
+// LoadWorld is Haven's planet with other things on it: dir's zones and, where it
+// has them, its missions and wildlife. For tests and development (test/world).
+func LoadWorld(dir fs.FS) (*Registry, error) {
+	base, err := fs.Sub(data.FS, "haven")
+	if err != nil {
+		return nil, err
+	}
+	reg, err := loadWorld(data.FS, overlay{dir, base})
+	if err == nil && len(reg.Zones) == 0 {
+		err = errors.New("defs: a world without zones")
+	}
+	return reg, err
+}
+
+// overlay is top, and base for what top does not have.
+type overlay struct{ top, base fs.FS }
+
+func (o overlay) Open(name string) (fs.File, error) {
+	f, err := o.top.Open(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return o.base.Open(name)
+	}
+	return f, err
+}
+
+func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	raw, err := fs.ReadFile(fsys, "items.json")
 	if err != nil {
 		return nil, fmt.Errorf("defs: read items.json: %w", err)
@@ -822,6 +905,17 @@ func load(fsys fs.FS) (*Registry, error) {
 		npcsF.NPCs = append(npcsF.NPCs, mobsF.NPCs...)
 	}
 
+	// Only worlds with civilian routes supply additional resident outfits.
+	if raw, err := fs.ReadFile(world, "residents.json"); err == nil {
+		var residents npcsFile
+		if err := json.Unmarshal(raw, &residents); err != nil {
+			return nil, fmt.Errorf("defs: residents: %w", err)
+		}
+		npcsF.NPCs = append(npcsF.NPCs, residents.NPCs...)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+
 	// Loot tables live in the registry with everything else under
 	// server/data. They were briefly parsed in internal/sim instead, which
 	// meant two parsers over one embedded dataset — the second one drifts the
@@ -835,7 +929,7 @@ func load(fsys fs.FS) (*Registry, error) {
 		return nil, fmt.Errorf("defs: parse loot.json: %w", err)
 	}
 
-	zoneFiles, err := fs.Glob(fsys, "zones/*.json")
+	zoneFiles, err := fs.Glob(world, "zones/*.json")
 	if err != nil {
 		return nil, fmt.Errorf("defs: glob zones: %w", err)
 	}
@@ -867,7 +961,7 @@ func load(fsys fs.FS) (*Registry, error) {
 		reg.Awards = sf.Awards
 		reg.Unlocks = sf.Unlocks
 	}
-	if raw, err := fs.ReadFile(fsys, "missions.json"); err == nil {
+	if raw, err := fs.ReadFile(world, "missions.json"); err == nil {
 		var mf struct {
 			Missions []Mission `json:"missions"`
 		}
@@ -921,6 +1015,9 @@ func load(fsys fs.FS) (*Registry, error) {
 	for _, ed := range itemsF.EntityDefs {
 		reg.Entities[ed.Type] = ed
 	}
+	if err := loadVehicles(fsys, reg); err != nil {
+		return nil, err
+	}
 	if raw, err := fs.ReadFile(fsys, "natural.json"); err == nil {
 		var nf struct {
 			Families []Natural `json:"families"`
@@ -945,7 +1042,7 @@ func load(fsys fs.FS) (*Registry, error) {
 		reg.NPCs[n.ID] = n
 	}
 	for _, zf := range zoneFiles {
-		raw, err := fs.ReadFile(fsys, zf)
+		raw, err := fs.ReadFile(world, zf)
 		if err != nil {
 			return nil, fmt.Errorf("defs: read %s: %w", zf, err)
 		}
@@ -959,8 +1056,18 @@ func load(fsys fs.FS) (*Registry, error) {
 		reg.Zones[z.ID] = z
 	}
 
-	if err := loadPlanets(fsys, reg); err != nil {
+	if err := loadPlanets(world, reg); err != nil {
 		return nil, err
+	}
+	if reg.Planet.ID == "haven" {
+		// Keep the prototype vendor and prices intact outside Haven.
+		vex := reg.NPCs["npc.quartermaster"]
+		reg.NPCs["npc.mira"] = NPC{ID: "npc.mira", Name: "Shopkeeper Mira", Asset: "char.player.f", Kind: "shop", Verb: "Trade with", Stock: vex.Stock}
+		for _, id := range []string{"npc.quartermaster", "npc.dispatcher"} {
+			board := reg.NPCs[id]
+			board.Kind, board.Stock = "board", nil
+			reg.NPCs[id] = board
+		}
 	}
 	for id, z := range reg.Zones {
 		if z.Planet == "" {
@@ -984,7 +1091,7 @@ func load(fsys fs.FS) (*Registry, error) {
 	if err := auditArmor(reg); err != nil {
 		return nil, err
 	}
-	if reg.Herds, err = loadHerds(fsys); err != nil {
+	if reg.Herds, err = loadHerds(world); err != nil {
 		return nil, err
 	}
 	if err := auditHerds(reg); err != nil {
@@ -992,6 +1099,15 @@ func load(fsys fs.FS) (*Registry, error) {
 	}
 	if err := auditSecurity(reg); err != nil {
 		return nil, err
+	}
+
+	if reg.System, reg.Ferry, err = loadSystem(world); err != nil {
+		return nil, err
+	}
+	if reg.Ferry != nil {
+		if err := reg.Ferry.check(reg.System, reg.Vehicles); err != nil {
+			return nil, fmt.Errorf("defs: system.json: ferry: %w", err)
+		}
 	}
 
 	payload, err := buildPayload(reg)
@@ -1037,6 +1153,7 @@ type payload struct {
 	Items     map[string]Item       `json:"items"`
 	Entities  map[string]EntityDef  `json:"entities"`
 	NPCs      map[string]payloadNPC `json:"npcs"`
+	Vehicles  []Vehicle             `json:"vehicles,omitempty"` // docs/VEHICLES.md
 	Constants payloadConstants      `json:"constants"`
 	// Phase 11: the skill roster and synergies ride to the client for the
 	// K panel and the predictor's efficacy mirror. Additive JSON — old
@@ -1054,6 +1171,8 @@ type payload struct {
 	Planet *Planet `json:"planet,omitempty"`
 	// Phase 31: every zone's security (SecurityList).
 	Security []SecurityZone `json:"security,omitempty"`
+	// System is every place of the mesh, for drawing the others from here.
+	System []Place `json:"system,omitempty"`
 }
 
 // RebuildPayload re-encodes the `defs` body after a load-time override that
@@ -1071,6 +1190,7 @@ func buildPayload(reg *Registry) ([]byte, error) {
 	p := payload{
 		Items:      reg.Items,
 		Entities:   reg.Entities,
+		Vehicles:   reg.VehicleList,
 		Skills:     reg.Skills,
 		Synergies:  reg.Synergies,
 		EquipSlots: reg.EquipSlots,
@@ -1079,6 +1199,7 @@ func buildPayload(reg *Registry) ([]byte, error) {
 		Recipes:    reg.recipeList,
 		Planet:     &reg.Planet,
 		Security:   SecurityList(reg),
+		System:     reg.System,
 		NPCs:       make(map[string]payloadNPC, len(reg.NPCs)),
 		Constants: payloadConstants{
 			InteractDist: 3.0,
@@ -1150,7 +1271,14 @@ func auditArtisan(reg *Registry) error {
 		if r.Seconds <= 0 {
 			return fmt.Errorf("defs: recipe %s: seconds must be positive", r.ID)
 		}
-		for _, in := range append([]ItemQty{r.Output}, r.Inputs...) {
+		of := append([]ItemQty{r.Output}, r.Inputs...)
+		if id := r.Output.Vehicle; id != "" {
+			if reg.Vehicles[id] == nil || r.Output.Item != "" || r.Output.Qty != 1 || r.Station != "dock" {
+				return fmt.Errorf("defs: recipe %s: makes one vehicle of vehicles.json, at a dock", r.ID)
+			}
+			of = r.Inputs
+		}
+		for _, in := range of {
 			if _, ok := reg.Items[in.Item]; !ok {
 				return fmt.Errorf("defs: recipe %s: item %q unknown", r.ID, in.Item)
 			}
@@ -1285,10 +1413,12 @@ func loadPlanets(fsys fs.FS, reg *Registry) error {
 	}
 	reg.Planets = make(map[string]Planet, len(pf.Planets))
 	for _, p := range pf.Planets {
-		// ponytail: the generator is still built for one radius; Phase 35
-		// (planets as data) makes terrain.Generate take it.
-		if p.ID == "" || p.Radius != terrain.PlanetRadius {
-			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, terrain.PlanetRadius)
+		want := float64(terrain.PlanetRadius)
+		if p.ID == "haven" {
+			want = terrain.HavenRadius
+		}
+		if p.ID == "" || p.Radius != want {
+			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, want)
 		}
 		reg.Planets[p.ID] = p
 	}
@@ -1447,7 +1577,7 @@ func deriveBasicRepairs(reg *Registry) {
 func deriveRepairs(reg *Registry) {
 	byOut := map[string]Recipe{}
 	for _, r := range reg.recipeList {
-		if r.Output.Skin == "" {
+		if r.Output.Skin == "" && r.Output.Item != "" {
 			byOut[r.Output.Item] = r
 		}
 	}

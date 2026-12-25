@@ -17,6 +17,8 @@ type Placement struct {
 	// Grade (Phase 33) is a node's yield grade, the zone default resolved:
 	// the entity's own, else 1 in a safe zone and 3 in a contested one.
 	Grade int
+	Route [][3]float64
+	Jobs  map[int]ResidentJob
 }
 
 // vec3 helpers — the composition below follows docs/GDD.md "Static
@@ -198,6 +200,8 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 			kind = protocol.ColliderBox
 		case "sphere":
 			kind = protocol.ColliderSphere
+		case "tread":
+			kind = protocol.ColliderTread
 		default:
 			return nil, nil, nil, fmt.Errorf("defs: zone %q: unknown collider kind %q", z.ID, c.Kind)
 		}
@@ -214,12 +218,46 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 	placements = make([]Placement, 0, len(z.Entities))
 	for _, e := range z.Entities {
 		pos, q := worldTransform(e.Pos, e.Yaw)
+		var route [][3]float64
+		for _, stop := range e.Route {
+			for _, v := range stop {
+				if !isFinite(v) {
+					return nil, nil, nil, fmt.Errorf("zone %s: non-finite stop for %s", z.ID, e.Def)
+				}
+			}
+			dest, _ := worldTransform(stop, 0)
+			route = append(route, dest)
+		}
+		var jobs map[int]ResidentJob
+		if len(e.Jobs) > 0 {
+			jobs = make(map[int]ResidentJob)
+		}
+		for _, job := range e.Jobs {
+			_, dup := jobs[job.Stop]
+			if dup || job.Stop < 0 || job.Stop >= len(route) {
+				return nil, nil, nil, fmt.Errorf("zone %s: invalid activity stop for %s", z.ID, e.Def)
+			}
+			switch job.Action {
+			case "load", "deliver", "shop", "forge", "service", "signal", "watch", "meet", "operate", "repair":
+			default:
+				return nil, nil, nil, fmt.Errorf("unknown resident action %q", job.Action)
+			}
+			for _, v := range job.Face {
+				if !isFinite(v) {
+					return nil, nil, nil, fmt.Errorf("invalid activity target for %s", e.Def)
+				}
+			}
+			job.Face, _ = worldTransform(job.Face, 0)
+			jobs[job.Stop] = job
+		}
 		placements = append(placements, Placement{
 			Type:  e.Type,
 			Def:   e.Def,
 			Pos:   pos,
 			Quat:  [4]float64(q),
 			Grade: nodeGrade(z, e),
+			Route: route,
+			Jobs:  jobs,
 		})
 	}
 

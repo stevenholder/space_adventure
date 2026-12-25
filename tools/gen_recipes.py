@@ -33,7 +33,7 @@ Rules, in order, for an item that is not in `skip`:
                 and epic tier needs the assembler); an epic adds
                 `epic_core` mat.core; `items[id].extra` inputs are added
                 unscaled.
-  level      -> gates[rarity] (materials carry their own)
+  level      -> gates[rarity], or `items[id].level` (materials carry their own)
   xp         -> ceil(value x output qty / xp_divisor), or `items[id].xp`
   id         -> `items[id].id` or "recipe.<item id>"
   tier       -> the output's tier, or "final"
@@ -78,10 +78,16 @@ def shape_for(item, rules):
 def generate():
     items = json.load(open(os.path.join(DATA, "items.json"), encoding="utf-8"))["items"]
     rules = json.load(open(os.path.join(DATA, "craft.json"), encoding="utf-8"))
+    # A dock's recipe makes a vehicle, a row of vehicles.json and no item
+    # (docs/VEHICLES.md "Getting one").
+    vehicles = json.load(open(os.path.join(DATA, "vehicles.json"), encoding="utf-8"))["vehicles"]
+    vehicles = [v for v in vehicles if not v.get("crew")]  # nobody builds the shuttle
+    vehicle_ids = {v["id"] for v in vehicles}
+    items = items + [{"id": v["id"], "name": v["name"], "kind": "vehicle"} for v in vehicles]
     by_id = {i["id"]: i for i in items}
     for mid in [m["output"] for m in rules["materials"]] + list(rules["items"]) + rules["skip"] + rules.get("basic", []):
         if mid not in by_id:
-            raise SystemExit(f"gen_recipes: craft.json names {mid}, not in items.json")
+            raise SystemExit(f"gen_recipes: craft.json names {mid}, not in items.json or vehicles.json")
     for i in items:
         if i.get("tier") and i["tier"] not in TIERS:
             raise SystemExit(f"gen_recipes: {i['id']} has tier {i['tier']!r}, want one of {TIERS}")
@@ -118,14 +124,14 @@ def generate():
             qty, station, skill = shape.get("qty", 1), shape["station"], shape["skill"]
             if station == "bench" and rarity in rules.get("machine_station", {}):
                 station = rules["machine_station"][rarity]
-            level, seconds = rules["gates"][rarity], shape["seconds"] * rules["scale"][rarity]
+            level, seconds = exc.get("level", rules["gates"][rarity]), shape["seconds"] * rules["scale"][rarity]
         for i, n in exc.get("extra", {}).items():
             inputs[i] = inputs.get(i, 0) + n
         tier = by_id[base or iid].get("tier", "final")
         if tier == "raw":
             raise SystemExit(f"gen_recipes: {rid} makes the raw {iid}")
         for i in inputs:
-            if i not in by_id:
+            if i not in by_id or i in vehicle_ids:
                 raise SystemExit(f"gen_recipes: {rid} wants {i}, not in items.json")
             it = by_id[i]
             free = tier == "final" and (iid in basic or item["kind"] in ("consumable", "ammo") or it.get("unique"))
@@ -140,7 +146,7 @@ def generate():
             "id": rid, "name": item["name"], "level": level, "skill": skill, "station": station,
             "seconds": seconds, "tier": tier,
             "inputs": [{"item": i, "qty": n} for i, n in inputs.items()],
-            "output": {"item": iid, "qty": qty} if base is None else {"item": base, "qty": qty, "skin": iid[len(base) + 1:]},
+            "output": {"vehicle": iid, "qty": 1} if iid in vehicle_ids else {"item": iid, "qty": qty} if base is None else {"item": base, "qty": qty, "skin": iid[len(base) + 1:]},
             "xp": xp,
         })
     return {
@@ -148,6 +154,11 @@ def generate():
         "version": 3,
         "recipes": out,
     }, by_id
+
+
+def made(r):
+    """The id of what a recipe makes: an item or a vehicle."""
+    return r["output"].get("item") or r["output"]["vehicle"]
 
 
 def raws_for(item, qty, by_out, acc):
@@ -166,7 +177,7 @@ def tree_doc(doc, by_id):
     by_out = {}
     for r in doc["recipes"]:
         if "skin" not in r["output"]:
-            by_out[r["output"]["item"]] = r
+            by_out[made(r)] = r
     lines = ["# The recipe tree (GENERATED)", "",
              "Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/craft.json`; "
              "`--check` fails when it is stale. Do not edit. Rules: docs/GDD.md \"The production chain\".", ""]
@@ -177,7 +188,7 @@ def tree_doc(doc, by_id):
                   "| Output | Qty | Station | Skill | Lvl | s | Inputs |", "|---|---|---|---|---|---|---|"]
         for r in rows:
             nm = r["name"]
-            lines.append(f"| {nm} (`{r['output']['item']}`{'.' + r['output']['skin'] if 'skin' in r['output'] else ''}) | {r['output']['qty']} | "
+            lines.append(f"| {nm} (`{made(r)}`{'.' + r['output']['skin'] if 'skin' in r['output'] else ''}) | {r['output']['qty']} | "
                          f"{r['station']} | {r['skill']} | {r['level']} | {r['seconds']:g} | {names(r['inputs'])} |")
         lines.append("")
     lines += ["## Raw bill per final (one unit, fractional where a recipe makes several)", "",
@@ -186,8 +197,8 @@ def tree_doc(doc, by_id):
         if r["tier"] != "final" or "skin" in r["output"]:
             continue
         acc = {}
-        raws_for(r["output"]["item"], r["output"]["qty"], by_out, acc)
-        acc.pop(r["output"]["item"], None)
+        raws_for(made(r), r["output"]["qty"], by_out, acc)
+        acc.pop(made(r), None)
         bill = ", ".join(f"{by_id[k]['name']} {v:g}" for k, v in sorted(acc.items(), key=lambda kv: -kv[1]))
         lines.append(f"| {r['name']} | {bill} |")
     return "\n".join(lines) + "\n"

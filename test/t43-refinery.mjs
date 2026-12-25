@@ -8,9 +8,8 @@
  * iron, ingots at the pad forge, carbon from the pad seam, steel (ingot +
  * carbon) and a steel plate at the forge (Phase 33's chain; every forge
  * recipe is Smithing 1 now), then the 107 m to the relay bench. On the way it proves the channel's rules:
- * ×3 hand gathering, one duration per unit, craft_end per unit, a
- * gather_cancel and a step that hand the inputs back, a 2-unit craft that
- * runs dry, XP in the recipe's skill, wrong_station everywhere it applies.
+ * ×3 hand gathering, timed hand crafting and cancellation, full reservation
+ * for forge orders, movement during production and collection at a forge.
  *
  * Not reached, and why: the sidearm wants four components (Phase 33's
  * parts → components tier) — the whole chain is t50, on SA_TIME_SCALE.
@@ -109,6 +108,11 @@ async function craft (npc, recipe, qty) {
   const from = A.crafts.length
   const r = await A.call(OP.CRAFT, { npc, recipe, qty })
   if (r?.status !== 0) return { r, ends: [] }
+  if (r.body.forge) {
+    await sleep(r.body.forge.Remaining * 1000 + 100)
+    const take = await A.call(OP.CRAFT, { npc, collect: true })
+    return { r, collected: take?.body?.collected }
+  }
   const per = r.body.duration
   await wait(() => { const e = crafted(A, from); return e.length >= qty || e.some((x) => x.reason !== 'done') }, (per * qty + 4) * 1000)
   return { r, ends: crafted(A, from) }
@@ -142,13 +146,13 @@ while (Date.now() - T0 < BUDGET) {
   if (level('smithing') >= plateR.level && steel >= need(plateR, 'mat.steel') && parts >= plateParts) {
     await atForge()
     const p = await craft(forge, plateR.id, 1)
-    plateEnd = p.ends[0]
+    plateEnd = p.collected
     break
   }
   if (level('smithing') >= steelR.level && ingots >= need(steelR, 'mat.ingot.iron') && carbon >= need(steelR, 'mat.carbon') && dryProved) {
     await atForge()
     const st = await craft(forge, steelR.id, 1)
-    check('C186 steel at the pad forge: an ingot + carbon', st.ends[0]?.reason === 'done' && st.ends[0].item === 'mat.steel', `${JSON.stringify(st.r?.body)} ${JSON.stringify(st.ends)}`)
+    check('C186 steel at the pad forge: an ingot + carbon', st.collected === steelR.id, `${JSON.stringify(st.r?.body)} ${JSON.stringify(st.collected)}`)
     continue
   }
   if (crude && carbon < need(steelR, 'mat.carbon')) {
@@ -209,8 +213,12 @@ while (Date.now() - T0 < BUDGET) {
   const noIron = !A.nearest('node.ore.iron').some((id) => A.ents.get(id).health > 0)
   if (ore >= (dryProved && !noIron ? 6 : 2) && (level('smithing') < steelR.level || ingots < need(steelR, 'mat.ingot.iron') || !dryProved)) {
     await atForge()
-    let qty = Math.floor(ore / 2)
-    if (!dryProved && qty >= 1) qty += 1 // one unit more than the ore: the last runs dry
+    const qty = Math.floor(ore / 2)
+    if (!dryProved) {
+      const over = await A.call(OP.CRAFT, { npc: forge, recipe: 'recipe.mat.ingot.iron', qty: qty + 1 })
+      dryProved = over?.body?.reason === 'missing_materials' && have(await bag(), 'mat.ore.iron') === ore
+      check('C185 insufficient ore refuses the entire batch', dryProved, JSON.stringify(over?.body))
+    }
     if (!movedProved && qty >= 1) {
       const from = A.crafts.length
       const before = ore
@@ -219,22 +227,20 @@ while (Date.now() - T0 < BUDGET) {
       const up = norm(A.me().pos), away = norm(tangent(sub(A.me().pos, A.ents.get(forge).pos), up))
       for (let i = 0; i < 12; i++) { A.ws.send(input([0, 1, away[0], away[1], away[2]], 0x0001, A.seq++)); await sleep(50) }
       for (let i = 0; i < 6; i++) { A.ws.send(input([0, 0, away[0], away[1], away[2]], 0, A.seq++)); await sleep(50) }
-      const end = await wait(() => crafted(A, from)[0], 3000)
-      await sleep(300)
+      await atForge()
+      await sleep(r.body.forge.Remaining * 1000 + 100)
+      const take = await A.call(OP.CRAFT, { npc: forge, collect: true })
       const after = await bag()
-      movedProved = end?.reason === 'moved' && have(after, 'mat.ore.iron') === before
-      check('C185 stepping away ends it `moved`, the ore back', movedProved, `${JSON.stringify(end)} ore ${before}→${have(after, 'mat.ore.iron')}`)
+      movedProved = take?.body?.collected === 'recipe.mat.ingot.iron' && have(after, 'mat.ore.iron') === before - 2 &&
+        have(after, 'mat.ingot.iron') === ingots + 1 && crafted(A, from).length === 0
+      check('C185 forge keeps working while away and pays on collection', movedProved, JSON.stringify(take?.body))
       continue
     }
-    const t0 = Date.now()
     const c = await craft(forge, 'recipe.mat.ingot.iron', qty)
-    if (!firstIngot && c.ends.length) {
+    if (!firstIngot) {
       firstIngot = c
-      check('C185 ingots at the forge: one duration per unit, a craft_end per unit', c.r.body.duration === R['recipe.mat.ingot.iron'].seconds && c.ends.slice(0, Math.floor(ore / 2)).every((e) => e.reason === 'done' && e.item === 'mat.ingot.iron'), `${JSON.stringify(c.r.body)} ${c.ends.map((e) => e.reason).join(',')} in ${Date.now() - t0} ms`)
-    }
-    if (!dryProved) {
-      dryProved = c.ends.at(-1)?.reason === 'missing_materials' && c.ends.filter((e) => e.reason === 'done').length === qty - 1
-      check('C185 a craft past the ore ends missing_materials after the last output', dryProved, c.ends.map((e) => e.reason).join(','))
+      check('C185 collect a full batch of ingots', c.collected === 'recipe.mat.ingot.iron' &&
+        have(await bag(), 'mat.ingot.iron') === ingots + qty, JSON.stringify(c.r.body))
     }
     continue
   }
@@ -256,7 +262,7 @@ while (Date.now() - T0 < BUDGET) {
   }
 }
 const roadMs = Date.now() - T0
-check(`C186 a steel plate beaten at the pad forge from nothing (${(roadMs / 60000).toFixed(1)} min)`, plateEnd?.reason === 'done' && plateEnd.item === 'mat.plate.steel', JSON.stringify(plateEnd))
+check(`C186 a steel plate beaten at the pad forge from nothing (${(roadMs / 60000).toFixed(1)} min)`, plateEnd === plateR.id, JSON.stringify(plateEnd))
 check(`C185 Smithing paid for the work (level ≥ ${plateR.level}, XP > 0)`, level('smithing') >= plateR.level && A.lastXP('smithing') > 0, `level ${level('smithing')}, ${A.lastXP('smithing')} xp`)
 check('C187 hand gathering paid half XP (salvaging 1 unit = half the wreck)', A.xp.some((x) => x.skill === 'salvaging') && A.lastXP('salvaging') % Math.floor(N['node.wreck'].xp / 2) === 0, `${A.lastXP('salvaging')} xp`)
 

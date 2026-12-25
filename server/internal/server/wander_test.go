@@ -14,7 +14,7 @@ import (
 // NPC left in its AI list, given wander radius w, and a fixed RNG.
 func wanderWorld(t *testing.T, w float64) (*Server, *npcAI) {
 	t.Helper()
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestWanderDropsOnAggro(t *testing.T) {
 	}
 	const pid = 1 << 30
 	s.clients[pid] = &client{
-		srv: s, out: make(chan msg, 256), done: make(chan struct{}),
+		srv: s, done: make(chan struct{}),
 		entity: &entity{ID: pid, State: sim.State{Pos: sim.Vec(pos)}, Health: 100},
 		vitals: sim.Vitals{Health: 100},
 	}

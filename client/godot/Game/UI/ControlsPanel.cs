@@ -11,7 +11,7 @@ namespace SpaceAdventure.Game.UI
 {
     public static class Binds
     {
-        private const string ConfigPath = "user://sa.cfg";
+        private static string ConfigPath => Settings.ConfigPath;
 
         /// <summary>Every rebindable action, in the order the page lists them. The last ten are the hotbar slots.</summary>
         public static readonly (string Id, string Label, Key Default)[] Table =
@@ -23,11 +23,11 @@ namespace SpaceAdventure.Game.UI
             ("sprint", "sprint", Key.Shift),
             ("jump", "jump", Key.Space),
             ("interact", "interact / hold", Key.F),
-            ("reload", "reload", Key.R),
+            ("lock", "lock your vehicle / hold: by itself", Key.L), // #338
+            ("reload", "reload / cruise drive (pilot)", Key.R),
             ("swap", "swap gun / melee", Key.Tab),
             ("map", "map", Key.M),
-            ("bags", "backpack", Key.B),
-            ("sheet", "character", Key.C),
+            ("bags", "backpack / character", Key.B),
             ("journal", "journal", Key.J),
             ("party", "party", Key.P),
             ("skills", "skills", Key.K),
@@ -121,52 +121,110 @@ namespace SpaceAdventure.Game.UI
     }
 
     /// <summary>The Esc menu's CONTROLS page: action, key; click the key, press a new one.</summary>
-    public sealed class ControlsView : ModalView
+    public sealed class ControlsView : MenuPage
     {
         /// <summary>The action waiting for a key press, or null.</summary>
         public string Listening { get; private set; }
 
-        public ControlsView(Control root) : base(root, "Controls", 420, 0.10f) { }
+        private bool quick;
+        private string feedback;
+        public ControlsView(Control root) : base(root, "Key bindings", 946, "G A M E    /    CONTROLS") { }
 
         /// <summary>Boot._Input hands every key here while a bind is listening. Esc cancels; anything else binds.</summary>
         public void Capture(Key physical)
         {
             if (Listening == null) return;
+            if (physical is Key.None or Key.Enter or Key.KpEnter or Key.F3)
+            {
+                feedback = "That key is reserved. Choose another key or press Esc to cancel.";
+                Rebuild();
+                return;
+            }
+            feedback = null;
             if (physical != Key.Escape)
             {
+                var old = Binds.Of(Listening);
+                var other = Array.Find(Binds.Table, row => row.Id != Listening && Binds.Of(row.Id) == physical);
                 Binds.Set(Listening, physical);
                 Binds.Save();
+                feedback = other.Id == null ? $"Assigned {Binds.Name(physical)}." :
+                    $"Assigned {Binds.Name(physical)}. {Title(other.Label)} moved to {Binds.Name(old)}.";
             }
             Listening = null;
             Rebuild();
         }
 
         /// <summary>What a click on a key button does (the rig calls it directly).</summary>
-        public void Listen(string id) { Listening = id; Rebuild(); }
+        public void Listen(string id)
+        {
+            quick = id.StartsWith("hotbar");
+            Listening = id;
+            feedback = null;
+            Rebuild();
+        }
 
-        public override void Show(bool on) { Listening = null; base.Show(on); }
+        public override void Show(bool on)
+        {
+            Listening = feedback = null;
+            quick = false;
+            base.Show(on);
+        }
+
+        private static string Title(string text) => char.ToUpperInvariant(text[0]) + text.Substring(1);
 
         protected override void Fill(VBoxContainer body)
         {
-            Line(body, Listening == null ? "click a key to change it" : "press the new key  ·  Esc cancels", Styles.Dust, 12);
-            body.AddChild(Styles.Gap(4));
-            var grid = new GridContainer { Columns = 4 };
-            grid.AddThemeConstantOverride("h_separation", 10);
-            grid.AddThemeConstantOverride("v_separation", 4);
-            foreach (var (id, label, _) in Binds.Table)
+            var tabs = Styles.Row(8);
+            body.AddChild(tabs);
+            void Tab(string title, bool hotbar)
             {
-                grid.AddChild(Styles.Grow(Styles.Display_(label, 12, Styles.Dust)));
-                bool waiting = Listening == id;
-                var b = Styles.Button(waiting ? "..." : Binds.Name(Binds.Of(id)), waiting, () => Listen(id));
-                b.FocusMode = Control.FocusModeEnum.None; // the pressed key must reach _Input, not this button
-                b.CustomMinimumSize = new Vector2(96, 0);
-                grid.AddChild(b);
+                tabs.AddChild(FrontierPanel.Button(title, quick == hotbar, () =>
+                {
+                    quick = hotbar;
+                    Listening = feedback = null;
+                    Rebuild();
+                }));
             }
-            body.AddChild(grid);
-            body.AddChild(Styles.Gap(8));
-            body.AddChild(Styles.Button("RESET DEFAULTS", true, () => { Binds.Reset(); Binds.Save(); Rebuild(); }));
-            body.AddChild(Styles.Gap(6));
-            Line(body, "fixed: Enter chat  ·  Esc menu  ·  F3 debug  ·  mouse fire / aim", Styles.Dust, 11);
+            Tab("Gameplay", false);
+            Tab("Quick slots", true);
+            tabs.AddChild(Styles.Grow(new Control()));
+            tabs.AddChild(FrontierPanel.Button("Reset all bindings", false, () =>
+            {
+                Listening = null;
+                Binds.Reset();
+                Binds.Save();
+                feedback = "Default bindings restored.";
+                Rebuild();
+            }));
+            string hint = feedback ?? (Listening != null ? "Press a new key or Esc to cancel." :
+                "Select a key to change it. Choosing an assigned key swaps the two bindings.");
+            body.AddChild(FrontierPanel.Label(hint,16, Listening != null ? Styles.Amber : Styles.Dust));
+            var cards = Styles.Row(14);
+            body.AddChild(cards);
+            var left = Section(cards,quick ? "Slots 1 – 5" : "Movement & interaction");
+            var right = Section(cards,quick ? "Slots 6 – 10" : "Equipment & menus");
+            left.AddThemeConstantOverride("separation",6);
+            right.AddThemeConstantOverride("separation",6);
+            foreach (var (id, label, def) in Binds.Table)
+            {
+                if (quick != id.StartsWith("hotbar")) continue;
+                bool first = quick ? int.Parse(id.Substring(6)) <= 5 :
+                    id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "interact" or "execute" or "lock";
+                var row = Styles.Row(10);
+                (first ? left : right).AddChild(row);
+                bool waiting = Listening == id;
+                var key = Binds.Of(id);
+                var name = FrontierPanel.Label(Title(label),17,waiting ? Styles.Amber : Styles.Cream);
+                name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                row.AddChild(Styles.Grow(name));
+                var button = FrontierPanel.Button(waiting ? "Press a key" : Binds.Name(key),waiting,() => Listen(id));
+                button.CustomMinimumSize = new(132,40);
+                button.TooltipText = $"Default key   /   {Binds.Name(def)}";
+                if (!waiting && key != def) button.AddThemeColorOverride("font_color",new Color(FrontierPanel.Cyan));
+                row.AddChild(button);
+            }
+            body.AddChild(Styles.Gap(3));
+            body.AddChild(FrontierPanel.Label("Fixed controls     Enter   Chat     •     Esc   Menu     •     F3   Debug     •     Mouse   Fire / Aim",15,Styles.Dust));
         }
     }
 }

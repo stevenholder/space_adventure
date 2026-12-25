@@ -287,11 +287,16 @@ async function approach (c, id, close = 2.2) {
   await faceAt(c, at(), 0.6)
   return d
 }
-/** One craft, waiting out every unit; returns the craft_end events. */
+/** Collect bench batches, or wait for each hand craft event. */
 async function craft (c, npc, recipe, qty) {
   const from = c.crafts.length
   const r = await c.call(OP.CRAFT, { npc, recipe, qty })
   if (r?.status !== 0) return { r, ends: [] }
+  if (r.body.bench) {
+    await sleep(r.body.bench.Remaining * 1000 + 100)
+    const tray = await c.call(OP.CRAFT, { npc, collect: true })
+    return { r, collected: tray.body?.collected, units: r.body.bench.Units }
+  }
   const per = r.body.duration ?? 30
   await wait(() => { const e = c.crafts.slice(from); return e.length >= qty || e.some((x) => x.reason !== 'done') }, (per * qty + 5) * 1000)
   return { r, ends: c.crafts.slice(from) }
@@ -312,7 +317,7 @@ function headings (c) {
 async function placeSomewhere (c, item, tag, firstStep = 6) {
   const heads = headings(c)
   let last = null
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 24; i++) { // wider squares each round: up to 20 structures stand here
     const h = heads[i % 4]
     const step = i === 0 ? firstStep : 4 + 2 * Math.floor(i / 4)
     if (step > 0) await walkTo(c, add(c.me().pos, scale(h, step)), 0.8, 8000)
@@ -335,7 +340,7 @@ try {
   // ---- 1. build, start, accounts, join
   const bin = build()
   check('server builds', true, bin)
-  const port = await freePort(), dbUrl = `sqlite://${join(tmp, 't44.db')}`
+  const port = await freePort(), dbUrl = process.env.T44_DATABASE_URL || `sqlite://${join(tmp, 't44.db')}`
   const env1 = { DATABASE_URL: dbUrl, SA_START: START }
   servers.main = await startServer(bin, port, env1, 'server 1')
   check('server 1 up (store, accounts only)', true, `:${port}`)
@@ -382,7 +387,7 @@ try {
   t = Date.now()
   const [bc, b2] = await Promise.all([craft(B, benchId, drillR.id, 1), craft(A, 0, benchR.id, 1)])
   okResult('B crafts tool.drill on A\'s bench (npc = structure id)', bc.r)
-  check('B\'s drill lands', bc.ends[0]?.reason === 'done' && bc.ends[0].item === 'tool.drill', `${J(bc.ends)} ${((Date.now() - t) / 1000).toFixed(1)} s`)
+  check('B\'s drill lands', bc.collected === drillR.id && count(await bag(B), 'tool.drill') >= 1, J(bc))
   okResult('A crafts bench 2', b2.r)
   check('bench 2 lands', b2.ends[0]?.reason === 'done', J(b2.ends))
   const p2 = await placeSomewhere(A, 'structure.bench', 'A bench 2', 4)
@@ -399,7 +404,7 @@ try {
     await approach(A, benchId)
     const r = await craft(A, benchId, chestR.id, 1)
     okResult(`A crafts ${tag} on its own bench`, r.r)
-    check(`${tag} lands`, r.ends[0]?.reason === 'done' && r.ends[0].item === 'structure.chest', J(r.ends))
+    check(`${tag} lands`, r.collected === chestR.id && count(await bag(A), 'structure.chest') >= 1, J(r))
   }
   await craftChest('chest 1')
   const cp = await placeSomewhere(A, 'structure.chest', 'A chest', 4)
@@ -447,7 +452,7 @@ try {
       await approach(A, benchId)
       const r = await craft(A, benchId, chestR.id, n)
       okResult(`A crafts ${n} chests on its own bench (structures ${mine + 1}–${mine + n})`, r.r)
-      check(`${n} chests land`, r.ends.length === n && r.ends.every((e) => e.reason === 'done' && e.item === 'structure.chest'), J(r.ends))
+      check(`${n} chests land`, r.collected === chestR.id && r.units === n && count(await bag(A), 'structure.chest') >= n, J(r))
       for (let i = 0; i < n; i++) {
         const pn = await placeSomewhere(A, 'structure.chest', `A chest ${mine + 1}`, 4)
         mine++
@@ -505,7 +510,7 @@ try {
 
   // ---- 9. guest refusal
   const gport = await freePort()
-  servers.guest = await startServer(bin, gport, { DATABASE_URL: `sqlite://${join(tmp, 'guest.db')}`, SA_GUESTS: '1', SA_START: 'structure.bench=1' }, 'server 3')
+  servers.guest = await startServer(bin, gport, { DATABASE_URL: `sqlite://${join(tmp, 'guest.db')}`, SA_MESH: '', SA_GUESTS: '1', SA_START: 'structure.bench=1' }, 'server 3')
   const G = await joinGame(`ws://127.0.0.1:${gport}/ws`, 'guest44', '')
   const gb = await bag(G)
   check('the guest holds a workbench (SA_START)', count(gb, 'structure.bench') === 1, J(gb))

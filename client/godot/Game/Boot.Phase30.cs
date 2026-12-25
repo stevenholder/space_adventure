@@ -44,7 +44,7 @@ namespace SpaceAdventure.Game
                     foreach (EntityView v in _views.All)
                     {
                         if (v.Root == null || (v.Type != EntityType.Ship && v.Type != EntityType.Vehicle)) continue;
-                        float d = v.Root.GlobalPosition.DistanceTo(Frame.ToGodot(_predictor.State.Pos));
+                        float d = v.Root.GlobalPosition.DistanceTo(Frame.Draw(_predictor.State.Pos));
                         if (d < bestD) { bestD = d; best = v; }
                     }
                     if (best == null) { GD.Print("ui: cargo: no vehicle in view"); return true; }
@@ -91,6 +91,7 @@ namespace SpaceAdventure.Game
             Check("repair: half worn costs ceil(4 x 0.5) = 2 plate", mat == "mat.plate.steel" && qty == 2);
             Check("repair: a sliver of wear still costs 1", UI.BenchView.RepairCost(def, new ItemStack { uid = 1, dur = 99, dur_max = 100 }).Qty == 1);
             Check("repair: a full item costs nothing", UI.BenchView.RepairCost(def, new ItemStack { uid = 1, dur = 100, dur_max = 100 }).Qty == 0);            ArmorAttachChecks(Check); // gap fixes, Boot.Gaps.cs
+            ShuttleBody.Checks(Check); // Shuttle.cs
         }
     }
 }

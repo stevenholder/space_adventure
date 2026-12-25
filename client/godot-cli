@@ -74,6 +74,8 @@ for f in files:
 shutil.copy2("manifest.json", os.path.join(out, "manifest.json"))
 if os.path.isdir("icons"):
     shutil.copytree("icons", os.path.join(out, "icons"), dirs_exist_ok=True)  # item icons (Phase 11.7)
+if os.path.isdir("sfx"):
+    shutil.copytree("sfx", os.path.join(out, "sfx"), dirs_exist_ok=True)  # recorded sounds and their catalog
 print("art: %d models -> %s" % (len(files) - len(missing), out))
 if missing:
     sys.stderr.write("art: MISSING %s\n" % missing)
@@ -152,10 +154,11 @@ case "$cmd" in
       echo "godot-cli: launcher publish $preset failed" >&2; tail -30 "$build/launcher-$preset.log" >&2; exit 1; }
     rm -f "$out"/*.pdb # SkiaSharp's native symbols (~100 MB on Windows): not shipped
     if [[ "$preset" == Linux ]]; then mv "$out/SpaceAdventure" "$out/$name"; fi
-    # Windows: stamp VERSIONINFO (product name, company, versions from git)
-    # onto both exes. An exe with blank metadata is what SmartScreen calls
-    # "unrecognized"; this does not replace signing, it just stops the
-    # binary being anonymous. go-winres patches PE resources in pure Go,
+    # Windows: stamp the icon (client/icon.ico, under the name of the one
+    # Godot's template carries, so it replaces it) and VERSIONINFO (product
+    # name, company, versions from git) onto both exes. An exe with blank
+    # metadata is what SmartScreen calls "unrecognized"; this does not
+    # replace signing, it just stops the binary being anonymous. go-winres patches PE resources in pure Go,
     # so it works on the Linux export host where Godot's own
     # application/* fields would need rcedit under wine, and the .NET SDK
     # only customises an apphost when it builds on Windows.
@@ -167,7 +170,7 @@ case "$cmd" in
         # VERSIONINFO (product "SpaceAdventure", SpaceAdventure.dll), which
         # Windows shows first; the same block as language 0000 replaces it.
         neutral="$build/winres-neutral.json"
-        sed 's/"0409"/"0000"/g' "$here/winres.json" >"$neutral"
+        sed -e 's/"0409"/"0000"/g' -e 's#"icon.ico"#"../icon.ico"#' "$here/winres.json" >"$neutral"
         for pair in "$out/$name=$neutral" "$exe=$here/winres.json"; do
           target="${pair%%=*}" res="${pair#*=}"
           (cd "$here" && go run github.com/tc-hib/go-winres@v0.3.3 patch --in "$res" --no-backup \

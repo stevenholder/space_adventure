@@ -63,6 +63,22 @@ namespace SpaceAdventure.Game
         private readonly Control _markerLayer;
         private readonly Control _root;
 
+        private readonly HavenAtlas _atlas = new() { Visible = false, ZIndex = 80 };
+        internal HavenStop? Pin => _atlas.Pin;
+        internal string ChosenBody => _atlas.ChosenBody;
+        internal void PressBody(string id) => _atlas.PressBody(id);
+        internal void ResetGuide() { _atlas.Reset(); Close(); }
+        internal void TogglePin(HavenStop stop) => _atlas.TogglePin(stop);
+        internal void PressStop(string name) => _atlas.SelectStop(name);
+        internal void Garage(List<(string name, string where)> ours) => _atlas.Garage = ours;
+        internal void Guide(IEnumerable<HavenStop> stops, Vector3 player, float radius, List<PlaceDef> system)
+        {
+            if (!_atlas.Visible) _atlas.Opened(system, player.Length() > radius + 1350);
+            _panel.Visible = false;
+            _atlas.Visible = true;
+            _atlas.UpdateStops(stops, player, radius);
+        }
+
         public MapView(Control root)
         {
             _root = root;
@@ -93,23 +109,28 @@ namespace SpaceAdventure.Game
                 "M closes · rings every 100 m · bands: basin, lowland, upland, highland, peak · pins: spawn, relay, outpost · diamonds: ore · ring: wreck · triangle: hostile",
                 11, Styles.Dust));
             root.AddChild(_panel);
+            root.AddChild(_atlas);
+            _atlas.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _atlas.Exit = Close;
         }
 
-        public bool Open => _panel.Visible;
+        public bool Open => _panel.Visible || _atlas.Visible;
 
         public void Toggle()
         {
-            _panel.Visible = !_panel.Visible;
+            if (Open) { Close(); return; }
+            _panel.Visible = true;
             if (_panel.Visible) UI.PanelMemory.Restore(_panel, _root, "map", ref _restored);
         }
         private bool _restored;
-        public void Close() => _panel.Visible = false;
+        public void Close() => _atlas.Visible = _panel.Visible = false;
 
         /// <summary>Updates the map. Called every frame; does nothing while closed.</summary>
         public void Draw(TerrainField terrain, Vector3 playerPos, Vector3 playerFacing,
                          IEnumerable<MapMarker> markers)
         {
             if (!Open || terrain == null) return;
+            if (_atlas.Visible) { _atlas.Refresh(terrain, playerFacing, markers); return; }
 
             Vector2 screen = _root.Size;
             float size = Mathf.Min(screen.X, screen.Y) * 0.62f;

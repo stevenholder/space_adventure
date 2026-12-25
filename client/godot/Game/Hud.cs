@@ -97,7 +97,7 @@ namespace SpaceAdventure.Game
                    $"pending inputs: {predictor.PendingCount}   " +
                    $"last correction: {predictor.LastCorrection:F3} m\n" + err +
                    "WASD move · shift sprint · space jump · LMB fire\n" +
-                   "R reload · E talk/shop · B bags · C character · M map · esc · F3 hide";
+                   "R reload · F interact · B backpack / character · M map · esc · F3 hide";
         }
     }
 }

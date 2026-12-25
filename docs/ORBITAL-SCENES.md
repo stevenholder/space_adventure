@@ -1,7 +1,7 @@
 # Orbital training scenes · #191
 
 The relay crew needs a colonist on the surface. The station has no named
-operator. Every line is captioned. No voice track or sound cue is required.
+operator. Every line is captioned. No voice track is required, and no sound carries information a caption or prompt lacks (#326).
 
 ## Shot list
 
@@ -61,8 +61,50 @@ move while a model parses. A public reconnect skips the flight.
 
 ## Review
 
+The [walkthrough overview](visual/reference/orbital-station/walkthrough/overview.webp)
+shows both routes without objective markers. Open the [full-size views](visual/reference/orbital-station/walkthrough/)
+to inspect signs and doorways.
+
 Run Godot with `--headless -- -station -stationCheck` for the walk,
 dismissals, duplicate snapshots, dock resume and camera return.
+The route check walks the player capsule from arrivals twice at 3.5 m/s.
+It checks the live interaction distances at salvage, fabrication, the firing
+line and boarding. On the second walk it approaches the closed bypass,
+cancels once, confirms, waits for clearance and walks to the airlock.
+Use `--fixed-fps 60` before `--` for repeatable timing. The recorded
+walks exclude task time, reading signs and choosing turns.
+
+On the 067d600 station layout the scripted walk took 5.02 s from the
+bench to the firing line and 19.75 s from arrivals to boarding via all
+stations. The bypass took 9.73 s of walking plus about 0.72 s for the door.
+
+### First-time player walkthrough (#192)
+
+Run Godot from the repository root. Set `GODOT` to the .NET executable for Godot.
+
+```sh
+"$GODOT" --path client/godot --log-file "$PWD/../station-walk.log" -- -station -stationLog
+```
+
+Ask a new player to find salvage, fabrication, the firing line and the
+shuttle in order. Keep the log out of sight. The offline walk has no
+objective markers. Press R to restart at arrivals and try the skip gate.
+
+Each `Station walk` entry reports seconds since spawn or reset, including
+time spent reading signs while the mouse is captured. Esc pauses timing.
+The log records bay entries, revisits and first entry into interaction
+range, ending at boarding distance. These times differ from the scripted
+walk between fixed points. A revisit can be intentional. Ask where the
+player lost their way and record the location, intended destination and
+cue they followed alongside the timestamp.
+
+For a live playtest, use the regular server connection with
+`-stationLog -stationNoMarkers` after `--`. Omit `-station`, which
+selects the offline walk. The tutorial keeps its task panel and interaction
+prompts. Time in the workbench and backpack counts toward the walk.
+
+### Visual review
+
 For a muted visual review use `--audio-driver Dummy -- -station -stationCapture <existing-directory>`.
 Shots 33–37 cover the opening, qualification, orbital view and approach.
 Shot 38 shows boarding confirmation and shots 39–41 sample the descent.

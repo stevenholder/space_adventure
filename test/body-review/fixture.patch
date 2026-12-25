@@ -1,8 +1,7 @@
 diff --git a/server/internal/server/server.go b/server/internal/server/server.go
-index e464821..b33ff9f 100644
 --- a/server/internal/server/server.go
 +++ b/server/internal/server/server.go
-@@ -1171,6 +1171,11 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
+@@ -1408,6 +1408,11 @@
  		name, body, hair = SanitizeName(row.Name, id), row.Body, row.Hair
  		skin, suit = row.Skin, row.Suit
  	}
@@ -14,13 +13,13 @@ index e464821..b33ff9f 100644
  	var spawnState sim.State
  	if c.landing != nil {
  		spawnState = *c.landing
-@@ -1196,6 +1201,9 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
+@@ -1433,6 +1438,9 @@
  	c.rate = newCmdRate(time.Now())
  	c.chatRate = newChatRate(time.Now())
- 	c.ident = joinIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
+ 	c.ident = newIdentity(ctx, s.store, s.reg, token, name, [3]float64(spawnState.Pos), row)
 +	if body!="" {
 +		c.ident.Mutate(func(p *store.Player){p.Equipped=map[string]store.Stack{"head":{Item:"armor.helmet.scout",Qty:1},"chest":{Item:"armor.suit.scout",Qty:1},"legs":{Item:"armor.legs.scout",Qty:1},"feet":{Item:"armor.boots.scout",Qty:1}}})
 +	}
- 	if s.seated == nil {
- 		s.seated = map[*client]struct{}{}
- 	}
+ 	c.char = c.ident.player.CharacterID
+ 	if s.mesh == nil && c.ident.player.Planet != s.Place() {
+ 		// A character of another planet lands here with what it carries; its

@@ -55,11 +55,15 @@ const BUDGETS = [
   [/^char\.player(\.f)?$/, 15000],
   [/^char\./, 9000],
   [/^npc\./, 9000],
+  [/^ship\.shuttle$/, 40000], // walked through and ridden in first person, and only one exists
   [/^ship\./, 15000],
+  [/^vehicle\.rover\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
+  [/^vehicle\.buggy\.neutral\./, 40000],
   [/^vehicle\./, 15000],
   [/^weapon\./, 3000],
   [/^att\./, 300],      // weapon attachments (Phase 32, tools/gen_weapon.py)
   [/^tool\./, 1000],
+  [/^struct\.orbital\./, 13000], // largest module is the 12,160-triangle hull skin
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces
@@ -181,13 +185,19 @@ const NODE_CONTRACTS = {
     chestCut: true,
   },
   "ship.v1": { nodes: ["seat.pilot", "seat.passenger.0", "seat.passenger.1"] },
-  "vehicle.rover.v1": { nodes: ["seat.driver", "seat.passenger.0"] },
+  // docs/SHUTTLE.md "The model": what the client hides, lights and moves.
+  "ship.shuttle": {
+    nodes: ["case.0", "case.1", "case.2", "case.3", "case.4", "case.5", "engine.0", "engine.1", "engine.2", "engine.3",
+      "nacelle.l", "nacelle.r", "ramp", "lip", "gear.l", "gear.r"],
+    clips: ["ramp", "gear"],
+  },
+  "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
   "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   "weapon.smg": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   "weapon.dmr": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
-  "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...SOCKETS] },
+  "weapon.sidearm": { nodes: ["grip", "muzzle", "fore", "sight", "front", "pulserSlide", "pulserCell", "mag", ...SOCKETS] },
   "weapon.pulse.dune": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   "weapon.smg.frost": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
   // Attachments (Phase 32): optics carry their sight line, muzzle devices
@@ -209,6 +219,7 @@ const NODE_CONTRACTS = {
   "melee.hammer": { nodes: ["grip", "muzzle", "fore"] },
   "tool.drill": { nodes: ["grip", "muzzle"] },
   "tool.cutter": { nodes: ["grip", "muzzle"] },
+  "prop.prybar": { nodes: ["grip", "fore"] },
   "prop.target": { nodes: ["plate"] },
   // The dock's site ghost fills in by thirds, in this order (Entities.cs).
   "prop.dock": { nodes: ["pad", "gantry", "beacon"], topLevel: true },
@@ -403,6 +414,13 @@ function textureProblems(asset) {
 }
 
 const failures = [];
+if (!onlyId) {
+  const catalog = JSON.parse(readFileSync(path.join(artDir, "../server/data/items.json"), "utf8"));
+  for (const item of catalog.items.filter(it => it.tier === "component")) {
+    if (!item.asset?.startsWith("prop.component.") || !manifest.assets.some(a => a.id === item.asset && a.file))
+      failures.push(`Missing bench model for ${item.id}`);
+  }
+}
 const rows = [];
 
 const selected = onlyId
@@ -464,12 +482,21 @@ for (const asset of selected) {
     }
   }
 
-  // Every clip of a model keys the same tracks. The client's mixer leaves a
+  // Every clip of a body keys the same tracks. The client's mixer leaves a
   // bone the incoming clip does not key where the outgoing clip put it
   // (CharacterAnim.Mix), so a clip that skips a bone inherits another's pose.
+  // The parts of a craft move apart from one another: there no two clips may
+  // key the same track.
   const trackSets = (gltf.animations ?? []).map((c) => [c.name, new Set(c.tracks.map((t) => t.name))]);
   const everyTrack = new Set(trackSets.flatMap(([, set]) => [...set]));
-  for (const [name, set] of trackSets)
+  const parts = NODE_CONTRACTS[asset.id]?.clips;
+  if (parts) {
+    for (const want of parts)
+      if (!trackSets.some(([name]) => name === want)) problems.push(`missing clip "${want}"`);
+    if (trackSets.reduce((n, [, set]) => n + set.size, 0) !== everyTrack.size)
+      problems.push("two clips key the same track");
+  }
+  for (const [name, set] of parts ? [] : trackSets)
     if (set.size !== everyTrack.size)
       problems.push(`clip "${name}" keys ${set.size} of the model's ${everyTrack.size} tracks`);
 

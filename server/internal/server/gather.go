@@ -5,7 +5,7 @@
 // Channel state lives on the client under s.mu and is stepped in tick().
 // Anything that touches the identity — the yield grant — is queued under
 // the lock and drained after tick() releases it, the
-// same shape as skillsTick's pickups: identities never nest under s.mu.
+// same shape as skillsTick's discoveries: identities never nest under s.mu.
 package server
 
 import (
@@ -101,7 +101,7 @@ func (s *Server) startGather(c *client, node uint32, ticks int, hand bool) bool 
 // channelling reports whether c holds any channel, gather or craft. Under
 // s.mu.
 func (s *Server) channelling(c *client) bool {
-	return c.gather.node != 0 || c.craft.active() || c.pickup.structure != 0 || c.down.target != 0
+	return c.gather.node != 0 || c.craft.active() || c.pickup.structure != 0 || c.down.target != 0 || c.breach.v != nil
 }
 
 // endGather clears c's channel and tells them why. items is the yield on
@@ -145,6 +145,10 @@ func (s *Server) cancelChannel(c *client, reason string) (ok bool, refund []stor
 	}
 	if c.down.target != 0 { // Phase 31: a revive or execute
 		s.endDownChannel(c, reason)
+		return true, nil
+	}
+	if c.breach.v != nil {
+		s.endBreach(c, reason)
 		return true, nil
 	}
 	return false, nil
@@ -268,7 +272,7 @@ func (s *Server) drainYields(due []yield) {
 }
 
 // dropDist is how far ahead of the body a `drop` lands (Phase 29): past
-// the 1.5 m walk-over radius, so it stays down until walked to.
+// the 1.5 m interaction radius.
 const dropDist = 2.0
 
 // dropAhead puts st on the ground dropDist ahead of c along its facing, as

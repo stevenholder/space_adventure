@@ -73,7 +73,7 @@ namespace SpaceAdventure.Game
             : part.Contains("__abs") ? (true, false, .012f, .5f, false)
             : part.Contains("__chest") || part.Contains("__back") ? (true, false, .010f, .5f, false)
             : part.Contains("__tasset") ? (true, false, .010f, 1, true)
-            : part.StartsWith("thigh_", StringComparison.Ordinal) ? (true, false, .015f, 0, true)
+            : part.StartsWith("thigh_", StringComparison.Ordinal) ? (true, false, .006f, 0, true)
             : part.Contains("__knee") ? (true, false, .004f, .5f, true)
             : default;
 

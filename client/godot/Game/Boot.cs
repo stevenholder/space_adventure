@@ -85,6 +85,23 @@ namespace SpaceAdventure.Game
 
         private const string ConfigPath = "user://sa.cfg";
 
+        // Local playtests can enter a character directly while keeping the roster
+        // available. Never read or replace the launcher identity in this mode.
+        private static Dictionary<string,string> localIdentity;
+        private static void BeginLocalIdentity()
+        {
+            if (!Flag("-localSession")) return;
+            if (!Uri.TryCreate(ResolveServerUrl(), UriKind.Absolute, out var url) || !url.IsLoopback)
+                throw new InvalidOperationException("Local playtest sessions require a loopback server.");
+            localIdentity = new Dictionary<string,string>();
+            foreach (string key in new[] { "session", "token" })
+            {
+                string variable = "SA_LOCAL_" + key.ToUpperInvariant();
+                localIdentity[key] = System.Environment.GetEnvironmentVariable(variable) ?? "";
+                System.Environment.SetEnvironmentVariable(variable,null);
+            }
+        }
+
         /// <summary>
         /// The character token on disk (written at PLAY so Reconnect keeps
         /// working); -token overrides (the rigs use it). Phase 16: never
@@ -103,6 +120,7 @@ namespace SpaceAdventure.Game
         /// <summary>`[identity] session` / `email` / `token`; a missing file or key is "".</summary>
         private static string Identity(string key)
         {
+            if (localIdentity != null) return localIdentity.GetValueOrDefault(key,"");
             var cf = new ConfigFile();
             cf.Load(ConfigPath); // a missing file is an empty config
             return (string)cf.GetValue("identity", key, "");
@@ -110,6 +128,7 @@ namespace SpaceAdventure.Game
 
         private static void SaveIdentity(string key, string value)
         {
+            if (localIdentity != null) { localIdentity[key] = value; return; }
             var cf = new ConfigFile();
             cf.Load(ConfigPath);
             cf.SetValue("identity", key, value);
@@ -119,6 +138,11 @@ namespace SpaceAdventure.Game
         /// <summary>Signed out (session, email and token) or the session died (session and token).</summary>
         private static void ClearIdentity(params string[] keys)
         {
+            if (localIdentity != null)
+            {
+                foreach (string key in keys) localIdentity.Remove(key);
+                return;
+            }
             var cf = new ConfigFile();
             if (cf.Load(ConfigPath) != Error.Ok) return;
             foreach (string key in keys)
@@ -145,22 +169,12 @@ namespace SpaceAdventure.Game
         private ViewModel _viewModel;
         private CombatFx _fx;
         private Sfx _sfx;
+        private AudioEffectRecord _record; // -recordAudio <file.wav>: what the speakers get, saved on exit (works headless)
         private float _stepDist;
         private int _stepN;
 
-        /// <summary>
-        /// weapon.pulse fire_interval, from the GDD weapon table. The server
-        /// is the authority either way and simply drops anything early.
-        /// </summary>
-        private const double FireIntervalSeconds = 0.15;
-        private double _nextFireAt;
-        // Phase 28 gunplay: the predicted cone the crosshair draws, the burst's
-        // side bias (re-rolled each burst), the fire-ends-sprint hold, and the
-        // local shot count (the rig's burst phase counts it).
-        private readonly ConeOfFire _cone = new ConeOfFire();
-        private string _coneWeapon = "";
-        private double _recoilBias, _sprintHoldUntil;
-        private readonly Random _recoilRng = new Random();
+        private readonly Gunplay _gunplay = new();
+        private double _sprintHoldUntil;
         private int _localShots;
         private bool _sprintPose;
         private const double FireEndsSprintFor = 0.25;
@@ -186,22 +200,9 @@ namespace SpaceAdventure.Game
         /// <summary>k_rate (GDD flight input map): mouse px/s → rad/s.</summary>
         private const float KRate = 0.0022f;
 
-        // GDD "Rover seats" seat_eye column, sim frame, indexed by seat.
-        private static readonly Vec3[] RoverSeatEye =
-        {
-            default,
-            new Vec3(-0.35, 1.55, +0.10), // driver
-            new Vec3(+0.35, 1.55, -0.40), // passenger
-        };
-
-        // GDD "Seats and occupancy" ship seat_eye column, sim frame.
-        private static readonly Vec3[] ShipSeatEye =
-        {
-            default,
-            new Vec3(0.00, 2.21, +1.90), // pilot
-            new Vec3(+0.35, 2.21, +0.75),
-            new Vec3(-0.35, 2.21, +0.75),
-        };
+        /// <summary>A vehicle's row in the defs, null before they came or for anything else.</summary>
+        private VehicleDef VehicleOf(uint id) =>
+            _views.TryGet(id, out var v) && (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship) ? _views.Defs.Vehicle(v.Label) : null;
 
         /// <summary>The seated vehicle's EntityType, 0 when on foot.</summary>
         private ushort SeatKind =>
@@ -242,6 +243,8 @@ namespace SpaceAdventure.Game
         private double _channelStart = -1, _channelEnd = -1;
         private string _channelLabel = "";
         private EquipmentLocker _locker;
+        private LootView _lootView;
+        private bool CounterOpen => _interact.ShopOpen || _benchView.Open || _lootView.Open;
         private BackpackView _bagsView;
         private CharacterView _sheetView;
         private Icons _icons;
@@ -255,9 +258,9 @@ namespace SpaceAdventure.Game
         private SkillsView _skillsView;
         private SkillsFeed _skillsFeed;
         private MapView _map;
-        private readonly List<(string, int, int, bool, bool)> _framesScratch = new List<(string, int, int, bool, bool)>();
+        private readonly List<(string, int, int, bool, bool, string)> _framesScratch = new List<(string, int, int, bool, bool, string)>();
 
-        private bool ModalOpen => _locker != null ||
+        private bool ModalOpen => _locker != null || _lootView?.Open == true ||
             (_shopView?.Open ?? false) || (_bagsView?.Open ?? false) ||
             (_sheetView?.Open ?? false) ||
             (_journalView?.Open ?? false) || (_partyView?.Open ?? false) ||
@@ -342,11 +345,15 @@ namespace SpaceAdventure.Game
             return token != "" ? token : Guid.NewGuid().ToString("N");
         }
 
+        /// <summary>A guest's name; -rigName tells two rigs on one machine apart.</summary>
+        private static string PlayerName => Arg("-rigName") ?? System.Environment.MachineName ?? "player";
+
         private void Connect(string token)
         {
+            BeginStartup();
             var url = _serverUrl;
             if (Flag("-stationReplay")) url += (url.Contains("?") ? "&" : "?") + "replay=1";
-            _net.Connect(url, System.Environment.MachineName ?? "player", token);
+            _net.Connect(TravelUrl(url), PlayerName, token);
         }
 
         // ---- the account calls the select makes (GDD "Character select") ------
@@ -367,8 +374,11 @@ namespace SpaceAdventure.Game
             return $"{scheme}://{u.Authority}";
         }
 
+        /// <summary>The name players see; project.godot's config/name stays, it names user://.</summary>
+        private const string GameTitle = "Sunward Divide";
+
         /// <summary>
-        /// The game's window: the project's canvas size clamped to the
+        /// The game's window: titled, the project's canvas size clamped to the
         /// screen, centred, resizable. A CLI --resolution (rig shots) is kept
         /// as given; the saved display mode is applied after this
         /// (ApplySettings) for a player's run.
@@ -376,6 +386,7 @@ namespace SpaceAdventure.Game
         private void OpenGameWindow()
         {
             Window w = GetWindow();
+            w.Title = GameTitle;
             if (Array.IndexOf(OS.GetCmdlineArgs(), "--resolution") < 0)
             {
                 Rect2I usable = DisplayServer.ScreenGetUsableRect(w.CurrentScreen);
@@ -444,6 +455,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void OpenSelect(bool fake)
         {
+            if (!fake) BeginStartup();
             _ui.Root.Visible = false;
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
             _chars = new Characters();
@@ -491,6 +503,11 @@ namespace SpaceAdventure.Game
         /// <summary>The select's frame: the model onto the view, the stage turning, its body and hair following the model.</summary>
         private void SelectFrame(double dt)
         {
+            if (_startup != null)
+            {
+                if (_chars.Now == Characters.State.Loading) _startup.ShowStage("Loading characters…",0);
+                else EndStartup();
+            }
             _charsView.Set(_chars);
             string body = _chars.StageBody ?? "";   // "" = the empty stage (Loading, Failed)
             string hair = _chars.StageHair ?? "";
@@ -849,6 +866,14 @@ namespace SpaceAdventure.Game
 
         public override void _Ready()
         {
+            if (Flag("-copperReview") && Arg("-artDir") != null)
+            {
+                SetProcess(false);
+                SetProcessInput(false);
+                SetProcessUnhandledInput(false);
+                AddChild(new CopperReview());
+                return;
+            }
             _boardCheck = Flag("-stationBoardCheck");
             string q = Arg("-quitAfter");
             if (q != null) _quitAfter = double.Parse(q, CultureInfo.InvariantCulture);
@@ -857,6 +882,32 @@ namespace SpaceAdventure.Game
                      $"dotnet {RuntimeInformation.FrameworkDescription} " +
                      $"display {DisplayServer.GetName()} window {DisplayServer.WindowGetSize().X}x{DisplayServer.WindowGetSize().Y} at {DisplayServer.WindowGetPosition().X},{DisplayServer.WindowGetPosition().Y}");
 
+            if (Arg("-recordAudio") != null)
+            {
+                Sfx.BuildBuses(); // the limiter first, so the file has what the speakers get
+                _record = new AudioEffectRecord { Format = AudioStreamWav.FormatEnum.Format16Bits };
+                AudioServer.AddBusEffect(0, _record);
+                _record.SetRecordingActive(true);
+            }
+
+            if ((Arg("-orbitalCapture") ?? Arg("-systemCapture")) is string folder)
+            {
+                SetProcess(false);
+                SetProcessInput(false);
+                SetProcessUnhandledInput(false);
+                AddChild(Arg("-systemCapture") == null ? new OrbitalReview { Folder = folder } : new SystemReview { Folder = folder });
+                return;
+            }
+
+            if (Arg("-shuttleCapture") is string shots)
+            {
+                SetProcess(false);
+                SetProcessInput(false);
+                SetProcessUnhandledInput(false);
+                AddChild(new ShuttleReview { Folder = shots });
+                return;
+            }
+
             if (Flag("-station"))
             {
                 SetProcess(false);
@@ -864,9 +915,10 @@ namespace SpaceAdventure.Game
                 SetProcessUnhandledInput(false);
                 if (DisplayServer.GetName() != "headless") OpenGameWindow();
                 AddChild(new Station {
+                    Sound = new Sfx(this, AssetRegistry.ResolveArtRoot()),
                     StartAtGate = Flag("-skipGate"), StartInShuttle = Flag("-shuttle"), StartInRange = Flag("-range"),
                     StartInFabrication = Flag("-fabrication"), StartInSalvage = Flag("-salvage"),
-                    Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
+                    LogWalk = Flag("-stationLog"), Check = Flag("-stationCheck"), Capture = Arg("-stationCapture") });
                 return;
             }
 
@@ -877,6 +929,7 @@ namespace SpaceAdventure.Game
                 return;
             }
 
+            BeginLocalIdentity();
             // A player's run comes from the launcher (GDD "Launcher") with the
             // session already in sa.cfg, and opens on the character select.
             // No session: nothing to select with, so back to the launcher
@@ -892,16 +945,15 @@ namespace SpaceAdventure.Game
 
             _material = new StandardMaterial3D
             {
-                VertexColorUseAsAlbedo = true,
+                VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true,
                 Roughness = 1f,
                 Metallic = 0f,
                 SpecularMode = BaseMaterial3D.SpecularModeEnum.Disabled,
             };
 
             // Far enough that the whole planet reads as a planet from any
-            // altitude a flight reaches (C36) — the world is ~380 m across
-            // and the scripted orbits sit within ~1500 m.
-            _camera = new Camera3D { Name = "Eye", Near = 0.05f, Far = 6000f, Fov = 60f };
+            // altitude a flight reaches, including Haven Station at 5,350 m.
+            _camera = new Camera3D { Name = "Eye", Near = 0.05f, Far = 10000f, Fov = 60f };
             AddChild(_camera);
             _camera.Current = true;
 
@@ -915,6 +967,7 @@ namespace SpaceAdventure.Game
             // The sun. Direction is what the Unity build had (Euler 35, −140
             // there), carried into the Sim frame as a vector.
             _sun = new DirectionalLight3D { Name = "Sun", LightEnergy = 1.0f, ShadowEnabled = true };
+            Look.Sun(_sun);
             _sun.LightCullMask &= ~VmLayer; // the rig has its own light
             AddChild(_sun);
             _sun.LookAtFromPosition(Vector3.Zero, new Vector3(-0.527f, -0.574f, 0.627f), Vector3.Up);
@@ -923,7 +976,7 @@ namespace SpaceAdventure.Game
             // mask). Ambient is low now that the sky is space, so a weapon
             // lit by the sun alone is a black cutout whenever you face away
             // from it. An omni, not a directional: a second DirectionalLight3D
-            // never lit anything under gl_compatibility.
+            // never lit anything under gl_compatibility, still the fallback.
             _rigLight = new OmniLight3D { Name = "RigLight", LightEnergy = 2.5f, OmniRange = 3f, LightCullMask = VmLayer, ShadowEnabled = false };
             AddChild(_rigLight);
 
@@ -949,16 +1002,20 @@ namespace SpaceAdventure.Game
             _timeline = new SnapshotTimeline();
             _assets = new AssetRegistry(_material);
             _views = new EntityViews(this, _material, _assets);
-            _structures = new Structures(this, _material, _assets);
-            _rocks = new Rocks(this, _assets);
+            AddChild(_scenery);
+            _structures = new Structures(_scenery, _material, _assets);
+            _rocks = new Rocks(_scenery, _assets);
             _viewModel = new ViewModel(_camera, _material, VmLayer, this, _assets);
             _viewModel.ArmsVisible = false; // until the world is up
             _fx = new CombatFx(this);
-            _sfx = new Sfx(this) { Ear = () => _camera.GlobalPosition };
+            _sfx = new Sfx(this, _assets.Root) { Ear = () => _camera.GlobalPosition };
+            _views.Sound = _sfx;
             _views.Sfx = _sfx;
+            Styles.Sound = name => _sfx.Play(name);
             _hud = new Hud();
             _character = new Character();
             _interact = new Interaction(_views, _character);
+            VehiclesReady(); // Boot.Vehicles.cs
 
             _ui = new UiRoot(this);
             _hudView = new HudView(_ui.Root);
@@ -967,10 +1024,12 @@ namespace SpaceAdventure.Game
             _icons = new Icons(_assets.Root);
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
             _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b));
+            _lootView = new LootView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _chestView = new ChestView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _deliverView = new DeliverView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _hotbar = new Hotbar();
             _hotbar.Load();
+            _chestView.OpenLocker = () => { if (_locker == null) ToggleLocker(false); };
             _hotbarView = new HotbarView(_ui.Root, _hotbar, _character, _icons);
             _chatView = new ChatView(_ui.Root, SendChat) { Closed = () => _chat.Open = false };
             _bagsView = new BackpackView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b), _interact, _skills);
@@ -979,19 +1038,35 @@ namespace SpaceAdventure.Game
             _promptView = new PromptView(_ui.Root);
             _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
             _journalView.Carried = _character.Count;
-            _partyView = new PartyView(_ui.Root, _partyState, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
+            _journalView.PinName = () => _map.Pin?.Name;
+            _journalView.TogglePin = name =>
+            {
+                foreach (var stop in HavenStops())
+                    if (stop.Name == name) { _map.TogglePin(stop); break; }
+            };
+            _journalView.OnHaven = () => _character.Defs?.Planet?.Id == "haven";
+            _journalView.HuntAction = () => Haven.PestAction(_character, !Flag("-uiNoMarkers"));
+            _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
             _skillsView = new SkillsView(_ui.Root, _skills, _character);
             _skillsFeed = new SkillsFeed(_ui.Root);
             Phase31Init(); // Boot.Phase31.cs: the downed screen, security tag, plates, the cone's downed prompt
             Phase33Init(); // Boot.Phase33.cs: the machine panel, the recipe tree
             Phase32Init(); // Boot.Phase32.cs: the gunsmith, fitted attachments on every gun
+            // Input tests change and reload preferences. Keep the player profile untouched.
+            if (Rigged && (Flag("-uiMenuCheck") || Arg("-uiRebind") != null))
+                Settings.ConfigPath = $"user://menu-test-{Guid.NewGuid():N}.cfg";
             _settings = new Settings();
             _settings.Load();
-            _settingsView = new SettingsView(_ui.Root, _settings, ApplySettings);
+            // Keep the same menus available above either world viewport.
+            var menus = new Control { Name = "Menus", MouseFilter = Control.MouseFilterEnum.Ignore };
+            _ui.Root.AddSibling(menus);
+            menus.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            _settingsView = new SettingsView(menus, _settings, ApplySettings);
             Binds.Load();
-            _controlsView = new ControlsView(_ui.Root);
-            _gameMenu = new GameMenuView(_ui.Root, () => GetTree().Quit(0), () => _settingsView.Show(true), LeaveToSelect, CanLeaveToSelect, () => _controlsView.Show(true));
+            _controlsView = new ControlsView(menus);
+            _settingsView.Back = _controlsView.Back = ToggleGameMenu;
+            _gameMenu = new GameMenuView(menus, () => GetTree().Quit(0), () => _settingsView.Show(true), LeaveToSelect, CanLeaveToSelect, () => _controlsView.Show(true));
             // The rig fixes its own window (--resolution, headless shots), so
             // the saved display mode is for a player's session only.
             if (!Rigged) ApplySettings();
@@ -1034,6 +1109,8 @@ namespace SpaceAdventure.Game
             // -uiShot <path>: save a screenshot once the world settles, the
             // review artifact for C60 (test/out/ui/) and the only eyes a
             // headless agent has.
+            if (Arg("-rigFerry") is string ferryShots) _ = RigFerry(ferryShots).ContinueWith(t => GD.PrintErr($"ferry: {t.Exception}"), System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted); // Shuttle.cs
+            if (Arg("-rigTravel") is string outside) _ = RigTravel(double.Parse(outside, CultureInfo.InvariantCulture)); // Travel.cs
             string shot = Arg("-uiShot");
             if (shot != null && fakeChars != null) _ = SaveSelectShot(shot);
             else if (shot != null) _ = SaveUiShot(shot);
@@ -1042,7 +1119,26 @@ namespace SpaceAdventure.Game
         public override void _ExitTree()
         {
             _net?.Dispose();
+            _record?.GetRecording()?.SaveToWav(Arg("-recordAudio"));
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
+            if (!AssetRegistry.FinishReading(5000)) GD.Print("quit: still reading a model");
+            // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
+            if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
+            StopCollecting();
+        }
+
+        /// <summary>
+        /// The last thing before the engine takes its C# side down (#362). An object that
+        /// was collected but not finalized yet is one the engine does not dispose of; its
+        /// finalizer then calls into a language that is gone, and the process aborts.
+        /// So: no collection from here on, and the finalizers already waiting run now.
+        /// Not for ever, should one of them wait for this thread.
+        /// </summary>
+        private static void StopCollecting()
+        {
+            try { GC.TryStartNoGCRegion(32 << 20); }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException) { GD.Print($"quit: {e.Message}"); }
+            if (!System.Threading.Tasks.Task.Run(GC.WaitForPendingFinalizers).Wait(2000)) GD.Print("quit: finalizers still running");
         }
 
         /// <summary>A bind waiting for its key takes the next press before the GUI or the game sees it.</summary>
@@ -1050,7 +1146,14 @@ namespace SpaceAdventure.Game
         {
             if (_controlsView?.Listening != null && e is InputEventKey k && k.Pressed && !k.Echo)
             {
-                _controlsView.Capture(k.PhysicalKeycode);
+                _controlsView.Capture(k.PhysicalKeycode == Key.None ? k.Keycode : k.PhysicalKeycode);
+                GetViewport().SetInputAsHandled();
+            }
+            else if (privateStation != null && !privateStation.Descending &&
+                e is InputEventKey { Pressed: true, Echo: false } key &&
+                (key.PhysicalKeycode == Key.Escape || key.Keycode == Key.Escape))
+            {
+                privateStation.Escape();
                 GetViewport().SetInputAsHandled();
             }
         }
@@ -1105,7 +1208,9 @@ namespace SpaceAdventure.Game
             }
 
             DrainNetwork();
+            TravelFrame();
             if (CharacterRefused()) { CloseStation(); return; }
+            if (WaitingForWorld()) return;
             if (privateStation?.Descending == true)
             {
                 if (!FinishLanding(delta)) return;
@@ -1114,7 +1219,8 @@ namespace SpaceAdventure.Game
             }
             if (privateStation != null)
             {
-                if (Godot.Input.IsKeyPressed(Key.F10))
+                privateStation.SyncMenu();
+                if (Godot.Input.IsKeyPressed(Key.F10) && !StationMenuOpen)
                 {
                     CloseStation();
                     if (CanLeaveToSelect()) LeaveToSelect();
@@ -1144,10 +1250,10 @@ namespace SpaceAdventure.Game
             // old "Esc frees the cursor" latch is gone.
             if (_input.Pressed(Key.Escape))
             {
-                if (_locker?.Inspecting == true) _locker.Show(false);
-                else if (ModalOpen || _map.Open) CloseAllPanels();
-                else _gameMenu.Show(true);
+                if (_locker?.Inspecting == true || _locker?.InSection == true) _locker.Show(false);
+                else ToggleGameMenu();
             }
+            _input.Muted |= _gameMenu.Open || _settingsView.Open || _controlsView.Open;
             if (_input.Pressed(Key.F3)) _hud.DebugOpen = !_hud.DebugOpen;
             if (_input.Pressed(Binds.Of("map"))) _map.Toggle();
             // R reloads when a gun is worn; the server would refuse otherwise,
@@ -1160,14 +1266,15 @@ namespace SpaceAdventure.Game
                 _character.WieldMelee = !_character.WieldMelee;
                 _net.Send(Character.WieldCmd(NextCmdSeq(), _character.WieldMelee));
             }
-            if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
+            if (Piloting) { if (_input.Pressed(Binds.Of("reload"))) CruiseKey(_input.Held(Binds.Of("back")) ? -1 : 0); } // Cruise.cs: the pilot's R is the cruise drive's
+            else if (_input.Pressed(Binds.Of("reload")) && !_selfDowned && _character.Held == _character.Primary && _character.Defs.Item(_character.Primary)?.Weapon != null)
             {
                 _net.Send(Character.ReloadCmd(NextCmdSeq()));
                 // Cosmetic and local, like the muzzle flash: the arms time
                 // themselves to the weapon's reload_time.
                 double rt = Phase32ReloadPressed(); // Phase 32: the folded reload_time, shots held until it ends
                 _viewModel.Reload(rt > 0 ? rt : 2.0);
-                _sfx.Reload(rt > 0 ? rt : 2.0);
+                _sfx.Reload(rt > 0 ? rt : 2.0, _character.Defs.HoldSuffix(_character.Primary) == "_pistol");
             }
             // Phase 13: 1–5 Q E T Z X fire the hotbar; Shift picks the second
             // row (Shift is also sprint — a hotkey while sprinting fires the
@@ -1176,18 +1283,10 @@ namespace SpaceAdventure.Game
             foreach (Key k in Hotbar.Keys)
                 if (_input.Pressed(k)) FireHotbar(Hotbar.SlotFor(k, _hotbarView.Shift));
             if (_input.Pressed(Binds.Of("bags"))) ToggleLocker(false);
-            if (_input.Pressed(Binds.Of("sheet"))) ToggleLocker(true);
             if (_input.Pressed(Binds.Of("journal")))
             {
-                bool open = !_journalView.Open;
-                _journalView.Show(open);
-                if (open)
-                {
-                    _partyView.Show(false);
-                    uint board = NearestBoard();
-                    if (board != 0)
-                        _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{board}}}"));
-                }
+                if (_journalView.Open) _journalView.Show(false);
+                else OpenJournal();
             }
             if (_input.Pressed(Binds.Of("party")))
             {
@@ -1208,6 +1307,7 @@ namespace SpaceAdventure.Game
             // The pilot's mouse steers the ship, never the view (GDD:
             // hull-fixed camera). Accumulate the raw delta for SendTick.
             bool captured = Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Captured;
+            MoveOrigin(Frame.OriginFor(Frame.Where(_camera.GlobalPosition)));
             bool piloting = Piloting;
             _fps.MouseLookEnabled = captured && !piloting;
             if (piloting && captured) _mouseAccum += _input.MouseDelta;
@@ -1221,6 +1321,11 @@ namespace SpaceAdventure.Game
                 if (SeatKind == EntityType.Ship && _ship.Ready) upPos = _ship.State.Pos;
                 else if (_rover.Ready) upPos = _rover.State.Pos;
             }
+            // A passenger of a ship looks about in its cabin. At a border the
+            // ship is unknown for a moment: the cabin stays as it was.
+            if (_seat <= 1 || SeatKind == EntityType.Vehicle) _fps.Ride(null, Frame.ToGodot(upPos.Normalized()));
+            else if (SeatKind == EntityType.Ship && _views.TryGet(_seatVehicle, out EntityView cabin) && cabin.Root != null)
+                _fps.Ride(cabin.Root.GlobalBasis, Frame.ToGodot(upPos.Normalized()));
             _fps.RecoilEnabled = _seat == 0;
             LocalInput li = _fps.Sample(upPos.Normalized(), state.Facing);
             RigInput(ref li);
@@ -1246,8 +1351,8 @@ namespace SpaceAdventure.Game
             // does not immediately reopen it on the same key press.
             if (_seat == 0)
             {
-                Vector3 eye = Frame.ToGodot(state.Pos);
-                eye += eye.Normalized() * FpsController.EyeHeight;
+                Vector3 eye = Frame.Draw(state.Pos);
+                eye += Frame.Up(eye) * FpsController.EyeHeight;
                 _interact._selfId = _net.EntityId;
                 _interact.Update(eye, Frame.ToGodot(li.Look));
             }
@@ -1260,10 +1365,20 @@ namespace SpaceAdventure.Game
             else if (_deliverView.Open && _deliverView.Site != 0 && OutOfCounterRange(_deliverView.Site)) _deliverView.Show(false);
             else if (Clock.Now > _noticeUntil) _interact.Notice = "";
             // After the clear above, or the hint is wiped the frame it is set.
-            if (_seat != 0 && Clock.Now > _noticeUntil) _interact.Notice = SeatKind == EntityType.Ship ? "F  ·  exit ship" : "F  ·  exit rover";
-            if (_locker?.Chest != null && !_chestView.Open) CloseLocker();
-            if (li.InteractPressed && _locker == null && !_map.Open && !(_bagsView.Open || _sheetView.Open)) OnInteract();
+            bool seatHint = _seat != 0 && Clock.Now > _noticeUntil;
+            if (seatHint) _interact.Notice = SeatHint();
+            else _hintShows = 1;
+            if (_seat == 0) _hint = default; // the next seat says it again
+            if (_lootView.Open && !_lootView.Waiting && OutOfCounterRange(_lootView.Target, 1.65f)) _lootView.Show(false);
+            if ((_locker?.Chest != null && !_chestView.Open) || (_locker?.Paired == true && !CounterOpen)) CloseLocker();
+            if (li.InteractPressed && !_map.Open && !(_bagsView.Open || _sheetView.Open))
+            {
+                if (CounterOpen) CloseAllPanels();
+                else if (_locker == null) OnInteract();
+            }
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
+            LockKeyFrame();
+            SeatPressFrame(li.InteractHeld || _rigHoldF);
 
             Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
             Phase33Frame(); // the machine panel's poll, bar and walk-away close
@@ -1271,9 +1386,14 @@ namespace SpaceAdventure.Game
             ArmsFrame(); // Boot.Arms: downed bodies' clips; the rig's third-person stand-in (-uiThird)
             _timeline.OneWaySeconds = _net.RttMs > 0 ? _net.RttMs / 2000.0 : 0.0;
             _views.Render(_timeline, _net.EntityId);
+            _structures.Hoist?.Pose(_timeline.RenderSeconds);
+            _structures.Conveyor?.Pose(_timeline.RenderSeconds);
+            _structures.Crane?.Pose(_timeline.RenderSeconds);
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
+            FerryFrame((float)delta);
             _views.PlaceSeated();   // after the vehicle you drive has moved
+            _views.TurnWheels();
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
             _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(-0.10f, 0.30f, 0.05f); // above and a little left of the eye: lights the top and the left flank the hip pose turns to the eye (framing pass)
 
@@ -1306,7 +1426,7 @@ namespace SpaceAdventure.Game
             }
             _viewModel.ArmsVisible = CanShoot && !_selfDowned;
             string held = _character.Held;
-            bool holding = CanShoot && !_selfDowned && !string.IsNullOrEmpty(held);
+            bool holding = CanShoot && !_selfDowned && _craftRecipe == "" && !_gatherHands && !string.IsNullOrEmpty(held);
             _viewModel.Hold(holding ? _views.Defs.ItemAsset(held) : "", holding ? _views.Defs.HoldSuffix(held) : "");
             _viewModel.BodyVisible = _seat == 0 && !_selfDowned; // downed: the eye is on the ground, inside the standing body
             State body = _predictor.State;
@@ -1360,10 +1480,10 @@ namespace SpaceAdventure.Game
         {
             if (_seat != 0)
             {
-                // Always available, at any speed (GDD; C32).
-                _net.Send(Encode.Disembark());
+                PressInSeat();
                 return;
             }
+            if (_breaching) { _net.Send(Encode.Cmd(NextCmdSeq(), Op.GatherCancel, "{}")); return; }
             if (Phase31Swallows()) return; // downed, or F on a downed body (Phase31Frame holds it)
             if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); return; }
             if (_benchView.Open) { _benchView.Show(false); return; }
@@ -1373,6 +1493,10 @@ namespace SpaceAdventure.Game
             if (_interact.Target == 0) return;
             switch (_interact.TargetType)
             {
+                case EntityType.Loot:
+                    _lootView.Inspect(_interact.Target, _views.TryGet(_interact.Target, out var loot) && loot.CorpseSource != 0);
+                    if (_locker == null) ToggleLocker(false);
+                    break;
                 case EntityType.Node:
                     // Phase 12: the channel is the server's; the reply's
                     // duration starts the bar, gather_end ends it.
@@ -1396,11 +1520,9 @@ namespace SpaceAdventure.Game
                     _interact.Notice = "invite sent";
                     _noticeUntil = Clock.Now + 2;
                     break;
-                case EntityType.Npc when _views.TryGet(_interact.Target, out var tv) && tv.Label == "npc.dispatcher":
-                    // The dispatcher is a BOARD, not a shop: E opens the
-                    // journal and asks for the offers.
-                    _journalView.Show(true);
-                    _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{_interact.Target}}}"));
+                case EntityType.Npc when _views.TryGet(_interact.Target, out var tv) &&
+                    (tv.Label == "npc.dispatcher" || (tv.Label == "npc.quartermaster" && _character.Defs.Planet?.Id == "haven")):
+                    OpenJournal(tv.Id);
                     break;
                 case EntityType.Vehicle:
                 case EntityType.Ship:
@@ -1440,7 +1562,7 @@ namespace SpaceAdventure.Game
                 RenderSmoother sm = ship ? _ship.Smooth : _rover.Smooth;
                 Vec3 p = sm.Pos;
                 Quat q = sm.Rot;
-                hull = new Transform3D(Frame.BasisOf(q), Frame.ToGodot(p));
+                hull = new Transform3D(Frame.BasisOf(q), Frame.Draw(p));
                 if (haveView) vv.Root.GlobalTransform = hull;
             }
             else if (haveView)
@@ -1449,18 +1571,16 @@ namespace SpaceAdventure.Game
             }
             else return; // no vehicle row seen yet; keep last camera pose
 
-            var table = ship ? ShipSeatEye : RoverSeatEye;
-            int seat = _seat < table.Length ? _seat : 1;
-            _camera.GlobalPosition = hull * Frame.ToGodot(table[seat]);
+            _camera.GlobalPosition = hull * Frame.ToGodot(VehicleOf(_seatVehicle)?.Eye(_seat) ?? new Vec3(0, 1.6, 0));
 
             // The pilot's camera is hull-fixed: orientation IS the ship's
             // attitude, the mouse steers the ship, not the view (GDD "Camera
             // and rig"). The ship's forward is +Z and a Camera3D looks down
             // −Z, so the hull basis is turned about its own up first.
             if (ship && _seat == 1) _camera.GlobalBasis = hull.Basis * Frame.ModelFlip;
+            else if (ship) _fps.CarryCamera(hull.Basis);
         }
 
-        private const double PulseRecoilV = 0.32;   // the pulse rifle's recoil_v: the arms' kick is scaled against it
 
         /// <summary>Right mouse aims, only while the world has the pointer (a free cursor's right-click belongs to the bags and the hotbar).</summary>
         private bool AimHeld(bool captured) => _rigAim || (CanShoot && Swung == null && _input.RightButtonHeld && captured);
@@ -1481,28 +1601,14 @@ namespace SpaceAdventure.Game
         {
             bool gun = _seat == 0 && _viewModel.Armed && Swung == null && !_hud.Dead && !_selfDowned;
             bool aim = gun && AimHeld(captured) && !_viewModel.Lowered;
-            if (gun && li.FirePressed && (li.ActionMask & Net.Action.Sprint) != 0) _sprintHoldUntil = Clock.Now + FireEndsSprintFor;
-            if (aim || (gun && Clock.Now < _sprintHoldUntil)) li.ActionMask &= ~Net.Action.Sprint;
-            if (aim) li.ActionMask |= Net.Action.Aim;
+            ApplyGunActions(ref li,gun,aim,ref _sprintHoldUntil);
         }
 
-        /// <summary>One local gun shot: the view's kick (on foot) and the predicted cone's bloom.</summary>
-        private void LocalShotRecoil(WeaponDef wd, bool aimed)
+        internal static void ApplyGunActions(ref LocalInput li, bool gun, bool aim, ref double sprintHoldUntil)
         {
-            double now = Clock.Now;
-            if (_seat == 0)
-            {
-                bool first = _fps.Recoil.BurstOver(now);
-                // A burst drifts one way, like a pattern; each burst rolls its own.
-                if (first) _recoilBias = (_recoilRng.Next(2) == 0 ? -1 : 1) * (0.5 + 0.5 * _recoilRng.NextDouble());
-                var (up, side) = ViewRecoil.ShotKick(wd, first, aimed, _recoilBias, _recoilRng.NextDouble() * 2 - 1);
-                // Phase 30: a worn weapon kicks harder, as the server's spread grows (ViewModel.WearScale).
-                float wear = 1f; // Phase 32: wear is in the folded table (WeaponFold) wd already is
-                _fps.Kick((float)up * wear, (float)side * wear, ViewRecoil.SettleDelay(wd.FireInterval), wd.RecoilRecover);
-            }
-            if (_character.Primary != _coneWeapon) { _cone.Reset(); _coneWeapon = _character.Primary; }
-            _cone.Shot(wd, now, ConeStance(wd, aimed));
-            _localShots++;
+            if (gun && li.FirePressed && (li.ActionMask & Net.Action.Sprint) != 0) sprintHoldUntil = Clock.Now + FireEndsSprintFor;
+            if (aim || (gun && Clock.Now < sprintHoldUntil)) li.ActionMask &= ~Net.Action.Sprint;
+            if (aim) li.ActionMask |= Net.Action.Aim;
         }
 
         /// <summary>The server's stance rule on the predicted body (a seat: 1).</summary>
@@ -1534,13 +1640,17 @@ namespace SpaceAdventure.Game
                     YawRate = yaw,
                     PitchRate = pitch,
                     Boost = (li.ActionMask & Net.Action.Sprint) != 0,
+                    Cruise = _cruiseOn,
                 };
+                RigPilot(ref finp); // Travel.cs
                 _ship.Colliders = WithMovingBodies(_seatVehicle);
+                _ship.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _ship.Apply(_seq, finp);
+                CruiseStepped(finp.Thrust);
                 _net.Send(Encode.Input(
                     (float)finp.Thrust, (float)finp.Roll,
                     (float)finp.YawRate, (float)finp.PitchRate, 0,
-                    finp.Boost ? Net.Action.Boost : (ushort)0, _seq, 1));
+                    (ushort)((finp.Boost ? Net.Action.Boost : 0) | (finp.Cruise ? Net.Action.Cruise : 0)), _seq, 1));
                 return;
             }
             if (_seat == 1)
@@ -1549,6 +1659,7 @@ namespace SpaceAdventure.Game
                 // key is throttle, strafe keys steer (PROTOCOL "input").
                 double throttle = li.MoveY, steer = li.MoveX;
                 _rover.Colliders = WithMovingBodies(_seatVehicle);
+                _rover.Hull = VehicleOf(_seatVehicle)?.Spheres;
                 _rover.Apply(_seq, throttle, steer);
                 _net.Send(Encode.Input((float)throttle, (float)steer, 0, 0, 0, 0, _seq, 2));
                 return;
@@ -1604,9 +1715,9 @@ namespace SpaceAdventure.Game
             // its interval; the server resolves who the arc touches.
             if (Swung is MeleeDef melee)
             {
-                if (li.FirePressed && _viewModel.Armed && _seat == 0 && Clock.Now >= _nextFireAt)
+                if (li.FirePressed && _viewModel.Armed && _seat == 0 && Clock.Now >= _gunplay.NextFireAt)
                 {
-                    _nextFireAt = Clock.Now + (melee.Interval > 0 ? melee.Interval : 0.6);
+                    _gunplay.NextFireAt = Clock.Now + (melee.Interval > 0 ? melee.Interval : 0.6);
                     _net.Send(Encode.Fire(_seq, (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z));
                     _viewModel.Swing(_character.Defs.SwingClip(_character.Held), melee.Interval > 0 ? melee.Interval : 0.6);
                     _sfx.Swing(melee.Hands >= 2);
@@ -1614,24 +1725,16 @@ namespace SpaceAdventure.Game
             }
             // No shot while the gun is still in its sprint or lowered pose:
             // the press ended the sprint (GunplayInput), the gun comes up, then it fires.
-            else if (li.FirePressed && _viewModel.Armed && CanShoot && _character.Magazine != 0 && Clock.Now >= _nextFireAt
-                     && (_seat != 0 || _viewModel.GunUp) && !Phase32Reloading)
+            else if (li.FirePressed && _viewModel.Armed && CanShoot)
             {
-                WeaponDef wd = _character.PrimaryWeapon; // Phase 32: folded (attachments, ammo, wear)
-                double fi = wd?.FireInterval ?? 0;
-                _nextFireAt = Clock.Now + (fi > 0 ? fi : FireIntervalSeconds);
+                WeaponDef wd = _character.PrimaryWeapon;
+                if (!_gunplay.Trigger(wd, _character.Magazine, _seat != 0 || _viewModel.GunUp, Phase32Reloading, _sfx)) return;
                 _net.Send(Encode.Fire(_seq, (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z));
-                if (!(wd?.NoFlash ?? false)) _fx.OnLocalFire(_viewModel.Muzzle, _viewModel.Layers); // Phase 32: a suppressor shows none
-                // The arms kick (scaled by the gun's climb against the pulse
-                // rifle's) and, on foot, the view does too (Phase 28 recoil).
-                _viewModel.Fire(wd != null && wd.RecoilV > 0 ? (float)(wd.RecoilV / PulseRecoilV) : 1f);
-                if (wd != null) LocalShotRecoil(wd, (li.ActionMask & Net.Action.Aim) != 0);
-                _sfx.OwnShot(_character.Primary, Phase32Loudness(_character.Primary, wd)); // Phase 32: folded sound_radius over the bare gun's
-            }
-            else if (li.FirePressed && _viewModel.Armed && CanShoot && _character.Magazine == 0 && Clock.Now >= _nextFireAt)
-            {
-                _nextFireAt = Clock.Now + 0.3;   // an empty gun clicks, it does not rattle
-                _sfx.DryFire();
+                bool aimed = (li.ActionMask & Net.Action.Aim) != 0;
+                _gunplay.Fire(_character.Primary,wd,aimed,wd == null ? 1 : ConeStance(wd,aimed),
+                    _seat == 0 ? _fps : null, _viewModel,_fx);
+                if (wd != null) _localShots++;
+                _sfx.OwnShot(_character.Primary, Phase32Loudness(_character.Primary, wd));
             }
         }
 
@@ -1656,6 +1759,8 @@ namespace SpaceAdventure.Game
 
         private void HandleFrame(Net.Frame frame)
         {
+            if (frame.Type == Msg.HelloAck) MoveOrigin(Vec3.Zero); // a new world, or our own training deck
+            if (_mesh && TravelFrame(frame)) return; // Travel.cs
             switch (frame.Type)
             {
                 case Msg.Station:
@@ -1663,16 +1768,16 @@ namespace SpaceAdventure.Game
                     break;
                 case Msg.Terrain:
                 {
-                    if (privateStation != null)
+                    if (LoadingSurface || privateStation != null)
                     {
-                        privateStation.BeginDescent();
+                        privateStation?.BeginDescent();
                         _landingProgress = 5;
                         _landed = false;
                     }
                     _orbitalDeployed = false;
                     _serverNotice = null; // a new world: that restart is over
                     TerrainMsg t = Decode.Terrain(frame.Reader);
-                    _terrain = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
+                    _terrain = WithDecks(TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax));
                     _sfx.Terrain = _terrain;
                     _hudView.Terrain = _terrain;
                     LoadStage(BuildWorld());
@@ -1692,12 +1797,10 @@ namespace SpaceAdventure.Game
                             Rot = new Quat(rows[i].QuatX, rows[i].QuatY, rows[i].QuatZ, rows[i].QuatW),
                         };
                     }
-                    _predictor.SetColliders(_colliders);
                     // Same array to the predictor and to the renderer, so what
                     // you walk into is what you can see.
                     _structures.Build(_colliders);
-                    _sfx.Colliders = _colliders;   // and what you hear through
-                    _hudView.Colliders = _colliders;   // and whose health bar you see
+                    UseColliders(_colliders);
                     GD.Print($"colliders: {_colliders.Length}");
                     break;
                 }
@@ -1705,16 +1808,11 @@ namespace SpaceAdventure.Game
                     // Drawn by Structures; the solid ones collide.
                 {
                     var props = Decode.Props(frame.Reader);
-                    LoadStage(_structures.BuildProps(props, privateStation?.Descending == true));
+                    LoadStage(_structures.BuildProps(props, LoadingSurface));
                     // ...and, since full collision, the solid ones are walls
                     // (sim/props.go): prediction pushes out of them as the
                     // server does.
-                    var solid = new List<Sim.Collider>();
-                    foreach (var p in props)
-                        if (Sim.Collide.PropCollider(p.Asset, new Vec3(p.PosX, p.PosY, p.PosZ),
-                                new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW), p.Scale, out Sim.Collider c))
-                            solid.Add(c);
-                    _propColliders = solid.ToArray();
+                    _propColliders = SolidProps(props);
                 }
                     break;
                 case Msg.Defs:
@@ -1725,6 +1823,11 @@ namespace SpaceAdventure.Game
                     Defs defs = Decode.Defs(frame.Reader);
                     _character.Defs = defs;
                     _views.Defs = defs;
+                    if (_mesh) TravelDefs(defs); // Travel.cs
+                    SkyDefs(defs);
+                    // The surface handshake sends terrain before planet definitions.
+                    if (defs.Planet?.Id == "haven" && _planet != null && !_planet.HasNode("TidalFlats"))
+                        LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed));
                     // The wallet and the worn set are only ever pushed in a
                     // reply, so ask once now: the credits and ammo boxes read
                     // "—" until the first shop or reload otherwise.
@@ -1740,7 +1843,7 @@ namespace SpaceAdventure.Game
                 case Msg.Snapshot:
                 {
                     Snapshot snap = Decode.Snapshot(frame.Reader);
-                    if (privateStation?.Descending == true && !_landed &&
+                    if (LoadingSurface && _worldBuilt && !_landed &&
                         Array.Exists(snap.Entities, row => row.Id == _net.EntityId))
                     {
                         _landed = true;
@@ -1796,9 +1899,10 @@ namespace SpaceAdventure.Game
                             // (players first), so _seat is already current.
                             var pos = new Vec3(row.PosX, row.PosY, row.PosZ);
                             var vel = new Vec3(row.VelX, row.VelY, row.VelZ);
+                            _seatAtRest = row.Grounded && vel.Length < 0.5;
                             var q = new Quat(row.QuatX, row.QuatY, row.QuatZ, row.QuatW);
                             if (SeatKind == EntityType.Ship)
-                                _ship.Reconcile(pos, vel, q, row.Grounded, row.Space, snap.AckSeq);
+                                _ship.Reconcile(pos, vel, q, row.Grounded, row.Space, snap.AckSeq, row.Cruising, row.Charging);
                             else
                                 _rover.Reconcile(pos, vel, q, row.Grounded, snap.AckSeq);
                         }
@@ -1823,7 +1927,7 @@ namespace SpaceAdventure.Game
                             if (ev.EntityId != _net.EntityId && ev.Data.Length >= 12)
                             {
                                 var sr = new WireReader(ev.Data);
-                                Vector3 from = Frame.ToGodot(new Vec3(sr.ReadF32(), sr.ReadF32(), sr.ReadF32()));
+                                Vector3 from = Frame.Draw(new Vec3(sr.ReadF32(), sr.ReadF32(), sr.ReadF32()));
                                 _sfx.ShotAt(from, _views.TryGet(ev.EntityId, out var shooter) ? shooter.EquippedItem : "", Phase32Loudness(ev.EntityId)); // Phase 32: a suppressor carries less
                             }
                             break;
@@ -1833,7 +1937,7 @@ namespace SpaceAdventure.Game
                             {
                                 var hr = new WireReader(ev.Data);
                                 hr.ReadU32();
-                                _sfx.ImpactAt(Frame.ToGodot(new Vec3(hr.ReadF32(), hr.ReadF32(), hr.ReadF32())));
+                                _sfx.ImpactAt(Frame.Draw(new Vec3(hr.ReadF32(), hr.ReadF32(), hr.ReadF32())));
                             }
                             _views.OnHit(ev.EntityId);
                             OnHitFeedback(ev);
@@ -1844,6 +1948,7 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.MissionComplete:
                             _missionLog.OnComplete(WireReader.Utf8.GetString(ev.Data));
+                            _sfx.Play("ui.complete");
                             // The event carries the reward, not the total: ask for the wallet now.
                             if (_missionLog.TakeWalletStale()) _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
                             if (_journalView.Open) _journalView.Rebuild();
@@ -1854,6 +1959,7 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.MissionShared:
                             _missionLog.OnShared(WireReader.Utf8.GetString(ev.Data));
+                            _sfx.Play("ui.notify");
                             if (_journalView.Open) _journalView.Rebuild();
                             break;
                         case EventId.PartyUpdate:
@@ -1862,12 +1968,14 @@ namespace SpaceAdventure.Game
                             break;
                         case EventId.PartyInvited:
                             _partyState.OnInvited(WireReader.Utf8.GetString(ev.Data));
+                            _sfx.Play("ui.notify");
                             if (_rigAutoParty)
                                 _net.Send(Encode.Cmd(NextCmdSeq(), Op.PartyRespond, "{\"accept\":true}"));
                             if (_partyView.Open) _partyView.Rebuild();
                             break;
                         case EventId.SkillXP:
                             _skills.OnXP(WireReader.Utf8.GetString(ev.Data), (float)Clock.Now);
+                            if (WireReader.Utf8.GetString(ev.Data).Contains("\"leveled\":true")) _sfx.Play("ui.objective");
                             if (_skillsView.Open) _skillsView.Rebuild();
                             if (_benchView.Open) _benchView.Rebuild();
                             break;
@@ -1884,7 +1992,7 @@ namespace SpaceAdventure.Game
                         {
                             // A thrown charge burst: pos, radius, item id.
                             var xr = new WireReader(ev.Data);
-                            Vector3 at = Frame.ToGodot(new Vec3(xr.ReadF32(), xr.ReadF32(), xr.ReadF32()));
+                            Vector3 at = Frame.Draw(new Vec3(xr.ReadF32(), xr.ReadF32(), xr.ReadF32()));
                             float radius = xr.ReadF32();
                             string what = WireReader.Utf8.GetString(ev.Data, 16, ev.Data.Length - 16);
                             _fx.OnExplosion(at, radius, what);
@@ -1912,7 +2020,8 @@ namespace SpaceAdventure.Game
                             OnDownedEvent(ev); // Phase 31
                             break;
                         case EventId.ChannelEnd:
-                            OnReviveChannelEnd(WireReader.Utf8.GetString(ev.Data)); // Phase 31
+                            if (!OnBreachEnd(WireReader.Utf8.GetString(ev.Data)))
+                                OnReviveChannelEnd(WireReader.Utf8.GetString(ev.Data)); // Phase 31
                             break;
                         case EventId.Worn:
                         {
@@ -1951,6 +2060,18 @@ namespace SpaceAdventure.Game
                             }
                             break;
                         }
+                        case EventId.Vehicles:
+                            OnVehicles(WireReader.Utf8.GetString(ev.Data));
+                            break;
+                        case EventId.Ferry:
+                            OnFerry(WireReader.Utf8.GetString(ev.Data));
+                            break;
+                        case EventId.VehicleAlarm:
+                            OnVehicleAlarm(WireReader.Utf8.GetString(ev.Data));
+                            break;
+                        case EventId.VehicleTaken:
+                            OnVehicleTaken(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.Equipped:
                         {
                             Phase32Equipped(ev.EntityId, WireReader.Utf8.GetString(ev.Data)); // Phase 32: the fitted tail, before the view re-holds
@@ -1969,19 +2090,20 @@ namespace SpaceAdventure.Game
                 case Msg.SeatResult:
                 {
                     SeatResult sr = Decode.SeatResult(frame.Reader);
-                    ushort crew = _views.TryGet(sr.EntityId, out var sv) && sv.Type == EntityType.Ship
-                        ? (ushort)3 : (ushort)2;
-                    if (sr.Result == SeatResult.Occupied && sr.Seat < crew)
+                    int crew = VehicleOf(sr.EntityId)?.Seats.Count ?? 0;
+                    if (sr.Result == SeatResult.Occupied && sr.Seat < crew && _seat == 0)
                     {
                         // That seat is taken — walk down the bench.
                         _net.Send(Encode.Board(sr.EntityId, (ushort)(sr.Seat + 1)));
                     }
+                    else if (sr.Result == SeatResult.Locked && _seat == 0 && DoorShut(sr.EntityId, sr.Seat)) { }
                     else if (!sr.Ok)
                     {
                         _interact.Notice = sr.Result switch
                         {
                             SeatResult.Occupied => "seat taken",
                             SeatResult.OutOfRange => "too far away",
+                            SeatResult.Locked => IsFerry(sr.EntityId) ? "the ramp is closed" : VehicleRules.NotYours,
                             _ => "can't do that",
                         };
                         _noticeUntil = Clock.Now + 2;
@@ -2006,9 +2128,13 @@ namespace SpaceAdventure.Game
                     Phase32Result(r); // Boot.Phase32.cs: mod / ammo replies, the reload's reload_time
                     if (Phase33Result(r)) { } // Boot.Phase33.cs: the machine op, and a machine's buffer moves
                     else if (r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.PickUp) OnStructureResult(r);
+                    if (r.Opcode == Op.VehicleLock) OnLockResult(r);
+                    if (r.Opcode == Op.VehicleBreach) OnBreachResult(r);
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
+                    if (r.Opcode == Op.Loot) OnLootResult(r);
                     if (r.Opcode == Op.Use) OnUseResult(r);
+                    if (r.Ok && r.Opcode == Op.Inventory) ReadBenchOrder(r.Body, out _);
                     if (r.Opcode == Op.Craft) OnCraftResult(r);
                     if (r.Opcode == Op.Revive || r.Opcode == Op.Execute || r.Opcode == Op.GiveUp) OnReviveResult(r); // Phase 31
                     if (r.Opcode == Op.Chat && !r.Ok)
@@ -2041,7 +2167,7 @@ namespace SpaceAdventure.Game
                         if (_journalView.Open) _journalView.Rebuild();
                     }
                     if (r.Opcode == Op.Skills && r.Ok) _skills.OnSheet(r.Body);
-                    if (r.Opcode is Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.ChestPut or Op.ChestTake)
+                    if (r.Opcode is Op.ShopBuy or Op.ShopBuyback or Op.Inventory or Op.Equip or Op.Use or Op.Place or Op.Drop or Op.Loot or Op.ChestPut or Op.ChestTake or Op.ShopSell or Op.Craft or Op.Skills)
                         _locker?.Refresh();
                     if (_skillsView.Open) _skillsView.Rebuild();
                     if (_shopView.Open) _shopView.Rebuild();
@@ -2054,6 +2180,16 @@ namespace SpaceAdventure.Game
                     break;
                 }
             }
+        }
+
+        private static Sim.Collider[] SolidProps(Prop[] props)
+        {
+            var solid = new List<Sim.Collider>();
+            foreach (var p in props)
+                if (Sim.Collide.PropCollider(p.Asset, new Vec3(p.PosX, p.PosY, p.PosZ),
+                        new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW), p.Scale, out Sim.Collider c))
+                    solid.Add(c);
+            return solid.ToArray();
         }
 
         private IEnumerable<int> BuildWorld()
@@ -2069,8 +2205,12 @@ namespace SpaceAdventure.Game
                 GD.PushWarning($"sky unavailable, keeping the flat environment: {e.Message}");
             }
             yield return 20;
+            var surface = new ArrayMesh();
+            foreach (int stage in TerrainMesh.Build(surface, _terrain, _material, _net.WorldSeed))
+                yield return stage;
             _planet?.QueueFree();
-            _planet = TerrainMesh.Build(_terrain, _material, this, _net.WorldSeed);
+            _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
+            _scenery.AddChild(_planet);
             yield return 35;
             _predictor.Seed(_terrain, _colliders);
             _rover.Seed(_terrain);
@@ -2138,17 +2278,21 @@ namespace SpaceAdventure.Game
         {
             switch (name)
             {
-                case "bags": case "backpack": OpenPanel(_bagsView, _sheetView); break;
-                case "sheet": case "character": OpenPanel(_sheetView, _bagsView); break;
+                case "bags": case "backpack": ToggleLocker(false); break;
+                case "sheet": case "character": ToggleLocker(true); break;
                 case "map": _map.Toggle(); break;
-                case "journal": _journalView.Show(true); break;
+                case "journal": OpenJournal(); break;
                 case "party": _partyView.Show(true); break;
                 case "skills": ToggleSkills(); break;
                 case "debug": _hud.DebugOpen = true; break;
                 case "menu": _gameMenu.Show(true); break;
-                case "bench": _benchView.Bench = 0; _benchView.Station = "bench"; _benchView.Show(true); break;
-                case "forge": _benchView.Bench = 0; _benchView.Station = "forge"; _benchView.Show(true); break;
-                case "craft": _bagsView.ShowCraft(true); OpenPanel(_bagsView, _sheetView); _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}")); break;
+                case "bench": case "forge":
+                    _benchView.Bench = 0; _benchView.Station = name; _benchView.Show(true);
+                    if (_locker == null) ToggleLocker(false);
+                    break;
+
+                case "craft": if (_locker==null) ToggleLocker(false); _locker.Craft?.Invoke(); break;
+                case "stats": if (_locker==null) ToggleLocker(false); _locker.Stats?.Invoke(); break;
                 case "settings": _settingsView.Show(true); break;
                 case "controls": _controlsView.Show(true); break;
                 default: if (!OpenPhase30Panel(name) && !OpenPhase31Panel(name) && !OpenPhase32Panel(name)) OpenPhase33Panel(name); break; // Boot.Phase30.cs, Boot.Phase31.cs, Boot.Phase33.cs
@@ -2164,7 +2308,9 @@ namespace SpaceAdventure.Game
             _hudView.SetVitals(_hud.Health, 100);
             _hudView.SetDeath(_hud.Dead ? _hud.RespawnIn : -1);
             _hudView.SetAmmo(_character.Magazine, _character.Reserve,
-                _character.Magazine >= 0 && !string.IsNullOrEmpty(_character.Primary) && _character.Held == _character.Primary);
+                _character.Magazine >= 0 && !string.IsNullOrEmpty(_character.Primary) && _character.Held == _character.Primary,
+                string.IsNullOrEmpty(_character.Held) ? "Unarmed" : _character.Defs.ItemName(_character.Held),
+                _character.HeldWeapon?.Magazine ?? 0);
             _hudView.SetCredits(_character.Credits);
             _hudView.SetCarry(_character.Gear.Kg, _character.Gear.Cap, _character.Gear.Load);
             FirstStepsFrame(); // the 2026-12-20 playtest: the new player's pointer (Boot.Playtest.cs)
@@ -2174,10 +2320,9 @@ namespace SpaceAdventure.Game
             WeaponDef cw = Swung == null && _viewModel.Armed && CanShoot ? _character.HeldWeapon : null; // Phase 32: folded
             if (cw != null)
             {
-                if (_character.Primary != _coneWeapon) { _cone.Reset(); _coneWeapon = _character.Primary; }
-                double coneDeg = _cone.Next(cw, Clock.Now, ConeStance(cw, _seat == 0 && _viewModel.Aiming));
-                _hudView.SetCrosshair((float)ConeOfFire.GapPixels(coneDeg, _camera.Fov, _hudView.RootHeight),
-                    1f - _viewModel.AdsWeight, (float)Clock.Dt);
+                var sight = _gunplay.Sight(_character.Primary,cw,ConeStance(cw,_seat == 0 && _viewModel.Aiming),
+                    _viewModel,_camera.Fov,_hudView.RootHeight);
+                _hudView.SetCrosshair(sight.gap,sight.opacity,(float)Clock.Dt);
             }
             else _hudView.SetCrosshair(0f, 1f, (float)Clock.Dt);
             _hotbarView.Refresh(Clock.Now);
@@ -2190,59 +2335,96 @@ namespace SpaceAdventure.Game
             else _hudView.SetChannel(-1f, "");
 
             var me = Viewer;
-            var markers = new List<(string, double)>();
-            foreach (var v in _views.All)
-            {
-                if (v.Root == null || !v.Root.Visible || (_seat != 0 && v.Id == _seatVehicle)) continue;
-                string name = v.Type switch
-                {
-                    EntityType.Npc when v.Label == "npc.quartermaster" => "SHOP",
-                    EntityType.Npc when v.Label == "npc.warlord" => "WARLORD",
-                    EntityType.Vehicle => "ROVER",
-                    EntityType.Ship => "SHIP",
-                    // Playtest 2026-12-20: a dropped bag had no pointer back to it.
-                    EntityType.Structure when v.Def == "bag.body" => v.Label == _views.LabelOf(_net.EntityId) ? "YOUR BAG" : "BAG",
-                    _ => null,
-                };
-                if (name == null) continue;
-                if (name == "YOUR BAG") name = BagMarker(Frame.ToGodot(me.Pos), v.Root.GlobalPosition); // live distance back to it
-                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(v.Root.GlobalPosition))));
-            }
-
-            // POI markers, gated by mast visibility (C68): a site joins the
-            // compass when its mast tip would clear the horizon —
-            // visible ≈ 22.6 + √(300·h) m for eye height 1.7 on r=150
-            // (GDD "Silhouette and the 23 m horizon"); 12.6 m masts → 84 m.
-            const float mastDiscovery = 84f;
+            var markers = new List<(string, double)>(1);
             Vector3 myPos = Frame.ToGodot(me.Pos);
-            foreach (var (pos, scrap) in _structures.Masts)
+            // A chosen destination takes precedence. Local services and landmarks stay on the map.
+            if (_here?.Space != true && _map.Pin is { } pin && _character.Defs?.Planet?.Id == "haven")
             {
-                float chord = (pos - myPos).Length();
-                float surface = 2f * 150f * Mathf.Asin(Mathf.Clamp(chord / (2f * 150f), 0f, 1f));
-                if (surface > mastDiscovery) continue;
-                markers.Add((PoiName(pos, scrap).ToUpperInvariant(), Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
+                float distance = pin.Distance(myPos,(float)_character.Defs.Planet.Radius);
+                if (distance > 2)
+                    markers.Add(($"{pin.Name}   {distance:0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(pin.Pos))));
             }
-            // Phase 13: scanner pings for scan_show seconds.
             _scanPings.RemoveAll(p => Clock.Now > p.until);
-            foreach (var (name, pos, _) in _scanPings)
-                markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(pos))));
+            if (markers.Count == 0 && _scanPings.Count > 0)
+            {
+                var ping = _scanPings[0];
+                foreach (var p in _scanPings)
+                    if (myPos.DistanceSquaredTo(p.pos) < myPos.DistanceSquaredTo(ping.pos)) ping = p;
+                markers.Add(($"{ping.name}   {myPos.DistanceTo(ping.pos):0} m", Bearing.To(me.Pos, me.Facing, Frame.ToSim(ping.pos))));
+            }
+            if (markers.Count == 0)
+            {
+                string owner = _views.LabelOf(_net.EntityId);
+                EntityView bag = null;
+                foreach (var v in _views.All)
+                {
+                    if (v.Type != EntityType.Structure || v.Def != "bag.body" || v.Label != owner ||
+                        string.IsNullOrEmpty(owner) || v.Root == null || !v.Root.Visible) continue;
+                    if (bag == null || myPos.DistanceSquaredTo(v.Root.GlobalPosition) < myPos.DistanceSquaredTo(bag.Root.GlobalPosition)) bag = v;
+                }
+                if (bag != null)
+                    markers.Add((BagMarker(myPos, Frame.Site(bag.Root)), Bearing.To(me.Pos, me.Facing, Frame.Where(bag.Root.GlobalPosition))));
+            }
+            // Keep the compass to one target. All owned vehicles remain on the map.
+            // One that is being broken into comes before everything.
+            if (!Flag("-uiNoMarkers") && AlarmMarker(myPos) is { } alarm)
+            {
+                markers.Clear();
+                markers.Add((alarm.name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(alarm.at))));
+            }
+            if (markers.Count == 0 && !Flag("-uiNoMarkers"))
+            {
+                double closest = double.PositiveInfinity;
+                foreach (var (name, at) in OwnMarkers(myPos))
+                {
+                    double distance = MetresTo(myPos, at);
+                    if (distance >= closest) continue;
+                    closest = distance;
+                    markers.Clear();
+                    markers.Add((name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(at))));
+                }
+            }
+            if (Flag("-uiNoMarkers")) markers.Clear();
+            if (_logHavenWalk) LogHavenWalk();
             _hudView.SetMarkers(markers, Bearing.Cardinals(me.Pos, me.Facing));
+            // The dashboard of the vehicle we sit in points at the same one target.
+            _views.Dash = new DashFeed
+            {
+                Speed = SeatKind == EntityType.Vehicle && _seat == 1 && _rover.Ready ? _rover.State.Vel.Length : double.NaN,
+                Marker = markers.Count > 0 ? markers[0].Item1 : "", Bearing = markers.Count > 0 ? markers[0].Item2 : 0,
+                Facing = Frame.ToGodot(me.Facing),
+            };
 
             // The shop view mirrors Interaction's state: stock arriving opens
             // it, CloseShop (or a despawned NPC) closes it.
-            if (_interact.ShopOpen && !_shopView.Open) _shopView.Show(true);
+            if (_interact.ShopOpen && !_shopView.Open)
+            {
+                _shopView.Show(true);
+                if (_locker == null) ToggleLocker(false);
+            }
             if (!_interact.ShopOpen && _shopView.Open) _shopView.Show(false);
 
             // The world prompt (E · talk) belongs to the world: with a panel
             // open it sat on top of the shop it had just opened.
-            string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _interact.Prompt;
+            // In a seat there is none: what was in front of us before we got in is not on offer.
+            string prompt = !string.IsNullOrEmpty(_interact.Notice) ? _interact.Notice : _seat != 0 ? "" : _interact.Prompt;
+            if (string.IsNullOrEmpty(_interact.Notice) && _seat == 0 && _views.TryGet(_interact.Target,out var targetBench) &&
+                _views.OrderAt(targetBench.Bench?.Station) is { } order)
+            {
+                string item = _character.Defs.Recipes?.Find(r => r.Id == order.Recipe)?.Name ?? "order";
+                prompt = order.Ready ? $"{Binds.Name(Binds.Of("interact"))}  ·  Collect {item}" :
+                    targetBench.Bench.Forge ? $"Forging {item}" : $"Fabricating {item}  ·  Check the table";
+            }
             if (_wreckProgress.Length > 0) prompt += "   |   " + _wreckProgress;
-            _promptView.Set(ModalOpen || _map.Open || _selfDowned ? "" : prompt);
+            _promptView.Set(ModalOpen || _map.Open || _selfDowned || _breaching ? "" : prompt, _hintShows);
 
             double now = Clock.Now;
             string payout = null;
+            _hudView.SetGoal(HavenHint());
             if (ServerNoticeUp)
                 _hudView.SetBanner(_serverNotice, true);
+            else if (TakenBanner() is { } taken)
+                _hudView.SetBanner(taken, true);
             else if (_missionLog.PriorityMission != null && now < _missionLog.PriorityUntil)
                 _hudView.SetBanner($"PRIORITY: warlord sighted at {_missionLog.PriorityPoi?.ToUpperInvariant()} — open the journal (J)", true);
             else if ((payout = _missionLog.PayoutBanner((float)now)) != null)
@@ -2260,6 +2442,9 @@ namespace SpaceAdventure.Game
             _hudView.SetVersion(_updateReady != "" ? $"{BuildLabel} » v{_updateReady}" : BuildLabel);
 
             UpdateFlightReadout();
+            SkyFrame(); // Travel.cs
+            CruiseFrame((float)Clock.Dt); // Cruise.cs
+            AlarmFrame();
 
             // Party frames, left edge: name + live health per member.
             _framesScratch.Clear();
@@ -2269,14 +2454,15 @@ namespace SpaceAdventure.Game
                 if (_character.Defs.Entities != null &&
                     _character.Defs.Entities.TryGetValue("player", out var pd) && pd.MaxHealth > 0)
                     playerMax = pd.MaxHealth;
-                foreach (var (mid, mname) in _partyState.Members)
+                foreach (var member in _partyState.Members)
                 {
+                    var (mid, mname, _, _) = member;
                     if (mid == _net.EntityId)
-                        _framesScratch.Add((mname, _character.Health, playerMax, true, true));
+                        _framesScratch.Add((mname, _character.Health, playerMax, true, true, ""));
                     else if (_views.TryGet(mid, out var mv))
-                        _framesScratch.Add((mname, mv.Health, playerMax, true, false));
+                        _framesScratch.Add((mname, mv.Health, playerMax, true, false, ""));
                     else
-                        _framesScratch.Add((mname, 0, playerMax, false, false));
+                        _framesScratch.Add((mname, 0, playerMax, false, false, PartyState.Where(member, _character.Defs.Places)));
                 }
             }
             _partyFrames.Update(_framesScratch);
@@ -2286,9 +2472,36 @@ namespace SpaceAdventure.Game
             _hudView.SetLog(_hud.DebugOpen ? _hud.Lines : System.Array.Empty<string>());
             _hudView.SetDebug(_hud.DebugText(_net, _predictor, _character));
             _hudView.UpdateHealthBars(_camera, _views, !_map.Open);
-            _hudView.UpdateSiteLabels(_camera, _views, !_map.Open);
+            bool hunting = _character.Defs?.Planet?.Id == "haven" && !ModalOpen && !_selfDowned && !_hud.Dead
+                && _missionLog.Tracked == "mission.cull.wild" && !Flag("-uiNoMarkers");
+            bool services = _character.Defs?.Planet?.Id == "haven" && _here?.Space != true &&
+                !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
+            _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services, _interact.Target);
 
-            _map.Draw(_terrain, Frame.ToGodot(me.Pos), Frame.ToGodot(me.Facing), MapMarkers());
+            if (_map.Open && _character.Defs?.Planet?.Id == "haven")
+            {
+                _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius, _character.Defs.Places);
+                _map.Garage(OwnRows(myPos));
+            }
+            _map.Draw(_terrain, myPos, Frame.ToGodot(me.Facing), MapMarkers());
+        }
+
+        /// <summary>What stands still in the place: terrain, buildings, rocks, the station. Inside it, the place's own coordinates.</summary>
+        private readonly Node3D _scenery = new Node3D { Name = "Scenery" };
+
+        /// <summary>
+        /// Draws the world around another point (Frame.Origin). All of it moves
+        /// in one go, before anything is placed for the frame, so nobody sees it.
+        /// </summary>
+        private void MoveOrigin(Vec3 to)
+        {
+            if ((to - Frame.Origin).Length == 0) return;
+            Vector3 by = Frame.ToGodot(Frame.Origin - to);
+            Frame.Origin = to;
+            foreach (Node child in GetChildren())
+                if (child is Node3D node && node != _scenery && node is not DirectionalLight3D) node.Position += by;
+            _scenery.Position = Frame.ToGodot(to * -1);
+            _views?.Moved(by);
         }
 
         private readonly List<Sim.Collider> _moving = new List<Sim.Collider>();
@@ -2312,12 +2525,13 @@ namespace SpaceAdventure.Game
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except) continue;
-                Vec3 pos = Frame.ToSim(v.Root.GlobalPosition);
+                Vec3 pos = Frame.Where(v.Root.GlobalPosition);
+                if (v.Type == EntityType.Ship && v.Cruising) continue; // it passes through
                 if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship)
                 {
                     Quaternion q = v.Root.GlobalBasis.GetRotationQuaternion();
                     var quat = new Quat(q.X, q.Y, q.Z, q.W);
-                    _moving.Add(v.Type == EntityType.Vehicle ? Sim.Collide.RoverCollider(pos, quat) : Sim.Collide.ShipCollider(pos, quat));
+                    _views.Defs.Vehicle(v.Label)?.AddColliders(_moving, pos, quat);
                 }
                 else if (v.Type == EntityType.Structure)
                 {
@@ -2339,13 +2553,15 @@ namespace SpaceAdventure.Game
         /// with it (playtest 2026-10-02).
         /// </summary>
         private (Vec3 Pos, Vec3 Facing) Viewer =>
-            (Frame.ToSim(_camera.GlobalPosition), Frame.ToSim(-_camera.GlobalBasis.Z));
+            (Frame.Where(_camera.GlobalPosition), Frame.ToSim(-_camera.GlobalBasis.Z));
 
         /// <summary>The seat readout: rover speed and role, or the ship's speed, altitude, regime, role.</summary>
         private void UpdateFlightReadout()
         {
             if (SeatKind == EntityType.Vehicle)
             {
+                // A dashboard that says it needs no second one in the corner.
+                if (_views.TryGet(_seatVehicle, out EntityView car) && car.Cockpit?.Showing == true) { _hudView.SetFlight(null); return; }
                 // The rover's line: speed from the predicted rover we steer.
                 bool driver = _seat == 1 && _rover.Ready;
                 _hudView.SetFlight(driver ? $"{_rover.State.Vel.Length * 3.6,5:F0} km/h   DRIVER" : "PASSENGER");
@@ -2353,6 +2569,7 @@ namespace SpaceAdventure.Game
             }
             if (SeatKind != EntityType.Ship) { _hudView.SetFlight(null); return; }
             bool pilot = Piloting;
+            _views.TryGet(_seatVehicle, out EntityView vv0);
             Vec3 p;
             Vec3 v;
             bool space;
@@ -2363,16 +2580,19 @@ namespace SpaceAdventure.Game
             }
             else if (_views.TryGet(_seatVehicle, out var vv) && vv.Root != null)
             {
-                p = Frame.ToSim(vv.Root.GlobalPosition);
+                p = Frame.Where(vv.Root.GlobalPosition);
                 v = Vec3.Zero;
-                space = p.Length >= FlightRules.SpaceRadius;
+                space = p.Length >= _terrain.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius;
             }
             else { _hudView.SetFlight(null); return; }
 
-            double alt = p.Length - _terrain.SampleRadius(p.Normalized());
+            if (space && (pilot ? _ship.State.Cruising : vv0?.Cruising == true)) { _hudView.SetFlight(null); return; } // CruiseView says it larger
+            TerrainField ground = _terrain.At(p);
+            double alt = p.Length - ground.SampleRadius(p.Normalized());
+            string air = ground.Deck != null ? "DECK " : space ? "SPACE" : "ATMO ";
             _hudView.SetFlight(pilot
-                ? $"{v.Length,6:F1} m/s   alt {alt,5:F0} m   {(space ? "SPACE" : "ATMO ")}   PILOT"
-                : $"alt {alt,5:F0} m   {(space ? "SPACE" : "ATMO ")}   PASSENGER");
+                ? $"{v.Length,6:F1} m/s   alt {alt,5:F0} m   {air}   PILOT"
+                : $"alt {alt,5:F0} m   {air}   PASSENGER");
         }
 
         /// <summary>
@@ -2383,15 +2603,42 @@ namespace SpaceAdventure.Game
         /// </summary>
         private string PoiName(Vector3 mast, bool scrap)
         {
+            if (_character.Defs?.Planet?.Id == "haven")
+            {
+                string name = "Haven";
+                float closest = float.MaxValue;
+                foreach (var (pos, label) in HavenSites())
+                {
+                    float distance = pos.DistanceSquaredTo(mast);
+                    if (distance < closest) { closest = distance; name = label; }
+                }
+                return name;
+            }
             const float near = 60f;
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null) continue;
-                if (v.Root.GlobalPosition.DistanceTo(mast) > near) continue;
+                if (Frame.Site(v.Root).DistanceTo(mast) > near) continue;
                 if (!scrap && v.Type == EntityType.Npc && v.Label == "npc.dispatcher") return "Relay";
                 if (scrap && v.Type == EntityType.Node && v.Label == "node.wreck") return "Outpost · raiders";
             }
             return scrap ? "Raider camp · DANGER" : "Range";
+        }
+
+        private IEnumerable<(Vector3, string)> HavenSites()
+        {
+            foreach (var site in _character.Defs.Security)
+            {
+                if (site.Dir is not { Length: 3 }) continue;
+                var axis = new Vec3(site.Dir[0], site.Dir[1], site.Dir[2]).Normalized();
+                string label = site.Zone switch
+                {
+                    "relay" => "Haven Port", "compact" => "Breakwater Compact",
+                    "league" => "Kiln League", "assembly" => "Canopy Assembly",
+                    "camp" => "Abandoned camp", "outpost" => "Old scrapyard", _ => site.Zone
+                };
+                yield return (Frame.ToGodot(axis * _terrain.SampleRadius(axis)), label);
+            }
         }
 
         /// <summary>
@@ -2401,6 +2648,15 @@ namespace SpaceAdventure.Game
         /// </summary>
         private IEnumerable<MapMarker> MapMarkers()
         {
+            foreach (MapMarker m in OwnMapMarkers()) yield return m;
+            if (_character.Defs?.Planet?.Id == "haven")
+            {
+                foreach (var m in _views.Markers())
+                    yield return m.Type is EntityType.Npc or EntityType.Node ? new MapMarker(m.Pos,m.Type,"",m.Icon,m.Dim) : m;
+                foreach (var (point, label) in HavenSites())
+                    yield return new MapMarker(point, EntityType.Target, label, "poi");
+                yield break;
+            }
             foreach (MapMarker m in _views.Markers()) yield return m;
             Vec3 dir = Step.SpawnDir.Normalized();
             yield return new MapMarker(Frame.ToGodot(dir * _terrain.SampleRadius(dir)), EntityType.Ship, "Spawn", "spawn");
@@ -2431,11 +2687,22 @@ namespace SpaceAdventure.Game
             if (ev.EntityId == _net.EntityId && _views.TryGet(shooter, out var sv) && sv.Root != null)
             {
                 var me = Viewer;
-                _combatFeed.Incoming(Bearing.To(me.Pos, me.Facing, Frame.ToSim(sv.Root.GlobalPosition)));
+                _combatFeed.Incoming(Bearing.To(me.Pos, me.Facing, Frame.Where(sv.Root.GlobalPosition)));
             }
         }
 
         /// <summary>The board NPC within interact reach, or 0.</summary>
+        private void OpenJournal(uint contact = 0)
+        {
+            bool haven = _character.Defs?.Planet?.Id == "haven";
+            if (!haven && contact == 0) contact = NearestBoard();
+            _partyView.Show(false);
+            if (haven) _missionLog.Offers.Clear();
+            _journalView.ShowMissions(contact, _views.LabelOf(contact));
+            if (haven || contact != 0)
+                _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{contact}}}"));
+        }
+
         private uint NearestBoard()
         {
             Vector3 eye = _camera.GlobalPosition;
@@ -2482,7 +2749,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         /// <summary>Escape's first job: every panel, the map and the shop.</summary>
         /// <summary>The rig or a self-test owns the window; a player's settings do not apply.</summary>
-        private bool Rigged => Arg("-uiShot") != null || Arg("-quitAfter") != null || Flag("-selftest") || Flag("-dumpNodes") || Arg("-dumpSfx") != null;
+        private bool Rigged => Arg("-uiShot") != null || Arg("-rigTravel") != null || Arg("-quitAfter") != null || Flag("-selftest") || Flag("-dumpNodes") || Arg("-dumpSfx") != null;
 
         /// <summary>
         /// Straight into the world with no select: -token, -play, and every
@@ -2492,11 +2759,25 @@ namespace SpaceAdventure.Game
         /// </summary>
         private bool SkipsSelect => Arg("-token") != null || Flag("-play") || (Rigged && Arg("-uiSelectPlay") == null);
 
-        /// <summary>Window mode, canvas scale and look speed from the settings.</summary>
+        /// <summary>One notch of the master volume (0 = none): the station has no settings page, only these keys.</summary>
+        private float StepVolume(int notches)
+        {
+            if (notches != 0)
+            {
+                _settings.Master = Mathf.Clamp(Mathf.Snapped(_settings.Master + 0.1f * notches, 0.1f), 0f, 1f);
+                _settings.ApplyVolume();
+                _settings.Save();
+            }
+            return _settings.Master;
+        }
+
+        /// <summary>Window mode, canvas scale, volumes and look speed from the settings.</summary>
         private void ApplySettings()
         {
-            _settings.Apply(GetTree().Root);
+            if (!Rigged) _settings.Apply(GetTree().Root);
+            _settings.ApplyVolume();
             _fps.Sensitivity = FpsController.BaseSensitivity * _settings.MouseSensitivity;
+            if (privateStation != null) privateStation.MouseSensitivity = _settings.MouseSensitivity;
         }
 
         /// <summary>GDD "Interaction" `ui_close_dist`: how far from its NPC an open counter survives.</summary>
@@ -2508,7 +2789,7 @@ namespace SpaceAdventure.Game
         private bool OutOfCounterRange(uint npc, float dist = CounterCloseDist)
         {
             if (!_views.TryGet(npc, out var v) || v.Root == null) return true;
-            return Frame.ToGodot(_predictor.State.Pos).DistanceTo(v.Root.GlobalPosition) > dist;
+            return Frame.Draw(_predictor.State.Pos).DistanceTo(v.Root.GlobalPosition) > dist;
         }
 
         /// <summary>Phase 13: a hotbar slot fired — an item or a worn ability sends `use`.</summary>
@@ -2561,27 +2842,59 @@ namespace SpaceAdventure.Game
             catch (Newtonsoft.Json.JsonException) { }
         }
 
+        private void OnLootResult(CmdResult result)
+        {
+            string message = "";
+            if (result.Ok)
+            {
+                _character.OnWallet(result.Body);
+                var data = Newtonsoft.Json.Linq.JObject.Parse(result.Body);
+                var items = new List<string>();
+                if (data["items"] is Newtonsoft.Json.Linq.JObject receipt)
+                    foreach (var entry in receipt.Properties())
+                        items.Add($"{entry.Value} × {_character.Defs.ItemName(entry.Name)}");
+                message = string.Join("   •   ", items);
+            }
+            else message = Reason(result.Body);
+            _lootView.Receive(result,message);
+            if (message.Length > 0)
+            {
+                _interact.Notice = message;
+                _noticeUntil = Clock.Now + 2.5;
+            }
+        }
+
         /// <summary>Phase 12: the gather reply — a duration starts the bar, a refusal explains itself.</summary>
         private void OnGatherResult(CmdResult r)
         {
             if (!r.Ok) { _interact.Notice = UI.SalvageFeedback.Recovery(UI.Refusals.CodeOf(r.Body), Reason(r.Body)); _noticeUntil = Clock.Now + 2; return; }
             double dur = 0;
             bool hand = false;
+            uint node = _interact.Target;
             try
             {
                 var o = Newtonsoft.Json.Linq.JObject.Parse(r.Body);
                 dur = (double?)o["duration"] ?? 0;
                 hand = (bool?)o["hand"] ?? false;
+                node = (uint?)o["node"] ?? node;
             }
             catch (Newtonsoft.Json.JsonException) { }
             if (dur <= 0) return;
             _channelStart = Clock.Now;
             _channelEnd = Clock.Now + dur;
-            var nd = _views.TryGet(_interact.Target, out var tv) ? _character.Defs.Node(tv.Label) : null;
-            if (hand) _viewModel.StartGather((float)dur, false);
-            else if (_character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill")
-                _viewModel.StartGather((float)dur, true);
-            _channelLabel = nd?.Skill == "salvaging" ? "cutting" : "drilling";
+            var nd = _views.TryGet(node, out var tv) ? _character.Defs.Node(tv.Label) : null;
+            if (nd?.Skill == "salvaging" && tv.Root != null)
+                _workFx = WorkEffect.Start(tv.Root, new Vector3(0,.85f,0), (float)dur, hand ? _viewModel : null);
+            bool drill = !hand && _character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill";
+            if (drill && _assets.Has("review.rivet") && nd?.Id == "node.ore.copper" && tv.Model != null)
+                _workFx = WorkEffect.Mine(tv.Root, tv.Model, Eye, (float)dur, _viewModel);
+            _gatherHands = hand || drill || nd?.Skill == "salvaging";
+            if (_gatherHands)
+            {
+                _viewModel.Hold("");
+                _viewModel.StartGather((float)dur, drill, pry: hand && nd?.Skill == "salvaging");
+            }
+            _channelLabel = nd?.Skill == "salvaging" ? (hand ? "prying" : "cutting") : "drilling";
         }
 
         // Phase 23: hold F on my own structure to pick it up. _holdTarget is
@@ -2605,18 +2918,16 @@ namespace SpaceAdventure.Game
                 bool vehicle = hv.Type == EntityType.Vehicle || hv.Type == EntityType.Ship;
                 if (vehicle && held && Clock.Now - _holdStart >= StructureRules.HoldSeconds)
                 {
-                    // Phase 30: hold F on a vehicle opens its cargo hold (the
-                    // chest panel; the server says not_yours for anyone else's).
+                    // Phase 30: hold F on a vehicle opens its cargo hold (the chest panel).
                     _holdTarget = 0;
-                    _chestView.OpenOn(hv.Id, CargoOf(hv));
-                    _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
+                    OpenHold(hv);
                 }
                 else if (vehicle && !held)
                 {
-                    // A tap: ask for the control seat; on "occupied" the
+                    // A tap: the seat the prompt spoke of; on "occupied" the
                     // seat_result handler walks down the passenger seats.
                     _holdTarget = 0;
-                    _net.Send(Encode.Board(hv.Id, 1));
+                    EnterVehicle(hv);
                 }
                 else if (vehicle) { }
                 else if (held && Clock.Now - _holdStart >= StructureRules.HoldSeconds)
@@ -2649,15 +2960,8 @@ namespace SpaceAdventure.Game
             }
         }
 
-        /// <summary>Phase 30: a vehicle's hold in kg, from the vehicle item whose asset it is drawn with.</summary>
-        private double CargoOf(EntityView v)
-        {
-            string asset = v.Type == EntityType.Ship ? "ship.v1" : "vehicle.rover.v1";
-            if (_character.Defs.Entities != null && _character.Defs.Entities.TryGetValue(v.Type == EntityType.Ship ? "ship" : "vehicle", out var ed) && !string.IsNullOrEmpty(ed.Asset)) asset = ed.Asset;
-            foreach (var kv in _character.Defs.Items ?? new System.Collections.Generic.Dictionary<string, ItemDef>())
-                if (kv.Value.Kind == "vehicle" && kv.Value.Asset == asset && kv.Value.Cargo > 0) return kv.Value.Cargo;
-            return 0;
-        }
+        /// <summary>Phase 30: a vehicle's hold in kg.</summary>
+        private double CargoOf(EntityView v) => _character.Defs.Vehicle(v.Label)?.Cargo ?? 0;
 
         /// <summary>F on a structure: a station opens the craft panel on it, a chest the chest panel, a site the deliver panel.</summary>
         private void OpenStructure(EntityView v)
@@ -2682,6 +2986,7 @@ namespace SpaceAdventure.Game
             if (!r.Ok)
             {
                 string why = Reason(r.Body);
+                if (r.Opcode != Op.PickUp && ReasonCode(r.Body) == "locked" && _chestView.Open && DoorShut(_chestView.Chest, 0)) { _chestView.Show(false); return; }
                 if (r.Opcode == Op.PickUp) { _pickUp = 0; _pickUpChannel = false; }
                 // The panel's own peek (qty 0) is not worth a line.
                 if ((r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake) && _chestView.Open)
@@ -2775,10 +3080,22 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 22: opens the station panel on a bench or forge NPC and refreshes what it counts against.</summary>
         private void OpenStation(uint npc, string station)
         {
+            if (_views.OrderAt(station) is { } order)
+            {
+                if (order.Ready)
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Craft,$"{{\"npc\":{npc},\"collect\":true}}"));
+                else
+                {
+                    _interact.Notice = station == "forge" ? "Forging   /   Return when the tray turns green" : "Fabricating   /   Return when the tray turns green";
+                    _noticeUntil = Clock.Now + 2;
+                }
+                return;
+            }
             _benchView.Bench = npc;
             _benchView.Station = station;
             _benchView.Status = "";
             _benchView.Show(true);
+            if (_locker == null) ToggleLocker(false);
             _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
             _net.Send(Encode.Cmd(NextCmdSeq(), Op.Skills, "{}"));
         }
@@ -2793,9 +3110,18 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 22: the craft reply — a duration starts the bar on unit 1, a refusal explains itself.</summary>
         private void OnCraftResult(CmdResult r)
         {
+            if (r.Ok && ReadBenchOrder(r.Body, out var station))
+            {
+                if (_benchView.Open) _benchView.Show(false);
+                _interact.Notice = _views.OrderAt(station) == null ? "Collected from tray" :
+                    station == "forge" ? "Order started   /   Collect at any forge" : "Order started   /   Collect at any basic bench";
+                _noticeUntil = Clock.Now + 2;
+                _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
+                return;
+            }
             if (!r.Ok)
             {
-                string why = Reason(r.Body);
+                string why = ReasonCode(r.Body) == "too_many" ? "you own five vehicles already, that is the most" : Reason(r.Body);
                 _benchView.Status = why;
                 _interact.Notice = why;
                 _noticeUntil = Clock.Now + 2;
@@ -2828,10 +3154,40 @@ namespace SpaceAdventure.Game
             if (_benchView.Open) _benchView.Rebuild();
         }
 
+        private bool ReadBenchOrder(string body, out string station)
+        {
+            var data = Newtonsoft.Json.Linq.JObject.Parse(body);
+            station = null;
+            foreach (string key in new[] { "bench", "forge" })
+            {
+                if (!data.TryGetValue(key, out var token)) continue;
+                station = key;
+                var next = token.ToObject<BenchOrder>();
+                var current = _views.OrderAt(key);
+                if (current == null || next == null || current.Recipe != next.Recipe ||
+                    current.Units != next.Units || System.Math.Abs(current.Left - next.Left) > .25)
+                    _views.ShowOrder(key,next);
+            }
+            return station != null;
+        }
+
+        private WorkEffect _workFx;
+        private bool _gatherHands;
+        private void ClearWork()
+        {
+            if (GodotObject.IsInstanceValid(_workFx)) _workFx.QueueFree();
+            _workFx = null;
+            _gatherHands = false;
+            _viewModel.StopGather();
+        }
+
         private void StartCraftUnit()
         {
             _channelStart = Clock.Now;
             _channelEnd = Clock.Now + _craftUnit;
+            ClearWork();
+            _viewModel.Hold("");
+            _viewModel.StartAssembly((float)_craftUnit);
             _channelLabel = UI.CraftRules.BarText(_craftItem, _craftDone + 1, _craftQty);
         }
 
@@ -2841,7 +3197,8 @@ namespace SpaceAdventure.Game
             if (e.Reason == "done")
             {
                 _craftDone++;
-                _interact.Notice = e.Qty > 0 ? $"+{e.Qty} {_character.Defs.ItemName(e.Item)}" : "nothing came out";
+                _interact.Notice = _character.Defs.Vehicle(e.Item) is { } made ? $"{made.Name} built, and marked on your compass"
+                    : e.Qty > 0 ? $"+{e.Qty} {_character.Defs.ItemName(e.Item)}" : "nothing came out";
                 if (_craftRecipe != "" && _craftDone < _craftQty) StartCraftUnit();
                 else EndCraft();
                 _benchView.Status = _craftRecipe == "" ? "crafted" : _benchView.Status;
@@ -2860,6 +3217,7 @@ namespace SpaceAdventure.Game
 
         private void EndCraft()
         {
+            ClearWork();
             _craftRecipe = "";
             _craftQty = _craftDone = 0;
             _channelStart = _channelEnd = -1;
@@ -2883,7 +3241,7 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 12: gather_end — clear the bar, say why, refresh the bag on a yield.</summary>
         private void OnGatherEnd(string json)
         {
-            _viewModel.StopGather();
+            ClearWork();
             _channelStart = _channelEnd = -1;
             string reason = "", item = "";
             int qty = 0;
@@ -2926,6 +3284,7 @@ namespace SpaceAdventure.Game
         private void CloseLocker()
         {
             if (_locker == null) return;
+            _hotbarView.Dock(null);
             _locker.Root.Hide();
             _locker.Root.QueueFree();
             _locker.Chest?.Show(false);
@@ -2936,18 +3295,13 @@ namespace SpaceAdventure.Game
         {
             if (_locker != null)
             {
-                if (_locker.Inspecting == inspect) CloseLocker();
+                if (!_locker.InSection && _locker.Inspecting == inspect) CloseLocker();
                 else _locker.Show(inspect);
                 return;
             }
-            // Trading, crafting and other paired panels retain their side-by-side controls.
-            if (ModalOpen && !_chestView.Open)
-            {
-                if (inspect) OpenPanel(_sheetView, _bagsView);
-                else OpenPanel(_bagsView, _sheetView);
-                return;
-            }
             _locker = new EquipmentLocker(_ui.Root,_character,_icons,_assets) {
+                Hotbar = _hotbarView, Paired = CounterOpen, Loot = _lootView.Open ? _lootView : null,
+                PilotName = () => CharacterView.SheetName(_views.LabelOf(_net.EntityId),_character.Name),
                 Chest = _chestView.Open ? _chestView : null,
                 Close = CloseLocker,
                 Equip = (st,slot) => _net.Send(_character.EquipCmd(NextCmdSeq(),slot,st)),
@@ -2958,17 +3312,43 @@ namespace SpaceAdventure.Game
                     if (def?.Kind == "structure") _net.Send(StructureRules.PlaceCmd(NextCmdSeq(),st.item));
                     else if (def?.Consumable != null) _net.Send(Character.UseCmd(NextCmdSeq(),st.item));
                 },
-                Stats = () => { CloseLocker(); OpenPanel(_sheetView,_bagsView); },
-                Craft = () => { CloseLocker(); OpenUiPanel("craft"); }
+                Sell = _interact.ShopOpen ? st => {
+                    if (_character.Defs.SellPrice(st.item)<=0) { _interact.Notice="no one buys that"; return; }
+                    _net.Send(_interact.SellCmd(NextCmdSeq(),st,Godot.Input.IsKeyPressed(Key.Shift)?st.qty:1));
+                } : null,
+                Stats = () => {
+                    _locker.ShowSection("Character stats",body=>_sheetView.FillStats(body,true));
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                },
+                Craft = () => {
+                    _locker.ShowSection("Craft by hand", body => {
+                        if (_character.Defs?.Planet?.Id == "haven" && HavenWorkshopHint(false) is { Length: > 0 } hint)
+                            body.AddChild(FrontierHud.Line(hint, 17, true));
+                        _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
+                    });
+                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Skills,"{}"));
+                }
             };
             _locker.Show(inspect);
             _net.Send(Character.RefreshCmd(NextCmdSeq()));
         }
 
+        private void ToggleGameMenu()
+        {
+            if (_settingsView.Open || _controlsView.Open)
+            {
+                _settingsView.Show(false);
+                _controlsView.Show(false);
+                _gameMenu.Show(true);
+            }
+            else if (ModalOpen || _map.Open) CloseAllPanels();
+            else _gameMenu.Show(true);
+        }
+
         private void CloseAllPanels()
         {
             CloseLocker();
-            foreach (ModalView m in new ModalView[] { _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView })
+            foreach (ModalView m in new ModalView[] { _lootView, _sheetView, _bagsView, _shopView, _journalView, _partyView, _skillsView, _gameMenu, _benchView, _settingsView, _chestView, _deliverView, _controlsView })
                 if (m != null && m.Open) m.Show(false);
             Phase33Close();
             Phase32Close();
@@ -2994,7 +3374,7 @@ namespace SpaceAdventure.Game
         private void Reconnect(string token)
         {
             LeaveWorld();
-            _net.Connect(ResolveServerUrl(), System.Environment.MachineName ?? "player", token);
+            _net.Connect(TravelUrl(ResolveServerUrl()), PlayerName, token);
         }
 
         /// <summary>
@@ -3004,6 +3384,12 @@ namespace SpaceAdventure.Game
         /// </summary>
         private void LeaveWorld()
         {
+            CloseStation();
+            _views?.ShowOrder("bench",null);
+            _views?.ShowOrder("forge",null);
+            _map?.ResetGuide();
+            _landingWork?.Dispose();
+            _landingWork = null;
             CloseLocker();
             _net.Dispose();
             _predictor.Reset();
@@ -3011,6 +3397,9 @@ namespace SpaceAdventure.Game
             _ship.Reset();
             _timeline.Clear();
             _seat = 0;
+            _takenLines.Clear();
+            ForgetLocks();
+            _takenSince = -1;
             _seatVehicle = 0;
             _net = new NetClient();
         }
@@ -3243,6 +3632,11 @@ namespace SpaceAdventure.Game
             Check("craft: a station NPC's kind (defs kind, else the world ids)",
                 UI.CraftRules.StationOfNpc(defs, "npc.anvil") == "forge" && UI.CraftRules.StationOfNpc(defs, "npc.workbench") == "bench"
                 && UI.CraftRules.StationOfNpc(defs, "npc.forge") == "forge" && UI.CraftRules.StationOfNpc(defs, "npc.grunt") == "");
+            string Service(string id) => FrontierHud.ServiceFor(defs, new EntityView { Type = EntityType.Npc, Label = id });
+            Check("Haven: only job contacts and usable services have interaction badges",
+                Service("npc.quartermaster") == "Vex" && Service("npc.dispatcher") == "Oru" &&
+                Service("npc.mira") == "Mira" && Service("npc.bank") == "Bank" && Service("npc.workbench") == "Workbench" &&
+                Service("npc.anvil") == "Forge" && Service("npc.grunt") == null && Service("npc.haven.porter") == null);
             var bag = new Dictionary<string, int> { ["mat.ingot.iron"] = 5, ["mat.parts"] = 1, ["mat.scrap"] = 2 };
             int Held(string i) => bag.TryGetValue(i, out int n) ? n : 0;
             string Name(string id) => UI.CraftRules.SkillName(defs, id);
@@ -3253,12 +3647,12 @@ namespace SpaceAdventure.Game
             Check("craft: level met and inputs held is live", ok1.Ok && ok1.Reason == "");
             Check("craft: counts are have/need for qty 1", ok1.Inputs.Count == 2 && ok1.Inputs[0].Have == 5 && ok1.Inputs[0].Want == 2 && ok1.Inputs[1].Have == 1 && ok1.Inputs[1].Want == 1);
             var ok2 = UI.CraftRules.Check(plate, 2, Held, _ => 3, Name);
-            Check("craft: qty 2 needs 4 ingots, 2 parts — parts short greys MISSING MATERIALS",
-                !ok2.Ok && ok2.Reason == "MISSING MATERIALS" && ok2.Inputs[0].Want == 4 && ok2.Inputs[1].Want == 2 && ok2.Inputs[1].Short && !ok2.Inputs[0].Short);
+            Check("craft: qty 2 needs 4 ingots, 2 parts — parts short marks missing materials",
+                !ok2.Ok && ok2.MissingMaterials && ok2.Reason == "MISSING MATERIALS" && ok2.Inputs[0].Want == 4 && ok2.Inputs[1].Want == 2 && ok2.Inputs[1].Short && !ok2.Inputs[0].Short);
             Check("craft: the input line reads have/need", UI.CraftRules.InputLine(null, ok2) == "5/4 mat.ingot.iron  ·  1/2 mat.parts");
             var hand = UI.CraftRules.Check(recipes[0], 1, Held, _ => 1, Name);
-            Check("craft: scrap 2 of 3 greys the hand row", !hand.Ok && hand.Reason == "MISSING MATERIALS" && hand.Inputs[0].Have == 2 && hand.Inputs[0].Want == 3);
-            Check("craft: the level outranks the inputs", UI.CraftRules.Check(plate, 9, Held, _ => 1, Name).Reason == "NEEDS SMITHING 3");
+            Check("craft: scrap 2 of 3 flags the hand row red", !hand.Ok && hand.MissingMaterials && hand.Reason == "MISSING MATERIALS" && hand.Inputs[0].Have == 2 && hand.Inputs[0].Want == 3);
+            Check("craft: the level outranks the inputs", UI.CraftRules.Check(plate, 9, Held, _ => 1, Name) is { Reason: "NEEDS SMITHING 3", MissingMaterials: false });
             Check("craft: an old row's skill is Engineering", UI.CraftRules.SkillOf(recipes[4]) == "engineering");
             Check("craft: the skill label", UI.CraftRules.SkillLabel(Name("smithing"), 3) == "SMITHING 3");
             Check("craft: the seconds", UI.CraftRules.Seconds(6) == "6 s" && UI.CraftRules.Seconds(1.5) == "1.5 s" && UI.CraftRules.Seconds(0) == "");
@@ -3384,8 +3778,10 @@ namespace SpaceAdventure.Game
             Binds.Set("forward", Key.Up);
             Check("binds: a free key moves, nothing else changes", Binds.Of("forward") == Key.Up && Binds.Of("back") == Key.S);
             Binds.Reset();
-            Check("binds: reset restores every default", Binds.Of("forward") == Key.W && Binds.Of("interact") == Key.F && Binds.Of("hotbar7") == Key.E
-                && Binds.Name(Key.W).Length > 0 && Binds.Table.Length == 27); // Phase 32: + gunsmith
+            Check("binds: reset restores every default", Binds.Name(Key.W).Length > 0 &&
+                System.Array.TrueForAll(Binds.Table, row => Binds.Of(row.Id) == row.Default));
+            Check("binds: B opens backpack and character without a separate sheet shortcut",
+                Binds.Of("bags") == Key.B && !System.Array.Exists(Binds.Table, row => row.Id == "sheet" || row.Default == Key.C));
         }
 
         private static void SiteChecks(Action<string, bool> Check)
@@ -3494,8 +3890,7 @@ namespace SpaceAdventure.Game
         /// <summary>The compass's own-bag marker with the surface distance to it: "YOUR BAG 84 m".</summary>
         internal static string BagMarker(Vector3 me, Vector3 bag)
         {
-            float chord = (bag - me).Length();
-            float surface = 2f * 150f * Mathf.Asin(Mathf.Clamp(chord / (2f * 150f), 0f, 1f));
+            float surface = me.AngleTo(bag) * me.Length();
             return $"YOUR BAG {surface:0} m";
         }
 
@@ -3509,6 +3904,11 @@ namespace SpaceAdventure.Game
             }
 
             FpsController.SelfCheck(Check);
+            TravelChecks(Check);
+
+            // Leaving while a worker reads a model: the game waits for it (#362).
+            IEnumerator<bool> reading = new AssetRegistry(null).PrepareModel("char.player").GetEnumerator();
+            Check("quit: waits for a model that is half read", reading.MoveNext() && AssetRegistry.FinishReading(5000) && !reading.MoveNext());
 
             // Frame: identity mapping, and the orientation basis puts +Z on
             // the facing and +Y on up, as Step.OrientationQuat promises.
@@ -3543,6 +3943,11 @@ namespace SpaceAdventure.Game
                     ReloadPath.For(pistol, Vector3.Zero, fore, Vector3.Back, null).EndsOnFore(fore.Origin));
             }
             Check("near cut: all eight variants compile with NearCut/NearCutBand", ViewModel.NearCutShadersParse());
+            string linear = Look.Linear("uniform sampler2D t : source_color, repeat_enable; uniform vec4 p : source_color; void fragment() { if (true) { ALBEDO = p.rgb; } } void light() { }");
+            Check("look: a shader's colour hints go, and ALBEDO is converted once, last in fragment()",
+                !linear.Contains("source_color") && linear.Contains("t : repeat_enable;")
+                && linear.IndexOf("ALBEDO=mix(") > linear.IndexOf("p.rgb; }") && linear.IndexOf("ALBEDO=mix(") < linear.IndexOf("void light")
+                && linear.Split("ALBEDO=mix(").Length == 2 && !linear.Contains("EMISSION"));
             var wall = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = new Vec3(0, 151, -0.8), Half = new Vec3(1, 1, 0.1), Rot = new Quat(0, 0, 0, 1) } };
             var ball = new[] { new Sim.Collider { Kind = Sim.ColliderKind.Sphere, Center = new Vec3(2, 151, -0.8), Half = new Vec3(0.5, 0, 0), Rot = new Quat(0, 0, 0, 1) } };
             var eyeAt = new Vector3(0, 151, 0);
@@ -3566,7 +3971,16 @@ namespace SpaceAdventure.Game
             Check("sfx: weapon families", Sfx.Family("weapon.dmr") == "dmr" && Sfx.Family("weapon.sidearm") == "pistol"
                 && Sfx.Family("weapon.smg") == "smg" && Sfx.Family("weapon.pulse") == "rifle" && Sfx.Family("") == "rifle"
                 && Sfx.Family("weapon.smg.frost") == "smg" && Sfx.Family("weapon.pulse.dune") == "rifle");
-            var sfx = new Sfx(null);
+            var sfx = new Sfx(null, AssetRegistry.ResolveArtRoot());
+            Check("sfx: the bank loads, and has the pistol's shot and the deck's steps", sfx.Count > 0 && sfx.Has("shot.pistol") && sfx.Has("step.deck"));
+            Check("sfx: the volume sliders' buses exist, at full by default",
+                Array.TrueForAll(new[] { "Master", Sfx.Effects, Sfx.Ambience, Sfx.Interface },
+                    b => AudioServer.GetBusIndex(b) >= 0 && AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex(b)) == 0f));
+            Sfx.SetVolume(Sfx.Ambience, 0f);
+            bool muted = AudioServer.IsBusMute(AudioServer.GetBusIndex(Sfx.Ambience));
+            Sfx.SetVolume(Sfx.Ambience, 1f);
+            Check("sfx: a slider at 0 mutes its bus, and 1 gives it back",
+                muted && !AudioServer.IsBusMute(AudioServer.GetBusIndex(Sfx.Ambience)));
             Check("sfx: every sound synthesizes, 16-bit, normalized", Array.TrueForAll(sfx.All(), s =>
             {
                 byte[] d = s.wav.Data;
@@ -3764,6 +4178,47 @@ namespace SpaceAdventure.Game
             Check("death rule: an empty bag in contested space drops nothing", DeathRule.Text(false, new string[0], 0, 0).Contains("bag is empty, nothing drops"));
             Check("bag marker: the surface distance in metres",
                 BagMarker(new Vector3(0, 150, 0), new Vector3(150 * Mathf.Sin(0.56f), 150 * Mathf.Cos(0.56f), 0)) == "YOUR BAG 84 m");
+            {
+                var blob = new EntityView { Type = EntityType.Npc, Label = "mob.blob.green_blob", Health = 10 };
+                Check("Haven: only the mission archetype is marked", Haven.PestTarget(blob)
+                    && !Haven.PestTarget(new EntityView { Type = EntityType.Npc, Label = "npc.grunt", Health = 10 })
+                    && !Haven.PestTarget(new EntityView { Type = EntityType.Player, Label = blob.Label, Health = 10 }));
+                blob.Health = 0;
+                Check("Haven: zero health removes the marker", !Haven.PestTarget(blob));
+                blob.Health = 10;
+                blob.Dead = true;
+                Check("Haven: dead targets stay unmarked", !Haven.PestTarget(blob));
+                var hunter = new Character { Defs = Defs.Parse(
+                    """{"items":{"weapon.sidearm":{"slot":"primary","weapon":{"magazine":12,"ammo_item":"ammo.cell"}}}}""") };
+                var trackedJobs = new MissionLog();
+                trackedJobs.State["a"] = new MissionStateRow { active = true };
+                Check("Journal: first job tracked", trackedJobs.Tracked == "a");
+                trackedJobs.State["b"] = new MissionStateRow { active = true };
+                trackedJobs.ToggleTracking("b");
+                Check("Journal: choose a different job", trackedJobs.Tracked == "b" && trackedJobs.State["a"].active);
+                trackedJobs.ToggleTracking("b");
+                Check("Journal: clear tracker without abandoning jobs", trackedJobs.Tracked == null && trackedJobs.State["b"].active);
+                trackedJobs.ToggleTracking("a");
+                trackedJobs.State["a"].active = false;
+                Check("Journal: completed job leaves tracker", trackedJobs.Tracked == "b");
+                Check("Haven: missing gun points to backpack", Haven.PestAction(hunter).Contains("Backpack"));
+                hunter.Primary = "weapon.sidearm";
+                hunter.Equipped["melee"] = "weapon.sword";
+                hunter.WieldMelee = true;
+                Check("Haven: switch from melee", Haven.PestAction(hunter).Contains("Switch"));
+                hunter.WieldMelee = false;
+                hunter.OnReload("""{"magazine":0,"reserve":0}""");
+                Check("Haven: no cells points to Mira", Haven.PestAction(hunter).Contains("Mira"));
+                hunter.OnReload("""{"magazine":0,"reserve":12}""");
+                Check("Haven: empty gun with cells prompts reload", Haven.PestAction(hunter).Contains("Reload"));
+                hunter.OnReload("""{"magazine":12,"reserve":0}""");
+                Check("Haven: loaded gun needs no spare cells", Haven.PestAction(hunter).Contains("80 m east"));
+                Check("Haven: hunt guidance respects target markers", Haven.PestAction(hunter).Contains("BLOB ▼")
+                    && !Haven.PestAction(hunter, false).Contains("▼") && Haven.PestAction(hunter, false).Contains("80 m east"));
+                var huntOffer = new MissionRow { count = 4, reward = 200 };
+                Check("Haven: accepted hunt shows credit and automatic payout", JournalView.HuntSub(huntOffer, 2, "Reload")
+                    == "Reload\n2 / 4 credited • 200 CR paid automatically at 4 kills");
+            }
             GD.Print(failed == 0 ? "OVERALL: PASS" : $"OVERALL: FAIL ({failed})");
             return failed == 0 ? 0 : 1;
         }

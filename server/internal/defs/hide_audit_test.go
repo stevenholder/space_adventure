@@ -36,8 +36,8 @@ func TestHideIsAWildlifeDrop(t *testing.T) {
 	// The hide the first crafted armor piece takes, from the recipes.
 	byOut := map[string]Recipe{}
 	for _, r := range reg.Recipes {
-		if _, dup := byOut[r.Output.Item]; !dup || r.ID < byOut[r.Output.Item].ID {
-			byOut[r.Output.Item] = r
+		if _, dup := byOut[r.Output.Item+r.Output.Vehicle]; !dup || r.ID < byOut[r.Output.Item+r.Output.Vehicle].ID {
+			byOut[r.Output.Item+r.Output.Vehicle] = r
 		}
 	}
 	var hide func(item string, qty int) int

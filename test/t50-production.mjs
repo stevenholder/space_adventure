@@ -359,7 +359,7 @@ try {
   check('C241 A starts with 0 cr and an empty bag', inv?.credits === 0 && (inv.inventory ?? []).length === 0, `${inv?.credits} cr ${J(inv?.inventory)}`)
 
   const forge = A.byDef('npc.forge')[0], relayBench = A.byDef('npc.workbench')[0]
-  const qm = A.byDef('npc.quartermaster')[0], board = A.byDef('npc.dispatcher')[0]
+  const qm = A.byDef('npc.mira')[0], board = A.byDef('npc.dispatcher')[0]
   check('the pad forge, relay bench, quartermaster and dispatcher are in the world', !!(forge && relayBench && qm && board), J({ forge, relayBench, qm, board }))
   const forgePos = A.ents.get(forge).pos
   let placedBench = 0
@@ -401,9 +401,15 @@ try {
     const from = A.crafts.length
     const res = await A.call(OP.CRAFT, { npc, recipe: r.id, qty: units, ...(pick ? { pick } : {}) })
     okResult(`craft ${units}× ${r.output.item} at ${r.station}`, res)
-    const ends = await wait(() => { const e = A.crafts.slice(from); return e.length >= units || e.some((x) => x.reason !== 'done') ? e : null }, (res.body.duration * units + 5) * 1000)
-    const bad = (ends ?? []).find((e) => e.reason !== 'done')
-    if (!ends || bad) throw new Fail(`craft ${r.id}: ${J(ends)}`)
+    const tray = res.body.bench ?? res.body.forge
+    if (tray) {
+      await sleep(tray.Remaining * 1000 + 100)
+      okResult('collect batch', await A.call(OP.CRAFT, { npc, collect: true }))
+    } else {
+      const ends = await wait(() => { const e = A.crafts.slice(from); return e.length >= units || e.some((x) => x.reason !== 'done') ? e : null }, (res.body.duration * units + 5) * 1000)
+      const bad = (ends ?? []).find((e) => e.reason !== 'done')
+      if (!ends || bad) throw new Fail(`craft ${r.id}: ${J(ends)}`)
+    }
     made[r.output.item] = (made[r.output.item] ?? 0) + units * r.output.qty
     await bag()
   }
@@ -604,10 +610,10 @@ try {
   const port4 = await freePort()
   const START4 = 'credits=3000,mat.ore.iron=5,mat.ore.iron@3=5,' +
     'comp.receiver=2,comp.barrel=2,comp.grip=2,comp.magazine=2,comp.receiver@5=1,comp.barrel@5=1,comp.grip@5=1,comp.magazine@5=1'
-  srv = await startServer(bin, port4, { DATABASE_URL: `sqlite://${join(tmp, 't50-guest.db')}`, SA_GUESTS: '1', SA_START: START4, SA_TIME_SCALE: String(TS) }, 'server 4')
+  srv = await startServer(bin, port4, { DATABASE_URL: `sqlite://${join(tmp, 't50-guest.db')}`, SA_MESH: '', SA_GUESTS: '1', SA_START: START4, SA_TIME_SCALE: String(TS) }, 'server 4')
   servers.push(srv)
   const G = await joinGame(`ws://127.0.0.1:${port4}/ws`, 'guest50', '')
-  const qm4 = G.byDef('npc.quartermaster')[0]
+  const qm4 = G.byDef('npc.mira')[0]
   await approach(G, qm4, 2.2, 1.6)
   const l4 = okResult('shop_list', await G.call(OP.SHOP_LIST, { npc: qm4 }))
   const stock = (l4.stock ?? l4.items ?? [])
@@ -639,9 +645,10 @@ try {
     await approach(G, bench4, 2.0, 0.9)
     await G.settle()
     const lvl = G.level(sideR.skill)
-    const from = G.crafts.length
-    okResult(`craft a sidearm (pick ${pick})`, await G.call(OP.CRAFT, { npc: bench4, recipe: sideR.id, qty: 1, pick }))
-    await wait(() => G.crafts.length > from, 20000)
+    const res = await G.call(OP.CRAFT, { npc: bench4, recipe: sideR.id, qty: 1, pick })
+    okResult('craft a sidearm', res)
+    await sleep(res.body.bench.Remaining * 1000 + 100)
+    okResult('collect sidearm', await G.call(OP.CRAFT, { npc: bench4, collect: true }))
     inv = await bag(G)
     const guns = inv.inventory.filter((s) => s.item === 'weapon.sidearm')
     const gun = guns.reduce((a, b) => (b.uid > (a?.uid ?? 0) ? b : a), null) // the newest instance

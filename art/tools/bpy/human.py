@@ -1639,7 +1639,8 @@ def rifle(rig, G, forward, pole_r=(0.6, -0.3, -0.8), pole_l=(-0.7, 0.2, -0.7)):
 # 0.54 m; the fore-end lands 0.30 m down the barrel, so the left hand has to
 # be able to get there or the IK clamps it short.
 # Seated: the body drops this far (the client's Entities.SitDrop), and the
-# rover's wheel rim relative to the seated eye (gen_props.py rover()).
+# first rover's wheel rim relative to the seated eye. In a cockpit the client
+# moves the hands to its wheel (Cockpit.cs).
 SIT_DROP = 0.45
 WHEEL_R, WHEEL_AHEAD, WHEEL_BELOW = 0.17, 0.30, 0.40
 
@@ -3851,8 +3852,8 @@ def clips(rig):
     # Thighs level, shins down, the whole body dropped SIT_DROP so the eye
     # sits SIT_DROP under EYE -- the client lines that eye up on the seat's
     # eye mount. `sit_drive` puts both fists on the rover's rim (the wheel
-    # sits 0.30 ahead of and 0.40 under the driver's eye, rim radius 0.17:
-    # tools/gen_props.py rover()); `sit_armed` is a passenger at the low
+    # sits 0.30 ahead of and 0.40 under the driver's eye, rim radius 0.17,
+    # as in the first rover); `sit_armed` is a passenger at the low
     # ready; `sit` rests the forearms on the thighs.
     def seat_legs():
         for side in ("r", "l"):

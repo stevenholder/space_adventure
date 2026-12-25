@@ -311,7 +311,12 @@ an account character; any other `hello` is closed `1008` and counted as
   with nothing; the kind overlay seats everyone rich so the fleet and the
   rig can still buy. A bare server for a harness run wants the same.
 
-Production sets neither. If prod ever needs a guest for a test, port-
+Production sets neither. It sets no `SA_WORLD` either, so it loads Haven like
+every other server. The first release without `SA_WORLD=home` IS Haven's launch:
+it needs the owner's approval and the character wipe that goes with it
+([Launch Haven](#launch-haven-357)).
+
+If prod ever needs a guest for a test, port-
 forward and run the test against kind instead; do not set `SA_GUESTS`
 in `deploy/prod`.
 
@@ -430,6 +435,7 @@ with its exit code and the path of its `godot.log`.
 |---|---|---|---|
 | `libXcursor.so.1`, `libXext.so.6`, `libXi.so.6` (and `libXrender.so.1`, a dependency of libXcursor and libXrandr) | `libxcursor1 libxext6 libxi6 libxrender1` | `libXcursor libXext libXi libXrender` | the launcher's window: `THE GAME CANNOT START · MISSING · <library>` (#208). The game alone: X11 driver fails ("Can't load XCursor dynamically" — also when only libXrender is gone —, "Can't load Xext …", "Can't load Xinput2 …"), Wayland fallback, then "Unable to create DisplayServer", exit 1 |
 | `libXrandr.so.2` | `libxrandr2` | `libXrandr` | the launcher's window: `THE GAME CANNOT START · MISSING · libXrandr.so.2` (#208). The game alone: **segfault, exit 139, no message at all** |
+| Vulkan (`libvulkan.so.1`) and a driver: wanted, not needed | `libvulkan1 mesa-vulkan-drivers` | `vulkan-loader mesa-vulkan-drivers` | the game draws with OpenGL instead: slower, and no more than eight lamps reach one surface |
 | OpenGL 3.3 (`libGL.so.1`) or GLES 3 (`libEGL.so.1`) and a driver | `libgl1 libgl1-mesa-dri` | `mesa-libGL mesa-dri-drivers` | "Your video card drivers seem not to support the required OpenGL ES 3.0 version", exit 1 |
 | `libasound.so.2` or `libpulse.so.0` | `libasound2` / `libpulse0` | `alsa-lib` / `pulseaudio-libs` | runs silent ("All audio drivers failed, falling back to the dummy driver") |
 | libssl, CA certificates | as the launcher | as the launcher | cannot reach the server |
@@ -486,6 +492,15 @@ newest release, quit, swap, relaunch) and end up on the old code. Do not
 try to roll clients back by deleting the newer release: clients already
 on it stay there (Velopack never downgrades), and the download links
 (`/download/*`) follow the newest release carrying the assets.
+
+**Across the vehicles' migration (014), a build needs its own database.** The
+first start of a build with #335 or later takes every ship and rover out of the
+bags and holds and makes a row in the `vehicle` table of each, once. A build
+from before it starts on that database, but it does not read the table: nobody
+has a ship or a rover, or what was in it. So going back over that line, by hand
+or by an automatic undo, also needs the backup from before the release
+([restore](#restore-a-backup-over-the-live-database)). Take one before you
+release over it. After a wipe there is nothing to lose, and no restore is needed.
 
 ### What the cluster is running (inspect before recovering)
 
@@ -690,6 +705,19 @@ kubectl --context default -n space-adventure get cluster space-db   # PRIMARY co
 kubectl --context default -n space-adventure exec space-db-1 -- psql -U postgres -d app -c 'select count(*) from player;'
 ```
 
+**Commits wait for the standby** (`postgresql.synchronous` in
+`deploy/prod/10-postgres.yaml`), so a failover loses nothing that was saved.
+Without a standby they go on alone (`preferred`), and what is written then
+exists once. Check it, and that the standby keeps up:
+
+```sh
+kubectl --context default -n space-adventure exec space-db-1 -- psql -U postgres -tAc \
+  "SELECT current_setting('synchronous_standby_names'), application_name, state, sync_state, replay_lag FROM pg_stat_replication;"
+```
+
+`sync_state` must be `quorum`; `async`, or no row at all, means one copy. Ask
+the primary: on the standby the query returns nothing.
+
 App credentials live in secret `space-db-app` (CNPG-generated, not in git).
 
 ## Backups and the restore drill
@@ -727,6 +755,30 @@ kubectl --context default -n space-adventure delete pod drill-restore
 Drilled 2026-09-02: failover in ~60 s with zero row loss; restore counted
 the live row count out of the backup.
 
+### Restore a backup over the live database
+
+This throws away what the database holds now. Only on the owner's word, and
+take a backup of the present state first. `<file>` is a plain `.sql` file, from
+`wipe-characters.sh` or an unpacked nightly backup.
+
+```sh
+K="kubectl --context default -n space-adventure"
+DB=$($K get pods -l cnpg.io/cluster=space-db,cnpg.io/instanceRole=primary -o name)
+grep -c 'OWNER TO app' <file>       # 0: made with --no-owner, see below
+$K scale deploy/server --replicas=0
+$K wait --for=delete pod -l app.kubernetes.io/name=server --timeout=120s
+{ echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner;'; cat <file>; } |
+  $K exec -i $DB -c postgres -- psql -U postgres -d app -X -q -v ON_ERROR_STOP=1 --single-transaction
+$K exec $DB -c postgres -- psql -U postgres -d app -c 'SELECT count(*) FROM player' -c "SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'"
+$K scale deploy/server --replicas=1
+```
+
+It is one transaction: if the restore fails, the old data is still there. The
+tables must belong to `app`. If they belong to `postgres`, the server stops with
+`permission denied for table schema_version`. That is what a file made with
+`--no-owner` does (`wipe-characters.sh` did so until #357): put
+`SET SESSION AUTHORIZATION app;` between the `CREATE SCHEMA` and the file.
+
 To rotate the superuser password: patch the `password` key of
 `space-db-superuser` — CNPG applies it to the database and regenerates the
 `uri` keys within seconds. (Done 2026-09-02 after debug output echoed the
@@ -734,10 +786,11 @@ old one into container logs.)
 
 ## Wipe every character (#271)
 
-Only on the owner's word, by a person, and never during a release. It deletes
-every character with its bags, equipment, credits, skills and missions, all
-buildings, chests, banks and vehicle holds, and the training progress. Accounts
-stay: people sign in as before and make a new character.
+Only on the owner's word, by a person, and never while a release is changing
+the server. It deletes every character with its bags, equipment, credits, skills
+and missions, all buildings, chests and banks, every ship and rover with its
+hold, and the training progress. Accounts stay: people sign in as before and
+make a new character.
 
 ```sh
 tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups                    # shows the counts, changes nothing
@@ -747,11 +800,39 @@ tools/release/wipe-characters.sh --context default --backup-dir ~/sa-backups --y
 It stops the server, takes a backup and checks it, deletes in one transaction,
 and starts the server again, also when a step failed. The game is down
 meanwhile. The backup holds e-mail addresses and password hashes: keep it
-private, and delete it when it is no longer needed. To undo a wipe, stop the
-server, restore that file into an empty database, and start the server.
+private, and delete it when it is no longer needed. To undo a wipe,
+[restore](#restore-a-backup-over-the-live-database) that file.
 
-Proven on kind, with a restore. Not yet run against the production database
-(CloudNativePG), so run the first form there well ahead of the day.
+It stops before it changes anything if the database has a table it does not
+know. `TestWipeKnowsEveryTable` fails first, in the pull request that adds one.
+
+Proven on kind with production's manifests (CloudNativePG, Postgres 18), with
+the restore. On production only the counts have been read.
+
+## Launch Haven (#357)
+
+Needs the owner's approval of the launch itself. `SA_WORLD=home` has left
+`deploy/prod/20-server.yaml`, so **the next production release is the launch.**
+Production runs the old planet until then. **Wipe first, then release:** the new
+build then starts on an empty world, and the backup is from before its
+migrations.
+
+1. Rehearse the `main` commit you will release ("Rehearse").
+2. Read the counts (the first form of the wipe above).
+3. Dispatch the production release of that commit ("Release") and wait until it
+   asks for the approval of `deploy`. **Do not approve yet.** It has packed the
+   client and has not touched the cluster.
+4. Wipe, with the count from step 2. The server comes back on the old planet
+   with nobody in it.
+5. Approve. Whoever makes a character between 4 and 5 lands at Haven Port with it.
+6. Check: `/version` is the new build, the server's log says `world haven`, and
+   you can sign in with an old account, make a character and join.
+
+**If the release fails,** the undo brings back the old build on the old planet,
+with no characters. Fix it and release again, no second wipe. To call the launch
+off instead, [restore](#restore-a-backup-over-the-live-database) the wipe's
+backup once the old build runs, and put `SA_WORLD=home` back into
+`deploy/prod/20-server.yaml` on `main` before any other release.
 
 ## Why there is no NetworkPolicy
 

@@ -23,6 +23,12 @@ on:
       - '**/*.md'
   pull_request:
 
+# A new push to a pull request cancels the run on its old commit. A push run
+# on main is alone in its group, never cancelled: it is a release candidate.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # #152: only a manual dispatch of deploy.yml may reach production or
   # publish a client. Fails if any workflow grows another path, and tests
@@ -51,7 +57,9 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test $(go list ./... | grep -v '/internal/server$')
+      # By far the longest package, and it mostly waits: 8 processes at once.
+      - run: ../tools/test-shards.sh ./internal/server
 
   # The store on Postgres (#218): `make test-pg` in CI. Without it a
   # migration broke every Postgres store test on main and nothing went red
@@ -81,8 +89,15 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - run: go test -count=1 ./internal/store/...
+      # One package at a time: they share the database.
+      - run: go test -count=1 -p 1 ./internal/store/... ./internal/mesh/...
         env:
+          TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
+      # The server's own tests again, each server as a mesh host (docs/SERVER-MESH.md).
+      # Each test makes its own database, so they can run at once.
+      - run: ../tools/test-shards.sh ./internal/server
+        env:
+          SA_TEST_MESH: '1'
           TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
 
   client:
@@ -110,7 +125,6 @@ jobs:
   # client/.godot-version. The Linux artifact is the packaged player.
   client-export:
     runs-on: ubuntu-latest
-    needs: client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

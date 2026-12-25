@@ -1,0 +1,127 @@
+package defs
+
+import (
+	"encoding/json"
+	"io/fs"
+	"math"
+	"reflect"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"space-adventure/server/data"
+)
+
+// The ship keeps the numbers it had in code (#333); the rover has those of its second model.
+func TestVehicleRows(t *testing.T) {
+	reg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, s := reg.Vehicles["vehicle.rover"], reg.Vehicles["ship.v1"]
+	if r == nil || s == nil {
+		t.Fatalf("rows %v", reg.Vehicles)
+	}
+	if r.Moves != MovesGround || len(r.Seats) != 2 || r.Seats[1].Pos != [3]float64{-0.32, 1.08, 0.20} || r.Exit != [3]float64{2.2, 0, 0} ||
+		r.Hull.Box.Center != [3]float64{0, 0.975, 0} || r.Hull.Box.Half != [3]float64{1.00, 1.125, 1.80} ||
+		len(r.Hull.Spheres) != 3 || r.Hull.Spheres[0] != (HullSphere{At: [3]float64{0, 1.05, 0.80}, R: 1.00}) {
+		t.Errorf("rover %+v", r)
+	}
+	if s.Moves != MovesAir || len(s.Seats) != 3 || s.Seats[0].Pos != [3]float64{0, 1.44, 1.90} || s.Exit != [3]float64{4, 0, 1.5} ||
+		s.Hull.Box.Center != [3]float64{0, 1.30, 0} || s.Hull.Box.Half != [3]float64{1.40, 1.30, 3.60} ||
+		len(s.Hull.Spheres) != 3 || s.Hull.Spheres[0] != (HullSphere{At: [3]float64{0, 1.30, 2.40}, R: 1.40}) {
+		t.Errorf("ship %+v", s)
+	}
+	// What a client from before the list still reads.
+	if e := reg.Entities["vehicle"]; e.Asset != "vehicle.rover.v2" || e.MaxHealth != 200 || e.Hitbox != (Hitbox{1.6, 2.2}) || e.Damageable {
+		t.Errorf("vehicle entity %+v", e)
+	}
+	if e := reg.Entities["ship"]; e.Asset != "ship.v1" || e.MaxHealth != 400 || e.Hitbox != (Hitbox{2.0, 2.6}) || e.Damageable {
+		t.Errorf("ship entity %+v", e)
+	}
+	if r.Cargo != 400 || s.Cargo != 1500 {
+		t.Error("the holds are not what they were")
+	}
+	for id := range reg.Vehicles {
+		if _, ok := reg.Items[id]; ok {
+			t.Errorf("%s is an item", id)
+		}
+	}
+	var p struct{ Vehicles []Vehicle }
+	if err := json.Unmarshal(reg.Payload, &p); err != nil || len(p.Vehicles) != len(reg.Vehicles) || p.Vehicles[0].ID != "vehicle.rover" {
+		t.Errorf("payload vehicles %v %v", p.Vehicles, err)
+	}
+}
+
+// Four makes of the buggy and of the utility rover. The makes differ in looks
+// and size only: what one costs, holds and seats is the same for all four.
+func TestGroundVehicleMakes(t *testing.T) {
+	reg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range map[string]struct {
+		seats, level int
+		cargo        float64
+	}{"buggy": {1, 3, 150}, "utility": {2, 5, 400}} {
+		cost := reg.Recipes["recipe.vehicle."+kind+".neutral"].Inputs
+		for _, maker := range []string{"neutral", "rivet", "lumen", "switchback"} {
+			id := "vehicle." + kind + "." + maker
+			v, r := reg.Vehicles[id], reg.Recipes["recipe."+id]
+			if v == nil || r.Output.Vehicle != id {
+				t.Errorf("%s: row %v, recipe %+v", id, v != nil, r)
+				continue
+			}
+			if v.Moves != MovesGround || !strings.HasPrefix(v.Asset, id+".v") || len(v.Seats) != want.seats || float64(v.Cargo) != want.cargo {
+				t.Errorf("%s: %+v", id, v)
+			}
+			if r.Station != "dock" || r.Level != want.level || len(cost) == 0 || !reflect.DeepEqual(r.Inputs, cost) {
+				t.Errorf("%s: recipe %+v", id, r)
+			}
+			// One gets out beside it and sits inside it, and what it is pushed
+			// out of things by is no longer or wider than it is.
+			box := v.Hull.Box
+			if v.Exit[0] < box.Half[0]+0.4 {
+				t.Errorf("%s: gets out at %.2f m, the side is at %.2f", id, v.Exit[0], box.Half[0])
+			}
+			for _, s := range v.Seats {
+				for i, at := range s.Eye {
+					if math.Abs(at-box.Center[i]) > box.Half[i] {
+						t.Errorf("%s: an eye at %v is outside", id, s.Eye)
+					}
+				}
+			}
+			for _, s := range v.Hull.Spheres {
+				if math.Abs(s.At[0])+s.R > box.Half[0] || math.Abs(s.At[2])+s.R > box.Half[2] {
+					t.Errorf("%s: sphere %+v is outside %v", id, s, box.Half)
+				}
+			}
+		}
+	}
+}
+
+func TestVehicleRowsRefused(t *testing.T) {
+	good, err := fs.ReadFile(data.FS, "vehicles.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string][2]string{
+		"moves":   {`"moves": "air"`, `"moves": "water"`},
+		"id":      {`"id": "ship.v1"`, `"id": "mat.parts"`}, // an item
+		"twice":   {`"id": "ship.v1"`, `"id": "vehicle.rover"`},
+		"spheres": {`"r": 1.40`, `"r": 0`},
+		"health":  {`"health": 400`, `"health": 0`},
+	} {
+		bad := strings.Replace(string(good), c[0], c[1], 1)
+		if bad == string(good) {
+			t.Fatalf("%s: nothing replaced", name)
+		}
+		reg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := loadVehicles(fstest.MapFS{"vehicles.json": {Data: []byte(bad)}}, reg); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

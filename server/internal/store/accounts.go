@@ -91,7 +91,7 @@ func (s *Store) DeleteAccount(ctx context.Context, accountID string) ([]string, 
 	defer tx.Rollback()
 
 	rows, err := tx.QueryContext(ctx,
-		`SELECT token FROM player WHERE account_id = $1`, accountID)
+		`SELECT token FROM player WHERE account_id = $1 ORDER BY character_id`, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("store: listing owned players: %w", err)
 	}
@@ -106,10 +106,18 @@ func (s *Store) DeleteAccount(ctx context.Context, accountID string) ([]string, 
 	}
 	rows.Close()
 
+	for _, t := range tokens { // as in DeletePlayer
+		if _, err := tx.ExecContext(ctx, endOwnership, t); err != nil {
+			return nil, fmt.Errorf("store: ending ownership: %w", err)
+		}
+	}
 	for _, q := range []string{
 		// Phase 23: the characters' placed structures go with them.
 		`DELETE FROM structure WHERE owner IN (SELECT token FROM player WHERE account_id = $1)`,
 		`DELETE FROM training WHERE token IN (SELECT token FROM player WHERE account_id = $1)`,
+		`DELETE FROM mesh_party WHERE character_id IN (SELECT character_id FROM player WHERE account_id = $1)`,
+		`DELETE FROM mesh_inbox WHERE character_id IN (SELECT character_id FROM player WHERE account_id = $1)`,
+		abandonVehicles + `account_id = $1)`,
 		`DELETE FROM player WHERE account_id = $1`,
 		`DELETE FROM web_session WHERE account_id = $1`,
 		`DELETE FROM account WHERE id = $1`,
@@ -220,10 +228,25 @@ func (s *Store) SetPlayerAccount(ctx context.Context, token, accountID string) e
 
 // EditCharacter sets a character's name, hair, skin and suit (Phases 18
 // and 21), nothing else: a live session's save must not be raced by a whole-row write of a
-// copy read moments earlier. ErrNameTaken when the name index refuses.
+// copy read moments earlier. Raising owner_epoch ends a mesh host's right to
+// save the character, wherever it plays (docs/SERVER-MESH.md); a server
+// without the mesh ignores it and is told by Retag. ErrNameTaken when the name index refuses.
 func (s *Store) EditCharacter(ctx context.Context, token, name, hair, skin, suit, bodyID string) error {
-	if _, err := s.DB.ExecContext(ctx,
-		`UPDATE player SET name = $1, hair = $2, skin = $3, suit = $4, updated_ms = $5, body = $7 WHERE token = $6`,
+	return editCharacter(ctx, s.DB, token, name, hair, skin, suit, bodyID)
+}
+
+// EditCharacterIn is EditCharacter in a transaction of the caller's: a mesh
+// host first makes sure there that nobody plays the character.
+func EditCharacterIn(ctx context.Context, tx *sql.Tx, token, name, hair, skin, suit, bodyID string) error {
+	return editCharacter(ctx, tx, token, name, hair, skin, suit, bodyID)
+}
+
+func editCharacter(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, token, name, hair, skin, suit, bodyID string) error {
+	if _, err := db.ExecContext(ctx,
+		`UPDATE player SET name = $1, hair = $2, skin = $3, suit = $4, updated_ms = $5,
+		   owner_epoch = owner_epoch + 1, owner_host = NULL, arrival_id = NULL, body = $7 WHERE token = $6`,
 		name, hair, skin, suit, time.Now().UnixMilli(), token, bodyID); err != nil {
 		if isUnique(err) {
 			return ErrNameTaken
@@ -244,8 +267,12 @@ func (s *Store) DeletePlayer(ctx context.Context, token string) error {
 	}
 	defer tx.Rollback()
 	for _, q := range []string{
+		endOwnership, // first: a save locks the player before its structures too
 		`DELETE FROM structure WHERE owner = $1`,
 		`DELETE FROM training WHERE token = $1`,
+		`DELETE FROM mesh_party WHERE character_id = (SELECT character_id FROM player WHERE token = $1)`,
+		`DELETE FROM mesh_inbox WHERE character_id = (SELECT character_id FROM player WHERE token = $1)`,
+		abandonVehicles + `token = $1)`,
 		`DELETE FROM player WHERE token = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, token); err != nil {
@@ -254,6 +281,11 @@ func (s *Store) DeletePlayer(ctx context.Context, token string) error {
 	}
 	return tx.Commit()
 }
+
+// endOwnership stops every later save by the host that plays the character
+// (docs/SERVER-MESH.md) and lets the next login take it. An arrival that was
+// not saved yet is over for it, too.
+const endOwnership = `UPDATE player SET owner_epoch = owner_epoch + 1, owner_host = NULL, arrival_id = NULL WHERE token = $1`
 
 // CountPlayers is the landing page's public statistic.
 func (s *Store) CountPlayers(ctx context.Context) (int64, error) {

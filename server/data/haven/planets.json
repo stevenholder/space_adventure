@@ -1,0 +1,11 @@
+{
+  "default": "haven",
+  "planets": [
+    {
+      "id": "haven",
+      "name": "Haven",
+      "radius": 1500,
+      "seed": 19308
+    }
+  ]
+}

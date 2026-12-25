@@ -1,11 +1,14 @@
 /**
  * Connect to the live server, handshake, capture the terrain wire message.
  * Emits:
- *   test/out/world-seed<seed>.json — { face_grid, radius_min, radius_max, radii }
- *   test/out/terrain-raw-<sha256>.bin — raw terrain payload bytes
- * Prints hello_ack values and payload size.
+ *   test/world/terrain.json — { face_grid, radius_min, radius_max, radii }
+ * Prints hello_ack values and payload size. The offline tests replay on that
+ * file and t2 holds the live world against it, so capture it again after a
+ * change to the generator or to a zone of test/world:
+ *   SA_WORLD=../test/world go run ./cmd/server -listen 127.0.0.1:18990    # in server/
+ *   node test/lib/capture-terrain.mjs 127.0.0.1 18990
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import crypto from 'node:crypto'
 import { WSClient } from './ws.mjs'
 import { MSG, PROTOCOL_VERSION, encodeHello, frame, decodeHelloAck, decodeTerrain } from './wire.mjs'
@@ -41,8 +44,6 @@ clearTimeout(deadline)
 
 const t = decodeTerrain(got.terrain)
 const sha = crypto.createHash('sha256').update(got.terrain).digest('hex').slice(0, 16)
-const outDir = new URL('../out/', import.meta.url)
-mkdirSync(outDir, { recursive: true })
 
 const world = {
   face_grid: t.faceGrid,
@@ -50,7 +51,6 @@ const world = {
   radius_max: t.radiusMax,
   radii: Array.from(t.radii),
   meta: {
-    captured_from: `ws://${host}:${port}/ws`,
     world_seed: got.helloAck.worldSeed,
     tick_hz: got.helloAck.tickHz,
     server_ver: got.helloAck.serverVer,
@@ -58,9 +58,8 @@ const world = {
     sha256_16: sha,
   },
 }
-const worldPath = new URL(`../out/world-seed${got.helloAck.worldSeed}.json`, import.meta.url)
+const worldPath = new URL('../world/terrain.json', import.meta.url)
 writeFileSync(worldPath, JSON.stringify(world))
-writeFileSync(new URL(`../out/terrain-raw-${sha}.bin`, import.meta.url), got.terrain)
 console.log(JSON.stringify({
   hello_ack: got.helloAck,
   terrain: { face_grid: t.faceGrid, radius_min: t.radiusMin, radius_max: t.radiusMax, bytes: t.bytes, sha256_16: sha },

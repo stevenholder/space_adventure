@@ -1,0 +1,71 @@
+{
+  "id": "outpost",
+  "origin_dir": [-0.2393310121, 0.9610554383, 0.1381778243],
+  "security": "safe",
+  "safe_radius": 25,
+  "flatten_radius": 18,
+  "flatten_falloff": 10,
+  "layout": {
+    "faction": "scrap",
+    "pieces": [
+      {
+        "kind": "mast",
+        "pos": [0, 0, 0],
+        "yaw": 0
+      },
+      {
+        "kind": "shack",
+        "pos": [8, 0, -4],
+        "yaw": 0
+      },
+      {
+        "kind": "tower",
+        "pos": [-9, 0, 3],
+        "yaw": 0
+      },
+      {
+        "kind": "cover4",
+        "pos": [5, 0, 7],
+        "yaw": 30
+      }
+    ]
+  },
+  "entities": [
+    {
+      "type": "node",
+      "def": "node.wreck",
+      "pos": [-5, 0, -6],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.wreck",
+      "pos": [6, 0, 2],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.ore.copper",
+      "pos": [2, 0, 10],
+      "yaw": 0
+    },
+    {
+      "type": "node",
+      "def": "node.crystal",
+      "pos": [-8, 0, 10],
+      "yaw": 0
+    }
+  ],
+  "props": [
+    {
+      "asset": "prop.barrels",
+      "pos": [4, 0, -3],
+      "yaw": 0
+    },
+    {
+      "asset": "prop.generator",
+      "pos": [-3, 0, 6],
+      "yaw": 0
+    }
+  ]
+}

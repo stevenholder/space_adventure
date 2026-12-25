@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strings"
 	"testing"
 	"time"
 
@@ -24,19 +23,9 @@ func TestPublicRoverSharedHold(t *testing.T) {
 	s, url := newStrictWorld(t, st, false)
 	a, ca := joinToken(t, s, url, kade)
 	b, cb := joinToken(t, s, url, ana)
-	var pub *sim.Ent
-	s.mu.Lock()
-	for _, e := range s.world.Ents {
-		if o, ok := ownedVehicle(e); ok && o == "" && e.Kind == sim.EntityKind(protocol.EntityTypeVehicle) {
-			pub = e
-		}
-	}
-	s.mu.Unlock()
-	if pub == nil {
-		t.Fatal("no public rover")
-	}
-	if got := string(spawnData(pub)); strings.Contains(got, "\x00") {
-		t.Fatalf("the public rover's spawn row names an owner: %q", got)
+	pub := roverOf(t, s)
+	if got := string(spawnData(pub)); got != publicRover+"\x00\x00shared" {
+		t.Fatalf("the public rover's spawn row is %q", got)
 	}
 	vp := sim.Vec(pub.Pos)
 	up := terrain.Normalize(vp)
@@ -55,35 +44,17 @@ func TestPublicRoverSharedHold(t *testing.T) {
 		t.Fatalf("a stranger's take: %+v, has %d", got, count(cb, "mat.ore.iron"))
 	}
 	// Never written to the store.
-	rows, err := st.ListStructures(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range rows {
-		if strings.HasPrefix(r.ID, "cargo:") {
-			t.Fatalf("a public hold was persisted: %s", r.ID)
-		}
+	s.lastVehicles()
+	if rows := rowsOf(t, st); len(rows) != 0 {
+		t.Fatalf("a public hold was saved: %+v", rows)
 	}
 
 	// An owned rover's row carries its owner's name.
-	rover, _ := sim.NewInstance(s.reg, "vehicle.rover", "", "", sim.BaseQuality)
-	give(ca, rover)
-	s.syncOwnedVehicles(ca)
+	mine := bring(s, ca, "vehicle.rover")
 	s.mu.Lock()
-	var mine *sim.Ent
-	for _, e := range s.world.Ents {
-		if o, ok := ownedVehicle(e); ok && o == kade {
-			mine = e
-		}
-	}
-	name := ca.ident.Snapshot().Name
-	var data string
-	if mine != nil {
-		data = string(spawnData(mine))
-	}
-	s.mu.Unlock()
-	if mine == nil || data != mine.Def+"\x00"+name || name == "" {
-		t.Fatalf("owned rover spawn row %q, want %q", data, "<def>\\0"+name)
+	defer s.mu.Unlock()
+	if got := string(spawnData(mine.ent)); got != "vehicle.rover\x00Kade" {
+		t.Fatalf("owned rover spawn row %q", got)
 	}
 }
 

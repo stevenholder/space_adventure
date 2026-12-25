@@ -40,6 +40,11 @@ const (
 	MsgColliders  uint16 = 0x0012
 	MsgProps      uint16 = 0x0013
 	MsgStation    uint16 = 0x0014
+	// A crossing between two hosts (docs/SERVER-MESH.md "Wire"), only for a
+	// client that asked for it with ?mesh=1.
+	MsgTransfer      uint16 = 0x0015 // S→C JSON Transfer
+	MsgTransferReady uint16 = 0x0016 // C→S JSON {"id"}
+	MsgPlaceData     uint16 = 0x0017 // S→C u16 type | that message's payload
 )
 
 // entity_type values (PROTOCOL.md constants).
@@ -61,6 +66,7 @@ const (
 	ActionJump   uint16 = 0x0002
 	ActionBoost  uint16 = 0x0004 // Phase 5
 	ActionAim    uint16 = 0x0008 // Phase 28: aiming down sights (on foot)
+	ActionCruise uint16 = 0x0010 // cruise drive (mode 1), a level: held while the pilot wants it
 )
 
 // hit event flags (PROTOCOL.md "event payloads"): the trailing u8 every
@@ -75,14 +81,21 @@ const (
 	HitZoneMask     uint8 = 0x70
 )
 
-// Entity.Flags bits (PROTOCOL.md constants). 0x40-0x80 reserved, sent as 0.
+// Entity.Flags bits (PROTOCOL.md constants). The top two bits are a civilian's
+// activity on an NPC and the cruise drive on a ship: look at the type first.
 const (
-	FlagGrounded  uint8 = 0x01
-	FlagSprinting uint8 = 0x02
-	FlagDead      uint8 = 0x04
-	FlagFiring    uint8 = 0x08
-	FlagSpace     uint8 = 0x10 // Phase 5: the ship is in the space regime
-	FlagDowned    uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
+	ResidentActive   uint8 = 0x40
+	ResidentCarrying uint8 = 0x80
+	ResidentExchange uint8 = 0xc0
+	ResidentMask     uint8 = 0xc0
+	FlagGrounded     uint8 = 0x01
+	FlagSprinting    uint8 = 0x02
+	FlagDead         uint8 = 0x04
+	FlagFiring       uint8 = 0x08
+	FlagSpace        uint8 = 0x10 // Phase 5: the ship is in the space regime
+	FlagDowned       uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
+	FlagCruising     uint8 = 0x40 // a ship in cruise
+	FlagCharging     uint8 = 0x80 // a ship whose cruise drive charges
 )
 
 // cmd opcodes (PROTOCOL.md constants).
@@ -112,19 +125,22 @@ const (
 	OpWield        uint16 = 0x0015 // melee: {"slot":"primary"|"melee"} picks the weapon in hand
 	OpChat         uint16 = 0x0016 // Phase 20: {"text":"..."}, broadcast as EventChat
 	// Phase 23 (PROTOCOL.md): placeable stations.
-	OpPlace     uint16 = 0x0017 // {"item"}: put a structure item down in front of you
-	OpChestPut  uint16 = 0x0018 // {"structure","item","qty"}: bag -> chest
-	OpChestTake uint16 = 0x0019 // {"structure","item","qty"}: chest -> bag
-	OpDeliver   uint16 = 0x001A // Phase 24 {"structure","item","qty"}: bag -> a building site's bill
-	OpPickUp    uint16 = 0x001B // {"structure"}: a 1.5 s channel (3 s demolish), ends with EventPickUpEnd
-	OpDrop      uint16 = 0x001C // Phase 29 {"uid"} | {"item","qty"}: bag -> loot on the ground, carried whole
-	OpRepair    uint16 = 0x001D // Phase 30 {"uid","station"}: repair an instance at a bench (npc or placed)
-	OpRevive    uint16 = 0x001E // Phase 31 {"target","item"}: channel a revive on a downed body
-	OpExecute   uint16 = 0x001F // Phase 31 {"target"}: channel an execute on a downed body
-	OpGiveUp    uint16 = 0x0020 // Phase 31 {}: a downed player dies now
-	OpMachine   uint16 = 0x0021 // Phase 33 {structure,action,...}: a machine's queue, links, view
-	OpMod       uint16 = 0x0022 // Phase 32 {weapon,slot,attach} | {weapon,slot,strip}: fit or strip an attachment
-	OpAmmo      uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
+	OpPlace         uint16 = 0x0017 // {"item"}: put a structure item down in front of you
+	OpChestPut      uint16 = 0x0018 // {"structure","item","qty"}: bag -> chest
+	OpChestTake     uint16 = 0x0019 // {"structure","item","qty"}: chest -> bag
+	OpDeliver       uint16 = 0x001A // Phase 24 {"structure","item","qty"}: bag -> a building site's bill
+	OpPickUp        uint16 = 0x001B // {"structure"}: a 1.5 s channel (3 s demolish), ends with EventPickUpEnd
+	OpDrop          uint16 = 0x001C // Phase 29 {"uid"} | {"item","qty"}: bag -> loot on the ground, carried whole
+	OpRepair        uint16 = 0x001D // Phase 30 {"uid","station"}: repair an instance at a bench (npc or placed)
+	OpRevive        uint16 = 0x001E // Phase 31 {"target","item"}: channel a revive on a downed body
+	OpExecute       uint16 = 0x001F // Phase 31 {"target"}: channel an execute on a downed body
+	OpGiveUp        uint16 = 0x0020 // Phase 31 {}: a downed player dies now
+	OpMachine       uint16 = 0x0021 // Phase 33 {structure,action,...}: a machine's queue, links, view
+	OpMod           uint16 = 0x0022 // Phase 32 {weapon,slot,attach} | {weapon,slot,strip}: fit or strip an attachment
+	OpVehicleLock   uint16 = 0x0024 // {"vehicle","locked","auto"}: the owner locks or unlocks theirs
+	OpVehicleBreach uint16 = 0x0025 // {"vehicle","uid"}: break into a locked one with that kit; a channel, ends with EventChannelEnd
+	OpLoot          uint16 = 0x0026 // {"target"}: collect a corpse or loose drop
+	OpAmmo          uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
 
 // cmd_result status codes (PROTOCOL.md constants).
@@ -161,6 +177,10 @@ const (
 	EventPickUpEnd       uint16 = 0x0013 // Phase 23: {structure,ok,inventory} or {structure,ok:false,reason}, unicast
 	EventGear            uint16 = 0x0014 // Phase 30: {kg,cap,load,sprint,heaviest,zones,inventory,equipped}, unicast on change
 	EventDowned          uint16 = 0x0015 // Phase 31: u16 bleed_left | u16 bleed_max | u32 actor | u8 channel | u16 channel_ticks (ticks), broadcast
+	EventVehicles        uint16 = 0x0018 // unicast to their owner on join and on every change: JSON list of {id,def,entity,place,state,pos,locked,auto} (docs/VEHICLES.md)
+	EventVehicleTaken    uint16 = 0x0019 // unicast to who owned it, at once or at the next sign-in: JSON {id,def,by}
+	EventVehicleAlarm    uint16 = 0x001A // JSON {state,def,entity}, broadcast: a break-in howls, on | off; to its owner and their party also {id,place,pos,owner,ago} and opened | failed
+	EventFerry           uint16 = 0x001B // to everybody on join and on every change: JSON {state,tick,cases} (docs/SHUTTLE.md)
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )
@@ -169,6 +189,7 @@ const (
 const (
 	ColliderBox    uint8 = 0
 	ColliderSphere uint8 = 1
+	ColliderTread  uint8 = 2 // oriented box with a walkable top face
 )
 
 // VersionM1 is the M1 protocol version (client_ver / server_ver).

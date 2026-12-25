@@ -23,6 +23,7 @@ public partial class Station
         guidance?.Hide();
         SetPhysicsProcess(false);
         SetProcessInput(false);
+        HearDescent();
         shuttle = new Node3D();
         AddChild(shuttle);
         void PartCopy(string name, float x, float z)
@@ -34,7 +35,7 @@ public partial class Station
         PartCopy("fuselage",0,0);
         PartCopy("livery",0,0);
         PartCopy("pylon",0,-6.32f);
-        var plume = new ShaderMaterial { Shader = new Shader { Code = """
+        var plume = new ShaderMaterial { Shader = Look.Shader("""
             shader_type spatial;
             render_mode blend_add, unshaded, depth_draw_never, cull_disabled;
             void fragment() {
@@ -43,7 +44,7 @@ public partial class Station
                 ALBEDO = mix(vec3(0.06,0.46,1.0),vec3(0.65,1.0,1.0),pow(t,5.0));
                 ALPHA = t*t*flicker*1.35;
             }
-            """ } };
+            """) };
         foreach (float x in new[] { -5f, 5f })
         {
             PartCopy("nacelle",x,-6.32f);
@@ -98,6 +99,7 @@ public partial class Station
         shuttle.Position = chase.GlobalTransform * new Vector3(-2 + 6*t, -1.9f + .23f*Mathf.Sin(flightTime*2), -29 - 14*t);
         shuttle.RotationDegrees = new(17 + 18*t, -141 + t*10, 9 - 25*t + 2*Mathf.Sin(flightTime*1.8f));
         flightHud.QueueRedraw();
+        HearFlight(t);
         if (shown < 100) return false;
         touchdown += (float)delta;
         if (touchdown < .32f) return false;

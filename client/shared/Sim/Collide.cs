@@ -6,7 +6,7 @@ using System;
 
 namespace SpaceAdventure.Sim
 {
-    public enum ColliderKind { Box = 0, Sphere = 1 }
+    public enum ColliderKind { Box = 0, Sphere = 1, Tread = 2 }
 
     /// <summary>One static collider (PROTOCOL `colliders`).</summary>
     public struct Collider
@@ -27,10 +27,6 @@ namespace SpaceAdventure.Sim
         // Moving bodies as colliders -- collide.go "Moving bodies as
         // colliders", same constants. The client predicts its body against
         // the static colliders plus these, built from the bodies it draws.
-        public const double RoverHalfX = 0.85, RoverHalfY = 0.55, RoverHalfZ = 1.12, RoverBoxH = 0.75;
-
-        public const double ShipHalfX = 1.40, ShipHalfY = 1.30, ShipHalfZ = 3.60, ShipBoxH = 1.30;
-
         /// <summary>One sphere of a vehicle hull: offset in the vehicle frame (+Y up, +Z heading), radius.</summary>
         public readonly struct HullSphere
         {
@@ -39,17 +35,13 @@ namespace SpaceAdventure.Sim
             public HullSphere(Vec3 off, double r) { Off = off; R = r; }
         }
 
-        /// <summary>collide.go RoverHull / ShipHull, same numbers.</summary>
-        public static readonly HullSphere[] RoverHull = { new HullSphere(new Vec3(0, 0.75, 0.55), 0.80), new HullSphere(new Vec3(0, 0.75, -0.55), 0.80) };
-        public static readonly HullSphere[] ShipHull = { new HullSphere(new Vec3(0, 1.30, 2.40), 1.40), new HullSphere(new Vec3(0, 1.30, 0), 1.40), new HullSphere(new Vec3(0, 1.30, -2.40), 1.40) };
-
         /// <summary>
         /// collide.go ResolveHull, line for line: each hull sphere against each
         /// collider, in order; push out, drop inbound velocity.
         /// </summary>
         public static void ResolveHull(ref Vec3 pos, ref Vec3 vel, Quat q, HullSphere[] hull, Collider[] cs)
         {
-            if (cs == null || cs.Length == 0) return;
+            if (cs == null || cs.Length == 0 || hull == null) return;
             Vec3 up = pos.Normalized();
             foreach (HullSphere h in hull)
             {
@@ -100,12 +92,12 @@ namespace SpaceAdventure.Sim
             return true;
         }
 
-        /// <summary>A ship's hull box at pos, oriented by q (collide.go ShipCollider).</summary>
-        public static Collider ShipCollider(Vec3 pos, Quat q) => new Collider
+        /// <summary>A vehicle's hull box at pos, oriented by q (collide.go VehicleCollider).</summary>
+        public static Collider VehicleCollider(Vec3 boxCenter, Vec3 boxHalf, Vec3 pos, Quat q) => new Collider
         {
             Kind = ColliderKind.Box,
-            Center = pos + Quat.Rotate(q, new Vec3(0, ShipBoxH, 0)),
-            Half = new Vec3(ShipHalfX, ShipHalfY, ShipHalfZ),
+            Center = pos + Quat.Rotate(q, boxCenter),
+            Half = boxHalf,
             Rot = q,
         };
 
@@ -118,14 +110,6 @@ namespace SpaceAdventure.Sim
             Rot = new Quat(0, 0, 0, 1),
         };
 
-        /// <summary>A rover's hull box at pos, oriented by q (collide.go RoverCollider).</summary>
-        public static Collider RoverCollider(Vec3 pos, Quat q) => new Collider
-        {
-            Kind = ColliderKind.Box,
-            Center = pos + Quat.Rotate(q, new Vec3(0, RoverBoxH, 0)),
-            Half = new Vec3(RoverHalfX, RoverHalfY, RoverHalfZ),
-            Rot = q,
-        };
         private const double DegenEps = 1e-9;
 
         /// <summary>

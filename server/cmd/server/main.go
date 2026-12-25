@@ -22,12 +22,14 @@ import (
 	"os/signal"
 	"space-adventure/server/internal/store"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/server"
-	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/web"
 
@@ -58,7 +60,7 @@ const (
 	defaultMetrics = ":9100"
 )
 
-// defaultSeed is the planet's (server/data/planets.json, Phase 29), fixed on
+// defaultSeed is home's (server/data/planets.json, Phase 29), fixed on
 // purpose (ARCHITECTURE "Server"): a changing seed gives a different
 // asteroid every restart, which makes movement iteration and bug reports
 // unreproducible. A registry that will not load falls back to 1337 here;
@@ -96,11 +98,36 @@ func run(args []string) error {
 	return runServer(args)
 }
 
+// newWorld builds the world of a place: Haven unless it says otherwise. Every
+// place of the mesh has Haven's data, because hosts with different data
+// exchange nobody.
+//
+// "home" is the 150 m planet from before Haven. It goes away (#357) once
+// production has moved.
+func newWorld(place string, seed uint64) (*server.Server, error) {
+	if place != "home" {
+		if seed != 0 {
+			return nil, errors.New("-seed needs SA_WORLD=home: Haven's seed is its own")
+		}
+		if place == "space" {
+			return server.NewSpace()
+		}
+		if strings.Contains(place, "/") { // tests and development (test/world)
+			return server.NewWorld(os.DirFS(place))
+		}
+		return server.NewHaven()
+	}
+	if seed == 0 {
+		seed = uint64(defaultSeed)
+	}
+	return server.New(terrain.Generate(seed), seed)
+}
+
 func runServer(args []string) error {
 	fs := flag.NewFlagSet("server", flag.ContinueOnError)
 	listen := fs.String("listen", defaultListen, "HTTP listen address")
 	metrics := fs.String("metrics", defaultMetrics, "Prometheus /metrics listen address (empty disables)")
-	seed := fs.Uint("seed", defaultSeed, "world seed (terrain generation + world_seed on the wire)")
+	seed := fs.Uint("seed", 0, "terrain seed, with SA_WORLD=home only (0: the planet's own)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -118,8 +145,45 @@ func runServer(args []string) error {
 		_ = shutdownTracing(ctx) // flush the last spans on SIGTERM
 	}()
 
-	field := terrain.Generate(uint64(*seed))
-	world, err := server.New(field, uint64(*seed))
+	dsn := os.Getenv("DATABASE_URL")
+	meshOn := os.Getenv("SA_MESH") == "1"
+	if meshOn && os.Getenv("DATABASE_URL") == "" {
+		return errors.New("SA_MESH=1 needs DATABASE_URL")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// The private listener opens before everything slow, so that a mesh host
+	// waiting for its place is seen to be alive (/healthz) and not ready.
+	errCh := make(chan error, 3)
+	var ready atomic.Pointer[server.Server] // the world once it serves, nil again when it drains
+	if *metrics != "" {
+		mm := http.NewServeMux()
+		mm.Handle("/metrics", promhttp.Handler())
+		mm.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
+		mm.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+			if s := ready.Load(); s == nil || !s.MeshLive() {
+				http.Error(w, "not ready", http.StatusServiceUnavailable)
+				return
+			}
+			fmt.Fprint(w, "ready")
+		})
+		msrv := &http.Server{Addr: *metrics, Handler: mm}
+		defer msrv.Close()
+		go func() {
+			log.Printf("metrics: %s/metrics", *metrics)
+			errCh <- msrv.ListenAndServe()
+		}()
+	}
+
+	place := os.Getenv("SA_WORLD")
+	if v := os.Getenv("SA_MESH_PLACE"); meshOn && v != "" {
+		place = v
+	} else if place != "" && place != "haven" && place != "home" && !strings.Contains(place, "/") {
+		return fmt.Errorf("SA_WORLD: %q is not haven, home or the path of a folder", place)
+	}
+	world, err := newWorld(place, uint64(*seed))
 	if err != nil {
 		return err
 	}
@@ -130,18 +194,53 @@ func runServer(args []string) error {
 	// progress was never saved. An unset DATABASE_URL is a deliberate
 	// choice (every session ephemeral); a set-but-broken one is a mistake.
 	var st *store.Store
-	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
+	if dsn != "" {
 		var err error
 		st, err = store.Open(dsn)
 		if err != nil {
 			return fmt.Errorf("opening store: %w", err)
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		err = st.Migrate(ctx)
+		migrating, cancel := context.WithTimeout(ctx, 30*time.Second)
+		err = st.Migrate(migrating)
 		cancel()
 		if err != nil {
 			st.Close()
 			return fmt.Errorf("migrating store: %w", err)
+		}
+		// Ships and rovers that are items in a database from before become
+		// things in the world, once (docs/VEHICLES.md). There is no way back.
+		converting, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		err = world.ConvertVehicles(converting, st)
+		cancel()
+		if err != nil {
+			st.Close()
+			return err
+		}
+		// SA_MESH=1: one host of several on this database, each with its own
+		// place (docs/SERVER-MESH.md). Development only, never in production.
+		if meshOn {
+			capacity := 0
+			if v := os.Getenv("SA_MESH_CAPACITY"); v != "" {
+				if capacity, err = strconv.Atoi(v); err != nil || capacity < 1 {
+					st.Close()
+					return fmt.Errorf("SA_MESH_CAPACITY: %q is not a number of players", v)
+				}
+			}
+			if err := world.StartMesh(ctx, server.MeshOptions{DSN: dsn, Place: os.Getenv("SA_MESH_PLACE"),
+				Addr: os.Getenv("SA_MESH_ADDR"), Build: buildID,
+				Capacity: capacity, NoTravel: os.Getenv("SA_MESH_TRAVEL") == "0"}); err != nil {
+				st.Close()
+				return err
+			}
+		} else if st.Dialect == "postgres" {
+			n, err := mesh.LiveHosts(context.Background(), st.DB)
+			if err == nil && n > 0 {
+				err = fmt.Errorf("%d mesh host(s) run on this database; a server without SA_MESH=1 would overwrite their saves", n)
+			}
+			if err != nil {
+				st.Close()
+				return err
+			}
 		}
 		if err := world.SetStore(st); err != nil {
 			st.Close()
@@ -203,16 +302,22 @@ func runServer(args []string) error {
 	// storeless run simply has no site (the game endpoints stand alone).
 	if st != nil {
 		reg := world.Registry()
-		spawn := [3]float64(sim.SpawnState(field).Pos)
+		spawn := world.StartPosition()
 		site := &web.Handler{
 			SkipNewTraining: os.Getenv("SA_ORBITAL_TRAINING") == "0",
 			Store:           st,
 			NewPlayer: func(token, name string) store.Player {
-				return server.NewDefaultPlayer(reg, token, name, spawn)
+				p := server.NewDefaultPlayer(reg, token, name, spawn)
+				p.Planet = world.Place()
+				return p
 			},
-			Online: world.OnlineCount,
-			Kick:   world.Kick,
-			Retag:  world.Retag,
+			Created: world.StartVehicles,
+			Online:  world.OnlineCount,
+			Kick:    world.Kick,
+			Retag:   world.Retag,
+		}
+		if meshOn {
+			site.Retag, site.Edit = nil, world.EditCharacter
 		}
 		site.Mount(mux)
 		log.Printf("account site: enabled, orbital training for new characters: %t", !site.SkipNewTraining)
@@ -229,6 +334,24 @@ func runServer(args []string) error {
 		fmt.Fprint(w, buildID)
 	})
 	mux.HandleFunc("/ws", world.HandleWS)
+
+	// SA_MESH_LISTEN: where gateways reach this host (SERVER-MESH
+	// "Connections"), with the site behind the same address. Private.
+	if addr := os.Getenv("SA_MESH_LISTEN"); meshOn && addr != "" {
+		secret := []byte(os.Getenv("SA_MESH_SECRET"))
+		if len(secret) < mesh.MinSecret {
+			return fmt.Errorf("SA_MESH_LISTEN needs SA_MESH_SECRET, %d characters or more", mesh.MinSecret)
+		}
+		private := http.NewServeMux()
+		private.Handle("/", mux)
+		private.Handle("/mesh/", world.StreamHandler(secret))
+		psrv := &http.Server{Addr: addr, Handler: private}
+		defer psrv.Close()
+		go func() {
+			log.Printf("mesh: gateways on %s", addr)
+			errCh <- psrv.ListenAndServe()
+		}()
+	}
 
 	srv := &http.Server{Addr: *listen, Handler: mux}
 
@@ -257,27 +380,19 @@ func runServer(args []string) error {
 		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	runCtx, stopWorld := context.WithCancel(context.Background()) // outlives ctx by the warning
 	defer stopWorld()
 	go world.Run(runCtx)
 
-	errCh := make(chan error, 2)
+	if err := world.RecoverArrivals(ctx); err != nil {
+		return err
+	}
+	world.MeshState("ready")
 	go func() {
-		log.Printf("listening on %s (seed %d, build %s)", *listen, *seed, buildID)
+		log.Printf("listening on %s (world %s, build %s)", *listen, world.Place(), buildID)
 		errCh <- srv.ListenAndServe()
 	}()
-	if *metrics != "" {
-		mm := http.NewServeMux()
-		mm.Handle("/metrics", promhttp.Handler())
-		msrv := &http.Server{Addr: *metrics, Handler: mm}
-		defer msrv.Close()
-		go func() {
-			log.Printf("metrics: %s/metrics", *metrics)
-			errCh <- msrv.ListenAndServe()
-		}()
-	}
+	ready.Store(world)
 
 	select {
 	case err := <-errCh:
@@ -285,9 +400,15 @@ func runServer(args []string) error {
 			return nil
 		}
 		return err
+	case err := <-world.MeshLost():
+		stopWorld()
+		world.CloseAll()
+		return err
 	case <-ctx.Done():
 		stop() // a second signal ends the process at once
 		log.Printf("shutting down: %d player(s) online, notice %s", world.OnlineCount(), notice)
+		ready.Store(nil)
+		world.MeshState("draining")
 		world.WarnRestart(notice)
 		stopWorld()
 		// Close the WebSocket connections first: they are not "idle"

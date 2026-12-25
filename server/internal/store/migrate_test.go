@@ -40,8 +40,8 @@ func TestMigrate_SQLite(t *testing.T) {
 	if err := row.Scan(&count); err != nil {
 		t.Fatalf("counting schema_version: %v", err)
 	}
-	if count != 11 {
-		t.Fatalf("schema_version row count = %d, want 11 (001..011)", count)
+	if count != 15 {
+		t.Fatalf("schema_version row count = %d, want 15 (001..015)", count)
 	}
 }
 
@@ -82,8 +82,8 @@ func TestMigrate_Postgres(t *testing.T) {
 	if err := row.Scan(&count); err != nil {
 		t.Fatalf("counting schema_version: %v", err)
 	}
-	if count != 11 {
-		t.Fatalf("schema_version row count = %d, want 11 (001..011)", count)
+	if count != 15 {
+		t.Fatalf("schema_version row count = %d, want 15 (001..015)", count)
 	}
 }
 
@@ -93,6 +93,35 @@ func TestMigrate_Postgres(t *testing.T) {
 // keeps its name) before the index is built, instead of failing the boot.
 // 006 and 007 follow in the same Migrate: every existing row is hair.none,
 // skin.01 and suit.slate.
+// Two servers that start together on an empty database: one migrates, the
+// other finds it done.
+func TestMigrateTogether(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set; run `make test-pg`")
+	}
+	var stores [4]*Store
+	for i := range stores {
+		s, err := Open(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		stores[i] = s
+	}
+	ResetPostgres(stores[0])
+	defer ResetPostgres(stores[0])
+	errs := make(chan error)
+	for _, s := range stores {
+		go func() { errs <- s.Migrate(context.Background()) }()
+	}
+	for range stores {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestMigrate005OnExistingData(t *testing.T) {
 	s, err := Open("sqlite://" + filepath.Join(t.TempDir(), "world.db"))
 	if err != nil {

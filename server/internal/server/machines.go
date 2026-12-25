@@ -312,8 +312,12 @@ func (s *Server) storePickUp(c *client, id uint32, key string) {
 // and deletes its row (issue #163), trying until the store does it or the
 // server closes; CloseAll then tries once more, and past that the row still
 // holds the debt for the next boot. Called with no lock held.
-func (s *Server) settlePickUp(key string) {
-	for !s.payPickUp(key) && !s.isClosing() {
+func (s *Server) settlePickUp(key string, by *client) {
+	if s.mesh != nil {
+		s.meshSettle(key, by)
+		return
+	}
+	for !s.payPickUp(key, by) && !s.isClosing() {
 		time.Sleep(storeTimeout)
 	}
 }
@@ -332,7 +336,10 @@ func (s *Server) isClosing() bool {
 // A commit whose answer was lost may have landed, so then neither the saves
 // nor a join may go on until the store has said which. If the server closes
 // first, those sessions are not saved again: their sheets could erase XP.
-func (s *Server) payPickUp(key string) bool {
+//
+// by (nil for none) picked it up: their bag, now with the item, is written in
+// the same transaction (issue #258).
+func (s *Server) payPickUp(key string, by *client) bool {
 	type paid struct {
 		c       *client
 		results []xpResult
@@ -357,11 +364,11 @@ func (s *Server) payPickUp(key string) bool {
 			c.ident.saveMu.Lock()
 			defer c.ident.saveMu.Unlock()
 		}
-		err := s.deletePaying(key, debt)
+		err := s.deletePaying(key, debt, by)
 		for unknown := errors.Is(err, store.ErrCommitUnknown); unknown && err != nil; {
 			time.Sleep(time.Second)
 			last := s.isClosing()
-			if err = s.deletePaying(key, debt); err != nil && last {
+			if err = s.deletePaying(key, debt, by); err != nil && last {
 				for c := range open {
 					c.ident.discarded = true
 				}
@@ -391,16 +398,24 @@ func (s *Server) payPickUp(key string) bool {
 // deletePaying is payPickUp's store call. structWriteMu waits out a write of
 // the machine's row still in flight, and is let go before any sheet is
 // touched: a command holds its identity while it waits to write a structure.
-func (s *Server) deletePaying(key string, debt map[string]map[string]int64) error {
+func (s *Server) deletePaying(key string, debt map[string]map[string]int64, by *client) error {
 	if s.store == nil {
 		return nil
 	}
+	var row *rowCopy
+	if by != nil {
+		row = by.ident.copyRow()
+	}
 	s.structWriteMu.Lock()
 	defer s.structWriteMu.Unlock()
+	bag, done := row.begin()
+	defer done()
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
-	err := s.store.DeleteStructurePaying(ctx, key, debt)
-	if err != nil {
+	err := s.store.DeleteStructurePaying(ctx, key, debt, bag)
+	if err == nil {
+		row.wrote()
+	} else {
 		log.Printf("machines: settling %s: %v", key, err)
 	}
 	return err
@@ -426,8 +441,8 @@ func (s *Server) machineViewLocked(e *sim.Ent, m *machineState, now int64) machi
 	return v
 }
 
-// linkTargetLocked resolves a link target for c: a chest c placed, or c's
-// own vehicle hold, within reach of the machine. Returns its key or the
+// linkTargetLocked resolves a link target for c: a chest c placed, or a
+// vehicle whose hold c may open, within reach of the machine. Returns its key or the
 // refusal. Under s.mu.
 func (s *Server) linkTargetLocked(c *client, machine *sim.Ent, target uint32) (string, string) {
 	t := s.world.Ents[target]
@@ -447,18 +462,16 @@ func (s *Server) linkTargetLocked(c *client, machine *sim.Ent, target uint32) (s
 		}
 		return st.Key, ""
 	}
-	owner, ok := ownedVehicle(t)
-	if !ok {
+	v := s.holdOf(t)
+	switch {
+	case v == nil:
 		return "", "wrong_station"
-	}
-	if owner != c.ownerKey() {
+	case v.public:
 		return "", "not_yours"
+	case s.shut(c.char, v) != "":
+		return "", s.shut(c.char, v)
 	}
-	item := s.vehicleItemOf(t)
-	if s.reg.Items[item].Cargo <= 0 {
-		return "", "wrong_station"
-	}
-	return cargoKey(owner, item), ""
+	return v.ID, ""
 }
 
 // linkedLocked finds a linked container by key: its entity id and its
@@ -469,23 +482,13 @@ func (s *Server) linkedLocked(machine *sim.Ent, key string) (uint32, *[]store.St
 		return 0, nil, false
 	}
 	near := func(e *sim.Ent) bool { return sim.Vec(e.Pos).Sub(sim.Vec(machine.Pos)).Len() <= machineLinkReach }
-	if h := s.cargo[key]; h != nil || len(key) > 6 && key[:6] == "cargo:" {
-		for _, e := range s.world.Ents {
-			if owner, ok := ownedVehicle(e); ok && cargoKey(owner, s.vehicleItemOf(e)) == key {
-				if !near(e) {
-					return 0, nil, false
-				}
-				if h == nil {
-					h = &cargoHold{Key: key, Owner: owner, Item: s.vehicleItemOf(e)}
-					if s.cargo == nil {
-						s.cargo = map[string]*cargoHold{}
-					}
-					s.cargo[key] = h
-				}
-				return e.ID, &h.Stacks, true
-			}
+	if v := s.vehicles[key]; v != nil {
+		// It waits while the vehicle is away, or belongs to somebody whose hold
+		// the machine's owner may not open.
+		if v.ent == nil || !near(v.ent) || s.holdOf(v.ent) == nil || s.shut(s.builders[structureOf(machine).Owner], v) != "" {
+			return 0, nil, false
 		}
-		return 0, nil, false
+		return v.ent.ID, (*[]store.Stack)(&v.Stacks), true
 	}
 	for _, e := range s.world.Ents {
 		if st := structureOf(e); st != nil && st.Key == key && !st.Bag {
@@ -649,8 +652,8 @@ func (s *Server) machinePushLocked(e *sim.Ent, m *machineState) string {
 		return ""
 	}
 	cap := -1.0 // a hold's room in kg; -1 = a chest (slots only)
-	if h := s.cargo[m.LinkOut]; h != nil {
-		cap = s.reg.Items[h.Item].Cargo - sim.StacksKg(s.reg, *dst)
+	if v := s.vehicles[m.LinkOut]; v != nil {
+		cap = v.def(s.reg).Cargo - sim.StacksKg(s.reg, *dst)
 	}
 	to := store.Player{Inventory: *dst}
 	var left []store.Stack
@@ -687,18 +690,6 @@ func mergeStacks(reg *defs.Registry, stacks []store.Stack) []store.Stack {
 		}
 	}
 	return box.Inventory
-}
-
-// persistKeys writes every changed row: a hold by its cargo key, anything
-// else as a structure. s.mu NOT held.
-func (s *Server) persistKeys(keys []string) {
-	for _, k := range keys {
-		if len(k) > 6 && k[:6] == "cargo:" {
-			s.persistHold(k)
-		} else {
-			s.persistStructure(k)
-		}
-	}
 }
 
 // encodeMachine is m's store column text ("" for none).

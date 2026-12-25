@@ -19,10 +19,36 @@ library listed below. Outside sources, all free to use without attribution:
 | World art: every `struct.*` kit role (walls, corners, gates, cover, towers, masts, hab, shack), `prop.dock`, `prop.chest`, `prop.barrel`, `prop.barrels`, `prop.generator`, `prop.loot.crate`, the dish's pad; composed and re-framed by `tools/bpy/props_vendor.py` (base at y=0, kit materials painted, trim sheets shared in `tex/`, textures capped at 1024) | Quaternius, Modular SciFi MegaKit, Standard (quaternius.com/packs/modularscifimegakit.html; glTF unpacked into gitignored `vendor/scifi-megakit`): `glTF/{Walls,Columns,Platforms,Props}/*` + `Textures/T_Trim_0*` | CC0 |
 | `prop.dish` and the masts' dish (`Prop_SatelliteDish`, on the MegaKit's trim sheets) | Quaternius, Sci-Fi Essentials Kit (quaternius.com/packs/scifiessentialskit.html; glTF unpacked into gitignored `vendor/scifi-essentials`) | CC0 |
 | `prop.rock.a/b/c` (`Rock_Medium_1/2/3`), `prop.node.ore.iron`, `prop.node.ore.copper`; the `Rocks_Diffuse` / `Rocks_Desert_Diffuse` sheets in `tex/` | Quaternius, Stylized Nature MegaKit, Standard -- the free 68-model tier (quaternius.com/packs/stylizednaturemegakit.html; glTF unpacked into gitignored `vendor/stylized-nature`) | CC0 |
+| The rover, the personal buggies and the utility rovers (`vehicle.rover.v2`, `vehicle.buggy.*`, `vehicle.utility.*`; `vehicles/`) | Generated in Tripo Studio from our own concept art, then fitted, reduced and given separate wheels in Blender; their steering wheels were cut out for our own cockpit (`tools/cockpit_fit.py`) | Tripo Studio output; redistribution confirmed by the owner (2026-12-24) |
 
 The Nature pack is fetched by hand: the quaternius.com page's Download button
 leads to itch.io, where the free (Standard) tier is the one used here. It has
 no crystals, so `prop.node.crystal` stays our own (`tools/gen_nodes.py`).
+
+## Sounds
+
+`sfx/*.wav` are cut, layered and levelled by `tools/sfx.py` from these CC0
+files, or synthesized there. `sfx/sfx.json` says which sound used which.
+Fetched by `tools/fetch_vendor.sh sfx` into gitignored `vendor/sfx`.
+
+| source | what | author | page |
+|---|---|---|---|
+| `100-CC0-SFX_0` | 100 CC0 SFX | rubberduck | opengameart.org/content/100-cc0-sfx |
+| `100-CC0-wood-metal-SFX` | 100 CC0 metal and wood SFX | rubberduck | opengameart.org/content/100-cc0-metal-and-wood-sfx |
+| `sfx_100_v2` | 100 CC0 SFX #2 | rubberduck | opengameart.org/content/100-cc0-sfx-2 |
+| `25-CC0-bang-sfx` | 25 CC0 bang / firework SFX | rubberduck | opengameart.org/content/25-cc0-bang-firework-sfx |
+| `sci-fi-sfx` | 50 CC0 Sci-Fi SFX | rubberduck | opengameart.org/content/50-cc0-sci-fi-sfx |
+| `sci-fi_sounds` | Sci-Fi Sounds | Kenney (kenney.nl) | opengameart.org/content/sci-fi-sounds |
+| `kenney_interfaceSounds` | Interface Sounds | Kenney (kenney.nl) | opengameart.org/content/interface-sounds |
+| `workshop` | 68 Workshop Sounds, recorded in the author's garage; credit appreciated | bart | opengameart.org/content/68-workshop-sounds |
+| `metal_steps_48k24b` | Metal footsteps on concrete | Thimras | opengameart.org/content/metal-footsteps-on-concrete |
+| `qubodup-edev.flac` | Electronic Device Loop | qubodup | opengameart.org/content/electronic-device-loop |
+| `22_Pistol.wav` | Gunshots | kurt | opengameart.org/content/gunshots |
+
+Two packs were left out on purpose. OpenGameArt's "Gunshot sounds" page says
+CC0 but the licence file inside the archive says CC BY 3.0. The Sonniss GDC
+bundles reportedly may not be redistributed as files, and this repository
+is public.
 
 ## Generators
 
@@ -34,7 +60,7 @@ no crystals, so `prop.node.crystal` stays our own (`tools/gen_nodes.py`).
 | `throw.frag` | `tools/bpy/rpg_items.py` (primitives) |
 | `tool.*`, `prop.node.crystal`, `prop.wreck`, `prop.bench` | `tools/gen_nodes.py` |
 | From the kits: `struct.*` (the 14 kit roles), `prop.dock`, `prop.chest`, `prop.rock.*`, `prop.barrel(s)`, `prop.generator`, `prop.dish`, `prop.loot.crate`, `prop.node.ore.*` | `tools/bpy/props_vendor.py` + `tools/props_vendor.mjs` (`npm run props:vendor`) |
-| `prop.bones`, `prop.forge`, `vehicle.rover.v1` | `tools/gen_props.py` |
+| `prop.bones`, `prop.forge` | `tools/gen_props.py` |
 | `struct.post`, `struct.wall` (pre-Phase-9 legacy rows) | `tools/gen_struct.py` |
 | `ship.v1`, `prop.target` | `tools/gen_ship.py`, `tools/gen_target.py` |
 

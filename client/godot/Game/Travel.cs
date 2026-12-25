@@ -1,0 +1,816 @@
+// The game's half of a crossing between two hosts of the server mesh
+// (docs/SERVER-MESH.md "Wire"): only with -mesh, a development switch, which
+// asks for it with ?mesh=1. Without it nothing here runs.
+//
+// The pilot flies on through all of it. The prediction keeps its inputs, the
+// planet is drawn where it is from either side, and the ship and its pilot
+// only change their ids.
+//
+// ponytail: every place has the same origin today, and the simulation wants
+// its planet at zero (server.NewSpace), so an offset other than zero is
+// reported and not applied. A second planet needs both.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SpaceAdventure.Net;
+using SpaceAdventure.Sim;
+
+namespace SpaceAdventure.Game;
+
+public partial class Boot
+{
+    private readonly bool _mesh = Flag("-mesh");
+    private PlaceDef _here;           // where we are; null until defs, and on a world that is alone
+    private PlaceDef _ahead;          // the place of the latest approach
+    private bool _groundCame;         // this join sent a terrain: we are on a planet
+    private bool _standIn;            // the planet drawn is a smooth ball: its terrain was never sent
+    private float _fogDensity = -1;   // the planet's own, at the ground
+    private readonly Dictionary<ushort, byte[]> _placed = new(); // the frames the scenery was built from
+    private readonly Queue<Net.Frame> _aheadFrames = new();
+    private IEnumerator<int> _aheadWork;
+    private bool _placing;            // the frame in hand is a planet's, wherever we are
+
+    private StationDef _station;      // drawn and solid wherever we are: ships see it from far off
+    private IEnumerator<int> _stationWork;
+    private Sim.Collider[] _planetColliders = Array.Empty<Sim.Collider>();
+
+    /// <summary>field with the station's floor over it.</summary>
+    private TerrainField WithDecks(TerrainField field) => _station == null ? field : field.AddDeck(new Deck
+    {
+        Pos = new Vec3(_station.Pos[0], _station.Pos[1], _station.Pos[2]),
+        HalfX = _station.Half[0], HalfZ = _station.Half[1], Height = _station.Height,
+    });
+
+    /// <summary>What stops us, our shots and our hearing: the planet's, and the station's.</summary>
+    private void UseColliders(Sim.Collider[] planet)
+    {
+        _planetColliders = planet;
+        _colliders = _station == null ? planet : planet.Concat(_station.Solids.Select(b => new Sim.Collider
+        {
+            Kind = Sim.ColliderKind.Box,
+            // By float, as the server's are on the wire.
+            Center = new Vec3((float)(_station.Pos[0] + b[0]), (float)(_station.Pos[1] + b[1]), (float)(_station.Pos[2] + b[2])),
+            Half = new Vec3((float)b[3], (float)b[4], (float)b[5]),
+            Rot = Quat.Identity,
+        })).ToArray();
+        _predictor.SetColliders(_colliders);
+        _sfx.Colliders = _colliders;
+        _hudView.Colliders = _colliders;
+    }
+
+    private string TravelUrl(string url) => _mesh ? url + (url.Contains('?') ? "&" : "?") + "mesh=1" : url;
+
+    /// <summary>Looks at a frame before the game does. True: it was for here.</summary>
+    private bool TravelFrame(Net.Frame frame)
+    {
+        switch (frame.Type)
+        {
+            case Msg.HelloAck:
+                // A full join, perhaps on another host in the middle of a
+                // connection: nothing drawn from the last one has a true id.
+                _views.Arrive(new Dictionary<uint, uint>());
+                _owned.Clear();
+                ForgetLocks();
+                _views.Gently = false;
+                _timeline.Clear();
+                _predictor.Reset();
+                _rover.Reset();
+                _ship.Reset();
+                _seat = 0;
+                _seatVehicle = 0;
+                _groundCame = false;
+                _aheadFrames.Clear();
+                _aheadWork = null;
+                return false;
+            case Msg.Terrain:
+                _groundCame = true;
+                _standIn = false;
+                _fogDensity = -1;
+                _placed[frame.Type] = frame.Bytes;
+                return false;
+            case Msg.Colliders:
+            case Msg.Props:
+                // Open space has none, and the planet keeps its own.
+                if (_here?.Space == true && !_placing) return true;
+                _placed[frame.Type] = frame.Bytes;
+                return false;
+            case Msg.Transfer:
+                OnTransfer(Decode.Transfer(frame.Reader));
+                return true;
+            case Msg.PlaceData:
+            {
+                ushort type = Decode.PlaceData(frame.Reader, out _);
+                byte[] inner = frame.Bytes[2..];
+                if (_ahead?.Space != false) return true;
+                if (!_standIn && _placed.TryGetValue(type, out byte[] have) && have.AsSpan().SequenceEqual(inner)) return true; // drawn already
+                _aheadFrames.Enqueue(new Net.Frame(type, inner));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>After `defs` of a full join: where we are.</summary>
+    private void TravelDefs(Defs defs)
+    {
+        List<PlaceDef> places = defs.Places;
+        if (places == null) return;
+        SetPlace(places.Find(p => _groundCame ? p.Id == defs.Planet?.Id : p.Space));
+        if (_station == null && places.Find(p => p.Station != null)?.Station is StationDef station)
+        {
+            _station = station;
+            _stationWork = HavenStation.Build(station, _scenery, _assets).GetEnumerator();
+            if (_terrain != null) WithDecks(_terrain); // it came before the definitions
+            UseColliders(_planetColliders);
+        }
+        if (_groundCame || _terrain != null) return;
+        // Signed in out here: until its terrain comes, the planet is a ball.
+        _standIn = true;
+        double radius = places.Find(p => !p.Space && p.Closed == null)?.Radius ?? TerrainField.PlanetRadius;
+        _terrain = WithDecks(new TerrainField(Enumerable.Repeat(radius, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), radius));
+        _sfx.Terrain = _terrain;
+        _hudView.Terrain = _terrain;
+        LoadStage(BuildWorld());
+    }
+
+    private SolarSystem _solar; // the sun and the planets, where a system came with the definitions
+    private float _air = 1;     // how much of a planet's sky is over us
+
+    private void SkyDefs(Defs defs)
+    {
+        _solar?.QueueFree();
+        _solar = null;
+        if (defs.Places?.Exists(p => p.Closed != null) != true) return;
+        AddChild(_solar = new SolarSystem(defs.Places, _ui.Root));
+    }
+
+    private void SkyFrame()
+    {
+        if (_solar == null || !_worldBuilt) return;
+        _solar.Chosen = _map.ChosenBody;
+        _solar.Look(GetViewport().GetCamera3D(), _air, _planet, _sun, !ModalOpen && !_map.Open && !Flag("-uiNoMarkers"));
+    }
+
+    private void SetPlace(PlaceDef place)
+    {
+        _here = place;
+        _ship.Walls = WallsOf(place, _character.Defs.Places);
+        _ship.Zones = PlaceDef.CruiseZones(_character.Defs.Places, place);
+        GD.Print($"travel: in {place?.Id ?? "a world of its own"}");
+    }
+
+    /// <summary>Where a ship that may not cross stops, seen from place.</summary>
+    internal static TravelWall[] WallsOf(PlaceDef place, List<PlaceDef> places)
+    {
+        if (place == null || places == null) return Array.Empty<TravelWall>();
+        if (!place.Space) return new[] { new TravelWall(Vec3.Zero, place.Leave + TravelWall.Past, true) };
+        return places.Where(p => !p.Space).Select(p => new TravelWall(
+            new Vec3(p.Origin[0] - place.Origin[0], p.Origin[1] - place.Origin[1], p.Origin[2] - place.Origin[2]),
+            p.Enter - TravelWall.Past, false)).ToArray();
+    }
+
+    private void OnTransfer(Transfer t)
+    {
+        PlaceDef to = _character.Defs.Places?.Find(p => p.Id == t.Place);
+        switch (t.Phase)
+        {
+            case Transfer.Approach:
+                _ahead = to;
+                break;
+            case Transfer.Cancel:
+                _ahead = null; // what is being built is drawn where it is: it may stay
+                break;
+            case Transfer.Hold:
+                _net.Held = true;
+                break;
+            case Transfer.Refused:
+                _net.Held = false;
+                TravelNotice(t.Reason switch
+                {
+                    "full" => $"{to?.Name ?? t.Place} is full",
+                    "downed" => "Somebody aboard is down",
+                    PlaceDef.Yet => $"{to?.Name ?? t.Place} is not open yet",
+                    PlaceDef.Hot => "Too hot to fly any closer",
+                    "owner" => "The ship's owner is not aboard",
+                    _ => $"No way through to {to?.Name ?? t.Place}",
+                });
+                break;
+            case Transfer.Arrive:
+                Arrive(t, to);
+                break;
+        }
+        GD.Print($"travel: {t.Phase} {t.Place} {t.Reason}");
+    }
+
+    private void Arrive(Transfer t, PlaceDef to)
+    {
+        if (t.Offset.Any(v => v != 0)) GD.PushError($"travel: an offset of {string.Join(",", t.Offset)} is not supported");
+        if (!t.Ids.TryGetValue(_net.EntityId, out uint self)) throw new WireException("transfer: an arrival without us");
+        _net.Rename(self);
+        _views.Arrive(t.Ids);
+        _owned.Arrive(t.Ids, t.Place);
+        _alarms.Arrive();
+        _barred.Clear();
+        _views.Gently = true;
+        // Our seat goes along, so the next row does not look like a new seat
+        // and the prediction keeps its inputs.
+        _seatVehicle = t.Ids.TryGetValue(_seatVehicle, out uint ship) ? ship : 0;
+        _timeline.Clear(); // the other host counts its own ticks
+        _downedIds.Clear();
+        _partyState.Arrive(t.Ids);
+        CloseAllPanels();
+        SetPlace(to);
+        _ahead = null;
+        TravelNotice(to?.Name ?? t.Place);
+        _net.Held = false;
+        _net.Send(Encode.TransferReady(t.Id));
+    }
+
+    private void TravelNotice(string text)
+    {
+        _interact.Notice = text;
+        _noticeUntil = Clock.Now + 4;
+    }
+
+    /// <summary>Per frame: a step of the place ahead, and air that ends.</summary>
+    private void TravelFrame()
+    {
+        if (!_mesh || !_worldBuilt) return;
+        if (_stationWork != null)
+        {
+            if (!_stationWork.MoveNext()) _stationWork = null;
+        }
+        else if (_aheadWork != null)
+        {
+            if (!_aheadWork.MoveNext()) _aheadWork = null;
+        }
+        else if (_aheadFrames.TryDequeue(out Net.Frame next)) _aheadWork = Place(next).GetEnumerator();
+
+        // A planet's fog and its blue sky are its air. From space the one
+        // would hide the planet and the other the stars.
+        float air = AirAt((float)Frame.Where(_camera.GlobalPosition).Length - (float)(_terrain.Datum - TerrainField.PlanetRadius));
+        _air = air; // also without fog: signed in out here, no planet has brought its own yet
+        if (_environment?.Environment is not { FogEnabled: true } env) return;
+        if (_fogDensity < 0) _fogDensity = env.FogDensity;
+        if (_fogDensity * air == env.FogDensity) return;
+        env.FogDensity = _fogDensity * air;
+        (env.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("air", air);
+    }
+
+    /// <summary>How much of the air is left this far from the centre: all of it at 190 m, none at 400.</summary>
+    internal static float AirAt(float r) => 1 - Mathf.SmoothStep(190f, 400f, r);
+
+    /// <summary>One frame of a planet not drawn before, a step at a time.</summary>
+    private IEnumerable<int> Place(Net.Frame frame)
+    {
+        foreach (int step in PlaceSteps(frame)) yield return step;
+        _placed[frame.Type] = frame.Bytes; // only now: a new join may cut it short
+    }
+
+    private IEnumerable<int> PlaceSteps(Net.Frame frame)
+    {
+        if (frame.Type == Msg.Props)
+        {
+            Prop[] props = Decode.Props(frame.Reader);
+            foreach (int step in _structures.BuildProps(props, true)) yield return step;
+            _propColliders = SolidProps(props);
+            yield break;
+        }
+        if (frame.Type != Msg.Terrain)
+        {
+            _placing = true;
+            try { HandleFrame(frame); }
+            finally { _placing = false; }
+            yield break;
+        }
+        TerrainMsg t = Decode.Terrain(frame.Reader);
+        _terrain = WithDecks(TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax));
+        _standIn = false;
+        _sfx.Terrain = _terrain;
+        _hudView.Terrain = _terrain;
+        foreach (int step in BuildWorld()) yield return step;
+        if (_character.Defs.Planet?.Id != "haven") yield break;
+        _fogDensity = -1;
+        foreach (int step in HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed)) yield return step;
+    }
+
+    // ---- the rig --------------------------------------------------------------
+    //
+    // -rigTravel <seconds>: walk to our own ship, fly out into space, on for
+    // that long, and back to the planet; quit 0 when both borders were crossed.
+    // -rigStation: from space to the station instead, land, walk, and quit there.
+    // -rigPassenger <name>: into seat 2 of that player's ship, in their party, out
+    // and back as they fly; quit 0 at Haven.
+    // -rigTravelShots <dir>: a picture on the way at each stage.
+
+    private Vec3? _rigCourse; // where the nose goes; null = the player flies
+
+    private Vec3? _rigSpeed;  // the velocity to have; the nose then only rests along the course
+
+    private void RigPilot(ref FlightInput inp)
+    {
+        if (_rigCourse is not Vec3 course || !_ship.Ready) return;
+        ShipSimState s = _ship.State;
+        bool hold = false;
+        if (_rigSpeed is Vec3 want) // thrust is along the nose: point it at what is missing
+        {
+            Vec3 missing = want - s.Vel;
+            hold = missing.Length < 1;
+            if (!hold) course = missing;
+        }
+        Vec3 d = Quat.Rotate(new Quat(-s.Quat.X, -s.Quat.Y, -s.Quat.Z, s.Quat.W), course.Normalized());
+        inp.YawRate = Math.Clamp(3 * Math.Atan2(d.X, d.Z), -2, 2);
+        inp.PitchRate = Math.Clamp(-3 * Math.Atan2(d.Y, d.Z), -2, 2);
+        inp.Thrust = d.Z > 0.95 && !hold ? 1 : 0;
+        inp.Boost = _rigSpeed == null || _rigSpeed.Value.Length > FlightRules.Vmax;
+    }
+
+    private async System.Threading.Tasks.Task RigTravel(double outside)
+    {
+        if (Arg("-rigPassenger") is string with) { await RigRide(with); return; }
+        double jump = 0, worst = 0;
+        ulong before = 0;
+        Vec3 last = default;
+        bool seen = false;
+        string shots = Arg("-rigTravelShots");
+        if (shots != null && Flag("-rigLarge")) { GetWindow().Borderless = true; GetWindow().Size = new Vector2I(1920, 1080); } // on a display smaller than that
+        async System.Threading.Tasks.Task<bool> Until(Func<bool> done, double seconds)
+        {
+            for (double end = Clock.Now + seconds; Clock.Now < end;)
+            {
+                if (done()) return true;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                // Wall time: the engine caps the delta it reports.
+                ulong clock = Time.GetTicksUsec();
+                double took = (clock - before) / 1e6;
+                before = clock;
+                if (_rigCourse == null || !_ship.Ready) { seen = false; continue; }
+                // What the pilot sees: how far the drawn ship is from where its speed takes it.
+                Vec3 at = _ship.Smooth.Pos;
+                double off = (at - last).Length - FlightRules.VmaxBoost * took;
+                if (_ship.State.Vel.Length > CruiseRules.Fast) off = 0; // RigCruise measures that
+                if (seen && off > jump && at.Length > _terrain.Datum + 50) // sitting down is one, on the pad
+                {
+                    jump = off;
+                    if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length:F0} to {at.Length:F0} m from the centre, frame {took * 1000:F0} ms, {_ship.PendingCount} inputs waiting, held {_net.Held}");
+                }
+                if (seen) worst = Math.Max(worst, took);
+                last = at;
+                seen = true;
+            }
+            return done();
+        }
+        void Shot(string name)
+        {
+            if (shots != null) GetViewport().GetTexture().GetImage().SavePng($"{shots}/{name}.png");
+        }
+        bool Fail(string why)
+        {
+            GD.Print($"travel: FAIL {why}");
+            GetTree().Quit(1);
+            return false;
+        }
+
+        if (!await Until(() => _worldBuilt && _gotSnapshot && _here != null, 60)) { Fail("no world"); return; }
+        if (!_here.Space)
+        {
+            EntityView ship = null;
+            await Until(() => (ship = _views.All.Where(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null)
+                .OrderByDescending(v => v.Id).FirstOrDefault()) != null, 45); // with a window its model comes late
+            if (ship == null) { Fail("no ship of ours"); return; }
+            await ApproachTo(ship.Root.GlobalPosition, 5f);
+            _net.Send(Encode.Board(ship.Id, 1));
+            if (!await Until(() => Piloting && _ship.Ready, 5)) { Fail("could not board"); return; }
+            _rigCourse = _ship.State.Pos;
+            if (!await Until(() => _ship.State.Pos.Length > _terrain.Datum + 550, 40)) { Fail("no flight"); return; }
+            Shot("1-leaving");
+            if (!await Until(() => _here?.Space == true, 40)) { Fail("not in space"); return; }
+        }
+        else if (_station != null && await Until(() => _seat == 0 && OnDeck, 3)) // signed in on foot at the station
+        {
+            for (double end = Clock.Now + 3; Clock.Now < end;) await Until(() => false, .2);
+            Shot("8-again");
+            GD.Print($"travel: on foot at {_predictor.State.Pos.X:F1} {_predictor.State.Pos.Z:F1}, {_views.All.Count(v => v.Type == EntityType.Ship)} ship(s)");
+            if (!await RigUndock(Until)) { Fail("did not get away"); return; }
+        }
+        else if (!await Until(() => Piloting && _ship.Ready, 10)) { Fail("not in our ship"); return; }
+        Shot("2-arrived");
+        if (Arg("-rigCruise") is string target) { if (await RigCruise(target, Until, Shot)) { GD.Print("travel: PASS cruised"); GetTree().Quit(0); } else Fail("no cruise"); return; }
+        if (Flag("-rigWatch")) { await RigWatch(Until, Shot); GetTree().Quit(0); return; }
+        if (Flag("-rigSteady")) { await RigSteady(Until, Shot); GetTree().Quit(0); return; }
+        if (_station != null && Flag("-rigStation"))
+        {
+            if (!await RigDock(Until, Shot)) { Fail("not at the station"); return; }
+            GD.Print("travel: PASS docked");
+            GetTree().Quit(0);
+            return;
+        }
+        _rigCourse = _ship.State.Pos;
+        double jumpOut = jump, worstOut = worst;
+        await Until(() => false, outside);
+        GD.Print($"travel: out: jump {jumpOut:F2} m, worst frame {worstOut * 1000:F0} ms, at {_ship.State.Pos.Length:F0} m, {_views.Count} views");
+        GD.Print($"travel: in sight: {string.Join(", ", _views.All.Select(v => v.IsVehicle ? $"{v.Label} {(_owned.Mine(v.Id) ? "ours" : v.PublicKind != "" ? v.PublicKind : v.Owner)}" : v.Id == _net.EntityId ? "self" : v.Label).OrderBy(s => s, StringComparer.Ordinal))}");
+        jump = worst = 0;
+        if (_rigStay) { Shot("3-space"); GD.Print("travel: PASS out"); GetTree().Quit(0); return; }
+        _rigCourse = _ship.State.Pos * -1;
+        await Until(() => false, 3);
+        Shot("3-space");
+        if (!await Until(() => { _rigCourse = _ship.State.Pos * -1; return _here?.Space == false; }, 90)) { Fail("not back"); return; }
+        Shot("4-back");
+        if (!await Until(() => { _rigCourse = _ship.State.Pos * -1; return _ship.State.Pos.Length < _terrain.Datum + 300; }, 40)) { Fail("no approach"); return; }
+        Shot("5-near");
+        GD.Print($"travel: back: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, at {_ship.State.Pos.Length:F0} m, {_views.Count} views, terrain {(_standIn ? "missing" : "there")}");
+        GD.Print("travel: PASS");
+        GetTree().Quit(0);
+    }
+
+    private async System.Threading.Tasks.Task RigRide(string pilot)
+    {
+        _rigAutoParty = true;
+        double jump = 0, worst = 0;
+        bool party = true;
+        ulong before = 0;
+        Vec3 last = default;
+        bool seen = false;
+        async System.Threading.Tasks.Task<bool> Until(Func<bool> done, double seconds)
+        {
+            for (double end = Clock.Now + seconds; Clock.Now < end;)
+            {
+                if (done()) return true;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                ulong clock = Time.GetTicksUsec();
+                double took = (clock - before) / 1e6;
+                before = clock;
+                if (_seat == 0 || !_views.TryGet(_seatVehicle, out EntityView ship) || ship.Root == null) { seen = false; continue; }
+                Vec3 at = Frame.Where(ship.Root.GlobalPosition);
+                double off = (at - last).Length - FlightRules.VmaxBoost * took;
+                if (Flag("-rigCruise")) off = 0; // CockpitWatch instead
+                if (seen && off > jump && at.Length > 200)
+                {
+                    jump = off;
+                    if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length:F0} to {at.Length:F0} m from the centre, frame {took * 1000:F0} ms");
+                }
+                if (seen) worst = Math.Max(worst, took);
+                party &= _partyState.InParty;
+                last = at;
+                seen = true;
+            }
+            return done();
+        }
+        void End(string fail)
+        {
+            GD.Print(fail == null ? "travel: PASS rode" : $"travel: FAIL {fail}");
+            GetTree().Quit(fail == null ? 0 : 1);
+        }
+        EntityView theirs = null;
+        if (!await Until(() => _worldBuilt && _gotSnapshot && _partyState.InParty, 60)) { End("no party"); return; }
+        if (!await Until(() => (theirs = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.Owner == pilot && v.Root != null)) != null, 10)) { End("no ship"); return; }
+        await ApproachTo(theirs.Root.GlobalPosition, 5f);
+        _net.Send(Encode.Board(theirs.Id, 2));
+        if (!await Until(() => _seat == 2, 5)) { End("no seat"); return; }
+        GD.Print("travel: aboard");
+        await Until(() => false, .5); // seated, and looking out
+        var watch = new CockpitWatch(this);
+        if (!await Until(() => { watch.Frame(); return _here?.Space == true; }, 90)) { End("not in space"); return; }
+        if (Flag("-rigCruise")) // to see the pilot cruise, and drop out of it
+        {
+            bool Cruising() => _views.TryGet(_seatVehicle, out EntityView s) && s.Cruising;
+            if (!await Until(() => { watch.Frame(); return Cruising(); }, 60)) { End("no cruise seen"); return; }
+            Vec3 from = Frame.Where(_camera.GlobalPosition);
+            if (!await Until(() => { watch.Frame(); return !Cruising(); }, 400)) { End("no end of it seen"); return; }
+            await Until(() => { watch.Frame(); return false; }, 3);
+            GD.Print($"travel: rode {(Frame.Where(_camera.GlobalPosition) - from).Length:F0} m in cruise, seat {_seat}, cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture)");
+            End(_seat != 2 ? "lost the seat" : Steady(watch));
+            return;
+        }
+        await Until(() => { watch.Frame(); return false; }, 2);
+        GD.Print($"travel: party {string.Join(", ", _partyState.Members.Select(m => $"{m.name} {PartyState.Where(m, _character.Defs.Places)}".Trim()))}");
+        if (!await Until(() => { watch.Frame(); return _here?.Space == false; }, 90)) { End("not back"); return; }
+        await Until(() => { watch.Frame(); return false; }, 1);
+        GD.Print($"travel: ride: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, seat {_seat}, party {(party ? "kept" : "lost")}");
+        End(_seat == 2 && party ? Steady(watch) : "lost the seat or the party");
+    }
+
+    /// <summary>What a passenger saw of the cabin, or null when it stood still around them.</summary>
+    private static string Steady(CockpitWatch watch)
+    {
+        GD.Print($"travel: the cabin moves {watch.Turned * 1000:F2} mm in the picture, the ship spins {Math.Max(0, watch.Spun):F1} degrees too far, {watch.Frames} frames");
+        return watch.Turned > .05 ? "the view turns against the cabin" : watch.Spun > 5 ? "the ship spins round its passengers" : null;
+    }
+
+    private bool OnDeck => _terrain.At(_predictor.State.Pos).Deck != null;
+
+    /// <summary>From space to the station: to its mouth, in, down, out of the seat and a walk.</summary>
+    private async System.Threading.Tasks.Task<bool> RigDock(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
+    {
+        var deck = new Vec3(_station.Pos[0], _station.Pos[1], _station.Pos[2]);
+        double[] pad = _station.Pads[2]; // 1 is the shuttle's
+        // To a point, no faster than it can stop there.
+        async System.Threading.Tasks.Task<bool> To(Vec3 at, double near, double most, double seconds)
+        {
+            return await until(() =>
+            {
+                Vec3 d = at - _ship.State.Pos;
+                _rigCourse = new Vec3(0, 0, -1);
+                _rigSpeed = d.Normalized() * Math.Min(most, 1 + Math.Sqrt(4 * d.Length));
+                return d.Length < near;
+            }, seconds);
+        }
+        // Out in front of the mouth first: the hangar has a floor and a back.
+        // Stops, nose to the station.
+        async System.Threading.Tasks.Task<bool> Face(Vec3 dir)
+        {
+            _rigSpeed = Vec3.Zero;
+            _rigCourse = dir;
+            return await until(() => _ship.State.Vel.Length < 1.5 && Vec3.Dot(Quat.Rotate(_ship.State.Quat, new Vec3(0, 0, 1)), dir.Normalized()) > .995, 25);
+        }
+        if (!await To(deck + new Vec3(90, 40, 330), 40, 78, 90) || !await Face(deck + new Vec3(0, 5, 0) - _ship.State.Pos)) return false;
+        shot("3-far");
+        if (!await To(deck + new Vec3(pad[0], 6, 110), 6, 30, 60)) return false;
+        if (!await Face(new Vec3(0, 0, -1))) return false;
+        shot("4-mouth");
+        if (!await To(deck + new Vec3(pad[0], 5, 34), 3, 7, 40)) return false;
+        shot("5-entering");
+        _rigCourse = new Vec3(0, 0, -1); // through the field, engine off: it sets down by itself
+        _rigSpeed = null;
+        if (!await until(() => { _rigSpeed = _ship.State.Vel; return _ship.State.Grounded && _ship.State.Vel.Length < .05; }, 15)) return false;
+        shot("6-landed");
+        GD.Print($"travel: landed at {_ship.State.Pos.X:F1} {_ship.State.Pos.Y - deck.Y:F2} {_ship.State.Pos.Z:F1}");
+        _rigCourse = null;
+        _rigSpeed = null;
+        _net.Send(Encode.Disembark());
+        if (!await until(() => _seat == 0 && OnDeck && _predictor.State.Grounded, 5)) return false;
+        await ApproachTo(Frame.Draw(deck + new Vec3(_station.Arrive[0], 0, _station.Arrive[1])), 2f);
+        double worst = 0;
+        await until(() => { worst = Math.Max(worst, Math.Abs(_predictor.State.Pos.Y - deck.Y)); return false; }, 1);
+        shot("7-deck");
+        _fps.FaceToward(Eye, Frame.Draw(deck + new Vec3(6, 3, 24)));
+        await until(() => false, .5);
+        shot("7-out");
+        GD.Print($"travel: stands at {_predictor.State.Pos.X:F1} {_predictor.State.Pos.Z:F1}, {worst * 1000:F0} mm off the floor");
+        return worst < .05 && _predictor.State.Grounded;
+    }
+
+    /// <summary>To our parked ship, in, and out of the mouth: from there it is open space.</summary>
+    private async System.Threading.Tasks.Task<bool> RigUndock(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until)
+    {
+        EntityView ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && _owned.Mine(v.Id) && v.Root != null);
+        if (ship == null) return false;
+        await ApproachTo(ship.Root.GlobalPosition, 5f);
+        _net.Send(Encode.Board(ship.Id, 1));
+        if (!await until(() => Piloting && _ship.Ready, 5)) return false;
+        double floor = _station.Pos[1];
+        _rigCourse = new Vec3(0, .55, 1);
+        bool ok = await until(() =>
+        {
+            Vec3 p = _ship.State.Pos;
+            _rigCourse = new Vec3(0, p.Y - floor > 5 ? 0 : .55, 1);
+            return p.Z > 60;
+        }, 30);
+        if (!ok) return false;
+        // Around the hangar, not through it.
+        return await until(() => { _rigCourse = new Vec3(1, 0, .2); return _ship.State.Pos.X > 150; }, 20);
+    }
+
+    /// <summary>
+    /// How far the cockpit moves before the pilot's eye, which shall be not at
+    /// all: at rest and at 40 m/s, wherever we signed in (-rigSteady). And how far
+    /// a thing that floats out there, and the scenery, move when the origin does.
+    /// </summary>
+    /// <summary>How far the eye moves in the ship from one frame to the next, and the ship in the eye's picture, looking about included.</summary>
+    private sealed class CockpitWatch
+    {
+        private readonly Boot _boot;
+        private Vector3? _last, _lastEye;
+        public double Worst, Turned;
+        /// <summary>How far the hull turned in one frame beyond what a ship can, in degrees (#352).</summary>
+        public double Spun;
+        private Basis? _lastHull;
+        private ulong _clock;
+        public int Frames;
+        public CockpitWatch(Boot boot) => _boot = boot;
+
+        public void Frame()
+        {
+            if (!_boot._views.TryGet(_boot._seatVehicle, out EntityView ship) || ship.Root == null) { _last = _lastEye = null; _lastHull = null; return; }
+            Vector3 seen = _boot._camera.GlobalTransform.AffineInverse() * ship.Root.GlobalPosition;
+            Vector3 eye = ship.Root.GlobalTransform.AffineInverse() * _boot._camera.GlobalPosition;
+            if (_last is Vector3 was && (seen - was).Length() is var turn && turn > Turned)
+            {
+                Turned = turn;
+                if (turn > .1) GD.Print($"travel: the view turns {turn:F2} m in frame {Frames}, eye basis {_boot._camera.GlobalBasis.Z}, hull {ship.Root.GlobalBasis.Z}, cruising {ship.Cruising}, {(Where: _boot._ship.State.Vel.Length, Seat: _boot._seat)}");
+            }
+            if (_lastEye is Vector3 at) Worst = Math.Max(Worst, (eye - at).Length());
+            ulong clock = Time.GetTicksUsec();
+            Basis hull = ship.Root.GlobalBasis.Orthonormalized();
+            if (_lastHull is Basis had)
+            {
+                double spun = Mathf.RadToDeg(new Quaternion(had).AngleTo(new Quaternion(hull)) - FlightRules.AngvelMax * (clock - _clock) / 1e6);
+                if (spun > 5 && spun > Spun) GD.Print($"travel: the ship spins {spun:F0} degrees in frame {Frames}, nose {hull.Z}");
+                Spun = Math.Max(Spun, spun);
+            }
+            _lastHull = hull;
+            _clock = clock;
+            _last = seen;
+            _lastEye = eye;
+            Frames++;
+        }
+    }
+
+    /// <summary>In cruise to the border of a place: out of it by key on the way, and at the place's zone.</summary>
+    private async System.Threading.Tasks.Task<bool> RigCruise(string id, Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
+    {
+        PlaceDef there = _character.Defs.Places.Find(p => p.Id == id);
+        Vec3 at = SolarSystem.At(there.Origin);
+        var watch = new CockpitWatch(this);
+        double top = 0, start = Clock.Now, jump = 0, slowSince = double.MaxValue;
+        Vec3 last = default;
+        ulong clock = 0;
+        bool seen = false, fastInside = false;
+        bool Fly()
+        {
+            _rigCourse = at - _ship.State.Pos;
+            watch.Frame();
+            double speed = _ship.State.Vel.Length, now = Clock.Now;
+            top = Math.Max(top, speed);
+            fastInside |= _rigCourse.Value.Length < there.Enter + CruiseRules.Clear && speed > CruiseRules.Fast;
+            slowSince = speed > CruiseRules.Fast ? double.MaxValue : Math.Min(slowSince, now);
+            // Slow for a second: a correction shows as before, as a step beyond its speed.
+            ulong ticks = Time.GetTicksUsec();
+            Vec3 drawn = _ship.Smooth.Pos;
+            if (seen && now - slowSince > 1) jump = Math.Max(jump, (drawn - last).Length - FlightRules.VmaxBoost * (ticks - clock) / 1e6);
+            clock = ticks;
+            last = drawn;
+            seen = true;
+            return false;
+        }
+        // The pilot's key, again and again until it takes: each time it says why not.
+        var said = new List<string>();
+        async System.Threading.Tasks.Task<bool> Press(double seconds)
+        {
+            for (double end = Clock.Now + seconds; !_cruiseOn && Clock.Now < end; await until(() => Fly() || _cruiseOn, 1))
+            {
+                _interact.Notice = "";
+                CruiseKey(0);
+                if (_interact.Notice != "" && !said.Contains(_interact.Notice)) { said.Add(_interact.Notice); shot($"cruise-0-{said.Count}"); }
+            }
+            return _cruiseOn;
+        }
+        _map.PressBody(id);
+        _rigCourse = at - _ship.State.Pos;
+        if (!await Press(60)) return false;
+        GD.Print($"travel: before that it says: {string.Join(" | ", said)}");
+        await until(Fly, 2.5);
+        shot("cruise-1-charging");
+        if (!await until(() => Fly() || _ship.State.Cruising, 10)) return false;
+        GD.Print($"travel: cruise after {Clock.Now - start:F1} s");
+        await until(Fly, 12);
+        shot("cruise-2-fast");
+        double fast = _ship.State.Vel.Length;
+        CruiseKey(0);
+        await until(Fly, 2);
+        double slow = _ship.State.Vel.Length;
+        await until(Fly, 1);
+        shot("cruise-3-out");
+        if (!await Press(5) || !await until(() => Fly() || _ship.State.Cruising, 20)) return false;
+        // What the screen says is left, half a minute on, and what was.
+        await until(Fly, 30);
+        shot("cruise-4-far");
+        double guess = _timeLeft, asked = Clock.Now;
+        double Zone() => _rigCourse.Value.Length - there.Enter - CruiseRules.Clear;
+        if (!await until(() => Fly() || Zone() < 9000, 400)) return false;
+        shot("cruise-5-near");
+        if (!await until(() => Fly() || Zone() < -300, 60)) return false;
+        shot("cruise-6-there");
+        await until(() => Fly() || _rigCourse.Value.Length < there.Enter + 20, 30);
+        GD.Print($"travel: cruised to {id} in {Clock.Now - start:F0} s, top {top:F0} m/s; by key from {fast:F0} to {slow:F1} m/s in 2 s; {(fastInside ? "fast" : "slow")} in the zone; " +
+            $"cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture); slow, jump {jump:F2} m");
+        GD.Print($"travel: said {guess:F0} s were left, it was {Clock.Now - asked:F0}; the key is {(_cruiseOn ? "still on" : "off")}");
+        _rigCourse = _ship.State.Pos - at; // away from it, to see the mark at the edge of the screen
+        await until(() => { watch.Frame(); return false; }, 5);
+        shot("cruise-7-turned");
+        return !_ship.State.Cruising && !_cruiseOn;
+    }
+
+    /// <summary>Stands still, nose to the nearest other ship that somebody flies: how its cruise drive looks from outside.</summary>
+    private async System.Threading.Tasks.Task RigWatch(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
+    {
+        EntityView other = null;
+        bool Look()
+        {
+            Vec3 me = _ship.State.Pos;
+            other = _views.All.Where(v => v.Type == EntityType.Ship && v.Root != null && v.Id != _seatVehicle && !string.IsNullOrEmpty(v.Owner))
+                .OrderBy(v => (Frame.Where(v.Root.GlobalPosition) - me).Length).FirstOrDefault();
+            _rigSpeed = Vec3.Zero;
+            if (other != null) _rigCourse = Frame.Where(other.Root.GlobalPosition) - me;
+            return false;
+        }
+        double Off() => (Frame.Where(other.Root.GlobalPosition) - _ship.State.Pos).Length;
+        _rigCourse = new Vec3(1, -.2, .3); // first away from the station, where no ship cruises
+        await until(() => false, 25);
+        if (!await until(() => Look() || other?.Charging == true, 110)) { GD.Print("travel: FAIL nobody charges"); return; }
+        GD.Print($"travel: at {Clock.Now:F0} s a ship charges {Off():F0} m from here");
+        foreach (double wait in new[] { .7, 2.8 }) { await until(Look, wait); shot($"watch-{wait}"); }
+        await until(() => Look() || other?.Cruising == true, 5);
+        await until(Look, .1);
+        GD.Print($"travel: it cruises, {Off():F0} m from here");
+        shot("watch-leap");
+        await until(Look, 1);
+        shot("watch-after");
+        GD.Print("travel: PASS watched");
+    }
+
+    private async System.Threading.Tasks.Task RigSteady(Func<Func<bool>, double, System.Threading.Tasks.Task<bool>> until, Action<string> shot)
+    {
+        var floats = new Node3D { Position = _camera.GlobalPosition };
+        AddChild(floats);
+        Vec3 left = Frame.Where(floats.GlobalPosition), origin = Frame.Origin;
+        int moves = 0;
+        double slip = 0;
+        foreach (bool moving in new[] { false, true })
+        {
+            _rigCourse = (SolarSystem.At(_character.Defs.Places.Find(p => p.Closed == PlaceDef.Hot).Origin) - _ship.State.Pos).Normalized();
+            _rigSpeed = _rigCourse.Value * (moving ? 40 : 0);
+            await until(() => (_ship.State.Vel - _rigSpeed.Value).Length < 1.5, 20);
+            if (!moving) _rigCourse = _rigSpeed = null;
+            await until(() => false, 1); // the nose comes to rest
+            Vector3 low = Vector3.Inf, high = -Vector3.Inf;
+            int frames = 0;
+            await until(() =>
+            {
+                Vector3 seen = _camera.GlobalTransform.AffineInverse() * _views.All.First(v => v.Id == _seatVehicle).Root.GlobalPosition;
+                low = low.Min(seen);
+                high = high.Max(seen);
+                if ((Frame.Origin - origin).Length > 0) { moves++; origin = Frame.Origin; }
+                slip = Math.Max(slip, Math.Max((Frame.Where(floats.GlobalPosition) - left).Length, Frame.Where(_scenery.GlobalPosition).Length));
+                frames++;
+                return false;
+            }, 5);
+            GD.Print($"travel: cockpit {(moving ? "at 40 m/s" : "at rest")} moves {(high - low).Length() * 1000:F2} mm in {frames} frames, {_ship.State.Pos.Length:F0} m out, origin {Frame.Origin.Length:F0} m");
+            shot(moving ? "steady-moving" : "steady-rest");
+        }
+        GD.Print($"travel: the origin moved {moves} times, and what stands still by {slip * 1000:F2} mm");
+        floats.QueueFree();
+    }
+
+    private readonly bool _rigStay = Flag("-rigTravelStay"); // ends in space, for a sign-in there
+
+    /// <summary>The picture round another point is the same picture (Frame.Origin).</summary>
+    private static void OriginChecks(Action<string, bool> Check)
+    {
+        Vec3 was = Frame.Origin;
+        Frame.Origin = Vec3.Zero;
+        Check("origin: it stays at zero around Haven and its station", Frame.OriginFor(new Vec3(0, 7900, 0)).Length == 0);
+        var far = new Vec3(188100.2, 179300.4, 149900.6);
+        Frame.Origin = Frame.OriginFor(far);
+        Check("origin: it comes along to the sun", Frame.Origin.Length > 290000 && Frame.Draw(far).Length() < 1);
+        Check("origin: and waits while we are near it", (Frame.OriginFor(far + new Vec3(1500, 0, 0)) - Frame.Origin).Length == 0
+            && (Frame.OriginFor(far + new Vec3(2500, 0, 0)) - Frame.Origin).Length > 2000);
+        Check("origin: a point drawn 100 m away is itself to a tenth of a millimetre",
+            (Frame.Where(Frame.Draw(far + new Vec3(100.123, 0, 0))) - far - new Vec3(100.123, 0, 0)).Length < 1e-4);
+        Check("origin: up is still away from the middle", Frame.Up(Frame.Draw(far)).DistanceTo(Frame.ToGodot(far.Normalized())) < 1e-6);
+        // A wall 10 m ahead, and one behind: seen from out there as from here.
+        var wall = new Sim.Collider { Kind = Sim.ColliderKind.Box, Center = far + new Vec3(10, 0, 0), Half = new Vec3(1, 3, 3), Rot = Quat.Identity };
+        var ball = new TerrainField(Enumerable.Repeat(150.0, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), 150);
+        Vector3 eye = Frame.Draw(far);
+        Check("origin: a wall stops a hand where it stands",
+            Math.Abs(ViewModel.Blocked(eye, Vector3.Right, 20, new[] { wall }, ball) - 8.95) < .001
+            && float.IsInfinity(ViewModel.Blocked(eye, Vector3.Left, 20, new[] { wall }, ball)));
+        Check("origin: open space hides no sound", !Sfx.Occluded(eye, eye + Vector3.Left * 40, new[] { wall }, ball)
+            && Sfx.Occluded(eye, eye + Vector3.Right * 40, new[] { wall }, ball));
+        Frame.Origin = new Vec3(9000, 0, 0);
+        Check("origin: it goes back to zero on the way home, and not to and fro",
+            Frame.OriginFor(new Vec3(7600, 0, 0)).Length > 0 && Frame.OriginFor(new Vec3(7400, 0, 0)).Length == 0);
+        Frame.Origin = was;
+    }
+
+    private static void TravelChecks(Action<string, bool> Check)
+    {
+        var haven = new PlaceDef { Id = "haven", Radius = 1500, Leave = 2850, Enter = 2750 };
+        var space = new PlaceDef { Id = "space" };
+        var places = new List<PlaceDef> { haven, space };
+        ShipSimState At(double r, double v) => new ShipSimState { Pos = new Vec3(0, r, 0), Vel = new Vec3(5, v, 0), Quat = Quat.Identity };
+        ShipSimState s = At(2960, 40);
+        WallsOf(haven, places)[0].Hold(ref s);
+        Check("travel: leaving, a ship stops 100 m past the border and slides", Math.Abs(s.Pos.Y - 2950) < 1e-9 && s.Vel.Y == 0 && s.Vel.X == 5);
+        s = At(2640, -40);
+        WallsOf(space, places)[0].Hold(ref s);
+        Check("travel: entering, the same from outside", Math.Abs(s.Pos.Y - 2650) < 1e-9 && s.Vel.Y == 0 && s.Vel.X == 5);
+        s = At(2640, 40);
+        WallsOf(haven, places)[0].Hold(ref s);
+        Check("travel: no wall before it", s.Pos.Y == 2640 && s.Vel.Y == 40);
+        Check("travel: a world of its own has none", WallsOf(null, places).Length == 0);
+        var far = new PlaceDef { Id = "tidemark", Origin = new double[] { 0, 9000, 0 }, Radius = 1500, Enter = 2750, Closed = PlaceDef.Yet };
+        places.Add(far);
+        s = At(6400, 40);
+        WallsOf(space, places)[1].Hold(ref s);
+        Check("travel: a closed planet stops a ship at its border", Math.Abs(s.Pos.Y - 6350) < 1e-9 && s.Vel.Y == 0);
+        Check("sky: what is farther is drawn farther, and inside the camera's reach",
+            Enumerable.Range(1, 600).All(i => SolarSystem.Drawn(i * 500) > SolarSystem.Drawn(i * 500 - 500)) && SolarSystem.Drawn(1e9f) <= 9500);
+        OriginChecks(Check);
+        CruiseChecks(Check);
+        Check("travel: the air ends below the border", AirAt(150) == 1 && AirAt(1400) == 0);
+    }
+}

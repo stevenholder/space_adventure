@@ -2,10 +2,10 @@
 // (test/t25-flight-conformance.mjs), the same shape as `server drive`.
 //
 // Script lines (JSONL): {"input": {"thrust", "roll", "yaw_rate",
-// "pitch_rate", "boost"}} — one per tick, from the mirrored start (spawn
+// "pitch_rate", "boost", "cruise"}} — one per tick, from the mirrored start (spawn
 // point, facing the spawn bearing, grounded). Output includes quat, ω,
 // grounded and the space flag: any carried state the two sims could
-// disagree on goes in the diff.
+// disagree on goes in the diff. The cruise zones are Haven's open space.
 
 package main
 
@@ -17,19 +17,28 @@ import (
 	"fmt"
 	"os"
 
-	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 )
 
+// testDeck is the deck both dump tools put over their planet, so that a script
+// can walk and land on one (client/simdump TestDeck).
+var testDeck = terrain.Deck{Pos: terrain.Vec{0, 4000, 0}, HalfX: 30, HalfZ: 24, Height: 14}
+
 type flightScriptLine struct {
+	State *struct { // before the inputs: where the flight begins, in space
+		Pos  [3]float64 `json:"pos"`
+		Vel  [3]float64 `json:"vel"`
+		Quat [4]float64 `json:"quat"`
+	} `json:"state"`
 	Input *struct {
 		Thrust    float64 `json:"thrust"`
 		Roll      float64 `json:"roll"`
 		YawRate   float64 `json:"yaw_rate"`
 		PitchRate float64 `json:"pitch_rate"`
 		Boost     bool    `json:"boost"`
+		Cruise    bool    `json:"cruise"`
 		EffMult   float64 `json:"eff_mult"`
 	} `json:"input"`
 }
@@ -42,12 +51,14 @@ type flightDumpLine struct {
 	Omega    [3]float64 `json:"omega"`
 	Grounded bool       `json:"grounded"`
 	Space    bool       `json:"space"`
+	Cruising bool       `json:"cruising"`
+	Charge   int        `json:"charge"`
 }
 
 func runFlight(args []string) error {
 	fs := flag.NewFlagSet("flight", flag.ContinueOnError)
 	inputs := fs.String("inputs", "", "JSONL flight script (required)")
-	seed := fs.Uint("seed", defaultSeed, "world seed")
+	world := worldFlag(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -60,17 +71,12 @@ func runFlight(args []string) error {
 	}
 	defer f.Close()
 
-	reg, err := defs.Load()
+	reg, field, err := dumpWorld(*world)
 	if err != nil {
-		return fmt.Errorf("flight: loading defs: %w", err)
+		return fmt.Errorf("flight: %w", err)
 	}
-	field := defs.BuildTerrain(uint64(*seed), reg)
-	q, err := terrain.Decode(field.Encode())
-	if err != nil {
-		return fmt.Errorf("flight: re-decoding terrain: %w", err)
-	}
-	q.Seed = field.Seed
-	field = q
+	zones := sim.CruiseZones(reg.System, reg.PlaceByID("space"))
+	field.AddDeck(testDeck)
 
 	start := sim.SpawnState(field)
 	up := terrain.Normalize(start.Pos)
@@ -78,7 +84,7 @@ func runFlight(args []string) error {
 		Kind: sim.EntityKind(protocol.EntityTypeShip),
 		Pos:  [3]float64(start.Pos),
 		Quat: [4]float64(sim.QuatFromBasis(terrain.Cross(up, start.Facing), up, start.Facing)),
-		Data: sim.NewShipState(""),
+		Data: sim.NewShipState(reg.Vehicles[sim.ShipID]),
 	}
 	st := e.Data.(*sim.ShipState)
 
@@ -95,17 +101,21 @@ func runFlight(args []string) error {
 		if err := json.Unmarshal(raw, &l); err != nil {
 			return fmt.Errorf("flight: tick %d: %w", tick, err)
 		}
+		if l.State != nil {
+			e.Pos, e.Vel, e.Quat = l.State.Pos, l.State.Vel, l.State.Quat
+			st.Space, st.Grounded = true, false
+		}
 		if l.Input == nil {
 			continue
 		}
 		st.Thrust, st.Roll = l.Input.Thrust, l.Input.Roll
 		st.YawRate, st.PitchRate = l.Input.YawRate, l.Input.PitchRate
-		st.Boost = l.Input.Boost
+		st.Boost, st.Cruise = l.Input.Boost, l.Input.Cruise
 		st.EffMult = l.Input.EffMult
-		sim.StepShip(e, sim.DT, sim.StepCtx{Terrain: field})
+		sim.StepShip(e, sim.DT, sim.StepCtx{Terrain: field, Zones: zones})
 		if err := enc.Encode(flightDumpLine{
 			Tick: tick, Pos: e.Pos, Vel: e.Vel, Quat: e.Quat,
-			Omega: [3]float64(st.Omega), Grounded: st.Grounded, Space: st.Space,
+			Omega: [3]float64(st.Omega), Grounded: st.Grounded, Space: st.Space, Cruising: st.Cruising, Charge: st.Charge,
 		}); err != nil {
 			return fmt.Errorf("flight: %w", err)
 		}
@@ -114,6 +124,6 @@ func runFlight(args []string) error {
 	if err := sc.Err(); err != nil {
 		return fmt.Errorf("flight: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "flight: %d ticks (seed %d)\n", tick, *seed)
+	fmt.Fprintf(os.Stderr, "flight: %d ticks (seed %d)\n", tick, field.Seed)
 	return nil
 }

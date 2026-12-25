@@ -214,6 +214,7 @@ namespace SpaceAdventure.Game
             float best = ConeCosMin;
 
             TargetType = 0;
+            Seat = 0;
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null || !v.Root.Visible) continue;
@@ -222,6 +223,8 @@ namespace SpaceAdventure.Game
                     v.Type != EntityType.Player && v.Type != EntityType.Node &&
                     v.Type != EntityType.Structure) continue;
                 if (v.Type == EntityType.Player && v.Id == _selfId) continue;
+                // Passing civilians must never take focus from a vendor or terminal.
+                if (v.Type == EntityType.Npc && v.Label?.StartsWith("npc.haven.") == true) continue;
 
                 // A corpse is not a conversation. This used to be implied by
                 // activeSelf -- a dead body was switched off, so it fell out of
@@ -231,6 +234,11 @@ namespace SpaceAdventure.Game
                 // test against the crate, and the prompt offered to talk to it
                 // instead of picking the loot up.
                 if (v.Dead) continue;
+                if (v.Type == EntityType.Ship && _character.Defs.Vehicle(v.Label) is { Crew: > 0 } cabin)
+                {
+                    LookForSeat(v, cabin, eye, look, ref best);
+                    continue;
+                }
                 // Phase 31: a downed body lies on the ground; its prompt is Boot's (revive / execute).
                 string downed = DownedPrompt?.Invoke(v);
 
@@ -241,12 +249,13 @@ namespace SpaceAdventure.Game
                 // A node is a metre of rock and the bench a slab at 0.9 m:
                 // aim at those, not 1.7 m over them, and an NPC at its own
                 // eye (server cmd.go aimHeight).
-                float aim = downed != null ? 0.3f
+                if (v.Type == EntityType.Loot && targetPos.DistanceTo(eye - eye.Normalized() * FpsController.EyeHeight) > 1.5f) continue;
+                float aim = downed != null || v.Type == EntityType.Loot ? 0.3f
                     : v.Type == EntityType.Node || v.Type == EntityType.Structure ? 0.6f
                     : v.Type == EntityType.Npc && UI.CraftRules.StationOfNpc(_character.Defs, v.Label) != "" ? 0.9f
                     : v.Type == EntityType.Npc ? _character.Defs.Npc(v.Label).EyeHeight
                     : EyeHeight;
-                Vector3 targetEye = targetPos + targetPos.Normalized() * aim;
+                Vector3 targetEye = targetPos + Frame.Up(targetPos) * aim;
                 Vector3 to = targetEye - eye;
                 float d = to.Length();
                 // A vehicle is boarded from board_dist (GDD, 8 m), not
@@ -265,26 +274,43 @@ namespace SpaceAdventure.Game
                 TargetType = v.Type;
                 Prompt = downed ?? v.Type switch
                 {
-                    EntityType.Loot => $"{InteractKey}  ·  pick up",
-                    EntityType.Vehicle => VehiclePrompt(InteractKey, "drive", v.Owner, _views.LabelOf(_selfId)),
-                    EntityType.Ship => VehiclePrompt(InteractKey, "fly", v.Owner, _views.LabelOf(_selfId)),
+                    EntityType.Loot when v.CorpseSource != 0 => $"{InteractKey}  ·  loot body",
+                    EntityType.Loot => $"{InteractKey}  ·  pick up {_character.Defs.ItemName(v.Label)}",
+                    EntityType.Vehicle or EntityType.Ship when Sight != null => VehicleRules.Prompt(InteractKey, Sight(v)) + VehicleRules.LockHint(UI.Binds.Name(UI.Binds.Of("lock")), Sight(v)),
                     EntityType.Player => $"{InteractKey}  ·  invite {v.Label} to party",
                     EntityType.Node => NodePrompt(v),
+                    EntityType.Npc when _character.Defs.Planet?.Id == "haven" && v.Label is "npc.quartermaster" or "npc.dispatcher" =>
+                        $"{InteractKey}  ·  View missions with {Nice(v.Label)}",
+                    EntityType.Npc when v.Label == "npc.mira" => $"{InteractKey}  ·  Trade with Mira",
                     EntityType.Structure => StructurePrompt(InteractKey, _character.Defs, v.Def, v.Label, IsMine(v), v.SitePct, yours: v.Label != "" && v.Label == _views.LabelOf(_selfId)),
                     _ => $"{InteractKey}  ·  {Verb(v.Label)} {Nice(v.Label)}",
                 };
             }
         }
 
-        /// <summary>
-        /// Loop polish 2: a vehicle's hold, by THIS vehicle's owner (its spawn
-        /// row names it): the public rover's shared hold is anyone's and not
-        /// safe storage; my own is mine; someone else's offers no hold.
-        /// </summary>
-        public static string VehiclePrompt(string key, string verb, string owner, string me) =>
-            owner == "" ? $"{key}  ·  {verb}  ·  hold for the SHARED hold (anyone can take from it)"
-            : owner == me ? $"{key}  ·  {verb}  ·  hold for your cargo hold"
-            : $"{key}  ·  {verb} ({owner}'s)";
+        /// <summary>The seat looked at, in one with a crew of its own.</summary>
+        public ushort Seat { get; private set; }
+
+        /// <summary>The shuttle has no one spot to look at: from inside, each free seat is one.</summary>
+        private void LookForSeat(EntityView v, VehicleDef def, Vector3 eye, Vector3 look, ref float best)
+        {
+            var taken = _views.SeatedIn(v.Id);
+            for (int seat = def.Crew + 1; seat <= def.Seats.Count; seat++)
+            {
+                if (taken.ContainsKey(seat)) continue;
+                Vector3 to = v.Root.GlobalTransform * (Frame.ToGodot(def.Eye(seat)) + Vector3.Down * .45f) - eye;
+                float d = to.Length();
+                if (d > 2.6f || d < 1e-4f || look.Dot(to / d) is var dot && dot < Mathf.Max(best, .82f)) continue; // nothing else is in there: a wide cone
+                best = dot;
+                Target = v.Id;
+                TargetType = v.Type;
+                Seat = (ushort)seat;
+                Prompt = VehicleRules.Prompt(InteractKey, Sight(v));
+            }
+        }
+
+        /// <summary>Whose a vehicle is and who sits in it (Boot.Vehicles sets this).</summary>
+        public Func<EntityView, VehicleSight> Sight;
 
         /// <summary>Phase 31: a downed body's prompt (non-null = it is downed; Boot.Phase31 sets this).</summary>
         public Func<EntityView, string> DownedPrompt;

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func ingotJob(qty int, unitMs int64) machineJob {
 }
 
 func TestMachineTimingAndOfflineCatchUp(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +88,7 @@ func TestMachineTimingAndOfflineCatchUp(t *testing.T) {
 }
 
 func TestMachineLinkedChests(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestMachineSurvivesRestart(t *testing.T) {
 	ctx := context.Background()
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
-	w0, err := New(terrain.Generate(1337), 1337)
+	w0, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +282,7 @@ func TestMachineCmd(t *testing.T) {
 // only machine steps are the ones the test takes.
 func bootMachineWorld(t *testing.T, st *store.Store) *Server {
 	t.Helper()
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,9 +343,13 @@ func partialPullRestart(t *testing.T, st *store.Store, owner, containerKey strin
 		}
 		return *m, append([]store.Stack{}, *stacks...)
 	}
+	row, err := st.GetPlayer(context.Background(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
 	putOre := func(grade int) {
 		t.Helper()
-		if _, err := s.chestMove(box.ID, "", func(chest *store.Player) error {
+		if _, err := s.chestMoveFor(&client{ident: &identity{}, char: row.CharacterID}, box.ID, "", func(chest *store.Player) error {
 			return sim.AddStack(chest, store.Stack{Item: ore, Qty: 1, Grade: grade}, s.reg)
 		}); err != nil {
 			t.Fatal(err)
@@ -365,7 +370,7 @@ func partialPullRestart(t *testing.T, st *store.Store, owner, containerKey strin
 	// container is empty, so the job stalls.
 	boot()
 	p := &store.Player{Token: owner, Name: "Kade"}
-	c := &client{ident: &identity{token: owner}}
+	c := &client{ident: &identity{token: owner}, char: row.CharacterID}
 	for _, req := range []machineReq{
 		{Action: "link", Side: "in", Target: box.ID},
 		{Action: "queue", Recipe: "recipe.mat.ingot.iron", Qty: 1},
@@ -422,7 +427,7 @@ func partialPullRestart(t *testing.T, st *store.Store, owner, containerKey strin
 // putSmelterRow stores an empty smelter of owner's and returns its position.
 func putSmelterRow(t *testing.T, st *store.Store, owner string) sim.Vec {
 	t.Helper()
-	w, err := New(terrain.Generate(1337), 1337)
+	w, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,22 +458,27 @@ func TestMachinePartialPullFromChestSurvivesRestart(t *testing.T) {
 	partialPullRestart(t, st, kade, "s_chest", func(s *Server) *sim.Ent { return structureByKey(t, s, "s_chest") })
 }
 
-// Issue #162: the same through the owner's rover hold. The hold's row is
-// stored, the rover is not: each boot spawns it as a join does, then parks it
-// by the smelter.
+// Issue #162: the same through the hold of the owner's rover, parked by the
+// smelter. The owner is not there (docs/VEHICLES.md "Who may do what").
 func TestMachinePartialPullFromHoldSurvivesRestart(t *testing.T) {
 	st := openTestStore(t)
 	kade, _, _ := structureRows(t, st)
 	pos := putSmelterRow(t, st, kade)
-	partialPullRestart(t, st, kade, cargoKey(kade, "vehicle.rover"), func(s *Server) *sim.Ent {
-		s.ensureVehicle(kade, "vehicle.rover")
+	w := bootMachineWorld(t, st)
+	p, err := st.GetPlayer(t.Context(), kade)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.mu.Lock()
+	v := owned(w, "vehicle.rover", p.CharacterID, "Kade")
+	w.stand(v, 0, besideMachine(w, pos), sim.Quat{0, 0, 0, 1})
+	w.mu.Unlock()
+	w.CloseAll()
+	partialPullRestart(t, st, kade, v.ID, func(s *Server) *sim.Ent {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		for _, e := range s.world.Ents {
-			if owner, ok := ownedVehicle(e); ok && owner == kade {
-				e.Pos = besideMachine(s, pos)
-				return e
-			}
+		if v := s.vehicles[v.ID]; v != nil && v.ent != nil {
+			return v.ent
 		}
 		t.Fatal("no rover")
 		return nil
@@ -476,25 +486,30 @@ func TestMachinePartialPullFromHoldSurvivesRestart(t *testing.T) {
 }
 
 // Issue #162, the push side: a push that moves goods while the job stays
-// output_full must name the machine's row too. Synthetic: only a second
-// vehicle is refused with slots free, and no machine serves a vehicle recipe
-// today.
+// output_full must name the machine's row too. Synthetic: the output holds more
+// than it has slots for, and the chest has room for the ingot only.
 func TestMachinePartialPushNamesBothRows(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
 	base := ground(s, sim.Vec{0, 1, 0})
-	rover := func(uid int64) store.Stack { return store.Stack{Item: "vehicle.rover", Qty: 1, UID: uid} }
-	job := machineJob{Recipe: "recipe.vehicle.rover", Qty: 1, Level: 1, Maker: "Kade", UnitMs: 1000}
+	full := []store.Stack{{Item: "mat.ingot.iron", Qty: 1, Grade: 3}}
+	for sim.Fits(full, "weapon.pulse", 1, s.reg) == nil {
+		full = append(full, store.Stack{Item: "weapon.pulse", Qty: 1, UID: int64(len(full))})
+	}
+	job := machineJob{Recipe: "recipe.weapon.pulse", Qty: 1, Level: 1, Maker: "Kade", UnitMs: 1000}
 	m := &machineState{Jobs: []machineJob{job}, StartMs: 1, Stalled: "output_full", LinkOut: "c_out",
-		Out: []store.Stack{rover(1), {Item: "mat.ingot.iron", Qty: 1, Grade: 3}}}
+		Out: []store.Stack{{Item: "mat.ingot.iron", Qty: 1, Grade: 3}}}
+	for i := range machineSlots {
+		m.Out = append(m.Out, store.Stack{Item: "weapon.pulse", Qty: 1, UID: int64(100 + i)})
+	}
 	e := addMachine(s, "structure.assembler", base, "tok-kade", m)
-	out := addChest(s, "c_out", besideMachine(s, base), "tok-kade", rover(2))
+	out := addChest(s, "c_out", besideMachine(s, base), "tok-kade", slices.Clone(full)...)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	keys := s.stepMachineLocked(e, m, 10_000)
-	if got := structureOf(out).Stacks; len(got) != 2 || len(m.Out) != 1 || m.Stalled != "output_full" || len(m.Jobs) != 1 {
+	if got := structureOf(out).Stacks; len(got) != len(full) || got[0].Qty != 2 || len(m.Out) != machineSlots || m.Stalled != "output_full" || len(m.Jobs) != 1 {
 		t.Fatalf("setup: chest %+v machine %+v, want the ingot pushed and the job still output_full", got, m)
 	}
 	if len(keys) != 2 || !containsKey(keys, "c_out") || !containsKey(keys, "m_structure.assembler") {
@@ -508,7 +523,7 @@ func TestMachinePartialPushNamesBothRows(t *testing.T) {
 // Issue #162: a stalled machine writes nothing while nothing moves, before
 // and after a partial pull.
 func TestMachineIdleTickWritesNothing(t *testing.T) {
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}

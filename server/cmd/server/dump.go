@@ -21,7 +21,6 @@ import (
 //
 // Script lines (JSONL, one object per line, in order):
 //
-//	{"seed": 1337}      optional; must be the first line; overrides --seed
 //	{"state": {"pos": [x,y,z], "vel": [x,y,z], "grounded": true,
 //	           "facing": [x,y,z]}}
 //	                optional; initial state before the first input line.
@@ -39,7 +38,6 @@ import (
 // round-trip decimal form, so identical double values print identically on
 // both ends.
 type scriptLine struct {
-	Seed  *uint64      `json:"seed"`
 	State *scriptState `json:"state"`
 	Input *scriptInput `json:"input"`
 }
@@ -70,7 +68,7 @@ type dumpLine struct {
 func runDump(args []string) error {
 	fs := flag.NewFlagSet("dump", flag.ContinueOnError)
 	inputs := fs.String("inputs", "", "JSONL input script path")
-	seed := fs.Uint("seed", defaultSeed, "world seed")
+	world := worldFlag(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -83,32 +81,14 @@ func runDump(args []string) error {
 	}
 	defer f.Close()
 
-	worldSeed := uint64(*seed)
-	// The same field the server runs on, zone flattening included. A raw
-	// terrain.Generate here would put the Go sim on unflattened ground while
-	// the client sim runs on the flattened field it received over the wire,
-	// and the C5 conformance diff would compare two different worlds.
-	reg, err := defs.Load()
+	_, field, err := dumpWorld(*world)
 	if err != nil {
-		return fmt.Errorf("dump: loading defs: %w", err)
+		return fmt.Errorf("dump: %w", err)
 	}
-	field := defs.BuildTerrain(worldSeed, reg)
-	// Round-trip through the wire encoding so this sim runs on the EXACT
-	// quantized field a client receives. Without it the Go sim uses f64
-	// radii while the TypeScript sim uses the u16 wire values, and the C5
-	// diff measures that representation gap on top of any real divergence —
-	// which is precisely what it must not do. Zone flattening made the gap
-	// visible: its smoothstep blend band quantizes unevenly, and the seam leg
-	// drifted 0.02 m, nearly twice the 0.01125 m bar, with both sims correct.
-	if q, err := terrain.Decode(field.Encode()); err == nil {
-		q.Seed = field.Seed
-		field = q
-	} else {
-		return fmt.Errorf("dump: re-decoding terrain: %w", err)
-	}
+	field.AddDeck(testDeck)
 	state := sim.SpawnState(field)
 	var prevLook sim.Vec
-	havePrevLook, inputSeen, stateSeen := false, false, false
+	havePrevLook, inputSeen := false, false
 
 	enc := json.NewEncoder(os.Stdout)
 	sc := bufio.NewScanner(f)
@@ -126,9 +106,6 @@ func runDump(args []string) error {
 			return fmt.Errorf("dump: line %d: %w", lineNo, err)
 		}
 		which := 0
-		if l.Seed != nil {
-			which++
-		}
 		if l.State != nil {
 			which++
 		}
@@ -136,16 +113,9 @@ func runDump(args []string) error {
 			which++
 		}
 		if which != 1 {
-			return fmt.Errorf("dump: line %d: exactly one of seed/state/input per line", lineNo)
+			return fmt.Errorf("dump: line %d: exactly one of state/input per line", lineNo)
 		}
 		switch {
-		case l.Seed != nil:
-			if stateSeen || inputSeen {
-				return fmt.Errorf("dump: line %d: seed must precede state and input lines", lineNo)
-			}
-			worldSeed = *l.Seed
-			field = defs.BuildTerrain(worldSeed, reg)
-			state = sim.SpawnState(field)
 		case l.State != nil:
 			if inputSeen {
 				return fmt.Errorf("dump: line %d: state must precede input lines", lineNo)
@@ -157,7 +127,6 @@ func runDump(args []string) error {
 				Grounded: s.Grounded,
 				Facing:   sim.Vec(s.Facing),
 			}
-			stateSeen = true
 		case l.Input != nil:
 			inputSeen = true
 			in := sim.Input{
@@ -189,6 +158,34 @@ func runDump(args []string) error {
 	if err := sc.Err(); err != nil {
 		return fmt.Errorf("dump: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "dump: %d ticks (seed %d)\n", tick, worldSeed)
+	fmt.Fprintf(os.Stderr, "dump: %d ticks (seed %d)\n", tick, field.Seed)
 	return nil
+}
+
+// worldFlag is every dump tool's choice of world: Haven, or a folder with other
+// zones on it (test/world).
+func worldFlag(fs *flag.FlagSet) *string {
+	return fs.String("world", "", "a folder with the zones, as SA_WORLD (default: Haven)")
+}
+
+// dumpWorld is the field the server runs on, zone flattening included, after a
+// round trip through the wire encoding: so this sim runs on the EXACT quantised
+// field a client receives. Without it the Go sim uses f64 radii while the
+// client's uses the u16 wire values, and a diff measures that representation
+// gap on top of any real divergence — which is precisely what it must not do.
+func dumpWorld(dir string) (*defs.Registry, *terrain.Field, error) {
+	load := defs.LoadHaven
+	if dir != "" {
+		load = func() (*defs.Registry, error) { return defs.LoadWorld(os.DirFS(dir)) }
+	}
+	reg, err := load()
+	if err != nil {
+		return nil, nil, fmt.Errorf("loading defs: %w", err)
+	}
+	q, err := terrain.Decode(defs.BuildTerrain(reg).Encode())
+	if err != nil {
+		return nil, nil, fmt.Errorf("re-decoding terrain: %w", err)
+	}
+	q.Seed = reg.Planet.Seed
+	return reg, q, nil
 }

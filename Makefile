@@ -51,7 +51,7 @@ LOGDIR := deploy/.logs
 # always pin the context: kubectl's current-context may point elsewhere
 KUBECTL := kubectl --context kind-$(CLUSTER)
 
-.PHONY: up down check cluster images apply forward test-pg dashboards
+.PHONY: up down check cluster images apply forward test-pg harness-mesh dashboards
 
 # The Grafana dashboard, upserted from code (deploy/observability/dashboards.py).
 # Needs GRAFANA_TOKEN in the environment; same dashboard reads both clusters,
@@ -196,10 +196,65 @@ test-pg:
 		docker rm -f $(PG_TEST_CONTAINER) >/dev/null; \
 		exit 1; \
 	fi
-	@cd server && TEST_DATABASE_URL='$(PG_TEST_URL)' go test -count=1 ./internal/store/...; \
+	@( cd server && export TEST_DATABASE_URL='$(PG_TEST_URL)' && \
+		go test -count=1 -p 1 ./internal/store/... ./internal/mesh/... && \
+		SA_TEST_MESH=1 ../tools/test-shards.sh ./internal/server ); \
 	status=$$?; \
 	docker rm -f $(PG_TEST_CONTAINER) >/dev/null; \
 	exit $$status
+
+# The harness against mesh hosts (docs/SERVER-MESH.md): SA_MESH=1, a Postgres
+# database per test. The database container is removed afterwards.
+harness-mesh:
+	@docker rm -f sa-harness-pg >/dev/null 2>&1 || true
+	@docker run -d --rm --name sa-harness-pg -e POSTGRES_PASSWORD=test -e POSTGRES_USER=test \
+		-p 55433:5432 postgres:17-alpine -c max_connections=400 >/dev/null
+	@until docker exec sa-harness-pg pg_isready -h 127.0.0.1 -U test >/dev/null 2>&1; do sleep 1; done; \
+	SA_HARNESS_PG=postgres://test:test@localhost:55433 SA_HARNESS_PG_CONTAINER=sa-harness-pg \
+		node test/run-all.mjs --mesh $(ARGS); \
+	status=$$?; docker rm -f sa-harness-pg >/dev/null; exit $$status
+
+# ---- Two sector hosts on kind (docs/SERVER-MESH.md, M2) --------------------
+# Development only: namespace space-adventure-mesh beside the ordinary stack
+# (`make up` first), with a database and an image tag of its own.
+MESH_IMG := space-adventure/server:mesh
+GATE_IMG := space-adventure/gateway:mesh
+MESH_K    = $(KUBECTL) -n space-adventure-mesh
+.PHONY: mesh-up mesh-down mesh-status mesh-check mesh-forward
+
+mesh-up: check cluster
+	docker build -f Dockerfile.server --provenance=false \
+		--build-arg BUILD_ID=$(BUILD_ID) -t $(MESH_IMG) $(ROOT)
+	docker build -f Dockerfile.server --provenance=false --build-arg CMD=gateway \
+		--build-arg BUILD_ID=$(BUILD_ID) -t $(GATE_IMG) $(ROOT)
+	kind load docker-image $(MESH_IMG) $(GATE_IMG) --name $(CLUSTER)
+	$(KUBECTL) apply -k deploy/mesh
+	$(MESH_K) rollout status deploy/postgres --timeout=120s
+	# The tag stays the same, so apply alone keeps pods of the build before.
+	$(MESH_K) rollout restart deploy/sector-haven deploy/sector-space deploy/gateway
+	$(MESH_K) rollout status deploy/sector-haven --timeout=120s
+	$(MESH_K) rollout status deploy/sector-space --timeout=120s
+	$(MESH_K) rollout status deploy/gateway --timeout=120s
+
+# Deletes the namespace WITH its database. The ordinary stack is not touched.
+mesh-down:
+	$(KUBECTL) delete -k deploy/mesh --ignore-not-found
+
+mesh-status:
+	@$(MESH_K) get pods -o wide
+	@$(MESH_K) exec deploy/postgres -- psql -U space -d space -c "SELECT place, p.epoch, left(host_uid, 8) AS host, addr, build, state, \
+		round((lease_until_ms - extract(epoch FROM clock_timestamp()) * 1000) / 1000, 1) AS lease_s \
+		FROM mesh_place p LEFT JOIN mesh_host USING (host_uid) ORDER BY place"
+
+mesh-check:
+	KUBE_CONTEXT=kind-$(CLUSTER) bash test/mesh-kind.sh
+
+# For a client or a harness test: ws://127.0.0.1:18300/ws through a gateway.
+# Straight to one host: make mesh-forward SVC=sector-space
+SVC       ?= gateway
+MESH_PORT ?= 18300
+mesh-forward:
+	$(MESH_K) port-forward svc/$(SVC) $(MESH_PORT):8080
 
 # ---- Godot client ----------------------------------------------------------
 # C44: the whole client compiles and its checks run with NO engine installed.

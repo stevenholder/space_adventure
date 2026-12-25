@@ -1,0 +1,289 @@
+{
+  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md).",
+  "vehicles": [
+    {
+      "id": "vehicle.rover",
+      "name": "Rover",
+      "desc": "Two seats and a hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.rover.v2",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.32, 1.08, 0.20], "eye": [0.32, 1.68, 0.20] },
+        { "pos": [-0.32, 1.08, 0.20], "eye": [-0.32, 1.68, 0.20] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0, 0.975, 0], "half": [1.00, 1.125, 1.80] },
+        "spheres": [
+          { "at": [0, 1.05, 0.80], "r": 1.00 },
+          { "at": [0, 1.05, 0], "r": 1.00 },
+          { "at": [0, 1.05, -0.80], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.6, "height": 2.2 },
+      "health": 200,
+      "cargo": 400,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "ship.v1",
+      "name": "Scout Ship",
+      "desc": "Three seats and a big hold, built at a dock. It stands where it was left, with what is in it.",
+      "asset": "ship.v1",
+      "moves": "air",
+      "seats": [
+        { "pos": [0.00, 1.44, 1.90], "eye": [0.00, 2.21, 1.90] },
+        { "pos": [0.35, 1.44, 0.75], "eye": [0.35, 2.21, 0.75] },
+        { "pos": [-0.35, 1.44, 0.75], "eye": [-0.35, 2.21, 0.75] }
+      ],
+      "exit": [4.0, 0.0, 1.5],
+      "hull": {
+        "box": { "center": [0, 1.30, 0], "half": [1.40, 1.30, 3.60] },
+        "spheres": [
+          { "at": [0, 1.30, 2.40], "r": 1.40 },
+          { "at": [0, 1.30, 0], "r": 1.40 },
+          { "at": [0, 1.30, -2.40], "r": 1.40 }
+        ]
+      },
+      "hitbox": { "radius": 2.0, "height": 2.6 },
+      "health": 400,
+      "cargo": 1500,
+      "lock": 90,
+      "clear": 8
+    },
+    {
+      "id": "ship.shuttle",
+      "name": "Haven Shuttle",
+      "desc": "The scheduled flight between Haven Port and Haven Station, with a crew of its own.",
+      "asset": "ship.shuttle",
+      "moves": "air",
+      "crew": 2,
+      "seats": [
+        { "pos": [0.85, 1.85, 4.30], "eye": [0.85, 2.65, 4.30] },
+        { "pos": [-0.85, 1.85, 4.30], "eye": [-0.85, 2.65, 4.30] },
+        { "pos": [1.45, 1.85, -5.20], "eye": [1.45, 2.60, -5.20], "yaw": -90 },
+        { "pos": [1.45, 1.85, -4.30], "eye": [1.45, 2.60, -4.30], "yaw": -90 },
+        { "pos": [1.45, 1.85, -3.40], "eye": [1.45, 2.60, -3.40], "yaw": -90 },
+        { "pos": [1.45, 1.85, -2.50], "eye": [1.45, 2.60, -2.50], "yaw": -90 },
+        { "pos": [1.45, 1.85, -1.60], "eye": [1.45, 2.60, -1.60], "yaw": -90 },
+        { "pos": [1.45, 1.85, -0.70], "eye": [1.45, 2.60, -0.70], "yaw": -90 }
+      ],
+      "exit": [0.0, 1.4, -3.0],
+      "hull": {
+        "box": { "center": [0, 3.3, 0], "half": [4.7, 3.3, 8.0] },
+        "spheres": [ { "at": [0, 3.3, 0], "r": 3.3 } ],
+        "rooms": [
+          { "center": [0, 1.0, -0.8], "half": [2.8, 0.95, 6.8] },
+          { "center": [0, 1.9, 7.0], "half": [2.2, 1.2, 1.0] },
+          { "center": [2.4, 3.5, -0.8], "half": [0.4, 1.6, 6.8] },
+          { "center": [-2.4, 3.5, -0.8], "half": [0.4, 1.6, 6.8] },
+          { "center": [2.25, 3.5, -7.45], "half": [0.55, 1.6, 0.15] },
+          { "center": [-2.25, 3.5, -7.45], "half": [0.55, 1.6, 0.15] },
+          { "center": [1.55, 3.0, -2.95], "half": [0.45, 1.2, 2.75] },
+          { "center": [-1.475, 3.0, -2.25], "half": [0.525, 1.2, 3.75] },
+          { "center": [0, 3.0, 3.1], "half": [2.0, 1.2, 0.2] },
+          { "center": [0, 4.7, -0.8], "half": [2.8, 0.3, 6.8] },
+          { "center": [0, 0.7036, -9.7012], "half": [1.7, 0.5, 2.2135], "pitch": -18.435 }
+        ]
+      },
+      "hitbox": { "radius": 4.2, "height": 6.6 },
+      "health": 2000,
+      "cargo": 0,
+      "lock": 0,
+      "clear": 12
+    },
+    {
+      "id": "vehicle.buggy.neutral",
+      "name": "Buggy",
+      "desc": "One seat and a small hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.buggy.neutral.v2",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.035, 0.78, -0.26], "eye": [0.035, 1.38, -0.26] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 0.875, 0.000], "half": [1.365, 0.775, 1.660] },
+        "spheres": [
+          { "at": [0.00, 0.95, 0.60], "r": 1.00 },
+          { "at": [0.00, 0.95, -0.60], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.4, "height": 1.75 },
+      "health": 200,
+      "cargo": 150,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "vehicle.buggy.rivet",
+      "name": "Rivet Buggy",
+      "desc": "One seat and a small hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.buggy.rivet.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.00, 0.80, -0.38], "eye": [0.00, 1.40, -0.38] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 0.875, 0.000], "half": [1.330, 0.775, 1.485] },
+        "spheres": [
+          { "at": [0.00, 0.95, 0.45], "r": 1.00 },
+          { "at": [0.00, 0.95, -0.45], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.4, "height": 1.75 },
+      "health": 200,
+      "cargo": 150,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "vehicle.buggy.lumen",
+      "name": "Lumen Buggy",
+      "desc": "One seat and a small hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.buggy.lumen.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.00, 0.80, -0.38], "eye": [0.00, 1.40, -0.38] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 0.875, 0.000], "half": [1.280, 0.775, 1.500] },
+        "spheres": [
+          { "at": [0.00, 0.95, 0.45], "r": 1.00 },
+          { "at": [0.00, 0.95, -0.45], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.4, "height": 1.75 },
+      "health": 200,
+      "cargo": 150,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "vehicle.buggy.switchback",
+      "name": "Switchback Buggy",
+      "desc": "One seat and a small hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.buggy.switchback.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.00, 0.80, -0.38], "eye": [0.00, 1.40, -0.38] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 0.875, 0.000], "half": [1.300, 0.775, 1.450] },
+        "spheres": [
+          { "at": [0.00, 0.95, 0.45], "r": 1.00 },
+          { "at": [0.00, 0.95, -0.45], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.4, "height": 1.75 },
+      "health": 200,
+      "cargo": 150,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "vehicle.utility.neutral",
+      "name": "Utility Rover",
+      "desc": "Two seats and a hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.utility.neutral.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.39, 1.15, 0.35], "eye": [0.39, 1.75, 0.35] },
+        { "pos": [-0.39, 1.15, 0.35], "eye": [-0.39, 1.75, 0.35] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 1.0, 0.000], "half": [1.060, 1.25, 2.275] },
+        "spheres": [
+          { "at": [0.00, 1.05, 1.20], "r": 1.00 },
+          { "at": [0.00, 1.05, 0.00], "r": 1.00 },
+          { "at": [0.00, 1.05, -1.20], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.8, "height": 2.35 },
+      "health": 200,
+      "cargo": 400,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "vehicle.utility.rivet",
+      "name": "Rivet Utility Rover",
+      "desc": "Two seats and a hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.utility.rivet.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.39, 1.15, 0.35], "eye": [0.39, 1.75, 0.35] },
+        { "pos": [-0.39, 1.15, 0.35], "eye": [-0.39, 1.75, 0.35] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 1.175, 0.000], "half": [1.120, 1.475, 2.370] },
+        "spheres": [
+          { "at": [0.00, 1.05, 1.20], "r": 1.00 },
+          { "at": [0.00, 1.05, 0.00], "r": 1.00 },
+          { "at": [0.00, 1.05, -1.20], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.8, "height": 2.75 },
+      "health": 200,
+      "cargo": 400,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "vehicle.utility.lumen",
+      "name": "Lumen Utility Rover",
+      "desc": "Two seats and a hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.utility.lumen.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.39, 1.15, 0.12], "eye": [0.39, 1.75, 0.12] },
+        { "pos": [-0.39, 1.15, 0.12], "eye": [-0.39, 1.75, 0.12] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 1.15, 0.000], "half": [1.150, 1.5, 2.255] },
+        "spheres": [
+          { "at": [0.00, 1.05, 1.20], "r": 1.00 },
+          { "at": [0.00, 1.05, 0.00], "r": 1.00 },
+          { "at": [0.00, 1.05, -1.20], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.8, "height": 2.75 },
+      "health": 200,
+      "cargo": 400,
+      "lock": 45,
+      "clear": 8
+    },
+    {
+      "id": "vehicle.utility.switchback",
+      "name": "Switchback Utility Rover",
+      "desc": "Two seats and a hold. It stands where it was left, with what is in it.",
+      "asset": "vehicle.utility.switchback.v1",
+      "moves": "ground",
+      "seats": [
+        { "pos": [0.39, 1.15, 0.20], "eye": [0.39, 1.75, 0.20] },
+        { "pos": [-0.39, 1.15, 0.20], "eye": [-0.39, 1.75, 0.20] }
+      ],
+      "exit": [2.2, 0.0, 0.0],
+      "hull": {
+        "box": { "center": [0.000, 1.075, 0.000], "half": [1.310, 1.575, 1.990] },
+        "spheres": [
+          { "at": [0.00, 1.05, 0.95], "r": 1.00 },
+          { "at": [0.00, 1.05, 0.00], "r": 1.00 },
+          { "at": [0.00, 1.05, -0.95], "r": 1.00 }
+        ]
+      },
+      "hitbox": { "radius": 1.8, "height": 2.75 },
+      "health": 200,
+      "cargo": 400,
+      "lock": 45,
+      "clear": 8
+    }
+  ]
+}
