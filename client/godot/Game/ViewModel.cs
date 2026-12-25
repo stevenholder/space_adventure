@@ -154,7 +154,7 @@ namespace SpaceAdventure.Game
         private static readonly float AutoShoulders = T("AutoShoulders", 1f);
         /// <summary>0: the clip's shoulders (the old way); 1: the authored ones.</summary>
         private static readonly float ShoulderFree = T("ShoulderFree", 1f);
-        private string HoldName => _kind == HoldKind.Fists ? "fists" : _cls == "_pistol" ? "pistol" : _cls == "_melee2h" ? "melee2h" : _cls.StartsWith("_melee") ? "melee" : "rifle";
+        private string HoldName => _barHeld ? "melee2h" : _kind == HoldKind.Fists ? "fists" : _cls == "_pistol" ? "pistol" : _cls == "_melee2h" ? "melee2h" : _cls.StartsWith("_melee") ? "melee" : "rifle";
 
         /// <summary>This frame's shoulder (side 0 right, 1 left), camera space with z ahead, eased over the pose weights.</summary>
         private Vector3 ShoulderFor(int side)
@@ -209,10 +209,19 @@ namespace SpaceAdventure.Game
             float away = Mathf.Max(Ease(_sprW), Ease(_lowW));
             _fpIk.AutoW[1] = auto * Mathf.Max(away, Mathf.Max(Window(ru, 0.10f, 0.12f), Window(su, 0.06f, 0.2f)));
             _fpIk.AutoW[0] = auto * Mathf.Max(away, Window(su, 0.06f, 0.2f));
+            bool strike = _barHeld && _barWork == BarWork.Strike;
+            if (_barHeld) { _fpIk.AutoW[0] = auto; _fpIk.AutoW[1] = strike ? 0f : auto; }
             var t = new Transform3D(SwayBasis(sway, 0f), bob);
             for (int s = 0; s < 2; s++)
             {
                 if (ShoulderFree <= 0f || _kind == HoldKind.None) { _fpIk.ShoulderAt[s] = null; continue; }
+                if (strike && s == 1)
+                {
+                    // The overhand left reaches across from its own side, the elbow hanging under the wrist.
+                    _fpIk.ShoulderAt[1] = _eye.GlobalTransform * (t * StrikeShoulderL);
+                    _fpIk.Pole[1] = _eye.GlobalTransform * (t * StrikeElbowL);
+                    continue;
+                }
                 Vector3 c = ShoulderFor(s);
                 _fpIk.ShoulderAt[s] = _eye.GlobalTransform * (t * new Vector3(c.X, c.Y, -c.Z));
             }
@@ -823,17 +832,7 @@ void fragment() {
             foreach (AnimationPlayer p in AssetRegistry.Descendants<AnimationPlayer>(_fpModel)) { ap = p; break; }
             if (asset == "")
             {
-                // Empty hands (task 4): each palm mount on its fist target, the
-                // hand keeping fp_unarmed's turn and fingers (no hold empties).
-                Animation fists = ap != null && ap.HasAnimation("fp_unarmed") ? ap.GetAnimation("fp_unarmed") : null;
-                if (_fpIk != null && _fists != null)
-                {
-                    PoseFists(Vector2.Zero, Vector3.Zero);
-                    _fpIk.Straight = 0f;
-                    _fpIk.KeepUnder = true;
-                    _fpIk.Active = _fpIk.Reference(_fpModel, fists, _fists);
-                    _fpIk.WeightR = _fpIk.WeightL = 1f;
-                }
+                HoldFists(ap);
                 _kind = _fpIk?.Active == true ? HoldKind.Fists : HoldKind.None;
                 GD.Print($"viewmodel: empty hands on {BodyId}, fists {(_kind == HoldKind.Fists ? "on ik" : "OFF")}");
                 return;
@@ -914,6 +913,27 @@ void fragment() {
                     + (blade ? "" : $", reload hand to the {(_reloadPath.FromNode ? "mag node" : "magazine derived from grip")}"));
                 if (blade) PoseBlade(Vector2.Zero, Vector3.Zero); else PoseWeapon();
             });
+        }
+
+        /// <summary>
+        /// Empty hands (task 4): each palm mount on its fist target, the
+        /// hand keeping fp_unarmed's turn and fingers (no hold empties).
+        /// </summary>
+        private void HoldFists(AnimationPlayer ap)
+        {
+            if (_fpIk == null || _fists == null) return;
+            PoseFists(Vector2.Zero, Vector3.Zero);
+            _fpIk.Straight = 0f;
+            _fpIk.KeepUnder = true;
+            _fpIk.Active = _fpIk.Reference(_fpModel, ap != null && ap.HasAnimation("fp_unarmed") ? ap.GetAnimation("fp_unarmed") : null, _fists);
+            _fpIk.WeightR = _fpIk.WeightL = 1f;
+        }
+
+        private AnimationPlayer FpPlayer()
+        {
+            if (_fpModel != null)
+                foreach (AnimationPlayer p in AssetRegistry.Descendants<AnimationPlayer>(_fpModel)) return p;
+            return null;
         }
 
         /// <summary>
@@ -1556,36 +1576,41 @@ void fragment() {
             });
         }
         private Vector3 _drillGrip;
-        private bool _drilling, _prying;
-        private Node3D _bar;
+        /// <summary>What empty hands do at a node: bare, or the crowbar levering a wreck / struck end first into rock.</summary>
+        public enum BarWork { None, Pry, Strike }
+        private bool _drilling;
+        private BarWork _barWork;
+        private Node3D _bar, _barFrame;   // the model; the frame the hands hold (+Z right hand -> working end)
         private Vector3 _barRear, _barFront;
+        private Transform3D _barIn;       // the model in that frame
         private float _workRemaining, _workElapsed, _workWeight;
         // Only the offline playtest driver sets this to compare held tool poses.
         internal bool PlaytestToolReady { get; set; }
 
-        /// <summary>The hands work for `seconds`: with the drill whose model id is `drill`, prying, or bare (null).</summary>
-        public void StartGather(float seconds, string drill, bool pry = false)
+        /// <summary>The hands work for `seconds`: with the drill whose model id is `drill`, the crowbar, or bare.</summary>
+        public void StartGather(float seconds, string drill, BarWork bar = BarWork.None)
         {
             if (_kind != HoldKind.Fists || DownedArms || !float.IsFinite(seconds)) return;
             _assembling = false;
             _workRemaining = seconds;
             _workElapsed = 0f;
             _drilling = drill != null;
-            _prying = pry && !_drilling;
-            if (_prying && _bar == null)
+            ReleaseBar();
+            _barWork = _drilling ? BarWork.None : bar;
+            if (_barWork != BarWork.None && _bar == null)
             {
-                _assets.Attach("prop.prybar", _fp, bar =>
+                _assets.Attach("prop.prybar", _fp, model =>
                 {
-                    bar.Visible = false;
-                    var grip = AssetRegistry.FindNode(bar,"grip");
-                    var fore = AssetRegistry.FindNode(bar,"fore");
-                    if (grip == null || fore == null) { bar.QueueFree(); return; }
-                    _bar = bar;
-                    _barRear = bar.ToLocal(grip.GlobalPosition);
-                    _barFront = bar.ToLocal(fore.GlobalPosition);
-                    AssetRegistry.SetLayers(bar,_layers);
-                    FpOverride(bar);
-                    foreach (GeometryInstance3D mesh in AssetRegistry.Descendants<GeometryInstance3D>(bar))
+                    model.Visible = false;
+                    var grip = AssetRegistry.FindNode(model,"grip");
+                    var fore = AssetRegistry.FindNode(model,"fore");
+                    if (grip == null || fore == null) { model.QueueFree(); return; }
+                    _bar = model;
+                    _barRear = model.ToLocal(grip.GlobalPosition);
+                    _barFront = model.ToLocal(fore.GlobalPosition);
+                    AssetRegistry.SetLayers(model,_layers);
+                    FpOverride(model);
+                    foreach (GeometryInstance3D mesh in AssetRegistry.Descendants<GeometryInstance3D>(model))
                         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 });
             }
@@ -1630,8 +1655,9 @@ void fragment() {
                 _press = 0;
                 if (_fpModel != null) _fpModel.Visible = true;
             }
-            if (_bar != null) _bar.Visible = false;
             ReleaseBar();
+            if (_barGripped && _fpIk != null) _fpIk.Grab[0] = null;
+            _barGripped = false;
         }
 
         private void AdvanceGather(float dt)
@@ -1644,7 +1670,7 @@ void fragment() {
             _workRemaining = Mathf.Max(0f, _workRemaining - dt);
             if (_workRemaining > 0f) _workElapsed += dt;
             float rest = PlaytestToolReady && _drilling ? .82f : 0f;
-            _workWeight = Mathf.MoveToward(_workWeight, _workRemaining > 0f ? 1f : rest, dt / 0.22f);
+            _workWeight = Mathf.MoveToward(_workWeight, _workRemaining > 0f ? 1f : rest, dt / (_barWork != BarWork.None ? 0.36f : 0.22f));
             if (_drill != null) _drill.Visible = _drilling && _workWeight > 0f;
             if (_reviewGrip != null)
             {
@@ -1677,60 +1703,136 @@ void fragment() {
                 if (holding) _drill.Visible = false;
                 if (_fpModel != null) _fpModel.Visible = !holding || useRig;
             }
-            if (_bar != null) _bar.Visible = _prying && _workWeight > 0;
-            if (_workWeight <= 0 || _bar?.Visible == false && !_drilling) ReleaseBar();
+            // The fists drop out of the view, the bar comes up in the hands:
+            // the hold changes while neither shows.
+            bool inHand = _barWork != BarWork.None && _bar != null && _workWeight > BarSwap;
+            if (inHand && !_barHeld) GripBar();
+            else if (!inHand) ReleaseBar();
+            if (_workWeight <= 0f && _barGripped && _fpIk != null) { _fpIk.Grab[0] = _fpIk.Grab[1] = null; _barGripped = false; }
         }
 
         // The working drill in its fist: how far the handle's middle sits over the palm, and the turn
         // (degrees, camera axes) that lays the fist of fp_unarmed round an upright handle.
         private static readonly float DrillUp = T("DrillUp", 0.024f);
         private static readonly Vector3 DrillTurn = TV("DrillTurn", new Vector3(0f, 0f, 45f));
-        internal bool Prying => _barGripped && _bar?.Visible == true && _fpIk.Grab[0].HasValue && _fpIk.Grab[1].HasValue;
-        private bool _barGripped;
+        internal bool Prying => _barHeld && _barWork == BarWork.Pry;
+        private bool _barGripped;   // the drill's fist is on Grab[0]
+        private bool _barHeld;
+        private const float BarSwap = 0.35f;   // of _workWeight: the fists are down, the bar takes the hands
+        // The way each palm faces (camera axes). Levering: right over the bar,
+        // left under it. Striking: both over it, the thumbs toward each other.
+        private static readonly Vector3 PalmR = TV("BarPalmR", new Vector3(0f, -1f, 0f)), PalmL = TV("BarPalmL", new Vector3(0f, 1f, 0f)),
+            StrikePalmR = TV("StrikePalmR", new Vector3(0f, -1f, 0f)), StrikePalmL = TV("StrikePalmL", new Vector3(0f, -.8f, -.9f));
+
+        /// <summary>Both hands close round the bar: the two-handed blades' hold (fingers and palm empties), each hand turned about the shaft.</summary>
+        private void GripBar()
+        {
+            AnimationPlayer ap = FpPlayer();
+            if (_fpIk == null || ap == null) return;
+            // Levering, the claw is the working end; striking, the chisel is.
+            bool pry = _barWork == BarWork.Pry;
+            // Striking, both sit back toward the claw, so the end that hits shows.
+            Vector3 right = pry ? _barRear : _barFront.Lerp(_barRear, StrikeHandR), left = pry ? _barFront : _barFront.Lerp(_barRear, StrikeHandL);
+            if (_barFrame == null)
+            {
+                _barFrame = new Node3D { Name = "BarFrame" };
+                _fp.AddChild(_barFrame);
+                // The blades' sockets sit in their weapon frame so.
+                _barFrame.AddChild(new Node3D { Name = "grip", Basis = Frame.ModelFlip });
+                _barFrame.AddChild(new Node3D { Name = "fore", Basis = Frame.ModelFlip });
+            }
+            _barFrame.GetNode<Node3D>("fore").Position = Vector3.Back * left.DistanceTo(right);
+            Basis inv = Aligned(left - right, Vector3.Up).Inverse();
+            _barIn = new Transform3D(inv, -(inv * right));
+            _fpIk.Grab[0] = _fpIk.Grab[1] = null;
+            _fpIk.Active = _fpIk.Reference(_fpModel, ap.GetAnimation(CharacterAnim.Clip(ap, "fp_idle", "_melee2h")), _barFrame, "melee2h");
+            _fpIk.WeightR = _fpIk.WeightL = 1f;
+            _fpIk.Straight = BladeElbowStraight;
+            _fpIk.KeepUnder = false;
+            _palmR = _fpIk.PalmOf(0) ?? Vector3.Down;
+            _palmL = _fpIk.PalmOf(1) ?? Vector3.Up;
+            _bar.Visible = true;
+            _barHeld = true;
+        }
+        private Vector3 _palmR, _palmL;   // as the blades' hold has them, bar frame
+
         private void ReleaseBar()
         {
-            if (_barGripped && _fpIk != null) _fpIk.Grab[0] = _fpIk.Grab[1] = null;
-            _barGripped = false;
+            if (!_barHeld) return;
+            _barHeld = false;
+            if (_bar != null) _bar.Visible = false;
+            if (_fpIk == null) return;
+            _fpIk.Grab[0] = _fpIk.Grab[1] = null;
+            _fpIk.Pole[1] = null;
+            if (_kind == HoldKind.Fists) HoldFists(FpPlayer());
         }
 
         // Keep the debris on the work surface. The rendered hand prop is in a
         // separate first-person depth range, so project its tip out to the part.
         internal Vector3 PryContact(Vector3 surface)
         {
-            if (!Prying || _workWeight < .97f) return surface;
+            if (!_barHeld || _workWeight < .97f) return surface;
             Vector3 eye = _eye.GlobalPosition;
-            Vector3 tip = _bar.ToGlobal(new Vector3(.023f,-.070f,0));
+            Vector3 tip = _bar.ToGlobal(_barWork == BarWork.Pry ? new Vector3(.023f,-.070f,0) : new Vector3(-.591f,-.015f,0));
             Vector3 along = (tip-eye).Normalized();
             float depth = (surface-eye).Dot(along);
             if (depth <= 0) return surface;
             return surface + (eye + depth*along - surface).LimitLength(.38f);
         }
 
-        private void PryPose(ref Vector3 right, ref Vector3 left, Transform3D frame, float weight)
+        /// <summary>One lever of the claw: seat it, load the shaft round its heel, break free, reset. The bar's model in camera space.</summary>
+        private Transform3D PryPose()
         {
-            // Seat the claw, load the shaft around its heel, break free and reset.
             float phase = Mathf.PosMod(_workElapsed,1.12f) / 1.12f;
             float load = Mathf.SmoothStep(.16f,.68f,phase) - Mathf.SmoothStep(.73f,1f,phase);
             float lift = Mathf.SmoothStep(.67f,.79f,phase) - Mathf.SmoothStep(.79f,1f,phase);
             var pivot = new Vector3(-.095f + .025f*lift, .074f + .017f*lift, -.697f + .044f*lift);
             var shaft = new Basis(Vector3.Up,-.71f-.25f*load)
                 * new Basis(Vector3.Back,-.30f-.24f*load);
-            var placed = new Transform3D(shaft * Frame.ModelFlip,pivot);
-            placed.Origin += Vector3.Down * (.42f * (1f-weight));
-            float gripWeight = Mathf.SmoothStep(.06f,.70f,weight);
-            right = right.Lerp(placed * _barRear,gripWeight);
-            left = left.Lerp(placed * _barFront,gripWeight);
+            return new Transform3D(shaft * Frame.ModelFlip,pivot);
+        }
 
-            // Put both IK sockets and the prop in the same camera-space frame.
-            var eye = _eye.GlobalTransform * frame;
-            _bar.GlobalTransform = eye * placed;
-            var local = _fists.GlobalTransform.AffineInverse() * eye;
-            var basis = local.Basis.Orthonormalized();
-            var turn = new Basis(Vector3.Back,(.86f-.23f*load)*weight);
-            var grip = basis * turn * basis.Inverse();
-            _fpIk.Grab[0] = new Transform3D(grip,local*right);
-            _fpIk.Grab[1] = new Transform3D(grip,local*left);
-            _barGripped = true;
+        private static readonly Vector3 StrikeShoulderL = TV("StrikeShoulderL", new Vector3(-.26f,-.34f,.02f)), StrikeElbowL = TV("StrikeElbowL", new Vector3(-.60f,-.55f,-.10f));
+        private static readonly float StrikeHandL = T("StrikeHandL", .5f), StrikeHandR = T("StrikeHandR", -.1f);
+        internal const float StrikeSeconds = .95f, StrikeAt = .56f;   // one blow, and when in it the steel meets the rock
+        private static readonly Vector3 StrikeR = TV("StrikeR", new Vector3(.17f,-.155f,-.43f)), StrikeDir = TV("StrikeDir", new Vector3(-.60f,.30f,-.75f));
+
+        /// <summary>One blow with the straight end: drawn back and up, driven into the rock, a short rebound. The bar's frame in camera space.</summary>
+        private Transform3D StrikePose()
+        {
+            float phase = Mathf.PosMod(_workElapsed,StrikeSeconds) / StrikeSeconds;
+            float back = Mathf.SmoothStep(0f,.40f,phase) * (1f - Mathf.Pow(Mathf.Clamp((phase-.45f)/(StrikeAt-.45f),0f,1f),2f));
+            float hit = phase < StrikeAt ? 0f : Mathf.Exp(-(phase-StrikeAt)*16f) * Mathf.Sin((phase-StrikeAt)*38f);
+            var d = StrikeDir.Normalized();
+            Vector3 at = StrikeR - d * (.12f*back + .022f*hit) + new Vector3(.02f,.045f,0f) * back;
+            var turn = new Basis(Vector3.Right, .30f*back + .035f*hit);
+            return new Transform3D(Aligned(turn * d, Vector3.Up), at);
+        }
+
+        /// <summary>Seconds since the steel last met the rock; negative when no blow has landed.</summary>
+        internal float SinceBlow => !_barHeld || _barWork != BarWork.Strike || _workWeight < .97f || _workElapsed < StrikeAt * StrikeSeconds ? -1f
+            : Mathf.PosMod(_workElapsed - StrikeAt * StrikeSeconds, StrikeSeconds);
+
+        private void PoseBar(Transform3D frame)
+        {
+            float up = Ease(Mathf.Clamp((_workWeight-BarSwap) / (1f-BarSwap),0f,1f));
+            bool pry = _barWork == BarWork.Pry;
+            Transform3D held = pry ? PryPose() * _barIn.AffineInverse() : StrikePose();
+            held.Origin += Vector3.Down * (.46f * (1f-up));
+            Transform3D world = _eye.GlobalTransform * frame * held;
+            _barFrame.GlobalTransform = world;
+            _bar.GlobalTransform = world * _barIn;
+            Transform3D? Turned(string socket, Vector3 palm, Vector3 want, bool reversed = false)
+            {
+                // The blades' hold has both index fingers toward the tip; an overhand left has its little finger there.
+                Basis hand = reversed ? new Basis(Vector3.Up, Mathf.Pi) : Basis.Identity;
+                // Turned about the shaft until the palm faces `want`: a round bar takes a hand at any angle.
+                Vector3 to = (held.Basis.Inverse() * want).Slide(Vector3.Back), from = (hand * palm).Slide(Vector3.Back);
+                float th = to.LengthSquared() > 1e-5f && from.LengthSquared() > 1e-5f ? from.SignedAngleTo(to, Vector3.Back) : 0f;
+                return new Transform3D(new Basis(Vector3.Back, th) * hand * Frame.ModelFlip, _barFrame.GetNode<Node3D>(socket).Position);
+            }
+            _fpIk.Grab[0] = Turned("grip", _palmR, pry ? PalmR : StrikePalmR);
+            _fpIk.Grab[1] = Turned("fore", _palmL, pry ? PalmL : StrikePalmL, reversed: !pry);
         }
 
         private void GatherPose(ref Vector3 right, ref Vector3 left, Transform3D frame)
@@ -1743,9 +1845,11 @@ void fragment() {
                 left += new Vector3(.062f, .026f, -.055f) * w;
                 return;
             }
-            if (_prying && _bar != null)
+            if (_barWork != BarWork.None && _bar != null)
             {
-                PryPose(ref right,ref left,frame,w);
+                Vector3 down = Vector3.Down * (.34f * Ease(Mathf.Clamp(_workWeight / BarSwap,0f,1f)));
+                right += down;
+                left += down;
                 return;
             }
             if (!_drilling)
@@ -1809,6 +1913,7 @@ void fragment() {
                 fr = FistDownR + new Vector3(0f, 0f, -DownStroke * c);
                 fl = FistDownL + new Vector3(0f, 0f, DownStroke * c);
             }
+            else if (_barHeld) { PoseBar(t); return; }
             else if (_workWeight > 0f) GatherPose(ref fr, ref fl, t);
             if (_fists.GetNodeOrNull<Node3D>("grip") is Node3D r) r.GlobalPosition = _eye.GlobalTransform * (t * fr);
             if (_fists.GetNodeOrNull<Node3D>("fore") is Node3D l) l.GlobalPosition = _eye.GlobalTransform * (t * fl);

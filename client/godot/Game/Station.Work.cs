@@ -118,7 +118,7 @@ public partial class Station
         workingModule = state.TryGetProperty("Module", out var target) && target.GetInt32() is >= 1 and <= 3
             ? target.GetInt32() - 1 : 0;
         workLabel = "SALVAGING   " + SalvageName.ToUpperInvariant();
-        pistol?.StartGather(duration,null,pry: true);
+        pistol?.StartGather(duration,null,ViewModel.BarWork.Pry);
         effect = WorkEffect.Start(this,StripPoint(workingModule),duration,pistol);
         if (LogWalk) Note(workLabel);
     }

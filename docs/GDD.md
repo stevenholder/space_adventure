@@ -2195,6 +2195,10 @@ luck, the shop is convenience at a markup, crafting is the sure road.
   The first tool is made, not bought: `tool.drill.crude` (hand, Smithing
   1: scrap 4, parts 2; channel ×1.5 against the real drill, superseded
   by it). The board's first mission, `mission.first_scrap` (deliver
+  By hand is with a crowbar. On a wreck its claw levers the plate: the right
+  hand over the bar, the left under it. On a rock its straight end strikes:
+  both hands over it, stone chips at each blow. The tool in the bag changes
+  nothing here; the bar is only shown. (*Default chosen, open to review.*)
   10 scrap → 180 cr), pays a cutter. Ammo starts at zero; cells are a
   hand recipe.
 - ~~No per-instance items.~~ Superseded by Phase 29 ("Items and
