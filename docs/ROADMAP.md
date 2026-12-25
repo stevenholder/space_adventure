@@ -1,5 +1,13 @@
 # Roadmap
 
+**#128 • Contested Frontier expansion.** Steven selected a 5,000 m radius
+for the next layout of `conflict`. The current implementation still uses
+2,500 m. Keep Haven, faction homes and system distances unchanged.
+See the [atlas, scale migration and first playable route](visual/frontier/START-HERE.md).
+Defaults chosen, open to review include the three district names, twelve towns,
+local site placements, convoy estimates and regional simulation. This is a
+planning handoff, with no change to live rules or data.
+
 **#357 One starter world: done.** Haven is the only starter world, in production
 since 2026-12-24. The old 150 m planet (`home`) is deleted: its data, generator,
 switch and the client's branches for it. The tests run on Haven, or on a small
