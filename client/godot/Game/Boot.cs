@@ -1385,6 +1385,7 @@ namespace SpaceAdventure.Game
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             _views.PlaceSeated();   // after the vehicle you drive has moved
+            _views.TurnWheels();
             _views.HideNearCamera(_camera.GlobalPosition, _net.EntityId); // no camera inside another body
             _rigLight.GlobalPosition = _camera.GlobalTransform * new Vector3(-0.10f, 0.30f, 0.05f); // above and a little left of the eye: lights the top and the left flank the hip pose turns to the eye (framing pass)
 

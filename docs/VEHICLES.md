@@ -51,6 +51,12 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 - A new vehicle that moves like an existing one is **a row and a model**. A new
   way of moving is a step in both simulations with a conformance test, as the
   rover's and the ship's have. The rest of this document applies to it unchanged.
+- A ground vehicle's model may have wheels that turn: mesh nodes `wheel.fl`,
+  `wheel.fr`, `wheel.rl`, `wheel.rr` (front and rear, left and right as the
+  driver sees it), each with its origin at the hub and its axle along X. The
+  client rolls all four and steers the front pair from how the vehicle moved
+  (`WheelMotion.cs`). It is drawing only: nothing is sent, and a model without
+  the nodes is drawn as it is.
 - `water` is reserved. There is no water to float on, and boats are not part of
   #309.
 - The numbers of the rover and the ship do not change. Their conformance tests
