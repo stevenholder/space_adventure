@@ -16,6 +16,7 @@ import math
 import struct
 import sys
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import bpy
@@ -63,17 +64,25 @@ def display(c):
 
 
 def noise3(p, seed=0):
-    """Gradient noise, about -1..1, at the points p."""
+    """Gradient noise, about -1..1, at the points p; a large picture in six strips side by side."""
+    p = np.asarray(p, np.float32)
+    if p.ndim == 3 and len(p) >= 512:
+        with ThreadPoolExecutor(6) as pool:
+            return np.concatenate(list(pool.map(lambda q: noise_at(q, seed), np.array_split(p, 24))))
+    return noise_at(p, seed)
+
+
+def noise_at(p, seed):
     rng = np.random.default_rng(seed)
     perm = np.tile(rng.permutation(256), 3)
-    grad = unit(rng.standard_normal((256, 3)))
+    grad = unit(rng.standard_normal((256, 3))).astype(np.float32)
     i = np.floor(p).astype(int)
-    f = p-i
+    f = (p-i).astype(np.float32)
     i &= 255
     w = f*f*f*(f*(f*6-15)+10)
     out = 0
     for c in range(8):
-        d = np.array((c & 1, c >> 1 & 1, c >> 2 & 1))
+        d = np.array((c & 1, c >> 1 & 1, c >> 2 & 1), np.int32)
         h = perm[perm[perm[i[..., 0]+d[0]]+i[..., 1]+d[1]]+i[..., 2]+d[2]]
         k = np.prod(np.where(d, w, 1-w), axis=-1)
         out = out+k*np.sum(grad[h]*(f-d), axis=-1)
@@ -233,8 +242,18 @@ class Leaves:
         d = np.dstack([np.cos(th)*np.sin(ph), np.sin(th)*np.sin(ph), np.cos(ph)*flat])
         self.sheet(np.asarray(at)+d*np.asarray(r), np.broadcast_to(c, (*d.shape[:2], 3)))
 
-    def mesh(self):
+    def mesh(self, place, key):
+        """What reaches over the rim of its place is left out; a stalk may touch the rim it grows from."""
         p, f, c = np.concatenate(self.p), np.concatenate(self.f), np.concatenate(self.c)
+        lo, hi = np.array(place[:2])+.02, np.array(place[2:])-.02
+        if key in ('pine', 'snow', 'frond', 'fern'):
+            lo[0] -= .05
+        elif key.startswith('moss'):
+            hi[1] += .05
+        elif key in GROUND and not key.startswith('bush'):
+            lo[1] -= .05
+        q = p[f][..., :2]
+        f = f[((q > lo) & (q < hi)).all((1, 2))]
         m = bpy.data.meshes.new('leaves')
         m.from_pydata(p.tolist(), [], f.tolist())
         m.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[linear(c), np.ones(len(c))].ravel())
@@ -244,7 +263,7 @@ class Leaves:
         return o
 
 
-def needle_bough(l, dark, mid, new, long=1.93, snow=0):
+def needle_bough(l, dark, mid, new, long=1.88, snow=0):
     """2 x 1: a twig along x with side twigs, needles all round them."""
     r = l.rng
     wood = rgb('5b4330')
@@ -266,7 +285,7 @@ def needle_bough(l, dark, mid, new, long=1.93, snow=0):
                 l.add([(p[0]-nx, p[1]-ny, zz), (p[0]+nx, p[1]+ny, zz), (q[0]+nx*.5, q[1]+ny*.5, zz+.02), (q[0]-nx*.5, q[1]-ny*.5, zz+.02)],
                       [(0, 1, 2, 3)], np.array([c*.72, c*.72, c*1.08, c*1.08]))
     yy = lambda x: .5+.03*math.sin(x*2.6)
-    l.strand([(x, yy(x), .1) for x in np.linspace(.0, long, 12)], .035, .008, wood)
+    l.strand([(x, yy(x), .1) for x in np.linspace(.0, long, 12)], .03, .008, wood)
     blobs = []
     n = 19
     for i in range(n):
@@ -291,14 +310,14 @@ def needle_bough(l, dark, mid, new, long=1.93, snow=0):
                 blobs += [(p0+(p1-p0)*u, .055+.05*(1-t)*r.random(), a) for u in np.arange(.18, .98, .1)]
     needles((long-.2, yy(long-.2)), (long, yy(long)), 16, .07, .2, 1)
     if snow:
-        for x in np.arange(.04, long-.05, .045):
+        for x in np.arange(.04, long-.05, .06):
             blobs.append((vec(x, yy(x)+r.uniform(-.02, .02)), .05+.025*r.random(), 0))
         for p, size, a in blobs:
             j = r.uniform(-.012, .012, 2)
-            l.ball((p[0]+j[0], p[1]+j[1], .3+.03*r.random()), (size*1.25, size*.95, size*.7), rgb('eef4fb')*r.uniform(.95, 1.02), n=10)
+            l.ball((p[0]+j[0], p[1]+j[1], .28+.03*r.random()), (size*1.15, size*.9, size*.7), rgb('e9f0f8')*r.uniform(.93, 1.02), n=14)
 
 
-def frond(l, dark, mid, new, long=1.95, half=.46, pairs=30, x0=.0, y0=.5, curl=0):
+def frond(l, dark, mid, new, long=1.92, half=.45, pairs=27, x0=.0, y0=.5, slim=.56):
     """2 x 1: a fern's frond, its leaflets cut into teeth."""
     r = l.rng
     rib = lerp(mid, rgb('c8b468'), .45)
@@ -316,7 +335,7 @@ def frond(l, dark, mid, new, long=1.95, half=.46, pairs=30, x0=.0, y0=.5, curl=0
             l.strand([(x, y0, z+.03), (*(vec(x, y0)+d*L), z+.01)], .009, .004, rib)
             for k in range(n):
                 u = (k+.5)/n
-                w = long/pairs*.78*(1-u**2.2*.8)
+                w = long/pairs*slim*(1-u**2.2*.8)
                 p = vec(x, y0)+d*L*u
                 for e in (-1, 1):
                     l.leaf((*p, z+.01*u), a+e*1.05, w*1.02, L/n*1.45, hue*.8, lerp(hue, new, .5*u), curl=.12, roll=e*.25, n=4)
@@ -327,8 +346,8 @@ def spray(l, leaf, twig, arms=9, per=7, size=.2, dark=None, mid=None, new=None, 
     """1 x 1: some twigs of leaves beside and over each other, so that no star shows in the crown."""
     r = l.rng
     turn = r.uniform(0, 6.28)
-    at = [(.5+.25*math.cos(turn+k*1.2566), .5+.25*math.sin(turn+k*1.2566), .23*(k % 2), .235) for k in range(5)]
-    for x, y, z, reach in at+[(.5+r.uniform(-.04, .04), .5+r.uniform(-.04, .04), .5, .27)]:
+    at = [(.5+.245*math.cos(turn+k*1.2566), .5+.245*math.sin(turn+k*1.2566), .3*(k % 2), .225) for k in range(5)]
+    for x, y, z, reach in at+[(.5+r.uniform(-.06, .06), .5+r.uniform(-.06, .06), .5, .26)]:
         twigs(l, leaf, twig, (x, y, z), reach, max(5, round(arms*.6)), max(3, round(per*.55)), size, dark, mid, new, spread)
 
 
@@ -353,19 +372,19 @@ def twigs(l, leaf, twig, centre, reach, arms, per, size, dark, mid, new, spread)
 def sprite_broad(l):
     r = l.rng
     spray(l, lambda p, h, s, a, b, k: l.leaf(p, h, s, s*.62, a, b, b*1.12, .3, r.uniform(-.5, .5), r.uniform(-.1, .5), 1.05, .05),
-          rgb('6b513a'), arms=9, per=8, size=.17, dark=rgb('3f6b22'), mid=rgb('6b9a30'), new=rgb('a9c747'))
+          rgb('6b513a'), arms=9, per=8, size=.17, dark=rgb('2f5520'), mid=rgb('588a2e'), new=rgb('a3bf48'))
 
 
 def sprite_canopy(l):
     r = l.rng
     spray(l, lambda p, h, s, a, b, k: l.leaf(p, h, s, s*.36, a, b, lerp(b, rgb('d9e08a'), .5), .35, r.uniform(-.6, .6), r.uniform(-.1, .5), .95, .04),
-          rgb('4f4430'), arms=9, per=8, size=.2, dark=rgb('1f5238'), mid=rgb('3b8048'), new=rgb('86b84e'))
+          rgb('4f4430'), arms=9, per=8, size=.2, dark=rgb('173f2a'), mid=rgb('2f6d3b'), new=rgb('7aa845'))
 
 
 def sprite_mangrove(l):
     r = l.rng
     spray(l, lambda p, h, s, a, b, k: l.leaf(p, h, s, s*.5, a if r.random() > .06 else rgb('b9a63a'), b, b*1.1, .2, r.uniform(-.5, .5), r.uniform(0, .5), 1.2),
-          rgb('77543c'), arms=10, per=8, size=.135, dark=rgb('355a34'), mid=rgb('5b8443'), new=rgb('a3ba5c'))
+          rgb('77543c'), arms=10, per=8, size=.135, dark=rgb('294a2b'), mid=rgb('4c763c'), new=rgb('96b055'))
 
 
 def sprite_acacia(l):
@@ -377,7 +396,7 @@ def sprite_acacia(l):
         for i in range(8):
             for e in (-1, 1):
                 l.leaf(p+d*s*(i+.6)/8, h+e*1.1, .052, .023, a, b, curl=.1, roll=r.uniform(-.5, .5), n=4, point=1.2)
-    spray(l, comb, rgb('6d4a33'), arms=11, per=7, size=.19, dark=rgb('8a7424'), mid=rgb('bf9c34'), new=rgb('ecc955'))
+    spray(l, comb, rgb('6d4a33'), arms=9, per=6, size=.19, dark=rgb('655625'), mid=rgb('a3862f'), new=rgb('dcb048'))
     for _ in range(3):
         a = r.uniform(0, 6.28)
         p = vec(.5+.27*math.cos(a), .5+.27*math.sin(a), .5)
@@ -437,10 +456,10 @@ def reed(l):
 def bush(l):
     r = l.rng
     spray(l, lambda p, h, s, a, b, k: l.leaf(p, h, s, s*.55, a, b, b*1.1, .25, r.uniform(-.5, .5), r.uniform(0, .5), 1.1, .04),
-          rgb('5a4632'), arms=10, per=9, size=.145, dark=rgb('33592c'), mid=rgb('568a35'), new=rgb('9cc04a'))
+          rgb('5a4632'), arms=10, per=9, size=.145, dark=rgb('29482a'), mid=rgb('466f30'), new=rgb('86a344'))
 
 
-def scrub(l):
+def scrub(l, dense=1):
     """Dry twigs from the middle of the lower edge, small grey-gold leaves."""
     r = l.rng
 
@@ -449,12 +468,12 @@ def scrub(l):
         if not (.04 < q[0] < .96 and q[1] < .95):
             return
         l.strand([p, (p+q)/2+vec(*r.uniform(-.012, .012, 2), 0), q], .012-.002*d, .009-.002*d, rgb('6b4c38'), rgb('8d6a4c'))
-        for _ in range(2+3*d):
-            c = lerp(rgb('8d7a2e'), rgb('c3a648'), r.random())
-            l.leaf(p+(q-p)*r.random()+vec(0, 0, .02), a+r.uniform(-1.3, 1.3), .062, .03, c*.85, lerp(c, rgb('e2cd78'), .4), n=4, point=1.2)
-        if d < 4:
+        for _ in range(1+2*d):
+            c = lerp(rgb('6f6a3a'), rgb('a08c4c'), r.random())
+            l.leaf(p+(q-p)*r.random()+vec(0, 0, .02), a+r.uniform(-1.3, 1.3), .062, .03, c*.85, lerp(c, rgb('c9b273'), .4), n=4, point=1.2)
+        if d < 3+(p[0] % .1 > .05):
             for s in (-1, 1):
-                grow(q, a+s*r.uniform(.2, .55), L*r.uniform(.7, .9), d+1)
+                grow(q, a+s*r.uniform(.25, .65), L*r.uniform(.7, .9), d+1)
     for i in range(8):
         grow(vec(.5+.02*(i-3.5), .0, 0), math.pi/2+(i-3.5)*.28, .25, 0)
 
@@ -486,11 +505,11 @@ def daisy(l):
 
 
 PALE, PINE = rgb('8fae4a'), (rgb('1f4326'), rgb('34682f'), rgb('86a848'))
-FERN = (rgb('2f6a2c'), rgb('549335'), rgb('a8c64c'))
+FERN = (rgb('27512a'), rgb('457a33'), rgb('8aa845'))
 # name: (column, row from the top, columns, rows) of 256 px, and what draws it
 TREE = dict(
     pine=(0, 0, 2, 1, lambda l: needle_bough(l, *PINE)),
-    snow=(2, 0, 2, 1, lambda l: needle_bough(l, rgb('24453a'), rgb('3b6350'), rgb('7b9a72'), snow=.8)),
+    snow=(2, 0, 2, 1, lambda l: needle_bough(l, rgb('24453a'), rgb('3b6350'), rgb('7b9a72'), snow=.66)),
     frond=(0, 1, 2, 1, lambda l: frond(l, *FERN)),
     broad=(2, 1, 1, 1, sprite_broad), broad2=(3, 1, 1, 1, sprite_broad),
     canopy=(0, 2, 1, 1, sprite_canopy), canopy2=(1, 2, 1, 1, sprite_canopy),
@@ -498,22 +517,23 @@ TREE = dict(
     acacia=(0, 3, 1, 1, sprite_acacia), acacia2=(1, 3, 1, 1, sprite_acacia),
     moss=(2, 3, 1, 1, sprite_moss), moss2=(3, 3, 1, 1, sprite_moss))
 GROUND = dict(
-    green=(0, 0, 2, 1, lambda l: grass(l, 2, 1, 78, rgb('35521f'), rgb('5f8f2e'), rgb('b4c552'), .7)),
-    gold=(2, 0, 2, 1, lambda l: grass(l, 2, 1, 74, rgb('7c6426'), rgb('c79d36'), rgb('f3d673'), .75, (rgb('e8c56a'), 5))),
+    green=(0, 0, 2, 1, lambda l: grass(l, 2, 1, 78, rgb('2c451c'), rgb('527a2b'), rgb('9fb04c'), .7)),
+    gold=(2, 0, 2, 1, lambda l: grass(l, 2, 1, 74, rgb('6f5522'), rgb('b88a35'), rgb('e6c06c'), .75, (rgb('e8c56a'), 5))),
     red=(0, 1, 2, 1, lambda l: grass(l, 2, 1, 62, rgb('6b3a20'), rgb('b0612f'), rgb('e6a659'), .85, (rgb('d98a55'), 6))),
     fern=(2, 1, 2, 1, lambda l: frond(l, *FERN, pairs=22)),
     reed=(0, 2, 1, 2, reed), bush=(1, 2, 1, 1, bush), bush2=(2, 2, 1, 1, bush), scrub=(3, 2, 1, 1, scrub),
     lupine=(1, 3, 1, 1, lupine), daisy=(2, 3, 1, 1, daisy), scrub2=(3, 3, 1, 1, scrub))
+ROOTED = ('green', 'gold', 'red', 'reed', 'scrub', 'scrub2', 'lupine', 'daisy')      # these stand on the lower edge
 ATLAS = dict(leaves=TREE, ground=GROUND)
 
 
 def rect(name, trim=.004):
     """u0, v0, u1, v1 of a picture; v runs up here, write() turns it."""
-    if name in FAR:
+    if name in FAR:                      # the whole picture: its rim is clear
         c, r, i = FAR[name]
-        return c/FC+trim, 1-(r+1)/FR+trim, (c+1)/FC-trim, 1-r/FR-trim*0
+        return c/FC, 1-(r+1)/FR, (c+1)/FC, 1-r/FR-.002
     c, r, w, h = (TREE.get(name) or GROUND[name])[:4]
-    return c/4+trim*0, 1-(r+h)/4, (c+w)/4, 1-r/4
+    return c/4+trim, 1-(r+h)/4+trim*(name not in ROOTED), (c+w)/4-trim, 1-r/4-trim
 
 
 def atlas(name, big=2):
@@ -522,7 +542,7 @@ def atlas(name, big=2):
         l = Leaves(1000+i)
         l.at = vec(c, 4-r-h, 0)
         draw(l)
-        l.mesh()
+        l.mesh((c, 4-r-h, c+w, 4-r), key)
     m = bpy.data.materials.new('leaf')
     m.use_nodes = True
     nt = m.node_tree
@@ -555,7 +575,7 @@ def atlas(name, big=2):
     n = small(shot())
     k = n[..., 3] > .5
     v = np.where(k[..., None], n[..., :3]*2-1, UP)
-    v = unit(v*vec(.7, .7, 1)+vec(0, 0, .12))
+    v = unit(v*vec(.95, .95, 1)+vec(0, 0, .1))
     # Leaves cover a little more than they do, or far mipmaps eat them.
     a[..., 3] = np.clip((a[..., 3]-.5)*1.6+.62, 0, 1)
     a = bleed(a)
@@ -619,10 +639,10 @@ def grain():
     """Long fibres: bleached wood, stilt roots, fern trunks."""
     n = 512
     a, b, c = tile_noise(n, 21, 90, 1.2, (1, .07)), tile_noise(n, 22, 24, 1.4, (1, .1)), tile_noise(n, 23, 5)
-    split = step(.13, .02, tile_noise(n, 24, 30, 1.3, (1, .06)))
+    split = step(.22, .05, tile_noise(n, 24, 30, 1.3, (1, .06)))
     h = .5*a+.6*b-.9*split
     k = np.clip(.25+.35*a+.35*b+.15*(c-.5)-.55*split, 0, 1)
-    sheet('grain', paint(k, rgb('3d352d'), rgb('8d8072'), rgb('c4b8a6'), rgb('e6dccb')), h, 2.6)
+    sheet('grain', paint(k, rgb('2e2822'), rgb('75695d'), rgb('b1a593'), rgb('ddd2c0')), h, 3.4)
 
 
 def rib():
@@ -632,7 +652,7 @@ def rib():
     v = 1-v
     fine, big = tile_noise(n, 31, 50, 1.1), tile_noise(n, 32, 5)
     ridge = np.sin(np.pi*u)
-    col = paint(np.clip(.12+.72*ridge+.12*(big-.5)+.12*(fine-.5), 0, 1), rgb('27463a'), rgb('4f7d58'), rgb('94b276'))
+    col = paint(np.clip(.12+.72*ridge+.12*(big-.5)+.12*(fine-.5), 0, 1), rgb('1d382d'), rgb('3a6446'), rgb('74925c'))
     h = .35*ridge**.5+.03*fine
     for at in (.25, .75):
         r = np.hypot((u-.5)*1.0, (v-at)*1.)
@@ -660,7 +680,7 @@ def ice():
     crack = step(.05, .0, seam)*(.35+.65*who)+.35*step(.05, .0, seam2)*step(.5, .8, big)
     k = np.clip(.34+.34*(big-.5)+.22*(who-.5)+.2*(run-.5)+.4*edge+.5*crack+.1*(fine-.5), 0, 1)
     h = .5*who*step(0, .1, seam)-.25*crack+.1*run+.05*fine-.5*edge
-    sheet('ice', paint(k, rgb('3f97b8'), rgb('86cde0'), rgb('c9ecf4'), rgb('fbfeff')), h, 2.)
+    sheet('ice', paint(k, rgb('3a8fb2'), rgb('7cc3d9'), rgb('bfe4ef'), rgb('f6fcfe')), h, 2.)
 
 
 # ---- models -----------------------------------------------------------------------------------------
@@ -713,7 +733,9 @@ class Model:
             r = r*lobes(a[None], pts[:, 2:3])
         A = a[None]+twist*run[:, None]
         P = pts[:, None]+r[..., None]*(np.cos(A)[..., None]*X[:, None]+np.sin(A)[..., None]*Y[:, None])
-        UV = np.dstack([np.broadcast_to(a/2/np.pi*turns, r.shape), np.broadcast_to(run[:, None]/tall+v0, r.shape)])
+        go = np.linalg.norm(np.diff(P, axis=1), axis=2)
+        go = np.concatenate([0*go[:, :1], np.cumsum(go, 1)], 1)
+        UV = np.dstack([go/np.maximum(go[:, -1:], 1e-6)*turns, np.broadcast_to(run[:, None]/tall+v0, r.shape)])
         C = np.broadcast_to(c(P) if callable(c) else np.broadcast_to(c, (3,)), P.shape)
         self.grid(mat, P, UV, np.array(C))
         return P
@@ -837,12 +859,12 @@ def conifer(m, q, h, r, base, reach, pic, whorls, per, droop, wide, fold, bark_c
         z, a = g.uniform(1.6, base+.6), g.uniform(0, 6.28)
         p = axis(z)
         m.tube('bark', [p, p+polar(a, g.uniform(.5, 1.0), g.uniform(-.1, .15))], (.05, .012), 3, 1, 1, bark_c)
-    levels = whorls if q == 0 else round(whorls*.62)
+    levels = whorls if q == 0 else round(whorls*.8)
     for i in range(levels):
         t = (i+.15)/levels
         z = base+(h-.45-base)*t**.88
         L0 = reach*profile(t)
-        n = max(3, round((per if q == 0 else per*.66)*(1-.42*t)))
+        n = max(3, round((per if q == 0 else per*.78)*(1-.42*t)))
         for j in range(n):
             a = (j+.5*(i % 2)+g.uniform(-.28, .28))/n*2*math.pi
             L = L0*g.uniform(1-ragged, 1+ragged*.7)
@@ -893,7 +915,7 @@ def broadleaf(m, q):
         if q == 0 or k < 5:
             m.tube('bark', line(top-UP*.25, p-UP*.25, 4 if q == 0 else 2, (*(p[:2]*-.06), .3*(p[2] < 8)), .08, g),
                    np.array((.2, .15, .1, .045)) if q == 0 else (.2, .05), 5 if q == 0 else 3, 1, 1.6, c)
-        clump(m, p, vec(R, R, R*.84), 78 if q == 0 else 17, 1.18 if q == 0 else 2.15, ('broad', 'broad2'), ((0, 0, 7), (4.1, 4.1, 3.9)))
+        clump(m, p, vec(R, R, R*.84), 104 if q == 0 else 17, 1.02 if q == 0 else 2.15, ('broad', 'broad2'), ((0, 0, 7), (4.1, 4.1, 3.9)))
     m.fit(11)
 
 
@@ -926,8 +948,8 @@ def canopy(m, q):
             pts = np.array([top-UP*g.uniform(0, 1.4), lerp(top, mid, .55)+UP*.25, mid, lerp(mid, p, .6)-UP*.1, p-UP*.35*H])
             m.tube('bark', pts if q == 0 else pts[[0, 2, 4]], np.array((.46, .36, .27, .17, .07))[slice(None) if q == 0 else [0, 2, 4]],
                    6 if q == 0 else 3, 2, 3, moss)
-        n = round((44 if q == 0 else 8.2)*R*R/9)+(8 if q == 0 else 2)
-        clump(m, p, vec(R, R, H), n, 1.95 if q == 0 else 3.5, ('canopy', 'canopy2'), crown, under=-.3, flat=.35, dark=.42)
+        n = round((62 if q == 0 else 7.6)*R*R/9)+(8 if q == 0 else 2)
+        clump(m, p, vec(R, R, H), n, 1.75 if q == 0 else 3.5, ('canopy', 'canopy2'), crown, under=-.3, flat=.35, dark=.42)
         if q == 0:                                                       # moss and creepers hang from the storeys
             for _ in range(6):
                 a = g.uniform(0, 6.28)
@@ -1021,13 +1043,13 @@ def acacia(m, q):
             if q == 0:
                 for s in (-1, 1):
                     m.tube('bark', [pts[3], p+polar(a+s*1.3, R*.6, -.05)], (.05, .015), 3, 1, 1, c)
-        clump(m, p, vec(R, R, .38), 62 if q == 0 else 13, 1.0 if q == 0 else 1.75, ('acacia', 'acacia2'), ((0, 0, 3.6), (4, 4, 2.2)), under=-.25, flat=.9, dark=.52)
+        clump(m, p, vec(R, R, .42), 92 if q == 0 else 17, .84 if q == 0 else 1.75, ('acacia', 'acacia2'), ((0, 0, 3.6), (4, 4, 2.2)), under=-.25, flat=.9, dark=.52)
     m.fit(6)
 
 
 def deadwood(m, q):
     g = m.rng
-    c = tinted(vec(.93, .9, .86), None, foot=.62)
+    c = tinted(vec(1., .95, .89), None, foot=.5)
     path = np.array([(0, 0, -.3), (0, 0, 0), (.02, .02, .45), (.1, -.03, 1.3), (-.02, -.1, 2.3), (.16, .02, 3.3), (.1, .14, 4.2), (.28, .2, 5.0)])
     rr = np.array((.46, .4, .28, .25, .21, .155, .1, .012))
     if q:
@@ -1088,10 +1110,10 @@ def column(m, q):
             for f in range(5):                                             # blossoms: closed cups round the crown
                 b = f*1.257+g.uniform(-.3, .3)
                 p = tip+polar(b, r*.5, -r*.32)
-                e = p+polar(b, .1, .17)
+                e = p+polar(b, .07, .15)
                 col = (rgb('ff6a4a'), rgb('ffb347'), rgb('ff7d8d'))[(f+int(h*10)) % 3]
                 P2 = np.array([[p+polar(w, .02) for w in np.linspace(0, 2*np.pi, 5)], [e+polar(w, .075) for w in np.linspace(0, 2*np.pi, 5)], [e+UP*.035]*5])
-                m.grid('flesh', P2, np.full((3, 5, 2), (.5, .62)), np.stack([np.tile(x, (5, 1)) for x in (col*.7, col*1.1, rgb('ffe9a0'))]))
+                m.grid('flesh', P2, np.full((3, 5, 2), (.5, .25)), np.stack([np.tile(x, (5, 1)) for x in (col*.8+.1, col+.35, rgb('ffe9a0'))]))
     one(0, 0, 4.5, .35, 8, (.08, .05))
     n = 7
     for i in range(n):
@@ -1105,12 +1127,17 @@ def column(m, q):
 # ---- rocks: a radius for every direction, or for every angle and height -------------------------------
 
 def octa(n):
-    """The unit directions of an n x n picture of the whole ball: its middle is up, its corners are down."""
+    """The unit directions of an n x n picture of the whole ball: its middle is up, its corners are down.
+    What would be the equator is drawn down to 30 degrees below it, so that the folds lie in the ground."""
     t = np.linspace(-1, 1, n)
     x, y = np.meshgrid(t, -t)
     z = 1-abs(x)-abs(y)
     sx, sy = np.where(x >= 0, 1, -1), np.where(y >= 0, 1, -1)
-    return unit(np.dstack([np.where(z < 0, (1-abs(y))*sx, x), np.where(z < 0, (1-abs(x))*sy, y), z]))
+    d = unit(np.dstack([np.where(z < 0, (1-abs(y))*sx, x), np.where(z < 0, (1-abs(x))*sy, y), z]))
+    down = np.degrees(np.arccos(np.clip(d[..., 2], -1, 1)))
+    down = np.radians(np.interp(down, (0, 60, 90, 120, 180), (0, 78, 120, 146, 180)))
+    flat = unit(d[..., :2]+1e-9)
+    return np.dstack([flat*np.sin(down)[..., None], np.cos(down)])
 
 
 def faceted(d, seed, planes, low, high, soft):
@@ -1125,43 +1152,67 @@ def faceted(d, seed, planes, low, high, soft):
     return -soft*np.log(e)
 
 
+def joints(p, seed, n, wide, bent, often, tall=1.):
+    """Cracks: n planes through the rock, a little bent, each open here and closed there."""
+    rng = np.random.default_rng(seed)
+    out = 0.
+    for k in range(n):
+        a = unit(rng.standard_normal(3)*(1, 1, tall))
+        far = abs(p@a-rng.uniform(-.5, .5)/often+bent*noise3(p*1.7*often, seed+k)+bent*.25*noise3(p*7*often, seed+k+20))
+        out = np.maximum(out, step(wide, 0, far)*step(-.05, .3, noise3(p*1.2*often+k*5.1, seed+k+40)))
+    return out
+
+
 def boulder(d):
-    r = faceted(d, 5, 17, .5, .56, .012)
+    d2 = unit(d+.05*np.dstack([noise3(d*2.3+k*9., 58) for k in range(3)]))
+    r = np.minimum(faceted(d2, 5, 13, .49, .55, .005), faceted(d2, 6, 60, .575, .64, .003))
     p = d*r[..., None]
     big, fine = fbm(p*2.2, 60, 3), fbm(p*9, 61, 5, .6)
-    vein = abs(noise3(p*2.6+vec(3, 1, 7), 65)+.3*noise3(p*7, 66))
-    crack = step(.06, .0, vein)*step(-.1, .3, noise3(p*1.7, 67))
-    r = r+.03*big+.011*fine-.035*crack
+    crack = joints(p, 65, 4, .013, .06, 1.6)
+    grit = noise3(p*55, 71)+.6*noise3(p*110, 72)
+    r = r+.016*big+.006*fine-.016*crack+.0011*grit
     lichen = step(.28, .45, fbm(p*5, 70, 4, .6))*step(-.3, .4, d[..., 2])
-    k = np.clip(.52+.24*fine+.25*big-.55*crack, 0, 1)
-    c = paint(k, rgb('3c3a3a'), rgb('78726c'), rgb('a39a8e'), rgb('c4baab'))
-    return r, lerp(c, rgb('b9b27a')*(.85+.3*k[..., None]), .5*lichen[..., None])
+    k = np.clip(.52+.15*fine+.2*big-.5*crack+.09*grit, 0, 1)
+    c = paint(k, rgb('2f2f30'), rgb('5c5955'), rgb('7f7972'), rgb('a39b8e'))
+    return r, lerp(c, rgb('97945f')*(.8+.35*k[..., None]), .42*lichen[..., None])
+
+
+def beds(h, seed):
+    """Beds of rock of uneven thickness along h: how far out each stands, and how strongly it is marked."""
+    h = h+.38*np.sin(h*1.7+seed)
+    i = np.floor(h).astype(int)
+    f = h-i
+    k = np.random.default_rng(seed).random(256)
+    return np.interp(f, (0, .07, .6, .88, 1), (.25, 1, .92, .55, .0)), .25+.75*k[i & 255]
 
 
 def redrock(d):
-    r = faceted(d, 23, 15, .5, .57, .014)
+    d2 = unit(d+.06*np.dstack([noise3(d*2.1+k*9., 78) for k in range(3)]))
+    r = np.minimum(faceted(d2, 23, 12, .49, .55, .006), faceted(d2, 24, 50, .58, .64, .004))
     p = d*r[..., None]
     big, fine = fbm(p*2, 80, 3), fbm(p*10, 81, 5, .6)
-    h = p[..., 2]+.05*noise3(p*1.6, 82)+.12*p[..., 0]
-    band = np.interp(h*13 % 1, (0, .1, .55, .8, 1), (0, 1, .85, .35, 0))      # soft beds are worn back
+    h = p[..., 2]+.05*noise3(p*1.6, 82)+.16*p[..., 0]
+    band, hard = beds(h*6.5, 84)                              # soft beds are worn back
     hue = noise3(np.dstack([0*h, 0*h, h*7+3.3]), 83)
-    r = r+.024*big+.009*fine-.026*(1-band)
-    k = np.clip(.5+.25*fine+.22*big+.2*(band-.6)+.3*hue, 0, 1)
-    c = paint(k, rgb('6e2c1c'), rgb('a84a2b'), rgb('cc6d40'), rgb('e9a46d'))
-    return r, c*(.72+.28*step(.0, .5, band))[..., None]
+    grit = noise3(p*50, 86)+.6*noise3(p*105, 87)
+    r = r+.016*big+.006*fine-.02*(1-band)*hard+.0011*grit
+    k = np.clip(.5+.11*fine+.12*big+.2*(band-.6)+.34*hue+.07*grit, 0, 1)
+    c = paint(k, rgb('4e261d'), rgb('7b4230'), rgb('9d5d42'), rgb('c08e68'))
+    return r, c*(1-.25*(1-step(.0, .5, band))*hard)[..., None]
 
 
 def mossrock(d):
-    r = faceted(d, 41, 14, .5, .55, .02)
+    d2 = unit(d+.05*np.dstack([noise3(d*2.2+k*9., 88) for k in range(3)]))
+    r = np.minimum(faceted(d2, 41, 12, .49, .54, .008), faceted(d2, 42, 50, .575, .63, .005))
     p = d*r[..., None]
     big, fine = fbm(p*2.2, 90, 3), fbm(p*9, 91, 5, .6)
-    crack = step(.07, .0, abs(noise3(p*2.4+vec(9, 2, 1), 92)))
-    grow = step(.12, .5, d[..., 2]+.55*big+.12*fine+.22*crack)
+    crack = joints(p, 92, 5, .014, .06, 1.6)
+    grow = step(.2, .5, d[..., 2]+.55*big+.12*fine+.22*crack)
     fluff = fbm(p*26, 94, 3, .7)
-    r = r+.028*big+.01*fine*(1-grow)-.03*crack*(1-.7*grow)+grow*(.022+.009*fluff+.012*fbm(p*8, 95, 2))
-    k = np.clip(.45+.28*fine+.25*big-.5*crack, 0, 1)
-    c = paint(k, rgb('302f2d'), rgb('625e57'), rgb('8d877b'), rgb('aca595'))
-    g = paint(np.clip(.45+.42*fluff+.35*fbm(p*5, 96, 3), 0, 1), rgb('2f4a17'), rgb('5f7f22'), rgb('94ad33'), rgb('c3cc57'))
+    r = r+.018*big+.008*fine*(1-grow)-.03*crack*(1-.7*grow)+grow*(.022+.009*fluff+.012*fbm(p*8, 95, 2))
+    k = np.clip(.45+.16*fine+.22*big-.5*crack+.09*noise3(p*55, 97), 0, 1)
+    c = paint(k, rgb('2a2928'), rgb('55524c'), rgb('78736a'), rgb('9a9487'))
+    g = paint(np.clip(.45+.42*fluff+.35*fbm(p*5, 96, 3), 0, 1), rgb('242e14'), rgb('434f20'), rgb('667034'), rgb('929250'))
     return r, lerp(c, g, grow[..., None])
 
 
@@ -1169,14 +1220,14 @@ ROCKS = dict(boulder=boulder, redrock=redrock, mossrock=mossrock)
 SOLID = .25                              # the ball a rock fills: radius .5, its middle this high
 
 
-def cave(P, N, n):
+def cave(P, N, n, size=1.):
     """How deep each point lies below its surroundings, as a shade."""
     f = np.fft.fftfreq(n)
     out = 1.
     for w, k in ((4, 5.), (14, 2.4)):
         g = np.exp(-2*(np.pi*w)**2*(f[None]**2+f[:, None]**2))
         far = np.dstack([np.real(np.fft.ifft2(np.fft.fft2(P[..., i])*g)) for i in range(3)])
-        out = out*np.clip(1-k*np.sum((far-P)*N, -1)/(.012*w/4), .45, 1.12)
+        out = out*np.clip(1-.5*k*np.sum((far-P)*N, -1)/(size*.011*w/4), .55, 1.1)
     return out
 
 
@@ -1203,7 +1254,7 @@ def finish_rock(m, name, P, C, sizes, face, close, quality=88, shine=None):
     B *= np.sign(np.sum(B*wide(-np.gradient(low, axis=0)), -1, keepdims=True))
     nm = np.dstack([np.sum(N*T, -1), np.sum(N*B, -1), np.maximum(np.sum(N*N0, -1), .15)])
     small = lambda a: a.reshape(n//2, 2, n//2, 2, 3).mean((1, 3))
-    shade = cave(P, N, n)[..., None]
+    shade = cave(P, N, n, np.ptp(P[..., 2])/1.1)[..., None]
     jpg(ART/f'tex/flora_{name}.jpg', small(C*shade), quality)
     jpg(ART/f'tex/flora_{name}_n.jpg', small(unit(nm))*.5+.5, quality)
     lods = []
@@ -1230,7 +1281,7 @@ def smooth_normals(P, close):
 def ball_rock(name):
     d = octa(2048)
     r, c = ROCKS[name](d)
-    r = np.maximum(r, .488)
+    r = np.where(r > .61, .61+.065*np.tanh((r-.61)/.065), np.maximum(r, .488))
     P = d*r[..., None]+vec(0, 0, SOLID)
     return P, c
 
@@ -1243,29 +1294,33 @@ def fin_shape(n=2048):
     p = 2.6
     s = (abs(ca)**p+abs(sa)**p)**(-1/p)
     x0 = ca*s
-    crest = np.interp(x0, (-1, -.72, -.45, -.1, .25, .5, .8, 1), (3.1, 4.3, 6.2, 6.5, 7, 5.4, 4.9, 2.9))
+    crest = np.interp(x0, (-1, -.78, -.6, -.42, -.05, .2, .38, .62, .8, 1), (3.9, 5.3, 5.6, 6.8, 7.05, 6.9, 5.7, 5.9, 4.4, 3.4))
     body = np.clip(t/.88, 0, 1)
     z = -.6+(crest+.6)*np.where(t < .88, body**.97, 1)
     lid = np.where(t > .88, np.sqrt(np.clip(1-((t-.88)/.12)**2, 0, 1)), 1)
-    width = np.interp(z, (-.6, .3, 1.3, 3, 5, 7), (1.75, 1.62, 1.36, 1.42, 1.2, .8))
-    thick = np.interp(z, (-.6, .3, 1.2, 3, 5, 7), (1.3, 1.1, .82, .86, .66, .4))
+    width = np.interp(z, (-.6, .3, 1.3, 3, 5, 7), (1.8, 1.68, 1.42, 1.52, 1.42, 1.25))
+    thick = np.interp(z, (-.6, .3, 1.2, 3, 5, 7), (1.35, 1.15, .84, .92, .74, .5))
     P = np.dstack([ca*s*width*lid, sa*s*thick*lid, z+.22*(1-lid)])
     q = P*vec(1, 1, .5)
     big = fbm(q*.8, 100, 3)
     h = P[..., 2]+.18*noise3(P*.6, 101)+.1*P[..., 0]
-    band = np.interp(h*2.1 % 1, (0, .07, .5, .85, 1), (0, 1, .9, .4, 0))
-    thin = np.interp(h*8.3 % 1, (0, .2, .7, 1), (0, 1, .8, 0))
+    band, hard = beds(h*1.25, 107)
+    fine_bed, some = beds(h*5.1, 108)
+    band, thin = 1-(1-band)*hard, 1-(1-fine_bed)*some*.8
     flute = fbm(np.dstack([P[..., 0]*2.2, P[..., 1]*2.2, P[..., 2]*.35]), 103, 4, .55)
     fine = fbm(P*5, 104, 5, .6)
-    crack = step(.05, .0, abs(noise3(np.dstack([P[..., 0]*1.3, P[..., 1]*1.3, P[..., 2]*.3])+4, 105)))
+    crack = joints(P-vec(0, 0, 3), 105, 7, .05, .2, .36, .12)
     out = unit(np.dstack([ca*s/width, sa*s/thick, .25*(1-lid)]))
-    push = .16*big+.13*(band-.7)+.03*thin+.14*flute+.025*fine-.13*crack
+    slab = faceted(unit(np.dstack([ca, sa, (P[..., 2]-3)*.45])), 111, 26, .5, .62, .01)-.58
+    grit = noise3(P*13, 112)+.6*noise3(P*27, 113)
+    push = .14*big+.17*(band-.7)+.03*thin+.07*flute+.012*fine-.07*crack+1.5*np.clip(slab, -.12, .12)+.005*grit
     P = P+out*(push*(.35+.65*lid))[..., None]
     hue = noise3(np.dstack([0*h, 0*h, h*1.4+1.7]), 106)
-    k = np.clip(.5+.22*fine+.2*big+.18*flute+.16*(band-.6)+.38*hue+.05*thin-.25*crack, 0, 1)
-    C = paint(k, rgb('6b2a1b'), rgb('a5492a'), rgb('cb6b3e'), rgb('eba56c'))*(.74+.26*band)[..., None]
+    k = np.clip(.5+.09*fine+.1*big+.05*flute+.14*(band-.6)+.36*hue+.06*thin-.2*crack+.07*grit, 0, 1)
+    C = paint(k, rgb('4f281e'), rgb('7d4432'), rgb('a06044'), rgb('c2916c'))*(.86+.14*band)[..., None]
     C = lerp(C, rgb('b5603a')*(.8+.3*k[..., None]), step(.9, -.1, P[..., 2])[..., None]*.55)       # dust at the foot
     P[:, -1] = P[:, 0]
+    P[..., 2] *= np.where(P[..., 2] > 0, 7/P[..., 2].max(), 1)
     return P, C
 
 
@@ -1335,9 +1390,9 @@ def veg_fern(m, q):
     for k in range(9):
         a = k*2.399+g.uniform(-.2, .2)
         L = g.uniform(.62, .85)*(1 if k < 6 else .75)
-        rise = .75 if k < 6 else 1.15
+        rise = 1.0 if k < 6 else 1.6
         s = np.linspace(0, 1, 5)
-        p = np.array([polar(a, .03+L*x, L*(rise*x-rise*.95*x**2.2)) for x in s])
+        p = np.array([polar(a, .03+L*(x-.12*x**3), L*(rise*1.25*x-rise*.95*x**2.4)) for x in s])
         m.strip('ground', p, .36, .05, 'fern', lambda P, u: np.broadcast_to(lerp(.55, 1.03, step(0, .5, u))[:, None, None], P.shape),
                 lambda P: unit(P*vec(1, 1, 0)*.6+UP), g.choice((-1, 1)))
 
@@ -1367,7 +1422,7 @@ VEG = {
     'veg.reed': ('Reeds with brown heads', lambda m, q: tuft(m, 'reed', 12, .62, 1.7, .3, .07, .1)),
     'veg.fern': ('Low fern', veg_fern),
     'veg.bush': ('Leafy bush', veg_bush),
-    'veg.scrub': ('Dry scrub with small leaves', lambda m, q: (tuft(m, 'scrub', 8, .78, .62, .2, .28, .1, 1), tuft(m, 'scrub2', 8, .7, .52, .3, .5, .1, 1))),
+    'veg.scrub': ('Dry scrub with small leaves', lambda m, q: (tuft(m, 'scrub', 7, .78, .62, .2, .28, .1), tuft(m, 'scrub2', 7, .7, .52, .3, .5, .1))),
     'veg.flower': ('Meadow flowers, violet spikes and yellow heads', veg_flower)}
 # id: what it says, how it grows, radius of the trunk, height, seed, bark (sheet, tint, roughness)
 TREES = {
@@ -1527,7 +1582,7 @@ def far():
             ry, rx = np.linspace(0, a.shape[0], H*4+1)[:-1].astype(int), np.linspace(0, a.shape[1], W*4+1)[:-1].astype(int)
             fine = a[np.ix_(ry, rx)].reshape(H, 4, W, 4, 4).mean((1, 3))
             fine[..., :3] /= np.maximum(fine[..., 3:], 1e-4)
-            fine[..., :3] = display(fine[..., :3])
+            fine[..., :3] = display(fine[..., :3]*.72)                        # a crown shades itself, a card does not
             fine[..., 3] = np.clip((fine[..., 3]-.5)*1.4+.66, 0, 1)
             fine[0], fine[:, 0], fine[:, -1] = (fine[0]*(1, 1, 1, 0), fine[:, 0]*(1, 1, 1, 0), fine[:, -1]*(1, 1, 1, 0))
             fine = bleed(fine, 24)
@@ -1557,7 +1612,7 @@ def write(path, lods):
     def picture(file):
         if file not in images:
             images.append(file)
-            texs.append(dict(sampler=0, source=len(images)-1))
+            texs.append(dict(sampler=int(file.endswith('png')), source=len(images)-1))
         return dict(index=images.index(file))
     counts = []
     for k, m in enumerate(lods):
@@ -1585,8 +1640,8 @@ def write(path, lods):
         counts.append(m.tris())
     blob += b'\0'*(-len(blob) % 4)
     doc = dict(asset=dict(version='2.0', generator='frontier_flora.py'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes,
-               materials=mats, textures=texs, images=[dict(uri='../tex/'+f) for f in images],
-               samplers=[dict(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
+               materials=mats, textures=texs, images=[dict(uri='../tex/'+f, mimeType='image/'+('png' if f.endswith('png') else 'jpeg')) for f in images],
+               samplers=[dict(magFilter=9729, minFilter=9987, wrapS=k, wrapT=k) for k in (10497, 33071)], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
     j = json.dumps(doc, separators=(',', ':')).encode()
     j += b' '*(-len(j) % 4)
     path.parent.mkdir(exist_ok=True)

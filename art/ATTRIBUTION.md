@@ -71,6 +71,7 @@ is public.
 | `struct.post`, `struct.wall` (pre-Phase-9 legacy rows) | `tools/gen_struct.py` |
 | `ship.scout`, `ship.scout.*` | `tools/bpy/scout.py`, on `tools/bpy/craft.py` |
 | `prop.target` | `tools/gen_target.py` |
+| `flora.*`, `veg.*` (the frontier's trees, rocks and ground cover) and their sheets `tex/flora_*` | `tools/bpy/frontier_flora.py` |
 
 Each row in `art/manifest.json` names its generator in `source`; our own
 models carry `author: "Space Adventure"`, the kit ones `author: "Quaternius"`

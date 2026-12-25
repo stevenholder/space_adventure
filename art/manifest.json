@@ -15622,10 +15622,10 @@
     {
       "id": "flora.pine",
       "file": "nature/flora_pine.glb",
-      "tris": 1660,
+      "tris": 1792,
       "lods": [
         1376,
-        276,
+        408,
         8
       ],
       "license": "CC0",
@@ -15644,10 +15644,10 @@
     {
       "id": "flora.spruce.snow",
       "file": "nature/flora_spruce_snow.glb",
-      "tris": 1618,
+      "tris": 1750,
       "lods": [
         1334,
-        276,
+        408,
         8
       ],
       "license": "CC0",
@@ -15666,9 +15666,9 @@
     {
       "id": "flora.broadleaf",
       "file": "nature/flora_broadleaf.glb",
-      "tris": 2388,
+      "tris": 2908,
       "lods": [
-        1960,
+        2480,
         420,
         8
       ],
@@ -15688,10 +15688,10 @@
     {
       "id": "flora.canopy",
       "file": "nature/flora_canopy.glb",
-      "tris": 4086,
+      "tris": 4644,
       "lods": [
-        3554,
-        524,
+        4140,
+        496,
         8
       ],
       "license": "CC0",
@@ -15754,10 +15754,10 @@
     {
       "id": "flora.acacia",
       "file": "nature/flora_acacia.glb",
-      "tris": 2164,
+      "tris": 2844,
       "lods": [
-        1814,
-        342,
+        2414,
+        422,
         8
       ],
       "license": "CC0",
@@ -16013,9 +16013,9 @@
     {
       "id": "veg.scrub",
       "file": "nature/veg_scrub.glb",
-      "tris": 32,
+      "tris": 56,
       "lods": [
-        32
+        56
       ],
       "license": "CC0",
       "source": "tools/bpy/frontier_flora.py",
