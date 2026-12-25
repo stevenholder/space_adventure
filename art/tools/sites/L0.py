@@ -114,6 +114,7 @@ def lay():
     cliffs()
     yards()
     lamps()
+    verges()
     green()
     kerbs()
     jobs()
@@ -183,7 +184,7 @@ def streets():
     road(7, (-92.6, 92.6), (-101, 120), (-101, 144), (-101, 167, 4), (-101, 190, 8), (-101, 200, 8))   # up the terraces
 
 
-FLAT = ('paving', 'path', 'pad', 'rails', 'yard', 'yardhalf', 'kerb')
+FLAT = ('paving', 'path', 'pad', 'rails', 'yard', 'yardbig', 'yardhalf', 'kerb', 'ruts')
 ROCK = ('crag', 'cragtall', 'boulders', 'bluff')
 DROP = {('store', -195, -233)}                                # what the checks threw out of plots()
 
@@ -676,10 +677,15 @@ def yards():
         if math.hypot(e, n) < 125:
             return True
         return any(away(m, q) < 8 for q in c for h in near.get((int(e//20), int(n//20)), ()) for m in h)
+    for i in range(-15, 18):
+        for j in range(-12, 12):
+            if wanted(i*24+6, j*24+6, 12):
+                P('yardbig', i*24+6, j*24+6, 90*((i+j) % 2))
+                done |= {(i*4+x, j*4+y) for x in range(4) for y in range(4)}
     for i in range(-30, 36):
         for j in range(-24, 24):
             e, n = i*12, j*12
-            if wanted(e, n, 6):
+            if (i*2, j*2) not in done and wanted(e, n, 6):
                 P('yard', e, n, 90*((i+j) % 2))
                 done |= {(i*2+x, j*2+y) for x in (0, 1) for y in (0, 1)}
     for i in range(-60, 72):
@@ -784,6 +790,46 @@ def lamps():
                         break
                 side, run = -side, run+26
             run -= d
+
+
+def verges():
+    """What lies along the ring road and wherever else the ground would be bare: walls of picked stone, stock, tracks."""
+    b, rng = Ground(), random.Random(131)
+    laid = [(p['east'], p['north'], dict(yard=6, yardbig=12, yardhalf=3, paving=6, path=2, pad=13)[p['id'][len(K):]]) for p in put if p['id'][len(K):] in ('yard', 'yardbig', 'yardhalf', 'paving', 'path', 'pad')]
+    mine, few = [], []
+
+    def bare(e, n, r):
+        return not any(max(abs(e-x), abs(n-y)) < h+r for x, y, h in laid) and not any(math.hypot(e-x, n-y) < 11.5 for x, y in mine)
+
+    def lay_(name, e, n, yaw):
+        if not (inside(e, n, 0) and b.dry(e, n, 8) and b.clear(name, e, n, yaw, 0, .8)):
+            return False
+        b.add(name, e, n, yaw % 360, 0)
+        mine.append((e, n))
+        return True
+    kinds, k = ('verge', 'vergestock', 'verge', 'verge', 'vergestock'), 0
+    for r in (142.6, 151.5, 160.5):                              # rings round the ring road, broken where a street leaves
+        for i in range(round(math.tau*r/13.6)):
+            a = math.tau*i/round(math.tau*r/13.6)
+            for d, t in ((0, 0), (1.5, 5), (-1, -5), (3, 20), (0, 90)):
+                e, n = (r+d)*math.sin(a), (r+d)*math.cos(a)
+                if bare(e, n, 1.5) and lay_(kinds[k % 5], e, n, math.degrees(a)+t+(180 if k % 2 else 0)):
+                    k += 1
+                    break
+    for i in range(-27, 24):                                     # and the ground left over in the districts
+        for j in range(-18, 18):
+            e, n = i*13+rng.uniform(-2, 2), j*13+rng.uniform(-2, 2)
+            if math.hypot(e, n) > 164 and k < 170 and bare(e, n, 2.5) and lay_(kinds[k % 5], e, n, rng.choice((0, 90, 180, 270))+rng.uniform(-8, 8)):
+                k += 1
+    spare = [(math.hypot(i*7, j*7), i*7+rng.uniform(-2, 2), j*7+rng.uniform(-2, 2)) for i in range(-48, 44) for j in range(-36, 36)]
+    k = 0
+    for r, e, n in sorted(spare):                                # brush and stones where even that has no room, from the ring outward
+        if 138 < r and k < 190 and bare(e, n, 1) and not any(math.hypot(e-x, n-y) < 6.5 for x, y in few) and inside(e, n, 0) and b.dry(e, n, 5):
+            name, yaw = ('brush', 'boulders', 'brush')[k % 3], rng.uniform(0, 360)
+            if b.clear(name, e, n, yaw, 0, .6):
+                b.add(name, e, n, yaw, 0)
+                few.append((e, n))
+                k += 1
 
 
 def green():

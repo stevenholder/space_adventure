@@ -22946,6 +22946,165 @@
         "tex/frontier_rock_n.jpg",
         "tex/frontier_rock_r.jpg"
       ]
+    },
+    {
+      "id": "struct.league.yardbig",
+      "file": "structs/league_yardbig.glb",
+      "tris": 316,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Working yard, twenty-four by twenty-four metres",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.verge",
+      "file": "structs/league_verge.glb",
+      "tris": 4024,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge: loose ground with a dry-stone wall, boulders and brush; low cover along a street",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.verge.lod1",
+      "file": "structs/league_verge.lod1.glb",
+      "tris": 964,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge: loose ground with a dry-stone wall, boulders and brush; low cover along a street, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.vergestock",
+      "file": "structs/league_vergestock.glb",
+      "tris": 3326,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge with stock: pipe lengths on bearers, stone cages, drums and spares left beside a street",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.vergestock.lod1",
+      "file": "structs/league_vergestock.lod1.glb",
+      "tris": 798,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Verge with stock: pipe lengths on bearers, stone cages, drums and spares left beside a street, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_plate.jpg",
+        "tex/frontier_plate_n.jpg",
+        "tex/frontier_plate_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.ruts",
+      "file": "structs/league_ruts.glb",
+      "tris": 2158,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Track, twelve metres: two ruts, a gravel crown, stones thrown to its sides",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.ruts.lod1",
+      "file": "structs/league_ruts.lod1.glb",
+      "tris": 516,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league.py",
+      "description": "Track, twelve metres: two ruts, a gravel crown, stones thrown to its sides, from afar",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg",
+        "tex/frontier_sprigs.png",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
     }
   ],
   "palettes": {
