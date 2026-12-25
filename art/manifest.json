@@ -471,6 +471,16 @@
       "description": "Hero scout ship for M2 (built early so M2 does not wait on art). -Z forward, origin at ground level. Carries the seat contract: seat.pilot plus seat.passenger.0/1 empty nodes at the eye point. Walk-in cockpit with open canopy, glass (alphaMode BLEND), floor, dash, lit console panel and seats; hull is double-sided so the interior renders from the pilot seat."
     },
     {
+      "id": "ship.shuttle",
+      "file": "ships/shuttle.glb",
+      "tris": 39475,
+      "license": "CC0",
+      "source": "tools/bpy/switchback.py",
+      "description": "Utility shuttle of the Switchback Cooperative, flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
       "id": "vehicle.rover.v1",
       "file": "vehicles/rover.v1.glb",
       "tris": 652,
