@@ -953,8 +953,8 @@ backpack, journal, party, skills) needs a key that neither uses.
   inverted, right is a turn or roll to the right, and down is nose down (a positive
   `pitch_rate`: +Y rotates toward +Z).
 
-Which keys are the defaults for boost and engines, and that up is the ship's and not the
-planet's, are defaults chosen, open to review.
+Boost on `Ctrl`, engines on `I`, and up being the ship's and not the planet's: accepted by the
+owner 2026-12-25.
 
 The client sends the **target rates as values** — current command state,
 latest wins, the M1 input semantics — so replay re-integrates the buffered
