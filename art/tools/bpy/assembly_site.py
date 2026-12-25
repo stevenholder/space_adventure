@@ -18,8 +18,7 @@ def shape(line, y0, y1, c, closed=True, flip=False, ends=None, smooth=False):
 
 # ---- the bridge ----------------------------------------------------------------------------------
 
-@piece('Intake bridge: 108 m of road and walkways over the river on three arches, with a service walk below', 30000)
-def bridge():
+def crossing(foot, sluices):
     l, e, low = 54., 13., -4.5
     run = (.15-low)/math.tan(math.radians(SLOPE))
     holes = [(k*(43.4+run*.56), -10.4, 1.95, run*.88) for k in sides]
@@ -67,15 +66,15 @@ def bridge():
             z = min(zs[i], zs[i+2])
             solid((a+b)/2, (y0+y1)/2, (max(z, zs[i+1]-1.2)-1.2)/2, b-a, y1-y0, abs(max(z, zs[i+1]-1.2)+1.2))
     for x in (-18, 18):
-        fk.tier(x, 2.2, -24, -13, 7, 27, 4.4, 22.4, stone)
+        fk.tier(x, 2.2, foot, -13, 5.6-foot*.06, 25-foot*.08, 4.4, 22.4, stone)
         fk.tier(x, 2.2, -13, -1.2, 3.4, 20.4, 2.6, 20.4, stone)
         for y in (-9.4, 13.6):
             lathe(x, y+(.6 if y < 0 else -.6), [(2.1, -13), (1.7, -9), (.2, -6.4)], stone, 12)
         box(x, -10.4, low-.75, 2.2, 5.2, .9, stone, tilt=0)
         solid(x, -10.4, low-.75, 2.2, 5.2, .9)
     for k in sides:
-        block(k*(l-3.6), 2.2, -24, -1.2, 7.2, 20.4, stone)
-        block(k*(l-1.2), -10.4, -24, -1.2, 2.4, 5.2, stone)
+        block(k*(l-3.6), 2.2, foot, -1.2, 7.2, 20.4, stone)
+        block(k*(l-1.2), -10.4, foot, -1.2, 2.4, 5.2, stone)
     # The lower walk, hung from the deck, a pipe along the wall, things to work on and to hide behind.
     floor(rect(0, -10.5, 2*43.4+.1+14.4, 4.7), low, .3, deck, metal, shell)
     rail([(-50.6, -12.7), (50.6, -12.7)], low, ochre, every=3)
@@ -102,7 +101,7 @@ def bridge():
         stairs(k*43.4, -10.4, low, .15, t, metal, 1.6, ochre, 'lr')
         well(h, .15, t)
     # Sluice gates in the outer arches, on the far side, each with its two screws up to the deck.
-    for m in (-36, 36):
+    for m in (-36, 36) if sluices else ():
         for x in (-6.4, 0, 6.4):
             top = under(x)-.3
             h = 5.2 if x else 6.6
@@ -149,6 +148,14 @@ def bridge():
     for i, x in enumerate((-30, 30)):
         spot('work.%d' % i, x, -10.6, low, 0)
     spot('capture', 0, -9.8, .15, 0)
+
+
+@piece('Intake bridge: 108 m of road and walkways over the river on three arches, with a service walk below', 30000)
+def bridge(): crossing(-24, True)
+
+
+@piece('The same bridge on piers of 40 m, for a gorge', 30000)
+def bridge_tall(): crossing(-40, False)
 
 
 def bed_(x, y, z, w, d, turn=0., kind='bough', high=.75, every=.62):
@@ -367,6 +374,27 @@ def planter():
     for i in range(15):
         a, r = 2.4*i, 1.5*math.sqrt((i+.5)/15)
         plant(r*math.cos(a), r*math.sin(a), .7, .6, ('lupin', 'bough', 'fern')[i % 3], 2, rng.uniform(.9, 1.4))
+
+
+@piece('Green island: a curved bed 15 m long, planted full, with a coping to sit on', 3000)
+def island():
+    # Its middle is 64 m from the middle of the square, which is towards +Y.
+    line = crescent(0, 64, 61.9, 66.1, 270-6.7, 270+6.7, True, True, 2.2)
+    skirt(line, [(0, -.4), (0, .4), (.1, .48), (-.45, .48), (-.45, .36)], [shell, shell, shell, shell], smooth=False)
+    skirt(line, [(.02, .12), (.02, .2)], jade)
+    cap(grow(line, -.4), .38, green)
+    lay(line, -.4, .46)
+    for i in range(400):
+        x, y = rng.uniform(-8.5, 8.5), rng.uniform(-3, 3)
+        if inside(grow(line, -.85), x, y) and all(math.hypot(x-a, y-b) > .72 for a, b in spots_):
+            spots_.append((x, y))
+            c = abs(x) < 1.1
+            k = 'fern' if c else ('bough', 'lupin', 'fern', 'bough', 'lupin')[len(spots_) % 5]
+            plant(x, y, .36, rng.uniform(.45, .7), k, 2, {'bough': 1.1, 'lupin': 1.2, 'fern': .8}[k]*rng.uniform(.8, 1.2))
+    spots_.clear()
+
+
+spots_ = []
 
 
 @piece('Straight planter, 4 m: low cover', 600)
@@ -619,7 +647,7 @@ def square():
     def bow(r, a0=90, a1=180, m=30):
         return [(cx+r*math.cos(math.radians(a0+(a1-a0)*i/m)), cy+r*math.sin(math.radians(a0+(a1-a0)*i/m))) for i in range(m+1)]
     z = .06
-    rings = [(0, 9, pave), (9, 9.7, jade), (9.7, 27, pave), (27, 28, stone), (28, 52, slate), (52, 53, jade), (53, 74, pave), (74, 75, stone), (75, 92, slate)]
+    rings = [(0, 9, pave), (9, 9.7, jade), (9.7, 27, pave), (27, 28, stone), (28, 52, slate), (52, 53, jade), (53, 74, pave), (74, 75, stone), (75, 92, pave)]
     for r0, r1, c in rings:
         if r0 == 0:
             cap([(cx, cy)]+bow(r1), z, c)
@@ -663,8 +691,8 @@ def stoneform(x, y, z, w, d, h, seed_=0, cuts=3, flat=.0, mossy=.62):
 
 @piece('A mossy boulder', 1500)
 def rock_a():
-    stoneform(0, 0, .9, 3.4, 2.8, 2.8, 1)
-    solid(0, 0, .7, 2.8, 2.3, 2.6, 12)
+    stoneform(0, 0, .5, 3.4, 2.8, 3.8, 1)   # deep enough to stand on a slope
+    solid(0, 0, .3, 2.8, 2.3, 3.4, 12)
     for a in (20, 150, 260):
         x, y, _ = polar(0, 0, 1.75, a)
         plant(x, y, -.05, .45, 'fern', 2)
@@ -673,8 +701,8 @@ def rock_a():
 @piece('Three mossy boulders with ferns', 2500)
 def rock_b():
     for x, y, w, d, h, s in ((0, 0, 4.6, 3.6, 3.8, 2), (2.9, 1.2, 2.4, 2.2, 1.9, 3), (-2.5, 1.5, 2.0, 2.4, 1.5, 4)):
-        stoneform(x, y, h*.32, w, d, h, s, 2 if s > 2 else 3)
-        solid(x, y, h*.22, w*.82, d*.82, h*.95)
+        stoneform(x, y, h*.15, w, d, h*1.35, s, 2 if s > 2 else 3)
+        solid(x, y, h*.05, w*.82, d*.82, h*1.3)
     for x, y in ((1.6, 2.2), (-1, 2.3), (-3.4, .2), (3.6, -.6)):
         plant(x, y, -.05, .5, ('fern', 'bough')[x > 0], 2)
 

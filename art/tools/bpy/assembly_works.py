@@ -612,7 +612,8 @@ def terminal():
         for x in (-8, 0, 8):
             for y in (-6, 5):
                 box(x, y, h(x)-.75, .3, 4, .08, strip)
-    letters('RAINWELL', 0, y1+.25, 7.8, 1.6, 0, shell)
+    box(0, y1+.5, 7.8, 9.4, .2, 2, jade)
+    letters('RAINWELL', 0, y1+.6, 7.8, 1.6, 0, shell)
     plaque(-0, y1+.12, 5, .32)
     for i, (x, y, t) in enumerate(((-3.4, -10.9, 0), (3.4, -10.9, 0), (0, -9.4, 180))):
         spot('work.%d' % i, x, y, FLOOR if i < 2 else 4, t)
