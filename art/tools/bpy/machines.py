@@ -868,13 +868,13 @@ def dressed(item):
 
 
 def docked(item):
-    """The dock with a rover on its pad: bare, it is a thin disc in a small picture."""
+    """The dock with a rover on its pad: bare, it is a thin disc in a small picture. The rover is drawn too large, for the same reason."""
     bpy.ops.import_scene.gltf(filepath=os.path.join(PROPS, "dock.glb"))
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(PROPS), "vehicles", "buggy.neutral.v2.glb"))
     for o in bpy.context.selected_objects:
         if o.parent is None:
-            o.matrix_world = Matrix.Translation((0, -0.3, 0.25)) @ Matrix.Rotation(math.radians(180), 4, "Z") @ o.matrix_world
+            o.matrix_world = Matrix.Translation((0, 0.5, 0.25)) @ Matrix.Rotation(math.radians(180), 4, "Z") @ Matrix.Scale(1.25, 4) @ o.matrix_world
 
 
 PROPS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "props")

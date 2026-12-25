@@ -108,7 +108,7 @@ internal partial class BasicBench : Node3D
 
     private void Idle()
     {
-        title.Text = Forge ? "THERMAL PRESS" : "FABRICATOR";
+        title.Text = Forge ? "THERMAL PRESS" : "WORKBENCH";
         title.PixelSize = .042f / 56;
         status.Text = "AVAILABLE";
         status.Modulate = Accent;
