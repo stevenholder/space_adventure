@@ -591,17 +591,20 @@ eye is 40 cm away.
 - `export()` writes `structs/<kit>_<key>.glb`, `.solids.json` beside it (solids and points, in the game's
   frame) and, over 2,000 triangles, `struct.<kit>.<key>.lod1`, a model and a manifest row of its own.
   What is drawn inside `with fine():` is left out of it. `with mark('flag'):` makes the node `mark.flag`.
-- `tools/bpy/frontier_tex.py` draws the eleven tiling sheets (`art/tex/frontier_*.jpg`) that all of them
+- `tools/bpy/frontier_tex.py` draws the thirteen tiling sheets (`art/tex/frontier_*.jpg`) that all of them
   share by uri; a finish tints one (`paint('Harbour concrete', 'cfc6b4', tex='concrete')`). UVs are in
   metres, and a wall sheet is one storey high. The client draws these models as imported (`pbr`).
 - `tools/bpy/frontier_curve.py` is for round buildings: an outline of short straight sides (`arc`,
   `round_rect`, `crescent`, `along`), and on it `wall` with openings, `skirt` for bands, `floor` with holes
   and its boxes (`lay`), `vault`. What is drawn and what stops a body are the same planes. `card` places a
   cut-out sprig of `tex/frontier_sprigs.png` (`tools/bpy/frontier_sprigs.py`; a finish with `card=True`).
+- Town greenery: `tree`, `shrub` and `crown` in `frontier_kit.py`, tufts of `tex/frontier_foliage.png`.
 - A tread is at most 3.8 m long: the server looks for treads 3 m around a body. `stairs()` cuts them.
 - `node tools/solids.mjs [id ...]` (part of `npm test`) walks every model on a 25 cm grid.
+  `--floor=H` draws what it saw at that height. `pit(x0, y0, x1, y1)` says where a piece has no ground
+  under it (a dock, a pier over water), so nobody is taken to walk there.
 - To judge by eye: `$BLENDER -b --python tools/bpy/frontier_look.py -- out.jpg [--cut 5] [--solids]
-  [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`.
+  [--eye x,y,z --at x,y,z --ev 3] struct.common.shed`. `--ground=Z` lowers the ground; under -3 it is water.
 
 - `tools/sites/A0.py` writes the Assembly's capital (`server/data/frontier/sites/A0.json`) and
   `python3 tools/sites/layout.py A0` checks a layout: nothing overlaps, no door, bay, road or route is

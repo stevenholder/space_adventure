@@ -206,6 +206,80 @@ def leaves():
     return np.clip(rgb, 0, 1), .6*a+.4*b, .9+0*c, 0*c, .4+.6*a, 9
 
 
+def plaster():
+    """Painted walls inside, 4 m by a storey: board joints, a dark skirting, scuffs at the height of hands and trolleys."""
+    u, v = U*4, V*4
+    joint = step(.012, .004, gap(u, 1.333))
+    skirt = step(.17, .15, v)
+    rail_ = step(.012, .006, np.abs(v-1.15))
+    big, mid = noise(111, 3), noise(112, 24)
+    scuff = step(.8, .95, noise(113, 60, 1.1, (.25, 1)))*np.exp(-((v-.9)/.45)**2)
+    c = (.93+.05*(big-.5)+.04*(mid-.5))*(1-.22*joint)*(1-.55*skirt)*(1-.3*rail_)
+    rgb = tone(c, .28*scuff+.2*step(.5, .1, v)*mid+.12*step(3.4, 4, v)*big, (.42, .37, .31))
+    return rgb, .5-.3*joint+.3*skirt-.3*rail_, .7+.1*(mid-.5), 0*c, 1-.3*joint, 3
+
+
+def rooms():
+    """What one sees through a lit window at night, 4 m by a storey: walls, lamps, shelves, people's things,
+    curtains. It glows: a finish with light takes its glow from here."""
+    rng = np.random.default_rng(5)
+    u, v = U*8, V*4
+    c = .55+.35*np.exp(-((v-3.2)/1.1)**2)+.06*(noise(101, 6)-.5)
+    rgb = np.dstack([c, c*.78, c*.5])
+    for x in range(1, 8, 2):                              # a lamp under each ceiling
+        d = np.hypot(gap(u-x, 8), (v-3.05)*1.4)
+        rgb = lay(rgb, .9*np.exp(-(d/.28)**2)+.35*np.exp(-(d/.9)**2), (1, .93, .74))
+    for i in range(46):                                    # furniture against the light
+        x, w = rng.uniform(0, 8), rng.uniform(.15, .8)
+        lo, h = rng.choice([0, 0, .9, 1.4, 1.9]), rng.uniform(.25, 1.1)
+        k = step(w/2+.03, w/2-.03, gap(u-x, 8))*step(lo-.02, lo+.02, v)*step(lo+h+.02, lo+h-.02, v)
+        rgb = lay(rgb, k*rng.uniform(.35, .75), rng.choice([(.22, .15, .1), (.3, .2, .13), (.16, .18, .22), (.45, .28, .14)]))
+    for x in (1.95, 4.02, 5.9, 7.98):                      # walls and curtains
+        rgb = lay(rgb, .85*step(.1, .06, gap(u-x, 8)), (.2, .14, .1))
+        rgb = lay(rgb, .55*step(.42, .36, gap(u-x-.4, 8))*(.6+.4*np.sin(u*40)), (.55, .36, .2))
+    return rgb, .5+0*c, .25+0*c, 0*c, np.ones((N, N)), 0
+
+
+def foliage():
+    """Four tufts with alpha, 512 px each: broad leaves, small dark leaves; gold grass, heather in flower."""
+    rng = np.random.default_rng(12)
+    out = np.zeros((N, N, 4))
+    out[..., :3] = (.3, .36, .14)
+
+    def leaf(x, y, a, long, wide, colour, x0, y0):
+        r = int(long*1.2)+2
+        i0, i1, j0, j1 = max(int(y)-r, 0), min(int(y)+r, 512), max(int(x)-r, 0), min(int(x)+r, 512)
+        if i1 <= i0 or j1 <= j0:
+            return
+        yy, xx = np.mgrid[i0:i1, j0:j1]
+        p, q = (xx-x)*np.cos(a)+(yy-y)*np.sin(a), -(xx-x)*np.sin(a)+(yy-y)*np.cos(a)
+        t = np.clip(p/long, 0, 1)
+        half = wide*np.sin(np.pi*t**.8)**.8
+        inside = (np.abs(q) < half) & (p > 0) & (p < long)
+        shade = .82+.3*t-.16*(np.abs(q) < 1.2)+.12*np.sign(q)*(half > 2)
+        cell = out[y0+i0:y0+i1, x0+j0:x0+j1]
+        cell[inside, :3] = np.clip(np.array(colour)*shade[inside, None], 0, 1)
+        cell[inside, 3] = 1
+    for n, x0, long, wide, tones in ((150, 0, 78, 19, [(.36, .47, .16), (.45, .55, .2), (.55, .58, .2), (.3, .4, .14)]),
+                                      (340, 512, 44, 9, [(.24, .35, .15), (.31, .43, .18), (.4, .48, .2), (.2, .3, .13)])):
+        for i in range(n):
+            a, r = rng.uniform(0, 2*np.pi), 205*(1-i/n)**.6
+            leaf(256+r*np.cos(a), 256+r*np.sin(a), a+rng.normal(0, .7), long*rng.uniform(.6, 1), wide*rng.uniform(.8, 1.1),
+                 np.array(tones[rng.integers(4)])*rng.uniform(.8, 1.15)*(.72+.42*r/205), x0, 512)
+    for i in range(150):                                   # grass
+        x, a = 256+rng.normal(0, 60), np.pi/2+rng.normal(0, .36)
+        leaf(x, 0, a, rng.uniform(230, 500), rng.uniform(4, 8), np.array([(.78, .6, .22), (.86, .7, .32), (.6, .52, .2)][rng.integers(3)])*rng.uniform(.75, 1.1), 0, 0)
+    for i in range(44):                                    # heather
+        x, a, h = 256+rng.normal(0, 70), np.pi/2+rng.normal(0, .3), rng.uniform(280, 460)
+        leaf(x, 0, a, h, 4, (.34, .4, .18), 512, 0)
+        for k in range(34):
+            t = .42+.56*k/34
+            leaf(x+h*t*np.cos(a), h*t*np.sin(a), a+(-1)**k*rng.uniform(.6, 1.3), 26*(1.25-t*.7), 7,
+                 np.array([(.55, .34, .74), (.66, .46, .84), (.46, .27, .63)][rng.integers(3)])*rng.uniform(.8, 1.15), 512, 0)
+    out[..., :3] = np.clip(out[..., :3]*1.75, 0, 1)
+    return out
+
+
 def tone(c, dirt, earth):
     return lay(np.repeat(np.clip(c, 0, 1)[..., None], 3, 2), dirt, earth)
 
@@ -216,14 +290,16 @@ def lay(rgb, k, colour):
 
 
 def write(name, a, data):
-    h, w = a.shape[:2]
-    img = bpy.data.images.new(name, w, h, alpha=False)
+    h, w, k = a.shape
+    img = bpy.data.images.new(name, w, h, alpha=k == 4)
+    if k == 4:
+        img.alpha_mode = 'CHANNEL_PACKED'
     img.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
     px = np.ones((h, w, 4), 'f')
-    px[..., :3] = np.clip(a, 0, 1)
+    px[..., :k] = np.clip(a, 0, 1)
     img.pixels.foreach_set(px.ravel())
-    img.filepath_raw = str(OUT/(name+'.jpg'))
-    img.file_format = 'JPEG'
+    img.filepath_raw = str(OUT/(name+('.png' if k == 4 else '.jpg')))
+    img.file_format = 'PNG' if k == 4 else 'JPEG'
     img.save(quality=88)
     bpy.data.images.remove(img)
 
@@ -251,11 +327,15 @@ def shell():
     return rgb, height, .5+.12*(mid-.5)+.12*wet+.15*foot, 0*c, 1-.55*seam, 4
 
 
-SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell]
+SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage]
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for sheet in SHEETS:
         if want and sheet.__name__ not in want:
+            continue
+        if sheet is foliage:
+            write('frontier_foliage', sheet(), False)
+            print('SHEET frontier_foliage')
             continue
         rgb, height, rough, metal, ao, steep = sheet()
         name = 'frontier_'+sheet.__name__

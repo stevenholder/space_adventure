@@ -8,7 +8,8 @@
  * stairs steeper than 35 degrees; a tread too long for the server; a work building (one with a bay) with
  * fewer than two doors, or with a spot under its roof that sees every way in; a missing or heavy lod1.
  *
- * Usage: node tools/solids.mjs [id ...] | --selftest        (from art/)
+ * Usage: node tools/solids.mjs [id ...] [--floor=4.2] | --selftest        (from art/)
+ * --floor draws where a body can walk at that height: . yes, o it fits but cannot get there, # no.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -68,7 +69,7 @@ function ahead(p, w, h, from, to, off = 0.2) {
     half: [w / 2, (h - off) / 2, (to - from) / 2], quat: [0, Math.sin(a / 2), 0, Math.cos(a / 2)] });
 }
 
-export function problems(doc) {
+export function problems(doc, floor = null) {
   const out = [], solids = [];
   for (const [i, s] of (doc.solids ?? []).entries()) {
     const nums = [...(s.center ?? []), ...(s.half ?? []), ...(s.quat ?? [])];
@@ -98,7 +99,8 @@ export function problems(doc) {
   }
   if (is("bay").length && is("door").length < 2) out.push("a work building needs two ways in on foot (points door, door.2)");
 
-  // Where a body can stand, and get to.
+  // Where a body can stand, and get to. pits: x0 z0 x1 z1 without ground under them (water, a gorge).
+  const pits = doc.pits ?? [];
   const lo = [0, 2].map((i) => Math.min(...solids.map((s) => s.lo[i])) - 1.5), hi = [0, 2].map((i) => Math.max(...solids.map((s) => s.hi[i])) + 1.5);
   const nx = Math.ceil((hi[0] - lo[0]) / CELL), nz = Math.ceil((hi[1] - lo[1]) / CELL);
   const near = Array.from({ length: nx * nz }, () => []);
@@ -112,7 +114,7 @@ export function problems(doc) {
   const spots = new Map();                              // cell -> [{y, on}]
   const tops = (c) => {
     if (spots.has(c)) return spots.get(c);
-    const [x, z] = at(c), ys = [0];
+    const [x, z] = at(c), ys = pits.some((p) => x > p[0] && z > p[1] && x < p[2] && z < p[3]) ? [] : [0];
     for (const s of near[c]) { const t = pierce(s, [x, 0, z], [0, 1, 0]); if (t) ys.push(t[1]); }
     const list = [];
     for (const y of ys.sort((a, b) => b - a)) if (y > -30 && !(list.length && list.at(-1).y - y < 0.12) && free(near[c], x, y, z)) list.push({ y, on: false });
@@ -130,6 +132,10 @@ export function problems(doc) {
     if (j > 0) visit(c - nx, y);
     if (j < nz - 1) visit(c + nx, y);
   }
+  if (floor !== null) for (let j = nz - 1; j >= 0; j--) console.log(Array.from({ length: nx }, (_, i) => { // the front on top, X to the left as in the game
+    const l = tops(j * nx + nx - 1 - i).filter((s) => Math.abs(s.y - floor) < 0.6);
+    return l.some((s) => s.on) ? "." : l.length ? "o" : "#";
+  }).join(""));
   for (const p of points) {
     const c = cellOf(p.pos[0], p.pos[2]);
     const list = c < 0 ? [] : near[c];
@@ -178,6 +184,7 @@ function selftest() {
     ["stairs", { solids: [box([0, 1, 0], [0.8, 0.1, 1.7], lean(34), "tread")], points: [] }, null],
     ["a long tread", { solids: [box([0, 0, 0], [0.8, 0.1, 3], q, "tread")], points: [] }, /3 m around/],
     ["a roof nobody gets to", { solids: [box([0, 3, 0], [3, 0.2, 3])], points: [{ name: "roof", pos: [0, 3.2, 0], yaw: 0 }] }, /nobody can walk/],
+    ["a deck nobody gets to over a pit", { solids: [box([0, -0.2, 0], [9, 0.2, 9]), box([0, -5, 0], [2, 0.2, 2])], points: [{ name: "work.1", pos: [0, -4.8, 0], yaw: 0 }], pits: [[-9, -9, 9, 9]] }, /nobody can walk/],
     ["a bay with one door", { solids: [box([0, -0.2, 0], [9, 0.2, 9])], points: [door, { name: "bay", pos: [0, 0, 0], yaw: 0 }] }, /two ways/],
   ];
   for (const [what, doc, want] of cases) {
@@ -190,7 +197,8 @@ function selftest() {
 selftest();
 if (!process.argv.includes("--selftest")) {
   const rows = JSON.parse(readFileSync(path.join(art, "manifest.json"), "utf8")).assets.filter((a) => KIT.test(a.id));
-  const byId = new Map(rows.map((r) => [r.id, r])), want = process.argv.slice(2);
+  const byId = new Map(rows.map((r) => [r.id, r])), want = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  const floor = process.argv.find((a) => a.startsWith("--floor="))?.slice(8) ?? null;
   let bad = 0, n = 0, total = 0;
   for (const row of rows) {
     if (row.id.endsWith(".lod1") || (want.length && !want.includes(row.id))) continue;
@@ -200,7 +208,7 @@ if (!process.argv.includes("--selftest")) {
     else {
       doc = JSON.parse(readFileSync(file, "utf8"));
       if (doc.id !== row.id) found.push(`its solids file says ${doc.id}`);
-      found.push(...problems(doc));
+      found.push(...problems(doc, floor && +floor));
       total += doc.solids.length;
       const flat = doc.solids.map(prepare), wide = Math.max(...[0, 2].map((i) => Math.max(...flat.map((s) => s.hi[i])) - Math.min(...flat.map((s) => s.lo[i]))));
       if (wide < 4 && row.tris > SMALL) found.push(`${row.tris} triangles for a prop ${wide.toFixed(1)} m wide, ${SMALL} at most`);

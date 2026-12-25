@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.tree",
+ "solids": [
+  {"kind": "box", "center": [-0.0906, 1.4, 0.0281], "half": [0.25, 1.7, 0.25], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
