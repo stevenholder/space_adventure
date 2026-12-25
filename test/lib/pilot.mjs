@@ -93,12 +93,12 @@ export const flyAlong = (c, dir, boost = true) => () => {
 /** The same with the cruise drive's key on. */
 export const cruiseAlong = (c, dir) => () => { const [v, mask] = flyAlong(c, dir)(); return [v, mask | ACTION.CRUISE] }
 
-/** Flies with the velocity want(); without engine the nose rests along rest. */
+/** Flies with the velocity want(); without thrust the nose rests along it, or along rest. */
 export const flyAt = (c, want, rest) => () => {
   const s = c.ship()
   if (!s) return [[0, 0, 0, 0], 0]
   const w = want(), missing = sub(w, s.vel), hold = len3(missing) < 1
-  const [v, mask] = flyAlong(c, () => hold ? rest : missing, len3(w) > 40)()
+  const [v, mask] = flyAlong(c, () => !hold ? missing : len3(w) > 1 ? w : rest, len3(w) > 40)()
   if (hold) v[0] = 0
   return [v, mask]
 }
@@ -126,7 +126,8 @@ export function walkAround (c, at, near = 1) {
 export const shipsOf = (c, name) => [...c.spawns.values()].filter((s) => s.entityType === TYPE_SHIP && s.data.split('\0')[1] === name).map((s) => s.entityId)
 
 const GROUNDED = 1
-export const still = () => [[0, 0, 0, 0], 0]
+/** On foot: stands. In a pilot's seat: engines off, it falls or drifts. */
+export const still = () => [[0, 0, 0, 0], ACTION.ENGINES_OFF]
 
 /** Walks to a ship and takes its stick, or another seat. False: could not. */
 export async function boardShip (c, ship, seat = 1) {

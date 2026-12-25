@@ -53,8 +53,12 @@ type ShipState struct {
 	// This tick's sanitised pilot input, written by the gateway before
 	// World.Step and zero whenever seat 1 is empty — the unpiloted ship
 	// coasts and stops on the same step, no special case.
-	Thrust, Roll, YawRate, PitchRate float64
-	Boost, Cruise                    bool
+	Thrust, Lift, Roll, YawRate, PitchRate float64
+	Boost, Cruise                          bool
+
+	// Power is whether the engines run: only with a pilot who has not switched
+	// them off. They hold the ship up; without them it falls.
+	Power bool
 
 	// Charge is the ticks the cruise drive has charged, Cruising whether it
 	// runs (GDD "Cruise drive"). Never both. The charge is not on the wire.

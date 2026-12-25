@@ -45,7 +45,7 @@ func cross(a, b Vec) Vec {
 
 func (c *cruiser) fly(n int, cruise bool, thrust float64) {
 	for range n {
-		c.s.Cruise, c.s.Thrust, c.s.Boost = cruise, thrust, true
+		c.s.Cruise, c.s.Thrust, c.s.Boost, c.s.Power = cruise, thrust, true, true
 		StepShip(c.Ent, DT, c.ctx)
 	}
 }

@@ -42,6 +42,8 @@ type flightScriptLine struct {
 		PitchRate float64 `json:"pitch_rate"`
 		Boost     bool    `json:"boost"`
 		Cruise    bool    `json:"cruise"`
+		Lift      float64 `json:"lift"`
+		Off       bool    `json:"off"`
 		EffMult   float64 `json:"eff_mult"`
 	} `json:"input"`
 }
@@ -115,6 +117,7 @@ func runFlight(args []string) error {
 		st.Thrust, st.Roll = l.Input.Thrust, l.Input.Roll
 		st.YawRate, st.PitchRate = l.Input.YawRate, l.Input.PitchRate
 		st.Boost, st.Cruise = l.Input.Boost, l.Input.Cruise
+		st.Lift, st.Power = l.Input.Lift, !l.Input.Off
 		st.EffMult = l.Input.EffMult
 		sim.StepShip(e, sim.DT, sim.StepCtx{Terrain: field, Zones: zones})
 		if err := enc.Encode(flightDumpLine{

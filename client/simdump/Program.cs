@@ -2196,6 +2196,8 @@ internal static partial class Program
                 PitchRate = ie.GetProperty("pitch_rate").GetDouble(),
                 Boost = ie.GetProperty("boost").GetBoolean(),
                 Cruise = ie.TryGetProperty("cruise", out var fcr) && fcr.GetBoolean(),
+                Lift = ie.TryGetProperty("lift", out var fli) ? fli.GetDouble() : 0,
+                Off = ie.TryGetProperty("off", out var fof) && fof.GetBoolean(),
                 EffMult = ie.TryGetProperty("eff_mult", out var fem) ? fem.GetDouble() : 0,
             };
             Flight.Apply(ref s, inp, field, Rules.DT, null, null, zones);
