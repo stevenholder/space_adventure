@@ -481,6 +481,11 @@ func TestFerryLines(t *testing.T) {
 			math.Abs(in(n.Tick)-c.tick) > .6 || math.Abs(in(n.Next)-c.next) > .6 {
 			t.Errorf("%s at %v s: %+v (in %.1f, %.1f s), open %v", f.ID, c.sec, n, in(n.Tick), in(n.Next), f.open)
 		}
+		for end, at := range f.note.Stops {
+			if pos, _ := s.ferryStands(f, end); at != pos || pos.Len() < 1400 {
+				t.Errorf("%s says it stands at %v, end %d is at %v", f.ID, at, end, pos)
+			}
+		}
 	}
 }
 

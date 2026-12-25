@@ -44,6 +44,10 @@ type ferryNote struct {
 	// 0 the port and 1 the base, and Next when it lands at the other one.
 	End  int    `json:"end,omitempty"`
 	Next uint32 `json:"next,omitempty"`
+	// For the instruments: the name of the far end, and where it stands at the
+	// port and there, in this host's coordinates.
+	Name  string     `json:"name"`
+	Stops [2]sim.Vec `json:"stops"`
 }
 
 // ferries are the shuttles as this host sees them. Under s.mu.
@@ -407,7 +411,12 @@ func (s *Server) ferryPlanet() *defs.Place { return s.reg.PlaceByID(s.reg.Planet
 
 // ferrySays tells everybody when it leaves or lands, if that is news.
 func (s *Server) ferrySays(f *ferry, n ferryNote) {
-	n.Line, n.Vehicle = f.ID, f.Vehicle
+	n.Line, n.Vehicle, n.Name, n.Stops = f.ID, f.Vehicle, f.Name, f.note.Stops
+	if n.Stops[0] == (sim.Vec{}) { // they do not move
+		for end := range n.Stops {
+			n.Stops[end], _ = s.ferryStands(f, end)
+		}
+	}
 	old := f.note
 	f.note = n
 	if old.State != n.State || old.End != n.End || old.Cases != n.Cases || math.Abs(float64(old.Tick)-float64(n.Tick)) > sim.TickHz/2 {
