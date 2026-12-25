@@ -1260,6 +1260,7 @@ def lap(x, z):
     between the two bodies of a player: a centimetre under the larger one, a centimetre and a half into the smaller."""
     d = abs(x) - (.09 + .1 * max(0, z - .86))
     y = next(a + (b - a) * (z - p) / (q - p) for (p, a), (q, b) in zip(LAP, LAP[1:]) if z <= q)
+    y -= .004
     return y + min(.045, 6 * d * d) if d > 0 else y + min(.02, 5 * d * d) * min(1, max(.3, (z - .84) / .1))
 
 
