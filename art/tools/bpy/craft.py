@@ -95,6 +95,7 @@ if MAKER == 'lumen':        # its outside, in three values: the shell, the panel
     night = finish('Lumen recess', '1c2225', .6)
     lens = finish('Lumen lens', '141a20', .12)
 dark = finish('Instrument glass', '05080b', .2)     # the client draws on it
+tinted = finish('Tinted glass', '2a4a5c', .06)       # a canopy from outside
 order = list(materials)
 
 done = bm.faces.layers.int.new('done')     # mirrored already
@@ -569,6 +570,7 @@ TURN = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))    # vehicle to Blender; glTF 
 FRAMES = 30
 LAMPS = {order.index(n) for n in lamps.values()}
 GLASS = order.index(glass)
+TINT = order.index(tinted)
 DARK = order.index(dark)
 
 
@@ -588,10 +590,10 @@ def cull(buried):
         faces = [f for f in bm.faces if f[owner] == part]
         bm.verts.index_update()
         verts = {}
-        polys = [[verts.setdefault(v, len(verts)) for v in f.verts] for f in faces if f.material_index != GLASS]
+        polys = [[verts.setdefault(v, len(verts)) for v in f.verts] for f in faces if f.material_index not in (GLASS, TINT)]
         tree = BVHTree.FromPolygons([v.co for v in verts], polys)
         for f in faces:
-            if f.material_index == GLASS or f.calc_area() > .9:
+            if f.material_index in (GLASS, TINT) or f.calc_area() > .9:
                 continue
             n = f.normal
             c = f.calc_center_median()
@@ -798,7 +800,7 @@ def bake(build, title, stuff, density, aside=(), turns=(), shows=None, shut=None
         bmesh.ops.delete(part, geom=[f for f in part.faces if f[layer] != b], context='FACES')
         part.faces.ensure_lookup_table()
         for f in part.faces:
-            f.material_index = 1 if f.material_index in LAMPS or f.material_index == DARK else 2 if f.material_index == GLASS else 0
+            f.material_index = 1 if f.material_index in LAMPS or f.material_index == DARK else 2 if f.material_index in (GLASS, TINT) else 0
         mesh = bpy.data.meshes.new(name)
         part.to_mesh(mesh)
         part.free()
@@ -1183,15 +1185,15 @@ def ease(t):
 
 
 def clip(name, seconds, moves):
-    """`moves`: object, axis in the vehicle's frame, degrees, from and to in seconds."""
-    for obj, axis, degrees, t0, t1 in moves:
+    """`moves`: object, axis in the vehicle's frame, degrees, from and to in seconds; or the degrees as a function of the time."""
+    for obj, axis, degrees, *when in moves:
         obj.animation_data_create()
         action = bpy.data.actions.new(name + '.' + obj.name)
         obj.animation_data.action = action
         axis = TURN @ V(axis).normalized()
         for f in range(int(seconds * FRAMES) + 1):
-            k = ease(min(1, max(0, (f / FRAMES - t0) / (t1 - t0))))
-            obj.rotation_quaternion = Matrix.Rotation(math.radians(degrees) * k, 3, axis).to_quaternion()
+            angle = degrees(f / FRAMES) if callable(degrees) else degrees * ease(min(1, max(0, (f / FRAMES - when[0]) / (when[1] - when[0]))))
+            obj.rotation_quaternion = Matrix.Rotation(math.radians(angle), 3, axis).to_quaternion()
             obj.keyframe_insert('rotation_quaternion', frame=f)
         for c in action.fcurves:
             for key in c.keyframe_points:
@@ -1241,16 +1243,20 @@ def finish_craft(key, title, deliver, page_uv, density, cabin, buried=lambda f: 
     lit = shiny(title + ' signals', glow=signals, strength=1.7)
     lit.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.01, .01, .01, 1)
     clear = shiny(title + ' glass', alpha=.16)
+    bubble = shiny(title + ' tinted glass', alpha=.42)
+    bubble.use_backface_culling = True
+    bubble.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.03, .07, .1, 1)
+    bubble.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .06
     instrument = shiny(title + ' screen')
     instrument.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.002, .003, .004, 1)
     instrument.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .2
     if DRAFT:
         mats = {i: bpy.data.materials[n] for i, n in enumerate(order)}
-        mats[-1], mats[-2], mats[DARK] = lit, clear, instrument
-        deliver(split_nodes(mats, lambda i, n: -1 if i in LAMPS else -2 if i == GLASS else i))
+        mats[-1], mats[-2], mats[-3], mats[DARK] = lit, clear, bubble, instrument
+        deliver(split_nodes(mats, lambda i, n: -1 if i in LAMPS else -2 if i == GLASS else -3 if i == TINT else i))
     else:
-        mats = bake(build, title, [lit, clear, instrument], density, **how)
-        deliver(split_nodes(mats, lambda i, n: 2 if i in LAMPS else 3 if i == GLASS else 4 if i == DARK else int(n.startswith(cabin))))
+        mats = bake(build, title, [lit, clear, instrument, bubble], density, **how)
+        deliver(split_nodes(mats, lambda i, n: 2 if i in LAMPS else 3 if i == GLASS else 4 if i == DARK else 5 if i == TINT else int(n.startswith(cabin))))
     if '--blend' in sys.argv:
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index('--blend') + 1])

@@ -522,6 +522,46 @@
       "pbr": true
     },
     {
+      "id": "ship.scout.switchback",
+      "file": "ships/scout_switchback.glb",
+      "tris": 17932,
+      "license": "CC0",
+      "source": "tools/bpy/scout.py",
+      "description": "The scout by the Switchback Cooperative, a ship for one. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ship.scout",
+      "file": "ships/scout.glb",
+      "tris": 17908,
+      "license": "CC0",
+      "source": "tools/bpy/scout.py",
+      "description": "The scout as it comes, a ship for one, of no maker. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ship.scout.rivet",
+      "file": "ships/scout_rivet.glb",
+      "tris": 17928,
+      "license": "CC0",
+      "source": "tools/bpy/scout.py",
+      "description": "The scout by Rivet Works, a ship for one. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ship.scout.lumen",
+      "file": "ships/scout_lumen.glb",
+      "tris": 18132,
+      "license": "CC0",
+      "source": "tools/bpy/scout.py",
+      "description": "The scout by Lumen Instruments, a ship for one. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
       "id": "vehicle.rover.v2",
       "file": "vehicles/rover.v2.glb",
       "tris": 36395,
