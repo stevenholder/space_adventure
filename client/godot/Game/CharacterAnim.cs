@@ -138,6 +138,7 @@ namespace SpaceAdventure.Game
             if (model != null) _rest = model.Transform;
             Mix(_player);
             _timed = _player.HasAnimation("fp_idle");
+            if (_timed && model != null) _legs = LegTurn.For(model, player);
             // Everything loops except dying, which holds its last frame -- a
             // body that loops its own death animation is a bug you cannot unsee.
             foreach (string name in _player.GetAnimationList())
@@ -224,6 +225,9 @@ namespace SpaceAdventure.Game
         /// <summary>The rate the player is playing at now (for the rig's gait log).</summary>
         public float Rate => _player.SpeedScale;
 
+        /// <summary>The legs' turn toward the way the body moves; null for a body that is not on the human skeleton.</summary>
+        private readonly LegTurn _legs;
+
         /// <summary>The gait the last Drive chose (0 idle, 1 walk, 2 sprint).</summary>
         public int Gait => _gait;
 
@@ -270,9 +274,15 @@ namespace SpaceAdventure.Game
             _player.Pause();
         }
 
-        /// <summary>Call every frame with the body's observed ground speed.</summary>
-        public void Drive(float speed, bool dead, bool downed = false)
+        /// <summary>
+        /// Call every frame with the body's observed ground speed, and the way
+        /// it moves (world space, any length; zero = the way it faces).
+        /// </summary>
+        public void Drive(float speed, bool dead, bool downed = false, Vector3 move = default)
         {
+            float dt = Mathf.Max((float)Clock.Dt, 0f);
+            bool stepping = !dead && !downed && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
+            bool back = _legs != null && _legs.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
             {
                 _wasDowned = true;
@@ -316,7 +326,7 @@ namespace SpaceAdventure.Game
                 // Only the bodies human.py builds carry gaits timed to a ground
                 // speed (they also carry the fp_* set); a creature's clips come
                 // from its pack at their own pace and keep it.
-                float to = _timed ? RateFor(gait, speed) : 1f;
+                float to = _timed ? RateFor(gait, speed) * (back ? -1f : 1f) : 1f;
                 float k = 1f - Mathf.Exp(-RateEase * Mathf.Max((float)Clock.Dt, 0f));
                 _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, to, k);
             }

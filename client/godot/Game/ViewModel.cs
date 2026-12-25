@@ -1971,7 +1971,7 @@ void fragment() {
         /// while you walk into a wall. `aheadClear` is the distance to the
         /// nearest obstruction along the view (Blocked).
         /// </summary>
-        public void Tick(Vector2 lookDelta, float speed, float dt, bool aiming, float aheadClear)
+        public void Tick(Vector2 lookDelta, float speed, float dt, bool aiming, float aheadClear, Vector3 move = default)
         {
             AdvanceGather(dt);
             if (_lowered) _lowered = aheadClear < RaiseAt;
@@ -2035,7 +2035,7 @@ void fragment() {
 
             // Same speed the arms bob on, so your legs and your gun cannot
             // disagree about whether you are moving.
-            _bodyAnim?.Drive(speed, false);
+            _bodyAnim?.Drive(speed, false, false, move);
 
             Node3D tipNode = MuzzleOverride != null && IsInstanceValidNode(MuzzleOverride) ? MuzzleOverride : _fpMuzzle;   // Phase 32: a muzzle device's own tip
             if (tipNode != null && IsInstanceValidNode(tipNode))

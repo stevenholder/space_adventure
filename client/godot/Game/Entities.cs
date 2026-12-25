@@ -104,6 +104,8 @@ namespace SpaceAdventure.Game
         /// agree with -- see CharacterAnim.
         /// </summary>
         public Vector3 LastDrawn;
+        /// <summary>Its velocity as drawn (world space), smoothed as Speed is: the legs run this way.</summary>
+        public Vector3 Move;
         public bool HasLastDrawn;
         /// <summary>Metres walked since the last footstep sound.</summary>
         public float StepDist;
@@ -905,13 +907,14 @@ namespace SpaceAdventure.Game
                 {
                     float instant = distance / dt;
                     view.Speed = Mathf.Lerp(view.Speed, instant, 0.25f);
+                    view.Move = view.Move.Lerp((drawn - view.LastDrawn) / dt, 0.25f);
                 }
                 view.LastDrawn = drawn;
                 view.HasLastDrawn = true;
                 bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
                     view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
-                else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed);
+                else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
                 if (downed != view.DownDrawn)
                 {
                     view.DownDrawn = downed;
@@ -1229,11 +1232,11 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Screenshot rig only (-uiThird): one frame of a local demo body's motion, as Render drives a remote's.</summary>
-        public static void DriveLocal(EntityView view, float speed, bool dead, bool downed)
+        public static void DriveLocal(EntityView view, float speed, bool dead, bool downed, Vector3 move = default)
         {
             view.Speed = speed;
             bool d = downed && !dead && view.Anim != null && view.Anim.HasDownedClips;
-            view.Anim?.Drive(speed, dead, d);
+            view.Anim?.Drive(speed, dead, d, move);
             if (d != view.DownDrawn)
             {
                 view.DownDrawn = d;

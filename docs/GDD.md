@@ -287,6 +287,15 @@ skinned body on an armature built by `art/tools/bpy/body.py`, in four meshes
 (`torso`, `legs`, `arms`, `head`) with clips for the gaits, the armed gaits, death and
 first person. Armor dresses the same skeleton (art/README.md).
 
+**The legs run where the body goes; the chest looks where it aims.** The
+bodies carry one jog and one sprint, both straight ahead. For a body that
+moves sideways or at an angle the client turns the gait's legs toward its
+motion (half at the pelvis, half at the hips, the spine turned back), and for
+one that moves backwards it plays the gait in reverse (`LegTurn`). Every
+human body gets it: other players, NPCs on the shared skeleton, and your own
+legs and shadow. Nothing on the wire says so: it is read off the motion as
+drawn.
+
 **First-person arms.** What the eye sees of its own arms and weapon is a
 SECOND instance of the same `char.player`, hung under the camera with its eye
 on the camera, drawing only its `arms` mesh (its `torso`, `legs` and `head` are hidden) and the armor that covers it,
