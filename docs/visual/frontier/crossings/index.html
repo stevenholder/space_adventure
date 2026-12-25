@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neutral crossings • Sunward Divide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091d26;color:#fff6df;font:16px/1.5 system-ui}
+main{margin:auto;max-width:1700px;padding:2vw 3vw}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #48606a;padding-bottom:16px;color:#81e7f4;letter-spacing:.14em;font-size:14px}
+h1{font-size:clamp(26px,3vw,50px);margin:0}nav{margin:18px 0}
+select,button{font:inherit;padding:.5em .8em;background:#133541;color:inherit;border:1px solid #48606a;border-radius:5px;cursor:pointer}
+button[aria-pressed=true],button:hover{color:#09212c;background:#ffce73}
+img{width:100%;height:64vh;object-fit:contain;display:block;background:#05141a;cursor:zoom-in}
+footer{display:flex;justify-content:space-between;align-items:center;gap:16px}p{max-width:80ch}
+@media(max-width:720px){main{padding:16px}img{height:auto}button{font-size:14px}footer{flex-wrap:wrap}}
+</style>
+<main>
+<header>SUNWARD DIVIDE &nbsp; / &nbsp; NEUTRAL CROSSINGS
+<select aria-label="Crossing" id="site">
+<option value="Y0" data-note="Cinder Cut → Fern Step · Keep both galleries at +14 m. The truck road passes underneath at +1 m. Test the stair from each side and leave the two passing bays clear of supports.">Y0 · Chalk Pass</option>
+<option value="Y1" data-note="Sinter → Pollen · Carry the highway between the abutments at eastings −128 and +128 m. Step down from either end to the salvage camp. Only the west stair continues as the strategic trail to Dust Bowl.">Y1 · Spindle</option>
+<option value="Y2" data-note="Tongs → Root Bend · Descend the cut banks to a hard ford at +1 m. Route the north trail to Spindle past the tanker. Drain the wash south into the salt pan and keep the broken culvert off the truck line.">Y2 · Dust Bowl</option>
+<option value="Z0" data-note="High Weir → Rime Bay · Break sight lines with the log piles. Carry the road over the creek and bridge both foot crossings. Keep the south trail to Reed Gate narrow at the fern switchback.">Z0 · Fir Saddle</option>
+<option value="Z1" data-note="Seed → Breakers · Set the highway and north freight platform at +7 m. Connect the +2 m northern boardwalk to Fir Saddle. The separate low southern walk rejoins the two banks. Keep through freight clear of the crane.">Z1 · Reed Gate</option>
+<option value="Z2" data-note="Silt Yard → Bell Sound · Follow the raised levee past the tide hut. Pipe the water under the southwest bend. Keep the lower walks above the channels and leave room to pass at both pullouts.">Z2 · Salt Marsh</option>
+</select></header>
+<nav><h1></h1><div>
+<button data-mode="plan">Plan</button>
+<button data-mode="air">Aerial</button>
+<button data-mode="approach">Approach</button>
+<button data-mode="flank">On foot</button>
+</div></nav>
+<a title="Open full resolution" target="_blank" rel="noopener"><img alt=""></a>
+<footer><button id="prev">← Previous</button><p></p><button id="next">Next →</button></footer>
+</main>
+<script>
+const site=document.querySelector('select'),buttons=document.querySelectorAll('[data-mode]')
+let mode='plan'
+function show(){
+ const option=site.selectedOptions[0],file=option.value+'-'+mode+'.webp'
+ document.querySelector('h1').textContent=option.text
+ document.querySelector('p').textContent=option.dataset.note
+ document.querySelector('a').href=file
+ const img=document.querySelector('img')
+ img.src=file
+ for(const b of buttons){
+   const active=b.dataset.mode===mode
+   b.setAttribute('aria-pressed',String(active))
+   if(active)img.alt=option.text+' • '+b.textContent
+ }
+}
+site.onchange=show
+for(const b of buttons)b.onclick=()=>{mode=b.dataset.mode;show()}
+function step(delta){
+ site.selectedIndex=(site.selectedIndex+delta+site.length)%site.length
+ show()
+}
+document.querySelector('#prev').onclick=()=>step(-1)
+document.querySelector('#next').onclick=()=>step(1)
+show()
+</script>
+</html>
