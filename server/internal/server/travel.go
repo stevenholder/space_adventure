@@ -450,6 +450,8 @@ type traveller struct {
 	Vitals      sim.Vitals       `json:"vitals"`
 	InHand      string           `json:"in_hand"`
 	Magazine    int              `json:"magazine"`
+	Paid        int              `json:"paid,omitempty"`
+	PaidItem    string           `json:"paid_item,omitempty"`
 	ReloadTicks uint32           `json:"reload_ticks"`
 	Aggressor   uint32           `json:"aggressor_ticks"`
 	CooldownMs  map[string]int64 `json:"cooldown_ms,omitempty"`
@@ -490,7 +492,7 @@ func (s *Server) travellerLocked(c *client, row store.Player, pos sim.Vec) trave
 	token := row.Token
 	row.Token, row.Pos, row.Safe = "", [3]float64(pos), nil
 	w := traveller{CharacterID: c.ident.mesh.char.ID, OldID: c.id, Seat: c.seat, Row: row, Vitals: c.vitals,
-		InHand: c.entity.EquippedWeapon, Magazine: c.entity.Magazine, ReloadTicks: ticksLeft(c.entity.ReloadUntil, s.tickNo),
+		InHand: c.entity.EquippedWeapon, Magazine: c.entity.Magazine, Paid: c.entity.Paid, PaidItem: c.entity.PaidItem, ReloadTicks: ticksLeft(c.entity.ReloadUntil, s.tickNo),
 		Aggressor: ticksLeft(c.aggressorUntil, s.tickNo), WieldMelee: c.wieldMelee.Load(), CooldownMs: map[string]int64{}}
 	for item, until := range c.cooldowns {
 		if left := time.Until(until); left > 0 {

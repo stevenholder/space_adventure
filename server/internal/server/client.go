@@ -60,6 +60,8 @@ type entity struct {
 	// (internal/server/cmd.go, OpReload).
 	EquippedWeapon string // last primary item id observed, to detect a re-equip
 	Magazine       int
+	Paid           int       // how many of them came out of the bag: only those go back into it
+	PaidItem       string    // and what they are
 	LastFireTick   uint32    // tick of the last accepted shot (0 = never fired)
 	FiringTick     uint32    // tick a shot last resolved, for the snapshot's firing flag
 	LastSwingTick  uint32    // tick+1 of the last accepted melee swing (0 = never)

@@ -648,10 +648,10 @@ func (s *Server) drainRevives(due []revived) {
 	}
 }
 
-// downedAllowed are the cmds a downed player may still send: looking at
-// the bag and sheet, talking, the party, giving up, cancelling. Everything
-// else (use, shops, crafting, gathering, chests, equipping, dropping,
-// placing) is refused `downed`.
+// downedAllowed are the cmds a downed player may still send, and a dead one
+// until the respawn: looking at the bag and sheet, talking, the party, giving
+// up, cancelling. Everything else (use, shops, crafting, gathering, chests,
+// loot, equipping, dropping, placing) is refused `downed` or `dead`.
 var downedAllowed = map[uint16]bool{
 	protocol.OpInventory: true, protocol.OpSkills: true, protocol.OpChat: true,
 	protocol.OpPartyInvite: true, protocol.OpPartyRespond: true, protocol.OpPartyLeave: true,
@@ -659,17 +659,21 @@ var downedAllowed = map[uint16]bool{
 	protocol.OpGiveUp: true, protocol.OpGatherCancel: true, protocol.OpWield: true,
 }
 
-// downedRefusal is the cmd gate: a refusal for a downed player's cmd that
-// is not allowed, ok=false to let it through.
+// downedRefusal is the cmd gate: a refusal for a downed or dead player's cmd
+// that is not allowed, ok=false to let it through.
 func (s *Server) downedRefusal(c *client, req protocol.Cmd) (protocol.CmdResult, bool) {
 	s.mu.Lock()
-	downed := c.vitals.Downed()
+	downed, dead := c.vitals.Downed(), c.vitals.Dead()
 	s.mu.Unlock()
-	if !downed || downedAllowed[req.Opcode] {
+	if !downed && !dead || downedAllowed[req.Opcode] {
 		return protocol.CmdResult{}, false
 	}
+	why := "downed"
+	if dead {
+		why = "dead"
+	}
 	return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRefused,
-		Data: encodeJSON(map[string]string{"reason": "downed"})}, true
+		Data: encodeJSON(map[string]string{"reason": why})}, true
 }
 
 // ---- the bank -------------------------------------------------------------

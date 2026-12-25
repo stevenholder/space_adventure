@@ -25,7 +25,7 @@ func gunsmithWorld(t *testing.T) (cmdWorld, store.Stack, store.Stack, *uint32) {
 	p := &store.Player{Inventory: []store.Stack{gun, att, {Item: "ammo.cell", Qty: 100}, {Item: "ammo.cell.ap", Qty: 5}},
 		Equipped: map[string]store.Stack{"primary": gun}}
 	tick := uint32(1000)
-	w := cmdWorld{Player: p, Reg: reg, Ent: &entity{EquippedWeapon: fmt.Sprintf("weapon.pulse#%d", gun.UID), Magazine: 12},
+	w := cmdWorld{Player: p, Reg: reg, Ent: &entity{EquippedWeapon: fmt.Sprintf("weapon.pulse#%d", gun.UID), Magazine: 12, Paid: 12, PaidItem: "ammo.cell"},
 		Tick: func() uint32 { return tick }}
 	return w, gun, att, &tick
 }
@@ -113,6 +113,37 @@ func TestAmmoOpAndReloadChannel(t *testing.T) {
 	}
 	if res, out := gsCmd(t, w, protocol.OpAmmo, fmt.Sprintf(`{"weapon":%d,"type":"mat.scrap"}`, gun.UID)); string(out["reason"]) != `"wrong_ammo"` {
 		t.Errorf("scrap: %d %s", res.Status, res.Data)
+	}
+}
+
+// The rounds a gun has when it is taken in hand never come into the bag, and
+// those of one gun are not another's: no order of ops makes rounds.
+func TestUnloadMakesNoRounds(t *testing.T) {
+	w, gun, _, _ := gunsmithWorld(t)
+	count := func(item string) int { return sim.CountItem(w.Player, item) }
+	ammo := func(kind string) {
+		t.Helper()
+		if res, _ := gsCmd(t, w, protocol.OpAmmo, fmt.Sprintf(`{"weapon":%d,"type":%q}`, gun.UID, kind)); res.Status != protocol.StatusOK {
+			t.Fatalf("ammo %s: %d %s", kind, res.Status, res.Data)
+		}
+	}
+	w.Ent.Magazine, w.Ent.Paid = 30, 0 // as fireLocked leaves a gun it finds new in the hand
+	ammo("ammo.cell.ap")
+	if n := count("ammo.cell"); n != 100 || w.Ent.Magazine != 0 {
+		t.Fatalf("a gun taken in hand gave %d rounds", n-100)
+	}
+	ammo("ammo.cell")
+	w.Ent.Magazine, w.Ent.Paid = 20, 0
+	gsCmd(t, w, protocol.OpReload, `{}`) // 10 of them
+	ammo("ammo.cell.ap")
+	if n := count("ammo.cell"); n != 100 {
+		t.Fatalf("%d cells after a reload and an unload, want the 100 there were", n)
+	}
+	gsCmd(t, w, protocol.OpReload, `{}`) // the 5 AP
+	w.Ent.PaidItem = "ammo.dart"         // as if another gun had loaded them
+	ammo("ammo.cell")
+	if n := count("ammo.cell.ap"); n != 0 {
+		t.Fatalf("another gun's rounds came back as %d AP", n)
 	}
 }
 

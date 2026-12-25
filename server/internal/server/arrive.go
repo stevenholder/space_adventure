@@ -383,7 +383,7 @@ func (s *Server) activate(transfer string, snap *shipSnapshot, got []*mesh.Taken
 		st := sim.SpawnState(s.terrain)
 		st.Pos, st.Vel, st.Grounded = sim.ComposeSeat(sim.VehicleDef(ship), sim.Vec(ship.Pos), sim.Quat(ship.Quat), w.Seat), snap.Vel, false
 		c.entity = &entity{ID: c.id, Name: SanitizeName(t.Row.Name, c.id), Body: t.Row.Body, Hair: t.Row.Hair, Skin: t.Row.Skin, Suit: t.Row.Suit,
-			State: st, PrevLook: st.Facing, Health: w.Vitals.Health, EquippedWeapon: w.InHand, Magazine: w.Magazine,
+			State: st, PrevLook: st.Facing, Health: w.Vitals.Health, EquippedWeapon: w.InHand, Magazine: w.Magazine, Paid: w.Paid, PaidItem: w.PaidItem,
 			ReloadUntil: s.tickNo + w.ReloadTicks}
 		if t.Row.AccountID == "" { // a guest has no looks
 			c.entity.Body, c.entity.Hair, c.entity.Skin, c.entity.Suit = "", "", "", ""

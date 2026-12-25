@@ -1772,6 +1772,9 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	if res, refused := s.draggingRefusal(c, req); refused {
 		return res
 	}
+	if res, refused := s.downedRefusal(c, req); refused {
+		return res // a downed or dead body uses no items and touches nothing
+	}
 	switch req.Opcode {
 	case protocol.OpPartyInvite, protocol.OpPartyRespond, protocol.OpPartyLeave:
 		return s.partyCmd(c, req)
@@ -1791,9 +1794,6 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	if s.inSpace() && (req.Opcode == protocol.OpDrop || req.Opcode == protocol.OpPlace) { // onto what?
 		return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRefused,
 			Data: encodeJSON(map[string]string{"reason": "no_ground"})}
-	}
-	if res, refused := s.downedRefusal(c, req); refused {
-		return res // Phase 31: a downed body uses no items and touches nothing
 	}
 	switch req.Opcode {
 	case protocol.OpVehicleLock:
@@ -2263,7 +2263,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 
 	if primary != c.entity.EquippedWeapon {
 		c.entity.EquippedWeapon = primary
-		c.entity.Magazine = switchMagazine(s.reg, snap.Equipped[slotPrimary], wp)
+		c.entity.Magazine, c.entity.Paid = switchMagazine(s.reg, snap.Equipped[slotPrimary], wp), 0
 		c.entity.Bloom.Reset() // a weapon switch starts a fresh cone (GDD "Cone of fire")
 		c.entity.ReloadUntil = 0
 	}
@@ -2283,6 +2283,7 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 	dir := sim.Vec{float64(f.Dir[0]), float64(f.Dir[1]), float64(f.Dir[2])}
 
 	c.entity.Magazine--
+	c.entity.Paid = min(c.entity.Paid, c.entity.Magazine) // the others go first
 	c.entity.LastFireTick = tick
 	c.entity.FiringTick = tick
 
