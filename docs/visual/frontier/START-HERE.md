@@ -3,6 +3,8 @@
 
 [Claude Opus implementation prompt — start with Stillwater](STILLWATER-OPUS.md)
 
+[Three faction capitals and orbital stations • maps and concept art](capitals/README.md) · [Offline gallery](capitals/index.html)
+
 [Stillwater site plans, bridge elevation and seven concept views](stillwater/README.md)
 
 [Sailbank, Beacon, Buoy and the rest of the Stillwater approaches](approaches/README.md) · [Offline site viewer](approaches/index.html)
