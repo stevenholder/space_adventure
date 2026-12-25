@@ -2910,6 +2910,12 @@ avionics, 8 s, value 160, 2.5 kg) and its picture, the cutter's; the key L; an a
 shares the banner with "taken"; a synthesized siren and an amber flash; and that a
 stranger's vehicle does not show it is locked before one tries it.
 
+## Hangars: storing vehicles at a port (#518, decided 2026-12-25; defaults open to review)
+
+Owners put their vehicles away and bring them out at a port's kiosk, by a lift, and see
+all of them in a tab of the backpack. A vehicle is stored at one port and stays there.
+Rules, record, wire, slices H0 to H6 and criteria C282 to C291 are in `docs/HANGARS.md`.
+
 ## Buggy and utility rover (defaults chosen 2026-12-24, open to review)
 
 - Buggy: one seat, 150 kg, Construction 3, 20 s, Chassis, Wheel Set and Motor,

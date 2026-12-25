@@ -13,6 +13,7 @@ this repo.
 | Visual direction, brand, world, factions, UI standards, VIS roadmap | `docs/visual/` (start at `ART_BIBLE.md`; work order in `ART_ROADMAP.md`) |
 | Rules as built | `docs/GDD.md`, `docs/PROTOCOL.md`, `docs/RECIPE-TREE.md` |
 | Contract for vehicles, being built (#309) | `docs/VEHICLES.md` |
+| Contract for hangars: storing vehicles at a port, not built yet (#518) | `docs/HANGARS.md` |
 | Contract for moves, shown actions and dragging, being built (#496) | `docs/MOVES.md` |
 | Contract for the 5 km Contested Frontier, being built (#128) | `docs/FRONTIER.md` |
 | Contract for player limits and queues, not built yet (#483) | `docs/PLAYER-LIMITS.md` |

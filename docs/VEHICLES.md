@@ -191,7 +191,8 @@ data: better locks as a part to fit, better kits, a tracker, remote unlocking.
 - *Default:* a vehicle that nobody has sat in or opened for **7 days** is towed.
 - **Towed** means it has no position for now. It stands at its owner's dock, or at
   the port if they have none, the next time the owner signs in to that place. The
-  hold is untouched.
+  hold is untouched. [HANGARS](HANGARS.md) (#518, not built yet) will replace this: stored at a port,
+  and brought out there.
 - A towed vehicle that belongs to nobody is removed with what is in it.
 - When a character is deleted, their vehicles become nobody's.
 
