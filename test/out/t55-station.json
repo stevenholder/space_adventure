@@ -13,7 +13,7 @@
   {
    "name": "ada lands on the deck, upright",
    "ok": true,
-   "detail": "-18.85,0.00,16.01"
+   "detail": "-24.52,0.00,16.19"
   },
   {
    "name": "ada steps out",
@@ -23,7 +23,7 @@
   {
    "name": "bo lands on the deck, upright",
    "ok": true,
-   "detail": "22.13,0.00,14.24"
+   "detail": "24.44,0.00,16.17"
   },
   {
    "name": "bo steps out",
@@ -38,7 +38,7 @@
   {
    "name": "the field at the mouth holds a body in",
    "ok": true,
-   "detail": "-3.30,0.00,23.65"
+   "detail": "-2.29,0.00,23.65"
   },
   {
    "name": "the floor is flat all the way",
@@ -53,7 +53,7 @@
   {
    "name": "back at the station, on foot, where it stood",
    "ok": true,
-   "detail": "2.06,0.00,-13.89"
+   "detail": "2.14,0.00,-13.84"
   },
   {
    "name": "with the same bag",
@@ -73,7 +73,7 @@
   {
    "name": "and flies out of the mouth",
    "ok": true,
-   "detail": "-19,16,80"
+   "detail": "-25,16,82"
   },
   {
    "name": "home to Haven",
