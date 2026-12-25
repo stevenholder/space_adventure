@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Generate the Phase 12 artisan-loop props and hand tools (ROADMAP task 11).
+"""Generate the Phase 12 artisan-loop props (ROADMAP task 11).
 
-Four files from one script, like the old gen_kit.py (retired by Phase 25):
+Two files from one script, like the old gen_kit.py (retired by Phase 25):
 
     props/node_crystal.glb      prop.node.crystal    hex prisms out of a rock
     props/wreck.glb             prop.wreck           sheared stabilizer, exposed ribs
-    weapons/drill.glb           tool.drill           hand drill, grip/muzzle
-    weapons/cutter.glb          tool.cutter          plasma cutter, grip/muzzle
 
 Contract (art/README.md): base at the origin, up +Y, faces -Z, flat-shaded
 vertex colours under one white double-sided material, every model under
@@ -14,10 +12,7 @@ vertex colours under one white double-sided material, every model under
 Phase 25 (tools/bpy/props_vendor.py); the crystal node stays here, own art,
 because the free Nature tier ships no crystals.
 
-The hand tools follow weapon.pulse: -Z forward, the pistol grip bottoming
-out at y=0, and two translation-only mount nodes -- `grip`
-(the client lines it up with hand.r) and `muzzle` (the working tip at the
--Z end).
+The hand tools that were here are tools/bpy/tools.py's now.
 
 Deterministic: placements are written constants; the rock jitter comes from
 glb.Rng with a fixed seed per node, so every clone regenerates byte-identical
@@ -44,11 +39,6 @@ CRYSTAL_CORE = (0.88, 0.98, 1.00)    # the lit core: the tips and the inner shar
 SCRAP_DARK = (0.34, 0.36, 0.39)
 
 STEEL = (0.64, 0.66, 0.70)
-
-YELLOW = (0.93, 0.72, 0.10)
-ORANGE = (0.91, 0.42, 0.09)
-BIT = (0.72, 0.74, 0.78)
-HANDLE = (0.15, 0.15, 0.17)
 
 
 # ---- helpers ---------------------------------------------------------------
@@ -217,62 +207,7 @@ def build_wreck():
     return panel
 
 
-# ---- hand tools ------------------------------------------------------------
-
-def taper(z0, r0, z1, cy, color, sides=4):
-    """Square spike along -Z: a ring of `sides` at z0 closing to a point at
-    z1. `sides` side tris + `sides` back-cap tris."""
-    step = 2.0 * math.pi / sides
-    ring = [(r0 * math.cos(i * step + step / 2.0),
-             cy + r0 * math.sin(i * step + step / 2.0), z0)
-            for i in range(sides)]
-    tip = (0.0, cy, z1)
-    tris = cap(ring, tip, (0.0, 0.0, -1.0), color)
-    tris += cap(ring, (0.0, cy, z0), (0.0, 0.0, 1.0), color)
-    return tris
-
-
-DRILL_GRIP = (0.0, 0.035, 0.03)
-DRILL_MUZZLE = (0.0, 0.085, -0.35)
-
-
-def build_drill():
-    t = []
-    t += box(0.0, 0.085, -0.04, 0.08, 0.07, 0.28, YELLOW)     # body
-    t += box(0.0, 0.035, 0.03, 0.05, 0.07, 0.06, HANDLE)      # pistol grip
-    t += box(0.0, 0.05, -0.02, 0.02, 0.03, 0.02, HANDLE)      # trigger
-    t += box(0.0, 0.10, 0.11, 0.07, 0.05, 0.06, HANDLE)       # motor cap
-    t += box(0.0, 0.085, -0.205, 0.05, 0.05, 0.05, BIT)       # chuck
-    t += taper(-0.23, 0.014, -0.35, 0.085, BIT)               # bit
-    t += box(0.0, 0.125, -0.04, 0.03, 0.01, 0.20, HANDLE)     # top strip
-    return t
-
-
-CUTTER_GRIP = (0.0, 0.035, 0.06)
-CUTTER_MUZZLE = (0.0, 0.085, -0.30)
-
-
-def build_cutter():
-    t = []
-    t += box(0.0, 0.085, -0.04, 0.09, 0.08, 0.22, ORANGE)     # body
-    t += box(0.0, 0.035, 0.06, 0.05, 0.07, 0.06, HANDLE)      # rear grip
-    t += box(0.075, 0.09, -0.02, 0.06, 0.03, 0.03, HANDLE)    # side handle
-    t += box(0.0, 0.14, -0.02, 0.05, 0.03, 0.14, HANDLE)      # gas cell
-    t += box(0.0, 0.085, -0.18, 0.05, 0.05, 0.06, BIT)        # nozzle collar
-    t += taper(-0.21, 0.016, -0.30, 0.085, BIT)               # nozzle
-    t += box(0.0, 0.05, -0.02, 0.02, 0.03, 0.02, HANDLE)      # trigger
-    return t
-
-
 # ---- output ----------------------------------------------------------------
-
-def _tool(asset_id, tris, grip, muzzle):
-    node = Node(asset_id)
-    node.add("opaque", tris)
-    node.child("grip", grip)
-    node.child("muzzle", muzzle)
-    return node
-
 
 def _prop(asset_id, tris):
     node = Node(asset_id)
@@ -283,10 +218,6 @@ def _prop(asset_id, tris):
 FILES = {
     "props/node_crystal.glb": lambda: _prop("prop.node.crystal", build_crystal()),
     "props/wreck.glb": lambda: _prop("prop.wreck", build_wreck()),
-    "weapons/drill.glb":
-        lambda: _tool("tool.drill", build_drill(), DRILL_GRIP, DRILL_MUZZLE),
-    "weapons/cutter.glb":
-        lambda: _tool("tool.cutter", build_cutter(), CUTTER_GRIP, CUTTER_MUZZLE),
 }
 
 

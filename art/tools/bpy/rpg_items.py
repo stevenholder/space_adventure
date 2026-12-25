@@ -1,5 +1,5 @@
 #!/usr/bin/env -S blender -b --python
-"""Hand weapons and throwables: Quaternius Ultimate RPG pack (CC0) -> build/rpg/<id>.raw.glb.
+"""Throwables: Quaternius Ultimate RPG pack (CC0) -> build/rpg/<id>.raw.glb.
 
     blender -b --python tools/bpy/rpg_items.py        (run from art/; npm run rpg)
 
@@ -8,13 +8,8 @@ ships flat models whose materials carry only names (every base colour is 0.8
 grey), so each model is:
   1. imported, its materials recoloured by NAME from PALETTE (sRGB in,
      linear out -- Principled wants linear);
-  2. scaled to `length` metres along its long axis;
-  3. turned into the frame every held item uses (art/README.md): the blade or
-     haft along glTF -Z (Blender +Y) out of the fist, the edge / axe bit /
-     hammer face toward glTF +Y (Blender +Z), the GRIP point at the origin.
-     Pack frame: length along +Z, edge toward +X, flat across Y;
-  4. exported. tools/rpg_items.mjs adds the mount empties (`grip`, `muzzle`
-     = the tip, `fore` = the second hand on a two-hander) and the manifest rows.
+  2. scaled to `height` metres;
+  3. exported. tools/rpg_items.mjs adds the `grip` empty and the manifest rows.
 
 The frag grenade is not in the pack; it is built here from primitives.
 Throwables stay upright (glTF +Y up), centred on their middle.
@@ -40,20 +35,6 @@ PALETTE = {
 }
 LIQUID_GLOW = 0.6   # liquids glow a little: a flask reads as full at a distance
 
-# id: pack file, length (m) along the long axis, grip in PACK-z (the pack's
-# own units, measured from the width profile along z). A two-hander (`fore`)
-# puts its second hand SPACING metres down the haft from the grip: the same
-# spacing human.py's two-handed poses close the left fist at
-# (MELEE_SPACING), so one set of clips holds every two-hander.
-SPACING = 0.18
-WEAPONS = {
-    "melee.dagger": dict(src="Dagger", length=0.38, grip=-0.12),
-    "melee.sword": dict(src="Sword", length=0.95, grip=-0.10),
-    "melee.axe": dict(src="Axe_small", length=0.62, grip=-0.30),
-    "melee.greatsword": dict(src="Sword_big", length=1.45, grip=0.38, fore=True),
-    "melee.greataxe": dict(src="Axe_Double", length=1.10, grip=0.20, fore=True),
-    "melee.hammer": dict(src="Hammer_Double", length=1.20, grip=0.45, fore=True),
-}
 THROWN = {
     "throw.fire": dict(src="Potion1_Filled", height=0.20),
     "throw.acid": dict(src="Potion9_Filled", height=0.18),
@@ -118,23 +99,6 @@ def export(oid, meta):
     print(f"rpg_items: {oid} -> {path}")
 
 
-def weapon(oid, w):
-    o = load(w["src"])
-    z0, z1 = extent(o, 2)
-    k = w["length"] / (z1 - z0)
-    # pack (x edge, y flat, z length) -> Blender (x flat, y length, z edge),
-    # grip at the origin. A cyclic permutation: a proper rotation.
-    turn = Matrix(((0, 1, 0, 0), (0, 0, 1, 0), (1, 0, 0, 0), (0, 0, 0, 1)))
-    o.data.transform(Matrix.Scale(k, 4) @ turn @ Matrix.Translation((0, 0, -w["grip"])))
-    o.name = oid
-    # Mounts in glTF coordinates (Blender (x, y, z) -> glTF (x, z, -y)).
-    tip = (z1 - w["grip"]) * k
-    mounts = {"grip": [0, 0, 0], "muzzle": [0, 0, round(-tip, 4)]}
-    if w.get("fore"):
-        mounts["fore"] = [0, 0, SPACING]
-    export(oid, {"mounts": mounts, "hands": 2 if "fore" in w else 1, "length": w["length"]})
-
-
 def thrown(oid, t):
     o = load(t["src"])
     z0, z1 = extent(o, 2)
@@ -196,8 +160,6 @@ def frag():
 
 
 def main():
-    for oid, w in WEAPONS.items():
-        weapon(oid, w)
     for oid, t in THROWN.items():
         thrown(oid, t)
     frag()

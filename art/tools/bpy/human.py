@@ -2725,14 +2725,14 @@ def digits_basis(rig, kind, side, geo, M, fing, th):
 
 # ---- contact grips, melee (Phase 27) -----------------------------------------
 # The same construction on a hand weapon's real mesh (art/items/<id>.glb,
-# rpg_items.py's frame: blade or haft along +Y out of the fist, edge +Z,
+# melee.py's frame: blade or haft along +Y out of the fist, edge +Z,
 # `grip` at the origin, `fore` the second hand on a two-hander): a hammer
 # grip -- the haft along the knuckle row, the thumb side toward the blade,
 # the knuckles toward the edge, the blade leaning GRIP_LEAN past square to a
 # straight wrist; the four fingers close round it in one row; the thumb the
 # other way round, across them.
 # One-handers share the sword's hilt, two-handers the greatsword's (both
-# hilts ~4 cm thick; rpg_items.py SPACING puts every `fore` 0.18 m down).
+# hilts ~4 cm thick, melee.py R1 and R2; its SPACING puts every `fore` 0.18 m down).
 MELEE_ASSET = {"melee": "melee.sword", "melee2h": "melee.greatsword"}
 _BLADES = {}
 
@@ -2744,7 +2744,7 @@ class Blade:
     def __init__(self, kind):
         from mathutils.bvhtree import BVHTree
         before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(ART, "items", MELEE_ASSET[kind] + ".glb"))
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ART, "items", MELEE_ASSET[kind].replace(".", "_") + ".glb"))
         new = [o for o in bpy.data.objects if o not in before]
         update()
         verts, polys, self.nodes = [], [], {}
@@ -3105,7 +3105,7 @@ def put_cradle(rig, side, W, h, pole):
 # (the knuckle row, thumb side), made square to knuckles = middle_01 - hand.
 # Poses below say where the fist goes and where the blade/edge point; the
 # client hangs the weapon on hand.r along that frame, so the clip IS the hold.
-MELEE_SPACING = 0.18   # a two-hander: the left fist this far down the haft (rpg_items.py fore)
+MELEE_SPACING = 0.18   # a two-hander: the left fist this far down the haft (melee.py SPACING)
 
 
 def blade_frame(rig, side):

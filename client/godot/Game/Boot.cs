@@ -2839,14 +2839,15 @@ namespace SpaceAdventure.Game
             var nd = _views.TryGet(node, out var tv) ? _character.Defs.Node(tv.Label) : null;
             if (nd?.Skill == "salvaging" && tv.Root != null)
                 _workFx = WorkEffect.Start(tv.Root, new Vector3(0,.85f,0), (float)dur, hand ? _viewModel : null);
-            bool drill = !hand && _character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill";
+            string tool = _character.Defs.ItemAsset(_character.Worn("tool")) ?? "";
+            bool drill = !hand && tool.StartsWith("tool.drill", StringComparison.Ordinal);   // every drill has its own model
             if (drill && _assets.Has("review.rivet") && nd?.Id == "node.ore.copper" && tv.Model != null)
                 _workFx = WorkEffect.Mine(tv.Root, tv.Model, Eye, (float)dur, _viewModel);
             _gatherHands = hand || drill || nd?.Skill == "salvaging";
             if (_gatherHands)
             {
                 _viewModel.Hold("");
-                _viewModel.StartGather((float)dur, drill, pry: hand && nd?.Skill == "salvaging");
+                _viewModel.StartGather((float)dur, drill ? tool : null, pry: hand && nd?.Skill == "salvaging");
             }
             _channelLabel = nd?.Skill == "salvaging" ? (hand ? "prying" : "cutting") : "drilling";
         }

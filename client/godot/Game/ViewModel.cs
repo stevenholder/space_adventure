@@ -1506,7 +1506,8 @@ void fragment() {
 
         // Server-approved gather only. Keep the drill outside HoldFp: it is
         // never a weapon, never enables aim/fire and never moves the camera.
-        private Node3D _drill;
+        private Node3D _drill, _drillBit;   // the bit is its own node on the working axis
+        private string _drillAsset;
         private Node3D _reviewGrip, _rigDrill, _rigButton;
         private readonly Node3D[] _rigGauge = new Node3D[7];
         internal bool ComparingRig => _rigDrill != null && _reviewGrip != null && _fpIk != null;
@@ -1562,14 +1563,15 @@ void fragment() {
         // Only the offline playtest driver sets this to compare held tool poses.
         internal bool PlaytestToolReady { get; set; }
 
-        public void StartGather(float seconds, bool drill, bool pry = false)
+        /// <summary>The hands work for `seconds`: with the drill whose model id is `drill`, prying, or bare (null).</summary>
+        public void StartGather(float seconds, string drill, bool pry = false)
         {
             if (_kind != HoldKind.Fists || DownedArms || !float.IsFinite(seconds)) return;
             _assembling = false;
             _workRemaining = seconds;
             _workElapsed = 0f;
-            _drilling = drill;
-            _prying = pry && !drill;
+            _drilling = drill != null;
+            _prying = pry && !_drilling;
             if (_prying && _bar == null)
             {
                 _assets.Attach("prop.prybar", _fp, bar =>
@@ -1587,14 +1589,19 @@ void fragment() {
                         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 });
             }
-            if (!drill || _drill != null) return;
-            _assets.Attach("tool.drill", _fp, model =>
+            if (!_drilling || _drillAsset == drill) return;
+            _drill?.QueueFree();     // another drill is worn now
+            _drill = _drillBit = null;
+            _drillAsset = drill;
+            _assets.Attach(drill, _fp, model =>
             {
+                if (_drillAsset != drill) { model.QueueFree(); return; }
                 model.Visible = false;
                 Node3D grip = AssetRegistry.FindNode(model, "grip");
                 if (grip == null) { model.QueueFree(); return; }
                 _drillGrip = model.ToLocal(grip.GlobalPosition);
                 _drill = model;
+                _drillBit = AssetRegistry.FindNode(model, "bit");
                 AssetRegistry.SetLayers(model, _layers);
                 FpOverride(model);
                 foreach (GeometryInstance3D mesh in AssetRegistry.Descendants<GeometryInstance3D>(model))
@@ -1605,7 +1612,7 @@ void fragment() {
         private bool _assembling;
         public void StartAssembly(float seconds)
         {
-            StartGather(seconds, false);
+            StartGather(seconds, null);
             _assembling = true;
         }
 
@@ -1670,14 +1677,15 @@ void fragment() {
                 if (holding) _drill.Visible = false;
                 if (_fpModel != null) _fpModel.Visible = !holding || useRig;
             }
-            if (_bar != null)
-            {
-                _bar.Visible = _prying && _workWeight > 0;
-                if (!_bar.Visible) ReleaseBar();
-            }
+            if (_bar != null) _bar.Visible = _prying && _workWeight > 0;
+            if (_workWeight <= 0 || _bar?.Visible == false && !_drilling) ReleaseBar();
         }
 
-        internal bool Prying => _barGripped && _bar.Visible && _fpIk.Grab[0].HasValue && _fpIk.Grab[1].HasValue;
+        // The working drill in its fist: how far the handle's middle sits over the palm, and the turn
+        // (degrees, camera axes) that lays the fist of fp_unarmed round an upright handle.
+        private static readonly float DrillUp = T("DrillUp", 0.024f);
+        private static readonly Vector3 DrillTurn = TV("DrillTurn", new Vector3(0f, 0f, 45f));
+        internal bool Prying => _barGripped && _bar?.Visible == true && _fpIk.Grab[0].HasValue && _fpIk.Grab[1].HasValue;
         private bool _barGripped;
         private void ReleaseBar()
         {
@@ -1754,6 +1762,7 @@ void fragment() {
             right += new Vector3(-0.01f, 0.015f, -0.045f + 0.004f * Mathf.Sin(28f * _workElapsed)) * w;
             left += new Vector3(0.054f, 0.033f, -0.05f) * w;
             if (_drill == null) return;
+            if (_drillBit != null && _workRemaining > 0f) _drillBit.Rotation = new Vector3(0f, 0f, -40f * _workElapsed);
             // The Rivet review tool hangs below a horizontal carry handle.
             if (PlaytestToolReady) right += new Vector3(.022f, .073f, -.035f) * w;
             Basis aim = Basis.FromEuler(new Vector3(0.075f, 0.23f, 0f)) * Frame.ModelFlip;
@@ -1761,7 +1770,15 @@ void fragment() {
             // otherwise lift the handle through the fingers on channel start.
             float drop = PlaytestToolReady ? .031f : .32f * (1f - w);
             Vector3 at = right + new Vector3(0f, -drop, 0f);
-            _drill.GlobalTransform = _eye.GlobalTransform * frame * new Transform3D(aim, at + Vector3.Up * 0.024f - aim * _drillGrip);
+            _drill.GlobalTransform = _eye.GlobalTransform * frame * new Transform3D(aim, at + Vector3.Up * DrillUp - aim * _drillGrip);
+            if (_reviewGrip == null && _fpIk != null)
+            {
+                var toFists = _fists.GlobalTransform.AffineInverse() * _eye.GlobalTransform * frame;
+                var axes = toFists.Basis.Orthonormalized();
+                var turn = Basis.Identity.Slerp(Basis.FromEuler(DrillTurn * (Mathf.Pi / 180f)), w);
+                _fpIk.Grab[0] = new Transform3D(axes * turn * axes.Inverse(), toFists * right);
+                _barGripped = true;
+            }
             if (_reviewGrip != null)
             {
                 // Keep both palms on their sockets through the feed and recoil.

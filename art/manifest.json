@@ -1733,19 +1733,25 @@
     },
     {
       "id": "tool.drill",
-      "file": "weapons/drill.glb",
-      "tris": 80,
+      "file": "weapons/tool_drill.glb",
+      "tris": 10488,
       "license": "CC0",
-      "source": "tools/gen_nodes.py",
-      "description": "Phase 12 hand drill, the TOOL slot item that opens iron ore nodes. Held like weapon.pulse: -Z forward, pistol grip bottoming out at y=0, 0.49 m long and 0.13 m tall; yellow body, dark grip and motor cap, steel chuck and tapered bit. Mount nodes `grip` (where the right hand holds it) and `muzzle` (the bit tip at the -Z end)."
+      "source": "tools/bpy/tools.py",
+      "description": "Hand Drill, the TOOL item for iron and salvage work: 0.49 m along -Z, white motor housing, orange torque collar, keyless chuck, fluted bit, battery under the grip. Nodes `grip` (where the right hand holds it), `muzzle` (the bit's tip), `bit` (chuck and bit, turned by the client about the working axis).",
+      "source_url": "tools/bpy/tools.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "tool.cutter",
-      "file": "weapons/cutter.glb",
-      "tris": 80,
+      "file": "weapons/tool_cutter.glb",
+      "tris": 11286,
       "license": "CC0",
-      "source": "tools/gen_nodes.py",
-      "description": "Phase 12 plasma cutter, the TOOL slot item that opens wrecks. Held like weapon.pulse: -Z forward, rear grip bottoming out at y=0, 0.39 m long and 0.16 m tall; orange boxy body, dark side handle and gas cell on top, steel collar and short tapered nozzle. Mount nodes `grip` (where the right hand holds it) and `muzzle` (the nozzle tip at the -Z end)."
+      "source": "tools/bpy/tools.py",
+      "description": "Plasma Cutter, the TOOL item that opens wrecks: 0.39 m along -Z, a torch with a gas cell on its back, heat shield, copper nozzle with a lit throat and a stand-off guide, stub handle on the right. Nodes `grip` (where the right hand holds it), `muzzle` (the nozzle's tip).",
+      "source_url": "tools/bpy/tools.py",
+      "author": "Space Adventure",
+      "pbr": true
     },
     {
       "id": "armor.helmet.scout",
@@ -7663,120 +7669,69 @@
     },
     {
       "id": "melee.axe",
-      "description": "1-handed melee weapon, 0.62 m (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack): blade/haft along -Z out of the fist, edge +Y, `grip` at the origin, `muzzle` = tip.",
-      "file": "items/melee.axe.glb",
-      "tris": 966,
-      "surfaces": {
-        "Cylinder.033": [
-          "Steel",
-          "LightWood",
-          "DarkWood",
-          "LightSteel"
-        ]
-      },
+      "description": "Hatchet: 1-handed axe, 0.62 m. Forged bearded head with a hammer poll, orange cheeks with a slot through them and a wide ground bevel, wedged on a white glass-fibre haft, rubber grip. Haft along -Z, edge +Y; nodes `grip` (origin), `muzzle` (tip).",
+      "file": "items/melee_axe.glb",
+      "tris": 7404,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/melee.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/melee.py"
     },
     {
       "id": "melee.dagger",
-      "description": "1-handed melee weapon, 0.38 m (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack): blade/haft along -Z out of the fist, edge +Y, `grip` at the origin, `muzzle` = tip.",
-      "file": "items/melee.dagger.glb",
-      "tris": 726,
-      "surfaces": {
-        "Cylinder.035": [
-          "Steel",
-          "LightWood",
-          "DarkWood",
-          "LightSteel",
-          "DarkSteel"
-        ]
-      },
+      "description": "Shiv: 1-handed blade, 0.38 m. A strip torn off a hull, its paint and rivet holes still on it, one side ground to an edge, the end bound in friction tape under a hose clamp. Blade along -Z, edge +Y; nodes `grip` (origin), `muzzle` (tip).",
+      "file": "items/melee_dagger.glb",
+      "tris": 3004,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/melee.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/melee.py"
     },
     {
       "id": "melee.greataxe",
-      "description": "2-handed melee weapon, 1.1 m (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack): blade/haft along -Z out of the fist, edge +Y, `grip` at the origin, `muzzle` = tip, `fore` = the second hand.",
-      "file": "items/melee.greataxe.glb",
-      "tris": 1556,
-      "surfaces": {
-        "Cylinder.032": [
-          "Steel",
-          "LightWood",
-          "DarkWood",
-          "LightSteel"
-        ]
-      },
+      "description": "Cleaver: 2-handed double-bitted axe, 1.10 m. Two bits cut from hull plate, paint still on, bolted through a steel clamp to a graphite haft with a taped grip. Haft along -Z, edges +Y and -Y; nodes `grip` (origin), `fore` (0, 0, 0.18), `muzzle` (tip).",
+      "file": "items/melee_greataxe.glb",
+      "tris": 10684,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/melee.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/melee.py"
     },
     {
       "id": "melee.greatsword",
-      "description": "2-handed melee weapon, 1.45 m (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack): blade/haft along -Z out of the fist, edge +Y, `grip` at the origin, `muzzle` = tip, `fore` = the second hand.",
-      "file": "items/melee.greatsword.glb",
-      "tris": 830,
-      "surfaces": {
-        "Cylinder.038": [
-          "Steel",
-          "LightWood",
-          "DarkWood",
-          "LightSteel",
-          "DarkSteel"
-        ]
-      },
+      "description": "Greatsword: 2-handed powered blade, 1.45 m. A salvage yard's plate cutter: slotted graphite spine, a lit channel behind the steel edge, white root covers, orange clamp, power cell in the pommel. Blade along -Z, edge +Y; nodes `grip` (origin), `fore` (0, 0, 0.18), `muzzle` (tip).",
+      "file": "items/melee_greatsword.glb",
+      "tris": 10962,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/melee.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/melee.py"
     },
     {
       "id": "melee.hammer",
-      "description": "2-handed melee weapon, 1.2 m (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack): blade/haft along -Z out of the fist, edge +Y, `grip` at the origin, `muzzle` = tip, `fore` = the second hand.",
-      "file": "items/melee.hammer.glb",
-      "tris": 1918,
-      "surfaces": {
-        "Cylinder.036": [
-          "Steel",
-          "LightWood",
-          "DarkWood",
-          "LightSteel"
-        ]
-      },
+      "description": "Maul: 2-handed powered hammer, 1.20 m. A pile driver's head on a haft: eight-sided steel faces, a lit drive ring behind each, white housing, orange collar, power lead up the haft. Haft along -Z, faces +Y and -Y; nodes `grip` (origin), `fore` (0, 0, 0.18), `muzzle` (tip).",
+      "file": "items/melee_hammer.glb",
+      "tris": 11942,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/melee.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/melee.py"
     },
     {
       "id": "melee.sword",
-      "description": "1-handed melee weapon, 0.95 m (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack): blade/haft along -Z out of the fist, edge +Y, `grip` at the origin, `muzzle` = tip.",
-      "file": "items/melee.sword.glb",
-      "tris": 872,
-      "surfaces": {
-        "Cylinder.037": [
-          "Steel",
-          "LightWood",
-          "DarkWood",
-          "LightSteel",
-          "DarkSteel"
-        ]
-      },
+      "description": "Cutlass: 1-handed machete, 0.95 m. Broad milled blade that widens to the front, a wide ground bevel, a dark fuller under the spine, a saw on its back, rubber handle, an orange knuckle bow. Blade along -Z, edge +Y; nodes `grip` (origin), `muzzle` (tip).",
+      "file": "items/melee_sword.glb",
+      "tris": 8267,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/melee.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/melee.py"
     },
     {
       "id": "potion.heal",
@@ -11920,6 +11875,39 @@
       "license": "CC0",
       "source": "tools/bpy/tidemark.py",
       "description": "Orbital floodgate: twin pylons, lintel and beacons round the hangar",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "tool.drill.crude",
+      "file": "weapons/tool_drill_crude.glb",
+      "tris": 11310,
+      "source": "tools/bpy/tools.py",
+      "description": "Crude Drill, the first tool, made by hand from scrap: 0.49 m along -Z. A bare rusty motor clamped to a bent plate, open gears, loose cells under an orange strap, a taped pipe for a grip, a twisted square bar for a bit. Nodes `grip` (where the right hand holds it), `muzzle` (the bar's tip), `bit` (gear, chuck and bar, turned by the client about the working axis).",
+      "license": "CC0",
+      "source_url": "tools/bpy/tools.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "tool.drill.mk2",
+      "file": "weapons/tool_drill_mk2.glb",
+      "tris": 11842,
+      "source": "tools/bpy/tools.py",
+      "description": "Drill Mk II, the TOOL item that bites copper: 0.49 m along -Z, an armoured housing on a graphite frame, side handle, lit drive ring, toothed core bit. Nodes `grip` (where the right hand holds it), `muzzle` (the crown's front), `bit` (the core bit, turned by the client about the working axis).",
+      "license": "CC0",
+      "source_url": "tools/bpy/tools.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "tool.breach",
+      "file": "weapons/tool_breach.glb",
+      "tris": 11422,
+      "source": "tools/bpy/tools.py",
+      "description": "Breach Kit, opens a locked vehicle: 0.39 m along -Z. Four magnetic feet on a frame hold a core drill square to the door; a lit screen and a code probe on a lead do the rest. Nodes `grip` (where the right hand holds it), `muzzle` (the drill's tip).",
+      "license": "CC0",
+      "source_url": "tools/bpy/tools.py",
       "author": "Space Adventure",
       "pbr": true
     }
