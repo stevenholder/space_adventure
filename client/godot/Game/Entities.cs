@@ -412,6 +412,7 @@ namespace SpaceAdventure.Game
             Rekey(_pendingBodies);
             Rekey(_pendingEquipped);
             Rekey(_pendingWorn);
+            _parking.Clear(); // they are under the old ids; what is read by now stays read
             foreach (var kv in _views)
             {
                 kv.Value.Id = kv.Key;
@@ -422,7 +423,8 @@ namespace SpaceAdventure.Game
         /// <summary>
         /// After a crossing a planet's people and things all come at once, far
         /// below, while the ship is flying: one every so often then, its
-        /// models read in the background first. Players and ships are at once.
+        /// models read in the background first. Players are at once, and ships
+        /// as soon as their file is read (MayPark).
         /// </summary>
         public bool Gently;
         private const double GentlyEvery = 0.2;
@@ -430,9 +432,27 @@ namespace SpaceAdventure.Game
         private double _nextMake;
         private IEnumerator<bool> _reading;
 
+        /// <summary>Vehicles whose file is being read, by entity.</summary>
+        private readonly Dictionary<uint, IEnumerator<bool>> _parking = new();
+
+        /// <summary>
+        /// A vehicle comes into view while one flies or drives, and the shuttle's
+        /// file alone takes 100 ms to read (#410): never within a frame.
+        /// </summary>
+        private bool MayPark(uint id)
+        {
+            if (!_parking.TryGetValue(id, out var reading))
+                _parking[id] = reading = ArrivalModels(id).SelectMany(m => _assets.PrepareModel(m)).GetEnumerator();
+            if (reading.MoveNext()) return false;
+            _parking.Remove(id);
+            return true;
+        }
+
         private bool MayMake(uint id)
         {
-            if (!Gently || _pendingTypes[id] is EntityType.Player or EntityType.Ship) return true;
+            ushort type = _pendingTypes[id];
+            if (type == EntityType.Ship || type == EntityType.Vehicle && !Gently) return MayPark(id);
+            if (!Gently || type == EntityType.Player) return true;
             if (_making != 0 && !_pendingTypes.ContainsKey(_making)) _making = 0; // gone meanwhile
             if (_making == 0 && Clock.Now >= _nextMake)
             {
@@ -467,6 +487,7 @@ namespace SpaceAdventure.Game
             _pendingBodies.Remove(id);
             _pendingEquipped.Remove(id);
             _pendingWorn.Remove(id);
+            _parking.Remove(id);
         }
 
         /// <summary>Records a `worn` event ("slot=item") so a body can show its armor.</summary>

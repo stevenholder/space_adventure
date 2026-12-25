@@ -141,9 +141,16 @@ public partial class Boot
 
 public sealed partial class EntityViews
 {
-    /// <summary>Somebody who belongs to a vehicle and is on no wire: sits in `seat` for good.</summary>
-    internal void Crew(EntityView vehicle, VehicleDef.SeatDef seat, string body, string role)
+    /// <summary>
+    /// Somebody who belongs to a vehicle and is on no wire: sits in `seat` for good.
+    /// A step a frame, and nobody else in the next 0.2 s: a person takes 30 to 60 ms
+    /// to make, and their file, if it is the first of them, over a second to read.
+    /// </summary>
+    internal IEnumerable<bool> Crew(EntityView vehicle, VehicleDef.SeatDef seat, string body, string role)
     {
+        foreach (string model in new[] { body, "hair." + HavenLook.For(role)?.Hair })
+            foreach (bool step in _assets.PrepareModel(model)) yield return step;
+        yield return false; // nor in the frame that made the vehicle
         var root = new Node3D { Name = role, Transform = InSeat(seat) };
         vehicle.Root.AddChild(root);
         _assets.Attach(body, root, model =>
@@ -155,6 +162,7 @@ public sealed partial class EntityViews
             view.Anim?.Sit("sit_drive");
             Dress(view);
         });
+        for (double next = Clock.Now + GentlyEvery; Clock.Now < next;) yield return false;
     }
 }
 
@@ -172,6 +180,7 @@ internal sealed partial class ShuttleBody : Node3D
     private float _ramp = -1, _gear = -1, _level = -1, _power;
     private double _aloft = 99;
     private bool _wasOpen, _wasFlying, _seen;
+    private IEnumerator<bool> _boarding; // the crew, until both sit
 
     internal static ShuttleBody Of(EntityView v, EntityViews views, Sfx sfx)
     {
@@ -210,12 +219,13 @@ internal sealed partial class ShuttleBody : Node3D
             AddChild(lamp);
         }
         if (views.Defs.Vehicle(v.Label) is not { Crew: >= 2 } def) return;
-        views.Crew(v, def.Seats[0], "char.player", "npc.haven.pilot");
-        views.Crew(v, def.Seats[1], "char.player.f", "npc.haven.copilot");
+        _boarding = views.Crew(v, def.Seats[0], "char.player", "npc.haven.pilot")
+            .Concat(views.Crew(v, def.Seats[1], "char.player.f", "npc.haven.copilot")).GetEnumerator();
     }
 
     internal void Tend(float dt, FerryNote note, double now, bool aboard)
     {
+        if (_boarding?.MoveNext() == false) _boarding = null;
         bool open = note.Open(now), flying = note.State == FerryNote.Away;
         // One that comes into view in the air has long lifted off.
         _aloft = note.State == FerryNote.Boarding ? 0 : note.State == FerryNote.Away ? _aloft + dt : 99;

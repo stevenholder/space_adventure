@@ -56,7 +56,7 @@ if (part.includes('a')) {
   smooth(r, 'out')
   smooth(r, 'back')
   const sight = r.out.match(/travel: in sight: (.*?)\r?\n/)?.[1]
-  check('space is empty but for the station\'s loaner', sight === 'self, ship.v1 loaner, ship.v1 ours', sight)
+  check('space is empty but for the station\'s loaner', sight?.replace('ship.shuttle ferry, ', '') === 'self, ship.v1 loaner, ship.v1 ours', sight) // the shuttle comes and goes by its timetable
   check('Haven has its people again', r.num(/(\d+) views, terrain/) > 10, `${r.num(/(\d+) views, terrain/)} views`)
 }
 
