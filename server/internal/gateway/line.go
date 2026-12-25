@@ -5,9 +5,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promauto"
-
 	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
@@ -23,17 +20,6 @@ const (
 	askAgain = time.Second
 	// tellEvery is how often a waiting player hears something at least.
 	tellEvery = 5 * time.Second
-	// guessFrom is how much of the past the expected wait is guessed from.
-	guessFrom = 10 * time.Minute
-)
-
-var (
-	waiting = promauto.NewGaugeVec(prometheus.GaugeOpts{Name: "space_adventure_line",
-		Help: "Players waiting to log in, by what for: game, or a place."}, []string{"for"})
-	waited = promauto.NewHistogram(prometheus.HistogramOpts{Name: "space_adventure_line_wait_seconds",
-		Help: "How long those who had to wait did, until they were let in.", Buckets: []float64{1, 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200}})
-	lineEnds = promauto.NewCounterVec(prometheus.CounterOpts{Name: "space_adventure_line_ends_total",
-		Help: "How waiting in the line ended: in, gave_up, lost (and did not come back), turned_away (no room in the line, or a game that cannot wait), error."}, []string{"how"})
 )
 
 // spot is a character's place in the line.
@@ -66,12 +52,12 @@ type line struct {
 	here   map[string]int     // characters with a connection, and those being let in
 	world  map[string]string  // characters in the world and their place, as last read
 	full   map[door]time.Time // where there was no room, and when to ask again
-	let    map[string][]time.Time
+	let    map[string]*limits.Pace
 	seen   map[string]bool // what `waiting` has a number for
 }
 
 func newLine() *line {
-	return &line{here: map[string]int{}, full: map[door]time.Time{}, let: map[string][]time.Time{}, seen: map[string]bool{}}
+	return &line{here: map[string]int{}, full: map[door]time.Time{}, let: map[string]*limits.Pace{}, seen: map[string]bool{}}
 }
 
 // in counts a character that needs no turn, until out.
@@ -124,7 +110,7 @@ func (l *line) join(p *stream, r mesh.Route) (s *spot, old *stream) {
 		l.spots[i], old = s, o.client
 	} else {
 		if len(l.spots) >= l.limits.Now().Line {
-			lineEnds.WithLabelValues("turned_away").Inc()
+			limits.LineEnds.WithLabelValues("turned_away").Inc()
 			return nil, nil
 		}
 		at := len(l.spots)
@@ -152,11 +138,10 @@ func (l *line) answer(s *spot, code int) {
 		delete(l.full, door{s.place, true}) // room for anybody is room for them
 		l.remove(s)
 		if s.waits {
-			lineEnds.WithLabelValues("in").Inc()
-			waited.Observe(now.Sub(s.since).Seconds())
-			l.let[""] = append(l.let[""], now)
-			if s.place != "" {
-				l.let[s.place] = append(l.let[s.place], now)
+			limits.LineEnds.WithLabelValues("in").Inc()
+			limits.Waited.Observe(now.Sub(s.since).Seconds())
+			for _, of := range slices.Compact([]string{"", s.place}) {
+				*l.pace(of) = append(*l.pace(of), now)
 			}
 		}
 	case mesh.CloseNoRoom:
@@ -167,7 +152,7 @@ func (l *line) answer(s *spot, code int) {
 		l.leaveHere(s.char)
 		l.remove(s)
 		if s.waits {
-			lineEnds.WithLabelValues("error").Inc()
+			limits.LineEnds.WithLabelValues("error").Inc()
 		}
 	}
 	l.serve(now)
@@ -187,7 +172,7 @@ func (l *line) leave(s *spot, how string) {
 	if how == "lost" {
 		s.client, s.gone = nil, time.Now()
 	} else if l.remove(s) {
-		lineEnds.WithLabelValues(how).Inc()
+		limits.LineEnds.WithLabelValues(how).Inc()
 	}
 	l.serve(time.Now())
 }
@@ -207,7 +192,7 @@ func (l *line) serve(now time.Time) {
 	l.spots = slices.DeleteFunc(l.spots, func(s *spot) bool {
 		late := s.client == nil && now.Sub(s.gone) > keepFor
 		if late {
-			lineEnds.WithLabelValues("lost").Inc()
+			limits.LineEnds.WithLabelValues("lost").Inc()
 		}
 		return late
 	})
@@ -253,7 +238,7 @@ func (l *line) serve(now time.Time) {
 		s.turn <- struct{}{}
 	}
 	for what := range l.seen {
-		waiting.WithLabelValues(what).Set(0)
+		limits.Waiting.WithLabelValues(what).Set(0)
 	}
 	for what, of := range all {
 		name := what.For
@@ -261,28 +246,22 @@ func (l *line) serve(now time.Time) {
 			name = what.Place
 		}
 		l.seen[name] = true
-		waiting.WithLabelValues(name).Set(float64(of))
+		limits.Waiting.WithLabelValues(name).Set(float64(of))
 	}
 	for _, s := range l.spots {
 		if !s.asking {
 			s.state.Of = all[protocol.Queue{For: s.state.For, Place: s.state.Place}]
-			s.state.Seconds = l.guess(s.state, now)
+			s.state.Seconds = l.pace(s.state.Place).Wait(s.state.Position, now)
 		}
 	}
 }
 
-// guess is how long until it is the turn of who stands there, from how fast
-// the line moved of late. 0: too little happened to say.
-func (l *line) guess(q protocol.Queue, now time.Time) int {
-	let := l.let[q.Place]
-	for len(let) > 0 && now.Sub(let[0]) > guessFrom {
-		let = let[1:]
+// pace is how fast those who wait for a place get in, "" for the game.
+func (l *line) pace(place string) *limits.Pace {
+	if l.let[place] == nil {
+		l.let[place] = &limits.Pace{}
 	}
-	l.let[q.Place] = let
-	if len(let) < 3 {
-		return 0
-	}
-	return max(1, int(now.Sub(let[0]).Seconds()/float64(len(let))*float64(q.Position)))
+	return l.let[place]
 }
 
 // tell is what a waiting player is told now.

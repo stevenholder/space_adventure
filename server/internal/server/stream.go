@@ -48,7 +48,7 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 		}
 		l := newLink(conn, r)
 		l.stream, l.char, l.epoch, l.room = true, h.CharacterID, h.Epoch, h.Room
-		l.travel = r.URL.Query().Get("mesh") == "1"
+		l.travel, l.queue = r.URL.Query().Get("mesh") == "1", r.URL.Query().Get("queue") == "1"
 		if h.Transfer == "" {
 			s.serve(l, r)
 			return
@@ -65,10 +65,10 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 		c.reader(l)
 	})
 	mux.HandleFunc("POST "+mesh.ReservePath, s.callHandler(secret, s.expect))
-	mux.HandleFunc("POST "+mesh.CancelPath, s.callHandler(secret, s.unexpect))
-	mux.HandleFunc("POST "+mesh.PreparePath, s.callHandler(secret, s.prepare))
-	mux.HandleFunc("POST "+mesh.NeighboursPath, s.callHandler(secret, s.hear))
-	mux.HandleFunc("POST "+mesh.EndPath, s.callHandler(secret, s.endSessions))
+	mux.HandleFunc("POST "+mesh.CancelPath, s.callHandler(secret, whyNot(s.unexpect)))
+	mux.HandleFunc("POST "+mesh.PreparePath, s.callHandler(secret, whyNot(s.prepare)))
+	mux.HandleFunc("POST "+mesh.NeighboursPath, s.callHandler(secret, whyNot(s.hear)))
+	mux.HandleFunc("POST "+mesh.EndPath, s.callHandler(secret, whyNot(s.endSessions)))
 	mux.HandleFunc("POST "+mesh.IdlePath, s.serveIdlers(secret))
 	mux.HandleFunc("POST "+mesh.GuestPath, func(w http.ResponseWriter, r *http.Request) {
 		var g mesh.Guest

@@ -70,8 +70,10 @@ type meshState struct {
 	noTravel bool
 	trips    map[uint32]*trip     // on their way out, by ship
 	expect   map[string]*expected // on their way in, by transfer
-	crossing sync.WaitGroup       // decisions under way
-	late     sync.Mutex           // one recoverLate at a time
+	line     []*berth             // those that wait for room, berths.go
+	pace     limits.Pace
+	crossing sync.WaitGroup // decisions under way
+	late     sync.Mutex     // one recoverLate at a time
 	// Ships across a border (neighbours.go). Under s.mu; feeds is never changed.
 	feeds  map[*defs.Place]chan *neighbourFrame
 	told   map[*defs.Place]bool  // whether the last frame there had any

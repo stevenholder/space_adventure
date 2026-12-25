@@ -118,6 +118,7 @@ const TESTS = [
   { name: 't60', file: 't60-ferry.mjs', mode: 'bare', start: STD, space: true, min: 11 },
   { name: 't59', file: 't59-cruise.mjs', mode: 'bare', start: STD, space: true, min: 8 },
   { name: 't66', file: 't66-login-line.mjs', mode: 'bare', start: STD, space: true, limits: { players: 3, idle_minutes: 0.1 }, min: 4 },
+  { name: 't67', file: 't67-arrival-line.mjs', mode: 'bare', start: STD, space: true, limits: { places: { space: { cap: 1, reserve: 0 } } }, min: 5 },
   { name: 't61', file: 't61-body-build.mjs', mode: 'self', min: 3 },
   // The same with the real client; needs the editor.
   ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true }] : []),

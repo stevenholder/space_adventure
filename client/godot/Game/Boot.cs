@@ -2440,6 +2440,8 @@ namespace SpaceAdventure.Game
             _hudView.SetGoal(HavenHint());
             if (ServerNoticeUp)
                 _hudView.SetBanner(_serverNotice, true);
+            else if (BerthBanner() is { } berth)
+                _hudView.SetBanner(berth, true);
             else if (TakenBanner() is { } taken)
                 _hudView.SetBanner(taken, true);
             else if (_missionLog.PriorityMission != null && now < _missionLog.PriorityUntil)
