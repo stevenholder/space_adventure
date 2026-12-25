@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Generate the world props the Quaternius kits have nothing for.
 
-Three files from one script, in the style of gen_nodes.py:
+Two files from one script, in the style of gen_nodes.py:
 
     props/bones.glb        prop.bones         skull, ribs, long bones
-    vehicles/rover.v1.glb  vehicle.rover.v1   open buggy with seat mounts
     props/forge.glb        prop.forge         scrapyard forge: crucible, anvil
 
 The rocks, the loot crate, the drums, the generator and the dish moved to
@@ -12,9 +11,7 @@ the kits in Phase 25 (tools/bpy/props_vendor.py composes them; `npm run
 props:vendor`), so this script no longer writes them.
 
 Contract (art/README.md): base at the origin, up +Y, faces -Z, flat-shaded
-vertex colours under one white double-sided material. The rover keeps its seat
-contract: `seat.driver` and `seat.passenger.0` empties at the GDD eye
-points, art frame.
+vertex colours under one white double-sided material.
 
 Deterministic: no rng, no clock.
 """
@@ -32,12 +29,8 @@ from gen_nodes import MATERIALS, _rot_x, _rot_z, outward, shift, xform  # noqa: 
 STEEL = (0.46, 0.49, 0.53)
 STEEL_DARK = (0.26, 0.28, 0.31)
 RUBBER = (0.10, 0.10, 0.11)
-OLIVE = (0.42, 0.46, 0.33)
-OLIVE_DARK = (0.30, 0.33, 0.24)
-LAMP = (1.0, 0.92, 0.65)
 BONE = (0.86, 0.82, 0.70)
 BONE_DARK = (0.62, 0.57, 0.47)
-SEAT = (0.20, 0.18, 0.17)
 # Scrapyard (GDD "World art style guide"): rust #8C4A2F, scorch #3A2E28,
 # hazard #D9A013, the flame-amber #FFAE19 glow.
 RUST = (0.55, 0.29, 0.18)
@@ -119,63 +112,6 @@ def bones():
     return t
 
 
-# ---- rover -----------------------------------------------------------------
-ROVER_SEATS = {"seat.driver": (0.35, 1.55, -0.1), "seat.passenger.0": (-0.35, 1.55, 0.4),
-               # The client grows a speed bar from here along +X, on the gauge
-               # panel's driver-facing side (its face is z -0.585).
-               "dash.speed": (0.12, 1.29, -0.585),
-               # Where the driver's hands go: either side of the rim.
-               "wheel.l": (0.18, 1.15, -0.40), "wheel.r": (0.52, 1.15, -0.40)}
-
-
-def rover():
-    t = []
-    t += box(0, 0.50, 0.05, 1.30, 0.30, 2.10, OLIVE)                 # tub
-    t += box(0, 0.36, 0.05, 1.10, 0.10, 2.20, STEEL_DARK)            # belly pan
-    t += box(0, 0.70, -0.85, 1.32, 0.12, 0.40, OLIVE_DARK)           # bonnet
-    t += box(0, 0.48, -1.04, 1.20, 0.16, 0.08, STEEL_DARK)           # bumper
-    for sx in (-1, 1):
-        t += box(sx * 0.45, 0.58, -1.08, 0.18, 0.10, 0.03, LAMP)     # headlights
-        t += box(sx * 0.55, 0.58, 1.11, 0.12, 0.06, 0.02, (0.9, 0.2, 0.15))  # tail lights
-    for (x, z) in ((0.78, -0.72), (-0.78, -0.72), (0.78, 0.80), (-0.78, 0.80)):
-        t += cyl_x(x, 0.38, z, 0.38, 0.26, 10, RUBBER, STEEL)        # wheels
-        t += box(x * 0.95, 0.80, z, 0.30, 0.04, 0.70, OLIVE_DARK)    # fenders
-    for (x, z) in ((0.35, -0.1), (-0.35, 0.4)):                     # under the seat mounts
-        t += box(x, 0.74, z + 0.05, 0.42, 0.10, 0.42, SEAT)          # seat pan
-        t += box(x, 0.98, z + 0.26, 0.42, 0.42, 0.08, SEAT)          # back
-    t += box(0, 0.93, -0.66, 1.18, 0.30, 0.08, OLIVE_DARK)           # dash
-    # Gauge panel on a stalk over the dash, ~25 degrees under the driver's
-    # eye: the speed bar has to clear the HUD's hotbar at a level look.
-    t += box(0.35, 1.29, -0.61, 0.54, 0.12, 0.05, STEEL_DARK)          # gauge panel
-    t += box(0.35, 1.14, -0.63, 0.05, 0.20, 0.04, STEEL_DARK)          # its stalk
-    # Steering wheel: a rim of struts and two spokes, its face tipped 60
-    # degrees back toward the driver (the first one was a disc on X --
-    # edge-on to the driver, like a fifth road wheel).
-    hub = (0.35, 1.15, -0.40)
-    tilt = lambda p: _rot_x(p, math.radians(60))
-    rim = [(0.17 * math.cos(2 * math.pi * k / 10), 0.0, 0.17 * math.sin(2 * math.pi * k / 10)) for k in range(10)]
-    for k in range(10):
-        a, b = tilt(rim[k]), tilt(rim[(k + 1) % 10])
-        t += beam(tuple(hub[i] + a[i] for i in range(3)), tuple(hub[i] + b[i] for i in range(3)), 0.03, RUBBER)
-    for k in (0, 5):
-        a = tilt(rim[k])
-        t += beam(hub, tuple(hub[i] + a[i] for i in range(3)), 0.02, STEEL)
-    col = tilt((0.0, -0.32, 0.0))
-    t += beam(tuple(hub[i] + col[i] for i in range(3)), hub, 0.04, STEEL_DARK)  # steering column
-    # Roll cage: two hoops and two rails, ABOVE the 1.55 m seat eye -- at
-    # 1.40 the driver's camera sat over the rails, perched on the roof.
-    # The front hoop stands ahead of the driver (eye z -0.10), not beside
-    # the head, so a glance sideways is not a face full of post.
-    for z in (-0.60, 0.75):
-        for sx in (-1, 1):
-            t += box(sx * 0.66, 1.25, z, 0.06, 1.10, 0.06, STEEL)
-        t += box(0, 1.80, z, 1.38, 0.06, 0.06, STEEL)
-    for sx in (-1, 1):
-        t += box(sx * 0.66, 1.80, 0.075, 0.06, 0.06, 1.41, STEEL)
-    t += box(0, 0.75, 0.95, 1.10, 0.20, 0.30, STEEL_DARK)            # cargo rack
-    return t
-
-
 # ---- forge -----------------------------------------------------------------
 def forge():
     """Phase 22's scrapyard forge (npc.forge, kind `forge`). 2.2 x 1.4 m,
@@ -252,7 +188,6 @@ def _prop(asset_id, tris, mounts=None):
 FILES = {
     "props/bones.glb": (lambda: _prop("prop.bones", bones()), 800),
     "props/forge.glb": (lambda: _prop("prop.forge", forge()), 800),
-    "vehicles/rover.v1.glb": (lambda: _prop("vehicle.rover.v1", rover(), ROVER_SEATS), 1500),
 }
 
 

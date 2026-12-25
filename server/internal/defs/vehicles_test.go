@@ -12,7 +12,7 @@ import (
 	"space-adventure/server/data"
 )
 
-// The rover and the ship keep the numbers they had in code (#333).
+// The ship keeps the numbers it had in code (#333); the rover has those of its second model.
 func TestVehicleRows(t *testing.T) {
 	reg, err := Load()
 	if err != nil {
@@ -22,9 +22,9 @@ func TestVehicleRows(t *testing.T) {
 	if r == nil || s == nil {
 		t.Fatalf("rows %v", reg.Vehicles)
 	}
-	if r.Moves != MovesGround || len(r.Seats) != 2 || r.Seats[1].Pos != [3]float64{0.35, 0.95, -0.40} || r.Exit != [3]float64{2, 0, 0} ||
-		r.Hull.Box.Center != [3]float64{0, 0.75, 0} || r.Hull.Box.Half != [3]float64{0.85, 0.55, 1.12} ||
-		len(r.Hull.Spheres) != 2 || r.Hull.Spheres[0] != (HullSphere{At: [3]float64{0, 0.75, 0.55}, R: 0.80}) {
+	if r.Moves != MovesGround || len(r.Seats) != 2 || r.Seats[1].Pos != [3]float64{-0.32, 1.08, 0.20} || r.Exit != [3]float64{2.2, 0, 0} ||
+		r.Hull.Box.Center != [3]float64{0, 0.975, 0} || r.Hull.Box.Half != [3]float64{1.00, 1.125, 1.80} ||
+		len(r.Hull.Spheres) != 3 || r.Hull.Spheres[0] != (HullSphere{At: [3]float64{0, 1.05, 0.80}, R: 1.00}) {
 		t.Errorf("rover %+v", r)
 	}
 	if s.Moves != MovesAir || len(s.Seats) != 3 || s.Seats[0].Pos != [3]float64{0, 1.44, 1.90} || s.Exit != [3]float64{4, 0, 1.5} ||
@@ -33,7 +33,7 @@ func TestVehicleRows(t *testing.T) {
 		t.Errorf("ship %+v", s)
 	}
 	// What a client from before the list still reads.
-	if e := reg.Entities["vehicle"]; e.Asset != "vehicle.rover.v1" || e.MaxHealth != 200 || e.Hitbox != (Hitbox{1.2, 1.6}) || e.Damageable {
+	if e := reg.Entities["vehicle"]; e.Asset != "vehicle.rover.v2" || e.MaxHealth != 200 || e.Hitbox != (Hitbox{1.6, 2.2}) || e.Damageable {
 		t.Errorf("vehicle entity %+v", e)
 	}
 	if e := reg.Entities["ship"]; e.Asset != "ship.v1" || e.MaxHealth != 400 || e.Hitbox != (Hitbox{2.0, 2.6}) || e.Damageable {

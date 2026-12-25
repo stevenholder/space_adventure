@@ -73,8 +73,9 @@ No rule below asks what kind of vehicle it is. What differs is a row in
   back when that changes, as when the driver leaves and the controls are free.
 - `water` is reserved. There is no water to float on, and boats are not part of
   #309.
-- The numbers of the rover and the ship do not change. Their conformance tests
-  must give the same results before and after.
+- The driving and flying numbers of the rover and the ship do not change. Their
+  conformance tests must give the same results before and after. The rover's
+  seats and collision shape follow its second model, `vehicle.rover.v2`.
 - *At rest* means: standing on ground, on a deck or on another vehicle, or, for a boat, floating
   without way. An empty vehicle runs its step with no input, as today, until it
   is at rest.
