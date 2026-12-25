@@ -1,6 +1,8 @@
 # Sunward Divide / Contested Frontier
 ## World design • 5 km radius
 
+[Claude Opus implementation prompt — start with Stillwater](STILLWATER-OPUS.md)
+
 [Strategic map](Map.webp) · [Field map](Field.webp) · [Living world](LIVING-WORLD.md) · [Concept gallery](FIELD-GUIDE.md) · [Placement data](world.json)
 
 Open [Explore.html](Explore.html) from a local checkout with its WebP files beside it. Choose endpoints, close a front or filter local sites. Hover over a field marker to see its access route.
