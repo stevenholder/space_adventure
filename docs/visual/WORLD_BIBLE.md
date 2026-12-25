@@ -28,7 +28,10 @@ Use this relative order for pitches. The dates, incidents and explanations remai
 | Contested world, shown as Contested Frontier, name open | Move supplies, earn access and hold outposts | Fixed local structures with changeable flags |
 | Later space lanes | Carry crews, mine, salvage and investigate signals | Crew-scale interiors and navigational lights |
 
-The first five places follow the Phase 35 plan. Keep the starter's current local danger rules until a gameplay change lands. The homeworlds, contested planet and lane travel are targets for future work. Homeworld security does not promise immunity in every encounter. Use authoritative zone data.
+See [the current worlds](../WORLDS.md) for the landing zones and safety rules.
+The [5 km frontier atlas](frontier/START-HERE.md) plans the next expansion
+around those landing sites. See the [field guide](frontier/FIELD-GUIDE.md)
+for towns, outposts and the places between them. Use authoritative zone data.
 
 ## The first hours
 

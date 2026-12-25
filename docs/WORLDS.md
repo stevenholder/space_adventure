@@ -1,5 +1,9 @@
 # The worlds beside Haven
 
+This page describes the current implementation. For the next 5 km radius
+layout of `conflict`, see the [frontier handoff](visual/frontier/START-HERE.md).
+The three landing zones anchor the proposed capital districts.
+
 The capitals, the stations over them, the contested planet's outposts and the
 shuttles between them. **Requested by Steven, 2026-12-25:** a capital and a
 station for each faction's planet; on the contested planet one station for each

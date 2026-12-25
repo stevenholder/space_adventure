@@ -1,0 +1,4617 @@
+{
+  "radius_m": 5000,
+  "nodes": [
+    {
+      "id": "C0",
+      "name": "Haven Lock",
+      "type": "capital",
+      "owner": "compact",
+      "lon": 0,
+      "lat": 0,
+      "zone": "watch"
+    },
+    {
+      "id": "C1",
+      "name": "Rime Bay",
+      "type": "town",
+      "owner": "compact",
+      "lon": -31,
+      "lat": 20
+    },
+    {
+      "id": "C2",
+      "name": "Sailbank",
+      "type": "town",
+      "owner": "compact",
+      "lon": 32,
+      "lat": 17
+    },
+    {
+      "id": "C3",
+      "name": "Low Wharf",
+      "type": "town",
+      "owner": "compact",
+      "lon": 29,
+      "lat": -21
+    },
+    {
+      "id": "C4",
+      "name": "Bell Sound",
+      "type": "town",
+      "owner": "compact",
+      "lon": -34,
+      "lat": -16
+    },
+    {
+      "id": "C5",
+      "name": "Davit",
+      "type": "depot",
+      "owner": "compact",
+      "lon": -21,
+      "lat": 0
+    },
+    {
+      "id": "C6",
+      "name": "Beacon",
+      "type": "depot",
+      "owner": "compact",
+      "lon": 20,
+      "lat": -2
+    },
+    {
+      "id": "C7",
+      "name": "Kelp",
+      "type": "camp",
+      "owner": "compact",
+      "lon": -5,
+      "lat": -25
+    },
+    {
+      "id": "C8",
+      "name": "Moraine",
+      "type": "camp",
+      "owner": "compact",
+      "lon": 3,
+      "lat": 29
+    },
+    {
+      "id": "C9",
+      "name": "Breakers",
+      "type": "outpost",
+      "owner": "compact",
+      "lon": -45,
+      "lat": 4
+    },
+    {
+      "id": "C10",
+      "name": "Buoy",
+      "type": "outpost",
+      "owner": "compact",
+      "lon": 45,
+      "lat": 1
+    },
+    {
+      "id": "CS",
+      "name": "Breakwater Watch",
+      "type": "station",
+      "owner": "compact",
+      "lon": 0,
+      "lat": 0,
+      "station": "conflict.compact",
+      "altitude_m": 1000
+    },
+    {
+      "id": "X0",
+      "name": "Icehook",
+      "type": "front",
+      "owner": null,
+      "lon": 58,
+      "lat": 35
+    },
+    {
+      "id": "X1",
+      "name": "Stillwater",
+      "type": "front",
+      "owner": null,
+      "lon": 60,
+      "lat": 2
+    },
+    {
+      "id": "X2",
+      "name": "Long Scree",
+      "type": "front",
+      "owner": null,
+      "lon": 62,
+      "lat": -33
+    },
+    {
+      "id": "L0",
+      "name": "Red Trestle",
+      "type": "capital",
+      "owner": "league",
+      "lon": 120,
+      "lat": 0,
+      "zone": "crossing"
+    },
+    {
+      "id": "L1",
+      "name": "Flint Row",
+      "type": "town",
+      "owner": "league",
+      "lon": 88,
+      "lat": 16
+    },
+    {
+      "id": "L2",
+      "name": "Cinder Cut",
+      "type": "town",
+      "owner": "league",
+      "lon": 150,
+      "lat": 21
+    },
+    {
+      "id": "L3",
+      "name": "Tongs",
+      "type": "town",
+      "owner": "league",
+      "lon": 155,
+      "lat": -15
+    },
+    {
+      "id": "L4",
+      "name": "Rust Basin",
+      "type": "town",
+      "owner": "league",
+      "lon": 92,
+      "lat": -22
+    },
+    {
+      "id": "L5",
+      "name": "Auger",
+      "type": "depot",
+      "owner": "league",
+      "lon": 101,
+      "lat": 2
+    },
+    {
+      "id": "L6",
+      "name": "Anvil",
+      "type": "depot",
+      "owner": "league",
+      "lon": 141,
+      "lat": 1
+    },
+    {
+      "id": "L7",
+      "name": "Scoria",
+      "type": "camp",
+      "owner": "league",
+      "lon": 126,
+      "lat": -26
+    },
+    {
+      "id": "L8",
+      "name": "Cuttings",
+      "type": "camp",
+      "owner": "league",
+      "lon": 114,
+      "lat": 24
+    },
+    {
+      "id": "L9",
+      "name": "Hearth",
+      "type": "outpost",
+      "owner": "league",
+      "lon": 75,
+      "lat": -1
+    },
+    {
+      "id": "L10",
+      "name": "Sinter",
+      "type": "outpost",
+      "owner": "league",
+      "lon": 166,
+      "lat": 3
+    },
+    {
+      "id": "LS",
+      "name": "Kiln Crossing",
+      "type": "station",
+      "owner": "league",
+      "lon": 120,
+      "lat": 0,
+      "station": "conflict.league",
+      "altitude_m": 1000
+    },
+    {
+      "id": "Y0",
+      "name": "Chalk Pass",
+      "type": "front",
+      "owner": null,
+      "lon": -178,
+      "lat": 34
+    },
+    {
+      "id": "Y1",
+      "name": "Spindle",
+      "type": "front",
+      "owner": null,
+      "lon": -180,
+      "lat": -1
+    },
+    {
+      "id": "Y2",
+      "name": "Dust Bowl",
+      "type": "front",
+      "owner": null,
+      "lon": 179,
+      "lat": -34
+    },
+    {
+      "id": "A0",
+      "name": "Rainwell",
+      "type": "capital",
+      "owner": "assembly",
+      "lon": -120,
+      "lat": 0,
+      "zone": "vigil"
+    },
+    {
+      "id": "A1",
+      "name": "Fern Step",
+      "type": "town",
+      "owner": "assembly",
+      "lon": -148,
+      "lat": 22
+    },
+    {
+      "id": "A2",
+      "name": "High Weir",
+      "type": "town",
+      "owner": "assembly",
+      "lon": -86,
+      "lat": 16
+    },
+    {
+      "id": "A3",
+      "name": "Silt Yard",
+      "type": "town",
+      "owner": "assembly",
+      "lon": -90,
+      "lat": -20
+    },
+    {
+      "id": "A4",
+      "name": "Root Bend",
+      "type": "town",
+      "owner": "assembly",
+      "lon": -153,
+      "lat": -18
+    },
+    {
+      "id": "A5",
+      "name": "Calyx",
+      "type": "depot",
+      "owner": "assembly",
+      "lon": -141,
+      "lat": -2
+    },
+    {
+      "id": "A6",
+      "name": "Spore",
+      "type": "depot",
+      "owner": "assembly",
+      "lon": -102,
+      "lat": 3
+    },
+    {
+      "id": "A7",
+      "name": "Moss",
+      "type": "camp",
+      "owner": "assembly",
+      "lon": -123,
+      "lat": -23
+    },
+    {
+      "id": "A8",
+      "name": "Lichen",
+      "type": "camp",
+      "owner": "assembly",
+      "lon": -114,
+      "lat": 27
+    },
+    {
+      "id": "A9",
+      "name": "Pollen",
+      "type": "outpost",
+      "owner": "assembly",
+      "lon": -166,
+      "lat": 2
+    },
+    {
+      "id": "A10",
+      "name": "Seed",
+      "type": "outpost",
+      "owner": "assembly",
+      "lon": -75,
+      "lat": -2
+    },
+    {
+      "id": "AS",
+      "name": "Canopy Vigil",
+      "type": "station",
+      "owner": "assembly",
+      "lon": -120,
+      "lat": 0,
+      "station": "conflict.assembly",
+      "altitude_m": 1000
+    },
+    {
+      "id": "Z0",
+      "name": "Fir Saddle",
+      "type": "front",
+      "owner": null,
+      "lon": -58,
+      "lat": 36
+    },
+    {
+      "id": "Z1",
+      "name": "Reed Gate",
+      "type": "front",
+      "owner": null,
+      "lon": -60,
+      "lat": 0
+    },
+    {
+      "id": "Z2",
+      "name": "Salt Marsh",
+      "type": "front",
+      "owner": null,
+      "lon": -62,
+      "lat": -32
+    }
+  ],
+  "edges": [
+    {
+      "a": "C0",
+      "b": "C5",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1833,
+      "seconds": 112
+    },
+    {
+      "a": "C0",
+      "b": "C6",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1754,
+      "seconds": 107
+    },
+    {
+      "a": "C5",
+      "b": "C9",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2122,
+      "seconds": 130
+    },
+    {
+      "a": "C6",
+      "b": "C10",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2197,
+      "seconds": 134
+    },
+    {
+      "a": "C5",
+      "b": "C1",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1943,
+      "seconds": 119
+    },
+    {
+      "a": "C6",
+      "b": "C2",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1954,
+      "seconds": 119
+    },
+    {
+      "a": "C6",
+      "b": "C3",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1826,
+      "seconds": 112
+    },
+    {
+      "a": "C5",
+      "b": "C4",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1790,
+      "seconds": 109
+    },
+    {
+      "a": "C1",
+      "b": "C8",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2801,
+      "seconds": 232
+    },
+    {
+      "a": "C8",
+      "b": "C2",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2545,
+      "seconds": 211
+    },
+    {
+      "a": "C3",
+      "b": "C7",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2746,
+      "seconds": 228
+    },
+    {
+      "a": "C7",
+      "b": "C4",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2491,
+      "seconds": 206
+    },
+    {
+      "a": "C1",
+      "b": "C9",
+      "type": "track",
+      "feature": "",
+      "arc_m": 1835,
+      "seconds": 152
+    },
+    {
+      "a": "C2",
+      "b": "C10",
+      "type": "track",
+      "feature": "",
+      "arc_m": 1788,
+      "seconds": 148
+    },
+    {
+      "a": "C3",
+      "b": "C10",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2356,
+      "seconds": 195
+    },
+    {
+      "a": "C4",
+      "b": "C9",
+      "type": "track",
+      "feature": "",
+      "arc_m": 1987,
+      "seconds": 165
+    },
+    {
+      "a": "C0",
+      "b": "C8",
+      "type": "trail",
+      "feature": "",
+      "arc_m": 2543,
+      "seconds": 620
+    },
+    {
+      "a": "C6",
+      "b": "C7",
+      "type": "trail",
+      "feature": "",
+      "arc_m": 2907,
+      "seconds": 709
+    },
+    {
+      "a": "C5",
+      "b": "C7",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2566,
+      "seconds": 213
+    },
+    {
+      "a": "C0",
+      "b": "CS",
+      "type": "shuttle",
+      "feature": "",
+      "arc_m": 0,
+      "seconds": 60
+    },
+    {
+      "a": "C2",
+      "b": "X0",
+      "type": "track",
+      "feature": "glacier shelf",
+      "arc_m": 2560,
+      "seconds": 212
+    },
+    {
+      "a": "X0",
+      "b": "L1",
+      "type": "track",
+      "feature": "glacier shelf",
+      "arc_m": 2867,
+      "seconds": 238
+    },
+    {
+      "a": "C10",
+      "b": "X1",
+      "type": "road",
+      "feature": "lake bridge",
+      "arc_m": 1311,
+      "seconds": 80
+    },
+    {
+      "a": "X1",
+      "b": "L9",
+      "type": "road",
+      "feature": "lake bridge",
+      "arc_m": 1335,
+      "seconds": 82
+    },
+    {
+      "a": "C3",
+      "b": "X2",
+      "type": "track",
+      "feature": "talus ramp",
+      "arc_m": 2757,
+      "seconds": 228
+    },
+    {
+      "a": "X2",
+      "b": "L4",
+      "type": "track",
+      "feature": "talus ramp",
+      "arc_m": 2501,
+      "seconds": 207
+    },
+    {
+      "a": "X1",
+      "b": "X0",
+      "type": "trail",
+      "feature": "moraine path",
+      "arc_m": 2884,
+      "seconds": 704
+    },
+    {
+      "a": "L0",
+      "b": "L5",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1667,
+      "seconds": 102
+    },
+    {
+      "a": "L0",
+      "b": "L6",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1835,
+      "seconds": 112
+    },
+    {
+      "a": "L5",
+      "b": "L9",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2284,
+      "seconds": 140
+    },
+    {
+      "a": "L6",
+      "b": "L10",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2187,
+      "seconds": 134
+    },
+    {
+      "a": "L5",
+      "b": "L1",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1656,
+      "seconds": 101
+    },
+    {
+      "a": "L6",
+      "b": "L2",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1906,
+      "seconds": 116
+    },
+    {
+      "a": "L6",
+      "b": "L3",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1847,
+      "seconds": 113
+    },
+    {
+      "a": "L5",
+      "b": "L4",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2230,
+      "seconds": 136
+    },
+    {
+      "a": "L1",
+      "b": "L8",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2239,
+      "seconds": 186
+    },
+    {
+      "a": "L8",
+      "b": "L2",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2907,
+      "seconds": 241
+    },
+    {
+      "a": "L3",
+      "b": "L7",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2550,
+      "seconds": 211
+    },
+    {
+      "a": "L7",
+      "b": "L4",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2725,
+      "seconds": 226
+    },
+    {
+      "a": "L1",
+      "b": "L9",
+      "type": "track",
+      "feature": "",
+      "arc_m": 1859,
+      "seconds": 154
+    },
+    {
+      "a": "L2",
+      "b": "L10",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2077,
+      "seconds": 172
+    },
+    {
+      "a": "L3",
+      "b": "L10",
+      "type": "track",
+      "feature": "",
+      "arc_m": 1836,
+      "seconds": 152
+    },
+    {
+      "a": "L4",
+      "b": "L9",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2333,
+      "seconds": 193
+    },
+    {
+      "a": "L5",
+      "b": "L8",
+      "type": "trail",
+      "feature": "",
+      "arc_m": 2211,
+      "seconds": 539
+    },
+    {
+      "a": "L0",
+      "b": "L7",
+      "type": "trail",
+      "feature": "",
+      "arc_m": 2324,
+      "seconds": 567
+    },
+    {
+      "a": "L6",
+      "b": "L8",
+      "type": "track",
+      "feature": "",
+      "arc_m": 3039,
+      "seconds": 252
+    },
+    {
+      "a": "L0",
+      "b": "LS",
+      "type": "shuttle",
+      "feature": "",
+      "arc_m": 0,
+      "seconds": 60
+    },
+    {
+      "a": "L2",
+      "b": "Y0",
+      "type": "track",
+      "feature": "quarry cut",
+      "arc_m": 2709,
+      "seconds": 224
+    },
+    {
+      "a": "Y0",
+      "b": "A1",
+      "type": "track",
+      "feature": "quarry cut",
+      "arc_m": 2525,
+      "seconds": 209
+    },
+    {
+      "a": "L10",
+      "b": "Y1",
+      "type": "road",
+      "feature": "truss bridge",
+      "arc_m": 1270,
+      "seconds": 78
+    },
+    {
+      "a": "Y1",
+      "b": "A9",
+      "type": "road",
+      "feature": "truss bridge",
+      "arc_m": 1249,
+      "seconds": 76
+    },
+    {
+      "a": "L3",
+      "b": "Y2",
+      "type": "track",
+      "feature": "wash road",
+      "arc_m": 2513,
+      "seconds": 208
+    },
+    {
+      "a": "Y2",
+      "b": "A4",
+      "type": "track",
+      "feature": "wash road",
+      "arc_m": 2588,
+      "seconds": 214
+    },
+    {
+      "a": "Y1",
+      "b": "Y2",
+      "type": "trail",
+      "feature": "salvage stairs",
+      "arc_m": 2881,
+      "seconds": 703
+    },
+    {
+      "a": "A0",
+      "b": "A5",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1841,
+      "seconds": 113
+    },
+    {
+      "a": "A0",
+      "b": "A6",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1592,
+      "seconds": 97
+    },
+    {
+      "a": "A5",
+      "b": "A9",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2209,
+      "seconds": 135
+    },
+    {
+      "a": "A6",
+      "b": "A10",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2395,
+      "seconds": 146
+    },
+    {
+      "a": "A5",
+      "b": "A1",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2178,
+      "seconds": 133
+    },
+    {
+      "a": "A6",
+      "b": "A2",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1782,
+      "seconds": 109
+    },
+    {
+      "a": "A6",
+      "b": "A3",
+      "type": "road",
+      "feature": "",
+      "arc_m": 2255,
+      "seconds": 138
+    },
+    {
+      "a": "A5",
+      "b": "A4",
+      "type": "road",
+      "feature": "",
+      "arc_m": 1734,
+      "seconds": 106
+    },
+    {
+      "a": "A1",
+      "b": "A8",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2727,
+      "seconds": 226
+    },
+    {
+      "a": "A8",
+      "b": "A2",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2460,
+      "seconds": 204
+    },
+    {
+      "a": "A3",
+      "b": "A7",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2687,
+      "seconds": 223
+    },
+    {
+      "a": "A7",
+      "b": "A4",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2486,
+      "seconds": 206
+    },
+    {
+      "a": "A1",
+      "b": "A9",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2319,
+      "seconds": 192
+    },
+    {
+      "a": "A2",
+      "b": "A10",
+      "type": "track",
+      "feature": "",
+      "arc_m": 1835,
+      "seconds": 152
+    },
+    {
+      "a": "A3",
+      "b": "A10",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2026,
+      "seconds": 168
+    },
+    {
+      "a": "A4",
+      "b": "A9",
+      "type": "track",
+      "feature": "",
+      "arc_m": 2072,
+      "seconds": 172
+    },
+    {
+      "a": "A0",
+      "b": "A7",
+      "type": "trail",
+      "feature": "",
+      "arc_m": 2023,
+      "seconds": 494
+    },
+    {
+      "a": "A0",
+      "b": "A8",
+      "type": "trail",
+      "feature": "",
+      "arc_m": 2409,
+      "seconds": 588
+    },
+    {
+      "a": "A5",
+      "b": "A8",
+      "type": "track",
+      "feature": "",
+      "arc_m": 3400,
+      "seconds": 282
+    },
+    {
+      "a": "A0",
+      "b": "AS",
+      "type": "shuttle",
+      "feature": "",
+      "arc_m": 0,
+      "seconds": 60
+    },
+    {
+      "a": "A2",
+      "b": "Z0",
+      "type": "track",
+      "feature": "timber pass",
+      "arc_m": 2787,
+      "seconds": 231
+    },
+    {
+      "a": "Z0",
+      "b": "C1",
+      "type": "track",
+      "feature": "timber pass",
+      "arc_m": 2491,
+      "seconds": 206
+    },
+    {
+      "a": "A10",
+      "b": "Z1",
+      "type": "road",
+      "feature": "delta causeway",
+      "arc_m": 1320,
+      "seconds": 81
+    },
+    {
+      "a": "Z1",
+      "b": "C9",
+      "type": "road",
+      "feature": "delta causeway",
+      "arc_m": 1354,
+      "seconds": 83
+    },
+    {
+      "a": "A3",
+      "b": "Z2",
+      "type": "track",
+      "feature": "levee",
+      "arc_m": 2423,
+      "seconds": 201
+    },
+    {
+      "a": "Z2",
+      "b": "C4",
+      "type": "track",
+      "feature": "levee",
+      "arc_m": 2620,
+      "seconds": 217
+    },
+    {
+      "a": "Z1",
+      "b": "Z0",
+      "type": "trail",
+      "feature": "reed walk",
+      "arc_m": 3146,
+      "seconds": 768
+    }
+  ],
+  "tests": [
+    {
+      "front": "X0",
+      "a": "C0",
+      "x": 438,
+      "b": "L0",
+      "y": 441,
+      "spread_pct": 1
+    },
+    {
+      "front": "X1",
+      "a": "C0",
+      "x": 321,
+      "b": "L0",
+      "y": 324,
+      "spread_pct": 1
+    },
+    {
+      "front": "X2",
+      "a": "C0",
+      "x": 447,
+      "b": "L0",
+      "y": 445,
+      "spread_pct": 0
+    },
+    {
+      "front": "Y0",
+      "a": "L0",
+      "x": 452,
+      "b": "A0",
+      "y": 455,
+      "spread_pct": 1
+    },
+    {
+      "front": "Y1",
+      "a": "L0",
+      "x": 324,
+      "b": "A0",
+      "y": 324,
+      "spread_pct": 0
+    },
+    {
+      "front": "Y2",
+      "a": "L0",
+      "x": 433,
+      "b": "A0",
+      "y": 433,
+      "spread_pct": 0
+    },
+    {
+      "front": "Z0",
+      "a": "A0",
+      "x": 437,
+      "b": "C0",
+      "y": 437,
+      "spread_pct": 0
+    },
+    {
+      "front": "Z1",
+      "a": "A0",
+      "x": 324,
+      "b": "C0",
+      "y": 325,
+      "spread_pct": 0
+    },
+    {
+      "front": "Z2",
+      "a": "A0",
+      "x": 436,
+      "b": "C0",
+      "y": 438,
+      "spread_pct": 0
+    }
+  ],
+  "budget": {
+    "hamlet": 30,
+    "farm": 45,
+    "mine": 36,
+    "research": 18,
+    "radio": 24,
+    "service": 24,
+    "checkpoint": 36,
+    "bunker": 30,
+    "wreck": 40,
+    "cave": 45,
+    "habitat": 60
+  },
+  "sites": [
+    {
+      "id": "research-01",
+      "type": "research",
+      "layer": "industry",
+      "lat": 69.8571,
+      "lon": 0,
+      "via": "C8",
+      "access": "air / ice traverse",
+      "label": "Ice lab"
+    },
+    {
+      "id": "cave-01",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 69.8571,
+      "lon": 60,
+      "via": "X0",
+      "access": "air / ice traverse",
+      "label": "Blue vault"
+    },
+    {
+      "id": "wreck-01",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 69.8571,
+      "lon": 120,
+      "via": "L8",
+      "access": "air / ice traverse",
+      "label": "Lost expedition"
+    },
+    {
+      "id": "radio-01",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 69.8571,
+      "lon": 180,
+      "via": "Y0",
+      "access": "air / ice traverse",
+      "label": "Weather mast"
+    },
+    {
+      "id": "mine-01",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 69.8571,
+      "lon": -120,
+      "via": "A8",
+      "access": "air / ice traverse",
+      "label": "Ice core"
+    },
+    {
+      "id": "bunker-01",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 69.8571,
+      "lon": -60,
+      "via": "Z0",
+      "access": "air / ice traverse",
+      "label": "Polar radar"
+    },
+    {
+      "id": "hamlet-01",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -60,
+      "lon": -20,
+      "via": "C4",
+      "access": "sea / air",
+      "label": "Island market"
+    },
+    {
+      "id": "mine-02",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -60,
+      "lon": 40,
+      "via": "C3",
+      "access": "sea / air",
+      "label": "Offshore rig"
+    },
+    {
+      "id": "service-01",
+      "type": "service",
+      "layer": "civil",
+      "lat": -60,
+      "lon": 100,
+      "via": "L4",
+      "access": "sea / air",
+      "label": "Airstrip"
+    },
+    {
+      "id": "wreck-02",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -60,
+      "lon": 160,
+      "via": "L3",
+      "access": "sea / air",
+      "label": "Sunken tug"
+    },
+    {
+      "id": "radio-02",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -60,
+      "lon": -140,
+      "via": "A4",
+      "access": "sea / air",
+      "label": "Coast watch"
+    },
+    {
+      "id": "research-02",
+      "type": "research",
+      "layer": "industry",
+      "lat": -60,
+      "lon": -80,
+      "via": "A3",
+      "access": "sea / air",
+      "label": "Tide lab"
+    },
+    {
+      "id": "service-02",
+      "type": "service",
+      "layer": "civil",
+      "lat": 1.8349,
+      "lon": -9.325,
+      "via": "C0-C5",
+      "access": "spur"
+    },
+    {
+      "id": "service-03",
+      "type": "service",
+      "layer": "civil",
+      "lat": -15.5213,
+      "lon": 9.271,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "service-04",
+      "type": "service",
+      "layer": "civil",
+      "lat": -21.7198,
+      "lon": 120.7627,
+      "via": "L7-L4",
+      "access": "spur"
+    },
+    {
+      "id": "service-05",
+      "type": "service",
+      "layer": "civil",
+      "lat": 16.0331,
+      "lon": -144.591,
+      "via": "A5-A1",
+      "access": "spur"
+    },
+    {
+      "id": "service-06",
+      "type": "service",
+      "layer": "civil",
+      "lat": 7.1635,
+      "lon": 144.8299,
+      "via": "L6-L2",
+      "access": "spur"
+    },
+    {
+      "id": "service-07",
+      "type": "service",
+      "layer": "civil",
+      "lat": -14.4593,
+      "lon": -135.7757,
+      "via": "A7-A4",
+      "access": "spur"
+    },
+    {
+      "id": "service-08",
+      "type": "service",
+      "layer": "civil",
+      "lat": -0.4087,
+      "lon": 2.989,
+      "via": "C0-C6",
+      "access": "spur"
+    },
+    {
+      "id": "service-09",
+      "type": "service",
+      "layer": "civil",
+      "lat": 27.6041,
+      "lon": 70.6109,
+      "via": "X0-L1",
+      "access": "spur"
+    },
+    {
+      "id": "service-10",
+      "type": "service",
+      "layer": "civil",
+      "lat": -2.8599,
+      "lon": -143.5708,
+      "via": "A5-A4",
+      "access": "spur"
+    },
+    {
+      "id": "service-11",
+      "type": "service",
+      "layer": "civil",
+      "lat": -14.2455,
+      "lon": -146.0051,
+      "via": "A7-A4",
+      "access": "spur"
+    },
+    {
+      "id": "service-12",
+      "type": "service",
+      "layer": "civil",
+      "lat": 27.2699,
+      "lon": -5.6197,
+      "via": "C1-C8",
+      "access": "spur"
+    },
+    {
+      "id": "service-13",
+      "type": "service",
+      "layer": "civil",
+      "lat": 8.3512,
+      "lon": 79.5158,
+      "via": "L1-L9",
+      "access": "spur"
+    },
+    {
+      "id": "service-14",
+      "type": "service",
+      "layer": "civil",
+      "lat": 14.521,
+      "lon": 33.8104,
+      "via": "C2-C10",
+      "access": "spur"
+    },
+    {
+      "id": "service-15",
+      "type": "service",
+      "layer": "civil",
+      "lat": -14.8958,
+      "lon": 16.7815,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "service-16",
+      "type": "service",
+      "layer": "civil",
+      "lat": 3.0668,
+      "lon": -137.131,
+      "via": "A5-A8",
+      "access": "spur"
+    },
+    {
+      "id": "service-17",
+      "type": "service",
+      "layer": "civil",
+      "lat": 2.6347,
+      "lon": -110.9837,
+      "via": "A0-A6",
+      "access": "spur"
+    },
+    {
+      "id": "service-18",
+      "type": "service",
+      "layer": "civil",
+      "lat": -1.8611,
+      "lon": -66.3451,
+      "via": "A10-Z1",
+      "access": "spur"
+    },
+    {
+      "id": "service-19",
+      "type": "service",
+      "layer": "civil",
+      "lat": 0.5425,
+      "lon": 70.697,
+      "via": "X1-L9",
+      "access": "spur"
+    },
+    {
+      "id": "service-20",
+      "type": "service",
+      "layer": "civil",
+      "lat": 10.081,
+      "lon": 39.1237,
+      "via": "C2-C10",
+      "access": "spur"
+    },
+    {
+      "id": "service-21",
+      "type": "service",
+      "layer": "civil",
+      "lat": 8.4206,
+      "lon": -23.4226,
+      "via": "C5-C1",
+      "access": "spur"
+    },
+    {
+      "id": "service-22",
+      "type": "service",
+      "layer": "civil",
+      "lat": 11.933,
+      "lon": -130.1009,
+      "via": "A5-A8",
+      "access": "spur"
+    },
+    {
+      "id": "service-23",
+      "type": "service",
+      "layer": "civil",
+      "lat": -23.3197,
+      "lon": 129.1674,
+      "via": "L3-L7",
+      "access": "spur"
+    },
+    {
+      "id": "service-24",
+      "type": "service",
+      "layer": "civil",
+      "lat": -28.6035,
+      "lon": -59.0481,
+      "via": "Z2-C4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-01",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -7.6684,
+      "lon": -146.6353,
+      "via": "A5-A4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-02",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 16.8978,
+      "lon": -27.7168,
+      "via": "C5-C1",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-03",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -17.3892,
+      "lon": -87.484,
+      "via": "A3-A10",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-04",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -19.9273,
+      "lon": -8.5197,
+      "via": "C5-C7",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-05",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -23.2969,
+      "lon": 82.9019,
+      "via": "X2-L4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-06",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 24.1034,
+      "lon": 125.8265,
+      "via": "L8-L2",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-07",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 34.4269,
+      "lon": -53.572,
+      "via": "Z0-C1",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-08",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -0.7431,
+      "lon": 24.0632,
+      "via": "C6-C10",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-09",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 20.9415,
+      "lon": 24.1791,
+      "via": "C8-C2",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-10",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 28.681,
+      "lon": -70.2564,
+      "via": "A2-Z0",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-11",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 4.8809,
+      "lon": 78.0866,
+      "via": "L1-L9",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-12",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -10.8035,
+      "lon": 35.4244,
+      "via": "C3-C10",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-13",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 5.1283,
+      "lon": 88.9391,
+      "via": "L5-L9",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-14",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 10.7275,
+      "lon": 159.8669,
+      "via": "L2-L10",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-15",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -31.4689,
+      "lon": 65.5449,
+      "via": "X2-L4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-16",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 1.6046,
+      "lon": -146.3356,
+      "via": "A5-A9",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-17",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 23.6943,
+      "lon": 130.1059,
+      "via": "L8-L2",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-18",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 8.9229,
+      "lon": 26.0233,
+      "via": "C6-C2",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-19",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 17.934,
+      "lon": -83.2835,
+      "via": "A2-Z0",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-20",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 21.3624,
+      "lon": 35.9397,
+      "via": "C2-X0",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-21",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 17.5433,
+      "lon": -154.2938,
+      "via": "A1-A9",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-22",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -15.402,
+      "lon": -143.4873,
+      "via": "A7-A4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-23",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -11.3876,
+      "lon": 95.0117,
+      "via": "L5-L4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-24",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -17.9011,
+      "lon": 112.6607,
+      "via": "L7-L4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-25",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 5.5139,
+      "lon": -39.8552,
+      "via": "C5-C9",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-26",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -16.3729,
+      "lon": 135.4897,
+      "via": "L3-L7",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-27",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -29.9473,
+      "lon": -174.6697,
+      "via": "Y2-A4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-28",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 23.8215,
+      "lon": -20.4692,
+      "via": "C1-C8",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-29",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 0.4893,
+      "lon": 134.0947,
+      "via": "L0-L6",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-30",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": -8.6457,
+      "lon": -30.1668,
+      "via": "C5-C4",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-31",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 27.3168,
+      "lon": -13.3078,
+      "via": "C1-C8",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-32",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 4.7124,
+      "lon": -36.486,
+      "via": "C5-C9",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-33",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 0.3065,
+      "lon": -80.9277,
+      "via": "A6-A10",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-34",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 2.6195,
+      "lon": -52.3058,
+      "via": "Z1-C9",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-35",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 0.9593,
+      "lon": 31.752,
+      "via": "C6-C10",
+      "access": "spur"
+    },
+    {
+      "id": "checkpoint-36",
+      "type": "checkpoint",
+      "layer": "defence",
+      "lat": 10.941,
+      "lon": 36.4765,
+      "via": "C2-C10",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-02",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 1.405,
+      "lon": 86.4871,
+      "via": "L5-L9",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-03",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 4.4467,
+      "lon": -55.4077,
+      "via": "Z1-C9",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-04",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -17.5198,
+      "lon": 2.3606,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-05",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 19.6079,
+      "lon": 20.6785,
+      "via": "C8-C2",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-06",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 2.6733,
+      "lon": 129.1575,
+      "via": "L0-L6",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-07",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 21.2737,
+      "lon": -91.0719,
+      "via": "A8-A2",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-08",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 28.6033,
+      "lon": 159.2879,
+      "via": "L2-Y0",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-09",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 3.3362,
+      "lon": -2.6454,
+      "via": "C0-C5",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-10",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 4.2491,
+      "lon": -85.0303,
+      "via": "A6-A10",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-11",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -24.0141,
+      "lon": 77.7749,
+      "via": "X2-L4",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-12",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 23.6735,
+      "lon": 25.5164,
+      "via": "C8-C2",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-13",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -19.9697,
+      "lon": -40.3107,
+      "via": "Z2-C4",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-14",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -15.2954,
+      "lon": -90.7774,
+      "via": "A6-A3",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-15",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 7.8134,
+      "lon": 158.6979,
+      "via": "L2-L10",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-16",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -10.8464,
+      "lon": -157.249,
+      "via": "A4-A9",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-17",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 14.1947,
+      "lon": 82.4196,
+      "via": "L1-L9",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-18",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -12.2005,
+      "lon": 37.0461,
+      "via": "C3-C10",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-19",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -20.0139,
+      "lon": -84.8595,
+      "via": "A3-Z2",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-20",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -6.6864,
+      "lon": -143.3502,
+      "via": "A5-A4",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-21",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 27.0285,
+      "lon": -163.6618,
+      "via": "Y0-A1",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-22",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -15.7183,
+      "lon": -93.0209,
+      "via": "A6-A3",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-23",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 21.4461,
+      "lon": 86.5354,
+      "via": "X0-L1",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-24",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 28.0525,
+      "lon": -169.2342,
+      "via": "Y0-A1",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-25",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -15.0561,
+      "lon": -148.7957,
+      "via": "A7-A4",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-26",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 2.5059,
+      "lon": 136.0585,
+      "via": "L0-L6",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-27",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 5.737,
+      "lon": -49.1248,
+      "via": "Z1-C9",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-28",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 33.9343,
+      "lon": 177.2251,
+      "via": "L2-Y0",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-29",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": 32.7565,
+      "lon": 166.7267,
+      "via": "L2-Y0",
+      "access": "spur"
+    },
+    {
+      "id": "hamlet-30",
+      "type": "hamlet",
+      "layer": "civil",
+      "lat": -16.4228,
+      "lon": -41.0268,
+      "via": "Z2-C4",
+      "access": "spur"
+    },
+    {
+      "id": "farm-01",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 5.4698,
+      "lon": -92.8092,
+      "via": "A6-A2",
+      "access": "spur"
+    },
+    {
+      "id": "farm-02",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 19.2592,
+      "lon": -23.8215,
+      "via": "C1-C8",
+      "access": "spur"
+    },
+    {
+      "id": "farm-03",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -25.2723,
+      "lon": -66.3259,
+      "via": "A3-Z2",
+      "access": "spur"
+    },
+    {
+      "id": "farm-04",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -20.7928,
+      "lon": -93.6224,
+      "via": "A6-A3",
+      "access": "spur"
+    },
+    {
+      "id": "farm-05",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 2.704,
+      "lon": 159.4001,
+      "via": "L2-L10",
+      "access": "spur"
+    },
+    {
+      "id": "farm-06",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 15.4815,
+      "lon": -130.1009,
+      "via": "A5-A8",
+      "access": "spur"
+    },
+    {
+      "id": "farm-07",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -4.5609,
+      "lon": -93.031,
+      "via": "A6-A3",
+      "access": "spur"
+    },
+    {
+      "id": "farm-08",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -30.2631,
+      "lon": -166.0463,
+      "via": "Y2-A4",
+      "access": "spur"
+    },
+    {
+      "id": "farm-09",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -12.5521,
+      "lon": -152.5426,
+      "via": "A5-A4",
+      "access": "spur"
+    },
+    {
+      "id": "farm-10",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -12.9099,
+      "lon": 161.716,
+      "via": "L3-L10",
+      "access": "spur"
+    },
+    {
+      "id": "farm-11",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 5.6932,
+      "lon": -160.7054,
+      "via": "A1-A9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-12",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -2.8902,
+      "lon": -86.4731,
+      "via": "A6-A10",
+      "access": "spur"
+    },
+    {
+      "id": "farm-13",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -22.768,
+      "lon": -173.9644,
+      "via": "Y2-A4",
+      "access": "spur"
+    },
+    {
+      "id": "farm-14",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 28.9226,
+      "lon": -22.8467,
+      "via": "C1-C8",
+      "access": "spur"
+    },
+    {
+      "id": "farm-15",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -21.6953,
+      "lon": 3.9603,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "farm-16",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -8.6266,
+      "lon": -19.196,
+      "via": "C5-C7",
+      "access": "spur"
+    },
+    {
+      "id": "farm-17",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 24.0066,
+      "lon": 167.4981,
+      "via": "L2-Y0",
+      "access": "spur"
+    },
+    {
+      "id": "farm-18",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -0.2396,
+      "lon": -4.1761,
+      "via": "C0-C5",
+      "access": "spur"
+    },
+    {
+      "id": "farm-19",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 0.1506,
+      "lon": 168.8151,
+      "via": "L10-Y1",
+      "access": "spur"
+    },
+    {
+      "id": "farm-20",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -13.4384,
+      "lon": -31.0995,
+      "via": "C5-C4",
+      "access": "spur"
+    },
+    {
+      "id": "farm-21",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 24.0708,
+      "lon": -125.6531,
+      "via": "A5-A8",
+      "access": "spur"
+    },
+    {
+      "id": "farm-22",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 2.4454,
+      "lon": -118.0285,
+      "via": "A0-A6",
+      "access": "spur"
+    },
+    {
+      "id": "farm-23",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 15.2706,
+      "lon": -93.7266,
+      "via": "A8-A2",
+      "access": "spur"
+    },
+    {
+      "id": "farm-24",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -7.0767,
+      "lon": -77.334,
+      "via": "A3-A10",
+      "access": "spur"
+    },
+    {
+      "id": "farm-25",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -4.7707,
+      "lon": -176.2836,
+      "via": "Y1-A9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-26",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 10.6911,
+      "lon": -163.0339,
+      "via": "A1-A9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-27",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 28.1066,
+      "lon": -65.7421,
+      "via": "A2-Z0",
+      "access": "spur"
+    },
+    {
+      "id": "farm-28",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 7.7127,
+      "lon": -125.318,
+      "via": "A0-A5",
+      "access": "spur"
+    },
+    {
+      "id": "farm-29",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 4.9103,
+      "lon": 11.8193,
+      "via": "C0-C6",
+      "access": "spur"
+    },
+    {
+      "id": "farm-30",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 15.7162,
+      "lon": -148.8473,
+      "via": "A5-A1",
+      "access": "spur"
+    },
+    {
+      "id": "farm-31",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 8.0153,
+      "lon": -105.8768,
+      "via": "A0-A6",
+      "access": "spur"
+    },
+    {
+      "id": "farm-32",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 19.9528,
+      "lon": -79.4234,
+      "via": "A2-Z0",
+      "access": "spur"
+    },
+    {
+      "id": "farm-33",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -16.1844,
+      "lon": -46.0357,
+      "via": "Z2-C4",
+      "access": "spur"
+    },
+    {
+      "id": "farm-34",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 24.2106,
+      "lon": -158.3372,
+      "via": "Y0-A1",
+      "access": "spur"
+    },
+    {
+      "id": "farm-35",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -3.5431,
+      "lon": 163.8623,
+      "via": "L3-L10",
+      "access": "spur"
+    },
+    {
+      "id": "farm-36",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -3.0943,
+      "lon": -49.2938,
+      "via": "Z1-C9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-37",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 7.1475,
+      "lon": -139.1951,
+      "via": "A5-A1",
+      "access": "spur"
+    },
+    {
+      "id": "farm-38",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 6.4336,
+      "lon": 171.1496,
+      "via": "L10-Y1",
+      "access": "spur"
+    },
+    {
+      "id": "farm-39",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -7.6878,
+      "lon": -34.8753,
+      "via": "C4-C9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-40",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -5.8445,
+      "lon": -56.4284,
+      "via": "Z1-C9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-41",
+      "type": "farm",
+      "layer": "civil",
+      "lat": -18.7162,
+      "lon": -99.7594,
+      "via": "A3-A7",
+      "access": "spur"
+    },
+    {
+      "id": "farm-42",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 4.4209,
+      "lon": -143.8953,
+      "via": "A5-A9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-43",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 19.803,
+      "lon": -103.8948,
+      "via": "A8-A2",
+      "access": "spur"
+    },
+    {
+      "id": "farm-44",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 15.2972,
+      "lon": -31.4711,
+      "via": "C1-C9",
+      "access": "spur"
+    },
+    {
+      "id": "farm-45",
+      "type": "farm",
+      "layer": "civil",
+      "lat": 8.9888,
+      "lon": 155.74,
+      "via": "L6-L10",
+      "access": "spur"
+    },
+    {
+      "id": "mine-03",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -12.2882,
+      "lon": 23.02,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "mine-04",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 4.3219,
+      "lon": 39.3163,
+      "via": "C6-C10",
+      "access": "spur"
+    },
+    {
+      "id": "mine-05",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 7.0572,
+      "lon": -18.6846,
+      "via": "C5-C1",
+      "access": "spur"
+    },
+    {
+      "id": "mine-06",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -3.9971,
+      "lon": 156.6299,
+      "via": "L3-L10",
+      "access": "spur"
+    },
+    {
+      "id": "mine-07",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 3.4625,
+      "lon": -16.1013,
+      "via": "C5-C7",
+      "access": "spur"
+    },
+    {
+      "id": "mine-08",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 9.3692,
+      "lon": 30.5633,
+      "via": "C6-C2",
+      "access": "spur"
+    },
+    {
+      "id": "mine-09",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -2.2642,
+      "lon": 68.281,
+      "via": "X1-L9",
+      "access": "spur"
+    },
+    {
+      "id": "mine-10",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 4.766,
+      "lon": 57.109,
+      "via": "C10-X1",
+      "access": "spur"
+    },
+    {
+      "id": "mine-11",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 29.9611,
+      "lon": 108.7367,
+      "via": "L1-L8",
+      "access": "spur"
+    },
+    {
+      "id": "mine-12",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -6.0881,
+      "lon": 116.2984,
+      "via": "L0-L5",
+      "access": "spur"
+    },
+    {
+      "id": "mine-13",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 10.9265,
+      "lon": 139.8366,
+      "via": "L6-L2",
+      "access": "spur"
+    },
+    {
+      "id": "mine-14",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -6.4043,
+      "lon": 133.4389,
+      "via": "L0-L6",
+      "access": "spur"
+    },
+    {
+      "id": "mine-15",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 16.1143,
+      "lon": 80.4284,
+      "via": "X0-L1",
+      "access": "spur"
+    },
+    {
+      "id": "mine-16",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 9.3774,
+      "lon": 150.2551,
+      "via": "L6-L2",
+      "access": "spur"
+    },
+    {
+      "id": "mine-17",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 38.6779,
+      "lon": 66.7176,
+      "via": "X0-L1",
+      "access": "spur"
+    },
+    {
+      "id": "mine-18",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -11.3123,
+      "lon": 104.3694,
+      "via": "L7-L4",
+      "access": "spur"
+    },
+    {
+      "id": "mine-19",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -13.1049,
+      "lon": 130.8424,
+      "via": "L3-L7",
+      "access": "spur"
+    },
+    {
+      "id": "mine-20",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -23.9182,
+      "lon": 10.9154,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "mine-21",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 7.6535,
+      "lon": 131.9059,
+      "via": "L6-L8",
+      "access": "spur"
+    },
+    {
+      "id": "mine-22",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -11.6321,
+      "lon": 33.2433,
+      "via": "C3-C10",
+      "access": "spur"
+    },
+    {
+      "id": "mine-23",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 9.0702,
+      "lon": 87.572,
+      "via": "L5-L1",
+      "access": "spur"
+    },
+    {
+      "id": "mine-24",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -6.8012,
+      "lon": 172.6233,
+      "via": "L10-Y1",
+      "access": "spur"
+    },
+    {
+      "id": "mine-25",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 1.6102,
+      "lon": 97.8027,
+      "via": "L5-L4",
+      "access": "spur"
+    },
+    {
+      "id": "mine-26",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 4.0601,
+      "lon": 42.5748,
+      "via": "C6-C10",
+      "access": "spur"
+    },
+    {
+      "id": "mine-27",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 8.8023,
+      "lon": 101.9821,
+      "via": "L5-L1",
+      "access": "spur"
+    },
+    {
+      "id": "mine-28",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 27.52,
+      "lon": 16.1973,
+      "via": "C8-C2",
+      "access": "spur"
+    },
+    {
+      "id": "mine-29",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -0.7261,
+      "lon": 41.0416,
+      "via": "C2-C10",
+      "access": "spur"
+    },
+    {
+      "id": "mine-30",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 15.578,
+      "lon": 124.7578,
+      "via": "L6-L8",
+      "access": "spur"
+    },
+    {
+      "id": "mine-31",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -2.1749,
+      "lon": 78.8294,
+      "via": "L1-L9",
+      "access": "spur"
+    },
+    {
+      "id": "mine-32",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -22.7548,
+      "lon": 15.6562,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "mine-33",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -0.7954,
+      "lon": 105.9825,
+      "via": "L0-L5",
+      "access": "spur"
+    },
+    {
+      "id": "mine-34",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -23.2151,
+      "lon": 20.1499,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "mine-35",
+      "type": "mine",
+      "layer": "industry",
+      "lat": -9.9367,
+      "lon": 82.7734,
+      "via": "L4-L9",
+      "access": "spur"
+    },
+    {
+      "id": "mine-36",
+      "type": "mine",
+      "layer": "industry",
+      "lat": 11.5861,
+      "lon": 43.5236,
+      "via": "C2-C10",
+      "access": "spur"
+    },
+    {
+      "id": "radio-03",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -4.5831,
+      "lon": 16.1356,
+      "via": "C0-C6",
+      "access": "spur"
+    },
+    {
+      "id": "radio-04",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 37.5084,
+      "lon": -2.8079,
+      "via": "C1-C8",
+      "access": "spur"
+    },
+    {
+      "id": "radio-05",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 7.7717,
+      "lon": -27.1883,
+      "via": "C5-C9",
+      "access": "spur"
+    },
+    {
+      "id": "radio-06",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -6.226,
+      "lon": 154.3099,
+      "via": "L6-L10",
+      "access": "spur"
+    },
+    {
+      "id": "radio-07",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -2.6575,
+      "lon": -165.171,
+      "via": "A4-A9",
+      "access": "spur"
+    },
+    {
+      "id": "radio-08",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 1.7957,
+      "lon": -32.9694,
+      "via": "C5-C9",
+      "access": "spur"
+    },
+    {
+      "id": "radio-09",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -6.2787,
+      "lon": -153.473,
+      "via": "A5-A4",
+      "access": "spur"
+    },
+    {
+      "id": "radio-10",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 20.0424,
+      "lon": -155.895,
+      "via": "Y0-A1",
+      "access": "spur"
+    },
+    {
+      "id": "radio-11",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -12.6675,
+      "lon": -93.9095,
+      "via": "A3-A7",
+      "access": "spur"
+    },
+    {
+      "id": "radio-12",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -2.3896,
+      "lon": -16.5295,
+      "via": "C0-C5",
+      "access": "spur"
+    },
+    {
+      "id": "radio-13",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 8.3707,
+      "lon": 44.1491,
+      "via": "C2-C10",
+      "access": "spur"
+    },
+    {
+      "id": "radio-14",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 17.9043,
+      "lon": 105.6335,
+      "via": "L1-L8",
+      "access": "spur"
+    },
+    {
+      "id": "radio-15",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -0.7963,
+      "lon": -25.6378,
+      "via": "C5-C1",
+      "access": "spur"
+    },
+    {
+      "id": "radio-16",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 30.4747,
+      "lon": -14.1696,
+      "via": "C1-C8",
+      "access": "spur"
+    },
+    {
+      "id": "radio-17",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 11.5693,
+      "lon": 90.4174,
+      "via": "L5-L1",
+      "access": "spur"
+    },
+    {
+      "id": "radio-18",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -9.5444,
+      "lon": -115.8664,
+      "via": "A3-A7",
+      "access": "spur"
+    },
+    {
+      "id": "radio-19",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 1.8142,
+      "lon": 25.3197,
+      "via": "C6-C2",
+      "access": "spur"
+    },
+    {
+      "id": "radio-20",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -5.1349,
+      "lon": -96.9863,
+      "via": "A6-A10",
+      "access": "spur"
+    },
+    {
+      "id": "radio-21",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 2.0436,
+      "lon": -37.875,
+      "via": "C4-C9",
+      "access": "spur"
+    },
+    {
+      "id": "radio-22",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 30.5699,
+      "lon": -142.7169,
+      "via": "A1-A8",
+      "access": "spur"
+    },
+    {
+      "id": "radio-23",
+      "type": "radio",
+      "layer": "industry",
+      "lat": -2.7887,
+      "lon": 177.7059,
+      "via": "L10-Y1",
+      "access": "spur"
+    },
+    {
+      "id": "radio-24",
+      "type": "radio",
+      "layer": "industry",
+      "lat": 14.1321,
+      "lon": -19.6974,
+      "via": "C5-C1",
+      "access": "spur"
+    },
+    {
+      "id": "research-03",
+      "type": "research",
+      "layer": "industry",
+      "lat": -5.2183,
+      "lon": -132.9329,
+      "via": "A0-A5",
+      "access": "spur"
+    },
+    {
+      "id": "research-04",
+      "type": "research",
+      "layer": "industry",
+      "lat": -11.594,
+      "lon": 91.2086,
+      "via": "L5-L4",
+      "access": "spur"
+    },
+    {
+      "id": "research-05",
+      "type": "research",
+      "layer": "industry",
+      "lat": -7.3999,
+      "lon": 177.2257,
+      "via": "L10-Y1",
+      "access": "spur"
+    },
+    {
+      "id": "research-06",
+      "type": "research",
+      "layer": "industry",
+      "lat": -18.067,
+      "lon": -74.5124,
+      "via": "A3-Z2",
+      "access": "spur"
+    },
+    {
+      "id": "research-07",
+      "type": "research",
+      "layer": "industry",
+      "lat": 27.0066,
+      "lon": 153.3187,
+      "via": "L2-Y0",
+      "access": "spur"
+    },
+    {
+      "id": "research-08",
+      "type": "research",
+      "layer": "industry",
+      "lat": -8.9497,
+      "lon": -21.6017,
+      "via": "C5-C7",
+      "access": "spur"
+    },
+    {
+      "id": "research-09",
+      "type": "research",
+      "layer": "industry",
+      "lat": -4.594,
+      "lon": 148.9027,
+      "via": "L6-L3",
+      "access": "spur"
+    },
+    {
+      "id": "research-10",
+      "type": "research",
+      "layer": "industry",
+      "lat": -21.3628,
+      "lon": -115.9405,
+      "via": "A3-A7",
+      "access": "spur"
+    },
+    {
+      "id": "research-11",
+      "type": "research",
+      "layer": "industry",
+      "lat": -4.5842,
+      "lon": -168.5882,
+      "via": "Y1-A9",
+      "access": "spur"
+    },
+    {
+      "id": "research-12",
+      "type": "research",
+      "layer": "industry",
+      "lat": -18.1052,
+      "lon": -148.1792,
+      "via": "A5-A4",
+      "access": "spur"
+    },
+    {
+      "id": "research-13",
+      "type": "research",
+      "layer": "industry",
+      "lat": 4.2099,
+      "lon": 18.0427,
+      "via": "C0-C6",
+      "access": "spur"
+    },
+    {
+      "id": "research-14",
+      "type": "research",
+      "layer": "industry",
+      "lat": 24.9383,
+      "lon": 174.0766,
+      "via": "L2-Y0",
+      "access": "spur"
+    },
+    {
+      "id": "research-15",
+      "type": "research",
+      "layer": "industry",
+      "lat": -18.1489,
+      "lon": -0.6055,
+      "via": "C3-C7",
+      "access": "spur"
+    },
+    {
+      "id": "research-16",
+      "type": "research",
+      "layer": "industry",
+      "lat": -2.7517,
+      "lon": 65.3296,
+      "via": "X1-L9",
+      "access": "spur"
+    },
+    {
+      "id": "research-17",
+      "type": "research",
+      "layer": "industry",
+      "lat": -13.8879,
+      "lon": 98.6204,
+      "via": "L5-L4",
+      "access": "spur"
+    },
+    {
+      "id": "research-18",
+      "type": "research",
+      "layer": "industry",
+      "lat": -19.0355,
+      "lon": 24.9534,
+      "via": "C6-C3",
+      "access": "spur"
+    },
+    {
+      "id": "bunker-02",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 23.9311,
+      "lon": -122.2812,
+      "via": "A1-A8",
+      "access": "path"
+    },
+    {
+      "id": "bunker-03",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -1.6221,
+      "lon": 117.2842,
+      "via": "L0-L5",
+      "access": "path"
+    },
+    {
+      "id": "bunker-04",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 3.3581,
+      "lon": -6.1524,
+      "via": "C0-C5",
+      "access": "path"
+    },
+    {
+      "id": "bunker-05",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -6.238,
+      "lon": -148.5987,
+      "via": "A5-A4",
+      "access": "path"
+    },
+    {
+      "id": "bunker-06",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -16.4501,
+      "lon": -125.7164,
+      "via": "A7-A4",
+      "access": "path"
+    },
+    {
+      "id": "bunker-07",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -0.6187,
+      "lon": 132.1886,
+      "via": "L0-L6",
+      "access": "path"
+    },
+    {
+      "id": "bunker-08",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -9.3524,
+      "lon": 150.4493,
+      "via": "L3-L7",
+      "access": "path"
+    },
+    {
+      "id": "bunker-09",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 7.2982,
+      "lon": -95.75,
+      "via": "A6-A10",
+      "access": "path"
+    },
+    {
+      "id": "bunker-10",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 32.5082,
+      "lon": 48.6266,
+      "via": "C2-X0",
+      "access": "path"
+    },
+    {
+      "id": "bunker-11",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 3.4662,
+      "lon": -131.4529,
+      "via": "A0-A5",
+      "access": "path"
+    },
+    {
+      "id": "bunker-12",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 26.6249,
+      "lon": 37.4898,
+      "via": "C2-X0",
+      "access": "path"
+    },
+    {
+      "id": "bunker-13",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -3.2847,
+      "lon": 25.7802,
+      "via": "C6-C10",
+      "access": "path"
+    },
+    {
+      "id": "bunker-14",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 10.8566,
+      "lon": 142.9233,
+      "via": "L6-L2",
+      "access": "path"
+    },
+    {
+      "id": "bunker-15",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -24.6857,
+      "lon": 75.7214,
+      "via": "X2-L4",
+      "access": "path"
+    },
+    {
+      "id": "bunker-16",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -0.3726,
+      "lon": 53.4199,
+      "via": "C10-X1",
+      "access": "path"
+    },
+    {
+      "id": "bunker-17",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 20.8045,
+      "lon": -135.0836,
+      "via": "A1-A8",
+      "access": "path"
+    },
+    {
+      "id": "bunker-18",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -18.2586,
+      "lon": -145.4292,
+      "via": "A7-A4",
+      "access": "path"
+    },
+    {
+      "id": "bunker-19",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 32.9535,
+      "lon": 170.632,
+      "via": "L2-Y0",
+      "access": "path"
+    },
+    {
+      "id": "bunker-20",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 28.683,
+      "lon": 135.2832,
+      "via": "L8-L2",
+      "access": "path"
+    },
+    {
+      "id": "bunker-21",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -9.848,
+      "lon": -84.7462,
+      "via": "A3-A10",
+      "access": "path"
+    },
+    {
+      "id": "bunker-22",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 31.914,
+      "lon": -8.6283,
+      "via": "C1-C8",
+      "access": "path"
+    },
+    {
+      "id": "bunker-23",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -2.5146,
+      "lon": -37.0292,
+      "via": "C4-C9",
+      "access": "path"
+    },
+    {
+      "id": "bunker-24",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 29.2278,
+      "lon": 52.8338,
+      "via": "C2-X0",
+      "access": "path"
+    },
+    {
+      "id": "bunker-25",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 13.3634,
+      "lon": 97.39,
+      "via": "L5-L1",
+      "access": "path"
+    },
+    {
+      "id": "bunker-26",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 32.2193,
+      "lon": 45,
+      "via": "C2-X0",
+      "access": "path"
+    },
+    {
+      "id": "bunker-27",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": 4.966,
+      "lon": 174.0212,
+      "via": "L10-Y1",
+      "access": "path"
+    },
+    {
+      "id": "bunker-28",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -22.6299,
+      "lon": -126.5937,
+      "via": "A7-A4",
+      "access": "path"
+    },
+    {
+      "id": "bunker-29",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -13.7915,
+      "lon": 112.7533,
+      "via": "L7-L4",
+      "access": "path"
+    },
+    {
+      "id": "bunker-30",
+      "type": "bunker",
+      "layer": "defence",
+      "lat": -0.3372,
+      "lon": -12.234,
+      "via": "C0-C5",
+      "access": "path"
+    },
+    {
+      "id": "wreck-03",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 19.7137,
+      "lon": 130.8792,
+      "via": "L8-L2",
+      "access": "path"
+    },
+    {
+      "id": "wreck-04",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 16.3515,
+      "lon": 44.1355,
+      "via": "C2-C10",
+      "access": "path"
+    },
+    {
+      "id": "wreck-05",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 14.7192,
+      "lon": -23.8411,
+      "via": "C1-C8",
+      "access": "path"
+    },
+    {
+      "id": "wreck-06",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 16.1966,
+      "lon": 141.4441,
+      "via": "L6-L8",
+      "access": "path"
+    },
+    {
+      "id": "wreck-07",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -18.6426,
+      "lon": -155.8616,
+      "via": "A4-A9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-08",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -7.285,
+      "lon": -66.1827,
+      "via": "A10-Z1",
+      "access": "path"
+    },
+    {
+      "id": "wreck-09",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 23.1084,
+      "lon": -43.6155,
+      "via": "Z0-C1",
+      "access": "path"
+    },
+    {
+      "id": "wreck-10",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -12.5123,
+      "lon": -87.6839,
+      "via": "A6-A3",
+      "access": "path"
+    },
+    {
+      "id": "wreck-11",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -13.5265,
+      "lon": -79.2638,
+      "via": "A3-Z2",
+      "access": "path"
+    },
+    {
+      "id": "wreck-12",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 20.9817,
+      "lon": -106.597,
+      "via": "A8-A2",
+      "access": "path"
+    },
+    {
+      "id": "wreck-13",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 36.7618,
+      "lon": -74.4347,
+      "via": "A2-Z0",
+      "access": "path"
+    },
+    {
+      "id": "wreck-14",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 6.7099,
+      "lon": -73.1502,
+      "via": "A2-A10",
+      "access": "path"
+    },
+    {
+      "id": "wreck-15",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 13.8041,
+      "lon": -74.1136,
+      "via": "A2-Z0",
+      "access": "path"
+    },
+    {
+      "id": "wreck-16",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 9.5988,
+      "lon": 74.7538,
+      "via": "L1-L9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-17",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -8.8197,
+      "lon": -175.938,
+      "via": "Y1-A9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-18",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 21.2473,
+      "lon": 173.318,
+      "via": "L2-Y0",
+      "access": "path"
+    },
+    {
+      "id": "wreck-19",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 31.9154,
+      "lon": -135.2989,
+      "via": "A1-A8",
+      "access": "path"
+    },
+    {
+      "id": "wreck-20",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -7.8208,
+      "lon": -167.689,
+      "via": "A4-A9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-21",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 2.9911,
+      "lon": 146.1795,
+      "via": "L6-L3",
+      "access": "path"
+    },
+    {
+      "id": "wreck-22",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 21.6044,
+      "lon": -161.4894,
+      "via": "Y0-A1",
+      "access": "path"
+    },
+    {
+      "id": "wreck-23",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -23.3911,
+      "lon": 108.6632,
+      "via": "L7-L4",
+      "access": "path"
+    },
+    {
+      "id": "wreck-24",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -1.6253,
+      "lon": -91.9657,
+      "via": "A6-A3",
+      "access": "path"
+    },
+    {
+      "id": "wreck-25",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -1.6747,
+      "lon": -78.1297,
+      "via": "A3-A10",
+      "access": "path"
+    },
+    {
+      "id": "wreck-26",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 0.7413,
+      "lon": -132.8597,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "wreck-27",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -6.5728,
+      "lon": 76.7449,
+      "via": "L4-L9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-28",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 5.8774,
+      "lon": 22.2531,
+      "via": "C6-C10",
+      "access": "path"
+    },
+    {
+      "id": "wreck-29",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 8.3787,
+      "lon": 97.8465,
+      "via": "L5-L9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-30",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 24.9774,
+      "lon": 88.4893,
+      "via": "L1-L8",
+      "access": "path"
+    },
+    {
+      "id": "wreck-31",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -9.2291,
+      "lon": -39.626,
+      "via": "C4-C9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-32",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -1.5893,
+      "lon": 160.4063,
+      "via": "L2-L10",
+      "access": "path"
+    },
+    {
+      "id": "wreck-33",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 29.8936,
+      "lon": 33.9544,
+      "via": "C2-X0",
+      "access": "path"
+    },
+    {
+      "id": "wreck-34",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 9.1239,
+      "lon": 51.1663,
+      "via": "C10-X1",
+      "access": "path"
+    },
+    {
+      "id": "wreck-35",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 39.0128,
+      "lon": 170.4849,
+      "via": "L2-Y0",
+      "access": "path"
+    },
+    {
+      "id": "wreck-36",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 37.8219,
+      "lon": 71.8131,
+      "via": "X0-L1",
+      "access": "path"
+    },
+    {
+      "id": "wreck-37",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": 32.1055,
+      "lon": -120.5516,
+      "via": "A1-A8",
+      "access": "path"
+    },
+    {
+      "id": "wreck-38",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -3.2884,
+      "lon": 90.4387,
+      "via": "L5-L4",
+      "access": "path"
+    },
+    {
+      "id": "wreck-39",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -15.8633,
+      "lon": -37.4885,
+      "via": "C4-C9",
+      "access": "path"
+    },
+    {
+      "id": "wreck-40",
+      "type": "wreck",
+      "layer": "wild",
+      "lat": -3.9449,
+      "lon": 144.594,
+      "via": "L3-L7",
+      "access": "path"
+    },
+    {
+      "id": "cave-02",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -21.2953,
+      "lon": 150.0453,
+      "via": "L3-L7",
+      "access": "path"
+    },
+    {
+      "id": "cave-03",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 36.0064,
+      "lon": -117.582,
+      "via": "A1-A8",
+      "access": "path"
+    },
+    {
+      "id": "cave-04",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 22.8319,
+      "lon": -61.9634,
+      "via": "A2-Z0",
+      "access": "path"
+    },
+    {
+      "id": "cave-05",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 15.8087,
+      "lon": -99.6437,
+      "via": "A8-A2",
+      "access": "path"
+    },
+    {
+      "id": "cave-06",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 3.218,
+      "lon": 27.8728,
+      "via": "C6-C10",
+      "access": "path"
+    },
+    {
+      "id": "cave-07",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 20.07,
+      "lon": -111.3232,
+      "via": "A8-A2",
+      "access": "path"
+    },
+    {
+      "id": "cave-08",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -4.4856,
+      "lon": 72.8527,
+      "via": "X1-L9",
+      "access": "path"
+    },
+    {
+      "id": "cave-09",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 20.8099,
+      "lon": -48.0128,
+      "via": "C1-C9",
+      "access": "path"
+    },
+    {
+      "id": "cave-10",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 18.8678,
+      "lon": 14.0642,
+      "via": "C8-C2",
+      "access": "path"
+    },
+    {
+      "id": "cave-11",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 4.542,
+      "lon": 48.9312,
+      "via": "C10-X1",
+      "access": "path"
+    },
+    {
+      "id": "cave-12",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -0.8576,
+      "lon": 110.4295,
+      "via": "L0-L5",
+      "access": "path"
+    },
+    {
+      "id": "cave-13",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -17.5174,
+      "lon": -161.5651,
+      "via": "Y2-A4",
+      "access": "path"
+    },
+    {
+      "id": "cave-14",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 28.1239,
+      "lon": -83.1047,
+      "via": "A2-Z0",
+      "access": "path"
+    },
+    {
+      "id": "cave-15",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 18.2541,
+      "lon": -37.3947,
+      "via": "Z0-C1",
+      "access": "path"
+    },
+    {
+      "id": "cave-16",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 13.7013,
+      "lon": -102.2146,
+      "via": "A8-A2",
+      "access": "path"
+    },
+    {
+      "id": "cave-17",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -5.9441,
+      "lon": 103.519,
+      "via": "L0-L5",
+      "access": "path"
+    },
+    {
+      "id": "cave-18",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -19.7078,
+      "lon": 141.9811,
+      "via": "L3-L7",
+      "access": "path"
+    },
+    {
+      "id": "cave-19",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 13.0664,
+      "lon": 168.6483,
+      "via": "L2-L10",
+      "access": "path"
+    },
+    {
+      "id": "cave-20",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 12.5065,
+      "lon": 148.8008,
+      "via": "L2-L10",
+      "access": "path"
+    },
+    {
+      "id": "cave-21",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -11.7336,
+      "lon": -45.8534,
+      "via": "C4-C9",
+      "access": "path"
+    },
+    {
+      "id": "cave-22",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 19.4585,
+      "lon": -138.5303,
+      "via": "A5-A1",
+      "access": "path"
+    },
+    {
+      "id": "cave-23",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 16.8435,
+      "lon": -141.1829,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "cave-24",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 12.1287,
+      "lon": 106.7395,
+      "via": "L0-L5",
+      "access": "path"
+    },
+    {
+      "id": "cave-25",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 10.8285,
+      "lon": -143.0681,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "cave-26",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 10.9706,
+      "lon": 99.258,
+      "via": "L5-L1",
+      "access": "path"
+    },
+    {
+      "id": "cave-27",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 28.5598,
+      "lon": -139.9045,
+      "via": "A1-A8",
+      "access": "path"
+    },
+    {
+      "id": "cave-28",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -7.8431,
+      "lon": 94.2704,
+      "via": "L4-L9",
+      "access": "path"
+    },
+    {
+      "id": "cave-29",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 20.6988,
+      "lon": 145.753,
+      "via": "L6-L2",
+      "access": "path"
+    },
+    {
+      "id": "cave-30",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -11.2616,
+      "lon": 147.6776,
+      "via": "L6-L10",
+      "access": "path"
+    },
+    {
+      "id": "cave-31",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 4.5761,
+      "lon": 86.7404,
+      "via": "L1-L9",
+      "access": "path"
+    },
+    {
+      "id": "cave-32",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 18.1468,
+      "lon": -133.3082,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "cave-33",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 41.3782,
+      "lon": -156.4477,
+      "via": "Y0-A1",
+      "access": "path"
+    },
+    {
+      "id": "cave-34",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 2.4366,
+      "lon": 155.1073,
+      "via": "L3-L10",
+      "access": "path"
+    },
+    {
+      "id": "cave-35",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 5.1225,
+      "lon": 35.6161,
+      "via": "C3-C10",
+      "access": "path"
+    },
+    {
+      "id": "cave-36",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -10.3085,
+      "lon": -148.3925,
+      "via": "A7-A4",
+      "access": "path"
+    },
+    {
+      "id": "cave-37",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 36.7095,
+      "lon": -78.0876,
+      "via": "A2-Z0",
+      "access": "path"
+    },
+    {
+      "id": "cave-38",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 39.694,
+      "lon": -44.7699,
+      "via": "Z0-C1",
+      "access": "path"
+    },
+    {
+      "id": "cave-39",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -5.9951,
+      "lon": 43.5528,
+      "via": "C3-C10",
+      "access": "path"
+    },
+    {
+      "id": "cave-40",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 9.2352,
+      "lon": -87.9727,
+      "via": "A2-A10",
+      "access": "path"
+    },
+    {
+      "id": "cave-41",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -10.326,
+      "lon": 106.8868,
+      "via": "L7-L4",
+      "access": "path"
+    },
+    {
+      "id": "cave-42",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 13.1221,
+      "lon": -138.0128,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "cave-43",
+      "type": "cave",
+      "layer": "wild",
+      "lat": -2.0276,
+      "lon": 135.4402,
+      "via": "L6-L8",
+      "access": "path"
+    },
+    {
+      "id": "cave-44",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 8.996,
+      "lon": -70.9579,
+      "via": "A10-Z1",
+      "access": "path"
+    },
+    {
+      "id": "cave-45",
+      "type": "cave",
+      "layer": "wild",
+      "lat": 13.0599,
+      "lon": -115.2804,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "habitat-01",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 34.2855,
+      "lon": 115.8423,
+      "via": "L8-L2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-02",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -20.0958,
+      "lon": -17.9883,
+      "via": "C7-C4",
+      "access": "path"
+    },
+    {
+      "id": "habitat-03",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -26.4329,
+      "lon": 157.8722,
+      "via": "L3-Y2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-04",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -9.0573,
+      "lon": -53.0309,
+      "via": "Z1-C9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-05",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -8.5681,
+      "lon": 169.3089,
+      "via": "L3-L10",
+      "access": "path"
+    },
+    {
+      "id": "habitat-06",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 33.3673,
+      "lon": 36.1761,
+      "via": "C2-X0",
+      "access": "path"
+    },
+    {
+      "id": "habitat-07",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -11.0155,
+      "lon": -12.9946,
+      "via": "C0-C5",
+      "access": "path"
+    },
+    {
+      "id": "habitat-08",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 33.1403,
+      "lon": -76.4875,
+      "via": "A2-Z0",
+      "access": "path"
+    },
+    {
+      "id": "habitat-09",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -0.544,
+      "lon": -138.1337,
+      "via": "A7-A4",
+      "access": "path"
+    },
+    {
+      "id": "habitat-10",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -5.7876,
+      "lon": -85.0377,
+      "via": "A3-A10",
+      "access": "path"
+    },
+    {
+      "id": "habitat-11",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 1.5713,
+      "lon": -89.9074,
+      "via": "A6-A2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-12",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 15.7,
+      "lon": 50.6176,
+      "via": "C10-X1",
+      "access": "path"
+    },
+    {
+      "id": "habitat-13",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 24.7362,
+      "lon": -39.4041,
+      "via": "C1-C9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-14",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 32.9885,
+      "lon": 149.2578,
+      "via": "L8-L2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-15",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 15.5557,
+      "lon": -39.8619,
+      "via": "C5-C9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-16",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 6.1376,
+      "lon": -133.7576,
+      "via": "A0-A5",
+      "access": "path"
+    },
+    {
+      "id": "habitat-17",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 19.867,
+      "lon": -97.2553,
+      "via": "A6-A2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-18",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -2.474,
+      "lon": 154.8601,
+      "via": "L6-L3",
+      "access": "path"
+    },
+    {
+      "id": "habitat-19",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 10.1404,
+      "lon": 174.0446,
+      "via": "L10-Y1",
+      "access": "path"
+    },
+    {
+      "id": "habitat-20",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -12.6801,
+      "lon": 144.3419,
+      "via": "L6-L3",
+      "access": "path"
+    },
+    {
+      "id": "habitat-21",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -2.0064,
+      "lon": -8.4824,
+      "via": "C5-C7",
+      "access": "path"
+    },
+    {
+      "id": "habitat-22",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -5.5223,
+      "lon": -159.4239,
+      "via": "Y2-A4",
+      "access": "path"
+    },
+    {
+      "id": "habitat-23",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 20.0227,
+      "lon": 42.3524,
+      "via": "C2-C10",
+      "access": "path"
+    },
+    {
+      "id": "habitat-24",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -18.9558,
+      "lon": -158.7845,
+      "via": "A4-A9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-25",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 7.6268,
+      "lon": -33.8279,
+      "via": "C1-C9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-26",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -16.4708,
+      "lon": -102.0035,
+      "via": "A6-A3",
+      "access": "path"
+    },
+    {
+      "id": "habitat-27",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 38.356,
+      "lon": 114.8637,
+      "via": "L8-L2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-28",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 17.1119,
+      "lon": 149.3636,
+      "via": "L6-L10",
+      "access": "path"
+    },
+    {
+      "id": "habitat-29",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 11.7079,
+      "lon": -179.2682,
+      "via": "Y1-A9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-30",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 6.2286,
+      "lon": 126.8894,
+      "via": "L0-L6",
+      "access": "path"
+    },
+    {
+      "id": "habitat-31",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -10.1234,
+      "lon": 19.4174,
+      "via": "C3-C7",
+      "access": "path"
+    },
+    {
+      "id": "habitat-32",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -4.6751,
+      "lon": -83.1538,
+      "via": "A6-A10",
+      "access": "path"
+    },
+    {
+      "id": "habitat-33",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 38.1092,
+      "lon": -67.6713,
+      "via": "A2-Z0",
+      "access": "path"
+    },
+    {
+      "id": "habitat-34",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 29.3999,
+      "lon": 104.3311,
+      "via": "L1-L8",
+      "access": "path"
+    },
+    {
+      "id": "habitat-35",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -9.0812,
+      "lon": -141.2628,
+      "via": "A7-A4",
+      "access": "path"
+    },
+    {
+      "id": "habitat-36",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -16.1874,
+      "lon": 145.9679,
+      "via": "L6-L3",
+      "access": "path"
+    },
+    {
+      "id": "habitat-37",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -2.8075,
+      "lon": 28.3008,
+      "via": "C6-C2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-38",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 13.3846,
+      "lon": 117.664,
+      "via": "L6-L8",
+      "access": "path"
+    },
+    {
+      "id": "habitat-39",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 15.6861,
+      "lon": 161.3909,
+      "via": "L2-L10",
+      "access": "path"
+    },
+    {
+      "id": "habitat-40",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -0.3158,
+      "lon": -97.3611,
+      "via": "A3-A7",
+      "access": "path"
+    },
+    {
+      "id": "habitat-41",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -10.5902,
+      "lon": -125.112,
+      "via": "A7-A4",
+      "access": "path"
+    },
+    {
+      "id": "habitat-42",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 10.4821,
+      "lon": -84.4328,
+      "via": "A6-A10",
+      "access": "path"
+    },
+    {
+      "id": "habitat-43",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 7.268,
+      "lon": -8.34,
+      "via": "C0-C5",
+      "access": "path"
+    },
+    {
+      "id": "habitat-44",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -11.1029,
+      "lon": -161.7187,
+      "via": "Y2-A4",
+      "access": "path"
+    },
+    {
+      "id": "habitat-45",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 2.7787,
+      "lon": 152.3857,
+      "via": "L6-L2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-46",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -5.8029,
+      "lon": -171.9424,
+      "via": "Y1-A9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-47",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 10.2706,
+      "lon": -151.1847,
+      "via": "A1-A9",
+      "access": "path"
+    },
+    {
+      "id": "habitat-48",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 9.1745,
+      "lon": -121.1895,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "habitat-49",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -9.0345,
+      "lon": 142.502,
+      "via": "L6-L3",
+      "access": "path"
+    },
+    {
+      "id": "habitat-50",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 20.6348,
+      "lon": -140.9348,
+      "via": "A5-A1",
+      "access": "path"
+    },
+    {
+      "id": "habitat-51",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 9.2705,
+      "lon": 124.9837,
+      "via": "L6-L8",
+      "access": "path"
+    },
+    {
+      "id": "habitat-52",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -11.7819,
+      "lon": -117.3203,
+      "via": "A3-A7",
+      "access": "path"
+    },
+    {
+      "id": "habitat-53",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -20.8193,
+      "lon": 172.4444,
+      "via": "L3-Y2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-54",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 14.3848,
+      "lon": 128.0174,
+      "via": "L8-L2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-55",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 4.7124,
+      "lon": -121.5069,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "habitat-56",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 13.1241,
+      "lon": -134.473,
+      "via": "A5-A8",
+      "access": "path"
+    },
+    {
+      "id": "habitat-57",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": -30.3351,
+      "lon": 5.1082,
+      "via": "C3-C7",
+      "access": "path"
+    },
+    {
+      "id": "habitat-58",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 14.9259,
+      "lon": -152.7036,
+      "via": "A5-A1",
+      "access": "path"
+    },
+    {
+      "id": "habitat-59",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 19.9964,
+      "lon": 118.6571,
+      "via": "L8-L2",
+      "access": "path"
+    },
+    {
+      "id": "habitat-60",
+      "type": "habitat",
+      "layer": "wild",
+      "lat": 13.3015,
+      "lon": -68.9318,
+      "via": "A2-Z0",
+      "access": "path"
+    }
+  ]
+}

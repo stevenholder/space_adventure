@@ -41,4 +41,3 @@ Read top to bottom. A broken-down vehicle invites a repair or escort. A working 
 ## Strategic silhouettes
 
 [Haven Lock](Compact.webp) · [Red Trestle](League.webp) · [Rainwell](Assembly.webp) · [Station studies](Orbit.webp) · [Three border crossings](Crossings.webp)
-
