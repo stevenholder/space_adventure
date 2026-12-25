@@ -493,6 +493,13 @@ namespace SpaceAdventure.Game
                     assets.Attach(gunAsset, bin, n => gun = n);
                     if (gun == null) { Check($"p32: {gunAsset} loads", false); continue; }
                     Node3D irons = AssetRegistry.FindNode(gun, "irons");
+                    // At the hip the bore runs through the crosshair, with the arms at full reach and pulled in.
+                    if (AssetRegistry.FindNode(gun, "sight") is Node3D rear && AssetRegistry.FindNode(gun, "front") is Node3D post && AssetRegistry.FindNode(gun, "muzzle") is Node3D bore)
+                        foreach (float pull in new[] { 0f, 0.15f })
+                        {
+                            float miss = ViewModel.HipMiss(WeaponMods.RelTo(gun, rear).Origin, WeaponMods.RelTo(gun, post).Origin, WeaponMods.RelTo(gun, bore).Origin, d.HoldSuffix(kv.Key) == "_pistol", pull);
+                            Check($"p32: {gunAsset} at the hip points at the crosshair ({miss:F2} deg off, pulled in {pull:F2} m)", miss < 0.1f);
+                        }
                     foreach (string slot in kv.Value.Slots)
                     {
                         Node3D socket = WeaponMods.Socket(gun, slot);
