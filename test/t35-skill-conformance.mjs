@@ -16,11 +16,10 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TERRAIN as WORLD, WORLD_DIR } from './lib/world.mjs'
 
 const root = path.dirname(fileURLToPath(import.meta.url)).replace(/\/test$/, '')
 const SCRIPT = 'test/out/skill-sprint-script.jsonl'
-const WORLD = 'test/out/world-seed1337.json'
-const SEED = 1337
 const MULT = 1.30 // Athletics ~ level 76
 const DPOS = 1e-10
 const DVEL = 1e-8
@@ -30,7 +29,7 @@ mkdirSync(path.join(root, 'test/out'), { recursive: true })
 // A sprint straight ahead for 400 ticks at the trained multiplier. The look
 // is the spawn facing; move_y 1 with the sprint bit and sprint_mult set.
 const lines = [
-  JSON.stringify({ state: { pos: [0, 150.00018310826277, 0], vel: [0, 0, 0], grounded: true, facing: [1, 0, 0] } }),
+  JSON.stringify({ state: { pos: [0, 1500, 0], vel: [0, 0, 0], grounded: true, facing: [1, 0, 0] } }),
 ]
 for (let i = 0; i < 400; i++) {
   lines.push(JSON.stringify({
@@ -44,7 +43,7 @@ execFileSync('go', ['build', '-o', '../test/out/server-dump', './cmd/server'],
   { cwd: path.join(root, 'server') })
 
 const goOut = execFileSync(path.join(root, 'test/out/server-dump'),
-  ['dump', '-inputs', SCRIPT, '-seed', String(SEED)], { cwd: root, maxBuffer: 256 << 20 })
+  ['dump', '-inputs', SCRIPT, '-world', WORLD_DIR], { cwd: root, maxBuffer: 256 << 20 })
 const csOut = execFileSync('dotnet',
   ['run', '--project', 'client/simdump', '--nologo', '--',
     '--dump', SCRIPT, '--world', WORLD],
@@ -78,7 +77,7 @@ for (let i = 0; i < 120; i++) {
 }
 writeFileSync(path.join(root, DRIVE_SCRIPT), driveLines.join('\n') + '\n')
 const goDrive = parse(execFileSync(path.join(root, 'test/out/server-dump'),
-  ['drive', '-inputs', DRIVE_SCRIPT, '-seed', String(SEED)], { cwd: root, maxBuffer: 256 << 20 }))
+  ['drive', '-inputs', DRIVE_SCRIPT, '-world', WORLD_DIR], { cwd: root, maxBuffer: 256 << 20 }))
 const csDrive = parse(execFileSync('dotnet',
   ['run', '--project', 'client/simdump', '--nologo', '--', '--drive', DRIVE_SCRIPT, '--world', WORLD],
   { cwd: root, maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))
@@ -94,7 +93,7 @@ for (let i = 0; i < 120; i++) {
 }
 writeFileSync(path.join(root, FLIGHT_SCRIPT), flightLines.join('\n') + '\n')
 const goFlight = parse(execFileSync(path.join(root, 'test/out/server-dump'),
-  ['flight', '-inputs', FLIGHT_SCRIPT, '-seed', String(SEED)], { cwd: root, maxBuffer: 256 << 20 }))
+  ['flight', '-inputs', FLIGHT_SCRIPT, '-world', WORLD_DIR], { cwd: root, maxBuffer: 256 << 20 }))
 const csFlight = parse(execFileSync('dotnet',
   ['run', '--project', 'client/simdump', '--nologo', '--', '--flight', FLIGHT_SCRIPT, '--world', WORLD, '--system', 'server/data/haven/system.json'],
   { cwd: root, maxBuffer: 256 << 20, stdio: ['ignore', 'pipe', 'inherit'] }))

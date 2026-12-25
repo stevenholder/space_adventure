@@ -401,7 +401,7 @@ try {
   check('the world rovers before anyone owns one', true, `${roversAtJoin.length} type-5 spawns`)
 
   // ---- 2. no ship at Vex
-  const vex = [...A.spawns].find(([, v]) => v.type === TYPE_NPC && v.data === 'npc.quartermaster')?.[0]
+  const vex = [...A.spawns].find(([, v]) => v.type === TYPE_NPC && v.data === 'npc.mira')?.[0]
   check('Quartermaster Vex is in the spawns', !!vex, '')
   const dVex = await walkTo(A, () => A.ents.get(vex).pos, 1.8, 20000)
   await faceAt(A, A.ents.get(vex).pos, 1.7)

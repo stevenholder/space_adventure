@@ -1,0 +1,168 @@
+{
+ "$comment": "range: 110 m from spawn, bearing -78 degrees from north (+z) towards east. See ../README.md.",
+ "id": "range",
+ "security": "contested",
+ "origin_dir": [
+  -0.071666549,
+  0.997312316,
+  0.015233195
+ ],
+ "flatten_radius": 32.0,
+ "flatten_falloff": 12.0,
+ "colliders": [
+  {
+   "$note": "cover post - the sphere collider path",
+   "kind": "sphere",
+   "pos": [
+    8.0,
+    1.0,
+    4.0
+   ],
+   "half": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "yaw": 0.0
+  }
+ ],
+ "entities": [
+  {
+   "type": "target",
+   "def": "target",
+   "pos": [
+    15.0,
+    0.0,
+    -3.0
+   ],
+   "yaw": -90.0
+  },
+  {
+   "type": "target",
+   "def": "target",
+   "pos": [
+    15.0,
+    0.0,
+    3.0
+   ],
+   "yaw": -90.0
+  },
+  {
+   "type": "target",
+   "def": "target",
+   "pos": [
+    20.0,
+    0.0,
+    0.0
+   ],
+   "yaw": -90.0
+  },
+  {
+   "type": "target",
+   "def": "target",
+   "pos": [
+    25.0,
+    0.0,
+    -3.0
+   ],
+   "yaw": -90.0
+  },
+  {
+   "type": "target",
+   "def": "target",
+   "pos": [
+    25.0,
+    0.0,
+    3.0
+   ],
+   "yaw": -90.0
+  }
+ ],
+ "$props_comment": "Range dressing, kept deliberately thin: this is a firing line and anything between the shooter and the targets is something to shoot by accident. Props are visual only and have no collider.",
+ "props": [
+  {
+   "asset": "prop.barrels",
+   "pos": [
+    -2.0,
+    0.0,
+    6.5
+   ],
+   "yaw": 25.0
+  },
+  {
+   "asset": "prop.barrel",
+   "pos": [
+    -3.0,
+    0.0,
+    -6.8
+   ],
+   "yaw": -40.0
+  },
+  {
+   "asset": "prop.generator",
+   "pos": [
+    -4.5,
+    0.0,
+    5.0
+   ],
+   "yaw": 90.0
+  }
+ ],
+ "layout": {
+  "faction": "colony",
+  "pieces": [
+   {
+    "$note": "lane wall, north (8 modules)",
+    "kind": "wall_run",
+    "from": [
+     -4.0,
+     0.0,
+     6.0
+    ],
+    "to": [
+     28.0,
+     0.0,
+     6.0
+    ]
+   },
+   {
+    "$note": "lane wall, south",
+    "kind": "wall_run",
+    "from": [
+     -4.0,
+     0.0,
+     -6.0
+    ],
+    "to": [
+     28.0,
+     0.0,
+     -6.0
+    ]
+   },
+   {
+    "$note": "backstop (3 modules)",
+    "kind": "wall_run",
+    "from": [
+     28.0,
+     0.0,
+     -6.0
+    ],
+    "to": [
+     28.0,
+     0.0,
+     6.0
+    ]
+   },
+   {
+    "$note": "colony mast: the range is a POI too (C68). BESIDE the lane mouth, not in it \u2014 a 1x1 collider at z=0 would eat t14/t18 shots.",
+    "kind": "mast",
+    "pos": [
+     -8.0,
+     0.0,
+     10.0
+    ],
+    "yaw": 0.0
+   }
+  ]
+ }
+}

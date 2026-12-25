@@ -19,7 +19,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { FLAG, OP, len3 } from './lib/wire.mjs'
-import { play, until, sleep, sub, flyAlong, cruiseAlong, shipsOf, boardShip, still } from './lib/pilot.mjs'
+import { play, until, sleep, sub, flyAlong, cruiseAlong, shipsOf, boardShip, unlock, still } from './lib/pilot.mjs'
 
 const places = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places
 const space = places.find((p) => p.station)
@@ -119,6 +119,7 @@ const flights = {
     else bo = play('bo', `t59-bo-${run}`)
     const idOf = (name) => [...ada.spawns.values()].find((s) => s.entityType === 1 && s.data.split('\0')[0] === name)?.entityId
     await until(() => cy.me() && cy.spawns.has(ship))
+    await unlock(ada, ship) // they ride along without being in her party
     const seated = [await boardShip(cy, ship, 3), bo ? await until(() => bo.me() && bo.spawns.has(ship)) && await boardShip(bo, ship, 2) : true]
     if (game) {
       await until(() => idOf('bo'), 60000)

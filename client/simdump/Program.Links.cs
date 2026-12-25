@@ -160,6 +160,32 @@ internal static partial class Program
         Check("shuttle: gear out and engines down only near the ground", F("boarding", 42).Upright(1000, 0) && F("away", 178).Upright(1000, 2) && !F("away", 170).Upright(1000, 10)
             && !F("away", 175).Upright(1000, 99) && F("away", 129).Upright(1000, 51) && !F("away", 40).Upright(1000, 99) && F("away", 9).Upright(1000, 99) && F("none", 0).Upright(1000, 99));
 
+        // #338: locks. Nothing tells a stranger that a door is shut before they try it.
+        var van = new VehicleDef { Id = "ship.v1", Name = "Scout Ship", Moves = "air", Cargo = 1500, Lock = 90, Seats = ship.Seats };
+        VehicleSight Door(Whose w, bool safe, bool shut, bool kit) { var s = At(van, w, safe); s.Shut = shut; s.Kit = kit; return s; }
+        Says("a door not tried yet", Door(Whose.Theirs, false, false, true), 1, "F  ·  STEAL (Ada's)  ·  hold for its cargo hold");
+        Says("shut, and we have a kit", Door(Whose.Theirs, false, true, true), 1, "LOCKED (Ada's)  ·  hold F to BREAK IN");
+        Says("shut, and we have none", Door(Whose.Theirs, false, true, false), 1, "LOCKED (Ada's)  ·  a breach kit opens it");
+        Says("shut in a safe zone: a kit is no use", Door(Whose.Theirs, true, true, true), 2, "LOCKED (Ada's)");
+        Says("a friend's lock is open to us", Door(Whose.Party, false, true, true), 1, "F  ·  fly (Ada's, your party)  ·  hold for its cargo hold");
+        Check("vehicle lock: only its owner's key fits", VehicleRules.LockHint("L", Door(Whose.Mine, true, true, false)) == "  ·  L to unlock"
+            && VehicleRules.LockHint("L", Door(Whose.Mine, true, false, false)) == "  ·  L to lock" && VehicleRules.LockHint("L", Door(Whose.Party, true, true, false)) == ""
+            && VehicleRules.LockHint("L", At(ship, Whose.Mine, true)) == "");
+
+        var alarms = new VehicleAlarms();
+        Check("vehicle alarm: a stranger's is heard, not read", alarms.Told("{\"state\":\"on\",\"def\":\"ship.v1\",\"entity\":9}", 0) == null
+            && System.Linq.Enumerable.SequenceEqual(alarms.Howling, new uint[] { 9 }) && !System.Linq.Enumerable.Any(alarms.Marks(1)));
+        var on = alarms.Told("{\"state\":\"on\",\"def\":\"ship.v1\",\"entity\":9,\"id\":\"a\",\"place\":\"space\",\"pos\":[1,2,3],\"owner\":\"Nova\"}", 0);
+        Check("vehicle alarm: ours is marked while it lasts", on?.Pos.Length == 3 && alarms.Of("a", 100) != null && VehicleRules.AlarmLine(on, "Rover", true, "") == "SOMEBODY IS BREAKING INTO YOUR ROVER");
+        var open = alarms.Told("{\"state\":\"opened\",\"def\":\"ship.v1\",\"id\":\"a\",\"owner\":\"Nova\"}", 90);
+        Check("vehicle alarm: and for two minutes after", alarms.Of("a", 209) != null && alarms.Of("a", 211) == null
+            && VehicleRules.AlarmLine(open, "Rover", false, "Haven") == "NOVA'S ROVER WAS BROKEN OPEN at Haven");
+        alarms.Told("{\"state\":\"off\",\"def\":\"ship.v1\",\"entity\":9}", 110);
+        var late = alarms.Told("{\"state\":\"failed\",\"def\":\"ship.v1\",\"id\":\"b\",\"ago\":7500}", 300);
+        Check("vehicle alarm: what we read hours later says so and marks nothing", alarms.Howling.Count == 0 && alarms.Of("b", 300) == null
+            && VehicleRules.AlarmLine(late, "Rover", true, "") == "THE BREAK-IN AT YOUR ROVER ENDED, nobody got in, 2 h ago", VehicleRules.AlarmLine(late, "Rover", true, ""));
+        Check("vehicle alarm: nonsense is not one", alarms.Told("nonsense", 0) == null && alarms.Told("null", 0) == null);
+
         var own = new OwnVehicles();
         var first = own.Told("[{\"id\":\"a\",\"def\":\"ship.v1\",\"entity\":7,\"place\":\"haven\",\"state\":\"world\",\"pos\":[1,2,3]},{\"id\":\"b\",\"def\":\"vehicle.rover\",\"place\":\"haven\",\"state\":\"towed\"}]", "haven");
         Check("own vehicles: the first list names nothing new, and marks by entity", first.Count == 0 && own.Mine(7) && !own.Mine(0) && !own.Mine(8) && own.All.Count == 2 && own.Of(7).Stands && !own.All[1].Stands);

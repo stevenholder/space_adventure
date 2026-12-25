@@ -207,16 +207,37 @@ type Move struct {
 
 // Note is something a character is told when it next signs in: a row of
 // mesh_inbox, on a single host too. One for a deleted character is dropped.
-type Note struct{ ID, CharacterID, JSON string }
+type Note struct {
+	ID, CharacterID, JSON string
+	// Party: also for everybody in the character's party, by mesh_party. Not for
+	// those in Told, who have heard it already; nor for the character, if there.
+	Party bool
+	Told  []string
+}
 
-// takenNotes picks the rows that are a TakenNote, not XP owed by a mesh host.
-const takenNotes = `character_id = $1 AND grant_json LIKE '{"taken":%' AND collected_ms IS NULL`
+// notesOf picks the rows that are a note, not XP owed by a mesh host.
+const notesOf = `character_id = $1 AND (grant_json LIKE '{"taken":%' OR grant_json LIKE '{"alarm":%') AND collected_ms IS NULL`
 
 // PutNote writes n, once.
 func PutNote(ctx context.Context, db execer, n *Note) error {
+	told := []any{n.ID, n.CharacterID, n.JSON}
+	but := ""
+	for _, id := range n.Told {
+		told = append(told, id)
+		but += fmt.Sprintf(" AND character_id <> $%d", len(told))
+	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO mesh_inbox (id, character_id, grant_json)
-		SELECT $1, character_id, $3 FROM player WHERE character_id = $2 ON CONFLICT (id) DO NOTHING`, n.ID, n.CharacterID, n.JSON); err != nil {
+		SELECT $1, character_id, $3 FROM player WHERE character_id = $2`+but+` ON CONFLICT (id) DO NOTHING`, told...); err != nil {
 		return fmt.Errorf("store: leaving a note: %w", err)
+	}
+	if !n.Party {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO mesh_inbox (id, character_id, grant_json)
+		SELECT $1 || '-' || character_id, character_id, $3 FROM mesh_party
+		WHERE party_id = (SELECT party_id FROM mesh_party WHERE character_id = $2) AND character_id <> $2`+but+`
+		ON CONFLICT (id) DO NOTHING`, told...); err != nil {
+		return fmt.Errorf("store: leaving a party a note: %w", err)
 	}
 	return nil
 }
@@ -224,7 +245,7 @@ func PutNote(ctx context.Context, db execer, n *Note) error {
 // Notes returns the JSON of what characterID has to be told about its
 // vehicles, and forgets it. Not on a mesh host, whose saves collect it.
 func (s *Store) Notes(ctx context.Context, characterID string) ([]string, error) {
-	return s.texts(ctx, `DELETE FROM mesh_inbox WHERE `+takenNotes+` RETURNING grant_json`, characterID)
+	return s.texts(ctx, `DELETE FROM mesh_inbox WHERE `+notesOf+` RETURNING grant_json`, characterID)
 }
 
 // Characters returns which of these public ids are characters.

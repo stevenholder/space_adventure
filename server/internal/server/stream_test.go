@@ -31,7 +31,7 @@ func gated(t *testing.T, st *store.Store) (*gateway.Gateway, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := gateway.New(db, testSecret, "home")
+	g, err := gateway.New(db, testSecret, "haven")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func gated(t *testing.T, st *store.Store) (*gateway.Gateway, string) {
 	return g, "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
 }
 
-// gatedRig is a mesh host for home behind a gateway, with kade's row.
+// gatedRig is a mesh host for Haven behind a gateway, with kade's row.
 func gatedRig(t *testing.T) (st *store.Store, s *Server, url, kade string) {
 	t.Helper()
 	st = openMeshStore(t)
@@ -247,7 +247,7 @@ func TestStreamGuestsAndStrangers(t *testing.T) {
 	wantClosed(t, hello(t, url, "", "Bo"))
 	s.SetGuests(true)
 	a, c := joinToken(t, s, url, "made-up")
-	if row, err := st.GetPlayer(context.Background(), "made-up"); err != nil || row == nil || row.Planet != "home" {
+	if row, err := st.GetPlayer(context.Background(), "made-up"); err != nil || row == nil || row.Planet != "haven" {
 		t.Fatalf("the guest's row: %+v, %v", row, err)
 	}
 	lose(a.ws)

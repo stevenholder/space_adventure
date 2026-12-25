@@ -3,7 +3,8 @@
 **Contract for [#309](https://github.com/stevenholder/space_adventure/issues/309).
 Built so far: V1, the rows in `vehicles.json`; V2, the table, its writes and the
 conversion; V3, the server's rules but for locks, with most of what a crossing
-needs; V4, the client's side of them; V5, vehicles on the mesh.** [GDD](GDD.md) "Vehicles are things in the world" says what is in the game. After this is
+needs; V4, the client's side of them; V5, vehicles on the mesh; V6, locks, breaking
+in and the alarm: all of it.** [GDD](GDD.md) "Vehicles are things in the world" says what is in the game. After this is
 merged it changes only by a pull request that names the affected slices.
 
 **Decided by Steven (2026-12-24):**
@@ -132,16 +133,18 @@ The numbers here are *defaults*.
 
 - Every vehicle with a `lock` is made **locked**. Its owner and their party come and
   go as if it were not. The owner can lock and unlock it from the seat or from
-  within reach.
+  within reach (`board`'s 8 m).
+- What is nobody's is never locked, whatever its record says: nobody has the key. A new
+  owner starts with a vehicle that locks itself.
 - **It locks itself** when the last person gets out, signs out or goes down in it,
   unless the owner switched that off for this vehicle. So forgetting is not what
   gets a ship stolen.
 - **Breaking in** needs a **breach kit** (`tool.breach`), made at a workbench with
-  Engineering 10. It works within 3 m of the vehicle, in contested space only. One
+  Engineering 10. It works within 3 m of the vehicle's hull, in contested space only. One
   person at a time, for the seconds of `lock`: 45 for a rover, 90 for a ship.
   Engineering makes it faster, by at most a third.
 - It is a channel like the others. Moving 0.5 m, a hit, going down, or the vehicle
-  moving 0.5 m ends it, and **the time is lost**. An attempt wears the kit by a
+  moving 0.5 m ends it, and **the time is lost**. So does its owner opening the lock. An attempt wears the kit by a
   quarter, whether it works or not, so a kit is good for four. A kit cannot be
   repaired.
 - **The alarm goes off when it begins**, not when it is over:
@@ -150,7 +153,8 @@ The numbers here are *defaults*.
   - Its owner and their online party are told, wherever they are: which vehicle,
     where, and that somebody is breaking in. Not who. It is marked on their map and
     compass while it lasts, and for 2 minutes after.
-  - An owner who is offline reads it when they next sign in, with what came of it.
+  - An owner who is offline reads it when they next sign in, with what came of it and
+    how long ago it was. The party reads it only within 2 minutes.
 - **When it works**, the vehicle is unlocked and still the owner's. The thief has
   to take the controls to make it theirs. Until then anybody can, the owner
   included. Afterwards the lock is the thief's to use.
@@ -279,10 +283,10 @@ Additions only; the protocol version stays.
 | `defs` | a list `vehicles` with the rows above |
 | `spawn` of a ship or ground vehicle | unchanged in form: `id NUL owner name`; the first part is the id in `vehicles`. Sent again (`despawn`, `spawn`, same entity id) when the owner changes |
 | `board` | also from a seat of the same vehicle: change to that seat |
-| `seat_result` | `4`: locked, or somebody else's controls in a safe zone |
+| `seat_result` | `4`: a locked door, from outside, for every free seat; or somebody else's controls in a safe zone |
 | cmd `0x0024` `vehicle_lock` | `{"vehicle", "locked", "auto"}`, each of the two only if it changes; `{"locked","auto"}`. Refused: `out_of_range`, `not_yours`, `no_lock` |
-| cmd `0x0025` `vehicle_breach` | `{"vehicle","uid"}`, the kit; `{"seconds"}`. Refused in order: `out_of_range`, `safe_zone`, `not_locked`, `yours`, `busy`, `in_progress` (somebody else is at it), `not_owned`, `no_tool`, `broken` (a worn-out kit). `gather_cancel` ends it. The end is `channel_end` (`0x0016`), kind `breach` |
-| event `0x001A` `vehicle_alarm` | JSON `{"state","def","entity"}`, broadcast in the place: `on` and `off`. To the owner and their party, wherever they are, also `id`, `place`, `pos` and the states `opened` and `failed` |
+| cmd `0x0025` `vehicle_breach` | `{"vehicle","uid"}`, the kit; `{"seconds","inventory"}`, the bag with the kit's wear. Refused in order: `out_of_range`, `safe_zone`, `not_locked`, `yours`, `busy`, `in_progress` (somebody else is at it), `not_owned`, `no_tool`, `broken` (a worn-out kit). `gather_cancel` ends it. The end is `channel_end` (`0x0016`), kind `breach`, `reason` `done`, `moved`, `hit`, `downed`, `died`, `cancel`, `gone` (the vehicle moved or left) or `unlocked` (by its owner, or it has a new one) |
+| event `0x001A` `vehicle_alarm` | JSON `{"state","def","entity"}`, broadcast in the place: `on` and `off`. To the owner and their party, wherever they are, an event of their own with also `id`, `place`, `pos`, `owner` (the name) and, read later, `ago` in s; its states are `on`, `opened` and `failed`. Whoever arrives during the noise gets `on` |
 | `chest_put`, `chest_take` on a vehicle | who may is the table above; a locked hold is refused `locked` |
 | `craft` with a vehicle as output | refusal `too_many`; `craft_end` names the vehicle and `qty` 1, and nothing enters the bag |
 | event `0x0018` `vehicles` | to its owner only, on joining and on every change: `[{"id","def","entity","place","state","pos","locked","auto"}]`; `entity` only if it is in the world the player is in, `pos` the last saved position |
@@ -364,9 +368,9 @@ before it recovers, more than an hour later; a failover undoes the commit.
 
 ## Slices
 
-One issue and one pull request each. Until V6 lands no vehicle is locked, though the
-record can say so. Nothing is released in between: from the
-second to the last, `main` is not a release candidate for a world with players.
+One issue and one pull request each. All six are in. The first release that has them
+converts the ships and rovers players own ("What players have today"): rehearse it on a
+copy of production first, with a backup.
 
 | # | What | Needs |
 |---|---|---|
@@ -383,7 +387,7 @@ second to the last, `main` is not a release candidate for a world with players.
 |---|---|
 | C261 | A vehicle left in the world is at the same spot with the same hold after its owner signs out, and after a restart |
 | C262 | In contested space another player takes the controls, is the owner at once, drives off with the hold, and the old owner is told, online or later |
-| C263 | In a safe zone the same is refused with `locked`, for the hold with `not_yours`; the owner and their party are not refused |
+| C263 | In a safe zone the same is refused with `locked`, for the hold with `not_yours` (`locked` while it is locked); the owner and their party are not refused |
 | C264 | A passenger whose pilot is gone takes the controls in mid-flight and lands |
 | C265 | A pilot who signs out alone in open space and comes back sits in the same ship at the same spot |
 | C266 | A thief crosses a border with a stolen ship while its owner is on the other host; one row, one hold, nothing doubled, also with each of the new faults |

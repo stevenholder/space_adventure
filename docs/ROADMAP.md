@@ -2,11 +2,13 @@
 
 **#357 One starter world.** The old 150 m planet (`home`) goes away. Haven is
 the default of every server except production, which stays on `home`
-(`SA_WORLD=home`) until Haven's launch. Next: the tests move, then the launch
-with its character wipe (the owner's call), then `home` is deleted. Default
-chosen, open to review: on a database that still has `home` rows, a character
-lands at Haven with its belongings and what stood on `home` stays in the
-database ([Haven](HAVEN.md#a-database-from-the-old-planet)).
+(`SA_WORLD=home`) until Haven's launch. The tests run on Haven, or on a small
+[test world](../test/world/README.md) on the same ground where they need raiders,
+contested ground or wildlife. Next: the launch with its character wipe (the
+owner's call), then `home` is deleted. Default chosen, open to review: on a
+database that still has `home` rows, a character lands at Haven with its
+belongings and what stood on `home` stays in the database
+([Haven](HAVEN.md#a-database-from-the-old-planet)).
 
 **#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Build the
 first shared world with a neutral port, optional jobs,
@@ -2887,6 +2889,11 @@ Task list:
 Vehicles stop being items: each has a record of its own, stays where it was left
 and can be stolen. Locks, breaking in and the alarm are part of it. Rules, storage,
 wire, mesh, slices V1 to V6 and criteria C261 to C272 are in `docs/VEHICLES.md`.
+
+Defaults chosen with the locks (#338): the breach kit's recipe (a drill head, a motor and
+avionics, 8 s, value 160, 2.5 kg) and its picture, the cutter's; the key L; an alarm that
+shares the banner with "taken"; a synthesized siren and an amber flash; and that a
+stranger's vehicle does not show it is locked before one tries it.
 
 ## Buggy and utility rover (defaults chosen 2026-12-24, open to review)
 

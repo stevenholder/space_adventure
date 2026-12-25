@@ -39,9 +39,10 @@
  *   fails: a storeless guest's row dies with its session)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { loadField, sampleRadius } from './lib/field.mjs'
+import { sampleRadius } from './lib/field.mjs'
 import { quatRotate, SEAT } from './lib/wire.mjs'
 import { MSG_COLLIDERS, decodeColliders, clearLine, eyeOf } from './lib/los.mjs'
+import { campRoute, field, zones } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
@@ -200,8 +201,7 @@ const lastXP = (skill) => xpOf(skill).at(-1)?.xp ?? 0
 // ---- act 0: join ------------------------------------------------------------
 
 await wait(() => c.id && me() && c.spawns.size > 3)
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
-const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8'))
+const route = { waypoints: campRoute }
 const script = readFileSync(new URL('./t25-flight-script.jsonl', import.meta.url), 'utf8')
   .split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l).input)
 console.log(`joined id=${c.id}, ${c.spawns.size} spawns`)
@@ -213,8 +213,8 @@ check('a fresh sheet is empty', fresh?.status === 0 && Object.keys(fresh.body.xp
 // ---- act 1: sprint to the quartermaster, trade -------------------------------
 
 act = 'shop'
-const shopId = [...c.spawns].find(([, v]) => v.type === 3 && v.def === 'npc.quartermaster')?.[0]
-check('quartermaster exists', !!shopId)
+const shopId = [...c.spawns].find(([, v]) => v.type === 3 && v.def === 'npc.mira')?.[0]
+check('the shopkeeper exists', !!shopId)
 // The shop is a few metres from spawn; Athletics pays per WHOLE 10 m, so
 // sprint away first and come back — the walk that also proves the drip.
 const spawnPos = me().pos.slice()
@@ -222,7 +222,7 @@ const upS = norm(spawnPos)
 const away = spawnPos.map((x, i) => x + norm(tangent([1, 0, 0], upS))[i] * 30)
 await walkTo(away, 4, 15000)
 await walkTo(c.ents.get(shopId).pos, 2.4, 20000)
-console.log(`at the quartermaster: ${dist(c.ents.get(shopId).pos, me().pos).toFixed(1)} m`)
+console.log(`at the shop: ${dist(c.ents.get(shopId).pos, me().pos).toFixed(1)} m`)
 
 // Prices are data (Phase 22 moved them): Commerce pays 1 XP per whole 5 cr
 // of each purchase.
@@ -362,7 +362,7 @@ act = 'camp walk'
 // centre: not every type-3 spawn (that list also holds the spawn's and the
 // relay's NPCs, the outposts and the wildlife herds — 43 of them — and its
 // first entry in spawn order was whatever joined first, not the nearest).
-const campZone = JSON.parse(readFileSync(new URL('../server/data/zones/camp.json', import.meta.url), 'utf8'))
+const campZone = zones.camp
 const campDefs = new Set(campZone.entities.filter((e) => e.type === 'npc').map((e) => e.def))
 const campUp = norm(campZone.origin_dir)
 const campNorth = norm(tangent([0, 0, 1], campUp))

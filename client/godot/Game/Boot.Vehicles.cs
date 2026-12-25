@@ -46,6 +46,8 @@ namespace SpaceAdventure.Game
             Def = _character.Defs.Vehicle(v.Label),
             Safe = SafeAt(Frame.Where(v.Root.GlobalPosition)),
             Seated = _views.SeatedIn(v.Id),
+            Shut = _owned.Of(v.Id)?.Locked ?? _barred.Contains(v.Id),
+            Kit = BreachKit() != null,
         };
 
         // ---- seats -------------------------------------------------------------
@@ -55,6 +57,7 @@ namespace SpaceAdventure.Game
         {
             VehicleSight s = SightOf(v);
             ushort seat = IsFerry(v.Id) && _interact.Seat != 0 ? _interact.Seat : s.Enter;
+            _barred.Remove(v.Id); // try the door again: its owner may have opened it
             if (seat == 0) VehicleNotice(VehicleRules.NoSeat(s));
             else AskSeat(v.Id, seat);
         }
@@ -62,6 +65,7 @@ namespace SpaceAdventure.Game
         private void OpenHold(EntityView v)
         {
             VehicleSight s = SightOf(v);
+            if (s.LockedOut) { BreakIn(v, s); return; }
             if (!s.HoldOpens)
             {
                 VehicleNotice(s.Whose == Whose.Theirs && (s.Def?.Cargo ?? 0) > 0 ? $"only {s.Owner} and their party open this hold here" : "this vehicle has no cargo hold");
@@ -92,7 +96,7 @@ namespace SpaceAdventure.Game
             string key = Binds.Name(Binds.Of("interact"));
             if (IsFerry(_seatVehicle)) return _ferry.Hint(key, ServerNow);
             if (!SeatSight(out VehicleSight s)) return "";
-            var hint = (_seatVehicle, _seat, VehicleRules.Inside(key, s, _seat, _seatAtRest));
+            var hint = (_seatVehicle, _seat, VehicleRules.Inside(key, s, _seat, _seatAtRest) + VehicleRules.LockHint(Binds.Name(Binds.Of("lock")), s));
             if (hint != _hint) { _hint = hint; _hintSince = Clock.Now; }
             _hintShows = (float)VehicleRules.HintShows(Clock.Now - _hintSince);
             return _hintShows > 0 ? hint.Item3 : "";
@@ -142,6 +146,7 @@ namespace SpaceAdventure.Game
         {
             VehicleTaken t = _owned.Taken(json);
             if (t == null) return;
+            _alarms.Gone(t.Id);
             _takenLines.Enqueue(TakenLine(VehicleName(t.Def), t.By));
             GD.Print($"vehicle: {t.Def} taken by {t.By}");
         }
@@ -194,8 +199,10 @@ namespace SpaceAdventure.Game
         private IEnumerable<MapMarker> OwnMapMarkers() => OwnStanding().Select(o =>
         {
             bool air = _character.Defs.Vehicle(o.v.Def)?.Moves == "air";
-            return new MapMarker(o.at, air ? EntityType.Ship : EntityType.Vehicle, "Your " + VehicleName(o.v.Def), air ? "ship" : "rover");
-        });
+            return new MapMarker(o.at, air ? EntityType.Ship : EntityType.Vehicle,
+                (_alarms.Of(o.v.Id, Clock.Now) != null ? "ALARM  " : "") + "Your " + VehicleName(o.v.Def), air ? "ship" : "rover");
+        }).Concat(FriendsAlarms().Select(m => new MapMarker(m.at, EntityType.Vehicle, $"ALARM  {m.alarm.Owner}'s {VehicleName(m.alarm.Def)}",
+            _character.Defs.Vehicle(m.alarm.Def)?.Moves == "air" ? "ship" : "rover")));
 
         /// <summary>All of ours in words, for the map's list.</summary>
         private List<(string name, string where)> OwnRows(Vector3 me)
@@ -204,7 +211,7 @@ namespace SpaceAdventure.Game
             return _owned.All.Select(v => (VehicleName(v.Def),
                 _seat != 0 && v.Entity == _seatVehicle ? "you are in it"
                 : VehicleRules.Where(v, _here?.Id, standing.TryGetValue(v, out double m) ? m : -1, SkyBody.Distance,
-                    id => _character.Defs.Places?.Find(p => p.Id == id)?.Name ?? id))).ToList();
+                    PlaceName) + (_alarms.Of(v.Id, Clock.Now) != null ? ", ALARM" : v.Locked || !(_character.Defs.Vehicle(v.Def)?.Lock > 0) ? "" : ", unlocked"))).ToList();
         }
     }
 }

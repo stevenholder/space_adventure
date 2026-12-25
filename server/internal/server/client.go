@@ -174,6 +174,7 @@ type client struct {
 	// Phase 31 (softdeath.go), guarded by srv.mu: the revive/execute this
 	// player is channelling, and the tick their aggressor flag runs out.
 	down           downChannel
+	breach         breachState // breaking into a vehicle (locks.go)
 	aggressorUntil uint32
 	// usesPending: shots and swings owed to weapon instances' Uses (loop
 	// defaults: the count lives on the instance, sim.UseUID), paid by the

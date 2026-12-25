@@ -7,13 +7,13 @@
  * unit test covers one rule; this is the only one that walks a player into a
  * camp, which is the thing Phase 3 claims to deliver.
  *
- * It follows a SOLVED route (test/out/route-camp.json, from `server route`).
- * A straight line does not work: the player meets a 68.8 degree scarp at ~45 m
- * and stops, because max_slope is 50 and steep ground is slid, not climbed.
- * Routes on this planet are solved, not assumed.
+ * It follows campRoute (test/lib/world.mjs), which comes in by the gate; a
+ * straight line ends at the camp's wall.
  *
  * Run: node test/t16-camp-fight.mjs   (needs `make up`)
  */
+import { campRoute } from './lib/world.mjs'
+
 const enc=new TextEncoder(), dec=new TextDecoder(), u8=n=>new Uint8Array(n)
 const frame=(t,b)=>{const o=u8(2+b.length);new DataView(o.buffer).setUint16(0,t,true);o.set(b,2);return o}
 function hello(n_,tk){const n=enc.encode(n_),t=enc.encode(tk);const b=u8(2+4+n.length+4+t.length),d=new DataView(b.buffer)
@@ -46,13 +46,9 @@ const p0=[...ents.get(gid).pos]
 await sleep(2000)
 const idleDrift=Math.hypot(...sub(ents.get(gid).pos,p0))
 
-// Follow the SOLVED route, not a bearing. A straight line at the camp walks
-// into a 68.8 degree scarp at ~45 m and stops: max_slope is 50, and steep
-// ground is slid rather than climbed. `server route` BFSes the walkable
-// lattice and gets there in 352 m; the greedy version it replaced spiralled
-// for 3768 m without arriving.
-const { readFileSync } = await import('node:fs')
-const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8'))
+// Follow the route, not a bearing: it comes in by the gate, a straight line
+// ends at the camp's wall.
+const route = { waypoints: campRoute }
 const me=()=>ents.get(myId).pos
 let seq=1
 const t0=Date.now()

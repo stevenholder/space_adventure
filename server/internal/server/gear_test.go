@@ -235,7 +235,7 @@ func TestCargoHold(t *testing.T) {
 	}
 	// Not hers.
 	standAt(s, cb, stand, side.Scale(-1), sim.Vec{})
-	if why := refusal(t, b.cmd(t, 1, protocol.OpChestTake, fmt.Sprintf(`{"structure":%d,"item":"","qty":0}`, veh.ID))); why != "not_yours" {
+	if why := refusal(t, b.cmd(t, 1, protocol.OpChestTake, fmt.Sprintf(`{"structure":%d,"item":"","qty":0}`, veh.ID))); why != "locked" {
 		t.Fatalf("stranger: %s", why)
 	}
 	// Not picked up like a chest.

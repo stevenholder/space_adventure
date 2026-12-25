@@ -58,10 +58,10 @@
  * SA_START="credits=3000,ammo.cell=120,weapon.pulse=1".
  */
 import { spawn } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadField, sampleRadius } from './lib/field.mjs'
+import { sampleRadius } from './lib/field.mjs'
+import { campRoute, field, zones } from './lib/world.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const enc = new TextEncoder(), dec = new TextDecoder()
@@ -350,8 +350,7 @@ function rewoundTick(ray, point, victimId) {
 }
 
 // --- the camp frame (server/internal/defs/zone.go worldTransform) -----------
-const field = loadField(JSON.parse(readFileSync(new URL('./out/world-seed1337.json', import.meta.url), 'utf8')))
-const campZone = JSON.parse(readFileSync(new URL('../server/data/zones/camp.json', import.meta.url), 'utf8'))
+const campZone = zones.camp
 const campUp = norm(campZone.origin_dir)
 const campNorth = norm(sub([0, 0, 1], mul(campUp, campUp[2])))
 const campEast = cross(campUp, campNorth)
@@ -370,7 +369,7 @@ await sleep(400)
 // it was given, and this one dies on EADDRINUSE without a word: every
 // number below would then be measured at the wrong latency.
 if (proxy.exitCode !== null) throw new Error('latency proxy exited at start — is :18082 held by an orphan from an earlier run?')
-const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8'))
+const route = { waypoints: campRoute }
 const camp = route.waypoints[route.waypoints.length - 1]
 const wp12 = route.waypoints[12] // the last waypoint outside the gate
 

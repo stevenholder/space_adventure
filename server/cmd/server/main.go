@@ -22,6 +22,7 @@ import (
 	"os/signal"
 	"space-adventure/server/internal/store"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -111,6 +112,9 @@ func newWorld(place string, seed uint64) (*server.Server, error) {
 		if place == "space" {
 			return server.NewSpace()
 		}
+		if strings.Contains(place, "/") { // tests and development (test/world)
+			return server.NewWorld(os.DirFS(place))
+		}
 		return server.NewHaven()
 	}
 	if seed == 0 {
@@ -176,8 +180,8 @@ func runServer(args []string) error {
 	place := os.Getenv("SA_WORLD")
 	if v := os.Getenv("SA_MESH_PLACE"); meshOn && v != "" {
 		place = v
-	} else if place != "" && place != "haven" && place != "home" {
-		return fmt.Errorf("SA_WORLD: %q is not haven or home", place)
+	} else if place != "" && place != "haven" && place != "home" && !strings.Contains(place, "/") {
+		return fmt.Errorf("SA_WORLD: %q is not haven, home or the path of a folder", place)
 	}
 	world, err := newWorld(place, uint64(*seed))
 	if err != nil {

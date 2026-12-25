@@ -143,6 +143,7 @@ async function thief () {
   t.rifle = (await t.ada.cmd(W.OP.INVENTORY)).body.inventory.find((x) => x.item === 'weapon.dmr').uid
   const put = await t.ada.cmd(W.OP.CHEST_PUT, { structure: mine.entity, uid: t.rifle })
   need(put?.status === 0, `the rifle: ${J(put)}`)
+  need(await P.unlock(t.ada, mine.entity), 'it does not unlock')
   need(await enter(t.bo, 2), 'bo does not get in')
   T = t
   // bo, connected and at the controls, whatever became of the last connection.

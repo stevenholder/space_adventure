@@ -62,7 +62,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Panel (`comp.panel`) | 1 | bench | engineering | 1 | 5 | Steel Plate ×2, Casing ×1 |
 | Machine Core (`comp.machinecore`) | 1 | bench | engineering | 3 | 8 | Gear ×2, Circuit ×1 |
 
-## Final (71)
+## Final (72)
 
 | Output | Qty | Station | Skill | Lvl | s | Inputs |
 |---|---|---|---|---|---|---|
@@ -93,6 +93,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Hand Drill (`tool.drill`) | 1 | bench | engineering | 1 | 8 | Drill Head ×1, Motor ×1 |
 | Plasma Cutter (`tool.cutter`) | 1 | bench | engineering | 1 | 8 | Honed Edge ×1, Motor ×1 |
 | Drill Mk II (`tool.drill.mk2`) | 1 | bench | engineering | 3 | 16 | Drill Head ×1, Motor ×1, Hand Drill ×1 |
+| Breach Kit (`tool.breach`) | 1 | bench | engineering | 10 | 16 | Drill Head ×1, Motor ×1, Avionics ×1 |
 | Crude Drill (`tool.drill.crude`) | 1 | hand | smithing | 1 | 6 | Scrap ×4, Sorted Parts ×2 |
 | Iron Chest Plate (`armor.plate.iron`) | 1 | assembler | engineering | 5 | 24 | Armor Plating ×2, Padding ×1, Harness ×1 |
 | Bulwark Helm (`armor.helmet.bulwark`) | 1 | assembler | engineering | 5 | 18 | Armor Plating ×1, Padding ×1, Visor ×1 |
@@ -167,6 +168,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Hand Drill | Iron Ore 8, Carbon 3.5 |
 | Plasma Cutter | Iron Ore 7, Carbon 3, Hide 1 |
 | Drill Mk II | Iron Ore 16, Carbon 7 |
+| Breach Kit | Iron Ore 8, Copper Ore 4, Carbon 3.5, Resin 2, Silica Sand 2, Crystal 2, Sulfur 1 |
 | Crude Drill | Scrap 10 |
 | Iron Chest Plate | Iron Ore 9, Hide 8, Carbon 4, Resin 2, Sulfur 1 |
 | Bulwark Helm | Hide 5, Iron Ore 4, Resin 3, Scrap 3, Carbon 2, Silica Sand 2, Crystal 2, Sulfur 1.5 |

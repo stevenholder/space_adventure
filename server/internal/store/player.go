@@ -327,8 +327,10 @@ type MissionState struct {
 	Done   int  `json:"done"`
 }
 
-// DefaultPlanet is migration 009's column default: the one planet.
-const DefaultPlanet = "home"
+// DefaultPlanet is what a row without a planet is saved as, and migration 009's
+// column default. A variable for package server's tests, which are on Haven;
+// it becomes "haven" for good when home goes (#357).
+var DefaultPlanet = "home"
 
 // DefaultBody is every player's body until they pick another (Phase 16).
 const DefaultBody = "char.player"

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -345,4 +346,73 @@ func TestStartVehiclesElsewhere(t *testing.T) {
 		}
 		return up == 3 // with the one every character of this rig has
 	})
+}
+
+// C271: a break-in on Haven is told within 2 s to the owner and a member of
+// their party, who are in space, to nobody twice, and not who it is.
+func TestAlarmElsewhere(t *testing.T) {
+	r := newTravelRig(t, MeshOptions{})
+	r.character(thiefToken, "Mia", "haven")
+	r.character("tok-bo", "Bo", "haven")
+	rover := r.rover("rover-1")
+	kade, bo := fly(t, r.url, "?mesh=1"), flyAs(t, r.url, "?mesh=1", "tok-bo", "Bo")
+	mia := flyAs(t, r.url, "?mesh=1", thiefToken, "Mia")
+	r.launch(r.haven, up.Scale(r.haven.mesh.here.Leave-60), up, 40)
+	r.aboard(r.haven, "tok-bo", 2)
+	kade.await(protocol.PhaseArrive, 1)
+	bo.await(protocol.PhaseArrive, 1)
+	if err := r.space.mesh.host.JoinParty(context.Background(), r.space.player(pilotToken).char, r.space.player("tok-bo").char); err != nil {
+		t.Fatal(err)
+	}
+
+	thief := r.haven.player(thiefToken)
+	kit, err := sim.NewInstance(r.haven.reg, breachKit, "Mia", "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	give(thief, kit)
+	r.haven.mu.Lock()
+	for id, z := range r.haven.reg.Zones { // no part of Haven is contested today
+		z.Security = "contested"
+		r.haven.reg.Zones[id] = z
+	}
+	r.haven.reg.TimeScale = 0.03
+	at := sim.Vec(rover.ent.Pos).Add(sim.Vec{2, 0, 0})
+	thief.entity.State.Pos = at
+	id := rover.ent.ID
+	r.haven.mu.Unlock()
+	mia.quiet.Store(true)
+	began := time.Now()
+	res := r.haven.breachCmd(thief, protocol.Cmd{Opcode: protocol.OpVehicleBreach, Data: []byte(fmt.Sprintf(`{"vehicle":%d,"uid":%d}`, id, kit.UID))})
+	if res.Status != protocol.StatusOK {
+		t.Fatalf("breaking in: %d %s", res.Status, res.Data)
+	}
+	heard := func(f *flyer) []alarm {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return append([]alarm(nil), f.alarms...)
+	}
+	for name, f := range map[string]*flyer{"the owner": kade, "their party": bo} {
+		eventually(t, name+" hears of it", func() bool { return len(heard(f)) > 0 })
+		if d := time.Since(began); d > 2*time.Second {
+			t.Errorf("%s after %v", name, d)
+		}
+		eventually(t, name+" hears how it ends", func() bool {
+			l := heard(f)
+			return l[len(l)-1].State == alarmOpened || l[len(l)-1].State == alarmFailed
+		})
+		for _, a := range heard(f) {
+			if a.ID != "rover-1" || a.Def != publicRover || a.Place != "haven" || a.Owner != "Kade" || a.Pos == nil || a.Entity != 0 {
+				t.Errorf("%s is told %+v", name, a)
+			}
+		}
+		if l := heard(f); len(l) > 2 {
+			t.Errorf("%s is told %d times", name, len(l))
+		}
+	}
+	for _, a := range heard(mia) {
+		if a.ID != "" || a.Pos != nil || a.Owner != "" {
+			t.Errorf("the thief is told %+v", a)
+		}
+	}
 }

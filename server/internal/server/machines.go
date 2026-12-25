@@ -466,8 +466,10 @@ func (s *Server) linkTargetLocked(c *client, machine *sim.Ent, target uint32) (s
 	switch {
 	case v == nil:
 		return "", "wrong_station"
-	case v.public || !s.mayOpen(c.char, v):
+	case v.public:
 		return "", "not_yours"
+	case s.shut(c.char, v) != "":
+		return "", s.shut(c.char, v)
 	}
 	return v.ID, ""
 }
@@ -483,7 +485,7 @@ func (s *Server) linkedLocked(machine *sim.Ent, key string) (uint32, *[]store.St
 	if v := s.vehicles[key]; v != nil {
 		// It waits while the vehicle is away, or belongs to somebody whose hold
 		// the machine's owner may not open.
-		if v.ent == nil || !near(v.ent) || s.holdOf(v.ent) == nil || !s.mayOpen(s.builders[structureOf(machine).Owner], v) {
+		if v.ent == nil || !near(v.ent) || s.holdOf(v.ent) == nil || s.shut(s.builders[structureOf(machine).Owner], v) != "" {
 			return 0, nil, false
 		}
 		return v.ent.ID, (*[]store.Stack)(&v.Stacks), true

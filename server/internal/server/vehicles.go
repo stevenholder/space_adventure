@@ -65,6 +65,11 @@ type vehicle struct {
 	seen    sim.Vec
 	propped bool
 	notes   []store.Note
+
+	// breaker is who breaks into it now, and howling until when its alarm goes on
+	// after they stopped; zero when it does not (locks.go).
+	breaker *client
+	howling time.Time
 	// crew is a copy of everybody's row who arrived in it, until the first
 	// save, which is one for all (mesh.go). Under structWriteMu.
 	crew []*rowCopy
@@ -221,10 +226,19 @@ func (s *Server) clientOf(char string) *client {
 	return nil
 }
 
-// mayOpen is whether char may open v's hold (docs/VEHICLES.md "Who may do
-// what"), online or not: a machine works for its owner.
-func (s *Server) mayOpen(char string, v *vehicle) bool {
-	return v.Owner == "" || v.Owner == char || s.together(s.clientOf(char), v.Owner) || !s.safeAt(v.ent.Pos)
+// shut is why char may not open v's hold (docs/VEHICLES.md "Who may do what"),
+// "" when they may; online or not: a machine works for its owner.
+func (s *Server) shut(char string, v *vehicle) string {
+	c := s.clientOf(char)
+	switch {
+	case v.Owner == "" || v.Owner == char || s.together(c, v.Owner):
+		return ""
+	case s.locked(v) && !(c != nil && c.seat != 0 && c.seatVehicle == v.ent.ID):
+		return sim.ReasonLocked
+	case s.safeAt(v.ent.Pos):
+		return "not_yours"
+	}
+	return ""
 }
 
 // controls is whether c may take v's controls, and whether that makes it
@@ -250,7 +264,7 @@ func (s *Server) take(c *client, v *vehicle) {
 		}
 		s.tellOwner(v.Owner)
 	}
-	v.temp = false
+	v.temp, v.AutoLock = false, true // what the old owner had set is not theirs to find
 	s.setOwner(v, c.char, c.entity.Name)
 	v.session = c.sessionOnly()
 	log.Printf("vehicle: %s %s is now %s's", v.Def, v.ID, c.char)
@@ -280,7 +294,8 @@ type takenNote struct {
 
 // ownerNote is how it waits for an owner who is not here (store.Note).
 type ownerNote struct {
-	Taken json.RawMessage `json:"taken"`
+	Taken json.RawMessage `json:"taken,omitempty"`
+	Alarm json.RawMessage `json:"alarm,omitempty"`
 }
 
 func (c *client) sendTaken(data string) {
@@ -298,27 +313,32 @@ func (s *Server) readNotes(c *client) {
 		notes := c.ident.mesh.notes
 		c.ident.mesh.notes = nil
 		c.ident.mu.Unlock()
-		for _, n := range notes {
-			c.sendNote(n)
-		}
+		s.sendNotes(c, notes)
 		return
 	}
 	notes, err := callStore(c.session, "store.notes", func(ctx context.Context) ([]string, error) { return s.store.Notes(ctx, c.char) })
 	if err != nil {
 		log.Printf("vehicle: reading what character %s missed: %v", c.char, err)
 	}
-	for _, n := range notes {
-		c.sendNote(n)
-	}
+	s.sendNotes(c, notes)
 }
 
-func (c *client) sendNote(raw string) {
-	var n ownerNote
-	if err := json.Unmarshal([]byte(raw), &n); err != nil || len(n.Taken) == 0 {
-		log.Printf("vehicle: a note to character %s is unreadable: %v", c.char, err)
-		return
+func (s *Server) sendNotes(c *client, notes []string) {
+	var alarms []alarmNote
+	for _, raw := range notes {
+		var n ownerNote
+		var a alarmNote
+		err := json.Unmarshal([]byte(raw), &n)
+		switch {
+		case err == nil && len(n.Taken) > 0:
+			c.sendTaken(string(n.Taken))
+		case err == nil && len(n.Alarm) > 0 && json.Unmarshal(n.Alarm, &a) == nil:
+			alarms = append(alarms, a)
+		default:
+			log.Printf("vehicle: a note to character %s is unreadable: %v", c.char, err)
+		}
 	}
-	c.sendTaken(string(n.Taken))
+	s.sendAlarms(c, alarms)
 }
 
 // tellOwner sends char the list of their vehicles at the end of the tick.
@@ -354,9 +374,11 @@ func (r vehicleRow) same(o vehicleRow) bool {
 }
 
 // newsRow is v, which is in place.
-func newsRow(v *store.Vehicle, place string) vehicleRow {
-	// Until locks are in the game (#338) nothing is treated as locked.
-	r := vehicleRow{ID: v.ID, Def: v.Def, Place: place, State: v.State, Auto: v.AutoLock}
+func (s *Server) newsRow(v *store.Vehicle, place string) vehicleRow {
+	r := vehicleRow{ID: v.ID, Def: v.Def, Place: place, State: v.State}
+	if def := s.reg.Vehicles[v.Def]; def != nil && def.Lock > 0 {
+		r.Locked, r.Auto = v.Locked, v.AutoLock
+	}
 	if v.State != store.VehicleTowed {
 		pos := v.Pos
 		r.Pos = &pos
@@ -389,7 +411,7 @@ func (s *Server) sendVehicleNews() {
 			if v.Owner != char || v.gone {
 				continue
 			}
-			r := newsRow(&v.Vehicle, s.Place())
+			r := s.newsRow(&v.Vehicle, s.Place())
 			if v.ent != nil {
 				r.Entity = v.ent.ID
 			}
@@ -449,7 +471,7 @@ func (s *Server) leaveWorld(v *vehicle, state string) {
 	if v.ent != nil {
 		v.Pos, v.Quat = v.ent.Pos, v.ent.Quat
 		s.world.Remove(v.ent.ID)
-		v.ent = nil
+		v.ent, v.howling = nil, time.Time{} // whoever drew it hears no more either
 	}
 	v.State = state
 	s.vehicleChanged(v)
@@ -480,6 +502,9 @@ func (s *Server) sweepVehicles(tick uint32) {
 			continue
 		}
 		v.look()
+		if !v.howling.IsZero() && now.After(v.howling) {
+			s.quiet(v)
+		}
 		used := now.Sub(time.UnixMilli(v.UsedMs))
 		switch {
 		case v.ent == nil:
@@ -534,8 +559,9 @@ func (s *Server) holdInfo(c *client, e *sim.Ent) (structureInfo, bool) {
 		return structureInfo{}, false
 	}
 	def := v.def(s.reg)
+	shut := s.shut(c.char, v)
 	return structureInfo{Item: defs.Item{ID: def.ID, Name: def.Name, Kind: "vehicle", Cargo: def.Cargo}, Pos: sim.Vec(e.Pos),
-		Hold: true, Reach: boardDist, Mine: s.mayOpen(c.char, v),
+		Hold: true, Reach: boardDist, Mine: shut == "", Shut: shut,
 		Empty: len(v.Stacks) == 0, HoldKg: sim.StacksKg(s.reg, v.Stacks)}, true
 }
 
@@ -543,7 +569,7 @@ func (s *Server) holdInfo(c *client, e *sim.Ent) (structureInfo, bool) {
 // them afterwards, and the key to write. Under s.mu.
 func (s *Server) holdMove(c *client, e *sim.Ent, f func(chest *store.Player) error) ([]store.Stack, string, error) {
 	v := s.holdOf(e)
-	if v == nil || !s.mayOpen(c.char, v) { // it was asked before, but not under this lock
+	if v == nil || s.shut(c.char, v) != "" { // it was asked before, but not under this lock
 		return nil, "", errStructureGone
 	}
 	chest := store.Player{Inventory: slices.Clone(v.Stacks)}

@@ -44,6 +44,8 @@
 //   fire <s> [who]              hold the trigger on the healthiest <who> (default hostile)
 //   giveup                      downed: hold G until the server answers
 //   revive / execute            hold F / G on the downed body in the cone
+//   lock [auto]                 turn the lock of our vehicle, or (auto) switch whether it locks itself
+//   awaitalarm                  until somebody breaks into a vehicle of ours or our party's
 //   board / drive <who> <m> / leave   take the drive seat, drive at <who>, get out
 //   hold                        open the nearest vehicle's cargo hold (hold F)
 //   open [who]                  tap F on a chest / bag (default my nearest chest)
@@ -60,6 +62,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using SpaceAdventure.Net;
@@ -1011,6 +1014,14 @@ namespace SpaceAdventure.Game
                     GD.Print($"pt: repair: {(ok ? "pressed" : why)} status '{_benchView.Status}' {PtState()}");
                     break;
                 }
+                case "awaitalarm": // until one of ours, or our party's, is being broken into
+                    for (double t = Clock.Now + 60; !_alarms.Marks(Clock.Now).Any(m => m.State == VehicleAlarm.On) && Clock.Now < t;) await Wait(0.1);
+                    break;
+                case "lock": // lock [auto]: the key L at ours, tapped or held
+                    TurnLock(a.Length > 1);
+                    await Wait(0.6);
+                    GD.Print($"pt: lock: '{_interact.Notice}' {string.Join(", ", _owned.All.Select(v => $"{v.Def} locked {v.Locked} auto {v.Auto}"))}");
+                    break;
                 case "vehicles":
                     foreach (var (name, where) in OwnRows(Frame.ToGodot(Viewer.Pos))) GD.Print($"pt: ours: {name}: {where}");
                     foreach (EntityView v in _views.All)

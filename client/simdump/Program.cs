@@ -1037,14 +1037,17 @@ internal static partial class Program
     private const double TickDt = 0.05;
     private const int IdleTicks = 40;
     private const int LegSprint = 100, LegReversal = 80, LegSlope = 100, LegCoast = 40;
-    private const int TotalTicks = IdleTicks + LegSprint + LegReversal + LegSlope + LegCoast;
     private const double JumpLeadM = 5.5;
+    // What the three legs cover, net: a slope farther off than this gets a
+    // longer first sprint.
+    private const double LegsM = 43;
     private const double Deg = Math.PI / 180.0;
 
     private sealed class Route
     {
         public double Az, R0, FlatLen, SlopeFrom, SlopeTo;
-        public double SlopeLen => SlopeTo - SlopeFrom;
+        public int Sprint => LegSprint + Math.Max(0, (int)Math.Ceiling((FlatLen - LegsM) / (7.5 * TickDt)));
+        public int Ticks => IdleTicks + Sprint + LegReversal + LegSlope + LegCoast;
     }
 
     private sealed class Script
@@ -1078,59 +1081,35 @@ internal static partial class Program
     }
 
     /// <summary>
-    /// Great-circle routes out of spawn: a flat run, then a sustained walkable
-    /// slope to jump onto. Nothing steeper than max_slope and no step the body
-    /// cannot climb anywhere along it.
+    /// Great-circle routes out of spawn, the shortest first: a flat run of at
+    /// least 42 m, then a sustained walkable slope to jump onto. Nothing too
+    /// steep, no step the body cannot climb and nothing in the way along it.
     /// </summary>
-    private static System.Collections.Generic.List<Route> FindRoutes(TerrainField t)
+    private static System.Collections.Generic.List<Route> FindRoutes(TerrainField t,
+        SpaceAdventure.Sim.Collider[] colliders)
     {
+        const double step = 0.5, farthest = 300, slopeLen = 8;
         double r0 = t.SampleRadius(new Vec3(0, 1, 0));
         var found = new System.Collections.Generic.List<Route>();
-
         for (double az = 0; az < 360; az += 2.5)
         {
-            double azRad = az * Deg;
-            var sS = new System.Collections.Generic.List<double>();
-            var sR = new System.Collections.Generic.List<double>();
-            var sSlope = new System.Collections.Generic.List<double>();
-            for (double s = 0; s <= 90.001; s += 0.5)
+            double flatEnd = -1, last = r0;
+            for (double s = 0; s <= farthest; s += step)
             {
-                Vec3 d = TrackDirAt(azRad, s, r0);
-                sS.Add(s);
-                sR.Add(t.SampleRadius(d));
-                sSlope.Add(t.Slope(d) / Deg);
+                Vec3 d = TrackDirAt(az * Deg, s, r0);
+                double r = t.SampleRadius(d), slope = t.Slope(d) / Deg;
+                if (slope >= 45 || Math.Abs(r - last) > 0.31) break;
+                if (Array.Exists(colliders, c => (c.Center - d * (r + 0.9)).Length < c.Half.Length + 1)) break;
+                last = r;
+                if (slope < 8) { if (flatEnd >= 0) break; }
+                else if (flatEnd < 0) flatEnd = s;
+                if (flatEnd < 0 || s - flatEnd < slopeLen) continue;
+                found.Add(new Route { Az = az, R0 = r0, FlatLen = flatEnd, SlopeFrom = flatEnd, SlopeTo = s });
+                break;
             }
-
-            double flatEnd = 80;
-            for (int i = 0; i < sS.Count; i++)
-                if (sSlope[i] >= 8) { flatEnd = sS[i]; break; }
-
-            double runStart = -1, runEnd = -1;
-            for (int i = 0; i < sS.Count; i++)
-            {
-                if (sS[i] < flatEnd) continue;
-                bool inSlope = sSlope[i] >= 15 && sSlope[i] <= 45;
-                if (inSlope)
-                {
-                    if (runStart < 0) runStart = sS[i];
-                    runEnd = sS[i];
-                }
-                else if (sS[i] > flatEnd + 1.0) break;
-            }
-
-            bool ok = runStart >= 0 && runEnd - runStart >= 8 && runEnd - runStart <= 25;
-            if (ok)
-            {
-                for (int i = 0; i < sS.Count && sS[i] <= runEnd; i++)
-                    if (sSlope[i] >= 50) ok = false;
-                for (int i = 1; ok && i < sS.Count && sS[i] <= runEnd; i++)
-                    if (Math.Abs(sR[i] - sR[i - 1]) > 0.31) ok = false;
-            }
-            if (ok)
-                found.Add(new Route { Az = az, R0 = r0, FlatLen = flatEnd, SlopeFrom = runStart, SlopeTo = runEnd });
         }
-
-        found.Sort((a, b) => (b.FlatLen + b.SlopeLen).CompareTo(a.FlatLen + a.SlopeLen));
+        found.RemoveAll(r => r.FlatLen < 42);
+        found.Sort((a, b) => a.FlatLen.CompareTo(b.FlatLen));
         return found;
     }
 
@@ -1149,13 +1128,13 @@ internal static partial class Program
         {
             State st = Step.SpawnState(t);
             Vec3 lastLook = st.Facing;
-            var sPer = new double[TotalTicks];
-            inputs = new Input[TotalTicks];
+            var sPer = new double[route.Ticks];
+            inputs = new Input[route.Ticks];
             maxSprint = 0; minRev = double.PositiveInfinity; airTicks = 0;
             landTick = -1; landS = 0; landSlope = 0;
             bool airborne = false;
 
-            for (int k = 0; k < TotalTicks; k++)
+            for (int k = 0; k < route.Ticks; k++)
             {
                 double s = ArcOf(st.Pos, azRad, route.R0);
                 sPer[k] = s;
@@ -1163,7 +1142,7 @@ internal static partial class Program
                 double moveY = 0;
                 int mask = 0;
                 int sprintStart = IdleTicks;
-                int revStart = IdleTicks + LegSprint;
+                int revStart = IdleTicks + route.Sprint;
                 int slopeStart = revStart + LegReversal;
                 int coastStart = slopeStart + LegSlope;
                 if (k >= sprintStart && k < coastStart)
@@ -1203,7 +1182,7 @@ internal static partial class Program
 
         double[] s1 = Pass(-1, out _, out _, out _, out _, out _, out _, out _);
 
-        int slopeLeg = IdleTicks + LegSprint + LegReversal;
+        int slopeLeg = IdleTicks + route.Sprint + LegReversal;
         double target = route.FlatLen - JumpLeadM;
         int jump = -1;
         for (int k = slopeLeg; k < slopeLeg + LegSlope - 10; k++)
@@ -1213,12 +1192,11 @@ internal static partial class Program
         Pass(jump, out Input[] inputs2, out double maxSprint2, out double minRev2,
              out int air2, out int landTick2, out double landS2, out double landSlope2);
 
-        bool flatOk = route.FlatLen >= 42 && route.SlopeLen >= 8;
         bool sprintOk = maxSprint2 >= 7.0 && maxSprint2 <= 7.9;
         bool revOk = minRev2 <= -6.0;
         bool jumpOk = landTick2 >= 0 && air2 >= 10 && landTick2 >= jump + 5
                       && landS2 >= route.FlatLen - 1.5 && landSlope2 >= 8 && landSlope2 < 50;
-        if (!(flatOk && sprintOk && revOk && jumpOk)) return null;
+        if (!(sprintOk && revOk && jumpOk)) return null;
 
         return new Script
         {
@@ -1249,21 +1227,23 @@ internal static partial class Program
         net.Connect(url, "qa-t6", $"t6-{Guid.NewGuid():N}");
 
         TerrainField terrain = null;
+        SpaceAdventure.Sim.Collider[] colliders = null;
         var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (terrain == null && DateTime.UtcNow < deadline)
+        while ((terrain == null || colliders == null) && DateTime.UtcNow < deadline)
         {
             while (net.Poll(out var f))
             {
+                if (f.Type == Msg.Colliders) colliders = ToSim(Decode.Colliders(f.Reader));
                 if (f.Type != Msg.Terrain) continue;
                 var t = Decode.Terrain(f.Reader);
                 terrain = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
             }
             System.Threading.Thread.Sleep(5);
         }
-        if (terrain == null) { Console.Error.WriteLine("t6: no terrain"); return 1; }
+        if (terrain == null || colliders == null) { Console.Error.WriteLine("t6: no terrain or no colliders"); return 1; }
 
         Script script = null;
-        foreach (Route r in FindRoutes(terrain))
+        foreach (Route r in FindRoutes(terrain, colliders))
         {
             script = BuildScript(terrain, r);
             if (script != null) break;
@@ -1278,7 +1258,7 @@ internal static partial class Program
             $"slope={script.Route.SlopeFrom:F1}..{script.Route.SlopeTo:F1} m jumpTick={script.JumpTick}");
 
         var predictor = new Predictor();
-        predictor.Seed(terrain, Array.Empty<SpaceAdventure.Sim.Collider>());
+        predictor.Seed(terrain, colliders);
 
         var snaps = new System.Collections.Generic.List<Snap>();
         ushort seq = 0;
@@ -1287,7 +1267,7 @@ internal static partial class Program
         double Elapsed() => (DateTime.UtcNow - start).TotalMilliseconds;
         double nextTickAt = 0;
 
-        while (k < TotalTicks || Elapsed() < TotalTicks * 50 + 1500)
+        while (k < script.Inputs.Length || Elapsed() < script.Inputs.Length * 50 + 1500)
         {
             while (net.Poll(out var f))
             {
@@ -1323,7 +1303,7 @@ internal static partial class Program
                 snaps.Add(rec);
             }
 
-            if (k < TotalTicks && Elapsed() >= nextTickAt)
+            if (k < script.Inputs.Length && Elapsed() >= nextTickAt)
             {
                 nextTickAt = Elapsed() + 50;
                 Input inp = script.Inputs[k];

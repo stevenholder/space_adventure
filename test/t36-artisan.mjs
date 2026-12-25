@@ -23,15 +23,15 @@
  * SA_START="credits=3000,ammo.cell=120,weapon.pulse=1"; SA_SERVER_URL points it
  * elsewhere than the kind stack on :18080)
  */
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { zones } from './lib/world.mjs'
 
-// The world's node placements and the recipe book are data (Phase 33 moved
-// both: more nodes in every zone, cells from powder + parts): read them from
-// server/data, never hard-code them.
+// The world's node placements (test/world/zones) and the recipe book
+// (server/data) are data: read them, never hard-code them.
 const data = (p) => JSON.parse(readFileSync(new URL('../server/data/' + p, import.meta.url), 'utf8'))
 const placed = {}
-for (const f of readdirSync(new URL('../server/data/zones/', import.meta.url)).filter((f) => f.endsWith('.json'))) {
-  for (const e of data('zones/' + f).entities ?? []) if (e.def?.startsWith('node.')) placed[e.def] = (placed[e.def] ?? 0) + 1
+for (const z of Object.values(zones)) {
+  for (const e of z.entities ?? []) if (e.def?.startsWith('node.')) placed[e.def] = (placed[e.def] ?? 0) + 1
 }
 const RECIPES = Object.fromEntries(data('recipes.json').recipes.map((r) => [r.id, r]))
 
@@ -153,10 +153,10 @@ await sleep(500)
 const byDef = (def) => [...c.spawns].filter(([, v]) => v.def === def).map(([id]) => id)
 const nodes = (def) => byDef(def).filter((id) => c.ents.has(id)).sort((a, b) => dist(c.ents.get(a).pos, me().pos) - dist(c.ents.get(b).pos, me().pos))
 const iron = nodes('node.ore.iron'), copper = nodes('node.ore.copper'), wrecks = byDef('node.wreck'), crystal = nodes('node.crystal')
-// Every placement in server/data/zones spawns (Phase 33: 6 iron, 2 copper, 3 wrecks, 5 crystal).
+// Every placement in the world's zones spawns (Phase 33: 6 iron, 2 copper, 3 wrecks, 5 crystal).
 check('C120 nodes spawn as type 8', iron.length === placed['node.ore.iron'] && copper.length === placed['node.ore.copper'] && wrecks.length === placed['node.wreck'] && crystal.length === placed['node.crystal'] && [...iron, ...copper, ...wrecks, ...crystal].every((id) => c.spawns.get(id).type === TYPE_NODE), `iron ${iron.length}/${placed['node.ore.iron']} copper ${copper.length}/${placed['node.ore.copper']} wreck ${wrecks.length}/${placed['node.wreck']} crystal ${crystal.length}/${placed['node.crystal']}`)
 check('C120 iron health = yields (5)', iron.every((id) => c.ents.get(id).health === 5), iron.map((id) => c.ents.get(id).health).join(','))
-const qm = byDef('npc.quartermaster')[0], bench = byDef('npc.workbench')[0]
+const qm = byDef('npc.mira')[0], bench = byDef('npc.workbench')[0]
 check('the bench stands in the world', !!bench && c.spawns.get(bench).type === TYPE_NPC)
 
 // ---- act 1: the shop, then the ore without a tool --------------------------------

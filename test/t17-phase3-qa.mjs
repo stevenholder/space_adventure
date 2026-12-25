@@ -9,8 +9,9 @@
  *
  * Run: node test/t17-phase3-qa.mjs   (needs `make up`)
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { nearestSafe, arcBetween } from './lib/safe-zones.mjs'
+import { campRoute } from './lib/world.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder(), u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
@@ -107,7 +108,7 @@ async function walkRoute(c, waypoints, stopAt, stopFn) {
 const results = []
 const record = (id, name, ok, detail) => { results.push({ id, name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${id} ${name}\n     ${detail}`) }
 
-const route = JSON.parse(readFileSync(new URL('./out/route-camp.json', import.meta.url), 'utf8')).waypoints
+const route = campRoute
 const A = connect('qa-a', 'qa-a-' + Date.now())
 // Wait for our OWN row, not just for entities to exist: ents.size climbs as
 // soon as the world's NPCs arrive, which happens before the player is in a
@@ -172,7 +173,7 @@ const deathPos = [...A.ents.get(A.id).pos]
 const alive = await wait(() => A.ents.get(A.id).health >= 100 && (A.ents.get(A.id).flags & 0x04) === 0, 30000)
 const respawnMs = Date.now() - respawnT0
 // 2026-12-20: a death respawns at the safe zone nearest the body, by arc
-// (zone data, server/data/zones/*.json); the clear-spot ring is <= 8 m out.
+// (zone data, test/world/zones/*.json); the clear-spot ring is <= 8 m out.
 const home = nearestSafe(deathPos)
 const spawnDist = arcBetween(A.ents.get(A.id).pos, home.dir)
 record('C22', 'player goes down, gives up, dies and respawns at the nearest safe zone with full health',

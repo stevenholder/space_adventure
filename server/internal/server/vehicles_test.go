@@ -75,7 +75,7 @@ func eachKind(t *testing.T, f func(r *ride)) {
 	}
 }
 
-// put stands the vehicle at pos, at rest, with both of them 4 m from it.
+// put stands the vehicle at pos, at rest, with both of them beside it.
 func (r *ride) put(pos sim.Vec) {
 	up := terrain.Normalize(pos)
 	ahead, _ := yawBasis(up)
@@ -90,8 +90,26 @@ func (r *ride) put(pos sim.Vec) {
 
 func (r *ride) near(c *client, pos sim.Vec) {
 	up := terrain.Normalize(pos)
-	side, _ := yawBasis(up)
-	standAt(r.s, c, ground(r.s, pos.Add(side.Scale(4))), side.Scale(-1), sim.Vec{})
+	side, ahead := yawBasis(up)
+	// Each in their own place: two bodies on one point push each other along
+	// for ever.
+	along := -1.5
+	switch c {
+	case r.kade:
+		along = 0
+	case r.ana:
+		along = 1.5
+	}
+	at := pos.Add(side.Scale(r.aside())).Add(ahead.Scale(along))
+	standAt(r.s, c, ground(r.s, at), side.Scale(-1), sim.Vec{})
+}
+
+// aside is how far from its middle one stands beside it, well within reach.
+func (r *ride) aside() float64 {
+	if r.v.ent.Def == sim.ShipID {
+		return 4
+	}
+	return 3
 }
 
 func (r *ride) settle() {
@@ -155,6 +173,13 @@ func (r *ride) ore(n int) {
 	if res := r.hold(r.a, n); res.Status != protocol.StatusOK {
 		r.t.Fatalf("putting ore in: %d %s", res.Status, res.Data)
 	}
+}
+
+// open leaves the vehicle unlocked, and so it stays when they get out.
+func (r *ride) open() {
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+	r.v.Locked, r.v.AutoLock = false, false
 }
 
 func (r *ride) ownerIs(c *client) {
@@ -225,6 +250,7 @@ func TestVehicleStolen(t *testing.T) {
 	eachKind(t, func(r *ride) {
 		r.put(r.contested())
 		r.ore(9)
+		r.open()
 		r.a.events = nil
 		if got := r.sit(r.b, 1); got != protocol.SeatGranted {
 			r.t.Fatalf("the controls: %d", got)
@@ -258,6 +284,10 @@ func TestVehicleStolen(t *testing.T) {
 		// Taken back while she is not there, she reads it when she is.
 		r.leave(r.b, r.ana)
 		r.put(r.contested())
+		if !r.v.Locked {
+			r.t.Error("it did not lock itself behind the thief")
+		}
+		r.open()
 		if got := r.sit(r.a, 1); got != protocol.SeatGranted {
 			r.t.Fatalf("taking it back: %d", got)
 		}
@@ -292,6 +322,7 @@ func TestVehicleSafe(t *testing.T) {
 	eachKind(t, func(r *ride) {
 		r.put(r.port())
 		r.ore(9)
+		r.open()
 		if got := r.sit(r.b, 1); got != protocol.SeatLocked {
 			r.t.Fatalf("a stranger at the controls: %d", got)
 		}
@@ -337,6 +368,7 @@ func TestVehiclePilotGone(t *testing.T) {
 			return // there is no passenger to trap
 		}
 		r.put(r.port())
+		r.open()
 		if r.sit(r.a, 1) != protocol.SeatGranted || r.sit(r.b, 2) != protocol.SeatGranted {
 			r.t.Fatal("they do not get in")
 		}
@@ -565,7 +597,7 @@ func TestVehiclesFromItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		w, err := New(terrain.Generate(1337), 1337)
+		w, err := newTestWorld()
 		if err != nil {
 			t.Fatal(err)
 		}

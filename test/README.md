@@ -119,7 +119,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t21 lag comp moving | bare | std seed, `SA_PROXY_PORT` | 61 s |
 | t22 C# codec | offline, dotnet | — | 3 s |
 | t23 drive conformance | offline, dotnet | — | 3 s |
-| t24 rover | bare | std seed | 28 s |
+| t24 rover | bare | std seed; drives half a kilometre to a scarp | 77 s |
 | t25 flight conformance | offline, dotnet | — | 1 s |
 | t26 flight | bare | std seed (`ship.v1=1`) | 63 s |
 | t27 pilot latency | bare, dotnet | std seed, `SA_PROXY_PORT` | 28 s |
@@ -148,16 +148,19 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t54 client crossing | as t53, and `GODOT` = the editor (left out without it), the client built | flies the real client headless, and docks it at the station; `SHOTS=<dir>` needs a display; `PART=a`, `b`, `c`: the flight, the sign-in in space, the station | 6 min |
 | t56 crew | as t53; with `GODOT` the passenger is the real client | a crew of two flies out and back, together and in one party, while a third member watches from Haven | 1.5 min |
 | t57 same pad | as t53 | four pilots land on one pad of the station at once; no ship inside another, everyone gets out or flies off | 2 min |
-| t58 theft | bare, once with `ship.v1` and once with `vehicle.rover`; `t58-haven` as t53 | a vehicle left behind stays; taking the controls in contested space makes it the thief's and the owner is told; safe ground refuses it | 30 s |
+| t58 theft | bare, once with `ship.v1` and once with `vehicle.rover`; `t58-haven` as t53 | a vehicle left behind stays; it is locked, and a breach kit opens it in its full time with the alarm told to its owner; taking the controls in contested space makes it the thief's; safe ground refuses both. `SA_TIME_SCALE=0.1`, else each break-in is 45 or 90 s | 50 s |
 | t59 cruise | as t53; with `GODOT` a passenger is the real client, and another flies itself through 100 ms of delay and jitter | the cruise drive: Haven to a home world with a crew of three, to the contested world and to the sun, each in 2 to 5 minutes and slow in every zone; no start near Haven; out by key and home over the border; a broken line | 5 min |
 | t60 ferry | as t53 | the scheduled shuttle: its timetable, walk in over the ramp, take a seat, the crew's seats refused, the ramp shut, up to the station on one connection with the same bag, out, back in on foot and seated by the crew, down again; it flies with nobody aboard | up to 8 min: it runs by the clock |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 Every server is on Haven, the default world, except where the runner's table
-says `world: 'home'` (`SA_WORLD=home`): those tests walk routes, fight raiders or
-hold positions that only the old 150 m planet has, and move in the next step of
-#357. To run one of them by hand, start its server with `SA_WORLD=home`; kind
-serves Haven. `--world haven` or `--world home` puts every test on one world.
+says `world: TEST`: those tests need what Haven does not have (raiders, contested
+ground, wildlife, every kind of node by the pad) and run on the test world,
+[`world/`](world/README.md). To run one of them by hand, start its server from
+`server/` with `SA_WORLD=../test/world`; kind serves Haven. `--world haven` or
+`--world test` puts every test on one world. `lib/world.mjs` has the test world's
+ground, zones and herds, `campRoute` (the walk from spawn into the raider camp)
+and `way`, which gives the steps between any two of its sites.
 
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
 the same as kind's `deploy/manifests/10-server.yaml`.

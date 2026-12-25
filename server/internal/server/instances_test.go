@@ -114,7 +114,7 @@ func TestChestMigratesOnBoot(t *testing.T) {
 		t.Fatalf("rows %+v %v", rows, err)
 	}
 	got := rows[0].Stacks[0]
-	if got.Item != "weapon.smg" || got.Skin != "frost" || got.UID <= 0 || got.Quality != sim.BaseQuality || rows[0].Planet != "home" {
+	if got.Item != "weapon.smg" || got.Skin != "frost" || got.UID <= 0 || got.Quality != sim.BaseQuality || rows[0].Planet != "haven" {
 		t.Fatalf("migrated chest %+v planet %q", got, rows[0].Planet)
 	}
 	newStrictWorld(t, st, false)

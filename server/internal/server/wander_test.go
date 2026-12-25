@@ -14,7 +14,7 @@ import (
 // NPC left in its AI list, given wander radius w, and a fixed RNG.
 func wanderWorld(t *testing.T, w float64) (*Server, *npcAI) {
 	t.Helper()
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}

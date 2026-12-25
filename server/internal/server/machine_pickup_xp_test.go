@@ -22,7 +22,6 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
-	"space-adventure/server/internal/terrain"
 )
 
 const smelterKey = "m_structure.smelter"
@@ -364,7 +363,7 @@ type stillWorld struct {
 
 func newStillWorld(t *testing.T, st *store.Store) *stillWorld {
 	t.Helper()
-	s, err := New(terrain.Generate(1337), 1337)
+	s, err := newTestWorld()
 	if err != nil {
 		t.Fatal(err)
 	}
