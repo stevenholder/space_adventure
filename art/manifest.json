@@ -9379,16 +9379,6 @@
       "pbr": true
     },
     {
-      "id": "struct.haven.watch",
-      "file": "structs/haven_watch.glb",
-      "tris": 4284,
-      "license": "CC0",
-      "source": "tools/bpy/haven.py",
-      "description": "Perimeter lookout with wraparound catwalk",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
       "id": "struct.haven.cargo",
       "file": "structs/haven_cargo.glb",
       "tris": 564,

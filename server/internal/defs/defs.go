@@ -845,7 +845,7 @@ func LoadHaven() (*Registry, error) {
 	if len(reg.Missions) == 0 || len(reg.Herds) == 0 {
 		return nil, fmt.Errorf("missing Haven missions or wildlife")
 	}
-	reg.Zones["relay"] = fitHavenPort(reg.Zones["relay"])
+	reg.Zones["relay"] = fitWatchtower(fitHavenPort(reg.Zones["relay"]))
 	reg.Zones["compact"] = fitWatchtower(reg.Zones["compact"])
 	return reg, nil
 }

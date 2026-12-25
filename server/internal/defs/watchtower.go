@@ -2,16 +2,19 @@ package defs
 
 import "math"
 
-// Match art/tools/bpy/breakwater.py. The spiral begins at the west door,
-// rises toward the north and opens into the north half of the gallery.
+// Match art/tools/bpy/breakwater.py. The door is on the tower's own +X side,
+// which a yaw of 180 turns to the west. The spiral begins there, rises toward
+// the north and opens into the north half of the gallery.
 func fitWatchtower(z Zone) Zone {
 	for _, p := range z.Props {
 		if p.Asset != "haven.breakwater.watch" {
 			continue
 		}
+		facing := (p.Yaw - 180) * math.Pi / 180
 		const turn = 2 * math.Pi / 32
 		const top = 96 * .16
 		panel := func(kind string, a, r, h, depth, height, width float64) {
+			a += facing
 			z.Colliders = append(z.Colliders, ZoneCollider{
 				Kind: kind, Yaw: a * 180 / math.Pi,
 				Pos:  [3]float64{p.Pos[0] - r*math.Cos(a), h, p.Pos[2] + r*math.Sin(a)},

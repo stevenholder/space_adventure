@@ -234,6 +234,8 @@ internal sealed class HavenActivity
                 right=new(.13f+.12f*Sin(cycle*.34f),1.14f+.075f*Sin(cycle*.72f),-.62f);
                 l=r=1;
                 break;
+            case "npc.haven.guard":
+            case "npc.haven.sentry":
             case "npc.haven.planner":
             case "npc.haven.controller":
                 float scan=Sin(cycle*.119f);
