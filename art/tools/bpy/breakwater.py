@@ -5,7 +5,9 @@ import sys
 import math
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from station_kit import box, tube, shaft, shape, frame, finish, export, finish_kit, ivory, rim, steel, ink, safety, brass, warm, mint
+import station_kit as kit
+from station_kit import (box, tube, shaft, shape, frame, finish, export, finish_kit, plate, strip, circle, stencil, settle,
+                         ivory, rim, steel, ink, safety, brass, warm, mint)
 
 blue=finish('Coastguard cobalt','264f91',.32,.33)
 seal=finish('Deep blue trim','192f50',.33,.28)
@@ -535,4 +537,340 @@ for s in [-1,1]:
     box(s*.46,0,3.816,.81,.29,.054,warm)
 pole(0,0,3.98,.2,.087,glow)
 emit('flood','Twin deck floodlight',-19,-11)
+
+# ---- The landing (docs/HAVEN.md "Breakwater landing"): a platform in the basin
+# and the causeway to it. +Y is ahead of the shuttle's nose, z 0 the deck.
+hand=finish('Rescue yellow','f2c01f',.4,.12)
+slab=finish('Pad concrete','9a958a',.66,.08)
+white_paint,yellow_paint,cobalt_paint=[finish(n,c,.62) for n,c in
+    [('Stencil paint','e9dec4'),('Stencil yellow','eebc22'),('Stencil cobalt','2458b8')]]
+kit.flat|={white_paint,yellow_paint,cobalt_paint}
+T=2.92      # one deck plate; the octagon is ten plates across, three cut off each corner
+A,H=5*T,2*T # half its width, half a straight side
+def inside(x,y): return abs(x)+abs(y)<=A+H+.01
+for i in range(-5,5):
+    for j in range(-5,5):
+        pts=[(T*(i+a),T*(j+b)) for a,b in [(0,0),(1,0),(1,1),(0,1)]]
+        pts=[p for p in pts if inside(*p)]
+        if len(pts)<3: continue
+        cx,cy=[sum(p[k] for p in pts)/len(pts) for k in (0,1)]
+        plate([(cx+(x-cx)*.988,cy+(y-cy)*.988) for x,y in pts],0,slab if math.hypot(cx,cy)<11.6 else deck)
+        plate(pts,-.03,ink)
+rim8=[(-H,-A),(H,-A),(A,-H),(A,H),(H,A),(-H,A),(-A,H),(-A,-H)]
+for (ax,ay),(bx,by) in zip(rim8,rim8[1:]+rim8[:1]):
+    for t in (0,.5):
+        p=[(ax+(bx-ax)*u,ay+(by-ay)*u) for u in (t,t+.5)]
+        q=[(x*1.012,y*1.012) for x,y in p]
+        for lo,hi,c in [(-.32,-.02,rim),(-.95,-.32,blue),(-1.2,-.95,steel)]:
+            shape([(x,y,z) for z in (lo,hi) for x,y in (p[0],p[1],q[1],q[0])],
+                  [(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],c)
+    mx,my=(ax+bx)/2,(ay+by)/2
+    turn=math.degrees(math.atan2(my,mx))
+kit.bm.faces.new([kit.bm.verts.new((x,y,-1.05)) for x,y in reversed(rim8)]).material_index=list(kit.materials).index(ink)
+settle()
+emit('landing','Octagonal landing deck of plates in a cobalt girder',60,0)
+
+def mark(x,y,z,w,c):
+    """The Compact's sign, a lintel over an arch, upright on a face that looks to -Y."""
+    box(x,y,z+w*.36,w,.05,w*.26,c)
+    for s in (-1,1): box(x+s*w*.36,y,z-w*.18,w*.24,.05,w*.72,c)
+    for s in (-1,1): box(x+s*w*.2,y,z+w*.1,w*.2,.05,w*.16,c,roll=s*45)
+
+# Paint and flush lights of the deck.
+for s in (-1,1):
+    # The sign again, to be read from the air.
+    x=s*7.9
+    plate([(x+a*1.3,b) for a,b in [(-1,.5),(1,.5),(1,1.25),(-1,1.25)]],.014,cobalt_paint)
+    for t in (-1,1): plate([(x+t*a,b) for a,b in [(1.3,.3),(.62,.3),(.62,-1.3),(1.3,-1.3)]],.014,cobalt_paint)
+    for t in (-1,1): plate([(x+t*a,b) for a,b in [(.62,.3),(.1,.3),(.62,-.3)]],.014,cobalt_paint)
+circle(0,0,11.2,.28,.012,yellow_paint,40,.74)
+circle(0,0,11.7,.08,.012,white_paint,40)
+circle(0,0,5.1,.5,.012,cobalt_paint,32)
+circle(0,0,4.72,.09,.014,white_paint,32)
+for s in (-1,1):
+    strip((s*1.3,-2.2),(s*1.3,2.2),.66,.014,white_paint)
+    strip((s*4.6,-7.6),(s*4.6,-4.9),.18,.014,yellow_paint)
+    strip((s*4.6,4.9),(s*4.6,7.6),.18,.014,yellow_paint)
+    strip((s*2.05,-10.1),(s*2.05,-14.4),.18,.014,yellow_paint)
+    for j in range(5): box(s*2.4,-14.2+.95*j,.02,.12,.42,.03,warm)
+strip((-1.3,0),(1.3,0),.66,.0135,white_paint)
+for j in range(6):
+    u=-1.75+.6*j
+    plate([(u,-12.8),(u+.28,-12.8),(u+.62,-12),(u+.34,-12)],.014,yellow_paint)
+for j in range(4): box(0,6.1+1.25*j,.02,.62,.13,.03,mint)
+for k in range(20):
+    a=math.tau*(k+.5)/20
+    x,y=12.55*math.cos(a),12.55*math.sin(a)
+    if y<-11.5: continue
+    plate([(x+.2*u,y+.2*v) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]],.02,ink)
+    box(x,y,.02,.22,.22,.04,glow)
+stencil('BREAKWATER',0,-13.8,.8,.014,white_paint)
+settle()
+emit('markings','Landing ring, ramp foot and lead-out lights',60,34)
+
+# Caisson legs under the deck, with fenders where the sea works on them.
+legs=[(x*r,y*r) for r,ps in [(12.9,[(math.cos(math.tau*(k+.5)/8),math.sin(math.tau*(k+.5)/8)) for k in range(8)]),
+      (6,[(math.cos(math.tau*k/4),math.sin(math.tau*k/4)) for k in range(4)])] for x,y in ps]
+for k,(x,y) in enumerate(legs):
+    pole(x,y,-3.9,3,.95 if k<8 else .8,grit,9)
+    pole(x,y,-1.3,.32,1.18 if k<8 else 1,steel,8)
+    if k<8:
+        pole(x,y,-2.24,.3,1.05,rubber,9)
+        ox,oy=legs[(k+1)%8]
+        bar((x,y,-1.35),(ox,oy,-1.35),.16,steel)
+        bar((x,y,-2.1),((x+ox)/2,(y+oy)/2,-1.35),.12,rim)
+        bar((ox,oy,-2.1),((x+ox)/2,(y+oy)/2,-1.35),.12,rim)
+settle()
+emit('caissons','Twelve caisson legs with bracing and tide fenders',60,68)
+
+# Forecourt between the causeway and the pad, a deck of its own.
+def court(x0,x1,y0,y1,nx,ny):
+    w,d=(x1-x0)/nx,(y1-y0)/ny
+    for i in range(nx):
+        for j in range(ny):
+            x,y=x0+w*(i+.5),y0+d*(j+.5)
+            plate([(x+a*w*.494,y+b*d*.494) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]],0,deck)
+            plate([(x+a*w*.5,y+b*d*.5) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]],-.03,ink)
+court(-9.95,9.95,-3.2,3.2,9,3)
+for s in (-1,1):
+    for x in (-6.64,0,6.64):
+        for z,h,c in [(-.17,.3,rim),(-.63,.63,blue),(-1.07,.25,steel)]: box(x,3.22*s,z,6.64,.22,h,c)
+    for z,h,c in [(-.17,.3,rim),(-.63,.63,blue),(-1.07,.25,steel)]: box(s*9.97,0,z,.22,6.4,h,c)
+    for x in (-7.6,-2.5,2.5,7.6):
+        pole(x,2.1*s,-3.9,2.9,.62,grit,8)
+        pole(x,2.1*s,-2.24,.3,.72,rubber,8)
+        box(x,2.1*s,-1.1,1.6,1.6,.2,steel)
+box(0,0,-1,19.6,6.2,.1,ink)
+for s in (-1,1):
+    strip((-4.2,-.25+s*1.05),(6.4,-.25+s*1.05),.12,.012,white_paint)
+    for i in range(5): box(-3+2*i,-.25+s*1.05,.018,.34,.1,.03,warm)
+for i in range(5):
+    x=-3.4+2*i
+    plate([(x,-.85),(x+.5,-.25),(x,.35),(x-.32,.35),(x+.18,-.25),(x-.32,-.85)],.012,yellow_paint)
+settle()
+emit('forecourt','Forecourt deck with a lit way from the gate to the ramp',60,-20)
+
+# Storm parapet, about six metres. The sea is on the +Y side.
+L=6.24
+profile_y=lambda pts,c,w=L: shape([(x,y,z) for x in (-w/2,w/2) for y,z in pts],
+    [tuple(range(len(pts))),tuple(range(len(pts),2*len(pts)))]+
+    [(j,(j+1)%len(pts),(j+1)%len(pts)+len(pts),j+len(pts)) for j in range(len(pts))],c)
+profile_y([(-.16,-.05),(.34,-.05),(.34,.42),(.62,1.1),(.62,1.26),(-.16,1.26)],ivory)
+profile_y([(.3,-.3),(.42,-.3),(.42,.4),(.3,.4)],steel)
+profile_y([(-.22,1.24),(.68,1.24),(.68,1.33),(-.22,1.33)],blue)
+box(0,-.18,.62,L-.5,.06,.7,rim,.02)
+box(0,-.21,.62,L-.7,.04,.56,ivory)
+box(0,-.19,.13,L,.09,.26,steel)
+for x in (-3,0,3):
+    box(x,.1,.66,.3,.74,1.42,steel,.03)
+    box(x,.1,1.36,.36,.86,.1,brass)
+bar((-3,-.34,1.02),(3,-.34,1.02),.045,hand,8)
+for x in (-1.5,1.5):
+    bar((x,-.34,1.02),(x,-.18,.95),.03,steel)
+    box(x,-.235,.3,.62,.05,.09,warm)
+emit('parapet','Storm parapet with a wave deflector and a yellow handrail',60,-34)
+
+# Causeway to the platform: a rising span from the quay and a level one.
+def span(length,rise,rows,posts):
+    n=round(length/2)
+    def z(y): return rise*(y+length/2)/length-(rise if rise else 0)
+    for j in range(n):
+        a,b=-length/2+j*length/n,-length/2+(j+1)*length/n
+        for s in (-1,1):
+            x0,x1=(-1.78,-.02) if s<0 else (.02,1.78)
+            face=[(x0,a+.02,z(a)),(x1,a+.02,z(a)),(x1,b-.02,z(b)),(x0,b-.02,z(b))]
+            shape(face+[(x,y,h-.09) for x,y,h in face],[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],deck)
+            box(s*1.62,(a+b)/2,z((a+b)/2)+.012,.1,.5,.03,warm)
+    tilt=math.degrees(math.atan2(rise,length))
+    box(0,0,z(0)-.07,.3,math.hypot(rise,length)-.02,.1,ink,tilt=tilt)
+    long=math.hypot(rise,length)
+    mid=z(0)
+    for s in (-1,1):
+        box(s*1.95,0,mid-.28,.24,long,.62,blue,tilt=tilt)
+        box(s*1.95,0,mid+.06,.3,long,.1,rim,tilt=tilt)
+        box(s*1.95,0,mid+.42,.09,long,.62,ivory,tilt=tilt)
+        bar((s*1.95,-length/2,z(-length/2)+1.06),(s*1.95,length/2,z(length/2)+1.06),.055,hand,8)
+        m=round(length/2)
+        for j in range(m+1):
+            y=-length/2+.08+(length-.16)*j/m
+            box(s*1.95,y,z(y)+.5,.15,.15,1.1,steel)
+    for y in posts:
+        for s in (-1,1):
+            pole(s*1.35,y,-4,4+z(y)-.5,.32,grit,8)
+            pole(s*1.35,y,-2.24,.3,.4,rubber,8)
+        box(0,y,z(y)-.52,3.9,.55,.3,steel)
+    return z
+span(6,0,3,(0,))
+emit('causeway','Level causeway span on paired piles',80,0)
+z=span(12,2.4,6,(-1,4.2))
+# The abutment on the quay, closing the rail on either side.
+for s in (-1,1):
+    box(s*2.55,-5.72,-1.95,.95,.7,1.16,ivory,.05)
+    box(s*2.55,-5.72,-1.34,1.02,.78,.12,blue)
+    pole(s*2.55,-5.72,-1.28,.34,.15,glow,10)
+    pole(s*2.55,-5.72,-.96,.07,.2,steel,10)
+emit('rise','Causeway ramp for stretchers, from the quay to the deck',80,16)
+
+# Storm gate: a square lintel on two shutter towers. +Y looks at the pad.
+for s in (-1,1):
+    x=s*2.98
+    box(x,0,2.15,1.62,1.9,4.4,ivory,.07)
+    box(x,0,.26,1.74,2.04,.62,steel,.05)
+    box(x,0,.7,1.68,1.98,.16,blue)
+    box(x,0,3.7,1.68,1.98,.4,blue)
+    box(s*2.12,0,2.0,.16,.62,3.9,ink)
+    for t in (-1,1):
+        box(s*2.1,t*.42,2.0,.2,.14,3.9,hand)
+        box(x,t*.97,2.2,.9,.07,1.5,steel,.03)
+        for j in range(6): box(x,t*1.01,1.66+.21*j,.76,.05,.09,ink,tilt=t*20)
+        box(x,t*1.0,3.16,.7,.06,.1,glow)
+    pole(x,0,5.32,.42,.16,glow,10)
+    pole(x,0,5.74,.08,.24,steel,10)
+    pole(x,0,5.24,.08,.24,steel,10)
+profile([(-4.05,4.35),(-4.05,5.0),(-3.7,5.28),(3.7,5.28),(4.05,5.0),(4.05,4.35),(2.3,4.02),(-2.3,4.02)],0,2.2,blue)
+box(0,0,5.3,7.6,2.0,.07,seal)
+# The shutter, rolled up. Its teeth hang under the lintel.
+for j in range(3): box(0,0,3.98-.2*j,4.0,.16,.18,steel if j<2 else hand)
+for s in (-1,1): box(s*1.1,0,4.0,1.1,1.5,.08,warm)
+emit('seagate','Storm gate with a rolled shutter and paired beacons',80,34)
+
+# Waiting shelter with storm shutters, open to the pad (+Y).
+for s in (-1,1):
+    box(s*3.42,-.1,1.36,.44,2.9,2.8,ivory,.05)
+    box(s*3.42,-.1,.26,.54,3.02,.54,steel,.04)
+    box(s*3.42,1.4,1.4,.5,.16,2.7,blue)
+    box(s*3.66,-.1,1.72,.06,1.7,.9,window)
+box(0,-1.52,1.36,7.1,.24,2.8,ivory)
+box(0,-1.52,.26,7.2,.36,.54,steel)
+profile_y([(-1.86,2.74),(1.9,2.74),(2.12,2.9),(2.12,3.3),(1.8,3.5),(-1.7,3.5),(-1.86,3.34)],blue,7.6)
+box(0,0,3.53,6.9,3.1,.08,seal)
+box(0,1.72,2.72,6.5,.12,.07,warm)
+for j in range(3):
+    x=-2.18+2.18*j
+    # Three shutters: two up under the lintel, one drawn to the bench.
+    low=1.3 if j==2 else 2.32
+    for i in range(round((2.72-low)/.17)): box(x,1.62,2.64-.17*i,2.04,.07,.15,rim,tilt=14)
+    box(x,1.62,low-.06,2.08,.12,.1,hand)
+    for t in (-1,1): box(x+t*1.06,1.62,1.4,.07,.14,2.66,steel)
+    # Padded benches, and the glass behind them.
+    box(x,-1.37,1.9,1.7,.07,.72,window)
+    box(x,-1.32,2.32,1.6,.05,.07,glow)
+    box(x,-1.0,.44,1.96,.6,.17,safety,.05)
+    box(x,-1.29,.86,1.96,.14,.52,safety,.05)
+    box(x,-1.0,.2,1.7,.44,.32,steel)
+
+for s in (-1,1):
+    box(s*1.95,-1.66,1.85,2.3,.08,.78,steel,.03)
+    box(s*1.95,-1.7,1.85,2.06,.05,.6,window)
+    box(s*1.95,-1.72,2.13,2.0,.03,.06,glow)
+    box(s*3.42,-1.66,1.36,.5,.2,2.7,steel)
+box(0,-1.68,1.36,.9,.16,2.5,blue,.03)
+mark(0,-1.79,1.5,.62,ivory)
+box(0,-1.67,.62,6.3,.08,.12,blue)
+# The departures board is the shelter's raised front. Live line by the client.
+box(0,1.72,4.24,5.6,.56,1.56,steel)
+for s in (-1,1):
+    box(s*2.96,1.72,4.1,.44,.84,1.9,ivory)
+    box(s*2.96,1.72,3.42,.5,.9,.34,blue)
+    box(s*2.96,1.0,3.78,.16,1.1,.5,steel)
+    box(s*2.96,2.15,4.3,.1,.04,1.1,warm)
+    pole(s*2.96,1.72,5.3,.2,.1,glow)
+    box(s*1.4,1.4,4.24,2.4,.08,1.0,ivory)
+box(0,2.01,4.2,5.3,.06,1.3,ink)
+box(0,2.05,4.46,5.0,.04,.04,brass)
+box(0,2.06,3.58,5.3,.06,.06,mint)
+profile([(-3.3,4.98),(-3.3,5.18),(-3.1,5.34),(3.1,5.34),(3.3,5.18),(3.3,4.98)],1.72,1.0,blue)
+box(0,2.14,4.95,4.8,.12,.05,warm)
+emit('refuge','Waiting shelter with storm shutters and the departures board as its raised front',80,50)
+
+# The board on the quay, an oriel on the lookout tower over its door. The origin is the
+# tower's middle; +Y looks out of the door.
+box(0,3.3,4.52,3.7,.9,1.66,steel,.05)
+profile([(-2.05,5.3),(-2.05,5.55),(-1.85,5.72),(1.85,5.72),(2.05,5.55),(2.05,5.3)],3.3,1.16,blue)
+for s in (-1,1):
+    box(s*1.86,3.32,4.5,.26,1.0,1.7,ivory,.03)
+    box(s*1.86,3.84,4.5,.1,.04,1.3,glow)
+    box(s*1.4,3.36,3.62,.3,.72,.24,steel)
+box(0,3.76,4.44,3.34,.1,1.02,ink,.02)
+box(0,3.79,5.06,3.34,.08,.06,brass)
+box(0,3.79,3.86,3.34,.08,.07,mint)
+box(0,3.78,5.27,3.2,.16,.06,warm)
+box(0,3.34,3.7,3.4,.84,.12,blue)
+for s in (-1,1):
+    pole(s*1.6,3.4,5.72,.2,.1,glow)
+    pole(s*1.6,3.4,5.92,.05,.14,steel)
+emit('towerboard','Departures board built into the lookout tower',80,100)
+
+# What a rescue landing keeps at hand: stretchers, rafts, rings and lines.
+box(0,-.42,1.15,4.6,.16,2.3,ivory,.03)
+box(0,-.42,2.36,4.8,.5,.14,blue)
+box(0,-.42,.16,4.7,.4,.32,steel)
+for s in (-1,1): box(s*2.24,-.36,1.2,.14,.36,2.36,steel)
+box(-.62,-.1,2.24,1.6,.12,.07,warm)
+box(1.2,-.1,2.24,1.6,.12,.07,warm)
+for j in range(3):
+    z=.62+.55*j
+    # Folded stretchers on their pegs.
+    for t in (-1,1): bar((-1.95,-.22,z+.13*t),(.25,-.22,z+.13*t),.032,hand,6)
+    box(-.85,-.22,z,1.7,.05,.24,safety)
+    for x in (-1.6,-.1): box(x,-.24,z,.08,.2,.4,ink)
+for z in (1.62,.82):
+    pts=[(1.2+.32*math.cos(math.tau*i/12),-.24,z+.32*math.sin(math.tau*i/12)) for i in range(13)]
+    tube(pts,.085,safety,6)
+    for a in (0,1.571,3.1416,4.712):
+        box(1.2+.32*math.cos(a),-.24,z+.32*math.sin(a),.16,.2,.16,white)
+for s in (-1,1):
+    # Raft canisters on cradles, ready to roll.
+    shaft(s*1.25,.42,.42,.33,1.0 if s<0 else 1.0,white if s<0 else ivory,12)
+    for y in (.1,.74): shaft(s*1.25,y,.42,.35,.08,blue,12)
+    box(s*1.25,.42,.12,.9,.9,.16,steel)
+box(1.98,-.2,1.2,.34,.24,.8,hand,.03)
+box(1.98,-.07,1.34,.2,.03,.2,white)
+emit('rescue','Stretchers, rescue rings and raft canisters',80,72)
+
+# Paired beacon for the corners of the platform.
+box(0,0,.3,.62,.62,.7,steel,.05)
+box(0,0,1.62,.34,.34,2.3,ivory,.03)
+box(0,0,1.0,.4,.4,.2,blue)
+for s in (-1,1):
+    box(s*.3,0,2.72,.5,.32,.1,steel)
+    pole(s*.42,0,2.78,.42,.15,glow if s<0 else mint,10)
+    pole(s*.42,0,3.2,.07,.2,steel,10)
+    pole(s*.42,0,2.94,.05,.18,steel,10)
+box(0,0,2.82,.3,.42,.26,blue)
+emit('beacon','Paired harbour beacon',80,80)
+
+# Breakwater proper: sloped blocks in front of the platform.
+for j in range(5):
+    x=-5+2.5*j
+    h=1.5 if j%2 else 1.85
+    shape([(x+a*w,b*d,z) for z,w,d in [(-.5,1.16,1.6),(h,.86,.52)] for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]],
+          [(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],slab,.08)
+    box(x,0,h+.04,1.5,.8,.1,blue if j%2 else brass)
+for s in (-1,1): bar((-5.6,s*1.15,.42),(5.6,s*1.15,.42),.2,rubber,8)
+emit('breaker','Five wave blocks on a rubber boom',80,90)
+
+# Lit guide line over the quay, six metres. It points along +Y.
+for s in (-1,1):
+    strip((s*.62,-3),(s*.62,3),.12,.075,cobalt_paint)
+    for j in range(2): box(s*.62,-1.5+3*j,.078,.16,.44,.03,warm)
+for j in range(2):
+    y=-1.6+3*j
+    plate([(-.4,y-.2),(0,y+.2),(.4,y-.2),(.4,y+.08),(0,y+.48),(-.4,y+.08)],.075,yellow_paint)
+emit('guide','Lit cobalt way across the quay',96,0)
+
+# Four empty freight bays on the quay.
+for i in range(4):
+    x=-5.25+3.5*i
+    for a in (-1,1):
+        for b in (-1,1):
+            strip((x+1.5*a,2.6*b),(x+.5*a,2.6*b),.14,.05,white_paint)
+            strip((x+1.5*a,2.6*b),(x+1.5*a,1.4*b),.14,.05,white_paint)
+            box(x+1.1*a,1.9*b,.045,.26,.26,.03,ink)
+            box(x+1.1*a,1.9*b,.055,.1,.1,.04,hand)
+    stencil('%02d'%(i+1),x,-1.6,1.1,.05,yellow_paint)
+    strip((x-1.1,2.6),(x+1.1,2.6),.1,.05,cobalt_paint)
+    box(x,-2.6,.05,.8,.12,.04,mint)
+stencil('RELIEF FREIGHT',0,-3.5,.7,.05,white_paint)
+emit('bays','Four empty bays for relief freight',96,12)
 finish_kit()

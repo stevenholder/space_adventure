@@ -119,7 +119,9 @@ internal static class HavenCoast
             vec2 kiln=vec2(dot(p,vec3(-.5,0.,-.8660254)),dot(p,vec3(.4679155,-.841471,-.2701512)));
             float nearKiln=step(1400.,dot(p,vec3(.728735,.540302,-.420735)));
             vec2 lot=abs(kiln+vec2(8.,0.))-vec2(25.,17.);
-            float slag=nearKiln*(1.-smoothstep(-2.,4.,max(lot.x,lot.y)+3.*(mottling-.5)));
+            // Its landing yard lies to the south of the works.
+            vec2 landing=abs(kiln-vec2(38.,4.))-vec2(22.,19.);
+            float slag=nearKiln*(1.-smoothstep(-2.,4.,min(max(lot.x,lot.y),max(landing.x,landing.y))+3.*(mottling-.5)));
             float wheels=1.-smoothstep(.09,.3,abs(abs(kiln.x+.16*sin(kiln.y*.34))-1.24));
             vec3 clay=mix(vec3(.24,.114,.067),vec3(.65,.39,.21),mottling);
             c=mix(c,clay*(1.-wheels*.26),slag);
@@ -145,6 +147,9 @@ internal static class HavenCoast
             vec2 pad=abs(q-vec2(17.,44.));
             float field_edge=min(min(max(row.x,row.y),max(yardland.x,yardland.y)),
                 min(max(court.x,court.y),max(max(pad.x,pad.y),(pad.x+pad.y)*.72)-13.6));
+            // Pad 02 and the paving between the two pads.
+            vec2 pad2=abs(q-vec2(20.4,63.))-vec2(12.,15.);
+            field_edge=min(field_edge,max(pad2.x,pad2.y));
             // Trodden along the foot of the outer wall.
             vec2 wall=abs(q-vec2(0.,50.))-vec2(34.,28.);
             field_edge=min(field_edge,abs(max(wall.x,wall.y))-.4);
@@ -185,10 +190,12 @@ internal static class HavenCoast
                 VERTEX=normalize(axis*1500.+vec3(q.x,0.,0.)+vec3(0.,-axis.z,axis.y)*q.y)*(1498.76+1.35*tide);
             }
             if(lagoon){
-                vec2 q=VERTEX.xz+vec2(-10.,2.);
+                vec2 q=VERTEX.xz+vec2(-10.,-6.);
                 vec3 axis=vec3(-.69594517,.5951586,-.40180413);
                 vec3 across=vec3(-.5,0.,.8660254);
                 float margin=length((q+vec2(10.,-2.))/vec2(36.,30.));
+                // A second pool, under the landing.
+                margin=min(margin,length(q-vec2(-18.,-24.))/20.);
                 margin+=.034*sin(q.x*.5)+.033*cos(q.y*.61);
                 float bank=smoothstep(.81,1.,margin);
                 float trail=(1.-smoothstep(-23.,-21.,q.y))*(1.-smoothstep(3.,8.,abs(q.x)));
@@ -355,7 +362,7 @@ internal static class HavenCoast
     {
         if (Wall(x,z)<margin || new Vector2(Mathf.Abs(x)-13.9f,z-17).Length()<3.5f+margin) return true;
         if (z<19 || Mathf.Abs(x)>32.4f+margin || z>77.2f+margin) return false;
-        return Mathf.Abs(x)<8.4f+margin || (x<0 ? z<58+margin : z<34+margin ||
+        return Mathf.Abs(x)<8.4f+margin || (x<0 ? z<58+margin : z<34+margin || z>48-margin ||
             Mathf.Max(Mathf.Abs(x-17),Mathf.Max(Mathf.Abs(z-44),(Mathf.Abs(x-17)+Mathf.Abs(z-44))*.72f))<13.8f+margin);
     }
 
@@ -416,7 +423,7 @@ internal static class HavenCoast
         lagoon.SetShaderParameter("lagoon",true);
         var basin=new Vector3(-.69594517f,.5951586f,-.40180413f);
         planet.AddChild(new MeshInstance3D { Name="AssemblyLagoon",
-            Mesh=new PlaneMesh { Size=new(80,68), SubdivideWidth=159, SubdivideDepth=135 },
+            Mesh=new PlaneMesh { Size=new(80,84), SubdivideWidth=159, SubdivideDepth=167 },
             CustomAabb=new Aabb(basin*1500-Vector3.One*65,Vector3.One*130),
             MaterialOverride=lagoon, CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
         // The lagoon lies on the shaded slope. A broad warm fill lights the piers locally.
@@ -647,6 +654,7 @@ internal static class HavenCoast
             float x=i<40 ? Rand(4.2f,5.1f) : i<70 ? Rand(12,44) : Rand(-27,-20);
             float z=i<40 ? Rand(-36,-13) : i<70 ? Rand(4.8f,6.6f) : Rand(-35,19);
             float size=i<70 ? Rand(.36f,1.1f) : Rand(1.1f,3.4f);
+            if(i is >= 40 and < 70 && x is > 20.5f and < 27.5f) continue; // the causeway to the landing
             var up=(compact*1500+Vector3.Right*x+north*z).Normalized();
             var basis=new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,Rand(0,Mathf.Tau));
             basalt.Add(new(basis.ScaledLocal(new(size,size*Rand(.55f,1.3f),size*.81f)),up*(1500-size*.17f)));
@@ -715,6 +723,16 @@ internal static class HavenCoast
                 pads.Add(new(leaf,up*(1500.108f+j*.002f)));
             }
         }
+        // Nothing grows or lies in Kiln's landing yard and under Canopy's landing. Trees stay
+        // clear by the width of their crowns, and each goes with its three crowns.
+        Vector3 pool=marsh*1500-bank*18-bank.Cross(marsh)*24, side=marsh*1500-bank*18-bank.Cross(marsh)*4.7f;
+        bool Landing(Vector3 at,float margin) =>
+            at.Dot(ridge)>1400 && at.Dot(across)>19-margin && at.Dot(across)<58+margin && at.Dot(forward)>-12-margin && at.Dot(forward)<20+margin ||
+            at.DistanceTo(pool)<15+margin || at.DistanceTo(side)<9+margin;
+        for(int i=remote.Count-1;i>=0;i--)
+            if(Landing(remote[i].Origin,remote[i].Origin.DistanceTo(pool)<60 ? 7.5f : 4)) { remote.RemoveAt(i); canopy.RemoveRange(3*i,3); }
+        basalt.RemoveAll(t => Landing(t.Origin,.5f+t.Basis.X.Length()));
+        foreach (var low in new[]{brush,rushes,orchids}) low.RemoveAll(t => Landing(t.Origin,.6f));
         // After every draw, so that the rest of the planet stays as it was.
         if (grove != null)
         {

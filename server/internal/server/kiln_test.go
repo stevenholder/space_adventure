@@ -59,7 +59,7 @@ func TestHavenPortRoomsAndKilnApproach(t *testing.T) {
 			work++
 		}
 	}
-	if work != 8 {
+	if work != 9 {
 		t.Fatalf("found %d Kiln workers", work)
 	}
 }

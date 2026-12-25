@@ -43,6 +43,7 @@ internal sealed class HavenActivity
             "npc.haven.breaker" => "npc.haven.quarryman",
             "npc.haven.sorter" => "npc.haven.orehand",
             "npc.haven.stevedore" => "npc.haven.porter",
+            "npc.haven.bosun" or "npc.haven.yardmaster" or "npc.haven.ranger" => "npc.haven.marshal",
             _ => id
         };
         rig.AddChild(prop);

@@ -4,8 +4,9 @@ Run --background --python kiln.py [-- scene.blend]. Metres, +Y faces arrivals.
 import sys, math
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+import station_kit as kit
 from station_kit import (box, tube, shaft, shape, frame, finish, export, finish_kit, rows, ivory, rim,
-                         steel, ink, navy, safety, brass, warm, mint, piping)
+                         steel, ink, navy, safety, brass, warm, mint, piping, plate, strip, circle, stencil)
 red=finish('Kiln oxide','a13c23',.49,.32)
 rust=finish('Burnt iron','67291f',.64,.35)
 sand=finish('Sandstone enamel','d3c4a7',.53,.12)
@@ -439,4 +440,258 @@ for s in [-1,1]:
     for j in range(8):
         box(s*3.15,-3.6+j,.068,1.09,.067,.013,ink)
 save('pipes','Shop floor utility risers and overhead feeds',0,34)
+# ---- The landing yard (docs/HAVEN.md "Landing fields of the bases"). +Y is ahead
+# of the shuttle's nose, z 0 the ground. Everything stands on triangles.
+dice=random.Random(408)
+scorched=finish('Scorched plate','37343a',.62,.4)
+blued=finish('Blued plate','4d5763',.45,.5)
+burnt=finish('Burnt plate','5d4035',.6,.42)
+bright=finish('Vermilion enamel','bc442b',.42,.25)
+bone_paint,red_paint=[finish(n,c,.62) for n,c in [('Stencil bone','e3d5b8'),('Stencil vermilion','c8482c')]]
+kit.flat|={bone_paint,red_paint}
+
+def slashes(x,y,z,h,c,d=.05):
+    """The League's twin slashes, upright on a face that looks along Y."""
+    for s in (0,1):
+        u=x+(s-.5)*h*.42
+        panel([(u-h*.32,z-h/2),(u-h*.1,z-h/2),(u+h*.32,z+h/2),(u+h*.1,z+h/2)],y,d,c)
+def painted(x,y,h,z,c,mirror=1):
+    """The same on the floor."""
+    for s in (0,1):
+        u=(s-.5)*h*.42
+        plate([(x+mirror*(u+a),y+b) for a,b in [(-h*.32,-h/2),(-h*.1,-h/2),(h*.32,h/2),(h*.1,h/2)]],z,c)
+def truss(p,q,r,s,n,c,chord=.07,lace=.045):
+    """A flat ladder of triangles between the chords p-q and r-s."""
+    at=lambda a,b,t:tuple(a[i]+(b[i]-a[i])*t for i in range(3))
+    rod(p,q,chord,c,4); rod(r,s,chord,c,4)
+    for i in range(n):
+        rod(at(p,q,i/n),at(r,s,(i+.5)/n),lace,c,4)
+        rod(at(r,s,(i+.5)/n),at(p,q,(i+1)/n),lace,c,4)
+
+# A hexagon of triangular plates, five to a side, blackest under the engines.
+S=3.; ROOT=math.sqrt(3)/2
+node=lambda i,j:(S*(i+j/2),S*ROOT*j)
+held=lambda i,j:max(abs(i),abs(j),abs(i+j))<=5
+hexagon=[(5*S*math.cos(math.tau*k/6),5*S*math.sin(math.tau*k/6)) for k in range(6)]
+for i in range(-5,6):
+    for j in range(-5,6):
+        for tri in ([(i,j),(i+1,j),(i,j+1)],[(i+1,j),(i+1,j+1),(i,j+1)]):
+            if not all(held(*t) for t in tri): continue
+            pts=[node(*t) for t in tri]
+            cx,cy=[sum(p[k] for p in pts)/3 for k in (0,1)]
+            r=math.hypot(cx,cy)+dice.uniform(-1.6,1.6)
+            c=scorched if r<5.4 else dice.choice([scorched,burnt,blued]) if r<9 else dice.choice([blued,blued,burnt,steel])
+            plate([(cx+(x-cx)*.965,cy+(y-cy)*.965) for x,y in pts],.05,c)
+            plate(pts,.034,coal)
+        if held(i,j) and max(abs(i),abs(j),abs(i+j))<5:
+            x,y=node(i,j)
+            plate([(x+.17*math.cos(math.tau*k/6),y+.17*math.sin(math.tau*k/6)) for k in range(6)],.056,rim)
+for k in range(6):
+    (ax,ay),(bx,by)=hexagon[k],hexagon[(k+1)%6]
+    for t in range(4):
+        p=[(ax+(bx-ax)*u,ay+(by-ay)*u) for u in (t/4,(t+1)/4)]
+        out=[(x*1.018,y*1.018) for x,y in p]
+        shape([(x,y,z) for z in (-.1,.056) for x,y in (p[0],p[1],out[1],out[0])],
+              [(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],rust if t%2 else bright)
+save('landing','Hexagonal landing of scorched triangular plates',60,0)
+
+# Paint and flush lights of the deck.
+circle(0,0,11,.34,.064,red_paint,36,.7)
+circle(0,0,11.5,.09,.064,bone_paint,36)
+circle(0,0,4.9,.12,.064,bone_paint,30)
+painted(0,0,5.2,.066,red_paint)
+for k in range(6):
+    # Three-sided sights on the corners of the ring.
+    a=math.tau*k/6
+    c,s=math.cos(a),math.sin(a)
+    plate([(c*u-s*v,s*u+c*v) for u,v in [(9.9,0),(8.8,.62),(8.8,-.62)]],.066,bone_paint)
+stencil('KILN',-7.1,0,1.5,.066,bone_paint)
+stencil('YARD',7.1,0,1.5,.066,bone_paint)
+for s in (-1,1):
+    strip((s*2.05,-9.9),(s*2.05,-12.8),.2,.066,red_paint)
+    for j in range(4): box(s*2.42,-12.5+.85*j,.066,.12,.4,.03,warm)
+for j in range(7):
+    u=-1.8+.54*j
+    plate([(u,-12.7),(u+.24,-12.7),(u+.58,-11.95),(u+.34,-11.95)],.066,red_paint)
+for j in range(4): box(0,6.4+1.05*j,.066,.62,.13,.03,mint)
+for k in range(6):
+    (ax,ay),(bx,by)=hexagon[k],hexagon[(k+1)%6]
+    for t in (.1,.37,.63,.9):
+        x,y=[(ax+(bx-ax)*t)*.965,(ay+(by-ay)*t)*.965]
+        if abs(x)<2.6 and y<0: continue
+        plate([(x+.21*u,y+.21*v) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]],.064,ink)
+        box(x,y,.068,.22,.22,.04,amber)
+save('markings','Twin slashes, ramp foot and lead-out lights',60,34)
+
+# Six metres of the plate way from the works to the ramp. It points along +Y.
+for j in range(4):
+    y=-2.25+1.5*j
+    for s in (-1,1):
+        t=s*(-1)**j
+        plate([(1.16*s,y-.72),(1.16*s,y+.72),(-1.16*t if t<0 else -1.16*s,y+.72*s)],.05,blued if (j+s)%3 else burnt)
+        box(s*1.27,y,.035,.13,1.46,.09,bright)
+    plate([(-1.2,y-.75),(1.2,y-.75),(1.2,y+.75),(-1.2,y+.75)],.03,coal)
+    painted(0,y,.66,.062,bone_paint if j%2 else red_paint)
+    for s in (-1,1): box(s*1.02,y,.062,.09,.46,.03,warm)
+save('way','Lit way of steel plates with the twin slashes',96,0)
+
+# Four empty freight bays under the crane, eight metres by six.
+for i in range(2):
+    for j in range(2):
+        x,y=-2.05+4.1*i,-1.6+3.2*j
+        plate([(x+1.9*a,y+1.45*b) for a,b in [(-1,-1),(1,-1),(1,1),(-1,1)]],.036,burnt if (i+j)%2 else blued)
+        for a in (-1,1):
+            for b in (-1,1):
+                strip((x+1.8*a,y+1.35*b),(x+.8*a,y+1.35*b),.13,.05,bone_paint)
+                strip((x+1.8*a,y+1.35*b),(x+1.8*a,y+.55*b),.13,.05,bone_paint)
+        stencil('%d'%(2*j+i+1),x-.75,y,1.4,.05,bone_paint)
+        painted(x+.7,y,1.1,.05,red_paint)
+        box(x,y-1.35,.045,.5,.12,.04,mint)
+save('bays','Four empty plate bays for outbound stock',96,12)
+
+# Portal crane across the bays, eight metres between the rails, X along the span.
+for s in (-1,1):
+    x=s*4.1
+    box(x,0,.1,.34,7.4,.2,steel)
+    box(x,0,.23,.12,7.4,.08,rim)
+    box(x,0,.55,.5,3.5,.42,bright,.04)
+    for t in (-1,1):
+        shaft(x,t*1.3,.36,.24,.2,ink,10)
+        box(x,t*1.82,.55,.44,.16,.34,safety)
+        rod((x,t*1.45,.75),(x,t*.42,5.25),.13,red,4)
+        rod((x,t*1.16,2.02),(x,-t*.72,3.95),.075,rust,4)
+    rod((x,-1.17,2),(x,1.17,2),.08,rust,4)
+    rod((x,-.73,3.95),(x,.73,3.95),.08,rust,4)
+    box(x,0,5.3,.6,1.3,.3,steel)
+    box(x,1.5,1.5,.5,.4,.9,sand,.03)
+    box(x,1.71,1.62,.3,.03,.24,mint)
+for t in (-1,1): truss((-4.6,t*.5,5.42),(4.6,t*.5,5.42),(-4.6,0,6.35),(4.6,0,6.35),7,red,.09,.05)
+rod((-4.6,0,6.35),(4.6,0,6.35),.11,bright,4)
+for i in range(8): box(-4.55+1.3*i,0,5.42,.09,1,.09,rust)
+# Trolley, tackle and a grab for plates.
+box(.9,0,5.2,1.3,1.3,.26,sand,.03)
+shaft(.9,0,4.95,.24,.8,ink,10)
+for s in (-1,1): rod((.9+s*.18,0,4.95),(.9+s*.18,0,3.5),.022,ink,4)
+box(.9,0,3.36,.5,.3,.34,safety,.04)
+rod((.9,0,3.2),(.9,0,3.02),.05,ink,6)
+box(.9,0,2.96,2.1,.18,.16,bright)
+for s in (-1,1):
+    rod((.9,0,3.18),(.9+s*.95,0,3.02),.035,steel,4)
+    box(.9+s*.95,0,2.78,.16,.42,.3,ink)
+for s in (-1,1): box(s*2.6,0,5.3,.7,.5,.1,warm)
+slashes(-2.4,-.56,5.9,.7,ivory); slashes(-2.4,.56,5.9,.7,ivory)
+save('crane','Portal crane on two rails with a plate grab',96,24)
+
+# Waiting shelter: three sawteeth on open triangles, with a stove for the night shift.
+for i in range(4):
+    x=-3.6+2.4*i
+    for y in (-1.5,1.5): box(x,y,1.36,.16,.16,2.72,red)
+    for y in (-1.5,1.5): box(x,y,.14,.34,.34,.28,steel)
+    truss((x,-1.6,2.74),(x,1.6,2.74),(x,-1.25,3.42),(x,1.25,3.42),3,red,.055,.04) if i in (0,3) else rod((x,-1.6,2.74),(x,1.6,2.74),.07,red,4)
+for i in range(3):
+    x=-3.6+2.4*i
+    # Each tooth: a lit north face and a slope of plate.
+    shape([(x+u,y,z) for y in (-1.85,1.85) for u,z in [(0,2.8),(.09,2.8),(.09,3.7),(0,3.7)]],
+          [(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],glass)
+    box(x+.04,0,3.28,.16,3.4,.07,amber)
+    panel([(x-.02,3.66),(x-.02,3.8),(x+2.46,2.88),(x+2.46,2.74)],0,3.9,sand if i%2 else ivory)
+    for y in (-1.96,1.96): panel([(x-.04,2.72),(x-.04,3.84),(x+2.46,2.9),(x+2.46,2.72)],y,.05,bright)
+    # Back wall of plate, bench of billets.
+    box(x+1.2,-1.56,1.4,2.2,.1,2.5,sand)
+    for j in range(4): box(x+.45+.5*j,-1.49,1.4,.07,.08,2.5,steel)
+    if i<2:
+        box(x+1.2,-1.02,.46,2.1,.56,.14,canvas,.04)
+        box(x+1.2,-1.3,.9,2.1,.12,.5,canvas,.04)
+        for t in (-1,1): panel([(x+1.2+t*.8-.24,.02),(x+1.2+t*.8+.24,.02),(x+1.2+t*.8,.4)],-1.02,.44,copper)
+    box(x+1.2,1.72,2.76,2.1,.1,.06,warm)
+# The stove.
+box(2.5,-.85,.1,1.2,1.1,.2,rim)
+post(2.5,-.85,.2,1.05,.42,rust,8)
+box(2.5,-.45,.72,.46,.1,.46,ink)
+box(2.5,-.39,.72,.34,.04,.32,hot)
+post(2.5,-.85,1.25,2.7,.13,steel,8)
+post(2.5,-.85,3.95,.08,.24,ink,8)
+box(2.5,-.85,1.3,.98,.9,.08,steel)
+for i in range(3): slashes(-3+2.4*i,2.0,3.16,.5,ivory,.04)
+save('sawshed','Sawtooth waiting shelter with billet benches and a stove',80,50)
+
+# Departures board of the yard gate: a slanted wedge bolted into the gantry's
+# truss, beside the crest, on both sides. The client writes the live line.
+panel([(-1.45,4.6),(4.15,4.6),(4.15,6.75),(-.66,6.75)],0,2.44,steel)
+for s in (-1,1):
+    panel([(-1.62,4.5),(4.3,4.5),(4.3,6.86),(-.76,6.86)],s*1.25,.14,bright)
+    panel([(-1.34,4.66),(4.12,4.66),(4.12,5.56),(-1.01,5.56)],s*1.33,.07,ink)
+    panel([(-.98,5.68),(4.12,5.68),(4.12,6.62),(-.64,6.62)],s*1.33,.07,rust)
+    box(1.6,s*1.37,5.62,5.0,.05,.045,amber)
+    panel([(-.9,6.86),(4.45,6.86),(4.45,6.98),(-.86,6.98)],s*1.36,.5,steel)
+    box(1.75,s*1.46,6.83,4.6,.14,.05,warm)
+    for x in (-1.1,4.2):
+        for z in (4.6,6.7): shaft(x if z<5 or x>0 else -.62,s*1.33,z,.05,.06,rim,6)
+    for x in (.1,3.5): rod((x,s*1.2,4.5),(x,s*.4,4.1),.07,red,4)
+save('gateboard','Departures board built into the yard gantry',80,64)
+
+# Rolled plate on bearers, strapped, with chalked edges.
+for y in (-.95,0,.95): box(0,y,.1,1.9,.2,.2,pine)
+for i in range(9):
+    c=[blued,burnt,copper,steel][dice.randrange(4)]
+    box(dice.uniform(-.06,.06),dice.uniform(-.09,.09),.25+.085*i,1.66-(.3 if i>6 else 0),2.7-(.5 if i>6 else 0),.062,c)
+for y in (-.7,.7):
+    tube([(-.93,y,.18),(-.93,y,.94),(-.75,y,1.02),(.75,y,1.02),(.93,y,.94),(.93,y,.18)],.03,ink,4)
+for s in (-1,1): box(s*.9,.25,.55,.03,.3,.2,ivory)
+save('plates','Strapped stack of rolled plate',104,0)
+
+# Three ore bins with raked cheeks, open to the yard (+Y).
+def heap(x,y,w,d,h,cs):
+    for i in range(16):
+        u,v=(i%4-1.5)/4,(i//4-1.5)/4
+        z=h*(1.05-.8*(v+.5))*(1-.5*abs(u))
+        box(x+u*w,y+v*d,z*.5,w*.36,d*.36,max(z,.2),dice.choice(cs),roll=dice.uniform(-22,22),tilt=dice.uniform(-24,24))
+for i in range(4):
+    x=-3+2*i
+    shape([(x+u,y,z) for u in (-.09,.09) for y,z in [(-1.2,0),(1.25,0),(1.25,.5),(.2,1.75),(-1.2,1.75)]],
+          [tuple(range(5)),tuple(range(5,10))]+[(k,(k+1)%5,(k+1)%5+5,k+5) for k in range(5)],bright if i in (0,3) else rust)
+    box(x,-1.2,.95,.24,.24,1.9,steel)
+box(0,-1.2,.9,6,.14,1.7,steel)
+box(0,-1.2,1.78,6.3,.3,.12,safety)
+for i,cs in enumerate([(rust,piping,copper),(coal,ink,coal),(copper,brass,copper)]):
+    heap(-2+2*i,-.15,1.75,2.1,1.25,cs)
+    box(-2+2*i,1.18,.13,1.8,.1,.26,sand)
+    box(-2+2*i,-1.1,1.6,.5,.06,.24,ivory)
+save('orebins','Three ore bins with raked cheeks',104,12)
+
+# Slag pot on a transfer bogie: the crust still glows.
+for s in (-1,1):
+    box(s*.8,0,.06,.12,4.2,.12,rim)
+    box(s*.8,0,.42,.24,2.5,.26,steel)
+    for t in (-1,1): shaft(s*.8,t*.8,.28,.24,.16,ink,10)
+    panel([(s*1.35-.34,.5),(s*1.35+.34,.5),(s*1.35,1.42)],0,.3,bright)
+    rod((s*1.05,0,1.2),(s*1.5,0,1.2),.15,steel,8)
+for j in range(5): box(0,-1.7+.85*j,.03,2.1,.2,.06,pine)
+rings=[(.62,.56),(.98,.86),(1.12,1.4),(1.2,1.43),(1.2,1.55),(1.06,1.55),(1.0,1.36)]
+N=14
+pts=[(r*math.cos(math.tau*k/N),r*math.sin(math.tau*k/N),z) for r,z in rings for k in range(N)]
+shape(pts[:3*N],[(a*N+k,a*N+(k+1)%N,(a+1)*N+(k+1)%N,(a+1)*N+k) for a in range(2) for k in range(N)]+[tuple(range(N))],rust)
+shape(pts[2*N:],[(a*N+k,a*N+(k+1)%N,(a+1)*N+(k+1)%N,(a+1)*N+k) for a in range(4) for k in range(N)],steel)
+plate([(1.02*math.cos(math.tau*k/N),1.02*math.sin(math.tau*k/N)) for k in range(N)],1.42,hot)
+for k in range(9):
+    a,r=dice.uniform(0,math.tau),dice.uniform(.15,.72)
+    plate([(r*math.cos(a)+w*math.cos(a+math.tau*i/5),r*math.sin(a)+w*math.sin(a+math.tau*i/5)) for i in range(5) for w in [dice.uniform(.14,.34)]],1.435+.002*k,coal)
+save('slagpot','Slag pot on a transfer bogie',104,24)
+
+# Triangular buttress inside the wall, with a yard lamp. The wall is on the -Y side.
+for s in (-1,1):
+    rod((s*.42,-.3,0),(s*.42,-.3,3.9),.09,red,4)
+    rod((s*.42,.72,.1),(s*.42,-.25,3.55),.09,red,4)
+    rod((s*.42,.72,.12),(s*.42,-.3,1.35),.055,rust,4)
+    rod((s*.42,.38,1.38),(s*.42,-.3,1.35),.055,rust,4)
+    rod((s*.42,.38,1.38),(s*.42,-.3,2.6),.055,rust,4)
+    box(s*.42,.72,.12,.3,.36,.24,steel)
+for z,y in ((1.38,.38),(2.5,.06)): rod((-.42,y,z),(.42,y,z),.055,rust,4)
+rod((0,-.3,3.6),(0,-.3,5.3),.08,steel,6)
+rod((0,-.3,4.5),(0,.5,5.25),.045,steel,4)
+box(0,.32,5.32,1.3,.5,.2,ink,.04)
+box(0,.34,5.2,1.1,.36,.06,warm)
+box(0,.02,2.5,.62,.05,.62,ivory)
+slashes(0,.06,2.5,.44,bright)
+save('buttress','Triangular wall buttress with a yard lamp',104,36)
 finish_kit()

@@ -848,7 +848,9 @@ func LoadHaven() (*Registry, error) {
 		return nil, fmt.Errorf("missing Haven missions or wildlife")
 	}
 	reg.Zones["relay"] = fitWatchtower(fitHavenPort(reg.Zones["relay"]))
-	reg.Zones["compact"] = fitWatchtower(reg.Zones["compact"])
+	reg.Zones["compact"] = fitBaseField(fitWatchtower(reg.Zones["compact"]))
+	reg.Zones["league"] = fitBaseField(reg.Zones["league"])
+	reg.Zones["assembly"] = fitBaseField(reg.Zones["assembly"])
 	return reg, nil
 }
 

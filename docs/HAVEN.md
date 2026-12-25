@@ -74,16 +74,38 @@ The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78
 |---|---|
 | Berths 1 to 5 for player ships | x 0, z 25, 35, 45, 55, 65; nothing solid within 6.4 m of the line |
 | Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
-| Departures board, shelter | (20.4, 26), (25.4, 28.2); a second board in the square at (4, 20.2), between the field gate and the shuttle gate |
+| Pad 02 for the lines to the bases, foot of the ramp | (20, 68), (8.2, 68); clear box x 5.5 to 30, z 61.5 to 74.5 |
+| Board of the three lines | Built into the north wall beside the causeway gate, x 3.9 to 12.6; the shuttle gate itself names the two pads; a painted way along x 7 leads from the shuttle gate to pad 02 |
+| Departures board, shelter | (4, 22), a pier of the port wall between the field gate and the shuttle gate, to read from the square and the field; (25.4, 28.2) |
 | Cart lane, across the ship row between berths 1 and 2 | z 30, x -26 to 17 |
 | Cargo yard: portal, bays 01 to 03 and 04 to 06 | (-9.7, 30), x -13.5 and x -23.7 at z 36, 42, 48 |
 | Freight racks, straddle carrier | x -28.7, z 36 to 48; (-18.6, 55.4) |
 
 Keep the circle of 13.5 m round the pad clear above the paint: the shuttle turns in it. The ground power unit is outside it at (32.2, 43.6). Looking north, east is on the left.
 
-The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the circle. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 24 characters.
+The bays are paint: empty, without collision or gameplay. The yard loader carries cases from the rack to bay 02; the pad marshal walks between the ramp and the ground power unit, outside the circle. A departures board (`haven.departures`) has one `Label3D` per side in the Godot group `ferry_status`, one line of up to 14 characters. The board of the lines (`haven.field.lines`) has one such label for each line, with the line's id in its metadata `line`.
 
-The models are in `art/tools/bpy/field.py`. The five ground pieces (`deck`, `row`, `ways`, `pad`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
+The models are in `art/tools/bpy/field.py`. The seven ground pieces (`deck`, `row`, `ways`, `way2`, `pad`, `pad2`, `bays`) are drawn in port coordinates around (0, 47) and laid on the planet by the floor shader, so a long line is made of pieces of at most 3 m. `HavenCoast.cs` keeps plants off the field (`Field`) and paints the gravel around it; a change of outline changes both files. `TestHavenLandingField` walks the ways with the row empty and full, and checks that the pad, the row and the bays are clear.
+
+### Landing fields of the bases
+
+Each base has its own landing inside its defences, and the way to it never leaves them. *Defaults chosen, open to review.* Places are in the zone's own frame.
+
+| Base | Pad (x, z), deck | Nose | The way there |
+|---|---|---|---|
+| Breakwater, "Harbour Landing" | (34, -38), 2.4 m | south, 180 | From the arch along the lit cobalt line over the quay, up the causeway at (24, 7) west of the lookout, through the storm gate onto the forecourt |
+| Kiln, "Landing Yard" | (-8.69, -41.29), ground | south, 197.325 | From the middle of the works down the plate way between the two sheds and under the gantry in the south wall |
+| Canopy, "Survey Landing" | (28.55, -9.22), 2.0 m | outwards, 71.037 | Up the ten steps, through the growing rooms to the deck by the survey lab, through the ring portal and over the boardwalk |
+
+**Breakwater.** An octagon on caissons stands in the harbour basin, with a storm parapet all round and wave blocks on the sea side. The forecourt has the shelter and the rescue gear. The departures board is the shelter's raised front, over the way from the ramp; the second board, for whoever comes from the base, is an oriel on the lookout tower, over its door, and four empty freight bays are painted on the quay at (34.5, 26). The rescue bosun works on the forecourt. The basin is the water sheet `BreakwaterShallows` over level ground: a body in it is ankle deep, and the deck is too high to climb from there.
+
+**Kiln.** The rampart is pushed out by 39 m to the south, so the yard lies inside it: a hexagon of scorched triangular plates on the ground, with a sawtooth shelter and its stove, a portal crane over four empty freight bays, ore bins, plate stacks, a slag pot and a remelt furnace in the corner behind the nose. The departures board is part of the gantry gate, on both sides. The yard master works between the crane and the ramp. The iron that stood in the lane between the sheds is now behind the east shed. Nothing grows and no rocks lie in the yard (`Landing` in `HavenCoast.cs`).
+
+**Canopy.** A round deck of pale boards stands on forked trunks in the lagoon, at the height of the base's own decks. Its parapet is a ring of planters. Two round side decks flank the boardwalk: one has the ribbed shelter, the other the four empty freight bays and three sample pods. The departures board is part of the ring portal, on both sides. Five bluffs with trees close the ring of cliffs behind the pad; the trail from Haven stays open. The landing ranger works between the freight deck and the ramp. The lagoon has a second pool under the deck, and trees, rocks and brush keep clear of it (`Landing` in `HavenCoast.cs`). A player who climbs the rail of the entrance walk can jump over the planters; from outside the base nobody gets up.
+
+A departures board is part of a wall, a gate, a shelter or a tower of its place, not a sign on posts of its own. At Haven Port the board of pad 02 is two raised bays of the north wall beside the causeway gate, large enough to read from the shuttle gate. The longest status, "BOARDING  0:54", fits every board; keep it so when a board or the text changes.
+
+The models are in the bases' own Blender files. `fitBaseField` (`server/internal/defs/base_fields.go`) makes the colliders from the props; decks and ramps are `tread` pieces of at most 4 m, because the walk looks for a floor within 3 m. A wide deck model is bent onto the planet (`settle` in `station_kit.py`), so that it meets them everywhere. `TestHavenBaseFields` walks from the base to the ramp and back and in from the Haven trail, looks for solid deck under the pad and nothing over it, runs at every edge, and tries to climb in from outside.
 
 The grid in `server/data/haven/zones/relay.json` uses the planet's tangent frame. +Z points north through the shuttle pad toward Breakwater, and +X points east toward the mine. Outside each side gate, the path branches south toward Canopy in the west and Kiln in the east. The branches meet the radial trails 40 m from the mast. The south gate leads to South Common.
 

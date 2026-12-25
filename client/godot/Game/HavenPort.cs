@@ -119,12 +119,14 @@ internal sealed class HavenPort
                 PixelSize=size/112, OutlineSize=0,Modulate=new Color(color),VisibilityRangeEnd=64 });
         }
         // One line for the ferry's countdown (docs/SHUTTLE.md); whoever knows it writes to the whole group.
-        void Status(float height,float depth,float size)
+        // Line is one of the lines to the bases; none means the station's.
+        void Status(float height,float depth,float size,string route=null)
         {
             Sign("NO SERVICE",height,depth,size,"ffc36c");
             var line=pivot.GetChild<Label3D>(-1);
             line.AddToGroup("ferry_status");
             line.VisibilityRangeEnd=90;
+            if (route!=null) line.SetMeta("line",route);
         }
         void Light(Vector3 p,string hex,float power,float range)
         {
@@ -136,9 +138,30 @@ internal sealed class HavenPort
             case "field.departures":
                 foreach (int face in new[]{-1,1})
                 {
-                    Sign("HAVEN STATION SHUTTLE",3.86f,.225f*face,.32f,"fff1d2");
-                    Status(3.06f,.225f*face,.31f); // 24 characters fit
+                    Sign("HAVEN STATION SHUTTLE",5.92f,.62f*face,.38f,"fff1d2");
+                    Status(5.08f,.62f*face,.56f);
                 }
+                break;
+            case "field.lines":
+                // Large and in the narrow face of the paint, to be read from the shuttle gate, 50 m away.
+                Sign("PAD   02     /     SHUTTLES TO THE BASES",4.62f,.72f,.56f,"fff1d2");
+                pivot.GetChild<Label3D>(-1).Font=UI.Styles.Display;
+                float row=3.72f;
+                foreach (var (name,far) in new[]{("BREAKWATER","compact"),("KILN","league"),("CANOPY","assembly")})
+                {
+                    Sign(name,row,.72f,.64f,"fff1d2");
+                    Status(row,.72f,.64f,far); // "BOARDING  0:54" just fits
+                    for (int i=-2;i<0;i++)
+                    {
+                        var label=pivot.GetChild<Label3D>(i);
+                        label.Font=UI.Styles.Display;
+                        label.HorizontalAlignment=HorizontalAlignment.Left;
+                        label.Position=label.Position with { X=i<-1 ? -3.5f : 0 };
+                        label.VisibilityRangeEnd=110;
+                    }
+                    row-=1;
+                }
+                foreach (int side in new[]{-1,1}) Light(new(2.2f*side,4.6f,1.9f),"ffe2ae",1.6f,5);
                 break;
             case "field.portal":
                 foreach (int face in new[]{-1,1})
@@ -181,6 +204,29 @@ internal sealed class HavenPort
                     foreach (int face in new[]{-1,1})
                         Light(new(side*4.26f,4.1f,face*1.86f),"ff9e38",1.55f,2.7f);
                 Light(new(0,4.3f,0),"ffdfa6",1.2f,5);
+                break;
+            case "breakwater.seagate":
+                Sign("HARBOUR LANDING",4.68f,-1.13f,.5f,"fff1d8");
+                Sign("BREAKWATER",4.68f,1.13f,.5f,"fff1d8");
+                Light(new(0,3.7f,0),"ffdfa6",1.9f,5.5f);
+                foreach (int side in new[]{-1,1}) Light(new(2.98f*side,5.6f,0),"ff9e38",1.3f,3);
+                break;
+            case "breakwater.towerboard":
+                Sign("HAVEN PORT SHUTTLE",4.68f,3.83f,.28f,"fff1d8");
+                Status(4.21f,3.83f,.31f,"compact");
+                Light(new(0,5,4.6f),"ffdfa6",1.4f,4);
+                break;
+            case "breakwater.refuge":
+                Sign("ALL ABOARD, NO ONE LEFT",3.1f,2.13f,.27f,"fff1d8");
+                Sign("HAVEN PORT SHUTTLE",4.68f,2.07f,.38f,"fff1d8");
+                Status(4.02f,2.07f,.5f,"compact");
+                foreach (int side in new[]{-1,1}) Light(new(1.9f*side,2.5f,.3f),"ffe0ac",1.7f,4.6f);
+                break;
+            case "breakwater.rescue":
+                Light(new(0,2.1f,.5f),"ffe7bc",1.4f,4);
+                break;
+            case "breakwater.beacon":
+                Light(new(0,3,0),"ffb04a",1.5f,5);
                 break;
             case "breakwater.glazing":
                 assets.Attach("struct."+model,pivot,holder=>{
@@ -240,6 +286,23 @@ internal sealed class HavenPort
             case "canopy.stall":
                 Light(new(0,2.03f,.63f),"ffbc66",1.85f,4.35f);
                 break;
+            case "canopy.moonboard":
+                foreach (int face in new[]{-1,1})
+                {
+                    Sign("HAVEN PORT SHUTTLE",4.77f,.55f*face,.34f,"fff0cb");
+                    Status(4.2f,.57f*face,.39f,"assembly");
+                }
+                Light(new(0,3.4f,0),"ffe0a1",1.6f,5);
+                break;
+            case "canopy.seedhouse":
+                Light(new(0,2.5f,0),"ffe0a1",2.2f,5);
+                break;
+            case "canopy.reed":
+                Light(new(0,4.5f,-.8f),"ffba62",1.8f,6);
+                break;
+            case "canopy.pod":
+                Light(new(0,1.2f,0),"d9ffb0",.8f,1.8f);
+                break;
             case "canopy.lab":
                 Light(new(0,2.66f,0),"ffedca",2.75f,6);
                 pivot.AddChild(new Label3D { Text="SURVEY LAB", Position=new(-3.06f,3.02f,0), RotationDegrees=new(0,-90,0), FontSize=112, PixelSize=.0023f, OutlineSize=0,Modulate=new Color("fff2d4"),VisibilityRangeEnd=54 });
@@ -261,14 +324,38 @@ internal sealed class HavenPort
                 break;
             case "kiln.gate":
                 bool quarryGate=Frame.Site(anchor).DistanceTo(new Vector3(.72873525f,.5403023f,-.4207355f)*1500)>18;
+                bool landingGate=Frame.Site(anchor).Dot(new(-.5f,0,-.8660254f))>10;
                 foreach(int face in new[]{-1,1})
                 {
-                    pivot.AddChild(new Label3D { Text=quarryGate ? (face>0 ? "KILN YARD" : "QUARRY") : (face>0 ? "KILN" : "HAVEN PORT"), FontSize=112,
+                    // The landing yard's gate carries the departures board instead (kiln.gateboard).
+                    if(!landingGate) pivot.AddChild(new Label3D { Text=quarryGate ? (face>0 ? "KILN YARD" : "QUARRY") : (face>0 ? "KILN" : "HAVEN PORT"), FontSize=112,
                         PixelSize=face>0 && !quarryGate ? .008f : .0044f, Position=new(-1.24f,5.47f,face*1.24f),
                         RotationDegrees=new(0,face>0 ? 0 : 180,0),OutlineSize=0,Modulate=new Color("ffedc3"),
                         VisibilityRangeEnd=110 });
                     Light(new(2.12f*face,4.26f,1.16f),"ffae4b",2.32f,5.1f);
                 }
+                break;
+            case "kiln.gateboard":
+                foreach (int face in new[]{-1,1})
+                {
+                    Sign(face>0 ? "LANDING YARD" : "HAVEN PORT SHUTTLE",6.14f,1.38f*face,face>0 ? .56f : .4f,"ffedc3");
+                    pivot.GetChild<Label3D>(-1).Position+=new Vector3(-1.72f,0,0);
+                    Status(5.1f,1.38f*face,.5f,"league");
+                    pivot.GetChild<Label3D>(-1).Position+=new Vector3(-1.45f,0,0);
+                }
+                break;
+            case "kiln.sawshed":
+                foreach (int side in new[]{-1,1}) Light(new(1.7f*side,2.5f,.4f),"ffc47d",1.9f,4.6f);
+                Light(new(-2.5f,.8f,-.1f),"ff6412",2.2f,2.6f);
+                break;
+            case "kiln.slagpot":
+                Light(new(0,2.3f,0),"ff6412",3.4f,5.5f);
+                break;
+            case "kiln.crane":
+                foreach (int side in new[]{-1,1}) Light(new(2.6f*side,4.9f,0),"ffc47d",2,6.5f);
+                break;
+            case "kiln.buttress":
+                Light(new(0,4.9f,.6f),"ffc47d",2.2f,7);
                 break;
             case "kiln.works":
                 Sign("KILN   /   METALWORKS",4.23f,4.55f,.36f,"fff0c9");
@@ -331,12 +418,19 @@ internal sealed class HavenPort
                     "haven.salvage" => ("SALVAGE YARD", "W   RECLAIM     /     SW   CANOPY"),
                     "haven.causeway" => ("NORTH CAUSEWAY", "N   BREAKWATER COMPACT"),
                     "haven.gate.field" => ("LANDING FIELD", "SHIP BERTHS     /     N   CAUSEWAY"),
-                    "haven.gate.shuttle" => ("SHUTTLE", "HAVEN STATION"),
+                    "haven.gate.shuttle" => ("<     PAD 01   STATION", "^     PAD 02   BASES"),
                     "haven.gate.cargo" => ("CARGO YARD", "STAGING BAYS   01 - 06"),
                     _ => ("SOUTH COMMON", "S   OPEN BUILDING PLOTS")
                 };
                 Sign(title,3.58f,1.17f,.30f,"fff1d2");
                 Sign(route,3.27f,1.17f,.15f,"ffc36c");
+                if (asset=="haven.gate.shuttle")
+                    // Finger board for the two pads: 02 is straight on, 01 to the left.
+                    for (int i=-2;i<0;i++)
+                    {
+                        var label=pivot.GetChild<Label3D>(i);
+                        (label.PixelSize,label.Position)=(.27f/112,new(0,i<-1 ? 3.63f : 3.29f,1.17f));
+                    }
                 Sign("HAVEN PORT",3.58f,-1.17f,.30f,"fff1d2");
                 Sign(asset=="haven.causeway" ? "LANDING FIELD" : asset=="haven.gate.field" ? "LANDING PAD   01" : "MARKET    /    FOUNDRY",3.27f,-1.17f,.15f,"ffc36c");
                 Light(new(0,2.52f,0),"ffe3ad",1.15f,3.5f);
@@ -384,6 +478,6 @@ internal sealed class HavenPort
                 break;
         }
         string prefix=model.Contains('.') ? "struct." : "struct.haven.";
-        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.pad" or "field.bays",model.StartsWith("breakwater.") && !Near(Frame.Site(anchor)),model.StartsWith("kiln."),model.StartsWith("canopy.")));
+        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.way2" or "field.pad" or "field.pad2" or "field.bays" or "kiln.landing" or "kiln.markings" or "kiln.way" or "kiln.bays",model.StartsWith("breakwater.") && !Near(Frame.Site(anchor)),model.StartsWith("kiln."),model.StartsWith("canopy.")));
     }
 }
