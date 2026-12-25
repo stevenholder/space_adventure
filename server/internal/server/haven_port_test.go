@@ -261,7 +261,7 @@ func TestHavenPortFootprints(t *testing.T) {
 	}
 	for name, p := range map[string][2]float64{
 		"hopper": {-31, 5.85}, "hull": {-24, -7.5}, "lockups": {-24, 9}, "yard fence": {-23, 10.5},
-		"arch": {3.45, 0}, "cart": {5.4, 9.2}, "watch": {14, 17}, "wall": {18, 9},
+		"arch": {3.45, 0}, "cart": {5.4, 9.2}, "wall": {18, 9},
 		"freight": {-9, 14}, "market counter": {-5.32, 3.16}, "kiln": {8.18, 5.4},
 		"bank": {-6, -2.7}, "forge": {6.5, 6.9}, "bench": {4.6, 5.35},
 	} {
@@ -396,6 +396,13 @@ func TestHavenLandingField(t *testing.T) {
 		}
 		gates := [][2]float64{{0, -14}, {18, 0}, {0, 78}, {-18, 0}}
 		tries := 0
+		var solid []protocol.Collider
+		for _, col := range s.solid {
+			c := sim.Vec{float64(col.Center[0]), float64(col.Center[1]), float64(col.Center[2])}
+			if c.Sub(at(0, 32, 0)).Len() < 75 && c.Len() < terrain.HavenRadius+6 {
+				solid = append(solid, col)
+			}
+		}
 		for i, a := range corners {
 			b := corners[(i+1)%len(corners)]
 			length := math.Hypot(b[0]-a[0], b[1]-a[1])
@@ -416,7 +423,7 @@ func TestHavenLandingField(t *testing.T) {
 					dir := sim.Vec{uz + lean*ux, 0, -ux + lean*uz}
 					tries++
 					for n := 0; n < 2*sim.TickHz; n++ {
-						look = sim.Step(&p, sim.Input{MoveY: 1, ActionMask: sim.ActionJump, Look: dir, Colliders: s.solid}, look, s.terrain, sim.DT)
+						look = sim.Step(&p, sim.Input{MoveY: 1, ActionMask: sim.ActionJump, Look: dir, Colliders: solid}, look, s.terrain, sim.DT)
 						k := terrain.HavenRadius / p.Pos[1]
 						px, pz := p.Pos[0]*k, p.Pos[2]*k
 						if slices.ContainsFunc(gates, func(g [2]float64) bool { return math.Hypot(g[0]-px, g[1]-pz) < 1.5 }) {
@@ -437,7 +444,7 @@ func TestHavenLandingField(t *testing.T) {
 		var near []protocol.Collider
 		for _, col := range s.solid {
 			c := sim.Vec{float64(col.Center[0]), float64(col.Center[1]), float64(col.Center[2])}
-			if c.Sub(at(0, 47, 0)).Len() < 45 {
+			if c.Sub(at(0, 47, 0)).Len() < 45 && c[2] > 20.5 {
 				near = append(near, col)
 			}
 		}

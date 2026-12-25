@@ -342,7 +342,7 @@
     { "asset": "haven.field.pad", "pos": [0, 0, 47], "yaw": 0 },
     { "asset": "haven.field.bays", "pos": [0, 0, 47], "yaw": 0 },
     { "asset": "haven.departures", "pos": [20.4, 0, 26], "yaw": -100 },
-    { "asset": "haven.departures", "pos": [9, 0, 16.3], "yaw": 180 },
+    { "asset": "haven.departures", "pos": [4, 0, 20.2], "yaw": 180 },
     { "asset": "haven.field.shelter", "pos": [25.4, 0, 28.2], "yaw": -60 },
     { "asset": "haven.field.portal", "pos": [-9.7, 0, 30], "yaw": 90 },
     { "asset": "haven.field.lamp", "pos": [17.2, 0, 23.5], "yaw": 0 },
@@ -418,21 +418,27 @@
       "pos": [0, 0, 13.4],
       "scale": 1
     },
-    {
-      "asset": "haven.watch",
-      "pos": [-14, 0, 17],
-      "yaw": 30
-    },
+    { "asset": "haven.breakwater.watch", "pos": [-13.9, 0, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.flight", "pos": [-13.9, 0, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.flight", "pos": [-13.9, 5.12, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.flight", "pos": [-13.9, 10.24, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.gallery", "pos": [-13.9, 15.36, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.glazing", "pos": [-13.9, 15.36, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.crown", "pos": [-13.9, 15.36, 17], "yaw": 0 },
+    { "asset": "haven.breakwater.guard", "pos": [-13.9, 15.36, 17], "yaw": 0 },
     {
       "asset": "haven.cargo",
       "pos": [-9, 0, 14],
       "yaw": 12
     },
-    {
-      "asset": "haven.watch",
-      "pos": [14, 0, 17],
-      "yaw": -30
-    },
+    { "asset": "haven.breakwater.watch", "pos": [13.9, 0, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.flight", "pos": [13.9, 0, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.flight", "pos": [13.9, 5.12, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.flight", "pos": [13.9, 10.24, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.gallery", "pos": [13.9, 15.36, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.glazing", "pos": [13.9, 15.36, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.crown", "pos": [13.9, 15.36, 17], "yaw": 180 },
+    { "asset": "haven.breakwater.guard", "pos": [13.9, 15.36, 17], "yaw": 180 },
     {
       "asset": "haven.cargo",
       "pos": [9, 0, 14],

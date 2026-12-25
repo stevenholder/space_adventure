@@ -148,6 +148,8 @@ internal static class HavenCoast
             // Trodden along the foot of the outer wall.
             vec2 wall=abs(q-vec2(0.,50.))-vec2(34.,28.);
             field_edge=min(field_edge,abs(max(wall.x,wall.y))-.4);
+            // The floor of the two watchtowers and the ground at their doors.
+            field_edge=min(field_edge,length(vec2(abs(q.x)-13.9,q.y-17.))-4.2);
             float shoulder=(1.-smoothstep(.2,1.9,field_edge+1.7*(mottling-.5)))*step(0.,p.y);
             c=mix(c,mix(vec3(.27,.255,.225),vec3(.56,.49,.38),mottling),shoulder);
             float wet=1.-smoothstep(-1.18,-.87,y+.13*fleck);
@@ -348,10 +350,10 @@ internal static class HavenCoast
     private static float Wall(float x, float z) =>
         Mathf.Abs(Mathf.Max(Mathf.Abs(x)-34,Mathf.Abs(z-50)-28));
 
-    /// <summary>The paved landing field north of the port (art/tools/bpy/field.py), and so many metres around it.</summary>
+    /// <summary>The paved landing field north of the port (art/tools/bpy/field.py), its wall and the two watchtowers, and so many metres around them.</summary>
     private static bool Field(float x, float z, float margin)
     {
-        if (Wall(x,z)<margin) return true;
+        if (Wall(x,z)<margin || new Vector2(Mathf.Abs(x)-13.9f,z-17).Length()<3.5f+margin) return true;
         if (z<19 || Mathf.Abs(x)>32.4f+margin || z>77.2f+margin) return false;
         return Mathf.Abs(x)<8.4f+margin || (x<0 ? z<58+margin : z<34+margin ||
             Mathf.Max(Mathf.Abs(x-17),Mathf.Max(Mathf.Abs(z-44),(Mathf.Abs(x-17)+Mathf.Abs(z-44))*.72f))<13.8f+margin);
