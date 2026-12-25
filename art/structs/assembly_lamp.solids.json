@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.lamp",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.6, 0.0], "half": [0.15, 2.0, 0.15], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

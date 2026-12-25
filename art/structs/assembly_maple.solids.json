@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.maple",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.2, 0.0], "half": [0.21, 1.7, 0.21], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
