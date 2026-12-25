@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -173,6 +172,17 @@ func TestStreamQuit(t *testing.T) {
 func TestStreamSecondLogin(t *testing.T) {
 	_, s, url, kade := gatedRig(t)
 	a, c := joinToken(t, s, url, kade)
+	// It reads all the while, as a game does. Unread, half a megabyte piles up
+	// and the end waits behind it for the kernel's next probe of the full
+	// window, which took longer than this test in CI (#297).
+	over := make(chan struct{})
+	a.ws.conn.SetReadDeadline(time.Time{})
+	go func() {
+		defer close(over)
+		for err := error(nil); err == nil; {
+			_, _, err = a.ws.conn.ReadMessage()
+		}
+	}()
 	stop := busy(t, a.ws)
 	began := time.Now()
 	second := hello(t, url, kade, "")
@@ -193,18 +203,11 @@ func TestStreamSecondLogin(t *testing.T) {
 	if c2 != c || b.id != a.id {
 		t.Fatal("not the same body")
 	}
-	a.ws.conn.SetReadDeadline(time.Now().Add(testTimeout))
-	read, size, began := 0, 0, time.Now()
-	for err := error(nil); err == nil; {
-		var data []byte
-		if _, data, err = a.ws.conn.ReadMessage(); os.IsTimeout(err) {
-			socks, _ := exec.Command("ss", "-tnoi").CombinedOutput() // it only happens in CI (#297)
-			t.Fatalf("the old connection is still open after %v, %d frames, %d bytes: %v\nold %v, new %v, the body's %v\n%s", time.Since(began), read, size, err,
-				a.ws.conn.LocalAddr(), b.ws.conn.LocalAddr(), c.link.Load().conn.RemoteAddr(), socks)
-		}
-		read, size = read+1, size+len(data)
+	select {
+	case <-over:
+	case <-time.After(testTimeout):
+		t.Fatal("the old connection is still open")
 	}
-	t.Logf("closed after %v, %d frames, %d bytes", time.Since(began), read, size)
 	time.Sleep(200 * time.Millisecond) // the old reader has ended
 	if !inWorld(s, b.id) || c.link.Load() == nil {
 		t.Fatal("the end of the old connection took the body along")
