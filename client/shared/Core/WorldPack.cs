@@ -22,6 +22,9 @@ namespace SpaceAdventure.Game
         [JsonProperty("sha256")] public string Sha { get; set; } = "";
         [JsonProperty("bytes")] public int Bytes { get; set; }
 
+        /// <summary>The message `pack`: the name, to the end of the frame.</summary>
+        public static PackName Read(WireReader r) => Parse(r.ReadUtf8(r.Remaining, "pack"));
+
         /// <summary>Null for one that could name a file of ours, or nothing.</summary>
         public static PackName Parse(string json)
         {

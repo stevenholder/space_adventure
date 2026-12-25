@@ -165,7 +165,7 @@ public partial class Boot
                 return false;
             case Msg.Pack:
                 _placed[frame.Type] = frame.Bytes;
-                _landingWork = Fetch(PackName.Parse(frame.Reader.ReadLengthPrefixedUtf8("pack"))).GetEnumerator(); // no frame after it counts before it is here
+                _landingWork = Fetch(PackName.Read(frame.Reader)).GetEnumerator(); // no frame after it counts before it is here
                 return true;
             case Msg.Terrain:
                 _groundCame = true;
@@ -377,7 +377,7 @@ public partial class Boot
         }
         if (frame.Type == Msg.Pack)
         {
-            foreach (int step in Fetch(PackName.Parse(frame.Reader.ReadLengthPrefixedUtf8("pack")))) yield return step;
+            foreach (int step in Fetch(PackName.Read(frame.Reader))) yield return step;
             yield break;
         }
         if (frame.Type != Msg.Terrain)
