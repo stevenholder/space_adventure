@@ -144,6 +144,7 @@ Migration 017: `ALTER TABLE vehicle ADD COLUMN port TEXT`.
   port of the place. **So a build from before it still reads the row**, and a release can
   be undone: the vehicle then stands at the port at the next sign-in, as it did.
 - `port` is set with `towed` and cleared when it is brought out, in the same write.
+  It means nothing in another state: a build from before it leaves it set.
 - A port that is no longer in the data counts as the main port.
 
 Ports are data: `ports` in a zone's file, `[{"id","name","main","pads":[{"at":[x,z],"yaw"}],"kiosks":[{"at","yaw"}]}]`,
