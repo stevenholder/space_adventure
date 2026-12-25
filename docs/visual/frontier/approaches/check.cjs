@@ -1,5 +1,6 @@
 const w=require('../world.json')
-const folder=process.argv.includes('--posts')?'../posts':process.argv.includes('--towns')?'../towns':'.'
+const group=['posts','towns','crossings'].find(name=>process.argv.includes('--'+name))
+const folder=group?'../'+group:'.'
 const sites=require(folder+'/layouts.json')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const records=[...w.nodes,...w.sites]

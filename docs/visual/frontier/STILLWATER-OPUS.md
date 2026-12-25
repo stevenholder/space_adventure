@@ -45,6 +45,10 @@ Review the strategic and field maps, the Stillwater crossing and the approach sh
 | Three capitals and their stations | [Landing and deck surveys](capitals/README.md) | [Proposed districts](capitals/districts.json) |
 | Twelve towns | [Town atlas](towns/README.md) | [Ten additional layouts](towns/layouts.json) |
 | Six depots, six camps and six outposts | [Field site atlas](posts/README.md) | [Fourteen additional layouts](posts/layouts.json) |
+| Y0 Chalk Pass, Y1 Spindle, Y2 Dust Bowl | [League–Assembly crossings](crossings/README.md) | [Y0–Y2 layouts](crossings/layouts.json) |
+| Z0 Fir Saddle, Z1 Reed Gate, Z2 Salt Marsh | [Assembly–Compact crossings](crossings/README.md) | [Z0–Z2 layouts](crossings/layouts.json) |
+
+For expansion after Stillwater, keep all nine crossings neutral at initialization. X0 and X2 use the approach layouts, and X1 uses the Stillwater package. For Y and Z, follow the [crossing implementation contract](crossings/README.md). The third route coordinate and the last pad field are local elevations. Preserve grade separation and keep the Spindle–Dust Bowl stairs and Reed Gate–Fir Saddle walk pedestrian-only. Wrap longitude at the date line before projecting the Y routes.
 
 Use [world.json](world.json) for strategic IDs, neighbours and planet coordinates. Use the local plans for proposed footprints in metres east and north of each centre. Keep C2, C6, C10, L1, L5 and L9 in the approach dataset. The other galleries link back to those sheets. Avoid spawning a site twice.
 

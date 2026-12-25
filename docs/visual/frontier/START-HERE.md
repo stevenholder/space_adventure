@@ -68,6 +68,8 @@ Carve drainage before roads. Trace a descending profile from each source to an o
 
 [Crossing studies](Crossings.webp) show the three highway fights from top to bottom.
 
+[Chalk Pass, Spindle, Dust Bowl, Fir Saddle, Reed Gate and Salt Marsh](crossings/README.md) · [Offline viewer](crossings/index.html) · [Local elevations and routes](crossings/layouts.json)
+
 | Border | Northern truck flank | Highway objective | Southern truck flank |
 |---|---|---|---|
 | Compact / League | X0 Icehook, exposed glacier shelf with rock fins | X1 Stillwater, short bridge to a relay on glacial water. Footpath to Icehook. | X2 Long Scree, broad talus ramp, staggered boulder cover |
