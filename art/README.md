@@ -710,16 +710,23 @@ for scenery and other production structures that use them.
 
 ## The utility shuttle
 
-`tools/bpy/switchback.py` builds `ship.shuttle` (contract: `docs/SHUTTLE.md`), bakes its paint
-and cabin light on the GPU and writes the manifest row. Run it from the repository root;
-`--draft` skips the bake and `--fast` bakes with few samples:
+`tools/bpy/switchback.py` builds one of the four shuttles (contract: `docs/SHUTTLE.md`), bakes its
+paint and cabin light on the GPU and writes its manifest row. `--maker` is `default`
+(`ship.shuttle`, nobody's), `switchback`, `rivet` or `lumen` (`ship.shuttle.<maker>`). Run it from
+the repository root, one after the other; `--draft` skips the bake and `--fast` bakes with few
+samples:
 
 ```sh
-LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --factory-startup --python-exit-code 1 --python art/tools/bpy/switchback.py
+LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --factory-startup --python-exit-code 1 --python art/tools/bpy/switchback.py -- --maker rivet
 ```
 
-Judge it in the client: `-shuttleCapture /absolute/folder` writes 25 pictures of the outside, the
-cabin, the cockpit, seated colonists, the craft shut, and the engine nacelles tilted. Nacelles and
+The frame, cabin plan, ramp, gear and nodes are shared. What a maker changes is a function with its
+name at the end (`nose_rivet`); where there is none, Switchback's `nose` is built. `COATS` gives the
+paints by their role, `OPERATOR` the faction whose mark goes on the node `mark.faction`.
+
+Judge it in the client: `-shuttleCapture /absolute/folder -shuttle ship.shuttle.rivet` writes 29
+pictures of the outside, the cabin, the cockpit, seated colonists, the craft shut, the engine
+nacelles tilted, the craft 60 m off, and the cockpit with its crew. Without `-shuttle` it takes `ship.shuttle`. Nacelles and
 hull are baked apart, so neither carries the other's shade; the script stops if anything but the
 shaft stands where a nacelle turns.
 

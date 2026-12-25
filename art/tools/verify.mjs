@@ -55,7 +55,7 @@ const BUDGETS = [
   [/^char\.player(\.f)?$/, 15000],
   [/^char\./, 9000],
   [/^npc\./, 9000],
-  [/^ship\.shuttle$/, 40000], // walked through and ridden in first person, and only one exists
+  [/^ship\.shuttle(\.|$)/, 40000], // walked through and ridden in first person
   [/^ship\./, 15000],
   [/^vehicle\.rover\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
   [/^vehicle\.buggy\.neutral\./, 40000],
@@ -129,6 +129,16 @@ function jointNames(json) {
 const SOCKETS = ["socket.optic", "socket.muzzle", "socket.mag"];
 const LONG_SOCKETS = [...SOCKETS, "socket.under"];
 
+// docs/SHUTTLE.md "The model": what the client hides, lights and moves.
+const SHUTTLE = {
+  nodes: ["case.0", "case.1", "case.2", "case.3", "case.4", "case.5", "engine.0", "engine.1", "engine.2", "engine.3",
+    "nacelle.l", "nacelle.r", "ramp", "lip", "gear.l", "gear.r",
+    ...[0, 1].flatMap((n) => ["yoke", "grip", "fore", "screen", "hud"].map((part) => `${part}.${n}`))],
+  clips: ["ramp", "gear"],
+  // The crew's eyes, in the GLB's frame: 0 the pilot, 1 the copilot.
+  eyes: [[-0.85, 2.65, -4.3], [0.85, 2.65, -4.3]],
+};
+const FACTION_SHUTTLE = { ...SHUTTLE, nodes: [...SHUTTLE.nodes, "mark.faction"] };
 const NODE_CONTRACTS = {
   // The MakeHuman body (tools/bpy/human.py): game-engine bone names, both
   // hand mounts (grip in the right, barrel toward the left).
@@ -185,12 +195,10 @@ const NODE_CONTRACTS = {
     chestCut: true,
   },
   "ship.v1": { nodes: ["seat.pilot", "seat.passenger.0", "seat.passenger.1"] },
-  // docs/SHUTTLE.md "The model": what the client hides, lights and moves.
-  "ship.shuttle": {
-    nodes: ["case.0", "case.1", "case.2", "case.3", "case.4", "case.5", "engine.0", "engine.1", "engine.2", "engine.3",
-      "nacelle.l", "nacelle.r", "ramp", "lip", "gear.l", "gear.r"],
-    clips: ["ramp", "gear"],
-  },
+  "ship.shuttle": SHUTTLE,
+  "ship.shuttle.switchback": FACTION_SHUTTLE,
+  "ship.shuttle.rivet": FACTION_SHUTTLE,
+  "ship.shuttle.lumen": FACTION_SHUTTLE,
   "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
@@ -349,6 +357,46 @@ const loader = new GLTFLoader();
 // Textures are not checked here, and decoding an image wants a browser
 // (`self`, ImageBitmap): every texture loads as a blank one.
 loader.register(() => ({ name: "stub-textures", loadTexture: () => Promise.resolve(new Texture()) }));
+// The shuttle's cockpit: the client draws one page on `screen.n` and on
+// `hud.n`, and puts the crew's right hand on `grip.n`, the left on `fore.n`.
+// The hands must be within an arm's reach that leaves the elbow bent, and
+// the pane straight ahead of the eye.
+function cockpitProblems(scene, eyes) {
+  const out = [];
+  scene.updateMatrixWorld(true);
+  // three.js drops the dots of a name.
+  const at = (name) => findByName(scene, name.replace(".", ""))[0];
+  const near = (what, got, lo, hi) => {
+    if (!(got >= lo - 1e-4 && got <= hi + 1e-4)) out.push(`${what} ${got.toFixed(3)}, want ${lo} to ${hi}`);
+  };
+  for (const [n, eye] of eyes.entries()) {
+    for (const name of [`screen.${n}`, `hud.${n}`]) {
+      const mesh = at(name);
+      if (!mesh?.isMesh) { out.push(`${name}: want one mesh with one surface`); continue; }
+      const uv = mesh.geometry.attributes.uv, box = [[1e9, -1e9], [1e9, -1e9]];
+      for (let i = 0; i < uv.count; i++)
+        for (const [k, v] of [uv.getX(i), uv.getY(i)].entries()) box[k] = [Math.min(box[k][0], v), Math.max(box[k][1], v)];
+      if (box.flat().some((v, i) => Math.abs(v - (i % 2)) > 1e-3)) out.push(`${name}: UV ${JSON.stringify(box)}, want 0 to 1`);
+    }
+    for (const [name, side] of [[`grip.${n}`, 1], [`fore.${n}`, -1]]) {
+      const node = at(name);
+      if (!node) continue;
+      if (node.parent !== at(`yoke.${n}`)) out.push(`${name}: not on yoke.${n}`);
+      const p = node.getWorldPosition(new Vector3());
+      near(`${name}: ahead of the eye`, eye[2] - p.z, 0.44, 0.48);
+      near(`${name}: below the eye`, eye[1] - p.y, 0.28, 0.34);
+      near(`${name}: to its side`, side * (p.x - eye[0]), 0.18, 0.21);
+    }
+    const pane = at(`hud.${n}`);
+    if (pane) {
+      const c = new Box3().setFromObject(pane).getCenter(new Vector3());
+      near(`hud.${n}: ahead of the eye`, eye[2] - c.z, 0.85, 0.9);
+      near(`hud.${n}: off the eye's line`, Math.hypot(c.x - eye[0], c.y - eye[1]), 0, 0.005);
+    }
+  }
+  return out;
+}
+
 function loadGlb(file) {
   const buf = readFileSync(path.join(artDir, file));
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
@@ -572,6 +620,7 @@ for (const asset of selected) {
       if (JSON.stringify(top) !== JSON.stringify(contract.nodes))
         problems.push(`top-level nodes ${JSON.stringify(top)}, want ${JSON.stringify(contract.nodes)}`);
     }
+    if (contract.eyes) problems.push(...cockpitProblems(gltf.scene, contract.eyes));
     if (contract.eyeHeadSiblings && names.has("eye") && names.has("head")) {
       const eye = findByName(gltf.scene, "eye")[0];
       if (eye.parent && eye.parent.name === "head")
