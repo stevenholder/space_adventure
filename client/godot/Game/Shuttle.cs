@@ -127,7 +127,15 @@ public partial class Boot
         await ApproachTo(Part(-9, 1.6f, -14), 1.5f);
         await Look(Part(0, 2.6f, -2));
         await Shot("15-at-the-station");
-        Quit(OnDeck ? null : "not on the deck");
+        bool deck = OnDeck;
+        await Until(() => _ferry.State == FerryNote.Away, 70);
+        foreach (int t in new[] { 1, 5, 7, 10 }) // seconds after it lifted off
+        {
+            await Until(() => _ferry.Leg * 2 - _ferry.Left(ServerNow) > 60 + t, 12);
+            if (Here()) await Look(Part(0, 3, 0));
+            await Shot($"16-leaving-{t}", 0);
+        }
+        Quit(deck ? null : "not on the deck");
     }
 }
 

@@ -21,6 +21,8 @@ cabin 1 to 5 in the same folder).
   ramp if there is none.
 - *Default:* six passenger seats. A seat is also taken with the ordinary `board`.
   The two front seats are the crew's and refused.
+- The gear is out and the engines point down from 10 s before it lands until 5 s
+  after it lifts off. The ramp opens only once it stands.
 - On board one sits. One gets up while the ramp is down, and stands in the aisle.
   Who stays seated flies back with it.
 - **It leaves regardless.** With nobody aboard it simply flies.
