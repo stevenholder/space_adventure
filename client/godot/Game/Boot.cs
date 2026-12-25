@@ -1988,6 +1988,10 @@ namespace SpaceAdventure.Game
                                     _sfx.SwingAt(swinger.Model?.GlobalPosition ?? Vector3.Zero, m.Hands >= 2);
                             }
                             break;
+                        case EventId.Act:
+                            // Our own view showed it when the key went down.
+                            if (ev.EntityId != _net.EntityId && ActEvent.TryParse(ev.Data, out ActEvent act)) _views.OnAct(ev.EntityId, act);
+                            break;
                         case EventId.Explosion when ev.Data.Length >= 16:
                         {
                             // A thrown charge burst: pos, radius, item id.

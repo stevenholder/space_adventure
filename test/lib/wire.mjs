@@ -234,13 +234,19 @@ export function decodeSpawn(p) {
 }
 
 // event (0x0007): u32 entity_id | u16 event_id | u32 data_len | bytes data.
-export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019, VEHICLE_ALARM: 0x001a, FERRY: 0x001b }
+export const EVENT = { SHOT_FIRED: 0x0002, HIT: 0x0003, DEATH: 0x0004, EQUIPPED: 0x0006, SKILL_XP: 0x000d, GATHER_END: 0x000e, WORN: 0x000f, CHAT: 0x0011, CRAFT_END: 0x0012, PICK_UP_END: 0x0013, GEAR: 0x0014, DOWNED: 0x0015, CHANNEL_END: 0x0016, VEHICLES: 0x0018, VEHICLE_TAKEN: 0x0019, VEHICLE_ALARM: 0x001a, FERRY: 0x001b, ACT: 0x001c }
 export function decodeEvent(p) {
   if (p.length < 10) throw new Error(`event: bad size ${p.length}`)
   const entityId = p.readUInt32LE(0)
   const eventId = p.readUInt16LE(4)
   const dataLen = p.readUInt32LE(6)
   return { entityId, eventId, data: p.slice(10, 10 + dataLen) }
+}
+// `act` (docs/MOVES.md "Shown actions"): u8 kind | u16 ticks | detail, UTF-8.
+export const ACT = { STOP: 0, RELOAD: 1, THROW: 2, USE: 3, WORK: 4, REACH: 5 }
+export function decodeAct(data) {
+  const b = Buffer.from(data)
+  return { kind: b.readUInt8(0), ticks: b.readUInt16LE(1), detail: b.subarray(3).toString('utf8') }
 }
 // A `shot fired` event's data: f32 origin[3] | f32 dir[3] | f32 dist — the
 // ray the SERVER resolved (rewound eye, post-spread direction).

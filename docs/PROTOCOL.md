@@ -182,7 +182,8 @@ Constants:
 - `pitch_q`: the entity's view pitch quantised as
   `round(pitch / (π/2) · 127)`, clamped to `[−127, 127]` — about 0.7° of
   resolution. **Visual only.** Hit resolution never reads it; the server uses
-  its own record of the shooter's aim (see `fire`).
+  its own record of the shooter's aim (see `fire`). An NPC's is the angle to its
+  target, 0 without one.
 - `collider` `kind`: `0` box (`half` = half-extents along the collider's local
   axes), `1` sphere (`half[0]` = radius, `half[1]`/`half[2]` sent as 0 and
   ignored), `2` tread (same oriented box as `0`, with foot support on its top face).
@@ -270,7 +271,7 @@ Constants:
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
   *Reserved, each built by its own pull request* ([MOVES.md](MOVES.md)): `0x0027` `grab`, `0x0028` `let_go`,
-  `0x0029` `emote`; events `0x001C` `act`, `0x001D` `drag`; `action_mask` `0x0040` crouch, `0x0080` roll (mode 0);
+  `0x0029` `emote`; event `0x001D` `drag`; `action_mask` `0x0040` crouch, `0x0080` roll (mode 0);
   the row flags `0x10`, `0x40`, `0x80` of a player.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
@@ -1123,6 +1124,12 @@ one. When the owner changes, `despawn` and
   that a vehicle is locked: they find out by trying.
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
+
+- Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row
+  does not say. `u8 kind | u16 ticks | bytes detail` (UTF-8 to the end). `kind`: 0 stop,
+  1 reload, 2 throw, 3 use, 4 work, 5 reach; when each is sent and its `detail`:
+  [MOVES](MOVES.md) "Shown actions". Visual only, not replayed to who joins later; an
+  unknown kind is ignored.
 
 - Event `0x001B` `ferry`, once for each line of the shuttles, to everybody in the
   place on joining and at every change ([SHUTTLE](SHUTTLE.md)):

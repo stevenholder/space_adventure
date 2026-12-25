@@ -107,6 +107,7 @@ const TESTS = [
   { name: 't58-haven', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,ship.v1=1,vehicle.rover=1', min: 6, space: true },
   { name: 't62', file: 't62-lines.mjs', mode: 'bare', start: STD, min: 11 },
   { name: 't64', file: 't64-snapshot-delta.mjs', mode: 'bare', start: STD, min: 3 },
+  { name: 't65', file: 't65-shown-actions.mjs', mode: 'bare', start: STD + ',mat.scrap=30', min: 4 },
   // The other planets, each alone (docs/WORLDS.md).
   ...['tidemark', 'cinderbank', 'ilex', 'conflict'].map((w) => ({ name: `t63-${w}`, file: 't63-worlds.mjs', mode: 'bare', start: STD, min: 9, world: w })),
   // Two hosts, Haven and space: only with --gateway.

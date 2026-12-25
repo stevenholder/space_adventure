@@ -301,8 +301,12 @@ drawn.
 the rest in the neck and in the gun, which tips about the shoulders with both
 hands on it. So the head and the barrel stand at the whole angle, and level
 when the player looks level. With a blade or empty hands only the head and a
-little of the back follow. Visual only: hits never read it. NPCs send no
-pitch and aim level (defaults, open to review).
+little of the back follow. Visual only: hits never read it. An NPC looks
+and aims at its target (defaults, open to review).
+
+**You see another player reload.** The gun turns as in the first person, the
+left hand goes for the magazine and comes back, for as long as that weapon's
+reload takes ([MOVES](MOVES.md) "Shown actions").
 
 **A jump is seen.** A player off the ground plays `jump` (as long as a jump
 on level ground hangs, 0.92 s), then `fall` until it lands, and `land` when

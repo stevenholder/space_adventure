@@ -21,6 +21,9 @@
 //   -uiThirdAim <deg>               it looks (and points its gun) that far up; the log's `gun=`
 //            is what the barrel does
 //   -uiThirdJump <secs>             it jumps that long after it appears, and every 2 s from then on
+//   -uiThirdReload <secs>           it reloads that long after it appears, and every 3 s from then on
+//   -uiThirdStrip <from>:<step>:<n>  with -uiShot x.png: also x_00.png, x_01.png ...,
+//            n pictures step s apart, the first that long after it appears
 //   -uiThirdRevive <secs>           ...and gets up (revive) that long after it appears
 //   -uiThirdFps <secs>              rig: freeze the stand-in's clip that far in (a
 //            still of a moving clip: downed_idle, crawl, revive frames)
@@ -44,7 +47,8 @@ namespace SpaceAdventure.Game
         private OmniLight3D _thirdLight;
         private double _thirdLog;
         private bool _thirdDowned;
-        private float _thirdHeading, _thirdAim, _thirdJump = -1f;
+        private float _stripFrom, _stripStep; private int _stripLeft, _stripN;
+        private float _thirdHeading, _thirdAim, _thirdJump = -1f, _thirdReload = -1f;
         private Vector3 _thirdMove;
         private double _thirdBorn = -1, _thirdRevive = -1, _thirdFreeze = -1;
         private float _thirdSpeedOverride = -1f;
@@ -79,7 +83,13 @@ namespace SpaceAdventure.Game
             _thirdHeading = G("-uiThirdMove", 0f);
             _thirdAim = G("-uiThirdAim", 0f);
             _thirdJump = G("-uiThirdJump", -1f);
+            _thirdReload = G("-uiThirdReload", -1f);
             _thirdFreeze = G("-uiThirdFps", -1f);
+            if (Arg("-uiThirdStrip")?.Split(':') is { Length: 3 } strip)
+            {
+                float N(int i) => float.Parse(strip[i], CultureInfo.InvariantCulture);
+                (_stripFrom, _stripStep, _stripLeft) = (N(0), N(1), (int)N(2));
+            }
             _viewModel.RigThird = true;
             GD.Print($"rig: third person {_third.Value} at {_thirdAt} m, downed={_thirdDowned} speed={_thirdSpeedOverride} revive={_thirdRevive}");
         }
@@ -118,6 +128,11 @@ namespace SpaceAdventure.Game
 
             // Where it stands: the predictor's body, or (a downed crawl) its own drag.
             float dt = (float)Clock.Dt;
+            if (_stripLeft > 0 && now - _thirdBorn >= _stripFrom + _stripN * _stripStep)
+            {
+                _stripLeft--;
+                GetViewport().GetTexture().GetImage().SavePng(Arg("-uiShot").Replace(".png", $"_{_stripN++:00}.png"));
+            }
             if (_thirdSpeedOverride >= 0f)
             {
                 Vec3 up = _thirdPos.Normalized();
@@ -144,6 +159,7 @@ namespace SpaceAdventure.Game
                 stood = _thirdPos + _thirdPos.Normalized() * (Rules.JumpSpeed * hop - Rules.Gravity * hop * hop / 2);
             }
             v.Anim?.Air(rise);
+            if (_thirdReload >= 0f && now - _thirdBorn >= _thirdReload && v.Grip is { ReloadU: < 0f } grip) { grip.Reload(2); _thirdReload += 3; }
             if (v.Anim != null) v.Anim.Pitch = _thirdAim;
             EntityViews.Place(v.Root, stood, _thirdFwd);
             Vector3 at = v.Root.GlobalPosition;
@@ -311,6 +327,10 @@ namespace SpaceAdventure.Game
             Check("jump: a jump shows at once, a fall after 0.15 s, a kerb never",
                 CharacterAnim.AirStart(0.02f, 4.4f) == "jump" && CharacterAnim.AirStart(0.1f, -1f) == null && CharacterAnim.AirStart(0.2f, -1f) == "fall"
                 && CharacterAnim.OneShot("jump_armed_pistol") && CharacterAnim.OneShot("land") && !CharacterAnim.OneShot("fall"));
+            Check("act: kind, ticks and what it is about; a short one is refused",
+                ActEvent.TryParse(new byte[] { 1, 40, 0 }, out ActEvent reload) && reload.Kind == ActEvent.Reload && reload.Ticks == 40 && reload.Detail == ""
+                && ActEvent.TryParse(new byte[] { 2, 0, 1, (byte)'a', (byte)'b' }, out ActEvent toss) && toss.Kind == ActEvent.Throw && toss.Ticks == 256 && toss.Detail == "ab"
+                && !ActEvent.TryParse(new byte[] { 1, 0 }, out _));
             Check("downed: revive plays once, the downed loops loop", CharacterAnim.OneShot("revive") && !CharacterAnim.OneShot("crawl") && !CharacterAnim.OneShot("downed_idle"));
         }
     }
