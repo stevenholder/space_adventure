@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontier field sites • Sunward Divide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091d26;color:#fff6df;font:16px/1.5 system-ui}
+main{margin:auto;max-width:1700px;padding:2vw 3vw}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #48606a;padding-bottom:16px;color:#81e7f4;letter-spacing:.14em;font-size:14px}
+h1{font-size:clamp(26px,3vw,50px);margin:0}nav{margin:18px 0}
+select,button{font:inherit;padding:.5em .8em;background:#133541;color:inherit;border:1px solid #48606a;border-radius:5px;cursor:pointer}
+button[aria-pressed=true],button:hover{color:#09212c;background:#ffce73}
+img{width:100%;height:64vh;object-fit:contain;display:block;background:#05141a;cursor:zoom-in}
+footer{display:flex;justify-content:space-between;align-items:center;gap:16px}p{max-width:80ch}
+@media(max-width:720px){main{padding:16px}img{height:auto}button{font-size:14px}footer{flex-wrap:wrap}}
+</style>
+<main>
+<header>SUNWARD DIVIDE &nbsp; / &nbsp; FIELD SITES
+<select aria-label="Site" id="site">
+<optgroup label="Compact">
+<option value="C5" data-note="Keep the two hoists above the rescue loading apron. Route returning trucks past the fuel canopy south of the main road.">C5 · Davit · Depot</option>
+<option value="../approaches/C6" data-note="Keep the supply transfer under cover. Preserve the eastern road to Buoy and the pedestrian exit toward Kelp.">C6 · Beacon · Depot</option>
+<option value="C7" data-note="Keep all buildings on the north bank. Let a crew carry a motor between the repair tent and boat slip without blocking the west track.">C7 · Kelp · Camp</option>
+<option value="C8" data-note="Use the granite notch to screen the repair tent. Leave a view of the dish from the trail to Haven Lock.">C8 · Moraine · Camp</option>
+<option value="C9" data-note="Span the Reed Gate road between the twin pylons. The sea wall protects the southern walk into the back of the relay.">C9 · Breakers · Outpost</option>
+<option value="../approaches/C10" data-note="Keep the offset gates and the road to Stillwater readable from the covered dismount.">C10 · Buoy · Outpost</option>
+</optgroup>
+<optgroup label="League">
+<option value="../approaches/L5" data-note="Keep the conveyor overhead. Separate scale traffic from the return lane and leave the Cuttings trail clear.">L5 · Auger · Depot</option>
+<option value="L6" data-note="Stage spare engines between the hoists. Route repairs through the southwest loop so outbound trucks can continue to Sinter.">L6 · Anvil · Depot</option>
+<option value="L7" data-note="Let the black rock screen the wheel jacks. Use the northern trail to reach the periscope without crossing the repair yard.">L7 · Scoria · Camp</option>
+<option value="L8" data-note="Walk behind the slabs to switch between the Auger trail and Anvil track. Preserve the lookout above the stone saw.">L8 · Cuttings · Camp</option>
+<option value="../approaches/L9" data-note="Keep the high flank above the gate usable when the highway from Stillwater is occupied.">L9 · Hearth · Outpost</option>
+<option value="L10" data-note="Use the cooling stack as a landmark from Spindle. Keep the trench below road level and provide exits near both ends.">L10 · Sinter · Outpost</option>
+</optgroup>
+<optgroup label="Assembly">
+<option value="A5" data-note="Put the dismount under the petal canopy. Keep nursery stock on the north circuit and tank service on the southern loop.">A5 · Calyx · Depot</option>
+<option value="A6" data-note="Approach the rear of the crane from High Weir. Show depleted stock by removing the pallet loads while retaining the racks and their collision.">A6 · Spore · Depot</option>
+<option value="A7" data-note="Raise the south walk above wet ground and keep a second route past the tree blind. Park the rover under cover.">A7 · Moss · Camp</option>
+<option value="A8" data-note="Reach the survey hut from Calyx below the granite. Keep the antenna visible above the junction from Fern Step.">A8 · Lichen · Camp</option>
+<option value="A9" data-note="Raise the gate above the Spindle highway. Give the northern infantry walk cover behind the filter bank and keep the south lane open for trucks.">A9 · Pollen · Outpost</option>
+<option value="A10" data-note="Take the Reed Gate road under the arch. Support the reed walk on piles above the water and leave the vault accessible from both ends.">A10 · Seed · Outpost</option>
+</optgroup>
+</select></header>
+<nav><h1></h1><div>
+<button data-mode="plan">Plan</button>
+<button data-mode="air">Aerial</button>
+<button data-mode="views">Ground views</button>
+</div></nav>
+<a title="Open full resolution" target="_blank" rel="noopener"><img alt=""></a>
+<footer><button id="prev">← Previous</button><p></p><button id="next">Next →</button></footer>
+</main>
+<script>
+const site=document.querySelector('select'),buttons=document.querySelectorAll('[data-mode]')
+let mode='plan'
+function show(){
+ const option=site.selectedOptions[0],file=option.value+'-'+mode+'.webp'
+ document.querySelector('h1').textContent=option.text
+ document.querySelector('p').textContent=option.dataset.note
+ document.querySelector('a').href=file
+ const img=document.querySelector('img')
+ img.src=file
+ for(const b of buttons){
+   const active=b.dataset.mode===mode
+   b.setAttribute('aria-pressed',String(active))
+   if(active)img.alt=option.text+' • '+b.textContent
+ }
+}
+site.onchange=show
+for(const b of buttons)b.onclick=()=>{mode=b.dataset.mode;show()}
+function step(delta){
+ site.selectedIndex=(site.selectedIndex+delta+site.length)%site.length
+ show()
+}
+document.querySelector('#prev').onclick=()=>step(-1)
+document.querySelector('#next').onclick=()=>step(1)
+show()
+</script>
+</html>
