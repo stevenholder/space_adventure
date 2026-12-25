@@ -358,7 +358,7 @@ if (!reached) {
     const table = new Set(loot['loot.wild.small'].map(e => e.item))
     await wait(() => [...spawns].some(([id, v]) => v.type === T.LOOT && v.at >= deathAt - 50 && ents.has(id)), 2000)
     const drops = [...spawns].filter(([id, v]) => v.type === T.LOOT && v.at >= deathAt - 50 && ents.has(id))
-      .map(([id, v]) => ({ id, def: v.def, d: dist(ents.get(id).pos, deathPos) }))
+      .map(([id, v]) => ({ id, def: v.def.split('\0')[0], d: dist(ents.get(id).pos, deathPos) }))
     const near = drops.filter(d => d.d <= 3)
     dropIds = near.map(d => d.id)
     out.c144.drops = drops.map(d => ({ ...d, d: r2(d.d) }))
