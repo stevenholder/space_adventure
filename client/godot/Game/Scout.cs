@@ -74,7 +74,7 @@ namespace SpaceAdventure.Game
             bool watch = Flag("-rigScoutWatch");
             if (!await Until(() => _worldBuilt && _gotSnapshot && _startup == null && Eye.Length() > 1, 180)) { Quit("no world"); return; }
             if (!await Until(() => (ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.PublicKind == "" && v.Owner != "" && v.Model != null && _owned.Mine(v.Id) != watch)) != null, 60)) { Quit("no ship"); return; }
-            await ApproachTo(Part(watch ? 11 : 8, 0, 6), 1.5f);
+            await ApproachTo(Part(-7, 1.6f, 7), 1.5f); // not from the shuttle's side
             await Look(Part(0, 1.4f, 0));
             await Shot("01-berth", .5);
             if (watch)
@@ -83,7 +83,8 @@ namespace SpaceAdventure.Game
                 Quit(null);
                 return;
             }
-            await ApproachTo(Part(3.6f, 0, 2.4f), 1f);
+            await ApproachTo(Part(1, 1.6f, 7), 1f);
+            await ApproachTo(Part(3.4f, 1.6f, 2.8f), .8f);
             await Look(Part(0, 2, .8f));
             await Shot("02-open", 3);
             EnterVehicle(ship);
