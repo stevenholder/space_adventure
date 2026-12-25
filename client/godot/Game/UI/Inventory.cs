@@ -15,6 +15,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Godot;
 using SpaceAdventure.Net;
 
@@ -31,12 +32,16 @@ namespace SpaceAdventure.Game.UI
             _dir = Path.Combine(artRoot, "icons");
         }
 
+        /// <summary>Where an item's icon is; null for an id, which is the server's word, that would lead out of the folder.</summary>
+        internal string FileOf(string itemId) => !string.IsNullOrEmpty(itemId) && itemId.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
+            ? Path.Combine(_dir, itemId + ".png") : null;
+
         public Texture2D Get(string itemId)
         {
             if (_cache.TryGetValue(itemId, out Texture2D t)) return t;
             Texture2D tex = null;
-            string file = Path.Combine(_dir, itemId + ".png");
-            if (File.Exists(file))
+            string file = FileOf(itemId);
+            if (file != null && File.Exists(file))
             {
                 var img = new Image();
                 if (img.LoadPngFromBuffer(File.ReadAllBytes(file)) == Error.Ok) tex = ImageTexture.CreateFromImage(img);

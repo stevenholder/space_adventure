@@ -133,6 +133,10 @@ namespace SpaceAdventure.Game
             cf.Load(ConfigPath);
             cf.SetValue("identity", key, value);
             cf.Save(ConfigPath);
+            // Nobody else on this computer may read it. Windows keeps the folder to its user already.
+            if (!OperatingSystem.IsWindows())
+                try { System.IO.File.SetUnixFileMode(ProjectSettings.GlobalizePath(ConfigPath), System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite); }
+                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { }
         }
 
         /// <summary>Signed out (session, email and token) or the session died (session and token).</summary>
@@ -3455,6 +3459,10 @@ namespace SpaceAdventure.Game
         private static void PaletteChecks(Action<string, bool> Check)
         {
             var reg = new AssetRegistry(new StandardMaterial3D { VertexColorUseAsAlbedo = true });
+            var icons = new Icons("art");
+            Check("icons: an item's file is in the folder, and an id that leads out of it has none",
+                icons.FileOf("att.mag_ext-2.x") == System.IO.Path.Combine("art", "icons", "att.mag_ext-2.x.png")
+                && Array.TrueForAll(new[] { null, "", "../x", "a/b", "\\\\host\\share\\x", "C:\\x", "x:y" }, id => icons.FileOf(id) == null));
             Check("palette: 8 skin tones and 8 suit colours parse", Palette.Skin.Count == 8 && Palette.Suit.Count == 8);
             Check("palette: skin.01 is first, factor white (the bake)", Palette.Skin.Count > 0 && Palette.Skin[0].Id == "skin.01" && Palette.Skin[0].Albedo == Colors.White);
             Check("palette: suit.slate is first, #333B45", Palette.Suit.Count > 0 && Palette.Suit[0].Id == "suit.slate" && Palette.Suit[0].Albedo == Color.FromHtml("#333B45"));
