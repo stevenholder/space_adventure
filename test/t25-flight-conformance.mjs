@@ -93,6 +93,9 @@ check('the boost leg exceeded plain vmax', peak > VMAX * 1.05,
 check('the flight reached space', sawSpace)
 check('the flight came back down and landed', go[n - 1].grounded && speed(go[n - 1]) < 0.01,
   `final radius ${Math.hypot(...go[n - 1].pos).toFixed(1)} m, |v| ${speed(go[n - 1]).toFixed(3)}`)
+const lean = (row) => quatRotate(row.quat, [0, 1, 0]).reduce((t, v, i) => t + v * row.pos[i], 0) / Math.hypot(...row.pos)
+const touch = go.findLastIndex((row) => !row.grounded) + 1
+check('it comes down leaning, and then stands upright', lean(go[touch]) < 0.99 && lean(go[n - 1]) > 0.999, `${lean(go[touch]).toFixed(3)} then ${lean(go[n - 1]).toFixed(3)}, ${n - touch} ticks on the ground`)
 
 // A station's deck (docs/SERVER-MESH.md "The station"): fly in from open space
 // at its mouth, come down on the floor, stop, and fly out again.

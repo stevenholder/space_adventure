@@ -1580,7 +1580,8 @@ namespace SpaceAdventure.Game
             // attitude, the mouse steers the ship, not the view (GDD "Camera
             // and rig"). The ship's forward is +Z and a Camera3D looks down
             // −Z, so the hull basis is turned about its own up first.
-            if (ship && _seat == 1) _camera.GlobalBasis = hull.Basis * Frame.ModelFlip;
+            // Behind instruments of its own it looks a little down, on all of them.
+            if (ship && _seat == 1) _camera.GlobalBasis = hull.Basis * Frame.ModelFlip * new Basis(Vector3.Right, ScoutBody.Showing(vv) ? -ScoutBody.Tilt : 0);
             else if (ship) _fps.CarryCamera(hull.Basis);
         }
 
@@ -2326,6 +2327,9 @@ namespace SpaceAdventure.Game
                 _hudView.SetCrosshair(sight.gap,sight.opacity,(float)Clock.Dt);
             }
             else _hudView.SetCrosshair(0f, 1f, (float)Clock.Dt);
+            bool instruments = Piloting && _views.TryGet(_seatVehicle, out EntityView flown) && ScoutBody.Showing(flown);
+            _hudView.SetInstruments(instruments);
+            _hotbarView.Hidden = instruments;
             _hotbarView.Refresh(Clock.Now);
             if (_channelEnd > 0)
             {

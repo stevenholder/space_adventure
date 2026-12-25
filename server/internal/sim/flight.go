@@ -35,7 +35,7 @@ const (
 	LandSpeedMax = 8.0
 	BounceK      = 0.3
 	LandGrip     = 3.0
-	RightRate    = 2.0 // 1/s: how fast a deck rights a ship with its engine off
+	RightRate    = 2.0 // 1/s: how fast a landed ship with its engine off comes upright
 )
 
 func init() {
@@ -77,7 +77,8 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 		q = quatNormalize(quatMulSim(q, quatAxisAngle(w.Scale(1/w.Len()), ang)))
 	}
 
-	if ground.Deck != nil && thrust == 0 {
+	// Over a deck always, on a planet once it is down and nobody turns it.
+	if thrust == 0 && (ground.Deck != nil || s.Grounded && wt == Vec{}) {
 		q = righted(q, up, 1-math.Exp(-RightRate*dt))
 	}
 

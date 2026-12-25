@@ -65,7 +65,7 @@ namespace SpaceAdventure.Game
             async System.Threading.Tasks.Task Shot(string name, double after = 0)
             {
                 await Until(() => false, after);
-                GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+                if (DisplayServer.GetName() != "headless") GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
                 GD.Print($"scout: shot {name}, {ScoutBody.Of(ship, _sfx).Describe()}  '{_interact.Prompt}'");
             }
             void Quit(string fail) { GD.Print(fail == null ? "scout: PASS" : $"scout: FAIL {fail}"); GetTree().Quit(fail == null ? 0 : 1); }
@@ -74,7 +74,12 @@ namespace SpaceAdventure.Game
             bool watch = Flag("-rigScoutWatch");
             if (!await Until(() => _worldBuilt && _gotSnapshot && _startup == null && Eye.Length() > 1, 180)) { Quit("no world"); return; }
             if (!await Until(() => (ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.PublicKind == "" && v.Owner != "" && v.Model != null && _owned.Mine(v.Id) != watch)) != null, 60)) { Quit("no ship"); return; }
-            await ApproachTo(Part(-7, 1.6f, 7), 1.5f); // not from the shuttle's side
+            // From the square through the middle gate of the port wall, then along the free side of the row.
+            double r = _terrain.Datum;
+            Deck.Tangent(new Vec3(0, 1, 0), out Vec3 east, out Vec3 zenith, out Vec3 north);
+            Vector3 Ground(double x, double z) => Frame.Draw((east * x + zenith * Math.Sqrt(r * r - x * x - z * z) + north * z).Normalized() * r);
+            foreach (var (x, z) in new[] { (0, 8), (0, 18), (0, 27), (-6, 30) }) await ApproachTo(Ground(x, z), 2f);
+            await ApproachTo(Part(-7, 1.6f, 7), 1.5f);
             await Look(Part(0, 1.4f, 0));
             await Shot("01-berth", .5);
             if (watch)
@@ -93,25 +98,43 @@ namespace SpaceAdventure.Game
             Vec3 pad = _ship.State.Pos, up = pad.Normalized(), ahead = Quat.Rotate(_ship.State.Quat, new Vec3(0, 0, 1));
             double Height() => _ship.State.Pos.Length - pad.Length;
             _rigCourse = ahead;
-            _rigSpeed = up * 7;
+            (_rigSpeed, _rigHovers) = (up * 7, true);
             if (!await Until(() => Height() > 9, 25)) { Quit("it does not climb"); return; }
             await Shot("04-climb");
-            await Until(() => Height() > 60, 20);
-            _rigSpeed = ahead * 38;
-            await Shot("05-ahead", 4);
-            _rigSpeed = (ahead + up * .15) * -30;
-            await Shot("06-turn", 1.2);
-            await Shot("07-back", 3);
+            await Until(() => Height() > 80, 20);
+            // Along at a height: what gravity takes is asked for again.
+            async System.Threading.Tasks.Task Along(double speed, double seconds)
+            {
+                for (double end = Clock.Now + seconds; Clock.Now < end;)
+                {
+                    _rigSpeed = ahead * speed + up * Math.Clamp((110 - Height()) * .6, -8, 14);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                }
+            }
+            // The nose along the horizon, or down at the port, for as long as it takes to look.
+            async System.Threading.Tasks.Task Level(Vec3 nose, string name)
+            {
+                (_rigSpeed, _rigCourse) = (null, nose);
+                await Shot(name, 1.7);
+                _rigCourse = ahead;
+            }
+            await Along(38, 4);
+            await Level(ahead, "05-ahead");
+            await Along(20, 2);
+            await Level(ahead * -1 - up * .35, "06-port");
+            await Along(-20, 3);
+            await Shot("07-back");
             bool low = false;
             for (double end = Clock.Now + 90; Clock.Now < end && Height() > .3;) // to a point over the pad, and down on it
             {
                 Vec3 off = pad - _ship.State.Pos, flat = off - up * Vec3.Dot(off, up);
                 double high = Height();
-                _rigSpeed = flat.Normalized() * Math.Min(20, 1.2 * Math.Sqrt(flat.Length)) * (flat.Length > .4 ? 1 : 0) - up * (flat.Length < 6 ? Math.Clamp(high / 6, 1.2, 6) : high > 45 ? 3 : 0);
+                _rigSpeed = flat.Normalized() * Math.Min(12, 1.2 * Math.Sqrt(flat.Length)) * (flat.Length > .4 ? 1 : 0) - up * (flat.Length < 6 ? Math.Clamp(high / 6, 1.2, 6) : Math.Clamp((high - 60) * .6, -8, 5));
                 if (high < 16 && !low) { low = true; await Shot("08-landing"); }
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             (_rigCourse, _rigSpeed) = (null, null);
+            if ((_ship.State.Pos - pad).Length > 8) { Quit($"down {(_ship.State.Pos - pad).Length:0} m from its berth"); return; }
             await Shot("09-down", 2.5);
             _net.Send(Encode.Disembark());
             if (!await Until(() => _seat == 0, 5)) { Quit("not out"); return; }
@@ -157,6 +180,8 @@ namespace SpaceAdventure.Game
     {
         private const string Id = "scout-body";
         private const double Refresh = 1 / 20.0;
+        /// <summary>How far down the pilot looks, radians: the lower edge of the screens is 37 degrees under the eye, that of the view 30.</summary>
+        internal const float Tilt = .14f;
         private Node3D _model, _stick, _throttle, _seat;
         private Transform3D _stickRest, _throttleRest;
         private AnimationPlayer _clips;

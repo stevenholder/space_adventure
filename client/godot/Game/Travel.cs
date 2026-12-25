@@ -399,6 +399,7 @@ public partial class Boot
     private Vec3 _rigShifted; // how far the middle we count from has moved since the start
     private Vec3? _rigCourse; // where the nose goes; null = the player flies
 
+    private bool _rigHovers;  // at that velocity over a planet, for a while
     private Vec3? _rigSpeed;  // the velocity to have; the nose then only rests along the course
 
     private void RigPilot(ref FlightInput inp)
@@ -410,7 +411,13 @@ public partial class Boot
         {
             Vec3 missing = want - s.Vel;
             hold = missing.Length < 1;
-            if (!hold) course = missing;
+            if (_rigHovers && !s.Grounded) // under gravity: the nose mostly up, leaning to where it goes
+            {
+                Vec3 up = s.Pos.Normalized();
+                hold = Vec3.Dot(missing, Quat.Rotate(s.Quat, new Vec3(0, 0, 1))) < 0;
+                course = missing * 1.2 + up * Rules.Gravity;
+            }
+            else if (!hold) course = missing;
         }
         Vec3 d = Quat.Rotate(new Quat(-s.Quat.X, -s.Quat.Y, -s.Quat.Z, s.Quat.W), course.Normalized());
         inp.YawRate = Math.Clamp(3 * Math.Atan2(d.X, d.Z), -2, 2);

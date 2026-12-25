@@ -474,6 +474,14 @@
       ]
     },
     {
+      "id": "ship.v1",
+      "file": "ships/v1.glb",
+      "tris": 432,
+      "license": "CC0",
+      "source": "tools/gen_ship.py",
+      "description": "Hero scout ship for M2 (built early so M2 does not wait on art). -Z forward, origin at ground level. Carries the seat contract: seat.pilot plus seat.passenger.0/1 empty nodes at the eye point. Walk-in cockpit with open canopy, glass (alphaMode BLEND), floor, dash, lit console panel and seats; hull is double-sided so the interior renders from the pilot seat."
+    },
+    {
       "id": "ship.shuttle",
       "file": "ships/shuttle.glb",
       "tris": 31573,
@@ -516,7 +524,7 @@
     {
       "id": "ship.scout.switchback",
       "file": "ships/scout_switchback.glb",
-      "tris": 18891,
+      "tris": 19479,
       "license": "CC0",
       "source": "tools/bpy/scout.py",
       "description": "The scout by the Switchback Cooperative, a ship for one. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
@@ -526,7 +534,7 @@
     {
       "id": "ship.scout",
       "file": "ships/scout.glb",
-      "tris": 15649,
+      "tris": 16231,
       "license": "CC0",
       "source": "tools/bpy/scout.py",
       "description": "The scout as it comes, a ship for one, of no maker. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
@@ -536,7 +544,7 @@
     {
       "id": "ship.scout.rivet",
       "file": "ships/scout_rivet.glb",
-      "tris": 20913,
+      "tris": 21501,
       "license": "CC0",
       "source": "tools/bpy/scout.py",
       "description": "The scout by Rivet Works, a ship for one. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
@@ -546,7 +554,7 @@
     {
       "id": "ship.scout.lumen",
       "file": "ships/scout_lumen.glb",
-      "tris": 22287,
+      "tris": 22779,
       "license": "CC0",
       "source": "tools/bpy/scout.py",
       "description": "The scout by Lumen Instruments, a ship for one. docs/SCOUT.md has the contract. -Z forward, origin on the ground. Modelled inside and out. Nodes: seat.pilot at the eye, stick with grip.0, throttle with fore.0, screen.0 and hud.0 for the client to draw on, engine.0 and engine.1 at the exhausts, lift.0 to lift.2 at the lift vents, +Z along the exhaust. Clips: canopy (shut with the ladder folded, to open with it on the ground), gear (down to up); they move different nodes. Paint and wear are baked.",
@@ -13629,10 +13637,10 @@
     {
       "id": "struct.field.row",
       "file": "structs/field_row.glb",
-      "tris": 733,
+      "tris": 626,
       "license": "CC0",
       "source": "tools/bpy/field.py",
-      "description": "Five marked berths for player ships, with edge lights",
+      "description": "Four marked berths for player ships, with edge lights",
       "author": "Space Adventure",
       "pbr": true
     },

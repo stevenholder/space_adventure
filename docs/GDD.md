@@ -989,7 +989,9 @@ through the canopy, the world.
   `seat.pilot` node (`seat_eye[1]` of the table); orientation = the ship's
   attitude (up = ship up, forward = ship +Z — the node carries no rotation,
   so the mount inherits the ship frame). The pilot's mouse never moves the
-  camera.
+  camera. In a ship with instruments of its own (`docs/SCOUT.md`) the camera is
+  tilted 8 degrees down, so that all of them are in view, and the crosshair, the
+  weapon and the hotbar are not drawn over them; the hotbar's keys still work.
 - **Passenger (seats 2–3):** the seat's eye, free look. The camera mounts at
   the `seat.passenger.i` node; orientation = the client's `look_dir`,
   clamped 1° off ±(ship up) — the M1 clamp applied to the camera's up, which
@@ -1191,6 +1193,9 @@ At origin-point contact (step 4) with inward radial speed `vr`:
   part `1 − exp(−right_rate · dt)` of the angle between its up and the local up,
   `right_rate` 2.0 /s. A ship on its nose would rest on the hull under the floor
   and never have landed.
+- **A landed ship stands on its gear** (#458; default chosen, open to review).
+  On a planet it turns upright by the same rule once it is grounded, thrust is 0
+  and nobody turns it. Before, it stayed as it came down, on its nose or its side.
 
 ### Vehicles are things in the world
 

@@ -134,7 +134,7 @@ LINES_default = [
     (2.4, 1.74, .42, .73, 1.5, .95, .46, .75), *LINES[4:]]
 LINES_rivet = [
     (4.45, 1.3, .3, .36, 1.24, .92, .3, .86), (4.2, 1.33, .32, .42, 1.26, .9, .34, .83), (3.3, 1.5, .4, .62, 1.38, .9, .46, .77),
-    (2.4, 1.75, .48, .77, 1.58, .92, .56, .74), (1.6, SILL, .61, .84, 1.66, .92, .62, .74), (.4, SILL, .62, .85, 1.67, .92, .62, .74),
+    (2.4, 1.75, .48, .77, 1.58, .92, .56, .74), (1.6, SILL, .55, .83, 1.59, .92, .62, .74), (.4, SILL, .6, .85, 1.61, .92, .62, .74),
     (-2.0, 1.78, .6, .84, 1.64, .94, .62, .76), (-3.6, 1.72, .5, .7, 1.58, 1.02, .5, .88)]
 LINES_lumen = [
     (4.5, 1.05, .01, .05, 1.03, .985, .03, .965), (4.44, 1.115, .04, .17, 1.07, .955, .12, .915), (4.25, 1.2, .09, .31, 1.13, .935, .23, .87),
@@ -795,7 +795,7 @@ def canopy_foot(color, w=.07, hi=.02, lo=.04):
 def latch():
     """At the hinge: two dark knuckles; the pin is the hull's."""
     with side():
-        cube(HINGE + V((.2, -.0, .05)), (.09, .05, .1), coal, .012)
+        cube(HINGE + V((.2, -.045, .05)), (.09, .14, .1), coal, .012)
 
 
 STRUT = V((.44, 1.55, -.02)), V((.44, 2.1, .105))        # the ram that holds it up: its foot in the hull, its head on the hoop
@@ -1077,6 +1077,16 @@ def stalk(at_, y0, y1, r, head):
     roll([[at_ + V((k_ * .92 * math.cos(k * math.tau / n), y, k_ * 1.08 * math.sin(k * math.tau / n))) for k in range(n)] for y, k_ in prof], head)
 
 
+def knob(at_, rows, lean):
+    """The moulded head of a grip, leaning ahead: rows of (height, width, length, forward). Gives its frame back."""
+    m = turn('X', lean)
+    at = lambda x, y, z: at_ + m @ V((x, y, z))
+    k = {'rivet': 4.2, 'lumen': 2.3}.get(MAKER, 3.)
+    c = cream if MAKER == 'lumen' else graphite
+    roll([[at(p.x, y, p.y + f) for p in oval(0, 0, w, l, 0, 18, k)] for y, w, l, f in rows], c, (c, c))
+    return m, at
+
+
 def stick():
     """A boot, a shaft, the grip and over it a head with the trigger, a red button and a hat."""
     g = GRIP
@@ -1085,16 +1095,14 @@ def stick():
     tube([JOINT, JOINT + UP * .27], .019, steel if MAKER != 'lumen' else cream, 10, True)
     tube([g + UP * -.115, g + UP * -.1], .03, graphite, 12, True)
     stalk(g, -.102, .062, .02, coal)
-    h = g + V((0, .092, .004))
-    body = cream if MAKER == 'lumen' else graphite
-    if MAKER == 'lumen':
-        roll([[V((p.x, h.y + y, p.y)) for p in oval(0, h.z, .062 * k, .074 * k, 0, 14, 2.6)] for y, k in ((-.034, .75), (-.02, 1), (.018, 1), (.034, .7))], body, (body, body))
-    else:
-        cube(h, (.062, .062, .07), body, .012, turn('X', 10))
-    aft = turn('X', 10) @ V((0, 0, -1))
-    tube([h + V((-.014, .012, 0)) + aft * .034, h + V((-.014, .012, 0)) + aft * .046], .011, redder, 10, True)
-    tube([h + V((.015, .012, 0)) + aft * .034, h + V((.015, .012, 0)) + aft * .042], .012, steel, 10, True)
-    cube(h + V((0, -.016, 0)) + aft * .036, (.034, .012, .006), handle, .002, turn('X', 10))
+    m, at = knob(g + UP * .058, ((0, .036, .046, 0), (.008, .042, .054, .001), (.026, .049, .064, .003), (.05, .053, .068, .005), (.068, .05, .063, .005), (.079, .041, .05, .005), (.086, .024, .028, .005)), 14)
+    aft = m @ -Z
+    for x, y, r, c, t in ((-.0125, .058, .0085, redder, .009), (.0125, .058, .0095, steel, .006)):
+        p = at(x, y, -.0285)
+        tube([p - aft * .004, p + aft * .003], r + .003, coal, 12, True)
+        tube([p, p + aft * t], r, c, 12, True)
+    cube(at(.0125, .058, -.036), (.016, .004, .004), coal, 0, m)        # the hat's ridge
+    cube(at(0, .032, -.0295), (.028, .011, .008), handle, .003, m)
     # The trigger, ahead of the first finger.
     cube(g + V((0, .05, .036)), (.014, .036, .012), handle, .003, turn('X', -14))
 
@@ -1106,10 +1114,11 @@ def throttle():
     cube((f.x, y + .012, f.z), (.036, .022, .1), graphite, .005)
     tube([(f.x, y + .01, f.z), (f.x, f.y - .09, f.z)], .016, steel if MAKER != 'lumen' else cream, 10, True)
     stalk(f, -.096, .062, .02, coal)
-    body = cream if MAKER == 'lumen' else graphite
-    cube(f + UP * .084, (.05, .045, .066), body, .01)
-    cube(f + V((-.027, .084, -.008)), (.008, .024, .026), handle, .003)
-    cube(f + V((0, .109, 0)), (.034, .008, .04), red, .002)
+    m, at = knob(f + UP * .058, ((0, .036, .046, 0), (.008, .043, .058, .002), (.024, .05, .074, .006), (.036, .049, .074, .008), (.046, .041, .062, .008), (.052, .026, .042, .008)), 8)
+    cube(at(-.0245, .025, -.004), (.006, .02, .03), handle, .0025, m)       # under the thumb
+    cube(at(0, .0525, .008), (.018, .006, .034), red, .002, m)
+    for k in (-1, 0, 1):
+        cube(at(0, .056, .008 + .009 * k), (.016, .002, .003), coal, 0, m)
 
 
 def pedestal():
@@ -1290,9 +1299,10 @@ def spine_default():
         board(-.22, -2.36, 2.06, 2.8, cream)
         board(-2.44, -3.4, 1.04, 1.96, graphite)
         board(-2.44, -3.4, 2.06, 2.8, graphite)
-        for k in range(4):
-            z = -1.42 - .2 * k
-            board(z, z - .11, 1.2, 1.8, pitch, .008, .03)
+        for k in range(3):
+            z = -1.27 - .12 * k
+            board(z, z - .07, 1.2, 1.8, pitch, .008, .03)
+        add(flat([ridge(-.14, k) for k in range(4)] + [V((0, 1.75, -.14))], Z)[0], [tuple(range(5))], graphite)
         beam(ridge(-1.7, 1.5), V((1.02, 1.95, -2.56)), .17, .12, graphite, (.2, 1, .3))
         beam(hull(-1.95, 1.55, .02), V((1.02, 1.78, -2.6)), .12, .12, graphite, (.3, 1, .3))
     for z0, z1 in ((-.22, -1.16), (-1.24, -2.36)):
@@ -1616,15 +1626,15 @@ def canopy_rivet():
 def leg_rivet(hip, ankle):
     """A square box with an ochre board on it, a ram on each side."""
     at, L, u, d, n = leg_frame(hip, ankle)
-    tube([at(-.15, 0), at(.15, 0)], .055, coal, 8, True)
+    tube([at(-.12, 0), at(.12, 0)], .055, coal, 8, True)
     slab([at(a, v) for a, v in ((-.075, -.05), (.075, -.05), (.075, L * .66), (-.075, L * .66))], n, -.06, .06, graphite, .012)
     slab([at(a, v) for a, v in ((-.05, L * .6), (.05, L * .6), (.05, L + .0), (-.05, L + .0))], n, -.04, .04, steel, .008)
     plate([at(a, v, .06) for a, v in ((-.062, .02), (.062, .02), (.062, L * .44), (.02, L * .56), (-.062, L * .56))], red, .018, n, .008)
     for v in (.07, L * .4):
         stud(at(0, v, .077), n, .028)
     for s in (-1, 1):
-        tube([at(s * .115, .0), at(s * .115, L * .46)], .034, coal, 8, True)
-        tube([at(s * .115, L * .44), at(s * .1, L * .93)], .02, steel, 8, True)
+        tube([at(s * .108, .07), at(s * .108, L * .46)], .03, coal, 8, True)
+        tube([at(s * .108, L * .44), at(s * .1, L * .93)], .02, steel, 8, True)
         cube(at(s * .1, L * .92), (.06, .05, .07), cream, .008, aligned(u, d, n))
 
 
