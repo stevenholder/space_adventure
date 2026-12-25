@@ -152,6 +152,12 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t59 cruise | as t53; with `GODOT` a passenger is the real client, and another flies itself through 100 ms of delay and jitter | the cruise drive: Haven to a home world with a crew of three, to the contested world and to the sun, each in 2 to 5 minutes and slow in every zone; no start near Haven; out by key and home over the border; a broken line | 5 min |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
+Every server is on Haven, the default world, except where the runner's table
+says `world: 'home'` (`SA_WORLD=home`): those tests walk routes, fight raiders or
+hold positions that only the old 150 m planet has, and move in the next step of
+#357. To run one of them by hand, start its server with `SA_WORLD=home`; kind
+serves Haven. `--world haven` or `--world home` puts every test on one world.
+
 "std seed" is `SA_GUESTS=1 SA_START="credits=3000,ammo.cell=120,ship.v1=1,weapon.pulse=1,weapon.dmr=1,melee.sword=1,throw.frag=2"`,
 the same as kind's `deploy/manifests/10-server.yaml`.
 

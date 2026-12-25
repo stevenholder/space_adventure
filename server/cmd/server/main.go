@@ -20,10 +20,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"space-adventure/server/internal/store"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -61,7 +59,7 @@ const (
 	defaultMetrics = ":9100"
 )
 
-// defaultSeed is the planet's (server/data/planets.json, Phase 29), fixed on
+// defaultSeed is home's (server/data/planets.json, Phase 29), fixed on
 // purpose (ARCHITECTURE "Server"): a changing seed gives a different
 // asteroid every restart, which makes movement iteration and bug reports
 // unreproducible. A registry that will not load falls back to 1337 here;
@@ -99,12 +97,33 @@ func run(args []string) error {
 	return runServer(args)
 }
 
+// newWorld builds the world of a place: Haven unless it says otherwise. Every
+// place of the mesh has Haven's data, because hosts with different data
+// exchange nobody.
+//
+// "home" is the 150 m planet from before Haven. It goes away (#357) once
+// production has moved.
+func newWorld(place string, seed uint64) (*server.Server, error) {
+	if place != "home" {
+		if seed != 0 {
+			return nil, errors.New("-seed needs SA_WORLD=home: Haven's seed is its own")
+		}
+		if place == "space" {
+			return server.NewSpace()
+		}
+		return server.NewHaven()
+	}
+	if seed == 0 {
+		seed = uint64(defaultSeed)
+	}
+	return server.New(terrain.Generate(seed), seed)
+}
+
 func runServer(args []string) error {
 	fs := flag.NewFlagSet("server", flag.ContinueOnError)
 	listen := fs.String("listen", defaultListen, "HTTP listen address")
 	metrics := fs.String("metrics", defaultMetrics, "Prometheus /metrics listen address (empty disables)")
-	seed := fs.Uint("seed", defaultSeed, "world seed (terrain generation + world_seed on the wire)")
-	haven := fs.String("haven-db", "", "run the Haven multiplayer prototype with a separate .haven.db SQLite file")
+	seed := fs.Uint("seed", 0, "terrain seed, with SA_WORLD=home only (0: the planet's own)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -154,35 +173,13 @@ func runServer(args []string) error {
 		}()
 	}
 
-	var world *server.Server
-	if *haven != "" {
-		if dsn != "" || !strings.HasSuffix(*haven, ".haven.db") || strings.ContainsAny(*haven, "?#") {
-			return errors.New("Haven requires a dedicated .haven.db file and DATABASE_URL unset")
-		}
-		path, pathErr := filepath.Abs(*haven)
-		if pathErr != nil {
-			return pathErr
-		}
-		dsn = "sqlite://" + filepath.ToSlash(path)
-		world, err = server.NewHaven()
-		if err == nil {
-			*seed = uint(world.Registry().Planet.Seed)
-		}
-	} else if place := os.Getenv("SA_MESH_PLACE"); meshOn && place != "" && place != "home" {
-		// The same data on every place of the mesh: hosts with different data
-		// exchange nobody.
-		build := server.NewHaven
-		if place == "space" {
-			build = server.NewSpace
-		}
-		world, err = build()
-		if err == nil {
-			*seed = uint(world.Registry().Planet.Seed)
-		}
-	} else {
-		field := terrain.Generate(uint64(*seed))
-		world, err = server.New(field, uint64(*seed))
+	place := os.Getenv("SA_WORLD")
+	if v := os.Getenv("SA_MESH_PLACE"); meshOn && v != "" {
+		place = v
+	} else if place != "" && place != "haven" && place != "home" {
+		return fmt.Errorf("SA_WORLD: %q is not haven or home", place)
 	}
+	world, err := newWorld(place, uint64(*seed))
 	if err != nil {
 		return err
 	}
@@ -388,7 +385,7 @@ func runServer(args []string) error {
 	}
 	world.MeshState("ready")
 	go func() {
-		log.Printf("listening on %s (seed %d, build %s)", *listen, *seed, buildID)
+		log.Printf("listening on %s (world %s, build %s)", *listen, world.Place(), buildID)
 		errCh <- srv.ListenAndServe()
 	}()
 	ready.Store(world)

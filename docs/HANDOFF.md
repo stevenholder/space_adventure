@@ -132,7 +132,8 @@ In order:
    (reputation, switch cooldown/penalty), minor factions, outpost capture as
    the fight loop. No war declarations / base assault yet (owner: "use the
    current faction fighting as our gameplay loop").
-4. **Phase 35 — planets**: POC world stays as starter/testing; one home planet
+4. **Phase 35 — planets**: Haven is the starter world and the POC planet goes
+   away (#357, owner 2026-12-24); one home planet
    per faction; one contested planet ("mini PlanetSide": one base per faction,
    many outposts/camps fought over by players and NPCs; unaligned players
    hostile to all; outposts = spawn + income + market; vehicles fight). Shard

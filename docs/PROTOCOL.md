@@ -889,7 +889,8 @@ asset, rarity, value, desc}]` (a look worn by an instance of that item;
 `weapon.pulse` → `dune`, `weapon.smg` → `frost` — the old items
 `weapon.pulse.dune` / `weapon.smg.frost` are gone); per recipe `output.skin`
 (the output instance's skin); top level `planet: {id, name, radius, seed}`
-(the world's planet; one, `home`, radius 150).
+(the world's planet: `haven`, radius 1500, or `home`, radius 150, on a server
+with `SA_WORLD=home`).
 
 Playtest 2026-12-20 adds, additively: `constants.time_scale` (the server's
 `SA_TIME_SCALE`; absent = 1, as in prod): channels, machine jobs and node

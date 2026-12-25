@@ -46,7 +46,7 @@ for mix in $MIXES; do
 		docker exec "$PG" createdb -U test "row$row"
 		start=''
 		[ "$mix" = fight ] && start='weapon.pulse=1,ammo.cell=300'
-		SA_GUESTS=1 SA_CARRY_KG=10000 SA_START=$start \
+		SA_WORLD=home SA_GUESTS=1 SA_CARRY_KG=10000 SA_START=$start \
 			DATABASE_URL="postgres://test:test@127.0.0.1:$PG_PORT/row$row?sslmode=disable" \
 			taskset -c "$SERVER_CPUS" "$tmp/server" -listen "127.0.0.1:$PORT" -metrics "127.0.0.1:$((PORT + 1))" >"$tmp/server.log" 2>&1 &
 		server=$!
