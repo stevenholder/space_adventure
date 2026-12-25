@@ -1380,6 +1380,32 @@ namespace SpaceAdventure.Game
             }
         }
 
+        /// <summary>Further than this from the eye a vehicle is drawn as the simulation has it, m.</summary>
+        private const float StanceDist = 120;
+
+        /// <summary>
+        /// Stands the axles of every ground vehicle near eye on the decks and ramps
+        /// under them (VehicleStance), but not the one we drive: Boot does that one.
+        /// Call between Render and PlaceSeated.
+        /// </summary>
+        public void StandVehicles(Vector3 eye, uint driven, TerrainField ground, Sim.Collider[][] solid)
+        {
+            foreach (EntityView view in _views.Values)
+                if (view.Type == EntityType.Vehicle && view.Id != driven && view.Root is { Visible: true } root && root.GlobalPosition.DistanceSquaredTo(eye) < StanceDist * StanceDist)
+                {
+                    Quaternion q = root.GlobalBasis.GetRotationQuaternion();
+                    root.GlobalTransform = Stood(view, Frame.Where(root.GlobalPosition), new Quat(q.X, q.Y, q.Z, q.W), ground, solid);
+                }
+        }
+
+        /// <summary>Where the vehicle that is at pos, q is drawn.</summary>
+        internal static Transform3D Stood(EntityView view, Vec3 pos, Quat q, TerrainField ground, Sim.Collider[][] solid)
+        {
+            if (view.Type == EntityType.Vehicle && view.Wheels is VehicleWheels w && w.Model == view.Model && ground != null)
+                (pos, q) = w.Stance.Stand(pos, q, w.Front, w.Rear, ground, solid, Clock.Dt);
+            return new Transform3D(Frame.BasisOf(q), Frame.Draw(pos));
+        }
+
         /// <summary>What the dashboard of the vehicle we sit in shows beyond the vehicle itself; Boot fills it.</summary>
         public DashFeed Dash = new DashFeed { Speed = double.NaN, Marker = "" };
 

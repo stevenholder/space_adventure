@@ -6,7 +6,8 @@
 // The model is deliberately simpler than flight: no angular velocity state,
 // no boost. Yaw comes straight off the steer input, lateral grip does the
 // wheels' job, and terrain does the suspension — the rover's origin follows
-// the surface exactly like a body's foot point. Airborne it is a ballistic
+// the surface exactly like a body's foot point. The tops of boxes and treads
+// carry it as the terrain does (floors.go). Airborne it is a ballistic
 // brick: no steer, no throttle, no grip.
 
 package sim
@@ -53,6 +54,7 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 		h = tangential(Rotate(Quat(e.Quat), Vec{0, 1, 0}), up)
 	}
 	h = terrain.Normalize(h)
+	w := wheelsOf(pos, up, Quat(e.Quat), v.Grounded, ctx.Terrain)
 
 	// 3: steer, grounded only. Positive steer turns toward local +X
 	// (right), which is a negative rotation about up by the right-hand
@@ -66,7 +68,7 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	// that would carry the rover downhill still works, so a rover that comes
 	// to rest on a scarp can always drive off it ("a rover never wedges").
 	// Reverse at half accel, same rule as the flight model's backward thrust.
-	if v.Grounded && throttle != 0 && driveAllowed(ctx.Terrain, up, h, throttle) {
+	if v.Grounded && throttle != 0 && w.driveAllowed(ctx.Terrain, up, h, throttle) {
 		a := AccelDrive * effMult(v.EffMult)
 		if throttle < 0 {
 			a = AccelDrive * 0.5 * effMult(v.EffMult)
@@ -107,31 +109,46 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 	pos = pos.Add(vel.Scale(dt))
 
 	// 8b: the hull out of anything solid (structures, rocks, props, bodies,
-	// other vehicles), by the pose it started the tick with. Before step 9,
-	// so the terrain follow re-seats whatever the push did to the height.
+	// other vehicles), by the pose it started the tick with, but for the floors
+	// it drives on. Before step 9, so the follow re-seats whatever the push did
+	// to the height.
+	var cs []protocol.Collider
 	if ctx.CollidersFor != nil {
-		p2, v2 := ResolveHull([3]float64(pos), [3]float64(vel), Quat(e.Quat), v.hull(), ctx.CollidersFor(e.ID, pos))
-		pos, vel = Vec(p2), Vec(v2)
+		cs = ctx.CollidersFor(e.ID, pos)
+	}
+	lain := false
+	if len(cs) > 0 {
+		pos, vel, lain = w.resolveHull(pos, vel, Quat(e.Quat), v.hull(), cs, ctx.Terrain)
 	}
 
-	// 9: terrain following — the origin point, like a body's foot.
+	// 9: terrain following — the origin point, like a body's foot — or the
+	// floor under it that is higher.
 	u := terrain.Normalize(pos)
 	r := ctx.Terrain.SampleRadius(u)
-	if pos.Len() <= r+GroundSnap {
-		pos = u.Scale(r)
-		if rad := vel.Dot(u); rad < 0 {
-			vel = vel.Sub(u.Scale(rad))
-		}
-		v.Grounded = true
-	} else {
-		v.Grounded = false
+	n := u
+	v.Grounded = pos.Len() <= r+GroundSnap
+	on, floor, onBox := pos, u, false
+	if len(cs) > 0 {
+		v.Grounded = v.Grounded || w.reachesGround(pos, u, r, ctx.Terrain)
+		on, floor, onBox = w.floorUnder(pos, u, r, cs)
+	}
+	switch {
+	case onBox && on.Len() > r:
+		pos, n, v.Grounded = on, floor, true
+		h = h.Sub(u.Scale(h.Dot(n) / n.Dot(u))) // straight up onto it: turned onto it, the nose would leave the ramp's line a little more each tick
+	case v.Grounded || onBox:
+		pos, n, v.Grounded = u.Scale(r), ctx.Terrain.SurfaceNormal(u), true
+	}
+	if rad := vel.Dot(u); v.Grounded && rad < 0 {
+		vel = vel.Sub(u.Scale(rad))
+	}
+	// 9b: it lies on something with its middle over nothing. The wheels at one
+	// end still reach it, so it can always drive off ("a rover never wedges").
+	if lain && !v.Grounded && throttle != 0 {
+		vel = vel.Add(h.Scale(throttle * AccelDrive * 0.5 * effMult(v.EffMult) * dt))
 	}
 
 	// 10: orientation from the ground normal (radial up when airborne).
-	n := u
-	if v.Grounded {
-		n = ctx.Terrain.SurfaceNormal(u)
-	}
 	h2 := tangential(h, n)
 	if h2.Len() < EpsDeg {
 		h2 = tangential(Rotate(Quat(e.Quat), Vec{0, 1, 0}), n)
@@ -158,12 +175,20 @@ func StepRover(e *Ent, dt float64, ctx StepCtx) {
 //
 //	downhill = normalize(g − n·dot(g, n)),  g = −up
 //
-// Drive.cs DriveAllowed is the same expression in the same order.
-func driveAllowed(t *terrain.Field, up, h Vec, throttle float64) bool {
-	if t.Slope(up) <= DriveSlopeMax {
-		return true
+// On a box or tread the normal is the floor's. Drive.cs DriveAllowed is the
+// same expression in the same order.
+func (w *wheels) driveAllowed(t *terrain.Field, up, h Vec, throttle float64) bool {
+	n := w.n
+	if w.onBox {
+		if n.Dot(up) >= math.Cos(DriveSlopeMax) {
+			return true
+		}
+	} else {
+		if t.Slope(up) <= DriveSlopeMax {
+			return true
+		}
+		n = t.SurfaceNormal(up)
 	}
-	n := t.SurfaceNormal(up)
 	g := up.Scale(-1)
 	downhill := terrain.Normalize(g.Sub(n.Scale(g.Dot(n))))
 	dir := h

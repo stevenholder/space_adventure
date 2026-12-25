@@ -53,6 +53,7 @@ namespace SpaceAdventure.Sim
             if (h.Length < Rules.EpsDegen)
                 h = Tangential(Quat.Rotate(s.Quat, new Vec3(0, 1, 0)), up);
             h = h.Normalized();
+            Wheels w = Wheels.Of(pos, up, s.Quat, s.Grounded, t);
 
             // 3: steer, grounded only. Positive steer = toward local +X =
             // negative rotation about up (right-hand rule).
@@ -63,7 +64,7 @@ namespace SpaceAdventure.Sim
             // pointed downhill (drive.go step 4): past drive_slope_max uphill
             // throttle is refused, downhill still works, so a rover parked on
             // a scarp can always drive off it. Reverse at half accel.
-            if (s.Grounded && throttle != 0 && DriveAllowed(t, up, h, throttle))
+            if (s.Grounded && throttle != 0 && w.DriveAllowed(t, up, h, throttle))
             {
                 double a = (throttle < 0 ? DriveRules.AccelDrive * 0.5 : DriveRules.AccelDrive) * EffMult(effMult);
                 vel += h * (throttle * a * dt);
@@ -103,27 +104,39 @@ namespace SpaceAdventure.Sim
             // 8: integrate.
             pos += vel * dt;
 
-            // 8b: the hull out of anything solid, by the tick's starting pose
-            // (drive.go 8b).
-            if (colliders != null) Collide.ResolveHull(ref pos, ref vel, s.Quat, hull, colliders);
+            // 8b: the hull out of anything solid but the floors it drives on, by
+            // the tick's starting pose (drive.go 8b).
+            bool solid = colliders != null && colliders.Length > 0;
+            bool lain = solid && w.ResolveHull(ref pos, ref vel, s.Quat, hull, colliders, t);
 
-            // 9: terrain following — the origin point, like a body's foot.
+            // 9: terrain following — the origin point, like a body's foot — or
+            // the floor under it that is higher.
             Vec3 u = pos.Normalized();
             double r = t.SampleRadius(u);
-            if (pos.Length <= r + Rules.GroundSnap)
+            Vec3 n = u, on = pos, floor = u;
+            bool onBox = false;
+            s.Grounded = pos.Length <= r + Rules.GroundSnap;
+            if (solid)
             {
-                pos = u * r;
-                double rad = Vec3.Dot(vel, u);
-                if (rad < 0) vel -= u * rad;
-                s.Grounded = true;
+                s.Grounded = s.Grounded || w.ReachesGround(pos, u, r, t);
+                onBox = w.FloorUnder(pos, u, r, colliders, out on, out floor);
             }
-            else
+            if (onBox && on.Length > r)
             {
-                s.Grounded = false;
+                pos = on; n = floor; s.Grounded = true;
+                h = h - u * (Vec3.Dot(h, n) / Vec3.Dot(n, u)); // straight up onto it (drive.go)
             }
+            else if (s.Grounded || onBox)
+            {
+                pos = u * r; n = t.SurfaceNormal(u); s.Grounded = true;
+            }
+            double rad = Vec3.Dot(vel, u);
+            if (s.Grounded && rad < 0) vel -= u * rad;
+            // 9b: it lies on something with its middle over nothing (drive.go 9b).
+            if (lain && !s.Grounded && throttle != 0)
+                vel += h * (throttle * DriveRules.AccelDrive * 0.5 * EffMult(effMult) * dt);
 
             // 10: orientation from the ground normal (radial up when airborne).
-            Vec3 n = s.Grounded ? t.SurfaceNormal(u) : u;
             Vec3 h2 = Tangential(h, n);
             if (h2.Length < Rules.EpsDegen)
                 h2 = Tangential(Quat.Rotate(s.Quat, new Vec3(0, 1, 0)), n);
@@ -132,21 +145,6 @@ namespace SpaceAdventure.Sim
             s.Pos = pos;
             s.Vel = vel;
             s.Quat = Quat.FromBasis(Vec3.Cross(n, h2), n, h2);
-        }
-
-        // Step 4's slope rule, the exact expression of drive.go's
-        // driveAllowed: slope ≤ drive_slope_max, or the drive direction (h,
-        // reversed for negative throttle) has a positive component along
-        // downhill = normalize(g − n·dot(g, n)), g = −up, n = surface normal.
-        private static bool DriveAllowed(TerrainField t, Vec3 up, Vec3 h, double throttle)
-        {
-            if (t.Slope(up) <= DriveRules.DriveSlopeMax) return true;
-            Vec3 n = t.SurfaceNormal(up);
-            Vec3 g = up * -1.0;
-            Vec3 downhill = (g - n * Vec3.Dot(g, n)).Normalized();
-            Vec3 dir = h;
-            if (throttle < 0) dir = h * -1.0;
-            return Vec3.Dot(dir, downhill) > 0;
         }
 
         // Rodrigues, the exact expression of drive.go's rotateAboutAxis — not

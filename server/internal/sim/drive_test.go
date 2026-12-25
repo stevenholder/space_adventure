@@ -151,7 +151,7 @@ func TestComposeSeatOffsets(t *testing.T) {
 func TestDisembarkStateOnGround(t *testing.T) {
 	f := terrain.GenerateHaven(19308)
 	pos, quat := SpawnOwnedRover(f, nil)
-	s := DisembarkState(testVehicles["vehicle.rover"], f, pos, quat)
+	s := DisembarkState(testVehicles["vehicle.rover"], f, pos, quat, nil)
 	up := terrain.Normalize(s.Pos)
 	if math.Abs(s.Pos.Len()-f.SampleRadius(up)) > 1e-9 {
 		t.Fatal("disembarked body not on the surface")

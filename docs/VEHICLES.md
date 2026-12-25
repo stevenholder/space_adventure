@@ -71,6 +71,10 @@ No rule below asks what kind of vehicle it is. What differs is a row in
   modelled wheel out of a body and adds the node.
 - The line that says what F does in a seat fades after five seconds. It comes
   back when that changes, as when the driver leaves and the controls are free.
+- A ground vehicle drives on decks, ramps and kerbs as on the ground (#542): GDD
+  "Wheels on decks, ramps and kerbs". It stands by its middle, so a floor has to be
+  under that. A roadway should be clear by the width and height of the hull box, and
+  a ramp needs no lip at its foot or its top.
 - `water` is reserved. There is no water to float on, and boats are not part of
   #309.
 - The driving and flying numbers of the rover and the ship do not change. Their

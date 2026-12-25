@@ -78,9 +78,11 @@ Colliders are looked up by place, in list order, so a body steps against the few
 ## Floors, decks and ramps
 
 - The rule for feet (`MOVES.md` 5) holds for wheels: a ground vehicle stands on the highest box or
-  tread top under its middle that is within `ground_snap` of it, or on the terrain if that is higher,
-  and tilts to it. It accelerates, steers and brakes there as on the ground.
-- A step of up to 0.35 m is driven onto. A deck's sides and railings push the hull out as walls do.
+  tread top under its middle that its wheels reach, or on the terrain if that is higher, and tilts
+  to it. It accelerates, steers and brakes there as on the ground (built: GDD "Wheels on decks,
+  ramps and kerbs"). Another vehicle's hull carries feet and not wheels.
+- A step of up to 0.35 m is driven onto, and off. A deck's sides and railings push the hull out as
+  walls do. Adjoining floors may have a gap of up to 0.1 m.
 - NPCs keep to the floor they stand on, and walk between floors along the links of their site.
 
 ## Water

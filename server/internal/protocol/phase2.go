@@ -43,6 +43,9 @@ type Collider struct {
 	Center [3]float32
 	Half   [3]float32
 	Quat   [4]float32
+	// Hull is not on the wire: a vehicle's hull, which feet stand on and
+	// wheels do not (sim.StepRover).
+	Hull bool
 }
 
 // Colliders is the S→C world collision geometry: u16 count | collider × count.
