@@ -339,7 +339,7 @@ Constants:
   bytes on every entity on every tick.
   And `0x000F` `worn` (own art, 2026-09-30) — `entity_id` is the player whose
   armor changed and `data` is `slot=item` as UTF-8 (`slot` one of `head`,
-  `chest`, `legs`, `hands`, `feet`, `back`; `item` empty when the slot was
+  `chest`, `legs`, `hands`, `feet`, `back`, `under`; `item` empty when the slot was
   cleared). Phase 29: a skinned instance is `slot=item` | `0x00` | `skin`,
   the same look rule as `equipped`. Broadcast per changed slot, and replayed per worn slot when a
   client joins, exactly like `equipped`. The client resolves the model from

@@ -76,6 +76,11 @@ func TestRefineryEveryItemHasOneRecipe(t *testing.T) {
 			if makes[id] != 0 {
 				t.Errorf("%s is the output of %d recipes, want 0 (a death drops it)", id, makes[id])
 			}
+		case id == "undersuit.standard":
+			// issued to whoever owns no undersuit (sim.IssueUndersuit)
+			if makes[id] != 0 || it.Value != 0 {
+				t.Errorf("%s is the output of %d recipes and worth %d, want 0 and 0 (it is issued)", id, makes[id], it.Value)
+			}
 		case it.Station == "dock":
 			// a dock is what a finished site becomes (Phase 24), never made
 			if makes[id] != 0 {

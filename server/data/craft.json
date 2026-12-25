@@ -1,5 +1,5 @@
 {
-  "$comment": "Phase 33 rule table (GDD 'The production chain'). tools/gen_recipes.py turns this plus items.json into recipes.json; defs/recipes_test.go refuses a stale recipes.json and defs/tree_test.go the tree's shape. Change a count here, never in recipes.json. Four tiers: raw -> refined -> part -> component -> final. `materials` are the tree's explicit rows (refined, parts, components, structures, vehicles); `shapes` are the base recipe per final kind, inputs x count_scale[rarity] and seconds x scale[rarity], gated by gates[rarity]; a bench shape at a rarity in machine_station moves to that machine; an epic adds `epic_core` mat.core. `items` are per-id exceptions. `basic` finals may skip the component tier (crude tools; consumables and ammo always may). `skip` never gets a recipe (raws, the dock a site becomes, the death bag).",
+  "$comment": "Phase 33 rule table (GDD 'The production chain'). tools/gen_recipes.py turns this plus items.json into recipes.json; defs/recipes_test.go refuses a stale recipes.json and defs/tree_test.go the tree's shape. Change a count here, never in recipes.json. Four tiers: raw -> refined -> part -> component -> final. `materials` are the tree's explicit rows (refined, parts, components, structures, vehicles); `shapes` are the base recipe per final kind, inputs x count_scale[rarity] and seconds x scale[rarity], gated by gates[rarity]; a bench shape at a rarity in machine_station moves to that machine; an epic adds `epic_core` mat.core. `items` are per-id exceptions. `basic` finals may skip the component tier (crude tools; consumables and ammo always may). `skip` never gets a recipe (raws, the dock a site becomes, the death bag, the issued undersuit).",
   "version": 3,
   "gates": {
     "common": 1,
@@ -915,6 +915,14 @@
         "comp.padding": 1
       }
     },
+    "armor.under": {
+      "station": "bench",
+      "skill": "engineering",
+      "seconds": 5,
+      "inputs": {
+        "comp.padding": 1
+      }
+    },
     "tool": {
       "station": "bench",
       "skill": "engineering",
@@ -1245,6 +1253,7 @@
     "mat.resin",
     "mat.ice",
     "structure.dock",
-    "bag.body"
+    "bag.body",
+    "undersuit.standard"
   ]
 }

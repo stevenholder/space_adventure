@@ -151,6 +151,7 @@ func newIdentity(ctx context.Context, st *store.Store, reg *defs.Registry, token
 		if err := sim.Normalize(&id.player, reg); err != nil {
 			log.Printf("identity: migrating %s: %v", store.LogID(token), err)
 		}
+		sim.IssueUndersuit(&id.player, reg)
 	}
 	return id
 }
@@ -179,6 +180,7 @@ func defaultPlayer(reg *defs.Registry, token, name string, spawn [3]float64) sto
 			log.Printf("start: %s x%d does not fit the new bag: %v", it.Item, it.Qty, err) // a bag full of seeds: the rest still land
 		}
 	}
+	sim.IssueUndersuit(&p, reg)
 	return p
 }
 

@@ -357,7 +357,7 @@ try {
   const K = await joinGame(WS, charK)
   const kitBag = (await bag(K)).inventory ?? []
   const lootIds = []
-  for (const st of instancesOf(kitBag)) lootIds.push(...(okResult(`K drops ${st.item}`, await K.call(OP.DROP, { uid: st.uid })).drops ?? []))
+  for (const st of instancesOf(kitBag).filter((s) => s.item !== 'undersuit.standard')) lootIds.push(...(okResult(`K drops ${st.item}`, await K.call(OP.DROP, { uid: st.uid })).drops ?? []))
   check('K dropped the six kit instances', lootIds.length === 6, J(lootIds))
   const pile = (await wait(() => A.ents.get(lootIds[0])))?.pos
   K.close()

@@ -90,7 +90,7 @@ console.log(`reconnect   : credits=${b.credits} equipped=${JSON.stringify(b.equi
 const c = await session('fresh-token-' + Date.now(), false)
 console.log(`fresh token : credits=${c.credits} equipped=${JSON.stringify(c.equipped)} items=${(c.inventory ?? []).length}`)
 const restored = b.credits === a.credits && JSON.stringify(b.equipped) === JSON.stringify(a.equipped)
-const cleanStart = c.credits === 1000 && Object.keys(c.equipped ?? {}).length === 0
+const cleanStart = c.credits === 1000 && Object.keys(c.equipped ?? {}).join() === 'under' // the issued undersuit
 console.log(restored ? 'PASS restored across reconnect' : 'FAIL not restored')
 console.log(cleanStart ? 'PASS fresh token starts clean' : 'FAIL fresh token not clean')
 process.exit(restored && cleanStart ? 0 : 1)

@@ -254,6 +254,35 @@ namespace SpaceAdventure.Game
                 }
                 Check($"hair: a helmet hides the hair on {body} (hair meshes: {string.Join(",", names)})", hidden);
             }
+            // An undersuit is a second skin over everything but head and hands, and comes off again without a trace.
+            foreach (string body in new[] { "char.player", "char.player.f", BodyBuild.Preset('B').Id, BodyBuild.Preset('C').Id, BodyBuild.Preset('D').Id })
+            {
+                Node3D u = Load(body);
+                string asset = BodyBuild.Asset(body);
+                var arms = (MeshInstance3D)AssetRegistry.FindNode(u, "arms");
+                int skin = System.Array.IndexOf(reg.Surfaces(asset, "arms"), "skin"), chest = System.Array.IndexOf(reg.Surfaces(asset, "chest"), "linen");
+                int Tris() => arms.Mesh.SurfaceGetArrays(skin)[(int)Mesh.ArrayType.Index].AsInt32Array().Length / 3;
+                bool Shirt() => ((MeshInstance3D)AssetRegistry.FindNode(u, "chest")).GetSurfaceOverrideMaterial(chest) is not ShaderMaterial;
+                var uw = new Dictionary<string, string> { ["skin"] = "skin.07", ["under"] = "undersuit.standard" };
+                var ud = new Dictionary<string, string>(); var un = new Dictionary<string, Node3D>();
+                int bare = Tris();
+                Color Hands() => arms.GetActiveMaterial(skin) is BaseMaterial3D hm ? hm.AlbedoColor : Colors.White;
+                Color pale = Hands();
+                EntityViews.Dress(reg, x => x, u, uw, ud, un);
+                MeshInstance3D Part(string n) { foreach (var mi in AssetRegistry.Descendants<MeshInstance3D>(un["under"])) if (mi.Name.ToString().StartsWith(n)) return mi; return null; }
+                bool hung = un.ContainsKey("under");
+                Material grey = hung ? Part("chest").GetActiveMaterial(0) : null;
+                int hands = Tris();
+                Check($"undersuit: on {body} it hangs, hides the shirt and the arms but not the tinted hands ({hands} of {bare} skin triangles)",
+                    hung && !Shirt() && hands > 500 && hands < bare && Hands() != pale);
+                uw["under"] = "undersuit.tiger"; uw["feet"] = "armor.boots.scout";
+                EntityViews.Dress(reg, x => x, u, uw, ud, un);
+                Check($"undersuit: another pattern is another cloth on {body}, and boots hide its socks",
+                    hung && Part("chest").GetActiveMaterial(0) != grey && !Part("feet").Visible && Tris() == hands);
+                uw["under"] = uw["feet"] = "";
+                EntityViews.Dress(reg, x => x, u, uw, ud, un);
+                Check($"undersuit: off, {body} is as it was", !un.ContainsKey("under") && Shirt() && Tris() == bare);
+            }
             // Gear on a built body: belly plates carry no leg, leg gear not the other leg. The belt lies on the hips and
             // turns with them (without the thighs it stood 5 cm off a seated back); a pouch hangs on it, all of one piece.
             foreach (char frame in "BCD")

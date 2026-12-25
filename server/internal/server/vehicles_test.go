@@ -621,7 +621,7 @@ func TestVehiclesFromItems(t *testing.T) {
 		}
 		s, url := serveStrictWorld(t, w, st, false)
 		_, c := joinToken(t, s, url, kade)
-		if n := count(c, "mat.ore.iron"); n != 2 || len(c.ident.Snapshot().Inventory) != 1 {
+		if n := count(c, "mat.ore.iron"); n != 2 || len(c.ident.Snapshot().Inventory) != 2 { // and the issued undersuit
 			t.Fatalf("the bag: %+v", c.ident.Snapshot().Inventory)
 		}
 		s.mu.Lock()

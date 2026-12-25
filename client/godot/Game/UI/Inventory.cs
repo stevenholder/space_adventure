@@ -517,7 +517,7 @@ namespace SpaceAdventure.Game.UI
         private readonly Func<ushort> _nextSeq;
         private readonly Action<byte[]> _send;
 
-        private static readonly string[] LeftSlots = { "head", "chest", "legs", "hands", "feet", "back" };
+        private static readonly string[] LeftSlots = { "head", "chest", "legs", "hands", "feet", "back", "under" };
         private static readonly string[] RightSlots = { "accessory1", "accessory2", "primary", "mod", "melee", "tool", "gadget" }; // Phase 13: MOD under WEAPON; MELEE the hand weapon Tab swaps to
 
         public CharacterView(Control root, Character character, SkillSheet skills, Icons icons, AssetRegistry assets,
@@ -608,7 +608,7 @@ namespace SpaceAdventure.Game.UI
 
         private static string NiceSlot(string n) => n switch
         {
-            "accessory1" => "accessory", "accessory2" => "accessory", "primary" => "weapon", "melee" => "melee", _ => n,
+            "accessory1" => "accessory", "accessory2" => "accessory", "primary" => "weapon", "melee" => "melee", "under" => "undersuit", _ => n,
         };
 
         protected override void Fill(VBoxContainer body)

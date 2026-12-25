@@ -1998,7 +1998,7 @@ const slotPrimary = "primary"
 // wornSlots are the equipment slots drawn ON the body (GDD "Equipment"), the
 // ones the `worn` event reports. Accessories, tools, gadgets and mods are
 // not visible and stay off the wire.
-var wornSlots = []string{"head", "chest", "legs", "hands", "feet", "back"}
+var wornSlots = []string{"head", "chest", "legs", "hands", "feet", "back", "under"}
 
 // wornOf is the look of each visible slot of a worn map.
 func wornOf(equipped map[string]store.Stack) map[string]string {
@@ -2066,7 +2066,7 @@ func (s *Server) syncEquipped(c *client) {
 	self := lookOf(heldItem(selfEq, c.wieldMelee.Load()))
 
 	if len(frames) > 0 {
-		c.send(msg{replay: frames}) // up to seven a player: one entry, as in joinPublic
+		c.send(msg{replay: frames}) // up to eight a player: one entry, as in joinPublic
 	}
 	// The joiner's own armor, to everyone including itself (same reasoning
 	// as the weapon below).

@@ -48,6 +48,7 @@ own icon camera, `margin` keeps a lamp off its neighbour in a small atlas.
 | Throwable, flask | `throw.*`, `potion.heal` | `items/` | upright, centred on its middle, `grip` | 1,500–5,000, 512 px |
 | Tool | `tool.*` | `weapons/` | as today: −Z forward, `grip`, `muzzle` | 4,000–12,000, 1024 px |
 | Melee | `melee.*` | `items/` | as today: blade along −Z, edge +Y, `grip`, `muzzle`, `fore` | 2,000–12,000, 1024 px |
+| Undersuit | `undersuit.*` | `items/` | a folded pile 0.3 m wide, base at the origin (`tools/undersuits.sh`); the worn garment is `armor/undersuit.<body>.glb` | 2,500, 1024 px tile |
 | Placed station, chest, dropped bag | `prop.<name>` | `props/` | base at the origin, front −Z, inside its box in `sim/props.go` PropBoxes (`tools/bpy/machines.py`) | 5,000–10,000, 1024 px |
 
 A material that is not made by people (ore, ice, hide) has its natural colours

@@ -24,7 +24,7 @@ Rules, in order, for an item that is not in `skip`:
   material   -> its row in `materials` (explicit station/skill/level/seconds)
   else       -> a shape by kind: weapon/primary (pistol or rifle by class),
                 weapon/melee (1h or 2h by `melee.hands`), armor by slot
-                (head; hands/feet small; chest/legs big; back), tool,
+                (head; hands/feet small; chest/legs big; back; under), tool,
                 gadget, mod, consumable (throw.*, medkit, potion.*), ammo,
                 accessory; `items[id].shape` overrides.
   scaled     -> every shape input count x count_scale[rarity], the seconds
@@ -62,7 +62,7 @@ def shape_for(item, rules):
         return "melee.2h" if (item.get("melee") or {}).get("hands") == 2 else "melee.1h"
     if kind == "armor":
         return {"head": "armor.head", "hands": "armor.small", "feet": "armor.small",
-                "chest": "armor.big", "legs": "armor.big", "back": "armor.back"}[slot]
+                "chest": "armor.big", "legs": "armor.big", "back": "armor.back", "under": "armor.under"}[slot]
     if kind in ("tool", "gadget", "mod", "ammo", "accessory"):
         return kind
     if kind == "consumable":

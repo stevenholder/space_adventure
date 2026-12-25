@@ -237,6 +237,20 @@ namespace SpaceAdventure.Game
             }
         }
 
+        /// <summary>
+        /// Puts an item's own materials on a garment, surface by surface by name
+        /// (undersuit, undersuit_trim, undersuit_sock). They are the loaded item's,
+        /// one set per item, so the first-person and near-cut twins are shared too.
+        /// </summary>
+        public void Clothe(Node3D garment, string assetId)
+        {
+            if (!Has(assetId) || LoadOnce(assetId) is not GltfState cloth) return;
+            foreach (MeshInstance3D mi in Descendants<MeshInstance3D>(garment))
+                for (int i = 0; mi.Mesh != null && i < mi.Mesh.GetSurfaceCount(); i++)
+                    foreach (Material m in cloth.GetMaterials())
+                        if (m.ResourceName == mi.Mesh.SurfaceGetMaterial(i)?.ResourceName) mi.SetSurfaceOverrideMaterial(i, m);
+        }
+
         /// <summary>BoneMirror's process priority: after every AnimationPlayer (0) has advanced this frame.</summary>
         public const int MirrorPriority = 1000;
 
