@@ -329,10 +329,10 @@ func TestMeshFailedWriteIsRepeated(t *testing.T) {
 // with what the database has.
 func TestMeshEditedWhilePlaying(t *testing.T) {
 	r := newMeshRig(t)
-	if err := r.s.mesh.db.EditCharacter(context.Background(), r.c.seatToken, "Kade One", "hair.none", "skin.01", "suit.slate"); !errors.Is(err, mesh.ErrHeld) {
+	if err := r.s.mesh.db.EditCharacter(context.Background(), r.c.seatToken, "Kade One", "hair.none", "skin.01", "suit.slate", "char.player"); !errors.Is(err, mesh.ErrHeld) {
 		t.Fatalf("an edit of somebody who plays: %v", err)
 	}
-	r.ok(r.st.EditCharacter(context.Background(), r.c.seatToken, "Kade Two", "hair.none", "skin.01", "suit.slate"))
+	r.ok(r.st.EditCharacter(context.Background(), r.c.seatToken, "Kade Two", "hair.none", "skin.01", "suit.slate", "char.player"))
 	r.seq++
 	r.a.ws.sendFrame(t, protocol.EncodeCmd(protocol.Cmd{Seq: r.seq, Opcode: protocol.OpChestPut, Data: []byte(fmt.Sprintf(`{"structure":%d,"uid":%d}`, r.chest, r.uid))}))
 	waitRelease(t, r.s, r.c.seatToken)
@@ -345,14 +345,14 @@ func TestMeshEditedWhilePlaying(t *testing.T) {
 		t.Fatalf("came back as %+v", p)
 	}
 	// Idle after an edit: found by the check.
-	r.ok(r.st.EditCharacter(context.Background(), r.c.seatToken, "Kade Three", "hair.none", "skin.01", "suit.slate"))
+	r.ok(r.st.EditCharacter(context.Background(), r.c.seatToken, "Kade Three", "hair.none", "skin.01", "suit.slate", "char.player"))
 	waitRelease(t, r.s, r.c.seatToken)
 
 	// The site of this host ends the session first: nothing is lost.
 	_, c3 := joinToken(t, r.s, r.url, r.c.seatToken)
 	c3.ident.Mutate(func(p *store.Player) { p.Credits = 99 })
-	r.ok(r.s.EditCharacter(context.Background(), r.c.seatToken, "Kade Four", "hair.none", "skin.01", "suit.slate"))
-	if p, err := r.st.GetPlayer(context.Background(), r.c.seatToken); err != nil || p.Name != "Kade Four" || p.Credits != 99 || owner(t, r.st, r.c.seatToken) != "" {
+	r.ok(r.s.EditCharacter(context.Background(), r.c.seatToken, "Kade Four", "hair.none", "skin.01", "suit.slate", "char.player~D032060"))
+	if p, err := r.st.GetPlayer(context.Background(), r.c.seatToken); err != nil || p.Name != "Kade Four" || p.Body != "char.player~D032060" || p.Credits != 99 || owner(t, r.st, r.c.seatToken) != "" {
 		t.Fatalf("after the edit: %+v, %v", p, err)
 	}
 }

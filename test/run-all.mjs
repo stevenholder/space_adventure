@@ -113,6 +113,7 @@ const TESTS = [
   { name: 't57', file: 't57-same-pad.mjs', mode: 'bare', start: STD, space: true, min: 4 },
   { name: 't60', file: 't60-ferry.mjs', mode: 'bare', start: STD, space: true, min: 11 },
   { name: 't59', file: 't59-cruise.mjs', mode: 'bare', start: STD, space: true, min: 8 },
+  { name: 't61', file: 't61-body-build.mjs', mode: 'self', min: 3 },
   // The same with the real client; needs the editor.
   ...(process.env.GODOT ? [{ name: 't54', file: 't54-client-crossing.mjs', mode: 'bare', start: STD, min: 10, space: true }] : []),
 ]
@@ -227,7 +228,7 @@ async function runOne (t, lane) {
     ...(gateway ? { SA_STAY_MS: '10000' } : {}),
     SA_PORT: String(P), SA_SERVER_URL: `ws://127.0.0.1:${P}/ws`, SA_SITE_URL: `http://127.0.0.1:${P}`,
     SA_PROXY_PORT: String(P + 1), SA_TARGET_HOST: '127.0.0.1', SA_TARGET_PORT: String(P),
-    T44_PORT: String(P), T45_PORT: String(P), T47_PORT: String(P), T48_PORT: String(P), T49_PORT: String(P), T50_PORT: String(P), T51_PORT: String(P), T52_PORT: String(P),
+    T44_PORT: String(P), T45_PORT: String(P), T47_PORT: String(P), T48_PORT: String(P), T49_PORT: String(P), T50_PORT: String(P), T51_PORT: String(P), T52_PORT: String(P), T61_PORT: String(P),
     SA_SERVER_BIN: bin, SA_WORLD: worldOf(t),
     SA_ORBITAL_TRAINING: '0', // a self test's servers too: its new characters start on the planet
     ...(t.env ?? {}),

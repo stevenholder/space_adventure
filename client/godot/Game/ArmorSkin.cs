@@ -1,0 +1,272 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+namespace SpaceAdventure.Game
+{
+    /// <summary>
+    /// Fits plates to a built body. The wearer's own skin, already morphed, is
+    /// the reference: a plate is lifted off it only where it is too close, and
+    /// takes the skin's weights, so it moves with what is under it. Runs once
+    /// when a piece is put on; afterwards the regular skeleton does the work.
+    /// </summary>
+    internal sealed class ArmorSkin
+    {
+        /// <summary>A point of the wearer's skin in bind space.</summary>
+        private readonly struct Sample
+        {
+            public readonly Vector3 P, N;
+            public readonly int[] Bones;
+            public readonly float[] Weights;
+            public readonly int At;      // first influence, or -1: a face centre, for distance only
+            public Sample(Vector3 p, Vector3 n, int[] bones, float[] weights, int at) { P = p; N = n; Bones = bones; Weights = weights; At = at; }
+        }
+
+        private const float Cell = .03f;
+        private const float WeightReach = .09f, SurfaceReach = .05f;
+        /// <summary>How far a plate's push spreads, so a lifted spot is a swell and not a dent.</summary>
+        private const float Spread = .045f;
+
+        private readonly Dictionary<Vector3I, List<Sample>> cells = new();
+        private readonly Skin skin;
+        private readonly char[] leg = Array.Empty<char>();   // 'l' or 'r' for a leg's bone, else 0
+
+        public ArmorSkin(Node3D wearer)
+        {
+            Skeleton3D skeleton = null;
+            foreach (var mi in AssetRegistry.Descendants<MeshInstance3D>(wearer))
+            {
+                if (mi.Skin == null || mi.Name.ToString() is not ("legs" or "torso" or "chest")) continue;
+                skin ??= mi.Skin;
+                skeleton ??= mi.GetNodeOrNull<Skeleton3D>(mi.Skeleton);
+                for (int s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+                {
+                    var a = mi.Mesh.SurfaceGetArrays(s);
+                    var pos = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    var normals = a[(int)Mesh.ArrayType.Normal].AsVector3Array();
+                    var joints = a[(int)Mesh.ArrayType.Bones].AsInt32Array();
+                    var weights = a[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+                    var index = a[(int)Mesh.ArrayType.Index].AsInt32Array();
+                    if (joints.Length != pos.Length * 4 || weights.Length != joints.Length || normals.Length != pos.Length) continue;
+                    for (int j = 0; j < pos.Length; j++) Add(new Sample(pos[j], normals[j], joints, weights, j * 4));
+                    // The skin is coarse: where it is hollow a face stands proud of its corners.
+                    for (int j = 0; j + 2 < index.Length; j += 3)
+                    {
+                        int p = index[j], q = index[j + 1], r = index[j + 2];
+                        Add(new Sample((pos[p] + pos[q] + pos[r]) / 3, (normals[p] + normals[q] + normals[r]).Normalized(), null, null, -1));
+                    }
+                }
+            }
+            if (skin == null) return;
+            leg = new char[skin.GetBindCount()];
+            for (int i = 0; i < leg.Length; i++)
+            {
+                int bone = skin.GetBindBone(i);   // glTF skins bind by index and carry no names
+                string n = bone >= 0 && skeleton != null ? skeleton.GetBoneName(bone) : skin.GetBindName(i).ToString();
+                if (n.StartsWith("thigh_", StringComparison.Ordinal) || n.StartsWith("calf_", StringComparison.Ordinal))
+                    leg[i] = n[n.IndexOf('_') + 1];
+            }
+        }
+
+        private static Vector3I Key(Vector3 p) => new(Mathf.FloorToInt(p.X / Cell), Mathf.FloorToInt(p.Y / Cell), Mathf.FloorToInt(p.Z / Cell));
+
+        private void Add(Sample s)
+        {
+            if (!cells.TryGetValue(Key(s.P), out var list)) cells[Key(s.P)] = list = new List<Sample>();
+            list.Add(s);
+        }
+
+        public bool Compatible(Skin target)
+        {
+            if (skin == null || target == null || skin.GetBindCount() != target.GetBindCount()) return false;
+            for (int i = 0; i < skin.GetBindCount(); i++)
+                if (skin.GetBindName(i) != target.GetBindName(i) || skin.GetBindBone(i) != target.GetBindBone(i)) return false;
+            return true;
+        }
+
+        /// <summary>Height of `p` over the skin and the skin's outward direction there; false when no skin is near.</summary>
+        private bool Height(Vector3 p, out float height, out Vector3 normal)
+        {
+            float sum = 0, d = 0;
+            var n = Vector3.Zero;
+            Vector3I lo = Key(p - Vector3.One * SurfaceReach), hi = Key(p + Vector3.One * SurfaceReach);
+            for (int x = lo.X; x <= hi.X; x++) for (int y = lo.Y; y <= hi.Y; y++) for (int z = lo.Z; z <= hi.Z; z++)
+            {
+                if (!cells.TryGetValue(new Vector3I(x, y, z), out var list)) continue;
+                foreach (ref readonly var s in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list))
+                {
+                float q = s.P.DistanceSquaredTo(p);
+                if (q > SurfaceReach * SurfaceReach) continue;
+                float f = 1f / (.00006f + q);
+                f *= f * f;
+                sum += f; d += f * (p - s.P).Dot(s.N); n += f * s.N;
+                }
+            }
+            height = sum > 0 ? d / sum : 0;
+            normal = n.LengthSquared() > 1e-12f ? n.Normalized() : Vector3.Zero;
+            return sum > 0 && normal != Vector3.Zero;
+        }
+
+        /// <summary>
+        /// Whether a part is a closed shell with its back authored inside the
+        /// limb: Bulwark's and Raider's thigh guards reach 50 mm in, where
+        /// Scout's stay under 20. Lifting one would pull that back into view.
+        /// </summary>
+        public bool Sunk(Vector3[] pos)
+        {
+            foreach (var p in pos) if (Height(p, out float h, out _) && h < -.026f) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Lifts a plate until no vertex is nearer the skin than `gap`. The
+        /// push is spread over its neighbourhood, inner and outer face alike,
+        /// so the plate keeps its thickness. `rigid` moves the whole part as one.
+        /// </summary>
+        public void Lift(Vector3[] pos, float gap, bool rigid)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var push = new Vector3[pos.Length];
+                float most = 0;
+                var all = Vector3.Zero;
+                Parallel.For(0, pos.Length, i =>
+                {
+                    if (Height(pos[i], out float h, out Vector3 n) && h < gap) push[i] = n * (gap - h);
+                });
+                foreach (var p in push) { all += p; most = Math.Max(most, p.Length()); }
+                if (most <= 0) return;
+                if (rigid)
+                {
+                    if (all.LengthSquared() < 1e-12f) return;
+                    all = all.Normalized() * most;
+                    for (int i = 0; i < pos.Length; i++) pos[i] += all;
+                    continue;
+                }
+                // First how far (the most any near vertex needs), then the same
+                // field averaged, so a face slides out whole instead of dimpling.
+                var moved = Smooth(pos, Reach(pos, push));
+                for (int i = 0; i < pos.Length; i++) pos[i] += moved[i];
+            }
+        }
+
+        /// <summary>
+        /// Trues the ragged rim the belt was cut with: vertices of its lower
+        /// (upper) half are kept from hanging below (standing above) the
+        /// average line of that half around them.
+        /// </summary>
+        public static void Trim(Vector3[] pos)
+        {
+            var mid = Vector3.Zero;
+            foreach (var p in pos) mid += p / pos.Length;
+            var turn = new float[pos.Length];
+            for (int i = 0; i < pos.Length; i++) turn[i] = Mathf.Atan2(pos[i].X - mid.X, pos[i].Z - mid.Z);
+            float[] Line(Func<int, float> of)
+            {
+                var o = new float[pos.Length];
+                for (int i = 0; i < pos.Length; i++)
+                {
+                    float sum = 0;
+                    for (int j = 0; j < pos.Length; j++)
+                    {
+                        float a = Mathf.AngleDifference(turn[i], turn[j]);
+                        float f = Mathf.Exp(-a * a * 12f);
+                        sum += f; o[i] += f * of(j);
+                    }
+                    o[i] /= sum;
+                }
+                return o;
+            }
+            var centre = Line(j => pos[j].Y);
+            var half = Line(j => Math.Abs(pos[j].Y - centre[j]));
+            for (int i = 0; i < pos.Length; i++)
+                pos[i].Y = Mathf.Clamp(pos[i].Y, centre[i] - half[i], centre[i] + half[i]);
+        }
+
+        private static Vector3[] Reach(Vector3[] pos, Vector3[] push)
+        {
+            var o = new Vector3[pos.Length];
+            for (int i = 0; i < pos.Length; i++)
+            {
+                float best = 0;
+                var dir = Vector3.Zero;
+                for (int j = 0; j < pos.Length; j++)
+                {
+                    float need = push[j].Length();
+                    if (need <= 0) continue;
+                    float q = pos[i].DistanceSquaredTo(pos[j]) / (4 * Spread * Spread);
+                    if (q >= 1) continue;
+                    float f = (1 - q) * (1 - q);
+                    best = Math.Max(best, q < .25f ? need : need * f * 1.778f);
+                    dir += push[j] * f;
+                }
+                if (best > 0 && dir.LengthSquared() > 1e-14f) o[i] = dir.Normalized() * best;
+            }
+            return o;
+        }
+
+        private static Vector3[] Smooth(Vector3[] pos, Vector3[] field)
+        {
+            var o = new Vector3[pos.Length];
+            for (int i = 0; i < pos.Length; i++)
+            {
+                float sum = 0;
+                for (int j = 0; j < pos.Length; j++)
+                {
+                    float q = pos[i].DistanceSquaredTo(pos[j]) / (Spread * Spread);
+                    if (q >= 1) continue;
+                    float f = (1 - q) * (1 - q);
+                    sum += f; o[i] += f * field[j];
+                }
+                o[i] /= sum;
+            }
+            return o;
+        }
+
+        /// <summary>
+        /// Gives a plate the weights of the skin beside it, blended wide so it
+        /// flexes as a sheet. `own` is the share its authored bone keeps: 1 is
+        /// a hard plate, 0 is cloth. `side` is the leg it is worn on ('l', 'r');
+        /// any other leg's motion is left out, so a raised knee does not drag
+        /// what hangs at the waist, nor one thigh the other's guard.
+        /// </summary>
+        public void Bind(Vector3[] pos, int[] joints, float[] weights, float own, char side) =>
+            Parallel.For(0, pos.Length, i => Influence(pos[i], joints, weights, i * 4, own, side));
+
+        private void Influence(Vector3 p, int[] joints, float[] weights, int at, float own, char side)
+        {
+            Span<float> sum = stackalloc float[leg.Length];
+            sum.Clear();
+            Vector3I lo = Key(p - Vector3.One * WeightReach), hi = Key(p + Vector3.One * WeightReach);
+            for (int x = lo.X; x <= hi.X; x++) for (int y = lo.Y; y <= hi.Y; y++) for (int z = lo.Z; z <= hi.Z; z++)
+            {
+                if (!cells.TryGetValue(new Vector3I(x, y, z), out var list)) continue;
+                foreach (ref readonly var s in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list))
+                {
+                if (s.At < 0) continue;
+                float d = s.P.DistanceSquaredTo(p);
+                if (d >= WeightReach * WeightReach) continue;
+                float f = 1f / (.00045f + d);
+                f *= f * f;
+                for (int j = s.At; j < s.At + 4; j++) sum[s.Bones[j]] += f * s.Weights[j];
+                }
+            }
+            float all = 0;
+            for (int k = 0; k < sum.Length; k++) { if (leg[k] != 0 && leg[k] != side) sum[k] = 0; all += sum[k]; }
+            if (all <= 0) return;   // no skin near: the part keeps its own bone
+            for (int k = 0; k < sum.Length; k++) sum[k] *= (1 - own) / all;
+            for (int j = at; j < at + 4; j++) sum[joints[j]] += own * weights[j];
+            Span<int> best = stackalloc int[4];
+            Span<float> took = stackalloc float[4];
+            float total = 0;
+            for (int j = 0; j < 4; j++)
+            {
+                int b = 0;
+                for (int k = 1; k < sum.Length; k++) if (sum[k] > sum[b]) b = k;
+                best[j] = b; took[j] = sum[b]; total += sum[b]; sum[b] = 0;
+            }
+            for (int j = 0; j < 4; j++) { joints[at + j] = best[j]; weights[at + j] = took[j] / total; }
+        }
+    }
+}

@@ -13,7 +13,8 @@
  * password / unknown email are one 401 → the login bucket 429s a burst →
  * POST /api/characters: a second character (char.ubc.f), the name rule,
  * case-insensitive uniqueness, five per account → C159: JOIN as it while the
- * first is in the world: its self spawn data is `name \0 char.ubc.f`, the
+ * first is in the world: its self spawn data is `name \0 <Curvy>` (GDD "Body
+ * builds": the server turns an old client's Vanguard into a build), the
  * other client sees the same bytes, and it sees the first as a bare name → a
  * password change kills the bearer (401) but the character token still joins →
  * logout ends a bearer → the Phase 7 link-code / redeem / import routes are
@@ -66,6 +67,7 @@ const SITE = process.env.SA_SITE_URL ?? 'http://192.168.1.163'
 const WS = process.env.SA_SERVER_URL ?? 'ws://192.168.1.163/ws'
 const STRICT = process.env.SA_STRICT === '1'
 
+const CURVY = 'char.player.f~C021049'   // what char.ubc.f from an old client becomes
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
 const frame = (t, b) => { const o = u8(2 + b.length); new DataView(o.buffer).setUint16(0, t, true); o.set(b, 2); return o }
@@ -322,7 +324,7 @@ const kade = `Kade ${tag}`
 const create = (name, body, hair, more = {}) => g('/api/characters', { method: 'POST', body: { name, body, ...(hair === undefined ? {} : { hair }), ...more } })
 r = await create(kade, 'char.ubc.f', 'hair.buns')
 const k = await json(r)
-check('C157 create a second character', r.status === 200 && k?.name === kade && k?.body === 'char.ubc.f' &&
+check('C157 create a second character', r.status === 200 && k?.name === kade && k?.body === CURVY &&
   HEX32.test(k?.token ?? '') && k.token !== first?.token, `status ${r.status}, ${JSON.stringify(k && [k.name, k.body])}`)
 check('C163 the create reply carries hair.buns', k?.hair === 'hair.buns', `hair ${JSON.stringify(k?.hair)}`)
 r = await g('/api/characters')
@@ -373,15 +375,15 @@ check('C157 the account page shows the same rows', me5?.players?.length === 5 &&
   me5.players.map((p) => p.name + '|' + p.body).join(',') === (await json(await g('/api/characters')))?.map((c) => c.name + '|' + c.body).join(','),
   `players ${me5?.players?.length}`)
 // C159: the first character stays in the world while Kade joins.
-const want = `${kade}\0char.ubc.f`
+const want = `${kade}\0${CURVY}`
 const o1 = await openGame(first?.token ?? '', 'observer')
 check('C159 the char.player row is its bare name (no NUL)', o1.id > 0 && o1.data === local && !o1.data.includes('\0') &&
   split(o1.data).body === 'char.player', `entity ${o1.id}, data ${JSON.stringify(o1.data)}, close ${o1.close}`)
 const o2 = await openGame(k?.token ?? '', 'not-kade')
 const ks = split(o2.data)
-check('C159 join as char.ubc.f: self spawn data is name \\0 body', o2.id > 0 && o2.data === want,
+check('C159 join as the second character: self spawn data is name \\0 body', o2.id > 0 && o2.data === want,
   `entity ${o2.id}, data ${JSON.stringify(o2.data)}, close ${o2.close}`)
-check('C159 the split gives name and body', ks.name === kade && ks.body === 'char.ubc.f', JSON.stringify(ks))
+check('C159 the split gives name and body', ks.name === kade && ks.body === CURVY, JSON.stringify(ks))
 const seen = await rowFor(o1, o2.id)
 check('C159 the other client sees the same bytes for Kade', seen === want, `row ${JSON.stringify(seen)}`)
 const back = await rowFor(o2, o1.id)
@@ -433,7 +435,7 @@ const kadence = `Kadence ${tag}`
 r = await one(k?.token, { name: kadence, hair: 'hair.long' })
 let kr = await json(r)
 check('C166 PATCH name + hair: 200 with the new values, same token and body', r.status === 200 && kr?.name === kadence &&
-  kr?.hair === 'hair.long' && kr?.token === k?.token && kr?.body === 'char.ubc.f',
+  kr?.hair === 'hair.long' && kr?.token === k?.token && kr?.body === CURVY,
   `status ${r.status}, ${JSON.stringify(kr && [kr.name, kr.hair, kr.body, kr.token === k?.token])}`)
 chars = await list()
 check('C166 the list reflects the edit', chars.length === 5 && rowOf(chars, k?.token)?.name === kadence &&
@@ -486,7 +488,7 @@ check('C166 refused PATCHes changed nothing', rowOf(chars, k?.token)?.name === k
 // C166: PLAY joins under the new name wearing the new hair (the row's at join).
 {
   const e1 = await openGame(k?.token ?? '', 'not-kadence')
-  check('C166 join as Kade: the self spawn carries the NEW name', e1.id > 0 && e1.data === `${kadence}\0char.ubc.f`,
+  check('C166 join as Kade: the self spawn carries the NEW name', e1.id > 0 && e1.data === `${kadence}\0${CURVY}`,
     `entity ${e1.id}, data ${JSON.stringify(e1.data)}, close ${e1.close}`)
   const nx = await nextAfterSpawn(e1, e1.id)
   check('C166 join as Kade: she wears hair.buzzed', isHair(nx, e1.id, 'hair.buzzed'), `next: ${desc(nx)}`)

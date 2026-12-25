@@ -28,7 +28,7 @@ func TestEditThroughAnotherHost(t *testing.T) {
 		return n
 	}
 	edit := func(name string) error {
-		return r.space.EditCharacter(ctx, pilotToken, name, "hair.none", "skin.01", "suit.slate")
+		return r.space.EditCharacter(ctx, pilotToken, name, "hair.none", "skin.01", "suit.slate", "char.player")
 	}
 	f := fly(t, r.url, "?mesh=1")
 	c := r.haven.pilot()

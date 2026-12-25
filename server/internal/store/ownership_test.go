@@ -149,7 +149,7 @@ func TestOwnershipFollowsDeleteAndEdit(t *testing.T) {
 		if _, err := s.DB.ExecContext(ctx, `UPDATE player SET owner_host = 'h', arrival_id = 'a'`); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.EditCharacter(ctx, "t1", "New", "hair.none", "skin.01", "suit.slate"); err != nil {
+		if err := s.EditCharacter(ctx, "t1", "New", "hair.none", "skin.01", "suit.slate", "char.player"); err != nil {
 			t.Fatal(err)
 		}
 		var epoch int

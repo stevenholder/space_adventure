@@ -242,7 +242,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>True when an id has a .glb behind it at all.</summary>
         public bool Has(string assetId) =>
-            !string.IsNullOrEmpty(assetId) && _paths.ContainsKey(assetId);
+            !string.IsNullOrEmpty(assetId) && _paths.ContainsKey(BodyBuild.Asset(assetId));
 
         /// <summary>
         /// Parents a fresh instance of <paramref name="assetId"/> under
@@ -254,6 +254,8 @@ namespace SpaceAdventure.Game
         public void Attach(string assetId, Node3D parent, Action<Node3D> onAttached)
         {
             if (!Has(assetId) || parent == null) return;
+            var build = BodyBuild.Parse(assetId);
+            assetId = BodyBuild.Asset(assetId);
             Node3D holder = null;
             try
             {
@@ -269,6 +271,11 @@ namespace SpaceAdventure.Game
                 holder.AddChild(flip);
                 parent.AddChild(holder);
                 ApplyMaterials(holder, IsPbr(assetId));
+                if (build != default)
+                {
+                    holder.SetMeta("build", build.Id);
+                    build.Fit(holder);
+                }
                 if (SharesCopperMaterial(assetId))
                 {
                     var source = LoadOnce("review.copper.0");
@@ -652,6 +659,7 @@ namespace SpaceAdventure.Game
         // generation, cache updates and the scene tree stay on the game thread.
         public IEnumerable<bool> PrepareModel(string assetId)
         {
+            assetId = BodyBuild.Asset(assetId);
             if (!Has(assetId) || _loaded.ContainsKey(assetId)) yield break;
             string path = _paths[assetId];
             var parse = System.Threading.Tasks.Task.Run(() => LoadFile(path, assetId));
@@ -674,6 +682,7 @@ namespace SpaceAdventure.Game
 
         private GltfState LoadOnce(string assetId)
         {
+            assetId = BodyBuild.Asset(assetId);
             if (_loaded.TryGetValue(assetId, out GltfState existing)) return existing;
             GltfState state = LoadFile(_paths[assetId], assetId);
             _loaded[assetId] = state; // null is cached too: one warning, not one per spawn

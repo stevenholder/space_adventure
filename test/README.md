@@ -151,6 +151,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t58 theft | bare, once with `ship.v1` and once with `vehicle.rover`; `t58-haven` as t53 | a vehicle left behind stays; it is locked, and a breach kit opens it in its full time with the alarm told to its owner; taking the controls in contested space makes it the thief's; safe ground refuses both. `SA_TIME_SCALE=0.1`, else each break-in is 45 or 90 s | 50 s |
 | t59 cruise | as t53; with `GODOT` a passenger is the real client, and another flies itself through 100 ms of delay and jitter | the cruise drive: Haven to a home world with a crew of three, to the contested world and to the sun, each in 2 to 5 minutes and slow in every zone; no start near Haven; out by key and home over the border; a broken line | 5 min |
 | t60 ferry | as t53 | the scheduled shuttle: its timetable, walk in over the ramp, take a seat, the crew's seats refused, the ramp shut, up to the station on one connection with the same bag, out, back in on foot and seated by the crew, down again; it flies with nobody aboard | up to 8 min: it runs by the clock |
+| t61 body build | self | `T61_PORT`; `T61_DATABASE_URL` = Postgres; restarts its own server once | 5 s |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 Every server is on Haven, the default world, except where the runner's table

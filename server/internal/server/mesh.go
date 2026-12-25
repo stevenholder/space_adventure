@@ -677,7 +677,7 @@ func (s *Server) meshForget(token string, id *identity) {
 // EditCharacter is the site's edit on a mesh host: whichever host has the
 // character ends its session first, after a full save. ErrHeld: it could not,
 // or the player was back at once each time.
-func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
+func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, suit, bodyID string) error {
 	var err error
 	for range 3 {
 		var at mesh.Route
@@ -698,7 +698,7 @@ func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, sui
 		if ended != nil {
 			log.Printf("mesh: ending a session before an edit: %v", ended)
 		}
-		if err = s.mesh.db.EditCharacter(ctx, token, name, hair, skin, suit); !errors.Is(err, mesh.ErrHeld) {
+		if err = s.mesh.db.EditCharacter(ctx, token, name, hair, skin, suit, bodyID); !errors.Is(err, mesh.ErrHeld) {
 			return err
 		}
 	}

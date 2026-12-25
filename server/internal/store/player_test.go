@@ -240,7 +240,7 @@ func TestPlayerColours(t *testing.T) {
 	if got.Skin != "skin.04" || got.Suit != "suit.rust" {
 		t.Fatalf("skin/suit = %q/%q, want skin.04/suit.rust", got.Skin, got.Suit)
 	}
-	if err := s.EditCharacter(ctx, p.Token, got.Name, got.Hair, "skin.07", "suit.teal"); err != nil {
+	if err := s.EditCharacter(ctx, p.Token, got.Name, got.Hair, "skin.07", "suit.teal", got.Body); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.GetPlayer(ctx, p.Token)

@@ -254,6 +254,41 @@ namespace SpaceAdventure.Game
                 }
                 Check($"hair: a helmet hides the hair on {body} (hair meshes: {string.Join(",", names)})", hidden);
             }
+            // Gear on a built body: waist gear carries no leg, leg gear not the other leg, and a pouch stays the box it was.
+            foreach (char frame in "BCD")
+            {
+                string id = BodyBuild.Preset(frame).Id;
+                Node3D built = Load(id);
+                var gear = new Dictionary<string, Node3D>();
+                EntityViews.Dress(reg, x => x, built, new() { ["chest"] = "armor.suit.scout", ["legs"] = "armor.legs.scout" }, new(), gear);
+                int plates = 0, pouches = 0;
+                string dragged = "", bent = "";
+                foreach (Node3D piece in gear.Values)
+                    foreach (MeshInstance3D mi in AssetRegistry.Descendants<MeshInstance3D>(piece))
+                    {
+                        string part = mi.Name;
+                        bool thigh = part.StartsWith("thigh_"), pouch = part.Contains("__pouch");
+                        if (!thigh && !pouch && !part.Contains("__belt") && !part.Contains("__abs")) continue;
+                        if (pouch) pouches++; else plates++;
+                        Skeleton3D sk = mi.GetNode<Skeleton3D>(mi.Skeleton);
+                        for (int k = 0; k < mi.Mesh.GetSurfaceCount(); k++)
+                        {
+                            var a = mi.Mesh.SurfaceGetArrays(k);
+                            int[] joints = a[(int)Mesh.ArrayType.Bones].AsInt32Array();
+                            float[] shares = a[(int)Mesh.ArrayType.Weights].AsFloat32Array();
+                            for (int i = 0; i < joints.Length; i++)
+                            {
+                                if (shares[i] < .001f) continue;
+                                string bone = BoneMirror.Canon(sk.GetBoneName(mi.Skin.GetBindBone(joints[i])));
+                                bool leg = bone.StartsWith("thigh_") || bone.StartsWith("calf_");
+                                if (leg && !(thigh && bone[bone.IndexOf('_') + 1] == part[6])) dragged = $"{part} by {bone}";
+                                if (pouch && bone != "pelvis") bent = $"{part} by {bone}";
+                            }
+                        }
+                    }
+                Check($"armor: plates on {id} follow their own part of the body ({plates} plates, {pouches} pouches) {dragged}{bent}",
+                    plates >= 5 && pouches >= 1 && dragged == "" && bent == "");
+            }
             Check("bones: the generator's tails strip (hand_l_2, Root_2_2), the rig's numbers stay (spine_01)",
                 BoneMirror.Canon("hand_l_2") == "hand_l" && BoneMirror.Canon("Root_2_2") == "Root" && BoneMirror.Canon("spine_01") == "spine_01" && BoneMirror.Canon("lowerarm_twist_01_l") == "lowerarm_twist_01_l");
             // Freed now, not queued: the selftest quits on this frame, and a

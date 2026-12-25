@@ -358,7 +358,7 @@ func TestEditWaitsForTheHost(t *testing.T) {
 	h := w.host(haven)
 	kade := w.take(h, "kade", haven)
 	edit := func(name string) error {
-		return h.db.EditCharacter(ctx, "tok-kade", name, "hair.none", "skin.01", "suit.slate")
+		return h.db.EditCharacter(ctx, "tok-kade", name, "hair.none", "skin.01", "suit.slate", "char.player")
 	}
 	w.want(edit("Kade2"), ErrHeld)
 	w.exec(`UPDATE mesh_host SET lease_until_ms = `+dbNow+` + 100 WHERE host_uid = $1`, h.UID)
@@ -375,7 +375,7 @@ func TestEditWaitsForTheHost(t *testing.T) {
 	w.ok(save(h, kade, 1))
 	w.kill(h)
 	w.ok(edit("Kade2"))
-	w.want(h.db.EditCharacter(ctx, "tok-nobody", "X", "hair.none", "skin.01", "suit.slate"), ErrNoCharacter)
+	w.want(h.db.EditCharacter(ctx, "tok-nobody", "X", "hair.none", "skin.01", "suit.slate", "char.player"), ErrNoCharacter)
 }
 
 // F25: a takeover that starts during a save waits for it and reads it, even
@@ -444,7 +444,7 @@ func TestLateSaveIsRefused(t *testing.T) {
 func TestEditAndDeleteEndOwnership(t *testing.T) {
 	w := newWorld(t)
 	src, dst, tr, cs := w.crossing("kade", "vex")
-	w.ok(w.st.EditCharacter(ctx, "tok-kade", "Kade2", "hair.none", "skin.01", "suit.slate"))
+	w.ok(w.st.EditCharacter(ctx, "tok-kade", "Kade2", "hair.none", "skin.01", "suit.slate", "char.player"))
 	w.want(save(src, cs[0], 1), ErrNotOwner)
 	if c := w.take(src, "kade", haven); c.Row.Name != "Kade2" { // and logs in again
 		t.Fatalf("taken %+v", c.Row)
@@ -624,7 +624,7 @@ func TestWhilePlaying(t *testing.T) {
 	if len(elsewhere) != 2 || elsewhere[0].ID != "there" || elsewhere[0].Pos[2] != 3 || elsewhere[0].Owner != "vex" || elsewhere[1].State != store.VehicleTowed {
 		t.Fatalf("elsewhere %+v", elsewhere)
 	}
-	w.ok(w.st.EditCharacter(ctx, "tok-kade", "Kade2", "hair.none", "skin.01", "suit.slate"))
+	w.ok(w.st.EditCharacter(ctx, "tok-kade", "Kade2", "hair.none", "skin.01", "suit.slate", "char.player"))
 	if lost, err = h.Check(ctx, both); err != nil || len(lost) != 1 || lost[0].ID != "kade" {
 		t.Fatalf("lost %v, %v; want kade", lost, err)
 	}

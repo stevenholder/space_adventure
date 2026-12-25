@@ -493,7 +493,7 @@ func (t *tx) put(p Place, st *store.Structure, only string) error {
 // EditCharacter is the site's edit of a character nobody plays. ErrHeld: a
 // live host has it, and has to end the session first. Otherwise what the
 // player drops before that host notices would exist twice (#284).
-func (d *DB) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
+func (d *DB) EditCharacter(ctx context.Context, token, name, hair, skin, suit, bodyID string) error {
 	return d.tx(ctx, "editing a character", func(t *tx) error {
 		const owner = `SELECT COALESCE(owner_host, '') FROM player WHERE token = $1`
 		read := func(q string) (host string, err error) {
@@ -524,6 +524,6 @@ func (d *DB) EditCharacter(ctx context.Context, token, name, hair, skin, suit st
 				return err
 			}
 		}
-		return store.EditCharacterIn(ctx, t.Tx, token, name, hair, skin, suit)
+		return store.EditCharacterIn(ctx, t.Tx, token, name, hair, skin, suit, bodyID)
 	})
 }

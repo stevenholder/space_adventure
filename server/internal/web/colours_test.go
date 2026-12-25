@@ -18,7 +18,7 @@ import (
 func TestCharacterColours(t *testing.T) {
 	ts, _, h := newTestSiteH(t)
 	var retagged []string
-	h.Retag = func(token, name, hair, skin, suit string) { retagged = append(retagged, skin+"|"+suit) }
+	h.Retag = func(token, name, hair, skin, suit, bodyID string) { retagged = append(retagged, skin+"|"+suit) }
 	jar, _ := newJar()
 	c := &site{t: t, ts: ts, c: &http.Client{Jar: jar}}
 	if r := c.post("/api/register", credsReq{"tone@x.com", "longenough"}, true); r.StatusCode != 200 {

@@ -263,10 +263,10 @@ func (id *identity) discard() {
 // retag sets the row's name and looks (a web edit, Phases 18 and 21) after
 // waiting out a save in flight, so every later save carries them; the live
 // entity keeps its old ones until the next join.
-func (id *identity) retag(name, hair, skin, suit string) {
+func (id *identity) retag(name, hair, skin, suit, bodyID string) {
 	id.saveMu.Lock()
 	defer id.saveMu.Unlock()
-	id.Mutate(func(p *store.Player) { p.Name, p.Hair, p.Skin, p.Suit = name, hair, skin, suit })
+	id.Mutate(func(p *store.Player) { p.Name, p.Hair, p.Skin, p.Suit, p.Body = name, hair, skin, suit, bodyID })
 }
 
 // Close stops the autosave loop and performs one final, synchronous save
