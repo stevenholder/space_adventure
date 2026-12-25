@@ -1,0 +1,89 @@
+# What each node itself is doing: processor, memory, disks, load, temperature.
+# One small pod a node, that reads /proc, /sys and the disks and writes nothing.
+# It is not on the host's network, so nothing new listens on the LAN; the
+# network's numbers come from the kubelet instead (base/config.alloy).
+#
+# Here and not in base/: CD may not create DaemonSets, and need not.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-exporter
+  namespace: space-adventure
+  labels:
+    app.kubernetes.io/name: node-exporter
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: node-exporter
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 100%
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: node-exporter
+    spec:
+      automountServiceAccountToken: false
+      priorityClassName: system-node-critical # the last thing to lose sight of is a full node
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: node-exporter
+          image: quay.io/prometheus/node-exporter:v1.13.1
+          args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host/root
+            - --collector.disable-defaults
+            - --collector.cpu
+            - --collector.diskstats
+            - --collector.filesystem
+            - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|rpc_pipefs|securityfs|squashfs|sysfs|tmpfs|tracefs)$
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|snap|var/lib/(kubelet|docker|containerd|rancher)/.+)($|/)
+            - --collector.hwmon
+            - --collector.loadavg
+            - --collector.meminfo
+            - --collector.pressure
+            - --collector.stat
+            - --collector.thermal_zone
+            - --collector.uname
+            - --collector.vmstat
+            - --collector.vmstat.fields=^(oom_kill|pswp.*)$
+          ports:
+            - name: metrics
+              containerPort: 9100
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: proc
+              mountPath: /host/proc
+              readOnly: true
+            - name: sys
+              mountPath: /host/sys
+              readOnly: true
+            - name: root
+              mountPath: /host/root
+              mountPropagation: HostToContainer
+              readOnly: true
+      volumes:
+        - name: proc
+          hostPath:
+            path: /proc
+        - name: sys
+          hostPath:
+            path: /sys
+        - name: root
+          hostPath:
+            path: /

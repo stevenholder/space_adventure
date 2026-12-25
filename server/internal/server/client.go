@@ -454,6 +454,7 @@ func (l *link) onPong(string) error {
 	}
 	sample := time.Since(l.pingSentAt)
 	l.pingSentAt = time.Time{}
+	rttSeconds.Observe(sample.Seconds())
 	if l.rttEWMA == 0 {
 		l.rttEWMA = sample
 	} else {
@@ -676,6 +677,7 @@ func (c *client) reader(l *link) {
 			}
 			_, span := tracer.Start(c.session, "cmd")
 			res := c.srv.doCmd(c, req)
+			countCmd(req.Opcode, res.Status)
 			span.SetAttributes(attribute.Int("player.id", int(c.id)), attribute.Int("cmd.opcode", int(req.Opcode)), attribute.Int("cmd.status", int(res.Status)))
 			span.End()
 			c.send(msg{data: protocol.EncodeCmdResult(res)})
@@ -849,6 +851,7 @@ func (c *client) teardown() {
 // refuse closes 1008 (policy violation) and tears down: a hello whose
 // token owns no character on a strict server (Phase 16).
 func (c *client) refuse() {
+	logins.WithLabelValues("refused").Inc()
 	c.closeCode(websocket.ClosePolicyViolation)
 	c.teardown()
 }
@@ -856,6 +859,7 @@ func (c *client) refuse() {
 // refuseSeated closes 4001 and tears down: a hello for a token another
 // connection already holds (#216). The reason text is for logs and HUDs.
 func (c *client) refuseSeated() {
+	logins.WithLabelValues("seated").Inc()
 	c.closeReason(protocol.CloseAlreadyPlaying, "already playing")
 	c.teardown()
 }

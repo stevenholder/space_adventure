@@ -4,6 +4,8 @@
 #
 #   - the ServiceMonitor CRD (vendored from prometheus-operator v0.94.1)
 #   - Alloy's ClusterRole: read-only discovery across namespaces
+#   - node-exporter and kube-state-metrics: a DaemonSet and a ClusterRole,
+#     neither of which CD may create
 #
 # The third piece, CD's own Role widened for serviceaccounts +
 # servicemonitors, is deploy/prod/05-rbac.yaml and is applied by hand
@@ -16,3 +18,5 @@ kind: Kustomization
 resources:
   - crd-servicemonitor.yaml
   - alloy-clusterrbac.yaml
+  - node-exporter.yaml
+  - kube-state-metrics.yaml

@@ -22,12 +22,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"space-adventure/server/internal/gateway"
 	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
 )
+
+// buildID is set at link time, as in cmd/server.
+var buildID = "dev"
 
 func main() {
 	if err := run(); err != nil {
@@ -51,6 +55,12 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	prometheus.MustRegister(db.Collector())
+	prometheus.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+		Name:        "space_adventure_build_info",
+		Help:        "Always 1; the build label is the git rev of server/.",
+		ConstLabels: prometheus.Labels{"build": buildID},
+	}, func() float64 { return 1 }))
 	g.Limit(limits.Open(os.Getenv("SA_LIMITS_FILE"), 0), strings.Split(os.Getenv("SA_ALWAYS_ADMIT"), ","))
 	go g.Run(ctx)
 	errs := make(chan error, 2)

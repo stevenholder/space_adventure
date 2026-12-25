@@ -28,6 +28,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 
 	"space-adventure/server/internal/store"
 )
@@ -93,6 +96,16 @@ func Open(dsn string) (*DB, error) {
 	db.SetConnMaxLifetime(30 * time.Minute)
 	return &DB{sql: db, lease: leaseFor}, nil
 }
+
+// dbSeconds is every transaction of the mesh, by what it does. A crossing waits
+// for reserving, committing and taking; a lease for renewing.
+var dbSeconds = promauto.NewHistogramVec(prometheus.HistogramOpts{
+	Name: "space_adventure_mesh_db_seconds", Help: "Transactions of the mesh, by what they do.",
+	Buckets: []float64{.001, .0025, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5},
+}, []string{"op"})
+
+// Collector is the state of the connection pool, for a metrics registry.
+func (d *DB) Collector() prometheus.Collector { return collectors.NewDBStatsCollector(d.sql, "mesh") }
 
 // SetLease shortens the leases of hosts registered from now on, for tests.
 func (d *DB) SetLease(l time.Duration) { d.lease = l }
@@ -188,6 +201,13 @@ func (h *Host) Live() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return time.Since(h.good) < h.db.lease/3*2
+}
+
+// Renewed is when the last renewal of the lease that worked was sent.
+func (h *Host) Renewed() time.Time {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.good
 }
 
 // TakePlace makes this host the one that simulates p, if nobody does or the
@@ -340,6 +360,7 @@ type tx struct {
 // tx runs f in one transaction. A refusal comes back as it is, any other
 // error with what was being done.
 func (d *DB) tx(ctx context.Context, doing string, f func(*tx) error) error {
+	defer func(began time.Time) { dbSeconds.WithLabelValues(doing).Observe(time.Since(began).Seconds()) }(time.Now())
 	raw, err := d.sql.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("mesh: %s: %w", doing, err)

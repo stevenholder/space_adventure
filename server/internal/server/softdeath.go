@@ -11,6 +11,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"math"
 	"sort"
@@ -196,6 +197,7 @@ func (s *Server) hurtPlayer(victimID uint32, st sim.Strike, zone sim.Zone, attac
 // execute, a bleed-out, giving up): the death event, the bag drop queued,
 // the durability hit, every channel by or on c ended. Caller holds s.mu.
 func (s *Server) onPlayerDeath(c *client, killer uint32) {
+	deaths.Inc()
 	c.entity.Health = 0
 	s.broadcast(protocol.EncodeEvent(protocol.Event{
 		EntityID: c.entity.ID, EventID: protocol.EventDeath, Data: appendU32(nil, killer),
@@ -381,6 +383,7 @@ func (s *Server) killLocked(c *client, skill string, id uint32) *kill {
 		return nil
 	}
 	arch := s.npcArchetypeOf(id)
+	kills.WithLabelValues(cmp.Or(arch, "target")).Inc()
 	if n := s.npcOf(id); n != nil {
 		n.lootExtra = c.lootExtra + c.lootCharm
 		if s.inDiscoveredPOI(c, n.ent.Pos) {
