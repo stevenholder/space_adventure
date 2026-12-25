@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Crouch, slide and roll (docs/MOVES.md, part 4) on a live server, as another
+ * Crouch, slide, roll and climb (docs/MOVES.md, parts 4 and 5) on a live server, as another
  * player sees them: the speeds, the flags of the row, no sprint flag and no
- * shot where there should be none, and a shot that passes over a crouched
- * player and hits a standing one.
+ * shot where there should be none, a shot that passes over a crouched player
+ * and hits a standing one, and a barrel climbed and stood on.
  *
  *   make harness ARGS="t68"
  */
 import { MSG, OP, EVENT, ACTION, FLAG, MOVE, MOVE_MASK, frame, instancesOf, decodeEvent, norm3, len3, dot3 } from './lib/wire.mjs'
-import { play, until, sub, add, walkTo, sleep } from './lib/pilot.mjs'
-import { campRoute, zones, arc } from './lib/world.mjs'
+import { play, until, sub, add, walkTo, walkAround, sleep } from './lib/pilot.mjs'
+import { campRoute, zones, zonePoint, arc } from './lib/world.mjs'
 
 const checks = []
 const check = (name, ok, detail = '') => {
@@ -133,6 +133,27 @@ const stands = await shoot(1.75)
 check('a shot 1.75 m high passes over him crouched', over.fired && !over.hit, JSON.stringify(over))
 check('one 0.9 m high hits him', low.fired && low.hit, JSON.stringify(low))
 check('standing, 1.75 m hits him', stands.fired && stands.hit, JSON.stringify(stands))
+
+// ---- a jump at the relay's barrel climbs it, and its top carries him
+const relay = zonePoint(zones.relay), front = relay(-11, -2.5), barrel = relay(-8, -2.5)
+b.steer = walkAround(b, () => front, 0.5)
+check('Bo walks to the relay', await until(() => len3(flat(sub(front, b.me().pos), norm3(front))) < 0.7, 90000))
+const to = () => norm3(flat(sub(barrel, b.me().pos), norm3(b.me().pos)))
+const bo = (go, mask = 0) => { b.steer = () => [[0, go, ...to()], mask] }
+bo(1)   // up to it, and against it
+await sleep(1500)
+const ground = len3(b.me().pos), rose = (s) => len3(s.pos) - ground
+const start = a.log.length
+bo(1, ACTION.JUMP)
+await until(() => (a.ents.get(b.id).flags & MOVE_MASK) === MOVE.CLIMBING, 2000)
+bo(0)
+await sleep(1500)
+const all = a.log.slice(start), climbed = all.filter((s) => s.move === MOVE.CLIMBING)
+check('a jump at a barrel climbs it', Math.abs(climbed.length - 13) <= 1, `${climbed.length} ticks seen`)
+check('he stands on it, 0.95 m up', all.slice(-10).every((s) => Math.abs(rose(s) - 0.95) < 0.15 && s.flags & FLAG.GROUNDED && s.move === 0), `${rose(all.at(-1)).toFixed(2)} m`)
+b.steer = () => [[0, 1, ...norm3(flat(sub(barrel, front), norm3(barrel)))], 0]
+await sleep(1000)
+check('and walks off it to the ground', a.log.at(-1).flags & FLAG.GROUNDED && rose(a.log.at(-1)) < 0.5, `${rose(a.log.at(-1)).toFixed(2)} m`)
 
 for (const c of [a, b]) c.ws.close()
 console.log(checks.every(Boolean) ? `OVERALL: PASS (${checks.length} checks)` : 'OVERALL: FAIL')

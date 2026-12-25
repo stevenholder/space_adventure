@@ -177,8 +177,8 @@ Constants:
   the porter, a conversation for the courier and runner). Other entities
   send zero in these bits. The activities have no inventory effects.
   Of a player (type `0x0001`, neither `dead` nor `downed`) the bits `0x10`, `0x40` and `0x80` together are its
-  move (#496): `0x40` crouched, `0x80` rolling, `0xc0` sliding; none of them standing. While one is set
-  `sprinting` is clear. `0x50` drags somebody. Reserved: `0x10` climbing. Of a downed player `0x10` is
+  move (#496): `0x40` crouched, `0x80` rolling, `0xc0` sliding, `0x10` climbing; none of them standing. While one is set
+  `sprinting` is clear. `0x50` drags somebody. Of a downed player `0x10` is
   incapacitated and `0x40` held by somebody who drags it.
   Cruise drive (#342): on a **ship** (`0x0002`) the
   same two bits mean `0x40` cruising and `0x80` charging, never both. A reader
@@ -278,7 +278,6 @@ Constants:
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
   `0x0027` `grab` and `0x0028` `let_go`: "Soft death".
-  *Reserved, built by its own pull request* ([MOVES.md](MOVES.md)): the row flag `0x10` of a player.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.

@@ -1163,7 +1163,7 @@ namespace SpaceAdventure.Game
                     view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
                 Carry(view, !downed && !_drags.ContainsKey(id));
-                if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null && !(view.Type == EntityType.Player && Sim.Move.Dashing(kv.Value.Move)))
+                if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null && !(view.Type == EntityType.Player && kv.Value.Move > Sim.Move.Crouch))
                 {
                     view.StepDist += view.Speed * dt;
                     if (view.StepDist > (view.Speed > CharacterAnim.SprintAt ? 1.0f : 0.75f))

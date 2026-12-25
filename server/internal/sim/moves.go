@@ -1,4 +1,4 @@
-// The moves of a body on foot beside walking: crouch, slide and roll
+// The moves of a body on foot beside walking: crouch, slide, roll and climb
 // (docs/MOVES.md). Step carries them in State; client/shared/Sim/Moves.cs is
 // the same rules in the same order.
 package sim
@@ -16,6 +16,7 @@ const (
 	MoveCrouch
 	MoveSlide
 	MoveRoll
+	MoveClimb
 )
 
 const (
@@ -28,6 +29,11 @@ const (
 	RollTicks      = 14  // roll_ticks
 	RollSpeed      = 6.5 // roll_speed, m/s
 	MoveWaitTicks  = 20  // move_wait: after a slide or roll, before the next
+	ClimbMin       = 0.5 // climb_min: m, the ledge over the feet
+	ClimbMax       = 1.3 // climb_max
+	ClimbReach     = 0.6 // climb_reach: m ahead, along the facing
+	ClimbTicks     = 14  // climb_ticks: up first...
+	ClimbOver      = 6   // ...and forward in the last of them
 	MoveStopped    = 1.5 // m/s left after the colliders: something stopped it
 
 	crouchHeight, crouchEye = 1.3, 1.1
@@ -65,12 +71,17 @@ func (s *State) MoveFlags() uint8 {
 		return protocol.FlagSliding
 	case MoveRoll:
 		return protocol.FlagRolling
+	case MoveClimb:
+		return protocol.FlagClimbing
 	}
 	return 0
 }
 
 // Dashing: a slide or a roll runs, and it moves the body.
 func (s *State) Dashing() bool { return s.Move == MoveSlide || s.Move == MoveRoll }
+
+// HandsBusy: no shot and no swing, a roll or a climb has the hands.
+func (s *State) HandsBusy() bool { return s.Move == MoveRoll || s.Move == MoveClimb }
 
 // EndMove stands the body up; after a slide or a roll the wait starts.
 func (s *State) EndMove() {
@@ -83,13 +94,19 @@ func (s *State) EndMove() {
 // stepMove decides this tick's move (docs/MOVES.md, "Crouch, slide, roll").
 // wish is the direction asked for, any length; sprint and jump are what is
 // left of those bits after aim and load.
-func stepMove(s *State, mask uint16, load uint8, wish, up Vec, m mode, sprint, jump bool) {
+func stepMove(s *State, mask uint16, load uint8, wish, up Vec, m mode, sprint, jump bool, cs []protocol.Collider) {
 	if !s.Dashing() && s.MoveWait > 0 {
 		s.MoveWait--
 	}
 	if load != LoadFree && load != LoadOver {
 		s.EndMove()
 		return
+	}
+	if s.Move == MoveClimb {
+		if s.MoveTicks > 0 {
+			return
+		}
+		s.EndMove()
 	}
 	if s.Dashing() {
 		if s.MoveTicks > 0 && m == modeGround && !(s.Move == MoveSlide && jump) {
@@ -111,6 +128,9 @@ func stepMove(s *State, mask uint16, load uint8, wish, up Vec, m mode, sprint, j
 			return
 		}
 	}
+	if m == modeGround && jump && s.tryClimb(up, cs) {
+		return
+	}
 	switch {
 	case !crouch || m == modeGround && jump:
 		s.Move = MoveNone
@@ -129,4 +149,108 @@ func (s *State) dash(up Vec) {
 	}
 	s.MoveTicks--
 	s.Vel = s.MoveTo.Scale(speed)
+}
+
+// tryClimb begins a climb when a ledge is in front of a body on the ground:
+// the highest box or tread top over the point climb_reach ahead, between
+// climb_min and climb_max over the feet and no steeper than max_slope, with
+// room for the chest sphere on the way up, across and there.
+func (s *State) tryClimb(up Vec, cs []protocol.Collider) bool {
+	at := s.Pos.Add(s.Facing.Scale(ClimbReach))
+	high := 0.0
+	for i := range cs {
+		n, top, ok := topFace(&cs[i], at, up)
+		if !ok || n.Dot(up) < math.Cos(MaxSlope) {
+			continue
+		}
+		if h := top.Sub(at).Dot(n) / n.Dot(up); h >= ClimbMin && h <= ClimbMax && h > high && overTop(&cs[i], at.Add(up.Scale(h))) {
+			high = h
+		}
+	}
+	if high == 0 {
+		return false
+	}
+	to := at.Add(up.Scale(high))
+	for h := 0.0; ; h += BodyRadius {
+		h = math.Min(h, high)
+		if !roomFor(s.Pos.Add(up.Scale(h)), up, cs) {
+			return false
+		}
+		if h == high {
+			break
+		}
+	}
+	if !roomFor(s.Pos.Add(up.Scale(high)).Add(to).Scale(0.5), up, cs) || !roomFor(to, up, cs) {
+		return false
+	}
+	s.Move, s.MoveTicks, s.MoveTo, s.Vel = MoveClimb, ClimbTicks, to, Vec{}
+	return true
+}
+
+// climb is one tick of a running climb: up first, then forward; at its end
+// the body stands on the ledge.
+func (s *State) climb(up Vec) {
+	left := s.MoveTo.Sub(s.Pos)
+	if s.MoveTicks > ClimbOver {
+		s.Pos = s.Pos.Add(up.Scale(left.Dot(up) / float64(s.MoveTicks-ClimbOver)))
+	} else {
+		s.Pos = s.Pos.Add(left.Scale(1 / float64(s.MoveTicks)))
+	}
+	s.Vel, s.Grounded = Vec{}, true
+	if s.MoveTicks--; s.MoveTicks == 0 {
+		s.EndMove()
+	}
+}
+
+// roomFor: a body with its feet here touches nothing but by a hair (a body
+// that leans on the crate it climbs does).
+func roomFor(feet, up Vec, cs []protocol.Collider) bool {
+	c := feet.Add(up.Scale(BodySphereH))
+	for i := range cs {
+		if hit, _, _ := nearest(c, BodyRadius-0.02, cs[i], up); hit {
+			return false
+		}
+	}
+	return true
+}
+
+// topFace is the face of a box or tread that carries feet: its normal and
+// centre. A tread has its own; a box's is the one that looks up most. False:
+// it has none, or it is too far from p to matter.
+func topFace(c *protocol.Collider, p, up Vec) (n, top Vec, ok bool) {
+	if c.Kind == protocol.ColliderSphere {
+		return
+	}
+	center := Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}
+	half := Vec{float64(c.Half[0]), float64(c.Half[1]), float64(c.Half[2])}
+	if d := p.Sub(center); d.Dot(d) > half.Dot(half)+4 {
+		return
+	}
+	q := Quat{float64(c.Quat[0]), float64(c.Quat[1]), float64(c.Quat[2]), float64(c.Quat[3])}
+	axis, sign := 1, 1.0
+	if c.Kind == protocol.ColliderBox {
+		l := Rotate(Quat{-q[0], -q[1], -q[2], q[3]}, up)
+		for i := range l {
+			if math.Abs(l[i]) > math.Abs(l[axis]) {
+				axis = i
+			}
+		}
+		sign = math.Copysign(1, l[axis])
+	}
+	var out Vec
+	out[axis] = sign
+	n = Rotate(q, out)
+	return n, center.Add(n.Scale(half[axis])), true
+}
+
+// overTop: p, a point on the plane of c's top face, lies within the face.
+func overTop(c *protocol.Collider, p Vec) bool {
+	d := p.Sub(Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])})
+	l := Rotate(Quat{-float64(c.Quat[0]), -float64(c.Quat[1]), -float64(c.Quat[2]), float64(c.Quat[3])}, d)
+	for i := range l {
+		if math.Abs(l[i]) > float64(c.Half[i])+1e-6 {
+			return false
+		}
+	}
+	return true
 }

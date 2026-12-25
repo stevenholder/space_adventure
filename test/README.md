@@ -155,7 +155,7 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t65 shown actions | bare | `SA_START` with `mat.scrap=30`: a bystander is told of a reload, a throw, a reach, work that starts and stops, and of nothing refused | 5 s |
 | t66 login line | as t53, with limits of its own (`limits` in the runner's table); with `GODOT` the real client is one of them | a game for three with more who want in: positions, a connection taken over, a turn, the idle one sent away, a higher limit | 1.5 min |
 | t67 arrival line | as t53, with limits of its own; with `GODOT` the real client is the first in line, `SHOTS=<dir>` needs a display | space takes one ship and two more want in: they hover and keep their places, a turn and its minute, the crossing, the second moves up | 1.5 min |
-| t68 moves | bare | crouch, slide and roll as another player sees them: speeds, ticks, the row's flags, no shot in a roll, and a shot over a crouched player that hits a standing one | 45 s |
+| t68 moves | bare | crouch, slide, roll and climb as another player sees them: speeds, ticks, the row's flags, no shot in a roll, a shot over a crouched player that hits a standing one, and a barrel climbed and stood on | 45 s |
 | t55 station | as t53 | two pilots dock, walk and see each other; one line breaks; one flies home | 2.5 min |
 
 Every server is on Haven, the default world, except where the runner's table

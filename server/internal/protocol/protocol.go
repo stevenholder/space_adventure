@@ -105,6 +105,7 @@ const (
 	FlagDragging uint8 = 0x50
 	FlagRolling  uint8 = 0x80
 	FlagSliding  uint8 = 0xc0
+	FlagClimbing uint8 = 0x10
 	// On a downed player: past crawling, and dragged by somebody.
 	FlagIncap    uint8 = 0x10
 	FlagHeld     uint8 = 0x40

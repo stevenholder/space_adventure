@@ -1724,7 +1724,7 @@ namespace SpaceAdventure.Game
                 (float)li.MoveX, (float)li.MoveY,
                 (float)li.Look.X, (float)li.Look.Y, (float)li.Look.Z,
                 (ushort)li.ActionMask, _seq));
-            if (_predictor.State.Move == Sim.Move.Roll) return;   // no shot or swing in a roll
+            if (Sim.Move.HandsBusy(_predictor.State.Move)) return;   // no shot or swing in a roll or a climb
 
             // Nothing happens without a weapon: the server drops a `fire`
             // from an unarmed player outright, and a muzzle flash anyway is a
@@ -2576,7 +2576,7 @@ namespace SpaceAdventure.Game
             }
             foreach (EntityView v in _views.All)
             {
-                if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except || _views.DraggerOf(v.Id) != 0) continue; // a body that is dragged stops nobody
+                if (v.Root == null || !v.Root.Visible || v.Id == _net.EntityId || v.Id == except || v.Id == ThirdId || _views.DraggerOf(v.Id) != 0) continue; // a body that is dragged stops nobody
                 Vec3 pos = Frame.Where(v.Root.GlobalPosition);
                 if (v.Type == EntityType.Ship && v.Cruising) continue; // it passes through
                 if (v.Type == EntityType.Vehicle || v.Type == EntityType.Ship)

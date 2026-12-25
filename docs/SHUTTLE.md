@@ -176,8 +176,9 @@ The client draws on the screens and the pane; in the file they are dark and clea
 - `vehicles.json` gets the row `ship.shuttle`. New fields, for any vehicle:
   `crew` (the first n seats are an NPC crew's), a seat's `yaw` (degrees from ahead,
   how one sits), and `hull.rooms`: boxes `{center, half, pitch}` that **replace**
-  `hull.box` for people and other vehicles, so one can walk in. Floors are drawn
-  0.55 m lower than their box: a body meets boxes with a sphere of 0.35 m at 0.9 m.
+  `hull.box` for people and other vehicles, so one can walk in. A floor's
+  box ends at the drawn floor: box tops carry feet (MOVES.md, part 5), and the ramp's box
+  reaches into the floor's, so that no step falls between them.
 - `system.json` gets `ferry`: the vehicle, both pads, `flight` and `stand` seconds.
 - `ship` spawn row: public kind `ferry` (`ship.shuttle\0\0ferry`).
 - Event `0x001B` `ferry`, JSON, to everybody in the place on joining and at every

@@ -137,6 +137,8 @@ mode is known:
 - The own client keeps the four values with each input it sent, as it does ω for a ship. On a snapshot
   it takes those of the acknowledged input if the row's flags say the same move, else the row's move
   with 0 ticks left.
+  A server tick that found no input repeats the last one, and the row does not say how many ticks a move
+  has left: the client's count is then one off until that slide or roll ends, 1.5 cm a tick (`t6` allows for it).
 - Seats, orbital training and the station deck's own simulation have none of these moves.
 - An open panel starts no crouch and no roll (Ctrl picks rows in the bags); one that was held stays.
 - Drawn: a body with the clips crouches, slides and rolls; a slide or roll is turned to where it travels.
@@ -154,11 +156,23 @@ Jump with a ledge in front climbs it instead.
 | `climb_ticks` | 14 | 0.7 s: up in the first 8, forward in the last 6 |
 
 - Only from the ground. The ledge is the highest box or tread top over the point `climb_reach` ahead
-  that lies in the range and is no steeper than `max_slope`. The chest sphere must be free over the
-  ledge and over the body on the way.
+  that lies in the range and is no steeper than `max_slope`; a box's top is the face that looks up most.
+  The chest sphere must be free above the body on the way up, halfway across and over the ledge.
+  A sphere (a rock, a body) has no ledge.
+- The bit is a level, as for a jump: held while walking up to a ledge, it climbs on the first tick that
+  has one in reach. Whatever else the input asks for, a climb goes before crouching and jumping, a roll
+  and a slide before a climb. Over weight one climbs too, at the same pace; pinned, downed, dragging or
+  dragged, nobody does, and a climb that has begun ends.
 - While it runs the body goes to `move_to`, without velocity, gravity or colliders, and then stands.
+  No `move_wait` follows it. Its hit height and eye are the standing ones, over feet that rise.
+- What stands is judged at the start: a vehicle that drives off leaves the body to finish in the air and fall.
+- No fire and no swing while it runs, and the drawn gun is lowered.
 - A box carries feet on its top as a tread does, for a body that lands on it or walks on it within
-  `ground_snap`. Before this, a body on a crate sank 0.55 m into it.
+  `ground_snap`: placed benches and chests, props, vehicles and walls alike, if the top is no steeper
+  than `max_slope` and not under the ground. A sloped one adds what it rises in a tick, so a ramp is
+  walked up and down. Before this, a body on a crate sank 0.55 m into it.
+- So a floor's box ends at the drawn floor. The shuttles' floor and ramp were 0.55 m higher to make up for
+  the sinking; their boxes in `vehicles.json` moved down with this change.
 
 ## 6. Incapacitated, grab and drag
 

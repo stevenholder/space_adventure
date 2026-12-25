@@ -30,14 +30,16 @@ export function way (a, b, step = 25) {
 }
 
 const onGround = (d) => { const u = norm3(d), r = sampleRadius(field, u); return u.map((x) => x * r) }
-/** A point on the ground in the camp's own frame (zone.go worldTransform: +x
- * east, +z north, metres). Its gate is the gap in the west wall, x -16, z -2..2. */
-export const campPoint = (() => {
-  const u = zones.camp.dir, n = norm3([0, 1, 2].map((i) => (i === 2 ? 1 : 0) - u[i] * u[2]))
+/** A point on the ground in a zone's own frame (zone.go worldTransform: +x
+ * east, +z north, metres). */
+export const zonePoint = (zone) => {
+  const u = zone.dir, n = norm3([0, 1, 2].map((i) => (i === 2 ? 1 : 0) - u[i] * u[2]))
   const e = [u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]]
   const o = onGround(u)
   return (x, z) => onGround(o.map((v, i) => v + e[i] * x + n[i] * z))
-})()
+}
+/** In the camp's: its gate is the gap in the west wall, x -16, z -2..2. */
+export const campPoint = zonePoint(zones.camp)
 /** The walk from spawn into the camp. 0 is spawn, 1-10 about 27 m apart to the
  * south-west of the camp out of everybody's sight, 11 and 12 round to the front
  * of the gate, the last is the camp's centre: straight in, for whoever comes out
