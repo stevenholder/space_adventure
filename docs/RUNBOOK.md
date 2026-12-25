@@ -312,9 +312,7 @@ an account character; any other `hello` is closed `1008` and counted as
   rig can still buy. A bare server for a harness run wants the same.
 
 Production sets neither. It sets no `SA_WORLD` either, so it loads Haven like
-every other server. The first release without `SA_WORLD=home` IS Haven's launch:
-it needs the owner's approval and the character wipe that goes with it
-([Launch Haven](#launch-haven-357)).
+every other server.
 
 If prod ever needs a guest for a test, port-
 forward and run the test against kind instead; do not set `SA_GUESTS`
@@ -816,30 +814,14 @@ know. `TestWipeKnowsEveryTable` fails first, in the pull request that adds one.
 Proven on kind with production's manifests (CloudNativePG, Postgres 18), with
 the restore. On production only the counts have been read.
 
-## Launch Haven (#357)
+## Haven's launch (#357)
 
-Needs the owner's approval of the launch itself. `SA_WORLD=home` has left
-`deploy/prod/20-server.yaml`, so **the next production release is the launch.**
-Production runs the old planet until then. **Wipe first, then release:** the new
-build then starts on an empty world, and the backup is from before its
-migrations.
-
-1. Rehearse the `main` commit you will release ("Rehearse").
-2. Read the counts (the first form of the wipe above).
-3. Dispatch the production release of that commit ("Release") and wait until it
-   asks for the approval of `deploy`. **Do not approve yet.** It has packed the
-   client and has not touched the cluster.
-4. Wipe, with the count from step 2. The server comes back on the old planet
-   with nobody in it.
-5. Approve. Whoever makes a character between 4 and 5 lands at Haven Port with it.
-6. Check: `/version` is the new build, the server's log says `world haven`, and
-   you can sign in with an old account, make a character and join.
-
-**If the release fails,** the undo brings back the old build on the old planet,
-with no characters. Fix it and release again, no second wipe. To call the launch
-off instead, [restore](#restore-a-backup-over-the-live-database) the wipe's
-backup once the old build runs, and put `SA_WORLD=home` back into
-`deploy/prod/20-server.yaml` on `main` before any other release.
+Done on 2026-12-24: characters and buildings wiped, then the release with Haven;
+accounts stayed. The old 150 m planet is deleted, so no build from after that
+serves it and `SA_WORLD=home` stops a server with an error. **Do not go back to a
+release from before the launch:** it would start the old planet on Haven's
+characters. If it ever has to be, restore a backup from before the launch with
+it.
 
 ## Why there is no NetworkPolicy
 

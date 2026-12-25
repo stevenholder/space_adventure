@@ -5,17 +5,17 @@ implementers build from it; when it and code disagree, **this file wins**.
 
 ## Haven, the starter world (#193, #357)
 
-In [Haven mode](HAVEN.md), completing or skipping private training leads to a
+On [Haven](HAVEN.md), completing or skipping private training leads to a
 shared, PvP-safe world. Players can visit all three settlements and use the
-port without choosing a faction. The existing Home world remains the default
-during development.
+port without choosing a faction. Haven is the only starter world: every server
+loads it.
 
 At Haven Port, F opens one interaction per character. Vex offers starter
 missions, Oru offers the full board, and Mira trades at the market. J shows
 the personal journal anywhere. Accept jobs and deliver scrap through F.
 
 Haven has a 1,500 m radius. The ship switches flight regimes at 110 m above
-the reference sphere with the same 10 m hysteresis as Home. The sector
+the reference sphere with 10 m of hysteresis. The sector
 handoff is separate, at 1,350 m altitude outbound and 1,250 m inbound.
 Haven Station's deck sits 3,850 m above the port. The north-up atlas offers
 a port plan and a regional relief map with voluntary navigation pins. Its
@@ -89,11 +89,9 @@ control back to.
 
 **In scope**
 
-- **One small round world** — a walkable asteroid/mini-planet you can circle on
-  foot, with low-poly terrain, sky, and scattered props. No space, no orbit,
-  no other locations. Small and round is the point: the horizon sits ~23 m
-  away, curvature is visible from the ground, and a lap takes a couple of
-  minutes, so the demo world teaches you the shape of the game in one session.
+- **One small round world** — a walkable planet with low-poly terrain, sky, and
+  scattered props. No space, no orbit, no other locations. (M1 built it with a
+  150 m radius. Since #357 it is Haven, 1,500 m.)
 - **You are a body.** The entity a connection controls is a player character
   with a position on the ground — not a vehicle. This is the permanent shape
   of the game (pillar 2); nothing later has to undo it.
@@ -116,8 +114,7 @@ control back to.
 - Minimal HUD: speed, distance to nearest player, connection state.
 - **Nametags** over remote characters — every player is the same low-poly body,
   so without them the world reads as "a player" rather than "Steve". Plain
-  text, fading out past ~40 m (beyond that the character is a dot on a 23 m
-  horizon anyway), never drawn for your own body.
+  text, fading out past ~40 m (beyond that the character is a dot anyway), never drawn for your own body.
 
 **Parked (explicitly out of M1 scope)**
 
@@ -268,8 +265,8 @@ inside. That is cheap to say and has four consequences that are not:
   for the local player only. Relying on the near clip
   plane to slice the head away instead produces a visible cross-section
   whenever you look down or a wall gets close.
-- **Near clip plane at 0.05 m** (far plane 500 m — nothing is visible past the
-  23 m horizon but the sky and the tall landmarks). A default 0.1 m near plane
+- **Near clip plane at 0.05 m** (far plane 10 km, for the system in the
+  sky). A default 0.1 m near plane
   slices through your own chest when you look straight down.
 - **Looking down shows legs and feet, no torso** (2026-10-06). The local body
   draws only its `legs` mesh and what is worn in the `legs` and `feet` slots,
@@ -335,7 +332,7 @@ shadow holds the gun, the eye never sees two pairs of arms.
   (`fp_lower`), and comes back past 1.25 m.
 
 **No head bob in M1.** Camera bob coupled to a walk cycle is a known nausea
-source and this is a first-person game on a world with a 23 m horizon and a
+source and this is a first-person game on a round world with a
 constantly rotating up vector — there is enough vestibular novelty already.
 Add it later behind a setting if the walk feels weightless.
 
@@ -385,15 +382,15 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | name | value | unit | justification |
 |------|-------|------|---------------|
 | `tick_hz` | 20 | Hz | server **and** client-prediction tick (PROTOCOL); `dt = 1/tick_hz = 0.05 s`, fixed on both ends |
-| `walk_speed` | 4.5 | m/s | brisk human walk; full 942 m lap in ~3.5 min |
-| `sprint_speed` | 7.5 | m/s | ~30 km/h; full lap in ~2.1 min — the demo's "fast" |
+| `walk_speed` | 4.5 | m/s | brisk human walk; the faction settlements are 4:27–5:33 from the port |
+| `sprint_speed` | 7.5 | m/s | ~30 km/h; the faction settlements in 2:40–3:20 |
 | `aim_move_mult` | 0.5 | × | Phase 28: while the aim bit (`0x0008`) is set, on-foot target speed is `walk_speed · aim_move_mult` = 2.25 m/s and the sprint bit is ignored — aim wins. Aiming down sights is a commitment: it tightens the cone and slows you |
 | `accel_ground` | 50 | m/s² | `walk_speed/accel_ground` = 0.09 s from 0 to walk — input registers within a tenth of a second |
 | `friction_ground` | 8 | 1/s | `v *= exp(−friction·dt)` with no move input: to 9 % of speed in 0.3 s — ~3× slower than the accel ramp, so stopping has weight |
 | `accel_air` | 8 | m/s² | 1/6 of `accel_ground` — air control steers, momentum dominates; no friction while airborne |
-| `gravity` | 9.8 | m/s² | 1 g toward the planet centre; jump apex 1.03 m, hang time 0.92 s — readable, not floaty. A real 150 m asteroid pulls ~0.0001 g; that is ignored on purpose, because the game is about walking, not floating. Lower it for a floatier feel — it is a one-value knob. |
+| `gravity` | 9.8 | m/s² | 1 g toward the planet centre; jump apex 1.03 m, hang time 0.92 s — readable, not floaty. A real body of this size pulls next to nothing; that is ignored on purpose, because the game is about walking, not floating. Lower it for a floatier feel — it is a one-value knob. |
 | `jump_speed` | 4.5 | m/s | apex `v²/2g` = 1.03 m, hang time `2v/g` = 0.92 s — clears a `max_step` 0.3 m ledge with margin |
-| `terminal_speed` | 60 | m/s | downward radial-speed clamp; the longest M1 fall (Great Crater rim→floor, 38 m) reaches `sqrt(2·9.8·38)` ≈ 27 m/s, so the clamp is a safety valve, not a feel knob |
+| `terminal_speed` | 60 | m/s | downward radial-speed clamp; a 38 m fall reaches `sqrt(2·9.8·38)` ≈ 27 m/s, so the clamp is a safety valve, not a feel knob |
 | `max_step` | 0.3 | m | step height walked up per step; sprinting up a `max_slope` slope rises `sprint_speed·dt·sin 50°` ≈ 0.29 m per step — just under, so the steepest walkable slope is climbable at full sprint |
 | `max_slope` | 50 | deg | walkability limit; steeper ground is slid (no friction, no walk accel), not climbed |
 | `ground_snap` | 0.15 | m | glue-band margin on top of the per-step downhill drop `|vel|·dt·sinθ`, which the glue condition adds explicitly (`resolve`): the steepest walkable slope (50°) drops `4.5·0.05·sin 50°` ≈ 0.172 m/step at walk and 0.287 m at sprint — the band `0.15 + drop` covers both; on flat ground θ ≈ 0 so the band is exactly 0.15 m and cliff edges stay non-sticky (curvature drop ~0.5 mm → >300× margin, as before) |
@@ -404,21 +401,18 @@ Implementers treat this as spec — every value is named, unit'd, and justified:
 | `eps_degen` | 1e-6 | — | numeric-degeneracy threshold for direction normalization (unit-vector dot products) |
 | `eye_height` | 1.7 | m | camera offset above the foot position (client only — the server sim does not use it) |
 | `near_clip` | 0.05 | m | first-person near plane (client only); a default 0.1 m slices through the player's own chest when looking straight down — see "First-person body" |
-| `far_clip` | 500 | m | first-person far plane (client only); the 23 m horizon bounds what is visible, so 500 m is skybox headroom, not view range |
+| `far_clip` | 10,000 | m | first-person far plane (client only): the horizon is 71 m away, the rest is for the station and the worlds in the sky |
 | `capsule_radius` | 0.4 | m | body collision radius, declared now so M1 prop collision and M2 vehicle collision have a number; M1 terrain collision uses the foot point and must not use this |
 | `capsule_height` | 1.8 | m | body height (client only — the M1 sim does not use it) |
-| `planet_radius` | 150 | m | nominal surface radius — 942 m circumference, ~2 min sprint lap, ~3.5 min walk. Phase 29: read from the planet def (`server/data/planets.json`, `home`: radius 150, seed 1337; in `defs` as `planet`); zones, nodes, structures and the saved player position carry the planet id. One planet still; the def's radius must equal the terrain's compiled radius (boot fails otherwise) until Phase 35 |
-| `radius_min` | 124 | m | wire-encoding floor — deepest crater floor in a valley, with headroom |
-| `radius_max` | 190 | m | wire-encoding ceiling — highest peak on the tallest ridge, with headroom |
-| `face_grid` | 65 | samples | per cube face, per axis; 6 faces → 25,350 samples, ~3.3 m apart at the surface |
+| `planet_radius` | 1,500 | m | the datum: Haven's reference sphere, from `server/data/haven/planets.json` (seed 19308), in `defs` as `planet`. Zones, nodes, structures and the saved player position carry the planet id. The def's radius must equal the terrain's compiled radius (`terrain.HavenRadius`); a server refuses to start otherwise |
+| `radius_min` | 1,470 | m | wire-encoding floor: 30 m under the datum. The deepest water bed is 4 m under it |
+| `radius_max` | 1,725 | m | wire-encoding ceiling. The generator stops at 210 m over the datum. The 255 m span gives 257 codes per metre |
+| `face_grid` | 65 | samples | per cube face, per axis; 6 faces → 25,350 samples, up to ~47 m apart at the surface |
 | `spawn_dir` | (0, 1, 0) | unit | spawn plain sits on the +Y cube face (reserved by the terrain spec); the flat disc is guaranteed by the terrain contract |
 
-Consequences of `planet_radius` worth knowing before tuning it: the horizon
-sits `sqrt(2 · planet_radius · eye_height)` ≈ **23 m** away, other players
-disappear over it at that range, and the ground visibly falls away in every
-direction. That is the demo's whole charm — and also why this world cannot
-double as a realistic planet later. It is a practice world, sized for
-practicing.
+The horizon sits `sqrt(2 · planet_radius · eye_height)` ≈ **71 m** away over
+smooth ground. Hills, masts and the port stand above it and are seen from much
+further.
 
 ### Integrator (binding per-tick step — both ends run this exact order)
 
@@ -691,160 +685,39 @@ must stay smooth through that buffer:
   `jump_speed·dt − ground_snap`) must be re-checked if `sprint_speed`,
   `walk_speed`, `max_slope`, or `ground_snap` changes.
 
-## M1 terrain generation (spec for `netcode`)
+## Terrain generation (Haven)
 
-The asteroid is generated procedurally from `world_seed`: valleys, mountain
-ranges, flat plains, and scattered craters, with loose rocks as props on top.
+`server/internal/terrain/haven.go` builds the ground once at startup from the
+planet's seed (19308) and the server sends the field to every client. No client
+re-derives it, so the noise is not a contract. What must hold is below.
 
-**The algorithm below is advisory; the constraints are binding.** Because the
-server generates the field once and ships it over the wire, no client ever
-re-derives it — so the noise functions do not have to match anything, and
-swapping in a different noise implementation is not a protocol change. What
-must hold is the *character* of the result: the constraints in "Must hold" are
-the actual contract, and `qa` checks those, not the recipe.
+A sample's height over the datum comes from its position on a flat map centred
+on the port (metres along the surface, north up), in this order:
 
-Evaluate per sample direction `d` (a unit vector), producing a radius. Work in
-**3D noise over `d`**, never in per-face 2D — that is what makes the surface
-continuous across the cube seams without any special-casing.
+1. **Base:** 12 m plus two layers of 3D noise over the direction, large rolling
+   ground (±28 m) and grit (±7 m). Noise over the direction, never per face,
+   keeps the cube seams continuous.
+2. **Ridges:** eight placed hills, 70 to 170 m high. The southern volcanic spine
+   and the shoulders around Kiln are among them.
+3. **Water:** the inlet north of the port and the western river. Their bed lies
+   about 3 m under the datum.
+4. **Roads and sites:** the ground is levelled along the roads, around the five
+   regional sites and at the port. A causeway crosses the inlet, a ford the river.
+5. **Limits:** −4 to +210 m, then rounded to the wire's steps of 1/257 m.
 
-```
-r(d) = planet_radius
-     + base(d)                      // large-scale: lowlands vs highlands
-     + ridges(d) · highland_mask(d) // mountain ranges, only in highlands
-     + detail(d)                    // small-scale roughness
-     + craters(d)                   // subtractive bowls + raised rims
-```
+Each zone then levels its own site ("Zones and coordinate spaces").
 
-1. **Base relief** — fractal noise, `base_octaves` at `base_freq`, amplitude
-   `base_amp`. Produces the continent-scale split between low plains and high
-   ground.
-2. **Highland mask** — smoothstep of the base relief around
-   `highland_threshold`. Above it, mountains grow; below it, relief is damped
-   by `plain_damp` to make genuinely flat plains. Without this mask the whole
-   asteroid becomes uniformly lumpy and reads as noise rather than terrain.
-3. **Mountains** — ridged fractal noise (`1 − |noise|`, `ridge_octaves` at
-   `ridge_freq`, amplitude `ridge_amp`), multiplied by the highland mask so
-   peaks form connected ranges with valleys between them rather than isolated
-   spikes.
-4. **Detail** — low-amplitude high-frequency noise so nothing reads as a
-   smooth CG surface. Keep it under `detail_amp`; at 3.3 m sample spacing,
-   anything finer is invisible anyway.
-5. **Craters** — choose `crater_count` centres on the sphere by random
-   rejection sampling with a `crater_min_sep` spacing rule, each with a
-   diameter drawn from `crater_diam`. Apply a bowl-and-rim profile as a
-   function of angular distance `t` (normalised so `t = 1` is the rim):
-   - `t < 1` — bowl: depth `crater_depth_ratio · diameter`, deepest at the
-     centre, easing to zero at the rim
-   - `t ≈ 1` — raised rim of `crater_rim_ratio · diameter`
-   - `t > 1` — ejecta easing to zero by `t = 1.4`
+**Must hold:**
 
-   Craters are applied **after** mountains, so one can cut into a slope and
-   look like it landed there.
-6. **Landmarks** — six unique placed features (below). Applied with `max()`
-   for anything that rises and `min()` for anything excavated, **not** by
-   addition: a landmark states its own absolute radius, so it never stacks with
-   noise amplitude and never threatens the radius budget.
-7. **Spawn plain** — force flat ground within `spawn_flat_radius` of
-   `spawn_dir`, blending out over `spawn_flat_blend`. Applied last so nothing
-   overrides it. Spawning on a 45° mountainside is a bad first five seconds,
-   and this is a demo world whose first five seconds matter.
+- The port, the roads and the sites are walkable, and the port is dry
+  (`TestHavenWorld`, `TestHavenCoast`, `TestHavenArrivalWalk`).
+- Corridors and level pads are wider than one grid cell. Two samples are up to
+  47 m apart, so terrain cannot express anything smaller than about 90 m. Smaller
+  interest comes from props.
+- All radii are inside `[radius_min, radius_max]`.
+- Overhangs are impossible: the field has one height per direction.
 
-### Landmarks
-
-Procedural noise makes terrain *varied*; it does not make it
-*distinguishable*. Two noise valleys look alike, so you cannot navigate by
-them. These six features are placed rather than sampled, and each is unique in
-silhouette so "I'm north of the Spire" is a thing a player can say.
-
-**A landmark must clear the horizon to do its job.** With a 23 m horizon,
-anything at ground level is invisible from 30 m away — so landmarks are
-defined by height first and shape second. An object rising `H` above nominal
-radius is visible from an angular distance of
-`acos(R/(R+H)) + acos(R/(R+eye_height))`:
-
-| landmark | peak/floor radius | rise | visible from | shape |
-|---|---|---|---|---|
-| **The Spire** | 188 m | +38 | 120 m | narrow steep pinnacle, base ⌀ 30 m; the tallest thing on the asteroid and deliberately unclimbable |
-| **Twin Peaks** | 180 / 176 m | +30 | 110 m | two peaks 45 m apart, reads as a pair from every angle |
-| **The Mesa** | 172 m top | +22 | 99 m | flat top ⌀ 40 m, steep sides, one walkable ramp — a summit worth standing on |
-| **The Great Crater** | rim 170 m, floor 132 m | +20 | 96 m | ⌀ 120 m, far larger than any scattered crater; the rim reads as a wall from outside and a ring horizon from inside |
-| **The Notch** | walls 170 m, floor 138 m | +20 | 96 m | a 60 m canyon cut clean through a ridge — a walkable pass, and a gap in the skyline from far off |
-| **Home Beacon** | 165 m | +15 | 87 m | slender pillar, base ⌀ 12 m, 50 m from spawn centre — the "you are home" marker |
-
-Placement: the six sit on the cube-face directions (`±X, ±Y, ±Z`), with `+Y`
-reserved for the spawn plain and its Home Beacon just outside the flat disc.
-Seeded jitter up to 15° varies each world; a minimum separation of 60° is
-enforced so jitter cannot bunch two together and open a hole opposite them.
-Scattered craters reject positions overlapping a landmark footprint.
-
-Coverage, measured over the surface: **66% of the asteroid can see at least one
-landmark**, and the octahedral spread wastes almost nothing (the sum of the
-individual visibility caps is 66.5%, so overlap is ~0). The remaining third
-navigates by ordinary terrain — ridges, the crater rim, the shape of a valley.
-Raising coverage means taller landmarks, and `radius_max` 190 m is the ceiling
-on that, or more of them. 66% is a deliberate number, not a leftover: a world
-where a landmark is visible from *everywhere* has no sense of place.
-
-Parameters (tune freely — none of these is a wire contract):
-
-| name | value | unit | note |
-|------|-------|------|------|
-| `base_freq` | 1.5 | cycles/sphere | large-scale relief |
-| `base_octaves` | 4 | | |
-| `base_amp` | 14 | m | lowland/highland spread |
-| `highland_threshold` | 0.15 | — | base value above which mountains grow |
-| `plain_damp` | 0.35 | — | relief multiplier below the threshold → flat plains |
-| `ridge_freq` | 3.0 | cycles/sphere | mountain range spacing |
-| `ridge_octaves` | 5 | | |
-| `ridge_amp` | 20 | m | peak height above base, before masking |
-| `detail_freq` | 12 | cycles/sphere | |
-| `detail_amp` | 1.2 | m | surface roughness |
-| `crater_count` | 6–12 | | across the whole asteroid |
-| `crater_diam` | 20–60 | m | see the resolution floor below |
-| `crater_depth_ratio` | 0.15 | × diameter | 3–9 m deep — real craters run ~1:5 |
-| `crater_rim_ratio` | 0.05 | × diameter | raised lip |
-| `crater_min_sep` | 1.2 | × summed radii | keeps craters from merging into mush |
-| `spawn_flat_radius` | 25 | m | forced flat disc at spawn |
-| `spawn_flat_blend` | 15 | m | blend band outside it |
-| `landmark_count` | 6 | | one per cube-face direction; see "Landmarks" |
-| `landmark_jitter` | 15 | deg | seeded offset from the base direction |
-| `landmark_min_sep` | 60 | deg | jitter may not bunch two together |
-| `beacon_offset` | 50 | m | Home Beacon distance from spawn centre — clear of the flat disc and its blend band |
-
-**Must hold** (binding — `qa` verifies these against the generated field, not
-against the recipe):
-
-- **≥ 70% of surface samples are walkable** (slope below `max_slope`). The
-  unwalkable remainder should be mountains, deliberately — a world you mostly
-  slide down is not a walking demo.
-- **The spawn disc is flat to within ±0.5 m** and walkable in every direction
-  out of it.
-- **All radii land inside `[radius_min, radius_max]`.** Clamp as a safety net,
-  but a generator that clamps often produces flat-topped mesas and wants its
-  amplitudes lowered instead. The bounds are set from the amplitude budget with
-  headroom, so clamping should be rare:
-
-  | | worst case | |
-  |---|---|---|
-  | low | `150 − base_amp 14 − detail 1.2 − deepest crater 9` | = 125.8 m, inside `radius_min` 124 |
-  | high | `150 + base_amp 14 + ridge_amp 20 + detail 1.2 + tallest rim 3` | = 188.2 m, inside `radius_max` 190 |
-
-  **Re-run this arithmetic whenever an amplitude changes.** Widening
-  `ridge_amp` without widening `radius_max` silently flattens every peak, and
-  it looks like a noise bug rather than an encoding one.
-- **All six landmarks are present, distinct, and ≥ `landmark_min_sep` apart**,
-  and ≥ 60% of sampled surface points can see at least one of them. Their
-  peak/floor radii are absolute, so they are also the easiest thing to check
-  against the radius bounds.
-- **The Home Beacon does not intrude on the spawn flat disc**, and the spawn
-  plain stays flat after landmarks are applied.
-- **No feature smaller than ~7 m** (two samples at 3.3 m spacing) is
-  representable. A 5 m crater simply does not exist in this grid — small
-  surface interest has to come from props, not from terrain. This is the
-  constraint most likely to be discovered the hard way.
-- **Overhangs are impossible** by construction: a radius field has one height
-  per direction. Arches and caves are not a tuning problem, they are a
-  different data structure.
+The names on the ground, the roads and the distances are in [Haven](HAVEN.md).
 
 ### Rocks and surface props (spec for `frontend`)
 
@@ -854,7 +727,7 @@ scatters them identically. They cost the server nothing and the wire nothing.
 
 | name | value | unit | note |
 |------|-------|------|------|
-| `rock_count` | ~400 | | over the whole asteroid |
+| `rock_count` | ~400 | | over the whole planet |
 | `rock_size` | 0.6–1.5 | m | see the collision constraint; the floor rose from 0.3 on 2026-09-29 — the small end read as pebbles (pebbles proper are the client's cluster pass, 0.15–0.45 m, 0–3 per rock) |
 | `rock_variants` | 3 | | `prop.rock.a/b/c` — one silhouette at 400 scales reads as a repeating texture |
 | `rock_slope_max` | 35 | deg | do not scatter onto near-cliff faces |
@@ -864,9 +737,8 @@ scatters them identically. They cost the server nothing and the wire nothing.
   prop collision, and that means the server owns their placement instead.
   (Superseded 2026-10-02: rocks and solid props collide -- "Full collision".)
   A later milestone, not a tuning value.
-- Denser scatter inside crater floors and along ridgelines reads as debris
-  and gives the eye something to judge distance by on a world whose horizon is
-  23 m away.
+- Denser scatter on low ground and along ridgelines reads as debris and gives the
+  eye something to judge distance by.
 
 ## Vehicles and crew (M2 spec)
 
@@ -1177,8 +1049,8 @@ every rule is a formula or a named reference to one.
 
 | name | value | unit | justification |
 |------|-------|------|---------------|
-| `space_radius` | 260 | m | the regime boundary, by RADIUS, not altitude — terrain tops out at 190 m, so the boundary clears every peak by ≥ 70 m and "altitude above ground" never flickers the regime over a mountain |
-| `space_hyst` | 10 | m | hysteresis band: ENTER space at ‖pos‖ ≥ `space_radius + space_hyst/2` (265), LEAVE at ‖pos‖ ≤ `space_radius − space_hyst/2` (255). A hover exactly at the threshold changes regime at most once (C35) |
+| `space_height` | 110 | m | the regime boundary, measured from the DATUM and not from the ground below, so it never flickers over a mountain. Haven's highest ground (up to 210 m) reaches above it: a ship over a peak is in the space regime, and it still collides with the ground |
+| `space_hyst` | 10 | m | hysteresis band: ENTER space at `space_height + space_hyst/2` over the datum (1,615 m from the centre), LEAVE at `space_height − space_hyst/2` (1,605 m). A hover exactly at the threshold changes regime at most once (C35) |
 | `land_speed_max` | 8 | m/s | max inward radial speed at contact that settles; ~vmax/5 — a deliberate flare, not a formality |
 | `bounce_k` | 0.3 | — | a hard landing reflects the radial velocity at this restitution instead of settling: the penalty is the bounce, tunnelling stays impossible either way (the origin-point clamp runs regardless) |
 | `land_grip` | 3 | 1/s | tangential decay while grounded — a landed ship slides to a stop |
@@ -1197,8 +1069,7 @@ the regime it predicts. In space:
   Newton, not a half-life; stopping is reverse thrust.
 - **everything else unchanged**: rotation model, thrust, the `vmax`/boost
   clamps (the clamp is what makes C36's "no drift off the world" cheap — a
-  bounded speed cannot run away), the origin-point collision (vacuously, the
-  terrain is 70 m below the boundary).
+  bounded speed cannot run away), the origin-point collision.
 
 The transition changes NO state but the flag: position, velocity, attitude
 and ω all carry through untouched, which is C35's "no discontinuity" by
@@ -2709,41 +2580,32 @@ colours sampled from the sheets' swatches (the hexes above are those
 samples). No piece gets a look the kits could not have shipped. The
 `ink #10131A` outline goes on both.
 
-Shared planet palette stays beneath both. The ground is flat-shaded
-per triangle from the sampled height, in bands: crater dust
-`#857866`/rust dust `#755C4D` below the 124–190 m range's 0.30 mark,
-sage `#6E8C5C`/moss `#4F6B4A` plains around the 150 m datum, ochre
-`#99825A`/dun `#80705C` highlands from 0.50, pale `#BDBAB3`/frost
-`#9EA1A8` peaks from 0.72; scree `#5C4D42` on anything steeper than
-about half the walkable limit. A seeded 3D noise (~30 m patches, the
-world seed, client-side only) picks between each band's two colours, a
-per-triangle ±6 % value jitter keeps a plain faceted, and the map draws
-the same palette (`TerrainMesh.Shade`). `ink #10131A` outlines on
-everything built (the comic line weight the UI already committed to).
-The terrain is flat-shaded vertex colour, no textures; built things
-carry the kits' PBR trim sheets (2048², `pbr: true`, drawn as authored)
+The ground lies beneath both: one shader (`HavenCoast.cs`) paints meadow, layered
+stone on slopes, dirt trails and gravel yards from position, slope and noise. The
+map draws the same height field. `ink #10131A` outlines on everything built (the comic line
+weight the UI already committed to). Built things carry the kits' PBR trim
+sheets (2048², `pbr: true`, drawn as authored)
 and own art follows the own-art rule above. Rocks: the 400 contract
 placements each get a warm-to-cool tint and 0–3 seated pebbles from a
 second seeded stream, so the same few models do not read as the same
 few rocks (Nature MegaKit rocks from Phase 25; own `rock_a/b/c` until).
 
-### Silhouette and the 23 m horizon
+### Silhouette and the horizon
 
-Eye height on a 150 m planet sees the ground vanish at ~23 m. A POI
-that cannot be seen over the curve does not exist as gameplay. So:
+At eye height the ground falls out of sight about 71 m away. A POI that cannot
+be seen over the curve does not exist as gameplay. So:
 
 - **Every POI carries exactly one mast** — its tallest element, a
   distinct silhouette per POI kind (dish, chimney, antenna cluster,
-  watchtower). Height sets discovery range:
-  `visible ≈ 22.6 m + √(300·h)` → 6 m mast ≈ 65 m, 12 m ≈ 83 m,
-  20 m ≈ 100 m. Standard POI mast: **10–14 m**. Nothing else at the
-  POI exceeds half the mast — one skyline spike per site, so two POIs
-  are never confused on the horizon.
+  watchtower). Its height sets from how far it can be seen over smooth
+  ground: `71 m + √(3000·h)`, so 12 m of mast shows from about 260 m. Standard
+  POI mast: **10–14 m**. Nothing else at the POI exceeds half the mast — one
+  skyline spike per site, so two POIs are never confused on the horizon.
 - Masts glow: a 1-triangle emissive-colored tip in the faction light
   color. At night (most of the planet, most of the time) the tip IS the
   landmark.
-- The compass strip names POIs the moment their mast would be visible,
-  not before — discovery matches sight.
+- A POI is discovered within 84 m of its centre (`scoutDiscoveryMeters`; the
+  Recon skill widens it).
 
 ### The kit of parts (no more stretched boxes)
 
@@ -2797,14 +2659,13 @@ VISUAL. The mapping rule inverts though: the zone names kit placements
 and the colliders are derived from the same layout data, so the wall
 you see and the wall you hit cannot drift apart.
 
-### POI anatomy (what the solver places)
+### POI anatomy
 
-Every POI template declares, in its local frame:
+Every POI declares, in its local frame:
 
 1. **The mast** (landmark, see above) — at the site's visual center.
 2. **An approach** — one obvious opening facing the likeliest arrival
-   bearing; the solver rotates the template so the gate faces the
-   nearest travel corridor (spawn, road, or neighbouring POI).
+   bearing: the nearest travel corridor (spawn, road, or neighbouring POI).
 3. **A cover ring** — waist-high (1.2 m) pieces between the opening and
    the core, spaced 3–6 m, so the fight has geometry: no naked charge,
    no safe snipe.
@@ -2814,19 +2675,15 @@ Every POI template declares, in its local frame:
 5. **Dressing density**: 1 prop cluster per 8×8 m cell, minimum 3
    clusters — an empty compound reads as unfinished, not abandoned.
 
-### Placement (the solver's contract)
+### Placement
 
-The manual site-sweeps in camp.json/range.json become code:
+Sites are placed by hand in the zone files (`server/data/haven/zones/`):
 
-- Clearance: a site must clear every world feature (spawn, zones,
-  landmarks, craters, other POIs) by `flatten_radius + flatten_falloff
-  + 10 m` — the camp.json lesson ("anything the terrain audit checks
-  for has to be in the avoid set") as an algorithm.
-- Slope: mean slope over the flatten disc under 12° before flattening.
-- Spacing: POI masts at least 120 m apart along the surface, so at most
-  one skyline spike per view.
-- Determinism: solver runs from the world seed; same seed, same world.
-  Output is committed zone JSON — reviewed, not runtime magic.
+- Clearance: the levelled discs (`flatten_radius + flatten_falloff`) of two
+  sites stay 10 m apart or more (`TestSitesApart`), and no herd stands within
+  30 m of the spawn or of a site (the defs audit).
+- Slope: pick ground whose mean slope over the disc is under 12° before
+  levelling.
 
 ## Missions and parties (Phase 10)
 
@@ -2864,7 +2721,7 @@ progress and rewards; it asserts none of them.
 | `fetch` | hold N of an item collected from drops | loot pickups | at the board — turn-in CONSUMES the items |
 | `bounty` | kill THE named NPC | that entity's death | on the kill |
 
-Templates live in `server/data/missions.json` (id, type, params, credit
+Templates live in `server/data/haven/missions.json` (id, type, params, credit
 reward) — data, like items and npcs. Personal missions are repeatable
 after completion (the board re-offers them); a cooldown is a template
 field, default none.
@@ -2904,25 +2761,13 @@ camp or outpost raider downs a Scout-armored player in < 6 s).
 
 **Danger banners.** A zone may carry `danger` text and a `danger_radius`
 (m of arc; served in the defs `security` rows): within it the HUD shows the
-text in red under the compass. The camp reads "RAIDER CAMP · five raiders in
-Raider armor fight as a pack · not a starter's fight …" from 75 m, the
-outpost its own from 60 m; the map labels them "Raider camp · DANGER" and
-"Outpost · raiders".
-
-**FIRST STEPS** (`UI/FirstSteps.cs`): a four-stage path on the HUD, the
-current stage only, every line ticked from real state or from what the
-server's replies showed (remembered per character in
-`user://first_steps.cfg`): 1 GEAR UP (scrap → crude drill → ore → First
-Scrap / sell → a Scout piece worn), 2 FIRST FIGHT (steel at the forge → a
-Pocket Pulser → Pest control → a repair), 3 A BASE THAT WORKS (workbench →
-chest → a haul through the shared rover hold → smelter → linked chests →
-an armor piece from its ingots), 4 CONTESTED GROUND (bank → an attachment
-in the gunsmith → a party → Thin the herd).
+text in red under the compass. Haven has no such zone; the raider camp and the
+outpost of the test world (`test/world/zones/`) do.
 
 ### Bounties — the limited missions
 
 - **One live at a time.** The mission system spawns a named bounty NPC
-  (`npc.warlord`: tougher, meaner, generous loot) at a solver-eligible
+  (`npc.warlord`: tougher, meaner, generous loot) at an eligible
   POI, and BROADCASTS a `priority_offer` — every HUD raises the toast,
   the journal shows it, anyone may accept from anywhere. First
   `mission_accept` wins; everyone else is refused with `"claimed"`.
@@ -3944,11 +3789,11 @@ so a zone file reads like a flat level, which is the whole point.
 Two details that are easy to get wrong and expensive to find later:
 
 - **`y` is height above the ground, not height above the zone origin.** A zone
-  40 m across on a 150 m planet drops ~5 m at its edge; authoring against the
+  200 m across on a 1,500 m planet drops ~3 m at its edge; authoring against the
   origin plane would bury the far wall.
 - **Each object is oriented by its own local up**, re-derived at its own
   position, not by the zone origin's. Using the origin frame throughout leans
-  the far wall by `40/150` ≈ 15°, which reads as broken from ten metres away.
+  the far wall by `200/1500` ≈ 8°, which reads as broken from ten metres away.
 
 **The site is flattened, not assumed flat.** A zone declares `flatten_radius`
 and `flatten_falloff`; the terrain generator levels the radius field to the
@@ -4105,7 +3950,7 @@ where they spawned, and fight with the same brain, steering, loot and
 respawn rules as a camp grunt. Nothing about an individual mob is new; the
 herd is the unit of authoring and the wander leg is the one new behaviour.
 
-**Data — `server/data/wildlife.json`** (loaded into `defs.Registry.Herds`,
+**Data — `server/data/haven/wildlife.json`** (loaded into `defs.Registry.Herds`,
 file order kept; the defs audit refuses the file rather than the server
 limping on a bad herd):
 
@@ -4124,7 +3969,7 @@ limping on a bad herd):
 | `id` | herd id, `herd.*` | unique |
 | `def` | an NPC archetype id | exists in `reg.NPCs`; `max_health > 0` and `move_speed > 0` (a combatant) |
 | `count` | members | 1–12 |
-| `origin_dir` | unit direction of the herd centre (the `poi` solver's output, pasted and reviewed, exactly like a zone) | finite, non-zero; normalised at load |
+| `origin_dir` | unit direction of the herd centre, placed by hand like a zone | finite, non-zero; normalised at load |
 | `spread` | metres: members are scattered inside this disc around the centre | `>= 0`; for `count > 1`, `>= 1.5 × def radius × sqrt(count)` so members never spawn stacked |
 | `wander` | metres: how far a member strays from its own post while idle; `0` = stands still like a camp NPC | `0 <= wander <= def.leash_radius − 2` |
 
@@ -4321,23 +4166,6 @@ Loot tables live in `server/data/loot.json`: each entry is a list of
 
 M1:
 
-- **Terrain parameters are first guesses.** The generator spec above is
-  structured so the mix (plains vs ranges vs craters) is tunable without
-  touching the wire or the client, but the actual values want a look-at-it
-  pass. Expect `highland_threshold` and `ridge_amp` to move once someone walks
-  around on it.
-- **Is 65×65 per face enough?** At 3.3 m spacing the terrain cannot express
-  anything under ~7 m, which is why rocks are props. If the surface reads as
-  too smooth up close, `face_grid` can rise to 73 before the single-message
-  budget breaks — beyond that, terrain has to be chunked.
-- **Do six landmarks read as six?** They are distinct on paper; whether a
-  player can tell the Mesa from the Great Crater rim at 90 m in flat shading is
-  a look-at-it question. If they blur together, the fix is silhouette contrast
-  (make the Spire thinner, the Mesa wider) before it is more landmarks.
-- **Landmark coverage is 66%** by design. If navigating the remaining third
-  turns out to be frustrating rather than atmospheric, the lever is height —
-  and `radius_max` 190 m caps it, so a serious increase means raising the
-  ceiling and re-running the radius budget.
 - **Coyote time and jump buffering** — omitted from the M1 rules on purpose.
   Both are cheap and both are the difference between "responsive" and "this
   feels bad"; decide after the first feel pass, as a rule-table addendum.

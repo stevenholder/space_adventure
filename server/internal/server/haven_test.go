@@ -4,7 +4,6 @@ import (
 	"math"
 	"testing"
 
-	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/terrain"
 )
@@ -102,9 +101,5 @@ func TestHavenWorld(t *testing.T) {
 				t.Fatalf("not enough wildlife for %s", m.ID)
 			}
 		}
-	}
-	home, err := defs.Load()
-	if err != nil || home.Planet.ID != "home" || home.Zones["relay"].SafeRadius >= math.Pi*150 {
-		t.Fatal("prototype leaked into Home")
 	}
 }

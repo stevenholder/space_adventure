@@ -12,18 +12,12 @@ structural reference; `docs/PROTOCOL.md` is your wire contract.
   - Authoritative fixed-tick simulation (20 Hz): tick loop, entity/component
     store, determinism given (world seed, input stream).
   - Terrain: generate the cube-sphere radius field (six faces) procedurally
-    from the world seed at startup per GDD "M1 terrain generation" — base
-    relief, masked mountain ridges, detail, craters, six placed landmarks,
-    forced flat spawn disc — send it on join (PROTOCOL `terrain`), and collide
+    from the planet's seed at startup per GDD "Terrain generation" — send it on join (PROTOCOL `terrain`), and collide
     on-foot movement against it by bilinear sample. No physics engine — the
     ground is six arrays.
-    - Landmarks apply by `max()`/`min()` against absolute radii, never by
-      addition, so they cannot stack with noise and blow the radius budget.
-      Order matters: craters reject landmark footprints, and the spawn plain is
-      applied last.
-    - `world_seed` comes from a `--seed` flag with a fixed default. Never seed
-      from the clock: a new asteroid every restart makes movement impossible to
-      iterate on and bug reports impossible to reproduce.
+    - The seed is data (`server/data/haven/planets.json`). Never seed from the
+      clock: a new planet every restart makes movement impossible to iterate on
+      and bug reports impossible to reproduce.
   - Sanitize `hello.name` (valid UTF-8, trimmed, ≤ 24 bytes, control chars
     stripped, empty → `Player <entity_id>`) and echo it as the `spawn.data`
     payload. It renders on every other player's screen, so it is untrusted

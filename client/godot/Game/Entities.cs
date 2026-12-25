@@ -210,7 +210,7 @@ namespace SpaceAdventure.Game
             EntityType.Player => "player",
             EntityType.Npc => v.Label switch
             {
-                "npc.quartermaster" => Defs?.Planet?.Id == "haven" ? "board" : "shop",
+                "npc.quartermaster" => "board",
                 "npc.mira" => "shop",
                 "npc.dispatcher" => "board",
                 "npc.workbench" => "bench",
@@ -268,9 +268,9 @@ namespace SpaceAdventure.Game
         private string ModelFor(uint id, ushort type, string label, string def)
         {
             if (type == EntityType.Loot && !string.IsNullOrEmpty(def)) return AssetFor(EntityType.Npc, def);
-            if (type==EntityType.Node && label=="node.wreck" && Defs.Planet?.Id=="haven" && _assets.Has("struct.reclaim.engine"))
+            if (type==EntityType.Node && label=="node.wreck" && _assets.Has("struct.reclaim.engine"))
                 return "struct.reclaim.engine";
-            if (type==EntityType.Npc && Defs.Planet?.Id=="haven")
+            if (type==EntityType.Npc)
             {
                 if(label=="npc.quartermaster") return "char.player";
                 if(label=="npc.dispatcher") return "char.player.f";
@@ -1282,7 +1282,7 @@ namespace SpaceAdventure.Game
                 }
                 if (asset=="struct.reclaim.engine")
                     model.RotationDegrees = new(0, 148 + 32*(id%3), 0);
-                if(type==EntityType.Npc && Defs.Planet?.Id=="haven")
+                if(type==EntityType.Npc)
                 {
                     view.Look=HavenLook.For(label);
                     view.Look?.Prepare(view,_assets);

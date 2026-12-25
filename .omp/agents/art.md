@@ -34,25 +34,16 @@ No ship in M1 (`docs/ROADMAP.md`): the player is a body walking on a planet.
   the camera is inside it.
 - Terrain geometry is not yours — the server generates the cube-sphere radius
   field and the client meshes it. You own the terrain material and palette.
-- The world is a **small round asteroid** (150 m radius): the horizon is ~23 m
-  away and the ground curves away visibly. Design for that — no distance fog
-  hiding a horizon that is already close, and props sized so a 1.8 m character
-  reads correctly against a very tight curve.
+- The world is **Haven**, a round planet of 1,500 m radius: the horizon is ~71 m
+  away over smooth ground (GDD "Silhouette and the horizon").
 - Props (rocks, scattered debris) are scenery in M1: no collision against them,
   so they must not look like cover you can hide behind. The GDD caps rocks at
   1.5 m for exactly this reason — model boulders only when prop collision
   exists.
 - Rocks want **2–3 size-graded variants**, not one scaled up and down: 400 of
-  the same silhouette at different scales reads as a repeating texture on a
-  world this small.
-- The terrain has craters, ridges, flat plains and six named landmarks (GDD
-  "M1 terrain generation"). The material has to make those legible in flat
-  shading — slope or height-banded colour rather than one flat albedo, or the
-  relief vanishes and the asteroid looks like a smooth ball.
-- **Landmarks are the navigation system**, and they are read at 90–120 m as
-  silhouettes against the sky. Whatever the material does, it must not flatten
-  the Spire, the Mesa and the Great Crater rim into the same grey lump at
-  distance — that is the one thing that would make them fail at their job.
+  the same silhouette at different scales reads as a repeating texture.
+- The terrain has ridges, water, roads and level sites (GDD "Terrain
+  generation"). The material has to make them legible.
 - Props are placed **on a sphere**: anything with an obvious up (a tree, a
   marker) is oriented radially by the client, so model it up-along-`+Y` at the
   origin and let placement rotate it.

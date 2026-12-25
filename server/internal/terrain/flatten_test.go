@@ -6,7 +6,7 @@ import "testing"
 // origin radius exactly (GDD "Static colliders" -> "The site is flattened,
 // not assumed flat").
 func TestFlattenOrigin(t *testing.T) {
-	f := Generate(1337)
+	f := GenerateHaven(19308)
 
 	const face, row, col = FacePZ, 10, 20
 	v := 2*float64(row)/(FaceGrid-1) - 1
@@ -26,7 +26,7 @@ func TestFlattenOrigin(t *testing.T) {
 // TestFlattenBeyondFalloffUnchanged: a sample whose arc distance exceeds
 // radius+falloff is bit-identical to its pre-flatten value.
 func TestFlattenBeyondFalloffUnchanged(t *testing.T) {
-	f := Generate(1337)
+	f := GenerateHaven(19308)
 
 	const originFace, originRow, originCol = FacePZ, 32, 32
 	ov := 2*float64(originRow)/(FaceGrid-1) - 1
@@ -50,7 +50,7 @@ func TestFlattenBeyondFalloffUnchanged(t *testing.T) {
 // +X/+Y edge, where DirOf(FacePX, 1, v) == DirOf(FacePY, 1, v) for every
 // row v — must still agree after flattening a region that straddles it.
 func TestFlattenSharedEdgeConsistency(t *testing.T) {
-	f := Generate(1337)
+	f := GenerateHaven(19308)
 
 	// Origin sits exactly on the shared edge (mid-row), so the flattened
 	// region straddles both faces' copies of it.
@@ -73,7 +73,7 @@ func TestFlattenSharedEdgeConsistency(t *testing.T) {
 // TestFlattenZeroRadiusNoOp: radius 0 (with falloff 0) must be a no-op —
 // the field is bit-identical afterwards.
 func TestFlattenZeroRadiusNoOp(t *testing.T) {
-	f := Generate(1337)
+	f := GenerateHaven(19308)
 	before := *f // Field is a plain value type of arrays/slices header; copy fields we compare.
 
 	originDir := DirOf(FacePX, 0.3, -0.2)

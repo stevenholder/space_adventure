@@ -86,7 +86,7 @@ func TestSpawn(t *testing.T) {
 }
 
 func TestWalkSpeedFlat(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	s := SpawnState(f)
 	prev := s.Facing
 	for i := 0; i < 100; i++ {
@@ -108,7 +108,7 @@ func TestWalkSpeedFlat(t *testing.T) {
 }
 
 func TestSprintSpeed(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	s := SpawnState(f)
 	prev := s.Facing
 	for i := 0; i < 30; i++ {
@@ -120,7 +120,7 @@ func TestSprintSpeed(t *testing.T) {
 }
 
 func TestBackwardFullSpeed(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	s := SpawnState(f)
 	prev := s.Facing
 	for i := 0; i < 30; i++ {
@@ -135,7 +135,7 @@ func TestBackwardFullSpeed(t *testing.T) {
 }
 
 func TestJumpApexAndAirtime(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	s := SpawnState(f)
 	prev := s.Facing
 	maxH := 0.0
@@ -147,7 +147,7 @@ func TestJumpApexAndAirtime(t *testing.T) {
 			in.ActionMask = ActionJump
 		}
 		prev = Step(&s, in, prev, f, DT)
-		if h := s.Pos.Len() - 150; h > maxH {
+		if h := s.Pos.Len() - terrain.HavenRadius; h > maxH {
 			maxH = h
 		}
 		if i > 0 && !s.Grounded {
@@ -182,7 +182,7 @@ func TestJumpApexAndAirtime(t *testing.T) {
 // never below the surface, never airborne, radial velocity zeroed — while
 // it accelerates downhill; Grounded stays false above max_slope.
 func TestSlideOverSteep(t *testing.T) {
-	f := rampFieldY(150, 200) // 53° slope at the face centre — unwalkable
+	f := rampFieldY(terrain.HavenRadius, 2000) // 53° slope at the face centre — unwalkable
 	up := Vec{0, 1, 0}
 	r := f.SampleRadius(up)
 	s := State{
@@ -226,7 +226,7 @@ func TestSlideOverSteep(t *testing.T) {
 // zero airborne ticks, h ≈ 0, and Grounded true (49° ≤ max_slope) for the
 // whole walk.
 func TestWalkDownSlopeNoHop(t *testing.T) {
-	f := slopeFieldY(150, 48.4*math.Pi/180) // measures ≈49.4° — walkable
+	f := slopeFieldY(terrain.HavenRadius, 48.4*math.Pi/180) // measures ≈49.4° — walkable
 	up := Vec{0, 1, 0}
 	s := State{
 		Pos:      up.Scale(f.SampleRadius(up)), // face centre, on the surface
@@ -274,19 +274,19 @@ func TestWalkDownSlopeNoHop(t *testing.T) {
 // TestWallSlideCliff: a step above max_step is a wall — wallSlide stops the
 // body at first contact instead of letting it pass through.
 func TestWallSlideCliff(t *testing.T) {
-	f := flatField(150)
-	// Cliff on the +Y face: rows ≥ 32 (v ≥ 0) rise 10 m over one grid cell.
+	f := flatField(terrain.HavenRadius)
+	// Cliff on the +Y face: rows ≥ 32 (v ≥ 0) rise 100 m over one grid cell (47 m).
 	for row := 32; row < terrain.FaceGrid; row++ {
 		for col := range terrain.FaceGrid {
-			f.Radii[terrain.FacePY][row*terrain.FaceGrid+col] = 160
+			f.Radii[terrain.FacePY][row*terrain.FaceGrid+col] = terrain.HavenRadius + 100
 		}
 	}
-	// Start 9 m short of the cliff, walking toward it (+Z on the +Y face).
-	a := 0.06
+	// Start 4 m short of the cliff, walking toward it (+Z on the +Y face).
+	a := 0.034
 	d := Vec{0, math.Cos(a), -math.Sin(a)}
 	facing := terrain.Normalize(tangential(Vec{0, 0, 1}, d))
 	s := State{
-		Pos:      d.Scale(150),
+		Pos:      d.Scale(terrain.HavenRadius),
 		Vel:      Vec{},
 		Grounded: true,
 		Facing:   facing,
@@ -295,10 +295,10 @@ func TestWallSlideCliff(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		prev = Step(&s, Input{MoveY: 1, Look: facing}, prev, f, DT)
 	}
-	if s.Pos[2] > -4.2 {
+	if s.Pos[2] > -46.4 {
 		t.Fatalf("climbed over the cliff: z=%f", s.Pos[2])
 	}
-	if s.Pos[2] < -5.2 {
+	if s.Pos[2] < -47.4 {
 		t.Fatalf("did not reach the cliff: z=%f", s.Pos[2])
 	}
 	if !s.Grounded {
@@ -385,7 +385,7 @@ func TestDeterminism(t *testing.T) {
 }
 
 func TestOrientationQuat(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	s := SpawnState(f)
 	q := s.OrientationQuat()
 	if n := q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3]; math.Abs(n-1) > 1e-12 {
@@ -403,7 +403,7 @@ func TestOrientationQuat(t *testing.T) {
 	}
 	// Non-trivial azimuth.
 	facing := Vec{math.Cos(0.6), 0, math.Sin(0.6)}
-	s2 := State{Pos: Vec{0, 150, 0}, Facing: facing, Grounded: true}
+	s2 := State{Pos: Vec{0, terrain.HavenRadius, 0}, Facing: facing, Grounded: true}
 	q2 := s2.OrientationQuat()
 	right := terrain.Cross(Vec{0, 1, 0}, facing)
 	if d := dist(Rotate(q2, Vec{1, 0, 0}), right); d > 1e-9 {
@@ -451,7 +451,7 @@ func TestClampLook(t *testing.T) {
 }
 
 func TestFacingHold(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	s := SpawnState(f) // facing (1,0,0)
 	up := Vec{0, 1, 0}
 	// 3° off vertical: |tang| = sin 3° = 0.052 < 0.1 → facing holds.
@@ -474,7 +474,7 @@ func TestFacingHold(t *testing.T) {
 }
 
 func TestInputSanitise(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	// Non-finite axes → 0: the body stands still.
 	s := SpawnState(f)
 	prev := s.Facing
@@ -516,8 +516,8 @@ func TestInputSanitise(t *testing.T) {
 // TestTerminalVelocity: an M1-scale fall (100 m) never reaches terminal
 // speed, so the clamp stays a safety valve (GDD rule table).
 func TestTerminalVelocity(t *testing.T) {
-	f := flatField(150)
-	s := State{Pos: Vec{0, 250, 0}, Vel: Vec{}, Grounded: false, Facing: Vec{1, 0, 0}}
+	f := flatField(terrain.HavenRadius)
+	s := State{Pos: Vec{0, terrain.HavenRadius + 100, 0}, Vel: Vec{}, Grounded: false, Facing: Vec{1, 0, 0}}
 	prev := s.Facing
 	maxFall, landed := 0.0, false
 	for i := 0; i < 400 && !landed; i++ {
@@ -545,8 +545,8 @@ func TestTerminalVelocity(t *testing.T) {
 // vel ← vel − up·(dot(vel,up) + terminal_speed) clamps it to exactly
 // −terminal_speed. Inert in M1 (max fall speed ~27 m/s < 60).
 func TestTerminalClamp(t *testing.T) {
-	f := flatField(150)
-	s := State{Pos: Vec{0, 250, 0}, Vel: Vec{0, -61, 0}, Grounded: false, Facing: Vec{1, 0, 0}}
+	f := flatField(terrain.HavenRadius)
+	s := State{Pos: Vec{0, terrain.HavenRadius + 100, 0}, Vel: Vec{0, -61, 0}, Grounded: false, Facing: Vec{1, 0, 0}}
 	Step(&s, Input{Look: s.Facing}, s.Facing, f, DT)
 	up := terrain.Normalize(s.Pos)
 	// Gravity first: vr = −61 − 9.8·dt = −61.49 < −60; clamp:
@@ -641,7 +641,7 @@ func TestInvariantsRandomWalk(t *testing.T) {
 // GDD "M1 on-foot movement" → "Axis mapping": move_x is +right, along
 // facing × up.
 func TestStrafeDirection(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	s := SpawnState(f)
 
 	up := terrain.Normalize(s.Pos)

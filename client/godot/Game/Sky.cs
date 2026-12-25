@@ -51,7 +51,7 @@ namespace SpaceAdventure.Game
             // Not pure black: pure black reads as a hole.
             for (int i = 0; i < pixels.Length; i += 3) { pixels[i] = 4; pixels[i + 1] = 5; pixels[i + 2] = 9; }
 
-            // The same generator the sim uses, so "seed 1337" means one sky.
+            // The same generator the sim uses, so one seed means one sky.
             Func<double> rand = Sim.Rng.Mulberry32(worldSeed);
 
             // The galactic plane: a random axis from the seed, with the band

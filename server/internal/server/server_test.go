@@ -13,7 +13,6 @@ import (
 	"github.com/gorilla/websocket"
 
 	"space-adventure/server/internal/protocol"
-	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -92,9 +91,6 @@ func (c *wsClient) nextOf(t *testing.T, want uint16) []byte {
 // testDir is the test world's folder (its README says what is where).
 var testDir = os.DirFS("../../../test/world")
 
-// A row that a test writes without a planet is on Haven.
-func init() { store.DefaultPlanet = "haven" }
-
 // newTestWorld is Haven with the camp, the range, the herds and the contested
 // ground that the tests need.
 func newTestWorld() (*Server, error) { return NewWorld(testDir) }
@@ -163,7 +159,7 @@ func TestJoinSnapshotAndAck(t *testing.T) {
 		t.Fatalf("terrain payload does not round-trip (%d vs %d bytes)", len(re), len(terr))
 	}
 
-	// The world contains NPCs and targets placed from server/data/zones, so a
+	// The world contains NPCs and targets placed from server/data/haven/zones, so a
 	// joining client receives a spawn for each of them alongside its own. The
 	// property that matters is that THIS client's body arrives, not that the
 	// world is empty — asserting "the first spawn is mine" made a test of the

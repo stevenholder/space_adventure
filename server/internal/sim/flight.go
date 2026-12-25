@@ -30,7 +30,7 @@ const (
 	AngvelMaxRoll    = 2.0
 	AngvelTau        = 0.15
 
-	SpaceRadius  = 260.0
+	SpaceHeight  = 110.0 // above the datum
 	SpaceHyst    = 10.0
 	LandSpeedMax = 8.0
 	BounceK      = 0.3
@@ -182,9 +182,9 @@ func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	switch {
 	case ground.Deck != nil:
 		s.Space = false // over a deck it flies as over a planet, and lands
-	case pos.Len() >= ground.Datum()-terrain.PlanetRadius+SpaceRadius+SpaceHyst/2:
+	case pos.Len() >= ground.Datum()+SpaceHeight+SpaceHyst/2:
 		s.Space = true
-	case pos.Len() <= ground.Datum()-terrain.PlanetRadius+SpaceRadius-SpaceHyst/2:
+	case pos.Len() <= ground.Datum()+SpaceHeight-SpaceHyst/2:
 		s.Space = false
 	}
 

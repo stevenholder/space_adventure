@@ -1036,7 +1036,7 @@ namespace SpaceAdventure.Game
             _sheetView = new CharacterView(_ui.Root, _character, _skills, _icons, _assets, NextCmdSeq, b => _net.Send(b));
             _sheetView.SelfLabel = () => _views.LabelOf(_net.EntityId);
             _promptView = new PromptView(_ui.Root);
-            _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NearestBoard, NextCmdSeq, b => _net.Send(b));
+            _journalView = new JournalView(_ui.Root, _missionLog, _partyState, NextCmdSeq, b => _net.Send(b));
             _journalView.Carried = _character.Count;
             _journalView.PinName = () => _map.Pin?.Name;
             _journalView.TogglePin = name =>
@@ -1044,7 +1044,6 @@ namespace SpaceAdventure.Game
                 foreach (var stop in HavenStops())
                     if (stop.Name == name) { _map.TogglePin(stop); break; }
             };
-            _journalView.OnHaven = () => _character.Defs?.Planet?.Id == "haven";
             _journalView.HuntAction = () => Haven.PestAction(_character, !Flag("-uiNoMarkers"));
             _partyView = new PartyView(_ui.Root, _partyState, () => _character.Defs?.Places, NearbyPlayers, NextCmdSeq, b => _net.Send(b));
             _partyFrames = new PartyFrames(_ui.Root);
@@ -1521,7 +1520,7 @@ namespace SpaceAdventure.Game
                     _noticeUntil = Clock.Now + 2;
                     break;
                 case EntityType.Npc when _views.TryGet(_interact.Target, out var tv) &&
-                    (tv.Label == "npc.dispatcher" || (tv.Label == "npc.quartermaster" && _character.Defs.Planet?.Id == "haven")):
+                    tv.Label is "npc.dispatcher" or "npc.quartermaster":
                     OpenJournal(tv.Id);
                     break;
                 case EntityType.Vehicle:
@@ -1826,7 +1825,7 @@ namespace SpaceAdventure.Game
                     if (_mesh) TravelDefs(defs); // Travel.cs
                     SkyDefs(defs);
                     // The surface handshake sends terrain before planet definitions.
-                    if (defs.Planet?.Id == "haven" && _planet != null && !_planet.HasNode("TidalFlats"))
+                    if (_planet != null && !_planet.HasNode("TidalFlats"))
                         LoadStage(HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed,
                             HavenGrove.Create(_assets, _terrain, _net.WorldSeed, _rocks.Colliders)));
                     // The wallet and the worn set are only ever pushed in a
@@ -2207,7 +2206,7 @@ namespace SpaceAdventure.Game
             }
             yield return 20;
             var surface = new ArrayMesh();
-            foreach (int stage in TerrainMesh.Build(surface, _terrain, _material, _net.WorldSeed))
+            foreach (int stage in TerrainMesh.Build(surface, _terrain, _material))
                 yield return stage;
             _planet?.QueueFree();
             _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
@@ -2314,7 +2313,7 @@ namespace SpaceAdventure.Game
                 _character.HeldWeapon?.Magazine ?? 0);
             _hudView.SetCredits(_character.Credits);
             _hudView.SetCarry(_character.Gear.Kg, _character.Gear.Cap, _character.Gear.Load);
-            FirstStepsFrame(); // the 2026-12-20 playtest: the new player's pointer (Boot.Playtest.cs)
+            HintsFrame(); // Boot.Playtest.cs
             // Phase 28: a gun's crosshair opens with the predicted cone (the
             // server's rule, GameCore ConeOfFire) and fades out as the sights
             // come up; a blade or empty hands keep the closed plus.
@@ -2339,7 +2338,7 @@ namespace SpaceAdventure.Game
             var markers = new List<(string, double)>(1);
             Vector3 myPos = Frame.ToGodot(me.Pos);
             // A chosen destination takes precedence. Local services and landmarks stay on the map.
-            if (_here?.Space != true && _map.Pin is { } pin && _character.Defs?.Planet?.Id == "haven")
+            if (_here?.Space != true && _map.Pin is { } pin && _character.Defs?.Planet != null)
             {
                 float distance = pin.Distance(myPos,(float)_character.Defs.Planet.Radius);
                 if (distance > 2)
@@ -2473,18 +2472,18 @@ namespace SpaceAdventure.Game
             _hudView.SetLog(_hud.DebugOpen ? _hud.Lines : System.Array.Empty<string>());
             _hudView.SetDebug(_hud.DebugText(_net, _predictor, _character));
             _hudView.UpdateHealthBars(_camera, _views, !_map.Open);
-            bool hunting = _character.Defs?.Planet?.Id == "haven" && !ModalOpen && !_selfDowned && !_hud.Dead
+            bool hunting = !ModalOpen && !_selfDowned && !_hud.Dead
                 && _missionLog.Tracked == "mission.cull.wild" && !Flag("-uiNoMarkers");
-            bool services = _character.Defs?.Planet?.Id == "haven" && _here?.Space != true &&
+            bool services = _here?.Space != true &&
                 !ModalOpen && !_selfDowned && !_hud.Dead && _seat == 0 && _viewModel?.Aiming != true && !Flag("-uiNoMarkers");
             _hudView.UpdateWorldLabels(_camera, _views, !_map.Open, hunting, services, _interact.Target);
 
-            if (_map.Open && _character.Defs?.Planet?.Id == "haven")
+            if (_map.Open && _character.Defs?.Planet != null)
             {
                 _map.Guide(HavenStops(), myPos, (float)_character.Defs.Planet.Radius, _character.Defs.Places);
                 _map.Garage(OwnRows(myPos));
             }
-            _map.Draw(_terrain, myPos, Frame.ToGodot(me.Facing), MapMarkers());
+            _map.Draw(_terrain, Frame.ToGodot(me.Facing), MapMarkers());
         }
 
         /// <summary>What stands still in the place: terrain, buildings, rocks, the station. Inside it, the place's own coordinates.</summary>
@@ -2583,7 +2582,7 @@ namespace SpaceAdventure.Game
             {
                 p = Frame.Where(vv.Root.GlobalPosition);
                 v = Vec3.Zero;
-                space = p.Length >= _terrain.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius;
+                space = p.Length >= _terrain.Datum + FlightRules.SpaceHeight;
             }
             else { _hudView.SetFlight(null); return; }
 
@@ -2594,36 +2593,6 @@ namespace SpaceAdventure.Game
             _hudView.SetFlight(pilot
                 ? $"{v.Length,6:F1} m/s   alt {alt,5:F0} m   {air}   PILOT"
                 : $"alt {alt,5:F0} m   {air}   PASSENGER");
-        }
-
-        /// <summary>
-        /// A mast's name from what stands under it: the client knows factions
-        /// (kit style) but not zone ids, and both factions built two sites.
-        /// The dispatcher marks the relay, the wrecks mark the outpost; the
-        /// other colony site is the range and the other scrap site the camp.
-        /// </summary>
-        private string PoiName(Vector3 mast, bool scrap)
-        {
-            if (_character.Defs?.Planet?.Id == "haven")
-            {
-                string name = "Haven";
-                float closest = float.MaxValue;
-                foreach (var (pos, label) in HavenSites())
-                {
-                    float distance = pos.DistanceSquaredTo(mast);
-                    if (distance < closest) { closest = distance; name = label; }
-                }
-                return name;
-            }
-            const float near = 60f;
-            foreach (EntityView v in _views.All)
-            {
-                if (v.Root == null) continue;
-                if (Frame.Site(v.Root).DistanceTo(mast) > near) continue;
-                if (!scrap && v.Type == EntityType.Npc && v.Label == "npc.dispatcher") return "Relay";
-                if (scrap && v.Type == EntityType.Node && v.Label == "node.wreck") return "Outpost · raiders";
-            }
-            return scrap ? "Raider camp · DANGER" : "Range";
         }
 
         private IEnumerable<(Vector3, string)> HavenSites()
@@ -2642,28 +2611,14 @@ namespace SpaceAdventure.Game
             }
         }
 
-        /// <summary>
-        /// Everything on the map: the live entities, plus the spawn point. The
-        /// map is heading-up with no compass rose, so one landmark that never
-        /// moves is what turns "things near me" into "where am I".
-        /// </summary>
+        /// <summary>Everything on the map: the live entities and the sites.</summary>
         private IEnumerable<MapMarker> MapMarkers()
         {
             foreach (MapMarker m in OwnMapMarkers()) yield return m;
-            if (_character.Defs?.Planet?.Id == "haven")
-            {
-                foreach (var m in _views.Markers())
-                    yield return m.Type is EntityType.Npc or EntityType.Node ? new MapMarker(m.Pos,m.Type,"",m.Icon,m.Dim) : m;
-                foreach (var (point, label) in HavenSites())
-                    yield return new MapMarker(point, EntityType.Target, label, "poi");
-                yield break;
-            }
-            foreach (MapMarker m in _views.Markers()) yield return m;
-            Vec3 dir = Step.SpawnDir.Normalized();
-            yield return new MapMarker(Frame.ToGodot(dir * _terrain.SampleRadius(dir)), EntityType.Ship, "Spawn", "spawn");
-            // The POIs by their masts, named: a map is for finding places.
-            foreach (var (pos, scrap) in _structures.Masts)
-                yield return new MapMarker(pos, EntityType.Target, PoiName(pos, scrap), "poi");
+            foreach (var m in _views.Markers())
+                yield return m.Type is EntityType.Npc or EntityType.Node ? new MapMarker(m.Pos,m.Type,"",m.Icon,m.Dim) : m;
+            foreach (var (point, label) in HavenSites())
+                yield return new MapMarker(point, EntityType.Target, label, "poi");
         }
 
         /// <summary>
@@ -2692,18 +2647,15 @@ namespace SpaceAdventure.Game
             }
         }
 
-        /// <summary>The board NPC within interact reach, or 0.</summary>
         private void OpenJournal(uint contact = 0)
         {
-            bool haven = _character.Defs?.Planet?.Id == "haven";
-            if (!haven && contact == 0) contact = NearestBoard();
             _partyView.Show(false);
-            if (haven) _missionLog.Offers.Clear();
+            _missionLog.Offers.Clear();
             _journalView.ShowMissions(contact, _views.LabelOf(contact));
-            if (haven || contact != 0)
-                _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{contact}}}"));
+            _net.Send(Encode.Cmd(NextCmdSeq(), Op.MissionList, $"{{\"npc\":{contact}}}"));
         }
 
+        /// <summary>The board NPC within interact reach, or 0.</summary>
         private uint NearestBoard()
         {
             Vector3 eye = _camera.GlobalPosition;
@@ -3323,7 +3275,7 @@ namespace SpaceAdventure.Game
                 },
                 Craft = () => {
                     _locker.ShowSection("Craft by hand", body => {
-                        if (_character.Defs?.Planet?.Id == "haven" && HavenWorkshopHint(false) is { Length: > 0 } hint)
+                        if (HavenWorkshopHint(false) is { Length: > 0 } hint)
                             body.AddChild(FrontierHud.Line(hint, 17, true));
                         _bagsView.Craft.Fill(body,"hand",0,()=>_locker?.Refresh());
                     });
@@ -4044,7 +3996,6 @@ namespace SpaceAdventure.Game
             Phase33Checks(Check); // Phase 33, Boot.Phase33.cs
             ArmsChecks(Check); // arms pass 4, Boot.Arms.cs
             Phase32Checks(Check); // Phase 32, Boot.Phase32.cs
-            FirstStepsView.SelfCheck(Check);
             HavenGrove.SelfCheck(Check);
             PlaytestChecks(Check); // the 2026-12-20 playtest fixes, Boot.Playtest.cs
             StructureChecks(Check);

@@ -147,7 +147,7 @@ func (s *Server) parkNear(def *defs.Vehicle, at sim.Vec, quat sim.Quat, taken []
 
 // isSpace is whether pos is where a ship is in open space.
 func (s *Server) isSpace(pos sim.Vec) bool {
-	return s.terrain.At(pos).Deck == nil && pos.Len() >= s.terrain.Datum()-terrain.PlanetRadius+sim.SpaceRadius
+	return s.terrain.At(pos).Deck == nil && pos.Len() >= s.terrain.Datum()+sim.SpaceHeight
 }
 
 // freePad is a pad of the station with no ship and nobody on it. Under s.mu.

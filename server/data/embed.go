@@ -13,5 +13,5 @@ package data
 
 import "embed"
 
-//go:embed *.json zones/*.json haven/*.json haven/zones/*.json
+//go:embed *.json haven/*.json haven/zones/*.json
 var FS embed.FS

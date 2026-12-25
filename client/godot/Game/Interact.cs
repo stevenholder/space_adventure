@@ -279,7 +279,7 @@ namespace SpaceAdventure.Game
                     EntityType.Vehicle or EntityType.Ship when Sight != null => VehicleRules.Prompt(InteractKey, Sight(v)) + VehicleRules.LockHint(UI.Binds.Name(UI.Binds.Of("lock")), Sight(v)),
                     EntityType.Player => $"{InteractKey}  ·  invite {v.Label} to party",
                     EntityType.Node => NodePrompt(v),
-                    EntityType.Npc when _character.Defs.Planet?.Id == "haven" && v.Label is "npc.quartermaster" or "npc.dispatcher" =>
+                    EntityType.Npc when v.Label is "npc.quartermaster" or "npc.dispatcher" =>
                         $"{InteractKey}  ·  View missions with {Nice(v.Label)}",
                     EntityType.Npc when v.Label == "npc.mira" => $"{InteractKey}  ·  Trade with Mira",
                     EntityType.Structure => StructurePrompt(InteractKey, _character.Defs, v.Def, v.Label, IsMine(v), v.SitePct, yours: v.Label != "" && v.Label == _views.LabelOf(_selfId)),

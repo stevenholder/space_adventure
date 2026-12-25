@@ -11,7 +11,7 @@ import (
 // The layout of docs/SERVER-MESH.md "Distance and borders": every home world is
 // as far from Haven as the others, and as far from the contested planet.
 func TestSystemLayout(t *testing.T) {
-	reg, err := LoadHaven()
+	reg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}

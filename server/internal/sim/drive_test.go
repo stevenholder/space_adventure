@@ -9,7 +9,7 @@ import (
 )
 
 func newRover(t *terrain.Field) *Ent {
-	pos, quat := SpawnRover(t)
+	pos, quat := SpawnOwnedRover(t, nil)
 	return &Ent{
 		ID:   9000,
 		Kind: EntityKind(protocol.EntityTypeVehicle),
@@ -114,12 +114,12 @@ func TestRoverStaysOnSurface(t *testing.T) {
 	}
 }
 
-func TestSpawnRoverDeterministic(t *testing.T) {
+func TestSpawnOwnedRoverDeterministic(t *testing.T) {
 	f := terrain.GenerateHaven(19308)
-	p1, q1 := SpawnRover(f)
-	p2, q2 := SpawnRover(f)
+	p1, q1 := SpawnOwnedRover(f, nil)
+	p2, q2 := SpawnOwnedRover(f, nil)
 	if p1 != p2 || q1 != q2 {
-		t.Fatal("SpawnRover not deterministic")
+		t.Fatal("SpawnOwnedRover not deterministic")
 	}
 	up := terrain.Normalize(p1)
 	if !f.Walkable(up) {
@@ -133,7 +133,7 @@ func TestSpawnRoverDeterministic(t *testing.T) {
 
 func TestComposeSeatOffsets(t *testing.T) {
 	f := terrain.GenerateHaven(19308)
-	pos, quat := SpawnRover(f)
+	pos, quat := SpawnOwnedRover(f, nil)
 	driver := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 1)
 	pass := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 2)
 	if d := driver.Sub(pos).Len(); math.Abs(d-Vec{0.32, 1.08, 0.20}.Len()) > 1e-9 {
@@ -150,7 +150,7 @@ func TestComposeSeatOffsets(t *testing.T) {
 
 func TestDisembarkStateOnGround(t *testing.T) {
 	f := terrain.GenerateHaven(19308)
-	pos, quat := SpawnRover(f)
+	pos, quat := SpawnOwnedRover(f, nil)
 	s := DisembarkState(testVehicles["vehicle.rover"], f, pos, quat)
 	up := terrain.Normalize(s.Pos)
 	if math.Abs(s.Pos.Len()-f.SampleRadius(up)) > 1e-9 {
@@ -179,7 +179,7 @@ func TestVehicleSeatOf(t *testing.T) {
 // 6 m ahead stops at it -- its hull never reaches past the wall's face --
 // instead of driving through as it did when only the terrain stopped it.
 func TestRoverStopsAtWall(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	e := newRover(f)
 	fwd := Rotate(Quat(e.Quat), Vec{0, 0, 1})
 	up := terrain.Normalize(Vec(e.Pos))

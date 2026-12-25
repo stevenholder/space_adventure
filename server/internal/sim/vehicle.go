@@ -116,40 +116,10 @@ func init() {
 	RegisterStep(EntityKind(protocol.EntityTypeVehicle), StepRover)
 }
 
-// SpawnRover builds the parked rover deterministically (GDD "Ground drive
-// model", "Deterministic spawn"): a candidate rover_spawn_dist from spawn
-// along the spawn bearing, walkable-retry k at +10 m steps, quat basis
-// +X = up × forward. Same field, same rover — bug reports stay
-// reproducible, exactly like the fixed world seed.
-func SpawnRover(t *terrain.Field) (pos Vec, quat Quat) {
-	up0 := terrain.Normalize(terrain.SpawnDir)
-	p0 := up0.Scale(t.SampleRadius(up0))
-	bearing := SpawnState(t).Facing
-
-	cand := up0
-	for k := 0; k < 7; k++ {
-		dist := RoverSpawnDist + 10*float64(k)
-		cand = terrain.Normalize(p0.Add(bearing.Scale(dist)))
-		if t.Walkable(cand) {
-			break
-		}
-	}
-
-	pos = cand.Scale(t.SampleRadius(cand))
-	forward := tangential(bearing, cand)
-	if forward.Len() < EpsDeg {
-		forward = tangential(Vec{0, 0, 1}, cand)
-	}
-	forward = terrain.Normalize(forward)
-	right := terrain.Cross(cand, forward) // +X = up × forward
-	return pos, QuatFromBasis(right, cand, forward)
-}
-
 // SpawnOwnedRover parks an owned rover with no dock to stand at (Phase 24):
-// the world rover's scan — rover_spawn_dist from spawn along the spawn
+// a deterministic scan — rover_spawn_dist from spawn along the spawn
 // bearing, +10 m steps — skipping any walkable slot within padMinSep of an
-// occupied position (the world rover's own spot is one), as SpawnShip does
-// on the pad.
+// occupied position (the public rover's is one), as SpawnShip does on the pad.
 func SpawnOwnedRover(t *terrain.Field, occupied []Vec) (pos Vec, quat Quat) {
 	up0 := terrain.Normalize(terrain.SpawnDir)
 	return padScan(t, up0, SpawnState(t).Facing, RoverSpawnDist, 10, 7, occupied)

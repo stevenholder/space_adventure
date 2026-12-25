@@ -26,9 +26,6 @@ deploy/cluster-state/
 # Build artifacts / regenerable binaries
 server/server
 test/out/server-dump
-test/out/terrain-probe
-test/out/terrain-raw-*.bin
-test/out/t9-stderr.txt
 
 # Raw QA captures / scans (regenerable — result and report JSONs are committed)
 test/out/t23-drive-script.jsonl

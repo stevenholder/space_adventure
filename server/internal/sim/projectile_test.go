@@ -9,7 +9,7 @@ import (
 )
 
 // newProjectile builds a projectile Ent travelling at speed m/s along dir
-// (need not be pre-normalised), far from the flatField(150) terrain surface
+// (need not be pre-normalised), far from the surface of a small ball of ground
 // (|pos| stays >= 200 the whole test) so terrain never interferes.
 func newProjectile(id, owner uint32, pos, dir [3]float64, speed float64, damage, lifeTicks int) *Ent {
 	d := terrainNormalizeTest(dir)
@@ -41,7 +41,7 @@ func newProjectileWorld(colliders []protocol.Collider) (*World, StepCtx, *[]prot
 	ctx := StepCtx{
 		World:     w,
 		Events:    &events,
-		Terrain:   flatField(150),
+		Terrain:   flatField(100),
 		Colliders: colliders,
 		DefOf:     defOf(defsByKey),
 	}

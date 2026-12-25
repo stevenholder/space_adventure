@@ -132,8 +132,8 @@ In order:
    (reputation, switch cooldown/penalty), minor factions, outpost capture as
    the fight loop. No war declarations / base assault yet (owner: "use the
    current faction fighting as our gameplay loop").
-4. **Phase 35 — planets**: Haven is the starter world and the POC planet goes
-   away (#357, owner 2026-12-24); one home planet
+4. **Phase 35 — planets**: Haven is the starter world and the POC planet is
+   gone (#357, owner 2026-12-24); one home planet
    per faction; one contested planet ("mini PlanetSide": one base per faction,
    many outposts/camps fought over by players and NPCs; unaligned players
    hostile to all; outposts = spawn + income + market; vehicles fight). Shard
@@ -184,7 +184,7 @@ Checks on the tree of the Phase 27–33 pull request:
 Done since the first handoff (evidence at the end of `docs/QA-STATUS.md`):
 
 - Loop defaults: gather stops before PINNED; a herd does not respawn on a player; hide drops tuned; gun wear lives on the item; Pest control pays 200 CR. Played in the client: all hold.
-- Stage 3 of the new-player path played through the client by a new account with no `SA_START`: workbench, chests, smelter, linked queue, armor crafted and worn. Starter fight 5 clean wins of 5. Scripts in `test/playtest/`.
+- Stage 3 of the new-player path played through the client by a new account with no `SA_START`: workbench, chests, smelter, linked queue, armor crafted and worn. Starter fight 5 clean wins of 5. (On the old planet; its scripts went with it, #357.)
 - Mission payout shows at once; kill jobs say they pay on the spot; the sheet shows the character name.
 - t34 no longer drifts under load (flight paced by `ack_seq`).
 - Phase 34 spec written (`docs/ROADMAP.md`, C249–C260) with the approved faction identities from `docs/visual/FACTIONS.md`.

@@ -7,6 +7,7 @@ import (
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 // Zones from hit height and the shot's closest approach to the body axis:
@@ -252,7 +253,7 @@ func TestCarryThresholds(t *testing.T) {
 // The movement rule both sims share: over capacity no sprint and × 0.75;
 // pinned, nothing moves.
 func TestLoadMovement(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	speed := func(load uint8, mask uint16) float64 {
 		st := SpawnState(f)
 		var look Vec = st.Facing

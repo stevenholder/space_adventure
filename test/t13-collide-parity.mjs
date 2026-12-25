@@ -48,7 +48,7 @@ execFileSync(
 const goResults = JSON.parse(readFileSync(goOut, 'utf8'))
 const csResults = JSON.parse(readFileSync(csOut, 'utf8'))
 
-// Positions are metres on a 150 m planet and velocities are m/s; 1e-9 is far
+// Positions are metres on a 1,500 m planet and velocities are m/s; 1e-9 is far
 // below anything observable and far above f64 round-off across two languages.
 const TOL = 1e-9
 let fails = 0

@@ -53,9 +53,9 @@ D4 depends on the relay's cost; see "Baseline".
   To open a planet, remove `closed`, give it `leave`, and start its host.
 - Private orbital training is not a place in the mesh. It stays a room of the
   host that accepted the connection ([ORBITAL-SESSIONS](ORBITAL-SESSIONS.md)).
-- `home`, the planet production's saves are on, is a legacy place outside this
-  map. Only a server with `SA_WORLD=home` has it. It ends with the character wipe
-  when Haven replaces it in production (#357).
+- `home`, the 150 m planet from before Haven, is gone (#357). No server can load
+  it. A database may still hold rows that name it: see
+  [A database from the old planet](HAVEN.md#a-database-from-the-old-planet).
 - The place ID is the value of today's `planet` column on `player` and
   `structure`. No second name for the same thing is added.
 - A **sector** is the set of places one process simulates: first `haven`, and
@@ -579,7 +579,7 @@ no `arrival_id` without its committed transfer.
 | Variable | Meaning |
 |---|---|
 | `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres. Development only |
-| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet of `SA_WORLD`, which is `haven` unless it says `home`. `space` is open space; any other place loads Haven's world |
+| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: `haven`. `space` is open space; any other place loads Haven's world |
 | `SA_MESH_ADDR` | where gateways and other hosts reach it |
 | `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it |
 | `SA_MESH_TRAVEL=0` | no ship leaves this host; its border is a wall. Ships from others still arrive |
@@ -707,7 +707,7 @@ p95 of the target.
 `-mesh`, a development switch. Without it the client connects as before.
 
 - The planet stays drawn where it is, from both sides. Its fog and its blue sky
-  fade out between 190 and 400 m from its centre, so the stars show.
+  fade out between 40 and 250 m above its datum, so the stars show.
 - Signed in out there, it draws a smooth ball until the terrain comes ahead.
 - Buildings, people and models of the place are put up one after the other
   while the ship flies on. All at once they stopped the picture for 1.6 s.

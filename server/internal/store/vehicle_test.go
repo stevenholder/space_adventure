@@ -40,7 +40,7 @@ func vehicles(t *testing.T, s *Store) []Vehicle {
 }
 
 func aShip() Vehicle {
-	return Vehicle{ID: "v1", Def: "ship.v1", Owner: "char-kade", OwnerName: "Kade", Planet: "home", Instance: 2, State: VehicleWorld,
+	return Vehicle{ID: "v1", Def: "ship.v1", Owner: "char-kade", OwnerName: "Kade", Planet: "space", Instance: 2, State: VehicleWorld,
 		Pos: [3]float64{0.1, 150.123456789012, -3}, Quat: [4]float64{0, 0.6, 0, 0.8}, Health: 400, Locked: true,
 		Stacks: Stacks{{Item: "mat.parts", Qty: 5}}, Rev: 1, MadeMs: 10, UsedMs: 11}
 }

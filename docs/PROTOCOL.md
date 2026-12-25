@@ -8,8 +8,7 @@ Haven (#193) uses the existing planet ID `haven` in the definitions payload,
 security zone directions for named map sites, and the `haven.*` prop namespace
 for decorative signs, trail posts and gates. No new frame types or fields.
 The existing terrain header carries 1,470 and 1,725 m as its radius bounds
-for Haven (1,500 m datum, 257 codes per metre). Home keeps 124 and 190 m.
-Both use the same 65 × 65 samples per face.
+(1,500 m datum, 257 codes per metre) over 65 × 65 samples per face.
 
 > **Phase 4/5 sections are marked as such.** `board`, `disembark`,
 > `seat_result`, input mode `1` (pilot) and the entity row's
@@ -891,8 +890,7 @@ asset, rarity, value, desc}]` (a look worn by an instance of that item;
 `weapon.pulse` → `dune`, `weapon.smg` → `frost` — the old items
 `weapon.pulse.dune` / `weapon.smg.frost` are gone); per recipe `output.skin`
 (the output instance's skin); top level `planet: {id, name, radius, seed}`
-(the world's planet: `haven`, radius 1500, or `home`, radius 150, on a server
-with `SA_WORLD=home`).
+(the world's planet: `haven`, radius 1500).
 
 Playtest 2026-12-20 adds, additively: `constants.time_scale` (the server's
 `SA_TIME_SCALE`; absent = 1, as in prod): channels, machine jobs and node
@@ -1195,7 +1193,6 @@ hello_ack with the public ID and seed followed by the normal terrain,
 definitions, props, spawns and snapshots. Terrain closes the private view.
 On each deployed public join the server unicasts event 0x0017 (Deployed)
 after self spawn, with the player's entity ID and empty data. The client
-clears this flag on terrain and suppresses the legacy FIRST STEPS card
-when the event arrives. Late station frames on this deployed connection are ignored. No grant
+clears this flag on terrain. Late station frames on this deployed connection are ignored. No grant
 request is needed on reconnect. The visual prop `station.landing` marks
 the relay pad without adding a solid collider.

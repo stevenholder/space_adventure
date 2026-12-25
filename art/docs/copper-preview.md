@@ -19,7 +19,7 @@ The offline scene uses the game registry and sun adjustment with a neutral floor
 
 ## Playable terrain
 
-Put the local top-handle Rivet.glb alongside the three exports and append `--field` to the Node command. Run the playtest driver with `-artDir OUTPUT/original` and `test/playtest/copper-review.pt`. Use an isolated Home server at seed 1337, normal timing, a post-training character with 1154 Mining XP, a Mk II drill and scout gloves. The local preview replaces the drill appearance only. Keep this override separate from normal play.
+Put the local top-handle Rivet.glb alongside the three exports and append `--field` to the Node command. Run the playtest driver with `-artDir OUTPUT/original` and `test/playtest/copper-review.pt`. Use an isolated server on the test world (`SA_WORLD=../test/world`), normal timing, a post-training character with 1154 Mining XP, a Mk II drill and scout gloves. The local preview replaces the drill appearance only. Keep this override separate from normal play.
 
 The readytool command keeps the housing below the hand between channels. The copperviews command cycles the visible models under the same entity and saves four frames per stop. A is the baseline, B through D are the 5000, 2500 and 1000 triangle meshes. The player and server continue running between frames. Check approach, ready, drilling, yield messages, final channel and countdown. Expect four grants of two copper ore each and a total gain of 240 Mining XP. A countdown alone cannot establish that the node actually respawns. This comparison does not choose distance thresholds or measure frame cost.
 
@@ -53,7 +53,7 @@ Frame intervals include logging and process scheduling. GPU time is the viewport
 
 ### Live mining cycle
 
-Use the budget overlay with the normal client playtest driver and an isolated Home server at seed 1337. Use a post-training character with 1154 Mining XP, a Mk II drill and scout gloves. Keep the default time scale and use an unused port. Include these client arguments after the Godot argument separator alongside your local server and test character options.
+Use the budget overlay with the normal client playtest driver and an isolated server on the test world (`SA_WORLD=../test/world`). Use a post-training character with 1154 Mining XP, a Mk II drill and scout gloves. Keep the default time scale and use an unused port. Include these client arguments after the Godot argument separator alongside your local server and test character options.
 
 ```sh
 -artDir OUTPUT/original -playtest test/playtest/copper-cycle.pt -playtestDir CAPTURES -traceRoute

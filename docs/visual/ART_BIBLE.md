@@ -40,7 +40,7 @@ Use the [art archive index](../art-direction/README.md) to find approved frames 
 1. **Light.** Stage a warm key and cool skylight. Retain a readable face under the awning, tread in rover shadows, and a dark outline around active forge metal. Lock exposure for comparisons. Check silhouettes looking both toward and away from the key.
 2. **Sky.** Give the ringed world a sunlit edge consistent with ground shadows. Use a sparse star field above the atmosphere. Keep the brightest horizon away from objective text. Tune atmospheric depth per world.
 3. **Ground.** Use slope and elevation to transition from grass to soil to exposed strata. Run wheel tracks between destinations and taper them at traffic edges. Group blue curled ferns near shelter. Expose copper seams through local rock. Reserve strong glow for active equipment.
-4. **Scale.** On the 150 m starter sphere, test at player eye height and around the far side. Derive up from radial position. Respect the short visible horizon. Mountains in the painting are a larger-world reference. Preserve terrain sampling, collision, harvest nodes and the sky/ground boundary.
+4. **Scale.** On Haven (1,500 m radius), test at player eye height and around the far side. Derive up from radial position. The ground falls out of sight about 71 m away. Mountains in the painting are a larger-world reference. Preserve terrain sampling, collision, harvest nodes and the sky/ground boundary.
 5. **Settlement.** Anchor machinery to footings, route service lines along edges, and leave interaction and rover approaches clear. A chest should be identifiable closed, open or in shadow. Keep the starter relay neutral.
 
 ## Material and modeling rules

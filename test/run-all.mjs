@@ -66,7 +66,6 @@ const TESTS = [
   { name: 't4', file: 't4-despawn.mjs', mode: 'bare', start: STD, min: 3 },
   { name: 't6', file: 't6-prediction.mjs', mode: 'bare', start: STD, dotnet: true, min: 5, world: TEST },
   { name: 't7', file: 't7-sustain.mjs', mode: 'bare', start: STD, min: 4, args: ['run'] },
-  { name: 't9', file: 't9-terrain.py', mode: 'offline', min: 3, python: true },
   { name: 't13', file: 't13-collide-parity.mjs', mode: 'offline', dotnet: true, min: 5 },
   { name: 't14', file: 't14-buy-and-shoot.mjs', mode: 'bare', start: STD, min: 3, world: TEST },
   { name: 't15', file: 't15-persistence.mjs', mode: 'bare', start: 'credits=1000', min: 3 },

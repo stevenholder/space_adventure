@@ -523,7 +523,7 @@ internal static partial class Program
         Check("seq 0 is newer than 65535 (wrap)", Predictor.SeqNewer(0, 65535));
         Check("seq 65535 is not newer than 0 (wrap)", !Predictor.SeqNewer(65535, 0));
 
-        var terrain = TerrainField.FromWire(FlatCodes(65), 150, 150);
+        var terrain = TerrainField.FromWire(FlatCodes(65), TerrainField.HavenRadius, TerrainField.HavenRadius);
         var p = new Predictor();
         p.Seed(terrain, System.Array.Empty<SpaceAdventure.Sim.Collider>());
         Vec3 spawn = p.State.Pos;
@@ -644,14 +644,14 @@ internal static partial class Program
 
     private static void RoverPredictionChecks()
     {
-        // A uniform 150 m sphere: min == max makes every u16 code decode to
+        // A uniform sphere: min == max makes every u16 code decode to
         // the same radius, so terrain contributes nothing but the contact.
         var field = TerrainField.FromWire(
-            new ushort[6 * TerrainField.FaceGrid * TerrainField.FaceGrid], 150, 150);
+            new ushort[6 * TerrainField.FaceGrid * TerrainField.FaceGrid], TerrainField.HavenRadius, TerrainField.HavenRadius);
 
         var start = new RoverState
         {
-            Pos = new Vec3(0, 150, 0),
+            Pos = new Vec3(0, TerrainField.HavenRadius, 0),
             Vel = Vec3.Zero,
             Quat = Quat.FromBasis(new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)),
             Grounded = true,
@@ -811,7 +811,7 @@ internal static partial class Program
     private static void CruisePredictionChecks()
     {
         var zones = new[] { new CruiseZone(new Vec3(0, 0, 40000), 5000), new CruiseZone(new Vec3(0, 0, -3000), 1000) };
-        var terrain = TerrainField.FromWire(FlatCodes(65), 150, 150);
+        var terrain = TerrainField.FromWire(FlatCodes(65), TerrainField.HavenRadius, TerrainField.HavenRadius);
         // Charge, cruise, turn, out by key, in again, and at a zone's edge.
         FlightInput At(int k) => new FlightInput
         {
@@ -868,7 +868,7 @@ internal static partial class Program
         var far = new Vec3(0, 0, 40000);
         foreach (int lead in new[] { 0, 200 })
         {
-            var s = new ShipSimState { Quat = Quat.Identity, Space = true, Pos = new Vec3(0, 0, 1000) };
+            var s = new ShipSimState { Quat = Quat.Identity, Space = true, Pos = new Vec3(0, 0, 2000) };
             var go = new FlightInput { Cruise = true, Thrust = 1, Boost = true };
             for (int k = 0; k < lead; k++) Flight.Apply(ref s, go, terrain, Rules.DT, null, null, zones);
             double said = CruiseZone.Seconds(zones, s.Pos, far, 3000, s.Vel.Length);
@@ -882,7 +882,7 @@ internal static partial class Program
 
     private static void RockScatterChecks()
     {
-        var terrain = TerrainField.FromWire(FlatCodes(65), 150, 150);
+        var terrain = TerrainField.FromWire(FlatCodes(65), TerrainField.HavenRadius, TerrainField.HavenRadius);
 
         var a = RockScatter.Scatter(terrain, 12345);
         var b = RockScatter.Scatter(terrain, 12345);
@@ -911,7 +911,7 @@ internal static partial class Program
         {
             used[p.Variant] = true;
             double r = p.Pos.Length;
-            if (r < 150.0 || r > 150.0 + 1.5 * 0.05 + 1e-9) seated = false;
+            if (r < TerrainField.HavenRadius - 1e-9 || r > TerrainField.HavenRadius + 1.5 * 0.05 + 1e-9) seated = false;
             if (p.Scale.X < 0.16 || p.Scale.X > 1.81
                 || p.Scale.Y < 0.16 || p.Scale.Y > 1.81) sized = false;
             if (Math.Abs(p.Dir.Length - 1) > 1e-12) radial = false;
@@ -925,7 +925,7 @@ internal static partial class Program
         // it has to be checked against terrain that actually HAS slopes -- on
         // the flat fixture above the assertion holds whether the filter exists
         // or not.
-        var rough = TerrainField.FromWire(BumpyCodes(65), 124, 190);
+        var rough = TerrainField.FromWire(BumpyCodes(65), TerrainField.HavenRadius - 30, TerrainField.HavenRadius + 225);
         var onRough = RockScatter.Scatter(rough, 99);
 
         bool steepExists = false;
@@ -978,7 +978,7 @@ internal static partial class Program
     private static ushort[] FlatCodes(int faceGrid)
     {
         var codes = new ushort[6 * faceGrid * faceGrid];
-        for (int i = 0; i < codes.Length; i++) codes[i] = 0; // min == max == 150
+        for (int i = 0; i < codes.Length; i++) codes[i] = 0; // min == max
         return codes;
     }
 

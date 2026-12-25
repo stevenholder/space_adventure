@@ -274,23 +274,10 @@ func (s *Server) SetTimeScale(f float64) {
 // Guests reports whether join seats tokens that own no character.
 func (s *Server) Guests() bool { return s.guests || s.store == nil }
 
-func New(t *terrain.Field, seed uint64) (*Server, error) {
-	reg, err := defs.Load()
-	if err != nil {
-		// The content registry is embedded, repo-controlled data (server/data).
-		// A failure here is a broken build, not a runtime condition — but a
-		// content typo should die with a message at startup, not a stack
-		// trace, so it surfaces as an error rather than a panic.
-		return nil, fmt.Errorf("load defs: %w", err)
-	}
-
-	return newWorld(t, seed, reg, false)
-}
-
 // NewHaven provides an isolated multiplayer starter world. The planet
 // definition owns the seed so the same database always gets the same terrain.
 func NewHaven() (*Server, error) {
-	reg, err := defs.LoadHaven()
+	reg, err := defs.Load()
 	if err != nil {
 		return nil, err
 	}
@@ -314,7 +301,7 @@ func NewWorld(dir fs.FS) (*Server, error) {
 // own origin and out of reach: its border is far above it. A second planet
 // needs a sim without ground, or its origin somewhere nobody can fly to.
 func NewSpace() (*Server, error) {
-	reg, err := defs.LoadHaven()
+	reg, err := defs.Load()
 	if err != nil {
 		return nil, err
 	}
@@ -363,9 +350,6 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 	worldID := uint32(worldEntityIDBase)
 	for _, id := range zoneIDs {
 		z := reg.Zones[id]
-		if id == "relay" && reg.Planet.ID != "haven" {
-			z.Props = append(z.Props, defs.ZoneProp{Asset: "station.landing", Pos: [3]float64{-6, 0, 12}, Scale: 1})
-		}
 		cols, placements, props, err := defs.ComposeZone(z, radiusFn)
 		if err != nil {
 			return nil, fmt.Errorf("compose zone %q: %w", id, err)
@@ -437,19 +421,14 @@ func newWorld(t *terrain.Field, seed uint64, reg *defs.Registry, empty bool) (*S
 		}
 	}
 
-	// Phase 4: one rover, parked deterministically near spawn (GDD "Ground
-	// drive model", "Deterministic spawn"). A world entity like any other —
-	// its step is registered by Kind, its def carries the asset.
+	// Phase 4: one rover, parked beside the port's outside wall, north of the
+	// ore and the junction. A world entity like any other — its step is
+	// registered by Kind, its def carries the asset.
 	worldID++
-	roverPos, roverQuat := sim.SpawnRover(t)
-	if reg.Planet.ID == "haven" {
-		// The default 20 m east spawn sits under the mine arch. Park
-		// beside the outside wall, north of the ore and the junction.
-		up := terrain.Normalize(sim.Vec{22, reg.Planet.Radius, 10})
-		right := terrain.Normalize(terrain.Cross(up, sim.Vec{0, 0, 1}))
-		roverPos = up.Scale(t.SampleRadius(up))
-		roverQuat = sim.QuatFromBasis(right, up, terrain.Cross(right, up))
-	}
+	roverUp := terrain.Normalize(sim.Vec{22, reg.Planet.Radius, 10})
+	roverRight := terrain.Normalize(terrain.Cross(roverUp, sim.Vec{0, 0, 1}))
+	roverPos := roverUp.Scale(t.SampleRadius(roverUp))
+	roverQuat := sim.QuatFromBasis(roverRight, roverUp, terrain.Cross(roverRight, roverUp))
 	rover := &sim.Ent{
 		ID:     worldID,
 		Kind:   sim.EntityKind(protocol.EntityTypeVehicle),

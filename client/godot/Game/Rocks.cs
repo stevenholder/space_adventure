@@ -4,10 +4,8 @@
 // headless. This file is only the part that needs the engine: turning
 // placements into instance transforms and submitting them once.
 //
-// The asteroid is a 150 m ball with a 23 m horizon and nothing on it but six
-// landmarks, so without these there is no near-field detail anywhere --
-// nothing to judge speed or distance against while walking, which on a sphere
-// this small is most of what tells you that you are moving.
+// Near-field detail away from the roads: something to judge speed and distance
+// against while walking.
 //
 // MultiMesh, not nodes: four hundred rocks is three draw calls and no
 // transforms to cull and re-evaluate every frame, for props that never move.
@@ -121,7 +119,7 @@ namespace SpaceAdventure.Game
                     // A tangent step from the rock, renormalised back onto the sphere.
                     Vec3 tx = Math.Abs(p.Dir.Y) < 0.9 ? Vec3.Cross(new Vec3(0, 1, 0), p.Dir).Normalized() : Vec3.Cross(new Vec3(1, 0, 0), p.Dir).Normalized();
                     Vec3 ty = Vec3.Cross(p.Dir, tx);
-                    Vec3 d = (p.Dir + (tx * Math.Cos(ang) + ty * Math.Sin(ang)) * (dist / TerrainField.PlanetRadius)).Normalized();
+                    Vec3 d = (p.Dir + (tx * Math.Cos(ang) + ty * Math.Sin(ang)) * (dist / terrain.Datum)).Normalized();
                     if (terrain.Slope(d) > RockScatter.SlopeMax) continue;
                     Place((int)(rng() * 3) % 3, d, rng() * Math.PI * 2,
                           new Vec3(size * (0.8 + rng() * 0.4), size * (0.6 + rng() * 0.5), size * (0.8 + rng() * 0.4)), Tint());

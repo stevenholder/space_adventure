@@ -15,7 +15,7 @@ operator. Every line is captioned. No voice track is required, and no sound carr
 
 For replay the qualification caption reads “Practice complete. Your colony gear is unchanged.”
 The dock model uses the existing colony structures and the layout in
-`server/data/zones/relay.json`. The 01 ring matches the relay landing point at local (-6, 12).
+`server/data/haven/zones/relay.json`. The 01 ring matches the relay landing point at local (-6, 12).
 Interact followed by Enter at the dock confirms the separate #194 transfer. The preview has no
 authority to board, grant equipment or change location.
 

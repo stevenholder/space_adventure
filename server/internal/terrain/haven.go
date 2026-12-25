@@ -5,7 +5,7 @@ import "math"
 // Port-centred azimuthal chart. The fixed wire lattice spans up to 47 m per
 // cell here. Keep corridors and level pads wider than a bilinear footprint.
 func GenerateHaven(seed uint64) *Field {
-	f := &Field{Seed: seed, haven: true}
+	f := &Field{Seed: seed}
 	for face := range NumFaces {
 		for row := range FaceGrid {
 			for col := range FaceGrid {

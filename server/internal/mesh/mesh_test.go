@@ -463,7 +463,7 @@ func TestEditAndDeleteEndOwnership(t *testing.T) {
 // home, even with its id; nor does a character write another's storage.
 func TestBuildingsStayInTheirPlace(t *testing.T) {
 	w := newWorld(t)
-	w.ok(w.st.PutStructure(ctx, &store.Structure{ID: "s_1", Owner: "x", Item: "structure.chest", Planet: "home"}))
+	w.ok(w.st.PutStructure(ctx, &store.Structure{ID: "s_1", Owner: "x", Item: "structure.chest", Planet: "space"}))
 	h := w.host(haven)
 	mine := store.Structure{ID: "s_2", Owner: "tok-kade", Item: "structure.chest", Stacks: store.Stacks{{Item: "mat.parts", Qty: 2}}}
 	w.ok(h.Save(ctx, Save{Place: haven, Put: []store.Structure{mine}}))

@@ -338,7 +338,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>
         /// -uiApproach: walks toward `goal` until within `closeTo` metres
-        /// (the horizon is ~23 m, so anything worth photographing has to be
+        /// (the horizon is ~71 m, so anything worth photographing has to be
         /// closed to arm's reach first). Sidesteps and jumps when wedged.
         /// </summary>
         private async Task ApproachTo(Vector3 goal, float closeTo, System.Func<Task> observe = null)
@@ -559,7 +559,7 @@ namespace SpaceAdventure.Game
                     GD.Print($"ui: facing {wantArg} {best.Id} at {Mathf.Sqrt(bestD):F0} m");
 
                     // -uiApproach <m>: walk toward the faced spot until within
-                    // that many metres (the horizon is ~23 m, so anything worth
+                    // that many metres (the horizon is ~71 m, so anything worth
                     // photographing has to be closed to arm's reach first).
                     string app = Arg("-uiApproach");
                     if (app != null && float.TryParse(app, NumberStyles.Float, CultureInfo.InvariantCulture, out float closeTo))

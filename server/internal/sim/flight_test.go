@@ -45,7 +45,7 @@ func TestShipClimbsToSpace(t *testing.T) {
 	if s.Grounded {
 		t.Fatal("still grounded after 3 s of nose-up thrust")
 	}
-	// Keep thrusting: boundary is 260 m, start ~150.
+	// Keep thrusting: the boundary is SpaceHeight over the datum.
 	flyTicks(e, f, 400, 1, 0, 0, 0, false)
 	if !s.Space {
 		t.Fatalf("not in space at radius %.1f m", radiusOf(e))
@@ -73,7 +73,7 @@ func TestSpaceHysteresis(t *testing.T) {
 	up := terrain.Normalize(Vec(e.Pos))
 
 	// Park the state exactly at the boundary, airborne, stationary.
-	e.Pos = [3]float64(up.Scale(SpaceRadius))
+	e.Pos = [3]float64(up.Scale(terrain.HavenRadius + SpaceHeight))
 	e.Vel = [3]float64{}
 	s.Grounded = false
 
@@ -165,7 +165,7 @@ func TestSpawnShipPadAndSeparation(t *testing.T) {
 		t.Fatalf("second ship %f m from the first, want >= 6", d)
 	}
 	// The rover parks elsewhere.
-	rp, _ := SpawnRover(f)
+	rp, _ := SpawnOwnedRover(f, nil)
 	if d := rp.Sub(p1).Len(); d < 6 {
 		t.Fatalf("pad %f m from the rover's parking spot", d)
 	}
@@ -185,7 +185,7 @@ func TestShipTolerantStep(t *testing.T) {
 // Full collision: a ship flying at 20 m/s toward a wall 10 m ahead stops
 // with its hull at the wall's face instead of flying through it.
 func TestShipStopsAtWall(t *testing.T) {
-	f := flatField(150)
+	f := flatField(terrain.HavenRadius)
 	e := newShip(f)
 	up := terrain.Normalize(Vec(e.Pos))
 	fwd := Rotate(Quat(e.Quat), Vec{0, 0, 1})

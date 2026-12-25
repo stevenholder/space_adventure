@@ -8,14 +8,14 @@ import (
 	"space-adventure/server/internal/terrain"
 )
 
-// Each GDD audit rule rejects its own bad herd; the shipped file passes.
+// Each GDD audit rule rejects its own bad herd; the test world's passes, and Load audits the shipped one.
 func TestWildlifeAudit(t *testing.T) {
-	reg, err := Load()
+	reg, err := LoadWorld(testDir) // nine herds of every size; Haven has one
 	if err != nil {
-		t.Fatalf("shipped data: %v", err)
+		t.Fatalf("test world: %v", err)
 	}
 	if len(reg.Herds) != 9 {
-		t.Fatalf("shipped herds = %d, want 9", len(reg.Herds))
+		t.Fatalf("herds = %d, want 9", len(reg.Herds))
 	}
 	good := reg.Herds[0] // herd.blobs.east: 4 green blobs, spread 5, wander 10
 	cases := []struct {
@@ -35,7 +35,7 @@ func TestWildlifeAudit(t *testing.T) {
 		{"stacked", func(hs []Herd) []Herd { hs[0].Spread = 0.5; return hs }, "stack"},
 		{"negative wander", func(hs []Herd) []Herd { hs[0].Wander = -1; return hs }, "wander"},
 		{"wander past leash", func(hs []Herd) []Herd { hs[0].Wander = 39; return hs }, "wander"},
-		{"near spawn", func(hs []Herd) []Herd { hs[0].OriginDir = [3]float64{0.1, 1, 0}; return hs }, "from spawn"},
+		{"near spawn", func(hs []Herd) []Herd { hs[0].OriginDir = [3]float64{0.01, 1, 0}; return hs }, "from spawn"},
 		{"near a zone", func(hs []Herd) []Herd {
 			// A named zone, not "the first in the map": map order once
 			// handed back the spawn zone, which sits on spawn, so the
@@ -63,14 +63,14 @@ func TestWildlifeAudit(t *testing.T) {
 	}
 }
 
-// Shipped herds compose inside their disc, on the surface, apart; a lone
+// Herds compose inside their disc, on the surface, apart; a lone
 // member stands at the centre facing east.
 func TestComposeHerd(t *testing.T) {
-	reg, err := Load()
+	reg, err := LoadWorld(testDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	radius := func(d [3]float64) float64 { return terrain.PlanetRadius + 2*d[0] - d[2] } // not a sphere
+	radius := func(d [3]float64) float64 { return terrain.HavenRadius + 2*d[0] - d[2] } // not a sphere
 	for _, h := range reg.Herds {
 		ps := ComposeHerd(h, radius)
 		if len(ps) != h.Count {

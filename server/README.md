@@ -12,7 +12,7 @@ Authoritative fixed-tick simulation (20 Hz) + WebSocket gateway.
 ```
 go run ./cmd/server            # listen :8080, Haven, nothing saved
 DATABASE_URL=sqlite:///tmp/my.db go run ./cmd/server -listen 127.0.0.1:8090
-SA_WORLD=home go run ./cmd/server -seed 42      # the 150 m planet from before Haven, until #357 removes it
+SA_WORLD=../test/world go run ./cmd/server      # the test world (test/world/README.md)
 ```
 
 - `GET /healthz` → `ok` (the k8s probe contract; kept as the cheapest
@@ -36,7 +36,6 @@ Runs the exact same integrator the tick loop uses against the same generated
 terrain, so the output is byte-identical to what the server simulates.
 Script format (one JSON object per line):
 
-- `{"seed": N}` — override `--seed`; must precede `state`/`input`.
 - `{"state": {"pos":[x,y,z], "vel":[x,y,z], "grounded":true, "facing":[x,y,z]}}`
   — initial state; default is the spawn state.
 - `{"input": {"move_x":0, "move_y":1, "look":[1,0,0], "action_mask":0}}` —
