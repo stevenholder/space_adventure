@@ -42,7 +42,7 @@ All are laid out alike, in metres of the zone's frame (+Z north, +X east):
 |---|---|
 | Square, where one arrives | the middle |
 | Quartermaster, bank, workbench, forge, mission board | z -12.5, x -13 to 13 |
-| Ships are parked | x 0, z 25 to 95 |
+| Ships are parked | x 0, z 35 to 65 |
 | Shuttle pad, its shelter and its board | (-34, 60), (-53, 60) and (-34, 44.5) |
 | Capital: seat of the council | (0, -114), a square before it and an avenue to it |
 | Capital: streets | z -30, -72, -156 and x ±48, ±96; blocks out to about 190 m |

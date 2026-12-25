@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The cruise drive between worlds (docs/GDD.md "Cruise drive", C273, C274,
- * C278 to C281): four ships leave Haven side by side. Ada takes a crew of three
+ * C278 to C281): four ships leave Haven side by side. Ada flies
  * to a home world, Ben flies to the contested world, Cid to the sun; Dot tries
  * the drive where it must not start, cruises a little, comes home over the
  * border, goes out again and loses the line in cruise. The rule itself is
@@ -9,8 +9,7 @@
  *
  *   make harness-mesh ARGS="--gateway t59"
  *
- * With GODOT set one of Ada's passengers is the game's own client, and another
- * client flies by itself through a proxy with 100 ms of delay and jitter (C276),
+ * With GODOT set the game's own client flies by itself through a proxy with 100 ms of delay and jitter (C276),
  * with the pilot's own key, and reads its screen (C281).
  * PART=<names>: only some of ada,ben,cid,dot,eve. Needs guests, and SA_START
  * with ship.v1.
@@ -18,8 +17,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { FLAG, OP, len3 } from './lib/wire.mjs'
-import { play, until, sleep, sub, flyAlong, cruiseAlong, shipsOf, boardShip, unlock, still } from './lib/pilot.mjs'
+import { FLAG, len3 } from './lib/wire.mjs'
+import { play, until, sleep, sub, flyAlong, cruiseAlong, shipsOf, boardShip, still } from './lib/pilot.mjs'
 
 const places = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places
 const space = places.find((p) => p.id === 'space')
@@ -109,37 +108,7 @@ async function trip (c, id, reason) {
 }
 
 const flights = {
-  async ada () {
-    const ada = await pilot('ada')
-    if (!ada) return
-    const ship = ada.ship().id
-    const cy = play('cy', `t59-cy-${run}`)
-    let bo, game
-    if (process.env.GODOT) game = godot('bo', '-serverUrl', url, '-rigPassenger', 'ada', '-rigCruise')
-    else bo = play('bo', `t59-bo-${run}`)
-    const idOf = (name) => [...ada.spawns.values()].find((s) => s.entityType === 1 && s.data.split('\0')[0] === name)?.entityId
-    await until(() => cy.me() && cy.spawns.has(ship))
-    await unlock(ada, ship) // they ride along without being in her party
-    const seated = [await boardShip(cy, ship, 3), bo ? await until(() => bo.me() && bo.spawns.has(ship)) && await boardShip(bo, ship, 2) : true]
-    if (game) {
-      await until(() => idOf('bo'), 60000)
-      for (let i = 0; i < 60 && !ada.party.some((m) => m.name === 'bo'); i++) { await ada.cmd(OP.PARTY_INVITE, { target: idOf('bo') }); await sleep(1000) }
-      seated[1] = await until(() => ada.ents.get(idOf('bo'))?.parentId === ship, 40000)
-    }
-    check('ada has a crew of three', seated.every(Boolean), seated.map(Boolean).join())
-    await leave(ada)
-    await sleep(500)
-    // Both wires in the same tick: the same ship, drive and all.
-    const mine = new Map(), theirs = new Map()
-    const note = setInterval(() => { for (const [c, m] of [[ada, mine], [cy, theirs]]) if (c.ship()) m.set(c.tick, JSON.stringify([c.ship().pos, c.ship().flags])) }, 10)
-    await trip(ada, 'tidemark', 'unavailable')
-    clearInterval(note)
-    const both = [...mine.keys()].filter((t) => theirs.has(t)), other = both.filter((t) => mine.get(t) !== theirs.get(t))
-    check('a passenger is told the same ship in every tick', both.length > 1500 && !other.length, `${both.length} ticks, ${other.length} differ`)
-    const aboard = [cy, ...(bo ? [bo] : [])]
-    check('the crew arrives together', aboard.every((c) => c.ship()?.id === ada.ship().id && c.closed === null && len3(sub(c.ship().pos, ada.ship().pos)) < 10))
-    if (game) check('the game rode along: it saw the drive run and stop, in its seat', await game.done(30000) && +game.out.match(/cockpit moves ([\d.]+) mm/)?.[1] < 5)
-  },
+  async ada () { const c = await pilot('ada'); if (c && await leave(c)) await trip(c, 'tidemark', 'unavailable') },
   async ben () { const c = await pilot('ben'); if (c && await leave(c)) await trip(c, 'conflict', 'unavailable') },
   async cid () { const c = await pilot('cid'); if (c && await leave(c)) await trip(c, 'sun', 'hot') },
   async dot () {

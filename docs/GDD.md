@@ -748,10 +748,11 @@ M2 adds one ship to the M1 world and the crew relation between a body and a
 seat. The design direction this section replaces is kept intact as
 principles below; everything after the principles is a rule — numbered,
 unit'd, and binding on both ends the same way the on-foot table is. The ship
-is modeled ahead of this milestone (`art` `ship.v1`, `ships/v1.glb`, built
-against a frozen seat contract), so the spec adopts the asset's conventions
-(crew of three, seat nodes at the eye points, origin at ground level) rather
-than re-deriving them.
+was modeled ahead of this milestone against a frozen seat contract, so the
+spec adopts the asset's conventions (seat nodes at the eye points, origin at
+ground level) rather than re-deriving them. **Since #456 `ship.v1` is the scout,
+a ship for one** ([SCOUT](SCOUT.md)); what is said here about passengers holds
+for a vehicle that has seats for them.
 
 **Principles (the M1 design direction, kept as-is):**
 
@@ -785,7 +786,7 @@ pilot seat is what repoints it.
 - One ship per world: entity type `0x0002`, manifest id `ship.v1`. It exists
   whether or not anyone is in it and never despawns in M2 (empty-vehicle
   persistence is M5).
-- Boarding, seats, one control seat, two passengers, control handoff, and
+- Boarding, seats, one control seat, control handoff, and
   the "Flight model" below — flown on the M1 planet and set back down.
   **No space, no orbital transition** (M3). The protocol's `parent_id`/
   `seat` fields already support more ships and seats; M2 ships one.
@@ -806,8 +807,8 @@ pilot seat is what repoints it.
   contact point, the ship's "feet" — with **+X right, +Y up, +Z forward**
   (right-handed; the same +Z-forward wire convention as bodies, so the
   art's −Z-forward model uses the existing 180°-Y flip). The hull
-  (`ship.v1`) is ≈ 7.1 m long (z ∈ [−3.55, +3.55]), ≈ 6.3 m wingspan
-  (x ∈ [−3.15, +3.15]), ≈ 2.5 m tall (y ∈ [0, 2.5]), open-canopy cockpit.
+  (`ship.v1`) is 9 m long (z ∈ [−4.5, +4.5]), 7.6 m wingspan
+  (x ∈ [−3.8, +3.8]), 3 m tall (y ∈ [0, 3]), with a canopy ([SCOUT](SCOUT.md)).
 - **Collision is at the origin point, exactly like a body's foot point**
   (M1 rule: terrain collision uses the foot point). The hull's volume is
   visual-only: a diving ship's nose can clip terrain visually before the
@@ -846,17 +847,15 @@ The seat table is in the ship's local frame. Both ends use these numbers
 
 | seat | role | `seat_pos` (body origin / feet, m) | `seat_eye` (camera, m) |
 |------|------|------------------------------------|------------------------|
-| 1 | pilot — the only control seat | (0.0, 1.44, +1.90) | (0.0, 2.21, +1.90) |
-| 2 | passenger | (+0.35, 1.44, +0.75) | (+0.35, 2.21, +0.75) |
-| 3 | passenger | (−0.35, 1.44, +0.75) | (−0.35, 2.21, +0.75) |
+| 1 | pilot — the only seat | (0.0, 1.38, +0.85) | (0.0, 2.15, +0.85) |
 
-- **`crew_size` 3** (1 pilot + 2 passengers) — decided against what `art`
-  built (a bench layout that grows to 4; the wire `seat` field is u16, so a
-  bigger crew later is a rule-table change, not a wire change).
+- **`crew_size` 1** — the owner's decision of 2026-12-25 (#456; it was 3). Friends
+  fly their own ship or take the shuttle until there is a bigger one; the wire
+  `seat` field is u16, so that is a row and a model, not a wire change.
 - **`board_dist` 8 m** — the requesting body must be this far from the
   ship's origin (server-measured at the tick the request is processed).
-- **`disembark_local` (4.0, 0.0, 1.5)** m, ship frame — bow-side, 4.3 m from
-  the origin: outside the hull (wingtip at 3.15 m) and inside `board_dist`,
+- **`disembark_local` (2.4, 0.0, 0.9)** m, ship frame — at the foot of the
+  ladder, ahead of the wing: outside the hull and inside `board_dist`,
   so a disembarked player can re-board.
 - **Boarding** is proximity + interact (E within `board_dist`), never a
   teleport: the player walks up and requests a specific empty seat (the
@@ -980,7 +979,7 @@ special case.
 
 The camera never changes mode: one first-person rig, the mount moves
 (pillar 2; ARCHITECTURE). The cockpit is a real modeled space in `ship.v1`
-(open canopy, double-sided hull, floor, dash, lit console, seats) — no hull
+(canopy, floor, instruments, stick and throttle, seat) — no hull
 culling, no windshield trick: the local seated player sees the interior and,
 through the canopy, the world.
 
@@ -1056,9 +1055,9 @@ every rule is a formula or a named reference to one.
 | `land_speed_max` | 8 | m/s | max inward radial speed at contact that settles; ~vmax/5 — a deliberate flare, not a formality |
 | `bounce_k` | 0.3 | — | a hard landing reflects the radial velocity at this restitution instead of settling: the penalty is the bounce, tunnelling stays impossible either way (the origin-point clamp runs regardless) |
 | `land_grip` | 3 | 1/s | tangential decay while grounded — a landed ship slides to a stop |
-| `pad_dist` | 25 | m | the landing pad: `pad_dist` from spawn along the spawn bearing rotated −90° about up (the rover parks along +bearing; perpendicular keeps them apart), walkable-retry k = 1..7 at +10 m, exactly the rover's spawn scan |
+| `pad_dist` | 35 | m | the landing pad: `pad_dist` from spawn along the spawn bearing rotated −90° about up (the rover parks along +bearing; perpendicular keeps them apart), walkable-retry k = 1..3 at +10 m, as the rover's spawn scan |
 | `ship_price` | 600 | cr | above the rifle (250) + typical camp loot: buying the ship is Phase 5's goal, not its opening move |
-| `crew_size_ship` | 3 | — | the ship's row in `server/data/vehicles.json`: pilot + 2 passengers, the "Seats and occupancy" table as written |
+| `crew_size_ship` | 1 | — | the ship's row in `server/data/vehicles.json`, the "Seats and occupancy" table as written |
 
 ### Space regime
 
@@ -3576,7 +3575,7 @@ and t47 seed structure bills heavier than a body; they set 1000). Never in prod.
 **Armor weight class** costs sprint on top of Athletics: the heaviest worn
 piece's class — light 0 %, medium 5 %, heavy 12 %.
 
-**Cargo holds.** A rover (400 kg) or ship (1500 kg) has a hold:
+**Cargo holds.** A rover or a ship (400 kg each) has a hold:
 hold F at it (a tap still boards) and the chest panel opens on it, titled
 CARGO and counted in kg; `chest_put` / `chest_take` with the vehicle's id,
 reach 8 m. A put past the hold's kg is refused `too_heavy`. The hold is part
@@ -4206,8 +4205,8 @@ and crew (M2 spec)"; the decisions stand, the phase number moved):
   and roll is capped at `angvel_max_roll` 2.0 rad/s against `angvel_max`
   4.0 for yaw/pitch; the free-look head goes to the passengers instead
   (their camera is decoupled from the hull).
-- **Crew size per vehicle** — decided: 3 (1 pilot + 2 passengers), against
-  what `art` built (`ship.v1`, a bench layout that grows to 4); the wire
+- **Crew size per vehicle** — decided: 1 for the ship since #456 (it was 3),
+  2 for the rover; the wire
   `seat` field is u16, so a bigger crew later is a rule-table change, not a
   protocol change.
 - **Walkable interiors during flight** — decided: seat-locked in M2

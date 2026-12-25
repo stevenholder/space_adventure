@@ -421,7 +421,7 @@ namespace SpaceAdventure.Game
             var defs = new Defs { Items = real.Items, Recipes = real.Recipes, Vehicles = new List<VehicleDef>
             {
                 new VehicleDef { Id = "vehicle.rover", Cargo = 400 },
-                new VehicleDef { Id = "ship.v1", Cargo = 1500 },
+                new VehicleDef { Id = "ship.v1", Cargo = 400 },
             } };
             var root = new Control();
             var sent = new List<string>();

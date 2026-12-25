@@ -48,6 +48,77 @@ namespace SpaceAdventure.Game
             }
         }
 
+        /// <summary>
+        /// The rig's flight: -rigScout &lt;dir&gt; walks to our own ship, gets in, flies a
+        /// round over the port and sets it down again, with a picture at each step.
+        /// With -rigScoutWatch it stays on the ground and pictures somebody else's instead. Quits 0 when it stood again.
+        /// </summary>
+        private async System.Threading.Tasks.Task RigScout(string dir)
+        {
+            if (Flag("-rigLarge")) { GetWindow().Borderless = true; GetWindow().Size = new Vector2I(1920, 1080); }
+            async System.Threading.Tasks.Task<bool> Until(Func<bool> done, double seconds)
+            {
+                for (double end = Clock.Now + seconds; Clock.Now < end && !done();) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                return done();
+            }
+            EntityView ship = null;
+            async System.Threading.Tasks.Task Shot(string name, double after = 0)
+            {
+                await Until(() => false, after);
+                GetViewport().GetTexture().GetImage().SavePng($"{dir}/{name}.png");
+                GD.Print($"scout: shot {name}, {ScoutBody.Of(ship, _sfx).Describe()}  '{_interact.Prompt}'");
+            }
+            void Quit(string fail) { GD.Print(fail == null ? "scout: PASS" : $"scout: FAIL {fail}"); GetTree().Quit(fail == null ? 0 : 1); }
+            Vector3 Part(float x, float y, float z) => ship.Root.GlobalTransform * new Vector3(x, y, z);
+            async System.Threading.Tasks.Task Look(Vector3 at) { _fps.FaceToward(Eye, at); await Until(() => false, .15); }
+            bool watch = Flag("-rigScoutWatch");
+            if (!await Until(() => _worldBuilt && _gotSnapshot && _startup == null && Eye.Length() > 1, 180)) { Quit("no world"); return; }
+            if (!await Until(() => (ship = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.PublicKind == "" && v.Owner != "" && v.Model != null && _owned.Mine(v.Id) != watch)) != null, 60)) { Quit("no ship"); return; }
+            await ApproachTo(Part(watch ? 11 : 8, 0, 6), 1.5f);
+            await Look(Part(0, 1.4f, 0));
+            await Shot("01-berth", .5);
+            if (watch)
+            {
+                for (int i = 0; i < 24; i++) { await Look(Part(0, 1.4f, 0)); await Shot($"w-{i:00}", 1.2); }
+                Quit(null);
+                return;
+            }
+            await ApproachTo(Part(3.6f, 0, 2.4f), 1f);
+            await Look(Part(0, 2, .8f));
+            await Shot("02-open", 3);
+            EnterVehicle(ship);
+            if (!await Until(() => Piloting && _ship.Ready, 5)) { Quit("no seat"); return; }
+            await Shot("03-seated", 3.5);
+            Vec3 pad = _ship.State.Pos, up = pad.Normalized(), ahead = Quat.Rotate(_ship.State.Quat, new Vec3(0, 0, 1));
+            double Height() => _ship.State.Pos.Length - pad.Length;
+            _rigCourse = ahead;
+            _rigSpeed = up * 7;
+            if (!await Until(() => Height() > 9, 25)) { Quit("it does not climb"); return; }
+            await Shot("04-climb");
+            await Until(() => Height() > 60, 20);
+            _rigSpeed = ahead * 38;
+            await Shot("05-ahead", 4);
+            _rigSpeed = (ahead + up * .15) * -30;
+            await Shot("06-turn", 1.2);
+            await Shot("07-back", 3);
+            bool low = false;
+            for (double end = Clock.Now + 90; Clock.Now < end && Height() > .3;) // to a point over the pad, and down on it
+            {
+                Vec3 off = pad - _ship.State.Pos, flat = off - up * Vec3.Dot(off, up);
+                double high = Height();
+                _rigSpeed = flat.Normalized() * Math.Min(20, 1.2 * Math.Sqrt(flat.Length)) * (flat.Length > .4 ? 1 : 0) - up * (flat.Length < 6 ? Math.Clamp(high / 6, 1.2, 6) : high > 45 ? 3 : 0);
+                if (high < 16 && !low) { low = true; await Shot("08-landing"); }
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            (_rigCourse, _rigSpeed) = (null, null);
+            await Shot("09-down", 2.5);
+            _net.Send(Encode.Disembark());
+            if (!await Until(() => _seat == 0, 5)) { Quit("not out"); return; }
+            await Look(Part(0, 2, .8f));
+            await Shot("10-out", 3);
+            Quit(null);
+        }
+
         /// <summary>Somebody who may take the controls stands beside it: we, or its owner as far as we can see.</summary>
         private bool CanopyAsked(EntityView v)
         {
@@ -115,6 +186,9 @@ namespace SpaceAdventure.Game
 
         /// <summary>Whether this ship's own instruments are on: then the HUD leaves speed and height to them.</summary>
         internal static bool Showing(EntityView v) => v?.Root?.GetNodeOrNull<ScoutBody>(Id) is { _lit: true, _row: not null };
+
+        /// <summary>The rig's: what stands how.</summary>
+        internal string Describe() => $"gear {_gear:0.00}, canopy {_canopy:0.00}, power {_power:0.00}, hands {Hands}";
 
         /// <summary>Test and rig readout: how well the hands hold.</summary>
         internal string Hands => _hands?.Describe() ?? "none";

@@ -46,7 +46,7 @@ cabin 1 to 5 in the same folder).
 | Foot of the ramp | z 32.2 | z -5.8, on the walk to ARRIVALS |
 
 The port's **landing field** is x -34 to 34, z 22 to 78, north of the square and inside the port wall.
-The row of player ships stays where the server puts it: x 0, z 25, 35, 45, 55, 65.
+The row of player ships stays where the server puts it: x 0, z 35, 45, 55, 65.
 East of it the shuttle, west of it the cargo yard. At least 5 m stay clear to walk
 on both sides of the row, and the road north leaves the field at x 0.
 

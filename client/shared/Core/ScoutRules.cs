@@ -10,19 +10,19 @@ namespace SpaceAdventure.Game
     {
         /// <summary>It stands: this near to what is under it, and this slow.</summary>
         public const double Standing = 0.6, Still = 0.5;
-        /// <summary>Up once it has climbed this far; out again below this while it sinks, no faster than ordinary flight.</summary>
-        public const double GearUp = 6, GearDown = 28, GearSpeed = 45;
+        /// <summary>Up once it has climbed this far, at this rate; out again below this while it sinks, no faster than ordinary flight.</summary>
+        public const double GearUp = 6, GearClimb = 3, GearDown = 28, GearSpeed = 45;
 
         /// <summary>
         /// Whether the gear should be out. `ground`: metres to what is under it, NaN in
         /// open space. It moves once on the way up and once on the way down: near
-        /// the ground, level flight changes nothing.
+        /// the ground, level flight and bobbing up and down change nothing.
         /// </summary>
         public static bool Gear(bool was, double ground, double climb, double speed)
         {
             if (!double.IsFinite(ground)) return false;
             if (ground < 2) return true;
-            if (was) return !(ground > GearDown * 1.5 || climb > 0.5 && ground > GearUp || speed > GearSpeed * 1.2);
+            if (was) return !(ground > GearDown * 1.5 || climb > GearClimb && ground > GearUp || speed > GearSpeed * 1.2);
             return ground < GearDown && climb < -1 && speed < GearSpeed;
         }
 

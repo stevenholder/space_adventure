@@ -63,9 +63,10 @@ At most 40 000 triangles each, textures as for the shuttles.
 
 ## In the game
 
-- **One seat.** The canopy opens, and the ladder comes down, for whoever may take the seat and stands beside it; it shuts
+- **One seat, and a hold of 400 kg**, a rover's (the owner's decisions of 2026-12-25; the old ship had three seats and 1500 kg).
+  Friends fly their own ship or take the shuttle until there is a bigger one. The canopy opens, and the ladder comes down, for whoever may take the seat and stands beside it; it shuts
   when the pilot sits or walks away. It never opens off the ground.
-- The gear goes up after lift-off and comes down over a place to land. The lift vents burn while it is out; the engines burn with the thrust.
+- The gear goes up once the ship has climbed 6 m, and comes down once when it sinks below 28 m. Hovering between the two moves nothing. The lift vents burn while it is out; the engines burn with the thrust.
 - The pilot holds stick and throttle, and both move with what is flown. Screen and pane show speed, direction, altitude,
   climb, attitude, thrust, hull and the marked destination, on a planet and in open space.
 - Each maker's engines have their own sound, as the shuttles' have.

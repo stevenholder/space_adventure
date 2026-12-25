@@ -6,14 +6,15 @@
  * Own the ship (fresh token; Phase 24 took ship.v1 out of Vex's stock —
  * the dock builds it — so the server's SA_START seeds it: every new
  * character joins owning `ship.v1=1` and the join sync spawns it on the
- * pad), board the pilot seat, take a passenger,
+ * pad), board the pilot seat, see a second client refused it (one seat),
  * then REPLAY THE COMMITTED C34 FLIGHT SCRIPT as live mode-1 input —
  * the same climb / space / boost / return / landing arc t25 proves both
  * sims agree on. Along the way: no position discontinuities, the space
  * flag rises and falls without flapping (C35), the ship never dips below
  * the independent field sampler's surface, and it ends grounded and
- * still (C37). The passenger rides composed, produces no ship input, and
- * disembarks on the ground after landing (C38). Reconnecting on the
+ * still (C37). The pilot is composed onto the seat all the way for the
+ * other client, and gets out on the ground beside the ship (C38; the riding
+ * passenger is t24's rover and t60's shuttle). Reconnecting on the
  * buyer's token does not duplicate the ship (C33's persistence half).
  *
  * Run: node test/t26-flight.mjs   (needs a server whose SA_START includes
@@ -143,29 +144,25 @@ a.ws.send(board(shipId, 1))
 let r = await nextSeat(a)
 check('C33 pilot seat granted', r?.result === SEAT.GRANTED, `result ${r?.result}`)
 
-// Passenger joins and takes a bench seat (requests 1 -> occupied -> 2).
+// Somebody else wants in: the seat is taken, and there is no other (docs/SCOUT.md).
 const b = connect('rider', `t26-rider-${Date.now()}`)
 await wait(() => b.id && b.ents.size > 1)
 await walkTo(b, () => b.ents.get(shipId).pos, 5)
 b.ws.send(board(shipId, 1))
 r = await nextSeat(b)
 check('C38 pilot seat refused occupied', r?.result === SEAT.OCCUPIED)
-a.ws.send(cmd(1, OP.VEHICLE_LOCK, { vehicle: shipId, locked: false })) // a stranger may ride along only then
+a.ws.send(cmd(1, OP.VEHICLE_LOCK, { vehicle: shipId, locked: false })) // so that it is not the lock that refuses
 await sleep(200)
 b.ws.send(board(shipId, 2))
 r = await nextSeat(b)
-check('C38 passenger seat granted', r?.result === SEAT.GRANTED)
+check('C38 a second seat does not exist', r?.result === SEAT.INVALID, `result ${r?.result}`)
 
 // --- the flight: replay the C34 script live ---------------------------------
 let prevPos = null
 let maxStep = 0, minClearance = Infinity, spaceTransitions = 0, sawSpace = false
 let lastSpace = false
-let passengerWorst = 0
-
-const passengerSpam = setInterval(() => {
-  // C38/C31: the passenger hammers movement the whole flight.
-  b.ws.send(input([1, 1, 0, 0, 1], 0x0003, b.seq++, 0))
-}, 100)
+let seatWorst = 0, seatSeen = 0
+const keepB = setInterval(() => b.ws.send(input([0, 0, 0, 0, 1], 0, b.seq++, 0)), 500)
 
 for (let i = 0; i < script.length; i++) {
   const s = script[i]
@@ -183,11 +180,11 @@ for (let i = 0; i < script.length; i++) {
   // Same client's map for both rows: one snapshot, one instant. Mixing
   // a's ship row with b's body row measures snapshot skew (4 m/tick at
   // vmax_boost), not composition.
-  const pRow = b.ents.get(b.id)
+  const pRow = b.ents.get(a.id)
   const bShip = b.ents.get(shipId)
-  if (pRow && bShip && pRow.parent === shipId) passengerWorst = Math.max(passengerWorst, dist(pRow.pos, bShip.pos))
+  if (pRow && bShip && pRow.parent === shipId) { seatSeen++; seatWorst = Math.max(seatWorst, dist(pRow.pos, bShip.pos)) }
 }
-clearInterval(passengerSpam)
+clearInterval(keepB)
 
 check('C35/C36 the live flight reached space', sawSpace)
 check('C35 the space flag never flapped', spaceTransitions <= 2, `${spaceTransitions} transitions`)
@@ -203,19 +200,19 @@ const landed = await wait(() => {
 check('C37 landed, grounded and still', !!landed,
   landed ? `radius ${Math.hypot(...landed.pos).toFixed(1)} m` : 'never settled')
 
-check('C38 passenger stayed composed through the flight', passengerWorst < 3,
-  `worst seat offset ${passengerWorst.toFixed(2)} m`)
+check('C38 to the other client the pilot stayed in the seat through the flight', seatSeen > 20 && seatWorst < 2.5,
+  `worst seat offset ${seatWorst.toFixed(2)} m in ${seatSeen} rows`)
 
-// C38: passenger disembarks after landing, onto the ground.
-b.ws.send(disembark())
-r = await nextSeat(b)
-check('C38 passenger disembark granted', r?.result === SEAT.GRANTED)
-const off = await wait(() => { const e = b.ents.get(b.id); return e && e.parent === 0 ? e : null }, 1000)
+// C38: the pilot gets out after landing, onto the ground.
+a.ws.send(disembark())
+r = await nextSeat(a)
+check('C38 disembark granted', r?.result === SEAT.GRANTED)
+const off = await wait(() => { const e = a.ents.get(a.id); return e && e.parent === 0 ? e : null }, 1000)
 if (off) {
   const up = norm(off.pos)
-  check('C38 passenger lands on the terrain',
+  check('C38 beside the ship, on the terrain',
     Math.abs(Math.hypot(...off.pos) - sampleRadius(field, up)) < 0.5)
-} else check('C38 passenger lands on the terrain', false, 'never unseated')
+} else check('C38 beside the ship, on the terrain', false, 'never unseated')
 
 // --- C33 persistence: reconnect on the buyer's token, no duplicate ----------
 // (The rider's join owns a seeded ship too, so count what A saw just now.)
