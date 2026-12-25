@@ -15618,6 +15618,431 @@
         "tex/frontier_tread_n.jpg",
         "tex/frontier_tread_r.jpg"
       ]
+    },
+    {
+      "id": "flora.pine",
+      "file": "nature/flora_pine.glb",
+      "tris": 1660,
+      "lods": [
+        1376,
+        276,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Tall dark pine, bare below, its boughs in ragged storeys",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_bark.jpg",
+        "tex/flora_bark_n.jpg",
+        "tex/flora_far.png",
+        "tex/flora_leaves.png",
+        "tex/flora_leaves_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.spruce.snow",
+      "file": "nature/flora_spruce_snow.glb",
+      "tris": 1618,
+      "lods": [
+        1334,
+        276,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Narrow spruce under snow, green to the ground",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_bark.jpg",
+        "tex/flora_bark_n.jpg",
+        "tex/flora_far.png",
+        "tex/flora_leaves.png",
+        "tex/flora_leaves_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.broadleaf",
+      "file": "nature/flora_broadleaf.glb",
+      "tris": 2388,
+      "lods": [
+        1960,
+        420,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Round-crowned broadleaf on a flared trunk",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_bark.jpg",
+        "tex/flora_bark_n.jpg",
+        "tex/flora_far.png",
+        "tex/flora_leaves.png",
+        "tex/flora_leaves_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.canopy",
+      "file": "nature/flora_canopy.glb",
+      "tris": 4086,
+      "lods": [
+        3554,
+        524,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Giant of the rainforest: buttress roots, a clean column, a wide crown in storeys hung with moss",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_bark.jpg",
+        "tex/flora_bark_n.jpg",
+        "tex/flora_far.png",
+        "tex/flora_leaves.png",
+        "tex/flora_leaves_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.palmfern",
+      "file": "nature/flora_palmfern.glb",
+      "tris": 1444,
+      "lods": [
+        1220,
+        216,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Tree fern with arching fronds and rolled young ones",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_far.png",
+        "tex/flora_grain.jpg",
+        "tex/flora_grain_n.jpg",
+        "tex/flora_leaves.png",
+        "tex/flora_leaves_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.mangrove",
+      "file": "nature/flora_mangrove.glb",
+      "tris": 2694,
+      "lods": [
+        2298,
+        388,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Mangrove on stilt roots",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_far.png",
+        "tex/flora_grain.jpg",
+        "tex/flora_grain_n.jpg",
+        "tex/flora_leaves.png",
+        "tex/flora_leaves_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.acacia",
+      "file": "nature/flora_acacia.glb",
+      "tris": 2164,
+      "lods": [
+        1814,
+        342,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Flat-topped golden thorn tree with red pods",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_bark.jpg",
+        "tex/flora_bark_n.jpg",
+        "tex/flora_far.png",
+        "tex/flora_leaves.png",
+        "tex/flora_leaves_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.deadwood",
+      "file": "nature/flora_deadwood.glb",
+      "tris": 1646,
+      "lods": [
+        1500,
+        138,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Bleached dead tree",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_far.png",
+        "tex/flora_grain.jpg",
+        "tex/flora_grain_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.column",
+      "file": "nature/flora_column.glb",
+      "tris": 2468,
+      "lods": [
+        2076,
+        384,
+        8
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Clump of ribbed column succulents in blossom",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_far.png",
+        "tex/flora_rib.jpg",
+        "tex/flora_rib_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.boulder",
+      "file": "nature/flora_boulder.glb",
+      "tris": 1512,
+      "lods": [
+        1152,
+        288,
+        72
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Grey boulder with lichen; fills a ball of radius 0.5 whose middle is 0.25 m up",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_boulder.jpg",
+        "tex/flora_boulder_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.redrock",
+      "file": "nature/flora_redrock.glb",
+      "tris": 1512,
+      "lods": [
+        1152,
+        288,
+        72
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Bedded red sandstone rock; fills a ball of radius 0.5 whose middle is 0.25 m up",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_redrock.jpg",
+        "tex/flora_redrock_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.mossrock",
+      "file": "nature/flora_mossrock.glb",
+      "tris": 1512,
+      "lods": [
+        1152,
+        288,
+        72
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Mossy forest rock; fills a ball of radius 0.5 whose middle is 0.25 m up",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_mossrock.jpg",
+        "tex/flora_mossrock_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.fin",
+      "file": "nature/flora_fin.glb",
+      "tris": 2864,
+      "lods": [
+        2400,
+        384,
+        80
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Fin of bedded red sandstone, worn by the wind, its long side to the front",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_fin.jpg",
+        "tex/flora_fin_n.jpg"
+      ]
+    },
+    {
+      "id": "flora.shard",
+      "file": "nature/flora_shard.glb",
+      "tris": 463,
+      "lods": [
+        277,
+        137,
+        49
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Spires of blue ice out of a drift of snow",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ice.jpg",
+        "tex/flora_ice_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.grass.green",
+      "file": "nature/veg_grass_green.glb",
+      "tris": 60,
+      "lods": [
+        60
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Tuft of green grass",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.grass.gold",
+      "file": "nature/veg_grass_gold.glb",
+      "tris": 60,
+      "lods": [
+        60
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Tuft of golden steppe grass, in seed",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.grass.red",
+      "file": "nature/veg_grass_red.glb",
+      "tris": 52,
+      "lods": [
+        52
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Tuft of dry red-land grass",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.reed",
+      "file": "nature/veg_reed.glb",
+      "tris": 48,
+      "lods": [
+        48
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Reeds with brown heads",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.fern",
+      "file": "nature/veg_fern.glb",
+      "tris": 144,
+      "lods": [
+        144
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Low fern",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.bush",
+      "file": "nature/veg_bush.glb",
+      "tris": 68,
+      "lods": [
+        68
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Leafy bush",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.scrub",
+      "file": "nature/veg_scrub.glb",
+      "tris": 32,
+      "lods": [
+        32
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Dry scrub with small leaves",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
+    },
+    {
+      "id": "veg.flower",
+      "file": "nature/veg_flower.glb",
+      "tris": 56,
+      "lods": [
+        56
+      ],
+      "license": "CC0",
+      "source": "tools/bpy/frontier_flora.py",
+      "description": "Meadow flowers, violet spikes and yellow heads",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/flora_ground.png",
+        "tex/flora_ground_n.jpg"
+      ]
     }
   ],
   "palettes": {

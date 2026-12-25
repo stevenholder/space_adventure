@@ -74,6 +74,10 @@ const BUDGETS = [
   [/^struct\.(compact|league|assembly|common)\..*\.lod1$/, 7500],
   [/^struct\.compact\.(gate|market|lock|citadel|hall|desal)$/, 30000],
   [/^struct\.(compact|league|assembly|common)\./, 14000],
+  // The frontier's nature (tools/bpy/frontier_flora.py): the sum of the lods; NATURE below holds each to its own.
+  [/^flora\.canopy$/, 5508],
+  [/^flora\./, 3100],
+  [/^veg\./, 160],
   [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
   [/^struct\./, 1500],
@@ -298,6 +302,49 @@ const BOUNDS_CONTRACTS = {
 // siblings do not exist yet, so a generator task is not gated on the rest of
 // its wave.
 const onlyId = process.argv[2] ?? null;
+
+// The trees and rocks of the frontier (docs/FRONTIER.md): drawn by the hundred thousand, so one mesh a
+// level of detail, few triangles and at most two materials. r and h are the solid the server walks
+// round (server/data/frontier/flora.json): the trunk at breast height, or the ball a rock fills.
+const NATURE = {
+  "flora.pine": { r: 0.28, h: 14 }, "flora.spruce.snow": { r: 0.28, h: 12 }, "flora.broadleaf": { r: 0.4, h: 11 },
+  "flora.canopy": { r: 1.1, h: 26 }, "flora.palmfern": { r: 0.22, h: 7 }, "flora.mangrove": { r: 0.5, h: 8 },
+  "flora.acacia": { r: 0.25, h: 6 }, "flora.deadwood": { r: 0.25, h: 5 }, "flora.column": { r: 0.35, h: 4.5 },
+  "flora.fin": { r: 1.3, h: 7 }, "flora.shard": { r: 0.7, h: 4 },
+  "flora.boulder": { ball: 0.5 }, "flora.redrock": { ball: 0.5 }, "flora.mossrock": { ball: 0.5 },
+};
+
+function natureProblems(asset, gltf) {
+  const out = [], json = gltf.parser.json, veg = asset.id.startsWith("veg.");
+  const want = veg ? ["lod0"] : ["lod0", "lod1", "lod2"];
+  const names = json.scenes[json.scene ?? 0].nodes.map((i) => json.nodes[i].name);
+  if (JSON.stringify(names) !== JSON.stringify(want)) return [`nodes ${JSON.stringify(names)}, want ${JSON.stringify(want)}`];
+  const most = veg ? [160] : [asset.id === "flora.canopy" ? 5000 : 2500, 500, 100];
+  gltf.scene.children.forEach((node, k) => {
+    const tris = countTriangles(node);
+    if (tris !== asset.lods?.[k]) out.push(`manifest lods[${k}] ${asset.lods?.[k]} != counted ${tris}`);
+    if (tris > most[k]) out.push(`lod${k} has ${tris} triangles, more than ${most[k]}`);
+    const kinds = json.meshes[json.nodes[json.scenes[json.scene ?? 0].nodes[k]].mesh].primitives.length;
+    if (kinds > (veg ? 1 : 2)) out.push(`lod${k} has ${kinds} materials`);
+  });
+  const box = new Box3().setFromObject(gltf.scene.children[0]);
+  if (box.min.y > 0.02) out.push(`floats: its lowest point is ${box.min.y.toFixed(2)}`);
+  if (veg) return out;
+  const size = NATURE[asset.id];
+  if (!size) return [...out, "no measures in NATURE"];
+  if (size.h && Math.abs(box.max.y - size.h) > 0.03 * size.h) out.push(`${box.max.y.toFixed(2)} m high, want ${size.h}`);
+  if (size.ball) {                         // the rock covers the ball, and does not stand far out of it
+    const p = new Vector3();
+    gltf.scene.children[0].traverse((o) => {
+      const at = o.geometry?.attributes.position;
+      for (let i = 0; at && i < at.count; i++) {
+        const d = p.fromBufferAttribute(at, i).setY(p.y - size.ball / 2).length();
+        if (d < size.ball * 0.96 || d > size.ball * 1.36) { out.push(`a point ${d.toFixed(3)} m from the middle of its ball`); return; }
+      }
+    });
+  }
+  return out;
+}
 
 function budgetFor(id) {
   for (const [re, n] of BUDGETS) if (re.test(id)) return n;
@@ -612,6 +659,7 @@ for (const asset of selected) {
   if (rig === "animated") problems.push(...clipMotionProblems(gltf.animations ?? []));
 
   problems.push(...textureProblems(asset));
+  if (/^(flora|veg)\./.test(asset.id)) problems.push(...natureProblems(asset, gltf));
   if (tris !== asset.tris)
     problems.push(`manifest tris ${asset.tris} != counted ${tris}`);
   if (tris > budget)
