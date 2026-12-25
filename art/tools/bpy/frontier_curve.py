@@ -71,9 +71,10 @@ def loft(rings, colors, closed=True, smooth=True, flip=False, start=0., over=Fal
             f.smooth = smooth
 
 
-def card(foot, up, across, cell, c, bend=0., lit=None):
+def card(foot, up, across, cell, c, bend=0., lit=None, flat=False):
     """A sprig from frontier_sprigs: its stem at foot, up and across are its height and width as vectors.
-    bend: how far its tip hangs, as a part of its height. lit: which way it is lit from."""
+    bend: how far its tip hangs, as a part of its height. lit: which way it is lit from.
+    flat: it hangs on a wall, seen from where up x across points away."""
     foot, up, across = Vector(foot), Vector(up), Vector(across)
     own, laid = _layers()
     look = sk.bm.verts.layers.float_vector.get('look') or sk.bm.verts.layers.float_vector.new('look')
@@ -84,7 +85,7 @@ def card(foot, up, across, cell, c, bend=0., lit=None):
         q = i/n
         m = foot+up*q-Vector((0, 0, bend*up.length*q*q))
         rows.append([(m-across/2, (u0, v0+(v1-v0)*q)), (m+across/2, (u1, v0+(v1-v0)*q))])
-    for back in (0, 1):                              # two faces, each lit the same: one drawn from both sides turns its light over
+    for back in ((0,) if flat else (0, 1)):                              # two faces, each lit the same: one drawn from both sides turns its light over
         vs = [[sk.bm.verts.new(p) for p, _ in r] for r in rows]
         for r in vs:
             for v in r:

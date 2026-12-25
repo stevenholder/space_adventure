@@ -1,0 +1,7 @@
+{
+ "id": "struct.assembly.lupin",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.3, 0.0], "half": [0.2, 0.1, 0.2], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
