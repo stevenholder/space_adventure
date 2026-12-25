@@ -15,10 +15,17 @@
 # Do not run it while a release is running.
 #
 # Deleted: player (bags, equipment, credits, skills, missions, looks),
-# structure (buildings, chests, machines, vehicle holds, banks), training,
-# parties, crossings and grants of the mesh (from migration 012 on).
-# Kept: account, web_session, item uid numbers (never reused).
+# structure (buildings, chests, machines, banks), vehicle (ships and rovers
+# with their holds, from migration 014 on), training, parties, crossings and
+# grants of the mesh (from migration 012 on).
+# Kept: account, web_session, item uid numbers (never reused), and what the
+# server notes about itself (KEPT below).
+# A table that is in neither list stops the script before it changes anything:
+# a migration added it, and somebody has to say which list it belongs in.
 set -euo pipefail
+
+WIPED='player structure training vehicle mesh_party mesh_inbox mesh_transfer'
+KEPT='account web_session schema_version conversion mesh_host mesh_place'
 
 CTX='' NS=space-adventure DIR='' EXPECT=''
 usage() { echo "usage: $0 --context <ctx> --backup-dir <dir> [--namespace <ns>] [--yes-delete <n>]" >&2; exit 2; }
@@ -51,8 +58,19 @@ else
 fi
 sql() { db psql "${PGARGS[@]}" -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 
-counts() { sql -c "SELECT (SELECT count(*) FROM player), (SELECT count(*) FROM structure), (SELECT count(*) FROM training), (SELECT count(*) FROM account)"; }
-show() { IFS='|' read -r P S T A <<<"$1"; echo "$P characters, $S buildings/holds/banks, $T training records; $A accounts (kept)"; }
+tables=$(sql -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")
+[ -n "$tables" ] || { echo "wipe: this database has no tables" >&2; exit 1; }
+for t in $tables; do
+  case " $WIPED $KEPT " in
+    *" $t "*) ;;
+    *) echo "wipe: table $t is not known here: add it to WIPED or KEPT in this script first; nothing changed" >&2; exit 1 ;;
+  esac
+done
+VEHICLES=0 # an older database has no such table
+grep -qx vehicle <<<"$tables" && VEHICLES='(SELECT count(*) FROM vehicle)'
+
+counts() { sql -c "SELECT (SELECT count(*) FROM player), (SELECT count(*) FROM structure), $VEHICLES, (SELECT count(*) FROM training), (SELECT count(*) FROM account)"; }
+show() { IFS='|' read -r P S V T A <<<"$1"; echo "$P characters, $S buildings/holds/banks, $V vehicles, $T training records; $A accounts (kept)"; }
 
 now=$(counts)
 echo "in $CTX/$NS: $(show "$now")"
@@ -87,7 +105,8 @@ before=$(counts)
 umask 077 # it holds e-mail addresses and password hashes
 mkdir -p "$DIR"
 file=$DIR/before-wipe-$(date -u +%Y%m%dT%H%M%SZ).sql
-db pg_dump "${PGARGS[@]}" --no-owner >"$file"
+# With the owners: restored by the superuser, the tables are the server's again.
+db pg_dump "${PGARGS[@]}" >"$file"
 grep -q '^-- PostgreSQL database dump complete' "$file" || { echo "wipe: the backup is cut short; nothing deleted" >&2; exit 1; }
 rows=$(awk '/^COPY public\.player /{on=1; next} on && /^\\\.$/{exit} on{n++} END{print n+0}' "$file")
 [ "$rows" = "$EXPECT" ] || { echo "wipe: the backup holds $rows characters, not $EXPECT; nothing deleted" >&2; exit 1; }
@@ -99,6 +118,9 @@ DELETE FROM structure;
 DELETE FROM training;
 DELETE FROM player;
 DO $$ BEGIN
+  IF to_regclass('vehicle') IS NOT NULL THEN
+    DELETE FROM vehicle;
+  END IF;
   IF to_regclass('mesh_transfer') IS NOT NULL THEN
     DELETE FROM mesh_party;
     DELETE FROM mesh_inbox;
@@ -109,5 +131,5 @@ COMMIT;
 SQL
 after=$(counts)
 echo "now: $(show "$after")"
-[ "$after" = "0|0|0|${before##*|}" ] || { echo "wipe: not what was expected; restore from $file" >&2; exit 1; }
+[ "$after" = "0|0|0|0|${before##*|}" ] || { echo "wipe: not what was expected; restore from $file" >&2; exit 1; }
 echo "done"
