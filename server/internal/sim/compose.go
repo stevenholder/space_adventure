@@ -12,6 +12,7 @@ package sim
 
 import (
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
 
@@ -36,16 +37,29 @@ func SeatEyeAbove(v *defs.Vehicle, seat uint16) float64 {
 
 // DisembarkState places a body leaving the vehicle, per the GDD disembark
 // rule: vehicle_pos + rotate(vehicle_quat, the row's exit) projected
-// radially onto the surface, vel = 0, facing = vehicle forward projected
-// to the tangent plane (spawn-facing fallback when degenerate).
-func DisembarkState(v *defs.Vehicle, t *terrain.Field, vehiclePos Vec, vehicleQuat Quat) State {
+// radially onto the surface, or onto the floor of cs there that is about as
+// high as the vehicle stands; vel = 0, facing = vehicle forward projected
+// to the tangent plane (spawn-facing fallback when degenerate). From a vehicle
+// on a deck nobody gets out over the railing: the other side, behind and
+// ahead of it are tried first.
+func DisembarkState(v *defs.Vehicle, t *terrain.Field, vehiclePos Vec, vehicleQuat Quat, cs []protocol.Collider) State {
 	p := vehiclePos
 	if v != nil {
 		p = p.Add(Rotate(vehicleQuat, Vec(v.Exit)))
 	}
-	up := terrain.Normalize(p)
 	t = t.At(p)
-	pos := up.Scale(t.SampleRadius(up))
+	pos, floor := exitFloor(p, t, cs)
+	if _, deck := exitFloor(vehiclePos, t, cs); deck && v != nil && v.Crew == 0 {
+		ends := v.Hull.Box.Half[2] + 2*BodyRadius
+		for _, at := range []Vec{Vec(v.Exit), {-v.Exit[0], v.Exit[1], v.Exit[2]}, {0, 0, -ends}, {0, 0, ends}, {}} {
+			p = vehiclePos.Add(Rotate(vehicleQuat, at))
+			pos, floor = exitFloor(p, t, cs)
+			if p.Len()-pos.Len() < 1 && roomFor(pos, terrain.Normalize(pos), cs) {
+				break
+			}
+		}
+	}
+	up := terrain.Normalize(p)
 	if v != nil && v.Crew > 0 {
 		pos = p // one gets up inside
 	}
@@ -60,7 +74,24 @@ func DisembarkState(v *defs.Vehicle, t *terrain.Field, vehiclePos Vec, vehicleQu
 	return State{
 		Pos:      pos,
 		Vel:      Vec{},
-		Grounded: t.Walkable(up),
+		Grounded: floor || t.Walkable(up),
 		Facing:   terrain.Normalize(facing),
 	}
+}
+
+// exitFloor is the ground at p, or the highest box or tread top there that is
+// over it and no more than a step over p; box says it is one of those.
+func exitFloor(p Vec, t *terrain.Field, cs []protocol.Collider) (at Vec, box bool) {
+	up := terrain.Normalize(p)
+	at = up.Scale(t.SampleRadius(up))
+	for i := range cs {
+		n, top, ok := carries(&cs[i], p, up)
+		if !ok {
+			continue
+		}
+		if on := p.Add(up.Scale(above(n, top, p, up))); on.Len() > at.Len() && on.Len()-p.Len() <= DriveStep && overTop(&cs[i], on) {
+			at, box = on, true
+		}
+	}
+	return at, box
 }

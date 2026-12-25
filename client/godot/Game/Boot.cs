@@ -271,6 +271,8 @@ namespace SpaceAdventure.Game
 
         private TerrainField _terrain;
         private Sim.Collider[] _colliders = Array.Empty<Sim.Collider>();
+        /// <summary>What a vehicle is drawn standing on: the colliders and the props, as they are now.</summary>
+        private readonly Sim.Collider[][] _floors = { Array.Empty<Sim.Collider>(), Array.Empty<Sim.Collider>() };
         private MeshInstance3D _planet;
         private double _noticeUntil;
 
@@ -1409,6 +1411,8 @@ namespace SpaceAdventure.Game
             _structures.Hoist?.Pose(_timeline.RenderSeconds);
             _structures.Conveyor?.Pose(_timeline.RenderSeconds);
             _structures.Crane?.Pose(_timeline.RenderSeconds);
+            (_floors[0], _floors[1]) = (_colliders, _propColliders);
+            if (!InSpace) _views.StandVehicles(_camera.GlobalPosition, _seat == 1 ? _seatVehicle : 0, _terrain, _floors);
             if (_seat != 0) PlaceSeatCamera();
             else _fps.PlaceCamera(_predictor.Smooth.Pos);
             EmoteFrame();
@@ -1592,7 +1596,7 @@ namespace SpaceAdventure.Game
                 RenderSmoother sm = ship ? _ship.Smooth : _rover.Smooth;
                 Vec3 p = sm.Pos;
                 Quat q = sm.Rot;
-                hull = new Transform3D(Frame.BasisOf(q), Frame.Draw(p));
+                hull = haveView && !InSpace ? EntityViews.Stood(vv, p, q, _terrain, _floors) : new Transform3D(Frame.BasisOf(q), Frame.Draw(p));
                 if (haveView) vv.Root.GlobalTransform = hull;
             }
             else if (haveView)

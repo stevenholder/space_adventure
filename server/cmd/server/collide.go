@@ -57,6 +57,22 @@ type collideResult struct {
 	Grounded bool       `json:"grounded"`
 }
 
+// colliderRows is a file's colliders as the wire has them.
+func colliderRows(rows []jsonCollid) []protocol.Collider {
+	cs := make([]protocol.Collider, len(rows))
+	for i, c := range rows {
+		cs[i] = protocol.Collider{Kind: c.Kind}
+		for j := 0; j < 3; j++ {
+			cs[i].Center[j] = float32(c.Center[j])
+			cs[i].Half[j] = float32(c.Half[j])
+		}
+		for j := 0; j < 4; j++ {
+			cs[i].Quat[j] = float32(c.Quat[j])
+		}
+	}
+	return cs
+}
+
 func runCollide(args []string) error {
 	if len(args) != 2 {
 		return errors.New("usage: server collide <scenarios.json> <out.json>")
@@ -72,17 +88,7 @@ func runCollide(args []string) error {
 
 	out := make([]collideResult, 0, len(scenarios))
 	for _, s := range scenarios {
-		cs := make([]protocol.Collider, len(s.Colliders))
-		for i, c := range s.Colliders {
-			cs[i] = protocol.Collider{Kind: c.Kind}
-			for j := 0; j < 3; j++ {
-				cs[i].Center[j] = float32(c.Center[j])
-				cs[i].Half[j] = float32(c.Half[j])
-			}
-			for j := 0; j < 4; j++ {
-				cs[i].Quat[j] = float32(c.Quat[j])
-			}
-		}
+		cs := colliderRows(s.Colliders)
 		r := s.Radius
 		var pos, vel [3]float64
 		grounded := s.Grounded

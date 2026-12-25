@@ -476,6 +476,7 @@ internal static partial class Program
         VehicleLinkChecks(); // #156, Program.Links.cs
         VehicleRuleChecks(); // #336, the same file
         WheelChecks();
+        StanceChecks();
         MotorChecks(); // Program.Wheels.cs
         DashChecks(); // Program.Dash.cs
         FlightChecks(); // Program.Flight.cs
@@ -1824,6 +1825,28 @@ internal static partial class Program
         return 0;
     }
 
+    /// <summary>
+    /// A file's colliders, narrowed to f32 exactly as Go does, because collider
+    /// fields are f32 ON THE WIRE. Skipping this would make the two sides
+    /// disagree about arithmetic that is not actually different.
+    /// </summary>
+    private static SpaceAdventure.Sim.Collider[] ColliderRows(CollideJson[] rows)
+    {
+        var cs = new SpaceAdventure.Sim.Collider[rows?.Length ?? 0];
+        for (int i = 0; i < cs.Length; i++)
+        {
+            CollideJson c = rows[i];
+            cs[i] = new SpaceAdventure.Sim.Collider
+            {
+                Kind = (SpaceAdventure.Sim.ColliderKind)c.kind,
+                Center = new Vec3((float)c.center[0], (float)c.center[1], (float)c.center[2]),
+                Half = new Vec3((float)c.half[0], (float)c.half[1], (float)c.half[2]),
+                Rot = new Quat((float)c.quat[0], (float)c.quat[1], (float)c.quat[2], (float)c.quat[3]),
+            };
+        }
+        return cs;
+    }
+
     private static int Collide(string inPath, string outPath)
     {
         var scenarios = Newtonsoft.Json.JsonConvert.DeserializeObject<CollideScenario[]>(
@@ -1832,22 +1855,7 @@ internal static partial class Program
         var results = new System.Collections.Generic.List<CollideResult>(scenarios.Length);
         foreach (CollideScenario s in scenarios)
         {
-            var cs = new SpaceAdventure.Sim.Collider[s.colliders?.Length ?? 0];
-            for (int i = 0; i < cs.Length; i++)
-            {
-                CollideJson c = s.colliders[i];
-                // Narrowed to f32 exactly as Go does, because collider fields
-                // are f32 ON THE WIRE. Skipping this would make the two sides
-                // disagree about arithmetic that is not actually different.
-                cs[i] = new SpaceAdventure.Sim.Collider
-                {
-                    Kind = (SpaceAdventure.Sim.ColliderKind)c.kind,
-                    Center = new Vec3((float)c.center[0], (float)c.center[1], (float)c.center[2]),
-                    Half = new Vec3((float)c.half[0], (float)c.half[1], (float)c.half[2]),
-                    Rot = new Quat((float)c.quat[0], (float)c.quat[1],
-                                   (float)c.quat[2], (float)c.quat[3]),
-                };
-            }
+            var cs = ColliderRows(s.colliders);
 
             var pos = new Vec3(s.pos[0], s.pos[1], s.pos[2]);
             var vel = new Vec3(s.vel[0], s.vel[1], s.vel[2]);
@@ -2012,6 +2020,10 @@ internal static partial class Program
     /// quantised wire field, from the same mirrored start `server drive`
     /// uses (spawn point, facing the spawn bearing, grounded).
     /// </summary>
+    private static VehicleDef VehicleRow(string id) =>
+        Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText("server/data/vehicles.json"))["vehicles"]
+            .First(v => (string)v["id"] == id).ToObject<VehicleDef>();
+
     private static int DriveDump(string scriptPath, string worldPath)
     {
         using var wdoc = JsonDocument.Parse(File.ReadAllBytes(worldPath));
@@ -2033,6 +2045,8 @@ internal static partial class Program
             Grounded = true,
         };
 
+        SpaceAdventure.Sim.Collider[] solid = null;
+        SpaceAdventure.Sim.Collide.HullSphere[] hull = null;
         int tick = 0;
         var outBuf = new StringBuilder();
         foreach (string line in File.ReadLines(scriptPath))
@@ -2040,14 +2054,20 @@ internal static partial class Program
             string t = line.Trim();
             if (t.Length == 0) continue;
             using var doc = JsonDocument.Parse(t);
-            // {"start":{"dir","facing"}} re-parks the rover, exactly as
-            // `server drive` does (t23's steep-slope scenario).
+            // {"course":{"vehicle","colliders"}} and {"start":{"dir","facing",
+            // "height"}}: exactly as `server drive` does (t23).
+            if (doc.RootElement.TryGetProperty("course", out var ce))
+            {
+                var def = VehicleRow(ce.GetProperty("vehicle").GetString());
+                hull = def.Spheres;
+                solid = ColliderRows(Newtonsoft.Json.JsonConvert.DeserializeObject<CollideJson[]>(ce.GetProperty("colliders").GetRawText()));
+            }
             if (doc.RootElement.TryGetProperty("start", out var se))
             {
                 Vec3 su = ReadVec(se.GetProperty("dir")).Normalized();
                 Vec3 sf = ReadVec(se.GetProperty("facing"));
                 sf = (sf - su * Vec3.Dot(sf, su)).Normalized();
-                s.Pos = su * field.SampleRadius(su);
+                s.Pos = su * (field.SampleRadius(su) + (se.TryGetProperty("height", out var he) ? he.GetDouble() : 0));
                 s.Vel = Vec3.Zero;
                 s.Quat = Quat.FromBasis(Vec3.Cross(su, sf), su, sf);
                 s.Grounded = true;
@@ -2058,7 +2078,7 @@ internal static partial class Program
                 ie.GetProperty("throttle").GetDouble(),
                 ie.GetProperty("steer").GetDouble(),
                 field, Rules.DT,
-                ie.TryGetProperty("eff_mult", out var dem) ? dem.GetDouble() : 0);
+                ie.TryGetProperty("eff_mult", out var dem) ? dem.GetDouble() : 0, solid, hull);
 
             outBuf.Append("{\"tick\":").Append(tick)
                   .Append(",\"pos\":[").Append(F(s.Pos.X)).Append(',').Append(F(s.Pos.Y)).Append(',').Append(F(s.Pos.Z))

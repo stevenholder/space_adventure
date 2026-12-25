@@ -12,6 +12,12 @@ namespace SpaceAdventure.Game
         private readonly List<(Node3D Node, float Radius, bool Front)> _wheels = new List<(Node3D, float, bool)>();
         private readonly WheelMotion _motion = new WheelMotion();
         private readonly float _wheelbase;
+
+        /// <summary>How far ahead of the middle the front and the rear axle are, metres; both 0 without wheels.</summary>
+        public readonly float Front, Rear;
+
+        /// <summary>How the vehicle stands where its wheels are on a deck or a ramp.</summary>
+        public readonly VehicleStance Stance = new VehicleStance();
         private Transform3D _last;
         private bool _hasLast;
 
@@ -34,6 +40,7 @@ namespace SpaceAdventure.Game
                 if (at[0] == 'f') front = wheel.Position.Z; else rear = wheel.Position.Z;
             }
             _wheelbase = Mathf.Abs(rear - front);
+            (Front, Rear) = (-front, -rear);   // the model's nose is -Z
         }
 
         /// <summary>Once a frame, when `hull` is where the vehicle is drawn.</summary>

@@ -42,7 +42,7 @@ func (s *Server) canStepOut(c *client) bool {
 	if ship == nil || ship.Flags&protocol.FlagGrounded == 0 {
 		return false
 	}
-	st := sim.DisembarkState(sim.VehicleDef(ship), s.terrain, sim.Vec(ship.Pos), sim.Quat(ship.Quat))
+	st := sim.DisembarkState(sim.VehicleDef(ship), s.terrain, sim.Vec(ship.Pos), sim.Quat(ship.Quat), nil)
 	return s.terrain.At(st.Pos).Deck != nil
 }
 
