@@ -3932,7 +3932,7 @@ creature gives way, so nobody walks a parked vehicle off its spot (#404).
 
 A vehicle that has not moved for a second, with nobody at its controls, rests: the
 server steps it once a second, and every tick again while another vehicle moves
-within 60 m of it or somebody takes the controls. If what it stands on goes, it
+within 2 m of its hull or somebody takes the controls. If what it stands on goes, it
 falls within that second (#512).
 
 **Authoring frame.** Authoring boxes in world space on a sphere is not humanly

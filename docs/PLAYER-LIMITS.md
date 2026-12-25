@@ -1,8 +1,7 @@
 # Player limits and queues
 
 Contract for [#483](https://github.com/stevenholder/space_adventure/issues/483).
-Built so far: slices 2 to 5, so both queues and the separate account site; not yet the
-load test. "Slices" says what comes when. It builds on
+All of it is built. "Slices" says where. It builds on
 [SERVER-MESH](SERVER-MESH.md) and exists only there: a single host has no limits
 and no queues.
 
@@ -15,13 +14,12 @@ review.**
 
 | Limit | Default | Counts |
 |---|---|---|
-| Game | 150 | every character in the world or in private training, those who lost their connection and still stand there included |
-| Place: a planet | 64, of which 8 in reserve | characters in the place, and those on their way with a reservation. Private training does not count here |
+| Game | 200 | every character in the world or in private training, those who lost their connection and still stand there included |
+| Place: a planet | 96, of which 12 in reserve | characters in the place, and those on their way with a reservation. Private training does not count here |
 | Place: `space`, its station included | 128, of which 32 in reserve | the same |
 
-- 150 is a careful start, not a measurement. The load test (slice 6) sets the real
-  numbers. The line of the production site (1 Gbit/s up) is not what limits it: see
-  "What a player costs".
+- The numbers come from the load test: see "What the nodes take". The line of the
+  production site (1 Gbit/s up) is not what limits it: see "What a player costs".
 - **A lower limit sends nobody away.** It only keeps others out until enough have
   left.
 
@@ -155,7 +153,7 @@ the call says which ship it is and whether it is the shuttle. Both only add, so 
 10 s, so a limit changes without a restart. In production it is a ConfigMap.
 
 ```json
-{"players": 150, "line": 1000, "idle_minutes": 15, "places": {"haven": {"cap": 64, "reserve": 8}, "space": {"cap": 128, "reserve": 32}}}
+{"players": 200, "line": 1000, "idle_minutes": 15, "places": {"haven": {"cap": 96, "reserve": 12}, "space": {"cap": 128, "reserve": 32}}}
 ```
 
 - What the file does not name has its default from above. A place without an entry has
@@ -223,6 +221,40 @@ Two more ways were worked out on recordings and left alone: compressing the stre
 for all), and telling a client less often about what is over 150 m away (a tenth to a
 third less; most of what moves is near). The second one matters once a place holds
 several crowds.
+
+## What the nodes take
+
+Measured on 2026-12-25 with `RUN=limits test/mesh-cluster.sh` on the production nodes
+(i5-4590T, 4 cores) while nobody played, in a namespace of its own that was deleted
+afterwards: Haven's and `space`'s host on one node; gateway, database and players on
+another. 25 s each, everybody within a few metres of each other, which is the worst case.
+The ships of each crowd stayed for the next one. A tick has 50 ms.
+
+| At Haven | Tick, mean | 99 % | Missed ticks | Processor, host | Round trip, 95 % | To each |
+|---|---|---|---|---|---|---|
+| 64 fighting | 7.7 ms | 27 ms | 0 | 0.6 cores | 3 ms | 42 KiB/s |
+| 96 fighting | 11 ms | 16 ms | 0 | 0.9 | 6 ms | 60 KiB/s |
+| **128 fighting** | 16 ms | 32 ms | 0 | 1.4 | 14 ms | 78 KiB/s |
+| 160 fighting | 21 ms | 51 ms | 0 | 1.9 | 28 ms | 92 KiB/s |
+| 200 fighting | 32 ms | 114 ms | 0.2 % | 2.3 | 109 ms | 113 KiB/s |
+| 64 walking about, 290 ships parked | 10 ms | 31 ms | 0 | 0.4 | 1 ms | 35 KiB/s |
+| 64 fighting, 1,000 in the login line | 9 ms | 16 ms | 0 | 0.6 | 4 ms | 44 KiB/s |
+
+- **So 96 for a planet:** three quarters of what still ran without strain, for the busier
+  places, and for a node that carries two of them.
+- **200 for the game:** the most that one gateway has carried. It did so with all of them
+  in one place, and the caps keep them apart, which costs it less.
+- **`space` stays at 128.** It is cheaper: with up to about 70 pilots on their way between it
+  and Haven it took 0.8 ms a tick (99 %: 3.9), Haven 3.3 (8.3). 1,075 ships crossed, none
+  was lost, and the player was held for 44 ms (99 %).
+- **A thousand at the door** (L8): all of them had their first answer within 1.6 s and
+  kept waiting, and those who played noticed nothing.
+- **Parked ships were the real limit.** Before #512, 64 players walking about among 290
+  parked ships took 75 ms a tick, and a third of the ticks never ran.
+- Not measured: how a player's own computer draws 96 others, mining and building at that
+  number, more than one full place at once, and longer than 25 s.
+- Seen on the way: with some 470 ships at Haven the pilots of the test hardly found their
+  way off the port. That many need as many owners within a week (#518).
 
 ## Slices
 

@@ -3,6 +3,7 @@
 //
 //	meshload -url ws://127.0.0.1:18400/ws -metrics http://127.0.0.1:18401/metrics -n 32
 //	meshload cross -url ws://127.0.0.1:18400/ws -db postgres://… -n 32 -crossings 1000
+//	meshload line -url ws://127.0.0.1:18400/ws -n 1000
 //	meshload relay -listen 127.0.0.1:18410 -to ws://127.0.0.1:18400/ws
 //
 // The bots join as guests (SA_GUESTS=1), each from its own claimed address:
@@ -54,6 +55,8 @@ func main() {
 		run, args = runRelay, args[1:]
 	} else if len(args) > 0 && args[0] == "cross" {
 		run, args = runCross, args[1:]
+	} else if len(args) > 0 && args[0] == "line" {
+		run, args = runLine, args[1:]
 	}
 	if err := run(args); err != nil {
 		fmt.Fprintln(os.Stderr, "meshload:", err)
@@ -206,7 +209,7 @@ func (l *load) bot(ctx context.Context, i int) {
 	first := true
 	began := time.Now() // of the join under way, over refused attempts
 	for ctx.Err() == nil {
-		err := l.session(ctx, i, rng, first, began)
+		err := l.session(ctx, i, rng, &first, began)
 		if errors.Is(err, errSeated) {
 			if l.measuring.Load() {
 				l.refused.Add(1)
@@ -214,7 +217,6 @@ func (l *load) bot(ctx context.Context, i int) {
 			time.Sleep(50 * time.Millisecond)
 			continue // began stands: the wait is part of the rejoin
 		}
-		first = false
 		if err != nil && ctx.Err() == nil {
 			l.dropped.Add(1)
 			fmt.Fprintf(os.Stderr, "bot %d: %v\n", i, err)
@@ -224,7 +226,7 @@ func (l *load) bot(ctx context.Context, i int) {
 	}
 }
 
-func (l *load) session(ctx context.Context, i int, rng *rand.Rand, first bool, began time.Time) error {
+func (l *load) session(ctx context.Context, i int, rng *rand.Rand, first *bool, began time.Time) error {
 	head := http.Header{"CF-Connecting-IP": {fmt.Sprintf("10.99.%d.%d", i/250, i%250+1)}}
 	conn, _, err := websocket.DefaultDialer.DialContext(ctx, l.url, head)
 	if err != nil {
@@ -314,7 +316,8 @@ func (l *load) session(ctx context.Context, i int, rng *rand.Rand, first bool, b
 			pos.Store(&at)
 			if lastTick == 0 {
 				close(seated)
-				if first {
+				if *first {
+					*first = false
 					l.joined.Add(1)
 				} else if on {
 					l.sample(&l.joins, float64(now.Sub(began).Microseconds())/1000)

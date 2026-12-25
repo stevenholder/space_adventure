@@ -21,9 +21,9 @@ import (
 
 const (
 	// Defaults, open to review (docs/PLAYER-LIMITS.md "The limits").
-	defaultPlayers = 150
+	defaultPlayers = 200
 	defaultLine    = 1000
-	defaultPlanet  = 64
+	defaultPlanet  = 96
 	defaultSpace   = 128
 	defaultIdle    = 15 // minutes
 

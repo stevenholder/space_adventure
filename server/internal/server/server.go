@@ -89,7 +89,7 @@ type Server struct {
 	collScratch  []protocol.Collider
 	solidBalls   []ball           // around each of solid, for collidersNear
 	dynBalls     []ball           // around each of dynColliders
-	moving       []sim.Vec        // the vehicles that moved in the last tick (rest.go)
+	moving       []ball           // the vehicles that moved in the last tick (rest.go)
 	zones        []sim.CruiseZone // where no ship cruises; nil but in open space
 	bodies       []sim.Body       // players NPC projectiles can strike this tick (tick)
 	fresh        []*sim.Ent       // projectiles fired since the last syncWorldEnts
@@ -817,7 +817,7 @@ func (s *Server) tick() {
 	}
 	for _, g := range s.ghosts() { // the pilot's own game stops at it too
 		s.addSolid(g.id, []protocol.Collider{sim.VehicleCollider(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat))}, nil)
-		s.moving = append(s.moving, g.pos)
+		s.moving = append(s.moving, ball{g.pos, reachOf(g.pos, s.dynBalls[len(s.dynBalls)-1:])})
 	}
 	for _, c := range s.clients {
 		if !c.frozen.Load() {
