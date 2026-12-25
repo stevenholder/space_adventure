@@ -11,7 +11,7 @@ const bag = async c => (await c.call(OP.INVENTORY, {})).body
 try {
   for (const c of [A, B]) {
     assert(await wait(() => c.me() && c.defs && c.nearest('node.wreck').length, 15000))
-    assert.equal((await bag(c)).inventory?.length ?? 0, 0)
+    assert.equal(((await bag(c)).inventory ?? []).filter(s => s.item !== 'undersuit.standard').length, 0)
   }
   const node = A.nearest('node.wreck')[0]
   const atWreck = c => approach(c, node, 2, NODE_AIM)

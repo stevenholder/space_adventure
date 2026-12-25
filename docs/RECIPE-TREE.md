@@ -62,7 +62,7 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Panel (`comp.panel`) | 1 | bench | engineering | 1 | 5 | Steel Plate ×2, Casing ×1 |
 | Machine Core (`comp.machinecore`) | 1 | bench | engineering | 3 | 8 | Gear ×2, Circuit ×1 |
 
-## Final (75)
+## Final (84)
 
 | Output | Qty | Station | Skill | Lvl | s | Inputs |
 |---|---|---|---|---|---|---|
@@ -89,6 +89,15 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Scout Gloves (`armor.gloves.scout`) | 1 | bench | engineering | 1 | 5 | Armor Plating ×1, Padding ×1 |
 | Scout Boots (`armor.boots.scout`) | 1 | bench | engineering | 1 | 5 | Armor Plating ×1, Padding ×1 |
 | Scout Pack (`pack.scout`) | 1 | bench | engineering | 3 | 12 | Harness ×1, Padding ×1 |
+| Grey Digital Undersuit (`undersuit.camo.grey`) | 1 | bench | engineering | 1 | 5 | Padding ×1 |
+| Compact Digital Undersuit (`undersuit.camo.compact`) | 1 | bench | engineering | 3 | 10 | Padding ×1 |
+| League Digital Undersuit (`undersuit.camo.league`) | 1 | bench | engineering | 3 | 10 | Padding ×1 |
+| Assembly Digital Undersuit (`undersuit.camo.assembly`) | 1 | bench | engineering | 3 | 10 | Padding ×1 |
+| Dune Digital Undersuit (`undersuit.camo.dune`) | 1 | bench | engineering | 1 | 5 | Padding ×1 |
+| Tiger Stripe Undersuit (`undersuit.tiger`) | 1 | bench | engineering | 1 | 5 | Padding ×1 |
+| Carbon Undersuit (`undersuit.carbon`) | 1 | bench | engineering | 3 | 10 | Padding ×1 |
+| Flight Undersuit (`undersuit.flight`) | 1 | bench | engineering | 1 | 5 | Padding ×1 |
+| Thermal Undersuit (`undersuit.thermal`) | 1 | bench | engineering | 1 | 5 | Padding ×1 |
 | Rabbit's Foot (`charm.rabbit`) | 1 | assembler | engineering | 5 | 18 | Visor ×1, Padding ×1 |
 | Hand Drill (`tool.drill`) | 1 | bench | engineering | 1 | 8 | Drill Head ×1, Motor ×1 |
 | Plasma Cutter (`tool.cutter`) | 1 | bench | engineering | 1 | 8 | Honed Edge ×1, Motor ×1 |
@@ -167,6 +176,15 @@ Written by `tools/gen_recipes.py` from `server/data/items.json` + `server/data/c
 | Scout Gloves | Hide 5, Iron Ore 4, Carbon 2, Resin 2, Sulfur 1 |
 | Scout Boots | Hide 5, Iron Ore 4, Carbon 2, Resin 2, Sulfur 1 |
 | Scout Pack | Hide 6, Resin 2, Iron Ore 1, Sulfur 1 |
+| Grey Digital Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| Compact Digital Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| League Digital Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| Assembly Digital Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| Dune Digital Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| Tiger Stripe Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| Carbon Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| Flight Undersuit | Hide 4, Resin 2, Sulfur 1 |
+| Thermal Undersuit | Hide 4, Resin 2, Sulfur 1 |
 | Rabbit's Foot | Hide 4, Resin 3, Scrap 3, Silica Sand 2, Crystal 2, Sulfur 1.5 |
 | Hand Drill | Iron Ore 8, Carbon 3.5 |
 | Plasma Cutter | Iron Ore 7, Carbon 3, Hide 1 |

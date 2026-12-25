@@ -504,6 +504,21 @@ another; the armed clips are posed with a real gun or sword in hand, as the
 game does. The recipe's `covers` names the wearer's surfaces a piece
 replaces (`legs/boot`, `head/hair`); the client collapses them.
 
+### Undersuits
+
+    BLENDER=blender tools/undersuits.sh [key...]     # the garments, then each pattern's item, icon and manifest row
+
+`tools/bpy/undersuit_body.py` makes one garment for each player body
+(`undersuit@char.player`, `undersuit@char.player.f`): a clean skin round the whole
+body, the underclothes smoothed out, cut at wrists, neck and ankles, with the body's
+weights. **Run it again when a player body changes**, as for armor.
+`tools/bpy/undersuits.py` paints a pattern (`SUITS`, a 0.5 m tile) on three materials,
+`undersuit`, `undersuit_trim` and `undersuit_sock`, and puts them on the item's
+model, a folded pile. The client hangs the garment and gives it the item's
+materials by name (`AssetRegistry.Clothe`), so a new pattern is a row in `SUITS`
+and an item in `items.json`. The garment's meshes are `<body part>__under`; first person
+draws `arms__under` only.
+
 ### First person
 
 Every humanoid has `chest`, `torso` and `legs`, `arms` (both arms and hands, split along the sleeve

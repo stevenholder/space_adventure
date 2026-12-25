@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 )
@@ -77,8 +78,8 @@ func TestHavenOnAHomeDatabase(t *testing.T) {
 		t.Errorf("it stands %.0f m from the centre, inside Haven", d)
 	}
 	s.mu.Unlock()
-	if inv, _ := invOf(t, a.cmdOK(t, 1, protocol.OpInventory, `{}`)); len(inv) != 1 || inv[0].Qty != 12 {
-		t.Errorf("bag %+v, want the 12 scrap", inv)
+	if inv, _ := invOf(t, a.cmdOK(t, 1, protocol.OpInventory, `{}`)); len(inv) != 2 || inv[0].Qty != 12 || inv[1].Item != sim.StandardUndersuit {
+		t.Errorf("bag %+v, want the 12 scrap and the issued undersuit", inv)
 	}
 	var list struct{ State map[string]store.MissionState }
 	if err := json.Unmarshal(a.cmdOK(t, 2, protocol.OpMissionList, `{}`).Data, &list); err != nil {

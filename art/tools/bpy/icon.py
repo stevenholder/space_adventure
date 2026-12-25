@@ -1,7 +1,8 @@
 """An item's picture for the bags: 256 px, clear background, one light and one camera for the whole set.
 
-blender --factory-startup -b --python-exit-code 1 -P art/tools/bpy/icon.py -- MODEL.glb art/icons/<item id>.png [yaw] [pitch]
+blender --factory-startup -b --python-exit-code 1 -P art/tools/bpy/icon.py -- MODEL.glb art/icons/<item id>.png [yaw] [pitch] [stops]
 
+Stops: more light for a dark item that would vanish against the bag.
 tools/gen_icons.py draws vertex colours only; an item with textures comes here.
 """
 import math
@@ -51,6 +52,7 @@ s.render.engine, s.cycles.samples, s.cycles.use_denoising = "CYCLES", 96, False
 s.render.film_transparent = True
 s.render.resolution_x = s.render.resolution_y = SIZE
 s.view_settings.view_transform = "Standard"
+s.view_settings.exposure = float(args[4]) if len(args) > 4 else 0
 s.render.image_settings.color_mode = "RGBA"
 s.render.filepath = args[1]
 bpy.ops.render.render(write_still=True)

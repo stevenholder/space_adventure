@@ -578,14 +578,15 @@ namespace SpaceAdventure.Game
                 if (nodes.TryGetValue(kv.Key, out Node3D old)) { old.QueueFree(); nodes.Remove(kv.Key); }
                 drawn[kv.Key] = kv.Value;
                 if (string.IsNullOrEmpty(kv.Value)) continue;
-                string id = asset(kv.Value);
+                string cloth = asset(kv.Value), id = Piece(cloth, kv.Key, wearer);
                 if (keep != null && !keep(id)) continue;   // recorded in `drawn`, not hung (first-person arms)
                 // A piece built for this wearer's body ("armor.suit.scout@npc.grunt",
                 // armor.py BODIES) when there is one; the player-build piece otherwise.
                 if (wearer != null && assets.Has(id + "@" + wearer)) id = id + "@" + wearer;
                 Node3D piece = assets.AttachSkinned(id, skeleton);
                 if (piece == null) continue;
-                if (model.HasMeta("build") && kv.Key is "chest" or "legs" or "back" or "feet")
+                if (kv.Key == "under") assets.Clothe(piece, cloth);
+                if (model.HasMeta("build") && kv.Key is "chest" or "legs" or "back" or "feet" or "under")
                     BodyBuild.Parse((string)model.GetMeta("build")).Fit(piece, model);
                 nodes[kv.Key] = piece;
                 // The local body (GDD "First-person body, in the world")
@@ -600,7 +601,8 @@ namespace SpaceAdventure.Game
                     foreach (GeometryInstance3D g in new List<GeometryInstance3D>(AssetRegistry.Descendants<GeometryInstance3D>(piece)))
                     {
                         string n = g.Name.ToString();
-                        if (LocalDrawn(kv.Key) && !n.StartsWith("lowerarm") && !n.StartsWith("hand")) ViewModel.NearCutOverride(g);
+                        if (kv.Key == "under" ? n.StartsWith("torso") || n.StartsWith("legs") || n.StartsWith("feet")
+                            : LocalDrawn(kv.Key) && !n.StartsWith("lowerarm") && !n.StartsWith("hand")) ViewModel.NearCutOverride(g, cap: n == "torso__under");
                         else g.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
                     }
                 if (material != null) ViewModel.FpOverride(piece);
@@ -611,8 +613,15 @@ namespace SpaceAdventure.Game
                         g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 }
             }
-            if (changed) Cover(assets, asset, model, drawn);
+            if (changed) Cover(assets, asset, model, skeleton, drawn, nodes);
         }
+
+        /// <summary>
+        /// The model a worn item hangs. An undersuit's is one garment per player
+        /// body ("undersuit@char.player") that takes its cloth from the item's own
+        /// model; a body without one (NPCs) hangs nothing.
+        /// </summary>
+        private static string Piece(string asset, string slot, string wearer) => slot == "under" ? "undersuit@" + wearer : asset;
 
         /// <summary>The worn slots the local body draws (near-cut); the rest are shadows-only.</summary>
         public static bool LocalDrawn(string slot) => slot == "chest" || slot == "back" || slot == "legs" || slot == "feet";
@@ -628,18 +637,29 @@ namespace SpaceAdventure.Game
         /// from the whole worn set on every change, so taking a piece off
         /// uncovers exactly what nothing else still covers.
         /// </summary>
-        private static void Cover(AssetRegistry assets, Func<string, string> asset, Node3D model, Dictionary<string, string> drawn)
+        private static void Cover(AssetRegistry assets, Func<string, string> asset, Node3D model, Skeleton3D skeleton,
+                                  Dictionary<string, string> drawn, Dictionary<string, Node3D> nodes)
         {
             string wearer = model.HasMeta("asset") ? (string)model.GetMeta("asset") : null;
             if (wearer == null) return;
             var covered = new HashSet<string>();
-            foreach (string item in drawn.Values)
+            bool boots = false, sleeves = false;
+            foreach (var (slot, item) in drawn)
                 if (!string.IsNullOrEmpty(item))
-                    foreach (string c in assets.Covers(asset(item))) covered.Add(c);
+                    foreach (string c in assets.Covers(Piece(asset(item), slot, wearer)))
+                    {
+                        covered.Add(c);
+                        if (slot == "under") sleeves = true; else boots |= c == "legs/boot";
+                    }
+            // A boot covers the undersuit's sock as it covers the bare foot.
+            if (nodes.TryGetValue("under", out Node3D under))
+                foreach (MeshInstance3D mi in AssetRegistry.Descendants<MeshInstance3D>(under))
+                    if (mi.Name.ToString().StartsWith("feet__under")) mi.Visible = !boots;
             foreach (MeshInstance3D mi in AssetRegistry.Descendants<MeshInstance3D>(model))
             {
                 string[] names = assets.Surfaces(wearer, mi.Name);
                 if (names == null || mi.Mesh == null) continue;
+                if (mi.Name == "arms") Sleeve(mi, Array.IndexOf(names, "skin"), skeleton, sleeves);
                 for (int i = 0; i < mi.Mesh.GetSurfaceCount() && i < names.Length; i++)
                 {
                     // Remember what the surface drew with before it was ever
@@ -659,6 +679,60 @@ namespace SpaceAdventure.Game
                     mi.SetSurfaceOverrideMaterial(i, covered.Contains(mi.Name + "/" + names[i]) ? Hidden : baseMat);
                 }
             }
+        }
+
+        /// <summary>
+        /// Skin runs from the shoulder to the fingertips in one surface, so a
+        /// sleeve cannot cover it whole: while an undersuit is worn the arm above
+        /// the cuff (2 cm short of the wrist) is left out of the mesh.
+        /// </summary>
+        private static void Sleeve(MeshInstance3D mi, int skin, Skeleton3D sk, bool on)
+        {
+            const string key = "sa_bare_arms";
+            if (skin < 0 || on == mi.HasMeta(key)) return;
+            if (!on) { mi.Mesh = mi.GetMeta(key).As<Mesh>(); mi.RemoveMeta(key); return; }
+            if (mi.Mesh is not ArrayMesh src) return;
+            var wrist = new Vector3[2]; var along = new Vector3[2];
+            foreach (string finger in new[] { "middle_01_l", "middle_01_r" })
+            {
+                int m = Bone(sk, finger), h = m < 0 ? -1 : sk.GetBoneParent(m), e = h < 0 ? -1 : sk.GetBoneParent(h);
+                if (e < 0) return;
+                Vector3 w = sk.GetBoneGlobalRest(h).Origin;
+                int side = w.X > 0 ? 1 : 0;
+                wrist[side] = w;
+                along[side] = (w - sk.GetBoneGlobalRest(e).Origin).Normalized();
+            }
+            var cut = new ArrayMesh();
+            for (int i = 0; i < src.GetSurfaceCount(); i++)
+            {
+                var a = src.SurfaceGetArrays(i);
+                if (i == skin)
+                {
+                    var at = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    int[] ix = a[(int)Mesh.ArrayType.Index].AsInt32Array();
+                    float Past(Vector3 p) { int s = p.X > 0 ? 1 : 0; return (p - wrist[s]).Dot(along[s]) + .02f; }
+                    bool Hand(Vector3 p) => Past(p) > 0;
+                    var left = new List<int>();
+                    for (int t = 0; t + 2 < ix.Length; t += 3)
+                        if (Hand(at[ix[t]]) || Hand(at[ix[t + 1]]) || Hand(at[ix[t + 2]])) left.AddRange(ix[t..(t + 3)]);
+                    if (left.Count == 0) return;
+                    a[(int)Mesh.ArrayType.Index] = left.ToArray();
+                    // A long triangle's far corner is up the forearm, outside the sleeve: down to the cuff with it, and in.
+                    for (int v = 0; v < at.Length; v++)
+                        if (Past(at[v]) is < 0 and var up)
+                        {
+                            int s = at[v].X > 0 ? 1 : 0;
+                            Vector3 axis = wrist[s] + along[s] * (up - .02f);
+                            at[v] = wrist[s] - along[s] * .02f + (at[v] - axis).LimitLength(.016f);
+                        }
+                    a[(int)Mesh.ArrayType.Vertex] = at;
+                }
+                cut.AddSurfaceFromArrays(src.SurfaceGetPrimitiveType(i), a);
+                cut.SurfaceSetMaterial(i, src.SurfaceGetMaterial(i));
+                cut.SurfaceSetName(i, src.SurfaceGetName(i));
+            }
+            mi.SetMeta(key, src);
+            mi.Mesh = cut;
         }
 
         /// <summary>Collapses a surface off-screen: cheaper than transparency, and casts no shadow.</summary>

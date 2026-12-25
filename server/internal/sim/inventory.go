@@ -555,6 +555,30 @@ func grant(stacks []store.Stack, reg *defs.Registry, def defs.Item, iq defs.Item
 	return out, nil
 }
 
+// SlotUnder is the undersuit's slot; StandardUndersuit is the issued one.
+const (
+	SlotUnder         = "under"
+	StandardUndersuit = "undersuit.standard"
+)
+
+// IssueUndersuit gives a character that carries no undersuit the standard
+// one, worn (GDD "Undersuits"). It runs at creation and at every join: it is
+// worth nothing and nothing takes it, so a second one gains nobody anything.
+// A full bag gets none, and the next join tries again.
+func IssueUndersuit(p *store.Player, reg *defs.Registry) {
+	if _, ok := reg.Items[StandardUndersuit]; !ok {
+		return
+	}
+	for _, st := range p.Inventory {
+		if reg.Items[st.Item].Slot == SlotUnder {
+			return
+		}
+	}
+	if AddItem(p, StandardUndersuit, 1, reg) == nil {
+		_ = Equip(p, SlotUnder, StandardUndersuit, reg) // it was just granted
+	}
+}
+
 // AddStack puts st into p's bag WHOLE — an instance keeps its uid,
 // quality, maker and skin (a pick-up, a chest take, a buyback). Atomic.
 func AddStack(p *store.Player, st store.Stack, reg *defs.Registry) error {

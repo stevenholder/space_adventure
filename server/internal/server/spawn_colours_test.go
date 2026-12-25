@@ -48,7 +48,7 @@ func looksUntil(t *testing.T, ws *wsClient, id uint32) (run []string, seen map[u
 			if slot, _, _ := strings.Cut(d, "="); slot == slotHair || slot == slotSkin || slot == slotSuit {
 				seen[ev.EntityID] = append(seen[ev.EntityID], d)
 			}
-			if after {
+			if after && !strings.HasPrefix(d, "under=") { // gear, replayed with the armor: not a look
 				run = append(run, d)
 			}
 		default:

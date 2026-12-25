@@ -448,7 +448,7 @@ try {
   const back = await wait(() => !isDead(B, B.id) && !isDowned(B, B.id) && B.me().health >= 100, 15000)
   const invB = (await bag(B))
   check(`C234 B respawns at the nearest safe zone (${home.id}, ${arcBetween(deathPos, home.dir).toFixed(1)} m from the death) with the worn rifle, nothing else carried`,
-    !!back && arcBetween(B.me().pos, home.dir) < 10 && invB.equipped?.primary?.uid === rifles[B.name].uid && invB.inventory.every((s) => s.uid === rifles[B.name].uid),
+    !!back && arcBetween(B.me().pos, home.dir) < 10 && invB.equipped?.primary?.uid === rifles[B.name].uid && invB.inventory.every((s) => s.uid === rifles[B.name].uid || s.item === 'undersuit.standard'),
     J({ home: home.id, arc: arcBetween(B.me().pos, home.dir).toFixed(1), equipped: invB.equipped?.primary?.uid, inventory: invB.inventory.map((s) => `${s.item}x${s.qty}`) }))
 
   // ---- 7 C235 no bag in the safe zone

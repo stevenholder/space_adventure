@@ -653,6 +653,186 @@
       "xp": 13
     },
     {
+      "id": "recipe.undersuit.camo.grey",
+      "name": "Grey Digital Undersuit",
+      "level": 1,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 5,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.camo.grey",
+        "qty": 1
+      },
+      "xp": 7
+    },
+    {
+      "id": "recipe.undersuit.camo.compact",
+      "name": "Compact Digital Undersuit",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.camo.compact",
+        "qty": 1
+      },
+      "xp": 12
+    },
+    {
+      "id": "recipe.undersuit.camo.league",
+      "name": "League Digital Undersuit",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.camo.league",
+        "qty": 1
+      },
+      "xp": 12
+    },
+    {
+      "id": "recipe.undersuit.camo.assembly",
+      "name": "Assembly Digital Undersuit",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.camo.assembly",
+        "qty": 1
+      },
+      "xp": 12
+    },
+    {
+      "id": "recipe.undersuit.camo.dune",
+      "name": "Dune Digital Undersuit",
+      "level": 1,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 5,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.camo.dune",
+        "qty": 1
+      },
+      "xp": 7
+    },
+    {
+      "id": "recipe.undersuit.tiger",
+      "name": "Tiger Stripe Undersuit",
+      "level": 1,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 5,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.tiger",
+        "qty": 1
+      },
+      "xp": 7
+    },
+    {
+      "id": "recipe.undersuit.carbon",
+      "name": "Carbon Undersuit",
+      "level": 3,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 10,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.carbon",
+        "qty": 1
+      },
+      "xp": 12
+    },
+    {
+      "id": "recipe.undersuit.flight",
+      "name": "Flight Undersuit",
+      "level": 1,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 5,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.flight",
+        "qty": 1
+      },
+      "xp": 7
+    },
+    {
+      "id": "recipe.undersuit.thermal",
+      "name": "Thermal Undersuit",
+      "level": 1,
+      "skill": "engineering",
+      "station": "bench",
+      "seconds": 5,
+      "tier": "final",
+      "inputs": [
+        {
+          "item": "comp.padding",
+          "qty": 1
+        }
+      ],
+      "output": {
+        "item": "undersuit.thermal",
+        "qty": 1
+      },
+      "xp": 7
+    },
+    {
       "id": "recipe.charm.rabbit",
       "name": "Rabbit's Foot",
       "level": 5,

@@ -230,7 +230,7 @@ async function looksAfterSpawn (g, id, ms = 3000) {
       let j = i + 1
       for (; j < g.log.length; j++) {
         const f = g.log[j]
-        if (!(f.t === 0x0007 && f.ev === EVENT.WORN && f.id === id)) break
+        if (!(f.t === 0x0007 && f.ev === EVENT.WORN && f.id === id) || !['hair', 'skin', 'suit'].includes(f.worn.slot)) break // gear follows the look
         run.push(`${f.worn.slot}=${f.worn.item}`)
       }
       if (j < g.log.length) return run

@@ -356,7 +356,7 @@ try {
   const bag = async (c = A) => { const r = await c.call(OP.INVENTORY, {}); inv = r?.body ?? inv; return inv }
   const have = (item, grade = 0) => count(inv?.inventory, item, grade)
   inv = await bag()
-  check('C241 A starts with 0 cr and an empty bag', inv?.credits === 0 && (inv.inventory ?? []).length === 0, `${inv?.credits} cr ${J(inv?.inventory)}`)
+  check('C241 A starts with 0 cr and nothing but the issued undersuit', inv?.credits === 0 && (inv.inventory ?? []).map(s => s.item).join() === 'undersuit.standard', `${inv?.credits} cr ${J(inv?.inventory)}`)
 
   const forge = A.byDef('npc.forge')[0], relayBench = A.byDef('npc.workbench')[0]
   const qm = A.byDef('npc.mira')[0], board = A.byDef('npc.dispatcher')[0]

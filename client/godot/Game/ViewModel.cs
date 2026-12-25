@@ -731,7 +731,7 @@ void fragment() {
                 foreach (MeshInstance3D mi in AssetRegistry.Descendants<MeshInstance3D>(piece))
                 {
                     string n = mi.Name.ToString();
-                    mi.Visible = n.StartsWith("lowerarm") || n.StartsWith("hand");
+                    mi.Visible = n.StartsWith("lowerarm") || n.StartsWith("hand") || n == "arms__under";
                     mi.ExtraCullMargin = FpCullMargin;   // as FpOverride: never culled
                 }
             // A worn piece has its own skeleton (BoneMirror copies the clip's

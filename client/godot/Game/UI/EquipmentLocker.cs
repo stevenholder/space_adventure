@@ -44,7 +44,7 @@ public sealed class EquipmentLocker
     private ItemSlot focus;
     private VBoxContainer details;
     private const string Gold = FrontierPanel.Gold, Mint = FrontierPanel.Cyan, Ivory = FrontierPanel.White, Dust = FrontierPanel.Muted;
-    private static readonly string[] Slots = { "head","chest","hands","feet","back","legs","accessory1","accessory2","tool","gadget","mod","primary","melee" };
+    private static readonly string[] Slots = { "head","chest","under","hands","feet","back","legs","accessory1","accessory2","tool","gadget","mod","primary","melee" };
     private bool Training => Recipe != null;
     public HotbarView Hotbar;
     public Func<string> PilotName;
@@ -162,7 +162,7 @@ public sealed class EquipmentLocker
     {
         var doll = new Doll(assets,width,height);
         Add(parent,doll.View,true);
-        doll.Ensure(ch,Slots.Take(6));
+        doll.Ensure(ch,Slots.Take(7));
     }
 
     private void CharacterPanel(Node main)
@@ -174,18 +174,18 @@ public sealed class EquipmentLocker
         var a = Add(row,Styles.Column(12));
         a.Alignment = BoxContainer.AlignmentMode.Center;
         Text(a,"ARMOR",15,Dust);
-        foreach (var slot in Slots.Take(4)) Worn(a,slot);
+        foreach (var slot in Slots.Take(5)) Worn(a,slot);
         Model(row,188,364);
         var b = Add(row,Styles.Column(12));
         b.Alignment = BoxContainer.AlignmentMode.Center;
         Text(b,"GEAR",15,Dust);
-        foreach (var slot in Slots.Skip(4).Take(4)) Worn(b,slot);
+        foreach (var slot in Slots.Skip(5).Take(4)) Worn(b,slot);
         var inspect = Add(left,Styles.Row());
         Text(inspect,"Drag to rotate",17,Dust,true);
         if (!Paired && !InSection && Chest == null) Button(inspect,"Inspect outfit",() => Show(true));
         Text(left,"UTILITY    /    WEAPON MOUNTS",17,Dust);
         var mounts = Add(left,Styles.Row(8));
-        foreach (var slot in Slots.Skip(8)) Worn(mounts,slot);
+        foreach (var slot in Slots.Skip(9)) Worn(mounts,slot);
     }
 
     private void Inspect(Node main)
@@ -198,16 +198,16 @@ public sealed class EquipmentLocker
         var armor = Add(row,Styles.Column(12));
         armor.Alignment = BoxContainer.AlignmentMode.Center;
         Text(armor,"ARMOR",16,Dust);
-        foreach (var slot in Slots.Take(4)) Worn(armor,slot);
+        foreach (var slot in Slots.Take(5)) Worn(armor,slot);
         Model(row,370,540);
         var gear = Add(row,Styles.Column(12));
         gear.Alignment = BoxContainer.AlignmentMode.Center;
         Text(gear,"GEAR",16,Dust);
-        foreach (var slot in Slots.Skip(4).Take(4)) Worn(gear,slot);
+        foreach (var slot in Slots.Skip(5).Take(4)) Worn(gear,slot);
         var mounts = Add(row,Styles.Column(12));
         mounts.Alignment = BoxContainer.AlignmentMode.Center;
         Text(mounts,"UTILITY",16,Dust);
-        foreach (var slot in Slots.Skip(8)) Worn(mounts,slot);
+        foreach (var slot in Slots.Skip(9)) Worn(mounts,slot);
     }
 
     private void Worn(Node parent,string slot)

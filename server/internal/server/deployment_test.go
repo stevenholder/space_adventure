@@ -102,7 +102,7 @@ func checkStationBoard(t *testing.T, st *store.Store, start func() (*Server, str
 		if name == "Kit" {
 			ammo = 37
 		}
-		if p.Suit != "suit.test" || p.Credits != 71 || len(p.Inventory) != 2 || sim.CountItem(p, "weapon.sidearm") != 1 || sim.CountItem(p, "ammo.cell") != ammo || !s.safeAt(p.Pos) || sim.Vec(p.Pos).Sub(s.pad.Pos).Len() > 9 {
+		if p.Suit != "suit.test" || p.Credits != 71 || len(p.Inventory)-sim.CountItem(p, sim.StandardUndersuit) != 2 || sim.CountItem(p, "weapon.sidearm") != 1 || sim.CountItem(p, "ammo.cell") != ammo || !s.safeAt(p.Pos) || sim.Vec(p.Pos).Sub(s.pad.Pos).Len() > 9 {
 			t.Fatalf("bad landing %+v", p)
 		}
 		w := p.Equipped["primary"]

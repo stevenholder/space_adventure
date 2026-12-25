@@ -2180,6 +2180,29 @@ surface and a UI we do not want to draw).
   cycle with a swatch; the stage follows every change. A saved edit
   changes the next join (Phase 18's rules).
 
+### Undersuits
+
+A bodysuit from wrists to neck to soles, worn under everything else in its own
+equip slot, `under`. It is an item like armor (kind `armor`, one instance a slot,
+0.6 kg) but has no `armor` block: it protects nothing and changes no number.
+
+- **Ten patterns:** `undersuit.standard` (grey, a faint honeycomb),
+  `undersuit.camo.grey` and `undersuit.camo.dune`, the factions' digital camouflage
+  `undersuit.camo.compact`, `.league` and `.assembly` (anybody may wear them), and
+  `undersuit.tiger`, `.carbon`, `.flight`, `.thermal`.
+- **The standard one is issued.** A character that carries no undersuit gets one,
+  worn, when it is created and at every join (`sim.IssueUndersuit`), so nobody
+  stands in underclothes unless they choose to. It is worth 0, nobody buys it
+  and no recipe makes or takes it, so a second one gains nothing. A full bag gets
+  none until a later join. Taken off, it stays in the bag and is not put on again.
+- **The rest are made:** the bench, Engineering, one padding, 5 s (`craft.json`
+  `armor.under`).
+- **On the body** the suit replaces the arms above the wrist, the chest, the
+  torso, the legs and the feet as drawn; head and hands keep the skin colour.
+  Worn boots hide its socks. It fits both player bodies and every build, and shows
+  in first person, to others and on the character panel. A body without a garment
+  of its own (the NPC bodies) shows nothing.
+
 ### Body builds
 
 A player's body is one of two base bodies and a point in a triangle of lean,
@@ -2252,7 +2275,8 @@ luck, the shop is convenience at a markup, crafting is the sure road.
 - **Work has a skill.** A recipe names its `skill`; its XP (`ceil(value
   / 2)` per unit) goes there; its `level` gates it there. Three new
   roster rows (below). No tech points, no learning: a level unlocks.
-- **From nothing.** `start_credits` 0, `start_items` none. Every node
+- **From nothing.** `start_credits` 0, `start_items` none (the issued
+  undersuit aside: "Undersuits"). Every node
   can be worked **by hand**: channel ×3, one unit per yield instead of
   the node's loot quantity, except copper (the drill mk2 stays its gate).
   The first tool is made, not bought: `tool.drill.crude` (hand, Smithing
@@ -3333,12 +3357,12 @@ shooting a target range (`docs/ROADMAP.md`).
   rewritten on the next save.
 - **Equipment** is one map, `{slot: instance}` (Phase 29; was `{slot: item}`). The slot set is data
   (`items.json` `equip_slots`, Phase 11.7): `head`, `chest`, `legs`,
-  `hands`, `feet`, `back`, `accessory1`, `accessory2`, `primary`,
+  `hands`, `feet`, `back`, `under`, `accessory1`, `accessory2`, `primary`,
   `secondary`, `tool`, `gadget`, and from Phase 13 `mod` (a weapon mod,
   applied to whatever `primary` is worn). An item declares the slot it fits; an
   `accessory` item fits either accessory slot; one instance sits in one
   slot at a time, and stays in the bag while worn. `equip` with an empty item clears a slot. `primary`
-  and the worn slots (`head`, `chest`, `legs`, `hands`, `feet`, `back`) are
+  and the worn slots (`head`, `chest`, `legs`, `hands`, `feet`, `back`, `under`) are
   visible on the body and on the wire to others (`equipped` and `worn`
   events, PROTOCOL.md); Phase 30 replaced the summed armor value with
   per-zone protection ("Armor and damage" below). Equipping an item you do not own is refused.
@@ -3349,7 +3373,7 @@ shooting a target range (`docs/ROADMAP.md`).
 | Param | Value | Note |
 |---|---|---|
 | `start_credits` | 0 | new player row (Phase 22 "from nothing"; was 1000; dev fleets fund it with `SA_START`) |
-| `start_items` | none | new player row (Phase 22; was `ammo.cell × 120`) |
+| `start_items` | none | new player row (Phase 22; was `ammo.cell × 120`); the standard undersuit is issued apart from it ("Undersuits") |
 | `inv_slots` | 20 | stacks and instances, not items |
 | `stack_max` (weapon) | 1 | weapons do not stack |
 | `stack_max` (ammo) | 300 | |
@@ -4364,7 +4388,7 @@ the locker. B opens carried items and C opens the rotating outfit view.
 Both follow the saved bindings. Compact is the default. Density and character
 visibility are local preferences. The station shows the four recipe inputs
 and the server-confirmed pistol in isolation. In the world, the locker reads
-the existing 20-slot inventory and 13 equipment positions. Open a chest and
+the existing 20-slot inventory and 14 equipment positions. Open a chest and
 press the backpack key to see its contents alongside carried items. Crafting
 and character stats retain their existing detail panels. The concept's
 nested pouches and larger packs need storage rules before they can hold items.

@@ -45,7 +45,7 @@ const N = Object.fromEntries(defs.nodes.map((n) => [n.id, n]))
 const bag = async () => (await A.call(OP.INVENTORY, {}))?.body
 const inv0 = await bag()
 check('C187 a fresh guest has 0 cr', inv0?.credits === 0, `credits ${inv0?.credits} (a server with SA_START set is not fresh)`)
-check('C187 a fresh guest has an empty bag', (inv0?.inventory ?? []).length === 0, JSON.stringify(inv0?.inventory))
+check('C187 a fresh guest has the issued undersuit and nothing else', (inv0?.inventory ?? []).map(s => s.item).join() === 'undersuit.standard', JSON.stringify(inv0?.inventory))
 
 // C183: every item past the raws is some recipe's output (vehicles wait for Phase 24).
 // Phase 33 added five raw node types (carbon, silica, sulfur, resin, ice).
@@ -58,7 +58,7 @@ const made = Object.values(defs.items).flatMap((it) => [it.id, ...(it.skins ?? [
 // Phase 24: a site's `becomes` (structure.dock) is built in place from the
 // site's bill, never crafted — like the raws, it is no recipe's output.
 const BUILT = new Set(Object.values(defs.items).map((it) => it.site?.becomes).filter(Boolean))
-const orphans = made.filter((it) => !RAWS.has(it.id) && !BUILT.has(it.id) && it.kind !== 'vehicle' && it.id !== 'bag.body' /* Phase 31: a dead body's bag, never made */ && outs[it.id] !== 1).map((it) => `${it.id}:${outs[it.id] ?? 0}`)
+const orphans = made.filter((it) => !RAWS.has(it.id) && !BUILT.has(it.id) && it.kind !== 'vehicle' && it.id !== 'bag.body' /* Phase 31: a dead body's bag, never made */ && it.id !== 'undersuit.standard' /* issued, never made */ && outs[it.id] !== 1).map((it) => `${it.id}:${outs[it.id] ?? 0}`)
 check('C183 every item past the raws is exactly one recipe\'s output', orphans.length === 0, orphans.join(' ') || `${defs.recipes.length} recipes`)
 // The station set: hand, the Phase 22 bench/forge, the Phase 24 dock and
 // the Phase 33 machines (smelter, fabricator, assembler, chemplant).

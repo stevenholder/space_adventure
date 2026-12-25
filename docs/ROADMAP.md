@@ -2996,6 +2996,20 @@ one is dragged by others. Contract, with the numbers: [MOVES](MOVES.md).
 | Incapacitated | the last 20 s of the bleed, so a heavy wound starts there | a second health bar |
 | Who may drag | anybody, but only the own party out of a safe zone | the party only |
 
+## Undersuits (defaults chosen 2026-12-25, open to review)
+
+The owner asked for a bodysuit as an item to put on and take off, with a slot of its
+own: a grey default with a light pattern, digital camouflage for each faction, a grey
+one, and a few more. As built: GDD "Undersuits".
+
+| Topic | Default | Alternative not taken |
+|---|---|---|
+| Stats | none, it is for the look | a little cold or damage protection |
+| Everybody starts in one | the standard suit is issued, worn, to a character without any | a recipe or a shop only |
+| The other nine | made at the bench from one padding | sold by the factions' vendors |
+| Faction camouflage | anybody may make and wear it | members only |
+| More patterns | dune, jungle tiger, carbon, flight, thermal | - |
+
 ## Launcher — a separate executable (#196)
 
 Owner decisions (owner, 2026-12-22): **one Velopack package** holding both

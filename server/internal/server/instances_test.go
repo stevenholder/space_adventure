@@ -56,7 +56,11 @@ func TestInstancesSurviveRestart(t *testing.T) {
 		}
 	})
 	inv, _ := invOf(t, a.cmdOK(t, 1, protocol.OpInventory, `{}`))
-	if len(inv) != 2 || inv[0].UID <= 0 || inv[1].UID <= inv[0].UID || inv[0].Item != "weapon.pulse" {
+	if len(inv) != 3 || inv[0].Item != sim.StandardUndersuit {
+		t.Fatalf("the issued undersuit and two rifles: %+v", inv)
+	}
+	inv = inv[1:]
+	if inv[0].UID <= 0 || inv[1].UID <= inv[0].UID || inv[0].Item != "weapon.pulse" {
 		t.Fatalf("two rifles: %+v (sequence uids are positive)", inv)
 	}
 	r := a.cmdOK(t, 2, protocol.OpEquip, `{"slot":"primary","uid":`+itoa(inv[1].UID)+`}`)
@@ -64,25 +68,25 @@ func TestInstancesSurviveRestart(t *testing.T) {
 		t.Fatalf("equip by uid: %s", r.Data)
 	}
 	a.ws.conn.Close()
-	waitPlayerRow(t, st, kade, func(p *store.Player) bool { return len(p.Inventory) == 2 && p.Equipped["primary"].UID == inv[1].UID })
+	waitPlayerRow(t, st, kade, func(p *store.Player) bool { return len(p.Inventory) == 3 && p.Equipped["primary"].UID == inv[1].UID })
 
 	// Restart: a new server, same database.
 	s2, url2 := newStrictWorld(t, st, false)
 	b, c2 := joinToken(t, s2, url2, kade)
 	inv2, eq2 := invOf(t, b.cmdOK(t, 1, protocol.OpInventory, `{}`))
-	if len(inv2) != 2 || inv2[0] != inv[0] || inv2[1] != inv[1] || eq2["primary"] != inv[1] {
+	if len(inv2) != 3 || inv2[1] != inv[0] || inv2[2] != inv[1] || eq2["primary"] != inv[1] {
 		t.Fatalf("after restart %+v %+v, want %+v", inv2, eq2, inv)
 	}
 	var fresh int64
 	c2.ident.Mutate(func(p *store.Player) {
 		_ = sim.AddItem(p, "weapon.smg", 1, s2.reg)
-		fresh = p.Inventory[2].UID
+		fresh = p.Inventory[3].UID
 	})
 	if fresh <= inv[1].UID {
 		t.Fatalf("restarted server issued uid %d, not past %d", fresh, inv[1].UID)
 	}
 	b.ws.conn.Close()
-	waitPlayerRow(t, st, kade, func(p *store.Player) bool { return len(p.Inventory) == 3 })
+	waitPlayerRow(t, st, kade, func(p *store.Player) bool { return len(p.Inventory) == 4 })
 	time.Sleep(100 * time.Millisecond) // the session's last save is in
 
 	// C223: an old row loads migrated.
@@ -93,7 +97,7 @@ func TestInstancesSurviveRestart(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	d, _ := joinToken(t, s2, url2, kade)
 	inv3, eq3 := invOf(t, d.cmdOK(t, 1, protocol.OpInventory, `{}`))
-	if len(inv3) != 2 || inv3[0].Item != "weapon.pulse" || inv3[0].Skin != "dune" || inv3[0].UID <= 0 || eq3["primary"] != inv3[0] {
+	if len(inv3) != 3 || inv3[2].Item != sim.StandardUndersuit || inv3[0].Item != "weapon.pulse" || inv3[0].Skin != "dune" || inv3[0].UID <= 0 || eq3["primary"] != inv3[0] {
 		t.Fatalf("migrated old row: %+v %+v", inv3, eq3)
 	}
 }
