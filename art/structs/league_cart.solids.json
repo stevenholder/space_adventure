@@ -1,0 +1,7 @@
+{
+ "id": "struct.league.cart",
+ "solids": [
+  {"kind": "box", "center": [0.0, 1.35, 0.0], "half": [1.325, 0.6, 0.775], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}
