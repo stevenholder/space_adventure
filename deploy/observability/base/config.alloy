@@ -126,11 +126,12 @@ discovery.relabel "others" {
     regex         = "node-exporter|kube-state-metrics|traefik|postgres"
     action        = "keep"
   }
+  // Not for kube-state-metrics: its series are about other nodes and pods.
   rule {
-    source_labels = ["__meta_kubernetes_pod_node_name"]
+    source_labels = ["job", "__meta_kubernetes_pod_node_name"]
+    regex         = "(?:node-exporter|traefik|postgres);(.+)"
     target_label  = "node"
   }
-  // Not for kube-state-metrics: its series are about other pods.
   rule {
     source_labels = ["job", "__meta_kubernetes_pod_name"]
     regex         = "(?:node-exporter|traefik|postgres);(.+)"

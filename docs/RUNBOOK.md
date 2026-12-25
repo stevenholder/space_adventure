@@ -973,12 +973,12 @@ is why its ClusterRole has `pods/log get`), lifts the pod's labels into
 OTLP resource attributes, and pushes OTLP to the LGTM box -- Loki :3100 is
 not reachable from the clusters, OTLP is the only way in. Index labels:
 `service_name` (`space-adventure-` + the pod's `app.kubernetes.io/name`:
-`-server`, `-postgres`, `-alloy`), `deployment_environment` (kind|prod),
+`-sector` the hosts, `-server` the gateway, `-postgres`, `-alloy`), `deployment_environment` (kind|prod),
 `k8s_cluster_name`, `k8s_namespace_name`, `k8s_pod_name`,
 `k8s_container_name`. In Grafana Explore → Loki:
 
 ```logql
-{service_name="space-adventure-server", deployment_environment="prod"} | json | msg=~"slow tick.*"
+{service_name="space-adventure-sector", deployment_environment="prod"} | json | msg=~"slow tick.*"
 ```
 
 **Traces.** With `OTEL_EXPORTER_OTLP_ENDPOINT` set (the manifests set
