@@ -1450,7 +1450,7 @@ namespace SpaceAdventure.Game
             float clear = _rigLowered ? 0f
                 : _seat == 0 ? ViewModel.Blocked(_camera.GlobalPosition, -_camera.GlobalBasis.Z, ViewModel.Reach, _colliders, _terrain)
                 : float.PositiveInfinity;
-            _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear);
+            _viewModel.Tick(_fps.LookDelta, (float)body.Vel.Length, (float)delta, aiming, clear, Frame.ToGodot(body.Vel));
             // Footsteps: one per stride while on foot and on the ground.
             if (_seat == 0 && body.Grounded && body.Vel.Length > 0.5)
             {

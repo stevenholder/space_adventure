@@ -16,6 +16,8 @@
 //   -uiThirdDowned                  the stand-in starts downed (downed_idle;
 //            crawl with -uiThirdSpeed <m/s>: it drags itself forward that fast,
 //            the predictor ignored)
+//   -uiThirdMove <deg>              with -uiThirdSpeed: it moves this way off the way it
+//            faces (90 its right, 180 backwards)
 //   -uiThirdRevive <secs>           ...and gets up (revive) that long after it appears
 //   -uiThirdFps <secs>              rig: freeze the stand-in's clip that far in (a
 //            still of a moving clip: downed_idle, crawl, revive frames)
@@ -39,6 +41,8 @@ namespace SpaceAdventure.Game
         private OmniLight3D _thirdLight;
         private double _thirdLog;
         private bool _thirdDowned;
+        private float _thirdHeading;
+        private Vector3 _thirdMove;
         private double _thirdBorn = -1, _thirdRevive = -1, _thirdFreeze = -1;
         private float _thirdSpeedOverride = -1f;
         private Vector3 _thirdLast;
@@ -69,6 +73,7 @@ namespace SpaceAdventure.Game
             _thirdDowned = Flag("-uiThirdDowned");
             _thirdSpeedOverride = G("-uiThirdSpeed", -1f);
             _thirdRevive = G("-uiThirdRevive", -1f);
+            _thirdHeading = G("-uiThirdMove", 0f);
             _thirdFreeze = G("-uiThirdFps", -1f);
             _viewModel.RigThird = true;
             GD.Print($"rig: third person {_third.Value} at {_thirdAt} m, downed={_thirdDowned} speed={_thirdSpeedOverride} revive={_thirdRevive}");
@@ -112,7 +117,10 @@ namespace SpaceAdventure.Game
             {
                 Vec3 up = _thirdPos.Normalized();
                 Vec3 f = _thirdFwd.RejectFrom(up).Normalized();
-                _thirdPos = _thirdPos + f * (_thirdSpeedOverride * dt);
+                double a = Mathf.DegToRad(_thirdHeading);
+                Vec3 way = f * Math.Cos(a) + Vec3.Cross(f, up) * Math.Sin(a);
+                _thirdPos = _thirdPos + way * (_thirdSpeedOverride * dt);
+                _thirdMove = Frame.ToGodot(way);
                 _thirdFwd = f;
             }
             else
@@ -140,7 +148,7 @@ namespace SpaceAdventure.Game
                     _thirdSwings = _viewModel.Swings;
                     _views.OnAttack(ThirdId);
                 }
-                if (!_thirdFrozen) EntityViews.DriveLocal(v, _thirdSpeed, false, downed);
+                if (!_thirdFrozen) EntityViews.DriveLocal(v, _thirdSpeed, false, downed, _thirdMove);
                 if (_thirdFreeze >= 0 && !_thirdFrozen && now - _thirdBorn >= _thirdFreeze)
                 {
                     _thirdFrozen = true;
@@ -175,13 +183,79 @@ namespace SpaceAdventure.Game
                 AddChild(_thirdLight);
             }
             _thirdLight.GlobalPosition = _thirdCam.GlobalPosition + upG * 0.8f + side * 0.6f;
+            FootSlide(v, dt);
             if (now - _thirdLog > 1.0)
             {
                 _thirdLog = now;
-                GD.Print(FormattableString.Invariant($"rig: third {v.Anim?.Current} speed={_thirdSpeed:F2} drawn={_thirdJitter:F2} rate={v.Anim?.Rate:F2} downed={downed}"));
+                GD.Print(FormattableString.Invariant($"rig: third {v.Anim?.Current} speed={_thirdSpeed:F2} drawn={_thirdJitter:F2} rate={v.Anim?.Rate:F2} slide={Planted():F2} downed={downed}"));
+                _footSpeeds.Clear();
+            }
+        }
+
+        private readonly Vector3?[] _footAt = new Vector3?[2];
+        private readonly System.Collections.Generic.List<float> _footSpeeds = new();
+
+        /// <summary>m/s a planted foot slides over the ground: the slower foot's speed in the stillest quarter of the last second (a jog leaves the ground in between).</summary>
+        private float Planted()
+        {
+            _footSpeeds.Sort();
+            int n = _footSpeeds.Count / 4;
+            float sum = 0f;
+            for (int i = 0; i < n; i++) sum += _footSpeeds[i];
+            return n > 0 ? sum / n : 0f;
+        }
+
+        private void FootSlide(EntityView v, float dt)
+        {
+            if (v.Model == null || dt < 1e-4f) return;
+            foreach (Skeleton3D sk in AssetRegistry.Descendants<Skeleton3D>(v.Model))
+            {
+                float slow = float.MaxValue;
+                for (int i = 0; i < 2; i++)
+                {
+                    int b = BoneMirror.Find(sk, i == 0 ? "ball_l" : "ball_r");
+                    if (b < 0) return;
+                    Vector3 at = (sk.GlobalTransform * sk.GetBoneGlobalPose(b)).Origin;
+                    slow = _footAt[i] is Vector3 was ? Mathf.Min(slow, at.DistanceTo(was) / dt) : float.MaxValue;
+                    _footAt[i] = at;
+                }
+                if (slow < 50f) _footSpeeds.Add(slow);
+                return;
             }
         }
     
+        /// <summary>-selftest: the legs turn the way the body moves and the chest does not.</summary>
+        private static void LegChecks(System.Action<string, bool> Check)
+        {
+            var model = new Node3D();
+            var sk = new Skeleton3D();
+            var player = new AnimationPlayer();
+            model.AddChild(sk);
+            model.AddChild(player);
+            var turns = new System.Collections.Generic.Dictionary<string, Quaternion>();
+            foreach ((string bone, string parent) in new[] { ("Root", ""), ("pelvis", "Root"), ("spine_01", "pelvis"), ("thigh_l", "pelvis"), ("thigh_r", "pelvis") })
+            {
+                int b = sk.AddBone(bone);
+                if (parent != "") sk.SetBoneParent(b, sk.FindBone(parent));
+                sk.SetBonePoseRotation(b, turns[bone] = Quaternion.FromEuler(new Vector3(.3f * b, -.7f, .2f * b)));
+            }
+            Quaternion Under(string b) => sk.GetBonePoseRotation(0) * sk.GetBonePoseRotation(1) * sk.GetBonePoseRotation(sk.FindBone(b));
+            Quaternion spine = Under("spine_01"), left = Under("thigh_l"), right = Under("thigh_r");
+            LegTurn legs = LegTurn.For(model, player);
+            bool back = legs != null && legs.Aim(Vector3.Right, 100f);
+            legs?.Apply();
+            var quarter = new Quaternion(Vector3.Down, Mathf.Pi / 2);
+            Check("legs: moving to its right turns both legs 90 degrees that way, and the chest not at all", legs != null && !back
+                && Under("spine_01").AngleTo(spine) < .002f && Under("thigh_l").AngleTo(quarter * left) < .002f && Under("thigh_r").AngleTo(quarter * right) < .002f);
+            model.Free();
+            Check("legs: a heading is measured off the way the model faces", Mathf.IsEqualApprox(LegTurn.Heading(Basis.Identity, Vector3.Right), 90f)
+                && LegTurn.Heading(Basis.Identity, Vector3.Forward) == 0f && LegTurn.Heading(Basis.Identity, Vector3.Zero) == 0f
+                && Mathf.IsEqualApprox(LegTurn.Heading(Basis.Identity, Vector3.Left * 3f), -90f));
+            Check("legs: backwards plays the gait in reverse, with hysteresis at the side",
+                LegTurn.Split(180f, false) == (0f, true) && LegTurn.Split(-135f, false) == (45f, true) && LegTurn.Split(45f, false) == (45f, false)
+                && LegTurn.Split(90f, false) == (90f, false) && LegTurn.Split(90f, true) == (-90f, true));
+        }
+
         /// <summary>-selftest: the downed clip choice and the crawl's rate.</summary>
         private static void ArmsChecks(System.Action<string, bool> Check)
         {
@@ -193,6 +267,7 @@ namespace SpaceAdventure.Game
                 Mathf.IsEqualApprox(CharacterAnim.CrawlRate(0.8f), 1f) && Mathf.IsEqualApprox(CharacterAnim.CrawlRate(0.4f), 0.5f)
                 && CharacterAnim.CrawlRate(0f) == CharacterAnim.CrawlMinRate && CharacterAnim.CrawlRate(9f) == CharacterAnim.CrawlMaxRate);
             Check("downed: the crawl clip is timed to the server's crawl", Mathf.IsEqualApprox(CharacterAnim.CrawlClipSpeed, (float)Rules.CrawlSpeed));
+            LegChecks(Check);
             Check("downed: revive plays once, the downed loops loop", CharacterAnim.OneShot("revive") && !CharacterAnim.OneShot("crawl") && !CharacterAnim.OneShot("downed_idle"));
         }
     }
