@@ -903,7 +903,7 @@ namespace SpaceAdventure.Game
                 SetProcess(false);
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
-                AddChild(new ShuttleReview { Folder = shots });
+                AddChild(new ShuttleReview { Folder = shots, Asset = Arg("-shuttle") ?? "ship.shuttle" });
                 return;
             }
 

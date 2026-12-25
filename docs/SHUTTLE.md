@@ -89,7 +89,21 @@ leaving the port is after the full round), `port` and `far`. An end is `at` [x, 
 
 ## The model
 
-Asset `ship.shuttle`, `art/ships/shuttle.glb`. Vehicle frame: origin on the
+Four assets, one frame ([#403](https://github.com/stevenholder/space_adventure/issues/403)). Everything below the table holds for all
+of them, and they share the colliders in `vehicles.json`.
+
+| Asset, file in `art/ships/` | Maker | Outside | Cabin | Operator's mark |
+|---|---|---|---|---|
+| `ship.shuttle`, `shuttle.glb` | none | off-white panels, orange stripe, graphite frame; pointed nose, closed bracing, two tail fins, number SD-41 | off-white, grey seats with orange seams, amber lamps | none |
+| `ship.shuttle.switchback`, `shuttle_switchback.glb` | Switchback Cooperative | red-orange and bone, open truss with holes, canvas roof load, mountain mark | bone, tan seats | Kiln League, vermilion |
+| `ship.shuttle.rivet`, `shuttle_rivet.glb` | Rivet Works | graphite frame, ochre panels, round bolts, square lamps, slatted grille and shutters, roof cases | graphite, orange seats | Breakwater Compact, cobalt |
+| `ship.shuttle.lumen`, `shuttle_lumen.glb` | Lumen Instruments | a smooth cool-white shell in fitted panels, grey below a teal ribbon, dark joints and glass frame, lenses and louvres, sensor dome, three arcs | cool white, grey and teal | Canopy Assembly, jade |
+
+The operator's mark is a node of its own, `mark.faction`, a child of the root with
+no pivot: a plate on each side of the roof ahead of the nacelles and a board over the stern, with
+the mark on both faces. Hiding or replacing it takes nothing from the maker's own mark.
+
+Vehicle frame: origin on the
 ground under the middle, +Y up, **+Z ahead**, +X to the left of someone looking
 ahead. In the GLB the nose is -Z, as in `ship.v1`; the client turns it.
 
@@ -114,6 +128,17 @@ about its own X axis: **+90 degrees points the exhausts straight down** for a
 landing. No clip moves it, and it touches nothing on the way. Clips: `ramp`, from down to shut, and `gear`, from
 down to up. The model at rest has both down. The inside is modelled: passengers
 ride in it.
+
+The cockpit has these for the pilot (n = 0, at +X) and the copilot (n = 1). They are the same in all four.
+
+| Node | What | Place, from that eye |
+|---|---|---|
+| `yoke.n` | the yoke, origin in the hub, its own +Z at the chest (10 degrees up). Turned about Z it rolls, slid along Z it pitches: room for 35 degrees and 6 cm each way | 0.44 ahead, 0.43 below |
+| `grip.n`, `fore.n` | its children: the middle of the right and the left hand's grip, 4 cm thick, upright | 0.46 ahead, 0.335 below, 0.185 to the side |
+| `screen.n` | the glass of five instruments, one surface, one page over the row of 1.136 x 0.246 m. u from left to right: 0 to 0.190, 0.220 to 0.401, 0.414 to 0.586, 0.599 to 0.780, 0.810 to 1; v 0 to 1, the middle three 0.081 to 0.919 | 0.94 ahead, 0.45 below, leaning back 20 degrees |
+| `hud.n` | the head-up pane, one quad of 0.40 x 0.24 m, UV 0 to 1 | 0.90 ahead, on the eye's line |
+
+The client draws on the screens and the pane; in the file they are dark and clear glass. The yoke's column and the pane's posts belong to the node `cabin`.
 
 ## Data and wire
 

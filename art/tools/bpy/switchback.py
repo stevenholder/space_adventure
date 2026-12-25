@@ -1,7 +1,11 @@
-"""Utility shuttle of the Switchback Cooperative (ship.shuttle, docs/SHUTTLE.md "The model").
+"""The utility shuttle and its makers (ship.shuttle*, docs/SHUTTLE.md "The model").
 
     LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --factory-startup --python-exit-code 1 \
-        --python art/tools/bpy/switchback.py [-- --draft] [-- --blend /absolute/Shuttle.blend]
+        --python art/tools/bpy/switchback.py -- --maker rivet [--draft] [--blend /absolute/Shuttle.blend]
+
+--maker is default (nobody's: ship.shuttle), switchback, rivet or lumen. All four share the frame:
+hull, cabin plan, ramp, gear, pivots and clips. A part a maker shapes for itself is a function
+with the maker's name behind it (`nose_rivet`); `part('nose')` finds it, or Switchback's.
 
 Everything here is written in the vehicle's frame, in metres: +X to the left of who looks
 ahead, +Y up, +Z ahead, origin on the ground. `side()` mirrors what is built inside it.
@@ -28,38 +32,79 @@ from station_kit import art, bm, finish, materials, shape, tube  # noqa: E402  (
 from cycles_gpu import cycles_device  # noqa: E402
 
 DRAFT = '--draft' in sys.argv
+MAKER = sys.argv[sys.argv.index('--maker') + 1] if '--maker' in sys.argv else 'default'
+KEY = 'shuttle' if MAKER == 'default' else 'shuttle_' + MAKER
 V = Vector
 
-red = finish('Oxide red', '85301f', .5)
-redder = finish('Oxide red shade', '6b271b', .55)
-cream = finish('Bone enamel', 'c3aa92', .5)
-graphite = finish('Warm graphite', '685c54', .6, .1)
-coal = finish('Coal', '463e39', .7)
-pitch = finish('Pitch', '1b1918', .85)
-wall = finish('Umber panel', '5c4e46', .66)
-rib = finish('Umber rib', '453b38', .62, .1)
-tread = finish('Tread plate', '57504d', .42, .5)
-grit = finish('Grip mat', '2f2b2a', .8)
-steel = finish('Bright steel', 'b5b0a8', .3, .85)
-handle = finish('Handrail amber', 'e8950f', .42)
-tan = finish('Tan leather', 'a9662c', .62)
-tanner = finish('Tan leather seam', '86491c', .7)
-strap = finish('Webbing orange', 'e0651b', .8)
-web = finish('Webbing black', '2c2827', .85)
-olive = finish('Olive canvas', '6c6a42', .88)
-white = finish('Mark white', 'fbf6ee', .5)
-crate = finish('Freight case', '4b4542', .5, .1)
+# What each maker paints another colour: finish by its role below, then colour, roughness, metal.
+COATS = {
+    'switchback': {},
+    'default': {
+        'Oxide red': ('dd7c1f', .48), 'Oxide red shade': ('b9641a', .52), 'Bone enamel': ('d6cfc2', .5),
+        'Warm graphite': ('56534f', .6, .1), 'Coal': ('3b3937', .7), 'Umber panel': ('77716a', .66),
+        'Umber rib': ('4f4b47', .62, .1), 'Tan leather': ('6b6863', .8), 'Tan leather seam': ('c96f1c', .7),
+        'Olive canvas': ('8d877c', .8)},
+    'rivet': {
+        'Oxide red': ('dc9716', .46), 'Oxide red shade': ('b0740f', .5), 'Bone enamel': ('6f6963', .55, .15),
+        'Warm graphite': ('4c4845', .58, .15), 'Coal': ('353230', .68), 'Umber panel': ('5d5a56', .62, .1),
+        'Umber rib': ('3d3a38', .6, .15), 'Handrail amber': ('e8a50f', .42), 'Tan leather': ('c25a17', .62),
+        'Tan leather seam': ('2f2b29', .75), 'Olive canvas': ('4d4a47', .6), 'Mark white': ('2b2826', .6)},
+    'lumen': {
+        'Oxide red': ('1b8a94', .36), 'Oxide red shade': ('156b73', .4), 'Bone enamel': ('dcd3c6', .3),
+        'Warm graphite': ('7b7672', .5, .1), 'Coal': ('4a4745', .6), 'Umber panel': ('b8aea2', .5),
+        'Umber rib': ('8b837b', .5, .05), 'Tread plate': ('6d6966', .45, .4), 'Handrail amber': ('1fa0a8', .36),
+        'Tan leather': ('d8cfc3', .55), 'Tan leather seam': ('1b8a94', .5), 'Webbing orange': ('1b8a94', .7),
+        'Olive canvas': ('d8cfc3', .4), 'Mark white': ('1b8a94', .4)},
+}
+# Who flies it: the swatch of docs/visual/FACTIONS.md. The default shuttle is nobody's.
+OPERATOR = {'rivet': '2458b8', 'switchback': 'bc442b', 'lumen': '17664f'}.get(MAKER)
+
+
+def coat(name, *look):
+    return finish(name, *COATS[MAKER].get(name, look))
+
+
+def part(name):
+    return globals().get(name + '_' + MAKER) or globals()[name]
+
+red = coat('Oxide red', '85301f', .5)
+redder = coat('Oxide red shade', '6b271b', .55)
+cream = coat('Bone enamel', 'c3aa92', .5)
+graphite = coat('Warm graphite', '685c54', .6, .1)
+coal = coat('Coal', '463e39', .7)
+pitch = coat('Pitch', '1b1918', .85)
+wall = coat('Umber panel', '5c4e46', .66)
+rib = coat('Umber rib', '453b38', .62, .1)
+tread = coat('Tread plate', '57504d', .42, .5)
+grit = coat('Grip mat', '2f2b2a', .8)
+steel = coat('Bright steel', 'b5b0a8', .3, .85)
+handle = coat('Handrail amber', 'e8950f', .42)
+tan = coat('Tan leather', 'a9662c', .62)
+tanner = coat('Tan leather seam', '86491c', .7)
+strap = coat('Webbing orange', 'e0651b', .8)
+web = coat('Webbing black', '2c2827', .85)
+olive = coat('Olive canvas', '6c6a42', .88)
+white = coat('Mark white', 'fbf6ee', .5)
+crate = coat('Freight case', '4b4542', .5, .1)
+swatch = finish('Operator swatch', OPERATOR or '808080', .5)
+paper = finish('Operator mark', 'f4efe6', .5)
 
 # Lamps and screens: one small picture (paint_signals), one material. A lamp's face shows
 # its whole cell, long side along u.
-CELLS = ['amber', 'warm', 'cyan', 'ember', 'panel', 'horizon', 'chart', 'gauge',
-         'gauge2', 'craft', 'buttons', 'aft', 'soft', 'green', 'port', 'spare']
+CELLS = ['amber', 'warm', 'cyan', 'ember', 'panel', 'buttons', 'aft', 'soft', 'green', 'port', 'spare']
 lamps = {}
 for cell in CELLS:
     lamps[cell] = finish('lamp ' + cell, {'cyan': '35d0ff', 'ember': 'ff4a1c', 'green': '9be04a'}.get(cell, 'ffab35'),
                          .4, light=2.5)
 amber, warm, cyan, ember, panel = (lamps[c] for c in ('amber', 'warm', 'cyan', 'ember', 'panel'))
 glass = finish('Canopy glass', '9fc4d6', .08)
+if MAKER == 'lumen':        # its outside, in three values: the shell, the panels, the dark
+    shell = finish('Lumen shell', 'a2aaae', .42)
+    mid = finish('Lumen panel', '5d6970', .46, .05)
+    slate = finish('Lumen frame', '3b444a', .5, .1)
+    night = finish('Lumen recess', '1c2225', .6)
+    lens = finish('Lumen lens', '141a20', .12)
+dark = finish('Instrument glass', '05080b', .2)     # the client draws on it
 order = list(materials)
 
 done = bm.faces.layers.int.new('done')     # mirrored already
@@ -67,6 +112,7 @@ spot = bm.faces.layers.int.new('spot')     # put in its place already
 owner = bm.faces.layers.int.new('owner')   # 1 + index into nodes
 book = bm.faces.layers.int.new('book')     # 0 outside, 1 cabin
 nodes = []   # (name, pivot, parent)
+leans = {}   # degrees a node's own +Z looks up from straight aft, at whom sits there
 
 
 # ---- building -------------------------------------------------------------------------------
@@ -283,13 +329,70 @@ def lamp(points, color=amber, out=(1, 0, 0), frame=coal, border=.035, t=.03, lif
     add([p + n * (lift + t * .45) for p in inner], [tuple(range(len(inner)))], color)
 
 
+drawn = []       # corners of the marks: what lies under them reads left to right on both sides
+
+
 def mountain(at, u, v, size, out, color=white, lift=.004):
     """The cooperative's mark: three peaks as one folded ribbon."""
     at, u, v = V(at), V(u), V(v)
     mark = [(-1, -.5), (-.55, .08), (-.42, -.06), (0, .6), (.3, .12), (.44, .3), (1, -.5),
             (.82, -.5), (.44, .02), (.27, -.2), (0, .24), (-.4, -.36), (-.56, -.16), (-.82, -.5)]
     pts, n = flat([at + (u * a + v * b) * size for a, b in mark], out)
+    drawn.extend(pts)
     add([q + n * lift for q in pts], [tuple(range(len(pts)))], color)
+
+
+def ink(at, up, size, out, shapes, color, lift=.004):
+    """Flat drawings, `x` to the right of who looks at them, in units of `size`."""
+    at, n = V(at), V(out).normalized()
+    v = (V(up) - n * V(up).dot(n)).normalized()
+    u = v.cross(n)
+    for pts in shapes:
+        pts, _ = flat([at + (u * a + v * b) * size + n * lift for a, b in pts], n)
+        drawn.extend(pts)
+        add(pts, [tuple(range(len(pts)))], color)
+
+
+def bow(r0, r1, a0, a1, n=8, cx=0, cy=0):
+    """Pieces of a ring between two angles, in degrees."""
+    at = lambda r, k: (cx + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n)))
+    return [[at(r0, k), at(r1, k), at(r1, k + 1), at(r0, k + 1)] for k in range(n)]
+
+
+slash = lambda x, w=.3, h=1., lean=.5, y=-.5: [(x, y), (x + w, y), (x + w + lean, y + h), (x + lean, y + h)]
+EMBLEMS = {
+    # Three slashes and two stepped blocks.
+    'rivet': [slash(-1.05 + .36 * k, .2, .72, .28) for k in range(3)] +
+             [[(.12, .02), (.5, .02), (.66, .4), (.28, .4)], [(.52, -.4), (.9, -.4), (1.06, -.02), (.68, -.02)]],
+    # Three arcs, one over the other.
+    'lumen': [q for r in (.3, .62, .94) for q in bow(r, r + .15, 28, 152, 8, 0, -.45)],
+}
+
+
+def emblem(at, up, size, out, lift=.004, color=white):
+    """The maker's mark."""
+    if MAKER == 'switchback':
+        mountain(at, V(out).cross(V(up)), up, size, out, color, lift)
+    ink(at, up, size, out, EMBLEMS.get(MAKER, ()), color, lift)
+
+
+def letters(text, at, up, size, out, color=graphite, w=.17, lift=.004):
+    """Stencil capitals; `at` is the middle, `size` their height."""
+    runs = {
+        'S': [[(.6, 1), (0, 1), (0, .5), (.6, .5), (.6, 0), (0, 0)]], 'D': [[(0, 0), (0, 1), (.42, 1), (.6, .8), (.6, .2), (.42, 0), (0, 0)]],
+        '4': [[(.12, 1), (0, .35), (.6, .35)], [(.45, .7), (.45, 0)]], '1': [[(.12, .82), (.32, 1), (.32, 0)]], '-': [[(.1, .5), (.5, .5)]],
+    }
+    pen, shapes = 0, []
+    for c in text:
+        for run in runs[c]:
+            for (x0, y0), (x1, y1) in zip(run, run[1:]):
+                d = math.hypot(x1 - x0, y1 - y0)
+                a, b = (x1 - x0) / d * w / 2, (y1 - y0) / d * w / 2
+                x0, y0, x1, y1 = x0 - a * .98, y0 - b * .98, x1 + a * .98, y1 + b * .98
+                shapes.append([(pen + x0 + b, y0 - a), (pen + x1 + b, y1 - a), (pen + x1 - b, y1 + a), (pen + x0 - b, y0 + a)])
+        pen += .86
+    pen -= .26
+    ink(at, up, size, out, [[(x - pen / 2, y - .5) for x, y in q] for q in shapes], color, lift)
 
 
 def rail(points, r=.035, color=handle, n=6):
@@ -366,6 +469,8 @@ def hull_shell():
         quad((0, ROOF[1], FORE), (*ROOF, FORE), (*ROOF, AFT), (0, ROOF[1], AFT), coal, (0, 1, 0))
         # Lower tub ahead of it.
         tub = [(FORE, 2.0, .85, 1.5, 2.46), (6.3, 1.75, .9, 1.35, 2.3), (7.55, 1.3, .98, 1.28, 2.1), (7.96, 1.05, 1.08, 1.32, 1.95)]
+        if MAKER == 'lumen':
+            tub = tub[:2]       # its muzzle is a shell of its own
         for (z0, b0, y0, c0, t0), (z1, b1, y1, c1, t1) in zip(tub, tub[1:]):
             x0, x1 = side_x(z0), side_x(z1)
             quad((x0, c0, z0), (x0, t0, z0), (x1, t1, z1), (x1, c1, z1), graphite, (1, 0, .2))
@@ -400,14 +505,16 @@ def hull_shell():
                 tri(c, (c.x, WELL_TOP, z), b.lerp(c, (WELL_TOP - b.y) / (c.y - b.y)), pitch, (0, 0, out))
             stroke([c0 + V((-.02, -.02, 0)), c1 + V((-.02, -.02, 0))], .16, coal, .07, (1, -.1, 0))
         # The greenhouse behind and beside the glass.
-        add(flat([WB, V((*SHOULDER, FORE)), WQ], (1, .4, .4))[0], [(0, 1, 2)], coal)
-        add(flat([WB, V((2.75, 2.46, FORE)), V((*SHOULDER, FORE))], (1, 0, .2))[0], [(0, 1, 2)], coal)
-        add(flat([WQ, V((*SHOULDER, FORE)), V((*ROOF, FORE))], (1, 1, 1))[0], [(0, 1, 2)], coal)
+        if MAKER != 'lumen':        # its skin closes this step, and these would show through it
+            add(flat([WB, V((*SHOULDER, FORE)), WQ], (1, .4, .4))[0], [(0, 1, 2)], coal)
+            add(flat([WB, V((2.75, 2.46, FORE)), V((*SHOULDER, FORE))], (1, 0, .2))[0], [(0, 1, 2)], coal)
+            add(flat([WQ, V((*SHOULDER, FORE)), V((*ROOF, FORE))], (1, 1, 1))[0], [(0, 1, 2)], coal)
         quad((0, WQ.y, WQ.z), WQ, (*ROOF, FORE), (0, ROOF[1], FORE), coal, (0, 1, .5))
         quad((0, WR.y, WR.z), WR, WQ, (0, WQ.y, WQ.z), coal, (0, 1, .2))
         # Ledge from the tub's top edge to the foot of the glass.
         e6 = V((side_x(6.3), 2.3, 6.3))
-        quad(V((2.75, 2.46, FORE)), WB, WF, e6, cream, (.5, 1, 0))
+        if MAKER != 'lumen':
+            quad(V((2.75, 2.46, FORE)), WB, WF, e6, cream, (.5, 1, 0))
         quad((0, WF.y, WF.z), WF, e6, (0, 2.3, 6.3), coal, (0, 1, .4))
 
 
@@ -521,9 +628,8 @@ def truss():
     lamp([c + V((.0, .0, .0)) + d for d in (V((.12, -.1, -.02)), V((-.02, .02, -.13)), V((-.14, .1, .0)), V((0, -.02, .12)))], panel, n2, coal, .03, .02)
 
 
-def flanks():
-    X = V((1, 0, 0))
-    f = flank
+def skirt():
+    X, f = V((1, 0, 0)), flank
     # Skirt armour along the bottom.
     for z0, z1 in ((2.2, .45), (.35, -1.75), (-1.85, -4.1)):
         plate(onto([(z0, 1.52), (z1, 1.52), (z1, 1.7), (z0, 1.7)], f), coal, .05, X)
@@ -532,6 +638,12 @@ def flanks():
         a, b = V((2.24, 1.055, 0)), V((2.5, 1.28, 0))
         lamp([a + V((0, 0, z - .22)), a + V((0, 0, z + .22)), b + V((0, 0, z + .22)), b + V((0, 0, z - .22))],
              amber, (1, -1.1, 0), coal, .05, .04, .06)
+
+
+def flanks():
+    X = V((1, 0, 0))
+    f = flank
+    skirt()
     # The big cargo door: a bone octagon, ribbed red leaf, amber lamps and handles.
     door = onto(oct2(0, 2.68, 3.5, 2.06, .4), f)
     inner = rim(door, .19, cream, .15, X, .035)
@@ -836,6 +948,10 @@ def ramp():
             ramp_cube(1.64, -.02, s, (.15, .12, .2), coal, .02)
         # Knuckles of the lip.
         ramp_cube(1.52, .05, MAIN - .07, (.1, .11, .13), steel, .015)
+    part('stern_face')(t)
+
+
+def stern_face(t):
     # Outer face. Shut, this is the ship's stern: a pressed octagon between long lamps.
     dn = -UP
     face = lambda pts: [on_ramp(x, -t, s) for x, s in pts]
@@ -939,21 +1055,30 @@ def leg(z, lean):
     cube(at(0, -.02), (.3, .3, 1.24), coal, .05, turn('Z', math.degrees(math.atan2(d.y, d.x))))
 
 
+# The outline of a foot, by maker: square for Rivet, a squircle for Lumen.
+SOLE = {'rivet': [(-.8, -1), (.8, -1), (1, -.88), (1, .88), (.8, 1), (-.8, 1), (-1, .88), (-1, -.88)],
+        'default': [(-.2, -1), (.2, -1), (1, -.45), (1, .45), (.2, 1), (-.2, 1), (-1, .45), (-1, -.45)],
+        'lumen': [tuple(math.copysign(abs(f(math.tau * (k + .5) / 16)) ** .55, f(math.tau * (k + .5) / 16)) for f in (math.cos, math.sin)) for k in range(16)],
+        }.get(MAKER)
+
+
 def foot(z, lean):
     cx, cz = ANKLE[0] + .06, z + lean * .34
     w, l = 1.4, 2.3
     def ring(k, y, c=.42):
         a, b = w / 2 * k[0], l / 2 * k[1]
+        if MAKER != 'switchback':
+            return [V((cx + x * a, y, cz + q * b)) for x, q in SOLE]
         return [V((cx + x, y, cz + q)) for x, q in ((-a + c, -b), (a - c, -b), (a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c))]
     loops = [ring((.96, .96), .0), ring((1, 1), .06), ring((1, 1), .16), ring((.8, .84), .24, .34), ring((.78, .82), .3, .33)]
     m = V((cx, 0, cz))
     for j, (l0, l1) in enumerate(zip(loops, loops[1:])):
-        for i in range(8):
-            k = (i + 1) % 8
+        for i in range(len(l0)):
+            k = (i + 1) % len(l0)
             mid = (l0[i] + l0[k]) / 2 - m
             quad(l0[i], l0[k], l1[k], l1[i], coal if j != 2 else graphite, V((mid.x, .2 if j == 2 else 0, mid.z)))
-    add(flat(loops[-1], (0, 1, 0))[0], [tuple(range(8))], graphite)
-    add(flat(loops[0], (0, -1, 0))[0], [tuple(range(8))], pitch)
+    add(flat(loops[-1], (0, 1, 0))[0], [tuple(range(len(l0)))], graphite)
+    add(flat(loops[0], (0, -1, 0))[0], [tuple(range(len(l0)))], pitch)
     cube((cx - .02, .34, cz), (.6, .16, 1.9), coal, .04)
     # Lamp and hazard bars on the slanted top, all round.
     for (nx, nz, half, run) in ((1, 0, w / 2, .5), (0, 1, l / 2, .22), (0, -1, l / 2, .22)):
@@ -1290,8 +1415,9 @@ def cockpit():
             return lo.lerp(hi, h)
         plate([P(3.5, .12), P(4.95, .12), P(4.95, .84), P(3.5, .84)], red, .05, n, .02)
         plate([P(3.3, .9), P(5.9, .9), P(5.9, .99), P(3.3, .99)], coal, .06, n, .02)
-        ahead = (P(5, .5) - P(4, .5)).normalized()
-        mountain(P(3.95, .56) + n * .05, ahead, up, .22, n)
+        if MAKER == 'switchback':
+            ahead = (P(5, .5) - P(4, .5)).normalized()
+            mountain(P(3.95, .56) + n * .05, ahead, (V(up) - n * n.y).normalized(), .22, n)
         grip(P(4.25, .34) + n * .05, P(4.85, .34) + n * .05, n, .1, .03)
         lamp([(1.02, y, 3.4), (1.1, y, 3.4), (1.1, y, 4.0), (1.02, y, 4.0)], amber, up, coal, .012, .008, .004)
         for z in (3.45, 4.2, 4.95):
@@ -1320,6 +1446,103 @@ def cockpit():
         add(flat(pts, (0, 0, -1))[0], [(0, 1, 2, 3)], lamps['aft'])
 
 
+# What the client moves and draws on, for the pilot (n = 0, at +X) and the copilot (n = 1).
+CREW = (.85, -.85)
+EYE = (2.65, 4.3)
+YOKE = 10                                   # degrees: the horns' tops lean ahead by it
+HORN, RISE = .185, .0975                    # a grip's middle: beside the hub, over it
+GRIP = V((0, EYE[0] - .335, EYE[1] + .46))  # where that is, between both grips
+CONSOLE = (2.2, 5.24)
+# A dial's middle, width and height. As the crew reads them, left to right: +X is left.
+DIALS = [(.46, .24, .27), (.215, .23, .23), (0, .22, .23), (-.215, .23, .23), (-.46, .24, .27)]
+HUD = V((0, EYE[0], EYE[1] + .9))
+HUD_W, HUD_H = .4, .24
+
+
+def held(s):
+    """A yoke's own frame, as a map into the ship: (to the crew's right, up the horns, to the chest) from the hub."""
+    r = turn('X', YOKE)
+    up, aft = r @ V((0, 1, 0)), r @ V((0, 0, -1))
+    hub = V((s * CREW[0], GRIP.y, GRIP.z)) - up * RISE
+    return lambda a, b, c: hub + V((-a, 0, 0)) + up * b + aft * c
+
+
+def dial(cx, x, w, h, inset=0):
+    u = turn('X', 20) @ V((0, 1, 0))
+    c = V((cx + x, *CONSOLE)) - u * .015
+    return [c + V((a * (w / 2 - inset), 0, 0)) + u * b * (h / 2 - inset) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def yoke(s):
+    """A hub with the maker's mark between two upright grips, as thick as a fist closes round."""
+    q, r = held(s), turn('X', YOKE)
+    up, aft = r @ V((0, 1, 0)), r @ V((0, 0, -1))
+    tube([q(0, 0, -.03), q(0, 0, -.2)], .026, steel, 8, True)
+    if MAKER == 'lumen':
+        egg = lambda k, c: [q(p.x * k, p.y * k, c) for p in oval(0, 0, .25, .15, 0, 20, 3.2)]
+        roll([egg(.9, -.036), egg(1, -.022), egg(1, .018), egg(.9, .034)], cream, (None, cream), True)
+        face = [q(p.x, p.y, .034) for p in oval(0, 0, .15, .105, 0, 16, 3.2)]
+        plate(face, red, .006, aft, .003, 0)
+    else:
+        cube(q(0, 0, 0), (.25, .15, .07), graphite, .024, r)
+        cube(q(0, 0, .037), (.15, .115, .02), red, .01, r)
+        if MAKER == 'rivet':
+            for a in (-.062, .062):
+                for b in (-.045, .045):
+                    tube([q(a, b, .046), q(a, b, .052)], .008, steel, 6, True)
+    emblem(q(0, 0, .049 if MAKER != 'lumen' else .041), up, .046, aft, .001, cream if MAKER == 'lumen' else white)
+    for t in (-1, 1):
+        tall = .045 if MAKER != 'lumen' else .03
+        lamp([q(t * .098 + a, b, .0355) for a, b in ((-.009, -tall), (.009, -tall), (.009, tall), (-.009, tall))], amber, aft, coal if MAKER != 'lumen' else None, .004, .004)
+        # Arm and bend, then the grip. The grip is clear from .035 to .160.
+        path = [(.11, -.036), (.152, -.035), (HORN - .004, -.012), (HORN, .035), (HORN, .162)]
+        thick = [(.021, .019), (.02, .018), (.021, .019), (.021, .019), (.0205, .0185)]
+        loops = []
+        for i, ((a, b), (m, n)) in enumerate(zip(path, thick)):
+            (a0, b0), (a1, b1) = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+            d = math.hypot(a1 - a0, b1 - b0)
+            ca, cb = (b1 - b0) / d, -(a1 - a0) / d
+            loops.append([q(t * (a + ca * m * math.cos(k * math.tau / 10)), b + cb * m * math.cos(k * math.tau / 10), n * math.sin(k * math.tau / 10)) for k in range(10)])
+        roll(loops[:4], cream if MAKER == 'lumen' else graphite)
+        roll(loops[3:], coal)
+        # A head with the thumb's button, over the fist.
+        cube(q(t * HORN, .177, .002), (.05, .034, .054), cream if MAKER == 'lumen' else graphite, .01, r)
+        cube(q(t * HORN, .192, .008), (.026, .012, .028), handle, .004, r)
+        cube(q(t * HORN, .177, .029), (.028, .018, .008), handle, .003, r)
+
+
+def instruments(s):
+    o = turn('X', 20) @ V((0, 0, -1))
+    for x, w, h in DIALS:
+        add(flat([p + o * .018 for p in dial(CREW[0] * s, x, w, h, .012)], o)[0], [(0, 1, 2, 3)], dark)
+
+
+def head_up(s):
+    w, h = HUD_W / 2, HUD_H / 2
+    c = V((CREW[0] * s, HUD.y, HUD.z))
+    add(flat([c + V((a * w, b * h, 0)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], (0, 0, -1))[0], [(0, 1, 2, 3)], glass)
+
+
+def page_uv(layer):
+    """One page over a row of dials, and one over the head-up pane, as the crew reads them."""
+    for f in bm.faces:
+        name = nodes[f[owner] - 1][0]
+        if not name.startswith(('screen.', 'hud.')):
+            continue
+        s = CREW[int(name[-1])]
+        up = turn('X', leans.get(name, 0)) @ V((0, 1, 0))
+        if name[0] == 's':
+            w, h, c = 2 * DIALS[0][0] + DIALS[0][1] - .024, DIALS[0][2] - .024, V((s, *CONSOLE)) - up * .015
+        else:
+            w, h, c = HUD_W, HUD_H, V((s, HUD.y, HUD.z))
+        for l in f.loops:
+            d = l.vert.co - c
+            l[layer].uv = (.5 - d.x / w, .5 + d.dot(up) / h)
+        if name == 'screen.0':
+            u = [l[layer].uv.x for l in f.loops]
+            print('SHUTTLE screen %.3f x %.3f m, u %.4f to %.4f' % (w, h, min(u), max(u)))
+
+
 def dash():
     # Shelf under the glass.
     with side():
@@ -1330,32 +1553,42 @@ def dash():
     for s in (-1, 1):
         cx = s * .85
         lean = turn('X', 20)
-        f = V((0, 0, -1))
-        o = lean @ f
-        u = lean @ V((0, 1, 0))
-        c = V((cx, 2.2, 5.24))
+        o, u = lean @ V((0, 0, -1)), lean @ V((0, 1, 0))
+        c = V((cx, *CONSOLE))
         cube(c - o * .09, (1.34, .42, .2), graphite, .04, lean)
         cube(c + u * .235 - o * .05, (1.42, .06, .34), coal, .02, lean)
         lamp([c + u * .185 + V((x, 0, 0)) + u * h for x, h in ((-.16, -.008), (.16, -.008), (.16, .008), (-.16, .008))], amber, o, None, 0, .014, .01)
         def screen(x, w, h, cell, dy=-.015):
             p = [c + V((x + a * w / 2, 0, 0)) + u * (dy + b * h / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             lamp(p, lamps[cell], o, coal, .012, .018, .01)
-        # As the pilot reads them, left to right: +X is left.
-        for x, w, cell in ((.46, .24, 'chart'), (.215, .23, 'gauge'), (0, .22, 'horizon'), (-.215, .23, 'gauge2'), (-.46, .24, 'craft')):
-            screen(x, w, .27 if cell in ('chart', 'craft') else .23, cell)
+        for x, w, h in DIALS:
+            rim(dial(cx, x, w, h), .012, coal, .018, o, .01, .01)
         for x in (.625, -.625):
             screen(x, .06, .25, 'buttons')
-        # Yoke with the red hub.
-        h = V((cx, 2.02, 4.98))
-        tube([(cx, 1.72, 5.5), (cx, 1.95, 5.12), h], .045, coal, 8)
-        cube(h, (.3, .17, .08), graphite, .025, lean)
-        cube(h + o * .045, (.17, .13, .02), red, .01, lean)
-        mountain(h + o * .057, V((1, 0, 0)), u, .055, o, lift=.001)
+        # The yoke's column: a sleeve its shaft slides in, on a post between the knees.
+        q = held(s)
+        turned = turn('X', YOKE)
+        cube(q(0, -.012, -.175), (.12, .088, .14), graphite, .02, turned)
+        cube(q(0, -.012, -.112), (.1, .07, .014), coal, .006, turned)
+        a, b = q(0, -.03, -.2), V((cx, 1.45, 5.3))
+        slope_ = turn('X', -math.degrees(math.atan2(b.z - a.z, a.y - b.y)))
+        cube((a + b) / 2, (.1, (a - b).length, .12), coal, .02, slope_)
+        front = slope_ @ V((0, 0, -1))
+        cube(a.lerp(b, .3) + front * .06, (.07, .2, .012), graphite, .005, slope_)
+        lamp([a.lerp(b, k) + front * .067 + V((x, 0, 0)) for x, k in ((-.025, .16), (.025, .16), (.025, .13), (-.025, .13))], amber, front, None, 0, .004)
+        # The head-up display's stand on the glare shield.
+        w, h = HUD_W / 2, HUD_H / 2
+        at = lambda x, y, z=.006: V((cx + x, HUD[1] + y, HUD[2] + z))
+        cube((cx, 2.455, HUD[2] + .06), (.3, .04, .13), graphite, .012, turn('X', 20))
+        lamp([(cx + x, 2.479 + .36 * z, HUD[2] + .06 + z) for x, z in ((-.09, -.035), (.09, -.035), (.09, .035), (-.09, .035))], ember if MAKER != 'lumen' else cyan, (0, 1, -.36), coal, .012, .006)
         for t in (-1, 1):
-            rail([h + V((t * .12, 0, 0)), h + V((t * .24, .0, 0)), h + V((t * .3, .07, -.02)), h + V((t * .29, .2, -.05))], .024, graphite, 8)
-            cube(h + V((t * .287, .225, -.055)), (.05, .05, .05), handle, .012, lean)
-            v = [h + o * .043 + V((t * .115 + a, 0, 0)) + u * b for a, b in ((-.012, -.05), (.012, -.05), (.012, .05), (-.012, .05))]
-            lamp(v, amber, o, None, 0, .004)
+            if MAKER == 'lumen':
+                rail([at(t * .12, -.2, .03), at(t * .17, -h - .03), at(t * (w + .008), -h + .02), at(t * (w + .008), h * .4)], .007, cream, 8)
+            else:
+                m = .011 if MAKER == 'rivet' else .008
+                cube(at(t * (w + m), (-h - .09 + h) / 2, .004), (m * 2, HUD_H + .09, .018), graphite, .003)
+                cube(at(t * (w + m), h - .02, .002), (m * 2 + .004, .035, .022), {'rivet': red, 'switchback': red}.get(MAKER, cream), .003)
+        cube(at(0, -h - .007), (HUD_W + .01, .012, .014), cream if MAKER == 'lumen' else graphite, .003)
     # Pedestal between the seats.
     cube((0, 1.66, 5.2), (.36, .56, .72), graphite, .04)
     cube((0, 1.95, 5.14), (.32, .06, .6), coal, .02, turn('X', 10))
@@ -1383,7 +1616,7 @@ def crew_seat():
     cube((0, .72, -.475), (.38, .5, .04), coal, .02, lean)
     pad((0, 1.29, -.44), (.4, .27, .06), rot=lean, bevel=.025)
     n = lean @ V((0, 0, -1))
-    mountain(V((0, 1.29, -.44)) + n * .031, (1, 0, 0), lean @ V((0, 1, 0)), .1, n, lift=.002)
+    emblem(V((0, 1.29, -.44)) + n * .031, lean @ V((0, 1, 0)), .1, n, lift=.002)
     cube((0, .27, 0), (.56, .12, .6), graphite, .03)
     cube((0, .12, 0), (.34, .24, .42), coal, .03)
     cube((0, .025, 0), (.6, .05, .7), graphite, .015)
@@ -1398,19 +1631,1078 @@ def crew_seats():
             crew_seat()
 
 
+# ---- the other makers' outsides ---------------------------------------------------------------
+# Same hull, same reach: flank dress stays inside x 2.88 where a pod turns, and nothing on the
+# roof stands higher than Switchback's load.
+X = V((1, 0, 0))
+LEDGE = V((1, 0, .1125)).normalized()     # off the cheek, ahead of the hold
+
+
+def rect(z0, z1, y0, y1, c=0):
+    """A flank panel between two stations and two heights, corners clipped by c."""
+    if not c:
+        return [(z0, y0), (z1, y0), (z1, y1), (z0, y1)]
+    return [(z0 - c, y0), (z1 + c, y0), (z1, y0 + c), (z1, y1 - c), (z1 + c, y1), (z0 - c, y1), (z0, y1 - c), (z0, y0 + c)]
+
+
+def bigbolt(p, out, r=.085, ring=coal, head=steel):
+    """A bolt one sees from across the field: a round washer and a hexagon head."""
+    p, n = V(p), V(out).normalized()
+    u = n.orthogonal().normalized()
+    w = n.cross(u)
+    loop = lambda r, h, m: [p + n * h + r * (math.cos(k * math.tau / m) * u + math.sin(k * math.tau / m) * w) for k in range(m)]
+    rings([loop(r, 0, 8), loop(r, .025, 8)], ring, cap=ring)
+    rings([loop(r * .64, .025, 6), loop(r * .54, .064, 6)], head, cap=head)
+
+
+def roll(loops, color, ends=(None, None), smooth=True, bands=None):
+    """A skin over closed loops of equal length. `bands` colours the gaps between loops."""
+    m = len(loops[0])
+    verts = [[bm.verts.new(p) for p in l] for l in loops]
+    c0 = sum(loops[0], V()) / m
+    c1 = sum(loops[1], V()) / m
+    a, b, c = loops[0][0], loops[0][1], loops[1][1]
+    n = (b - a).cross(c - b)
+    if n.length < 1e-9 or abs(n.normalized().dot(((a + b) / 2 - c0).normalized())) < .05:
+        n = (b - a).cross(c1 - c0)
+    turned = n.dot((a + b) / 2 - c0) < 0
+    for j in range(len(loops) - 1):
+        for i in range(m):
+            k = (i + 1) % m
+            f = [verts[j][i], verts[j][k], verts[j + 1][k], verts[j + 1][i]]
+            face = bm.faces.new(f[::-1] if turned else f)
+            face.material_index = order.index((bands or {}).get(j, color))
+            face.smooth = smooth
+    for l, d, col in ((loops[0], c0 - c1, ends[0]), (loops[-1], c1 - c0 if len(loops) == 2 else sum(loops[-1], V()) / m - sum(loops[-2], V()) / m, ends[1])):
+        if col:
+            add(flat(l, d)[0], [tuple(range(m))], col)
+
+
+def grid(rows, color, towards, smooth=True):
+    """A skin over rows of points; color(j, i) or one name; its front looks to `towards` (a point) from outside."""
+    verts = [[bm.verts.new(p) for p in r] for r in rows]
+    for j in range(len(rows) - 1):
+        for i in range(len(rows[0]) - 1):
+            pts = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]
+            n = (pts[2] - pts[0]).cross(pts[3] - pts[1])
+            if n.length < 1e-7:
+                continue
+            mid = sum(pts, V()) / 4
+            f = [verts[j][i], verts[j][i + 1], verts[j + 1][i + 1], verts[j + 1][i]]
+            face = bm.faces.new(f if n.dot(mid - V((towards[0], towards[1], mid.z))) > 0 else f[::-1])
+            face.material_index = order.index(color(j, i) if callable(color) else color)
+            face.smooth = smooth
+
+
+def oval(cx, cy, w, h, z, n=20, p=3.):
+    """A squircle across the ship."""
+    f = lambda c: math.copysign(abs(c) ** (2 / p), c)
+    return [V((cx + w / 2 * f(math.cos(math.tau * (k + .5) / n)), cy + h / 2 * f(math.sin(math.tau * (k + .5) / n)), z)) for k in range(n)]
+
+
+def facets():
+    """The step between cockpit and hold, its three triangles as one closed cover."""
+    S, E, low = V((*SHOULDER, FORE)), V((*ROOF, FORE)), V((2.75, 2.46, FORE))
+    return S, E, low, normal_of([WB, S, WQ], (1, .4, .4)), normal_of([WQ, S, E], (1, 1, 1))
+
+
+def operator():
+    """The operator's plate on both chamfers and on a board over the stern: a node of its own."""
+    marks = {
+        # Lintel over an arch, twin rising slashes, ring and dot.
+        'rivet': [[(-.95, .3), (.95, .3), (.95, .62), (-.95, .62)]] + bow(.42, .74, 0, 180, 10, 0, -.6) ,
+        'switchback': [slash(-.85, .42, 1.2, .5, -.6), slash(-.07, .42, 1.2, .5, -.6)],
+        'lumen': bow(.45, .68, 0, 360, 20) + [[(.2 * math.cos(k * math.tau / 10), .2 * math.sin(k * math.tau / 10)) for k in range(10)]],
+    }[MAKER]
+
+    def board(c, up, n, w, h, size, lift):
+        u = up.cross(n)
+        at = lambda a, b, k=0: c + u * a + up * b + n * k
+        plate([at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)], swatch, .05, n, .015, 0, lift)
+        ink(at(0, 0), up, size, n, marks, paper, lift + .054)
+    for s in (1, -1):
+        n = V((SLOPE.x * s, SLOPE.y, 0))
+        c = slope(-.79, .53)
+        board(V((c.x * s, c.y, c.z)), V((-SLOPE.y * s, SLOPE.x, 0)), n, 1.35, .88, .5, .25 if MAKER == 'lumen' else .14)
+    y = ROOF[1] + .55
+    board(V((0, y, -7.44)), V((0, 1, 0)), V((0, 0, -1)), 1.7, .84, .52, 0)
+    board(V((0, y, -7.4)), V((0, 1, 0)), V((0, 0, 1)), 1.7, .84, .52, 0)
+    cube((0, y, -7.42), (1.7, .84, .04), swatch)
+    cube((0, ROOF[1] + .1, -7.42), (1.3, .1, .16), coal)
+
+
+# ---- nobody's: the shuttle as it comes ---------------------------------------------------------
+
+def nose_default():
+    """A pointed graphite cap under a bone hood, slim lamps standing on its corners."""
+    def hood(x, z):
+        return V((x, 2.3 - (z - 6.3) * .16 if z < 7.55 else 2.1 - (z - 7.55) * .366, z))
+    plate([hood(-1.05, 6.4), hood(1.05, 6.4), hood(.8, 7.52), hood(-.8, 7.52)], cream, .09, (0, 1, .2), .03)
+    plate([hood(-.3, 6.6), hood(.3, 6.6), hood(.24, 7.3), hood(-.24, 7.3)], coal, .03, (0, 1, .2), .02, 0, .09)
+    for k in range(5):
+        c = hood(0, 6.7 + .125 * k)
+        cube((0, c.y + .13, c.z), (.42, .025, .05), pitch)
+    with side():
+        plate([hood(1.12, 6.4), hood(2.22, 6.4), hood(1.82, 7.52), hood(.86, 7.52)], cream, .08, (0, 1, .2), .03)
+        n = (flank(7.5, 1) - flank(6.4, 1)).cross(V((0, 1, 0)))
+        n = n if n.x > 0 else -n
+        plate(onto([(7.5, 1.32), (7.5, 1.62), (6.36, 1.72), (6.36, 1.36)], flank), coal, .05, n, .02)
+        plate(onto([(7.5, 1.68), (7.5, 2.05), (6.36, 2.24), (6.36, 1.78)], flank), red, .06, n, .02)
+    # The cap: four rings to a blunt point.
+    def ring(z, w, y0, y1, c):
+        return [V((x, y, z)) for x, y in ((-w + c, y0), (w - c, y0), (w, y0 + c), (w, y1 - c), (w - c, y1), (-w + c, y1), (-w, y1 - c), (-w, y0 + c))]
+    roll([ring(7.5, 1.9, .96, 2.16, .3), ring(7.62, 1.9, .96, 2.14, .3), ring(7.95, 1.52, 1.1, 1.98, .28), ring(8.065, 1.14, 1.24, 1.8, .2)], graphite, (None, coal), False)
+    lamp([(-.62, 1.47, 8.065), (.62, 1.47, 8.065), (.62, 1.56, 8.065), (-.62, 1.56, 8.065)], amber, (0, 0, 1), coal, .03, .02)
+    with side():
+        a, b = V((1.86, 0, 7.66)), V((1.55, 0, 7.92))
+        n = V((b.z - a.z, 0, a.x - b.x)) * -1
+        n = n if n.z > 0 else -n
+        for k0, k1 in ((.02, .4), (.56, .94)):
+            p, q = a.lerp(b, k0), a.lerp(b, k1)
+            lamp([V((p.x, 1.38, p.z)), V((q.x, 1.38, q.z)), V((q.x, 1.8, q.z)), V((p.x, 1.8, p.z))], amber, n, coal, .025, .03, .0)
+        cube((.8, 1.02, 7.72), (.5, .12, .5), coal, .03)
+
+
+def visor_default():
+    """A flat dark brow: the canopy runs back into the hull in one line."""
+    a, b = 4.72, 2.98
+    pts = [V((-1.5, 4.12, a)), V((1.5, 4.12, a)), V((1.84, 4.33, 3.55)), V((1.8, 4.4, b)), V((-1.8, 4.4, b)), V((-1.84, 4.33, 3.55))]
+    n = normal_of(pts, (0, 1, 0))
+    crown = [V((p.x * .84, p.y + (.16 if p.z > 4 else .2), p.z - (.34 if p.z > 4 else 0))) for p in pts]
+    roll([[p - n * .02 for p in pts], [p + n * .06 for p in pts], crown], graphite, (coal, graphite), False)
+    lamp([(-.5, 4.13, 4.745), (.5, 4.13, 4.745), (.5, 4.18, 4.745), (-.5, 4.18, 4.745)], cyan, (0, 0, 1), None)
+    h = lambda z: 4.315 + (4.38 - z) * .19
+    with side():
+        plate([(.12, h(4.2), 4.2), (.95, h(4.2), 4.2), (1.2, h(3.3), 3.3), (.12, h(3.3), 3.3)], cream, .05, (0, 1, .2), .02)
+
+
+def truss_default():
+    """Closed: one bone cheek from the glass to the hold, with three gills."""
+    S, E, low, n1, n2 = facets()
+    plate([WB, S, WQ], cream, .1, n1, .03)
+    plate([WQ, S, E], graphite, .08, n2, .025)
+    plate([WB, low, S], cream, .08, (1, 0, .2), .025, 0)
+    c, d = WB.lerp(WQ, .38).lerp(S, .3), (WQ - WB).normalized()
+    e = n1.cross(d).normalized()
+    e = e if e.z < 0 else -e
+    for k in range(3):
+        q = c + d * .26 * k + n1 * .1
+        w = .52 - .12 * k
+        plate([q, q + d * .13, q + d * .13 + e * w, q + e * w], pitch, .012, n1, .008)
+    # The hoop where the hold begins, dark and narrow.
+    stroke([V((*SHOULDER, FORE - .06)), V((*ROOF, FORE - .06))], .16, graphite, .1, SLOPE, .03)
+    stroke([flank(FORE - .06, 1.72), flank(FORE - .06, 3.8)], .16, graphite, .1, X, .03)
+    # Cheek: bone, with the stripe that began on the nose running through it.
+    plate(onto([(6.25, 2.24), (6.25, 1.78), (2.42, 2.02), (2.42, 2.42)], flank), red, .06, LEDGE, .02)
+    plate(onto([(5.9, 1.74), (5.62, 1.42), (2.42, 1.46), (2.42, 1.96)], flank), cream, .06, LEDGE, .02)
+    bolts([flank(z, y) + LEDGE * .06 for z, y in ((5.5, 1.5), (2.55, 1.54), (2.55, 1.88))], LEDGE, .022, graphite)
+
+
+def flanks_default():
+    f = flank
+    skirt()
+    # The stripe: down from the roof behind the cockpit, then straight to the stern.
+    y0, y1 = 2.3, 2.84
+    plate(onto([(2.12, 3.72), (1.12, 3.72), (.26, y1), (-.16, y1), (-.16, y0), (.62, y0)], f), red, .06, X, .02)
+    plate(onto([(1.02, 3.72), (-.16, 3.72), (-.16, y1 + .07), (.24, y1 + .07)], f), cream, .06, X, .02)
+    plate(onto([(2.12, 3.6), (2.12, 1.76), (-.16, 1.76), (-.16, y0 - .07), (.6, y0 - .07)], f), cream, .06, X, .02)
+    # Cargo door: square, flush, the stripe running over it.
+    inner = rim(onto(rect(-.26, -3.12, 1.7, 3.74, .16), f), .13, graphite, .12, X, .03)
+    add([p + X * .01 for p in inner], [tuple(range(8))], pitch)
+    for a, b in ((-.43, -1.66), (-1.72, -2.95)):
+        plate(onto([(a, 1.87), (b, 1.87), (b, y0 - .03), (a, y0 - .03)], f), cream, .08, X, .02)
+        plate(onto([(a, y0), (b, y0), (b, y1), (a, y1)], f), red, .08, X, .02)
+        plate(onto([(a, y1 + .03), (b, y1 + .03), (b, 3.57), (a, 3.57)], f), cream, .08, X, .02)
+        plate(onto([(a - .2, 3.04), (b + .2, 3.04), (b + .2, 3.4), (a - .2, 3.4)], f), cream, .02, X, .012, 0, .08)
+    for z in (-1.5, -1.88):
+        grip(f(z, 2.05) + X * .07, f(z, 3.2) + X * .07, X, .1, .034, graphite)
+    lamp(onto(rect(-1.0, -2.4, 3.64, 3.7), f), amber, X, None, 0, .02, .115)
+    # A ribbon of three windows in a dark band.
+    plate(onto(rect(-3.26, -5.02, 2.95, 3.62, .12), f), graphite, .06, X, .025)
+    for z in (-3.62, -4.14, -4.66):
+        lamp(onto(rect(z + .2, z - .2, 3.12, 3.44, .06), f), amber, X, pitch, .035, .03, .055)
+    plate(onto(rect(-5.1, -6.18, 2.91, 3.7), f), cream, .06, X, .02)
+    plate(onto(rect(-3.24, -6.18, y0, y1), f), red, .06, X, .02)
+    plate(onto([(-3.24, 1.76), (-4.0, 1.76), (-4.36, y0 - .07), (-3.24, y0 - .07)], f), cream, .06, X, .02)
+    plate(onto([(-4.1, 1.72), (-6.18, 1.72), (-6.18, y0 - .07), (-4.46, y0 - .07)], f), graphite, .06, X, .025)
+    for k in range(4):
+        cube((2.81, 1.84 + .1 * k, -5.35), (.04, .035, 1.3), pitch)
+    # Stern block.
+    plate(onto(rect(-6.28, -7.84, 1.56, y0 - .06), f), graphite, .06, X, .025)
+    plate(onto(rect(-6.28, -7.84, y0, y1), f), red, .06, X, .02)
+    plate(onto(rect(-6.28, -7.84, y1 + .06, 3.72), f), cream, .06, X, .025)
+    lamp(onto(rect(-7.55, -7.68, 3.0, 3.55), f), amber, X, coal, .025, .03, .06)
+    lamp(onto(rect(-6.6, -7.5, 1.68, 1.75), f), amber, X, None, 0, .02, .06)
+    # Chamfer: bone, one orange band where the stripe goes over the roof.
+    for z0, z1, c, k0, k1 in ((2.12, 1.12, red, .04, .96), (1.04, -1.6, cream, .06, .94), (-1.68, -4.64, cream, .06, .94), (-7.12, -7.68, red, .06, .94)):
+        plate([slope(z0, k0), slope(z1, k0), slope(z1, k1), slope(z0, k1)], c, .07, SLOPE, .025)
+    for z in (.4, -.9, -2.6, -3.8):
+        plate([slope(z + .3, .42), slope(z - .3, .42), slope(z - .3, .58), slope(z + .3, .58)], coal, .015, SLOPE, .01, 0, .07)
+    tube([(2.78, 3.75, 2.1), (2.78, 3.75, -6.2)], .045, coal, 6)
+
+
+def nacelle_default():
+    """Bone cowl, orange collar, round nozzles."""
+    cx, cy = POD, PIVOT.y
+    ring = lambda z, w, h, c: octagon(cx, cy, w, h, c, z)
+    roll([ring(-2.62, 1.56, 1.06, .28), ring(-2.82, 1.78, 1.3, .36), ring(-4.5, 1.78, 1.3, .36), ring(-4.56, 1.68, 1.2, .33)], cream, smooth=False)
+    roll([ring(-4.5, 1.64, 1.16, .32), ring(-6.6, 1.64, 1.16, .32)], graphite, smooth=False)
+    roll([ring(-4.72, 1.6, 1.1, .3), ring(-4.72, 1.78, 1.3, .36), ring(-5.1, 1.78, 1.3, .36), ring(-5.1, 1.6, 1.1, .3)], red, smooth=False)
+    roll([ring(-6.5, 1.6, 1.1, .3), ring(-6.56, 1.78, 1.3, .36), ring(-7.0, 1.72, 1.24, .35), ring(-7.5, 1.5, 1.0, .3)], cream, (None, graphite), False)
+    drum(cx - .8, PIVOT.x, .42, graphite)
+    for s in (-1, 1):
+        o = V((0, s, 0))
+        plate([(cx - .42, cy + s * .58, -5.25), (cx + .42, cy + s * .58, -5.25), (cx + .42, cy + s * .58, -6.4), (cx - .42, cy + s * .58, -6.4)], coal, .05, o, .02)
+        for k in range(4):
+            cube((cx, cy + s * .64, -5.45 - .25 * k), (.6, .03, .08), pitch)
+        plate([(cx - .46, cy + s * .65, -3.0), (cx + .46, cy + s * .65, -3.0), (cx + .46, cy + s * .65, -4.35), (cx - .46, cy + s * .65, -4.35)], cream, .025, o, .015)
+    out = cx + .89
+    lamp([(out, cy - .05, -3.2), (out, cy + .05, -3.2), (out, cy + .05, -4.2), (out, cy - .05, -4.2)], cyan, X, coal, .03, .03)
+    # Intake: one wide mouth with a splitter.
+    o = V((0, 0, 1))
+    mouth = octagon(cx, cy, 1.4, .92, .24, -2.62)
+    around(ring(-2.62, 1.56, 1.06, .28), mouth, cream, o)
+    deep = [V((p.x, p.y, -2.95)) for p in shrink(flat(mouth, o)[0], o, .08)]
+    roll([mouth, [V((cx + (p.x - cx) * .9, cy + (p.y - cy) * .86, -2.95)) for p in mouth]], coal, smooth=False)
+    for f in list(bm.faces)[-8:]:
+        f.normal_flip()
+    add(flat(deep, o)[0], [tuple(range(8))], pitch)
+    cube((cx, cy, -2.72), (.1, .84, .2), cream, .02)
+    for k in range(4):
+        cube((cx, cy - .27 + .18 * k, -2.84), (1.24, .04, .12), graphite, 0, turn('X', 20))
+    # Nozzles.
+    for s in (-1, 1):
+        c = cx + s * .39
+        loop = lambda r, z: [V((c + r * math.cos(k * math.tau / 12), cy + r * math.sin(k * math.tau / 12), z)) for k in range(12)]
+        roll([loop(.36, -7.46), loop(.37, -7.62), loop(.33, -7.8), loop(.28, -7.8)], graphite, (None, None), True)
+        roll([loop(.28, -7.8), loop(.24, -7.55)], coal, smooth=True)
+        for f in list(bm.faces)[-12:]:
+            f.normal_flip()
+        add(flat(loop(.24, -7.55), (0, 0, -1))[0], [tuple(range(12))], pitch)
+        lamp([(c - .15, cy - .02, -7.55), (c + .15, cy - .02, -7.55), (c + .15, cy + .02, -7.55), (c - .15, cy + .02, -7.55)], amber, (0, 0, -1), None, 0, .02)
+
+
+def roof_default():
+    """No load: a low spine, two tail fins and the aerials."""
+    y = ROOF[1]
+    plate([(-1.7, y, 2.12), (1.7, y, 2.12), (1.7, y, 1.12), (-1.7, y, 1.12)], red, .07, (0, 1, 0), .025)
+    for z0, z1 in ((1.04, -2.0), (-2.08, -4.9)):
+        for s in (-1, 1):
+            plate([(s * .62, y, z0), (s * 1.75, y, z0), (s * 1.75, y, z1), (s * .62, y, z1)], cream, .07, (0, 1, 0), .025)
+    plate([(-1.7, y, -5.0), (1.7, y, -5.0), (1.7, y, -7.5), (-1.7, y, -7.5)], graphite, .08, (0, 1, 0), .03)
+    for k in range(6):
+        cube((0, y + .1, -5.3 - .3 * k), (1.7, .06, .12), pitch)
+    # The spine, a pod that rises from the brow and falls to the stern.
+    ring = lambda z, w, h: [V((a * w, y + b * h, z)) for a, b in ((-1, 0), (-1, .55), (-.62, 1), (.62, 1), (1, .55), (1, 0))]
+    roll([ring(.95, .4, .1), ring(.1, .56, .5), ring(-3.0, .56, .56), ring(-4.7, .4, .12)], cream, (cream, cream), False)
+    for z in (-.35, -2.5):
+        roll([ring(z, .5, .5), ring(z, .585, .585 * .98), ring(z - .3, .585, .585 * .98), ring(z - .3, .5, .5)], graphite, smooth=False)
+    lamp([(-.12, y + .555, -1.1), (.12, y + .555, -1.1), (.12, y + .555, -1.9), (-.12, y + .555, -1.9)], amber, (0, 1, 0), coal, .03, .02)
+    tube([(.95, y, -3.6), (.95, y + .3, -3.6)], .06, graphite, 8)
+    tube([(.95, y + .28, -3.6), (.95, y + 1.18, -3.6)], .022, steel, 6)
+    cube((.95, y + .8, -3.6), (.34, .03, .05), graphite)
+    roll([[V((-.98 + r * math.cos(k * math.tau / 10), y + .07 + h, -3.5 + r * math.sin(k * math.tau / 10))) for k in range(10)] for r, h in ((.34, 0), (.34, .1), (.26, .24), (.1, .32))], graphite, (None, graphite), True)
+    with side():
+        # Fins lean out, bone with an orange head.
+        lean = V((.34, 1.2, 0))
+        def fin(k, z0, z1, w):
+            c = V((1.5, y, 0)) + lean * k
+            return [V((c.x - w, c.y, z0 - .12)), V((c.x, c.y, z0)), V((c.x + w, c.y, z0 - .12)), V((c.x + w, c.y, z1 + .05)), V((c.x, c.y, z1)), V((c.x - w, c.y, z1 + .05))]
+        at = lambda k: (-5.0 - 1.35 * k, -7.5 - .28 * k)
+        roll([fin(0, *at(0), .1), fin(.62, *at(.62), .075)], cream, smooth=False)
+        roll([fin(.62, *at(.62), .078), fin(1, *at(1), .05)], red, (None, red), False)
+        cube((1.5, y + .08, -6.25), (.36, .18, 2.3), graphite, .04)
+
+
+def marks_default():
+    """Registration only: no emblem."""
+    for s in (1, -1):
+        m = lambda v: V((v.x * s, v.y, v.z))
+        letters('SD-41', m(flank(3.5, 1.65) + LEDGE * .06), (0, 1, 0), .28, m(LEDGE))
+        letters('41', m(flank(-5.64, 3.3) + X * .06), (0, 1, 0), .4, m(X))
+
+
+def leg_default(z, lean):
+    """The frame is closed with a bone shield; one strut shows on either side of it."""
+    at, L, n = shin(z, lean)
+    slab([at(-.78, -.1), at(.78, -.1), at(.92, L * .55), at(.7, L + .1), at(-.7, L + .1), at(-.92, L * .55)], n, -.12, .1, graphite)
+    plate([at(-.6, .0, .1), at(.6, .0, .1), at(.76, L * .52, .1), at(.52, L + .06, .1), at(-.52, L + .06, .1), at(-.76, L * .52, .1)], cream, .06, n, .025)
+    plate([at(-.5, L * .3, .16), at(.5, L * .3, .16), at(.56, L * .5, .16), at(-.56, L * .5, .16)], red, .015, n, .01)
+    for s in (-1, 1):
+        tube([at(s * .86, .1, .02), at(s * .84, L, .02)], .075, steel, 8, True)
+        tube([at(s * .86, .1, .02), at(s * .85, L * .45, .02)], .1, coal, 8, True)
+        bolts([at(s * .46, .08, .16), at(s * .4, L * .92, .16)], n, .045, graphite, .025)
+    lamp([at(-.2, L * .72, .16), at(.2, L * .72, .16), at(.2, L * .82, .16), at(-.2, L * .82, .16)], amber, n, coal, .025, .02)
+
+
+def shin(z, lean):
+    """Where a leg stands: a map of (along the ship, down the shin, outward), its length and its front."""
+    d = SHIN.normalized()
+    n = V((-d.y, d.x, 0))
+    n = n if n.x > 0 else -n
+    L = SHIN.length
+    return (lambda u, v, h=0: V((HIP[0], HIP[1], z)) + d * v + V((0, 0, u + lean * .34 * v / L)) + n * h), L, n
+
+
+def slab(pts, n, h0, h1, color, bevel=.03):
+    """A prism on a polygon, from h0 to h1 along n."""
+    m = len(pts)
+    p = [q + n * h for h in (h0, h1) for q in pts]
+    shape(p, [tuple(range(m)), tuple(range(m, 2 * m))] + [(i, (i + 1) % m, (i + 1) % m + m, i + m) for i in range(m)], color, bevel)
+
+
+def stern_face_default(t):
+    """Two flat leaves with the stripe between them, and the number."""
+    dn = -UP
+    face = lambda pts, h=0: [on_ramp(x, -t, s) + dn * h for x, s in pts]
+    plate(face([(-1.66, .05), (1.66, .05), (1.66, 2.2), (1.2, 2.64), (-1.2, 2.64), (-1.66, 2.2)]), graphite, .05, dn, .03, 0)
+    plate(face([(-1.2, .24), (1.2, .24), (1.2, .78), (-1.2, .78)], .05), cream, .04, dn, .02)
+    plate(face([(-1.2, .84), (1.2, .84), (1.2, 1.32), (-1.2, 1.32)], .05), red, .04, dn, .02)
+    plate(face([(-1.2, 1.38), (1.2, 1.38), (1.2, 2.14), (.86, 2.48), (-.86, 2.48), (-1.2, 2.14)], .05), cream, .04, dn, .02)
+    letters('SD-41', on_ramp(0, -t, 1.86) + dn * .09, on_ramp(0, 0, 1) - on_ramp(0, 0, 0), .4, dn)
+    with side():
+        for s0, s1 in ((.3, 1.1), (1.2, 2.0)):
+            lamp(face([(1.36, s0), (1.46, s0), (1.46, s1), (1.36, s1)], .05), amber, dn, coal, .025, .03)
+    lamp(face([(-.3, .1), (.3, .1), (.3, .17), (-.3, .17)], .05), amber, dn, None, 0, .02)
+
+
+# ---- Rivet Works --------------------------------------------------------------------------------
+# Graphite boxes, ochre plates with stepped corners, bolts to count from across the field.
+
+def nose_rivet():
+    def hood(x, z):
+        return V((x, 2.3 - (z - 6.3) * .16 if z < 7.55 else 2.1 - (z - 7.55) * .366, z))
+    up = (0, 1, .2)
+    with side():
+        plate([hood(.66, 6.42), hood(2.2, 6.42), hood(2.06, 6.8), hood(1.66, 7.16), hood(1.66, 7.46), hood(.66, 7.46)], red, .11, up, .025)
+        bigbolt(hood(1.84, 6.62) + V((0, .11, 0)), up, .07)
+        plate([hood(2.0, 6.98), hood(1.86, 7.46), hood(1.72, 7.46), hood(1.72, 7.24)], cream, .08, up, .02)
+    # Raised middle with its slats.
+    cube((0, 2.31, 6.92), (1.24, .3, 1.1), graphite, .05, turn('X', 9.1))
+    for k in range(5):
+        cube((0, 2.525 - .025 * k, 6.6 + .155 * k), (.92, .03, .07), pitch, 0, turn('X', 9.1))
+    # A square front: grille in the middle, a lamp box on either side.
+    cube((0, 1.62, 7.8), (3.0, .9, .5), graphite, .06)
+    cube((0, 1.02, 7.72), (2.7, .28, .56), cream, .05)
+    cube((0, 1.66, 8.015), (1.12, .66, .06), pitch)
+    for k in range(5):
+        cube((0, 1.42 + .12 * k, 8.035), (1.12, .05, .08), cream, 0, turn('X', 20))
+    for x in (-.6, .6):
+        cube((x, 1.66, 8.025), (.07, .74, .1), graphite, .02)
+    with side():
+        cube((1.06, 1.68, 7.955), (.74, .7, .22), cream, .05)
+        lamp([(.8, 1.44, 8.065), (1.32, 1.44, 8.065), (1.32, 1.92, 8.065), (.8, 1.92, 8.065)], lamps['spare'], (0, 0, 1), coal, .05, .03, -.01)
+        bigbolt((1.2, 1.04, 8.0), (0, 0, 1), .08)
+        cube((.62, .96, 7.95), (.18, .26, .16), steel, .03)
+        ring = [V((.62, .86 + .13 * math.cos(k * math.tau / 8), 7.945 + .11 * math.sin(k * math.tau / 8))) for k in range(8)]
+        rail(ring, .035, handle)
+        n = (flank(7.5, 1) - flank(6.4, 1)).cross(V((0, 1, 0)))
+        n = (n if n.x > 0 else -n).normalized()
+        plate(onto([(7.5, 1.32), (7.5, 2.06), (6.36, 2.24), (6.36, 1.38)], flank), graphite, .07, n, .025)
+        plate(onto([(7.3, 1.52), (7.3, 1.96), (6.8, 2.03), (6.8, 1.52)], flank), red, .03, n, .015, .012, .07)
+        lamp(onto([(6.68, 1.64), (6.68, 1.94), (6.46, 1.97), (6.46, 1.64)], flank), amber, n, coal, .035, .03, .07)
+        bigbolt(flank(7.4, 1.42) + n * .07, n, .055)
+
+
+def visor_rivet():
+    """A slab for a brow, with a bar of four square lamps on it."""
+    pts = [V((-1.62, 4.14, 4.86)), V((1.62, 4.14, 4.86)), V((1.9, 4.38, 3.5)), V((1.88, 4.46, 2.96)), V((-1.88, 4.46, 2.96)), V((-1.9, 4.38, 3.5))]
+    n = normal_of(pts, (0, 1, 0))
+    top = [p + n * .26 for p in pts]
+    crown = [V((p.x * .95, p.y + .03, p.z - (.05 if p.z > 4 else 0))) for p in top]
+    roll([pts, top, crown], graphite, (coal, graphite), False)
+    h = lambda z: 4.435 + (4.8 - z) * .172
+    plate([(-1.1, h(4.35), 4.35), (1.1, h(4.35), 4.35), (1.1, h(3.75), 3.75), (.8, h(3.45), 3.45), (-.8, h(3.45), 3.45), (-1.1, h(3.75), 3.75)], red, .06, (0, 1, .17), .02)
+    cube((0, h(4.62) + .04, 4.62), (2.5, .1, .16), coal, .02)
+    for x in (-.96, -.32, .32, .96):
+        cube((x, h(4.62) + .2, 4.62), (.46, .28, .2), coal, .03)
+        lamp([(x - .18, h(4.62) + .09, 4.72), (x + .18, h(4.62) + .09, 4.72), (x + .18, h(4.62) + .31, 4.72), (x - .18, h(4.62) + .31, 4.72)], lamps['spare'], (0, 0, 1), None, 0, .02)
+    with side():
+        bigbolt((1.5, h(4.1), 4.1), (0, 1, .17), .08)
+        bigbolt((1.6, h(3.3), 3.3), (0, 1, .17), .08)
+
+
+def truss_rivet():
+    """Closed with bolted plate; a square post stands where the hold begins."""
+    S, E, low, n1, n2 = facets()
+    plate([WB, S, WQ], cream, .12, n1, .03)
+    c = (WB + S + WQ) / 3
+    plate([c + (p - c) * .55 for p in (WB, S, WQ)], graphite, .05, n1, .02, 0, .12)
+    for p in (WB, S, WQ):
+        bigbolt(c + (p - c) * .7 + n1 * .12, n1, .07)
+    plate([WQ, S, E], graphite, .1, n2, .025)
+    plate([WB, low, S], cream, .1, (1, 0, .2), .025, 0)
+    stroke([V((*SHOULDER, FORE - .22)), V((*ROOF, FORE - .22))], .5, graphite, .16, SLOPE, .03)
+    stroke([flank(FORE - .22, 1.52), flank(FORE - .22, 3.82)], .5, graphite, .16, X, .03)
+    for y in (1.78, 2.62, 3.48):
+        bigbolt((2.91, y, FORE - .22), X, .1)
+    bigbolt(slope(FORE - .22, .5) + SLOPE * .16, SLOPE, .1)
+    # Cheek: an ochre plate with a stepped corner in a graphite frame.
+    plate(onto([(6.3, 2.28), (6.1, 1.4), (2.36, 1.44), (2.36, 2.44)], flank), graphite, .06, LEDGE, .02)
+    plate(onto([(5.95, 2.14), (5.9, 1.86), (5.4, 1.86), (5.3, 1.54), (2.72, 1.56), (2.72, 2.3)], flank), red, .05, LEDGE, .02, 0, .06)
+    for z, y in ((5.72, 1.62), (2.86, 1.7), (2.86, 2.16), (5.76, 2.0)):
+        bigbolt(flank(z, y) + LEDGE * (.06 if y < 1.65 else .11), LEDGE, .055)
+    plate(onto(rect(4.6, 3.5, 1.72, 2.0), flank), coal, .012, LEDGE, .008, 0, .11)
+    for k in range(6):
+        z = 4.42 - .15 * k
+        plate(onto(rect(z, z - .07, 1.76, 1.96), flank), pitch, .012, LEDGE, .004, 0, .12)
+
+
+def flanks_rivet():
+    f = flank
+    skirt()
+    beam = lambda z0, z1, y0, y1, c, t: plate(onto(rect(z0, z1, y0, y1), f), c, t, X, .025)
+    beam(1.8, -6.2, 3.52, 3.76, graphite, .11)
+    beam(1.8, -6.2, 1.5, 1.74, graphite, .11)
+    # The door: ochre, a step out of its lower corner, the mark on it.
+    plate(onto([(1.74, 3.46), (-1.68, 3.46), (-1.68, 1.8), (.86, 1.8), (1.16, 2.16), (1.74, 2.16)], f), red, .1, X, .025)
+    plate(onto([(1.74, 2.1), (1.2, 2.1), (.92, 1.8), (1.74, 1.8)], f), cream, .07, X, .02)
+    for z, y in ((1.56, 3.28), (-1.5, 3.28), (-1.5, 1.98), (.78, 1.98)):
+        bigbolt(f(z, y) + X * .1, X, .065)
+    grip(f(-1.28, 2.2) + X * .09, f(-1.28, 3.1) + X * .09, X, .12, .042, coal)
+    for y in (2.42, 3.08):
+        cube((2.86, y, 1.7), (.16, .26, .2), coal, .03)
+    # Post, then a louvre between two square lamps over an ochre block.
+    for z in (-1.98, -4.86):
+        beam(z + .22, z - .22, 1.5, 3.76, cream, .12)
+        for y in (1.66, 2.62, 3.58):
+            bigbolt(f(z, y) + X * (.12 if z > -2.5 else .06), X, .085)
+    plate(onto(rect(-2.26, -4.58, 2.62, 3.46), f), coal, .03, X, .015)
+    for k in range(6):
+        cube((2.79, 2.7 + .136 * k, -3.42), (.07, .06, 1.34), cream, 0, turn('Z', 25))
+    for z in (-2.5, -4.34):
+        lamp(onto(rect(z + .17, z - .17, 2.86, 3.2), f), lamps['spare'], X, graphite, .05, .06, .03)
+    plate(onto([(-2.26, 2.54), (-4.58, 2.54), (-4.58, 2.14), (-3.9, 2.14), (-3.6, 1.8), (-2.26, 1.8)], f), red, .08, X, .025)
+    plate(onto([(-4.58, 2.08), (-3.96, 2.08), (-3.7, 1.8), (-4.58, 1.8)], f), graphite, .06, X, .02)
+    for z, y in ((-2.42, 2.38), (-2.42, 1.96), (-4.42, 2.36)):
+        bigbolt(f(z, y) + X * .07, X, .05)
+    plate(onto([(-5.14, 3.46), (-6.18, 3.46), (-6.18, 1.8), (-5.5, 1.8), (-5.5, 2.2), (-5.14, 2.2)], f), red, .06, X, .02)
+    # Stern block: ribbed plate and stacked square lamps.
+    plate(onto(rect(-6.28, -7.84, 1.54, 3.74), f), graphite, .05, X, .025)
+    for k in range(6):
+        cube((2.8, 1.86 + .32 * k, -6.82), (.09, .15, .86), cream, .02)
+    for y in (2.0, 2.55, 3.1):
+        lamp(onto(rect(-7.4, -7.68, y, y + .28), f), amber, X, coal, .04, .04, .045)
+    # Chamfer: graphite with ochre blocks let in.
+    for z0, z1, c in ((1.76, .5, cream), (.42, -1.98, red), (-2.06, -4.62, cream), (-7.12, -7.68, graphite)):
+        plate([slope(z0, .05), slope(z1, .05), slope(z1, .95), slope(z0, .95)], c, .1, SLOPE, .03)
+    for z in (1.58, .68, .26, -1.82, -2.24, -4.44):
+        for k in (.18, .82):
+            bigbolt(slope(z, k) + SLOPE * .1, SLOPE, .055)
+    plate([slope(1.4, .24), slope(.86, .24), slope(.86, .76), slope(1.4, .76)], red, .03, SLOPE, .02, 0, .1)
+    plate([slope(-2.5, .24), slope(-4.2, .24), slope(-4.2, .76), slope(-2.5, .76)], coal, .02, SLOPE, .015, 0, .1)
+    for k in range(4):
+        z = -2.75 - .38 * k
+        plate([slope(z, .3), slope(z - .16, .3), slope(z - .16, .7), slope(z, .7)], pitch, .012, SLOPE, .006, 0, .12)
+    cube((2.77, 3.79, -2.1), (.12, .1, 8.2), coal, .02)
+
+
+def nacelle_rivet():
+    """A squared box in three bolted sections, one grille the width of it."""
+    cx, cy = POD, PIVOT.y
+    ring = lambda z, w, h, c=.13: octagon(cx, cy, w, h, c, z)
+    roll([ring(-2.62, 1.66, 1.18), ring(-2.68, 1.78, 1.3), ring(-3.62, 1.78, 1.3), ring(-3.68, 1.68, 1.2)], cream, smooth=False)
+    roll([ring(-3.6, 1.62, 1.14), ring(-6.8, 1.62, 1.14)], graphite, smooth=False)
+    for z in (-3.86, -4.1):
+        roll([ring(z, 1.6, 1.1), ring(z, 1.76, 1.28), ring(z - .12, 1.76, 1.28), ring(z - .12, 1.6, 1.1)], graphite, smooth=False)
+    roll([ring(-6.72, 1.6, 1.1), ring(-6.78, 1.78, 1.3), ring(-7.62, 1.78, 1.3), ring(-7.7, 1.66, 1.18)], cream, smooth=False)
+    out, top = cx + .81, cy + .57
+    plate([(out, cy - .46, -4.36), (out, cy + .46, -4.36), (out, cy + .46, -6.6), (out, cy - .1, -6.6), (out, cy - .1, -6.2), (out, cy - .46, -6.2)], red, .08, X, .02)
+    for z, y in ((-4.54, .3), (-4.54, -.3), (-6.42, .3), (-6.04, -.3)):
+        bigbolt((out + .02, cy + y, z), X, .08)
+    for s in (-1, 1):
+        o = V((0, s, 0))
+        y = cy + s * .57
+        plate([(cx - .62, y, -4.36), (cx + .62, y, -4.36), (cx + .62, y, -6.6), (cx - .62, y, -6.6)], red if s > 0 else graphite, .075, o, .02)
+        for z in (-4.56, -6.4):
+            for x in (-.45, .45):
+                bigbolt((cx + x, y + s * .075, z), o, .065)
+        for z in (-3.0, -3.3, -7.05, -7.35):
+            cube((cx, cy + s * .655, z), (1.1, .04, .13), coal)
+    drum(cx - .79, PIVOT.x, .46, cream)
+    for z, face in ((-2.62, 1), (-7.7, -1)):
+        o = V((0, 0, face))
+        add(flat(ring(z, 1.66, 1.18), o)[0], [tuple(range(8))], cream)
+        spans = ((0, 1.44),) if face > 0 else ((-.39, .7), (.39, .7))
+        for x, w in spans:
+            mouth = octagon(cx + x, cy, w, .94, .06, z)
+            rim(mouth, .07, graphite, .1, o, .02, floor=pitch)
+            for k in range(6 if face > 0 else 4):
+                n = 6 if face > 0 else 4
+                cube((cx + x, cy - .34 + .68 * k / (n - 1), z + face * .04), (w - .16, .055, .09), cream if face > 0 else graphite, 0, turn('X', 28 * face))
+            lamp([(cx + x - .2, cy + .4, z), (cx + x + .2, cy + .4, z), (cx + x + .2, cy + .455, z), (cx + x - .2, cy + .455, z)], amber, o, None, 0, .02, .1)
+        for x in (-.74, .74):
+            for y in (-.5, .5):
+                bolts([(cx + x * .99, cy + y, z)], o, .035, steel, .02)
+
+
+def roof_rivet():
+    """A bolted rack of square section, two steel boxes and a long one."""
+    y = ROOF[1]
+    plate([(-1.75, y, 2.1), (1.75, y, 2.1), (1.75, y, -7.5), (-1.75, y, -7.5)], graphite, .1, (0, 1, 0), .03)
+    for k in range(7):
+        cube((0, y + .13, -5.1 - .32 * k), (2.6, .08, .16), coal, .015)
+    with side():
+        cube((1.5, y + .42, -1.45), (.12, .12, 6.1), coal, .02)
+        for z in (1.5, -.4, -2.4, -4.4):
+            cube((1.5, y + .24, z), (.12, .32, .14), coal, .02)
+            bigbolt((1.56, y + .42, z), X, .055)
+    for z in (1.54, -4.44):
+        cube((0, y + .42, z), (3.0, .12, .12), coal, .02)
+    def crate_(x, z, w, h, l, c):
+        cube((x, y + .16 + h / 2, z), (w, h, l), c, .05)
+        for s in (-1, 1):
+            cube((x, y + .16 + h / 2, z + s * l * .32), (w + .05, h + .04, .13), graphite, .015)
+            for t in (-1, 1):
+                cube((x + t * (w / 2 + .02), y + .16 + h * .7, z + s * l * .12), (.06, .2, .14), handle, .015)
+        cube((x, y + .16 + h * .72, z), (w + .03, .06, l + .03), coal)
+    crate_(-.68, .3, 1.24, .92, 2.0, cream)
+    crate_(.68, .3, 1.24, .66, 2.0, red)
+    crate_(0, -2.75, 2.6, .8, 2.7, cream)
+    for z in (-1.95, -3.55):
+        for x in (-1.0, 1.0):
+            bigbolt((x, y + .96, z + .35), (0, 1, 0), .075)
+
+
+def marks_rivet():
+    for s in (1, -1):
+        m = lambda v: V((v.x * s, v.y, v.z))
+        emblem(m(flank(.2, 2.72) + X * .1), (0, 1, 0), .78, m(X), .005)
+
+
+def leg_rivet(z, lean):
+    """A square box leg: ochre plate, four bolts, one thick ram on each side."""
+    at, L, n = shin(z, lean)
+    slab([at(-.72, -.12), at(.72, -.12), at(.72, L + .1), at(-.72, L + .1)], n, -.13, .1, graphite, .04)
+    plate([at(-.56, .0, .1), at(.56, .0, .1), at(.56, L * .62, .1), at(.3, L + .02, .1), at(-.56, L + .02, .1)], red, .05, n, .02)
+    for u, v in ((-.42, .13), (.42, .13), (-.42, L * .86), (.4, L * .5)):
+        bigbolt(at(u, v, .15), n, .075)
+    for k in range(3):
+        p = lambda a, b: at(-.12 + .16 * k + a, L * .36 + b, .154)
+        add(flat([p(0, .22), p(.08, .22), p(.17, 0), p(.09, 0)], n)[0], [(0, 1, 2, 3)], coal)
+    for s in (-1, 1):
+        tube([at(s * .86, .0, 0), at(s * .86, L * .5, 0)], .12, coal, 8, True)
+        tube([at(s * .86, L * .45, 0), at(s * .86, L + .06, 0)], .075, steel, 8, True)
+        cube(at(s * .86, .02), (.26, .2, .26), cream, .03, turn('Z', -45))
+
+
+def stern_face_rivet(t):
+    """A slatted shutter in a bolted frame, the mark on an ochre plate under it."""
+    dn = -UP
+    along = on_ramp(0, 0, 1) - on_ramp(0, 0, 0)
+    face = lambda pts, h=0: [on_ramp(x, -t, s) + dn * h for x, s in pts]
+    plate(face([(-1.66, .05), (1.66, .05), (1.66, 2.3), (1.3, 2.64), (-1.3, 2.64), (-1.66, 2.3)]), graphite, .05, dn, .03, 0)
+    plate(face([(-1.12, .24), (1.12, .24), (1.12, 1.14), (-1.12, 1.14)], .05), red, .05, dn, .02)
+    emblem(on_ramp(0, -t, .69) + dn * .1, along, .4, dn, .005)
+    for k in range(6):
+        cube(on_ramp(0, -t - .075, 1.32 + .2 * k), (2.24, .06, .12), cream, .015, LEAN)
+    with side():
+        for s in (.3, 1.2, 2.2):
+            bigbolt(on_ramp(1.24, -t - .05, s), dn, .06)
+        for s in (.42, .92, 1.42, 1.92):
+            lamp(face([(1.36, s - .1), (1.58, s - .1), (1.58, s + .12), (1.36, s + .12)], .05), amber, dn, coal, .035, .035)
+    lamp(face([(-.3, .1), (.3, .1), (.3, .17), (-.3, .17)], .05), amber, dn, None, 0, .02)
+
+
+# ---- Lumen Instruments ----------------------------------------------------------------------------
+# A light shell in fitted panels, grey ones between them and dark joints, with a teal ribbon let in.
+
+HULLX = [(1.5, 2.81), (1.75, 2.835), (2.4, 2.87), (3.1, 2.87), (3.5, 2.85)]
+OVER = [(2.77, 3.86), (2.56, 4.28), (2.24, 4.62), (1.74, 4.86), (1.0, 4.94), (0, 4.96)]
+PROFILE = [V((x, y, 0)) for y, x in HULLX] + [V((x, y, 0)) for x, y in OVER]
+MILES = [0.]
+for _a, _b in zip(PROFILE, PROFILE[1:]):
+    MILES.append(MILES[-1] + (_b - _a).length)
+
+
+def ease_(t):
+    t = min(1, max(0, t))
+    return t * t * (3 - 2 * t)
+
+
+def bulge(y):
+    for (a, x), (b, w) in zip(HULLX, HULLX[1:]):
+        if y <= b:
+            return x + (w - x) * max(0, y - a) / (b - a)
+    return HULLX[-1][1]
+
+
+def hold(z, s, h=0.):
+    """The hold's shell at z, `s` metres up its section from the chine, `h` off it."""
+    s = min(MILES[-1], max(0, s))
+    i = max(i for i in range(len(PROFILE) - 1) if MILES[i] <= s)
+    out = lambda i: (lambda d: V((d.y, -d.x, 0)).normalized())(PROFILE[min(i + 1, len(PROFILE) - 1)] - PROFILE[max(i - 1, 0)])
+    k = (s - MILES[i]) / (MILES[i + 1] - MILES[i])
+    return PROFILE[i].lerp(PROFILE[i + 1], k) + out(i).lerp(out(i + 1), k).normalized() * h + V((0, 0, z))
+
+
+def ribbon(z):
+    """Lower and upper edge of the ribbon: low at the nose, up to the belt line, straight on."""
+    k = ease_((1.9 - z) / 3.6)
+    thin = min(1, max(0, (6.3 - z) / 2.2))
+    half = (.06 + .13 * thin) + .02 * k + .06 * math.sin(math.pi * k)
+    return 1.8 + .94 * k - half, 1.8 + .94 * k + half
+
+
+def girth(z):
+    """The hold's section above the ribbon, for the step ahead of it."""
+    return [V((bulge(y), y, z)) for y in (3.1, 3.5)] + [V((x, y, z)) for x, y in OVER]
+
+
+def cuts(stops, seams, w=.028, d=.035):
+    """Stops along a skin with a joint sunk at each of `seams`: (place, depth) and, between them, 'joint' or a number."""
+    marks = sorted([(p, 0) for p in stops if all(abs(p - q) > w * 1.2 for q in seams)] + [(q, 1) for q in seams], reverse=stops[0] > stops[-1])
+    down = -1 if stops[0] > stops[-1] else 1
+    at, bands, n = [], [], 0
+    for p, cut in marks:
+        if at:
+            bands.append(n)
+        if cut:
+            at += [(p - down * w, 0), (p - down * w * .55, d), (p + down * w * .55, d), (p + down * w, 0)]
+            bands += ['joint'] * 3
+            n += 1
+        else:
+            at.append((p, 0))
+    return at, bands
+
+
+def skin(rows, paint, centre, closed=False):
+    """A shell over rows of points. paint(j, i) names the colour; joints stay flat, so the panels keep their own shading."""
+    m = len(rows[0])
+    verts = [[bm.verts.new(p) for p in r] for r in rows]
+    for j in range(len(rows) - 1):
+        for i in range(m if closed else m - 1):
+            k = (i + 1) % m
+            pts = [rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]]
+            n = (pts[2] - pts[0]).cross(pts[3] - pts[1])
+            c = paint(j, i)
+            if n.length < 1e-7 or c is None:
+                continue
+            mid_ = sum(pts, V()) / 4
+            f = [verts[j][i], verts[j][k], verts[j + 1][k], verts[j + 1][i]]
+            face = bm.faces.new(f if n.dot(mid_ - V((centre[0], centre[1], mid_.z))) > 0 else f[::-1])
+            face.material_index = order.index(c)
+            face.smooth = c != night
+
+
+def drape(fn, us, vs, color, h=.012):
+    """A patch that lies on a shell: fn(u, v, h) is the shell."""
+    for u0, u1 in zip(us, us[1:]):
+        for v0, v1 in zip(vs, vs[1:]):
+            pts = [fn(u0, v0, h), fn(u1, v0, h), fn(u1, v1, h), fn(u0, v1, h)]
+            quad(*pts, color, fn((u0 + u1) / 2, (v0 + v1) / 2, h + .1) - fn((u0 + u1) / 2, (v0 + v1) / 2, h))
+
+
+def span(a, b, n=1):
+    return [a + (b - a) * k / n for k in range(n + 1)]
+
+
+def hatch(fn, u0, u1, v0, v1, color, nu=1, nv=1, w=.03):
+    """A flush lid in its dark joint, a teal key at its corner."""
+    a, b = math.copysign(w, u1 - u0), math.copysign(w * (1 if abs(v1 - v0) < 3 else 60), v1 - v0)     # v in metres or in degrees
+    us, vs = [u0, *span(u0 + a, u1 - a, nu), u1], [v0, *span(v0 + b, v1 - b, nv), v1]
+    drape(fn, us, vs[:2], night, .022)
+    drape(fn, us, vs[-2:], night, .022)
+    drape(fn, us[:2], vs[1:-1], night, .022)
+    drape(fn, us[-2:], vs[1:-1], night, .022)
+    drape(fn, us[1:-1], vs[1:-1], color, .024)
+    drape(fn, [u0 + a * 1.8, u0 + a * 4], [v0 + b * 1.8, v0 + b * 4], red, .03)
+
+
+def louvre(fn, u0, u1, v0, v1, n, nu=1, color=None):
+    """Slats across a dark opening."""
+    drape(fn, span(u0, u1, nu), span(v0, v1, 2), night, .01)
+    for k in range(n):
+        v = v0 + (v1 - v0) * (k + .5) / n
+        e = (v1 - v0) / n * .22
+        drape(fn, span(u0 + (u1 - u0) * .05, u1 - (u1 - u0) * .05, nu), [v - e, v + e], color or mid, .03)
+
+
+def optic(at, n, r, eye=None):
+    """A lens in its ring, flush with the shell."""
+    n = V(n).normalized()
+    u = n.orthogonal().normalized()
+    w = n.cross(u)
+    loop = lambda r, h, m=12: [V(at) + n * h + r * (math.cos(k * math.tau / m) * u + math.sin(k * math.tau / m) * w) for k in range(m)]
+    rings([loop(r, 0), loop(r * .94, .022), loop(r * .74, .022), loop(r * .7, .006)], night)
+    add(loop(r * .72, .008), [tuple(range(12))], lens)
+    lamp(loop(r * .34, .01), eye or cyan, n, None, 0, .006)
+
+
+def cheek(z, d=0.):
+    """The same ahead of the hold: from the tub's edge over the ledge to the foot of the glass."""
+    lo, hi = ribbon(z)
+    x = side_x(z)
+    k = min(1, max(0, (z - WB.z) / (WF.z - WB.z)))
+    g = WB.lerp(WF, k)
+    out = lambda y: .02 + .1 * math.sin(math.pi * min(1, max(0, (y - 1.38) / 1.1)))
+    ys = [1.4, (1.4 + lo) / 2, lo - .03, lo, hi, hi + (2.22 - hi) * .5, 2.22, 2.28]
+    return [V((x + out(y) - d, y, z)) for y in ys] + [V(((x + g.x) / 2 + .05 - d, 2.42 - .04 * k, z)), V((min(g.x - .02, x), 2.47 - .04 * k, z))]
+
+
+def nose_lumen():
+    """A soft muzzle: a grey instrument head behind a teal collar, a line of light on each cheek, a window of lenses."""
+    rows = [(6.24, 2.25, 1.0, 2.3, 9), (6.32, 2.36, .87, 2.42, 9), (6.8, 2.24, .87, 2.4, 6.5), (7.25, 2.06, .92, 2.28, 5), (7.62, 1.84, 1.0, 2.12, 4.2), (7.88, 1.52, 1.12, 1.94, 3.6), (8.03, 1.14, 1.28, 1.76, 3.2)]
+
+    def look(z):
+        for r0, r1 in zip(rows, rows[1:]):
+            if z <= r1[0]:
+                k = (z - r0[0]) / (r1[0] - r0[0])
+                return [a + (b - a) * k for a, b in zip(r0[1:], r1[1:])]
+        return rows[-1][1:]
+
+    def top(x, z, h=0.):
+        w, a, b, p = look(z)
+        return V((x, (a + b) / 2 + (b - a) / 2 * max(0, 1 - abs(x / w) ** p) ** (1 / p) + h, z))
+
+    def flank_(z, y, h=0.):
+        w, a, b, p = look(z)
+        return V((w * max(0, 1 - abs((y - (a + b) / 2) / ((b - a) / 2)) ** p) ** (1 / p) + h, y, z))
+    at, bands = cuts([6.24, 6.32, 6.8, 7.12, 7.62, 7.88, 8.03], [7.25])
+    loops = []
+    for z, d in at:
+        w, a, b, p = look(z)
+        loops.append(oval(0, (a + b) / 2, 2 * (w - d), b - a - 2 * d, z, 28, p))
+
+    def paint(j, i):
+        if bands[j] == 'joint' or j == 0:
+            return night
+        if bands[j] == 1:
+            return mid
+        low = math.sin(math.tau * (i + 1) / 28) < -.3
+        return mid if low else red if at[j][0] >= 7.1 else shell
+    skin(loops, paint, (0, 1.64), True)
+    add(flat(loops[-1], (0, 0, 1))[0], [tuple(range(28))], mid)
+    # The hood: one lid in the middle, a louvre to each side.
+    hatch(top, -.66, .66, 6.52, 7.02, mid, 2, 2)
+    # The window: dark glass right across the end, three lenses behind it.
+    pill = [(x, y) for x, y in ((-.92, 1.5), (-.84, 1.42), (.84, 1.42), (.92, 1.5), (.92, 1.62), (.84, 1.7), (-.84, 1.7), (-.92, 1.62))]
+    plate([(x, y, 8.0) for x, y in pill], night, .05, (0, 0, 1), .012, 0)
+    plate([(x * .955, 1.56 + (y - 1.56) * .78, 8.045) for x, y in pill], lens, .01, (0, 0, 1), .004, 0)
+    for x, r, c in ((-.6, .085, None), (0, .115, None), (.6, .085, None)):
+        optic((x, 1.56, 8.052), (0, 0, 1), r, c)
+    for x in (-.32, .32):
+        lamp([(x - .09, 1.545, 8.056), (x + .09, 1.545, 8.056), (x + .09, 1.575, 8.056), (x - .09, 1.575, 8.056)], cyan, (0, 0, 1), None, 0, .004)
+    with side():
+        louvre(top, .95, 1.5, 6.55, 7.0, 4)
+        # The ribbon runs out on the muzzle, a flush lens under it.
+        drape(flank_, span(6.33, 7.11, 2), [1.74, 1.86], red, .012)
+        drape(flank_, span(6.33, 7.11, 2), [1.71, 1.74], night, .012)
+        optic(flank_(6.66, 1.36, .004), (1, 0, .2), .1)
+        for k in range(4):
+            drape(flank_, [6.86 + .06 * k, 6.89 + .06 * k], [1.98, 2.08], slate, .012)
+
+        def face(x, y):
+            for (z0, w0, a0, b0, p0), (z1, w1, a1, b1, p1) in zip(rows[1:], rows[2:]):
+                def r(k):
+                    w, a, b, p = (u + (v - u) * k for u, v in ((w0, w1), (a0, a1), (b0, b1), (p0, p1)))
+                    return (abs(x) / w) ** p + (abs(y - (a + b) / 2) / ((b - a) / 2)) ** p
+                if r(1) >= 1:
+                    lo, hi = 0, 1
+                    for _ in range(24):
+                        k = (lo + hi) / 2
+                        if r(k) >= 1:
+                            hi = k
+                        else:
+                            lo = k
+                    return V((x, y, z0 + (z1 - z0) * hi))
+            return V((x, y, rows[-1][0]))
+        line = [(1.24 + .085 * k, 1.58 + .033 * k) for k in range(10)]
+        for w, c, d in ((.125, night, .014), (.042, lamps['port'], .024)):
+            for (x0, y0), (x1, y1) in zip(line, line[1:]):
+                pts = [face(x0, y0 - w), face(x1, y1 - w), face(x1, y1 + w), face(x0, y0 + w)]
+                n = normal_of(pts, (.4, .1, 1))
+                a, b, e, g = [p + n * d for p in pts]
+                tri(a, b, e, c, n)
+                tri(a, e, g, c, n)
+        # The intake under them.
+        line = [(0, 1.27), (.4, 1.275), (.8, 1.29), (1.1, 1.32)]
+        for w, c, d in ((.055, night, .02), (.012, mid, .03)):
+            for (x0, y0), (x1, y1) in zip(line, line[1:]):
+                pts = [face(x0, y0 - w), face(x1, y1 - w), face(x1, y1 + w), face(x0, y0 + w)]
+                n = normal_of(pts, (.2, 0, 1))
+                quad(*[p + n * d for p in pts], c, n)
+        cube((.62, 1.05, 7.86), (.16, .16, .24), slate, .03)
+        rail([V((.62, .9 + .12 * math.cos(k * math.tau / 8), 7.94 + .1 * math.sin(k * math.tau / 8))) for k in range(8)], .03, handle)
+
+
+def visor_lumen():
+    """The brow, one curve from the glass to the shell of the hold, dark where it meets the glass and down its middle."""
+    rows = []
+    across = (-1, -.9, -.72, -.42, -.38, .38, .42, .72, .9, 1)
+    for z, half, y0, h in ((4.86, 1.5, 4.12, .02), (4.8, 1.58, 4.14, .1), (4.55, 1.68, 4.17, .2), (4.45, 1.7, 4.185, .235), (4.1, 1.8, 4.24, .33), (3.5, 1.9, 4.33, .46), (2.92, 1.928, 4.404, .533), (2.7, 1.96, 4.42, .3)):
+        rows.append([V((half * a, y0 + h * (1 - abs(a) ** 3.2) - (.03 if abs(a) < .4 and 2.9 < z < 4.5 else 0), z)) for a in across])
+    skin(rows, lambda j, i: night if j < 2 or j == 6 or i in (3, 5) and j > 2 or j == 2 and i == 4 else (lens if j < 5 else mid) if i == 4 else red if j == 2 else shell, (0, 3))
+    for a, b in zip(rows, rows[1:]):        # its underside, edge on edge
+        quad(a[0], a[-1], b[-1], b[0], night, (0, -1, 0))
+    cube((0, 4.15, 4.83), (2.5, .07, .06), night)
+    lamp([(-.9, 4.135, 4.862), (.9, 4.135, 4.862), (.9, 4.165, 4.862), (-.9, 4.165, 4.862)], cyan, (0, 0, 1), None)
+
+
+def truss_lumen():
+    """No bracing to see: the shell runs from the glass over the step in one skin."""
+    back = [V((2.78, 2.3, 2.36)), V((2.88, 2.9, 2.36))] + girth(2.36)
+    # The greenhouse's rear edge, cut into as many points.
+    path = [V((WB.x + .06, WB.y - .08, WB.z)), WQ + SIDEWAYS * .05, V((0, 4.9, WQ.z))]
+    m = len(back)
+    front = []
+    for i in range(m):
+        k = i / (m - 1) * 1.0
+        front.append(path[0].lerp(path[1], min(1, k / .58)) if k < .58 else V((path[1].x * (1 - (k - .58) / .42), path[1].y + .5 * (1 - max(0, 1 - (k - .58) / .42) ** 3.2), path[1].z)))
+    for p in front[:5]:         # tucked under the edge of the glass's plate
+        p.x, p.z = pane(3.05, p.y).x - .02, 3.05
+    mid_ = [a.lerp(b, .5) + V((a.x + b.x, 0, 0)).normalized() * (.13 if i else .03) + V((0, .04, 0)) for i, (a, b) in enumerate(zip(front, back))]
+    hem = [a.lerp(b, .3) for a, b in zip(front, mid_)]
+    part_ = lambda k, d=0.: [a.lerp(b, k) - V((b.x, b.y - 3, 0)).normalized() * d for a, b in zip(mid_, back)]
+    skin([front, hem, mid_, part_(.3), part_(.34, .03), part_(.4, .03), part_(.44), back], lambda j, i: night if j == 0 or 3 <= j <= 5 else shell, (0, 3))
+
+    def step(u, v, h=0.):
+        """The step's front half: u from the hem to the joint, v up its points."""
+        i = min(m - 2, int(v))
+        a, b = (hem[n].lerp(mid_[n], u * 2) if u < .5 else mid_[n].lerp(part_(.3)[n], u * 2 - 1) for n in (i, i + 1))
+        p = a.lerp(b, v - i)
+        return p + V((p.x, p.y - 3, 0)).normalized() * h
+    # Behind the notch between the pane's top corner and the step.
+    quad((1.2, 3.95, 2.92), (1.96, 3.95, 2.92), (1.74, 4.42, 2.92), (1.2, 4.42, 2.92), night, (0, 0, 1))
+    # A post on the window's rear edge: the bulkhead's rim stands a little out of the pane there.
+    stroke([pane(3.15, 3.06), pane(3.15, 4.3)], .13, slate, .07, SIDEWAYS, .015)
+    for k in range(4):          # a rule of four strokes, as on the hold
+        drape(step, [.2, .5, .85], [1.5 + .26 * k, 1.6 + .26 * k], slate, .015)
+    at, bands = cuts([6.32, 5.9, 5.2, 4.4, 3.6, 3.0, 2.42], [5.55, 3.3])
+    skin([cheek(z, d) for z, d in at], lambda j, i: night if bands[j] == 'joint' or i in (2, 6) else red if i == 3 else mid if i < 2 else slate if i > 6 else shell, (0, 1.6))
+    skin([cheek(2.42), cheek(2.3)], lambda j, i: night, (0, 1.6))
+    on = lambda z, y, h=0.: V((side_x(z) + .02 + .1 * math.sin(math.pi * (y - 1.38) / 1.1) + h, y, z))
+    louvre(on, 5.2, 4.55, 2.02, 2.17, 2)
+    for k in range(9):
+        drape(on, [4.2 - .08 * k, 4.18 - .08 * k], [2.06, 2.16 if k % 4 else 2.2], slate, .012)
+
+
+def flanks_lumen():
+    low = lambda y: MILES[1] * (y - 1.5) / .25 if y < 1.75 else y - 1.5       # near enough: it stands almost upright
+    joints = [1.74, -1.8, -5.3, -6.75]
+    at, bands = cuts([2.36, 1.9, 1.3, .7, .1, -.5, -1.1, -1.7, -2.6, -4.2, -5.8, -7.4, -7.72], joints)
+    top = [low(3.62), MILES[9] - .16]
+    over, hoops = cuts([low(3.4)] + [MILES[k] for k in range(5, len(MILES))], top)
+
+    def row(z, d):
+        lo, hi = ribbon(z)
+        s = [(0, 0), (low((1.5 + lo) / 2), 0), (low(lo) - .045, 0), (low(lo) - .03, .03), (low(lo) - .01, .03), (low(lo), 0), (low(hi), 0), (low(hi + (3.4 - hi) * .5), 0)] + over
+        return [hold(z, a, -max(d, e)) for a, e in s]
+    lower = ['low', 'low', 'joint', 'joint', 'joint', 'wave', 'side', 'side'] + ['joint' if h == 'joint' else ('side', 'slope', 'spine')[h] for h in hoops]
+
+    def paint(j, i):
+        r, c = bands[j], lower[i]
+        if r == 'joint' or c == 'joint':
+            return night
+        if c == 'wave':
+            return red
+        if c in ('low', 'spine') or r == 4 or c == 'slope' and r in (0, 3) or c == 'side' and r == 0:
+            return mid
+        return shell
+    skin([row(z, d) for z, d in at], paint, (0, 3))
+    skin([[p - V((p.x, p.y - 3, 0)).normalized() * .1 + V((0, 0, .06)) for p in row(2.36, 0)], row(2.36, 0)], lambda j, i: night, (0, 3))
+    skin([row(-7.72, 0), [p - V((p.x, p.y - 3, 0)).normalized() * .1 - V((0, 0, .12)) for p in row(-7.72, 0)]], lambda j, i: slate, (0, 3))
+    skirt()
+    on = lambda z, y, h=.0: V((bulge(y) + h, y, z))
+
+    def seam(pts, w=.026, c=night, h=.012):
+        """A line on the shell, bent with it."""
+        for (z0, y0), (z1, y1) in zip(pts, pts[1:]):
+            if abs(z1 - z0) > abs(y1 - y0):
+                quad(on(z0, y0 - w, h), on(z1, y1 - w, h), on(z1, y1 + w, h), on(z0, y0 + w, h), c, X)
+            else:
+                quad(on(z0 - w, y0, h), on(z0 + w, y0, h), on(z1 + w, y1, h), on(z1 - w, y1, h), c, X)
+    # The door is only its outline, round at the corners.
+    q = 2 ** -.5
+    loop = [(1.5, 2.0), (1.5, 3.12), (1.5 - .3 * (1 - q), 3.42 - .3 * (1 - q)), (1.2, 3.42), (-1.3, 3.42), (-1.6 + .3 * (1 - q), 3.42 - .3 * (1 - q)), (-1.6, 3.12), (-1.6, 2.4), (-1.6, 1.95),
+            (-1.6 + .3 * (1 - q), 1.65 + .3 * (1 - q)), (-1.3, 1.65), (1.2, 1.65), (1.5 - .3 * (1 - q), 1.65 + .3 * (1 - q)), (1.5, 2.0)]
+    seam(loop)
+    # Its latch in a dark cup, and a porthole.
+    plate([on(z, y, .004) for z, y in rect(-1.08, -1.46, 3.06, 3.24, .05)], night, .012, X, .006)
+    plate([on(z, y, .014) for z, y in rect(-1.14, -1.4, 3.125, 3.175, 0)], red, .012, X, .004)
+    optic(on(1.02, 2.98), X, .19)
+    # One long window, lamps in it, and a scale under it.
+    pill = lambda z0, z1, y, r: [(z0 - r + r * math.sin(a), y + r * math.cos(a)) for a in [math.pi * k / 5 for k in range(6)]] + [(z1 + r - r * math.sin(a), y - r * math.cos(a)) for a in [math.pi * k / 5 for k in range(6)]]
+    plate([on(z, y, -.004) for z, y in pill(-2.0, -5.1, 3.24, .17)], lens, .025, X, .012)
+    for z in (-2.5, -3.25, -4.0, -4.62):
+        lamp([V((2.892 - .012, y, a)) for a, y in pill(z + .24, z - .24, 3.24, .045)], cyan, X, None, 0, .008)
+    for k in range(25):
+        drape(on, [-2.1 - .12 * k, -2.125 - .12 * k], [2.99 - (.06 if k % 4 else .1), 2.99], slate, .012)
+    # Below the ribbon: a lid, a louvre, small print.
+    hatch(on, -2.15, -3.05, 1.86, 2.34, mid, 1, 2)
+    hatch(on, -3.2, -3.85, 1.86, 2.34, mid, 1, 2)
+    louvre(on, -5.5, -6.55, 1.78, 2.36, 6)
+    for k in range(3):
+        drape(on, [-4.1, -4.75 + .16 * k], [2.24 - .1 * k, 2.28 - .1 * k], shell, .012)
+    # On the chamfer: lids ahead of the pod's root and behind the brow.
+    hatch(hold, -2.1, -3.3, low(3.62) + .16, low(3.62) + .72, shell, 1, 4)
+    louvre(hold, 1.5, .3, low(3.62) + .3, low(3.62) + .62, 3)
+    # On the spine, behind the fairing.
+    louvre(lambda s, z, h=0.: hold(z, s, h), MILES[9] + .1, MILES[9] + .7, -5.45, -6.6, 5)
+    # Lenses in the joint band ahead of the door.
+    for y in (2.72, 3.08):
+        optic(on(2.05, y), X, .1)
+    # Slim lamps in dark beds, low on the shell and by the stern.
+    for z in (.4, -2.4, -4.6):
+        lamp([on(a, y) for a, y in rect(z + .46, z - .46, 1.515, 1.645)], cyan, X, night, .035, .02)
+    lamp([on(a, y, -.004) for a, y in rect(-7.14, -7.32, 2.94, 3.44)], cyan, X, night, .05, .02)
+
+
+def pylon_lumen():
+    _, y, z = PIVOT
+    cube((2.4, y, z), (.8, .8, 1.9), mid, .16, None, 2, True)
+    drum(2.78, 2.87, .5, night)
+    drum(2.86, 3.1, .3, steel)
+
+
+def nacelle_lumen():
+    """A pebble in three sleeves: grey collar, light body with a teal ring, grey tail; two round nozzles."""
+    cx, cy = POD, PIVOT.y
+    rows = [(-2.62, 1.6, 1.13), (-2.86, 1.73, 1.25), (-3.2, 1.78, 1.3), (-6.7, 1.78, 1.3), (-7.2, 1.71, 1.23), (-7.55, 1.55, 1.07), (-7.7, 1.36, .88)]
+
+    def size(z):
+        for (z0, w0, h0), (z1, w1, h1) in zip(rows, rows[1:]):
+            if z >= z1:
+                k = (z - z0) / (z1 - z0)
+                return w0 + (w1 - w0) * k, h0 + (h1 - h0) * k
+        return rows[-1][1:]
+
+    def body(z, a, h=0.):
+        """`a` degrees from straight out, upward."""
+        w, t = size(z)
+        f = lambda c: math.copysign(abs(c) ** (2 / 3), c)
+        c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+        n = V((math.copysign(abs(f(c)) ** 2, c) / w, math.copysign(abs(f(s)) ** 2, s) / t, 0)).normalized()
+        return V((cx + w / 2 * f(c), cy + t / 2 * f(s), z)) + n * h
+    ring = lambda z, w, h: oval(cx, cy, w, h, z, 20, 3.)
+    at, bands = cuts([-2.62, -2.86, -3.2, -4.4, -4.72, -7.2, -7.55, -7.7], [-3.42, -6.35])
+    loops = [ring(-2.86, 1.24, .8), ring(-2.6, 1.36, .9), ring(-2.54, 1.46, 1.0)]
+    skins = [loops[2]] + [ring(z, size(z)[0] - 2 * d, size(z)[1] - 2 * d) for z, d in at]
+    def paint(j, i):
+        if j < 2 or bands[j - 1] == 'joint':
+            return night if j else slate
+        return red if at[j - 1][0] == -4.4 else shell if bands[j - 1] == 1 else mid
+    skin(skins, paint, (cx, cy), True)
+    add(flat(skins[-1], (0, 0, -1))[0], [tuple(range(20))], night)
+    skin([loops[2], loops[1], loops[0]], lambda j, i: night, (cx, cy), True)
+    for f in list(bm.faces)[-40:]:
+        c = f.calc_center_median()
+        f.normal_update()
+        if f.normal.dot(V((cx - c.x, cy - c.y, .2))) < 0:
+            f.normal_flip()
+    add(flat(loops[0], (0, 0, 1))[0], [tuple(range(20))], pitch)
+    for k in range(5):
+        cube((cx, cy - .28 + .14 * k, -2.78), (1.3 if 0 < k < 4 else 1.1, .03, .12), mid)
+    drum(cx - .8, PIVOT.x, .42, slate)
+    out = cx + .89
+    lamp([(out, cy - .09, -4.98), (out, cy + .09, -4.98), (out, cy + .09, -6.12), (out, cy - .09, -6.12)], cyan, X, night, .045, .02)
+    # Lids and louvres, for when it stands upright and shows its belly and its back.
+    hatch(body, -5.0, -6.1, 40, 62, shell, 1, 3)
+    hatch(body, -5.0, -6.1, -40, -62, shell, 1, 3)
+    for a in (90, 270):
+        louvre(lambda z, x, h=0.: V((cx + x, cy + (.65 + h) * (1 if a == 90 else -1), z)), -5.0, -5.75, -.3, .3, 5)
+        for k in range(3):
+            c = -3.7 - .22 * k
+            drape(lambda z, x, h=0.: V((cx + x, cy + (.65 + h) * (1 if a == 90 else -1), z)), [c, c - .07], [-.3, .3], slate, .012)
+    for s in (-1, 1):
+        c = cx + s * .33
+        loop = lambda r, z: [V((c + r * math.cos(k * math.tau / 14), cy + r * math.sin(k * math.tau / 14), z)) for k in range(14)]
+        roll([loop(.31, -7.66), loop(.31, -7.8), loop(.27, -7.82)], slate, smooth=True)
+        roll([loop(.27, -7.82), loop(.22, -7.6)], night, smooth=True)
+        for f in list(bm.faces)[-14:]:
+            f.normal_flip()
+        add(flat(loop(.22, -7.6), (0, 0, -1))[0], [tuple(range(14))], pitch)
+        for q in bow(.12, .16, 0, 360, 10):
+            add(flat([(c + a, cy + b, -7.61) for a, b in q], (0, 0, -1))[0], [(0, 1, 2, 3)], cyan)
+
+
+def roof_lumen():
+    """A long fairing with an instrument dome: Lumen carries sensors, not freight."""
+    y = 4.86
+    shape_ = ((1.55, .3, .02), (1.3, .62, .2), (.7, .9, .42), (-.4, 1.06, .56), (-2.0, 1.1, .56), (-3.6, .95, .4), (-4.8, .62, .16), (-5.2, .3, .0))
+
+    def hump(z, a, h=0.):
+        """`a` degrees from the right, over the top."""
+        for (z0, w0, t0), (z1, w1, t1) in zip(shape_, shape_[1:]):
+            if z >= z1:
+                break
+        k = (z - z0) / (z1 - z0)
+        half, tall, a = w0 + (w1 - w0) * k, t0 + (t1 - t0) * k, math.radians(a)
+        p = V((half * math.copysign(abs(math.cos(a)) ** .75, math.cos(a)), y + tall * math.sin(a) ** .8 if 1e-6 < a < math.pi - 1e-6 else y - .05, z))
+        return p + V((math.cos(a) * tall, math.sin(a) * half, 0)).normalized() * h if h else p
+    at, bands = cuts([1.55, 1.3, .7, -.1, -.3, -.4, -2.0, -3.6, -4.8, -5.2], [.45, -2.35, -3.9])
+    band = lambda j: -.12 < at[j][0] < -.08
+    skin([[hump(z, 18. * k, -d) for k in range(11)] for z, d in at],
+         lambda j, i: night if bands[j] == 'joint' or band(j) else mid if bands[j] in (0, 3) else shell, (0, 4))
+    for a in (36, 58, 122, 144):         # eyes in the dark band
+        lamp([hump(-.2 + b, a + c, .004) for b, c in ((.045, -7), (.045, 7), (-.045, 7), (-.045, -7))], cyan, hump(-.2, a, 1) - hump(-.2, a), None, 0, .008)
+    # The dome on its collar.
+    disc = lambda r, h, m=16: [V((r * math.cos(k * math.tau / m), y + .5 + h, -1.25 + r * math.sin(k * math.tau / m))) for k in range(m)]
+    roll([disc(.74, -.04), disc(.72, .1), disc(.62, .12)], slate, (None, None), False)
+    roll([disc(.62, .08), disc(.56, .08), disc(.52, .12)], night, (None, None), False)
+    roll([disc(r, h) for r, h in ((.52, .06), (.52, .15), (.46, .3), (.3, .43), (.1, .49))], lens, (None, lens), True, {0: red})
+    for k in range(8):
+        a = math.tau * (k + .5) / 8
+        o, t = V((math.cos(a), 0, math.sin(a))), V((-math.sin(a), 0, math.cos(a)))
+        c = V((0, y + .54, -1.25)) + o * .715
+        lamp([c + t * u + V((0, v, 0)) for u, v in ((-.08, -.018), (.08, -.018), (.08, .018), (-.08, .018))], cyan, o, None, 0, .012)
+    louvre(hump, -2.55, -3.6, 62, 118, 5, 2)
+    with side():
+        hatch(hump, -2.55, -3.6, 22, 50, shell, 2, 2)
+        hatch(hump, .3, .02, 25, 60, mid, 1, 2)
+        tube([(.62, y + .3, -3.4), (.62, y + 1.0, -3.55)], .02, steel, 6)
+
+
+def marks_lumen():
+    for s in (1, -1):
+        m = lambda v: V((v.x * s, v.y, v.z))
+        emblem(m(V((2.87, 2.92, -.35))), (0, 1, 0), .56, m(X), .02)
+
+
+def leg_lumen(z, lean):
+    """One smooth fairing, wide at the hip, a teal cuff round it."""
+    at, L, n = shin(z, lean)
+    rows = []
+    for v, w, h in ((-.12, .62, .1), (.05, .82, .17), (L * .16, .815, .176), (L * .3, .81, .182), (L * .8, .62, .16), (L + .1, .56, .13)):
+        rows.append([at(w * math.copysign(abs(math.cos(a)) ** .6, math.cos(a)), v, h * math.copysign(abs(math.sin(a)) ** .7, math.sin(a))) for a in [math.tau * (k + .5) / 16 for k in range(16)]])
+    roll(rows, shell, (night, night), True, {0: slate, 1: mid, 2: red, 4: slate})
+    lamp([at(-.42, L * .52, .187), at(.42, L * .52, .187), at(.4, L * .7, .182), at(-.4, L * .7, .182)], cyan, n, night, .045, .02)
+    for s in (-1, 1):
+        tube([at(s * .84, .16, -.02), at(s * .72, L + .02, -.02)], .05, steel, 8, True)
+
+
+def stern_face_lumen(t):
+    """One pressed oval with the arcs, a ring of light round it."""
+    dn = -UP
+    along = on_ramp(0, 0, 1) - on_ramp(0, 0, 0)
+    face = lambda pts, h=0: [on_ramp(x, -t, s) + dn * h for x, s in pts]
+    plate(face([(-1.66, .05), (1.66, .05), (1.66, 2.2), (1.2, 2.64), (-1.2, 2.64), (-1.66, 2.2)]), mid, .05, dn, .03, 0)
+    egg = lambda k: [(p.x * k, 1.34 + p.y * k) for p in oval(0, 0, 2.5, 2.2, 0, 24, 4.)]
+    plate(face(egg(1), .05), night, .015, dn, .01, 0)
+    plate(face(egg(.955), .065), shell, .03, dn, .025, 0)
+    emblem(on_ramp(0, -t, 1.5) + dn * .095, along, .7, dn, .005)
+    for q in ([(-.9, .62), (.9, .62), (.9, .82), (-.9, .82)],):
+        plate(face(q, .095), red, .012, dn, .01)
+    with side():
+        lamp(face([(1.38, .46), (1.51, .46), (1.51, 2.09), (1.38, 2.09)], .05), cyan, dn, night, .04, .03)
+    lamp(face([(-.34, .07), (.34, .07), (.34, .18), (-.34, .18)], .05), cyan, dn, night, .03, .02)
+
+
 # ---- assembly -------------------------------------------------------------------------------
 with node('hull'):
     hull_shell()
-    glazing(1, cream)
-    nose()
-    visor()
+    glazing(1, cream if MAKER == 'switchback' else night if MAKER == 'lumen' else graphite)
+    part('nose')()
+    part('visor')()
     with side():
-        truss()
-        flanks()
-        pylon()
-    roof()
+        part('truss')()
+        part('flanks')()
+        part('pylon')()
+    part('roof')()
     aft_ring()
     underside()
+    if MAKER != 'switchback':
+        part('marks')()
 HINGE = (0, 1.4, -7.6)
 FOLD = on_ramp(0, LIFT, MAIN)
 with node('ramp', HINGE):
@@ -1424,11 +2716,11 @@ for flip, name in ((False, 'l'), (True, 'r')):
     m = -1 if flip else 1
     with node('nacelle.' + name, (PIVOT.x * m, PIVOT.y, PIVOT.z)):
         with placed((0, 0, 0), 0, flip):
-            nacelle()
+            part('nacelle')()
     with node('gear.' + name, (HIP[0] * m, HIP[1], 0)):
         with placed((0, 0, 0), 0, flip):
             for z, lean in zip(LEGS, (1, -1)):
-                leg(z, lean)
+                part('leg')(z, lean)
     with node('foot.' + name, (ANKLE[0] * m, ANKLE[1], 0), 'gear.' + name):
         with placed((0, 0, 0), 0, flip):
             for z, lean in zip(LEGS, (1, -1)):
@@ -1443,9 +2735,17 @@ with node('cabin', cabin=True):
     lockers()
     rack()
     cockpit()
-    glazing(-1, cream)
+    glazing(-1, cream if MAKER != 'rivet' else graphite)
     dash()
     crew_seats()
+for n, s in enumerate((1, -1)):
+    with node('yoke.%d' % n, held(s)(0, 0, 0), cabin=True):
+        yoke(s)
+    with node('screen.%d' % n, (CREW[n], *CONSOLE), cabin=True):
+        instruments(s)
+    with node('hud.%d' % n, (CREW[n], HUD.y, HUD.z), cabin=True):
+        head_up(s)
+    leans.update({'yoke.%d' % n: YOKE, 'screen.%d' % n: 20})
 for k in range(6):
     z, tier = CASES[k]
     with node('case.%d' % k, (-1.475, (FLOOR + .035, 2.548)[tier], z), cabin=True):
@@ -1465,7 +2765,16 @@ def tilt_room():
         inner, low, PIVOT.y - max(PIVOT.z - v.co.z for v in swept)))
 
 
+if MAKER == 'lumen':        # the shared parts of its outside, in its own three values
+    swap = {order.index(a): order.index(b) for a, b in ((cream, shell), (graphite, slate), (coal, night))}
+    for f in bm.faces:
+        if not f[book]:
+            f.material_index = swap.get(f.material_index, f.material_index)
+
 tilt_room()
+if OPERATOR:
+    with node('mark.faction'):
+        operator()
 ENGINES = [V((s * (POD + t * .39), PIVOT.y, -7.78)) for s in (1, -1) for t in (1, -1)]
 
 
@@ -1474,6 +2783,7 @@ TURN = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))    # vehicle to Blender; glTF 
 FRAMES = 30
 LAMPS = {order.index(n) for n in lamps.values()}
 GLASS = order.index(glass)
+DARK = order.index(dark)
 
 
 def cull():
@@ -1484,6 +2794,16 @@ def cull():
         a = i * 2.39996
         r = math.sqrt(1 - h * h)
         dirs.append(V((r * math.cos(a), r * math.sin(a), h)))
+    # First what lies against the floor, the walls or the ceiling: another node, or nothing, covers it.
+    def buried(f):
+        name, pivot, _ = nodes[f[owner] - 1]
+        n, c = f.normal, f.calc_center_median()
+        if name.startswith('case'):
+            return n.x < -.4 and c.x < -1.88 or n.y < -.4 and c.y < pivot.y + .08
+        return name == 'cabin' and (n.y < -.5 and c.y < 1.47 or n.y > .5 and c.y > 4.1 or n.x * c.x > 0 and abs(n.x) > .5 and abs(c.x) > 1.9 and c.z < 2.8)
+    dead = [f for f in bm.faces if buried(f)]
+    print('CULL', len(dead), 'against the shell')
+    bmesh.ops.delete(bm, geom=dead, context='FACES')
     dead = []
     for part in range(1, len(nodes) + 1):
         faces = [f for f in bm.faces if f[owner] == part]
@@ -1496,6 +2816,8 @@ def cull():
                 continue
             n = f.normal
             c = f.calc_center_median()
+            if any(abs((v.co - c).dot(n)) > .002 for v in f.verts):
+                continue        # a bent quad's middle may lie under its own triangles
             spin = V((0, 0, 1)).rotation_difference(n)
             pts = [c]
             for v in f.verts:
@@ -1531,7 +2853,7 @@ def lamp_uv(layer):
         pts = [(l.vert.co.dot(right), l.vert.co.dot(up)) for l in f.loops]
         xs, ys = zip(*pts)
         w, h = max(xs) - min(xs), max(ys) - min(ys)
-        screen = names[cell] in ('horizon', 'chart', 'gauge', 'gauge2', 'craft', 'buttons', 'aft')
+        screen = names[cell] in ('buttons', 'aft', 'spare')
         col, row = cell % 4, cell // 4
         for l, (x, y) in zip(f.loops, pts):
             u, v = (x - min(xs)) / max(w, 1e-6), (y - min(ys)) / max(h, 1e-6)
@@ -1553,8 +2875,6 @@ def paint_signals(size=512):
         return soft(np.hypot(u - x0 - t * dx, v - y0 - t * dy) - r)
     def box(x0, y0, x1, y1):
         return soft(np.maximum(np.maximum(x0 - u, u - x1), np.maximum(y0 - v, v - y1)))
-    disc = lambda x, y, r: soft(np.hypot(u - x, v - y) - r)
-    ring = lambda x, y, r, w=.01: soft(np.abs(np.hypot(u - x, v - y) - r) - w)
     C = lambda h: np.array([pow(b / 255, 2.2) for b in bytes.fromhex(h)], np.float32)
     def strip(edge, core, hard=.55):
         d = np.minimum(np.minimum(v, 1 - v) * 2, np.minimum(u, 1 - u) * 12)
@@ -1564,61 +2884,21 @@ def paint_signals(size=512):
         return np.ones((cell, cell, 3), np.float32) * C(back)
     def over(img, mask, color, a=1.):
         return img * (1 - mask * a) + C(color) * mask * a
-    def gauge(angle, red_from):
-        g = canvas('0c1114')
-        g = over(g, disc(.5, .5, .47), '141b1f')
-        g = over(g, ring(.5, .5, .46, .012), '8d9693')
-        for k in range(21):
-            a = math.radians(225 - k * 13.5)
-            r = .34 if k % 5 == 0 else .385
-            g = over(g, seg(.5 + r * math.cos(a), .5 + r * math.sin(a), .5 + .42 * math.cos(a), .5 + .42 * math.sin(a), .008), 'ff7a2a' if k >= red_from else 'eef2ea')
-        a = math.radians(angle)
-        g = over(g, seg(.5 - .08 * math.cos(a), .5 - .08 * math.sin(a), .5 + .33 * math.cos(a), .5 + .33 * math.sin(a), .014), 'fff6e2')
-        return over(g, disc(.5, .5, .05), 'ffab35')
     pics = {
         'amber': strip('e86a04', 'ffb347'), 'warm': strip('ff9a38', 'ffdfb4', .34),
         'cyan': strip('0c86d8', 'a5f0ff'), 'ember': strip('c22a06', 'ff7a3a'), 'soft': strip('b06018', 'ffb75e', .9),
-        'green': strip('3c8a12', 'c8ff6a'), 'gauge': gauge(140, 17), 'gauge2': gauge(70, 18),
-        'port': strip('0a2030', '1c4a66'), 'spare': canvas('000000'),
+        'green': strip('3c8a12', 'c8ff6a'),
+        'port': strip('0a2030', '1c4a66'), 'spare': canvas('1a0f06'),
     }
+    if MAKER == 'lumen':
+        pics.update(port=canvas('8fe6fb'), amber=pics['cyan'], warm=strip('c9dde2', 'fffdf6', .34))
+    for j in range(4):
+        for i in range(4):          # a square lamp of sixteen cells
+            pics['spare'] = over(pics['spare'], box(.05 + .235 * i, .05 + .235 * j, .245 + .235 * i, .245 + .235 * j), 'ffb347')
     p = canvas('12100f')
     for k in range(4):
         p = over(p, box(.08, .12 + k * .22, .92, .2 + k * .22), '5c3412')
     pics['panel'] = p
-    h = canvas('0c1114')
-    inside = disc(.5, .5, .47)
-    tilt = v - .5 - (u - .5) * .06
-    sky = np.where((tilt > 0)[..., None], C('3a93e0'), C('b0632a'))
-    h = h * (1 - inside) + sky * inside
-    h = over(h, seg(.04, .472, .96, .528, .008) * inside, 'ffffff')
-    for k, w in ((.12, .1), (.22, .15), (-.12, .1), (-.22, .15)):
-        h = over(h, seg(.5 - w, .5 + k - w * .06, .5 + w, .5 + k + w * .06, .006), 'ffffff')
-    for a, b in (((.22, .5), (.38, .5)), ((.62, .5), (.78, .5)), ((.42, .44), (.5, .52)), ((.5, .52), (.58, .44))):
-        h = over(h, seg(*a, *b, .014), 'ffc02e')
-    pics['horizon'] = over(h, ring(.5, .5, .465, .012), '98a09c')
-    c = canvas('0b1a20')
-    rng = np.random.default_rng(376)
-    field = sum(np.sin((u * a + v * b) * 9 + p) for a, b, p in rng.uniform(-1.2, 1.2, (5, 3)) * (1, 1, 3))
-    for level in (-1.6, -.8, 0, .8, 1.6):
-        c = over(c, soft(np.abs(field - level) / 9 - .006, .012), '2f6d78', .8)
-    for k in (.25, .5, .75):
-        c = over(c, seg(k, 0, k, 1, .002), '24434c', .7)
-        c = over(c, seg(0, k, 1, k, .002), '24434c', .7)
-    for a, b in (((.5, .66), (.4, .4)), ((.4, .4), (.5, .47)), ((.5, .47), (.6, .4)), ((.6, .4), (.5, .66))):
-        c = over(c, seg(*a, *b, .022), 'ff9b2e')
-    pics['chart'] = c
-    s = canvas('0b1a20')
-    line = [(.1, .42), (.2, .56), (.34, .62), (.42, .72), (.86, .72), (.9, .5), (.82, .42), (.1, .42)]
-    for a, b in zip(line, line[1:]):
-        s = over(s, seg(*a, *b, .012), 'a9e8ee')
-    for x in (.3, .72):
-        s = over(s, seg(x, .42, x - .05, .3, .012), 'a9e8ee')
-        s = over(s, seg(x - .12, .29, x + .04, .29, .012), 'a9e8ee')
-    for a, b in (((.46, .47), (.46, .66)), ((.62, .47), (.62, .66)), ((.46, .66), (.62, .66)), ((.46, .47), (.62, .47))):
-        s = over(s, seg(*a, *b, .008), 'a9e8ee')
-    s = over(s, box(.58, .1, .88, .15), 'ffb02e')
-    s = over(s, box(.58, .19, .8, .24), 'ffb02e')
-    pics['craft'] = s
     b = canvas('141110')
     for k in range(3):
         b = over(b, box(.16, .1 + k * .3, .84, .3 + k * .3), ('ffb02e', 'ffb02e', '5a3410')[k])
@@ -1696,7 +2976,7 @@ def shiny(name, base=None, orm=None, glow=None, strength=1., alpha=None):
 
 
 def bake():
-    """Unwrap both books, bake them, and return the four materials."""
+    """Unwrap both books, bake them, and return the materials."""
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     cycles_device(scene)
@@ -1710,6 +2990,9 @@ def bake():
         surfaces[i] = (p['Roughness'].default_value, p['Metallic'].default_value)
     # What the lamps throw, by cell: the bake's light, not the picture on them.
     throw = {'warm': (5, 3.7, 2.4), 'amber': (5, 2.6, .8), 'cyan': (.6, 2.6, 4), 'panel': (.1, .06, .02), 'aft': (.5, .4, .3)}
+    throw['spare'] = throw['amber']
+    if MAKER == 'lumen':
+        throw.update(port=(.6, 2.6, 4), amber=(.7, 2.6, 3.2), warm=(4.2, 4, 3.6))
     for name, m in lamps.items():
         colors[order.index(m)] = throw.get(name, (.35, .45, .5))
     tint = bm.loops.layers.float_color.new('tint')
@@ -1717,9 +3000,10 @@ def bake():
     under = bm.loops.layers.float_color.new('under')
     cloth = {order.index(m) for m in (tan, tanner, strap, web, olive, white)}     # does not chip
     lip_ = [n for n, _, _ in nodes].index('lip') + 1
+    yokes = [k for k, (n, _, _) in enumerate(nodes, 1) if n.startswith('yoke')]
     for f in bm.faces:
         for l in f.loops:
-            l[under] = (1, 1, 1, 1) if f[owner] == lip_ and f.normal.dot(UP) < -.3 else (0, 0, 0, 1)
+            l[under] = (1, 1, 1, 1) if f[owner] == lip_ and f.normal.dot(UP) < -.3 or f[owner] in yokes else (0, 0, 0, 1)
             l[tint] = (*colors[f.material_index], 1)
             l[surf] = (*surfaces[f.material_index], float(f.material_index not in cloth), 1)
     objects = []
@@ -1729,7 +3013,7 @@ def bake():
         bmesh.ops.delete(part, geom=[f for f in part.faces if f[layer] != b], context='FACES')
         part.faces.ensure_lookup_table()
         for f in part.faces:
-            f.material_index = 1 if f.material_index in LAMPS else 2 if f.material_index == GLASS else 0
+            f.material_index = 1 if f.material_index in LAMPS or f.material_index == DARK else 2 if f.material_index == GLASS else 0
         mesh = bpy.data.meshes.new(name)
         part.to_mesh(mesh)
         part.free()
@@ -1750,6 +3034,8 @@ def bake():
     mesh = outside.data
     for i in {i for p in mesh.polygons if mesh.attributes['owner'].data[p.index].value in pods for i in p.vertices}:
         mesh.vertices[i].co.x += math.copysign(40, mesh.vertices[i].co.x)
+    # The yokes turn too. They come back once, for the light that falls on them.
+    away(inside, 40)
     # Only one of the two is there while it bakes: shades and light are its own.
     books = []
     for b, obj in enumerate(objects):
@@ -1757,8 +3043,7 @@ def bake():
         obj.hide_render = False
         books.append(Book(obj, b))
         books[b].look()
-        if b == 0:
-            books[0].shut_look()
+        books[b].shut_look()
     # The cabin sees only itself. The outside also gets what the open stern lets out.
     books[1].light()
     outside.hide_render = False
@@ -1767,7 +3052,7 @@ def bake():
     for obj in objects:
         bpy.data.objects.remove(obj)
     base = [shiny('Shuttle hull', *pictures[0], 1.), shiny('Shuttle cabin', *pictures[1], 1.)]
-    return [*base, lit, clear]
+    return [*base, lit, clear, instrument]
 
 
 def unwrap(obj, b):
@@ -1782,6 +3067,11 @@ def unwrap(obj, b):
         key = lambda p, m: tuple(sorted((round(m * mesh.vertices[i].co.x, 3) + 0., round(mesh.vertices[i].co.y, 3), round(mesh.vertices[i].co.z, 3)) for i in p.vertices))
         left = {key(p, 1): p.index for p in mesh.polygons if p.center.x > 1e-3 and not p.material_index}
         twin = {p.index: left[key(p, -1)] for p in mesh.polygons if p.center.x < -1e-3 and not p.material_index and key(p, -1) in left}
+        for i in list(twin):        # a mark's shade must not show, mirrored, under the other one
+            p = mesh.polygons[i]
+            box = [[f(mesh.vertices[k].co[a] for k in p.vertices) for f in (min, max)] for a in range(3)]
+            if any(abs((q - p.center).dot(p.normal)) < .12 and all(lo - .12 < q[a] < hi + .12 for a, (lo, hi) in enumerate(box)) for q in drawn if q.x < 0):
+                del twin[i]
         print('BAKE', len(twin), 'faces share texels with their mirror image')
     for p in mesh.polygons:
         p.select = p.material_index == 0 and p.index not in twin
@@ -1792,6 +3082,7 @@ def unwrap(obj, b):
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode='OBJECT')
     # Give the texels to what is seen from near.
+    names = [n for n, _, _ in nodes]
     layer = mesh.uv_layers['UVMap'].data
     for island in mesh_linked_uv_islands(mesh):
         polys = [mesh.polygons[i] for i in island]
@@ -1813,7 +3104,9 @@ def unwrap(obj, b):
                 k *= .7
             if ny > -.5 and sum(p.center.x * p.area for p in polys) / area < -1.8:
                 k *= .5         # behind the freight
-        if area < .004:
+        if names[mesh.attributes['owner'].data[polys[0].index].value - 1].startswith('yoke'):
+            k = 3.              # held in both hands
+        elif area < .004:
             k *= .8
         if len(polys) < 3 and area > 2.5:
             k *= .4             # bare hull, mostly behind plates
@@ -1864,9 +3157,11 @@ class Book:
         self.under = None
 
     def shut_look(self):
-        """The lip's underside is the wall one looks at with the ramp shut: painted and lit there."""
+        """The lip's underside is the wall one looks at with the ramp shut: painted and lit there. The yokes: only lit."""
         self.mode('mask')
         self.under = self.run('EMIT', 1) > .5
+        if self.b:
+            return
         with shut(self.obj):
             self.mode('paint')
             self.base = np.where(self.under, self.run('EMIT', 48), self.base)
@@ -1878,7 +3173,7 @@ class Book:
         self.mode('light')
         glow = self.run('DIFFUSE', 1500, pass_filter={'DIRECT', 'INDIRECT'})
         if self.under is not None:
-            with shut(self.obj):
+            with (back if self.b else shut)(self.obj):
                 glow = np.where(self.under, self.run('DIFFUSE', 1500, pass_filter={'DIRECT', 'INDIRECT'}), glow)
         self.glow = 1 - np.exp(-glow * self.bare * GAIN[self.b])
         if self.b == 0:
@@ -1888,6 +3183,23 @@ class Book:
         n = self.obj.name
         return [picture(n + k, px, build / (n + k + '.jpg'), q)
                 for k, px, q in (('', self.base, 93), ('_orm', self.orm, 90), ('_glow', self.glow, 93))]
+
+
+def away(obj, far):
+    """Take the yokes out of the unwrapped cabin, `far` metres up."""
+    mesh = obj.data
+    names = [n for n, _, _ in nodes]
+    for i in {i for p in mesh.polygons if names[mesh.attributes['owner'].data[p.index].value - 1].startswith('yoke') for i in p.vertices}:
+        mesh.vertices[i].co.y += far
+    mesh.update()
+
+
+@contextmanager
+def back(obj):
+    """The yokes in their place, for as long as the block runs."""
+    away(obj, -40)
+    yield
+    away(obj, 40)
 
 
 @contextmanager
@@ -2035,7 +3347,7 @@ def workbench(obj, b):
     hi = N('ShaderNodeMix', data_type='RGBA', blend_type='MIX')
     hi.inputs['Factor'].default_value = .3
     L(tint.outputs['Color'], hi.inputs['A'])
-    hi.inputs['B'].default_value = (.95, .78, .62, 1)
+    hi.inputs['B'].default_value = (.95, .78, .62, 1) if b or MAKER != 'lumen' else (.62, .72, .78, 1)
     mix = N('ShaderNodeMix', data_type='RGBA', blend_type='MIX')
     L(math_('MULTIPLY', math_('MULTIPLY', edge, .8), shade), mix.inputs['Factor'])
     L(mul.outputs[0], mix.inputs['A'])
@@ -2082,17 +3394,21 @@ def split_nodes(mats, slot):
         own = part.faces.layers.int['owner']
         bmesh.ops.delete(part, geom=[f for f in part.faces if f[own] != k], context='FACES')
         origin = TURN @ pivot
+        lean = Matrix.Rotation(-math.radians(leans.get(name, 0)), 3, 'X')
         for v in part.verts:
-            v.co = TURN @ v.co - origin
+            v.co = lean.inverted() @ (TURN @ v.co - origin)
         used = []
         for f in part.faces:
             s = slot(f.material_index, name)
             if s not in used:
                 used.append(s)
             f.material_index = used.index(s)
+        part.normal_update()        # turned above; a bent outline is cut by its normal
         bmesh.ops.triangulate(part, faces=list(part.faces))
         for layer in list(part.faces.layers.int):
             part.faces.layers.int.remove(layer)
+        for layer in list(part.loops.layers.float_color):
+            part.loops.layers.float_color.remove(layer)      # the bake's own
         mesh = bpy.data.meshes.new(name)
         part.to_mesh(mesh)
         part.free()
@@ -2105,6 +3421,7 @@ def split_nodes(mats, slot):
             obj.parent = objects[parent]
             obj.location = origin - TURN @ dict((n, p) for n, p, _ in nodes)[parent]
         obj.rotation_mode = 'QUATERNION'
+        obj.rotation_quaternion = lean.to_quaternion()
         objects[name] = obj
         print('NODE', name, len(mesh.polygons), 'triangles', len(used), 'materials')
     return objects
@@ -2154,19 +3471,30 @@ def deliver(objects):
         pod = 'nacelle.' + 'lr'[i // 2]
         e.parent = objects[pod]     # unturned, as the ship: -Z ahead, exhaust along +Z
         e.location = TURN @ (at - dict((n, p) for n, p, _ in nodes)[pod])
+    for n in range(2):              # hands: the right one on `grip`, the left one on `fore`
+        for name, a in (('grip', HORN), ('fore', -HORN)):
+            e = bpy.data.objects.new('%s.%d' % (name, n), None)
+            bpy.context.collection.objects.link(e)
+            e.parent = objects['yoke.%d' % n]
+            e.location = (a, 0, RISE)
     animate(objects)
-    path = art / 'ships/shuttle.glb'
+    path = art / ('ships/' + KEY + '.glb')
     bpy.context.scene.render.fps = FRAMES
     bpy.context.scene.frame_set(0)
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', export_yup=True, export_animations=True,
                               export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=False,
                               export_extras=False, export_image_format='AUTO')
     tris = sum(len(o.data.polygons) for o in objects.values())
-    row = dict(id='ship.shuttle', file='ships/shuttle.glb', tris=tris, license='CC0', source='tools/bpy/switchback.py',
-               description='Utility shuttle of the Switchback Cooperative, flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the '
-                           'ground. Modelled inside and out. Nodes: case.0 to case.5 (freight, lower tier first, from the ramp forward), '
+    who = {'default': 'The utility shuttle as it comes, of no maker and no faction.',
+           'switchback': 'The utility shuttle by the Switchback Cooperative, flown for the Kiln League.',
+           'rivet': 'The utility shuttle by Rivet Works, flown for the Breakwater Compact.',
+           'lumen': 'The utility shuttle by Lumen Instruments, flown for the Canopy Assembly.'}[MAKER]
+    row = dict(id='ship.' + KEY.replace('_', '.'), file='ships/' + KEY + '.glb', tris=tris, license='CC0', source='tools/bpy/switchback.py',
+               description=who + ' Flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the '
+                           'ground. Modelled inside and out. Nodes: yoke.n, grip.n, fore.n, screen.n and hud.n (n 0 the pilot, 1 the copilot), case.0 to case.5 (freight, lower tier first, from the ramp forward), '
                            'engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees '
-                           'about their own X to point them down. Clips: ramp (down to shut), gear (down to up); they move different nodes. '
+                           'about their own X to point them down' + (', mark.faction with the operator\'s mark' if OPERATOR else '') +
+                           '. Clips: ramp (down to shut), gear (down to up); they move different nodes. '
                            'Paint, wear and the light of the cabin lamps are baked.',
                author='Space Adventure', pbr=True)
     manifest = art / 'manifest.json'
@@ -2175,9 +3503,9 @@ def deliver(objects):
     if row['id'] in ids:
         doc['assets'][ids.index(row['id'])] = row
     else:
-        doc['assets'].insert(ids.index('ship.v1') + 1, row)
+        doc['assets'].insert(max(i for i, k in enumerate(ids) if k.startswith('ship.')) + 1, row)
     manifest.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
-    print('SHUTTLE', tris, 'triangles', path.stat().st_size // 1024, 'KB')
+    print('SHUTTLE', MAKER, tris, 'triangles', path.stat().st_size // 1024, 'KB')
 
 
 bm.normal_update()
@@ -2186,18 +3514,22 @@ bmesh.ops.delete(bm, geom=bad, context='FACES')
 cull()
 uv = bm.loops.layers.uv.new('UVMap')
 lamp_uv(uv)
-build = art / 'build/shuttle'
+page_uv(uv)
+build = art / 'build' / KEY
 build.mkdir(parents=True, exist_ok=True)
 signals = picture('signals', paint_signals(), build / 'signals.png')
 lit = shiny('Shuttle signals', glow=signals, strength=1.7)
 lit.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.01, .01, .01, 1)
 clear = shiny('Shuttle glass', alpha=.16)
+instrument = shiny('Shuttle screen')
+instrument.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.002, .003, .004, 1)
+instrument.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .2
 if DRAFT:
     mats = {i: bpy.data.materials[n] for i, n in enumerate(order)}
-    mats[-1], mats[-2] = lit, clear
+    mats[-1], mats[-2], mats[DARK] = lit, clear, instrument
     deliver(split_nodes(mats, lambda i, n: -1 if i in LAMPS else -2 if i == GLASS else i))
 else:
-    deliver(split_nodes(bake(), lambda i, n: 2 if i in LAMPS else 3 if i == GLASS else int(n == 'cabin' or n.startswith('case'))))
+    deliver(split_nodes(bake(), lambda i, n: 2 if i in LAMPS else 3 if i == GLASS else 4 if i == DARK else int(n.startswith(('cabin', 'case', 'yoke')))))
 if '--blend' in sys.argv:
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index('--blend') + 1])

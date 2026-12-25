@@ -3,11 +3,11 @@ using Godot;
 
 namespace SpaceAdventure.Game;
 
-// Source checkout only. Run with --resolution 1672x941 -- -shuttleCapture /absolute/folder
+// Source checkout only. Run with --resolution 1672x941 -- -shuttleCapture /absolute/folder [-shuttle ship.shuttle.rivet]
 // Views 1 to 7 stand where the approved pictures in docs/art-direction/flight do.
 internal partial class ShuttleReview : Node3D
 {
-    public string Folder;
+    public string Folder, Asset = "ship.shuttle";
     private readonly Camera3D eye = new() { Near = .05f, Far = 4000 };
     private Node3D craft;
     private readonly Node3D people = new() { Visible = false };
@@ -40,6 +40,12 @@ internal partial class ShuttleReview : Node3D
         ("23-tilt-half", new(34,3.4f,0), new(0,3.4f,0), 30, false, 45),
         ("24-tilt-pivot", new(6.2f,8.2f,-1.2f), new(2.7f,4.1f,-5.9f), 50, false, 90),
         ("25-level-pivot", new(3.4f,8.4f,-1), new(2.7f,4.1f,-5.9f), 50, false, 0),
+        // As small as on the field, 60 m off.
+        ("26-far", new(46,3,39), new(0,3,0), 24, false, 0),
+        ("27-far-aft", new(26,3,-54), new(0,3,0), 24, false, 90),
+        // The cockpit with its crew, who hold the yokes.
+        ("28-seated-pilot-eye", new(.85f,2.65f,4.3f), new(.85f,2.4f,5.3f), 75, false, 0),
+        ("29-seated-aisle", new(0,3.0f,3.0f), new(0,2.3f,5.0f), 82, false, 0),
     };
 
     public override void _Ready()
@@ -73,10 +79,10 @@ internal partial class ShuttleReview : Node3D
             Name = "floor", Mesh = new PlaneMesh { Size = new(400, 400) },
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("8d7f78"), Roughness = .95f },
         });
-        new AssetRegistry(null).Attach("ship.shuttle", this, node => craft = node);
+        new AssetRegistry(null).Attach(Asset, this, node => craft = node);
         if (craft == null)
         {
-            GD.PushError("ship.shuttle did not load");
+            GD.PushError(Asset + " did not load");
             SetProcess(false);
             GetTree().Quit(1);
             return;
@@ -84,17 +90,17 @@ internal partial class ShuttleReview : Node3D
         // The lamps are painted into the cabin. These only light who sits in it.
         foreach (var at in new Vector3[] { new(0, 3.5f, -5.4f), new(0, 3.5f, -1.4f), new(0, 3.6f, 4.3f) })
             craft.AddChild(new OmniLight3D { Position = at, LightColor = new Color("ffcf94"), LightEnergy = .35f, OmniRange = 4.6f });
-        Seat("char.player", new(.85f, 1.4f, 4.3f), 0);
-        Seat("char.player.f", new(-.85f, 1.4f, 4.3f), 0);
-        Seat("char.player.f", new(1.45f, 1.4f, -5.2f), -90);
-        Seat("char.player", new(1.45f, 1.4f, -4.3f), -90);
+        Seat("char.player", new(.85f, 1.4f, 4.3f), 0, "sit_drive");
+        Seat("char.player.f", new(-.85f, 1.4f, 4.3f), 0, "sit_drive");
+        Seat("char.player.f", new(1.45f, 1.4f, -5.2f), -90, "sit");
+        Seat("char.player", new(1.45f, 1.4f, -4.3f), -90, "sit");
         int triangles = 0, surfaces = 0;
         foreach (var part in AssetRegistry.Descendants<MeshInstance3D>(craft))
         {
             triangles += part.Mesh.GetFaces().Length / 3;
             surfaces += part.Mesh.GetSurfaceCount();
         }
-        GD.Print($"ship.shuttle: {triangles} triangles, {surfaces} surfaces");
+        GD.Print($"{Asset}: {triangles} triangles, {surfaces} surfaces");
         foreach (var player in AssetRegistry.Descendants<AnimationPlayer>(craft))
             foreach (string clip in player.GetAnimationList())
                 GD.Print($"clip {clip} {player.GetAnimation(clip).Length:F2} s");
@@ -102,7 +108,7 @@ internal partial class ShuttleReview : Node3D
     }
 
     /// <summary>A colonist in a seat, feet at `at`, to see that the seats fit.</summary>
-    private void Seat(string body, Vector3 at, float yaw)
+    private void Seat(string body, Vector3 at, float yaw, string clip)
     {
         new AssetRegistry(null).Attach(body, people, node =>
         {
@@ -110,7 +116,7 @@ internal partial class ShuttleReview : Node3D
             node.RotationDegrees = new(0, yaw, 0);
             foreach (var player in AssetRegistry.Descendants<AnimationPlayer>(node))
             {
-                player.Play("sit");
+                player.Play(clip);
                 player.Seek(.1, true);
             }
         });
@@ -137,6 +143,9 @@ internal partial class ShuttleReview : Node3D
             foreach (string pod in new[] { "nacelle.l", "nacelle.r" })
                 if (AssetRegistry.FindNode(craft, pod) is Node3D n) n.RotationDegrees = new(view.Tilt, 0, 0);
             people.Visible = view.Name.Contains("seated");
+            // The first is the pilot: their own eye does not see their head.
+            foreach (var part in AssetRegistry.Descendants<MeshInstance3D>(people.GetChild(0)))
+                if (part.Name.ToString().StartsWith("head")) part.Visible = !view.Name.EndsWith("pilot-eye");
             craft.Position = new(0, view.Shut && view.Name != "12-shut-cabin" ? 1.5f : 0, 0);
             eye.Fov = view.Fov;
             eye.LookAtFromPosition(craft.Position + view.Eye, craft.Position + view.Target, Vector3.Up);

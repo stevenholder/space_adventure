@@ -473,10 +473,40 @@
     {
       "id": "ship.shuttle",
       "file": "ships/shuttle.glb",
-      "tris": 39823,
+      "tris": 31573,
       "license": "CC0",
       "source": "tools/bpy/switchback.py",
-      "description": "Utility shuttle of the Switchback Cooperative, flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees about their own X to point them down. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
+      "description": "The utility shuttle as it comes, of no maker and no faction. Flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: yoke.n, grip.n, fore.n, screen.n and hud.n (n 0 the pilot, 1 the copilot), case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees about their own X to point them down. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ship.shuttle.switchback",
+      "file": "ships/shuttle_switchback.glb",
+      "tris": 39775,
+      "license": "CC0",
+      "source": "tools/bpy/switchback.py",
+      "description": "The utility shuttle by the Switchback Cooperative, flown for the Kiln League. Flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: yoke.n, grip.n, fore.n, screen.n and hud.n (n 0 the pilot, 1 the copilot), case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees about their own X to point them down, mark.faction with the operator's mark. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ship.shuttle.rivet",
+      "file": "ships/shuttle_rivet.glb",
+      "tris": 39328,
+      "license": "CC0",
+      "source": "tools/bpy/switchback.py",
+      "description": "The utility shuttle by Rivet Works, flown for the Breakwater Compact. Flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: yoke.n, grip.n, fore.n, screen.n and hud.n (n 0 the pilot, 1 the copilot), case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees about their own X to point them down, mark.faction with the operator's mark. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ship.shuttle.lumen",
+      "file": "ships/shuttle_lumen.glb",
+      "tris": 37516,
+      "license": "CC0",
+      "source": "tools/bpy/switchback.py",
+      "description": "The utility shuttle by Lumen Instruments, flown for the Canopy Assembly. Flown by a crew (docs/SHUTTLE.md). -Z forward, origin on the ground. Modelled inside and out. Nodes: yoke.n, grip.n, fore.n, screen.n and hud.n (n 0 the pilot, 1 the copilot), case.0 to case.5 (freight, lower tier first, from the ramp forward), engine.0 to engine.3 at the exhausts, in nacelle.l and nacelle.r, which the client turns +90 degrees about their own X to point them down, mark.faction with the operator's mark. Clips: ramp (down to shut), gear (down to up); they move different nodes. Paint, wear and the light of the cabin lamps are baked.",
       "author": "Space Adventure",
       "pbr": true
     },
