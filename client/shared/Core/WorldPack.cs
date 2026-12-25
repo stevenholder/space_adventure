@@ -129,11 +129,22 @@ namespace SpaceAdventure.Game
             return all;
         }
 
+        /// <summary>The most a world file may unpack to: 400 MB, where the game's own have tens.</summary>
+        private const int MaxPlain = 400_000_000;
+
         /// <summary>Takes a file apart. Slow: not on the frame's thread.</summary>
         public static WorldPack Read(byte[] file)
         {
             using var plain = new MemoryStream();
-            using (var zip = new GZipStream(new MemoryStream(file), CompressionMode.Decompress)) zip.CopyTo(plain);
+            using (var zip = new GZipStream(new MemoryStream(file), CompressionMode.Decompress))
+            {
+                var some = new byte[1 << 16];
+                for (int n; (n = zip.Read(some, 0, some.Length)) > 0;)
+                {
+                    if (plain.Length + n > MaxPlain) throw new FormatException("world file: too large");
+                    plain.Write(some, 0, n);
+                }
+            }
             byte[] b = plain.GetBuffer();
             int size = (int)plain.Length;
             if (size < 4 || Encoding.ASCII.GetString(b, 0, 4) != "SAP1") throw new FormatException("not a world file");
