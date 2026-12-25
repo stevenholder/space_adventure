@@ -1359,7 +1359,7 @@ func (s *Server) Kick(tokens []string) {
 // over the web edit. Blocks while an in-flight save finishes, so a save
 // that snapshotted the old values has landed by the time it returns; the
 // caller writes the edit once more after it.
-func (s *Server) Retag(token, name, hair, skin, suit string) {
+func (s *Server) Retag(token, name, hair, skin, suit, bodyID string) {
 	if token == "" {
 		return
 	}
@@ -1372,7 +1372,7 @@ func (s *Server) Retag(token, name, hair, skin, suit string) {
 	}
 	s.mu.Unlock()
 	for _, c := range hit {
-		c.ident.retag(name, hair, skin, suit)
+		c.ident.retag(name, hair, skin, suit, bodyID)
 	}
 }
 

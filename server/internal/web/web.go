@@ -89,7 +89,7 @@ type Handler struct {
 	// Retag points a live session of an edited character at its new name
 	// and looks so its saves do not write the old ones back (server.Retag).
 	// Nil: no game server in-process.
-	Retag func(token, name, hair, skin, suit string)
+	Retag func(token, name, hair, skin, suit, bodyID string)
 
 	mu   sync.Mutex
 	rate map[string]*loginBucket
@@ -550,7 +550,8 @@ func (h *Handler) createCharacter(w http.ResponseWriter, r *http.Request, a acco
 		http.Error(w, "bad name", http.StatusBadRequest)
 		return
 	}
-	if !bodies[req.Body] {
+	req.Body = playerBody(req.Body)
+	if !validBody(req.Body) {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
@@ -647,15 +648,45 @@ func (h *Handler) ownCharacter(w http.ResponseWriter, r *http.Request, a account
 	return row
 }
 
+// Legacy clients may still send a Vanguard selection. Only NPCs use those assets now.
+func playerBody(id string) string {
+	switch id {
+	case "char.ubc":
+		return "char.player~B082008"
+	case "char.ubc.f":
+		return "char.player.f~C021049"
+	}
+	return id
+}
+
+// Builds encode a frame and two integer percentages. Lean is the remainder.
+func validBody(id string) bool {
+	if bodies[id] {
+		return true
+	}
+	base, v, ok := strings.Cut(id, "~")
+	if !ok || len(v) != 7 || !(base == "char.player" && (v[0] == 'B' || v[0] == 'D') || base == "char.player.f" && v[0] == 'C') {
+		return false
+	}
+	for _, c := range v[1:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	value := func(s string) int { return int(s[0]-'0')*100 + int(s[1]-'0')*10 + int(s[2]-'0') }
+	return value(v[1:4])+value(v[4:]) <= 100
+}
+
 // editCharacter changes name, hair, skin and/or suit with create's rules; an omitted
 // or empty field is unchanged, and a character may keep (or re-case) its
-// own name. The body never changes.
+// own name. The base model remains fixed.
 func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accountCtx) {
 	var req struct {
-		Name string `json:"name"`
-		Hair string `json:"hair"`
-		Skin string `json:"skin"`
-		Suit string `json:"suit"`
+		Build string `json:"build"`
+		Name  string `json:"name"`
+		Hair  string `json:"hair"`
+		Skin  string `json:"skin"`
+		Suit  string `json:"suit"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -665,6 +696,15 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 		return
 	}
 	ctx := r.Context()
+	if req.Build != "" {
+		base, _, _ := strings.Cut(playerBody(row.Body), "~")
+		next, _, _ := strings.Cut(req.Build, "~")
+		if base != next || playerBody(req.Build) != req.Build || !validBody(req.Build) {
+			http.Error(w, "bad build", http.StatusBadRequest)
+			return
+		}
+		row.Body = req.Build
+	}
 	name, hair, skin, suit := row.Name, row.Hair, row.Skin, row.Suit
 	if req.Name != "" {
 		name = server.SanitizeName(req.Name, 0)
@@ -705,7 +745,7 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 			return
 		}
 	}
-	if err := h.Store.EditCharacter(ctx, row.Token, name, hair, skin, suit); err != nil {
+	if err := h.Store.EditCharacter(ctx, row.Token, name, hair, skin, suit, row.Body); err != nil {
 		if errors.Is(err, store.ErrNameTaken) { // the index caught a racing edit
 			http.Error(w, "name taken", http.StatusConflict)
 			return
@@ -714,10 +754,10 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 		return
 	}
 	if h.Retag != nil {
-		h.Retag(row.Token, name, hair, skin, suit)
+		h.Retag(row.Token, name, hair, skin, suit, row.Body)
 		// A live save that snapshotted the old row may have landed after
 		// the edit; Retag waited it out, so write the edit once more.
-		if err := h.Store.EditCharacter(ctx, row.Token, name, hair, skin, suit); err != nil {
+		if err := h.Store.EditCharacter(ctx, row.Token, name, hair, skin, suit, row.Body); err != nil {
 			log.Printf("web: edit sweep: %v", err)
 		}
 	}

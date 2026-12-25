@@ -465,7 +465,6 @@ namespace SpaceAdventure.Game
                 i => _chars.Select(i),
                 n => _chars.SetName(n),
                 f => _chars.SetFemale(f),
-                v => _chars.SetVanguard(v),
                 () => _chars.PrevHair(),
                 () => _chars.NextHair(),
                 i => _chars.Edit(i),
@@ -622,7 +621,7 @@ namespace SpaceAdventure.Game
                 string json = new Newtonsoft.Json.Linq.JObject
                 {
                     ["name"] = chars.Name,
-                    ["body"] = Characters.BodyId(chars.Female, chars.Vanguard),
+                    ["body"] = chars.StageBody,
                     ["hair"] = chars.Hair,
                     ["skin"] = chars.Skin,
                     ["suit"] = chars.Suit,
@@ -676,6 +675,7 @@ namespace SpaceAdventure.Game
                     ["hair"] = chars.Hair,
                     ["skin"] = chars.Skin,
                     ["suit"] = chars.Suit,
+                    ["build"] = chars.StageBody,
                 }.ToString(Newtonsoft.Json.Formatting.None);
                 using var budget = new System.Threading.CancellationTokenSource(AccountBudgetMs);
                 using HttpRequestMessage req = AccountRequest(HttpMethod.Patch, site + "/api/characters/" + Uri.EscapeDataString(editing.Token), json, Identity("session"));
@@ -745,7 +745,7 @@ namespace SpaceAdventure.Game
         {
             if (!_selectUp || !_chars.CanPlay) return;
             CharacterRow row = _chars.Rows[_chars.Selected];
-            SelfBody = string.IsNullOrEmpty(row.Body) ? "char.player" : row.Body;
+            SelfBody = string.IsNullOrEmpty(row.Body) ? "char.player" : BodyBuild.PlayerId(row.Body);
             _viewModel.SetBody(SelfBody);
             _character.Body = SelfBody;
             _character.Name = row.Name ?? "";
@@ -813,9 +813,10 @@ namespace SpaceAdventure.Game
                     _chars.Loaded(rows);
                     _chars.NewCharacter();
                     _chars.SetName("Ka");
-                    string body = Arg("-uiBody") ?? "char.ubc.f";
-                    _chars.SetFemale(body.EndsWith(".f", StringComparison.Ordinal));
-                    _chars.SetVanguard(body.StartsWith("char.ubc", StringComparison.Ordinal));
+                    string body = Arg("-uiBody") ?? BodyBuild.Preset('C').Id;
+                    _chars.SetFemale(BodyBuild.Asset(body).EndsWith(".f", StringComparison.Ordinal));
+                    var build = BodyBuild.Parse(BodyBuild.PlayerId(body));
+                    if (build != default) _chars.SetBuild(build);
                     _chars.SetHair(Arg("-uiHair") ?? "hair.buns");   // -uiHair <id>: the form's hair for a shot
                     _chars.SetSkin(Arg("-uiSkin"));   // -uiSkin / -uiSuit <id>: its colours (Phase 21)
                     _chars.SetSuit(Arg("-uiSuit"));
@@ -3616,7 +3617,7 @@ namespace SpaceAdventure.Game
             Check("chars: starts Loading, PLAY dark", ch.Now == Characters.State.Loading && !ch.CanPlay);
             ch.Loaded(three);
             Check("chars: Loaded(3) is List, row 0 selected, PLAY lit, stage on row 0's body",
-                ch.Now == Characters.State.List && ch.Selected == 0 && ch.CanPlay && ch.StageBody == "char.ubc.f");
+                ch.Now == Characters.State.List && ch.Selected == 0 && ch.CanPlay && ch.StageBody == BodyBuild.Preset('C').Id);
             ch.SelectToken = "t-Tam";
             ch.Loaded(three);
             Check("chars: reopen on last played pilot", ch.Selected == 1 && ch.CanPlay);
@@ -3629,10 +3630,19 @@ namespace SpaceAdventure.Game
             ce.Loaded(new List<CharacterRow>());
             Check("chars: Loaded(empty) opens Create, PLAY dark", ce.Now == Characters.State.Create && !ce.CanPlay);
             ch.NewCharacter();
-            Check("chars: NewCharacter is Create, stage char.player", ch.Now == Characters.State.Create && ch.StageBody == "char.player");
+            foreach (char frame in "BCD")
+            {
+                var build = BodyBuild.Preset(frame);
+                var test = new Characters();
+                test.Loaded(new[] { new CharacterRow { Name = "Pilot", Token = "pilot", Body = build.Id } });
+                test.Edit(0);
+                Check($"chars: {frame} loads unchanged", !test.Dirty && test.Build == build);
+                test.SetBuild(new BodyBuild(frame, 0, 100));
+                Check($"chars: {frame} can be edited", test.Dirty && BodyBuild.Parse(test.StageBody).Heavy == 100);
+            }
+            Check("chars: NewCharacter is Create, stage Athletic", ch.Now == Characters.State.Create && ch.StageBody == BodyBuild.Preset('B').Id);
             ch.SetFemale(true);
-            ch.SetVanguard(true);
-            Check("chars: F + VANGUARD stages char.ubc.f", ch.StageBody == "char.ubc.f");
+            Check("chars: female stages Curvy", ch.StageBody == BodyBuild.Preset('C').Id);
             foreach (var (name, ok) in new[] { ("Ka", false), ("Kade", true), ("Kade!", false), (" Kade", false), ("Ka  de", false), ("Abcdefghijklmnop", true), ("Abcdefghijklmnopq", false) })
                 Check($"chars: NameOk(\"{name}\") is {ok}", Characters.NameOk(name) == ok);
             ch.SetName("Kade");
@@ -3660,8 +3670,6 @@ namespace SpaceAdventure.Game
             var cf = new Characters();
             cf.Fail("COULD NOT LOAD CHARACTERS · retry");
             Check("chars: Fail is Failed, PLAY dark", cf.Now == Characters.State.Failed && !cf.CanPlay && cf.Reason == "COULD NOT LOAD CHARACTERS · retry");
-            foreach (var (female, vanguard, id) in new[] { (false, false, "char.player"), (true, false, "char.player.f"), (false, true, "char.ubc"), (true, true, "char.ubc.f") })
-                Check($"chars: BodyId/ParseBody round-trip {id}", Characters.BodyId(female, vanguard) == id && Characters.ParseBody(id) == (female, vanguard));
             // Phase 17: the HAIR row (GDD "Faces and hair").
             var hr = new Characters();
             hr.Loaded(new List<CharacterRow>
@@ -3703,8 +3711,8 @@ namespace SpaceAdventure.Game
             ed.Edit(0);
             Check("chars: Edit(0) is Create prefilled from row 0, Editing set",
                 ed.Now == Characters.State.Create && ed.Editing == ed.Rows[0] && ed.Name == "Kade" && ed.Hair == "hair.long"
-                && ed.Female && ed.Vanguard && ed.Selected == 0);
-            Check("chars: edit mode stages the row's body and the form's hair", ed.StageBody == "char.ubc.f" && ed.StageHair == "hair.long");
+                && ed.Female && ed.Selected == 0);
+            Check("chars: edit mode stages the row's body and the form's hair", ed.StageBody == BodyBuild.Preset('C').Id && ed.StageHair == "hair.long");
             Check("chars: unchanged edit is not Dirty, SAVE dark, CREATE dark", !ed.Dirty && !ed.CanSave && !ed.CanCreate);
             ed.NextHair();
             Check("chars: a hair change is Dirty, SAVE lit, staged live", ed.Dirty && ed.CanSave && ed.StageHair == "hair.buns");

@@ -231,7 +231,7 @@ namespace SpaceAdventure.Game
         {
             if (type == EntityType.Player && _pendingBodies.TryGetValue(id, out string body))
             {
-                if (_assets.Has(body)) return body;
+                if (_assets.Has(BodyBuild.PlayerId(body))) return BodyBuild.PlayerId(body);
                 GD.Print($"entities: body {body} not in the manifest, drawing {AssetFor(type,label)}");
             }
             return AssetFor(type, type == EntityType.Structure ? def : label);
@@ -400,6 +400,8 @@ namespace SpaceAdventure.Game
                 if (wearer != null && assets.Has(id + "@" + wearer)) id = id + "@" + wearer;
                 Node3D piece = assets.AttachSkinned(id, skeleton);
                 if (piece == null) continue;
+                if (model.HasMeta("build") && kv.Key is "chest" or "legs" or "back" or "feet")
+                    BodyBuild.Parse((string)model.GetMeta("build")).Fit(piece, model);
                 nodes[kv.Key] = piece;
                 // The local body (GDD "First-person body, in the world")
                 // draws what is worn on the chest, back, legs and feet

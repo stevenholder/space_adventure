@@ -55,7 +55,6 @@ namespace SpaceAdventure.Game.UI
         // The create form.
         public string Name { get; private set; } = "";
         public bool Female { get; private set; }
-        public bool Vanguard { get; private set; }
         public string Hair { get; private set; } = DefaultHair;
         public string Skin { get; private set; } = Palette.DefaultSkin;
         public string Suit { get; private set; } = Palette.DefaultSuit;
@@ -99,8 +98,8 @@ namespace SpaceAdventure.Game.UI
             Editing = null;
             Deleting = false;
             Name = "";
+            Build = BodyBuild.Preset('B');
             Female = false;
-            Vanguard = false;
             Hair = DefaultHair;
             Skin = Palette.DefaultSkin;
             Suit = Palette.DefaultSuit;
@@ -109,8 +108,18 @@ namespace SpaceAdventure.Game.UI
         }
 
         public void SetName(string s) => Name = s ?? "";
-        public void SetFemale(bool f) => Female = f;
-        public void SetVanguard(bool v) => Vanguard = v;
+        public BodyBuild Build { get; private set; }
+        public void SetBuild(BodyBuild value)
+        {
+            if (Editing != null && Female != (value.Frame == 'C')) return;
+            Female = value.Frame == 'C';
+            Build = value;
+        }
+        public void SetFemale(bool f)
+        {
+            if (Female != f && Build != default) Build = BodyBuild.Preset(f ? 'C' : 'B');
+            Female = f;
+        }
         /// <summary>Any id; an unknown one shows as itself and the server answers `bad hair`.</summary>
         public void SetHair(string id) => Hair = string.IsNullOrEmpty(id) ? DefaultHair : id;
         public void NextHair() => Hair = HairStyles[(HairIndex(Hair) + 1) % HairStyles.Length].id;
@@ -169,7 +178,8 @@ namespace SpaceAdventure.Game.UI
             Editing = row;
             Deleting = false;
             Name = row.Name ?? "";
-            (Female, Vanguard) = ParseBody(row.Body);
+            Build = BodyBuild.Parse(BodyBuild.PlayerId(row.Body));
+            Female = BodyBuild.Asset(BodyBuild.PlayerId(row.Body)) == "char.player.f";
             Hair = string.IsNullOrEmpty(row.Hair) ? "hair.none" : row.Hair;
             Skin = RowSkin(row);
             Suit = RowSuit(row);
@@ -180,7 +190,7 @@ namespace SpaceAdventure.Game.UI
         /// <summary>Edit mode: the name, the hair, the skin or the suit differs from the row.</summary>
         public bool Dirty => Editing != null &&
             (Name != (Editing.Name ?? "") || Hair != (string.IsNullOrEmpty(Editing.Hair) ? "hair.none" : Editing.Hair)
-             || Skin != RowSkin(Editing) || Suit != RowSuit(Editing));
+             || StageBody != BodyBuild.PlayerId(Editing.Body) || Skin != RowSkin(Editing) || Suit != RowSuit(Editing));
 
         private static string RowSkin(CharacterRow r) => string.IsNullOrEmpty(r?.Skin) ? Palette.DefaultSkin : r.Skin;
         private static string RowSuit(CharacterRow r) => string.IsNullOrEmpty(r?.Suit) ? Palette.DefaultSuit : r.Suit;
@@ -271,21 +281,6 @@ namespace SpaceAdventure.Game.UI
             Now = State.Create;
         }
 
-        // ---- the body table (GDD "Bodies") ---------------------------------
-
-        public static string BodyId(bool female, bool vanguard) =>
-            (vanguard ? "char.ubc" : "char.player") + (female ? ".f" : "");
-
-        /// <summary>A body id back to its toggles; unknown → (false, false).</summary>
-        public static (bool female, bool vanguard) ParseBody(string id) => id switch
-        {
-            "char.player" => (false, false),
-            "char.player.f" => (true, false),
-            "char.ubc" => (false, true),
-            "char.ubc.f" => (true, true),
-            _ => (false, false),
-        };
-
         // ---- hair (GDD "Faces and hair") -----------------------------------
 
         /// <summary>The HAIR row's order. Every style has a separate fit for each body.</summary>
@@ -324,7 +319,6 @@ namespace SpaceAdventure.Game.UI
             return id ?? "";
         }
 
-        public static string ModelName(bool vanguard) => vanguard ? "BODY B" : "BODY A";
 
         /// <summary>
         /// The server's rule (web.go nameOK): 3–16 runes of letters, digits,
@@ -355,9 +349,10 @@ namespace SpaceAdventure.Game.UI
         /// <summary>The body the stage shows, or null for an empty stage.</summary>
         public string StageBody => Now switch
         {
+            State.Create when Build != default => Build.Id,
             State.Create when Editing != null => Editing.Body,
-            State.Create => BodyId(Female, Vanguard),
-            State.List when Selected >= 0 && Selected < _rows.Count => _rows[Selected].Body,
+            State.Create => BodyBuild.Preset(Female ? 'C' : 'B').Id,
+            State.List when Selected >= 0 && Selected < _rows.Count => BodyBuild.PlayerId(_rows[Selected].Body),
             _ => null,
         };
 
@@ -414,10 +409,12 @@ namespace SpaceAdventure.Game.UI
         private readonly VBoxContainer _rowsBox;
         private readonly Button _new, _edit, _play, _signOut;
         private readonly LineEdit _name;
-        private readonly Button _male, _female, _colonist, _vanguard, _createBtn, _deleteBtn;
+        private readonly Button _male, _female, _createBtn, _deleteBtn;
         private readonly Label _heading, _count, _rotate;
         private readonly Label _createReason, _failReason, _listNotice, _hair, _confirmLine, _skin, _suit;
         private readonly ColorRect _skinSwatch, _suitSwatch;
+        private readonly BodyTriangle _triangle;
+        private readonly Button[] _frames = new Button[3];
         private readonly Control _bodyRows, _formButtons, _confirm;
         private readonly Action _onCreate, _onSave;
         private Characters _model;
@@ -428,7 +425,7 @@ namespace SpaceAdventure.Game.UI
 
         public CharactersView(Control parent,
             Action onPlay, Action onNew, Action onCreate, Action onCancel, Action onSignOut, Action onRetry,
-            Action<int> onSelect, Action<string> onName, Action<bool> onFemale, Action<bool> onVanguard,
+            Action<int> onSelect, Action<string> onName, Action<bool> onFemale,
             Action onHairPrev, Action onHairNext,
             Action<int> onEdit, Action onSave, Action onDelete, Action onConfirmDelete, Action onKeep,
             Action onSkinPrev = null, Action onSkinNext = null, Action onSuitPrev = null, Action onSuitNext = null)
@@ -544,8 +541,12 @@ namespace SpaceAdventure.Game.UI
             // ---- Create
             var create = Styles.Column(12);
             create.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-            _create = create;
-            page.AddChild(create);
+            var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            create.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            _create = scroll;
+            page.AddChild(scroll);
+            scroll.AddChild(create);
             create.AddChild(FieldLabel("NAME"));
             _name = new LineEdit { PlaceholderText = "3–16 letters, digits, space - '", MaxLength = 16, CustomMinimumSize = new Vector2(0, 60) };
             _name.AddThemeFontSizeOverride("font_size", 26);
@@ -570,7 +571,7 @@ namespace SpaceAdventure.Game.UI
             create.AddChild(_name);
             create.AddChild(Styles.Gap(8));
 
-            // GENDER and MODEL: hidden in edit mode (the body is fixed).
+            // Gender stays fixed in edit mode. The build remains editable.
             var bodyRows = Styles.Column(12);
             _bodyRows = bodyRows;
             create.AddChild(bodyRows);
@@ -584,14 +585,19 @@ namespace SpaceAdventure.Game.UI
             bodyRows.AddChild(genders);
             bodyRows.AddChild(Styles.Gap(8));
 
-            bodyRows.AddChild(FieldLabel("BODY TYPE"));
-            var models = Styles.Row(10);
-            _colonist = Toggle(Characters.ModelName(false), () => onVanguard?.Invoke(false));
-            _vanguard = Toggle(Characters.ModelName(true), () => onVanguard?.Invoke(true));
-            models.AddChild(Styles.Grow(_colonist));
-            models.AddChild(Styles.Grow(_vanguard));
-            _colonist.CustomMinimumSize = _vanguard.CustomMinimumSize = new Vector2(0, 56);
-            bodyRows.AddChild(models);
+            var shapes = Styles.Column(6);
+            create.AddChild(shapes);
+            shapes.AddChild(FieldLabel("BUILD"));
+            var frames = Styles.Row(8);
+            shapes.AddChild(frames);
+            foreach (char frame in "BCD")
+            {
+                var button = Toggle(BodyBuild.Preset(frame).Label.ToUpperInvariant(), () => _model.SetBuild(BodyBuild.Preset(frame)));
+                _frames[frame - 'B'] = button;
+                frames.AddChild(Styles.Grow(button));
+            }
+            _triangle = new BodyTriangle { Changed = b => _model.SetBuild(b) };
+            shapes.AddChild(_triangle);
             bodyRows.AddChild(Styles.Gap(8));
 
             // HAIR: ◀  LONG  ▶ -- the toggles' buttons, the style between them.
@@ -718,6 +724,12 @@ namespace SpaceAdventure.Game.UI
                     if (entered) _name.CallDeferred(Control.MethodName.GrabFocus);
                     bool editing = model.Editing != null;
                     Vis(_bodyRows, !editing);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Vis(_frames[i], model.Female == (i == 1));
+                        Face(_frames[i], model.Build.Frame == 'B' + i);
+                    }
+                    _triangle.ShowBuild(model.Build, model.Female);
                     Vis(_formButtons, !model.Deleting);
                     Vis(_confirm, model.Deleting);
                     Vis(_deleteBtn, editing);
@@ -725,8 +737,6 @@ namespace SpaceAdventure.Game.UI
                     if (model.Deleting) Txt(_confirmLine, $"DELETE {(model.Editing?.Name ?? "").ToUpperInvariant()}? THIS CANNOT BE UNDONE");
                     Face(_male, !model.Female);
                     Face(_female, model.Female);
-                    Face(_colonist, !model.Vanguard);
-                    Face(_vanguard, model.Vanguard);
                     Txt(_hair, Characters.HairLabel(model.Hair));
                     Txt(_skin, Characters.SwatchLabel("skin", model.Skin));
                     Txt(_suit, Characters.SwatchLabel("suit", model.Suit));

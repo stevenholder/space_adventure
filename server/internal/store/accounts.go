@@ -221,10 +221,10 @@ func (s *Store) SetPlayerAccount(ctx context.Context, token, accountID string) e
 // EditCharacter sets a character's name, hair, skin and suit (Phases 18
 // and 21), nothing else: a live session's save must not be raced by a whole-row write of a
 // copy read moments earlier. ErrNameTaken when the name index refuses.
-func (s *Store) EditCharacter(ctx context.Context, token, name, hair, skin, suit string) error {
+func (s *Store) EditCharacter(ctx context.Context, token, name, hair, skin, suit, bodyID string) error {
 	if _, err := s.DB.ExecContext(ctx,
-		`UPDATE player SET name = $1, hair = $2, skin = $3, suit = $4, updated_ms = $5 WHERE token = $6`,
-		name, hair, skin, suit, time.Now().UnixMilli(), token); err != nil {
+		`UPDATE player SET name = $1, hair = $2, skin = $3, suit = $4, updated_ms = $5, body = $7 WHERE token = $6`,
+		name, hair, skin, suit, time.Now().UnixMilli(), token, bodyID); err != nil {
 		if isUnique(err) {
 			return ErrNameTaken
 		}

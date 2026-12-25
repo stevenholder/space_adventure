@@ -436,7 +436,7 @@ func TestGameLoginAndCharacters(t *testing.T) {
 	// the same millisecond would order by a random token.
 	time.Sleep(2 * time.Millisecond)
 	r, kade := create("Kade", "char.ubc.f")
-	if r.StatusCode != 200 || kade.Name != "Kade" || kade.Body != "char.ubc.f" || kade.Credits != 1000 {
+	if r.StatusCode != 200 || kade.Name != "Kade" || kade.Body != "char.player.f~C021049" || kade.Credits != 1000 {
 		t.Fatalf("create Kade = %d %+v", r.StatusCode, kade)
 	}
 	rows = listChars(t, c, sid)
@@ -571,7 +571,7 @@ func TestEditCharacter(t *testing.T) {
 	var kicked [][]string
 	h.Kick = func(tokens []string) { kicked = append(kicked, slices.Clone(tokens)) }
 	var retagged []string
-	h.Retag = func(token, name, hair, skin, suit string) {
+	h.Retag = func(token, name, hair, skin, suit, bodyID string) {
 		retagged = append(retagged, token+"|"+name+"|"+hair+"|"+skin+"|"+suit)
 	}
 
@@ -609,7 +609,7 @@ func TestEditCharacter(t *testing.T) {
 	code, got := patch(sid, kade.Token, map[string]string{"name": "Kadence", "hair": "hair.buns"})
 	var row charRow
 	if code != 200 || json.Unmarshal([]byte(got), &row) != nil ||
-		row.Token != kade.Token || row.Name != "Kadence" || row.Hair != "hair.buns" || row.Body != "char.ubc.f" {
+		row.Token != kade.Token || row.Name != "Kadence" || row.Hair != "hair.buns" || row.Body != "char.player.f~C021049" {
 		t.Fatalf("patch kade = %d %s", code, got)
 	}
 	if rows := listChars(t, c, sid); len(rows) != 2 || rows[0].Name != "Kadence" || rows[0].Hair != "hair.buns" {
@@ -751,5 +751,48 @@ func TestKDFGate(t *testing.T) {
 	r := c.post("/api/login", credsReq{"nobody@x.com", "whateverpw"}, true)
 	if r.StatusCode != http.StatusServiceUnavailable || r.Header.Get("Retry-After") != "1" {
 		t.Fatalf("saturated login = %d Retry-After=%q, want 503 / 1", r.StatusCode, r.Header.Get("Retry-After"))
+	}
+}
+
+func TestBodyTriangle(t *testing.T) {
+	for _, id := range []string{"char.player~B082008", "char.player.f~C021049", "char.player~D032060", "char.player~B100000", "char.player~D000100"} {
+		if !validBody(id) {
+			t.Errorf("rejected %s", id)
+		}
+	}
+	for _, id := range []string{"char.player~C021049", "char.player.f~B000000", "char.ubc~D000000", "char.player~D080021", "char.player~B-01002", "char.player~D00"} {
+		if validBody(id) {
+			t.Errorf("accepted %s", id)
+		}
+	}
+}
+
+func TestBodyTriangleSave(t *testing.T) {
+	ts, _, _ := newTestSiteH(t)
+	jar, _ := newJar()
+	c := &site{t: t, ts: ts, c: &http.Client{Jar: jar}, ip: "10.0.0.1"}
+	const email = "builds@x.com"
+	if c.post("/api/register", credsReq{email, "longenough"}, true).StatusCode != 200 {
+		t.Fatal("register")
+	}
+	sid := gameLogin(t, c, email, "longenough")
+	for _, b := range []string{"char.player~B082008", "char.player.f~C021049", "char.player~D032060"} {
+		var row charRow
+		id := b[len(b)-7:]
+		decode(t, c.bearerReq("POST", "/api/characters", sid, map[string]string{"name": "Pilot" + id[:1], "body": b}), &row)
+		if row.Body != b {
+			t.Fatal(row.Body)
+		}
+		change := func(v string) *http.Response {
+			return c.bearerReq("PATCH", "/api/characters/"+row.Token, sid, map[string]string{"build": v})
+		}
+		if change("char.ubc").StatusCode != 400 {
+			t.Fatal("allowed base swap")
+		}
+		next := b[:len(b)-6] + "045045"
+		decode(t, change(next), &row)
+		if row.Body != next {
+			t.Fatal(row.Body)
+		}
 	}
 }
