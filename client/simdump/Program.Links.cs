@@ -115,6 +115,11 @@ internal static partial class Program
         Says("the owner at the controls: only a seat", At(ship, Whose.Theirs, false, (1, "Ada")), 2, "F  ·  ride along (Ada's)  ·  hold for its cargo hold");
         Says("somebody else at the controls", At(ship, Whose.Theirs, true, (1, "Bo"), (2, "Cy")), 3, "F  ·  ride along with Bo (Ada's)");
         Says("full", At(rover, Whose.Theirs, true, (1, "Ada"), (2, "Cy")), 0, "no free seat (Ada's)");
+        var single = new VehicleDef { Id = "vehicle.buggy", Name = "Buggy", Moves = "ground", Cargo = 150, Seats = { new VehicleDef.SeatDef() } };
+        Says("somebody's empty one-seater in a safe zone: free, but not ours to take", At(single, Whose.Theirs, true), 0, "only Ada and their party can drive it here");
+        Says("the same for a rover with its other seat taken", At(rover, Whose.Theirs, true, (2, "Cy")), 0, "only Ada and their party can drive it here");
+        Says("a one-seater with somebody in it is full", At(single, Whose.Theirs, true, (1, "Ada")), 0, "no free seat (Ada's)");
+        Says("outside of a safe zone an empty one-seater can be stolen", At(single, Whose.Theirs, false), 1, "F  ·  STEAL (Ada's)  ·  hold for its cargo hold");
         Says("ours and full: still the hold", At(rover, Whose.Mine, true, (1, "Bo"), (2, "Cy")), 0, "no free seat  ·  hold F for your cargo hold");
         Says("nobody's", At(ship, Whose.Nobody, true), 1, "F  ·  take it, it has no owner  ·  hold for its cargo hold");
         Says("the world rover", At(rover, Whose.Shared, true), 1, "F  ·  drive  ·  hold for the SHARED hold (anyone can take from it)");

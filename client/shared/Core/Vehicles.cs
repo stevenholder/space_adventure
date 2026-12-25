@@ -118,6 +118,9 @@ namespace SpaceAdventure.Game
         /// <summary>The seat to ask for from outside: the controls if they are free and may be had, else the first other one; 0 for none.</summary>
         public ushort Enter => Free(1) && (!Theirs || !Safe) ? (ushort)1 : Passenger();
 
+        /// <summary>The controls are free but not ours to take here, and there is no other seat.</summary>
+        public bool Barred => Enter == 0 && Free(1);
+
         /// <summary>
         /// The seat to change to from `seat`, 0 for none. The controls come
         /// first. Somebody else's in a safe zone may be had only while it moves.
@@ -143,13 +146,17 @@ namespace SpaceAdventure.Game
 
         private static string Verb(VehicleDef d) => d?.Moves == "air" ? "fly" : "drive";
 
+        /// <summary>Why there is no seat to ask for (`Enter` is 0).</summary>
+        public static string NoSeat(VehicleSight s) =>
+            s.Barred ? $"only {s.Owner} and their party can {Verb(s.Def)} it here" : "no free seat";
+
         /// <summary>The prompt at a vehicle, from outside.</summary>
         public static string Prompt(string key, VehicleSight s)
         {
             string of = s.Whose switch { Whose.Theirs => $" ({s.Owner}'s)", Whose.Party => $" ({s.Owner}'s, your party)", _ => "" };
             ushort seat = s.Enter;
             string line;
-            if (seat == 0) line = "no free seat" + of;
+            if (seat == 0) line = s.Barred ? NoSeat(s) : NoSeat(s) + of;
             else if (seat > 1)
                 line = $"{key}  ·  ride along{(s.Seated != null && s.Seated.TryGetValue(1, out string pilot) && pilot != "" && pilot != s.Owner ? " with " + pilot : "")}{of}";
             else if (s.Steals) line = $"{key}  ·  STEAL{of}";
