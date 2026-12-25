@@ -31,7 +31,7 @@ func (s *Server) board(c *client, b protocol.Board) {
 	v := s.vehicleOf(ent)
 	inside := c.seat != 0
 	if v != nil && bank.ValidSeat(b.Seat) && (!inside || c.seatVehicle == b.VehicleID) &&
-		!c.vitals.Downed() && !c.vitals.Dead() { // Phase 31: no boarding from the ground
+		!c.vitals.Downed() && !c.vitals.Dead() && c.drags == nil { // Phase 31: no boarding from the ground
 		ok, theirs := true, false
 		if b.Seat == 1 {
 			ok, theirs = s.controls(c, v, inside)

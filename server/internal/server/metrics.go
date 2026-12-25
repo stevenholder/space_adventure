@@ -147,6 +147,7 @@ var opNames = map[uint16]string{
 	protocol.OpPickUp: "pick_up", protocol.OpDrop: "drop", protocol.OpRepair: "repair", protocol.OpRevive: "revive", protocol.OpExecute: "execute",
 	protocol.OpGiveUp: "give_up", protocol.OpMachine: "machine", protocol.OpMod: "mod", protocol.OpAmmo: "ammo", protocol.OpLoot: "loot",
 	protocol.OpVehicleLock: "vehicle_lock", protocol.OpVehicleBreach: "vehicle_breach", protocol.OpEmote: "emote",
+	protocol.OpGrab: "grab", protocol.OpLetGo: "let_go",
 }
 
 var statusNames = [...]string{"ok", "unknown_op", "malformed", "refused", "rate_limited", "not_found"}

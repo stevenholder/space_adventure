@@ -366,6 +366,27 @@ namespace SpaceAdventure.Game
             _tends[downed] = actor;
             if (before != actor && _views.TryGetValue(actor, out v)) Work(v, "tend", 60);
         }
+        /// <summary>Who drags whom (docs/MOVES.md): the `drag` events.</summary>
+        private readonly Dictionary<uint, uint> _drags = new Dictionary<uint, uint>();
+
+        /// <summary>A body takes hold of another, or (0) lets go.</summary>
+        public void OnDrag(uint dragger, uint held)
+        {
+            if (held == 0) _drags.Remove(dragger);
+            else _drags[dragger] = held;
+        }
+
+        /// <summary>A new connection is told of every hold again.</summary>
+        public void NoDrags() => _drags.Clear();
+
+        /// <summary>Whom a body drags, 0 for nobody, and who drags it.</summary>
+        public uint DraggedBy(uint dragger) => _drags.TryGetValue(dragger, out uint held) ? held : 0;
+        public uint DraggerOf(uint held)
+        {
+            foreach (var kv in _drags) if (kv.Value == held) return kv.Key;
+            return 0;
+        }
+
         private readonly Dictionary<uint, uint> _tends = new Dictionary<uint, uint>();
 
         /// <summary>
@@ -577,6 +598,7 @@ namespace SpaceAdventure.Game
             _pendingBodies.Remove(id);
             _pendingEquipped.Remove(id);
             _pendingWorn.Remove(id);
+            _drags.Remove(id);
             _parking.Remove(id);
         }
 
@@ -1065,7 +1087,7 @@ namespace SpaceAdventure.Game
                 // has no heading, and spins round its passengers (#352).
                 if (view.Type is EntityType.Ship or EntityType.Vehicle)
                     view.Root.GlobalTransform = new Transform3D(Frame.BasisOf(kv.Value.Rot), Frame.Draw(kv.Value.Pos));
-                else Place(view.Root, kv.Value.Pos, kv.Value.Facing);
+                else Place(view.Root, kv.Value.Pos, DragFacing(id, kv.Value, timeline));
                 if (view.CorpseSource != 0)
                 {
                     // Let the victim finish falling before revealing the stationary loot model.
@@ -1132,6 +1154,7 @@ namespace SpaceAdventure.Game
                     if (view.Type == EntityType.Player)
                     {
                         view.Anim.Move = kv.Value.Move;
+                        (view.Anim.Incap, view.Anim.Held, view.Anim.Dragging) = (kv.Value.Incap, kv.Value.Held, _drags.ContainsKey(id));
                         view.Anim.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
                     }
                     view.Anim.Pitch = Mathf.RadToDeg(kv.Value.Pitch);
@@ -1139,7 +1162,7 @@ namespace SpaceAdventure.Game
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
                     view.Motion.Advance(distance,view.Speed,dt,kv.Value.Activity);
                 else view.Anim?.Drive(view.Speed, view.Dead || (view.RigDead && !downed), downed, view.Move);
-                Carry(view, !downed);
+                Carry(view, !downed && !_drags.ContainsKey(id));
                 if (view.Anim != null && !view.Dead && view.Speed > 0.5f && Sfx != null && !(view.Type == EntityType.Player && Sim.Move.Dashing(kv.Value.Move)))
                 {
                     view.StepDist += view.Speed * dt;
@@ -1161,6 +1184,14 @@ namespace SpaceAdventure.Game
                 bool stillDying = view.DiedAt >= 0 && now - view.DiedAt < linger;
                 view.Root.Visible = !kv.Value.Dead || stillDying;
             }
+        }
+
+        /// <summary>The way a body is drawn to face: to the one it drags, whose shoulders are in its hands, wherever its eyes are.</summary>
+        private Vec3 DragFacing(uint id, in Pose pose, SnapshotTimeline timeline)
+        {
+            if (!_drags.TryGetValue(id, out uint held) || !timeline.TryPose(held, out Pose body)) return pose.Facing;
+            Vec3 to = (body.Pos - pose.Pos).RejectFrom(pose.Pos.Normalized());
+            return to.Length > 0.2 ? to : pose.Facing;
         }
 
         private readonly List<EntityView> _seated = new List<EntityView>();

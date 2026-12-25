@@ -71,7 +71,7 @@ namespace SpaceAdventure.Game
         {
             foreach (EntityView v in _views.All)
                 v.Downed = _downedIds.Contains(v.Id) && !v.Dead;
-            _viewModel.DownedArms = _selfDowned && _seat == 0;
+            _viewModel.DownedArms = _selfDowned && !_selfStill && _seat == 0;
             if (!_thirdParsed) ParseThird();
             if (_third != null) ThirdFrame();
         }

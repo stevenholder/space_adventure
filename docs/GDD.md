@@ -4281,8 +4281,15 @@ to pick it up.
   kill goes to the finisher; left alone it dies after 8 s and the kill goes
   to whoever downed it. NPCs never revive.
 - Downed you can still open the inventory and skills, chat, manage the party.
-- Being built (#496): an incapacitated stage in the last 20 s of the bleed, and
-  grabbing and dragging the downed. Contract: `docs/MOVES.md`.
+- **The last 20 s of a bleed are incapacitated**: no more crawling, on the back.
+  A heavy wound starts there.
+- **Grab and drag** (V): anyone may take hold of a downed player within 2 m and
+  pull them along at 1.6 m/s, both hands full: no weapon, sprint, jump, item,
+  seat or revive until they let go (V again). It ends when the two are 2.5 m
+  apart, the body is revived or dies, or the one who drags goes down. The
+  bleed runs on. Into a safe zone anybody may drag; out of one only the
+  body's own party. Rules and numbers (defaults, open to review):
+  `docs/MOVES.md` section 6.
 
 #### Death and the bag (Phase 31)
 

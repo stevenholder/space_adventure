@@ -20,6 +20,7 @@
 //   bagdemo        the chest panel as a dropped bag, faked LOCALLY
 //   bag            the chest panel on the nearest real bag.body structure
 //   secflash       flip the security tag for the shot (display only)
+//   grab           REAL: face the nearest downed player and take hold of them
 //   waitdown       REAL: when our row goes downed, save -uiShotDown <png> (2 s later)
 
 using System.Collections.Generic;
@@ -79,7 +80,9 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>What the predictor feeds Input.Load: crawl while our row says downed, else the gear event's.</summary>
-        internal static int PredictedLoad(bool selfDowned, int gearLoad) => selfDowned ? SpaceAdventure.Sim.Load.Downed : gearLoad;
+        internal static int PredictedLoad(bool selfDowned, int gearLoad, bool still = false, bool drags = false) =>
+            selfDowned ? (still ? SpaceAdventure.Sim.Load.Pinned : SpaceAdventure.Sim.Load.Downed)
+            : drags && gearLoad != SpaceAdventure.Sim.Load.Pinned ? SpaceAdventure.Sim.Load.Drag : gearLoad;
 
         /// <summary>Bleed ticks left now: the event's count, less one per 20 Hz tick since it landed.</summary>
         internal static int BleedTicksNow(int left, double at, double now) =>
@@ -104,6 +107,7 @@ namespace SpaceAdventure.Game
             if (row.Id != _net.EntityId) return;
             bool was = _selfDowned;
             _selfDowned = row.Downed || _rigSelfDowned;
+            _selfStill = row.Incap || row.Held;
             if (_selfDowned && !was)
             {
                 // Down: no panel stays open over a body on the ground, no channel survives.
@@ -245,7 +249,7 @@ namespace SpaceAdventure.Game
                 }
                 return;
             }
-            if (_seat != 0) { RvReset(true); return; }
+            if (_seat != 0 || _dragging != 0) { RvReset(true); return; }
 
             bool fHeld = li.InteractHeld || _rigHoldF;
             bool gHeld = _input.Held(Binds.Of("execute")) || _rigHoldG;
@@ -296,9 +300,10 @@ namespace SpaceAdventure.Game
                     hostile = me.Channel == DownedEvent.ChannelExecute;
                     actor = $"{NameOf(me.Actor).ToUpperInvariant()} IS {(hostile ? "EXECUTING" : "REVIVING")} YOU";
                 }
+                else if (_views.DraggerOf(self) is uint by and not 0) actor = $"{NameOf(by).ToUpperInvariant()} HAS HOLD OF YOU";
                 float give = _giveUpStart >= 0 ? (float)((now - _giveUpStart) / GiveUpHold) : 0f;
                 _downedView.SetDowned(true, (float)left / max, left * DownedEvent.TickSeconds, actor, hostile, give, Binds.Name(Binds.Of("execute")),
-                    DeathRule.Of(_character, SafeAt(_predictor.State.Pos))); // the body's spot decides, as the server's does
+                    DeathRule.Of(_character, SafeAt(_predictor.State.Pos)), _selfStill); // the body's spot decides, as the server's does
             }
             else _downedView.SetDowned(false, 0, 0, "", false, 0, "");
 
@@ -351,9 +356,10 @@ namespace SpaceAdventure.Game
         {
             if (v == null || !_downedIds.Contains(v.Id) || (v.Type != EntityType.Player && v.Type != EntityType.Npc)) return null;
             string n = NameOf(v.Id);
-            if (_selfDowned) return $"{n}  ·  down";
+            if (_selfDowned || _dragging != 0) return $"{n}  ·  down";
             float d = v.Root == null ? 0f : v.Root.GlobalPosition.DistanceTo(Frame.Draw(_predictor.State.Pos));
-            return DownedLine(n, d, ReviveWith(), CanExecute(v.Id), _interact.InteractKey, Binds.Name(Binds.Of("execute")));
+            return DownedLine(n, d, ReviveWith(), CanExecute(v.Id), _interact.InteractKey, Binds.Name(Binds.Of("execute")),
+                v.Type == EntityType.Player && _views.DraggerOf(v.Id) == 0 ? Binds.Name(Binds.Of("grab")) : "");
         }
 
         /// <summary>Server's reviveReach (softdeath.go, 2.0 m feet to feet) plus slack: the lying
@@ -365,11 +371,12 @@ namespace SpaceAdventure.Game
         /// at 2.3 m, the server refused past 2.0 m, and the 2 s "get closer" notice was
         /// easy to miss while the body bled out. Out of reach the line says so instead.
         /// </summary>
-        internal static string DownedLine(string n, float dist, string with, bool exec, string f, string g)
+        internal static string DownedLine(string n, float dist, string with, bool exec, string f, string g, string drag = "")
         {
             if (dist > ReviveReach) return $"{n}  ·  down  ·  step closer to revive";
             string line = $"hold {f}  ·  revive {n} ({with})";
             if (exec) line += $"  ·  hold {g}  ·  execute";
+            if (drag != "") line += $"  ·  {drag}  ·  drag";
             return line;
         }
 
@@ -592,6 +599,14 @@ namespace SpaceAdventure.Game
 
             Check("predictor: downed feeds Load.Downed, else the gear event's load",
                 PredictedLoad(true, 1) == SpaceAdventure.Sim.Load.Downed && PredictedLoad(false, 1) == 1 && PredictedLoad(false, 0) == 0);
+            Check("predictor: past crawling or held it lies still; dragging somebody it walks slowly, unless it is pinned",
+                PredictedLoad(true, 0, still: true) == SpaceAdventure.Sim.Load.Pinned && PredictedLoad(false, 1, drags: true) == SpaceAdventure.Sim.Load.Drag
+                && PredictedLoad(false, SpaceAdventure.Sim.Load.Pinned, drags: true) == SpaceAdventure.Sim.Load.Pinned && PredictedLoad(true, 0, drags: true) == SpaceAdventure.Sim.Load.Downed);
+            Check("downed: the row says past crawling and held, and neither on somebody who stands",
+                new EntityRow { Flags = 0x31 } is { Incap: true, Held: false } && new EntityRow { Flags = 0x61 } is { Incap: false, Held: true }
+                && new EntityRow { Flags = 0x51 } is { Incap: false, Held: false, Move: Sim.Move.None });
+            Check("drag: the one who walks steps backward, and forward when it walks to the body",
+                CharacterAnim.DragRate(1.6f) == 1f && CharacterAnim.DragRate(-1.6f) == -1f);
             // The crawl the predictor then runs: capped at CrawlSpeed, sprint ignored.
             var t = TerrainField.FromWire(new ushort[6 * 65 * 65], 150, 150);
             State s = Step.SpawnState(t);

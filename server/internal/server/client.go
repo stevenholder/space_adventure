@@ -187,6 +187,9 @@ type client struct {
 	breach         breachState // breaking into a vehicle (locks.go)
 	shownWork      string      // the channel everybody has been told of (acts.go)
 	aggressorUntil uint32
+	// Whom it drags, and who drags it (drag.go). Guarded by srv.mu.
+	drags, heldBy *client
+	crawled       bool // it lay on its belly at its last step
 	// usesPending: shots and swings owed to weapon instances' Uses (loop
 	// defaults: the count lives on the instance, sim.UseUID), paid by the
 	// gear sweep like wearPending.
@@ -382,14 +385,24 @@ func (c *client) step(t *terrain.Field, colliders []protocol.Collider) {
 			SprintMult: c.sprintMultWithArmor(),
 			Load:       c.carry.Load,
 		}
-		if c.vitals.Downed() {
+		switch {
+		case c.incapacitated():
+			in.Load, in.Look = sim.LoadPinned, sim.Vec{} // looking about does not turn it
+		case c.vitals.Downed():
 			in.Load = sim.LoadDowned // Phase 31: crawl (the client predicts it from its own flag)
+		case c.drags != nil && in.Load != sim.LoadPinned:
+			in.Load = sim.LoadDrag
 		}
 	}
 	if c.vitals.Dead() {
 		in.ActionMask &^= sim.ActionCrouch | sim.ActionRoll
 		c.entity.State.EndMove()
 	}
+	if c.crawled && c.incapacitated() {
+		c.entity.State.Facing = c.entity.State.Facing.Scale(-1) // from the belly to the back, its head where it was
+		c.entity.PrevLook = c.entity.State.Facing
+	}
+	c.crawled = c.vitals.Downed() && !c.incapacitated()
 	// Colliders whether or not input has arrived: a body that has not sent
 	// an input yet still gets shoved out of a rover parked on it.
 	in.Colliders = colliders
@@ -424,10 +437,19 @@ func (c *client) flags(tick uint32) uint8 {
 	}
 	if c.seat == 0 && !c.vitals.Downed() && !c.vitals.Dead() {
 		f |= c.entity.State.MoveFlags()
+		if c.drags != nil {
+			f |= protocol.FlagDragging
+		}
 	}
 	switch {
 	case c.vitals.Downed():
 		f |= protocol.FlagDowned // Phase 31: health 0, not dead
+		if c.incapacitated() {
+			f |= protocol.FlagIncap
+		}
+		if c.heldBy != nil {
+			f |= protocol.FlagHeld
+		}
 	case c.entity.Health <= 0:
 		f |= protocol.FlagDead
 	}

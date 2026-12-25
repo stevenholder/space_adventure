@@ -102,8 +102,12 @@ const (
 	FlagDowned       uint8 = 0x20 // Phase 31: health 0, down and bleeding (not dead)
 	// On a player who is not downed, these bits together are its move.
 	FlagCrouched uint8 = 0x40
+	FlagDragging uint8 = 0x50
 	FlagRolling  uint8 = 0x80
 	FlagSliding  uint8 = 0xc0
+	// On a downed player: past crawling, and dragged by somebody.
+	FlagIncap    uint8 = 0x10
+	FlagHeld     uint8 = 0x40
 	FlagCruising uint8 = 0x40 // a ship in cruise
 	FlagCharging uint8 = 0x80 // a ship whose cruise drive charges
 )
@@ -150,6 +154,8 @@ const (
 	OpVehicleLock   uint16 = 0x0024 // {"vehicle","locked","auto"}: the owner locks or unlocks theirs
 	OpVehicleBreach uint16 = 0x0025 // {"vehicle","uid"}: break into a locked one with that kit; a channel, ends with EventChannelEnd
 	OpLoot          uint16 = 0x0026 // {"target"}: collect a corpse or loose drop
+	OpGrab          uint16 = 0x0027 // {"target"}: take hold of a downed player (docs/MOVES.md)
+	OpLetGo         uint16 = 0x0028 // {}
 	OpEmote         uint16 = 0x0029 // {"id"}: a gesture everybody sees (docs/MOVES.md)
 	OpAmmo          uint16 = 0x0023 // Phase 32 {weapon,type}: the ammo type a weapon loads
 )
@@ -193,6 +199,7 @@ const (
 	EventVehicleAlarm    uint16 = 0x001A // JSON {state,def,entity}, broadcast: a break-in howls, on | off; to its owner and their party also {id,place,pos,owner,ago} and opened | failed
 	EventFerry           uint16 = 0x001B // to everybody on join and on every change: JSON {state,tick,cases} (docs/SHUTTLE.md)
 	EventAct             uint16 = 0x001C // u8 kind | u16 ticks | detail, broadcast: a player does something others see (docs/MOVES.md)
+	EventDrag            uint16 = 0x001D // u32 target (0: let go), broadcast and to who joins: entity_id drags it (docs/MOVES.md)
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )
