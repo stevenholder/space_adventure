@@ -6,7 +6,7 @@
 #   tools/release/pack.sh <version> <linux-artifact-id> <windows-artifact-id>
 #
 # Needs GH_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_SERVER_URL, and
-# dotnet. Leaves this version's files in ./publish.
+# dotnet; to sign the Windows build also java and what sign.py names. Leaves this version's files in ./publish.
 #
 # The artifacts are fetched by ID -- the ones resolve-candidate.sh checked
 # belong to the candidate run and sha -- not by name, which a re-run of the
@@ -16,6 +16,18 @@ set -euo pipefail
 [ $# -eq 3 ] || { echo "usage: $0 <version> <linux-artifact-id> <windows-artifact-id>" >&2; exit 2; }
 V=$1 LINUX_ID=$2 WIN_ID=$3
 REPO_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+# Before anything slow: Azure's answer, or that nothing is signed (#539).
+SIGNER=$(cd "$(dirname "$0")" && pwd)/sign.py
+SIGN=()
+STATE=$(python3 "$SIGNER" state) # by itself, so that half set up stops here
+if [ "$STATE" = on ]; then
+  SIGNING_TOKEN=$(python3 "$SIGNER" token)
+  export SIGNING_TOKEN
+  SIGN=(--signTemplate "python3 $SIGNER sign {{file...}}" --signParallel 500)
+else
+  echo "::warning::the Windows build is not signed: RUNBOOK \"Signing the Windows build\""
+fi
 
 fetch() { # id dir
   gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" >"$2.zip"
@@ -43,9 +55,14 @@ done
 vpk pack --packId SpaceAdventure --packVersion "$V" --packTitle "Sunward Divide" --icon client/godot/icon.png \
   --packDir client-linux --mainExe SpaceAdventure.x86_64 -o Releases
 vpk '[win]' pack --packId SpaceAdventure --packVersion "$V" --packTitle "Sunward Divide" --icon client/icon.ico \
-  --packDir client-windows --mainExe SpaceAdventure.exe --noPortable -o Releases
+  --packDir client-windows --mainExe SpaceAdventure.exe --noPortable "${SIGN[@]}" -o Releases
 # Only this version's files go up; older nupkgs were inputs only.
 rm -rf publish && mkdir publish
 cp Releases/*"-$V-"*.nupkg Releases/SpaceAdventure.AppImage Releases/SpaceAdventure-win-Setup.exe \
   Releases/RELEASES* Releases/releases.*.json Releases/assets.*.json publish/
+if [ ${#SIGN[@]} -gt 0 ]; then
+  rm -rf signed && unzip -q "publish/SpaceAdventure-$V-full.nupkg" -d signed
+  python3 "$SIGNER" check signed publish/SpaceAdventure-win-Setup.exe
+  rm -rf signed
+fi
 ls -la publish
