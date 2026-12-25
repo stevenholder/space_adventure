@@ -27,6 +27,7 @@ func TestHavenBaseFields(t *testing.T) {
 		crew           string
 		sealed         bool       // nobody gets onto the deck but by its walkway
 		walkway, waywd [2]float64 // the middle and the half width of the opening in the edge
+		entry          float64    // how far the entrance walk reaches from the zone's middle along yaw: who stands on it is inside
 	}{
 		{
 			zone: "compact", x: 34, z: -38, deck: 2.4, yaw: 180, crew: "npc.haven.bosun", sealed: true,
@@ -38,6 +39,13 @@ func TestHavenBaseFields(t *testing.T) {
 			zone: "league", x: -8.69, z: -41.29, yaw: 197.325, crew: "npc.haven.yardmaster",
 			way:   [][2]float64{{0, 0}, {3.5, -2.1}, {-.65, -15.5}, {-1.84, -19.33}, {-5.17, -30.03}},
 			trail: [][2]float64{{-38.2, 11.9}, {-11.46, 3.57}, {0, 0}},
+		},
+		{
+			zone: "assembly", x: 28.55, z: -9.22, deck: 2, yaw: 71.037, crew: "npc.haven.ranger", sealed: true, entry: 21,
+			way: [][2]float64{{30, 13}, {18, 6.2}, {-2.84, -.98}, {-.89, -6.65}, {1.06, -12.32}, {3.01, -18}, {11.52, -15.07},
+				{13, -20}, {11.52, -15.07}, {9, -10.4}, {11.52, -15.07}, {17.39, -13.05}},
+			trail:   [][2]float64{{46.16, 23.9}, {30, 13}, {18, 6.2}, {6.6, 2.3}},
+			walkway: [2]float64{14.4, -14}, waywd: [2]float64{2.6, 2.6},
 		},
 	} {
 		t.Run(base.zone, func(t *testing.T) {
@@ -156,18 +164,27 @@ func TestHavenBaseFields(t *testing.T) {
 				if !base.sealed {
 					t.Skip("on the ground, or open to its own garden")
 				}
-				for i := 0.; i < 120; i++ {
+				sn, cs := math.Sincos(base.yaw * math.Pi / 180)
+				ran := 0
+				defer func() { t.Logf("%d of 240 starts have room", ran) }()
+				for i := 0.; i < 240; i++ {
 					a, b := math.Sincos(2 * math.Pi * i / 120)
+					r := 18 + 6*math.Floor(i/120) // from close by, and from farther off with a run
 					p := sim.SpawnState(s.terrain)
-					x, z := pad(24*a, 24*b)
+					x, z := pad(r*a, r*b)
 					if hit(at(x, z, sim.BodySphereH), sim.BodyRadius) {
 						continue
 					}
+					ran++
 					p.Pos, p.Grounded = at(x, z, 0), true
 					look := p.Facing
 					for n := 0; n < 6*sim.TickHz; n++ {
 						look = sim.Step(&p, sim.Input{MoveY: 1, ActionMask: sim.ActionSprint | sim.ActionJump, Look: at(base.x, base.z, 0).Sub(p.Pos), Colliders: solid}, look, s.terrain, sim.DT)
-						if px, pz, h := local(p.Pos); h > base.deck-.2 && math.Hypot(px-base.x, pz-base.z) < 14.2 {
+						px, pz, h := local(p.Pos)
+						if along, off := px*sn+pz*cs, px*cs-pz*sn; along > 0 && along < base.entry && math.Abs(off) < 3.2 {
+							break // on the entrance walk, rails included: already through the gate
+						}
+						if h > base.deck-.2 && math.Hypot(px-base.x, pz-base.z) < 14.2 {
 							t.Fatalf("climbed onto the deck at %.1f, %.1f from %.1f, %.1f", px, pz, x, z)
 						}
 					}

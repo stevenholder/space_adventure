@@ -25,6 +25,13 @@ func fitBaseField(z Zone) Zone {
 				}
 			}
 		}
+		// n pieces of a ring from r to q, all round.
+		ring := func(kind string, n, r, q, y, h float64) {
+			for i := 0.; i < n; i++ {
+				a := 2 * math.Pi * i / n
+				solid(kind, (r+q)/2*math.Sin(a), y, (r+q)/2*math.Cos(a), 2*q*math.Tan(math.Pi/n)+.02, h, q-r, 360*i/n)
+			}
+		}
 		switch p.Asset {
 		case "haven.breakwater.landing":
 			// An octagon of ten plates across, three cut off each corner.
@@ -124,6 +131,45 @@ func fitBaseField(z Zone) Zone {
 			box(0, .8, 0, 3.3, 1.65, 2.6)
 		case "haven.kiln.buttress":
 			box(0, 1.6, .2, 1.2, 3.4, 1.3)
+		case "haven.canopy.landing":
+			floor(-3.6, 3.6, -3.6, 3.6)
+			ring("tread", 12, 3.4, 7.1, -.3, .6)
+			ring("tread", 18, 7, 11, -.3, .6)
+			ring("tread", 24, 10.9, 14.6, -.3, .6)
+		case "haven.canopy.screens":
+			ring("box", 24, 13.9, 14.3, -1.3, 1.6)
+		case "haven.canopy.planter":
+			box(0, .3, -.08, 3.9, 1.7, .92) // down past the deck's edge, so that no jump gets under it
+		case "haven.canopy.railing":
+			box(0, .3, -.4, 3.9, 1.7, .28)
+		case "haven.canopy.gangway":
+			floor(-1.75, 1.75, -4.75, 4.75)
+			for _, k := range []float64{-1, 1} {
+				box(1.74*k, .4, -3.48, .16, 1.4, 2.55)
+				box(1.74*k, .4, 3.43, .16, 1.4, 2.65)
+				for _, d := range []float64{-3.6, 3.6} {
+					box(1.35*k, -1.4, d, .5, 1.6, .5)
+				}
+			}
+		case "haven.canopy.lobe":
+			floor(-1.75, 1.75, -1.75, 1.75)
+			ring("tread", 8, 1.7, 4.4, -.3, .6)
+			ring("box", 5, 2.9, 3.5, -1.4, 1.6)
+			for i := -7.; i <= 7; i++ { // the rail, open 60 degrees towards the gangway
+				a := i * math.Pi / 9
+				solid("box", 4.3*math.Sin(a), .4, 4.3*math.Cos(a), 1.55, 1.4, .16, 20*i)
+			}
+		case "haven.canopy.seedhouse":
+			for a := 80.; a <= 280; a += 40 {
+				sn, cs := math.Sincos(a * math.Pi / 180)
+				solid("box", 2.9*sn, 1.3, 2.9*cs, 2.1, 2.6, .5, a)
+				solid("box", 2.3*sn, .25, 2.3*cs, 1.6, .5, .7, a)
+			}
+			box(0, 3.3, 0, 3.4, .8, 3.4)
+		case "haven.canopy.moonboard":
+			box(0, 4.5, 0, 5.1, 1.7, 1.2)
+		case "haven.canopy.pod":
+			box(0, .7, 0, 1, 1.5, 1)
 		}
 	}
 	return z

@@ -363,29 +363,31 @@ box(0, 0, .91, .27, .27, .1, steel, .02)
 box(0, 0, .36, .215, .215, .06, brass)
 save('light', 'Knee-high path light', -32, 0, 0)
 
-# Departures board: high enough to walk under and to read over a parked ship.
+# Departures board of the station's line: a head on the wall pier between the field
+# gate and the shuttle gate, resting on the heads of both, with a face to either side.
+box(0, 0, 2.2, 1.3, 1.5, 4.3, sand, .05)
+box(0, 0, .36, 1.42, 1.66, .9, steel, .05)
+box(0, 0, 2.32, 1.34, 1.56, .15, brass)
+box(0, 0, 4.42, 5.9, 1.36, .24, rim, .03)
+box(0, 0, 5.36, 5.6, 1.1, 1.8, steel, .05)
+box(0, 0, 6.34, 5.9, 1.5, .18, rim, .03)
+box(0, 0, 6.46, 5.6, 1.3, .1, ink)
 for s in (-1, 1):
-    x = s*1.72
-    box(x, 0, .22, .5, .74, .62, ink, .05)
-    box(x, 0, .56, .36, .56, .1, brass)
-    box(x, 0, 2.2, .2, .26, 4.1, steel, .03)
-    box(s*1.42, 0, 2.18, .62, .13, .13, steel, roll=s*42)
-    for z in (1.1, 1.24, 1.38):
-        box(x, 0, z, .235, .295, .06, brass)
-box(0, 0, 3.33, 4.5, .34, 1.72, steel, .06)
-for s in (-1, 1):
-    box(0, s*.16, 3.86, 4.26, .1, .52, navy, .02)
-    box(0, s*.16, 3.05, 4.26, .1, .92, screen, .02)
-    box(0, s*.215, 3.56, 4.26, .03, .045, brass)
-    box(0, s*.215, 2.57, 4.26, .03, .045, brass)
+    for i in range(5):
+        box(0, s*.77, 1.3+.13*i, .6, .05, .05, ink)
+    box(0, s*.77, 3.5, .5, .05, .9, mint)
     for t in (-1, 1):
-        box(t*2.05, s*.22, 3.86, .05, .03, .34, mint)
-    box(0, s*.33, 4.2, 4.5, .52, .09, ivory, .02)
-    box(0, s*.36, 4.14, 3.9, .16, .05, warm)
-for x in (-1.4, 1.4):
-    box(x, 0, 4.36, .1, .1, .28, steel)
-    box(x, 0, 4.53, .13, .13, .1, sun)
-save('departures', 'Two-sided departures board on two posts', -38, 8, 0)
+        box(t*2.66, s*.57, 5.36, .34, .2, 1.74, sand, .03)
+        box(t*2.66, s*.68, 5.4, .06, .03, 1.1, mint)
+    box(0, s*.56, 5.94, 4.96, .1, .54, navy)
+    box(0, s*.56, 5.08, 4.96, .1, 1.06, screen)
+    box(0, s*.6, 5.64, 4.96, .07, .05, brass)
+    box(0, s*.72, 6.26, 5.3, .36, .08, steel)
+    box(0, s*.76, 6.21, 4.6, .18, .05, warm)
+for x in (-2.2, 2.2):
+    box(x, 0, 6.58, .26, .26, .16, ink)
+    box(x, 0, 6.72, .15, .15, .13, sun)
+save('departures', 'Two-sided departures board between two wall gates', -38, 8, 0)
 
 # The lines to the bases, built into the north wall beside the causeway gate: two
 # wall bays raised to twice the height, in the wall's own panels, trim and lamps

@@ -5,6 +5,7 @@
     { "id": "npc.haven.guard", "name": "Pad guard", "asset": "char.player", "kind": "resident", "worn": { "chest": "armor.suit.bulwark", "legs": "armor.legs.bulwark", "hands": "armor.gloves.bulwark", "feet": "armor.boots.bulwark" } },
     { "id": "npc.haven.sentry", "name": "Yard guard", "asset": "char.player.f", "kind": "resident", "worn": { "chest": "armor.suit.bulwark", "legs": "armor.legs.bulwark", "hands": "armor.gloves.bulwark", "feet": "armor.boots.bulwark" } },
     { "id": "npc.haven.yardmaster", "name": "Yard master", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
+    { "id": "npc.haven.ranger", "name": "Landing ranger", "asset": "char.player.f", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.bosun", "name": "Rescue bosun", "asset": "char.player.f", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.breaker", "name": "Hull breaker", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },
     { "id": "npc.haven.sorter", "name": "Reclamation hand", "asset": "char.player", "kind": "resident", "worn": { "feet": "armor.boots.scout" } },

@@ -4,7 +4,8 @@ blender --background --python canopy.py -- Canopy.blend
 import sys, math, random
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from station_kit import (box, tube, shaft, shape, finish, export, finish_kit,
+import station_kit as kit
+from station_kit import (box, tube, shaft, shape, finish, export, finish_kit, plate, strip, circle, stencil, settle,
                          ivory, rim, steel, ink, brass, warm, mint, greens)
 from math import sin, cos, radians as rad, tau
 jade=finish('Assembly jade','22695e',.39,.27)
@@ -387,4 +388,284 @@ for x in [-1.21,0,1.21]:
     for t in [-.21,.14]:shaft(x+t,.308,1.19,.047,.033,jade)
 for x in [-.81,.81]:lantern(x,.85,2.09)
 save('wares','Field drawers, tincture bottles and hanging lamps')
+# ---- The landing (docs/HAVEN.md "Landing fields of the bases"): a round deck on
+# trunks in the lagoon. +Y is ahead of the shuttle's nose, z 0 the deck.
+grow=random.Random(408)
+bleached,birch=[finish(a,c,.66) for a,c in [('Bleached teak','dcc9a2'),('Pale birch','cdb68c')]]
+jade_paint,shell_paint,honey_paint=[finish(a,c,.62) for a,c in
+    [('Stencil jade','17664f'),('Stencil shell','fbf0d6'),('Stencil honey','eba13c')]]
+kit.flat|={jade_paint,shell_paint,honey_paint}
+R=14.6            # the deck; a planter ring stands on its last 0.9 m
+def at(r,a,z=None):
+    """r metres out, a degrees clockwise from the nose."""
+    p=(r*sin(rad(a)),r*cos(rad(a)))
+    return p if z is None else (*p,z)
+def sector(r,q,a,b,z,m,gap=0):
+    """A flat piece of a ring between two radii and two angles."""
+    if r==0: plate([(0,0),at(q,a,None),at(q,b,None)],z,m); return
+    e,f=math.degrees(gap/2/r),math.degrees(gap/2/q)
+    plate([at(r+gap/2,a+e),at(q-gap/2,a+f),at(q-gap/2,b-f),at(r+gap/2,b-e)],z,m)
+def band(r,z,q,w,N,m):
+    """A ring of faces between (radius r, height z) and (q, w)."""
+    if z==w and q>r:                    # a flat lip looks up
+        for i in range(N): plate([at(r,360*i/N),at(r,360*(i+1)/N),at(q,360*(i+1)/N),at(q,360*i/N)],z,m)
+        return
+    pts=[at(u,360*i/N,h) for u,h in [(r,z),(q,w)] for i in range(N)]
+    shape(pts,[(i,(i+1)%N,(i+1)%N+N,i+N) for i in range(N)],m)
+def leaf(r,a,l,w,z,m):
+    """A painted leaf that points outwards."""
+    c,s=cos(rad(a)),sin(rad(a))
+    plate([(u*c+v*s,-u*s+v*c) for u,v in [(0,r),(w/2,r+l*.38),(w*.34,r+l*.72),(0,r+l),(-w*.34,r+l*.72),(-w/2,r+l*.38)]],z,m)
+
+for r,q,N in [(0,2.4,8),(2.4,5.4,16),(5.4,8.4,24),(8.4,11.4,32),(11.4,R,40)]:
+    for i in range(N):
+        sector(r,q,360*i/N,360*(i+1)/N,0,grow.choice([bleached,bleached,birch,shell]),.05)
+for i in range(40): sector(0,R,9*i,9*i+9,-.03,wood)
+for q in (2.4,5.4,8.4,11.4): circle(0,0,q,.07,.004,bronze,40)
+band(R,-.03,R+.12,-.03,40,ivory); band(R+.12,-.03,R+.12,-.3,40,ivory)
+band(R+.12,-.3,R-.02,-.3,40,jade); band(R-.02,-.3,R-.02,-.55,40,jade)
+band(R-.02,-.55,.01,-.55,40,ink)
+settle()
+save('landing','Round deck of pale boards in rings')
+
+circle(0,0,11,.3,.012,jade_paint,36,.72)
+circle(0,0,11.45,.08,.012,shell_paint,40)
+circle(0,0,3.55,.95,.012,jade_paint,36)
+circle(0,0,4.25,.08,.014,honey_paint,36)
+plate([at(1.5,20*i) for i in range(18)],.012,jade_paint)
+for i in range(16):
+    a=11.25+22.5*i
+    if 150<a<210: continue
+    leaf(6.4,a,2.5 if i%2 else 1.9,.8,.013,jade_paint)
+    leaf(6.75,a,1.2 if i%2 else .8,.2,.016,honey_paint)
+stencil('CANOPY',-7.4,-6.3,1.15,.014,jade_paint,48)
+stencil('CANOPY',7.4,6.3,1.15,.014,jade_paint,48)
+for s in [-1,1]:
+    strip((s*2.05,-9.9),(s*2.05,-14.3),.16,.014,jade_paint)
+    for j in range(5):box(s*2.38,-14+.95*j,.018,.12,.42,.03,warm)
+for j in range(7):plate([(x-1.74+.58*j,-12.1+y) for x,y in [(0,-.36),(.22,0),(0,.36),(-.22,0)]],.014,honey_paint)
+for j in range(4):box(0,8.9+1.1*j,.018,.62,.13,.03,mint)
+for i in range(24):
+    if i==12: continue
+    x,y=at(12.6,15*i)
+    plate([(x+.2*cos(tau*k/8),y+.2*sin(tau*k/8)) for k in range(8)],.016,bronze)
+    box(x,y,.02,.18,.18,.04,lamp)
+settle()
+save('markings','Ring and dot, ramp foot and lead-out lights')
+
+# What carries it: forked trunks out of the water, and woven screens between them.
+for k in range(12):
+    a=30*k+15
+    for r in ([13.4,7.2] if k%2 else [13.4]):
+        x,y=at(r,a)
+        post(x,y,-2.4,1.35,.42,bark,7)
+        for t in (-1,1):
+            c,s=cos(rad(a)),-sin(rad(a))
+            rod((x,y,-1.3),(x+1.35*t*c,y+1.35*t*s,-.5),.2,bark,5)
+        rod((x,y,-1.3),at(r-1.5,a,-.5),.2,bark,5)
+settle()
+save('trunks','Forked trunks under the deck')
+for i in range(24):
+    a,b=15*i-7.5,15*i+7.5
+    pts=[at(q,t,z) for q in (14.12,14.2) for t,z in ((a+.6,-2.2),(b-.6,-2.2),(b-.6,-.55),(a+.6,-.55))]
+    shape(pts,[(0,1,2,3),(4,5,6,7)],oak)
+    for t in (.25,.75):
+        u=a+(b-a)*t
+        rod(at(14.26,u,-2.3),at(14.26,u,-.5),.045,bark,4)
+    for z in (-1.7,-1.0): rod(at(14.24,a,z),at(14.24,b,z),.04,bronze,4)
+settle()
+save('screens','Woven reed screens between the trunks')
+
+# A planter that is the parapet: 15 degrees of the ring. +Y looks inwards.
+def wedge(y0,y1,z0,z1,m,trim=0):
+    w=lambda y:(14.13-y)*math.tan(rad(7.5))-trim
+    pts=[(x*w(y),y,z) for z in (z0,z1) for x,y in [(-1,y0),(1,y0),(1,y1),(-1,y1)]]
+    shape(pts,[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],m)
+wedge(-.41,.36,0,.6,ivory,.02)
+wedge(-.44,.4,.6,.7,jade)
+wedge(-.43,.41,0,.1,steel)
+wedge(-.3,.27,.7,.72,soil,.12)
+box(0,.385,.32,2.7,.03,.05,brass)
+for x in (-1.1,1.1):box(x,.39,.17,.5,.04,.05,warm)
+for x in (-1.72,-.57,.57,1.72):
+    post(x,-.36,.6,.56,.03,bronze,5)
+rod((-1.88,-.36,1.16),(1.88,-.36,1.16),.045,bronze,6)
+for i in range(8):
+    x,y=-1.55+.44*i,grow.uniform(-.16,.1)
+    for k in range(7):
+        a=2.4*k+i
+        l,h=grow.uniform(.24,.42),grow.uniform(.24,.62)
+        c,s=cos(a),.7*sin(a)
+        shape([(x,y,.71),(x+l*.55*c-.07*s,y+l*.55*s+.07*c,.71+h),(x+l*.55*c+.07*s,y+l*.55*s-.07*c,.71+h),(x+l*c,y+l*s,.71+h*.86)],
+              [(0,1,2),(1,3,2)],greens[(i+k)%5])
+    if i%2:
+        post(x,y,.7,.62,.014,greens[0],4)
+        for k in range(5):
+            a=tau*k/5
+            shape([(x,y,1.3),(x+.1*cos(a-.4),y+.1*sin(a-.4),1.37),(x+.15*cos(a),y+.15*sin(a),1.4),(x+.1*cos(a+.4),y+.1*sin(a+.4),1.37)],
+                  [(0,1,2),(0,2,3)],pink)
+save('planter','Planted parapet with fern and fire orchid')
+
+# Fifteen degrees of open rail, for either side of the gangway. +Y looks inwards.
+for z in (.35,.68,1.04):
+    for a,b in ((-7.5,0),(0,7.5)):
+        (x,y),(u,v)=[(14.42*sin(rad(t)),14.13-14.42*cos(rad(t))) for t in (a,b)]
+        rod((x,y,z),(u,v,z),.045 if z>1 else .02,bronze,5)
+for a in (-7.2,-2.4,2.4,7.2):post(14.42*sin(rad(a)),14.13-14.42*cos(rad(a)),0,1.06,.05,steel,6)
+lantern(0,-.29,1.05)
+save('railing','Curved bronze rail beside the gangway')
+
+# A lamp like a bent reed; it leans outwards, away from the pad (-Y).
+post(0,-.05,.6,.3,.09,bronze)
+tube([(0,-.05,.8),(0,-.05,2.6),(0,-.2,3.6),(0,-.55,4.4),(0,-1.05,4.85)],.055,bronze,6)
+tube([(0,-.05,2.2),(.2,-.1,3.0),(.34,-.4,3.5)],.03,bronze,5)
+for x,y,z,k in [(0,-1.15,4.52,1.),(.36,-.48,3.24,.7)]:
+    post(x,y,z,.34*k,.15*k,lamp,8)
+    post(x,y,z+.34*k,.12*k,.2*k,jade,8)
+    post(x,y,z-.06*k,.06*k,.1*k,bronze,8)
+save('reed','Reed lamp with two seed lanterns')
+
+# The boardwalk from the main deck to the landing, 9.6 m, and its lit middle line.
+for i in range(38):
+    y=-4.68+.2526*i
+    box(0,y,-.04,3.44,.235,.08,[wood,oak,wood,birch][i%4])
+for s in [-1,1]:
+    box(s*1.74,0,-.17,.16,9.6,.34,ivory)
+    box(s*1.74,0,-.4,.12,9.6,.14,jade)
+    for y0,y1 in ((-4.75,-2.2),(2.1,4.75)):
+        for z in (.35,.68,1.04):rod((s*1.74,y0,z),(s*1.74,y1,z),.045 if z>1 else .02,bronze,5)
+        for y in (y0+.05,(y0+y1)/2,y1-.05):post(s*1.74,y,0,1.06,.05,steel,6)
+    for y in (-3.6,3.6):
+        post(s*1.35,y,-2.4,2.0,.26,bark,7)
+        rod((s*1.35,y,-1.2),(s*.3,y,-.42),.12,bark,5)
+    for j in range(8):box(s*1.4,-4.2+1.2*j,.004,.08,.4,.02,warm)
+for j in range(4):
+    y=-3.6+2.4*j
+    circle(0,y,.42,.1,.012,jade_paint,14)
+    plate([(.14*cos(tau*k/8),y+.14*sin(tau*k/8)) for k in range(8)],.012,jade_paint)
+    plate([(-.3,y+.78),(0,y+1.14),(.3,y+.78),(.3,y+.92),(0,y+1.28),(-.3,y+.92)],.012,honey_paint)
+save('gangway','Boardwalk to the landing on paired trunks')
+
+# A round side deck. Its opening, 4.2 m, is on the -Y side.
+Q=4.4
+for r,q,N in [(0,1.5,8),(1.5,3,16),(3,Q,24)]:
+    for i in range(N): sector(r,q,360*i/N,360*(i+1)/N,0,grow.choice([wood,oak,birch]),.04)
+for i in range(24): sector(0,Q,15*i,15*i+15,-.03,ink)
+band(Q-.02,-.02,Q+.1,-.02,20,ivory); band(Q+.1,-.02,Q+.1,-.3,20,ivory)
+band(Q,-.3,Q,-.46,20,jade); band(Q,-.46,.01,-.46,20,ink)
+for k in range(5):
+    a=72*k
+    x,y=at(3.2,a)
+    post(x,y,-2.4,1.5,.3,bark,7)
+    for t in (-1,1):rod((x,y,-1.2),(x+t*.8*cos(rad(a)),y-t*.8*sin(rad(a)),-.44),.14,bark,5)
+    rod((x,y,-1.2),at(2.2,a,-.44),.14,bark,5)
+N=15
+ends=[-150+300*i/N for i in range(N+1)]
+for z,r in ((.35,.02),(.68,.02),(1.04,.045)):
+    for a,b in zip(ends,ends[1:]):rod(at(Q-.1,a,z),at(Q-.1,b,z),r,bronze,5 if r>.03 else 3)
+for i,a in enumerate(ends):
+    x,y=at(Q-.1,a)
+    if i%2==0 or i==N:post(x,y,0,1.06,.05,steel,5)
+    if i in (0,N):lantern(x,y,1.05)
+save('lobe','Round side deck with a bent bronze rail')
+
+# Ribbed waiting shelter, a half-open seed. The open side is +Y.
+S,H=3.3,3.35
+def rib(a,t):
+    """t 0 at the floor, 1 at the crown."""
+    g=.5*math.pi*t
+    return at(.35+(S-.35)*cos(g)**.62 if t<1 else .35,a,.06+H*sin(g)**.9)
+steps=[0,.2,.4,.6,.8,1]
+ribs=[60+20*i for i in range(13)]     # 60..300 degrees; +Y stays open
+for a in ribs:
+    big=(a-60)%40==0
+    for t,u in zip(steps,steps[1:]):rod(rib(a,t),rib(a,u),.085 if big else .05,ivory if big else bronze,4 if big else 3)
+for a,b in zip(ribs,ribs[1:]):
+    for j,(t,u) in enumerate(zip(steps,steps[1:])):
+        p=[rib(a,t),rib(b,t),rib(b,u),rib(a,u)]
+        shape(p,[(0,1,2,3)],glass if j in (1,2) else shell if j>2 else jade)
+    rod(rib(a,.2),rib(b,.2),.05,ivory,4)
+# A brim over the open side, and the crown.
+for i in range(6):
+    a,b=-60+20*i,-40+20*i
+    p=[rib(a,.8),rib(b,.8),rib(b,1),rib(a,1)]
+    shape(p,[(0,1,2,3)],shell)
+    rod(rib(a,.8),rib(b,.8),.07,jade,4)
+    rod(rib(a,.8),rib(a,1),.05,bronze,3)
+post(0,0,H-.05,.2,.5,jade,8)
+post(0,0,H+.15,.3,.16,lamp,8)
+post(0,0,H+.45,.06,.22,bronze,8)
+circle(0,0,1.0,.16,.02,jade_paint,20)
+plate([at(.42,45*i) for i in range(8)],.02,jade_paint)
+for i in range(9):
+    a=100+20*i
+    u,v=a-9.6,a+9.6
+    pts=[at(r,t,z) for z in (.36,.48) for r,t in ((1.95,u),(2.6,u),(2.6,v),(1.95,v))]
+    shape(pts,[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],oak)
+    if i%2==0:post(*at(2.28,a),.02,.36,.09,jade,4)
+    sector(2.02,2.52,u+1,v-1,.49,patina)
+lantern(*at(2.75,180),2.05)
+save('seedhouse','Half-open ribbed shelter with a ring bench')
+
+# The departures board of the ring portal: a long shell across its top, on both sides.
+box(0,0,4.42,3.5,1.02,1.56,jade)
+for x in [-1,1]:
+    pts=[(x*(1.75+.78*cos(rad(-90+22.5*k))),y,4.42+.78*sin(rad(-90+22.5*k))) for y in (-.51,.51) for k in range(9)]
+    shape(pts,[tuple(range(9)),tuple(range(9,18))]+[(k,(k+1)%9,(k+1)%9+9,k+9) for k in range(9)],jade)
+for s in [-1,1]:
+    y=s*.53
+    path=[(1.75+.7*cos(rad(-90+22.5*k)),4.42+.7*sin(rad(-90+22.5*k))) for k in range(9)]
+    loop=path+[(-x,z) for x,z in path[::-1]]
+    for (a,b),(c,d) in zip(loop,loop[1:]+loop[:1]):rod((a,y,b),(c,y,d),.055,shell,5)
+    box(0,y,4.19,3.5,.05,.62,ink)
+    box(0,s*.545,4.55,3.5,.04,.04,brass)
+    box(0,s*.62,5.24,3.3,.24,.06,warm)
+    box(0,s*.6,5.3,3.5,.34,.07,ivory)
+    for x in [-2.12,2.12]:
+        shaft(x,y,4.42,.2,.08,shell,12)
+        shaft(x,s*.56,4.42,.09,.1,lamp,8)
+for x in [-1.5,1.5]:rod((x,0,3.7),(x*1.3,0,3.25),.12,bronze)
+# Ring and dot over it, against the sky.
+arc(.62,.8,0,.2,6.05,0,360,20,ivory)
+arc(.52,.62,0,.12,6.05,0,360,20,bronze)
+shaft(0,0,6.05,.24,.24,jade,12)
+rod((0,0,5.2),(0,0,5.32),.1,bronze)
+save('moonboard','Departures board of the ring portal')
+
+# Four empty bays on the freight deck.
+for i in range(4):
+    x,y=1.12*(1 if i%2 else -1),1.12*(1 if i<2 else -1)
+    for a in (-1,1):
+        for b in (-1,1):
+            strip((x+a,y+b),(x+a*.45,y+b),.1,.014,shell_paint)
+            strip((x+a,y+b),(x+a,y+b*.45),.1,.014,shell_paint)
+    stencil('%d'%(i+1),x,y,.9,.014,jade_paint)
+circle(0,0,2.75,.08,.013,honey_paint,24,.6)
+save('bays','Four empty bays for samples and seed stock')
+
+# Sample pod: a glass seed in a bronze cradle, with something growing in it.
+post(0,0,0,.14,.56,steel,10)
+post(0,0,.14,.44,.46,ivory,10)
+post(0,0,.5,.08,.52,jade,10)
+box(0,.47,.34,.36,.06,.2,ink)
+box(0,.505,.36,.26,.02,.1,mint)
+post(0,0,.58,.06,.4,soil,10)
+plant(0,0,.62,.62)
+dome=[(.46,.6),(.5,.95),(.36,1.3),(.1,1.45)]
+for (r,z),(q,w) in zip(dome,dome[1:]):band(r,z,q,w,10,glass)
+for k in range(5):
+    a=72*k+36
+    for (r,z),(q,w) in zip(dome,dome[1:]):rod(at(r+.02,a,z),at(q+.02,a,w),.022,bronze,4)
+post(0,0,1.43,.07,.14,bronze,8)
+save('pod','Sample pod with a living specimen')
+
+# Inlay for the decks on the way: ring, dot and arrow along +Y.
+for s in [-1,1]:
+    strip((s*.62,-2.6),(s*.62,2.6),.07,.012,jade_paint)
+    for j in range(3):box(s*.62,-1.9+1.9*j,.014,.14,.36,.02,warm)
+for y in (-1.6,.6):
+    circle(0,y,.3,.08,.012,jade_paint,12)
+    plate([(.1*cos(tau*k/6),y+.1*sin(tau*k/6)) for k in range(6)],.012,jade_paint)
+    plate([(-.28,y+.62),(0,y+.96),(.28,y+.62),(.28,y+.75),(0,y+1.09),(-.28,y+.75)],.012,honey_paint)
+save('inlay','Lit inlay that leads to the landing')
 finish_kit()

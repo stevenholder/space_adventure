@@ -190,10 +190,12 @@ internal static class HavenCoast
                 VERTEX=normalize(axis*1500.+vec3(q.x,0.,0.)+vec3(0.,-axis.z,axis.y)*q.y)*(1498.76+1.35*tide);
             }
             if(lagoon){
-                vec2 q=VERTEX.xz+vec2(-10.,2.);
+                vec2 q=VERTEX.xz+vec2(-10.,-6.);
                 vec3 axis=vec3(-.69594517,.5951586,-.40180413);
                 vec3 across=vec3(-.5,0.,.8660254);
                 float margin=length((q+vec2(10.,-2.))/vec2(36.,30.));
+                // A second pool, under the landing.
+                margin=min(margin,length(q-vec2(-18.,-24.))/20.);
                 margin+=.034*sin(q.x*.5)+.033*cos(q.y*.61);
                 float bank=smoothstep(.81,1.,margin);
                 float trail=(1.-smoothstep(-23.,-21.,q.y))*(1.-smoothstep(3.,8.,abs(q.x)));
@@ -421,7 +423,7 @@ internal static class HavenCoast
         lagoon.SetShaderParameter("lagoon",true);
         var basin=new Vector3(-.69594517f,.5951586f,-.40180413f);
         planet.AddChild(new MeshInstance3D { Name="AssemblyLagoon",
-            Mesh=new PlaneMesh { Size=new(80,68), SubdivideWidth=159, SubdivideDepth=135 },
+            Mesh=new PlaneMesh { Size=new(80,84), SubdivideWidth=159, SubdivideDepth=167 },
             CustomAabb=new Aabb(basin*1500-Vector3.One*65,Vector3.One*130),
             MaterialOverride=lagoon, CastShadow=GeometryInstance3D.ShadowCastingSetting.Off });
         // The lagoon lies on the shaded slope. A broad warm fill lights the piers locally.
@@ -676,13 +678,6 @@ internal static class HavenCoast
             for(int j=-1;j<=1;j++)
                 canopy.Add(new(basis.ScaledLocal(new(3.35f,1.55f,3.24f)),point+basis*new Vector3(j*1.9f,h-.82f*j*j,0)));
         }
-        // Nothing grows or lies in the landing yard. Trees stay clear of its wall, each with its three crowns.
-        bool Yard(Vector3 at,float margin) => at.Dot(ridge)>1400 &&
-            at.Dot(across)>19-margin && at.Dot(across)<58+margin && at.Dot(forward)>-12-margin && at.Dot(forward)<20+margin;
-        for(int i=remote.Count-1;i>=0;i--)
-            if(Yard(remote[i].Origin,4)) { remote.RemoveAt(i); canopy.RemoveRange(3*i,3); }
-        basalt.RemoveAll(t => Yard(t.Origin,.5f+t.Basis.X.Length()));
-        brush.RemoveAll(t => Yard(t.Origin,.6f));
         var marsh=new Vector3(-.69594517f,.5951586f,-.40180413f);
         var bank=new Vector3(-.5f,0,.8660254f);
         var pads=new List<Transform3D>();
@@ -728,6 +723,16 @@ internal static class HavenCoast
                 pads.Add(new(leaf,up*(1500.108f+j*.002f)));
             }
         }
+        // Nothing grows or lies in Kiln's landing yard and under Canopy's landing. Trees stay
+        // clear by the width of their crowns, and each goes with its three crowns.
+        Vector3 pool=marsh*1500-bank*18-bank.Cross(marsh)*24, side=marsh*1500-bank*18-bank.Cross(marsh)*4.7f;
+        bool Landing(Vector3 at,float margin) =>
+            at.Dot(ridge)>1400 && at.Dot(across)>19-margin && at.Dot(across)<58+margin && at.Dot(forward)>-12-margin && at.Dot(forward)<20+margin ||
+            at.DistanceTo(pool)<15+margin || at.DistanceTo(side)<9+margin;
+        for(int i=remote.Count-1;i>=0;i--)
+            if(Landing(remote[i].Origin,remote[i].Origin.DistanceTo(pool)<60 ? 7.5f : 4)) { remote.RemoveAt(i); canopy.RemoveRange(3*i,3); }
+        basalt.RemoveAll(t => Landing(t.Origin,.5f+t.Basis.X.Length()));
+        foreach (var low in new[]{brush,rushes,orchids}) low.RemoveAll(t => Landing(t.Origin,.6f));
         // After every draw, so that the rest of the planet stays as it was.
         if (grove != null)
         {

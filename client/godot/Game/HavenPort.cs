@@ -138,8 +138,8 @@ internal sealed class HavenPort
             case "field.departures":
                 foreach (int face in new[]{-1,1})
                 {
-                    Sign("HAVEN STATION SHUTTLE",3.86f,.225f*face,.32f,"fff1d2");
-                    Status(3.06f,.225f*face,.31f); // 24 characters fit
+                    Sign("HAVEN STATION SHUTTLE",5.92f,.62f*face,.38f,"fff1d2");
+                    Status(5.08f,.62f*face,.56f);
                 }
                 break;
             case "field.lines":
@@ -149,14 +149,14 @@ internal sealed class HavenPort
                 float row=3.72f;
                 foreach (var (name,far) in new[]{("BREAKWATER","compact"),("KILN","league"),("CANOPY","assembly")})
                 {
-                    Sign(name,row,.72f,.73f,"fff1d2");
-                    Status(row,.72f,.73f,far);
+                    Sign(name,row,.72f,.64f,"fff1d2");
+                    Status(row,.72f,.64f,far); // "BOARDING  0:54" just fits
                     for (int i=-2;i<0;i++)
                     {
                         var label=pivot.GetChild<Label3D>(i);
                         label.Font=UI.Styles.Display;
                         label.HorizontalAlignment=HorizontalAlignment.Left;
-                        label.Position=label.Position with { X=i<-1 ? -3.5f : .1f };
+                        label.Position=label.Position with { X=i<-1 ? -3.5f : 0 };
                         label.VisibilityRangeEnd=110;
                     }
                     row-=1;
@@ -290,6 +290,23 @@ internal sealed class HavenPort
                 break;
             case "canopy.stall":
                 Light(new(0,2.03f,.63f),"ffbc66",1.85f,4.35f);
+                break;
+            case "canopy.moonboard":
+                foreach (int face in new[]{-1,1})
+                {
+                    Sign("HAVEN PORT SHUTTLE",4.77f,.55f*face,.34f,"fff0cb");
+                    Status(4.2f,.57f*face,.39f,"assembly");
+                }
+                Light(new(0,3.4f,0),"ffe0a1",1.6f,5);
+                break;
+            case "canopy.seedhouse":
+                Light(new(0,2.5f,0),"ffe0a1",2.2f,5);
+                break;
+            case "canopy.reed":
+                Light(new(0,4.5f,-.8f),"ffba62",1.8f,6);
+                break;
+            case "canopy.pod":
+                Light(new(0,1.2f,0),"d9ffb0",.8f,1.8f);
                 break;
             case "canopy.lab":
                 Light(new(0,2.66f,0),"ffedca",2.75f,6);

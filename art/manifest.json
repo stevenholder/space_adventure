@@ -9640,266 +9640,6 @@
       "pbr": true
     },
     {
-      "id": "struct.canopy.deck",
-      "file": "structs/canopy_deck.glb",
-      "tris": 996,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Reclaimed teak with flush studs and perimeter lamps",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.piles",
-      "file": "structs/canopy_piles.glb",
-      "tris": 792,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Braced steel stilt foundation",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.rail",
-      "file": "structs/canopy_rail.glb",
-      "tris": 588,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Bronze handrail with enclosed beacon",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.stairs",
-      "file": "structs/canopy_stairs.glb",
-      "tris": 792,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Lighted ten step boardwalk ascent",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.arch",
-      "file": "structs/canopy_arch.glb",
-      "tris": 980,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Inset jade and limestone garden hoop",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.portal",
-      "file": "structs/canopy_portal.glb",
-      "tris": 1408,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Entry lamp strips and bronze arch fittings",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.crest",
-      "file": "structs/canopy_crest.glb",
-      "tris": 1340,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Petal roof and divided solar seal",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.house",
-      "file": "structs/canopy_house.glb",
-      "tris": 824,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Ridge vent, bent glass skin and grow lamps",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.ribs",
-      "file": "structs/canopy_ribs.glb",
-      "tris": 1100,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Greenhouse structural hoops and collars",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.end",
-      "file": "structs/canopy_end.glb",
-      "tris": 260,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Conservatory end window",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.bed",
-      "file": "structs/canopy_bed.glb",
-      "tris": 604,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Irrigated seed trays and nutrient controls",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.crop",
-      "file": "structs/canopy_crop.glb",
-      "tris": 1104,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Broadleaf canopy orchids and seed spikes",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.lab",
-      "file": "structs/canopy_lab.glb",
-      "tris": 828,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Lagoon observation lab with panoramic glazing",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.cupola",
-      "file": "structs/canopy_cupola.glb",
-      "tris": 912,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Cantilevered survey hood",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.relay",
-      "file": "structs/canopy_relay.glb",
-      "tris": 746,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Parabolic survey aerial with marker mast",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.desk",
-      "file": "structs/canopy_desk.glb",
-      "tris": 792,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Field analysis monitors and specimen tubes",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.stall",
-      "file": "structs/canopy_stall.glb",
-      "tris": 1280,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Shaded specimen counter and ceramic canisters",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.tree",
-      "file": "structs/canopy_tree.glb",
-      "tris": 680,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Forked umbrella tree and spreading roots",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.crown",
-      "file": "structs/canopy_crown.glb",
-      "tris": 432,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Layered savanna canopy",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.bluff",
-      "file": "structs/canopy_bluff.glb",
-      "tris": 1332,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Fractured caldera escarpment with mineral cap",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.shelf",
-      "file": "structs/canopy_shelf.glb",
-      "tris": 1440,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Moss ledges, hanging gardens and wet scree",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.spire",
-      "file": "structs/canopy_spire.glb",
-      "tris": 1440,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Split limestone ridgeline above the headwaters",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.falls",
-      "file": "structs/canopy_falls.glb",
-      "tris": 878,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Segmented waterfall curtains and aerated plunge pool",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.trim",
-      "file": "structs/canopy_trim.glb",
-      "tris": 1320,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Bolted arch seams and biometric reader plates",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.vines",
-      "file": "structs/canopy_vines.glb",
-      "tris": 1320,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Trailing coral pea vines across the arch",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.canopy.wares",
-      "file": "structs/canopy_wares.glb",
-      "tris": 1392,
-      "license": "CC0",
-      "source": "tools/bpy/canopy.py",
-      "description": "Field drawers, tincture bottles and hanging lamps",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
       "id": "struct.reclaim.trestle",
       "file": "structs/reclaim_trestle.glb",
       "tris": 692,
@@ -10999,10 +10739,10 @@
     {
       "id": "struct.field.departures",
       "file": "structs/field_departures.glb",
-      "tris": 772,
+      "tris": 780,
       "license": "CC0",
       "source": "tools/bpy/field.py",
-      "description": "Two-sided departures board on two posts",
+      "description": "Two-sided departures board between two wall gates",
       "author": "Space Adventure",
       "pbr": true
     },
@@ -11103,6 +10843,406 @@
       "license": "CC0",
       "source": "tools/bpy/field.py",
       "description": "Windsock on a banded mast",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.deck",
+      "file": "structs/canopy_deck.glb",
+      "tris": 996,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Reclaimed teak with flush studs and perimeter lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.piles",
+      "file": "structs/canopy_piles.glb",
+      "tris": 792,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Braced steel stilt foundation",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.rail",
+      "file": "structs/canopy_rail.glb",
+      "tris": 588,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Bronze handrail with enclosed beacon",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.stairs",
+      "file": "structs/canopy_stairs.glb",
+      "tris": 792,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Lighted ten step boardwalk ascent",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.arch",
+      "file": "structs/canopy_arch.glb",
+      "tris": 980,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Inset jade and limestone garden hoop",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.portal",
+      "file": "structs/canopy_portal.glb",
+      "tris": 1408,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Entry lamp strips and bronze arch fittings",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.crest",
+      "file": "structs/canopy_crest.glb",
+      "tris": 1340,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Petal roof and divided solar seal",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.house",
+      "file": "structs/canopy_house.glb",
+      "tris": 824,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Ridge vent, bent glass skin and grow lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.ribs",
+      "file": "structs/canopy_ribs.glb",
+      "tris": 1100,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Greenhouse structural hoops and collars",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.end",
+      "file": "structs/canopy_end.glb",
+      "tris": 260,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Conservatory end window",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.bed",
+      "file": "structs/canopy_bed.glb",
+      "tris": 604,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Irrigated seed trays and nutrient controls",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.crop",
+      "file": "structs/canopy_crop.glb",
+      "tris": 1104,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Broadleaf canopy orchids and seed spikes",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.lab",
+      "file": "structs/canopy_lab.glb",
+      "tris": 828,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Lagoon observation lab with panoramic glazing",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.cupola",
+      "file": "structs/canopy_cupola.glb",
+      "tris": 912,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Cantilevered survey hood",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.relay",
+      "file": "structs/canopy_relay.glb",
+      "tris": 746,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Parabolic survey aerial with marker mast",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.desk",
+      "file": "structs/canopy_desk.glb",
+      "tris": 792,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Field analysis monitors and specimen tubes",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.stall",
+      "file": "structs/canopy_stall.glb",
+      "tris": 1280,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Shaded specimen counter and ceramic canisters",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.tree",
+      "file": "structs/canopy_tree.glb",
+      "tris": 680,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Forked umbrella tree and spreading roots",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.crown",
+      "file": "structs/canopy_crown.glb",
+      "tris": 432,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Layered savanna canopy",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.bluff",
+      "file": "structs/canopy_bluff.glb",
+      "tris": 1332,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Fractured caldera escarpment with mineral cap",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.shelf",
+      "file": "structs/canopy_shelf.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Moss ledges, hanging gardens and wet scree",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.spire",
+      "file": "structs/canopy_spire.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Split limestone ridgeline above the headwaters",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.falls",
+      "file": "structs/canopy_falls.glb",
+      "tris": 878,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Segmented waterfall curtains and aerated plunge pool",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.trim",
+      "file": "structs/canopy_trim.glb",
+      "tris": 1320,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Bolted arch seams and biometric reader plates",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.vines",
+      "file": "structs/canopy_vines.glb",
+      "tris": 1320,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Trailing coral pea vines across the arch",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.wares",
+      "file": "structs/canopy_wares.glb",
+      "tris": 1392,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Field drawers, tincture bottles and hanging lamps",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.landing",
+      "file": "structs/canopy_landing.glb",
+      "tris": 992,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Round deck of pale boards in rings",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.markings",
+      "file": "structs/canopy_markings.glb",
+      "tris": 1268,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Ring and dot, ramp foot and lead-out lights",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.trunks",
+      "file": "structs/canopy_trunks.glb",
+      "tris": 1296,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Forked trunks under the deck",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.screens",
+      "file": "structs/canopy_screens.glb",
+      "tris": 1248,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Woven reed screens between the trunks",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.planter",
+      "file": "structs/canopy_planter.glb",
+      "tris": 368,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Planted parapet with fern and fire orchid",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.railing",
+      "file": "structs/canopy_railing.glb",
+      "tris": 284,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Curved bronze rail beside the gangway",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.reed",
+      "file": "structs/canopy_reed.glb",
+      "tris": 278,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Reed lamp with two seed lanterns",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.gangway",
+      "file": "structs/canopy_gangway.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Boardwalk to the landing on paired trunks",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.lobe",
+      "file": "structs/canopy_lobe.glb",
+      "tris": 1472,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Round side deck with a bent bronze rail",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.seedhouse",
+      "file": "structs/canopy_seedhouse.glb",
+      "tris": 1480,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Half-open ribbed shelter with a ring bench",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.moonboard",
+      "file": "structs/canopy_moonboard.glb",
+      "tris": 1468,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Departures board of the ring portal",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.bays",
+      "file": "structs/canopy_bays.glb",
+      "tris": 211,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Four empty bays for samples and seed stock",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.pod",
+      "file": "structs/canopy_pod.glb",
+      "tris": 528,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Sample pod with a living specimen",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.canopy.inlay",
+      "file": "structs/canopy_inlay.glb",
+      "tris": 144,
+      "license": "CC0",
+      "source": "tools/bpy/canopy.py",
+      "description": "Lit inlay that leads to the landing",
       "author": "Space Adventure",
       "pbr": true
     }
