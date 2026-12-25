@@ -194,8 +194,12 @@ def coal(n):
     """Bright and dull bands of black seam coal."""
     dull = n.ramp(n.noise(18, 4, 0.4, n.space((0.4, 0.4, 3.2), (14, 8, 0))), 0.50, 0.56)
     base = n.mix((0.0125, 0.0130, 0.0150), (0.040, 0.038, 0.037), dull)
-    base = n.mix(base, (0.26, 0.27, 0.29), n.mul(n.edge(0.0030), 0.75))
-    n.done(base, n.mix((0.20,) * 3, (0.62,) * 3, dull), 0.0,
+    # fresh fractures shine: the broken faces that look up or to the side hold a grey gloss, in streaks
+    streak = n.ramp(n.noise(46, 4, 0.6, n.space((0.5, 0.5, 2.6), (14, 8, 0))), 0.36, 0.62)
+    lit = n.ramp(n.add(n.part("Z", "normal"), n.mul(n.part("X", "normal"), -0.55)), 0.25, 1.0)
+    base = n.mix(base, (0.115, 0.122, 0.140), n.mul(lit, n.add(0.25, n.mul(streak, 0.65))))
+    base = n.mix(base, (0.50, 0.52, 0.55), n.mul(n.edge(0.0036, 6.0), 0.8))
+    n.done(base, n.mix((0.17,) * 3, (0.62,) * 3, dull), 0.0,
            ((n.noise(75, 2, 0.8, n.space((1, 1, 2.2))), 0.0016), (n.mul(n.noise(190, 4), dull), 0.0016)))
 
 
@@ -320,9 +324,17 @@ def fluid(n):
 def scale_(n):
     """Rolled steel: blue-black mill scale, flaked to bare metal."""
     flake = n.ramp(n.noise(60, 7, 0.4, n.space((1, 0.35, 1)), 0.6), 0.605, 0.625)
-    wear = n.max(flake, n.mul(n.edge(0.0022, 7.0), 0.9))
-    base = n.mix((0.105, 0.120, 0.145), (0.185, 0.200, 0.225), n.ramp(n.noise(18, 4), 0.35, 0.65))
-    n.done(n.mix(base, (0.42, 0.42, 0.43), n.mul(wear, 0.8)), n.mix((0.46,) * 3, (0.30,) * 3, wear), 0.9, ((n.noise(150, 4), 0.0008),))
+    wear = n.max(flake, n.mul(n.edge(0.0040, 8.0), 1.0))
+    base = n.mix((0.085, 0.120, 0.180), (0.150, 0.195, 0.265), n.ramp(n.noise(18, 4), 0.35, 0.65))
+    n.done(n.mix(base, (0.52, 0.52, 0.53), n.mul(wear, 0.85)), n.mix((0.46,) * 3, (0.30,) * 3, wear), 0.9, ((n.noise(150, 4), 0.0008),))
+
+
+def saw(n):
+    """A sawn end: bright, with the blade's arcs across it."""
+    d = n.op("SQRT", n.add(n.op("POWER", n.add(n.part("X"), 0.16), 2.0), n.op("POWER", n.add(n.part("Z"), 0.05), 2.0)))
+    arc = n.op("SINE", n.mul(d, 1500))
+    base = n.mix((0.50, 0.505, 0.51), (0.80, 0.80, 0.79), n.ramp(n.add(n.mul(arc, 0.22), n.noise(120, 3)), 0.30, 0.72))
+    n.done(base, 0.42, 0.35, ((arc, 0.0004),), ao=0.006, dirt=0.4)
 
 
 def hull(n):
@@ -346,7 +358,7 @@ def label(n):
 SURFACES = {
     "rust": rust, "verdigris": verdigris, "matrix": matrix, "coal": coal, "sand": sand, "canvas": canvas, "quartz": quartz,
     "brimstone": brimstone, "vent": vent, "bark": bark, "amber": amber, "ice": ice, "fur": fur, "flesh": flesh, "tan": tan,
-    "pellet": pellet, "edge": edge, "fluid": fluid, "scale": scale_, "hull": hull, "label": label,
+    "pellet": pellet, "edge": edge, "fluid": fluid, "scale": scale_, "saw": saw, "hull": hull, "label": label,
     "aqua": lambda n: gem(n, (0.035, 0.165, 0.225), (0.21, 0.60, 0.72), (0.78, 0.96, 1.0)),
     "violet": lambda n: gem(n, (0.085, 0.045, 0.230), (0.34, 0.235, 0.70), (0.82, 0.77, 1.0)),
 }
@@ -798,13 +810,13 @@ def hide():
     return put([keep(bm, "fur", "flesh")], turn=(0, 226, 0))
 
 
-def spring(mat, r, height, coils, thick, at, turn, steps=9):
+def spring(mat, r, height, coils, thick, at, turn, steps=12):
     pts = [(r * math.cos(2 * math.pi * k / steps), height * k / (coils * steps), r * math.sin(2 * math.pi * k / steps)) for k in range(int(coils * steps) + 1)]
-    return put([wire(mat, pts, thick, 4)], at, turn)[0]
+    return put([wire(mat, pts, thick, 6)], at, turn)[0]
 
 
 def scrap():
-    """Scrap: a torn, bent ivory hull panel with an orange stripe and rivets, standing in a heap of ribs, bent pipe, a sheared bracket, a broken gear and a spring. Base at the origin, up +Y, 0.32 m wide and 0.22 m tall."""
+    """Scrap: a torn, bent ivory hull panel with an orange stripe and rivets, standing in a heap of ribs with a pale pipe elbow and its flange, a big gear, a spring, a nut and a bolt. Base at the origin, up +Y, 0.32 m wide and 0.22 m tall."""
     r = random.Random(12)
 
     def panel(w, h, bend, seed, fold, teeth):
@@ -820,7 +832,7 @@ def scrap():
             return x, y, z
         return f
     # laid out as seen (the eye at -Z, its right at -X), turned at the end
-    face = panel(0.225, 0.165, 0.034, 3, 0.36, 0.013)
+    face = panel(0.190, 0.165, 0.034, 3, 0.36, 0.013)
     up = [skin("hull", face, 16, 8, -0.0042, back="graphite", tone=lambda u, v: 1.0 if 0.36 < v < 0.64 else 0.0)]
     for u in (1 / 16, 6 / 16, 11 / 16, 14 / 16):             # on the mesh's own points, so none sinks in
         for v in (0.125, 0.75):
@@ -828,17 +840,21 @@ def scrap():
             up.append(rod("steel", 0.003, -0.0046, 0.0050, (x, y, z), "z", 0.0012, 6))
     for v in (0.25, 0.75):                                  # the stringers it was riveted to
         up.append(wire("steel", [Vector(face(u / 16, v)) + Vector((0, 0, 0.0125)) for u in range(1, 16)], 0.0056, 4))
-    t = put(up, (0.010, 0.030, 0.046), (20, 0, 8))
+    t = put(up, (-0.034, 0.030, 0.050), (20, 0, -7))
     t += put([skin("hull", panel(0.190, 0.120, 0.030, 8, -0.20, 0.013), 12, 6, 0.0045, back="graphite")], (-0.040, 0.026, 0.020), (-72, -10, 5))
     for at, turn, l in (((0.066, 0.040, -0.026), (10, 68, -24), 0.170), ((-0.066, 0.030, -0.050), (-14, -58, 20), 0.150)):      # ribs and their lightening holes
         rib = [slab("graphite", [(-l / 2, -0.016), (l / 2 - 0.018, -0.016), (l / 2, -0.002), (l / 2 - 0.010, 0.016), (-l / 2 + 0.008, 0.016)], 0.0050, bevel=0.0008)]
         cut(rib, [rod("dark", -0.02, 0.02, 0.0085, (0, 0, z), "x", sides=10) for z in (-l * 0.30, 0, l * 0.26)])
         t += put(rib + [box("graphite", (0.0170, 0.0040, l * 0.86), (0.0070, -0.0160, -l * 0.04), 0.0008)], at, turn)
-    t.append(wire("bright", [(0.128, 0.044, 0.010), (0.080, 0.030, -0.040), (0.040, 0.024, -0.066), (0.012, 0.028, -0.078), (-0.006, 0.046, -0.080), (-0.012, 0.076, -0.074)], 0.0105, 9))
-    t += put([lathe("steel", [(-0.008, 0.0150), (0.008, 0.0150), (0.008, 0.0080), (-0.008, 0.0080)], axis="y", sides=8)], (-0.0125, 0.078, -0.0735), (12, 0, 8))
-    t.append(gear("steel", 0.047, 11, 0.013, 0.015, (-0.074, 0.046, -0.078), (-66, 0, 14)))
-    t.append(spring("bright", 0.0165, 0.060, 4, 0.0032, (0.072, 0.0195, -0.090), (0, -14, -90), 8))
-    t += bolt("steel", (0.010, 0.0100, -0.112), (0, 30, 90), 0.032, 0.0054) + nut("steel", (0.052, 0, -0.124), (0, 0, 0), 0.0110)
+    # a big torn-off pipe elbow, its flange up, and the gear: pale, so they stand off the panel and the ribs
+    bend = [(0.000, 0.026, -0.066), (0.050, 0.026, -0.058)] + [(0.068 + 0.046 * math.sin(a), 0.026 + 0.046 * (1 - math.cos(a)), -0.055 + 0.012 * a) for a in (math.pi / 2 * k / 5 for k in range(6))] + [(0.118, 0.138, -0.028)]
+    t.append(wire("sawn", bend, 0.0215, 13))
+    t += put([lathe("sawn", [(-0.005, 0.0205), (-0.004, 0.0335), (0.005, 0.0335), (0.006, 0.0320), (0.006, 0.0175), (-0.005, 0.0175)], axis="y", sides=18), rod("dark", 0.0005, 0.0018, 0.0180, (0, 0, 0), "y", 0.0002, 14)]
+             + [rod("steel", 0.004, 0.0105, 0.0042, (0.0268 * math.cos(a), 0, 0.0268 * math.sin(a)), "y", 0.0010, 6) for a in (math.pi / 3 * k for k in range(6))], (0.118, 0.140, -0.0275), (8, 0, -4))
+    t += put([lathe("steel", [(-0.007, 0.0222), (-0.006, 0.0245), (0.006, 0.0245), (0.007, 0.0222)], axis="x", sides=12)], (0.030, 0.026, -0.0612), (0, 9, 0))
+    t.append(gear("sawn", 0.054, 11, 0.014, 0.017, (-0.076, 0.052, -0.092), (-66, 0, 14)))
+    t.append(spring("bright", 0.0165, 0.060, 3.5, 0.0032, (0.112, 0.0195, -0.104), (0, -14, -90)))
+    t += bolt("bright", (0.010, 0.0100, -0.122), (0, 30, 90), 0.032, 0.0054) + nut("bright", (0.044, 0, -0.130), (0, 0, 0), 0.0110)
     return put(t, turn=(0, 46, 0))
 
 
@@ -940,24 +956,45 @@ def plate():
 
 
 def steel():
-    """Steel billets: five long square bars in blue-black mill scale with bright sawn ends, stacked three and two, one strap orange and one dark. Base at the origin, up +Y, 0.14 m wide, 0.30 m long."""
+    """Steel: three square billets with a channel and an I-beam on them, in blue mill scale worn bright at the corners, the mill's mark rolled into their sides, sawn ends with an orange grade mark, one strap orange and one dark. Base at the origin, up +Y, 0.14 m wide, 0.30 m long and 0.11 m tall."""
     r, t = random.Random(8), []
     w, l = 0.043, 0.300
-    for i, (x, y) in enumerate(((-1, 0), (0, 0), (1, 0), (-0.5, 1), (0.5, 1))):
-        at, turn = (x * (w + 0.0010), (y + 0.5) * (w + 0.0004), r.uniform(-0.010, 0.010)), (90, 0, 0)
+    h = w + 0.0004
+
+    def beam(x0, y0, b0, h0, web, flange):
+        return [(x0 - b0 / 2, y0), (x0 + b0 / 2, y0), (x0 + b0 / 2, y0 + flange), (x0 + web / 2, y0 + flange * 1.35), (x0 + web / 2, y0 + h0 - flange * 1.35), (x0 + b0 / 2, y0 + h0 - flange),
+                (x0 + b0 / 2, y0 + h0), (x0 - b0 / 2, y0 + h0), (x0 - b0 / 2, y0 + h0 - flange), (x0 - web / 2, y0 + h0 - flange * 1.35), (x0 - web / 2, y0 + flange * 1.35), (x0 - b0 / 2, y0 + flange)]
+
+    def channel(x0, y0, b0, h0, k):
+        return [(x0 - b0 / 2, y0), (x0 + b0 / 2, y0), (x0 + b0 / 2, y0 + h0), (x0 + b0 / 2 - k, y0 + h0), (x0 + b0 / 2 - k * 1.3, y0 + k), (x0 - b0 / 2 + k * 1.3, y0 + k), (x0 - b0 / 2 + k, y0 + h0), (x0 - b0 / 2, y0 + h0)]
+
+    def bar(outline, end, off, long):
+        """A rolled section along z, with bright ends; `end` is the same section a hair smaller."""
+        o = [slab("scale", outline, long, bevel=0.0012, segments=1)] + [slab("saw", end, 0.0016, s * (long / 2 + 0.0004), bevel=0.0004) for s in (-1, 1)]
+        return put(o, (0, 0, off), (0, 90, 0))
+    for x in (-1, 0, 1):
+        at, turn = (x * (w + 0.0010), h / 2, r.uniform(-0.010, 0.010)), (90, 0, 0)
         t.append(loft("scale", [(-l / 2, w - 0.002, w - 0.002, 0.004), (-l / 2 + 0.001, w, w, 0.005), (l / 2 - 0.001, w, w, 0.005), (l / 2, w - 0.002, w - 0.002, 0.004)], 2, at=at, turn=turn))
         for s in (-1, 1):
-            t.append(loft("sawn", [(s * (l / 2 - 0.001), w - 0.005, w - 0.005, 0.004), (s * (l / 2 + 0.0012), w - 0.005, w - 0.005, 0.004), (s * (l / 2 + 0.0018), w - 0.007, w - 0.007, 0.003)], 2, at=at, turn=turn))
+            t.append(loft("saw", [(s * (l / 2 - 0.001), w - 0.005, w - 0.005, 0.004), (s * (l / 2 + 0.0012), w - 0.005, w - 0.005, 0.004), (s * (l / 2 + 0.0018), w - 0.007, w - 0.007, 0.003)], 2, at=at, turn=turn))
+            t.append(rod("orange", s * (l / 2 + 0.0010), s * (l / 2 + 0.0023), 0.0105, at, "z", 0.0003, 12))
+    ux, ub, uh, ix, ib, ih = 0.039, 0.050, 0.040, -0.028, 0.066, 0.064
+    t += bar(channel(ux, h, ub, uh, 0.0085), channel(ux, h + 0.0007, ub - 0.0014, uh - 0.0014, 0.0071), -0.006, 0.292)
+    t += bar(beam(ix, h, ib, ih, 0.0090, 0.0095), beam(ix, h + 0.0007, ib - 0.0014, ih - 0.0014, 0.0076, 0.0081), 0.005, 0.300)
+    # the mill's mark, rolled proud into the near sides: bars, a ring, bars
+    for x, y, k, z0 in ((-1.5 * w - 0.0010, h * 0.50, 1.0, 0.010), (ix - 0.0045, h + ih * 0.50, 0.95, -0.006)):
+        for z, long in ((-0.040, 0.0190), (-0.031, 0.0190), (0.026, 0.0190), (0.035, 0.0190), (0.044, 0.0110)):
+            t.append(box("sawn", (0.0022, long * k, 0.0040), (x, y, z0 + z * k), 0))
+        t.append(lathe("sawn", [(-0.0011, 0.0115 * k), (0.0011, 0.0110 * k), (0.0011, 0.0070 * k), (-0.0011, 0.0065 * k)], (x, y, z0 - 0.002), "x", 18))
     g = 0.0022
-    for mat, z in (("orange", -0.080), ("graphite", 0.085)):
-        # round the two rows: up the side, in over the shoulder, across the top
-        a, c, h = 1.5 * w + 0.0014, w + 0.0010, w + 0.0004
-        line = [(-a, 0.001), (-a, h * 0.97), (-c, 2 * h), (c, 2 * h), (a, h * 0.97), (a, 0.001)]
+    for mat, z in (("orange", -0.088), ("graphite", 0.092)):
+        a = 1.5 * w + 0.0014                                # round the stack: up the side, over the beam, over the channel
+        line = [(-a, 0.001), (-a, h), (ix - ib / 2, h + ih), (ix + ib / 2, h + ih), (ux - ub / 2 + 0.010, h + uh), (ux + ub / 2, h + uh), (a, h), (a, 0.001)]
         for (x0, y0), (x1, y1) in zip(line, line[1:]):
             m, d = ((x0 + x1) / 2, (y0 + y1) / 2), math.hypot(x1 - x0, y1 - y0)
             nx, ny = -(y1 - y0) / d, (x1 - x0) / d
-            t.append(box(mat, (d + g, g, 0.018), (m[0] + nx * g / 2, m[1] + ny * g / 2, z), 0.0006, (0, 0, math.degrees(math.atan2(y1 - y0, x1 - x0)))))
-        t.append(box("steel", (0.026, 0.0065, 0.024), (-0.012, 2 * h + 0.0042, z), 0.0014))
+            t.append(box(mat, (d + g, g, 0.018), (m[0] + nx * g / 2, m[1] + ny * g / 2, z), 0, (0, 0, math.degrees(math.atan2(y1 - y0, x1 - x0)))))
+        t.append(box("steel", (0.026, 0.0065, 0.024), (ix, h + ih + 0.0042, z), 0.0014))
     return t
 
 
@@ -1090,12 +1127,12 @@ def sorted_parts():
     for i in range(4):                                          # laid in a row, heads to one side
         t += bolt("steel" if i % 2 else "bright", (0.018, f + 0.0100, -0.110 + 0.0235 * i), (0, r.uniform(-5, 5), -90), 0.046, 0.0074)
     race = [(0, 0.0385), (0.016, 0.0385), (0.016, 0.0310), (0.0120, 0.0290), (0.0120, 0.0230), (0.016, 0.0210), (0.016, 0.0145), (0, 0.0145)]
-    t += put([lathe("bright", race, axis="y", sides=18)], (0.049, f, 0.066))
+    t += put([lathe("bright", race, axis="y", sides=28)], (0.049, f, 0.066))
     for i in range(8):                                          # its balls
         a = math.pi / 4 * i
         t.append(rod("copper", 0.0105, 0.0150, 0.0048, (0.049 + 0.0260 * math.cos(a), f, 0.066 + 0.0260 * math.sin(a)), "y", 0.0016, 6))
     for z in (0.044, 0.092):
-        t.append(spring("steel", 0.0175, 0.068, 4, 0.0040, (-0.080, f + 0.0205, z), (0, r.uniform(-6, 6), -90), 8))
+        t.append(spring("steel", 0.0175, 0.068, 3.5, 0.0036, (-0.080, f + 0.0205, z), (0, r.uniform(-6, 6), -90), 12))
     t += [box("enamel", (0.0030, 0.019, 0.074), (-0.0930, 0.0160, -0.050), 0.0010), box("dark", (0.0020, 0.0042, 0.046), (-0.0943, 0.0200, -0.056), 0), box("dark", (0.0020, 0.0032, 0.030), (-0.0943, 0.0125, -0.064), 0),
           box("orange", (0.0160, 0.0070, 0.072), (-0.1010, 0.0220, 0.056), 0.0026), box("orange", (0.0100, 0.0120, 0.0080), (-0.0955, 0.0190, 0.026), 0), box("orange", (0.0100, 0.0120, 0.0080), (-0.0955, 0.0190, 0.086), 0)]
     return t
