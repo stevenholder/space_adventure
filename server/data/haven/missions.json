@@ -24,11 +24,12 @@
     },
     {
       "id": "mission.scout.outpost",
-      "type": "scout",
-      "name": "Lost freight",
-      "text": "Leave by the west gate and head northwest. Scout the old scrapyard 420 m from port. Look for the tower and salvage the wrecks.",
-      "poi": "outpost",
-      "reward": 75,
+      "type": "fetch",
+      "name": "Lost Freight",
+      "text": "Collect 10 scrap and bring it to Vex or Oru. The freight went down at the old scrapyard: west gate, then 420 m northwest to the tower. Salvage the wrecks there.",
+      "item": "mat.scrap",
+      "count": 10,
+      "reward": 200,
       "board": true,
       "starter": true
     },
