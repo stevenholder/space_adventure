@@ -1121,11 +1121,14 @@ through the canopy, the world.
   the `seat.passenger.i` node; orientation = the client's `look_dir`,
   clamped 1° off ±(ship up) — the M1 clamp applied to the camera's up, which
   for a seated player is the ship's up, not radial.
+  The look belongs to the cabin: when the ship turns, climbs or rolls it goes
+  along, and the mouse looks about from there. Getting in or out turns nothing.
 - **Prediction:** the pilot predicts the ship with `stepShip` (the client
   has the same rules; conformance criterion 6 keeps Go and TS in step) and
   reconciles by replay exactly like the M1 body (snap to the snapshot's
   pos/quat/vel, re-run the buffered inputs). Every other client interpolates
-  the ship from snapshots (~100 ms buffer) like a remote entity; a local
+  the ship from snapshots (~100 ms buffer) like a remote entity, with its
+  whole rotation (a rover's too: it leans with the ground); a local
   passenger rides the interpolated ship — no prediction for a seated body.
 - **HUD (DOM; the diegetic cockpit HUD stays a later option):** ship speed
   while seated (|ship vel|), "press E to board <name>" on foot within

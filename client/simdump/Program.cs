@@ -750,6 +750,25 @@ internal static partial class Program
         double after = TimelineX(jit.Interpolate(0.58), 1);
         Check("a late packet barely moves the render clock",
             Math.Abs(after - (before + 0.6) + 0.03) < 0.01, $"before {before} after {after}");
+
+        // A ship's roll comes along, also with the nose straight up, where
+        // the nose alone does not say it (#352).
+        var ship = new SnapshotTimeline { OneWaySeconds = 0 };
+        for (uint t = 10; t <= 12; t++)
+        {
+            Snapshot snap = TimelineSnap(t, (1u, 0f));
+            double roll = (t - 10) * 0.1;
+            Vec3 up = new Vec3(0, 1, 0), wing = new Vec3(Math.Cos(roll), 0, Math.Sin(roll));
+            Quat q = Quat.FromBasis(wing, Vec3.Cross(up, wing), up); // nose straight up
+            (snap.Entities[0].QuatX, snap.Entities[0].QuatY, snap.Entities[0].QuatZ, snap.Entities[0].QuatW) = ((float)q.X, (float)q.Y, (float)q.Z, (float)q.W);
+            ship.Add(snap, (t - 10) * 0.05);
+        }
+        foreach (var kv in ship.Interpolate(0.125))
+        {
+            Vec3 nose = Quat.Rotate(kv.Value.Rot, new Vec3(0, 0, 1)), wing = Quat.Rotate(kv.Value.Rot, new Vec3(1, 0, 0));
+            Check("a ship's roll is drawn, nose straight up too", nose.Y > 0.9999 && Math.Abs(Math.Atan2(wing.Z, wing.X) - 0.05) < 1e-3,
+                $"nose {nose.Y:F4}, roll {Math.Atan2(wing.Z, wing.X):F4}");
+        }
     }
 
     // ---- drawn pose of a predicted body (Smoothing.cs) ----------------------

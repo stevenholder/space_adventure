@@ -99,7 +99,7 @@ namespace SpaceAdventure.Game
 
         // ponytail: nlerp, not slerp -- the arcs are one 50 ms tick or a small
         // correction, where the speed error is invisible.
-        private static Quat Nlerp(Quat a, Quat b, double t)
+        internal static Quat Nlerp(Quat a, Quat b, double t)
         {
             double dot = a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W;
             double s = dot < 0 ? -1 : 1; // shortest way round

@@ -27,6 +27,7 @@ namespace SpaceAdventure.Game
     {
         public Vec3 Pos;
         public Vec3 Facing;
+        public Quat Rot; // all of it: a ship or a rover also pitches and rolls
         public Vec3 Vel; // the newest row's; extrapolation only
         public ushort Health;
         public bool Dead;
@@ -97,6 +98,7 @@ namespace SpaceAdventure.Game
                 {
                     Pos = new Vec3(e.PosX, e.PosY, e.PosZ),
                     Facing = FacingOf(e),
+                    Rot = RotOf(e),
                     Vel = new Vec3(e.VelX, e.VelY, e.VelZ),
                     Health = e.Health,
                     Dead = e.Dead,
@@ -194,6 +196,7 @@ namespace SpaceAdventure.Game
                     // drew every seated remote standing on its vehicle.
                     p.Pos = Lerp(from.Pos, p.Pos, k);
                     p.Facing = Lerp(from.Facing, p.Facing, k);
+                    p.Rot = RenderSmoother.Nlerp(from.Rot, p.Rot, k);
                 }
                 _out[kv.Key] = p;
             }
@@ -214,9 +217,10 @@ namespace SpaceAdventure.Game
         /// </summary>
         public static Vec3 FacingOf(EntityRow e)
         {
-            if (e.QuatX == 0 && e.QuatY == 0 && e.QuatZ == 0 && e.QuatW == 0) return new Vec3(0, 0, 1);
-            var q = new Quat(e.QuatX, e.QuatY, e.QuatZ, e.QuatW);
-            return Quat.Rotate(q, new Vec3(0, 0, 1));
+            return Quat.Rotate(RotOf(e), new Vec3(0, 0, 1));
         }
+
+        private static Quat RotOf(EntityRow e) =>
+            e.QuatX == 0 && e.QuatY == 0 && e.QuatZ == 0 && e.QuatW == 0 ? Quat.Identity : new Quat(e.QuatX, e.QuatY, e.QuatZ, e.QuatW);
     }
 }

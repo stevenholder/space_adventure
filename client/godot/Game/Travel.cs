@@ -468,25 +468,33 @@ public partial class Boot
         _net.Send(Encode.Board(theirs.Id, 2));
         if (!await Until(() => _seat == 2, 5)) { End("no seat"); return; }
         GD.Print("travel: aboard");
-        if (!await Until(() => _here?.Space == true, 90)) { End("not in space"); return; }
+        await Until(() => false, .5); // seated, and looking out
+        var watch = new CockpitWatch(this);
+        if (!await Until(() => { watch.Frame(); return _here?.Space == true; }, 90)) { End("not in space"); return; }
         if (Flag("-rigCruise")) // to see the pilot cruise, and drop out of it
         {
-            var watch = new CockpitWatch(this);
             bool Cruising() => _views.TryGet(_seatVehicle, out EntityView s) && s.Cruising;
             if (!await Until(() => { watch.Frame(); return Cruising(); }, 60)) { End("no cruise seen"); return; }
             Vec3 from = Frame.Where(_camera.GlobalPosition);
             if (!await Until(() => { watch.Frame(); return !Cruising(); }, 400)) { End("no end of it seen"); return; }
             await Until(() => { watch.Frame(); return false; }, 3);
             GD.Print($"travel: rode {(Frame.Where(_camera.GlobalPosition) - from).Length:F0} m in cruise, seat {_seat}, cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture)");
-            End(_seat == 2 ? null : "lost the seat");
+            End(_seat != 2 ? "lost the seat" : Steady(watch));
             return;
         }
-        await Until(() => false, 2);
+        await Until(() => { watch.Frame(); return false; }, 2);
         GD.Print($"travel: party {string.Join(", ", _partyState.Members.Select(m => $"{m.name} {PartyState.Where(m, _character.Defs.Places)}".Trim()))}");
-        if (!await Until(() => _here?.Space == false, 90)) { End("not back"); return; }
-        await Until(() => false, 1);
+        if (!await Until(() => { watch.Frame(); return _here?.Space == false; }, 90)) { End("not back"); return; }
+        await Until(() => { watch.Frame(); return false; }, 1);
         GD.Print($"travel: ride: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, seat {_seat}, party {(party ? "kept" : "lost")}");
-        End(_seat == 2 && party ? null : "lost the seat or the party");
+        End(_seat == 2 && party ? Steady(watch) : "lost the seat or the party");
+    }
+
+    /// <summary>What a passenger saw of the cabin, or null when it stood still around them.</summary>
+    private static string Steady(CockpitWatch watch)
+    {
+        GD.Print($"travel: the cabin moves {watch.Turned * 1000:F2} mm in the picture, the ship spins {Math.Max(0, watch.Spun):F1} degrees too far, {watch.Frames} frames");
+        return watch.Turned > .05 ? "the view turns against the cabin" : watch.Spun > 5 ? "the ship spins round its passengers" : null;
     }
 
     private bool OnDeck => _terrain.At(_predictor.State.Pos).Deck != null;
@@ -574,12 +582,16 @@ public partial class Boot
         private readonly Boot _boot;
         private Vector3? _last, _lastEye;
         public double Worst, Turned;
+        /// <summary>How far the hull turned in one frame beyond what a ship can, in degrees (#352).</summary>
+        public double Spun;
+        private Basis? _lastHull;
+        private ulong _clock;
         public int Frames;
         public CockpitWatch(Boot boot) => _boot = boot;
 
         public void Frame()
         {
-            if (!_boot._views.TryGet(_boot._seatVehicle, out EntityView ship) || ship.Root == null) { _last = _lastEye = null; return; }
+            if (!_boot._views.TryGet(_boot._seatVehicle, out EntityView ship) || ship.Root == null) { _last = _lastEye = null; _lastHull = null; return; }
             Vector3 seen = _boot._camera.GlobalTransform.AffineInverse() * ship.Root.GlobalPosition;
             Vector3 eye = ship.Root.GlobalTransform.AffineInverse() * _boot._camera.GlobalPosition;
             if (_last is Vector3 was && (seen - was).Length() is var turn && turn > Turned)
@@ -588,6 +600,16 @@ public partial class Boot
                 if (turn > .1) GD.Print($"travel: the view turns {turn:F2} m in frame {Frames}, eye basis {_boot._camera.GlobalBasis.Z}, hull {ship.Root.GlobalBasis.Z}, cruising {ship.Cruising}, {(Where: _boot._ship.State.Vel.Length, Seat: _boot._seat)}");
             }
             if (_lastEye is Vector3 at) Worst = Math.Max(Worst, (eye - at).Length());
+            ulong clock = Time.GetTicksUsec();
+            Basis hull = ship.Root.GlobalBasis.Orthonormalized();
+            if (_lastHull is Basis had)
+            {
+                double spun = Mathf.RadToDeg(new Quaternion(had).AngleTo(new Quaternion(hull)) - FlightRules.AngvelMax * (clock - _clock) / 1e6);
+                if (spun > 5 && spun > Spun) GD.Print($"travel: the ship spins {spun:F0} degrees in frame {Frames}, nose {hull.Z}");
+                Spun = Math.Max(Spun, spun);
+            }
+            _lastHull = hull;
+            _clock = clock;
             _last = seen;
             _lastEye = eye;
             Frames++;
