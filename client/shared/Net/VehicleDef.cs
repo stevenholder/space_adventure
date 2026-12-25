@@ -57,6 +57,8 @@ namespace SpaceAdventure.Net
         /// <summary>How many of the first seats belong to an NPC crew.</summary>
         [JsonProperty("crew")] public int Crew { get; set; }
         [JsonProperty("hull")] public HullDef Hull { get; set; }
+        /// <summary>How a ground vehicle drives.</summary>
+        [JsonProperty("drive")] public DriveNumbers Drive { get; set; } = new DriveNumbers();
         /// <summary>The hold in kg, 0 for none.</summary>
         [JsonProperty("cargo")] public double Cargo { get; set; }
         /// <summary>Seconds to break in, 0 for no lock.</summary>

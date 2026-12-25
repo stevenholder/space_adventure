@@ -213,6 +213,7 @@ const fwdOf = () => { const up = norm(rover().pos); return norm(tangent(quatRota
 let offSign = -1 // C32's direction: away from the scarp
 const scarp = nearestScarp(norm(rover().pos))
 const scarpFrom = rover().pos.slice(), toScarp = arc(scarpFrom, scarp)
+const coast = async () => { for (let i = 0; i < 60 && Math.hypot(...rover().vel) > 0.01; i++) { a.ws.send(input(0, 0, [0, 0, 1], 0, a.seq++, 2)); await sleep(50) } }
 for (const t0 = Date.now(); slopeAt() <= 40 && Date.now() - t0 < 90000;) {
   const up = norm(rover().pos), f = fwdOf(), to = norm(tangent(scarp, up))
   // On past the point once it is close: the momentum carries the rover up.
@@ -221,7 +222,14 @@ for (const t0 = Date.now(); slopeAt() <= 40 && Date.now() - t0 < 90000;) {
   await sleep(50)
 }
 console.log(`drove ${dist(rover().pos, scarpFrom).toFixed(0)} m to the scarp, ${toScarp.toFixed(0)} m off`)
-for (let i = 0; i < 60 && Math.hypot(...rover().vel) > 0.01; i++) { a.ws.send(input(0, 0, [0, 0, 1], 0, a.seq++, 2)); await sleep(50) }
+await coast()
+// At full speed it may coast on over the steep part, by a line that hangs on the
+// first second of the drive: then back onto it, at a walk.
+for (const t0 = Date.now(); slopeAt() <= 40 && Date.now() - t0 < 15000;) {
+  a.ws.send(input(Math.hypot(...rover().vel) < 1 ? -0.3 : 0, 0, [0, 0, 1], 0, a.seq++, 2))
+  await sleep(50)
+}
+await coast()
 const steepSlope = slopeAt()
 check('the rover stands on the scarp, past drive_slope_max 40°', steepSlope > 40, `${steepSlope.toFixed(1)}°`)
 if (steepSlope > 40) {

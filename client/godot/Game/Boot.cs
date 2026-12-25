@@ -1692,6 +1692,7 @@ namespace SpaceAdventure.Game
                 double throttle = li.MoveY, steer = li.MoveX;
                 _rover.Colliders = WithMovingBodies(_seatVehicle);
                 _rover.Hull = VehicleOf(_seatVehicle)?.Spheres;
+                _rover.Numbers = VehicleOf(_seatVehicle)?.Drive;
                 _rover.Apply(_seq, throttle, steer);
                 _net.Send(Encode.Input((float)throttle, (float)steer, 0, 0, 0, 0, _seq, 2));
                 return;

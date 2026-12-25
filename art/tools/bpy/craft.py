@@ -1216,15 +1216,15 @@ def write_glb(key):
     return path
 
 
-def write_row(row):
-    """Put the asset in the manifest, in its old place or after the last ship."""
+def write_row(row, after='ship.'):
+    """Put the asset in the manifest, in its old place or after the last of its kind."""
     manifest = art / 'manifest.json'
     doc = json.loads(manifest.read_text(encoding='utf8'))
     ids = [r['id'] for r in doc['assets']]
     if row['id'] in ids:
         doc['assets'][ids.index(row['id'])] = row
     else:
-        doc['assets'].insert(max(i for i, k in enumerate(ids) if k.startswith('ship.')) + 1, row)
+        doc['assets'].insert(max(i for i, k in enumerate(ids) if k.startswith(after)) + 1, row)
     manifest.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + '\n', encoding='utf8')
 
 

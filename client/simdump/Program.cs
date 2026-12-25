@@ -2047,6 +2047,7 @@ internal static partial class Program
 
         SpaceAdventure.Sim.Collider[] solid = null;
         SpaceAdventure.Sim.Collide.HullSphere[] hull = null;
+        DriveNumbers numbers = null;
         int tick = 0;
         var outBuf = new StringBuilder();
         foreach (string line in File.ReadLines(scriptPath))
@@ -2059,7 +2060,7 @@ internal static partial class Program
             if (doc.RootElement.TryGetProperty("course", out var ce))
             {
                 var def = VehicleRow(ce.GetProperty("vehicle").GetString());
-                hull = def.Spheres;
+                (hull, numbers) = (def.Spheres, def.Drive);
                 solid = ColliderRows(Newtonsoft.Json.JsonConvert.DeserializeObject<CollideJson[]>(ce.GetProperty("colliders").GetRawText()));
             }
             if (doc.RootElement.TryGetProperty("start", out var se))
@@ -2078,7 +2079,7 @@ internal static partial class Program
                 ie.GetProperty("throttle").GetDouble(),
                 ie.GetProperty("steer").GetDouble(),
                 field, Rules.DT,
-                ie.TryGetProperty("eff_mult", out var dem) ? dem.GetDouble() : 0, solid, hull);
+                ie.TryGetProperty("eff_mult", out var dem) ? dem.GetDouble() : 0, solid, hull, numbers);
 
             outBuf.Append("{\"tick\":").Append(tick)
                   .Append(",\"pos\":[").Append(F(s.Pos.X)).Append(',').Append(F(s.Pos.Y)).Append(',').Append(F(s.Pos.Z))

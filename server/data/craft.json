@@ -1242,6 +1242,7 @@
     }
   },
   "skip": [
+    "vehicle.truck.neutral",
     "mat.ore.iron",
     "mat.ore.copper",
     "mat.scrap",

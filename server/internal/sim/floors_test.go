@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/terrain"
 )
@@ -338,4 +339,52 @@ func TestDisembarkOnADeck(t *testing.T) {
 	if _, y, _, _ := out(c.rover(0, 0, from+20, 0)); math.Abs(y) > .1 {
 		t.Errorf("under the deck: out at y %.2f", y)
 	}
+}
+
+// The freight truck by its own numbers (vehicles.json drive): slower away,
+// faster in the end, wide in a turn, and its brake is not its reverse.
+func TestTruckDrivesByItsRow(t *testing.T) {
+	reg, err := defs.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := flatField(50000)
+	run := func(id string) (away, top, turn, brake float64) {
+		v := NewVehicleState(reg.Vehicles[id])
+		s := SpawnState(f)
+		up := terrain.Normalize(s.Pos)
+		e := &Ent{Kind: EntityKind(protocol.EntityTypeVehicle), Pos: [3]float64(s.Pos), Data: v,
+			Quat: [4]float64(QuatFromBasis(terrain.Cross(up, s.Facing), up, s.Facing))}
+		drive := func(throttle, steer float64, ticks int) {
+			for range ticks {
+				v.Throttle, v.Steer = throttle, steer
+				StepRover(e, DT, StepCtx{Terrain: f})
+			}
+		}
+		drive(1, 0, 20)
+		away = Vec(e.Vel).Len()
+		drive(1, 0, 200)
+		top = Vec(e.Vel).Len()
+		was := Rotate(Quat(e.Quat), Vec{0, 0, 1})
+		drive(1, 1, 20)
+		turn = math.Acos(was.Dot(Rotate(Quat(e.Quat), Vec{0, 0, 1})))
+		drive(1, 0, 100)
+		drive(-1, 0, 20)
+		return away, top, turn, top - Vec(e.Vel).Len()
+	}
+	near := func(what string, got, want float64) {
+		if math.Abs(got-want) > 0.02*want {
+			t.Errorf("%s %.3f, want %.3f", what, got, want)
+		}
+	}
+	away, top, turn, brake := run("vehicle.truck.neutral")
+	near("after a second", away, 3.5)
+	near("top speed", top, 18)
+	near("a second's turn", turn, 0.7)
+	near("a second's braking", brake, 6)
+	away, top, turn, brake = run("vehicle.rover")
+	near("rover: after a second", away, AccelDrive)
+	near("rover: top speed", top, VmaxDrive)
+	near("rover: a second's turn", turn, SteerRate)
+	near("rover: a second's braking", brake, AccelDrive/2)
 }

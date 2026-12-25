@@ -867,7 +867,14 @@ shaft stands where a nacelle turns.
 the same way: `--maker default|switchback|rivet|lumen`, `--draft`, `--fast`. It writes `ships/scout.glb` or
 `ships/scout_<maker>.glb` and the manifest row. It stops if anything leaves the box of the contract.
 
-What both craft are made of is in `tools/bpy/craft.py`: paints by role, lamps, the drawing tools, emblems,
+## The freight truck
+
+`tools/bpy/truck.py` (`--draft`, `--fast`) builds `vehicle.truck.neutral.v1`: six wheels, a cab modelled inside and
+out, two cases of freight. It writes `vehicles/truck.neutral.v1.glb` and the manifest row. The seats, the eye and
+the measures are the same numbers as in the truck's row of `server/data/vehicles.json`. The driver's wheel
+and display are `vehicle.cockpit.v1`, hung on its `cockpit` node as in the other ground vehicles.
+
+What these craft are made of is in `tools/bpy/craft.py`: paints by role, lamps, the drawing tools, emblems,
 the bake and the export. A bake is drawn at twice the size of the atlas and halved, so slanted edges come
 out smooth.
 
