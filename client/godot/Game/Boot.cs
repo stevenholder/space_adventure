@@ -934,6 +934,13 @@ namespace SpaceAdventure.Game
                 return;
             }
 
+            if (Arg("-landReview") != null)
+            {
+                AddChild(new LandReview());
+                SetProcess(false);
+                return;
+            }
+
             if (Flag("-selftest"))
             {
                 GetTree().Quit(SelfTest());
@@ -1135,6 +1142,7 @@ namespace SpaceAdventure.Game
             _record?.GetRecording()?.SaveToWav(Arg("-recordAudio"));
             Godot.Input.MouseMode = Godot.Input.MouseModeEnum.Visible;
             if (!AssetRegistry.FinishReading(5000)) GD.Print("quit: still reading a model");
+            if (!WorldFiles.Finish(5000) || !Land.Finish(5000)) GD.Print("quit: still at work on the land");
             // The self-test leaves at the worst moment: much garbage just found, none of it cleaned up.
             if (Flag("-selftest")) GC.Collect(2, GCCollectionMode.Forced, true);
             StopCollecting();
@@ -1223,6 +1231,7 @@ namespace SpaceAdventure.Game
 
             DrainNetwork();
             TravelFrame();
+            LandFrame();
             if (CharacterRefused()) { CloseStation(); return; }
             if (SentAway() || WaitingInLine(delta)) return;
             if (WaitingForWorld()) return;
@@ -1813,7 +1822,7 @@ namespace SpaceAdventure.Game
                     _orbitalDeployed = false;
                     _serverNotice = null; // a new world: that restart is over
                     TerrainMsg t = Decode.Terrain(frame.Reader);
-                    _drawnField = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
+                    _drawnField = Ground(t);
                     _groundCame = true;
                     UseGround();
                     LoadStage(BuildWorld());
@@ -2253,17 +2262,20 @@ namespace SpaceAdventure.Game
             }
             yield return 20;
             var surface = new ArrayMesh();
-            foreach (int stage in TerrainMesh.Build(surface, _drawnField, _material))
-                yield return stage;
+            if (_drawnField.Fine == null)
+                foreach (int stage in TerrainMesh.Build(surface, _drawnField, _material))
+                    yield return stage;
             _planet?.QueueFree();
             _planet = new MeshInstance3D { Name = "Planet", Mesh = surface };
             _scenery.AddChild(_planet);
+            StandLand();
             yield return 35;
             UseGround();
             // Scatter is pure in (terrain, world_seed), so it can only run
             // once the terrain has landed -- which is here, and not earlier.
-            _rocks.Build(_drawnField, _net.WorldSeed);
+            if (_drawnField.Fine == null) _rocks.Build(_drawnField, _net.WorldSeed);
             yield return 42;
+            if (_drawnField.Fine != null) foreach (int stage in Fill()) yield return stage;
             _worldBuilt = true;
             _rigArmed = Flag("-rigArmed");
             _rigHold = Arg("-rigHold");

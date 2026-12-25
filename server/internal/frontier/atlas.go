@@ -71,7 +71,7 @@ func atlas(x, y, shelf float64) (l land) {
 	l.polar = (r - 31 + f*17) * m
 	l.mountain = math.Abs(f+.2*math.Sin(X*.12))*.65 + math.Max(0, 1-math.Abs(r-43-10*math.Sin(lon*3))/21)*.7 +
 		math.Max(0, 1-math.Abs(X-29-9*math.Cos(Y*.1))/13)*.52
-	l.red = math.Max(0, math.Min(1, (X+Y*.48-10)/45+f*.55))
+	l.red = math.Max(0, math.Min(1, (X+Y*.48-38)/42+f*.55))
 	l.wet = math.Max(0, math.Min(1, (-X-10)/46+f*.7))
 	l.noise = f
 	return l
