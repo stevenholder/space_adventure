@@ -66,6 +66,7 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders`, `props`) |
 | `0x0018` | `queue` | S→C | UTF-8 JSON through end of frame. Where the player stands in a line: the login line, from the gateway, before `hello_ack`; or the one in front of a full place, for everybody aboard a ship that waits there; `place`, `seconds` and the rest are explained there. Only to a client that connected with `?queue=1` ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire") |
 | `0x0019` | `snapshot_delta` | S→C | "Snapshots that carry only what changed" below. Only to a client that connected with `?delta=1`, instead of `snapshot` |
+| `0x001A` | `pack` | S→C | UTF-8 JSON through end of frame, not built yet: the file with a place's ground, water, colliders and props ([FRONTIER.md](FRONTIER.md) "The world file"). Only to a client that connected with `?pack=1` |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 

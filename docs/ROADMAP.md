@@ -2988,6 +2988,12 @@ Built behind the mesh, which production runs since #455.
 | Shuttles | the pairing of Haven's lines, every 4 minutes, free | one maker for all |
 | Sunlight | the sun never stands lower than 25 degrees under a sky | dark sides, or planets that turn |
 
+## The Contested Frontier, 5 km (#128, decided 2026-12-25; defaults open to review)
+
+The owner approved building the planet of `docs/visual/frontier`, and the decisions, the order of work and
+the shared contract are in [FRONTIER](FRONTIER.md). It is built as place `frontier` beside the live
+`conflict` and replaces it only with the owner's approval.
+
 ## Moves, shown actions and dragging (#496, decided 2026-12-25; defaults open to review)
 
 The owner decided: build every animation other players cannot see yet, reload first; a weapon swap has an
