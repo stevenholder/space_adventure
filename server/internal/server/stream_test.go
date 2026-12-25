@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"runtime"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -194,13 +194,17 @@ func TestStreamSecondLogin(t *testing.T) {
 		t.Fatal("not the same body")
 	}
 	a.ws.conn.SetReadDeadline(time.Now().Add(testTimeout))
+	read, size, began := 0, 0, time.Now()
 	for err := error(nil); err == nil; {
-		if _, _, err = a.ws.conn.ReadMessage(); os.IsTimeout(err) {
-			stacks := make([]byte, 1<<20) // it only happens in CI (#297): who is waiting for what?
-			t.Fatalf("the old connection is still open; the body's is %p, quiet %v\n%s", c.link.Load(), c.link.Load().quiet(),
-				stacks[:runtime.Stack(stacks, true)])
+		var data []byte
+		if _, data, err = a.ws.conn.ReadMessage(); os.IsTimeout(err) {
+			socks, _ := exec.Command("ss", "-tnoi").CombinedOutput() // it only happens in CI (#297)
+			t.Fatalf("the old connection is still open after %v, %d frames, %d bytes: %v\nold %v, new %v, the body's %v\n%s", time.Since(began), read, size, err,
+				a.ws.conn.LocalAddr(), b.ws.conn.LocalAddr(), c.link.Load().conn.RemoteAddr(), socks)
 		}
+		read, size = read+1, size+len(data)
 	}
+	t.Logf("closed after %v, %d frames, %d bytes", time.Since(began), read, size)
 	time.Sleep(200 * time.Millisecond) // the old reader has ended
 	if !inWorld(s, b.id) || c.link.Load() == nil {
 		t.Fatal("the end of the old connection took the body along")
@@ -342,5 +346,12 @@ func TestStreamTraining(t *testing.T) {
 		stationRead(t, ws)
 		lose(ws)
 		waitRelease(t, s, kade)
+	}
+}
+
+// TEMPORARY (#297): more samples from CI.
+func TestStreamSecondLoginAgain(t *testing.T) {
+	for range 8 {
+		t.Run("", TestStreamSecondLogin)
 	}
 }
