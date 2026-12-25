@@ -583,7 +583,7 @@ no `arrival_id` without its committed transfer.
 | `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres |
 | `SA_MESH_PLACE` | the place it holds, one per process so far. Default: `haven`. `space` is open space; any other place loads Haven's world |
 | `SA_MESH_ADDR` | where gateways and other hosts reach it |
-| `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it |
+| `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it; that changes with [PLAYER-LIMITS](PLAYER-LIMITS.md) |
 | `SA_MESH_TRAVEL=0` | no ship leaves this host; its border is a wall. Ships from others still arrive |
 
 What differs from a single host, all in `server/internal/server/mesh.go`:
@@ -1096,7 +1096,7 @@ Answered by Steven on 2026-12-23, on #263.
 |---|---|---|
 | Q1 | Seamless flight, or a visible transition? | Seamless, with no loading screens. The world has real distance, and travel is felt |
 | Q2 | May a crew split up? | Everyone aboard goes together or nobody does. To stay behind, leave the ship first |
-| Q3 | Destination full: refuse, or queue? | Refuse with the reason and keep flying. A queue later, if full places turn out to be common |
+| Q3 | Destination full: refuse, or queue? | Refuse with the reason and keep flying. A queue later, if full places turn out to be common. **2026-12-25:** queue; contract in [PLAYER-LIMITS](PLAYER-LIMITS.md), not built yet |
 | Q4 | Entering the conflict world | No warning. A notice that the world changed, and nothing else |
 | Q5 | Characters and buildings on today's world | A character wipe. Nothing is carried over to Haven. It happens at Haven's launch. Accounts stay |
 | Q6 | How long does a party keep a disconnected member? | Two minutes |
