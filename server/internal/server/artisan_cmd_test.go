@@ -60,7 +60,7 @@ func lookAt(w *cmdWorld, height float64) {
 }
 
 func run(w cmdWorld, op uint16, body string) (uint8, map[string]any) {
-	res := handleCmd(newCmdRate(time.Now()), time.Now(), protocol.Cmd{Seq: 1, Opcode: op, Data: []byte(body)}, w)
+	res := handleCmd(time.Now(), protocol.Cmd{Seq: 1, Opcode: op, Data: []byte(body)}, w)
 	var m map[string]any
 	if len(res.Data) > 0 {
 		_ = json.Unmarshal(res.Data, &m)

@@ -779,6 +779,13 @@ inventory, equipping, reloading, and later looting.
   Excess gets `status` 4 and is not executed. This is a trust boundary — a
   purchase loop is otherwise free to hammer the store — so the limit is
   enforced regardless of what the client believes it sent.
+  It is one budget for every opcode except `chat` (its own, above), checked
+  before anything else about the cmd. `board` and `disembark` take from the
+  same budget; past it they answer `seat_result` invalid.
+- **Limits on what a client sends:** 300 frames per connection per second,
+  burst 1500, of all kinds together (defaults chosen, open to review). A game
+  sends about 30, and a stalled line can deliver at most 10 s of them at once.
+  Past it the connection is closed (protocol error), by the gateway or the host.
 - **Every rule is re-checked server-side**, including ones the client also
   checks: interaction range, affordability, item existence, stock. A client
   range check is a UI affordance, never a gate.

@@ -12,7 +12,6 @@ package server
 import (
 	"encoding/json"
 	"math"
-	"time"
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/protocol"
@@ -183,9 +182,6 @@ func (s *Server) announceXP(c *client, results []xpResult) {
 
 // skillsCmd answers OpSkills with the whole sheet.
 func (s *Server) skillsCmd(c *client, req protocol.Cmd) protocol.CmdResult {
-	if !c.rate.allow(time.Now()) {
-		return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRateLimited}
-	}
 	var xp map[string]int64
 	var discovered []string
 	c.ident.Mutate(func(p *store.Player) {

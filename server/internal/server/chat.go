@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/rate"
 )
 
 // Chat limits (GDD "Chat (Phase 20)").
@@ -17,8 +18,8 @@ const (
 // newChatRate is the per-connection chat bucket: burst 3, one line a
 // second. Separate from the general cmd bucket, so chatting never costs a
 // shop cmd and shop cmds never silence chat.
-func newChatRate(now time.Time) *cmdRate {
-	return &cmdRate{tokens: chatRateBurst, last: now, hz: chatRateHz, burst: chatRateBurst}
+func newChatRate(now time.Time) *rate.Bucket {
+	return rate.New(chatRateHz, chatRateBurst, now)
 }
 
 // chatCmd is OpChat: {"text": "..."}. Order follows handleCmd: the bucket
@@ -28,7 +29,7 @@ func newChatRate(now time.Time) *cmdRate {
 // only chatLines counts it.
 func (s *Server) chatCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	res := protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode}
-	if !c.chatRate.allow(time.Now()) {
+	if !c.chatRate.Allow(time.Now()) {
 		res.Status = protocol.StatusRateLimited
 		return res
 	}

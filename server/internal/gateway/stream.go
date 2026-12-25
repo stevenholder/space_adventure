@@ -11,6 +11,7 @@ import (
 
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/rate"
 )
 
 const (
@@ -167,6 +168,7 @@ func (p *stream) over() bool {
 
 // fromClient carries the player's frames, through the gate.
 func (p *stream) fromClient() {
+	frames := rate.Frames(time.Now())
 	for {
 		_, data, err := p.client.ReadMessage()
 		if err != nil {
@@ -187,8 +189,8 @@ func (p *stream) fromClient() {
 			p.end("lost")
 			return // drop closes the host's side without a word
 		}
-		if protocol.TypeOf(data) == protocol.MsgHello {
-			// It would have a token in it, and the protocol has only one.
+		if protocol.TypeOf(data) == protocol.MsgHello || !frames.Allow(time.Now()) {
+			// A hello would have a token in it, and the protocol has only one.
 			p.end("refused")
 			sayClose(p.client, websocket.CloseProtocolError, "")
 			return

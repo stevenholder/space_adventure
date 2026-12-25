@@ -28,7 +28,7 @@ func TestVendorDailyCap(t *testing.T) {
 	w.DailyLeft = func(item string, limit int) int { return s.dailyLeftLocked("kade", item, limit, now) }
 	buy := func(seq uint16, qty int) protocol.CmdResult {
 		t.Helper()
-		return handleCmd(newCmdRate(now), now, protocol.Cmd{Seq: seq, Opcode: protocol.OpShopBuy,
+		return handleCmd(now, protocol.Cmd{Seq: seq, Opcode: protocol.OpShopBuy,
 			Data: []byte(`{"npc":1,"item":"widget","qty":` + strconv.Itoa(qty) + `}`)}, w)
 	}
 	r := buy(1, 3)

@@ -62,7 +62,7 @@ func TestBenchOfflineTray(t *testing.T) {
 	}
 	when := time.UnixMilli(w.Player.BenchOrder.ReadyMS + 1000)
 	take := func() bool {
-		result := handleCmd(newCmdRate(when), when, protocol.Cmd{Seq: 1, Opcode: protocol.OpCraft, Data: []byte(collect)}, w)
+		result := handleCmd(when, protocol.Cmd{Seq: 1, Opcode: protocol.OpCraft, Data: []byte(collect)}, w)
 		return result.Status == protocol.StatusOK
 	}
 	owner := w.Player
@@ -93,7 +93,7 @@ func TestBenchOfflineTray(t *testing.T) {
 	}
 	when = time.UnixMilli(w.Player.ForgeOrder.ReadyMS + 1000)
 	fetch := func() uint8 {
-		return handleCmd(newCmdRate(when), when, protocol.Cmd{Seq: 1, Opcode: protocol.OpCraft, Data: []byte(`{"npc":5,"collect":true}`)}, w).Status
+		return handleCmd(when, protocol.Cmd{Seq: 1, Opcode: protocol.OpCraft, Data: []byte(`{"npc":5,"collect":true}`)}, w).Status
 	}
 	if fetch() != protocol.StatusOK {
 		t.Fatal("offline forge pickup refused")
@@ -119,7 +119,7 @@ func TestBenchQueue(t *testing.T) {
 	var xp int
 	w.Collected = func(o []store.BenchOrder) { xp += len(o) }
 	do := func(body string) (uint8, map[string]any) {
-		r := handleCmd(newCmdRate(at), at, protocol.Cmd{Seq: 1, Opcode: protocol.OpCraft, Data: []byte(body)}, w)
+		r := handleCmd(at, protocol.Cmd{Seq: 1, Opcode: protocol.OpCraft, Data: []byte(body)}, w)
 		var m map[string]any
 		_ = json.Unmarshal(r.Data, &m)
 		return r.Status, m

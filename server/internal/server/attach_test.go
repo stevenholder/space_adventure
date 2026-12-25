@@ -32,7 +32,7 @@ func gunsmithWorld(t *testing.T) (cmdWorld, store.Stack, store.Stack, *uint32) {
 
 func gsCmd(t *testing.T, w cmdWorld, op uint16, body string) (protocol.CmdResult, map[string]json.RawMessage) {
 	t.Helper()
-	res := handleCmd(newCmdRate(time.Now()), time.Now(), protocol.Cmd{Seq: 1, Opcode: op, Data: []byte(body)}, w)
+	res := handleCmd(time.Now(), protocol.Cmd{Seq: 1, Opcode: op, Data: []byte(body)}, w)
 	out := map[string]json.RawMessage{}
 	_ = json.Unmarshal(res.Data, &out)
 	return res, out

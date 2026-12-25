@@ -5,7 +5,6 @@ package server
 
 import (
 	"slices"
-	"time"
 
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
@@ -56,10 +55,6 @@ func (s *Server) dragCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	res := protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRefused}
 	refuse := func(reason string) protocol.CmdResult {
 		res.Data = encodeJSON(map[string]string{"reason": reason})
-		return res
-	}
-	if !c.rate.allow(time.Now()) {
-		res.Status = protocol.StatusRateLimited
 		return res
 	}
 	var body struct {

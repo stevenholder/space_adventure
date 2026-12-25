@@ -16,6 +16,7 @@ import (
 
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
+	"space-adventure/server/internal/rate"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
@@ -107,12 +108,12 @@ type client struct {
 	hand   chan struct{} // closed when another connection takes the body over; under srv.mu
 	ending bool          // it waited long enough and is being saved; under srv.mu
 	id     uint32
-	entity *entity   // nil until hello succeeds
-	ident  *identity // nil until hello succeeds
-	rate   *cmdRate  // nil until hello succeeds
+	entity *entity      // nil until hello succeeds
+	ident  *identity    // nil until hello succeeds
+	rate   *rate.Bucket // nil until hello succeeds
 	// chatRate is the chat line's own bucket (Phase 20), apart from rate
 	// so a chatty player's shop cmds are unaffected. Nil until hello.
-	chatRate *cmdRate
+	chatRate *rate.Bucket
 
 	input  atomic.Pointer[protocol.Input] // the input this tick applies (popInput)
 	ackSeq atomic.Uint32                  // seq of the input last applied
@@ -596,12 +597,17 @@ func (c *client) reader(l *link) {
 		}
 		c.freeLogin()
 	}()
+	frames := rate.Frames(time.Now())
 	for {
 		acted()
 		_, data, err := l.conn.ReadMessage()
 		if err != nil {
 			var ce *websocket.CloseError
 			quit = errors.As(err, &ce) && ce.Code != websocket.CloseAbnormalClosure
+			return
+		}
+		if !frames.Allow(time.Now()) {
+			c.closeCode(websocket.CloseProtocolError)
 			return
 		}
 		l.last.Store(time.Now().UnixNano())
@@ -729,6 +735,10 @@ func (c *client) reader(l *link) {
 				c.closeCode(websocket.CloseProtocolError)
 				return
 			}
+			if !c.rate.Allow(time.Now()) { // a seat is told to everybody
+				c.send(msg{data: protocol.EncodeSeatResult(protocol.SeatResult{EntityID: b.VehicleID, Seat: b.Seat, Result: protocol.SeatInvalid})})
+				continue
+			}
 			c.srv.board(c, b)
 		case protocol.MsgDisembark:
 			if c.entity == nil {
@@ -738,6 +748,10 @@ func (c *client) reader(l *link) {
 			if err := protocol.DecodeDisembark(payload); err != nil {
 				c.closeCode(websocket.CloseProtocolError)
 				return
+			}
+			if !c.rate.Allow(time.Now()) {
+				c.send(msg{data: protocol.EncodeSeatResult(protocol.SeatResult{EntityID: c.entity.ID, Result: protocol.SeatInvalid})})
+				continue
 			}
 			c.srv.disembark(c)
 		case protocol.MsgPing:
