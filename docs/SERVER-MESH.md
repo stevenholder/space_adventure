@@ -232,6 +232,7 @@ CREATE TABLE mesh_transfer (
   src_host TEXT NOT NULL, src_place TEXT NOT NULL, src_instance INTEGER NOT NULL, src_epoch BIGINT NOT NULL,
   dst_host TEXT NOT NULL, dst_place TEXT NOT NULL, dst_instance INTEGER NOT NULL, dst_epoch BIGINT NOT NULL,
   members TEXT NOT NULL,                              -- [{character_id, epoch}]
+  vehicle_id TEXT,                                    -- what they sit in; NULL: a loaner (migration 015)
   snapshot TEXT, snapshot_version INTEGER, src_tick BIGINT,  -- written by the commit
   expires_ms BIGINT NOT NULL, committed_ms BIGINT);
 
@@ -523,7 +524,8 @@ quits is removed at once: the gateway tells a WebSocket close from a loss. A
 host that receives a character by a commit and has no stream for it starts the
 same 10 s. The party keeps a disconnected member for two minutes.
 
-**Contract number.** `mesh_host.contract` started at 1 and is 2 since vehicles
+**Contract number.** `mesh_host.contract` started at 1, is 3 since a reservation
+names its vehicle (#337), and was 2 from when vehicles
 have rows of their own (#309). Hosts with a different
 contract number or data hash never exchange a character.
 
@@ -597,6 +599,8 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
   reconnect to what the database has.
 - Editing a character on the site saves and disconnects it first. An edit made
   through another host is noticed at the next write, or within 5 s.
+- Once a second it reads the inbox of its players and which vehicles they have in
+  other places. Every 5 s it asks which owners of its vehicles still exist.
 - Vehicles stay where they are when their owner leaves, as on a single host.
 - Without a renewal for 10 s the world stands still and commands wait. Once the
   lease is lost the process ends, and its restart takes the place again.
@@ -818,7 +822,7 @@ lasts across a border, a lost connection and a restarted host.
 ## Load and faults (M4)
 
 ```sh
-node test/mesh-faults.mjs                        # every fault, about 7 min; name some to run only those
+node test/mesh-faults.mjs                        # every fault, about 11 min; name some to run only those
 node test/mesh-faults.mjs --pilots 40 --crossings 1000 none
 make harness-mesh ARGS="--gateway t57"           # four ships on one pad
 KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a real cluster
@@ -838,6 +842,9 @@ KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a
   asynchronous standby, and breaks them under the pilots. After each fault
   **every** pilot that had crossed before it must cross twice more within 150 s;
   the ones that do not are named.
+  The theft faults add a thief who flies a stolen ship while its owner stands on
+  the station. A trigger in the test database holds the ship's first save, so the
+  kill comes surely after the commit and before that save.
 - **`test/mesh-cluster.sh`** does the long run in a namespace that it makes and
   deletes, with a database of its own.
 

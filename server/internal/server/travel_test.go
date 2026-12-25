@@ -223,7 +223,10 @@ type flyer struct {
 	arrived  []int     // len(path) at each arrival
 	stray    int       // rows of a world it has left
 	err      error
-	party    string      // the last roster: name@id, name>place or name-, in order
+	party    string       // the last roster: name@id, name>place or name-, in order
+	vehicles []vehicleRow // the last list
+	lists    int
+	taken    []takenNote
 	quiet    atomic.Bool // sends nothing
 	mask     atomic.Uint32
 }
@@ -295,8 +298,21 @@ func (f *flyer) read() {
 				ready = tr.ID
 			}
 		case protocol.MsgEvent:
-			if ev, _ := protocol.DecodeEvent(b[2:]); ev.EventID == protocol.EventPartyUpdate {
+			switch ev, _ := protocol.DecodeEvent(b[2:]); ev.EventID {
+			case protocol.EventPartyUpdate:
 				f.party = rosterText(ev.Data)
+			case protocol.EventVehicles:
+				f.vehicles = nil
+				if err := json.Unmarshal(ev.Data, &f.vehicles); err != nil {
+					f.t.Errorf("vehicles: %v", err)
+				}
+				f.lists++
+			case protocol.EventVehicleTaken:
+				var n takenNote
+				if err := json.Unmarshal(ev.Data, &n); err != nil {
+					f.t.Errorf("vehicle_taken: %v", err)
+				}
+				f.taken = append(f.taken, n)
 			}
 		case protocol.MsgSnapshot:
 			sn, err := protocol.DecodeSnapshot(b[2:])

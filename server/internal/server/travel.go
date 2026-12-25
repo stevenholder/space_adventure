@@ -61,6 +61,7 @@ const (
 type trip struct {
 	state    tripState
 	ship     uint32
+	row      string    // the vehicle's id in the database, "" for a loaner
 	crew     []*client // everyone aboard, who flies it first
 	to       *defs.Place
 	tr       *mesh.Transfer
@@ -245,7 +246,10 @@ func (s *Server) ask(t *trip, v *sim.ShipState) {
 		s.refuse(t, reason)
 		return
 	}
-	t.state = tripAsking
+	t.state, t.row = tripAsking, ""
+	if ship := s.vehicleOf(s.world.Ents[t.ship]); ship != nil && !ship.temp {
+		t.row = ship.ID
+	}
 	s.mesh.crossing.Add(1)
 	go s.reserve(t)
 }
@@ -274,7 +278,7 @@ func (s *Server) reserve(t *trip) {
 	for i, c := range t.crew {
 		chars[i] = c.ident.mesh.char
 	}
-	tr, err := s.mesh.host.Reserve(ctx, s.mesh.place, mesh.Place{ID: t.to.ID}, chars)
+	tr, err := s.mesh.host.Reserve(ctx, s.mesh.place, mesh.Place{ID: t.to.ID}, t.row, chars)
 	reason := ""
 	if err == nil {
 		reason, err = s.callHost(ctx, tr, mesh.ReservePath, whoComes(tr))

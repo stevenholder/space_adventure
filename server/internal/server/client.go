@@ -78,12 +78,16 @@ type msg struct {
 
 // client is one WebSocket connection and the entity it drives.
 type client struct {
-	taken     *mesh.Taken // the character as the database gave it to this host (mesh.go); reader only
-	seatToken string
-	replay    bool
-	training  *trainingRoom
-	landing   *sim.State // reserved until public spawn, under server.mu
-	deployed  bool       // reader only
+	taken *mesh.Taken // the character as the database gave it to this host (mesh.go); reader only
+	// elsewhere is its vehicles in other places, as the database last said;
+	// not known until the first look (mesh.go, meshNews). Under s.mu.
+	elsewhere                 []vehicleRow
+	elsewhereKnown, newsAsked bool
+	seatToken                 string
+	replay                    bool
+	training                  *trainingRoom
+	landing                   *sim.State // reserved until public spawn, under server.mu
+	deployed                  bool       // reader only
 	// session is the join span's context: cmd spans hang off it, so one
 	// trace in Tempo is one player session (join, then its commands).
 	session context.Context

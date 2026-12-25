@@ -34,7 +34,7 @@ import (
 
 // Contract is mesh_host.contract: hosts with different numbers never
 // exchange a character.
-const Contract = 2
+const Contract = 3
 
 const (
 	leaseFor   = 15 * time.Second // how long a lease lasts; see Live and RenewEvery for the rest
@@ -286,11 +286,12 @@ func (h *Host) Vehicles(ctx context.Context, p Place) ([]store.Vehicle, error) {
 	return out, err
 }
 
-// VehicleIDs returns the ids of p's vehicles, and for each whether a crossing
-// brought it that no save of its host has confirmed yet.
+// VehicleIDs returns the ids of p's vehicles, and for each whether it is still
+// to be brought in with its crew: a crossing that no save of its host has
+// confirmed, and of which somebody is left.
 func (h *Host) VehicleIDs(ctx context.Context, p Place) (map[string]bool, error) {
 	out := map[string]bool{}
-	rows, err := h.db.sql.QueryContext(ctx, `SELECT id, arrival_id IS NOT NULL FROM vehicle WHERE planet = $1 AND instance = $2`, p.ID, p.Instance)
+	rows, err := h.db.sql.QueryContext(ctx, `SELECT id, EXISTS (SELECT 1 FROM player p WHERE p.arrival_id = v.arrival_id) FROM vehicle v WHERE planet = $1 AND instance = $2`, p.ID, p.Instance)
 	if err != nil {
 		return nil, fmt.Errorf("mesh: listing vehicles: %w", err)
 	}

@@ -16,7 +16,9 @@ import (
 // docs/SERVER-MESH.md. One statement reads everything, so what it sees is one
 // moment; a host saves a bag and the hold it filled together, so the totals must
 // hold at every such moment, not only at the end. A vehicle and its hold count for
-// its owner: here nobody steals.
+// its owner: no pilot steals. The thief of test/mesh-faults.mjs is not a pilot; for
+// that one the audit checks that every item is there once and every arrival is of a
+// committed crossing, and the script checks whose ship it is.
 type books struct {
 	db     *sql.DB
 	run    string
