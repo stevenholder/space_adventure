@@ -15,6 +15,33 @@ internal sealed class BenchOrder
     public double Left => System.Math.Max(0, Remaining - (Clock.Now - received));
     public float Progress => Duration > 0 ? Mathf.Clamp((float)(1 - Left / Duration),0,1) : 1;
     public bool Ready => Left <= 0;
+    /// <summary>The orders behind this one, the next first; only a table's first order carries them, and the table's limit.</summary>
+    public System.Collections.Generic.List<BenchOrder> Queue { get; set; }
+    public int Limit { get; set; }
+
+    /// <summary>The same orders, near enough in time: nothing to draw again.</summary>
+    public static bool Same(BenchOrder a, BenchOrder b)
+    {
+        if (a == null || b == null) return a == b;
+        var x = a.All();
+        var y = b.All();
+        if (x.Count != y.Count) return false;
+        for (int i = 0; i < x.Count; i++)
+            if (x[i].Recipe != y[i].Recipe || x[i].Units != y[i].Units || System.Math.Abs(x[i].Left - y[i].Left) > .25) return false;
+        return true;
+    }
+
+    /// <summary>Everything in the table, the oldest first.</summary>
+    public System.Collections.Generic.List<BenchOrder> All()
+    {
+        var all = new System.Collections.Generic.List<BenchOrder> { this };
+        if (Queue != null) all.AddRange(Queue);
+        return all;
+    }
+    /// <summary>What the machine works on now; the last one made when it is idle.</summary>
+    public BenchOrder Current { get { var all = All(); return all.Find(o => !o.Ready) ?? all[^1]; } }
+    public int Stored => All().FindAll(o => o.Ready).Count;
+    public int Working => All().FindAll(o => !o.Ready).Count;
 }
 
 // Common fabrication hardware bolted to the public worktop or the station cabinet.
@@ -29,10 +56,12 @@ internal partial class BasicBench : Node3D
     public static string Kit(bool forge) => forge ? "prop.press" : "prop.fabricator";
     private Color Accent => Forge ? Amber : Cyan;
     private Node3D bed, head, beam, output, fill, lamp, screen;
-    private Label3D title, status;
+    private Label3D title, status, tally;
     private WorkEffect sparks;
     private BenchOrder order;
     private bool finished;
+    /// <summary>An order just finished: the owner shows the table's next one.</summary>
+    public System.Action Done;
     private int lastPercent, lastSecond;
     private float surface;
     private StandardMaterial3D billet;
@@ -102,8 +131,18 @@ internal partial class BasicBench : Node3D
         title = Line(screen,new(0,.066f,.061f),.042f,Colors.White);
         status = Line(screen,new(0,-.101f,.061f),.034f,Accent);
         Part(screen,new(0,-.016f,.061f),new(.53f,.028f,.006f),Trim);
+        tally = Line(screen,new(0,-.146f,.061f),.02f,Trim);
         fill = Part(screen,new(0,-.016f,.066f),new(.53f,.028f,.005f),Amber,true);
         Idle();
+    }
+
+    /// <summary>The line under the clock: what waits its turn and what is stored.</summary>
+    public void Tally(int waiting, int stored)
+    {
+        string text = (waiting > 0 ? $"NEXT {waiting}" : "") + (waiting > 0 && stored > 0 ? "   /   " : "") + (stored > 0 ? $"STORED {stored}" : "");
+        if (tally.Text == text) return;
+        tally.Text = text;
+        tally.Modulate = stored > 0 ? Green : Trim;
     }
 
     private void Idle()
@@ -242,6 +281,7 @@ internal partial class BasicBench : Node3D
             output.Position = new(0,0,.092f);
             if (IsInstanceValid(sparks)) sparks.QueueFree();
             SetProcess(false);
+            Done?.Invoke();
         }
     }
 }

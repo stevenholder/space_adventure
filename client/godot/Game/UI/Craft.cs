@@ -438,6 +438,8 @@ namespace SpaceAdventure.Game.UI
             return true;
         }
 
+        /// <summary>Set by a station with a queue strip above the recipes, which needs the height.</summary>
+        internal bool Short;
         private bool _readyOnly;
         private string _selection;
         private string _station;
@@ -491,7 +493,7 @@ namespace SpaceAdventure.Game.UI
             var picker = Styles.Column(8);
             split.AddChild(picker);
             picker.AddChild(FrontierPanel.Heading($"Recipes   /   {rows.Count}"));
-            var scroll = new ScrollContainer { CustomMinimumSize = new(236,456), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var scroll = new ScrollContainer { CustomMinimumSize = new(236,Short ? 380 : 456), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             picker.AddChild(scroll);
             var names = Styles.Column(5);
             scroll.AddChild(Styles.Grow(names));
@@ -551,7 +553,7 @@ namespace SpaceAdventure.Game.UI
                 detail.AddChild(about);
             }
             detail.AddChild(FrontierPanel.Heading("Materials    /    Have • Need"));
-            var materials = new ScrollContainer { CustomMinimumSize = new(0,165), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+            var materials = new ScrollContainer { CustomMinimumSize = new(0,Short ? 122 : 165), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
             detail.AddChild(materials);
             var inputs = Styles.Column(5);
             materials.AddChild(Styles.Grow(inputs));

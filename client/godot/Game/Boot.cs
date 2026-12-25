@@ -1026,7 +1026,7 @@ namespace SpaceAdventure.Game
             _map = new MapView(_ui.Root);
             _icons = new Icons(_assets.Root);
             _shopView = new ShopView(_ui.Root, _character, _interact, _icons, NextCmdSeq, b => _net.Send(b));
-            _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b));
+            _benchView = new BenchView(_ui.Root, _character, _skills, _icons, NextCmdSeq, b => _net.Send(b)) { Table = s => _views.OrderAt(s) };
             _lootView = new LootView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _chestView = new ChestView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
             _deliverView = new DeliverView(_ui.Root, _character, _icons, NextCmdSeq, b => _net.Send(b));
@@ -2411,9 +2411,10 @@ namespace SpaceAdventure.Game
             if (_seat == 0 && _views.TryGet(_interact.Target,out var targetBench) &&
                 _views.OrderAt(targetBench.Bench?.Station) is { } order)
             {
-                string item = _character.Defs.Recipes?.Find(r => r.Id == order.Recipe)?.Name ?? "order";
-                note = order.Ready ? $"Collect {item}" :
-                    targetBench.Bench.Forge ? $"Forging {item}" : $"Fabricating {item}  ·  Check the table";
+                var now_ = order.Current;
+                string item = _character.Defs.Recipes?.Find(r => r.Id == now_.Recipe)?.Name ?? "order";
+                note = now_.Ready ? $"{order.Stored} ready to take" :
+                    $"{item}  ·  {CraftRules.Seconds(System.Math.Ceiling(now_.Left))}" + (order.Stored > 0 ? $"  ·  {order.Stored} ready" : "");
             }
             if (_wreckProgress.Length > 0) note = note.Length > 0 ? note + "  ·  " + _wreckProgress : _wreckProgress;
             _promptView.Set(ModalOpen || _map.Open || _selfDowned || _breaching ? "" : _interact.Notice, _hintShows);
@@ -3040,17 +3041,6 @@ namespace SpaceAdventure.Game
         /// <summary>Phase 22: opens the station panel on a bench or forge NPC and refreshes what it counts against.</summary>
         private void OpenStation(uint npc, string station)
         {
-            if (_views.OrderAt(station) is { } order)
-            {
-                if (order.Ready)
-                    _net.Send(Encode.Cmd(NextCmdSeq(),Op.Craft,$"{{\"npc\":{npc},\"collect\":true}}"));
-                else
-                {
-                    _interact.Notice = station == "forge" ? "Forging   /   Return when the tray turns green" : "Fabricating   /   Return when the tray turns green";
-                    _noticeUntil = Clock.Now + 2;
-                }
-                return;
-            }
             _benchView.Bench = npc;
             _benchView.Station = station;
             _benchView.Status = "";
@@ -3072,10 +3062,11 @@ namespace SpaceAdventure.Game
         {
             if (r.Ok && ReadBenchOrder(r.Body, out var station))
             {
-                if (_benchView.Open) _benchView.Show(false);
-                _interact.Notice = _views.OrderAt(station) == null ? "Collected from tray" :
-                    station == "forge" ? "Order started   /   Collect at any forge" : "Order started   /   Collect at any basic bench";
-                _noticeUntil = Clock.Now + 2;
+                // The panel stays: the next order goes in right behind this one.
+                int taken = (int?)Newtonsoft.Json.Linq.JObject.Parse(r.Body)["orders"] ?? 0;
+                _benchView.Status = taken == 0 ? "" : _views.OrderAt(station)?.Stored > 0
+                    ? "Your backpack is full   /   The rest stays in the table" : "Taken to your backpack";
+                if (_benchView.Open) _benchView.Rebuild();
                 _net.Send(Interaction.InventoryCmd(NextCmdSeq()));
                 return;
             }
@@ -3124,9 +3115,7 @@ namespace SpaceAdventure.Game
                 station = key;
                 var next = token.ToObject<BenchOrder>();
                 var current = _views.OrderAt(key);
-                if (current == null || next == null || current.Recipe != next.Recipe ||
-                    current.Units != next.Units || System.Math.Abs(current.Left - next.Left) > .25)
-                    _views.ShowOrder(key,next);
+                if (!BenchOrder.Same(current,next)) _views.ShowOrder(key,next);
             }
             return station != null;
         }
@@ -3684,6 +3673,13 @@ namespace SpaceAdventure.Game
                 UI.CraftRules.CmdBody(0, "recipe.parts", 14) == "{\"npc\":0,\"recipe\":\"recipe.parts\",\"qty\":10}");
 
             CraftQuantityChecks(Check);
+            // #475: a table with one order done, one running and one waiting.
+            var table = Newtonsoft.Json.JsonConvert.DeserializeObject<BenchOrder>("{\"Recipe\":\"a\",\"Units\":1,\"Duration\":3,\"Remaining\":0,\"Limit\":5,\"Queue\":[{\"Recipe\":\"b\",\"Units\":2,\"Duration\":60,\"Remaining\":30},{\"Recipe\":\"c\",\"Units\":1,\"Duration\":60,\"Remaining\":90}]}");
+            Check("queue: the table shows the running order, what is next and what is stored",
+                table.Current.Recipe == "b" && table.Working == 2 && table.Stored == 1 && table.Limit == 5 && Mathf.Abs(table.Current.Progress - .5f) < .05f && table.Queue[1].Progress == 0);
+            Check("queue: a change behind the first order is a change",
+                BenchOrder.Same(table, table) && !BenchOrder.Same(table, null)
+                && !BenchOrder.Same(table, new BenchOrder { Recipe = "a", Units = 1, Duration = 3, Limit = 5 }));
 
             // craft_end round trip through the event frame decoder.
             byte[] json = WireReader.Utf8.GetBytes("{\"recipe\":\"recipe.plate\",\"reason\":\"done\",\"item\":\"mat.plate.steel\",\"qty\":1}");

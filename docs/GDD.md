@@ -3076,12 +3076,27 @@ refusals), and the entry leaves the list only on success.
 The basic workbench is shared by orbital training, Haven NPC workbenches
 and player-built benches. Training teaches scrap conversion into a receiver,
 barrel and grip frame, then Pocket Pulser assembly with a salvaged magazine. Haven
-uses recipes marked `bench` and their skill requirements. A pilot can leave
-one batch running and return to any basic table in that world to collect it.
-The table displays progress and keeps the output private while offline.
-Forges have a separate tray with the same rules. A pilot may run one forge
-batch and one bench batch together. Collect a forge batch at any forge.
-Both stations show the remaining time on a fixed instrument panel.
+uses recipes marked `bench` and their skill requirements.
+
+A workbench and a forge each work through a **queue** (#475). A pilot orders
+up to `bench_queue` batches; they run one after the other, also while the
+pilot is away or offline. A finished batch stays **stored in the table**, does
+not count against the queue, and stays private to its pilot. "Take all" moves
+every finished batch the backpack has room for and leaves the running ones
+alone; a batch moves whole or not at all. The pilot can take them at any table
+of that kind in that world. Bench and forge have separate queues and run side
+by side. Materials leave the backpack when the batch is ordered, and skill XP
+arrives when it is taken. Both stations show the running batch, its remaining
+time, and how many are next and stored, on a fixed instrument panel.
+
+| parameter | value | note |
+|---|---|---|
+| `bench_queue` | 5 | unfinished batches per pilot and station kind |
+| `bench_store` | 40 | item stacks a table holds, finished and on order together; an empty table takes a batch of any size |
+
+`bench_store` is a default chosen, open to review. Both are the basic table's:
+advanced workshops and buildings are to raise the queue and allow larger items.
+
 Recipes live in `server/data/recipes.json` and ship in `defs.recipes`:
 
 | field | meaning |

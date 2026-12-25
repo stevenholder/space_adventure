@@ -38,8 +38,15 @@ namespace SpaceAdventure.Game.UI
             List = new CraftList(character, skills, icons, nextSeq, send);
             // Phase 12 kept the panel open on CRAFT; so does this — the bar
             // runs under it and the counts redraw as units land.
-            List.Crafted = (r, qty) => { Status = "working…"; Rebuild(); };
+            List.Crafted = (r, qty) => { Status = Queues ? "" : "working…"; Rebuild(); };
         }
+
+        /// <summary>#475: what this pilot has in a station kind's table; Boot sets it.</summary>
+        internal Func<string, BenchOrder> Table;
+        /// <summary>Benches and forges work through a queue and keep what they made; a dock builds while you stand there.</summary>
+        private bool Queues => Station is "bench" or "forge";
+        /// <summary>Everything finished, into the bag; the queue keeps running.</summary>
+        public void TakeAll() => _send(Net.Encode.Cmd(_nextSeq(), Net.Op.Craft, $"{{\"npc\":{Bench},\"collect\":true}}"));
 
         /// <summary>The rig's press: CRAFT on a recipe's row.</summary>
         public bool Press(string recipe, out string why) => List.Press(Bench, recipe, out why);
@@ -160,16 +167,123 @@ namespace SpaceAdventure.Game.UI
                 body.AddChild(tabs);
                 body.AddChild(Styles.Gap(4));
             }
+            bool strip = Queues && Bench != 0 && Table != null && !(Station == "bench" && RepairTab);
+            if (strip) body.AddChild(new QueueStrip { Table = () => Table(Station), Defs = _character.Defs, Icons = _icons, Take = TakeAll,
+                Changed = () => { if (Status == "") return; Status = ""; Rebuild(); } }); // "the queue is full" is over once it moves
+            List.Short = strip;
             if (Station == "bench" && RepairTab) FillRepair(body);
             else List.Fill(body, Station, Bench, Rebuild);
             if (!string.IsNullOrEmpty(Status))
                 Line(body, Status, Styles.Dust);
             body.AddChild(Styles.Gap(4));
             Line(body, Station == "forge"
-                ? "Reserves the full batch   ·   Works offline   ·   Collect at any forge"
+                ? "Orders run one after the other, also while you are away   ·   Take them at any forge"
                 : Station == "bench" && !RepairTab
-                ? "Reserves the full batch   ·   Works offline   ·   Collect at any basic bench"
+                ? "Orders run one after the other, also while you are away   ·   Take them at any workbench"
                 : "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
+        }
+    }
+    /// <summary>
+    /// #475: the table's queue over its recipes. Five places, the running
+    /// order first with its clock, then what is stored in the table and the
+    /// button that empties it.
+    /// </summary>
+    internal sealed partial class QueueStrip : HBoxContainer
+    {
+        private const int Cell = 54, StoredShown = 5;
+        public Func<BenchOrder> Table;
+        public Net.Defs Defs;
+        public Icons Icons;
+        public Action Take, Changed;
+        private BenchOrder _shown, _running;
+        private int _stored = -1;
+        private ColorRect _fill;
+        private Label _clock;
+
+        public override void _Ready()
+        {
+            AddThemeConstantOverride("separation", 16);
+            Draw();
+        }
+
+        public override void _Process(double delta)
+        {
+            var table = Table();
+            if (table != _shown || (table?.Stored ?? 0) != _stored) { Draw(); Changed?.Invoke(); }
+            if (_running == null) return;
+            Styles.SetFill(_fill, _running.Progress);
+            string left = Time(_running.Left);
+            if (_clock.Text != left) _clock.Text = left;
+        }
+
+        internal static string Time(double left)
+        {
+            int s = (int)Math.Ceiling(left);
+            return $"{s / 60}:{s % 60:00}";
+        }
+
+        private ItemSlot Slot(string recipe, int units)
+        {
+            var made = Defs.Recipes?.Find(r => r.Id == recipe)?.Output;
+            return new ItemSlot { Defs = Defs, Icons = Icons, Static = true, Locker = true, CellSize = Cell,
+                Item = made == null ? "" : Net.Defs.DisplayId(made.Item, made.Skin), Qty = (made?.Qty ?? 0) * units };
+        }
+
+        private new void Draw()
+        {
+            foreach (Node child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
+            _shown = Table();
+            _running = null;
+            var all = _shown?.All() ?? new();
+            var ready = all.FindAll(o => o.Ready);
+            var work = all.FindAll(o => !o.Ready);
+            _stored = ready.Count;
+            int limit = Math.Max(_shown?.Limit ?? 0, Math.Max(5, work.Count));
+
+            var queue = Styles.Column(5);
+            AddChild(queue);
+            queue.AddChild(FrontierPanel.Heading($"Queue   /   {work.Count} of {limit}"));
+            var cells = Styles.Row(6);
+            queue.AddChild(cells);
+            for (int i = 0; i < limit; i++)
+            {
+                var col = Styles.Column(3);
+                cells.AddChild(col);
+                var order = i < work.Count ? work[i] : null;
+                col.AddChild(order == null ? new ItemSlot { Defs = Defs, Icons = Icons, Static = true, Locker = true, CellSize = Cell } : Slot(order.Recipe, order.Units));
+                var (bar, fill) = Styles.Bar(Styles.Amber, 7);
+                Styles.SetFill(fill, 0);
+                col.AddChild(bar);
+                var note = FrontierPanel.Label(order == null ? " " : i == 0 ? Time(order.Left) : "next", 13, i == 0 ? Styles.Amber : Styles.Dust);
+                if (order != null && i > 0) note.Text = $"+{Time(order.Duration)}";
+                note.HorizontalAlignment = HorizontalAlignment.Center;
+                col.AddChild(note);
+                if (order != null && i == 0) (_running, _fill, _clock) = (order, fill, note);
+            }
+
+            var store = Styles.Column(5);
+            AddChild(Styles.Grow(store));
+            store.AddChild(FrontierPanel.Heading("Stored in the table"));
+            var row = Styles.Row(6);
+            store.AddChild(row);
+            // The same thing made twice is one stack here.
+            var kinds = new System.Collections.Generic.List<(string Recipe, int Units)>();
+            foreach (var o in ready)
+            {
+                int at = kinds.FindIndex(k => k.Recipe == o.Recipe);
+                if (at < 0) kinds.Add((o.Recipe, o.Units));
+                else kinds[at] = (o.Recipe, kinds[at].Units + o.Units);
+            }
+            int fits = kinds.Count > StoredShown ? StoredShown - 1 : kinds.Count;
+            for (int i = 0; i < fits; i++) row.AddChild(Slot(kinds[i].Recipe, kinds[i].Units));
+            if (kinds.Count > fits) row.AddChild(FrontierPanel.Label($"+{kinds.Count - fits}", 16, Styles.Cream));
+            if (kinds.Count == 0) row.AddChild(FrontierPanel.Label("Finished items wait here", 15, Styles.Dust));
+            row.AddChild(Styles.Grow(new Control { CustomMinimumSize = new(0, Cell) }));
+            var take = FrontierPanel.Button("Take all", ready.Count > 0, () => Take());
+            take.Disabled = ready.Count == 0;
+            take.CustomMinimumSize = new(104, 44);
+            take.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(take);
         }
     }
 }
