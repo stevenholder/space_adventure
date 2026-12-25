@@ -302,7 +302,9 @@ shadow holds the gun, the eye never sees two pairs of arms.
   shoulders are -- 0.25 m under the lens and behind it -- and every arm
   exits through the bottom edge, solid, on any body at any aspect. Nothing
   on the arms dissolves or is cut, and first-person meshes are never
-  frustum-culled (a skinned mesh's bounds do not follow its pose). A new
+  frustum-culled (a skinned mesh's bounds do not follow its pose, so they
+  get a 3 m margin; more would let every lamp in town claim one of the few
+  lights an object gets on the OpenGL renderer, and grey the hands). A new
   body or hold is checked with the rig's `fp: ... lift=` line: the client's
   framing shift stays under 5 cm. A bigger shift means the clip is authored
   off the view; fix the clip, never lift the arms to it.
@@ -315,7 +317,10 @@ shadow holds the gun, the eye never sees two pairs of arms.
   two-handed hold moves the weapon to where the support hand can reach it.
   Fingers close about one hinge each (`close_finger`); a thumb lies across
   the fingers (`wrap_thumb`) or along the gun (`lay_thumb`), never bent on
-  the fingers' hinge.
+  the fingers' hinge. The player bodies' empty hands get a last pass on the
+  shipped files (`art/tools/fists.mjs`): the thumb rests on the outside of
+  the fingers, never in them, and every body's hands turn their backs to the
+  eye.
 - **Seen from outside, the firing elbow is out, not tucked** (`HandIk.FlareOut`):
   with a rifle or a pistol it is held about 40 degrees out from straight
   down, round the line from shoulder to wrist, so the forearm passes in
