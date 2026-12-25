@@ -327,10 +327,10 @@ type MissionState struct {
 	Done   int  `json:"done"`
 }
 
-// DefaultPlanet is what a row without a planet is saved as, and migration 009's
-// column default. A variable for package server's tests, which are on Haven;
-// it becomes "haven" for good when home goes (#357).
-var DefaultPlanet = "home"
+// DefaultPlanet is what a row without a planet is saved as. The migrations'
+// column default is 'home', the starter world before Haven: a row that says so
+// is from there (docs/HAVEN.md "A database from the old planet").
+const DefaultPlanet = "haven"
 
 // DefaultBody is every player's body until they pick another (Phase 16).
 const DefaultBody = "char.player"

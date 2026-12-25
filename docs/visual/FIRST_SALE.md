@@ -1,8 +1,10 @@
 # First purchase without a second salvage trip
 
 > **History (2026-12-24).** A study of the old starter planet's FIRST STEPS card
-> and prices. Haven does not show that card and has its own first job, First
-> Scrap. The issues #157 and #171 named below are closed.
+> and prices. Haven has its own first job, First Scrap. The planet, the card and
+> the two scripts named here were deleted in
+> [#357](https://github.com/stevenholder/space_adventure/issues/357); the distances
+> and times do not hold on Haven. The issues #157 and #171 named below are closed.
 
 Decision study for [#172](https://github.com/stevenholder/space_adventure/issues/172) under
 [the starter slice](PLAYABLE_SLICE.md). Changes to the economy, objectives and rewards
@@ -46,8 +48,7 @@ Raw sales alone pay 3 CR per iron and 2 per carbon. Even selling all 20 iron and
 | Total with idle, live start | 300 s | 235 s |
 | Total if a neighbor just depleted the wreck | 420 s | 355 s |
 
-Run [node test/playtest/first-sale.mjs](../../test/playtest/first-sale.mjs) at the
-repository root. It checks both scripts against seed 1337 data with normal channel
+`test/playtest/first-sale.mjs` checked both scripts against seed 1337 data with normal channel
 times and a single shared pad wreck. The model excludes movement, interface use,
 skill modifiers and latency. After an immediate full depletion, the second trip can
 overlap the 120 s respawn with 8 s of crafting and 67.5 s of mining. Travel can
@@ -58,7 +59,7 @@ avoid sending beginners into the guarded scrapyard automatically.
 
 ## What to verify before a prompt change
 
-- In [FirstSteps.cs](../../client/godot/Game/UI/FirstSteps.cs), payment checks
+- In `FirstSteps.cs`, payment checks
   mission completion or at least 150 CR. A successful 120 CR sale misses this check.
   Equipping armor then implies all earlier steps via Chain. Smithing XP may also
   imply the forge step. Check these against [#157](https://github.com/stevenholder/space_adventure/issues/157).
@@ -73,7 +74,7 @@ avoid sending beginners into the guarded scrapyard automatically.
 
 ## Measured normal-speed runs
 
-Use [stage1_sale.pt](../../test/playtest/stage1_sale.pt) with the
+The runs used `stage1_sale.pt` with the
 [playtest driver](../../test/playtest/README.txt), omitting SA_TIME_SCALE and
 SA_START. Use a new local character and isolated database for **each** route.
 Timers begin at script start after loading. The script targets nodes and sends

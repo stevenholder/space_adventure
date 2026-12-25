@@ -316,7 +316,7 @@ namespace SpaceAdventure.Game.UI
 
         public ShopView(Control root, Character character, Interaction interact, Icons icons,
             Func<ushort> nextSeq, Action<byte[]> send)
-            : base(root, "Quartermaster Vex", 800, 0.13f, category: "M A R K E T    /    TRADE")
+            : base(root, "Shopkeeper Mira", 800, 0.13f, category: "M A R K E T    /    TRADE")
         {
             _character = character;
             _interact = interact;
@@ -353,7 +353,6 @@ namespace SpaceAdventure.Game.UI
 
         protected override void Fill(VBoxContainer body)
         {
-            SetTitle(_character.Defs?.Planet?.Id == "haven" ? "Shopkeeper Mira" : "Quartermaster Vex");
             long credits = _character.Credits;
             var head = Styles.Row(8);
             head.AddChild(FrontierPanel.Button("STOCK", !_buybackTab, () => { _buybackTab = false; Rebuild(); }));

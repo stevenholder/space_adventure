@@ -1,6 +1,6 @@
 # Haven • the first shared world
 
-[Issue #193](https://github.com/stevenholder/space_adventure/issues/193) · The starter world of every server but production · Defaults chosen, open to review
+[Issue #193](https://github.com/stevenholder/space_adventure/issues/193) · The starter world of every server · Defaults chosen, open to review
 
 Press **B** to open the backpack. Hover over a slot for details. Using **F** at a shop, workbench or body opens it beside the backpack. Drag a loot stack onto a backpack slot or right-click it to take it. **Take all** collects everything that fits. Select a mission on the left to review its objective, payout and actions on the right. In the journal (**J**), **Track** selects one active job for the HUD and **Untrack** clears it. **Pin** controls the compass separately.
 
@@ -113,13 +113,13 @@ The grid in `server/data/haven/zones/relay.json` uses the planet's tangent frame
 
 ## A database from the old planet
 
-A server on Haven starts on a database that still has rows of `home`, the 150 m planet from before:
+`home` was the 150 m planet from before Haven. It is deleted (#357) and no server can load it. A server still starts on a database that has rows of it:
 
 - **A character** lands at Haven Port with its credits, bag, skills and bank. Its row becomes a Haven row at the first save. A job that Haven does not have stays in the row and is not shown.
-- **Buildings, and ships and rovers with what is in their holds,** stay in the database under `planet = 'home'`. They are not in the world and nothing changes them, except that deleting their owner deletes the buildings and leaves the vehicles to nobody, as anywhere. A server with `SA_WORLD=home` still has them.
+- **Buildings, and ships and rovers with what is in their holds,** stay in the database under `planet = 'home'`. They are not in the world and nothing changes them, except that deleting their owner deletes the buildings and leaves the vehicles to nobody, as anywhere. No migration deletes or moves them, and no server shows them any more.
 - **A mesh host** seats only characters of the places it has, so a `home` character cannot sign in there.
 
-Production does not go this way: characters and buildings are wiped at Haven's launch and accounts stay ([SERVER-MESH](SERVER-MESH.md) Q5).
+Production did not go this way: characters and buildings were wiped at Haven's launch on 2026-12-24 and accounts stayed ([SERVER-MESH](SERVER-MESH.md) Q5).
 
 ## One star and five planets
 
@@ -162,7 +162,7 @@ For a recorded walk, add `-havenLog -uiNoMarkers` after the Godot `--` separator
 
 The west gate leads to the Salvage Yard. Follow the yellow gantry to the three marked recovery points. The separate Old scrapyard is a regional site beyond the northwest fork. The crane cycles a decorative plate bundle through two hoppers every 40 seconds on the shared timeline. Gathering and depletion belong to the wreck nodes. Rebuild the yard models with Blender 4.5 using `blender -b --python art/tools/bpy/reclaim.py -- WestYard.blend` from the repository root.
 
-Haven uses seed 19308 and a 1,500 m radius. A server loads it unless `SA_WORLD=home` asks for the old planet, which only production does until the release that launches Haven (#357). Geography, missions and wildlife live under `server/data/haven`. The automated `TestHavenWorld` checks arrival clearance, safety, the building location, data links and approach slopes. It does not test every collision or completed job.
+Haven uses seed 19308 and a 1,500 m radius. Every server loads it, except one whose `SA_WORLD` names a folder (`test/world`). Geography, missions and wildlife live under `server/data/haven`. The automated `TestHavenWorld` checks arrival clearance, safety, the building location, data links and approach slopes. It does not test every collision or completed job.
 
 Run `go test ./internal/server -run 'TestHaven(StationBoard|ArrivalWalk|MissionReturn)$'` from `server/` to repeat the arrival checks. Two WebSocket clients board after qualifying or skipping training. The test checks separate landing positions, restarts the world against the same store and checks that returning pilots keep their equipment without another grant. In the mission test, one pilot stays on the pad while the other follows live snapshots to Vex. The board must offer First Scrap and Pest Control without enrolling either character. The walking pilot accepts First Scrap. After a restart that pilot walks back from the pad and checks the board for the active job. The idle character's save must remain free of that job.
 

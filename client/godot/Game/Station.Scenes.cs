@@ -133,7 +133,7 @@ public partial class Station
         chart = new Node3D { Position = new(0,-240,0) };
         AddChild(chart);
         var registry = new AssetRegistry(null);
-        // The colony layout in server/data/zones/relay.json, viewed from the pad side.
+        // The colony layout in server/data/haven/zones/relay.json, viewed from the pad side.
         void Piece(string kind, float x, float z, float yaw = 0) =>
             registry.Attach($"struct.{kind}.colony",chart,node => {
                 node.Position = new(x,0,z);

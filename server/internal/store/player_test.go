@@ -275,7 +275,7 @@ func TestPlayerReadsV1Columns(t *testing.T) {
 		t.Errorf("v1 equipped = %+v", got.Equipped)
 	}
 	if got.Planet != DefaultPlanet {
-		t.Errorf("planet = %q, want the column default %q", got.Planet, DefaultPlanet)
+		t.Errorf("planet = %q, want %q", got.Planet, DefaultPlanet)
 	}
 	var raw string
 	if err := s.PutPlayer(ctx, got); err != nil {

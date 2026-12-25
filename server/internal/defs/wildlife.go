@@ -9,7 +9,7 @@ import (
 
 // Herd is one wildlife group: count members of one archetype scattered
 // around a centre on open ground (docs/GDD.md "Wildlife — herds and
-// wandering (Phase 14)", server/data/wildlife.json).
+// wandering (Phase 14)", server/data/haven/wildlife.json).
 type Herd struct {
 	ID        string     `json:"id"`
 	Def       string     `json:"def"`

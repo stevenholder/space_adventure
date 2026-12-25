@@ -27,10 +27,8 @@ import (
 	"syscall"
 	"time"
 
-	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/server"
-	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/web"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -60,19 +58,6 @@ const (
 	defaultMetrics = ":9100"
 )
 
-// defaultSeed is home's (server/data/planets.json, Phase 29), fixed on
-// purpose (ARCHITECTURE "Server"): a changing seed gives a different
-// asteroid every restart, which makes movement iteration and bug reports
-// unreproducible. A registry that will not load falls back to 1337 here;
-// server.New then fails on the same error with its message.
-var defaultSeed = func() uint {
-	reg, err := defs.Load()
-	if err != nil {
-		return 1337
-	}
-	return uint(reg.Planet.Seed)
-}()
-
 func main() {
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "server:", err)
@@ -87,7 +72,6 @@ func run(args []string) error {
 			"drive":   runDrive,
 			"flight":  runFlight,
 			"codec":   runCodec,
-			"poi":     runPOI,
 			"collide": runCollide,
 			"rocks":   runRocks,
 		}
@@ -101,33 +85,20 @@ func run(args []string) error {
 // newWorld builds the world of a place: Haven unless it says otherwise. Every
 // place of the mesh has Haven's data, because hosts with different data
 // exchange nobody.
-//
-// "home" is the 150 m planet from before Haven. It goes away (#357) once
-// production has moved.
-func newWorld(place string, seed uint64) (*server.Server, error) {
-	if place != "home" {
-		if seed != 0 {
-			return nil, errors.New("-seed needs SA_WORLD=home: Haven's seed is its own")
-		}
-		if place == "space" {
-			return server.NewSpace()
-		}
-		if strings.Contains(place, "/") { // tests and development (test/world)
-			return server.NewWorld(os.DirFS(place))
-		}
-		return server.NewHaven()
+func newWorld(place string) (*server.Server, error) {
+	if place == "space" {
+		return server.NewSpace()
 	}
-	if seed == 0 {
-		seed = uint64(defaultSeed)
+	if strings.Contains(place, "/") { // tests and development (test/world)
+		return server.NewWorld(os.DirFS(place))
 	}
-	return server.New(terrain.Generate(seed), seed)
+	return server.NewHaven()
 }
 
 func runServer(args []string) error {
 	fs := flag.NewFlagSet("server", flag.ContinueOnError)
 	listen := fs.String("listen", defaultListen, "HTTP listen address")
 	metrics := fs.String("metrics", defaultMetrics, "Prometheus /metrics listen address (empty disables)")
-	seed := fs.Uint("seed", 0, "terrain seed, with SA_WORLD=home only (0: the planet's own)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -180,10 +151,10 @@ func runServer(args []string) error {
 	place := os.Getenv("SA_WORLD")
 	if v := os.Getenv("SA_MESH_PLACE"); meshOn && v != "" {
 		place = v
-	} else if place != "" && place != "haven" && place != "home" && !strings.Contains(place, "/") {
-		return fmt.Errorf("SA_WORLD: %q is not haven, home or the path of a folder", place)
+	} else if place != "" && place != "haven" && !strings.Contains(place, "/") {
+		return fmt.Errorf("SA_WORLD: %q is not haven or the path of a folder", place)
 	}
-	world, err := newWorld(place, uint64(*seed))
+	world, err := newWorld(place)
 	if err != nil {
 		return err
 	}

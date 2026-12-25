@@ -19,7 +19,7 @@ Triage in this order. First address lost or duplicated progress and hard stops, 
 
 ## Playable checkpoints
 
-The observer follows [FIRST STEPS](../../client/godot/Game/UI/FirstSteps.cs) and [game rules](../GDD.md). These checks sample phases 29–33. They do not change recipes, rewards or tutorial progression.
+The observer follows the [game rules](../GDD.md). (The FIRST STEPS card these steps came from went with the old planet, #357.) These checks sample phases 29–33. They do not change recipes, rewards or tutorial progression.
 
 | Checkpoint and lead | Player action | Required evidence before advancing |
 | --- | --- | --- |

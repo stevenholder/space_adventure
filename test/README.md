@@ -39,7 +39,6 @@ them.
   (`server/cmd/meshload`) against a fresh server and a throwaway Postgres per
   row, 2 to 128 clients in four traffic mixes. Needs Docker. Not a pass/fail
   test and not part of the sweep.
-- `t9-terrain.py` — terrain field audit (walkability, landmarks, craters).
 - Go entry points the harnesses shell out to: `server codec emit|parse`,
   `server dump`, `server collide`.
 - C# entry point: `client/simdump/` (`SimDump` — `--selftest`, `--join`,
@@ -107,7 +106,6 @@ rewrites evidence in `test/out/`; `git checkout test/out` restores it.
 | t4 despawn | bare | std seed | 12 s |
 | t6 prediction | bare, dotnet | `SA_TARGET_PORT`, `SA_PROXY_PORT` | 21 s |
 | t7 sustain | bare | std seed; `run` argument (10 clients × 60 s) | 71 s |
-| t9 terrain | offline (python3) | committed `test/out/world-seed1337.json` | 7 s |
 | t13 collide parity | offline, dotnet | — | 1 s |
 | t14 buy and shoot | bare | std seed | 22 s |
 | t15 persistence | bare | `SA_START=credits=1000`, a store | 3 s |

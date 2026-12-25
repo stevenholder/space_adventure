@@ -12,8 +12,8 @@ glTF 2.0 binary (`.glb`) assets, shaders, and the asset manifest.
 - Terrain is **not** an art asset — the server generates the cube-sphere radius
   field and the client builds the mesh from it. `art` owns its material and
   palette, not its geometry.
-- The M1 world is a 150 m-radius asteroid: horizon ~23 m away, ground curving
-  away visibly in every direction. No distance fog — there is no distance.
+- The world is Haven, a planet of 1,500 m radius: horizon ~71 m away over smooth
+  ground, hills and masts seen from much further.
 
 ## Manifest contract (frozen at M0)
 

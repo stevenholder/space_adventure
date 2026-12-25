@@ -21,7 +21,7 @@ namespace SpaceAdventure.Sim
         public const double AngvelMaxRoll = 2.0;
         public const double AngvelTau = 0.15;
 
-        public const double SpaceRadius = 260.0;
+        public const double SpaceHeight = 110.0; // above the datum
         public const double SpaceHyst = 10.0;
         public const double LandSpeedMax = 8.0;
         public const double BounceK = 0.3;
@@ -161,8 +161,8 @@ namespace SpaceAdventure.Sim
 
             // Space regime, hysteresis on the radius.
             if (t.Deck != null) s.Space = false; // over a deck it flies as over a planet, and lands
-            else if (pos.Length >= t.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius + FlightRules.SpaceHyst / 2) s.Space = true;
-            else if (pos.Length <= t.Datum - TerrainField.PlanetRadius + FlightRules.SpaceRadius - FlightRules.SpaceHyst / 2) s.Space = false;
+            else if (pos.Length >= t.Datum + FlightRules.SpaceHeight + FlightRules.SpaceHyst / 2) s.Space = true;
+            else if (pos.Length <= t.Datum + FlightRules.SpaceHeight - FlightRules.SpaceHyst / 2) s.Space = false;
 
             s.Pos = pos;
             s.Vel = vel;

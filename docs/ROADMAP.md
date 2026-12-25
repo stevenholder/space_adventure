@@ -1,14 +1,16 @@
 # Roadmap
 
-**#357 One starter world.** The old 150 m planet (`home`) goes away. Haven is
-the default of every server except production, which stays on `home`
-until the next release, which launches Haven. The tests run on Haven, or on a small
+**#357 One starter world: done.** Haven is the only starter world, in production
+since 2026-12-24. The old 150 m planet (`home`) is deleted: its data, generator,
+switch and the client's branches for it. The tests run on Haven, or on a small
 [test world](../test/world/README.md) on the same ground where they need raiders,
-contested ground or wildlife. Next: the launch with its character wipe (the
-owner's call), then `home` is deleted. Default chosen, open to review: on a
-database that still has `home` rows, a character lands at Haven with its
-belongings and what stood on `home` stays in the database
-([Haven](HAVEN.md#a-database-from-the-old-planet)).
+contested ground or wildlife. Defaults chosen, open to review: on a database that
+still has `home` rows, a character lands at Haven with its belongings and what
+stood on `home` stays in the database, unread
+([Haven](HAVEN.md#a-database-from-the-old-planet)); the old FIRST STEPS card, which
+named places on the old planet, went with it (how new players manage on Haven is
+[#166](https://github.com/stevenholder/space_adventure/issues/166)). Phases below that
+speak of a 150 m planet, craters or the Spire are history.
 
 **#193 [Haven](HAVEN.md) — defaults chosen, open to review.** Build the
 first shared world with a neutral port, optional jobs,

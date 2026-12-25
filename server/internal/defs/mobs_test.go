@@ -53,9 +53,14 @@ func TestNPCSizeDefaults(t *testing.T) {
 
 func TestMobsAppend(t *testing.T) {
 	// The shipped herds place shipped mobs; this mobs.json replaces them all.
-	reg, err := load(dataWith(t, map[string]string{"mobs.json": `{"version":1,"npcs":[
+	fsys := dataWith(t, map[string]string{"mobs.json": `{"version":1,"npcs":[
 		{"id":"mob.crawler","name":"Crawler","asset":"mob.crawler","radius":0.6,"height":0.9,"eye_height":0.5}]}`,
-		"wildlife.json": `{"version":1,"herds":[]}`}))
+		"haven/wildlife.json": `{"version":1,"herds":[]}`})
+	world, err := fs.Sub(fsys, "haven")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg, err := loadWorld(fsys, world)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -79,7 +84,7 @@ func TestMobsDuplicateID(t *testing.T) {
 }
 
 func TestZoneUnknownNPC(t *testing.T) {
-	_, err := load(dataWith(t, map[string]string{"zones/zz.json": `{"id":"zz",
+	_, err := load(dataWith(t, map[string]string{"haven/zones/zz.json": `{"id":"zz",
 		"entities":[{"type":"npc","def":"npc.nope","pos":[0,0,0]}]}`}))
 	if err == nil || !strings.Contains(err.Error(), "npc.nope") {
 		t.Fatalf("zone placing an unknown npc: err = %v", err)

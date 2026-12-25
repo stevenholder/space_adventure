@@ -148,18 +148,14 @@ flowchart LR
 - No persistence in Phase 1: in-memory world, seed-based. From Phase 2 the
   world stays in memory and a store is loaded/saved around it — see
   "Persistence"; the tick loop still never touches a database.
-- Terrain: generated procedurally once at startup from the world seed as a
-  cube-sphere — six `face_grid × face_grid` grids of surface radii, layering
-  base relief, masked mountain ridges, detail noise and subtractive craters
-  (GDD "M1 terrain generation") — sent to each client on join (PROTOCOL
-  `terrain`), and used server-side for on-foot collision by bilinear sample.
-  No collision library, no mesh physics — the ground is six arrays and a
-  face-selection rule.
-- `world_seed` comes from a `--seed` flag with a **fixed default**, not from
-  the clock. A seed that changes every boot gives you a different asteroid on
-  every restart, which makes iterating on movement against a known landmark
-  impossible and makes a bug report unreproducible. Random worlds are one flag
-  away when they are wanted.
+- Terrain: generated once at startup from the planet's seed as a cube-sphere, six
+  `face_grid × face_grid` grids of surface radii (GDD "Terrain generation"), sent
+  to each client on join (PROTOCOL `terrain`), and used server-side for on-foot
+  collision by bilinear sample. No collision library, no mesh physics — the
+  ground is six arrays and a face-selection rule.
+- The seed is **data** (`server/data/haven/planets.json`), not the clock. A seed
+  that changes every boot gives you a different planet on every restart, which
+  makes iterating on movement impossible and a bug report unreproducible.
 - Because the field ships over the wire, **the generator is not a contract**:
   no client re-derives it, so the noise functions can be swapped or retuned
   without touching the protocol or the client. Only the shape constraints

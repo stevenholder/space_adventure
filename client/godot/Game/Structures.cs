@@ -2,7 +2,7 @@
 //
 // The `colliders` message goes into the predictor; this draws the shapes the
 // predictor walks into, so a wall you cannot pass is a wall you can see. The
-// server owns those shapes (zone files in server/data/zones/), which is why
+// server owns those shapes (zone files in server/data/haven/zones/), which is why
 // they are not entities and never spawned.
 //
 // Visual only. The authoritative shape is the `colliders` message and nothing
@@ -81,7 +81,7 @@ namespace SpaceAdventure.Game
         /// <summary>
         /// POI masts, harvested from the props (asset struct.mast.*): world
         /// position + whether the builder was Scrapyard. The compass gates
-        /// discovery on these (GDD "Silhouette and the 23 m horizon").
+        /// discovery on these (GDD "Silhouette and the horizon").
         /// </summary>
         public readonly List<(Vector3 pos, bool scrap)> Masts = new List<(Vector3, bool)>();
 

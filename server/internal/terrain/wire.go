@@ -17,10 +17,7 @@ const HeaderSize = 10
 // radius_min, f32 radius_max, then grid²×6 u16 radii in little-endian, face
 // order +X, −X, +Y, −Y, +Z, −Z, row-major (row = v, col = u).
 func (f *Field) Encode() []byte {
-	lo, hi := float64(RadiusMin), float64(RadiusMax)
-	if f.haven {
-		lo, hi = HavenRadius-30, HavenRadius+225
-	}
+	const lo, hi = HavenRadius - 30, HavenRadius + 225
 	buf := make([]byte, HeaderSize+NumFaces*FaceGrid*FaceGrid*2)
 	binary.LittleEndian.PutUint16(buf[0:], FaceGrid)
 	binary.LittleEndian.PutUint32(buf[2:], floatbits32(lo))
@@ -37,8 +34,8 @@ func (f *Field) Encode() []byte {
 }
 
 // Decode parses a PROTOCOL "terrain" payload into a Field. The stored radii
-// are the exact decoded values (RadiusMin + code/65535·(RadiusMax−
-// RadiusMin)), so a field decoded from Encode(f) collides identically.
+// are the exact decoded values (radius_min + code/65535·(radius_max−
+// radius_min)), so a field decoded from Encode(f) collides identically.
 func Decode(payload []byte) (*Field, error) {
 	if len(payload) < HeaderSize {
 		return nil, ErrBadTerrain
@@ -56,7 +53,7 @@ func Decode(payload []byte) (*Field, error) {
 	if minR <= 0 || maxR <= minR {
 		return nil, ErrBadTerrain
 	}
-	f := &Field{haven: minR == HavenRadius-30}
+	f := &Field{}
 	p := HeaderSize
 	per := int(grid) * int(grid)
 	for face := range NumFaces {

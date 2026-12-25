@@ -10,7 +10,7 @@ import (
 // Haven's station hangs over the port: on its deck there is room for every pad
 // and a body, and its walls keep out of both.
 func TestHavenStation(t *testing.T) {
-	reg, err := LoadHaven()
+	reg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}

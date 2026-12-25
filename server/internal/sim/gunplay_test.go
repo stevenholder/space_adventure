@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/terrain"
 )
 
 func TestAimSpeedIgnoresSprint(t *testing.T) {
 	for _, mask := range []uint16{ActionAim, ActionAim | ActionSprint} {
-		f := flatField(150)
+		f := flatField(terrain.HavenRadius)
 		s := SpawnState(f)
 		prev := s.Facing
 		for i := 0; i < 30; i++ {

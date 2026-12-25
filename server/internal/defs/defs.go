@@ -429,7 +429,7 @@ type Hitbox struct {
 	Height float64 `json:"height"`
 }
 
-// Mission is one template from server/data/missions.json (Phase 10,
+// Mission is one template from server/data/haven/missions.json (Phase 10,
 // docs/GDD.md "Missions and parties"). Types: kill, scout, fetch, bounty.
 type Mission struct {
 	ID            string `json:"id"`
@@ -715,7 +715,7 @@ func SecurityList(reg *Registry) []SecurityZone {
 	return out
 }
 
-// Planet is one row of server/data/planets.json (Phase 29): the terrain's
+// Planet is one row of server/data/haven/planets.json (Phase 29): the terrain's
 // base radius in metres and the default world seed. One planet today.
 type Planet struct {
 	ID     string  `json:"id"`
@@ -817,27 +817,19 @@ type npcsFile struct {
 }
 
 // Load parses the embedded server/data JSON into an indexed Registry and
-// builds the `defs` message payload.
+// builds the `defs` message payload: the rules every world shares, and Haven's
+// planet, settlements, missions and wildlife (data/haven).
 func Load() (*Registry, error) { return load(data.FS) }
 
 // load is Load over any file system, so a test can add or break a file.
 func load(fsys fs.FS) (*Registry, error) {
-	return loadWorld(fsys, fsys)
-}
-
-// LoadHaven shares the item, recipe and combat rules but reads an independent
-// planet, settlement layout and wildlife distribution.
-func LoadHaven() (*Registry, error) {
-	world, err := fs.Sub(data.FS, "haven")
+	world, err := fs.Sub(fsys, "haven")
 	if err != nil {
 		return nil, err
 	}
-	reg, err := loadWorld(data.FS, world)
+	reg, err := loadWorld(fsys, world)
 	if err != nil {
 		return nil, err
-	}
-	if reg.Planet.ID != "haven" {
-		return nil, fmt.Errorf("missing Haven planet definition")
 	}
 	for _, id := range []string{"relay", "compact", "league", "assembly", "camp", "outpost"} {
 		if _, ok := reg.Zones[id]; !ok {
@@ -1061,15 +1053,14 @@ func loadWorld(fsys, world fs.FS) (*Registry, error) {
 	if err := loadPlanets(world, reg); err != nil {
 		return nil, err
 	}
-	if reg.Planet.ID == "haven" {
-		// Keep the prototype vendor and prices intact outside Haven.
-		vex := reg.NPCs["npc.quartermaster"]
-		reg.NPCs["npc.mira"] = NPC{ID: "npc.mira", Name: "Shopkeeper Mira", Asset: "char.player.f", Kind: "shop", Verb: "Trade with", Stock: vex.Stock}
-		for _, id := range []string{"npc.quartermaster", "npc.dispatcher"} {
-			board := reg.NPCs[id]
-			board.Kind, board.Stock = "board", nil
-			reg.NPCs[id] = board
-		}
+	// npcs.json gives the stock to the quartermaster; Mira sells it, and the
+	// quartermaster and the dispatcher hand out work.
+	vex := reg.NPCs["npc.quartermaster"]
+	reg.NPCs["npc.mira"] = NPC{ID: "npc.mira", Name: "Shopkeeper Mira", Asset: "char.player.f", Kind: "shop", Verb: "Trade with", Stock: vex.Stock}
+	for _, id := range []string{"npc.quartermaster", "npc.dispatcher"} {
+		board := reg.NPCs[id]
+		board.Kind, board.Stock = "board", nil
+		reg.NPCs[id] = board
 	}
 	for id, z := range reg.Zones {
 		if z.Planet == "" {
@@ -1400,27 +1391,23 @@ func consumableThrow(it Item) *Throw {
 	return it.Consumable.Throw
 }
 
-// loadPlanets reads planets.json into reg (Phase 29). Absent, the registry
-// gets the one planet the generator was built for, so a test file system
-// without it still loads.
+// loadPlanets reads planets.json into reg (Phase 29).
 func loadPlanets(fsys fs.FS, reg *Registry) error {
-	pf := struct {
+	var pf struct {
 		Default string   `json:"default"`
 		Planets []Planet `json:"planets"`
-	}{Default: "home", Planets: []Planet{{ID: "home", Name: "Home", Radius: terrain.PlanetRadius, Seed: 1337}}}
-	if raw, err := fs.ReadFile(fsys, "planets.json"); err == nil {
-		if err := json.Unmarshal(raw, &pf); err != nil {
-			return fmt.Errorf("defs: parse planets.json: %w", err)
-		}
+	}
+	raw, err := fs.ReadFile(fsys, "planets.json")
+	if err != nil {
+		return fmt.Errorf("defs: %w", err)
+	}
+	if err := json.Unmarshal(raw, &pf); err != nil {
+		return fmt.Errorf("defs: parse planets.json: %w", err)
 	}
 	reg.Planets = make(map[string]Planet, len(pf.Planets))
 	for _, p := range pf.Planets {
-		want := float64(terrain.PlanetRadius)
-		if p.ID == "haven" {
-			want = terrain.HavenRadius
-		}
-		if p.ID == "" || p.Radius != want {
-			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, want)
+		if p.ID == "" || p.Radius != terrain.HavenRadius {
+			return fmt.Errorf("defs: planet %q: radius %v must be the generator's %v", p.ID, p.Radius, terrain.HavenRadius)
 		}
 		reg.Planets[p.ID] = p
 	}

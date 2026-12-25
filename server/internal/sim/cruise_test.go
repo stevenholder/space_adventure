@@ -18,7 +18,7 @@ type cruiser struct {
 
 func havenSystem(t *testing.T) (*defs.Registry, []CruiseZone) {
 	t.Helper()
-	reg, err := defs.LoadHaven()
+	reg, err := defs.Load()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 // Package terrain owns the cube-sphere surface field: procedural generation
-// from the world seed (GDD "M1 terrain generation") and the bilinear
+// from the world seed (haven.go) and the bilinear
 // sampling / normal / gradient helpers the sim collides against (GDD
 // "Terrain sampling").
 //
@@ -30,49 +30,36 @@ import (
 
 // Grid and radius constants (GDD "M1 on-foot movement" rule table).
 const (
-	FaceGrid     = 65
-	RadiusMin    = 124.0
-	RadiusMax    = 190.0
-	PlanetRadius = 150.0
-	HavenRadius  = 1500.0
+	FaceGrid    = 65
+	HavenRadius = 1500.0
 
 	// MaxSlope is max_slope 50° in radians: steeper ground is not
 	// walkable (the body slides).
 	MaxSlope = 50.0 * math.Pi / 180
 )
 
+// SpawnDir is the GDD spawn_dir (0,1,0).
+var SpawnDir = Vec{0, 1, 0}
+
+// EyeHeightMeters is the GDD eye_height (1.7 m): where a standing
+// character's eye sits above its feet. Defined once, here, because terrain
+// is the package every consumer already imports. Server-authoritative on
+// purpose — hitscan origins and line-of-sight rays (sim.ResolveShot, ai's
+// gunners, server's interact cone) must never come from a client-supplied
+// eye position.
+const EyeHeightMeters = 1.7
+
 // Datum returns the surface reference used by flight and zone distances.
-func (f *Field) Datum() float64 {
-	if f.haven {
-		return HavenRadius
-	}
-	return PlanetRadius
-}
+func (f *Field) Datum() float64 { return HavenRadius }
 
 type Field struct {
-	haven bool
-	Seed  uint64
+	Seed uint64
 	// Radii[face][row*FaceGrid+col] with col = (u+1)/2·(grid−1),
 	// row = (v+1)/2·(grid−1) (PROTOCOL "Terrain sampling (pinned)").
 	Radii [NumFaces][FaceGrid * FaceGrid]float64
-	// Landmarks records where the six placed landmarks landed (for the
-	// separation constraint check and debugging).
-	Landmarks []LandmarkPos
-	// Craters records where the craters landed and their radii in metres
-	// (Phase 9: the POI placement solver's avoid set).
-	Craters []CraterPos
-	// Clamped is the number of samples clamped to [RadiusMin, RadiusMax]
-	// during generation.
-	Clamped int
 	// Deck: this ground is a deck's flat floor, and nothing above counts.
 	Deck  *Deck
 	decks []*Field // over this planet (deck.go)
-}
-
-// CraterPos is one crater's centre direction and half-diameter in metres.
-type CraterPos struct {
-	Dir    Vec
-	Radius float64
 }
 
 // Face indices in wire order.

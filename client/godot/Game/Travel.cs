@@ -128,7 +128,7 @@ public partial class Boot
         if (_groundCame || _terrain != null) return;
         // Signed in out here: until its terrain comes, the planet is a ball.
         _standIn = true;
-        double radius = places.Find(p => !p.Space && p.Closed == null)?.Radius ?? TerrainField.PlanetRadius;
+        double radius = places.Find(p => !p.Space && p.Closed == null)?.Radius ?? TerrainField.HavenRadius;
         _terrain = WithDecks(new TerrainField(Enumerable.Repeat(radius, Face.Count * TerrainField.FaceGrid * TerrainField.FaceGrid).ToArray(), radius));
         _sfx.Terrain = _terrain;
         _hudView.Terrain = _terrain;
@@ -250,7 +250,7 @@ public partial class Boot
 
         // A planet's fog and its blue sky are its air. From space the one
         // would hide the planet and the other the stars.
-        float air = AirAt((float)Frame.Where(_camera.GlobalPosition).Length - (float)(_terrain.Datum - TerrainField.PlanetRadius));
+        float air = AirAt((float)Frame.Where(_camera.GlobalPosition).Length - (float)_terrain.Datum);
         _air = air; // also without fog: signed in out here, no planet has brought its own yet
         if (_environment?.Environment is not { FogEnabled: true } env) return;
         if (_fogDensity < 0) _fogDensity = env.FogDensity;
@@ -259,8 +259,8 @@ public partial class Boot
         (env.Sky?.SkyMaterial as ShaderMaterial)?.SetShaderParameter("air", air);
     }
 
-    /// <summary>How much of the air is left this far from the centre: all of it at 190 m, none at 400.</summary>
-    internal static float AirAt(float r) => 1 - Mathf.SmoothStep(190f, 400f, r);
+    /// <summary>How much of the air is left this high over the datum: all of it at 40 m, none at 250.</summary>
+    internal static float AirAt(float h) => 1 - Mathf.SmoothStep(40f, 250f, h);
 
     /// <summary>One frame of a planet not drawn before, a step at a time.</summary>
     private IEnumerable<int> Place(Net.Frame frame)
@@ -291,7 +291,6 @@ public partial class Boot
         _sfx.Terrain = _terrain;
         _hudView.Terrain = _terrain;
         foreach (int step in BuildWorld()) yield return step;
-        if (_character.Defs.Planet?.Id != "haven") yield break;
         _fogDensity = -1;
         foreach (int step in HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed,
                             HavenGrove.Create(_assets, _terrain, _net.WorldSeed, _rocks.Colliders))) yield return step;
@@ -812,6 +811,6 @@ public partial class Boot
             Enumerable.Range(1, 600).All(i => SolarSystem.Drawn(i * 500) > SolarSystem.Drawn(i * 500 - 500)) && SolarSystem.Drawn(1e9f) <= 9500);
         OriginChecks(Check);
         CruiseChecks(Check);
-        Check("travel: the air ends below the border", AirAt(150) == 1 && AirAt(1400) == 0);
+        Check("travel: the air ends below the border", AirAt(0) == 1 && AirAt(1250) == 0);
     }
 }

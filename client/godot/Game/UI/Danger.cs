@@ -3,7 +3,7 @@
 // shows as a red banner under the compass while the player stands within
 // its `danger_radius` metres of arc -- the camp reads "not a starter's
 // fight" before its first shot. Pure rules + one label; Boot feeds it from
-// FirstStepsFrame.
+// HintsFrame.
 
 using System;
 using System.Collections.Generic;

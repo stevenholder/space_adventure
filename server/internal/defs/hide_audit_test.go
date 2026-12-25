@@ -8,7 +8,7 @@ import (
 )
 
 // Loop defaults (2026-12-20), item 3: hide is a normal wildlife drop.
-// Every beast herd on the starter world (every herd but the mech drones)
+// Every beast herd (every herd but the mech drones)
 // drops hide, a big beast more per kill than a small one, and two clears of
 // the starter herd (herd.blobs.east, the "Pest control" cull) give the hide
 // the first crafted armor piece needs (scout gloves: 6, through leather,
@@ -61,8 +61,12 @@ func TestHideIsAWildlifeDrop(t *testing.T) {
 		t.Errorf("scout gloves take %d hide, the audit assumes 6", need)
 	}
 
+	world, err := LoadWorld(testDir) // herds of every size; Haven has the starter one
+	if err != nil {
+		t.Fatal(err)
+	}
 	var small, big []float64
-	for _, h := range reg.Herds {
+	for _, h := range slices.Concat(reg.Herds, world.Herds) {
 		if strings.HasPrefix(h.Def, "mob.mech.") {
 			continue // a machine has no hide
 		}

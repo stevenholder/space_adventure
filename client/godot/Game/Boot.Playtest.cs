@@ -8,7 +8,7 @@
 //   -playtestDir <dir>    where shots go (default /tmp/sa-play/frames)
 //   -playtestSync <dir>   where `signal` / `await` files meet (default /tmp/sa-play/sync)
 //
-// Scripts used for the stage 3 playthrough (2026-12-20) are in test/playtest/.
+// Scripts are in test/playtest/.
 //
 // Commands (args are space separated):
 //   shot <name>                 save <dir>/<name>.png and a `pt: state` line
@@ -20,7 +20,7 @@
 //                               | vehicle | player | bag | hostile | linkin | linkout
 //                               (append @far for the farthest match)
 //   standoff <who> <m>          small steps in or out until the feet are m (±0.12) from the target's
-//   route <json>                walk a solved route (test/out/route-*.json)
+//   route <json>                walk a solved route
 //   walk <s> / back <s>         hold W (sprint) / S that long
 //   turn <deg> / pitch <deg>    turn right / look up from where you stand
 //   e                           one press of E (OnInteract on the cone's pick)
@@ -77,88 +77,25 @@ namespace SpaceAdventure.Game
         private double _ptStart;
         private string _ptDir = "/tmp/sa-play/frames";
 
-        private FirstStepsView _firstSteps;
-        private FirstStepsMemory _firstMemory;
         private DangerBanner _danger;
-
-        /// <summary>The loop state FIRST STEPS reads (UI/FirstSteps), from what we own and what the server showed.</summary>
-        private LoopState FirstStepsState()
-        {
-            var defs = _character.Defs;
-            string me = _views.LabelOf(_net.EntityId);
-            _firstMemory ??= new FirstStepsMemory();
-            _firstMemory.For(me);
-            var s = new LoopState
-            {
-                Count = id =>
-                {
-                    int n = _character.Count(id);
-                    foreach (var kv in _character.Equipped) if (kv.Value == id) n++;
-                    return n;
-                },
-                Xp = id => _skills.XP.TryGetValue(id, out long x) ? x : 0,
-                Credits = _character.Credits,
-                InParty = _partyState.InParty,
-            };
-            s.Guide = DrillGuide.Plan(defs.Recipes, _character.Count,
-                _character.Equipped.TryGetValue("tool", out var toolId) && DrillGuide.Worn(toolId));
-            s.MissionDone = id => _firstMemory.Note("done:" + id, _missionLog.State.TryGetValue(id, out var ms) && ms.done > 0);
-            foreach (ItemStack st in _character.Inventory)
-            {
-                ItemDef d = defs.Item(st.item);
-                if (d == null) continue;
-                if (d.Kind is "weapon" or "melee") s.Weapon = true;
-                if (MachineRules.IsMachine(defs, st.item)) s.Machine = true;
-                if (st.item == "structure.bench") s.OwnsBench = true;
-                if (st.item == "structure.chest") s.OwnsChest = true;
-                if (st.item.StartsWith("att.")) s.OwnsAttachment = true;
-                if (st.mods != null && st.mods.Count > 0) s.Fitted = s.OwnsAttachment = true;
-                if (st.IsInstance && d.Repair != null && FirstStepsRules.WasRepaired(d.DurMax, st.quality, st.dur_max)) s.Repaired = true;
-            }
-            s.CraftedArmor = FirstStepsRules.MadeArmor(_character.Inventory, _character.EquippedInst.Values, defs.Item, me);
-            foreach (var kv in _character.Equipped)
-                if (defs.Item(kv.Value ?? "")?.Armor != null) s.WearsArmor = true;
-            foreach (EntityView v in _views.All)
-            {
-                if (v.Type != EntityType.Structure || !_interact.IsMine(v)) continue;
-                if (MachineRules.IsMachine(defs, v.Def)) s.Machine = true;
-                if (v.Def == "structure.bench") s.OwnsBench = true;
-                if (v.Def == "structure.chest") s.OwnsChest = true;
-            }
-            // One-shot milestones seen in the server's replies, remembered per character.
-            bool chestOpen = _chestView.Open && _chestView.Stacks != null && _chestView.Stacks.Count > 0;
-            bool onVehicle = chestOpen && _views.TryGet(_chestView.Chest, out EntityView cv) && (cv.Type == EntityType.Vehicle || cv.Type == EntityType.Ship);
-            bool onMyChest = chestOpen && _views.TryGet(_chestView.Chest, out EntityView mv) && mv.Def == "structure.chest" && _interact.IsMine(mv);
-            s.HoldLoaded = _firstMemory.Note("hold", onVehicle);
-            s.ChestFilled = _firstMemory.Note("chest", onMyChest && s.HoldLoaded);
-            s.Linked = _firstMemory.Note("linked", _machineView.Open && _machineView.State != null && _machineView.State.link_in != 0 && _machineView.State.link_out != 0);
-            s.Banked = _firstMemory.Note("bank", chestOpen && _chestView.Title == "Bank");
-            s.Fitted = _firstMemory.Note("fitted", s.Fitted);
-            s.Repaired = _firstMemory.Note("repaired", s.Repaired);
-            return s;
-        }
 
         private string _wreckProgress = "";
 
-        /// <summary>The FIRST STEPS card and the danger banner: built with the HUD, fed each frame.</summary>
-        private void FirstStepsFrame()
+        /// <summary>What a wreck still owes you, beside its prompt, and the danger banner: fed each frame.</summary>
+        private void HintsFrame()
         {
             _wreckProgress = "";
             if (_hudView == null || _character?.Defs == null) return;
-            _firstSteps ??= new FirstStepsView(_ui.Root);
             _danger ??= new DangerBanner(_ui.Root);
-            if (_character.Inventory == null || !_skills.Loaded) { _firstSteps.Set(new List<FirstStepsRules.Stage>(), true, ""); return; }
-            var state = FirstStepsState();
-            if (!ModalOpen && !_map.Open && !_selfDowned && _character.Inventory != null &&
-                _views.TryGet(_interact.Target, out var salvage) && salvage.Label == "node.wreck")
+            if (_character.Inventory == null || !_skills.Loaded) return;
+            if (!ModalOpen && !_map.Open && !_selfDowned && _views.TryGet(_interact.Target, out var salvage) && salvage.Label == "node.wreck")
             {
-                bool drill = state.Count("tool.drill.crude") + state.Count("tool.drill") + state.Count("tool.drill.mk2") > 0;
-                _wreckProgress = UI.SalvageFeedback.Progress(state.Count("mat.scrap"), state.Count("mat.parts"), drill,
-                    state.MissionDone("mission.first_scrap") || state.Credits >= 150 || state.WearsArmor);
+                bool Has(string id) => _character.Count(id) > 0 || _character.Equipped.Any(kv => kv.Value == id);
+                bool paid = _missionLog.State.TryGetValue("mission.first_scrap", out var ms) && ms.done > 0 || _character.Credits >= 150
+                    || _character.Equipped.Any(kv => _character.Defs.Item(kv.Value ?? "")?.Armor != null);
+                _wreckProgress = SalvageFeedback.Progress(_character.Count("mat.scrap"), _character.Count("mat.parts"),
+                    Has("tool.drill.crude") || Has("tool.drill") || Has("tool.drill.mk2"), paid);
             }
-            var stages = FirstStepsRules.Compute(state, k => Binds.Name(Binds.Of(k)));
-            bool hide = _orbitalDeployed || _character.Defs.Planet?.Id == "haven" || ModalOpen || _map.Open || _selfDowned || _hud.Dead || _seat != 0 || Flag("-uiNoFirstSteps");
-            _firstSteps.Set(stages, hide, Binds.Name(Binds.Of("journal")));
             var p = _seat == 0 ? _predictor.State.Pos : Viewer.Pos;
             _danger.Set(DangerRules.At(_character.Defs, p.X, p.Y, p.Z), ModalOpen || _map.Open, Clock.Now);
         }
@@ -199,7 +136,7 @@ namespace SpaceAdventure.Game
             foreach (var kv in _character.Equipped) if (!string.IsNullOrEmpty(kv.Value)) worn.Add($"{kv.Key}={kv.Value}");
             return $"cr={_character.Credits} kg={_character.Gear.Kg:0.0}/{_character.Gear.Cap:0.0} load={_character.Gear.Load} hp={_hud.Health} downed={_selfDowned} dead={_hud.Dead} " +
                    $"notice='{_interact.Notice}' prompt='{_interact.Prompt}' bag=[{string.Join(", ", bag)}] worn=[{string.Join(", ", worn)}] " +
-                   $"taken='{(_takenLines.Count > 0 && _takenSince >= 0 ? _takenLines.Peek() : "")}' steps='{_firstSteps?.Shown}' danger='{_danger?.Text}'";
+                   $"taken='{(_takenLines.Count > 0 && _takenSince >= 0 ? _takenLines.Peek() : "")}' danger='{_danger?.Text}'";
         }
 
         private EntityView PtFind(string who)
@@ -1131,9 +1068,6 @@ namespace SpaceAdventure.Game
                     && CharacterView.SheetName("", "") == "you" && CharacterView.SheetName(null, null) != System.Environment.MachineName);
             }
 
-            // FIRST STEPS (staged): a fresh character is on stage 1 line 1; a drill and mining XP is line 4;
-            // a later line ticks the earlier ones inside a stage; stage 3 waits for a loaded hold AND a filled chest.
-            Func<string, string> key = _ => "F";
             var planRecipes = new List<RecipeDef>
             {
                 new() { Id = "recipe.mat.parts", Inputs = new() { new() { Item = "mat.scrap", Qty = 3 } }, Output = new() { Qty = 1 } },
@@ -1154,41 +1088,6 @@ namespace SpaceAdventure.Game
                 Workshop(7, 1).Contains("Sorted Parts ×1") && Workshop(4, 2).Contains("Craft Crude Drill") &&
                 Workshop(0, 0, 1).Contains("Equip") &&
                 Haven.WorkshopHint(new DrillGuide(0,0,4,true,true), 0, false, "K", "L", true) == "");
-            int AfterHandMining(int scrap) => FirstStepsRules.Current(FirstStepsRules.Compute(
-                new LoopState { Guide = Plan(scrap), Xp = id => id == "mining" ? 5 : 0 }, _ => "K")[0].Steps);
-            Check("drill plan: hand mining cannot skip scrap or crafting",
-                AfterHandMining(9) == 0 && AfterHandMining(10) == 1);
-            var pendingTool = FirstStepsRules.Compute(new LoopState { Guide = Plan(0, 0, 1) }, _ => "K")[0];
-            Check("drill plan: owned is not equipped and uses the remapped bag key",
-                FirstStepsRules.Current(pendingTool.Steps) == 1 && pendingTool.Steps[1].Text.Contains("(K, BAG)"));
-            var fresh = FirstStepsRules.Compute(new LoopState(), key);
-            var drilled = FirstStepsRules.Compute(new LoopState { Count = i => i == "tool.drill.crude" ? 1 : 0, Xp = x => x == "mining" ? 5 : 0 }, key);
-            var kitted = FirstStepsRules.Compute(new LoopState { WearsArmor = true }, key);
-            var fought = FirstStepsRules.Compute(new LoopState { WearsArmor = true, Weapon = true, MissionDone = m => m == "mission.cull.wild" }, key);
-            var base1 = FirstStepsRules.Compute(new LoopState { WearsArmor = true, Repaired = true, OwnsChest = true, HoldLoaded = true }, key);
-            var vet = FirstStepsRules.Compute(new LoopState { WearsArmor = true, Repaired = true, CraftedArmor = true, Banked = true, Fitted = true, InParty = true, MissionDone = m => m == "mission.cull" }, key);
-            Check("first steps: stages 1-4; fresh = 1.1, drilled = 1.4, kit = stage 2, fought = repair, chest+hold = smelter wait, veteran done",
-                fresh.Count == 4 && FirstStepsRules.CurrentStage(fresh) == 0 && FirstStepsRules.Current(fresh[0].Steps) == 0
-                && FirstStepsRules.Current(drilled[0].Steps) == 3 && FirstStepsRules.CurrentStage(kitted) == 1
-                && FirstStepsRules.Current(fought[1].Steps) == 3
-                && FirstStepsRules.CurrentStage(base1) == 2 && FirstStepsRules.Current(base1[2].Steps) == 2
-                && FirstStepsRules.CurrentStage(vet) == -1);
-            Check("first steps: an attachment owned points at the gunsmith; repaired = max under the quality's max",
-                FirstStepsRules.Compute(new LoopState { OwnsAttachment = true }, k => k == "gunsmith" ? "N" : "F")[3].Steps[1].Text.Contains("gunsmith (N)")
-                && FirstStepsRules.WasRepaired(100, 50, 97) && !FirstStepsRules.WasRepaired(100, 50, 100) && !FirstStepsRules.WasRepaired(100, 17, 90));
-            FirstStepsNormalPathCheck(Check, Plan);
-            // Stage 3's last line: a piece I made counts in the bag and worn; bought or someone else's does not.
-            {
-                Func<string, ItemDef> armorDef = id => id.StartsWith("armor.") ? new ItemDef { Armor = new ArmorDef() } : new ItemDef();
-                var mine = new ItemStack { item = "armor.boots.scout", uid = 7, maker = "Nova" };
-                var bought = new ItemStack { item = "armor.boots.scout", uid = 8, maker = "" };
-                var theirs = new ItemStack { item = "armor.boots.scout", uid = 9, maker = "Rival" };
-                var gun = new ItemStack { item = "weapon.sidearm", uid = 10, maker = "Nova" };
-                Check("first steps: crafted armor counts in the bag and when worn, not bought, not another maker's, not a gun",
-                    FirstStepsRules.MadeArmor(new[] { mine }, new ItemStack[0], armorDef, "Nova")
-                    && FirstStepsRules.MadeArmor(new ItemStack[0], new[] { mine }, armorDef, "Nova")
-                    && !FirstStepsRules.MadeArmor(new[] { bought, gun }, new[] { theirs }, armorDef, "Nova"));
-            }
             // A heavy output warns before CRAFT: the bench (25 kg) on a 49 kg bag pins a 40 kg carrier.
             var wdefs = Defs.Parse("{\"items\":{\"structure.bench\":{\"name\":\"Workbench\",\"weight\":25},\"comp.frame\":{\"name\":\"Frame\",\"weight\":1.4},\"mat.rod\":{\"name\":\"Rod\",\"weight\":0.3}}}");
             var benchR = new RecipeDef { Id = "b", Output = new ItemQtyDef { Item = "structure.bench", Qty = 1 }, Inputs = new List<ItemQtyDef> { new ItemQtyDef { Item = "comp.frame", Qty = 1 } } };
@@ -1270,75 +1169,6 @@ namespace SpaceAdventure.Game
                         if (ch > ' ' && !font.HasChar(ch)) missing.Add(ch);
             Check($"font: the display font has every glyph the UI strings use{(font == null ? " (font not loaded)" : missing.Count > 0 ? "; missing: " + string.Join(" ", missing) : "")}",
                 font != null && missing.Count == 0);
-        }
-
-        /// <summary>
-        /// #157: the intended FIRST STEPS path, one real milestone at a time. After each, the card
-        /// must stand on exactly the next line, with nothing after it ticked. Every milestone is
-        /// reached in order, so this holds whatever is decided about shortcuts (docs/QA-STATUS.md #157).
-        /// </summary>
-        private static void FirstStepsNormalPathCheck(Action<string, bool> Check, Func<int, int, int, DrillGuide?> plan)
-        {
-            var bag = new Dictionary<string, int>();
-            var xp = new Dictionary<string, long>();
-            var missions = new HashSet<string>();
-            int Has(string id) => bag.TryGetValue(id, out int n) ? n : 0;
-            var s = new LoopState
-            {
-                Count = Has,
-                Xp = id => xp.TryGetValue(id, out long x) ? x : 0,
-                MissionDone = missions.Contains,
-            };
-            bool drillWorn = false;
-            Func<string, ItemDef> def = id => id.StartsWith("armor.") ? new ItemDef { Armor = new ArmorDef() } : new ItemDef();
-            var made = new ItemStack { item = "armor.gloves.scout", uid = 7, maker = "Nova" };
-
-            // After the milestone: the stage and line (1-based, as the card prints them) the player should read; 0.0 = path done.
-            var path = new (string What, System.Action Do, int Stage, int Line)[]
-            {
-                ("spawned", () => { }, 1, 1),
-                ("9 scrap", () => bag["mat.scrap"] = 9, 1, 1),
-                ("10 scrap", () => bag["mat.scrap"] = 10, 1, 2),
-                ("drill crafted, not worn", () => { bag["mat.scrap"] = 0; bag["tool.drill.crude"] = 1; }, 1, 2),
-                ("drill worn", () => drillWorn = true, 1, 3),
-                ("ore drilled", () => xp["mining"] = 5, 1, 4),
-                ("First Scrap paid", () => { missions.Add("mission.first_scrap"); s.Credits = 180; }, 1, 5),
-                ("Scout Gloves bought and worn", () => { s.Credits = 60; s.WearsArmor = true; }, 2, 1),
-                ("steel smelted", () => { bag["mat.steel"] = 1; xp["smithing"] = 19; }, 2, 2),
-                ("pulser owned", () => s.Weapon = true, 2, 3),
-                ("Pest control paid", () => missions.Add("mission.cull.wild"), 2, 4),
-                ("worn gear repaired", () => s.Repaired = FirstStepsRules.WasRepaired(100, 50, 97), 3, 1),
-                ("workbench placed", () => s.OwnsBench = true, 3, 2),
-                ("chest placed", () => s.OwnsChest = true, 3, 3),
-                ("rover hold loaded, not yet unloaded", () => s.HoldLoaded = true, 3, 3),
-                ("unloaded into own chest", () => s.ChestFilled = true, 3, 4),
-                ("smelter placed", () => s.Machine = true, 3, 5),
-                ("chests linked in and out", () => s.Linked = true, 3, 6),
-                ("armor crafted", () => s.CraftedArmor = FirstStepsRules.MadeArmor(new[] { made }, Array.Empty<ItemStack>(), def, "Nova"), 4, 1),
-                ("banked", () => s.Banked = true, 4, 2),
-                ("attachment crafted, not fitted", () => s.OwnsAttachment = true, 4, 2),
-                ("attachment fitted", () => s.Fitted = true, 4, 3),
-                ("in a party", () => s.InParty = true, 4, 4),
-                ("Thin the herd paid", () => missions.Add("mission.cull"), 0, 0),
-            };
-            string wrong = "";
-            foreach (var (what, act, stage, line) in path)
-            {
-                act();
-                // What Boot's DrillGuide.Plan(..., equipped) hands the card: a worn drill leaves nothing to make.
-                s.Guide = plan(Has("mat.scrap"), Has("mat.parts"), Has("tool.drill.crude")) is DrillGuide g ? g with { Equipped = drillWorn } : null;
-                var stages = FirstStepsRules.Compute(s, _ => "F");
-                int si = FirstStepsRules.CurrentStage(stages);
-                int li = si < 0 ? -1 : FirstStepsRules.Current(stages[si].Steps);
-                bool ahead = si >= 0 && (stages[si].Steps.FindLastIndex(x => x.Done) > li
-                    || stages.FindLastIndex(x => x.Steps.Exists(y => y.Done)) > si);
-                if (si + 1 != stage || li + 1 != line || ahead)
-                {
-                    wrong = $"; after \"{what}\": at {si + 1}.{li + 1}{(ahead ? " with a later line ticked" : "")}, want {stage}.{line}";
-                    break;
-                }
-            }
-            Check($"first steps: the normal path, stages 1-4, one milestone at a time ({path.Length} states){wrong}", wrong == "");
         }
     }
 }

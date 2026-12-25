@@ -2,8 +2,12 @@ package defs
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 )
+
+// testDir is the test world (its README says what is where).
+var testDir = os.DirFS("../../../test/world")
 
 func TestLoad(t *testing.T) {
 	reg, err := Load()
@@ -28,7 +32,11 @@ func TestLoad(t *testing.T) {
 		t.Errorf("magazine = %v, want 30", weapon.Weapon.Magazine)
 	}
 
-	rangeZone, ok := reg.Zones["range"]
+	world, err := LoadWorld(testDir) // the range is only there
+	if err != nil {
+		t.Fatal(err)
+	}
+	rangeZone, ok := world.Zones["range"]
 	if !ok {
 		t.Fatal("range zone not found")
 	}
@@ -65,7 +73,7 @@ func TestLoad(t *testing.T) {
 	}
 
 	// Phase 12 data audit: the nodes, the bench, the tools in stock, and
-	// the placements the GDD names. Phase 22 generates the recipes
+	// the placements. Phase 22 generates the recipes
 	// (tools/gen_recipes.py, one per item past the raws): the count is
 	// TestRecipesAreGenerated's business, not a literal here.
 	if len(reg.Nodes) != 9 || len(reg.Recipes) < 8 {
@@ -85,13 +93,13 @@ func TestLoad(t *testing.T) {
 		t.Errorf("equip_slots does not end in mod: %v", reg.EquipSlots)
 	}
 	stocked := false
-	for _, st := range reg.NPCs["npc.quartermaster"].Stock {
+	for _, st := range reg.NPCs["npc.mira"].Stock {
 		if st.Item == "consumable.medkit" && st.Price == 30 {
 			stocked = true
 		}
 	}
 	if !stocked {
-		t.Error("the quartermaster does not stock medkits at 30")
+		t.Error("Mira does not stock medkits at 30")
 	}
 	if reg.NPCs["npc.workbench"].Kind != "bench" {
 		t.Error("npc.workbench is not a bench")
@@ -105,11 +113,15 @@ func TestLoad(t *testing.T) {
 			placed[e.Type+":"+e.Def]++
 		}
 	}
-	for def, want := range map[string]int{"node:node.ore.iron": 6, "node:node.ore.copper": 2, "node:node.wreck": 3, "npc:npc.workbench": 1, "npc:npc.forge": 1, "node:node.crystal": 5,
-		// Phase 33: the five new raws at spawn (grade 1) and the relay (grade 2), three at the outpost (3-4)
-		"node:node.carbon": 3, "node:node.silica": 3, "node:node.sulfur": 3, "node:node.resin": 2, "node:node.ice": 2} {
-		if placed[def] != want {
-			t.Errorf("%s placed %d times, want %d", def, placed[def], want)
+	// Every raw can be gathered somewhere, and the port's stations stand.
+	for id := range reg.Nodes {
+		if placed["node:"+id] == 0 {
+			t.Errorf("%s is placed nowhere", id)
+		}
+	}
+	for _, id := range []string{"npc.workbench", "npc.forge", "npc.mira", "npc.quartermaster", "npc.bank"} {
+		if placed["npc:"+id] == 0 {
+			t.Errorf("%s stands nowhere", id)
 		}
 	}
 	for _, sk := range reg.Skills {

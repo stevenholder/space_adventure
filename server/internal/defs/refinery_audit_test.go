@@ -274,35 +274,15 @@ func TestRefinerySkills(t *testing.T) {
 	}
 }
 
-// Stations and crystal are placed: one forge (kind forge) at the spawn pad,
-// five crystal nodes (two at spawn, two at the relay, Phase 33's grade-5
-// one outside the camp).
-func TestRefineryPlacements(t *testing.T) {
-	reg := loadAudit(t)
-	if n, ok := reg.NPCs["npc.forge"]; !ok || n.Kind != "forge" || n.MoveSpeed != 0 || n.Asset != "prop.forge" {
+// The forge is a station, not a fighter. Where it and the raws stand is
+// TestLoad's.
+func TestForge(t *testing.T) {
+	if n, ok := loadAudit(t).NPCs["npc.forge"]; !ok || n.Kind != "forge" || n.MoveSpeed != 0 || n.Asset != "prop.forge" {
 		t.Errorf("npc.forge = %+v, want kind forge, asset prop.forge, non-combat", n)
-	}
-	forges := map[string]int{}
-	crystals := map[string]int{}
-	for zid, z := range reg.Zones {
-		for _, e := range z.Entities {
-			if e.Type == "npc" && reg.NPCs[e.Def].Kind == "forge" {
-				forges[zid]++
-			}
-			if e.Type == "node" && e.Def == "node.crystal" {
-				crystals[zid]++
-			}
-		}
-	}
-	if len(forges) != 1 || forges["spawn"] != 1 {
-		t.Errorf("forges placed = %v, want exactly one, at the spawn pad", forges)
-	}
-	if crystals["spawn"] != 2 || crystals["relay"] != 2 || crystals["camp"] != 1 || len(crystals) != 3 {
-		t.Errorf("crystal nodes placed = %v, want spawn 2, relay 2, camp 1", crystals)
 	}
 }
 
-// The shop is convenience at a markup: everything Vex stocks sells for at
+// The shop is convenience at a markup: everything Mira stocks sells for at
 // least 1.5× its material value — the recipe's inputs valued recursively
 // down to the raws (a raw at its own value), per unit of output. Phase 33:
 // the stock is starter gear and grade-1 basics only (C241).
@@ -335,37 +315,37 @@ func TestRefineryShopPriceVsRecipe(t *testing.T) {
 		memo[id] = v
 		return v
 	}
-	vex, ok := reg.NPCs["npc.quartermaster"]
-	if !ok || len(vex.Stock) == 0 {
-		t.Fatal("npc.quartermaster has no stock")
+	mira, ok := reg.NPCs["npc.mira"]
+	if !ok || len(mira.Stock) == 0 {
+		t.Fatal("npc.mira has no stock")
 	}
-	for _, s := range vex.Stock {
+	for _, s := range mira.Stock {
 		if reg.Items[s.Item].Kind == "vehicle" {
-			t.Errorf("Vex stocks %s: a vehicle is made at a dock, not sold (Phase 24)", s.Item)
+			t.Errorf("Mira stocks %s: a vehicle is made at a dock, not sold (Phase 24)", s.Item)
 			continue
 		}
 		key := skinKey(s.Item, s.Skin)
 		if _, ok := byOut[key]; !ok && reg.Items[s.Item].Tier != "raw" {
-			t.Errorf("Vex stocks %s, which has no recipe and is no raw", s.Item)
+			t.Errorf("Mira stocks %s, which has no recipe and is no raw", s.Item)
 			continue
 		}
 		need := 1.5 * unit(key, 0)
 		if float64(s.Price) < need {
-			t.Errorf("Vex sells %s at %d, want >= %.2f (1.5 × material value %.2f)", key, s.Price, need, unit(key, 0))
+			t.Errorf("Mira sells %s at %d, want >= %.2f (1.5 × material value %.2f)", key, s.Price, need, unit(key, 0))
 		}
 	}
 	for _, want := range []string{"tool.drill", "tool.cutter", "ammo.cell", "consumable.medkit", "weapon.sidearm"} {
 		found := false
-		for _, s := range vex.Stock {
+		for _, s := range mira.Stock {
 			found = found || s.Item == want
 		}
 		if !found {
-			t.Errorf("Vex no longer stocks %s", want)
+			t.Errorf("Mira no longer stocks %s", want)
 		}
 	}
-	for _, s := range vex.Stock {
+	for _, s := range mira.Stock {
 		if s.Item == "tool.drill.crude" {
-			t.Error("Vex stocks tool.drill.crude: the crude drill is made, not sold")
+			t.Error("Mira stocks tool.drill.crude: the crude drill is made, not sold")
 		}
 	}
 }

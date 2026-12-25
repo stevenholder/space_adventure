@@ -85,7 +85,7 @@ internal partial class SystemReview : Node3D
         {
             Vector3 way = (to - from).Normalized();
             eye.LookAtFromPosition(from, to, Mathf.Abs(way.Y) > .99f ? Vector3.Forward : Vector3.Up);
-            float air = Boot.AirAt(from.Length() - (float)(places.Single(p => p.Id == "haven").Radius - TerrainField.PlanetRadius));
+            float air = Boot.AirAt(from.Length() - (float)places.Single(p => p.Id == "haven").Radius);
             env.FogDensity = density * air;
             ((ShaderMaterial)env.Sky.SkyMaterial).SetShaderParameter("air", air);
             atlas.Visible = chart != null;

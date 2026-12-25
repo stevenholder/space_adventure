@@ -1,4 +1,4 @@
-# First-person regression #175. Use isolated seed 1337 and a new account
+# First-person regression #175. Use the test world (SA_WORLD=../test/world) and a new account
 # with SA_START=tool.drill.crude=1,armor.gloves.scout=1,weapon.pulse=1
 # at default timing. Repeat for each body. See docs/QA-STATUS.md.
 # Check both grips on the crowbar in pull2 and its removal on done/cancel.

@@ -39,7 +39,7 @@ var (
 )
 
 func havenPlace() defs.Place {
-	reg, err := defs.LoadHaven()
+	reg, err := defs.Load()
 	if err != nil {
 		panic(err)
 	}

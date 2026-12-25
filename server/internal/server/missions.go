@@ -31,9 +31,8 @@ import (
 	"space-adventure/server/internal/terrain"
 )
 
-// scoutDiscoveryMeters mirrors the client's compass-discovery range for a
-// 12.6 m mast (GDD "Silhouette and the 23 m horizon"): a scout mission
-// completes exactly where the POI's marker would appear.
+// scoutDiscoveryMeters is how close to a POI's centre a scout mission
+// completes and the POI counts as found (GDD "Silhouette and the horizon").
 const scoutDiscoveryMeters = 84.0
 
 func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
@@ -56,7 +55,7 @@ func (s *Server) missionCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 			return reply(protocol.StatusMalformed, nil)
 		}
 		// A personal journal returns active job descriptions, never new offers.
-		if body.NPC == 0 && s.reg.Planet.ID == "haven" {
+		if body.NPC == 0 {
 			var state map[string]*store.MissionState
 			c.ident.Mutate(func(p *store.Player) { state = snapshotMissions(p) })
 			active := []defs.Mission{}

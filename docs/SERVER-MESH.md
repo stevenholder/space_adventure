@@ -53,9 +53,9 @@ D4 depends on the relay's cost; see "Baseline".
   To open a planet, remove `closed`, give it `leave`, and start its host.
 - Private orbital training is not a place in the mesh. It stays a room of the
   host that accepted the connection ([ORBITAL-SESSIONS](ORBITAL-SESSIONS.md)).
-- `home`, the planet production's saves are on, is a legacy place outside this
-  map. Only a server with `SA_WORLD=home` has it. It ends with the character wipe
-  when Haven replaces it in production (#357).
+- `home`, the 150 m planet from before Haven, is gone (#357). No server can load
+  it. A database may still hold rows that name it: see
+  [A database from the old planet](HAVEN.md#a-database-from-the-old-planet).
 - The place ID is the value of today's `planet` column on `player` and
   `structure`. No second name for the same thing is added.
 - A **sector** is the set of places one process simulates: first `haven`, and
@@ -563,7 +563,7 @@ M1 (store and two processes), M3 (over the wire) or M4 (under load).
 | F25 | A save holds the host's row while a takeover starts | the new owner, after waiting; it reads that save | reconnects | M1 |
 | F26 | Gateway dies right after commit | destination | attaches to the destination, no `4001` | M3 |
 | F27 | Gateway **and** destination die right after commit | the next host of that place | as F6 | M3 |
-| F28 | A host of `haven` meets a `home` building with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
+| F28 | A host of `haven` meets a building of another place with the same ID | unchanged; load, write and delete all miss it | nothing | M1 |
 | F29 | A client is slow to build the destination | destination | flies on; the ground appears when built | M3 |
 | F30 | A renewal, a save or a commit waits for a lock while the lease runs out | nobody; it is refused once it has the lock | reconnects | M1 |
 | F31 | The database's primary is lost and a standby takes over without the last commits | whoever the standby's rows name; saves built on lost ones are refused by epoch or `save_rev` | back to the last state the standby had, perhaps on the other side of a border | M4 |
@@ -579,7 +579,7 @@ no `arrival_id` without its committed transfer.
 | Variable | Meaning |
 |---|---|
 | `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres. Development only |
-| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: the planet of `SA_WORLD`, which is `haven` unless it says `home`. `space` is open space; any other place loads Haven's world |
+| `SA_MESH_PLACE` | the place it holds, one per process so far. Default: `haven`. `space` is open space; any other place loads Haven's world |
 | `SA_MESH_ADDR` | where gateways and other hosts reach it |
 | `SA_MESH_CAPACITY` | how many players crossings may bring it to, those on their way included. Default 64. A login is not counted against it |
 | `SA_MESH_TRAVEL=0` | no ship leaves this host; its border is a wall. Ships from others still arrive |
@@ -707,7 +707,7 @@ p95 of the target.
 `-mesh`, a development switch. Without it the client connects as before.
 
 - The planet stays drawn where it is, from both sides. Its fog and its blue sky
-  fade out between 190 and 400 m from its centre, so the stars show.
+  fade out between 40 and 250 m above its datum, so the stars show.
 - Signed in out there, it draws a smooth ball until the terrain comes ahead.
 - Buildings, people and models of the place are put up one after the other
   while the ship flies on. All at once they stopped the picture for 1.6 s.

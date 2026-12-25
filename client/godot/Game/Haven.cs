@@ -154,7 +154,7 @@ public partial class Boot
 
     private void LogHavenWalk()
     {
-        if (_character.Defs?.Planet?.Id != "haven" || _here?.Space == true || Clock.Now < _walkSample) return;
+        if (_character.Defs?.Planet == null || _here?.Space == true || Clock.Now < _walkSample) return;
         _walkSample = Clock.Now + .1;
         var p = Viewer.Pos;
         var feet = Frame.ToGodot(p);
@@ -242,7 +242,7 @@ public partial class Boot
 
     private FrontierHud.SurfaceGoal HavenHint()
     {
-        if (_here?.Space == true || _character.Defs?.Planet?.Id != "haven" || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
+        if (_here?.Space == true || _character.Defs?.Planet == null || ModalOpen || _map.Open || _seat != 0 || _selfDowned || _hud.Dead)
             return default;
         var mapKey = Binds.Name(Binds.Of("map"));
         string tracked = _missionLog.Tracked;

@@ -174,7 +174,7 @@ func worldFlag(fs *flag.FlagSet) *string {
 // client's uses the u16 wire values, and a diff measures that representation
 // gap on top of any real divergence — which is precisely what it must not do.
 func dumpWorld(dir string) (*defs.Registry, *terrain.Field, error) {
-	load := defs.LoadHaven
+	load := defs.Load
 	if dir != "" {
 		load = func() (*defs.Registry, error) { return defs.LoadWorld(os.DirFS(dir)) }
 	}
