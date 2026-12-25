@@ -1323,7 +1323,7 @@ At origin-point contact (step 4) with inward radial speed `vr`:
 ### Vehicles are things in the world
 
 The contract is [VEHICLES](VEHICLES.md) (#309). What is in the game: everything
-in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
+in its "Rules". It holds for every row of
 `server/data/vehicles.json` alike.
 
 - **No item.** A vehicle has a record of its own that names its owner. It is not
@@ -1331,13 +1331,28 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   and `SA_START` gives one to a new character.
 - **It stays where it was left**, with what is in its hold, whoever is online,
   and after a restart.
+- **It is locked** (#338), from the day it is made. Its owner and their party do not
+  notice. To everybody else no seat and no hold opens from outside, in a safe zone
+  neither. The owner locks and unlocks it from a seat or within 8 m. It locks itself
+  behind the last one out, unless they switch that off for this vehicle. Nobody is
+  locked in. What is nobody's, or public, has no lock.
+- **Breaking in** takes a **breach kit** (`tool.breach`: a drill head, a motor and
+  avionics at a bench, Engineering 10, 8 s), in contested space, within 3 m of the hull,
+  standing still: 45 s for the rover, 90 s for the ship (`lock` in the row), up to a third
+  less with Engineering. Moving 0.5 m, a hit, going down, or the vehicle moving loses all
+  of that time. Each attempt wears the kit by a quarter, and it cannot be repaired.
+  Then the vehicle is open, and still its owner's until somebody takes the controls.
+- **The alarm** goes off as it begins. The vehicle howls and flashes, to be heard for
+  120 m, until 20 s after the attempt. Its owner and their party read which vehicle it is
+  and where, in any place, and what came of it. An owner who was offline reads it at the
+  next sign-in.
 - **Taking the controls is owning it.** In contested space anybody may take the
-  controls of a vehicle nobody is steering. From then on it is theirs, and the
+  controls of an open vehicle nobody is steering. From then on it is theirs, and the
   old owner is told, now or at their next sign-in. In a safe zone that is refused
   (`seat_result` 4). A member of the owner's party may always, and does not
-  become the owner. Passenger seats are free to all.
+  become the owner. Passenger seats of an open one are free to all.
 - **The hold** opens for the owner and their party, and in contested space for
-  anybody.
+  anybody, if the vehicle is open.
 - **From seat to seat.** `board` from inside changes to another free seat of the
   same vehicle. While it is not at rest and nobody steers, that includes the
   controls, for anybody aboard: nobody is trapped.
@@ -1369,13 +1384,19 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   with the distance, seen or not. The map shows all of them, and lists where the
   others are: towed, left in open space, or at another place. When one is taken,
   a line under the compass says which and by whom, at once or at the next sign-in.
+  A stranger's vehicle does not show that it is locked: the first press finds it out, and
+  then the prompt says "LOCKED" and, with a kit in the bag, "hold to BREAK IN". The key
+  L turns the lock of your own; held, it switches whether it locks itself. An alarm at
+  yours or your party's is a line too, and marks the vehicle on the compass, before any
+  other, and on the map while it lasts and for 2 minutes after.
 - It coasts with nobody at the controls (zero-input step) and is never destroyed.
 
 A guest without a token has nothing saved, and so their vehicles last as long as
 the session: afterwards those are nobody's.
 
 All of Haven's ground is a safe zone today, so on Haven's world vehicles can
-change hands only in open space.
+change hands only in open space, and there is nowhere yet to break into one: nobody
+walks in open space. It needs contested ground.
 
 Spec for `netcode` + `frontend`, same contract status as the on-foot rules:
 every number is in the rule table; every rule is a formula or a named
@@ -3078,6 +3099,7 @@ the design does not want liquid simply have none.
 | `tool.drill` | tool | tool | 1 | 40 | 120 | common; drills `node.ore.iron` |
 | `tool.cutter` | tool | tool | 1 | 60 | 180 | common; cuts `node.wreck` |
 | `tool.drill.mk2` | tool | tool | 1 | 150 | — (crafted) | uncommon; `supersedes: "tool.drill"` |
+| `tool.breach` | tool | — | 1 | 160 | — (crafted) | uncommon; breaks vehicle locks ("Vehicles are things in the world"), good for four attempts, never repaired |
 | `mat.ore.iron` | material | — | 50 | 6 | — | common |
 | `mat.ore.copper` | material | — | 50 | 14 | — | uncommon |
 | `mat.scrap` | material | — | 50 | 8 | — | common |

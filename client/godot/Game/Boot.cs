@@ -1372,6 +1372,7 @@ namespace SpaceAdventure.Game
                 else if (_locker == null) OnInteract();
             }
             UpdateStructureHold(li.InteractHeld || _rigHoldF);
+            LockKeyFrame();
             SeatPressFrame(li.InteractHeld || _rigHoldF);
 
             Phase31Frame(li); // downed poses, the low eye, revive / execute / give-up holds
@@ -1477,6 +1478,7 @@ namespace SpaceAdventure.Game
                 PressInSeat();
                 return;
             }
+            if (_breaching) { _net.Send(Encode.Cmd(NextCmdSeq(), Op.GatherCancel, "{}")); return; }
             if (Phase31Swallows()) return; // downed, or F on a downed body (Phase31Frame holds it)
             if (_interact.ShopOpen) { _interact.CloseShop(); _shopView.Show(false); return; }
             if (_benchView.Open) { _benchView.Show(false); return; }
@@ -2013,7 +2015,8 @@ namespace SpaceAdventure.Game
                             OnDownedEvent(ev); // Phase 31
                             break;
                         case EventId.ChannelEnd:
-                            OnReviveChannelEnd(WireReader.Utf8.GetString(ev.Data)); // Phase 31
+                            if (!OnBreachEnd(WireReader.Utf8.GetString(ev.Data)))
+                                OnReviveChannelEnd(WireReader.Utf8.GetString(ev.Data)); // Phase 31
                             break;
                         case EventId.Worn:
                         {
@@ -2058,6 +2061,9 @@ namespace SpaceAdventure.Game
                         case EventId.Ferry:
                             OnFerry(WireReader.Utf8.GetString(ev.Data));
                             break;
+                        case EventId.VehicleAlarm:
+                            OnVehicleAlarm(WireReader.Utf8.GetString(ev.Data));
+                            break;
                         case EventId.VehicleTaken:
                             OnVehicleTaken(WireReader.Utf8.GetString(ev.Data));
                             break;
@@ -2085,6 +2091,7 @@ namespace SpaceAdventure.Game
                         // That seat is taken — walk down the bench.
                         _net.Send(Encode.Board(sr.EntityId, (ushort)(sr.Seat + 1)));
                     }
+                    else if (sr.Result == SeatResult.Locked && _seat == 0 && DoorShut(sr.EntityId, sr.Seat)) { }
                     else if (!sr.Ok)
                     {
                         _interact.Notice = sr.Result switch
@@ -2116,6 +2123,8 @@ namespace SpaceAdventure.Game
                     Phase32Result(r); // Boot.Phase32.cs: mod / ammo replies, the reload's reload_time
                     if (Phase33Result(r)) { } // Boot.Phase33.cs: the machine op, and a machine's buffer moves
                     else if (r.Opcode == Op.Place || r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake || r.Opcode == Op.PickUp) OnStructureResult(r);
+                    if (r.Opcode == Op.VehicleLock) OnLockResult(r);
+                    if (r.Opcode == Op.VehicleBreach) OnBreachResult(r);
                     if (r.Opcode == Op.Deliver) OnDeliverResult(r);
                     if (r.Opcode == Op.Gather) OnGatherResult(r);
                     if (r.Opcode == Op.Loot) OnLootResult(r);
@@ -2352,6 +2361,12 @@ namespace SpaceAdventure.Game
                     markers.Add((BagMarker(myPos, Frame.Site(bag.Root)), Bearing.To(me.Pos, me.Facing, Frame.Where(bag.Root.GlobalPosition))));
             }
             // Keep the compass to one target. All owned vehicles remain on the map.
+            // One that is being broken into comes before everything.
+            if (!Flag("-uiNoMarkers") && AlarmMarker(myPos) is { } alarm)
+            {
+                markers.Clear();
+                markers.Add((alarm.name, Bearing.To(me.Pos, me.Facing, Frame.ToSim(alarm.at))));
+            }
             if (markers.Count == 0 && !Flag("-uiNoMarkers"))
             {
                 double closest = double.PositiveInfinity;
@@ -2416,6 +2431,7 @@ namespace SpaceAdventure.Game
             UpdateFlightReadout();
             SkyFrame(); // Travel.cs
             CruiseFrame((float)Clock.Dt); // Cruise.cs
+            AlarmFrame();
 
             // Party frames, left edge: name + live health per member.
             _framesScratch.Clear();
@@ -2955,6 +2971,7 @@ namespace SpaceAdventure.Game
             if (!r.Ok)
             {
                 string why = Reason(r.Body);
+                if (r.Opcode != Op.PickUp && ReasonCode(r.Body) == "locked" && _chestView.Open && DoorShut(_chestView.Chest, 0)) { _chestView.Show(false); return; }
                 if (r.Opcode == Op.PickUp) { _pickUp = 0; _pickUpChannel = false; }
                 // The panel's own peek (qty 0) is not worth a line.
                 if ((r.Opcode == Op.ChestPut || r.Opcode == Op.ChestTake) && _chestView.Open)
@@ -3366,6 +3383,7 @@ namespace SpaceAdventure.Game
             _timeline.Clear();
             _seat = 0;
             _takenLines.Clear();
+            ForgetLocks();
             _takenSince = -1;
             _seatVehicle = 0;
             _net = new NetClient();

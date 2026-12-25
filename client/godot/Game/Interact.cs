@@ -276,7 +276,7 @@ namespace SpaceAdventure.Game
                 {
                     EntityType.Loot when v.CorpseSource != 0 => $"{InteractKey}  ·  loot body",
                     EntityType.Loot => $"{InteractKey}  ·  pick up {_character.Defs.ItemName(v.Label)}",
-                    EntityType.Vehicle or EntityType.Ship when Sight != null => VehicleRules.Prompt(InteractKey, Sight(v)),
+                    EntityType.Vehicle or EntityType.Ship when Sight != null => VehicleRules.Prompt(InteractKey, Sight(v)) + VehicleRules.LockHint(UI.Binds.Name(UI.Binds.Of("lock")), Sight(v)),
                     EntityType.Player => $"{InteractKey}  ·  invite {v.Label} to party",
                     EntityType.Node => NodePrompt(v),
                     EntityType.Npc when _character.Defs.Planet?.Id == "haven" && v.Label is "npc.quartermaster" or "npc.dispatcher" =>

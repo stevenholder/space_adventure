@@ -1,6 +1,6 @@
 /**
  * A player on the bare wire that walks, boards, and flies between places
- * (docs/SERVER-MESH.md "A crossing"): t53, t55, t56 and t59.
+ * (docs/SERVER-MESH.md "A crossing"): t53, t55, t56, t58 and t59.
  */
 import { MSG, OP, EVENT, ACTION, SEAT, decodeEvent, PROTOCOL_VERSION, encodeInput, encodeBoard, encodeCmd, frame,
   decodeSnapshot, decodeSpawn, decodeSeatResult, decodeCmdResult, quatRotate, norm3, len3, dot3, TYPE_SHIP } from './wire.mjs'
@@ -24,7 +24,7 @@ export function play (name, token, query = '?mesh=1') {
   const ws = new WebSocket(url + query)
   ws.binaryType = 'arraybuffer'
   const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
-    acks: [], vehicles: null, taken: [], defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
+    acks: [], vehicles: null, taken: [], alarms: [], ends: [], defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
   c.me = () => c.ents.get(c.id)
   c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
   ws.addEventListener('open', () => ws.send(hello(name, token)))
@@ -50,6 +50,8 @@ export function play (name, token, query = '?mesh=1') {
       const e = decodeEvent(p)
       if (e.eventId === 0x0009) c.party = JSON.parse(Buffer.from(e.data).toString()).members
       if (e.eventId === EVENT.VEHICLES) c.vehicles = JSON.parse(Buffer.from(e.data).toString())
+      if (e.eventId === EVENT.VEHICLE_ALARM) c.alarms.push(JSON.parse(Buffer.from(e.data).toString()))
+      if (e.eventId === EVENT.CHANNEL_END) c.ends.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === EVENT.VEHICLE_TAKEN) c.taken.push(JSON.parse(Buffer.from(e.data).toString()))
       if (e.eventId === EVENT.FERRY) c.ferry = JSON.parse(Buffer.from(e.data).toString())
       if (e.eventId === 0x000B && c.accepts) c.cmd(OP.PARTY_RESPOND, { accept: true })
@@ -121,6 +123,9 @@ export async function boardShip (c, ship, seat = 1) {
   c.mode = 1
   return c.seats[n]?.result === 0 && !!await until(() => c.ship(), 2000)
 }
+
+/** The owner opens the ship to everybody, and it does not lock itself. */
+export const unlock = async (c, ship) => (await c.cmd(OP.VEHICLE_LOCK, { vehicle: ship, locked: false, auto: false }))?.status === 0
 
 /** From open space onto the station's pad i. False: not down there. */
 export async function land (c, station, i) {

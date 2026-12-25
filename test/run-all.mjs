@@ -103,9 +103,9 @@ const TESTS = [
   { name: 't50', file: 't50-production.mjs', mode: 'self', min: 25, world: TEST },
   { name: 't51', file: 't51-attachments.mjs', mode: 'self', min: 12, world: TEST },
   { name: 't52', file: 't52-one-entity.mjs', mode: 'self', min: 3 },
-  { name: 't58-ship', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,ship.v1=1', args: ['ship.v1'], min: 5, world: TEST },
-  { name: 't58-rover', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,vehicle.rover=1', args: ['vehicle.rover'], min: 5, world: TEST },
-  { name: 't58-haven', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,ship.v1=1,vehicle.rover=1', min: 6, space: true },
+  { name: 't58-ship', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,ship.v1=1', args: ['ship.v1'], scale: '0.1', min: 5, world: TEST },
+  { name: 't58-rover', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,vehicle.rover=1', args: ['vehicle.rover'], scale: '0.1', min: 5, world: TEST },
+  { name: 't58-haven', file: 't58-theft.mjs', mode: 'bare', start: 'ammo.cell=120,tool.breach=1,ship.v1=1,vehicle.rover=1', min: 6, space: true },
   // Two hosts, Haven and space: only with --gateway.
   { name: 't53', file: 't53-crossing.mjs', mode: 'bare', start: STD, min: 4, space: true },
   { name: 't55', file: 't55-station.mjs', mode: 'bare', start: STD, min: 8, space: true },
@@ -245,6 +245,7 @@ async function runOne (t, lane) {
       senv.SA_ORBITAL_TRAINING = '0'
       if (t.guests !== false) senv.SA_GUESTS = '1'
       if (t.start) senv.SA_START = t.start
+      if (t.scale) senv.SA_TIME_SCALE = t.scale
       // Behind a gateway the server itself is P+3 and its private side P+2.
       const own = gateway ? P + 3 : P
       if (gateway) Object.assign(senv, { SA_MESH_ADDR: `127.0.0.1:${P + 2}`, SA_MESH_LISTEN: `127.0.0.1:${P + 2}`, SA_MESH_SECRET: 'only-for-the-harness' })

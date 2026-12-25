@@ -23,6 +23,7 @@ namespace SpaceAdventure.Game.UI
             ("sprint", "sprint", Key.Shift),
             ("jump", "jump", Key.Space),
             ("interact", "interact / hold", Key.F),
+            ("lock", "lock your vehicle / hold: by itself", Key.L), // #338
             ("reload", "reload / cruise drive (pilot)", Key.R),
             ("swap", "swap gun / melee", Key.Tab),
             ("map", "map", Key.M),
@@ -208,7 +209,7 @@ namespace SpaceAdventure.Game.UI
             {
                 if (quick != id.StartsWith("hotbar")) continue;
                 bool first = quick ? int.Parse(id.Substring(6)) <= 5 :
-                    id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "interact" or "execute";
+                    id is "forward" or "back" or "left" or "right" or "jump" or "sprint" or "interact" or "execute" or "lock";
                 var row = Styles.Row(10);
                 (first ? left : right).AddChild(row);
                 bool waiting = Listening == id;

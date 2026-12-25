@@ -149,8 +149,8 @@ Constants:
 - `seat` (Phase 4): `0` not aboard; `1` driver/pilot; `2`–`3` passenger. The
   field is u16 — more seats later is a rule-table change, not a wire change.
 - `seat_result` `result` (Phase 4): `0` granted; `1` seat occupied; `2` out of
-  range; `3` not seated / invalid; `4` locked: somebody else's controls in a
-  safe zone (#309).
+  range; `3` not seated / invalid; `4` locked: a locked door, from outside, or
+  somebody else's controls in a safe zone (#309).
 - `health`: current hit points, `0` = dead (Phase 31: or downed — read the
   flags). Maximum comes from the entity's
   def in `defs`, not the wire. An entity with no health concept (loot, a
@@ -262,7 +262,8 @@ Constants:
   `0x001F` `execute`, `0x0020` `give_up` — bodies in "Soft death".
   Phase 33 (GDD "The production chain"): `0x0021` `machine` — body in
   "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
-  `0x0023` `ammo` — bodies in the cmd table. `0x0024` and `0x0025` reserved for vehicles. `0x0026` is `loot`.
+  `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
+  `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.
@@ -425,8 +426,8 @@ dies, or an execute's PvP condition stops holding.
   or dies (clear the bar). The client counts `left` down at 20 Hz itself.
 - `0x0016` `channel_end`, UNICAST to the channeller, `entity_id` the
   channeller, UTF-8 JSON `{"target","kind","reason"}` — `kind` `revive` /
-  `execute`, `reason` `done` / `moved` / `range` / `hit` / `downed` /
-  `died` / `gone` / `safe_zone` / `cancel`.
+  `execute` / `breach` ("Vehicles"), `reason` `done` / `moved` / `range` / `hit` /
+  `downed` / `died` / `gone` / `safe_zone` / `cancel` / `unlocked`.
 
 **The bag.** A player who dies in contested space drops everything it
 CARRIES — every inventory stack not referenced by `equipped` (a worn
@@ -1059,8 +1060,9 @@ one. When the owner changes, `despawn` and
   within a second),
   `[{"id","def","entity","place","state","pos","locked","auto"}]`. `state` is
   `world`, `away` or `towed`; `entity` is there only for one in the world; `pos`
-  is the last saved position, and absent for a towed one. `locked` is `false`
-  until locks are in the game.
+  is the last saved position, and absent for a towed one. `locked` is the
+  lock now, `auto` whether it locks itself behind the last one out. A stranger is not told
+  that a vehicle is locked: they find out by trying.
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
 
@@ -1074,9 +1076,24 @@ one. When the owner changes, `despawn` and
   once the ramp is shut. `disembark` with the ramp shut answers `invalid`. The
   server may send a `seat_result` nobody asked for: it sat somebody down who stood
   in the cabin, or put a passenger down who cannot cross.
-
-Not built yet, from [VEHICLES](VEHICLES.md) "Wire": the commands `0x0024` and
-`0x0025` and the event `0x001A` (#338). These numbers are taken.
+- Cmd `0x0024` `vehicle_lock` `{"vehicle":<entity>,"locked":bool,"auto":bool}`, each of
+  the two only if it changes, at least one: the owner's, from a seat or within 8 m.
+  Reply `{"locked","auto"}`. Refused `out_of_range`, `not_yours`, `no_lock`.
+- Cmd `0x0025` `vehicle_breach` `{"vehicle":<entity>,"uid":<the breach kit's>}`: starts to
+  break in. Reply `{"seconds","inventory"}`, the bag with the kit worn. Refused, in this
+  order: `out_of_range` (3 m from the hull), `safe_zone`, `not_locked`, `yours` (your
+  party's too), `busy` (seated, dead, another channel runs), `in_progress` (somebody else
+  is at it), `not_owned`, `no_tool` (not a kit), `broken` (worn out). `gather_cancel`
+  ends it. The end is `channel_end` with kind `breach`.
+- From outside, `board` of a locked vehicle answers `4` for every free seat, and its hold is
+  refused `locked`, to all but its owner and their party.
+- Event `0x001A` `vehicle_alarm`, `entity_id` the vehicle, JSON. To everybody in the
+  place `{"state":"on"|"off","def","entity"}`, from the start of a break-in to 20 s after
+  it, `on` also to whoever arrives meanwhile. To the owner and their party, wherever they
+  are, one of its own at the start and the end of an attempt:
+  `{"state":"on"|"opened"|"failed","def","id","place","pos","owner"}`, with `entity` if it
+  is in the world they are in, and `ago` (s) if it waited for them. An owner who was
+  offline gets the last one of each attempt, their party none older than 2 minutes.
 
 ## Versioning
 

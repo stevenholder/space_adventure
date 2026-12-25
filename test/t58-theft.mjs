@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * Vehicles are things in the world (docs/VEHICLES.md, C261 C262 C263 C269): in
- * safe space nobody takes yours, outside whoever sits down at the controls
- * owns it, with what is in the hold, whether you are there or not. The same
+ * Vehicles are things in the world (docs/VEHICLES.md, C261 C262 C263 C269-C272):
+ * in safe space nobody takes yours, outside whoever sits down at the controls
+ * owns it, with what is in the hold, whether you are there or not. Its lock keeps
+ * them out until a breach kit has had its time, and its alarm tells you. The same
  * steps for every row of vehicles.json. Haven is safe all over: there it is that
- * nobody can take one, and that it is there again.
+ * nobody can take one or break in, and that it is there again.
  *
  *   node test/run-all.mjs t58-ship t58-rover         (on a host alone)
  *   make harness-mesh ARGS="--gateway t58-haven"   (Haven)
  *
- * Needs guests, and SA_START with cells and one of each vehicle; the arguments
- * say which to try.
+ * Needs guests, and SA_START with cells, a breach kit and one of each vehicle;
+ * the arguments say which to try.
  */
 import { MSG, OP, SEAT, frame, encodeBoard, len3, norm3, dot3, quatRotate, TYPE_SHIP } from './lib/wire.mjs'
 import { play, until, sleep, sub, walkTo, still, stepOut } from './lib/pilot.mjs'
@@ -43,9 +44,15 @@ const board = async (c, id, seat) => {
   await until(() => c.seats.length > n)
   return c.seats[n]?.result
 }
-const near = async (c, id) => {
+/** Metres from c to the side of the vehicle, as the server measures for a break-in. */
+const toHull = (c, id) => {
+  const e = c.ents.get(id), box = c.defs.vehicles.find((v) => v.id === c.spawns.get(id).data.split('\0')[0]).hull.box
+  const at = quatRotate([-e.quat[0], -e.quat[1], -e.quat[2], e.quat[3]], sub(c.me().pos, e.pos))
+  return len3(at.map((x, i) => Math.max(0, Math.abs(x - box.center[i]) - box.half[i])))
+}
+const near = async (c, id, close = false) => {
   c.mode = 0
-  const walk = walkTo(c, () => c.ents.get(id).pos, 5)
+  const walk = walkTo(c, () => c.ents.get(id).pos, close ? 1 : 5)
   let left = 0, side = 1, long = 20, stuck = 0
   c.steer = () => { // along whatever stands in the way: a longer way each time, on the other side
     const [v, mask] = walk()
@@ -54,10 +61,14 @@ const near = async (c, id) => {
     if (left-- > 0) { v[0] = side; v[1] = 0.2 }
     return [v, mask]
   }
-  const ok = await until(() => len3(sub(c.ents.get(id).pos, c.me().pos)) <= 6, 60000)
+  const ok = await until(() => close ? toHull(c, id) < 2 : len3(sub(c.ents.get(id).pos, c.me().pos)) <= 6, 60000)
   c.steer = still
+  if (close) await until(() => len3(c.me().vel) < 0.05, 3000)
   return ok
 }
+const kitOf = async (c) => (await c.cmd(OP.INVENTORY)).body.inventory.find((s) => s.item === 'tool.breach')
+const lock = (c, id, what) => c.cmd(OP.VEHICLE_LOCK, { vehicle: id, ...what })
+const breach = async (c, id) => c.cmd(OP.VEHICLE_BREACH, { vehicle: id, uid: (await kitOf(c)).uid })
 // Still for a second. Not "grounded": on kind it may lean on a ship another test left.
 const resting = async (c, id) => {
   let since = 0
@@ -105,8 +116,18 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
   check('safe ground', isSafe(ada, ada.ents.get(id).pos))
   const put = await ada.cmd(OP.CHEST_PUT, { structure: id, item: 'ammo.cell', qty: 30 })
   check('its owner puts 30 cells into the hold', put?.status === 0 && put.body.chest[0].qty === 30, J(put?.body))
-  const no = await bo.cmd(OP.CHEST_TAKE, { structure: id, item: 'ammo.cell', qty: 30 })
-  check('C263 a stranger is refused the hold', no?.status === 3 && no.body.reason === 'not_yours', J(no))
+  check('C270 it is locked from the start', mine.locked === true && mine.auto === true, J(mine))
+  let no = await bo.cmd(OP.CHEST_TAKE, { structure: id, item: 'ammo.cell', qty: 30 })
+  check('C270 so a stranger is refused the hold', no?.status === 3 && no.body.reason === 'locked', J(no))
+  check('C270 and every seat', await board(bo, id, 1) === SEAT.LOCKED && await board(bo, id, 2) === SEAT.LOCKED)
+  no = await lock(bo, id, { locked: false })
+  check('C270 and the lock', no?.body.reason === 'not_yours', J(no))
+  if (await near(bo, id, true)) no = await breach(bo, id)
+  check('C271 nobody breaks in on safe ground', no?.body.reason === 'safe_zone' && (await kitOf(bo)).dur === 100, J(no))
+  no = await lock(ada, id, { locked: false })
+  check('its owner unlocks it', no?.status === 0 && no.body.locked === false && no.body.auto === true, J(no))
+  no = await bo.cmd(OP.CHEST_TAKE, { structure: id, item: 'ammo.cell', qty: 30 })
+  check('C263 a stranger is still refused the hold', no?.status === 3 && no.body.reason === 'not_yours', J(no))
   const r = await board(bo, id, 1)
   check('C263 and the controls', r === SEAT.LOCKED, `result ${r}`)
   check('but may ride along', await board(bo, id, 2) === SEAT.GRANTED)
@@ -140,9 +161,33 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
   // ---- out of it
   const went = await outOfSafety(ada, id, air)
   check('they stand outside of the safe ground', went, `${Math.round(went)} m on`)
-  check('she gets out', await stepOut(ada))
-  check('C262 the passenger takes the controls', await board(bo, id, 1) === SEAT.GRANTED)
-  check('C262 it is the passenger\'s', await until(() => nameOn(ada, id) === thief && nameOn(bo, id) === thief, 2000), J(ada.spawns.get(id)?.data))
+  check('they get out', await stepOut(bo) && await stepOut(ada))
+  check('C270 it locks itself behind the last one', await until(() => ada.vehicles.find((v) => v.id === mine.id)?.locked, 2000))
+  check('C270 and lets nobody in', await board(bo, id, 1) === SEAT.LOCKED)
+
+  // ---- broken into
+  check('the thief stands at its side', await near(bo, id, true), `${toHull(bo, id).toFixed(1)} m`)
+  no = await breach(bo, id)
+  const secs = no?.body?.seconds
+  check('C271 with a kit it can be broken into', no?.status === 0 && secs > 0, J(no?.body?.seconds ?? no))
+  check('C271 which wears the kit by a quarter', (await kitOf(bo)).dur === 75)
+  const told = await until(() => ada.alarms.find((a) => a.id === mine.id && a.state === 'on'), 2000)
+  check('C272 its owner is told at once, and where', told && told.entity === id && len3(sub(told.pos, ada.ents.get(id).pos)) < 1, J(ada.alarms))
+  check('C272 everybody hears it, and no more than that', bo.alarms.some((a) => a.state === 'on' && a.entity === id) && bo.alarms.every((a) => !a.id && !a.pos), J(bo.alarms))
+  bo.steer = () => [[0, -1, ...norm3(sub(bo.ents.get(id).pos, bo.me().pos))], 0]
+  check('C271 a step away ends it', await until(() => bo.ends.some((e) => e.kind === 'breach' && e.reason === 'moved'), 5000), J(bo.ends))
+  bo.steer = still
+  check('C272 its owner reads that too', await until(() => ada.alarms.some((a) => a.id === mine.id && a.state === 'failed'), 2000))
+  check('C270 and it is still locked', await board(bo, id, 1) === SEAT.LOCKED)
+  check('the thief goes back', await near(bo, id, true))
+  const from = Date.now()
+  check('C271 again, from the start', (await breach(bo, id))?.body?.seconds === secs)
+  check('C271 this time it opens', await until(() => bo.ends.some((e) => e.kind === 'breach' && e.reason === 'done'), secs * 1000 + 5000), J(bo.ends))
+  check('C271 after its full time', Date.now() - from > secs * 1000 - 100, `${((Date.now() - from) / 1000).toFixed(1)} s of ${secs}`)
+  check('C272 its owner reads that it is open', await until(() => ada.alarms.some((a) => a.id === mine.id && a.state === 'opened'), 2000))
+  check('C271 it is still hers', nameOn(bo, id) === me && ada.vehicles.some((v) => v.id === mine.id && !v.locked))
+  check('C262 the thief takes the controls takes the controls', await board(bo, id, 1) === SEAT.GRANTED)
+  check('C262 it is the thief\'s', await until(() => nameOn(ada, id) === thief && nameOn(bo, id) === thief, 2000), J(ada.spawns.get(id)?.data))
   check('C262 its owner is told', await until(() => ada.taken.length === 1 && ada.vehicles.every((v) => v.id !== mine.id), 2000), J(ada.taken))
   check('by whom', ada.taken[0].id === mine.id && ada.taken[0].def === kind && ada.taken[0].by === thief)
   check('and the thief has it on the list', await until(() => bo.vehicles.some((v) => v.id === mine.id && v.entity === id), 2000), J(bo.vehicles.map((v) => v.def)))
@@ -161,10 +206,15 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
   await leave(bo)
   await sleep(1500)
   check('C261 it stays where it was left', ada.ents.has(id) && len3(sub(ada.ents.get(id).pos, spot)) < 0.5)
-  check('she walks to it', await near(ada, id))
+  check('she walks to it', await near(ada, id, true))
+  check('C270 now the lock is the thief\'s', await board(ada, id, 1) === SEAT.LOCKED)
+  const mineAgain = await breach(ada, id)
+  check('C271 so she breaks in', mineAgain?.status === 0 && await until(() => ada.ends.some((e) => e.kind === 'breach' && e.reason === 'done'), secs * 1000 + 5000), J([mineAgain?.body?.reason, ada.ends]))
   check('and has it back', await board(ada, id, 1) === SEAT.GRANTED && await until(() => nameOn(ada, id) === me, 2000))
   bo = await join('bo-' + kind)
   check('C262 the thief reads that at the next sign-in', await until(() => bo.taken.some((t) => t.id === mine.id && t.by === me), 8000), J(bo.taken))
+  check('C272 and that it was broken open, how long ago', await until(() => bo.alarms.some((a) => a.id === mine.id && a.state === 'opened'), 3000), J(bo.alarms))
+  check('C272 once, not every step of it', bo.alarms.filter((a) => a.id === mine.id).length === 1, J(bo.alarms))
   await stepOut(ada)
   await leave(ada); await leave(bo)
 }
