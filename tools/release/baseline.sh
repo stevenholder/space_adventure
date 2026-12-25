@@ -27,6 +27,11 @@
 # Otherwise that deployment gets no record: the run goes on, but a later
 # failure is "no undo" (exit 4). Always exits 0.
 #
+# --may-create "<deployment>...": these too, and they may not exist yet (the
+# hosts of the mesh in the first release that has them, or a new place). That is
+# recorded as revision 0, generation 0, image "new", so the write that makes one
+# is "the baseline's + 1" as well, and its undo is a delete.
+#
 # One line per deployment: name, deployment.kubernetes.io/revision,
 # generation, container image(s) -- tab-separated. If any deployment's state
 # cannot be read (retried), exit 1 BEFORE anything is applied: a run that
@@ -36,7 +41,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=tools/release/lib-deploy.sh
 . "$HERE/lib-deploy.sh"
 
-OUT="" DEPLOYS=() AFTER=false BASEF="" RESPF=""
+OUT="" DEPLOYS=() NEW=() AFTER=false BASEF="" RESPF=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --context) CONTEXT=$2; shift 2 ;;
@@ -45,10 +50,12 @@ while [ $# -gt 0 ]; do
     --after-apply) AFTER=true; shift ;;
     --baseline) BASEF=$2; shift 2 ;;
     --response) RESPF=$2; shift 2 ;;
+    --may-create) read -ra NEW <<<"$2"; shift 2 ;;
     -*) echo "usage: $0 [--context c] [--namespace ns] [--after-apply --baseline <f> --response <f>] --out <file> <deployment>..." >&2; exit 2 ;;
     *) DEPLOYS+=("$1"); shift ;;
   esac
 done
+DEPLOYS=("${NEW[@]}" "${DEPLOYS[@]}")
 [ -n "$OUT" ] && [ ${#DEPLOYS[@]} -gt 0 ] || { echo "baseline: --out and at least one deployment are required" >&2; exit 2; }
 
 tmp=$(mktemp)
@@ -79,6 +86,11 @@ if [ "$AFTER" = true ]; then
   exit 0
 fi
 for d in "${DEPLOYS[@]}"; do
+  if [[ " ${NEW[*]} " == *" $d "* ]] && not_there "$d"; then
+    printf '%s\t0\t0\tnew\n' "$d" >>"$tmp"
+    echo "baseline deploy/$d: not there yet"
+    continue
+  fi
   if ! st=$(read_state "$d"); then
     rm -f "$tmp"
     echo "::error::baseline: cannot read deploy/$d (API unreachable, or it does not exist): nothing applied. A first-ever deploy is done by hand (RUNBOOK \"By hand\")"

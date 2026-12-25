@@ -10,6 +10,10 @@
 #   tools/release/smoke.sh --expect <build-id> --baseline <file> --applied <file> --applied-image <image> \
 #     [--context <ctx>] [--namespace <ns>] [--deployment server] [--timeout 180s]
 #
+# --hosts: the hosts of the mesh (deployments and Services of the same name),
+# asked first, each for itself; `server` is then the gateway, whose /version is
+# Haven's host's. All run the one image, and all are undone together.
+#
 # --context empty (default) = kubectl's current context (what
 # `tailscale configure kubeconfig` sets in the production job).
 # Exit codes: lib-deploy.sh (0 passed, 1 verified undo, 3 incomplete,
@@ -19,9 +23,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=tools/release/lib-deploy.sh
 . "$HERE/lib-deploy.sh"
 
-EXPECT="" BASELINE="" APPLIED_FILE="" APPLIED="" DEPLOY=server TIMEOUT=180s
+EXPECT="" BASELINE="" APPLIED_FILE="" APPLIED="" DEPLOY=server HOSTS=() TIMEOUT=180s
 SMOKE_TRIES=${SMOKE_TRIES:-3}
-usage() { echo "usage: $0 --expect <build-id> --baseline <file> --applied <file> --applied-image <image> [--context c] [--namespace ns] [--deployment d] [--timeout t]" >&2; exit 2; }
+usage() { echo "usage: $0 --expect <build-id> --baseline <file> --applied <file> --applied-image <image> [--context c] [--namespace ns] [--deployment d] [--hosts "h1 h2"] [--timeout t]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --expect) EXPECT=$2; shift 2 ;;
@@ -31,6 +35,7 @@ while [ $# -gt 0 ]; do
     --context) CONTEXT=$2; shift 2 ;;
     --namespace) NS=$2; shift 2 ;;
     --deployment) DEPLOY=$2; shift 2 ;;
+    --hosts) read -ra HOSTS <<<"$2"; shift 2 ;;
     --timeout) TIMEOUT=$2; shift 2 ;;
     *) usage ;;
   esac
@@ -44,26 +49,31 @@ done
 # attach to the pod, kubectl falls back to streaming its logs and the
 # output can arrive twice -- "6ef836b6ef836b" failed a correct deploy
 # and rolled it back (2026-10-01). One line per copy; keep the first.
+for t in "${HOSTS[@]}" "$DEPLOY"; do
 got=""
 for ((i = 1; i <= SMOKE_TRIES; i++)); do
   got=$(k run "smoke-$RANDOM" --rm -i --quiet --restart=Never \
-    --image=curlimages/curl:8.10.1 -- -sf -w '\n' "http://$DEPLOY:8080/version" | head -1 || true)
+    --image=curlimages/curl:8.10.1 -- -sf -w '\n' "http://$t:8080/version" | head -1 || true)
   # An empty answer is "could not ask" (pod not scheduled, image pull,
   # attach error), not a verdict: ask again before deciding.
   [ -n "$got" ] && break
   echo "smoke: no answer from /version (attempt $i/$SMOKE_TRIES)"
   [ "$i" -lt "$SMOKE_TRIES" ] && sleep "$READ_SLEEP"
 done
-echo "cluster serves: ${got:-<no answer>}, expected: $EXPECT"
+echo "$t serves: ${got:-<no answer>}, expected: $EXPECT"
+[ "$got" = "$EXPECT" ] || break
+done
 if [ "$got" = "$EXPECT" ]; then
   echo "smoke passed"
   exit 0
 fi
 if [ -z "$got" ]; then
-  echo "::error::no undo: /version could not be read, which is not proof the build is wrong. Check by hand (RUNBOOK \"No undo was attempted\")"
-  diag "$DEPLOY"
+  echo "::error::no undo: /version of $t could not be read, which is not proof the build is wrong. Check by hand (RUNBOOK \"No undo was attempted\")"
+  diag "$t"
   exit 4
 fi
-echo "::error::smoke failed (serves '$got', expected '$EXPECT')"
-guarded_undo "$DEPLOY" "$BASELINE" "$APPLIED_FILE" "$APPLIED" "$TIMEOUT"
+echo "::error::smoke failed ($t serves '$got', expected '$EXPECT')"
+pairs=()
+for d in "${HOSTS[@]}" "$DEPLOY"; do pairs+=("$d=$APPLIED"); done
+undo_all "$t" "$BASELINE" "$APPLIED_FILE" "$TIMEOUT" "${pairs[@]}"
 exit $?

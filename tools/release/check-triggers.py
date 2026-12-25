@@ -34,6 +34,8 @@ Layer 1 -- deploy.yml, by STRUCTURE (parsed YAML, not substrings):
     / smoke.sh call in those jobs passes --baseline, --applied and
     --applied-image. rehearse keeps its no-op safety step (a smoke on an
     unchanged deployment, `if: inputs.fail_smoke == false`).
+  * hosts.sh prepare, which stops the single host before the mesh's hosts
+    start, or the other way round, runs before baseline.sh in both jobs.
 
 Layer 2 -- every OTHER workflow, by marker scan: it fails on the known
 production markers (TS_OAUTH_* secrets, the tailscale action, deploy/prod
@@ -92,6 +94,7 @@ LIVE_CHECK = re.compile(r"tools/release/check-not-superseded\.sh\s+\"\$V\"\s+--l
 PROD_WRITE = re.compile(r"docker/login-action|docker\s+push|tailscale|kubectl\s+apply")
 PUBLISH = re.compile(r"gh\s+release\s+create")
 BASELINE = re.compile(r"tools/release/baseline\.sh\b(?![^\n]*--after-apply)")
+PREPARE = re.compile(r"tools/release/hosts\.sh\b[^\n]*\sprepare\b")
 APPLIED_REC = re.compile(r"tools/release/baseline\.sh\b[^\n]*--after-apply")
 ROLLOUT = re.compile(r"tools/release/rollout\.sh\b")
 APPLY = re.compile(r"tools/release/apply\.sh\b[^\n]*--(kustomize|set-image)\b")
@@ -205,6 +208,9 @@ def check_deploy(f, doc, errors):
                 err(f"job {name}: no apply / set image step found")
             elif b is None or b > a:
                 err(f"job {name}: baseline.sh must run before the apply / set image step")
+            h = first(steps, PREPARE)
+            if h is None or b is None or h > b:
+                err(f"job {name}: hosts.sh prepare (the single host never runs beside the mesh) must run before baseline.sh")
             if a is not None:
                 r = first(steps, ROLLOUT)
                 ar = next((i for i, t in enumerate(steps) if i > a and APPLIED_REC.search(t)), None)

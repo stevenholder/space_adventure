@@ -27,7 +27,7 @@ const check = (name, ok, detail = '') => { if (!ok) fails++; console.log(`${ok ?
 const play = (token, ...flags) => new Promise((done) => {
   const shots = process.env.SHOTS
   const p = spawn(godot, [...(shots ? ['--resolution', '1280x720'] : ['--headless']), '--path', project, '--', '-serverUrl', url, '-token', token,
-    '-rigName', token, '-mesh', '-quitAfter', '280', ...flags, ...(shots ? ['-rigTravelShots', shots] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
+    '-rigName', token, '-quitAfter', '280', ...flags, ...(shots ? ['-rigTravelShots', shots] : [])], { stdio: ['ignore', 'pipe', 'pipe'] })
   let out = ''
   p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { out += d })
   p.on('exit', (code, signal) => {
