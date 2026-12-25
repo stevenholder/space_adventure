@@ -1359,7 +1359,8 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   says what a press does: "drive" or "fly" your own, a friend's or a public one,
   "ride along" where the controls are taken or not yours to have, "STEAL", in red,
   where taking them makes somebody's vehicle yours, "take it" for one without an
-  owner. Holding the key opens the hold where it may be opened. In a seat a tap
+  owner. Where the controls are free but not yours to have, and no other seat is
+  free, it says who may take them, not "no free seat". Holding the key opens the hold where it may be opened. In a seat a tap
   gets out; holding changes to the controls if they are free and may be had, else
   to the next free seat. Your vehicles are on the compass, the nearest of each kind,
   with the distance, seen or not. The map shows all of them, and lists where the

@@ -53,8 +53,9 @@ namespace SpaceAdventure.Game
         /// <summary>A tap on a vehicle: the seat its prompt spoke of.</summary>
         private void EnterVehicle(EntityView v)
         {
-            ushort seat = SightOf(v).Enter;
-            if (seat == 0) VehicleNotice("no free seat");
+            VehicleSight s = SightOf(v);
+            ushort seat = s.Enter;
+            if (seat == 0) VehicleNotice(VehicleRules.NoSeat(s));
             else AskSeat(v.Id, seat);
         }
 
