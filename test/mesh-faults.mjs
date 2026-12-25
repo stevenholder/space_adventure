@@ -8,7 +8,10 @@
  *
  *   node test/mesh-faults.mjs [--pilots 24] [--crossings N] [--base 19600] [fault ...]
  *   faults: kill-space kill-haven freeze-space drain-haven kill-gateway
- *           db-5s db-25s kill-both kill-gateway-space failover   (default: all; "none" only flies)
+ *           db-5s db-25s kill-both kill-gateway-space theft-source theft-destination
+ *           failover theft-deleted                     (default: all; "none" only flies)
+ *   The theft ones and failover have a thief fly a stolen ship while its owner
+ *   stands on the station (docs/VEHICLES.md "On the mesh", C266).
  *
  * Starts everything itself, on loopback: two Postgres containers, two hosts and
  * two gateways that are started again when they die, as Kubernetes would.
@@ -96,7 +99,116 @@ const held = async (ms, gone = [], was = {}) => {
   }
   return false
 }
-const GONE = { 'kill-space': ['space'], 'kill-haven': ['haven'], 'freeze-space': ['space'], 'drain-haven': ['haven'], 'kill-both': PLACES, 'kill-gateway-space': ['space'] }
+const GONE = { 'theft-source': ['haven'], 'theft-destination': ['haven'], 'theft-deleted': ['haven'], 'kill-space': ['space'], 'kill-haven': ['haven'], 'freeze-space': ['space'], 'drain-haven': ['haven'], 'kill-both': PLACES, 'kill-gateway-space': ['space'] }
+
+// ---- a thief: bo takes ada's ship in open space and flies it back and forth ---
+let T = null
+const J = JSON.stringify
+// The ship in the database: where, whose, whether its crossing is saved, and
+// how often the rifle in its hold exists anywhere.
+async function row () {
+  const [planet, owner, arrival, held, all] = (await sql(`SELECT planet, coalesce(owner, ''), coalesce(arrival_id, ''), regexp_count(stacks, '"uid": ?${T.rifle}[,}]'),
+    (SELECT sum(regexp_count(d, '"uid": ?${T.rifle}[,}]')) FROM (SELECT inventory::text d FROM player UNION ALL SELECT equipped::text FROM player
+      UNION ALL SELECT stacks::text FROM structure UNION ALL SELECT stacks FROM vehicle) x) FROM vehicle WHERE id = '${T.id}'`)).split('|')
+  return { planet, owner, arrival, held: +held, all: +all }
+}
+async function thief () {
+  if (T) return T
+  process.env.SA_PORT = String(B + 30)
+  const P = await import('./lib/pilot.mjs'), W = await import('./lib/wire.mjs')
+  const { play, until, boardShip, flyAlong, still } = P, run = Date.now()
+  const need = (ok, what) => { if (!ok) throw new Error(`the theft: ${what}`) }
+  const t = { P, tokens: ['ada', 'bo'].map((n) => `theft-${n}-${run}`) }
+  const join = async (i) => { const c = play(['ada', 'bo'][i], t.tokens[i]); need(await until(() => c.me() && c.vehicles, 60000), `no login, closed ${c.closed}`); return c }
+  t.ada = await join(0); t.bo = await join(1)
+  const mine = await until(() => t.ada.vehicles.find((v) => v.entity))
+  need(mine, 'ada has no ship')
+  t.id = mine.id
+  const seat = async (c, n) => { const k = c.seats.length; c.ws.send(W.frame(W.MSG.BOARD, W.encodeBoard(c.me().parentId, n))); await until(() => c.seats.length > k); return c.seats[k]?.result === 0 }
+  // The straight way to it may be blocked by other ships: some steps aside, then again.
+  const enter = async (c, seat) => {
+    for (let i = 0; i < 4; i++) {
+      if (await boardShip(c, mine.entity, seat)) return true
+      const ship = c.ents.get(mine.entity)?.pos, at = c.me().pos
+      say(`  not in seat ${seat}: answers ${J(c.seats)}, at ${J(at.map(Math.round))}, the ship at ${J(ship?.map(Math.round))}`)
+      if (!ship) return false
+      const side = [at[0] + (ship[2] - at[2]) * (i % 2 ? -1 : 1), at[1], at[2] - (ship[0] - at[0]) * (i % 2 ? -1 : 1)]
+      c.mode = 0
+      c.steer = P.walkTo(c, () => side, 1)
+      await sleep(3000)
+    }
+    return false
+  }
+  need(await enter(t.ada, 1), 'ada does not get in')
+  t.rifle = (await t.ada.cmd(W.OP.INVENTORY)).body.inventory.find((x) => x.item === 'weapon.dmr').uid
+  const put = await t.ada.cmd(W.OP.CHEST_PUT, { structure: mine.entity, uid: t.rifle })
+  need(put?.status === 0, `the rifle: ${J(put)}`)
+  need(await enter(t.bo, 2), 'bo does not get in')
+  T = t
+  // bo, connected and at the controls, whatever became of the last connection.
+  t.pilot = async (ms = 60000) => {
+    const end = Date.now() + ms
+    do {
+      if (t.bo.closed !== null) { t.bo = play('bo', t.tokens[1]); await sleep(1000) }
+      if (await until(() => t.bo.closed !== null || (t.bo.ship() && t.bo.me().seat === 1), 5000) && t.bo.closed === null) return true
+    } while (Date.now() < end)
+    return false
+  }
+  // Heads for the other place; the row says when the commit is in.
+  t.leave = (c, to) => { c.mode = 1; c.steer = flyAlong(c, () => c.ship().pos.map((x) => to === 'space' ? x : -x)) }
+  t.over = async (to, saved = true, ms = 120000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) { const r = await row(); if (r.planet === to && (r.arrival === '') === saved) return true }
+    return false
+  }
+  t.go = async (to) => {
+    if ((await row()).planet === to) return
+    need(await t.pilot(), 'bo is not at the controls')
+    t.leave(t.bo, to)
+    need(await t.over(to), `bo does not get to ${to}`)
+    t.bo.steer = still
+  }
+  t.leave(t.ada, 'space')
+  need(await t.over('space'), 'they do not get out')
+  t.ada.steer = still
+  need(await until(() => t.ada.ship() && t.bo.ship(), 5000), 'they are not aboard out there')
+  need(await seat(t.ada, 3) && await seat(t.bo, 1), 'the controls do not change hands')
+  need(await until(() => t.ada.taken.length === 1, 3000), 'ada is not told')
+  t.owner = await sql(`SELECT character_id FROM player WHERE token = '${t.tokens[1]}'`)
+  t.ada.ws.close()
+  await t.go('haven')
+  t.ada = await join(0) // her ship is gone: on the deck
+  need(await until(() => !t.ada.ship() && t.ada.vehicles.length === 0, 5000), `ada has ${J(t.ada.vehicles)}`)
+  say('  a ship is stolen, its owner stands on the station')
+  return t
+}
+// The ship is in place, bo's (or nobody's), once, with what was in it.
+async function stolenIs (what, place, owner) {
+  if (!await T.over(place, true, 60000)) { fail(`${what}: the ship is not saved in ${place}: ${J(await row())}`); return }
+  const r = await row()
+  if (r.owner !== owner || r.held !== 1 || r.all !== 1) fail(`${what}: ${J(r)}`)
+  if (owner && !await T.pilot()) fail(`${what}: the thief is not in the ship again`)
+  if (owner) T.bo.steer = T.P.still
+  if (T.ada.closed !== null || T.ada.ship() || T.ada.vehicles.length) fail(`${what}: its old owner: closed ${T.ada.closed}, has ${J(T.ada.vehicles)}`)
+  else say(`  ${what}: one ship in ${place}, one hold, ${owner ? 'the thief in it' : 'nobody\'s'}`)
+}
+// Until lifted no host can save the ship's arrival: a kill comes surely after
+// the commit and before the first save.
+const holdFirstSave = () => sql(`CREATE OR REPLACE FUNCTION hold_first_save() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'held by mesh-faults'; END $$;
+  CREATE TRIGGER hold_first_save BEFORE UPDATE ON vehicle FOR EACH ROW WHEN (OLD.id = '${T.id}' AND OLD.arrival_id IS NOT NULL) EXECUTE FUNCTION hold_first_save()`)
+const liftFirstSave = () => sql('DROP TRIGGER hold_first_save ON vehicle')
+async function theft (from, to, then) {
+  await thief()
+  await T.go(from)
+  if (!await T.pilot()) throw new Error('bo is not at the controls')
+  await holdFirstSave()
+  try {
+    T.leave(T.bo, to)
+    if (!await T.over(to, false)) throw new Error('the stolen ship does not cross')
+    kill('haven')
+    T.bo.steer = T.P.still
+    await then?.()
+  } finally { await liftFirstSave() }
+}
 
 // ---- the faults --------------------------------------------------------------
 const kill = (name, sig = 'SIGKILL') => procs[name].child.kill(sig)
@@ -112,12 +224,21 @@ const FAULTS = {
   'db-25s': async () => { cutDb(); await sleep(25000); dbUp = true },
   'kill-both': async () => { kill('haven'); kill('space') },
   'kill-gateway-space': async () => { kill('gw1'); kill('gw2'); kill('space') },
+  // The host the stolen ship leaves dies after the commit; the one it enters
+  // does, before its first save.
+  'theft-source': async () => { await theft('haven', 'space'); await stolenIs('theft-source', 'space', T.owner) },
+  'theft-destination': async () => { await theft('space', 'haven'); await stolenIs('theft-destination', 'haven', T.owner) },
   // F31: the standby falls a few crossings behind, then becomes the database.
   failover: async () => {
+    await thief()
+    await T.pilot()
+    const from = (await row()).planet, to = PLACES.find((p) => p !== from)
     await docker('network', 'disconnect', pg.net, pg.standby)
     const count = "SELECT count(*) FROM mesh_transfer WHERE state = 'committed'"
     const kept = await sql(count)
     let had = kept
+    T.leave(T.bo, to)
+    if (!await T.over(to)) fail('failover: the stolen ship did not cross')
     for (const end = Date.now() + 15000; +had < +kept + 3 && Date.now() < end; await sleep(200)) had = await sql(count)
     cutDb()
     await docker('kill', pg.primary)
@@ -126,7 +247,24 @@ const FAULTS = {
     const has = await sql(count)
     say(`  the standby has ${has} of ${had} committed crossings`)
     if (+has >= +had) fail('failover: nothing was lost, so nothing was tested')
+    T.bo.steer = T.P.still
     dbUp = true
+    await sleep(3000)
+    await stolenIs('failover', from, T.owner)
+  },
+  // As theft-destination, and the thief's character is deleted before the next
+  // host comes, more than an hour later as far as the database can tell.
+  'theft-deleted': async () => {
+    await theft('space', 'haven', async () => {
+      T.bo.ws.close()
+      // Past the trigger, which is there for the hosts.
+      await sql(`SET session_replication_role = replica;
+        UPDATE vehicle SET owner = NULL, owner_name = '', rev = rev + 1 WHERE owner = '${T.owner}';
+        DELETE FROM structure WHERE owner = '${T.tokens[1]}'; DELETE FROM player WHERE token = '${T.tokens[1]}';
+        UPDATE mesh_transfer SET expires_ms = expires_ms - 7200000, committed_ms = committed_ms - 7200000 WHERE id = (SELECT arrival_id FROM vehicle WHERE id = '${T.id}')`)
+    })
+    await stolenIs('theft-deleted', 'haven', '')
+    T = null
   },
 }
 const pick = names.length ? names.filter((n) => n !== 'none') : Object.keys(FAULTS)

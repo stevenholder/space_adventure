@@ -3,7 +3,7 @@
 **Contract for [#309](https://github.com/stevenholder/space_adventure/issues/309).
 Built so far: V1, the rows in `vehicles.json`; V2, the table, its writes and the
 conversion; V3, the server's rules but for locks, with most of what a crossing
-needs; V4, the client's side of them.** [GDD](GDD.md) "Vehicles are things in the world" says what is in the game. After this is
+needs; V4, the client's side of them; V5, vehicles on the mesh.** [GDD](GDD.md) "Vehicles are things in the world" says what is in the game. After this is
 merged it changes only by a pull request that names the affected slices.
 
 **Decided by Steven (2026-12-24):**
@@ -309,6 +309,7 @@ owner's. This changes five frozen parts of [SERVER-MESH](SERVER-MESH.md):
   when all its members were deleted meanwhile.
 - A loaner has no row. The snapshot says so, and the commit has nothing to lock.
 - `contract` goes up by one, so hosts that do not agree on this exchange nobody.
+  (By two in the end: 2 with V3, 3 with V5.)
 - An owner change is a write of the place's host. The old owner may be elsewhere:
   `vehicle_taken` goes through `mesh_inbox` (on a single host too, for who is
   offline), and so does `vehicle_alarm` to an owner
@@ -319,7 +320,18 @@ owner's. This changes five frozen parts of [SERVER-MESH](SERVER-MESH.md):
   refused, and when somebody signs in who was saved in one it does not know. One
   that is elsewhere by the database leaves the world, and whoever sat in it is put
   down where one arrives; one that is here comes back. A failover that undoes a
-  crossing needs this.
+  crossing needs this. So does one that arrived, was never saved, and has nobody
+  left who came with it: it stands as its row says.
+- **Elsewhere:** with the inbox, once a second, a host reads which vehicles its
+  players have in other places. The event `vehicles` lists those too, without
+  `entity`, and they count toward the five. The first list after joining or
+  arriving waits for that reading, so it never leaves one out.
+- **A deleted owner:** the delete runs on whichever host has the site. With the
+  same 5 s check a host asks which owners of its vehicles are left, and gives the
+  rest to nobody. A save under way can bring a deleted name back for that long.
+- **A new character's vehicles** (`SA_START`) may be written by another host than
+  the place's, as new rows, `towed`. The place's host reads them when their owner
+  signs in.
 - The sweep that takes vehicles out of the world 10 s after their owner goes away.
 
 **Must hold after every test**, besides what the audit checks today: every vehicle

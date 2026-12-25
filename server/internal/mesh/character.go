@@ -35,6 +35,8 @@ type Taken struct {
 	Storage []store.Structure // its bank and holds
 	Safe    *SafePlace        // nil: none saved yet
 	Inbox   []Grant
+	// Vehicles are the ids of its vehicles in the place it was taken in.
+	Vehicles []string
 }
 
 // SafePlace is where a character comes back.
@@ -177,6 +179,9 @@ func (t *tx) take(h *Host, token string, p Place) (*Taken, error) {
 			return nil, fmt.Errorf("character %s has an unreadable safe place: %w", c.ID, err)
 		}
 	}
+	if out.Vehicles, err = t.strings(`SELECT id FROM vehicle WHERE owner = $1 AND planet = $2 AND instance = $3 AND arrival_id IS NULL`, c.ID, p.ID, p.Instance); err != nil {
+		return nil, err
+	}
 	out.Inbox, err = readInbox(t.ctx, t.Tx, []string{c.ID})
 	return out, err
 }
@@ -197,12 +202,12 @@ func readInbox(ctx context.Context, q store.Queryer, ids []string) (out []Grant,
 	return out, rows.Err()
 }
 
-// Check looks after characters that are being played: which of them are not
-// h's any more (edited or deleted on the site), and what waits for the rest.
-// One that is released meanwhile counts as lost; the caller knows.
-func (h *Host) Check(ctx context.Context, chars []*Character) (lost []*Character, inbox []Grant, err error) {
+// Check says which of the characters being played are not h's any more (edited
+// or deleted on the site). One that is released meanwhile counts as lost; the
+// caller knows.
+func (h *Host) Check(ctx context.Context, chars []*Character) (lost []*Character, err error) {
 	if len(chars) == 0 {
-		return nil, nil, nil
+		return nil, nil
 	}
 	ids := make([]string, len(chars))
 	for i, c := range chars {
@@ -210,7 +215,7 @@ func (h *Host) Check(ctx context.Context, chars []*Character) (lost []*Character
 	}
 	rows, err := h.db.sql.QueryContext(ctx, `SELECT character_id, owner_epoch FROM player WHERE character_id = ANY($1) AND owner_host = $2`, ids, h.UID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("mesh: checking characters: %w", err)
+		return nil, fmt.Errorf("mesh: checking characters: %w", err)
 	}
 	defer rows.Close()
 	epochs := map[string]int64{}
@@ -218,22 +223,45 @@ func (h *Host) Check(ctx context.Context, chars []*Character) (lost []*Character
 		var id string
 		var e int64
 		if err := rows.Scan(&id, &e); err != nil {
-			return nil, nil, fmt.Errorf("mesh: checking characters: %w", err)
+			return nil, fmt.Errorf("mesh: checking characters: %w", err)
 		}
 		epochs[id] = e
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, fmt.Errorf("mesh: checking characters: %w", err)
+		return nil, fmt.Errorf("mesh: checking characters: %w", err)
 	}
 	for _, c := range chars {
 		if e, ok := epochs[c.ID]; !ok || e != c.Epoch {
 			lost = append(lost, c)
 		}
 	}
+	return lost, nil
+}
+
+// News is what other hosts did that characters played in p have to hear of:
+// what waits in their inboxes, and which vehicles they have in other places
+// (without the holds).
+func (h *Host) News(ctx context.Context, p Place, ids []string) (inbox []Grant, elsewhere []store.Vehicle, err error) {
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
 	if inbox, err = readInbox(ctx, h.db.sql, ids); err != nil {
 		return nil, nil, fmt.Errorf("mesh: reading the inbox: %w", err)
 	}
-	return lost, inbox, nil
+	rows, err := h.db.sql.QueryContext(ctx, `SELECT id, def, owner, planet, instance, state, COALESCE(x, 0), COALESCE(y, 0), COALESCE(z, 0), locked <> 0, autolock <> 0
+		FROM vehicle WHERE owner = ANY($1) AND NOT (planet = $2 AND instance = $3) ORDER BY id`, ids, p.ID, p.Instance)
+	if err != nil {
+		return nil, nil, fmt.Errorf("mesh: looking for vehicles elsewhere: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v store.Vehicle
+		if err := rows.Scan(&v.ID, &v.Def, &v.Owner, &v.Planet, &v.Instance, &v.State, &v.Pos[0], &v.Pos[1], &v.Pos[2], &v.Locked, &v.AutoLock); err != nil {
+			return nil, nil, fmt.Errorf("mesh: looking for vehicles elsewhere: %w", err)
+		}
+		elsewhere = append(elsewhere, v)
+	}
+	return inbox, elsewhere, rows.Err()
 }
 
 // CharacterSave is one character's part of a Save.

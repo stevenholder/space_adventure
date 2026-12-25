@@ -1053,7 +1053,8 @@ one. When the owner changes, `despawn` and
 `spawn` are sent again with the same `entity_id`.
 
 - Event `0x0018` `vehicles`, to the owner only, on joining and on every change:
-  all of theirs that this host knows,
+  all of theirs, in every place (on the mesh those of another host's place follow
+  within a second),
   `[{"id","def","entity","place","state","pos","locked","auto"}]`. `state` is
   `world`, `away` or `towed`; `entity` is there only for one in the world; `pos`
   is the last saved position, and absent for a towed one. `locked` is `false`

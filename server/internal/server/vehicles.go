@@ -115,9 +115,13 @@ func (s *Server) addVehicle(v *vehicle) *vehicle {
 
 // newVehicle makes one that stands nowhere yet.
 func (s *Server) newVehicle(def *defs.Vehicle) *vehicle {
+	return s.addVehicle(&vehicle{Vehicle: newRow(def)})
+}
+
+func newRow(def *defs.Vehicle) store.Vehicle {
 	now := nowMs()
-	return s.addVehicle(&vehicle{Vehicle: store.Vehicle{ID: store.NewVehicleID(), Def: def.ID, State: store.VehicleTowed,
-		Health: def.Health, Locked: true, AutoLock: true, Stacks: store.Stacks{}, MadeMs: now, UsedMs: now}})
+	return store.Vehicle{ID: store.NewVehicleID(), Def: def.ID, State: store.VehicleTowed,
+		Health: def.Health, Locked: true, AutoLock: true, Stacks: store.Stacks{}, MadeMs: now, UsedMs: now}
 }
 
 // giveVehicle makes one that is c's.
@@ -153,11 +157,20 @@ func (s *Server) nowBuilds(c *client) {
 // StartVehicles gives a character made just now what SA_START says, towed, so
 // that it stands at the port when they come.
 func (s *Server) StartVehicles(p store.Player) {
+	if p.Planet != s.Place() { // another host's place, which finds them when they sign in
+		ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
+		defer cancel()
+		for _, id := range s.reg.StartVehicles {
+			v := newRow(s.reg.Vehicles[id])
+			v.Owner, v.OwnerName, v.Planet, v.Rev = p.CharacterID, p.Name, p.Planet, 1
+			if err := store.MakeVehicle(ctx, s.store.DB, &v); err != nil {
+				log.Printf("vehicles: a new character's %s: %v", id, err)
+			}
+		}
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if p.Planet != s.Place() {
-		return // ponytail: a dev knob; the site of one mesh host serves its own place
-	}
 	s.startVehicles(p.CharacterID, p.Name, false)
 }
 
@@ -169,12 +182,9 @@ func (s *Server) startVehicles(char, name string, session bool) {
 	}
 }
 
-// ownsMany is whether c may not make another one.
-//
-// ponytail: counts what is in this place. A mesh host does not see the ones
-// elsewhere (#337).
+// ownsMany is whether c may not make another one, wherever the others are.
 func (s *Server) ownsMany(c *client) bool {
-	n := 0
+	n := len(s.rowsElsewhere(c))
 	for _, v := range s.vehicles {
 		if v.Owner == c.char && !v.gone {
 			n++
@@ -334,24 +344,52 @@ type vehicleRow struct {
 	Auto   bool        `json:"auto"`
 }
 
+// same is ==, but for what Pos points to.
+func (r vehicleRow) same(o vehicleRow) bool {
+	if (r.Pos == nil) != (o.Pos == nil) || r.Pos != nil && *r.Pos != *o.Pos {
+		return false
+	}
+	r.Pos, o.Pos = nil, nil
+	return r == o
+}
+
+// newsRow is v, which is in place.
+func newsRow(v *store.Vehicle, place string) vehicleRow {
+	// Until locks are in the game (#338) nothing is treated as locked.
+	r := vehicleRow{ID: v.ID, Def: v.Def, Place: place, State: v.State, Auto: v.AutoLock}
+	if v.State != store.VehicleTowed {
+		pos := v.Pos
+		r.Pos = &pos
+	}
+	return r
+}
+
+// rowsElsewhere is c's vehicles in other places as last heard (meshNews), but
+// for one that has come here since. Under s.mu.
+func (s *Server) rowsElsewhere(c *client) []vehicleRow {
+	return slices.DeleteFunc(slices.Clone(c.elsewhere), func(r vehicleRow) bool { return s.vehicles[r.ID] != nil })
+}
+
 func (s *Server) sendVehicleNews() {
 	for char := range s.vehicleNews {
-		delete(s.vehicleNews, char)
 		c := s.clientOf(char)
+		if c != nil && s.mesh != nil && !c.sessionOnly() && !c.elsewhereKnown {
+			if !c.newsAsked {
+				c.newsAsked = true
+				s.lookForNews()
+			}
+			continue // a list without the ones in other places would say they are lost
+		}
+		delete(s.vehicleNews, char)
 		if c == nil {
 			continue
 		}
-		rows := []vehicleRow{}
+		rows := append([]vehicleRow{}, s.rowsElsewhere(c)...)
 		for _, v := range s.vehicles {
 			if v.Owner != char || v.gone {
 				continue
 			}
-			// Until locks are in the game (#338) nothing is treated as locked.
-			r := vehicleRow{ID: v.ID, Def: v.Def, Place: s.Place(), State: v.State, Auto: v.AutoLock}
-			if v.State != store.VehicleTowed {
-				pos := v.Pos
-				r.Pos = &pos
-			}
+			r := newsRow(&v.Vehicle, s.Place())
 			if v.ent != nil {
 				r.Entity = v.ent.ID
 			}
@@ -710,6 +748,9 @@ func (s *Server) normalizeHold(v *vehicle) error {
 // abandonLost leaves the vehicles of characters that are no more to nobody.
 // The delete did it to the rows; this is for the ones in memory, and for a
 // save that was on its way then. No lock held.
+//
+// ponytail: asks for every owner in the place, on a mesh host every 5 s; a column
+// for the delete's time would ask only for the new ones.
 func (s *Server) abandonLost(ctx context.Context) error {
 	if s.store == nil {
 		return nil

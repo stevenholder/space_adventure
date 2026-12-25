@@ -50,7 +50,7 @@ type meshState struct {
 
 	dead  atomic.Bool   // the lease or the place is gone, for good
 	fatal chan error    // says so, once
-	poke  chan struct{} // look at the inboxes now
+	poke  chan struct{} // look for news now
 	stop  context.CancelFunc
 	wg    sync.WaitGroup
 	end   sync.Once
@@ -208,6 +208,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	m.wg.Go(func() { s.meshUpkeep(run) })
 	s.startNeighbours(run, m)
 	m.wg.Go(func() { s.partyUpkeep(run) })
+	m.wg.Go(func() { s.newsUpkeep(run) })
 	log.Printf("mesh: host %s has %s", host.UID, o.Place)
 	return nil
 }
@@ -313,9 +314,88 @@ func (m *meshState) renew(ctx context.Context) {
 	}
 }
 
+// newsEvery is how often a host looks for what others did: an owner hears of a
+// theft within 2 s, wherever they are (docs/VEHICLES.md "On the mesh").
+const newsEvery = time.Second
+
+// newsUpkeep tells the characters played here what other hosts did: what they
+// are owed, and what became of their vehicles elsewhere.
+func (s *Server) newsUpkeep(ctx context.Context) {
+	every := time.NewTicker(newsEvery)
+	defer every.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-every.C:
+		case <-s.mesh.poke:
+		}
+		if s.mesh.live() {
+			s.meshNews(ctx)
+		}
+	}
+}
+
+func (s *Server) meshNews(ctx context.Context) {
+	byChar := map[string]*identity{}
+	var chars []string
+	s.mu.Lock()
+	for _, id := range s.mesh.idents {
+		if !id.mesh.shut {
+			byChar[id.mesh.char.ID] = id
+			chars = append(chars, id.mesh.char.ID)
+		}
+	}
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+	defer cancel()
+	inbox, elsewhere, err := s.mesh.host.News(ctx, s.mesh.place, chars)
+	if err != nil {
+		if ctx.Err() == nil {
+			log.Printf("%v", err)
+		}
+		return
+	}
+	rows := map[string][]vehicleRow{}
+	for i := range elsewhere {
+		v := &elsewhere[i]
+		rows[v.Owner] = append(rows[v.Owner], newsRow(v, v.Planet))
+	}
+	s.mu.Lock()
+	for char, id := range byChar {
+		c := id.mesh.c
+		if !c.elsewhereKnown || !slices.EqualFunc(c.elsewhere, rows[char], vehicleRow.same) {
+			c.elsewhere, c.elsewhereKnown = rows[char], true
+			s.tellOwner(char)
+		}
+	}
+	s.mu.Unlock()
+	owed := map[*identity][]mesh.Grant{}
+	for _, g := range inbox {
+		owed[byChar[g.CharacterID]] = append(owed[byChar[g.CharacterID]], g)
+	}
+	for id, grants := range owed {
+		c := id.mesh.c
+		s.announceXP(c, c.creditXP(func() map[string]int64 { return id.mesh.takeGrants(grants) }))
+		s.mu.Lock()
+		here := s.clients[c.id] == c // else its join does it
+		s.mu.Unlock()
+		if here {
+			s.readNotes(c)
+		}
+	}
+}
+
+// lookForNews makes newsUpkeep look now.
+func (s *Server) lookForNews() {
+	select {
+	case s.mesh.poke <- struct{}{}:
+	default:
+	}
+}
+
 // meshUpkeep looks after the characters played here: it disconnects those the
-// site edited or deleted, pays what other hosts owe them, and writes again
-// what the database did not take.
+// site edited or deleted, and writes again what the database did not take.
 func (s *Server) meshUpkeep(ctx context.Context) {
 	m := s.mesh
 	every := time.NewTicker(m.host.RenewEvery())
@@ -326,7 +406,6 @@ func (s *Server) meshUpkeep(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-every.C:
-		case <-m.poke:
 		}
 		if !m.live() {
 			continue
@@ -366,7 +445,7 @@ func (s *Server) meshCheck(ctx context.Context) {
 	s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, storeTimeout)
 	defer cancel()
-	lost, inbox, err := m.host.Check(ctx, chars)
+	lost, err := m.host.Check(ctx, chars)
 	if err != nil {
 		if ctx.Err() == nil {
 			log.Printf("mesh: %v", err)
@@ -380,20 +459,6 @@ func (s *Server) meshCheck(ctx context.Context) {
 		s.mu.Unlock()
 		if !leaving {
 			s.meshDrop(id, "edited or deleted on the site")
-		}
-	}
-	owed := map[*identity][]mesh.Grant{}
-	for _, g := range inbox {
-		owed[byChar[g.CharacterID]] = append(owed[byChar[g.CharacterID]], g)
-	}
-	for id, grants := range owed {
-		c := id.mesh.c
-		s.announceXP(c, c.creditXP(func() map[string]int64 { return id.mesh.takeGrants(grants) }))
-		s.mu.Lock()
-		here := s.clients[c.id] == c // else its join does it
-		s.mu.Unlock()
-		if here {
-			s.readNotes(c)
 		}
 	}
 }
@@ -496,15 +561,17 @@ func (s *Server) takeCharacter(ctx context.Context, c *client, token, name strin
 		return nil, false
 	}
 	c.taken = taken
+	theirs := taken.Vehicles
 	if at := taken.Safe; at != nil && at.Vehicle != "" && at.Place == m.place.ID {
-		s.mu.Lock()
-		known := s.vehicles[at.Vehicle] != nil
-		s.mu.Unlock()
-		if !known { // a crossing that brought it away was undone
-			s.structWriteMu.Lock()
-			s.sameVehicles(nil)
-			s.structWriteMu.Unlock()
-		}
+		theirs = append(theirs, at.Vehicle)
+	}
+	s.mu.Lock()
+	unknown := slices.ContainsFunc(theirs, func(id string) bool { return s.vehicles[id] == nil })
+	s.mu.Unlock()
+	if unknown { // a crossing that took it away was undone, or another host's site made it
+		s.structWriteMu.Lock()
+		s.sameVehicles(nil)
+		s.structWriteMu.Unlock()
 	}
 	s.mu.Lock()
 	for _, r := range taken.Storage {
@@ -862,10 +929,14 @@ func (s *Server) safePlace(c *client) *mesh.SafePlace {
 	return at
 }
 
-// vehicleCheck compares which vehicles are here with what the database says. They
+// vehicleCheck compares which vehicles are here with what the database says, and
+// whose they are with who is left: another host's site may have deleted one. They
 // differ after a failover to a standby that had not heard of a crossing: the
 // ship is then in two memories, or in none. No lock held.
 func (s *Server) vehicleCheck(ctx context.Context) {
+	if err := s.abandonLost(ctx); err != nil && ctx.Err() == nil {
+		log.Printf("vehicles: whose are left: %v", err)
+	}
 	s.mu.Lock()
 	here := map[string]bool{}
 	for id, v := range s.vehicles {
@@ -918,6 +989,12 @@ func (s *Server) sameVehicles(of []*vehicle) {
 	ctx, cancel := context.WithTimeout(context.Background(), storeTimeout)
 	defer cancel()
 	rows, err := s.mesh.host.Vehicles(ctx, s.mesh.place)
+	// After the rows: one that is waiting in them and not in this has been
+	// brought in meanwhile, or nobody is left to come with it.
+	var waiting map[string]bool
+	if err == nil {
+		waiting, err = s.mesh.host.VehicleIDs(ctx, s.mesh.place)
+	}
 	if err != nil {
 		log.Printf("mesh: reading the vehicles again: %v", err)
 		if of != nil {
@@ -931,11 +1008,14 @@ func (s *Server) sameVehicles(of []*vehicle) {
 		v := s.vehicles[r.ID]
 		delete(here, r.ID)
 		switch {
-		case v == nil && r.ArrivalID == "":
+		case v == nil && !waiting[r.ID]:
 			log.Printf("vehicle: %s %s is here after all", r.Def, r.ID)
 			if err := s.loadVehicle(r); err != nil {
 				s.mesh.lose(err)
 				return
+			}
+			if v := s.vehicles[r.ID]; v != nil && r.ArrivalID != "" {
+				s.vehicleChanged(v) // which ends that crossing
 			}
 			s.tellOwner(r.Owner)
 		case v == nil: // its crossing is not over
@@ -1058,8 +1138,5 @@ func (s *Server) meshSettle(key string, by *client) {
 		grants = append(grants, mesh.Grant{ID: rand.Text(), Token: token, JSON: string(encodeJSON(meshXP{xp}))})
 	}
 	s.meshWrite(row, []string{key}, grants) // kept and tried again if it fails
-	select {
-	case s.mesh.poke <- struct{}{}:
-	default:
-	}
+	s.lookForNews()
 }

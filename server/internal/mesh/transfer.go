@@ -33,6 +33,7 @@ type Transfer struct {
 	ToHost  string
 	ToAddr  string // where that host listens
 	Members []Member
+	Vehicle string // the one they sit in; "" for a loaner, which has no row
 
 	fromHost           string
 	fromEpoch, toEpoch int64
@@ -56,13 +57,13 @@ type Snapshot struct {
 	Vehicle *store.Vehicle
 }
 
-// Reserve opens a crossing for travellers of from, all owned by h, to the
-// host that holds to now. The caller then asks that host for room, by the
+// Reserve opens a crossing for travellers of from, all owned by h, in vehicle
+// ("" for a loaner), to the host that holds to now. The caller then asks that host for room, by the
 // transfer's ID, and aborts if there is none.
 // ErrPlaceLost: nobody live holds to. ErrNotReady: its host is starting or
 // draining.
-func (h *Host) Reserve(ctx context.Context, from, to Place, travellers []*Character) (*Transfer, error) {
-	tr := &Transfer{ID: newID(), From: from, To: to, fromHost: h.UID}
+func (h *Host) Reserve(ctx context.Context, from, to Place, vehicle string, travellers []*Character) (*Transfer, error) {
+	tr := &Transfer{ID: newID(), From: from, To: to, Vehicle: vehicle, fromHost: h.UID}
 	for _, c := range travellers {
 		if c.Place != from {
 			return nil, ErrPlaceLost
@@ -97,9 +98,9 @@ func (h *Host) Reserve(ctx context.Context, from, to Place, travellers []*Charac
 			return ErrNotReady
 		}
 		if _, err := t.exec(`INSERT INTO mesh_transfer (id, state, src_host, src_place, src_instance, src_epoch,
-				dst_host, dst_place, dst_instance, dst_epoch, members, expires_ms)
-			VALUES ($1, 'reserved', $2, $3, $4, $5, $6, $7, $8, $9, $10, `+dbNow+` + $11)`,
-			tr.ID, h.UID, from.ID, from.Instance, tr.fromEpoch, tr.ToHost, to.ID, to.Instance, tr.toEpoch, string(members), reserveFor.Milliseconds()); err != nil {
+				dst_host, dst_place, dst_instance, dst_epoch, members, expires_ms, vehicle_id)
+			VALUES ($1, 'reserved', $2, $3, $4, $5, $6, $7, $8, $9, $10, `+dbNow+` + $11, NULLIF($12, ''))`,
+			tr.ID, h.UID, from.ID, from.Instance, tr.fromEpoch, tr.ToHost, to.ID, to.Instance, tr.toEpoch, string(members), reserveFor.Milliseconds(), vehicle); err != nil {
 			return err
 		}
 		return t.live(h.UID)
@@ -221,6 +222,9 @@ func (h *Host) Commit(ctx context.Context, id string, snap Snapshot, arrivals []
 		if len(arrivals) != len(tr.Members) {
 			return ErrTransfer
 		}
+		if snap.Vehicle == nil && tr.Vehicle != "" || snap.Vehicle != nil && snap.Vehicle.ID != tr.Vehicle {
+			return ErrTransfer // not what was reserved
+		}
 		tokens := make([]string, len(arrivals))
 		for i, m := range tr.Members {
 			if arrivals[i].CharacterID != m.CharacterID {
@@ -332,9 +336,9 @@ func (t *tx) committed(h *Host, tr *Transfer) (out []*Character, err error) {
 func (t *tx) transfer(id, lock string) (*Transfer, string, error) {
 	tr := &Transfer{ID: id}
 	var state, members string
-	err := t.row(`SELECT state, src_host, src_place, src_instance, src_epoch, dst_host, dst_place, dst_instance, dst_epoch, members
+	err := t.row(`SELECT state, src_host, src_place, src_instance, src_epoch, dst_host, dst_place, dst_instance, dst_epoch, members, COALESCE(vehicle_id, '')
 		FROM mesh_transfer WHERE id = $1 `+lock, id).Scan(&state, &tr.fromHost, &tr.From.ID, &tr.From.Instance, &tr.fromEpoch,
-		&tr.ToHost, &tr.To.ID, &tr.To.Instance, &tr.toEpoch, &members)
+		&tr.ToHost, &tr.To.ID, &tr.To.Instance, &tr.toEpoch, &members, &tr.Vehicle)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, "", ErrTransfer
 	}

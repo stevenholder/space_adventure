@@ -207,7 +207,7 @@ func (w *world) crossing(names ...string) (src, dst *Host, tr *Transfer, cs []*T
 	for _, n := range names {
 		cs = append(cs, w.take(src, n, haven))
 	}
-	tr, err := src.Reserve(ctx, haven, space, chars(cs...))
+	tr, err := src.Reserve(ctx, haven, space, "", chars(cs...))
 	w.ok(err)
 	return src, dst, tr, cs
 }
@@ -605,13 +605,27 @@ func TestWhilePlaying(t *testing.T) {
 		t.Fatalf("a storage write changed the row: %d credits", n)
 	}
 	both := []*Character{kade.Character, vex.Character}
-	lost, inbox, err := h.Check(ctx, both)
+	lost, err := h.Check(ctx, both)
 	w.ok(err)
-	if len(lost) != 0 || len(inbox) != 1 || inbox[0].CharacterID != "vex" {
-		t.Fatalf("lost %v, inbox %+v", lost, inbox)
+	if len(lost) != 0 {
+		t.Fatalf("lost %v", lost)
+	}
+	car := func(id, place, state string) store.Vehicle {
+		return store.Vehicle{ID: id, Def: "vehicle.rover", Owner: "vex", Planet: place, State: state, Pos: [3]float64{1, 2, 3}, Rev: 1, MadeMs: 1, UsedMs: 1}
+	}
+	for _, v := range []store.Vehicle{car("here", "haven", store.VehicleWorld), car("there", "space", store.VehicleAway), car("towed", "space", store.VehicleTowed)} {
+		w.ok(store.MakeVehicle(ctx, w.st.DB, &v))
+	}
+	inbox, elsewhere, err := h.News(ctx, haven, []string{"kade", "vex"})
+	w.ok(err)
+	if len(inbox) != 1 || inbox[0].CharacterID != "vex" {
+		t.Fatalf("inbox %+v", inbox)
+	}
+	if len(elsewhere) != 2 || elsewhere[0].ID != "there" || elsewhere[0].Pos[2] != 3 || elsewhere[0].Owner != "vex" || elsewhere[1].State != store.VehicleTowed {
+		t.Fatalf("elsewhere %+v", elsewhere)
 	}
 	w.ok(w.st.EditCharacter(ctx, "tok-kade", "Kade2", "hair.none", "skin.01", "suit.slate"))
-	if lost, _, err = h.Check(ctx, both); err != nil || len(lost) != 1 || lost[0].ID != "kade" {
+	if lost, err = h.Check(ctx, both); err != nil || len(lost) != 1 || lost[0].ID != "kade" {
 		t.Fatalf("lost %v, %v; want kade", lost, err)
 	}
 	w.want(h.Save(ctx, Save{Place: haven, Characters: []CharacterSave{{Character: kade.Character, Storage: []store.Structure{hold}}}}), ErrNotOwner)
@@ -699,7 +713,9 @@ func TestCrossing(t *testing.T) {
 // them does (docs/VEHICLES.md "On the mesh"). Whose it is does not matter.
 func TestCrossingInAVehicle(t *testing.T) {
 	w := newWorld(t)
-	src, dst, tr, cs := w.crossing("kade")
+	src, dst, none, cs := w.crossing("kade")
+	tr, err := src.Reserve(ctx, haven, space, "ship", chars(cs...))
+	w.ok(err)
 	ship := store.Vehicle{ID: "ship", Def: "ship.v1", Owner: "vex", OwnerName: "Vex", State: store.VehicleWorld, Health: 400,
 		Rev: 1, Stacks: store.Stacks{{Item: "weapon.dmr", Qty: 1, UID: 31}}, MadeMs: 1, UsedMs: 1}
 	uids := []int64{11, 12, 21, 22, 31}
@@ -722,8 +738,13 @@ func TestCrossingInAVehicle(t *testing.T) {
 	late := ship
 	late.Rev = 5
 	w.ok(src.Save(ctx, Save{Place: haven, Vehicles: []store.Vehicle{late}}))
-	_, err := dst.Commit(ctx, tr.ID, cross, w.arrivals(cs...))
+	_, err = dst.Commit(ctx, tr.ID, cross, w.arrivals(cs...))
 	w.want(err, ErrNotOwner)
+	// Another vehicle than the one reserved, or none where there is one.
+	_, err = dst.Commit(ctx, tr.ID, snap(`{}`), w.arrivals(cs...))
+	w.want(err, ErrTransfer)
+	_, err = dst.Commit(ctx, none.ID, cross, w.arrivals(cs...))
+	w.want(err, ErrTransfer)
 	if n := w.count(`SELECT count(*) FROM player WHERE character_id = 'kade' AND planet = 'haven' AND arrival_id IS NULL`); n != 1 {
 		t.Fatal("kade went without the ship")
 	}
@@ -806,7 +827,7 @@ func TestCommitRefused(t *testing.T) {
 	src := w.host()
 	w.exec(`UPDATE mesh_place SET host_uid = $1 WHERE place = 'haven'`, src.UID)
 	src.places[haven] = 1
-	_, err = src.Reserve(ctx, haven, space, nil)
+	_, err = src.Reserve(ctx, haven, space, "", nil)
 	w.want(err, ErrIncompatible)
 }
 
@@ -816,7 +837,7 @@ func TestDrain(t *testing.T) {
 	w := newWorld(t)
 	src, dst, tr, cs := w.crossing("kade")
 	w.ok(dst.SetState(ctx, "draining"))
-	_, err := src.Reserve(ctx, haven, space, chars(cs...))
+	_, err := src.Reserve(ctx, haven, space, "", chars(cs...))
 	w.want(err, ErrNotReady)
 	w.ok(dst.Release(ctx))
 	if n := w.count(`SELECT count(*) FROM mesh_transfer WHERE id = $1 AND state = 'aborted'`, tr.ID); n != 1 {
@@ -825,7 +846,7 @@ func TestDrain(t *testing.T) {
 	w.ok(save(src, cs[0], 42))
 
 	next := w.host(space)
-	back, err := src.Reserve(ctx, haven, space, chars(cs...))
+	back, err := src.Reserve(ctx, haven, space, "", chars(cs...))
 	w.ok(err)
 	w.ok(src.Release(ctx))
 	_, err = next.Commit(ctx, back.ID, snap("{}"), w.arrivals(cs...))
@@ -842,7 +863,7 @@ func TestCommitAbortRace(t *testing.T) {
 	c := w.take(src, "kade", haven)
 	commits := 0
 	for i := range 30 {
-		tr, err := src.Reserve(ctx, haven, space, []*Character{c.Character})
+		tr, err := src.Reserve(ctx, haven, space, "", []*Character{c.Character})
 		w.ok(err)
 		var moved []*Character
 		var commitErr, abortErr error
