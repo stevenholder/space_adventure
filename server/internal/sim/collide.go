@@ -196,7 +196,13 @@ func nearestBox(c Vec, radius float64, col protocol.Collider, up Vec) (hit bool,
 	q := Quat{float64(col.Quat[0]), float64(col.Quat[1]), float64(col.Quat[2]), float64(col.Quat[3])}
 	qConj := Quat{-q[0], -q[1], -q[2], q[3]}
 
-	local := Rotate(qConj, c.Sub(center))
+	// Out of reach whichever way the box is turned: most of them are. The
+	// centimetre is for a quat that is not quite a unit one.
+	from, reach := c.Sub(center), radius+half[0]+half[1]+half[2]+0.01
+	if from.Dot(from) > reach*reach {
+		return false, Vec{}, 0
+	}
+	local := Rotate(qConj, from)
 
 	// A centre INSIDE the box is decided here, in the box's own frame,
 	// not by the distance below: the rotate round trip leaves ~1e-8 of

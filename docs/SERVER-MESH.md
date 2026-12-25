@@ -583,7 +583,7 @@ no `arrival_id` without its committed transfer.
 | `SA_MESH=1` | this server is a mesh host. Needs `DATABASE_URL` on Postgres |
 | `SA_MESH_PLACE` | the place it holds, one per process so far. Default: `haven`. `space` is open space; any other place loads Haven's world |
 | `SA_MESH_ADDR` | where gateways and other hosts reach it |
-| `SA_MESH_CAPACITY` | the cap of a place that `SA_LIMITS_FILE` does not name, logins and crossings alike ([PLAYER-LIMITS](PLAYER-LIMITS.md) "Settings"). Default 64, `space` 128 |
+| `SA_MESH_CAPACITY` | the cap of a place that `SA_LIMITS_FILE` does not name, logins and crossings alike ([PLAYER-LIMITS](PLAYER-LIMITS.md) "Settings"). Default 96, `space` 128 |
 | `SA_MESH_TRAVEL=0` | no ship leaves this host; its border is a wall. Ships from others still arrive |
 
 What differs from a single host, all in `server/internal/server/mesh.go`:
@@ -965,8 +965,8 @@ neither the game server's; the time is 36 minutes, the last 30 with the crowd):
   otherwise, and 433 audits found nothing missing or doubled.**
 - The player is held for 29 ms (95 %), 36 ms (99 %), 68 ms at most; the targets
   are 150 and 500 ms. Round trip through the gateway: 1.0 ms (95 %).
-- **The limit of 64 players in a sector stays.** Haven had about 45 at a time here,
-  with room to spare; more has not been measured on these nodes.
+- Haven had about 45 at a time here, with room to spare. How many it takes was
+  measured on 2026-12-25: [PLAYER-LIMITS](PLAYER-LIMITS.md) "What the nodes take".
 
 ## In production
 
@@ -1054,8 +1054,7 @@ about the production nodes; the 30-minute run is M4. They were taken on the old
   pod network, so M3 measures it again.
 - 128 clients only work with the fix for #260. Before it, joins began to fail at
   26 characters online.
-- **Starting limits:** 64 per sector until the 30-minute run on production-like
-  hardware says otherwise.
+- **Limits:** [PLAYER-LIMITS](PLAYER-LIMITS.md).
 - Not measured: mining, cargo, ships in flight, account characters, packet loss,
   database time.
 

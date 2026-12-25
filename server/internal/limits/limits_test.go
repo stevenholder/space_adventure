@@ -13,11 +13,11 @@ func TestParse(t *testing.T) {
 		players      int
 		haven, space Place
 	}{
-		{`{}`, 0, 150, Place{64, 8}, Place{128, 32}},
-		{`{}`, 4, 150, Place{4, 0}, Place{4, 1}},
-		{`{"players": 0}`, 0, 0, Place{64, 8}, Place{128, 32}},
+		{`{}`, 0, 200, Place{96, 12}, Place{128, 32}},
+		{`{}`, 4, 200, Place{4, 0}, Place{4, 1}},
+		{`{"players": 0}`, 0, 0, Place{96, 12}, Place{128, 32}},
 		{`{"players": 300, "places": {"haven": {"cap": 80}, "space": {"reserve": 0}}}`, 0, 300, Place{80, 10}, Place{128, 0}},
-		{`{"places": {"haven": {"cap": 100, "reserve": 9}}}`, 7, 150, Place{100, 9}, Place{7, 1}},
+		{`{"places": {"haven": {"cap": 100, "reserve": 9}}}`, 7, 200, Place{100, 9}, Place{7, 1}},
 	} {
 		l, err := parse([]byte(c.text), c.capacity)
 		if err != nil || l.Players != c.players || l.Place("haven") != c.haven || l.Place("space") != c.space {
@@ -41,7 +41,7 @@ func TestFileKeepsTheLastGoodLimits(t *testing.T) {
 		}
 	}
 	f := Open(path, 0) // not there yet
-	if f.Now().Players != 150 {
+	if f.Now().Players != 200 {
 		t.Fatalf("no file: %+v", f.Now())
 	}
 	write(`{"players": 20}`)

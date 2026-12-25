@@ -74,7 +74,7 @@ func TestParkedShipsRest(t *testing.T) {
 	// A ship that moves wakes those around it.
 	ticks(3 * sim.TickHz)
 	a := shipsInWorld(s)[5]
-	s.moving = []sim.Vec{sim.Vec(a.Pos).Add(sim.Vec{20, 0, 0})}
+	s.moving = []ball{{sim.Vec(a.Pos).Add(sim.Vec{8, 0, 0}), 5}}
 	if s.rests(a) {
 		t.Fatal("a ship rests beside one that moves")
 	}
