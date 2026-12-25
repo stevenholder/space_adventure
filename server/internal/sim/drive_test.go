@@ -136,8 +136,8 @@ func TestComposeSeatOffsets(t *testing.T) {
 	pos, quat := SpawnRover(f)
 	driver := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 1)
 	pass := ComposeSeat(testVehicles["vehicle.rover"], pos, quat, 2)
-	if d := driver.Sub(pos).Len(); math.Abs(d-Vec{-0.35, 0.95, 0.10}.Len()) > 1e-9 {
-		t.Fatalf("driver offset %.4f, want %.4f", d, Vec{-0.35, 0.95, 0.10}.Len())
+	if d := driver.Sub(pos).Len(); math.Abs(d-Vec{0.32, 1.08, 0.20}.Len()) > 1e-9 {
+		t.Fatalf("driver offset %.4f, want %.4f", d, Vec{0.32, 1.08, 0.20}.Len())
 	}
 	if driver == pass {
 		t.Fatal("driver and passenger composed to the same point")

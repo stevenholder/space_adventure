@@ -2904,6 +2904,9 @@ stranger's vehicle does not show it is locked before one tries it.
 - A make costs and does the same as any other make; it is a look.
 - One cockpit for all eight, in the make's colour. The steering wheel turns 45
   degrees at full lock, so the hands never let go. The seat hint shows for 5 s.
+- The first rover has a model like theirs, `vehicle.rover.v2`: open sides, a
+  cargo bed, the same cockpit. It is 2.0 m wide and 3.6 m long, from 1.7 and
+  2.2; its seats and collision shape follow. Price, hold, health and driving stay.
 
 ## Sound — foundation and first session (#326, defaults chosen 2026-12-24, open to review)
 

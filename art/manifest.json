@@ -481,14 +481,13 @@
       "pbr": true
     },
     {
-      "id": "vehicle.rover.v1",
-      "file": "vehicles/rover.v1.glb",
-      "tris": 652,
-      "license": "CC0",
-      "source": "tools/gen_props.py",
-      "description": "Phase 4 ground rover, our own (tools/gen_props.py): an open buggy, four wheels, roll cage, two seats. -Z forward, origin at ground level, 1.8 m tall at the cage. Carries the seat contract: seat.driver plus seat.passenger.0 empty nodes at the eye points (GDD 'Rover seats', art frame = 180-degree-Y flip of the table).",
-      "source_url": "tools/gen_props.py",
-      "author": "Space Adventure"
+      "id": "vehicle.rover.v2",
+      "file": "vehicles/rover.v2.glb",
+      "tris": 36395,
+      "license": "Tripo Studio output, generated for this game; redistribution confirmed by the owner",
+      "source": "Tripo Studio, from the concept art in docs/art-direction (Frontier-Vehicles-v1, B); an HD source baked in Blender onto a light mesh with its own texture sheets; the steering wheel cut out",
+      "description": "Rover, 2 seats, open sides, unbranded. -Z forward, origin at ground, 2.2 m tall. Mounts: cockpit, seat.driver, seat.passenger.0. Wheels: wheel.fl, wheel.fr, wheel.rl, wheel.rr.",
+      "pbr": true
     },
     {
       "id": "vehicle.cockpit.v1",

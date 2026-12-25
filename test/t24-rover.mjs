@@ -101,7 +101,7 @@ async function walkTo(c, target, stopAt) {
 }
 
 // GDD "Rover seats" seat_pos, for the C26 composition check.
-const SEAT_POS = { 1: [-0.35, 0.95, 0.10], 2: [0.35, 0.95, -0.40] }
+const SEAT_POS = { 1: [0.32, 1.08, 0.20], 2: [-0.32, 1.08, 0.20] }
 
 
 /** The nearest ground steeper than 43°, as a direction. */

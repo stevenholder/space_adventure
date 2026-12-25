@@ -1490,10 +1490,10 @@ these points in the art frame — the 180°-Y flip, (x, y, z) → (−x, y, −z
 
 | seat | role | `seat_pos` (body origin / feet, m) | `seat_eye` (camera, m) |
 |------|------|------------------------------------|------------------------|
-| 1 | driver — the only control seat | (−0.35, 0.95, +0.10) | (−0.35, 1.55, +0.10) |
-| 2 | passenger | (+0.35, 0.95, −0.40) | (+0.35, 1.55, −0.40) |
+| 1 | driver — the only control seat | (+0.32, 1.08, +0.20) | (+0.32, 1.68, +0.20) |
+| 2 | passenger | (−0.32, 1.08, +0.20) | (−0.32, 1.68, +0.20) |
 
-`disembark_local` **(+2.0, 0.0, 0.0)** m, rover frame — right side, 2 m from
+`disembark_local` **(+2.2, 0.0, 0.0)** m, rover frame — +X side, 2.2 m from
 the origin: outside the hull, well inside `board_dist`, so a disembarked
 driver can re-board. Placement follows the "Seats and occupancy" disembark
 rule verbatim (radial projection onto the surface, `vel = 0`, facing = rover
@@ -1506,7 +1506,7 @@ applies with `rover_spawn_dist` in place of the ship's 15 m: a candidate
 point `rover_spawn_dist` from spawn along the spawn bearing, walkable-retry
 `k = 1..7` at +10 m steps, quat basis `+X = up × forward, +Y = up,
 +Z = forward`. One rover, spawned at world build, entity type `0x0005`,
-def `vehicle`, asset `vehicle.rover.v1`.
+def `vehicle`, asset `vehicle.rover.v2`.
 
 ### Tuning targets (advisory — the rule table is the contract)
 
@@ -3856,7 +3856,7 @@ sides, through the existing sphere-vs-collider rule (`ResolveColliders` /
 | Mover | Shape | Pushed out of |
 |---|---|---|
 | body (player, NPC) | its chest sphere (`body_radius`, `body_sphere_h`) | everything below |
-| rover | 2 hull spheres r 0.80 at (0, 0.75, ±0.55) local, step 8b | everything below |
+| rover | 3 hull spheres r 1.00 at (0, 1.05, 0 and ±0.80) local, step 8b | everything below |
 | ship | 3 hull spheres r 1.40 at (0, 1.30, 0/±2.40) local, step 4a | everything below |
 
 Solid: the shipped colliders; **rocks** (each a sphere: centre 0.4 of its

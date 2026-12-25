@@ -57,6 +57,7 @@ const BUDGETS = [
   [/^npc\./, 9000],
   [/^ship\.shuttle$/, 40000], // walked through and ridden in first person, and only one exists
   [/^ship\./, 15000],
+  [/^vehicle\.rover\./, 40000], // baked from an HD source: 26k body, four 2.6k wheels, sat in
   [/^vehicle\./, 15000],
   [/^weapon\./, 3000],
   [/^att\./, 300],      // weapon attachments (Phase 32, tools/gen_weapon.py)
@@ -189,7 +190,7 @@ const NODE_CONTRACTS = {
       "nacelle.l", "nacelle.r", "ramp", "lip", "gear.l", "gear.r"],
     clips: ["ramp", "gear"],
   },
-  "vehicle.rover.v1": { nodes: ["seat.driver", "seat.passenger.0"] },
+  "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
   "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", ...LONG_SOCKETS] },
