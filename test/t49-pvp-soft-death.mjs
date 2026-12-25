@@ -19,7 +19,8 @@
  *  4 C232 both walk out past the 40 m border: A's shots hurt B; B goes
  *    DOWNED (flag 0x20, `downed` event 0x0015, health 0, not dead).
  *  5 C233 downed: a sprint + jump crawls at <= 0.8 m/s; the bleed counts
- *    down; use is refused `downed`; C revives with a medkit (2 s): B
+ *    down; use is refused `downed`; C takes hold of B and drags it 5 m at
+ *    1.6 m/s (docs/MOVES.md), lets go, and revives with a medkit (2 s): B
  *    stands at 60 %, the medkit is spent.
  *  6 C234 A downs B again and executes (2 s): B dies; a bag.body appears;
  *    C (no party) loots it; B respawns with the worn rifle and nothing
@@ -39,7 +40,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ACTION, EVENT, OP, FLAG, decodeDowned, instancesOf } from './lib/wire.mjs'
+import { ACTION, EVENT, OP, FLAG, MOVE_MASK, decodeDowned, instancesOf } from './lib/wire.mjs'
 import { nearestSafe, arcBetween } from './lib/safe-zones.mjs'
 import { R, campRoute } from './lib/world.mjs'
 
@@ -408,6 +409,22 @@ try {
   const crawl = await leg(B, tangent(sub(dirAt(80), dirAt(55)), norm(B.me().pos)), ACTION.SPRINT | ACTION.JUMP, 1600)
   check('C233 downed: sprint + jump held crawls at <= 0.8 m/s', crawl.median > 0.5 && crawl.median <= 0.85, `median ${crawl.median.toFixed(3)} m/s`)
   await walkTo(C, () => B.me().pos, 1.2, 40000)
+  await faceAt(C, B.me().pos, 0.3)
+  const drags = () => C.events.filter((e) => e.id === EVENT.DRAG && e.ent === C.id).map((e) => e.data.readUInt32LE(0))
+  okResult('C takes hold of B', await C.call(OP.GRAB, { target: B.id }))
+  const from = B.me().pos.slice()
+  const pull = await leg(C, tangent(sub(dirAt(80), dirAt(55)), norm(C.me().pos)), ACTION.SPRINT | ACTION.JUMP, 3200)
+  const gap = dist(B.me().pos, C.me().pos)
+  check('it drags B at 1.6 m/s, sprint + jump held, a metre behind', pull.median > 1.4 && pull.median < 1.75 && dist(from, B.me().pos) > 3 && gap > 0.9 && gap < 1.5,
+    `median ${pull.median.toFixed(3)} m/s, B moved ${dist(from, B.me().pos).toFixed(2)} m, ${gap.toFixed(2)} m off`)
+  check('everybody is told: the `drag` event and the row flags', drags().join() === String(B.id) && (flagsOf(A, B.id) & FLAG.HELD) !== 0 && (flagsOf(A, C.id) & MOVE_MASK) === FLAG.DRAGGING,
+    J({ drags: drags(), b: flagsOf(A, B.id), c: flagsOf(A, C.id) }))
+  const full = await C.call(OP.REVIVE, { target: B.id })
+  check('with both hands full a revive is refused `dragging`', full?.status === 3 && full.body?.reason === 'dragging', J(full))
+  okResult('C lets go', await C.call(OP.LET_GO, {}))
+  await wait(() => drags().length === 2 && (flagsOf(A, B.id) & FLAG.HELD) === 0, 2000)
+  check('and everybody is told of that', drags()[1] === 0 && (flagsOf(A, B.id) & FLAG.HELD) === 0, J(drags()))
+  await walkTo(C, () => B.me().pos, 1.2, 5000)
   await faceAt(C, B.me().pos, 0.3)
   const kits0 = count((await bag(C)).inventory, 'consumable.medkit')
   const rev = okResult('C233 C starts a medkit revive on B', await C.call(OP.REVIVE, { target: B.id, item: 'consumable.medkit' }))

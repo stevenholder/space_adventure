@@ -317,6 +317,12 @@ station the hands go to it again and again; crafting by hand, picking up a struc
 on one knee with empty hands. A flinch or a one-handed swing on the move no
 longer stops the legs.
 
+**Gestures.** H lists six (dance, yes, no, fold arms, talk, on the phone); a
+click or its number plays one for everybody, with the weapon put away. While
+yours plays you see your own body from 3 m behind and the mouse turns the
+camera, not the body. A step, a jump, the trigger, a hit or a seat ends it;
+yes and no end by themselves (defaults, open to review).
+
 **A jump is seen.** A player off the ground plays `jump` (as long as a jump
 on level ground hangs, 0.92 s), then `fall` until it lands, and `land` when
 it comes down standing; armed, the gun stays where it was held. It reads the
@@ -3926,7 +3932,7 @@ creature gives way, so nobody walks a parked vehicle off its spot (#404).
 
 A vehicle that has not moved for a second, with nobody at its controls, rests: the
 server steps it once a second, and every tick again while another vehicle moves
-within 60 m of it or somebody takes the controls. If what it stands on goes, it
+within 2 m of its hull or somebody takes the controls. If what it stands on goes, it
 falls within that second (#512).
 
 **Authoring frame.** Authoring boxes in world space on a sphere is not humanly
@@ -4275,8 +4281,15 @@ to pick it up.
   kill goes to the finisher; left alone it dies after 8 s and the kill goes
   to whoever downed it. NPCs never revive.
 - Downed you can still open the inventory and skills, chat, manage the party.
-- Being built (#496): an incapacitated stage in the last 20 s of the bleed, and
-  grabbing and dragging the downed. Contract: `docs/MOVES.md`.
+- **The last 20 s of a bleed are incapacitated**: no more crawling, on the back.
+  A heavy wound starts there.
+- **Grab and drag** (V): anyone may take hold of a downed player within 2 m and
+  pull them along at 1.6 m/s, both hands full: no weapon, sprint, jump, item,
+  seat or revive until they let go (V again). It ends when the two are 2.5 m
+  apart, the body is revived or dies, or the one who drags goes down. The
+  bleed runs on. Into a safe zone anybody may drag; out of one only the
+  body's own party. Rules and numbers (defaults, open to review):
+  `docs/MOVES.md` section 6.
 
 #### Death and the bag (Phase 31)
 

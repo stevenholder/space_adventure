@@ -484,6 +484,11 @@ const (
 	// the step while the body is downed (crawl at CrawlSpeed, no sprint,
 	// jump or aim), and the client predicts it from its own downed flag.
 	LoadDowned uint8 = 3
+	// LoadDrag: it drags somebody (DragSpeed, no sprint, jump, aim or move).
+	// LoadHeld: it is dragged, and Input.Tow is its velocity; only the server
+	// steps one (docs/MOVES.md "Incapacitated, grab and drag").
+	LoadDrag uint8 = 4
+	LoadHeld uint8 = 5
 )
 
 // SprintPenalty is the sprint-speed cut of the heaviest worn weight class.

@@ -14,9 +14,8 @@ import (
 // not count: a parked vehicle does not give way to them (collidersNear).
 const restTicks = sim.TickHz
 
-// restNear is how close two vehicles are at most when they touch, by their
-// positions: the largest has its farthest hull well within half of it.
-const restNear = 60
+// restNear is how close two hulls come before the one at rest is stepped again.
+const restNear = 2
 
 // resting is what a vehicle's record keeps for it.
 type resting struct {
@@ -25,6 +24,15 @@ type resting struct {
 	quat      sim.Quat
 	colliders []protocol.Collider // its hull at pos and quat
 	balls     []ball
+	reach     float64 // how far the hull goes from pos at most
+}
+
+// reachOf is how far balls go from pos at most.
+func reachOf(pos sim.Vec, balls []ball) (r float64) {
+	for _, b := range balls {
+		r = math.Max(r, b.at.Sub(pos).Len()+b.r)
+	}
+	return r
 }
 
 // solidVehicle adds e's hull to what is solid this tick, from the last one if
@@ -33,8 +41,9 @@ func (s *Server) solidVehicle(e *sim.Ent) {
 	pos, quat := sim.Vec(e.Pos), sim.Quat(e.Quat)
 	v := s.vehicleOf(e)
 	if v == nil || v.ent != e { // gone since the last tick
-		s.moving = append(s.moving, pos)
+		from := len(s.dynBalls)
 		s.addSolid(e.ID, sim.AppendVehicleColliders(nil, sim.VehicleDef(e), pos, quat), nil)
+		s.moving = append(s.moving, ball{pos, reachOf(pos, s.dynBalls[from:])})
 		return
 	}
 	r := &v.rest
@@ -44,6 +53,7 @@ func (s *Server) solidVehicle(e *sim.Ent) {
 		for _, c := range r.colliders {
 			r.balls = append(r.balls, ballOf(c))
 		}
+		r.reach = reachOf(pos, r.balls)
 	}
 	turned := 0.0
 	for i := range quat {
@@ -51,7 +61,7 @@ func (s *Server) solidVehicle(e *sim.Ent) {
 	}
 	moved := !(pos.Sub(r.pos).Len() < 1e-5 && turned < 1e-6)
 	if moved {
-		s.moving = append(s.moving, pos)
+		s.moving = append(s.moving, ball{pos, r.reach})
 	}
 	if moved || v.bank().Seats[1] != 0 {
 		r.still = 0
@@ -79,11 +89,12 @@ func (s *Server) addSolid(id uint32, cs []protocol.Collider, balls []ball) {
 // rests is whether e is a vehicle that this tick would do nothing to.
 func (s *Server) rests(e *sim.Ent) bool {
 	v := s.vehicleOf(e)
-	if v == nil || v.ent != e || v.rest.still < restTicks || v.bank().Seats[1] != 0 || (s.tickNo+e.ID)%uint32(restTicks) == 0 {
+	if v == nil || v.ent != e || v.rest.still < restTicks || v.bank().Seats[1] != 0 || (s.tickNo+e.ID*2654435761>>16)%uint32(restTicks) == 0 { // the ids of ships are not evenly spread
 		return false
 	}
-	for _, at := range s.moving {
-		if d := at.Sub(v.rest.pos); d.Dot(d) < restNear*restNear {
+	for i := range s.moving {
+		m := &s.moving[i]
+		if d, near := m.at.Sub(v.rest.pos), m.r+v.rest.reach+restNear; d.Dot(d) < near*near {
 			return false
 		}
 	}

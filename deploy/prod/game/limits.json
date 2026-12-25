@@ -1,12 +1,12 @@
 {
-  "players": 150,
+  "players": 200,
   "line": 1000,
   "places": {
     "space": {"cap": 128, "reserve": 32},
-    "haven": {"cap": 64, "reserve": 8},
-    "tidemark": {"cap": 64, "reserve": 8},
-    "cinderbank": {"cap": 64, "reserve": 8},
-    "ilex": {"cap": 64, "reserve": 8},
-    "conflict": {"cap": 64, "reserve": 8}
+    "haven": {"cap": 96, "reserve": 12},
+    "tidemark": {"cap": 96, "reserve": 12},
+    "cinderbank": {"cap": 96, "reserve": 12},
+    "ilex": {"cap": 96, "reserve": 12},
+    "conflict": {"cap": 96, "reserve": 12}
   }
 }

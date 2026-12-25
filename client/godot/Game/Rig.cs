@@ -1073,7 +1073,9 @@ namespace SpaceAdventure.Game
             string panel = Arg("-uiPanel");
             if (panel != null)
             {
-                foreach (string one in panel.Split(',')) OpenUiPanel(one); // a comma list opens several
+                foreach (string one in panel.Split(',')) // a comma list opens several
+                    if (one == "grab") await GrabNearest(); // Boot.Drag.cs
+                    else OpenUiPanel(one);
                 await Wait(1.0); // refresh round trip
                 if (Flag("-uiMenuCheck")) await CheckMenuPages();
                 // -uiLeave: press the menu's CHARACTERS (the world torn down, the

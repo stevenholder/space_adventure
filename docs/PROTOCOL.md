@@ -178,7 +178,8 @@ Constants:
   send zero in these bits. The activities have no inventory effects.
   Of a player (type `0x0001`, neither `dead` nor `downed`) the bits `0x10`, `0x40` and `0x80` together are its
   move (#496): `0x40` crouched, `0x80` rolling, `0xc0` sliding; none of them standing. While one is set
-  `sprinting` is clear. Reserved: `0x10` climbing, `0x50` dragging.
+  `sprinting` is clear. `0x50` drags somebody. Reserved: `0x10` climbing. Of a downed player `0x10` is
+  incapacitated and `0x40` held by somebody who drags it.
   Cruise drive (#342): on a **ship** (`0x0002`) the
   same two bits mean `0x40` cruising and `0x80` charging, never both. A reader
   looks at the entity type first. How far the charge is, is not sent: the pilot's
@@ -276,9 +277,8 @@ Constants:
   "Machines". Phase 32 (GDD "Weapon customization"): `0x0022` `mod`,
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
-  *Reserved, each built by its own pull request* ([MOVES.md](MOVES.md)): `0x0027` `grab`, `0x0028` `let_go`,
-  `0x0029` `emote`; event `0x001D` `drag`;
-  the row flags `0x10` and `0x50` of a player, and `0x10` and `0x40` of a downed one.
+  `0x0027` `grab` and `0x0028` `let_go`: "Soft death".
+  *Reserved, built by its own pull request* ([MOVES.md](MOVES.md)): the row flag `0x10` of a player.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
   magazine full); `4` rate limited; `5` target not found.
@@ -421,6 +421,14 @@ downed it); ANY hit on it finishes it (credit to the finisher).
   Result `{"target","seconds"}`. Completing it kills the target.
 - `0x0020` `give_up` `{}` — the downed player dies now. `not_downed`
   otherwise.
+- `0x0027` `grab` `{"target": <entity_id>}` → `{"target"}` — takes hold of a
+  downed player, whom the server then pulls along; `0x0028` `let_go` `{}` →
+  `{}`, always ok ([MOVES.md](MOVES.md) section 6). Refusals of a grab, in
+  check order: `downed`, `dead`, `busy` (seated, in a channel, or dragging),
+  `self`, status 5, `not_downed`, `wrong_target` (an NPC), `out_of_range`
+  (> 2 m), `taken` (somebody else has it). While it drags, a player's `wield`
+  and every other cmd but the ones a downed player may send are refused
+  `dragging`; `fire` is dropped and `board` answers `invalid`.
 
 Refusal reasons, in check order: `downed` (the actor is), `dead`, `busy`
 (seated), `self`, status 5 (no such entity), `not_downed`, `wrong_target`
@@ -801,6 +809,7 @@ Bodies per opcode:
 | `repair` (Phase 30) | `{"uid":17,"station":<entity_id>}` — one instance, at a workbench (the NPC bench or a placed `structure.bench`) | `{"item":{<the instance>},"cost":{"item":"mat.plate.steel","qty":2},"inventory":[…]}` — `dur` back to full, `dur_max` lowered by `max(1, round(dur_max × 0.03))`, `cost` (the item's `repair` material × `ceil(qty × (dur_max − dur)/dur_max)`, at least 1) gone from the bag. Refusals in order: status 2 no `uid`; status 5 `station` names no NPC or structure (a vehicle is none); `out_of_range` (the craft reach); `wrong_station` (not a bench); `not_owned` (no such uid in the bag, worn included); `not_repairable` (no `repair` in defs); `full` (nothing to repair); `missing_inputs` (short of the material — the body carries `cost` too). A worn instance is repaired in place; the next `gear` event carries the new numbers |
 | `loot` (`0x0026`) | `{"target":<loot entity id>,"action":"view"}`, `"take"` with zero-based `slot` and expected `item`, or `"all"` (legacy default) | Within 1.5 m on foot, view previews without transferring. Take requests one stack. Replies include target, remaining contents, inventory, equipped, collected unit count, items (item id to quantity granted) and remaining (bool). Refusals include gone, busy, out_of_range, changed and no_space. Refresh on changed. NPC drops use one type 6 spawn with data `item id NUL NPC archetype NUL victim id (decimal)` and the death orientation. Loose drops keep the plain item id. |
 | `drop` (Phase 29) | `{"uid":17}` — one instance — or `{"item":"mat.parts","qty":5}` — a stackable | `{"inventory":[…],"equipped":{…},"drops":[<entity_id>…]}` — what left the bag lies on the ground 2 m ahead along the look (projected level), as loot (`spawn` type `0x0006`, data the item id), carried WHOLE: picking it up gives back the same instance. Pickup is locked for 1 s after dropping. A dropped worn instance is unworn. Refusals: `not_owned` (no such uid / not enough), `bad_qty` |
+| `emote` (#496, `0x0029`) | `{"id":"dance"}` — `dance`, `yes`, `no`, `fold_arms`, `talk` or `phone` | `{}`, and an `act` of kind 6 to everybody, the sender too ([MOVES.md](MOVES.md) "Emotes"). The server keeps nothing. Refusals: `unknown`, `downed`, `dead`, `busy` (seated, or in a channel) |
 | `mod` (Phase 32, `0x0022`) | `{"weapon":<uid>,"slot":"optic","attach":<uid>}` fits the bag attachment into that slot of the bag weapon (worn or not); `{"weapon":<uid>,"slot":"optic","strip":true}` takes it back out. Exactly one of `attach` / `strip` (else status 2) | `{"inventory":[…],"equipped":{…},"weapon":{<the weapon instance>},"stats":{<the effective weapon table>}}` — a fitted attachment LEAVES the bag and lives in the weapon's `mods` (whole: uid, quality, dur, maker, plus `"slot"`); stripping puts the same instance back. `stats` is the server's fold (`sim.FoldWeapon`): the weapon table's keys plus `spread_hip`, `sound_radius`, `ads_time`, `zoom` (absent = none), `no_flash`, `laser`. Allowed anywhere; a held gun's change is broadcast as `equipped`. Refusals in order: `downed`, `busy` (any channel), `dead`, `not_yours` (either uid not in the bag, or not a weapon / an attachment), `no_slot` (the weapon has no such slot, or the attachment is for another one), `wrong_class` (the attachment's `fits` lacks the weapon's `family`), `occupied`; strip: `not_yours`, `no_slot`, `empty` (nothing fitted there), `bag_full` (no free bag slot for it) |
 | `ammo` (Phase 32, `0x0023`) | `{"weapon":<uid>,"type":"ammo.cell.ap"}` | as `mod`. The weapon loads that type from now on (its `ammo`; the standard round is stored as absent). On the HELD gun the magazine is unloaded into the bag (its rounds of the old type) and left empty: the next `reload` loads the new type. Refusals: `downed`, `busy`, `dead`, `not_yours`, `wrong_ammo` (not the weapon's `ammo_item` nor an ammo whose `ammo.base` it is) |
 | `chat` (Phase 20) | `{"text":"over here"}` | `{}` — refusals: status 3 `{"reason":"empty"}` (nothing left after strip + trim), status 2 (over 200 bytes after the strip), status 4 (the chat bucket: burst 3, 1 per s) |
@@ -1132,9 +1141,11 @@ one. When the owner changes, `despawn` and
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
 
+- Event `0x001D` `drag`, to everybody in the place and to who joins: `entity_id`
+  drags the player in `data`, `u32 target`; 0: it has let go.
 - Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row
   does not say. `u8 kind | u16 ticks | bytes detail` (UTF-8 to the end). `kind`: 0 stop,
-  1 reload, 2 throw, 3 use, 4 work, 5 reach; when each is sent and its `detail`:
+  1 reload, 2 throw, 3 use, 4 work, 5 reach, 6 emote; when each is sent and its `detail`:
   [MOVES](MOVES.md) "Shown actions". Visual only, not replayed to who joins later; an
   unknown kind is ignored.
 

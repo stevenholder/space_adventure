@@ -39,7 +39,7 @@ namespace SpaceAdventure.Game
         /// <summary>Clips that play once and hold: dying, flinching, a creature's attack, and the first-person fire and reload.</summary>
         internal static bool OneShot(string name) =>
             name == "die" || name == "revive" || name.StartsWith("fp_fire") || name.StartsWith("fp_reload") || name.StartsWith("hit")
-            || name.StartsWith("jump") || name == "roll" || name == "climb" || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack") || name.StartsWith("act_");
+            || name.StartsWith("jump") || name == "roll" || name == "climb" || name.StartsWith("land") || name.StartsWith("attack") || name.StartsWith("fp_attack") || name.StartsWith("act_") || name is "emote_yes" or "emote_no";
 
         /// <summary>
         /// Hold family suffix ("" or "_pistol"): `name + Class` when the body
@@ -87,13 +87,16 @@ namespace SpaceAdventure.Game
             _flinchUntil = now + _player.GetAnimation(clip).Length;
         }
 
+        /// <summary>How long one of the body's clips runs, s; 0 when it has none by that name.</summary>
+        public double LengthOf(string clip) => _player.HasAnimation(clip) ? _player.GetAnimation(clip).Length : 0;
+
         /// <summary>A walking or running body keeps its legs going: a flinch or a swing shows from the waist up. (Not a two-hander's: its left hand has to let go in time, which ThirdPersonHold reads off the clip.)</summary>
         private bool OnTheMove(string clip) => _gait > 0 && !_wasDowned && _turns?.Acts?.Play(clip, whole: true) == true;
 
         /// <summary>The arms do something once, whatever the legs do: `act_throw`, `act_use`, `act_reach`.</summary>
         public void Act(string clip) => _turns?.Acts?.Play(clip);
 
-        /// <summary>The loop a body standing still works in (`work_kneel`, `work_swing`), or "".</summary>
+        /// <summary>The loop a body standing still works in (`work_kneel`, `work_swing`) or shows itself in (`emote_*`), or "".</summary>
         public string Work = "";
 
         /// <summary>Long enough not to snap, short enough not to moonwalk.</summary>
@@ -326,6 +329,12 @@ namespace SpaceAdventure.Game
         /// <summary>The crawl's playback rate at `speed`.</summary>
         internal static float CrawlRate(float speed) => Mathf.Clamp(speed / CrawlClipSpeed, CrawlMinRate, CrawlMaxRate);
 
+        /// <summary>Down and past crawling; down and dragged by somebody; on its feet and dragging somebody (docs/MOVES.md).</summary>
+        public bool Incap, Held, Dragging;
+
+        /// <summary>How fast the two clips of a drag play at `speed` over the ground, signed for the one who walks: `drag` steps backward.</summary>
+        internal static float DragRate(float speed) => Mathf.Clamp(speed / (float)Sim.Rules.DragSpeed, -MaxRate, MaxRate);
+
         private bool _wasDowned;
 
         /// <summary>True while the downed clips are playing (or the body lies held in its death pose for want of them).</summary>
@@ -359,22 +368,26 @@ namespace SpaceAdventure.Game
             float dt = Mathf.Max((float)Clock.Dt, 0f);
             bool dashing = !dead && !downed && Sim.Move.Dashing(Move) && HasMove(Move);
             Swing(dashing ? move : null, dt);
-            bool stepping = !dead && !downed && !dashing && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
-            _turns?.Look(dead || downed ? 0f : Pitch, Armed && !Class.StartsWith("_melee"), dt);
+            bool dragging = Dragging && !dead && !downed && _player.HasAnimation("drag") && _player.HasAnimation("drag_idle");
+            bool stepping = !dead && !downed && !dashing && !dragging && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
+            _turns?.Look(dead || downed || dragging ? 0f : Pitch, Armed && !Class.StartsWith("_melee"), dt);
             if (_turns?.Acts is ActLayer acts)
             {
                 acts.Holding = !Armed ? ActLayer.Hands.Free : Class == "_melee" ? ActLayer.Hands.Left : ActLayer.Hands.Hold;
-                if (dead || downed || dashing) acts.Stop();
+                if (dead || downed || dashing || dragging) acts.Stop();
             }
             bool back = _turns != null && _turns.Aim(stepping ? move : null, dt);
             if (downed && !dead && HasDownedClips)
             {
                 _wasDowned = true;
-                string d = DownedClip(speed, _current == "crawl");
+                string d = Held && _player.HasAnimation("dragged") ? "dragged" : (Held || Incap) && _player.HasAnimation("incap") ? "incap" : DownedClip(speed, _current == "crawl");
                 float k_ = 1f - Mathf.Exp(-RateEase * Mathf.Max((float)Clock.Dt, 0f));
-                _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, d == "crawl" ? CrawlRate(speed) : 1f, k_);
+                _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, d == "crawl" ? CrawlRate(speed) : d == "dragged" ? DragRate(speed) : 1f, k_);
                 if (d == _current) return;
-                _player.Play(d, _current == "crawl" || _current == "downed_idle" ? Fade : 0.3);
+                // From the belly to the back the server turns it end for end, so that
+                // its head stays where it was: no slow blend, or the head sweeps round.
+                bool over = d == "incap" && _current is "crawl" or "downed_idle";
+                _player.Play(d, over ? 0.08 : _current is "crawl" or "downed_idle" ? Fade : 0.3);
                 _current = d;
                 return;
             }
@@ -399,6 +412,17 @@ namespace SpaceAdventure.Game
                 _flinchUntil = 0;
                 if (dash != _current) _player.Play(dash, 0.08);
                 _current = dash;
+                return;
+            }
+            if (dragging)
+            {
+                Vector3 ahead = _model == null ? Vector3.Zero : -_model.GlobalBasis.Z.Normalized();
+                string d = speed > CrawlAt || (_current == "drag" && speed > CrawlOff) ? "drag" : "drag_idle";
+                float to = d == "drag" ? DragRate(move.Dot(ahead) > 0 ? -speed : speed) : 1f;
+                _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, to, 1f - Mathf.Exp(-RateEase * dt));
+                _flinchUntil = 0;
+                if (d != _current) _player.Play(d, _current is "drag" or "drag_idle" ? Fade : 0.3);
+                _current = d;
                 return;
             }
             bool fall = !_player.HasAnimation("die") && _model != null;

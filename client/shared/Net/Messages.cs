@@ -114,6 +114,9 @@ namespace SpaceAdventure.Net
         public const byte Crouched = 0x40;
         public const byte Rolling = 0x80;
         public const byte Sliding = 0xc0;
+        // On a downed player: past crawling, and dragged by somebody.
+        public const byte Incap = 0x10;
+        public const byte Held = 0x40;
 
         /// <summary>A player row's flags as Sim.Move; anything else is standing.</summary>
         public static byte MoveOf(byte flags) =>
@@ -170,6 +173,9 @@ namespace SpaceAdventure.Net
         public const ushort VehicleLock = 0x0024;   // {vehicle, locked?, auto?} -> {locked,auto}: the owner's
         public const ushort VehicleBreach = 0x0025; // {vehicle,uid} -> {seconds,inventory}; ends with channel_end, kind breach
         public const ushort Loot = 0x0026;      // target + action (view, take with slot/item, all) -> contents, inventory, equipped, collected, remaining
+        public const ushort Grab = 0x0027;      // {target}: take hold of a downed player (docs/MOVES.md)
+        public const ushort LetGo = 0x0028;     // {}
+        public const ushort Emote = 0x0029;     // {id} -> {}, and an `act` of kind Emote for everybody
         public const ushort Ammo = 0x0023;      // Phase 32: {weapon,type} -> {inventory,equipped,weapon,stats}
     }
 
@@ -216,12 +222,13 @@ namespace SpaceAdventure.Net
         public const ushort VehicleAlarm = 0x001A; // {state,def,entity} to all in the place; more to its owner and their party
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
         public const ushort Act = 0x001C; // a player does something others see: ActEvent (docs/MOVES.md)
+        public const ushort Drag = 0x001D; // u32 target, 0: let go. entity_id drags it (docs/MOVES.md)
     }
 
     /// <summary>`act`: u8 kind, u16 ticks (0: the motion's own length), then what it is about, UTF-8 (docs/MOVES.md "Shown actions").</summary>
     public readonly struct ActEvent
     {
-        public const byte Stop = 0, Reload = 1, Throw = 2, Use = 3, Work = 4, Reach = 5;
+        public const byte Stop = 0, Reload = 1, Throw = 2, Use = 3, Work = 4, Reach = 5, Emote = 6;
 
         public readonly byte Kind;
         public readonly ushort Ticks;
@@ -385,6 +392,9 @@ namespace SpaceAdventure.Net
         public bool Firing => (Flags & EntityFlags.Firing) != 0;
         public bool Space => (Flags & EntityFlags.Space) != 0;
         public bool Downed => (Flags & EntityFlags.Downed) != 0;
+        /// <summary>Of a player only: down and past crawling; down and dragged by somebody.</summary>
+        public bool Incap => Downed && (Flags & EntityFlags.Incap) != 0;
+        public bool Held => Downed && (Flags & EntityFlags.Held) != 0;
         /// <summary>Of a player only: Sim.Move.</summary>
         public byte Move => EntityFlags.MoveOf(Flags);
         /// <summary>Of a ship only.</summary>

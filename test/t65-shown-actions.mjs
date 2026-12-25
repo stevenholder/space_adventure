@@ -2,7 +2,7 @@
 /**
  * `act` (#496, docs/MOVES.md "Shown actions") on a live server: somebody who
  * stands by is told of a reload, a thrown charge, a drop, and work
- * that starts and stops, and of nothing that was refused.
+ * that starts and stops, a gesture, and of nothing that was refused.
  *
  *   make harness ARGS="t65"
  */
@@ -46,11 +46,21 @@ const dropped = await doer.cmd(OP.DROP, { item: 'ammo.cell', qty: 1 })
 const reach = await next()
 check('a hand to the ground', dropped?.status === 0 && reach?.kind === ACT.REACH, show(reach))
 
+for (const id of ['dance', 'yes', 'no', 'fold_arms', 'talk', 'phone']) {
+  const sent = await doer.cmd(OP.EMOTE, { id })
+  const seen = await next()
+  check(`the gesture ${id}`, sent?.status === 0 && seen?.kind === ACT.EMOTE && seen.detail === id, show(seen))
+}
+const unknown = await doer.cmd(OP.EMOTE, { id: 'moonwalk' })
+check('and none that does not exist', unknown?.status !== 0 && !await next(400), unknown?.raw)
+
 // Work: five parts by hand, one channel, which ends when they walk off.
 const began = await doer.cmd(OP.CRAFT, { npc: 0, recipe: 'recipe.mat.parts', qty: 5 })
 const work = await next()
 check('work begins', began?.status === 0 && work?.kind === ACT.WORK && work.detail === 'craft' && work.ticks > 80, `${began?.raw} ${show(work)}`)
 await sleep(1300)
+const busy = await doer.cmd(OP.EMOTE, { id: 'dance' })
+check('no gesture with the hands full', busy?.status !== 0 && !acts.length, busy?.raw)
 check('it is one job, not one for each part', !acts.length, show(acts[0]))
 doer.steer = () => [[0, 1, doer.me().pos[2], 0, -doer.me().pos[0]], 0]
 const over = await next(3000)

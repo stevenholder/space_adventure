@@ -34,6 +34,8 @@ namespace SpaceAdventure.Game
         public byte Activity;
         /// <summary>A player's move (Sim.Move): crouched, sliding, rolling. Means nothing on another entity.</summary>
         public byte Move;
+        /// <summary>Of a player who is down: past crawling, and dragged by somebody.</summary>
+        public bool Incap, Held;
         /// <summary>Of a ship only: its engines do not run.</summary>
         public bool EnginesOff;
         /// <summary>Its feet are off the ground.</summary>
@@ -116,6 +118,8 @@ namespace SpaceAdventure.Game
                     Pitch = e.Pitch,
                     Air = (e.Flags & EntityFlags.Grounded) == 0,
                     Move = e.Move,
+                    Incap = e.Incap,
+                    Held = e.Held,
                     ParentId = e.ParentId,
                     Seat = e.Seat,
                 };
@@ -130,6 +134,9 @@ namespace SpaceAdventure.Game
         }
 
         public void Clear() { _buf.Clear(); _haveOffset = false; }
+
+        /// <summary>One entity as the latest Interpolate has it.</summary>
+        public bool TryPose(uint id, out Pose pose) => _out.TryGetValue(id, out pose);
 
         /// <summary>
         /// The world at `serverClock - interp_delay`, interpolated between the

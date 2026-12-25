@@ -28,12 +28,14 @@ namespace SpaceAdventure.Game.UI
             ("lock", "lock your vehicle / hold: by itself", Key.L), // #338
             ("reload", "reload", Key.R),
             ("swap", "swap gun / melee", Key.Tab),
+            ("emote", "gestures", Key.H), // #496
             ("map", "map", Key.M),
             ("bags", "backpack / character", Key.B),
             ("journal", "journal", Key.J),
             ("party", "party", Key.P),
             ("skills", "skills", Key.K),
             ("execute", "execute / give up (hold)", Key.G), // Phase 31
+            ("grab", "drag a downed player / let go", Key.V), // #496
             ("gunsmith", "gunsmith", Key.N), // Phase 32
             ("ship_forward", "thrust forward", Key.W), // #467
             ("ship_back", "thrust back", Key.S),

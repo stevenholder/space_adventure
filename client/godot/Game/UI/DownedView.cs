@@ -14,7 +14,7 @@ namespace SpaceAdventure.Game.UI
         private readonly ColorRect _shade;
         private readonly Control _box;
         private readonly Control _bleed;
-        private readonly Label _actor;
+        private readonly Label _actor, _hint;
         private readonly Control _giveUp;
         private readonly Label _rule;
         private readonly PanelContainer _secPanel;
@@ -77,9 +77,9 @@ void fragment() {
             _rule = Styles.Display_("", 15, Styles.Cream); // what a death here keeps and drops (DeathRule)
             _rule.HorizontalAlignment = HorizontalAlignment.Center;
             col.AddChild(_rule);
-            var hint = Styles.Display_("CRAWL WITH WASD  ·  A TEAMMATE OR ANYONE NEARBY CAN REVIVE YOU", 13, Styles.Dust);
-            hint.HorizontalAlignment = HorizontalAlignment.Center;
-            col.AddChild(hint);
+            _hint = Styles.Display_("", 13, Styles.Dust);
+            _hint.HorizontalAlignment = HorizontalAlignment.Center;
+            col.AddChild(_hint);
             _box = col;
             _box.Visible = false;
             root.AddChild(_box);
@@ -101,7 +101,7 @@ void fragment() {
         }
 
         /// <summary>The local downed screen; on = false hides it all.</summary>
-        public void SetDowned(bool on, float bleedFrac, double bleedSecs, string actorLine, bool hostileActor, float giveUpFrac, string giveUpKey, string rule = "")
+        public void SetDowned(bool on, float bleedFrac, double bleedSecs, string actorLine, bool hostileActor, float giveUpFrac, string giveUpKey, string rule = "", bool still = false)
         {
             _shade.Visible = on;
             _box.Visible = on;
@@ -111,6 +111,7 @@ void fragment() {
             _actor.AddThemeColorOverride("font_color", hostileActor ? Styles.Danger : Styles.Good);
             SetBar(_giveUp, giveUpFrac, giveUpFrac > 0 ? "GIVING UP…" : $"HOLD {giveUpKey} TO GIVE UP");
             _rule.Text = rule ?? "";
+            _hint.Text = (still ? "TOO WEAK TO CRAWL" : "CRAWL WITH WASD") + "  ·  ANYONE NEARBY CAN REVIVE YOU OR DRAG YOU";
         }
 
         /// <summary>The security tag; a change of side flashes the centre line.</summary>

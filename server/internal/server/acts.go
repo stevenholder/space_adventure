@@ -99,3 +99,34 @@ func (s *Server) showWork() {
 		}
 	}
 }
+
+// emotes are the gestures a player can make (docs/MOVES.md "Emotes"); the
+// clip each one plays is the client's.
+var emotes = map[string]bool{"dance": true, "yes": true, "no": true, "fold_arms": true, "talk": true, "phone": true}
+
+// emoteCmd is OpEmote: everybody sees it, and the server keeps nothing of it.
+// A downed body has been refused before (downedRefusal). s.mu is NOT held.
+func (s *Server) emoteCmd(c *client, req protocol.Cmd) protocol.CmdResult {
+	res := protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRefused}
+	var body struct {
+		ID string `json:"id"`
+	}
+	if !decodeStrict(req.Data, &body) {
+		res.Status = protocol.StatusMalformed
+		return res
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case !emotes[body.ID]:
+		res.Data = encodeJSON(map[string]string{"reason": "unknown"})
+	case c.vitals.Dead():
+		res.Data = encodeJSON(map[string]string{"reason": "dead"})
+	case c.seat != 0 || s.channelling(c):
+		res.Data = encodeJSON(map[string]string{"reason": "busy"})
+	default:
+		res.Status, res.Data = protocol.StatusOK, []byte("{}")
+		s.broadcastAct(c, protocol.ActEmote, 0, body.ID)
+	}
+	return res
+}

@@ -169,6 +169,9 @@ Downed has two stages, both from the bleed that is left:
 | downed | more than 20 s (`incap_bleed`) | crawl at 0.8 m/s |
 | incapacitated | 20 s or less | look and talk, not move |
 
+A crawler who gets there rolls onto the back with the head where it was (the server turns `facing` round
+once); from then on looking about does not turn the body.
+
 So a heavy wound (a bleed of 15 to 20 s) is incapacitated at once, a light one crawls for 40 s, and a
 hit on a crawling body (0.6 s of bleed per point) brings it closer. Revive, execute, `give_up` and what
 a downed player may send are the same in both. Its load in both sims is `pinned`.
@@ -195,8 +198,9 @@ a downed player may send are the same in both. Its load in both sims is `pinned`
   collide with them. The bleed runs on.
 - It ends by `let_go`, when either dies, the one who drags goes down, the body is revived, the two are
   `drag_break` apart, or either leaves the place.
-- Flags of a downed player row: `0x10` incapacitated, `0x40` held. The held client does not predict; it
-  draws its rows, as in a seat.
+- Flags of a downed player row: `0x10` incapacitated, `0x40` held. Its own client predicts either as
+  `pinned` and takes the rest from its rows.
+- Others see the one who drags turned to the body, wherever they look, and stepping the way they walk.
 - Event `0x001D` `drag`, broadcast, `entity_id` who drags, `data` `u32 target`, 0 when it ends. A joiner
   gets one for each hold.
 - Key: grab / let go V, rebindable, with a prompt on the body beside the revive's.

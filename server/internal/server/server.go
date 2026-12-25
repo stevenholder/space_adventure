@@ -89,7 +89,7 @@ type Server struct {
 	collScratch  []protocol.Collider
 	solidBalls   []ball           // around each of solid, for collidersNear
 	dynBalls     []ball           // around each of dynColliders
-	moving       []sim.Vec        // the vehicles that moved in the last tick (rest.go)
+	moving       []ball           // the vehicles that moved in the last tick (rest.go)
 	zones        []sim.CruiseZone // where no ship cruises; nil but in open space
 	bodies       []sim.Body       // players NPC projectiles can strike this tick (tick)
 	fresh        []*sim.Ent       // projectiles fired since the last syncWorldEnts
@@ -793,7 +793,7 @@ func (s *Server) tick() {
 	s.dynBalls = s.dynBalls[:0]
 	s.moving = s.moving[:0]
 	for _, c := range s.clients {
-		if c.seat == 0 && (c.entity.Health > 0 || c.vitals.Downed()) {
+		if c.seat == 0 && (c.entity.Health > 0 || c.vitals.Downed()) && c.heldBy == nil {
 			s.addSolid(c.entity.ID, []protocol.Collider{sim.BodyCollider(sim.Vec(c.entity.State.Pos), sim.BodyRadius)}, nil)
 		}
 	}
@@ -817,13 +817,14 @@ func (s *Server) tick() {
 	}
 	for _, g := range s.ghosts() { // the pilot's own game stops at it too
 		s.addSolid(g.id, []protocol.Collider{sim.VehicleCollider(s.reg.Vehicles[sim.ShipID], g.pos, sim.Quat(g.ship.Quat))}, nil)
-		s.moving = append(s.moving, g.pos)
+		s.moving = append(s.moving, ball{g.pos, reachOf(g.pos, s.dynBalls[len(s.dynBalls)-1:])})
 	}
 	for _, c := range s.clients {
 		if !c.frozen.Load() {
 			c.popInput()
 		}
 		switch {
+		case c.heldBy != nil: // stepDrags moves it, after everybody else
 		case c.seat == 0:
 			c.step(s.terrain, s.collidersNear(c.entity.ID, sim.Vec(c.entity.State.Pos)))
 			s.stationKeep(c)
@@ -856,6 +857,7 @@ func (s *Server) tick() {
 		c.recordCmdTick(tick)
 		s.list = append(s.list, c)
 	}
+	s.stepDrags(tick)
 	s.stepNPCs(tick)
 	s.stepResidents()
 	s.stepPlayerVitals()
@@ -1109,9 +1111,13 @@ func (s *Server) collidersNear(id uint32, pos sim.Vec) []protocol.Collider {
 			s.dynBalls = append(s.dynBalls, ballOf(c))
 		}
 	}
+	held := s.clients[id] != nil && s.clients[id].heldBy != nil // it is pulled through the players
 	for i, owner := range s.dynOwners {
 		if parked && s.dynColliders[i].Kind == protocol.ColliderSphere {
 			continue // a body, the only moving thing that is one: it gives way itself
+		}
+		if held && s.clients[owner] != nil {
+			continue
 		}
 		if owner != id && near(&s.dynBalls[i]) {
 			s.collScratch = append(s.collScratch, s.dynColliders[i])
@@ -1521,6 +1527,11 @@ func (s *Server) worldFrames(c *client) (frames [][]byte) {
 			frames = append(append(frames, spawnFrame(oc.entity)), lookFrames(oc.entity)...)
 		}
 	}
+	for _, oc := range s.clients {
+		if oc.drags != nil {
+			frames = append(frames, dragFrame(oc))
+		}
+	}
 	for _, f := range s.ferries.lines {
 		if f.note.State != "" {
 			frames = append(frames, f.frame())
@@ -1644,6 +1655,8 @@ func (s *Server) leave(c *client) {
 	s.leaving.Add(1)
 	defer s.leaving.Done()
 	s.freeSeat(c)
+	s.endDrag(c)
+	s.endDrag(c.heldBy)
 	if c.sessionOnly() {
 		s.ownerLeft(c)
 	}
@@ -1742,6 +1755,9 @@ func (s *Server) poseOf(c *client) (pos, look sim.Vec, eye float64) {
 func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	// Party ops read and write OTHER clients, which cmdWorld's one-player
 	// view cannot; they take s.mu themselves and never touch the identity.
+	if res, refused := s.draggingRefusal(c, req); refused {
+		return res
+	}
 	switch req.Opcode {
 	case protocol.OpPartyInvite, protocol.OpPartyRespond, protocol.OpPartyLeave:
 		return s.partyCmd(c, req)
@@ -1770,6 +1786,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		return s.lockCmd(c, req)
 	case protocol.OpVehicleBreach:
 		return s.breachCmd(c, req)
+	case protocol.OpEmote:
+		return s.emoteCmd(c, req)
+	case protocol.OpGrab, protocol.OpLetGo:
+		return s.dragCmd(c, req)
 	}
 	pos, look, eye := s.poseOf(c)
 	var result protocol.CmdResult
@@ -2189,8 +2209,8 @@ func (s *Server) fireLocked(c *client, f protocol.Fire) (k *kill) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if c.vitals.Downed() || c.vitals.Dead() {
-		return // Phase 31: a downed body holds no weapon
+	if c.vitals.Downed() || c.vitals.Dead() || c.drags != nil {
+		return // Phase 31: a downed body holds no weapon, nor do hands that drag one
 	}
 	if c.seat == 0 && c.entity.State.Move == sim.MoveRoll {
 		return // both hands are on the ground
