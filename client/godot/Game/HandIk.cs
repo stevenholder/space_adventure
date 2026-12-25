@@ -544,6 +544,13 @@ namespace SpaceAdventure.Game
                 Vector3 at = grab is Transform3D g2 ? src.Weapon.GlobalTransform * g2.Origin : a.Socket.GlobalPosition;
                 _target[s] = at; _hasTarget[s] = true;
                 Vector3 target = skInv * at - hb * a.Mount;
+                bool mining = s == 0 && src.MiningFrame.HasValue;
+                if (mining)
+                {
+                    var tool = skInv * src.MiningFrame.Value;
+                    hb = (tool.Basis * MiningHand).Orthonormalized();
+                    target = tool * new Vector3(.039f,.175f,.168f) - hb * new Vector3(-.007f,.108f,-.013f);
+                }
                 Vector3? shoulderAt = src.ShoulderAt[s] is Vector3 shw ? skInv * shw : null;
                 if (src == this && AutoW[s] > 0f && Place != null && shoulderAt is Vector3 authored)
                 {
@@ -592,8 +599,52 @@ namespace SpaceAdventure.Game
                     for (int i = 0; i < a.Fingers.Length; i++)
                         if (a.Fingers[i] < sk.GetBoneCount())
                             sk.SetBonePoseRotation(a.Fingers[i], fw >= 1f ? a.Grip[i] : sk.GetBonePoseRotation(a.Fingers[i]).Normalized().Slerp(a.Grip[i], fw));
+                if (mining) WrapHandle(sk, a.Hand, skInv * src.MiningFrame.Value, src.MiningPress);
             }
             if (src == this) Short = float.IsNegativeInfinity(worst) ? 0f : worst;
+        }
+
+        // Optional Rivet playtest. Targets are in metres in the exported handle frame.
+        internal Transform3D? MiningFrame;
+        internal float MiningPress;
+        private static Basis MiningHand
+        {
+            get
+            {
+                Vector3 fingers = new Vector3(.495f,-.055f,-.865f).Normalized();
+                Vector3 side = Vector3.Forward.Slide(fingers).Normalized();
+                var across = new Vector3(.77f,0,.64f).Normalized();
+                return new Basis(side, fingers, side.Cross(fingers)) *
+                    new Basis(across, Vector3.Up, across.Cross(Vector3.Up)).Transposed();
+            }
+        }
+
+        private static void WrapHandle(Skeleton3D sk, int hand, Transform3D tool, float press)
+        {
+            void Bend(string name, Vector3 first, Vector3 second, Vector3 tip)
+            {
+                int parent = hand;
+                for (int j = 1; j <= 3; j++)
+                {
+                    int bone = sk.FindBone(name + "_0" + j + "_r");
+                    if (bone < 0 || sk.GetBoneParent(bone) != parent) return;
+                    Transform3D p = sk.GetBoneGlobalPose(parent);
+                    Transform3D rest = p * sk.GetBoneRest(bone);
+                    Vector3 aim = tool * (j == 1 ? first : j == 2 ? second : tip) - rest.Origin;
+                    if (aim.LengthSquared() < 1e-8f) return;
+                    Basis align = new Basis(new Quaternion(rest.Basis.Y.Normalized(), aim.Normalized()));
+                    sk.SetBonePoseRotation(bone, (p.Basis.Inverse() * align * rest.Basis).GetRotationQuaternion());
+                    parent = bone;
+                }
+            }
+            void Curl(string name, float z) => Bend(name, new Vector3(.034f,.14f,z),
+                new Vector3(.005f,.13f,z), new Vector3(-.029f,.146f,z));
+            Curl("index", .155f);
+            Curl("middle", .182f);
+            Curl("ring", .209f);
+            Curl("pinky", .233f);
+            Bend("thumb", new Vector3(-.032f,.18f,.169f), new Vector3(-.048f,.163f,.143f),
+                new Vector3(-.052f + .014f * press,.15f,.115f));
         }
 
         private readonly Dictionary<int, int> _mid = new Dictionary<int, int>();

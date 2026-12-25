@@ -865,6 +865,14 @@ namespace SpaceAdventure.Game
 
         public override void _Ready()
         {
+            if (Flag("-copperReview") && Arg("-artDir") != null)
+            {
+                SetProcess(false);
+                SetProcessInput(false);
+                SetProcessUnhandledInput(false);
+                AddChild(new CopperReview());
+                return;
+            }
             _boardCheck = Flag("-stationBoardCheck");
             string q = Arg("-quitAfter");
             if (q != null) _quitAfter = double.Parse(q, CultureInfo.InvariantCulture);
@@ -2826,6 +2834,8 @@ namespace SpaceAdventure.Game
             if (nd?.Skill == "salvaging" && tv.Root != null)
                 _workFx = WorkEffect.Start(tv.Root, new Vector3(0,.85f,0), (float)dur, hand ? _viewModel : null);
             bool drill = !hand && _character.Defs.ItemAsset(_character.Worn("tool")) == "tool.drill";
+            if (drill && _assets.Has("review.rivet") && nd?.Id == "node.ore.copper" && tv.Model != null)
+                _workFx = WorkEffect.Mine(tv.Root, tv.Model, Eye, (float)dur, _viewModel);
             _gatherHands = hand || drill || nd?.Skill == "salvaging";
             if (_gatherHands)
             {

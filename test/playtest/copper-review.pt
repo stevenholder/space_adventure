@@ -1,0 +1,33 @@
+wait 16
+equip tool.drill.mk2
+equip armor.gloves.scout
+readytool
+wait 0.6
+shot start
+goto node:ore.copper 5.0
+face node:ore.copper
+wait 0.5
+copperviews approach
+goto node:ore.copper 2.3
+standoff node:ore.copper 2.0
+face node:ore.copper
+wait 0.6
+copperviews ready
+e
+wait 0.45
+copperviews mining
+waitchannel
+wait 0.4
+copperviews yield1
+gather 2 ore.copper
+wait 0.4
+copperviews yield3
+e
+wait 1
+copperviews final
+waitchannel
+wait 0.45
+copperviews pickup
+wait 3.1
+copperviews depleted
+quit

@@ -1459,11 +1459,60 @@ void fragment() {
         // Server-approved gather only. Keep the drill outside HoldFp: it is
         // never a weapon, never enables aim/fire and never moves the camera.
         private Node3D _drill;
+        private Node3D _reviewGrip, _rigDrill, _rigButton;
+        private readonly Node3D[] _rigGauge = new Node3D[7];
+        internal bool ComparingRig => _rigDrill != null && _reviewGrip != null && _fpIk != null;
+        private Node3D _thumbPress, _miningButton;
+        private Vector3 _buttonRest, _thumbRest;
+        private float _press;
+        private readonly Node3D[] _sideGauge = new Node3D[7];
+        internal Node3D MiningEmitter { get; private set; }
+        internal bool LaserOn => _reviewGrip != null && (_reviewGrip.Visible || (ComparingRig && _rigDrill.Visible)) &&
+            _drilling && _workRemaining > 0 && _press >= .8f;
+        internal bool ShowReviewGrip { get; set; }
+        internal void PrepareReviewGrip()
+        {
+            if (_reviewGrip != null || !_assets.Has("review.rivet")) return;
+            if (_assets.Has("review.rig"))
+                _assets.Attach("review.rig", _fp, model =>
+                {
+                    _rigDrill = model;
+                    _rigButton = AssetRegistry.FindNode(model, "MiningButton");
+                    for (int i = 0; i < _rigGauge.Length; i++)
+                        _rigGauge[i] = AssetRegistry.FindNode(model, "Charge" + i);
+                    model.Visible = false;
+                    AssetRegistry.SetLayers(model, _layers);
+                    FpOverride(model);
+                    foreach (var mesh in AssetRegistry.Descendants<GeometryInstance3D>(model))
+                        mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                });
+            _assets.Attach("review.rivet", _fp, model =>
+            {
+                _reviewGrip = model;
+                _thumbPress = AssetRegistry.FindNode(model, "ThumbPress");
+                if (_thumbPress != null) _thumbRest = _thumbPress.Position;
+                _miningButton = AssetRegistry.FindNode(model, "MiningButton");
+                MiningEmitter = AssetRegistry.FindNode(model, "muzzle");
+                for (int i = 0; i < _sideGauge.Length; i++)
+                {
+                    _sideGauge[i] = AssetRegistry.FindNode(model, "Charge" + i);
+                    if (_sideGauge[i] != null) _sideGauge[i].Visible = false;
+                }
+                if (_miningButton != null) _buttonRest = _miningButton.Position;
+                model.Visible = false;
+                AssetRegistry.SetLayers(model, _layers);
+                FpOverride(model);
+                foreach (var mesh in AssetRegistry.Descendants<GeometryInstance3D>(model))
+                    mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            });
+        }
         private Vector3 _drillGrip;
         private bool _drilling, _prying;
         private Node3D _bar;
         private Vector3 _barRear, _barFront;
         private float _workRemaining, _workElapsed, _workWeight;
+        // Only the offline playtest driver sets this to compare held tool poses.
+        internal bool PlaytestToolReady { get; set; }
 
         public void StartGather(float seconds, bool drill, bool pry = false)
         {
@@ -1518,6 +1567,14 @@ void fragment() {
         {
             _workWeight = _workRemaining = 0f;
             if (_drill != null) _drill.Visible = false;
+            if (_reviewGrip != null)
+            {
+                _reviewGrip.Visible = false;
+                if (_rigDrill != null) _rigDrill.Visible = false;
+                if (_fpIk != null) _fpIk.MiningFrame = null;
+                _press = 0;
+                if (_fpModel != null) _fpModel.Visible = true;
+            }
             if (_bar != null) _bar.Visible = false;
             ReleaseBar();
         }
@@ -1531,8 +1588,40 @@ void fragment() {
             }
             _workRemaining = Mathf.Max(0f, _workRemaining - dt);
             if (_workRemaining > 0f) _workElapsed += dt;
-            _workWeight = Mathf.MoveToward(_workWeight, _workRemaining > 0f ? 1f : 0f, dt / 0.22f);
+            float rest = PlaytestToolReady && _drilling ? .82f : 0f;
+            _workWeight = Mathf.MoveToward(_workWeight, _workRemaining > 0f ? 1f : rest, dt / 0.22f);
             if (_drill != null) _drill.Visible = _drilling && _workWeight > 0f;
+            if (_reviewGrip != null)
+            {
+                // Use the accepted gather duration. Take up the gap before
+                // depressing the switch, then let it spring back on release.
+                bool working = _drilling && _workRemaining > 0;
+                _press = Mathf.MoveToward(_press, working ? 1 : 0, dt / (working ? .16f : .21f));
+                float squeeze = Ease(_press);
+                if (_thumbPress != null && _miningButton != null)
+                {
+                    _thumbPress.Rotation = new Vector3(0, -.065f*squeeze, 0);
+                    _thumbPress.Position = _thumbRest + new Vector3(.0076f,-.001f,-.005f)*squeeze;
+                    _miningButton.Position = _buttonRest + Vector3.Right * (.0048f*Mathf.Max(0, 2*squeeze-1));
+                }
+                float fraction = _workElapsed / Mathf.Max(.001f, _workElapsed + _workRemaining);
+                for (int i = 0; i < _sideGauge.Length; i++)
+                    if (_sideGauge[i] != null)
+                        _sideGauge[i].Visible = working && i < Mathf.CeilToInt(fraction * _sideGauge.Length);
+                if (ComparingRig)
+                {
+                    if (_rigButton != null && _miningButton != null) _rigButton.Position = _miningButton.Position;
+                    for (int i = 0; i < _rigGauge.Length; i++)
+                        if (_rigGauge[i] != null) _rigGauge[i].Visible = _sideGauge[i]?.Visible == true;
+                    _fpIk.MiningFrame = null;
+                }
+                bool holding = (ShowReviewGrip || ComparingRig) && _drill != null && _drill.Visible;
+                bool useRig = holding && ComparingRig && ShowReviewGrip;
+                if (_rigDrill != null) _rigDrill.Visible = useRig;
+                _reviewGrip.Visible = holding && !useRig;
+                if (holding) _drill.Visible = false;
+                if (_fpModel != null) _fpModel.Visible = !holding || useRig;
+            }
             if (_bar != null)
             {
                 _bar.Visible = _prying && _workWeight > 0;
@@ -1617,9 +1706,29 @@ void fragment() {
             right += new Vector3(-0.01f, 0.015f, -0.045f + 0.004f * Mathf.Sin(28f * _workElapsed)) * w;
             left += new Vector3(0.054f, 0.033f, -0.05f) * w;
             if (_drill == null) return;
+            // The Rivet review tool hangs below a horizontal carry handle.
+            if (PlaytestToolReady) right += new Vector3(.022f, .073f, -.035f) * w;
             Basis aim = Basis.FromEuler(new Vector3(0.075f, 0.23f, 0f)) * Frame.ModelFlip;
-            Vector3 at = right + new Vector3(0f, -0.32f * (1f - w), 0f);
+            // A held tool travels with the hand. The normal stow motion would
+            // otherwise lift the handle through the fingers on channel start.
+            float drop = PlaytestToolReady ? .031f : .32f * (1f - w);
+            Vector3 at = right + new Vector3(0f, -drop, 0f);
             _drill.GlobalTransform = _eye.GlobalTransform * frame * new Transform3D(aim, at + Vector3.Up * 0.024f - aim * _drillGrip);
+            if (_reviewGrip != null)
+            {
+                // Keep both palms on their sockets through the feed and recoil.
+                float feed = _workRemaining > 0 ? .003f * Mathf.Sin(32 * _workElapsed) : 0;
+                var pose = Basis.FromEuler(new Vector3(.045f, .32f, -.045f)) * Frame.ModelFlip;
+                var palm = new Vector3(.184f, -.084f, -.438f + feed) + (right - FistR) * .45f;
+                _reviewGrip.GlobalTransform = _eye.GlobalTransform * frame * new Transform3D(pose, palm - pose * _drillGrip);
+                if (ComparingRig && _rigDrill.Visible)
+                {
+                    _rigDrill.GlobalTransform = _reviewGrip.GlobalTransform;
+                    _fpIk.MiningFrame = _rigDrill.GlobalTransform * new Transform3D(Frame.ModelFlip, Vector3.Zero);
+                    _fpIk.MiningPress = Ease(_press);
+                    left = new Vector3(-.21f, -.39f, -.18f);
+                }
+            }
         }
 
 

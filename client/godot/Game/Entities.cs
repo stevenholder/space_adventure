@@ -86,6 +86,7 @@ namespace SpaceAdventure.Game
 
         /// <summary>Phase 12: the tint last applied, so it is set once per change.</summary>
         public bool DepletedDrawn;
+        internal Node3D SpentOre;
         /// <summary>When this client saw the node go depleted (Clock.Now); -1 = it was depleted when first seen.</summary>
         public double DepletedAt = -1;
 
@@ -832,6 +833,22 @@ namespace SpaceAdventure.Game
                         view.DepletedDrawn = dep;
                         foreach (GeometryInstance3D g in AssetRegistry.Descendants<GeometryInstance3D>(view.Root))
                             g.Transparency = dep ? 0.45f : 0f;
+                        if (view.Label == "node.ore.copper" && view.Model != null && _assets.Has("review.spent.0"))
+                        {
+                            if (dep && view.SpentOre == null)
+                                _assets.Attach("review.spent.0", view.Root, m =>
+                                {
+                                    view.SpentOre = m;
+                                    m.Scale = Vector3.One / .6f;
+                                });
+                            if (view.SpentOre != null)
+                            {
+                                view.Model.Visible = !dep;
+                                view.SpentOre.Visible = dep;
+                                foreach (var g in AssetRegistry.Descendants<GeometryInstance3D>(view.SpentOre))
+                                    g.Transparency = 0;
+                            }
+                        }
                     }
                     continue;
                 }

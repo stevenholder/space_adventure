@@ -102,7 +102,21 @@ namespace SpaceAdventure.Game.UI
         /// Phase 12: the gather channel. frac in [0,1] fills the bar with the
         /// verb over it; a negative frac hides it.
         /// </summary>
-        public void SetChannel(float frac, string label) => WorkBar.Set(_channel, frac, label);
+        internal bool ReviewMiningBar { get; set; }
+        private bool _lowered;
+        public void SetChannel(float frac, string label)
+        {
+            bool lower = frac >= 0 && label == "drilling" && ReviewMiningBar;
+            if (_lowered != lower)
+            {
+                _lowered = lower;
+                float y = lower ? .715f : .5f;
+                _channel.AnchorTop = _channel.AnchorBottom = y;
+                _channel.OffsetTop = lower ? -12 : 30;
+                _channel.OffsetBottom = lower ? 12 : 54;
+            }
+            WorkBar.Set(_channel, frac, label);
+        }
 
         /// <summary>
         /// Screen-projected health bars above the wounded, pooled by entity id.
