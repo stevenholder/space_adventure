@@ -187,7 +187,7 @@ namespace SpaceAdventure.Game.UI
         /// Construction progress and active hunt targets share the health bars'
         /// distance and occlusion limits. Remove stale labels on the same frame.
         /// </summary>
-        public void UpdateWorldLabels(Camera3D cam, EntityViews views, bool visible, bool hunting, bool services, uint target)
+        public void UpdateWorldLabels(Camera3D cam, EntityViews views, bool visible, bool hunting, bool services, uint target, string note = "", uint self = 0)
         {
             _field.Services.Clear();
             _staleSites.Clear();
@@ -197,24 +197,23 @@ namespace SpaceAdventure.Game.UI
             {
                 foreach (EntityView v in views.All)
                 {
-                    if (v.Root == null || !v.Root.Visible) continue;
-                    if (services && v.Type is EntityType.Npc or EntityType.Structure)
+                    if (v.Root == null || !v.Root.Visible && v.CorpseSource == 0) continue;
+                    if (services && v.Id != self)
                     {
+                        bool focused = v.Id == target;
                         var pos = v.Root.GlobalPosition;
                         float distance = cam.GlobalPosition.DistanceTo(pos);
-                        if (distance < 18 && FrontierHud.ServiceFor(views.Defs, v) is { } service)
+                        if (FrontierHud.IconFor(views.Defs, v, focused) is { } icon && (focused || distance < icon.Range))
                         {
-                            float top = service switch {
-                                "Vex" or "Oru" or "Mira" => 1.84f, "Bank" => 1.15f, "Forge" => 1.8f, _ => 1.5f
-                            };
+                            float top = icon.Top;
                             var up = Frame.Up(pos);
                             var anchor = pos + up * top;
                             // Occluded raises its endpoint by one metre. Test the body below the icon.
-                            if (!cam.IsPositionBehind(anchor) && !Sfx.Occluded(cam.GlobalPosition, pos + up*(top-1.35f), Colliders, Terrain))
+                            if (!cam.IsPositionBehind(anchor) && (focused && distance < 3.5f || !Sfx.Occluded(cam.GlobalPosition, pos + up*(top-1.35f), Colliders, Terrain)))
                             {
                                 var point = cam.UnprojectPosition(anchor);
-                                if (_root.GetRect().HasPoint(point))
-                                    _field.Services.Add(new(point, service, distance, v.Id == target));
+                                if (focused || _root.GetRect().HasPoint(point))
+                                    _field.Services.Add(new(point, icon, distance, focused, focused ? note ?? "" : ""));
                             }
                         }
                     }

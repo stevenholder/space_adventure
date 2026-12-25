@@ -463,6 +463,9 @@ func (s *Server) structureFor(c *client, id uint32) (structureInfo, bool) {
 		return structureInfo{}, false
 	}
 	info := structureInfo{Item: it, Pos: sim.Vec(e.Pos), Empty: len(st.Stacks) == 0 && st.Machine.empty(), Bag: st.Bag}
+	if st.Bag {
+		info.Reach = interactDist // it lies on the ground: reach, not the aim cone at 0.6 m
+	}
 	tok := ""
 	if c.ident != nil {
 		tok = c.ident.token

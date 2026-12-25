@@ -2342,8 +2342,7 @@ Vehicles are then **crafted at the dock** and leave the shop.
   result is the bill's remaining counts and the percent. The client has
   no nametags (Phase 23), so the percent travels as the site's snapshot
   row `health` (0..100): a projected `DOCK 43 %` label over the ghost
-  (the health-bar layer, 45 m) and the prompt `F · deliver to dock site
-  · 43 %`; the model fills in by thirds (`pad`, `gantry`, `beacon`).
+  (the health-bar layer, 45 m) and the note under its icon (`43 %`); the model fills in by thirds (`pad`, `gantry`, `beacon`).
   When the bill is zero the site becomes `structure.dock` in place
   (same entity id; despawn then spawn); Construction XP = the bill's
   value / 2 on completion, to whoever delivered the last unit.
@@ -3197,8 +3196,7 @@ with the defaults.
 A cell on cooldown draws a dark sweep draining over the `cooldown`
 seconds the result carried, and a key press during it does nothing
 locally (the server would refuse anyway). Keys fire with panels open
-except while a text field has focus. The world prompt reads
-`F · drill iron node`.
+except while a text field has focus.
 
 #### Client
 
@@ -3723,7 +3721,21 @@ Phase 4/5.
 - Among candidates, the one with the **largest** dot product wins — the thing
   you are most directly looking at, not the nearest. Nearest picks the wrong
   target when two NPCs stand together.
-- The client shows a prompt with the verb; `E` sends the opcode that verb maps
+- **Low things are easier to aim at.** Loot, a body to loot, a dropped bag, a
+  downed player and the bank are aimed at over their whole size, not at one
+  point: the look need only come within the cone of any part of them. The
+  server asks for reach alone there (feet to feet): `loot_pickup_radius` for
+  loot, `interact_dist` for the bank and a dropped bag. (*Default chosen, open
+  to review.*)
+- **An icon stands over everything that can be used**, from a little way off,
+  and says what kind it is: talk, shop, bank, station, ore, wreck, loot, chest,
+  vehicle, ship. The one a press would use is larger, white and carries its
+  name, with a second line only for what the icon cannot say: what it needs,
+  how long it is empty, whose it is, what holding the key does, STEAL. There
+  is no "F · drill iron node" line on the screen any more. The icons go while
+  a channel runs, a panel is open or the sights are up. (*Default chosen, open
+  to review.*)
+- The interact key sends the opcode that verb maps
   to. **The server re-validates distance and cone on the `cmd`** — the client
   check is a UI affordance and nothing more.
 
@@ -4176,7 +4188,7 @@ to pick it up.
 
 | Param | Value | Unit |
 |---|---|---|
-| `loot_pickup_radius` | 1.5 | m |
+| `loot_pickup_radius` | 2.5 | m, feet to feet (*default, open to review*; 1.5 until 2026-12-25) |
 | `loot_lifetime` | 120 | s |
 
 Loot tables live in `server/data/loot.json`: each entry is a list of
