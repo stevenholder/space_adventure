@@ -37,11 +37,12 @@ be science fiction, with the same cyan light. No fantasy shapes.
 
 `art/tools/items.sh SCRIPT OUT_DIR ID…` builds, bakes, draws the icon and writes
 the manifest row. SCRIPT is a `tools/bpy` file that ends in
-`build(ITEMS, __file__)`; `attachments.py` is the example.
+`build(ITEMS, __file__)`; `attachments.py` is the example. `views` gives an item its
+own icon camera, `margin` keeps a lamp off its neighbour in a small atlas.
 
 | Kind | Asset id | Folder | Origin and size | Triangles, atlas |
 |---|---|---|---|---|
-| Material | the item's id (`mat.*`) | `items/` | base at the origin, up +Y, at most 0.4 m wide | 300–4,000, 512 px |
+| Material | the item's id (`mat.*`) | `items/` | base at the origin, up +Y, at most 0.4 m wide | 300–5,000, 512 px |
 | Component | `prop.component.*` | `props/` | the same | 1,000–5,000, 512 px |
 | Ammunition, mod, medical, scanner, charm | the item's id | `items/` | the same | 800–5,000, 512 px |
 | Throwable, flask | `throw.*`, `potion.heal` | `items/` | upright, centred on its middle, `grip` | 1,500–5,000, 512 px |

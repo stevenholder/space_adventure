@@ -29,17 +29,6 @@ namespace SpaceAdventure.Game.UI
         public Icons(string artRoot)
         {
             _dir = Path.Combine(artRoot, "icons");
-            using var stream = typeof(Icons).Assembly.GetManifestResourceStream("Sunward.LockerIcons.png");
-            if (stream == null) return;
-            using var image = new Image();
-            var bytes = new byte[stream.Length];
-            stream.ReadExactly(bytes);
-            if (image.LoadPngFromBuffer(bytes) != Error.Ok) return;
-            var atlas = ImageTexture.CreateFromImage(image);
-            string[] ids = { "", "", "", "", "", "ammo.cell" };   // the others have their own files
-            int w = image.GetWidth() / 3, h = image.GetHeight() / 2;
-            for (int i = 0; i < ids.Length; i++)
-                if (ids[i] != "") _cache[ids[i]] = new AtlasTexture { Atlas = atlas, Region = new Rect2(i % 3 * w, i / 3 * h, w, h) };
         }
 
         public Texture2D Get(string itemId)

@@ -398,6 +398,7 @@
     },
     {
       "id": "ammo.cell",
+      "asset": "ammo.cell",
       "name": "Energy Cell",
       "kind": "ammo",
       "rarity": "common",
@@ -541,6 +542,7 @@
     },
     {
       "id": "charm.rabbit",
+      "asset": "charm.rabbit",
       "name": "Rabbit's Foot",
       "kind": "accessory",
       "unique": true,
@@ -807,6 +809,7 @@
     },
     {
       "id": "mat.wiring",
+      "asset": "mat.wiring",
       "name": "Wiring",
       "kind": "material",
       "tier": "refined",
@@ -818,6 +821,7 @@
     },
     {
       "id": "mat.blade",
+      "asset": "mat.blade",
       "name": "Blade Blank",
       "kind": "material",
       "tier": "part",
@@ -829,7 +833,7 @@
     },
     {
       "id": "mat.core",
-      "asset": "prop.component.core",
+      "asset": "mat.core",
       "name": "Power Core",
       "kind": "material",
       "tier": "component",
@@ -901,6 +905,7 @@
     },
     {
       "id": "mat.focus",
+      "asset": "mat.focus",
       "name": "Focus Crystal",
       "kind": "material",
       "tier": "refined",
@@ -912,6 +917,7 @@
     },
     {
       "id": "mat.rod",
+      "asset": "mat.rod",
       "name": "Iron Rod",
       "kind": "material",
       "tier": "part",
@@ -923,6 +929,7 @@
     },
     {
       "id": "mat.gear",
+      "asset": "mat.gear",
       "name": "Gear",
       "kind": "material",
       "tier": "part",
@@ -934,6 +941,7 @@
     },
     {
       "id": "mat.spring",
+      "asset": "mat.spring",
       "name": "Spring",
       "kind": "material",
       "tier": "part",
@@ -945,6 +953,7 @@
     },
     {
       "id": "mat.tube",
+      "asset": "mat.tube",
       "name": "Cooled Tube",
       "kind": "material",
       "tier": "part",
@@ -956,6 +965,7 @@
     },
     {
       "id": "mat.lens",
+      "asset": "mat.lens",
       "name": "Lens",
       "kind": "material",
       "tier": "part",
@@ -967,6 +977,7 @@
     },
     {
       "id": "mat.circuit",
+      "asset": "mat.circuit",
       "name": "Circuit",
       "kind": "material",
       "tier": "part",
@@ -978,6 +989,7 @@
     },
     {
       "id": "mat.powercell",
+      "asset": "mat.powercell",
       "name": "Power Cell",
       "kind": "material",
       "tier": "part",
@@ -989,6 +1001,7 @@
     },
     {
       "id": "mat.casing",
+      "asset": "mat.casing",
       "name": "Casing",
       "kind": "material",
       "tier": "part",
@@ -1000,6 +1013,7 @@
     },
     {
       "id": "mat.strap",
+      "asset": "mat.strap",
       "name": "Strap",
       "kind": "material",
       "tier": "part",
@@ -1011,6 +1025,7 @@
     },
     {
       "id": "mat.weave",
+      "asset": "mat.weave",
       "name": "Fabric Weave",
       "kind": "material",
       "tier": "part",
@@ -1491,6 +1506,7 @@
     {
       "$comment": "Phase 13 consumable (GDD 'use'): one unit leaves the bag, +50 health capped, 8 s cooldown. Bench-made and stocked by the quartermaster.",
       "id": "consumable.medkit",
+      "asset": "consumable.medkit",
       "name": "Medkit",
       "kind": "consumable",
       "rarity": "common",
@@ -1510,6 +1526,7 @@
     {
       "$comment": "Phase 31 (GDD 'Soft death'): the fast revive. In the reviver's bag it makes a revive 1 s, up at 40 %, and the channel survives moving. Craft only (no vendor line: it is not starter gear).",
       "id": "consumable.stim",
+      "asset": "consumable.stim",
       "name": "Combat Stim",
       "kind": "consumable",
       "rarity": "uncommon",
@@ -1530,6 +1547,7 @@
     {
       "$comment": "Phase 13 gadget with the first ability: `use` while worn pings every node and drop within range onto the compass.",
       "id": "gadget.scanner",
+      "asset": "gadget.scanner",
       "name": "Ore Scanner",
       "kind": "gadget",
       "unique": true,
@@ -1548,6 +1566,7 @@
     {
       "$comment": "Phase 13 weapon mods (GDD 'Weapon mods'): slot `mod`, additive deltas applied to whatever primary is worn, one at a time.",
       "id": "mod.barrel",
+      "asset": "mod.barrel",
       "name": "Long Barrel",
       "kind": "mod",
       "rarity": "rare",
@@ -1564,6 +1583,7 @@
     },
     {
       "id": "mod.mag",
+      "asset": "mod.mag",
       "name": "Extended Magazine",
       "kind": "mod",
       "rarity": "rare",
@@ -1578,6 +1598,7 @@
     },
     {
       "id": "mod.coil",
+      "asset": "mod.coil",
       "name": "Overcharged Coil",
       "kind": "mod",
       "rarity": "epic",
@@ -1796,6 +1817,7 @@
     {
       "$comment": "Phase 32 ammo types: a weapon whose ammo_item is `base` may load them (op 0x0023 ammo); damage multiplies, pen adds (floored at 0). Crafted or looted only.",
       "id": "ammo.cell.ap",
+      "asset": "ammo.cell.ap",
       "name": "AP Cell",
       "kind": "ammo",
       "rarity": "uncommon",
@@ -1811,6 +1833,7 @@
     },
     {
       "id": "ammo.cell.hp",
+      "asset": "ammo.cell.hp",
       "name": "Hollow Cell",
       "kind": "ammo",
       "rarity": "uncommon",

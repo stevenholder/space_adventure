@@ -1,7 +1,6 @@
 """The twenty materials of the bag (docs/visual/ITEM_SET.md): raw ones as they are found, made ones in the neutral look.
 
-ICON_VIEW="38 28" art/tools/items.sh materials items mat.ore.iron ...
-The icons look down 28 degrees, but 42 into the open tray (mat.parts) and 58 onto the flat hide (mat.hide).
+art/tools/items.sh materials items mat.ore.iron ...
 
 Points are the kit's frame (metres, +Y up; the icon camera looks from -X -Z).
 Every item stands on y = 0. Raw materials are displaced or fractured meshes
@@ -1144,4 +1143,7 @@ ITEMS = {k: ready(f) for k, f in {
     "mat.parts": sorted_parts, "mat.leather": leather, "mat.ingot.iron": ingot_iron, "mat.ingot.copper": ingot_copper, "mat.plate.steel": plate,
     "mat.steel": steel, "mat.glass": glass, "mat.polymer": polymer, "mat.powder": powder, "mat.coolant": coolant}.items()}
 
-build(ITEMS, __file__, 512)
+# the icons look down 28 degrees, but further into the open tray and onto the flat hide
+VIEWS = dict.fromkeys(ITEMS, "38 28") | {"mat.parts": "38 42", "mat.hide": "38 58"}
+
+build(ITEMS, __file__, 512, views=VIEWS)
