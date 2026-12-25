@@ -39,7 +39,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 
 function godot (name, ...flags) {
   const p = spawn(process.env.GODOT, ['--headless', '--path', fileURLToPath(new URL('../client/godot', import.meta.url)), '--',
-    '-token', `t59-${name}-${run}`, '-rigName', name, '-mesh', '-rigTravel', '1', '-quitAfter', '400', ...flags], { stdio: ['ignore', 'pipe', 'pipe'] })
+    '-token', `t59-${name}-${run}`, '-rigName', name, '-rigTravel', '1', '-quitAfter', '400', ...flags], { stdio: ['ignore', 'pipe', 'pipe'] })
   children.push(p)
   const g = { out: '', code: undefined }
   p.stdout.on('data', (d) => { g.out += d }); p.stderr.on('data', (d) => { g.out += d })

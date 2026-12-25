@@ -2634,7 +2634,7 @@ Decisions (user, 2026-12-19):
 | 36 | Space lanes | Lane shards, ship interiors as moving bases, ship combat, wrecks, stations, space mining |
 
 How the shards of Phases 35 and 36 own characters and hand them over:
-[SERVER-MESH.md](SERVER-MESH.md) (built in parts behind `SA_MESH=1`, development only).
+[SERVER-MESH.md](SERVER-MESH.md) (built in parts behind `SA_MESH=1`; production runs it since #455).
 Its first station stands since 2026-12-23: a plain dock over Haven ("The station" there;
 defaults chosen, open to review). Vehicles are things in the world with an owner of their own and can be stolen
 ([VEHICLES.md](VEHICLES.md), #309; the parts marked *default* there are open to review). A party lasts two minutes without
@@ -2963,7 +2963,7 @@ ride whatever their faction are defaults chosen, open to review.
 The owner asked for a capital and a space station on each faction's planet, and on the contested
 planet a station for each faction, equally far from each other, with an outpost straight under it;
 and for shuttles between every station and its city or outpost. Contract: [WORLDS](WORLDS.md).
-Built behind the mesh, so for development only until production runs one.
+Built behind the mesh, which production runs since #455.
 
 | Topic | Default | Alternative not taken |
 |---|---|---|

@@ -1,8 +1,10 @@
-# The game server on the real cluster. Same container as kind — one image
-# serves both paths — pulled from GHCR where the publish workflow puts it.
-# The image tag is pinned by a production release to the exact build (an
-# images: entry appended in deploy.yml), so "what is running" is always answerable; :latest
-# here is only the hand-apply fallback.
+# The public door on the real cluster: the mesh's gateway (server/cmd/gateway,
+# docs/SERVER-MESH.md). It takes each player to the host of the place they are
+# in, and the site to Haven's host. The hosts are beside it: kustomization.yaml.
+#
+# It is still called `server`, like the single host that stood here before. So
+# the Service, the Ingress and the release's undo did not change with it, and
+# an undo of the first release with a mesh brings that single host back.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,10 +15,9 @@ metadata:
     app.kubernetes.io/part-of: space-adventure
 spec:
   replicas: 1
-  # Recreate, not RollingUpdate: a server loads every bank, hold and building
-  # at boot, so one that starts while the old one still has players misses
-  # what they move, and loses it (#257). The old pod warns its players, saves
-  # and exits first; the game and the site are down in between.
+  # One, and Recreate, though a gateway keeps nothing and two could run: an undo
+  # puts only the pod template back, and that may be the single host's, of which
+  # two at once lose what players have (#257). Its players reconnect by themselves.
   strategy:
     type: Recreate
   selector:
@@ -28,8 +29,6 @@ spec:
         app.kubernetes.io/name: server
         app.kubernetes.io/part-of: space-adventure
     spec:
-      # SA_SHUTDOWN_NOTICE, then the final saves (at most 10 s) and the HTTP
-      # shutdown (5 s). Past this the pod is killed with saves unwritten.
       terminationGracePeriodSeconds: 60
       # ghcr-pull is created BY HAND, once, from a classic PAT scoped to
       # read:packages only (RUNBOOK "CD plumbing") — the package is
@@ -43,15 +42,17 @@ spec:
         - name: server
           image: ghcr.io/stevenholder/space_adventure/server:latest
           imagePullPolicy: Always
+          command: ["/gateway"]
           env:
-            # Traces -> Alloy (deploy/observability). Unset = tracing off.
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://alloy:4317
-            - name: DEPLOY_ENV
-              value: prod
-            # How long players are warned before a restart.
-            - name: SA_SHUTDOWN_NOTICE
-              value: 30s
+            # Made by the release if it is not there (tools/release/hosts.sh), never
+            # in git. It signs what gateway and hosts tell each other.
+            - name: SA_MESH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mesh-secret
+                  key: SA_MESH_SECRET
+            - name: SA_GATEWAY_HOME
+              value: haven
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -67,24 +68,24 @@ spec:
               containerPort: 9100
           readinessProbe:
             httpGet:
-              path: /healthz
-              port: http
+              path: /readyz
+              port: metrics
             initialDelaySeconds: 2
             periodSeconds: 5
             timeoutSeconds: 2
           livenessProbe:
             httpGet:
               path: /healthz
-              port: http
+              port: metrics
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 2
           resources:
             requests:
               cpu: 100m
-              memory: 128Mi
+              memory: 64Mi
             limits:
-              memory: 512Mi
+              memory: 256Mi
 ---
 apiVersion: v1
 kind: Service

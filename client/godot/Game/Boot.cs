@@ -1765,7 +1765,7 @@ namespace SpaceAdventure.Game
         private void HandleFrame(Net.Frame frame)
         {
             if (frame.Type == Msg.HelloAck) MoveOrigin(Vec3.Zero); // a new world, or our own training deck
-            if (_mesh && TravelFrame(frame)) return; // Travel.cs
+            if (TravelFrame(frame)) return; // Travel.cs
             switch (frame.Type)
             {
                 case Msg.Station:

@@ -95,15 +95,15 @@ def move_strict_after_login(d):
 
 
 BASE_STEP = """      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
-        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server alloy
+        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" --may-create "$HOSTS" server alloy
 
 """
 AFTER_APPLY = "      # Undo only what this run changed"  # after the apply and the applied record
 REH_BASE = """      - name: Baseline — what the cluster runs before this run changes it (fails if unreadable)
-        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server
+        run: tools/release/baseline.sh --context "$CTX" --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" --may-create "$HOSTS" server
 
 """
-AFTER_SET = "      - name: Rollout — complete, or undo this run's change\n        run: |\n          tools/release/rollout.sh --context"
+AFTER_SET = "      - name: Rollout — complete, or undo this run's change\n        run: |\n          images=()\n          for d in $HOSTS; do images+=(--applied-image \"$d=$LOCAL_IMG"
 
 
 def move(block, anchor):
@@ -121,13 +121,13 @@ REH_APPLIED = """      - name: Applied record — accepted only at exactly our w
         run: |
           tools/release/baseline.sh --context "$CTX" --namespace space-adventure --after-apply \\
             --baseline "$RUNNER_TEMP/baseline.tsv" --response "$RUNNER_TEMP/response.tsv" \\
-            --out "$RUNNER_TEMP/applied.tsv" server
+            --out "$RUNNER_TEMP/applied.tsv" $HOSTS server
 """
 DEP_APPLY = """          tools/release/apply.sh --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \\
-            --kustomize candidate/deploy/prod server alloy
+            --kustomize candidate/deploy/prod $HOSTS server alloy
 """
 REH_SET = """          tools/release/apply.sh --context "$CTX" --namespace space-adventure --response "$RUNNER_TEMP/response.tsv" \\
-            --set-image server "server=$LOCAL_IMG:$TAG"
+            --kustomize candidate/deploy/rehearsal $HOSTS server
 """
 AFTER_SMOKE = "\n      # Every passing rehearsal also proves"
 move_baseline_after_apply = move(BASE_STEP, AFTER_APPLY)
@@ -196,12 +196,16 @@ results = [
          sub("deploy.yml", "  rehearse:\n    needs: [prepare]\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read",
              "  rehearse:\n    needs: [prepare]\n    if: inputs.target == 'rehearsal'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write"), "job rehearse: permissions"),
     case("deploy: baseline step removed", True,
-         sub("deploy.yml", '        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" server alloy\n',
+         sub("deploy.yml", '        run: tools/release/baseline.sh --namespace space-adventure --out "$RUNNER_TEMP/baseline.tsv" --may-create "$HOSTS" server alloy\n',
              "        run: true\n"), "job deploy: baseline.sh must run before"),
     case("deploy: baseline moved after the apply", True, move_baseline_after_apply, "job deploy: baseline.sh must run before"),
+    case("deploy: the single host is not stopped before the mesh starts", True,
+         sub("deploy.yml", "          tools/release/hosts.sh --namespace space-adventure prepare $HOSTS\n", "          true\n"), "job deploy: hosts.sh prepare"),
+    case("rehearse: nor in the rehearsal", True,
+         sub("deploy.yml", 'tools/release/hosts.sh --context "$CTX" --namespace space-adventure prepare $HOSTS', "true"), "job rehearse: hosts.sh prepare"),
     case("rehearse: baseline after set image", True, move_rehearse_baseline, "job rehearse: baseline.sh must run before"),
     case("deploy: smoke without --baseline", True,
-         sub("deploy.yml", '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" \\\n            --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"',
+         sub("deploy.yml", '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG" --hosts "$HOSTS" \\\n            --baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"',
              '          tools/release/smoke.sh --namespace space-adventure --expect "$TAG"'), "calls tools/release/smoke.sh without --baseline"),
     case("deploy: smoke without --applied", True,
          sub("deploy.yml", '--baseline "$RUNNER_TEMP/baseline.tsv" --applied "$RUNNER_TEMP/applied.tsv" --applied-image "$IMG:$TAG"',
@@ -221,7 +225,7 @@ results = [
          sub("deploy.yml", REH_APPLIED, REH_APPLIED.replace("response.tsv", "other.tsv")), "must read the response file apply.sh wrote"),
     case("rehearse: applied record moved after rollout.sh", True, move(REH_APPLIED, AFTER_SMOKE), "job rehearse: the applied record"),
     case("rehearse: rollout without --applied-image", True,
-         sub("deploy.yml", '            --applied-image "server=$LOCAL_IMG:$TAG" server',
+         sub("deploy.yml", '            "${images[@]}" --applied-image "server=$LOCAL_IMG:$TAG" $HOSTS server',
              '            server'), "calls tools/release/rollout.sh without --baseline"),
     case("rehearse: no-op safety step removed", True,
          sub("deploy.yml", "        if: inputs.fail_smoke == false\n", "        if: inputs.fail_smoke == true\n"), "lacks the no-op safety step"),

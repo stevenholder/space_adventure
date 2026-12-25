@@ -7,9 +7,9 @@ faction, equally far from each other, with an outpost straight under each; and a
 shuttle between every station and the ground under it. Names, looks, sizes and
 timetables are defaults chosen, open to review.
 
-**Development only.** Each planet is a place of the [server mesh](SERVER-MESH.md)
-with a host of its own. Production is still one host for Haven, so no player can
-fly to them before the mesh runs there.
+Each planet is a place of the [server mesh](SERVER-MESH.md), with a host of its own.
+Everybody starts on Haven and travels from there: the owner decided on 2026-12-25 that
+no faction starts at home or at its own outpost.
 
 ## What there is
 

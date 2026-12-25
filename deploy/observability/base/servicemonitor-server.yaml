@@ -9,8 +9,12 @@ metadata:
     app.kubernetes.io/part-of: space-adventure
 spec:
   selector:
-    matchLabels:
-      app.kubernetes.io/name: server
+    matchExpressions: # the door, and the hosts of the places (deploy/prod/game)
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [server, sector]
+  targetLabels:
+    - space-adventure/place
   endpoints:
     - port: metrics
       interval: 15s

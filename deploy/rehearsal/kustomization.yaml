@@ -1,0 +1,29 @@
+# Production's game (../prod/game) on the kind stack of ../manifests, for a
+# release's rehearsal: the same manifests, with kind's database and the image
+# that is loaded into the cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: space-adventure
+resources:
+  - ../prod/game
+patches:
+  - target:
+      kind: Deployment
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: any
+      spec:
+        template:
+          spec:
+            imagePullSecrets: null
+            containers:
+              - name: server
+                imagePullPolicy: IfNotPresent
+                env:
+                  - name: DATABASE_URL
+                    valueFrom:
+                      secretKeyRef:
+                        name: postgres-auth
+                        key: DATABASE_URL

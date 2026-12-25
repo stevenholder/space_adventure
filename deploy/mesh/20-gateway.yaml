@@ -28,7 +28,8 @@ spec:
         runAsNonRoot: true
       containers:
         - name: gateway
-          image: space-adventure/gateway:mesh
+          image: space-adventure/server:mesh
+          command: ["/gateway"]
           imagePullPolicy: Never # `make mesh-up` loads it
           env:
             - name: DATABASE_URL
