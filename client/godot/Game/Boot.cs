@@ -2857,10 +2857,12 @@ namespace SpaceAdventure.Game
             _gatherHands = hand || drill || nd?.Skill == "salvaging";
             if (_gatherHands)
             {
+            if (hand && nd?.Skill != "salvaging" && tv?.Model != null)
+                _workFx = WorkEffect.Blows(tv.Root, tv.Model, Eye, (float)dur, _viewModel);
                 _viewModel.Hold("");
-                _viewModel.StartGather((float)dur, drill ? tool : null, pry: hand && nd?.Skill == "salvaging");
+                _viewModel.StartGather((float)dur, drill ? tool : null, !hand ? ViewModel.BarWork.None : nd?.Skill == "salvaging" ? ViewModel.BarWork.Pry : ViewModel.BarWork.Strike);
             }
-            _channelLabel = nd?.Skill == "salvaging" ? (hand ? "prying" : "cutting") : "drilling";
+            _channelLabel = nd?.Skill == "salvaging" ? (hand ? "prying" : "cutting") : hand ? "mining" : "drilling";
         }
 
         // Phase 23: hold F on my own structure to pick it up. _holdTarget is

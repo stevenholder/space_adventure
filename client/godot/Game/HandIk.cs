@@ -447,6 +447,18 @@ namespace SpaceAdventure.Game
             return null;
         }
 
+        /// <summary>The way the hand's palm faces in the WEAPON's own frame as the hold has it (Measure's palm normal). Null when unknown.</summary>
+        public Vector3? PalmOf(int side)
+        {
+            Skeleton3D sk = GetParent() as Skeleton3D;
+            Arm a = _arms[side];
+            if (sk == null || !a.Ok) return null;
+            var hd = HandOf(sk, a.Hand);
+            if (hd.mid < 0 || hd.idx < 0 || hd.pnk < 0) return null;
+            Vector3 c = (a.Rel * sk.GetBoneRest(hd.mid).Origin).Cross(a.Rel * (sk.GetBoneRest(hd.idx).Origin - sk.GetBoneRest(hd.pnk).Origin));
+            return (side == 0 ? -c : c).Normalized();
+        }
+
         /// <summary>A worn piece's skeleton: repeat its wearer's solve (same bones, same clip pose by BoneMirror).</summary>
         public HandIk Source;
 
