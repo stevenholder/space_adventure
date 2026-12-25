@@ -18,6 +18,7 @@ namespace SpaceAdventure.Game
             string label = (trial ? "candidate" : "baseline") + (dense ? "-dense" : "-single");
             var viewport = GetViewport().GetViewportRid();
             RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+            Material shared = null;
             var placements = new Node3D[dense ? 49 : 1];
             var models = new Node3D[placements.Length, trial ? 3 : 1];
             for (int i = 0; i < placements.Length; ++i)
@@ -32,6 +33,19 @@ namespace SpaceAdventure.Game
                     Node3D holder = null;
                     registry.Attach(id, group, node => holder = node);
                     if (holder == null) throw new InvalidDataException("Missing review model " + id);
+                    if (trial)
+                    {
+                        int surfaces = 0;
+                        foreach (var part in AssetRegistry.Descendants<MeshInstance3D>(holder))
+                        {
+                            var material = part.GetActiveMaterial(0);
+                            shared ??= material;
+                            if (material == null || material != shared)
+                                throw new InvalidDataException("Copper LODs must share one material");
+                            surfaces += part.Mesh.GetSurfaceCount();
+                        }
+                        if (surfaces != 1) throw new InvalidDataException("Expected one copper surface");
+                    }
                     models[i, lod] = holder;
                 }
             }

@@ -19,6 +19,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root,'manifest.json')));
 const id = 'prop.node.ore.copper';
 const row = manifest.assets.find(r => r.id === id);
 assert(row.pbr && row.surfaces.ore.includes('Rocks'));
+let sharedMaps;
 const candidates = [5000,2500,1000].map((tris,i)=>{
   const file = path.join(out,'copper-'+i+'.glb');
   const data = fs.readFileSync(file);
@@ -31,6 +32,18 @@ const candidates = [5000,2500,1000].map((tris,i)=>{
   assert.equal(mat.name,'Rocks');
   assert(mat.pbrMetallicRoughness.baseColorTexture && mat.pbrMetallicRoughness.metallicRoughnessTexture);
   assert(!mat.normalTexture && gltf.images.every(im=>im.bufferView!=null));
+  // The review client imports only the first tier's images. Reject a
+  // mismatched set before it can silently paint another LOD incorrectly.
+  const maps = [mat.pbrMetallicRoughness.baseColorTexture, mat.pbrMetallicRoughness.metallicRoughnessTexture].map(ref => {
+    const image = gltf.images[gltf.textures[ref.index].source];
+    const view = gltf.bufferViews[image.bufferView];
+    const start = 28 + data.readUInt32LE(12) + (view.byteOffset ?? 0);
+    assert.equal(view.buffer, 0);
+    assert(view.byteLength > 0 && start + view.byteLength <= data.length);
+    return data.subarray(start, start + view.byteLength);
+  });
+  sharedMaps ??= maps;
+  assert(maps.every((bytes, j) => bytes.equals(sharedMaps[j])), "Copper LOD texture mismatch");
   assert.equal(gltf.accessors[prim.indices].count,3*tris);
   const {min,max} = gltf.accessors[prim.attributes.POSITION];
   assert(Math.abs(min[1])<0.001);

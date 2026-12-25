@@ -47,6 +47,16 @@ godot --path client/godot --resolution 1920x1080 --disable-vsync -- -artDir OUTP
 node art/tools/copper-budget.mjs OUTPUT/original
 ```
 
-Boot loads the normal client registry in the offline review scene. Each run disables the frame cap, warms up for 90 frames and records 480 samples moving toward and away from a single deposit or a 7 by 7 grid. Near, mid and far columns count placements in distance bands, including offscreen deposits. The candidate shows the 5000, 2500 and 1000 triangle meshes at camera distances below 6 m, from 6 to below 12 m, and from 12 m onward. These hard switches are experiments. All three tiers stay resident in candidate runs. A missing candidate aborts the comparison.
+Boot loads the normal client registry in the offline review scene. Each run disables the frame cap, warms up for 90 frames and records 480 samples moving toward and away from a single deposit or a 7 by 7 grid. Near, mid and far columns count placements in distance bands, including offscreen deposits. The candidate shows the 5000, 2500 and 1000 triangle meshes at camera distances below 6 m, from 6 to below 12 m, and from 12 m onward. These hard switches are experiments. All three meshes stay resident in candidate runs. The overlay builder checks the embedded base color and packed material maps byte for byte. The two lower review tiers skip texture import and use the first material. The benchmark checks material identity across all tiers and instances. Individual standalone lod folders remain self-contained. A missing candidate aborts the comparison.
 
 Frame intervals include logging and process scheduling. GPU time is the viewport measurement and may lag a frame. Draw calls and primitives cover the whole scene. Memory is peak renderer texture and buffer usage, not process RSS. Repeat before drawing conclusions. The results do not establish rights, gameplay fallback, live mining, depletion, respawn or visual transition quality. Keep the shipped default while those checks remain open under #368.
+
+### Live mining cycle
+
+Use the budget overlay with the normal client playtest driver and an isolated Home server at seed 1337. Use a post-training character with 1154 Mining XP, a Mk II drill and scout gloves. Keep the default time scale and use an unused port. Include these client arguments after the Godot argument separator alongside your local server and test character options.
+
+```sh
+-artDir OUTPUT/original -playtest test/playtest/copper-cycle.pt -playtestDir CAPTURES -traceRoute
+```
+
+Allow at least four minutes and use a fresh character for each run. Check for no failed steps, the same copper entity with 4, 3, 1, 0, 4 and 3 yields, the depleted countdown, renewed drill prompt and a successful post-respawn reward. Inspect A through D at ready, mining, depleted and respawn. A is the existing model and B through D exercise all shared-material candidates on the same entity. This is a visual override during captures only. The server continues to own the resource, rewards and respawn.
