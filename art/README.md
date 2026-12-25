@@ -695,14 +695,17 @@ the rigs and animation tracks. Regenerate those first if starting from raw asset
 ```sh
 blender -b build/colonists.blend --python-exit-code 1 -P tools/bpy/colonist_runtime.py
 node tools/colonists.mjs
-blender -b --python-exit-code 1 --python tools/bpy/air.py
+blender -b --python-exit-code 1 --python tools/bpy/moves.py
 node tools/fists.mjs
 npm test
 ```
 
-`tools/bpy/air.py` adds `jump`, `fall` and `land` (and their `_armed` holds) to
-the four finished player bodies, from the Universal Animation Library. It
-stops if the library no longer lands on the body's own `idle` within 2 degrees.
+`tools/bpy/moves.py` adds 43 clips to the four finished player bodies, from the
+Universal Animation Library: jump, fall, land, crouch, slide, roll, climb, what
+the hands do, lying incapacitated, dragging and the emotes (names and lengths:
+`docs/MOVES.md` "3. Clips"). It stops if the library no longer lands on the
+body's own `idle` within 2 degrees, and prints each clip's height over the
+ground and the pace of its planted foot.
 
 `tools/fists.mjs` closes the empty hands (`fp_unarmed`) of all four player
 bodies: thumb across the outside of the curled fingers, backs of the hands to

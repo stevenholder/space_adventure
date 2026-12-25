@@ -63,7 +63,7 @@ dragging). No clip travels; the server moves the body. A one-shot holds its last
 | `slide` | loop | 2.0 s | on one hip, a leg ahead |
 | `roll` | once | 0.7 s | over the head, back on its feet |
 | `climb` | once | 0.7 s | for a 1 m ledge, over a body the server lifts in the first 8 of 14 ticks and moves 0.6 m forward in the last 6 |
-| `act_throw` | once | 0.9 s | right hand, lets go at 0.23 s |
+| `act_throw` | once | 0.9 s | right hand, lets go at about 0.2 s |
 | `act_use` | once | 1.2 s | left hand to the right shoulder, presses at 0.6 s |
 | `act_reach` | once | 0.8 s | left hand ahead |
 | `work_kneel` | loop | 2.6 s | on one knee, both hands at work: craft, revive, breach |
