@@ -358,25 +358,25 @@ namespace SpaceAdventure.Game
             Horizon(new Vector2(720, 240), 212);
 
             // Speed and thrust side by side, height under them.
-            Dial(new Vector2(1112, 112), "M/S", Math.Round(Read.Speed).ToString("0"), Read.Speed / (Read.Speed > 90 ? 2000 : 80));
-            Dial(new Vector2(1336, 112), "THRUST %", Math.Round(Feed.Power * 100).ToString("0"), Feed.Power);
-            void Row(float y, string name, string value, Color c) { Say(name, 1016, y, 36, Dim, -1); Say(value, 1432, y, 58, c, 1, 270); }
+            Dial(new Vector2(1126, 116), "M/S", Math.Round(Read.Speed).ToString("0"), Read.Speed / (Read.Speed > 90 ? 2000 : 80));
+            Dial(new Vector2(1326, 116), "THRUST %", Math.Round(Feed.Power * 100).ToString("0"), Feed.Power);
+            void Row(float y, string name, string value, Color c) { Say(name, 1034, y, 36, Dim, -1); Say(value, 1420, y, 58, c, 1, 270); }
             bool space = !double.IsFinite(Read.Altitude);
             Row(258, space ? "PHASE" : "ALT M", space ? Phase : FlightDeckRules.Metres(Read.Altitude), Ink);
             Row(320, "GROUND", FlightDeckRules.Metres(Read.Ground), Read.Ground < 30 ? Styles.Amber : Ink);
             Row(382, "CLIMB", (Math.Round(Read.Climb) + 0.0).ToString("+0;-0;0"), Ink);
             Color hull = Hull > 0.5f ? Styles.Good : Hull > 0.25f ? Styles.Amber : Styles.Danger;
-            Say("HULL", 1016, 446, 36, Dim, -1);
-            DrawRect(new Rect2(1104, 430, 150, 30), Line);
-            DrawRect(new Rect2(1104, 430, 150 * Mathf.Clamp(Hull, 0, 1), 30), hull);
-            DrawRect(new Rect2(1280, 420, 152, 50), Feed.Gear > 0 ? Feed.Gear < 1 ? Styles.Amber : Styles.Good : Line);
-            Say("GEAR", 1356, 446, 38, Feed.Gear > 0 ? Back : Dim);
+            Say("HULL", 1050, 440, 34, Dim, -1);
+            DrawRect(new Rect2(1124, 425, 140, 30), Line);
+            DrawRect(new Rect2(1124, 425, 140 * Mathf.Clamp(Hull, 0, 1), 30), hull);
+            DrawRect(new Rect2(1282, 415, 122, 50), Feed.Gear > 0 ? Feed.Gear < 1 ? Styles.Amber : Styles.Good : Line);
+            Say("GEAR", 1343, 441, 36, Feed.Gear > 0 ? Back : Dim);
         }
 
         private void Dial(Vector2 hub, string name, string value, double at)
         {
             const double from = -Math.PI * 0.75, span = Math.PI * 1.5;
-            const float r = 94;
+            const float r = 86;
             DrawArc(hub, r, (float)(from - Math.PI / 2), (float)(from + span - Math.PI / 2), 48, Line, 12, true);
             at = Math.Clamp(at, 0, 1);
             if (at > 0.002) DrawArc(hub, r, (float)(from - Math.PI / 2), (float)(from + span * at - Math.PI / 2), 48, Accent, 12, true);

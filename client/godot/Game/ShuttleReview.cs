@@ -52,33 +52,7 @@ internal partial class ShuttleReview : Node3D
     {
         Directory.CreateDirectory(Folder);
         AddChild(eye);
-        // The light of Haven's coast (HavenCoast.Install), without the coast.
-        var sun = new DirectionalLight3D
-        {
-            ShadowEnabled = true, LightColor = new Color("ffebc8"), LightEnergy = .9f,
-            DirectionalShadowMaxDistance = 60, ShadowNormalBias = .7f, ShadowBias = .045f,
-        };
-        Look.Sun(sun);
-        AddChild(sun);
-        sun.LookAtFromPosition(Vector3.Zero, new Vector3(-.64f, -.61f, -.31f), Vector3.Up);
-        AddChild(new WorldEnvironment { Environment = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Sky,
-            Sky = new Godot.Sky { SkyMaterial = new ProceduralSkyMaterial
-            {
-                SkyTopColor = new Color("2f7fd6"), SkyHorizonColor = new Color("a9d3ee"),
-                GroundHorizonColor = new Color("a9d3ee"), GroundBottomColor = new Color("8c7a6c"),
-            } },
-            AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color("b8d5ef"), AmbientLightEnergy = .32f,
-            ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
-            GlowEnabled = Look.Forward, GlowIntensity = .7f, GlowHdrThreshold = 1.2f,
-        } });
-        AddChild(new MeshInstance3D
-        {
-            Name = "floor", Mesh = new PlaneMesh { Size = new(400, 400) },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("8d7f78"), Roughness = .95f },
-        });
+        Light(this);
         new AssetRegistry(null).Attach(Asset, this, node => craft = node);
         if (craft == null)
         {
@@ -105,6 +79,37 @@ internal partial class ShuttleReview : Node3D
             foreach (string clip in player.GetAnimationList())
                 GD.Print($"clip {clip} {player.GetAnimation(clip).Length:F2} s");
         AddChild(people);
+    }
+
+    /// <summary>The light of Haven's coast (HavenCoast.Install) and a floor, without the coast.</summary>
+    internal static void Light(Node3D on)
+    {
+        var sun = new DirectionalLight3D
+        {
+            ShadowEnabled = true, LightColor = new Color("ffebc8"), LightEnergy = .9f,
+            DirectionalShadowMaxDistance = 60, ShadowNormalBias = .7f, ShadowBias = .045f,
+        };
+        Look.Sun(sun);
+        on.AddChild(sun);
+        sun.LookAtFromPosition(Vector3.Zero, new Vector3(-.64f, -.61f, -.31f), Vector3.Up);
+        on.AddChild(new WorldEnvironment { Environment = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Sky,
+            Sky = new Godot.Sky { SkyMaterial = new ProceduralSkyMaterial
+            {
+                SkyTopColor = new Color("2f7fd6"), SkyHorizonColor = new Color("a9d3ee"),
+                GroundHorizonColor = new Color("a9d3ee"), GroundBottomColor = new Color("8c7a6c"),
+            } },
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color("b8d5ef"), AmbientLightEnergy = .32f,
+            ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
+            GlowEnabled = Look.Forward, GlowIntensity = .7f, GlowHdrThreshold = 1.2f,
+        } });
+        on.AddChild(new MeshInstance3D
+        {
+            Name = "floor", Mesh = new PlaneMesh { Size = new(400, 400) },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("8d7f78"), Roughness = .95f },
+        });
     }
 
     /// <summary>A colonist in a seat, feet at `at`, to see that the seats fit.</summary>

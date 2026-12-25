@@ -904,7 +904,8 @@ namespace SpaceAdventure.Game
                 SetProcess(false);
                 SetProcessInput(false);
                 SetProcessUnhandledInput(false);
-                AddChild(new ShuttleReview { Folder = shots, Asset = Arg("-shuttle") ?? "ship.shuttle" });
+                string craft = Arg("-shuttle") ?? "ship.shuttle";
+                AddChild(craft.StartsWith("ship.scout") ? new ScoutReview { Folder = shots, Asset = craft } : new ShuttleReview { Folder = shots, Asset = craft });
                 return;
             }
 

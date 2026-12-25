@@ -29,7 +29,7 @@ Vehicle frame as in [SHUTTLE](SHUTTLE.md): origin on the ground under the middle
 | Overall | z -4.5 to 4.5, wings x -3.8 to 3.8, y 0 to 3.0 at the fins |
 | Body | x -0.85 to 0.85, belly y 0.75 |
 | Engines | two drums over the wing roots, axis x ±1.35, y 1.85, z -4.5 to -2.2 |
-| Eye of the pilot | (0, 2.15, 0.85); seat pan y 1.37, cockpit floor y 0.95 |
+| Eye of the pilot | (0, 2.15, 0.85); seat pan y 1.37, cockpit floor and the feet of who sits there y 0.90 |
 | Canopy | z 0.0 to 2.4, top y 2.5, hinged at its rear edge, opens 65 degrees |
 | Ladder | on the left side (+X), foot at (1.75, 0, 0.9) |
 | Gear | one leg under the nose, two under the wing roots |

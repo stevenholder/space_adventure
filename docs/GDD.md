@@ -847,7 +847,7 @@ The seat table is in the ship's local frame. Both ends use these numbers
 
 | seat | role | `seat_pos` (body origin / feet, m) | `seat_eye` (camera, m) |
 |------|------|------------------------------------|------------------------|
-| 1 | pilot — the only seat | (0.0, 1.38, +0.85) | (0.0, 2.15, +0.85) |
+| 1 | pilot — the only seat | (0.0, 0.90, +0.85) | (0.0, 2.15, +0.85) |
 
 - **`crew_size` 1** — the owner's decision of 2026-12-25 (#456; it was 3). Friends
   fly their own ship or take the shuttle until there is a bigger one; the wire

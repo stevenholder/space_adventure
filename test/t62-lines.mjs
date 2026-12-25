@@ -11,7 +11,7 @@ import { MSG, SEAT, encodeBoard, frame, len3, norm3, quatRotate } from './lib/wi
 import { play, until, sub, add, walkTo, still, stepOut } from './lib/pilot.mjs'
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../server/data/haven/${f}`, import.meta.url)))
-const lines = read('system.json').ferries.filter((f) => f.id !== 'station')
+const lines = read('system.json').ferries.filter((f) => f.id !== 'station' && !f.place) // Haven's own; t63 has the other planets'
 const checks = []
 const check = (name, ok, detail = '') => {
   checks.push({ name, ok: !!ok, detail })
