@@ -2920,9 +2920,12 @@ mechanical shot with a light energy layer. Defaults chosen by the agent:
 - Three sliders under the master (effects, ambience, interface); a music
   slider comes with the music.
 - `-` and `=` step the volume in the station, which has no menu.
+- Ground vehicles (owner: electric whines for the buggies, mild engines for the
+  two-seaters, each its own): run loops at -35 to -41, idles at -40 to -42,
+  tyres at -42; heard to 45-75 m. Which vehicle has which motor is the agent's.
 
 Next, each its own issue: combat (the other guns, impacts by surface, being
-hit, near misses), vehicles and machines, places and creatures, music.
+hit, near misses), ships and machines, places and creatures, music.
 
 ## The Haven shuttle (#375, defaults chosen 2026-12-24, open to review)
 

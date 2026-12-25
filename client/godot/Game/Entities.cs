@@ -111,6 +111,8 @@ namespace SpaceAdventure.Game
         internal VehicleWheels Wheels;
         /// <summary>Its driver's controls, of the model that is up; null until one is.</summary>
         internal Cockpit Cockpit;
+        /// <summary>Its motor and tyres.</summary>
+        internal VehicleSound Motor;
 
         /// <summary>
         /// The most health this entity has ever been seen with. Entities spawn
@@ -1114,7 +1116,10 @@ namespace SpaceAdventure.Game
         /// <summary>What the dashboard of the vehicle we sit in shows beyond the vehicle itself; Boot fills it.</summary>
         public DashFeed Dash = new DashFeed { Speed = double.NaN, Marker = "" };
 
-        /// <summary>Rolls and steers every vehicle's wheels and works its cockpit. Like PlaceSeated, and after it: when the vehicles and their drivers are placed for the frame.</summary>
+        /// <summary>What plays the vehicles' motors; null is silence.</summary>
+        public Sfx Sound;
+
+        /// <summary>Rolls and steers every vehicle's wheels, works its cockpit and runs its motor. Like PlaceSeated, and after it: when the vehicles and their drivers are placed for the frame.</summary>
         public void TurnWheels()
         {
             foreach (EntityView view in _views.Values)
@@ -1123,15 +1128,17 @@ namespace SpaceAdventure.Game
                 if (view.Wheels?.Model != view.Model) view.Wheels = new VehicleWheels(view.Model);
                 view.Wheels.Step(view.Root.GlobalTransform, Clock.Dt);
                 if (view.Cockpit?.Model != view.Model) view.Cockpit = new Cockpit(view.Model, view.Label, _assets);
-                if (!view.Cockpit.Ready) continue;
                 Node3D driver = null;
-                bool ours = false;
+                bool ours = false, driven = false;
                 foreach (EntityView body in _seated)
                 {
                     if (body.ParentId != view.Id) continue;
                     ours |= body.IsSelf;
+                    driven |= body.Seat == 1;
                     if (body.Seat == 1 && body.Root != null && body.Root.Visible) driver = body.Model;
                 }
+                (view.Motor ??= new VehicleSound(view.Label)).Step(Sound, view.Root, view.Wheels.Motion.Speed, driven, ours, Clock.Dt);
+                if (!view.Cockpit.Ready) continue;
                 view.Cockpit.Step(view.Wheels.Motion.Steer, driver);
                 view.Cockpit.Show(view, view.Wheels.Motion, Dash, ours);
             }

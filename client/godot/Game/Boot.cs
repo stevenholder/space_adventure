@@ -1008,6 +1008,7 @@ namespace SpaceAdventure.Game
             _viewModel.ArmsVisible = false; // until the world is up
             _fx = new CombatFx(this);
             _sfx = new Sfx(this, _assets.Root) { Ear = () => _camera.GlobalPosition };
+            _views.Sound = _sfx;
             _views.Sfx = _sfx;
             Styles.Sound = name => _sfx.Play(name);
             _hud = new Hud();
