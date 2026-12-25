@@ -42,6 +42,9 @@ public partial class Boot
                     });
                     var arms = new ViewModel(camera, _material, VmLayer, parent, _assets);
                     arms.SetBody(SelfBody);
+                    // The training station sends no `worn` rows: the arms take the row's own colours.
+                    arms.Wear("skin", _character.Skin);
+                    arms.Wear("suit", _character.Suit);
                     arms.BodyVisible = false;
                     return arms;
                 },
