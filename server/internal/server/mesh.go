@@ -34,14 +34,11 @@ import (
 	"time"
 
 	"space-adventure/server/internal/defs"
+	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
 )
-
-// meshCapacity is what the host has room for unless told otherwise
-// (SERVER-MESH "Baseline"): ships are refused beyond it, logins are not.
-const meshCapacity = 64
 
 type meshState struct {
 	db    *mesh.DB
@@ -67,7 +64,7 @@ type meshState struct {
 	// Crossings (travel.go, arrive.go). Under s.mu.
 	here     *defs.Place // this host's place; nil when the system has none such
 	secret   []byte      // for talking to the other hosts; nil until StreamHandler
-	capacity int
+	limits   *limits.File
 	noTravel bool
 	trips    map[uint32]*trip     // on their way out, by ship
 	expect   map[string]*expected // on their way in, by transfer
@@ -143,8 +140,9 @@ type MeshOptions struct {
 	Place string // "" is the planet's own id
 	Addr  string // where other hosts would reach this one
 	Build string
-	// Capacity is how many players ships may bring it to; 0 is the default.
-	Capacity int
+	// Limits is how many players it takes (docs/PLAYER-LIMITS.md); nil has the
+	// defaults.
+	Limits   *limits.File
 	NoTravel bool // no new crossings, in or out
 	// Lease shortens the host lease, for tests; 0 is the contract's 15 s.
 	Lease time.Duration
@@ -168,9 +166,6 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 		db.Close()
 		return fmt.Errorf("mesh: %s is not open, no host has it", o.Place)
 	}
-	if o.Capacity == 0 {
-		o.Capacity = meshCapacity
-	}
 	// Not the planet: every one has its own, and ships fly between them.
 	data, err := s.reg.MeshData()
 	if err != nil {
@@ -178,14 +173,14 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 		return err
 	}
 	hash := sha256.Sum256(data)
-	host, err := db.Register(ctx, mesh.HostInfo{Addr: o.Addr, Build: o.Build, DataHash: hex.EncodeToString(hash[:]), Capacity: o.Capacity})
+	host, err := db.Register(ctx, mesh.HostInfo{Addr: o.Addr, Build: o.Build, DataHash: hex.EncodeToString(hash[:]), Capacity: o.Limits.Now().Place(o.Place).Cap})
 	if err != nil {
 		db.Close()
 		return err
 	}
 	run, stop := context.WithCancel(context.Background())
 	m := &meshState{db: db, host: host, place: mesh.Place{ID: o.Place}, idents: map[string]*identity{},
-		here: s.reg.PlaceByID(o.Place), capacity: o.Capacity, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
+		here: s.reg.PlaceByID(o.Place), limits: o.Limits, noTravel: o.NoTravel, trips: map[uint32]*trip{}, expect: map[string]*expected{},
 		feeds: map[*defs.Place]chan *neighbourFrame{}, told: map[*defs.Place]bool{}, heard: map[string]*neighbour{}, ghosts: map[uint32]*ghost{}, twins: map[uint32]twin{},
 		partyStay: partyStay,
 		fatal:     make(chan error, 1), poke: make(chan struct{}, 1), stop: stop}
@@ -212,6 +207,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 	s.mesh = m
 	s.zones = sim.CruiseZones(s.reg.System, m.here)
 	m.wg.Go(func() { s.meshUpkeep(run) })
+	m.wg.Go(func() { o.Limits.Watch(run, o.Place) })
 	s.startNeighbours(run, m)
 	m.wg.Go(func() { s.partyUpkeep(run) })
 	m.wg.Go(func() { s.newsUpkeep(run) })

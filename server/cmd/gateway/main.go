@@ -4,6 +4,8 @@
 //	DATABASE_URL       the mesh's Postgres
 //	SA_MESH_SECRET     shared with the hosts, 16 characters or more
 //	SA_GATEWAY_HOME    the place that has the site and new guests (haven)
+//	SA_LIMITS_FILE     how many players are let in (docs/PLAYER-LIMITS.md)
+//	SA_ALWAYS_ADMIT    account IDs that no limit keeps out, with commas
 package main
 
 import (
@@ -16,12 +18,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"space-adventure/server/internal/gateway"
+	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
 )
 
@@ -47,6 +51,8 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	g.Limit(limits.Open(os.Getenv("SA_LIMITS_FILE"), 0), strings.Split(os.Getenv("SA_ALWAYS_ADMIT"), ","))
+	go g.Run(ctx)
 	errs := make(chan error, 2)
 	srv := &http.Server{Addr: *listen, Handler: g.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { errs <- srv.ListenAndServe() }()

@@ -12,6 +12,17 @@ resources:
   - ../../mesh/cinderbank
   - ../../mesh/ilex
   - ../../mesh/conflict
+# How many players the game takes (docs/PLAYER-LIMITS.md "Settings"). The name
+# stays the same when the file changes, so a new number restarts nothing: the
+# pods see it within about a minute.
+configMapGenerator:
+  - name: limits
+    files:
+      - limits.json
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    app.kubernetes.io/part-of: space-adventure
 patches:
   - target:
       kind: (Deployment|Service)
@@ -52,6 +63,11 @@ patches:
                       labelSelector:
                         matchLabels:
                           cnpg.io/cluster: space-db
+            volumes:
+              - name: limits
+                configMap:
+                  name: limits
+                  optional: true
             containers:
               - name: server
                 image: ghcr.io/stevenholder/space_adventure/server:latest
@@ -69,6 +85,12 @@ patches:
                     value: prod
                   - name: SA_SHUTDOWN_NOTICE
                     value: 30s
+                  - name: SA_LIMITS_FILE
+                    value: /etc/space-adventure/limits.json
+                volumeMounts:
+                  - name: limits
+                    mountPath: /etc/space-adventure
+                    readOnly: true
                 resources:
                   requests:
                     cpu: 100m

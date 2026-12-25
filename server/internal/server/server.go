@@ -1315,6 +1315,9 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 		s.mu.Lock()
 	}
 	s.mu.Unlock()
+	if !c.deployed && !s.admit(c) {
+		return
+	}
 	c.fresh = row == nil
 	row, ok := s.takeCharacter(ctx, c, token, h.Name, row)
 	if !ok {
@@ -1427,7 +1430,7 @@ func (s *Server) joinPublic(ctx context.Context, c *client, h protocol.Hello, ro
 // publish makes c one of the players, and tells the others that a body
 // appeared. Under s.mu.
 func (s *Server) publish(c *client) {
-	s.clients[c.id] = c
+	s.clients[c.id], c.coming = c, false
 	frames := append([][]byte{spawnFrame(c.entity)}, lookFrames(c.entity)...) // no looks: a guest
 	for _, oc := range s.clients {
 		if oc != c {

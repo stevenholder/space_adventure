@@ -457,7 +457,7 @@ func (s *Server) ferryTravel(f *ferry, v *vehicle, leaving, off, here bool) {
 			s.cancelTrip(t)
 		}
 	} else if t == nil {
-		t = &trip{ship: v.ent.ID, to: s.ferryTo()}
+		t = &trip{ship: v.ent.ID, to: s.ferryTo(), ferry: true}
 		s.mesh.trips[t.ship] = t
 		s.ask(t, sh)
 	} else if t.state == tripRefused && !off && here && time.Since(t.asked) >= time.Second {

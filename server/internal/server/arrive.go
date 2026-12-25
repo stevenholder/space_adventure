@@ -19,6 +19,8 @@ import (
 	"space-adventure/server/internal/defs"
 	"time"
 
+	"github.com/gorilla/websocket"
+
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
@@ -68,11 +70,9 @@ func (s *Server) expect(_ context.Context, call *mesh.Call) (string, error) {
 	}
 	x := s.mesh.expect[call.Transfer]
 	if x == nil {
-		n := len(s.clients) + len(call.Characters)
-		for _, o := range s.mesh.expect {
-			n += len(o.chars)
-		}
-		if n > s.mesh.capacity {
+		// Any ship may leave a planet, or two full places would block each
+		// other, and the shuttle's passengers cannot wait.
+		if !s.hasRoom(len(call.Characters), call.Ferry || s.inSpace()) {
 			return refusedFull, nil
 		}
 		x = &expected{chars: call.Characters, waiting: map[string]*client{}}
@@ -80,6 +80,48 @@ func (s *Server) expect(_ context.Context, call *mesh.Call) (string, error) {
 	}
 	x.until = time.Now().Add(expectFor)
 	return "", nil
+}
+
+// hasRoom is whether n more may come into this host's place, whole: into its
+// reserve too (docs/PLAYER-LIMITS.md "The limits"). Under s.mu.
+func (s *Server) hasRoom(n int, whole bool) bool {
+	n += len(s.clients)
+	for _, x := range s.mesh.expect {
+		n += len(x.chars)
+	}
+	for _, c := range s.seats {
+		if c.coming {
+			n++
+		}
+	}
+	room := s.mesh.limits.Now().Place(s.mesh.place.ID)
+	if !whole {
+		room.Cap -= room.Reserve
+	}
+	return n <= room.Cap
+}
+
+// admit gives c, who logs in, a place in the world, or closes it. Whoever
+// stands there already never gets here, nor who comes from private training.
+func (s *Server) admit(c *client) bool {
+	if s.mesh == nil {
+		return true
+	}
+	l := c.link.Load()
+	s.mu.Lock()
+	ok := l != nil && (l.room == mesh.RoomAlways || s.hasRoom(1, l.room == mesh.RoomRecent))
+	c.coming = ok // counted until it is one of s.clients
+	s.mu.Unlock()
+	switch {
+	case ok:
+		return true
+	case l != nil && l.stream:
+		c.closeCode(mesh.CloseNoRoom)
+	default:
+		c.closeCode(websocket.CloseTryAgainLater)
+	}
+	c.teardown()
+	return false
 }
 
 // unexpect forgets a ship that turned away.

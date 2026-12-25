@@ -62,6 +62,7 @@ type trip struct {
 	state    tripState
 	ship     uint32
 	row      string    // the vehicle's id in the database, "" for a loaner
+	ferry    bool      // the shuttle
 	crew     []*client // everyone aboard, who flies it first
 	to       *defs.Place
 	tr       *mesh.Transfer
@@ -286,7 +287,7 @@ func (s *Server) reserve(t *trip) {
 	tr, err := s.mesh.host.Reserve(ctx, s.mesh.place, mesh.Place{ID: t.to.ID}, t.row, chars)
 	reason := ""
 	if err == nil {
-		reason, err = s.callHost(ctx, tr, mesh.ReservePath, whoComes(tr))
+		reason, err = s.callHost(ctx, tr, mesh.ReservePath, whoComes(tr, t.ferry))
 		if err != nil || reason != "" {
 			s.abort(tr)
 		}
@@ -312,11 +313,12 @@ func (s *Server) reserve(t *trip) {
 }
 
 // whoComes names everyone of a transfer in a call.
-func whoComes(tr *mesh.Transfer) func(*mesh.Call) {
+func whoComes(tr *mesh.Transfer, ferry bool) func(*mesh.Call) {
 	return func(c *mesh.Call) {
 		for _, m := range tr.Members {
 			c.Characters = append(c.Characters, m.CharacterID)
 		}
+		c.Ferry = ferry
 	}
 }
 
@@ -334,7 +336,7 @@ func (s *Server) extend(t *trip) {
 	err := s.mesh.host.Extend(ctx, tr.ID)
 	reason := ""
 	if err == nil {
-		reason, err = s.callHost(ctx, tr, mesh.ReservePath, whoComes(tr))
+		reason, err = s.callHost(ctx, tr, mesh.ReservePath, whoComes(tr, t.ferry))
 	}
 	if err == nil && reason == "" {
 		return

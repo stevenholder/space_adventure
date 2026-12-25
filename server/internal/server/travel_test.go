@@ -17,6 +17,7 @@ import (
 
 	"space-adventure/server/internal/defs"
 	"space-adventure/server/internal/gateway"
+	"space-adventure/server/internal/limits"
 	"space-adventure/server/internal/mesh"
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
@@ -93,6 +94,7 @@ type travelRig struct {
 	t            *testing.T
 	st           *store.Store
 	haven, space *sector
+	gate         *gateway.Gateway
 	url          string
 }
 
@@ -112,6 +114,7 @@ func newTravelRig(t *testing.T, space MeshOptions) *travelRig {
 	}
 	ts := httptest.NewServer(g.Handler())
 	t.Cleanup(func() { g.Close(); ts.Close(); db.Close() })
+	r.gate = g
 	r.url = "ws" + strings.TrimPrefix(ts.URL, "http") + "/ws"
 
 	// A pilot with a ship, a rifle in the bag, one in the bank, one in the hold.
@@ -628,7 +631,7 @@ func TestTravelCrew(t *testing.T) {
 
 // F22, Q2: together or not at all.
 func TestTravelCrewRefused(t *testing.T) {
-	r := newTravelRig(t, MeshOptions{Capacity: 2})
+	r := newTravelRig(t, MeshOptions{Limits: limits.Open("", 2)})
 	r.character("tok-wren", "Wren", "haven")
 	f, w := fly(t, r.url, "?mesh=1"), flyAs(t, r.url, "?mesh=1", "tok-wren", "Wren")
 	r.space.mu.Lock()
@@ -730,7 +733,7 @@ func TestTravelCrewWhileACommandRuns(t *testing.T) {
 // F1: no room. The ship keeps flying, stops at the wall, and crosses when
 // there is room again.
 func TestTravelFull(t *testing.T) {
-	r := newTravelRig(t, MeshOptions{Capacity: 1})
+	r := newTravelRig(t, MeshOptions{Limits: limits.Open("", 1)})
 	r.space.mu.Lock()
 	r.space.mesh.expect["somebody"] = &expected{chars: []string{"x"}, until: time.Now().Add(time.Hour)}
 	r.space.mu.Unlock()

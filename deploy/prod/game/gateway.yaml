@@ -38,6 +38,11 @@ spec:
         - name: ghcr-pull
       securityContext:
         runAsNonRoot: true
+      volumes:
+        - name: limits
+          configMap:
+            name: limits
+            optional: true
       containers:
         - name: server
           image: ghcr.io/stevenholder/space_adventure/server:latest
@@ -58,6 +63,20 @@ spec:
                 secretKeyRef:
                   name: space-db-app
                   key: uri
+            - name: SA_LIMITS_FILE
+              value: /etc/space-adventure/limits.json
+            # Account IDs that no limit keeps out. Made by hand if wanted
+            # (RUNBOOK "Player limits"); without it there are none.
+            - name: SA_ALWAYS_ADMIT
+              valueFrom:
+                secretKeyRef:
+                  name: always-admit
+                  key: SA_ALWAYS_ADMIT
+                  optional: true
+          volumeMounts:
+            - name: limits
+              mountPath: /etc/space-adventure
+              readOnly: true
           ports:
             - name: http
               containerPort: 8080

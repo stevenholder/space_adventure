@@ -131,6 +131,9 @@ type client struct {
 	seatVehicle uint32
 	seat        uint16
 
+	// coming: let into the world, not in it yet (admit). Guarded by srv.mu.
+	coming bool
+
 	// Phase 10 party state, guarded by srv.mu like the seat fields.
 	// pendingInvite is the entity id of the latest inviter (newest wins),
 	// 0 when none.
@@ -248,6 +251,7 @@ type link struct {
 
 	// Set for a gateway's stream: the character and epoch it was opened for.
 	stream bool
+	room   string // how much of the place's room it may use (mesh.Room…)
 	char   string
 	epoch  int64
 	travel bool // the game can cross between hosts (?mesh=1)

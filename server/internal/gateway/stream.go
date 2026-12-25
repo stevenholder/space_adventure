@@ -89,7 +89,7 @@ func (p *stream) relay(first []byte) string {
 		}
 		return nil
 	})
-	if send(p.client, first) != nil {
+	if p.say(first) != nil {
 		return "lost" // drop tells the host
 	}
 	p.wg.Add(1)
@@ -98,6 +98,12 @@ func (p *stream) relay(first []byte) string {
 	p.drop() // so the others end as well
 	p.wg.Wait()
 	return p.reason
+}
+
+// say sends a frame to the player.
+func (p *stream) say(data []byte) error {
+	sent.Add(float64(len(data)))
+	return send(p.client, data)
 }
 
 func send(c *websocket.Conn, data []byte) error {
@@ -192,7 +198,7 @@ func (p *stream) tell(h *side, data []byte) bool {
 	if p.now() != h {
 		return true
 	}
-	if send(p.client, data) != nil {
+	if p.say(data) != nil {
 		p.end("lost")
 		p.client.Close()
 		return false
@@ -342,7 +348,7 @@ func (p *stream) openAhead(from *side, t protocol.Transfer) {
 func (p *stream) arrive(h *side, t protocol.Transfer, data []byte) bool {
 	p.cw.Lock()
 	defer p.cw.Unlock()
-	if send(p.client, data) != nil {
+	if p.say(data) != nil {
 		p.end("lost")
 		p.client.Close()
 		return false
@@ -442,7 +448,7 @@ func (p *stream) searchIf(id string) {
 			return
 		}
 		p.mu.Unlock()
-		if send(p.client, first) != nil {
+		if p.say(first) != nil {
 			conn.Close()
 			p.end("lost")
 			p.client.Close()
