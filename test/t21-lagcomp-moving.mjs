@@ -35,9 +35,10 @@
  *   - SHOOTER_STAND, south-west of that on the flattened apron, more than
  *     aggro_radius from every post (24 m from the nearest). The walls do NOT
  *     hide a stand inside 22 m: a first try at 19.7 m had a grunt pressed to
- *     the inside of the west wall, tracking the shooter. The run crosses its
- *     sightline side-on at 17–21 m. Hitscan ignores walls (ResolveShot tests
- *     entities only), so the part of the run behind the wall is in play.
+ *     the inside of the west wall, tracking the shooter.
+ *   - A shot stops at a wall, so once a grunt comes the bait walks away west,
+ *     a little faster than it: the run goes on in the open, side-on to the
+ *     shooter, and only a grunt with nothing in between is shot at.
  *
  * Firing stops at HITS_NEEDED: a grunt has 60 hp and the pulse does 25, so
  * the third hit on one grunt is the last shot fired. Arrival-aimed shots fire
@@ -62,6 +63,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sampleRadius } from './lib/field.mjs'
 import { campRoute, field, zones } from './lib/world.mjs'
+import { MSG_COLLIDERS, clearLine, decodeColliders } from './lib/los.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const enc = new TextEncoder(), dec = new TextDecoder()
@@ -130,6 +132,7 @@ async function session(name, port, lagMs = 0) {
     const dv = new DataView(ev.data), t = dv.getUint16(0, true)
     const p = new Uint8Array(ev.data, 2), pv = new DataView(ev.data, 2)
     if (t === 0x0002) s.myId = pv.getUint32(8, true)
+    else if (t === MSG_COLLIDERS) s.walls = decodeColliders(ev.data, 2)
     else if (t === 0x0010) s.defs = JSON.parse(dec.decode(p.subarray(4)))
     else if (t === 0x0005) s.spawns.set(pv.getUint32(0, true), { type: pv.getUint16(4, true), def: dec.decode(p.subarray(10)) })
     else if (t === 0x0006) s.ents.delete(pv.getUint32(0, true))
@@ -196,7 +199,7 @@ async function session(name, port, lagMs = 0) {
   // later still: it coasts 2·lag·speed past where it let go. Let go early by
   // that much — at 250 ms that is 3.75 m of sprint, which overshot the
   // quartermaster's 3 m interact range on every attempt.
-  s.walkTo = async (dst, stop, steps = 500) => {
+  s.walkTo = async (dst, stop, steps = 500, mask = 0x0001) => {
     s.walking = true
     const lead = 7.5 * 2 * lagMs / 1000
     try {
@@ -204,7 +207,7 @@ async function session(name, port, lagMs = 0) {
       const d = sub(dst, s.me()); if (Math.hypot(...d) <= stop + lead) break
       const up = norm(s.me()); const lk = norm(sub(d, mul(up, dot(d, up))))
       s.look = lk
-      ws.send(input(0, 1, lk, 0x0001, s.seq++)); await sleep(50)
+      ws.send(input(0, 1, lk, mask, s.seq++)); await sleep(50)
     }
     // Face the destination on the way out: a stopped walker still has to be
     // looking at what it means to interact with (cmd.go inRange).
@@ -401,13 +404,19 @@ const posts = new Map(gruntIds.map(id => [id, bait.ents.get(id).pos.slice()]))
 await bait.walkTo(wp12, 2.0, 200)
 await bait.walkTo(BAIT_STAND, 1.0, 200)
 console.log(`${stamp()} bait at the gate, ${dist(bait.me(), BAIT_STAND).toFixed(1)} m off; waiting for a grunt`)
-// The two gate grunts see the bait through the gap and run at it, 18 m at
-// 4 m/s, west — side-on to the shooter. The bait stands; the run is the window.
+// The two gate grunts see the bait through the gap and run at it, west at
+// 4 m/s — side-on to the shooter. The run, out in the open, is the window.
 const answered = await bait.wait(() => gruntIds.find(id => {
   const e = bait.ents.get(id)
   return e && Math.hypot(...e.vel) > 2 && dist(e.pos, bait.me()) < dist(e.pos, shooter.me())
 }), 20000)
 check('a gate grunt runs at the bait', !!answered, answered ? `grunt ${answered}` : 'none within 20 s')
+
+// 4.5 m/s, once one is near: they follow it out of the gate.
+if (answered) {
+  await bait.wait(() => dist(bait.ents.get(answered).pos, bait.me()) < 9, 5000)
+  bait.walkTo(campPoint(-60, 0), 1.0, 400, 0)
+}
 
 /**
  * qualifying finds a running grunt whose capsule as this client SEES it and
@@ -430,6 +439,8 @@ function qualifying() {
     if (Math.hypot(...live.vel) < 2) continue
     const stale = displayed(shooter, id)
     if (!stale) continue
+    const chest = add(stale, mul(norm(stale), 0.9)), side = mul(norm(cross(sub(chest, eye), norm(eye))), 0.5)
+    if (![chest, add(chest, side), sub(chest, side)].every(p => clearLine(eye, p, shooter.walls))) continue
     const arrive = add(live.pos, mul(live.vel, ONE_WAY_MS / 1000))
     const ray = norm(sub(stale, eye)), d = sub(arrive, stale)
     const lateral = Math.hypot(...sub(d, mul(ray, dot(d, ray))))

@@ -88,6 +88,22 @@ func TestResolveShot(t *testing.T) {
 		}
 	})
 
+	t.Run("a wall in between stops it, one behind does not", func(t *testing.T) {
+		for _, wall := range []float64{20, 40} {
+			w := NewWorld()
+			h := NewHistory(0)
+			newShooter(w, h, shooterID, tick)
+			addTarget(w, h, 2, tick, 0, 30)
+			s := shotDown()
+			s.Bodies = []Body{{ID: 2, Height: 1.8, Radius: 0.5}}
+			s.Wall = func(_, _ Vec, _ float64) float64 { return wall }
+			ray, _, ok := ResolveShot(w, h, s, wp, defOf(defsByKey), rand.New(rand.NewSource(1)))
+			if ok != (wall > 30) || ray.Reach != wall || (w.Ents[2].Health == 100) != (wall < 30) {
+				t.Errorf("wall at %v: hit %v, reach %v, health %d", wall, ok, ray.Reach, w.Ents[2].Health)
+			}
+		}
+	})
+
 	t.Run("1m lateral offset misses", func(t *testing.T) {
 		w := NewWorld()
 		h := NewHistory(0)

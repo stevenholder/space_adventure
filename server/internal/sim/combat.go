@@ -71,6 +71,9 @@ type Shot struct {
 	// applied — the server owns player damage (armor, soft death). The
 	// caller lists only the players PvP allows (both in contested space).
 	Bodies []Body
+	// Wall is how far a ray gets before the world stops it (RayStop, hills),
+	// at most max. Nil: nothing does.
+	Wall func(from, dir Vec, max float64) float64
 }
 
 // Ray is the shot as the SERVER actually resolved it: the rewound eye it left
@@ -84,6 +87,7 @@ type Shot struct {
 type Ray struct {
 	Origin [3]float64
 	Dir    [3]float64
+	Reach  float64 // how far it got: the wall it ended in, or the weapon's range
 }
 
 // Hit is the outcome of a shot that hit something.
@@ -115,8 +119,8 @@ type Hit struct {
 //     against a vertical capsule (that entity's def hitbox radius/height)
 //     standing along THAT entity's own rewound up — not the shooter's,
 //     which differs on a round world.
-//  4. The nearest hit within wp.MaxRange wins; beyond MaxRange there is no
-//     hit at all.
+//  4. The nearest hit within wp.MaxRange wins, if no wall (s.Wall) is nearer;
+//     beyond MaxRange there is no hit at all.
 //  5. damage = round(wp.Damage * falloff * head), falloff linear from 1.0 at
 //     FalloffStart to FalloffMin at FalloffEnd, clamped at both ends; head
 //     is wp.HeadshotMult when s.Headshots, the victim's def has Headshots and
@@ -148,7 +152,11 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 	origin := Vec(eyePos).Add(Vec(eyeUp).Scale(eh))
 
 	dir := ShotDirection(s.Dir, s.ConeHalfAngle, rng)
-	ray := Ray{Origin: [3]float64(origin), Dir: [3]float64(dir)}
+	reach := wp.MaxRange
+	if s.Wall != nil {
+		reach = min(reach, s.Wall(origin, dir, reach))
+	}
+	ray := Ray{Origin: [3]float64(origin), Dir: [3]float64(dir), Reach: reach}
 
 	bestT := math.Inf(1)
 	var bestID uint32
@@ -175,7 +183,7 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 		feet := Vec(rpos)
 		head := feet.Add(Vec(rup).Scale(def.Hitbox.Height))
 		t, hit := rayCapsule(origin, dir, feet, head, def.Hitbox.Radius)
-		if !hit || t < 0 || t > wp.MaxRange || t >= bestT {
+		if !hit || t < 0 || t > reach || t >= bestT {
 			continue
 		}
 		bestT = t
@@ -199,7 +207,7 @@ func ResolveShot(w *World, h *History, s Shot, wp defs.Weapon,
 		feet := Vec(rpos)
 		head := feet.Add(Vec(rup).Scale(b.Height))
 		t, hit := rayCapsule(origin, dir, feet, head, b.Radius)
-		if !hit || t < 0 || t > wp.MaxRange || t >= bestT {
+		if !hit || t < 0 || t > reach || t >= bestT {
 			continue
 		}
 		bestT, bestID, bestBody = t, b.ID, true

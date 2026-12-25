@@ -24,7 +24,9 @@
  *
  * (a)-(c) run at the spawn plain and fire 45 deg up into the empty sky, so
  * nothing is hit. (d) walks the solved camp route (campRoute, test/lib/world.mjs,
- * as t21 does) to a stand >22 m (grunt aggro) from the two gate grunts.
+ * as t21 does) to a stand >22 m (grunt aggro) from the two gate grunts, in front
+ * of the gate: a shot stops at a wall. It sees one of them; the other comes to
+ * the noise of the first shot.
  *
  * Run: SA_PORT=18095 node test/t46-gunplay.mjs   (needs a live server started
  * with SA_START="credits=3000,ammo.cell=120,weapon.pulse=1,weapon.dmr=1" —
@@ -33,6 +35,7 @@
 import { ACTION, EVENT, decodeHit, decodeShotFired } from './lib/wire.mjs'
 import { sampleRadius } from './lib/field.mjs'
 import { campRoute, field, zones } from './lib/world.mjs'
+import { MSG_COLLIDERS, clearLine, decodeColliders } from './lib/los.mjs'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 const u8 = (n) => new Uint8Array(n)
@@ -95,13 +98,14 @@ const OP = { BUY: 0x0002, EQUIP: 0x0003, RELOAD: 0x0005 }
 // --- one session --------------------------------------------------------------
 const PORT = Number(process.env.SA_PORT ?? 18080)
 const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`); ws.binaryType = 'arraybuffer'
-let myId = 0, defs = null, newest = null
+let myId = 0, defs = null, newest = null, walls = []
 const ents = new Map(), spawns = new Map(), results = [], events = []
 ws.addEventListener('open', () => ws.send(hello('gunner28', 'gunplay-' + Date.now())))
 ws.addEventListener('message', (ev) => {
   const dv = new DataView(ev.data), t = dv.getUint16(0, true)
   const p = new Uint8Array(ev.data, 2), pv = new DataView(ev.data, 2)
   if (t === 0x0002) myId = pv.getUint32(8, true)
+  else if (t === MSG_COLLIDERS) walls = decodeColliders(ev.data, 2)
   else if (t === 0x0010) defs = JSON.parse(dec.decode(p.subarray(4)))
   else if (t === 0x0005) spawns.set(pv.getUint32(0, true), { type: pv.getUint16(4, true), def: dec.decode(p.subarray(10)) })
   else if (t === 0x0006) ents.delete(pv.getUint32(0, true))
@@ -283,9 +287,9 @@ const campNorth = norm(sub([0, 0, 1], mul(campUp, campUp[2])))
 const campEast = cross(campUp, campNorth)
 const campOrigin = mul(campUp, sampleRadius(field, campUp))
 const campPoint = (x, z) => { const d = norm(add(campOrigin, add(mul(campEast, x), mul(campNorth, z)))); return mul(d, sampleRadius(field, d)) }
-// t21's shooter stand: >22 m (grunt aggro) from every post, 24 m from the
-// nearest gate grunt (-4,-4), 28 m from the other (-4,4).
-const STAND = campPoint(-26, -14)
+// Before the gate (x -16, z -2..2), beside its axis: the line to the grunt at
+// (-4,4) passes through it. >22 m (grunt aggro) from every post.
+const STAND = campPoint(-28, -2)
 
 const eqDmr = await call(OP.EQUIP, { slot: 'primary', item: 'weapon.dmr' })
 const route = { waypoints: campRoute }
@@ -308,6 +312,7 @@ try {
   }
 } finally { mask = 0; send(0, 0); walking = false }
 await sleep(400)
+await walkTo(campPoint(-44, -17), 2, 300)
 await walkTo(STAND, 1.0, 300)
 console.log(`${stamp()} at the stand, ${dist(me(), STAND).toFixed(1)} m off; dmr equip ${eqDmr?.status}`)
 
@@ -349,12 +354,15 @@ const marksMult = () => {
 const raiderDef = defs.items?.find?.(i => i.id === 'armor.suit.raider') ?? defs.items?.['armor.suit.raider']
 const raiderEnergy = raiderDef?.armor?.resist?.energy ?? 0
 const armored = (raw) => Math.max(1, Math.round(Math.round(raw) * PEN_FACTOR(raiderEnergy)))
-const headId = gruntAt(-4, -4), bodyId = gruntAt(-4, 4)
+const headId = gruntAt(-4, 4), bodyId = gruntAt(-4, -4)
+const inSight = (id) => { const p = ents.get(id)?.pos; return p && clearLine(add(me(), mul(myUp(), 1.7)), add(p, mul(norm(p), 0.9)), walls) }
 let head = null, body = null
 if (headId && bodyId) {
   await wait(() => Math.hypot(...ents.get(headId).vel) < 0.2 && Math.hypot(...ents.get(bodyId).vel) < 0.2, 3000)
   head = await shootAt(headId, 1.65) // head zone: the top 0.30 m of 1.8
   await sleep(1600) // XP is flushed by the 1 s skills sweep; the level it buys lands before the next shot
+  // It heard that and comes, or stands where it did: then it is seen from the other side of the axis.
+  if (!await wait(() => inSight(bodyId), 3000)) await walkTo(campPoint(-28, 3), 1.0, 60)
   body = await shootAt(bodyId, 0.9)
 }
 console.log(`${stamp()} head shot on grunt ${headId}: ${JSON.stringify(head)}`)

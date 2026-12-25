@@ -3451,6 +3451,10 @@ shooting a target range (`docs/ROADMAP.md`).
 
 Phase 2 ships one weapon. It is **hitscan** — no projectile, no travel time, no
 drop. NPC projectiles arrive in Phase 3 and are a separate entity type.
+A shot ends at the first static collider in its way, as an NPC's sight and
+projectiles do, and on a planet with a world file at a hill: nobody is hit
+through a wall. Vehicles, bodies and what players build do not stop it
+(defaults chosen, open to review).
 
 | Param | `weapon.pulse` | Unit | Note |
 |---|---|---|---|

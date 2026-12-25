@@ -38,6 +38,11 @@ export const zonePoint = (zone) => {
   const o = onGround(u)
   return (x, z) => onGround(o.map((v, i) => v + e[i] * x + n[i] * z))
 }
+/** Round the firing range to the open end of its lane, which looks away from
+ * spawn: the last is 28 m from the first target with nothing in between. A shot
+ * stops at a wall (docs/GDD.md "Weapons"). */
+export const rangePoint = zonePoint(zones.range)
+export const rangeRoute = [rangePoint(22, -26), rangePoint(-13, -24), rangePoint(-13, -3)]
 /** In the camp's: its gate is the gap in the west wall, x -16, z -2..2. */
 export const campPoint = zonePoint(zones.camp)
 /** The walk from spawn into the camp. 0 is spawn, 1-10 about 27 m apart to the

@@ -492,6 +492,20 @@ func (s *Server) losBetween(from, to [3]float64) bool {
 	return !sim.SegmentHitsColliders(from, dir, length, s.inTheWay(from, to))
 }
 
+// wallAhead is sim.Shot's Wall: what losBetween looks through, for a shot. A hill
+// is found within 5 m, and hides nobody who stands just behind its edge.
+func (s *Server) wallAhead(from, dir sim.Vec, length float64) float64 {
+	length = sim.RayStop(from, dir, length, s.inTheWay(from, from.Add(dir.Scale(length))))
+	if s.terrain.Fine != nil {
+		for t := 5.0; t < length-3; t += 5 {
+			if p := from.Add(dir.Scale(t)); p.Len() < s.terrain.SampleRadius(terrain.Normalize(p)) {
+				return t + 3
+			}
+		}
+	}
+	return length
+}
+
 // spawnProjectile puts a gunner's shot into the world.
 func (s *Server) spawnProjectile(owner uint32, shot ai.Shot) {
 	var st sim.Strike

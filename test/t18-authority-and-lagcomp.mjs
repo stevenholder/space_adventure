@@ -31,6 +31,7 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { rangeRoute } from './lib/world.mjs'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const enc = new TextEncoder(), dec = new TextDecoder()
@@ -196,15 +197,13 @@ const targetIds = [...a.spawns].filter(([, v]) => v.type === 4).map(([k]) => k)
 const targetId = targetIds[0]
 const tPos = a.ents.get(targetId).pos
 
-// The range is a walled lane: side walls run its length and the targets stand
-// 15-25 m in, so C14's "from 30 m" is a position OUTSIDE the mouth. A
-// straight-line walker cannot get there -- it presses against a side wall and
-// stops. Routes on this planet are solved, not assumed (see t16), and the
-// router works over terrain, not colliders. So this measures at the firing
-// line a walker can actually reach, and reports the distance rather than
-// claiming the criterion's 30 m.
-const range0 = await a.walkTo(tPos, 30, 700)
-let range = range0
+// The range is a walled lane, and a shot stops at a wall: the walk goes round to
+// its open end (rangeRoute), 28 m from the target.
+async function toTheRange(s) {
+  for (const p of rangeRoute) await s.walkTo(p, 1.5, 700)
+  return Math.hypot(...sub(tPos, s.me()))
+}
+const range = await toTheRange(a)
 console.log(`shooter is ${range.toFixed(1)} m from target ${targetId}`)
 await a.aim(tPos)
 await a.wait(() => a.ents.get(targetId)?.health === 100, 5000)
@@ -232,7 +231,7 @@ check('20 aimed shots all register', aimedHits === 20, `${aimedHits}/20 hits at 
 // wide half cannot share a player with the aimed half.
 const b = await session('widemiss', PROXY_PORT)
 await armed(b)
-const range2 = await b.walkTo(tPos, 30)
+const range2 = await toTheRange(b)
 await b.aim(tPos)
 let wideHits = 0
 for (let i = 0; i < 20; i++) {
