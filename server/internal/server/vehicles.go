@@ -89,6 +89,13 @@ func (v *vehicle) atRest() bool {
 	return v.ent != nil && (v.ent.Flags&protocol.FlagGrounded != 0 || v.propped) && sim.Vec(v.ent.Vel).Len() < 0.5
 }
 
+// parked is whether entity id is a vehicle at rest with nobody at its controls.
+// One that is driven gives way to bodies, as its driver's game predicts.
+func (s *Server) parked(id uint32) bool {
+	v := s.vehicleOf(s.world.Ents[id])
+	return v != nil && v.bank().Seats[1] == 0 && v.atRest()
+}
+
 // look is once a second: has it moved since the last time?
 func (v *vehicle) look() {
 	if v.ent == nil {

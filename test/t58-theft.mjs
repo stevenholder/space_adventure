@@ -148,9 +148,7 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
     check('nor the hold', (await bo.cmd(OP.CHEST_TAKE, { structure: id, item: '', qty: 0 }))?.body?.reason === 'not_yours')
     await sleep(1500)
     const moved = len3(sub(bo.ents.get(id).pos, spot))
-    // A grazing creature that leans on it pushes it along (#404).
-    const leans = [...bo.ents.values()].some((e) => bo.spawns.get(e.id)?.data.startsWith('mob.') && len3(sub(e.pos, bo.ents.get(id).pos)) < 4)
-    check('C261 it stays where she left it', moved < (leans ? 3 : 0.5) && nameOn(bo, id) === me, `${moved.toFixed(2)} m on${leans ? ', a creature leans on it' : ''}`)
+    check('C261 it stays where she left it', moved < 0.5 && nameOn(bo, id) === me, `${moved.toFixed(2)} m on`)
     ada = await join('ada-' + kind)
     check('she signs in, and sits in it', await until(() => ada.me().parentId && ada.me().seat === 1, 5000), J(ada.seats))
     const again = await until(() => ada.vehicles.find((v) => v.id === mine.id && v.entity), 3000)

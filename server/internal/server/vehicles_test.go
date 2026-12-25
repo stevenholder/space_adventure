@@ -632,3 +632,49 @@ func TestVehiclesFromItems(t *testing.T) {
 		s.CloseAll()
 	}
 }
+
+// #404: whoever leans on a vehicle that stands there with nobody at the
+// controls, player or creature, does not move it.
+func TestParkedStaysPut(t *testing.T) {
+	eachKind(t, func(r *ride) {
+		r.put(r.contested())
+		box := r.v.def(r.s.reg).Hull.Box
+		var npc *sim.Ent
+		r.s.mu.Lock()
+		for _, e := range r.s.worldEnts {
+			if e.Kind == sim.EntityKind(protocol.EntityTypeNPC) && e.Health > 0 {
+				npc = e
+				break
+			}
+		}
+		r.s.mu.Unlock()
+		if npc == nil {
+			t.Fatal("no creature in this world")
+		}
+		// lean puts a body half into its side, tick after tick, and says how far
+		// the vehicle went.
+		lean := func(to func(at sim.Vec)) float64 {
+			r.s.mu.Lock()
+			from := sim.Vec(r.v.ent.Pos)
+			r.s.mu.Unlock()
+			for range 20 {
+				r.s.mu.Lock()
+				q := sim.Quat(r.v.ent.Quat)
+				to(sim.Vec(r.v.ent.Pos).Add(sim.Rotate(q, sim.Vec{box.Half[0] + 0.1, 0, 0})))
+				r.s.mu.Unlock()
+				time.Sleep(50 * time.Millisecond)
+			}
+			r.s.mu.Lock()
+			defer r.s.mu.Unlock()
+			return sim.Vec(r.v.ent.Pos).Sub(from).Len()
+		}
+		ana := func(at sim.Vec) { r.ana.entity.State.Pos = at }
+		if d := lean(ana); d > 0.01 {
+			t.Errorf("a player pushed it %.2f m", d)
+		}
+		r.near(r.ana, sim.Vec(r.v.ent.Pos))
+		if d := lean(func(at sim.Vec) { npc.Pos = at }); d > 0.01 {
+			t.Errorf("a creature pushed it %.2f m", d)
+		}
+	})
+}
