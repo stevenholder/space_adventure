@@ -42,15 +42,16 @@ def kit(name):
 
 # ---- finishes ----------------------------------------------------------------------------------
 
-SPAN = dict(concrete=4, plate=4, steel=4, ribs=2, tarmac=8, slabs=4, tread=1, cloth=2, timber=2, leaves=2)
+SPAN = dict(concrete=4, plate=4, steel=4, ribs=2, tarmac=8, slabs=4, tread=1, cloth=2, timber=2, leaves=2, shell=4)
 
 
-def paint(name, rgb, rough=.8, metal=0., light=0., tex=None, span=None, alpha=1., bump=1.):
+def paint(name, rgb, rough=.8, metal=0., light=0., tex=None, span=None, alpha=1., bump=1., card=False):
     """A finish. tex: a sheet of frontier_tex, tinted by rgb. Roughness and metal then come from
-    the sheet, times these (so 1 and 1 is as drawn). alpha < 1 is glass one sees through."""
+    the sheet, times these (so 1 and 1 is as drawn). alpha < 1 is glass one sees through.
+    card: cut-out leaves from frontier_sprigs (frontier_curve.card)."""
     if name in sk.materials:
         return name
-    if tex:
+    if tex and not card:
         rough, metal = (1. if rough == .8 else rough), (1. if metal == 0. else metal)
     sk.finish(name, rgb, rough, metal, light)
     m = sk.materials[name]
@@ -58,8 +59,8 @@ def paint(name, rgb, rough=.8, metal=0., light=0., tex=None, span=None, alpha=1.
     nt, p = m.node_tree, m.node_tree.nodes['Principled BSDF']
     p.inputs['Alpha'].default_value = alpha
     _paints[name] = dict(rgb=list(m.diffuse_color[:3]), rough=rough, metal=metal, light=light, tex=tex,
-                         span=span or SPAN.get(tex, 4), alpha=alpha, bump=bump)
-    if tex:                                          # only for the pictures: export() writes its own
+                         span=span or SPAN.get(tex, 4), alpha=alpha, bump=bump, card=card)
+    if tex and not card:                                          # only for the pictures: export() writes its own
         def sheet(end, data):
             n = nt.nodes.new('ShaderNodeTexImage')
             n.image = bpy.data.images.load(str(sk.art/f'tex/frontier_{tex}{end}.jpg'), check_existing=True)
@@ -83,6 +84,11 @@ def paint(name, rgb, rough=.8, metal=0., light=0., tex=None, span=None, alpha=1.
         nm.inputs['Strength'].default_value = bump
         nt.links.new(sheet('_n', True), nm.inputs['Color'])
         nt.links.new(nm.outputs[0], p.inputs['Normal'])
+    if card:
+        n = nt.nodes.new('ShaderNodeTexImage')
+        n.image = bpy.data.images.load(str(sk.art/f'tex/frontier_{tex}.png'), check_existing=True)
+        nt.links.new(n.outputs['Color'], p.inputs['Base Color'])
+        nt.links.new(n.outputs['Alpha'], p.inputs['Alpha'])
     return name
 
 
@@ -516,11 +522,17 @@ def letters(text, x, y, z, size, turn, color, out=.02):
 # ---- export --------------------------------------------------------------------------------------------
 
 def _uv(bm):
-    """Sheets are laid in metres: across a wall and up it; from above for floors."""
+    """Sheets are laid in metres: across a wall and up it; from above for floors. What is curved
+    (frontier_curve) brings its own metres along, in the layer 'metres'."""
     uv = bm.loops.layers.uv.new('UVMap')
+    own, laid = bm.loops.layers.uv.get('metres'), bm.faces.layers.int.get('laid')
     names = list(sk.materials)
     for f in bm.faces:
         n, k = f.normal, _paints.get(names[f.material_index], {}).get('span', 4)
+        if laid and f[laid]:
+            for l in f.loops:
+                l[uv].uv = l[own].uv/k
+            continue
         if abs(n.z) > .8:
             u, v = Vector((1, 0, 0)), Vector((0, 1, 0))
         else:
@@ -528,11 +540,23 @@ def _uv(bm):
             v = Vector((0, 0, 1))
         for l in f.loops:
             l[uv].uv = (l.vert.co.dot(u)/k, l.vert.co.dot(v)/k)
+    if own:
+        bm.loops.layers.uv.remove(own)
+        for e in bm.edges:                           # round buildings are smooth but for their real edges
+            if len(e.link_faces) == 2 and e.calc_face_angle(0) > .62:
+                e.smooth = False
 
 
 def _object(name, bm):
+    look = bm.verts.layers.float_vector.get('look')   # which way leaves are lit from, not their own face
+    if look:
+        bm.verts.index_update()
+        lit = [tuple(v[look]) for v in bm.verts]
+        bm.verts.layers.float_vector.remove(look)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
+    if look:
+        mesh.normals_split_custom_set_from_vertices(lit)   # 0 0 0 keeps the normal it has
     for m in sk.materials.values():
         mesh.materials.append(m)
     o = bpy.data.objects.new(name, mesh)
@@ -554,7 +578,7 @@ def _write(path, objs):
     raw = path.read_bytes()
     n = pack.unpack_from('<I', raw, 12)[0]
     doc, rest = json.loads(raw[20:20+n]), raw[20+n:]
-    images, used = [], []
+    images, used = [], {}
     for m in doc.get('materials', []):
         p = _paints.get(m['name'])
         if not p:
@@ -569,12 +593,18 @@ def _write(path, objs):
         if p['alpha'] < 1:
             m['alphaMode'] = 'BLEND'
             m['doubleSided'] = True
-        if p['tex']:
-            i = len(images)
+        if p['tex'] and p['card']:
+            m.update(alphaMode='MASK', alphaCutoff=.4)
+            m.pop('doubleSided', None)
             if p['tex'] not in used:
-                used.append(p['tex'])
+                used[p['tex']] = len(images)
+                images.append(f"../tex/frontier_{p['tex']}.png")
+            pbr['baseColorTexture'] = {'index': used[p['tex']]}
+        elif p['tex']:
+            if p['tex'] not in used:
+                used[p['tex']] = len(images)
                 images += [f"../tex/frontier_{p['tex']}{e}.jpg" for e in ('', '_n', '_r')]
-            i = used.index(p['tex'])*3
+            i = used[p['tex']]
             pbr['baseColorTexture'] = {'index': i}
             pbr['metallicRoughnessTexture'] = {'index': i+2}
             m['normalTexture'] = {'index': i+1, 'scale': p['bump']}
@@ -584,13 +614,19 @@ def _write(path, objs):
     if ext:
         doc['extensionsUsed'] = sorted(ext)
     if images:
-        doc['images'] = [{'uri': i, 'mimeType': 'image/jpeg'} for i in images]
+        doc['images'] = [{'uri': i, 'mimeType': 'image/png' if i.endswith('png') else 'image/jpeg'} for i in images]
         doc['samplers'] = [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]
         doc['textures'] = [{'sampler': 0, 'source': i} for i in range(len(images))]
     js = json.dumps(doc, separators=(',', ':')).encode()
     js += b' '*(-len(js) % 4)
     path.write_bytes(raw[:8]+pack.pack('<III', 20+len(js)+len(rest), len(js), 0x4E4F534A)+js+rest)
     return [i[3:] for i in images]
+
+
+def _count(path):
+    raw = path.read_bytes()
+    doc = json.loads(raw[20:20+pack.unpack_from('<I', raw, 12)[0]])
+    return sum(doc['accessors'][p['indices']]['count'] for m in doc['meshes'] for p in m['primitives'])//3
 
 
 def _row(key, file, tris, tex, text, **more):
@@ -642,8 +678,10 @@ def export(key, text, lod=None):
                 m = o.modifiers.new('d', 'DECIMATE')
                 m.ratio = goal/have
                 bpy.ops.object.modifier_apply(modifier='d')
-        few = sum(len(o.data.polygons) for o in less)
-        _row(key+'.lod1', file+'.lod1.glb', few, _write(sk.art/(file+'.lod1.glb'), less), text+', from afar')
+        far = sk.art/(file+'.lod1.glb')
+        tex = _write(far, less)
+        few = _count(far)                            # the export drops what the decimation flattened
+        _row(key+'.lod1', file+'.lod1.glb', few, tex, text+', from afar')
         for o in less:
             bpy.data.objects.remove(o)
         print(f'KIT {_kit}.{key}: {tris} triangles, lod1 {few}, {len(_solids)} solids, {len(_points)} points')

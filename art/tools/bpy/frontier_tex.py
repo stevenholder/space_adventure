@@ -228,7 +228,30 @@ def write(name, a, data):
     bpy.data.images.remove(img)
 
 
-SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves]
+def shell():
+    """Cast ceramic panels, 2 x 2 m, half a panel on in every other row: smooth, rain-streaked, green at the foot."""
+    u, v = U*4, V*4
+    row = np.floor(v/2)
+    uu = u+row % 2*1.
+    joint = np.minimum(gap(uu, 2.), gap(v, 2.))
+    seam = step(.016, .006, joint)
+    lip = step(.07, .015, joint)
+    big, mid, fine = noise(101, 3), noise(102, 16), noise(103, 220, .8)
+    tint = np.sin(np.floor(uu/2)*12.7+row*41.3)*.02
+    pock = step(.955, .985, noise(104, 120, 1.2))*step(.5, .8, mid)
+    chip = step(.05, .0, joint)*step(.87, .92, noise(105, 45, 1.4))
+    pin = step(1.1, .8, dots(uu, v, 2., 2., .03, .2, .2))
+    wet = np.maximum(runs(107, 1., .5), .75*runs(109, .5, .35))
+    foot = step(.2, .0, V+.14*(mid-.5))
+    c = .93+tint+.07*(big-.5)+.05*(mid-.5)+.025*(fine-.5)
+    c = c*(1-.55*seam)*(1-.12*lip*mid)*(1-.18*pock)*(1-.25*chip)*(1-.3*pin)
+    rgb = tone(c, np.clip(.4*wet+.1*step(.6, .95, big), 0, .6), (.47, .43, .35))
+    rgb = lay(rgb, np.clip(.38*foot*(.4+mid), 0, .5), (.36, .38, .26))
+    height = .6-.55*seam-.06*lip-.12*pock-.3*chip-.25*pin+.012*fine+.03*mid
+    return rgb, height, .5+.12*(mid-.5)+.12*wet+.15*foot, 0*c, 1-.55*seam, 4
+
+
+SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell]
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for sheet in SHEETS:
