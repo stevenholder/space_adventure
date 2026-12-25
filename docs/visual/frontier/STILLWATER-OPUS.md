@@ -2,7 +2,7 @@
 
 We are continuing development of Sunward Divide.
 
-The complete Contested Frontier world design, implementation handoff, strategic map, placement data, and concept artwork were merged into main through PR #520.
+The initial Contested Frontier design landed in PR #520. The site packages below extend that design. Check the current code, open issues and any work already underway before editing. Continue from the first unfinished milestone and preserve existing implementation work.
 
 Your task is to begin implementing the contested planet, starting with the Stillwater region.
 
@@ -34,7 +34,21 @@ Read these files in their entirety before making architectural decisions.
 - docs/visual/WORLD_BIBLE.md
 - docs/visual/FACTIONS.md
 
-Review ALL WebP concept artwork in docs/visual/frontier/ visually, including the strategic map and field map.
+Review the strategic and field maps, the Stillwater crossing and the approach sheets visually. Use the wider faction galleries for continuity as you work on each site.
+
+### Site packages and placement order
+
+| Work | Open first | Placement data |
+|---|---|---|
+| X1 bridge, lake and relay | [Stillwater](stillwater/README.md) | [X1 local coordinates](stillwater/site.json) |
+| First playable routes and secondary sites | [Stillwater approaches](approaches/README.md) | [Approach layouts](approaches/layouts.json) |
+| Three capitals and their stations | [Landing and deck surveys](capitals/README.md) | [Proposed districts](capitals/districts.json) |
+| Twelve towns | [Town atlas](towns/README.md) | [Ten additional layouts](towns/layouts.json) |
+| Six depots, six camps and six outposts | [Field site atlas](posts/README.md) | [Fourteen additional layouts](posts/layouts.json) |
+
+Use [world.json](world.json) for strategic IDs, neighbours and planet coordinates. Use the local plans for proposed footprints in metres east and north of each centre. Keep C2, C6, C10, L1, L5 and L9 in the approach dataset. The other galleries link back to those sheets. Avoid spawning a site twice.
+
+Preserve existing landing and station data when interpreting the capital studies. Paintings guide materials, silhouettes and sight lines. If a painting adds buildings or changes the route, follow the dimensioned plan and verify clearance in engine. The wider galleries are references for later expansion. Keep the initial implementation within section 3.
 
 Pay particular attention to these files.
 
