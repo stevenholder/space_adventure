@@ -8,9 +8,8 @@
 //     from game-login and sends it as a bearer (Phase 16);
 //   - every mutating route requires the X-Requested-With header, which a
 //     cross-site form cannot set (CSRF);
-//   - login and register ride a per-IP token bucket (its own small copy —
-//     the gatekeeper's is unexported in another package, and two tiny
-//     limiters beat an export coupling the web to the WS gateway);
+//   - login and register ride a token bucket per address (gate.ClientIP), and
+//     the routes that ask for the password again one per account;
 //   - passwords are argon2id at rest and never logged.
 
 package web
@@ -22,16 +21,16 @@ import (
 	"errors"
 	"io/fs"
 	"log"
-	"net"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"space-adventure/server/data"
+	"space-adventure/server/internal/gate"
 	"space-adventure/server/internal/mesh"
+	"space-adventure/server/internal/rate"
 	"space-adventure/server/internal/server"
 	"space-adventure/server/internal/store"
 )
@@ -100,18 +99,12 @@ type Handler struct {
 	// (server.EditCharacter). mesh.ErrHeld: it could not be.
 	Edit func(ctx context.Context, token, name, hair, skin, suit, bodyID string) error
 
-	mu   sync.Mutex
-	rate map[string]*loginBucket
-}
-
-type loginBucket struct {
-	tokens float64
-	last   time.Time
+	tries *rate.Keyed // at a password: by address, and by account once signed in
 }
 
 // Mount registers every route on mux.
 func (h *Handler) Mount(mux *http.ServeMux) {
-	h.rate = make(map[string]*loginBucket)
+	h.tries = rate.NewKeyed(0.2, 5)
 	site, _ := fs.Sub(siteFS, "site")
 	mux.Handle("/", pagesOnSiteHost(siteCache(http.FileServer(http.FS(site)))))
 
@@ -124,8 +117,8 @@ func (h *Handler) Mount(mux *http.ServeMux) {
 	mux.HandleFunc("/api/me", h.withAccount(h.me))
 	mux.HandleFunc("/api/characters", h.characters)
 	mux.HandleFunc("/api/characters/", h.character) // /api/characters/<token>
-	mux.HandleFunc("/api/password", h.mutating(h.withAccount(h.password)))
-	mux.HandleFunc("/api/delete", h.mutating(h.withAccount(h.deleteAccount)))
+	mux.HandleFunc("/api/password", h.mutating(h.withAccount(h.asksPassword(h.password))))
+	mux.HandleFunc("/api/delete", h.mutating(h.withAccount(h.asksPassword(h.deleteAccount))))
 }
 
 // siteCache lets browsers and the CDN keep art and fonts for a day, and
@@ -190,32 +183,26 @@ func csrf(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// limited is the login/register bucket: burst 5, refill 1 per 5 s per IP.
+// limited is the login/register bucket: burst 5, refill 1 per 5 s per address.
 func (h *Handler) limited(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip := webClientIP(r)
-		h.mu.Lock()
-		b := h.rate[ip]
-		now := time.Now()
-		if b == nil {
-			b = &loginBucket{tokens: 5, last: now}
-			h.rate[ip] = b
-		}
-		b.tokens += now.Sub(b.last).Seconds() * 0.2
-		if b.tokens > 5 {
-			b.tokens = 5
-		}
-		b.last = now
-		ok := b.tokens >= 1
-		if ok {
-			b.tokens--
-		}
-		h.mu.Unlock()
-		if !ok {
+		if !h.tries.Allow(gate.ClientIP(r), time.Now()) {
 			http.Error(w, "slow down", http.StatusTooManyRequests)
 			return
 		}
 		next(w, r)
+	}
+}
+
+// asksPassword is the same bucket for the routes that ask a signed-in caller for
+// the password again, per account: a session alone must not get to guess it.
+func (h *Handler) asksPassword(next func(http.ResponseWriter, *http.Request, accountCtx)) func(http.ResponseWriter, *http.Request, accountCtx) {
+	return func(w http.ResponseWriter, r *http.Request, a accountCtx) {
+		if !h.tries.Allow("account "+a.id, time.Now()) {
+			http.Error(w, "slow down", http.StatusTooManyRequests)
+			return
+		}
+		next(w, r, a)
 	}
 }
 
@@ -253,23 +240,6 @@ func bearer(r *http.Request) string {
 		return strings.TrimSpace(a[len(prefix):])
 	}
 	return ""
-}
-
-// webClientIP mirrors the gatekeeper's rule: CF-Connecting-IP, else the
-// LAST X-Forwarded-For hop, else RemoteAddr. Same reasoning, same order.
-func webClientIP(r *http.Request) string {
-	if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
-		return cf
-	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[len(parts)-1])
-	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 // ---- handlers --------------------------------------------------------------
