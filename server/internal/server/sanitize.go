@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -29,8 +30,9 @@ func SanitizeName(raw string, id uint32) string {
 	return s
 }
 
-// stripControls drops invalid UTF-8 bytes and ASCII/C1 control characters
-// (NUL included), keeping everything else. Shared by names and chat lines
+// stripControls drops invalid UTF-8 bytes, control characters (NUL included)
+// and what shows as nothing yet changes the text around it: zero-width and
+// blank characters, direction marks, line separators. It keeps everything else. Shared by names and chat lines
 // (GDD "Chat (Phase 20)"): nothing a client sends reaches another client
 // with a control character in it.
 func stripControls(raw string) string {
@@ -42,8 +44,7 @@ func stripControls(raw string) string {
 			i++ // invalid byte: drop
 			continue
 		}
-		// ASCII controls + C1 controls.
-		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
+		if unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Other_Default_Ignorable_Code_Point) {
 			i += size
 			continue
 		}

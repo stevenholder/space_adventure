@@ -7,6 +7,7 @@ import (
 	"space-adventure/server/internal/protocol"
 	"space-adventure/server/internal/sim"
 	"space-adventure/server/internal/store"
+	"space-adventure/server/internal/terrain"
 )
 
 // TestLootDropReachesWorld: a dead NPC must produce a loot entity in the world.
@@ -72,6 +73,34 @@ func TestLootInteraction(t *testing.T) {
 	}
 	if n, _, why := s.lootLocked(c, p, lootRequest{Target: id, Action: "all"}, nil); n != 0 || why != "gone" || len(p.Inventory) != 1 || p.Inventory[0].Qty != 2 {
 		t.Fatal("duplicate pickup", p.Inventory)
+	}
+}
+
+// What a player put down trains nobody who picks it up.
+func TestDropTrainsNoScavenging(t *testing.T) {
+	s, _ := newTestServer(t)
+	c := &client{entity: &entity{}}
+	c.entity.State.Pos = sim.Vec(terrain.Normalize(terrain.Vec{1, 0, 0}).Scale(s.terrain.SampleRadius(terrain.Vec{1, 0, 0})))
+	pick := func(id uint32) int64 {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		e := s.world.Ents[id]
+		e.Data.(*sim.LootState).HoldTicks = 0
+		c.entity.State.Pos = sim.Vec(e.Pos)
+		c.xpPending = nil
+		if n, _, why := s.lootLocked(c, &store.Player{}, lootRequest{Target: id, Action: "all"}, nil); n != 3 {
+			t.Fatal(n, why)
+		}
+		return c.xpPending["scavenging"]
+	}
+	if xp := pick(s.dropAhead(c, store.Stack{Item: "ammo.cell", Qty: 3})); xp != 0 {
+		t.Errorf("a player's drop trained %d", xp)
+	}
+	s.mu.Lock()
+	id := sim.DropStack(s.world, "ammo.cell", 3, [3]float64(c.entity.State.Pos), s.nextWorldID, sim.StepCtx{})
+	s.mu.Unlock()
+	if pick(id) == 0 {
+		t.Error("found loot trained nothing")
 	}
 }
 

@@ -292,6 +292,9 @@ func (s *Server) dropAhead(c *client, st store.Stack) uint32 {
 	ground := sim.Vec(at).Scale(s.terrain.SampleRadius(at))
 	ctx := sim.StepCtx{World: s.world, Events: &s.pendingEvents}
 	id := sim.DropInstance(s.world, st, [3]float64(ground), s.nextWorldID, ctx)
+	if e := s.world.Ents[id]; e != nil {
+		e.Data.(*sim.LootState).Dropped = true
+	}
 	s.syncWorldEnts()
 	return id
 }

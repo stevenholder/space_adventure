@@ -2008,10 +2008,10 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 		wornAfter = wornOf(p.Equipped)
 		creditsAfter = p.Credits
 	})
-	// Commerce trains on credits MOVED at a shop (Phase 11) — buys today,
-	// sells when selling exists.
+	// Commerce trains on credits MOVED at a shop (Phase 11). A buyback only
+	// undoes a sale.
 	if result.Status == protocol.StatusOK && creditsBefore != creditsAfter &&
-		(req.Opcode == protocol.OpShopBuy || req.Opcode == protocol.OpShopSell || req.Opcode == protocol.OpShopBuyback) {
+		(req.Opcode == protocol.OpShopBuy || req.Opcode == protocol.OpShopSell) {
 		if per := s.reg.Awards.CommerceXPPer5cr; per > 0 {
 			moved := creditsAfter - creditsBefore
 			if moved < 0 {

@@ -2991,8 +2991,8 @@ Phase 22's refinery (Construction greyed until Phase 23).
 | **Athletics** | metres sprinted (1 XP/10 m), jumps landed (1 XP) | +0.15% sprint speed | — |
 | **Driving** | metres driven as the driver (1 XP/10 m) | +0.3% rover accel | future vehicle tiers |
 | **Piloting** | metres flown as pilot (1 XP/10 m), clean landings (+50) | +0.3% ship handling | future ship tiers |
-| **Scavenging** | loot pickups (10 XP × qty) | +0.3% extra-roll chance on loot tables | rare-drop table at 30 |
-| **Commerce** | credits moved at shops (1 XP / 5 cr, buy or sell) | −0.2% buy prices (cap −19.6%) | future vendor stock tiers |
+| **Scavenging** | loot pickups (10 XP × qty; not what a player dropped) | +0.3% extra-roll chance on loot tables | rare-drop table at 30 |
+| **Commerce** | credits moved at shops (1 XP / 5 cr, buy or sell; not a buyback) | −0.2% buy prices (cap −19.6%) | future vendor stock tiers |
 | **Recon** | first discovery of each POI (+250, permanent per player), scout missions (+100) | +0.5% discovery range (84 m × (1 + bonus): first-visit XP and scout missions; "inside a discovered POI" stays 84 m) | — |
 | **Mining** | Phase 12: node yields (node `xp`) | −0.5% channel time | nodes by `level` |
 | **Salvaging** | Phase 12: wreck yields (node `xp`) | −0.5% channel time | nodes by `level` |
@@ -4317,7 +4317,7 @@ to pick it up.
 | `channel_keep` | 2.5 | m — the pair may drift this far |
 | `channel_still` | 0.5 | m — the channeller may shift this far (unless the item says `moving`) |
 | revive, bare hands | 4 s → 25 % | — anyone can revive |
-| revive, medkit | 2 s → 60 % | — consumed on success |
+| revive, medkit | 2 s → 60 % | — consumed on success; no longer in the bag at the end, no revive |
 | revive, stim (`consumable.stim`) | 1 s → 40 %, on the move | — chemistry 5, 2 leather + 2 parts → 2 |
 | `execute` | 2.0 | s — PvP rules apply |
 | NPC bleed | 8 | s — humanoid NPCs only; any hit finishes |
