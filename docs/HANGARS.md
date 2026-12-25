@@ -121,7 +121,7 @@ floor. A ship on the lift has its gear down, canopy shut and engines off.
 
 | Port | Pads with a lift | |
 |---|---|---|
-| Haven Port | the 4 berths; **8 wanted**, see below | first |
+| Haven Port | the 4 berths; no more for now (owner, 2026-12-25) | first |
 | Stations (Haven Station, the three planets', the three over the contested planet) | the pads but the shuttle's (02): 4 | first |
 | Capitals of Tidemark, Cinderbank and Ilex, outposts of the contested planet | the pads but the shuttle's: 3 | second |
 | Breakwater, Kiln, Canopy on Haven | none today: a place for 1 or 2 each | third |
@@ -132,9 +132,9 @@ its lifts, a vehicle left there follows the 7 days, as everywhere.
 **How many are enough.** An estimate, to be measured: 8 s up, some 15 s to walk there and
 climb in, 3 s to leave, 3 s for the empty plate to go back: about 30 s for each ship, 2 a
 minute from each lift. Haven takes at most 64 players ([PLAYER-LIMITS](PLAYER-LIMITS.md)).
-If all of them want a ship at once, as after a release, 4 lifts need 8 minutes and 8 lifts
-need 4. The field inside the port wall is full, so 4 more berths need the wall moved out:
-part of H5, and it needs a picture first.
+If all of them want a ship at once, as after a release, Haven Port's 4 lifts need about 8
+minutes. That is accepted for now. More berths would need the port wall moved out, as the
+field inside it is full; H6 says whether the line is a trouble in play.
 
 ## The record
 
@@ -186,7 +186,7 @@ One issue and one pull request each.
 | H2 | ports as data in `defs`, the kiosk's model, the column; no change to play | |
 | H3 | the server's rules, the line, the lift's box in both simulations, harness `t70` | H2 |
 | H4 | the client: the tab, the kiosk's screen, the lift where players see it, sounds, pictures of the ground vehicles | H1, H2 |
-| H5 | the other ports: lifts at the capitals and outposts, a place at each of Haven's bases, 8 berths at Haven Port | H3, H4 |
+| H5 | the other ports: lifts at the capitals and outposts, a place at each of Haven's bases | H3, H4 |
 | H6 | the load test of #509 again with stored ships | H3 |
 
 **H3 and H4 go live together.** With H3 alone a player finds no ship at the port and has no
@@ -205,7 +205,7 @@ way to ask for it.
 | C288 | One that nobody takes within 2 minutes goes down again, and the pad is free |
 | C289 | Two clients see the same lift at the same moment, one that arrives in the middle of it too |
 | C290 | A build from before reads a database with stored vehicles, and they stand at the port |
-| C291 | With 470 owners' ships stored, 64 pilots who order at once at Haven Port are all off within 5 minutes |
+| C291 | With 470 owners' ships stored, 64 pilots who order at once at Haven Port are all off within 10 minutes, in the order they asked |
 
 ## Not in this
 
