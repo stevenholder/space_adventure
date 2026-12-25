@@ -111,6 +111,9 @@ namespace SpaceAdventure.Game
         public Node3D DashBar;
         public bool DashLooked;
 
+        /// <summary>A vehicle's wheels, of the model that is up; null until one is.</summary>
+        internal VehicleWheels Wheels;
+
         /// <summary>
         /// The most health this entity has ever been seen with. Entities spawn
         /// and respawn at full, so the high-water mark IS the maximum.
@@ -1085,6 +1088,17 @@ namespace SpaceAdventure.Game
                 view.Anim?.Sit(clip);
                 if (view.Held != null) view.Held.Visible = clip == "sit_armed";
                 if (view.IsSelf) HideOwnHead(view);
+            }
+        }
+
+        /// <summary>Rolls and steers every vehicle's wheels. Like PlaceSeated: after the vehicles are placed for the frame.</summary>
+        public void TurnWheels()
+        {
+            foreach (EntityView view in _views.Values)
+            {
+                if (view.Type != EntityType.Vehicle || view.Model == null || view.Root == null) continue;
+                if (view.Wheels?.Model != view.Model) view.Wheels = new VehicleWheels(view.Model);
+                view.Wheels.Step(view.Root.GlobalTransform, Clock.Dt);
             }
         }
 
