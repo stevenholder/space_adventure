@@ -366,7 +366,6 @@
     { "asset": "haven.breakwater.causeway", "pos": [24, 2.4, -14], "yaw": 180 },
     { "asset": "haven.breakwater.seagate", "pos": [24, 2.4, -17.9], "yaw": 180 },
     { "asset": "haven.breakwater.refuge", "pos": [35.9, 2.4, -19], "yaw": 180 },
-    { "asset": "haven.breakwater.departures", "pos": [29.7, 2.4, -18.5], "yaw": 225 },
     { "asset": "haven.breakwater.rescue", "pos": [24, 2.4, -22.7], "yaw": 0 },
     { "asset": "haven.breakwater.cot", "pos": [27.4, 2.4, -22.4], "yaw": 90 },
     { "asset": "haven.breakwater.towerboard", "pos": [32, 0, 11.6], "yaw": 270 },

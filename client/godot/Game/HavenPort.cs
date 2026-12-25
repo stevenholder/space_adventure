@@ -211,20 +211,15 @@ internal sealed class HavenPort
                 Light(new(0,3.7f,0),"ffdfa6",1.9f,5.5f);
                 foreach (int side in new[]{-1,1}) Light(new(2.98f*side,5.6f,0),"ff9e38",1.3f,3);
                 break;
-            case "breakwater.departures":
-                foreach (int face in new[]{-1,1})
-                {
-                    Sign("HAVEN PORT SHUTTLE",2.86f,.255f*face,.3f,"fff1d8");
-                    Status(2.46f,.255f*face,.25f,"compact");
-                }
-                break;
             case "breakwater.towerboard":
                 Sign("HAVEN PORT SHUTTLE",4.68f,3.83f,.28f,"fff1d8");
                 Status(4.21f,3.83f,.31f,"compact");
                 Light(new(0,5,4.6f),"ffdfa6",1.4f,4);
                 break;
             case "breakwater.refuge":
-                Sign("ALL ABOARD, NO ONE LEFT",3.1f,2.13f,.3f,"fff1d8");
+                Sign("ALL ABOARD, NO ONE LEFT",3.1f,2.13f,.27f,"fff1d8");
+                Sign("HAVEN PORT SHUTTLE",4.68f,2.07f,.38f,"fff1d8");
+                Status(4.02f,2.07f,.5f,"compact");
                 foreach (int side in new[]{-1,1}) Light(new(1.9f*side,2.5f,.3f),"ffe0ac",1.7f,4.6f);
                 break;
             case "breakwater.rescue":

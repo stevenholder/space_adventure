@@ -10569,20 +10569,10 @@
     {
       "id": "struct.breakwater.refuge",
       "file": "structs/breakwater_refuge.glb",
-      "tris": 1196,
+      "tris": 1452,
       "license": "CC0",
       "source": "tools/bpy/breakwater.py",
-      "description": "Waiting shelter with storm shutters and padded benches",
-      "author": "Space Adventure",
-      "pbr": true
-    },
-    {
-      "id": "struct.breakwater.departures",
-      "file": "structs/breakwater_departures.glb",
-      "tris": 512,
-      "license": "CC0",
-      "source": "tools/bpy/breakwater.py",
-      "description": "Two-sided departures board under a cobalt lintel",
+      "description": "Waiting shelter with storm shutters and the departures board as its raised front",
       "author": "Space Adventure",
       "pbr": true
     },

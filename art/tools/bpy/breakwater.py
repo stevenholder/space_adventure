@@ -767,23 +767,21 @@ for s in (-1,1):
 box(0,-1.68,1.36,.9,.16,2.5,blue,.03)
 mark(0,-1.79,1.5,.62,ivory)
 box(0,-1.67,.62,6.3,.08,.12,blue)
-emit('refuge','Waiting shelter with storm shutters and padded benches',80,50)
-
-# Departures board in the Compact's square frame. Live line by the client.
+# The departures board is the shelter's raised front. Live line by the client.
+box(0,1.72,4.24,5.6,.56,1.56,steel)
 for s in (-1,1):
-    box(s*1.6,0,.2,.52,.7,.5,steel,.05)
-    box(s*1.6,0,1.75,.3,.36,3.3,ivory,.03)
-    box(s*1.6,0,.56,.34,.42,.14,blue)
-box(0,0,2.72,3.74,.42,1.3,steel,.05)
-profile([(-2.1,3.32),(-2.1,3.56),(-1.9,3.72),(1.9,3.72),(2.1,3.56),(2.1,3.32)],0,.74,blue)
-for s in (-1,1):
-    box(0,s*.2,2.62,3.4,.1,.92,ink,.02)
-    box(0,s*.23,3.17,3.4,.07,.05,brass)
-    box(0,s*.26,2.13,3.4,.05,.06,mint)
-for s in (-1,1):
-    pole(s*1.6,0,3.72,.22,.1,glow)
-    pole(s*1.6,0,3.94,.05,.14,steel)
-emit('departures','Two-sided departures board under a cobalt lintel',80,64)
+    box(s*2.96,1.72,4.1,.44,.84,1.9,ivory)
+    box(s*2.96,1.72,3.42,.5,.9,.34,blue)
+    box(s*2.96,1.0,3.78,.16,1.1,.5,steel)
+    box(s*2.96,2.15,4.3,.1,.04,1.1,warm)
+    pole(s*2.96,1.72,5.3,.2,.1,glow)
+    box(s*1.4,1.4,4.24,2.4,.08,1.0,ivory)
+box(0,2.01,4.2,5.3,.06,1.3,ink)
+box(0,2.05,4.46,5.0,.04,.04,brass)
+box(0,2.06,3.58,5.3,.06,.06,mint)
+profile([(-3.3,4.98),(-3.3,5.18),(-3.1,5.34),(3.1,5.34),(3.3,5.18),(3.3,4.98)],1.72,1.0,blue)
+box(0,2.14,4.95,4.8,.12,.05,warm)
+emit('refuge','Waiting shelter with storm shutters and the departures board as its raised front',80,50)
 
 # The board on the quay, an oriel on the lookout tower over its door. The origin is the
 # tower's middle; +Y looks out of the door.

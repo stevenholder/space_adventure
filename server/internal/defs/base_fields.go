@@ -92,11 +92,7 @@ func fitBaseField(z Zone) Zone {
 			box(-2.18, 1.95, 1.62, 2.1, 1.5, .16)
 			box(0, .5, -1.05, 6.4, 1.1, .7)
 			box(0, 3.1, 0, 7.6, .8, 3.9)
-		case "haven.breakwater.departures":
-			for _, k := range []float64{-1, 1} {
-				box(1.6*k, 1.75, 0, .5, 3.7, .7)
-			}
-			box(0, 2.9, 0, 4.2, 1.6, .74)
+			box(0, 4.4, 1.72, 6.5, 1.9, 1) // the board
 		case "haven.breakwater.towerboard":
 			box(0, 4.65, 3.36, 4, 2.1, 1.1)
 		case "haven.breakwater.rescue":
