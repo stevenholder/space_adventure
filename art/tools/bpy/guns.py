@@ -364,4 +364,5 @@ def main():
         print("GUN", item, {o.name: bi.tris(o) for o in groups}, os.path.getsize(out) // 1024, "KB")
 
 
-main()
+if __name__ == "__main__":
+    main()
