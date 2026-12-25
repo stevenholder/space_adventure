@@ -11,7 +11,8 @@
 #   2. an applied record exists (else ownership cannot be established);
 #   3. applied generation != baseline generation and applied revision !=
 #      baseline revision (this run's write changed the template -- not a
-#      no-op);
+#      no-op; the applied record exists only if the API server listed the
+#      template among the fields OUR write changed, #159);
 #   4. current revision == applied revision AND current generation ==
 #      applied generation (the deployment has not moved on since: no
 #      restart, scale, pause or template change by anyone else);

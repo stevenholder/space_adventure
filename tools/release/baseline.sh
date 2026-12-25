@@ -13,6 +13,10 @@
 # (--response, from apply.sh) explains everything:
 #   * the response generation is the baseline's (a no-op write) or the
 #     baseline's + 1 (our write, and nobody else's in between);
+#   * if it is the baseline's + 1, the response also says that OUR write
+#     changed the pod template (apply.sh, "template"). If it does not, the
+#     + 1 is somebody's restart, scale or edit from just before an unchanged
+#     write of ours, or a change of ours that made no revision (#159);
 #   * once the controller has settled (observedGeneration >= generation),
 #     metadata.generation EQUALS the response generation -- higher means
 #     someone wrote after us (a restart, scale, edit), and that state is
@@ -59,6 +63,9 @@ if [ "$AFTER" = true ]; then
     IFS=$'\t' read -r _ b_gen _ <<<"$base"
     if [ "$resp" -ne "$b_gen" ] && [ "$resp" -ne $((b_gen + 1)) ]; then
       no "our write returned generation $resp, baseline was $b_gen: another write landed between the baseline and ours"; continue
+    fi
+    if [ "$resp" -ne "$b_gen" ] && [ "$(awk -F'\t' -v d="$d" '$1 == d { print $3 }' "$RESPF")" != template ]; then
+      no "our write did not change the pod template, yet the generation went from $b_gen to $resp: a revision made meanwhile is somebody else's"; continue
     fi
     if ! st=$(read_settled_state "$d"); then no "did not settle (observedGeneration < generation, or no revision with its template yet: is the old pod still stopping?) or could not be read"; continue; fi
     IFS=$'\t' read -r rev gen img <<<"$st"

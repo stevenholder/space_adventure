@@ -16,8 +16,12 @@ mkdir -p "$S" "$T/bin"
 cat >"$T/bin/kubectl" <<'EOF'
 #!/usr/bin/env bash
 # Stub. State: $S/rev $S/img $S/gen $S/rv (resourceVersion, bumped by every
-# write), $S/revs ("rev image" per revision; the ReplicaSets are one per
-# image, carrying the latest revision that used it, as the controller does).
+# write), $S/rst (the template's restartedAt, "-" if never restarted), $S/revs
+# ("rev image restartedAt" per revision; the ReplicaSets are one per pod
+# TEMPLATE, so a restart of the same image is a ReplicaSet of its own, each
+# carrying the latest revision that used it, as the controller does).
+# A write that changes the template is recorded under its --field-manager in
+# the response's managedFields, and only if --show-managed-fields asks for it.
 # Scenario: $S/status (one verdict per `rollout status` call: ok, timeout,
 # connerr; empty = ok), $S/getfail (number of failing `get`s, or always),
 # $S/undo (ok, fail, wrongimage: what the guarded patch does), $S/race
@@ -34,6 +38,29 @@ while [ $# -gt 0 ]; do
 done
 echo "${args[*]}" >>"$S/calls"
 bump() { echo $(( $(cat "$S/rv") + 1 )) >"$S/rv"; }
+# newtpl <image> <restartedAt>: a write that changes the pod template.
+newtpl() {
+  local n=$(( $(cat "$S/rev") + 1 ))
+  echo "$n" >"$S/rev"; echo "$1" >"$S/img"; echo "$2" >"$S/rst"; echo "$n $1 $2" >>"$S/revs"
+  echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; bump
+}
+# respond <changed: true|false>: the Deployment as the API answers our write.
+respond() {
+  python3 - "$S" "$1" "${args[@]}" <<'PY1'
+import json, os, sys
+S, changed, args = sys.argv[1], sys.argv[2] == "true", sys.argv[3:]
+md = {"name": "server", "generation": int(open(os.path.join(S, "gen")).read())}
+mf = [{"manager": "kubectl-rollout", "operation": "Update", "fieldsV1": {"f:spec": {"f:template": {}}}}]
+who = [a.split("=", 1)[1] for a in args if a.startswith("--field-manager=")] or ["kubectl-client-side-apply"]
+if changed:
+    mf.append({"manager": who[0], "operation": "Update", "fieldsV1": {"f:spec": {"f:template": {"f:spec": {}}}}})
+elif os.path.exists(os.path.join(S, "speconly")):
+    mf.append({"manager": who[0], "operation": "Update", "fieldsV1": {"f:spec": {"f:replicas": {}}}})
+if "--show-managed-fields" in args:
+    md["managedFields"] = mf
+print(json.dumps({"kind": "Deployment", "metadata": md}))
+PY1
+}
 pop() { local f=$S/$1 v; v=$(head -1 "$f" 2>/dev/null); [ -f "$f" ] && sed -i 1d "$f"; echo "${v:-$2}"; }
 case "${args[0]} ${args[1]}" in
   "get deploy/"*)
@@ -41,8 +68,8 @@ case "${args[0]} ${args[1]}" in
       g=$(cat "$S/getfail" 2>/dev/null || echo 0)
       if [ "$g" = always ]; then echo "The connection to the server was refused" >&2; exit 1; fi
       if [ "$g" -gt 0 ]; then echo $((g - 1)) >"$S/getfail"; echo "The connection to the server was refused" >&2; exit 1; fi
-      printf '{"kind":"Deployment","metadata":{"name":"server","uid":"uid-server","resourceVersion":"%s","generation":%s,"annotations":{"deployment.kubernetes.io/revision":"%s"}},"spec":{"replicas":1,"template":{"metadata":{"labels":{"app.kubernetes.io/name":"server"}},"spec":{"containers":[{"name":"server","image":"%s"}]}}},"status":{"observedGeneration":%s}}\n' \
-        "$(cat "$S/rv")" "$(cat "$S/gen")" "$(cat "$S/rev")" "$(cat "$S/img")" "$(cat "$S/gen")"
+      printf '{"kind":"Deployment","metadata":{"name":"server","uid":"uid-server","resourceVersion":"%s","generation":%s,"annotations":{"deployment.kubernetes.io/revision":"%s"}},"spec":{"replicas":1,"template":{"metadata":{"labels":{"app.kubernetes.io/name":"server"},"annotations":{"restartedAt":"%s"}},"spec":{"containers":[{"name":"server","image":"%s"}]}}},"status":{"observedGeneration":%s}}\n' \
+        "$(cat "$S/rv")" "$(cat "$S/gen")" "$(cat "$S/rev")" "$(cat "$S/rst")" "$(cat "$S/img")" "$(cat "$S/gen")"
       exit 0
     fi
     g=$(cat "$S/getfail" 2>/dev/null || echo 0)
@@ -83,17 +110,17 @@ S = sys.argv[1]
 rd = lambda f: open(os.path.join(S, f)).read().split() if os.path.exists(os.path.join(S, f)) else []
 latest = {}
 for line in open(os.path.join(S, "revs")):
-    rev, img = line.split()
-    latest[img] = rev
+    rev, img, rst = line.split()
+    latest[img, rst] = rev
 items = []
-for img, rev in latest.items():
+for (img, rst), rev in latest.items():
     if rev in rd("rsgone"):
         continue
     if rev in rd("rsbad"):
         img = "x/other:zzz"
     items.append({"kind": "ReplicaSet", "metadata": {"name": f"server-h{rev}", "annotations": {"deployment.kubernetes.io/revision": rev},
                   "ownerReferences": [{"kind": "Deployment", "name": "server", "uid": "uid-server"}]},
-                  "spec": {"template": {"metadata": {"labels": {"app.kubernetes.io/name": "server", "pod-template-hash": f"h{rev}"}},
+                  "spec": {"template": {"metadata": {"labels": {"app.kubernetes.io/name": "server", "pod-template-hash": f"h{rev}"}, "annotations": {"restartedAt": rst}},
                                         "spec": {"containers": [{"name": "server", "image": img}]}}}})
 # someone else's ReplicaSet with the same revision number: never chosen
 items.append({"kind": "ReplicaSet", "metadata": {"name": "other-1", "annotations": {"deployment.kubernetes.io/revision": "1"},
@@ -107,16 +134,15 @@ PY2
     # precondition) and replaces /spec/template. Refused with 409 Conflict
     # if the object changed since that resourceVersion, as the API does.
     pf=""; for ((i = 2; i < ${#args[@]}; i++)); do [ "${args[i]}" = --patch-file ] && pf=${args[i+1]}; done
-    read -r prv pimg hashlabel < <(python3 -c '
+    read -r prv pimg hashlabel prst < <(python3 -c '
 import json, sys
 p = json.load(open(sys.argv[1]))
 rv = [o["value"] for o in p if o["path"] == "/metadata/resourceVersion"]
 t = [o["value"] for o in p if o["path"] == "/spec/template"][0]
-print(rv[0] if rv else "-", t["spec"]["containers"][0]["image"], "pod-template-hash" in t["metadata"].get("labels", {}))' "$pf")
+print(rv[0] if rv else "-", t["spec"]["containers"][0]["image"], "pod-template-hash" in t["metadata"].get("labels", {}), t["metadata"]["annotations"]["restartedAt"])' "$pf")
     echo "$prv $hashlabel" >>"$S/precond"
     if [ -f "$S/race" ]; then
-      rm -f "$S/race"; r=$(( $(cat "$S/rev") + 1 )); echo "$r" >"$S/rev"; echo "$r $(cat "$S/img")" >>"$S/revs"
-      echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; bump
+      rm -f "$S/race"; newtpl "$(cat "$S/img")" race
     fi
     sr=$(cat "$S/statusrace" 2>/dev/null || echo 0)
     if [ "$sr" -gt 0 ]; then echo $((sr - 1)) >"$S/statusrace"; bump; fi
@@ -126,26 +152,27 @@ print(rv[0] if rv else "-", t["spec"]["containers"][0]["image"], "pod-template-h
       echo 'Error from server (Conflict): Operation cannot be fulfilled on deployments.apps "server": the object has been modified; please apply your changes to the latest version and try again' >&2; exit 1
     fi
     [ "$mode" = wrongimage ] && pimg=someone/else:zzz
-    new=$(( $(cat "$S/rev") + 1 ))
-    echo "$new" >"$S/rev"; echo "$pimg" >"$S/img"; echo "$new $pimg" >>"$S/revs"
-    echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; bump
+    newtpl "$pimg" "$prst"
     echo "deployment.apps/server patched" ;;
   "set image")
     # set image deploy/x c=IMG -o json: the API's response is the patched
     # Deployment; NOTHING when the image is already set (as real kubectl).
     want=${args[3]#*=}
     [ "$want" = "$(cat "$S/img")" ] && exit 0
-    new=$(( $(cat "$S/rev") + 1 )); g=$(( $(cat "$S/gen") + 1 ))
-    echo "$new" >"$S/rev"; echo "$want" >"$S/img"; echo "$new $want" >>"$S/revs"; echo "$g" >"$S/gen"; bump
-    if [ -f "$S/garbage" ]; then echo "not json"; else printf '{"kind":"Deployment","metadata":{"name":"server","generation":%s}}\n' "$g"; fi ;;
+    newtpl "$want" "$(cat "$S/rst")"
+    if [ -f "$S/garbage" ]; then echo "not json"; else respond true; fi ;;
   "apply -k")
     # apply -k DIR -o json: a List of every object with its stored
-    # generation; changes the image only if $S/applyimg says so.
+    # generation; changes the image only if $S/applyimg says so, and only
+    # the spec outside the template (a new generation, no revision) if
+    # $S/speconly exists.
+    changed=false
     if [ -f "$S/applyimg" ] && [ "$(cat "$S/applyimg")" != "$(cat "$S/img")" ]; then
-      new=$(( $(cat "$S/rev") + 1 )); echo "$new" >"$S/rev"; cat "$S/applyimg" >"$S/img"; echo "$new $(cat "$S/applyimg")" >>"$S/revs"
+      newtpl "$(cat "$S/applyimg")" "$(cat "$S/rst")"; changed=true
+    elif [ -f "$S/speconly" ]; then
       echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; bump
     fi
-    printf '{"kind":"List","items":[{"kind":"Service","metadata":{"name":"server"}},{"kind":"Deployment","metadata":{"name":"server","generation":%s}}]}\n' "$(cat "$S/gen")" ;;
+    printf '{"kind":"List","items":[{"kind":"Service","metadata":{"name":"server"}},%s]}\n' "$(respond $changed)" ;;
   "rollout history"|"get pods") echo "(stub ${args[0]} ${args[1]})" ;;
   "run "*) cat "$S/smoke" 2>/dev/null ;;
   *) echo "stub: unexpected: ${args[*]}" >&2; exit 9 ;;
@@ -163,8 +190,8 @@ RP=$T/response.tsv
 # fresh <rev> <img> [<rev> <img>]...: the deployment's history; the last
 # pair is current. Then baseline it at revision 1 unless told otherwise.
 fresh() {
-  rm -rf "$S" && mkdir -p "$S"; : >"$S/revs"; echo 3 >"$S/gen"; echo 100 >"$S/rv"; rm -f "$AP" "$RP"
-  while [ $# -gt 0 ]; do echo "$1 $2" >>"$S/revs"; echo "$1" >"$S/rev"; echo "$2" >"$S/img"; shift 2; done
+  rm -rf "$S" && mkdir -p "$S"; : >"$S/revs"; echo 3 >"$S/gen"; echo 100 >"$S/rv"; echo - >"$S/rst"; rm -f "$AP" "$RP"
+  while [ $# -gt 0 ]; do echo "$1 $2 -" >>"$S/revs"; echo "$1" >"$S/rev"; echo "$2" >"$S/img"; shift 2; done
 }
 baseline_now() { "$HERE/baseline.sh" --out "$BL" server >/dev/null; }
 AFTER=("$HERE/baseline.sh" --after-apply --baseline "$BL" --response "$RP" --out "$AP" server)
@@ -178,7 +205,7 @@ apply_new() { apply_only; applied_now; }
 # Someone else, after our apply: a new revision with the same image
 # (kubectl rollout restart), or a spec change without one (scale, pause).
 bump_rv() { echo $(( $(cat "$S/rv") + 1 )) >"$S/rv"; }
-restart_by_other() { local r=$(( $(cat "$S/rev") + 1 )); echo "$r" >"$S/rev"; echo "$r $(cat "$S/img")" >>"$S/revs"; echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; bump_rv; }
+restart_by_other() { local r=$(( $(cat "$S/rev") + 1 )); echo "$r" >"$S/rev"; echo "by-other-$r" >"$S/rst"; echo "$r $(cat "$S/img") by-other-$r" >>"$S/revs"; echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; bump_rv; }
 scale_by_other() { echo $(( $(cat "$S/gen") + 1 )) >"$S/gen"; bump_rv; }
 # The undo is the guarded patch; a bare `rollout undo` must never be issued.
 undo_called() { grep -q '^patch deploy/' "$S/calls" 2>/dev/null; }
@@ -289,6 +316,19 @@ check "... the record step says why (someone wrote after us)" 0 "generation is 4
 fresh 1 "$OLD"; baseline_now; restart_by_other; apply_only; echo wrong0 >"$S/smoke"
 check "a restart between the baseline and our write (response = baseline + 2) -> no record" 0 "another write landed between the baseline and ours" any -- "${AFTER[@]}"
 check "... then a smoke mismatch -> NO undo" 4 "ownership cannot be established" no-undo -- "${SMOKE[@]}"
+# #159: the generation alone cannot tell our write from somebody's restart
+# when ours changed nothing. Both ReplicaSets exist, with the same image.
+fresh 1 "$NEW"; baseline_now; restart_by_other; noop_apply; applied_now; echo wrong0 >"$S/smoke"
+check "(3) a restart between the baseline and an UNCHANGED write (response = baseline + 1) -> NO undo" 4 "ownership cannot be established" no-undo -- "${SMOKE[@]}"
+check "... the record step says why (our write did not change the template)" 0 "our write did not change the pod template" any -- "${AFTER[@]}"
+fresh 1 "$NEW"; baseline_now; restart_by_other; noop_apply; applied_now; echo timeout >"$S/status"
+check "... nor when the rollout fails" 4 "ownership cannot be established" no-undo -- "${ROLL[@]}"
+fresh 1 "$NEW"; baseline_now; touch "$S/speconly"; noop_apply
+check "our write changed the spec but not the template -> no record" 0 "our write did not change the pod template" any -- "${AFTER[@]}"
+fresh 1 "$OLD"; baseline_now; apply_only; awk -F'\t' -v OFS='\t' '{ print $1, $2 }' "$RP" >"$RP.old" && mv "$RP.old" "$RP"
+check "a response without the template evidence -> no record" 0 "our write did not change the pod template" any -- "${AFTER[@]}"
+fresh 1 "$OLD" 2 "$NEW"; baseline_now; echo "$OLD" >"$S/applyimg"; noop_apply; applied_now
+grep -qP '^server\t3\t' "$AP" || { echo "FAIL an apply -k that changed the image got no applied record"; fails=$((fails + 1)); }
 fresh 1 "$NEW"; baseline_now; "$HERE/apply.sh" --response "$RP" --set-image server "server=$NEW" >/dev/null
 check "set image to the image it already has: empty response -> no generation, no record" 0 "the write's response carried no generation" any -- "${AFTER[@]}"
 fresh 1 "$OLD"; baseline_now; touch "$S/garbage"
