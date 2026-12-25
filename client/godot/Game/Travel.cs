@@ -293,7 +293,8 @@ public partial class Boot
         foreach (int step in BuildWorld()) yield return step;
         if (_character.Defs.Planet?.Id != "haven") yield break;
         _fogDensity = -1;
-        foreach (int step in HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed)) yield return step;
+        foreach (int step in HavenCoast.Install(_planet, _terrain, _environment.Environment, _sun, _net.WorldSeed,
+                            HavenGrove.Create(_assets, _terrain, _net.WorldSeed, _rocks.Colliders))) yield return step;
     }
 
     // ---- the rig --------------------------------------------------------------
