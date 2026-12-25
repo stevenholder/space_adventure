@@ -1,7 +1,9 @@
 package server
 
 import (
+	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"space-adventure/server/internal/protocol"
@@ -66,7 +68,7 @@ func TestHavenFootTraffic(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.CloseAll()
-	if len(s.residents) != 29 { // Port 10, Breakwater 6, Kiln 8, Canopy 5.
+	if len(s.residents) != 31 { // Port 12, Breakwater 6, Kiln 8, Canopy 5.
 		t.Fatalf("got %d residents", len(s.residents))
 	}
 	stops := make([]int, len(s.residents))
@@ -307,4 +309,183 @@ func TestHavenPortFootprints(t *testing.T) {
 			}
 		}
 	}
+}
+
+// The landing field of docs/SHUTTLE.md "Where", in the port's tangent frame.
+func TestHavenLandingField(t *testing.T) {
+	s, err := NewHaven()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.CloseAll()
+	at := func(x, z, h float64) sim.Vec {
+		d := terrain.Normalize(sim.Vec{x, terrain.HavenRadius, z})
+		return d.Scale(s.terrain.SampleRadius(d) + h)
+	}
+	walk := func(t *testing.T, solid []protocol.Collider, stops ...[2]float64) {
+		t.Helper()
+		p := sim.SpawnState(s.terrain)
+		p.Pos = at(stops[0][0], stops[0][1], 0)
+		look := p.Facing
+		for _, stop := range stops[1:] {
+			goal := at(stop[0], stop[1], 0)
+			for i := 0; goal.Sub(p.Pos).Len() > .4; i++ {
+				if i == 20*sim.TickHz {
+					t.Fatalf("blocked on the way to %v at %.1f, %.1f", stop, p.Pos[0], p.Pos[2])
+				}
+				look = sim.Step(&p, sim.Input{MoveY: 1, Look: goal.Sub(p.Pos), Colliders: solid}, look, s.terrain, sim.DT)
+			}
+		}
+	}
+	ramp := [2]float64{17, 32.2}
+	t.Run("gate to ramp", func(t *testing.T) {
+		walk(t, s.solid, [2]float64{0, 8}, [2]float64{0, 23.5}, ramp)
+		walk(t, s.solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, ramp)
+	})
+	bays := [][2]float64{{-13.5, 36}, {-13.5, 42}, {-13.5, 48}, {-23.7, 36}, {-23.7, 42}, {-23.7, 48}}
+	t.Run("gate to bays", func(t *testing.T) {
+		for _, bay := range bays {
+			walk(t, s.solid, [2]float64{0, 13.4}, [2]float64{-5, 18}, [2]float64{-8, 20}, [2]float64{-8, 28}, [2]float64{-10, 30}, [2]float64{-18.6, 30}, [2]float64{-18.6, bay[1]}, bay)
+		}
+	})
+	t.Run("full row", func(t *testing.T) {
+		// Five ships on their berths. The one on berth 1 stands in the middle
+		// gate, so the shuttle and the yard have gates of their own.
+		solid := s.solid
+		var taken []sim.Vec
+		def := s.reg.Vehicles[sim.ShipID]
+		for i, z := range []float64{25, 35, 45, 55, 65} {
+			pos, quat := sim.SpawnShip(s.terrain, taken)
+			if pos.Sub(at(0, z, 0)).Len() > .1 {
+				t.Fatalf("ship %d stands at %.1f, not on the berth painted at z %v", i+1, pos, z)
+			}
+			taken = append(taken, pos)
+			solid = append(solid[:len(solid):len(solid)], sim.VehicleCollider(def, pos, quat))
+		}
+		walk(t, solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, ramp)
+		walk(t, solid, [2]float64{0, 13.4}, [2]float64{-5, 18}, [2]float64{-8, 20}, [2]float64{-8, 28}, [2]float64{-10, 30}, [2]float64{-18.6, 30}, bays[1])
+		// The cart lane, between two berths.
+		walk(t, solid, [2]float64{-18.6, 30}, [2]float64{0, 30}, [2]float64{15, 30}, ramp)
+		// On to Breakwater, on either side.
+		for _, x := range []float64{-6, 6} {
+			walk(t, solid, [2]float64{math.Copysign(8, x), 20}, [2]float64{math.Copysign(8, x), 25}, [2]float64{x, 28}, [2]float64{x, 71}, [2]float64{0, 75}, [2]float64{0, 95})
+		}
+	})
+	// The four roads as HavenCoast.LaneDistance draws them: north and south on
+	// x 0, east and west on z 0 up to the forks.
+	roads := map[string][][2]float64{
+		"north": {{0, 60}, {0, 76}, {0, 80}, {0, 110}},
+		"east":  {{12, 0}, {16, 0}, {22, 0}, {34.6, -20}},
+		"west":  {{-12, 0}, {-16, 0}, {-34, 0}, {-52, -30}},
+		"south": {{0, -10}, {0, -12}, {0, -16}, {0, -24}},
+	}
+	t.Run("roads", func(t *testing.T) {
+		for name, road := range roads {
+			t.Run(name, func(t *testing.T) {
+				walk(t, s.solid, road...)
+				back := slices.Clone(road)
+				slices.Reverse(back)
+				walk(t, s.solid, back...)
+			})
+		}
+	})
+	t.Run("closed wall", func(t *testing.T) {
+		corners := [][2]float64{{-18, -14}, {18, -14}, {18, 22}, {34, 22}, {34, 78}, {-34, 78}, {-34, 22}, {-18, 22}}
+		inside := func(x, z float64) bool {
+			return math.Abs(x) < 18 && z > -14 && z <= 22 || math.Abs(x) < 34 && z > 22 && z < 78
+		}
+		gates := [][2]float64{{0, -14}, {18, 0}, {0, 78}, {-18, 0}}
+		tries := 0
+		for i, a := range corners {
+			b := corners[(i+1)%len(corners)]
+			length := math.Hypot(b[0]-a[0], b[1]-a[1])
+			ux, uz := (b[0]-a[0])/length, (b[1]-a[1])/length
+			// The corners go round with the inside on the left: out is (uz, -ux).
+			for d := .1; d < length; d += .35 {
+				x, z := a[0]+ux*d, a[1]+uz*d
+				if slices.ContainsFunc(gates, func(g [2]float64) bool { return math.Hypot(g[0]-x, g[1]-z) < 1.5 }) {
+					continue
+				}
+				for _, lean := range []float64{-.7, 0, .7} { // straight, and slantwise into the joints
+					p := sim.SpawnState(s.terrain)
+					p.Pos = at(x-uz*1.6, z+ux*1.6, 0)
+					if !inside(p.Pos[0], p.Pos[2]) {
+						continue // round the corner already
+					}
+					look := p.Facing
+					dir := sim.Vec{uz + lean*ux, 0, -ux + lean*uz}
+					tries++
+					for n := 0; n < 2*sim.TickHz; n++ {
+						look = sim.Step(&p, sim.Input{MoveY: 1, ActionMask: sim.ActionJump, Look: dir, Colliders: s.solid}, look, s.terrain, sim.DT)
+						k := terrain.HavenRadius / p.Pos[1]
+						px, pz := p.Pos[0]*k, p.Pos[2]*k
+						if slices.ContainsFunc(gates, func(g [2]float64) bool { return math.Hypot(g[0]-px, g[1]-pz) < 1.5 }) {
+							break // slid along the wall into a gate, which is open
+						}
+						if !inside(px, pz) {
+							t.Fatalf("through the wall at %.1f, %.1f to %.1f, %.1f, %.1f m up", x, z, px, pz, p.Pos.Len()-terrain.HavenRadius)
+						}
+					}
+				}
+			}
+		}
+		if tries < 1500 {
+			t.Fatalf("only %d tries", tries)
+		}
+	})
+	t.Run("clear ground", func(t *testing.T) {
+		var near []protocol.Collider
+		for _, col := range s.solid {
+			c := sim.Vec{float64(col.Center[0]), float64(col.Center[1]), float64(col.Center[2])}
+			if c.Sub(at(0, 47, 0)).Len() < 45 {
+				near = append(near, col)
+			}
+		}
+		free := func(what string, x, z, r float64) {
+			// From above the paint to above the shuttle and any ship.
+			for h := r + .15; h < 8; h += .6 {
+				for _, col := range near {
+					if sim.ColliderWithin(at(x, z, h), r, col) {
+						t.Fatalf("%s: something solid at %.1f, %.1f, %.1f m up", what, x, z, h)
+					}
+				}
+			}
+		}
+		for r := 0.; r <= 13.25; r += .53 {
+			n := math.Ceil(1 + 5*math.Pi*r)
+			for i := 0.; i < n; i++ {
+				sn, cs := math.Sincos(2 * math.Pi * i / n)
+				free("shuttle pad", 17+r*sn, 44+r*cs, .25)
+			}
+		}
+		// Five metres beside a hull 1.4 m to a side, and nothing over it. The
+		// gate and the port wall, which berth 1 stands against, are south of z 23.4.
+		for x := -6.15; x <= 6.2; x += .4 {
+			for z := 23.75; z <= 72; z += .4 {
+				free("ship row", x, z, .25)
+			}
+		}
+		free("ramp foot", 17, 30.5, 1)
+		for i, bay := range bays {
+			for x := -2.6; x <= 2.6; x += .4 {
+				for z := -2.2; z <= 2.2; z += .4 {
+					free(fmt.Sprintf("bay %d", i+1), bay[0]+x, bay[1]+z, .25)
+				}
+			}
+		}
+	})
+	t.Run("crew", func(t *testing.T) {
+		for tick := 0; tick < ticksOf(90); tick++ {
+			s.tick()
+			for _, r := range s.residents {
+				if r.ent.Def != "npc.haven.marshal" && r.ent.Def != "npc.haven.stevedore" {
+					continue
+				}
+				p := sim.Vec(r.ent.Pos)
+				if d := p.Sub(at(17, 44, 0)).Len(); d < 13.5 || math.Abs(p[0]) < 8 {
+					t.Fatalf("%s walks where ships stand: %.1f", r.ent.Def, p)
+				}
+			}
+		}
+	})
 }

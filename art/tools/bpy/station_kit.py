@@ -13,6 +13,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 materials = {}
 models = []
 rows = []
+flat = set()  # finishes without worn panel edges: painted lettering
 
 
 def finish(name, rgb, rough=.55, metal=0, light=0):
@@ -102,9 +103,10 @@ def export(group, key, description, preview):
         v = face.normal.cross(u).normalized()
         coords = [(loop.vert.co.dot(u), loop.vert.co.dot(v)) for loop in face.loops]
         xs, ys = zip(*coords)
+        solid = list(materials)[face.material_index] in flat
         for loop, (x, y) in zip(face.loops, coords):
-            loop[near].uv = x-min(xs), y-min(ys)
-            loop[far].uv = max(xs)-x, max(ys)-y
+            loop[near].uv = (1, 1) if solid else (x-min(xs), y-min(ys))
+            loop[far].uv = (1, 1) if solid else (max(xs)-x, max(ys)-y)
     bmesh.ops.triangulate(bm, faces=list(bm.faces))
     mesh = bpy.data.meshes.new(key)
     bm.to_mesh(mesh)

@@ -10524,6 +10524,176 @@
       "author": "Space Adventure",
       "source_url": "tools/bpy/workshop.py",
       "pbr": true
+    },
+    {
+      "id": "struct.field.deck",
+      "file": "structs/field_deck.glb",
+      "tris": 1054,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Paving of the landing field on the port grid",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.row",
+      "file": "structs/field_row.glb",
+      "tris": 733,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Five marked berths for player ships, with edge lights",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.ways",
+      "file": "structs/field_ways.glb",
+      "tris": 475,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Lit footpaths from the gate and the cart lane across the ship row",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.pad",
+      "file": "structs/field_pad.glb",
+      "tris": 1185,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Shuttle pad: clear ring, ramp foot and lead-out lights",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.bays",
+      "file": "structs/field_bays.glb",
+      "tris": 1318,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Six numbered freight staging bays with tie-down points",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.lamp",
+      "file": "structs/field_lamp.glb",
+      "tris": 448,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Twin-headed field lamp mast",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.light",
+      "file": "structs/field_light.glb",
+      "tris": 156,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Knee-high path light",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.departures",
+      "file": "structs/field_departures.glb",
+      "tris": 772,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Two-sided departures board on two posts",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.shelter",
+      "file": "structs/field_shelter.glb",
+      "tris": 1496,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Waiting shelter with benches",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.portal",
+      "file": "structs/field_portal.glb",
+      "tris": 896,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Freight yard portal with signboard",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.freight.red",
+      "file": "structs/field_freight.red.glb",
+      "tris": 444,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Freight container, red",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.freight.sand",
+      "file": "structs/field_freight.sand.glb",
+      "tris": 444,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Freight container, sand",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.freight.navy",
+      "file": "structs/field_freight.navy.glb",
+      "tris": 444,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Freight container, navy",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.rack",
+      "file": "structs/field_rack.glb",
+      "tris": 1328,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Freight rack with shuttle cases",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.carrier",
+      "file": "structs/field_carrier.glb",
+      "tris": 1492,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Straddle carrier with spreader and cab",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.service",
+      "file": "structs/field_service.glb",
+      "tris": 756,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Ground power and coolant unit",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.field.windsock",
+      "file": "structs/field_windsock.glb",
+      "tris": 288,
+      "license": "CC0",
+      "source": "tools/bpy/field.py",
+      "description": "Windsock on a banded mast",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

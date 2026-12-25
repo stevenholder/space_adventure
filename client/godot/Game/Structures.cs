@@ -122,10 +122,10 @@ namespace SpaceAdventure.Game
                 // a wall you walk into; a barrel you cannot see is just not
                 // there yet, and a grey cube standing in for it would be more
                 // distracting than the gap.
-                if (port != null && (p.Asset.StartsWith("haven.breakwater.") ||
+                if (port != null && (p.Asset == "haven.departures" || p.Asset.StartsWith("haven.field.") || p.Asset.StartsWith("haven.breakwater.") ||
                     p.Asset.StartsWith("haven.reclaim.") || p.Asset.StartsWith("haven.port.") || p.Asset.StartsWith("haven.kiln.") || p.Asset.StartsWith("haven.canopy.")))
                 {
-                    string model = p.Asset["haven.".Length..];
+                    string model = p.Asset == "haven.departures" ? "field.departures" : p.Asset["haven.".Length..];
                     if (preload)
                         foreach (bool _ in _assets.PrepareModel("struct."+model)) yield return -1;
                     port.Place(_assets,node,model,p.Asset);
