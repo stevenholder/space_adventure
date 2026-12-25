@@ -62,7 +62,7 @@ async function ride (F) {
   const zone = read(`zones/${F.far.zone}.json`)
   const off = len3(sub(ship().pos, norm3(zone.origin_dir).map((v) => v * 1500)))
   say_('on its pad there', Math.abs(off - Math.hypot(...F.far.at)) < 0.5 && c.me().parentId === id() && c.me().seat === 4, `${off.toFixed(1)} m from the middle of ${F.name}`)
-  say_('out, and down the ramp', await stepOut(c) && await walk(part([0, 0, -14]), 15 * T) && Math.abs(len3(c.me().pos) - 1500) < 0.5, `${(len3(c.me().pos) - 1500).toFixed(2)} m over the datum`)
+  say_('out, and down the ramp', await stepOut(c) && await walk(part([0, 0, -14]), 15 * T) && Math.abs(len3(c.me().pos) - 1500 - (F.far.height ?? 0)) < 0.5, `${(len3(c.me().pos) - 1500).toFixed(2)} m over the datum, the pad ${F.far.height ?? 0}`)
   const step = c.path.slice(up + 1).reduce((m, p, i) => Math.max(m, len3(sub(p, c.path[up + i]))), 0)
   say_('no jump on the way', step < 12, `${step.toFixed(1)} m`)
   if (F.id === 'compact') {
