@@ -46,6 +46,8 @@ if (rig || process.argv.includes('--field')) {
   assert(fs.existsSync(held),'Provide a review-only Rivet.glb with grip and muzzle sockets');
   Object.assign(manifest.assets.find(r=>r.id==='tool.drill'),
     {file:held,pbr:true,license:'Local review only',source:'Rivet Works V3 preview'});
+}
+if (rig || process.argv.includes('--field') || process.argv.includes('--budget')) {
   candidates.forEach((r,i)=>manifest.assets.push({...r,id:'review.copper.'+i}));
 }
 for (const [i,model] of [row,...candidates].entries()) {

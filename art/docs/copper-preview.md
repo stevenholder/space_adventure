@@ -30,3 +30,23 @@ Add RivetSolo.glb (approved glove), RivetRig.glb (tool only) and spent-0.glb thr
 Run `test/playtest/copper-rig.pt` on the isolated fixture with `-artDir OUTPUT/lod0` at 1920×1080. Match beforeN and afterN PNGs using the copper-frame timestamps. The approved glove and player skeleton alternate live, so flashes and HUD ticks can differ slightly. Capture stops at seven seconds or 300 half-resolution frames. Check thumb contact, curled fingers, the beam endpoint, progress strips and release after depletion. Expect eight ore over the full run.
 
 The pose targets char.player. Check wrist armor fit, other body proportions and finger intersections before promotion. The preview does not ship the models or change mining authority.
+
+## Offline copper budget comparison (#368)
+
+Use a dedicated local output directory outside the repository. Start with the Blender export above. The budget overlay needs only the three copper exports. Use the **original** folder for all four runs so the baseline keeps the shipped mesh. Run each command in a fresh process on the same hardware. Repeating a case replaces its CSV.
+
+```sh
+node art/tools/copper-preview.mjs OUTPUT --budget
+dotnet build client/godot -m:1
+godot --headless --path client/godot --import
+godot --headless --path client/godot -- -artDir OUTPUT/original -selftest
+godot --path client/godot --resolution 1920x1080 --disable-vsync -- -artDir OUTPUT/original -copperReview -copperBudget
+godot --path client/godot --resolution 1920x1080 --disable-vsync -- -artDir OUTPUT/original -copperReview -copperBudget -candidate
+godot --path client/godot --resolution 1920x1080 --disable-vsync -- -artDir OUTPUT/original -copperReview -copperBudget -dense
+godot --path client/godot --resolution 1920x1080 --disable-vsync -- -artDir OUTPUT/original -copperReview -copperBudget -dense -candidate
+node art/tools/copper-budget.mjs OUTPUT/original
+```
+
+Boot loads the normal client registry in the offline review scene. Each run disables the frame cap, warms up for 90 frames and records 480 samples moving toward and away from a single deposit or a 7 by 7 grid. Near, mid and far columns count placements in distance bands, including offscreen deposits. The candidate shows the 5000, 2500 and 1000 triangle meshes at camera distances below 6 m, from 6 to below 12 m, and from 12 m onward. These hard switches are experiments. All three tiers stay resident in candidate runs. A missing candidate aborts the comparison.
+
+Frame intervals include logging and process scheduling. GPU time is the viewport measurement and may lag a frame. Draw calls and primitives cover the whole scene. Memory is peak renderer texture and buffer usage, not process RSS. Repeat before drawing conclusions. The results do not establish rights, gameplay fallback, live mining, depletion, respawn or visual transition quality. Keep the shipped default while those checks remain open under #368.
