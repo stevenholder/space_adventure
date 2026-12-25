@@ -135,7 +135,7 @@ public partial class Boot
         _stationWork = Work().GetEnumerator();
     }
 
-    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1";
+    private string TravelUrl(string url) => url + (url.Contains('?') ? "&" : "?") + "mesh=1&delta=1&queue=1";
 
     /// <summary>Looks at a frame before the game does. True: it was for here.</summary>
     private bool TravelFrame(Net.Frame frame)
@@ -174,6 +174,10 @@ public partial class Boot
                 return false;
             case Msg.Transfer:
                 OnTransfer(Decode.Transfer(frame.Reader));
+                return true;
+            case Msg.Queue:
+                Queue queue = Decode.Queue(frame.Reader);
+                if (queue.For != Queue.Arrival) _queue = queue.Position > 0 ? queue : null;
                 return true;
             case Msg.PlaceData:
             {

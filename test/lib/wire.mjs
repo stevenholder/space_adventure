@@ -27,6 +27,7 @@ export const MSG = {
   TRANSFER: 0x0015,
   TRANSFER_READY: 0x0016,
   PLACE_DATA: 0x0017,
+  QUEUE: 0x0018,
   SNAPSHOT_DELTA: 0x0019, // instead of SNAPSHOT, with ?delta=1
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -45,6 +46,13 @@ type stream struct {
 	hello     protocol.Hello // with the token, to find the character again
 	ip, query string
 	travel    bool
+	queue     bool // it can wait
+	replay    bool // the training once more, which is in no place
+	ctx       context.Context
+	cancel    context.CancelFunc // by drop
+
+	char, place string // place: where it logged in
+	counted     atomic.Bool
 
 	once   sync.Once
 	reason string
@@ -67,12 +75,19 @@ type stream struct {
 // the other side of it.
 func (p *stream) end(reason string) { p.once.Do(func() { p.reason = reason }) }
 
+// why is the reason noted; it is a lost connection if there is none.
+func (p *stream) why() string {
+	p.end("lost")
+	return p.reason
+}
+
 // drop ends every side without a word. For a host that is a lost connection.
 func (p *stream) drop() {
 	p.mu.Lock()
 	p.ended = true
 	host, next := p.host, p.next
 	p.mu.Unlock()
+	p.cancel()
 	p.client.Close()
 	for _, h := range []*side{host, next} {
 		if h != nil {
@@ -81,23 +96,33 @@ func (p *stream) drop() {
 	}
 }
 
-// relay passes frames both ways until one side ends, and says how.
-func (p *stream) relay(first []byte) string {
+// relay passes frames both ways until one side ends, and says how. s is the
+// player's spot in the line, if it has to wait first.
+func (p *stream) relay(first []byte, s *spot) string {
+	online.Inc()
+	defer online.Dec()
 	p.client.SetPongHandler(func(data string) error {
 		if h := p.now(); h != nil {
 			_ = h.conn.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(time.Second))
 		}
 		return nil
 	})
-	if p.say(first) != nil {
-		return "lost" // drop tells the host
-	}
 	p.wg.Add(1)
-	go p.fromHost(p.host)
+	if s != nil {
+		go func() {
+			defer p.wg.Done()
+			p.take(p.wait(s))
+		}()
+	} else {
+		if p.say(first) != nil {
+			return "lost" // drop tells the host
+		}
+		go p.fromHost(p.host)
+	}
 	p.fromClient()
 	p.drop() // so the others end as well
 	p.wg.Wait()
-	return p.reason
+	return p.why()
 }
 
 // say sends a frame to the player.
@@ -400,6 +425,8 @@ func (p *stream) hostEnded(h *side, err error) {
 		code = websocket.CloseGoingAway
 	case mesh.CloseNotOwner:
 		code = websocket.CloseTryAgainLater
+	case protocol.CloseIdle:
+		idleKicks.Inc()
 	}
 	p.end("host")
 	sayClose(p.client, code, text)
@@ -429,37 +456,56 @@ func (p *stream) searchIf(id string) {
 				h.conn.Close()
 			}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		conn, first, code := p.g.attach(ctx, p.hello, p.ip, p.query)
-		if conn == nil {
-			p.end("no_host")
-			sayClose(p.client, code, "")
-			p.client.Close()
-			return
+		conn, first, code := p.g.attach(p.ctx, p.hello, p.ip, p.query)
+		if code == mesh.CloseNoRoom { // its body is gone, and others have the room
+			p.uncount()
+			var s *spot
+			conn, first, s, code = p.login()
+			if s != nil && p.queue {
+				conn, first, code = p.wait(s)
+			} else if s != nil {
+				p.g.line.leave(s, "turned_away")
+			}
 		}
-		h := &side{conn: conn}
-		p.cw.Lock()
-		defer p.cw.Unlock()
-		p.mu.Lock()
-		if p.ended {
-			p.mu.Unlock()
-			conn.Close()
-			return
+		if p.take(conn, first, code) {
+			switches.WithLabelValues("again").Inc()
 		}
-		p.mu.Unlock()
-		if p.say(first) != nil {
-			conn.Close()
-			p.end("lost")
-			p.client.Close()
-			return
-		}
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		p.host, p.kept, p.unread = h, nil, "" // the inputs were for a world that is over
-		p.open()
-		p.wg.Add(1)
-		go p.fromHost(h)
-		switches.WithLabelValues("again").Inc()
 	}()
+}
+
+// take makes conn the player's host, with a full join. False: there is none, or
+// nobody to have it.
+func (p *stream) take(conn *websocket.Conn, first []byte, code int) bool {
+	if conn == nil {
+		if code == mesh.CloseNoRoom {
+			code = websocket.CloseTryAgainLater
+		}
+		p.end("no_host")
+		sayClose(p.client, code, "")
+		p.client.Close()
+		return false
+	}
+	h := &side{conn: conn}
+	p.cw.Lock()
+	defer p.cw.Unlock()
+	p.mu.Lock()
+	if p.ended {
+		p.mu.Unlock()
+		conn.Close()
+		return false
+	}
+	p.mu.Unlock()
+	if p.say(first) != nil {
+		conn.Close()
+		p.end("lost")
+		p.client.Close()
+		return false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.host, p.kept, p.unread = h, nil, "" // the inputs were for a world that is over
+	p.open()
+	p.wg.Add(1)
+	go p.fromHost(h)
+	return true
 }

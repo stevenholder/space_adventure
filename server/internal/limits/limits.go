@@ -25,6 +25,7 @@ const (
 	defaultLine    = 1000
 	defaultPlanet  = 64
 	defaultSpace   = 128
+	defaultIdle    = 15 // minutes
 
 	every = 10 * time.Second
 )
@@ -47,6 +48,7 @@ type Place struct {
 type Limits struct {
 	Players int // 0 lets nobody new in
 	Line    int
+	Idle    time.Duration // without doing anything, before a player makes room for who waits; 0 is never
 	places  map[string]Place
 	cap     int // SA_MESH_CAPACITY, for a place the file does not name
 }
@@ -74,10 +76,11 @@ func (l Limits) usual(id string, n int) Place {
 
 // parse reads the file's text on top of the defaults.
 func parse(text []byte, capacity int) (Limits, error) {
-	l := Limits{Players: defaultPlayers, Line: defaultLine, places: map[string]Place{}, cap: capacity}
+	l := Limits{Players: defaultPlayers, Line: defaultLine, Idle: defaultIdle * time.Minute, places: map[string]Place{}, cap: capacity}
 	var doc struct {
-		Players *int `json:"players"`
-		Line    *int `json:"line"`
+		Players *int     `json:"players"`
+		Line    *int     `json:"line"`
+		Idle    *float64 `json:"idle_minutes"`
 		Places  map[string]struct {
 			Cap     *int `json:"cap"`
 			Reserve *int `json:"reserve"`
@@ -97,8 +100,11 @@ func parse(text []byte, capacity int) (Limits, error) {
 	if doc.Line != nil {
 		l.Line = *doc.Line
 	}
-	if l.Players < 0 || l.Line < 1 {
-		return l, fmt.Errorf("players %d, line %d", l.Players, l.Line)
+	if doc.Idle != nil {
+		l.Idle = time.Duration(*doc.Idle * float64(time.Minute))
+	}
+	if l.Players < 0 || l.Line < 1 || l.Idle < 0 {
+		return l, fmt.Errorf("players %d, line %d, idle %v", l.Players, l.Line, l.Idle)
 	}
 	for id, p := range doc.Places {
 		n := capacity

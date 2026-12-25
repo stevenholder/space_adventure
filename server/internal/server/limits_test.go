@@ -78,6 +78,7 @@ func TestLoginFull(t *testing.T) {
 	}
 
 	r.haven.limit(3)
+	time.Sleep(1100 * time.Millisecond) // a place without room is left alone for a second
 	if code, _ := knock(t, r.url, "tok-wren", "Wren"); code != 0 {
 		t.Errorf("the limit was raised: closed with %d", code)
 	}

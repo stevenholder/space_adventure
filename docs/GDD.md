@@ -1887,8 +1887,16 @@ Rules:
   character yet to name); the character's name is the nametag.
 - Rig runs (`-token`, `-play`, the `Rigged` set) skip the screen and
   connect as today (`-uiSelectPlay` goes through it) — the server they talk to seats them (storeless or `SA_GUESTS=1`).
-  `-uiChars <select|create|edit|delete|empty|loading|failed|playing>`
-  photographs it with fake rows (`playing`: Tam selected, the 4001 line).
+  `-uiChars <select|create|edit|delete|empty|loading|failed|playing|waiting>`
+  photographs it with fake rows (`playing`: Tam selected, the 4001 line;
+  `waiting`: the login line's screen, `-uiQueue <json>` says what it was told).
+- When the game or the place is full, PLAY leads to a screen of its own: the
+  character on the stage, `HAVEN IS FULL` or `THE GAME IS FULL`, the place in
+  the line, the expected wait, and `BACK TO CHARACTERS` (Escape too), which
+  gives the place up. It goes in by itself when the turn comes, and the
+  window asks for attention. Rules and numbers: `docs/PLAYER-LIMITS.md`.
+- A `4002` close (idle while others waited, after a warning in the chat)
+  returns to the select, which says so. Nothing retries by itself.
 - A `1008` close before the first snapshot (the character was deleted
   under you by the site's account delete) returns to the character select,
   reloaded.

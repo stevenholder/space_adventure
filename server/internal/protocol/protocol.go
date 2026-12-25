@@ -45,7 +45,7 @@ const (
 	MsgTransfer      uint16 = 0x0015 // S→C JSON Transfer
 	MsgTransferReady uint16 = 0x0016 // C→S JSON {"id"}
 	MsgPlaceData     uint16 = 0x0017 // S→C u16 type | that message's payload
-	// 0x0018 is reserved for the login queue (docs/PLAYER-LIMITS.md).
+	MsgQueue         uint16 = 0x0018 // S→C JSON Queue, only with ?queue=1 (docs/PLAYER-LIMITS.md)
 	MsgSnapshotDelta uint16 = 0x0019 // S→C, only with ?delta=1 (delta.go)
 )
 
@@ -214,6 +214,10 @@ const VersionPhase29 uint16 = 3
 // which still means "this token may not play here" (no such character, a
 // deleted one, a kick). PROTOCOL.md "Close codes".
 const CloseAlreadyPlaying = 4001
+
+// CloseIdle sends away a player who did nothing for long while others wait
+// (docs/PLAYER-LIMITS.md).
+const CloseIdle = 4002
 
 // MaxMessageSize is the maximum WebSocket message size in bytes (64 KiB).
 const MaxMessageSize = 64 << 10

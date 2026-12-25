@@ -16,6 +16,7 @@ import (
 // What a gateway and a host say to each other (SERVER-MESH "Connections").
 const (
 	StreamPath = "/mesh/stream" // one WebSocket per player
+	IdlePath   = "/mesh/idle"   // POST: who is idle, and what to do about it
 	GuestPath  = "/mesh/guest"  // POST: make a guest's row (SA_GUESTS)
 	SignHeader = "X-SA-Mesh"    // the signed Stream, or the signature of a guest
 
@@ -103,6 +104,26 @@ func NewCall(host, transfer string) Call {
 	return Call{HostUID: host, Transfer: transfer, Expires: time.Now().Add(signedFor).UnixMilli()}
 }
 
+// Idle asks a host who is idle there. Those picked are warned, and sent away
+// when that did not help.
+type Idle struct {
+	HostUID string   `json:"host_uid"`
+	Expires int64    `json:"expires"`
+	Pick    []string `json:"pick,omitempty"` // character IDs
+}
+
+// NewIdle is a question to host.
+func NewIdle(host string, pick []string) Idle {
+	return Idle{host, time.Now().Add(signedFor).UnixMilli(), pick}
+}
+
+// Idler is one in the answer.
+type Idler struct {
+	ID      string  `json:"id"`
+	Seconds float64 `json:"seconds"`
+}
+
+func (i *Idle) forHost() (string, int64)   { return i.HostUID, i.Expires }
 func (s *Stream) forHost() (string, int64) { return s.HostUID, s.Expires }
 func (g *Guest) forHost() (string, int64)  { return g.HostUID, g.Expires }
 func (c *Call) forHost() (string, int64)   { return c.HostUID, c.Expires }
@@ -147,19 +168,31 @@ type Route struct {
 	Epoch       int64
 	HostUID     string
 	Addr        string
+
+	// Locate only, for the login line (docs/PLAYER-LIMITS.md).
+	Place    string
+	Playing  bool // it stands in the world now
+	Recent   bool // it did in the last 5 minutes
+	Training bool // it goes to the private training, not into its place
 }
+
+// recently is how long somebody who left goes before others.
+const recently = 5 * time.Minute
 
 // Locate finds the host for the character of token: its owner if that lives,
 // else whoever holds its place. ErrNoCharacter: no such token. Only a gateway
 // asks; the answer may be old when it is used, and the host decides.
 func (d *DB) Locate(ctx context.Context, token string) (r Route, err error) {
 	err = d.sql.QueryRowContext(ctx, `SELECT c.character_id, COALESCE(c.account_id, ''), c.owner_epoch,
-			COALESCE(o.host_uid, h.host_uid, ''), COALESCE(o.addr, h.addr, '')
+			COALESCE(o.host_uid, h.host_uid, ''), COALESCE(o.addr, h.addr, ''),
+			c.planet, o.host_uid IS NOT NULL, c.played_ms > `+dbNow+` - $2,
+			EXISTS (SELECT 1 FROM training s WHERE s.token = c.token AND s.revision >= 0)
 		FROM player c
 		LEFT JOIN mesh_host o ON o.host_uid = c.owner_host AND o.lease_until_ms > `+dbNow+`
 		LEFT JOIN mesh_place p ON p.place = c.planet AND p.instance = c.instance
 		LEFT JOIN mesh_host h ON h.host_uid = p.host_uid AND h.lease_until_ms > `+dbNow+`
-		WHERE c.token = $1`, token).Scan(&r.CharacterID, &r.AccountID, &r.Epoch, &r.HostUID, &r.Addr)
+		WHERE c.token = $1`, token, recently.Milliseconds()).
+		Scan(&r.CharacterID, &r.AccountID, &r.Epoch, &r.HostUID, &r.Addr, &r.Place, &r.Playing, &r.Recent, &r.Training)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNoCharacter
 	}
@@ -187,6 +220,26 @@ func (d *DB) Players(ctx context.Context) (map[string]string, error) {
 		in[id] = place
 	}
 	return in, rows.Err()
+}
+
+// Hosts is the live host of every place, by the place.
+func (d *DB) Hosts(ctx context.Context) (map[string]Route, error) {
+	rows, err := d.sql.QueryContext(ctx, `SELECT p.place, h.host_uid, h.addr FROM mesh_place p JOIN mesh_host h USING (host_uid)
+		WHERE h.lease_until_ms > `+dbNow)
+	if err != nil {
+		return nil, fmt.Errorf("mesh: listing hosts: %w", err)
+	}
+	defer rows.Close()
+	at := map[string]Route{}
+	for rows.Next() {
+		var place string
+		var r Route
+		if err := rows.Scan(&place, &r.HostUID, &r.Addr); err != nil {
+			return nil, fmt.Errorf("mesh: listing hosts: %w", err)
+		}
+		at[place] = r
+	}
+	return at, rows.Err()
 }
 
 // Owner is the live host that has the character of token; HostUID is empty when
