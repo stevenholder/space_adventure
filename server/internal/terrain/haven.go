@@ -57,4 +57,4 @@ func GenerateHaven(seed uint64) *Field {
 const HavenSea = HavenRadius - 1.24
 
 // UnderWater is whether the ground there is more than ankle deep in the sea.
-func (f *Field) UnderWater(dir Vec) bool { return f.haven && f.SampleRadius(dir) < HavenSea-.3 }
+func (f *Field) UnderWater(dir Vec) bool { return f.SampleRadius(dir) < HavenSea-.3 }
