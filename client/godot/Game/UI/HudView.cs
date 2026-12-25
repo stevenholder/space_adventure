@@ -276,6 +276,7 @@ namespace SpaceAdventure.Game.UI
         internal void SetGoal(FrontierHud.SurfaceGoal goal) => _field.SurfaceTask = goal;
         public void SetBanner(string text,bool priority) => _field.Notice=(text,priority);
         public void SetFlight(string line) => _field.Flight=line;
+        public void SetInstruments(bool on) => _field.Instruments=on;
         public void SetVersion(string text)
         {
             if (_version.Text != text) _version.Text=text;

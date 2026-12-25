@@ -15,7 +15,6 @@
  *                       (eye and head must be siblings: the client hides
  *                        head for the local player, so eye must not be
  *                        under it)
- *        ship.v1     -> seat.pilot, seat.passenger.0, seat.passenger.1
  *
  * Exit code 0 = all green, 1 = any failure.
  *
@@ -214,7 +213,6 @@ const NODE_CONTRACTS = {
     legsCut: true,
     chestCut: true,
   },
-  "ship.v1": { nodes: ["seat.pilot", "seat.passenger.0", "seat.passenger.1"] },
   "ship.shuttle": SHUTTLE,
   "ship.shuttle.switchback": FACTION_SHUTTLE,
   "ship.shuttle.rivet": FACTION_SHUTTLE,

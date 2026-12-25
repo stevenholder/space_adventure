@@ -1,18 +1,16 @@
 #!/usr/bin/env node
 /**
- * A crew flies from Haven to open space and back, together and in one party,
- * while the party's third member stays at Haven and watches
- * (docs/SERVER-MESH.md "A crew", "A party"). The pilot and the watcher are on
- * the bare wire; with GODOT set the passenger is the game's own client.
+ * Two friends fly from Haven to open space and back, each in their own ship
+ * and in one party, while the party's third member stays at Haven and watches
+ * (docs/SERVER-MESH.md "A party"). A player's ship has one seat (docs/SCOUT.md);
+ * several people crossing in one hull is t60's shuttle.
  *
  *   make harness-mesh ARGS="--gateway t56"
  *   make mesh-up; make mesh-forward &  SA_PORT=18300 node test/t56-crew.mjs
  */
-import { spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import { writeFileSync } from 'node:fs'
 import { OP, len3 } from './lib/wire.mjs'
-import { play, until, flyAlong, boardShip, shipsOf, sleep } from './lib/pilot.mjs'
+import { play, until, flyAlong, flyAt, boardShip, shipsOf, sleep, sub } from './lib/pilot.mjs'
 
 const checks = []
 const check = (name, ok, detail = '') => {
@@ -20,74 +18,64 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? '  ' + detail : ''}`)
 }
 const run = Date.now()
-const url = `ws://127.0.0.1:${process.env.SA_PORT ?? 18300}/ws`
 const bag = async (c) => JSON.stringify((await c.cmd(OP.INVENTORY))?.body?.inventory)
 const phases = (c) => c.phases.map((p) => p.phase + (p.reason ? ':' + p.reason : '')).join()
 const party = (c) => c.party.map((m) => `${m.name}${m.id ? '' : '?'}${m.place ? '>' + m.place : ''}${m.away ? '-' : ''}`).join()
 
 const ada = play('ada', `t56-ada-${run}`)
-await until(() => ada.me() && shipsOf(ada, 'ada').length)
-const ship = shipsOf(ada, 'ada').pop()
-const before = await bag(ada)
-check('ada sits in her ship', await boardShip(ada, ship))
-
-// ---- the others, and the party ---------------------------------------------
-let bo, client
-if (process.env.GODOT) {
-  const p = spawn(process.env.GODOT, ['--headless', '--path', fileURLToPath(new URL('../client/godot', import.meta.url)), '--', '-serverUrl', url,
-    '-token', `t56-bo-${run}`, '-rigName', 'bo', '-rigTravel', '1', '-rigPassenger', 'ada', '-quitAfter', '200'], { stdio: ['ignore', 'pipe', 'pipe'] })
-  client = { out: '', code: undefined }
-  p.stdout.on('data', (d) => { client.out += d }); p.stderr.on('data', (d) => { client.out += d })
-  p.on('exit', (code) => { client.code = code })
-} else {
-  bo = play('bo', `t56-bo-${run}`)
-  bo.accepts = true
-}
+const bo = play('bo', `t56-bo-${run}`)
 const cy = play('cy', `t56-cy-${run}`)
-cy.accepts = true
+bo.accepts = cy.accepts = true
 const idOf = (c, name) => [...c.spawns.values()].find((s) => s.entityType === 1 && s.data.split('\0')[0] === name)?.entityId
+const pilots = { ada, bo }
+const ships = {}
+await until(() => ada.me() && bo.me() && cy.me() && idOf(ada, 'bo') && idOf(ada, 'cy'), 30000)
+for (const [name, c] of Object.entries(pilots)) ships[name] = await until(() => shipsOf(c, name).pop())
+const before = { ada: await bag(ada), bo: await bag(bo) }
+
+// ---- the party ---------------------------------------------------------------
 for (const name of ['bo', 'cy']) {
-  await until(() => idOf(ada, name), 60000)
-  // The game answers only once it is drawn: ask again until then.
-  for (let i = 0; i < 60 && !ada.party.some((m) => m.name === name); i++) { await ada.cmd(OP.PARTY_INVITE, { target: idOf(ada, name) }); await sleep(1000) }
+  for (let i = 0; i < 20 && !ada.party.some((m) => m.name === name); i++) { await ada.cmd(OP.PARTY_INVITE, { target: idOf(ada, name) }); await sleep(500) }
 }
 check('three in a party', await until(() => ada.party.length === 3 && cy.party.length === 3, 5000), party(cy))
-if (bo) check('bo takes the seat beside her', await boardShip(bo, ship, 2), `seat result ${bo.seats.at(-1)?.result}`)
-const boId = idOf(ada, 'bo')
-check('bo is aboard', await until(() => ada.ents.get(boId)?.parentId === ship && ada.ents.get(boId)?.seat === 2, 40000))
-if (checks.some((c) => !c.ok)) { console.log(client?.out.slice(-1500) ?? '', '\nOVERALL: FAIL'); process.exit(1) }
+const sits = async (c, name) => check(`${name} sits in their ship`, ships[name] && await boardShip(c, ships[name]), `seat result ${c.seats.at(-1)?.result}`)
+await sits(ada, 'ada')
+if (checks.some((c) => !c.ok)) { console.log('\nOVERALL: FAIL'); process.exit(1) }
 
-// ---- out, together ---------------------------------------------------------
-const crew = () => { const b = ada.ents.get(idOf(ada, 'bo')); return b && b.parentId === ada.me()?.parentId && b.seat === 2 }
+// ---- out, one behind the other -----------------------------------------------
+const both = (f) => Object.entries(pilots).every(([name, c]) => f(c, name))
+const aboard = (c, name) => c.ents.get(idOf(c, name))?.parentId === shipsOf(c, name)[0] && c.ents.get(idOf(c, name))?.seat === 1
+const over = (n, ms) => until(() => both((c) => c.phases.filter((p) => p.phase === 'arrive').length >= n), ms)
+const pad = ada.ship().pos
 ada.steer = flyAlong(ada, () => ada.ship().pos)
-await until(() => ada.phases.some((p) => p.phase === 'arrive'), 60000)
+await until(() => len3(sub(ada.ship().pos, pad)) > 100, 30000) // hers stands in the way to his
+ada.steer = flyAt(ada, () => [0, 0, 0], pad) // and waits up there: far behind her he would cross when cy sees her no more
+await sits(bo, 'bo')
+if (checks.some((c) => !c.ok)) { console.log('\nOVERALL: FAIL'); process.exit(1) }
+bo.steer = flyAlong(bo, () => bo.ship().pos)
+await until(() => len3(sub(bo.ship().pos, pad)) > 40, 30000)
+ada.steer = flyAlong(ada, () => ada.ship().pos)
+await over(1, 90000)
 await sleep(700)
-check('the ship crosses with both', phases(ada) === 'approach,hold,arrive' && ada.ship() && crew(), phases(ada))
-check('nobody else is out there, only the station\'s loaner', [...ada.spawns.values()].filter((s) => !s.data.startsWith('ship.shuttle')).length === 4 && [...ada.spawns.values()].some((s) => s.data === 'ship.v1\0\0loaner'), `${ada.spawns.size} entities told`)
-check('the party is still one', party(ada) === 'ada,bo,cy?>haven', party(ada))
-check('cy sees it fly on, with both aboard', cy.spawns.has(ship) && cy.ents.get(boId)?.parentId === ship && len3(cy.ents.get(ship).pos) > 2850, party(cy))
+check('both ships cross', both((c) => phases(c) === 'approach,hold,arrive' && c.ship()), `${phases(ada)} / ${phases(bo)}`)
+check('out there each sees the other in their seat', both((c) => aboard(c, 'ada') && aboard(c, 'bo')))
+const told = [...ada.spawns.values()].filter((s) => !s.data.startsWith('ship.shuttle'))
+check('nobody else is out there, only the station\'s loaner', told.length === 5 && told.some((s) => s.data === 'ship.v1\0\0loaner'), `${ada.spawns.size} entities told`)
+check('the party is still one', party(ada) === 'ada,bo,cy?>haven' && party(bo) === 'ada,bo,cy?>haven', `${party(ada)} / ${party(bo)}`)
+check('cy sees them fly on, both in their seats', aboard(cy, 'ada') && aboard(cy, 'bo') && Object.values(ships).every((id) => cy.spawns.has(id) && len3(cy.ents.get(id).pos) > 2850), party(cy))
 check('and knows where they are', await until(() => party(cy) === 'ada>space,bo>space,cy', 3000), party(cy))
-const held = ada.phases.find((p) => p.phase === 'arrive').at - ada.phases.find((p) => p.phase === 'hold').at
-check('held for less than half a second', held < 500, `${held.toFixed(1)} ms`)
+const held = Object.values(pilots).map((c) => c.phases.find((p) => p.phase === 'arrive').at - c.phases.find((p) => p.phase === 'hold').at)
+check('held for less than half a second', held.every((ms) => ms < 500), held.map((ms) => `${ms.toFixed(1)} ms`).join())
 
-// ---- and back --------------------------------------------------------------
-ada.steer = flyAlong(ada, () => ada.ship().pos.map((x) => -x))
-await until(() => ada.phases.filter((p) => p.phase === 'arrive').length === 2, 90000)
+// ---- and back ----------------------------------------------------------------
+for (const c of Object.values(pilots)) c.steer = flyAlong(c, () => c.ship().pos.map((x) => -x))
+await over(2, 90000)
 await sleep(700)
-check('back at Haven, both in their seats', len3(ada.ship()?.pos ?? [9e9, 0, 0]) < 2850 && crew(), phases(ada))
+check('back at Haven, both in their seats', both((c, name) => len3(c.ship()?.pos ?? [9e9, 0, 0]) < 2850 && aboard(c, name)), `${phases(ada)} / ${phases(bo)}`)
 check('all together again', await until(() => party(ada) === 'ada,bo,cy' && party(cy) === 'ada,bo,cy', 3000), party(ada))
-check('to cy it was one ship all along', cy.spawns.has(ship) && shipsOf(cy, 'ada').length === 1)
-check('the same bag', (await bag(ada)) === before)
-check('one connection each', ada.hellos === 1 && cy.hellos === 1 && ada.closed === null && cy.closed === null && (!bo || (bo.hellos === 1 && bo.closed === null)))
-if (bo) check('bo was told the same', phases(bo).startsWith('approach,hold,arrive') && phases(bo).endsWith('hold,arrive'), phases(bo))
-if (client) {
-  await until(() => client.code !== undefined, 20000)
-  console.log(client.out.split('\n').filter((l) => /travel:|unhandled|malformed|SCRIPT ERROR/.test(l)).map((l) => '  ' + l).join('\n'))
-  const [, jump, frame] = client.out.match(/ride: jump ([\d.-]+) m, worst frame (\d+)/) ?? []
-  check('the game rode along and kept seat and party', client.code === 0, `exit ${client.code}`)
-  check('nothing went wrong in it', !/unhandled|malformed|not supported|SCRIPT ERROR/.test(client.out))
-  check('its ship did not jump, no frame stood still', jump < 8 && frame < 200, `${jump} m beyond its speed, longest frame ${frame} ms`)
-}
+check('to cy it was the same two ships all along', Object.entries(ships).every(([name, id]) => cy.spawns.has(id) && shipsOf(cy, name).length === 1))
+check('the same bags', (await bag(ada)) === before.ada && (await bag(bo)) === before.bo)
+check('one connection each', [ada, bo, cy].every((c) => c.hellos === 1 && c.closed === null))
 
 const fails = checks.filter((c) => !c.ok).length
 writeFileSync(new URL('./out/t56-crew.json', import.meta.url), JSON.stringify({ checks, overall: fails ? 'FAIL' : 'PASS' }, null, 1) + '\n')

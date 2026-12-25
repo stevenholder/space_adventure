@@ -355,23 +355,23 @@ func TestHavenLandingField(t *testing.T) {
 		}
 	})
 	t.Run("full row", func(t *testing.T) {
-		// Five ships on their berths. The one on berth 1 stands in the middle
-		// gate, so the shuttle and the yard have gates of their own.
+		// Four ships on their berths, clear of the gates and the cart lane.
 		solid := s.solid
 		var taken []sim.Vec
 		def := s.reg.Vehicles[sim.ShipID]
-		for i, z := range []float64{25, 35, 45, 55, 65} {
+		for i, z := range []float64{35, 45, 55, 65} {
 			pos, quat := sim.SpawnShip(s.terrain, taken)
 			if pos.Sub(at(0, z, 0)).Len() > .1 {
 				t.Fatalf("ship %d stands at %.1f, not on the berth painted at z %v", i+1, pos, z)
 			}
 			taken = append(taken, pos)
-			solid = append(solid[:len(solid):len(solid)], sim.VehicleCollider(def, pos, quat))
+			solid = sim.AppendVehicleColliders(solid[:len(solid):len(solid)], def, pos, quat)
 		}
 		walk(t, solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, ramp)
 		walk(t, solid, [2]float64{0, 13.4}, [2]float64{-5, 18}, [2]float64{-8, 20}, [2]float64{-8, 28}, [2]float64{-10, 30}, [2]float64{-18.6, 30}, bays[1])
 		walk(t, solid, [2]float64{0, 13.4}, [2]float64{5, 18}, [2]float64{8, 20}, [2]float64{8, 24}, [2]float64{7, 29}, [2]float64{7, 66}, ramp2)
-		// The cart lane, between two berths.
+		walk(t, solid, [2]float64{0, 13.4}, [2]float64{0, 28}, [2]float64{-6, 30}) // the middle gate
+		// The cart lane, before the first berth.
 		walk(t, solid, [2]float64{-18.6, 30}, [2]float64{0, 30}, [2]float64{15, 30}, ramp)
 		// On to Breakwater, on either side.
 		for _, x := range []float64{-6, 6} {

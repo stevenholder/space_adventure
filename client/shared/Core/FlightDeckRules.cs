@@ -48,11 +48,17 @@ namespace SpaceAdventure.Game
             r.Altitude = pos.Length - stops[0].Length;
             foreach (Vec3 pad in stops)
                 if ((pos - pad).RejectFrom(up).Length < PadReach && Math.Abs(pos.Length - pad.Length) < 200) r.Ground = pos.Length - pad.Length;
-            Vec3 way = stops[to] - pos;
-            r.Range = way.Length;
-            r.Aim = Bearing.To(pos, nose, stops[to]);
-            r.AimUp = r.Range < 1 ? 0 : Math.Asin(Math.Clamp(Vec3.Dot(way, up) / r.Range, -1, 1));
+            Toward(ref r, pos, nose, stops[to]);
             return r;
+        }
+
+        /// <summary>The needle, the box and the distance: to this place.</summary>
+        public static void Toward(ref FlightReading r, Vec3 pos, Vec3 nose, Vec3 mark)
+        {
+            Vec3 way = mark - pos;
+            r.Range = way.Length;
+            r.Aim = Bearing.To(pos, nose, mark);
+            r.AimUp = r.Range < 1 ? 0 : Math.Asin(Math.Clamp(Vec3.Dot(way, pos.Normalized()) / r.Range, -1, 1));
         }
 
         /// <summary>The pad the instruments point at, 0 the port and 1 the far end: standing, the other one; in the air, the one it lands at.</summary>

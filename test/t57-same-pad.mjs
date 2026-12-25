@@ -37,7 +37,7 @@ const watch = setInterval(() => {
   let d = Infinity
   for (let i = 0; i < ships.length; i++) for (let j = 0; j < i; j++) d = Math.min(d, len3(sub(ships[i], ships[j])))
   closest = Math.min(closest, d)
-  inside = d < 2.6 ? inside + 1 : 0
+  inside = d < 2.3 ? inside + 1 : 0
   longest = Math.max(longest, inside)
 }, 50)
 const down = await Promise.all(all.map((c) => land(c, station, PAD)))
@@ -49,8 +49,8 @@ check('every pilot still has the ship', at.every(Boolean), at.map(deck).join(' /
 check('at least one stands on the pad', down.some(Boolean), `${down.filter(Boolean).length} down`)
 let apart = Infinity
 for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) if (at[i] && at[j]) apart = Math.min(apart, len3(sub(at[i], at[j])))
-// Two fuselages of 1.4 m half-width side by side; one may rest on another.
-check('no two ships are in one another', apart > 2.7 && closest > 1.4 && longest <= 6, `${apart.toFixed(1)} m apart, ${closest.toFixed(1)} m at the closest, touching for ${longest * 50} ms`)
+// Two fuselages of 1.25 m half-width side by side; one may rest on another.
+check('no two ships are in one another', apart > 2.4 && closest > 1.4 && longest <= 6, `${apart.toFixed(1)} m apart, ${closest.toFixed(1)} m at the closest, touching for ${longest * 50} ms`)
 check('nobody is hurt or cut off', all.every((c) => c.closed === null && c.me()?.health === 100), all.map((c) => c.me()?.health).join())
 // Who came to rest on another ship, or with the way out over the edge, cannot
 // get out there; but nobody may be stuck: they fly off, the topmost first.

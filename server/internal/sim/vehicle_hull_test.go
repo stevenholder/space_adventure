@@ -15,8 +15,8 @@ func TestHullNeverPushesABodyDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, v := range reg.Vehicles {
-		if id == "ship.v1" || len(v.Hull.Rooms) > 0 {
-			continue // the ship keeps its first numbers; rooms are walked in
+		if v.Crew > 0 {
+			continue // walked into
 		}
 		at := Vec{0, BodySphereH, 0}
 		hit, n, _ := nearestBox(at, BodyRadius, VehicleCollider(v, Vec{}, Quat{0, 0, 0, 1}), Vec{0, 1, 0})

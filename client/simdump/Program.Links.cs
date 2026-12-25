@@ -65,13 +65,13 @@ internal static partial class Program
         string rows = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindItems()), "vehicles.json"));
         d.Vehicles = Newtonsoft.Json.JsonConvert.DeserializeObject<Defs>(rows).Vehicles;
         VehicleDef rover = d.Vehicle("vehicle.rover"), ship = d.Vehicle("ship.v1");
-        Check("vehicles: the rover and the ship are rows, with the holds and seats they had", rover?.Cargo == 400 && ship?.Cargo == 1500
-            && rover.Seats.Count == 2 && ship.Seats.Count == 3 && rover.Moves == "ground" && ship.Moves == "air");
+        Check("vehicles: the rover and the ship are rows, the ship with one seat and a rover's hold", rover?.Cargo == 400 && ship?.Cargo == 400
+            && rover.Seats.Count == 2 && ship.Seats.Count == 1 && rover.Moves == "ground" && ship.Moves == "air");
         Check("vehicles: a seat's eye is its row's, and one that is not there does not throw",
-            rover.Eye(2).Equals(new Vec3(-0.32, 1.68, 0.20)) && ship.Eye(1).Equals(new Vec3(0, 2.21, 1.90)) && rover.Eye(9).Y == 1.6);
-        Check("vehicles: the ship's hull is three spheres of 1.4 m and a box round its middle", ship.Spheres.Length == 3
-            && ship.Spheres[0].R == 1.40 && ship.Spheres[0].Off.Equals(new Vec3(0, 1.30, 2.40))
-            && ship.Collider(new Vec3(0, 150, 0), Quat.Identity, out var box) && box.Half.Equals(new Vec3(1.40, 1.30, 3.60)) && box.Center.Y == 151.30);
+            rover.Eye(2).Equals(new Vec3(-0.32, 1.68, 0.20)) && ship.Eye(1).Equals(new Vec3(0, 2.15, 0.85)) && rover.Eye(9).Y == 1.6);
+        Check("vehicles: the ship's hull is five spheres, two of them in the wings, and a box round its body", ship.Spheres.Length == 5
+            && ship.Spheres[0].R == 1.25 && ship.Spheres[3].Off.Equals(new Vec3(2.40, 1.30, -2.40))
+            && ship.Collider(new Vec3(0, 150, 0), Quat.Identity, out var box) && box.Half.Equals(new Vec3(0.90, 1.25, 4.40)) && box.Center.Y == 151.25);
         const bool me = true, no = false;
         const float reach = 6f;
         VehicleLink.Candidate C(uint id, ushort t, bool mine, float m) => new VehicleLink.Candidate(id, t, t == EntityType.Ship ? "ship.v1" : "vehicle.rover", mine, m);
@@ -99,7 +99,8 @@ internal static partial class Program
     // for (docs/VEHICLES.md "Who may do what"); our own list and its events.
     private static void VehicleRuleChecks()
     {
-        var ship = new VehicleDef { Id = "ship.v1", Name = "Scout Ship", Moves = "air", Cargo = 1500, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
+        // No player's ship has three seats now; the rule still holds for one that will.
+        var ship = new VehicleDef { Id = "ship.crewed", Name = "Crewed Ship", Moves = "air", Cargo = 1500, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
         var rover = new VehicleDef { Id = "vehicle.rover", Name = "Rover", Moves = "ground", Cargo = 400, Seats = { new VehicleDef.SeatDef(), new VehicleDef.SeatDef() } };
         VehicleSight At(VehicleDef d, Whose w, bool safe, params (int seat, string who)[] seated) => new VehicleSight
             { Def = d, Whose = w, Owner = w == Whose.Mine ? "Nova" : w is Whose.Party or Whose.Theirs ? "Ada" : "", Safe = safe, Seated = System.Linq.Enumerable.ToDictionary(seated, p => p.seat, p => p.who) };

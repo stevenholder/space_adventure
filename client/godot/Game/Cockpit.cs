@@ -153,12 +153,14 @@ namespace SpaceAdventure.Game
         private readonly Skeleton3D _skeleton;
         private readonly HandIk _ik;
         private readonly List<HandIk> _pieces = new();
+        private readonly Node3D[] _rims = new Node3D[2];
         private int _scan;
 
-        /// <summary>`stick`: the hands hold upright grips and not a rim.</summary>
-        public WheelHands(Node3D body, Node3D steer, string right = "grip", string left = "fore", bool stick = false)
+        /// <summary>`stick`: the hands hold upright grips and not a rim. `rims`: where the two are looked for, if not on `steer`; they move by themselves then (Follow).</summary>
+        public WheelHands(Node3D body, Node3D steer, string right = "grip", string left = "fore", bool stick = false, Node3D rims = null)
         {
             Body = body;
+            (_rims[0], _rims[1]) = (AssetRegistry.FindNode(rims ?? steer, right), AssetRegistry.FindNode(rims ?? steer, left));
             foreach (Skeleton3D s in AssetRegistry.Descendants<Skeleton3D>(body)) { _skeleton = s; break; }
             AnimationPlayer player = null;
             foreach (AnimationPlayer p in AssetRegistry.Descendants<AnimationPlayer>(body)) { player = p; break; }
@@ -168,9 +170,9 @@ namespace SpaceAdventure.Game
             var half = new Basis(Vector3.Up, Mathf.Pi);
             _frame = new Node3D { Name = "hands", Basis = half };
             steer.AddChild(_frame);
-            foreach (var (hand, node) in new[] { ("grip", right), ("fore", left) })
-                if (AssetRegistry.FindNode(steer, node) is Node3D rim)
-                    _frame.AddChild(new Node3D { Name = hand, Position = half.Inverse() * rim.Position });
+            for (int s = 0; s < 2; s++)
+                if (_rims[s] is Node3D rim)
+                    _frame.AddChild(new Node3D { Name = s == 0 ? "grip" : "fore", Position = rims == null ? half.Inverse() * rim.Position : _frame.ToLocal(rim.GlobalPosition) });
             _ik = new HandIk { Name = "WheelIk", Straight = 1f };
             _skeleton.AddChild(_ik);
             if (_ik.Reference(body, player.GetAnimation("sit_drive"), _frame))
@@ -200,6 +202,19 @@ namespace SpaceAdventure.Game
             var turn = new Basis(Vector3.Back, side * Mathf.DegToRad(40));
             var hollow = new Vector3(side * -0.005f, 0.018f, 0.026f);
             return new Transform3D(turn, grip - turn * hollow);
+        }
+
+        /// <summary>Once a frame, for two grips that move apart: stick and throttle. Each hand leans with its own.</summary>
+        public void Follow()
+        {
+            if (_ik == null || _rims[0] == null || _rims[1] == null) return;
+            for (int s = 0; s < 2; s++)
+            {
+                Transform3D at = _frame.GlobalTransform.AffineInverse() * _rims[s].GlobalTransform;
+                Transform3D hold = OnStick(s == 0 ? 1 : -1, Vector3.Zero);
+                var lean = at.Basis.Orthonormalized() * new Basis(Vector3.Up, Mathf.Pi);   // the frame is half a turn from the model
+                _ik.Grab[s] = new Transform3D(lean, at.Origin) * hold;
+            }
         }
 
         /// <summary>Once a frame: a glove put on at the wheel holds it too.</summary>

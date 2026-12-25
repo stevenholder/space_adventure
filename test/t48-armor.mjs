@@ -331,7 +331,7 @@ try {
     items['armor.suit.scout']?.armor?.weight_class === 'light', J({ helm: helm?.armor, suit: suit?.armor }))
   const ship = A.defs.vehicles?.find((v) => v.id === 'ship.v1')
   const weightless = Object.entries(items).filter(([, it]) => !(it.weight > 0)).map(([id]) => id)
-  check('defs: every item has a weight; the ship a cargo hold', weightless.length === 0 && ship?.cargo === 1500,
+  check('defs: every item has a weight; the ship a cargo hold', weightless.length === 0 && ship?.cargo === 400,
     weightless.length ? `weightless: ${weightless.join(',')}` : `ship cargo ${ship?.cargo} kg`)
 
   // ---- 2 the join's gear event

@@ -14,7 +14,7 @@
  * the arguments say which to try.
  */
 import { MSG, OP, SEAT, frame, encodeBoard, len3, norm3, dot3, quatRotate, TYPE_SHIP } from './lib/wire.mjs'
-import { play, until, sleep, sub, walkTo, still, stepOut } from './lib/pilot.mjs'
+import { play, until, sleep, sub, walkAround, still, stepOut } from './lib/pilot.mjs'
 
 const checks = []
 const check = (name, ok, detail = '') => {
@@ -50,18 +50,10 @@ const toHull = (c, id) => {
   const at = quatRotate([-e.quat[0], -e.quat[1], -e.quat[2], e.quat[3]], sub(c.me().pos, e.pos))
   return len3(at.map((x, i) => Math.max(0, Math.abs(x - box.center[i]) - box.half[i])))
 }
-const near = async (c, id, close = false) => {
+const near = async (c, id, close = false, ms = 60000) => {
   c.mode = 0
-  const walk = walkTo(c, () => c.ents.get(id).pos, close ? 1 : 5)
-  let left = 0, side = 1, long = 20, stuck = 0
-  c.steer = () => { // along whatever stands in the way: a longer way each time, on the other side
-    const [v, mask] = walk()
-    stuck = left <= 0 && len3(c.me().vel) < 1.5 ? stuck + 1 : 0
-    if (stuck > 8) { left = long; long *= 1.7; side = -side; stuck = 0 }
-    if (left-- > 0) { v[0] = side; v[1] = 0.2 }
-    return [v, mask]
-  }
-  const ok = await until(() => close ? toHull(c, id) < 2 : len3(sub(c.ents.get(id).pos, c.me().pos)) <= 6, 60000)
+  c.steer = walkAround(c, () => c.ents.get(id).pos, close ? 1 : 5)
+  const ok = await until(() => close ? toHull(c, id) < 2 : len3(sub(c.ents.get(id).pos, c.me().pos)) <= 6, ms)
   c.steer = still
   if (close) await until(() => len3(c.me().vel) < 0.05, 3000)
   return ok
@@ -104,7 +96,7 @@ async function outOfSafety (c, id, air) {
 for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1', 'vehicle.rover']) {
   let ada = await join('ada-' + kind), bo = await join('bo-' + kind)
   const [me, thief] = ['ada-' + kind, 'bo-' + kind]
-  const def = ada.defs.vehicles.find((v) => v.id === kind), air = def.moves === 'air'
+  const def = ada.defs.vehicles.find((v) => v.id === kind), air = def.moves === 'air', rides = def.seats.length > 1
   const mine = await until(() => ada.vehicles.find((v) => v.def === kind && v.entity))
   check(`${kind}: its owner is told where it stands`, mine && mine.state === 'world' && mine.pos?.length === 3, J(mine))
   const id = mine.entity
@@ -119,7 +111,7 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
   check('C270 it is locked from the start', mine.locked === true && mine.auto === true, J(mine))
   let no = await bo.cmd(OP.CHEST_TAKE, { structure: id, item: 'ammo.cell', qty: 30 })
   check('C270 so a stranger is refused the hold', no?.status === 3 && no.body.reason === 'locked', J(no))
-  check('C270 and every seat', await board(bo, id, 1) === SEAT.LOCKED && await board(bo, id, 2) === SEAT.LOCKED)
+  check('C270 and every seat', await board(bo, id, 1) === SEAT.LOCKED && await board(bo, id, 2) === (rides ? SEAT.LOCKED : SEAT.INVALID))
   no = await lock(bo, id, { locked: false })
   check('C270 and the lock', no?.body.reason === 'not_yours', J(no))
   if (await near(bo, id, true)) no = await breach(bo, id)
@@ -130,8 +122,10 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
   check('C263 a stranger is still refused the hold', no?.status === 3 && no.body.reason === 'not_yours', J(no))
   const r = await board(bo, id, 1)
   check('C263 and the controls', r === SEAT.LOCKED, `result ${r}`)
-  check('but may ride along', await board(bo, id, 2) === SEAT.GRANTED)
-  check('and not slide over', await board(bo, id, 1) === SEAT.LOCKED)
+  if (rides) {
+    check('but may ride along', await board(bo, id, 2) === SEAT.GRANTED)
+    check('and not slide over', await board(bo, id, 1) === SEAT.LOCKED)
+  }
   check('its owner takes the controls', await board(ada, id, 1) === SEAT.GRANTED)
 
   // ---- all of Haven is safe: hers stays hers, whoever sits in it
@@ -144,8 +138,10 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
     check('and stops', await resting(ada, id))
     const spot = ada.ents.get(id).pos
     await leave(ada)
-    check('she signs out, the passenger still may not have the controls', await board(bo, id, 1) === SEAT.LOCKED)
-    check('nor the hold', (await bo.cmd(OP.CHEST_TAKE, { structure: id, item: '', qty: 0 }))?.body?.reason === 'not_yours')
+    if (!rides) check('he walks after her', await near(bo, id))
+    check(`she signs out, ${rides ? 'the passenger' : 'he'} still may not have the controls`, await board(bo, id, 1) === SEAT.LOCKED)
+    no = await bo.cmd(OP.CHEST_TAKE, { structure: id, item: '', qty: 0 })
+    check('nor the hold', no?.body?.reason === (rides ? 'not_yours' : 'locked'), J(no)) // with nobody left in it, it locked itself
     await sleep(1500)
     const moved = len3(sub(bo.ents.get(id).pos, spot))
     check('C261 it stays where she left it', moved < 0.5 && nameOn(bo, id) === me, `${moved.toFixed(2)} m on`)
@@ -154,7 +150,7 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
     const again = await until(() => ada.vehicles.find((v) => v.id === mine.id && v.entity), 3000)
     const hold = await ada.cmd(OP.CHEST_TAKE, { structure: again?.entity, item: '', qty: 0 })
     check('C261 with the hold as it was', hold?.body?.chest?.[0]?.qty === 30, J(hold?.body))
-    await stepOut(ada); await stepOut(bo)
+    await stepOut(ada); if (rides) await stepOut(bo)
     await leave(ada); await leave(bo)
     continue
   }
@@ -162,8 +158,9 @@ for (const kind of process.argv.length > 2 ? process.argv.slice(2) : ['ship.v1',
   // ---- out of it
   const went = await outOfSafety(ada, id, air)
   check('they stand outside of the safe ground', went, `${Math.round(went)} m on`)
-  check('they get out', await stepOut(bo) && await stepOut(ada))
+  check('they get out', (!rides || await stepOut(bo)) && await stepOut(ada))
   check('C270 it locks itself behind the last one', await until(() => ada.vehicles.find((v) => v.id === mine.id)?.locked, 2000))
+  if (!rides) check('the thief comes after it on foot', await near(bo, id, false, 240000))
   check('C270 and lets nobody in', await board(bo, id, 1) === SEAT.LOCKED)
 
   // ---- broken into

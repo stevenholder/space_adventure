@@ -515,7 +515,7 @@ func TestVehicleTowed(t *testing.T) {
 		r.leave(r.a, r.kade)
 		joinToken(r.t, r.s, r.url, "tok-kade")
 		r.s.mu.Lock()
-		if at := placeTarget(r.s, pos, f); r.v.ent == nil || sim.Vec(r.v.ent.Pos).Sub(at).Len() > 8 {
+		if at := placeTarget(r.s, pos, f); r.v.ent == nil || sim.Vec(r.v.ent.Pos).Sub(at).Len() > sim.DockClear+r.v.def(r.s.reg).Hull.Box.Half[2]+.1 {
 			r.t.Errorf("at the dock: %+v", r.v.ent)
 		}
 		r.s.setOwner(r.v, "", "")

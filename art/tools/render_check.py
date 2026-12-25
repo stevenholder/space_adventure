@@ -329,13 +329,6 @@ def views_for(asset_id, tris):
             # own-body check: camera at the eye, pitched ~55 deg down
             ("lookdown", (0.0, 1.7, 0.25), (0, -0.9, -0.5), (0, 0.55, -0.84), 70),
         ]
-    if asset_id == "ship.v1":
-        return [
-            ("three_quarter", (-6.5, 3.6, -8.0), (6.5, -2.4, 8.0), (0, 1, 0), 40),
-            ("side", (9.5, 1.6, 0.0), (-1, 0, 0), (0, 1, 0), 40),
-            # pilot view: camera at seat.pilot, looking out -Z
-            ("cockpit", (0.0, 2.21, -1.9), (0, 0, -1), (0, 1, 0), 60),
-        ]
     c = fit_center(tris)
     ext = max(max(abs(p[i] - c[i]) for p in [q for t in tris for q in t[:3]])
               for i in range(3))
@@ -350,7 +343,6 @@ def main():
     os.makedirs(cache, exist_ok=True)
     targets = [
         ("char.player", "chars/player.glb"),
-        ("ship.v1", "ships/v1.glb"),
         ("prop.rock.a", "props/rock_a.glb"),
         ("prop.rock.b", "props/rock_b.glb"),
         ("prop.rock.c", "props/rock_c.glb"),

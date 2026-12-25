@@ -1,5 +1,5 @@
 {
-  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md). like: a row above that this one takes whatever it does not name from.",
+  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into or that one box does not fit; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md). like: a row above that this one takes whatever it does not name from.",
   "vehicles": [
     {
       "id": "vehicle.rover",
@@ -29,28 +29,35 @@
     {
       "id": "ship.v1",
       "name": "Scout Ship",
-      "desc": "Three seats and a big hold, built at a dock. It stands where it was left, with what is in it.",
-      "asset": "ship.v1",
+      "desc": "One seat and a hold, built at a dock. It stands where it was left, with what is in it.",
+      "asset": "ship.scout",
       "moves": "air",
       "seats": [
-        { "pos": [0.00, 1.44, 1.90], "eye": [0.00, 2.21, 1.90] },
-        { "pos": [0.35, 1.44, 0.75], "eye": [0.35, 2.21, 0.75] },
-        { "pos": [-0.35, 1.44, 0.75], "eye": [-0.35, 2.21, 0.75] }
+        { "pos": [0.00, 0.90, 0.85], "eye": [0.00, 2.15, 0.85] }
       ],
-      "exit": [4.0, 0.0, 1.5],
+      "exit": [2.4, 0.0, 0.9],
       "hull": {
-        "box": { "center": [0, 1.30, 0], "half": [1.40, 1.30, 3.60] },
+        "box": { "center": [0, 1.25, 0], "half": [0.90, 1.25, 4.40] },
         "spheres": [
-          { "at": [0, 1.30, 2.40], "r": 1.40 },
-          { "at": [0, 1.30, 0], "r": 1.40 },
-          { "at": [0, 1.30, -2.40], "r": 1.40 }
+          { "at": [0, 1.30, 3.00], "r": 1.25 },
+          { "at": [0, 1.30, 0], "r": 1.25 },
+          { "at": [0, 1.30, -3.00], "r": 1.25 },
+          { "at": [2.40, 1.30, -2.40], "r": 1.25 },
+          { "at": [-2.40, 1.30, -2.40], "r": 1.25 }
+        ],
+        "rooms": [
+          { "center": [0, 1.25, 0], "half": [0.90, 1.25, 4.40] },
+          { "center": [2.35, 0.65, -2.40], "half": [1.45, 0.65, 1.60] },
+          { "center": [-2.35, 0.65, -2.40], "half": [1.45, 0.65, 1.60] },
+          { "center": [1.35, 1.85, -3.35], "half": [0.60, 0.60, 1.15] },
+          { "center": [-1.35, 1.85, -3.35], "half": [0.60, 0.60, 1.15] }
         ]
       },
-      "hitbox": { "radius": 2.0, "height": 2.6 },
+      "hitbox": { "radius": 2.4, "height": 3.0 },
       "health": 400,
-      "cargo": 1500,
+      "cargo": 400,
       "lock": 90,
-      "clear": 8
+      "clear": 10
     },
     {
       "id": "ship.shuttle",
@@ -287,6 +294,9 @@
     },
     { "id": "ship.shuttle.rivet", "like": "ship.shuttle", "name": "Breakwater Shuttle", "asset": "ship.shuttle.rivet", "desc": "The Compact's flight between Haven Port and Breakwater, built by Rivet Works." },
     { "id": "ship.shuttle.switchback", "like": "ship.shuttle", "name": "Kiln Shuttle", "asset": "ship.shuttle.switchback", "desc": "The League's flight between Haven Port and Kiln, built by the Switchback Cooperative." },
-    { "id": "ship.shuttle.lumen", "like": "ship.shuttle", "name": "Canopy Shuttle", "asset": "ship.shuttle.lumen", "desc": "The Assembly's flight between Haven Port and Canopy, built by Lumen Instruments." }
+    { "id": "ship.shuttle.lumen", "like": "ship.shuttle", "name": "Canopy Shuttle", "asset": "ship.shuttle.lumen", "desc": "The Assembly's flight between Haven Port and Canopy, built by Lumen Instruments." },
+    { "id": "ship.scout.rivet", "like": "ship.v1", "name": "Rivet Scout", "asset": "ship.scout.rivet" },
+    { "id": "ship.scout.lumen", "like": "ship.v1", "name": "Lumen Scout", "asset": "ship.scout.lumen" },
+    { "id": "ship.scout.switchback", "like": "ship.v1", "name": "Switchback Scout", "asset": "ship.scout.switchback" }
   ]
 }

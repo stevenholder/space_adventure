@@ -42,5 +42,47 @@ internal static partial class Program
         Check("flight: the yoke stops where the model does", Near(FlightDeckRules.Yoke(9, -99).Turn, FlightDeckRules.YokeTurn) && Near(FlightDeckRules.Yoke(9, -99).Pull, -FlightDeckRules.YokePush));
         Check("flight: far is in thousands", FlightDeckRules.Metres(123.4) == "123" && FlightDeckRules.Metres(12345) == "12.3k" && FlightDeckRules.Metres(double.NaN) == "---");
         Check("flight: a hand under the field is 0 and not -0", FlightDeckRules.Metres(-0.04) == "0" && FlightDeckRules.Metres(-3.6) == "-4");
+        ScoutChecks();
+    }
+
+    // The scout (client/shared/Core/ScoutRules.cs, docs/SCOUT.md).
+    private static void ScoutChecks()
+    {
+        // Climb at 8 m/s to 120 m, cruise fast and low over a hill 20 m below, and set down: up once, down once.
+        bool gear = true;
+        int moves = 0;
+        double upAt = 0, downAt = 0;
+        void Fly(double from, double to, double climb, double speed)
+        {
+            int steps = Math.Max(60, (int)Math.Abs((to - from) / climb * 60));
+            for (int i = 0; i <= steps; i++)
+            {
+                double ground = from + (to - from) * i / steps;
+                bool now = ScoutRules.Gear(gear, ground, climb, speed);
+                if (now == gear) continue;
+                gear = now;
+                moves++;
+                if (now) downAt = ground; else upAt = ground;
+            }
+        }
+        Fly(0, 120, 8, 12);
+        Fly(120, 20, -6, 70);
+        Fly(20, 90, 5, 70);
+        Fly(90, 0, -4, 12);
+        Fly(0, 0, 0.01, 0);
+        Check("scout: the gear goes up once and comes down once", gear && moves == 2 && upAt > 5 && upAt < 10 && downAt > 20 && downAt < 30, $"{moves} moves, up at {upAt:F1} m, down at {downAt:F1} m");
+        bool shaky = true;
+        int shakes = 0;
+        for (int i = 0; i < 600; i++) { bool n = ScoutRules.Gear(shaky, 27 + 3 * Math.Sin(i * .1), 1.8 * Math.Cos(i * .1), 6); if (n != shaky) shakes++; shaky = n; }
+        Check("scout: hovering up and down does not flap the gear", shakes <= 2, $"{shakes} moves");
+        Check("scout: in open space the gear is in", !ScoutRules.Gear(true, double.NaN, 0, 0));
+        Check("scout: the canopy opens on the ground, for an empty seat, and never in the air",
+            ScoutRules.Canopy(0, 0, false, true) && !ScoutRules.Canopy(0, 0, true, true) && !ScoutRules.Canopy(0, 0, false, false)
+            && !ScoutRules.Canopy(3, 0, false, true) && !ScoutRules.Canopy(0, 4, false, true) && !ScoutRules.Canopy(double.NaN, 0, false, true));
+        var c = ScoutRules.Controls(1, -1, 9, 9, false);
+        Check("scout: the controls stop where the model does", c.Fore <= 12.01 * Math.PI / 180 && Math.Abs(c.Right) <= 12.01 * Math.PI / 180 && c.Throttle > .6 && c.Throttle < .7 && ScoutRules.Controls(1, 0, 0, 0, true).Throttle == 1);
+        Check("scout: its phases", ScoutRules.Phase(0, 0, 0, false, false) == "LANDED" && ScoutRules.Phase(40, 6, 20, false, false) == "CLIMB" && ScoutRules.Phase(40, -6, 20, false, false) == "DESCENT"
+            && ScoutRules.Phase(40, 0, 1, false, false) == "HOVER" && ScoutRules.Phase(double.NaN, 0, 60, false, false) == "SPACE" && ScoutRules.Phase(double.NaN, 0, 3000, true, false) == "DRIVE");
+        Check("scout: the time to the mark", ScoutRules.Eta(600, 5) == "2:00" && ScoutRules.Eta(600, 0) == "" && ScoutRules.Eta(double.NaN, 5) == "" && ScoutRules.Eta(1e9, 5) == "");
     }
 }

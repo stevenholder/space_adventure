@@ -474,14 +474,6 @@
       ]
     },
     {
-      "id": "ship.v1",
-      "file": "ships/v1.glb",
-      "tris": 432,
-      "license": "CC0",
-      "source": "tools/gen_ship.py",
-      "description": "Hero scout ship for M2 (built early so M2 does not wait on art). -Z forward, origin at ground level. Carries the seat contract: seat.pilot plus seat.passenger.0/1 empty nodes at the eye point. Walk-in cockpit with open canopy, glass (alphaMode BLEND), floor, dash, lit console panel and seats; hull is double-sided so the interior renders from the pilot seat."
-    },
-    {
       "id": "ship.shuttle",
       "file": "ships/shuttle.glb",
       "tris": 31573,

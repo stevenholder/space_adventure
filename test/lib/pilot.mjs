@@ -109,6 +109,19 @@ export const walkTo = (c, at, near = 1) => () => {
   return [[0, len3(flat) > near ? 1 : 0, ...norm3(flat)], ACTION.SPRINT]
 }
 
+/** The same, along whatever stands in the way: a longer way each time, on the other side. */
+export function walkAround (c, at, near = 1) {
+  const walk = walkTo(c, at, near)
+  let left = 0, side = 1, long = 20, stuck = 0
+  return () => {
+    const [v, mask] = walk()
+    stuck = left <= 0 && len3(c.me().vel) < 1.5 ? stuck + 1 : 0
+    if (stuck > 8) { left = long; long *= 1.7; side = -side; stuck = 0 }
+    if (left-- > 0) { v[0] = side; v[1] = 0.2 }
+    return [v, mask]
+  }
+}
+
 /** The ships of the player called name that c knows. */
 export const shipsOf = (c, name) => [...c.spawns.values()].filter((s) => s.entityType === TYPE_SHIP && s.data.split('\0')[1] === name).map((s) => s.entityId)
 
@@ -118,8 +131,8 @@ export const still = () => [[0, 0, 0, 0], 0]
 /** Walks to a ship and takes its stick, or another seat. False: could not. */
 export async function boardShip (c, ship, seat = 1) {
   const near = () => len3(sub(c.ents.get(ship).pos, c.me().pos))
-  c.steer = walkTo(c, () => c.ents.get(ship).pos, 5)
-  await until(() => near() <= 5, 20000)
+  c.steer = walkAround(c, () => c.ents.get(ship).pos, 5)
+  await until(() => near() <= 5, 40000)
   const n = c.seats.length
   c.ws.send(frame(MSG.BOARD, encodeBoard(ship, seat)))
   await until(() => c.seats.length > n)

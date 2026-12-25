@@ -787,6 +787,9 @@ one tick of the freeze.
 
 ## A crew (M3, fifth part)
 
+A player's own ship has one seat since #456, so a crew of players is now what sits in
+a shuttle; the rule holds for any ship with more seats.
+
 Everyone in a seat crosses in one transfer: one reservation for all of them,
 one freeze, one snapshot, one commit, and one first save at the destination, so
 a crash at any moment leaves them all on one side. If one of them is saved before
@@ -837,7 +840,8 @@ KUBECONFIG=… HOSTS_ON=node2 REST_ON=node4 test/mesh-cluster.sh   # 30 min on a
   open space and back, over and over. On the way they move ammunition and a rifle
   between bag and hold, also during a freeze, change parties, and lose
   their connection: 5 % of the crossings, half of them in the middle. With
-  `-crew`, one in four starts as another's passenger.
+  `-crew`, one in four starts as another's passenger (of use again once a player's ship
+  has a second seat; until then they give up after 20 s and fly alone).
 - **The audit** (`books.go`) reads the whole database in one statement every 5 s
   and once at the end. Every pilot must have the same credits and the same items
   as at first, bag and hold together, every item uid must exist once, and

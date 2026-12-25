@@ -2674,7 +2674,7 @@ borders". Decided by the owner: a trip takes 2 to 5 minutes. Defaults chosen, op
 | C275 | Go and C# give the same path through charge, cruise, turn, drop-out by key, by `S` and at a zone |
 | C276 | With 100 ms delay and jitter the pilot's ship never moves against its cockpit, and once out of cruise the usual limits for corrections hold |
 | C277 | Seated 300 km out, at rest and at 40 m/s, the cockpit, hands and crew are as steady as at the station |
-| C278 | A crew of three arrives together; a passenger's client shows the same ship and the same drop-out |
+| C278 | A crew of three arrives together; a passenger's client shows the same ship and the same drop-out (until #456: a player's ship has one seat) |
 | C279 | A pilot who loses the connection in cruise leaves a ship that is down to 80 m/s within 2 s of the server noticing |
 | C280 | Leaving Haven, cruising and coming back crosses the border both ways as before, with the mesh demonstration still passing |
 | C281 | In a zone, on a deck, outside `space` and on a single host the drive does not start, and the pilot is told why |

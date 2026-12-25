@@ -62,7 +62,7 @@ One closed wall goes round the port and the landing field. Its corners are (±18
 | South, `haven.build` | (0, -14) | South Common |
 | West, `haven.salvage` | (-18, 0) | Salvage Yard and the western fork |
 
-The wall between the square and the field (z 22) is an inner wall with three gates: `haven.gate.shuttle` (8, 22), `haven.gate.field` (0, 22) and `haven.gate.cargo` (-8, 22). A ship is spawned on berth 1 with its tail in the middle gate and closes it, so the shuttle and the yard need gates of their own.
+The wall between the square and the field (z 22) is an inner wall with three gates: `haven.gate.shuttle` (8, 22), `haven.gate.field` (0, 22) and `haven.gate.cargo` (-8, 22). The row of ships begins 13 m behind the middle gate (z 35) and stands in the lane from it, so the shuttle and the yard have gates of their own.
 
 A wall run in `relay.json` is a multiple of 4 m long and at most 20 m, because its collider is one straight box on a round planet. A run ends 2 m from the middle of a gate. `HavenCoast.cs` (`Wall`, `LaneDistance` and the same lines in the ground shader) keeps trees off the wall and draws the roads; `HavenAtlas.cs` draws the wall on the map. A change of outline changes all three. `TestHavenLandingField` walks every road through its gate in both directions, and runs and jumps at the wall from inside all the way round. A player can still climb out over high freight that stands near the wall.
 
@@ -72,12 +72,12 @@ The field lies north of the square inside the port wall, x -34 to 34, z 22 to 78
 
 | What | Where (x, z) |
 |---|---|
-| Berths 1 to 5 for player ships | x 0, z 25, 35, 45, 55, 65; nothing solid within 6.4 m of the line |
+| Berths 1 to 4 for player ships | x 0, z 35, 45, 55, 65; nothing solid within 6.4 m of the line |
 | Shuttle pad, ring of 11 m, foot of the ramp | (17, 44), (17, 32.2) |
 | Pad 02 for the lines to the bases, foot of the ramp | (20, 68), (8.2, 68); clear box x 5.5 to 30, z 61.5 to 74.5 |
 | Board of the three lines | Built into the north wall beside the causeway gate, x 3.9 to 12.6; the shuttle gate itself names the two pads; a painted way along x 7 leads from the shuttle gate to pad 02 |
 | Departures board, shelter | (4, 22), a pier of the port wall between the field gate and the shuttle gate, to read from the square and the field; (25.4, 28.2) |
-| Cart lane, across the ship row between berths 1 and 2 | z 30, x -26 to 17 |
+| Cart lane, across the lane before berth 1 | z 30, x -26 to 17 |
 | Cargo yard: portal, bays 01 to 03 and 04 to 06 | (-9.7, 30), x -13.5 and x -23.7 at z 36, 42, 48 |
 | Freight racks, straddle carrier | x -28.7, z 36 to 48; (-18.6, 55.4) |
 

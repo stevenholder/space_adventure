@@ -70,7 +70,7 @@ put gw1 gateway & put gw2 gateway & wait
 ready gw1:9100/readyz; ready gw2:9100/readyz
 kubectl top nodes | tee "$OUT/nodes.txt" || true
 
-k exec load -- /work/meshload cross -remote -crew -url ws://gw1:8080/ws,ws://gw2:8080/ws -metrics http://haven:9100/metrics,http://space:9100/metrics \
+k exec load -- /work/meshload cross -remote -url ws://gw1:8080/ws,ws://gw2:8080/ws -metrics http://haven:9100/metrics,http://space:9100/metrics \
   -n "$PILOTS" -crossings 0 -dur "$((MINUTES + 6))m" -label "$MINUTES minutes on a cluster" >"$OUT/cross.json" 2>"$OUT/cross.log" &
 pilots=$!
 # The crowd comes when every pilot has left the landing area; it is measured on

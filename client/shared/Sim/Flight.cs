@@ -26,7 +26,7 @@ namespace SpaceAdventure.Sim
         public const double LandSpeedMax = 8.0;
         public const double BounceK = 0.3;
         public const double LandGrip = 3.0;
-        public const double RightRate = 2.0; // 1/s: how fast a deck rights a ship with its engine off
+        public const double RightRate = 2.0; // 1/s: how fast a landed ship with its engine off comes upright
     }
 
     /// <summary>Pilot input for one tick (PROTOCOL mode 1).</summary>
@@ -86,7 +86,8 @@ namespace SpaceAdventure.Sim
             if (ang > 1e-12)
                 q = QuatNormalize(QuatMul(q, QuatAxisAngle(w * (1 / w.Length), ang)));
 
-            if (t.Deck != null && thrust == 0) q = Righted(q, up, 1 - Math.Exp(-FlightRules.RightRate * dt));
+            // Over a deck always, on a planet once it is down and nobody turns it.
+            if (thrust == 0 && (t.Deck != null || (s.Grounded && wt.X == 0 && wt.Y == 0 && wt.Z == 0))) q = Righted(q, up, 1 - Math.Exp(-FlightRules.RightRate * dt));
 
             Vec3 fwd = Quat.Rotate(q, new Vec3(0, 0, 1));
 

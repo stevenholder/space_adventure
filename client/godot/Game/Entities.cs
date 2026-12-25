@@ -1080,7 +1080,7 @@ namespace SpaceAdventure.Game
         /// <summary>
         /// Puts every seated body (Render's list) in its seat: its eye on the
         /// seat's eye mount, facing the vehicle's way, playing `sit_drive`
-        /// at a rover's wheel, `sit_armed` with a gun in hand, `sit` else.
+        /// at a wheel or a stick, `sit_armed` with a gun in hand, `sit` else.
         /// Call after the vehicles are placed for the frame -- Boot moves the
         /// one you drive itself -- or a seated body trails its seat by a
         /// frame at speed. Your own seated body drops its head (the camera
@@ -1100,7 +1100,7 @@ namespace SpaceAdventure.Game
                 if (mount == null && Defs.Vehicle(veh.Label) is VehicleDef row && view.Seat <= row.Seats.Count) seat = row.Seats[view.Seat - 1];
                 if (mount == null && seat == null) { view.Root.Visible = false; continue; }
 
-                string clip = rover && view.Seat == 1 ? "sit_drive" : view.Held != null && rover ? "sit_armed" : "sit";
+                string clip = view.Seat == 1 ? "sit_drive" : view.Held != null && rover ? "sit_armed" : "sit";
                 // Our own gunner sees the first-person arms instead.
                 bool show = !(view.IsSelf && clip == "sit_armed");
                 view.Root.Visible = show && !view.Dead;

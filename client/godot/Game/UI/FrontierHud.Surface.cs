@@ -14,6 +14,8 @@ public partial class FrontierHud
     internal long Credits;
     internal (string text,bool priority) Notice;
     internal string Flight;
+    /// <summary>At the controls of a ship with its own instruments: no crosshair and no weapon over them.</summary>
+    internal bool Instruments;
     internal readonly record struct SurfaceGoal(string Title, string Action, string Detail, int Count = 0, int Total = 0);
     internal SurfaceGoal SurfaceTask;
     private bool surfacePlay;
@@ -65,7 +67,7 @@ public partial class FrontierHud
         var center=Size/2;
         DrawServices();
         SurfaceCompass(center.X);
-        Reticle(center);
+        if (!Instruments) Reticle(center);
         float bottom=Size.Y-38;
         float y=bottom-108;
         Plate(40,y,351,108,true);
@@ -82,24 +84,7 @@ public partial class FrontierHud
             Text(62,y-26,Carry.load==1?"OVERLOADED   /   No sprint":"PINNED   /   Drop or store gear",18,Gold);
         }
 
-        float right=Size.X-391;
-        Plate(right,y,351,108);
-        Text(right+20,y+32,Ammo.item??"",21,White,206);
-        if (Ammo.armed)
-        {
-            string count=$"{Ammo.mag}  /  {Ammo.reserve}";
-            Text(right+331-Width(count,22),y+32,count,22,Gold);
-            int capacity=Math.Max(1,Ammo.capacity);
-            int ticks=Math.Min(30,capacity);
-            Bar(right+20,y+46,312,ticks,(int)Math.Ceiling((double)ticks*Ammo.mag/capacity),Gold);
-        }
-        else DrawLine(new(right+20,y+50),new(right+330,y+50),Rail,2);
-        float x1=right+20;
-        x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("bags")),false)+9;
-        Text(x1,y+87,"Backpack",17,White);
-        x1=right+187;
-        x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("journal")),false)+9;
-        Text(x1,y+87,"Journal",17,White);
+        if (!Instruments) DrawWeapon(y);
 
         float topRight = Size.X < 1570 ? 190 : 116;
         float left = Size.X - 478;
@@ -133,6 +118,28 @@ public partial class FrontierHud
         }
         Message(Flight, Cyan);
         Message(Notice.text, Notice.priority ? Gold : White);
+    }
+
+    private void DrawWeapon(float y)
+    {
+        float right=Size.X-391;
+        Plate(right,y,351,108);
+        Text(right+20,y+32,Ammo.item??"",21,White,206);
+        if (Ammo.armed)
+        {
+            string count=$"{Ammo.mag}  /  {Ammo.reserve}";
+            Text(right+331-Width(count,22),y+32,count,22,Gold);
+            int capacity=Math.Max(1,Ammo.capacity);
+            int ticks=Math.Min(30,capacity);
+            Bar(right+20,y+46,312,ticks,(int)Math.Ceiling((double)ticks*Ammo.mag/capacity),Gold);
+        }
+        else DrawLine(new(right+20,y+50),new(right+330,y+50),Rail,2);
+        float x1=right+20;
+        x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("bags")),false)+9;
+        Text(x1,y+87,"Backpack",17,White);
+        x1=right+187;
+        x1+=Keycap(x1,y+65,Binds.Name(Binds.Of("journal")),false)+9;
+        Text(x1,y+87,"Journal",17,White);
     }
 
     private List<string> Wrap(string text, int size)

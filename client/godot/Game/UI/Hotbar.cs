@@ -232,6 +232,8 @@ namespace SpaceAdventure.Game.UI
 
         /// <summary>Held Shift shows and fires the second row; the rig can force it.</summary>
         public bool Shift;
+        /// <summary>Not over a ship's own instruments; its keys still work, and the bag still shows it.</summary>
+        public bool Hidden;
 
         public HotbarView(Control root, Hotbar bar, Character character, Icons icons)
         {
@@ -261,7 +263,7 @@ namespace SpaceAdventure.Game.UI
 
         private void RefreshVisibility()
         {
-            _row.Visible = _row.GetParent() != _home || Array.Exists(_bar.Refs, r => !r.Empty);
+            _row.Visible = _row.GetParent() != _home || !Hidden && Array.Exists(_bar.Refs, r => !r.Empty);
         }
 
         /// <summary>Screen centre of a visible cell, for the rig's drag proof.</summary>

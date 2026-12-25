@@ -86,7 +86,7 @@ func (s *Server) park(v *vehicle, dock *sim.Ent) {
 	switch {
 	case dock != nil:
 		dp := sim.Vec(dock.Pos)
-		pos, quat = sim.SpawnAtDock(s.terrain, dp, yawForward(structureOf(dock).Yaw, terrain.Normalize(dp)), all)
+		pos, quat = sim.SpawnAtDock(s.terrain, def, dp, yawForward(structureOf(dock).Yaw, terrain.Normalize(dp)), all)
 	case def.Moves == defs.MovesAir:
 		pos, quat = sim.SpawnShip(s.terrain, ships)
 	default:

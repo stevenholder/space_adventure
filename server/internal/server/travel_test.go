@@ -53,6 +53,9 @@ func startSector(t *testing.T, st *store.Store, place string, o MeshOptions) *se
 	}
 	*s.reg.PlaceByID("space") = defs.Place{ID: "space", Name: "Space", Origin: spaceAt}
 	s.ferries.lines = nil // no station, and no shuttle among the ships that are counted
+	// A ship for three: no player's has more than one seat now, the scheduled shuttle does.
+	ship := s.reg.Vehicles[sim.ShipID]
+	ship.Seats = append(ship.Seats, ship.Seats[0], ship.Seats[0])
 	if err := s.reg.RebuildPayload(); err != nil {
 		t.Fatal(err)
 	}

@@ -69,7 +69,8 @@ is public.
 | The crafted parts: `mat.wiring`, `mat.blade`, `mat.core`, `mat.focus`, `mat.rod`, `mat.gear`, `mat.spring`, `mat.tube`, `mat.lens`, `mat.circuit`, `mat.powercell`, `mat.casing`, `mat.strap`, `mat.weave` | `tools/bpy/crafted.py` |
 | `ammo.*`, `consumable.*`, `gadget.scanner`, `mod.*`, `charm.rabbit`, `throw.*`, `potion.heal` | `tools/bpy/supplies.py` |
 | `struct.post`, `struct.wall` (pre-Phase-9 legacy rows) | `tools/gen_struct.py` |
-| `ship.v1`, `prop.target` | `tools/gen_ship.py`, `tools/gen_target.py` |
+| `ship.scout`, `ship.scout.*` | `tools/bpy/scout.py`, on `tools/bpy/craft.py` |
+| `prop.target` | `tools/gen_target.py` |
 
 Each row in `art/manifest.json` names its generator in `source`; our own
 models carry `author: "Space Adventure"`, the kit ones `author: "Quaternius"`

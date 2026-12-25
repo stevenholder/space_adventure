@@ -393,13 +393,12 @@ public partial class Boot
     // that long, and back to the planet; quit 0 when both borders were crossed.
     // -rigStation: from space to the station instead, land, walk, and quit there.
     // With -rigCruise <planet>: to that planet, over its border and to its station.
-    // -rigPassenger <name>: into seat 2 of that player's ship, in their party, out
-    // and back as they fly; quit 0 at Haven.
     // -rigTravelShots <dir>: a picture on the way at each stage.
 
     private Vec3 _rigShifted; // how far the middle we count from has moved since the start
     private Vec3? _rigCourse; // where the nose goes; null = the player flies
 
+    private bool _rigHovers;  // at that velocity over a planet, for a while
     private Vec3? _rigSpeed;  // the velocity to have; the nose then only rests along the course
 
     private void RigPilot(ref FlightInput inp)
@@ -411,7 +410,13 @@ public partial class Boot
         {
             Vec3 missing = want - s.Vel;
             hold = missing.Length < 1;
-            if (!hold) course = missing;
+            if (_rigHovers && !s.Grounded) // under gravity: the nose mostly up, leaning to where it goes
+            {
+                Vec3 up = s.Pos.Normalized();
+                hold = Vec3.Dot(missing, Quat.Rotate(s.Quat, new Vec3(0, 0, 1))) < 0;
+                course = missing * 1.2 + up * Rules.Gravity;
+            }
+            else if (!hold) course = missing;
         }
         Vec3 d = Quat.Rotate(new Quat(-s.Quat.X, -s.Quat.Y, -s.Quat.Z, s.Quat.W), course.Normalized());
         inp.YawRate = Math.Clamp(3 * Math.Atan2(d.X, d.Z), -2, 2);
@@ -422,7 +427,6 @@ public partial class Boot
 
     private async System.Threading.Tasks.Task RigTravel(double outside)
     {
-        if (Arg("-rigPassenger") is string with) { await RigRide(with); return; }
         double jump = 0, worst = 0;
         ulong before = 0;
         Vec3 last = default;
@@ -533,80 +537,6 @@ public partial class Boot
         GD.Print($"travel: back: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, at {_ship.State.Pos.Length:F0} m, {_views.Count} views, terrain {(_standIn ? "missing" : "there")}");
         GD.Print("travel: PASS");
         GetTree().Quit(0);
-    }
-
-    private async System.Threading.Tasks.Task RigRide(string pilot)
-    {
-        _rigAutoParty = true;
-        double jump = 0, worst = 0;
-        bool party = true;
-        ulong before = 0;
-        Vec3 last = default;
-        bool seen = false;
-        async System.Threading.Tasks.Task<bool> Until(Func<bool> done, double seconds)
-        {
-            for (double end = Clock.Now + seconds; Clock.Now < end;)
-            {
-                if (done()) return true;
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                ulong clock = Time.GetTicksUsec();
-                double took = (clock - before) / 1e6;
-                before = clock;
-                if (_seat == 0 || !_views.TryGet(_seatVehicle, out EntityView ship) || ship.Root == null) { seen = false; continue; }
-                Vec3 at = Frame.Where(ship.Root.GlobalPosition) - _rigShifted;
-                double off = (at - last).Length - FlightRules.VmaxBoost * took;
-                if (Flag("-rigCruise")) off = 0; // CockpitWatch instead
-                if (seen && off > jump && at.Length > 200)
-                {
-                    jump = off;
-                    if (off > 1) GD.Print($"travel: jump {off:F1} m, {last.Length:F0} to {at.Length:F0} m from the centre, frame {took * 1000:F0} ms");
-                }
-                if (seen) worst = Math.Max(worst, took);
-                party &= _partyState.InParty;
-                last = at;
-                seen = true;
-            }
-            return done();
-        }
-        void End(string fail)
-        {
-            GD.Print(fail == null ? "travel: PASS rode" : $"travel: FAIL {fail}");
-            GetTree().Quit(fail == null ? 0 : 1);
-        }
-        EntityView theirs = null;
-        if (!await Until(() => _worldBuilt && _gotSnapshot && _partyState.InParty, 60)) { End("no party"); return; }
-        if (!await Until(() => (theirs = _views.All.FirstOrDefault(v => v.Type == EntityType.Ship && v.Owner == pilot && v.Root != null)) != null, 10)) { End("no ship"); return; }
-        await ApproachTo(theirs.Root.GlobalPosition, 5f);
-        _net.Send(Encode.Board(theirs.Id, 2));
-        if (!await Until(() => _seat == 2, 5)) { End("no seat"); return; }
-        GD.Print("travel: aboard");
-        await Until(() => false, .5); // seated, and looking out
-        var watch = new CockpitWatch(this);
-        if (!await Until(() => { watch.Frame(); return _here?.Space == true; }, 90)) { End("not in space"); return; }
-        if (Flag("-rigCruise")) // to see the pilot cruise, and drop out of it
-        {
-            bool Cruising() => _views.TryGet(_seatVehicle, out EntityView s) && s.Cruising;
-            if (!await Until(() => { watch.Frame(); return Cruising(); }, 60)) { End("no cruise seen"); return; }
-            Vec3 from = Frame.Where(_camera.GlobalPosition);
-            if (!await Until(() => { watch.Frame(); return !Cruising(); }, 400)) { End("no end of it seen"); return; }
-            await Until(() => { watch.Frame(); return false; }, 3);
-            GD.Print($"travel: rode {(Frame.Where(_camera.GlobalPosition) - from).Length:F0} m in cruise, seat {_seat}, cockpit moves {watch.Worst * 1000:F2} mm in {watch.Frames} frames ({watch.Turned * 1000:F2} mm in the picture)");
-            End(_seat != 2 ? "lost the seat" : Steady(watch));
-            return;
-        }
-        await Until(() => { watch.Frame(); return false; }, 2);
-        GD.Print($"travel: party {string.Join(", ", _partyState.Members.Select(m => $"{m.name} {PartyState.Where(m, _character.Defs.Places)}".Trim()))}");
-        if (!await Until(() => { watch.Frame(); return _here?.Space == false; }, 90)) { End("not back"); return; }
-        await Until(() => { watch.Frame(); return false; }, 1);
-        GD.Print($"travel: ride: jump {jump:F2} m, worst frame {worst * 1000:F0} ms, seat {_seat}, party {(party ? "kept" : "lost")}");
-        End(_seat == 2 && party ? Steady(watch) : "lost the seat or the party");
-    }
-
-    /// <summary>What a passenger saw of the cabin, or null when it stood still around them.</summary>
-    private static string Steady(CockpitWatch watch)
-    {
-        GD.Print($"travel: the cabin moves {watch.Turned * 1000:F2} mm in the picture, the ship spins {Math.Max(0, watch.Spun):F1} degrees too far, {watch.Frames} frames");
-        return watch.Turned > .05 ? "the view turns against the cabin" : watch.Spun > 5 ? "the ship spins round its passengers" : null;
     }
 
     private bool OnDeck => _terrain.At(_predictor.State.Pos).Deck != null;
