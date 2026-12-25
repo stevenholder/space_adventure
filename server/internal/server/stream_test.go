@@ -351,10 +351,3 @@ func TestStreamTraining(t *testing.T) {
 		waitRelease(t, s, kade)
 	}
 }
-
-// TEMPORARY (#297): more samples from CI.
-func TestStreamSecondLoginAgain(t *testing.T) {
-	for range 8 {
-		t.Run("", TestStreamSecondLogin)
-	}
-}
