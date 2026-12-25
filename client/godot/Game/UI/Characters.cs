@@ -50,6 +50,7 @@ namespace SpaceAdventure.Game.UI
         public string SelectToken { get; set; }
 
         /// <summary>#216: PLAY was closed 4001 -- the character is still in the world on another connection.</summary>
+        public const string SentAwayIdle = "YOU WERE IDLE WHILE OTHERS WAITED TO PLAY · press PLAY to come back";
         public const string AlreadyPlaying = "THIS CHARACTER IS ALREADY PLAYING · try again in a few seconds";
 
         // The create form.
@@ -887,7 +888,7 @@ namespace SpaceAdventure.Game.UI
         }
 
         /// <summary>A steel button with cream text (NEW CHARACTER, EDIT, SIGN OUT, CANCEL, KEEP).</summary>
-        private static Button Secondary(string text, int size, int height, Action onPressed)
+        internal static Button Secondary(string text, int size, int height, Action onPressed)
         {
             var b = Styles.Button(text, false, onPressed);
             b.AddThemeFontSizeOverride("font_size", size);

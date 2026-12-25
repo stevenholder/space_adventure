@@ -26,6 +26,31 @@ type Transfer struct {
 	Reason string            `json:"reason,omitempty"`
 }
 
+// What a player can wait for (docs/PLAYER-LIMITS.md "Wire").
+const (
+	QueueGame    = "game"
+	QueuePlace   = "place"
+	QueueArrival = "arrival"
+)
+
+// Queue tells a client where it stands in a line. Position 1 is next, 0 is that
+// the waiting is over.
+type Queue struct {
+	For      string `json:"for"`
+	Place    string `json:"place,omitempty"`
+	Position int    `json:"position"`
+	Of       int    `json:"of"`
+	Seconds  int    `json:"seconds,omitempty"` // expected wait; 0: nobody can say
+}
+
+// EncodeQueue is a queue frame.
+func EncodeQueue(q Queue) []byte { return jsonFrame(MsgQueue, q) }
+
+// DecodeQueue reads a queue frame's payload.
+func DecodeQueue(p []byte) (q Queue, err error) {
+	return q, json.Unmarshal(p, &q)
+}
+
 func jsonFrame(typ uint16, v any) []byte {
 	b, _ := json.Marshal(v) // plain structs only
 	return append(putU16(nil, typ), b...)

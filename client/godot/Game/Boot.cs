@@ -50,7 +50,7 @@ namespace SpaceAdventure.Game
         /// <summary>What the HUD says while there is no world to look at.</summary>
         private string LinkBanner() => _net == null ? "" : _net.State switch
         {
-            LinkState.Reconnecting when _serverNotice != null => "THE SERVER IS RESTARTING — reconnecting…",
+            LinkState.Reconnecting when _serverNotice?.StartsWith("Restarting") == true => "THE SERVER IS RESTARTING — reconnecting…",
             LinkState.Failed => $"CONNECTION FAILED: {_serverUrl} — {_net.LastError}",
             LinkState.Reconnecting => $"RECONNECTING to {_serverUrl}… ({_net.LastError})",
             LinkState.Joined => "JOINED — loading the world…",
@@ -801,6 +801,7 @@ namespace SpaceAdventure.Game
             if (code != CloseCode.Refused && !seated) return false;
             GD.Print($"select: the server refused the character ({code}), back to the select");
             _selectBorn = false;
+            EndWaiting(play: false);
             _net.Dispose();
             _net = new NetClient();
             _selectNotice = seated ? Characters.AlreadyPlaying : "";
@@ -852,6 +853,7 @@ namespace SpaceAdventure.Game
                     _chars.Edit(0);
                     _chars.AskDelete();
                     break;
+                case "waiting": FakeWaiting(rows[0]); break;   // in the login line, -uiQueue <json>
                 case "empty": _chars.Loaded(new List<CharacterRow>()); break;
                 case "loading": break;
                 case "failed": _chars.Fail(LoadFailed); break;
@@ -862,7 +864,7 @@ namespace SpaceAdventure.Game
                     break;
                 default: GD.PushError($"-uiChars: unknown state {state}"); break;
             }
-            GD.Print($"select: faked {_chars.Now}");
+            GD.Print($"select: faked {_chars?.Now}");
         }
 
         // ---- lifecycle ------------------------------------------------------
@@ -1214,6 +1216,7 @@ namespace SpaceAdventure.Game
             DrainNetwork();
             TravelFrame();
             if (CharacterRefused()) { CloseStation(); return; }
+            if (SentAway() || WaitingInLine(delta)) return;
             if (WaitingForWorld()) return;
             if (privateStation?.Descending == true)
             {
@@ -1757,7 +1760,11 @@ namespace SpaceAdventure.Game
 
         private void HandleFrame(Net.Frame frame)
         {
-            if (frame.Type == Msg.HelloAck) MoveOrigin(Vec3.Zero); // a new world, or our own training deck
+            if (frame.Type == Msg.HelloAck)
+            {
+                EndWaiting(play: true); // before the world begins to load
+                MoveOrigin(Vec3.Zero); // a new world, or our own training deck
+            }
             if (TravelFrame(frame)) return; // Travel.cs
             switch (frame.Type)
             {
@@ -1987,6 +1994,10 @@ namespace SpaceAdventure.Game
                                 if (_views.TryGet(ev.EntityId, out var swinger) && _views.Defs.Item(swinger.EquippedItem)?.Melee is MeleeDef m)
                                     _sfx.SwingAt(swinger.Model?.GlobalPosition ?? Vector3.Zero, m.Hands >= 2);
                             }
+                            break;
+                        case EventId.Act:
+                            // Our own view showed it when the key went down.
+                            if (ev.EntityId != _net.EntityId && ActEvent.TryParse(ev.Data, out ActEvent act)) _views.OnAct(ev.EntityId, act);
                             break;
                         case EventId.Explosion when ev.Data.Length >= 16:
                         {
@@ -3367,6 +3378,7 @@ namespace SpaceAdventure.Game
         {
             if (_selectUp) return;
             GD.Print("select: leaving the world for the select");
+            EndWaiting(play: false);
             LeaveWorld();
             _gotSnapshot = false;
             _selectBorn = false;

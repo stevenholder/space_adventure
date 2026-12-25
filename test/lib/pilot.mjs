@@ -25,7 +25,7 @@ export function play (name, token, query = '?mesh=1&delta=1') {
   ws.binaryType = 'arraybuffer'
   const table = new SnapshotTable()
   const c = { ws, hellos: 0, id: 0, ents: new Map(), spawns: new Map(), phases: [], ferries: {}, place: [], party: [], accepts: false, results: new Map(), seats: [], seq: 0, cmds: 0,
-    acks: [], vehicles: null, taken: [], alarms: [], ends: [], defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0 }
+    acks: [], vehicles: null, taken: [], alarms: [], ends: [], queues: [], chat: [], pongs: 0, defs: null, path: [], closed: null, origin: [0, 0, 0], steer: () => [[0, 0, 0, 0], 0], mode: 0, tick: 0, waited: 0 }
   c.me = () => c.ents.get(c.id)
   c.ship = () => c.ents.get(c.me()?.parentId ?? 0)
   ws.addEventListener('open', () => ws.send(hello(name, token)))
@@ -38,6 +38,9 @@ export function play (name, token, query = '?mesh=1&delta=1') {
     if (typ === MSG.DESPAWN) c.spawns.delete(p.readUInt32LE(0))
     if (typ === MSG.SEAT_RESULT) c.seats.push(decodeSeatResult(p))
     if (typ === MSG.CMD_RESULT) { const r = decodeCmdResult(p); c.results.set(r.seq, r) }
+    if (typ === MSG.QUEUE) c.queues.push(JSON.parse(p.toString()))
+    if (typ === MSG.PONG) c.pongs++
+    if (typ === MSG.EVENT && decodeEvent(p).eventId === EVENT.CHAT) c.chat.push([decodeEvent(p).entityId, ...Buffer.from(decodeEvent(p).data).toString().split('\0')])
     if (typ === MSG.PLACE_DATA) c.place.push(NAMES[p.readUInt16LE(0)])
     if (typ === MSG.TRANSFER) {
       const t = JSON.parse(p.toString())
@@ -69,7 +72,11 @@ export function play (name, token, query = '?mesh=1&delta=1') {
     }
   })
   c.timer = setInterval(() => {
-    if (ws.readyState !== 1 || !c.me()) return
+    if (ws.readyState !== 1) return
+    if (!c.me()) { // it may stand in the login line: a silent connection is dropped
+      if (c.waited++ % 20 === 0) ws.send(frame(MSG.PING, Buffer.alloc(4)))
+      return
+    }
     const [v, mask] = c.steer()
     c.seq = (c.seq + 1) & 0xffff
     ws.send(frame(MSG.INPUT, encodeInput(v[0], v[1], [v[2], v[3], v[4] ?? 0], mask, c.seq, c.mode)))

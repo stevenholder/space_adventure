@@ -69,6 +69,7 @@ func (s *Server) StreamHandler(secret []byte) http.Handler {
 	mux.HandleFunc("POST "+mesh.PreparePath, s.callHandler(secret, s.prepare))
 	mux.HandleFunc("POST "+mesh.NeighboursPath, s.callHandler(secret, s.hear))
 	mux.HandleFunc("POST "+mesh.EndPath, s.callHandler(secret, s.endSessions))
+	mux.HandleFunc("POST "+mesh.IdlePath, s.serveIdlers(secret))
 	mux.HandleFunc("POST "+mesh.GuestPath, func(w http.ResponseWriter, r *http.Request) {
 		var g mesh.Guest
 		body, err := io.ReadAll(io.LimitReader(r.Body, 4096))

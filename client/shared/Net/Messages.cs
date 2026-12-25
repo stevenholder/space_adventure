@@ -46,6 +46,8 @@ namespace SpaceAdventure.Net
         public const ushort Transfer = 0x0015;
         public const ushort TransferReady = 0x0016;
         public const ushort PlaceData = 0x0017;
+        /// <summary>Only on a connection opened with ?queue=1 (docs/PLAYER-LIMITS.md "Wire").</summary>
+        public const ushort Queue = 0x0018;
         /// <summary>Only on a connection opened with ?delta=1 (<see cref="SnapshotTable"/>).</summary>
         public const ushort SnapshotDelta = 0x0019;
     }
@@ -57,6 +59,10 @@ namespace SpaceAdventure.Net
         public const int Refused = 1008;
         /// <summary>#216: the token is already seated on another connection; the first keeps it.</summary>
         public const int AlreadyPlaying = 4001;
+        /// <summary>Try again later: no room and no way to wait, or no host has the place.</summary>
+        public const int TryLater = 1013;
+        /// <summary>Sent away for being idle while others waited. Not to be answered with a reconnect.</summary>
+        public const int Idle = 4002;
     }
 
     /// <summary>entity_type values (PROTOCOL.md constants).</summary>
@@ -192,6 +198,27 @@ namespace SpaceAdventure.Net
         public const ushort VehicleTaken = 0x0019; // somebody stole one of ours: {id,def,by}
         public const ushort VehicleAlarm = 0x001A; // {state,def,entity} to all in the place; more to its owner and their party
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
+        public const ushort Act = 0x001C; // a player does something others see: ActEvent (docs/MOVES.md)
+    }
+
+    /// <summary>`act`: u8 kind, u16 ticks (0: the motion's own length), then what it is about, UTF-8 (docs/MOVES.md "Shown actions").</summary>
+    public readonly struct ActEvent
+    {
+        public const byte Stop = 0, Reload = 1, Throw = 2, Use = 3, Work = 4, Reach = 5;
+
+        public readonly byte Kind;
+        public readonly ushort Ticks;
+        public readonly string Detail;
+
+        private ActEvent(byte kind, ushort ticks, string detail) { Kind = kind; Ticks = ticks; Detail = detail; }
+
+        public static bool TryParse(byte[] data, out ActEvent act)
+        {
+            act = default;
+            if (data == null || data.Length < 3) return false;
+            act = new ActEvent(data[0], (ushort)(data[1] | data[2] << 8), WireReader.Utf8.GetString(data, 3, data.Length - 3));
+            return true;
+        }
     }
 
     /// <summary>collider kinds.</summary>
@@ -557,6 +584,22 @@ namespace SpaceAdventure.Net
         [JsonProperty("reason")] public string Reason;
     }
 
+    /// <summary>`queue`: where we stand in a line (docs/PLAYER-LIMITS.md "Wire").</summary>
+    public sealed class Queue
+    {
+        public const string Game = "game";
+        public const string OfPlace = "place";
+        public const string Arrival = "arrival";
+
+        [JsonProperty("for")] public string For;
+        [JsonProperty("place")] public string Place;
+        /// <summary>1 is next; 0: the waiting is over.</summary>
+        [JsonProperty("position")] public int Position;
+        [JsonProperty("of")] public int Of;
+        /// <summary>The expected wait, 0 when nobody can say.</summary>
+        [JsonProperty("seconds")] public int Seconds;
+    }
+
     /// <summary>
     /// One piece of zone dressing (PROTOCOL `props`): a model id from
     /// art/manifest.json, where it stands, and how it is turned.
@@ -751,6 +794,22 @@ namespace SpaceAdventure.Net
                 throw new WireException("transfer: an arrival without its offset or ids");
             }
             return t;
+        }
+
+        /// <summary>`queue`: UTF-8 JSON to the end of the frame.</summary>
+        public static Queue Queue(WireReader r)
+        {
+            Queue q;
+            try
+            {
+                q = JsonConvert.DeserializeObject<Queue>(r.ReadUtf8(r.Remaining, "queue"));
+            }
+            catch (JsonException e)
+            {
+                throw new WireException($"queue: {e.Message}");
+            }
+            if (q == null || string.IsNullOrEmpty(q.For)) throw new WireException("queue: for nothing");
+            return q;
         }
 
         /// <summary>

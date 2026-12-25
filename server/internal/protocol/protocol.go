@@ -45,7 +45,7 @@ const (
 	MsgTransfer      uint16 = 0x0015 // S→C JSON Transfer
 	MsgTransferReady uint16 = 0x0016 // C→S JSON {"id"}
 	MsgPlaceData     uint16 = 0x0017 // S→C u16 type | that message's payload
-	// 0x0018 is reserved for the login queue (docs/PLAYER-LIMITS.md).
+	MsgQueue         uint16 = 0x0018 // S→C JSON Queue, only with ?queue=1 (docs/PLAYER-LIMITS.md)
 	MsgSnapshotDelta uint16 = 0x0019 // S→C, only with ?delta=1 (delta.go)
 )
 
@@ -185,6 +185,7 @@ const (
 	EventVehicleTaken    uint16 = 0x0019 // unicast to who owned it, at once or at the next sign-in: JSON {id,def,by}
 	EventVehicleAlarm    uint16 = 0x001A // JSON {state,def,entity}, broadcast: a break-in howls, on | off; to its owner and their party also {id,place,pos,owner,ago} and opened | failed
 	EventFerry           uint16 = 0x001B // to everybody on join and on every change: JSON {state,tick,cases} (docs/SHUTTLE.md)
+	EventAct             uint16 = 0x001C // u8 kind | u16 ticks | detail, broadcast: a player does something others see (docs/MOVES.md)
 	EventDeployed        uint16 = 0x0017 // unicast at public spawn for a deployed colonist, no payload
 	EventChannelEnd      uint16 = 0x0016 // Phase 31: {target,kind,reason}, unicast to the channelling player
 )
@@ -213,6 +214,10 @@ const VersionPhase29 uint16 = 3
 // which still means "this token may not play here" (no such character, a
 // deleted one, a kick). PROTOCOL.md "Close codes".
 const CloseAlreadyPlaying = 4001
+
+// CloseIdle sends away a player who did nothing for long while others wait
+// (docs/PLAYER-LIMITS.md).
+const CloseIdle = 4002
 
 // MaxMessageSize is the maximum WebSocket message size in bytes (64 KiB).
 const MaxMessageSize = 64 << 10
@@ -766,3 +771,13 @@ func DecodeTerrain(p []byte) (Terrain, error) {
 	}
 	return t, nil
 }
+
+// The kinds of an `act` event (docs/MOVES.md "Shown actions").
+const (
+	ActStop   uint8 = iota // the work is over
+	ActReload              // ticks: the weapon's reload
+	ActThrow               // detail: the item
+	ActUse                 // detail: the item
+	ActWork                // a channel: gather, craft, pick_up or breach
+	ActReach               // a hand to a chest, a drop, a building
+)

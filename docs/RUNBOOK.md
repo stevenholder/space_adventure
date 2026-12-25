@@ -880,8 +880,10 @@ kubectl --context default -n space-adventure edit configmap limits   # the hosts
 kubectl --context default -n space-adventure logs deploy/server --tail=50 | grep limits:   # says if it could not be used
 ```
 
-A lower number sends nobody away. `"players": 0` will keep new players out before
-maintenance once step 3 is built.
+A lower number sends nobody away. `"players": 0` keeps new players out before
+maintenance: they wait in the login line, and those who play go on. Who waits and for
+what is `space_adventure_line{for}`. The gateway holds the line in memory: a restart
+forms it anew, those who played in the last 5 minutes first.
 
 Accounts that no limit keeps out (IDs from the `account` table, commas between them);
 the gateway reads them when it starts:
@@ -947,7 +949,7 @@ What is collected, all with `env` and `cluster`:
 
 | `job` | From | What |
 |---|---|---|
-| `server` | the gateway | `space_adventure_players{place}`, `_limit{place}` (`game` is all of it), `_sent_bytes_total`, `_gateway_streams`, `_gateway_ends_total{reason}`, `_gateway_login_seconds`, `_gateway_dial_errors_total`, `_gateway_switches_total{how}`, `_limits_file_errors_total` |
+| `server` | the gateway | `space_adventure_players{place}`, `_limit{place}` (`game` is all of it), `_sent_bytes_total`, `_gateway_streams`, `_gateway_ends_total{reason}`, `_gateway_login_seconds`, `_gateway_dial_errors_total`, `_gateway_switches_total{how}`, `_limits_file_errors_total`, `_line{for}`, `_line_wait_seconds`, `_line_ends_total{how}`, `_idle_kicks_total` |
 | `sector-<place>` | each host | the ticks (below), `_players_online`, `_logins_total{result}`, `_rtt_seconds`, `_snapshots_dropped_total`, `_commands_total{op,status}`, `_entities{kind}`, `_player_deaths_total`, `_kills_total{what}`, `_credits_total{flow}`, `_chat_total`, `_mesh_crossings_total{outcome}`, `_mesh_freeze_seconds`, `_mesh_lease_age_seconds`, `_store_seconds{op}`, `_store_errors_total{op}` |
 | both | | `_build_info{build}` (equals `/version`), `_mesh_db_seconds{op}`, `go_sql_*{db_name="mesh"}`, `go_*`, `process_*` |
 | `node-exporter` | each node | processor, memory, disks, pressure, temperature |

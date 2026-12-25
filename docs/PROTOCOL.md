@@ -64,7 +64,7 @@ message that exceeds its direction's cap closes the connection (code 1009).
 | `0x0015` | `transfer` | S→C | UTF-8 JSON through end of frame. Only to a client that connected with `?mesh=1` ([SERVER-MESH.md](SERVER-MESH.md) "Wire") |
 | `0x0016` | `transfer_ready` | C→S | UTF-8 JSON `{"id"}`; ends at the gateway |
 | `0x0017` | `place_data` | S→C | `u16 type` \| the payload of that message (`terrain`, `colliders`, `props`) |
-| `0x0018` | `queue` | S→C | UTF-8 JSON through end of frame. *Reserved, not sent yet.* Only to a client that connected with `?queue=1` ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire") |
+| `0x0018` | `queue` | S→C | UTF-8 JSON through end of frame. Where the player stands in the login line, from the gateway, before `hello_ack`; `place`, `seconds` and the rest are explained there. Only to a client that connected with `?queue=1` ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire") |
 | `0x0019` | `snapshot_delta` | S→C | "Snapshots that carry only what changed" below. Only to a client that connected with `?delta=1`, instead of `snapshot` |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
@@ -182,7 +182,8 @@ Constants:
 - `pitch_q`: the entity's view pitch quantised as
   `round(pitch / (π/2) · 127)`, clamped to `[−127, 127]` — about 0.7° of
   resolution. **Visual only.** Hit resolution never reads it; the server uses
-  its own record of the shooter's aim (see `fire`).
+  its own record of the shooter's aim (see `fire`). An NPC's is the angle to its
+  target, 0 without one.
 - `collider` `kind`: `0` box (`half` = half-extents along the collider's local
   axes), `1` sphere (`half[0]` = radius, `half[1]`/`half[2]` sent as 0 and
   ignored), `2` tread (same oriented box as `0`, with foot support on its top face).
@@ -270,7 +271,7 @@ Constants:
   `0x0023` `ammo` — bodies in the cmd table. `0x0024` `vehicle_lock` and
   `0x0025` `vehicle_breach`: "Vehicles". `0x0026` is `loot`.
   *Reserved, each built by its own pull request* ([MOVES.md](MOVES.md)): `0x0027` `grab`, `0x0028` `let_go`,
-  `0x0029` `emote`; events `0x001C` `act`, `0x001D` `drag`; `action_mask` `0x0040` crouch, `0x0080` roll (mode 0);
+  `0x0029` `emote`; event `0x001D` `drag`; `action_mask` `0x0040` crouch, `0x0080` roll (mode 0);
   the row flags `0x10`, `0x40`, `0x80` of a player.
 - `cmd_result` `status`: `0` ok; `1` unknown opcode; `2` malformed body;
   `3` refused by a game rule (cannot afford, out of range, unknown item,
@@ -1124,6 +1125,12 @@ one. When the owner changes, `despawn` and
 - Event `0x0019` `vehicle_taken`, to the old owner, at once or when they next sign
   in: `{"id","def","by"}`, `by` the name of who took it.
 
+- Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row
+  does not say. `u8 kind | u16 ticks | bytes detail` (UTF-8 to the end). `kind`: 0 stop,
+  1 reload, 2 throw, 3 use, 4 work, 5 reach; when each is sent and its `detail`:
+  [MOVES](MOVES.md) "Shown actions". Visual only, not replayed to who joins later; an
+  unknown kind is ignored.
+
 - Event `0x001B` `ferry`, once for each line of the shuttles, to everybody in the
   place on joining and at every change ([SHUTTLE](SHUTTLE.md)):
   `{"line","vehicle","state","tick","cases","leg","end","next","name","stops"}`. `line` is its id,
@@ -1178,12 +1185,13 @@ client acts on:
 | `1002` | protocol error: a malformed frame, a wrong `client_ver`, input before `hello` | a bug; the pump reconnects |
 | `1008` | policy violation: this token may not play here — it owns no account character on an accounts-only server, the character was deleted (an account delete kicks), a replay or an idle private room ended | before the first snapshot: back to the character select |
 | `1009` | a message over its direction's cap | a bug |
+| `1013` | try later: there is no room and no way to wait (the line is full, or the client did not ask for it with `queue=1`), or no host has the character's place | says so and tries again after 10 s |
 | `4001` | **already playing** (#216): the token is seated on another connection. The first connection keeps the seat; this one is closed before any frame (no `hello_ack`, no entity). Reason text `already playing` (informational) | see GDD "Characters" |
+| `4002` | sent away for being idle while others wait, a minute after a `SERVER` chat line said so | back to the character select, says why, does not reconnect by itself |
 
-Reserved for the login queue and not sent for it yet ([PLAYER-LIMITS.md](PLAYER-LIMITS.md)
-"Wire"): `4002`, sent away for being idle while others wait. `1013` (try later) is sent
-today when no host has the character's place, and will also mean that there is no room
-and no way to wait.
+Of the login line ([PLAYER-LIMITS.md](PLAYER-LIMITS.md) "Wire"). A connection that
+waits in it can end with `4001` too: the same character came on another connection,
+which has its place in the line now.
 
 One seat per token, every token (#210, #217): an account character's, and
 under `SA_GUESTS=1` a guest's alike. An empty token is an anonymous session

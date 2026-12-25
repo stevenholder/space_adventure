@@ -186,6 +186,7 @@ type Server struct {
 	// Owned character seats include pending, public and private connections.
 	seats          map[string]*client
 	stationTimeout time.Duration // test override, zero uses trainingIdle
+	idleWarning    time.Duration // test override, zero uses idleWarning
 	stationSkip    atomic.Int64  // tests only: ns the station clock runs ahead
 	streamStay     time.Duration // test override, zero uses the constant
 	closing        bool
@@ -961,6 +962,7 @@ func (s *Server) tick() {
 		}
 		s.history.Record(tick, c.entity.ID, [3]float64(c.entity.State.Pos), [3]float64(terrain.Normalize(c.entity.State.Pos)))
 	}
+	s.showWork()
 	// Announce anything created or destroyed this tick before encoding, so a
 	// client never receives a snapshot row for an entity it has not been told
 	// the type of.
@@ -1985,6 +1987,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	// Phase 30: an equip, a buy or a repair changes armor and weight now,
 	// not at the next sweep.
 	s.refreshGear(c)
+	s.actAfter(c, req, result)
 	return result
 }
 

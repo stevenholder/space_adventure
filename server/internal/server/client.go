@@ -131,6 +131,11 @@ type client struct {
 	seatVehicle uint32
 	seat        uint16
 
+	// Who does nothing for long makes room for who waits (idle.go).
+	active         atomic.Int64   // Unix ms of the last thing it did
+	lastInput      protocol.Input // reader only
+	warned, picked time.Time      // under srv.mu
+
 	// coming: let into the world, not in it yet (admit). Guarded by srv.mu.
 	coming bool
 
@@ -179,6 +184,7 @@ type client struct {
 	// player is channelling, and the tick their aggressor flag runs out.
 	down           downChannel
 	breach         breachState // breaking into a vehicle (locks.go)
+	shownWork      string      // the channel everybody has been told of (acts.go)
 	aggressorUntil uint32
 	// usesPending: shots and swings owed to weapon instances' Uses (loop
 	// defaults: the count lives on the instance, sim.UseUID), paid by the
@@ -426,21 +432,13 @@ func (c *client) flags(tick uint32) uint8 {
 // the look direction's angle off the local tangent plane, quantised to
 // [-127, 127]. Visual only — hit resolution never reads it.
 func (c *client) pitchQ() int8 {
-	up := terrain.Normalize(c.entity.State.Pos)
-	s := up.Dot(c.lookDir())
-	if s > 1 {
-		s = 1
-	} else if s < -1 {
-		s = -1
-	}
-	pitch := math.Asin(s)
-	q := int(math.Round(pitch / (math.Pi / 2) * 127))
-	if q > 127 {
-		q = 127
-	} else if q < -127 {
-		q = -127
-	}
-	return int8(q)
+	return pitchQOf(terrain.Normalize(c.entity.State.Pos), c.lookDir())
+}
+
+// pitchQOf is dir's angle over the plane square to up, as pitch_q. Both unit.
+func pitchQOf(up, dir sim.Vec) int8 {
+	pitch := math.Asin(min(max(up.Dot(dir), -1), 1))
+	return int8(math.Round(pitch / (math.Pi / 2) * 127))
 }
 
 // onPong is the WebSocket-level pong handler: it closes out this
@@ -607,6 +605,7 @@ func (c *client) reader(l *link) {
 		}
 		switch typ {
 		case protocol.MsgFire, protocol.MsgCmd, protocol.MsgBoard, protocol.MsgDisembark:
+			c.stir()
 			acting = c
 			c.act.Lock()
 			if c.frozen.Load() {
@@ -653,6 +652,7 @@ func (c *client) reader(l *link) {
 				c.closeCode(websocket.CloseProtocolError)
 				return
 			}
+			c.noteInput(in)
 			c.pushInput(in)
 		case protocol.MsgFire:
 			if c.entity == nil {

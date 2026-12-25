@@ -153,6 +153,7 @@ func (s *Server) stepNPCs(tick uint32) {
 	}
 
 	for _, n := range s.npcAI {
+		n.ent.PitchQ = 0
 		if n.ent.Flags&protocol.FlagDowned != 0 {
 			// Phase 31: down and bleeding. ponytail: a downed NPC lies
 			// still rather than crawling; nothing it does matters until
@@ -212,9 +213,11 @@ func (s *Server) stepNPCs(tick uint32) {
 		if !haveTarget {
 			continue
 		}
+		eye := eyeOf(n.ent.Pos, arch.EyeHeight())
+		n.ent.PitchQ = pitchQOf(terrain.Normalize(sim.Vec(n.ent.Pos)), terrain.Normalize(sim.Vec(eyeOf(target, eyeHeightMeters)).Sub(sim.Vec(eye))))
 		dist := vecDist(n.ent.Pos, target)
 		inRange := dist <= arch.AttackRange
-		hasLOS := s.losBetween(eyeOf(n.ent.Pos, arch.EyeHeight()), eyeOf(target, eyeHeightMeters))
+		hasLOS := s.losBetween(eye, eyeOf(target, eyeHeightMeters))
 
 		mw := s.npcMelee(arch)
 		if mw != nil && arch.ProjectileSpeed > 0 {

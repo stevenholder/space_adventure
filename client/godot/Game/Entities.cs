@@ -68,6 +68,8 @@ namespace SpaceAdventure.Game
 
         /// <summary>What is currently in this body's hand, and which item it is.</summary>
         public Node3D Held;
+        /// <summary>How its hands hold that: null for a creature, an empty hand, or in the first frames.</summary>
+        public ThirdPersonHold Grip => Held != null && GodotObject.IsInstanceValid(Held) ? Held.GetChildren().OfType<AlignToForearm>().FirstOrDefault()?.Tp : null;
         public string HeldItem = "";
 
         /// <summary>Armor by slot: what the wire says is worn, and what is drawn.</summary>
@@ -318,6 +320,13 @@ namespace SpaceAdventure.Game
         public void OnAttack(uint attacker)
         {
             if (_views.TryGetValue(attacker, out var v)) v.Anim?.Attack(Clock.Now, Defs.SwingClip(v.EquippedItem ?? ""));
+        }
+
+        /// <summary>A body does something its rows do not say (`act`).</summary>
+        public void OnAct(uint id, ActEvent act)
+        {
+            if (!_views.TryGetValue(id, out var v)) return;
+            if (act.Kind == ActEvent.Reload) v.Grip?.Reload(act.Ticks / (double)Rules.TickHz);
         }
 
         /// <summary>Records what a `spawn` said, for the row that follows it.</summary>
@@ -917,9 +926,9 @@ namespace SpaceAdventure.Game
                 view.LastDrawn = drawn;
                 view.HasLastDrawn = true;
                 bool downed = view.Downed && !view.Dead && view.Anim != null && view.Anim.HasDownedClips;
-                if (view.Type == EntityType.Player && view.Anim != null)
+                if (view.Anim != null)
                 {
-                    view.Anim.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
+                    if (view.Type == EntityType.Player) view.Anim.Air(kv.Value.Air ? view.Move.Dot(view.Root.GlobalBasis.Y) : null);
                     view.Anim.Pitch = Mathf.RadToDeg(kv.Value.Pitch);
                 }
                 if (view.Motion != null && !view.Dead && !view.RigDead && !downed)
@@ -1660,6 +1669,24 @@ namespace SpaceAdventure.Game
         private readonly List<HandIk> _pieces = new List<HandIk>();
         private int _scan;
         private AnimationPlayer _player;
+        private ReloadPath _reload;        // the first person's: the gun turns, the support hand fetches a magazine
+        private double _reloadFrom, _reloadLen;
+
+        /// <summary>The body reloads its gun, for this long.</summary>
+        public void Reload(double seconds)
+        {
+            if (_reload != null && seconds > 0) (_reloadFrom, _reloadLen) = (Clock.Now, seconds);
+        }
+
+        /// <summary>The reload's progress 0..1, or -1.</summary>
+        internal float ReloadU
+        {
+            get
+            {
+                double u = _reloadLen > 0 ? (Clock.Now - _reloadFrom) / _reloadLen : 1;
+                return u < 1 ? (float)u : -1f;
+            }
+        }
 
         /// <summary>Whether the support hand is IK'd at all.</summary>
         public bool HasLeft => _left;
@@ -1722,6 +1749,12 @@ namespace SpaceAdventure.Game
                 tp._proxyFore = new Node3D { Name = "fore", Transform = Ortho(wInv * fore.GlobalTransform) };
                 tp._proxy.AddChild(tp._proxyFore);
                 tp._foreInv = tp._proxyFore.Transform.AffineInverse();
+                if (hold == "rifle" || hold == "pistol")
+                {
+                    Vector3? At(string node) => AssetRegistry.FindNode(weapon, node) is Node3D n ? wInv * n.GlobalPosition : null;
+                    Vector3 sight = At("sight") ?? tp._proxyGrip.Position;
+                    tp._reload = ReloadPath.For(hold == "pistol", tp._proxyGrip.Position, tp._proxyFore.Transform, (At("front") ?? sight + Vector3.Back) - sight, At("mag"));
+                }
             }
 
             BoneAttachment3D attL = holdL != null ? AttachmentOf(holdL, sk) : null;
@@ -1856,11 +1889,22 @@ namespace SpaceAdventure.Game
                 var tip = new Basis(sk.GlobalBasis.X.Normalized(), Mathf.DegToRad(up * eR));
                 w = new Transform3D(tip * w.Basis, pivot + tip * (w.Origin - pivot));
             }
+            float ru = off ? -1f : ReloadU;
+            if (ru >= 0f)
+            {
+                // The curve is the first person's, in the camera's frame; the body's own is the same: right, up, back.
+                _reload.Gun(ru, out Vector3 move, out Basis turn);
+                Basis body = sk.GlobalBasis.Orthonormalized();
+                turn = body * turn * body.Inverse();
+                Vector3 g = w * _proxyGrip.Position;
+                w = new Transform3D(turn * w.Basis, g + body * move + turn * (w.Origin - g));
+            }
+            _ik.Grab[1] = ru >= 0f ? _reload.Hand(ru) : null;
             if (_proxy != null && IsInstanceValid(_proxy)) _proxy.GlobalTransform = w;
 
             _ik.WeightR = eR;
             _ik.WeightL = eL;
-            if (_left && _offFor == null && eL >= 1f) _pull = Mathf.Clamp(_pull + 0.5f * (_ik.Short + Slack), 0f, MaxPull);
+            if (_left && _offFor == null && eL >= 1f && ru < 0f) _pull = Mathf.Clamp(_pull + 0.5f * (_ik.Short + Slack), 0f, MaxPull);
 
             if (++_scan % 30 == 0) ScanPieces(sk);
             if (_released && _w <= 0f && _wL <= 0f) Remove();
