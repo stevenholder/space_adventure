@@ -481,7 +481,7 @@ const failures = [];
 if (!onlyId) {
   const catalog = JSON.parse(readFileSync(path.join(artDir, "../server/data/items.json"), "utf8"));
   for (const item of catalog.items.filter(it => it.tier === "component")) {
-    if (!item.asset?.startsWith("prop.component.") || !manifest.assets.some(a => a.id === item.asset && a.file))
+    if (!(item.asset === item.id || item.asset?.startsWith("prop.component.")) || !manifest.assets.some(a => a.id === item.asset && a.file))
       failures.push(`Missing bench model for ${item.id}`);
   }
 }

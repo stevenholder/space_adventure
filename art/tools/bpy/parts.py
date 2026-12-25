@@ -313,9 +313,11 @@ def bake(objs, atlas=ATLAS):
 
 # ---- a script of items --------------------------------------------------------
 
-def build(items, script, atlas=ATLAS):
+def build(items, script, atlas=ATLAS, margin=0.003, views=None):
     """`-- OUT_DIR [id ...]`: make each item (id -> function giving its parts and {node: point}) and print its manifest row.
-    The function's docstring is the row's description; `atlas` is one size, or {id: size}. tools/items.sh runs this."""
+    The function's docstring is the row's description; `atlas` is one size, or {id: size};
+    `margin` the room between the atlas's islands (more, where a lamp shines on its neighbour); `views` {id: "yaw pitch"} the
+    icon's camera, printed for tools/items.sh, which runs this."""
     args = sys.argv[sys.argv.index("--") + 1:]
     for item in args[1:] or items:
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -327,7 +329,7 @@ def build(items, script, atlas=ATLAS):
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
         o.modifiers.new("tri", "TRIANGULATE")
         bpy.ops.object.modifier_apply(modifier="tri")
-        bi.unwrap([o], 0.003)
+        bi.unwrap([o], margin)
         bake([o], atlas.get(item, ATLAS) if isinstance(atlas, dict) else atlas)
         for name, at in nodes.items():
             e = bpy.data.objects.new(name, None)
@@ -337,5 +339,7 @@ def build(items, script, atlas=ATLAS):
         out = os.path.abspath(os.path.join(args[0], item.replace(".", "_") + ".glb"))
         bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_image_format="JPEG", export_jpeg_quality=90,
                                   export_apply=True, export_animations=False)
+        if item in (views or {}):
+            print("VIEW", views[item])
         print("ITEM", json.dumps(dict(id=item, file=out, tris=bi.tris(o), source="tools/bpy/" + os.path.basename(script),
                                       description=" ".join((items[item].__doc__ or "").split()))))

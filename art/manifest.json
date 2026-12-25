@@ -12,16 +12,6 @@
       "author": "Space Adventure"
     },
     {
-      "id": "prop.component.core",
-      "file": "props/component_core.glb",
-      "tris": 384,
-      "license": "CC0",
-      "source": "tools/gen_components.py",
-      "description": "Power Core for the fabrication tray.",
-      "source_url": "tools/gen_components.py",
-      "author": "Space Adventure"
-    },
-    {
       "id": "prop.component.receiver",
       "file": "props/prop_component_receiver.glb",
       "tris": 4970,
@@ -7735,76 +7725,47 @@
     },
     {
       "id": "potion.heal",
-      "description": "Throwable / drinkable flask (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack); upright, centred.",
-      "file": "items/potion.heal.glb",
-      "tris": 1662,
-      "surfaces": {
-        "Cube.056": [
-          "Glass",
-          "Liquid_Magenta",
-          "Brown"
-        ]
-      },
+      "description": "Healing draught: a squat square-shouldered glass jar of berry-red draught, a wire-bailed cork, a leather neck cord and a white label with a cross; upright, centred, 14 cm high.",
+      "file": "items/potion_heal.glb",
+      "tris": 3552,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/supplies.py"
     },
     {
       "id": "throw.acid",
-      "description": "Throwable / drinkable flask (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack); upright, centred.",
-      "file": "items/throw.acid.glb",
-      "tris": 1678,
-      "surfaces": {
-        "Cube.054": [
-          "Glass",
-          "Liquid_Green",
-          "Brown"
-        ]
-      },
+      "description": "Acid vial: a thin round flask of thick green acid with a long neck, held in three steel claws under a white screw cap; upright, centred, 18 cm high.",
+      "file": "items/throw_acid.glb",
+      "tris": 4824,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/supplies.py"
     },
     {
       "id": "throw.fire",
-      "description": "Throwable / drinkable flask (tools/bpy/rpg_items.py from the Quaternius Ultimate RPG pack); upright, centred.",
-      "file": "items/throw.fire.glb",
-      "tris": 1470,
-      "surfaces": {
-        "Cube.082": [
-          "Liquid_Red",
-          "Glass",
-          "Brown"
-        ]
-      },
+      "description": "Firebomb flask: a glass bottle of burning-orange fuel in a black steel cage, a scorched rag stuffed in its neck; upright, centred, 20 cm high.",
+      "file": "items/throw_fire.glb",
+      "tris": 4792,
       "pbr": true,
       "license": "CC0",
-      "source_url": "https://quaternius.com/packs/ultimaterpg.html",
-      "author": "Quaternius",
-      "source": "tools/bpy/rpg_items.py"
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "source": "tools/bpy/supplies.py"
     },
     {
       "id": "throw.frag",
-      "description": "Frag grenade built from primitives in tools/bpy/rpg_items.py; upright, centred.",
-      "file": "items/throw.frag.glb",
-      "tris": 424,
-      "surfaces": {
-        "Cylinder": [
-          "Body",
-          "Band",
-          "Steel",
-          "Light"
-        ]
-      },
+      "description": "Frag grenade: a white body cut in blocks, an orange band, a steel fuse with its lever and pull ring, a red lamp; upright, centred, 12 cm high.",
+      "file": "items/throw_frag.glb",
+      "tris": 3648,
       "pbr": true,
       "license": "CC0",
-      "source_url": "tools/bpy/rpg_items.py",
+      "source_url": "tools/bpy/supplies.py",
       "author": "Space Adventure",
-      "source": "tools/bpy/rpg_items.py"
+      "source": "tools/bpy/supplies.py"
     },
     {
       "id": "hair.buzzed",
@@ -11908,6 +11869,270 @@
       "description": "Breach Kit, opens a locked vehicle: 0.39 m along -Z. Four magnetic feet on a frame hold a core drill square to the door; a lit screen and a code probe on a lead do the rest. Nodes `grip` (where the right hand holds it), `muzzle` (the drill's tip).",
       "license": "CC0",
       "source_url": "tools/bpy/tools.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.blade",
+      "file": "items/mat_blade.glb",
+      "tris": 1374,
+      "source": "tools/bpy/crafted.py",
+      "description": "Blade blank: a broad forged blade still black from the fire, its edge ground bright in a wavy line, a drilled tang with the smith's tag; lies flat, 21 cm long.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.focus",
+      "file": "items/mat_focus.glb",
+      "tris": 2556,
+      "source": "tools/bpy/crafted.py",
+      "description": "Focus crystal: a violet crystal cut to true facets, held by three steel claws on a small turned mount; stands 11 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.core",
+      "file": "items/mat_core.glb",
+      "tris": 4952,
+      "source": "tools/bpy/crafted.py",
+      "description": "Power core: a reactor in a box. A glowing heart behind two round ports, white corner guards, a copper coolant line, a carrying lever; 13 cm.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.wiring",
+      "file": "items/mat_wiring.glb",
+      "tris": 4634,
+      "source": "tools/bpy/crafted.py",
+      "description": "Wiring: a hank of drawn copper, six turns tied three times, its two ends in black sleeves; lies flat, 13 cm wide.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.rod",
+      "file": "items/mat_rod.glb",
+      "tris": 3876,
+      "source": "tools/bpy/crafted.py",
+      "description": "Iron rod: five drawn rods with bright cut ends, one of them threaded, held by an orange strap and a wire; 16 cm long.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.spring",
+      "file": "items/mat_spring.glb",
+      "tris": 3376,
+      "source": "tools/bpy/crafted.py",
+      "description": "Spring: a stiff coil of iron wire, closed and ground flat at both ends, an orange dab on one turn; stands 11 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.gear",
+      "file": "items/mat_gear.glb",
+      "tris": 3652,
+      "source": "tools/bpy/crafted.py",
+      "description": "Gear: a cut steel wheel of eighteen teeth with a pinion on its hub, spoke holes and an orange web; lies flat, 11 cm across.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.tube",
+      "file": "items/mat_tube.glb",
+      "tris": 4996,
+      "source": "tools/bpy/crafted.py",
+      "description": "Cooled tube: a steel tube in a white jacket, blue coolant showing in its windows, bolted flanges and two hose nipples; 20 cm long.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.powercell",
+      "file": "items/mat_powercell.glb",
+      "tris": 2876,
+      "source": "tools/bpy/crafted.py",
+      "description": "Power cell: cell powder sealed in a copper can with one steel terminal, a white jacket with a lit charge gauge and an orange band, a black foot; stands 13 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.lens",
+      "file": "items/mat_lens.glb",
+      "tris": 4060,
+      "source": "tools/bpy/crafted.py",
+      "description": "Lens: glass ground round a violet focus crystal, in a knurled steel ring with an orange band, on its two feet; stands 12 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.circuit",
+      "file": "items/mat_circuit.glb",
+      "tris": 4252,
+      "source": "tools/bpy/crafted.py",
+      "description": "Circuit: a green polymer board with copper tracks, chips, a wound choke and a row of brass contacts; lies flat, 13 cm wide.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.casing",
+      "file": "items/mat_casing.glb",
+      "tris": 4452,
+      "source": "tools/bpy/crafted.py",
+      "description": "Casing: one half of a moulded white shell, open: ribs, screw posts and an orange seal, sorted parts lying in it; 15 cm long.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.weave",
+      "file": "items/mat_weave.glb",
+      "tris": 3312,
+      "source": "tools/bpy/crafted.py",
+      "description": "Fabric weave: leather bands and polymer thread woven one over the other, the cloth half rolled up, its end frayed, an orange tie; 14 cm wide.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mat.strap",
+      "file": "items/mat_strap.glb",
+      "tris": 3956,
+      "source": "tools/bpy/crafted.py",
+      "description": "Strap: a rolled strip of cut leather, stitched along both edges, punched, with a steel buckle and an orange keeper; 12 cm wide.",
+      "license": "CC0",
+      "source_url": "tools/bpy/crafted.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ammo.cell.hp",
+      "file": "items/ammo_cell_hp.glb",
+      "tris": 4436,
+      "source": "tools/bpy/supplies.py",
+      "description": "Hollow cells: the same three cells, short, each with an open flared copper mouth, in the clip; 7 cm wide, 5 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ammo.cell",
+      "file": "items/ammo_cell.glb",
+      "tris": 4328,
+      "source": "tools/bpy/supplies.py",
+      "description": "Energy cells: three cyan charge cells, two rings round each, with flat contact caps, standing in a graphite clip with an orange pull; 7 cm wide, 6 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "ammo.cell.ap",
+      "file": "items/ammo_cell_ap.glb",
+      "tris": 4496,
+      "source": "tools/bpy/supplies.py",
+      "description": "AP cells: the same three cells with long hardened steel points and a black collar, in the clip; 7 cm wide, 8 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "consumable.medkit",
+      "file": "items/consumable_medkit.glb",
+      "tris": 3692,
+      "source": "tools/bpy/supplies.py",
+      "description": "Medkit: a white hard case with black corners, a raised orange cross, two latches and a folding handle, a card pocket behind; 20 cm wide.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "consumable.stim",
+      "file": "items/consumable_stim.glb",
+      "tris": 3866,
+      "source": "tools/bpy/supplies.py",
+      "description": "Combat stim: a spring-loaded injector lying on its clip. Glass barrel of amber serum, the cocked spring round its plunger, an orange thumb button, a short needle; 19 cm long.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "gadget.scanner",
+      "file": "items/gadget_scanner.glb",
+      "tris": 4988,
+      "source": "tools/bpy/supplies.py",
+      "description": "Ore scanner: a handheld detector. A round search coil over a white head with a lit screen, two knobs, a stub aerial, a rubber handle on a flat foot; stands 21 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mod.mag",
+      "file": "items/mod_mag.glb",
+      "tris": 2984,
+      "source": "tools/bpy/supplies.py",
+      "description": "Extended magazine: a long curved box, white sides, eleven lit cells down its front edge, one cell in the open lips, an orange band above a rubber foot; stands 21 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mod.barrel",
+      "file": "items/mod_barrel.glb",
+      "tris": 4304,
+      "source": "tools/bpy/supplies.py",
+      "description": "Long barrel: a fluted steel barrel, threaded at the back, in a slotted white heat shroud, an orange nut and a crowned muzzle; lies flat, 22 cm long.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "charm.rabbit",
+      "file": "items/charm_rabbit.glb",
+      "tris": 4988,
+      "source": "tools/bpy/supplies.py",
+      "description": "Rabbit's Foot: a grey rabbit's foot in a steel cap on a chain, with an orange tag that shows whose foot it was; hangs from a ring, 16 cm high.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "mod.coil",
+      "file": "items/mod_coil.glb",
+      "tris": 4868,
+      "source": "tools/bpy/supplies.py",
+      "description": "Overcharged coil: heavy copper turns, blued by heat, round a glowing core between two black end plates, an orange clamp, two capacitors and a cable; 15 cm long.",
+      "license": "CC0",
+      "source_url": "tools/bpy/supplies.py",
       "author": "Space Adventure",
       "pbr": true
     }
