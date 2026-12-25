@@ -238,7 +238,7 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 				return nil, nil, nil, fmt.Errorf("zone %s: invalid activity stop for %s", z.ID, e.Def)
 			}
 			switch job.Action {
-			case "load", "deliver", "shop", "forge", "service", "signal", "meet", "operate", "repair":
+			case "load", "deliver", "shop", "forge", "service", "signal", "watch", "meet", "operate", "repair":
 			default:
 				return nil, nil, nil, fmt.Errorf("unknown resident action %q", job.Action)
 			}

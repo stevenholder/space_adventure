@@ -185,7 +185,8 @@ const NODE_CONTRACTS = {
   "ship.v1": { nodes: ["seat.pilot", "seat.passenger.0", "seat.passenger.1"] },
   // docs/SHUTTLE.md "The model": what the client hides, lights and moves.
   "ship.shuttle": {
-    nodes: ["case.0", "case.1", "case.2", "case.3", "case.4", "case.5", "engine.0", "ramp", "lip", "gear.l", "gear.r"],
+    nodes: ["case.0", "case.1", "case.2", "case.3", "case.4", "case.5", "engine.0", "engine.1", "engine.2", "engine.3",
+      "nacelle.l", "nacelle.r", "ramp", "lip", "gear.l", "gear.r"],
     clips: ["ramp", "gear"],
   },
   "vehicle.rover.v1": { nodes: ["seat.driver", "seat.passenger.0"] },

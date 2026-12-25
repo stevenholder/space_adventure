@@ -15,6 +15,8 @@ internal sealed record HavenLook(string Hair, string Dye, string Skin, string Ja
         "npc.dispatcher" => new("high_bun","241919","06","cb6432","2a4053","f2e3bc",.91f,.96f,1.3f,1.05f),
         "npc.haven.stevedore" => new("crop","5b3421","04","a8402c","334054","ffc36c",1.05f,1.02f,1.36f,.95f),
         "npc.haven.marshal" => new("sweep","211817","06","f0a02c","202e43","fff2c6",.98f,1,1.28f,.96f),
+        "npc.haven.guard" => new("fade","281e19","05","20425a","1d2b3a","ffb547",1.08f,1.05f,1.3f,.86f),
+        "npc.haven.sentry" => new("crop","6b3a22","03","20425a","1d2b3a","ffb547",.95f,.98f,1.22f,.9f),
         "npc.haven.steward" => new("high_bun","49372c","05","d4b454","263744","f7c676",1,.98f,1.23f,.98f),
         "npc.haven.custodian" => new("crop","49372c","03","477f80","263744","f7c676",1,.98f,1.23f,.98f),
         "npc.haven.breaker" => new("crop","332622","05","e29522","354a57","ffefd1",1.06f,1.1f,1.32f,.92f,true),
@@ -41,6 +43,8 @@ internal sealed record HavenLook(string Hair, string Dye, string Skin, string Ja
         "npc.haven.handler" => new("crop","302622","07","e58532","243849","a0e3ed",1.1f,1.03f,1.23f,.95f),
         "npc.haven.planner" => new("sweep","b7aea3","02","284d73","1b293f","f9bd52",1.03f,1.12f,1.32f,.83f,true),
         "npc.haven.controller" => new("high_bun","38291f","04","235589","202e43","ffd578",1,.99f,1.1f,1.03f),
+        "npc.haven.pilot" => new("sweep","3a2b22","05","24465c","2b3440","efa442",1.04f,1.02f,1,1,true),
+        "npc.haven.copilot" => new("high_bun","7a3f22","03","24465c","2b3440","efa442",.94f,.98f,1,1),
         "npc.haven.rigger" => new("fade","514645","02","465883","443936","ffa54a",1.12f,1.08f,1.38f,.87f,true),
         _ => null
     };

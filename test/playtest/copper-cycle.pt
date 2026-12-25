@@ -1,0 +1,36 @@
+wait 16
+equip tool.drill.mk2
+equip armor.gloves.scout
+wait 0.6
+goto node:ore.copper 2.3
+standoff node:ore.copper 2.0
+face node:ore.copper
+wait 0.6
+coppercheck 4
+copperviews ready
+e
+wait 0.6
+copperviews mining
+waitchannel
+wait 0.6
+coppercheck 3
+gather 2 ore.copper
+wait 0.6
+coppercheck 1
+e
+wait 1
+waitchannel
+wait 3.2
+coppercheck 0
+copperviews depleted
+wait 118
+face node:ore.copper
+wait 0.6
+coppercheck 4
+copperviews respawn
+e
+wait 1
+waitchannel
+wait 0.6
+coppercheck 3
+quit

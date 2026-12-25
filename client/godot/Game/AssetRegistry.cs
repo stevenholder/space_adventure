@@ -269,6 +269,15 @@ namespace SpaceAdventure.Game
                 holder.AddChild(flip);
                 parent.AddChild(holder);
                 ApplyMaterials(holder, IsPbr(assetId));
+                if (SharesCopperMaterial(assetId))
+                {
+                    var source = LoadOnce("review.copper.0");
+                    if (source == null || source.GetMaterials().Count != 1 ||
+                        source.GetMaterials()[0] is not BaseMaterial3D material || material.AlbedoTexture == null)
+                        throw new InvalidOperationException("Missing shared copper review material");
+                    foreach (var part in Descendants<MeshInstance3D>(holder))
+                        part.SetSurfaceOverrideMaterial(0, material);
+                }
                 onAttached?.Invoke(holder);
             }
             catch (Exception e)
@@ -639,7 +648,7 @@ namespace SpaceAdventure.Game
         {
             if (!Has(assetId) || _loaded.ContainsKey(assetId)) yield break;
             string path = _paths[assetId];
-            var parse = System.Threading.Tasks.Task.Run(() => LoadFile(path));
+            var parse = System.Threading.Tasks.Task.Run(() => LoadFile(path, assetId));
             Reading.RemoveAll(t => t.IsCompleted);
             Reading.Add(parse);
             while (!parse.IsCompleted) yield return false;
@@ -660,12 +669,15 @@ namespace SpaceAdventure.Game
         private GltfState LoadOnce(string assetId)
         {
             if (_loaded.TryGetValue(assetId, out GltfState existing)) return existing;
-            GltfState state = LoadFile(_paths[assetId]);
+            GltfState state = LoadFile(_paths[assetId], assetId);
             _loaded[assetId] = state; // null is cached too: one warning, not one per spawn
             return state;
         }
 
-        private static GltfState LoadFile(string path)
+        // The review exporter checks that these meshes use identical Rocks maps.
+        private static bool SharesCopperMaterial(string id) => id is "review.copper.1" or "review.copper.2";
+
+        private static GltfState LoadFile(string path, string assetId)
         {
             if (!File.Exists(path))
             {
@@ -673,6 +685,8 @@ namespace SpaceAdventure.Game
                 return null;
             }
             var state = new GltfState();
+            if (SharesCopperMaterial(assetId))
+                state.HandleBinaryImageMode = GltfState.HandleBinaryImageModeEnum.DiscardTextures;
             Error err = new GltfDocument().AppendFromFile(path, state);
             if (err != Error.Ok)
             {

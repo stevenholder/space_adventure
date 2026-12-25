@@ -718,8 +718,10 @@ and cabin light on the GPU and writes the manifest row. Run it from the reposito
 LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --factory-startup --python-exit-code 1 --python art/tools/bpy/switchback.py
 ```
 
-Judge it in the client: `-shuttleCapture /absolute/folder` writes 18 pictures of the outside, the
-cabin, the cockpit and the shut craft, with seated colonists in the last three.
+Judge it in the client: `-shuttleCapture /absolute/folder` writes 25 pictures of the outside, the
+cabin, the cockpit, seated colonists, the craft shut, and the engine nacelles tilted. Nacelles and
+hull are baked apart, so neither carries the other's shade; the script stops if anything but the
+shaft stands where a nacelle turns.
 
 ## Sounds
 

@@ -53,8 +53,9 @@ namespace SpaceAdventure.Game
         /// <summary>A tap on a vehicle: the seat its prompt spoke of.</summary>
         private void EnterVehicle(EntityView v)
         {
-            ushort seat = SightOf(v).Enter;
-            if (seat == 0) VehicleNotice("no free seat");
+            VehicleSight s = SightOf(v);
+            ushort seat = IsFerry(v.Id) && _interact.Seat != 0 ? _interact.Seat : s.Enter;
+            if (seat == 0) VehicleNotice(VehicleRules.NoSeat(s));
             else AskSeat(v.Id, seat);
         }
 
@@ -79,7 +80,7 @@ namespace SpaceAdventure.Game
             return true;
         }
 
-        private string SeatHint() => SeatSight(out VehicleSight s)
+        private string SeatHint() => IsFerry(_seatVehicle) ? _ferry.Hint(Binds.Name(Binds.Of("interact")), ServerNow) : SeatSight(out VehicleSight s)
             ? VehicleRules.Inside(Binds.Name(Binds.Of("interact")), s, _seat, _seatAtRest) : "";
 
         /// <summary>F in a seat. With no other seat to go to it gets us out at once, at any speed (GDD; C32).</summary>

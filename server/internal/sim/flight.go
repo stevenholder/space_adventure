@@ -47,7 +47,7 @@ func init() {
 // coasts (in atmosphere) or drifts (in space).
 func StepShip(e *Ent, dt float64, ctx StepCtx) {
 	s, ok := e.Data.(*ShipState)
-	if !ok || ctx.Terrain == nil || s.Held {
+	if !ok || ctx.Terrain == nil || s.Held || s.Rail {
 		return // tolerant, same rule as every other kind
 	}
 
@@ -244,6 +244,9 @@ func quatAxisAngle(axis Vec, ang float64) Quat {
 	s := math.Sin(half)
 	return Quat{axis[0] * s, axis[1] * s, axis[2] * s, math.Cos(half)}
 }
+
+// QuatMul is quatMulSim for the other packages.
+func QuatMul(a, b Quat) Quat { return quatMulSim(a, b) }
 
 // quatMulSim returns a⊗b (apply b first, then a — Hamilton product).
 func quatMulSim(a, b Quat) Quat {

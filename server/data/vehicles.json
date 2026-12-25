@@ -1,5 +1,5 @@
 {
-  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down.",
+  "$comment": "Every vehicle (docs/VEHICLES.md). moves: the simulation that steps it, ground or air. seats: body origin and eye in the vehicle's frame (+Y up, +Z ahead); the first has the controls. exit: where one gets out. hull: box is what bodies and other vehicles meet, spheres what the vehicle itself is pushed out of things by. hitbox: interaction only, nothing damages a vehicle yet. cargo: kg. lock: seconds to break in. clear: metres kept free around it where it is put down. crew: how many of the first seats an NPC crew has. yaw: degrees from ahead that one sits. hull.rooms: solid parts instead of the box, for one that can be walked into; a floor is 0.55 m over the one that is drawn (docs/SHUTTLE.md).",
   "vehicles": [
     {
       "id": "vehicle.rover",
@@ -50,6 +50,47 @@
       "cargo": 1500,
       "lock": 90,
       "clear": 8
+    },
+    {
+      "id": "ship.shuttle",
+      "name": "Haven Shuttle",
+      "desc": "The scheduled flight between Haven Port and Haven Station, with a crew of its own.",
+      "asset": "ship.shuttle",
+      "moves": "air",
+      "crew": 2,
+      "seats": [
+        { "pos": [0.85, 1.85, 4.30], "eye": [0.85, 2.65, 4.30] },
+        { "pos": [-0.85, 1.85, 4.30], "eye": [-0.85, 2.65, 4.30] },
+        { "pos": [1.45, 1.85, -5.20], "eye": [1.45, 2.60, -5.20], "yaw": -90 },
+        { "pos": [1.45, 1.85, -4.30], "eye": [1.45, 2.60, -4.30], "yaw": -90 },
+        { "pos": [1.45, 1.85, -3.40], "eye": [1.45, 2.60, -3.40], "yaw": -90 },
+        { "pos": [1.45, 1.85, -2.50], "eye": [1.45, 2.60, -2.50], "yaw": -90 },
+        { "pos": [1.45, 1.85, -1.60], "eye": [1.45, 2.60, -1.60], "yaw": -90 },
+        { "pos": [1.45, 1.85, -0.70], "eye": [1.45, 2.60, -0.70], "yaw": -90 }
+      ],
+      "exit": [0.0, 1.4, -3.0],
+      "hull": {
+        "box": { "center": [0, 3.3, 0], "half": [4.7, 3.3, 8.0] },
+        "spheres": [ { "at": [0, 3.3, 0], "r": 3.3 } ],
+        "rooms": [
+          { "center": [0, 1.0, -0.8], "half": [2.8, 0.95, 6.8] },
+          { "center": [0, 1.9, 7.0], "half": [2.2, 1.2, 1.0] },
+          { "center": [2.4, 3.5, -0.8], "half": [0.4, 1.6, 6.8] },
+          { "center": [-2.4, 3.5, -0.8], "half": [0.4, 1.6, 6.8] },
+          { "center": [2.25, 3.5, -7.45], "half": [0.55, 1.6, 0.15] },
+          { "center": [-2.25, 3.5, -7.45], "half": [0.55, 1.6, 0.15] },
+          { "center": [1.55, 3.0, -2.95], "half": [0.45, 1.2, 2.75] },
+          { "center": [-1.475, 3.0, -2.25], "half": [0.525, 1.2, 3.75] },
+          { "center": [0, 3.0, 3.1], "half": [2.0, 1.2, 0.2] },
+          { "center": [0, 4.7, -0.8], "half": [2.8, 0.3, 6.8] },
+          { "center": [0, 0.7036, -9.7012], "half": [1.7, 0.5, 2.2135], "pitch": -18.435 }
+        ]
+      },
+      "hitbox": { "radius": 4.2, "height": 6.6 },
+      "health": 2000,
+      "cargo": 0,
+      "lock": 0,
+      "clear": 12
     },
     {
       "id": "vehicle.buggy.neutral",

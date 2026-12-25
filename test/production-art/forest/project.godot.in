@@ -1,0 +1,11 @@
+[application]
+config/name="Larch Inlet | Tree review"
+run/main_scene="res://walk.tscn"
+[display]
+window/size/viewport_width=1440
+window/size/viewport_height=810
+window/vsync/vsync_mode=0
+[rendering]
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=4096

@@ -51,6 +51,7 @@ export function play (name, token, query = '?mesh=1') {
       if (e.eventId === 0x0009) c.party = JSON.parse(Buffer.from(e.data).toString()).members
       if (e.eventId === EVENT.VEHICLES) c.vehicles = JSON.parse(Buffer.from(e.data).toString())
       if (e.eventId === EVENT.VEHICLE_TAKEN) c.taken.push(JSON.parse(Buffer.from(e.data).toString()))
+      if (e.eventId === EVENT.FERRY) c.ferry = JSON.parse(Buffer.from(e.data).toString())
       if (e.eventId === 0x000B && c.accepts) c.cmd(OP.PARTY_RESPOND, { accept: true })
     }
     if (typ === MSG.SNAPSHOT) {
@@ -103,7 +104,7 @@ export const walkTo = (c, at, near = 1) => () => {
 }
 
 /** The ships of the player called name that c knows. */
-export const shipsOf = (c, name) => [...c.spawns.values()].filter((s) => s.entityType === TYPE_SHIP && s.data.endsWith(name)).map((s) => s.entityId)
+export const shipsOf = (c, name) => [...c.spawns.values()].filter((s) => s.entityType === TYPE_SHIP && s.data.split('\0')[1] === name).map((s) => s.entityId)
 
 const GROUNDED = 1
 export const still = () => [[0, 0, 0, 0], 0]

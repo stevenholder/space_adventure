@@ -1350,6 +1350,9 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   next sign in there. One that belongs to nobody is removed.
 - **Public**: the rover at the spawn, and the station's loaner (SERVER-MESH "The
   station"). They are nobody's and stay so.
+- **The shuttle** between Haven Port and Haven Station flies by the clock with a
+  crew of its own, and takes whoever is aboard: [SHUTTLE](SHUTTLE.md). Everything
+  else here about owners, holds, towing and stealing does not apply to it.
 - **Where it is put down**: 5.5 m in front of the dock, or the pad scan above. A
   place within 6 m of another vehicle is skipped. With the row full (seven
   places) it stands on the nearest clear ground around its end: walkable, 8 m from
@@ -1359,7 +1362,8 @@ in its "Rules" except "Locks and breaking in" (#338). It holds for every row of
   says what a press does: "drive" or "fly" your own, a friend's or a public one,
   "ride along" where the controls are taken or not yours to have, "STEAL", in red,
   where taking them makes somebody's vehicle yours, "take it" for one without an
-  owner. Holding the key opens the hold where it may be opened. In a seat a tap
+  owner. Where the controls are free but not yours to have, and no other seat is
+  free, it says who may take them, not "no free seat". Holding the key opens the hold where it may be opened. In a seat a tap
   gets out; holding changes to the controls if they are free and may be had, else
   to the next free seat. Your vehicles are on the compass, the nearest of each kind,
   with the distance, seen or not. The map shows all of them, and lists where the

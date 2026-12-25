@@ -414,29 +414,6 @@ for z,h,c in [(.34,1.18,steel),(1.68,1.36,ivory),(2.51,.22,brass),(2.83,.29,stee
     box(0,0,z,1.18,1.18,h,c,.045)
 export('haven','post','Perimeter signal bollard',(28,0,0))
 
-# Spotter cabin on an armored riser. Four glazed bays and a guard rail.
-box(0,0,2.26,3.25,3.25,5.24,steel,.15,2)
-for s in [-1,1]:
-    for j in range(3):
-        for z,h,c in [(1.2,2.45,sand),(2.56,.18,brass),(3.62,1.81,ivory)]:
-            box(j-1,s*1.63,z,.95,.12,h,c,.04)
-            box(s*1.63,j-1,z,.12,.95,h,c,.04)
-    for j in range(5):
-        box(s*1.55,j*.77-1.54,5.96,.12,.12,1.62,ivory,.02)
-        box(j*.77-1.54,s*1.55,5.96,.12,.12,1.62,ivory,.02)
-        pole(j*1.07-2.14,s*2.14,5.04,5.9,.033,steel)
-        pole(s*2.14,j*1.07-2.14,5.04,5.9,.033,steel)
-    for z in [5.48,5.9]:
-        tube([(-2.14,2.14*s,z),(2.14,2.14*s,z)],.032,brass)
-        shaft(s*2.14,0,z,.032,4.28,brass)
-    for k in [-1,1]:
-        box(1.9*s,1.9*k,4.58,.23,.23,.62,steel)
-        shaft(1.9*s,1.95*k,4.53,.1,.23,warm)
-for z,w,h,c in [(4.85,4.6,.33,ink),(5.04,4.61,.12,brass),(5.33,3.29,.52,ivory),(6.05,3.1,.97,glass),(6.68,3.84,.33,sand),(6.91,3.4,.13,steel)]:
-    box(0,0,z,w,w,h,c,.05)
-pole(-1,0,6.9,8.8,.046,steel)
-pole(-1,0,8.76,8.94,.065,ember)
-export('haven','watch','Perimeter lookout with wraparound catwalk',(25,9,0))
 for s in [-1,1]:
     crate(.85*s,0,0,1.62,1.12,sand if s==1 else navy)
 crate(.85,0,1.13,1.55,1.06,ivory)

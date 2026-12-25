@@ -14,7 +14,7 @@ func shipsInWorld(s *Server) []*sim.Ent {
 	defer s.mu.Unlock()
 	var out []*sim.Ent
 	for _, e := range s.worldEnts {
-		if _, ok := e.Data.(*sim.ShipState); ok {
+		if sh, ok := e.Data.(*sim.ShipState); ok && !sh.Rail {
 			out = append(out, e)
 		}
 	}

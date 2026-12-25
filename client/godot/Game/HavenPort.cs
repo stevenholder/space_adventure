@@ -14,14 +14,16 @@ internal sealed class HavenPort
     private readonly ImageTexture tile = Station.SurfaceMap();
     private readonly Dictionary<(string,bool),ShaderMaterial> finishes = new();
 
+    /// <summary>The port square and the landing field north of it (docs/SHUTTLE.md "Where").</summary>
+    internal static bool Near(Vector3 origin) => origin.DistanceTo(new Vector3(0,1500,0)) <= 90;
+
     public static string Model(string asset, Vector3 origin)
     {
-        // The port square and the landing field north of it (docs/SHUTTLE.md "Where").
-        if (origin.DistanceTo(new Vector3(0,1500,0)) > 90) return null;
+        if (!Near(origin)) return null;
         return asset switch {
             "haven.port" => "gateway", "haven.market" => "market", "haven.shop" => "foundry",
             "struct.hab.colony" => "hab", "struct.mast.colony" => "beacon",
-            "haven.cart" => "cart", "haven.watch" => "watch", "haven.cargo" => "cargo",
+            "haven.cart" => "cart", "haven.cargo" => "cargo",
             "struct.wall4.colony" => "wall", "struct.corner.colony" => "post",
             "haven.build" or "haven.quarry" or "haven.salvage" or "haven.causeway" or
                 "haven.gate.field" or "haven.gate.shuttle" or "haven.gate.cargo" => "bulkhead",
@@ -77,7 +79,8 @@ internal sealed class HavenPort
                     bool canvas = mat.ResourceName is "Saffron canvas" or "Fire orchid" || mat.ResourceName.StartsWith("Leaf ");
                     surface=new ShaderMaterial { Shader=canvas ? cloth : shader };
                     surface.SetShaderParameter("swatch",tile);
-                    surface.SetShaderParameter("paint",Look.Value(mat.AlbedoColor));
+                    // The port's watchtowers wear its own navy instead of the coastguard's blue.
+                    surface.SetShaderParameter("paint",Look.Value(!marine && mat.ResourceName=="Coastguard cobalt" ? new Color("20425a") : mat.AlbedoColor));
                     surface.SetShaderParameter("metal",mat.Metallic);
                     surface.SetShaderParameter("rough",mat.Roughness);
                     surface.SetShaderParameter("exterior",true);
@@ -381,6 +384,6 @@ internal sealed class HavenPort
                 break;
         }
         string prefix=model.Contains('.') ? "struct." : "struct.haven.";
-        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.pad" or "field.bays",model.StartsWith("breakwater."),model.StartsWith("kiln."),model.StartsWith("canopy.")));
+        assets.Attach(prefix+model,pivot,holder=>Finish(holder,model is "pad" or "breakwater.quay" or "field.deck" or "field.row" or "field.ways" or "field.pad" or "field.bays",model.StartsWith("breakwater.") && !Near(Frame.Site(anchor)),model.StartsWith("kiln."),model.StartsWith("canopy.")));
     }
 }

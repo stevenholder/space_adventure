@@ -1998,11 +1998,20 @@ internal static partial class Program
         TerrainField terrain = null;
         var rows = new System.Collections.Generic.Dictionary<uint, EntityRow>();
         ushort myAck = 0;
+        var predictor = new ShipPredictor();
+        // What the game's own pilot predicts against (Boot.cs): the solid world
+        // and the ship's hull.
+        void Solid(Frame f)
+        {
+            if (f.Type == Msg.Colliders) predictor.Colliders = ToSim(Decode.Colliders(f.Reader));
+            if (f.Type == Msg.Defs) predictor.Hull = Decode.Defs(f.Reader).Vehicle("ship.v1").Spheres;
+        }
         var deadline = DateTime.UtcNow.AddSeconds(20);
         while (terrain == null && DateTime.UtcNow < deadline)
         {
             while (net.Poll(out var f))
             {
+                Solid(f);
                 if (f.Type != Msg.Terrain) continue;
                 var t = Decode.Terrain(f.Reader);
                 terrain = TerrainField.FromWire(t.Radii, t.RadiusMin, t.RadiusMax);
@@ -2015,6 +2024,7 @@ internal static partial class Program
         {
             while (net.Poll(out var f))
             {
+                Solid(f);
                 if (f.Type != Msg.Snapshot) continue;
                 Snapshot snap = Decode.Snapshot(f.Reader);
                 myAck = snap.AckSeq;
@@ -2056,7 +2066,6 @@ internal static partial class Program
         // The flight: nose-up climb, then thrust with gentle turns — enough
         // dynamics that a prediction bug shows, tame enough to stay stable.
         const int FlyTicks = 400;
-        var predictor = new ShipPredictor();
         predictor.Seed(terrain);
         var snaps = new System.Collections.Generic.List<Snap>();
         int k = 0;
@@ -2126,7 +2135,11 @@ internal static partial class Program
             }
             if (b == null) continue;
             errs.Add((a.Post - b.Auth).Length);
-            if (a.HasTrk && Vec3.Dot(b.Auth - a.Post, a.Trk) < SnapbackM) snapbacks++;
+            if (a.HasTrk && Vec3.Dot(b.Auth - a.Post, a.Trk) < SnapbackM)
+            {
+                snapbacks++;
+                Console.WriteLine($"snap-back at x {F(b.Auth.X)} z {F(b.Auth.Z)}, {F(b.Auth.Length - terrain.SampleRadius(b.Auth.Normalized()))} m up");
+            }
         }
 
         errs.Sort();

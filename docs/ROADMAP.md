@@ -2912,6 +2912,17 @@ mechanical shot with a light energy layer. Defaults chosen by the agent:
 Next, each its own issue: combat (the other guns, impacts by surface, being
 hit, near misses), vehicles and machines, places and creatures, music.
 
+## The Haven shuttle (#375, defaults chosen 2026-12-24, open to review)
+
+The owner asked for a shuttle that ferries people from Haven Port to Haven
+Station on an interval, with an NPC pilot and copilot, that takes players and
+cargo if there are any and leaves regardless; and for a landing field with room
+for it and for freight to be staged later. Rules and contract:
+[SHUTTLE](SHUTTLE.md). Defaults chosen by the agent: one shuttle, free, a round
+trip of 240 s by the clock, six passenger seats, passengers sit during the
+flight, and the freight on board is scenery until player freight is designed.
+It needs the mesh: a single host has no station to fly to.
+
 ## Launcher — a separate executable (#196)
 
 Owner decisions (owner, 2026-12-22): **one Velopack package** holding both

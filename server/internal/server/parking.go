@@ -156,7 +156,10 @@ func (s *Server) freePad() (sim.Vec, bool) {
 		return sim.Vec{}, false
 	}
 next:
-	for _, pad := range s.station.Pads {
+	for i, pad := range s.station.Pads {
+		if s.reg.Ferry != nil && i == s.reg.Ferry.Pad {
+			continue // the shuttle's
+		}
 		at := s.onDeck(pad).Pos
 		for _, v := range s.vehicles {
 			if v.ent != nil && sim.Vec(v.ent.Pos).Sub(at).Len() < padClear {
@@ -189,7 +192,7 @@ func (s *Server) keepLoaner(now time.Time) {
 	}
 	there := false
 	for _, v := range s.byMade() {
-		if !v.public || v.ent == nil || !v.bank().Empty() || !s.onPad(v) {
+		if !v.public || v.ID == ferryID || v.ent == nil || !v.bank().Empty() || !s.onPad(v) {
 			continue
 		}
 		if there && !v.empty.IsZero() && now.Sub(v.empty) >= loanerStay {

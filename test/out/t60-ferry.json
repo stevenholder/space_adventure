@@ -1,0 +1,130 @@
+{
+ "checks": [
+  {
+   "name": "everybody is told when it comes or goes",
+   "ok": true,
+   "detail": "{\"state\":\"away\",\"tick\":1707,\"cases\":4,\"leg\":120}"
+  },
+  {
+   "name": "and that by the clock",
+   "ok": true,
+   "detail": "84.8 s, the clock says 84.8"
+  },
+  {
+   "name": "at the pad",
+   "ok": true,
+   "detail": "16.5,1499.6,29.8"
+  },
+  {
+   "name": "it stands on its pad",
+   "ok": true,
+   "detail": "17.0,1499.3,44.0"
+  },
+  {
+   "name": "one walks in",
+   "ok": true,
+   "detail": "0.0,1.4,-3.5"
+  },
+  {
+   "name": "the pilot's seat is the pilot's",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a seat on the bench",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "nobody gets out once the ramp is shut",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it leaves",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it crosses into space",
+   "ok": true,
+   "detail": "approach,hold,arrive"
+  },
+  {
+   "name": "still in the seat",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "and gone from Haven",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it lands at the station",
+   "ok": true,
+   "detail": "{\"state\":\"boarding\",\"tick\":5304,\"cases\":0,\"leg\":120}"
+  },
+  {
+   "name": "on its own pad, upright",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "out of the seat",
+   "ok": true,
+   "detail": "0.0,1.4,-3.0"
+  },
+  {
+   "name": "and down the ramp onto the deck",
+   "ok": true,
+   "detail": "0.0,0.0,-7.5"
+  },
+  {
+   "name": "with the same bag",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "whoever stands in it when the ramp shuts gets a seat",
+   "ok": true,
+   "detail": "seat 3"
+  },
+  {
+   "name": "home",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "it lands at the port",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "seen by who stayed",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "out again",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "with the same bag, on one connection",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no step of the way longer than a few ticks",
+   "ok": true,
+   "detail": "8.0 m"
+  },
+  {
+   "name": "it leaves with nobody aboard",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "overall": "PASS"
+}

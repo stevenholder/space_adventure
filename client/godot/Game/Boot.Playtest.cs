@@ -317,6 +317,15 @@ namespace SpaceAdventure.Game
                     }
                     break;
                 }
+                case "coppercheck":
+                {
+                    var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
+                    int expected = int.Parse(a[1]);
+                    if (ore?.Model == null || ore.Health != expected || ore.Depleted != (expected == 0))
+                        throw new InvalidOperationException($"Expected {expected} copper yields, got {ore?.Health}");
+                    GD.Print($"pt: copper {ore.Id} yields={ore.Health} depleted={ore.Depleted} {PtState()}");
+                    break;
+                }
                 case "copperviews":
                 {
                     var ore = Nearest(x => x.Type == EntityType.Node && x.Label == "node.ore.copper");
@@ -554,7 +563,7 @@ namespace SpaceAdventure.Game
                 case "pitch":
                 {
                     float deg = Mathf.DegToRad(F(a[1]));
-                    Vector3 up = Eye.Normalized(), fwd = CameraForward.Slide(up).Normalized();
+                    Vector3 up = Frame.Up(Eye), fwd = CameraForward.Slide(up).Normalized();
                     Vector3 look = a[0] == "turn" ? fwd.Rotated(up, -deg) * 10f : fwd * (10f * Mathf.Cos(deg)) + up * (10f * Mathf.Sin(deg));
                     _fps.FaceToward(Eye, Eye + look);
                     await Wait(0.2);

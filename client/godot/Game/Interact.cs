@@ -214,6 +214,7 @@ namespace SpaceAdventure.Game
             float best = ConeCosMin;
 
             TargetType = 0;
+            Seat = 0;
             foreach (EntityView v in _views.All)
             {
                 if (v.Root == null || !v.Root.Visible) continue;
@@ -233,6 +234,11 @@ namespace SpaceAdventure.Game
                 // test against the crate, and the prompt offered to talk to it
                 // instead of picking the loot up.
                 if (v.Dead) continue;
+                if (v.Type == EntityType.Ship && _character.Defs.Vehicle(v.Label) is { Crew: > 0 } cabin)
+                {
+                    LookForSeat(v, cabin, eye, look, ref best);
+                    continue;
+                }
                 // Phase 31: a downed body lies on the ground; its prompt is Boot's (revive / execute).
                 string downed = DownedPrompt?.Invoke(v);
 
@@ -279,6 +285,27 @@ namespace SpaceAdventure.Game
                     EntityType.Structure => StructurePrompt(InteractKey, _character.Defs, v.Def, v.Label, IsMine(v), v.SitePct, yours: v.Label != "" && v.Label == _views.LabelOf(_selfId)),
                     _ => $"{InteractKey}  ·  {Verb(v.Label)} {Nice(v.Label)}",
                 };
+            }
+        }
+
+        /// <summary>The seat looked at, in one with a crew of its own.</summary>
+        public ushort Seat { get; private set; }
+
+        /// <summary>The shuttle has no one spot to look at: from inside, each free seat is one.</summary>
+        private void LookForSeat(EntityView v, VehicleDef def, Vector3 eye, Vector3 look, ref float best)
+        {
+            var taken = _views.SeatedIn(v.Id);
+            for (int seat = def.Crew + 1; seat <= def.Seats.Count; seat++)
+            {
+                if (taken.ContainsKey(seat)) continue;
+                Vector3 to = v.Root.GlobalTransform * (Frame.ToGodot(def.Eye(seat)) + Vector3.Down * .45f) - eye;
+                float d = to.Length();
+                if (d > 2.6f || d < 1e-4f || look.Dot(to / d) is var dot && dot < Mathf.Max(best, .82f)) continue; // nothing else is in there: a wide cone
+                best = dot;
+                Target = v.Id;
+                TargetType = v.Type;
+                Seat = (ushort)seat;
+                Prompt = VehicleRules.Prompt(InteractKey, Sight(v));
             }
         }
 

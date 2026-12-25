@@ -70,6 +70,26 @@ func VehicleCollider(v *defs.Vehicle, pos Vec, q Quat) protocol.Collider {
 	}
 }
 
+// AppendVehicleColliders appends what bodies and other vehicles meet of v: its
+// rooms if it can be walked into, else its hull box.
+func AppendVehicleColliders(out []protocol.Collider, v *defs.Vehicle, pos Vec, q Quat) []protocol.Collider {
+	if len(v.Hull.Rooms) == 0 {
+		return append(out, VehicleCollider(v, pos, q))
+	}
+	for i := range v.Hull.Rooms {
+		b := &v.Hull.Rooms[i]
+		c := pos.Add(Rotate(q, Vec(b.Center)))
+		r := quatMulSim(q, quatAxisAngle(Vec{1, 0, 0}, b.Pitch*math.Pi/180))
+		out = append(out, protocol.Collider{
+			Kind:   protocol.ColliderBox,
+			Center: [3]float32{float32(c[0]), float32(c[1]), float32(c[2])},
+			Half:   [3]float32{float32(b.Half[0]), float32(b.Half[1]), float32(b.Half[2])},
+			Quat:   [4]float32{float32(r[0]), float32(r[1]), float32(r[2]), float32(r[3])},
+		})
+	}
+	return out
+}
+
 // BodyCollider is a standing body's collision sphere as a collider: the
 // same sphere ResolveColliders gives the stepping body, so two bodies rest
 // 2·BodyRadius apart. radius is BodyRadius for a player, the archetype's

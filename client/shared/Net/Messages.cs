@@ -182,6 +182,7 @@ namespace SpaceAdventure.Net
         public const ushort Downed = 0x0015; // Phase 31: broadcast, DownedEvent's 11 bytes
         public const ushort Deployed = 0x0017; // character has completed the station handoff
         public const ushort Vehicles = 0x0018; // our own vehicles: [{id,def,entity,place,state,pos,locked,auto}], on joining and on change
+        public const ushort Ferry = 0x001B; // the scheduled shuttle: {state,tick,cases,leg} (docs/SHUTTLE.md)
         public const ushort VehicleTaken = 0x0019; // somebody stole one of ours: {id,def,by}
         public const ushort ChannelEnd = 0x0016; // Phase 31: unicast to the channeller, {target,kind,reason}
     }
