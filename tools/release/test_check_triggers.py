@@ -250,6 +250,17 @@ results = [
          lambda d: (d / "ci.yml").write_text((d / "ci.yml").read_text() + "\n# RELEASE_TEST_PAUSE_BEFORE_UNDO\n"), "test-only hook"),
     case("the image tag is written without quotes", True,
          sub("deploy.yml", 'newTag: "$TAG"', "newTag: $TAG"), "job deploy: newTag must be quoted"),
+    case("deploy: the updates' key is not proved first", True,
+         sub("deploy.yml", "run: tools/release/update-signature.py key", "run: 'true'"), "lacks update-signature.py key"),
+    case("deploy: signs before the smoke", True,
+         lambda d: (sub("deploy.yml", "run: tools/release/update-signature.py sign", "run: 'true'")(d),
+                    sub("deploy.yml", "run: tools/release/update-signature.py key",
+                        "run: tools/release/update-signature.py key && tools/release/update-signature.py sign")(d)), "after smoke.sh"),
+    case("pack: reads the updates' key", True,
+         sub("deploy.yml", "      WIN_ART: ", "      K: ${{ secrets.UPDATE_SIGNING_KEY }}\n      WIN_ART: "), "job pack: references ['secrets.UPDATE_SIGNING_KEY']"),
+    case("another workflow reads the updates' key", True,
+         write("x.yml", "on: push\njobs:\n  a:\n    environment: production\n    steps:\n      - run: x\n        env:\n          K: ${{ secrets.UPDATE_SIGNING_KEY }}\n"),
+         "the key that signs the updates"),
     case("top-level write-all", True, sub("deploy.yml", "permissions: {}", "permissions: write-all"), "top-level permissions"),
 ]
 print(f"check-triggers: {sum(results)}/{len(results)} cases pass")

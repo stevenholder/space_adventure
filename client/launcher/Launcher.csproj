@@ -35,6 +35,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Who may sign an update (Signed.cs). -->
+    <EmbeddedResource Include="update-keys.pem" LogicalName="update-keys.pem" />
     <AvaloniaResource Include="../godot/Dawn.png" Link="Dawn.png" />
     <AvaloniaResource Include="../icon.ico" Link="icon.ico" />
     <AvaloniaResource Include="../godot/fonts/Staatliches-Regular.ttf" Link="Assets/Fonts/Staatliches-Regular.ttf" />

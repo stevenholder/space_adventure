@@ -32,6 +32,10 @@ up=""
 for _ in $(seq 60); do curl -fs -o /dev/null "$R2_ENDPOINT/" && { up=1; break; }; sleep 1; done
 [ -n "$up" ] || { echo "test_downloads: the S3 server at $R2_ENDPOINT does not answer" >&2; exit 1; }
 cd "$T"
+export UPDATE_KEYS=$T/update-keys.pem
+python3 "$HERE/update-signature.py" new-keys keys
+UPDATE_SIGNING_KEY=$(cat keys/update-key.pem)
+export UPDATE_SIGNING_KEY
 
 fails=0
 bad() { echo "FAIL $1"; fails=$((fails + 1)); }
@@ -61,6 +65,9 @@ release() { # version
   rm -rf publish; mkdir publish
   cp Releases/*"-$1-"*.nupkg Releases/SpaceAdventure.AppImage Releases/SpaceAdventure-win-Setup.exe \
     Releases/RELEASES* Releases/releases.*.json Releases/assets.*.json publish/
+  rm -rf update-list update-signatures
+  python3 "$HERE/update-signature.py" list "$1" && python3 "$HERE/update-signature.py" sign >/dev/null
+  cp update-signatures/*.sig publish/
 }
 
 expect "check: the token writes and the address serves" pass "serves it" "$HERE/downloads.sh" check
@@ -73,6 +80,10 @@ expect "check: the public address is another bucket's" reject "does not serve th
   env DOWNLOADS_URL="$R2_ENDPOINT/other" "$HERE/downloads.sh" check
 
 release 1.0.1
+mv publish/SpaceAdventure-1.0.1-win.sig kept.sig
+expect "publish: without a signature nothing goes up" reject "launchers would refuse" "$HERE/downloads.sh" publish 1.0.1
+same "not even the feed" "$(code releases.linux.json)" 404
+mv kept.sig publish/SpaceAdventure-1.0.1-win.sig
 expect "publish: the first release" pass "1.0.1 is public" "$HERE/downloads.sh" publish 1.0.1
 expect "publish: the same release again" pass "1.0.1 is public" "$HERE/downloads.sh" publish 1.0.1
 for n in 2 3 4 5 6; do
@@ -83,6 +94,7 @@ same "the feeds keep the newest five, Windows" "$(fulls win)" "1.0.2 1.0.3 1.0.4
 same "the feeds keep the newest five, Linux" "$(fulls linux)" "1.0.2 1.0.3 1.0.4 1.0.5 1.0.6"
 same "the sixth oldest is deleted" "$(code SpaceAdventure-1.0.1-full.nupkg) $(code SpaceAdventure-1.0.1-linux-full.nupkg)" "404 404"
 same "a kept one is not" "$(code SpaceAdventure-1.0.2-full.nupkg) $(code SpaceAdventure-1.0.2-linux-full.nupkg)" "200 200"
+same "the signatures are there, old ones too" "$(code SpaceAdventure-1.0.6-win.sig) $(code SpaceAdventure-1.0.1-linux.sig)" "200 200"
 same "the feed is not cached" "$(curl -fsSI "$DOWNLOADS_URL/releases.win.json" | tr -d '\r' | awk 'tolower($1) == "cache-control:" { print $2 }')" no-cache
 for c in linux win; do
   expect "the next pack finds the newest, $c" pass "" vpk download http --url "$DOWNLOADS_URL" -o "next-$c" --channel "$c"

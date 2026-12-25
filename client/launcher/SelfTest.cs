@@ -8,9 +8,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Velopack;
 
 namespace SpaceAdventure.Launch
 {
@@ -32,6 +35,55 @@ namespace SpaceAdventure.Launch
             Check("button: disabled is no tab stop and ignores Enter", pressed == 2 && !b.Focusable);
         }
 
+        /// <summary>Signed.cs: what is installed is what we signed, and nothing else in the feed's place.</summary>
+        private static void SignedChecks(Action<string, bool> Check)
+        {
+            Check("signed: this launcher knows two keys, P-256", Signed.Keys(false) is { Count: 2 } built && built.All(k => k.KeySize == 256));
+            using ECDsa ours = ECDsa.Create(ECCurve.NamedCurves.nistP256), spare = ECDsa.Create(ECCurve.NamedCurves.nistP256), theirs = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            IReadOnlyList<ECDsa> keys = Signed.Keys(ours.ExportSubjectPublicKeyInfoPem() + "\n" + spare.ExportSubjectPublicKeyInfoPem());
+
+            VelopackAsset Asset(VelopackAssetType type, string version) => new VelopackAsset
+            {
+                PackageId = "SpaceAdventure", Type = type, Version = SemanticVersion.Parse(version), Size = 5,
+                FileName = $"SpaceAdventure-{version}-{type.ToString().ToLowerInvariant()}.nupkg", SHA1 = "1A", SHA256 = "2B" + version,
+            };
+            byte[] File(ECDsa by, string channel, params VelopackAsset[] on)
+            {
+                string body = $"sunward-update-1 SpaceAdventure {channel}\n" + string.Concat(on.Select(a => $"{a.Type} {a.Version} {a.FileName} {a.Size} {a.SHA256}\n"));
+                byte[] signature = by.SignData(Encoding.ASCII.GetBytes(body), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+                return Encoding.ASCII.GetBytes(Convert.ToBase64String(signature) + "\n" + body);
+            }
+            VelopackAsset full = Asset(VelopackAssetType.Full, "1.0.3"), d3 = Asset(VelopackAssetType.Delta, "1.0.3"), d2 = Asset(VelopackAssetType.Delta, "1.0.2");
+            byte[] good = File(ours, "win", full, d3);
+            Check("signed: our package passes, with either key", Signed.Lists(good, "win", full, keys) && Signed.Lists(File(spare, "win", full), "win", full, keys));
+            Check("signed: somebody else's key does not", !Signed.Lists(File(theirs, "win", full), "win", full, keys));
+            Check("signed: another channel's list does not", !Signed.Lists(File(ours, "linux", full), "win", full, keys));
+            bool Changed(Action<VelopackAsset> change) { VelopackAsset a = full with { }; change(a); return Signed.Lists(good, "win", a, keys); }
+            Check("signed: nothing about the package may differ", !Changed(a => a.SHA256 = "2C") && !Changed(a => a.SHA256 = "") && !Changed(a => a.SHA256 = null)
+                && !Changed(a => a.Size = 6) && !Changed(a => a.FileName = "other.nupkg") && !Changed(a => a.PackageId = "Other") && !Changed(a => a.Type = VelopackAssetType.Delta));
+            Check("signed: an old package under a new number does not pass", !Changed(a => a.Version = SemanticVersion.Parse("1.0.9")));
+            byte[] edited = (byte[])good.Clone();
+            edited[^2] ^= 1;
+            Check("signed: an edited list does not", !Signed.Lists(edited, "win", full, keys));
+            Check("signed: nor do an empty file, a web page, or no signature", new[] { "", "\n", "<html>\n</html>", "AAAA\nx", new string('A', 4000) + "\nx" }
+                .All(s => !Signed.Lists(Encoding.ASCII.GetBytes(s), "win", full, keys)));
+
+            var feed = new Dictionary<string, byte[]> { ["SpaceAdventure-1.0.3-win.sig"] = good, ["SpaceAdventure-1.0.2-win.sig"] = File(ours, "win", d2) };
+            UpdateInfo Take(UpdateInfo u) => Signed.Only(u, "win", name => Task.FromResult(feed[name]), keys).GetAwaiter().GetResult();
+            bool Refused(UpdateInfo u) { try { Take(u); return false; } catch (Exception) { return true; } }
+            var update = new UpdateInfo(full, false, Asset(VelopackAssetType.Full, "1.0.1"), new[] { d2, d3 });
+            Check("signed: an update with its deltas is taken as it is", Take(update) == update);
+            feed["SpaceAdventure-1.0.2-win.sig"] = File(theirs, "win", d2);
+            Check("signed: a delta that is not ours: the full package instead", Take(update) is { DeltasToTarget.Length: 0 } u1 && u1.TargetFullRelease == full);
+            feed.Remove("SpaceAdventure-1.0.2-win.sig");
+            Check("signed: a delta without a signature: the full package instead", Take(update) is { DeltasToTarget.Length: 0 });
+            Check("signed: a delta in the place of the full package is refused", Refused(new UpdateInfo(d3, false)));
+            feed["SpaceAdventure-1.0.3-win.sig"] = File(theirs, "win", full, d3);
+            Check("signed: a full package that is not ours is refused", Refused(update));
+            feed.Clear();
+            Check("signed: one without a signature is refused", Refused(update));
+        }
+
         public static int Run()
         {
             int failed = 0;
@@ -44,6 +96,9 @@ namespace SpaceAdventure.Launch
             ModelChecks(Check);
             try { CfgChecks(Check); }
             catch (Exception e) { Check($"sa.cfg: no exception ({e.Message})", false); }
+
+            try { SignedChecks(Check); }
+            catch (Exception e) { Check($"signed: no exception ({e.Message})", false); }
 
             // The game's exit code (GDD "Launcher"): 64 hands back, 0 ends the
             // launcher, anything else brings the window back saying so (#208).

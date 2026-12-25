@@ -136,10 +136,12 @@ gh run watch "$(gh run list --workflow deploy --limit 1 --json databaseId --jq '
   the not-superseded check, packs the candidate run's exports (by
   artifact id) with Velopack, writes the notes bounded by the previous
   `v*` tag reachable from the sha, and keeps the files as the run's
-  artifact `release-<tag>` (3 days). Publishes nothing. The approval
+  artifact `release-<tag>` (3 days), and as `update-list-<tag>` what `deploy`
+  signs ("Signing the updates"). Publishes nothing. The approval
   prompt for `deploy` appears when this job is done, about two minutes in.
 - `deploy` (**the approval**, environment `production`): before any write,
-  re-resolves the candidate strictly and runs
+  re-resolves the candidate strictly, proves the key that signs the updates
+  ("Signing the updates"; it signs after the smoke) and runs
   `tools/release/check-not-superseded.sh` (no release may already carry a
   Velopack version >= this run's). Then builds/pushes the image from
   `candidate/` (tag = server-subtree hash, skipped when it already
@@ -261,6 +263,7 @@ own rollout and smoke, and its own approval.
 | `pack`, "The downloads bucket takes a file…" | nothing written; the server is unchanged | the message says which part: a missing secret, the token, or the custom domain ("Where the downloads live"). Fix it and "Re-run failed jobs" |
 | `pack`, `sign: …` | nothing written; the server is unchanged | Azure's own words follow: an identity it does not know (the federated credential must name the environment `production-release`), a missing role, or an expired identity validation ("Signing the Windows build"). To release unsigned meanwhile, delete the five variables |
 | `pack` (token check, not-superseded, pack, notes) | nothing written; the server is unchanged | fix the cause (renew `RELEASE_TAG_TOKEN`, a failed export download) and "Re-run failed jobs", or dispatch again |
+| `deploy`, "The key that signs the updates…" | nothing written; the server is unchanged | `UPDATE_SIGNING_KEY` in the environment `production` is missing or not one that launchers know ("Signing the updates"). Fix it and "Re-run failed jobs" |
 | `deploy` before apply (re-check, build, push, tailnet) | image may be pushed; cluster untouched | "Re-run failed jobs" (push is idempotent: an existing tag skips the build) — or dispatch again |
 | `deploy` rollout / smoke, exit 1 | this run's change undone and verified; no release | investigate; **dispatch again** |
 | `deploy` rollout / smoke, exit 4 | **no undo attempted** (no-op, unreadable, not ours); no release | Roll back, "No undo was attempted"; then dispatch again |
@@ -436,6 +439,46 @@ After the first signed release, look at an installed copy in PowerShell:
 says `Valid` and names the publisher. SmartScreen goes on warning until enough
 people have installed the game.
 
+### Signing the updates
+
+The launcher installs an update only if we signed it (#556,
+`client/launcher/Signed.cs`). The hashes in the feed do not show that: they lie
+beside the packages, so whoever can write to the bucket can change both. Nor
+does Azure's signature, which the updater does not look at.
+
+A release therefore has two small files, `SpaceAdventure-<version>-win.sig` and
+`-linux.sig`: a list of its packages (full and delta: name, size, SHA-256) and
+our signature over it. `tools/release/update-signature.py` describes the format.
+`pack` makes the list, `deploy` signs it once the new build runs, and `release`
+checks it against the packages and uploads it before the feed. The key is the
+secret `UPDATE_SIGNING_KEY` of the environment `production`, so **nothing can be
+signed that was not approved**. `deploy` also proves the key before it changes
+the server: without a key that launchers know, a release stops there.
+
+The launcher carries the public halves of two keys (`client/launcher/update-keys.pem`):
+the one in GitHub, and a spare that is kept offline and never used otherwise.
+Launchers from before #556 check nothing; they get the check with their next update.
+
+Setting it up, once (owner). In a checkout of the repository, in a folder that
+is not in it:
+
+```sh
+python3 tools/release/update-signature.py new-keys ~/sunward-keys
+gh secret set UPDATE_SIGNING_KEY --env production < ~/sunward-keys/update-key.pem
+```
+
+Put both files in a password manager or on a stick in a drawer, delete the
+folder, and commit `update-keys.pem`, which is public. **If both keys are lost,
+no launcher takes an update again** and every player has to install the game anew.
+
+If the key in GitHub leaks or is lost:
+
+1. Set `UPDATE_SIGNING_KEY` to the spare: `gh secret set UPDATE_SIGNING_KEY --env production < update-key-spare.pem`.
+2. Make a new pair elsewhere, and put into `update-keys.pem` the public halves of
+   the spare and of one new key. The leaked one goes out.
+3. Release. A launcher that has this update no longer takes the old key; the
+   new one is the spare from now on.
+
 ### What a release is
 
 Every successful production release (above) also publishes a GitHub
@@ -466,7 +509,10 @@ logs to `launcher.log` beside `sa.cfg` (`%APPDATA%\Godot\app_userdata\Space
 Adventure\` on Windows, `~/.local/share/godot/app_userdata/Space
 Adventure/` on Linux). To test an update locally, pack two versions of
 `client/build/linux` with `vpk pack` into a directory and start the older
-AppImage with `SA_UPDATE_SOURCE=<dir>` (docs/QA-STATUS.md, #196).
+AppImage with `SA_UPDATE_SOURCE=<dir>` (docs/QA-STATUS.md, #196). That feed
+needs signatures too: `update-signature.py` makes them with keys of your own,
+and `SA_UPDATE_KEYS=<file with their public halves>` has the launcher accept them
+(only together with `SA_UPDATE_SOURCE`).
 
 An install from before #196 (the single Godot exe) updates into the
 launcher the same way: its in-game launcher downloads, Velopack restarts

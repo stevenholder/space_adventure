@@ -6,7 +6,8 @@
 #   tools/release/pack.sh <version> <linux-artifact-id> <windows-artifact-id>
 #
 # Needs GH_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_SERVER_URL, and
-# dotnet; to sign the Windows build also java and what sign.py names. Leaves this version's files in ./publish.
+# dotnet; to sign the Windows build also java and what sign.py names. Leaves
+# this version's files in ./publish, and in ./update-list what the deploy job signs for the launchers.
 #
 # The artifacts are fetched by ID -- the ones resolve-candidate.sh checked
 # belong to the candidate run and sha -- not by name, which a re-run of the
@@ -65,4 +66,5 @@ if [ ${#SIGN[@]} -gt 0 ]; then
   python3 "$SIGNER" check signed publish/SpaceAdventure-win-Setup.exe
   rm -rf signed
 fi
+python3 "$(dirname "$0")/update-signature.py" list "$V"
 ls -la publish

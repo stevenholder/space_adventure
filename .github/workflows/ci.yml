@@ -72,6 +72,7 @@ jobs:
       - run: tools/release/test_check_not_superseded.sh
       - run: tools/release/test_downloads.sh
       - run: tools/release/test_sign.sh
+      - run: tools/release/test_update_signature.sh
       - run: tools/release/test_rollout_smoke.sh
       - run: tools/release/test_hosts.sh
       - run: shellcheck tools/release/*.sh

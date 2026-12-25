@@ -6,9 +6,10 @@
 #   tools/release/downloads.sh check                 the token writes to the bucket, and the public address serves it
 #   tools/release/downloads.sh publish <version>     upload ./publish (what pack.sh left), then check it is public
 #
-# `check` leaves nothing behind. `publish` uploads the packages, then the
-# feed that names them, then deletes the releases past the newest KEEP; a
-# second run of the same version skips what is already there.
+# `check` leaves nothing behind. `publish` uploads the signatures launchers ask
+# for (update-signature.py), the packages, then the feed that names them, then
+# deletes the releases past the newest KEEP (their signatures stay: 300 bytes);
+# a second run of the same version skips what is already there.
 #
 # Env: R2_ENDPOINT (https://<account>.r2.cloudflarestorage.com),
 # R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY. Tests override R2_BUCKET and
@@ -16,6 +17,7 @@
 set -euo pipefail
 
 usage() { echo "usage: $0 check | publish <version>" >&2; exit 2; }
+HERE=$(cd "$(dirname "$0")" && pwd)
 BUCKET=${R2_BUCKET:-sunward-releases}
 URL=${DOWNLOADS_URL:-https://downloads.sunwarddivide.com}
 KEEP=5 # a release is about 0.7 GB, and the free tier holds 10
@@ -69,6 +71,13 @@ publish() {
   local c f feed
   [[ $V =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$V' is not a x.y.z version"
   [ -d publish ] || die "no ./publish: pack.sh makes it"
+  python3 "$HERE/update-signature.py" check "$V" || die "nothing was uploaded: launchers would refuse $V"
+  # Before the feed: a launcher asks for its signature as soon as that names a version.
+  for f in publish/*.sig; do
+    c=$(r2 "${f##*/}" -X PUT --data-binary "@$f")
+    [ "$c" = 200 ] || die "the bucket refused ${f##*/} (HTTP $c)"
+    curl -fsS --max-time 30 "$URL/${f##*/}" | cmp -s - "$f" || die "$URL/${f##*/} is not the file just uploaded"
+  done
   export VPK_KEY_ID=$R2_ACCESS_KEY_ID VPK_SECRET=$R2_SECRET_ACCESS_KEY
   for c in linux win; do
     vpk upload s3 -o publish --channel "$c" --endpoint "$R2_ENDPOINT" --region auto \
