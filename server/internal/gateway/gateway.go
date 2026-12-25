@@ -67,10 +67,13 @@ type Gateway struct {
 	// IdleEvery is how often idle players are asked to make room for who waits.
 	// Set before Run.
 	IdleEvery time.Duration
+	// Site is the address of the account site's process. Empty: the site of the
+	// home place's host. Set before Handler serves.
+	Site string
 
 	db     *mesh.DB
 	secret []byte
-	home   mesh.Place // where guests start, and whose host serves the site
+	home   mesh.Place // where guests start, and whose host serves the site if it has no process of its own
 	gate   *gate.Gate
 	line   *line
 	always map[string]bool // accounts that no limit keeps out
@@ -224,8 +227,7 @@ func (g *Gateway) post(ctx context.Context, to mesh.Route, path string, what any
 	return http.DefaultClient.Do(req)
 }
 
-// Handler is the public side: /ws, and everything else to the account site on
-// the host of the home place.
+// Handler is the public side: /ws, and everything else to the account site.
 func (g *Gateway) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", g.serveWS)
@@ -257,17 +259,27 @@ func (g *Gateway) Close() {
 }
 
 func (g *Gateway) serveSite(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	to, err := g.db.HostOf(ctx, g.home)
-	cancel()
-	if err != nil {
+	away := func(w http.ResponseWriter, _ *http.Request, err error) {
+		if r.Context().Err() == nil {
+			log.Printf("gateway: the account site: %v", err)
+		}
 		w.Header().Set("Retry-After", "5")
 		http.Error(w, "The game is restarting. Try again in a moment.", http.StatusServiceUnavailable)
-		return
+	}
+	addr := g.Site
+	if addr == "" {
+		ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+		to, err := g.db.HostOf(ctx, g.home)
+		cancel()
+		if err != nil {
+			away(w, r, err)
+			return
+		}
+		addr = to.Addr
 	}
 	ip := gate.ClientIP(r)
-	(&httputil.ReverseProxy{Rewrite: func(p *httputil.ProxyRequest) {
-		p.SetURL(&url.URL{Scheme: "http", Host: to.Addr})
+	(&httputil.ReverseProxy{ErrorHandler: away, Rewrite: func(p *httputil.ProxyRequest) {
+		p.SetURL(&url.URL{Scheme: "http", Host: addr})
 		p.Out.Host = p.In.Host
 		// The site limits logins by address, and believes these headers.
 		p.Out.Header.Del("CF-Connecting-IP")

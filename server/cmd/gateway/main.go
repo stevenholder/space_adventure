@@ -3,7 +3,9 @@
 //
 //	DATABASE_URL       the mesh's Postgres
 //	SA_MESH_SECRET     shared with the hosts, 16 characters or more
-//	SA_GATEWAY_HOME    the place that has the site and new guests (haven)
+//	SA_GATEWAY_HOME    the place where new guests start (haven)
+//	SA_GATEWAY_SITE    the address of the account site (server site); without
+//	                   it, the site is the one on the home place's host
 //	SA_LIMITS_FILE     how many players are let in (docs/PLAYER-LIMITS.md)
 //	SA_ALWAYS_ADMIT    account IDs that no limit keeps out, with commas
 package main
@@ -62,6 +64,7 @@ func run() error {
 		ConstLabels: prometheus.Labels{"build": buildID},
 	}, func() float64 { return 1 }))
 	g.Limit(limits.Open(os.Getenv("SA_LIMITS_FILE"), 0), strings.Split(os.Getenv("SA_ALWAYS_ADMIT"), ","))
+	g.Site = os.Getenv("SA_GATEWAY_SITE")
 	go g.Run(ctx)
 	errs := make(chan error, 2)
 	srv := &http.Server{Addr: *listen, Handler: g.Handler(), ReadHeaderTimeout: 10 * time.Second}

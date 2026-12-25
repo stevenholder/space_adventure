@@ -696,31 +696,13 @@ func (s *Server) meshForget(token string, id *identity) {
 // character ends its session first, after a full save. ErrHeld: it could not,
 // or the player was back at once each time.
 func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, suit, bodyID string) error {
-	var err error
-	for range 3 {
-		var at mesh.Route
-		if at, err = s.mesh.db.Owner(ctx, token); err != nil {
+	return editCharacter(ctx, s.mesh.db, func(ctx context.Context, at mesh.Route) error {
+		if at.HostUID == s.mesh.host.UID {
+			_, err := s.endSessions(ctx, &mesh.Call{Characters: []string{at.CharacterID}})
 			return err
 		}
-		call := &mesh.Call{Characters: []string{at.CharacterID}}
-		var ended error
-		switch at.HostUID {
-		case "":
-		case s.mesh.host.UID:
-			_, ended = s.endSessions(ctx, call)
-		default:
-			one, cancel := context.WithTimeout(ctx, storeTimeout)
-			_, ended = s.callHost(one, &mesh.Transfer{ToHost: at.HostUID, ToAddr: at.Addr}, mesh.EndPath, func(c *mesh.Call) { c.Characters = call.Characters })
-			cancel()
-		}
-		if ended != nil {
-			log.Printf("mesh: ending a session before an edit: %v", ended)
-		}
-		if err = s.mesh.db.EditCharacter(ctx, token, name, hair, skin, suit, bodyID); !errors.Is(err, mesh.ErrHeld) {
-			return err
-		}
-	}
-	return err
+		return endSession(ctx, s.mesh.secret, at)
+	}, token, name, hair, skin, suit, bodyID)
 }
 
 // endSessions disconnects the characters of call after a full save, and

@@ -110,6 +110,9 @@ func (d *DB) Collector() prometheus.Collector { return collectors.NewDBStatsColl
 // SetLease shortens the leases of hosts registered from now on, for tests.
 func (d *DB) SetLease(l time.Duration) { d.lease = l }
 
+// SetPool limits d to n connections, for a process that writes little.
+func (d *DB) SetPool(n int) { d.sql.SetMaxOpenConns(n) }
+
 // Close closes the pool. Leases run out by themselves; see Host.Release.
 func (d *DB) Close() error { return d.sql.Close() }
 

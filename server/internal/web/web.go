@@ -88,6 +88,9 @@ type Handler struct {
 	// Kick drops live sessions of deleted characters so their saves cannot
 	// re-create the rows (server.Kick). Nil: no game server in-process.
 	Kick func(tokens []string)
+	// Leave, for a site apart from the mesh's hosts, is Kick's part before the
+	// deletion: it ends the sessions while it can still be seen where they are.
+	Leave func(ctx context.Context, tokens []string)
 	// Retag points a live session of an edited character at its new name
 	// and looks so its saves do not write the old ones back (server.Retag).
 	// Nil: no game server in-process.
@@ -795,6 +798,9 @@ func (h *Handler) deleteCharacter(w http.ResponseWriter, r *http.Request, a acco
 	if row == nil {
 		return
 	}
+	if h.Leave != nil {
+		h.Leave(r.Context(), []string{row.Token})
+	}
 	if err := h.Store.DeletePlayer(r.Context(), row.Token); err != nil {
 		http.Error(w, "delete failed", http.StatusInternalServerError)
 		return
@@ -877,6 +883,18 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request, a accoun
 	if err != nil || acc == nil || !verifyPassword(req.Password, acc.PwHash) {
 		http.Error(w, "wrong password", http.StatusUnauthorized)
 		return
+	}
+	if h.Leave != nil {
+		all, err := h.Store.AccountPlayers(r.Context(), a.id)
+		if err != nil {
+			http.Error(w, "delete failed", http.StatusInternalServerError)
+			return
+		}
+		var leaving []string
+		for _, p := range all {
+			leaving = append(leaving, p.Token)
+		}
+		h.Leave(r.Context(), leaving)
 	}
 	tokens, err := h.Store.DeleteAccount(r.Context(), a.id)
 	if err != nil {

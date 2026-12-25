@@ -609,7 +609,7 @@ What differs from a single host, all in `server/internal/server/mesh.go`:
 - A server **without** `SA_MESH=1` refuses to start on a Postgres database while
   a mesh host's lease is live.
 
-**An edit on the site waits for the game.** The site runs on every host, and an
+**An edit on the site waits for the game.** The site runs beside the hosts, and an
 edit ends the ownership of whoever plays the character. So the site first asks
 the host that has it (`POST /mesh/end`, signed, by `character_id`) to save it
 and end its session, and the database takes the edit only once no live host has
@@ -660,7 +660,8 @@ cluster. `make up` neither changes nor prunes it.
 |---|---|---|
 | `SA_MESH_SECRET` | both | signs streams, 16 characters or more |
 | `SA_MESH_LISTEN` | host | its private listener for gateways, e.g. `:8090`. Unset: none. `SA_MESH_ADDR` must lead there |
-| `SA_GATEWAY_HOME` | gateway | the place whose host serves the account site and makes guests (default `haven`) |
+| `SA_GATEWAY_HOME` | gateway | the place whose host makes guests (default `haven`) |
+| `SA_GATEWAY_SITE` | gateway | the address of the account site. Unset: the site of the home place's host |
 
 - The gateway reads the `hello` and sends it on **without the token**. The host
   looks the token up by `character_id`.
@@ -669,7 +670,7 @@ cluster. `make up` neither changes nor prunes it.
   stream with `4409`, which only the gateway sees.
 - It passes WebSocket pings and pongs through, because the host judges shots by
   its own measure of the way to the player.
-- Everything that is not `/ws` goes to the site on the home place's host.
+- Everything that is not `/ws` goes to the account site.
 - **The attach rules and the 10 seconds hold for players behind a gateway.** One
   that connects to a mesh host directly (`/ws` on the host, for development) is
   treated as on a single host. Orbital training ends with its connection.
@@ -683,6 +684,28 @@ cluster. `make up` neither changes nor prunes it.
   a token gets a random one.
 
 `make harness-mesh ARGS=--gateway` runs the harness through a gateway.
+
+### The account site
+
+`server site` is the account site, its API and `/download/` in a process of its
+own (#506). A password costs 19 MiB and about 20 ms of a core, two at once at
+most: 300 sign-ins together take 5 s of processor and 130 MiB (measured on the
+development PC). Haven's tick does not pay for that any more, and somebody can
+sign in while Haven restarts.
+
+- It holds no place and no lease, and reads what it needs from the database. It
+  needs `DATABASE_URL` and `SA_MESH_SECRET`; `SA_WORLD` is the planet where new
+  characters start (default `haven`).
+- **An edit** asks the host that has the character first, as above. So does **a
+  deletion**, but it goes on without an answer: that host notices within 5 s and
+  sends the player away.
+- It runs the migrations when it starts, like every host.
+- Every host can still serve the site, as the single host does. A gateway without
+  `SA_GATEWAY_SITE` uses Haven's.
+- If it is away, the page is `503` with `Retry-After`. The game goes on, and who is
+  signed in can still join.
+- Its deployment is `sector-site`, with a host's name and labels, so that a release
+  applies, checks, undoes and stops it together with the hosts.
 
 ## One pilot crosses (M3, second part)
 
@@ -948,7 +971,7 @@ neither the game server's; the time is 36 minutes, the last 30 with the crowd):
 ## In production
 
 Approved by the owner on 2026-12-25 (#455). `deploy/prod/game` has one host for each
-of the six places, `sector-<place>`, and one gateway. Everybody starts on Haven and
+of the six places, `sector-<place>`, one gateway, and the account site, `sector-site`. Everybody starts on Haven and
 flies or takes a shuttle from there.
 
 - **The gateway is the deployment `server`**, the name the single host had. The
@@ -960,8 +983,8 @@ flies or takes a shuttle from there.
   stops the one, with its warning and last saves, before the other is applied, in
   both directions. A failed release undoes the hosts first and `server` last.
 - **`mesh-secret`** is made by the first release that needs it, at random. It is not in git.
-- **Database connections:** a host opens at most 12, the gateway 8, together 80 of
-  Postgres' 100.
+- **Database connections:** a host opens at most 12, the gateway 8, the account site 6,
+  together 86 of Postgres' 100.
 - **A release restarts every place at once**: 30 s of warning, then under a minute.
 - Tried with the production build of 2026-12-24 on Postgres 18: its characters go on
   in the mesh; that build refuses to start while a host's lease runs; and after

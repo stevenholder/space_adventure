@@ -23,7 +23,8 @@ production. The real boundary is the `production` environment once the
 tailnet secrets live only there (below).
 
 **Production is several deployments** (SERVER-MESH "In production"): the gateway,
-called `server`, and a host for each place, `sector-<place>`. A release changes and
+called `server`, a host for each place, `sector-<place>`, and the account site,
+`sector-site`. A release changes and
 undoes them together. **Never undo, scale or restart `server` by hand across the
 line between the single host and the mesh**: the two may not run at once. Use
 `tools/release/hosts.sh`, or release an older candidate; both keep the order.
@@ -459,7 +460,7 @@ system needs" (`server/internal/web/site/index.html`). Keep the two in step.
 **Server only, fastest** (no client release, nothing to approve):
 
 ```sh
-for d in sector-haven sector-space sector-tidemark sector-cinderbank sector-ilex sector-conflict server; do
+for d in sector-haven sector-space sector-tidemark sector-cinderbank sector-ilex sector-conflict sector-site server; do
   kubectl --context default -n space-adventure rollout undo deploy/$d; done
 curl -s https://api.sunwarddivide.com/version    # the previous build id
 ```
@@ -951,7 +952,8 @@ What is collected, all with `env` and `cluster`:
 |---|---|---|
 | `server` | the gateway | `space_adventure_players{place}`, `_limit{place}` (`game` is all of it), `_sent_bytes_total`, `_gateway_streams`, `_gateway_ends_total{reason}`, `_gateway_login_seconds`, `_gateway_dial_errors_total`, `_gateway_switches_total{how}`, `_limits_file_errors_total`, `_line{for}`, `_line_wait_seconds`, `_line_ends_total{how}`, `_idle_kicks_total` |
 | `sector-<place>` | each host | the ticks (below), `_players_online`, `_line{for="arrival"}` (ships that wait to get in), `_line_wait_seconds`, `_line_ends_total{how}`, `_logins_total{result}`, `_rtt_seconds`, `_snapshots_dropped_total`, `_commands_total{op,status}`, `_entities{kind}`, `_player_deaths_total`, `_kills_total{what}`, `_credits_total{flow}`, `_chat_total`, `_mesh_crossings_total{outcome}`, `_mesh_freeze_seconds`, `_mesh_lease_age_seconds`, `_store_seconds{op}`, `_store_errors_total{op}` |
-| both | | `_build_info{build}` (equals `/version`), `_mesh_db_seconds{op}`, `go_sql_*{db_name="mesh"}`, `go_*`, `process_*` |
+| `sector-site` | the account site | `_passwords_total{how}`: done, or busy (told to try again) |
+| all of them | | `_build_info{build}` (equals `/version`), `_mesh_db_seconds{op}`, `go_sql_*{db_name="mesh"}`, `go_*`, `process_*` |
 | `node-exporter` | each node | processor, memory, disks, pressure, temperature |
 | `cadvisor` | each kubelet | every container's processor, memory and network, and how often it was held back |
 | `kube-state-metrics` | Kubernetes | pods ready, restarts and why, the last good backup |

@@ -1,6 +1,6 @@
 # The public door on the real cluster: the mesh's gateway (server/cmd/gateway,
 # docs/SERVER-MESH.md). It takes each player to the host of the place they are
-# in, and the site to Haven's host. The hosts are beside it: kustomization.yaml.
+# in, and the rest to the account site. All of them are beside it: kustomization.yaml.
 #
 # It is still called `server`, like the single host that stood here before. So
 # the Service, the Ingress and the release's undo did not change with it, and
@@ -58,6 +58,8 @@ spec:
                   key: SA_MESH_SECRET
             - name: SA_GATEWAY_HOME
               value: haven
+            - name: SA_GATEWAY_SITE
+              value: sector-site:8080
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

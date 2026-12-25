@@ -154,7 +154,7 @@ if (list) {
 if (!(lanes >= 1) || !(base > 1024)) { console.error('run-all: bad -j or --base'); process.exit(2) }
 
 // ---- the port rule: never the kind cluster -----------------------------
-const BLOCK = 5 // server, proxy, spare: t45 scans n..n+4, t50 pins n..n+3
+const BLOCK = 6 // server, proxy, spare: t45 scans n..n+4, t50 pins n..n+3, a gateway's site is n+5
 const blockOf = (lane) => base + BLOCK * lane
 const dotLane = picked.some((t) => t.dotnet) ? lanes : null // the dotnet lane, when one is needed, is lane `lanes`
 const lastPort = blockOf(dotLane ?? lanes - 1)
@@ -228,7 +228,7 @@ async function runOne (t, lane) {
   const log = path.join(tmp, `${t.name}.log`)
   const out = createWriteStream(log)
   const t0 = Date.now()
-  let server = null, gw = null, space = null
+  let server = null, gw = null, space = null, site = null
   const env = {
     ...process.env,
     ...(gateway ? { SA_STAY_MS: '10000' } : {}),
@@ -272,8 +272,11 @@ async function runOne (t, lane) {
         space.stdout.pipe(slog, { end: false }); space.stderr.pipe(slog, { end: false })
         if (!(await healthy(P + 4, 30000))) throw new Error('the space host never answered /healthz')
       }
-      if (gateway) {
-        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: 'haven', SA_LIMITS_FILE: env.SA_LIMITS_FILE ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] }))
+      if (gateway) { // and the account site, on P+5
+        site = track(spawn(bin, ['site', '-listen', `127.0.0.1:${P + 5}`, '-metrics', ''], { cwd: path.join(root, 'server'), env: senv, stdio: ['ignore', 'pipe', 'pipe'] }))
+        site.stdout.pipe(slog, { end: false }); site.stderr.pipe(slog, { end: false })
+        if (!(await healthy(P + 5, 30000))) throw new Error('the account site never answered /healthz')
+        gw = track(spawn(gwbin, ['-listen', `127.0.0.1:${P}`, '-metrics', ''], { env: { ...process.env, DATABASE_URL: db, SA_MESH_SECRET: 'only-for-the-harness', SA_GATEWAY_HOME: 'haven', SA_GATEWAY_SITE: `127.0.0.1:${P + 5}`, SA_LIMITS_FILE: env.SA_LIMITS_FILE ?? '' }, stdio: ['ignore', 'pipe', 'pipe'] }))
         gw.stdout.pipe(slog, { end: false }); gw.stderr.pipe(slog, { end: false })
         if (!(await healthy(P, 30000))) throw new Error(`gateway on :${P} never answered /healthz`)
       }
@@ -302,7 +305,7 @@ async function runOne (t, lane) {
     return { t, ok: false, code: -1, overall: e.message, secs: (Date.now() - t0) / 1000, log }
   } finally {
     await stop(gw)
-    await Promise.all([stop(server), stop(space)])
+    await Promise.all([stop(server), stop(space), stop(site)])
     out.end()
   }
 }
