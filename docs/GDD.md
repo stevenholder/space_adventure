@@ -1298,7 +1298,7 @@ in its "Rules". It holds for every row of
 `server/data/vehicles.json` alike.
 
 - **No item.** A vehicle has a record of its own that names its owner. It is not
-  carried, sold, dropped or stored. A dock makes one ("Buildings and the dock"),
+  carried, sold, dropped or put in a chest. A dock makes one ("Buildings and the dock"),
   and `SA_START` gives one to a new character.
 - **It stays where it was left**, with what is in its hold, whoever is online,
   and after a restart.
@@ -1332,8 +1332,23 @@ in its "Rules". It holds for every row of
   that takes them from nobody. If the vehicle is gone or full, at the port.
 - **Left empty in open space** it is put `away` after 10 s, and is back where it
   was when somebody who was saved in it signs in. After 24 h away, or 7 days
-  unused, it is **towed**: it stands at the owner's dock, or at the port, when they
-  next sign in there. One that belongs to nobody is removed.
+  unused, it is **stored** at the place's main port. One that belongs to nobody is
+  removed.
+- **Stored at a port** (#518, [HANGARS](HANGARS.md)): out of the world, its hold
+  untouched, at Haven Port or a station, and brought out at a kiosk of that same port
+  only. Free, and nothing is delivered from port to port. A new character's vehicles
+  stand at the port the first time, on a server that gives any (`SA_START`).
+  - **Taking out:** its owner, on foot, within 3 m of a kiosk. It comes up by the lift of
+    the nearest free pad, in 8 s. With none free they wait in the port's line, served in
+    turn, one order each. More than 60 m from the kiosk, or gone, they lose their place.
+    If nobody sits in it for 2 minutes it goes down again.
+  - **Storing:** its owner, at a kiosk with the vehicle within 60 m of one, or from the
+    controls while it stands on a pad. Not with somebody else in it, not moving, not
+    within 2 minutes of an alarm. Off the pads it is gone at once, without a lift.
+  - **By itself:** an owned vehicle on a port's ground that nobody sat in or opened for
+    10 minutes is stored there, and its owner told.
+  - **While a lift moves** its pad is a solid box, 8.4 by 9.4 m and 2.5 m high. Who stood
+    there is put beside it. The vehicle cannot be boarded, opened or pushed.
 - **Public**: the rover at the spawn, and the station's loaner (SERVER-MESH "The
   station"). They are nobody's and stay so.
 - **The shuttle** between Haven Port and Haven Station flies by the clock with a
@@ -1353,7 +1368,7 @@ in its "Rules". It holds for every row of
   gets out; holding changes to the controls if they are free and may be had, else
   to the next free seat. Your vehicles are on the compass, the nearest of each kind,
   with the distance, seen or not. The map shows all of them, and lists where the
-  others are: towed, left in open space, or at another place. The backpack's button
+  others are: stored and at which port, left in open space, or at another place. The backpack's button
   **Vehicles** opens the same list beside the bag, with each one's picture, description,
   place, lock, hold and seats, and a button that pins it on the map. When one is taken,
   a line under the compass says which and by whom, at once or at the next sign-in.

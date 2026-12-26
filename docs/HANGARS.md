@@ -2,7 +2,8 @@
 
 **Contract for [#518](https://github.com/stevenholder/space_adventure/issues/518).
 Built so far: the screen of one's vehicles, to look at and pin; the lift as a model that
-moves; ports in the data and the record. Taking out and storing are being built.** It builds on
+moves; ports in the data and the record; the server's rules. The client's part (H4) is
+being built.** It builds on
 [VEHICLES](VEHICLES.md), whose rules hold wherever this says nothing.
 
 **Decided by the owner (2026-12-25):**

@@ -189,15 +189,15 @@ data: better locks as a part to fit, better kits, a tracker, remote unlocking.
 - **Left empty in open space**, nobody can reach it: there is no walking out
   there. After 10 s it is saved as `away` and no longer simulated or shown. When
   somebody who was saved in it signs in, it is back where it was, with them in it.
-- *Default:* after 24 h `away`, it is towed.
+- *Default:* after 24 h `away`, it is towed: stored at the place's main port.
 
 ### Left lying about
 
 - *Default:* a vehicle that nobody has sat in or opened for **7 days** is towed.
-- **Towed** means it has no position for now. It stands at its owner's dock, or at
-  the port if they have none, the next time the owner signs in to that place. The
-  hold is untouched. [HANGARS](HANGARS.md) (#518, not built yet) will replace this: stored at a port,
-  and brought out there.
+- **Towed** means it has no position for now: it is stored at a port, its hold
+  untouched, and its owner brings it out there at a kiosk ([HANGARS](HANGARS.md)). In a
+  place without a main port it stands at its owner's dock, or at the port if they have
+  none, the next time the owner signs in there, as everywhere before #518.
 - A towed vehicle that belongs to nobody is removed with what is in it.
 - When a character is deleted, their vehicles become nobody's.
 
@@ -228,6 +228,7 @@ CREATE TABLE vehicle (
   instance    INTEGER NOT NULL DEFAULT 0,
   state       TEXT NOT NULL,              -- 'world', 'away' or 'towed'
   x DOUBLE PRECISION, y DOUBLE PRECISION, z DOUBLE PRECISION,      -- NULL when towed
+  port        TEXT,                       -- where it is stored when towed; NULL: the main port ([HANGARS](HANGARS.md))
   qx DOUBLE PRECISION, qy DOUBLE PRECISION, qz DOUBLE PRECISION, qw DOUBLE PRECISION,
   health      INTEGER NOT NULL,
   locked      INTEGER NOT NULL DEFAULT 1,
@@ -257,7 +258,7 @@ CREATE INDEX vehicle_owner ON vehicle (owner);
 - A guest without a token has vehicles for the session, in memory only. When they
   go, those are nobody's, and removed like a loaner.
 - `SA_START` keeps its form: `ship.v1=1` gives a new character that vehicle,
-  `towed`, so it stands at the port when they join.
+  `towed` with the port `-`, so it stands at the port when they join.
 
 ### What players have today
 
