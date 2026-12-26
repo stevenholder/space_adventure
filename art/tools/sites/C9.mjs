@@ -58,7 +58,7 @@ t.keepDoors();
 for (const [id, e, n, y] of [
   ["boatcradle", 5, -29.6, 90], ["boatcradle", 48, 14, 200], ["boatcradle", 54, 15, 200], ["gearrack", -2.4, -33, 270], ["gearrack", 45, 24, 180], ["gearrack", -30, -33, 0], ["gearrack", 19, -36.6, 0],
   ["container", 60, 30, 90], ["container_pale", 63, 30, 90], ["container", 46, 34, 40], ["container", -42, 40, 90], ["container_pale", -40, 33, 70],
-  ["truck", 24, -9.6, 90], ["truck", -22, 16.4, 90], ["truck", 66, -10.4, 270], ["supplies", 49, -12, 0], ["supplies", 45, -28, 90], ["supplies", 8, 11, 0], ["supplies", -36, 12, 90], ["supplies", 30, 16, 90], ["supplies", -33, -20, 90], ["supplies", 2, 41, 0],
+  ["truck", 24, -9.6, 90], ["truck", -22, 16.4, 90], ["truck", 68, -14.4, 270], ["supplies", 49, -12, 0], ["supplies", 45, -28, 90], ["supplies", 8, 11, 0], ["supplies", -36, 12, 90], ["supplies", 30, 16, 90], ["supplies", -33, -20, 90], ["supplies", 2, 41, 0],
   ["medcase", -4, -10, 0], ["medcase", 52, 24, 20], ["cable", -34, -31, 0], ["cable", 26, -31, 0], ["cable", 33, 31, 0], ["cart", -8, -9.6, 60], ["cart", 28, 11, 20], ["forklift_empty", 47, -18, 100], ["reelbox", 0, 0, 0],
   ["lowwall", -10, 13, 0], ["lowwall", 10, -9.4, 0], ["lowwall", -30, -9.4, 0], ["lowwall", 45, 10, 0], ["lowwall", 60, 10, 0], ["lowwall", 28, 33, 0], ["lowwall", -40, 24, 90], ["lowwall", 46, -30, 0], ["lowwall", -22, -33.4, 0], ["lowwall", 10, -37, 0], ["lowwall", 67, 20, 90],
   ["planter", -2, 12.4, 0], ["planter", 26, 13, 0], ["planter", 32, -12, 90], ["bollards", 41.6, 28, 90],

@@ -62,7 +62,7 @@ internal sealed class BreakwaterHoist
         {
             // The port's watchtowers: the pad and the yard on the outer desks, the row between them.
             float x=Frame.Site(anchor).X;
-            Text(x>0 ? "HAVEN TOWER   /   EAST" : "HAVEN TOWER   /   WEST",1.8f,.082f,"73efee");
+            Text(x>0 ? "HAVEN TOWER   /   WEST" : "HAVEN TOWER   /   EAST",1.8f,.082f,"73efee");
             if(x>14)
             {
                 Text("SHUTTLE PAD",1.6f,.1f,"fff1d2");

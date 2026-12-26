@@ -627,8 +627,9 @@ eye is 40 cm away.
 - The Compact's other places are `tools/sites/C<n>.mjs`, on more of `town.mjs`: `network()` (the roads the generator
   draws there), `set` (moves a piece aside up to 3 m or reports it), `tiles`, `green`, `staff`, `walks`, `garrison`
   and `mark` (docs/FRONTIER-WAR.md "In a site's file"), `finish`. Their own buildings are in
-  `tools/bpy/compact_places.py [-- piece ...]` (Beacon, Buoy, Sailbank) and `tools/bpy/compact_west.py`
-  (Davit, Breakers, Rime Bay), on top of the kit in `frontier_compact.py`.
+  `tools/bpy/compact_places.py [-- piece ...]` (Beacon, Buoy, Sailbank), `tools/bpy/compact_west.py`
+  (Davit, Breakers, Rime Bay) and `tools/bpy/compact_coast.py` (Low Wharf, Bell Sound, Kelp, Moraine), on top of
+  the kit in `frontier_compact.py`.
 - `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 84 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of
@@ -638,7 +639,7 @@ eye is 40 cm away.
   landing and the works are placed by hand; `plots`, `cliffs`, `yards`, `verges`, `kerbs` and `green` then fill what is
   left over, always the same way. A piece without a height stands on the ground as it is there.
 - `tools/bpy/frontier_league_places.py [-- piece ...]` has what the League's ten other places need besides
-  that kit: each one's landmark and works (slant hoist, stone crane, keep, saw sheds). `terracecut`,
+  that kit: each one's landmark and works (slant hoist, stone crane, keep, saw sheds, pump hall and ponds, repair bays, a camp's tents and truck stand). `terracecut`,
   `terracenose` and `terracesteps` face a bench of 4 m; the walls of a place are `rampart*`.
 - `node tools/sites/league.mjs L5 --ground=<out of heights.mjs>.h` lays such a place out, checks it and
   writes it when nothing is wrong (`--force`: also when something is). `--look=e,n,width,depth` prints the

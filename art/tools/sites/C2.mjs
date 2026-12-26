@@ -51,7 +51,7 @@ rows.forEach(([n, h], i) => {
     const step = [[47, 101], [65, 119], [47, 83]][i].includes(e);
     t.add(step ? "drywall_steps" : "drywall", e, n, 180, h - 1.7, { with: "wall" });
   }
-  lots.forEach(([id, e], k) => { if (i < 2 || k % 2 === 0 || k === 5) t.add((i + k) % 2 ? "cottage_shut" : "cottage", e + 3 * (i % 2), n + 9.4, 180, h); });
+  lots.forEach(([id, e], k) => { if (i < 2 || k % 2 === 0 || k === 5) t.add((i + k) % 2 ? "cottage_shut" : "cottage", e + 3 * (i % 2) + (i > 1 && !k ? 4.4 : 0), n + 9.4, 180, h); });
 });
 
 // ---- the market, under sails ----------------------------------------------------------------------------------------
@@ -67,7 +67,7 @@ for (const [id, e, n, y] of [
   ["bales", -44, 1.4, 0], ["bales_low", -62, -14.6, 0], ["bales", -14, -2, 0], ["bales_low", -28, 7.6, 0], ["bales", 8.4, 22, 90], ["bales_low", 9, 2, 90], ["bales_low", 74, -52, 90], ["bales", 60, -29.6, 0], ["bales_low", 40, -28.6, 0], ["bales", -94, 34, 90], ["bales_low", -94, 14, 90],
   ["truck_fibre", -8.6, -22, 30], ["truck_fibre", 22, -44, 0], ["truck_fibre", -78, -15.4, 90], ["truck", 72, -56, 180], ["truck_fibre", 11, 46, 180], ["truck", -96, 48, 0],
   ["container", 70, -34, 90], ["container_pale", 73.4, -34, 90], ["container", -93, 24, 90], ["container_pale", -8, 54, 0], ["supplies", 24, -36, 0], ["supplies", 62, -49.4, 0], ["supplies", -32, 54, 0], ["supplies", 16, 12, 0], ["cart", -40, -4, 60], ["cart", 21, 9, 200], ["cart", 47, 13, 90], ["cart", -10, 6, 10], ["cart", 58, -14, 40], ["forklift_empty", -36, 5, 250], ["forklift_empty", 38, -52.6, 90],
-  ["cable", 96, -14, 0], ["cable", 67, -46, 0], ["lowwall", 10, -10, 90], ["lowwall", 10, -20, 90], ["lowwall", -10, -30.6, 60], ["lowwall", 12, 30, 90], ["lowwall", 20, -30, 0], ["lowwall", -92, -13, 90], ["lowwall", 84, 4, 90], ["lowwall", 84, -8, 90],
+  ["cable", 96, -14, 0], ["cable", 67, -46, 0], ["lowwall", 10, -10, 90], ["lowwall", 10, -20, 90], ["lowwall", -14, -33, 60], ["lowwall", 12, 30, 90], ["lowwall", 20, -30, 0], ["lowwall", -92, -13, 90], ["lowwall", 84, 4, 90], ["lowwall", 84, -8, 90],
   ["planter", 14, -4, 90], ["planter", 66, 14, 0], ["planter_tree", 34.4, -4, 0], ["planter_tree", 46, -4, 0], ["planter_tree", 64, -18, 0], ["planter_tree", 17, 6, 0], ["planter_tree", -8, 16, 0], ["planter_tree", 40, 12.4, 0], ["stop", 13, -58, 250],
   ["flagpole", -9, -41, 0], ["flagpole", 9, -34, 0], ["flagpole", -8, 12, 0], ["flagpole", 9, 62, 0], ["flagpole", -8, 66, 0], ["flagpole", -100, 62, 0], ["flagpole", -100, -13, 0], ["flagpole", 30, -58, 0], ["flagpole", 22, 14.4, 0], ["flagpole", 72, -73, 0], ["flag_great", 11, 13, 200], ["flag_great", -34, 6.8, 180],
   ["sign_sailbank", 9.6, -25, 90], ["sign_sailbank", 8, 52, 90], ["sign_sailbank", 40, -60.8, 0], ["bollards", 15, -15, 90],

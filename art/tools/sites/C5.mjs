@@ -52,7 +52,7 @@ for (const [id, e, n, y] of [
   ["lowwall", -27, 12, 90], ["lowwall", -27, 18, 90], ["lowwall", 16.4, 15, 90], ["lowwall", -46, -10, 0], ["lowwall", 6, -9, 0], ["lowwall", -4, -9, 0], ["lowwall", 33, 10, 90], ["lowwall", 42, 12, 0], ["lowwall", -46, 45, 90], ["lowwall", 20, -44, 90], ["lowwall", -30, -47, 90], ["lowwall", -72, -10, 90],
   ["planter", -46, -36, 90], ["planter_tree", -44, -20, 0], ["planter_tree", -45.6, 7.8, 0], ["planter", 34, -10, 0], ["bollards", -10, -37, 0], ["bollards", 47, 15.6, 0], ["stop", -50, -44, 60],
   ["sign_davit", -26.6, 9, 0], ["sign_davit", 31, -9.6, 0], ["sign_davit", -44, 9.2, 0],
-  ["flagpole", -19, 8.4, 0], ["flagpole", 7, 8.4, 0], ["flagpole", -44, -8.4, 0], ["flagpole", -45, 48, 0], ["flagpole", -26, -48, 0], ["flagpole", 31, -40, 0], ["flagpole", 56, 9, 0], ["flagpole", 30, 48, 0], ["flag_great", -27.6, 23, 200], ["flag_great", 34, 8.8, 200],
+  ["flagpole", -19, 8.4, 0], ["flagpole", 7, 8.4, 0], ["flagpole", -44, -8.4, 0], ["flagpole", -45, 48, 0], ["flagpole", -26, -48, 0], ["flagpole", 26, -42, 0], ["flagpole", 56, 9, 0], ["flagpole", 30, 48, 0], ["flag_great", -27.6, 23, 200], ["flag_great", 34, 8.8, 200],
 ]) t.set(id, e, n, y);
 for (const [e, n, y] of [[-27.6, 45.6, 0], [20, 24, 90], [30, 15, 0], [60.4, 22, 0], [-46.6, 18, 90], [-72, 27, 90], [-28, -14.6, 0], [18.6, -16, 0], [12, -39.6, 0], [-46, -31, 90]]) t.set("floodlight", e, n, y);
 for (const e of [-66, -20, 40, 62, 84]) t.set("lamp", e, 7, 0, { road: 0.3, must: false });

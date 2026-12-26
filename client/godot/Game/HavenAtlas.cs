@@ -110,7 +110,34 @@ internal partial class HavenAtlas : Control
         var flat = new Vector2(v.X,v.Z);
         return flat.Normalized() * (radius*Mathf.Atan2(flat.Length(),v.Y));
     }
-    private Vector2 Screen(Vector2 arc) => Chart.GetCenter() + (arc-Center)*new Vector2(1,-1)/Metres;
+    // Seen from above with north (+Z) up, +X is on the left: a map is drawn as the ground is.
+    private Vector2 Screen(Vector2 arc) => Chart.GetCenter() - (arc-Center)/Metres;
+    internal static void SelfCheck(Action<string,bool> check)
+    {
+        foreach (int sheet in new[]{0,1})
+        {
+            using var map=new HavenAtlas { radius=1500, level=sheet };
+            bool right=true, ahead=true, pinned=true;
+            foreach (double turn in new[]{0,.7,2.1,3.5,5.2})
+            {
+                Vec3 pos=new Vec3(.004,1,.006).Normalized()*1500, facing=new Vec3(Math.Sin(turn),0,Math.Cos(turn)).RejectFrom(pos.Normalized()).Normalized();
+                Vec3 beside=Vec3.Cross(facing,pos.Normalized());
+                Vector2 me=map.At(Frame.ToGodot(pos)), nose=map.At(Frame.ToGodot(pos+facing*20))-me, hand=map.At(Frame.ToGodot(pos+beside*20))-me;
+                right &= nose.Cross(hand)>0 && Math.Abs(nose.Normalized().Dot(hand.Normalized()))<.01 && Bearing.To(pos,facing,pos+beside*20)>0;
+                // The compass and the sheet agree: north is up, east on the right.
+                var card=Bearing.Cardinals(pos,facing);
+                ahead &= Math.Abs(DashRules.Wrap(Math.Atan2(nose.X,-nose.Y)+card.north))<.01 && Math.Abs(DashRules.Wrap(Math.Atan2(nose.X,-nose.Y)+card.east-Math.PI/2))<.01;
+                pinned &= map.Ground(map.At(Frame.ToGodot(pos))).DistanceTo(map.Arc(Frame.ToGodot(pos)))<.01f;
+            }
+            string name=sheet==0?"port":"region";
+            check($"map: on the {name} sheet what is at one's right hand is to the right of the arrow",right);
+            check($"map: the {name} sheet and the compass have the same north and east",ahead);
+            check($"map: the {name} sheet's relief lies under its marks",pinned);
+        }
+    }
+
+    // The ground under a point of the chart.
+    private Vector2 Ground(Vector2 at) => Center + (Chart.GetCenter()-at)*Metres;
     private Vector2 At(Vector3 world) => Screen(Arc(world));
     private static Color Accent(string name) => name switch {
         "Canopy Assembly"=>new("a8dc84"), "Kiln League"=>new("ff9264"),
@@ -181,9 +208,9 @@ internal partial class HavenAtlas : Control
             }
             if (home)
             {
-                Type(76,233,"R I V E R    V A L L E Y",13,Dust);
-                Type(442,699,"B A S A L T    R I D G E",13,Dust);
-                Type(320,200,"I N L E T",14,new Color("a4d9eb"));
+                Type(700,233,"R I V E R    V A L L E Y",13,Dust);
+                Type(330,699,"B A S A L T    R I D G E",13,Dust);
+                Type(565,200,"I N L E T",14,new Color("a4d9eb"));
             }
         }
         else if (home) Port();
@@ -203,11 +230,13 @@ internal partial class HavenAtlas : Control
                 "Kiln League"=>new(-115,19), "Canopy Assembly"=>new(-52,20),
                 "Vex  /  Missions"=>new(-172,-54), "Mira  /  Market"=>new(-112,24), "Foundry"=>new(8,-68),
                 "South Common"=>new(-58,18), "Shuttle Pad"=>new(26,16), "Pad 02"=>new(26,-16), "Cargo Yard"=>new(-150,-15), "Salvage Yard"=>new(-151,12),
-                "East mine"=>new(-16,25), "Eastern herd"=>new(-123,-52), _=>new(18,-17)
+                "West mine"=>new(-16,25), "Western herd"=>new(-123,-52), _=>new(18,-17)
             };
             string label=s.Name.ToUpperInvariant();
             Font font=Styles.Display ?? GetThemeDefaultFont();
-            var tag=new Rect2(p+shift,new Vector2(font.GetStringSize(label,fontSize:20).X+22,31));
+            float wide=font.GetStringSize(label,fontSize:20).X+22;
+            if(home) shift.X=-shift.X-wide; // the shifts are for the other side
+            var tag=new Rect2(p+shift,new Vector2(wide,31));
             var pinHit=new Rect2(p-new Vector2(14,14),new Vector2(28,28));
             bool hot=row.HasPoint(cursor)||tag.HasPoint(cursor)||pinHit.HasPoint(cursor);
             foreach(var hit in new[]{row,tag,pinHit}) hits.Add((hit,()=>SelectStop(s.Name)));
@@ -326,7 +355,7 @@ internal partial class HavenAtlas : Control
         var paving=new Color("5b6a70");
         void Area(float x,float z,float w,float d,Color c,float line=-1)
         {
-            Vector2 a=Screen(new(x-w/2,z+d/2)), b=Screen(new(x+w/2,z-d/2));
+            Vector2 a=Screen(new(x+w/2,z+d/2)), b=Screen(new(x-w/2,z-d/2));
             DrawRect(new Rect2(a,b-a),c,line<0,line);
         }
         Area(0,49.6f,16.8f,55.2f,paving);
@@ -366,9 +395,9 @@ internal partial class HavenAtlas : Control
             if((m.Icon is "rover" or "ship") && m.Label=="" || m.Type==EntityType.Player) DrawCircle(p,5,Cyan);
         }
         Type(461,434,"01",19,Paper,true);
-        Type(95,270,"TO OLD SCRAPYARD",18,Gold,true);
-        Type(695,270,"TO CAMP",18,Gold,true);
-        Type(662,698,"●   RESOURCE     ▲   WILDLIFE",14,Paper);
+        Type(705,270,"TO OLD SCRAPYARD",18,Gold,true);
+        Type(175,270,"TO CAMP",18,Gold,true);
+        Type(364,698,"●   RESOURCE     ▲   WILDLIFE",14,Paper);
     }
 
     // Sun from the northwest. Grid spacing in colour bands is ten metres.
@@ -380,7 +409,7 @@ internal partial class HavenAtlas : Control
         for(int y=0;y<h;y++)
         for(int x=0;x<w;x++)
         {
-            var q=Center+new Vector2(x-w/2,h/2-y)*Metres;
+            var q=Ground(Chart.Position+new Vector2(x,y));
             double angle=q.Length()/radius;
             var v=q.Normalized()*Mathf.Sin((float)angle);
             z[y*w+x]=(float)(field.SampleRadius(new Vec3(v.X,Math.Cos(angle),v.Y))-radius);
@@ -393,7 +422,7 @@ internal partial class HavenAtlas : Control
             int i=y*w+x;
             float level=z[i], west=z[x==0?i:i-1], north=z[y==0?i:i-w];
             float light=Mathf.Clamp((west+north-2*level)/Metres,-.65f,.65f);
-            float warmth=Mathf.SmoothStep(510,830,x+.32f*(y-350));
+            float warmth=Mathf.SmoothStep(510,830,w-x+.32f*(y-350));
             var c=plain.Lerp(dry,warmth*.84f).Lerp(hills,Mathf.SmoothStep(6,65,level)).Lerp(stone,Mathf.SmoothStep(60,135,level));
             if (level < -1.2f && WorldLook.Wet(world)) c=sea.Lerp(shore,Mathf.SmoothStep(-3,-1.2f,level));
             else if (level>3 && (Mathf.Floor(level/10)!=Mathf.Floor(north/10)||Mathf.Floor(level/10)!=Mathf.Floor(west/10))) c=c.Darkened(.18f);
