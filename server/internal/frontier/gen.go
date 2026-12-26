@@ -74,6 +74,7 @@ type gen struct {
 
 	towns   []town
 	frosts  []town
+	rusts   []town
 	Bridges []Bridge
 }
 
@@ -588,6 +589,9 @@ func (g *gen) makeCuts() {
 		if s := g.Sites[n.ID]; s != nil {
 			if s.Frost > 0 {
 				g.frosts = append(g.frosts, town{metres(f.Up), s.Frost})
+			}
+			if s.Rust > 0 {
+				g.rusts = append(g.rusts, town{metres(f.Up), s.Rust})
 			}
 			for _, c := range s.Cut {
 				g.cut(f, c, n.Height, cmp.Or(c.Wall, 2.5))

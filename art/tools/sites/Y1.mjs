@@ -8,6 +8,7 @@ import { Crossing } from "./crossing.mjs";
 
 const t = new Crossing("Y1", { seed: 57, above: /[.](truss12|end12|viaduct|gallery)$/ }), T = 32;
 t.network();
+t.rust = 190;
 const [west, east] = t.lines.map((l) => l.points);
 for (const l of t.lines.slice(0, 2)) l.points = [l.points[0], l.points[1], [Math.sign(l.points[0][0]) * 134, 1.5, T]];   // the deck is over this map
 t.lines[2].points = t.lines[2].points.slice(0, 5);                        // from there it is the stair tower
@@ -18,7 +19,7 @@ t.pad(119.6, -7, 146, 7, T, 2); t.pad(142, -28, 176, -6, T, 1);
 t.pad(-187, 48, -161, 76, 34, 1);
 const shores = [[-206, -76, 88], [-180, -84, 80], [-152, -78, 84], [-122, -85, 85], [-90, -84, 84], [-60, -85, 84], [-24, -84, 85], [10, -85, 84], [40, -84, 86], [70, -86, 84], [100, -80, 88], [128, -87, 80], [156, -80, 84], [180, -88, 78], [206, -82, 86]];      // north, west foot, east foot
 t.cut.push({ polygon: [...shores.map(([n, w]) => [w, n]), ...shores.map(([n, , e]) => [e, n]).reverse()], depth: 0, wall: 0.95 });
-t.cut.push({ polygon: [[-107, -23], [-84, -23], [-84, -5.6], [-107, -5.6]], depth: 0, wall: 4 });
+t.cut.push({ polygon: [[-109.4, -23], [-84, -23], [-84, -5.6], [-109.4, -5.6]], depth: 0, wall: 4 });
 
 // ---- ways: the trail in the east wall, the floor of the wash, the loops on the rims --------------------------------------------
 const trail = t.road(3, [[82, -104, 0.2], [91, -84, 5.4], [99, -62, 11.6], [106, -40, 19.4], [115, -23, 26], [126, -12, 31.6], [136, -9, T]]);
@@ -31,7 +32,7 @@ const step = 8 * 5000 / (5000 + T);                                          // 
 for (let i = 0; i < 31; i++) t.add("truss12", (i - 15) * step, 0, 90, T);
 t.add("end12", -15.5 * step, 0, 90, T); t.add("end12", 15.5 * step, 0, 270, T);
 for (const e of [-75, 0, 75]) t.add("viaduct", e, 0, 90, 0.2);
-const stair = t.add("stair_tower", -97.9, -14, 90, 0);
+const stair = t.add("stair_tower", -97.9, -14, 90, 0); t.flat(stair, -4.4, -8.4, 4.4, 8.4, 4);
 t.add("gallery", -122.25, -14, 90, T);
 for (const p of t.put) p.with = "bridge";
 
@@ -49,16 +50,25 @@ for (let i = 0; i < 7; i++) t.add("walk", -12 + 4 * i, -62, 90, 0.4);
 t.add("walk_end", -14, -62, 90, 0.4); t.add("walk_end", 14, -62, 270, 0.4);
 
 // ---- the walls of the gorge -----------------------------------------------------------------------------------------------------------------
-const wall = (side, tier, n0, n1) => { for (let n = n0; n < n1 - 1; n += 15) t.faces(["bluff"], 16, [side * (85.5 + 9 * tier + 2.4 * t.rnd()), n], [side * (85.5 + 9 * tier + 2.4 * t.rnd()), n + 15], 8.1 * tier - 0.5 + 0.7 * t.rnd(), -side); };
-wall(-1, 0, -122, -32); wall(-1, 1, -107, -28); wall(-1, 2, -122, -62); wall(-1, 2, -47, -26); wall(-1, 3, -112, -26);
-wall(-1, 0, 9, 84); wall(-1, 1, 9, 69); wall(-1, 2, 24, 84); wall(-1, 3, 9, 69);
-wall(1, 0, 9, 84); wall(1, 1, 9, 54); wall(1, 2, 9, 84); wall(1, 3, 24, 69);
-wall(1, 0, -56, -11); wall(1, 1, -32, -17); wall(1, 3, -112, -67); wall(1, 2, -122, -92);
-for (const p of t.put) if (/bluff/.test(p.id)) p.with = "bridge";
+// Buttresses that stand out of the slope, each somewhere else on it; none on the trail, the stair or under the bridge.
+const foot = (n, side) => { const i = Math.max(1, shores.findIndex((q) => q[0] >= n)), [a, b] = [shores[i - 1], shores[i]], q = (n - a[0]) / (b[0] - a[0]), k = side < 0 ? 1 : 2; return [a[k] + (b[k] - a[k]) * q, (b[k] - a[k]) / (b[0] - a[0])]; };
+const half = { gorge_a: 13, gorge_b: 9, gorge_c: 6, gorge_rim: 11 }, high = { gorge_a: 15, gorge_b: 11, gorge_c: 6, gorge_rim: 6 }, walls = [];
+for (let i = 0; i < 900 && walls.length < 64; i++) {
+  const side = t.rnd() < 0.5 ? -1 : 1, id = t.pick(["gorge_a", "gorge_a", "gorge_b", "gorge_c", "gorge_rim"]), n = -176 + 356 * t.rnd(), z = id === "gorge_rim" ? 27.5 : [0, 0, 2, 9, 14, 19][Math.floor(6 * t.rnd())], w = half[id], [e, lean] = foot(n, side);
+  if (z + high[id] > 34 || Math.abs(n) < w + 9 || (side < 0 && n < 4 && n > -30 - w)) continue;
+  let at = e;                                                                // where the slope passes its height, all along it
+  while (Math.abs(at) < Math.abs(e) + 50 && Math.min(...[-0.6, 0, 0.6].map((q) => t.height(at, n + q * w))) < z) at += side * 0.5;
+  if (Math.abs(at) > Math.abs(e) + 45) continue;
+  if (trail.some((q) => side > 0 && Math.hypot(q[0] - at - 4, q[1] - n) < w + 6)) continue;
+  if (walls.some((q) => q.side === side && Math.abs(q.n - n) < (q.w + w) * 0.62 && z < q.z + q.h * 0.8 && q.z < z + high[id] * 0.8)) continue;
+  walls.push({ side, n, z, w, h: high[id] });
+  t.add(id, at, n, -side * 90 - Math.atan(lean) * 180 / Math.PI + 10 * (t.rnd() - 0.5), z, { with: "bridge" });
+}
 
 // ---- the west rim: freight, the booth, the relay ------------------------------------------------------------------------------------------------
 for (const [id, e, n, y, h] of [["freight", -182, -18, 100, T], ["freight", -178, -24, 14, T], ["crates", -151, -14, 20, T], ["pallet", -152.6, -18, 80, T], ["drums", -153, -22.6, 0, T], ["towtruck", -180, -6, 40, T], ["lightmast", -148, -18, 60, T], ["generator", -166, 58, 90, 34], ["fuelstand", -182, 54, 90, 34], ["sandbags", -166, 70, 40, 34], ["tent_small", -181, 70, 20, 34], ["crates", -167, 64, 80, 34], ["sandbags", -118.6, -19.4, 100, T], ["barrier", -146, -9, 80, T], ["gabion", -133, 9, 0, T], ["nest", -140, 11, 330, T], ["nest", -143, -13, 200, T]]) t.want(id, e, n, y, h);
-for (const [id, e, n, y] of [["bunker", -206, 6, 285], ["nest", -207, 40, 290], ["barrier", -204, 26, 300], ["barrier", -214, 26, 280], ["wreck_truck", -226, 32, 110], ["trench", -214, 52, 300], ["trench", -212, 55.6, 300], ["wire_coil", -218, 24, 290], ["wire_coil", -219, 19, 285], ["board_y1", -232, 58, 292], ["sign_bridge", -188, 28, 292], ["gabion", -190, 33, 290]]) t.want(id, e, n, y);
+t.flat(t.want("bunker", -206, 6, 285), -8.2, -11.6, 8.2, 8.8);
+for (const [id, e, n, y] of [["nest", -207, 40, 290], ["barrier", -204, 26, 300], ["barrier", -214, 26, 280], ["wreck_truck", -226, 32, 110], ["trench", -214, 52, 300], ["trench", -212, 55.6, 300], ["wire_coil", -218, 24, 290], ["wire_coil", -219, 19, 285], ["board_y1", -232, 58, 292], ["sign_bridge", -188, 28, 292], ["gabion", -190, 33, 290]]) t.want(id, e, n, y);
 
 // ---- the east rim ----------------------------------------------------------------------------------------------------------------------------------
 for (const [id, e, n, y, h] of [["generator", 171, -20, 90, T], ["drums", 148.6, -15, 0, T], ["crates", 170, -14, 10, T], ["lightmast", 148, -12, 300, T], ["nest", 141, -11, 150, T], ["nest", 140, 11, 30, T], ["gabion", 133, 9, 0, T], ["barrier", 134, -9, 100, T], ["sandbags", 119, -14.6, 260, T]]) t.want(id, e, n, y, h);
@@ -83,9 +93,9 @@ t.scatter(["ledge", "outcrop"], 22, { room: 16, reach: 225, road: 3, where: (e) 
 
 // ---- people --------------------------------------------------------------------------------------------------------------------------------------------------
 const c = t.points(hall, "capture")[0], w = t.points(freight, "work")[0];
-t.mark("capture", c.east, c.north, c.height); t.mark("counter", w.east, w.north, w.height);
+t.mark("capture", c.east, c.north, c.height); t.mark("counter", w.east, w.north, w.height); t.mark("spawn", -170, -34);
 t.garrison([[-140, 11, 330, T], [-143, -13, 250, T], t.spot(freight, "post.1", undefined, true), [141, -11, 120, T], [140, 11, 60, T],
-  t.spot(hall, "post.1", 270), t.spot(turbine, "post.1", undefined, true), [-51.4, -44, 0, 0.1], [-78, -17.6, 300, 0], [-20, -30, 10, 0], [-40, -122, 190], [36, -122, 170]]);
+  t.spot(hall, "post.1", 270), t.spot(turbine, "post.1", undefined, true), [-51.4, -44, 0, 0.1], [-78, -18.1, 300, 0], [-20, -30, 10, 0], [-40, -122, 190], [36, -122, 170]]);
 t.worker("fitter", [t.spot(turbine, "work.1").slice(0, 2)], { 0: ["repair", [32 + 6.4, -45, 2]] });
 t.worker("rigger", [t.spot(hoist, "work.1").slice(0, 2)], { 0: ["operate", [58, -52, 3]] });
 t.worker("stevedore", [[w.east, w.north, w.height]], { 0: ["service", [w.east + 0.4, w.north - 1.6, T + 1]] });
@@ -94,4 +104,5 @@ t.worker("tech", [t.spot(hall, "work.1").slice(0, 2).concat(0.1)], { 0: ["repair
 t.worker("ranger", [[-125, -14, T], [-112, -14, T]], { 0: ["watch", [-54, -48, 5]], 1: ["watch", [0, -60, 0]] });
 for (const [def, e, n, grade] of [["node.wreck", 30, -112, 4], ["node.ore.iron", -56, 60, 4], ["node.silica", 60, 66, 3]]) t.nodes.push({ def, east: e, north: n, grade });
 
+t.allow = [/^viaduct .* on a road/];                                              // it carries the highway
 t.finish([-21, -76]);

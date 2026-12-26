@@ -43339,17 +43339,17 @@
     {
       "id": "struct.common.chalk_face",
       "file": "structs/common_chalk_face.glb",
-      "tris": 1884,
+      "tris": 854,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
-      "description": "Quarry face of Chalk Pass, 16 m long: sawn chalk in two lifts, 14 m, with a bench between them",
+      "description": "Quarry face of Chalk Pass, 16 m long: broken chalk in two lifts, 14 m, a bench between them and rubble at its foot",
       "author": "Space Adventure",
       "pbr": true
     },
     {
       "id": "struct.common.chalk_step",
       "file": "structs/common_chalk_step.glb",
-      "tris": 1512,
+      "tris": 1068,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
       "description": "Quarry face of Chalk Pass, 16 m long, in three lifts",
@@ -43359,7 +43359,7 @@
     {
       "id": "struct.common.chalk_end",
       "file": "structs/common_chalk_end.glb",
-      "tris": 1032,
+      "tris": 471,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
       "description": "Quarry face of Chalk Pass, 8 m long: closes a gap",
@@ -43456,10 +43456,10 @@
     {
       "id": "struct.common.salt_pan",
       "file": "structs/common_salt_pan.glb",
-      "tris": 1680,
+      "tris": 2038,
       "license": "CC0",
       "source": "tools/bpy/crossings_league.py",
-      "description": "A stretch of salt pan, 20 by 16 m: white crust cracked into plates, thin at the edge",
+      "description": "A stretch of salt pan, 20 by 16 m: a dull crust in plates of every size, thin and torn at the edge, gone into the dust there",
       "author": "Space Adventure",
       "pbr": true
     },
@@ -45859,6 +45859,86 @@
         "tex/frontier_tarmac_n.jpg",
         "tex/frontier_tarmac_r.jpg"
       ]
+    },
+    {
+      "id": "struct.common.chalk_rough",
+      "file": "structs/common_chalk_rough.glb",
+      "tris": 854,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "Quarry face of Chalk Pass, 16 m long, split by a chute: rough, with much rubble",
+      "author": "Space Adventure",
+      "pbr": true
+    },
+    {
+      "id": "struct.common.gorge_a",
+      "file": "structs/common_gorge_a.glb",
+      "tris": 730,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "A buttress in the wall of Spindle's gorge, 26 m wide and 15 m high, in broken layers",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.gorge_b",
+      "file": "structs/common_gorge_b.glb",
+      "tris": 430,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "Two ribs of rock in the wall of the gorge, 18 m wide and 11 m high",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.gorge_c",
+      "file": "structs/common_gorge_c.glb",
+      "tris": 240,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "A ledge of rock in the wall of the gorge, 12 m wide and 6 m high",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.gorge_rim",
+      "file": "structs/common_gorge_rim.glb",
+      "tris": 410,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "The rim of the gorge breaks off, 22 m wide and 5 m high",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_rock.jpg",
+        "tex/frontier_rock_n.jpg",
+        "tex/frontier_rock_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.common.salt_pan.lod1",
+      "file": "structs/common_salt_pan.lod1.glb",
+      "tris": 489,
+      "license": "CC0",
+      "source": "tools/bpy/crossings_league.py",
+      "description": "A stretch of salt pan, 20 by 16 m: a dull crust in plates of every size, thin and torn at the edge, gone into the dust there, from afar",
+      "author": "Space Adventure",
+      "pbr": true
     }
   ],
   "palettes": {

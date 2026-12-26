@@ -37,7 +37,7 @@ const lift = t.add("quarry_lift", 68, -28, 0, 2.6);
 t.keepDoors();
 for (const [e, a, b] of [[-55, 29, -11], [49, 8, -32]]) { t.add("gallery", e, a - 0.12, 180, H); t.add("gallery", e, b + 0.12, 0, H); }
 for (const p of t.put) if (/gallery/.test(p.id)) p.with = "rock";
-const chalk = ["chalk_face", "chalk_step", "chalk_face"];
+const chalk = ["chalk_face", "chalk_step", "chalk_rough"];
 for (const [line, side] of [[north, 1], [stair, 1], [south, -1]]) line.slice(1).forEach((b, i) => t.faces(chalk, 16, line[i], b, 0, side));
 t.faces(["chalk_end"], 8, ...lee, 0, -1);
 t.faces(["chalk_face"], 16, [-103.4, 4], [-100, 34], 1, -1); t.faces(["chalk_step"], 16, [-91.6, -15], [-91, -46], 0.4, 1);     // and round the corners
@@ -46,7 +46,7 @@ t.faces(chalk, 16, [-74, 62], [24, 62], H, 1);
 for (const p of t.put) if (/chalk_/.test(p.id)) p.with = "rock";
 t.add("mast", 4, -57, 0, H);
 t.add("canopy", -78, -46, 180, H);
-for (const e of [62.6, 70.6]) t.add("apron", e, -14, 90, 2.62);
+for (const e of [62.6, 70.6]) t.add("apron", e, -23.4, 90, 2.62);                             // it ends before the lane
 
 // ---- bare, trodden ground: pull-outs beside the road, the yards on the shelves -------------------------------------------------
 for (const [w, l] of [[6.6, [[-94, 0], [-74, 5.6], [-56, 11.6]]], [6.6, [[-36, 9.6], [-14, 5.4], [4, 2.4]]], [6.6, [[52, -8.6], [66, -8], [82, -9]]], [6.6, [[-46, 29.6], [-32, 29.4]]], [6.6, [[-3, 25.4], [16, 24], [38, 20]]], [6.6, [[4, 31], [20, 30], [38, 27]]],
@@ -64,7 +64,7 @@ for (const [id, e, n, y] of [["chalk_blocks", -84, 8, 75], ["chalk_block", -70, 
 // ---- the approaches ------------------------------------------------------------------------------------------------------------------------
 t.add("gate", -124, -21.4, 235, 5.3); t.add("gate", 121, -22, 137, 5.4);
 const w1 = t.want("shelter", -140, 4, 200, 7), e1 = t.want("shelter", 137, -9, 170, 7);
-const bunker = t.want("bunker", -150, -76, 235);
+const bunker = t.want("bunker", -150, -76, 235); t.flat(bunker, -8.2, -11.6, 8.2, 8.8);
 const tower = t.want("watchtower", 160, -34, 120);
 for (const [id, e, n, y] of [["nest", -128, -13, 235], ["nest", -116, -34, 235], ["barrier", -138, -29, 240], ["barrier", -143, -40, 220], ["gabion", -130, -36, 230], ["wire_coil", -148, -26, 235], ["wire_coil", -151, -22, 230], ["wreck_truck", -160, -54, 230], ["trench", -134, -52, 235], ["trench", -132, -55.4, 235], ["board_y0", -176, -52, 235], ["sign_bend", -92, -14, 100], ["snowbank", -110, 46, 60],
   ["nest", 128, -14, 130], ["nest", 114, -36, 130], ["barrier", 133, -32, 130], ["barrier", 143, -47, 150], ["gabion", 128, -40, 130], ["wire_coil", 150, -30, 130], ["wire_coil", 152, -34, 130], ["wreck_side", 160, -68, 150], ["trench", 132, -56, 130], ["trench", 134.6, -53, 130], ["board_y0", 180, -58, 125], ["sign_bend", 98, -14, 280]]) t.want(id, e, n, y);
@@ -80,7 +80,7 @@ t.scatter(["snowbank", "drift", "chalk_blocks"], 14, { room: 12, reach: 100, roa
 
 // ---- people ----------------------------------------------------------------------------------------------------------------------------------------------
 t.mark("capture", -20, 31.6, H + 0.1);
-t.mark("counter", 72.4, -21.8, 2.7);
+t.mark("counter", 72.4, -21.8, 2.7); t.mark("spawn", 24, 47);                                  // on the shelf, not on the road
 t.garrison([t.spot(bunker, "roof", 235, true), [-128, -13, 235], [-116, -34, 235], t.spot(tower, "post.1", 120, true), [128, -14, 130], [114, -36, 130],
   t.spot(lift, "post.1", 0, true), [-55, 26, 190, H], [49, -29, 0, H], [-15.6, 24.8, 180, H], [-21, 36, 180, H + 0.1], [-48, 33, 180, H]]);
 t.worker("tech", [[-23.4, 30.4, H + 0.1], [-23.4, 33.4, H + 0.1]], { 0: ["operate", [-21.6, 38.8, H + 1]] });
@@ -91,5 +91,5 @@ t.worker("fitter", [t.spot(t.put.find((p) => /canopy/.test(p.id)), "work.1").sli
 t.worker("ranger", [[-55, 0, H], [-55, 12, H]], { 0: ["watch", [-150, -60, 8]], 1: ["watch", [0, 0, 1]] });
 for (const [def, e, n, grade] of [["node.silica", 60, 62, 4], ["node.silica", -40, -70, 4], ["node.ore.iron", 120, 40, 3]]) t.nodes.push({ def, east: e, north: n, grade });
 
-t.allow = [/quarry_lift.*door[.]2/];                           // over its own bridge, which this map does not know
+t.allow = [/quarry_lift.*(door[.]2|over its floor)/];           // over its own bridge, which this map does not know; the rock stands behind its back wall
 t.finish([0, 0]);
