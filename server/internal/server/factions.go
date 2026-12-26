@@ -336,7 +336,7 @@ func (s *Server) foesNow(cands []ai.Candidate) *foes {
 	}
 	f := &foes{players: map[string][]ai.Candidate{}}
 	for _, n := range s.npcAI {
-		if n.ent.Health > 0 && sideOf(n.ent.Def) != "" {
+		if n.ent.Health > 0 && !n.ent.Asleep && sideOf(n.ent.Def) != "" {
 			f.fighters = append(f.fighters, n)
 		}
 	}
@@ -392,6 +392,6 @@ func (s *Server) strikeRival(n *npcAI, id uint32, at sim.Vec, st sim.Strike) {
 	}
 	struck := sim.Resolve(st, sim.ZoneTorso, s.protectEnt(id))
 	e.Health = max(e.Health-struck.Damage, 0)
-	s.broadcast(protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventHit,
+	s.tell(e, protocol.EncodeEvent(protocol.Event{EntityID: id, EventID: protocol.EventHit,
 		Data: protocol.HitData(n.ent.ID, v3f32(at), uint16(struck.Damage), uint16(e.Health), sim.HitFlags(false, struck))}))
 }
