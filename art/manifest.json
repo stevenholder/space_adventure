@@ -13629,13 +13629,16 @@
     {
       "id": "struct.home.tidemark_pier",
       "file": "structs/home_tidemark_pier.glb",
-      "tris": 16532,
+      "tris": 92808,
       "license": "CC0",
       "source": "tools/bpy/home_stations.py",
-      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter",
+      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter, the berth outside",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
         "tex/frontier_plaster.jpg",
         "tex/frontier_plaster_n.jpg",
         "tex/frontier_plaster_r.jpg",
@@ -13648,6 +13651,9 @@
         "tex/frontier_steel.jpg",
         "tex/frontier_steel_n.jpg",
         "tex/frontier_steel_r.jpg",
+        "tex/frontier_timber.jpg",
+        "tex/frontier_timber_n.jpg",
+        "tex/frontier_timber_r.jpg",
         "tex/frontier_tread.jpg",
         "tex/frontier_tread_n.jpg",
         "tex/frontier_tread_r.jpg"
@@ -13656,10 +13662,10 @@
     {
       "id": "struct.home.tidemark_pier.lod1",
       "file": "structs/home_tidemark_pier.lod1.glb",
-      "tris": 3964,
+      "tris": 7309,
       "license": "CC0",
       "source": "tools/bpy/home_stations.py",
-      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter, from afar",
+      "description": "Export pier of Tidemark Station, 64 x 86 m: the origin store with a lane 16 m wide and 10 m high from the lift shuttle to the freighter, the berth outside, from afar",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -13717,6 +13723,114 @@
         "tex/frontier_ribs.jpg",
         "tex/frontier_ribs_n.jpg",
         "tex/frontier_ribs_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.collar1",
+      "file": "structs/home_collar1.glb",
+      "tris": 660,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Collar of the freighter's berth, first ring: slides 2.5 m out towards the ship",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.collar2",
+      "file": "structs/home_collar2.glb",
+      "tris": 768,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Collar of the freighter's berth, second ring with the seal: slides 5 m out and touches the ship",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.clamp",
+      "file": "structs/home_clamp.glb",
+      "tris": 344,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Clamp of the freighter's berth: slides 3.5 m out and holds the ship's side",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.crane",
+      "file": "structs/home_crane.glb",
+      "tris": 750,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Crane of the pier, its bridge: spans one side of the store and runs along it",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.trolley",
+      "file": "structs/home_trolley.glb",
+      "tris": 160,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Crane of the pier, its trolley: runs across on the bridge",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.hook",
+      "file": "structs/home_hook.glb",
+      "tris": 332,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Crane of the pier, its hook with the spreader for a lot: comes down 7 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.home.cradle",
+      "file": "structs/home_cradle.glb",
+      "tris": 1680,
+      "license": "CC0",
+      "source": "tools/bpy/home_stations.py",
+      "description": "Cradle for one heavy piece, 11.6 x 23.6 m: it slides along the lane and into the heavy bay",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tread.jpg",
+        "tex/frontier_tread_n.jpg",
+        "tex/frontier_tread_r.jpg"
       ]
     },
     {
