@@ -1292,6 +1292,21 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	// a store round trip must not stall the tick.
 	s.sessionMu.RLock() // from here until the row's session is seated
 	defer s.sessionMu.RUnlock()
+	if l := c.link.Load(); token != "" && (l == nil || !l.stream) { // attach did it, of a gateway's
+		opens, err := callStore(ctx, "store.token_of", func(ctx context.Context) (string, error) {
+			return s.store.TokenOf(ctx, token)
+		})
+		if err != nil {
+			c.fail()
+			return
+		}
+		if opens == "" { // the password was changed since
+			joinRefused.Inc()
+			c.refuse()
+			return
+		}
+		token, h.Token = opens, opens
+	}
 	var row *store.Player
 	if token != "" {
 		var err error

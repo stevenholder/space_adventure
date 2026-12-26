@@ -696,13 +696,36 @@ func (s *Server) meshForget(token string, id *identity) {
 // character ends its session first, after a full save. ErrHeld: it could not,
 // or the player was back at once each time.
 func (s *Server) EditCharacter(ctx context.Context, token, name, hair, skin, suit, bodyID string) error {
-	return editCharacter(ctx, s.mesh.db, func(ctx context.Context, at mesh.Route) error {
-		if at.HostUID == s.mesh.host.UID {
-			_, err := s.endSessions(ctx, &mesh.Call{Characters: []string{at.CharacterID}})
-			return err
+	return editCharacter(ctx, s.mesh.db, s.endAt, token, name, hair, skin, suit, bodyID)
+}
+
+// endAt is endSession, of a session here too.
+func (s *Server) endAt(ctx context.Context, at mesh.Route) error {
+	if at.HostUID == s.mesh.host.UID {
+		_, err := s.endSessions(ctx, &mesh.Call{Characters: []string{at.CharacterID}})
+		return err
+	}
+	return endSession(ctx, s.mesh.secret, at)
+}
+
+// EndSessions sends away who plays the characters of tokens, wherever that is,
+// after a full save.
+func (s *Server) EndSessions(ctx context.Context, tokens []string) {
+	if s.mesh != nil {
+		endAll(ctx, s.mesh.db, s.endAt, tokens)
+		return
+	}
+	var end []*client
+	s.mu.Lock()
+	for _, token := range tokens {
+		if c := s.seats[token]; c != nil {
+			end = append(end, c)
 		}
-		return endSession(ctx, s.mesh.secret, at)
-	}, token, name, hair, skin, suit, bodyID)
+	}
+	s.mu.Unlock()
+	for _, c := range end {
+		c.refuse()
+	}
 }
 
 // endSessions disconnects the characters of call after a full save, and

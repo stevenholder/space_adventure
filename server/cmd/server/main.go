@@ -292,6 +292,7 @@ func runServer(args []string) error {
 			},
 			Created: world.StartVehicles,
 			Online:  world.OnlineCount,
+			End:     world.EndSessions,
 			Kick:    world.Kick,
 			Retag:   world.Retag,
 		}

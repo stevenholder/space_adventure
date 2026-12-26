@@ -219,6 +219,17 @@ func TestStreamQuitInAFight(t *testing.T) {
 	}
 }
 
+// The same through a gateway, which looks the key up for the host.
+func TestStreamAfterNewPassword(t *testing.T) {
+	for _, guests := range []bool{false, true} {
+		st, s, url, kade := gatedRig(t)
+		s.SetGuests(guests)
+		a, c := joinToken(t, s, url, kade)
+		c.ident.Mutate(func(p *store.Player) { p.Credits = 77 })
+		wantOldKeyDead(t, st, s, url, kade, a)
+	}
+}
+
 // The attach rules for a second login: refused while the first one plays,
 // let in once the first has said nothing for three seconds.
 func TestStreamSecondLogin(t *testing.T) {
