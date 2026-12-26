@@ -51,7 +51,7 @@
  {"id":"struct.league.slabblocks","east":10,"north":29,"yaw":0,"height":0},
  {"id":"struct.league.slabblocks","east":-6,"north":29.4,"yaw":0,"height":0},
  {"id":"struct.league.slabblocks","east":-37.51,"north":-12.49,"yaw":50,"height":0},
- {"id":"struct.league.crates","east":0.7,"north":-7,"yaw":0,"height":0},
+ {"id":"struct.league.crates","east":17,"north":-5.8,"yaw":0,"height":0},
  {"id":"struct.league.enginestand","east":13.6,"north":-19,"yaw":0,"height":0},
  {"id":"struct.league.crates","east":4,"north":-19,"yaw":0,"height":0},
  {"id":"struct.league.tyres","east":33.49,"north":-16.49,"yaw":0,"height":0},

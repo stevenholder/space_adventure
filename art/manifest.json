@@ -25880,10 +25880,10 @@
     {
       "id": "struct.league.pond",
       "file": "structs/league_pond.glb",
-      "tris": 377,
+      "tris": 633,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
-      "description": "Brine pond, green: twenty-four by sixteen metres between white bunds",
+      "description": "Brine pond, grey green: twenty-four by sixteen metres between white bunds",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -25898,10 +25898,10 @@
     {
       "id": "struct.league.pond2",
       "file": "structs/league_pond2.glb",
-      "tris": 377,
+      "tris": 640,
       "license": "CC0",
       "source": "tools/bpy/frontier_league_places.py",
-      "description": "Brine pond, red: nearly dry",
+      "description": "Brine pond, brown red",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -31936,6 +31936,60 @@
         "tex/frontier_steel.jpg",
         "tex/frontier_steel_n.jpg",
         "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.pond3",
+      "file": "structs/league_pond3.glb",
+      "tris": 661,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Brine pond, pale green, salt growing in from the edge",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.pond4",
+      "file": "structs/league_pond4.glb",
+      "tris": 640,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Brine pond, olive",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.league.pond5",
+      "file": "structs/league_pond5.glb",
+      "tris": 682,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_league_places.py",
+      "description": "Brine pond, clay, nearly dry",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg",
+        "tex/frontier_tarmac.jpg",
+        "tex/frontier_tarmac_n.jpg",
+        "tex/frontier_tarmac_r.jpg"
       ]
     }
   ],

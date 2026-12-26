@@ -25,8 +25,8 @@ copper = P('Copper ore', '9a5236', tex='tarmac', span=3, bump=3.)
 pitch = P('Pitched timber', '3a322e', tex='timber')
 hothouse = P('Hothouse glass', 'cfe0d6', .2, .1, alpha=.35)
 salt = P('Salt crust', 'ece6da', tex='tarmac', span=3, bump=2.)
-brine_ = P('Green brine', '2f9f8c', .1, .1)
-brine2_ = P('Red brine', 'c8531c', .12, .1)
+# Dull colours: what is bright from the air is the salt.
+brines = {k: P(f'Brine {k}', c, .3, 0.) for k, c in dict(green='5f8a7d', pale='88a596', olive='7d8a64', rust='8a5440', clay='a97b60', dry='bba58a').items()}
 tankred = P('Header tank', 'cf5a22', tex='plate', metal=.3)
 basalt = P('Basalt', '39343a', tex='rock', bump=1.8)
 SL = math.tan(math.radians(fk.SLOPE))
@@ -2784,12 +2784,29 @@ def pumphall():
     point('roof', 0, -3, top)
 
 
-def _pond(c, seed):
-    """Brine between bunds of salt and earth: shallow, one wades; the bunds are cover to crawl behind."""
+def _pond(c, shoal, seed, dry=0.):
+    """Brine between bunds of salt and earth: shallow, one wades; the bunds are cover to crawl behind.
+    c in the middle, shoal nearer the edge, then a crust of salt; dry: how far the crust has grown in."""
     rng = random.Random(seed)
     w, d = 12., 8.
-    box(0, 0, .03, 2*w-1, 2*d-1, .06, c)
+    box(0, 0, .03, 2*w-1, 2*d-1, .06, brines[c])
     solid(0, 0, -.2, 2*w, 2*d, .5)
+    n = 64
+    for reach, rag, z, m in ((2.4+3*dry, 1.3, .066, brines[shoal]), (1.1+2.2*dry, .8, .074, salt)):
+        edge, q = [], [rng.uniform(-1, 1) for _ in range(n)]
+        q = [(q[i-1]+2*q[i]+q[(i+1) % n])/3 for i in range(n)]
+        for i in range(n):                                       # round a rectangle with soft corners
+            a = math.tau*i/n
+            u, v = math.cos(a), math.sin(a)
+            k = (abs(u)**5+abs(v)**5)**(-1/5)
+            r = reach+rag*q[i]
+            edge += [(k*u*(w-.4), k*v*(d-.4), z), (k*u*(w-.4-r), k*v*(d-.4-r), z)]
+        corners = [(s_*(w-.4), t*(d-.4), z-.003) for s_ in sides for t in sides]
+        shape(edge, [(2*i, 2*((i+1) % n), 2*((i+1) % n)+1, 2*i+1) for i in range(n)], m)
+        for x, y, h in corners:                                  # behind the soft corners
+            sx, sy = math.copysign(1, x), math.copysign(1, y)
+            k = [(x, y, h), (x-3*sx, y, h), (x-1.6*sx, y-.9*sy, h), (x-.9*sx, y-1.6*sy, h), (x, y-3*sy, h)]
+            face(k, m, (0, 0, 1))
     for s_ in sides:
         pts, n = [], 12
         for i in range(n+1):
@@ -2805,12 +2822,11 @@ def _pond(c, seed):
             pts += [(s_*w-1.1+q, y, -.1), (s_*w-.42+q, y, .72), (s_*w+.42+q, y, .72), (s_*w+1.1+q, y, -.1)]
         shape(pts, [(4*i+j, 4*i+1+j, 4*i+5+j, 4*i+4+j)[::-1] for i in range(n) for j in range(3)], salt)
         solid(s_*w, 0, .3, 1.3, 2*d, .8)
-    for i in range(9):                                           # crusts that float at the edge
-        a = rng.uniform(0, math.tau)
-        x, y = (w-1.6)*math.cos(a)*rng.uniform(.75, 1), (d-1.6)*math.sin(a)*rng.uniform(.75, 1)
-        r = rng.uniform(.6, 2.)
-        k = [(x+r*rng.uniform(.7, 1.2)*math.cos(math.tau*j/7), y+r*.7*rng.uniform(.7, 1.2)*math.sin(math.tau*j/7), .075+.006*i) for j in range(7)]
-        face(k, salt, (0, 0, 1))
+    for i in range(3+int(8*dry)):                                # a few crusts afloat
+        x, y = rng.uniform(-w+4, w-4), rng.uniform(-d+4, d-4)
+        r = rng.uniform(.4, 1.3)
+        k = [(x+r*rng.uniform(.6, 1.2)*math.cos(math.tau*j/9), y+r*.6*rng.uniform(.6, 1.2)*math.sin(math.tau*j/9), .08+.003*i) for j in range(9)]
+        face(k, (salt, brines[shoal])[i % 2], (0, 0, 1))
     block(w, 2, 0, 1.1, .3, 1.8, dark)                           # the gate to the next pond
     with fine():
         beam((w, 1.4, 1.1), (w, 1.4, 1.9), .08, .08, ochre)
@@ -2818,14 +2834,29 @@ def _pond(c, seed):
         fk.sk.tube([(w-.04, 2, 1.8), (w+.04, 2, 1.8)], .32, ochre, 12)
 
 
-@piece('Brine pond, green: twenty-four by sixteen metres between white bunds')
+@piece('Brine pond, grey green: twenty-four by sixteen metres between white bunds')
 def pond():
-    _pond(brine_, 5)
+    _pond('green', 'pale', 5)
 
 
-@piece('Brine pond, red: nearly dry')
+@piece('Brine pond, brown red')
 def pond2():
-    _pond(brine2_, 9)
+    _pond('rust', 'clay', 9, .15)
+
+
+@piece('Brine pond, pale green, salt growing in from the edge')
+def pond3():
+    _pond('pale', 'dry', 13, .5)
+
+
+@piece('Brine pond, olive')
+def pond4():
+    _pond('olive', 'pale', 17, .2)
+
+
+@piece('Brine pond, clay, nearly dry')
+def pond5():
+    _pond('clay', 'dry', 21, .9)
 
 
 @piece('Berm: a bank of earth and salt, higher than a man')

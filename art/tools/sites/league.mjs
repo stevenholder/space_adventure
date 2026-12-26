@@ -394,9 +394,11 @@ const PLACES = {
     t.road(2.5, [[8, -36, 0], [106, -36, 0], [106, -6, 0]], 0);
     t.road(2.5, [[-34, 81.5, 0], [30, 81.5, 0]], 0);
     t.add("pumphall", 5, 30, 180, 0); t.add("headertank", 86, 32, 180, 0); t.add("saltshed", -80, 26, 180, 0);
-    [-49, -66.2, -83.4].forEach((n, i) => [-101, -75.6, -50.2].forEach((e, k) => { t.add((i + k) % 4 === 3 ? "pond2" : "pond", e, n, 0, 0).with = "ponds"; }));
-    [-49, -66.2, -83.4].forEach((n, i) => [34, 59.4, 84.8].forEach((e, k) => { t.add((i + k) % 3 === 1 ? "pond" : "pond2", e, n, 0, 0).with = "ponds"; }));
-    t.join.push(["pond", "pond2"], ["pond", "pond"], ["pond2", "pond2"], ["mainpipe", "mainpipe"], ["pumphall", "mainpipe"]);
+    // fresh brine is green, in the west; it dries to rust and clay in the east. No two neighbours of one tone.
+    const ponds = [["pond", "pond4", "pond3", "pond2", "pond5", "pond2"], ["pond4", "pond3", "pond", "pond5", "pond2", "pond5"], ["pond3", "pond", "pond2", "pond3", "pond5", "pond2"]];
+    [-49, -66.2, -83.4].forEach((n, i) => [-101, -75.6, -50.2, 34, 59.4, 84.8].forEach((e, k) => { t.add(ponds[i][k], e, n, 0, 0).with = "ponds"; }));
+    const all = ["pond", "pond2", "pond3", "pond4", "pond5"];
+    t.join.push(...all.flatMap((a, i) => all.slice(i).map((b) => [a, b])), ["mainpipe", "mainpipe"], ["pumphall", "mainpipe"]);
     // banks between the yard and the ponds, with gaps to run through
     for (const [e, n, y] of [[-96, -28, 2], [-76, -29, -3], [-41, -29, 4], [28, -29, -2], [48, -28, 3], [86, -32, -2], [16, -58, 90], [16, -80, 92], [-14, -62, 90], [-14, -84, 88], [108, -58, 90]]) t.add("berm", e, n, y, 0);
     for (const [e, n, y] of [[-34, -56, 90], [-34, -78, 90]]) t.add("mainpipe", e, n, y, 0);
@@ -407,7 +409,7 @@ const PLACES = {
     t.keepDoors();
     for (const [e, n, y] of [[-84, 82, 330], [-60, 66, 330], [-62, 90, 330], [70, 88, 20], [48, 66, 20], [76, 74, 20], [-118, 10, 270], [-104, 9, 270], [-116, -14, 270], [118, 10, 100], [106, 12, 90], [118, -18, 100], [-30, 9.6, 180], [38, 9.6, 180], [-9, 9.6, 180], [20, 9.6, 180], [-44, -26, 200]]) t.set("banner", e, n, y);
     for (const [id, e, n, y] of [["skip", -58, 26, 90], ["loader", -60, 40, 200], ["orepile", -98, 44, 0], ["orepile", -86, 46, 30], ["orepile", -74, 45, 0], ["cart", -62, 14, 90], ["crates", -100, 24, 0], ["trailer", -70, 58, 0], ["trailer", -82, 58, 0], ["block3", -90, 9.6, 0], ["guard", -66, 9, 180], ["crates", -56, 50, 0], ["drumrack", -94, 60, 0], ["tank", -110, 44, 90], ["tank", -110, 50, 90], ["spoil", -116, 60, 0],
-      ["block3", -36, 14, 0], ["crates", -36, 40, 90], ["enginestand", -34, 24, 90], ["block3", -36, 32, 90], ["crates", 0, 9.4, 0], ["guard", -20, 9, 180], ["guard", 30, 9, 180], ["block3", 10, 9.4, 0], ["crates", 44, 20, 0], ["freight", 46, 36, 0], ["enginestand", 46, 44, 0], ["coils", 24, 48, 90], ["beams", -20, 48, 90],
+      ["block3", -36, 14, 0], ["crates", -36, 40, 90], ["enginestand", -34, 24, 90], ["block3", -36, 32, 90], ["crates", -14, 13, 0], ["guard", -20, 9, 180], ["guard", 30, 9, 180], ["block3", 10, 9.4, 0], ["crates", 44, 20, 0], ["freight", 46, 36, 0], ["enginestand", 46, 44, 0], ["coils", 24, 48, 90], ["beams", -20, 48, 90],
       ["tank", 104, 26, 0], ["tank", 104, 40, 0], ["crates", 68, 26, 0], ["enginestand", 70, 42, 30], ["block3", 66, 10, 0], ["guard", 84, 10, 180], ["skip", 98, 14, 0], ["shelter", 122, 60, 180], ["crates", 106, 54, 0], ["freight", 102, 62, 90], ["block3", 104, 20, 90], ["scrap", 70, 70, 0],
       ["planter", -44, -10, 0], ["seat", -52, -8.6, 180], ["seat", -72, -8.6, 180], ["planter", -78, -10, 0], ["stall", 16, -11, 180], ["stalltools", 46, -11, 180], ["seat", 24, -9, 180], ["planter", 40, -9.4, 0], ["seat", 32, -21, 0], ["planter", 22, -20, 0], ["tree", 44, -20, 0], ["tree", 18, -22, 0], ["crates", 54, -14, 90], ["trailer", 92, -18, 0], ["freight", 98, -20, 0], ["crates", 88, -8.8, 0], ["shelter", 112, -14, 270], ["block3", 58, -9.4, 0], ["skip", 86, -24, 0],
       ["block3", -36, -9, 0], ["block3", -2, -9, 0], ["crates", -4, -20, 0], ["skip", -40, -20, 90], ["guard", -8, -30, 0], ["guard", -20, -30, 0], ["crates", -100, -8.6, 0], ["block3", -108, -20, 90], ["tank", -78, -22, 90],
@@ -470,7 +472,7 @@ const PLACES = {
     t.keepDoors();
     for (const [e, n, y] of [[-42, -18, 235], [-46, -2, 250], [-28, -5.4, 235], [48, 4, 90], [47, -10, 90], [23, 5, 90], [-14, -31, 180], [-22, -26, 180], [-7.4, -17, 180], [33, -20, 150], [38, -25, 150], [47, -28, 150]]) t.set("banner", e, n, y);
     for (const [id, e, n, y] of [["slabstack", -11.6, -12, 0], ["slabstack", -23.6, -11, 0], ["slabblocks", -17.4, -18.4, 0], ["slabblocks", -17.4, -5.6, 0], ["slabblocks", -2, 6, 90], ["slabblocks", -24, 5.6, 0], ["slabblocks", 3, 6, 0], ["slabblocks", 21, -7, 90], ["slabblocks", 20, -17, 0], ["slabblocks", 2, -25.6, 0], ["slabblocks", 14, -26.4, 4], ["slabblocks", -20, -25.6, 0], ["slabblocks", 22, 9.6, 90], ["slabblocks", 10, 29, 0], ["slabblocks", -6, 29.4, 0], ["slabblocks", -38, -12, 50],
-      ["crates", 0, -7, 0], ["enginestand", 13.6, -19, 0], ["crates", 4, -19, 0], ["tyres", 33, -16, 0], ["tyres", 44, -12, 90], ["crates", 42.6, -7, 0], ["tank", 48, 18, 0], ["crates", 40, 22, 0], ["skip", 8, 8, 0], ["block3", 16, 5.2, 0], ["block3", 10, -5.4, 0], ["block3", 0.4, -16, 90], ["seat", -42, 1.6, 40], ["crates", -30, 21.6, 0], ["crates", -22.6, 20, 0], ["cart", -4, 19.6, 0], ["skip", -4, 23, 0], ["digger", 38, 28, 250], ["pipes", -8, 32, 0], ["coils", 20, 29, 0], ["block3", -34, -8, 40]]) t.set(id, e, n, y, { road: 0.2 });
+      ["crates", 17, -5.8, 0], ["enginestand", 13.6, -19, 0], ["crates", 4, -19, 0], ["tyres", 33, -16, 0], ["tyres", 44, -12, 90], ["crates", 42.6, -7, 0], ["tank", 48, 18, 0], ["crates", 40, 22, 0], ["skip", 8, 8, 0], ["block3", 16, 5.2, 0], ["block3", 10, -5.4, 0], ["block3", 0.4, -16, 90], ["seat", -42, 1.6, 40], ["crates", -30, 21.6, 0], ["crates", -22.6, 20, 0], ["cart", -4, 19.6, 0], ["skip", -4, 23, 0], ["digger", 38, 28, 250], ["pipes", -8, 32, 0], ["coils", 20, 29, 0], ["block3", -34, -8, 40]]) t.set(id, e, n, y, { road: 0.2 });
     for (const [e, n] of [[-1, 10], [-27.6, -18], [21, 21], [31, -8]]) t.set("flood", e, n, 0);
     for (const [e, n, y] of [[-10, 46, 182], [14, 47, 176], [38, 44, 192], [-36, 42, 168]]) { t.add("bluff", e, n, y, t.ground(e, n) - 0.4).with = "bluff"; }
     for (const [e, n, y] of [[-52, 10, 90], [56, 10, 90], [58, -22, 90], [10, -38, 0]]) t.set("verge", e, n, y, { must: false });
