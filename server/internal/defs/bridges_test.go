@@ -57,7 +57,7 @@ func pierce(c *protocol.Collider, p, d terrain.Vec) (from, to float64, ok bool) 
 // Along every road, track, trail and path, every 2 m, there is ground or a deck, and
 // nothing of a bridge stands in the way: a truck gets over all of them, and so does a body.
 func TestBridgesCarryTheirWays(t *testing.T) {
-	reg, err := LoadPlanet("frontier")
+	reg, err := LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

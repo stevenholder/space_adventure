@@ -72,7 +72,7 @@ try {
     const script = path.join(tmp, `walk${at0}.jsonl`)
     writeFileSync(script, lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
     const [a1, b1] = await Promise.all([
-      run(server, ['dump', '-world', 'frontier', '-inputs', script], { maxBuffer: 1 << 28 }),
+      run(server, ['dump', '-world', 'conflict', '-inputs', script], { maxBuffer: 1 << 28 }),
       run('dotnet', ['run', '--no-build', '--project', 'client/simdump', '--', '--dump', script, '--world', pack], { cwd: root, maxBuffer: 1 << 28 }),
     ])
     const go = parse(a1.stdout), cs = parse(b1.stdout), walked = dist(go[0].pos, go.at(-1).pos)
@@ -146,8 +146,8 @@ try {
     const script = path.join(tmp, `water${n}.jsonl`)
     writeFileSync(script, lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
     const [a1, b1] = await Promise.all([
-      run(server, [w.kind, '-world', 'frontier', '-inputs', script], { maxBuffer: 1 << 28 }),
-      run('dotnet', ['run', '--no-build', '--project', 'client/simdump', '--', `--${w.kind}`, script, '--world', pack, '--system', 'server/data/frontier/system.json'], { cwd: root, maxBuffer: 1 << 28 }),
+      run(server, [w.kind, '-world', 'conflict', '-inputs', script], { maxBuffer: 1 << 28 }),
+      run('dotnet', ['run', '--no-build', '--project', 'client/simdump', '--', `--${w.kind}`, script, '--world', pack, '--system', 'server/data/haven/system.json'], { cwd: root, maxBuffer: 1 << 28 }),
     ])
     const go = parse(a1.stdout), cs = parse(b1.stdout)
     let far = 0, other = 0

@@ -1,5 +1,5 @@
 {
-  "frontier": "frontier",
+  "frontier": "conflict",
   "crates": 6,
   "classes": ["ammo", "armor", "weapon"],
   "heavies": ["ship", "tank"],

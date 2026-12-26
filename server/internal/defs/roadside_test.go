@@ -15,7 +15,7 @@ import (
 // the edge, from the ground to over a truck's roof. Nothing floats, nothing stands in a
 // place, there is little of it, and it is the same each time.
 func TestRoadsideLeavesTheRoadsClear(t *testing.T) {
-	reg, err := LoadPlanet("frontier")
+	reg, err := LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -142,7 +142,7 @@ func boxGap(b protocol.Collider, pos sim.Vec, q sim.Quat, mid, half [3]float64) 
 // The freighter lies at the home pier, is seen to leave, is nowhere, is seen to
 // come to the Frontier's, and the same back. The two hosts do not talk.
 func TestCargoFreighter(t *testing.T) {
-	there := cargoHost(t, "frontier")
+	there := cargoHost(t, "conflict")
 	for _, w := range []string{"tidemark", "cinderbank", "ilex"} {
 		home := cargoHost(t, w)
 		f := home.lots.ships[1].way.Faction

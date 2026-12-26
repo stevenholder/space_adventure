@@ -42,7 +42,7 @@ func newFront(t *testing.T) *front { return frontOn(t, nil, "") }
 
 // frontOn is newFront with a database, and the player who has that token in it.
 func frontOn(t *testing.T, st *store.Store, token string) *front {
-	return planetOn(t, "frontier", st, token)
+	return planetOn(t, "conflict", st, token)
 }
 
 // planetOn is frontOn on any planet.
@@ -647,7 +647,7 @@ func TestBackInOnesOwnCapital(t *testing.T) {
 // C303: and so when it joins.
 func TestJoinsInOnesOwnCapital(t *testing.T) {
 	st := openTestStore(t)
-	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Planet: "frontier", Allegiance: store.Allegiance{Faction: "league"}}); err != nil {
+	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Planet: "conflict", Allegiance: store.Allegiance{Faction: "league"}}); err != nil {
 		t.Fatal(err)
 	}
 	f := frontOn(t, st, "tok-ana")
@@ -677,7 +677,7 @@ func (f *front) cmd(op uint16, body string) (status uint8, answer map[string]any
 // also in the database: a server that starts from it goes on with the same sum.
 func TestFreightAndRestart(t *testing.T) {
 	st := openTestStore(t)
-	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Credits: 5000, Planet: "frontier"}); err != nil {
+	if err := st.PutPlayer(context.Background(), &store.Player{Token: "tok-ana", Name: "Ana", Credits: 5000, Planet: "conflict"}); err != nil {
 		t.Fatal(err)
 	}
 	f := frontOn(t, st, "tok-ana")
@@ -735,7 +735,7 @@ func TestFreightAndRestart(t *testing.T) {
 	f.mu.Unlock()
 	f.persistKeys([]string{f.warKey()})
 
-	g, err := NewPlanet("frontier") // the first was killed: nothing is written any more
+	g, err := NewPlanet("conflict") // the first was killed: nothing is written any more
 	if err != nil {
 		t.Fatal(err)
 	}

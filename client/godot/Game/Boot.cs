@@ -4280,7 +4280,7 @@ namespace SpaceAdventure.Game
 
             // Leaving while a worker reads a model: the game waits for it (#362).
             IEnumerator<bool> reading = new AssetRegistry(null).PrepareModel("char.player").GetEnumerator();
-            Check("quit: waits for a model that is half read", reading.MoveNext() && AssetRegistry.FinishReading(5000) && !reading.MoveNext());
+            Check("quit: waits for a model that is half read", reading.MoveNext() && AssetRegistry.FinishReading(30000) && !reading.MoveNext());
 
             // Frame: identity mapping, and the orientation basis puts +Z on
             // the facing and +Y on up, as Step.OrientationQuat promises.

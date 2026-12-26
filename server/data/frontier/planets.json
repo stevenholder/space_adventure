@@ -1,1 +1,1 @@
-{"default": "frontier", "planets": [{"id": "frontier", "name": "Contested Frontier", "radius": 5000, "seed": 50543}]}
+{"default": "conflict", "planets": [{"id": "conflict", "name": "Contested Frontier", "radius": 5000, "seed": 50543}]}

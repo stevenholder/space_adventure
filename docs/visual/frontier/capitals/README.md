@@ -68,6 +68,6 @@ The upright ring frames the greenhouse on approach and becomes a narrow bar from
 
 ## Rebuilding the nine maps
 
-Run `node draw.cjs` here with Sharp available on the Node module path. It reads the [ground zones](../../../../server/data/conflict/zones/), [station hulls and ferries](../../../../server/data/haven/system.json) and [district proposals](districts.json). It checks resource clearances against parcels and access paths, the safe radius, pad assignment and deck size. It leaves the paintings alone.
+Run `node draw.cjs` here with Sharp available on the Node module path. It reads the [ground zones](../../../../server/data/frontier/zones/), [station hulls and ferries](../../../../server/data/haven/system.json) and [district proposals](districts.json). It checks resource clearances against parcels and access paths, the safe radius, pad assignment and deck size. It leaves the paintings alone.
 
 Each block records name, centre X and Z, width, depth, columns, rows and optional roof symbol. Road, trail and bank points use X and Z. The span box uses centre X and Z, width and depth. Block numbers and landing landmark numbers refer to separate keys. The district sheet uses a 50 m grid.

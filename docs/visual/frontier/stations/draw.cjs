@@ -1,6 +1,6 @@
 const fs=require('node:fs'),sharp=require('sharp'),assert=require('node:assert/strict')
-const system=require('../../../../server/data/frontier/system.json'),world=require('../world.json')
-const ships=require('../../../../server/data/vehicles.json').vehicles,planet=system.places.find(p=>p.id==='frontier')
+const system=require('../../../../server/data/haven/system.json'),world=require('../world.json')
+const ships=require('../../../../server/data/vehicles.json').vehicles,planet=system.places.find(p=>p.id==='conflict')
 const data=world.nodes.filter(n=>n.type==='station').map(n=>{
  const station=planet.stations.find(s=>s.id===n.station),h=system.hulls[station.hull]
  const f=system.ferries.find(f=>f.far.station===station.id),ship=ships.find(v=>v.id===f.vehicle)

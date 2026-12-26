@@ -37,7 +37,7 @@ func TestSitesApart(t *testing.T) {
 // What stands at the edge of a high pad stands on it: the hall of Red Trestle is up
 // steps, 58 m over the sea and 230 m from the middle of the town.
 func TestPadsUnderPieces(t *testing.T) {
-	reg, err := LoadPlanet("frontier")
+	reg, err := LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestGroundAndZonesAgree(t *testing.T) {
 // over, the hall's capture point, stays outside it.
 func TestCapitalsHaveTheirServices(t *testing.T) {
 	const talk, ring = 5, 12 // metres: how far off one stands to talk, how wide a place is taken
-	reg, err := LoadPlanet("frontier")
+	reg, err := LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -66,7 +66,7 @@ var ways = map[string][][][]float64{
 }
 
 func TestCrossingsOnFoot(t *testing.T) {
-	reg, err := LoadPlanet("frontier")
+	reg, err := LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

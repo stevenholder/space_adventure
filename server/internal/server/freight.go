@@ -81,6 +81,15 @@ func (s *Server) SetFreight(mode string) error {
 		return errors.New("the data has no freight.json")
 	}
 	rules := *s.reg.Freight
+	if len(s.reg.System) > 0 { // a place that got another name must not end the freight in silence
+		for _, w := range rules.Ways {
+			for _, id := range []string{w.Home, rules.Frontier} {
+				if s.reg.PlaceByID(id) == nil {
+					return fmt.Errorf("freight.json: %s goes by %q, which is no place", w.Faction, id)
+				}
+			}
+		}
+	}
 	rules.Scale = s.reg.TimeScale
 	f := &freightState{rules: &rules, demo: mode == "demo", told: map[string]*freightSent{}}
 	here := s.Place()

@@ -797,8 +797,12 @@ func (s *Server) loadVehicle(r store.Vehicle) error {
 	if err := s.normalizeHold(v); err != nil {
 		return err
 	}
+	moved := s.unbury(v)
 	s.addVehicle(v)
-	if r.State == store.VehicleWorld {
+	if moved {
+		s.vehicleChanged(v)
+	}
+	if v.State == store.VehicleWorld {
 		s.stand(v, 0, sim.Vec(r.Pos), sim.Quat(r.Quat))
 		v.dirty = false
 	}

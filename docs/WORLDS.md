@@ -1,11 +1,9 @@
 # The worlds beside Haven
 
-This page describes the current implementation. For the next 5 km radius
-layout of `conflict`, see the [frontier handoff](visual/frontier/START-HERE.md).
-The three landing zones anchor the proposed capital districts.
+The contested planet, 5 km in radius, has a page of its own: [FRONTIER](FRONTIER.md), and its war
+[FRONTIER-WAR](FRONTIER-WAR.md). Here are its stations and shuttles.
 
-The capitals, the stations over them, the contested planet's outposts and the
-shuttles between them. **Requested by Steven, 2026-12-25:** a capital and a
+The capitals, the stations over them and the shuttles between them. **Requested by Steven, 2026-12-25:** a capital and a
 station for each faction's planet; on the contested planet one station for each
 faction, equally far from each other, with an outpost straight under each; and a
 shuttle between every station and the ground under it. Names, looks, sizes and
@@ -22,18 +20,18 @@ no faction starts at home or at its own outpost.
 | `tidemark` | Breakwater Compact | Lantern Reach, the capital (`capital`) | Tidemark Station | `tidemark`, Rivet Works |
 | `cinderbank` | Kiln League | Hearthfall, the capital (`capital`) | Cinderbank Station | `cinderbank`, Switchback |
 | `ilex` | Canopy Assembly | Ringwood, the capital (`capital`) | Ilex Station | `ilex`, Lumen |
-| `conflict` | Compact | Breakwater Landing (`watch`) | Breakwater Watch | `conflict.compact`, Rivet Works |
-| | League | Kiln Landing (`crossing`) | Kiln Crossing | `conflict.league`, Switchback |
-| | Assembly | Canopy Landing (`vigil`) | Canopy Vigil | `conflict.assembly`, Lumen |
+| `conflict` | Compact | Haven Lock, the landing (`watch`) | Breakwater Watch | `conflict.compact`, Rivet Works |
+| | League | Red Trestle, the landing (`crossing`) | Kiln Crossing | `conflict.league`, Switchback |
+| | Assembly | Rainwell, the landing (`vigil`) | Canopy Vigil | `conflict.assembly`, Lumen |
 
-- Every station hangs 1,000 m over its city, outpost or port, on the line through the planet's centre.
-- The contested planet's three are 120 degrees apart on one great circle: 6,062 m from each other.
-- The homes are safe everywhere. On the contested planet it is safe within 110 m of an
-  outpost's middle and on the stations' decks; the rest is contested.
+- Every station hangs 1,000 m over its city or port, on the line through the planet's centre.
+- The contested planet's three are 120 degrees apart on one great circle: 10,392 m from each other.
+- The homes are safe everywhere. On the contested planet it is safe within 110 m of a
+  capital's landing and on the stations' decks; the rest is contested.
 - New characters start on Haven. A host that is told to simulate one of these planets alone starts
   them on its square, for development.
 
-## Cities and outposts
+## Cities
 
 `tools/gen_worlds.py` lays them out and writes `server/data/<planet>/`: zones, missions, wildlife.
 Change the script, not its output; `python tools/gen_worlds.py check` says whether they agree.
@@ -50,7 +48,6 @@ All are laid out alike, in metres of the zone's frame (+Z north, +X east):
 | Shuttle pad, its shelter and its board | (-34, 60), (-53, 60) and (-34, 44.5) |
 | Capital: seat of the council | (0, -114), a square before it and an avenue to it |
 | Capital: streets | z -30, -72, -156 and x ±48, ±96; blocks out to about 190 m |
-| Outpost: tower, works, quarters | within 70 m, a wall at 98 m |
 
 ### The launch yards
 
@@ -121,6 +118,4 @@ On kind each is a host of its own: `kubectl apply -k deploy/mesh/tidemark` (not 
 
 ## Not decided
 
-What a member of another faction may do in a capital, taking an outpost, trade and
-missions of their own, and whether the three outposts are the "main bases" of the contested planet
-(ROADMAP, "One contested planet between the three").
+What a member of another faction may do in a home capital, and trade and missions of their own.

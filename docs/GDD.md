@@ -33,7 +33,7 @@ a brighter name tag in flight. Sizes on it are not to scale.
 **The other worlds (#341).** Tidemark, Cinderbank and Ilex stand 150 km from
 Haven, the contested world 250 km, the sun 300 km. Each home has a
 capital and a station over it; the contested world has three stations, one for each faction,
-with that faction's outpost straight under it; and a shuttle flies between every station and
+with that faction's capital there straight under it; and a shuttle flies between every station and
 the ground ([WORLDS](WORLDS.md)). By day they
 show faintly in Haven's sky. A ship is stopped 2,400 m
 over the sun, and told why. The sun does no harm. Defaults chosen, open to review.
@@ -1230,7 +1230,7 @@ autopilot and no fuel.
 **Zones.** No ship cruises inside a zone: a ball around every world and the sun
 (radius `enter + cruise_clear`) and around each station of open space (`cruise_station`; today every station is over a planet, inside its zone). Both
 simulations derive them from `system.json`. With today's file: 4,000 m from the
-centre of Haven and of the homes, 5,000 m at the contested world, 11,250 m at the
+centre of Haven and of the homes, 7,500 m at the contested world, 11,250 m at the
 sun.
 
 **The rule, per tick**, in the ship step after the rotation. `d` is the distance

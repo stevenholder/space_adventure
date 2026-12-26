@@ -30,7 +30,7 @@ depot. The server knows at every moment who has it. What one sees is drawn from 
 | Depots | C5, C6 | L5, L6 | A5, A6 |
 
 `server/data/freight.json` holds this, the times and the capacities. The Frontier's place is one field in it
-(`frontier` today, `conflict` after the switch, [FRONTIER](FRONTIER.md)).
+(`conflict`, [FRONTIER](FRONTIER.md)).
 
 ## Who has a lot
 

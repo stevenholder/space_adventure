@@ -197,7 +197,7 @@ DROP = {('store', -195, -233)}                                # what the checks 
 
 
 def landing():
-    zone = json.loads((ROOT/'server/data/conflict/zones/crossing.json').read_text())
+    zone = json.loads((ROOT/'server/data/frontier/zones/crossing.json').read_text())
     for n in (31, 61, 91):
         P('pad', 0, n)
     P('pad', -34, 60)

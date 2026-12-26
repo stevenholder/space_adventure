@@ -1,5 +1,5 @@
 const fs=require('node:fs'),sharp=require('sharp'),assert=require('node:assert/strict')
-const teams=require('./life.json'),system=require('../../../../server/data/frontier/system.json')
+const teams=require('./life.json'),system=require('../../../../server/data/haven/system.json')
 const lines=require('../stations/lines.json'),keys=['hangar','market','exchange','commons','home','service']
 const ink='#091e2a',paper='#fff4dc',ice='#88e4e7',gold='#ffcd74',salmon='#fd9677'
 const text=(x,y,v,n=23,c=paper,w=500,a='start')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" font-family="Segoe UI" font-size="'+n+'" font-weight="'+w+'" fill="'+c+'">'+v+'</text>'

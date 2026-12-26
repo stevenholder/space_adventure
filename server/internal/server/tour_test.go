@@ -36,7 +36,7 @@ type planetTour struct {
 }
 
 var onTour = sync.OnceValues(func() (*planetTour, error) {
-	s, err := NewPlanet("frontier")
+	s, err := NewPlanet("conflict")
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ func (p *planetTour) what(c *protocol.Collider) string {
 	if c == nil {
 		return "nothing"
 	}
-	if p.reg.Planet.ID != "frontier" {
+	if p.reg.Planet.ID != "conflict" {
 		return fmt.Sprintf("a solid of %.1f x %.1f x %.1f, %s", 2*c.Half[0], 2*c.Half[1], 2*c.Half[2], p.where(sim.Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}))
 	}
 	at := sim.Vec{float64(c.Center[0]), float64(c.Center[1]), float64(c.Center[2])}

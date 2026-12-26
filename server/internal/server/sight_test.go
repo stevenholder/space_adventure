@@ -18,7 +18,7 @@ import (
 
 // crowd is the frontier with n more people on it, in groups of forty.
 func crowd(t testing.TB, n int) *Server {
-	s, err := NewPlanet("frontier")
+	s, err := NewPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

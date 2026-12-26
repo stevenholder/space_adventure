@@ -14,10 +14,15 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath \
       -ldflags="-s -w -X main.buildID=${BUILD_ID}" -o /out/ ./cmd/server ./cmd/gateway
+# The Contested Frontier, made here once: a host with little CPU would take minutes
+# at its first start (docs/FRONTIER.md).
+RUN SA_PACK_DIR=/out/pack /out/server pack -world conflict -out /dev/null && chmod a+r /out/pack/*
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/server /server
 # The mesh's public door (docs/SERVER-MESH.md): the same image, started as /gateway.
 COPY --from=build /out/gateway /gateway
+COPY --from=build /out/pack /pack
+ENV SA_PACK_DIR=/pack
 EXPOSE 8080 9100
 ENTRYPOINT ["/server"]

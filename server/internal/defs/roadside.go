@@ -68,7 +68,7 @@ var boards = []string{"service", "checkpoint", "farm", "mine", "radio", "researc
 
 // ComposeRoadside stands them in the world: what is solid of them, and what is drawn.
 func ComposeRoadside(reg *Registry, field *terrain.Field) (colliders []protocol.Collider, props []protocol.Prop, err error) {
-	if reg.Planet.ID != "frontier" || reg.kit == nil {
+	if reg.Planet.ID != "conflict" || reg.kit == nil {
 		return nil, nil, nil
 	}
 	w, err := frontier.Open()

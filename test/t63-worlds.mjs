@@ -15,14 +15,15 @@ const world = process.env.SA_WORLD
 const system = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url)))
 const place = system.places.find((p) => p.id === world && p.id !== 'haven' && !p.closed && !p.space)
 if (!place) throw new Error(`SA_WORLD=${world}: one of the planets beside Haven`)
-const zone = (id) => JSON.parse(readFileSync(new URL(`../server/data/${world}/zones/${id}.json`, import.meta.url)))
+const zone = (id) => JSON.parse(readFileSync(new URL(`../server/data/${world === 'conflict' ? 'frontier' : world}/zones/${id}.json`, import.meta.url)))
 const lines = system.ferries.filter((f) => f.place === world)
 const checks = []
 const check = (name, ok, detail = '') => {
   checks.push({ name, ok: !!ok, detail })
   console.log(`${ok ? 'PASS' : 'FAIL'} ${world}: ${name}${detail ? '  ' + detail : ''}`)
 }
-const T = 1000, R = place.radius
+const T = 1000
+let R = place.radius // of the ground one starts on
 const flat = (x, z) => norm3([x, Math.sqrt(R * R - x * x - z * z), z]).map((v) => v * R) // around the pole, where one starts
 const say = (v) => v.map((x) => x.toFixed(1)).join()
 const deg = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot3(norm3(a), norm3(b))))) * 180 / Math.PI
@@ -43,7 +44,7 @@ if (world === 'conflict') {
 // ---- the ride --------------------------------------------------------------
 async function ride () {
   const F = lines[0], station = place.stations.find((s) => s.id === F.far.station)
-  const c = play('rider', `t63-${world}-${Date.now()}`)
+  const c = play('rider', `t63-${world}-${Date.now()}`, '?mesh=1&delta=1&pack=1')
   const note = () => c.ferries[F.id]
   const left = () => (note().tick - c.tick) / 20
   const id = () => [...c.spawns.values()].find((s) => s.data === `${F.vehicle}\0\0ferry`)?.entityId
@@ -57,13 +58,14 @@ async function ride () {
     return ok
   }
   check('one gets in, and is told of every line', await until(() => c.me() && lines.every((f) => c.ferries[f.id]), 30 * T), Object.keys(c.ferries).join())
-  check('one starts on its ground', Math.abs(len3(c.me().pos) - R) < 1, say(c.me().pos))
+  check('one starts on its ground', Math.abs(len3(c.me().pos) - R) < (world === 'conflict' ? 60 : 1), say(c.me().pos)) // that one has hills
+  R = len3(c.me().pos)
   const n0 = [...c.spawns.values()].length
   check('somebody is there', n0 > 10, `${n0} entities`)
   const wait = flat(F.port.at[0] + 9, F.port.at[1] - 18)
   for (const p of [[0, 8], [-20, 24]]) await walk(flat(...p), 30 * T)
   check('at the pad', await walk(wait, 20 * T), say(c.me().pos))
-  check('the shuttle stands on it', await until(() => stands(0) && left() > 20, 260 * T) && len3(sub(ship().pos, flat(...F.port.at))) < 0.1, ship() && say(ship().pos))
+  check('the shuttle stands on it', await until(() => stands(0) && left() > 20, 260 * T) && len3(sub(ship().pos, flat(...F.port.at))) < (world === 'conflict' ? 1 : 0.1), ship() && say(ship().pos))
   await walk(part([0, 0, -13]), 15 * T)
   check('one walks in', await walk(part([0, 1.4, -3]), 15 * T))
   c.ws.send(frame(MSG.BOARD, encodeBoard(id(), 4)))

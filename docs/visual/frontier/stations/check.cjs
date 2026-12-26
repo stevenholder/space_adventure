@@ -1,5 +1,5 @@
 const fs=require('node:fs'),sharp=require('sharp'),assert=require('node:assert/strict')
-const lines=require('./lines.json'),sys=require('../../../../server/data/frontier/system.json')
+const lines=require('./lines.json'),sys=require('../../../../server/data/haven/system.json')
 const html=fs.readFileSync('index.html','utf8')
 const els={tick:{value:60}}
 const phase=new Function('document',html.split('<script>')[1].split('</script>')[0]+';return phase')({getElementById:id=>els[id]??={}})

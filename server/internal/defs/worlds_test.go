@@ -26,15 +26,15 @@ func TestWorlds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if data, err := reg.MeshData(); err != nil || id != "frontier" && !bytes.Equal(data, shared) { // it has a system of its own until it takes conflict's place
+			if data, err := reg.MeshData(); err != nil || !bytes.Equal(data, shared) {
 				t.Errorf("its host would not agree with Haven's on the definitions: %v", err)
 			}
 			place := reg.PlaceByID(id)
 			sites := 1
-			if id == "conflict" || id == "frontier" {
+			if id == "conflict" {
 				sites = 3
 			}
-			if len(place.Stations) != sites || len(reg.Zones) != sites && id != "frontier" || len(reg.Ferries) != sites {
+			if len(place.Stations) != sites || len(reg.Zones) != sites && id != "conflict" || len(reg.Ferries) != sites {
 				t.Fatalf("%d stations, %d zones, %d lines, want %d of each", len(place.Stations), len(reg.Zones), len(reg.Ferries), sites)
 			}
 			field := BuildTerrain(reg)

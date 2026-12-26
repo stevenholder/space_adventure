@@ -14,7 +14,7 @@ import (
 func TestPeopleStandFree(t *testing.T) {
 	const air = .12
 	later := []string{"Y0", "Y1", "Y2"} // being rebuilt: they come in when that is done (#546)
-	reg, err := LoadPlanet("frontier")
+	reg, err := LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

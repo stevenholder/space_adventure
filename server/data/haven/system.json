@@ -202,13 +202,13 @@
       "id": "conflict",
       "name": "Contested Frontier",
       "origin": [-160200, 143400, -127600],
-      "radius": 2500,
-      "enter": 3750,
-      "leave": 3850,
+      "radius": 5000,
+      "enter": 6250,
+      "leave": 6350,
       "stations": [
-        { "id": "conflict.compact", "name": "Breakwater Watch", "faction": "compact", "pos": [0, 3500, 0], "hull": "compact" },
-        { "id": "conflict.league", "name": "Kiln Crossing", "faction": "league", "pos": [3031.0889, -1750, 0], "hull": "league" },
-        { "id": "conflict.assembly", "name": "Canopy Vigil", "faction": "assembly", "pos": [-3031.0889, -1750, 0], "hull": "assembly" }
+        { "id": "conflict.compact", "name": "Breakwater Watch", "faction": "compact", "pos": [0, 6000, 0], "hull": "compact" },
+        { "id": "conflict.league", "name": "Kiln Crossing", "faction": "league", "pos": [5196.1524, -3000, 0], "hull": "league" },
+        { "id": "conflict.assembly", "name": "Canopy Vigil", "faction": "assembly", "pos": [-5196.1524, -3000, 0], "hull": "assembly" }
       ]
     },
     { "id": "sun", "name": "The Sun", "origin": [188100, 179300, 149900], "radius": 7500, "enter": 10000, "closed": "hot" },

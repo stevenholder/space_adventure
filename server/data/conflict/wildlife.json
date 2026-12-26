@@ -1,6 +1,0 @@
-{
-  "herds": [
-    {"id": "herd.conflict.0", "count": 5, "origin_dir": [0.130827801, 0.991119706, 0.023786873], "spread": 7, "wander": 8, "def": "mob.blob.orc"},
-    {"id": "herd.conflict.1", "count": 5, "origin_dir": [-0.126900226, 0.991408016, -0.031725056], "spread": 7, "wander": 8, "def": "mob.blob.orc"}
-  ]
-}

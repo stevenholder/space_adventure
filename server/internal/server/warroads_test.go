@@ -12,7 +12,7 @@ import (
 // The roads and the turns of the shipped planet as the trucks have them, for the war's own tests, which have
 // no buildings (docs/FRONTIER-BALANCE.md): SA_BALANCE_OUT is the folder that gets roads.json.
 func TestWarRoads(t *testing.T) {
-	reg, err := defs.LoadPlanet("frontier")
+	reg, err := defs.LoadPlanet("conflict")
 	if err != nil {
 		t.Fatal(err)
 	}

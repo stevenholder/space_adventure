@@ -47,7 +47,7 @@ internal sealed partial class LandReview : Node3D
         AddChild(_eye);
         AddChild(_sun);
         _env = Sky.Install(this, 19308, null).Environment;
-        WorldLook.Over("frontier", _env, _sun);
+        WorldLook.Over("conflict", _env, _sun);
         _fog = _env.FogDensity;
         Say("sky");
         var assets = new AssetRegistry(null);

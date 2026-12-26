@@ -100,3 +100,14 @@ patches:
                   limits:
                     cpu: null
                     memory: 512Mi
+  # 5 km of ground, 330,000 plants and the war (docs/FRONTIER.md): 433 MB with 8 players.
+  - target:
+      kind: Deployment
+      name: sector-conflict
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 512Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 1Gi

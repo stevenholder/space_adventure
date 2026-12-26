@@ -4,7 +4,8 @@ import "math"
 
 // The planets beside Haven (docs/WORLDS.md). As on Haven the ground is a chart
 // around the pole, where the capital stands; the wire lattice has a point every
-// 47 m (78 on the contested planet), so nothing here is narrower than two.
+// 47 m, so nothing here is narrower than two. The contested planet's fine ground
+// is internal/frontier's.
 
 // RadiusOf is a planet's radius, 0 for one nobody generates.
 func RadiusOf(planet string) float64 {
@@ -14,8 +15,6 @@ func RadiusOf(planet string) float64 {
 	case "tidemark", "cinderbank", "ilex":
 		return 1500
 	case "conflict":
-		return 2500
-	case "frontier":
 		return 5000 // its ground is internal/frontier's
 	}
 	return 0
@@ -33,22 +32,13 @@ func Generate(planet string, seed uint64) *Field {
 		return generateCinderbank(seed)
 	case "ilex":
 		return generateIlex(seed)
-	case "conflict":
-		return generateConflict(seed)
 	}
 	return nil
 }
 
-// Outposts are where the three factions hold ground on the contested planet, a
-// third of the way round from one another: under their stations.
-var Outposts = [3]Vec{{0, 1, 0}, {math.Sqrt(3) / 2, -.5, 0}, {-math.Sqrt(3) / 2, -.5, 0}}
-
-// city is how far out the ground of a capital is level, and town that of an
-// outpost; the zone files level the same again.
-const (
-	cityLevel = 290.0
-	townLevel = 260.0
-)
+// cityLevel is how far out the ground of a capital is level; the zone files
+// level the same again.
+const cityLevel = 290.0
 
 // build fills a field: height is metres over the datum in direction d, whose
 // distance from the pole over the ground is r. It is 0 around the sites.
@@ -117,32 +107,5 @@ func generateIlex(seed uint64) *Field {
 		water := 1 - smoothstep(.03, .115, vein+.02*grit)
 		lake := smoothstep(.61, .7, fbm(d, 6, 2, seed+3))
 		return h + (-6+1.5*grit-h)*math.Max(water, lake)
-	})
-}
-
-// The contested planet: torn ridges and craters around three basins.
-func generateConflict(seed uint64) *Field {
-	type crater struct {
-		at   Vec
-		r, h float64
-	}
-	var craters []crater
-	for i := range 34 {
-		k := int32(i)
-		z, a := 2*hash3(k, 1, 0, seed)-1, 2*math.Pi*hash3(k, 2, 0, seed)
-		s := math.Sqrt(1 - z*z)
-		craters = append(craters, crater{Vec{s * math.Cos(a), z, s * math.Sin(a)}, 160 + 260*hash3(k, 3, 0, seed), 14 + 26*hash3(k, 4, 0, seed)})
-	}
-	return build("conflict", seed, 0, townLevel, Outposts[:], func(d Vec, r float64) float64 {
-		roll, grit := fbm(d, 5, 4, seed), 2*fbm(d, 30, 3, seed+1)-1
-		ridge := 1 - math.Abs(2*fbm(d, 5.5, 4, seed+2)-1)
-		h := 6 + 90*math.Max(0, roll-.4) + 105*smoothstep(.76, .98, ridge) + 6*grit
-		for _, c := range craters {
-			t := 2500 * math.Acos(math.Max(-1, math.Min(1, d.Dot(c.at)))) / c.r
-			if t < 1.6 {
-				h += c.h * (smoothstep(.55, 1, t)*(1-smoothstep(1, 1.6, t))*1.2 - .9*(1-smoothstep(.45, .95, t)))
-			}
-		}
-		return h
 	})
 }

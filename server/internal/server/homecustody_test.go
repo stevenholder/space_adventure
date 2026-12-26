@@ -289,7 +289,7 @@ func TestHomeCustody(t *testing.T) {
 func TestHomeIssue(t *testing.T) {
 	const cell, lot = "ammo.cell", "L-1"
 	st := openTestStore(t)
-	ana := homePlayer(t, st, "frontier", "ana", 100)
+	ana := homePlayer(t, st, "conflict", "ana", 100)
 	var clerk sim.Vec
 	open := func(token string) *homeBook {
 		b := &homeBook{front: frontOn(t, st, token), st: st, side: "league"}
@@ -337,9 +337,9 @@ func TestHomeIssue(t *testing.T) {
 		FreightSpot: store.FreightSpot{Place: "cinderbank", State: freight.Home}}})
 	admit("a lot nobody made", "no_lot", "L-9", goods)
 	admit("a lot still at home", "no_lot", lot, goods)
-	put("cinderbank", store.FreightRow{Move: &store.FreightMove{ID: "m1", Lot: lot, Rev: 1, To: store.FreightSpot{Place: "frontier", State: freight.Pier}}})
+	put("cinderbank", store.FreightRow{Move: &store.FreightMove{ID: "m1", Lot: lot, Rev: 1, To: store.FreightSpot{Place: "conflict", State: freight.Pier}}})
 	admit("a lot on the pier", "not_here_yet", lot, goods)
-	put("frontier", store.FreightRow{Move: &store.FreightMove{ID: "m2", Lot: lot, Rev: 2, To: store.FreightSpot{Place: "frontier", State: freight.Capital}}})
+	put("conflict", store.FreightRow{Move: &store.FreightMove{ID: "m2", Lot: lot, Rev: 2, To: store.FreightSpot{Place: "conflict", State: freight.Capital}}})
 	admit("not what is in it", "not_as_sealed", lot, store.Stack{Item: cell, Qty: 61})
 	b.side = "compact"
 	admit("another faction's lot", "no_lot", lot, goods)
@@ -446,7 +446,7 @@ func TestHomeIssue(t *testing.T) {
 	// ---- two want the last 30
 	var two [2]*client
 	for i, name := range []string{"ben", "cy"} {
-		two[i] = b.join(homePlayer(t, st, "frontier", name, 75))
+		two[i] = b.join(homePlayer(t, st, "conflict", name, 75))
 		b.mu.Lock()
 		setFaction(two[i], b.side)
 		b.mu.Unlock()
@@ -479,8 +479,8 @@ func TestHomeIssue(t *testing.T) {
 		rank  int
 	}{{store.Stack{Item: "throw.frag", Qty: 1}, 25}, {rifle, 50}} {
 		id := at("L", 10+i)
-		put("frontier", store.FreightRow{Make: &store.FreightLot{ID: id, Faction: "league", Class: "arms", Qty: 1,
-			FreightSpot: store.FreightSpot{Place: "frontier", State: freight.Capital}}})
+		put("conflict", store.FreightRow{Make: &store.FreightLot{ID: id, Faction: "league", Class: "arms", Qty: 1,
+			FreightSpot: store.FreightSpot{Place: "conflict", State: freight.Capital}}})
 		r, err := b.admit(id, g.goods)
 		b.yes("admitted", r, err)
 		b.mu.Lock()
