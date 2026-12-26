@@ -14,6 +14,8 @@ Open the galleries with the neighboring folders intact. For HUD image export and
 
 Explore the [faction-neutral collection](Faction-Neutral-v1/README.md) for shared equipment, armor, weapons, ships, vehicles, civilian buildings and the story of a spare crate handle.
 
+Explore the [Miners’ Union](Miners-Union-v1/README.md) for field equipment, rescue armor, weapons, mining ships, vehicles, work sites and a dispute over the weight of an empty truck.
+
 Explore [pirates, raiders and the black market](Pirates-Raiders-v1/README.md) for salvaged gear, armor, weapons, ships, vehicles, hideouts and a dispute over twelve passengers recorded as freight.
 
 Explore [Vesper Grid](Vesper-Grid-v1/README.md) for portable power equipment, service armor, heritage weapons, ships, vehicles and exchanges, plus the story of the first emergency loan.
