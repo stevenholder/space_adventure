@@ -336,6 +336,7 @@ func NewSpace() (*Server, error) {
 		return nil, err
 	}
 	s.space = true
+	s.ferries.lines = nil // no line has an end out there
 	return s, nil
 }
 
@@ -1889,7 +1890,7 @@ func (s *Server) doCmd(c *client, req protocol.Cmd) protocol.CmdResult {
 	case protocol.OpRevive, protocol.OpExecute, protocol.OpGiveUp:
 		return s.softDeathCmd(c, req)
 	}
-	if s.inSpace() && (req.Opcode == protocol.OpDrop || req.Opcode == protocol.OpPlace) { // onto what?
+	if (req.Opcode == protocol.OpDrop || req.Opcode == protocol.OpPlace) && s.noGround(c) {
 		return protocol.CmdResult{Seq: req.Seq, Opcode: req.Opcode, Status: protocol.StatusRefused,
 			Data: encodeJSON(map[string]string{"reason": "no_ground"})}
 	}

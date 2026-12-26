@@ -23,8 +23,7 @@ import { play, until, sleep, sub, flyAlong, cruiseAlong, shipsOf, boardShip, sti
 const places = JSON.parse(readFileSync(new URL('../server/data/haven/system.json', import.meta.url))).places
 const space = places.find((p) => p.id === 'space')
 const CLEAR = 1250, SLOW = 81 // GDD
-const zones = [...places.filter((p) => p !== space).map((p) => ({ id: p.id, at: sub(p.origin, space.origin), enter: p.enter, r: p.enter + CLEAR })),
-  { id: 'the station', at: space.stations[0].pos, r: 1000 }]
+const zones = [...places.filter((p) => p !== space).map((p) => ({ id: p.id, at: sub(p.origin, space.origin), enter: p.enter, r: p.enter + CLEAR }))]
 const zone = (id) => zones.find((z) => z.id === id)
 const checks = []
 const children = []

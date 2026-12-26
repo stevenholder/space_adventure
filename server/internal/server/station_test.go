@@ -55,6 +55,12 @@ func TestHavenStation(t *testing.T) {
 	if !r.haven.safeAt([3]float64(deck)) {
 		t.Error("the deck is not safe")
 	}
+	// What is dropped there would lie on the ground far below.
+	for op, data := range map[uint16]string{protocol.OpDrop: `{"item":"ammo.cell","qty":1}`, protocol.OpPlace: `{"item":"structure.bench"}`} {
+		if got := r.haven.doCmd(r.haven.pilot(), protocol.Cmd{Opcode: op, Data: []byte(data)}); string(got.Data) != `{"reason":"no_ground"}` {
+			t.Errorf("command %#x on the deck: %d %s", op, got.Status, got.Data)
+		}
+	}
 
 	// The ship is put away at the station's kiosk and comes up by a lift of it.
 	port := r.haven.ports[slices.IndexFunc(r.haven.ports, func(p *port) bool { return p.ID == r.haven.stations[0].ID })]

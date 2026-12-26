@@ -764,7 +764,8 @@ server build the same from it.
   the planet that is. The stations of the other planets ([WORLDS](WORLDS.md)) are the same.
 - **Landing.** Slower than the bounce speed, engine off. The station turns a
   ship upright while its engine is off; with thrust the pilot has it back.
-- **Out of the seat** as anywhere over a planet. In open space it is refused.
+- **Out of the seat** onto the deck. A ship that lies with its way out over the edge lets
+  nobody out: it would be the ground 1,000 m below. In open space it is refused.
 - **The open side** holds people in and lets ships through.
 - **Safe**, without PvP or death drops.
 - **Open space has no station** and nobody is on foot there. Whoever has no ship, on signing in
@@ -777,7 +778,8 @@ server build the same from it.
   so nobody is stranded. When it leaves, another stands there a minute later. One
   that is empty and off its pad for a minute is removed, and so is a second empty
   one on a pad. It is never anybody's and never saved.
-- Dropping and placing are refused as in the rest of space.
+- Dropping and placing are refused with `no_ground`, as in open space: it would end up on
+  the planet below.
 
 `t55` flies two pilots there over the wire, cuts one line and sends the other
 home; `t54` docks the real client, walks, quits, comes back and flies home.

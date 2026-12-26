@@ -525,7 +525,7 @@ public partial class Boot
             Shot("1-leaving");
             if (Flag("-rigStation") && Arg("-rigCruise") == null)
             {
-                if (!await RigDock(Until, Shot)) { Fail("not at the station"); return; }
+                if (!await RigDock(Until, Shot)) { Fail($"not at the station, at {_ship.State.Pos.X:F0} {_ship.State.Pos.Y:F0} {_ship.State.Pos.Z:F0} at {_ship.State.Vel.Length:F0} m/s, seat {_seat}"); return; }
                 GD.Print("travel: PASS docked");
                 GetTree().Quit(0);
                 return;
