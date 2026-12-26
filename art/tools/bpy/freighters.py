@@ -51,12 +51,13 @@ _parts, _empties = {}, []
 # ---- nodes ---------------------------------------------------------------------------------------
 
 @contextlib.contextmanager
-def part(name, at, end, turn=None):
+def part(name, at, end=None, turn=None):
     """What is drawn inside is a node part.<name> with its origin at `at`, drawn where it rests; part.<name>.end is
-    where that node goes: at `end`, turned by turn = (axis, degrees)."""
+    where that node goes, if it moves: at `end`, turned by turn = (axis, degrees)."""
     old, sk.bm = sk.bm, bmesh.new()
     _parts['part.'+name] = (sk.bm, Vector(at))
-    empty(f'part.{name}.end', end, turn)
+    if end:
+        empty(f'part.{name}.end', end, turn)
     try:
         yield
     finally:
@@ -1128,11 +1129,10 @@ LAMPS = {'lift_rivet': dict(beacon=(0, 9.6, 15.95), nose=(0, 21.95, 5.0), belly=
 
 # ---- files -------------------------------------------------------------------------------------------------
 
-def build(key):
+def build(draw, lamps):
     """One level of detail as objects."""
-    draw, _, _ = SHIPS[key]
     draw()
-    for name, at in LAMPS[key].items():
+    for name, at in lamps.items():
         empty('lamp.'+name, at)
     objs, tris = [], 0
     for name, (bm, at) in [('body', (sk.bm, Vector()))]+list(_parts.items()):
@@ -1169,22 +1169,27 @@ def drop(objs):
 
 
 def export(key, look=None):
+    draw, name, text = SHIPS[key]
+    write(draw, name, f'ships/{key}', text, LAMPS[key], look, VIEWS[key.split('_')[0]])
+
+
+def write(draw, name, file, text, lamps={}, look=None, views=(), source='freighters.py'):
+    """The two levels of detail of what draw() draws, as art/<file>.glb and .lod1.glb, with their rows."""
     global FAR
-    _, name, text = SHIPS[key]
     for FAR, end, more in ((True, '.lod1', ', from afar'), (False, '', '')):
-        objs, tris = build(key)
-        path = sk.art/f'ships/{key}{end}.glb'
+        objs, tris = build(draw, lamps)
+        path = sk.art/f'{file}{end}.glb'
         tex = fk._write(path, objs)
-        fk._rows.append(dict(id=name+end, file=f'ships/{key}{end}.glb', tris=fk._count(path), license='CC0', source='tools/bpy/freighters.py',
+        fk._rows.append(dict(id=name+end, file=f'{file}{end}.glb', tris=fk._count(path), license='CC0', source='tools/bpy/'+source,
                              description=text+more+'.', author='Space Adventure', pbr=True, textures=sorted(tex)))
-        print(f'SHIP {name}{end}: {tris} triangles, {len(objs)} nodes')
+        print(f'BUILT {name}{end}: {tris} triangles, {len(objs)} nodes')
         if look and (not end or '--far' in sys.argv):
-            pictures(key, look, objs, end)
+            pictures(Path(file).name, look, objs, end, views)
         drop(objs)
     fk._rows.reverse()
 
 
-def pictures(key, folder, objs, end):
+def pictures(key, folder, objs, end, views):
     """Quick looks by Eevee: for the maker's eye, not for the game's light."""
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_EEVEE_NEXT'
@@ -1205,7 +1210,7 @@ def pictures(key, folder, objs, end):
         scene.camera = cam
     cam = scene.camera
     ends = {o.name[:-4]: o for o in objs if o.name.endswith('.end')}
-    for name, eye, to, fov, moved in VIEWS[key.split('_')[0]]:
+    for name, eye, to, fov, moved in views:
         rest = {}
         for o in objs:
             if o.name in ends and moved:

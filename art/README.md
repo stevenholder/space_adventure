@@ -967,6 +967,17 @@ thousand rays, out of the hold and in from 300 m: none may meet the back of a fa
 
 Judge it in the client: `-shuttleCapture /absolute/folder -shuttle ship.lift.rivet` (or `ship.carrier.rivet`).
 
+### The sealed lots they carry
+
+`tools/bpy/lots.py` (run the same way; `ammo armor weapon heavy`, `--look <folder>`) builds `struct.freight.lot.ammo`,
+`.armor` and `.weapon`: a pallet of 2.4 x 1.1 m, its long side along X, with six crates two high, at most 1.5 m, so that it
+fits a rack's deck. What is in it can be told without its colour: cubes on posts with three rounds on them, eight-sided
+chests with a shield, long cases with a long arm. `part.crate.1` to `3` stand on the pallet and `4` to `6` on them; a lot of
+fewer hides them from 6 down. `struct.freight.heavy` is one heavy piece under a strapped cover, 4.4 x 12 m along Z and
+2.8 m high; it stands at 0.75 m on `struct.home.cradle`. Each has a `.lod1`. The client (`LotPallet` in
+`Game/Cargo.cs`) makes one mesh of each kind, number and level, so a full rack is few draws. `tools/freighters.mjs`
+measures the lots too, with one crate up to six.
+
 ## The freight truck
 
 `tools/bpy/truck.py` (`--draft`, `--fast`) builds `vehicle.truck.neutral.v1`: six wheels, a cab modelled inside and

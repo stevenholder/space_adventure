@@ -206,5 +206,29 @@ for (const row of manifest.assets) {
     check(id, "the bulkhead's solid is at the bulkhead", Math.abs(m - r) < 0.3, `model ${m.toFixed(2)}, solid ${r.toFixed(2)}`);
   }
 }
-console.log(failed ? `freighters: ${failed} FAILED` : `freighters: ${ships} files, all as the contract says`);
+// The lots (docs/INTERPLANETARY.md "What is drawn"): so high that they fit a rack, and any number of crates looks whole.
+const LOTS = {
+  "struct.freight.lot": { envelope: box([-1.2, 1.2], [0, 1.5], [-0.57, 0.57]), crates: true },
+  "struct.freight.heavy": { envelope: box([-2.2, 2.2], [0, 2.8], [-6, 6]), crates: false },
+};
+let lots = 0;
+for (const row of manifest.assets) {
+  const kind = Object.keys(LOTS).find((k) => row.id.startsWith(k));
+  if (!kind) continue;
+  lots++;
+  const { envelope: [a, b], crates } = LOTS[kind], id = row.id, tris = triangles((await io.read(resolve(art, row.file))).getRoot(), false);
+  const all = (f, i) => f(...tris.flatMap((t) => [t[1][i], t[2][i], t[3][i]]));
+  const lo = [0, 1, 2].map((i) => all(Math.min, i)), hi = [0, 1, 2].map((i) => all(Math.max, i));
+  check(id, "inside the envelope, on the floor", lo.every((v, i) => v >= a[i] - ENVELOPE) && hi.every((v, i) => v <= b[i] + ENVELOPE) && Math.abs(lo[1]) < 0.01,
+    `${lo.map((v) => v.toFixed(2))} to ${hi.map((v) => v.toFixed(2))}`);
+  const crate = (n) => tris.filter((t) => t[0] === `part.crate.${n}`), low = (n) => Math.min(...crate(n).flatMap((t) => [t[1][1], t[2][1], t[3][1]]));
+  if (!crates) continue;
+  const six = [1, 2, 3, 4, 5, 6];
+  check(id, "part.crate.1 to 3 stand on the pallet, 4 to 6 on them", six.every((n) => crate(n).length > 0 && (n <= 3) === (low(n) < 0.3)));
+  for (const n of six) {
+    const bad = leaks(tris.filter((t) => !t[0].startsWith("part.crate.") || +t[0].slice(11) <= n), [0, 0.5, 0], 400, { far: 20 });
+    check(id, `nobody sees through it with ${n} crates`, !bad.length, `${bad.length} of 400 rays; ${bad.slice(0, 3).join("; ")}`);
+  }
+}
+console.log(failed ? `freighters: ${failed} FAILED` : `freighters: ${ships} ships and ${lots} lots, all as the contract says`);
 process.exit(failed ? 1 : 0);

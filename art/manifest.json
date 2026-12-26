@@ -45939,6 +45939,108 @@
       "description": "A stretch of salt pan, 20 by 16 m: a dull crust in plates of every size, thin and torn at the edge, gone into the dust there, from afar",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "struct.freight.heavy",
+      "file": "structs/freight_heavy.glb",
+      "tris": 1330,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A heavy piece as freight, 4.4 x 12 m along Z, 2.8 m high: a tracked machine under a strapped cover on its own skids. It stands at 0.75 m on struct.home.cradle.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.freight.heavy.lod1",
+      "file": "structs/freight_heavy.lod1.glb",
+      "tris": 214,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A heavy piece as freight, 4.4 x 12 m along Z, 2.8 m high: a tracked machine under a strapped cover on its own skids. It stands at 0.75 m on struct.home.cradle, from afar.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_cloth.jpg",
+        "tex/frontier_cloth_n.jpg",
+        "tex/frontier_cloth_r.jpg",
+        "tex/frontier_steel.jpg",
+        "tex/frontier_steel_n.jpg",
+        "tex/frontier_steel_r.jpg"
+      ]
+    },
+    {
+      "id": "struct.freight.lot.armor",
+      "file": "structs/freight_lot_armor.glb",
+      "tris": 1050,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A lot of armour, 2.4 x 1.1 m along X: a pallet with six sealed transit crates, two high (eight-sided chests, blue seals, a shield). Nodes part.crate.1 to 6, the lower three first: hide the missing ones from 6 down.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": []
+    },
+    {
+      "id": "struct.freight.lot.armor.lod1",
+      "file": "structs/freight_lot_armor.lod1.glb",
+      "tris": 384,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A lot of armour, 2.4 x 1.1 m along X: a pallet with six sealed transit crates, two high (eight-sided chests, blue seals, a shield). Nodes part.crate.1 to 6, the lower three first: hide the missing ones from 6 down, from afar.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": []
+    },
+    {
+      "id": "struct.freight.lot.ammo.lod1",
+      "file": "structs/freight_lot_ammo.lod1.glb",
+      "tris": 264,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A lot of ammunition, 2.4 x 1.1 m along X: a pallet with six sealed transit crates, two high (cubes on posts, amber seals, three rounds). Nodes part.crate.1 to 6, the lower three first: hide the missing ones from 6 down, from afar.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": []
+    },
+    {
+      "id": "struct.freight.lot.ammo",
+      "file": "structs/freight_lot_ammo.glb",
+      "tris": 1446,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A lot of ammunition, 2.4 x 1.1 m along X: a pallet with six sealed transit crates, two high (cubes on posts, amber seals, three rounds). Nodes part.crate.1 to 6, the lower three first: hide the missing ones from 6 down.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": []
+    },
+    {
+      "id": "struct.freight.lot.weapon.lod1",
+      "file": "structs/freight_lot_weapon.lod1.glb",
+      "tris": 408,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A lot of weapons, 2.4 x 1.1 m along X: a pallet with six sealed transit crates, two high (long cases on edge, red seals, a long arm). Nodes part.crate.1 to 6, the lower three first: hide the missing ones from 6 down, from afar.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": []
+    },
+    {
+      "id": "struct.freight.lot.weapon",
+      "file": "structs/freight_lot_weapon.glb",
+      "tris": 1440,
+      "license": "CC0",
+      "source": "tools/bpy/lots.py",
+      "description": "A lot of weapons, 2.4 x 1.1 m along X: a pallet with six sealed transit crates, two high (long cases on edge, red seals, a long arm). Nodes part.crate.1 to 6, the lower three first: hide the missing ones from 6 down.",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": []
     }
   ],
   "palettes": {
