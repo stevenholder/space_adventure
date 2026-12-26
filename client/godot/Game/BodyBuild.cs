@@ -216,9 +216,6 @@ namespace SpaceAdventure.Game
                 if (Frame != 'C' && wearer != null && mi.Name.ToString().Contains("__pauldron"))
                     for (int j = 0; j < to.Length; j++)
                         to[j] += new Vector3(Math.Sign(to[j].X) * .003f, .006f, 0);
-                if (scout && part.Contains("__helmet"))
-                    for (int k = 0; k < to.Length; k++)
-                        to[k].X += Math.Sign(to[k].X) * .006f * (1 - Mathf.SmoothStep(1.54f, 1.58f, to[k].Y));
 
                 int[] bones = joints.ToArray();
                 float[] shares = weights.ToArray();

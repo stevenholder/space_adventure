@@ -918,6 +918,20 @@ before splitting paint seams. Hair uses the same fit when equipped. To
 review the final silhouette, capture the fitted player in the client.
 The source GLB and the baked sculpt alone show the original crown.
 
+The client fits worn player meshes in `HeadgearFit`. Parted, Long and
+Buns use the distant head indices to line the gaps between locks with
+the same hair material. The beard follows each preset's jaw and lip
+height. Long blends the tips toward `neck_01` and `spine_03`. Each
+helmet covers the whole `hair/hair` slot, including secondary surfaces.
+
+Scout and Bulwark use the underside grid of `armor_trim` and the sloping
+upper row of the `armor_boot` gasket to fit the opening around the neck.
+If the helmet loft changes in `armor_fit.py`, check those two boundaries
+in the client. View the neck from behind during the crawl, then examine
+the profile during sprint and revival. The Raider nape uses the neck
+joint without the pressure seal. The client self-test checks that all
+hair surfaces hide and their materials return after unequipping.
+
 ### Playable skin base colour
 
 After the UV bake, run `python art/tools/bpy/colonist_base_colour.py` from

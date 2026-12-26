@@ -230,7 +230,8 @@ namespace SpaceAdventure.Game
             EntityViews.Dress(reg, x => x, b, worn, drawn, nodes);
             Check("feet: boots off, the feet draw again", Bare() && !nodes.ContainsKey("feet"));
             // Hair under a helmet: the helmet covers hair/hair, on a body that is not the first instance.
-            foreach (string body in new[] { "char.player", "char.player.f", "char.ubc", "char.ubc.f" })
+            foreach (string body in new[] { "char.player", "char.player.f", "char.ubc", "char.ubc.f",
+                BodyBuild.Preset('B').Id, BodyBuild.Preset('C').Id, BodyBuild.Preset('D').Id })
             {
                 Node3D h = Load(body);
                 var hw = new Dictionary<string, string> { ["hair"] = "hair.long" };
@@ -241,18 +242,30 @@ namespace SpaceAdventure.Game
                     hw["hair"] = id == "hair.none" ? "" : id;
                     EntityViews.Dress(reg, x => x, h, hw, hd, hn);
                     Check($"hair: {id} on {body}", id == "hair.none" ? !hn.ContainsKey("hair")
-                        : reg.Has(id + "@" + body) && hn.ContainsKey("hair"));
+                        : reg.Has(id + "@" + BodyBuild.Asset(body)) && hn.ContainsKey("hair"));
                 }
-                hw["hair"] = "hair.fade";
-                hw["head"] = "armor.helmet.scout";
-                EntityViews.Dress(reg, x => x, h, hw, hd, hn);
-                var names = new List<string>(); bool hidden = false;
-                foreach (MeshInstance3D mi in (hn.TryGetValue("hair", out Node3D hp) ? AssetRegistry.Descendants<MeshInstance3D>(hp) : System.Array.Empty<MeshInstance3D>()))
+                foreach (var style in new[] { "hair.fade", "hair.sweep", "hair.long" })
                 {
-                    names.Add(mi.Name);
-                    for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++) hidden |= mi.GetSurfaceOverrideMaterial(i) is ShaderMaterial sm && sm.Shader.Code.Contains("POSITION = vec4(2.0");
+                    hw["hair"] = style;
+                    EntityViews.Dress(reg, x => x, h, hw, hd, hn);
+                    var before = new List<(MeshInstance3D mesh, int index, Material original)>();
+                    if (hn.TryGetValue("hair", out var hp))
+                        foreach (var mi in AssetRegistry.Descendants<MeshInstance3D>(hp))
+                            for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+                                before.Add((mi, i, mi.GetSurfaceOverrideMaterial(i)));
+                    foreach (string helmet in new[] { "scout", "raider", "bulwark" })
+                    {
+                        hw["head"] = "armor.helmet." + helmet;
+                        EntityViews.Dress(reg, x => x, h, hw, hd, hn);
+                        Check($"hair: {helmet} covers all of {style} on {body}", before.Count > 0 &&
+                            before.TrueForAll(s => s.mesh.GetSurfaceOverrideMaterial(s.index) is ShaderMaterial sm &&
+                                sm.Shader.Code.Contains("POSITION = vec4(2.0")));
+                        hw["head"] = "";
+                        EntityViews.Dress(reg, x => x, h, hw, hd, hn);
+                        Check($"hair: removing {helmet} restores {style} on {body}",
+                            before.TrueForAll(s => s.mesh.GetSurfaceOverrideMaterial(s.index) == s.original));
+                    }
                 }
-                Check($"hair: a helmet hides the hair on {body} (hair meshes: {string.Join(",", names)})", hidden);
             }
             // An undersuit is a second skin over everything but head and hands, and comes off again without a trace.
             foreach (string body in new[] { "char.player", "char.player.f", BodyBuild.Preset('B').Id, BodyBuild.Preset('C').Id, BodyBuild.Preset('D').Id })

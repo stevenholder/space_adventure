@@ -687,11 +687,14 @@ namespace SpaceAdventure.Game
                 Node3D piece = assets.AttachSkinned(id, skeleton);
                 if (piece == null) continue;
                 if (kv.Key == "under") assets.Clothe(piece, cloth);
-                if (kv.Key == "hair" && model.HasMeta("build"))
-                    CrownFit.FitHair(piece, BodyBuild.Parse((string)model.GetMeta("build")).Frame);
-                bool scout = cloth is "armor.suit.scout" or "armor.legs.scout" or "armor.helmet.scout";
-                if (model.HasMeta("build") && (kv.Key is "chest" or "legs" or "back" or "feet" or "under" || scout && kv.Key == "head"))
-                    BodyBuild.Parse((string)model.GetMeta("build")).Fit(piece, model, scout);
+                if (model.HasMeta("build"))
+                {
+                    var build = BodyBuild.Parse((string)model.GetMeta("build"));
+                    if (kv.Key is "hair" or "head")
+                        HeadgearFit.Fit(piece, model, cloth, build);
+                    else if (kv.Key is "chest" or "legs" or "back" or "feet" or "under")
+                        build.Fit(piece, model, cloth is "armor.suit.scout" or "armor.legs.scout");
+                }
                 nodes[kv.Key] = piece;
                 // The local body (GDD "First-person body, in the world")
                 // draws what is worn on the chest, back, legs and feet
@@ -764,7 +767,10 @@ namespace SpaceAdventure.Game
                 string[] names = assets.Surfaces(wearer, mi.Name);
                 if (names == null || mi.Mesh == null) continue;
                 if (mi.Name == "arms") Sleeve(mi, Array.IndexOf(names, "skin"), skeleton, sleeves);
-                for (int i = 0; i < mi.Mesh.GetSurfaceCount() && i < names.Length; i++)
+                // The wearable hair slot has one coverage key even when the
+                // attached style has multiple materials or a scalp lining.
+                bool hair = mi.Name == "hair";
+                for (int i = 0; i < mi.Mesh.GetSurfaceCount() && (hair || i < names.Length); i++)
                 {
                     // Remember what the surface drew with before it was ever
                     // hidden, and put exactly that back: null would fall back
@@ -780,7 +786,8 @@ namespace SpaceAdventure.Game
                     }
                     Variant v = mi.GetMeta(key);
                     var baseMat = v.VariantType == Variant.Type.Object ? v.As<Material>() : null;
-                    mi.SetSurfaceOverrideMaterial(i, covered.Contains(mi.Name + "/" + names[i]) ? Hidden : baseMat);
+                    string surface = hair ? "hair/hair" : mi.Name + "/" + names[i];
+                    mi.SetSurfaceOverrideMaterial(i, covered.Contains(surface) ? Hidden : baseMat);
                 }
             }
         }

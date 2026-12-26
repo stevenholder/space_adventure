@@ -8,6 +8,7 @@ namespace SpaceAdventure.Game
     {
         private static Vector3 Offset(Vector3 p, char frame)
         {
+            if (p.Y <= 1.651f) return Vector3.Zero;
             bool curvy = frame == 'C';
             bool husky = frame == 'D';
             float top = curvy ? 1.761f : 1.765f;
@@ -31,7 +32,10 @@ namespace SpaceAdventure.Game
                 -forward * high * depth - back * rear);
         }
 
-        public static void Apply(Godot.Collections.Array arrays, char frame)
+        public static void Apply(Godot.Collections.Array arrays, char frame) =>
+            Deform(arrays, p => Offset(p, frame));
+
+        internal static void Deform(Godot.Collections.Array arrays, System.Func<Vector3, Vector3> displacement)
         {
             var pos = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
@@ -41,13 +45,12 @@ namespace SpaceAdventure.Game
             for (int i = 0; i < pos.Length; i++)
             {
                 var p = pos[i];
-                if (p.Y <= 1.651f) continue;
-                var offset = Offset(p, frame);
+                var offset = displacement(p);
                 if (offset == Vector3.Zero) continue;
                 pos[i] += offset;
                 // Transform the authored shading frame with the same local
                 // derivative on either side of a paint or material seam.
-                Vector3 Axis(Vector3 dir) => dir + (Offset(p + step * dir, frame) - offset) / step;
+                Vector3 Axis(Vector3 dir) => dir + (displacement(p + step * dir) - offset) / step;
                 var jacobian = new Basis(Axis(Vector3.Right), Axis(Vector3.Up), Axis(Vector3.Back));
                 normals[i] = (jacobian.Inverse().Transposed() * normals[i]).Normalized();
                 if (tangent == null) continue;
@@ -58,27 +61,6 @@ namespace SpaceAdventure.Game
             arrays[(int)Mesh.ArrayType.Vertex] = pos;
             arrays[(int)Mesh.ArrayType.Normal] = normals;
             if (tangent != null) arrays[(int)Mesh.ArrayType.Tangent] = tangent;
-        }
-
-        public static void FitHair(Node3D hair, char frame)
-        {
-            foreach (var part in AssetRegistry.Descendants<MeshInstance3D>(hair))
-            {
-                if (part.Mesh is not ArrayMesh source) continue;
-                part.Mesh = AssetRegistry.Cut(source, "crown." + frame, () =>
-                {
-                    var fitted = new ArrayMesh();
-                    for (int i = 0; i < source.GetSurfaceCount(); i++)
-                    {
-                        var arrays = source.SurfaceGetArrays(i);
-                        Apply(arrays, frame);
-                        fitted.AddSurfaceFromArrays(source.SurfaceGetPrimitiveType(i), arrays);
-                        fitted.SurfaceSetName(i, source.SurfaceGetName(i));
-                        fitted.SurfaceSetMaterial(i, source.SurfaceGetMaterial(i));
-                    }
-                    return fitted;
-                });
-            }
         }
     }
 }

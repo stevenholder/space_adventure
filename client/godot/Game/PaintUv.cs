@@ -39,6 +39,11 @@ namespace SpaceAdventure.Game
         private static readonly Lazy<PaintUv> Female = new(() => new PaintUv("Colonist.player_f.uv"));
         public static PaintUv For(char frame) => (frame == 'C' ? Female : Male).Value;
 
+        // The close and distant head share the same split vertex buffer.
+        public ReadOnlySpan<int> DistantHead(int index, int vertexCount) =>
+            surfaces.TryGetValue(("head", index), out var s) && s.Coordinates.Length == vertexCount
+                ? s.Far : ReadOnlySpan<int>.Empty;
+
         private PaintUv(string resource)
         {
             using var packed = typeof(PaintUv).Assembly.GetManifestResourceStream(resource);
