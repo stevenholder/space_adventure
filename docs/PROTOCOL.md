@@ -103,6 +103,7 @@ and `action`. The server determines the character and place instance.
 | `0x0019` | `snapshot_delta` | S→C | "Snapshots that carry only what changed" below. Only to a client that connected with `?delta=1`, instead of `snapshot` |
 | `0x001A` | `pack` | S→C | UTF-8 JSON through end of frame, before `terrain`: the file with a place's ground, water, colliders and props ([FRONTIER.md](FRONTIER.md) "The world file"). Only to a client that connected with `?pack=1` |
 | `0x001B` | `war` | S→C | UTF-8 JSON through end of frame. The supply war of the Contested Frontier: the whole of it on joining, then at most once a second what changed. Only to a client that connected with `?war=1` ([FRONTIER-WAR.md](FRONTIER-WAR.md) "On the wire") |
+| `0x001C` | `freight` | S→C | UTF-8 JSON through end of frame. The sealed lots of the player's own faction between the worlds: all of them on joining, then at most once a second what changed. Only to a client that connected with `?freight=1`, from a server that runs with `SA_FREIGHT` ([INTERPLANETARY.md](INTERPLANETARY.md) "On the wire") |
 
 `entity` (inside `snapshot`) — **54 bytes, fixed**:
 
@@ -995,7 +996,9 @@ as `[x, y, z, half x, half y, half z]` from the middle of the floor. The floor l
 line from the place's middle through `pos`; x is to its east and z to its north. In open space the client
 takes its colliders from here, and the `colliders` frame that lists the
 same boxes may be ignored. A station over a planet has its boxes in that planet's
-`colliders` alone, and no `solids` here.
+`colliders` alone, and no `solids` here. It may also have `floors: [[x, z, half x, half z], …]` (more floors at the height of the
+deck, which both simulations have to know), `pieces: [{name, asset, at, yaw}, …]` and `lights: [[x, y, z, range, strength], …]`
+(what the client draws; `docs/WORLDS.md` "Stations").
 
 Phase 11.7 adds, additively: `equip_slots` (the ordered slot set the character panel draws and `equip` validates against), `inv_slots`, and per item `desc`, `armor:{value}`, `weapon:{damage,fire_interval,magazine,max_range,…}` for tooltips and the stats block.
 
@@ -1246,6 +1249,10 @@ one. When the owner changes, `despawn` and
 - Event `0x000F` `worn` has a slot `faction` too: `faction=league`, `faction=` for none.
   To everybody when it changes, and after a player's `spawn` with their other looks when
   they have one. It is no piece of clothing, and a client that does not know it hangs nothing.
+- Event `0x0021` `load`: `u16 supply | u16 raw`, the cases of freight in the hold of the vehicle
+  `entity_id`. To everybody who sees it, right after its `spawn` if there are any, and within 0.3 s of
+  every change; `0, 0` is an empty one. What else is in the hold is not told. Visual only: a client
+  that does not know it draws an empty bed.
 - Event `0x001D` `drag`, to everybody in the place and to who joins: `entity_id`
   drags the player in `data`, `u32 target`; 0: it has let go.
 - Event `0x001C` `act`, to everybody in the place: `entity_id` does something its row

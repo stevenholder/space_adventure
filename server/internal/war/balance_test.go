@@ -393,6 +393,17 @@ func TestFrontierBalance(t *testing.T) {
 		s := day(t, "empty", seed, hours, nil)
 		runs = append(runs, s)
 		t.Logf("seed %d: trace %s, %d rows, ends %s", seed, s.digest, s.r.seq, fronts(s.r.w))
+		held := map[string]int{}
+		for _, p := range s.r.w.Places {
+			held[p.Owner]++
+		}
+		few, many := len(s.r.w.Places), 0
+		for _, f := range s.r.w.Rules.Factions {
+			few, many = min(few, held[f]), max(many, held[f])
+		}
+		if many-few > 1 {
+			t.Errorf("seed %d: without a player the factions end with %v places", seed, held)
+		}
 	}
 	if again := day(t, "empty", runs[0].r.seed, hours, nil); again.digest != runs[0].digest {
 		t.Errorf("seed %d is %s the first time and %s the second", again.r.seed, runs[0].digest, again.digest)

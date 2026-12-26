@@ -550,7 +550,7 @@ namespace SpaceAdventure.Game.UI
             scroll.AddChild(create);
             create.AddChild(FieldLabel("NAME"));
             _name = new LineEdit { PlaceholderText = "3–16 letters, digits, space - '", MaxLength = 16, CustomMinimumSize = new Vector2(0, 60) };
-            _name.AddThemeFontSizeOverride("font_size", 26);
+            GameUI.FontSize(_name,26);
             if (Styles.Display != null) _name.AddThemeFontOverride("font", Styles.Display);
             _name.AddThemeColorOverride("font_color", Styles.Cream);
             _name.AddThemeColorOverride("font_placeholder_color", new Color(Styles.Dust, 0.9f));
@@ -631,7 +631,7 @@ namespace SpaceAdventure.Game.UI
             confirm.AddChild(_confirmLine);
             var confirmRow = Styles.Row(10);
             var yes = Styles.Button("CONFIRM", true, onConfirmDelete);
-            yes.AddThemeFontSizeOverride("font_size", 22);
+            GameUI.FontSize(yes,22);
             yes.CustomMinimumSize = new Vector2(0, 56);
             confirmRow.AddChild(Styles.Grow(yes));
             var keep = Secondary("KEEP", 22, 56, onKeep);
@@ -872,7 +872,7 @@ namespace SpaceAdventure.Game.UI
         private static Button Primary(string text, int size, int height, Action onPressed)
         {
             var b = Styles.Button(text, false, onPressed);
-            b.AddThemeFontSizeOverride("font_size", size);
+            GameUI.FontSize(b,size);
             b.CustomMinimumSize = new Vector2(0, height);
             b.AddThemeColorOverride("font_disabled_color", Styles.Dust);
             b.AddThemeStyleboxOverride("disabled", Flat(Styles.Steel, Styles.Ink, 3));
@@ -882,7 +882,7 @@ namespace SpaceAdventure.Game.UI
         /// <summary>The form's small Danger DELETE, CANCEL's size.</summary>
         private static Button Small(Button b)
         {
-            b.AddThemeFontSizeOverride("font_size", 16);
+            GameUI.FontSize(b,16);
             b.CustomMinimumSize = new Vector2(180, 40);
             return b;
         }
@@ -891,7 +891,7 @@ namespace SpaceAdventure.Game.UI
         internal static Button Secondary(string text, int size, int height, Action onPressed)
         {
             var b = Styles.Button(text, false, onPressed);
-            b.AddThemeFontSizeOverride("font_size", size);
+            GameUI.FontSize(b,size);
             b.CustomMinimumSize = new Vector2(0, height);
             foreach (string s in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
                 b.AddThemeColorOverride(s, Styles.Cream);
@@ -906,7 +906,7 @@ namespace SpaceAdventure.Game.UI
         private static Button Toggle(string text, Action onPressed)
         {
             var b = Styles.Button(text, false, onPressed);
-            b.AddThemeFontSizeOverride("font_size", 24);
+            GameUI.FontSize(b,24);
             b.FocusMode = Control.FocusModeEnum.All;
             b.SetMeta("on", -1);
             return b;

@@ -52,6 +52,7 @@ const CELL = 4.0;
 const CELL_MARGIN = 0.45;
 
 const BUDGETS = [
+  [/^freight\..*\.load$/, 700],                            // the same, up to 96 at once on a truck's bed
   [/^freight\./, 9000],                                    // a case of the supply war (docs/visual/ITEM_SET.md)
   [/^char\.player(\.f)?$/, 15000],
   [/^char\./, 9000],
@@ -88,6 +89,9 @@ const BUDGETS = [
   [/^veg\./, 160],
   [/^struct\.haven\./, 25000], // Haven Port as shipped (#282, #329): the market 24,756, the apron 14,712
   [/^struct\.mast\./, 3500], // GDD: the dish alone is 3.3k
+  [/^struct\.home\..*\.lod1$/, 7500],     // a home station's pier and annex: one of each at a station
+  [/^struct\.home\.\w+_(pier|annex)$/, 60000],
+  [/^struct\.home\./, 14000],
   [/^struct\./, 1500],
   [/^prop\.dock$/, 3000], // the 6 m dock pad + gantry (Phase 24), composed of MegaKit pieces
   // Phase 25 wave 2, decided per id (the camp props from the kits): the
@@ -243,7 +247,7 @@ const NODE_CONTRACTS = {
   "ship.scout.rivet": SCOUT,
   "ship.scout.lumen": SCOUT,
   "vehicle.rover.v2": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.rl", "wheel.rr"] },
-  "vehicle.truck.neutral.v1": { nodes: ["cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.ml", "wheel.mr", "wheel.rl", "wheel.rr"] },
+  "vehicle.truck.neutral.v1": { nodes: ["load", "cockpit", "seat.driver", "seat.passenger.0", "wheel.fl", "wheel.fr", "wheel.ml", "wheel.mr", "wheel.rl", "wheel.rr"] },
   // Phase 32: every gun carries its attachment sockets (long guns an under
   // rail too); the client parents att.* on them by name.
   "weapon.pulse": { nodes: ["grip", "muzzle", "fore", "sight", "front", "irons", "magazine", ...LONG_SOCKETS] },

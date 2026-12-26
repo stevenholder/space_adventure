@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +22,8 @@ import (
 	"space-adventure/server/internal/store"
 	"space-adventure/server/internal/terrain"
 	"space-adventure/server/internal/war"
+
+	"github.com/gorilla/websocket"
 )
 
 // front is the frontier with one player on it, whose place and side a test sets.
@@ -28,6 +32,9 @@ type front struct {
 	t  *testing.T
 	c  *client
 	at sim.Vec // where the player is held
+
+	heard sync.Mutex
+	loads map[uint32]load // the last `load` they were told of each vehicle
 }
 
 func newFront(t *testing.T) *front { return frontOn(t, nil, "") }
@@ -52,12 +59,32 @@ func frontOn(t *testing.T, st *store.Store, token string) *front {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &front{Server: s, t: t}
+	f := &front{Server: s, t: t, loads: map[uint32]load{}}
 	ws.conn.SetReadDeadline(time.Time{}) // the join's own; the test may take longer
-	go func() {                          // somebody who does not listen is dropped
+	ws.conn.SetWriteDeadline(time.Time{})
+	go func() { // somebody who does not listen is dropped
 		for {
-			if _, _, err := ws.conn.ReadMessage(); err != nil {
+			_, data, err := ws.conn.ReadMessage()
+			if err != nil {
 				return
+			}
+			if typ, body, err := protocol.DecodeFrame(data); err == nil && typ == protocol.MsgEvent {
+				if ev, err := protocol.DecodeEvent(body); err == nil && ev.EventID == protocol.EventLoad && len(ev.Data) == 4 {
+					f.heard.Lock()
+					f.loads[ev.EntityID] = load{binary.LittleEndian.Uint16(ev.Data), binary.LittleEndian.Uint16(ev.Data[2:])}
+					f.heard.Unlock()
+				}
+			}
+		}
+	}()
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop) })
+	go func() { // and so is who says nothing (silentTimeout), however slow the machine is
+		for ws.conn.WriteMessage(websocket.BinaryMessage, protocol.EncodePing(protocol.Ping{})) == nil {
+			select {
+			case <-stop:
+				return
+			case <-time.After(silentTimeout / 5):
 			}
 		}
 	}()
@@ -205,6 +232,43 @@ func TestConvoyDrives(t *testing.T) {
 	f.run(20, nil)
 	if len(f.war.convoys) != 0 || f.world.Ents[driver] != nil {
 		t.Fatal("it is still there")
+	}
+}
+
+// Who sees a truck sees how many cases are in its hold, and every change of it.
+func TestLoadIsSeen(t *testing.T) {
+	f := newFront(t)
+	j := f.job(false, "C0", f.next("C0"))
+	j.Good, j.Cases, j.At = war.Raw, 13, 100
+	f.at = f.beside(j, 160, 40)
+	var c *convoy
+	f.run(200, func(int) bool { c = f.war.convoys[j.ID]; return c != nil })
+	if c == nil {
+		t.Fatal("no truck")
+	}
+	truck, escort := c.cars[0].ent.ID, c.cars[1].ent.ID
+	told := func(want load) {
+		t.Helper()
+		f.run(12, nil)
+		eventually(t, "told of "+fmt.Sprint(want), func() bool {
+			f.heard.Lock()
+			defer f.heard.Unlock()
+			return f.loads[truck] == want
+		})
+	}
+	told(load{0, 13})
+	f.mu.Lock()
+	c.cars[0].Stacks = append(c.cars[0].Stacks[:0:0], store.Stack{Item: "freight.raw", Qty: 4}, store.Stack{Item: "freight.supply", Qty: 2}, store.Stack{Item: "mat.scrap", Qty: 9})
+	f.mu.Unlock()
+	told(load{2, 4})
+	f.mu.Lock()
+	c.cars[0].Stacks = store.Stacks{}
+	f.mu.Unlock()
+	told(load{})
+	f.heard.Lock()
+	defer f.heard.Unlock()
+	if _, ok := f.loads[escort]; ok {
+		t.Error("told of the load of a car without one")
 	}
 }
 

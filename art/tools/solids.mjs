@@ -9,7 +9,8 @@
  * fewer than two doors, or with a spot under its roof that sees every way in; a missing or heavy lod1.
  *
  * The server cannot read art/: --write puts them all into server/data/frontier/solids/<kit>.json, and a
- * run without it fails when those are not the models'.
+ * run without it fails when those are not the models'. The home stations' pieces (`home`) are in no town:
+ * theirs go into server/data/station_solids.json.
  *
  * Usage: node tools/solids.mjs [id ...] [--floor=4.2] [--write] | --selftest        (from art/)
  * --floor draws where a body can walk at that height: . yes, o it fits but cannot get there, # no.
@@ -19,7 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const art = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const KIT = /^struct\.(compact|league|assembly|common|wild)\./;
+const KIT = /^struct\.(compact|league|assembly|common|wild|home)\./;
 const POINT = /^((door|bay|stock|post|work)(\.\d+)?|capture|spawn|roof)$/;
 const DOOR = [1.4, 2.4], BAY = [5.0, 4.6], TRUCK = [2.8, 8], STEEP = 35.2;
 const CELL = 0.25, STEP = 0.3, R = 0.33, SMALL = 3000;
@@ -214,8 +215,11 @@ if (!process.argv.includes("--selftest")) {
       if (doc.id !== row.id) found.push(`its solids file says ${doc.id}`);
       found.push(...problems(doc, floor && +floor));
       const r = (v) => +v.toFixed(3);
+      // Of length 1 to a ten millionth: the step asks whether feet are over a top to a millionth of a metre, and with
+      // 0.70711 for a quarter turn they were not. One then sank 0.55 m into every such floor (#546).
+      const unit = (q) => q.map((v) => +(v / Math.hypot(...q)).toFixed(8));
       (kits[row.id.split(".")[1]] ??= []).push(` ${JSON.stringify(row.id)}: ${JSON.stringify({
-        solids: doc.solids.map((s) => [+(s.kind === "tread"), ...s.center.map(r), ...s.half.map(r), ...s.quat.map((v) => +v.toFixed(5))]),
+        solids: doc.solids.map((s) => [+(s.kind === "tread"), ...s.center.map(r), ...s.half.map(r), ...unit(s.quat)]),
         points: doc.points.map((p) => ({ name: p.name, pos: p.pos.map(r), yaw: r(p.yaw) })) })}`);
       total += doc.solids.length;
       const flat = doc.solids.map(prepare), wide = Math.max(...[0, 2].map((i) => Math.max(...flat.map((s) => s.hi[i])) - Math.min(...flat.map((s) => s.lo[i]))));
@@ -231,7 +235,7 @@ if (!process.argv.includes("--selftest")) {
     const dir = path.join(art, "../server/data/frontier/solids");
     if (process.argv.includes("--write")) mkdirSync(dir, { recursive: true });
     for (const [kit, lines] of Object.entries(kits)) {
-      const file = path.join(dir, `${kit}.json`), text = `{\n${lines.sort().join(",\n")}\n}\n`;
+      const file = kit === "home" ? path.join(dir, "../../station_solids.json") : path.join(dir, `${kit}.json`), text = `{\n${lines.sort().join(",\n")}\n}\n`;
       if (process.argv.includes("--write")) writeFileSync(file, text);
       else if (!existsSync(file) || readFileSync(file, "utf8") !== text) { bad++; console.error(`FAIL ${kit}: the server has other solids: run node tools/solids.mjs --write`); }
     }

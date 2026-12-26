@@ -1,5 +1,8 @@
-"""The freight truck (vehicle.truck.neutral.v1, docs/VEHICLES.md): six wheels, a cab for two and
-two cases of freight on its bed, of no maker and no faction.
+"""The freight truck (vehicle.truck.neutral.v1, docs/VEHICLES.md): six wheels, a cab for two, a
+container, and behind it an open bed for the cases of its hold, of no maker and no faction. The node `load`
+is the middle of that bed's front edge: the client puts one freight case (freight.py) there for each in the
+hold, 6 across, 4 rows and 4 high (client/godot/Game/VehicleLoad.cs), so what stands on the bed keeps clear
+of x = -1.23..1.23 and of z = LOAD..LOAD - 2.44.
 
     LD_LIBRARY_PATH=/usr/lib/wsl/lib blender -b --factory-startup --python-exit-code 1 \
         --python art/tools/bpy/truck.py -- [--draft] [--fast] [--blend /absolute/Truck.blend]
@@ -20,6 +23,7 @@ RADIUS, TYRE, TRACK = .54, .4, 1.17
 EYE = V((.55, 2.4, 2.75))
 FLOOR = 1.15
 BED = 1.26
+LOAD = -1.38                     # the open bed's front edge
 BELT, EAVE = 2.0, 3.0            # where the glass begins and ends
 FRONT, SIDE, BACK = 3.9, 1.36, 1.78
 
@@ -309,6 +313,28 @@ def case(z1, length, top, main, band, doors):
                 cube((1.2, y, z0 + .01), (.1, .12, .05), graphite, .01)
 
 
+def stakes():
+    """The open bed: a floor of planks, a low sill, posts and two rails a side, a gate behind."""
+    z1, z0, top = -1.32, -3.92, 2.16
+    for k in range(6):
+        cube(((k - 2.5) * .43, BED - .005, (z1 + z0) / 2), (.415, .03, z1 - z0 - .06), tread, .006)
+    with side():
+        cube((1.305, BED + .06, (z1 + z0) / 2), (.09, .16, z1 - z0), graphite, .015)
+        for z in (z1 - .06, -2.2, -3.04, z0 + .06):
+            cube((1.31, (BED + top) / 2, z), (.07, top - BED, .09), graphite, .012)
+            cube((1.31, top + .01, z), (.085, .05, .11), steel, .01)
+        for y, c in ((1.62, red), (2.02, red)):
+            cube((1.31, y, (z1 + z0) / 2), (.045, .13, z1 - z0 - .1), c, .012)
+        for z in (-1.76, -2.62, -3.48):       # rings to lash to
+            cube((1.36, BED + .03, z), (.03, .07, .1), steel, .006)
+        cube((1.21, 1.62, z0 + .03), (.09, .72, .09), graphite, .012)
+        cube((1.12, 1.44, z0 - .005), (.06, .09, .05), handle, .006)
+    cube((0, BED + .13, z0 + .03), (2.34, .3, .06), red, .015)
+    cube((0, BED + .13, z0 - .004), (1.5, .14, .012), graphite, .004)
+    for y in (1.72, 1.94):
+        cube((0, y, z0 + .03), (2.34, .06, .05), graphite, .01)
+
+
 def straps(z, top):
     """A lashing over a case, down to the rail."""
     w = .05
@@ -437,9 +463,8 @@ with node('body'):
     between()
     chassis()
     case(1.28, 2.58, 3.08, cream, red, False)
-    case(-1.34, 2.58, 2.86, wall, red, True)
+    stakes()
     straps(.0, 3.08)
-    straps(-2.6, 2.86)
 with node('cabin', cabin=True):
     inside()
 for i, axle in enumerate('fmr'):
@@ -475,18 +500,18 @@ def deliver(objects):
     for o in objects.values():
         if o.parent is None:
             o.parent = root
-    for name, x in (('cockpit', EYE.x), ('seat.driver', EYE.x), ('seat.passenger.0', -EYE.x)):
+    for name, at in (('cockpit', EYE), ('seat.driver', EYE), ('seat.passenger.0', V((-EYE.x, EYE.y, EYE.z))), ('load', V((0, BED + .012, LOAD)))):
         e = bpy.data.objects.new(name, None)
         bpy.context.collection.objects.link(e)
-        e.parent, e.location = root, TURN @ V((x, EYE.y, EYE.z))
+        e.parent, e.location = root, TURN @ at
     path = art / ('build/truck/draft.glb' if DRAFT else 'vehicles/truck.neutral.v1.glb')
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', export_yup=True, export_animations=False, export_extras=False)
     tris = sum(len(o.data.polygons) for o in objects.values())
     if not DRAFT:
         write_row(dict(
             id='vehicle.truck.neutral.v1', file='vehicles/truck.neutral.v1.glb', tris=tris, license='CC0', source='tools/bpy/truck.py',
-            description='Freight Truck, 2 seats, six wheels, two cases of freight, unbranded. -Z forward, origin at ground, 8.0 m long, 3.2 m tall. '
-                        'Modelled inside and out; paint and wear are baked. Mounts: cockpit, seat.driver, seat.passenger.0. '
+            description='Freight Truck, 2 seats, six wheels, a container and an open bed for the cases of its hold, unbranded. -Z forward, origin at ground, 8.0 m long, 3.2 m tall. '
+                        'Modelled inside and out; paint and wear are baked. Mounts: cockpit, seat.driver, seat.passenger.0, load (the open bed\'s front edge). '
                         'Wheels: wheel.fl, wheel.fr, wheel.ml, wheel.mr, wheel.rl, wheel.rr.',
             source_url='tools/bpy/truck.py', author='Space Adventure', pbr=True), 'vehicle.')
     print('TRUCK', tris, 'triangles', path.stat().st_size // 1024, 'KB')

@@ -26,9 +26,13 @@ internal static class FactionMark
         Factions.Raider => new("d9a6bd"), _ => new("c2d3db"),
     };
 
-    internal static Color Tint(Stance s) => s switch
+    internal static int Palette;
+    internal static Color Tint(Stance s) => Tint(s,Palette);
+    internal static Color Tint(Stance s,int palette) => (s,palette) switch
     {
-        Stance.Friend => new("60e7ee"), Stance.Enemy => new("ff684e"), _ => new("f8f4e7"),
+        (Stance.Friend,1) => new("66caff"), (Stance.Enemy,1) => new("ffcc45"),
+        (Stance.Friend,2) => new("59ffca"), (Stance.Enemy,2) => new("df9aff"),
+        (Stance.Friend,_) => new("60e7ee"), (Stance.Enemy,_) => new("ff684e"), _ => new("f8f4e7"),
     };
 
     /// <summary>The mark alone, size pixels square.</summary>

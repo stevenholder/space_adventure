@@ -19,6 +19,7 @@ import { Town, along, out, turn } from "./town.mjs";
 
 export const KITS = {
   league: {
+    houses: true,                                                            // mind their floors
     slabs: { yardbig: [12, 12], yard: [6, 6], yardhalf: [3, 3], yardlong: [6, 3], yardstrip: [12, 3], yardwide: [12, 6], paving: [6, 6], flintfloor: [6, 6], path: [2, 2] },   // half their width and depth
     round: { pad: 12.6 },                                                    // radius
     footways: ["path"],                                                      // slabs that get no rim
@@ -35,7 +36,24 @@ export const KITS = {
     shoulders: [["verge_long", 24, 6], ["verge", 12, 6], ["verge_half", 6, 6], ["verge_slim", 6, 2.5]],
     patches: [["verge_patch", 2.6, 0.45]],
   },
+  compact: {
+    houses: true,                                                            // mind their floors
+    slabs: { yard: [8, 8], paving: [8, 8], paving_small: [4, 4], freightyard: [11.5, 11.5] },
+    round: { pad: 12.6 },
+    shoulders: [["shoulderlong", 24, 7.5], ["shoulder", 12, 7.5], ["shoulderhalf", 6, 7.5], ["shoulderslim", 6, 2.5]],
+    lanes: [["lanelong", 24], ["lane", 12], ["lanehalf", 6]],
+    patches: [["patch", 2.6, 0.45], ["patchsmall", 1.5, 0.5]],
+    rims: [["rimlong", 4], ["rim", 2], ["rimhalf", 1]],
+  },
+  common: {                                                                  // the field kit's aprons (tools/bpy/frontier_field_edges.py): on: "snow", "red" or neither
+    houses: true,
+    drop: 0.5,                                                               // the ground may lie this much lower than the slab: the rims fall away to it
+    slabs: { apron: [8, 8] },
+    shoulders: [],
+    rims: [["deck_edgelong", 4], ["deck_edge", 2], ["deck_edgehalf", 1]],
+  },
 };
+const laidOn = (kit, on) => on ? { ...kit, ...Object.fromEntries(["shoulders", "lanes", "patches", "rims"].map((k) => [k, (kit[k] ?? []).map(([id, ...q]) => [`${id}_${on}`, ...q])])) } : kit;
 const last = (id) => id.split(".").at(-1), S = 0.5, OPEN = 0, SLAB = 1, ROAD = 2, DONE = 3;
 
 /** Metres from a point to the line a-b. */
@@ -77,6 +95,11 @@ function field(t, kit) {
     if (h) { floors.push([p, h]); box(p.east, p.north, p.yaw, -h[0], h[0], -h[1], h[1], (c) => { g[c] = SLAB; }); }
     else if (r) for (let a = -13; a < 13; a += S) for (let b = -13; b < 13; b += S) if (Math.hypot(a, b) < r) { const c = at(p.east + a, p.north + b); if (c >= 0) g[c] = SLAB; }
   }
+  // under a roof nothing grows and nothing is rolled: what stands on a floor of its own keeps its ground
+  if (kit.houses) for (const { p, s } of t.boxes()) if (!t.isFloor(p) && !kit.slabs[last(p.id)] && Math.max(...s.map((q) => q.c[1] + q.h[1])) > p.height + 2) for (const q of s) if (Math.min(q.h[0], q.h[2]) > 1.2 && q.c[1] - q.h[1] < p.height + 0.3 && q.c[1] + q.h[1] > p.height - 0.1) {
+    const yaw = Math.atan2(q.ax[2][0], q.ax[2][2]) * 180 / Math.PI;
+    box(q.c[0], q.c[2], yaw, -q.h[0], q.h[0], -q.h[2], q.h[2], (c) => { if (g[c] === OPEN) g[c] = DONE; });
+  }
   for (const q of t.hold ?? []) box(q.east, q.north, 0, -3, 3, -3, 3, (c) => { if (g[c] === OPEN) g[c] = DONE; });
   return { R, N, g, at, box, disc, floors };
 }
@@ -97,13 +120,23 @@ export function bare(t, { deep = 9 } = {}) {
 
 /**
  * Lays them. most: pieces the place may have; the longest rims come first. rims: also towards open ground.
- * deep: how far from a road's edge a slab may begin and still be reached.
+ * deep: how far from a road's edge a slab may begin and still be reached. rounded: the place was laid out by the
+ * straight links; the edges go by the roads as they run, the rest of the layout keeps its lines. on: what they lie
+ * on, for a kit that has them apart: "snow" lays <id>_snow. patches: false where lawns and beds lie between the slabs.
  */
-export function edges(t, { most, rims = true, deep = 9 } = {}) {
-  const kit = KITS[t.kit], before = new Set(t.put);
+export function edges(t, { most, rims = true, deep = 9, rounded = false, on = "", patches = true } = {}) {
+  if (rounded) {
+    const { lines, ways } = t;
+    t.lines = lines.map((l) => ({ ...l })); t.ways = [...(ways ?? [])];
+    byTrueRoads(t);
+    edges(t, { most, rims, deep, on, patches });
+    return Object.assign(t, { lines, ways });
+  }
+  const kit = laidOn(KITS[t.kit], on), before = new Set(t.put);
+  for (const [id] of [...kit.shoulders, ...(kit.lanes ?? []), ...(kit.patches ?? []), ...(kit.rims ?? [])]) t.floor?.add(id);
   pairs(t, kit);
   const f = field(t, kit), { R, N, g, at, box, floors } = f;
-  const level = (e, n, yaw, x0, x1, z0, z1, h) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2]].every(([x, z]) => { const [a, b] = turn(yaw, x, z); return Math.abs(t.ground(e + a, n + b) - h) < 0.12; });
+  const level = (e, n, yaw, x0, x1, z0, z1, h, drop = 0.12) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2]].every(([x, z]) => { const [a, b] = turn(yaw, x, z); const d = t.ground(e + a, n + b) - h; return d < 0.12 && d > -drop; });
   const laid = [];
   const lay = (id, e, n, yaw, h) => laid.push(t.add(id, e, n, yaw, h));
   let k = 0;
@@ -146,7 +179,7 @@ export function edges(t, { most, rims = true, deep = 9 } = {}) {
   }
   // corners that are left between them
   const near = (e, n, r, want) => { let m = 0, all = 0; f.disc(e, n, r, (c) => { all++; if (c >= 0 && want(g[c])) m++; }); return m / all; };
-  for (const [id, r, gain] of kit.patches ?? []) {
+  if (patches) for (const [id, r, gain] of kit.patches ?? []) {
     const spots = [];
     for (let j = 24; j < N - 24; j += 2) for (let i = 24; i < N - 24; i += 2) {
       if (g[j * N + i] !== OPEN) continue;
@@ -170,7 +203,7 @@ export function edges(t, { most, rims = true, deep = 9 } = {}) {
       for (const [yaw, half, off] of [[0, x, z], [180, x, z], [90, z, x], [270, z, x]]) for (let a = -half + 3; a < half; a += 6) {
         const [oe, on] = turn(yaw, 0, off), [ae, an] = yaw % 180 ? [0, a] : [a, 0], e = p.east + oe + ae, n = p.north + on + an;
         let bad = 0; box(e, n, yaw, -3, 3, 0.2, 2, (c) => { if (g[c] !== OPEN) bad++; });
-        if (bad > 12 || !level(e, n, yaw, -2.8, 2.8, 0.2, 1.8, p.height)) continue;
+        if (bad > 12 || !level(e, n, yaw, -2.8, 2.8, 0.2, 1.8, p.height, kit.drop)) continue;
         const line = yaw % 180 ? e : n, key = `${yaw}|${line.toFixed(1)}|${p.height}`;
         (runs.get(key) ?? runs.set(key, []).get(key)).push(yaw % 180 ? n : e);
       }

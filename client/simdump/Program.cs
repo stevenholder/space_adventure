@@ -104,8 +104,8 @@ internal static partial class Program
     private static string Wet(double under) => under > 0 ? ",\"water\":" + F(under) : "";
 
     /// <summary>The deck both dump tools put over their planet (server/cmd/server/flightdump.go testDeck).</summary>
-    private static Deck SideDeck => new Deck(new Vec3(3464.1016151, -2000, 0), 30, 24, 14);
-    private static Deck TestDeck => new Deck(new Vec3(0, 4000, 0), 30, 24, 14);
+    private static Deck SideDeck => new Deck(new Vec3(3464.1016151, -2000, 0), 30, 24, 14, new double[] { -20, 41, 4, 20 });
+    private static Deck TestDeck => new Deck(new Vec3(0, 4000, 0), 30, 24, 14, new double[] { -20, 41, 4, 20 });
 
     private static string Arg(string[] args, string name)
     {
@@ -2021,6 +2021,10 @@ internal static partial class Program
                           $" X1={x1.Owner}/{N(x1.Bar)}/{x1.By}/{N(x1.Supply)}/{x1.Cut} here={string.Join(",", x1.Here.Select(h => $"{h.Key}:{h.Value}"))} capture={string.Join(",", x1.Marks["capture"].Select(N))}" +
                           $" truck={truck.Id}/{truck.Faction}/{string.Join(">", truck.Way)}/{N(truck.At)}/{truck.Cases}/{truck.Good}/{truck.Entity}/{truck.State} gone={string.Join(",", war.Gone)}" +
                           $" news={news.Kind}/{news.Place}/{news.By}/{news.From}");
+        Expect("freight", Msg.Freight, out var rf);
+        LotsMsg lots = LotsMsg.Read(rf);
+        Console.WriteLine($"freight full={lots.Full} " + string.Join(" ", lots.Lots.Select(l => $"{l.Id}/{l.Class}/{l.Qty}/{l.Serial}/{l.State}/{l.Depot}/{l.Slot}/{l.Since}/{l.Due}/{l.Held}")) +
+                          $" gone={string.Join(",", lots.Gone)} run={lots.Runs[0].Id}/{lots.Runs[0].State}/{lots.Runs[0].Since}/{lots.Runs[0].Due}");
         Expect("standing", Msg.Event, out var rst);
         EventMsg se = Decode.Event(rst);
         if (se.EventId != EventId.Standing) throw new InvalidDataException("standing: another event");

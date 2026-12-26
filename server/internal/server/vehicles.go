@@ -81,6 +81,7 @@ type vehicle struct {
 	crew []*rowCopy
 
 	convoy  *convoy // a faction's truck or escort on its way (convoy.go)
+	shown   load    // the cases in its hold that those who see it know of (load.go)
 	fromWar bool    // its hold was filled by the war, whose row was not written since
 }
 
@@ -290,6 +291,9 @@ func (s *Server) setOwner(v *vehicle, char, name string) {
 		if slices.Contains(s.worldEnts, v.ent) { // else they learn of it with the next tick
 			s.broadcast(protocol.EncodeDespawn(protocol.Despawn{EntityID: v.ent.ID}))
 			s.broadcast(protocol.EncodeSpawn(protocol.Spawn{EntityID: v.ent.ID, EntityType: uint16(v.ent.Kind), Data: spawnData(v.ent)}))
+			for _, f := range s.loadFrames(v.ent) {
+				s.broadcast(f)
+			}
 		}
 	}
 	s.vehicleChanged(v)

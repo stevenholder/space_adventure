@@ -41,7 +41,7 @@ public sealed partial class EquipmentLocker
             b.VerticalIconAlignment = VerticalAlignment.Top;
             b.ExpandIcon = true;
             b.CustomMinimumSize = new(86,88);
-            b.AddThemeFontSizeOverride("font_size",16);
+            GameUI.FontSize(b,16);
             var skin = FrontierPanel.Surface(active ? Gold : "112b3bfa",active ? Gold : "426072",5);
             skin.CornerRadiusTopRight = skin.CornerRadiusBottomRight = 12;
             b.AddThemeStyleboxOverride("normal",skin);
@@ -122,7 +122,7 @@ public sealed partial class EquipmentLocker
         foreach (Control field in new Control[]{search,filter,sort})
         {
             field.CustomMinimumSize = new(0,42);
-            field.AddThemeFontSizeOverride("font_size",17);
+            GameUI.FontSize(field,17);
             field.AddThemeStyleboxOverride("normal",FrontierPanel.Surface("102b3c","38596d",9));
         }
         foreach (var s in new[]{"Bag order","Name","Best quality / grade","Quantity","Heaviest stack","Most worn"}) sort.AddItem(s);

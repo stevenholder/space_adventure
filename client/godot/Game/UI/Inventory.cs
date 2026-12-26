@@ -188,7 +188,10 @@ namespace SpaceAdventure.Game.UI
             _empty.Text = filled ? "" : Locker && SlotName == "primary" ? "PRIMARY" : EmptyLabel(SlotName);
             if (Locker)
             {
-                _empty.AddThemeFontSizeOverride("font_size",16);
+                int size=16;
+                var font=_empty.GetThemeFont("font");
+                while (size>10 && font.GetStringSize(_empty.Text,HorizontalAlignment.Left,-1,GameUI.Pixels(size)).X>CellSize-5) size--;
+                GameUI.FontSize(_empty,size);
                 _empty.AddThemeColorOverride("font_color", new Color(FrontierPanel.Muted));
             }
             Texture2D tex = filled && Icons != null ? Icons.Get(Item) : null;
@@ -366,7 +369,7 @@ namespace SpaceAdventure.Game.UI
             foreach (var line in AssetRegistry.Descendants<Label>(body))
             {
                 line.RemoveThemeFontOverride("font");
-                line.AddThemeFontSizeOverride("font_size",line == name ? 20 : 16);
+                GameUI.FontSize(line,line == name ? 20 : 16);
                 if (line != name && line.GetThemeColor("font_color") == Styles.Dust)
                     line.AddThemeColorOverride("font_color",new Color(FrontierPanel.Muted));
             }

@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.patch",
+ "solids": [
+  {"kind": "box", "center": [0.0, -0.14, 0.0], "half": [2.08, 0.15, 2.08], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

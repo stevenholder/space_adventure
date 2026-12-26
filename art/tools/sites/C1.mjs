@@ -5,6 +5,7 @@
  * node art/tools/sites/C1.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along, turn } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
 const t = new Town("C1", "compact", { r: 200, floor: ["yard", "paving", "paving_small", "pad"], seed: 11 });
@@ -107,4 +108,5 @@ t.mark("capture", t.the("coldhall", "capture"));
 t.mark("counter", t.the("coldhall", "work.1"));
 for (const [def, e, n] of [["ice", -132, 60], ["ice", 132, -48], ["ice", -10, 108], ["ore.iron", 128, 66], ["silica", -132, -72], ["crystal", 58, 112]]) t.nodes.push({ def: `node.${def}`, east: e, north: n, grade: 3 });
 
+edges(t, { most: 900, rounded: true, on: "snow" });
 process.exit(t.finish("art/tools/sites/C1.mjs", [0, -20], arg("force")));

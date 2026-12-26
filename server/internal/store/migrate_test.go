@@ -40,8 +40,8 @@ func TestMigrate_SQLite(t *testing.T) {
 	if err := row.Scan(&count); err != nil {
 		t.Fatalf("counting schema_version: %v", err)
 	}
-	if count != 22 {
-		t.Fatalf("schema_version row count = %d, want 22 (001..022)", count)
+	if count != 23 {
+		t.Fatalf("schema_version row count = %d, want 23 (001..023)", count)
 	}
 }
 
@@ -82,8 +82,8 @@ func TestMigrate_Postgres(t *testing.T) {
 	if err := row.Scan(&count); err != nil {
 		t.Fatalf("counting schema_version: %v", err)
 	}
-	if count != 22 {
-		t.Fatalf("schema_version row count = %d, want 22 (001..022)", count)
+	if count != 23 {
+		t.Fatalf("schema_version row count = %d, want 23 (001..023)", count)
 	}
 }
 

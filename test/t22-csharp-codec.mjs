@@ -96,7 +96,10 @@ check('S->C pack', decoded[15], 'pack place=frontier sha=0a0a0a bytes=21743394')
 check('S->C war', decoded[16],
   'war full=True pays=1.8 base=12,7 draw=vehicle.rover X1=/40.5/league/61/False here=compact:2,:1 capture=1.5,-2,5003.25' +
   ' truck=7/compact/C10>X1/412.5/20/supply/168496141/driving gone=6 news=taken/X1/compact/league')
-check('S->C standing', decoded[17], 'standing faction=league rank=25 compact=-12 league=31 left=1766600000')
+check('S->C freight', decoded[17],
+  'freight full=True demo-C5-ammo/ammo/6//carrier/C5/A2/1800000000000/1800000300000/ demo-C0-tank/tank/1/demo-compact-tank/capital/C0//1800000000000/0/no_room' +
+  ' gone=demo-C6-ammo run=carrier/out/1800000000000/1800000300000')
+check('S->C standing', decoded[18], 'standing faction=league rank=25 compact=-12 league=31 left=1766600000')
 // #486: the same three frames through both readers, C#'s and the harness's.
 const OWN = '7:0.1,0.2,0.3/0,0,0,1/0,0,0/300,1,88,0,0'
 const SNAPS = [
@@ -109,7 +112,7 @@ const F = (v) => String(+(v + 0).toFixed(3)).replace(/^-0$/, '0')
 const frames = Object.fromEntries(readFileSync(goHex, 'utf8').trim().split('\n').map((l) => l.trim().split(' ')))
 SNAPS.forEach((want, i) => {
   const name = want.split(' ')[0]
-  check(`S->C ${name} (C#)`, decoded[18 + i], want)
+  check(`S->C ${name} (C#)`, decoded[19 + i], want)
   const s = table.apply(Buffer.from(frames[name], 'hex').subarray(2))
   const rows = s.entities && [s.entities[0], ...s.entities.slice(1).sort((a, b) => a.id - b.id)]
   check(`S->C ${name} (harness)`, rows ? `${name} tick=${s.tick} ack=${s.ackSeq} ` + rows.map((e) =>

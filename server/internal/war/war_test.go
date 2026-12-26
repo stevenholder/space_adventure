@@ -341,3 +341,36 @@ func TestThroughAPlace(t *testing.T) {
 		}
 	}
 }
+
+// Freight between the worlds asks every second how far its depots are. The war
+// is the same with and without it (docs/INTERPLANETARY.md I9).
+func TestFarChangesNothing(t *testing.T) {
+	a, b := planet(t, 3), planet(t, 3)
+	depots := [][2]string{{"C0", "C5"}, {"C0", "C6"}, {"L0", "L5"}, {"L0", "L6"}, {"A0", "A5"}, {"A0", "A6"}}
+	reached := 0
+	for range 24 * 3600 / 5 {
+		a.Step(5)
+		b.Step(5)
+		for _, d := range depots {
+			home, to := at(t, b, d[0]), at(t, b, d[1])
+			if far := b.Far(home, to, b.Places[home].Owner); (far >= 0) != (b.WayOf(home, to, b.Places[home].Owner) != nil) {
+				t.Fatalf("%s to %s is %v m", d[0], d[1], far)
+			} else if far > 0 {
+				reached++
+			}
+		}
+	}
+	if reached == 0 {
+		t.Error("no depot was ever within reach")
+	}
+	say := func(w *War) string {
+		out, err := json.Marshal([]any{w.Places, w.Jobs, w.Stores, w.Left, w.Sums, w.Now, w.NextJob})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+	if say(a) != say(b) {
+		t.Error("the war went another way")
+	}
+}

@@ -17,7 +17,7 @@
 //   waitchannel [max]           wait for a channel, or for a table's whole queue and take it all
 //   face <who> / goto <who> <m> aim at / walk to the nearest <who>:
 //                               npc.<id> | node:<substr> | struct:<substr> | mine:<substr>
-//                               | vehicle | player | bag | hostile | linkin | linkout
+//                               | vehicle | vehicle.truck (that kind) | player | bag | hostile | linkin | linkout
 //                               (append @far for the farthest match)
 //   standoff <who> <m>          small steps in or out until the feet are m (±0.12) from the target's
 //   route <json>                walk a solved route
@@ -184,6 +184,7 @@ namespace SpaceAdventure.Game
                 if (who == "bag") return v.Type == EntityType.Structure && v.Def == "bag.body";
                 if (who == "drop") return v.Type == EntityType.Loot;
                 if (who == "vehicle") return v.Type == EntityType.Vehicle;
+                if (who.StartsWith("vehicle.")) return v.Type == EntityType.Vehicle && v.Label.StartsWith(who);
                 if (who.StartsWith("vehicle:")) return v.Type == EntityType.Vehicle && v.Id.ToString() == who[8..];
                 if (who == "farvehicle") return v.Type == EntityType.Vehicle && v.Id != (Nearest(x => x.Type == EntityType.Vehicle)?.Id ?? 0);
                 if (who.StartsWith("own:")) return _owned.Of(v.Id)?.Def.Contains(who[4..]) == true; // our own ship or rover

@@ -168,7 +168,8 @@ namespace SpaceAdventure.Game.UI
                     float frac = v.HealthFraction;
                     bar.fill.Size = new Vector2(width * frac, height);
                     Stance? side = Side?.Invoke(v);
-                    bar.fill.Color = side is { } s ? FactionMark.Tint(s) : new Color(0.85f, 0.15f, 0.12f).Lerp(new Color(0.30f, 0.85f, 0.30f), frac);
+                    bar.fill.Color = side is { } s ? FactionMark.Tint(s) : FactionMark.Palette!=0 ? Styles.Cream :
+                        new Color(0.85f, 0.15f, 0.12f).Lerp(new Color(0.30f, 0.85f, 0.30f), frac);
                     if (side is { } mark) _field.Sides.Add((bar.box.Position + new Vector2(-9, height * .5f + 1), mark));
                 }
             }
@@ -287,6 +288,7 @@ namespace SpaceAdventure.Game.UI
         internal List<FrontierHud.Service> Services => _field.Services;
         /// <summary>Whether a body is a friend, an enemy or neither; null for one that takes no side.</summary>
         internal System.Func<EntityView, Stance?> Side;
+        internal void SetLayout(Settings settings) => _field.LayoutOptions=settings;
         public void SetPanelOpen(bool open) => _field.PanelOpen = open;
         public void SetVitals(int health, int maxHealth) => _field.Health=(health,maxHealth);
         public void SetAmmo(int mag,int reserve,bool armed,string item,int capacity) =>

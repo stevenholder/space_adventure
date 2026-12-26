@@ -116,7 +116,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         public void FaceToward(Vector3 eye, Vector3 worldPoint)
         {
-            Vector3 up = Frame.Up(eye);
+            Vector3 up = Level ?? Frame.Up(eye);
             Vector3 to = worldPoint - eye;
             if (_cabin is Basis cabin) { to = cabin.Inverse() * to; up = Vector3.Up; }
             Aim(to, up);
@@ -142,6 +142,9 @@ namespace SpaceAdventure.Game
         /// </summary>
         private Basis? _cabin;
         private Basis _inCabin = Basis.Identity;
+
+        /// <summary>The up of the floor we stand on, where that is not the planet's: a station's deck. The view alone follows it.</summary>
+        public Vector3? Level;
 
         /// <summary>In a cabin, or out of it (null) under `up`. We go on looking the same way.</summary>
         public void Ride(Basis? cabin, Vector3 up)
@@ -171,7 +174,7 @@ namespace SpaceAdventure.Game
         /// </summary>
         public LocalInput Sample(Vec3 simUp, Vec3 simFacing)
         {
-            Vector3 up = _cabin.HasValue ? Vector3.Up : Frame.ToGodot(simUp).Normalized();
+            Vector3 up = _cabin.HasValue ? Vector3.Up : Level ?? Frame.ToGodot(simUp).Normalized();
             if (!_headingSet)
             {
                 // First frame only: adopt the body's facing so the view starts
