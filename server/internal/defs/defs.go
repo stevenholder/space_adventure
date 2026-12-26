@@ -661,6 +661,7 @@ type Zone struct {
 	// arc around its origin; everything outside every safe zone, the
 	// wilderness included, is contested.
 	Security   string  `json:"security,omitempty"`
+	Small      bool    `json:"-"` // a hamlet, a cave: one of the hundreds between the towns
 	SafeRadius float64 `json:"safe_radius,omitempty"`
 	// Danger (loop polish 2) is the warning a player reads on coming
 	// within DangerRadius metres of arc of a hostile zone's origin (the
@@ -711,7 +712,8 @@ func auditSecurity(reg *Registry) error {
 }
 
 // SecurityList is every zone's security, sorted by zone id: radius 0 for
-// a contested zone (it covers nothing; it is listed for the HUD's name).
+// a contested zone (it covers nothing; it is listed for the HUD's name). The
+// hundreds of small places of a planet are left out: contested as all open ground.
 func SecurityList(reg *Registry) []SecurityZone {
 	ids := make([]string, 0, len(reg.Zones))
 	for id := range reg.Zones {
@@ -721,6 +723,9 @@ func SecurityList(reg *Registry) []SecurityZone {
 	out := make([]SecurityZone, 0, len(ids))
 	for _, id := range ids {
 		z := reg.Zones[id]
+		if z.Small && z.Security != "safe" && z.Danger == "" {
+			continue
+		}
 		row := SecurityZone{Zone: id, Security: "contested", Dir: z.OriginDir, Danger: z.Danger, DangerRadius: z.DangerRadius}
 		if z.Security == "safe" {
 			row.Security, row.Radius = "safe", z.SafeRadius

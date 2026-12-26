@@ -477,7 +477,8 @@ func (s *Server) placeCars(c *convoy) {
 }
 
 // chooseLane keeps to the right, goes round a vehicle that stands there, and waits (NaN)
-// for people, and where both sides are shut: two vehicles across the road stop it.
+// where both sides are shut: for two vehicles across the road as long as they stand
+// there, for people a while.
 func (s *Server) chooseLane(c *convoy) {
 	const over = -convoyLane * 1.2
 	goes := c.lane < 0 || c.want == over && !s.inLane(c, c.lane, 2, true) // it is on its way round something
@@ -487,9 +488,17 @@ func (s *Server) chooseLane(c *convoy) {
 		c.want, c.stuck = convoyLane, 0
 	case (goes || c.stuck > 2*sim.TickHz && !s.inLane(c, 0, convoyNear, true) && !s.inLane(c, convoyLane, convoyNear, true)) && s.laneFree(c, over):
 		c.want = over
-	case c.stuck > convoyPush && c.lane > 0 && !s.inLane(c, convoyLane, convoyPast, false):
-		c.want, c.push = convoyLane, true
 	default:
+		sides := []float64{convoyLane, over} // the one it is on first
+		if c.lane <= 0 {
+			slices.Reverse(sides)
+		}
+		for _, side := range sides {
+			if c.stuck > convoyPush && !s.inLane(c, side, convoyPast, false) {
+				c.want, c.push = side, true
+				return
+			}
+		}
 		c.want = math.NaN()
 		c.stuck += 4
 	}
@@ -510,8 +519,15 @@ func (s *Server) inLane(c *convoy, lane, room float64, people bool) bool {
 		gap := half[2] + room + c.speed*c.speed/convoyStops
 		hits := func(at [3]float64, long, wide float64) bool {
 			d := sim.Vec(at).Sub(pos)
-			along, side := d.Dot(fwd), d.Dot(right)-(lane-c.lane)
-			return along > -half[2]-long && along < gap+long && math.Abs(side) < half[0]+.4+wide
+			along, side := d.Dot(fwd), d.Dot(right)
+			if along <= -half[2]-long || along >= gap+long || math.Abs(side) > 20 {
+				return false
+			}
+			if along > half[2] { // the road bends: which lane that is there, not straight on
+				there, on := s.pose(c.job, c.job.At+float64(i)*convoyLead+along, c.lane)
+				side = sim.Vec(at).Sub(there).Dot(terrain.Cross(terrain.Normalize(there), on))
+			}
+			return math.Abs(side-(lane-c.lane)) < half[0]+.4+wide
 		}
 		if people {
 			for _, p := range s.clients {

@@ -266,6 +266,35 @@ func TestConvoyBlocked(t *testing.T) {
 	}
 }
 
+// Nobody holds a truck up for good: not who stands just left of the middle, who shuts both
+// sides for the truck but not for the escort before it, so that it stops half way over,
+// and not who stands beside a parked rover. Two rovers do.
+func TestConvoyBlockedForAWhile(t *testing.T) {
+	const right, left, none = convoyLane, -convoyLane * 1.2, 99.0
+	for _, c := range []struct {
+		person float64
+		rovers []float64
+		stops  bool
+	}{{.4, nil, false}, {0, nil, false}, {-.1, nil, false}, {-.2, nil, false}, {-.3, nil, false}, {-.8, nil, false},
+		{left, []float64{right}, false}, {right, []float64{left}, false}, {-.2, []float64{right}, false}, {none, []float64{right, left}, true}} {
+		f := newFront(t)
+		j := f.job(false, "C0", f.next("C0"))
+		j.At = 200
+		there := 200 + convoyLead + 40
+		f.at = f.beside(j, there, c.person)
+		f.mu.Lock()
+		for _, lane := range c.rovers {
+			pos, fwd := f.pose(j, there, lane)
+			f.stand(f.newVehicle(f.reg.Vehicles[escortDef]), 0, pos, poseQuat(pos, fwd))
+		}
+		f.mu.Unlock()
+		f.run(100*sim.TickHz, func(int) bool { return j.At > there+20 })
+		if stopped := j.At <= there+20; stopped != c.stops {
+			t.Errorf("%+v: it is at %.0f m, they at %.0f m", c, j.At, there)
+		}
+	}
+}
+
 // C305: a truck that is attacked stops and its people fight. When they are dead it stands
 // open with its cases, which are in no other place any more.
 func TestConvoyRaided(t *testing.T) {
@@ -394,7 +423,11 @@ func TestTakeAndUse(t *testing.T) {
 	up := terrain.Normalize(at)
 	east := terrain.Normalize(terrain.Cross(sim.Vec{0, 1, 0}, up))
 	f.mu.Lock()
-	for i := range 4 { // a garrison, which has no site yet
+	for _, o := range w.posts[x] { // its own garrison stands where the site says
+		f.removeNPC(o.n)
+	}
+	w.posts[x] = nil
+	for i := range 4 { // this one stands off the point
 		p := terrain.Normalize(at.Add(east.Scale(30 + float64(i)*3)))
 		w.addPost(w.Places[x].ID, f.addNPC("npc.raider.guard", p.Scale(f.terrain.SampleRadius(p)), sim.Quat{0, 0, 0, 1}))
 	}
@@ -426,6 +459,9 @@ func TestTakeAndUse(t *testing.T) {
 	id := w.Places[x].ID
 	pos, fwd := f.pose(&war.Job{Way: []int{w.Find("C0"), w.Find(f.next("C0"))}}, 50, 0)
 	w.marks[id] = append(w.marks[id], markAt("bay", pos, fwd))
+	counter, _ := w.counter(x)
+	f.at = sim.Vec(counter.Pos)
+	f.run(2, nil)
 	ent, refused := f.draw(f.c, id, truckDef)
 	if refused != "" || !f.vehicleOf(f.world.Ents[ent]).Loan || w.Places[x].Stock[war.Supply] > 50 {
 		t.Fatalf("draw: %q", refused)

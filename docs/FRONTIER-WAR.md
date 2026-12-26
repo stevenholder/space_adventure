@@ -92,7 +92,7 @@ job, the truck's hold, a wreck, somebody's bag.
 - **Nobody near** (700 m): it is a point that moves along its road.
 - **Somebody near**: it is a truck (`vehicle.truck.neutral`) and a rover 22 m ahead of it, two people
   in each, on the right side of the same road, at the same point. It stops for people and vehicles on the
-  road and drives round them; where somebody keeps stepping in front of it, it creeps on after 20 s; vehicles across both lanes stop it. Shot at, or with an
+  road and drives round them; where people shut the road it creeps on after 20 s, on a side with no vehicle in it; vehicles across both lanes stop it. Shot at, or with an
   enemy of its faction within 80 m, it stops; everybody gets off and fights; 20 s after the
   last enemy they get on again.
 - **Lost** when its crew is dead (vehicles take no damage yet): then the truck stands there, unlocked,

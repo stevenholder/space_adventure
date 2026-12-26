@@ -1,0 +1,50 @@
+{
+"id": "cave-19",
+"made_by": "art/tools/sites/places.mjs (two hills)",
+"level": [
+ {"east":13,"north":5.19,"width":51,"depth":24.6,"height":0,"yaw":68.23},
+ {"east":13,"north":5.19,"width":44.44,"depth":34.44,"height":0,"yaw":68.23},
+ {"east":13,"north":5.19,"width":34.6,"depth":41,"height":0,"yaw":68.23},
+ {"east":39.93,"north":5.18,"width":22,"depth":9,"height":5,"yaw":68.23},
+ {"east":14.5,"north":28.4,"width":9,"depth":22,"height":4.5,"yaw":68.23}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[1.86,0.74],[8.36,3.34]]},
+ {"width":2.2,"points":[[27.68,-3.76],[27.68,-3.76]]}
+],
+"put": [
+ {"id":"struct.wild.outcrop","east":33.6,"north":-12.42,"yaw":75.26},
+ {"id":"struct.wild.outcrop_basalt","east":24.52,"north":14.1,"yaw":50.12},
+ {"id":"struct.wild.cave_basalt","east":23.21,"north":-1.5,"yaw":268.23},
+ {"id":"struct.wild.outcrop_basalt","east":16.73,"north":21.29,"yaw":158.23},
+ {"id":"struct.wild.outcrop","east":3.72,"north":17.64,"yaw":168.23},
+ {"id":"struct.wild.log_hollow","east":10.4,"north":9.54,"yaw":8.23},
+ {"id":"struct.wild.nest","east":-4.82,"north":12.07,"yaw":68.23},
+ {"id":"struct.wild.bones","east":7.05,"north":-12.26,"yaw":358.23},
+ {"id":"struct.compact.sapling","east":20.81,"north":12.62,"yaw":322.35},
+ {"id":"struct.wild.crawler","east":-2.03,"north":20.59,"yaw":52.66},
+ {"id":"struct.wild.stones","east":11.66,"north":23.8,"yaw":303.43},
+ {"id":"struct.wild.stones","east":-6.81,"north":-20.49,"yaw":55.26},
+ {"id":"struct.wild.stones","east":-8.59,"north":23.9,"yaw":77},
+ {"id":"struct.wild.stones","east":-1.05,"north":-19.42,"yaw":248.82},
+ {"id":"struct.compact.sapling","east":19.88,"north":-24.24,"yaw":256.92},
+ {"id":"struct.compact.sapling","east":-9.16,"north":3.39,"yaw":324.68},
+ {"id":"struct.compact.sapling","east":17.72,"north":16.23,"yaw":89.33},
+ {"id":"struct.compact.tree","east":30.47,"north":16.09,"yaw":207.93},
+ {"id":"struct.compact.heath","east":-0.18,"north":-6.14,"yaw":173.47},
+ {"id":"struct.compact.shrubs","east":-22.26,"north":3.17,"yaw":146.58},
+ {"id":"struct.compact.shrubs","east":22.59,"north":9.31,"yaw":221.14},
+ {"id":"struct.compact.heath","east":18.73,"north":-17.53,"yaw":254.31},
+ {"id":"struct.compact.heath","east":-3,"north":26.73,"yaw":321.17},
+ {"id":"struct.compact.heath","east":-4.2,"north":-11.91,"yaw":136.07}
+],
+"people": [
+ {"def":"npc.haven.sampler","east":27.68,"north":-3.76,"yaw":68}
+],
+"nodes": [
+ {"def":"node.crystal","east":2.21,"north":13.58,"grade":3},
+ {"def":"node.crystal","east":16.97,"north":-11.79,"grade":3}
+]
+}

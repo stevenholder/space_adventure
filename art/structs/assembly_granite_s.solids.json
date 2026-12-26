@@ -1,0 +1,8 @@
+{
+ "id": "struct.assembly.granite_s",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.55, 0.0], "half": [2.1, 2.1, 1.55], "quat": [0.0, 0.0, 0.0, 1.0]},
+  {"kind": "box", "center": [-2.8, 0.1, 1.2], "half": [0.7, 0.7, 0.6], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

@@ -1,0 +1,39 @@
+{
+"id": "bunker-24",
+"made_by": "art/tools/sites/places.mjs (by hand)",
+"level": [
+ {"east":3.02,"north":0.92,"width":29.5,"depth":23.5,"height":0,"yaw":144.6}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":10.52,"points":[[0.42,-8.96],[-0.56,-7.58]]},
+ {"width":7,"points":[[1.16,-1.63],[5.21,-7.34]]},
+ {"width":2.2,"points":[[8.73,1.08],[8.73,1.08]]}
+],
+"put": [
+ {"id":"struct.wild.dugout","east":10.23,"north":1.14,"yaw":304.6},
+ {"id":"struct.wild.watchtower","east":0.22,"north":-7.21,"yaw":324.6},
+ {"id":"struct.wild.gabion","east":5.45,"north":-5.94,"yaw":144.6},
+ {"id":"struct.wild.gabion","east":-4.65,"north":-2.08,"yaw":204.6},
+ {"id":"struct.wild.campfire","east":3.83,"north":-1.94,"yaw":144.6},
+ {"id":"struct.common.crates","east":7.23,"north":8.82,"yaw":144.6},
+ {"id":"struct.wild.stores","east":1.99,"north":7.55,"yaw":184.6},
+ {"id":"struct.wild.cairn","east":-5.24,"north":2.94,"yaw":144.6},
+ {"id":"struct.compact.shrubs","east":-11.29,"north":2.83,"yaw":220.15},
+ {"id":"struct.compact.shrubs","east":-5.88,"north":-8.13,"yaw":162.7},
+ {"id":"struct.compact.heath","east":17.41,"north":-4.92,"yaw":229.01},
+ {"id":"struct.compact.shrubs","east":15.49,"north":9.37,"yaw":345.04},
+ {"id":"struct.compact.heath","east":-10.28,"north":-4.23,"yaw":222.96},
+ {"id":"struct.compact.heath","east":9.94,"north":-7.55,"yaw":287.07},
+ {"id":"struct.wild.stones","east":-1.06,"north":24,"yaw":136.62},
+ {"id":"struct.wild.stones","east":17.63,"north":3.01,"yaw":301.32}
+],
+"people": [
+ {"def":"npc.raider.gunner","east":-0.48,"north":-6.23,"height":4.1,"yaw":325},
+ {"def":"npc.raider.gunner","east":8.73,"north":1.08,"yaw":305}
+],
+"nodes": [
+ {"def":"node.crystal","east":4.1,"north":11.5,"grade":4}
+]
+}

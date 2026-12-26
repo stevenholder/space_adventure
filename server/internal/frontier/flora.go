@@ -51,6 +51,9 @@ func (p Plant) Dir() Vec {
 
 func (k Kind) scale(p Plant) float64 { return k.Min + (k.Max-k.Min)*float64(p.Size)/255 }
 
+// Reach is how far a plant is solid from its middle.
+func (w *World) Reach(p Plant) float64 { k := w.kinds[p.Kind]; return k.R * k.scale(p) }
+
 // Solid is what a body bumps into.
 func (k Kind) Solid(p Plant, f *terrain.Fine) protocol.Collider {
 	up, s := p.Dir(), k.scale(p)
@@ -78,10 +81,10 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 	const n = 900                          // tries along a face: one for each 8 to 9 m
 	placed, spots := newIndex(60), []Vec{} // what stands at the places: no tree comes up through a tent
 	for id, s := range g.Sites {
-		fr := g.frame(id)
+		fr, _ := g.where(id)
 		for _, p := range s.Put {
 			m := metres(fr.At(p.East, p.North))
-			placed.add(len(spots), m, m, 7)
+			placed.add(len(spots), m, m, 8)
 			spots = append(spots, m)
 		}
 	}
@@ -138,7 +141,7 @@ func (g *gen) grow(f *terrain.Fine) []Plant {
 				}
 			}
 			for _, i := range placed.at(m) {
-				if spots[i].Sub(m).Len() < 7 {
+				if spots[i].Sub(m).Len() < 8 {
 					ok = false
 				}
 			}

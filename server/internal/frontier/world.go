@@ -13,6 +13,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -275,6 +276,9 @@ func ways(plan []byte) (all []Bridge, ws []*Way, err error) {
 		all = append(all, Bridge{b.Way, p[0], p[1], b.Width, b.Water})
 	}
 	for _, w := range o.Ways {
+		if w.Kind == "yard" || w.Kind == "foot" { // bare ground, no way to anywhere
+			continue
+		}
 		ws = append(ws, &Way{ID: w.ID, Kind: w.Kind, Width: w.Width, Points: points(w.Line)})
 	}
 	return all, ws, nil
@@ -366,6 +370,20 @@ func (g *gen) outline() (o Outline) {
 			}
 		}
 		o.Ways = append(o.Ways, outWay{w.ID, w.Kind, w.Width, line(pts...)})
+	}
+	for _, id := range slices.Sorted(maps.Keys(g.Sites)) {
+		f, h := g.where(id)
+		for _, t := range g.Sites[id].Trod {
+			kind := "foot"
+			if t.Width > 3 {
+				kind = "yard"
+			}
+			var pts []Point
+			for _, p := range t.Points {
+				pts = append(pts, Point{f.At(p[0], p[1]), h})
+			}
+			o.Ways = append(o.Ways, outWay{id, kind, t.Width, line(pts...)})
+		}
 	}
 	for _, b := range g.Bridges {
 		o.Bridges = append(o.Bridges, outSpan{b.Way, b.Width, line(b.A, b.B), math.Max(-99, math.Round(b.Water*100)/100)})

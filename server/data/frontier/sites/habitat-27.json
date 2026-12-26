@@ -1,0 +1,57 @@
+{
+"id": "habitat-27",
+"made_by": "art/tools/sites/places.mjs (towers)",
+"level": [
+ {"east":0,"north":0,"width":20.5,"depth":18.5,"height":0,"yaw":357.47}
+],
+"cut": [],
+"roads": [],
+"trod": [
+ {"width":7,"points":[[-0.09,2],[-0.4,8.99]]},
+ {"width":1.5,"points":[[6.61,4.72],[3.75,2.75],[-11.75,20.25],[-11.75,40.25],[-12.27,40.01],[2.25,24.25],[2.25,4.75],[3.25,2.75],[6.75,4.25],[6.61,4.72],[6.61,4.72]]},
+ {"width":0.8,"points":[[13.48,39.53],[0.78,39.37],[1.81,44.97],[13.48,39.53],[13.48,39.53]]},
+ {"width":0.8,"points":[[-30.25,30.45],[-16.25,28.75],[-16.28,29.28],[-15.75,29.75],[-19.89,40.96],[-30.25,30.45],[-30.25,30.45]]},
+ {"width":0.8,"points":[[18.49,18.9],[17.45,23.1],[16.05,28.33],[18.49,18.9],[18.49,18.9]]}
+],
+"put": [
+ {"id":"struct.wild.hive","east":11.1,"north":20.51,"yaw":59.12},
+ {"id":"struct.wild.hive","east":2.8,"north":27.15,"yaw":249.3},
+ {"id":"struct.wild.hive","east":-6.92,"north":20.71,"yaw":303.15},
+ {"id":"struct.wild.hive","east":-15.27,"north":28.35,"yaw":110.97},
+ {"id":"struct.wild.hive","east":15.57,"north":32.72,"yaw":357.09},
+ {"id":"struct.wild.hive","east":-3.63,"north":36.88,"yaw":86.72},
+ {"id":"struct.wild.hide","east":5.77,"north":5.26,"yaw":347.47},
+ {"id":"struct.wild.log_hollow","east":-20.55,"north":12.1,"yaw":327.47},
+ {"id":"struct.wild.salt","east":-12.76,"north":39.47,"yaw":357.47},
+ {"id":"struct.wild.crawler","east":15.51,"north":-5.45,"yaw":253.38},
+ {"id":"struct.wild.stones_red","east":7.83,"north":-26.8,"yaw":157.09},
+ {"id":"struct.wild.stones_red","east":-29.31,"north":7.14,"yaw":133.44},
+ {"id":"struct.wild.stones_red","east":36.47,"north":5.96,"yaw":161.43},
+ {"id":"struct.wild.stones_red","east":-20.59,"north":23.49,"yaw":103.82},
+ {"id":"struct.league.tree","east":10.03,"north":-22.55,"yaw":188.36},
+ {"id":"struct.league.tree","east":-17.61,"north":-4.53,"yaw":53.81},
+ {"id":"struct.league.tree","east":26.33,"north":5.86,"yaw":106.56},
+ {"id":"struct.league.tree","east":-18.18,"north":43.92,"yaw":109.02},
+ {"id":"struct.league.tree","east":-41.19,"north":10.67,"yaw":10.15},
+ {"id":"struct.league.tree","east":-22.79,"north":-16.89,"yaw":4.17},
+ {"id":"struct.league.tree","east":-8.45,"north":-16.1,"yaw":87.72},
+ {"id":"struct.league.brush","east":7.03,"north":-13.96,"yaw":38.35},
+ {"id":"struct.league.brush","east":36.45,"north":1.83,"yaw":87.52},
+ {"id":"struct.league.brush","east":17.87,"north":2.09,"yaw":210.58},
+ {"id":"struct.league.brush","east":-26.7,"north":6.58,"yaw":46.65},
+ {"id":"struct.league.brush","east":29.82,"north":-17.26,"yaw":345.95},
+ {"id":"struct.league.brush","east":11.14,"north":12.04,"yaw":287.72},
+ {"id":"struct.league.brush","east":25.37,"north":-4.65,"yaw":12.2},
+ {"id":"struct.league.brush","east":-21.34,"north":6.48,"yaw":352.31},
+ {"id":"struct.league.brush","east":-10.28,"north":-1.73,"yaw":297.01}
+],
+"people": [
+ {"def":"npc.haven.ranger","east":6.61,"north":4.72,"yaw":302,"route":[[3.75,2.75],[-11.75,20.25],[-11.75,40.25],[-12.27,40.01],[2.25,24.25],[2.25,4.75],[3.25,2.75],[6.75,4.25],[6.61,4.72]],"jobs":[{"stop":3,"action":"watch","face":[-12.76,39.47]},{"stop":8,"action":"watch","face":[5.77,5.26]}]},
+ {"def":"npc.herd.armabee","east":13.48,"north":39.53,"yaw":46,"route":[[0.78,39.37],[1.81,44.97],[13.48,39.53]],"jobs":[{"stop":0,"action":"watch","face":[2.16,41.37]},{"stop":1,"action":"watch","face":[-0.82,46.97]},{"stop":2,"action":"watch","face":[15.57,41.53]}]},
+ {"def":"npc.herd.armabee","east":-30.25,"north":30.45,"yaw":41,"route":[[-16.25,28.75],[-16.28,29.28],[-15.75,29.75],[-19.89,40.96],[-30.25,30.45]],"jobs":[{"stop":1,"action":"watch","face":[-17.3,31.28]},{"stop":3,"action":"watch","face":[-22.16,42.96]},{"stop":4,"action":"watch","face":[-28.49,32.45]}]},
+ {"def":"npc.herd.armabee","east":18.49,"north":18.9,"yaw":309,"route":[[17.45,23.1],[16.05,28.33],[18.49,18.9]],"jobs":[{"stop":0,"action":"watch","face":[15.04,25.1]},{"stop":1,"action":"watch","face":[14.93,30.33]},{"stop":2,"action":"watch","face":[15.99,20.9]}]}
+],
+"nodes": [
+ {"def":"node.ore.iron","east":-11.59,"north":-1.45,"grade":3}
+]
+}
