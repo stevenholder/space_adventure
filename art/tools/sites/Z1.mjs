@@ -19,8 +19,8 @@ t.cut.push({ polygon: [...deep(wshore, 46), ...deep(eshore, -50)].map((q) => q.m
 t.cut.push({ polygon: [...wshore, ...eshore], depth: -0.7, wall: 0.35, water: 0 });
 t.pad(-193, 3, -167, 18, 6); t.pad(168, -18, 192, -2, 6);
 
-// ---- the causeway: 18 lengths, two of them open to the deck; the deck --------------------------------------------------------------------------
-for (let i = 0; i < 18; i++) t.add(i === 4 || i === 13 ? "viaduct_open" : "viaduct_low", -136 + 16 * i, 0, 90, D, { with: "dock" });
+// ---- the causeway: 18 lengths, three of them open to the deck, one before the back door of the hall; the deck --------------------------------------------------------------------------
+for (let i = 0; i < 18; i++) t.add(i === 4 || i === 10 || i === 13 ? "viaduct_open" : "viaduct_low", -136 + 16 * i, 0, 90, D, { with: "dock" });
 t.add("end12", -144, 0, 90, D, { with: "dock" }); t.add("end12", 144, 0, 270, D, { with: "dock" });
 for (let i = 0; i < 10; i++) for (let k = 0; k < 5; k++) t.add("deck_piles", -72 + 16 * i, 14.68 + 16 * k, 0, D, { with: "dock" });
 const N = 6.68 + 80;
@@ -56,7 +56,7 @@ const P = (list) => { for (const [id, e, n, y] of list) t.want(id, e, n, y, D); 
 P([["mast", 56, 72, 0], ["generator", 49, 79, 90], ["ball_tanks", 14, 74, 0], ["ball_tanks", 20, 74, 0], ["lightmast", -24, 47, 140], ["lightmast", 33, 47, 220], ["lightmast", -76, 62, 120], ["lightmast", 76, 62, 240],
   ["hoist", -28, 28, 0], ["crates", -20, 30, 0], ["crates", -20, 34, 90], ["pallet", -34, 45, 10], ["drums", -20, 12, 0], ["generator", -26, 14, 90],
   ["freight", -54, 14, 0], ["freight", -54, 20, 90], ["freight", -48, 27, 0], ["freight", -56, 33, 90], ["crates", -44, 18, 20], ["pallet", -42, 33, 0], ["crates", -50, 40, 60], ["freight", -40, 42, 90], ["pallet", -36, 22, 40], ["barrier", -60, 44, 90],
-  ["freight", 36, 14, 90], ["crates", 40, 40, 10], ["pallet", 34, 38, 50], ["freight", 47, 43, 80], ["drums", 60, 14, 0], ["crates", 58, 38, 30], ["pallet", 44, 13, 0], ["towtruck", -46, 64, 80], ["wreck_cab", 73, 14, 30], ["wreck_side", -14, 82, 95], ["sandbags", 9, 47.6, 0], ["gabion", 22, 47, 0], ["sandbags", -55, 62, 180], ["nest", -47, 76, 0], ["sandbags", -32, 72, 60], ["crates", -30, 80, 20], ["pallet", -52, 82, 0], ["freight", -68, 72, 0], ["freight", -66, 80, 90], ["gabion", 70, 38, 90], ["nest", 72, 24, 90], ["sandbags", 32, 83, 0], ["gabion", 45, 83.6, 0], ["sandbags", 27, 59.6, 0], ["barrier", 49, 61, 0], ["bins", -14, 60, 180], ["tent", -72, 40, 90], ["tent", -72, 30, 90], ["campfire", -74, 22, 0], ["mess", -74, 14, 0], ["struct.wild.woodpile", 70, 68, 90]]);
+  ["freight", 36, 14, 90], ["crates", 40, 40, 10], ["pallet", 34, 38, 50], ["freight", 47, 43, 80], ["drums", 60, 14, 0], ["crates", 58, 38, 30], ["pallet", 44, 13, 0], ["towtruck", -46, 64, 80], ["wreck_cab", 73, 14, 30], ["sandbags", 9, 47.6, 0], ["gabion", 22, 47, 0], ["sandbags", -55, 62, 180], ["nest", -47, 76, 0], ["sandbags", -32, 72, 60], ["crates", -30, 80, 20], ["pallet", -52, 82, 0], ["freight", -68, 72, 0], ["freight", -66, 80, 90], ["gabion", 70, 38, 90], ["nest", 72, 24, 90], ["sandbags", 32, 83, 0], ["gabion", 45, 83.6, 0], ["sandbags", 27, 59.6, 0], ["barrier", 49, 61, 0], ["bins", -20, 60, 180], ["tent", -72, 40, 90], ["tent", -72, 30, 90], ["campfire", -74, 22, 0], ["mess", -74, 14, 0], ["struct.wild.woodpile", 70, 68, 90]]);
 t.want("roadlamp", -153, 6.4, 180); t.want("roadlamp", 153, -6.4, 0);
 
 // ---- the approaches ----------------------------------------------------------------------------------------------------------------------------------
@@ -64,12 +64,12 @@ t.add("gate", -206, -27.6, 55, t.height(-206, -27.6)); t.add("gate", 208, 36.3, 
 const wn = t.want("nest", -214, -26, 240), en = t.want("nest", 210, 54, 57), bunker = t.want("bunker", -199, -4, 240), tower = t.want("watchtower", 196, 48, 60);
 t.flat(bunker, -8.2, -11.6, 8.2, 8.8);
 const wsh = t.want("shelter", -180, 9, 140), esh = t.want("shelter", 180, -11, 320);
-for (const [id, e, n, y] of [["nest", -210, -46, 240], ["barrier", -220, -52, 240], ["barrier", -232, -52, 230], ["wire_coil", -224, -30, 240], ["wire_coil", -228, -58, 240], ["wreck_truck", -236, -34, 30], ["board_z1", -230, -60, 240], ["sign_bend", -196, -36, 241], ["gabion", -186, -10, 60], ["trench", -214, -12, 240], ["trench", -211, -8, 240], ["fuelstand", -172, 14, 0], ["drums", -188, 16, 0], ["gabion", -166, -20, 60], ["barrier", -160, 4, 80], ["sandbags", -152, -12, 250], ["crates", -170, 6, 20],
-  ["nest", 212, 32, 57], ["barrier", 226, 62, 60], ["barrier", 228, 44, 50], ["wire_coil", 226, 44, 57], ["wire_coil", 230, 64, 57], ["wreck_cab", 238, 48, 200], ["board_z1", 230, 70, 57], ["sign_bend", 196, 28, 57], ["trench", 216, 62, 57], ["trench", 213, 66, 57], ["generator", 190, -14, 0], ["drums", 172, -6, 0], ["gabion", 168, 24, 60], ["barrier", 162, 4, 80], ["sandbags", 154, 12, 70], ["crates", 170, -14, 20], ["gabion", 112, 126, 60], ["sandbags", 116, 142, 60], ["nest", 122, 130, 60]]) t.want(id, e, n, y);
+for (const [id, e, n, y] of [["nest", -210, -46, 240], ["barrier", -220, -52, 240], ["barrier", -232, -52, 230], ["wire_coil", -224, -30, 240], ["wire_coil", -228, -58, 240], ["wreck_truck", -236, -34, 30], ["board_z1", -230, -60, 240], ["sign_bend", -196, -36, 241], ["gabion", -188, -4, 60], ["trench", -214, -12, 240], ["trench", -211, -8, 240], ["fuelstand", -172, 14, 0], ["drums", -188, 16, 0], ["gabion", -166, -20, 60], ["barrier", -160, 4, 80], ["sandbags", -152, -12, 250], ["crates", -170, 6, 20],
+  ["nest", 214, 26, 57], ["barrier", 226, 62, 60], ["barrier", 228, 44, 50], ["wire_coil", 226, 44, 57], ["wire_coil", 230, 64, 57], ["wreck_cab", 238, 48, 200], ["board_z1", 230, 70, 57], ["sign_bend", 190, 31, 57], ["trench", 216, 62, 57], ["trench", 213, 66, 57], ["generator", 190, -14, 0], ["drums", 172, -6, 0], ["gabion", 168, 24, 60], ["barrier", 164, 10, 80], ["sandbags", 154, 12, 70], ["crates", 170, -14, 20], ["gabion", 158, 146, 60], ["sandbags", 149, 151, 45], ["nest", 152, 129, 45]]) t.want(id, e, n, y);
 
 // ---- whose it is ---------------------------------------------------------------------------------------------------------------------------------------
 P([["flag", -58, 10, 0], ["flag", 60, 10, 0], ["flag", 24, 40, 0], ["flag", -16, 40, 0], ["flag", -34, 82, 0], ["flag", 76, 36, 0]]);
-for (const [e, n] of [[-200, -20], [200, 26], [-156, 8], [150, -22], [110, 140], [-134, -30], [132, -32]]) t.want("flag", e, n, 0);
+for (const [e, n] of [[-200, -13], [200, 44], [-156, 8], [150, -22], [148, 143], [-134, -30], [132, -32]]) t.want("flag", e, n, 0);
 
 // ---- reeds in the shallows, trees and stones on the banks ----------------------------------------------------------------------------------------------
 const wet = (e, n) => { const g = t.height(e, n); return g < 0.15 && g > -1.1; }, off = (e, n) => t.toRoad(e, n) > 2.4;

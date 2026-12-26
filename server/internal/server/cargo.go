@@ -219,6 +219,21 @@ func (s *Server) stepCargo() {
 	}
 }
 
+// liftStands is whether a lift stands at its yard here, its door open. Under s.mu.
+func (s *Server) liftStands() bool {
+	if s.lots == nil {
+		return false
+	}
+	for _, c := range s.lots.ships {
+		if v := s.vehicles[c.id]; c.mover.ID == freight.Lift && c.stood && v != nil && v.ent != nil {
+			if hall, _ := s.yardOf(c); hall.Sub(sim.Vec(v.ent.Pos)).Len() < 100 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // lands is whether its way out, or back, ends on this host.
 func (c *cargoShip) lands(back bool) bool {
 	return c.mover.ID == freight.Lift || c.home == back

@@ -371,7 +371,7 @@ func seatTops(s *State, old Vec, high float64, walked bool, cs []protocol.Collid
 		}
 		q := Quat{float64(c.Quat[0]), float64(c.Quat[1]), float64(c.Quat[2]), float64(c.Quat[3])}
 		p := Rotate(Quat{-q[0], -q[1], -q[2], q[3]}, d)
-		if math.Abs(p[0]) > float64(c.Half[0]) || math.Abs(p[2]) > float64(c.Half[2]) {
+		if math.Abs(p[0]) > float64(c.Half[0])+topSlack || math.Abs(p[2]) > float64(c.Half[2])+topSlack {
 			continue
 		}
 		n := Rotate(q, Vec{0, 1, 0})

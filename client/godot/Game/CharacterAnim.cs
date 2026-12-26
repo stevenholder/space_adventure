@@ -50,6 +50,14 @@ namespace SpaceAdventure.Game
         internal static string Clip(AnimationPlayer p, string name, string cls) =>
             cls != "" && p.HasAnimation(name + cls) ? name + cls : name;
 
+        /// <summary>
+        /// The names of the clips the body carries. Drive asks for several of them for every body in every
+        /// frame, and each question to the engine leaves a name for the collector to finish (#546).
+        /// </summary>
+        private readonly System.Collections.Generic.HashSet<string> _clips = new();
+        private float? _die;
+        private string Clip(string name) => Class != "" && _clips.Contains(name + Class) ? name + Class : name;
+
         private double _flinchUntil;
 
         /// <summary>
@@ -60,8 +68,8 @@ namespace SpaceAdventure.Game
         public void Hit(double now)
         {
             if (_current == "die" || (Move != Sim.Move.None && HasMove(Move))) return;   // the flinch is a standing one
-            string clip = Armed && _player.HasAnimation("hit_armed") ? Clip(_player, "hit_armed", Class) : "hit";
-            if (!_player.HasAnimation(clip) || OnTheMove(clip)) return;
+            string clip = Armed && _clips.Contains("hit_armed") ? Clip("hit_armed") : "hit";
+            if (!_clips.Contains(clip) || OnTheMove(clip)) return;
             _player.SpeedScale = 1f;
             _player.Play(clip, 0.04);
             _player.Seek(0, true);
@@ -78,8 +86,8 @@ namespace SpaceAdventure.Game
         {
             // A body with a hand weapon swings its family's clip
             // (attack_melee, attack_spin_melee2h); a creature has a plain one.
-            string clip = Armed ? Clip(_player, name, Class) : name;
-            if (_current == "die" || !_player.HasAnimation(clip) || (Class != "_melee2h" && OnTheMove(clip))) return;
+            string clip = Armed ? Clip(name) : name;
+            if (_current == "die" || !_clips.Contains(clip) || (Class != "_melee2h" && OnTheMove(clip))) return;
             _player.SpeedScale = 1f;
             _player.Play(clip, 0.06);
             _player.Seek(0, true);
@@ -88,7 +96,7 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>How long one of the body's clips runs, s; 0 when it has none by that name.</summary>
-        public double LengthOf(string clip) => _player.HasAnimation(clip) ? _player.GetAnimation(clip).Length : 0;
+        public double LengthOf(string clip) => _clips.Contains(clip) ? _player.GetAnimation(clip).Length : 0;
 
         /// <summary>A walking or running body keeps its legs going: a flinch or a swing shows from the waist up. (Not a two-hander's: its left hand has to let go in time, which ThirdPersonHold reads off the clip.)</summary>
         private bool OnTheMove(string clip) => _gait > 0 && !_wasDowned && _turns?.Acts?.Play(clip, whole: true) == true;
@@ -163,7 +171,8 @@ namespace SpaceAdventure.Game
             _model = model;
             if (model != null) _rest = model.Transform;
             Mix(_player);
-            _timed = _player.HasAnimation("fp_idle");
+            foreach (string name in _player.GetAnimationList()) _clips.Add(name);
+            _timed = _clips.Contains("fp_idle");
             if (_timed && model != null) _turns = BodyTurn.For(model, player);
             // Everything loops except dying, which holds its last frame -- a
             // body that loops its own death animation is a bug you cannot unsee.
@@ -188,7 +197,7 @@ namespace SpaceAdventure.Game
         /// finished dying. With no death clip, the procedural fall's linger.
         /// </summary>
         public float DeathLength =>
-            _player.HasAnimation("die") ? (float)_player.GetAnimation("die").Length
+            _clips.Contains("die") ? _die ??= (float)_player.GetAnimation("die").Length
             : _model != null ? FallLinger : 0f;
 
         /// <summary>
@@ -203,8 +212,8 @@ namespace SpaceAdventure.Game
         /// </summary>
         public void Sit(string clip)
         {
-            string want = clip == "sit_armed" ? Clip(_player, clip, Class) : clip;
-            if (want == _current || !_player.HasAnimation(want)) return;
+            string want = clip == "sit_armed" ? Clip(clip) : clip;
+            if (want == _current || !_clips.Contains(want)) return;
             _player.SpeedScale = 1f;
             _player.Play(want, Fade);
             _current = want;
@@ -285,17 +294,17 @@ namespace SpaceAdventure.Game
                 _airFor += dt;
                 if (!_inAir)
                 {
-                    if (AirStart(_airFor, rise) is not string start || !_player.HasAnimation(start)) return null;
+                    if (AirStart(_airFor, rise) is not string start || !_clips.Contains(start)) return null;
                     (_inAir, _airClip) = (true, start);
                 }
                 else if (_airClip == "jump" && _airFor > _player.GetAnimation("jump").Length + FallAfter) _airClip = "fall";
-                return Clip(_player, _airClip + hold, Class);
+                return Clip(_airClip + hold);
             }
             bool landed = _inAir && _airFor > LandAfter;
             (_inAir, _airFor) = (false, 0f);
             if (!landed || !ground.StartsWith("idle")) return null;
-            string land = Clip(_player, "land" + hold, Class);
-            if (!_player.HasAnimation(land)) return null;
+            string land = Clip("land" + hold);
+            if (!_clips.Contains(land)) return null;
             _flinchUntil = Clock.Now + _player.GetAnimation(land).Length;
             return land;
         }
@@ -304,7 +313,7 @@ namespace SpaceAdventure.Game
         public byte Move;
         private static readonly string[] MoveClips = { "", "crouch_idle", "slide", "roll", "climb" };
         /// <summary>Whether the body can draw that move; without it keeps its gait.</summary>
-        internal bool HasMove(byte move) => move < MoveClips.Length && _player.HasAnimation(MoveClips[move]);
+        internal bool HasMove(byte move) => move < MoveClips.Length && _clips.Contains(MoveClips[move]);
 
         private float _swung;   // degrees the whole body is turned from its facing toward where it slides or rolls
 
@@ -379,12 +388,12 @@ namespace SpaceAdventure.Game
         public bool Downed => _wasDowned;
 
         /// <summary>The body carries the downed set.</summary>
-        public bool HasDownedClips => _player.HasAnimation("downed_idle") && _player.HasAnimation("crawl");
+        public bool HasDownedClips => _clips.Contains("downed_idle") && _clips.Contains("crawl");
 
         /// <summary>Hold a lootable model at the end of its death animation, even on late join.</summary>
         internal void RestInDeathPose()
         {
-            if (_player.HasAnimation("die"))
+            if (_clips.Contains("die"))
             {
                 _player.Play("die", 0);
                 _player.Seek(DeathLength, true);
@@ -405,10 +414,10 @@ namespace SpaceAdventure.Game
         {
             float dt = Mathf.Max((float)Clock.Dt, 0f);
             bool dashing = !dead && !downed && Move > Sim.Move.Crouch && HasMove(Move);   // slide, roll or climb: the clip has the whole body
-            bool swims = Swims && !dead && !downed && !dashing, prone = swims && _player.HasAnimation("crawl") && speed > (_current == "crawl" ? CrawlOff : 2 * CrawlAt);
+            bool swims = Swims && !dead && !downed && !dashing, prone = swims && _clips.Contains("crawl") && speed > (_current == "crawl" ? CrawlOff : 2 * CrawlAt);
             Float(dead || downed, prone, dt);
             Swing(prone || (dashing && Move != Sim.Move.Climb) ? move : null, dt);
-            bool dragging = Dragging && !dead && !downed && _player.HasAnimation("drag") && _player.HasAnimation("drag_idle");
+            bool dragging = Dragging && !dead && !downed && _clips.Contains("drag") && _clips.Contains("drag_idle");
             bool stepping = !dead && !downed && !dashing && !dragging && !swims && !_inAir && GaitFor(speed, _gait) > 0 && Clock.Now >= _flinchUntil;
             _turns?.Look(dead || downed || dragging || swims ? 0f : Pitch, Armed && !swims && !Class.StartsWith("_melee"), dt);
             if (_turns?.Acts is ActLayer acts)
@@ -420,7 +429,7 @@ namespace SpaceAdventure.Game
             if (downed && !dead && HasDownedClips)
             {
                 _wasDowned = true;
-                string d = Held && _player.HasAnimation("dragged") ? "dragged" : (Held || Incap) && _player.HasAnimation("incap") ? "incap" : DownedClip(speed, _current == "crawl");
+                string d = Held && _clips.Contains("dragged") ? "dragged" : (Held || Incap) && _clips.Contains("incap") ? "incap" : DownedClip(speed, _current == "crawl");
                 float k_ = 1f - Mathf.Exp(-RateEase * Mathf.Max((float)Clock.Dt, 0f));
                 _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, d == "crawl" ? CrawlRate(speed) : d == "dragged" ? DragRate(speed) : 1f, k_);
                 if (d == _current) return;
@@ -435,7 +444,7 @@ namespace SpaceAdventure.Game
             {
                 _wasDowned = false;
                 // Up again (revived): get up once, then the gaits take over.
-                if (!dead && _player.HasAnimation("revive"))
+                if (!dead && _clips.Contains("revive"))
                 {
                     _player.SpeedScale = 1f;
                     _player.Play("revive", 0.1);
@@ -465,7 +474,7 @@ namespace SpaceAdventure.Game
                 _current = d;
                 return;
             }
-            if (swims && _player.HasAnimation("fall") && (prone || _player.HasAnimation("crawl")))
+            if (swims && _clips.Contains("fall") && (prone || _clips.Contains("crawl")))
             {
                 string stroke = prone ? "crawl" : "fall";
                 _player.SpeedScale = Mathf.Lerp(_player.SpeedScale, prone ? StrokeRate : 0.6f, 1f - Mathf.Exp(-RateEase * dt));
@@ -474,7 +483,7 @@ namespace SpaceAdventure.Game
                 _current = stroke;
                 return;
             }
-            bool fall = !_player.HasAnimation("die") && _model != null;
+            bool fall = !_clips.Contains("die") && _model != null;
             if (fall) Fall(dead);
             _gait = dead ? 0 : GaitFor(speed, _gait);
             string want = dead ? (fall ? "idle" : "die")
@@ -482,12 +491,12 @@ namespace SpaceAdventure.Game
                         : _gait == 1 ? "walk"
                         : "idle";
             int gait = _gait;
-            if (want == "sprint" && !_player.HasAnimation(want)) { want = "walk"; gait = 1; }
-            if (want == "walk" && !_player.HasAnimation(want)) { want = "idle"; gait = 0; }
+            if (want == "sprint" && !_clips.Contains(want)) { want = "walk"; gait = 1; }
+            if (want == "walk" && !_clips.Contains(want)) { want = "idle"; gait = 0; }
             bool crouched = !dead && Move == Sim.Move.Crouch && HasMove(Move);
             if (crouched) want = _gait > 0 ? "crouch_walk" : "crouch_idle";
-            if (Armed && !dead && _player.HasAnimation(want + "_armed")) want = Clip(_player, want + "_armed", Class);
-            if (Work != "" && !dead && gait == 0 && _player.HasAnimation(Work)) want = Work;
+            if (Armed && !dead && _clips.Contains(want + "_armed")) want = Clip(want + "_armed");
+            if (Work != "" && !dead && gait == 0 && _clips.Contains(Work)) want = Work;
             bool flinching = !dead && Clock.Now < _flinchUntil;
             if (dead || flinching) _player.SpeedScale = 1f;   // one-shots run at their own length (a slowed die outlived its linger)
             else
@@ -506,7 +515,7 @@ namespace SpaceAdventure.Game
                 want = air;
             }
             if (want == _current) return;
-            if (!_player.HasAnimation(want)) return;
+            if (!_clips.Contains(want)) return;
             _player.Play(want, Armed != _armedLast ? DrawFade : Fade);
             _armedLast = Armed;
             _current = want;

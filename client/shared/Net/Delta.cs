@@ -52,7 +52,11 @@ namespace SpaceAdventure.Net
             var all = new List<EntityRow>(own.Length + _rows.Count);
             all.AddRange(own);
             foreach (var row in _rows)
-                if (Array.FindIndex(own, o => o.Id == row.Id) < 0) all.Add(row);
+            {
+                bool ours = false;
+                foreach (var o in own) ours |= o.Id == row.Id;
+                if (!ours) all.Add(row);
+            }
             snap.Entities = all.ToArray();
             return true;
         }

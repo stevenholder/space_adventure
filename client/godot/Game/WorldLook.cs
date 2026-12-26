@@ -13,6 +13,9 @@ namespace SpaceAdventure.Game;
 
 internal static class WorldLook
 {
+    private static readonly StringName SunWay = "sun_way"; // set in every frame
+    private static readonly NodePath LandPath = "Land";
+
     /// <summary>The colours of one planet. City is how far out its streets reach; Sea 0 for a dry one. Quay is the
     /// angle of its launch yard, Road the one where the haul road begins (docs/visual/homes/launch); 0 for none.</summary>
     private sealed record Kind(string Low, string High, string Rock, string Vein, string Yard, string Shore,
@@ -241,9 +244,9 @@ internal static class WorldLook
             way = sun.Lerp(day, air);
             way = way.Length() < .05f ? day : way.Normalized();
         }
-        _sky?.SetShaderParameter("sun_way", way);
+        _sky?.SetShaderParameter(SunWay, way);
         Daylight.Globals(way, Vector3.One, Vector3.One);
-        ground?.GetNodeOrNull<Land>("Land")?.Sunlight(way);
+        ground?.GetNodeOrNull<Land>(LandPath)?.Sunlight(way);
         return way;
     }
 

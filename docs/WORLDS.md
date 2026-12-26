@@ -59,6 +59,8 @@ A cargo yard outside each capital, from [the atlas](visual/homes/launch/README.m
 - `yards` of a zone file: `id`, `pos`, `yaw` and `put`, a list of kit pieces `asset`, `at` (right, up, ahead of `pos`) and `yaw`.
   A yard is **one rigid body**, level at its `pos`. All other things of a zone follow the ground one by one, and 70 m of deck would bend by
   half a metre on a planet of 1,500 m. What is solid of a piece comes from `server/data/frontier/solids/`, as in the towns of the frontier.
+- `people` of a yard are npcs as in `entities`, all their places in the yard's frame, on the plane of the height they stand at. A job
+  with `when: "lift"` waits until the lift stands at the yard, its door open. They go about while somebody is within 160 m.
 - Outer Quay stands 268 m from the middle at 343 degrees (0 is east, counted to the north): a hall of 72 × 36 m, a deck of
   72 × 70 m on piles over the shore. Its frame and moving parts are in [INTERPLANETARY](INTERPLANETARY.md) "The launch yards of the homes".
 - The haul road is a ring of 242 m, 10 m wide, from Coil House's place (285 degrees) past the yard to the street at z -30.

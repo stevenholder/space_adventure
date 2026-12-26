@@ -44,8 +44,10 @@ namespace SpaceAdventure.Game
         {
             if (label == null || !label.StartsWith("npc.", StringComparison.Ordinal)) return "";
             int dot = label.IndexOf('.', 4);
-            string id = dot < 0 ? "" : label.Substring(4, dot - 4);
-            return Is(id) || id == Raider ? id : "";
+            if (dot < 0) return "";
+            var id = label.AsSpan(4, dot - 4);   // asked of everybody in every frame: no new text
+            foreach (string f in All) if (id.SequenceEqual(f)) return f;
+            return id.SequenceEqual(Raider) ? Raider : "";
         }
 
         /// <summary>What somebody of theirs is to me: standing is what they think of me.</summary>

@@ -10,7 +10,7 @@ import { Town, along, turn } from "./town.mjs";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")).map(([k, v]) => [k, v ?? true]));
 const r2 = (v) => Math.round(v * 100) / 100;
-const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery_\w+|bridge\d+|truss\d+|end\d+|walk|walk_end|boardwalk_\w+|log_bridge|viaduct_low|viaduct_open|ice_cave|ropewalk|ropewalk_end|chalk_(face|step|end)|bluff)$/;
+const FLOOR = /[.](apron|loadmarks|landing|bridge_still|bridge_still_west|bridge_still_east|deck_\w+|gallery_\w+|bridge\d+|truss\d+|end\d+|walk|walk_end|boardwalk_\w+|log_bridge|viaduct_low|viaduct_open|ice_cave|ropewalk|ropewalk_end|chalk_(face|step|end|rough)|bluff|gorge_\w+)$/;
 
 export class Crossing extends Town {
   constructor(id, opts = {}) {
@@ -112,8 +112,25 @@ export class Crossing extends Town {
   /** Someone at work: stops [e, n, h?], and what is done there {stop: [action, face]}. */
   worker(who, stops, jobs) { this.person("npc.haven." + who, stops, Object.entries(jobs).map(([stop, [action, face]]) => ({ stop: +stop, action, face: [face[0], face[1], face[2] ?? this.height(face[0], face[1])] }))); }
 
+  /** What stands where a truck drives: 1.9 m right of the middle, 1.4 m to each side of that. */
+  lanes() {
+    const found = new Set(), all = this.boxes();
+    for (const w of this.ways ?? []) for (const [e, n, h, yaw] of along(w.points, 0.8)) for (const { p, s } of all) {
+      if (Math.hypot(p.east - e, p.north - n) > 30 || /[.](bridge\w*|truss\d+|end\d+|viaduct\w*|log_bridge|loadmarks)$/.test(p.id)) continue;            // what carries the road
+      for (let k = -3.4; k <= 3.4; k += 0.4) {
+        const [x, z] = turn(yaw, k, 0);
+        for (const q of s) {
+          if (q.c[1] - q.h[1] > h + 3.6 || q.c[1] + q.h[1] < h + 0.36) continue;
+          const y = Math.max(q.c[1] - q.h[1], Math.min(h + 1, q.c[1] + q.h[1])), d = [e + x - q.c[0], y - q.c[1], n + z - q.c[2]];
+          if (q.ax.every((a, i) => Math.abs(d[0] * a[0] + d[1] * a[1] + d[2] * a[2]) <= q.h[i] + 1e-6)) found.add(`${p.id.split(".").at(-1)} at ${p.east} ${p.north} stands in the lane of ${w.id}`);
+        }
+      }
+    }
+    return [...found];
+  }
+
   finish(start) {
-    const bad = this.check(this.ground, start).filter((b) => !(this.allow ?? []).some((q) => q.test(b))), kinds = {};
+    const bad = [...this.lanes(), ...this.check(this.ground, start)].filter((b) => !(this.allow ?? []).some((q) => q.test(b))), kinds = {};
     for (const p of this.put) kinds[p.id.split(".").slice(-1)[0]] = (kinds[p.id.split(".").slice(-1)[0]] ?? 0) + 1;
     this.missed.forEach((m) => console.log("no room:", m));
     bad.slice(0, 80).forEach((b) => console.error("FAIL", b));

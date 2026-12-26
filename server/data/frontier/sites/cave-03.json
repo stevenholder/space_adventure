@@ -44,7 +44,7 @@
 ],
 "people": [
  {"def":"npc.haven.sampler","east":-4.33,"north":25.97,"yaw":86},
- {"def":"npc.haven.ranger","east":-6.65,"north":2.07,"yaw":131}
+ {"def":"npc.haven.ranger","east":-6.65,"north":2.37,"yaw":131}
 ],
 "nodes": [
  {"def":"node.crystal","east":-20.47,"north":14.83,"grade":3},

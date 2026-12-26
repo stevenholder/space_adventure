@@ -44,7 +44,7 @@
 ],
 "people": [
  {"def":"npc.haven.sampler","east":-5.41,"north":-21,"yaw":283},
- {"def":"npc.haven.ranger","east":4.82,"north":-3.63,"yaw":58,"route":[[5.75,-4.75],[17.95,-8.55],[4.75,-4.25],[4.82,-3.63]],"jobs":[{"stop":1,"action":"watch","face":[18.26,-7.78]},{"stop":3,"action":"watch","face":[5.42,-3.25]}]}
+ {"def":"npc.haven.ranger","east":4.74,"north":-3.92,"yaw":58,"route":[[5.75,-4.75],[17.95,-8.55],[4.75,-4.25],[4.74,-3.92]],"jobs":[{"stop":1,"action":"watch","face":[18.26,-7.78]},{"stop":3,"action":"watch","face":[5.42,-3.25]}]}
 ],
 "nodes": [
  {"def":"node.sulfur","east":7.66,"north":-25.41,"grade":3},

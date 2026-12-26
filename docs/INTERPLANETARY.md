@@ -192,6 +192,9 @@ Fixed, for the lots: ready beds 1, 2, 3 at (13.3, 0.33, V 8, 1, -6), the inspect
 long side along V and is taken from the lane, towards U 0. The lift stands at (0, 6, 64). Its envelope, the way straight up from it and the way in from the sea are free
 (`TestOuterQuayFree`); lamps and rails keep 16 m from its sides.
 
+Ten people work there or look on. The operator in Control, the pad's marshal and the cart's driver at the inspection's bed do their work
+only while the lift stands at the yard, and wait at their posts while it is away or there is no freight. What they do moves no lot.
+
 ## Checks
 
 | | |

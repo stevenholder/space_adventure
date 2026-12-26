@@ -38,6 +38,7 @@ internal sealed record SkyBody(string Id, string Owner, string Text, Color Tint,
 
 internal partial class SolarSystem : Node3D
 {
+    private static readonly StringName Solid = "solid", Strength = "strength", LimbName = "limb", Air = "air", Dark = "dark", Sun = "sun"; // set in every frame
     private const float Near = 6000, Far = 9500; // drawn at its true distance up to Near, never beyond Far
     private const float GroundFrom = 6000, GroundTo = 7200; // where Haven's terrain gives way to its ball
 
@@ -162,19 +163,19 @@ internal partial class SolarSystem : Node3D
             if (solid < 1) { k *= .9f; size *= .9f; } // as large, but clear of the terrain it fades over
             b.Ball.Visible = solid > 0 && (b != _sun || air < 1); // by day the sky draws the sun
             b.Ball.GlobalTransform = new Transform3D(Frame.BasisOf(axes * b.Place.Turn(_time)).Scaled(Vector3.One * size), drawn + way * k);
-            b.Paint.SetShaderParameter("solid", b == _sun ? 1 - air : solid);
+            b.Paint.SetShaderParameter(Solid, b == _sun ? 1 - air : solid);
             if (b.Glow != null)
             {
                 b.Glow.Visible = b.Ball.Visible;
                 Basis face = eye.GlobalBasis.Orthonormalized();
                 b.Glow.GlobalTransform = new Transform3D(face.Scaled(Vector3.One * size * 6), drawn + way * k);
-                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter("strength", 1 - air);
-                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter("limb", Limb((float)b.Place.Radius, d));
+                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter(Strength, 1 - air);
+                ((ShaderMaterial)b.Glow.MaterialOverride).SetShaderParameter(LimbName, Limb((float)b.Place.Radius, d));
                 continue;
             }
-            b.Paint.SetShaderParameter("air", air);
-            b.Paint.SetShaderParameter("dark", dark);
-            if (_sun != null) b.Paint.SetShaderParameter("sun", Frame.ToGodot(Quat.Rotate(b.Place.Turn(_time).Back, (_sun.At - b.At).Normalized()))); // along its own axes
+            b.Paint.SetShaderParameter(Air, air);
+            b.Paint.SetShaderParameter(Dark, dark);
+            if (_sun != null) b.Paint.SetShaderParameter(Sun, Frame.ToGodot(Quat.Rotate(b.Place.Turn(_time).Back, (_sun.At - b.At).Normalized()))); // along its own axes
         }
 
         // Out here the terrain is a speck that the depth buffer cannot sort,

@@ -18,7 +18,7 @@ internal static class Daylight
     private const float Up = .174f, Down = -.208f; // 10 degrees over the horizon and 12 under it: from full day to full night
     private const float SunGone = -.02f, MoonOn = -.05f; // between the two nobody casts a shadow, and the light changes sides
 
-    private static readonly StringName KeyWay = "key_way", KeyLight = "key_light", SkyLight = "sky_light";
+    private static readonly StringName KeyWay = "key_way", KeyLight = "key_light", SkyLight = "sky_light", SunWay = "sun_way", MoonWay = "moon_way";
     private static bool _known;
     private static Vector3 _way, _key, _sky;
 
@@ -101,8 +101,8 @@ internal static class Daylight
         if (env.AmbientLightEnergy != under.AmbientEnergy) env.AmbientLightEnergy = under.AmbientEnergy;
         if (env.FogLightColor != now.Fog) env.FogLightColor = now.Fog;
         if (env.Sky?.SkyMaterial is not ShaderMaterial sky) return;
-        sky.SetShaderParameter("sun_way", sun);
-        sky.SetShaderParameter("moon_way", moon);
+        sky.SetShaderParameter(SunWay, sun);
+        sky.SetShaderParameter(MoonWay, moon);
     }
 
     // ---- the clock on the wall ------------------------------------------------

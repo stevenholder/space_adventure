@@ -13,6 +13,7 @@
 // cmd the server would reject is not an exploit, it is a wasted round trip.
 
 using System;
+using System.Collections.Generic;
 using SpaceAdventure.Net;
 using SpaceAdventure.Sim;
 using Godot;
@@ -379,8 +380,15 @@ namespace SpaceAdventure.Game
             return line.Length > 0 ? char.ToUpperInvariant(line[0]) + line[1..] : line;
         }
 
-        private bool HasVerb(string label) => Boot.WarService(label) != null ||
-            !string.IsNullOrWhiteSpace(_character.Defs.Npc(label).Verb) || UI.FrontierHud.ServiceFor(_character.Defs, new EntityView { Type = EntityType.Npc, Label = label }) != null;
+        private readonly Dictionary<string, bool> _verbs = new();   // by label: who somebody is does not change
+        private bool HasVerb(string label)
+        {
+            if (_verbs.TryGetValue(label ?? "", out bool has)) return has;
+            has = Boot.WarService(label) != null || !string.IsNullOrWhiteSpace(_character.Defs.Npc(label).Verb)
+                || UI.FrontierHud.ServiceFor(_character.Defs, new EntityView { Type = EntityType.Npc, Label = label }) != null;
+            if (_character.Defs.Npcs?.Count > 0) _verbs[label ?? ""] = has;   // not before the defs are here
+            return has;
+        }
 
         private string NodeNote(EntityView v)
         {

@@ -627,7 +627,8 @@ type ResidentJob struct {
 	Action string     `json:"action"`
 	Face   [3]float64 `json:"face"`
 	// When is what it takes to do it, in a place of the supply war: "raw" or "supply" in its store, or "work" while
-	// the place works (war.War.Works). Until then they stand there. "" is always.
+	// the place works (war.War.Works); at a home's launch yard "lift", while the lift stands there. Until then they stand
+	// there. "" is always.
 	When string `json:"when,omitempty"`
 }
 

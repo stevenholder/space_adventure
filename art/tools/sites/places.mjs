@@ -5,6 +5,8 @@
  *   node art/tools/sites/places.mjs --ground          the ground as it is without them (once, and after
  *                                                     a change to the generator, the map or a city)
  *   node art/tools/sites/places.mjs [id or kind ...]  lays them out and writes them (all without a name)
+ *   node art/tools/sites/places.mjs --people          moves who stands in a wall or a crate out of it, in the
+ *                                                     files as they are (server: TestPeopleStandFree)
  *   node art/tools/sites/places.mjs --check           the ground as it is with them, and what is wrong
  *
  * The dumps lie in $SA_PLACES (else art/build/places). An arrangement is a function that builds in
@@ -15,8 +17,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { out, piece, turn } from "./town.mjs";
-import { KIT, LIMIT, Place, dump, stream } from "./small.mjs";
+import { Town, out, piece, turn } from "./town.mjs";
+import { KIT, LIMIT, Place, dump, free, stream } from "./small.mjs";
 import { SPECIAL } from "./special.mjs";
 import { check } from "./places_check.mjs";
 
@@ -562,6 +564,15 @@ function people(p, g, how) {
 
 const files = () => path.join(store, "bare");
 if (args.includes("--ground")) { measure("bare", true); process.exit(0); }
+if (args.includes("--people")) {
+  measure("final", false);
+  for (const g of dump(path.join(store, "final")).values()) {
+    const file = path.join(out, `${g.id}.json`), text = fs.readFileSync(file, "utf8"), doc = JSON.parse(text), t = new Town(g.id, "wild", { r: 60 });
+    t.put = doc.put.map((p) => ({ ...p, height: p.height ?? g.h(p.east, p.north) }));
+    if (free(doc.people, t.boxes(), g.h)) { fs.writeFileSync(file, text.replace(/"people": \[\n[^]*?\n\]/, () => `"people": [\n${doc.people.map((p) => " " + JSON.stringify(p)).join(",\n")}\n]`)); console.log(`${g.id}: people moved`); }
+  }
+  process.exit(0);
+}
 if (args.includes("--check")) { measure("final", false); process.exit(check(dump(path.join(store, "final")), args, dump(path.join(store, "bare"))) ? 1 : 0); }
 if (!fs.existsSync(files() + ".bin")) { console.error("no ground yet: node art/tools/sites/places.mjs --ground"); process.exit(1); }
 

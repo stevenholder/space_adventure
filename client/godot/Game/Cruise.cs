@@ -311,6 +311,8 @@ internal partial class CruiseStreaks : Node3D
 internal partial class EngineGlow : Node3D
 {
     private const string Id = "cruise-glow";
+    private static readonly NodePath Path = Id;
+    private static readonly StringName Light = "light";
     private const float Hear = 160;
     private readonly ShaderMaterial _paint = HavenCoast.Paint(Glow);
     private readonly OmniLight3D _lamp = new() { LightColor = new Color("8fdcff"), OmniRange = 14, LightEnergy = 0, ShadowEnabled = false, Position = new Vector3(0, 1.8f, -4.8f) };
@@ -332,7 +334,7 @@ internal partial class EngineGlow : Node3D
 
     internal static void Tend(EntityView v, float dt, bool cruising, bool charging, Sfx sfx, bool ours)
     {
-        var glow = v.Root.GetNodeOrNull<EngineGlow>(Id);
+        var glow = v.Root.GetNodeOrNull<EngineGlow>(Path);
         if (glow == null)
         {
             if (!cruising && !charging) return;
@@ -350,7 +352,7 @@ internal partial class EngineGlow : Node3D
         }
         glow._charging = charging;
         glow._cruising = cruising;
-        glow._paint.SetShaderParameter("light", glow._light);
+        glow._paint.SetShaderParameter(Light, glow._light);
         glow._lamp.LightEnergy = glow._light * 3;
         if (glow._light < .01f && want == 0) glow.QueueFree();
     }

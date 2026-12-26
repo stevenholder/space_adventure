@@ -267,13 +267,15 @@ public partial class Boot
         AddChild(_solar = new SolarSystem(defs.Places, _ui.Root));
     }
 
+    private static readonly StringName StarAxes = "star_axes"; // set in every frame
+
     private void SkyFrame()
     {
         if (_solar == null || !_worldBuilt) return;
         _solar.Chosen = _map.ChosenBody;
         _solar.Look(GetViewport().GetCamera3D(), _air, _planet, _sun, !ModalOpen && !_map.Open && !Flag("-uiNoMarkers"), _here, _drawn);
         var sky = _environment?.Environment?.Sky?.SkyMaterial as ShaderMaterial;
-        sky?.SetShaderParameter("star_axes", _solar.ToStars);
+        sky?.SetShaderParameter(StarAxes, _solar.ToStars);
         if (_drawn?.Day == null) return;
         Vector3 from = Frame.ToGodot(Frame.Native(Frame.Where(GetViewport().GetCamera3D().GlobalPosition)));
         Daylight.Light(from, _solar.Sunwards, _solar.Pole, (float)_drawn.Radius, _air, _sun, _environment?.Environment);
