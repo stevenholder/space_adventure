@@ -301,7 +301,19 @@
  {"id":"struct.compact.shrubs","east":51.62,"north":100.9,"yaw":316,"height":1.7},
  {"id":"struct.compact.heath","east":23.56,"north":-57.6,"yaw":20,"height":-8.04},
  {"id":"struct.compact.shrubs","east":14.19,"north":67.79,"yaw":289,"height":0.55},
- {"id":"struct.compact.heath","east":41.3,"north":-92.13,"yaw":273,"height":-8.04}
+ {"id":"struct.compact.heath","east":41.3,"north":-92.13,"yaw":273,"height":-8.04},
+ {"id":"struct.compact.shoulderlong","east":20.39,"north":6,"yaw":0,"height":0},
+ {"id":"struct.compact.shoulderhalf","east":5.68,"north":6,"yaw":0,"height":0},
+ {"id":"struct.compact.shoulder","east":68.87,"north":-8.33,"yaw":194.87,"height":0.01},
+ {"id":"struct.compact.shoulder","east":57.06,"north":-6.38,"yaw":183.87,"height":0},
+ {"id":"struct.compact.shoulder","east":45.47,"north":-6,"yaw":180,"height":0},
+ {"id":"struct.compact.shoulder","east":39.86,"north":-21.33,"yaw":86.32,"height":0.01},
+ {"id":"struct.compact.shoulder","east":33.31,"north":-28.13,"yaw":262.54,"height":0},
+ {"id":"struct.compact.shoulder","east":32.5,"north":-15.94,"yaw":270,"height":0},
+ {"id":"struct.compact.shoulderlong","east":-12.95,"north":6,"yaw":0,"height":0.01},
+ {"id":"struct.compact.shoulder","east":-26.5,"north":13,"yaw":90,"height":0},
+ {"id":"struct.compact.shoulderhalf","east":-26.5,"north":22,"yaw":90,"height":0},
+ {"id":"struct.compact.lanehalf","east":-35.22,"north":-31.22,"yaw":281.72,"height":0.01}
 ],
 "join": [
  ["seawall","seawall_steps"],
