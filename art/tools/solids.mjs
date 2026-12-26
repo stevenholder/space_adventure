@@ -20,6 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const art = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const MOVES = /^struct\.home\.(collar\d|clamp|crane|trolley|hook)$/;
 const KIT = /^struct\.(compact|league|assembly|common|wild|home)\./;
 const POINT = /^((door|bay|stock|post|work)(\.\d+)?|capture|spawn|roof)$/;
 const DOOR = [1.4, 2.4], BAY = [5.0, 4.6], TRUCK = [2.8, 8], STEEP = 35.2;
@@ -88,7 +89,8 @@ export function problems(doc, floor = null) {
     }
     solids.push(p);
   }
-  if (!solids.length) return [...out, "a model without solids"];
+  // What the client moves on a station has none on purpose: the server's solids stand still (docs/INTERPLANETARY.md).
+  if (!solids.length) return MOVES.test(doc.id ?? "") ? out : [...out, "a model without solids"];
   const points = doc.points ?? [], is = (n) => points.filter((p) => p.name.split(".")[0] === n);
   const names = points.map((p) => p.name);
   for (const n of names) if (!POINT.test(n)) out.push(`point "${n}" is not in the contract`);

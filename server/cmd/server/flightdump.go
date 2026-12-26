@@ -24,10 +24,10 @@ import (
 
 // testDeck is the deck both dump tools put over their planet, so that a script
 // can walk and land on one (client/simdump TestDeck), and on over to its wing.
-var testDeck = terrain.NewDeck(terrain.Vec{0, 4000, 0}, 30, 24, 14, [4]float64{-20, 41, 4, 20})
+var testDeck = terrain.NewDeck(terrain.Vec{0, 4000, 0}, 30, 24, 14, [4]float64{-20, 41, 4, 20}, [4]float64{190, 0, 20, 8})
 
 // sideDeck is another, a third of the way round: its floor is no axis's.
-var sideDeck = terrain.NewDeck(terrain.Vec{3464.1016151, -2000, 0}, 30, 24, 14, [4]float64{-20, 41, 4, 20})
+var sideDeck = terrain.NewDeck(terrain.Vec{3464.1016151, -2000, 0}, 30, 24, 14, [4]float64{-20, 41, 4, 20}, [4]float64{190, 0, 20, 8})
 
 type flightScriptLine struct {
 	State *struct { // before the inputs: where the flight begins, in space
