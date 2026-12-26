@@ -3221,3 +3221,7 @@ Phase 2's dispatch-ready briefs live in `docs/tasks/` in the `.omp/AGENTS.md`
 TASK/FILES/CONTRACT/STEPS/VERIFY/REPORT/BUDGET format. Every phase since has
 used its task table as the brief set, each row naming the contract paragraph
 it implements.
+
+## Haven H0/H1 (#752, defaults chosen, open to review)
+
+[Field survey](visual/haven/IMPLEMENTATION.md) keeps the six live origins. Reserve 65 m planning circles, a schematic 120 m front each side of the river and 10 m regional carriageways. These overlays confer no ownership or combat rights.
