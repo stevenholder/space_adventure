@@ -161,18 +161,21 @@ A yard is one rigid group of pieces (`yards` in the capital's zone file, [WORLDS
 U to the right of who looks from the hall to the pad, V outward, metres; the origin is on the ground under the hall's middle. Outer Quay: 268 m from the middle of Lantern Reach at 343 degrees. Transfer plane
 6.0 m, landing deck 4.0 m, hall floor 0.08 m, top of every roller bed 0.33 m.
 
-Everything in the zone file stands in its pose at rest. These move, all of them pieces of their own, each along one line.
-The client draws them where the freight's state says and at rest without one:
+Everything in the zone file stands in its pose at rest. These move, all of them pieces of their own, each along one straight line. The file
+of each has the node `part.<name>` and the empty `part.<name>.end`, the end of its way. In the client `Structures.Parts` finds them by yard
+and name, and `Part.Go(t)` puts one between rest (0) and end (1). Without a state they rest. Their solids do not move, so what moves is
+solid only where it is at rest.
 
-| Part, `struct.compact.` | Origin of the piece, at rest (U, height, V) | End of its way, from there | When |
-|---|---|---|---|
-| `quay_platform`, 16 × 28 m | (0, 0, 2), its rollers at 0.33 | +5.67 up: rollers on the transfer plane | the hoist |
-| `quay_gate`, 3.4 m, three at U +8.75 (V -6, 1, 8: ready 3, 2, 1), one at U -8.75 (V 0.8: inspection) | (±8.75, 0.08, V) | +2.4 up | open only while the platform is down |
-| `quay_door`, two leaves of 8 × 10 m | (∓4, 6, 18.35), the second turned by 180 | 8.2 aside, away from the middle | open before the bridge goes out |
-| `quay_leaf`, 16 × 12 m, the outer half of the bridge | (0, 4, 24), under its fixed root (V 18 to 30) | +12 V, then +0.45 up: V 30 to 42, on the plane | only with the lift down and its stern door open |
+| Piece, `struct.compact.` | Node | Origin at rest (U, height, V) | End, from there | When |
+|---|---|---|---|---|
+| `quay_platform`, 16 × 28 m | `part.hoist` | (0, 0, 2), its rollers at 0.33 | 5.67 up: rollers on the transfer plane | the hoist |
+| `quay_gate`, 3.4 m, four of them | `part.gate` | (8.75, 0.08, V 8, 1, -6) for ready 1, 2, 3, then (-8.75, 0.08, 0.8) for the inspection | 2.4 up | open only while the platform is down |
+| `quay_door`, two leaves of 8 × 10 m | `part.door` | (-4, 6, 18.35) and, turned by 180, (4, 6, 18.35) | 8.2 aside, away from the middle | open before the bridge goes out |
+| `quay_leaf`, 16 × 12 m, the outer half of the bridge | `part.bridge` | (0, 4, 24), under its fixed root (V 18 to 30) | 12 along +V: V 30 to 42 | only with the lift down and its stern door open |
 
 Fixed, for the lots: ready beds 1, 2, 3 at (13.3, 0.33, V 8, 1, -6), the inspection's bed at (-14, 0.33, 0.8), the red cage round
-(-14.5, 0.08, 7.4). The lift stands at (0, 6, 64). Its envelope, the way straight up from it and the way in from the sea are free
+(-14.5, 0.08, 7.4). The racks at the walls, A1 to A5 on the IN side and B1 to B5 on the OUT side, are empty in the file: lots in them are the
+game's to draw. The lift stands at (0, 6, 64). Its envelope, the way straight up from it and the way in from the sea are free
 (`TestOuterQuayFree`); lamps and rails keep 16 m from its sides.
 
 ## Checks

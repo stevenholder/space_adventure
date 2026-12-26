@@ -183,9 +183,9 @@ func TestOuterQuayNoTrap(t *testing.T) {
 	mid := terrain.Normalize(y.at(0, 0, 38))
 	f := frontier.FrameAt(mid, 0)
 	f.R = y.terrain.SampleRadius(mid)
-	w := &placeWalker{s: y.Server, solids: y.solids, frame: f, reach: 76}
+	w := &placeWalker{s: y.Server, solids: y.solids, frame: f, reach: 76, cell: .5}
 	e, n := f.Local(terrain.Normalize(y.at(-28, 0, -26)))
-	start, _ := w.step(y.at(-28, -.4, -26), int(math.Round(e/cellSize)), int(math.Round(n/cellSize)), 0)
+	start, _ := w.step(y.at(-28, -.4, -26), int(math.Round(e/w.cell)), int(math.Round(n/w.cell)), 0)
 	w.flood(start)
 	w.back()
 	bad := 0

@@ -63,6 +63,7 @@ A cargo yard outside each capital, from [the atlas](visual/homes/launch/README.m
   72 × 70 m on piles over the shore. Its frame and moving parts are in [INTERPLANETARY](INTERPLANETARY.md) "The launch yards of the homes".
 - The haul road is a ring of 242 m, 10 m wide, from Coil House's place (285 degrees) past the yard to the street at z -30.
   Carts go in at IN (349.5 degrees), past the inspection desk and round the back of the hoist, and out at OUT (336.5).
+  Trucks wait in four bays, T1 to T4, on the apron between the road and the hall, behind a fence with two openings.
 - Survey, on the planet as generated: the ground is level to 290 m; from there it falls to the sea, whose edge is 74 to 80 m ahead of the hall.
   In the yard's frame it lies 0.3 m under the hall's plane at most, and 10 m under it below the outer edge of the deck.
 - `TestOuterQuay*` (`server/internal/server/yard_test.go`) walk and drive it with the game's own step, both ways and past a cart that stands in the way.
