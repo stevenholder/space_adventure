@@ -15,13 +15,14 @@ func fitBaseField(z Zone) Zone {
 				Half: [3]float64{w / 2, h / 2, l / 2}})
 		}
 		box := func(x, y, d, w, h, l float64) { solid("box", x, y, d, w, h, l, 0) }
-		// A floor over x0..x1 and d0..d1, its top at the height of the prop.
+		// A floor over x0..x1 and d0..d1, its top at the height of the prop. The
+		// treads overlap by a hair: one who runs along a seam falls through it.
 		floor := func(x0, x1, d0, d1 float64) {
 			nx, nd := math.Ceil((x1-x0)/4), math.Ceil((d1-d0)/4)
 			w, l := (x1-x0)/nx, (d1-d0)/nd
 			for i := 0.; i < nx; i++ {
 				for j := 0.; j < nd; j++ {
-					solid("tread", x0+w*(i+.5), -.3, d0+l*(j+.5), w, .6, l, 0)
+					solid("tread", x0+w*(i+.5), -.3, d0+l*(j+.5), w+.02, .6, l+.02, 0)
 				}
 			}
 		}
@@ -32,10 +33,12 @@ func fitBaseField(z Zone) Zone {
 				solid(kind, (r+q)/2*math.Sin(a), y, (r+q)/2*math.Cos(a), 2*q*math.Tan(math.Pi/n)+.02, h, q-r, 360*i/n)
 			}
 		}
+		const t = 2.92 // a deck plate of Breakwater's
 		switch p.Asset {
+		case "haven.field.kiosk": // as at Haven Port
+			box(0, 1.35, 0, 2, 2.7, .8)
 		case "haven.breakwater.landing":
 			// An octagon of ten plates across, three cut off each corner.
-			const t = 2.92
 			floor(-2*t, 2*t, -5*t, 5*t)
 			for _, k := range []float64{-1, 1} {
 				floor(math.Min(2*t*k, 5*t*k), math.Max(2*t*k, 5*t*k), -2*t, 2*t)
@@ -55,6 +58,29 @@ func fitBaseField(z Zone) Zone {
 				box(4.8*t*k, -1.5, 0, .5, 1.8, 4*t)
 				box(0, -1.5, 4.8*t*k, 4*t, 1.8, .5)
 			}
+		case "haven.breakwater.liftdeck":
+			// Seven of those plates by five, a plate and a half cut off each
+			// corner, the lift 2.2 m out of the middle; a plate more is the link.
+			const y0, y1, cut = -3.5*t - 2.2, 3.5*t - 2.2, 1.5 * t
+			floor(-2.5*t, 2.5*t, y0+cut, y1-cut)
+			floor(-t, t, y0-t, y0+cut)
+			floor(-t, t, y1-cut, y1)
+			for _, k := range []float64{-1, 1} {
+				for _, m := range []float64{-1, 1} { // the corners, along the slanted edge
+					for _, i := range []float64{-.5, .5} {
+						const deep = cut * math.Sqrt2 / 2
+						off, b := (2.5*t - cut/2 - deep/2/math.Sqrt2), i*cut/2
+						solid("tread", k*(off+b), -.3, -2.2+m*(off+t-b), cut/math.Sqrt2, .6, deep, 45*k*m)
+					}
+				}
+				box(2.3*t*k, -1.5, -2.2, .5, 1.8, 4*t) // nobody gets under it
+			}
+			box(0, -1.5, y1-.6, 2*t, 1.8, .5)
+			box(0, -1.5, y0-t/2, 1.8*t, 1.8, .9*t)
+		case "haven.breakwater.liftwell":
+			box(0, -1.5, 0, 9.9, 1.8, 10.9)
+		case "haven.breakwater.parapet_short":
+			box(0, .55, .2, 3.08, 1.7, .84)
 		case "haven.breakwater.forecourt":
 			floor(-9.95, 9.95, -3.2, 3.2)
 			box(0, -1.5, 0, 19.4, 1.8, 6)
@@ -136,6 +162,18 @@ func fitBaseField(z Zone) Zone {
 			ring("box", 24, 13.9, 14.3, -1.3, 1.6)
 		case "haven.canopy.planter":
 			box(0, .3, -.08, 3.9, 1.7, .92) // down past the deck's edge, so that no jump gets under it
+		case "haven.canopy.liftdeck":
+			floor(-3, 3, -3, 3)
+			ring("tread", 14, 2.8, 6, -.3, .6)
+			ring("tread", 14, 5.9, 9, -.3, .6)
+			solid("tread", 0, -.3, -10, 3.5, .6, 2.4, 0)
+			for _, k := range []float64{-1, 1} {
+				box(1.78*k, .4, -9.95, .16, 1.4, 2.2)
+			}
+		case "haven.canopy.liftwell":
+			ring("box", 14, 6.4, 6.95, -1.3, 1.6)
+		case "haven.canopy.tub":
+			box(0, .3, -.08, 4, 1.7, .92)
 		case "haven.canopy.railing":
 			box(0, .3, -.4, 3.9, 1.7, .28)
 		case "haven.canopy.gangway":

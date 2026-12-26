@@ -13,7 +13,7 @@ func TestPorts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := map[string][]int{"haven.port": {1, 2, 3, 4}}
+		want := map[string][]int{"haven.port": {1, 2, 3, 4}, "haven.breakwater": {1}, "haven.kiln": {1}, "haven.canopy": {1}}
 		for _, id := range []string{"space.haven-station", "tidemark.station", "cinderbank.station", "ilex.station", "conflict.compact", "conflict.league", "conflict.assembly"} {
 			want[id] = []int{1, 3, 4, 5} // 2 is the shuttle's
 		}
