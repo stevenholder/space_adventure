@@ -124,6 +124,10 @@ func loadWar(root, world fs.FS, reg *Registry) error {
 	return nil
 }
 
+// markNPC is who of a capital's faction stands at a mark (docs/FRONTIER-WAR.md
+// "In a site's file").
+var markNPC = map[string]string{"recruit": "recruiter", "store": "quartermaster"}
+
 // onGround marks the height of what stands on the terrain, whatever it is there.
 var onGround = math.Inf(-1)
 
@@ -237,6 +241,9 @@ func loadSites(world fs.FS, reg *Registry) error {
 		}
 		for _, m := range s.Marks {
 			z.Entities = append(z.Entities, ZoneEntity{Type: MarkEntity, Def: m.ID, Pos: at(m.East, m.North, m.Height)})
+			if who := markNPC[m.ID]; who != "" && n.Owner != "" {
+				z.Entities = append(z.Entities, ZoneEntity{Type: "npc", Def: "npc." + n.Owner + "." + who, Pos: at(m.East, m.North, m.Height)})
+			}
 		}
 		for _, p := range s.Nodes {
 			z.Entities = append(z.Entities, ZoneEntity{Type: "node", Def: p.Def, Pos: at(p.East, p.North, nil), Grade: p.Grade})

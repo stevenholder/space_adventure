@@ -446,6 +446,9 @@ type Mission struct {
 	Starter       bool   `json:"starter,omitempty"`
 	ClaimMinutes  int    `json:"claim_minutes,omitempty"`
 	RepostMinutes int    `json:"repost_minutes,omitempty"`
+	// CooldownMinutes is how long after a completion the same player may not
+	// take it again (0: at once). Bounties have RepostMinutes.
+	CooldownMinutes int `json:"cooldown_minutes,omitempty"`
 }
 
 // Skill is one roster row (server/data/skills.json, Phase 11).

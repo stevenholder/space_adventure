@@ -306,13 +306,17 @@ func NewPlanet(id string) (*Server, error) {
 }
 
 // NewWorld is Haven with other things standing on it (defs.LoadWorld), for tests
-// and development.
+// and development, or another planet where the folder's planets.json names one.
 func NewWorld(dir fs.FS) (*Server, error) {
 	reg, err := defs.LoadWorld(dir)
 	if err != nil {
 		return nil, err
 	}
-	return newWorld(terrain.GenerateHaven(reg.Planet.Seed), reg.Planet.Seed, reg, false)
+	t := terrain.GenerateHaven(reg.Planet.Seed)
+	if reg.Planet.ID != "haven" {
+		t = defs.BuildTerrain(reg)
+	}
+	return newWorld(t, reg.Planet.Seed, reg, false)
 }
 
 // NewSpace is open space around Haven (docs/SERVER-MESH.md "Places"): the same
@@ -1331,6 +1335,21 @@ func (s *Server) join(ctx context.Context, c *client, h protocol.Hello) {
 	// a store round trip must not stall the tick.
 	s.sessionMu.RLock() // from here until the row's session is seated
 	defer s.sessionMu.RUnlock()
+	if l := c.link.Load(); token != "" && (l == nil || !l.stream) { // attach did it, of a gateway's
+		opens, err := callStore(ctx, "store.token_of", func(ctx context.Context) (string, error) {
+			return s.store.TokenOf(ctx, token)
+		})
+		if err != nil {
+			c.fail()
+			return
+		}
+		if opens == "" { // the password was changed since
+			joinRefused.Inc()
+			c.refuse()
+			return
+		}
+		token, h.Token = opens, opens
+	}
 	var row *store.Player
 	if token != "" {
 		var err error

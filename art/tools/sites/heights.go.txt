@@ -2,6 +2,7 @@ package frontier
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"math"
 	"os"
 	"testing"
@@ -34,5 +35,60 @@ func TestHeights(t *testing.T) {
 		}
 		binary.Write(o, binary.LittleEndian, v)
 		o.Close()
+	}
+	// And for pictures what the world puts round it, to 1200 m: heights every 4 m, ways, bridges, plants.
+	const far, m = 1200.0, 601
+	wide := make([]float32, 0, 2*m*m)
+	for j := range m {
+		for i := range m {
+			d := frame.At(float64(i)*4-far, float64(j)*4-far)
+			wide = append(wide, float32(f.Sample(d)-Radius-level), float32(math.Max(-99, f.WaterAt(d)-Radius-level)))
+		}
+	}
+	o, err := os.Create(os.Getenv("SA_HEIGHTS") + ".far")
+	if err != nil {
+		t.Fatal(err)
+	}
+	binary.Write(o, binary.LittleEndian, wide)
+	o.Close()
+	r2 := func(v float64) float64 { return math.Round(v*100) / 100 }
+	spot := func(p Point) [3]float64 { e, n := frame.Local(p.Dir); return [3]float64{r2(e), r2(n), r2(p.H - level)} }
+	near := func(d Vec) bool { return d.Sub(frame.Up).Len()*Radius < far }
+	x, y := mapPoint(frame.Up)
+	l := atlas(x, y, g.shelfAt(x, y))
+	round := struct {
+		Wet, Red, Polar float64
+		Ways, Bridges   []any
+		Plants          [][6]any
+	}{Wet: l.wet, Red: l.red, Polar: l.polar}
+	for _, way := range g.ways {
+		var pts [][3]float64
+		for _, p := range way.Points {
+			if near(p.Dir) {
+				pts = append(pts, spot(p))
+			}
+		}
+		if len(pts) > 1 {
+			round.Ways = append(round.Ways, map[string]any{"id": way.ID, "kind": way.Kind, "width": way.Width, "points": pts})
+		}
+	}
+	for _, b := range g.Bridges {
+		if near(b.A.Dir) || near(b.B.Dir) {
+			round.Bridges = append(round.Bridges, map[string]any{"way": b.Way, "width": b.Width, "a": spot(b.A), "b": spot(b.B), "water": r2(b.Water - level)})
+		}
+	}
+	for _, p := range g.grow(f) {
+		if d := p.Dir(); near(d) {
+			e, n := frame.Local(d)
+			k := g.kinds[p.Kind]
+			round.Plants = append(round.Plants, [6]any{k.ID, r2(e), r2(n), r2(f.Sample(d) - Radius - level), int(p.Yaw), r2(k.scale(p))})
+		}
+	}
+	raw, err := json.Marshal(round)
+	if err == nil {
+		err = os.WriteFile(os.Getenv("SA_HEIGHTS")+".json", raw, 0o644)
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }

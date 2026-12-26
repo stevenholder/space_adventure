@@ -21,7 +21,9 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -87,6 +89,9 @@ type Handler struct {
 	// Kick drops live sessions of deleted characters so their saves cannot
 	// re-create the rows (server.Kick). Nil: no game server in-process.
 	Kick func(tokens []string)
+	// End ends the sessions of characters after a full save: a new password
+	// signs out whoever plays them (server.EndSessions).
+	End func(ctx context.Context, tokens []string)
 	// Leave, for a site apart from the mesh's hosts, is Kick's part before the
 	// deletion: it ends the sessions while it can still be seen where they are.
 	Leave func(ctx context.Context, tokens []string)
@@ -484,8 +489,10 @@ type characterView struct {
 	LastSeen int64  `json:"last_seen_ms"`
 }
 
-func viewCharacter(p store.Player) characterView {
-	return characterView{Token: p.Token, Name: p.Name, Body: p.Body, Hair: p.Hair,
+// viewCharacter shows p to its account. key is what opens it (Store.LoginKeys):
+// the only name of it that leaves the server.
+func viewCharacter(p store.Player, key string) characterView {
+	return characterView{Token: key, Name: p.Name, Body: p.Body, Hair: p.Hair,
 		Skin: p.Skin, Suit: p.Suit, Credits: p.Credits, LastSeen: p.UpdatedMs}
 }
 
@@ -508,9 +515,14 @@ func (h *Handler) listCharacters(w http.ResponseWriter, r *http.Request, a accou
 		http.Error(w, "character lookup failed", http.StatusInternalServerError)
 		return
 	}
+	keys, err := h.Store.LoginKeys(r.Context(), a.id) // after the rows: a new character has one
+	if err != nil {
+		http.Error(w, "character lookup failed", http.StatusInternalServerError)
+		return
+	}
 	out := make([]characterView, 0, len(players))
 	for _, p := range players {
-		out = append(out, viewCharacter(p))
+		out = append(out, viewCharacter(p, keys[p.Token]))
 	}
 	writeJSON(w, out)
 }
@@ -593,7 +605,7 @@ func (h *Handler) createCharacter(w http.ResponseWriter, r *http.Request, a acco
 		http.Error(w, "character mint failed", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, viewCharacter(p))
+	writeJSON(w, viewCharacter(p, p.Token)) // a new one has no other key yet
 }
 
 // character is PATCH (edit) and DELETE on /api/characters/<token>
@@ -613,12 +625,16 @@ func (h *Handler) character(w http.ResponseWriter, r *http.Request) {
 // written the error. Another account's token and an unknown one are the
 // same 404, so a token cannot be probed.
 func (h *Handler) ownCharacter(w http.ResponseWriter, r *http.Request, a accountCtx) *store.Player {
-	token := strings.TrimPrefix(r.URL.Path, "/api/characters/")
-	if token == "" || strings.Contains(token, "/") {
+	key := strings.TrimPrefix(r.URL.Path, "/api/characters/")
+	if key == "" || strings.Contains(key, "/") {
 		http.Error(w, "no such character", http.StatusNotFound)
 		return nil
 	}
-	row, err := h.Store.GetPlayer(r.Context(), token)
+	var row *store.Player
+	token, err := h.Store.TokenOf(r.Context(), key)
+	if err == nil && token != "" {
+		row, err = h.Store.GetPlayer(r.Context(), token)
+	}
 	if err != nil {
 		http.Error(w, "character lookup failed", http.StatusInternalServerError)
 		return nil
@@ -758,7 +774,7 @@ func (h *Handler) editCharacter(w http.ResponseWriter, r *http.Request, a accoun
 		http.Error(w, "character lookup failed", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, viewCharacter(*got))
+	writeJSON(w, viewCharacter(*got, strings.TrimPrefix(r.URL.Path, "/api/characters/")))
 }
 
 // deleteCharacter removes one owned character and kicks a live session of
@@ -833,6 +849,13 @@ func (h *Handler) password(w http.ResponseWriter, r *http.Request, a accountCtx)
 	if err := h.Store.SetPassword(r.Context(), a.id, hash, a.session); err != nil {
 		http.Error(w, "change failed", http.StatusInternalServerError)
 		return
+	}
+	if h.End != nil {
+		keys, err := h.Store.LoginKeys(r.Context(), a.id)
+		if err != nil {
+			log.Printf("web: ending the sessions after a new password: %v", err)
+		}
+		h.End(r.Context(), slices.Collect(maps.Keys(keys)))
 	}
 	writeJSON(w, map[string]any{"ok": true})
 }

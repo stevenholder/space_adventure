@@ -148,6 +148,17 @@ func (s *Server) markAggressor(c *client) {
 
 func (s *Server) aggressor(c *client) bool { return c.aggressorUntil > s.tickNo }
 
+// fightSecs is how long after a hit a player is in a fight: long enough to
+// stop a quit between two shots, short enough that nobody waits for it.
+const fightSecs = 10.0
+
+// inFight reports whether something hurt c, or c hurt a player, just now: the
+// body of who quits then stays, as after a lost connection (outlive). A downed
+// or dead one has nothing left to escape from. Caller holds s.mu.
+func (s *Server) inFight(c *client) bool {
+	return c.fightUntil > s.tickNo && !c.vitals.Downed() && !c.vitals.Dead()
+}
+
 // ---- player damage --------------------------------------------------------
 
 // hurtPlayer applies a strike to a player and broadcasts the outcome — the
@@ -173,6 +184,7 @@ func (s *Server) hurtPlayer(victimID uint32, st sim.Strike, zone sim.Zone, attac
 	c.entity.Health = c.vitals.Health
 	if a := s.clients[attacker]; a != nil && a != c {
 		s.markAggressor(a) // a player hurt a player (Phase 31 guards)
+		a.fightUntil = s.tickNo + uint32(fightSecs*sim.TickHz)
 		s.hurtMember(a, c)
 		switch side := s.factionOf(c); {
 		case out == sim.OutDied && lay:
@@ -180,6 +192,9 @@ func (s *Server) hurtPlayer(victimID uint32, st sim.Strike, zone sim.Zone, attac
 		case out == sim.OutDied || out == sim.OutDowned:
 			s.felledOwn(a, side, -5, whyDown)
 		}
+	}
+	if attacker != 0 && attacker != victimID { // not a fall
+		c.fightUntil = s.tickNo + uint32(fightSecs*sim.TickHz)
 	}
 	s.broadcast(protocol.EncodeEvent(protocol.Event{
 		EntityID: victimID, EventID: protocol.EventHit,

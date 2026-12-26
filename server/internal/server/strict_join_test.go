@@ -185,6 +185,45 @@ func TestStrictJoin_GuestsAllowed(t *testing.T) {
 	}
 }
 
+// After a new password the old key seats nobody, not even as a guest, and the
+// new one opens the same character. Who was playing is sent away, saved.
+func TestJoinAfterNewPassword(t *testing.T) {
+	for _, guests := range []bool{false, true} {
+		st := openTestStore(t)
+		kade, _, _ := structureRows(t, st)
+		s, url := newStrictWorld(t, st, guests)
+		a, c := joinToken(t, s, url, kade)
+		c.ident.Mutate(func(p *store.Player) { p.Credits = 77 })
+		wantOldKeyDead(t, st, s, url, kade, a)
+	}
+}
+
+// wantOldKeyDead changes the password of kade's account while a plays it.
+func wantOldKeyDead(t *testing.T, st *store.Store, s *Server, url, kade string, a *pClient) {
+	t.Helper()
+	ctx := context.Background()
+	row, err := st.GetPlayer(ctx, kade)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetPassword(ctx, row.AccountID, "new", ""); err != nil {
+		t.Fatal(err)
+	}
+	s.EndSessions(ctx, []string{kade})
+	wantClosedCode(t, a.ws, websocket.ClosePolicyViolation)
+	eventually(t, "the body is gone", func() bool { return !inWorld(s, a.id) })
+	wantClosedCode(t, hello(t, url, kade, "Kade"), websocket.ClosePolicyViolation)
+
+	keys, err := st.LoginKeys(ctx, row.AccountID)
+	if err != nil || keys[kade] == kade {
+		t.Fatalf("keys %v, %v", keys, err)
+	}
+	_, c := joinToken(t, s, url, keys[kade])
+	if p := c.ident.Snapshot(); p.Token != kade || p.Credits != 77 {
+		t.Fatalf("the new key opened %q with %d credits", p.Name, p.Credits)
+	}
+}
+
 func TestStrictJoin_NoStoreSeatsAnyone(t *testing.T) {
 	url := newStrictServer(t, nil, false)
 	if name := wantSeated(t, hello(t, url, "made-up-token", "Bare")); name != "Bare" {
