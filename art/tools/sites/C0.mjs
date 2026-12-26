@@ -5,6 +5,7 @@
  * node art/tools/sites/C0.mjs [--ground=<file of heights>] [--force]
  */
 import fs from "node:fs";
+import { edges } from "./edges.mjs";
 import { Town, along, turn } from "./town.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
@@ -369,6 +370,8 @@ t.mark("counter", t.the("store", "work.1", 2));          // the port exchange, o
 
 
 // ---- checked and written ------------------------------------------------------------------------------------------------------------------
+t.read(arg("ground"));
+edges(t, { most: 3400, rounded: true, patches: false });     // where the slabs end
 const bad = t.check(ground);
 bad.slice(0, 80).forEach((b) => console.error("FAIL", b));
 const kinds = {};

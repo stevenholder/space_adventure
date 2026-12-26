@@ -326,7 +326,13 @@
  {"id":"struct.common.tooth","east":-125.92,"north":-38.08,"yaw":354,"height":-0.52},
  {"id":"struct.common.tooth","east":106.88,"north":166.09,"yaw":148,"height":-4.5},
  {"id":"struct.common.ledge","east":-36.96,"north":-166.9,"yaw":218,"height":-8.51},
- {"id":"struct.common.ledge","east":-175.7,"north":14.4,"yaw":96,"height":-1.53}
+ {"id":"struct.common.ledge","east":-175.7,"north":14.4,"yaw":96,"height":-1.53},
+ {"id":"struct.common.deck_edgelong_snow","east":-35,"north":-50.3,"yaw":180,"height":0},
+ {"id":"struct.common.deck_edgelong_snow","east":-13,"north":-50.3,"yaw":180,"height":0},
+ {"id":"struct.common.deck_edgehalf_snow","east":1,"north":-50.3,"yaw":180,"height":0},
+ {"id":"struct.common.deck_edgehalf_snow","east":-46,"north":-35.3,"yaw":270,"height":0},
+ {"id":"struct.common.deck_edgehalf_snow","east":1,"north":-34.3,"yaw":0,"height":0},
+ {"id":"struct.common.deck_edgehalf_snow","east":2,"north":-47.3,"yaw":90,"height":0}
 ],
 "gates": [
  [-145.5,-65.96,-114.39],

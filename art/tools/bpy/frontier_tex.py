@@ -373,7 +373,40 @@ def granite():
     return rgb, .5+.22*(mid-.5)+.12*(soft-.5)+.1*(fine-.5)-.6*crack+.05*crust, .93+0*c, 0*c, 1-.5*crack, 5
 
 
-SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage, rock, bark, granite]
+def pebbles(seed, n):
+    """n x n stones across the sheet, tiling: how domed each is (1 in its middle, 0 at its edge) and a number of its own."""
+    rng = np.random.default_rng(seed)
+    ox, oy, own = rng.uniform(.12, .88, (n, n)), rng.uniform(.12, .88, (n, n)), rng.uniform(0, 1, (n, n))
+    x, y = U*n, V*n
+    i, j = x.astype(int), y.astype(int)
+    one, two, who = np.full((N, N), 9.), np.full((N, N), 9.), np.zeros((N, N))
+    for a in range(-2, 3):
+        for b in range(-2, 3):
+            p, q = (i+a) % n, (j+b) % n
+            d = np.hypot(i+a+ox[q, p]-x, j+b+oy[q, p]-y)
+            near = d < one
+            two = np.where(near, one, np.minimum(two, d))
+            who = np.where(near, own[q, p], who)
+            one = np.where(near, d, one)
+    return step(.0, .5, two-one), who
+
+
+def gravel():
+    """Loose stones, 2.4 m: some as big as a fist, most like a thumb, sand between them where they lie thin."""
+    (big, a), (small, b) = pebbles(161, 34), pebbles(162, 88)
+    thin, grain, cloud = noise(163, 7), noise(164, 330, .7), noise(165, 4)
+    lies = step(.78, .84, a+.3*(thin-.5))*step(.16, .4, big)                     # a big one lies here
+    bare = (1-lies)*step(.72, .9, thin)                                         # trodden to sand
+    dome, own = np.where(lies > .5, big, small), np.where(lies > .5, a*7 % 1, b)
+    c = .52+.2*own+.22*step(0, .55, dome)-.06+.1*(grain-.5)+.08*(cloud-.5)
+    c = c*(1-bare)+bare*(.66+.16*(grain-.5))
+    rgb = np.dstack([c, c*(.965+.03*own), c*(.9+.1*own)])
+    height = (.25+.35*small)*(1-lies)+lies*(.45+.55*big)
+    height = height*(1-bare)+bare*(.4+.06*grain)
+    return rgb, height, .92+0*c, 0*c, .45+.55*step(0, .35, dome)*(1-bare)+.55*bare, 6
+
+
+SHEETS = [concrete, plate, steel, ribs, tarmac, slabs, tread, cloth, timber, leaves, shell, rooms, plaster, foliage, rock, bark, granite, gravel]
 if __name__ == '__main__':
     want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
     for sheet in SHEETS:

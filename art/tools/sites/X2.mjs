@@ -5,6 +5,7 @@
  * round on foot is the cut under the split boulder.
  */
 import { Crossing } from "./crossing.mjs";
+import { edges } from "./edges.mjs";
 
 const t = new Crossing("X2", { seed: 23 });
 t.network();
@@ -84,4 +85,5 @@ t.worker("fitter", [[-58, -83.5, -8.4]], { 0: ["repair", [-58, -86, -7.4]] });
 t.worker("ranger", [[125, 30.6, 4.6]], { 0: ["watch", [180, 20, 0]] });
 for (const [def, e, n, grade] of [["node.ore.iron", 20, 104, 4], ["node.ore.iron", -30, -100, 4], ["node.ore.copper", 96, -70, 3]]) t.nodes.push({ def, east: e, north: n, grade });
 
+edges(t, { most: 450, on: "red" });                 // the aprons end in spoil
 t.finish([-60, 32]);
