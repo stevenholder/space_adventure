@@ -619,6 +619,10 @@ eye is 40 cm away.
   A site changes the ground it stands on: write the file, take the ground with
   `node tools/sites/heights.mjs C0 <out>` (any site), then `node tools/sites/C0.mjs --ground=<out>.h`.
   `tools/bpy/frontier_site.py` draws it on that ground (usage in the file).
+- The Compact's other places are `tools/sites/C<n>.mjs`, on more of `town.mjs`: `network()` (the roads the generator
+  draws there), `set` (moves a piece aside up to 3 m or reports it), `tiles`, `green`, `staff`, `walks`, `garrison`
+  and `mark` (docs/FRONTIER-WAR.md "In a site's file"), `finish`. Their own buildings are in
+  `tools/bpy/compact_places.py [-- piece ...]`, on top of the kit in `frontier_compact.py`.
 - `tools/bpy/frontier_league.py [-- piece ...]` is the Kiln League's kit: 84 pieces from a foundry hall to a
   bench. A decorated `def` is a piece, its text the description; `place(lathebed, x, y, z, turn)` puts a
   small piece into a building as furniture. The basin, steps and retaining walls are made for terraces of

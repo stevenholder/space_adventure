@@ -260,8 +260,8 @@ def foliage():
         cell = out[y0+i0:y0+i1, x0+j0:x0+j1]
         cell[inside, :3] = np.clip(np.array(colour)*shade[inside, None], 0, 1)
         cell[inside, 3] = 1
-    for n, x0, long, wide, tones in ((150, 0, 78, 19, [(.36, .47, .16), (.45, .55, .2), (.55, .58, .2), (.3, .4, .14)]),
-                                      (340, 512, 44, 9, [(.24, .35, .15), (.31, .43, .18), (.4, .48, .2), (.2, .3, .13)])):
+    for n, x0, long, wide, tones in ((420, 0, 44, 11, [(.36, .47, .16), (.45, .55, .2), (.55, .58, .2), (.3, .4, .14)]),
+                                      (760, 512, 27, 6, [(.24, .35, .15), (.31, .43, .18), (.4, .48, .2), (.2, .3, .13)])):
         for i in range(n):
             a, r = rng.uniform(0, 2*np.pi), 205*(1-i/n)**.6
             leaf(256+r*np.cos(a), 256+r*np.sin(a), a+rng.normal(0, .7), long*rng.uniform(.6, 1), wide*rng.uniform(.8, 1.1),
