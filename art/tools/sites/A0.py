@@ -68,7 +68,7 @@ cut.append(dict(polygon=[[e+WIDE, n] for e, n in middle]+[[-240, -372], [-268, -
 add('bridge', -290, 0, 180, 0)
 add('checkpoint', -364, 0, 90, 0)
 EAST = math.degrees(math.atan2(110, 33))         # the road to Spore, over the planet's own river
-add('bridge_tall', 348, 26.7, EAST+90, 0)
+add('bridge_tall', 348, 26.7, EAST+90, -.5)               # it falls to the east as the generator's road does, a metre in all
 add('checkpoint', 279, 5.6, 72, 0)
 
 

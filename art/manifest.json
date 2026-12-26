@@ -17228,10 +17228,10 @@
     {
       "id": "struct.assembly.checkpoint",
       "file": "structs/assembly_checkpoint.glb",
-      "tris": 804,
+      "tris": 892,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
-      "description": "Checkpoint for a road of 13 m: a booth on an island and two lanes with raised arms",
+      "description": "Checkpoint for a road of 13 m: a booth at the side, raised arms at both, nothing in the lanes",
       "author": "Space Adventure",
       "pbr": true,
       "textures": [
@@ -20490,7 +20490,7 @@
     {
       "id": "struct.assembly.bridge_tall",
       "file": "structs/assembly_bridge_tall.glb",
-      "tris": 9324,
+      "tris": 9618,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "The same bridge on piers of 40 m, for a gorge",
@@ -20530,7 +20530,7 @@
     {
       "id": "struct.assembly.bridge_tall.lod1",
       "file": "structs/assembly_bridge_tall.lod1.glb",
-      "tris": 2177,
+      "tris": 2251,
       "license": "CC0",
       "source": "tools/bpy/frontier_assembly.py",
       "description": "The same bridge on piers of 40 m, for a gorge, from afar",
@@ -42225,6 +42225,125 @@
       "source_url": "tools/bpy/freight.py",
       "author": "Space Adventure",
       "pbr": true
+    },
+    {
+      "id": "struct.assembly.verge_long",
+      "file": "structs/assembly_verge_long.glb",
+      "tris": 272,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_assembly.py",
+      "description": "Verge between a road and a yard, 24 by 6 m: a flush coping, slabs that thin out, moss and low fern",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_leaves.jpg",
+        "tex/frontier_leaves_n.jpg",
+        "tex/frontier_leaves_r.jpg",
+        "tex/frontier_shell.jpg",
+        "tex/frontier_shell_n.jpg",
+        "tex/frontier_shell_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_sprigs.png"
+      ]
+    },
+    {
+      "id": "struct.assembly.verge",
+      "file": "structs/assembly_verge.glb",
+      "tris": 134,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_assembly.py",
+      "description": "Verge between a road and a yard, 12 by 6 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_leaves.jpg",
+        "tex/frontier_leaves_n.jpg",
+        "tex/frontier_leaves_r.jpg",
+        "tex/frontier_shell.jpg",
+        "tex/frontier_shell_n.jpg",
+        "tex/frontier_shell_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_sprigs.png"
+      ]
+    },
+    {
+      "id": "struct.assembly.verge_half",
+      "file": "structs/assembly_verge_half.glb",
+      "tris": 70,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_assembly.py",
+      "description": "Verge between a road and a yard, 6 by 6 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_leaves.jpg",
+        "tex/frontier_leaves_n.jpg",
+        "tex/frontier_leaves_r.jpg",
+        "tex/frontier_shell.jpg",
+        "tex/frontier_shell_n.jpg",
+        "tex/frontier_shell_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_sprigs.png"
+      ]
+    },
+    {
+      "id": "struct.assembly.verge_slim",
+      "file": "structs/assembly_verge_slim.glb",
+      "tris": 30,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_assembly.py",
+      "description": "Verge between a road and a yard, 6 by 2.5 m",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_leaves.jpg",
+        "tex/frontier_leaves_n.jpg",
+        "tex/frontier_leaves_r.jpg",
+        "tex/frontier_shell.jpg",
+        "tex/frontier_shell_n.jpg",
+        "tex/frontier_shell_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_sprigs.png"
+      ]
+    },
+    {
+      "id": "struct.assembly.verge_patch",
+      "file": "structs/assembly_verge_patch.glb",
+      "tris": 100,
+      "license": "CC0",
+      "source": "tools/bpy/frontier_assembly.py",
+      "description": "Stepping slabs in moss, 5 m across",
+      "author": "Space Adventure",
+      "pbr": true,
+      "textures": [
+        "tex/frontier_concrete.jpg",
+        "tex/frontier_concrete_n.jpg",
+        "tex/frontier_concrete_r.jpg",
+        "tex/frontier_leaves.jpg",
+        "tex/frontier_leaves_n.jpg",
+        "tex/frontier_leaves_r.jpg",
+        "tex/frontier_slabs.jpg",
+        "tex/frontier_slabs_n.jpg",
+        "tex/frontier_slabs_r.jpg",
+        "tex/frontier_sprigs.png"
+      ]
     }
   ],
   "palettes": {

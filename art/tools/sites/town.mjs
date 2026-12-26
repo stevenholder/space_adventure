@@ -270,7 +270,7 @@ export class Town {
   /** Stands it on the ground, where nothing is in its way; says so when it finds no room. */
   set(id, e, n, yaw = 0, { gap = 0.3, road = 0.4, sink = 0, must = true } = {}) {
     let p = null;                                        // it moves aside a little where something stands
-    for (const [a, b] of [[0, 0], ...[0.7, 1.4, 2.1, 3].flatMap((d) => [0, 45, 90, 135, 180, 225, 270, 315].map((q) => turn(q, 0, d)))]) if ((p = this.tryAdd(id, e + a, n + b, yaw, this.top(e + a, n + b) - sink, gap, road))) break;
+    for (const [a, b] of [[0, 0], ...[0.7, 1.4, 2.1, 3, 4, 5, 6].flatMap((d) => [0, 45, 90, 135, 180, 225, 270, 315].map((q) => turn(q, 0, d)))]) if ((p = this.tryAdd(id, e + a, n + b, yaw, this.top(e + a, n + b) - sink, gap, road))) break;
     if (!p && must) (this.missed ??= []).push(`${id} at ${r2(e)} ${r2(n)}`);
     return p;
   }

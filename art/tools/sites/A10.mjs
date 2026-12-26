@@ -5,9 +5,10 @@
  * node art/tools/sites/A10.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A10", "assembly", { r: 140, floor: ["yard", "yard_half", "boardwalk", "boardwalk_bend", "boardwalk_tee", "pad"], seed: 1010 });
+const t = new Town("A10", "assembly", { r: 140, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "boardwalk", "boardwalk_bend", "boardwalk_tee", "pad"], seed: 1010 });
 t.allow = [/^checkpoint .* stands on a road/];
 t.probe = "fir_b";
 t.pad(-62, -40, 62, 60, 0);
@@ -94,4 +95,5 @@ t.mark("capture", t.the("seedvault", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, 2.4);
 t.nodes.push({ def: "node.resin", east: -86, north: -34, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A10.mjs", [0, 0], arg("force")));

@@ -6,9 +6,10 @@
  * node art/tools/sites/A2.mjs [--ground=<file of heights>] [--force]
  */
 import { Town, along } from "./town.mjs";
+import { edges } from "./edges.mjs";
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}`))?.split("=")[1] ?? (process.argv.includes(`--${k}`) ? "yes" : null);
-const t = new Town("A2", "assembly", { r: 190, floor: ["yard", "yard_half", "pad", "lake", "boom"], seed: 202 });
+const t = new Town("A2", "assembly", { r: 190, floor: ["verge_long", "verge", "verge_half", "verge_slim", "verge_patch", "yard", "yard_half", "pad", "lake", "boom"], seed: 202 });
 const LAKE = 5.9, DEEP = -8.2, DAM = 66;
 
 // ---- the ground: the town flat, a bank round the lake, a shelf behind the weir, a gorge ------------------------------
@@ -113,4 +114,5 @@ t.mark("capture", t.the("turbines", "capture"));
 t.mark("counter", t.the("desk", "work.0"), 0, -2.2);
 t.nodes.push({ def: "node.ore.copper", east: 142, north: 34, grade: 2 }, { def: "node.crystal", east: 150, north: -38, grade: 2 }, { def: "node.carbon", east: -40, north: -104, grade: 2 }, { def: "node.resin", east: -140, north: -60, grade: 2 }, { def: "node.silica", east: 56, north: -108, grade: 2 });
 
+edges(t, { most: 900 });
 process.exit(t.finish("art/tools/sites/A2.mjs", [0, -21], arg("force")));
