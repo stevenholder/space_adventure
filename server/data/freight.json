@@ -1,0 +1,19 @@
+{
+  "frontier": "frontier",
+  "crates": 6,
+  "classes": ["ammo", "armor", "weapon"],
+  "heavies": ["ship", "tank"],
+  "heavy": 3,
+  "holds": {"origin": 24, "pier": 24, "capital": 48, "depot": 48},
+  "movers": [
+    {"id": "lift", "holds": 3, "wait_s": 30, "trip_s": 60, "back_s": 60},
+    {"id": "carrier", "holds": 24, "wait_s": 300, "trip_s": 300, "back_s": 300},
+    {"id": "ferry", "holds": 3, "wait_s": 30, "trip_s": 60, "back_s": 60},
+    {"id": "truck", "holds": 3, "wait_s": 60, "trip_s": 0, "back_s": 300}
+  ],
+  "routes": [
+    {"faction": "compact", "home": "tidemark", "station": "tidemark.station", "freighter": "Sounding", "pier": "conflict.compact", "shuttle": "Breakbulk", "capital": "C0", "depots": ["C5", "C6"]},
+    {"faction": "league", "home": "cinderbank", "station": "cinderbank.station", "freighter": "Iron Span", "pier": "conflict.league", "shuttle": "Anvil", "capital": "L0", "depots": ["L5", "L6"]},
+    {"faction": "assembly", "home": "ilex", "station": "ilex.station", "freighter": "Seedvault", "pier": "conflict.assembly", "shuttle": "Skimmer", "capital": "A0", "depots": ["A5", "A6"]}
+  ]
+}

@@ -1,5 +1,10 @@
 # Roadmap
 
+**Accessibility and HUD (defaults chosen, open to review).** Expanded
+preserves the familiar readouts. Compare Compact in combat, test the
+left-hand objective with chat open and check text at maximum size in
+the paired workbench and inventory. Review at 720p, 16:10 and ultrawide.
+
 **Shared game UI (defaults chosen, open to review).** Playtest reading
 health against bright skies, finding rebound vehicle keys, comparing shop
 prices, finishing a tracked job and planning an unlock from Skills.

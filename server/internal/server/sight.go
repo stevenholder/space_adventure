@@ -71,6 +71,7 @@ func (s *Server) entFrames(frames [][]byte, e *sim.Ent) [][]byte {
 		EntityType: uint16(e.Kind),
 		Data:       spawnData(e),
 	}))
+	frames = append(frames, s.loadFrames(e)...)
 	// An NPC archetype can wear armor and hair (npcs.json `worn`): same event as
 	// a player's, right after the spawn it belongs to.
 	if a, ok := s.reg.NPCs[e.Def]; ok {

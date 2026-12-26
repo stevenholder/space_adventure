@@ -129,7 +129,7 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       # One package at a time: they share the database.
-      - run: go test -count=1 -p 1 ./internal/store/... ./internal/mesh/...
+      - run: go test -count=1 -p 1 ./internal/store/... ./internal/mesh/... ./internal/freight/...
         env:
           TEST_DATABASE_URL: postgres://test:test@localhost:5432/test?sslmode=disable
       # The server's own tests again, each server as a mesh host (docs/SERVER-MESH.md).

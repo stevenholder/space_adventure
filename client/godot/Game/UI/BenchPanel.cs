@@ -185,10 +185,11 @@ namespace SpaceAdventure.Game.UI
                 Line(body, Status, Styles.Dust);
             body.AddChild(Styles.Gap(4));
             Line(body, Station == "forge"
-                ? "Orders run one after the other, also while you are away   ·   Take them at any forge"
+                ? "Orders continue while away. Collect at any forge."
                 : Station == "bench" && !RepairTab
-                ? "Orders run one after the other, also while you are away   ·   Take them at any workbench"
-                : "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11);
+                ? "Orders continue while away. Collect at any workbench."
+                : "F closes  ·  moving or a hit stops the work  ·  materials spill on death", Styles.Dust, 11)
+                .AutowrapMode=TextServer.AutowrapMode.WordSmart;
         }
     }
     // Compact at the station, expanded in the backpack. All clocks use the server's

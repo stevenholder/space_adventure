@@ -52,7 +52,10 @@ No rule below asks what kind of vehicle it is. What differs is a row in
 | `drive` | how a ground vehicle drives where it is not as the rover does: `vmax`, `accel`, `brake`, `steer` (GDD "Ground drive model") | none | none |
 
 The freight truck, `vehicle.truck.neutral` (#542): two seats, 2,500 kg, health 500, lock 60, clear 12,
-8.0 x 2.8 x 3.2 m, and a `drive` of its own.
+8.0 x 2.8 x 3.2 m, and a `drive` of its own. The cases of freight in its hold stand on its open bed, one
+for one up to 96, for everybody to see (event `load`, [PROTOCOL](PROTOCOL.md) "Vehicles"). A model shows
+them if it has a node `load`: the middle of its bed's front edge, on the floor, with 2.46 m across and
+2.44 m back free. The others have none yet.
 
 - A new vehicle that moves like an existing one is **a row and a model**. A new
   way of moving is a step in both simulations with a conformance test, as the

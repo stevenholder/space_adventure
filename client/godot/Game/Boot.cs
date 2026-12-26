@@ -1110,7 +1110,7 @@ namespace SpaceAdventure.Game
             // The rig fixes its own window (--resolution, headless shots), so
             // the saved display mode is for a player's session only.
             if (!Rigged) ApplySettings();
-            else GetTree().Root.ContentScaleFactor = _settings.UiScale;
+            else ApplyInterface();
 
             // -dumpNodes <asset id>: print the imported node tree and clips,
             // then quit. Pins the node-name and animation import rules.
@@ -2137,6 +2137,9 @@ namespace SpaceAdventure.Game
                         case EventId.CraftEnd:
                             OnCraftEnd(ChannelEnd.Parse(ev.Data));
                             break;
+                        case EventId.Load when LoadEvent.TryParse(ev.Data, out LoadEvent load):
+                            _views.OnLoad(ev.EntityId, load);
+                            break;
                         case EventId.Drag:
                             OnDragEvent(ev);
                             break;
@@ -2908,9 +2911,20 @@ namespace SpaceAdventure.Game
         }
 
         /// <summary>Window mode, canvas scale, volumes and look speed from the settings.</summary>
+        private void ApplyInterface()
+        {
+            var window=GetTree().Root;
+            if (!Mathf.IsEqualApprox(window.ContentScaleFactor,_settings.UiScale))
+                window.ContentScaleFactor=_settings.UiScale;
+            GameUI.ApplyText(_ui.Root,_settings.TextScale);
+            _hudView.SetLayout(_settings);
+            _hotbarView.SetLift(_settings.HudLift);
+        }
+
         private void ApplySettings()
         {
             if (!Rigged) _settings.Apply(GetTree().Root);
+            ApplyInterface();
             _settings.ApplyVolume();
             _fps.Sensitivity = FpsController.BaseSensitivity * _settings.MouseSensitivity;
             if (privateStation != null) privateStation.MouseSensitivity = _settings.MouseSensitivity;
@@ -3923,6 +3937,11 @@ namespace SpaceAdventure.Game
         /// </summary>
         private static void StructureChecks(Action<string, bool> Check)
         {
+            Check("load: event 0x0021 is u16 supply, u16 raw", EventId.Load == 0x0021 && !LoadEvent.TryParse(new byte[3], out _)
+                && LoadEvent.TryParse(new byte[] { 20, 0, 1, 2 }, out LoadEvent hold) && hold.Supply == 20 && hold.Raw == 513);
+            Check("load: a full hold fills every place of the bed, one case is never lost beside many",
+                VehicleLoad.Drawn(20, 5) == (20, 5) && VehicleLoad.Drawn(200, 0) == (VehicleLoad.Places, 0) && VehicleLoad.Drawn(999, 1) == (VehicleLoad.Places - 1, 1) && VehicleLoad.Drawn(1, 999) == (1, VehicleLoad.Places - 1)
+                && Enumerable.Range(0, VehicleLoad.Places).Select(VehicleLoad.Place).Distinct().Count() == VehicleLoad.Places);
             Check("structure: wire numbers (type 0x0009, ops 0x0017-0x0019 + 0x001B, event 0x0013)",
                 EntityType.Structure == 0x0009 && Op.Place == 0x0017 && Op.ChestPut == 0x0018 && Op.ChestTake == 0x0019
                 && Op.PickUp == 0x001B && EventId.PickUpEnd == 0x0013);
@@ -4019,6 +4038,17 @@ namespace SpaceAdventure.Game
         private static void BindChecks(Action<string, bool> Check)
         {
             Binds.Reset();
+            Check("accessibility: large panels fit small canvases and never upscale on wide displays",
+                GameUI.Fit(new(1280,720),new(1870,776))*1870 <=1248.01f &&
+                GameUI.Fit(new(1920,720),new(1080,900))*900 <=688.01f &&
+                GameUI.Fit(new(2560,1440),new(1330,886))==1);
+            var layoutTest=new Settings { UiScale=1.5f,TextScale=1.2f,Compact=true,ObjectiveLeft=true,
+                EdgeInset=.35f,HudLift=1,Master=.4f,MouseSensitivity=2,DisplayMode=2 };
+            layoutTest.ResetInterface();
+            Check("accessibility: resetting layout preserves controls, sound and display mode",
+                layoutTest.UiScale==1 && layoutTest.TextScale==1 && !layoutTest.Compact && !layoutTest.ObjectiveLeft &&
+                layoutTest.EdgeInset==0 && layoutTest.HudLift==0 && layoutTest.Master==.4f &&
+                layoutTest.MouseSensitivity==2 && layoutTest.DisplayMode==2);
             Check("shop: item, type and slot search ignores case and outer spaces",
                 ShopView.Matches("Pulse Rifle","weapon","primary"," PULSE ") &&
                 ShopView.Matches("Pulse Rifle","weapon","primary","Weapon") &&
