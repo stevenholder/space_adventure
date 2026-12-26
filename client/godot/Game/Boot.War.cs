@@ -206,10 +206,14 @@ public partial class Boot
 
     // ---- coming back -----------------------------------------------------------
 
-    private void AskRespawn(WarPlace p)
+    /// <summary>What a member who has said nothing gets on top of the usual delay (docs/FRONTIER-WAR.md), s.</summary>
+    private const double ChooseMore = 10;
+
+    /// <summary>place "": the nearest safe one.</summary>
+    private void AskRespawn(string place)
     {
-        _respawnAsked = p.Id;
-        _net.Send(Freight.RespawnAt(NextCmdSeq(), p.Id));
+        _respawnAsked = place;
+        _net.Send(Freight.RespawnAt(NextCmdSeq(), place));
     }
 
     /// <summary>Keys while dead: the number of a place in the list.</summary>
@@ -217,8 +221,9 @@ public partial class Boot
     {
         if (!Returning) return;
         List<WarPlace> all = _war.Respawns(WarSpot());
-        for (int i = 0; i < Math.Min(9, all.Count); i++)
-            if (_input.Pressed(Key.Key1 + i) || _input.Pressed(Key.Kp1 + i)) AskRespawn(all[i]);
+        for (int i = 0; i < Math.Min(FrontierMap.ReturnRows, all.Count); i++)
+            if (_input.Pressed(Key.Key1 + i) || _input.Pressed(Key.Kp1 + i)) AskRespawn(all[i].Id);
+        if (_input.Pressed(Key.Key0) || _input.Pressed(Key.Kp0)) AskRespawn("");
     }
 
     // ---- small places one was near ---------------------------------------------
@@ -278,9 +283,9 @@ public partial class Boot
         if (_warMap.Visible && !Returning && !_map.Open) _warMap.Visible = false;
         if (Returning)
         {
-            if (!_warMap.Visible) { _warMap.RespawnAt = ""; _warMap.Zoom(9); _warMap.Opened(); CloseAllPanels(); }
+            if (!_warMap.Visible) { _warMap.RespawnAt = null; _warMap.Zoom(9); _warMap.Opened(); CloseAllPanels(); }
             _warMap.Visible = true;
-            _warMap.Back = _hud.RespawnIn;
+            _warMap.Back = _warMap.RespawnAt == null ? Math.Max(0, Hud.RespawnDelay + ChooseMore - (Clock.Now - _hud.DeadSince)) : _hud.RespawnIn;
             _warMap.Refresh(at, Viewer.Facing, MapMarkers());
         }
         else _warMap.Back = -1;
@@ -348,7 +353,7 @@ public partial class Boot
             case "zoom": _warMap.Zoom(double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)); break;
             case "count": _freight.Count(int.Parse(a[2])); break;
             case "lend": _freight.Lend(); break;
-            case "dead": _rigDeathDemo = _hud.Dead = true; _hud.DeadSince = Clock.Now + 5; break;
+            case "dead": _rigDeathDemo = _hud.Dead = true; _hud.DeadSince = Clock.Now + 5; break; // held there
         }
     }
 }

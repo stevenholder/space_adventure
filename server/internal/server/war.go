@@ -33,7 +33,8 @@ type warState struct {
 	begun   uint32            // the tick the garrisons were last looked at
 	here    map[string]map[string]int
 	hereNew map[string]bool
-	pay     []*client // for a place they took
+	pay     []*client                 // for a place they took
+	trucks  map[string]map[int64]bool // that each faction was last told of
 }
 
 const (
@@ -107,7 +108,7 @@ func newWar(reg *defs.Registry, marks map[string][]defs.Mark) (*warState, error)
 		}
 	}
 	return &warState{War: w, marks: marks, roads: roads, told: map[string]warPlace{}, saved: time.Now(),
-		convoys: map[int64]*convoy{}, posts: make([][]*post, len(w.Places)), here: map[string]map[string]int{}, hereNew: map[string]bool{}}, nil
+		convoys: map[int64]*convoy{}, posts: make([][]*post, len(w.Places)), here: map[string]map[string]int{}, hereNew: map[string]bool{}, trucks: map[string]map[int64]bool{}}, nil
 }
 
 // road is a way as it lies, from the first place of its link to the second.
@@ -354,7 +355,19 @@ func (s *Server) stepWar(tick uint32) (save bool) {
 		}
 		f := s.factionOf(c)
 		if frames[f] == nil {
-			frames[f] = protocol.EncodeWar(encodeJSON(s.warFor(f, changed)))
+			fr := s.warFor(f, changed)
+			now := map[int64]bool{}
+			for _, t := range fr.Trucks {
+				now[t.ID] = true
+			}
+			for id := range w.trucks[f] {
+				if !now[id] {
+					fr.Gone = append(fr.Gone, id)
+				}
+			}
+			slices.Sort(fr.Gone)
+			w.trucks[f] = now
+			frames[f] = protocol.EncodeWar(encodeJSON(fr))
 		}
 		c.send(msg{data: frames[f]})
 	}

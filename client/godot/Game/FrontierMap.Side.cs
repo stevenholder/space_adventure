@@ -17,13 +17,14 @@ internal sealed partial class FrontierMap
 
     /// <summary>Dead: seconds until one is back, below 0 for alive.</summary>
     internal double Back = -1;
-    internal string RespawnAt = "";
-    internal Action<WarPlace> Respawn;
+    /// <summary>The place chosen, "" for the nearest safe one, null while one still looks.</summary>
+    internal string RespawnAt;
+    internal Action<string> Respawn;
     internal string PlanetName = "Contested Frontier";
 
     private void Chosen(WarPlace p)
     {
-        if (Back >= 0 && _war.Respawns(_me).Contains(p)) Respawn?.Invoke(p);
+        if (Back >= 0 && _war.Respawns(_me).Contains(p)) Respawn?.Invoke(p.Id);
     }
 
     private Font Title => Styles.Display ?? GetThemeDefaultFont();
@@ -248,30 +249,38 @@ internal sealed partial class FrontierMap
 
     private void Returning(float y)
     {
-        Type(Left, 66, Back > .05 ? $"BACK IN {Math.Ceiling(Back):0}" : "COMING BACK...", 32, Gold, true);
+        Type(Left, 66, Back <= .05 ? "COMING BACK..." : RespawnAt == null ? $"{Math.Ceiling(Back):0} S TO CHOOSE" : $"BACK IN {Math.Ceiling(Back):0}", 32, Gold, true);
         List<WarPlace> all = _war.Respawns(_me);
-        Type(Left, y + 18, all.Count > 0 ? "Your faction's supplied places, the nearest first" : _war.Mine == "" ? "You have no faction. You come back at the landing." : "No supplied place of yours is connected.", 16, Dust, false, Wide);
+        Type(Left, y + 18, all.Count > 0 ? "Your faction's supplied places, the nearest first" : "No place of yours that has supply is connected.", 16, Dust, false, Wide);
         y += 34;
         int n = 0;
-        foreach (WarPlace p in all.Take(9))
+        foreach (WarPlace p in all.Take(ReturnRows))
         {
-            n++;
-            var row = new Rect2(Left, y, Wide, 84);
-            bool on = p.Id == RespawnAt;
-            DrawRect(row, on ? new Color("164351") : row.HasPoint(_cursor) || p == _over ? Hot : Row);
-            DrawRect(new Rect2(row.Position, 5, 84), on ? Cyan : FactionMark.Field(p.Owner));
-            var key = new Rect2(Left + 18, y + 26, 32, 32);
-            DrawRect(key, on ? Cyan : Rule);
-            Type(key.GetCenter().X - Wid(n.ToString(), 19) / 2, y + 49, n.ToString(), 19, on ? Ink : Paper);
-            Type(Left + 66, y + 38, p.Name, 26, Paper, true);
             double far = _war.Metres(_me, p);
-            TypeRight(Left + Wide - 18, y + 36, far >= 1000 ? $"{far / 1000:0.0} km" : $"{far:0} m", 17, Cyan);
-            DrawRect(new Rect2(Left + 66, y + 55, 10, 10), StateInk(p));
-            Type(Left + 84, y + 66, $"{WarPlace.KindName(p.Kind)}   ·   {Math.Floor(p.Now.Supply):0} supply left", 16, Dust);
-            if (on) TypeRight(Left + Wide - 18, y + 66, "CHOSEN", 15, Cyan);
-            _hits.Add((row, () => Respawn?.Invoke(p)));
-            y += 92;
+            Rect2 row = Choice(ref y, ++n, p.Name, p.Id, FactionMark.Field(p.Owner), $"{WarPlace.KindName(p.Kind)}   ·   {Math.Floor(p.Now.Supply):0} supply left", p == _over);
+            TypeRight(Left + Wide - 18, row.Position.Y + 36, far >= 1000 ? $"{far / 1000:0.0} km" : $"{far:0} m", 17, Cyan);
+            DrawRect(new Rect2(Left + 66, row.Position.Y + 55, 10, 10), StateInk(p));
         }
-        if (all.Count > 0) Type(Left, y + 20, "Press its number, or click it here or on the map", 16, Dust);
+        Choice(ref y, 0, "Nearest safe place", "", Dust, "As without a faction: costs no supply", false);
+        Type(Left, y + 20, all.Count > 0 ? "Press its number, or click it here or on the map" : "Press 0 to go on at once", 16, Dust);
+    }
+
+    internal const int ReturnRows = 8;
+
+    private Rect2 Choice(ref float y, int key, string name, string id, Color edge, string note, bool under)
+    {
+        var row = new Rect2(Left, y, Wide, 78);
+        bool on = id == RespawnAt;
+        DrawRect(row, on ? new Color("164351") : row.HasPoint(_cursor) || under ? Hot : Row);
+        DrawRect(new Rect2(row.Position, 5, row.Size.Y), on ? Cyan : edge);
+        var cap = new Rect2(Left + 18, y + 23, 32, 32);
+        DrawRect(cap, on ? Cyan : Rule);
+        Type(cap.GetCenter().X - Wid(key.ToString(), 19) / 2, y + 46, key.ToString(), 19, on ? Ink : Paper);
+        Type(Left + 66, y + 38, name, 26, Paper, true);
+        Type(Left + (id == "" ? 66 : 84), y + 66, note, 16, Dust);
+        if (on) TypeRight(Left + Wide - 18, y + 66, "CHOSEN", 15, Cyan);
+        _hits.Add((row, () => Respawn?.Invoke(id)));
+        y += 86;
+        return row;
     }
 }

@@ -221,7 +221,9 @@ type client struct {
 	lootExtraPOI float64
 	// respawnAt is the place on the frontier it chose to come back at (capture.go).
 	respawnAt string
-	hauled    int // cases sold that made no point of standing yet
+	chose     bool // said so, or that it wants none
+	waited    int  // ticks its coming back has waited for that
+	hauled    int  // cases sold that made no point of standing yet
 	// lootCharm is the worn accessories' loot_extra (refreshGear).
 	lootCharm float64
 	// reconRange is Recon's discovery_range bonus (refreshSkillMults):
