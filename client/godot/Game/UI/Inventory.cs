@@ -50,6 +50,8 @@ namespace SpaceAdventure.Game.UI
             if (tex == null)
             {
                 string shared = itemId switch {
+                    "structure.fieldbench" => "structure.bench", "structure.kiln" => "structure.forge",
+                    "mat.parts" => "mat.gear",
                     "weapon.pulse.field" => "weapon.pulse", "weapon.smg.field" => "weapon.smg",
                     "comp.rack" => "comp.panel", "comp.suspension" => "comp.wheels",
                     "comp.bay" => "comp.hull", "comp.controller" => "comp.avionics",

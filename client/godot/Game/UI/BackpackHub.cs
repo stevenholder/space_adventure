@@ -8,6 +8,7 @@ namespace SpaceAdventure.Game.UI;
 
 public sealed partial class EquipmentLocker
 {
+    public System.Action Queues;
     private string query = "", remembered = "", rememberedSlot = "";
     private int category, order;
     private string comparisonKey;
@@ -20,7 +21,7 @@ public sealed partial class EquipmentLocker
         Root.OffsetTop = -443;
         Root.OffsetBottom = 443;
         var split = Add(Root,Styles.Row(4));
-        var body = Panel(split,16,true,"071722fa","456475");
+        var body = Panel(split,16,true,"091422fd","56738f");
         body.CustomMinimumSize = new(width-32,0);
         var top = Add(body,Styles.Row(16));
         Text(top,"P E R S O N A L",16,Gold);
@@ -40,7 +41,7 @@ public sealed partial class EquipmentLocker
             b.VerticalIconAlignment = VerticalAlignment.Top;
             b.ExpandIcon = true;
             b.CustomMinimumSize = new(86,88);
-            b.AddThemeFontSizeOverride("font_size",14);
+            b.AddThemeFontSizeOverride("font_size",16);
             var skin = FrontierPanel.Surface(active ? Gold : "112b3bfa",active ? Gold : "426072",5);
             skin.CornerRadiusTopRight = skin.CornerRadiusBottomRight = 12;
             b.AddThemeStyleboxOverride("normal",skin);
@@ -52,6 +53,7 @@ public sealed partial class EquipmentLocker
         Tab("Stats","gadget.scanner",Stats,InSection && sectionName == "Character stats");
         Tab("Craft","structure.bench",Craft,InSection && sectionName == "Craft by hand");
         Tab("Handbook","comp.panel",Handbook,InSection && sectionName == "Crafting handbook");
+        Tab("Queues","structure.assembler",Queues,InSection && sectionName == "Production queues");
 
         if (InSection)
         {

@@ -8,6 +8,14 @@ namespace SpaceAdventure.Game.UI;
 // batch leftovers once across the whole project. Never assume a bonus roll.
 internal sealed class WorkshopPlan
 {
+    internal static string Area(string id) => id switch
+    {
+        "mat.scrap" => "Salvage Yard",
+        "mat.sulfur" or "mat.silica" => "South Common",
+        "mat.ice" or "mat.resin" => "Beyond the east gate",
+        "mat.hide" => "Western herd",
+        _ => "West mine"
+    };
     internal static bool StarterRecipe(RecipeDef r) => r.Level <= 1 &&
         !(r.Station == "forge" && r.Output.Item is "mat.ingot.copper" or "mat.wiring" or "mat.focus");
 
