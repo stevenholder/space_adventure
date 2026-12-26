@@ -39,9 +39,9 @@ t.row("debris_fence", 8, [[-29, 66], [3, 90]], -90);
 t.row("debris_fence", 8, [[5, 90], [69, 80]], -90); t.row("debris_fence", 8, [[70.5, 79], [103, 55.5]], -90);
 for (const [e, n, y] of [[42, 18.6, 270], [57.6, 18.8, 268]]) t.want(e < 50 ? "towtruck" : "wreck_truck", e, n, y, 1.2);
 t.want("roadlamp", 63, 22, 180, 1.2); t.want("drums", 50, 21.6, 0, 1.2);
-t.verge("guardrail", 7, [[63, 71], [112, 37], [109, 17], [74, 9]], { step: 4, off: 1.6, road: 1.2, sides: [1] });
-t.verge("guardrail", 7, [[-60, 0], [-87, -13], [-116, -33], [-81, -53]], { step: 4, off: 0.8, sides: [1] });
-t.verge("guardrail", 7, [[20, -56], [54, -58], [107, -42], [130, -18]], { step: 4, off: 0.8, sides: [-1] });
+t.verge("guardrail", 7, [[63, 71], [112, 37], [109, 17], [74, 9]], { step: 4, gap: -0.2, off: 1.6, road: 1.2, sides: [1] });
+t.verge("guardrail", 7, [[-60, 0], [-87, -13], [-116, -33], [-81, -53]], { step: 4, gap: -0.2, off: 0.8, sides: [1] });
+t.verge("guardrail", 7, [[20, -56], [54, -58], [107, -42], [130, -18]], { step: 4, gap: -0.2, off: 0.8, sides: [-1] });
 for (const [id, e, n, y] of [["kmpost", -52, 40.4, 180], ["kmpost", 78, 3.6, 0], ["sign_bend", 44, 81.6, 100], ["sign_bend", -58, -14, 80], ["sign_bend", -56, -60, 270]]) t.want(id, e, n, y);
 
 // ---- the approach from Low Wharf ------------------------------------------------------------------------------------------------
