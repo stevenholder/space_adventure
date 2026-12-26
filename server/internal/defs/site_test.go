@@ -25,3 +25,22 @@ func TestSitesApart(t *testing.T) {
 		}
 	}
 }
+
+// A site's file takes the place of all the people of its zone: no capital may lose its clerks.
+func TestCapitalsHaveTheirServices(t *testing.T) {
+	reg, err := LoadPlanet("frontier")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, owner := range map[string]string{"watch": "compact", "crossing": "league", "vigil": "assembly"} {
+		here := map[string]bool{}
+		for _, e := range reg.Zones[id].Entities {
+			here[e.Def] = true
+		}
+		for _, who := range []string{"quartermaster", "bank", "workbench", "forge", "dispatcher", owner + ".recruiter", owner + ".quartermaster"} {
+			if !here["npc."+who] {
+				t.Errorf("%s has no %s", id, who)
+			}
+		}
+	}
+}
