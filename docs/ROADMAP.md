@@ -3020,6 +3020,23 @@ Rules in `docs/GDD.md` "Factions and standing", contract in [FRONTIER-WAR](FRONT
 | Faction of others | told to everybody as the `worn` slot `faction` | only to members |
 | Dress | recruiter and quartermaster wear their guards' clothes without the helmet | models of their own |
 
+## The supply war on the frontier (#547 slices W2 to W5, 2026-12-25; defaults chosen, open to review)
+
+The owner accepted the plan's defaults (convoys as a slow baseline, supply without bonuses, the way home automatic,
+everything but the capitals can be lost). Rules in `docs/GDD.md` "The supply war". Chosen while building:
+
+| What | Chosen | Instead of |
+|---|---|---|
+| Freight | one item for supply, one for raw, cases of 25 kg | the ores and ingots themselves: a counter with forty prices |
+| Where the war is kept | one row of the place in `structure`, written with whatever it traded with | tables of its own |
+| A truck's people | two in the truck and two in the rover ahead, on foot when they fight | shooting from the seats |
+| Somebody in the way | a truck goes round people and vehicles; who keeps jumping in front holds it up for 20 s; vehicles across both lanes stop it | anybody stops any convoy by standing there |
+| Vehicles take no damage yet | a truck is lost when its crew is dead | destroying it (waits for vehicle damage) |
+| Garrison after a capture | comes over 60 s, and not while an enemy is within 60 m | at once |
+| Coming back | a member may choose for 10 s more; without a choice, the nearest safe place | always the nearest place of the faction |
+| A loan | gone 10 minutes after it was left empty and out of sight, an hour with cases in it | one's own for good |
+| Ammunition in the store | 2 CR a cell, though it has no value to sell for | free |
+
 ## The Contested Frontier, 5 km (#128, decided 2026-12-25; defaults open to review)
 
 The owner approved building the planet of `docs/visual/frontier`, and the decisions, the order of work and

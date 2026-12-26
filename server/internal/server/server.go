@@ -1287,7 +1287,6 @@ func (s *Server) clearSpawnAt(self uint32, st sim.State) sim.State {
 
 func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 	side := terrain.Cross(st.Facing, terrain.Normalize(st.Pos))
-	solid := s.collidersFor(self)
 	ground := s.terrain.At(st.Pos)
 	free := func(p sim.Vec) bool {
 		for _, seat := range s.seats {
@@ -1304,7 +1303,7 @@ func (s *Server) findSpawn(self uint32, st sim.State) (sim.State, bool) {
 			}
 		}
 		chest := p.Add(terrain.Normalize(p)) // 1 m up: clear of the ground and a pad's floor
-		for _, col := range solid {
+		for _, col := range s.collidersNear(self, chest) {
 			if sim.ColliderWithin(chest, sim.BodyRadius+0.1, col) {
 				return false
 			}

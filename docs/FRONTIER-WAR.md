@@ -135,13 +135,14 @@ making and using is caught up, and trucks go on from where they were.
 ```
 {"full":true,
  "rules":{"kinds":{…},"price":{…},"supplied":0.25,"truck":{"speed":10},"capture":{"radius":12,"seconds":60},"draw":["vehicle.rover","vehicle.truck.neutral"]},
- "places":{"C10":{"owner":"compact","bar":0,"by":"","supply":61,"raw":0,"state":"supplied","cut":false,
+ "places":{"C10":{"owner":"compact","bar":100,"by":"compact","supply":61,"raw":0,"state":"supplied","cut":false,
    "marks":{"capture":[x,y,z],"counter":[x,y,z]},"here":{"compact":2,"":1}}},
  "trucks":[{"id":7,"faction":"compact","from":"C10","to":"X1","way":["C10","X1"],"at":412.5,"good":"supply","cases":20,"entity":0,"state":"driving"}],
  "gone":[6],
  "news":[{"kind":"taken","place":"X1","by":"compact","from":""}]}
 ```
 
+  A held place has `bar` 100 and `by` its owner; an enemy at the point brings it down first.
   `rules` and `marks` (`capture`, `counter`, `recruit`, `store`; in the world) are only in the full message. `here` is who
   stands at the capture point, people of each faction, `""` guests; it comes when it changes, `{}` once when they are gone.
   A `rank` in the store's rows is the standing one needs. `at` is metres along the way from its first place. A client is told of the trucks of its own
