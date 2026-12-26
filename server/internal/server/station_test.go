@@ -53,7 +53,7 @@ func TestHavenStation(t *testing.T) {
 	look(func(c *client) bool {
 		e, _ := r.haven.vehicleByID(c.seatVehicle)
 		lies := e.Pos
-		for at, want := range map[sim.Vec]bool{{20, 1, 6}: true, {20, 3.6, 28.8}: false, {20, 3.6, 60}: true} { // over it, resting past its edge, off it
+		for at, want := range map[sim.Vec]bool{{20, 1, 6}: true, {20, 3.6, 28.8}: false, {20, -1.6, 26.6}: false, {20, 3.6, 60}: true, {20, -12, 26.6}: true} { // over it, resting past its edge, hanging over it, off it, under it
 			if e.Pos = deck.Add(at); r.haven.canStepOut(c) != want {
 				t.Errorf("a way out at %v: %v", at, !want)
 			}

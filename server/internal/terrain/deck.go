@@ -34,11 +34,11 @@ func Tangent(p Vec) (east, up, north Vec) {
 const deckUnder = 1.5
 
 // Over is whether p is over the floor and below the top.
-func (d *Deck) Over(p Vec) bool { return d.near(p, 0) }
+func (d *Deck) Over(p Vec) bool { return d.near(p, 0, deckUnder) }
 
-func (d *Deck) near(p Vec, beyond float64) bool {
+func (d *Deck) near(p Vec, beyond, under float64) bool {
 	rel := p.Sub(d.Pos)
-	if h := rel.Dot(d.up); h < -deckUnder || h > d.Height {
+	if h := rel.Dot(d.up); h < -under || h > d.Height {
 		return false
 	}
 	x, z := rel.Dot(d.east), rel.Dot(d.north)
@@ -53,10 +53,11 @@ func (d *Deck) near(p Vec, beyond float64) bool {
 	return false
 }
 
-// NearDeck is whether p is over a deck, or past its edge by no more than that.
+// NearDeck is whether p is over a deck, or past its edge or under it by no more
+// than that: a ship that hangs over the edge is lower than the floor.
 func (f *Field) NearDeck(p Vec, beyond float64) bool {
 	for _, d := range f.decks {
-		if d.Deck.near(p, beyond) {
+		if d.Deck.near(p, beyond, max(beyond, deckUnder)) {
 			return true
 		}
 	}
