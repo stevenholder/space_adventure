@@ -86,9 +86,9 @@ export class Crossing extends Town {
       if (tilt < 1.6 && this.tryAdd(this.pick(ids), e, n, Math.floor(this.rnd() * 360), h - tilt * 0.4, 1.2, road)) { this.planted.push([e, n]); k++; }
     }
   }
-  /** Things at the edge of a road: every `step` metres, `off` beyond its edge, on the sides given. */
-  verge(id, width, points, { step = 24, off = 1.2, sides = [1, -1], turned = 90, from = 0, by = 0, road = 0.2 } = {}) {
-    along(points, step).slice(from).forEach(([e0, n0, , yaw0], i) => { const [e, n, yaw] = this.onRoad(e0, n0, yaw0), s = sides[i % sides.length], [x, z] = turn(yaw, s * (width / 2 + off), by); this.tryAdd(id, e + x, n + z, yaw - s * turned, this.height(e + x, n + z), 0.1, road); });
+  /** Things at the edge of a road: every `step` metres, `off` beyond its edge, on the sides given. gap < 0: they join. */
+  verge(id, width, points, { step = 24, off = 1.2, sides = [1, -1], turned = 90, from = 0, by = 0, road = 0.2, gap = 0.1 } = {}) {
+    along(points, step).slice(from).forEach(([e0, n0, , yaw0], i) => { const [e, n, yaw] = this.onRoad(e0, n0, yaw0), s = sides[i % sides.length], [x, z] = turn(yaw, s * (width / 2 + off), by); const p = this.tryAdd(id, e + x, n + z, yaw - s * turned, this.height(e + x, n + z), gap, road); if (p && gap < 0) p.with = id; });
   }
   /** Where it is captured, where freight is bought and sold (docs/FRONTIER-WAR.md). */
   mark(id, east, north, height) { super.mark(id, { east, north, height: height ?? this.height(east, north) }); }
