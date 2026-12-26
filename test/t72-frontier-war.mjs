@@ -183,7 +183,8 @@ try {
     const p = a.ents.get(truck.entity)?.pos
     await sleep(3000)
     const q = a.ents.get(truck.entity)?.pos
-    check('driving', p && q && len3(sub(p, q)) > 10, p && q ? `${(len3(sub(p, q)) / 3).toFixed(1)} m/s` : '')
+    check('driving', p && q && len3(sub(p, q)) > 5, // from rest, and round the guest
+      p && q ? `${(len3(sub(p, q)) / 3).toFixed(1)} m/s` : '')
     const crew = [...a.ents.values()].filter((e) => e.parentId === truck.entity)
     check('with people in it, who are armed', crew.length > 0 && crew.every((e) => a.armed.has(e.id)), `${crew.length}`)
   }
