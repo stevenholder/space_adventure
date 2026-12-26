@@ -303,13 +303,22 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 		})
 	}
 
-	for _, p := range z.Pieces {
-		pos, q := worldTransform(p.Pos, p.Yaw)
+	stand := func(p Piece, pos [3]float64, q quat) {
 		cs, prop := p.stand(pos, q)
 		colliders, props = append(colliders, cs...), append(props, prop)
 		for _, m := range p.Points {
-			turned := quatMul(q, quatFromAxisAngle([3]float64{0, 1, 0}, m.Yaw*math.Pi/180))
+			turned := quatMul(q, turnY(m.Yaw))
 			placements = append(placements, Placement{Type: MarkEntity, Def: m.Name, Pos: vAdd(pos, q.turn(m.Pos)), Quat: [4]float64(turned)})
+		}
+	}
+	for _, p := range z.Pieces {
+		pos, q := worldTransform(p.Pos, p.Yaw)
+		stand(p, pos, q)
+	}
+	for _, y := range z.Yards {
+		pos, q := worldTransform(y.Pos, y.Yaw)
+		for _, p := range y.Put {
+			stand(p.piece, vAdd(pos, q.turn(p.At)), quatMul(q, turnY(p.Yaw)))
 		}
 	}
 

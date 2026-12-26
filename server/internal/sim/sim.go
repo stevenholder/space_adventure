@@ -341,7 +341,7 @@ func seatTops(s *State, old Vec, high float64, walked bool, cs []protocol.Collid
 		c := &cs[i]
 		if c.Kind == protocol.ColliderBox {
 			n, top, ok := topFace(c, s.Pos, up)
-			if !ok || n.Dot(up) < math.Cos(MaxSlope) || s.Vel.Dot(up) > .1 {
+			if !ok || n.Dot(up) < math.Cos(MaxSlope) || min(s.Vel.Dot(up), s.Vel.Dot(n)) > .1 { // up from the ground, and from the box that leans on it
 				continue
 			}
 			dy := top.Sub(s.Pos).Dot(n)

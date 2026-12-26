@@ -235,7 +235,7 @@ func TestTourApproaches(t *testing.T) {
 				dismount = on[len(on)-1]
 			}
 		}
-		if long, how := foot(dismount, counter, 4, 40); how == "walks" {
+		if long, how := foot(dismount, counter, 4, 120); how == "walks" {
 			a.sell = long
 		} else {
 			a.open = append(a.open, fmt.Sprintf("on foot to the counter: %q", how))

@@ -1,0 +1,7 @@
+{
+ "id": "struct.compact.quay_platform",
+ "solids": [
+  {"kind": "box", "center": [0.0, 0.165, 0.0], "half": [7.95, 0.165, 13.95], "quat": [0.0, 0.0, 0.0, 1.0]}
+ ],
+ "points": []
+}

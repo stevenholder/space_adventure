@@ -80,7 +80,7 @@ func TestWorlds(t *testing.T) {
 					}
 					continue
 				}
-				for _, p := range props {
+				for _, p := range props[:len(zone.Props)] { // a yard stands on its own plane: yard_test.go
 					at := terrain.Vec{float64(p.Pos[0]), float64(p.Pos[1]), float64(p.Pos[2])}
 					if math.Abs(at.Len()-level) > .06 {
 						t.Fatalf("%s stands %.2f m off the level", p.Asset, at.Len()-level)

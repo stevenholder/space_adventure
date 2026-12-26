@@ -27,6 +27,15 @@ const KINDS = {
     parts: { "part.door.": 5, "part.gear.": 4 }, engines: 6,
     ends: [1],                                             // which ends of the hold are bulkheads: +1 the nose, -1 the stern
   },
+  "ship.carrier": {
+    envelope: box([-14, 14], [-8, 20], [-88, 88]),
+    hold: box([-12, 12], [0, 10], [-72, 72]),
+    way: [box([-14, -12], [0, 10], [-8, 8]), box([12, 14], [0, 10], [-8, 8])],
+    // A heavy piece lies across; the three lots of a letter stand side by side in the same place.
+    places: Object.fromEntries([64, -64, 48, -48, 32, -32, 16, -16].map((z, i) => ["ABCDEFGH"[i], box(span(0, 12), [0, 8], span(z, 6))])),
+    parts: { "part.hatch.l.": 2, "part.hatch.r.": 2 }, engines: 4,
+    ends: [1, -1],
+  },
 };
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -55,7 +64,12 @@ function triangles(root, moved) {
       const pos = prim.getAttribute("POSITION"), idx = prim.getIndices();
       const at = (i) => { const [x, y, z] = mul(m, pos.getElement(i, [])); return [-x, y, -z]; };   // the client turns it
       const n = idx ? idx.getCount() : pos.getCount();
-      for (let i = 0; i < n; i += 3) out.push([node.getName(), ...[0, 1, 2].map((k) => at(idx ? idx.getScalar(i + k) : i + k))]);
+      const clear = prim.getMaterial()?.getAlphaMode() === "BLEND";
+      for (let i = 0; i < n; i += 3) {
+        const t = [node.getName(), ...[0, 1, 2].map((k) => at(idx ? idx.getScalar(i + k) : i + k))];
+        t.clear = clear;
+        out.push(t);
+      }
     }
   }
   return out;
@@ -71,6 +85,34 @@ function touches([, a, b, c], [lo, hi]) {
     const p = t.map((q) => dot(q, x)), r = half[0] * Math.abs(x[0]) + half[1] * Math.abs(x[1]) + half[2] * Math.abs(x[2]);
     return Math.min(...p) <= r && Math.max(...p) >= -r;
   });
+}
+
+/** Of `n` rays, evenly in all directions, those that meet the back of a face and no front within 1 m behind it: there
+ *  one sees through the ship.
+ *  From a point inside, where a shut hull must be met at all; or, with `far`, towards that point from so many metres off. */
+function leaks(tris, from, n, { far = 0, open = false } = {}) {
+  const bad = [], m = tris.length, f = new Float64Array(m * 9);
+  tris.forEach((t, i) => { for (let k = 0; k < 3; k++) { f[i * 9 + k] = t[1][k]; f[i * 9 + 3 + k] = t[2][k] - t[1][k]; f[i * 9 + 6 + k] = t[3][k] - t[1][k]; } });
+  for (let i = 0; i < n; i++) {
+    const dy = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - dy * dy), dx = r * Math.cos(i * 2.399963), dz = r * Math.sin(i * 2.399963);
+    const ox = from[0] - dx * far, oy = from[1] - dy * far, oz = from[2] - dz * far;
+    let best = Infinity, first = Infinity, at = -1;
+    for (let j = 0, o = 0; j < m; j++, o += 9) {
+      const ax = f[o + 3], ay = f[o + 4], az = f[o + 5], bx = f[o + 6], by = f[o + 7], bz = f[o + 8];
+      const px = dy * bz - dz * by, py = dz * bx - dx * bz, pz = dx * by - dy * bx, det = ax * px + ay * py + az * pz;
+      if (det < 1e-9 && det > -1e-9) continue;
+      const sx = ox - f[o], sy = oy - f[o + 1], sz = oz - f[o + 2], u = (sx * px + sy * py + sz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      const qx = sy * az - sz * ay, qy = sz * ax - sx * az, qz = sx * ay - sy * ax, v = (dx * qx + dy * qy + dz * qz) / det;
+      if (v < 0 || u + v > 1) continue;
+      const k = (bx * qx + by * qy + bz * qz) / det;
+      if (k < 1e-6) continue;
+      if ((det > 0 || tris[j].clear) && k < first) first = k;
+      if (k < best) { best = k; at = j; }
+    }
+    if (at < 0 ? !far && !open : first > best + 1) bad.push(`${at < 0 ? "nothing" : tris[at][0]} at ${[ox + dx * best, oy + dy * best, oz + dz * best].map((v) => v.toFixed(1))}`);
+  }
+  return bad;
 }
 
 /** How far from `from` along `dir` the first triangle or box is. */
@@ -129,6 +171,16 @@ for (const row of manifest.assets) {
     }
   }
 
+  const [f0, f1] = want.hold, thirds = [0.12, 0.5, 0.88].map((k) => f0[2] + (f1[2] - f0[2]) * k);
+  for (const moved of [false, true]) {
+    const tris = triangles(root, moved), when = moved ? "parts moved" : "at rest";
+    const seen = [
+      ["nobody in the hold sees through the hull", thirds.flatMap((z) => leaks(tris, [f0[0] * 0.55, 1.7, z], 800, { open: moved }))],
+      ["nobody outside sees through a face", thirds.flatMap((z) => leaks(tris, [0, 5, z], 800, { far: 300 }))],
+    ];
+    for (const [what, bad] of seen) check(id, `${when}: ${what}`, !bad.length, `${bad.length} of 2400 rays; ${bad.slice(0, 5).join("; ")}`);
+  }
+
   const car = vehicles.find((v) => v.id === id);
   if (!car) { check(id, "a row in vehicles.json", id.endsWith(".lod1")); continue; }
   const rooms = car.hull.rooms.map((r) => [r.center.map((v, i) => v - r.half[i]), r.center.map((v, i) => v + r.half[i])]);
@@ -141,7 +193,10 @@ for (const row of manifest.assets) {
   const open = triangles(root, true), [h0, h1] = want.hold;
   let worst = 0, floor = 0;
   for (let z = h0[2] + 0.5; z < h1[2]; z += 1) {
-    for (const s of [-1, 1]) worst = Math.max(worst, Math.abs(ray(open, [0, 1, z], [s, 0, 0]) - rayBoxes(rooms, [0, 1, z], [s, 0, 0])));
+    for (const s of [-1, 1]) {
+      const m = ray(open, [0, 1, z], [s, 0, 0]), r = rayBoxes(rooms, [0, 1, z], [s, 0, 0]);
+      if (m !== r) worst = Math.max(worst, Math.abs(m - r));     // both see out where a hatch is open
+    }
     for (let x = h0[0] + 0.5; x < h1[0]; x += 1.5) floor = Math.max(floor, Math.abs(rayBoxes(rooms, [x, 1, z], [0, -1, 0]) - 1));
   }
   check(id, "the walls' solids are at the walls", worst < 0.7, `at most ${worst.toFixed(2)} m apart`);

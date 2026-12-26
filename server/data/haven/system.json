@@ -230,13 +230,21 @@
         {"name": "gate.lift.2", "asset": "struct.home.gate", "at": [124, 0, -45.9], "yaw": 180},
         {"name": "gate.carrier.1", "asset": "struct.home.gate", "at": [124, 0, -128.1]},
         {"name": "gate.carrier.2", "asset": "struct.home.gate", "at": [124, 0, -128.1], "yaw": 180},
-        {"name": "door.crew", "asset": "struct.home.crewdoor", "at": [92.4, 0, -79], "yaw": 270}
+        {"name": "door.crew", "asset": "struct.home.crewdoor", "at": [92.4, 0, -79], "yaw": 270},
+        {"name": "collar.1", "asset": "struct.home.collar1", "at": [124, 0, -133]},
+        {"name": "collar.2", "asset": "struct.home.collar2", "at": [124, 0, -133]},
+        {"name": "clamp.1", "asset": "struct.home.clamp", "at": [100, 2.4, -134.1]},
+        {"name": "clamp.2", "asset": "struct.home.clamp", "at": [148, 2.4, -134.1]},
+        {"name": "crane", "asset": "struct.home.crane", "at": [143.1, 0, -86]},
+        {"name": "crane.trolley", "asset": "struct.home.trolley", "at": [143.1, 0, -86]},
+        {"name": "crane.hook", "asset": "struct.home.hook", "at": [143.1, 0, -86]}
       ],
       "lights": [
         [104, 10.1, -54, 26, 2.6], [124, 10.1, -54, 26, 2.6], [144, 10.1, -54, 26, 2.6],
         [104, 10.1, -76, 26, 2.6], [124, 10.1, -76, 26, 2.6], [144, 10.1, -76, 26, 2.6],
         [104, 10.1, -98, 26, 2.6], [124, 10.1, -98, 26, 2.6], [144, 10.1, -98, 26, 2.6],
-        [104, 10.1, -120, 26, 2.6], [124, 10.1, -120, 26, 2.6], [144, 10.1, -120, 26, 2.6]
+        [104, 10.1, -120, 26, 2.6], [124, 10.1, -120, 26, 2.6], [144, 10.1, -120, 26, 2.6],
+        [102, 3, -79, 9, 1.2], [98, 6.6, -79, 9, 1.2], [104, 12.4, -135, 24, 2.4], [144, 12.4, -135, 24, 2.4]
       ]
     },
     "cinderbank": {"like": "league"},

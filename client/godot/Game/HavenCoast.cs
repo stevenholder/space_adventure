@@ -601,7 +601,7 @@ internal static class HavenCoast
                 int trunk=trunks.Count, wood=bark.Count, crown=leaves.Count;
                 Tree(new Transform3D(basis.ScaledLocal(Vector3.One*Rand(.58f,1.2f)),point));
                 // Drawn and taken back, so that every other plant stays where it was.
-                if (Field(x,z,6) || (Mathf.Abs(x)<34 && z is > 22 and < 78) || (x is > 6 and < 28 && z>50))
+                if ((districtAssets != null && HavenRegion.InLane(up,5)) || Field(x,z,6) || (Mathf.Abs(x)<34 && z is > 22 and < 78) || (x is > 6 and < 28 && z>50))
                 {
                     trunks.RemoveRange(trunk,trunks.Count-trunk);
                     bark.RemoveRange(wood,bark.Count-wood);
@@ -614,6 +614,13 @@ internal static class HavenCoast
             if (i%7==0 && Mathf.Sin(x*.4f)+Mathf.Cos(z*.65f)>.15f) flowers.Add(new Transform3D(basis.ScaledLocal(Vector3.One*scale),point));
         }
         foreach (var low in new[]{grass,flowers,rocks}) low.RemoveAll(t => Field(t.Origin.X,t.Origin.Z,.7f));
+        // Thin after all random draws to leave the rest of the starter area intact.
+        if (districtAssets != null)
+        {
+            rocks.RemoveAll(t => HavenRegion.InLane(t.Origin.Normalized(),2.2f));
+            grass.RemoveAll(t => HavenRegion.InLane(t.Origin.Normalized(),.8f));
+            flowers.RemoveAll(t => HavenRegion.InLane(t.Origin.Normalized(),.8f));
+        }
         ((ShaderMaterial)root.MaterialOverride).SetShaderParameter("contacts",ContactMap(trunks,rocks,grass));
         // Broader, cheaper silhouettes outside the landing basin. Place groves
         // along the five roads, keeping sightlines and settlement aprons open.
@@ -641,7 +648,9 @@ internal static class HavenCoast
             Vector2 radial=q.Normalized()*Mathf.Sin(angle);
             var up=new Vector3(radial.X,Mathf.Cos(angle),radial.Y);
             float h=(float)field.SampleRadius(Frame.ToSim(up).Normalized());
-            if (h<1499 || districtAssets != null && HavenRegion.Clear(up)) continue;
+            // Retain the original H1 draw sequence. The full lane check below runs
+            // after the generator has consumed its random numbers for each stand.
+            if (h<1499 || districtAssets != null && up.X<=-.23f && HavenRegion.Clear(up)) continue;
             var basis=new Basis(new Quaternion(Vector3.Up,up))*new Basis(Vector3.Up,Rand(0,Mathf.Tau));
             var point=up*h;
             bool dry=q.X>235 && q.Y<120;
@@ -798,9 +807,12 @@ internal static class HavenCoast
             at.Dot(ridge)>1400 && at.Dot(across)>19-margin && at.Dot(across)<58+margin && at.Dot(forward)>-12-margin && at.Dot(forward)<20+margin ||
             at.Dot(ridge)>1400 && at.Dot(across)>34-margin && at.Dot(across)<52+margin && at.Dot(forward)>19 && at.Dot(forward)<33+margin ||
             at.DistanceTo(pool)<15+margin || at.DistanceTo(side)<9+margin || at.DistanceTo(deck)<10+margin || at.DistanceTo(walk)<3+margin;
+        bool Cultivated(Vector3 at) => districtAssets != null &&
+            (HavenRegion.InLane(at.Normalized(),6) || HavenRegion.Cropland(at.Normalized()));
         for(int i=remote.Count-1;i>=0;i--)
-            if(Landing(remote[i].Origin,remote[i].Origin.DistanceTo(pool)<60 ? 7.5f : 4)) { remote.RemoveAt(i); canopy.RemoveRange(3*i,3); }
-        basalt.RemoveAll(t => Landing(t.Origin,.5f+t.Basis.X.Length()));
+            if(Cultivated(remote[i].Origin) || Landing(remote[i].Origin,remote[i].Origin.DistanceTo(pool)<60 ? 7.5f : 4)) { remote.RemoveAt(i); canopy.RemoveRange(3*i,3); }
+        basalt.RemoveAll(t => Cultivated(t.Origin) || Landing(t.Origin,.5f+t.Basis.X.Length()));
+        brush.RemoveAll(t => Cultivated(t.Origin));
         foreach (var low in new[]{brush,rushes,orchids}) low.RemoveAll(t => Landing(t.Origin,.6f));
         // After every draw, so that the rest of the planet stays as it was.
         if (grove != null)
@@ -811,6 +823,8 @@ internal static class HavenCoast
         if (districtAssets != null)
         {
             var clusters = new HavenRegion.Woodland();
+            foreach (int step in HavenRegion.Sow(clusters,field,seed)) yield return step;
+            foreach (int step in HavenRegion.Margins(clusters,field,seed)) yield return step;
             // A separate stream keeps existing groves and seed-dependent dressing stable.
             var wild = new RandomNumberGenerator { Seed = seed+756 };
             foreach(var site in HavenRegion.Sites)
@@ -833,7 +847,7 @@ internal static class HavenCoast
                         var d=(cluster+west*wild.RandfRange(-14,14)+siteNorth*wild.RandfRange(-14,14)).Normalized();
                         var axis=Frame.ToSim(d).Normalized();
                         float elevation=(float)field.SampleRadius(axis)-1500;
-                        if(elevation < -1.6f) continue;
+                        if(elevation < -1.6f || HavenRegion.InLane(d,2) || HavenRegion.Cropland(d)) continue;
                         var baseAt=d*(1500+elevation);
                         var turn=new Basis(new Quaternion(Vector3.Up,d))*new Basis(Vector3.Up,wild.RandfRange(0,Mathf.Tau));
                         float s=wild.RandfRange(.65f,1.42f)*height;
@@ -844,6 +858,8 @@ internal static class HavenCoast
                         }
                         if(HavenRegion.Clear(d)) continue;
                         double slope=Vec3.Dot(axis,field.SurfaceNormal(axis));
+                        // Do not perch loose boulders on the near-vertical cut banks.
+                        if(slope<.80) continue;
                         if(slope<.97 || wild.Randf()<stone)
                         {
                             float size=wild.RandfRange(1.5f,4.5f);
