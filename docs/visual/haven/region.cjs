@@ -57,21 +57,20 @@ function floor(e,n,y,w,d,color,thick=.24){
     part(e+w*((i+.5)/a-.5),n+d*((j+.5)/b-.5),y-thick/2,w/a+.025,thick,d/b+.025,color,'tread')
 }
 // The Blender kit exports collision in game axes. Only quarter turns here.
-function hall(e,n,key){
- const piece=require('../../../art/structs/reed_'+key+'.solids.json')
- model(piece.id,e,n)
+function hall(e,n,key){kit('reed_'+key,e,n)}
+function kit(key,e,n,base=0){
+ const piece=require('../../../art/structs/'+key+'.solids.json')
+ model(piece.id,e,n,base)
  for(const {kind,center:[x,y,z],half,quat:[a,b,c,w]} of piece.solids){
    if(a||c||Math.abs(2*b*w-Math.round(2*b*w))>.00001)throw Error('non-cardinal solid '+key)
    const [width,height,depth]=half.map(v=>v*2)
    const swap=Math.abs(b*w)>.25
-   part(e-x,n+z,y,swap?depth:width,height,swap?width:depth,iron,kind,'collision')
+   part(e-x,n+z,base+y,swap?depth:width,height,swap?width:depth,iron,kind,'collision')
  }
 }
 function cargo(e,n){
- for(const s of [-1,1]){
-  part(e+s*1.1,n,.85,2,1.7,2,cedar)
-  for(const k of [-.65,.65])trim(e+s*1.1+k,n,.87,.15,1.78,2.08,iron)
- }
+ kit('common_crates',e,n)
+ kit('common_drums',e,n-1.6)
 }
 function mast(e,n,h){
  part(e,n,h/2,.55,h,.55,iron)
@@ -94,6 +93,7 @@ for(const side of [-1,1]){
    trim(e,n*6,1,5,.14,.32,amber)
  }
 }
+for(const e of [-118,-91,92,118])kit('common_lightmast',e,-12)
 sign(-106,-9,'SLUICE 09')
 floor(-77,-14,0,4,3,stone)
 sign(-77,-14,'INSPECTION')
@@ -103,14 +103,25 @@ sign(70,-28,'CONTROL')
 floor(0,0,0,108,12,stone,.9)
 floor(0,-11,-7,108,2.5,iron)
 for(const s of [-1,1]){
-  part(0,5.95*s,.48,108,.96,.32,iron)
-  trim(0,5.95*s,1,108,.12,.35,amber)
-  part(0,-11+s*1.23,-6.54,108,.92,.14,amber)
+  // Short spans follow the arch. Handrails have clear spaces between stanchions.
+  for(let e=-51;e<=51;e+=6){
+    part(e,5.95*s,.48,6.03,.96,.32,iron)
+    trim(e,5.95*s,1,6.03,.12,.35,amber)
+    const n=-11+s*1.23
+    part(e,n,-6.54,6.03,.92,.14,iron,'box','collision')
+    for(const h of [-6.91,-6.46,-6.06])trim(e,n,h,6.03,.102,.12,amber)
+    for(const k of [-2.9,0])trim(e+k,n,-6.52,.13,1,.14,iron)
+    trim(e,0,-1.22,6.08,.8,11.2,iron)
+  }
   floor(s*76,0,0,44,12,stone)
   for(let i=0;i<28;i++) floor(s*(54.32+i*.64),-11,-7+(i+1)*.25,.66,3,stone,.42)
   floor(s*74,-8,0,4,10,stone)
   for(let i=0;i<9;i++)trim(s*(3+i*6),0,.04,3,.06,.18,chalk)
   for(let i=0;i<4;i++)cargo(s<0?-92+i*5:100+i*6,-19)
+}
+for(const side of [-1,1]){
+ model('struct.reed.stairrail',side*63,-11,0,1,side===1?0:180)
+ for(const e of [74,88,110])for(const n of [-4,4])trim(side*e,n,-10,1.6,19.6,1.6,stone)
 }
 for(const e of [-45,-15,15,45]){
  part(e,0,-9.5,5,17,15,stone)
@@ -120,13 +131,8 @@ for(const e of [-45,-15,15,45]){
 for(const e of plan.bridge.gates){
  part(e,0,-9,25,16,5,iron)
  for(let i=1;i<=6;i++)trim(e,-2.65,-2*i,24,.35,.4,stone)
- for(let k=-4;k<=4;k++){
-  const z=-5-.14*Math.abs(k)
-  part(e+2.45*k,z,-12,2.5,10,4,water,'','jet')
-  part(e+2.45*k,z-2.1,-12,.44,9-.7*Math.cos(k),.34,'94dede','','jet')
-}
-part(e,-7,-16,21,1.4,8,water,'','jet')
- for(let j=-4;j<=4;j++)part(e+j*2.4,-10,-15.1,3.2,1.1,3.2,chalk,'','jet')
+ model('struct.reed.jets0',e,0)
+ model('struct.reed.winch',e,0)
 }
 floor(62,-20,0,13,13,stone,.7)
 floor(85,22,0,30,33,stone,.55)
@@ -198,8 +204,8 @@ for(let i=-6;i<=6;i++){
  }
 }
 for(const e of [-31,-25,-19,-13])for(const n of [2,12]){
- part(e,n,1,4,1.45,1.6,cedar)
- for(let j=-3;j<=3;j++)drum(e+j*.5,n,1.9,.48,.4,[amber,rust,'88a041'][Math.abs(j)%3])
+ part(e,n,1,4,1.45,1.6,cedar,'box','collision')
+ model('struct.reed.stall',e,n,.24,1,n>7?180:0)
 }
 floor(3,-9,.24,10,5,cedar)
 hall(27,15,'repair')
@@ -210,17 +216,17 @@ part(-32,-28,-.82,14,1.18,4,iron)
 for(const s of [-1,1])part(-32,-28+s*1.9,-.04,14,.46,.22,cedar)
 for(const n of [-1,1])for(const e of [-36,-28])part(e,-22+n*3,-1.85,.44,4,.44,cedar)
 cargo(-32,-28)
+kit('common_crab_pots',-23,-24,.24)
+kit('common_skiff',-46,-25,-1.26)
+for(const [e,n] of [[-52,-18],[-49,-21],[-57,-27],[-54,-22],[-42,-30],[-46,-34]])
+  kit(e%2?'common_reeds':'common_reeds_flower',e,n,-1.54)
+for(const e of [-39,-28,-12])kit('assembly_lamp',e,-5.5,.24)
+kit('common_lightmast',33,-25)
 cargo(28,-21)
-part(23,-22,2,3.6,3,7,iron)
-part(23,-27,1.75,3.4,2.8,3,amber)
-trim(23,-28.56,2.22,3.1,1.1,.14,glass)
-for(const e of [21.3,24.7])for(const n of [-27,-23,-20]){
- part(e,n,.63,.62,1.26,1.3,'252f33')
- trim(e,n,.63,.68,.65,.65,stone)
-}
-trim(23,-18.45,1.75,3.4,3.3,.2,amber)
+kit('compact_truck',23,-23)
+trim(23,-27.13,2.1,2.48,1.95,.15,amber)
 for(let j=0;j<4;j++){
- trim(23,-18.32,1.1+j*.45,3,.06,.08,iron)
+ trim(23,-27.22,1.6+j*.32,2.1,.06,.08,iron)
  trim(37+j*3,-22,.06,.14,.08,7,chalk)
 }
 for(const e of [16,21])part(e,-6,1.7,.3,3.4,.3,iron)
@@ -239,6 +245,8 @@ sign(-68,-14,'CROWN TRAIL')
 sign(-22,-9,'SUPPLY')
 hall(-24,23,'bunks')
 hall(24,-24,'watch')
+kit('assembly_lamp',16,-16)
+kit('assembly_lamp',-11,15)
 for(const e of [17,27])for(const n of [8,16])part(e,n,7,.9,14,.9,iron)
 for(let i=0;i<56;i++)floor(9+i*.32,5,.25*(i+1),.35,2.8,cedar)
 floor(22,12,14,14,12,chalk)
@@ -248,6 +256,7 @@ for(let j=0;j<12;j++){
  part(22+6*Math.sin(a),12+5*Math.cos(a),16,.2,4,.2,jade)
 }
 drum(22,12,18.45,12,.42,chalk)
+model('struct.reed.blind',22,12)
 mast(22,12,25)
 cargo(-14,-9)
 begin('Spore',6,'Mistwood')
@@ -261,6 +270,10 @@ for(let j=0;j<10;j++){
   trim(e,26,7.9,.22,.25,5,chalk)
 }
 hall(30,23,'packing')
+kit('assembly_fernbed',-25,29)
+kit('assembly_fernbed',-3,29)
+kit('assembly_lamp',15,14)
+kit('common_lightmast',33,-11)
 for(const e of [-31,-7]){
  const n=e===-31?-14:-24
  drum(e,n,.9,19,1.8,jade,true)
@@ -279,11 +292,39 @@ sign(-33,24,'REEDMARKET')
 sign(10,-14,'SPORE')
 sign(19,11,'SURVEY')
 hall(0,28,'survey')
+kit('assembly_fernbed',0,37)
+kit('assembly_lamp',-8,20)
+kit('assembly_lamp',8,20)
 cargo(12,18)
 filter(5,25,true)
 for(const e of [-21,7]){
   part(e,10,3,.55,6,.55,jade)
   drum(e,10,6,3,.6,chalk)
+}
+// Export the visual plan to Blender. Runtime data keeps only asset placements
+// and gameplay shapes. Split by role so turning off the flow leaves the dam intact.
+const batches=[]
+for(const [i,zone] of region.sites.entries()){
+ site=zone
+ const key=['crossing','wharf','lookout','filters','dispatch'][i]
+ let batch, cost=0, index=0
+ for(const p of zone.parts){
+   if(p.shape==='collision')continue
+   const tris=p.shape==='round'?60:12
+   if(!batch || cost+tris>1480){
+     batch={key:key+index++,label:zone.name,level:site.level,parts:[]}
+     batches.push(batch)
+     model('struct.reed.'+batch.key,0,0)
+     cost=0
+   }
+   batch.parts.push(p)
+   cost+=tris
+ }
+ zone.parts=zone.parts.filter(p=>p.kind).map(({p,size,kind})=>({p,size,kind}))
+}
+if(process.argv.includes('--art')){
+ process.stdout.write(JSON.stringify(batches))
+ return
 }
 const output=require('path').resolve(__dirname,'../../../server/internal/terrain/southeast.json')
 const json=JSON.stringify(region,(_,v)=>typeof v==='number'?+v.toFixed(10):v)

@@ -6,13 +6,12 @@ using System.Text.Json;
 
 namespace SpaceAdventure.Game;
 
-// Same file as terrain.Southeast. Batch by settlement and shape. No physics here.
+// Same file as terrain.Southeast. All model geometry comes from Blender. No physics here.
 internal static class HavenRegion
 {
-    internal record Part(float[] P, float[] Size, string Color, string Kind, string Shape);
     internal record Model(string Asset,float[] P,float Scale,float Yaw);
     internal record Sign(float[] P,string Text);
-    internal record Site(string Name, string Biome, float Level, float[] Up, Part[] Parts, Sign[] Signs, Model[] Models);
+    internal record Site(string Name, string Biome, float Level, float[] Up, Sign[] Signs, Model[] Models);
     internal record Way(string Name, float Width, float[][] Path);
     private record Survey(Site[] Sites, Way[] Roads);
     private static readonly Survey Data = Load();
@@ -46,11 +45,55 @@ internal static class HavenRegion
         return false;
     }
 
-    internal static IEnumerable<int> Build(Node3D root,TerrainField field)
+    // Keep a stand in one cull cell, with one MultiMesh per mesh level.
+    internal sealed class Woodland
     {
-        var finish=new StandardMaterial3D{VertexColorUseAsAlbedo=true,Roughness=.79f};
-        var box=new Godot.BoxMesh();
-        var tank=new CylinderMesh{Height=1,TopRadius=.5f,BottomRadius=.5f,RadialSegments=18};
+        private readonly Dictionary<string, Dictionary<Vector3I,List<Transform3D>>> _lots = new();
+
+        internal void Add(string id, Basis frame, Vector3 foot, float scale)
+        {
+            var cell = (Vector3I)(foot/96).Floor();
+            if (!_lots.TryGetValue(id,out var cells)) _lots[id] = cells = new();
+            if (!cells.TryGetValue(cell,out var lot)) cells[cell] = lot = new();
+            lot.Add(new Transform3D(frame.ScaledLocal(Vector3.One*scale),foot));
+        }
+
+        internal IEnumerable<int> Install(Node3D root, AssetRegistry assets)
+        {
+            var library = new LandPlants.FloraLibrary();
+            foreach (var (id, cells) in _lots)
+            {
+                bool grass = id.StartsWith("veg.");
+                var meshes = library.Levels(assets,id,grass);
+                foreach (var lot in cells.Values)
+                {
+                    float start = 0;
+                    for (int level = 0; level < meshes.Length; level++)
+                    {
+                        if (meshes[level] == null) continue;
+                        float end = grass ? 175 : level == 0 ? 125 : level == 1 ? 335 : 610;
+                        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                            UseCustomData = true, Mesh = meshes[level], InstanceCount = lot.Count };
+                        for (int i = 0; i < lot.Count; i++)
+                        {
+                            many.SetInstanceTransform(i,lot[i]);
+                            float tint = .39f + .035f*(i%6);
+                            many.SetInstanceCustomData(i,new Color(tint,tint*1.07f,tint*.94f));
+                        }
+                        root.AddChild(new MultiMeshInstance3D { Multimesh = many,
+                            VisibilityRangeBegin = start, VisibilityRangeEnd = end,
+                            CastShadow = grass || level > 0 ? GeometryInstance3D.ShadowCastingSetting.Off :
+                                GeometryInstance3D.ShadowCastingSetting.On });
+                        start = end;
+                    }
+                }
+                yield return 42;
+            }
+        }
+    }
+
+    internal static IEnumerable<int> Build(Node3D root,TerrainField field,AssetRegistry assets)
+    {
         foreach(var site in Sites)
         {
             var up=V(site.Up).Normalized();
@@ -75,28 +118,8 @@ internal static class HavenRegion
                         Transform=new Transform3D(new Basis(east*side,d,axis),d*(1500+site.Level+sign.P[1])+axis*.13f)});
                 }
             }
-            foreach(bool round in new[]{false,true})
-            {
-                var parts=Array.FindAll(site.Parts,p=>p.Shape!="collision" && (p.Shape=="round")==round && (!stopped || p.Shape!="jet"));
-                if(parts.Length==0) continue;
-                var batch=new MultiMesh{TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,
-                    UseColors=true,Mesh=round?tank:box,InstanceCount=parts.Length};
-                for(int i=0;i<parts.Length;i++)
-                {
-                    var p=parts[i];
-                    float r=1500+site.Level;
-                    var d=(up*r+x*p.P[0]+z*p.P[2]).Normalized();
-                    var east=d.Cross(z).Normalized();
-                    var basis=new Basis(east,d,east.Cross(d));
-                    batch.SetInstanceTransform(i,new(basis.ScaledLocal(V(p.Size)),d*(r+p.P[1])));
-                    batch.SetInstanceColor(i,new Color(held && p.Color=="ebac38"?"b73523":p.Color));
-                }
-                root.AddChild(new MultiMeshInstance3D{Name=site.Name,Multimesh=batch,MaterialOverride=finish,
-                    VisibilityRangeEnd=570});
-            }
             yield return 42;
         }
-        var pavement=new StandardMaterial3D{VertexColorUseAsAlbedo=true,CullMode=BaseMaterial3D.CullModeEnum.Disabled};
         foreach(var way in Roads)
         {
             if(way.Name=="Deck") continue;
@@ -109,7 +132,6 @@ internal static class HavenRegion
             }
             path.Add(V(way.Path[^1]));
             float w=way.Width/2;
-            bool trail=w<2;
             // A short post every 200 metres. Read distance along the actual centreline.
             float length=0;
             for(int j=1;j<path.Count;j++) length+=1500*path[j-1].AngleTo(path[j]);
@@ -125,43 +147,62 @@ internal static class HavenRegion
                 var forward=across.Cross(d).Normalized();
                 var facing=new Basis(across,d,forward);
                 var foot=d*(float)field.SampleRadius(Frame.ToSim(d));
-                var post=new MeshInstance3D{Mesh=box,VisibilityRangeEnd=110,
-                    Transform=new Transform3D(facing.ScaledLocal(new(.21f,1.7f,.21f)),foot+d*.8f)};
+                var post=new Node3D{Transform=new Transform3D(facing,foot)};
                 root.AddChild(post);
+                assets.Attach("struct.reed.waypost",post,model=>{
+                    foreach(var child in model.FindChildren("*","GeometryInstance3D",true,false))
+                        if(child is GeometryInstance3D geometry) geometry.VisibilityRangeEnd=110;
+                });
                 root.AddChild(new Label3D{Text=$"{way.Name.ToUpperInvariant()}   {Math.Round(length-at)} m",
-                    FontSize=44,PixelSize=.009f,OutlineSize=10,VisibilityRangeEnd=48,
+                    FontSize=36,PixelSize=.008f,OutlineSize=10,VisibilityRangeEnd=48,
                     Transform=new Transform3D(new Basis(-across,d,-forward),foot+d*1.7f-forward*.15f)});
             }
-            var offsets=new[]{-w-1,-w,-w+.17f,-.09f,.09f,w-.17f,w,w+1};
-            var surface=new SurfaceTool();
-            surface.Begin(Mesh.PrimitiveType.Triangles);
-            var prev=new Vector3[offsets.Length];
-            var row=new Vector3[offsets.Length];
-            for(int i=0;i<path.Count;i++)
-            {
-                var d=path[i];
-                var tangent=path[Math.Min(i+1,path.Count-1)]-path[Math.Max(0,i-1)];
-                var across=d.Cross(tangent).Normalized();
-                for(int k=0;k<row.Length;k++)
-                {
-                    var p=(d+across*(offsets[k]/1500)).Normalized();
-                    row[k]=p*((float)field.SampleRadius(Frame.ToSim(p))+.065f);
-                }
-                if(i>0)for(int k=0;k<row.Length-1;k++)
-                {
-                    string color=k is 0 or 6?"937956":trail?"bc9d69":k is 1 or 5?"d8c8a1":
-                        k==3 && i%6<3?"efb553":w<5?"937354":"565959";
-                    surface.SetColor(new Color(color));
-                    surface.SetNormal(d);
-                    surface.AddVertex(prev[k]);surface.AddVertex(row[k]);surface.AddVertex(row[k+1]);
-                    surface.AddVertex(prev[k]);surface.AddVertex(row[k+1]);surface.AddVertex(prev[k+1]);
-                }
-                (row,prev)=(prev,row);
-            }
-            surface.Index();
-            root.AddChild(new MeshInstance3D{Name=way.Name,Mesh=surface.Commit(),MaterialOverride=pavement,
-                CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,VisibilityRangeEnd=850});
+            var (tile, span) = way.Width switch {
+                >= 12 => ("freight",12f), >= 10 => ("paved",10f),
+                >= 4 => ("track",8f), _ => ("trail",3f)
+            };
+            assets.Mesh("struct.reed."+tile,mesh => Drape(mesh,way,path,field,root,way.Width/span));
             yield return 42;
         }
+    }
+
+    // The authored tile is 12 m long, with rows every 2 m. Keep its UVs,
+    // materials and triangles. Clamp the final partial tile to the endpoint.
+    private static void Drape(Mesh tile, Way way, List<Vector3> path, TerrainField field, Node3D root, float stretch)
+    {
+        var across = new Vector3[path.Count];
+        for (int i=0; i<path.Count; i++)
+        {
+            var tangent = path[Math.Min(i+1,path.Count-1)]-path[Math.Max(0,i-1)];
+            across[i] = path[i].Cross(tangent).Normalized();
+        }
+        var road = new ArrayMesh();
+        for (int face=0; face<tile.GetSurfaceCount(); face++)
+        {
+            var arrays = tile.SurfaceGetArrays(face);
+            var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+            var indices = arrays[(int)Mesh.ArrayType.Index].AsInt32Array();
+            var batch = new SurfaceTool();
+            batch.Begin(Mesh.PrimitiveType.Triangles);
+            batch.SetMaterial(tile.SurfaceGetMaterial(face));
+            for (int at=0; at<path.Count-1; at+=6)
+            {
+                foreach (int k in indices)
+                {
+                    var v = vertices[k];
+                    int row = Math.Min(at+Mathf.RoundToInt(-v.Z*.5f),path.Count-1);
+                    var dir = (path[row]-across[row]*(v.X*stretch/1500)).Normalized();
+                    batch.SetNormal(dir);
+                    batch.SetUV(uv[k]);
+                    batch.AddVertex(dir*((float)field.SampleRadius(Frame.ToSim(dir))+.065f));
+                }
+            }
+            batch.Index();
+            batch.GenerateTangents();
+            batch.Commit(road);
+        }
+        root.AddChild(new MeshInstance3D { Name=way.Name, Mesh=road,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd=850 });
     }
 }

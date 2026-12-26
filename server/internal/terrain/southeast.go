@@ -25,8 +25,8 @@ type District struct {
 		Scale, Yaw float64
 	}
 	Parts []struct {
-		P, Size            Vec
-		Kind, Color, Shape string
+		P, Size Vec
+		Kind    string
 	}
 	People []struct {
 		Def   string

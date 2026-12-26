@@ -109,8 +109,10 @@ namespace SpaceAdventure.Game
             Crane=null;
             if (props == null) yield break;
 
+            bool haven = System.Array.Exists(props, part => part.Asset=="haven.port" || part.Asset.StartsWith("struct.reed."));
+            bool dry = haven && OS.IsDebugBuild() && System.Array.Exists(OS.GetCmdlineUserArgs(), arg => arg == "-sluiceDry");
             // The frontier's towns come by the thousand.
-            Prop[] town = System.Array.FindAll(props, p => KitTown.Has(p.Asset) && _assets.Has(p.Asset));
+            Prop[] town = System.Array.FindAll(props, p => !haven && KitTown.Has(p.Asset) && _assets.Has(p.Asset));
             if (town.Length > 0)
             {
                 var stands = new KitTown(_assets);
@@ -119,7 +121,7 @@ namespace SpaceAdventure.Game
                 props = System.Array.FindAll(props, p => !KitTown.Has(p.Asset));
             }
 
-            bool haven = System.Array.Exists(props, part => part.Asset=="haven.port");
+
             var port = haven && _assets.Has("struct.haven.gateway") ? new HavenPort() : null;
             // The capitals and outposts of the other planets come by the hundred.
             Prop[] city = System.Array.FindAll(props, p => CityKit.Has(p.Asset) && _assets.Has(p.Asset));
@@ -132,6 +134,7 @@ namespace SpaceAdventure.Game
             {
                 yield return 42 + 23 * i / props.Length;
                 Prop p = props[i];
+                if (dry && p.Asset.StartsWith("struct.reed.jets")) continue;
                 if (CityKit.Has(p.Asset) && _assets.Has(p.Asset)) continue;
                 float s = p.Scale <= 0f ? 1f : p.Scale;
                 var q = new Quat(p.QuatX, p.QuatY, p.QuatZ, p.QuatW);
@@ -183,7 +186,7 @@ namespace SpaceAdventure.Game
                 }
                 if (preload)
                     foreach (bool _ in _assets.PrepareModel(p.Asset)) yield return -1;
-                if(p.Asset.StartsWith("struct.reed.") || p.Asset.StartsWith("struct.sluice.") || p.Asset.StartsWith("struct.lantern."))
+                if((haven && KitTown.Has(p.Asset)) || p.Asset.StartsWith("struct.reed.") || p.Asset.StartsWith("struct.sluice.") || p.Asset.StartsWith("struct.lantern."))
                 {
                     float reach=p.Asset.StartsWith("struct.reed.") ? 510 : 95;
                     _assets.Attach(p.Asset,node,model => {
