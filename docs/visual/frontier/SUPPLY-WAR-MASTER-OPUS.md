@@ -1,5 +1,7 @@
 # Claude Opus — Implement and playtest the three-front supply war
 
+Use the [home manufacturing and equipment issue plan](HOME-MANUFACTURING-OPUS.md) for gathering, recipe costs, finished lots and eligibility tests across the three home worlds.
+
 Follow the [interplanetary implementation and playtesting plan](INTERPLANETARY-SUPPLY-OPUS.md) for home shipments, orbital transfers and receipt at all six depots.
 
 Start here on current main. Build one persistent Frontier in which each faction supplies two borders at once. A player at a depot should be able to tell where the next load is going, what the other border is losing and how to help. Preserve different routes, landscapes and tactics. The balance question is whether similarly staffed factions have comparable opportunities to supply, contest and recover territory.
