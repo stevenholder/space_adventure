@@ -46,6 +46,9 @@ func (g *gen) link(id, to string) (pts []Point) {
 			}
 			pts = append(pts, Point{f.At(p[0], p[1]), h})
 		}
+		if k := len(pts) - 1; k > 0 && pts[0].Dir.Dot(f.Up) > pts[k].Dir.Dot(f.Up) {
+			slices.Reverse(pts) // the sheets round Stillwater give some of them from the middle outward
+		}
 	}
 	if pts == nil {
 		pts = []Point{{f.Up, n.Height}}

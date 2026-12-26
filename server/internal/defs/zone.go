@@ -190,8 +190,8 @@ func ComposeZone(z Zone, radius func([3]float64) float64) (colliders []protocol.
 	// worldTransform composes one local point/yaw into a world position and
 	// quaternion, per object, re-deriving its own frame at its own position.
 	height := radius
-	if z.Level != nil {
-		height = func([3]float64) float64 { return *z.Level }
+	if z.Even {
+		height = func([3]float64) float64 { return base }
 	}
 	worldTransform := func(p [3]float64, yawDeg float64) ([3]float64, quat) {
 		dir := vNormalize(vAdd(origin, vAdd(vScale(east, p[0]), vScale(north, p[2]))))
