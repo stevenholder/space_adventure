@@ -12,6 +12,8 @@ Open the galleries with the neighboring folders intact. For HUD image export and
 
 ## Using these studies with docs/visual
 
+Explore the [faction-neutral collection](Faction-Neutral-v1/README.md) for shared equipment, armor, weapons, ships, vehicles, civilian buildings and the story of a spare crate handle.
+
 Explore [Vesper Grid](Vesper-Grid-v1/README.md) for portable power equipment, service armor, heritage weapons, ships, vehicles and exchanges, plus the story of the first emergency loan.
 
 Explore [Rimehouse Transit](Rimehouse-Transit-v1/README.md) for refrigerated freight equipment, crew armor, weapons, ships, vehicles and facilities, plus a proposed company history.
