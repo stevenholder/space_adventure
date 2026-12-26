@@ -629,11 +629,31 @@ public partial class Boot
         if (!await To(deck.At(pad[0], 6, 110), 6, 30, 60)) return false;
         if (!await Face(Way(0, 0, -1))) return false;
         shot("4-mouth");
-        if (!await To(deck.At(pad[0], 5, 34), 3, 7, 40)) return false;
+        // The first place nobody's ship is on, as a player would look for one.
+        IEnumerable<(EntityView View, double Off)> Ships(double x, double z) => _views.All.Where(v => v.IsVehicle && v.Root != null && !_owned.Mine(v.Id))
+            .Select(v => (v, (double)v.Root.GlobalPosition.DistanceTo(Frame.Draw(deck.At(x, 1, z)))));
+        pad = new[] { 2, 0, 4, 3 }.Select(i => _station.Pads[i]).FirstOrDefault(p => Ships(p[0], p[1]).All(o => o.Off > 9)) ?? pad;
+        if (!await To(deck.At(pad[0], 5, 34), 3, 7, 60)) return false;
         shot("5-entering");
-        _rigCourse = Way(0, 0, -1); // through the field, engine off: it sets down by itself
+        _rigCourse = Way(0, 0, -1); // through the field and down: a ship with its engines on hovers
+        _rigHovers = true;
+        bool over = false;
+        bool down = await until(() =>
+        {
+            Vec3 off = deck.At(pad[0], 0, pad[1]) - _ship.State.Pos, flat = off - deck.Up * Vec3.Dot(off, deck.Up);
+            over |= flat.Length < 2;
+            if (!over) _rigCourse = flat; // it has thrust along its nose and lift, nothing sideways
+            _rigSpeed = over ? deck.Up * -4 : flat.Normalized() * Math.Min(6, .5 * flat.Length);
+            return _ship.State.Grounded && _ship.State.Vel.Length < .05;
+        }, 40);
+        _rigHovers = false;
         _rigSpeed = null;
-        if (!await until(() => { _rigSpeed = _ship.State.Vel; return _ship.State.Grounded && _ship.State.Vel.Length < .05; }, 15)) return false;
+        if (!down)
+        {
+            GD.Print($"travel: not landed: {Local(_ship.State.Pos)} from the deck, {_ship.State.Vel.Length:F2} m/s, {Local(deck.Pos + _ship.State.Vel)}, grounded {_ship.State.Grounded}, for {pad[0]} {pad[1]}; ships near: "
+                + string.Join(", ", Ships(pad[0], pad[1]).Where(o => o.Off < 25).Select(o => $"{o.View.Def} of '{o.View.Owner}' {o.View.PublicKind} {o.Off:F0} m")));
+            return false;
+        }
         shot("6-landed");
         GD.Print($"travel: landed at {_ship.State.Pos.X:F1} {Vec3.Dot(_ship.State.Pos - deck.Pos, deck.Up):F2} {_ship.State.Pos.Z:F1}");
         _rigCourse = null;
