@@ -2,6 +2,7 @@ package war
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"slices"
@@ -46,16 +47,23 @@ func planet(t testing.TB, seed int64) *War {
 // whole checks that no case came from nowhere or went nowhere.
 func whole(t *testing.T, w *War, start float64) {
 	t.Helper()
+	if err := unwhole(w, start); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func unwhole(w *War, start float64) error {
 	s := w.Sums
 	if d := w.All() - (start + s.Made + s.Sold - s.Used - s.Lost - s.Home - s.Bought); math.Abs(d) > .001 {
-		t.Fatalf("at %.0f s there are %.3f cases too many: %+v", w.Now, d, s)
+		return fmt.Errorf("at %.0f s there are %.3f cases too many: %+v", w.Now, d, s)
 	}
 	for i := range w.Places {
 		p := &w.Places[i]
 		if p.Stock[0] < -1e-9 || p.Stock[1] < -1e-9 || p.Stock[0] > w.Holds(i, Supply)+1e-9 || p.Stock[1] > w.Holds(i, Raw)+1e-9 {
-			t.Fatalf("%s holds %v", p.ID, p.Stock)
+			return fmt.Errorf("%s holds %v", p.ID, p.Stock)
 		}
 	}
+	return nil
 }
 
 // C301, C307: a day without players, for a few days that go differently.
