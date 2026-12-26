@@ -54,7 +54,7 @@ t.add("bridge_track", 113.4, 5, 97.5, 0);
 // ---- what the water drives ------------------------------------------------------------------------------------------------
 t.add("turbines", -22, 8, 270, 0, { with: "dam" });
 for (const e of [-32.4, -19, -5.6]) t.add("penstock", e, 45.6, 0, 0, { with: "dam" });
-t.add("pumphall", -97, 34.6, 180, 0);
+t.add("pumphall", -94, 34.6, 180, 0);
 t.add("gauge", 40, 46, 180, 0);
 t.add("store", -45, 51.4, 270, 0);
 t.add("basin", 76, -2, 180, 0);
