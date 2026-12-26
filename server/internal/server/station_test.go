@@ -73,6 +73,30 @@ func TestHavenStation(t *testing.T) {
 		return onFoot() && look(func(c *client) bool { return c.vitals.Health > 0 })()
 	})
 
+	// The ship is put away at the station's kiosk and comes up by a lift of it.
+	hangar := func(op uint16) {
+		t.Helper()
+		c := r.space.pilot()
+		look(func(c *client) bool {
+			c.entity.State.Pos = r.space.ports[0].kiosks[0].Add(sim.Vec{0, 0, -1.5})
+			return true
+		})()
+		if got := r.space.portCmd(c, protocol.Cmd{Opcode: op, Data: []byte(`{"vehicle":"ship-Kade"}`)}); got.Status != protocol.StatusOK {
+			t.Fatalf("command %#x: %d %s", op, got.Status, got.Data)
+		}
+	}
+	hangar(protocol.OpVehicleStore)
+	eventually(t, "the ship is stored at the station", look(func(*client) bool {
+		v := r.space.vehicles["ship-Kade"]
+		return v.ent == nil && v.Port == r.space.stations[0].ID
+	}))
+	hangar(protocol.OpVehicleFetch)
+	time.Sleep(liftTicks * time.Second / sim.TickHz)
+	eventually(t, "the lift is up", look(func(*client) bool {
+		v := r.space.vehicles["ship-Kade"]
+		return v.ent != nil && !v.busy()
+	}))
+
 	quit := func(f *flyer) sim.Vec {
 		var at sim.Vec
 		look(func(c *client) bool {

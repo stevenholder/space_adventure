@@ -209,6 +209,7 @@ func (s *Server) StartMesh(ctx context.Context, o MeshOptions) error {
 		}
 	}
 	s.mesh = m
+	s.ports = s.newPorts(s.Place()) // only now space is known to be it
 	s.zones = sim.CruiseZones(s.reg.System, m.here)
 	m.wg.Go(func() { s.meshUpkeep(run) })
 	m.wg.Go(func() { o.Limits.Watch(run, o.Place) })
