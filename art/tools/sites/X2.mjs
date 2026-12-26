@@ -31,7 +31,7 @@ const boulder = t.add("boulder_a", 4, 45, 176, 6); t.add("boulder_b", 42, -27, 1
 t.keepDoors();
 t.add("stone_lookout", 125, 27, 270, 2.9);
 t.add("canopy", -58, -86, 180, -8.4);
-for (const e of [-90.6, -78.6]) t.add("apron", e, 45.6, 90, 10.2);
+for (const e of [-90.6, -78.6]) t.add("apron", e, 46.9, 90, 10.2);
 for (const [id, e, n, y] of [["silos", -72, 81.4, 0], ["generator", -82, 80, 90], ["fuelstand", -100, 82, 90], ["towtruck", -71, 53, 200], ["freight", -97, 50, 180], ["freight", -97, 46.4, 180], ["crates", -104, 52, 20], ["pallet", -92.6, 49.6, 10], ["drums", -72, 71, 90], ["lightmast", -105, 43, 40], ["lightmast", -69, 42, 320], ["gabion", -102, 41, 10], ["sandbags", -94, 40.4, 180], ["sandbags", -75, 40.4, 180], ["crates", -74, 61, 80], ["pallet", -76, 77, 40]]) t.want(id, e, n, y, 10.2);
 for (const [id, e, n, y] of [["nest", -116, 69.6, 160], ["sandbags", -129, 67.8, 200], ["drums", -115.4, 80, 90], ["generator", -116, 86, 90], ["gabion", -134.6, 86, 300], ["crates", -132, 82.4, 10]]) t.want(id, e, n, y, 13);
 
@@ -74,7 +74,7 @@ t.scatter(["ledge", "outcrop", "tooth", "riprap", "ledge", "ledge"], 62, { room:
 
 // ---- people ------------------------------------------------------------------------------------------------------------------------------------------
 t.mark("capture", -124.7, 73.6, 13.1);
-t.mark("counter", -92.6, 59.6, 10.3);
+t.mark("counter", -92.6, 59.6, 10.3); t.mark("spawn", -88, 74);
 t.garrison([t.spot(bunker, "roof", 290, true), [-140, 53, 290], [-140, 33.2, 290], t.spot(tower, "post.1", 40, true), [144, 20, 40], [158, 8.4, 30],
   t.spot(look, "post.2", 170, true), [-121.6, 74, 200, 13.1], [-116, 69.6, 160, 13], t.spot(winch, "post.1", 180, true), t.spot(post, "post.1", 340, true), [-87, -87, 20, -7.6]]);
 t.worker("tech", [t.spot(look, "work.1").filter((_, i) => i < 2).concat(13.1)], { 0: ["operate", [-128, 73.2, 14]] });

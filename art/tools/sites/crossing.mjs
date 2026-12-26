@@ -35,6 +35,8 @@ export class Crossing extends Town {
     }
     return all;
   }
+  /** The roads of network(), each from the edge of the sheet to the middle: as they run, the ones to the east come the other way. */
+  arms() { return this.lines.map(({ points: p }) => (Math.hypot(p[0][0], p[0][1]) < Math.hypot(p.at(-1)[0], p.at(-1)[1]) ? [...p].reverse() : p)); }
   /** A point of the plan's road, on the road as it runs: [east, north, yaw]. */
   onRoad(e, n, yaw) {
     let best = 9, at = [e, n, yaw];
@@ -75,10 +77,11 @@ export class Crossing extends Town {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]), yaw = Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI, [x, z] = turn(yaw, -side * (back + deep / 2), 0);
     this.level.push({ east: r2((a[0] + b[0]) / 2 + x), north: r2((a[1] + b[1]) / 2 + z), width: deep, depth: r2(d), height: h, yaw: r2(yaw), slope });
   }
-  /** A reach of a brook with one level of water. One polygon: the lengths of a cut by points would raise each other's bed as the lip of their own water. Give the higher reaches first. */
-  brook(points, width, depth, water, wall) {
-    const side = (s) => points.map((p, i) => { const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [r2(p[0] + s * (b[1] - a[1]) / d * width / 2), r2(p[1] - s * (b[0] - a[0]) / d * width / 2)]; });
-    this.cut.push({ polygon: [...side(1), ...side(-1).reverse()], depth, wall, water });
+  /** A reach of a brook with one level of water. One polygon: the lengths of a cut by points would raise each other's bed as the lip of their own water, as do two brooks within 40 m. Give the higher reaches first. width: one, or one for each point; arms: [index, points, width], to the left of it. */
+  brook(points, width, depth, water, wall, arms = []) {
+    const side = (l, wide, s) => l.map((p, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]), w = (wide[i] ?? wide) / 2; return [r2(p[0] + s * (b[1] - a[1]) / d * w), r2(p[1] - s * (b[0] - a[0]) / d * w)]; });
+    const left = side(points, width, -1).map((p, i) => { const arm = arms.find((q) => q[0] === i); return arm ? [...side(arm[1], arm[2], -1), ...side(arm[1], arm[2], 1).reverse()] : [p]; }).flat();
+    this.cut.push({ polygon: [...side(points, width, 1), ...left.reverse()], depth, wall, water });
   }
   /** A way on foot that nothing may stand in, without a trace on the ground. */
   foot(points, width = 1.6) { this.known(width, points); }

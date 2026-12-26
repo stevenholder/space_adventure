@@ -151,7 +151,7 @@
  {"id":"struct.common.gabion","east":-95,"north":-21,"yaw":80,"height":-0.99},
  {"id":"struct.common.wreck_truck","east":-154,"north":18,"yaw":130,"height":-0.21},
  {"id":"struct.common.wreck_side","east":-172,"north":33,"yaw":285,"height":-0.15},
- {"id":"struct.common.tent_small","east":-114,"north":-30,"yaw":40,"height":0.13},
+ {"id":"struct.common.tent_small","east":-114,"north":-30,"yaw":40,"height":0.14},
  {"id":"struct.common.tent_small","east":-118,"north":-34,"yaw":90,"height":2.13},
  {"id":"struct.common.campfire","east":-113,"north":-36,"yaw":0,"height":0.26},
  {"id":"struct.common.drums","east":-100,"north":33,"yaw":60,"height":-0.84},
@@ -209,7 +209,7 @@
  {"id":"struct.common.outcrop","east":186,"north":100,"yaw":120,"height":-0.21},
  {"id":"struct.common.cairn","east":154.6,"north":63,"yaw":0,"height":-0.05},
  {"id":"struct.common.cairn","east":154,"north":98,"yaw":0,"height":-0.1},
- {"id":"struct.common.cairn","east":190,"north":118,"yaw":0,"height":-0.24},
+ {"id":"struct.common.cairn","east":190,"north":118,"yaw":0,"height":-0.23},
  {"id":"struct.common.cairn","east":168,"north":137,"yaw":0,"height":-0.16},
  {"id":"struct.common.cairn","east":206.4,"north":150,"yaw":0,"height":-0.38},
  {"id":"struct.common.kmpost","east":166,"north":8,"yaw":90,"height":-0.11},
@@ -381,7 +381,8 @@
 ],
 "marks": [
  {"id":"capture","east":117.6,"north":44.2,"height":0.1},
- {"id":"counter","east":55.8,"north":52.5,"height":0.1}
+ {"id":"counter","east":55.8,"north":52.5,"height":0.1},
+ {"id":"spawn","east":64,"north":71,"height":-0.08}
 ],
 "people": [
  {"def":"npc.raider.guard","east":-110,"north":11.4,"height":-0.01,"yaw":285},

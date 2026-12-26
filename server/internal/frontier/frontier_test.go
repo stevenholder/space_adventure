@@ -203,17 +203,17 @@ func TestPack(t *testing.T) {
 	t.Log(count)
 }
 
-// A place with "frost" lies in snow and one with "rust" in red dust, and that changes no colour and no tree of any other place.
+// A place with "frost" lies in snow one with "rust" in red dust, one with "open" has no trees, and that changes no colour and no tree of any other place.
 func TestFrostStaysHome(t *testing.T) {
 	t.Parallel()
 	g, _ := made()
 	bare := *g
-	bare.frosts, bare.rusts = nil, nil
-	if len(g.frosts) == 0 || len(g.rusts) == 0 {
-		t.Fatal("no place has frost, or none has rust")
+	bare.frosts, bare.rusts, bare.opens = nil, nil, nil
+	if len(g.frosts) == 0 || len(g.rusts) == 0 || len(g.opens) == 0 {
+		t.Fatal("no place has frost, or none has rust, or none is open")
 	}
 	home := func(d Vec) bool {
-		for _, f := range slices.Concat(g.frosts, g.rusts) {
+		for _, f := range slices.Concat(g.frosts, g.rusts, g.opens) {
 			if f.at.Sub(metres(d)).Len() < f.r+260 {
 				return true
 			}

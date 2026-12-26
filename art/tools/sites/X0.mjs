@@ -71,7 +71,7 @@ t.scatter(["outcrop", "ledge", "tooth", "ledge"], 30, { room: 17, reach: 200, ro
 
 // ---- people --------------------------------------------------------------------------------------------------------------------
 t.mark("capture", 0.6, 46.6, 10.2);
-t.mark("counter", -12.4, -25, 0.1);
+t.mark("counter", -12.4, -25, 0.1); t.mark("spawn", -20, -37);
 t.garrison([t.spot(bunker, "roof", 245, true), [-104, -30.6, 240], [-90, -46.4, 235], t.spot(tower, "post.1", 80, true), [122, 10, 80], [108, -12.4, 110],
   t.spot(radar, "post.1", 160, true), [-1.6, 44.8, 200, 10.2], [16, 32, 150, 7], t.spot(shed, "post.1", 180), t.spot(post, "post.1", 190, true), [-46, 44, 200]]);
 t.worker("tech", [t.spot(radar, "work.1").filter((_, i) => i < 2).concat(10.2)], { 0: ["operate", [4.4, 47.8, 10.2]] });
